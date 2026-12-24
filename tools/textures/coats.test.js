@@ -64,6 +64,10 @@ test('fire has none, whatever its first picture hides, and a campfire has', () =
   assert.deepEqual(over({ flame: POST }, { old: POST }, { name: 'soul_campfire' }), [])
 })
 
+test('a bell has none, as its model has no bell', () => {
+  assert.equal(over({ frame: POST }, { old: POST }, { name: 'bell' }), 'code')
+})
+
 test('no stand-in that the game draws off its place has a block over it', () => {
   assert.deepEqual(over({ flower: POST }, { old: POST }), [])
   assert.equal(over({ flower: POST }, { old: POST }, { moved: () => true }), 'shows')

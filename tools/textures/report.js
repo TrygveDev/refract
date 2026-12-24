@@ -122,7 +122,9 @@ game has no room for them all, one that lies on several sides is drawn on one or
 
 From 1.9 on a block no state is left for keeps its stand-in, and Refract [lays displays over it](dev/LEGACY_TEXTURES.md#displays-over-a-stand-in)
 that look like the newer block, if they cover the stand-in whole. Up to 1.19.3, which has no displays, armor stands nobody sees do the same.
-At most 1,024 displays or 512 stands are out at a time, for the nearest such blocks up to 32 blocks away. Farther off a player sees the stand-in.
+On 1.9 to 1.13.2 a newer block may be smaller than its stand-in, as [something else lies under the stand](dev/LEGACY_TEXTURES.md#something-else-under-a-coat) then.
+At most 1,024 displays or 512 stands are out at a time, for the nearest such blocks up to 32 blocks away, and up to 16 for a small one that nobody
+bumps into on 1.9 to 1.13.2. Farther off a player sees the stand-in.
 A server can allow fewer, or none (\`newer_textures_displays\` in [the settings](../plugin/README.md#settings)).
 
 This page says what Refract sends. What was seen in Mojang's own game is in

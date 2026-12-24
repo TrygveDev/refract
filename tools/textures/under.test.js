@@ -60,7 +60,7 @@ test('what the player clicks still takes the click', () => {
   // Its stand-in doesn't either.
   assert.equal(lying({ hard: 0.5 }, { hard: 0.5 }, { ...button, empty: [{}] }), 'empty_0')
   // One that takes clicks for its own is the last choice under a block that doesn't.
-  assert.equal(lying({}, {}, { empty: [{ kind: 'LeverBlock' }, { light: 2 }] }), 'empty_1')
+  assert.equal(lying({}, {}, { empty: [{ kind: 'LeverBlock' }, { dims: 5 }] }), 'empty_1')
 })
 
 test('water is itself what lies under what grows in it', () => {

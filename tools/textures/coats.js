@@ -211,8 +211,8 @@ export function coated ({ newest, client, left, under: now, sign = () => null, m
     const bare = []
     const shows = []
     const unders = new Map()
-    // Flames have other holes from one moment to the next, and only those of campfires the same as their stand-in's.
-    let why = /^(soul_)?fire$/.test(block.name) ? 'shows' : null
+    // Flames have other holes from one moment to the next, and only those of campfires the same as their stand-in's. A bell's model is no more than what it hangs from.
+    let why = /^(soul_)?fire$/.test(block.name) ? 'shows' : block.name === 'bell' ? 'code' : null
     for (const look of block.looks) {
       if (why) break
       if (!look.parts.length) continue
