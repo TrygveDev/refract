@@ -130,7 +130,8 @@ To turn the pack off, set `newer_textures = false` in [the settings](#settings).
 ### Newer mobs
 
 With the pack, players on 1.19.4 and newer see mobs their game lacks as they really look: the copper golem in each stage of its weathering, the bogged, the armadillo, the creaking, the breeze, the happy ghast,
-the nautilus, the zombie nautilus, the parched and the frostbite, and their babies. [ENTITIES](../docs/ENTITIES.md) has the versions. Without the pack, and on older versions, each is the closest old mob.
+the nautilus, the zombie nautilus, the parched and the frostbite, and their babies. The same goes for the cows, pigs
+and chickens of cold and warm places, which 1.21.4 and older don't have. [ENTITIES](../docs/ENTITIES.md) has the versions. Without the pack, and on older versions, each is the closest old mob.
 
 - They turn, look around, turn red when they are hurt and fall when they die. Each walks or swims in its own way, and those with a bow aim. What else only their own models do is missing: a golem that opens a chest, or an
   armadillo rolling up. That one is a ball at once. Saddles, harnesses and the armor of a nautilus don't show.

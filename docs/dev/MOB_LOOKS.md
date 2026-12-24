@@ -94,6 +94,8 @@ strength          = (speed + at least) * strong, 1 at most
 turn and joint    = as at rest + strength * what the points on both sides say
 ```
 
+How fast the legs go is for every mob what `LivingEntity.updateWalkAnimation` says: four times as far as it goes in a tick, and 1 at most. A creaking's class has its own, 25 times and 3 at most, which `strides` in `TYPES` has.
+
 A head's pitch and way are set first, and the walk is laid over them. `walks.pace` finds these numbers in the model's `setupAnim`, in what is given to its first `applyWalk`. Every part that the walk moves has to be a bone. One that
 only grows, as a nautilus does a little when it swims, stays as large as it is.
 
@@ -102,6 +104,12 @@ code (`walks.dangling`). What moves of them is told anew every three ticks.
 
 **Looks.** A mob with several pictures or shapes has a *look* for each: the four stages of a copper golem's weathering, a bogged with and without mushrooms, an armadillo that is a ball. A baby has looks of its own, because Mojang
 gives it a shape of its own. What tells them apart is in the mob's data. `TYPES` in `mobs.js` names it (`says`), and `MOB_DATA` in `engine/gen/looks.calx` has its place there.
+
+A **variant**, such as that of a cow of a cold place, is a number there: that of an entry in one of the server's registries, whose order a data pack can change. So `likeness` reads the names when the server sends them (`Likenesses.lists`),
+and `among` in `TYPES` says which look each name is. The first name has the look 0. That is also what a mob has whose data says nothing of it, and one whose variant a data pack has added.
+
+**Mobs the game has too.** 1.21.4 and older have the usual cow, pig and chicken, and not those of cold and warm places. Those have a look and the usual ones have none, so the game draws them as ever. One without a look is left alone from its first
+data on, so a farm full of usual cows costs nothing more. If a command changes the variant of such a cow, it is seen once the player comes back to it.
 
 `Pack.mobs` has them all as `Mob`: the type, which look, whether it is a baby's, how wide its shadow is, how high the mob is, and its layers.
 A **layer** is a picture on a shape, with the number of its first model. Bone `n` of that layer is model `number + n`. The numbers start at 14,200,000 (`MOB_BASE`) and are the same in every pack. A layer that `shines` is as
@@ -165,7 +173,7 @@ move. `engine/steps/s761_762` does all of this for block displays already.
 3. Add the type to `TYPES` there: what of its data says which look it has, by its name in minecraft-data, whether it can be a baby, and what its arms do.
 4. Add its looks to `LOOKS` there: the type, for which values of that, the first protocol that has it, its shadow and its layers.
 5. `node tools/textures/build.js`. If `shapes.calx` doesn't know a call the class makes, it says which.
-6. Look at it beside the real one in Mojang's own game: `tests/harness/scenes/mobs-as-themselves.json`, `newer-mobs.json` and `mobs-that-hover.json` ([REAL_CLIENTS](REAL_CLIENTS.md)).
+6. Look at it beside the real one in Mojang's own game: `tests/harness/scenes/mobs-as-themselves.json`, `newer-mobs.json`, `mobs-that-hover.json` and `cold-and-warm-animals.json` ([REAL_CLIENTS](REAL_CLIENTS.md)).
 
 A mob Mojang changes in a later version comes out right by itself, as long as its class and parts keep their names.
 
@@ -179,7 +187,7 @@ A mob Mojang changes in a later version comes out right by itself, as long as it
 
 ## What it costs
 
-`node bin/mobs-load.js` puts players around a pen in which golems walk about, and shows them the golems as themselves and as their stand-ins in turn. On GitHub's machines, with 32 golems and 10 players
+`node bin/mobs-load.js` puts players around a pen in which golems walk about, or another mob with `--mob`, and shows them those as themselves and as their stand-ins in turn. On GitHub's machines, with 32 golems and 10 players
 (2026-12-24):
 
 | Game | Refract's work in a tick for each player | Of that for the looks | Packets a second for each player |
