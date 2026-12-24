@@ -388,7 +388,9 @@ fn most_for(protocol: i32) -> usize {
 /// What Calcite has up for a plugin, all its packs together (its docs, "Resource packs").
 const TOGETHER: usize = 1073741824
 /// More than the packs with nothing but sounds have together.
-const ALONE_TOGETHER: usize = 100000000
+const ALONE_TOGETHER: usize = 60000000
+// What the lines of the files and the file of the sounds take in one of them is no more than this.
+const LINES_OF_SOUNDS: usize = 1000000
 
 // Whether one more pack of `size` bytes with `theirs` in it leaves room for all that matters more: Refract's own packs, and for every version that holds one pack
 // each of the others, the server's own and the plugins', with the textures.
@@ -413,8 +415,7 @@ pub fn want_with<H: Host>(h: mut H, protocol: i32, url: String, theirs: Own) {
     if newer_for(protocol) == none or not holds_one(protocol) { return }
     var now = recalled(h)
     if now.jobs.len() == JOBS or now.jobs.any(|j| j.protocol == protocol and j.is_with(url, theirs)) { return }
-    // What the lines of its files and the file of the sounds take is no more than this.
-    var size = theirs.size + pack.size + 1000000
+    var size = theirs.size + pack.size + LINES_OF_SOUNDS
     for one in recordings_for(protocol) { size += one.size }
     if size > most_for(protocol) {
         h.say("Players on {games(protocol)} hear the closest old sounds for newer ones: with {whose(url)}, the newer textures and the newer sounds, theirs would be over the {most_for(protocol) / 1048576} MB their game takes")
@@ -1263,13 +1264,14 @@ fn the_packs_with_the_servers_own_leave_room_for_those_without_the_sounds() {
     var alone = 0usize
     for pack in packs() {
         if holds_one(pack.protocols[0]) { continue }
+        alone += LINES_OF_SOUNDS
         for one in recordings_for(pack.protocols[0]) { alone += one.size }
     }
     assert(alone < ALONE_TOGETHER, "{alone}")
     let (_, there) = with_own()
     var theirs = there.done[0].2.copy()
     var fit = List<usize>()
-    for size in [1000000usize, 10000000, 25000000, 46000000] {
+    for size in [1000000usize, 10000000, 25000000, 50000000] {
         var h = Pretend {}
         theirs.size = size
         for pack in packs() { want_with(mut h, pack.protocols[0], String(joining.URL), theirs) }
