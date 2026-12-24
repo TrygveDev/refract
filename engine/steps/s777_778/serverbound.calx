@@ -5,7 +5,7 @@ module steps.s777_778.serverbound
 
 import step.{Ctx, Handler}
 import steps.s777_778.clientbound.{show}
-import steps.s777_778.coats.{lay}
+import steps.s777_778.coats.{hand_out, lay, touches}
 import steps.s777_778.hand.{as_sent, item_of}
 import steps.s777_778.obstacles.{Place}
 import steps.s777_778.store.{Store}
@@ -175,6 +175,27 @@ impl Handler<Store> for Arrived {
         ctx.store.coats.went(place)
         ctx.pass()
         try lay(mut ctx)
+    }
+}
+
+/// `tick_end` (vanilla `client_tick_end`), only watched: stands that came some ticks ago get what they hold up now (`steps.s777_778.plates`). A client before
+/// 1.21.2 sends none, and step s767_768 one behind each of its moves.
+pub struct TickEnd {}
+
+impl Handler<Store> for TickEnd {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        if ctx.store.coats.plates { try hand_out(mut ctx) }
+    }
+}
+
+/// `use_entity` and `attack` (vanilla `interact` and `attack`), which start with the entity they are about. One about a stand of ours is nothing to the server.
+pub struct Touch {}
+
+impl Handler<Store> for Touch {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let id = try ctx.r.varint()
+        if not touches(mut ctx, id) { ctx.pass() }
     }
 }
 
