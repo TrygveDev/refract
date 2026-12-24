@@ -75,7 +75,7 @@
   {"up_to": "1.8.9", "pack": "off", "readme": "Most newer blocks, items and mobs look like a similar one from 1.8. Players can turn on a resource pack, which plays the newer sounds and shows some of the blocks as they really look, many of those only up close."},
   {"up_to": "1.8.9", "pack": "on", "readme": "Most newer blocks, items and mobs look like a similar one from 1.8. Some blocks look as they really do, many of those only up close."},
   {"up_to": "1.8.9", "readme": "There is no off hand, and no attack cooldown to see."},
-  {"up_to": "1.8.9", "readme": "An animal or a boat with two riders shows only one, and players can't steer with elytra."},
+  {"up_to": "1.8.9", "readme": "Players can't steer with elytra."},
   {"up_to": "1.8.9", "readme": "Some newer windows, such as the loom's, open as older ones."},
   {"up_to": "1.8.9", "what": "the pack is off until the player turns it on", "how": "measured"},
   {"up_to": "1.8.9", "what": "with the pack, some newer blocks look as they really do, most of those only up to some nine blocks away, and the others look like a similar 1.8 block", "how": "measured"},
