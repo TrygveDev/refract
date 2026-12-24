@@ -116,9 +116,9 @@ export function nameLook (protocol, raw) {
 }
 
 // Where the name and the lore look otherwise than the server's, whose words they have.
-function lookProblems (protocol, server, raw, enchanted, told) {
+function lookProblems (protocol, server, raw, text, enchanted, told) {
   const above = enchanted + told
-  const [theirs, ours] = [written(protocol, raw), { name: server.components['minecraft:custom_name'], lore: server.components['minecraft:lore'] ?? [] }]
+  const [theirs, ours] = [written(protocol, raw), { name: text.customName ? server.components['minecraft:custom_name'] : null, lore: text.lore.length ? server.components['minecraft:lore'] : [] }]
   const out = []
   const compare = (what, want, got, base) => {
     const [a, b] = [JSON.stringify(looks(want, base, protocol < 735)), JSON.stringify(looks(got, base))]
@@ -172,9 +172,12 @@ export function glints (protocol, raw) {
 /** The words of a line where the client looks up what an enchantment and its level are called. */
 export const spoken = line => line.replace(/<enchantment\.minecraft\.(\w+)>/g, (_, name) => title(name)).replace(/<enchantment\.level\.(\d+)>/g, (_, n) => NUMERALS[n] ?? n)
 
-/** The names and lore a server stack asks for. */
-export function serverText (stack) {
+/** The names and lore a server stack asks for. A game that writes what the server hides goes without it: the lore up to 1.21.4, the name up to 1.20.4. */
+export function serverText (stack, protocol = Infinity) {
   const c = stack.components
+  const { hide_tooltip: all, hidden_components: parts = [] } = c['minecraft:tooltip_display'] ?? {}
+  if (all && protocol < 766) return { customName: '', lore: [] }
+  if (parts.includes('minecraft:lore') && protocol < 770) return { ...serverText(stack), lore: [] }
   return {
     customName: c['minecraft:custom_name'] == null ? null : plainText(c['minecraft:custom_name']),
     lore: (c['minecraft:lore'] ?? []).map(plainText)
@@ -241,7 +244,7 @@ export function stackProblems (protocol, server, raw) {
     const most = itemRegistry(protocol).rows.get(client.id)?.maxDurability
     if (Math.abs(client.damage - real) * 13 > most) out.push(`the wear is ${real} of ${most}, and the bar shows ${client.damage}`)
   }
-  const text = serverText(server)
+  const text = serverText(server, protocol)
   const { lines, shines } = unseen(protocol, server)
   // What a potion does comes first. `newer-potions` reads what that says.
   const brew = brewed(protocol, server)
@@ -259,6 +262,6 @@ export function stackProblems (protocol, server, raw) {
   if ((text.lore.length || isNative(protocol, server.name)) && text.lore.join('\n') !== client.lore.join('\n')) {
     out.push(`server lore ${JSON.stringify(text.lore)}, client lore ${JSON.stringify(client.lore)}`)
   }
-  if (!out.length && !client.badText.length) out.push(...lookProblems(protocol, server, raw, lines.length, told + listed))
+  if (!out.length && !client.badText.length) out.push(...lookProblems(protocol, server, raw, text, lines.length, told + listed))
   return out.concat(client.badText)
 }

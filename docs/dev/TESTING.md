@@ -938,6 +938,7 @@ with the thirteen stages from `storage` on.
 | `newer-texts` | Texts with what came after 1.20.4 in them arrive and leave the player in the game: hovers with a spear and a mace, buttons for a dialog and a plugin, a picture, a head and a key, in chat, in a title, on a sign, as a name and in a dialog. So do four deaths, by a bogged, a parched, a breeze and a creaking, after which the player respawns. |
 | `hotbar-line` | A line of a plugin over the hotbar has its three colors where the client draws it: in the letters of a chat message up to 1.10.2, which is all that game draws of it, and as a text from then on. A line without anything in it arrives and leaves the player in the game, and a click on a locked chest says so there. |
 | `newer-potions` | Five potions and an ominous bottle that some game or other lacks: wind charging, an arrow of infestation, a freezing one to throw, a cloud of the turtle master, and one a plugin put together that never ends. The name, the color of the bottle and each line are what they should be, each word read out of the language the client's own game has. In creative mode the player moves them, and the server has the same potions afterwards. |
+| `menu-items` | A chest like a plugin's menu: a pane and a mace without a tooltip, a sword with a name, two lines and nothing of a sword's, a disc without what is on it, and a stick without its lore. The client's stack leaves out what the server hides, in the way its game has for that. In creative mode the player moves them, and the server has the same stacks afterwards. `read-a-menu.json` is such a menu for [Mojang's own client](REAL_CLIENTS.md). |
 | `text` | An advancement and seven deaths, alone, by a mob and on the run from one, show no translation key the client's own language file lacks, and no key as plain text. |
 | `question` | Up to 1.21.5 a dialog with a text to write, a choice and two buttons opens as a book. The bot clicks in it and writes in the chat as a player would, the book opens again with each answer, the hand is as it was, the server hears both in the command the button runs, and words of an older question do nothing. Then one comes while a chest is open, and the server still takes clicks in the inventory. Mojang's own client plays `tests/harness/scenes/question.json`. |
 | `commands` | The player, an operator by then, types about 95 commands: what one does on an ordinary evening, scoreboards, teams, boss bars, data and ticks, and a mistake in each. Every one is answered, and no answer shows a key as in `text`. |
@@ -965,7 +966,7 @@ with the thirteen stages from `storage` on.
 | `cushion` | A right click on a cushion sits the player down, for the server and the client, the sneak key gets them up, and a hit breaks it. The bot aims at what its version has there: the cushion, an `interaction`, or before 1.19.4 a falling carpet. Sixteen versions from 1.8.9 to 26.3 pass it with 100 ms there and back too (run 51077940422). |
 | `swing` | A second client sees the player's arm move once for a click into the air, a hit, a placed block and a dropped item, and again and again while the player digs. |
 | `mob-names` | 21 mobs, from a cow to a frostbite. One the client lacks comes with its real name, and not as a name that always shows, but for four that 1.8 shows as something harmless or as an enemy, where a stand over the mob has the name too. That one is gone while the mob is ridden, invisible, or in a team that hides names, comes back, and goes with the mob. One it has comes without. A name tag wins, before and after the client meets the mob, and the real name returns when it is taken away. A cow named after a zombie is called that on every version. |
-| `riders` | A chicken on a pig and a cow in a boat sit where they should as they come into view, and again when they have been away. |
+| `riders` | A chicken on a pig, a cow in a boat, two in a boat and two on a camel sit where they should as they come into view, go along when what they sit on moves, and sit there again when they have been away. |
 | `vitals` | Health, max health, extra hearts, food, experience, air, armor points and speed are the same on both sides when the player is hurt, fed, given levels, dressed or put under water. |
 | `worlds` | Through a Nether portal, an End portal, the credits and a death. After each the client has the place, the bars, the attributes, the effects, the game mode and the items the server has, stands on loaded ground, and the server follows it again. |
 | `modes` | Survival, creative, adventure and spectator: the client knows the mode and what it may do, flies where the server lets it, goes through walls as a spectator, and walks on the ground in survival afterwards. |
@@ -1636,6 +1637,24 @@ made without the room it needs: use `Writer.room` for it.
 The same walk says what a chunk takes: at most 234,000 turns up to 1.15.2 and 49,000 from 1.16 on, with a limit a little above. With many
 players on a server most of the time goes there ([how to write such a loop](STEPS.md#what-comes-many-times)).
 
+## What a small packet costs
+
+Two of three packets of an evening say that a mob or a player moved, turned or was pushed. No feature has much to do with them, but each can make all of them dearer by asking about each. `small-packets.js` sends a
+made-up evening (`lib/made-evening.js`: 40 seconds with 57 players and mobs, in the shares of a recorded one) to 1.8.9, 1.16.5 and 1.21.8, and counts the loop turns of these packets. More than 2 % over what
+`tests/harness/small-packets.json` says is red in a pull request, and a warning on `main`. It takes a second, and `check.js` runs it too.
+
+```sh
+calx build --release --fuel tools/xlate/xlate.calx -o build/xlate
+node tests/harness/bin/small-packets.js build/xlate           # what a packet takes now, beside what is written down
+node tests/harness/bin/small-packets.js build/xlate --write   # write that down
+```
+
+- **When it is red**, see [Something that looks at packets](STEPS.md#something-that-looks-at-packets). When every packet does have to pay for something, `--write` it and say in the pull request why it is worth that.
+- **When it says "cheaper"**, `--write` it too, or the next one can use up what you saved.
+- **What moves it**: of 17 states of `main` on 24 December the five that asked something new of every packet added 4 to 11 turns each on 1.8.9, to 172 in the morning. The others moved it by 2 at most.
+- **What it doesn't see**: memory that is taken and copied counts no turn. The same day cost 23 % more turns for these packets on 1.8.9, and 16 % more time for a whole evening. For that, weigh the two builds
+  ([An evening with many players](#an-evening-with-many-players)).
+
 ## The same bytes as before
 
 A change that only makes something cheaper must change nothing a player gets. `same-bytes.js` sends the same packets through the engine of where your branch left `main` and through yours, for all 51 older versions, and
@@ -1694,13 +1713,14 @@ machine. `evening-pair.js` plays with two builds in turn, before, after, after, 
 ```sh
 gh workflow run real-client.yml --ref <branch> -f versions=none -f bots="evening-pair.js --before <run> --after <run>"
 gh workflow run real-client.yml --ref <branch> -f versions=none -f bots="evening-pair.js --town --settings-before newer_textures_displays=0"    # what an option costs
+gh workflow run real-client.yml --ref <branch> -f versions=none -f bots="evening-pair.js --calcite-after <owner>/calcite@<commit>"            # what a change in Calcite gives
 ```
 
 It takes `--at-once` and `--only` as `evening.js` does, and then says when the first player, half of them and the last were in.
 
 | Option | What it is for |
 |---|---|
-| `--perf 60` | Looks for so many seconds at what the server spends its time on, with Linux's `perf`: `perf.txt` in the run's file has the share of every function. Then for half as long at who called whom on the server's thread: `perf-callers.txt` has how long each function ran together with what it called, and for whom libc copied and cleared. |
+| `--perf 60` | Looks for so many seconds at what the server spends its time on, with Linux's `perf`: `perf.txt` in the run's file has the share of every function, and `perf-lines.txt` where in the plugin's six dearest functions the time goes, instruction by instruction. Then for half as long at who called whom on the server's thread: `perf-callers.txt` has how long each function ran together with what it called, and for whom libc and the system copied, cleared and read clocks. |
 | `--steady 8` | Fails with `KEEPS GROWING`, the limit and by how much it was passed, if the server has over 8 MiB more for each player in the last quarter than in the second. [Every night does it](#the-two-evenings-of-every-night). |
 | `--town` | Not the usual evening: everybody takes the pack with the newer textures and runs through a town of newer blocks. From 1.9 on the nearest of them have displays or armor stands over their stand-ins. |
 | `--at-once` | Everybody joins in the same second, as after a restart. |

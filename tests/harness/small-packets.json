@@ -1,0 +1,26 @@
+{
+  "1.8.9": {
+    "together": 194,
+    "entity_velocity": 153,
+    "entity_head_rotation": 88,
+    "rel_entity_move": 289,
+    "entity_move_look": 294,
+    "entity_look": 242
+  },
+  "1.16.5": {
+    "together": 172,
+    "entity_velocity": 156,
+    "entity_head_rotation": 96,
+    "rel_entity_move": 228,
+    "entity_move_look": 232,
+    "entity_look": 206
+  },
+  "1.21.8": {
+    "together": 128,
+    "entity_velocity": 124,
+    "entity_head_rotation": 92,
+    "rel_entity_move": 155,
+    "entity_move_look": 155,
+    "entity_look": 128
+  }
+}

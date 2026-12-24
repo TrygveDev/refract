@@ -313,6 +313,19 @@ A disc is called "Music Disc" like every other, so the line is replaced: by one 
 `jukebox_playable` on the stack, which makes the game write it. `Refract|line` in the item's own data says which it was, and `unshow` takes it off.
 A stack that has its own `tooltip_display` or `jukebox_playable` keeps it.
 
+### What a tooltip leaves out
+
+From 1.21.5 on `tooltip_display` lists the components that a tooltip says nothing of, or says that there is no tooltip. Menus of plugins live on it. Older games have less than that, so
+
+- up to 1.21.4 a component says itself whether it is shown. What an item does without the stack saying so, such as the damage of a sword, is hidden by an empty list of
+  modifiers that isn't shown (`types/item.calx`), which is only `HideFlags` 2 up to 1.20.4. The list is there to be read: what the item does is the server's to say;
+- up to 1.21.4 hidden lore is taken off the stack, as nothing else hides it;
+- what is on a disc is hidden like the lines of a stand-in up to 1.20.6, and from 1.21 to 1.21.4 the stack says what it plays, to be able to say that it isn't shown;
+- up to 1.20.4 a stack without a tooltip has an empty name and no lore. Those games always draw the name, so a small box without a word is left. The name is also missing over the
+  hotbar while the player holds such a stack, where 26.4.1 writes it.
+
+This is `steps/s777_778/quiet.calx`. It notes nothing: a stack that a creative player moves is made whole as below. "Dyed" stands on hidden leather up to 1.12.2, because those games have no way to hide it.
+
 ### Potions a game lacks
 
 A game that doesn't know a potion calls it "Uncraftable Potion", writes "No Effects" and paints the bottle pink, and 1.8 makes a bottle of water of it. So `steps/s777_778/brews.calx`
