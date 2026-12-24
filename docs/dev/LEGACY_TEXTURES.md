@@ -897,9 +897,21 @@ From 1.9 on a server can have a game play a sound by its name, and a pack can br
 beside the looks: `engine/gen/sounds.bin`, written by `tools/textures/sounds.js` from Mojang's own lists. It says for each group of versions which of 26.4.1's sounds
 they lack, which recordings those need, and under which SHA-1 Mojang hands each one out. Names, sizes and sums are all that is in Refract.
 
-**Which ones.** A player downloads 5 MB at most. What a recording is worth is how often its sound is heard (`tools/textures/sounds.txt`: steps, digging and a mob's own
-noise first, a disc last), and a second recording of the same sound is worth less than the first. What a game has itself is named in the list and not brought. Nothing else of
+**Which ones.** First the 5 MB that are worth most. What a recording is worth is how often its sound is heard (`tools/textures/sounds.txt`: steps, digging and a mob's own
+noise first), and a second recording of the same sound is worth less than the first. Then one recording for every other sound that a server or Refract can play, unless it is larger than 100 KB, as only discs are. What a game has itself is named in the list and not brought. Nothing else of
 `sounds.json` is changed: the pack has a namespace of its own, `refract`, so it stands in the way of no game's sound and no other pack's.
+
+How much that should be was weighed on 24 December 2026. The time is that of the sounds alone on a line of 10 Mbit/s, which a player waits for once:
+
+| What comes along | 1.9.4 | 1.16.5 | 1.20.4 | 26.3 | What is still wrong |
+|---|---:|---:|---:|---:|---|
+| 5 MB at most, as until then | 5.0 MB, 4 s | 5.0 MB, 4 s | 3.6 MB, 3 s | 0.4 MB | 452 sounds have a stand-in or nothing on 1.9.4, 212 on 1.16.5 and 76 on 1.20.4: most of what is heard now and then, as a warden's roar and a goat's horn |
+| **And one recording of each other sound** | 12.8 MB, 10 s | 9.4 MB, 8 s | 5.4 MB, 4 s | 0.6 MB | Discs, and some sounds are the same each time |
+| And the discs | 31 MB, 25 s | 27 MB, 21 s | 17 MB, 14 s | 2.2 MB | Some sounds are the same each time |
+| All recordings, without the discs | 47 MB, 38 s | 32 MB, 26 s | 17 MB, 14 s | 2.2 MB | Discs |
+
+The first visit isn't longer for it: who comes when the pack isn't there yet gets the textures alone. The games would take more. *Read in their code:* 50 MB (52,428,800 bytes) in 1.8 to 1.14.4, 100 MB in 1.15.2 to 1.17.1, 250 MB from 1.18.2 on, and Calcite
+publishes up to 250 MiB. All recordings would be over the limit of 1.9 to 1.12.2 together with the textures.
 
 | From | A player gets | How |
 |---|---|---|

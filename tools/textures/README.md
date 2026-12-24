@@ -69,7 +69,7 @@ exception, since every older server said how loud those are.
 
 A recording is one file at Mojang's, listed by its SHA-1, so none has to be fetched to choose among them. `sounds.txt` says what
 a sound is worth, and how much of that a second and a third recording of it still are: steps come back all the time, and one
-recording over and over sounds wrong. The best for its size comes first, up to 5 MB for a player. What an older game has under another name
+recording over and over sounds wrong. The best for its size comes first, up to 5 MB, and then one recording of up to 100 KB for each sound that has none yet. What an older game has under another name
 isn't fetched, and a sound only the game itself plays, such as those of its own digging, is worth nothing here. `engine/gen/sounds.bin` has names, sizes and SHA-1s, no
 recording.
 
