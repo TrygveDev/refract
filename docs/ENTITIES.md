@@ -57,6 +57,7 @@ its size below goes on deciding what a click or a blow hits. [MOB_LOOKS](dev/MOB
 | Bogged | 1.9 to 1.20.4 |
 | Breeze | 1.9 to 1.20.2 |
 | Camel | 1.9 to 1.19.2 |
+| Camel Husk | 1.9 to 1.21.10 |
 | Cod | 1.9 to 1.12.2 |
 | Copper Golem | 1.9 to 1.21.8 |
 | Creaking | 1.9 to 1.21.1 |
@@ -100,10 +101,43 @@ its size below goes on deciding what a click or a blow hits. [MOB_LOOKS](dev/MOB
 | Zombie Nautilus | 1.9 to 1.21.10 |
 
 Of the happy ghast only the young look so, on 1.9 to 1.19.3.
+Of the sheep only the young look so, on 1.9 to 1.21.11.
+Of the mooshroom only the young look so, on 1.9 to 1.21.11.
+Of the rabbit only the young look so, on 1.9 to 1.21.11.
+Of the ocelot only the young look so, on 1.9 to 1.21.11.
+Of the cat only the young look so, on 1.9 to 1.21.11.
+Of the horse only the young look so, on 1.9 to 1.21.11.
+Of the donkey only the young look so, on 1.9 to 1.21.11.
+Of the mule only the young look so, on 1.9 to 1.21.11.
+Of the skeleton horse only the young look so, on 1.9 to 1.21.11.
+Of the zombie horse only the young look so, on 1.9 to 1.21.11.
+Of the villager only the young look so, on 1.9 to 1.21.11.
+Of the zombie villager only the young look so, on 1.9 to 1.21.11.
+Of the zombie only the young look so, on 1.9 to 1.21.11.
+Of the zombified piglin only the young look so, on 1.9 to 1.21.11.
+Of the cow only the young look so, on 1.9 to 1.21.11.
+Of the pig only the young look so, on 1.9 to 1.21.11.
+Of the chicken only the young look so, on 1.9 to 1.21.11.
+Of the wolf only the young look so, on 1.9 to 1.21.11.
+Of the polar bear only the young look so, on 1.10 to 1.21.11.
+Of the husk only the young look so, on 1.10 to 1.21.11.
+Of the llama only the young look so, on 1.11 to 1.21.11.
+Of the drowned only the young look so, on 1.13 to 1.21.11.
+Of the dolphin only the young look so, on 1.13 to 1.21.11.
+Of the turtle only the young look so, on 1.13 to 1.21.11.
+Of the fox only the young look so, on 1.14 to 1.21.11.
+Of the panda only the young look so, on 1.14 to 1.21.11.
+Of the trader llama only the young look so, on 1.14 to 1.21.11.
+Of the bee only the young look so, on 1.15 to 1.21.11.
+Of the piglin only the young look so, on 1.16 to 1.21.11.
+Of the strider only the young look so, on 1.16 to 1.21.11.
+Of the hoglin only the young look so, on 1.16 to 1.21.11.
+Of the zoglin only the young look so, on 1.16 to 1.21.11.
+Of the axolotl only the young look so, on 1.17 to 1.21.11.
+Of the goat only the young look so, on 1.17 to 1.21.11.
+Of the camel only the young look so, on 1.19.3 to 1.21.11.
+Of the armadillo only the young look so, on 1.20.5 to 1.21.11.
 
-A cow of a cold or a warm place looks so too, on 1.9 to 1.21.4.
-A pig of a cold or a warm place looks so too, on 1.9 to 1.21.4.
-A chicken of a cold or a warm place looks so too, on 1.9 to 1.21.4.
 
 ## What each one is shown as
 
