@@ -8,7 +8,7 @@ import step.{Ctx, Handler, Table}
 import steps.s047_107.inventory
 import steps.s047_107.inventory.{plain, uses}
 import steps.s047_107.off_hand.{SHIELD}
-import steps.s047_107.store.{Boss, Entity, Store}
+import steps.s047_107.store.{Boss, Entity, FULL, Mouth, Store}
 import steps.s340_393.legacy.{legacy}
 import wire.{Reader, Writer, from_hex, to_hex}
 
@@ -201,18 +201,40 @@ impl Handler<Store> for Interact {
 }
 
 // Whether 1.8's own game holds an item for as long as the button is down, and says when it is let go: swords,
-// the bow, food and what is drunk (`Item.getItemUseAction`, 1.8.9 jar).
-fn held(item: i32, damage: i32) -> bool {
+// the bow, what is drunk (`Item.getItemUseAction`, 1.8.9 jar), and food it lets the player eat.
+fn held(item: i32, damage: i32, mouth: Mouth) -> bool {
     return match item {
         373 => (damage & 16384) == 0,
         267 | 268 | 272 | 276 | 283 | 261 | 335 => true,
-        260 | 282 | 297 | 319 | 320 | 322 | 349 | 350 | 357 | 360 | 363..=367 | 375 | 391..=394 | 396 | 400 | 411..=413 | 423 | 424 => true,
+        322 => not mouth.unharmed,
+        260 | 282 | 297 | 319 | 320 | 349 | 350 | 357 | 360 | 363..=367 | 375 | 391..=394 | 396 | 400 | 411..=413 | 423 | 424 => mouth.food < FULL and not mouth.unharmed,
         _ => false,
     }
 }
 
+/// `update_health` and `abilities`, only watched: whether the client's game lets the player eat. Today's server also has food that a full
+/// player can eat, such as a suspicious stew, which 1.8 shows as another one, and lets a player in creative mode eat anything.
+struct Health {}
+
+impl Handler<Store> for Health {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        _ = try ctx.r.f32()
+        ctx.store.mouth.food = try ctx.r.varint()
+        ctx.pass()
+    }
+}
+
+struct Abilities {}
+
+impl Handler<Store> for Abilities {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.store.mouth.unharmed = (try ctx.r.u8()) & 1 != 0
+        ctx.pass()
+    }
+}
+
 /// Once per client tick: tells the server that the button was let go, for an item 1.8 shows as one that
-/// isn't held, such as a spyglass as a compass. From 1.9 on the server's word that the player uses something
+/// isn't held, such as a spyglass as a compass, or that it doesn't let the player eat. From 1.9 on the server's word that the player uses something
 /// makes the client say so itself. 1.8 knows nothing of that, but sends a use every fourth tick while the
 /// button is down, so it is up when the fifth goes by without one. One more is waited for, as a horn let
 /// go too early can't be blown again for seven seconds.
@@ -242,7 +264,7 @@ impl Handler<Store> for Use {
         var long = true
         if item != -1 {
             _ = try ctx.r.u8()
-            long = held(i32(item), i32(try ctx.r.i16()))
+            long = held(i32(item), i32(try ctx.r.i16()), ctx.store.mouth)
             try skip(mut ctx.r, Form.Named)
         }
         swing(mut ctx)
@@ -478,6 +500,8 @@ pub fn register(t: mut Table<Store>) {
     t.custom<Dig>(Dir.Down, State.Play, Bound.Serverbound, "block_dig")
     t.custom<Chosen>(Dir.Down, State.Play, Bound.Serverbound, "held_item_slot")
     t.custom<Told>(Dir.Down, State.Play, Bound.Clientbound, "held_item_slot")
+    t.custom<Health>(Dir.Down, State.Play, Bound.Clientbound, "update_health")
+    t.custom<Abilities>(Dir.Down, State.Play, Bound.Clientbound, "abilities")
     t.rewrite<Action>(Dir.Down, State.Play, Bound.Serverbound, "entity_action")
     t.custom<Steer>(Dir.Down, State.Play, Bound.Serverbound, "steer_vehicle")
     t.rewrite<Sign>(Dir.Down, State.Play, Bound.Serverbound, "update_sign")

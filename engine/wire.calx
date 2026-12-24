@@ -961,10 +961,9 @@ pub const LARGE: usize = 4096
 
 /// An empty list with room for `n` bytes and an eighth more, as a power of two from `LARGE` on.
 ///
-/// A player's heap gives a freed block only to what asks for a block of the same size, and a list that grows at its end
-/// takes new memory even where a freed block would do. So a chunk's bytes, written into a list that starts empty, left
-/// blocks behind that nothing used again: over half of what a 1.8.9 player's heap had taken after nine minutes. With few
-/// sizes, made at once, the next chunk takes the last one's blocks.
+/// A list that starts empty is copied each time it outgrows its block, and a chunk's bytes outgrow many. Without this a
+/// call takes 11 % longer over an evening, and on some versions a player's heap takes a MiB more ("What older players
+/// cost" in docs/dev/TESTING.md). With few sizes the next chunk takes the last one's blocks.
 pub fn roomy(n: usize) -> List<u8> {
     var out = List<u8>()
     let want = n + n / 8usize
@@ -982,7 +981,7 @@ impl Writer {
     }
 
     /// A writer with room for a little more than `n` bytes. Use it for what can be as large as a chunk: a buffer that
-    /// grows from nothing leaves every size it had behind in the player's heap (`roomy`).
+    /// grows from nothing is copied at every size it has (`roomy`).
     pub fn room(n: usize) -> Writer {
         return Writer { data: roomy(n), first_problem: none }
     }
