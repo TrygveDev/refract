@@ -131,7 +131,7 @@ node tests/harness/bin/engine-tests.js                                          
 After an edit it compiles only what the edit changed, so an answer about `looks_test.calx` came after 2 to 4 seconds on 23 December, where `calx test` took 30 to 145 on the same full machine, and all 1,587 tests after 24. Right after a merge of `main` they took 78. It says which test failed, where and why. For the calls that led there, run
 `calx test <file> <name>`. For the files of `tools/` and `plugin/` there is only `calx test`. It needs no turn in the queue.
 
-When it says "Calx left something out", nothing is wrong with what you wrote. After an edit Calx compiles only what has changed, and once in a while the program it makes that way lacks a function another part calls (`undefined symbol`, seen with `making.calx` on 23 December), or two parts of it disagree about how large something is: then dozens of tests end in `a block was freed with a size it wasn't allocated with` (seen with `dig_speed.calx` on 24 December). The command, and `check.js` too, then makes the program once more from all of the source (`CALX_NO_INCR=1`), and only that answer counts.
+When it says "Calx left something out", nothing is wrong with what you wrote. After an edit Calx compiles only what has changed, and once in a while the program it makes that way lacks a function another part calls (`undefined symbol`, seen with `making.calx` on 23 December), or two parts of it disagree about how large something is: then dozens of tests end in `a block was freed with a size it wasn't allocated with` (seen with `dig_speed.calx` on 24 December) or `a block that wasn't allocated was freed` (the same day, after any edit in `s340_393/items.calx`). The command, and `check.js` too, then makes the program once more from all of the source (`CALX_NO_INCR=1`), and only that answer counts.
 
 ## A round of bots
 
@@ -782,6 +782,9 @@ games, before and after:
 | 1.21.4, 1.21.8, 26.4.1 | 51329873748 | All but the two riders | | |
 
 From 1.21.2 on Refract leaves these mobs alone, and 26.4.1 itself loses the riders the same way with no Refract between it and the server.
+
+`tests/harness/scenes/mobs-stay.json` is about mobs that stand still while the player takes the resource pack in the world, and Refract has the chunks come once more: a cow, a sheep, a villager, an armor stand, a pig in a boat,
+two item frames and a painting. Before (run 51623713713) all of them were gone on 1.8.9, 1.9.4 and 1.12.2, and only a sheep that came later was there. On 1.13.2 they stayed. Now (runs 51623732082 and 51625293380) they stay on all of them.
 
 The name and the stew stayed even so, because nothing sent afterwards takes them back. Since a trial key is shown as leather and a shelf mushroom
 as rabbit hide, both are gone too, with the packs and without (runs 50981907506 and 50982712896).
