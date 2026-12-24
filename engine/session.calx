@@ -87,6 +87,8 @@ pub enum Effect {
     /// Have the host say where the parts of those mobs are joined (`Ctx.ask_sheets`), and what it said (`Ctx.sheets`).
     AskSheets
     Sheets(List<u8>)
+    /// Whether the player sees armor stands that are invisible (`Ctx.haunts`).
+    Haunts(bool)
     /// Have the host send the client its chunks and items once more (`Ctx.resend`).
     Resend
     /// Tell the host that the server wants chat signed and this client can't (`Ctx.chat_refused`).

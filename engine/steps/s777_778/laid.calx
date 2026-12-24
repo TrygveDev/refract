@@ -272,6 +272,8 @@ pub struct Laid {
     pub unwanted: bool = false
     /// Which of those don't wear anything yet.
     pub waiting: Waiting
+    /// How many of these mobs have now (`likeness`).
+    lent: usize = 0
     /// How often the nearest were looked for.
     turn: i32
     next: i32
@@ -618,6 +620,11 @@ impl Laid {
         return out
     }
 
+    /// Mobs have so many of the armor stands now. The blocks have fewer from the next time on that the nearest are looked for.
+    pub fn lend(mut self, n: usize) { self.lent = n }
+
+    pub fn is_spectator(self) -> bool { return self.spectates }
+
     /// Whether the player sees armor stands that are invisible.
     pub fn spectate(mut self, on: bool) {
         if self.spectates != on { self.looked = none }
@@ -647,7 +654,7 @@ impl Laid {
         var kinds = List<Kind>()
         kinds.reserve(KINDS)
         self.nearby.clear()
-        let limit = if self.spectates and self.ghosts { 0 } else { nearest(self.chunks, self.coats, self.most, self.plates, self.shown, eye, mut kinds, mut self.nearby, mut self.counts) }
+        let limit = if self.spectates and self.ghosts { 0 } else { nearest(self.chunks, self.coats, self.most - self.lent.min(self.most), self.plates, self.shown, eye, mut kinds, mut self.nearby, mut self.counts) }
         for n in 0usize..self.nearby.len() {
             let near = self.nearby[n]
             if near.counts > limit or kinds[near.kind].models.is_empty() { continue }
@@ -1102,6 +1109,23 @@ fn a_block_in_the_ground_has_no_side_that_shows() {
     section.lies_in([0xFFFFFFFFFFFFFFFF; 64])
     // What is beside the first in other sections isn't known.
     assert(section.shut[0] == 0b101010 and section.shut[1] == 0b111111)
+}
+
+@test
+fn blocks_have_what_mobs_leave_them() {
+    let looks = looks_for(340)
+    var laid = Laid.new()
+    laid.serve(340)
+    laid.dress(looks.coats, looks.how, 8usize)
+    laid.went((0.5, 64.0, 0.5))
+    let (state, _) = stairs(laid)
+    for x in 1..7 { laid.set(Position { x: 3 * x, y: 64, z: 0 }, state) }
+    // Half of eight.
+    let before = told(laid.look()).0
+    laid.lend(2)
+    laid.went((1.5, 64.0, 0.5))
+    let after = told(laid.look())
+    assert(before > 0 and after.2 > 0, "{before} {after}")
 }
 
 @test

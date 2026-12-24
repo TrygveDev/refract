@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { items } from './data.js'
 import { NUMBERS } from './items.js'
+import { MOB_NUMBERS } from './mobs.js'
 import { ALWAYS, BEFORE, NOWHERE, itemsOn, leads, marks, nameBefore, shownAt, statesOn } from './stands.js'
 
 const M = 'assets/minecraft/models/'
@@ -41,9 +42,9 @@ test('an item that is told apart by wear stands on the model its line leads to',
   const lines = [worn(1, 250, 'item/flute'), worn(2, 250, 'refract:item/drum'), worn(3, 250, 'item/iron_sword'), worn(1, 250, 'item/drawn', { pulling: 1 }), worn(1, 250, 'item/iron_sword', { damaged: 1 })]
   const files = { [`${M}item/iron_sword.json`]: { overrides: lines }, [`${M}item/flute.json`]: {}, 'assets/refract/models/item/drum.json': {} }
   const list = [1, 2, 3].map(look => ({ id: 100 + look, look, as: 'iron_sword' }))
-  const groups = itemsOn({ protocols: [340], bases: [{ id: sword, uses: 250 }, { id: bow, uses: 384 }], items: [...list, { id: 200, look: 1, as: 'bow' }] }, pack(files), new Set())
+  const groups = itemsOn({ protocols: [340], bases: [{ id: sword, uses: 250, mobs: 2 }, { id: bow, uses: 384 }], items: [...list, { id: 200, look: 1, as: 'bow' }] }, pack(files), new Set())
   assert.deepEqual(groups, [
-    { on: `${M}item/iron_sword.json`, things: [[101, `${M}item/flute.json`], [102, 'assets/refract/models/item/drum.json'], [103, ALWAYS]] },
+    { on: `${M}item/iron_sword.json`, things: [[101, `${M}item/flute.json`], [102, 'assets/refract/models/item/drum.json'], [103, ALWAYS], [MOB_NUMBERS - NUMBERS + sword, 'assets/refract/models/item/drum.json']] },
     // A stand-in whose model isn't in the pack shows itself.
     { on: null, things: [[200, ALWAYS]] }
   ])
