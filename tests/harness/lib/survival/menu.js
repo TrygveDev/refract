@@ -193,7 +193,8 @@ export function predictIn (screen, cursor, slot, button, mode) {
   }
   if (mode === 0) {
     const packed = predictBundle(screen.protocol, held, there, button, same)
-    if (packed) return { slots: { [slot]: packed.there }, cursor: packed.held }
+    // A game says only what a click has changed.
+    if (packed) return { slots: packed.there === there ? {} : { [slot]: packed.there }, cursor: packed.held }
     if (!held || !there || same(there, held)) {
       if (held) {
         // Up to 1.13.2 an empty slot takes a whole stack, also of what doesn't stack (tried in Mojang's own, docs/dev/LEGACY_TEXTURES.md).

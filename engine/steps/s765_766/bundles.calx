@@ -5,7 +5,7 @@
 /// (`types.substitute.limit`). Before, a straw bed is a bed, one of which is all a bundle holds, and the server puts sixteen in.
 ///
 /// The server doesn't compare what is in a bundle (`types.hashed`). So where such a stack and a bundle are in one click,
-/// and where a click with a bundle changed nothing for the client, it is asked for the whole window.
+/// and where a click with a bundle that isn't surely full changed nothing for the client, it is asked for the whole window.
 module steps.s765_766.bundles
 
 import nbt.tag.{Form, read, write}
@@ -18,6 +18,8 @@ const MAX_LIST: usize = 65536
 const MAX_DEPTH: i32 = 16
 
 const BUNDLE: str = "bundle"
+/// So many items of a kind that fills a slot with 64 go in one.
+const HOLDS: i32 = 64
 
 /// The items of which another number fills a slot in one of these games than in 26.4.1 (minecraft-data), and
 /// the goat horn, which is shown as a bone before 1.19.
@@ -36,6 +38,7 @@ pub fn unsure(s: Store, r: mut Reader, slot: i32, button: i32, mode: i32) -> boo
     let n = try r.count(MAX_LIST)
     var bundle = false
     var odd = false
+    var full = false
     // A drag names its slots only here.
     var changed = n > 0usize and slot < 0
     for i in 0usize..n + 1usize {
@@ -46,10 +49,25 @@ pub fn unsure(s: Store, r: mut Reader, slot: i32, button: i32, mode: i32) -> boo
         let tag = (try read(mut r, Form.Nameless)) ?? Tag.End
         bundle = bundle or name == BUNDLE
         odd = odd or unlike(name, tag, 0)
+        full = i == n and name == BUNDLE and items_in(tag) >= HOLDS
     }
     if not bundle { return false }
     let acts = (mode == PICKUP and slot >= 0) or (mode == DRAG and (button & 3) == 2)
-    return odd or (acts and not changed)
+    return odd or (acts and not changed and not full)
+}
+
+// How many items are in a bundle with `tag`. Each takes a 64th of it or more, so with 64 of them it is full in any game.
+fn items_in(tag: Tag) -> i32 {
+    let Tag.Compound(fields) = tag else return 0
+    let list = fields.find("Items") else return 0
+    let Tag.List(held) = list else return 0
+    var sum = 0
+    for one in held {
+        let Tag.Compound(stack) = one else continue
+        let count = stack.find("Count") else continue
+        if let Tag.Byte(n) = count { sum += i32(n) }
+    }
+    return sum
 }
 
 // Whether the client may think of another number of the item `name` to a slot, or of something in it, if it is a bundle.
@@ -103,6 +121,7 @@ fn a_bundle_is_asked_for_only_where_the_games_differ() ! Error {
         ("stone comes out", some(("bundle", "")), some(("stone", "")), 3, 1, PICKUP, false),
         ("laid on a stack", some(("stone", "")), some(("bundle", stones)), 3, 1, PICKUP, false),
         ("nothing fits", none, some(("bundle", stones)), 3, 1, PICKUP, true),
+        ("it is full", none, some(("bundle", "\{Items:[\{id:\"minecraft:stone\",Count:40b\},\{id:\"minecraft:dirt\",Count:24b\}]\}")), 3, 1, PICKUP, false),
         ("thrown out", none, none, -999, 0, PICKUP, false),
         ("a drag begins", none, some(("bundle", stones)), -999, 0, DRAG, false),
         ("a drag ends", some(("bundle", stones)), none, -999, 2, DRAG, false),
