@@ -26,19 +26,13 @@ Take an entry out in the pull request that fixes it, and add what you find. What
   themselves, 1.12.2 664 of 863, 1.13.2 605 of 713, 1.14.4 530 of 635, 1.16.5 461 of 548, 1.18.2 355 of 413 and 1.21.1 229 of 251. They are there for the nearest blocks up to 32 blocks away,
   1,024 at most and 512 stands. Farther off, or in a city of newer stairs, a player sees the stand-ins. *Seen* in Mojang's own game. What still goes
   as something else is what the game draws by code (copper chests, golem statues) and what is smaller than its stand-in: chains, candles, hanging signs on 1.19.2 and older, bells, lecterns.
-- **A side of a newer block that shows only after a change is turned the wrong way for a picture or two**, up to 1.13.2: the edge of a copper door that opens, the side of a bookshelf that is filled. It gets an armor stand of its own, and
-  a new one faces south until its game's next tick. What was there before keeps its stand and changes in one picture. *Seen* in Mojang's own 1.9.4, 1.12.2 and 1.13.2 (run 51567758647). A model that is right for a stand facing south would end it.
-  Start: `onHead` in `tools/textures/coats.js`, `NORTH` in `engine/steps/s777_778/coats.calx`.
-- **Who looks up at a wall of newer blocks sees a strip of stand-ins at the lower edge of the picture**, up to 1.19.3. The game draws an armor stand like ours only while the lower half of its place is in the picture.
-  *Seen* in Mojang's own 1.12.2 and 1.16.5 (run 51566566364). Up to 1.15.2 the stand can be half a block higher. From 1.16 on it can't: it would be as bright as the place above. Start: `FEET` in `engine/steps/s777_778/coats.calx` and `tools/textures/coats.js`.
-- **A spectator up to 1.19.3 sees stand-ins where armor stands show the newer block**, because a spectator sees what is invisible as a ghost. *Seen* in the same run. Start: `plays` in `engine/steps/s777_778/coats.calx`.
+- **Who looks up at a wall of newer blocks sees a strip of stand-ins at the lower edge of the picture** on 1.16 to 1.19.3, and on 1.9 to 1.13.2 who looks up at a ceiling of them. The game draws an armor stand like ours only while the lower half of its place is in
+  the picture, and there it can't be higher, or it would have the light of another place ([why](LEGACY_TEXTURES.md#displays-over-a-stand-in)). *Seen* in Mojang's own 1.12.2 and 1.16.5 (run 51566566364). Start: `feet` in `engine/steps/s777_778/coats.calx`.
 - **Armor stands over newer blocks cost a server more on 1.12.2 than elsewhere**: 0.17 ms of each tick for each player who runs through a town of them, against 0.10 on 1.9.4 and 0.02 on 1.13.2.
   *Measured* with twenty bots (run 51329764556). The aim is 0.1. With 256 stands and not 512 it was still 0.15, so most of it doesn't come from how many there are. It is *suspected* to be in the chunks,
   where the newer blocks are looked for. An owner can lower `newer_textures_displays`, or set it to 0.
   Start: `engine/steps/s777_778/chunk.calx`, and `evening.js --town --perf`.
 - **On 1.14 to 1.16.5 a shelf mushroom is a brown mushroom.** It takes eight states, and fewer are left there of any kind it could go on ([why](LEGACY_TEXTURES.md#which-look-goes-where)). *Measured.*
-- **The middle one of three pieces of string from north to south can be a newer block for one round trip** as the player puts it down, on 1.13 to 1.16.5 and 1.19 to 1.21.3. The game makes that state by itself, it looks like string tied to
-  nothing, and so it is lent: on 1.20.1 to a resin clump. The server's answer puts it right. *Read in the tables.* Keeping it would cost one state (`TripWireBlock` in `tools/textures/carriers.js`).
 - **Two changes within a twentieth of a second can leave a string slack on the player's screen**, up to 1.18.2. What the plugin reads of the blocks around a placed one (`Ctx.ask_around`) goes out a tick later, behind
   what the server has said since. *Seen* once with a bot on 1.13.2 that put down three pieces within 0.1 s. A held button takes 0.2 s for each. Start: `answer` in `plugin/blocks.calx`, the channel `AROUND`.
 - **In survival a middle click on a newer block takes nothing in hand** on 1.21.3 and older, even if the player has that block. The game looks for the

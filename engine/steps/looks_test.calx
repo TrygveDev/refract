@@ -2141,6 +2141,48 @@ fn laid_with(rig: mut Rig, state: i32) -> List<(String, List<u8>)> ! Error {
 }
 
 @test
+fn a_spectator_has_the_same_stands_unless_the_servers_pack_shows_them() ! Error {
+    for client in [110, 340, 404, 498, 754, 761] {
+        // One with a model that is shown from below, and one from its own place or from above.
+        let coats = looks_for(client).coats
+        var state = -1
+        for (first, count) in coats.runs() {
+            for s in first..first + count { if state == -1 and coats.count(s) > 1 and coats.sides(s) & 8 != 0 { state = s } }
+        }
+        for stands in [false, true] {
+            var rig = offered(client, EITHER, true)
+            _ = says_of_it(mut rig, LOADED)
+            rig.t.set_state(State.Play)
+            rig.login()
+            _ = rig.server("custom_payload", left_of(some(Hidden { stands: stands })))
+            _ = rig.server("chunk_batch_start", Writer.new())
+            var at = Writer.new()
+            for v in [2.5, 68.0, 1.5] { at.f64(v) }
+            at.u8(1)
+            _ = rig.does("position", at)
+            var mode = Writer.new()
+            mode.u8(3)
+            mode.f32(3.0)
+            _ = rig.server("game_state_change", mode)
+            var heights = Set<i64>()
+            for (name, body) in try laid_with(mut rig, state) {
+                if not name.starts_with("spawn_entity") { continue }
+                var r = Reader.new(body)
+                _ = try r.varint()
+                _ = try r.uuid()
+                _ = if client < 477 { i32(try r.u8()) } else { try r.varint() }
+                _ = try r.f64()
+                let y = try r.f64()
+                heights.insert(i64.saturate(((y - y.floor()) * 4096.0).floor()))
+            }
+            // Where their feet are: in the middle of their place, where the game's light allows it.
+            let wanted: List<i64> = if stands { [] } else if client < 477 { [20, 2048] } else if client < 735 { [2048] } else { [20] }
+            assert(heights.len() == wanted.len() and wanted.all(|h| heights.contains(h)), "{client}, {stands}: {heights}")
+        }
+    }
+}
+
+@test
 fn versions_from_1_9_on_have_displays_over_stand_ins() {
     var seen = 0usize
     for pack in packs() {

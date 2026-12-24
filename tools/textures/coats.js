@@ -23,8 +23,8 @@ export const DISPLAYS = 762
 
 // What a small stand wears on its head has 0.7 * 0.625 of its size (`CustomHeadLayer`), and its middle is so high above the stand's feet: 1.501
 // (`LivingEntityRenderer`) less the way down to the joint of its head, and up again by a quarter of a block (1.14.4, 1.16.5, 1.17.1 and 1.19.3 jars).
-const WORN = 0.7 * 0.625
-const MIDDLE = 1.501 - 0.03125 - 0.7 * 1.0625 + 0.7 * 0.25
+export const WORN = 0.7 * 0.625
+export const MIDDLE = 1.501 - 0.03125 - 0.7 * 1.0625 + 0.7 * 0.25
 
 /** How far above the floor of its place a stand is whose model is shown from `side`. Why is at `feet` in engine/steps/s777_778/coats.calx, which has the same. */
 export const feet = (protocol, side) => protocol >= 735 || (protocol < NUMBERED && side === 1) ? 20 / 4096 : 0.5
@@ -258,7 +258,7 @@ function dressed (files, part) {
 
 // What a model says for a head, so that it fills the block it is for: the one whose `side` the stand is beside, or its own. In sixteenths of a block. A stand
 // is drawn facing south until its game's first tick with it, whatever it was told, so it does face south, and the model is turned by half.
-function onHead ({ protocol }, side = 0) {
+export function onHead ({ protocol }, side = 0) {
   if (protocol >= DISPLAYS) return {}
   const [axis, end] = FACES[SIDES[side - 1]] ?? [0, 8]
   const by = [0, 0.5 - feet(protocol, side) - MIDDLE, 0]
