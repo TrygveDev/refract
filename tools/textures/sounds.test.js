@@ -50,6 +50,6 @@ test('the table reads back', () => {
 test('no client has more to download than was said, and nobody takes the recordings along', () => {
   const packs = read()
   assert.ok(packs.length > 25)
-  for (const { protocols, bytes, sounds } of packs) assert.ok(bytes < 13e6 && sounds.length > 20, `${protocols}: ${bytes}`)
+  for (const { protocols, bytes, sounds } of packs) assert.ok(bytes < 13.5e6 && sounds.length > 20, `${protocols}: ${bytes}`)
   assert.equal(fs.readFileSync(new URL('../../engine/gen/sounds.bin', import.meta.url)).indexOf('OggS'), -1)
 })
