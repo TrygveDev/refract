@@ -326,11 +326,11 @@ fn a_books_last_page_turns_the_lectern_and_takes_the_book() ! Error {
     assert(alone.len() == 1usize and words(alone[0usize]) == "Lectern||Take the book</refract lectern take>", words(alone[0usize]))
     let two = controls(2, 1)
     assert(two.len() == 1usize, "{two.len()}")
-    assert(words(two[0usize]) == "Lectern||Others see page 2<2>. Show them page||1</refract lectern 1>  2</refract lectern 2>  ||Take the book</refract lectern take>", words(two[0usize]))
+    assert(words(two[0usize]) == "Lectern||Others see page 2<2>. Show them page||1</refract lectern 1>  2</refract lectern 2>||Take the book</refract lectern take>", words(two[0usize]))
     // A full page of numbers, and the rest on the next.
     assert(controls(35, 0).len() == 1usize)
     let many = controls(36, 0)
-    assert(many.len() == 2usize and words(many[1usize]) == "36</refract lectern 36>  ||Take the book</refract lectern take>")
+    assert(many.len() == 2usize and words(many[1usize]) == "36</refract lectern 36>||Take the book</refract lectern take>")
 }
 
 fn block(x: i64, y: i64, z: i64) -> i64 { return ((x & 0x3FFFFFF) << 38) | ((z & 0x3FFFFFF) << 12) | (y & 0xFFF) }
