@@ -3,15 +3,15 @@
 For the plugin's code see [ARCHITECTURE.md](ARCHITECTURE.md), for its tests [TESTING.md](TESTING.md), and for what GitHub runs [CI.md](CI.md). How a server owner installs and
 sets it is in [the guide](../../plugin/README.md).
 
-The SDK and the test server come from [Calcite at 326e10a2](https://github.com/ellipog/calcite/commit/326e10a2f9eb14104a5392b84776d567d4201525),
-pinned in `plugin/get-sdk.sh`. That SDK has plugin API 1.16, and the plugin asks for it in `plugin.toml` since it uses `connection_resend`, so the first public build that has all of it is
-`nightly-2026-12-23`. Calcite loads a plugin that asks for a newer minor version than it has, and says nothing. So Refract says it itself in the log (`say_if_old` in `plugin/refract_plugin.calx`):
+The SDK and the test server come from [Calcite at 0eab04c6](https://github.com/ellipog/calcite/commit/0eab04c6e6b90891d26bc0de7091c9dc359715b5),
+pinned in `plugin/get-sdk.sh`. That SDK has plugin API 1.21, and the plugin asks for it in `plugin.toml` since it says that its players can be kept through a restart (`TRANSLATE_FLAG_RESUME`), so the first public build that has all of it is
+`nightly-2026-12-24`, which is that commit. Calcite loads a plugin that asks for a newer minor version than it has, and says nothing. So Refract says it itself in the log (`say_if_old` in `plugin/refract_plugin.calx`):
 on `nightly-2026-12-22` everything loads and only what is new in 1.16 is missing, and an older one refuses the plugin for `missing_capability`. *Tried* on both, and on
 `nightly-2026-12-23`, which gets no such line. Whoever moves the pin changes the date in `NEEDS` there.
 
 ## Build
 
-Use Calx `0.1.0-nightly.202612201104`, Bash, Git and a Calcite executable: a public build, or one built from that
+Use Calx `0.1.0-nightly.202612240214`, Bash, Git and a Calcite executable: a public build, or one built from that
 commit or a newer one. Calcite itself needs a newer Calx, named in `.github/scripts/get-calcite.sh`. From the Refract repository root:
 
 ```sh
@@ -66,7 +66,7 @@ Without that call a translator has the defaults.
 2. **The file, and everything that plays it**, is one run of GitHub's workflow, from one commit of `main` on which `ci` is green:
 
    ```sh
-   gh workflow run release-file.yml -f ref=$(git rev-parse origin/main) -f calcite=nightly-2026-12-23 -f before=v<the last version>
+   gh workflow run release-file.yml -f ref=$(git rev-parse origin/main) -f calcite=nightly-2026-12-24 -f before=v<the last version>
    ```
 
    It builds all three libraries, packs them with the public Calcite named there, and checks that the Linux ones run wherever Calcite's own nightly does and that neither x64 one needs AVX2. Then **that very file**
