@@ -2,8 +2,7 @@
 // a move back, tells the client that it glides, and hears it land. A rocket is used on the way. Up to 1.11 the client has to be told
 // how it pulls (`engine/steps/s315_316/rockets.calx`), as `rockets.json` has Mojang's own games fly.
 import { HOME } from '../context.js'
-import { listen } from '../entities.js'
-import { Mirror, action, flags, line, send, through } from '../player.js'
+import { Mirror, action, flags, line, listen, send, through } from '../player.js'
 
 /** The first protocol, 1.11.1, whose game works out for itself how a rocket pulls. A rocket lasts for at least 20 ticks. */
 const PULLED = 316
@@ -18,7 +17,8 @@ export default {
     const { server, client, username: me } = ctx
     if (client.protocol < 107) return { skipped: 'there is no elytra before 1.9' }
     const mine = new Mirror(client)
-    const heard = listen(client)
+    let heard = []
+    const quiet = listen(client, (name, p) => { if (name === 'entity_velocity' && p.entityId === client.selfId()) heard.push(p) })
     const glides = async () => (await flags(server, ['is_fall_flying'])).length > 0
     const told = () => ((mine.data.get(0) ?? 0) & 0x80) !== 0
     const rows = []
@@ -40,7 +40,7 @@ export default {
       if (!await ctx.until(told, 800)) ctx.problem('the client is not told that it glides')
       await way
       from = glide.at(-1)
-      const lit = Date.now()
+      heard = []
       const fast = through(ctx, line(from, { x: 0, y: -0.1, z: 1.4 }, 20))
       if (client.bot) client.bot.activateItem()
       else send(client, 'use_item', { hand: 'main_hand', sequence: ++client.serial, rotation: { x: 0, y: 10 } })
@@ -49,7 +49,7 @@ export default {
       if (!await glides()) ctx.problem('the player no longer glides after the rocket')
       from = client.position()
       // Each move in the air while the rocket burns has an answer, and the player looks 10 degrees down.
-      const pulls = heard.since(lit, /^entity_velocity$/).map(p => p.data).filter(d => d.entityId === client.selfId())
+      const pulls = heard
       const last = client.protocol < PULLED && pulls.length ? speedOf(pulls.at(-1)) : null
       if (client.protocol >= PULLED) {
         if (pulls.length) ctx.problem(`a game that knows how a rocket pulls is told so as well, ${pulls.length} times`)
@@ -70,8 +70,8 @@ export default {
       rows.push({ undone, refused, pulls: pulls.length, off, health: await server.data('Health') })
       await ctx.compare()
     } finally {
+      quiet()
       mine.stop()
-      heard.stop()
       await server.ask(`item replace entity ${me} armor.chest with minecraft:air`)
       await server.ask(`effect give ${me} minecraft:instant_health 1 5 true`)
     }
