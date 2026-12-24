@@ -25,6 +25,11 @@ What somebody saw who looked at whole evenings in Mojang's own games, worst firs
 - **1.8 shows 206 of the 948 newer blocks as themselves**: 60 on states to spare, 45 such as banners and heads by the data beside them, and 101 whole blocks, near the player, by
   [armor stands that hold up a picture for each side](LEGACY_TEXTURES.md#whole-blocks-on-18). None of those states is left that anything newer could use ([why](LEGACY_TEXTURES.md#18-to-1122)), and
   the stands carry whole blocks only: no stairs, slabs, plants or doors. *Measured.* Which blocks, and why not the others, is in [BLOCK_LOOKS](../BLOCK_LOOKS.md).
+- **With the pack, a player of 1.8 can't build where the stands of a newer whole block have their feet**, which is the free place in front of each side that can be seen, also when the block they
+  click there is an older one. *Seen* in Mojang's own 1.8.9 (scene `beside-newer-blocks.json`, run 51670824721: 5 of 6 places refused). Torches, doors and signs go down. The likely reason: the game itself refuses a solid block
+  where a living thing is, also one without a size, and then says only that the item was used in the air. Two ways out, neither tried. A stand exactly on the edge of a place shouldn't be in the way, but on the higher
+  edge it takes its light from the next place, so the pictures would have to lie otherwise in their items (`tools/textures/plates.js`). Or Refract works out which block was meant from where the player looks, for which it has to
+  know the older blocks around them too. Start: `engine/steps/s777_778/plates.calx`.
 - **From 1.9 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the blocks no state is left for**, up to 1.19.3 armor stands. With them 1.9.4 shows 856 of 933 newer blocks as
   themselves, 1.12.2 787 of 863, 1.13.2 649 of 713, 1.14.4 573 of 635, 1.16.5 501 of 548, 1.18.2 385 of 413 and 1.21.1 229 of 251. They are there for the nearest blocks up to 32 blocks away,
   1,024 at most and 512 stands. Farther off, or in a city of newer stairs, a player sees the stand-ins. *Seen* in Mojang's own game. What still goes
@@ -56,6 +61,7 @@ What somebody saw who looked at whole evenings in Mojang's own games, worst firs
 [ITEMS](../ITEMS.md) lists what every item becomes on every version, and why where that isn't like the real one. *Measured* in the
 packets. What is left:
 
+- **A data pack's own music disc** has the line of the disc it was made from below its name, up to 1.20.4. *Read in code.*
 - **A spear's charge on foot does nothing on 1.8**, because the game walks slowly while it blocks with the sword it is shown. On
   a mount it should work, which was not played. Up to 1.21.10 a shield in the off hand goes up with every use of a spear, and slows the player too. *Read in the jars.*
 - **Stand-ins stack higher or lower than the real item** up to 1.20.4, where a stack can't say its limit itself.
@@ -188,6 +194,8 @@ out. All *read in the client's files* unless it says otherwise.
   carpet, it takes that one out of the client's view until its block is told again, on 1.8, and from 1.13 to 1.17.1 if it has the same color (*read in the 1.9.4 and 1.12.2 jars*). Under a whole
   block it is dark, since these games light a falling block from the block its top is in.
 - **A thrown potion can lose its colour** on 1.9 to 1.9.4. Vanilla has the same fault.
+- **An evoker's fangs don't snap shut** up to 1.10.2, where they are a skull half as large. With the pack they could look like themselves from 1.9 on. Start: `engine/steps/s210_315/fangs.calx`.
+- **1.8.0 shows flames** on fish, fangs and the lines of a text, which newer 1.8 games don't, until the player has clicked on one of their stands. Only then does Refract know that it is 1.8.0.
 - **Wind charges burn** on 1.8, where they are small fireballs, and a player can't hit one away. Nothing white flies there without falling.
 
 ### Seen in tests, and not understood
