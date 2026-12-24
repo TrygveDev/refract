@@ -93,6 +93,14 @@ impl Client {
         return out
     }
 
+    // The player says where they are.
+    fn looks_from(mut self, x: f64) {
+        var w = Writer.new()
+        for v in [x, 64.0, 0.0] { w.f64(v) }
+        var r = Reader.new(w.into_bytes())
+        self.m.stands(mut r)!
+    }
+
     // What it gets once `ticks` have passed.
     fn waits(mut self, ticks: i64) -> List<(String, List<u8>)> {
         self.now += ticks
@@ -217,10 +225,7 @@ fn the_nearest_are_shown_and_the_others_have_their_stand_ins() {
         _ = c.spawns(GOLEM + i32.wrap(i), x)
         assert(count(c.is_told(GOLEM + i32.wrap(i), 0, "", 0), "spawn_entity") == (if i < 2 { 3usize } else { 0 }))
     }
-    var w = Writer.new()
-    for v in [40.0f64, 64.0, 0.0] { w.f64(v) }
-    var r = Reader.new(w.into_bytes())
-    c.m.stands(mut r)!
+    c.looks_from(40.0)
     // The player has gone to the other side of them: the second is the farthest now.
     let all = c.waits(20)
     assert(count(all, "entity_destroy") == 1usize and count(all, "spawn_entity") == 3usize)
@@ -234,13 +239,18 @@ fn one_of_many_parts_takes_the_place_of_others() {
         _ = c.spawns_a("breeze", id, f64(id))
         _ = c.gets("entity_metadata", one_entry_of(id, 0, 0, 0))
     }
-    var w = Writer.new()
-    for v in [0.0f64, 64.0, 0.0] { w.f64(v) }
-    var r = Reader.new(w.into_bytes())
-    c.m.stands(mut r)!
+    c.looks_from(0.0)
     // Two of twelve displays are more than two of eight.
     let all = c.waits(20)
     assert(count(all, "entity_destroy") == 1usize and count(all, "spawn_entity") == 0usize)
+    // One of six is less than one of eight, unless it moves by the clock.
+    for (walk, gone) in [(Walk {}, 0usize), (hovering(), 1)] {
+        var one = walking(768, 1usize, walk)
+        _ = one.spawns(GOLEM, 0.0)
+        assert(count(one.is_told(GOLEM, 0, "", 2), "spawn_entity") == 6usize)
+        one.looks_from(0.0)
+        assert(count(one.waits(20), "entity_destroy") == gone)
+    }
 }
 
 @test
@@ -403,10 +413,15 @@ fn a_creaking_makes_more_steps_than_others_for_a_block() {
     assert(golem > 0.03 and golem < 0.11 and creaking > 0.3, "{golem} {creaking}")
 }
 
+// A round of twelve ticks, in which only the leg moves.
+fn hovering() -> Walk {
+    let points: List<[f64; 6]> = [0.0f64, 1.5, 3.0, -1.5].to_list().map(|a| [a, 0.0, 0.0, 0.0, 0.0, 0.0])
+    return Walk { round: 12.0, gain: 1.0, rest: 1.0, legs: 0.0, clock: 1.0, bones: [[], [], [], points] }
+}
+
 @test
 fn a_mob_may_move_by_the_clock() {
-    let points: List<[f64; 6]> = [0.0f64, 1.5, 3.0, -1.5].to_list().map(|a| [a, 0.0, 0.0, 0.0, 0.0, 0.0])
-    var c = walking(763, 8usize, Walk { round: 12.0, gain: 1.0, rest: 1.0, legs: 0.0, clock: 1.0, bones: [[], [], [], points] })
+    var c = walking(763, 8usize, hovering())
     _ = c.spawns(GOLEM, 0.0)
     _ = c.is_told(GOLEM, 0, "", 0)
     var turns = List<f32>()

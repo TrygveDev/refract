@@ -392,13 +392,13 @@ impl Likeness {
         return n
     }
 
-    // How many displays a mob has, or would have.
+    // How many displays a mob has, or would have. One that moves by the clock is told of all the time, so each of its displays costs as much as two.
     fn takes(self, b: Body) -> usize {
         let look = b.look else return 0
         if self.sheets.is_empty() { return 0 }
         var n = 0usize
         for l in self.looks[look].layers { n += self.sheets[l.shape].bones.count(|bone| not bone.is_empty()) }
-        return n
+        return if self.sheets[self.looks[look].layers[0].shape].walk.clock > 0.0 { 2 * n } else { n }
     }
 
     // Finds out which mobs are the nearest.
