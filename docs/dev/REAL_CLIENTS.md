@@ -228,9 +228,11 @@ where that is `0 -60 0`. The world is flat unless the scene says otherwise, and 
 | `{"type": "Dear diary"}` | Types it into the screen that is open, such as a book or a sign. |
 | `{"chat": "[No thanks]"}` | Clicks on that text in the chat, with a picture before and after. The chat has to be open: `{"key": "t"}`. |
 | `{"question": 1}` | Makes the folder 1.8 needs, says yes to the game's question about a pack and waits until the pack is loaded. |
+| `{"other": {"stand": [0.5, 0, 4.5], "look": [0.5, 1.6, 0.5], "item": "iron_spear"}}` | A second player, a bot that plays the newest version, stands there, looks at that point and has that in the main hand. For what one player sees of another. `{"other": "press"}` and `{"other": "release"}` hold and let go of its use button. |
 | `{"rejoin": 12}` | Leaves by the game's menu and joins again from the server list, so many times. |
 | `{"return": 3}` | After the game has thrown the player out: back to the server list and in again, at most so many times. The notes of the check say how each try ended. It fails if the player never gets in, or was not thrown out. For finding out what a fault does to a player. |
 | `{"wait": 1000}`, `{"shot": "name"}` | Waits; takes a picture. |
+| `{"film": "name", "part": [480, 270], "commands": ["setblock ...", 250]}` | Every picture the game draws while these server commands run, on one sheet, in order from the left and from the top. A number is a wait in ms, and `part` how much around the middle of the screen is kept, in pixels. For what is wrong for one or two pictures only, which a `shot` never catches. `ms` in the notes says when each came. 200 at most. |
 | `{"hears": "entity.sniffer.hurt"}` | Fails unless the game's log says within five seconds (`"within"`: milliseconds) that it played what the newest game plays for that sound, since the last step that could make one. With `"times": 1` it listens for a second more and fails if the sound came twice: a game that plays something by itself must not be told as well. A list of sounds is for one that older games have another recording for: any of them will do. `tests/harness/scenes/pack-sounds.json` with `pack=own` plays two sounds out of a server's pack. |
 | `{"expect": "block 2 -60 0 minecraft:air"}` | Asks the server `execute if ...` and fails if it says no. |
 

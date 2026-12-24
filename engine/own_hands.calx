@@ -18,6 +18,9 @@
 /// A bucket with a creature in it isn't used on the block but in the air behind it. A game that knows it as one pours it out there and is through
 /// with the click. One that only shows a picture of it does nothing, and goes on to the other hand.
 ///
+/// Up to 1.16.5 no game knows that an axe scrapes copper or takes its wax off, or that honeycomb puts wax on. Today's server leaves both the sound
+/// and the arm to the player's own game (`BlockTransformer.transformBlock`), so the client is told of both.
+///
 /// All this is at the server's end of the chain and in the server's format.
 module own_hands
 
@@ -81,6 +84,21 @@ const TURNED: [(i32, i32, i32, i32, str, f32, f32, i32); 13] = [
 /// A comparator that subtracts sounds a little higher (`ComparatorBlock.useWithoutItem`): the third and the fourth of each four states.
 const COMPARATOR: i32 = 273
 const SUBTRACTS: f32 = 0.55
+
+/// The first protocol (1.17) that knows copper.
+const COPPER_FROM: i32 = 755
+/// Copper in 26.4.1: the first state of each kind of block and how many states one block of it has. Eight blocks follow each other: fresh, exposed,
+/// weathered and oxidized, and the same with wax. Not here are doors and trapdoors, which open under most clicks, and that looks the same from here.
+const COPPER: [(i32, i32); 13] = [
+    (10137, 32), (10399, 6), (25031, 4), (33216, 1), (33226, 1), (33234, 1), (33242, 80), (33882, 6), (34954, 2), (34970, 4), (35002, 24), (35194, 32), (35450, 24),
+]
+const OXIDIZED: i32 = 3
+const HONEYCOMB: i32 = 1556
+const AXES: [i32; 7] = [1051, 1056, 1061, 1066, 1071, 1076, 1081]
+/// The sounds, by their numbers there.
+const SCRAPE: i32 = 69
+const WAX_OFF: i32 = 70
+const WAX_ON: i32 = 587
 
 /// What a (client, server) pair needs.
 pub struct OwnHands {
@@ -258,9 +276,11 @@ impl OwnHands {
                     return
                 }
             }
-            let hand = holds(d.uses[i], state)
+            let (tool, rubbed) = if clicked and self.client < COPPER_FROM { rubs(d.uses[i], state) } else { (-1, 0) }
+            let hand = if tool >= 0 { tool } else { holds(d.uses[i], state) }
             let idle = if hand == 1 { d.uses[i].idle_other } else { hand == 0 and d.uses[i].idle }
-            let (number, volume, pitch) = self.sound_of(hand >= 0, idle, state, clicked) else continue
+            let made = if tool >= 0 { some((rubbed + 1, 1.0f32, 1.0f32)) } else { self.sound_of(hand >= 0, idle, state, clicked) }
+            let (number, volume, pitch) = made else continue
             out.push(self.heard(number, BLOCKS, at, volume, pitch, mut chance))
             if idle and d.player >= 0 {
                 var swing = Writer.new()
@@ -305,6 +325,21 @@ fn poured(item: i32) -> i32? {
         if bucket == item { return some(number) }
     }
     return none
+}
+
+// The hand that has scraped or waxed copper which is `state` now, 0 for the main one and 1 for the other, or -1 for none, and the number of the sound.
+// Copper without wax may have had some or been a stage older. Nothing but wax comes off the oldest, and for the others it is said to be scraped:
+// the server doesn't tell, and only a map of the world before would.
+fn rubs(u: Use, state: i32) -> (i32, i32) {
+    for (first, size) in COPPER {
+        let block = (state - first) / size
+        if state < first or block > 7 { continue }
+        for (hand, item) in [(0, u.item), (1, u.other)] {
+            if block > OXIDIZED and item == HONEYCOMB { return (hand, WAX_ON) }
+            if block <= OXIDIZED and AXES.to_list().contains(item) { return (hand, if block == OXIDIZED { WAX_OFF } else { SCRAPE }) }
+        }
+    }
+    return (-1, 0)
 }
 
 // The hand whose block `state` is, 0 for the main one and 1 for the other, or -1 for none.
@@ -417,6 +452,37 @@ fn a_block_the_game_does_nothing_with_is_heard_and_swings_the_arm() ! Error {
         assert(got[0].id == 1 and got[1].id == 4 and got[1].body == [9, u8.wrap(hand), 1, 6])
         // The client says that its arm swung, once, and after that means it.
         assert(not old.stops(mut d, 1) and old.stops(mut d, 0) and not old.stops(mut d, 0))
+    }
+}
+
+@test
+fn copper_is_heard_under_an_axe_and_honeycomb() ! Error {
+    let names: List<str> = ["block_change", "sound_effect", "login", "respawn", "swing_animation"]
+    let at = Position { x: 20, y: -60, z: -5 }
+    let axe = AXES[1]
+    // The client, what is in its hands, what the copper is then, and the sound.
+    for (client, item, other, state, sound) in [
+        (754, axe, -1, 33216, SCRAPE), (754, axe, -1, 33218, SCRAPE), (754, axe, -1, 33219, WAX_OFF), (107, axe, -1, 33482, WAX_OFF), (754, 1, axe, 35450, SCRAPE),
+        (754, HONEYCOMB, -1, 33220, WAX_ON), (754, HONEYCOMB, -1, 35641, WAX_ON), (47, HONEYCOMB, -1, 10392, WAX_ON), (754, -1, HONEYCOMB, 10446, WAX_ON),
+        // Not by these: what was there already, another thing in the hand, a door, and a game that has copper.
+        (754, axe, -1, 33220, 0), (754, HONEYCOMB, -1, 33216, 0), (754, 1, -1, 10137, 0), (754, axe, -1, 33930, 0), (755, axe, -1, 33216, 0), (754, axe, -1, 33224, 0),
+    ] {
+        let old = own_hands(client, NEWEST, names, ["block_place", "use_item"], ["arm_animation"])!
+        var chance = Chance {}
+        var d = Doings { player: 9 }
+        d.uses.push(Use { at, beside: Position { x: 20, y: -59, z: -5 }, item, other, idle: item != 1, idle_other: true, sequence: 1 })
+        var w = Writer.new()
+        w.position(at, NEWEST)
+        w.varint(state)
+        let body = w.into_bytes()
+        assert(old.hears(mut d, 0, body.copy(), mut chance).is_empty())
+        let got = old.hears(mut d, 0, body, mut chance)
+        assert(got.len() == (if sound == 0 { 0usize } else { 2 }), "{client} {state}: {got.len()}")
+        if sound == 0 { continue }
+        var r = Reader.new(got[0].body.copy())
+        assert(got[0].id == 1 and (try r.varint()) == sound + 1 and (try r.varint()) == BLOCKS, "{client} {state}")
+        let hand = if item == axe or item == HONEYCOMB { 0u8 } else { 1 }
+        assert(got[1].id == 4 and got[1].body == [9, hand, 1, 6], "{client} {state}")
     }
 }
 

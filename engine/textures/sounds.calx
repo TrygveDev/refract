@@ -3,7 +3,7 @@
 /// the game's sounds or of a server's pack, and the client is told to play it by that name.
 ///
 /// `gen/sounds.bin` is written by tools/textures/sounds.js from Mojang's lists. A recording is its name, its size and its SHA-1, under
-/// which Mojang hands it out; none of them is in Refract. Numbers are VarInts unless it says otherwise, and texts have their
+/// which Mojang hands it out; none of them is in Refract. Nobody goes through all of them to find one: a call of the plugin has 10 ms. Numbers are VarInts unless it says otherwise, and texts have their
 /// length first:
 ///
 /// ```text
@@ -15,7 +15,7 @@
 ///                 and pitch in thousandths
 /// 3 packs:      bytes each: protocols, a bit for each sound it has, a bit for each recording that is in it, a bit for
 ///                 each that the game has itself, and how many of those it calls otherwise: recording, text name there
-/// 4 recordings: 20 bytes SHA-1, size, text name
+/// 4 recordings: u16 how many, u32 for each: where it is behind these, then each: 20 bytes SHA-1, size, text name
 /// ```
 module textures.sounds
 
@@ -26,7 +26,7 @@ import textures.subtitles.{subtitle}
 import wire.{MAX_STRING, Reader, WireError}
 import words.lookup.{Known, find}
 
-const FORMAT: u8 = 1
+const FORMAT: u8 = 2
 const HEAD: usize = 5
 const MOST: usize = 65536
 const VOLUME: u8 = 1
@@ -57,10 +57,25 @@ fn count_of_sounds() -> usize {
     return u16_at(section(2))
 }
 
+fn count_of_recordings() -> usize {
+    return u16_at(section(4))
+}
+
 // Where the sound at `place` of section 2 starts.
 fn sound_at(place: usize) -> usize {
-    let start = section(2)
-    return start + 2 + 4 * count_of_sounds() + u32_at(start + 2 + 4 * place)
+    return indexed(section(2), place)
+}
+
+// The same for any section that says first where each of its things is.
+fn indexed(start: usize, place: usize) -> usize {
+    return start + 2 + 4 * u16_at(start) + u32_at(start + 2 + 4 * place)
+}
+
+// The name of the recording at `place` of section 4, without its folder and what it ends with.
+fn recording_name(place: usize) -> String {
+    let (_, name) = varint_at(indexed(section(4), place) + 20)
+    let (len, text) = varint_at(name)
+    return String.from_utf8(SOUNDS[text..text + len]) ?? String()
 }
 
 fn has(bits: usize, n: usize) -> bool {
@@ -131,8 +146,7 @@ fn compare(wanted: List<u8>, at: usize) -> i32 {
     return i32.wrap(wanted.len()) - i32.wrap(len)
 }
 
-// The VarInt at `at`, and where the next thing starts. A fetched recording has this module look through the table once more, so it is read
-// where it lies.
+// The VarInt at `at`, and where the next thing starts. The table is read where it lies.
 fn varint_at(at: usize) -> (usize, usize) {
     var (value, shift, next) = (0usize, 0u32, at)
     loop {
@@ -187,16 +201,14 @@ pub fn list_for(protocol: i32, piece: usize) -> String? {
 }
 
 /// So many that a piece is written well within a call of the plugin.
-const SOUNDS_A_PIECE: usize = 200
+const SOUNDS_A_PIECE: usize = 120
 
 /// How many recordings the pack for `protocol` has.
 pub fn count_for(protocol: i32) -> usize {
     let at = pack_at(protocol) else return 0
     let there = at + bytes_for(count_of_sounds())
     var count = 0usize
-    for i in 0usize..varint_at(section(4)).0 {
-        if has(there, i) { count += 1 }
-    }
+    for b in 0usize..bytes_for(count_of_recordings()) { count += usize.wrap(SOUNDS[there + b].count_ones()) }
     return count
 }
 
@@ -205,19 +217,26 @@ pub fn recordings_for(protocol: i32, from: usize = 0, most: usize = MOST) -> Lis
     var out = List<Recording>()
     let bits = pack_at(protocol) else return out
     let there = bits + bytes_for(count_of_sounds())
-    let (all, first) = varint_at(section(4))
-    var (at, before) = (first, 0usize)
-    for i in 0usize..all {
-        if out.len() == most { break }
-        let (size, name) = varint_at(at + 20)
-        let (len, text) = varint_at(name)
+    var (before, i) = (0usize, 0usize)
+    let count = count_of_recordings()
+    while i < count and out.len() < most {
+        if i % 8 == 0 {
+            // Eight at once as long as none of them is wanted.
+            let some_of_them = usize.wrap(SOUNDS[there + i / 8].count_ones())
+            if before + some_of_them <= from {
+                before += some_of_them
+                i += 8
+                continue
+            }
+        }
         if has(there, i) {
             before += 1
             if before > from {
-                out.push(Recording { sha1: hex(SOUNDS[at..at + 20]), size: size, path: "assets/{OURS}/sounds/{String.from_utf8(SOUNDS[text..text + len]) ?? String()}.ogg" })
+                let at = indexed(section(4), i)
+                out.push(Recording { sha1: hex(SOUNDS[at..at + 20]), size: varint_at(at + 20).0, path: "assets/{OURS}/sounds/{recording_name(i)}.ogg" })
             }
         }
-        at = text + len
+        i += 1
     }
     return out
 }
@@ -226,23 +245,12 @@ fn listed(protocol: i32, bits: usize, first: usize) -> String? ! WireError {
     let sounds = count_of_sounds()
     if first >= sounds { return none }
     let last = (first + SOUNDS_A_PIECE).min(sounds)
-    var r = Reader.new(SOUNDS[section(4)..])
-    let files = try r.count(MOST)
-    let there = bits + bytes_for(sounds)
-    let its = there + bytes_for(files)
-    // What each recording is called in the client, or nothing if it doesn't have it.
-    var names = List<String>()
-    for i in 0usize..files {
-        try r.skip(20)
-        _ = try r.varint()
-        let name = try r.string(MAX_STRING)
-        names.push(if has(there, i) { "{OURS}:{name}" } else if has(its, i) { "{GAMES}{name}" } else { String() })
-    }
-    let from = its + bytes_for(files)
-    var other = Reader.new(SOUNDS[from..section(4)])
+    let files = count_of_recordings()
+    var names = Names { there: bits + bytes_for(sounds), its: bits + bytes_for(sounds) + bytes_for(files), other: Map<usize, String>() }
+    var other = Reader.new(SOUNDS[names.its + bytes_for(files)..section(4)])
     for _ in 0usize..(try other.count(MOST)) {
         let i = usize.wrap(try other.varint())
-        names[i] = "{GAMES}{try other.string(MAX_STRING)}"
+        names.other.insert(i, try other.string(MAX_STRING))
     }
     var out = String()
     var begun = false
@@ -260,7 +268,22 @@ fn listed(protocol: i32, bits: usize, first: usize) -> String? ! WireError {
     return some(out)
 }
 
-fn write_sound(out: mut String, given: own Reader, protocol: i32, names: List<String>) ! WireError {
+// What the recordings are called in a client: where the bits are of those its pack has and of those the game has, and the names that are others there.
+struct Names {
+    there: usize
+    its: usize
+    other: Map<usize, String>
+}
+
+impl Names {
+    // Nothing for one the client doesn't have.
+    fn of(self, i: usize) -> String {
+        if let name = self.other.find(i) { return "{GAMES}{name}" }
+        return if has(self.there, i) { "{OURS}:{recording_name(i)}" } else if has(self.its, i) { "{GAMES}{recording_name(i)}" } else { String() }
+    }
+}
+
+fn write_sound(out: mut String, given: own Reader, protocol: i32, names: Names) ! WireError {
     var r = given
     out.push_str("\"{try r.string(MAX_STRING)}\":\{")
     let key = try r.string(MAX_STRING)
@@ -270,7 +293,7 @@ fn write_sound(out: mut String, given: own Reader, protocol: i32, names: List<St
     out.push_str("\"sounds\":[")
     var first = true
     for _ in 0usize..(try r.count(MOST)) {
-        let name = names[usize.wrap(try r.varint())].copy()
+        let name = names.of(usize.wrap(try r.varint()))
         let how = try r.u8()
         var line = "\{\"name\":\"{name}\""
         if how & VOLUME != 0 { line.push_str(",\"volume\":{thousandths(try r.varint())}") }

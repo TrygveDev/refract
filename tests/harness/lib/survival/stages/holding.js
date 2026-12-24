@@ -219,6 +219,13 @@ export default {
     // Up to 1.16.5 a walking speed below zero is what makes the game zoom (`engine/spyglass.calx`).
     let walks = []
     const deaf = listen(client, (name, p) => { if (name === 'abilities') walks.push(p.walkingSpeed) })
+    // The way a game from 1.21.2 to 1.21.10 is told that others hold up what is in the player's main hand.
+    let heldUp = null
+    const blind = listen(eye.client, (name, p) => {
+      if (name !== 'entity_equipment' || p.entityId !== client.selfId()) return
+      const hand = p.equipments?.find(e => e.slot === 0)
+      if (hand) heldUp = hand.item.components?.find(c => c.type === 'consumable')?.data.animation ?? null
+    })
     try {
       // Begins with the button, and is over when it is let go.
       for (const item of ['spyglass', 'goat_horn[instrument="minecraft:ponder_goat_horn"]', 'iron_spear', 'shield']) {
@@ -233,6 +240,9 @@ export default {
         seen[what] = during && !after
         if (!during) ctx.problem(`${what}: held for 0.9 s, and nobody sees it used`)
         if (after) ctx.problem(`${what}: still used ${patience / 1000} s after the button was let go`)
+        // A spear is a sword there, which has no way to be used by itself.
+        const up = what === 'iron_spear' && protocol >= 768 && protocol < 774
+        if ((heldUp === 'block') !== up) ctx.problem(`${what}: others are ${up ? 'not ' : ''}told to hold it up as a shield is`)
         const zooms = walks.map(speed => speed < 0).join()
         const expected = what === 'spyglass' && protocol < 755 ? 'true,false' : ''
         if (zooms !== expected) ctx.problem(`${what}: walking speeds ${walks.join(', ') || 'none'} came for the view`)
@@ -291,7 +301,7 @@ export default {
       if (!seen.brush) ctx.problem('brush: the sand still hides what is in it after 6.5 s')
       await server.order(`clear ${ctx.username}`)
       await server.ask('kill @e[type=!minecraft:player]')
-    } finally { deaf(); await eye.quit() }
+    } finally { deaf(); blind(); await eye.quit() }
     return seen
   }
 }
