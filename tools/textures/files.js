@@ -65,7 +65,8 @@ export const SINCE = {
   plainPictures: 393
 }
 
-const misread = png => png[25] === 0 || png[25] === 4 || (png[25] === 2 && png.includes('tRNS'))
+/** Whether a game before 1.13 shows a picture wrongly, by its bytes. */
+export const misread = png => png[25] === 0 || png[25] === 4 || (png[25] === 2 && png.includes('tRNS'))
 
 // Finds what `pattern` matches in the text and gives [from, length, replacement] for each.
 const changes = (s, pattern, by) => [...s.matchAll(pattern)].map(m => [m.index, m[0].length, by(m)])

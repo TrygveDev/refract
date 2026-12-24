@@ -1,0 +1,263 @@
+/// Mobs on armor stands (`puppets`), as a game shows them that moves a stand over three ticks and turns its head at once.
+module puppets_test
+
+import likeness_test.{Client, GOLEM, OLDER, id_of, joined, walking}
+import std.java.math.{cos, sin}
+import textures.bones.{SMALL_JOINT}
+import textures.walks.{Walk}
+import turning.{PI, way}
+import types.lpvec
+import wire.{Reader, Writer, angle_to_degrees}
+
+// Something the client moves: where it is, where it goes to and how long still, its way likewise, and what a stand has on and how its head stands.
+struct Thing {
+    at: [f64; 3]
+    to: [f64; 3]
+    yaw: f64
+    yaw_to: f64
+    left: i32 = 0
+    head: List<f64> = []
+    wears: List<u8> = []
+    unseen: bool = false
+}
+
+// A game: what it has been told of, in the server's format.
+struct Game {
+    things: SortedMap<i32, Thing>
+}
+
+impl Game {
+    fn new() -> Game { return Game { things: SortedMap<i32, Thing>() } }
+
+    fn takes(mut self, packets: List<(String, List<u8>)>) ! Error {
+        for (name, body) in packets {
+            var r = Reader.new(body.copy())
+            match name[..] {
+                "spawn_entity" => {
+                    let id = try r.varint()
+                    try r.skip(16usize)
+                    _ = try r.varint()
+                    let at = [try r.f64(), try r.f64(), try r.f64()]
+                    _ = try lpvec.read(mut r)
+                    // A new one faces to the south until it is told a way with a move.
+                    self.things.insert(id, Thing { at: at, to: at, yaw: 0.0, yaw_to: 0.0 })
+                },
+                "entity_move_look" | "rel_entity_move" => {
+                    let id = try r.varint()
+                    let thing = mut self.things.find(id) else continue
+                    _ = try r.varint()
+                    for axis in 0usize..3 { thing.to[axis] += f64(try r.i16()) / 4096.0 }
+                    thing.yaw_to = if name == "entity_move_look" { f64(angle_to_degrees(try r.u8())) } else { thing.yaw }
+                    thing.left = 3
+                },
+                "sync_entity_position" => {
+                    let thing = mut self.things.find(try r.varint()) else continue
+                    _ = try r.varint()
+                    for axis in 0usize..3 { thing.to[axis] = try r.f64() }
+                    thing.yaw_to = f64(try r.f32())
+                    thing.left = 3
+                },
+                "entity_metadata" => {
+                    let thing = mut self.things.find(try r.varint()) else continue
+                    loop {
+                        let index = try r.u8()
+                        if index == 0xFF { break }
+                        let kind = try r.varint()
+                        match kind {
+                            0 => {
+                                let bits = try r.u8()
+                                if index == 0 { thing.unseen = bits & 0x20 != 0 }
+                            },
+                            8 => _ = try r.bool(),
+                            9 => thing.head = [f64(try r.f32()), f64(try r.f32()), f64(try r.f32())],
+                            // Nothing of what the other kinds say is looked at here.
+                            _ => break,
+                        }
+                    }
+                },
+                "entity_equipment" => {
+                    let thing = mut self.things.find(try r.varint()) else continue
+                    assert((try r.u8()) == 5)
+                    thing.wears = r.rest()
+                },
+                "entity_destroy" => { for _ in 0..try r.varint() { _ = self.things.remove(try r.varint()) } },
+                _ => {},
+            }
+        }
+    }
+
+    fn ticks(mut self) {
+        for thing in mut self.things.values() {
+            if thing.left == 0 { continue }
+            for axis in 0usize..3 { thing.at[axis] += (thing.to[axis] - thing.at[axis]) / f64(thing.left) }
+            thing.yaw += way(thing.yaw_to - thing.yaw) / f64(thing.left)
+            thing.left -= 1
+        }
+    }
+
+    // The stands, in the order of their IDs.
+    fn stands(self) -> List<Thing> {
+        var out = List<Thing>()
+        for (id, thing) in self.things { if id != GOLEM { out.push(thing.copy()) } }
+        return out
+    }
+}
+
+fn whole(n: f64) -> i32 { return i32.saturate((n + 0.5).floor()) }
+
+// A golem and the game that has it, once its stands have something on.
+fn a_golem(client: i32, walk: Walk) -> (Client, Game) ! Error {
+    var (c, g) = (walking(client, 8usize, walk), Game.new())
+    try g.takes(c.spawns(GOLEM, 0.0))
+    try g.takes(c.is_told(GOLEM, 0, "", 0))
+    for _ in 0..4 {
+        g.ticks()
+        try g.takes(c.waits(1))
+    }
+    return (c, g)
+}
+
+fn step(by: [f64; 3], yaw: f64) -> Writer {
+    var w = Writer.new()
+    w.varint(GOLEM)
+    w.varint(0)
+    for n in by { w.i16(i16.wrap(whole(n * 4096.0))) }
+    w.u8(u8.wrap(whole(yaw * 256.0 / 360.0)))
+    w.u8(0)
+    return w
+}
+
+@test
+fn a_mob_gets_a_stand_for_each_part_before_there_are_displays() ! Error {
+    for client in OLDER {
+        var (c, g) = (joined(client, 8usize), Game.new())
+        try g.takes(c.spawns(GOLEM, 0.0))
+        try g.takes(c.is_told(GOLEM, 0, "", 0))
+        // Three parts, small enough for the mob's own box, with nothing on yet, and nobody sees them or the stand-in.
+        let bare = g.stands()
+        assert(bare.len() == 3 and bare.all(|s| s.unseen and s.wears.is_empty()) and g.things[GOLEM].unseen, "{client}")
+        assert((bare[0].at[1] - (64.5 - SMALL_JOINT)).abs() < 0.001 and (bare[1].at[1] - (64.9 - SMALL_JOINT)).abs() < 0.001, "{client}")
+        for _ in 0..3 {
+            g.ticks()
+            try g.takes(c.waits(1))
+        }
+        assert(g.stands().all(|s| not s.wears.is_empty()), "{client}")
+        // They go with it.
+        var w = Writer.new()
+        for n in [1, GOLEM] { w.varint(n) }
+        try g.takes(c.gets("entity_destroy", w))
+        assert(g.things.is_empty(), "{client}")
+    }
+}
+
+fn between(before: Thing, now: Thing, axis: usize, part: f64) -> f64 { return before.at[axis] + (now.at[axis] - before.at[axis]) * part }
+
+// How far the head and the leg are from where the body has them, at most, while `g` shows the mob between two ticks.
+fn loose(before: List<Thing>, now: List<Thing>) -> f64 {
+    var most = 0.0f64
+    for part in [0.0f64, 0.5, 1.0] {
+        for i in 1usize..3 {
+            for axis in 0usize..3 {
+                let wanted = if axis == 1 and i == 1 { 0.4 } else { 0.0 }
+                most = most.max((between(before[i], now[i], axis, part) - between(before[0], now[0], axis, part) - wanted).abs())
+            }
+        }
+    }
+    return most
+}
+
+@test
+fn no_part_comes_loose_while_a_mob_walks_and_turns() ! Error {
+    // It goes in circles and up and down, and every third tick the server says where it is. The ticks of the game are late or early by a packet now and then.
+    var (c, g) = try a_golem(340, Walk {})
+    var (yaw, most, swings) = (0.0f64, 0.0f64, Set<i32>())
+    for i in 0..120 {
+        if i % 3 == 0 {
+            yaw += 25.0
+            let radians = yaw * PI / 180.0
+            try g.takes(c.gets("entity_move_look", step([-0.21 * sin(radians), if i % 2 == 0 { 0.1 } else { -0.1 }, 0.21 * cos(radians)], yaw)))
+        }
+        if i % 17 != 0 {
+            let before = g.stands()
+            g.ticks()
+            most = most.max(loose(before, g.stands()))
+        }
+        try g.takes(c.waits(1))
+        swings.insert(whole(g.stands()[2].head[0]))
+        // All face where the mob does.
+        let faces = g.stands().map(|s| s.yaw)
+        assert(faces.all(|f| f == faces[0]))
+    }
+    // All three are joined over the mob's middle here, so its turn moves none of them.
+    assert(most < 0.0005, "{most}")
+    assert(swings.len() > 20, "{swings.len()}")
+}
+
+@test
+fn a_head_goes_where_the_mob_looks_over_three_ticks() ! Error {
+    for client in [340, 754] {
+        var (c, g) = try a_golem(client, Walk {})
+        var w = Writer.new()
+        w.varint(GOLEM)
+        // A head that is turned by no more than 50 degrees leaves the body as it is at first.
+        w.u8(32)
+        try g.takes(c.gets("entity_head_rotation", w))
+        var way_there = List<f64>()
+        for _ in 0..4 {
+            g.ticks()
+            try g.takes(c.waits(1))
+            way_there.push(g.stands()[1].head[1])
+        }
+        // Halfway between each tick and the one before, which is what the game shows then.
+        for (i, to) in [7.5f64, 22.5, 37.5, 45.0].enumerate() { assert((way_there[i] - to).abs() < 0.01, "{client} {way_there}") }
+        assert(g.stands()[0].head[1] == 0.0)
+    }
+}
+
+@test
+fn one_that_dies_falls_over_as_a_whole() ! Error {
+    var (c, g) = try a_golem(754, Walk {})
+    var w = Writer.new()
+    w.i32(GOLEM)
+    w.u8(3)
+    try g.takes(c.gets("entity_status", w))
+    for i in 0..18 {
+        g.ticks()
+        // How far it has fallen after this tick, as the game does it with the mobs it has.
+        let fallen = (f64(i + 1) / 20.0 * 1.6).min(1.0).sqrt() * PI / 2.0
+        let stands = g.stands()
+        for (n, high) in [(0usize, 0.5f64), (1, 0.9), (2, 0.5)] {
+            let (x, y) = (stands[n].at[0], stands[n].at[1] - 64.0 + SMALL_JOINT)
+            // Over to one side, with what is high up going farthest.
+            assert((x - high * sin(fallen)).abs() < 0.01 and (y - high * cos(fallen)).abs() < 0.01, "{i} {n}: {x} {y}, not {high * sin(fallen)} {high * cos(fallen)}")
+        }
+        try g.takes(c.waits(1))
+        assert(g.stands().all(|s| (s.head[2].abs() - 90.0 * ((f64(i) + 1.5) / 20.0 * 1.6).min(1.0).sqrt()).abs() < 0.5), "{i} {g.stands()[0].head}")
+    }
+    // And there it stays.
+    assert(c.waits(1).is_empty())
+}
+
+@test
+fn one_that_is_hurt_is_red_for_half_a_second() ! Error {
+    for client in [340, 754] {
+        var (c, g) = try a_golem(client, Walk {})
+        let plain = g.stands().map(|s| s.wears.copy())
+        var hurt = Writer.new()
+        for n in [GOLEM, 1, 0, 0] { hurt.varint(n) }
+        hurt.bool(false)
+        try g.takes(c.gets("damage_event", hurt))
+        let red = g.stands().map(|s| s.wears.copy())
+        for i in 0usize..3 { assert(red[i] != plain[i]) }
+        for _ in 0..10 { try g.takes(c.waits(1)) }
+        assert(g.stands().map(|s| s.wears.copy()) == plain, "{client}")
+    }
+}
+
+@test
+fn a_mob_at_rest_costs_nothing() ! Error {
+    let (c, _) = try a_golem(754, Walk {})
+    var still = c
+    for _ in 0..40 { assert(still.waits(1).is_empty()) }
+    assert(id_of("entity_look") >= 0)
+}

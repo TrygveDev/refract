@@ -67,6 +67,7 @@ import brushing.{Brush, Brushing, brushing}
 import checksums.{Checksums, Sent as Summed, checksums}
 import diag.{Diagnostics, Loss}
 import dig_speed.{DigSpeeds, Digger, Sent, Watched, dig_speeds}
+import drawn.{Drawn}
 import early.{Arrivals, Early, MAX_PACKETS, early}
 import explosions.{Explosions, explosions}
 import frame.{put_packet}
@@ -76,7 +77,7 @@ import refused.{Clicked, Refusals, refusals}
 import hold.{ANSWER_TICKS, Held, Kept}
 import kept_packs.{ANSWER, OFFERS, PackPackets, Packs, pack_packets}
 import later.{FORGET, Late, Later, WORK}
-import likeness.{Drawn, Likeness, Likenesses, likenesses}
+import likeness.{Likeness, Likenesses, likenesses}
 import mob_clicks.{FOLLOWED, Hands, MobClicks, mob_clicks}
 import mappings.mobs.{MOBS}
 import moods.{Moods, moods}

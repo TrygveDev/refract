@@ -15,7 +15,8 @@
 ///   coats:  items: the ones they go as; patterns: count of states, and for each of those its count of models and their
 ///           numbers among the block's times 8, plus which side of the block it is shown from (`Model`); blocks: first state since, pattern, first model, which of the items
 ///   mobs:   type, which of the type's looks times 2, plus 1 if it is a baby's, how wide its shadow is and how high it stands in hundredths of a block, and its layers: which shape
-///           times 2, plus 1 if it shines, and the number of its first model behind `MOB_BASE` and one more, or 0 for what the mob has inside
+///           times 2, plus 1 if it shines, and the number of its first model behind `MOB_BASE` and one more, or 0 for what the mob has inside.
+///           Where items are told apart by wear, that number is the wear, and behind it the item that has it
 /// names: item since, text name in the game's registry or nothing, text English name or nothing, how rare it is,
 ///   slot it is worn in or 0, and with a slot: text what it looks like there
 /// ```
@@ -157,6 +158,9 @@ impl Coats {
 /// The IDs of what shows coats, which no server gives out. `s776_777`, `steps.s777_778.shelved` and `s761_762` have others of their own.
 pub const COAT_IDS: (i32, i32) = (-805306368, -537919489)
 
+/// And those of what shows mobs as they are (`likeness`), which `steps.s736_751` goes by too.
+pub const MOB_IDS: (i32, i32) = (-1342177280, -1073741825)
+
 /// One model of a coat.
 pub struct Model {
     /// Its number in `custom_model_data`, or how worn the item is.
@@ -260,6 +264,8 @@ pub struct Layer {
     pub shines: bool
     /// The model of its first bone. Those of the others follow. Or `INSIDE`, and the shape only says where that is.
     pub number: i32
+    /// Where models are told apart by wear, the item that has them, by its ID, and `number` is how worn it is. Behind those of all bones are they once more in red.
+    pub item: i32 = 0
 }
 
 /// All a pack changes.
@@ -281,7 +287,7 @@ pub struct Looks {
     pub bases: u32
 }
 
-const FORMAT: u8 = 8
+const FORMAT: u8 = 9
 const MOST: usize = 65536
 
 // The data is generated, and a test reads it all, so a fault in it is a build fault and panics.
@@ -455,7 +461,8 @@ fn body(r: mut Reader, names: usize) -> Looks ! WireError {
         var mob = Mob { kind: kind, look: look / 2, baby: look % 2 == 1, shadow: f64(try r.varint()) / 100.0, high: f64(try r.varint()) / 100.0, layers: [] }
         for _ in 0usize..(try r.count(MOST)) {
             let (shape, model) = (try r.varint(), try r.varint())
-            mob.layers.push(Layer { shape: usize.wrap(shape / 2), shines: shape % 2 == 1, number: if model == 0 { INSIDE } else { MOB_BASE + model - 1 } })
+            let item = if how == How.Worn and model != 0 { try r.varint() } else { 0 }
+            mob.layers.push(Layer { shape: usize.wrap(shape / 2), shines: shape % 2 == 1, number: if model == 0 { INSIDE } else if item != 0 { model } else { MOB_BASE + model - 1 }, item: item })
         }
         mobs.push(mob)
     }
@@ -501,6 +508,13 @@ fn the_table_reads_to_its_end() {
                     assert(item.look >= 1 and item.look <= base.looks and (item.uses > 0) == (item.look <= base.worn))
                 }
                 last = last.max(item.names)
+            }
+            for mob in looks.mobs {
+                for layer in mob.layers {
+                    if looks.how != How.Worn or layer.number == INSIDE { continue }
+                    let base = looks.worn[looks.worn.position(|b| b.id == layer.item)!]
+                    assert(layer.number > base.worn and layer.number < base.looks)
+                }
             }
         }
     }

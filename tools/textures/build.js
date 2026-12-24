@@ -121,11 +121,14 @@ export function table (packs, sizes) {
     one.varint(mobs.length)
     for (const { type, kind, baby, shadow, high = entityHeight(type) / (baby ? 2 : 1), layers } of mobs) {
       one.varint(entityId(type)).varint(kind * 2 + (baby ? 1 : 0)).varint(Math.round(shadow * 100)).varint(Math.round(high * 100)).varint(layers.length)
-      for (const { shape, shines, number } of layers) one.varint(shape * 2 + (shines ? 1 : 0)).varint(number ? number - MOB_NUMBERS + 1 : 0)
+      for (const { shape, shines, number, item } of layers) {
+        one.varint(shape * 2 + (shines ? 1 : 0)).varint(!number || item ? number ?? 0 : number - MOB_NUMBERS + 1)
+        if (how(protocols[0]) === 3 && number) one.varint(item)
+      }
     }
     out.varint(one.length).raw(one.done())
   }
-  const head = new Bytes().raw('RFLK').raw([8])
+  const head = new Bytes().raw('RFLK').raw([9])
   return head.u32(head.length + 4 + out.length).raw(out.done()).raw(names.done()).done()
 }
 
@@ -213,7 +216,7 @@ async function main () {
     return pack && { ...pack, entry, files: new Map(pack.files) }
   }))
   const there = packs.filter(Boolean)
-  for (const p of there) dressMobs(p, await fetchJar(p.version))
+  for (const p of there) dressMobs(p, await fetchJar(p.version), newest)
   const needed = [...there.flatMap(p => [...p.files.values()]), ...SHEETS.map(s => s.file)]
   const first = plan(newest, locate(newest, needed.flatMap(filesOf)), there, SHEETS)
   // The files the plugin changes are made by the engine's own code, which must have the recipe for

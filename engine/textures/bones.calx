@@ -210,10 +210,10 @@ const LARGEST: f64 = 4.0
 const LOWEST: f64 = 0.25
 
 /// Where the joint of each bone is while the mob stands still, from its feet.
-pub fn joints(bones: List<Bone>) -> List<Vec> {
+pub fn joints(all: List<Bone>) -> List<Vec> {
     var out = List<Vec>()
     var turns = List<Turn>()
-    for (i, b) in bones.enumerate() {
+    for (i, b) in all.enumerate() {
         let its = times(times(around(2, b.turn[2]), around(1, b.turn[1])), around(0, b.turn[0]))
         if i == 0 {
             out.push(b.at)
@@ -558,7 +558,7 @@ fn a_stand_wears_a_part_as_large_as_it_is() ! String {
     // The mob itself has its joint at its feet.
     assert(String.from_utf8(made[0].1.copy())!.contains("\"scale\":[1.6,1.6,1.6]"))
     // What hangs on something that is turned is turned with it.
-    let leans = [Bone { on: 0, role: Role.Still, at: Vec(), turn: [0.0; 3], scale: 1.0, low: 0.0, high: 0.0 }, Bone { on: 0, role: Role.Still, at: Vec { x: 0.0, y: 1.0, z: 0.0 }, turn: [PI / 2.0, 0.0, 0.0], scale: 1.0, low: 0.0, high: 1.0 }, Bone { on: 1, role: Role.Still, at: Vec { x: 0.0, y: 0.5, z: 0.0 }, turn: [0.0; 3], scale: 2.0, low: 0.0, high: 1.0 }]
+    let leans: List<Bone> = [Bone { on: 0, role: Role.Still, at: Vec(), turn: [0.0; 3], scale: 1.0, low: 0.0, high: 0.0 }, Bone { on: 0, role: Role.Still, at: Vec { x: 0.0, y: 1.0, z: 0.0 }, turn: [PI / 2.0, 0.0, 0.0], scale: 1.0, low: 0.0, high: 1.0 }, Bone { on: 1, role: Role.Still, at: Vec { x: 0.0, y: 0.5, z: 0.0 }, turn: [0.0; 3], scale: 2.0, low: 0.0, high: 1.0 }]
     let last = joints(leans)[2]
     assert(is_near(last.y, 1.0) and is_near(last.z, 0.5) and not is_small(leans[2], last.y) and is_small(leans[1], 1.0) and not is_small(leans[1], 0.1))
 }

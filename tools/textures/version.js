@@ -112,12 +112,13 @@ export async function make (entry, world, minecraftData) {
   let lacks = 0
   let bases = []
   const down = below(protocol, 'item')
+  let named
   if (protocol >= WORN) {
     const list = dataFile(minecraftData, version, 'items')
     const names = nameOf(list, protocol)
     const missing = wearing ? lackedWorn(protocol) : missingItems(protocol, names)
     lacks = missing.length
-    const named = name => names.get(down[itemId(name)])
+    named = name => names.get(down[itemId(name)])
     if (!wearing) looks = dressItems(files, missing, named, laid?.numbers)
     else {
       const lasts = new Map(list.map(i => [i.name, i.maxDurability ?? 0]))
@@ -153,7 +154,8 @@ export async function make (entry, world, minecraftData) {
     client,
     files: files.files,
     items: looks.sort((a, b) => a.id - b.id),
-    bases: bases.map(({ models, ...base }) => base),
+    // With what the client calls them, because the mobs come behind their other looks (mobs.js).
+    bases: bases.map(base => ({ ...base, named: named(base.name) })),
     lacks,
     // The client's own stones, which go as others to make room and so are in `items` too.
     swaps: stones.length / 2,
