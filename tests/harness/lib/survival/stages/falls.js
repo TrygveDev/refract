@@ -74,10 +74,11 @@ export default {
         await server.order(`effect give ${me} minecraft:levitation 30 2`)
         await ctx.idle(300)
         speeds = []
-        await through(ctx, line(client.position(), { x: 0, y: 0.1, z: 0 }, 20))
+        await through(ctx, line(client.position(), { x: 0, y: 0.1, z: 0 }, 50))
         seen.levitation = speeds
-        // The first ones are for a player who still falls. It ends with 0.136 blocks in a tick, and a bit more for a bot, which goes its own way.
-        if (speeds.length < 15 || speeds.slice(3).some(v => v <= 0 || v > 0.17) || Math.abs(speeds.at(-1) - 0.136) > 0.02) ctx.problem(`the speeds of Levitation of level 3 are ${speeds}`)
+        // The first ones are for a player who still falls, or hangs where they are. It ends with 0.136 blocks in a tick, and a bit more for a bot, which goes its own way.
+        const last = speeds.slice(-10)
+        if (last.length < 10 || last.some(v => Math.abs(v - 0.136) > 0.02)) ctx.problem(`the speeds of Levitation of level 3 are ${speeds}`)
       }
       return seen
     } finally {
