@@ -67,8 +67,8 @@ place(bone) = place(on) + turn(on) * joint
 
 **Looks.** A mob with several pictures has a *look* for each: the four stages of a copper golem's weathering. `Pack.mobs` has them all as `Mob`: the type, which look, how wide its shadow is, how high the mob is, and its layers.
 A **layer** is a picture on a shape, with the number of its first model. Bone `n` of that layer is model `number + n`. The numbers start at 14,200,000 (`MOB_BASE`) and are the same in every pack. A layer that `shines` is as
-bright at night as by day. Glowing eyes are a layer: the mob's shape with all but the head left out (`without`), and the picture with only the eyes. It is a pixel's fraction larger nowhere, because the game draws what comes last over what is
-in the same place.
+bright at night as by day. Glowing eyes are a layer: the mob's shape with all but the head left out (`without`), and the picture with only the eyes. It has the same
+size as the layer below it: where two faces are in one place, a game shows the one it draws last.
 
 **In the pack** the models are `refract:item/mob/<shape>/<bone>`. What names one is a stack of leather horse armor, the only item without a use into which every game mixes a color, which a hurt mob needs:
 
@@ -132,7 +132,19 @@ A mob Mojang changes in a later version comes out right by itself, as long as it
 - **On 1.19.4 to 1.21.1 a mob that turns on the spot may do so up to a second late**, because these games say nothing while a player stands still, and Calcite has the plugin work only when something comes or goes.
 - **Boats and rafts stay what they are now.** A boat that is told to be invisible is drawn all the same.
 - **Who is a spectator sees the stand-in** as a ghost inside the real mob, as invisible mobs look to spectators.
+- **A name stays when the player hides the screen's displays** with F1. A server isn't told of that key.
 
 ## What it costs
 
-MEASURED
+`node bin/mobs-load.js` puts players around a pen in which golems walk about, and shows them the golems as themselves and as their stand-ins in turn. On GitHub's machines, with 32 golems and 10 players
+(2026-12-24):
+
+| Game | Refract's work in a tick for each player | Of that for the looks | Packets a second for each player |
+|---|---|---|---|
+| 1.19.4 | 0.09 ms | 0.053 ms | 840 instead of 210 |
+| 1.20.1 | 0.09 ms | 0.056 ms | 920 instead of 200 |
+| 1.21.1 | 0.09 ms | 0.059 ms | 970 instead of 190 |
+| 1.21.4 | 0.06 ms | 0.032 ms | 960 instead of 220 |
+| 1.21.8 | 0.05 ms | 0.027 ms | 850 instead of 200 |
+
+The aim is less than 0.1 ms for the looks. That is why 32 is the most anyone sees unless the owner sets [`newer_mobs`](../../plugin/README.md#settings) higher, and the nearest come first.
