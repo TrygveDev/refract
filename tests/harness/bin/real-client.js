@@ -15,7 +15,7 @@ import { startDisplay, toolsReady } from '../lib/real-client/display.js'
 import { galleryOf } from '../lib/real-client/gallery.js'
 import { startGate } from '../lib/real-client/gate.js'
 import { asDrawn, compareLooks, looksOf, recordedLooks } from '../lib/real-client/looks.js'
-import { asksWhatIsHeard, earsFor, recordingsOf, soundLines } from '../lib/real-client/heard.js'
+import { allTurnedUp, asksWhatIsHeard, earsFor, recordingsOf, soundLines } from '../lib/real-client/heard.js'
 import { connects, errors, inScene, inWords, newTroubles, rawKeys, troubles, withoutLateItems, withoutSoundEngine, withoutUnread } from '../lib/real-client/logs.js'
 import { install } from '../lib/real-client/mojang.js'
 import { ANSWERS, BY_CHAT, JOINED, OFFERED_LATE, OWN_SENT, READY, SAYS_IT_FAILED, SOUNDS_MADE, THINKS_MS, answerPack, expected, itemsOf, newerSounds, ownPack, putInByHand, serveOwn } from '../lib/real-client/packs.js'
@@ -558,7 +558,10 @@ run(async () => {
     for (const id of scene.beside ?? []) beside.push(path.join(path.dirname(path.resolve(values.plugin)), `${id}.calcite`))
     if (scene.subtitles) options.showSubtitles = true
     if (scene.max_fps) options.maxFps = scene.max_fps
-    if (asksWhatIsHeard(scene)) listens = true
+    if (asksWhatIsHeard(scene)) {
+      listens = true
+      Object.assign(options, allTurnedUp(version))
+    }
     if (scene.own && pack) pack.changes = scene.own
     return sceneFrom(scene)
   })
