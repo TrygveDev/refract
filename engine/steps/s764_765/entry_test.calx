@@ -380,15 +380,21 @@ fn a_wind_charge_is_a_shulkers_bullet() {
 }
 
 @test
-fn a_crafter_opens_as_a_dispenser() {
+fn a_crafter_opens_as_a_crafting_table() {
     var t = translator(State.Play)
-    _ = down(mut t, State.Play, "open_window", String("030708000163"))
-    // 46 empty slots and an empty cursor: the result slot (45) goes.
-    let items = down(mut t, State.Play, "window_items", "03012e{zeros(46)}00")
-    assert(items == ["{cb("window_items")}:03012d{zeros(45)}00"], "{items}")
-    assert(down(mut t, State.Play, "set_slot", String("0301002d00")).len() == 0usize)
-    let first = down(mut t, State.Play, "set_slot", String("0301000000"))
-    assert(first == ["{cb("set_slot")}:0301000000"], "{first}")
+    let opened = down(mut t, State.Play, "open_window", String("030708000163"))
+    assert(opened.len() == 1usize and opened[0].starts_with("{cb("open_window")}:030b"), "{opened}")
+    // Stone in the first of 46 slots, two granite in the last, which is what it makes, and an empty cursor.
+    let items = down(mut t, State.Play, "window_items", "03012e01010100{zeros(44)}0102020000")
+    assert(items == ["{cb("window_items")}:03012e0102020001010100{zeros(44)}00"], "{items}")
+    for (theirs, ours) in [("002d", "0000"), ("0000", "0001"), ("002c", "002d")] {
+        let sent = down(mut t, State.Play, "set_slot", "0301{theirs}00")
+        assert(sent == ["{cb("set_slot")}:0301{ours}00"], "{sent}")
+    }
+    // A click on the result, for which the server sends the whole window, and one on the last of the hotbar.
+    let click = sb("window_click")
+    assert(up(mut t, State.Play, "window_click", String("0301000000000100000001020200")) == ["{click}:03ffffffff0f002d00000000"])
+    assert(up(mut t, State.Play, "window_click", String("0301002d00000000")) == ["{click}:0301002c00000000"])
     // The last of its data says whether it is powered.
     assert(down(mut t, State.Play, "craft_progress_bar", String("0300090001")).len() == 0usize)
     // Once it is closed, window 3's data passes again.
@@ -408,16 +414,16 @@ fn a_crafters_slots_go_off_and_on_by_a_click() {
     let stone = "01010100"
     _ = down(mut t, State.Play, "window_items", "03012e00{stone}{zeros(34)}{stone}{zeros(9)}00")
     // The server has slot 2 off.
-    assert(down(mut t, State.Play, "craft_progress_bar", String("0300020001")) == ["{slot}:03010002{pane}"])
+    assert(down(mut t, State.Play, "craft_progress_bar", String("0300020001")) == ["{slot}:03010003{pane}"])
     assert(down(mut t, State.Play, "craft_progress_bar", String("0300020001")).len() == 0usize)
-    assert(down(mut t, State.Play, "set_slot", String("0302000200")) == ["{slot}:03020002{pane}"])
+    assert(down(mut t, State.Play, "set_slot", String("0302000200")) == ["{slot}:03020003{pane}"])
     // A click on slot 0, empty and with an empty cursor, switches it off. One on the stone only takes it.
-    assert(up(mut t, State.Play, "window_click", String("0302000000000000")) == ["{switch}:000300", "{click}:0302000000000000"])
-    assert(up(mut t, State.Play, "window_click", "03020001000001000100{stone}") == ["{click}:03020001000001000100{stone}"])
+    assert(up(mut t, State.Play, "window_click", String("0302000100000000")) == ["{switch}:000300", "{click}:0302000000000000"])
+    assert(up(mut t, State.Play, "window_click", "03020002000001000200{stone}") == ["{click}:03020001000001000100{stone}"])
     // With the stone on the cursor, the pane in slot 2 goes and the server says what became of it.
-    assert(up(mut t, State.Play, "window_click", "03020002000001000200{stone}") == ["{switch}:020301", "{click}:03ffffffff0f000200000000"])
+    assert(up(mut t, State.Play, "window_click", "03020003000001000300{stone}") == ["{switch}:020301", "{click}:03ffffffff0f000200000000"])
     // Nothing is switched before the server has said what the cursor holds.
-    assert(up(mut t, State.Play, "window_click", String("0302000300000000")) == ["{click}:0302000300000000"])
+    assert(up(mut t, State.Play, "window_click", String("0302000400000000")) == ["{click}:0302000300000000"])
 }
 
 @test
