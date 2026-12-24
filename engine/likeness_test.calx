@@ -253,6 +253,43 @@ fn a_step_moves_the_carrier_alone_and_swings_the_legs() {
     }
 }
 
+// How many ticks the host is asked to come back for, of so many.
+fn woken(c: mut Client, ticks: i32) -> i32 {
+    var asks = 0
+    for _ in 0..ticks {
+        _ = c.waits(1)
+        if c.l.wakes(mut c.m) { asks += 1 }
+    }
+    return asks
+}
+
+// A game that is silent while its player stands still has nothing that would let the mob go on.
+@test
+fn the_host_comes_back_until_a_mob_is_at_rest() {
+    var c = joined(763, 8usize)
+    _ = c.spawns(GOLEM, 0.0)
+    _ = c.is_told(GOLEM, 0, "", 0)
+    _ = woken(mut c, 1)
+    assert(woken(mut c, 40) == 0)
+    var w = Writer.new()
+    w.varint(GOLEM)
+    w.u8(64)
+    _ = c.gets("entity_head_rotation", w)
+    // Its body waits ten ticks and takes ten more to follow the head.
+    let asks = woken(mut c, 60)
+    assert(asks >= 6 and asks <= 8, "{asks}")
+    assert(woken(mut c, 40) == 0)
+    // A newer game says something every tick.
+    var newer = joined(768, 8usize)
+    _ = newer.spawns(GOLEM, 0.0)
+    _ = newer.is_told(GOLEM, 0, "", 0)
+    var turns = Writer.new()
+    turns.varint(GOLEM)
+    turns.u8(64)
+    _ = newer.gets("entity_head_rotation", turns)
+    assert(woken(mut newer, 60) == 0)
+}
+
 // Every packet for a client goes through its steps, and none of them has anything to say.
 @test
 fn every_step_takes_what_is_sent() ! Error {

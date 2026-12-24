@@ -22,6 +22,7 @@ What a mob looks like and how that is shown are kept apart. The first half knows
 | | `engine/textures/bones.calx` | Makes an item model of each part that moves, and the *sheet*: where the parts are joined and how each moves |
 | | `engine/textures/looks.calx` | `Pack.mobs`: which mobs a client's pack has, and the numbers of their models |
 | Showing | `engine/likeness.calx` | Follows the mobs a client is told of, hides the stand-ins and shows displays |
+| | `plugin/wakes.calx` | Has the engine go on when no packet comes |
 | | `plugin/sheets.calx` | Reads the sheets from the server's disk when the first player needs them |
 | | `engine/alike.calx` | Has only the first of many packets that are alike go through all steps |
 
@@ -87,8 +88,10 @@ size as the layer below it: where two faces are in one place, a game shows the o
 3. **It moves.** The carrier gets the mob's own steps, one packet more, however many parts there are. From 1.20.2 the carrier is the first of the displays, which moves over three ticks as a mob does. On 1.19.4 to 1.20.1 a display jumps, so there the
    carrier is an armor stand without size that nobody sees.
 4. **It turns, looks and walks.** Once in three ticks at most, the bones that move are told where they are three ticks later, and the game goes there by itself. How the body follows the head is worked out as the game does it (`BodyRotationControl`).
-5. **It is hurt or dies.** The parts are red for half a second. A dead mob falls over in 12 ticks, and is gone when the server says so.
-6. **It goes away**, or the player does. The parts go too.
+5. **It goes on by itself**: its legs come to rest, its body follows its head half a second later, the red goes away. No packet tells of that, a game up to 1.21.1 says nothing for up to a second while its player stands still, and Calcite has the plugin work only when
+   something comes or goes. So for these games the engine asks for a turn three ticks later (`Output.wakes`, `plugin/wakes.calx`), for as long as a mob is at such a thing.
+6. **It is hurt or dies.** The parts are red for half a second. A dead mob falls over in 12 ticks, and is gone when the server says so.
+7. **It goes away**, or the player does. The parts go too.
 
 Everything else stays with the stand-in, which is there but not seen: hits, clicks, leashes, riding, sounds and particles.
 
@@ -129,7 +132,6 @@ A mob Mojang changes in a later version comes out right by itself, as long as it
 ## What differs from the real mob
 
 - **It doesn't do what only its own model does**: a golem's own walk, a mob that sniffs, digs or rolls up. Its head looks and its legs swing as those of most mobs do.
-- **On 1.19.4 to 1.21.1 a mob that turns on the spot may do so up to a second late**, because these games say nothing while a player stands still, and Calcite has the plugin work only when something comes or goes.
 - **Boats and rafts stay what they are now.** A boat that is told to be invisible is drawn all the same.
 - **Who is a spectator sees the stand-in** as a ghost inside the real mob, as invisible mobs look to spectators.
 - **A name stays when the player hides the screen's displays** with F1. A server isn't told of that key.

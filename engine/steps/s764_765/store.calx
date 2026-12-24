@@ -20,10 +20,10 @@ pub const SHULKER_BULLET_764: i32 = 84
 pub const TNT_BLOCK_STATE: u8 = 9
 
 /// The `menu` registry: 1.20.4 inserted `crafter_3x3` at 7, so its 8 to 24 are 1.20.2's 7 to
-/// 23. `generic_3x3` (6, the dispenser's) is the 1.20.2 menu with the crafter's nine slots
-/// (registry reports of both).
+/// 23. `crafting` (11 there, the crafting table's) is the 1.20.2 menu with the crafter's nine slots
+/// and a place for what they make (registry reports of both).
 pub const CRAFTER_3X3: i32 = 7
-pub const GENERIC_3X3: i32 = 6
+pub const CRAFTING: i32 = 11
 
 pub struct Store {
     /// Registry IDs from 1.20.4 to 1.20.2.
@@ -37,7 +37,7 @@ pub struct Store {
     pub packs: List<Uuid>
     /// The scoreboard, for the lines of the sidebar.
     pub board: Board
-    /// The crafter the client has open as a dispenser.
+    /// The crafter the client has open as a crafting table.
     pub crafter: Crafter
 }
 
@@ -47,17 +47,17 @@ pub fn new_store() -> Store {
     return Store { down: Ids.between(765, 764)!, up: Ids.between(764, 765)!, entities: Map<i32, i32>(), packs: [], board: Board.new(), crafter: Crafter.new() }
 }
 
-/// A 1.20.4 menu type as 1.20.2 has it: the crafter is shown as a dispenser.
+/// A 1.20.4 menu type as 1.20.2 has it: the crafter is shown as a crafting table.
 pub fn old_menu(menu: i32) -> i32 {
     if menu == CRAFTER_3X3 {
-        return GENERIC_3X3
+        return CRAFTING
     }
     return if menu > CRAFTER_3X3 { menu - 1 } else { menu }
 }
 
 @test
 fn menus_after_the_crafter_move_down() {
-    assert(old_menu(6) == 6 and old_menu(7) == 6 and old_menu(8) == 7 and old_menu(24) == 23)
+    assert(old_menu(6) == 6 and old_menu(7) == 11 and old_menu(12) == 11 and old_menu(8) == 7 and old_menu(24) == 23)
 }
 
 @test

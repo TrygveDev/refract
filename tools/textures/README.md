@@ -65,8 +65,16 @@ The same lists say how loud and how high a game plays each recording, and Mojang
 node tools/textures/loudness.js build/xlate            # for a new version, or after a change to what stands in for a sound; --check says whether it is up to date
 ```
 
-Only where most of the recordings are the same: another recording is as loud as it is, and no list says how loud that is. The clicks of newer wood are an
-exception, since every older server said how loud those are.
+That goes for a sound most of whose recordings are the same. Where another recording stands in, no list says how loud that is, so `measured.txt` has it for each of the 4,073 recordings
+concerned: the loudest 0.3 seconds, weighted as an ear hears them. A stand-in that is 6 dB off or more is told to be softer or louder, but never less than 0.05 or more than 4 times.
+When `loudness.js` says that some weren't measured yet, as after a new stand-in or a new version, measure them. It takes a minute for all of them, needs `ffmpeg`, and keeps the recordings
+in the shared folder:
+
+```sh
+node tools/textures/measure.js build/xlate
+```
+
+The clicks of newer wood are an exception, since every older server said how loud those are.
 
 A recording is one file at Mojang's, listed by its SHA-1, so none has to be fetched to choose among them. `sounds.txt` says what
 a sound is worth, and how much of that a second and a third recording of it still are: steps come back all the time, and one
