@@ -29,15 +29,15 @@ turn and doors open, so those states are left out. How long a block takes to dig
 | 1.19 to 1.19.2 | 1232 | 2 | 16 | 0 | 29 | 78 |
 | 1.18 to 1.18.2 | 1227 | 3 | 16 | 0 | 30 | 83 |
 | 1.17 to 1.17.1 | 1226 | 3 | 16 | 0 | 30 | 84 |
-| 1.16.2 to 1.16.5 | 1170 | 24 | 39 | 2 | 55 | 139 |
-| 1.16 to 1.16.1 | 1161 | 24 | 39 | 2 | 64 | 148 |
-| 1.15 to 1.15.2 | 1112 | 24 | 39 | 2 | 64 | 197 |
-| 1.14 to 1.14.4 | 1112 | 23 | 39 | 2 | 65 | 197 |
+| 1.16.2 to 1.16.5 | 1170 | 25 | 39 | 0 | 55 | 139 |
+| 1.16 to 1.16.1 | 1161 | 25 | 39 | 0 | 64 | 148 |
+| 1.15 to 1.15.2 | 1111 | 25 | 39 | 0 | 64 | 198 |
+| 1.14 to 1.14.4 | 1111 | 24 | 39 | 0 | 65 | 198 |
 | 1.13.1 to 1.13.2 | 1068 | 23 | 48 | 1 | 93 | 241 |
 | 1.13 | 1063 | 23 | 48 | 1 | 93 | 246 |
-| 1.11 to 1.12.2 | 994 | 21 | 48 | 1 | 104 | 316 |
-| 1.10 to 1.10.2 | 983 | 21 | 48 | 1 | 105 | 327 |
-| 1.9 to 1.9.4 | 975 | 21 | 48 | 1 | 105 | 333 |
+| 1.11 to 1.12.2 | 994 | 21 | 48 | 1 | 108 | 316 |
+| 1.10 to 1.10.2 | 983 | 21 | 48 | 1 | 109 | 327 |
+| 1.9 to 1.9.4 | 975 | 21 | 48 | 1 | 109 | 333 |
 | 1.8 to 1.8.9 | 928 | 19 | 57 | 5 | 134 | 377 |
 
 26.4 and 26.4.1 have all of them right. A block can have more than one mark.
@@ -49,8 +49,8 @@ game and go as a block it has.
 
 | Versions | Its own | of them only the outline | Newer | of them only the outline |
 |---|---:|---:|---:|---:|
-| 1.16.2 to 1.16.5 | 5 | 5 | 136 | 36 |
-| 1.14 to 1.15.2 | 21 | 21 | 178 | 69 |
+| 1.16.2 to 1.16.5 | 5 | 5 | 136 | 37 |
+| 1.14 to 1.15.2 | 21 | 21 | 179 | 71 |
 | 1.13 to 1.13.2 | 26 | 9 | 217 | 88 |
 | 1.9 to 1.12.2 | 30 | 20 | 287 | 141 |
 | 1.8 to 1.8.9 | 69 | 39 | 314 | 147 |
@@ -68,18 +68,18 @@ These are the 70 a player meets most, the first one most: what the ground is mad
 | `seagrass` | – | – | – | `water`: outline | `water`: outline |
 | `mangrove_propagule` | `kelp`: outline | `kelp`: outline | `oak_sapling`: outline | `oak_sapling`: outline | `oak_sapling`: outline |
 | `azalea` | `oak_leaves`: form, outline | `oak_leaves`: form, outline | `oak_leaves`: form, outline | `chorus_flower`: form, outline | `oak_leaves`: form, outline |
-| `warped_fungus` | – | `birch_sapling`: outline | `acacia_sapling`: outline | `carrots`: outline | `brown_mushroom`: outline |
-| `crimson_fungus` | – | `jungle_sapling`: outline | `dark_oak_sapling`: outline | `carrots`: outline | `red_mushroom`: outline |
+| `warped_fungus` | – | `jungle_sapling`: outline | `acacia_sapling`: outline | `carrots`: outline | `brown_mushroom`: outline |
+| `crimson_fungus` | – | `acacia_sapling`: outline | `dark_oak_sapling`: outline | `carrots`: outline | `red_mushroom`: outline |
 | `wildflowers` | `tripwire`: outline | `tripwire`: outline | `tripwire`: outline | `oak_sapling`: outline | `dandelion`: outline |
 | `moss_carpet` | `carrots`: one click, not solid, outline | `carrots`: one click, not solid, outline | – | – | – |
 | `cherry_sapling` | – | – | – | `carrots`: outline | `allium`: outline |
-| `shelf_mushroom` | `brown_mushroom`: not solid, outline | `brown_mushroom`: not solid, outline | `tripwire`: not solid, outline | `oak_sapling`: not solid, outline | `brown_mushroom`: not solid, outline |
+| `shelf_mushroom` | `oak_sapling`: not solid, outline | `oak_sapling`: not solid, outline | `tripwire`: not solid, outline | `oak_sapling`: not solid, outline | `brown_mushroom`: not solid, outline |
 | `twisting_vines` | – | `vine`: outline | `vine`: outline | `vine`: outline | `vine`: outline |
 | `bamboo` | – | – | `tripwire`: not solid, outline | `oak_sapling`: not solid, outline | `sugar_cane`: not solid, outline |
 | `spore_blossom` | `sugar_cane`: outline | `sugar_cane`: outline | `sugar_cane`: outline | `spruce_sapling`: outline | `pink_tulip`: outline |
+| `pale_oak_sapling` | – | `sugar_cane`: outline | `sugar_cane`: outline | – | – |
 | `weeping_vines` | – | `vine`: outline | `vine`: outline | `vine`: outline | `vine`: outline |
 | `twisting_vines_plant` | – | `vine`: outline | `vine`: outline | `vine`: outline | `vine`: outline |
-| `pale_oak_sapling` | – | – | `sugar_cane`: outline | – | – |
 | `chorus_plant` | – | – | – | *itself*: form, outline | `purple_terracotta`: form, outline |
 | `poppy` | – | – | – | – | *itself*: outline |
 | `dandelion` | – | – | – | – | *itself*: outline |
@@ -90,7 +90,7 @@ These are the 70 a player meets most, the first one most: what the ground is mad
 | `lily_of_the_valley` | – | – | `spruce_sapling`: outline | `oak_sapling`: outline | `white_tulip`: outline |
 | `blue_orchid` | – | – | – | – | *itself*: outline |
 | `fire` | – | *itself*: outline | *itself*: outline | *itself*: outline | *itself*: outline |
-| `cave_vines` | `twisting_vines`: outline | `rose_bush`: outline | `oak_sapling`: outline | `vine`: outline | `rose_bush`: outline |
+| `cave_vines` | `twisting_vines`: outline | `oak_sapling`: outline | `oak_sapling`: outline | `vine`: outline | `rose_bush`: outline |
 | `flowering_azalea` | `oak_leaves`: form, outline | `oak_leaves`: form, outline | `spruce_leaves`: form, outline | `chorus_flower`: form, outline | `oak_leaves`: form, outline |
 | `big_dripleaf` | `spruce_leaves`: one click, form, outline | `birch_leaves`: one click, form, outline | `acacia_leaves`: one click, form, outline | `petrified_oak_slab`: one click, form, outline | `jungle_leaves`: one click, form, outline |
 | `big_dripleaf_stem` | `kelp`: one click, outline | `kelp`: one click, outline | `kelp`: one click, outline | `oak_sapling`: one click, outline | `sugar_cane`: one click, outline |
@@ -119,7 +119,7 @@ These are the 70 a player meets most, the first one most: what the ground is mad
 | `torchflower_crop` | `potatoes`: outline | `carrots`: outline | `potatoes`: outline | `oak_sapling`: outline | `carrots`: outline |
 | `pitcher_crop` | `tripwire`: not solid, outline | `tripwire`: not solid, outline | `tripwire`: not solid, outline | `oak_sapling`: not solid, outline | `tall_grass`: not solid, outline |
 | `icicle` | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
-| `cave_vines_plant` | `twisting_vines`: outline | `rose_bush`: outline | `oak_sapling`: outline | `vine`: outline | `rose_bush`: outline |
+| `cave_vines_plant` | `twisting_vines`: outline | `oak_sapling`: outline | `oak_sapling`: outline | `vine`: outline | `rose_bush`: outline |
 | `wither_rose` | – | – | `potatoes`: outline | `dark_oak_sapling`: outline | `dead_bush`: outline |
 | `tall_seagrass` | – | – | – | `water`: outline | `water`: outline |
 | `vine` | *itself*: outline | *itself*: outline | *itself*: outline | – | *itself*: outline |
@@ -129,7 +129,7 @@ These are the 70 a player meets most, the first one most: what the ground is mad
 | `kelp` | – | – | – | `water`: outline | `water`: outline |
 | `end_gateway` | – | – | – | – | `end_portal`: outline |
 | `pale_moss_block` | `tnt`: one click | `tnt`: one click | – | – | – |
-| `closed_eyeblossom` | `tripwire`: outline | `carrots`: outline | `potatoes`: outline | `jungle_sapling`: outline | `poppy`: outline |
+| `closed_eyeblossom` | `dark_oak_sapling`: outline | `carrots`: outline | `potatoes`: outline | `jungle_sapling`: outline | `poppy`: outline |
 
 ## Which ones
 
@@ -143,7 +143,7 @@ The player's game takes the block away at the first click, and the server breaks
 |---|---|
 | 1.15 to 1.21.1 | `pale_moss_block` |
 | 1.13 to 1.21.1 | `pale_moss_carpet` |
-| 1.9 to 1.13.2, 1.17 to 1.18.2 | `sculk_vein` |
+| 1.9 to 1.18.2 | `sculk_vein` |
 | 1.8 to 1.16.5 | `candle`, `*_candle` (16), `big_dripleaf`, `big_dripleaf_stem` |
 | 1.13 to 1.16.5 | `glow_lichen` |
 | 1.9 to 1.16.5 | `powder_snow` |
@@ -171,9 +171,8 @@ The player can't walk through it, though everybody else can.
 | Versions | Blocks |
 |---|---|
 | 1.20 to 1.21.4 | `pitcher_crop` |
-| 1.8 to 1.8.9, 1.14 to 1.16.5 | `resin_clump`, `sculk_vein` |
 | 1.8 to 1.13.2 | `pale_moss_carpet` |
-| 1.8 to 1.8.9 | `glow_lichen`, `powder_snow` |
+| 1.8 to 1.8.9 | `glow_lichen`, `resin_clump`, `powder_snow`, `sculk_vein` |
 
 ### Another form
 
@@ -198,6 +197,7 @@ The player stands or stops a little beside where the server has it. Where the se
 | 1.8 to 1.14.4 | `honey_block` |
 | 1.8 to 1.13.2 | `*_bed` (16), `cauldron`, `water_cauldron`, `lava_cauldron`, `powder_snow_cauldron`, `scaffolding`, `grindstone`, `lectern`, `stonecutter`, `bell`, `campfire`, `soul_campfire`, `composter` |
 | 1.8 to 1.12.2 | `piston_head`, `brewing_stand`, `end_portal_frame`, `anvil`, `chipped_anvil`, `damaged_anvil`, `hopper`, `chorus_plant`, `turtle_egg`, `sea_pickle`, `conduit` |
+| 1.9 to 1.12.2 | `ice_crystal`, `amethyst_cluster`, `large_amethyst_bud`, `medium_amethyst_bud` |
 | 1.9 to 1.10.2 | `cocoa` |
 | 1.8 to 1.9.4 | `farmland` |
 | 1.8 to 1.8.9 | `ladder`, `iron_bars`, `copper_bars` (8), `glass_pane`, `lily_pad`, `*_stained_glass_pane` (16), `dirt_path` |
@@ -241,13 +241,13 @@ The player has another box to aim at, so a click near its edge can meet somethin
 | 1.8 to 1.16.1 | `iron_chain`, `copper_chain` (8) |
 | 1.8 to 1.15.2 | `*_wall` (37), `fire`, `soul_fire`, `nether_sprouts`, `weeping_vines`, `weeping_vines_plant`, `twisting_vines`, `twisting_vines_plant`, `warped_fungus`, `crimson_fungus` |
 | 1.8 to 1.8.9, 1.13 to 1.15.2 | `redstone_wire`, `warped_roots`, `crimson_roots` |
+| 1.13 to 1.15.2 | `pale_oak_sapling` |
 | 1.8 to 1.13.2 | `*_bed` (16), `cornflower`, `wither_rose`, `lily_of_the_valley`, `cauldron`, `water_cauldron`, `lava_cauldron`, `powder_snow_cauldron`, `bamboo`, `scaffolding`, `grindstone`, `lectern`, `stonecutter`, `bell`, `lantern`, `soul_lantern`, `copper_lantern` (8), `campfire`, `soul_campfire`, `sweet_berry_bush`, `composter`, `bamboo_sapling` |
-| 1.13 to 1.13.2 | `pale_oak_sapling` |
 | 1.8 to 1.13 | `dead_tube_coral`, `dead_brain_coral`, `dead_bubble_coral`, `dead_fire_coral`, `dead_horn_coral` |
 | 1.8 to 1.12.2 | `*_fence_gate` (13), `*_button` (12), `seagrass`, `tall_seagrass`, `piston_head`, `moving_piston`, `lever`, `stone_button`, `cactus`, `attached_pumpkin_stem`, `attached_melon_stem`, `pumpkin_stem`, `melon_stem`, `brewing_stand`, `end_portal_frame`, `anvil`, `chipped_anvil`, `damaged_anvil`, `hopper`, `chorus_plant`, `kelp`, `kelp_plant`, `turtle_egg`, `tube_coral`, `brain_coral`, `bubble_coral`, `fire_coral`, `horn_coral`, `dead_tube_coral_fan`, `dead_brain_coral_fan`, `dead_bubble_coral_fan`, `dead_fire_coral_fan`, `dead_horn_coral_fan`, `tube_coral_fan`, `brain_coral_fan`, `bubble_coral_fan`, `fire_coral_fan`, `horn_coral_fan`, `dead_tube_coral_wall_fan`, `dead_brain_coral_wall_fan`, `dead_bubble_coral_wall_fan`, `dead_fire_coral_wall_fan`, `dead_horn_coral_wall_fan`, `tube_coral_wall_fan`, `brain_coral_wall_fan`, `bubble_coral_wall_fan`, `fire_coral_wall_fan`, `horn_coral_wall_fan`, `sea_pickle`, `conduit`, `polished_blackstone_button`, `cherry_sapling` |
 | 1.8 to 1.10.2 | `dandelion`, `poppy`, `blue_orchid`, `allium`, `azure_bluet`, `*_tulip` (4), `oxeye_daisy` |
 | 1.9 to 1.10.2 | `cocoa` |
-| 1.9 to 1.9.4 | `muddy_mangrove_roots`, `soul_soil`, `polished_deepslate`, `polished_deepslate_slab`, `cherry_leaves`, `pale_oak_leaves` |
+| 1.9 to 1.9.4 | `muddy_mangrove_roots`, `soul_soil`, `cinnabar_bricks`, `cinnabar_brick_slab`, `cherry_leaves`, `pale_oak_leaves` |
 | 1.8 to 1.9.4 | `structure_void` |
 | 1.8 to 1.8.9 | `torch`, `wall_torch`, `wheat`, `ladder`, `redstone_torch`, `redstone_wall_torch`, `soul_torch`, `soul_wall_torch`, `copper_torch`, `copper_wall_torch`, `iron_bars`, `copper_bars` (8), `glass_pane`, `lily_pad`, `tripwire_hook`, `tripwire`, `*_stained_glass_pane` (16), `end_rod`, `beetroots`, `end_gateway`, `lightning_rod` (8) |
 

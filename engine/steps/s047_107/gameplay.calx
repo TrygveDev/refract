@@ -11,6 +11,7 @@ import steps.s047_107.inventory
 import steps.s047_107.inventory.{plain, uses}
 import steps.s047_107.names.{teamed, under, update_all, walked}
 import steps.s047_107.off_hand.{SHIELD}
+import steps.s047_107.seats
 import steps.s047_107.store.{Boss, Entity, FULL, Mouth, Store}
 import steps.s340_393.legacy.{legacy}
 import wire.{Reader, Writer, from_hex, to_hex}
@@ -20,6 +21,7 @@ fn world(store: mut Store, dimension: i32) {
     store.entities.clear()
     store.entities.insert(store.player, Entity { kind: 0 })
     store.riders.clear()
+    store.seats.clear()
     store.hats.clear()
     store.names.clear()
     store.faint.clear()
@@ -194,7 +196,11 @@ struct Interact {}
 impl Handler<Store> for Interact {
     fn run(ctx: mut Ctx<Store>) ! Error {
         var body = Writer.new()
-        let id = try ctx.r.varint()
+        let id = seats.under(try ctx.r.varint())
+        if seats.is_aboard(ctx.store, id) {
+            swing(mut ctx)
+            return
+        }
         let swimmer = of(id)
         if swimmer != none { clicked(mut ctx) }
         body.varint(swimmer ?? under(id))
@@ -357,12 +363,7 @@ impl Handler<Store> for Steer {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let sideways = try ctx.r.f32()
         let forward = try ctx.r.f32()
-        var boat = false
-        for (id, rider) in ctx.store.riders {
-            if rider == ctx.store.player and ctx.store.entities.get(id)?.kind == some(-1) {
-                boat = true
-            }
-        }
+        let boat = if let id = seats.vehicle_of(ctx.store, ctx.store.player) { ctx.store.entities.get(id)?.kind == some(seats.BOAT) } else { false }
         swing(mut ctx)
         ctx.pass()
         if boat {

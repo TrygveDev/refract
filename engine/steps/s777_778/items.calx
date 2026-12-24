@@ -37,16 +37,19 @@
 module steps.s777_778.items
 
 import nbt.tag.{Form, copy}
+import std.nbt.{Tag}
+import steps.s777_778.brews
 import steps.s777_778.armor.{HIDES_DYE_FROM, leather_for, own_leather, stays_usual}
 import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.maps.{DISPENSE_BEHAVIOR, Maps, SILENT_777}
 import steps.s777_778.numbers.{numbers_of}
 import steps.s777_778.own_lines
-import steps.s777_778.unseen.{ENCHANTMENTS, STORED_ENCHANTMENTS, Unseen, unshow}
+import steps.s777_778.quiet.{quiet}
+import steps.s777_778.unseen.{ENCHANTMENTS, STORED_ENCHANTMENTS, Unseen, leave_out, put, unshow}
 import textures.trims.{LACKS_PATTERNS, PICTURED}
 import types.hashed.{Hashed}
 import types.parts.{Parts}
-import types.patch.{ATTRIBUTE_MODIFIERS, CUSTOM_DATA, DYED_COLOR_778, ITEM_NAME, JUKEBOX_PLAYABLE_778, Patch, TRIM_778, UNBREAKABLE}
+import types.patch.{ATTRIBUTE_MODIFIERS, CUSTOM_DATA, CUSTOM_NAME, DYED_COLOR_778, ITEM_NAME, JUKEBOX_PLAYABLE_778, OMEN_LEVEL_778, POTION_CONTENTS_778, POTION_SCALE_778, Patch, TRIM_778}
 import types.substitute.{checked}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
@@ -80,6 +83,13 @@ const LISTED: i32 = 5
 const STONE: i32 = 1
 const MAX_STACK: i32 = 64
 const MORE: [u8; 6] = [0x08, 0x00, 0x03, 0xe2, 0x80, 0xa6]
+
+/// What `brews` gave a stack, in its note: the potion it was, and whether it has a color, a name and a hidden line from us.
+const BREW: str = "Refract|brew"
+const WAS: i32 = 255
+const COLORED: i32 = 256
+const CALLED: i32 = 512
+const COVERED: i32 = 1024
 
 /// What a game shows of a closed box, as the `container` component of the box.
 pub struct Closed {
@@ -123,18 +133,6 @@ pub struct Items {
     pub client: i32 = i32.MAX
     // The components nearly every stack has, for `Reader.pass_components`.
     forms: List<u8>
-}
-
-// Has the tooltip leave component `kind` out: beside the wear that shows the client what the item is (`looks`), or alone.
-fn hide(patch: mut Patch, kind: i32) ! Error {
-    // Not hidden as a whole, and one component that is.
-    let worn: List<u8> = [0, 1, u8.wrap(UNBREAKABLE)]
-    if patch.body_of(TOOLTIP_DISPLAY) == some(worn.copy()) {
-        try patch.take_out(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY)
-        _ = patch.give(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY, Writer.on([0, 2, u8.wrap(UNBREAKABLE), u8.wrap(kind)]))
-        return
-    }
-    _ = patch.give(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY, Writer.on([0, 1, u8.wrap(kind)]))
 }
 
 impl Items {
@@ -235,9 +233,17 @@ impl Items {
         // A stack that says itself what it plays is another disc than the game's.
         let song = if named and depth == 0 and self.maps.down() and not patch.says(JUKEBOX_PLAYABLE_778) { own_lines.song_of(item, self.client) } else { none }
         if self.maps.down() {
-            try self.unseen.show(mut patch, self.maps, named, if let its = song { own_lines.line_of(its, self.client) } else { none })
+            if named and depth == 0 { try quiet(mut patch, item, self.songs, self.maps, self.client) }
+            var others = List<(i32, Tag)>()
+            if let its = song {
+                if let line = own_lines.line_of(its, self.client) { others.push((JUKEBOX_PLAYABLE_778, line)) }
+            }
+            let hides = try self.brewed(mut patch, item, named, depth == 0, mut others)
+            try self.unseen.show(mut patch, self.maps, named, others)
+            if hides { try self.cover(mut patch) }
         } else {
             try unshow(mut patch)
+            try Items.unbrewed(mut patch)
         }
         let mapped = try self.maps.item(item)
         let kinds = (CUSTOM_DATA, ITEM_NAME)
@@ -270,7 +276,7 @@ impl Items {
             if named and depth == 0 { try own_lines.show(mut patch, item, song, self.songs, self.maps, self.client) }
             if let (_, dye, _) = own_leather(item, self.client, bare) {
                 _ = patch.give(DYED_COLOR_778, try self.dye(), dye)
-                if self.client >= HIDES_DYE_FROM { try hide(mut patch, try self.dye()) }
+                if self.client >= HIDES_DYE_FROM { _ = try patch.leave_out(try self.dye()) }
             }
             if let (shown, name, rarity) = self.goes_as(item, bare) {
                 try patch.stand_for(self.maps.ids, item, name, rarity, named, kinds)
@@ -308,6 +314,87 @@ impl Items {
             }
         }
         return back
+    }
+
+    // Gives a potion that the client's game lacks something of its name and its color, and adds what it does to `lines`, which only somebody
+    // who can look at the stack reads. Whether the game's own lines are to be hidden then.
+    fn brewed(self, patch: mut Patch, item: i32, named: bool, looked_at: bool, lines: mut List<(i32, Tag)>) -> bool ! Error {
+        if named and looked_at {
+            var level = 0
+            if let body = patch.body_of(OMEN_LEVEL_778) {
+                var r = Reader.new(body)
+                level = try r.varint()
+            }
+            if let line = brews.omen(item, level, self.client) { lines.push((OMEN_LEVEL_778, line)) }
+        }
+        let sent = patch.potion.take() else return false
+        var scale: f32? = none
+        if let body = patch.body_of(POTION_SCALE_778) {
+            var r = Reader.new(body)
+            scale = some(try r.f32())
+        }
+        let it = (try brews.brew(sent, item, scale, self.client)) else return false
+        var from = Reader.new(it.body.copy().into_bytes())
+        var body = Writer.new()
+        try self.component(POTION_CONTENTS_778, mut from, mut body, 0)
+        let to = (try self.maps.component(POTION_CONTENTS_778)) ?? POTION_CONTENTS_778
+        try patch.take_out(POTION_CONTENTS_778, to)
+        patch.add(POTION_CONTENTS_778, to, body)
+        var note = it.was
+        if it.colored { note |= COLORED }
+        if let name = it.name {
+            if named {
+                var one = Writer.new()
+                try put(mut one, name.copy(), self.maps)
+                let kind = if it.over { CUSTOM_NAME } else { ITEM_NAME }
+                if patch.call(kind, kind, one) { note |= CALLED }
+            }
+        }
+        try patch.note(BREW, note, CUSTOM_DATA)
+        let told = it.lines else return false
+        if not (named and looked_at) { return false }
+        for line in told { lines.push((POTION_CONTENTS_778, line.copy())) }
+        return true
+    }
+
+    // Makes the stack the potion again that the server sent.
+    fn unbrewed(patch: mut Patch) ! Error {
+        let note = (try patch.noted(BREW, CUSTOM_DATA)) else return
+        if note & CALLED != 0 { patch.uncall() }
+        if note & COVERED != 0 { try Items.uncover(mut patch) }
+        let body = patch.body_of(POTION_CONTENTS_778) else return
+        try patch.take_out(POTION_CONTENTS_778, POTION_CONTENTS_778)
+        patch.add(POTION_CONTENTS_778, POTION_CONTENTS_778, try brews.unbrewed(body, note & WAS, note & COLORED != 0))
+    }
+
+    // Has the tooltip leave out what the game says of a potion, beside what the server has it leave out.
+    fn cover(self, patch: mut Patch) ! Error {
+        let before = patch.body_of(TOOLTIP_DISPLAY)
+        try leave_out(mut patch, POTION_CONTENTS_778, self.maps)
+        if patch.body_of(TOOLTIP_DISPLAY) == before { return }
+        let note = (try patch.noted(BREW, CUSTOM_DATA)) ?? 0
+        try patch.note(BREW, note | COVERED, CUSTOM_DATA)
+    }
+
+    // The other way. 26.4's component begins with `split_lines`.
+    fn uncover(patch: mut Patch) ! Error {
+        let body = patch.body_of(TOOLTIP_DISPLAY) else return
+        var r = Reader.new(body)
+        let split = try r.bool()
+        let whole = try r.bool()
+        var hidden: List<i32> = []
+        for _ in 0usize..(try r.count(MAX_LIST)) {
+            let c = try r.varint()
+            if c != POTION_CONTENTS_778 { hidden.push(c) }
+        }
+        try patch.take_out(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY)
+        if split and not whole and hidden.is_empty() { return }
+        var one = Writer.new()
+        one.bool(split)
+        one.bool(whole)
+        one.varint(i32.wrap(hidden.len()))
+        for c in hidden { one.varint(c) }
+        patch.add(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY, one)
     }
 
     // The item `item` is sent as where that isn't its usual stand-in, with its name and how rare it is: for the look the client's pack has
@@ -585,8 +672,14 @@ impl Items {
         let kind = try r.varint()
         let c = try self.maps.canon(kind)
         var one = Writer.new()
+        let start = r.mark()
         try self.component(c, mut r, mut one, depth)
         if self.maps.down() {
+            if c == POTION_CONTENTS_778 and brews.may_lack(self.client) {
+                var sent = Writer.new()
+                r.copy_since(start, mut sent)
+                patch.potion = some(sent.into_bytes())
+            }
             if SERVERS_OWN.contains(c) { return }
             if c == ENCHANTMENTS or c == STORED_ENCHANTMENTS { try self.unseen.read(c, one, mut patch) }
         } else if c == DEBUG_STICK_STATE {

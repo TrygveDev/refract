@@ -116,8 +116,9 @@ export function nameLook (protocol, raw) {
 }
 
 // Where the name and the lore look otherwise than the server's, whose words they have.
-function lookProblems (protocol, server, raw, above) {
-  const [theirs, ours] = [written(protocol, raw), { name: server.components['minecraft:custom_name'], lore: server.components['minecraft:lore'] ?? [] }]
+function lookProblems (protocol, server, raw, text, enchanted, told) {
+  const above = enchanted + told
+  const [theirs, ours] = [written(protocol, raw), { name: text.customName ? server.components['minecraft:custom_name'] : null, lore: text.lore.length ? server.components['minecraft:lore'] : [] }]
   const out = []
   const compare = (what, want, got, base) => {
     const [a, b] = [JSON.stringify(looks(want, base, protocol < 735)), JSON.stringify(looks(got, base))]
@@ -125,7 +126,7 @@ function lookProblems (protocol, server, raw, above) {
   }
   if (ours.name != null) compare('name', ours.name, theirs.name, SLANTED)
   ours.lore.forEach((line, i) => compare(`lore ${i + 1}`, line, theirs.lore[above + i], LORE))
-  for (const line of theirs.lore.slice(0, above)) {
+  for (const line of theirs.lore.slice(told, above)) {
     const seen = [...new Set(looks(line, LORE).map(l => l.look))].join(', ')
     if (seen !== (/curse/i.test(plainText(line)) ? 'red' : 'gray')) out.push(`the line ${JSON.stringify(plainText(line))} of an enchantment is ${seen}`)
   }
@@ -171,13 +172,29 @@ export function glints (protocol, raw) {
 /** The words of a line where the client looks up what an enchantment and its level are called. */
 export const spoken = line => line.replace(/<enchantment\.minecraft\.(\w+)>/g, (_, name) => title(name)).replace(/<enchantment\.level\.(\d+)>/g, (_, n) => NUMERALS[n] ?? n)
 
-/** The names and lore a server stack asks for. */
-export function serverText (stack) {
+/** The names and lore a server stack asks for. A game that writes what the server hides goes without it: the lore up to 1.21.4, the name up to 1.20.4. */
+export function serverText (stack, protocol = Infinity) {
   const c = stack.components
+  const { hide_tooltip: all, hidden_components: parts = [] } = c['minecraft:tooltip_display'] ?? {}
+  if (all && protocol < 766) return { customName: '', lore: [] }
+  if (parts.includes('minecraft:lore') && protocol < 770) return { ...serverText(stack), lore: [] }
   return {
     customName: c['minecraft:custom_name'] == null ? null : plainText(c['minecraft:custom_name']),
     lore: (c['minecraft:lore'] ?? []).map(plainText)
   }
+}
+
+// The first protocol that has what a potion is or does, for those younger than 1.8.
+const BREWS = [[107, /^(luck|unluck|glowing|levitation)$/], [393, /^((long_|strong_)?turtle_master|strong_slowness|(long_)?slow_falling|conduit_power|dolphins_grace)$/],
+  [477, /^(bad_omen|hero_of_the_village)$/], [759, /^darkness$/], [766, /^(wind_charged|weaving|oozing|infested|trial_omen|raid_omen)$/],
+  [774, /^breath_of_the_nautilus$/], [778, /^(long_)?freezing$/]]
+
+/** Whether the client's game lacks a potion or an effect of a server stack. Refract writes above the lore then what it does, and what it is called where that is its name. */
+export function brewed (protocol, server) {
+  const all = server.components['minecraft:potion_contents']
+  if (all == null) return false
+  const names = [typeof all === 'string' ? all : all.potion, ...(all.custom_effects ?? []).map(e => e.id)].filter(Boolean).map(bare)
+  return BREWS.some(([since, which]) => protocol < since && names.some(name => which.test(name)))
 }
 
 export const describe = s => s ? `${s.count} ${s.name}${s.variant ? `:${s.variant}` : ''}${s.customName ?? s.itemName ? ` "${s.customName ?? s.itemName}"` : ''}` : 'nothing'
@@ -203,17 +220,21 @@ export function stackProblems (protocol, server, raw) {
     const most = itemRegistry(protocol).rows.get(client.id)?.maxDurability
     if (Math.abs(client.damage - real) * 13 > most) out.push(`the wear is ${real} of ${most}, and the bar shows ${client.damage}`)
   }
-  const text = serverText(server)
+  const text = serverText(server, protocol)
   const { lines, shines } = unseen(protocol, server)
+  // What a potion does comes first. `newer-potions` reads what that says.
+  const brew = brewed(protocol, server)
+  const told = brew ? client.lore.splice(0, Math.max(0, client.lore.length - text.lore.length - lines.length)).length : 0
+  if (brew && !told) out.push(`nothing says what ${server.name} does, which this version lacks`)
   const above = client.lore.splice(0, lines.length).map(spoken)
   if ([...above].sort().join('\n') !== [...lines].sort().join('\n')) out.push(`the enchantments this version lacks should be the lines ${JSON.stringify(lines)}, and are ${JSON.stringify(above)}`)
   if (shines && !glints(protocol, raw)) out.push('the server\'s stack is enchanted, and this one has no glint')
-  if (text.customName !== client.customName && (text.customName || isNative(protocol, server.name))) {
+  if (text.customName !== client.customName && (text.customName || (isNative(protocol, server.name) && !brew))) {
     out.push(`server name ${JSON.stringify(text.customName)}, client name ${JSON.stringify(client.customName)}`)
   }
   if ((text.lore.length || isNative(protocol, server.name)) && text.lore.join('\n') !== client.lore.join('\n')) {
     out.push(`server lore ${JSON.stringify(text.lore)}, client lore ${JSON.stringify(client.lore)}`)
   }
-  if (!out.length && !client.badText.length) out.push(...lookProblems(protocol, server, raw, lines.length))
+  if (!out.length && !client.badText.length) out.push(...lookProblems(protocol, server, raw, text, lines.length, told))
   return out.concat(client.badText)
 }

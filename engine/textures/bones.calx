@@ -188,6 +188,11 @@ pub fn bones(shape: Shape, names: List<String>, without: List<String>, picture: 
                 low = low.min(up)
                 high = high.max(up)
             }
+            // One that leans is written upright, with its angle, and no number in a model may be too far out either.
+            let (turn, _, angle) = nearest(flipped(there.turn))
+            if angle != 0.0 {
+                for v in upright(b, there, turn, 1.0) { reach = reach.max((v.x - 8.0).abs()).max((v.y - 8.0).abs()).max((v.z - 8.0).abs()) }
+            }
         }
         // One that lies flat, as a small turtle's flippers do, is there all the same.
         if low == high { high += 0.01 }
@@ -376,18 +381,24 @@ fn corner_of(b: Cube, corner: usize) -> Vec {
     return Vec { x: out[0], y: out[1], z: out[2] }
 }
 
+// The corners of a box in its model as they are once it is turned by quarters. What it leans besides, the game does.
+fn upright(b: Cube, there: Placed, turn: Turn, smaller: f64) -> List<Vec> {
+    let middle = shown(there.at, smaller)
+    var out = List<Vec>()
+    for n in 0usize..8 {
+        let c = corner_of(b, n)
+        let v = turned(turn, Vec { x: -c.x, y: -c.y, z: c.z })
+        out.push(Vec { x: middle.x + v.x * there.scale / smaller, y: middle.y + v.y * there.scale / smaller, z: middle.z + v.z * there.scale / smaller })
+    }
+    return out
+}
+
 fn model(shape: Shape, boxes: List<(Cube, Placed)>, smaller: f64, picture: String, seen: Seen?) -> List<u8> ! String {
     var out = String("")
     for (b, there) in boxes {
         let (turn, lean, angle) = nearest(flipped(there.turn))
         let middle = shown(there.at, smaller)
-        // The corners as they are once the box is turned by quarters. What it leans besides, the game does.
-        var corners = List<Vec>()
-        for n in 0usize..8 {
-            let c = corner_of(b, n)
-            let v = turned(turn, Vec { x: -c.x, y: -c.y, z: c.z })
-            corners.push(Vec { x: middle.x + v.x * there.scale / smaller, y: middle.y + v.y * there.scale / smaller, z: middle.z + v.z * there.scale / smaller })
-        }
+        let corners = upright(b, there, turn, smaller)
         let (a, z) = (corners[0], corners[7])
         let (low, high) = (Vec { x: a.x.min(z.x), y: a.y.min(z.y), z: a.z.min(z.z) }, Vec { x: a.x.max(z.x), y: a.y.max(z.y), z: a.z.max(z.z) })
         let size = (f64(shape.width) * f64(b.stretch.0), f64(shape.height) * f64(b.stretch.1))
@@ -726,6 +737,11 @@ fn a_large_model_is_made_smaller_and_shown_larger() ! String {
     shape.parts[1].boxes = [a_box([-30.0, -6.0, -2.0], [60.0, 6.0, 4.0])]
     let made = try bones(shape, ["body"], ["head"], "it", none)
     assert(made[1].0.scale == 2.0 and String.from_utf8(made[1].1.copy())!.contains("\"from\":[-7,8,7],\"to\":[23,11,9]"))
+    // One that leans is written upright, and reaches further so.
+    shape = a_mob()
+    shape.parts[3] = Part { name: "right_leg", on: 0, pose: Pose { at: [-2.0, 24.0, 0.0], turn: [f32.nearest(PI / 4.0), 0.0, 0.0] }, boxes: [a_box([-1.0, 0.0, -1.0], [2.0, 30.0, 2.0])] }
+    let leaning = try bones(shape, ["body"], ["head"], "it", none)
+    assert(leaning[0].0.scale == 2.0 and leaning[1].0.scale == 1.0)
 }
 
 @test

@@ -6,14 +6,14 @@
 /// (`textures/looks.calx`).
 module gen.looks
 
-pub const RECIPE: [u8; 5516556] = embed("textures.bin")
-pub const LOOKS: [u8; 554835] = embed("looks.bin")
+pub const RECIPE: [u8; 6507104] = embed("textures.bin")
+pub const LOOKS: [u8; 676429] = embed("looks.bin")
 
 /// The mobs some packs show as themselves: where in its data one says which look it has, or 0, and which one that is while the server says nothing of it. Then where
 /// it says whether it is a baby, or 0, and what it is like if it does more than walk: 1 a skeleton, which aims, 2 a zombie, which stretches out its arms, 3 a cube,
 /// which is squeezed and has something inside, 4 a mount, which wears a saddle or a harness. Behind that how far its legs come for a block, and in a tick at most. And if which look it has is an entry of one of
 /// the server's registries: the registry, and what the looks 0, 1 and so on are called there.
-pub const MOB_DATA: [(str, u8, i32, u8, u8, (u8, u8), str); 52] = [
+pub const MOB_DATA: [(str, u8, i32, u8, u8, (u8, u8), str); 67] = [
     ("copper_golem", 16, 0, 0, 0, (4, 1), ""),
     ("bogged", 16, 0, 0, 1, (4, 1), ""),
     ("parched", 0, 0, 0, 1, (4, 1), ""),
@@ -63,16 +63,70 @@ pub const MOB_DATA: [(str, u8, i32, u8, u8, (u8, u8), str); 52] = [
     ("vex", 16, 0, 0, 0, (4, 1), ""),
     ("tadpole", 0, 0, 0, 0, (4, 1), ""),
     ("camel", 0, 0, 16, 0, (6, 1), ""),
+    ("camel_husk", 0, 0, 0, 0, (6, 1), ""),
     ("sniffer", 0, 0, 16, 0, (4, 1), ""),
     ("tropical_fish", 17, 0, 0, 0, (4, 1), ""),
+    ("sheep", 0, 0, 16, 0, (4, 1), ""),
+    ("mooshroom", 18, 0, 16, 0, (4, 1), ""),
+    ("rabbit", 18, 0, 16, 0, (4, 1), ""),
+    ("ocelot", 0, 0, 16, 0, (4, 1), ""),
+    ("cat", 20, 0, 16, 0, (4, 1), "cat_variant black tabby red siamese british_shorthair calico persian ragdoll white jellie all_black"),
+    ("horse", 19, 0, 16, 0, (4, 1), ""),
+    ("donkey", 0, 0, 16, 0, (4, 1), ""),
+    ("mule", 0, 0, 16, 0, (4, 1), ""),
+    ("skeleton_horse", 0, 0, 16, 0, (4, 1), ""),
+    ("zombie_horse", 0, 0, 16, 0, (4, 1), ""),
+    ("villager", 19, 2, 16, 0, (4, 1), ""),
+    ("zombie_villager", 21, 2, 16, 2, (4, 1), ""),
+    ("zombie", 0, 0, 16, 2, (4, 1), ""),
+    ("zombified_piglin", 0, 0, 16, 2, (4, 1), ""),
     ("wolf", 23, 0, 16, 4, (4, 1), "wolf_variant pale ashen black chestnut rusty snowy spotted striped woods"),
 ]
 
 /// What else in a mob's data says which look it has: the mob, where that is, how it says so, a number, and how much it adds to the number of its look. It says so if it
 /// 1 has that bit, 2 is that number, or 3 is a time that is still to come. With 4 it is the color of its collar, which is that number while the server says nothing of it.
-pub const MOB_STATES: [(str, u8, u8, i32, i32); 4] = [
+pub const MOB_STATES: [(str, u8, u8, i32, i32); 15] = [
+    ("fox", 19, 1, 1, 2),
+    ("fox", 19, 1, 32, 4),
+    ("panda", 23, 1, 8, 8),
+    ("panda", 23, 1, 16, 16),
+    ("camel", 6, 2, 10, 1),
+    ("camel_husk", 6, 2, 10, 1),
+    ("sheep", 18, 1, 16, 1),
+    ("sheep", 18, 4, 0, 0),
+    ("cat", 18, 1, 4, 16),
+    ("cat", 18, 1, 1, 32),
+    ("cat", 23, 4, 14, 0),
     ("wolf", 22, 3, 0, 9),
     ("wolf", 18, 1, 4, 18),
     ("wolf", 18, 1, 1, 36),
     ("wolf", 21, 4, 14, 0),
+]
+
+/// Where the models of a layer are if they don't just follow each other, because others have some of them too: how many there are of its family, and which of them each of
+/// its bones has, four bits for one, the first in the lowest.
+pub const MOB_PLACES: [(i32, u64); 23] = [
+    (8, 0x543210),
+    (8, 0x5432160),
+    (8, 0x17),
+    (11, 0x6543210),
+    (11, 0x6543710),
+    (11, 0x6543810),
+    (11, 0x6543910),
+    (11, 0x6543A10),
+    (7, 0x543210),
+    (7, 0x543216),
+    (2, 0x0),
+    (2, 0x1),
+    (10, 0x6543210),
+    (10, 0x6543270),
+    (10, 0x6543280),
+    (10, 0x6543289),
+    (11, 0x6543270),
+    (11, 0x6543280),
+    (11, 0x654328A9),
+    (3, 0x10),
+    (3, 0x12),
+    (4, 0x10),
+    (4, 0x132),
 ]

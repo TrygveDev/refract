@@ -36,10 +36,15 @@ pub const TRIM_778: i32 = 59
 pub const DYED_COLOR_778: i32 = 48
 /// `jukebox_playable`, the same way.
 pub const JUKEBOX_PLAYABLE_778: i32 = 67
+/// `potion_contents`, `potion_duration_scale` and `ominous_bottle_amplifier`, the same way.
+pub const POTION_CONTENTS_778: i32 = 54
+pub const POTION_SCALE_778: i32 = 55
+pub const OMEN_LEVEL_778: i32 = 66
 /// What the lines of an enchantment the client lacks go into, and its glint (`steps.s777_778.unseen`).
 pub const LORE: i32 = 11
 pub const GLINT: i32 = 21
-const LOOKED_AT: [i32; 13] = [MAX_DAMAGE, DAMAGE, UNBREAKABLE, ITEM_MODEL, ATTRIBUTE_MODIFIERS, CUSTOM_MODEL_DATA, TOOLTIP_DISPLAY, EQUIPPABLE, TRIM_778, LORE, GLINT, DYED_COLOR_778, JUKEBOX_PLAYABLE_778]
+const MAX_HIDDEN: usize = 256
+const LOOKED_AT: [i32; 16] = [MAX_DAMAGE, DAMAGE, UNBREAKABLE, ITEM_MODEL, ATTRIBUTE_MODIFIERS, CUSTOM_MODEL_DATA, TOOLTIP_DISPLAY, EQUIPPABLE, TRIM_778, LORE, GLINT, DYED_COLOR_778, JUKEBOX_PLAYABLE_778, POTION_CONTENTS_778, POTION_SCALE_778, OMEN_LEVEL_778]
 
 /// A component patch as it is written, with what a stand-in's mark and name need to know of it.
 pub struct Patch {
@@ -66,6 +71,8 @@ pub struct Patch {
     /// the client knows. The codec sets both.
     pub unseen: List<(i32, i32, i32)> = []
     pub shines: bool = false
+    /// The `potion_contents` as the server sent it, if the client's game may lack something of it. The codec sets it.
+    pub potion: List<u8>? = none
     // The stack has a name of its own, or takes the item's away.
     has_name: bool
 }
@@ -286,6 +293,21 @@ impl Patch {
         return some(real)
     }
 
+    /// Calls a stack without a name of its own by `one`, as component `c` of type `to`, and says whether it did.
+    pub fn call(mut self, c: i32, to: i32, one: Writer) -> bool {
+        if self.has_name { return false }
+        self.add(c, to, one)
+        return true
+    }
+
+    /// Takes the name off that `call` gave.
+    pub fn uncall(mut self) {
+        let names = self.names.copy()
+        self.names = []
+        self.has_name = false
+        self.cut(names)
+    }
+
     /// Whether the stack says something of `c`, one of `LOOKED_AT`, if only that it hasn't got it.
     pub fn says(self, c: i32) -> bool {
         return self.models.any(|m| m.0 == c)
@@ -296,6 +318,27 @@ impl Patch {
         let at = self.models.position(|m| m.0 == c) else return none
         let (_, start, inside, end) = self.models[at]
         return if start < end { some(self.range(inside, end)) } else { none }
+    }
+
+    /// Has the tooltip leave out component `kind` of the destination, beside what it leaves out already, and says whether that was
+    /// nothing. In the form of 1.21.5 to 26.3, without 26.4's `split_lines`.
+    pub fn leave_out(mut self, kind: i32) -> bool ! Error {
+        let first = not self.says(TOOLTIP_DISPLAY)
+        var hidden: List<i32> = []
+        if let body = self.body_of(TOOLTIP_DISPLAY) {
+            var r = Reader.new(body)
+            if try r.bool() { return false }
+            for _ in 0usize..(try r.count(MAX_HIDDEN)) { hidden.push(try r.varint()) }
+            if hidden.contains(kind) { return false }
+        }
+        hidden.push(kind)
+        var one = Writer.new()
+        one.bool(false)
+        one.varint(i32.wrap(hidden.len()))
+        for c in hidden { one.varint(c) }
+        try self.take_out(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY)
+        self.add(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY, one)
+        return first
     }
 
     /// Gives a stack that says nothing itself of `c`, one of `LOOKED_AT`, the body `one` for it, and

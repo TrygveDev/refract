@@ -1,0 +1,181 @@
+/// Slow Falling, for 1.9 to 1.12.2, which have no such effect.
+///
+/// Who has it falls with an eighth of the weight, but goes up with all of it (`LivingEntity.getEffectiveGravity`, 26.4.1 jar), and the game works that out for its own
+/// player. The older games have Levitation, which draws the speed up or down to a twentieth of a block for each level, by a fifth of what is missing in each tick, and
+/// takes the place of the weight (`EntityLivingBase.travel`, 1.12.2 jar). Its level is a signed byte. So with one below zero the player sinks:
+///
+/// - a tick of Slow Falling makes `v` into `(v - 0.01) * 0.98`,
+/// - one of Levitation makes it into `(v + (0.05 * n - v) * 0.2) * 0.98`,
+///
+/// and the two are the same where `n` is `20 * v - 1`. So the client is given the level that goes with how fast the newest game would have its player fall by now, and another
+/// each time that is a twentieth more: ten for the longest fall. Who gets the effect while they fall is slowed down in the same way, with levels as far below zero as they
+/// are fast. The client's own game does the rest, so nothing lags behind the player's keys. The level goes as they land. Up to then it takes little from a jump, since a
+/// fall that was short had a low one.
+///
+/// Who climbs a ladder goes up without getting slower, which nobody does who has jumped, and has no level.
+///
+/// The effect has no particles, and so these games show no icon for it.
+module steps.s340_393.falls
+
+/// The first protocol (1.9) with Levitation, and its number.
+pub const FLOATS_FROM: i32 = 107
+pub const LEVITATION: i32 = 25
+
+/// The weight of a player, what Slow Falling leaves of it, and what the air takes of a speed.
+const WEIGHT: f64 = 0.08
+const LIGHT: f64 = 0.01
+const AIR: f64 = 0.98
+
+/// How many moves the client makes until it hears the answer to one. Whoever jumps comes to the top in that time, and gets the first level then.
+const LATE: i32 = 2
+
+/// By less than this in a tick only somebody who climbs gets slower on their way up, whichever level they have.
+const SLOWS: f64 = 0.005
+
+/// Nobody falls faster in a tick. Who has come further down has been put there.
+const FASTEST: f64 = 3.95
+
+/// The highest a level can be.
+const MOST: i32 = -1
+
+/// How a player with Slow Falling falls.
+pub struct Falls {
+    /// Whether they have the effect, and whether they have a Levitation of the server's own, which goes before it.
+    pub slow: bool = false
+    pub floats: bool = false
+    // The height they were at last and how far up they had come with that move, how fast the newest game would have them fall by now, and the level the client has.
+    height: f64? = none
+    rise: f64 = 0.0
+    speed: f64? = none
+    level: i32? = none
+}
+
+/// What the client is told: a level, or that it has none any longer.
+pub enum Level {
+    Is(i32),
+    Ends,
+}
+
+impl Falls {
+    // The client has no level from now on. Says so if it had one that is ours.
+    fn ends(mut self) -> Level? {
+        self.speed = none
+        if self.level == none { return none }
+        self.level = none
+        return some(Level.Ends)
+    }
+
+    /// The server gives the player a Levitation of its own, or takes it. The client is told of it, and that is the end of ours.
+    pub fn floated(mut self, on: bool) {
+        self.floats = on
+        self.level = none
+        self.speed = none
+    }
+
+    /// The player has come to the height `to`, or not moved, and stands on the ground or flies or neither. Returns what the client is to be told.
+    pub fn moved(mut self, to: f64?, stands: bool, flies: bool) -> Level? {
+        let rise = if let height = to { height - (self.height ?? height) } else { 0.0 }
+        // Nor does anybody begin to fall with the first move up.
+        let climbs = rise > 0.0 and rise > self.rise - SLOWS and (self.rise > 0.0 or self.speed == none)
+        if let height = to { self.height = some(height) }
+        self.rise = rise
+        if not self.slow or self.floats or stands or flies or climbs { return self.ends() }
+        let speed = if let was = self.speed { (was - LIGHT) * AIR } else {
+            // Whether they fall by the time this is there.
+            var v = rise
+            for _ in 0..LATE { if v > 0.0 { v = (v - WEIGHT) * AIR } }
+            if v > 0.0 { return none }
+            if v < -FASTEST { 0.0 } else { v }
+        }
+        self.speed = some(speed)
+        let level = i32.wrap(i64.round(speed * 20.0 - 1.0)).min(MOST)
+        if self.level == some(level) { return none }
+        self.level = some(level)
+        return some(Level.Is(level))
+    }
+}
+
+// A fall from the height `from`, or a jump, by a game that knows the effect, or by an older one that hears the answers `late` ticks after its moves. Gives the height after
+// each tick until the landing.
+fn falls(from: f64, jumps: bool, late: usize?) -> List<f64> {
+    var f = Falls { slow: true }
+    var (y, v, level) = (from, if jumps { 0.42 } else { 0.0 }, 0)
+    var (sent, out) = (List<Level?>(), List<f64>())
+    for _ in 0usize..late ?? 0usize { sent.push(none) }
+    _ = f.moved(some(y), true, false)
+    for _ in 0..400 {
+        y += v
+        let stands = y <= 0.0 and v <= 0.0
+        out.push(if stands { 0.0 } else { y })
+        if late == none {
+            if stands { return out }
+            v = (v - (if v > 0.0 { WEIGHT } else { LIGHT })) * AIR
+            continue
+        }
+        sent.push(f.moved(some(y), stands, false))
+        if stands { return out }
+        v = (if level == 0 { v - WEIGHT } else { v + (0.05 * f64(level) - v) * 0.2 }) * AIR
+        if let told = sent.remove(0usize) { level = match told { Level.Is(n) => n, Level.Ends => 0 } }
+    }
+    return out
+}
+
+fn highest(way: List<f64>) -> f64 {
+    var most = 0.0
+    for y in way { most = most.max(y) }
+    return most
+}
+
+@test
+fn a_fall_takes_as_long_as_in_a_game_that_knows_the_effect() {
+    for (from, jumps, off) in [(25.0, false, 2usize), (100.0, false, 2), (4.0, false, 8), (0.0, true, 6)] {
+        let goal = falls(from, jumps, none)
+        for late in [0usize, 1, 2, 4] {
+            let way = falls(from, jumps, some(late))
+            assert(way.len() + off >= goal.len() and way.len() <= goal.len() + off, "from {from}, {late} late: {way.len()} ticks and not {goal.len()}")
+            assert((highest(way) - highest(goal)).abs() < 0.01, "from {from}, {late} late: {highest(way)}")
+        }
+    }
+}
+
+@test
+fn a_level_goes_when_the_player_lands_flies_or_is_lifted() {
+    let level = |told: Level?| match told { some(Level.Is(n)) => n, some(Level.Ends) => 0, none => 99 }
+    // Without the effect nothing is said.
+    var f = Falls {}
+    assert(level(f.moved(some(80.0), false, false)) == 99 and level(f.moved(some(79.0), false, false)) == 99)
+    // Who gets it as they fall goes on from how fast they are.
+    f.slow = true
+    assert(level(f.moved(some(77.0), false, false)) == -41 and level(f.moved(some(75.0), false, false)) == -40)
+    assert(level(f.moved(some(75.0), true, false)) == 0 and level(f.moved(some(75.0), true, false)) == 99)
+    assert(level(f.moved(some(74.99), false, false)) == -1)
+    // The same one again isn't said twice.
+    assert(level(f.moved(some(74.98), false, false)) == 99)
+    assert(level(f.moved(none, false, true)) == 0)
+    // The server's own takes the place of ours, so it isn't taken away.
+    assert(level(f.moved(some(74.97), false, false)) == -1)
+    f.floated(true)
+    assert(level(f.moved(some(74.99), false, false)) == 99)
+    f.floated(false)
+    assert(level(f.moved(some(74.97), false, false)) == -1)
+    // Slow Falling ends in the air.
+    f.slow = false
+    assert(level(f.moved(some(74.96), false, false)) == 0)
+    // Who is put further down doesn't fall that fast.
+    f.slow = true
+    assert(level(f.moved(some(30.0), false, false)) == -1)
+    _ = f.moved(some(30.0), true, false)
+    // On a ladder the player goes up as fast in each tick, and has no level from the second on.
+    assert(level(f.moved(some(30.1), false, false)) == 99 and level(f.moved(some(30.2), false, false)) == 99 and level(f.moved(some(30.3), false, false)) == 99)
+    assert(level(f.moved(some(30.29), false, false)) == -1 and level(f.moved(some(30.38), false, false)) == 99 and level(f.moved(some(30.48), false, false)) == 0)
+    // However fast they were, it ends with the same.
+    for fast in [0.01, 3.9] {
+        _ = f.moved(some(4000.0), true, false)
+        var last = 0
+        for i in 1..400 {
+            let n = level(f.moved(some(4000.0 - fast * f64(i)), false, false))
+            if n != 99 { last = n }
+        }
+        assert(last == -11, "{last}")
+    }
+}
