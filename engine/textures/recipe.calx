@@ -62,7 +62,7 @@ import gen.looks.{RECIPE}
 import std.hash.{sha256}
 import std.zip.{Zip as Reading}
 import std.zlib.{crc32}
-import textures.bones.{Role, bones, from_behind, sheet_of, walk_of, worn}
+import textures.bones.{FILLED, FROM_BEHIND, Role, bones, from_behind, sheet_of, walk_of, worn}
 import textures.classes.{Class}
 import textures.cutout.{Cloth, cut_out}
 import textures.picture.{Seen, dots_of, faint, squared, tinted}
@@ -766,14 +766,13 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         var made_of = try shape(classes, method, given, (width, height), f32.nearest(f64(scale) / 10000.0))
         // Down is the way y goes in a shape.
         made_of.parts[0].pose.at[1] += f32.nearest(f64(lower) / 1000.0)
-        // Whether the head of an armor stand wears it (1), that in a game that draws it from behind too (2), and in one that takes only square pictures for a model, and
-        // no model without a box (4).
+        // Whether the head of an armor stand wears it, and how (`FROM_BEHIND` and what follows it).
         let worn_as = if kind == 7 { u32.wrap(try r.varint()) } else { 0 }
-        if worn_as & 2 != 0 {
+        if worn_as & FROM_BEHIND != 0 {
             made_of = from_behind(made_of)
             dots = none
         }
-        if worn_as & 4 != 0 {
+        if worn_as & FILLED != 0 {
             let side = made_of.width.max(made_of.height)
             made_of.width = side
             made_of.height = side
@@ -786,7 +785,7 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
             if let class = moves { if let its = goes { own_walk = try walk_of(made_of, names[0], names[1], try animation(class, field), its) } }
             return sheet_of(made, own_walk)
         }
-        if worn_as != 0 { made = worn(made, worn_as & 4 != 0) }
+        if worn_as != 0 { made = worn(made, worn_as) }
         var out = List<u8>()
         for (_, model) in made { out.extend(model) }
         return out

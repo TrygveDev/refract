@@ -31,7 +31,7 @@ import std.java.math.{cos}
 import steps.s777_778.items.{Items}
 import steps.s777_778.maps.{Maps}
 import steps.s777_778.values.{next, value}
-import textures.bones.{Role, Sheet, Vec, is_small, joints, read_sheet}
+import textures.bones.{Role, Sheet, Vec, is_small, is_thin, joints, read_sheet}
 import textures.looks.{How, INSIDE, MOB_BASE, MOB_IDS, Mob}
 import textures.walks.{Walk}
 import turning.{PI, after, around, turned, way}
@@ -108,6 +108,11 @@ const ABOVE: f64 = 0.28
 
 /// `LivingEntity.handleEntityEvent`: it dies.
 const DIES: i8 = 3
+
+/// The kind of a click that uses what is in the hand at a place of an entity (`ServerboundInteractPacket.ActionType`, 1.9 to 1.19.3), the only one a game sends of an armor
+/// stand, and after how many ticks it isn't the same press of the button any more.
+const USES_AT: i32 = 2
+const HOLDS_ON: i64 = 8
 
 /// How many ticks a game takes for a move the server sends. It sends one of a mob every third tick.
 const TICKS: i32 = 3
@@ -273,6 +278,8 @@ struct Body {
     dressed: i64 = 0
     unseen: bool = false
     called: bool = false
+    /// When the player last used something on one of its armor stands, which is long ago at first.
+    used: i64 = -1000
     died: i64 = 0
     moved: bool = false
     placed: Stance = Stance {}
@@ -703,7 +710,6 @@ impl Likenesses {
                 if self.client >= DISPLAYS {
                     self.pose(m, b, FALLS, true, false, false, false, mut behind)
                 } else {
-                    if self.client >= LIT_BY_BOX { self.strings.shrink(b.puppet, mut behind) }
                     _ = self.act(m, mut b, mut behind)
                 }
             }
@@ -871,7 +877,7 @@ impl Likenesses {
         if not b.unseen { return none }
         r.seek(0usize)
         var bytes = r.rest()
-        bytes[its_flags] = unseen(b.flags)
+        bytes[its_flags] = self.unseen(b.flags)
         return some(bytes)
     }
 
@@ -1013,7 +1019,7 @@ impl Likenesses {
         }
         b.unseen = true
         b.said = said(b, 0, 0, self.arms_of(b))
-        out.push(self.flagged(id, unseen(b.flags)))
+        out.push(self.flagged(id, self.unseen(b.flags)))
         if self.client < TURNS {
             out.push(self.arrival(b.first, self.stand, b.at))
             var w = Writer.new()
@@ -1075,8 +1081,9 @@ impl Likenesses {
     fn raise(self, m: Likeness, id: i32, b: mut Body, parts: List<Shown>, out: mut List<Drawn>) {
         b.puppet = Puppet.of(b.at, b.head, b.pitch)
         for p in parts {
-            let small = is_small(m.sheets[p.shape].bones[p.bone], joints(m.sheets[p.shape].bones)[p.bone])
-            b.puppet.stands.push(if p.number == INSIDE { Stand.of_block(p.id, b.baby) } else { Stand.new(p.id, small, p.shines) })
+            let (bones, by_box) = (m.sheets[p.shape].bones.copy(), self.client >= LIT_BY_BOX)
+            let at = joints(bones)[p.bone]
+            b.puppet.stands.push(if p.number == INSIDE { Stand.of_block(p.id, b.baby) } else { Stand.new(p.id, is_small(bones[p.bone], at, by_box), is_thin(bones[p.bone], at, by_box), p.shines) })
         }
         if not b.name.is_empty() { b.puppet.stands.push(Stand.bare(b.first + 1)) }
         let yaw = degrees_to_angle(f32.nearest(b.body))
@@ -1092,7 +1099,7 @@ impl Likenesses {
         // One that has just come has nothing to be seen of until then, so that it doesn't change before the player's eyes.
         if m.now - b.came < PACE {
             b.unseen = true
-            out.push(self.flagged(id, unseen(b.flags)))
+            out.push(self.flagged(id, self.unseen(b.flags)))
         }
     }
 
@@ -1101,10 +1108,9 @@ impl Likenesses {
         b.dressed = 0
         self.color(m, b, b.red != 0 or b.dead, mut out)
         for p in m.parts(b) { if p.number == INSIDE { self.strings.wear(p.id, b.inside, 0, mut out) } }
-        if b.flags & GLOWS != 0 { self.glow(m, b, mut out) }
         if b.unseen { return }
         b.unseen = true
-        out.push(self.flagged(id, unseen(b.flags)))
+        out.push(self.flagged(id, self.unseen(b.flags)))
     }
 
     // How a mob holds itself: as its client has it now, or as it will be there when a move's ticks have passed.
@@ -1131,8 +1137,8 @@ impl Likenesses {
         let whole = after(around(1, -f64(angle_to_degrees(yaw)) * PI / 180.0), fallen(m, b, 1.0))
         let at = if falls { b.puppet.soon() } else { b.at }
         var (_, places) = stood(m, b, at, whole, s)
-        if b.dead and self.client < LIT_BY_BOX {
-            let sunk = b.puppet.sunk(places, at.y)
+        if b.dead {
+            let sunk = b.puppet.sunk(places, at.y, self.client >= LIT_BY_BOX)
             for i in 0usize..places.len() { places[i].y += sunk }
         }
         self.strings.place(mut b.puppet, places, yaw, falls, m.now, mut out)
@@ -1146,6 +1152,7 @@ impl Likenesses {
             self.strings.name(b.first + 1, [], b.called, mut out)
         }
         let falls = b.dead and m.now - b.died <= i64(FALLS) + 1
+        self.strings.size(mut b.puppet, b.dead, self.client >= LIT_BY_BOX, m.now, mut out)
         let s = self.stance(m, b, 0)
         let turns = falls or not s.is_like(b.posed)
         if turns and (m.now + i64.wrap(b.nearer)) % m.every(b) == 0 {
@@ -1195,6 +1202,9 @@ impl Likenesses {
         out.push(Drawn { id: self.metadata, body: w.into_bytes() })
     }
 
+    // What the stand-in's flags are while nobody sees it.
+    fn unseen(self, flags: u8) -> u8 { return (flags | INVISIBLE) & (if self.client < DISPLAYS { 0xFF } else { ~GLOWS }) }
+
     // The flags of the stand-in or of one of the displays.
     fn flagged(self, id: i32, flags: u8) -> Drawn {
         var w = Writer.new()
@@ -1206,11 +1216,9 @@ impl Likenesses {
         return Drawn { id: self.metadata, body: w.into_bytes() }
     }
 
+    // On armor stands it is the stand-in that glows: a game draws the outline of an armor stand too, whoever sees that, with its sticks and its plate.
     fn glow(self, m: Likeness, b: Body, out: mut List<Drawn>) {
-        if self.client < DISPLAYS {
-            self.strings.glow(b.puppet, b.flags & GLOWS != 0, mut out)
-            return
-        }
+        if self.client < DISPLAYS { return }
         for p in m.parts(b) { out.push(self.flagged(p.id, b.flags & GLOWS)) }
     }
 
@@ -1421,13 +1429,25 @@ fn fallen(m: Likeness, b: Body, more: f64) -> [f64; 4] {
     return around(2, -((f64.nearest(m.now - b.died) + more) / 20.0 * 1.6).max(0.0).min(1.0).sqrt() * PI / 2.0)
 }
 
-/// The client's click on an entity, whose number is in front of `body` in every version. Armor stands lie within the mob's own box, but one may look out of it.
-pub fn clicked(m: Likeness, body: own List<u8>) -> List<u8> {
+/// The client's click on an entity, whose number is in front of `body` in every version, in tick `now`. Armor stands without a size aren't clicked, but one with a size may
+/// look out of the mob's own box. A game says such a click is done with, so the player doesn't draw a bow, eat, or raise a shield there. One who holds the button clicks
+/// again every fourth tick, and then the stand gives way.
+pub fn clicked(m: mut Likeness, now: i64, body: own List<u8>) -> List<u8> {
     var r = Reader.new(body)
     if let ok(what) = r.varint() {
         if what >= MOB_IDS.0 and what <= MOB_IDS.1 {
-            for (mob, b) in m.mobs {
-                if b.first == 0 or what < b.first or not m.shown_by(b).contains(what) { continue }
+            for mob in m.ids() {
+                if let known = m.mobs.find(mob) { if known.first == 0 or what < known.first or not m.shown_by(known).contains(what) { continue } }
+                let from = r.mark()
+                let uses = match r.varint() { ok(kind) => kind == USES_AT, err(_) => false }
+                if let b = mut m.mobs.find(mob) {
+                    if uses {
+                        if now - b.used <= HOLDS_ON { b.puppet.gives_way(what, now) }
+                        b.used = now
+                    }
+                }
+                if uses { m.restless = true }
+                r.seek(from)
                 var w = Writer.new()
                 w.varint(mob)
                 w.raw(r.rest())
@@ -1437,9 +1457,6 @@ pub fn clicked(m: Likeness, body: own List<u8>) -> List<u8> {
     }
     return r.into_bytes()
 }
-
-// The flags of a stand-in nobody sees. What glows is the mob in its place.
-fn unseen(flags: u8) -> u8 { return (flags | INVISIBLE) & ~GLOWS }
 
 // `entity_destroy`: a mob's parts go with it.
 fn leave(m: mut Likeness, r: mut Reader) -> List<u8>? ! WireError {

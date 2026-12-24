@@ -1853,7 +1853,7 @@ impl Translator {
         } else {
             let first = out.to_server.len()
             if way == Bound.Clientbound { self.learn_horns(id, body) }
-            let told = if way == Bound.Clientbound { self.follow_registry(entry, id, body) } else { self.aim(entry, id, body) }
+            let told = if way == Bound.Clientbound { self.follow_registry(entry, id, body) } else { self.aim(entry, id, body, mut out) }
             self.deliver(entry, way, id, told, 0, mut out)
             if way == Bound.Serverbound {
                 self.mend_stacks(id, first, mut out)
@@ -2338,10 +2338,13 @@ impl Translator {
     }
 
     // A click on a part of a mob that is shown as it is, is one on the mob (`likeness`). Gives the client's packet `id` back.
-    fn aim(self, entry: usize, id: i32, body: own List<u8>) -> List<u8> {
-        let l = self.routes.value.likenesses else return body
+    fn aim(mut self, entry: usize, id: i32, body: own List<u8>, out: mut Output) -> List<u8> {
+        let routes = self.routes.copy()
+        let l = routes.value.likenesses else return body
         if id != l.clicks or self.session.state(entry, Bound.Serverbound) != State.Play { return body }
-        return clicked(self.likeness, body)
+        let told = clicked(mut self.likeness, self.digger.now, body)
+        self.wakes(l, mut out)
+        return told
     }
 
     // Has the mobs that are shown as they are go on with what they do, once a tick.

@@ -210,6 +210,8 @@ const LARGEST: f64 = 4.0
 // left when the mob has fallen over, to which side it does, and lies on that.
 const LOWEST: f64 = 0.25
 const FARTHEST_LEFT: f64 = 0.03
+// How far above its joint a model on a stand without a size may begin, and how high above the ground the feet of one have to be that is lit there.
+const SEEN_FROM: f64 = 0.15
 
 /// Where the joint of each bone is while the mob stands still, from its feet.
 pub fn joints(all: List<Bone>) -> List<Vec> {
@@ -229,19 +231,40 @@ pub fn joints(all: List<Bone>) -> List<Vec> {
     return out
 }
 
-/// Whether a small armor stand wears a bone whose joint is at `at` (`joints`), and not one of the usual size.
-pub fn is_small(b: Bone, at: Vec) -> bool { return at.y >= LOWEST and at.x <= FARTHEST_LEFT and b.scale <= LARGEST * SMALL_WORN }
+/// How the head of an armor stand wears a model: in a game that draws it from behind too (up to 1.14.4), in one that takes only square pictures for a model, and none
+/// without a box (up to 1.13.2), and in one that lights a stand without a size by the brightest place it would reach if it had one (from 1.16.2 on). What shines lies on
+/// something that has the same shape.
+pub const FROM_BEHIND: u32 = 2
+pub const FILLED: u32 = 4
+pub const BY_BOX: u32 = 8
+pub const SHINES: u32 = 16
+/// How much larger what shines is, so that it isn't in the very place of what it lies on. 1.16.5 draws what is farther away first, and shows either of two in one place.
+const OVER: f64 = 1.01
 
-/// `made` as an armor stand wears it on its head: as large as it is, and with its joint in that of the head. With `filled` none is empty, which games up to
-/// 1.13.2 complain of: what has no boxes has a dot instead. Nobody wears that.
-pub fn worn(made: List<(Bone, List<u8>)>, filled: bool) -> List<(Bone, List<u8>)> {
+/// Whether an armor stand without a size wears a bone whose joint is at `at` (`joints`). The crosshair and arrows go through that one, and it has no outline of its own.
+/// But a game draws it only while it sees the place half a block around its feet, so what it wears must not begin far above them. And one that doesn't light it `by_box`
+/// takes the light at its feet, which have to be above the ground.
+pub fn is_thin(b: Bone, at: Vec, by_box: bool) -> bool {
+    if b.scale > LARGEST * SMALL_WORN or b.low >= SEEN_FROM { return false }
+    return by_box or (at.x <= FARTHEST_LEFT and at.y - SMALL_JOINT >= SEEN_FROM)
+}
+
+/// Whether it is a small one, and not one of the usual size.
+pub fn is_small(b: Bone, at: Vec, by_box: bool) -> bool {
+    return (at.y >= LOWEST and at.x <= FARTHEST_LEFT and b.scale <= LARGEST * SMALL_WORN) or is_thin(b, at, by_box)
+}
+
+/// `made` as an armor stand wears it on its head: as large as it is, and with its joint in that of the head. `how` has some of the bits above. Where none may be empty,
+/// what has no boxes has a dot instead. Nobody wears that.
+pub fn worn(made: List<(Bone, List<u8>)>, how: u32) -> List<(Bone, List<u8>)> {
     let at = joints(made.map(|m| m.0))
     var out = List<(Bone, List<u8>)>()
     for (i, one) in made.enumerate() {
-        let size = (one.0.scale / (if is_small(one.0, at[i]) { SMALL_WORN } else { WORN })).min(LARGEST)
+        let of_head = if is_small(one.0, at[i], how & BY_BOX != 0) { SMALL_WORN } else { WORN }
+        let size = (one.0.scale / of_head * (if how & SHINES != 0 { OVER } else { 1.0 })).min(LARGEST)
         // Before the last bracket and the end of the line.
         var text = one.1[..one.1.len() - 2]
-        if filled and one.0.is_empty() {
+        if how & FILLED != 0 and one.0.is_empty() {
             _ = text.pop()
             text.extend("\{\"from\":[8,8,8],\"to\":[8.01,8,8.01],\"faces\":\{\"up\":\{\"uv\":[0,0,1,1],\"texture\":\"#0\"\}\}\}]".to_bytes())
         }
@@ -569,8 +592,8 @@ fn a_mob_stands_on_the_ground_with_each_part_on_its_joint() ! String {
 
 @test
 fn a_stand_wears_a_part_as_large_as_it_is() ! String {
-    let made = worn(try bones(a_mob(), ["body", "head", "right_leg"], ["head"], "it", none), false)
-    let filled = worn(try bones(a_mob(), ["body", "head", "right_leg"], ["head"], "it", none), true)
+    let made = worn(try bones(a_mob(), ["body", "head", "right_leg"], ["head"], "it", none), 1)
+    let filled = worn(try bones(a_mob(), ["body", "head", "right_leg"], ["head"], "it", none), 1 | FILLED)
     assert(String.from_utf8(made[2].1.copy())!.contains("\"elements\":[],") and String.from_utf8(filled[2].1.copy())!.contains("\"elements\":[\{\"from\":[8,8,8]") and filled[1].1 == made[1].1)
     let high = joints(made.map(|m| m.0))
     // The head sits on the body, and the leg hangs from as high as that begins.
@@ -582,8 +605,27 @@ fn a_stand_wears_a_part_as_large_as_it_is() ! String {
     // What hangs on something that is turned is turned with it.
     let leans: List<Bone> = [Bone { on: 0, role: Role.Still, at: Vec(), turn: [0.0; 3], scale: 1.0, low: 0.0, high: 0.0 }, Bone { on: 0, role: Role.Still, at: Vec { x: 0.0, y: 1.0, z: 0.0 }, turn: [PI / 2.0, 0.0, 0.0], scale: 1.0, low: 0.0, high: 1.0 }, Bone { on: 1, role: Role.Still, at: Vec { x: 0.0, y: 0.5, z: 0.0 }, turn: [0.0; 3], scale: 2.0, low: 0.0, high: 1.0 }]
     let last = joints(leans)[2]
-    assert(is_near(last.y, 1.0) and is_near(last.z, 0.5) and not is_small(leans[2], last))
-    for (x, y, small) in [(0.0f64, 1.0f64, true), (0.0, 0.1, false), (-0.2, 1.0, true), (0.2, 1.0, false)] { assert(is_small(leans[1], Vec { x: x, y: y, z: 0.0 }) == small) }
+    assert(is_near(last.y, 1.0) and is_near(last.z, 0.5) and not is_small(leans[2], last, false))
+    for (x, y, small) in [(0.0f64, 1.0f64, true), (0.0, 0.1, false), (-0.2, 1.0, true), (0.2, 1.0, false)] { assert(is_small(leans[1], Vec { x: x, y: y, z: 0.0 }, false) == small) }
+}
+
+@test
+fn the_crosshair_goes_through_a_part_that_is_lit_and_drawn_without_a_size() {
+    let part = |low: f64, scale: f64| Bone { on: 0, role: Role.Still, at: Vec(), turn: [0.0; 3], scale: scale, low: low, high: 1.0 }
+    let at = |x: f64, y: f64| Vec { x: x, y: y, z: 0.0 }
+    // A cow's head, its left leg, a chicken's head, the body of a mob whose joint is at its feet, and a skeleton's body, which is too large for a small stand.
+    for (b, place, before, later) in [(part(-0.25, 1.0), at(0.0, 1.25), true, true), (part(-0.75, 1.0), at(0.25, 0.75), false, true), (part(0.0, 1.0), at(0.0, 0.56), false, true), (part(0.69, 1.0), at(0.0, 0.0), false, false), (part(0.0, 2.0), at(0.0, 1.5), false, false)] {
+        assert(is_thin(b, place, false) == before and is_thin(b, place, true) == later, "{b.low} {place.y}")
+        // One without a size is always a small one.
+        for by_box in [false, true] { assert(is_small(b, place, by_box) or not is_thin(b, place, by_box)) }
+    }
+}
+
+@test
+fn what_shines_is_a_little_larger_than_what_it_lies_on() ! String {
+    let made = try bones(a_mob(), ["body", "head", "right_leg"], ["head"], "it", none)
+    let sizes = [1u32, 1 | SHINES].to_list().map(|how| String.from_utf8(worn(made, how)[1].1.copy())!.split("\"scale\":")[1].copy())
+    assert(sizes[0].starts_with("[2.2857,") and sizes[1].starts_with("[2.3086,"), sizes[1])
 }
 
 @test

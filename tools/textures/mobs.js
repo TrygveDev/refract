@@ -12,6 +12,7 @@ import { wornModel } from './worn.js'
 export const DISPLAYS = 762
 // The first (1.15) that draws an item on a head from the front only.
 const CULLS = 573
+const LIT_BY_BOX = 751
 
 /** The first number of a mob's model. Below are those of items and coats. */
 export const MOB_NUMBERS = 14200000
@@ -213,7 +214,8 @@ const numbered = LOOKS.map(look => ({
 /**
  * What the plugin makes of a shape: the model of bone `part` with the picture `picture`, which is `file` in the jar, or the `sheet` that says where all of them are
  * joined. `worn` is 1 for the head of an armor stand, 2 more in a game that draws what it wears from behind too (up to 1.14.4, whose `LivingEntityRenderer` turns
- * culling off), and 4 more in one that takes only square pictures (up to 1.13.2).
+ * culling off), 4 more in one that takes only square pictures (up to 1.13.2), 8 more in one that lights a stand without a size by the brightest place it would reach
+ * (from 1.16.2 on, `ArmorStand.getLightProbePosition`), and 16 more for what shines, which lies on something of the same shape.
  */
 export function made (name, picture, part, file, worn = 0) {
   const { classes, method, given = [], size = [0, 0], scale = 1, lower = 0, bones, without = [], walk } = SHAPES[name]
@@ -232,6 +234,7 @@ export function dressMobs (pack, client, newest) {
   pack.mobs = []
   if (protocol < WORN) return
   const stands = protocol < DISPLAYS
+  const how = !stands ? 0 : protocol < NUMBERED ? 7 : protocol < CULLS ? 3 : protocol < LIT_BY_BOX ? 1 : 9
   const wears = protocol < NUMBERED && wearing(pack)
   const entries = []
   const own = pack.protocols.at(-1)
@@ -255,7 +258,7 @@ export function dressMobs (pack, client, newest) {
         const first = `refract:item/mob/${shape}/${part}`
         const is = called === boxes.get(shape).replaceAll('/', '_')
         const model = is ? first : `refract:item/mob/${shape}/${called}_${part}`
-        pack.files.set(`assets/refract/models/${model.slice(8)}.json`, is ? made(shape, name, part, file, wears ? 7 : protocol < CULLS ? 3 : stands ? 1 : 0) : text({ parent: first, textures: { 0: name, particle: name } }))
+        pack.files.set(`assets/refract/models/${model.slice(8)}.json`, is ? made(shape, name, part, file, stands && shines ? how + 16 : how) : text({ parent: first, textures: { 0: name, particle: name } }))
         return model
       })
       const models = parts(short, name)

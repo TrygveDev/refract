@@ -4,7 +4,7 @@ module likeness_test
 import alike.{Alike, HEAD, marked}
 import drawn.{Drawn}
 import gen.packets.{packet_names}
-import likeness.{Likeness, Likenesses, likenesses, sheets_message}
+import likeness.{Likeness, Likenesses, clicked, likenesses, sheets_message}
 import mappings.mobs.{MOBS}
 import pipeline.{Atlas, Mode, Output, Translator}
 import refract.{atlas}
@@ -144,6 +144,14 @@ impl Client {
     }
 
     // Its data: the flags, a name if there is one, its health, and how weathered it is.
+    /// The client clicks entity `id`: gives what goes to the server of that.
+    pub fn clicks(mut self, id: i32, how: List<u8>) -> List<u8> {
+        var w = Writer.new()
+        w.varint(id)
+        w.raw(how)
+        return clicked(mut self.m, self.now, w.into_bytes())
+    }
+
     pub fn is_told(mut self, id: i32, flags: u8, called: str, worn: i32) -> List<(String, List<u8>)> {
         var w = Writer.new()
         w.varint(id)

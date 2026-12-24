@@ -1,7 +1,6 @@
 /// Mobs on armor stands (`puppets`), as a game shows them that moves a stand over three ticks and turns its head at once.
 module puppets_test
 
-import likeness.{clicked}
 import likeness_test.{Client, GOLEM, OLDER, id_of, joined, walking}
 import std.java.math.{cos, sin}
 import textures.bones.{SMALL_JOINT}
@@ -20,6 +19,7 @@ struct Thing {
     head: List<f64> = []
     wears: List<u8> = []
     unseen: bool = false
+    glows: bool = false
     small: bool = false
     has_size: bool = true
 }
@@ -69,7 +69,10 @@ impl Game {
                         match kind {
                             0 => {
                                 let bits = try r.u8()
-                                if index == 0 { thing.unseen = bits & 0x20 != 0 }
+                                if index == 0 {
+                                    thing.unseen = bits & 0x20 != 0
+                                    thing.glows = bits & 0x40 != 0
+                                }
                                 if index == 15 {
                                     thing.small = bits & 0x01 != 0
                                     thing.has_size = bits & 0x10 == 0
@@ -100,6 +103,13 @@ impl Game {
             thing.yaw += way(thing.yaw_to - thing.yaw) / f64(thing.left)
             thing.left -= 1
         }
+    }
+
+    // The IDs of the stands, the lowest first.
+    fn ids(self) -> List<i32> {
+        var out = List<i32>()
+        for (id, _) in self.things { if id != GOLEM { out.push(id) } }
+        return out
     }
 
     // The stands, in the order of their IDs.
@@ -249,7 +259,8 @@ fn one_that_dies_falls_over_as_a_whole() ! Error {
 fn one_that_has_fallen_over_is_not_lit_from_the_ground() ! Error {
     for client in [107, 340, 404, 736, 751, 761] {
         var (c, g) = try a_golem(client, Walk {})
-        assert(g.stands().all(|s| s.has_size))
+        // The crosshair goes through all of them where they are lit without a size, and else through the head, which is high enough above the ground.
+        assert(g.stands().map(|s| s.has_size) == [client < 751, false, client < 751], "{client}")
         var w = Writer.new()
         w.i32(GOLEM)
         w.u8(3)
@@ -304,16 +315,54 @@ fn one_that_is_hurt_is_red_for_half_a_second() ! Error {
 
 @test
 fn a_click_on_a_stand_is_one_on_the_mob() ! Error {
-    let (c, g) = try a_golem(340, Walk {})
+    let (its, g) = try a_golem(340, Walk {})
+    var c = its
     for (id, _) in g.things {
-        var w = Writer.new()
-        w.varint(id)
-        w.raw([0, 1])
-        var r = Reader.new(clicked(c.m, w.into_bytes()))
+        var r = Reader.new(c.clicks(id, [0, 1]))
         assert((try r.varint()) == GOLEM and r.rest() == [0, 1])
     }
     // One on something else stays what it is.
-    assert(clicked(c.m, [5, 1]) == [5, 1])
+    assert(c.clicks(5, [1]) == [5, 1])
+}
+
+@test
+fn a_stand_in_the_way_gives_way_to_one_who_holds_the_button() ! Error {
+    for client in [107, 340, 736] {
+        var (c, g) = try a_golem(client, Walk {})
+        let ids = g.ids()
+        // A click that uses what is in the hand, and a blow a little later.
+        _ = c.clicks(ids[0], [2, 0])
+        try g.takes(c.waits(3))
+        _ = c.clicks(ids[0], [1])
+        try g.takes(c.waits(1))
+        assert(g.stands()[0].has_size, "{client}")
+        // The game clicks again after four ticks.
+        _ = c.clicks(ids[0], [2, 0])
+        try g.takes(c.waits(1))
+        assert(g.stands().map(|s| s.has_size) == [false, false, true], "{client}")
+        try g.takes(c.waits(3))
+        _ = c.clicks(ids[2], [2, 0])
+        try g.takes(c.waits(1))
+        assert(g.stands().all(|s| not s.has_size), "{client}")
+        // Two seconds later both are lit as ever.
+        for _ in 0..40 { try g.takes(c.waits(1)) }
+        assert(g.stands().map(|s| s.has_size) == [true, false, true], "{client}")
+        // One click by itself changes nothing.
+        _ = c.clicks(ids[0], [2, 0])
+        try g.takes(c.waits(1))
+        assert(g.stands()[0].has_size, "{client}")
+    }
+}
+
+@test
+fn the_outline_is_the_stand_ins() ! Error {
+    for client in [107, 340, 754, 761] {
+        var (c, g) = try a_golem(client, Walk {})
+        try g.takes(c.is_told(GOLEM, 0x40, "", 0))
+        assert(g.things[GOLEM].glows and g.things[GOLEM].unseen and not g.stands().any(|s| s.glows), "{client}")
+        try g.takes(c.is_told(GOLEM, 0, "", 0))
+        assert(not g.things[GOLEM].glows and g.things[GOLEM].unseen, "{client}")
+    }
 }
 
 @test
