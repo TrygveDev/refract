@@ -8,6 +8,7 @@ import calcite.kit.{FileOp, IoResult, PackSource, Request, TaskOn, cancel_task, 
 import kept.{keep_as, kept_as}
 import refract.settings.{Settings}
 import refract.steps.s777_778.packs.{setting_for}
+import refract.textures.gathering.{name_for}
 import refract.textures.joined.{Joined, Own}
 import refract.textures.joining
 import refract.textures.joining.{Answer, Ask, Host, KNOWN, STEP, is_outside, sha1_of}
@@ -26,6 +27,14 @@ const LAST_TIME: str = "joined_last_time"
 
 struct Server {
     g: GlobalCtx
+    made: List<Made> = []
+}
+
+/// A pack of the server's own at `url` and Refract's that is served now, for the clients whose first protocol is `protocol`.
+pub struct Made {
+    pub url: String
+    pub protocol: i32
+    pub theirs: Own
 }
 
 impl Host for Server {
@@ -85,6 +94,10 @@ impl Host for Server {
         }
         if let err(_) = remember_number(self.g.token, String(LOOKS), now) { return }
     }
+
+    fn joined(mut self, url: String, protocol: i32, theirs: Own) {
+        self.made.push(Made { url: url.copy(), protocol: protocol, theirs: theirs.copy() })
+    }
 }
 
 /// Has the server do one thing for `refract.textures.joining`, or for `sounds`. `shown` is what a pack's file is called where a player sees it.
@@ -114,7 +127,8 @@ fn does(g: GlobalCtx, what: Ask, number: u32, shown: str) -> AsyncOp ! AbiError 
     }
 }
 
-fn settings_of(g: GlobalCtx) -> Settings {
+/// What the operator set.
+pub fn settings_of(g: GlobalCtx) -> Settings {
     return Settings.read(match g.config_read() { ok(text) => text, err(_) => String() })
 }
 
@@ -130,8 +144,9 @@ pub fn want(g: GlobalCtx, url: String, protocol: i32, theirs: Own) {
     joining.want(mut s, url, protocol, theirs, sha1_of(last_time(g), pack.protocols[0], theirs.list), most(g))
 }
 
-/// Takes the result of one of the operations and goes on from there. False if `target` isn't one of these callbacks.
-pub fn done(g: GlobalCtx, target: u64) -> bool ! AbiError {
+/// Takes the result of one of the operations and goes on from there. False if `target` isn't one of these callbacks. `made` gets the pack that is
+/// served by that, if one is.
+pub fn done(g: GlobalCtx, target: u64, made: mut List<Made>) -> bool ! AbiError {
     let number = u32.wrap(target)
     if number & 0xFF000000 != STEP {
         return false
@@ -143,7 +158,9 @@ pub fn done(g: GlobalCtx, target: u64) -> bool ! AbiError {
         a.size = usize.wrap(p.size)
     }
     var s = Server { g: g }
-    return joining.took(mut s, number, a)
+    let mine = joining.took(mut s, number, a)
+    made.extend(s.made)
+    return mine
 }
 
 /// Looks whether anything has moved lately.
@@ -199,11 +216,11 @@ pub fn for_client(net: NetCtx, connection: Connection, protocol: i32, settings: 
         return out
     }
     let ok(all) = packs(RegionCtx { token: net.token }) else return out
-    let start = "{pack.protocols[0]}."
-    for p in all {
-        if p.name.starts_with(start) {
+    for (start, sounds) in [("{pack.protocols[0]}.", false), ("{name_for(pack.protocols[0])}.", true)] {
+        for p in all {
+            if not p.name.starts_with(start) { continue }
             if let ok(url) = net.resource_pack_url(connection, p.name) {
-                out.push(Joined { mark: p.name[start.len()..].copy(), url: url, sha1: p.sha1.copy() })
+                out.push(Joined { mark: p.name[start.len()..].copy(), url: url, sha1: p.sha1.copy(), sounds: sounds })
             }
         }
     }

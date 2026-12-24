@@ -12,6 +12,7 @@ import kept.{keep_as, kept_as}
 import refract.settings.{Settings}
 import refract.textures.gathering
 import refract.textures.gathering.{STEP, is_recording, name_for}
+import refract.textures.joined.{Own, mark_of}
 import refract.textures.joining.{Answer, Ask, Host, is_outside}
 import refract.textures.looks.{pack_for}
 import refract.textures.recipe.{recipe}
@@ -94,6 +95,16 @@ impl Host for Server {
         }
         if let err(_) = remember_number(self.g.token, String(LOOKS), now) { return }
     }
+
+    // Only `textures.joining` says that.
+    fn joined(mut self, url: String, protocol: i32, theirs: Own) {
+        want_with(self.g, url, protocol, theirs)
+    }
+}
+
+fn want_with(g: GlobalCtx, url: String, protocol: i32, theirs: Own) {
+    var s = Server { g: g }
+    gathering.want_with(mut s, protocol, mark_of(url), theirs)
 }
 
 fn wanted_by(settings: Settings) -> bool {
@@ -136,12 +147,19 @@ pub fn watch(g: GlobalCtx) ! AbiError {
     gathering.look(mut s, try g.server_tick())
 }
 
+/// The packs `made` out of the server's own and Refract's textures are served now: the same with the newer sounds in them come next.
+pub fn behind(g: GlobalCtx, made: List<joined.Made>) ! AbiError {
+    if made.is_empty() or not wanted_by(joined.settings_of(g)) or not (try able(g)) { return }
+    for one in made { want_with(g, one.url, one.protocol, one.theirs) }
+}
+
 /// Puts in `settings` where the client of `connection`, on `protocol`, gets its newer sounds. If there is no such pack yet, the global part hears
-/// that somebody could use it.
+/// that somebody could use it. `settings` has the packs with the server's own in them by then: a client that gets one of those needs no other.
 pub fn find(net: NetCtx, connection: Connection, protocol: i32, settings: mut Settings) {
     if not wanted_by(settings) or newer_for(protocol) == none { return }
     let pack = pack_for(protocol) else return
     let name = name_for(pack.protocols[0])
+    if settings.joined.any(|j| j.sounds) { return }
     if let ok(url) = net.resource_pack_url(connection, name) {
         let ok(all) = packs(RegionCtx { token: net.token }) else return
         for p in all {
@@ -151,6 +169,7 @@ pub fn find(net: NetCtx, connection: Connection, protocol: i32, settings: mut Se
     }
     var w = Writer.new()
     w.varint(protocol)
+    w.bool(not settings.joined.is_empty())
     // Without it nothing is made, and the player hears what they did before.
     if let err(_) = net.message_send(MESSAGE_TARGET_GLOBAL, 0, u32.wrap(WANTED), w.into_bytes(), 0) { return }
 }
@@ -160,6 +179,7 @@ pub fn asked(g: GlobalCtx) ! AbiError {
     if not try able(g) { return }
     var r = Reader.new(try g.invocation_input())
     let ok(protocol) = r.varint() else return
+    let ok(joined_too) = r.bool() else return
     var s = Server { g: g }
-    gathering.want(mut s, protocol, try g.server_tick())
+    if joined_too { gathering.want_again(mut s, protocol, try g.server_tick()) } else { gathering.want(mut s, protocol, try g.server_tick()) }
 }
