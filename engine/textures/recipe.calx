@@ -23,7 +23,7 @@
 ///   files:    u32 first byte, u32 packed length times 4, plus 1 if it goes in the source and 2 if in the originals (in the jar's order)
 /// 2 changes:  u32 how many, u32 for each: where it ends behind these, and then each, its numbers as VarInts and the length before a text:
 ///               1 byte kind, where in the originals, packed length, length, 1 byte zip method, and
-///               2 a tinted texture:  3 bytes RGB
+///               2 a tinted texture:  3 bytes RGB, and how much redder it is besides
 ///               3 a faint texture:   1 byte alpha
 ///               4 an edited text:    edits: bytes since the last, how many to drop, text to put there
 ///               5 a model in pieces: how (`cutout.calx`), pictures: text key, text name, then as the
@@ -33,7 +33,8 @@
 ///               6 a turned model:    how, turn, thousandths of a sixteenth to grow, and the sides that go (`turned.calx`); and how many
 ///                                    models more go into it, each as where in the originals and so on, how and turn
 ///               7 a mob's parts:     how many classes more, each as where in the originals and so on; text method, the width and height of its
-///                                    picture, ten-thousandths of its size, text picture; what the method is given: how many, and for each 0 and
+///                                    picture, ten-thousandths of its size, how much lower it is and how much further each box reaches on every side, in
+///                                    thousandths of a sixteenth of a block, text picture; what the method is given: how many, and for each 0 and
 ///                                    thousandths, 1 and a yes or no or 2 and a number; and twice how many names and the names: those that move,
 ///                                    and those that aren't there; how many parts are turned another way than the class has them, and for each
 ///                                    text its name, whether it is moved too, three numbers in ten-thousandths of a radian, and three in those of
@@ -175,7 +176,7 @@ impl Picked {
     }
 }
 
-const FORMAT: u8 = 8
+const FORMAT: u8 = 9
 const MOST: usize = 1048576
 
 /// How much a step does of what this recipe is for, in turns of a loop. On the slowest of GitHub's machines that is up to 1 ms. After a step that was lost the
@@ -724,10 +725,10 @@ fn snippets(r: mut Reader) -> List<Piece> ! Error {
 
 fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> List<u8> ! Error {
     if kind == 2 {
-        return try tinted(plain, try r.bytes(3))
+        return try tinted(plain, try r.bytes(4))
     }
     if kind == 10 {
-        return try squared(plain, try r.bytes(3))
+        return try squared(plain, try r.bytes(4))
     }
     if kind == 3 {
         return try faint(plain, try r.u8())
@@ -774,7 +775,7 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
             if kind == 7 and i == more - 1 { dots = some(try dots_of(bytes)) } else { classes.push(try Class.read(bytes)) }
         }
         let method = try r.string(MAX_STRING)
-        let (width, height, scale, lower, picture) = (try r.varint(), try r.varint(), try r.varint(), try r.varint(), try r.string(MAX_STRING))
+        let (width, height, scale, lower, over, picture) = (try r.varint(), try r.varint(), try r.varint(), try r.varint(), try r.varint(), try r.string(MAX_STRING))
         var given = List<Given>()
         for _ in 0usize..(try r.count(MOST)) {
             let (what, n) = (try r.varint(), try r.varint())
@@ -798,6 +799,11 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         var made_of = try shape(classes, method, given, (width, height), f32.nearest(f64(scale) / 10000.0))
         // Down is the way y goes in a shape.
         made_of.parts[0].pose.at[1] += f32.nearest(f64(lower) / 1000.0)
+        if over != 0 {
+            for part in mut made_of.parts {
+                for box in mut part.boxes { for axis in 0usize..3 { box.grow[axis] += f32.nearest(f64(over) / 1000.0) } }
+            }
+        }
         for (name, turn, moved) in turns {
             let at = made_of.parts.position(|p| p.name == name) else fail "there is no {name} to turn"
             for axis in 0usize..3 { made_of.parts[at].pose.turn[axis] = f32.nearest(turn[axis]) }

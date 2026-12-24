@@ -7,9 +7,10 @@
 /** What a file of a pack is made of. The numbers are those of `Make` in recipe.calx. */
 export const text = json => ({ kind: 0, json })
 export const copy = file => ({ kind: 1, file })
-export const tint = (file, color) => ({ kind: 2, file, color })
+/** The picture `file` times `color`, and that much `redder`. */
+export const tint = (file, color, redder) => ({ kind: 2, file, color, ...redder && { redder } })
 /** The same, filled up to a square with nothing. */
-export const square = (file, color) => ({ kind: 10, file, color })
+export const square = (file, color, redder) => ({ kind: 10, file, color, ...redder && { redder } })
 export const isSquare = png => png.readUInt32BE(16) === png.readUInt32BE(20)
 /** The picture `file`, whose dots that show let all but `alpha` of 255 through. */
 export const faint = (file, alpha) => ({ kind: 3, file, alpha })

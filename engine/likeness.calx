@@ -61,7 +61,7 @@ const UUIDS: i64 = 0x5E7A0C1B6F2D4E85
 /// What shows a mob's parts, by its ID in 26.4: the only item without a use for which every game mixes a color into a model.
 const CARRIER: i32 = 1436
 const WHITE: i32 = 0xFFFFFF
-/// A game mixes three tenths of red into a mob that is hurt. A color can only take away.
+/// A game mixes three tenths of red into a mob that is hurt. A color can only take away, which on a dark one is hardly seen, so the pack has models for those.
 const RED: i32 = 0xFF8C8C
 /// How many ticks a mob stays red, and how many it takes to fall over.
 const HURTS: i64 = 10
@@ -382,7 +382,7 @@ pub struct Likeness {
     woken: i64 = 0
 }
 
-/// A display of a mob: its ID, its shape and which of that one's bones it is, its model, which item has that and its number in red there if that goes by wear, how much
+/// A display of a mob: its ID, its shape and which of that one's bones it is, its model, which item has that if that goes by wear, its model in red or 0, how much
 /// larger the mob is than its shape, whether it shines, and whether it is of something the mob wears.
 struct Shown {
     id: i32
@@ -516,7 +516,7 @@ impl Likeness {
             for (i, bone) in self.sheets[l.shape].bones.enumerate() {
                 let model = if l.number == INSIDE { INSIDE } else { l.number + i32.wrap(i) }
                 let colored = if l.dyed { model + b.dye * many } else { model }
-                if not bone.is_empty() { out.push(Shown { id: id, shape: l.shape, bone: i, number: colored, item: l.item, red: model + many, by: (fit ?? Fit {}).by, shines: l.shines, worn: fit == none or l.dyed }) }
+                if not bone.is_empty() { out.push(Shown { id: id, shape: l.shape, bone: i, number: colored, item: l.item, red: if l.reddens { model + many } else { 0 }, by: (fit ?? Fit {}).by, shines: l.shines, worn: fit == none or l.dyed }) }
                 id += 1
             }
         }
@@ -1356,17 +1356,19 @@ impl Likenesses {
             if p.number == INSIDE or (p.worn and self.client >= DISPLAYS) { continue }
             // What shines stays as it is, and so does what a mob wears.
             let reddens = red and not p.shines and not p.worn
+            // One without models for that has its color mixed.
+            let model = if reddens and p.red != 0 { p.red } else { p.number }
+            let mixes = reddens and p.red == 0
             var w = Writer.new()
             if self.client < DISPLAYS {
-                let model = if p.item != 0 and reddens { p.red } else { p.number }
-                stack(mut w, m.how, p.item, model, if reddens { RED } else { WHITE })
-                self.strings.wear(p.id, w.into_bytes(), if p.item != 0 { WEARS + p.item * MOST_WORN + model } else { WEARS + 2 * (model - MOB_BASE) + (if reddens { 1 } else { 0 }) }, mut out)
+                stack(mut w, m.how, p.item, model, if mixes { RED } else { WHITE })
+                self.strings.wear(p.id, w.into_bytes(), if p.item != 0 { WEARS + p.item * MOST_WORN + model } else { WEARS + 2 * (model - MOB_BASE) + (if mixes { 1 } else { 0 }) }, mut out)
                 continue
             }
             w.varint(p.id)
-            item(mut w, m.how, p.number, if reddens { RED } else { WHITE })
+            item(mut w, m.how, model, if mixes { RED } else { WHITE })
             w.u8(END)
-            out.push(told(MODELS + 3 * (p.number - MOB_BASE) + (if reddens { 1 } else { 2 }), self.metadata, w, [number(0usize), NONE, NONE]))
+            out.push(told(MODELS + 3 * (model - MOB_BASE) + (if mixes { 1 } else { 2 }), self.metadata, w, [number(0usize), NONE, NONE]))
         }
     }
 

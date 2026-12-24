@@ -47,24 +47,24 @@ fn reach(a: f64, b: f64, count: usize) -> (usize, usize) {
     return (usize.wrap(i32.saturate((low + 0.01).floor())).min(count), usize.wrap(i32.saturate((high - 0.01).floor() + 1.0)).min(count))
 }
 
-/// `png` with each color multiplied by `rgb`, as a client tints a block, and with its transparency. One that is wider than it is high gets empty rows below, as games
+/// `png` with each color multiplied by the first three of `paint`, as a client tints a block, and that much redder as the fourth says, and with its transparency. One that is wider than it is high gets empty rows below, as games
 /// before 1.14 want the pictures of blocks square.
-pub fn tinted(png: List<u8>, rgb: List<u8>) -> List<u8> ! String {
-    if let made = repainted(png, rgb) { return made }
-    return try redone(png, rgb, none)
+pub fn tinted(png: List<u8>, paint: List<u8>) -> List<u8> ! String {
+    if let made = repainted(png, paint) { return made }
+    return try redone(png, paint, none)
 }
 
 /// `png` with `alpha` for each dot that shows.
-pub fn faint(png: List<u8>, alpha: u8) -> List<u8> ! String { return try redone(png, [255, 255, 255], some(alpha)) }
+pub fn faint(png: List<u8>, alpha: u8) -> List<u8> ! String { return try redone(png, [255, 255, 255, 0], some(alpha)) }
 
-fn redone(png: List<u8>, rgb: List<u8>, alpha: u8?) -> List<u8> ! String {
+fn redone(png: List<u8>, paint: List<u8>, alpha: u8?) -> List<u8> ! String {
     let p = try decode(png, MOST_PIXELS)
     var rows = List<u8>()
     for y in 0usize..p.height {
         rows.push(0)
         for x in 0usize..p.width {
             let (r, g, b, a) = pixel(p, x, y)
-            for (v, by) in [(r, rgb[0]), (g, rgb[1]), (b, rgb[2])] { rows.push(times(v, by)) }
+            for (channel, v) in [r, g, b].enumerate() { rows.push(painted(v, paint, channel)) }
             rows.push(if let weak = alpha { if a < 128 { 0u8 } else { weak } } else { a })
         }
     }
@@ -76,7 +76,7 @@ fn redone(png: List<u8>, rgb: List<u8>, alpha: u8?) -> List<u8> ! String {
 }
 
 /// `tinted`, with nothing to be seen on the right or below, so that it is a square: games up to 1.13.2 take no other picture for a model.
-pub fn squared(png: List<u8>, rgb: List<u8>) -> List<u8> ! String {
+pub fn squared(png: List<u8>, paint: List<u8>) -> List<u8> ! String {
     let p = try decode(png, MOST_OF_A_MOB)
     let side = p.width.max(p.height)
     var known = Map<u32, u8>()
@@ -99,7 +99,7 @@ pub fn squared(png: List<u8>, rgb: List<u8>) -> List<u8> ! String {
             if clear.len() == 256 { fail "a picture of more than 256 colors" }
             let n = u8.wrap(clear.len())
             known.insert(color, n)
-            for (v, by) in [(r, rgb[0]), (g, rgb[1]), (b, rgb[2])] { colors.push(times(v, by)) }
+            for (channel, v) in [r, g, b].enumerate() { colors.push(painted(v, paint, channel)) }
             clear.push(a)
             rows.push(n)
         }
@@ -107,10 +107,13 @@ pub fn squared(png: List<u8>, rgb: List<u8>) -> List<u8> ! String {
     return try written(side, side, 3, [("PLTE", colors), ("tRNS", clear)], rows)
 }
 
-fn times(v: u8, by: u8) -> u8 { return u8.wrap((u32(v) * u32(by) + 127) / 255) }
+fn painted(v: u8, paint: List<u8>, channel: usize) -> u8 {
+    let times = (u32(v) * u32(paint[channel]) + 127) / 255
+    return u8.wrap(if channel == 0 { (times + u32(paint[3])).min(255) } else { times })
+}
 
 // The same for a picture that has a list of its colors and isn't too wide: only that list is another. So a mob's picture, which can have 192 by 192, is no work.
-fn repainted(png: List<u8>, rgb: List<u8>) -> List<u8>? {
+fn repainted(png: List<u8>, paint: List<u8>) -> List<u8>? {
     if png.len() < 33usize or png[25] != 3 or u32_be(png, 16usize) > u32_be(png, 20usize) { return none }
     var out = png[..8].copy()
     var at = 8usize
@@ -120,7 +123,7 @@ fn repainted(png: List<u8>, rgb: List<u8>) -> List<u8>? {
         if to > png.len() { return none }
         if png[at + 4..at + 8] == [80, 76, 84, 69] {
             var colors = List<u8>()
-            for i in 0usize..size { colors.push(times(png[at + 8 + i], rgb[i % 3])) }
+            for i in 0usize..size { colors.push(painted(png[at + 8 + i], paint, i % 3)) }
             chunk(mut out, "PLTE", colors)
         } else {
             out.extend(png[at..to])
@@ -231,7 +234,7 @@ fn a_picture_says_where_it_has_holes() ! String {
 
 @test
 fn a_tint_multiplies_and_keeps_what_is_see_through() ! String {
-    let made = try tinted(drawing(|x, _| x == 3), [255, 128, 0])
+    let made = try tinted(drawing(|x, _| x == 3), [255, 128, 0, 0])
     let p = try decode(made)
     assert(p.width == 16 and p.height == 16 and p.channels == 4)
     assert(pixel(p, 3, 5) == (200, 50, 0, 255) and pixel(p, 4, 5).3 == 0)
@@ -249,7 +252,7 @@ fn a_picture_with_a_list_of_colors_gets_another_list() ! String {
     put_u32_be(mut data, adler32(rows))
     chunk(mut png, "IDAT", data)
     chunk(mut png, "IEND", [])
-    let made = try tinted(png, [255, 128, 0])
+    let made = try tinted(png, [255, 128, 0, 0])
     let p = try decode(made)
     assert(made.len() == png.len())
     assert(pixel(p, 0, 0) == (200, 50, 0, 0) and pixel(p, 0, 1) == (255, 128, 0, 255))
@@ -263,7 +266,7 @@ fn a_picture_is_filled_up_to_a_square() ! String {
         for x in 0usize..64 { rows.extend([u8.wrap(x / 8 * 20), 100, u8.wrap(y / 8 * 20), if x < 8 { 0 } else { 255 }]) }
     }
     let png = try written(64, 32, 6, [], rows)
-    let p = try decode(try squared(png, [255, 128, 255]))
+    let p = try decode(try squared(png, [255, 128, 255, 0]))
     assert(p.width == 64 and p.height == 64)
     assert(pixel(p, 63, 31) == (140, 50, 60, 255) and pixel(p, 0, 0).3 == 0 and pixel(p, 63, 32).3 == 0)
     // The same dots by their place in the square.
@@ -293,6 +296,6 @@ fn what_shows_is_faint_and_the_rest_nothing() ! String {
 @test
 fn a_wide_picture_gets_empty_rows_below() ! String {
     let row: List<u8> = [0, 200, 100, 50, 255, 1, 2, 3, 255]
-    let p = try decode(try tinted(try encode(2, 1, row), [255, 255, 255]))
+    let p = try decode(try tinted(try encode(2, 1, row), [255, 255, 255, 0]))
     assert(p.width == 2 and p.height == 2 and pixel(p, 1, 0) == (1, 2, 3, 255) and pixel(p, 1, 1).3 == 0)
 }

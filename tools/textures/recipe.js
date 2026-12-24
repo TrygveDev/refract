@@ -154,7 +154,7 @@ function madeTable (p) {
   const all = p.made.map(f => {
     const place = (to, { original, packed, size, method }) => to.varint(original).varint(packed).varint(size).raw([method])
     const body = place(new Bytes().raw([f.kind]), p.raw.get(filesOf(f)[0]))
-    if (f.kind === 2 || f.kind === 10) body.raw([f.color >> 16, (f.color >> 8) & 255, f.color & 255])
+    if (f.kind === 2 || f.kind === 10) body.raw([f.color >> 16, (f.color >> 8) & 255, f.color & 255, f.redder ?? 0])
     if (f.kind === 3) body.raw([f.alpha])
     if (f.kind === 4) {
       body.varint(f.edits.length)
@@ -179,10 +179,10 @@ function madeTable (p) {
       for (const [i, file] of f.more.entries()) { place(body, p.raw.get(file)); cut(f.pieces[i + 1]) }
     }
     if (f.kind === 7 || f.kind === 8) {
-      const { method, given, size, scale, lower, bones, without, turned = {}, picture, walk, waves, worn } = f.how
+      const { method, given, size, scale, lower, over, bones, without, turned = {}, picture, walk, waves, worn } = f.how
       body.varint(f.files.length - 1)
       for (const file of f.files.slice(1)) place(body, p.raw.get(file))
-      body.text(method).varint(size[0]).varint(size[1]).varint(Math.round(scale * 10000)).varint(Math.round(lower * 1000)).text(picture)
+      body.text(method).varint(size[0]).varint(size[1]).varint(Math.round(scale * 10000)).varint(Math.round(lower * 1000)).varint(Math.round(over * 1000)).text(picture)
       body.varint(given.length)
       // How much larger every box is in thousandths, a yes or no, or a whole number.
       for (const g of given) typeof g === 'boolean' ? body.varint(1).varint(g ? 1 : 0) : g.grow === undefined ? body.varint(2).varint(g) : body.varint(0).varint(Math.round(g.grow * 1000))
@@ -403,7 +403,7 @@ export function recipe (p) {
   const rows = new Bytes()
   for (const { first, piece } of batches) rows.u32(first).u32(piece)
   const sections = [rawTable(p), madeTable(p), table, paths, find, packed, rows, lists, pieces, on, indexed(stands), sheetTable(p)]
-  const head = new Bytes().raw('RFTX').raw([8]).text(p.where.version).text(p.where.url)
+  const head = new Bytes().raw('RFTX').raw([9]).text(p.where.version).text(p.where.url)
   // Where each section starts, counted from the start of the recipe.
   let at = head.length + 4 * sections.length
   for (const s of sections) { head.u32(at); at += s.length }

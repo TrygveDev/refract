@@ -20,8 +20,13 @@ export const MOB_NUMBERS = 14200000
 /** What shows them: the only item without a use for which every game mixes a color into a model, which a hurt mob needs. */
 export const CARRIER = 'leather_horse_armor'
 
-// What a hurt mob's color is mixed with (`RED` in likeness.calx), in the pictures of games that can't do it.
-const RED = 0xFF8C8C
+// A hurt mob has seven tenths of its color and three of red (`OverlayTexture`). A game can only make a model darker by a color (`RED` in likeness.calx), so these have
+// pictures of their own for that: all in the games that can't even do that, and in the others those that are too dark for it to be seen.
+const HURT = [0xB3B3B3, 77]
+const DARK = `warden/warden sniffer/sniffer sniffer/snifflet tadpole/tadpole illager/evoker illager/pillager illager/vindicator illager/illusioner illager/ravager
+  strider/strider strider/strider_baby strider/strider_cold strider/strider_cold_baby wandering_trader/wandering_trader zombie/drowned zombie/drowned_outer_layer
+  zombie/drowned_baby phantom/phantom cow/cow_warm_baby wolf/wolf_black wolf/wolf_black_angry wolf/wolf_black_tame wolf/wolf_black_baby wolf/wolf_black_angry_baby
+  wolf/wolf_black_tame_baby`.split(/\s+/)
 
 const MODELS = 'net/minecraft/client/model/'
 const WALKS = 'net/minecraft/client/animation/definitions/'
@@ -63,11 +68,14 @@ const BEE = { method: 'createBodyLayer', bones: ['right_wing', 'left_wing'], tur
 // 16 degrees up and down, in place of the tenth of a radian they are made with.
 const PHANTOM = { classes: ['monster/phantom/PhantomModel'], method: 'createBodyLayer', lower: 21 }
 const flapping = side => [[2, side * 16 * Math.PI / 180, 1, 0, -side * 0.1]]
+const BRISTLES = ['right', 'left'].flatMap(side => ['top', 'middle', 'bottom'].map(at => `${side}_${at}_bristle`))
 const STRIDER = {
   method: 'createBodyLayer',
   bones: ['body', 'right_leg', 'left_leg'],
   waves: { round: 2 * Math.PI / 0.75, gain: 4, legs: 1, bones: { body: [[2, 0.1, 2, -Math.PI / 2]], right_leg: [[0, 0.5, 1, Math.PI / 2], [2, 0.0436, 1, Math.PI]], left_leg: [[0, 0.5, 1, -Math.PI / 2], [2, 0.0436]] } }
 }
+// What a layer on the very same shape needs, or either of the two is seen.
+const OVER = 0.05
 // `WardenModel.animateWalk`. Its head hangs on its body, and sways the other way.
 const WARDEN = {
   classes: ['monster/warden/WardenModel'],
@@ -146,14 +154,15 @@ const SITTING_PUP = {
   tail: [TAILS.tame, 0, 0, 0, 4.5, -1]
 }
 const only = (part, shape) => ({ ...shape, bones: [], without: ['head', 'body', ...shape === WOLF ? ['upper_body'] : [], ...PAWS, 'tail'].filter(name => name !== part) })
-const COLLAR = { ...only('upper_body', WOLF), given: [{ grow: 0.02 }] }
+const COLLAR = { ...only('upper_body', WOLF), over: OVER }
+const SMALL_COLLAR = { ...only('body', SMALL_WOLF), over: OVER }
 // Little of it is on the legs, and each of those would be an armor stand more.
 const WOLF_ARMOR = { ...WOLF, given: [{ grow: 0.2 }], without: [...PAWS, 'tail'] }
 const FROSTBITE = { classes: ['monster/zombie/FrostbiteModel', ...ZOMBIE], method: 'createBodyLayerWithCustomLeftArmsAndLegs', bones: LIMBS }
 
 /**
  * Shapes by name: the model class and what it needs besides, the method, what that is given, how large its picture is where the method doesn't
- * say, how much larger the game draws the mob and how much lower, in sixteenths of a block, the parts that move and those whose boxes aren't shown. A part comes after what it hangs on. With `walk`, the class and
+ * say, how much larger the game draws the mob and how much lower, in sixteenths of a block, how much further each box reaches in those (`over`), the parts that move and those whose boxes aren't shown. A part comes after what it hangs on. With `walk`, the class and
  * the field of its own walk, or of how it hovers, and what of that is left out: parts that are none of `bones` and hold still here, or `root` for all of the mob at once. Without, its legs swing as those of most mobs do. With `turned`, parts that its code holds another way than they are made,
  * and with `waves` how that has its bones go to and fro: how long a round is, how strong for its speed (`gain`) and at least (`rest`), how much its way (`legs`) and
  * each tick (`clock`) bring it on, and for each bone around which axis (or along, 3 to 5), how far, how often in a round, from where in it, and what is always there.
@@ -221,6 +230,7 @@ export const SHAPES = {
   goat_baby: { ...FOUR_LEGS, classes: ['animal/goat/BabyGoatModel', 'animal/goat/GoatModel', 'QuadrupedModel'] },
   strider: { ...STRIDER, classes: ['monster/strider/AdultStriderModel', 'monster/strider/StriderModel'] },
   strider_baby: { ...STRIDER, classes: ['monster/strider/BabyStriderModel', 'monster/strider/StriderModel'] },
+  strider_saddle: { ...STRIDER, classes: ['monster/strider/AdultStriderModel', 'monster/strider/StriderModel'], over: OVER, bones: ['body'], without: ['right_leg', 'left_leg', ...BRISTLES], waves: { ...STRIDER.waves, bones: { body: STRIDER.waves.bones.body } } },
   warden: { ...WARDEN, method: 'createBodyLayer' },
   warden_glow: { ...WARDEN, method: 'createBioluminescentLayer' },
   allay: {
@@ -299,8 +309,8 @@ export const SHAPES = {
   wolf_sitting_baby: { ...SMALL_WOLF, turned: SITTING_PUP },
   wolf_collar: COLLAR,
   wolf_collar_sitting: { ...COLLAR, bones: ['upper_body'], turned: { upper_body: SITTING_WOLF.upper_body } },
-  wolf_collar_baby: only('body', SMALL_WOLF),
-  wolf_collar_sitting_baby: { ...only('body', SMALL_WOLF), turned: { body: SITTING_PUP.body } },
+  wolf_collar_baby: SMALL_COLLAR,
+  wolf_collar_sitting_baby: { ...SMALL_COLLAR, turned: { body: SITTING_PUP.body } },
   wolf_armor: { ...WOLF_ARMOR, bones: ['head'] },
   wolf_armor_sitting: { ...WOLF_ARMOR, bones: ['upper_body', 'head'], turned: { body: SITTING_WOLF.body, upper_body: SITTING_WOLF.upper_body } }
 }
@@ -343,7 +353,7 @@ export const TYPES = {
   phantom: {},
   axolotl: { says: 'variant', baby: true },
   goat: { baby: true },
-  strider: { says: 'suffocating', baby: true },
+  strider: { says: 'suffocating', baby: true, like: 'mount' },
   warden: {},
   allay: {},
   frog: { says: 'variant', among: ['frog_variant', 'temperate', 'warm', 'cold'], strides: [25, 1] },
@@ -605,6 +615,7 @@ const GEAR = [
     layers: [{ shape: 'nautilus_armor', picture: `equipment/nautilus_body/${of}` }]
   })),
   { types: NAUTILI, slot: SADDLE, item: 'saddle', layers: [{ shape: 'nautilus_saddle', picture: 'equipment/nautilus_saddle/saddle' }] },
+  { types: ['strider'], slot: SADDLE, item: 'saddle', layers: [{ shape: 'strider_saddle', picture: 'equipment/strider_saddle/saddle' }] },
   ...['wolf_armor', 'wolf_armor_sitting'].map((shape, sits) => ({
     types: ['wolf'],
     of: kind => (kind >= SITS) === !!sits,
@@ -632,7 +643,7 @@ const withNumbers = look => ({
     const called = `${layer.shape} ${calledAs(layer)}`
     if (!numbers.has(called)) {
       numbers.set(called, next)
-      next += (SHAPES[layer.shape].bones.length + 1) * (layer.dyed ? COLORS.length : 1)
+      next += (SHAPES[layer.shape].bones.length + 1) * (layer.dyed ? COLORS.length : DARK.includes(layer.picture) ? 2 : 1)
     }
     return { ...layer, number: numbers.get(called) }
   })
@@ -650,9 +661,9 @@ const times = (a, b) => [16, 8, 0].reduce((all, by) => all * 256 + Math.round((a
  * (from 1.16.2 on, `ArmorStand.getLightProbePosition`), and 16 more for what shines, which lies on something of the same shape.
  */
 export function made (name, picture, part, file, worn = 0) {
-  const { classes, method, given = [], size = [0, 0], scale = 1, lower = 0, bones, without = [], turned = {}, walk, waves } = SHAPES[name]
+  const { classes, method, given = [], size = [0, 0], scale = 1, lower = 0, over = 0, bones, without = [], turned = {}, walk, waves } = SHAPES[name]
   const files = classes.map(c => `/${MODELS}${c}.class`)
-  const how = { method, given, size, scale, lower, bones, without, turned, picture }
+  const how = { method, given, size, scale, lower, over, bones, without, turned, picture }
   if (part !== 'sheet') return mobPart([...files, file], { ...how, ...worn && { worn } }, part)
   return mobPart(walk ? [...files, `/${WALKS}${walk[0]}.class`] : files, { ...how, walk: walk?.slice(1).join(' ') ?? '', waves }, part)
 }
@@ -670,21 +681,21 @@ export function dressMobs (pack, client, newest) {
   const wears = protocol < NUMBERED && wearing(pack)
   const entries = []
   const own = pack.protocols.at(-1)
-  const painted = (name, file, color) => {
-    const made = wears && !isSquare(newest.read(file)) ? square(file, color ?? 0xFFFFFF) : color === undefined ? copy(file) : tint(file, color)
+  const painted = (name, file, color, redder) => {
+    const made = wears && !isSquare(newest.read(file)) ? square(file, color ?? 0xFFFFFF, redder) : color === undefined ? copy(file) : tint(file, color, redder)
     pack.files.set(`assets/refract/textures/${name.slice(8)}.png`, made)
   }
   // The first model of a shape has its boxes, and the others are that one with another picture.
   const boxes = new Map()
   const known = new Map()
-  // Puts the models of a layer into the pack, with its picture times `color`, or times that and `red`.
+  // Puts the models of a layer into the pack, with its picture times `color`, and in `red` if it is hurt.
   const modelsOf = ({ shape, picture, shines }, color, red) => {
     const short = calledAs({ picture, color })
     const file = `textures/entity/${picture}.png`
     if (!boxes.has(shape)) boxes.set(shape, short)
     const called = red ? `${short}_red` : short
     const name = `refract:item/mob/${called}`
-    if (red) painted(name, file, color === undefined ? RED : times(RED, color))
+    if (red) painted(name, file, color === undefined ? HURT[0] : times(HURT[0], color), HURT[1])
     else painted(name, file, protocol < SINCE.plainPictures && misread(newest.read(file)) ? color ?? 0xFFFFFF : color)
     return Array.from({ length: SHAPES[shape].bones.length + 1 }, (_, part) => {
       const first = `refract:item/mob/${shape}/${part}`
@@ -697,12 +708,13 @@ export function dressMobs (pack, client, newest) {
   // Puts those of some layers into it, and gives the layers as the engine has them. What a mob wears isn't red with it, and what shines stays as it is.
   const drawn = (layers, isWorn = false) => layers.map(layer => {
     const { shape, picture, color, number, shines, dyed } = layer
-    const as = { shape: shapeNames.indexOf(shape), shines, dyed, number }
+    const reddens = (wears || DARK.includes(picture)) && !shines && !dyed && !isWorn
+    const as = { shape: shapeNames.indexOf(shape), shines, dyed, reddens, number }
     if (!picture) return as
     const called = `${shape} ${calledAs(layer)}`
     if (!known.has(called)) {
-      const models = dyed ? COLORS.flatMap(dye => modelsOf(layer, DYES[dye])) : modelsOf(layer, color)
-      if (wears) known.set(called, wears.add(shines || isWorn || dyed ? models : [...models, ...modelsOf(layer, color, true)]))
+      const models = dyed ? COLORS.flatMap(dye => modelsOf(layer, DYES[dye])) : [...modelsOf(layer, color), ...reddens ? modelsOf(layer, color, true) : []]
+      if (wears) known.set(called, wears.add(models))
       else {
         known.set(called, {})
         entries.push(...models.map((model, i) => [number + i, model]))

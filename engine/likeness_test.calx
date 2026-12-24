@@ -70,6 +70,7 @@ fn by_wear(l: mut Layer) {
     if l.number == INSIDE { return }
     l.number = 2 * (l.number - MOB_BASE) + 1
     l.item = 1073
+    l.reddens = not l.shines and not l.dyed
 }
 
 // How a client tells the models apart.
