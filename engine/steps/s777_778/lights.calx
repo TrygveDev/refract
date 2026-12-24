@@ -11,10 +11,13 @@
 /// over all the light in there within some minutes (`Chunk.enqueueRelightChecks` in the 1.12.2 jar), and it starts from the air and from what it takes for a lamp. So a torch that should be a candle
 /// is as bright as a torch again, and the campfire's light stays.
 ///
+/// With the pack a few candles are such a dark block too, as what lies under their model is a sapling (`coats`). Until the model is there the client has a torch in its place, and it works
+/// the light out again when that becomes a sapling. So it gets the chunk once more then (`OUT`), which brings the sapling with the light (`Laid.load_again`).
+///
 /// The client still takes such a block for what it is shown as. If a lamp next to it goes out, it works out the light of both again, and is off until the next change.
 module steps.s777_778.lights
 
-import gen.lights.{DARK, LIGHTS, MARKED}
+import gen.lights.{DARK, LIGHTS, MARKED, OUT}
 import wire.{Position}
 
 /// 1.13.2, the last that gets light only with a chunk.
@@ -49,23 +52,34 @@ pub struct Lights {
     waits: List<(i32, i32)> = []
 }
 
+enum Table { Dark, Light, Out }
+
 /// How many blocks away a client of protocol `client` has another light than the server for the block state `state` (26.4), or 0 if it has the same.
-fn reach_of(client: i32, state: i32) -> i32 {
+fn reach_of(client: i32, state: i32) -> i32 { return reach_in(if client <= WITH_CHUNKS { Table.Dark } else { Table.Light }, client, state) }
+
+fn reach_in(table: Table, client: i32, state: i32) -> i32 {
     if state < 0 or usize.wrap(state >> 6) >= MARKED.len() or (MARKED[usize.wrap(state >> 6)] >> (state & 63)) & 1 == 0 { return 0 }
-    let dark = client <= WITH_CHUNKS
-    var (low, high) = (0usize, if dark { DARK.len() } else { LIGHTS.len() })
+    var (low, high) = (0usize, match table {
+        Table.Dark => DARK.len(),
+        Table.Light => LIGHTS.len(),
+        Table.Out => OUT.len(),
+    })
     while low < high {
         let middle = (low + high) / 2usize
-        if run_at(dark, middle).0 <= state { low = middle + 1usize } else { high = middle }
+        if run_at(table, middle).0 <= state { low = middle + 1usize } else { high = middle }
     }
     if low == 0usize { return 0 }
-    let (first, count, since, until, reach) = run_at(dark, low - 1usize)
+    let (first, count, since, until, reach) = run_at(table, low - 1usize)
     return if state < first + count and client >= since and client <= until { reach } else { 0 }
 }
 
-/// One run of the table for the client. A slice of either would be a copy of all of it.
-fn run_at(dark: bool, i: usize) -> (i32, i32, i32, i32, i32) {
-    return if dark { DARK[i] } else { LIGHTS[i] }
+/// One run of a table. A slice of one would be a copy of all of it.
+fn run_at(table: Table, i: usize) -> (i32, i32, i32, i32, i32) {
+    return match table {
+        Table.Dark => DARK[i],
+        Table.Light => LIGHTS[i],
+        Table.Out => OUT[i],
+    }
 }
 
 impl Glow {
@@ -113,10 +127,19 @@ impl Lights {
     /// The sections whose light the client gets now for the blocks in `glow`, and the chunks it gets instead, at the tick `now`.
     pub fn shine(mut self, glow: Glow, now: i64) -> (List<Part>, List<(i32, i32)>) {
         if glow.reach == 0 { return ([], []) }
-        let parts = glow.parts()
-        if self.client > WITH_CHUNKS { return (parts, []) }
-        for p in parts { if not self.waits.contains((p.x, p.z)) { self.waits.push((p.x, p.z)) } }
+        if self.client > WITH_CHUNKS { return (glow.parts(), []) }
+        self.wait_for(glow)
         return ([], self.rest(now))
+    }
+
+    fn wait_for(mut self, glow: Glow) {
+        for p in glow.parts() { if not self.waits.contains((p.x, p.z)) { self.waits.push((p.x, p.z)) } }
+    }
+
+    /// The client is told of what lies under the coat of the block `state` at `at`. If that takes its light away, the chunks around it wait to be sent.
+    pub fn covered(mut self, at: Position, state: i32) {
+        let reach = reach_in(Table.Out, self.client, state)
+        if reach > 0 { self.wait_for(Glow { low: at, high: at, reach: reach }) }
     }
 
     /// The chunks a client up to 1.13.2 gets now, at the tick `now`, of those that wait for it.
@@ -204,6 +227,17 @@ fn games_with_light_in_their_chunks_get_those_once_a_second() {
     let all = l.rest(120)
     assert(all.len() == 8usize, "{all.len()}")
     assert(l.rest(200).is_empty())
+}
+
+@test
+fn a_candle_whose_model_comes_gets_its_light_again() {
+    // Not where the client has no such model, or where the light isn't part of a chunk, and not for vines, whose stand-in is dark too.
+    for (client, state, count) in [(340, CANDLE, 1usize), (404, CANDLE, 1), (47, CANDLE, 0), (754, CANDLE, 0), (340, PICKED, 0), (340, -1, 0)] {
+        var l = Lights { client: client }
+        l.covered(spot(8, 70, 8), state)
+        l.covered(spot(9, 70, 8), state)
+        assert(l.rest(100).len() == count, "{client} {state}")
+    }
 }
 
 @test

@@ -148,7 +148,10 @@ fn change(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
     var all = List<(i64, i64)>()
     for one in said {
         let (at, state) = match one {
-            Said.Under(at, n) => (at, ctx.store.coats.unders[usize.wrap(n - 1)]),
+            Said.Under(at, n) => {
+                ctx.store.lights.covered(at, ctx.store.coats.worn(at))
+                (at, ctx.store.coats.unders[usize.wrap(n - 1)])
+            },
             Said.Over(at, state) => (at, try ctx.store.down.maps.state(state)),
             _ => continue,
         }

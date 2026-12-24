@@ -85,6 +85,20 @@ function differing (protocols, dark) {
   return out
 }
 
+/** By state, as `differing`: those the client has as a lamp until their coat is there, and then as something dark (`packed.under`). */
+function goingOut (protocols) {
+  const out = new Map()
+  const server = lightsOf(SERVER)
+  for (const protocol of protocols) {
+    const [theirs, down] = [lightsOf(protocol), below(protocol)]
+    for (const [id, under] of shownOn(protocol).under) {
+      const lost = Math.min(server[id], theirs[down[id]] ?? 0) - (theirs[down[under]] ?? 0)
+      if (lost >= SEEN) out.set(id, { since: out.get(id)?.since ?? protocol, until: protocol, reach: server[id] - 1 })
+    }
+  }
+  return out
+}
+
 function runsOf (found) {
   const runs = []
   for (const [id, one] of [...found].sort((a, b) => a[0] - b[0])) {
@@ -99,7 +113,8 @@ function runsOf (found) {
 export function source () {
   const tables = [
     ['DARK', differing(PROTOCOLS.filter(p => p <= WITH_CHUNKS), true), 'For clients up to 1.13.2, only of blocks they take for dark'],
-    ['LIGHTS', differing(PROTOCOLS.filter(p => p > WITH_CHUNKS && p < ALIKE), false), 'For clients from 1.14 on']
+    ['LIGHTS', differing(PROTOCOLS.filter(p => p > WITH_CHUNKS && p < ALIKE), false), 'For clients from 1.14 on'],
+    ['OUT', goingOut(PROTOCOLS.filter(p => p <= WITH_CHUNKS)), 'For clients up to 1.13.2, of blocks that go from a lamp to something dark when their coat comes']
   ]
   const marks = Array.from({ length: Math.ceil(lightsOf(SERVER).length / 64) }, () => 0n)
   for (const [, found] of tables) for (const id of found.keys()) marks[id >> 6] |= 1n << BigInt(id & 63)
