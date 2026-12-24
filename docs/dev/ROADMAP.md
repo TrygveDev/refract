@@ -22,8 +22,8 @@ Take an entry out in the pull request that fixes it, and add what you find. What
 
 - **1.8 shows 105 of the 948 newer blocks as themselves**: 60 on states to spare, and 45 such as banners and heads by the data beside them. None of those states is left that anything newer could use ([why](LEGACY_TEXTURES.md#18-to-1122)), and it can't pick a
   model by how worn an item is, so nothing can lie over the stand-ins either. *Measured.* Which blocks, and why not the others, is in [BLOCK_LOOKS](../BLOCK_LOOKS.md).
-- **From 1.9 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the blocks no state is left for**, up to 1.19.3 armor stands. With them 1.9.4 shows 717 of 933 newer blocks as
-  themselves, 1.12.2 664 of 863, 1.13.2 605 of 713, 1.14.4 530 of 635, 1.16.5 461 of 548, 1.18.2 355 of 413 and 1.21.1 229 of 251. They are there for the nearest blocks up to 32 blocks away,
+- **From 1.9 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the blocks no state is left for**, up to 1.19.3 armor stands. With them 1.9.4 shows 783 of 933 newer blocks as
+  themselves, 1.12.2 730 of 863, 1.13.2 624 of 713, 1.14.4 530 of 635, 1.16.5 461 of 548, 1.18.2 355 of 413 and 1.21.1 229 of 251. They are there for the nearest blocks up to 32 blocks away,
   1,024 at most and 512 stands. Farther off, or in a city of newer stairs, a player sees the stand-ins. *Seen* in Mojang's own game. What still goes
   as something else is what the game draws by code (from 1.14 on: copper chests, golem statues) and what is smaller than its stand-in: chains and hanging signs on 1.19.2 and older, and from 1.14 on candles, bells and lecterns.
   On 1.9 to 1.13.2 those last ones [have something else under them](LEGACY_TEXTURES.md#something-else-under-a-coat). *Measured.* Start for 1.14 and newer: `wearing` in `tools/textures/version.js`, and what the game is told after a dig.
