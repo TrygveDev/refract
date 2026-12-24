@@ -1,7 +1,7 @@
 import { at } from '../context.js'
 import { entityData } from '../entities.js'
 import { Mounts, SPEEDS, STICKS, distance, leap } from '../mount.js'
-import { ride } from '../player.js'
+import { listen, ride } from '../player.js'
 
 // Everything a survival player rides and steers, got on with a right click, ridden ahead and got off
 // with the sneak key.
@@ -146,8 +146,16 @@ export default {
     const off = solid().map(e => round(mounts.position(e.id).y + high - top)).filter(d => Math.abs(d) > 0.1)
     if (off.length) ctx.problem(`happy_ghast: its back is ${off.join(', ')} blocks from where the server has it`)
     // The player is told a place just above it, so that they aren't in it when their game takes it up.
-    const above = round(ctx.client.position().y - top)
-    if (many && (above < 0.05 || above > 0.2)) ctx.problem(`happy_ghast: the player is put ${above} blocks above its back`)
+    if (many) {
+      const told = []
+      const quiet = listen(ctx.client, (name, p) => { if (name === 'position') told.push(p.y) })
+      const { x, z } = await where()
+      await ctx.server.order(`tp ${ctx.username} ${x} ${top} ${z} 0 0`)
+      await ctx.until(() => told.length, 1500)
+      quiet()
+      const above = round(told[0] - ctx.client.toClient({ x, y: top, z }).y)
+      if (!(above > 0.05 && above < 0.2)) ctx.problem(`happy_ghast: the player is put ${above} blocks above its back`)
+    }
     // Under it the ghast is nobody's floor.
     await ctx.server.order(`tp ${ctx.username} 8.5 -60 8.5 0 0`)
     if (!await ctx.until(() => !solid().length, 1500)) ctx.problem('happy_ghast: its back is left when the player is on the ground')
