@@ -1,0 +1,47 @@
+/// Has the engine come back to a connection in some ticks (`Output.wakes`). A game up to 1.21.1 says nothing for up to a second while its player stands still, and
+/// Refract only works when something comes or goes. So a mob shown as it is would turn, stop or lose its red a second late.
+///
+/// The message goes to the region that has the player, and a task there sends the connection a packet of the server's. The engine takes that itself, and no client sees it.
+module wakes
+
+import calcite.{Connection, MESSAGE_TARGET_PLAYER, NetCtx, PROTOCOL_STATE_PLAY, Player, RegionCtx}
+import calcite.kit.{TaskOn, schedule}
+import memory.{custom_payload}
+import refract.steps.s777_778.packs.{wake_message}
+import refract.wire.{Reader, Writer}
+
+/// The channel of these messages, and the number of the task.
+pub const WAKES: u64 = 15
+pub const WAKE: u32 = 0x5E000000
+
+/// How many ticks the region waits. The way there and back takes one more.
+const WAITS: u32 = 2
+
+/// Asks for a turn, if the server knows who plays.
+pub fn ask(net: NetCtx, current: Connection) {
+    let ok(player) = net.connection_player(current) else return
+    var w = Writer.new()
+    w.u64(player.raw)
+    if let err(_) = net.message_send(MESSAGE_TARGET_PLAYER, player.raw, u32.wrap(WAKES), w.into_bytes(), 0) { return }
+}
+
+/// The message has come to the region. The player may have left since, and an error here would count as a fault of the plugin.
+pub fn asked(region: RegionCtx) {
+    let ok(input) = region.invocation_input() else return
+    let player = whom(input) else return
+    if let err(_) = schedule(region, TaskOn.Player(player), WAITS, 0, WAKE, input) { return }
+}
+
+/// The ticks have passed.
+pub fn wake(region: RegionCtx) {
+    let ok(input) = region.invocation_input() else return
+    let player = whom(input) else return
+    let ok(connection) = region.player_connection(player) else return
+    if let err(_) = region.packet_send(connection, PROTOCOL_STATE_PLAY, custom_payload(), wake_message()) { return }
+}
+
+fn whom(input: List<u8>) -> Player? {
+    var r = Reader.new(input.copy())
+    let ok(raw) = r.u64() else return none
+    return some(Player { raw: raw })
+}

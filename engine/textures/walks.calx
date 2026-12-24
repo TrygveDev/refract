@@ -1,0 +1,169 @@
+/// How a mob walks, out of Minecraft's own client. Some mobs have it as an animation: a class with the angles and places of each part at some points in time
+/// (`net.minecraft.client.animation.definitions`), which the model lays over the way the mob stands. `textures.shapes` follows the code that puts it together, and
+/// here it is read at a few points of one round, so that nothing but these has to reach a player's connection.
+module textures.walks
+
+import textures.classes.{Class}
+import wire.{Reader, WireError, Writer}
+
+/// At how many points of a round a walk is read.
+pub const POINTS: usize = 16
+// What an angle or a place is counted in, so that two bytes are enough: 4096ths of a radian or a block.
+const FINE: f64 = 4096.0
+
+/// Where a part is told to be, or how it is turned, at a point in time. In a model's own measures: sixteenths of a block with y going down, and radians.
+pub struct Frame {
+    pub at: f32
+    pub value: [f32; 3]
+    /// Whether the way there is a curve through the frames around it, and not a straight one.
+    pub curved: bool
+}
+
+pub enum What {
+    Shift
+    Turn
+    Scale
+}
+
+pub struct Track {
+    pub part: String
+    pub what: What
+    pub frames: List<Frame>
+}
+
+pub struct Animation {
+    /// How long one round takes, in seconds.
+    pub length: f32
+    pub tracks: List<Track>
+}
+
+/// A mob's walk as its sheet has it.
+pub struct Walk {
+    /// How far its legs' count goes until it begins anew, or 0 for a mob without a walk of its own (`WalkAnimationState.position`).
+    pub round: f64 = 0.0
+    /// How strong it is for the mob's speed: all of it at 1.
+    pub gain: f64 = 0.0
+    /// For each bone nothing, or at `POINTS` points of the round how much further it is turned around x, y and z, in radians, and how much further it is to the left,
+    /// up and ahead, in blocks. As a display has them.
+    pub bones: List<List<[f64; 6]>> = []
+}
+
+impl Walk {
+    /// How bone `bone` is moved at `part` of the round, from 0 to 1, or none if it isn't.
+    pub fn at(self, bone: usize, part: f64) -> [f64; 6]? {
+        if bone >= self.bones.len() or self.bones[bone].is_empty() { return none }
+        let points = self.bones[bone].len()
+        let far = (part - part.floor()) * f64.nearest(points)
+        let from = usize.wrap(i32.saturate(far.floor())).min(points - 1)
+        let (a, b, along) = (self.bones[bone][from], self.bones[bone][(from + 1) % points], far - f64.nearest(from))
+        var out = [0.0f64; 6]
+        for i in 0usize..6 { out[i] = a[i] + (b[i] - a[i]) * along }
+        return some(out)
+    }
+
+    pub fn write(self, w: mut Writer) {
+        w.f32(f32.nearest(self.round))
+        if self.round == 0.0 { return }
+        w.f32(f32.nearest(self.gain))
+        for bone in self.bones {
+            w.u8(u8.wrap(bone.len()))
+            for point in bone { for n in point { w.i16(i16.wrap(i32.saturate((n * FINE + 0.5).floor()))) } }
+        }
+    }
+
+    /// `bones` is how many bones the mob has.
+    pub fn read(r: mut Reader, bones: usize) -> Walk ! WireError {
+        let round = f64(try r.f32())
+        if not (round > 0.0) { return Walk {} }
+        var out = Walk { round: round, gain: f64(try r.f32()) }
+        for _ in 0usize..bones {
+            var points = List<[f64; 6]>()
+            for _ in 0u8..(try r.u8()) {
+                var point = [0.0f64; 6]
+                for i in 0usize..6 { point[i] = f64(try r.i16()) / FINE }
+                points.push(point)
+            }
+            out.bones.push(points)
+        }
+        return out
+    }
+}
+
+impl Track {
+    /// What it says at `time`, as `KeyframeAnimation.Entry.apply` has it.
+    pub fn value(self, time: f32) -> [f32; 3] {
+        var out = [0.0f32, 0.0, 0.0]
+        if self.frames.is_empty() { return out }
+        var from = 0usize
+        while from + 1 < self.frames.len() and self.frames[from + 1].at <= time { from += 1 }
+        let last = self.frames.len() - 1
+        let to = (from + 1).min(last)
+        let part = if to == from { 0.0f32 } else { ((time - self.frames[from].at) / (self.frames[to].at - self.frames[from].at)).max(0.0).min(1.0) }
+        for i in 0usize..3 {
+            let (b, c) = (self.frames[from].value[i], self.frames[to].value[i])
+            out[i] = if self.frames[to].curved {
+                curve(part, self.frames[from.saturating_sub(1)].value[i], b, c, self.frames[(to + 1).min(last)].value[i])
+            } else {
+                b + (c - b) * part
+            }
+        }
+        return out
+    }
+}
+
+// `Mth.catmullrom`.
+fn curve(t: f32, a: f32, b: f32, c: f32, d: f32) -> f32 {
+    return 0.5 * (2.0 * b + (c - a) * t + (2.0 * a - 5.0 * b + 4.0 * c - d) * t * t + (3.0 * b - a - 3.0 * c + d) * t * t * t)
+}
+
+/// What a model tells `KeyframeAnimation.applyWalk`: how much faster than the legs' count its time goes, and how much stronger than the mob's speed the
+/// movement is. The first of these calls in the `setupAnim` of `classes` counts.
+pub fn pace(classes: List<Class>) -> (f32, f32) ! String {
+    for class in classes {
+        for method in 0usize..class.count() {
+            if class.method_name(method) != "setupAnim" { continue }
+            var before = 0.0f32
+            var last = 0.0f32
+            var at = 0usize
+            while at < class.len(method) {
+                let op = i32(class.byte(method, at))
+                var number: f32? = none
+                match op {
+                    11..=13 => number = some(f32.nearest(op - 11)),
+                    18 => number = plain(class, usize(class.byte(method, at + 1))),
+                    19 => number = plain(class, class.short(method, at + 1)),
+                    182 => {
+                        let what = try class.member(class.short(method, at + 1))
+                        if what.name == "applyWalk" { return (before, last) }
+                    },
+                    _ => {},
+                }
+                if let n = number {
+                    before = last
+                    last = n
+                }
+                at += try long(op)
+            }
+        }
+    }
+    fail String("none of the classes has a walk")
+}
+
+fn plain(class: Class, constant: usize) -> f32? {
+    return match class.constant(constant) {
+        ok(Float(n)) => some(n),
+        _ => none,
+    }
+}
+
+// How long an instruction is.
+fn long(op: i32) -> usize ! String {
+    return match op {
+        16 | 18 | 21..=25 | 54..=58 | 169 | 188 => 2,
+        17 | 19 | 20 | 132 | 153..=168 | 178..=184 | 187 | 189 | 192 | 193 | 198 | 199 => 3,
+        197 => 4,
+        185 | 186 | 200 | 201 => 5,
+        170 | 171 | 196 => fail "instruction {op} isn't known",
+        _ => 1,
+    }
+}

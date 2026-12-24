@@ -2,12 +2,16 @@
 /// for a 1.21.3 (768) server. Names are minecraft-data's.
 module steps.s767_768.serverbound
 
+import nbt.tag.{Form, write}
+import std.nbt.{Tag}
 import step.{Ctx, Handler}
 import steps.s767_768.bundles.{older}
 import steps.s767_768.clientbound.{next_item}
+import steps.s767_768.lectern.{COMMAND, Click}
 import steps.s767_768.store.{Store}
+import types.commands.{messages_seen}
 import types.window.{NOWHERE, NO_STATE}
-import wire.{Reader, Writer}
+import wire.{MAX_STRING, Reader, Writer}
 
 const MAX_LIST: usize = 65536
 
@@ -89,13 +93,60 @@ pub struct UseItemOn {}
 
 impl Handler<Store> for UseItemOn {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.w.varint(try ctx.r.varint())
-        try ctx.r.copy_to(mut ctx.w, 8usize)
-        ctx.w.varint(try ctx.r.varint())
-        // Cursor position, inside block.
-        try ctx.r.copy_to(mut ctx.w, 13usize)
-        ctx.w.bool(false)
-        ctx.w.varint(try ctx.r.varint())
+        if ctx.store.choices.wanted {
+            // It may open a lectern (`lectern`).
+            let start = ctx.r.mark()
+            let body = ctx.r.rest()
+            ctx.r.seek(start)
+            // A lectern opens for the main hand alone. The game clicks with the other one right after it.
+            if try ctx.r.varint() == 0 { ctx.store.lectern.clicked(Click { body: body, place: try ctx.r.i64() }) }
+            ctx.r.seek(start)
+        }
+        try use_on(mut ctx.r, mut ctx.w)
+    }
+}
+
+fn use_on(r: mut Reader, w: mut Writer) ! Error {
+    w.varint(try r.varint())
+    try r.copy_to(mut w, 8usize)
+    w.varint(try r.varint())
+    // Cursor position, inside block.
+    try r.copy_to(mut w, 13usize)
+    w.bool(false)
+    w.varint(try r.varint())
+}
+
+/// `chat_command` and `chat_command_signed`: a link on the last page of a lectern's book, for a client without that window
+/// (`lectern`). It ends here: to the server there is no such command.
+pub struct Command {}
+
+impl Handler<Store> for Command {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let line = try ctx.r.string(MAX_STRING)
+        if not ctx.store.choices.wanted or not line.starts_with("{COMMAND} ") {
+            ctx.pass()
+            return
+        }
+        let seen = try messages_seen(mut ctx.r)
+        if seen > 0 {
+            var w = Writer.new()
+            w.varint(seen)
+            ctx.to_server("message_acknowledgement", w)
+        }
+        // With the sneak key the click would put down what the player holds.
+        if ctx.store.sneaking { ctx.store.lectern.forget() }
+        if let body = ctx.store.lectern.asked(line[COMMAND.len()..].copy().trim()) {
+            var r = Reader.new(body)
+            var w = Writer.new()
+            try use_on(mut r, mut w)
+            ctx.to_server("block_place", w)
+        } else {
+            var w = Writer.new()
+            write(mut w, Form.Nameless, some(Tag.String(String("Open the lectern again first"))))
+            // Over the hotbar.
+            w.bool(true)
+            ctx.to_client("system_chat", w)
+        }
     }
 }
 

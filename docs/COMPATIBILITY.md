@@ -20,7 +20,7 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 26.1 to 26.1.2 | 775 | ✅ | ✅ 26.1.2 | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 98 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 1.21.11 | 774 | ✅ | ✅ 1.21.11 | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 98 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 1.21.9 to 1.21.10 | 773 | ✅ | ✅ 1.21.10 | 🟩 99 % | 🟩 100 % | 🟩 93 % | 🟩 97 % | 🟩 99 % | 🟩 98 % | 🟩 91 % ▸ | The player doesn't see their own spear being charged, only that of others (1.21.2 to 1.21.10); a nautilus opens its window only with the sneak key held; an enchanting table gives no hint of an enchantment the game lacks |
-| 1.21.7 to 1.21.8 | 772 | ✅ | ✅ 1.21.8 | 🟩 98 % | 🟩 100 % | 🟩 93 % | 🟩 97 % | 🟩 97 % | 🟩 98 % | 🟩 91 % ▸ | With the pack, a copper golem walks as most mobs do, without its own waddle (1.19.4 to 1.21.8); a shelf flaps for a moment when clicked; the pattern of a banner and the trim of armor don't show on a shelf; the line below a mannequin's name doesn't show |
+| 1.21.7 to 1.21.8 | 772 | ✅ | ✅ 1.21.8 | 🟩 98 % | 🟩 100 % | 🟩 93 % | 🟩 97 % | 🟩 97 % | 🟩 98 % | 🟩 91 % ▸ | With the pack, a copper golem has no movements of its own for carrying, opening chests and standing about (1.19.4 to 1.21.8); a shelf flaps for a moment when clicked; the pattern of a banner and the trim of armor don't show on a shelf; the line below a mannequin's name doesn't show |
 | 1.21.6 | 771 | ✅ | ✅ 1.21.6 | 🟩 98 % | 🟩 100 % | 🟩 93 % | 🟩 97 % | 🟩 97 % | 🟩 98 % | 🟩 91 % ▸ | |
 | 1.21.5 | 770 | ✅ | ✅ 1.21.5 | 🟩 98 % | 🟩 100 % | 🟩 92 % | 🟩 96 % | 🟩 97 % | 🟩 98 % | 🟩 91 % ▸ | A dialog the server opens is a question in the chat, with words to click |
 | 1.21.4 | 769 | ✅ | ✅ 1.21.4 | 🟩 98 % | 🟩 100 % | 🟩 92 % | 🟩 95 % | 🟩 96 % | 🟩 98 % | 🟩 91 % ▸ | |
@@ -41,7 +41,7 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.16.4 to 1.16.5 | 754 | ✅ | ✅ 1.16.5 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟨 86 % | 🟨 88 % | 🟩 94 % | 🟨 83 % ▸ | Players see 256 of the world's 384 blocks of height; one click is enough to break candles, amethyst and other small blocks, which are gone when the server is through; with the pack the sky has no clouds, and without it they hang right above the sea; a spyglass zooms without showing its rim; a spyglass doesn't zoom for who has turned off "FOV Effects" in the game's options (1.16.2 to 1.16.5) |
 | 1.16.3 | 753 | ✅ | ✅ 1.16.3 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟨 86 % | 🟨 88 % | 🟩 94 % | 🟨 83 % ▸ | |
 | 1.16.2 | 751 | ✅ | ✅ 1.16.2 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟨 86 % | 🟨 88 % | 🟩 94 % | 🟨 83 % ▸ | |
-| 1.16.1 | 736 | ✅ | ✅ 1.16.1 | 🟩 92 % | 🟩 100 % | 🟧 69 % | 🟨 86 % | 🟨 87 % | 🟩 94 % | 🟨 83 % ▸ | Copper and netherite armor say "Dyed" below their name |
+| 1.16.1 | 736 | ✅ | ✅ 1.16.1 | 🟩 92 % | 🟩 100 % | 🟧 69 % | 🟨 86 % | 🟨 87 % | 🟩 94 % | 🟨 83 % ▸ | |
 | 1.16 | 735 | ✅ | ✅ 1.16 | 🟩 92 % | 🟩 100 % | 🟧 69 % | 🟨 86 % | 🟨 87 % | 🟩 94 % | 🟨 83 % ▸ | |
 | 1.15.2 | 578 | ✅ | ✅ 1.15.2 | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟨 83 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | Netherite armor looks like dark leather armor when worn |
 | 1.15.1 | 575 | ✅ | ✅ 1.15.1 | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟨 83 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
@@ -54,7 +54,7 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.13.2 | 404 | ✅ | ✅ 1.13.2 | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟨 79 % | 🟨 80 % | 🟩 92 % | 🟧 54 % ▸ | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor; lanterns are among those small blocks; lecterns, looms, stonecutters, grindstones and cartography tables open as other windows; with the pack, a stack shows a wrong count for a moment when more is put on it (1.9 to 1.13.2); with the pack, a newer full block or food is an older one while the player holds it (1.9 to 1.13.2) |
 | 1.13.1 | 401 | ✅ | ✅ 1.13.1 | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟨 79 % | 🟨 80 % | 🟩 92 % | 🟧 54 % ▸ | |
 | 1.13 | 393 | ✅ | ✅ 1.13 | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟨 79 % | 🟨 79 % | 🟩 92 % | 🟧 54 % ▸ | |
-| 1.12.2 | 340 | ✅ | ✅ 1.12.2 | 🟨 84 % | 🟩 98 % | 🟧 57 % | 🟨 75 % | 🟧 72 % | 🟩 91 % | 🟧 54 % ▸ | The game doesn't show a trident being aimed |
+| 1.12.2 | 340 | ✅ | ✅ 1.12.2 | 🟨 84 % | 🟩 98 % | 🟧 57 % | 🟨 75 % | 🟧 72 % | 🟩 91 % | 🟧 54 % ▸ | The game doesn't show a trident being aimed; copper and netherite armor say "Dyed" below their name |
 | 1.12.1 | 338 | ✅ | ✅ 1.12.1 | 🟨 84 % | 🟩 98 % | 🟧 57 % | 🟨 75 % | 🟧 72 % | 🟩 91 % | 🟧 54 % ▸ | |
 | 1.12 | 335 | ✅ | ✅ 1.12 | 🟨 84 % | 🟩 98 % | 🟧 57 % | 🟨 75 % | 🟧 72 % | 🟩 91 % | 🟧 54 % ▸ | |
 | 1.11.1 to 1.11.2 | 316 | ✅ | ✅ 1.11.2 | 🟨 84 % | 🟩 98 % | 🟧 55 % | 🟧 74 % | 🟧 72 % | 🟩 91 % | 🟧 54 % ▸ | There is no recipe book |
@@ -96,7 +96,7 @@ has seen every one of them there. What was played is in the two columns behind t
 | The player doesn't see their own spear being charged, only that of others | 1.21.2 to 1.21.10 | measured |
 | A nautilus opens its window only with the sneak key held | 1.8 to 1.21.10 | measured |
 | An enchanting table gives no hint of an enchantment the game lacks | 1.8 to 1.21.10 | read in code |
-| With the pack, a copper golem walks as most mobs do, without its own waddle | 1.19.4 to 1.21.8 | measured |
+| With the pack, a copper golem has no movements of its own for carrying, opening chests and standing about | 1.19.4 to 1.21.8 | read in code |
 | A shelf flaps for a moment when clicked | 1.8 to 1.21.8 | read in code |
 | The pattern of a banner and the trim of armor don't show on a shelf | 1.8 to 1.21.8 | read in code |
 | The line below a mannequin's name doesn't show | 1.8 to 1.21.8 | read in code |
@@ -126,7 +126,6 @@ has seen every one of them there. What was played is in the two columns behind t
 | With the pack the sky has no clouds, and without it they hang right above the sea | 1.8 to 1.16.5 | measured |
 | A spyglass zooms without showing its rim | 1.8 to 1.16.5 | measured |
 | A spyglass doesn't zoom for who has turned off "FOV Effects" in the game's options | 1.16.2 to 1.16.5 | read in code |
-| Copper and netherite armor say "Dyed" below their name | 1.8 to 1.16.1 | read in code |
 | Netherite armor looks like dark leather armor when worn | 1.8 to 1.15.2 | measured |
 | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor | 1.8 to 1.13.2 | measured |
 | Lanterns are among those small blocks | 1.8 to 1.13.2 | measured |
@@ -134,6 +133,7 @@ has seen every one of them there. What was played is in the two columns behind t
 | With the pack, a stack shows a wrong count for a moment when more is put on it | 1.9 to 1.13.2 | measured |
 | With the pack, a newer full block or food is an older one while the player holds it | 1.9 to 1.13.2 | measured |
 | The game doesn't show a trident being aimed | 1.8 to 1.12.2 | read in code |
+| Copper and netherite armor say "Dyed" below their name | 1.8 to 1.12.2 | read in code |
 | There is no recipe book | 1.8 to 1.11.2 | its own game |
 | A shulker box opens as a chest | 1.8 to 1.10.2 | measured |
 | The pack is off until the player turns it on | 1.8 to 1.8.9 | measured |

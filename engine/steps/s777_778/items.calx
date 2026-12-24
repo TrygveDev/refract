@@ -44,7 +44,7 @@ import steps.s777_778.unseen.{ENCHANTMENTS, STORED_ENCHANTMENTS, Unseen, unshow}
 import textures.trims.{LACKS_PATTERNS, PICTURED}
 import types.hashed.{Hashed}
 import types.parts.{Parts}
-import types.patch.{CUSTOM_DATA, DYED_COLOR_778, ITEM_NAME, Patch, TRIM_778}
+import types.patch.{CUSTOM_DATA, DYED_COLOR_778, ITEM_NAME, Patch, TRIM_778, UNBREAKABLE}
 import types.substitute.{checked}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
@@ -117,6 +117,18 @@ pub struct Items {
     pub unseen: Unseen = Unseen {}
     /// The protocol of the client. Newer armor is shown to an older one as another kind (`armor`).
     pub client: i32 = i32.MAX
+}
+
+// Has the tooltip leave component `kind` out: beside the wear that shows the client what the item is (`looks`), or alone.
+fn hide(patch: mut Patch, kind: i32) ! Error {
+    // Not hidden as a whole, and one component that is.
+    let worn: List<u8> = [0, 1, u8.wrap(UNBREAKABLE)]
+    if patch.body_of(TOOLTIP_DISPLAY) == some(worn.copy()) {
+        try patch.take_out(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY)
+        _ = patch.give(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY, Writer.on([0, 2, u8.wrap(UNBREAKABLE), u8.wrap(kind)]))
+        return
+    }
+    _ = patch.give(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY, Writer.on([0, 1, u8.wrap(kind)]))
 }
 
 impl Items {
@@ -224,8 +236,7 @@ impl Items {
             }
             if let (_, dye, _) = own_leather(item, self.client, bare) {
                 _ = patch.give(DYED_COLOR_778, try self.dye(), dye)
-                // Not hidden as a whole, and one component that is.
-                if self.client >= HIDES_DYE_FROM { _ = patch.give(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY, Writer.on([0, 1, u8.wrap(try self.dye())])) }
+                if self.client >= HIDES_DYE_FROM { try hide(mut patch, try self.dye()) }
             }
             if let (shown, name, rarity) = self.goes_as(item, bare) {
                 try patch.stand_for(self.maps.ids, item, name, rarity, named, kinds)
