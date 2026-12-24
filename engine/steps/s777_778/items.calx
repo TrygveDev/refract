@@ -40,10 +40,11 @@ import nbt.tag.{Form, copy, skip}
 import steps.s777_778.armor.{HIDES_DYE_FROM, leather_for, own_leather, stays_usual}
 import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.maps.{DISPENSE_BEHAVIOR, Maps, SILENT_777}
+import steps.s777_778.numbers.{numbers_of}
 import steps.s777_778.unseen.{ENCHANTMENTS, STORED_ENCHANTMENTS, Unseen, unshow}
 import types.hashed.{Hashed}
 import types.parts.{Parts}
-import types.patch.{CUSTOM_DATA, DYED_COLOR_778, ITEM_NAME, Patch, TRIM_778, UNBREAKABLE}
+import types.patch.{ATTRIBUTE_MODIFIERS, CUSTOM_DATA, DYED_COLOR_778, ITEM_NAME, Patch, TRIM_778, UNBREAKABLE}
 import types.substitute.{checked}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
@@ -210,6 +211,10 @@ impl Items {
         let mapped = try self.maps.item(item)
         let kinds = (CUSTOM_DATA, ITEM_NAME)
         if self.maps.down() {
+            // Only a tooltip shows them, and there is none of a stack inside another.
+            if depth == 0 {
+                if let numbers = numbers_of(item, self.client) { _ = patch.give(ATTRIBUTE_MODIFIERS, ATTRIBUTE_MODIFIERS, numbers) }
+            }
             if usual { return try patch.settle(self.maps.ids, item, mapped, named, kinds) }
             if let looks = self.looks {
                 if let (c, body) = looks.model(item) {
@@ -247,6 +252,7 @@ impl Items {
             }
         }
         let back = real ?? (try patch.settle(self.maps.ids, item, mapped, named, kinds))
+        if let numbers = numbers_of(back, self.client) { patch.take_back(ATTRIBUTE_MODIFIERS, numbers) }
         if let (_, dye, _) = own_leather(back, self.client, true) {
             patch.take_back(DYED_COLOR_778, dye)
             // 26.4 has `split_lines` before that.

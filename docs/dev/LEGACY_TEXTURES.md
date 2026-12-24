@@ -435,7 +435,7 @@ goes as another that does wear out, its *base*, with a number of its own
 - **It has no wear:** the stack can't break, so the game shows no bar, and its wear is the item's number. "Unbreakable" is
   kept out of the tooltip. The base is a stone sword, which does nothing by itself when it is used, or for an item that
   stacks a diamond sword: there are 182 to 234 of those, and a stone one lasts 131 uses. For one that is [its stand-in in the hand](#in-the-hand) it is
-  a diamond tool. An empty list of attributes takes a sword's strength and speed away.
+  a diamond tool. An empty list of attributes takes a sword's strength and speed away, and a weapon has [its own](MAPPINGS.md) there.
 - **It is worn:** the base is the stand-in it has without the pack, such as an iron pickaxe for a copper one. The base's
   uses are cut in up to 24 stretches, more than the bar has pixels. Which stretch says how worn the item is, and where
   in the stretch says which item it is. Each has three uses there, because the game itself takes up to two off before the server
@@ -450,9 +450,9 @@ What else a sword is, for the items that aren't one (read in the 1.12.2 jar, and
 
 | | In that game | What is done |
 |---|---|---|
-| Hitting | 5 or 7 damage, slower than a hand | An empty list of attributes: a hand's |
+| Hitting | 5 or 7 damage, slower than a hand | An empty list of attributes: a hand's. A weapon's own for a weapon |
 | Wear bar, breaking | Wears by one or two at each hit or dig | Can't break, so neither |
-| Tooltip | "Unbreakable", its damage and speed | Hidden, and none |
+| Tooltip | "Unbreakable", its damage and speed | Hidden, and none or the item's own |
 | Digging | Cobwebs 15 times faster, leaves and plants 1.5 times | Nothing. The server decides, and the block comes back: a cobweb after one to two seconds |
 | Creative | A sword breaks no block | Nothing. The click reaches the server, which breaks it, so it goes one round trip later |
 | Two in a crafting grid | Up to 1.11.2 the game shows a repaired sword by itself | Nothing. The server says at once what the grid gives |
