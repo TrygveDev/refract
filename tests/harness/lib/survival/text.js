@@ -16,6 +16,12 @@ export function component (value) {
   return value
 }
 
+/** The pages of a written book, each a component. `raw` is the stack as it came, and `stack` what the client's library makes of it. */
+export function bookPages (raw, stack) {
+  const written = raw?.components?.find(c => /^(?:minecraft:)?written_book_content$/.test(c.type))
+  return (written ? written.data.pages.map(page => page.content) : stack?.nbt?.value.pages?.value.value ?? []).map(component)
+}
+
 /** The text a component shows, with translations left as `<key>` and a picture as its fallback. Formatting codes are dropped. */
 export function plainText (c) {
   if (c == null) return ''

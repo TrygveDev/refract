@@ -1,0 +1,35 @@
+/// How wide the game's own letters are, for texts that Refract breaks into lines or pages itself.
+///
+/// The advance of a letter (`textures/font/ascii.png` of the 1.19.4 jar, measured): most have 6
+/// pixels, the ones in these lists have another number. Hangul, Chinese, Japanese and what comes
+/// after them are drawn 8 wide with a pixel between.
+module types.letters
+
+/// About as wide as a word of ten letters: what contents that the client fills in count for.
+pub const WORD_WIDTH: i32 = 60
+const LETTER: i32 = 6
+const NARROW: [(str, i32); 5] = [("!',.:;i|", 2), ("`l", 3), (" \"()*I[]t\{\}", 4), ("<>fk", 5), ("@~", 7)]
+const WIDE_FROM: u32 = 0x1100
+const WIDE: i32 = 9
+
+/// How many pixels `ch` takes with the space behind it.
+pub fn advance_of(ch: rune, bold: bool) -> i32 {
+    var wide = if is_wide(ch) { WIDE } else { LETTER }
+    for (letters, pixels) in NARROW {
+        for one in letters.runes() {
+            if one == ch { wide = pixels }
+        }
+    }
+    return if bold { wide + 1 } else { wide }
+}
+
+/// Whether `ch` is of a script that has no spaces, where a line may end after each letter.
+pub fn is_wide(ch: rune) -> bool {
+    return u32(ch) >= WIDE_FROM
+}
+
+@test
+fn letters_are_as_wide_as_the_game_draws_them() {
+    assert(advance_of('a', false) == 6 and advance_of('i', false) == 2 and advance_of(' ', false) == 4 and advance_of('l', true) == 4)
+    assert(advance_of('漢', false) == 9 and is_wide('漢') and not is_wide('é'))
+}

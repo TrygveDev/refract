@@ -19,7 +19,7 @@ import { asDrawn, compareLooks, looksOf, recordedLooks } from '../lib/real-clien
 import { allTurnedUp, asksWhatIsHeard, earsFor, recordingsOf, soundLines } from '../lib/real-client/heard.js'
 import { connects, errors, inScene, inWords, newTroubles, rawKeys, troubles, withoutLateItems, withoutSoundEngine, withoutUnread } from '../lib/real-client/logs.js'
 import { install } from '../lib/real-client/mojang.js'
-import { ANSWERS, BY_CHAT, COPIED, DROPPED, JOINED, OFFERED_LATE, OWN_SENT, READY, SAYS_IT_FAILED, SOUNDS_MADE, SOUNDS_WITH_OWN, THINKS_MS, answerPack, expected, itemsOf, newerSounds, ownFiles, ownPack, putInByHand, serveOwn } from '../lib/real-client/packs.js'
+import { ANSWERS, BY_CHAT, COPIED, DROPPED, JOINED, OFFERED_LATE, OWN_SENT, READY, SAYS_IT_FAILED, SOUNDS_MADE, SOUNDS_WITH_OWN, THINKS_MS, answerPack, expected, itemsOf, kindOf, newerSounds, ownFiles, ownPack, putInByHand, serveOwn } from '../lib/real-client/packs.js'
 import { another } from '../lib/real-client/other.js'
 import { onlineChat, startAccount, takesAccount, takesChatKey } from '../lib/real-client/account.js'
 import { fromMiddle, loading, makePlayer, meanOf } from '../lib/real-client/player.js'
@@ -94,7 +94,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
   const recorded = recordedLooks()[version]
   // Where in the client's log its player went out of the game.
   const leaves = []
-  const want = pack ? expected(version, pack.answer, { untouched, sounds: pack.sounds }) : null
+  const want = pack ? expected(version, pack.answer, { untouched, sounds: pack.sounds, comes: pack.comes }) : null
   try {
     stage('the server and its packs')
     const dir = path.join(work, `server-${kind}`)
@@ -102,12 +102,13 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     const joined = new RegExp(`${name}.* joined the game`)
     // The last parts of the file the packs are made from are there two seconds after the player, who waits for the
     // pack until then. All of it at that point is too much for a machine that draws the game with its processor.
-    // `late`: each of them takes nine seconds, so the player is let in and looks around before the pack is there.
-    const late = pack?.answer === 'late'
-    const early = late || pack?.answer === 'early'
+    // `late`: each of them takes eight seconds, so the player is let in and looks around before the pack is there.
+    // Who asks sooner is told to come again: the plugin takes a fetch for lost after ten seconds, and its next ones are smaller.
+    const late = pack?.comes === 'late'
+    const early = late || pack?.comes === 'early'
     let comes
     const came = new Promise(resolve => { comes = resolve })
-    if (early) mojang = await slowMojang(port + 2, () => came.then(() => sleep(late ? 9000 : 2000)), { atOnce: 8 })
+    if (early) mojang = await slowMojang(port + 3, () => came.then(() => sleep(late ? 8000 : 2000)), { atOnce: 8, most: 8800 })
     server = await startServer({ port, dir, logFile: serverLog, properties: own?.properties, source: mojang?.source })
     if (early) server.waitFor(joined, 600000).then(comes, () => {})
     else if (pack) await server.waitFor(READY, 60000)
@@ -208,7 +209,8 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     }
     if (want?.early) {
       await server.waitFor(OWN_SENT, 300000, before)
-      await reply(THINKS_MS)
+      // Who comes while the packs are made thinks as long as ever: Mojang's file waits for them, and the plugin gives a fetch less time than that.
+      await (pack.comes ? reply() : reply(THINKS_MS))
     }
     // Some versions show why they left and log nothing, so the server's word counts too. The
     // reason is then in the picture.
@@ -223,7 +225,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       await sleep(200)
     }
     if (pack) {
-      if (early && !late) await server.waitFor(OFFERED_LATE, 60000).catch(() => { throw new Error('the client was let in without a pack: they took too long to make') })
+      if (early && !late && (want.late || want.unasked)) await server.waitFor(OFFERED_LATE, 60000).catch(() => { throw new Error('the client was let in without a pack: they took too long to make') })
       for (let i = 0; i < want.late; i++) await reply()
       for (let i = 0; i < want.unasked; i++) await loads(loadedAt, 'the client had not loaded the pack beside the server\'s own a minute after it joined')
       if (!questions) {
@@ -260,9 +262,11 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     // A player who has read the message makes the folder while the game runs, and then says yes.
     const question = async () => {
       makeFolder()
-      if (late) await server.waitFor(OFFERED_LATE, 90000).catch(() => { throw new Error('the client was not offered the pack in the world') })
       const before = gate.packs.length
-      await reply()
+      if (late) await server.waitFor(OFFERED_LATE, 90000).catch(() => { throw new Error('the client was not offered the pack in the world') })
+      // Who has the server's own by then has said yes already.
+      if (own) await loads(loadedAt, 'the client had not loaded the pack a minute after it was offered')
+      else await reply()
       if (gate.packs.length !== before + 1) throw new Error('the client did not fetch the pack')
     }
     const shotsDir = path.join(out, 'shots')
@@ -533,7 +537,7 @@ run(async () => {
   if (!behindVelocity && values.scenario.split(',').some(s => s.trim() === 'velocity')) throw new Error('velocity goes alone: it is about two servers behind a proxy')
   if (behindVelocity && toProtocol(version) < 393) throw new Error('Velocity itself turns away players before 1.13')
   if (behindVelocity) values.pack ??= 'yes'
-  const pack = untouched ? { answer: 'yes' } : values.pack ? { answer: values.pack === 'own-sounds' ? 'own' : values.pack, sounds: /sounds$/.test(values.pack) } : null
+  const pack = untouched ? { answer: 'yes' } : values.pack ? kindOf(values.pack) : null
   const control = !values['no-control']
   // What the server is told of its world, by a scene that isn't played on the flat one.
   const world = {}

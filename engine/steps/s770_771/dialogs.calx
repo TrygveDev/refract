@@ -1,5 +1,9 @@
-/// Dialogs for a game without them, down: the question goes into the chat (`form`), and what the player clicks or
-/// writes there comes back as a command, which ends here. The server hears what a newer game would have said.
+/// Dialogs for a game without them, down: the question is a book that opens (`form`), and what the player clicks in it or
+/// writes in the chat comes back as a command, which ends here. The server hears what a newer game would have said.
+///
+/// `open_book` opens the book in the player's hand, and the game keeps the pages (`ClientPacketListener.handleOpenBook` and
+/// `BookViewScreen`, 1.21.5 jar). So the client holds one for as long as that takes, and then the server is asked for the
+/// player's own stacks again, by a click on nothing in the inventory. The game never says that a book was closed.
 ///
 /// A dialog shown in configuration still doesn't show: a game that old has no chat there.
 module steps.s770_771.dialogs
@@ -8,12 +12,20 @@ import nbt.tag.{Form as Layout, read, write}
 import std.nbt.{Tag}
 import step.{Ctx, Handler}
 import steps.s770_771.form.{COMMAND, Link, Named, Outcome, closed, form, found, is_address, known_link}
+import steps.s770_771.pages.{pages}
 import steps.s770_771.store.{Store}
 import types.commands.{messages_seen}
 import types.text.{newest}
 import wire.{MAX_STRING, Writer}
 
 const MAX_LIST: usize = 1048576
+
+/// 1.21.5's written book and its `written_book_content` (registry reports).
+const WRITTEN_BOOK: i32 = 1153
+const WRITTEN_CONTENT: i32 = 46
+/// A slot that is none, and a state no window has, on which the server sends all of it.
+const NOWHERE: i16 = -1
+const NO_STATE: i32 = -1
 
 /// `show_dialog` in play: the ID of one the server named, plus one, or 0 and the dialog.
 pub struct ShowDialog {}
@@ -36,8 +48,64 @@ impl Handler<Store> for ShowDialog {
 fn ask(ctx: mut Ctx<Store>, dialog: Tag) {
     ctx.store.asked += 1
     let made = form(dialog, ctx.store.asked, ctx.store.known)
-    tell(mut ctx, made.lines())
+    tell(mut ctx, [made.reminder()])
     ctx.store.form = some(made)
+    show(mut ctx)
+}
+
+// Opens the question.
+fn show(ctx: mut Ctx<Store>) {
+    var text = List<Tag>()
+    var controls = List<Tag>()
+    if let made = ctx.store.form {
+        text = made.text()
+        controls = made.controls()
+    }
+    for i in 0usize..text.len() { text[i] = newest(text[i], mut ctx.words) }
+    for i in 0usize..controls.len() { controls[i] = newest(controls[i], mut ctx.words) }
+    let all = pages(text, controls)
+    // The game puts the book in the place of a window without a word to the server, which would then take no click in the inventory.
+    if ctx.store.window != 0 {
+        for side in [true, false] {
+            var gone = Writer.new()
+            gone.varint(ctx.store.window)
+            if side { ctx.to_client("close_window", gone) } else { ctx.to_server("close_window", gone) }
+        }
+        ctx.store.window = 0
+    }
+    var held = Writer.new()
+    held.varint(ctx.store.held)
+    held.varint(1)
+    held.varint(WRITTEN_BOOK)
+    // One component, and none taken away.
+    held.varint(1)
+    held.varint(0)
+    held.varint(WRITTEN_CONTENT)
+    // The title, with nothing filtered, and the author. An empty title is no book up to 1.20.4.
+    held.string(String("Question"), MAX_STRING)
+    held.present(false)
+    held.string(String("Server"), MAX_STRING)
+    held.varint(0)
+    held.varint(i32.wrap(all.len()))
+    for page in all {
+        write(mut held, Layout.Nameless, some(page.copy()))
+        held.present(false)
+    }
+    // Nothing in it is left for the server to fill in.
+    held.bool(true)
+    ctx.to_client("set_player_inventory", held)
+    var hand = Writer.new()
+    hand.varint(0)
+    ctx.to_client("open_book", hand)
+    var click = Writer.new()
+    click.varint(0)
+    click.varint(NO_STATE)
+    click.i16(NOWHERE)
+    click.u8(0)
+    click.varint(0)
+    click.varint(0)
+    click.present(false)
+    ctx.to_server("window_click", click)
 }
 
 fn tell(ctx: mut Ctx<Store>, lines: List<Tag>) {
@@ -50,20 +118,67 @@ fn tell(ctx: mut Ctx<Store>, lines: List<Tag>) {
     }
 }
 
-/// `clear_dialog`, and `start_configuration`, after which the player may be on another server: the question is gone.
+/// `clear_dialog`: the question is gone, and so is its book. That closes whatever the player has open, so not while the server
+/// has a window open there.
 pub struct ClearDialog {}
 
 impl Handler<Store> for ClearDialog {
     fn run(ctx: mut Ctx<Store>) ! Error {
+        if ctx.store.form == none { return }
         ctx.store.form = none
+        if ctx.store.window != 0 { return }
+        var w = Writer.new()
+        w.varint(0)
+        ctx.to_client("close_window", w)
     }
 }
 
+/// `open_window` and `open_horse_window`: only watched.
+pub struct Opened {}
+
+impl Handler<Store> for Opened {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.store.window = try ctx.r.varint()
+        ctx.pass()
+    }
+}
+
+/// `close_window` from either side, and `respawn`: only watched.
+pub struct Closed {}
+
+impl Handler<Store> for Closed {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.store.window = 0
+        ctx.pass()
+    }
+}
+
+/// `held_item_slot` from the server, a VarInt, and from the client, a short: only watched.
+pub struct HeldByServer {}
+
+impl Handler<Store> for HeldByServer {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.store.held = try ctx.r.varint()
+        ctx.pass()
+    }
+}
+
+pub struct HeldByClient {}
+
+impl Handler<Store> for HeldByClient {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.store.held = i32(try ctx.r.i16())
+        ctx.pass()
+    }
+}
+
+/// `start_configuration`, after which the player may be on another server.
 pub struct StartConfiguration {}
 
 impl Handler<Store> for StartConfiguration {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.store.form = none
+        ctx.store.window = 0
         ctx.pass()
     }
 }
@@ -121,16 +236,12 @@ impl Handler<Store> for Answer {
             return
         }
         let (outcome, pressed) = asked.answer(said)
-        if let label = pressed {
-            if asked.stays {
-                ctx.store.form = some(asked)
-            } else {
-                tell(mut ctx, [label])
-            }
-        } else {
-            ctx.store.form = some(asked)
-        }
+        let number = ctx.store.asked
+        let stays = pressed and asked.stays
+        if stays or not pressed { ctx.store.form = some(asked) }
         answered(mut ctx, outcome)
+        // The click has closed the book of one that stays open.
+        if stays and ctx.store.asked == number { show(mut ctx) }
     }
 }
 
@@ -161,6 +272,7 @@ fn answered(ctx: mut Ctx<Store>, outcome: Outcome) {
         Outcome.Next(given) => {
             if let dialog = found(given, ctx.store.known) { ask(mut ctx, dialog) }
         },
+        Outcome.Again => show(mut ctx),
         Outcome.Closed => {},
     }
 }

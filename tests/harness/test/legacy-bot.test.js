@@ -1,16 +1,19 @@
 import assert from 'node:assert/strict'
 import { EventEmitter, once } from 'node:events'
 import fs from 'node:fs'
+import { createRequire } from 'node:module'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import minecraftData from 'minecraft-data'
 import blockFor from 'prismarine-block'
+import chunkFor from 'prismarine-chunk'
 import registryFor from 'prismarine-registry'
+import { Vec3 } from 'vec3'
 import { framePacket, readVarInt, scanFrames } from '../lib/framing.js'
 import { clientLibrary } from '../lib/versions.js'
-import { correctPackets, droppedItem, entityName, northernEdge, onePerTick, prepareRegistry, runBot, signBlock, signChat, verifyMove } from '../lib/bot.js'
+import { correctPackets, droppedItem, emptiesSections, entityName, northernEdge, onePerTick, prepareRegistry, runBot, signBlock, signChat, verifyMove } from '../lib/bot.js'
 
 test('the server snapshot must confirm the exact move and clear the hotbar', () => {
   const move = { from: 36, to: 9, item: 'dirt', count: 1 }
@@ -178,5 +181,30 @@ test('only a game with a chat session begins a new one on the next server', () =
     client.emit('login')
     client.emit('login')
     assert.deepEqual([client.profileKeys, sent], [keys, begun])
+  }
+})
+
+test('a chunk that comes anew leaves nothing of the one before it, as in the real games', () => {
+  const blocks = createRequire(import.meta.url)('mineflayer/lib/plugins/blocks')
+  for (const version of ['1.8.9', '1.12.2', '1.13.2', '1.14.4', '1.16.5', '1.17.1']) {
+    const registry = registryFor(version)
+    const client = new EventEmitter()
+    const bot = Object.assign(new EventEmitter(), { registry, version, _client: client, game: { minY: 0, height: 256, dimension: 'overworld' }, supportFeature: feature => registry.supportFeature(feature) })
+    emptiesSections(client, bot)
+    blocks(bot, { version, hideErrors: true })
+    bot.on('error', e => { throw e })
+    client.emit('login', { dimension: 0, worldName: 'minecraft:overworld' })
+    const Chunk = chunkFor(registry)
+    const stone = registry.blocksByName.stone.defaultState ?? registry.blocksByName.stone.id << 4
+    const stands = y => bot.world.getBlockStateId(new Vec3(3, y, 3)) !== 0
+    // The floor of a village as the window far down shows it, and then as the one from y 0 on does.
+    for (const y of [204, 140]) {
+      const chunk = new Chunk({ minY: 0, worldHeight: 256 })
+      chunk.setBlockStateId(new Vec3(3, y, 3), stone)
+      const bitMap = version === '1.8.9' ? 1 << (y >> 4) : chunk.getMask()
+      client.emit('map_chunk', { x: 0, z: 0, groundUp: true, bitMap, skyLightSent: true, chunkData: chunk.dump(bitMap) })
+      assert.ok(stands(y), `${version}: ${y}`)
+    }
+    assert.ok(!stands(204), `${version}: what the first one had is still there`)
   }
 })

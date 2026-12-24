@@ -9,6 +9,7 @@ import steps.s316_335.entities.{Destroy, Metadata, Mob, ObjectSpawn, Player}
 import steps.s316_335.items.{Click, Cooldown, Creative, Equipment, SetSlot, Trades, Window}
 import steps.s316_335.store.{Store, make}
 import steps.s316_335.world.{Action, Change, Chunk, Event, Join, MapData, Multi, Particles, Respawn, Sound, Tile}
+import wire.{Writer}
 
 /// Register the shared clientbound numeric handlers. 316 changes two
 /// metadata fields and an item, but no block states, particles or sounds.
@@ -49,11 +50,23 @@ pub fn common(lo: i32, hi: i32) -> Table<Store> {
     return t
 }
 
+/// The inventory key's `player_command` in 1.12.
+const OPEN_INVENTORY: i32 = 7
+
+/// `client_command`: up to 1.11.2 a player tells of opening their inventory, for an achievement. A newer game asks for the window
+/// of what they sit on instead, if that has one (`MultiPlayerGameMode.isServerControlledInventory`, 26.4 jar), and this one does so
+/// only for a horse. A nautilus is a squid here and a boat with a chest is a boat, so the server is asked, which knows better.
 struct ClientCommand {}
 impl Handler<Store> for ClientCommand {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let action = try ctx.r.varint()
-        if action == 2 { return }
+        if action == 2 {
+            // The player's ID, which no server reads there, the action and no jump.
+            var w = Writer.new()
+            for n in [0, OPEN_INVENTORY, 0] { w.varint(n) }
+            ctx.to_server("entity_action", w)
+            return
+        }
         if action != 0 and action != 1 { fail "unknown client command {action}" }
         ctx.pass()
     }
