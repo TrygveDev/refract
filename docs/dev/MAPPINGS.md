@@ -311,6 +311,8 @@ hold together decides (`Boxes` in `engine/whole.calx`):
 
 What is in a box goes down without the look of the pack on 1.9.4 to 1.13.2, whose games show no picture of it. With the look, a double chest and an inventory
 of full boxes took 3,979 thousand loop turns on 1.11.2, and without it 2,759, nearly what it takes for a player without the pack.
+Since then nothing of a stack is written anew only to be forgotten, a step that has nothing to change in a box leaves it as it is, a stack's data is passed over in one loop
+(`Reader.pass_tag`), and stand-ins are looked up by halving. It takes 1,396 thousand turns now, and 1,115 on 1.15.2 instead of 1,766.
 
 A chest of 27 boxes with 27 stacks each is in the second row from 1.18 on and in the third below it. The note has one limit. A
 full box that a creative player saved in a hotbar on another day, while many boxes were in sight, comes back with its things but
