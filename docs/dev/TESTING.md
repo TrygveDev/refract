@@ -1192,7 +1192,7 @@ script or service does. Hence the run on Linux, in the [real client workflow](RE
 `--sounds 1.12.2,1.16.5,1.20.4 --fresh none --clients none --fetch none --no-asked` is about [the newer sounds](LEGACY_TEXTURES.md#the-newer-sounds), in about a minute. A player of each version comes to a new server, which fetches the
 recordings from Mojang and makes the pack while they are there, and then they come back: to take it, to say no, to lose it on the way, after the server was stopped and started, and with `newer_sounds` off.
 Each time it looks at which packs they are offered, at the SHA-1 of every recording in them, and at the name by which they are told to play a sound their game lacks. The report says how long the pack took and how many
-calls Calcite dropped. In every other test the newer sounds are off, unless the server is one nobody has set up: each version that joins costs Mojang up to 5 MB.
+calls Calcite dropped. In every other test the newer sounds are off, unless the server is one nobody has set up: each version that joins costs Mojang up to 13 MB.
 
 `--update-from <refract.calcite>` starts a server with an older Refract, waits until that one has made its packs, stops it, puts the new file in its place and starts it again. The bots must get
 their packs, and the report says how many files were kept, made and deleted. A pack that is still right must be kept as it is, none may be missing, and none that nothing uses may be left. It does so a second time with
@@ -1539,7 +1539,7 @@ for the same with the pack on 1.9 to 1.13.2: a dye, a pattern, a flower, a torch
 
 Up to 1.19.2 a sound that goes with a mob is put where the mob is, and what a mob is heard doing by a number of the server's needs the recordings (`engine/voices.calx`). The check gives every client each of the 2,049 sounds with a copper golem
 and fails unless it hears what it does for that sound at a place, with the pack and without. It has fangs snap, a sniffer dig, an armadillo peek and a totem save somebody (`tests/harness/lib/mob-voices.js`). What goes by the clock is
-tested in the engine (`voices`, `voices_test`), since the translator has none, and `tests/harness/scenes/mobs-heard.json` with `pack=sounds` has a copper golem turn its head in Mojang's own game.
+tested in the engine (`voices`, `voices_test`), since the translator has none, and `tests/harness/scenes/mobs-heard.json` with `pack=sounds` has a copper golem turn its head, a warden's heart beat, a phantom flap, a breeze whirl, fangs snap and a totem save the player in Mojang's own game.
 
 A few sounds have changed sides the other way: today's server tells everybody of flint and steel, shears on a hive, armor that is put on and a saddle on a pig, which older games play by themselves, so their player heard each twice. And since
 26.4 the player's own game burps after a meal, which up to 26.3 waits for the server. `engine/played.calx` keeps back the one and adds the other. The check here only compares its numbers with the newest game's lists of sounds, items and food;

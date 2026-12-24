@@ -36,15 +36,15 @@ How much of 26.4.1 they see or hear as itself, once they said yes to the pack:
 | Version | Joins and plays | Blocks | Items | Mobs | Sounds | Use | What works differently |
 |---|:---:|---:|---:|---:|---:|---:|---|
 | 26.4 to 26.4.1 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | Nothing |
-| 26.1 to 26.3 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 98 % | 🟩 99 % | With the pack, some newer blocks turn into the closest older one from 32 blocks away, and nearer where there are very many of them (1.9 to 26.3) |
-| 1.21.9 to 1.21.11 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 93 % | 🟩 97 % | 🟩 98 % | The same, and the player doesn't see their own spear being charged, only that of others (1.21.2 to 1.21.10) |
-| 1.21.2 to 1.21.8 | ✅ | 🟩 98 % | 🟩 100 % | 🟩 92 % | 🟩 95 % | 🟩 97 % | The same |
-| 1.19.4 to 1.21.1 | ✅ | 🟩 97 % | 🟩 100 % | 🟨 87 % | 🟩 93 % | 🟩 97 % | The same, and the game doesn't show a spear being charged (1.9 to 1.21.1) |
-| 1.19 to 1.19.3 | ✅ | 🟩 95 % | 🟩 100 % | 🟨 80 % | 🟩 93 % | 🟩 95 % | The same, and the smithing table opens as a hopper; on a server in online mode nobody sees their chat until the owner sets `enforce-secure-profile=false` (up to 1.19.2) |
-| 1.17 to 1.18.2 | ✅ | 🟩 95 % | 🟩 100 % | 🟧 73 % | 🟨 89 % | 🟩 95 % | The same |
-| 1.14 to 1.16.5 | ✅ | 🟩 91 % | 🟩 100 % | 🟧 66 % | 🟨 82 % | 🟨 89 % | The same, and players see 256 of the world's 384 blocks of height; one click is enough to break candles, amethyst and other small blocks, which are gone when the server is through |
-| 1.13 to 1.13.2 | ✅ | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟨 79 % | 🟨 86 % | The same, and lanterns are among those small blocks; lecterns, looms, stonecutters, grindstones and cartography tables open as other windows |
-| 1.9 to 1.12.2 | ✅ | 🟨 83 % | 🟩 98 % | 🟧 50 % | 🟧 72 % | 🟨 82 % | The same |
+| 26.1 to 26.3 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 99 % | With the pack, some newer blocks turn into the closest older one from 32 blocks away, and nearer where there are very many of them (1.9 to 26.3) |
+| 1.21.9 to 1.21.11 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 93 % | 🟩 99 % | 🟩 98 % | The same, and the player doesn't see their own spear being charged, only that of others (1.21.2 to 1.21.10) |
+| 1.21.2 to 1.21.8 | ✅ | 🟩 98 % | 🟩 100 % | 🟩 92 % | 🟩 98 % | 🟩 97 % | The same |
+| 1.19.4 to 1.21.1 | ✅ | 🟩 97 % | 🟩 100 % | 🟨 87 % | 🟩 98 % | 🟩 97 % | The same, and the game doesn't show a spear being charged (1.9 to 1.21.1) |
+| 1.19 to 1.19.3 | ✅ | 🟩 95 % | 🟩 100 % | 🟨 80 % | 🟩 98 % | 🟩 95 % | The same, and the smithing table opens as a hopper; on a server in online mode nobody sees their chat until the owner sets `enforce-secure-profile=false` (up to 1.19.2) |
+| 1.17 to 1.18.2 | ✅ | 🟩 95 % | 🟩 100 % | 🟧 73 % | 🟩 97 % | 🟩 95 % | The same |
+| 1.14 to 1.16.5 | ✅ | 🟩 91 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 89 % | The same, and players see 256 of the world's 384 blocks of height; one click is enough to break candles, amethyst and other small blocks, which are gone when the server is through |
+| 1.13 to 1.13.2 | ✅ | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 86 % | The same, and lanterns are among those small blocks; lecterns, looms, stonecutters, grindstones and cartography tables open as other windows |
+| 1.9 to 1.12.2 | ✅ | 🟨 83 % | 🟩 98 % | 🟧 50 % | 🟩 95 % | 🟨 82 % | The same |
 | 1.8 to 1.8.9 | ✅ | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟥 22 % | 🟨 80 % | The same, and the pack is off until the player turns it on; there is no off hand and no attack cooldown to see; a mount shows one rider, and elytra can't be steered |
 
 🟩 90 % or more · 🟨 75 % or more · 🟧 50 % or more · 🟥 less, rounded down. A row has the number of its lowest version. **Use** is how many of all blocks, items and windows work just like on 26.4.1.
@@ -147,14 +147,18 @@ A player downloads the sounds once, together with the textures (up to 4 MB), and
 
 | Version | Sounds |
 |---|---:|
-| 1.9 to 1.18.2 | 5 MB |
-| 1.19 to 1.20.2 | 4 to 5 MB |
-| 1.20.3 to 1.21.4 | 3 to 4 MB |
-| 1.21.5 to 26.1.2 | 1 to 3 MB |
-| 26.2 and 26.3 | up to 0.5 MB |
+| 1.9 to 1.12.2 | 12 to 13 MB |
+| 1.13 to 1.15.2 | 10 to 11 MB |
+| 1.16 to 1.18.2 | 9 MB |
+| 1.19 to 1.20.2 | 6 to 7 MB |
+| 1.20.3 to 1.21.4 | 4 to 5 MB |
+| 1.21.5 to 26.1.2 | 1 to 4 MB |
+| 26.2 and 26.3 | less than 1 MB |
+
+With 10 Mbit/s, 13 MB takes ten seconds. Every newer sound is in there but one kind: new music discs play an old one, since they alone would be up to 19 MB more.
 
 The server hands them out itself, and fetches as much from Mojang once for each version that comes by. They stay in `plugins/refract/files/textures/sounds`, a file of
-0.3 to 6.5 MB for each version that has been there, some 130 MB if it was every one. While it runs, Calcite keeps a copy of each beside them. An update of Refract that changes them makes them again.
+0.6 to 17 MB for each version that has been there, some 240 MB if it was every one. While it runs, Calcite keeps a copy of each beside them. An update of Refract that changes them makes them again.
 
 - **Your own steps, and the blocks you dig, break and place yourself,** still sound like the block an older game shows. A game plays these by itself. When somebody else walks, builds or breaks a block, you hear the real sound.
 - **[1.8](#newer-textures-on-18) gets none**: it calls its sounds something else altogether.
@@ -276,7 +280,7 @@ startup. New settings are added to your file by themselves.
 | Key | Default | What it does |
 |---|---|---|
 | `newer_textures` | `true` | Offers players on older versions a resource pack that shows [newer blocks and items](#newer-textures) as themselves. |
-| `newer_sounds` | `true` | Gives them [the newer sounds](#newer-sounds) with that pack, up to 5 MB more for each player, once. Needs `newer_textures`. |
+| `newer_sounds` | `true` | Gives them [the newer sounds](#newer-sounds) with that pack, up to 13 MB more for each player, once. Needs `newer_textures`. |
 | `newer_textures_displays` | `1024` | How many displays at most each player on 1.19.4 to 26.3 gets over newer blocks near them, 0 to 1024. Players on 1.9 to 1.19.3 get half as many armor stands, which are slower to draw. With 0 these blocks look like the closest old ones, and a server with many players on 1.12.2 saves [up to 0.17 ms of each tick for each](#newer-textures). |
 | `newer_mobs` | `32` | How many newer mobs near each player on 1.19.4 to 26.3 are shown [as they really look](#newer-mobs), 0 to 256. The others, and with 0 all of them, are the closest old mob. |
 | `newer_textures_1_8` | `false` | Offers the pack to everyone on 1.8 as they join. **Read [the notice](#newer-textures-on-18) first:** without a certain folder, a player's game crashes when they say yes. |
