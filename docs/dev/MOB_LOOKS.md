@@ -162,10 +162,10 @@ A mob Mojang changes in a later version comes out right by itself, as long as it
 
 | Game | Refract's work in a tick for each player | Of that for the looks | Packets a second for each player |
 |---|---|---|---|
-| 1.19.4 | 0.09 ms | 0.053 ms | 840 instead of 210 |
-| 1.20.1 | 0.09 ms | 0.056 ms | 920 instead of 200 |
-| 1.21.1 | 0.09 ms | 0.059 ms | 970 instead of 190 |
-| 1.21.4 | 0.06 ms | 0.032 ms | 960 instead of 220 |
-| 1.21.8 | 0.05 ms | 0.027 ms | 850 instead of 200 |
+| 1.19.4 | 0.13 ms | 0.083 ms | 1160 instead of 220 |
+| 1.20.1 | 0.12 ms | 0.081 ms | 1110 instead of 180 |
+| 1.21.1 | 0.12 ms | 0.087 ms | 1290 instead of 190 |
+| 1.21.4 | 0.08 ms | 0.046 ms | 1320 instead of 210 |
+| 1.21.8 | 0.07 ms | 0.038 ms | 1160 instead of 210 |
 
 The aim is less than 0.1 ms for the looks. That is why 32 is the most anyone sees unless the owner sets [`newer_mobs`](../../plugin/README.md#settings) higher, and the nearest come first.
