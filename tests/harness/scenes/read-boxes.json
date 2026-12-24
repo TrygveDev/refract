@@ -1,0 +1,20 @@
+{
+  "commands": [
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "time set noon",
+    "kill @e[type=!player]"
+  ],
+  "names": true,
+  "items": [
+    "white_shulker_box[container=[{slot:0,item:{id:\"minecraft:copper_ingot\",count:12}},{slot:3,item:{id:\"minecraft:pale_oak_log\",count:8}},{slot:4,item:{id:\"minecraft:mace\"}},{slot:9,item:{id:\"minecraft:stone\",count:64}},{slot:12,item:{id:\"minecraft:dirt\",count:64}},{slot:20,item:{id:\"minecraft:honeycomb\",count:3}}]]",
+    "red_shulker_box[custom_name={text:\"Tools\",color:\"gold\",italic:false},lore=[{text:\"Shelf two\",color:\"gray\",italic:false}],container=[{slot:0,item:{id:\"minecraft:netherite_pickaxe\",components:{custom_name:{text:\"Old faithful\",color:\"aqua\"},enchantments:{efficiency:5}}}},{slot:1,item:{id:\"minecraft:potion\",components:{potion_contents:\"minecraft:long_swiftness\"}}},{slot:2,item:{id:\"minecraft:splash_potion\",components:{potion_contents:\"minecraft:wind_charged\"}}},{slot:3,item:{id:\"minecraft:written_book\",components:{written_book_content:{title:\"Rules\",author:\"Owner\",pages:[\"Be kind\"]}}}}]]",
+    "shulker_box",
+    "black_shulker_box[container=[{slot:0,item:{id:\"minecraft:diamond\",count:9}}],tooltip_display={hidden_components:[container]}]",
+    "bundle[bundle_contents=[{id:\"minecraft:copper_ingot\",count:12},{id:\"minecraft:pale_oak_log\",count:8}]]",
+    "blue_bundle[bundle_contents=[{id:\"minecraft:arrow\",count:5},{id:\"minecraft:white_wool\",count:2},{id:\"minecraft:oak_planks\",count:3},{id:\"minecraft:torch\",count:4},{id:\"minecraft:amethyst_shard\",count:6},{id:\"minecraft:bread\",count:1},{id:\"minecraft:sulfur\",count:7}]]"
+  ],
+  "steps": [
+    {"expect": "entity {player}"}
+  ]
+}

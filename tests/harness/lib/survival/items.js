@@ -194,6 +194,30 @@ export function brewed (protocol, server) {
   return BREWS.some(([since, which]) => protocol < since && names.some(name => which.test(name)))
 }
 
+// The first protocols whose game looks into a box and into a bundle. Refract writes above the lore of an older one what is in it.
+const LOOKS_INTO = { 'minecraft:container': 315, 'minecraft:bundle_contents': 755 }
+
+/** The numbers that the lines about what is in a server stack have to say, one for each stack in it, or null where the game needs none. */
+export function packed (protocol, server) {
+  const c = server.components
+  const { hide_tooltip: all, hidden_components: parts = [] } = c['minecraft:tooltip_display'] ?? {}
+  const key = Object.keys(LOOKS_INTO).find(k => protocol < LOOKS_INTO[k] && c[k]?.length)
+  if (!key || all || parts.includes(key)) return null
+  return c[key].map(entry => Number((entry.item ?? entry).count ?? 1))
+}
+
+/** Takes the lines about what is in a stack off its lore, up to five and one that counts the others, and says what is wrong with them. */
+function unpacked (counts, lore) {
+  const told = []
+  while (told.length < 5 && /^\d+ x \S/.test(lore[0] ?? '')) told.push(Number.parseInt(lore.shift(), 10))
+  // Read as a translation, the last line keeps its number to itself.
+  const more = /^(?:and (\d+) more|<container\.shulkerBox\.more>)/.exec(lore[0] ?? '')
+  if (more) lore.shift()
+  const others = more ? Number(more[1] ?? counts.length - told.length) : 0
+  const right = told.length >= Math.min(4, counts.length) && told.every((n, i) => n === counts[i]) && told.length + others === counts.length
+  return { lines: told.length + (more ? 1 : 0), problems: right ? [] : [`${counts.length} stacks are in it, ${counts.slice(0, 5)} of the first, and its lines say ${told}${others ? ` and ${others} more` : ''}`] }
+}
+
 export const describe = s => s ? `${s.count} ${s.name}${s.variant ? `:${s.variant}` : ''}${s.customName ?? s.itemName ? ` "${s.customName ?? s.itemName}"` : ''}` : 'nothing'
 
 /**
@@ -223,6 +247,9 @@ export function stackProblems (protocol, server, raw) {
   const brew = brewed(protocol, server)
   const told = brew ? client.lore.splice(0, Math.max(0, client.lore.length - text.lore.length - lines.length)).length : 0
   if (brew && !told) out.push(`nothing says what ${server.name} does, which this version lacks`)
+  const inside = packed(protocol, server)
+  const { lines: listed, problems } = inside ? unpacked(inside, client.lore) : { lines: 0, problems: [] }
+  out.push(...problems)
   const above = client.lore.splice(0, lines.length).map(spoken)
   if ([...above].sort().join('\n') !== [...lines].sort().join('\n')) out.push(`the enchantments this version lacks should be the lines ${JSON.stringify(lines)}, and are ${JSON.stringify(above)}`)
   if (shines && !glints(protocol, raw)) out.push('the server\'s stack is enchanted, and this one has no glint')
@@ -232,6 +259,6 @@ export function stackProblems (protocol, server, raw) {
   if ((text.lore.length || isNative(protocol, server.name)) && text.lore.join('\n') !== client.lore.join('\n')) {
     out.push(`server lore ${JSON.stringify(text.lore)}, client lore ${JSON.stringify(client.lore)}`)
   }
-  if (!out.length && !client.badText.length) out.push(...lookProblems(protocol, server, raw, lines.length, told))
+  if (!out.length && !client.badText.length) out.push(...lookProblems(protocol, server, raw, lines.length, told + listed))
   return out.concat(client.badText)
 }

@@ -202,7 +202,7 @@ pub fn read_stack(s: Store, r: mut Reader, depth: i32, naming: bool = true, writ
     if naming and p.hide & HIDE_ADDITIONAL == 0 {
         var lines = p.within.told(s.client)
         if not lines.is_empty() {
-            if let Tag.List(lore) = p.display.remove(String("Lore")) ?? Tag.End { lines.append(lore) }
+            if let Tag.List(lore) = p.display.remove(String("Lore")) ?? Tag.End { lines.extend(lore) }
             p.display.insert(String("Lore"), Tag.List(lines))
         }
     }

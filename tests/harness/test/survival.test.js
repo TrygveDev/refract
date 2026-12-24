@@ -5,7 +5,7 @@ import minecraftData from 'minecraft-data'
 import { parseSnbt } from '../lib/survival/snbt.js'
 import { ServerView, feedback, serverStack, windowSlots } from '../lib/survival/server.js'
 import { plainText, component, looks, rawKeys } from '../lib/survival/text.js'
-import { clientStack, isEmpty, isNative, itemRegistry, stackProblems } from '../lib/survival/items.js'
+import { clientStack, isEmpty, isNative, itemRegistry, packed, stackProblems } from '../lib/survival/items.js'
 import { blockProblem, compareState, inventoryDiff } from '../lib/survival/compare.js'
 import { KNOWN, judge } from '../lib/survival/known.js'
 import { faultLines, largestPackets, overBudget, pluginConfig, summaries, traceLines } from '../lib/survival/diagnostics.js'
@@ -167,6 +167,21 @@ test('an enchantment the version lacks is a line above the lore, and the glint s
   assert.match(stackProblems(340, boots, shown(['§7Soul Speed II', 'Mine'], []))[0], /no glint/)
   assert.match(stackProblems(340, boots, shown(['§cSoul Speed II', 'Mine'], glint))[0], /of an enchantment is red/)
   assert.match(stackProblems(340, boots, shown(['Mine'], glint))[0], /should be the lines \["Soul Speed II"\]/)
+})
+
+test('what is in a box stands above its lore where the game looks into none', () => {
+  const inside = counts => ({ 'minecraft:container': counts.map((count, slot) => ({ slot, item: { id: 'minecraft:stone', count } })), 'minecraft:lore': ['Mine'] })
+  const shown = lore => legacy(159, 1, 0, { Name: { type: 'string', value: 'Shulker Box' }, Lore: { type: 'list', value: { type: 'string', value: lore } } })
+  const about = (counts, lore) => stackProblems(210, stack('white_shulker_box', 1, inside(counts)), shown(lore)).filter(p => /in it|lore/.test(p))
+  const line = count => `§r§f${count} x Stone`
+  assert.deepEqual(about([3, 4], [line(3), line(4), 'Mine']), [])
+  assert.deepEqual(about([1, 2, 3, 4, 5, 6, 7], [1, 2, 3, 4, 5].map(line).concat('§r§f§oand 2 more...', 'Mine')), [])
+  assert.deepEqual(about([1, 2, 3, 4, 5, 6, 7], [1, 2, 3, 4].map(line).concat('§r§f§oand 3 more...', 'Mine')), [])
+  assert.match(about([3, 4], ['Mine'])[0], /2 stacks are in it/)
+  assert.match(about([3, 4], [line(3), line(5), 'Mine'])[0], /2 stacks are in it/)
+  assert.match(about([1, 2, 3, 4, 5, 6, 7], [1, 2, 3, 4, 5].map(line).concat('Mine'))[0], /7 stacks are in it/)
+  assert.deepEqual(packed(315, stack('white_shulker_box', 1, inside([3]))), null)
+  assert.deepEqual(packed(210, stack('white_shulker_box', 1, { ...inside([3]), 'minecraft:tooltip_display': { hidden_components: ['minecraft:container'] } })), null)
 })
 
 test('names and lore must be in the form the version reads', () => {
