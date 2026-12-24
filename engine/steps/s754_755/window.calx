@@ -1,0 +1,585 @@
+/// Which 256 blocks of a taller world a client of 1.16.5 or older is shown, and what has to be known to move them while it plays
+/// (`docs/dev/WHOLE_HEIGHT.md`). Heights are the server's, in blocks, and `first` is `Store.first`: the client's section that the
+/// dimension's lowest one is.
+module steps.s754_755.window
+
+/// The sections a client of 1.16.5 has.
+const SEEN: i32 = 16
+
+/// How near the player gets to the lower and the upper edge before the window moves, and between which heights it goes back to the one
+/// from y 0, where the client's heights are the server's.
+const LOW: f64 = 40.0
+const HIGH: f64 = 48.0
+const TRUE_FROM: f64 = 56.0
+const TRUE_TO: f64 = 176.0
+
+/// For somebody who works right there, up and down again and again: within ten minutes of a move it goes back only when the player is this near to the edge.
+const LATELY: i64 = 12000
+const LOW_LATELY: f64 = 26.0
+const HIGH_LATELY: f64 = 32.0
+
+/// Nearer than this to an edge the move doesn't wait for a better moment.
+const EDGE: f64 = 24.0
+
+/// The ticks somebody who falls or flies is thought ahead, and the speed that counts as either, in blocks a tick.
+const AHEAD: f64 = 10.0
+const FAST: f64 = 0.6
+
+/// These games draw their clouds at y 128 of their own, so they go along with the window. Who comes down through the air is let through
+/// them before it moves, or they'd come through them again. They draw the dark below the world for who is under y 63 of
+/// their own, though, which is y 127 of the window below. A cloud in the face for a tick is less than a black sky, so this is just inside them, and the
+/// move is asked for as many ticks ahead as it takes, and one more: those the chunks took the last time, and those an answer takes, both of them within reason.
+const IN_CLOUDS: f64 = 129.0
+const CHUNKS_TAKE: i64 = 3
+const MOST_AHEAD: i64 = 15
+
+/// So many moves without going up or down, and somebody in the air flies there rather than being on their way.
+const HOVERS: i32 = 20
+
+/// Slower than this, in blocks a tick, and what the player steers stands. The packet that moves it says where it is, not how much further, so it
+/// goes back by as much as it has done while that packet and the client's last one were on their way.
+const STANDS: f64 = 0.03
+
+/// Stands in `Asked.id` for a `vehicle_move`, which has none.
+pub const STEERED: i32 = OWN_TELEPORTS
+
+/// How many chunks around the player's have to be there before it goes.
+const AROUND: i32 = 2
+
+/// The step's own teleports count down from here. The server's count up from 0, and those of `s767_768` down from -1.
+const OWN_TELEPORTS: i32 = -1000000000
+
+/// Moves after which a dig no longer keeps the window where it is: ten seconds.
+const LONG_DIG: i32 = 200
+
+/// How long it waits for the chunks at most, in ticks.
+const LONGEST: i32 = 100
+
+/// The most teleports it waits on an answer for; an older one is forgotten.
+const MAX_ASKED: usize = 64
+
+/// A client's answer to a teleport is this near to where it was sent, in blocks.
+const NEAR: f64 = 0.01
+
+/// An entity as the server has it.
+pub struct Thing {
+    pub x: f64
+    pub y: f64
+    pub z: f64
+    pub yaw: u8
+    pub pitch: u8
+    pub ground: bool = true
+}
+
+/// An entity that glides for some ticks to where a packet puts it, so that it comes into the world anew instead: a boat, a minecart, or
+/// the mount under the player. What the client got of it, in its own form.
+pub struct Kept {
+    /// Whether `spawn_entity_living` brought it, and what that packet has between the ID and the place, and behind the angles.
+    pub living: bool
+    pub head: List<u8>
+    pub tail: List<u8>
+    /// Its entity data by index, its attributes by name, and what it wears by slot.
+    pub entries: Map<u8, List<u8>> = Map<u8, List<u8>>()
+    pub attributes: LinkedMap<String, List<u8>> = LinkedMap<String, List<u8>>()
+    pub worn: Map<u8, List<u8>> = Map<u8, List<u8>>()
+}
+
+/// A painting: what the packet has between the ID and the block, the block as the server has it, and what comes behind.
+pub struct Painting {
+    pub head: List<u8>
+    pub at: i64
+    pub tail: List<u8>
+}
+
+/// What the player steers: where the client has said that it is, at the server's height.
+pub struct Wheel {
+    pub x: f64
+    pub y: f64
+    pub z: f64
+    pub yaw: f32
+    pub pitch: f32
+}
+
+/// A `position` of the server's, at the server's height.
+pub struct Teleport {
+    pub x: f64
+    pub y: f64
+    pub z: f64
+    pub yaw: f32
+    pub pitch: f32
+    pub flags: i8
+    pub id: i32
+    pub dismounts: bool = false
+}
+
+/// A teleport on its way to the client, and the window it has from then on.
+pub struct Asked {
+    pub id: i32
+    pub first: i32
+    /// Whether the server knows nothing of it.
+    pub ours: bool
+    /// Whether the client was seen to have carried it out before it said so.
+    pub seen: bool = false
+    /// When it was sent.
+    pub at: i64 = 0
+}
+
+/// A block the player digs: where the client has it, and the window it was then in.
+pub struct Dug {
+    pub at: i64
+    pub first: i32
+    pub moves: i32
+}
+
+pub struct Window {
+    /// Whether it moves with the player.
+    pub moves: bool = false
+    /// Whether the player has no place yet since they came into this world.
+    pub fresh: bool = true
+    /// The `first` of what the client sends. It is behind `Store.first` until the client answers.
+    pub told: i32 = 0
+    pub asked: List<Asked> = []
+    /// Whether the client's answer to one of the step's own teleports has begun, whose place the server isn't told.
+    pub answering: bool = false
+    /// Where it is on its way to.
+    pub wanted: i32? = none
+    /// The chunks it still waits for, and for about how many ticks it has.
+    pub lacks: List<i64> = []
+    pub waited: i32 = 0
+    /// The host's clock, and how many ticks the chunks and an answer take.
+    pub clock: i64 = 0
+    takes: i64 = CHUNKS_TAKE
+    way: i64? = none
+    since: i64 = 0
+    /// When it last moved, on that clock, and by how many sections.
+    pub went: (i64, i32)? = none
+    /// The server's own teleport that waits with it.
+    pub teleport: Teleport? = none
+    /// The chunks the client has, and whether each is set aside for the window to come.
+    pub chunks: Map<i64, bool> = Map<i64, bool>()
+    pub things: Map<i32, Thing> = Map<i32, Thing>()
+    pub kept: Map<i32, Kept> = Map<i32, Kept>()
+    pub paintings: Map<i32, Painting> = Map<i32, Painting>()
+    /// The blocks that stand in the data of an entity: the index, the serializer and the block as the server has it.
+    pub places: Map<i32, List<(u8, i32, i64)>> = Map<i32, List<(u8, i32, i64)>>()
+    /// Who rides what.
+    pub riders: Map<i32, List<i32>> = Map<i32, List<i32>>()
+    /// What the player steers, if they do.
+    pub wheel: Wheel? = none
+    /// The height the step's own `vehicle_move` put it at.
+    pub put_at: f64 = 0.0
+    /// Where the player is, and how much higher than a tick before.
+    pub x: f64 = 0.0
+    pub y: f64 = 0.0
+    pub z: f64 = 0.0
+    pub rise: f64 = 0.0
+    /// How far to the side since the tick before.
+    side: f64 = 0.0
+    /// How many moves the player has been at this height for.
+    level: i32 = 0
+    pub dug: Dug? = none
+    /// The sign the player writes on: where the client has it, and the window it was opened in.
+    pub sign: (i64, i32)? = none
+    issued: i32 = OWN_TELEPORTS
+}
+
+pub fn key(x: i32, z: i32) -> i64 { return (i64(x) << 32) | (i64(z) & 0xFFFFFFFF) }
+
+pub fn chunk_of(k: i64) -> (i32, i32) { return (i32.wrap(k >> 32), i32.wrap(k)) }
+
+fn chunk_at(x: f64, z: f64) -> (i32, i32) { return (i32.saturate((x / 16.0).floor()), i32.saturate((z / 16.0).floor())) }
+
+/// The window for a player at `y` in a dimension of `sections` sections from `bottom` on, who has the one of `now`, or none yet, and may
+/// come as near as `low` and `high` to its edges.
+pub fn best(bottom: i32, sections: i32, y: f64, now: i32?, low_edge: f64 = LOW, high_edge: f64 = HIGH) -> i32 {
+    if sections <= SEEN { return 0 }
+    let highest = bottom + sections - SEEN
+    let true_one = bottom <= 0 and highest >= 0
+    if true_one and y >= TRUE_FROM and y < TRUE_TO { return bottom }
+    // On the way down the player comes in below the clouds, and on the way up above them.
+    var part = SEEN / 2
+    if let first = now {
+        let base = bottom - first
+        let low = base == bottom or y >= f64(base * 16) + low_edge
+        let high = base == highest or y < f64((base + SEEN) * 16) - high_edge
+        if low and high { return first }
+        part += if low { 1 } else { -1 }
+    }
+    if true_one and y >= LOW and y < f64(SEEN * 16) - HIGH { return bottom }
+    let middle = i32.saturate((y / 16.0).floor()) - part
+    return bottom - middle.max(bottom).min(highest)
+}
+
+impl Window {
+    /// The player comes into a world, which the client is shown from `first` until they have a place.
+    pub fn enter(mut self, moves: bool, first: i32) {
+        let issued = self.issued
+        self = Window { moves: moves, told: first }
+        self.issued = issued
+    }
+
+    /// How far the player is from the nearer edge of the window of `first` that the world goes on behind.
+    fn room(self, bottom: i32, sections: i32, first: i32) -> f64 {
+        let base = bottom - first
+        var room = 1000000.0
+        if base > bottom { room = self.y - f64(base * 16) }
+        if base + SEEN < bottom + sections { room = room.min(f64((base + SEEN) * 16) - self.y) }
+        return room
+    }
+
+    /// Where it should go now that the player is where they are, if it should.
+    pub fn move_to(self, bottom: i32, sections: i32, first: i32, ground: bool) -> i32? {
+        if not self.moves or self.fresh or self.wanted != none or not self.asked.is_empty() { return none }
+        let ahead = if self.rise.abs() > FAST { self.y + self.rise * AHEAD } else { self.y }
+        let to = best(bottom, sections, ahead, some(first))
+        if to == first { return none }
+        if let (at, by) = self.went {
+            if self.clock - at < LATELY and (to > first) != (by > 0) and best(bottom, sections, ahead, some(first), LOW_LATELY, HIGH_LATELY) == first { return none }
+        }
+        if self.room(bottom, sections, first) <= EDGE { return some(to) }
+        // Who dives as far as the land would only come back.
+        if best(bottom, sections, self.y, some(to)) != to { return none }
+        let digs = if let dug = self.dug { dug.moves < LONG_DIG } else { false }
+        let falls = not ground and to > first
+        if falls and self.y + self.rise * f64.nearest((self.takes + (self.way ?? 0) + 1).min(MOST_AHEAD)) >= f64((bottom - to) * 16) + IN_CLOUDS { return none }
+        let rides = self.wheel != none and self.side.max(self.rise.abs()) > STANDS
+        let waits = digs or rides or self.sign != none or (not ground and self.level < HOVERS)
+        return if waits and self.rise.abs() <= FAST { none } else { some(to) }
+    }
+
+    /// Begins to wait for the chunks around `x` and `z` that the client has as they are now.
+    pub fn want(mut self, first: i32, x: f64, z: f64) {
+        self.wanted = some(first)
+        self.waited = 0
+        self.since = self.clock
+        self.lacks = []
+        let (cx, cz) = chunk_at(x, z)
+        for dx in -AROUND..AROUND + 1 {
+            for dz in -AROUND..AROUND + 1 {
+                let k = key(cx + dx, cz + dz)
+                if self.chunks.get(k) == some(false) { self.lacks.push(k) }
+            }
+        }
+    }
+
+    /// The chunk the player is in.
+    pub fn here(self) -> i64 {
+        let (x, z) = chunk_at(self.x, self.z)
+        return key(x, z)
+    }
+
+    /// Whether it has waited long enough, or for all it needs.
+    pub fn ready(self) -> bool { return self.wanted != none and (self.lacks.is_empty() or self.waited > LONGEST) }
+
+    /// The chunk `k` is there for the window to come.
+    pub fn got(mut self, k: i64) {
+        self.chunks.insert(k, true)
+        self.lacks_not(k)
+    }
+
+    /// The window moves to `first`, `by` sections.
+    pub fn goes(mut self, by: i32) {
+        self.wanted = none
+        self.teleport = none
+        self.lacks.clear()
+        self.takes = self.clock - self.since
+        self.went = some((self.clock, by))
+    }
+
+    /// The window to come is there. Gives the chunks the client still has as they were, which are no longer among those it has.
+    pub fn shown(mut self) -> List<i64> {
+        var old: List<i64> = []
+        var all = Map<i64, bool>()
+        for (k, aside) in self.chunks { if aside { all.insert(k, false) } else { old.push(k) } }
+        self.chunks = all
+        return old
+    }
+
+    /// The client no longer has the chunk `k`.
+    pub fn lost(mut self, k: i64) {
+        _ = self.chunks.remove(k)
+        self.lacks_not(k)
+    }
+
+    fn lacks_not(mut self, k: i64) {
+        if let at = self.lacks.position(|l| l == k) { _ = self.lacks.remove(at) }
+    }
+
+    /// Whether what happens in the chunk of block `x`, `z` has to be told to the one set aside as well.
+    pub fn doubled(self, x: i32, z: i32) -> i32? {
+        let first = self.wanted else return none
+        return if self.chunks.get(key(x >> 4, z >> 4)) == some(true) { some(first) } else { none }
+    }
+
+    /// An ID for a teleport the server knows nothing of.
+    pub fn issue(mut self) -> i32 {
+        self.issued -= 1
+        return self.issued
+    }
+
+    /// A teleport goes to the client.
+    pub fn ask(mut self, one: Asked) {
+        if self.asked.len() >= MAX_ASKED { _ = self.asked.remove(0) }
+        var sent = one
+        sent.at = self.clock
+        self.asked.push(sent)
+    }
+
+    /// The client says that it has carried out teleport `id`. Whether that is one the server knows nothing of.
+    pub fn answered(mut self, id: i32) -> bool {
+        let at = self.asked.position(|a| a.id == id) else { return false }
+        let one = self.asked[at]
+        for _ in 0usize..at + 1 { _ = self.asked.remove(0usize) }
+        if one.ours and not one.seen { self.answering = true }
+        let took = self.clock - one.at
+        // The first ones wait for a game that loads.
+        self.way = some(if let way = self.way { if took < way { took } else { (way * 3 + took) / 4 } } else { took })
+        self.told = one.first
+        return one.ours
+    }
+
+    /// A client that names no teleport as it answers sends a place at its own height `y`. Notes the window it has got to by that, and says
+    /// whether it is the answer to one of the step's own.
+    pub fn arrived(mut self, bottom: i32, y: f64) -> bool {
+        if self.asked.is_empty() or self.asked[0].seen or self.asked[0].first == self.told { return false }
+        let one = self.asked[0]
+        let before = (y - f64((self.told - bottom) * 16) - self.y).abs()
+        let after = (y - f64((one.first - bottom) * 16) - self.y).abs()
+        if not (if one.ours { after < before } else { after < NEAR }) { return false }
+        self.asked[0].seen = true
+        self.told = one.first
+        return one.ours
+    }
+
+    /// Whether what the player steers is on its way to where the step has put it.
+    pub fn steering(self) -> bool { return self.asked.any(|a| a.id == STEERED) }
+
+    /// The client says that what the player steers is at `y`, its own height. Whether that is its answer to the step's own `vehicle_move`.
+    pub fn steered(mut self, bottom: i32, y: f64) -> bool {
+        if self.asked.is_empty() or self.asked[0].id != STEERED { return false }
+        let first = self.asked[0].first
+        if (y - f64((first - bottom) * 16) - self.put_at).abs() > NEAR { return false }
+        self.told = first
+        _ = self.asked.remove(0)
+        return true
+    }
+
+    /// An entity's data has the block `at` at `index` now, or none.
+    pub fn points(mut self, id: i32, index: u8, serializer: i32, at: i64?) {
+        var all = self.places.remove(id) ?? List<(u8, i32, i64)>()
+        if let i = all.position(|p| p.0 == index) { _ = all.remove(i) }
+        if let v = at { all.push((index, serializer, v)) }
+        if not all.is_empty() { self.places.insert(id, all) }
+    }
+
+    /// An entity is gone.
+    pub fn gone(mut self, id: i32) {
+        _ = self.things.remove(id)
+        _ = self.kept.remove(id)
+        _ = self.paintings.remove(id)
+        _ = self.places.remove(id)
+        _ = self.riders.remove(id)
+    }
+
+    /// The server puts the player at `x`, `y` and `z`.
+    pub fn placed(mut self, x: f64, y: f64, z: f64) {
+        self.x = x
+        self.y = y
+        self.z = z
+        self.rise = 0.0
+        self.side = 0.0
+        self.level = 0
+    }
+
+    /// The player is at `x`, `y` and `z`.
+    pub fn moved(mut self, x: f64, y: f64, z: f64) {
+        self.rise = y - self.y
+        self.side = (x - self.x).abs().max((z - self.z).abs())
+        self.level = if self.rise == 0.0 { self.level + 1 } else { 0 }
+        self.x = x
+        self.y = y
+        self.z = z
+        if let dug = mut self.dug { dug.moves += 1 }
+        if self.wanted != none { self.waited += 1 }
+    }
+}
+
+@test
+fn an_overworld_has_three_windows() {
+    // Joining at the sea, in a mine, on a peak, and in the flat world.
+    assert(best(-4, 24, 63.0, none) == -4 and best(-4, 24, 12.0, none) == 0 and best(-4, 24, 250.0, none) == -8 and best(-4, 24, -60.0, none) == 0)
+    // Down into a mine and up again: at 40 it goes, and only from 56 on back.
+    assert(best(-4, 24, 40.0, some(-4)) == -4 and best(-4, 24, 39.9, some(-4)) == 0)
+    assert(best(-4, 24, 55.9, some(0)) == 0 and best(-4, 24, 56.0, some(0)) == -4)
+    // Up a tower and down again.
+    assert(best(-4, 24, 207.0, some(-4)) == -4 and best(-4, 24, 208.0, some(-4)) == -8)
+    assert(best(-4, 24, 176.0, some(-8)) == -8 and best(-4, 24, 175.0, some(-8)) == -4)
+    assert(best(-4, 24, 319.0, some(-8)) == -8 and best(-4, 24, -64.0, some(0)) == 0 and best(-4, 24, 500.0, some(-8)) == -8)
+    // A teleport from any of them to anywhere leads to one of them.
+    for first in [0, -4, -8] {
+        for y in -64..320 {
+            let to = best(-4, 24, f64(y), some(first))
+            assert(to == 0 or to == -4 or to == -8, "{y} from {first}")
+        }
+    }
+    assert(best(-4, 24, 200.0, some(0)) == -4 and best(-4, 24, 50.0, some(-8)) == -4)
+}
+
+@test
+fn a_world_of_256_blocks_never_moves() {
+    for y in [-10.0, 0.0, 100.0, 300.0] { assert(best(0, 16, y, none) == 0 and best(-4, 16, y, some(0)) == 0) }
+}
+
+@test
+fn a_very_tall_world_moves_on_and_on() {
+    // y -2032 to 2031, the most a data pack can ask for.
+    var first = best(-127, 254, -2000.0, none)
+    assert(first == 0)
+    var moved = 0
+    for i in 0..4000 {
+        let y = -2000.0 + f64(i)
+        let next = best(-127, 254, y, some(first))
+        if next != first { moved += 1 }
+        first = next
+        let from = f64((-127 - first) * 16)
+        assert((y >= from + 40.0 or from == -2032.0) and (y < from + 208.0 or from == 1776.0), "{y} from {from}")
+    }
+    assert(moved <= 63, "{moved}")
+}
+
+@test
+fn it_waits_for_a_better_moment_but_not_at_the_edge() {
+    var w = Window { moves: true, fresh: false }
+    w.moved(0.0, 38.0, 0.0)
+    w.moved(0.0, 38.0, 0.0)
+    assert(w.move_to(-4, 24, -4, true) == some(0) and w.move_to(-4, 24, -4, false) == none)
+    w.dug = some(Dug { at: 0, first: -4, moves: 0 })
+    assert(w.move_to(-4, 24, -4, true) == none)
+    w.moved(0.0, 23.0, 0.0)
+    w.moved(0.0, 23.0, 0.0)
+    assert(w.move_to(-4, 24, -4, false) == some(0))
+    // Somebody who falls is asked for where they will be.
+    var f = Window { moves: true, fresh: false }
+    f.moved(0.0, 59.0, 0.0)
+    f.moved(0.0, 55.1, 0.0)
+    assert(f.move_to(-4, 24, -4, false) == some(0))
+    // Not from where they would come back: they may dive as far as the land only.
+    f.moved(0.0, 72.0, 0.0)
+    f.moved(0.0, 68.1, 0.0)
+    assert(f.move_to(-4, 24, -4, false) == none)
+    f.moved(0.0, 55.1, 0.0)
+    f.asked.push(Asked { id: 1, first: 0, ours: false, seen: false })
+    assert(f.move_to(-4, 24, -4, false) == none)
+}
+
+@test
+fn who_works_right_there_keeps_the_window() {
+    // A stair between y 34 and y 60, up and down for five minutes, half a block every third tick.
+    var w = Window { moves: true, fresh: false }
+    var (first, moves, y, up) = (-4, 0, 60.0, false)
+    for tick in 0i64..6000i64 {
+        if tick % 3 == 0 { y += if up { 0.5 } else { -0.5 } }
+        if y <= 34.0 { up = true }
+        if y >= 60.0 { up = false }
+        w.moved(0.0, y, 0.0)
+        w.clock = tick
+        let to = w.move_to(-4, 24, first, true) else continue
+        w.goes(to - first)
+        first = to
+        moves += 1
+    }
+    // Down, and back up to the heights the server has.
+    assert(moves == 2 and first == -4, "{moves}")
+    // Deeper than that it goes with the player all the same.
+    w.moved(0.0, 25.0, 0.0)
+    w.moved(0.0, 25.0, 0.0)
+    assert(w.move_to(-4, 24, -4, true) == some(0))
+}
+
+@test
+fn what_is_steered_stands_first() {
+    var w = Window { moves: true, fresh: false, wheel: some(Wheel { x: 0.0, y: 39.0, z: 0.0, yaw: 0.0, pitch: 0.0 }) }
+    w.moved(0.0, 39.0, 0.0)
+    w.moved(0.3, 39.0, 0.0)
+    assert(w.move_to(-4, 24, -4, true) == none)
+    w.moved(0.3, 39.0, 0.0)
+    assert(w.move_to(-4, 24, -4, true) == some(0))
+    // At the edge there is no time for that, nor in a fall.
+    w.moved(0.6, 24.0, 0.0)
+    w.moved(0.9, 24.0, 0.0)
+    assert(w.move_to(-4, 24, -4, true) == some(0))
+    w.moved(0.9, 38.0, 0.0)
+    w.moved(0.9, 37.0, 0.0)
+    assert(w.move_to(-4, 24, -4, true) == some(0))
+}
+
+@test
+fn who_comes_down_through_the_clouds_does_so_once() {
+    var w = Window { moves: true, fresh: false }
+    // Falling as fast as one can: the window with the clouds at y 128 comes only once the player is as good as through them.
+    w.moved(0.0, 179.0, 0.0)
+    w.moved(0.0, 175.1, 0.0)
+    assert(w.move_to(-4, 24, -8, false) == none and w.move_to(-4, 24, -8, true) == some(-4))
+    w.moved(0.0, 139.0, 0.0)
+    w.moved(0.0, 135.1, 0.0)
+    assert(w.move_to(-4, 24, -8, false) == some(-4))
+    // An answer takes 4 ticks, so it is asked for that much earlier.
+    w.moved(0.0, 156.0, 0.0)
+    w.moved(0.0, 152.1, 0.0)
+    assert(w.move_to(-4, 24, -8, false) == none)
+    w.ask(Asked { id: 1, first: -8, ours: false })
+    w.clock += 4
+    assert(not w.answered(1) and w.move_to(-4, 24, -8, false) == some(-4))
+    // Flying about at y 120 it moves after a second, and gliding down by the edge.
+    w.moved(0.0, 120.0, 0.0)
+    for _ in 0..19 {
+        w.moved(1.0, 120.0, 0.0)
+        assert(w.move_to(-4, 24, -8, false) == none)
+    }
+    w.moved(1.0, 120.0, 0.0)
+    assert(w.move_to(-4, 24, -8, false) == some(-4))
+    w.moved(1.0, 119.7, 0.0)
+    assert(w.move_to(-4, 24, -8, false) == none)
+    w.moved(1.0, 88.0, 0.0)
+    w.moved(1.0, 87.9, 0.0)
+    assert(w.move_to(-4, 24, -8, false) == some(-4))
+    // In a very tall world too: the player comes in below the clouds of the window to come, or above them on the way up.
+    for y in [1000.0, 1007.0, 1015.9] {
+        let base = -127 - best(-127, 254, y, some(-127 - (62 - 1)))
+        assert(y - f64(base * 16) < 130.0, "{y}")
+        let up = -127 - best(-127, 254, y, some(-127 - (62 - 14)))
+        assert(y - f64(up * 16) > 132.0, "{y}")
+    }
+}
+
+@test
+fn the_answer_says_which_window_a_move_is_from() {
+    var w = Window { moves: true, fresh: false, told: -4 }
+    w.moved(0.0, 39.0, 0.0)
+    let id = w.issue()
+    w.asked.push(Asked { id: id, first: 0, ours: true })
+    assert(not w.answered(5) and w.told == -4)
+    assert(w.answered(id) and w.told == 0 and w.answering and w.asked.is_empty())
+    // 1.8 shows it by its height first: its 39 is still the server's, and so is its 103 once it is there.
+    var old = Window { moves: true, fresh: false, told: -4 }
+    old.moved(0.0, 39.0, 0.0)
+    old.asked.push(Asked { id: id, first: 0, ours: true })
+    assert(not old.arrived(-4, 38.5) and old.told == -4)
+    assert(old.arrived(-4, 102.5) and old.told == 0 and not old.arrived(-4, 102.5))
+    assert(old.answered(id) and not old.answering)
+}
+
+@test
+fn it_waits_for_the_chunks_around_that_are_there() {
+    var w = Window { moves: true, fresh: false }
+    for x in -9..9 { for z in 0..9 { w.chunks.insert(key(x, z), false) } }
+    w.want(0, -8.0, 8.0)
+    // Chunk -1, 0: the rows 0 to 2 are there and -2 and -1 aren't.
+    assert(w.lacks.len() == 15 and not w.ready() and w.doubled(-8, 8) == none)
+    w.got(key(-1, 0))
+    assert(w.doubled(-8, 8) == some(0) and w.doubled(8, 8) == none)
+    w.lost(key(0, 0))
+    assert(w.lacks.len() == 13 and chunk_of(key(-3, 5)) == (-3, 5))
+    for k in w.lacks.copy() { w.got(k) }
+    assert(w.ready())
+}

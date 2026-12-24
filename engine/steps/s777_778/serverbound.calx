@@ -10,7 +10,8 @@ import steps.s777_778.hand.{as_sent, item_of}
 import steps.s777_778.obstacles.{Place}
 import steps.s777_778.store.{Store}
 import types.fires.{beside}
-import wire.{Writer}
+import types.height.{MOVED}
+import wire.{MAX_STRING, Writer}
 
 /// Actions as 26.3 numbers them (`steps.player_action_test`): 1 is another side of the block and 2 a dig broken off.
 const START_DESTROY_BLOCK: i32 = 0
@@ -161,6 +162,20 @@ fn put(w: mut Writer, place: Place) {
     w.f64(place.0)
     w.f64(place.1)
     w.f64(place.2)
+}
+
+/// `custom_payload`, unchanged but for the word that the client's world lies elsewhere.
+pub struct Payload {}
+
+impl Handler<Store> for Payload {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        if try ctx.r.string(MAX_STRING) != MOVED {
+            ctx.pass()
+            return
+        }
+        ctx.store.coats.again()
+        try lay(mut ctx)
+    }
 }
 
 /// `teleport_confirm` (vanilla `accept_teleportation`), unchanged: the server has the player where it put them, which the client
