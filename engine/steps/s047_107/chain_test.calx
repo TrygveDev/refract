@@ -813,3 +813,82 @@ fn a_stack_that_changes_in_the_hand_waits_until_the_client_lets_go() ! Error {
         }
     }
 }
+
+// Every packet for the server, likewise.
+fn answers(out: Output) -> String {
+    assert(out.problems.is_empty())
+    return out.to_server.map(|one| "{one.id} {to_hex(out.body(one))}").join(", ")
+}
+
+@test
+fn two_in_a_boat_have_a_seat_each() ! Error {
+    var t = try translator(107)
+    var out = Output.new()
+    let (goes, turns, sits, dies) = (0x25, 0x27, 0x40, 0x30)
+    _ = t.clientbound(0x23, from_hex("0000007b0100020c0764656661756c7400"), mut out)
+    // A boat that looks along z, and a zombie.
+    _ = t.clientbound(0, spawn(1), mut out)
+    _ = t.clientbound(turns, from_hex("01000001"), mut out)
+    _ = t.clientbound(3, mob(5), mut out)
+    _ = t.clientbound(sits, from_hex("01017b"), mut out)
+    assert(all(out) == "27 0000007b0000000100, 27 ffffffff0000000100", all(out))
+    // The zombie gets on. The boat is put on a stand that is where it is, and the player and the zombie on one each, 0.2 blocks ahead of its middle and 0.6 behind
+    // it, 0.3 lower. The player's has no hearts to show.
+    let (boat, player, zombie) = ("8280808008", "fb8080c008", "858080c008")
+    _ = t.clientbound(sits, from_hex("01027b05"), mut out)
+    let still = "{"00".repeat(9usize)}00200a137f"
+    let expected = [
+        "15 {boat}1e000000000000000000000000{still}", "27 000000018000000200",
+        "15 {player}1e00000000fffffff600000006{still}", "32 {player}000000011167656e657269632e6d61784865616c74683ff000000000000000", "27 0000007b8800007b00",
+        "15 {zombie}1e00000000fffffff6ffffffec{still}", "27 000000058800000500",
+    ].join(", ")
+    assert(all(out) == expected, all(out))
+    _ = t.clientbound(sits, from_hex("01027b05"), mut out)
+    assert(all(out) == "", all(out))
+    // They go where it goes, and around its middle as it turns.
+    _ = t.clientbound(goes, from_hex("01 1000 0000 0000 01"), mut out)
+    assert(all(out) == "23 {boat}200000000000, 23 {player}200000000000, 23 {zombie}200000000000, 21 0120000001", all(out))
+    _ = t.clientbound(turns, from_hex("01400001"), mut out)
+    assert(all(out) == "22 01000001, 23 {boat}000000400000, 23 {player}f900fa400000, 23 {zombie}130014400000", all(out))
+    // The player still rows, and hits neither the boat nor who sits in it.
+    _ = t.serverbound(12, from_hex("000000003f80000000"), mut out)
+    assert(answers(out) == "21 000000003f80000000, 17 0101", answers(out))
+    for (id, hit) in [("01", ""), ("05", ""), (boat, ""), (zombie, ""), ("06", "10 0601")] {
+        _ = t.serverbound(2, from_hex("{id}01"), mut out)
+        assert(answers(out) == hit, "{id}: {answers(out)}")
+    }
+    // The player gets off, and the zombie has the boat to itself as one always had. So does the player when the zombie is gone.
+    let away = "24 01000000200000000000000000000000"
+    _ = t.clientbound(sits, from_hex("010105"), mut out)
+    assert(all(out) == "27 000000050000000100, 27 0000007bffffffff00, 27 00000001ffffffff00, 19 03{boat}{player}{zombie}, {away}", all(out))
+    _ = t.clientbound(sits, from_hex("0102057b"), mut out)
+    _ = t.clientbound(dies, from_hex("0105"), mut out)
+    assert(all(out) == "19 0105, 27 0000007b0000000100, 27 ffffffff0000000100, 27 00000001ffffffff00, 19 03{boat}{zombie}{player}, {away}", all(out))
+    // With two in it, it goes with all its stands.
+    _ = t.clientbound(3, mob(5), mut out)
+    _ = t.clientbound(sits, from_hex("01027b05"), mut out)
+    _ = t.clientbound(dies, from_hex("0101"), mut out)
+    assert(all(out) == "19 0101, 19 03{boat}{player}{zombie}", all(out))
+}
+
+@test
+fn the_second_one_on_a_camel_sits_behind_the_first() ! Error {
+    var t = try translator(107)
+    var out = Output.new()
+    let sits = 0x40
+    // A horse, which is what a camel is there, and another one, and two zombies.
+    for id in [1, 2] {
+        var horse = mob(id)
+        horse[17] = 100
+        _ = t.clientbound(3, horse, mut out)
+    }
+    for id in [5, 6] { _ = t.clientbound(3, mob(id), mut out) }
+    _ = t.clientbound(sits, from_hex("01020506"), mut out)
+    // 0.7 blocks behind the middle, 1.2 up. The first one is on the horse itself.
+    assert(all(out) == "15 868080c0081e0000000000000026ffffffe9{"00".repeat(9usize)}00200a137f, 27 000000068800000600, 27 000000050000000100", all(out))
+    // The other horse is told of first, and then the one they left.
+    _ = t.clientbound(sits, from_hex("020106"), mut out)
+    assert(all(out) == "27 00000006ffffffff00, 19 01868080c008, 27 000000060000000200", all(out))
+    _ = t.clientbound(sits, from_hex("010105"), mut out)
+    assert(all(out) == "", all(out))
+}

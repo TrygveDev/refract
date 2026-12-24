@@ -8,13 +8,12 @@ import steps.s047_107.fish
 import steps.s047_107.inventory.{let_go, uses}
 import steps.s047_107.metadata.{convert}
 import steps.s047_107.names.{STANDS, is_full, is_mob, nearer, over, update, update_all}
+import steps.s047_107.seats
+import steps.s047_107.seats.{BOAT, mount}
 import steps.s047_107.store.{Entity, Store, packed}
 import wire.{Reader, Writer, degrees_to_angle, from_hex, to_hex}
 
-// The object ID of a boat, negative as `Entity.kind` has it.
-const BOAT: i32 = -1
-
-// The object ID of a leash knot, likewise.
+// The object ID of a leash knot, negative as `Entity.kind` has it.
 const LEASH_KNOT: i32 = -77
 
 // A shulker's type in 1.9, and 1.8's magma cube, which is a box a block wide at size 2 (`EntitySlime.setSlimeSize`, 1.8.9
@@ -225,36 +224,35 @@ impl Handler<Store> for Destroy {
         var (stands, swimmers, off) = (List<i32>(), List<i32>(), List<i32>())
         let full = is_full(ctx.store)
         for id in removed {
-            if ctx.store.entities.get(id)?.titled == some(true) {
-                stands.push(STANDS + id)
-                ctx.store.titled -= 1
+            if let gone = ctx.store.entities.get(id) {
+                if gone.titled {
+                    stands.push(STANDS + id)
+                    ctx.store.titled -= 1
+                }
+                if gone.swims {
+                    swimmers.push(id)
+                    ctx.store.swimming -= 1
+                }
+                for (stand, _) in seats.stands(ctx.store, id, gone) { stands.push(stand) }
             }
-            if ctx.store.entities.get(id)?.swims == some(true) {
-                swimmers.push(id)
-                ctx.store.swimming -= 1
-            }
+            for rider in seats.aboard(ctx.store, id) { off.push(rider) }
+            _ = ctx.store.riders.remove(id)
+            _ = ctx.store.seats.remove(id)
             _ = ctx.store.entities.remove(id)
             ctx.store.hats.goes(id)
             _ = ctx.store.names.remove(id)
             ctx.store.faint.remove(id)
-            if let rider = ctx.store.riders.remove(id) { off.push(rider) }
         }
-        var detached = List<i32>()
-        for (vehicle, rider) in ctx.store.riders {
-            if removed.contains(rider) { detached.push(vehicle) }
-        }
-        for vehicle in detached {
-            _ = ctx.store.riders.remove(vehicle)
-            off.push(vehicle)
-        }
+        var left = Set<i32>()
+        for id in removed { if let vehicle = seats.vehicle_of(ctx.store, id) { left.insert(vehicle) } }
         ctx.pass()
-        if not stands.is_empty() {
-            var body = Writer.new()
-            body.varint(i32.wrap(stands.len()))
-            for id in stands { body.varint(id) }
-            ctx.to_client("entity_destroy", body)
-        }
+        seats.gone(mut ctx, stands)
         if not swimmers.is_empty() { fish.gone(mut ctx, swimmers) }
+        for vehicle in left {
+            var stay = List<i32>()
+            for rider in seats.aboard(ctx.store, vehicle) { if not removed.contains(rider) { stay.push(rider) } }
+            sit(mut ctx, vehicle, stay)
+        }
         for id in off {
             update(mut ctx, id)
             fish.update(mut ctx, id)
@@ -286,8 +284,16 @@ impl Handler<Store> for Teleport {
     }
 }
 
-// The stand over a mob goes where the mob goes.
+// The stand over a mob goes where the mob goes, and so do those of who rides it.
 fn lead(ctx: mut Ctx<Store>, id: i32, before: Entity, after: Entity) {
+    if after.carries {
+        let (from, to) = (seats.stands(ctx.store, id, before), seats.stands(ctx.store, id, after))
+        for i in 0usize..to.len() {
+            let ((stand, was), (_, now)) = (from[i], to[i])
+            if moved(was, now) == [0, 0, 0] and was.yaw == now.yaw { continue }
+            if near(was, now) { relative(mut ctx, stand, was, now, false) } else { absolute(mut ctx, stand, now, false) }
+        }
+    }
     if after.swims {
         let (from, to) = (fish.stand(before), fish.stand(after))
         if near(from, to) { relative(mut ctx, fish.stand_of(id), from, to, false) } else { absolute(mut ctx, fish.stand_of(id), to, false) }
@@ -359,7 +365,7 @@ fn small_move(store: mut Store, r: mut Reader, w: mut Writer, look: bool) -> See
     let before = store.entities.get(id) else return Seen.Full
     let after = try stepped(before, mut r, look)
     let ground = try r.bool()
-    if tied(before, after) or not near(before, after) or before.titled or before.swims { return Seen.Full }
+    if tied(before, after) or not near(before, after) or before.titled or before.swims or before.carries { return Seen.Full }
     store.entities.insert(id, after)
     w.varint(id)
     for delta in moved(before, after) { w.i8(i8.wrap(delta)) }
@@ -448,7 +454,7 @@ impl Handler<Store> for Look {
         body.u8(pitch)
         ctx.r.copy_rest_to(mut body)
         ctx.forward("entity_look", body)
-        if let (before, after) = turned { if after.swims { lead(mut ctx, id, before, after) } }
+        if let (before, after) = turned { if after.swims or after.carries { lead(mut ctx, id, before, after) } }
     }
 }
 
@@ -461,12 +467,53 @@ impl Handler<Store> for Leash {
     }
 }
 
-fn mount(ctx: mut Ctx<Store>, rider: i32, vehicle: i32) {
-    var body = Writer.new()
-    body.i32(rider)
-    body.i32(vehicle)
-    body.bool(false)
-    ctx.to_client("attach_entity", body)
+// `all` are on `vehicle` for the client from now on, the first one first.
+fn sit(ctx: mut Ctx<Store>, vehicle: i32, all: List<i32>) {
+    let before = seats.aboard(ctx.store, vehicle)
+    let apart = seats.needed(ctx.store, vehicle, all)
+    let boat = ctx.store.entities.get(vehicle)?.kind == some(BOAT)
+    var selected = -1
+    for rider in all {
+        if apart.any(|one| one.rider == rider) { continue }
+        // 1.8 has room for one passenger. Keep the local player mounted.
+        if selected == -1 or rider == ctx.store.player { selected = rider }
+    }
+    let previous = ctx.store.riders.get(vehicle) ?? -1
+    let same = if let had = ctx.store.seats.find(vehicle) { had == apart } else { apart.is_empty() }
+    if selected == previous and same { return }
+    let unused = seats.put(mut ctx, vehicle, apart)
+    if selected != previous {
+        _ = ctx.store.riders.remove(vehicle)
+        if previous != -1 and not apart.any(|one| one.rider == previous) and ctx.store.entities.get(previous) != none { mount(mut ctx, previous, NOBODY) }
+        if selected != -1 {
+            ctx.store.riders.insert(vehicle, selected)
+            mount(mut ctx, selected, vehicle)
+            if selected == ctx.store.player and boat {
+                // The client moves a boat itself once its player gets in, and then heeds no relative move.
+                // It leaves that to the server again when it is told of a rider it doesn't know, whom
+                // it can't seat (`bcy.a(hl)`, `ux.a(boolean)`).
+                mount(mut ctx, NOBODY, vehicle)
+            }
+        }
+    }
+    let after = seats.aboard(ctx.store, vehicle)
+    if not unused.is_empty() {
+        for rider in before { if rider != previous and not after.contains(rider) and ctx.store.entities.get(rider) != none { mount(mut ctx, rider, NOBODY) } }
+        if boat and apart.is_empty() { mount(mut ctx, vehicle, NOBODY) }
+        seats.gone(mut ctx, unused)
+        // The stand may not have been where the boat is yet.
+        if boat and apart.is_empty() { if let it = ctx.store.entities.get(vehicle) { absolute(mut ctx, vehicle, it, false) } }
+    }
+    for id in before {
+        update(mut ctx, id)
+        fish.update(mut ctx, id)
+    }
+    for id in after {
+        update(mut ctx, id)
+        fish.update(mut ctx, id)
+    }
+    update(mut ctx, vehicle)
+    fish.update(mut ctx, vehicle)
 }
 
 struct Passengers {}
@@ -476,35 +523,23 @@ impl Handler<Store> for Passengers {
         let vehicle = try ctx.r.varint()
         let count = try ctx.r.count(65536usize)
         let known = ctx.store.entities.get(vehicle) != none
-        var selected = -1
+        var all = List<i32>()
         for _ in 0usize..count {
             let rider = try ctx.r.varint()
             // The server names the riders of a mount as it comes into view, before the client has
             // them, and once more after each of them. 1.8 forgets a rider it doesn't know.
-            if not known or ctx.store.entities.get(rider) == none { continue }
-            // 1.8 can display one passenger. Keep the local player mounted.
-            if selected == -1 or rider == ctx.store.player { selected = rider }
+            if known and ctx.store.entities.get(rider) != none { all.push(rider) }
         }
-        let previous = ctx.store.riders.get(vehicle) ?? -1
-        if selected == previous { return }
-        if previous != -1 {
-            mount(mut ctx, previous, -1)
-            _ = ctx.store.riders.remove(vehicle)
-        }
-        if selected != -1 {
-            ctx.store.riders.insert(vehicle, selected)
-            mount(mut ctx, selected, vehicle)
-            if selected == ctx.store.player and ctx.store.entities.get(vehicle)?.kind == some(BOAT) {
-                // The client moves a boat itself once its player gets in, and then heeds no relative move.
-                // It leaves that to the server again when it is told of a rider it doesn't know, whom
-                // it can't seat (`bcy.a(hl)`, `ux.a(boolean)`).
-                mount(mut ctx, NOBODY, vehicle)
+        for rider in all {
+            // The server may tell of the thing they got on before it tells of the one they left.
+            if let other = seats.vehicle_of(ctx.store, rider) {
+                if other == vehicle { continue }
+                var stay = List<i32>()
+                for one in seats.aboard(ctx.store, other) { if one != rider { stay.push(one) } }
+                sit(mut ctx, other, stay)
             }
         }
-        for id in [previous, selected, vehicle] {
-            update(mut ctx, id)
-            fish.update(mut ctx, id)
-        }
+        sit(mut ctx, vehicle, all)
     }
 }
 
@@ -512,17 +547,15 @@ struct Vehicle {}
 
 impl Handler<Store> for Vehicle {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        var id = -1
-        for (vehicle, rider) in ctx.store.riders {
-            if rider == ctx.store.player { id = vehicle }
-        }
-        if id == -1 { return }
-        var entity = ctx.store.entities.get(id) ?? Entity { kind: -100 }
+        let id = seats.vehicle_of(ctx.store, ctx.store.player) else return
+        let before = ctx.store.entities.get(id) ?? Entity { kind: -100 }
+        var entity = before
         try position(mut entity, mut ctx.r)
         entity.yaw = degrees_to_angle(try ctx.r.f32())
         entity.pitch = degrees_to_angle(try ctx.r.f32())
         ctx.store.entities.insert(id, entity)
         absolute(mut ctx, id, entity, true)
+        lead(mut ctx, id, before, entity)
         var reply = Writer.new()
         ctx.r.copy_since(0usize, mut reply)
         ctx.to_server("vehicle_move", reply)

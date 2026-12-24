@@ -1,0 +1,175 @@
+/// Two riders on one thing. A 1.8 game has room for one (`Entity.riddenByEntity`, 1.8.9 jar), so the other one stayed where they got on, and the boat or the camel
+/// went without them.
+///
+/// - **In a boat** both sit on an armor stand of their own, which nobody sees and which has no size, where 26.4.1 has them. The boat is on such a stand as well. A
+///   game glides a boat to a new place in 8 ticks and a stand in 3 (`EntityBoat`, `EntityLivingBase.setPositionAndRotation2`), so a boat in full speed would be
+///   nearly three blocks behind those who sit in it. On a stand it goes as they do.
+/// - **On a camel**, which is a horse there, the first one sits on the horse itself, and the other one on a stand behind them.
+///
+/// The hearts a player sees while they ride are those of what they sit on, and a boat has none. A stand with at most one has none to show.
+///
+/// A click of the player's on what they ride, or on who rides with them, goes nowhere, as 26.4.1's game never aims at those (`ProjectileUtil.getEntityHitResult`).
+/// 1.8's own leaves out only what its player sits on.
+module steps.s047_107.seats
+
+import std.math.{PI, cos, sin}
+import step.{Ctx}
+import steps.s047_107.store.{Entity, Seat, Store}
+import wire.{Writer}
+
+/// The object ID of a boat, negative as `Entity.kind` has it, and the mob a camel is.
+pub const BOAT: i32 = -1
+const HORSE: i32 = 100
+const ARMOR_STAND: u8 = 30
+/// 1.8's animals (`EntityAnimal`), which sit a little further ahead.
+const ANIMALS: [i32; 9] = [90, 91, 92, 93, 95, 96, 98, 100, 101]
+
+/// The ID of the stand that carries boat 0, and of the one that rider 0 sits on. No server gives out these, and nothing else in Refract does (`fish`, `names`).
+const CARRIERS: i32 = -2147483647
+const SEATS: i32 = -2013265920
+const LAST: i32 = 0x07000000
+
+/// How far ahead of the middle the first and the second one sit, in blocks (`AbstractBoat` and `Camel.getPassengerAttachmentPoint`, 26.4.1 jar). The first one on a
+/// horse is in its middle.
+const IN_A_BOAT: [f64; 2] = [0.2, -0.6]
+const ON_A_CAMEL: f64 = -0.7
+const ANIMAL: f64 = 0.2
+/// How high 1.8 has whoever sits on them (`EntityBoat.getMountedYOffset`, and three quarters of a horse's 1.6 blocks).
+const BOAT_HIGH: f64 = -0.3
+const HORSE_HIGH: f64 = 1.2
+
+/// Bits of an entity's flags and of an armor stand's own: nobody sees it, it is small, doesn't fall and has no size. 1.8.0 doesn't know the last one.
+const UNSEEN: u8 = 0x20
+const STAND: u8 = 0x01 | 0x02 | 0x10
+
+fn units(blocks: f64) -> i64 { return i64.saturate((blocks * 4096.0 + 0.5).floor()) }
+
+/// Who gets a seat of their own when `riders` are on `vehicle`, and where.
+pub fn needed(store: Store, vehicle: i32, riders: List<i32>) -> List<Seat> {
+    var seats = List<Seat>()
+    let kind = store.entities.get(vehicle)?.kind ?? 0
+    if riders.len() < 2 or (kind != BOAT and kind != HORSE) or vehicle < 0 or vehicle >= LAST { return seats }
+    for (n, rider) in riders.enumerate() {
+        if (kind == HORSE and n == 0) or rider < 0 or rider >= LAST { continue }
+        let animal = if ANIMALS.contains(store.entities.get(rider)?.kind ?? 0) { ANIMAL } else { 0.0 }
+        seats.push(Seat { rider: rider, ahead: animal + if kind == HORSE { ON_A_CAMEL } else { IN_A_BOAT[n.min(1)] } })
+    }
+    return seats
+}
+
+/// Who is on `vehicle` for the client, the first one first.
+pub fn aboard(store: Store, vehicle: i32) -> List<i32> {
+    var all = List<i32>()
+    if let one = store.riders.get(vehicle) { all.push(one) }
+    if let seats = store.seats.find(vehicle) { for one in seats { all.push(one.rider) } }
+    return all
+}
+
+/// What entity `id` rides for the client.
+pub fn vehicle_of(store: Store, id: i32) -> i32? {
+    for (vehicle, rider) in store.riders { if rider == id { return some(vehicle) } }
+    for (vehicle, seats) in store.seats { if seats.any(|one| one.rider == id) { return some(vehicle) } }
+    return none
+}
+
+/// Whether the player rides `id` or together with it.
+pub fn is_aboard(store: Store, id: i32) -> bool {
+    let vehicle = vehicle_of(store, store.player) else return false
+    return id == vehicle or aboard(store, vehicle).contains(id)
+}
+
+/// The entity a click on `id` is meant for: in 1.8.0 a stand has a size.
+pub fn under(id: i32) -> i32 {
+    for first in [CARRIERS, SEATS] { if id >= first and id < first + LAST { return id - first } }
+    return id
+}
+
+// The stand of `seat` on `vehicle`, where it is.
+fn place(vehicle: Entity, seat: Seat) -> Entity {
+    var it = vehicle
+    let angle = f64(vehicle.yaw) / 128.0 * PI
+    it.kind = i32(ARMOR_STAND)
+    it.pitch = 0
+    it.x -= units(seat.ahead * sin(angle))
+    it.y += units(if vehicle.kind == BOAT { BOAT_HIGH } else { HORSE_HIGH })
+    it.z += units(seat.ahead * cos(angle))
+    return it
+}
+
+/// The stands of entity `id` with their IDs, for when it is where `vehicle` says.
+pub fn stands(store: Store, id: i32, vehicle: Entity) -> List<(i32, Entity)> {
+    var all = List<(i32, Entity)>()
+    let seats = store.seats.find(id) else return all
+    if vehicle.kind == BOAT {
+        var it = vehicle
+        it.kind = i32(ARMOR_STAND)
+        all.push((CARRIERS + id, it))
+    }
+    for one in seats { all.push((SEATS + one.rider, place(vehicle, one))) }
+    return all
+}
+
+/// Has `rider` sit on `vehicle` for the client, or get off with -1.
+pub fn mount(ctx: mut Ctx<Store>, rider: i32, vehicle: i32) {
+    var body = Writer.new()
+    body.i32(rider)
+    body.i32(vehicle)
+    body.bool(false)
+    ctx.to_client("attach_entity", body)
+}
+
+/// `seats` are those of `vehicle` from now on. Puts the stands there that are new, with who sits on them. Those that aren't needed any longer are given back: whoever
+/// sat there has to get off before `gone`.
+pub fn put(ctx: mut Ctx<Store>, vehicle: i32, seats: List<Seat>) -> List<i32> {
+    let there = ctx.store.entities.get(vehicle) else return []
+    var old = List<i32>()
+    for (id, _) in stands(ctx.store, vehicle, there) { old.push(id) }
+    if seats.is_empty() { _ = ctx.store.seats.remove(vehicle) } else { ctx.store.seats.insert(vehicle, seats.copy()) }
+    if let it = mut ctx.store.entities.find(vehicle) { it.carries = not seats.is_empty() }
+    for (id, it) in stands(ctx.store, vehicle, there) {
+        if let i = old.position(|one| one == id) {
+            _ = old.swap_remove(i)
+            // Who sat behind somebody who got off moves up.
+            var w = Writer.new()
+            w.varint(id)
+            for at in [it.x, it.y, it.z] { w.i32(i32.wrap(at >> 7)) }
+            for angle in [it.yaw, 0u8, 0u8] { w.u8(angle) }
+            ctx.to_client("entity_teleport", w)
+            continue
+        }
+        stand(mut ctx, id, it)
+        let rider = if id < SEATS { vehicle } else { id - SEATS }
+        if rider == ctx.store.player {
+            var w = Writer.new()
+            w.varint(id)
+            w.i32(1)
+            w.string("generic.maxHealth", 64)
+            w.f64(1.0)
+            w.varint(0)
+            ctx.to_client("update_attributes", w)
+        }
+        mount(mut ctx, rider, id)
+    }
+    return old
+}
+
+fn stand(ctx: mut Ctx<Store>, id: i32, it: Entity) {
+    var w = Writer.new()
+    w.varint(id)
+    w.u8(ARMOR_STAND)
+    for at in [it.x, it.y, it.z] { w.i32(i32.wrap(at >> 7)) }
+    for angle in [it.yaw, 0u8, it.yaw] { w.u8(angle) }
+    for _ in 0..3 { w.i16(0) }
+    // Each entry of its data is its type over 5 bits of its place: the flags, and the stand's own.
+    for byte in [0u8, UNSEEN, 10u8, STAND, 127u8] { w.u8(byte) }
+    ctx.to_client("spawn_entity_living", w)
+}
+
+/// Takes stands away.
+pub fn gone(ctx: mut Ctx<Store>, ids: List<i32>) {
+    if ids.is_empty() { return }
+    var w = Writer.new()
+    w.varint(i32.wrap(ids.len()))
+    for id in ids { w.varint(id) }
+    ctx.to_client("entity_destroy", w)
+}
