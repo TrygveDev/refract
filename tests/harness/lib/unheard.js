@@ -95,9 +95,24 @@ export function turned (text = fs.readFileSync(path.join(repoRoot(), 'engine', '
   return out
 }
 
+/** What is wrong with what `own_hands.calx` says of a bucket with a creature in it: a list of texts. */
+export function pouredOut (text = fs.readFileSync(path.join(repoRoot(), 'engine', 'own_hands.calx'), 'utf8')) {
+  const read = file => JSON.parse(fs.readFileSync(path.join(loadVersion(NEWEST).dataDir, file), 'utf8'))
+  const rows = [...text.matchAll(/^ {4}\((\d+), (\d+), "(item\.bucket\.[a-z_]+)"\),/gm)].map(([, item, number, name]) => ({ item: Number(item), number: number - 1, name }))
+  const out = rows.filter(r => soundsOf(NEWEST)[r.number] !== r.name).map(r => `${r.name} is ${soundsOf(NEWEST).indexOf(r.name)}, not ${r.number}`)
+  const water = read('blocks.json').find(b => b.name === 'water').minStateId
+  if (Number(/^const WATER: i32 = (\d+)$/m.exec(text)?.[1]) !== water) out.push(`water is ${water}`)
+  const kinds = { empty_fish: /^(cod|salmon|pufferfish|tropical_fish)_bucket$/, empty_axolotl: /^axolotl_bucket$/, empty_tadpole: /^tadpole_bucket$/ }
+  for (const [sound, kind] of Object.entries(kinds)) {
+    const [want, got] = [read('items.json').filter(i => kind.test(i.name)).map(i => i.id), rows.filter(r => r.name === `item.bucket.${sound}`).map(r => r.item)]
+    if (want.sort().join() !== got.sort().join()) out.push(`item.bucket.${sound} belongs to ${want.join(', ')}, not ${got.join(', ') || 'nothing'}`)
+  }
+  return out
+}
+
 /** What is wrong for every client: a list of texts. */
 export const unheardFaults = async (xlate, protocols = PROTOCOLS.slice(0, -1)) =>
-  [...numbers(), ...shared(), ...shot(), ...thrown(), ...turned(), ...[...(await eachClient(import.meta.url, 'clientUnheard', xlate, protocols)).values()].flat()]
+  [...numbers(), ...shared(), ...shot(), ...thrown(), ...turned(), ...pouredOut(), ...[...(await eachClient(import.meta.url, 'clientUnheard', xlate, protocols)).values()].flat()]
 
 export async function clientUnheard (xlate, protocol) {
   const ids = packetTable(loadVersion(NEWEST), 'play', 'toClient').byName

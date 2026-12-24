@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { KINDS, load, parse, write } from './lists.mjs'
+import { allAs, OLDEST_SOUNDS, sameAs } from './same.mjs'
 
 test('what is written is read again, holes and all', () => {
   const a = ['air', 'stone', , , 'dirt', 'sand'], b = ['air', 'granite', 'stone', , 'dirt', 'clay', , , 'sand'], c = ['stone', 'sand']
@@ -24,4 +25,15 @@ test('each kind has its newest names', () => {
       if (kind !== 'object_type') assert.equal(new Set(names).size, names.length, `${kind} ${protocol} has a name twice`)
     }
   }
+})
+
+test('1.8 is asked by its own names, and one recording can have several', () => {
+  assert.deepEqual(allAs('entity.cow.hurt', 47), ['mob.cow.hurt'])
+  // By its name on 1.9, whose files were saved under other names since.
+  assert.deepEqual(allAs('entity.wolf.hurt', 47), ['mob.wolf.hurt'])
+  assert.deepEqual(allAs('ui.button.click', 47), ['gui.button.press', 'random.click'])
+  assert.equal(sameAs('block.deepslate.step', 47), null)
+  assert.deepEqual(allAs('block.deepslate.step', 47), [])
+  assert.deepEqual(allAs('entity.cow.hurt', 340), ['entity.cow.hurt'])
+  assert.equal(OLDEST_SOUNDS.size, 246)
 })
