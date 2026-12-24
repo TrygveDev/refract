@@ -7,23 +7,18 @@
     "weather clear"
   ],
   "steps": [
-    { "stand": [24.5, 0, 36.5], "look": [24.5, 0, 24.5] },
+    { "stand": [27.5, 0, 34.5], "look": [27.5, 0, 17.5] },
     { "wait": 4000 },
-    { "command": "setblock 24 -60 24 minecraft:campfire[lit=true]" },
+    { "command": "setblock 36 -60 17 minecraft:candle[lit=true]" },
     { "wait": 2500 },
-    { "shot": "a campfire" },
-    { "wait": 25000 },
-    { "shot": "a campfire after 28 seconds" },
-    { "wait": 50000 },
-    { "shot": "a campfire after 78 seconds" },
-    { "command": "setblock 24 -60 24 minecraft:air" },
+    { "command": "setblock 19 -60 17 minecraft:campfire[lit=true]" },
     { "wait": 2500 },
-    { "command": "setblock 24 -60 24 minecraft:candle[lit=true]" },
-    { "wait": 2500 },
-    { "shot": "a candle" },
-    { "wait": 25000 },
-    { "shot": "a candle after 28 seconds" },
-    { "wait": 50000 },
-    { "shot": "a candle after 78 seconds" }
+    { "shot": "a campfire and a candle" },
+    { "wait": 60000 },
+    { "shot": "a minute after" },
+    { "wait": 60000 },
+    { "shot": "two minutes after" },
+    { "wait": 60000 },
+    { "shot": "three minutes after" }
   ]
 }

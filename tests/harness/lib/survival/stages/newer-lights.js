@@ -2,8 +2,8 @@
 // the server's light around such a block. The bot works out none, so all it has there came from the server.
 import { at, spot } from '../context.js'
 
-/** The last protocol of 1.16.5, and of 1.20.2. */
-const [CANDLES, BULBS] = [754, 764]
+/** The last protocol of 1.13.2, which has light only with its chunks, of 1.16.5, and of 1.20.2. */
+const [WITH_CHUNKS, CANDLES, BULBS] = [404, 754, 764]
 /** From 1.9 on prismarine-chunk reads each eight bytes of light, a row of 16 blocks, from the last to the first: what is at x = 5 it finds at 11. */
 const column = (protocol, x) => protocol > 47 ? x ^ 14 : x
 
@@ -21,15 +21,16 @@ export default {
       const start = Date.now()
       const light = () => [0, 1, 2].map(n => client.bot.world.getBlockLight(client.toClient({ ...lamp, x: column(ctx.protocol, lamp.x + n) })))
       const want = [0, 1, 2].map(n => Math.max(0, own - n))
-      const came = await ctx.until(() => String(light()) === String(want), 4000)
+      const came = await ctx.until(() => String(light()) === String(want), ctx.protocol > WITH_CHUNKS ? 4000 : 8000)
       rows.push({ block, light: light(), ms: Date.now() - start })
       if (!came) ctx.problem(`${block} gives the client ${light().join(', ')} and not ${want.join(', ')}`, ctx.packets(/light|map_chunk|block_change/, start))
     }
     try {
       if (ctx.protocol > CANDLES) await shines('waxed_oxidized_copper_bulb[lit=true]', 4)
       else {
-        await shines('candle[lit=true,candles=1]', 3)
-        await shines('candle[lit=true,candles=4]', 12)
+        // A game before 1.14 makes a candle that it takes for a torch as bright as one again, so it isn't told.
+        if (ctx.protocol > WITH_CHUNKS) for (const [n, own] of [[1, 3], [4, 12]]) await shines(`candle[lit=true,candles=${n}]`, own)
+        else await shines('campfire[lit=true]', 15)
         await server.order(`setblock ${spot(at(3, 3, 3))} minecraft:stone`)
         await shines('cave_vines[berries=true]', 14)
         await shines('cave_vines[berries=false]', 0)

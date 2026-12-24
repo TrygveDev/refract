@@ -10,9 +10,11 @@ import wire.{Position, Writer}
 
 const SERVER: i32 = 779
 
-// In 26.4: a candle that burns, alone and dry, and an exposed copper bulb that shines.
+// In 26.4: a candle that burns, alone and dry, an exposed copper bulb that shines, cave vines with berries, and a lightning rod.
 const CANDLE: i32 = 27283
 const BULB: i32 = 34975
+const BERRIES: i32 = 35723
+const ROD: i32 = 35450
 const STONE: i32 = 1
 
 /// What the host is asked for after a packet.
@@ -88,14 +90,17 @@ fn up_to_1_13_2_the_chunks_come_anew_once_a_second() {
     for client in [47, 110, 340, 404] {
         var t = translator(client)
         t.clock(100)
-        let first = put(mut t, client, 8, 8, CANDLE)
+        let first = put(mut t, client, 8, 8, BERRIES)
         assert(first.lights.is_empty() and first.chunks.len() == 5usize and first.chunks.contains((0, 0)), "{client}: {first.chunks.len()}")
-        for i in 0..8 { assert(put(mut t, client, i, 0, CANDLE).chunks.is_empty(), "{client}") }
+        for i in 0..8 { assert(put(mut t, client, i, 0, BERRIES).chunks.is_empty(), "{client}") }
         assert(second(mut t, client).chunks.is_empty(), "{client}")
         t.clock(121)
         let late = second(mut t, client)
         assert(late.chunks.contains((0, 0)) and late.chunks.contains((0, -1)) and late.lights.is_empty(), "{client}: {late.chunks.len()}")
-        t.clock(141)
+        t.clock(161)
         assert(second(mut t, client).chunks.is_empty(), "{client}")
+        // A rod shines for them whatever they are told.
+        t.clock(500)
+        assert(put(mut t, client, 8, 8, ROD).chunks.is_empty(), "{client}")
     }
 }

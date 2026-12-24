@@ -7,10 +7,14 @@
 /// From 1.14 on that is a packet for some sections. The older games have light only with a chunk, so they get the chunks around it anew (`Ctx.resend_chunk`), at once
 /// for the first and then once a second, however many blocks there were. While it goes on, as with a lamp on a clock, the time between grows to five seconds.
 ///
+/// Up to 1.13.2 that is only for what the client takes for darker than it is (`DARK`), such as a campfire that goes as a slab. A chunk that comes in place of the one it has makes it go
+/// over all the light in there within some minutes (`Chunk.enqueueRelightChecks` in the 1.12.2 jar), and it starts from the air and from what it takes for a lamp. So a torch that should be a candle
+/// is as bright as a torch again, and the campfire's light stays.
+///
 /// The client still takes such a block for what it is shown as. If a lamp next to it goes out, it works out the light of both again, and is off until the next change.
 module steps.s777_778.lights
 
-import gen.lights.{LIGHTS, MARKED}
+import gen.lights.{DARK, LIGHTS, MARKED}
 import wire.{Position}
 
 /// 1.13.2, the last that gets light only with a chunk.
@@ -48,14 +52,15 @@ pub struct Lights {
 /// How many blocks away a client of protocol `client` has another light than the server for the block state `state` (26.4), or 0 if it has the same.
 fn reach_of(client: i32, state: i32) -> i32 {
     if state < 0 or usize.wrap(state >> 6) >= MARKED.len() or (MARKED[usize.wrap(state >> 6)] >> (state & 63)) & 1 == 0 { return 0 }
-    var (low, high) = (0usize, LIGHTS.len())
+    let runs = if client > WITH_CHUNKS { LIGHTS[..] } else { DARK[..] }
+    var (low, high) = (0usize, runs.len())
     while low < high {
         let middle = (low + high) / 2usize
-        if LIGHTS[middle].0 <= state { low = middle + 1usize } else { high = middle }
+        if runs[middle].0 <= state { low = middle + 1usize } else { high = middle }
     }
     if low == 0usize { return 0 }
-    let (first, count, until, reach) = LIGHTS[low - 1usize]
-    return if state < first + count and client <= until { reach } else { 0 }
+    let (first, count, since, until, reach) = runs[low - 1usize]
+    return if state < first + count and client >= since and client <= until { reach } else { 0 }
 }
 
 impl Glow {
@@ -122,9 +127,10 @@ impl Lights {
     }
 }
 
-// Candles (`minecraft:candle`, one, lit and dry) and cave vines without berries in 26.4, and stone.
+// In 26.4: a candle (one, lit and dry), cave vines without berries, a lightning rod, and stone.
 const CANDLE: i32 = 27283
 const PICKED: i32 = 35724
+const ROD: i32 = 35450
 const STONE: i32 = 1
 
 fn spot(x: i32, y: i32, z: i32) -> Position { return Position { x: x, y: y, z: z } }
@@ -136,8 +142,11 @@ fn a_block_whose_light_the_client_knows_is_nothing_to_it() {
     }
     // 1.17 has candles and cave vines.
     for state in [CANDLE, PICKED] {
-        assert(reach_of(754, state) == 13 and reach_of(47, state) == 13 and reach_of(755, state) == 0, "{state}: {reach_of(754, state)}")
+        assert(reach_of(754, state) == 13 and reach_of(477, state) == 13 and reach_of(755, state) == 0, "{state}: {reach_of(754, state)}")
     }
+    // Up to 1.13.2 only what it takes for dark: vines on every version, a candle where the pack has it as a plant, and never a rod, which shines there.
+    assert(reach_of(47, PICKED) == 13 and reach_of(404, PICKED) == 13 and reach_of(47, CANDLE) == 0 and reach_of(107, CANDLE) > 0)
+    assert(reach_of(47, ROD) == 0 and reach_of(404, ROD) == 0 and reach_of(477, ROD) == 13)
     var l = Lights { client: 754 }
     var glow = Glow {}
     l.set(mut glow, spot(0, 0, 0), STONE)
@@ -177,14 +186,14 @@ fn light_comes_as_far_as_the_blocks_reach() {
 fn games_with_light_in_their_chunks_get_those_once_a_second() {
     var l = Lights { client: WITH_CHUNKS }
     var glow = Glow {}
-    l.set(mut glow, spot(8, 70, 8), CANDLE)
+    l.set(mut glow, spot(8, 70, 8), PICKED)
     let (parts, first) = l.shine(glow, 100)
     assert(parts.is_empty() and first.len() == 5usize and first.contains((0, 0)), "{first.len()}")
     // The next wait for each other.
     let (_, soon) = l.shine(glow, 101)
     assert(soon.is_empty())
     var beside = Glow {}
-    l.set(mut beside, spot(24, 70, 8), CANDLE)
+    l.set(mut beside, spot(24, 70, 8), PICKED)
     let (_, still) = l.shine(beside, 119)
     assert(still.is_empty() and l.rest(119).is_empty())
     let all = l.rest(120)
@@ -196,7 +205,7 @@ fn games_with_light_in_their_chunks_get_those_once_a_second() {
 fn a_lamp_on_a_clock_brings_chunks_less_and_less_often() {
     var l = Lights { client: 340 }
     var glow = Glow {}
-    l.set(mut glow, spot(8, 70, 8), CANDLE)
+    l.set(mut glow, spot(8, 70, 8), PICKED)
     var times = List<i64>()
     for now in 100i64..700 {
         let (_, chunks) = l.shine(glow, now)
@@ -214,7 +223,7 @@ fn a_lamp_on_a_clock_brings_chunks_less_and_less_often() {
 fn chunks_that_wait_are_nothing_to_another_world() {
     var l = Lights { client: WITH_CHUNKS }
     var glow = Glow {}
-    l.set(mut glow, spot(8, 70, 8), CANDLE)
+    l.set(mut glow, spot(8, 70, 8), PICKED)
     // Those of another world are nothing to it.
     let (_, again) = l.shine(glow, 200)
     let (_, late) = l.shine(glow, 201)
