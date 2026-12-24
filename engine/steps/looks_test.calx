@@ -707,6 +707,26 @@ fn rig_late(client: i32) -> Rig {
 }
 
 @test
+fn nobody_follows_the_mobs_of_a_client_that_is_never_shown_any_as_they_look() {
+    let golem = MOBS[..].position(|mob| mob.0 == "copper_golem")!
+    for (text, follows) in [("", true), ("newer_textures = false", false), ("newer_mobs = 0", false)] {
+        var rig = Rig.new(772, text, url: "")
+        rig.login()
+        var w = Writer.new()
+        w.varint(5)
+        w.raw([7; 16])
+        w.varint(i32.wrap(golem))
+        for v in [8.5, 64.0, 8.5] { w.f64(v) }
+        w.raw([0; 5])
+        _ = rig.server("spawn_entity", w)
+        w = Writer.new()
+        w.raw([5, 0])
+        // Nothing else looks at this packet, and it is the same in both games.
+        assert((rig.server("entity_head_rotation", w) == ["forwarded"]) != follows, "{text}")
+    }
+}
+
+@test
 fn a_mob_from_before_a_late_pack_looks_like_itself_once_it_is_there() {
     let golem = MOBS[..].position(|mob| mob.0 == "copper_golem")!
     for client in [107, 340, 754, 762, 765, 772] {

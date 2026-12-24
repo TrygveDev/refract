@@ -136,6 +136,8 @@ pub fn joined(ctx: mut Ctx<Store>) {
     ctx.store.look.entered = true
     match ctx.store.look.phase {
         Phase.Off => {
+            // Without this, everything the mobs near the player do is followed for the pack that may come.
+            if not shows_mobs(ctx) { ctx.likenesses([], How.Swap, 0usize) }
             if waits(ctx) {
                 ctx.store.look.phase = Phase.Waiting
                 ctx.store.look.asked = false
@@ -201,6 +203,11 @@ fn invites(ctx: Ctx<Store>) -> bool {
 
 fn chats(ctx: Ctx<Store>) -> bool {
     return ctx.words.client == V1_8 and not ctx.flag(setting_for(V1_8)) and ctx.flag("newer_textures_1_8_message")
+}
+
+// Whether the settings let this client see newer mobs as they look, once it has a pack.
+fn shows_mobs(ctx: Ctx<Store>) -> bool {
+    return ctx.number("newer_mobs") > 0 and (ctx.flag(setting_for(ctx.words.client)) or chats(ctx))
 }
 
 // Whether this client would get a pack, or be told of it, if the host had it already.
