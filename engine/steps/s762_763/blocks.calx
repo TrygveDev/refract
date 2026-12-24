@@ -1,12 +1,19 @@
 /// Block entity data of step s762_763, going down: the signs and the decorated pot, whose data
 /// 1.20 changed. Every other block entity's data is copied as it is.
+///
+/// Here is also the last place that takes a sign's lines apart, so what older games can't read in them is mended here:
+///
+/// - up to 1.15.2 a line in a colour of its own (`#rrggbb`) was black. It gets the nearest that has a name;
+/// - up to 1.13.2 a sign can't be dyed, and its data's `Color` says nothing there. Its lines get a colour themselves.
 module steps.s762_763.blocks
 
 import nbt.tag.{Form, copy, read, write}
+import std.bytes.{find}
 import std.nbt.{Tag}
 import steps.s762_763.names.{SHARDS_762, SHERDS_763}
 import steps.s762_763.store.{DECORATED_POT, HANGING_SIGN, SIGN}
 import types.json_text.{not_alone}
+import types.named_colors.{COLORED, NAMES, in_names}
 import wire.{Passed, Reader, Writer}
 
 /// A sign line with no text, as JSON.
@@ -15,9 +22,33 @@ const EMPTY_LINE: str = "\"\""
 /// What an unpatterned side of a pot holds, and what a sherd 1.19.4 lacks becomes.
 const BRICK: str = "minecraft:brick"
 
+/// The first games that know every colour, and dye on a sign.
+const COLORS_FROM: i32 = 735
+const DYED_FROM: i32 = 477
+
+/// The dyes a sign can have, with the colour of its text by name. Those games paint every text on a sign at two fifths of its brightness, as the newest
+/// game does with text that doesn't glow (`AbstractSignRenderer.DARK_TEXT_COLORS`, 26.4.1 jar), and all their signs are oak. So these are the dark names
+/// of the same hue, for glowing text too: white and yellow can hardly be read there. Brown is as good as black, and has none.
+const DYES: [(str, str); 14] = [
+    ("white", "dark_gray"),
+    ("orange", "gold"),
+    ("magenta", "dark_purple"),
+    ("light_blue", "dark_aqua"),
+    ("yellow", "gold"),
+    ("lime", "dark_green"),
+    ("pink", "light_purple"),
+    ("gray", "dark_gray"),
+    ("light_gray", "dark_gray"),
+    ("cyan", "dark_aqua"),
+    ("purple", "dark_purple"),
+    ("blue", "dark_blue"),
+    ("green", "dark_green"),
+    ("red", "dark_red"),
+]
+
 /// Copies the data of a block entity of type `kind` (a 1.20.1 type ID), converting the signs'
-/// and the decorated pot's.
-pub fn block_entity_nbt(kind: i32, r: mut Reader, w: mut Writer) ! Error {
+/// and the decorated pot's for a game of protocol `client`.
+pub fn block_entity_nbt(kind: i32, client: i32, r: mut Reader, w: mut Writer) ! Error {
     if kind != SIGN and kind != HANGING_SIGN and kind != DECORATED_POT {
         try copy(mut r, mut w, Form.Named, Form.Named)
         return
@@ -25,7 +56,7 @@ pub fn block_entity_nbt(kind: i32, r: mut Reader, w: mut Writer) ! Error {
     if kind != DECORATED_POT {
         let start = r.mark()
         var old = Writer.new()
-        if try copy_old_sign(mut r, mut old) {
+        if try copy_old_sign(client, mut r, mut old) {
             w.append(old)
             return
         }
@@ -33,7 +64,7 @@ pub fn block_entity_nbt(kind: i32, r: mut Reader, w: mut Writer) ! Error {
     }
     let tag = try read(mut r, Form.Named)
     let changed = match tag {
-        some(t) => some(if kind == DECORATED_POT { old_pot(t) } else { old_sign(t) }),
+        some(t) => some(if kind == DECORATED_POT { old_pot(t) } else { old_sign(t, client) }),
         none => none,
     }
     write(mut w, Form.Named, changed)
@@ -44,13 +75,13 @@ pub fn block_entity_nbt(kind: i32, r: mut Reader, w: mut Writer) ! Error {
 /// (`SignBlockEntity.saveAdditional` and `SignText.DIRECT_CODEC`, 1.20.1 jar); 1.19.4 reads the
 /// front's lines as `Text1` to `Text4`, a filtered line that differs as `FilteredText1` to
 /// `FilteredText4`, `Color` and `GlowingText` (`SignBlockEntity.load`, 1.19.4 jar). The back
-/// and the wax have nowhere to go.
-pub fn old_sign(tag: Tag) -> Tag {
+/// and the wax have nowhere to go. The lines are for a game of protocol `client`.
+pub fn old_sign(tag: Tag, client: i32) -> Tag {
     let Tag.Compound(m) = tag else return tag.copy()
     var out = LinkedMap<String, Tag>()
     for (k, v) in m {
         if k == "front_text" {
-            front_lines(v, mut out)
+            front_lines(v, client, mut out)
         } else if k != "back_text" and k != "is_waxed" {
             out.insert(k.copy(), v.copy())
         }
@@ -60,8 +91,9 @@ pub fn old_sign(tag: Tag) -> Tag {
 
 const TEXTS: [str; 4] = ["Text1", "Text2", "Text3", "Text4"]
 
-// `old_sign` without a tree. False, and nothing of it matters, for a sign with a filtered line or without its four.
-fn copy_old_sign(r: mut Reader, w: mut Writer) -> bool ! Error {
+// `old_sign` without a tree. False, and nothing of it matters, for a sign with a filtered line or without its four, and for one of which a
+// colour has to change.
+fn copy_old_sign(client: i32, r: mut Reader, w: mut Writer) -> bool ! Error {
     if not r.next_is("\u{a}\0\0") { return false }
     try r.copy_to(mut w, 3usize)
     loop {
@@ -81,6 +113,11 @@ fn copy_old_sign(r: mut Reader, w: mut Writer) -> bool ! Error {
                 // See `not_alone`.
                 let alone = n > 0 and r.next_is("\"")
                 if n > 32000 { return false }
+                if client < COLORS_FROM {
+                    let line = r.mark()
+                    if find(try r.bytes(usize(n)), COLORED.to_bytes()) != none { return false }
+                    r.seek(line)
+                }
                 w.u16(if alone { n + 9 } else { n })
                 if alone { w.raw("\{\"text\":".to_bytes()) }
                 try r.copy_to(mut w, usize(n))
@@ -90,7 +127,9 @@ fn copy_old_sign(r: mut Reader, w: mut Writer) -> bool ! Error {
             if let (form, at) = color {
                 if form != 8 { return false }
                 r.seek(at)
-                w.java_string(try r.java_string())
+                let dye = try r.java_string()
+                if client < DYED_FROM and dye != "black" { return false }
+                w.java_string(dye)
             } else {
                 w.java_string("black")
             }
@@ -115,22 +154,41 @@ fn copy_old_sign(r: mut Reader, w: mut Writer) -> bool ! Error {
     return true
 }
 
-fn front_lines(text: Tag, out: mut LinkedMap<String, Tag>) {
+fn front_lines(text: Tag, client: i32, out: mut LinkedMap<String, Tag>) {
     let messages = text.get(String("messages"))
     let filtered = text.get(String("filtered_messages"))
+    let dye = text.get(String("color")) ?? Tag.String(String("black"))
+    let glowing = (text.get(String("has_glowing_text")) ?? Tag.Byte(0i8)).as_bool() ?? false
+    let paint = if client < DYED_FROM { paint_of(dye.as_str() ?? String()) } else { "" }
     for i in 0usize..4usize {
         let line = line_of(messages, i)
         if let f = filtered.copy() {
             let shown = line_of(some(f), i)
             if shown != line {
-                out.insert("FilteredText{i + 1usize}", Tag.String(not_alone(shown)))
+                out.insert("FilteredText{i + 1usize}", Tag.String(colored(shown, client, paint)))
             }
         }
-        out.insert("Text{i + 1usize}", Tag.String(not_alone(line)))
+        out.insert("Text{i + 1usize}", Tag.String(colored(line, client, paint)))
     }
-    out.insert(String("Color"), text.get(String("color")) ?? Tag.String(String("black")))
-    let glowing = (text.get(String("has_glowing_text")) ?? Tag.Byte(0i8)).as_bool() ?? false
+    out.insert(String("Color"), dye)
     out.insert(String("GlowingText"), Tag.Byte(if glowing { 1i8 } else { 0i8 }))
+}
+
+// The colour a game that can't dye a sign shows for `dye`, empty for black.
+fn paint_of(dye: String) -> str {
+    for (name, paint) in DYES {
+        if dye == name { return paint }
+    }
+    return ""
+}
+
+// A sign's line in colours that a game of protocol `client` knows, and in the colour `paint`, unless that is empty.
+fn colored(line: String, client: i32, paint: str) -> String {
+    let same = not_alone(line)
+    let named = if client < COLORS_FROM { in_names(same) ?? same } else { same }
+    if paint.is_empty() or line == EMPTY_LINE { return named }
+    // What has a colour of its own in it keeps that.
+    return "\{\"text\":\"\",\"color\":\"{paint}\",\"extra\":[{named}]\}"
 }
 
 fn line_of(lines: Tag?, i: usize) -> String {
@@ -186,7 +244,7 @@ fn a_sign_keeps_its_front() {
     sign.insert(String("front_text"), Tag.Compound(front))
     sign.insert(String("back_text"), Tag.Compound(back))
     sign.insert(String("is_waxed"), Tag.Byte(0i8))
-    let old = old_sign(Tag.Compound(sign))
+    let old = old_sign(Tag.Compound(sign), 762)
     assert(old.get(String("Text1")) == some(Tag.String(String(#"{"text":"a"}"#))))
     assert(old.get(String("Text2")) == some(Tag.String(String(#"{"text":"b"}"#))))
     assert(old.get(String("FilteredText2")) == some(Tag.String(String(#"{"text":"*"}"#))))
@@ -194,6 +252,62 @@ fn a_sign_keeps_its_front() {
     assert(old.get(String("Color")) == some(Tag.String(String("red"))))
     assert(old.get(String("GlowingText")) == some(Tag.Byte(1i8)))
     assert(old.get(String("back_text")) == none and old.get(String("is_waxed")) == none)
+}
+
+// A sign with `lines` on its front, and three more words to say of it.
+fn sign_with(lines: List<str>, dye: str, glowing: bool) -> Tag {
+    var said = List<Tag>()
+    for line in lines { said.push(Tag.String(String(line))) }
+    var front = LinkedMap<String, Tag>()
+    front.insert(String("messages"), Tag.List(said))
+    front.insert(String("color"), Tag.String(String(dye)))
+    front.insert(String("has_glowing_text"), Tag.Byte(if glowing { 1i8 } else { 0i8 }))
+    var sign = LinkedMap<String, Tag>()
+    sign.insert(String("front_text"), Tag.Compound(front))
+    return Tag.Compound(sign)
+}
+
+// Its lines as a game of protocol `client` gets them, `|` between them.
+fn read_by(client: i32, sign: Tag) -> String {
+    var from = Writer.new()
+    write(mut from, Form.Named, some(sign.copy()))
+    var to = Writer.new()
+    var r = Reader.new(from.into_bytes())
+    let err(e) = block_entity_nbt(SIGN, client, mut r, mut to) else {
+        var made = Reader.new(to.into_bytes())
+        let ok(tag) = read(mut made, Form.Named) else return String("no NBT")
+        let old = tag ?? Tag.End
+        // The quick way and the other write the same.
+        assert(old == old_sign(sign, client), "{client}: {old}")
+        return TEXTS.map(|name| (old.get(String(name)) ?? Tag.End).as_str() ?? String("none")).join("|")
+    }
+    return "{e}"
+}
+
+@test
+fn a_sign_has_the_colors_a_game_knows() {
+    let lines: List<str> = [##"{"text":"a","color":"#ff8800"}"##, #""b""#, #"{"text":"c","color":"red"}"#, #""""#]
+    let plain = sign_with(lines, "black", false)
+    let own_ones = ##"{"text":"a","color":"#ff8800"}|{"text":"b"}|{"text":"c","color":"red"}|{"text":""}"##
+    let named = #"{"text":"a","color":"gold"}|{"text":"b"}|{"text":"c","color":"red"}|{"text":""}"#
+    for client in [762, 735] { assert(read_by(client, plain) == own_ones, read_by(client, plain)) }
+    for client in [578, 477, 404, 47] { assert(read_by(client, plain) == named, read_by(client, plain)) }
+}
+
+@test
+fn a_dyed_sign_is_dyed_on_a_game_without_dye_for_signs() {
+    let lines: List<str> = [#""a""#, ##"{"text":"c","color":"#ff8800"}"##, #""""#, #"["d","e"]"#]
+    let cyan = sign_with(lines, "cyan", false)
+    let dyed = #"{"text":"","color":"dark_aqua","extra":[{"text":"a"}]}|{"text":"","color":"dark_aqua","extra":[{"text":"c","color":"gold"}]}|{"text":""}|{"text":"","color":"dark_aqua","extra":[["d","e"]]}"#
+    for client in [404, 47] { assert(read_by(client, cyan) == dyed, read_by(client, cyan)) }
+    assert(read_by(578, cyan) == #"{"text":"a"}|{"text":"c","color":"gold"}|{"text":""}|["d","e"]"#, read_by(578, cyan))
+    // Bright text can't be read there, so a glow makes no difference.
+    let shines = read_by(340, sign_with(lines, "yellow", true))
+    assert(shines.starts_with(#"{"text":"","color":"gold""#), shines)
+    // Brown is as good as black.
+    assert(read_by(340, sign_with(lines, "brown", false)).starts_with(#"{"text":"a"}"#))
+    // Every dye but black is known, and each colour is one of the sixteen.
+    for (name, paint) in DYES { assert(NAMES.contains(paint), "{name}: {paint}") }
 }
 
 @test

@@ -39,6 +39,13 @@ const box = contents => stack('red_shulker_box', 1, [{ type: 'container', data: 
 export const page = p => `Page ${p}. ${DAY.repeat(4)}`.slice(0, 290)
 // A page has 14 lines of 114 pixels: about 290 letters of English, or 170 of Chinese, which are twice the bytes.
 const book = (n, text, letters) => stack('written_book', 1, [{ type: 'written_book_content', data: { rawTitle: `Diary ${n}`, author: 'Refract', generation: 0, pages: many(50, p => ({ content: s(`Day ${p} of ${n}. ${text.repeat(20)}`.slice(0, letters)) })), resolved: true } }])
+// A page as a server's guide has it: a heading and points in colors of their own, and links to click that say more when they are pointed at.
+const guide = p => ({ type: 'list', value: { type: 'compound', value: [
+  { text: s(`Chapter ${p}\n\n`), color: s('#aa0000'), bold: { type: 'byte', value: 1 } },
+  ...many(4, i => ({ text: s(`${i + 1}. `), color: s('#ff8800'), extra: { type: 'list', value: { type: 'compound', value: [{ text: s('Be kind to all you meet\n'), color: s('#333333') }] } } })),
+  { text: s('[to the first page]'), color: s('#0088cc'), click_event: compound({ action: s('change_page'), page: { type: 'int', value: 1 } }), hover_event: compound({ action: s('show_text'), value: compound({ text: s('Back to where it began'), color: s('#66ccff') }) }) }
+] } })
+const guidebook = n => stack('written_book', 1, [{ type: 'written_book_content', data: { rawTitle: `Guide ${n}`, author: 'Refract', generation: 0, pages: many(20, p => ({ content: guide(p + 1) })), resolved: true } }])
 
 /** The largest stacks a player has at hand: `[name, stack]`. */
 export const LARGE = [
@@ -146,6 +153,7 @@ export function largeServer () {
   add('a chest and an inventory of blocks', false, ...filled(chest, chest, i => plain(5000 + i)))
   add('a chest with 27 books of 50 pages', false, ...filled(27, chest, i => book(i, DAY, 290)))
   add('a chest with 27 Chinese books of 50 pages', false, ...filled(27, chest, i => book(i, '今天我们去了山上的矿洞，', 170)))
+  add('a chest with 9 books of 20 pages in colors', false, ...filled(9, chest, guidebook))
   add('an enchanted item in a slot', true, ['set_slot', { windowId: 0, stateId: 1, slot: 21, item: gear(9999) }])
 
   const chunk = { ...ofCapture('map_chunk'), chunkData: hills(), blockEntities: [] }

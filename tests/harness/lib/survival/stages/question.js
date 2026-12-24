@@ -48,7 +48,8 @@ export default {
     const opens = async (...texts) => {
       if (!await ctx.until(() => client.read.length > opened, 3000)) { ctx.problem(`no book opened with ${texts[0]}`); return false }
       const said = pages().map(plainText).join('\n')
-      for (const text of texts) if (!said.includes(text)) ctx.problem(`"${text}" isn't in the book, but ${said || ctx.shownRaw(client.read.at(-1))}`)
+      // Up to 1.15.2 a line ends before a word that doesn't fit, by a newline in place of the space (`steps.s765_766.pages`).
+      for (const text of texts) if (!said.replaceAll('\n', ' ').includes(text)) ctx.problem(`"${text}" isn't in the book, but ${said || ctx.shownRaw(client.read.at(-1))}`)
       await ctx.compare(300)
       return true
     }
