@@ -16,6 +16,7 @@ import step.{MEMORY, NO_MEMORY}
 import steps.all.{step_between}
 import steps.s316_335.store.{make}
 import steps.s777_778.armor.{own_leather}
+import steps.s777_778.numbers.{go_past_numbers, numbers_of}
 import steps.s777_778.packs.{BEING_MADE, MADE_WITHIN, PACK, ready_message}
 import std.nbt.{Tag}
 import std.zlib.{crc32}
@@ -33,6 +34,7 @@ const SERVER: i32 = 779
 const EQUIPPABLE_770: i32 = 28
 // `tooltip_display`, `dyed_color` and `trim` there.
 const TOOLTIP_770: i32 = 15
+const NUMBERS_770: i32 = 13
 const DYE_770: i32 = 35
 const TRIM_770: i32 = 47
 
@@ -1514,7 +1516,7 @@ fn there_and_back(rig: mut Rig, item: i32, patch: str = "0000", slot: i32 = HELD
 }
 
 // A stack as a creative client sends it from 1.21.5 on: each component with its length in front.
-// Refract gives a stack only NBT, how many go in a slot, what it looks like when worn, a dye that isn't told of, and a model's name,
+// Refract gives a stack only NBT, how many go in a slot, what a newer weapon does, what it looks like when worn, a dye that isn't told of, and a model's name,
 // which is longer than NBT has kinds of tags. A test gives it wear and a trim.
 fn with_lengths(stack: List<u8>, client: i32) -> List<u8> ! Error {
     var r = Reader.new(stack.copy())
@@ -1536,6 +1538,9 @@ fn with_lengths(stack: List<u8>, client: i32) -> List<u8> ! Error {
         } else if c == TOOLTIP_770 {
             // Not all of it, and one component.
             for _ in 0..3 { one.varint(try r.varint()) }
+        } else if c == NUMBERS_770 {
+            try go_past_numbers(mut r, client)
+            r.copy_since(at, mut one)
         } else if c == DYE_770 {
             one.i32(try r.i32())
         } else if c == TRIM_770 {
@@ -1633,12 +1638,12 @@ fn every_item_there_and_back(client: i32) ! Error {
         match looks.how {
             How.Swap => {},
             How.Worn => if look.look > 0 {
-                // Unbreakable: 1b, HideFlags: 4 (that it is) and from 1.13 on 64 (that leather is dyed), and none of the sword's attributes.
+                // Unbreakable: 1b, HideFlags: 4 (that it is) and from 1.13 on 64 (that leather is dyed), and its own attributes or none, not the sword's.
                 let dyed = client >= 393 and own_leather(item, client, false) != none
                 let hidden = if dyed { "00000044" } else { "00000004" }
                 for (name, tag, is) in [("Unbreakable", "01000b", "01"), ("HideFlags", "030009", hidden), ("AttributeModifiers", "090012", "")] {
                     let there = sent.contains("{tag}{hex_text(name)}{is}")
-                    assert(there == (name != "AttributeModifiers" or look.carried), "{client}: {name} of {item} in {sent}")
+                    assert(there == (name != "AttributeModifiers" or look.carried or numbers_of(item, client) != none), "{client}: {name} of {item} in {sent}")
                 }
                 assert(client < 393 or sent.contains("{hex_text("Damage")}{to_hex([0, 0, 0, u8.wrap(look.look)])}"), "{client}: {item} is sent as {sent}")
             },

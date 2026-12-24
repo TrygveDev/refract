@@ -1,7 +1,8 @@
 // Through the worlds of a server's own data pack and back. Each has a kind, a height and a biome no game knows. The player is let
 // in at all, although another pack there names something no older game has in every place where it can. An enchantment of the
 // pack is on the item, for a game that gets them from the server, or a line on it. What a creative player moves of the pack's own
-// things comes back to the server as it was. A jukebox plays the pack's song, by its name for a game that only knows discs, and stops it.
+// things comes back to the server as it was. A jukebox plays the pack's song and one of the game's that is newer, by the sound's name for a game that has no disc for them, and stops them.
+// A horn with the pack's melody is heard by who blows it, once.
 import { WORLDS } from '../../data-pack.js'
 import { HOME, at } from '../context.js'
 import { listen } from '../entities.js'
@@ -28,7 +29,7 @@ const OWN = [
 ]
 
 /** The name a packet plays a sound by, if it does: up to 1.19.2 such a sound has a packet of its own. */
-const played = ({ name, data }) => ({ named_sound_effect: () => data.soundName, custom_sound_effect: () => data.soundName, sound_effect: () => data.sound?.data?.soundName ?? data.sound?.soundName ?? data.soundEvent?.resource })[name]?.()
+const played = ({ name, data }) => ({ named_sound_effect: () => data.soundName, custom_sound_effect: () => data.soundName, sound_effect: () => data.sound?.data?.soundName ?? data.sound?.soundName ?? data.soundEvent?.resource, entity_sound_effect: () => data.soundEvent?.resource ?? data.sound?.data?.soundName ?? data.sound?.soundName })[name]?.()
 /** Whether a packet stops the sound `name`. 1.8 can't. */
 const stops = (name) => ({ name: packet, data }) => packet === 'stop_sound' ? JSON.stringify(data).includes(name) : packet === 'custom_payload' && /StopSound/.test(data.channel) && Buffer.from(data.data).includes(name)
 
@@ -37,15 +38,38 @@ async function playJukebox (ctx) {
   const box = at(2, 0, 3)
   const heard = listen(client)
   const got = async (what, right) => { if (!await ctx.until(() => heard.since(from, /./).some(right), 3000)) ctx.problem(what, ctx.packets(/sound|world_event|custom_payload|action_bar|title/)) }
-  let from = Date.now()
+  let from
   try {
-    await server.setBlock(box, 'jukebox')
-    await server.order(`item replace block ${box.x} ${box.y} ${box.z} container.0 with stone[jukebox_playable="my:harvest"]`)
-    if (protocol >= 767) await got("the client isn't told that the jukebox plays the data pack's song", ({ name, data }) => name === 'world_event' && (data.effectId ?? data.event ?? data.type) === 1010)
-    else await got("the client doesn't get the sound of the data pack's song", p => played(p) === 'my:harvest')
-    from = Date.now()
-    await server.setBlock(box, 'air')
-    if (protocol > 47 && protocol < 767) await got("the data pack's song never stops", stops('my:harvest'))
+    // Tears is newer than 1.21.5, so an older game has the sound of another disc for it.
+    for (const [disc, sound] of [['stone[jukebox_playable="my:harvest"]', /^my:harvest$/], ['music_disc_tears', /(music_disc|records?)\.\w+$/]]) {
+      from = Date.now()
+      await server.setBlock(box, 'jukebox')
+      await server.order(`item replace block ${box.x} ${box.y} ${box.z} container.0 with ${disc}`)
+      if (protocol >= 767) await got(`the client isn't told that the jukebox plays ${disc}`, ({ name, data }) => name === 'world_event' && (data.effectId ?? data.event ?? data.type) === 1010)
+      else await got(`the client doesn't get the sound of ${disc}`, p => sound.test(played(p)))
+      const name = heard.since(from, /./).map(played).find(n => sound.test(n))
+      from = Date.now()
+      await server.setBlock(box, 'air')
+      if (protocol > 47 && protocol < 767) await got(`${disc} never stops`, stops(name))
+    }
+  } finally {
+    heard.stop()
+  }
+}
+
+async function blowHorn (ctx) {
+  const { client, protocol } = ctx
+  await ctx.give(36, 'goat_horn[instrument="my:bell"]')
+  await client.select(0)
+  const heard = listen(client)
+  try {
+    const times = () => heard.since(0, /./).filter(p => played(p) === 'my:bell').length
+    await client.useItem()
+    // From 1.20.5 on the game knows the melody and plays it by itself. A second one would come at once.
+    const want = protocol < 766 ? 1 : 0
+    if (want) await ctx.until(() => times(), 3000)
+    await ctx.idle(500)
+    if (times() !== want) ctx.problem(`the player's own horn is heard ${times()} times, not ${want}`, ctx.packets(/sound|cooldown/))
   } finally {
     heard.stop()
   }
@@ -115,8 +139,10 @@ export default {
     await moveInCreative(ctx, OWN)
     await server.order(`clear ${me}`)
     await playJukebox(ctx)
+    await blowHorn(ctx)
+    await server.order(`clear ${me}`)
 
-    // Only one can listen at a time, so not before the jukebox is done.
+    // Only one can listen at a time, so not before the jukebox and the horn are done.
     const mine = new Mirror(client)
     try {
       for (const [world, { feet }] of Object.entries(WORLDS)) await visit(world, feet)
