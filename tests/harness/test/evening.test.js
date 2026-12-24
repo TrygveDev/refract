@@ -265,7 +265,7 @@ test('the time of an evening by the kind of packet, the dearest first', () => {
   ])
 })
 
-test('who had libc copy, and how long a function and all it called took', () => {
+test('who had libc copy or the system read a clock, and how long a function and all it called took', () => {
   const text = `    7f01 __memmove (/usr/lib/x86_64-linux-gnu/libc.so.6)
     5501 bytes_of+0x10 (/calcite)
     5502 send+0x20 (/calcite)
@@ -274,12 +274,23 @@ test('who had libc copy, and how long a function and all it called took', () => 
 
     5505 step+0x1 (/refract/linux-x64.so)
     5502 send+0x24 (/calcite)
+
+    ffff posix_cpu_clock_get ([kernel.kallsyms])
+    7f02 clock_gettime+0x4 (/usr/lib/x86_64-linux-gnu/libc.so.6)
+    5506 begin+0x4 (/calcite)
+    5503 tick+0x1 (/calcite)
+
+    7ffe __vdso_clock_gettime+0x4 ([vdso])
+    5506 begin+0x4 (/calcite)
+    5503 tick+0x1 (/calcite)
 `
   const said = callersIn(text)
-  assert.match(said, /^2 looks/)
-  assert.match(said, /100\.00 % {2}send\n/)
-  assert.match(said, / 50\.00 % {2}tick\n/)
-  assert.match(said, /In libc for:\n 50\.00 % {2}bytes_of < send < tick\n$/)
+  assert.match(said, /^4 looks/)
+  assert.match(said, / 50\.00 % {2}send\n/)
+  assert.match(said, / 75\.00 % {2}tick\n/)
+  assert.match(said, / 25\.00 % {2}__memmove for bytes_of < send < tick\n/)
+  assert.match(said, / 25\.00 % {2}clock_gettime for begin < tick\n/)
+  assert.match(said, / 25\.00 % {2}__vdso_clock_gettime for begin < tick\n/)
 })
 
 test('the functions of the plugin on the server\'s thread, for a closer look', () => {

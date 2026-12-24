@@ -46,22 +46,22 @@ export const pluginsOwn = text => [...text.matchAll(/^\s+[\d.]+%\s+Server thread
 
 /**
  * From what `perf script -F ip,sym,dso` writes, a stack for each time it looked: the share of the time in which each function was running or
- * waited for one it had called, and who had libc copy, clear or allocate, by the three functions that led there.
+ * waited for one it had called, and who had libc or the system copy, clear, allocate or read a clock, by the three functions that led there.
  */
 export function callersIn (text, top = 200) {
-  const [within, copies] = [new Map(), new Map()]
+  const [within, asked] = [new Map(), new Map()]
   const more = (map, key) => map.set(key, (map.get(key) ?? 0) + 1)
   let samples = 0
   for (const sample of text.split('\n\n')) {
-    const frames = [...sample.matchAll(/^\s*[0-9a-f]+ (.+?) \((.+?)\)$/gm)].map(([, name, file]) => ({ name: name.replace(/\+0x[0-9a-f]+$/, ''), libc: /\/libc[.-]/.test(file) }))
+    const frames = [...sample.matchAll(/^\s*[0-9a-f]+ (.+?) \((.+?)\)$/gm)].map(([, name, file]) => ({ name: name.replace(/\+0x[0-9a-f]+$/, ''), libc: /\/libc[.-]/.test(file), system: /\/(libc|ld-linux[^/]*)[.-]|^\[/.test(file) }))
     if (!frames.length) continue
     samples++
     for (const name of new Set(frames.map(f => f.libc ? `libc ${f.name}` : f.name))) more(within, name)
-    const caller = frames.findIndex(f => !f.libc)
-    if (caller > 0) more(copies, frames.slice(caller, caller + 3).map(f => f.name).join(' < '))
+    const caller = frames.findIndex(f => !f.system)
+    if (caller > 0) more(asked, `${frames[caller - 1].name} for ${frames.slice(caller, caller + 3).map(f => f.name).join(' < ')}`)
   }
   const listed = map => [...map].sort((a, b) => b[1] - a[1]).slice(0, top).map(([name, n]) => `${(100 * n / samples).toFixed(2).padStart(6)} %  ${name}`).join('\n')
-  return `${samples} looks at the server's thread\n\nRunning, or waiting for what it called:\n${listed(within)}\n\nIn libc for:\n${listed(copies)}\n`
+  return `${samples} looks at the server's thread\n\nRunning, or waiting for what it called:\n${listed(within)}\n\nIn libc or the system:\n${listed(asked)}\n`
 }
 
 /**
