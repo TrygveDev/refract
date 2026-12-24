@@ -136,3 +136,11 @@ const FIELDS = {
 export function shownText (name, data) {
   return (FIELDS[name] ?? []).filter(f => data[f] != null).map(f => ({ packet: name, field: f, raw: data[f] }))
 }
+
+/** What each clickable word of a text does, by the word. */
+export function clicks (part, found = new Map()) {
+  const event = part?.click_event ?? part?.clickEvent
+  if (event) found.set(plainText(part).trim(), event.command ?? event.value)
+  for (const inside of Array.isArray(part) ? part : [part?.extra, part?.with].flat()) if (inside && typeof inside === 'object') clicks(inside, found)
+  return found
+}

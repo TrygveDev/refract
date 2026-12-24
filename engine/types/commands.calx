@@ -8,10 +8,12 @@
 /// a plugin's command may.
 module types.commands
 
-import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
+import wire.{MAX_STRING, Reader, WireError, Writer, from_hex, to_hex}
 
 const MAX_NODES: usize = 1048576
 const MAX_CHILDREN: usize = 65536
+/// The most signed arguments a command from a client may have (`ArgumentSignatures.MAX_ARGUMENT_COUNT` is 8).
+const MAX_SIGNED: usize = 64
 
 const REDIRECTS: u8 = 0x08
 const SUGGESTS: u8 = 0x10
@@ -201,4 +203,18 @@ fn every_other_node_is_copied() ! Error {
     assert((try hex_tree(sample, nodes.copy())) == nodes.replace(" ", ""))
     let entity = hex_argument("02", "{hex_text(String("minecraft:entity"))} 03")
     assert((try hex_tree(sample, entity.copy())) == entity)
+}
+
+/// Reads what follows a command that comes from a client: how many messages that has seen since the last time
+/// (`LastSeenMessages.Update`), 0 if it doesn't say. A command that ends in Refract has to pass this on: the server counts them, and
+/// ends the connection of a player who saw one it never sent.
+pub fn messages_seen(r: mut Reader) -> i32 ! WireError {
+    if r.left() == 0usize { return 0 }
+    // When, and the salt.
+    try r.skip(16usize)
+    for _ in 0usize..(try r.count(MAX_SIGNED)) {
+        _ = try r.string(MAX_STRING)
+        try r.skip(256usize)
+    }
+    return try r.varint()
 }
