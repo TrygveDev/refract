@@ -206,15 +206,21 @@ impl Coats {
     }
 
     /// The blocks with something else under their models than the stand-in, each with the state that is there, once for every such state.
+    /// Many blocks have the same pattern, so each of those is looked through once.
     pub fn beneath(self) -> List<(i32, i32)> {
         var out: List<(i32, i32)> = []
         if self.unders.is_empty() { return out }
-        for (first, count) in self.runs() {
-            for state in first..first + count {
-                if let lies = self.lies(state) {
-                    if not out.contains((first, lies)) { out.push((first, lies)) }
-                }
+        var places: List<List<i32>> = []
+        for codes in self.codes {
+            var seen: List<i32> = []
+            for code in codes {
+                let place = code >> 2
+                if place > 0 and not seen.contains(place) { seen.push(place) }
             }
+            places.push(seen)
+        }
+        for block in self.blocks {
+            for place in places[block.pattern] { out.push((block.first, self.unders[usize.wrap(place - 1)])) }
         }
         return out
     }
