@@ -8,7 +8,7 @@
 /// stands on one of them keeps its usual stand-in (`textures.search`).
 module textures.theirs
 
-import textures.looks.{Looks, Run, looks_for}
+import textures.looks.{Layer, Looks, MOB_BASE, MODEL_BASE, Run, looks_for}
 import wire.{MAX_STRING, Reader, WireError, Writer}
 
 /// The channel the plugin says on, as a `custom_payload` of the server's, what the server's pack leaves.
@@ -44,12 +44,17 @@ impl Hidden {
             if not self.runs.contains(i32.wrap(i)) { states.push(run) }
         }
         left.coats = left.coats.without(self.items)
+        // A mob's models are looks of an item too: each by its number, and those on an item that wears out all by one.
+        left.mobs.retain(|m| not is_gone(gone, m.layers))
+        for m in mut left.mobs { m.gear.retain(|g| not is_gone(gone, g.layers)) }
         if states.len() < left.states.len() { left.coats = left.coats.over(states) }
         left.states = states
         left.trims = left.trims and not self.trims
         return left
     }
 }
+
+fn is_gone(gone: Set<i32>, layers: List<Layer>) -> bool { return layers.any(|l| gone.contains((if l.item == 0 { l.number } else { MOB_BASE + l.item }) - MODEL_BASE)) }
 
 fn merged(some_ids: List<i32>, more: List<i32>) -> List<i32> {
     var out = some_ids.copy()
@@ -112,5 +117,15 @@ fn what_the_servers_pack_leaves_is_told_and_heard() ! WireError {
         let left = Hidden { items: [whole.items[1].id], runs: [0] }.from(whole.copy())
         assert(left.items.len() + 1 == whole.items.len() and left.items[1].id == whole.items[2].id)
         assert(left.states.len() + 1 == whole.states.len() and left.states[0].first == whole.states[1].first)
+    }
+    // No mob is left of those that show something the client can't get at.
+    for client in [340, 754, 767] {
+        let all = looks_for(client).mobs
+        let (last, first) = (all[all.len() - 1].layers[0], all[0].layers[0])
+        let hidden = if last.item == 0 { last.number } else { MOB_BASE + last.item } - MODEL_BASE
+        let rest = Hidden { items: [hidden] }.from(looks_for(client)).mobs
+        assert(rest.len() < all.len() and rest.all(|m| m.layers.all(|l| if l.item == 0 { l.number != last.number } else { l.item != last.item })), "{client}")
+        assert(first.item == last.item or rest.len() > 0, "{client}")
+        assert(Hidden { items: [3] }.from(looks_for(client)).mobs.len() == all.len(), "{client}")
     }
 }

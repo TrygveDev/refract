@@ -12,6 +12,7 @@ import { fetchJar } from './jar.js'
 import { above, below } from './mappings.js'
 import { ASKS } from './match.js'
 import { FLAT, dressStones, drawnHere, oldStates, partsBeside } from './old.js'
+import { dressPlates } from './plates.js'
 import { partsOf } from './states.js'
 import { beneath, emptied } from './under.js'
 
@@ -122,17 +123,20 @@ export async function make (entry, world, minecraftData) {
     chosen.pairs = pairsOf(chosen, below(protocol), up, empty)
     chosen.free = chosen.free.filter(c => !empty.some(({ looks: [{ carrier }] }) => carrier === c))
   }
-  let laid = coats.length && !wearing ? dressCoats(files, coats) : null
+  // What newer games have a display for, 1.8 has as pictures on the heads of armor stands, and only whole blocks.
+  const plates = protocol < COATS && chosen ? dressPlates(files, chosen.left.filter(one => one.why !== 'same')) : null
+  let laid = plates ?? (coats.length && !wearing ? dressCoats(files, coats) : null)
   let looks = []
   let lacks = 0
   let bases = []
   const down = below(protocol, 'item')
+  let named
   if (protocol >= WORN) {
     const list = dataFile(minecraftData, version, 'items')
     const names = nameOf(list, protocol)
     const missing = wearing ? lackedWorn(protocol) : missingItems(protocol, names)
     lacks = missing.length
-    const named = name => names.get(down[itemId(name)])
+    named = name => names.get(down[itemId(name)])
     if (!wearing) looks = dressItems(files, missing, named, laid?.numbers)
     else {
       const lasts = new Map(list.map(i => [i.name, i.maxDurability ?? 0]))
@@ -150,7 +154,7 @@ export async function make (entry, world, minecraftData) {
   looks.push(...stones.map(({ name, as }) => ({ id: itemId(name), name, as, look: 0, uses: 0 })))
   if (!looks.length && !chosen?.shown.length) return null
   if (protocol < SINCE.sky) files.clearSky()
-  if (coats.length && protocol < GHOSTS) files.clearGhosts()
+  if (laid && protocol < GHOSTS) files.clearGhosts()
   // On 1.8 an item gets no look of its own, only its block's, and up to 1.13.2 only some do. What an older one of
   // these games lacks besides, such as 1.11's iron nugget, stays its stand-in there. All that stack go as the same sword
   // whatever their stand-in is, which on 1.11 is a gold nugget for a copper one.
@@ -169,7 +173,8 @@ export async function make (entry, world, minecraftData) {
     client,
     files: files.files,
     items: looks.sort((a, b) => a.id - b.id),
-    bases: bases.map(({ models, ...base }) => base),
+    // With what the client calls them, because the mobs come behind their other looks (mobs.js).
+    bases: bases.map(base => ({ ...base, named: named(base.name) })),
     lacks,
     // The client's own stones, which go as others to make room and so are in `items` too.
     swaps: stones.length / 2,
@@ -178,7 +183,7 @@ export async function make (entry, world, minecraftData) {
     empty,
     not,
     newest,
-    coats: laid && { all: coats, items: laid.items, unders: laid.unders, patterns: laid.patterns, blocks: laid.blocks, worn: laid.worn, models: laid.models.length },
+    coats: laid && { all: plates?.all ?? coats, ...plates && { carries: plates.carries }, items: laid.items, unders: laid.unders, patterns: laid.patterns, blocks: laid.blocks, worn: laid.worn, models: laid.models.length },
     states: runs(pairs, id => stateOf(id)[0]),
     turns: chosen && protocol < ASKS ? turning({ ...chosen, shown: [...chosen.shown, ...empty] }, pairs, below(protocol)) : []
   }

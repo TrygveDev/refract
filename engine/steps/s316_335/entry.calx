@@ -9,7 +9,7 @@ import steps.s316_335.entities.{Destroy, Metadata, Mob, ObjectSpawn, Player}
 import steps.s316_335.items.{Click, Cooldown, Creative, Equipment, SetSlot, Trades, Window}
 import steps.s316_335.store.{Store, make}
 import steps.s316_335.world.{Action, Change, Chunk, Event, Join, MapData, Multi, Particles, Respawn, Sound, Tile}
-import wire.{Writer}
+import wire.{MAX_STRING, Writer}
 
 /// Register the shared clientbound numeric handlers. 316 changes two
 /// metadata fields and an item, but no block states, particles or sounds.
@@ -18,13 +18,16 @@ pub fn common(lo: i32, hi: i32) -> Table<Store> {
     let cb = Bound.Clientbound
     let play = State.Play
     let down = Dir.Down
-    t.custom<Join>(down, play, cb, "login")
-    t.custom<Respawn>(down, play, cb, "respawn")
+    // The step from 316 looks at these four for more than this (`steps.s315_316.rockets`).
+    if hi != 316 {
+        t.custom<Join>(down, play, cb, "login")
+        t.custom<Respawn>(down, play, cb, "respawn")
+        t.rewrite<Metadata>(down, play, cb, "entity_metadata")
+        t.custom<Destroy>(down, play, cb, "entity_destroy")
+    }
     t.rewrite<ObjectSpawn>(down, play, cb, "spawn_entity")
     t.rewrite<Mob>(down, play, cb, "spawn_entity_living")
     t.rewrite<Player>(down, play, cb, "named_entity_spawn")
-    t.rewrite<Metadata>(down, play, cb, "entity_metadata")
-    t.custom<Destroy>(down, play, cb, "entity_destroy")
     t.rewrite<Equipment>(down, play, cb, "entity_equipment")
     if hi == 335 {
         crafting.register(mut t)
@@ -72,6 +75,23 @@ impl Handler<Store> for ClientCommand {
     }
 }
 
+/// `statistics`: a game with achievements that hears of none of them at its first look at the list or the statistics writes
+/// "Press E to open your inventory" in the corner, until it hears that the player has that achievement
+/// (`NetHandlerPlayClient.handleStatistics` in the 1.8.9 jar). The newer server has no such thing to give, so it stayed for good.
+/// The player has it from the start, which the game says nothing about in the first packet.
+struct Statistics {}
+impl Handler<Store> for Statistics {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.w.count((try ctx.r.count(MAX_STATISTICS)) + 1usize)
+        ctx.w.string("achievement.openInventory", MAX_STRING)
+        ctx.w.varint(1)
+        ctx.r.copy_rest_to(mut ctx.w)
+    }
+}
+
+/// More than any game counts.
+const MAX_STATISTICS: usize = 65536
+
 fn fresh() -> Store { return make(335, 316) }
 
 /// A client without the recipe book or advancements. Opening its inventory
@@ -80,6 +100,7 @@ pub fn step() -> Step {
     var t = common(316, 335)
     t.custom<ClientCommand>(Dir.Down, State.Play, Bound.Serverbound, "client_command")
     t.rewrite<MapData>(Dir.Down, State.Play, Bound.Clientbound, "map")
+    t.rewrite<Statistics>(Dir.Down, State.Play, Bound.Clientbound, "statistics")
     for name in ["unlock_recipes", "advancements", "select_advancement_tab"] {
         t.discard(Dir.Down, State.Play, Bound.Clientbound, name)
     }

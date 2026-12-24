@@ -3,6 +3,7 @@
 module steps.s316_335.store
 
 import mappings.lookup.{IdMap, Registry, load}
+import steps.s315_316.flight.{Flight}
 import types.ids.{Ids}
 import types.window.{ShownAs}
 
@@ -35,6 +36,8 @@ pub struct Store {
     pub tracked: Map<i32, Entity>
     /// A llama's window with a chest, which 1.10 lays out as a donkey's. Only the step to 210 opens it.
     pub mount: ShownAs
+    /// How the player flies, which only the step from 316 keeps (`rockets`).
+    pub flight: Flight
 }
 
 fn set_block(ids: mut Ids, id: i32, block: i32, damage: i32, map_item: bool = true) {
@@ -68,7 +71,7 @@ pub fn make(hi: i32, lo: i32) -> Store {
         ids.maps.value.entities.set(102, 92)
         ids.maps.value.entities.set(30, 30)
     }
-    return Store { ids: ids, objects: load().table(hi, lo, Registry.ObjectType)!, sky: true, enchanting: -1, table: -1, made_by_hand: [], made_at_table: [], tracked: Map<i32, Entity>(), mount: ShownAs.new() }
+    return Store { ids: ids, objects: load().table(hi, lo, Registry.ObjectType)!, sky: true, enchanting: -1, table: -1, made_by_hand: [], made_at_table: [], tracked: Map<i32, Entity>(), mount: ShownAs.new(), flight: Flight {} }
 }
 
 @test
@@ -96,5 +99,5 @@ fn magma_and_polar_bears_are_1_10s_own() ! Error {
     assert((try middle.ids.entity(102)) == 102 and (try older.ids.entity(102)) == 92)
     assert((try newer.ids.state(4030)) == 574)
     assert((try newer.ids.entity(105)) == 65 and (try newer.ids.entity(37)) == 34)
-    assert((try make(316, 315).ids.item(452 * 16)) == 371 * 16)
+    assert((try make(316, 315).ids.item(452 * 16)) == 370 * 16)
 }

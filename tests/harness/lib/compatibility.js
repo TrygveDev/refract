@@ -5,7 +5,7 @@ import { repoRoot } from './paths.js'
 import { RELEASES, PROTOCOLS, gameVersionOf } from './versions.js'
 import { howMuch } from './how-much.js'
 import { blocksPage, everyBlock } from './block-acts-page.js'
-import { bots, familyRows, holds, page, shortTable, whatDiffers, withTable } from './compatibility-page.js'
+import { bots, familyRows, holds, inShort, page, shortTable, whatDiffers, withTable } from './compatibility-page.js'
 import { chart } from './compatibility-chart.js'
 
 const file = name => path.join(repoRoot(), name)
@@ -82,7 +82,7 @@ export function refresh (updates = {}, check = false) {
   const acts = everyBlock()
   const numbers = howMuch(acts)
   const facts = holds(whatDiffers(), acts)
-  const families = familyRows(results, numbers, facts)
+  const families = familyRows(results, numbers, inShort())
   const table = shortTable(families)
   const readmes = ['README.md', 'plugin/README.md'].map(file).map(name => [name, withTable(fs.readFileSync(name, 'utf8').replaceAll('\r\n', '\n'), table)])
   for (const [target, content] of [

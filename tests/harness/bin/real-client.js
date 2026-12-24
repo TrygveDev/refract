@@ -26,6 +26,8 @@ import { fromMiddle, loading, makePlayer, meanOf } from '../lib/real-client/play
 import { SCENARIOS, sceneFrom } from '../lib/real-client/scenarios.js'
 import { calciteServer, freshServer, vanillaServer, worldOf } from '../lib/real-client/server.js'
 import { MOST, NAMES, meeting, shared, together } from '../lib/real-client/several.js'
+import { eachOther } from '../lib/real-client/each-other.js'
+import { pairs } from '../lib/real-client/pairs.js'
 import { FEET } from '../lib/real-client/tour.js'
 import { serversBehindVelocity, velocityPort, visitBoth } from '../lib/real-client/velocity.js'
 import { stopwatch, timesInWords } from '../lib/real-client/times.js'
@@ -46,7 +48,9 @@ scenarios. Linux only. Writes logs, screenshots, report.json and summary.md to -
                         Or restart, alone and with --no-control: the server restarts twice under the player, who
                         stays on. Takes a Calcite that hands on players a plugin translates for
                         Or together, alone: --version is then several, separated by commas, on one server, and
-                        their players leave it and join it again in the same second
+                        their players leave it and join it again in the same second. each-other is the same,
+                        but they sneak, eat, ride, sleep and so on, and take pictures of each other. In pairs two and two
+                        of them fight, trade, write to each other and share a boat
   --no-control          skip the first run, on Mojang's own server of that version without
                         Refract, whose log says which warnings are the client's own
   --plugin <path>       default build/plugin/refract.calcite
@@ -168,7 +172,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     }
     // A game up to 1.19.4 that is told its server at start forgets the yes to a pack, and asks again when another comes in the world.
     // One that joins by its menu keeps it, as a player's does.
-    start({ byMenu: Boolean(pack?.answer === 'own' && pack.comes && toProtocol(version) < 763) })
+    start({ byMenu: Boolean(pack && (pack.answer === 'own' && pack.comes || pack.byMenu) && toProtocol(version) < 763) })
     await client.joinByMenu()
     const picture = (name) => { display.shot(path.join(out, 'shots', name)); report.shots.push(name) }
     let questions = 0
@@ -283,7 +287,8 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     const question = async () => {
       makeFolder()
       const before = gate.packs.length
-      if (late) await server.waitFor(OFFERED_LATE, 90000).catch(() => { throw new Error('the client was not offered the pack in the world') })
+      // It is there some 100 s after the join, and the scene can be at this step 15 s after that.
+      if (late) await server.waitFor(OFFERED_LATE, 180000).catch(() => { throw new Error('the client was not offered the pack in the world') })
       // Who has the server's own by then has said yes already.
       if (own) await loadsFetched(before + 1, 'the client had not loaded the pack a minute after it was offered')
       else await reply()
@@ -542,8 +547,9 @@ run(async () => {
   if (!path.relative(out, downloads).startsWith('..')) throw new Error('--downloads must be outside --out: what is in --out gets uploaded')
   const log = (m) => process.stderr.write(`[real-client ${version}] ${m}\n`)
   const [width, height] = values.size.split('x').map(Number)
-  if (values.scenario.trim() === 'together') return several({ values, versions, out, work, downloads, size: { width, height } })
-  if (versions.length !== 1) throw new Error('several versions at once are for the scenario together')
+  const shares = { together, 'each-other': eachOther, pairs }[values.scenario.trim()]
+  if (shares) return several({ values, versions, out, work, downloads, size: { width, height }, plays: shares })
+  if (versions.length !== 1) throw new Error('several versions at once are for the scenarios together, each-other and pairs')
   // The hidden display has the slot's number, so two games on one machine have one each.
   const { backend: port, slot: number } = portsFor(values.slot)
   if (values.pack && !ANSWERS.includes(values.pack)) throw new Error(`--pack is one of ${ANSWERS.join(', ')}`)
@@ -589,6 +595,7 @@ run(async () => {
       Object.assign(options, allTurnedUp(version))
     }
     if (scene.own && pack) pack.changes = scene.own
+    if (scene.menu && pack) pack.byMenu = true
     return sceneFrom(scene)
   })
   if (pack?.answer === 'plugin') {
@@ -671,7 +678,7 @@ run(async () => {
 })
 
 /** Each of `versions` on one server, with a display, a door and a name of its own. */
-async function several ({ values, versions, out, work, downloads, size }) {
+async function several ({ values, versions, out, work, downloads, size, plays }) {
   if (versions.length < 2 || versions.length > MOST) throw new Error(`together is for 2 to ${MOST} versions`)
   if (values.pack || values.budget) throw new Error('together takes no --pack and no --budget')
   const say = (who) => (m) => process.stderr.write(`[real-client ${who}] ${m}\n`)
@@ -711,7 +718,7 @@ async function several ({ values, versions, out, work, downloads, size }) {
         turn,
         // They all draw on the same processor.
         options: { maxFps: 10 },
-        scenarios: [together({ names, meet })],
+        scenarios: [plays({ names, meet })],
         startServer: () => server,
         log: say(`${version} ${names[i]}`)
       }).finally(meet.leave)

@@ -1,0 +1,89 @@
+/// How 1.8 is shown a fish: as its item, held by an armor stand (`fish`).
+module steps.s047_107.fish
+
+import fish.{ARMOR_STAND, BURNS, LAST, MOST, RAW_FISH, STANDS, UNSEEN, on_1_8}
+import step.{Ctx}
+import steps.s047_107.names.{is_seated}
+import steps.s047_107.store.{Entity, Store}
+import wire.{Writer}
+
+/// Where the data of a silverfish or a squid says which fish it is. `s340_393` writes that, for 1.8 only, and 1.10 has every place one further up.
+pub const WHICH: u8 = 199
+
+/// Bits of an armor stand's own: it doesn't fall and has no size.
+const STAND: u8 = 0x02 | 0x10
+
+/// The stand of fish `mob`, where it is.
+pub fn stand(mob: Entity) -> Entity {
+    let away = on_1_8().away(mob.fish - 1, mob.yaw)
+    var it = mob
+    it.kind = i32(ARMOR_STAND)
+    it.x += away[0]
+    it.y += away[1]
+    it.z += away[2]
+    it.pitch = 0
+    return it
+}
+
+/// The ID of the stand of entity `id`.
+pub fn stand_of(id: i32) -> i32 { return STANDS + id }
+
+/// Puts the stand of entity `id` where it is or takes it away, as its data and what it rides say now.
+pub fn update(ctx: mut Ctx<Store>, id: i32) {
+    let mob = ctx.store.entities.get(id) else return
+    if mob.fish == 0 or id < 0 or id >= LAST { return }
+    let shows = mob.flags & UNSEEN == 0 and not is_seated(ctx.store, id) and not ctx.store.solid and (mob.swims or ctx.store.swimming < MOST)
+    if shows == mob.swims { return }
+    if let there = mut ctx.store.entities.find(id) { there.swims = shows }
+    ctx.store.swimming += if shows { 1 } else { -1 }
+    if shows { place(mut ctx, id, mob) } else { gone(mut ctx, [id]) }
+    var body = Writer.new()
+    body.varint(id)
+    body.u8(0)
+    body.u8(if shows { mob.flags | UNSEEN } else { mob.flags })
+    body.u8(127)
+    ctx.to_client("entity_metadata", body)
+}
+
+fn place(ctx: mut Ctx<Store>, id: i32, mob: Entity) {
+    let it = stand(mob)
+    var body = Writer.new()
+    body.varint(STANDS + id)
+    body.u8(ARMOR_STAND)
+    for at in [it.x, it.y, it.z] { body.i32(i32.wrap(at >> 7)) }
+    for angle in [it.yaw, 0u8, it.yaw] { body.u8(angle) }
+    for _ in 0..3 { body.i16(0) }
+    // Each entry is its type over 5 bits of its place: the flags, the stand's own, and the right arm.
+    body.u8(0)
+    body.u8(BURNS | UNSEEN)
+    body.u8(10)
+    body.u8(STAND)
+    body.u8(0xEE)
+    for angle in on_1_8().arm { body.f32(angle) }
+    body.u8(127)
+    ctx.to_client("spawn_entity_living", body)
+    var held = Writer.new()
+    held.varint(STANDS + id)
+    held.i16(0)
+    held.i16(RAW_FISH)
+    held.u8(1)
+    held.i16(i16(mob.fish) - 1)
+    held.u8(0)
+    ctx.to_client("entity_equipment", held)
+}
+
+/// Takes the stands of these entities away.
+pub fn gone(ctx: mut Ctx<Store>, ids: List<i32>) {
+    var body = Writer.new()
+    body.varint(i32.wrap(ids.len()))
+    for id in ids { body.varint(STANDS + id) }
+    ctx.to_client("entity_destroy", body)
+}
+
+/// The player clicked on a stand, which only 1.8.0 can, whose stands all have a size. It gets no more of them, since they would be in the way of all it does.
+pub fn clicked(ctx: mut Ctx<Store>) {
+    ctx.store.solid = true
+    var ids = List<i32>()
+    for (id, mob) in ctx.store.entities { if mob.swims { ids.push(id) } }
+    for id in ids { update(mut ctx, id) }
+}

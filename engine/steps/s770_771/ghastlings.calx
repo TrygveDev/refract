@@ -6,6 +6,8 @@
 /// - From 1.20.5 on an entity has an attribute for its size, `scale`. A ghastling's is multiplied.
 /// - Before that it is a squid, which has tentacles too and is 0.8 blocks wide. It is taken away and a ghast
 ///   put in its place when it grows up, with the name it had.
+///
+/// Who rides one has a seat of their own (`seats`).
 module steps.s770_771.ghastlings
 
 import step.{Ctx}
@@ -26,20 +28,22 @@ pub const BOOLEAN: i32 = 8
 
 const BABY_SCALE: f64 = 0.2375
 
-/// Entity `id` is at `at` now, if it is a happy ghast somebody has to put back.
-pub fn moved(store: mut Store, id: i32, at: (f64, f64, f64)) {
+/// Entity `id` is at `at` now and stands as `yaw` says, if it is a happy ghast.
+pub fn moved(store: mut Store, id: i32, at: (f64, f64, f64), yaw: u8) {
     let old = store.ghasts.remove(id) else return
     var it = old
     it.at = at
+    it.turn[1] = yaw
     store.ghasts.insert(id, it)
 }
 
-/// Entity `id` moves by `by`, in 1/4096 blocks.
-pub fn moves(store: mut Store, id: i32, by: (i16, i16, i16)) {
+/// Entity `id` moves by `by`, in 1/4096 blocks, and turns to `yaw` if that is told.
+pub fn moves(store: mut Store, id: i32, by: (i16, i16, i16), yaw: u8?) {
     let old = store.ghasts.remove(id) else return
     var it = old
     let (x, y, z) = it.at
     it.at = (x + f64(by.0) / 4096.0, y + f64(by.1) / 4096.0, z + f64(by.2) / 4096.0)
+    if let to = yaw { it.turn[1] = to }
     store.ghasts.insert(id, it)
 }
 

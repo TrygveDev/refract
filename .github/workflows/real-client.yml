@@ -59,6 +59,10 @@ on:
       bots:
         description: "Also run this program of tests/harness/bin on Linux, with its options, such as: textures.js --restarts 1.16.5. More than one: a semicolon between them, and each has a machine of its own"
         default: ""
+      sheets:
+        description: "Also put the pictures of the same name from all the versions beside each other, as the artifact sheets"
+        type: boolean
+        default: false
   # The same, for release-file.yml. `file_run` is then its own run, and the first job waits for the file.
   workflow_call:
     inputs:
@@ -317,7 +321,8 @@ jobs:
           if [ "$CONTROL" != true ]; then args+=(--no-control); fi
           if [ -n "$BUDGET" ]; then args+=(--budget "$BUDGET"); fi
           if [ "$FOLDER" = together ]; then
-            exec node tests/harness/bin/real-client.js --version "${VERSIONS// /,}" --out "$RUNNER_TEMP/out/together" --size 960x540 "${args[@]}" --scenario together
+            case "$SCENARIO" in each-other|pairs) ;; *) SCENARIO=together ;; esac
+            exec node tests/harness/bin/real-client.js --version "${VERSIONS// /,}" --out "$RUNNER_TEMP/out/together" --size 960x540 "${args[@]}" --scenario "$SCENARIO"
           fi
           slot=100
           for version in $VERSIONS; do
@@ -406,7 +411,8 @@ jobs:
         with:
           builds: xlate
           xlate: ${{ runner.temp }}/xlate
-          only-xlate: true
+          # With --against it builds another one itself.
+          only-xlate: ${{ !contains(matrix.run, '--against') }}
 
       - if: contains(matrix.run, '--count')
         run: sudo apt-get update -qq && sudo apt-get install -qq -y valgrind > /dev/null
@@ -463,3 +469,32 @@ jobs:
           name: table
           path: table.md
           retention-days: 14
+
+  # For a person who looks at how a scene is on many versions: one file to fetch, and one picture to open for each moment.
+  sheets:
+    name: The versions beside each other
+    needs: client
+    if: always() && inputs.sheets && needs.client.result != 'skipped'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/display
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '{client-*,together}'
+          path: ${{ runner.temp }}/runs
+      - name: Put them together
+        run: |
+          command -v montage > /dev/null || bash .github/scripts/install-display.sh install "$RUNNER_TEMP/display-debs" "$RUNNER_TEMP/display"
+          # One artifact alone is laid down without a folder of its own.
+          node tests/harness/bin/side-by-side.js --out "$RUNNER_TEMP/sheets" "$RUNNER_TEMP/runs" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sheets
+          path: |
+            ${{ runner.temp }}/sheets/*.jpg
+            ${{ runner.temp }}/sheets/index.txt
+          retention-days: 14
+          compression-level: 1

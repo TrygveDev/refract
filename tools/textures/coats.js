@@ -159,6 +159,8 @@ function formOf (list) {
 
 // How much of a stand-in may show in the holes of its coat, of all its dots: a door's windows have some of the old one's wood in them, and leaves have leaves.
 const THROUGH = 1 / 3
+// Scaffolding goes as a ladder, and that lies wholly within its frame. All of it may show there: it is what one climbs in both.
+const mayShow = ({ name }) => name === 'scaffolding' ? 1 : THROUGH
 
 /** Whether `coat` hides `under`, which lies in the same place, but for `most` of its dots in the holes. Both are forms. */
 const covered = new Map()
@@ -242,7 +244,7 @@ export function coated ({ newest, client, left, under: now, code = () => null, m
       const below = [...new Set(look.states.map(id => JSON.stringify([now(id), code(id)])))].map(s => drawn(JSON.parse(s)))
       if (!coat) { why = 'code'; continue }
       const byCode = below.some(b => !b?.form.spots.length)
-      if (!byCode && !look.states.some(moved) && below.every(b => covers(coat.form, b.form))) continue
+      if (!byCode && !look.states.some(moved) && below.every(b => covers(coat.form, b.form, mayShow(block)))) continue
       const one = coat.form.spots.length && !/_sign$/.test(block.name) ? beneath(block, look, coat) : null
       if (one) unders.set(look, one)
       else if (byCode) why = 'code'
@@ -256,12 +258,13 @@ export function coated ({ newest, client, left, under: now, code = () => null, m
   return { coats: out, not }
 }
 
-const BLOCK = { from: [0, 0, 0], to: [16, 16, 16] }
+export const BLOCK = { from: [0, 0, 0], to: [16, 16, 16] }
 const FACES = { down: [1, 0], up: [1, 16], north: [2, 0], south: [2, 16], west: [0, 0], east: [0, 16] }
-const quarter = (n, a, b) => [[a, b], [1 - b, a], [1 - a, 1 - b], [b, 1 - a]][n]
+/** Where on a side the place `a`, `b` of a picture is that is turned by `n` quarters, all from 0 to 1. */
+export const quarter = (n, a, b) => [[a, b], [1 - b, a], [1 - a, 1 - b], [b, 1 - a]][n]
 
 // The sides of its block that `part` fills with the whole of one picture: { side: [picture, quarters it is turned] }.
-function lids (newest, part) {
+export function lids (newest, part) {
   const { form, pictures } = seen(newest, [part])
   form.lids ??= lidsOf(form)
   return Object.fromEntries(Object.entries(form.lids).map(([side, [of, turn]]) => [side, [pictures[of], turn]]))
@@ -341,7 +344,7 @@ function dress (files, part) {
 }
 
 // Whether a dot lies on the side of the block that it faces.
-function onEdge ({ at, side, lean }) {
+export function onEdge ({ at, side, lean }) {
   const [axis, edge] = FACES[SIDES[side]]
   return !lean && at[axis] === edge
 }

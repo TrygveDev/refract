@@ -25,14 +25,14 @@ const xlate = /^[^\d]|[\\/]/.test(args[0] ?? '') ? args.shift() : process.env.RE
 const clients = args
 if (!xlate) throw new Error(USAGE)
 
-// Calcite also ends a call after 20 million loop turns, which are the same on every machine. Less than a seventh of that
-// is the limit here: on a server's machine a million is up to 5 ms, and a call has 20. What comes many times a minute has less.
-const LIMIT = { turns: 2600, ms: 5 }
-const OFTEN = { turns: 1600, ms: 2 }
+// Calcite also ends a call after 20 million loop turns, which are the same on every machine. A sixteenth of that is the limit here: on a
+// server's machine a million is up to 7 ms, a machine can be half as fast, and a call has 20. What comes many times a minute has less.
+const LIMIT = { turns: 1200, ms: 5 }
+const OFTEN = { turns: 800, ms: 2 }
 // Every player has a login of their own, and nobody gets in without it: a call of it that runs over throws out all who come.
-const LOGIN = { turns: 700, ms: 2 }
+const LOGIN = { turns: 650, ms: 2 }
 // What a client is sent as soon as it says that it has the pack with the newer textures. Many of them say so at once after a restart.
-const DRESSED = { turns: 700, ms: 1.5 }
+const DRESSED = { turns: 450, ms: 1.5 }
 
 // A player's heap gives nothing back before they leave, so what it takes has to stop growing. In MiB, from the 40th chunk of a walk to
 // the 160th.
@@ -67,6 +67,9 @@ function run (protocol, bound, sent, more) {
     child.stdin.end(sent)
   })
 }
+
+// A player on 1.8 turns the pack on by themselves. As if they had.
+const ON = ['--settings', 'newer_textures_1_8 = true']
 
 // What each packet of `sent` took.
 async function spentOn (protocol, bound, sent, more = []) {
@@ -112,7 +115,7 @@ async function dressed (protocol) {
   const answer = packets.length
   for (const result of [3, 0]) packets.push([1, serializePacket(own, 'play', 'toServer', 'resource_pack_receive', { hash: '0'.repeat(40), uuid: PACK, result })])
   for (let i = 0; i < 200; i++) packets.push(down('keep_alive', { keepAliveId: [0, i] }))
-  const spent = await spentOn(protocol, 'both', Buffer.concat(packets.map(([way, p]) => both(way, p))), ['--pack', PACK_URL, '--settings', 'newer_textures_1_8 = true'])
+  const spent = await spentOn(protocol, 'both', Buffer.concat(packets.map(([way, p]) => both(way, p))), ['--pack', PACK_URL, ...ON])
   if (!ms && Math.max(...spent.slice(answer)) < 50) throw new Error(`${protocol}: nothing waited for the answer about the pack`)
   return [{ name: 'the join of a player who takes the pack', dressed: true, spent: Math.max(...spent.slice(answer)) }]
 }
@@ -137,7 +140,7 @@ async function goDown (protocol) {
 async function visit (protocol) {
   const there = town(protocol)
   if (!there) return null
-  const spent = await spentOn(protocol, 'both', there.input, ['--pack', PACK_URL])
+  const spent = await spentOn(protocol, 'both', there.input, ['--pack', PACK_URL, ...ON])
   const { from, to } = there.parts.find(p => p.name === 'a walk')
   const each = spent.slice(from, to).reduce((a, b) => a + b, 0) / there.ticks
   if (!ms && each < 2) throw new Error(`${protocol}: the town has no displays, a tick of the walk takes ${each}k turns`)

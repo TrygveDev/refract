@@ -83,10 +83,12 @@ pub enum Effect {
     /// Have the host say when this client's pack is served (`Ctx.await_pack`).
     AwaitPack
     /// These mobs have a look in the pack the client has now (`Ctx.likenesses`).
-    Likenesses { looks: List<Mob>, how: How, most: usize }
+    Likenesses { looks: List<Mob>, how: How, most: usize, later: bool }
     /// Have the host say where the parts of those mobs are joined (`Ctx.ask_sheets`), and what it said (`Ctx.sheets`).
     AskSheets
     Sheets(List<u8>)
+    /// Whether the player sees armor stands that are invisible (`Ctx.haunts`).
+    Haunts(bool)
     /// Have the host send the client its chunks and items once more (`Ctx.resend`).
     Resend
     /// Tell the host that the server wants chat signed and this client can't (`Ctx.chat_refused`).
@@ -115,6 +117,8 @@ pub struct Call {
     pub hi_clientbound: State
     /// Whether the translator keeps diagnostics, so that `Ctx.substituted` records anything.
     pub diagnose: bool = false
+    /// Whether the client has Refract's pack (`Ctx.dressed`).
+    pub dressed: bool = false
     /// The host's clock in server ticks (`Ctx.now`).
     pub tick: i64 = 0
 }

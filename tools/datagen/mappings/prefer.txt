@@ -30,6 +30,23 @@ override s210_315 block down brown_shulker_box -> 159:12 -- a whole block of its
 override s210_315 block down green_shulker_box -> 159:13 -- a whole block of its colour
 override s210_315 block down red_shulker_box -> 159:14 -- a whole block of its colour
 override s210_315 block down black_shulker_box -> 159:15 -- a whole block of its colour
+# And so their items, which players sort by colour.
+override s210_315 item down white_shulker_box -> 159:0 -- the block it goes down as
+override s210_315 item down orange_shulker_box -> 159:1 -- the block it goes down as
+override s210_315 item down magenta_shulker_box -> 159:2 -- the block it goes down as
+override s210_315 item down light_blue_shulker_box -> 159:3 -- the block it goes down as
+override s210_315 item down yellow_shulker_box -> 159:4 -- the block it goes down as
+override s210_315 item down lime_shulker_box -> 159:5 -- the block it goes down as
+override s210_315 item down pink_shulker_box -> 159:6 -- the block it goes down as
+override s210_315 item down gray_shulker_box -> 159:7 -- the block it goes down as
+override s210_315 item down light_gray_shulker_box -> 159:8 -- the block it goes down as
+override s210_315 item down cyan_shulker_box -> 159:9 -- the block it goes down as
+override s210_315 item down purple_shulker_box -> 159:10 -- the block it goes down as
+override s210_315 item down blue_shulker_box -> 159:11 -- the block it goes down as
+override s210_315 item down brown_shulker_box -> 159:12 -- the block it goes down as
+override s210_315 item down green_shulker_box -> 159:13 -- the block it goes down as
+override s210_315 item down red_shulker_box -> 159:14 -- the block it goes down as
+override s210_315 item down black_shulker_box -> 159:15 -- the block it goes down as
 
 override s754_755 block down big_dripleaf[tilt=full] -> fern -- the leaf hangs down and the player falls through it
 override s340_393 block down sea_pickle[waterlogged=false] -> 140:0 -- on land it is small and solid, not water
@@ -143,3 +160,32 @@ override s772_773 block down warped_shelf[facing=north] -> warped_trapdoor[facin
 override s772_773 block down warped_shelf[facing=south] -> warped_trapdoor[facing=south,open=true] -- the same wood on the same wall
 override s772_773 block down warped_shelf[facing=west] -> warped_trapdoor[facing=west,open=true] -- the same wood on the same wall
 override s772_773 block down warped_shelf[facing=east] -> warped_trapdoor[facing=east,open=true] -- the same wood on the same wall
+
+# What a player waits for has to be seen: that a crop is ripe, that there are berries or honey to take, that a composter or a cauldron is full.
+override s047_107 block down 207:1 -> 59:2 -- beetroots have four ages and wheat eight
+override s047_107 block down 207:2 -> 59:4 -- as above
+override s047_107 block down 207:3 -> 59:7 -- both are ripe
+override s404_477 block down sweet_berry_bush[age=1] -> large_fern[half=lower] -- a bush as high as the block, without berries
+override s404_477 block down sweet_berry_bush[age=2] -> rose_bush[half=lower] -- the same with something red in it to pick
+override s404_477 block down sweet_berry_bush[age=3] -> rose_bush[half=lower] -- as above
+override s404_477 block down composter[level=0] -> cauldron[level=0] -- empty
+override s404_477 block down composter[level=1] -> cauldron[level=0] -- little is in it. The water may not stand higher than the compost, or the pack's composter has water in it
+override s404_477 block down composter[level=2] -> cauldron[level=0] -- as above
+override s404_477 block down composter[level=3] -> cauldron[level=0] -- as above
+override s404_477 block down composter[level=4] -> cauldron[level=1] -- half full
+override s404_477 block down composter[level=5] -> cauldron[level=1] -- as above
+override s404_477 block down composter[level=6] -> cauldron[level=2] -- nearly full
+override s404_477 block down composter[level=7] -> cauldron[level=3] -- full
+override s404_477 block down composter[level=8] -> cauldron[level=3] -- full, and there is bone meal to take
+override s498_573 block down beehive[honey_level=5] -> hay_block[axis=y] -- there is honey to take, and hives were made of straw
+override s498_573 block down bee_nest[honey_level=5] -> hay_block[axis=y] -- as above
+override s754_755 block down lava_cauldron -> cauldron[level=3] -- it is full
+override s754_755 block down cave_vines[berries=true] -> rose_bush[half=lower] -- something to pick
+override s754_755 block down cave_vines_plant[berries=true] -> rose_bush[half=lower] -- as above
+override s761_762 block down torchflower_crop[age=0] -> carrots[age=2] -- as low as the sprout; full-grown it is a flower
+override s761_762 block down torchflower_crop[age=1] -> carrots[age=4] -- as high as it is then
+override s762_763 block down pitcher_crop[half=lower,age=0] -> wheat[age=0] -- just sown
+override s762_763 block down pitcher_crop[half=lower,age=1] -> wheat[age=2] -- it grows
+override s762_763 block down pitcher_crop[half=lower,age=2] -> wheat[age=4] -- as above
+override s762_763 block down pitcher_crop[half=lower,age=4] -> lilac[half=lower] -- in flower, as the plant it gives; before that it is tall grass once it is two blocks high
+override s762_763 block down pitcher_crop[half=upper,age=4] -> lilac[half=upper] -- as above

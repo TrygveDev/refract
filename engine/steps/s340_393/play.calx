@@ -4,8 +4,9 @@ module steps.s340_393.play
 import step.{Ctx, Handler}
 import steps.s340_393.chunk.{effect_state, state}
 import steps.s340_393.counted.{Counted}
+import steps.s340_393.falls.{Falls}
 import steps.s340_393.sidebar.{Board}
-import steps.s340_393.store.{Store}
+import steps.s340_393.store.{Fish, Store}
 import types.sound.{numbered}
 import wire.{MAX_STRING, Writer}
 
@@ -14,11 +15,17 @@ import wire.{MAX_STRING, Writer}
 pub struct Join {}
 impl Handler<Store> for Join {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        try ctx.r.skip(5usize)
+        ctx.store.player = try ctx.r.i32()
+        _ = try ctx.r.u8()
         ctx.store.skylight = (try ctx.r.i32()) == 0
         ctx.store.kinds.clear()
+        ctx.store.fish = Fish.new()
         ctx.store.tiles.clear()
         ctx.store.chests.clear()
+        ctx.store.lift.clear()
+        // The server tells a new player of the effects it has.
+        ctx.store.falls = Falls {}
+        ctx.store.has.clear()
         ctx.store.board = Board.new()
         ctx.store.counted = Counted.new()
         ctx.pass()
@@ -31,8 +38,13 @@ impl Handler<Store> for Respawn {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.store.skylight = (try ctx.r.i32()) == 0
         ctx.store.kinds.clear()
+        ctx.store.fish = Fish.new()
         ctx.store.tiles.clear()
         ctx.store.chests.clear()
+        ctx.store.lift.clear()
+        // The server tells a new player of the effects it has.
+        ctx.store.falls = Falls {}
+        ctx.store.has.clear()
         ctx.pass()
     }
 }

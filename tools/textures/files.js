@@ -8,6 +8,9 @@
 export const text = json => ({ kind: 0, json })
 export const copy = file => ({ kind: 1, file })
 export const tint = (file, color) => ({ kind: 2, file, color })
+/** The same, filled up to a square with nothing. */
+export const square = (file, color) => ({ kind: 10, file, color })
+export const isSquare = png => png.readUInt32BE(16) === png.readUInt32BE(20)
 /** The picture `file`, whose dots that show let all but `alpha` of 255 through. */
 export const faint = (file, alpha) => ({ kind: 3, file, alpha })
 /** `file` with each [from, length, replacement] of `edits` done to its text, in order. */
@@ -75,6 +78,9 @@ export const SINCE = {
   widePictures: 477
 }
 
+/** Whether a game before 1.13 shows a picture wrongly, by its bytes. */
+export const misread = png => png[25] === 0 || png[25] === 4 || (png[25] === 2 && png.includes('tRNS'))
+
 // The picture of an armor stand up to 26.4, and how much of 255 its dots have in the pack: the least that is more than a tenth, and some. From 1.15 on a
 // game draws all that has more than one of 255, of a stand that can be seen too (`RenderType.entityCutoutNoCull`, 1.15.2 and 1.16.5 jars).
 const GHOST = 'assets/minecraft/textures/entity/armorstand/wood.png'
@@ -84,7 +90,6 @@ const ghostly = protocol => protocol >= 573 ? 5 : 28
 export const GHOSTS = 755
 
 const wide = png => png.readUInt32BE(16) > png.readUInt32BE(20)
-const misread = png => png[25] === 0 || png[25] === 4 || (png[25] === 2 && png.includes('tRNS'))
 
 // Finds what `pattern` matches in the text and gives [from, length, replacement] for each.
 const changes = (s, pattern, by) => [...s.matchAll(pattern)].map(m => [m.index, m[0].length, by(m)])
@@ -125,6 +130,26 @@ function modelEdits (s, protocol) {
   }
   if (ambientocclusion === undefined && reachesOut(elements)) out.push([s.indexOf('{') + 1, 0, '"ambientocclusion": false,'])
   return out.sort((a, b) => a[0] - b[0])
+}
+
+// Where the list or the object is that the text of a model has for `key`: [from, length].
+function inside (s, key) {
+  const from = s.search(new RegExp(`(?<="${key}"\\s*:\\s*)[[{]`))
+  let deep = 0
+  for (let at = from; at < s.length; at++) {
+    if ('[{'.includes(s[at])) deep++
+    else if (']}'.includes(s[at]) && --deep === 0) return [from, at + 1 - from]
+  }
+  throw new Error(`a model has no end for its ${key}`)
+}
+
+// The edits that leave out `key`, if the text of a model has it and something behind it.
+function without (s, key) {
+  if (!(key in JSON.parse(s))) return []
+  const start = s.indexOf(`"${key}"`)
+  const [from, length] = inside(s, key)
+  const [behind] = s.slice(from + length).match(/^\s*,\s*/)
+  return [[start, from + length + behind.length - start, '']]
 }
 
 /** The edits that make an item definition of the newest client readable for `protocol`. */
@@ -283,6 +308,18 @@ export class Files {
     ].sort((a, b) => a[0] - b[0])
     this.put(`assets/refract/models/${path}_plain.json`, edit(file, edits))
     return `refract:${path}_plain`
+  }
+
+  /** The shape of the model `name` as the model `as` of Refract's own, with the elements `more` drawn behind its own, and without its pictures and how it is held. */
+  carried (name, as, more) {
+    const file = `models/${bare(name)}.json`
+    const s = source(this.newest, file)
+    const edits = [...modelEdits(s, this.protocol), ...without(s, 'display'), ...without(s, 'textures')]
+    // The last bracket of a model is that of its elements, unless something comes behind them.
+    const [from, length] = inside(s, 'elements')
+    const end = s.slice(0, from + length - 1).trimEnd().length
+    edits.push([end, 0, `,${JSON.stringify(more).slice(1, -1)}`])
+    this.put(`assets/refract/models/${as}.json`, edit(file, edits.sort((a, b) => a[0] - b[0])))
   }
 
   /**
