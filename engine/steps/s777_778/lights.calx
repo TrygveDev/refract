@@ -136,11 +136,11 @@ impl Lights {
         for p in glow.parts() { if not self.waits.contains((p.x, p.z)) { self.waits.push((p.x, p.z)) } }
     }
 
-    /// The client is told of what lies under the coat of the block `state` at `at`. If that takes its light away, the chunks around it wait to be sent.
-    pub fn covered(mut self, at: Position, state: i32) {
-        let reach = reach_in(Table.Out, self.client, state)
-        if reach > 0 { self.wait_for(Glow { low: at, high: at, reach: reach }) }
-    }
+    /// How far the light of the block `state` comes, if the client takes it away once it is told of what lies under its coat. Else 0.
+    pub fn lost(self, state: i32) -> i32 { return reach_in(Table.Out, self.client, state) }
+
+    /// The client is told of what lies under such a coat at `at`: the chunks around it wait to be sent.
+    pub fn covered(mut self, at: Position, reach: i32) { self.wait_for(Glow { low: at, high: at, reach: reach }) }
 
     /// The chunks a client up to 1.13.2 gets now, at the tick `now`, of those that wait for it.
     pub fn rest(mut self, now: i64) -> List<(i32, i32)> {
@@ -234,8 +234,8 @@ fn a_candle_whose_model_comes_gets_its_light_again() {
     // Not where the client has no such model, or where the light isn't part of a chunk, and not for vines, whose stand-in is dark too.
     for (client, state, count) in [(340, CANDLE, 1usize), (404, CANDLE, 1), (47, CANDLE, 0), (754, CANDLE, 0), (340, PICKED, 0), (340, -1, 0)] {
         var l = Lights { client: client }
-        l.covered(spot(8, 70, 8), state)
-        l.covered(spot(9, 70, 8), state)
+        let reach = l.lost(state)
+        if reach > 0 { for x in [8, 9] { l.covered(spot(x, 70, 8), reach) } }
         assert(l.rest(100).len() == count, "{client} {state}")
     }
 }

@@ -70,6 +70,7 @@ fn a_chunk_that_comes_again_has_what_lies_under_its_coats() ! Error {
     let (first, told) = try comes(mut store, [0x111, 0x222])
     assert(first == [air, stone, usual] and told == [0x111, 0x222], "{first} {told}")
     let lies = store.coats.under(Position { x: 1, y: 17, z: 1 }, CANDLE)!
+    assert(store.coats.lie_all(Position { x: 2, y: 18, z: 2 }, CANDLE))
     assert(lies != usual)
     // Again, and once more.
     for _ in 0..2 {
@@ -83,6 +84,11 @@ fn a_chunk_that_comes_again_has_what_lies_under_its_coats() ! Error {
     // One the client has no coat for yet: all have the stand-in, and it is told of both.
     let (more, both) = try comes(mut store, [0x111, 0x333])
     assert(more == [air, stone, usual] and both == [0x111, 0x333], "{more} {both}")
+    // One that isn't shown yet, or another state in its place.
+    store.coats.set(Position { x: 5, y: 21, z: 5 }, CANDLE)
+    assert(not store.coats.lie_all(Position { x: 1, y: 17, z: 1 }, CANDLE))
+    _ = store.coats.look()
+    assert(store.coats.lie_all(Position { x: 1, y: 17, z: 1 }, CANDLE))
     // It forgot the chunk in between.
     store.coats.unload(0, 0)
     _ = store.coats.look()

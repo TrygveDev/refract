@@ -474,6 +474,19 @@ impl Laid {
         if self.near(x, z) { self.looked = none }
     }
 
+    /// Whether each block `state` of the section `at` is in has a coat for the client, with something else under it, so that its chunk can bring that (`load_again`).
+    pub fn lie_all(self, at: Position, state: i32) -> bool {
+        let found = self.chunks.find(chunk_key(at.x >> 4, at.z >> 4)) else return false
+        let i = found.position(|s| s.section == at.y >> 4) else return false
+        for block in found[i].blocks {
+            if state_of(block) != state { continue }
+            let index = block >> 19
+            let there = Position { x: (at.x & ~15) + (index & 15), y: (at.y & ~15) + (index >> 8), z: (at.z & ~15) + ((index >> 4) & 15) }
+            if self.under(there, state) == none { return false }
+        }
+        return true
+    }
+
     /// Whether the client has something else under a coat in that chunk.
     pub fn lies_in(self, x: i32, z: i32) -> bool {
         if self.unders.is_empty() { return false }

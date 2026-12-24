@@ -149,7 +149,10 @@ fn change(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
     for one in said {
         let (at, state) = match one {
             Said.Under(at, n) => {
-                ctx.store.lights.covered(at, ctx.store.coats.worn(at))
+                let state = ctx.store.coats.worn(at)
+                let reach = ctx.store.lights.lost(state)
+                // A chunk that can't bring it would only have the client told of it again.
+                if reach > 0 and ctx.store.coats.lie_all(at, state) { ctx.store.lights.covered(at, reach) }
                 (at, ctx.store.coats.unders[usize.wrap(n - 1)])
             },
             Said.Over(at, state) => (at, try ctx.store.down.maps.state(state)),
