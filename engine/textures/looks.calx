@@ -14,7 +14,7 @@
 ///   states: first since, count, target, step
 ///   coats:  items: the ones they go as; patterns: count of states, and for each of those its count of models and their
 ///           numbers among the block's times 8, plus which side of the block it is shown from (`Model`); blocks: first state since, pattern, first model, which of the items
-///   mobs:   type, which of the type's looks, how wide its shadow is and how high it stands in hundredths of a block, and its layers: which shape
+///   mobs:   type, which of the type's looks times 2, plus 1 if it is a baby's, how wide its shadow is and how high it stands in hundredths of a block, and its layers: which shape
 ///           times 2, plus 1 if it shines, and the number of its first model behind `MOB_BASE`
 /// names: item since, text name in the game's registry or nothing, text English name or nothing, how rare it is,
 ///   slot it is worn in or 0, and with a slot: text what it looks like there
@@ -241,8 +241,9 @@ impl Item {
 /// What a mob the client lacks looks like: models that displays show in the place of its stand-in (`likeness`).
 pub struct Mob {
     pub kind: i32
-    /// Which of its looks, as `likeness` tells them apart.
+    /// Which of its looks, by what its data says (`gen.looks.MOB_DATA`), and whether it is a baby's.
     pub look: i32
+    pub baby: bool = false
     /// How far its shadow reaches, and how high it stands, in blocks.
     pub shadow: f64
     pub high: f64
@@ -448,7 +449,8 @@ fn body(r: mut Reader, names: usize) -> Looks ! WireError {
     if how == How.Worn { coats.base = 1 }
     var mobs = List<Mob>()
     for _ in 0usize..(try r.count(MOST)) {
-        var mob = Mob { kind: try r.varint(), look: try r.varint(), shadow: f64(try r.varint()) / 100.0, high: f64(try r.varint()) / 100.0, layers: [] }
+        let (kind, look) = (try r.varint(), try r.varint())
+        var mob = Mob { kind: kind, look: look / 2, baby: look % 2 == 1, shadow: f64(try r.varint()) / 100.0, high: f64(try r.varint()) / 100.0, layers: [] }
         for _ in 0usize..(try r.count(MOST)) {
             let shape = try r.varint()
             mob.layers.push(Layer { shape: usize.wrap(shape / 2), shines: shape % 2 == 1, number: MOB_BASE + (try r.varint()) })

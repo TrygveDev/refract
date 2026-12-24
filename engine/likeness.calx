@@ -20,6 +20,7 @@
 module likeness
 
 import alike.{NONE, Place, doubles, floats, half, ids, number, pair, put, shorts, turn}
+import gen.looks.{MOB_DATA}
 import mappings.mobs.{MOBS, NEWEST}
 import std.java.math.{cos, sin}
 import steps.s777_778.items.{Items}
@@ -122,10 +123,25 @@ const FALLING: i32 = 6
 const FACING: i32 = 7
 const MODELS: i32 = 1000
 
-/// Where a mob says which of its looks it has: the place in its data (`docs/dev/MOB_LOOKS.md`).
-const LOOKS: [(str, u8); 1] = [
-    ("copper_golem", 16),
-]
+/// What every mob's data says of how it is, and there the bit of one that attacks (`Mob.isAggressive`).
+const MANNER: u8 = 15
+const ATTACKS: u8 = 4
+
+/// What a mob's arms do besides swinging: `MOB_DATA` has these, by what the mob is.
+const LIKE_A_SKELETON: u8 = 1
+const LIKE_A_ZOMBIE: u8 = 2
+/// And how they are held now (`Said.arms`). Only these swing.
+const SWINGING: u8 = 0
+/// With a bow, to where the mob looks (`HumanoidModel.ArmPose.BOW_AND_ARROW`).
+const AIMING: u8 = 1
+/// Straight ahead, as an attacking skeleton without a bow has them (`SkeletonModel.setupAnim`), and as a zombie does, higher when it attacks
+/// (`AnimationUtils.animateZombieArms`).
+const AHEAD: u8 = 2
+const STRETCHED: u8 = 3
+const RAISED: u8 = 4
+/// A bow by its ID in 26.4, and the slot of what is in the main hand.
+const BOW: i32 = 1031
+const HAND: u8 = 0
 
 /// A packet for the client in the server's format, and its kind if it is one of many alike: then the places are in front of its body (`alike.put`).
 pub struct Drawn {
@@ -138,8 +154,8 @@ pub struct Drawn {
 pub struct Likenesses {
     client: i32
     items: Items
-    /// By the entity type: where its data says which look it has, or 0.
-    says: List<u8>
+    /// By the entity type: where its data says which look it has and whether it is a baby, or 0, and what its arms do.
+    says: List<(u8, u8, u8)>
     moves: Moves
     display: i32
     stand: i32
@@ -149,6 +165,7 @@ pub struct Likenesses {
     spawn: i32
     removed: i32
     metadata: i32
+    equipment: i32
     riders: i32
     event: i32
     hurt: i32
@@ -164,8 +181,9 @@ pub struct Likenesses {
 /// One of the mobs.
 struct Body {
     kind: i32
-    /// Which of the kind's looks it has, and which of the pack's that is.
+    /// Which of the kind's looks it has, whether it is a baby, and which of the pack's looks that is.
     variant: i32 = 0
+    baby: bool = false
     look: usize? = none
     at: Vec
     /// Where it walks to and looks to, as the server says it, and how its body stands, in degrees.
@@ -184,6 +202,9 @@ struct Body {
     swing: f64 = 0.0
     /// The server's own flags of it, its name as the server has it or nothing, and whether that is always shown.
     flags: u8 = 0
+    /// Whether it attacks, and whether it has a bow in its hand.
+    attacks: bool = false
+    bow: bool = false
     name: List<u8> = []
     named: bool = false
     /// Whether its data has come, whether it is one of the nearest, and what it rides. The server says where it is anew once it has got off.
@@ -209,6 +230,7 @@ struct Said {
     pitch: u8 = 0
     swing: i32 = 0
     phase: u8 = 0
+    arms: u8 = 0
 }
 
 /// The mobs of one connection.
@@ -281,9 +303,9 @@ impl Likeness {
     }
 
     // Which of the pack's looks a mob has.
-    fn look_of(self, kind: i32, variant: i32) -> usize? {
-        if let at = self.looks.position(|l| l.kind == kind and l.look == variant) { return some(at) }
-        return self.looks.position(|l| l.kind == kind)
+    fn look_of(self, kind: i32, variant: i32, baby: bool) -> usize? {
+        if let at = self.looks.position(|l| l.kind == kind and l.look == variant and l.baby == baby) { return some(at) }
+        return self.looks.position(|l| l.kind == kind and l.baby == baby) ?? self.looks.position(|l| l.kind == kind)
     }
 
     // How the legs of a mob that is shown will be when the client is done with a move (`legs`). All its layers walk alike.
@@ -363,7 +385,7 @@ pub fn likenesses(client: i32, server: i32, packets: List<str>, back: List<str>)
     return some(Likenesses {
         client: client,
         items: Items.new(names),
-        says: MOBS.to_list().map(|m| if let at = LOOKS.to_list().position(|l| l.0 == m.0) { LOOKS[at].1 } else { 0u8 }),
+        says: MOBS.to_list().map(|m| if let at = MOB_DATA.to_list().position(|l| l.0 == m.0) { (MOB_DATA[at].1, MOB_DATA[at].2, MOB_DATA[at].3) } else { (0u8, 0u8, 0u8) }),
         moves: moves(packets),
         display: i32.wrap(display),
         stand: i32.wrap(armor_stand),
@@ -373,6 +395,7 @@ pub fn likenesses(client: i32, server: i32, packets: List<str>, back: List<str>)
         spawn: place(packets, "spawn_entity"),
         removed: place(packets, "entity_destroy"),
         metadata: place(packets, "entity_metadata"),
+        equipment: place(packets, "entity_equipment"),
         riders: place(packets, "set_passengers"),
         event: place(packets, "entity_status"),
         hurt: place(packets, "damage_event"),
@@ -389,13 +412,13 @@ impl Likenesses {
     /// Whether `follow` has to see packet `id` now.
     pub fn watches(self, m: Likeness, id: i32) -> bool {
         if m.mobs.is_empty() { return id == self.spawn and not m.refused }
-        return id == self.look or id == self.head or self.moves.has(id) or id == self.metadata or id == self.spawn or id == self.removed or id == self.riders or id == self.event or id == self.hurt or id == self.login or id == self.respawn
+        return id == self.look or id == self.head or self.moves.has(id) or id == self.metadata or id == self.equipment or id == self.spawn or id == self.removed or id == self.riders or id == self.event or id == self.hurt or id == self.login or id == self.respawn
     }
 
     /// The packets `follow` may have to see.
     pub fn watched(self) -> List<i32> {
         var out = self.moves.all()
-        out.extend([self.look, self.head, self.metadata, self.spawn, self.removed, self.riders, self.event, self.hurt, self.login, self.respawn])
+        out.extend([self.look, self.head, self.metadata, self.equipment, self.spawn, self.removed, self.riders, self.event, self.hurt, self.login, self.respawn])
         return out
     }
 
@@ -443,6 +466,14 @@ impl Likenesses {
         let now = m.now
         if b.first != 0 { m.restless = true }
         if id == self.metadata { return self.learns(mut m, mob, mut b, mut r, mut behind) }
+        if id == self.equipment {
+            // What is in the main hand comes first, if it is told of: the slot, how many there are, and what.
+            if (try r.u8()) & 0x7F == HAND {
+                b.bow = (try r.varint()) > 0 and (try r.varint()) == BOW
+                if b.first != 0 { self.turn(m, mut b, mut behind) }
+            }
+            return none
+        }
         if id == self.hurt {
             b.red = now + HURTS
             if b.first != 0 and not b.dead { self.color(m, b, true, mut behind) }
@@ -453,7 +484,7 @@ impl Likenesses {
             b.dead = true
             if b.first != 0 {
                 self.color(m, b, true, mut behind)
-                self.pose(m, b, FALLS, true, false, false, mut behind)
+                self.pose(m, b, FALLS, true, false, false, false, mut behind)
             }
             return none
         }
@@ -521,7 +552,7 @@ impl Likenesses {
         let pitch = f64(angle_to_degrees(try r.u8()))
         let yaw = f64(angle_to_degrees(try r.u8()))
         let head = f64(angle_to_degrees(try r.u8()))
-        m.mobs.insert(mob, Body { kind: kind, look: m.look_of(kind, 0), at: at, yaw: yaw, head: head, pitch: pitch, body: yaw, held: head, since: m.now, near: m.mobs.len() < m.most })
+        m.mobs.insert(mob, Body { kind: kind, look: m.look_of(kind, 0, false), at: at, yaw: yaw, head: head, pitch: pitch, body: yaw, held: head, since: m.now, near: m.mobs.len() < m.most })
     }
 
     // `set_passengers`. What rides something goes where that goes, and the server says nothing of it until it has got off.
@@ -542,17 +573,19 @@ impl Likenesses {
 
     // `entity_metadata`, which `r` has read the mob's number of. While the mob's parts are shown, nobody sees the stand-in.
     fn learns(self, m: mut Likeness, mob: i32, b: mut Body, r: mut Reader, behind: mut List<Drawn>) -> List<u8>? {
-        let (flags, variant, name, named) = (b.flags, b.variant, b.name.copy(), b.named)
+        let (flags, variant, baby, name, named) = (b.flags, b.variant, b.baby, b.name.copy(), b.named)
         // What can't be read is reported by the step that reads it.
         let at = match self.data(mut b, mut r) { ok(found) => found, err(_) => none }
         b.known = true
         let shown = b.first != 0
-        if variant != b.variant { b.look = m.look_of(b.kind, b.variant) }
+        let before = b.look
+        if variant != b.variant or baby != b.baby { b.look = m.look_of(b.kind, b.variant, b.baby) }
         // Another look, and a name, are rare enough for all of it to be shown anew.
-        if shown and (variant != b.variant or named != b.named or name != b.name) { self.hide(m, mob, mut b, mut behind) }
+        if shown and (before != b.look or named != b.named or name != b.name) { self.hide(m, mob, mut b, mut behind) }
         self.settle(mut m, mob, mut b, mut behind)
         if not shown or b.first == 0 { return none }
         if (flags ^ b.flags) & GLOWS != 0 { self.glow(m, b, mut behind) }
+        self.turn(m, mut b, mut behind)
         let its_flags = at else return none
         r.seek(0usize)
         var bytes = r.rest()
@@ -563,15 +596,19 @@ impl Likenesses {
     // Reads what there is to know in a mob's data. Gives the place of its flags.
     fn data(self, b: mut Body, r: mut Reader) -> usize? ! Error {
         var at: usize? = none
-        let says = self.says[usize.wrap(b.kind)]
+        let (says, grows, _) = self.says[usize.wrap(b.kind)]
         while let entry = try next(mut r) {
             if entry.index == FLAGS and entry.serializer == BYTE {
                 at = some(r.mark())
                 b.flags = try r.u8()
             } else if entry.index == NAMED and entry.serializer == YES {
                 b.named = try r.bool()
-            } else if entry.index == says {
-                b.variant = try r.varint()
+            } else if entry.index == MANNER and entry.serializer == BYTE {
+                b.attacks = (try r.u8()) & ATTACKS != 0
+            } else if entry.index != 0 and entry.index == grows {
+                b.baby = try r.bool()
+            } else if entry.index != 0 and entry.index == says {
+                b.variant = if entry.serializer == YES { i32((try r.u8())) } else { try r.varint() }
             } else {
                 var gone = Writer.new()
                 try value(self.items, entry.serializer, mut r, mut gone)
@@ -600,7 +637,7 @@ impl Likenesses {
             if anew {
                 // The numbers of the models may be others now.
                 if b.first != 0 { self.hide(m, id, mut b, mut out) }
-                b.look = m.look_of(b.kind, b.variant)
+                b.look = m.look_of(b.kind, b.variant, b.baby)
             }
             self.settle(mut m, id, mut b, mut out)
             if b.first != 0 and not b.dead {
@@ -651,7 +688,7 @@ impl Likenesses {
         }
         b.carrier = if self.client >= TURNS { parts[0].id } else { b.first }
         b.body = near(b.body, b.head, MOST_TURNED)
-        b.said = said(b, 0, 0)
+        b.said = said(b, 0, 0, self.arms_of(b))
         out.push(self.flagged(id, unseen(b.flags)))
         if self.client < TURNS {
             out.push(self.arrival(b.first, self.stand, b.at))
@@ -692,7 +729,7 @@ impl Likenesses {
             w.u8(END)
             out.push(told(MODELS + 3 * (p.number - MOB_BASE), self.metadata, w, [number(0usize), NONE, NONE]))
         }
-        self.pose(m, b, TICKS, true, false, false, mut out)
+        self.pose(m, b, TICKS, true, false, false, false, mut out)
         if not b.name.is_empty() { self.name(m.looks[look].high, b, mut out) }
         var w = Writer.new()
         w.varint(b.carrier)
@@ -782,21 +819,32 @@ impl Likenesses {
         // The legs are told where they will be when the client is done with this.
         let steps = m.now - b.stepped >= PACE
         let (swing, phase) = if steps { m.steps_of(b) } else { (b.said.swing, b.said.phase) }
-        let after_this = said(b, swing, phase)
+        let after_this = said(b, swing, phase, self.arms_of(b))
         let before = b.said
         let swings = after_this.swing != before.swing or after_this.phase != before.phase
-        if after_this.body == before.body and after_this.head == before.head and after_this.pitch == before.pitch and not swings { return }
+        let looks = after_this.head != before.head or after_this.pitch != before.pitch
+        // Arms that aim go with the head.
+        let arms = after_this.arms != before.arms or (looks and after_this.arms == AIMING)
+        if after_this.body == before.body and not looks and not swings and not arms { return }
         b.said = after_this
         if swings { b.stepped = m.now }
         let turns = after_this.body != before.body
         if turns and self.client >= TURNS { self.face(m.parts(b), after_this.body, mut out) }
         let all = turns and self.client < TURNS
-        let looks = after_this.head != before.head or after_this.pitch != before.pitch
-        if all or looks or swings { self.pose(m, b, TICKS, all, looks, swings, mut out) }
+        if all or looks or swings or arms { self.pose(m, b, TICKS, all, looks, swings, arms, mut out) }
     }
 
-    // Tells the client where the bones are now: all of them, or the one that looks and those that swing, and what hangs on them.
-    fn pose(self, m: Likeness, b: Body, takes: i32, all: bool, looks: bool, swings: bool, out: mut List<Drawn>) {
+    // How a mob holds its arms now.
+    fn arms_of(self, b: Body) -> u8 {
+        return match self.says[usize.wrap(b.kind)].2 {
+            LIKE_A_SKELETON => if not b.attacks { SWINGING } else if b.bow { AIMING } else { AHEAD },
+            LIKE_A_ZOMBIE => if b.attacks { RAISED } else { STRETCHED },
+            _ => SWINGING,
+        }
+    }
+
+    // Tells the client where the bones are now: all of them, or the one that looks, those that swing and the arms, and what hangs on them.
+    fn pose(self, m: Likeness, b: Body, takes: i32, all: bool, looks: bool, swings: bool, arms: bool, out: mut List<Drawn>) {
         let look = b.look else return
         var id = b.first + 2
         for layer in m.looks[look].layers {
@@ -804,8 +852,9 @@ impl Likenesses {
             var those = List<bool>()
             let walks = m.sheets[layer.shape].walk.round > 0.0
             for (i, bone) in m.sheets[layer.shape].bones.enumerate() {
-                let steps = if walks { not m.sheets[layer.shape].walk.bones[i].is_empty() } else { bone.role != Role.Still and bone.role != Role.Looks }
-                let itself = (looks and bone.role == Role.Looks) or (swings and steps)
+                let is_arm = bone.role == Role.Arm or bone.role == Role.OtherArm
+                let steps = if walks { not m.sheets[layer.shape].walk.bones[i].is_empty() } else if is_arm { b.said.arms == SWINGING } else { bone.role != Role.Still and bone.role != Role.Looks }
+                let itself = (looks and bone.role == Role.Looks) or (swings and steps) or (arms and is_arm)
                 let along = all or itself or (i > 0 and those[bone.on])
                 those.push(along)
                 if along and not bone.is_empty() {
@@ -856,8 +905,21 @@ impl Likenesses {
                 },
                 Role.Leg => angles[0] = swing * 1.4,
                 Role.OtherLeg => angles[0] = -swing * 1.4,
-                Role.Arm => angles[0] = swing,
-                Role.OtherArm => angles[0] = -swing,
+                Role.Arm | Role.OtherArm => {
+                    // The right arm is the other one.
+                    let side = if bone.role == Role.Arm { -1.0 } else { 1.0 }
+                    match b.said.arms {
+                        SWINGING => angles[0] = -swing * side,
+                        AIMING => {
+                            angles[0] = pitch - PI / 2.0
+                            angles[1] = head + 0.1 * side - (if side < 0.0 { 0.4 } else { 0.0 })
+                        },
+                        _ => {
+                            angles[0] = -PI / (if b.said.arms == RAISED { 1.5 } else if b.said.arms == STRETCHED { 2.25 } else { 2.0 })
+                            angles[1] = 0.1 * side
+                        },
+                    }
+                },
                 Role.Still => {},
             }
             if walks {
@@ -980,15 +1042,17 @@ fn stride(b: mut Body, now: i64) {
 // How far the legs are when a move's ticks have passed, in hundredths, or with a walk of its own how strong that is and how far in the round.
 fn legs(b: Body, walk: Walk) -> (i32, u8) {
     if b.speed == 0.0 { return (0, 0) }
+    // A baby makes three steps for one of the grown ones (`LivingEntity.updateWalkAnimation`).
+    let far = (b.swing + b.speed * f64(TICKS)) * (if b.baby { 3.0 } else { 1.0 })
     if walk.round > 0.0 {
-        let round = (b.swing + b.speed * f64(TICKS)) / walk.round
+        let round = far / walk.round
         return (i32.saturate((b.speed * walk.gain).min(1.0) * 100.0), u8.wrap(i32.saturate((round - round.floor()) * 256.0)))
     }
-    return (i32.saturate((cos((b.swing + b.speed * f64(TICKS)) * 0.6662) * b.speed * 100.0).floor()), 0)
+    return (i32.saturate((cos(far * 0.6662) * b.speed * 100.0).floor()), 0)
 }
 
-fn said(b: Body, swing: i32, phase: u8) -> Said {
-    return Said { body: degrees_to_angle(f32.nearest(b.body)), head: degrees_to_angle(f32.nearest(way(b.head - b.body))), pitch: degrees_to_angle(f32.nearest(b.pitch)), swing: swing, phase: phase }
+fn said(b: Body, swing: i32, phase: u8, arms: u8) -> Said {
+    return Said { body: degrees_to_angle(f32.nearest(b.body)), head: degrees_to_angle(f32.nearest(way(b.head - b.body))), pitch: degrees_to_angle(f32.nearest(b.pitch)), swing: swing, phase: phase, arms: arms }
 }
 
 fn around(axis: usize, angle: f64) -> [f64; 4] {

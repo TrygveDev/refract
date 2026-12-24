@@ -16,7 +16,16 @@ export const CARRIER = 'leather_horse_armor'
 const MODELS = 'net/minecraft/client/model/'
 const WALKS = 'net/minecraft/client/animation/definitions/'
 
-const GOLEM_WALK = ['CopperGolemAnimation', 'COPPER_GOLEM_WALK']
+// The parts of a mob on two legs that move by themselves. Its hat hangs on its head, and its body stays with the mob.
+const LIMBS = ['head', 'right_arm', 'left_arm', 'right_leg', 'left_leg']
+const PAWS = ['right_hind_leg', 'left_hind_leg', 'right_front_leg', 'left_front_leg']
+const SKELETON = ['monster/skeleton/SkeletonModel', 'HumanoidModel']
+const ZOMBIE = ['monster/zombie/ZombieModel', 'monster/zombie/AbstractZombieModel', 'HumanoidModel']
+const GOLEM = { classes: ['animal/golem/CopperGolemModel'], method: 'createBodyLayer', walk: ['CopperGolemAnimation', 'COPPER_GOLEM_WALK'] }
+const ARMADILLO = { classes: ['animal/armadillo/AdultArmadilloModel', 'animal/armadillo/ArmadilloModel'], method: 'createBodyLayer' }
+const BABY_ARMADILLO = { ...ARMADILLO, classes: ['animal/armadillo/BabyArmadilloModel', 'animal/armadillo/ArmadilloModel'] }
+const ALL_BUT_ITS_SHELL = ['body', 'tail', 'head', 'head_cube', 'right_ear', 'right_ear_cube', 'left_ear', 'left_ear_cube', ...PAWS]
+const FROSTBITE = { classes: ['monster/zombie/FrostbiteModel', ...ZOMBIE], method: 'createBodyLayerWithCustomLeftArmsAndLegs', bones: LIMBS }
 
 /**
  * Shapes by name: the model class and what it needs besides, the method, what that is given, how large its picture is where the method doesn't
@@ -24,24 +33,76 @@ const GOLEM_WALK = ['CopperGolemAnimation', 'COPPER_GOLEM_WALK']
  * the field of its own walk. Without, its legs swing as those of most mobs do.
  */
 export const SHAPES = {
-  copper_golem: { classes: ['animal/golem/CopperGolemModel'], method: 'createBodyLayer', bones: ['body', 'head', 'left_arm', 'right_arm', 'left_leg', 'right_leg'], walk: GOLEM_WALK },
-  copper_golem_eyes: { classes: ['animal/golem/CopperGolemModel'], method: 'createBodyLayer', bones: ['body', 'head'], without: ['body', 'left_arm', 'right_arm', 'left_leg', 'right_leg'], walk: GOLEM_WALK }
+  copper_golem: { ...GOLEM, bones: ['body', ...LIMBS] },
+  copper_golem_eyes: { ...GOLEM, bones: ['body', 'head'], without: ['body', ...LIMBS.slice(1)] },
+  bogged: { classes: ['monster/skeleton/BoggedModel', ...SKELETON], method: 'createBodyLayer', bones: LIMBS },
+  bogged_sheared: { classes: SKELETON, method: 'createBodyLayer', bones: LIMBS },
+  bogged_clothes: { classes: ['HumanoidModel'], method: 'createMesh', given: [{ grow: 0.2 }, 0], size: [64, 32], bones: LIMBS },
+  parched: { classes: SKELETON, method: 'createSingleModelDualBodyLayer', bones: LIMBS },
+  frostbite: { ...FROSTBITE, given: [{ grow: 0 }] },
+  frostbite_clothes: { ...FROSTBITE, given: [{ grow: 0.25 }] },
+  frostbite_baby: { classes: ['monster/zombie/BabyZombieModel', ...ZOMBIE], method: 'createBodyLayer', given: [{ grow: 0 }], bones: LIMBS },
+  armadillo: { ...ARMADILLO, bones: ['body', 'tail', 'head', ...PAWS], without: ['cube'], walk: ['ArmadilloAnimation', 'ARMADILLO_WALK'] },
+  armadillo_shell: { ...ARMADILLO, bones: [], without: ALL_BUT_ITS_SHELL },
+  armadillo_baby: { ...BABY_ARMADILLO, bones: ['body', 'tail', 'head', ...PAWS], without: ['cube'], walk: ['BabyArmadilloAnimation', 'ARMADILLO_BABY_WALK'] },
+  armadillo_baby_shell: { ...BABY_ARMADILLO, bones: [], without: ALL_BUT_ITS_SHELL },
+  creaking: { classes: ['monster/creaking/CreakingModel'], method: 'createBodyLayer', bones: ['upper_body', ...LIMBS], walk: ['CreakingAnimation', 'CREAKING_WALK'] },
+  creaking_eyes: { classes: ['monster/creaking/CreakingModel'], method: 'createEyesLayer', bones: ['upper_body', 'head'], without: LIMBS.slice(1), walk: ['CreakingAnimation', 'CREAKING_WALK'] }
 }
 
 /**
- * What a mob looks like: its type, which of its looks it is (`LOOKS` in engine/likeness.calx), the first protocol that has it, how far its shadow
+ * What the engine has to know of a mob besides its looks: what of its data says which look it has (`says`) and whether it is a baby, both by minecraft-data's names,
+ * and what its arms do if they don't only swing: those of a `skeleton` aim, and those of a `zombie` are stretched out.
+ */
+export const TYPES = {
+  copper_golem: { says: 'weather_state' },
+  bogged: { says: 'sheared', arms: 'skeleton' },
+  parched: { arms: 'skeleton' },
+  frostbite: { baby: true, arms: 'zombie' },
+  armadillo: { says: 'armadillo_state', baby: true },
+  creaking: { says: 'is_active' }
+}
+
+/**
+ * What a mob looks like: its type, for which of what it `says` (0 if nothing, and a yes is 1), whether as a baby, the first protocol that has it, how far its shadow
  * reaches (what its renderer tells `MobRenderer`), and its layers, one over the other: each a picture on a shape, and whether it shines in the dark.
  */
 export const LOOKS = [
   ...['', '_exposed', '_weathered', '_oxidized'].map((worn, kind) => ({
     type: 'copper_golem',
-    kind,
+    kinds: [kind],
     since: 773,
     shadow: 0.5,
     layers: [
       { shape: 'copper_golem', picture: `copper_golem/copper_golem${worn}` },
       { shape: 'copper_golem_eyes', picture: `copper_golem/copper_golem_eyes${worn}`, shines: true }
     ]
+  })),
+  ...['bogged', 'bogged_sheared'].map((shape, kind) => ({
+    type: 'bogged',
+    kinds: [kind],
+    since: 766,
+    shadow: 0.5,
+    layers: [{ shape, picture: 'skeleton/bogged' }, { shape: 'bogged_clothes', picture: 'skeleton/bogged_overlay' }]
+  })),
+  { type: 'parched', kinds: [0], since: 774, shadow: 0.5, layers: [{ shape: 'parched', picture: 'skeleton/parched' }] },
+  { type: 'frostbite', kinds: [0], since: 778, shadow: 0.5, layers: [{ shape: 'frostbite', picture: 'zombie/frostbite' }, { shape: 'frostbite_clothes', picture: 'zombie/frostbite_outer_layer' }] },
+  { type: 'frostbite', kinds: [0], baby: true, since: 778, shadow: 0.25, layers: [{ shape: 'frostbite_baby', picture: 'zombie/frostbite_baby' }] },
+  // One that rolls up, is frightened or comes out again is a ball (`Armadillo.ArmadilloState`).
+  ...[false, true].flatMap(baby => ['', '_shell'].map(as => ({
+    type: 'armadillo',
+    kinds: as ? [1, 2, 3] : [0],
+    baby,
+    since: 766,
+    shadow: baby ? 0.24 : 0.4,
+    layers: [{ shape: `armadillo${baby ? '_baby' : ''}${as}`, picture: `armadillo/armadillo${baby ? '_baby' : ''}` }]
+  }))),
+  ...[0, 1].map(kind => ({
+    type: 'creaking',
+    kinds: [kind],
+    since: 768,
+    shadow: 0.6,
+    layers: [{ shape: 'creaking', picture: 'creaking/creaking' }, ...kind ? [{ shape: 'creaking_eyes', picture: 'creaking/creaking_eyes', shines: true }] : []]
   }))
 ]
 
@@ -79,7 +140,7 @@ export function dressMobs (pack, client) {
   const own = pack.protocols.at(-1)
   // The first model of a shape has its boxes, and the others are that one with another picture.
   const boxes = new Map()
-  for (const { type, kind, since, shadow, layers } of numbered) {
+  for (const { type, kinds, baby = false, since, shadow, layers } of numbered) {
     if (own >= since) continue
     for (const { shape, picture, number } of layers) {
       const short = picture.replaceAll('/', '_')
@@ -94,7 +155,8 @@ export function dressMobs (pack, client) {
         entries.push([number + part, model])
       }
     }
-    pack.mobs.push({ type, kind, shadow, layers: layers.map(({ shape, shines, number }) => ({ shape: shapeNames.indexOf(shape), shines, number })) })
+    const shown = layers.map(({ shape, shines, number }) => ({ shape: shapeNames.indexOf(shape), shines, number }))
+    for (const kind of kinds) pack.mobs.push({ type, kind, baby, shadow, layers: shown })
   }
   if (!entries.length) return
   const usual = `minecraft:item/${CARRIER}`
