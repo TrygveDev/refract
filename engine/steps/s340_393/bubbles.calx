@@ -36,8 +36,9 @@ const DEEP: f64 = 0.4
 const STEERS: f64 = 0.15
 const RISES: f64 = 0.05
 
-/// More than this up from what a speed was only the jump key adds in water.
-const JUMPS: f64 = 0.03
+/// What the jump key adds in water to a speed the player was told, and how much a speed can be off as it is told.
+const JUMPS: f64 = 0.04
+const TOLD: f64 = 0.0005
 
 /// What the ground leaves of a speed in a tick, and what the air does. A key held down adds five times as much on the ground.
 const GROUND: f64 = 0.546
@@ -254,7 +255,7 @@ impl Lift {
         let had = told ?? self.older(Way { x: from.x - self.gone.x, y: from.y - self.gone.y, z: from.z - self.gone.z }, self.gone, slid)
         let keys = |has: f64, own_speed: f64, least: f64, most: f64| if has - own_speed >= least and has - own_speed <= most { has - own_speed } else { 0.0 }
         self.steered = Way { x: keys(gone.x, had.x, -STEERS, STEERS), y: if stands { 0.0 } else { keys(gone.y, had.y, 0.0, RISES) }, z: keys(gone.z, had.z, -STEERS, STEERS) }
-        if self.steered.y > JUMPS { self.carried.swam() }
+        if told != none and (gone.y - had.y - JUMPS).abs() < TOLD { self.carried.swam() }
         self.gone = gone
         if self.waits.len() >= WAITING { return none }
         let (then, m, slides) = self.ahead(at)
@@ -466,5 +467,27 @@ fn a_hit_goes_on_from_what_carries_the_player() {
     for late in [0usize, 2, 4] {
         let way = floats(some(1), 60.0, some(late), 100, hit: 50)
         assert((goal[90].y - way[90].y).abs() < 0.5 and (goal[90].x - way[90].x).abs() < 0.8, "{late}: {way[90].x}, {way[90].y} instead of {goal[90].x}, {goal[90].y} ({calm[90].x}, {calm[90].y} without)")
+    }
+}
+
+@test
+fn who_swims_up_is_let_be_and_a_late_answer_is_no_swimming() {
+    for (adds, told) in [(0.04, false), (0.0, true), (0.03, true), (0.05, true)] {
+        var l = Lift {}
+        l.carried.floats = some(3)
+        var (y, v, more) = (64.0, 0.0, false)
+        _ = l.moved(some(Way { x: 0.5, y: y, z: 0.5 }), false)
+        for i in 0..10 {
+            y += v
+            let push = l.moved(some(Way { x: 0.5, y: y, z: 0.5 }), false)
+            v = 0.0
+            if let p = push {
+                assert(l.answered(p.number))
+                v = p.speed.y + adds
+            }
+            // The answers to the first two moves are there by now.
+            if i > 2 { more = more or push != none }
+        }
+        assert(more == told, "{adds}")
     }
 }

@@ -14,7 +14,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - From 1.9 to 1.12.2 with the pack, a click on kelp, seagrass or a sea pickle picks it. It went through them to the ground behind (#668).
 - A rocket carries who glides on 1.9 to 1.11 too. It did nothing for them, as only 1.11.1 and newer work that out by themselves (#693).
 - An elevator of bubbles carries the player on 1.8 to 1.12.2, up over soul sand and down over magma, as fast and as high as on 26.4.1. For those games it was still water (#698).
-- Slow Falling works on 1.9 to 1.12.2: the player floats down as slowly and as far as on 26.4.1. Those games have no such effect, and it did nothing for them (#706).
+- Slow Falling works on 1.8 to 1.12.2, and Levitation on 1.8: the player floats down as slowly and as far as on 26.4.1, and a shulker lifts them. Those games lack the effects, and they did nothing for them (#706, #NUMBER).
 - A chest full of written books takes a third of the time or less on every older version. On a slow server it could take so long that Calcite ended the player's connection (#640).
 - A chest and an inventory full of enchanted gear take less than half the time on every older version (#644).
 - The statistics screen of somebody who has played for a long time takes a seventh of the time on 1.8.9, and many blocks that change at once less than half (#646).
