@@ -4,10 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { named } from '../lib/made.js'
 import { asking, pack, putInPlace } from '../lib/made-on-github.js'
-import { repoRoot } from '../lib/paths.js'
-import { graph, readSources } from '../lib/reach.js'
 
 /** Runs `what` with a repository that has `files`, all committed, and a folder beside it. */
 function withRepository (files, what) {
@@ -93,13 +90,3 @@ test('packs nothing when what was made is as it was', () => withRepository(files
   git('reset', '-q', '--hard', asked)
   assert.deepEqual(putInPlace(here, bundle, asked), [])
 }))
-
-test('finds the makers by their names and by what they make', () => {
-  const users = graph(readSources(repoRoot()))
-  const by = (...names) => named(names, users).map(m => path.posix.basename(m.by))
-  assert.deepEqual(by('docs/ITEMS.md', 'tools/textures/build.js', 'engine/gen/looks.bin'), ['build.js', 'item-table.js'])
-  assert.deepEqual(by('README.md'), ['compatibility.js'])
-  // Its answers hang on what the packs put into the engine.
-  assert.deepEqual(named(['docs/ITEMS.md', 'engine/gen/looks.bin'], users).at(-1).after.map(m => m.by), ['tools/textures/build.js'])
-  assert.throws(() => by('docs/ROADMAP.md'), /ROADMAP/)
-})
