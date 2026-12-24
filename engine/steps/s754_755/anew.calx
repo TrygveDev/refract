@@ -4,12 +4,7 @@
 /// stand still meanwhile: 7 to 11 seconds for a floor of 32 by 32 blocks, 200 above the land (docs/dev/TESTING.md). A chunk brings its light. Mojang's servers of that
 /// time sent it from 64 changed blocks in a tick on, with those sections that had changed and not as a new one (`ChunkHolder.broadcastChanges` in the 1.14.4 jar, and the same
 /// in 1.13.2's), so that what stands in it stays.
-///
-/// Such a floor may shine on the chunks beside it, or cast its shadow there. A game that is told of a block sees to that itself, and one that gets a chunk doesn't.
-/// So a chunk beside one that came anew does too, if the server says that its light is another.
 module steps.s754_755.anew
-
-import steps.s754_755.window.{chunk_of, key}
 
 /// 1.13.2, the last that works the light out by itself.
 pub const LIGHTS_ITSELF: i32 = 404
@@ -19,9 +14,6 @@ const MANY: i32 = 64
 
 const ALL_SECTIONS: i32 = 0xFFFF
 
-/// For so many ticks the light of a chunk may be another because of what changed beside it.
-const SHINES: i64 = 100
-
 pub struct Anew {
     on: bool = false
     /// The chunks the client has, by `window.key`, and in which of its sections there may be a block, a bit each.
@@ -29,9 +21,6 @@ pub struct Anew {
     /// How many blocks of each chunk have changed in the tick `at`.
     changed: Map<i64, i32> = Map<i64, i32>()
     at: i64 = 0
-    /// The chunks that came anew lately because of what changed in them, and those that did for their light, each with the tick.
-    came: Map<i64, i64> = Map<i64, i64>()
-    lit: Map<i64, i64> = Map<i64, i64>()
 }
 
 impl Anew {
@@ -63,32 +52,8 @@ impl Anew {
         }
         let all = (self.changed.get(k) ?? 0) + n
         self.changed.insert(k, all)
-        if all >= MANY { self.came.insert(k, now) }
         return all >= MANY
     }
-
-    /// The server tells of the light of chunk `k`, by itself or in front of the chunk. Whether that comes from a chunk beside it that came anew since `k` did, so that `k` has to as well.
-    pub fn shines(mut self, k: i64, now: i64) -> bool {
-        if self.came.is_empty() { return false }
-        forget(mut self.came, now)
-        forget(mut self.lit, now)
-        if self.blocks.get(k) == none { return false }
-        let (x, z) = chunk_of(k)
-        var last: i64 = -1
-        for dx in -1..2 {
-            for dz in -1..2 { if dx != 0 or dz != 0 { last = last.max(self.came.get(key(x + dx, z + dz)) ?? -1) } }
-        }
-        if last < 0 or last <= (self.came.get(k) ?? -1) or last <= (self.lit.get(k) ?? -1) { return false }
-        self.lit.insert(k, now)
-        return true
-    }
-}
-
-// What was too long ago to matter.
-fn forget(all: mut Map<i64, i64>, now: i64) {
-    var old: List<i64> = []
-    for (k, at) in all { if now - at >= SHINES { old.push(k) } }
-    for k in old { _ = all.remove(k) }
 }
 
 @test
@@ -108,25 +73,6 @@ fn the_blocks_of_a_chunk_count_together_for_one_tick() {
     there.insert(5, false)
     a.goes(there)
     assert(a.had(2) == none and a.had(5) == some(ALL_SECTIONS))
-}
-
-@test
-fn a_chunk_beside_one_that_came_anew_comes_too_if_its_light_changed() {
-    var a = Anew {}
-    a.enter(LIGHTS_ITSELF)
-    for x in 0..4 { a.sent(key(x, 0), 1) }
-    // A torch somebody places.
-    assert(not a.shines(key(1, 0), 5))
-    assert(a.changes(key(1, 0), 3, 256, 10) and a.changes(key(2, 0), 3, 256, 10))
-    // The light of the two is in them already, and nobody has what is at -1 or 0, 1.
-    assert(not a.shines(key(1, 0), 12) and not a.shines(key(2, 0), 12) and not a.shines(key(0, 1), 12))
-    // The light comes once more in front of the chunk, and that is all.
-    assert(a.shines(key(0, 0), 12) and not a.shines(key(0, 0), 13) and a.shines(key(3, 0), 14) and not a.shines(key(3, 0), 14))
-    // Then the floor goes again.
-    assert(a.changes(key(1, 0), 3, 256, 40) and a.shines(key(0, 0), 42) and not a.shines(key(0, 0), 43) and not a.shines(key(3, 0), 44))
-    assert(a.shines(key(2, 0), 44) and not a.shines(key(2, 0), 45))
-    // Long after it, a light is one of the chunk's own.
-    assert(a.changes(key(1, 0), 3, 256, 100) and not a.shines(key(0, 0), 200))
 }
 
 @test

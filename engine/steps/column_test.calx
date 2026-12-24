@@ -173,10 +173,7 @@ fn a_chunk_in_one_piece_is_the_same_as_step_by_step() {
 }
 
 // The chunk at 0, 0 with a layer of stone sections in it, each one of `stone` from the bottom, and nothing else.
-fn sections_of(stone: List<i32>) -> Writer { return sections_at(0, stone) }
-
-// The same for the chunk at `x`, 0.
-fn sections_at(x: i32, stone: List<i32>) -> Writer {
+fn sections_of(stone: List<i32>) -> Writer {
     var data = Writer.new()
     for s in 0..SECTIONS {
         let full = stone.contains(s)
@@ -188,7 +185,7 @@ fn sections_at(x: i32, stone: List<i32>) -> Writer {
         data.varint(0)
     }
     var w = Writer.new()
-    w.i32(x)
+    w.i32(0)
     w.i32(0)
     w.varint(0)
     let bytes = data.into_bytes()
@@ -266,41 +263,6 @@ fn many_blocks_at_once_bring_the_chunk_anew_up_to_1_13_2() ! Error {
         gone.i32(0)
         _ = try told(mut t, client, "unload_chunk", gone)
         assert((try told(mut t, client, "map_chunk", sections_of([0]))).whole, "{client}")
-    }
-}
-
-// The light of section 12 of the chunk at `x`, 0: the sky's is full there, and the blocks give none.
-fn light_of(x: i32) -> Writer {
-    var w = Writer.new()
-    w.varint(x)
-    w.varint(0)
-    w.varint(1)
-    w.i64(1i64 << 13)
-    for _ in 0..3 { w.varint(0) }
-    w.varint(1)
-    w.varint(2048)
-    for _ in 0..2048 { w.u8(255) }
-    w.varint(0)
-    return w
-}
-
-@test
-fn a_chunk_beside_many_changed_blocks_comes_anew_for_its_light_up_to_1_13_2() ! Error {
-    var atlas = Atlas.new(protocols(), packet_names, step_between)
-    for client in [47, 340, 404, 477, 754] {
-        let old = client <= 404
-        var t = joined(mut atlas, client, false)
-        for x in 0..3 { _ = try told(mut t, client, "map_chunk", sections_at(x, [0])) }
-        t.clock(100)
-        // A torch in the chunk beside it.
-        assert((try told(mut t, client, "update_light", light_of(1))).chunks.is_empty(), "{client}")
-        _ = try told(mut t, client, "multi_block_change", blocks_of(12, 200))
-        t.clock(102)
-        let beside = try told(mut t, client, "update_light", light_of(1))
-        assert(beside.chunks == (if old { [(1, 0)] } else { [] }), "{client}: {beside.chunks.len()}")
-        // Not for the light that comes with it, for its own, nor for one that is further off.
-        t.clock(103)
-        for x in [1, 0, 2] { assert((try told(mut t, client, "update_light", light_of(x))).chunks.is_empty(), "{client}, {x}") }
     }
 }
 
