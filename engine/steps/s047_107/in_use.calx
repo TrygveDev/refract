@@ -1,0 +1,84 @@
+/// Keeps from a 1.8 client that the stack it uses has changed, until it lets go.
+///
+/// Its game stops using a stack as soon as the server sends that slot, tells nobody, and begins anew while the button is down
+/// (`EntityPlayer.onUpdate`, 1.8.9 jar). Today's server changes a stack in use and goes on, as when a crossbow is loaded with the button
+/// down. From 1.9 on a client is told to go on (`steps/s404_477/hands.calx`). 1.8 can't be, so the slot waits here.
+///
+/// Only for what 1.8's own game holds. What it shows as something else is let go by `gameplay.let_go`.
+module steps.s047_107.in_use
+
+import wire.{Writer, to_hex}
+
+/// The hotbar in the player's own window.
+const HOTBAR: i32 = 36
+
+pub struct InUse {
+    /// The hotbar slot in the hand.
+    selected: i32 = 0
+    /// Whether the client's game holds what is in the hand.
+    holding: bool = false
+    /// The last `set_slot` of it that the client hasn't got.
+    kept: Writer? = none
+}
+
+impl InUse {
+    /// The client begins to use what is in its hand, which its own game holds or not.
+    pub fn begin(mut self, holds: bool) { self.holding = holds }
+
+    /// Whether slot `slot` of the player's own window is held, and has to wait.
+    pub fn holds(self, slot: i32) -> bool { return self.holding and slot == HOTBAR + self.selected }
+
+    /// Keeps the `set_slot` with this body, instead of an older one.
+    pub fn keep(mut self, body: own Writer) { self.kept = some(body) }
+
+    /// The client no longer holds anything. Returns the `set_slot` it is still to get.
+    pub fn end(mut self) -> Writer? {
+        self.holding = false
+        return self.kept.take()
+    }
+
+    /// Hotbar slot `slot` is in the hand now, and what was held in another no longer is. Returns the same as `end`.
+    pub fn select(mut self, slot: i32) -> Writer? {
+        if slot < 0 or slot > 8 or slot == self.selected { return none }
+        self.selected = slot
+        return self.end()
+    }
+
+    /// The client has newer slots than the one that waits, or none of them any more.
+    pub fn forget(mut self) { self.kept = none }
+}
+
+// A `set_slot` that is told from others by its one byte, and what came out.
+fn numbered(n: u8) -> Writer {
+    var w = Writer.new()
+    w.u8(n)
+    return w
+}
+
+fn got(w: own Writer?) -> String {
+    let b = w else return String("")
+    return to_hex(b.into_bytes())
+}
+
+@test
+fn a_slot_waits_until_the_hand_lets_go() {
+    var u = InUse {}
+    assert(got(u.select(2)) == "" and not u.holds(38))
+    u.begin(true)
+    assert(u.holds(38) and not u.holds(36) and not u.holds(2))
+    u.keep(numbered(1))
+    u.keep(numbered(2))
+    assert(got(u.end()) == "02" and got(u.end()) == "" and not u.holds(38))
+    // Another slot in the hand does the same, the same one nothing.
+    u.begin(true)
+    u.keep(numbered(3))
+    assert(got(u.select(2)) == "" and u.holds(38))
+    assert(got(u.select(3)) == "03" and not u.holds(39))
+    u.begin(true)
+    u.keep(numbered(4))
+    u.forget()
+    assert(got(u.end()) == "")
+    // An item that its game doesn't hold.
+    u.begin(false)
+    assert(not u.holds(39))
+}

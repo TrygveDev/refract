@@ -198,6 +198,12 @@ impl Rules {
         return out
     }
 
+    /// The item of a stack, or none if there is none or it isn't known.
+    pub fn item(self, stack: List<u8>) -> i32? {
+        if stack.is_empty() { return none }
+        return self.pile(stack)?.item
+    }
+
     /// What is left of a stack once one of it is gone, or all.
     pub fn less(self, stack: List<u8>, all: bool) -> List<u8> {
         if stack.is_empty() { return [] }

@@ -36,7 +36,7 @@ Calx is a new language. You have not seen it before, so do not guess its syntax.
   how tests are run and the traps earlier workers hit. Every sample in it is compiled; `sh
   docs/dev/calx-examples/check.sh` runs them. If you learn something that would have saved you time,
   add it there.
-- The toolchain is `calx 0.1.0-nightly.202612201104`. Do not run `calx update`. `check.js` fetches that release for itself when the machine has another.
+- The toolchain is `calx 0.1.0-nightly.202612240214`. Do not run `calx update`. `check.js` fetches that release for itself when the machine has another.
 
 ## Rules
 
