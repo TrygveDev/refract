@@ -89,7 +89,7 @@ used here and has merged. See [Building Refract](BUILDING.md) for the builds.
   The chart records runs with no operator override.
 - Direct clients range from 1.8 (47) through native 26.4.1 (779). The manifest pins
   the server to 779. Older server protocols are outside this build.
-- The 1.8 client shows one rider, has no offhand or attack cooldown display and
+- The 1.8 client has no offhand or attack cooldown display and
   cannot control elytra flight. Some newer items and entities appear as substitutes.
   See the [1.8 step](../steps/notes/s047_107.md). Older clients can also lack
   newer containers. Clients before 1.12 have no recipe book.

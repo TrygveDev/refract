@@ -22,7 +22,8 @@ They are in `tests/harness/scenes/`, and [REAL_CLIENTS](REAL_CLIENTS.md) says ho
 Two more need several players at once: `each-other` and [`pairs`](REAL_CLIENTS.md#in-pairs).
 
 Played so far with the pack and without it: 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5 and 1.18.2, on 24 December 2026. With the pack, all six
-evenings: 1.10.2, 1.11.2, 1.15.2 and 1.17.1 too, and nothing was new there. With the pack, `evening-around` and `evening-house`: 1.19.2, 1.19.4, 1.20.1 and 1.20.4.
+evenings: 1.10.2, 1.11.2, 1.15.2 and 1.17.1 too, and nothing was new there. With the pack, `evening-around`, `evening-house`,
+`evening-farm` and `evening-night`: 1.19.2, 1.19.4, 1.20.1 and 1.20.4, and nothing new either.
 
 The newer mobs in motion (`evening-mobs`, with the pack): 1.9.4, 1.12.2 and 1.16.5. None stands beside its place, lags behind, stays lying after it died or leaves something behind.
 
@@ -48,9 +49,10 @@ Nothing, on none of the seven versions, with the pack or without it.
 | "Press E to open your inventory" stayed on the screen for good | 1.8 to 1.11.2, *seen* on 1.8.9 and 1.9.4 | `evening-night` | Mended (#660) |
 | Wind Charged, Weaving, Oozing and Infested were called Weakness, though none of them makes a hit weaker | 1.8 to 1.20.4, *seen* from 1.8.9 to 1.18.2 | `evening-night` | Mended (#660) |
 | Whoever died sat on the death screen, on a server that lets nobody wait there (`immediate_respawn`) | 1.8 to 1.14.4, *seen* on five after the change | `back-at-once` | Mended (#687) |
-| Two in one boat: the one behind stays in the water where they got in, and the rower goes without them | 1.8 to 1.8.9, *seen* on 1.8.9 from both seats | `pairs` | Open, #708 |
+| Two in one boat: the one behind stays in the water where they got in, and the rower goes without them | 1.8 to 1.8.9, *seen* on 1.8.9 from both seats | `pairs` | Mended (#708) |
 | A torchflower or pitcher plant looks full-grown from the moment it is sown, without the pack | up to 1.19.4, *seen* on all seven | `evening-farm`, `pack=no` | Mended (#667) |
 | A hive full of honey looks like an empty one, without the pack | up to 1.14.4, *seen* on five | `evening-farm`, `pack=no` | Mended (#667) |
+| A loom made another pattern than the one that was clicked, the next in its list | 1.14 to 1.18.2, *seen* on 1.14.4 and 1.18.2 | `loom` | Mended (#718) |
 | The chat said "Set Spawn" after a bed | 1.8 to 1.14.4, *seen* on five | `evening-house` | Mended (#674) |
 | A breeze is hidden in black smoke, with the pack | 1.9 to 1.20.2, *seen* on 1.9.4, 1.12.2 and 1.16.5 | `evening-mobs` | Open, with the mobs: what carries its parts is a blaze, whose game makes the smoke |
 | A cloud on the ground, from a lingering potion, can't be seen. What a dragon breathes is one too (*read in code*) | 1.8 to 1.8.9, *seen* on 1.8.9 | `evening-more` | Open, with 1.8 |
