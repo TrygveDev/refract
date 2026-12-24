@@ -15,7 +15,7 @@
 ///   coats:  items: the ones they go as; patterns: count of states, and for each of those its count of models and their
 ///           numbers among the block's times 8, plus which side of the block it is shown from (`Model`); blocks: first state since, pattern, first model, which of the items
 ///   mobs:   type, which of the type's looks times 2, plus 1 if it is a baby's, how wide its shadow is and how high it stands in hundredths of a block, and its layers: which shape
-///           times 2, plus 1 if it shines, and the number of its first model behind `MOB_BASE` and one more, or 0 for what the mob has inside.
+///           times 4, plus 1 if it shines and 2 if it has the color of a collar, and the number of its first model behind `MOB_BASE` and one more, or 0 for what the mob has inside.
 ///           Where items are told apart by wear, that number is the wear, and behind it the item that has it. Then what it can
 ///           wear: slot, item, how large the mob is below it in ten thousandths, from how high up in thousandths of a block, and its layers
 /// names: item since, text name in the game's registry or nothing, text English name or nothing, how rare it is,
@@ -332,6 +332,8 @@ pub struct Layer {
     pub shape: usize
     /// Whether it is as bright in the dark as in the light.
     pub shines: bool
+    /// Whether it has the color of its mob's collar. Then there are its models in each of the sixteen, one color behind the other.
+    pub dyed: bool = false
     /// The model of its first bone. Those of the others follow. Or `INSIDE`, and the shape only says where that is.
     pub number: i32
     /// Where models are told apart by wear, the item that has them, by its ID, and `number` is how worn it is. Behind those of all bones are they once more in red.
@@ -357,7 +359,7 @@ pub struct Looks {
     pub bases: u32
 }
 
-const FORMAT: u8 = 12
+const FORMAT: u8 = 13
 const MOST: usize = 65536
 // How a table says `How.Worn`.
 const WORN: u8 = 3
@@ -654,7 +656,7 @@ fn layers_in(r: mut Reader, how: How) -> List<Layer> ! WireError {
     for _ in 0usize..(try r.count(MOST)) {
         let (shape, model) = (try r.varint(), try r.varint())
         let item = if how == How.Worn and model != 0 { try r.varint() } else { 0 }
-        out.push(Layer { shape: usize.wrap(shape / 2), shines: shape % 2 == 1, number: if model == 0 { INSIDE } else if item != 0 { model } else { MOB_BASE + model - 1 }, item: item })
+        out.push(Layer { shape: usize.wrap(shape / 4), shines: shape % 2 == 1, dyed: shape / 2 % 2 == 1, number: if model == 0 { INSIDE } else if item != 0 { model } else { MOB_BASE + model - 1 }, item: item })
     }
     return out
 }

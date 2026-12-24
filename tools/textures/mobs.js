@@ -120,6 +120,35 @@ const SIX_LEGS = ['right', 'left'].flatMap(side => ['front', 'mid', 'hind'].map(
 const SNIFFER = { method: 'createBodyLayer', bones: ['body', 'head', ...SIX_LEGS], walk: ['SnifferAnimation', 'SNIFFER_WALK', ...EARS] }
 // What a nautilus wears is on its shell, which nothing moves. The rest of its body has no boxes there.
 const ON_A_SHELL = { bones: [], without: ['body', 'upper_mouth', 'inner_mouth', 'lower_mouth'] }
+const WOLF = { classes: ['animal/wolf/AdultWolfModel', 'animal/wolf/WolfModel'], method: 'createBodyLayer', given: [{ grow: 0 }], size: [64, 32], bones: ['head', ...PAWS, 'tail'] }
+const SMALL_WOLF = { classes: ['animal/wolf/BabyWolfModel', 'animal/wolf/WolfModel'], method: 'createBodyLayer', bones: WOLF.bones }
+// How high a wolf has its tail (`WolfRenderState.tailAngle`). A tame one lets it hang as it loses health, which isn't shown.
+const TAILS = { wild: Math.PI / 5, angry: 1.5393804, tame: 0.55 * Math.PI }
+const PADDING = walking({ ...paws(1.4), tail: [[1, 1.4]] })
+// An angry one doesn't wag it.
+const STALKING = walking(paws(1.4))
+// `AdultWolfModel.setSittingPose` and that of `BabyWolfModel`. The body leans by 45 degrees, which a box in a model can.
+const SITTING_WOLF = {
+  body: [Math.PI / 4, 0, 0, 0, 4, -2],
+  upper_body: [1.2566371, 0, 0, 0, 2, 0],
+  right_hind_leg: [4.712389, 0, 0, 0, 6.7, -5],
+  left_hind_leg: [4.712389, 0, 0, 0, 6.7, -5],
+  right_front_leg: [5.811947, 0, 0, 0.01, 1, 0],
+  left_front_leg: [5.811947, 0, 0, -0.01, 1, 0],
+  tail: [TAILS.tame, 0, 0, 0, 9, -2]
+}
+const SITTING_PUP = {
+  body: [-Math.PI / 4, 0, 0, 0, 2, -1],
+  right_hind_leg: [4.712389, 0, 0, 0, 3.35, -2.5],
+  left_hind_leg: [4.712389, 0, 0, 0, 3.35, -2.5],
+  right_front_leg: [5.811947, 0, 0, 0.005, 0.5, 0],
+  left_front_leg: [5.811947, 0, 0, -0.005, 0.5, 0],
+  tail: [TAILS.tame, 0, 0, 0, 4.5, -1]
+}
+const only = (part, shape) => ({ ...shape, bones: [], without: ['head', 'body', ...shape === WOLF ? ['upper_body'] : [], ...PAWS, 'tail'].filter(name => name !== part) })
+const COLLAR = { ...only('upper_body', WOLF), given: [{ grow: 0.02 }] }
+// Little of it is on the legs, and each of those would be an armor stand more.
+const WOLF_ARMOR = { ...WOLF, given: [{ grow: 0.2 }], without: [...PAWS, 'tail'] }
 const FROSTBITE = { classes: ['monster/zombie/FrostbiteModel', ...ZOMBIE], method: 'createBodyLayerWithCustomLeftArmsAndLegs', bones: LIMBS }
 
 /**
@@ -259,17 +288,37 @@ export const SHAPES = {
   camel: { ...CAMEL, classes: ['animal/camel/AdultCamelModel', 'animal/camel/CamelModel'], walk: ['CamelAnimation', 'CAMEL_WALK', 'root', 'tail', ...EARS] },
   camel_baby: { ...CAMEL, classes: ['animal/camel/BabyCamelModel', 'animal/camel/CamelModel'], walk: ['CamelBabyAnimation', 'CAMEL_BABY_WALK', 'root', 'body', 'tail', ...EARS] },
   sniffer: { ...SNIFFER, classes: ['animal/sniffer/SnifferModel'] },
-  sniffer_baby: { ...SNIFFER, classes: ['animal/sniffer/SniffletModel', 'animal/sniffer/SnifferModel'] }
+  sniffer_baby: { ...SNIFFER, classes: ['animal/sniffer/SniffletModel', 'animal/sniffer/SnifferModel'] },
+  wolf: { ...WOLF, waves: PADDING },
+  wolf_angry: { ...WOLF, turned: { tail: [TAILS.angry, 0, 0] }, waves: STALKING },
+  wolf_tame: { ...WOLF, turned: { tail: [TAILS.tame, 0, 0] }, waves: PADDING },
+  wolf_sitting: { ...WOLF, bones: ['upper_body', ...WOLF.bones], turned: SITTING_WOLF },
+  wolf_baby: { ...SMALL_WOLF, turned: { tail: [TAILS.wild, 0, 0] }, waves: PADDING },
+  wolf_angry_baby: { ...SMALL_WOLF, turned: { tail: [TAILS.angry, 0, 0] }, waves: STALKING },
+  wolf_tame_baby: { ...SMALL_WOLF, turned: { tail: [TAILS.tame, 0, 0] }, waves: PADDING },
+  wolf_sitting_baby: { ...SMALL_WOLF, turned: SITTING_PUP },
+  wolf_collar: COLLAR,
+  wolf_collar_sitting: { ...COLLAR, bones: ['upper_body'], turned: { upper_body: SITTING_WOLF.upper_body } },
+  wolf_collar_baby: only('body', SMALL_WOLF),
+  wolf_collar_sitting_baby: { ...only('body', SMALL_WOLF), turned: { body: SITTING_PUP.body } },
+  wolf_armor: { ...WOLF_ARMOR, bones: ['head'] },
+  wolf_armor_sitting: { ...WOLF_ARMOR, bones: ['upper_body', 'head'], turned: { body: SITTING_WOLF.body, upper_body: SITTING_WOLF.upper_body } }
 }
 
 const CLIMATES = ['temperate', 'cold', 'warm']
+// The coats of wolves besides the one that is as old as they are, and how the number of a look says what a wolf is besides.
+const COATS = ['ashen', 'black', 'chestnut', 'rusty', 'snowy', 'spotted', 'striped', 'woods']
+const ANGRY = 9
+const TAME = 18
+const SITS = 36
 
 /**
  * What the engine has to know of a mob besides its looks: what of its data says which look it has (`says`) and whether it is a baby, both by minecraft-data's names,
  * and what it is `like` if it does more than walk: the arms of a `skeleton` aim, those of a `zombie` are stretched out, and a `cube` is squeezed when it jumps and lands,
  * and has 1 as its look with something inside it. A `mount` wears what is in `GEAR`. A variant is the number of an entry in one of the
  * server's registries, which a data pack can change. `among` names that registry and its entries as `LOOKS` counts them. The first is what a mob is if nothing is said, or
- * if it is one of a data pack. With `strides`, how far its legs come for a block it goes and in a tick at most, if its class has an `updateWalkAnimation` of its own.
+ * if it is one of a data pack. What else its data says can make it another look (`also`): by which key, whether that has a `bit`, `is` a number or is a time `until` which it is
+ * so, and how much that adds to the look's number. With `dye`, the key of the color its collar has and the usual one. With `strides`, how far its legs come for a block it goes and in a tick at most, if its class has an `updateWalkAnimation` of its own.
  */
 export const TYPES = {
   copper_golem: { says: 'weather_state' },
@@ -324,7 +373,15 @@ export const TYPES = {
   tadpole: {},
   camel: { baby: true, strides: [6, 1] },
   sniffer: { baby: true },
-  tropical_fish: { says: 'type_variant' }
+  tropical_fish: { says: 'type_variant' },
+  wolf: {
+    says: 'variant',
+    baby: true,
+    like: 'mount',
+    among: ['wolf_variant', 'pale', ...COATS],
+    also: [['anger_end_time', 'until', 0, ANGRY], ['flags', 'bit', 4, TAME], ['flags', 'bit', 1, SITS]],
+    dye: ['collar_color', 14]
+  }
 }
 
 // What the game colors the gray pictures of tropical fish with (`CommonColors.TEXTURE_TINT_COLORS`), and their patterns (`TropicalFish.Pattern`).
@@ -355,7 +412,7 @@ const FISH = `kob white white, stripey orange gray, flopper gray gray, flopper g
 /**
  * What a mob looks like: its type, for which of what it `says` (0 if nothing, and a yes is 1), whether as a baby, the first protocol that has it, how far its shadow
  * reaches (what its renderer tells `MobRenderer`), how high it is where its type doesn't say it, and its layers, one over the other: each a picture on a shape, and
- * whether it shines in the dark. One with a `color` has that times its picture. A layer without a picture is what the mob has inside, in the middle of that shape. A mob that older games have too has no look for 0,
+ * whether it shines in the dark. One with a `color` has that times its picture, and one that is `dyed` has that of its mob's collar, which stays as it is when the mob turns red. A layer without a picture is what the mob has inside, in the middle of that shape. A mob that older games have too has no look for 0,
  * and is drawn by them.
  */
 export const LOOKS = [
@@ -508,10 +565,27 @@ export const LOOKS = [
       shadow: 0.15,
       layers: [{ shape: `tropical_fish_${size}`, picture, color: DYES[own] }, { shape: `tropical_fish_${size}_pattern`, picture: `${picture}_pattern_${at + 1}`, color: DYES[other] }]
     }
-  })
+  }),
+  // One that is tame looks so while it is angry too.
+  ...COATS.flatMap((coat, i) => ['', '_baby'].flatMap(age => [
+    { how: '', kinds: [0] },
+    { how: '_angry', kinds: [ANGRY] },
+    { how: '_tame', kinds: [TAME, TAME + ANGRY], collar: 'wolf_collar' },
+    { how: '_sitting', kinds: [TAME + SITS, TAME + ANGRY + SITS], collar: 'wolf_collar_sitting' }
+  ].map(({ how, kinds, collar }) => ({
+    type: 'wolf',
+    kinds: kinds.map(k => k + i + 1),
+    baby: !!age,
+    since: 766,
+    shadow: age ? 0.25 : 0.5,
+    layers: [
+      { shape: `wolf${how}${age}`, picture: `wolf/wolf_${coat}${collar ? '_tame' : how}${age}` },
+      ...collar ? [{ shape: `${collar}${age}`, picture: `wolf/wolf_collar${age}`, dyed: true }] : []
+    ]
+  }))))
 ]
 
-const COLORS = ['white', 'orange', 'magenta', 'light_blue', 'yellow', 'lime', 'pink', 'gray', 'light_gray', 'cyan', 'purple', 'blue', 'brown', 'green', 'red', 'black']
+const COLORS = Object.keys(DYES)
 const NAUTILI = ['nautilus', 'zombie_nautilus']
 
 /** The slots of what a mount wears, as the server numbers them. */
@@ -519,7 +593,7 @@ const BODY = 6
 const SADDLE = 7
 
 /**
- * What a grown `mount` wears: which types do, in which slot, the item, and its layers over those of the mob. With `fits`, how much smaller the mob is below it, and
+ * What a grown `mount` wears: which types do, in which of their looks if not in all, in which slot, the item, and its layers over those of the mob. With `fits`, how much smaller the mob is below it, and
  * from how high up in blocks (`HappyGhastModel.setupAnim`).
  */
 const GEAR = [
@@ -530,7 +604,14 @@ const GEAR = [
     item: `${of === 'gold' ? 'golden' : of}_nautilus_armor`,
     layers: [{ shape: 'nautilus_armor', picture: `equipment/nautilus_body/${of}` }]
   })),
-  { types: NAUTILI, slot: SADDLE, item: 'saddle', layers: [{ shape: 'nautilus_saddle', picture: 'equipment/nautilus_saddle/saddle' }] }
+  { types: NAUTILI, slot: SADDLE, item: 'saddle', layers: [{ shape: 'nautilus_saddle', picture: 'equipment/nautilus_saddle/saddle' }] },
+  ...['wolf_armor', 'wolf_armor_sitting'].map((shape, sits) => ({
+    types: ['wolf'],
+    of: kind => (kind >= SITS) === !!sits,
+    slot: BODY,
+    item: 'wolf_armor',
+    layers: [{ shape, picture: 'equipment/wolf_body/armadillo_scute' }]
+  }))
 ]
 
 const shapeNames = Object.keys(SHAPES)
@@ -538,22 +619,28 @@ const shapeNames = Object.keys(SHAPES)
 // Those with a part that would have to be larger than an armor stand can wear it.
 const LARGE = ['happy_ghast']
 
-// Where the numbers of a layer's models start. They are the same in every pack.
+// What a layer's picture is called in a pack.
+const calledAs = ({ picture, color }) => picture.replaceAll('/', '_') + (color === undefined ? '' : `_${color.toString(16)}`)
+
+// Where the numbers of a layer's models start. They are the same in every pack, and in all looks that have the same layer. One that is dyed has those of each color in a row.
 let next = MOB_NUMBERS
+const numbers = new Map()
 const withNumbers = look => ({
   ...look,
   layers: look.layers.map(layer => {
     if (!layer.picture) return layer
-    const number = next
-    next += SHAPES[layer.shape].bones.length + 1
-    return { ...layer, number }
+    const called = `${layer.shape} ${calledAs(layer)}`
+    if (!numbers.has(called)) {
+      numbers.set(called, next)
+      next += (SHAPES[layer.shape].bones.length + 1) * (layer.dyed ? COLORS.length : 1)
+    }
+    return { ...layer, number: numbers.get(called) }
   })
 })
 const numbered = LOOKS.map(withNumbers)
 const gear = GEAR.map(withNumbers)
 
-// What a layer's picture is called in a pack, and one color on another.
-const calledAs = ({ picture, color }) => picture.replaceAll('/', '_') + (color === undefined ? '' : `_${color.toString(16)}`)
+// One color on another.
 const times = (a, b) => [16, 8, 0].reduce((all, by) => all * 256 + Math.round((a >> by & 255) * (b >> by & 255) / 255), 0)
 
 /**
@@ -590,41 +677,46 @@ export function dressMobs (pack, client, newest) {
   // The first model of a shape has its boxes, and the others are that one with another picture.
   const boxes = new Map()
   const known = new Map()
-  // Puts the models of some layers into the pack, and gives the layers as the engine has them. What a mob wears isn't red with it.
-  const drawn = (layers, isWorn = false) => {
-    for (const layer of layers) {
-      const { shape, picture, color, number, shines } = layer
-      if (!picture) continue
-      const short = calledAs(layer)
-      const name = `refract:item/mob/${short}`
-      const file = `textures/entity/${picture}.png`
-      painted(name, file, protocol < SINCE.plainPictures && misread(newest.read(file)) ? color ?? 0xFFFFFF : color)
-      if (!boxes.has(shape)) boxes.set(shape, short)
-      const parts = (called, name) => Array.from({ length: SHAPES[shape].bones.length + 1 }, (_, part) => {
-        const first = `refract:item/mob/${shape}/${part}`
-        const is = called === boxes.get(shape)
-        const model = is ? first : `refract:item/mob/${shape}/${called}_${part}`
-        pack.files.set(`assets/refract/models/${model.slice(8)}.json`, is ? made(shape, name, part, file, stands && shines ? how + 16 : how) : text({ parent: first, textures: { 0: name, particle: name } }))
-        return model
-      })
-      const models = parts(short, name)
-      if (!wears) entries.push(...models.map((model, part) => [number + part, model]))
-      else if (!known.has(`${shape} ${short}`)) {
-        // What shines stays as it is.
-        const stays = shines || isWorn
-        if (!stays) painted(`${name}_red`, file, color === undefined ? RED : times(RED, color))
-        known.set(`${shape} ${short}`, wears.add(stays ? models : [...models, ...parts(`${short}_red`, `${name}_red`)]))
+  // Puts the models of a layer into the pack, with its picture times `color`, or times that and `red`.
+  const modelsOf = ({ shape, picture, shines }, color, red) => {
+    const short = calledAs({ picture, color })
+    const file = `textures/entity/${picture}.png`
+    if (!boxes.has(shape)) boxes.set(shape, short)
+    const called = red ? `${short}_red` : short
+    const name = `refract:item/mob/${called}`
+    if (red) painted(name, file, color === undefined ? RED : times(RED, color))
+    else painted(name, file, protocol < SINCE.plainPictures && misread(newest.read(file)) ? color ?? 0xFFFFFF : color)
+    return Array.from({ length: SHAPES[shape].bones.length + 1 }, (_, part) => {
+      const first = `refract:item/mob/${shape}/${part}`
+      const is = called === boxes.get(shape)
+      const model = is ? first : `refract:item/mob/${shape}/${called}_${part}`
+      pack.files.set(`assets/refract/models/${model.slice(8)}.json`, is ? made(shape, name, part, file, stands && shines ? how + 16 : how) : text({ parent: first, textures: { 0: name, particle: name } }))
+      return model
+    })
+  }
+  // Puts those of some layers into it, and gives the layers as the engine has them. What a mob wears isn't red with it, and what shines stays as it is.
+  const drawn = (layers, isWorn = false) => layers.map(layer => {
+    const { shape, picture, color, number, shines, dyed } = layer
+    const as = { shape: shapeNames.indexOf(shape), shines, dyed, number }
+    if (!picture) return as
+    const called = `${shape} ${calledAs(layer)}`
+    if (!known.has(called)) {
+      const models = dyed ? COLORS.flatMap(dye => modelsOf(layer, DYES[dye])) : modelsOf(layer, color)
+      if (wears) known.set(called, wears.add(shines || isWorn || dyed ? models : [...models, ...modelsOf(layer, color, true)]))
+      else {
+        known.set(called, {})
+        entries.push(...models.map((model, i) => [number + i, model]))
       }
     }
-    return layers.map(layer => ({ shape: shapeNames.indexOf(layer.shape), shines: layer.shines, number: layer.number, ...wears && layer.picture && known.get(`${layer.shape} ${calledAs(layer)}`) }))
-  }
+    return { ...as, ...known.get(called) }
+  })
   for (const { type, kinds, baby = false, since, shadow, high, layers } of numbered) {
     if (own >= since || (stands && layers.some(l => LARGE.includes(l.shape)))) continue
     const shown = drawn(layers)
     for (const kind of kinds) pack.mobs.push({ type, kind, baby, shadow, high, layers: shown, gear: [] })
   }
-  for (const { types, slot, item, fits, layers } of gear) {
-    const wearers = pack.mobs.filter(m => types.includes(m.type) && !m.baby)
+  for (const { types, of, slot, item, fits, layers } of gear) {
+    const wearers = pack.mobs.filter(m => types.includes(m.type) && !m.baby && (!of || of(m.kind)))
     if (!wearers.length) continue
     const worn = { slot, item, fits, layers: drawn(layers, true) }
     for (const m of wearers) m.gear.push(worn)
@@ -634,6 +726,8 @@ export function dressMobs (pack, client, newest) {
     return
   }
   if (!entries.length) return
+  // A look can have a layer of one before it that this game doesn't lack.
+  entries.sort((a, b) => a[0] - b[0])
   const usual = `minecraft:item/${CARRIER}`
   const all = [...entries, [entries.at(-1)[0] + 1, usual]]
   const overrides = all.map(([n, model]) => ({ predicate: { custom_model_data: n }, model }))

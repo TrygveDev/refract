@@ -22,7 +22,7 @@ module likeness
 
 import alike.{HEAD, NONE, doubles, floats, half, ids, number, pair, shorts, turn}
 import drawn.{Drawn, ID, told}
-import gen.looks.{MOB_DATA}
+import gen.looks.{MOB_DATA, MOB_STATES}
 import likeness_gear.{Worn}
 import mappings.mobs.{MOBS, NEWEST}
 import mounts.{STEERED}
@@ -88,6 +88,7 @@ const TEXT_LOOKS: u8 = 27
 const END: u8 = 0xFF
 const BYTE: i32 = 0
 const INT: i32 = 1
+const LONG: i32 = 2
 const FLOAT: i32 = 3
 const COMPONENT: i32 = 5
 const NO_OR_COMPONENT: i32 = 6
@@ -165,6 +166,11 @@ const LIKE_A_ZOMBIE: u8 = 2
 const LIKE_A_CUBE: u8 = 3
 /// This one wears what players put on it to ride it.
 const LIKE_A_MOUNT: u8 = 4
+/// How a mob's data says that it has another look (`MOB_STATES`): by a bit, a number, or a time that is to come.
+const HAS_BIT: u8 = 1
+const IS_NUMBER: u8 = 2
+const UNTIL: u8 = 3
+const DYE: u8 = 4
 /// And how they are held now (`Said.arms`). Only these swing.
 const SWINGING: u8 = 0
 /// With a bow, to where the mob looks (`HumanoidModel.ArmPose.BOW_AND_ARROW`).
@@ -195,6 +201,9 @@ struct Says {
     /// If its look is an entry of one of the server's registries: that one, and what the looks 0, 1 and so on are called there.
     registry: String
     names: List<String>
+    /// What else makes it another look (`gen.looks.MOB_STATES`): where, how that says so, a number, and what it adds to the look's. And where the color of its collar is.
+    states: List<(u8, u8, i32, i32)>
+    dye: (u8, i32)
 }
 
 /// What a (client, server) pair needs. Made once and shared by its connections.
@@ -218,6 +227,7 @@ pub struct Likenesses {
     hurt: i32
     login: i32
     respawn: i32
+    clock: i32
     step: i32
     step_and_look: i32
     /// What tells of armor stands.
@@ -238,6 +248,11 @@ struct Body {
     variant: i32 = 0
     baby: bool = false
     look: usize? = none
+    /// What its data says of that by itself, how much each of the `Says.states` that hold adds to it, when one of those ends, or 0, and the color of its collar.
+    coat: i32 = 0
+    states: [i32; 3] = [0, 0, 0]
+    ends: i64 = 0
+    dye: i32 = 0
     at: Vec
     /// Where it walks to and looks to, as the server says it, and how its body stands, in degrees.
     yaw: f64
@@ -359,6 +374,9 @@ pub struct Likeness {
     haunted: bool = false
     /// How many armor stands the steps were last told that there are (`Likenesses.told_stands`).
     lent: usize = 0
+    /// Whether a mob looks another way until some time, and the server's time as it last said it while that was so.
+    awaits: bool = false
+    time: i64 = 0
     /// Whether a mob is at something that goes on by itself, and when the host was last asked to come back for that (`Likenesses.wakes`).
     pub restless: bool = false
     woken: i64 = 0
@@ -497,7 +515,8 @@ impl Likeness {
             let many = i32.wrap(self.sheets[l.shape].bones.len())
             for (i, bone) in self.sheets[l.shape].bones.enumerate() {
                 let model = if l.number == INSIDE { INSIDE } else { l.number + i32.wrap(i) }
-                if not bone.is_empty() { out.push(Shown { id: id, shape: l.shape, bone: i, number: model, item: l.item, red: model + many, by: (fit ?? Fit {}).by, shines: l.shines, worn: fit == none }) }
+                let colored = if l.dyed { model + b.dye * many } else { model }
+                if not bone.is_empty() { out.push(Shown { id: id, shape: l.shape, bone: i, number: colored, item: l.item, red: model + many, by: (fit ?? Fit {}).by, shines: l.shines, worn: fit == none or l.dyed }) }
                 id += 1
             }
         }
@@ -608,6 +627,7 @@ pub fn likenesses(client: i32, server: i32, packets: List<str>, back: List<str>,
         hurt: place(packets, "damage_event"),
         login: place(packets, "login"),
         respawn: place(packets, "respawn"),
+        clock: place(packets, "update_time"),
         step: place(packets, "rel_entity_move"),
         step_and_look: place(packets, "entity_move_look"),
         strings: Strings {
@@ -630,7 +650,10 @@ fn says(name: str) -> Says? {
     let at = MOB_DATA.to_list().position(|l| l.0 == name) else return none
     let (_, look, usual, baby, like, strides, words) = MOB_DATA[at]
     let among = words.split(" ")
-    return some(Says { look: look, usual: usual, baby: baby, like: like, strides: (f64(strides.0), f64(strides.1)), registry: "minecraft:{among[0]}", names: among[1..].map(|n| "minecraft:{n}") })
+    let its = MOB_STATES.to_list().filter(|s| s.0 == name)
+    let dye = its.position(|s| s.2 == DYE).map(|n| (its[n].1, its[n].3)) ?? (0u8, 0)
+    let states = its.filter(|s| s.2 != DYE).map(|s| (s.1, s.2, s.3, s.4))
+    return some(Says { states: states, dye: dye, look: look, usual: usual, baby: baby, like: like, strides: (f64(strides.0), f64(strides.1)), registry: "minecraft:{among[0]}", names: among[1..].map(|n| "minecraft:{n}") })
 }
 
 impl Likenesses {
@@ -662,13 +685,13 @@ impl Likenesses {
     /// Whether `follow` has to see packet `id` now.
     pub fn watches(self, m: Likeness, id: i32) -> bool {
         if m.mobs.is_empty() { return (id == self.spawn or id == self.login) and not m.refused }
-        return id == self.look or id == self.head or self.moves.has(id) or id == self.metadata or id == self.equipment or id == self.spawn or id == self.removed or id == self.riders or id == self.event or id == self.hurt or id == self.login or id == self.respawn
+        return id == self.look or id == self.head or self.moves.has(id) or id == self.metadata or id == self.equipment or id == self.spawn or id == self.removed or id == self.riders or id == self.event or id == self.hurt or id == self.login or id == self.respawn or (id == self.clock and m.awaits)
     }
 
     /// The packets `follow` may have to see.
     pub fn watched(self) -> List<i32> {
         var out = self.moves.all()
-        out.extend([self.look, self.head, self.metadata, self.equipment, self.spawn, self.removed, self.riders, self.event, self.hurt, self.login, self.respawn])
+        out.extend([self.look, self.head, self.metadata, self.equipment, self.spawn, self.removed, self.riders, self.event, self.hurt, self.login, self.respawn, self.clock])
         return out
     }
 
@@ -694,6 +717,10 @@ impl Likenesses {
             return none
         }
         if id == self.removed { return try leave(mut m, mut r) }
+        if id == self.clock {
+            self.passes(mut m, try r.i64(), mut behind)
+            return none
+        }
         if id == self.riders {
             try self.mounts(mut m, mut r, mut behind)
             return none
@@ -825,7 +852,8 @@ impl Likenesses {
         let inside = found else return
         if inside == b.inside { return }
         if b.first != 0 { self.hide(m, mob, mut b, mut behind) }
-        b.variant = if inside.is_empty() { 0 } else { 1 }
+        b.coat = if inside.is_empty() { 0 } else { 1 }
+        b.variant = b.coat
         b.inside = inside
         b.look = m.look_of(b.kind, b.variant, b.baby)
         self.settle(mut m, mob, mut b, mut behind)
@@ -884,7 +912,7 @@ impl Likenesses {
         let pitch = f64(angle_to_degrees(try r.u8()))
         let yaw = f64(angle_to_degrees(try r.u8()))
         let head = f64(angle_to_degrees(try r.u8()))
-        m.mobs.insert(mob, Body { kind: kind, variant: its.usual, look: m.look_of(kind, its.usual, false), at: at, yaw: yaw, head: head, pitch: pitch, body: yaw, held: head, since: m.now, came: m.now, near: m.mobs.len() < m.most })
+        m.mobs.insert(mob, Body { kind: kind, variant: its.usual, coat: its.usual, dye: its.dye.1, look: m.look_of(kind, its.usual, false), at: at, yaw: yaw, head: head, pitch: pitch, body: yaw, held: head, since: m.now, came: m.now, near: m.mobs.len() < m.most })
     }
 
     // `set_passengers`. What rides something goes where that goes, and the server says nothing of it until it has got off.
@@ -916,15 +944,16 @@ impl Likenesses {
 
     // `entity_metadata`, which `r` has read the mob's number of. While the mob's parts are shown, nobody sees the stand-in.
     fn learns(self, m: mut Likeness, mob: i32, b: mut Body, r: mut Reader, behind: mut List<Drawn>) -> List<u8>? {
-        let (flags, variant, baby, name, named) = (b.flags, b.variant, b.baby, b.name.copy(), b.named)
+        let (flags, variant, baby, name, named, dye) = (b.flags, b.variant, b.baby, b.name.copy(), b.named, b.dye)
         // What can't be read is reported by the step that reads it.
         let at = match self.data(m, mut b, mut r) { ok(found) => found, err(_) => none }
         b.known = true
+        if b.ends != 0 { m.awaits = true }
         let shown = b.first != 0
         let before = b.look
         if variant != b.variant or baby != b.baby { b.look = m.look_of(b.kind, b.variant, b.baby) }
         // Another look, and a name, are rare enough for all of it to be shown anew.
-        if shown and (before != b.look or named != b.named or name != b.name) { self.hide(m, mob, mut b, mut behind) }
+        if shown and (before != b.look or named != b.named or name != b.name or dye != b.dye) { self.hide(m, mob, mut b, mut behind) }
         self.settle(mut m, mob, mut b, mut behind)
         if not shown or b.first == 0 { return none }
         if (flags ^ b.flags) & GLOWS != 0 { self.glow(m, b, mut behind) }
@@ -935,6 +964,36 @@ impl Likenesses {
         var bytes = r.rest()
         bytes[its_flags] = self.unseen(b.flags)
         return some(bytes)
+    }
+
+    // The server says what time it is, after which some mobs look as they did before, such as a wolf that isn't angry any more: it says nothing else of that.
+    fn passes(self, m: mut Likeness, time: i64, behind: mut List<Drawn>) {
+        m.time = time
+        m.awaits = false
+        for id in m.ids() {
+            if let known = m.mobs.find(id) { if known.ends == 0 { continue } }
+            var b = m.mobs.remove(id) else continue
+            if b.ends > time {
+                m.awaits = true
+            } else {
+                b.ends = 0
+                self.looks_as(m, mut b)
+                let look = m.look_of(b.kind, b.variant, b.baby)
+                if look != b.look {
+                    if b.first != 0 { self.hide(m, id, mut b, mut behind) }
+                    b.look = look
+                    self.settle(mut m, id, mut b, mut behind)
+                }
+            }
+            if m.follows(b) { m.mobs.insert(id, b) }
+        }
+    }
+
+    // Finds out which of its kind's looks a mob has by what its data has said.
+    fn looks_as(self, m: Likeness, b: mut Body) {
+        let its = self.says[usize.wrap(b.kind)] else return
+        b.variant = b.coat
+        for (i, s) in its.states.enumerate() { if s.1 != UNTIL or b.ends > m.time { b.variant += b.states[i] } }
     }
 
     // Reads what there is to know in a mob's data. Gives the place of its flags.
@@ -952,8 +1011,18 @@ impl Likenesses {
             } else if entry.index != 0 and entry.index == its.baby {
                 b.baby = try r.bool()
             } else if entry.index != 0 and entry.index == its.look {
-                b.variant = if entry.serializer == YES { i32((try r.u8())) } else { try r.varint() }
-                if not its.names.is_empty() { b.variant = m.look_among(b.kind, b.variant) }
+                b.coat = if entry.serializer == YES { i32((try r.u8())) } else { try r.varint() }
+                if not its.names.is_empty() { b.coat = m.look_among(b.kind, b.coat) }
+            } else if entry.index != 0 and entry.index == its.dye.0 {
+                b.dye = (try r.varint()) & 15
+            } else if entry.index != 0 and its.states.any(|s| s.0 == entry.index) {
+                let told_so = if entry.serializer == LONG { try r.varlong() } else if entry.serializer == BYTE or entry.serializer == YES { i64((try r.u8())) } else { i64((try r.varint())) }
+                for (i, s) in its.states.enumerate() {
+                    if s.0 != entry.index { continue }
+                    let holds = match s.1 { HAS_BIT => told_so & i64(s.2) != 0, IS_NUMBER => told_so == i64(s.2), _ => told_so > 0 }
+                    b.states[i] = if holds { s.3 } else { 0 }
+                    if s.1 == UNTIL { b.ends = if holds { told_so } else { 0 } }
+                }
             } else {
                 var gone = Writer.new()
                 try value(self.items, entry.serializer, mut r, mut gone)
@@ -964,6 +1033,7 @@ impl Likenesses {
                 }
             }
         }
+        self.looks_as(m, mut b)
         return at
     }
 

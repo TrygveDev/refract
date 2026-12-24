@@ -13,7 +13,7 @@ pub const LOOKS: [u8; 554835] = embed("looks.bin")
 /// it says whether it is a baby, or 0, and what it is like if it does more than walk: 1 a skeleton, which aims, 2 a zombie, which stretches out its arms, 3 a cube,
 /// which is squeezed and has something inside, 4 a mount, which wears a saddle or a harness. Behind that how far its legs come for a block, and in a tick at most. And if which look it has is an entry of one of
 /// the server's registries: the registry, and what the looks 0, 1 and so on are called there.
-pub const MOB_DATA: [(str, u8, i32, u8, u8, (u8, u8), str); 51] = [
+pub const MOB_DATA: [(str, u8, i32, u8, u8, (u8, u8), str); 52] = [
     ("copper_golem", 16, 0, 0, 0, (4, 1), ""),
     ("bogged", 16, 0, 0, 1, (4, 1), ""),
     ("parched", 0, 0, 0, 1, (4, 1), ""),
@@ -65,4 +65,14 @@ pub const MOB_DATA: [(str, u8, i32, u8, u8, (u8, u8), str); 51] = [
     ("camel", 0, 0, 16, 0, (6, 1), ""),
     ("sniffer", 0, 0, 16, 0, (4, 1), ""),
     ("tropical_fish", 17, 0, 0, 0, (4, 1), ""),
+    ("wolf", 23, 0, 16, 4, (4, 1), "wolf_variant pale ashen black chestnut rusty snowy spotted striped woods"),
+]
+
+/// What else in a mob's data says which look it has: the mob, where that is, how it says so, a number, and how much it adds to the number of its look. It says so if it
+/// 1 has that bit, 2 is that number, or 3 is a time that is still to come. With 4 it is the color of its collar, which is that number while the server says nothing of it.
+pub const MOB_STATES: [(str, u8, u8, i32, i32); 4] = [
+    ("wolf", 22, 3, 0, 9),
+    ("wolf", 18, 1, 4, 18),
+    ("wolf", 18, 1, 1, 36),
+    ("wolf", 21, 4, 14, 0),
 ]

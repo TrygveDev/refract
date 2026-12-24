@@ -104,6 +104,12 @@ fn looks_of(protocol: i32) -> List<Mob> {
     var gear = List<Gear>()
     for (slot, item, number) in [(6, ARMOR, 74), (7, SADDLE, 76)] { gear.push(Gear { slot: slot, item: item, layers: [Layer { shape: 2, shines: false, number: MOB_BASE + number }] }) }
     looks.push(Mob { kind: kind_of("nautilus"), look: 0, shadow: 0.7, high: 0.95, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 70 }], gear: gear })
+    // A wolf that isn't pale, one that is angry, and one that is tame or sits, with a collar that has a model for each color and part.
+    for (look, shape, collar) in [(1, 0usize, 0usize), (10, 1, 0), (19, 0, 3), (28, 0, 3), (55, 1, 3)] {
+        var layers: List<Layer> = [Layer { shape: shape, shines: false, number: MOB_BASE + (if shape == 0 { 78 } else { 82 }) }]
+        if collar != 0 { layers.push(Layer { shape: collar, shines: false, dyed: true, number: MOB_BASE + 90 }) }
+        looks.push(Mob { kind: kind_of("wolf"), look: look, shadow: 0.5, high: 0.85, layers: layers })
+    }
     // Up to 1.13.2 the models are looks of an item that wears out, and those in red come behind them.
     if protocol < 477 {
         for look in mut looks {
@@ -797,6 +803,83 @@ fn a_cow_of_a_cold_place_is_shown_and_the_usual_one_left_to_the_game() {
     assert(cow(mut c, 6, 16, 8, 0) == 0usize)
     // The game does those by itself from then on.
     for id in 3..7 { assert(c.gets("entity_metadata", one_entry_of(id, 18, 23, 3)).len() == 1usize) }
+}
+
+// The wolf's data: its coat by the registry, whether it sits and is tame, the color of its collar, and until when it is angry.
+fn a_wolf(id: i32, coat: i32, flags: u8, dye: i32, angry: i64) -> Writer {
+    var w = Writer.new()
+    w.varint(id)
+    w.raw([18, 0, flags, 21, 1])
+    w.varint(dye)
+    w.raw([22, 2])
+    w.varlong(angry)
+    w.raw([23, 25])
+    w.varint(coat)
+    w.u8(0xFF)
+    return w
+}
+
+fn it_is(time: i64) -> Writer {
+    var w = Writer.new()
+    w.i64(time)
+    w.varint(0)
+    return w
+}
+
+// The numbers of the models that are shown.
+fn models(all: List<(String, List<u8>)>) -> List<i32> {
+    var out = List<i32>()
+    for (name, body) in all {
+        if name != "entity_metadata" { continue }
+        let bytes = body.copy()
+        // An `item_model` or a number, both of which end in the model's as a float.
+        for at in 0usize..bytes.len().max(4) - 4 {
+            var r = Reader.new(bytes[at..at + 4])
+            let n = r.f32()!
+            if n >= f32.nearest(MOB_BASE) and n < f32.nearest(MOB_BASE + 1000) { out.push(i32.wrap(i64.saturate(f64(n))) - MOB_BASE) }
+        }
+    }
+    return out
+}
+
+@test
+fn a_wolf_looks_as_its_coat_its_owner_and_its_mood_have_it() {
+    var c = joined(766, 8usize)
+    assert(c.l.lists(mut c.m, a_registry("minecraft:wolf_variant", ["minecraft:pale", "minecraft:ashen"])).len() > 0usize)
+    // The usual coat is the game's own, whatever else it is.
+    _ = c.spawns_a("wolf", 1, 0.0)
+    assert(count(c.gets("entity_metadata", a_wolf(1, 0, 5, 3, 0)), "spawn_entity") == 0usize)
+    // A wild one, a tame one, which has a collar, and one that sits.
+    for (id, flags, dye, angry, shown, first_of_collar) in [(2, 0u8, 14, -1i64, 3usize, 0), (3, 4, 14, 0, 5, 118), (4, 4, 0, 0, 5, 90), (5, 5, 3, 0, 5, 96)] {
+        _ = c.spawns_a("wolf", id, 0.0)
+        let all = c.gets("entity_metadata", a_wolf(id, 1, flags, dye, angry))
+        assert(count(all, "spawn_entity") == shown, "{id}: {count(all, "spawn_entity")}")
+        assert(first_of_collar == 0 or models(all).contains(first_of_collar), "{id}: {models(all)}")
+    }
+    // Another color, and one that gets up.
+    let dyed = one_entry_of(3, 21, 1, 1)
+    assert(models(c.gets("entity_metadata", dyed)).contains(92))
+    let up = c.gets("entity_metadata", one_entry_of(5, 18, 0, 4))
+    assert(count(up, "entity_destroy") == 1usize and models(up).contains(79) and models(up).contains(96) and not models(up).contains(83))
+    // Its collar doesn't turn red with it.
+    var hurt = Writer.new()
+    for n in [5, 1, 0, 0] { hurt.varint(n) }
+    hurt.bool(false)
+    assert(count(c.gets("damage_event", hurt), "entity_metadata") == 3usize)
+}
+
+@test
+fn an_angry_wolf_calms_down_when_its_time_has_come() {
+    var c = joined(766, 8usize)
+    _ = c.l.lists(mut c.m, a_registry("minecraft:wolf_variant", ["minecraft:pale", "minecraft:ashen"]))
+    _ = c.spawns_a("wolf", 1, 0.0)
+    assert(not c.l.watches(c.m, id_of("update_time")))
+    assert(models(c.gets("entity_metadata", a_wolf(1, 1, 0, 14, 500))) == [83, 84, 85])
+    // Not before that, and then nobody has to know the time any longer.
+    assert(c.gets("update_time", it_is(499)).len() == 1usize and c.l.watches(c.m, id_of("update_time")))
+    let calm = c.gets("update_time", it_is(500))
+    assert(count(calm, "entity_destroy") == 1usize and models(calm) == [79, 80, 81])
+    assert(not c.l.watches(c.m, id_of("update_time")))
 }
 
 // What a cube wears on its body, behind a hand without anything in it.
