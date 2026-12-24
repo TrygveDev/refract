@@ -1,5 +1,6 @@
 {
   "commands": [
+    "difficulty normal",
     "gamerule spawn_mobs false",
     "gamerule advance_time false",
     "gamerule mob_griefing false",
@@ -34,7 +35,7 @@
     { "wait": 2500 },
     { "shot": "two creakings" },
     { "command": "kill @e[type=!player]" },
-    { "look": [0.5, 0.4, 4] },
+    { "stand": [0.5, 0, 0.5], "look": [0.5, 0.4, 4] },
     { "command": "summon armadillo -1.5 -60 3.5 {NoAI:1b,Silent:1b,Rotation:[180f,0f]}" },
     { "command": "summon armadillo -0.2 -60 3.5 {NoAI:1b,Silent:1b,Rotation:[90f,0f]}" },
     { "command": "summon armadillo 1.1 -60 3.5 {NoAI:1b,Silent:1b,state:\"scared\",Rotation:[150f,0f]}" },
@@ -42,7 +43,7 @@
     { "wait": 2500 },
     { "shot": "two armadillos, one that is a ball, and a baby" },
     { "command": "kill @e[type=!player]" },
-    { "look": [0.5, 0.6, 5] },
+    { "stand": [0.5, 0, 0.5], "look": [0.5, 0.6, 5] },
     { "command": "summon armadillo -5.5 -60 4 {Tags:[\"walks\"],NoAI:1b,Silent:1b,Rotation:[270f,0f]}" },
     { "command": "summon creaking -5.5 -60 7 {Tags:[\"walks\"],NoAI:1b,Silent:1b,Rotation:[270f,0f]}" },
     { "command": "summon bogged -5.5 -60 5.5 {Tags:[\"walks\"],NoAI:1b,Silent:1b,Rotation:[270f,0f]}" },
@@ -58,7 +59,7 @@
     { "command": "summon iron_golem 0.5 -60 12 {NoAI:1b,Silent:1b,Invulnerable:1b}" },
     { "command": "summon bogged -2.5 -60 5 {Silent:1b,equipment:{mainhand:{id:\"minecraft:bow\"}}}" },
     { "command": "summon frostbite 3.5 -60 7 {Silent:1b}" },
-    { "look": [0.5, 0.6, 7] },
+    { "stand": [0.5, 0, 0.5], "look": [0.5, 0.6, 7] },
     { "wait": 3000 },
     { "shot": "a bogged aims and a frostbite attacks, 1" },
     { "wait": 1200 },
