@@ -8,6 +8,8 @@ import { at, HOME, spot } from '../context.js'
 const GROUND = ['honey_block', 'slime_block', 'soul_sand', 'blue_ice', 'mud']
 /** From here on (1.13) the bot sees by the state alone whether the upper half of a door is open. Before, it takes that for closed, an oak door's too. */
 const DOORS = 393
+/** The first with a mob that is solid, a shulker. 1.8 has a barrier where one sits (`engine/steps/s047_107/shells.calx`). The bot takes no mob for solid. */
+const SHULKERS = 107
 /** The last whose scaffolding is a ladder. The bot doesn't know the scaffolding the later games have. */
 const LADDER = 404
 
@@ -77,6 +79,24 @@ export default {
         if (top <= 3) ctx.problem(`climbs scaffolding: the player got no higher than ${top.toFixed(2)}`, climbs)
         await put(X, HOME.y + 5)
         await watch('stands on scaffolding', () => sleep(1000))
+        await clear()
+      }
+
+      if (ctx.protocol < SHULKERS) {
+        const shulker = '@e[tag=shell,limit=1]'
+        await server.order(`summon shulker ${X} ${HOME.y} ${Z} {Tags:["shell"],NoAI:1b,Silent:1b}`)
+        await put(HOME.x + 1.5, HOME.y)
+        const at_ = await watch('walks against a shulker', () => client.walkTo(HOME.x + 7.5, Z, () => false, 1500))
+        if (at_.x > 3.8) ctx.problem(`walks against a shulker: the player is in it, at ${at_.x}`, at_)
+        await put(X, HOME.y + 4)
+        const on = await watch('falls on a shulker', () => sleep(1500))
+        if (Math.abs(on.y - 1) > 0.1) ctx.problem(`falls on a shulker: the player is ${on.y} blocks up, and it is one high`, on)
+        await watch('jumps on a shulker', () => press('jump', 1200))
+        await server.order(`tp ${shulker} ${X} ${HOME.y} ${Z + 2}`)
+        const off = await watch('stands where a shulker goes away', () => sleep(1000))
+        if (off.y > 0.1) ctx.problem(`stands where a shulker goes away: the player is still ${off.y} blocks up`, off)
+        await server.order(`kill ${shulker}`)
+        if (!await ctx.until(() => client.block(at(4, 0, 2))?.air, 3000)) ctx.problem('the place of a dead shulker is still solid')
         await clear()
       }
 

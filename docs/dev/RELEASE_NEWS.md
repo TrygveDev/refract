@@ -13,6 +13,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
   cracks (#627).
 - From 1.9 to 1.12.2 with the pack, a click on kelp, seagrass or a sea pickle picks it. It went through them to the ground behind (#668).
 - A rocket carries who glides on 1.9 to 1.11 too. It did nothing for them, as only 1.11.1 and newer work that out by themselves (#693).
+- A shulker is solid on 1.8 too. The player walked into it and couldn't stand on one, and the server put them back three or four times a second (#PRNR).
 - An elevator of bubbles carries the player on 1.8 to 1.12.2, up over soul sand and down over magma, as fast and as high as on 26.4.1. For those games it was still water (#698).
 - Slow Falling works on 1.9 to 1.12.2: the player floats down as slowly and as far as on 26.4.1. Those games have no such effect, and it did nothing for them (#706).
 - A chest full of written books takes a third of the time or less on every older version. On a slow server it could take so long that Calcite ended the player's connection (#640).
