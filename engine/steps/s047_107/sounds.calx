@@ -1,5 +1,5 @@
 /// Protocol 107 registry order, paired with 1.8 sound keys or audible substitutes. Where 1.8 has the recordings a newer sound plays, that is its key
-/// (compared by the names of the files in 1.8.9's and 26.4.1's own `sounds.json`: the files themselves were saved again in between).
+/// (`tools/registries/sounds-1.8.txt`, which `tests/harness/bin/sounds.js` holds this against). An empty one is silence: thorns made no noise on 1.8.
 /// Source identifiers from PrismarineJS minecraft-data pc/1.9.4/sounds.json (MIT),
 /// excluding item.elytra.flying as confirmed against the 1.9 registration order.
 module steps.s047_107.sounds
@@ -7,6 +7,7 @@ module steps.s047_107.sounds
 import state.{Bound, Dir, State}
 import step.{Ctx, Handler, Table}
 import steps.s047_107.store.{Store}
+import wire.{Writer}
 
 const SOUNDS: [(str, str); 443] = [
     ("ambient.cave", "ambient.cave.cave"),
@@ -131,7 +132,7 @@ const SOUNDS: [(str, str); 443] = [
     ("block.wooden_door.open", "random.door_open"),
     ("block.wooden_trapdoor.close", "random.door_close"),
     ("block.wooden_trapdoor.open", "random.door_open"),
-    ("enchant.thorns.hit", "damage.thorns"),
+    ("enchant.thorns.hit", ""),
     ("entity.armorstand.break", "dig.wood"),
     ("entity.armorstand.fall", "dig.wood"),
     ("entity.armorstand.hit", "step.wood"),
@@ -268,8 +269,8 @@ const SOUNDS: [(str, str); 443] = [
     ("entity.itemframe.place", "dig.wood"),
     ("entity.itemframe.remove_item", "random.pop"),
     ("entity.itemframe.rotate_item", "random.click"),
-    ("entity.leashknot.break", "random.break"),
-    ("entity.leashknot.place", "dig.wood"),
+    ("entity.leashknot.break", "mob.horse.leather"),
+    ("entity.leashknot.place", "mob.horse.leather"),
     ("entity.lightning.impact", "random.explode"),
     ("entity.lightning.thunder", "ambient.weather.thunder"),
     ("entity.lingeringpotion.throw", "random.bow"),
@@ -342,8 +343,8 @@ const SOUNDS: [(str, str); 443] = [
     ("entity.slime.hurt", "mob.slime.big"),
     ("entity.slime.jump", "mob.slime.big"),
     ("entity.slime.squish", "mob.slime.big"),
-    ("entity.small_magmacube.death", "mob.magmacube.small"),
-    ("entity.small_magmacube.hurt", "mob.magmacube.small"),
+    ("entity.small_magmacube.death", "mob.slime.small"),
+    ("entity.small_magmacube.hurt", "mob.slime.small"),
     ("entity.small_magmacube.squish", "mob.magmacube.small"),
     ("entity.small_slime.death", "mob.slime.small"),
     ("entity.small_slime.hurt", "mob.slime.small"),
@@ -427,7 +428,7 @@ const SOUNDS: [(str, str); 443] = [
     ("item.firecharge.use", "mob.ghast.fireball"),
     ("item.flintandsteel.use", "fire.ignite"),
     ("item.hoe.till", "dig.gravel"),
-    ("item.shield.block", "random.anvil_land"),
+    ("item.shield.block", "mob.zombie.wood"),
     ("item.shield.break", "random.break"),
     ("item.shovel.flatten", "dig.gravel"),
     ("music.creative", "music.game.creative"),
@@ -463,15 +464,23 @@ fn named(key: String) -> String {
     return key.copy()
 }
 
+/// Tells the client to play `name`, with the rest of what the server said but for the category, which 1.8 has in its own list.
+fn play(ctx: mut Ctx<Store>, name: String) ! Error {
+    if name.is_empty() { return }
+    var out = Writer.new()
+    out.string(name, 256)
+    _ = try ctx.r.varint()
+    try ctx.r.copy_to(mut out, 17usize)
+    ctx.to_client("named_sound_effect", out)
+}
+
 struct Numeric {}
 
 impl Handler<Store> for Numeric {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let id = try ctx.r.varint()
         if id < 0 or usize.wrap(id) >= SOUNDS.len() { fail "unknown 1.9 sound {id}" }
-        ctx.w.string(String(SOUNDS[usize.wrap(id)].1), 256)
-        _ = try ctx.r.varint()
-        try ctx.r.copy_to(mut ctx.w, 17usize)
+        try play(mut ctx, String(SOUNDS[usize.wrap(id)].1))
     }
 }
 
@@ -479,16 +488,15 @@ struct Named {}
 
 impl Handler<Store> for Named {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.w.string(named(try ctx.r.string(256)), 256)
-        _ = try ctx.r.varint()
-        try ctx.r.copy_to(mut ctx.w, 17usize)
+        let name = named(try ctx.r.string(256))
+        try play(mut ctx, name)
     }
 }
 
 /// Both forms lose the category and use the older named packet.
 pub fn register(t: mut Table<Store>) {
-    t.rewrite_as<Numeric>(Dir.Down, State.Play, Bound.Clientbound, "sound_effect", "named_sound_effect")
-    t.rewrite<Named>(Dir.Down, State.Play, Bound.Clientbound, "named_sound_effect")
+    t.custom<Numeric>(Dir.Down, State.Play, Bound.Clientbound, "sound_effect")
+    t.custom<Named>(Dir.Down, State.Play, Bound.Clientbound, "named_sound_effect")
 }
 
 @test

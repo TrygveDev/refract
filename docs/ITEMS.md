@@ -376,19 +376,15 @@ stand-in they have without the pack, because the game shows more of that one tha
 | A map | 16 | The game draws the map, in the hand and in a frame. |
 | A shulker box without a color, from 1.11 on | 0 to 1 | The game says what is in it when the player points at it. |
 
-Of those with a look 618 to 755 are their stand-in in the player's own hands, in the slot of the hotbar that is chosen and in the other hand. It does
+Of those with a look 524 to 630 are their stand-in in the player's own hands, in the slot of the hotbar that is chosen and in the other hand. It does
 something there that a sword or a tool doesn't, and being usable goes before looks. They look like themselves in every other slot, in chests, on the ground, in frames and in
 the hands of others:
 
 | Item | How many | Why |
 |---|---|---|
-| A block shown as a block | 578 to 693 | The game puts it down at once. |
+| A block shown as a block, if somebody can stand on it | 518 to 623 | The game puts it down at once. Later, whoever bridges a gap would fall. |
 | Food and drink | 4 to 5 | The game itself holds it to the mouth. |
 | A wind charge | 1 | It rests between two, which every other item shown as that tool would show too. |
-| A dye or a banner pattern | 14 | These games have no loom. Refract shows it in a chest, and has to know what lies in it. It is its stand-in there too. |
-| A boat or raft | 16 | The game puts it down at once. |
-| A bucket with something in it | 4 to 8 | The game pours it out or drinks it by itself. |
-| A shulker box, up to 1.10.2 | 0 to 17 | A block, which the game puts down at once. |
 | Suspicious stew | 1 | The game itself holds it to the mouth. |
 
 ## What a creative player's stack loses
