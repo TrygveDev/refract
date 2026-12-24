@@ -33,7 +33,7 @@ import gen.digging.{DIGGING}
 import mappings.lookup.{Mappings, Registry, load}
 import mappings.mobs.{NEWEST}
 import textures.alike.{sent_as}
-import textures.looks.{looks_for}
+import textures.looks.{in_pack, looks_for}
 import wire.{Position, Reader, WireError, Writer}
 
 /// The first protocol (26.4) that digs every block of 26.4.1 as the server does. A test looks at every block.
@@ -270,14 +270,7 @@ pub fn dig_speeds(client: i32, server: i32, clientbound: List<str>, serverbound:
 /// The state of the server's that a client of protocol `client` gets in place of its state `state`. `dressed` says whether it has
 /// Refract's pack.
 pub fn sent_for(client: i32, dressed: bool, state: i32) -> i32 {
-    var to = state
-    if dressed {
-        for run in looks_for(client).states {
-            if state >= run.first and state < run.first + run.count {
-                to = run.target + (state - run.first) * run.step
-            }
-        }
-    }
+    let to = if dressed { in_pack(client, state) } else { state }
     for (from, alike) in sent_as(client) {
         if from == to { return alike }
     }

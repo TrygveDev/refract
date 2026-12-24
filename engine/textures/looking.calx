@@ -513,7 +513,7 @@ fn done<H: Host>(h: mut H, now: mut Now, at: usize, work: Work) {
     }
     // Where the game holds several packs it reads the lists of all.
     let trims = protocol < SEVERAL_PACKS and work.theirs.trims
-    let found = left_message(mark_of(url), some(Hidden { items: work.search.hidden.items.copy(), runs: work.search.hidden.runs.copy(), trims: trims }))
+    let found = left_message(mark_of(url), some(Hidden { items: work.search.hidden.items.copy(), runs: work.search.hidden.runs.copy(), trims: trims, stands: work.theirs.stands }))
     h.remember(answer_of(at), found)
     h.remember(String(WORK), [])
     now.jobs[at].stage = Stage.Done
