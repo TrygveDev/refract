@@ -149,6 +149,7 @@ an old mob of the same shape there, and on 1.9 to 1.12.2 one tropical fish in te
 - On 1.9 to 1.19.3 it is half as many, so 16 golems, because armor stands show them there, which those games draw more slowly. The same stands show newer blocks, so there are fewer over blocks while such mobs are near. Mobs
   shown so have no shadow, and a happy ghast is too large for it and stays the old mob: only its young look real.
   An axolotl on land holds its legs as if it swam, and a fox, a panda or a camel doesn't sit or lie down.
+  Who rides a camel or a llama that their game lacks sees a horse while they do, because the game moves that one by itself. Everyone else sees the real one.
 
 ### Newer windows
 
