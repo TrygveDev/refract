@@ -139,6 +139,9 @@ export default {
       // What else it took away.
       for (const b of [...placed]) if (await server.hasBlock(b.pos, 'air')) placed.splice(placed.indexOf(b), 1)
       await check('blown up', eye)
+      // The ground is whole again, or who walks here later is a block lower at every other step.
+      await server.order(`fill ${spot(at(-8, -3, 5))} ${spot(at(8, -2, 20))} minecraft:dirt`)
+      await server.order(`fill ${spot(at(-8, -1, 5))} ${spot(at(8, -1, 20))} minecraft:grass_block`)
 
       // Too far to have any, and in another world and back.
       await stand(100, 0)
