@@ -118,6 +118,9 @@ packets. What is left:
 - **Slow Falling begins late** up to 1.12.2. The player is told of it once they fall, which is there two moves later on a line of 100 ms: from a ledge five blocks high they come down about two thirds of a
   second sooner than on 26.4.1, and from 25 blocks as late (*its own game*, scene `falls.json`). 1.8 begins only 2.3 blocks down, since what is told then could take the next jump from who has just landed. To begin
   sooner Refract would have to know the ground before the player.
+- **The shapes an older game has of its own blocks** stay as they are: 69 on 1.8, 30 from 1.9 to 1.12.2, 26 on 1.13, 21 on 1.14 and 1.15 and 5 on 1.16 ([counted](../BLOCKS.md#why-the-rest-acts-otherwise)). More than half
+  differ by their outline alone, such as flowers, crops, stems, fire and a cactus. What a player aims at and bumps into is part of the game, which goes by the block it is shown, so only another block in its place would have
+  another shape, and it would look like that other block.
 - **Stand-ins that are solid where the block is not.** Powder snow can be stood on up to 1.16.5 by who has no pack, on 1.8 by who has not turned it on (*measured* with bots). [BLOCKS](../BLOCKS.md) has them all, on every version. Start: the block tables ([MAPPINGS](MAPPINGS.md)).
 - **A refused placing is only tried on samples**: doors, beds, a tall plant, fences and what else is joined to its neighbours, and buckets when the
   server says no (scenes `refused-halves.json` and `refused-neighbours.json`, and `protected` and `buckets` in the survival suite). What is allowed has been gone through: every item placed on land and in water, and
@@ -136,6 +139,22 @@ packets. What is left:
 
 - **Small blocks an older game has less of, in another pose.** Players who crouch, swim or glide are taken to stand
   (`engine/steps/s777_778/obstacles.calx`), so one who crawls under a hanging lantern is led around it. *Read in code.*
+- **Who is made larger is put back at a door too low for them** up to 1.20.4, seven to eight times while they walk against it (*measured* in Mojang's games). The attribute `scale` came with 1.20.5, and an older
+  game takes its own player to be 1.8 blocks high, so it walks in where the server doesn't let them. Only a command or a plugin makes a player larger. A step could stop them at the door as it does before small blocks
+  (`obstacles`), if it knew every block around them.
+- **A 1.8 player can wear elytra, but not glide.** The game shows a leather tunic and falls. The branch `play/elytra-on-1.8` (#732) has them carry a player, opened with two presses of the jump key; what it still has to show stands there.
+- **What a plugin or a command changes about a player's body does nothing for the player** up to 1.20.4: gravity, jump strength, faster digging (`block_break_speed`, `mining_efficiency`), step height, reach and size
+  (seen on 1.8.9, 1.16.5 and 1.20.4; 1.20.6 has all of it). Kits and small games use the first three, and those games can follow. None of this is begun.
+  - *Faster digging*: `engine/dig_speed.calx` reads both numbers already, but uses them only for a block the game shows as something else. Haste and mining fatigue could stand for them all the time, and not only from the
+    server's answer to a dig on, or a quick dig would still take one way there and back longer.
+  - *Jump strength*: the effect Jump Boost adds 0.1 a level to a jump of 0.42, and a level below 0 takes away, so the closest level is at most 0.05 off.
+  - *Gravity*: no effect of those games is a smaller weight on the way up, so it takes a speed with each move, as Levitation has it on 1.8 (`engine/steps/s340_393/falls.calx`).
+  - *Step height, reach and size*: the older games have fixed numbers for these and no packet that changes them. The server would let the player do more than their game tries.
+- **1.8 has no off hand.** What is there can't be seen or used, but for a shield, which goes up when the player blocks with a sword (`steps/s047_107/off_hand.calx`). Its inventory has no slot for it, and the game holds one
+  thing at a time.
+- **Geysers don't throw a player up** up to 26.3, which have no such block. By the newest game's code each tick in one adds 0.2 blocks a tick to the speed, up to 0.3 and a tenth more for each block of water below. It could go
+  the way of the bubbles, for the versions up to 1.12.2 first. *Read in code.*
+- **An arrow starts 0.27 blocks lower than a sneaking player's eyes** on 1.13.2 and older, whose player sneaks less deep. The server takes the newer height. *Read in code.*
 
 ### Containers and crafting
 
