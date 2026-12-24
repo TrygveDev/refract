@@ -16,33 +16,172 @@ export const CARRIER = 'leather_horse_armor'
 const MODELS = 'net/minecraft/client/model/'
 const WALKS = 'net/minecraft/client/animation/definitions/'
 
-const GOLEM_WALK = ['CopperGolemAnimation', 'COPPER_GOLEM_WALK']
+// The parts of a mob on two legs that move by themselves. Its hat hangs on its head, and its body stays with the mob.
+const LIMBS = ['head', 'right_arm', 'left_arm', 'right_leg', 'left_leg']
+const PAWS = ['right_hind_leg', 'left_hind_leg', 'right_front_leg', 'left_front_leg']
+const SKELETON = ['monster/skeleton/SkeletonModel', 'HumanoidModel']
+const ZOMBIE = ['monster/zombie/ZombieModel', 'HumanoidModel']
+const GOLEM = { classes: ['animal/golem/CopperGolemModel'], method: 'createBodyLayer', walk: ['CopperGolemAnimation', 'COPPER_GOLEM_WALK'] }
+const ARMADILLO = { classes: ['animal/armadillo/AdultArmadilloModel', 'animal/armadillo/ArmadilloModel'], method: 'createBodyLayer' }
+const BABY_ARMADILLO = { ...ARMADILLO, classes: ['animal/armadillo/BabyArmadilloModel', 'animal/armadillo/ArmadilloModel'] }
+const ALL_BUT_ITS_SHELL = ['body', 'tail', 'head', 'head_cube', 'right_ear', 'right_ear_cube', 'left_ear', 'left_ear_cube', ...PAWS]
+const BREEZE = { classes: ['monster/breeze/BreezeModel'], walk: ['BreezeAnimation', 'IDLE'] }
+const NAUTILUS = { classes: ['animal/nautilus/NautilusModel'], bones: ['upper_mouth', 'lower_mouth'], walk: ['NautilusAnimation', 'SWIMMING'] }
+const GHAST = { classes: ['animal/ghast/HappyGhastModel'], method: 'createBodyLayer', bones: Array.from({ length: 9 }, (_, i) => `tentacle${i}`) }
+// Farm animals of cold and warm places. Older games have the usual ones.
+const COW = ['animal/cow/CowModel', 'QuadrupedModel']
+const PIG = ['animal/pig/PigModel', 'QuadrupedModel']
+const CHICKEN = ['animal/chicken/ChickenModel']
+const FOUR_LEGS = { method: 'createBodyLayer', bones: ['head', ...PAWS] }
+const BIRD = { method: 'createBodyLayer', bones: ['head', 'right_leg', 'left_leg'] }
+// One cube in another, with nothing in it that moves by itself but what it has swallowed. `SulfurCubeRenderer.scale` draws both small and moves them down to the ground.
+const SULFUR_CUBE = { scale: 0.999, lower: 14.681, bones: ['cube'] }
+const SMALL_SULFUR_CUBE = { scale: 0.999, lower: 18.837, bones: ['cube'] }
+const FROSTBITE = { classes: ['monster/zombie/FrostbiteModel', ...ZOMBIE], method: 'createBodyLayerWithCustomLeftArmsAndLegs', bones: LIMBS }
 
 /**
  * Shapes by name: the model class and what it needs besides, the method, what that is given, how large its picture is where the method doesn't
- * say, how much larger the game draws the mob, the parts that move and those whose boxes aren't shown. A part comes after what it hangs on. With `walk`, the class and
- * the field of its own walk. Without, its legs swing as those of most mobs do.
+ * say, how much larger the game draws the mob and how much lower, in sixteenths of a block, the parts that move and those whose boxes aren't shown. A part comes after what it hangs on. With `walk`, the class and
+ * the field of its own walk, or of how it hovers. Without, its legs swing as those of most mobs do, and tentacles dangle.
  */
 export const SHAPES = {
-  copper_golem: { classes: ['animal/golem/CopperGolemModel'], method: 'createBodyLayer', bones: ['body', 'head', 'left_arm', 'right_arm', 'left_leg', 'right_leg'], walk: GOLEM_WALK },
-  copper_golem_eyes: { classes: ['animal/golem/CopperGolemModel'], method: 'createBodyLayer', bones: ['body', 'head'], without: ['body', 'left_arm', 'right_arm', 'left_leg', 'right_leg'], walk: GOLEM_WALK }
+  copper_golem: { ...GOLEM, bones: ['body', ...LIMBS] },
+  copper_golem_eyes: { ...GOLEM, bones: ['body', 'head'], without: ['body', ...LIMBS.slice(1)] },
+  bogged: { classes: ['monster/skeleton/BoggedModel', ...SKELETON], method: 'createBodyLayer', bones: LIMBS },
+  bogged_sheared: { classes: SKELETON, method: 'createBodyLayer', bones: LIMBS },
+  bogged_clothes: { classes: ['HumanoidModel'], method: 'createMesh', given: [{ grow: 0.2 }, 0], size: [64, 32], bones: LIMBS },
+  parched: { classes: SKELETON, method: 'createSingleModelDualBodyLayer', bones: LIMBS },
+  frostbite: { ...FROSTBITE, given: [{ grow: 0 }] },
+  frostbite_clothes: { ...FROSTBITE, given: [{ grow: 0.25 }] },
+  frostbite_baby: { classes: ['monster/zombie/BabyZombieModel', ...ZOMBIE], method: 'createBodyLayer', given: [{ grow: 0 }], bones: LIMBS },
+  armadillo: { ...ARMADILLO, bones: ['body', 'tail', 'head', ...PAWS], without: ['cube'], walk: ['ArmadilloAnimation', 'ARMADILLO_WALK'] },
+  armadillo_shell: { ...ARMADILLO, bones: [], without: ALL_BUT_ITS_SHELL },
+  armadillo_baby: { ...BABY_ARMADILLO, bones: ['body', 'tail', 'head', ...PAWS], without: ['cube'], walk: ['BabyArmadilloAnimation', 'ARMADILLO_BABY_WALK'] },
+  armadillo_baby_shell: { ...BABY_ARMADILLO, bones: [], without: ALL_BUT_ITS_SHELL },
+  creaking: { classes: ['monster/creaking/CreakingModel'], method: 'createBodyLayer', bones: ['upper_body', ...LIMBS], walk: ['CreakingAnimation', 'CREAKING_WALK'] },
+  breeze: { ...BREEZE, method: 'createBodyLayer', bones: ['rods', 'head'], without: ['wind_mid', 'wind_top'] },
+  breeze_wind: { ...BREEZE, method: 'createWindLayer', bones: ['wind_mid', 'wind_top'], without: ['rods', 'head'] },
+  breeze_eyes: { ...BREEZE, method: 'createEyesLayer', bones: ['head'], without: ['rods', 'wind_mid', 'wind_top'] },
+  nautilus: { ...NAUTILUS, method: 'createBodyLayer' },
+  nautilus_baby: { ...NAUTILUS, method: 'createBabyBodyLayer' },
+  nautilus_coral: { ...NAUTILUS, classes: ['monster/nautilus/ZombieNautilusCoralModel', ...NAUTILUS.classes], method: 'createBodyLayer' },
+  happy_ghast: { ...GHAST, given: [false, { grow: 0 }] },
+  happy_ghast_baby: { ...GHAST, given: [true, { grow: 0 }] },
+  cow_cold: { ...FOUR_LEGS, classes: ['animal/cow/ColdCowModel', ...COW] },
+  cow_warm: { ...FOUR_LEGS, classes: ['animal/cow/WarmCowModel', ...COW] },
+  cow_baby: { ...FOUR_LEGS, classes: ['animal/cow/BabyCowModel', ...COW] },
+  pig_cold: { ...FOUR_LEGS, classes: ['animal/pig/ColdPigModel', ...PIG], given: [{ grow: 0 }] },
+  pig: { ...FOUR_LEGS, classes: PIG, given: [{ grow: 0 }] },
+  pig_baby: { ...FOUR_LEGS, classes: ['animal/pig/BabyPigModel', ...PIG], given: [{ grow: 0 }] },
+  chicken_cold: { ...BIRD, classes: ['animal/chicken/ColdChickenModel', 'animal/chicken/AdultChickenModel', ...CHICKEN] },
+  chicken: { ...BIRD, classes: ['animal/chicken/AdultChickenModel', ...CHICKEN] },
+  chicken_baby: { ...BIRD, classes: ['animal/chicken/BabyChickenModel', ...CHICKEN], bones: ['right_leg', 'left_leg'] },
+  creaking_eyes: { classes: ['monster/creaking/CreakingModel'], method: 'createEyesLayer', bones: ['upper_body', 'head'], without: LIMBS.slice(1), walk: ['CreakingAnimation', 'CREAKING_WALK'] },
+  sulfur_cube: { ...SULFUR_CUBE, classes: ['monster/slime/SulfurCubeModel'], method: 'createOuterBodyLayer' },
+  sulfur_cube_inner: { ...SULFUR_CUBE, classes: ['monster/slime/SulfurCubeModel'], method: 'createInnerBodyLayer' },
+  sulfur_cube_small: { ...SMALL_SULFUR_CUBE, classes: ['monster/slime/SmallSulfurCubeModel'], method: 'createOuterBodyLayer' },
+  sulfur_cube_small_inner: { ...SMALL_SULFUR_CUBE, classes: ['monster/slime/SmallSulfurCubeModel'], method: 'createInnerBodyLayer' }
+}
+
+const CLIMATES = ['temperate', 'cold', 'warm']
+
+/**
+ * What the engine has to know of a mob besides its looks: what of its data says which look it has (`says`) and whether it is a baby, both by minecraft-data's names,
+ * and what it is `like` if it does more than walk: the arms of a `skeleton` aim, those of a `zombie` are stretched out, and a `cube` is squeezed when it jumps and lands,
+ * and has 1 as its look with something inside it. A variant is the number of an entry in one of the
+ * server's registries, which a data pack can change. `among` names that registry and its entries as `LOOKS` counts them. The first is what a mob is if nothing is said, or
+ * if it is one of a data pack. With `strides`, how far its legs come for a block it goes and in a tick at most, if its class has an `updateWalkAnimation` of its own.
+ */
+export const TYPES = {
+  copper_golem: { says: 'weather_state' },
+  bogged: { says: 'sheared', like: 'skeleton' },
+  parched: { like: 'skeleton' },
+  frostbite: { baby: true, like: 'zombie' },
+  armadillo: { says: 'armadillo_state', baby: true },
+  creaking: { says: 'is_active', strides: [25, 3] },
+  breeze: {},
+  nautilus: { baby: true },
+  zombie_nautilus: { says: 'variant', among: ['zombie_nautilus_variant', 'temperate', 'warm'] },
+  happy_ghast: { baby: true },
+  cow: { says: 'variant', baby: true, among: ['cow_variant', ...CLIMATES] },
+  pig: { says: 'variant', baby: true, among: ['pig_variant', ...CLIMATES] },
+  chicken: { says: 'variant', baby: true, among: ['chicken_variant', ...CLIMATES] },
+  sulfur_cube: { baby: true, like: 'cube' }
 }
 
 /**
- * What a mob looks like: its type, which of its looks it is (`LOOKS` in engine/likeness.calx), the first protocol that has it, how far its shadow
- * reaches (what its renderer tells `MobRenderer`), and its layers, one over the other: each a picture on a shape, and whether it shines in the dark.
+ * What a mob looks like: its type, for which of what it `says` (0 if nothing, and a yes is 1), whether as a baby, the first protocol that has it, how far its shadow
+ * reaches (what its renderer tells `MobRenderer`), how high it is where its type doesn't say it, and its layers, one over the other: each a picture on a shape, and
+ * whether it shines in the dark. A layer without a picture is what the mob has inside, in the middle of that shape. A mob that older games have too has no look for 0,
+ * and is drawn by them.
  */
 export const LOOKS = [
   ...['', '_exposed', '_weathered', '_oxidized'].map((worn, kind) => ({
     type: 'copper_golem',
-    kind,
+    kinds: [kind],
     since: 773,
     shadow: 0.5,
     layers: [
       { shape: 'copper_golem', picture: `copper_golem/copper_golem${worn}` },
       { shape: 'copper_golem_eyes', picture: `copper_golem/copper_golem_eyes${worn}`, shines: true }
     ]
-  }))
+  })),
+  ...['bogged', 'bogged_sheared'].map((shape, kind) => ({
+    type: 'bogged',
+    kinds: [kind],
+    since: 766,
+    shadow: 0.5,
+    layers: [{ shape, picture: 'skeleton/bogged' }, { shape: 'bogged_clothes', picture: 'skeleton/bogged_overlay' }]
+  })),
+  { type: 'parched', kinds: [0], since: 774, shadow: 0.5, layers: [{ shape: 'parched', picture: 'skeleton/parched' }] },
+  { type: 'frostbite', kinds: [0], since: 778, shadow: 0.5, layers: [{ shape: 'frostbite', picture: 'zombie/frostbite' }, { shape: 'frostbite_clothes', picture: 'zombie/frostbite_outer_layer' }] },
+  { type: 'frostbite', kinds: [0], baby: true, since: 778, shadow: 0.25, layers: [{ shape: 'frostbite_baby', picture: 'zombie/frostbite_baby' }] },
+  // One that rolls up, is frightened or comes out again is a ball (`Armadillo.ArmadilloState`).
+  ...[false, true].flatMap(baby => ['', '_shell'].map(as => ({
+    type: 'armadillo',
+    kinds: as ? [1, 2, 3] : [0],
+    baby,
+    since: 766,
+    shadow: baby ? 0.24 : 0.4,
+    layers: [{ shape: `armadillo${baby ? '_baby' : ''}${as}`, picture: `armadillo/armadillo${baby ? '_baby' : ''}` }]
+  }))),
+  ...[0, 1].map(kind => ({
+    type: 'creaking',
+    kinds: [kind],
+    since: 768,
+    shadow: 0.6,
+    layers: [{ shape: 'creaking', picture: 'creaking/creaking' }, ...kind ? [{ shape: 'creaking_eyes', picture: 'creaking/creaking_eyes', shines: true }] : []]
+  })),
+  { type: 'breeze', kinds: [0], since: 765, shadow: 0.5, layers: [{ shape: 'breeze', picture: 'breeze/breeze' }, { shape: 'breeze_wind', picture: 'breeze/breeze_wind' }, { shape: 'breeze_eyes', picture: 'breeze/breeze_eyes', shines: true }] },
+  { type: 'nautilus', kinds: [0], since: 774, shadow: 0.7, layers: [{ shape: 'nautilus', picture: 'nautilus/nautilus' }] },
+  { type: 'nautilus', kinds: [0], baby: true, since: 774, shadow: 0.35, layers: [{ shape: 'nautilus_baby', picture: 'nautilus/nautilus_baby' }] },
+  // The usual one, and the one of warm water with corals on it.
+  { type: 'zombie_nautilus', kinds: [0], since: 774, shadow: 0.7, layers: [{ shape: 'nautilus', picture: 'nautilus/zombie_nautilus' }] },
+  { type: 'zombie_nautilus', kinds: [1], since: 774, shadow: 0.7, layers: [{ shape: 'nautilus_coral', picture: 'nautilus/zombie_nautilus_coral' }] },
+  { type: 'happy_ghast', kinds: [0], since: 771, shadow: 2, layers: [{ shape: 'happy_ghast', picture: 'ghast/happy_ghast' }] },
+  { type: 'happy_ghast', kinds: [0], baby: true, since: 771, shadow: 0.475, layers: [{ shape: 'happy_ghast_baby', picture: 'ghast/happy_ghast_baby' }] },
+  ...[['cow', 'cow_cold', 'cow_warm', 0.7], ['pig', 'pig_cold', 'pig', 0.7], ['chicken', 'chicken_cold', 'chicken', 0.3]].flatMap(([type, cold, warm, shadow]) =>
+    [cold, warm].flatMap((shape, i) => [false, true].map(baby => ({
+      type,
+      kinds: [i + 1],
+      baby,
+      since: 770,
+      shadow: baby ? shadow / 2 : shadow,
+      layers: [{ shape: baby ? `${type}_baby` : shape, picture: `${type}/${type}_${CLIMATES[i + 1]}${baby ? '_baby' : ''}` }]
+    })))),
+  // Older games have a slime for it. One of size 2 is as large as its shape, and a small one is a baby of size 1.
+  ...[false, true].flatMap(baby => [0, 1].map(kind => ({
+    type: 'sulfur_cube',
+    kinds: [kind],
+    baby,
+    since: 776,
+    shadow: baby ? 0.25 : 0.5,
+    high: baby ? 0.49 : 0.98,
+    layers: [
+      { shape: `sulfur_cube${baby ? '_small' : ''}`, picture: `sulfur_cube/sulfur_cube_outer${baby ? '_small' : ''}` },
+      { shape: `sulfur_cube${baby ? '_small' : ''}_inner`, ...kind === 0 && { picture: `sulfur_cube/sulfur_cube_inner${baby ? '_small' : ''}` } }
+    ]
+  })))
 ]
 
 const shapeNames = Object.keys(SHAPES)
@@ -52,18 +191,19 @@ let next = MOB_NUMBERS
 const numbered = LOOKS.map(look => ({
   ...look,
   layers: look.layers.map(layer => {
+    if (!layer.picture) return layer
     const number = next
     next += SHAPES[layer.shape].bones.length + 1
     return { ...layer, number }
   })
 }))
 
-/** What the plugin makes of a shape: the model of bone `part`, or with none the sheet that says where all of them are joined. */
-export function made (name, picture, part) {
-  const { classes, method, given = [], size = [0, 0], scale = 1, bones, without = [], walk } = SHAPES[name]
+/** What the plugin makes of a shape: the model of bone `part` with the picture `picture`, which is `file` in the jar, or the `sheet` that says where all of them are joined. */
+export function made (name, picture, part, file) {
+  const { classes, method, given = [], size = [0, 0], scale = 1, lower = 0, bones, without = [], walk } = SHAPES[name]
   const files = classes.map(c => `/${MODELS}${c}.class`)
-  const how = { method, given, size, scale, bones, without, picture }
-  if (part !== 'sheet') return mobPart(files, how, part)
+  const how = { method, given, size, scale, lower, bones, without, picture }
+  if (part !== 'sheet') return mobPart([...files, file], how, part)
   return mobPart(walk ? [...files, `/${WALKS}${walk[0]}.class`] : files, { ...how, walk: walk?.[1] ?? '' }, part)
 }
 
@@ -79,9 +219,10 @@ export function dressMobs (pack, client) {
   const own = pack.protocols.at(-1)
   // The first model of a shape has its boxes, and the others are that one with another picture.
   const boxes = new Map()
-  for (const { type, kind, since, shadow, layers } of numbered) {
+  for (const { type, kinds, baby = false, since, shadow, high, layers } of numbered) {
     if (own >= since) continue
     for (const { shape, picture, number } of layers) {
+      if (!picture) continue
       const short = picture.replaceAll('/', '_')
       const name = `refract:item/mob/${short}`
       pack.files.set(`assets/refract/textures/${name.slice(8)}.png`, copy(`textures/entity/${picture}.png`))
@@ -90,11 +231,12 @@ export function dressMobs (pack, client) {
         const first = `refract:item/mob/${shape}/${part}`
         const is = boxes.get(shape) === picture
         const model = is ? first : `refract:item/mob/${shape}/${short}_${part}`
-        pack.files.set(`assets/refract/models/${model.slice(8)}.json`, is ? made(shape, name, part) : text({ parent: first, textures: { 0: name, particle: name } }))
+        pack.files.set(`assets/refract/models/${model.slice(8)}.json`, is ? made(shape, name, part, `textures/entity/${picture}.png`) : text({ parent: first, textures: { 0: name, particle: name } }))
         entries.push([number + part, model])
       }
     }
-    pack.mobs.push({ type, kind, shadow, layers: layers.map(({ shape, shines, number }) => ({ shape: shapeNames.indexOf(shape), shines, number })) })
+    const shown = layers.map(({ shape, shines, number }) => ({ shape: shapeNames.indexOf(shape), shines, number }))
+    for (const kind of kinds) pack.mobs.push({ type, kind, baby, shadow, high, layers: shown })
   }
   if (!entries.length) return
   const usual = `minecraft:item/${CARRIER}`
