@@ -44,7 +44,7 @@ import types.map_marks.{older_marks}
 import types.ids.{Ids, by_name}
 import types.parts.{Parts}
 import types.patch.{CUSTOM_DATA, ITEM_NAME, Patch}
-import types.substitute.{checked}
+import types.substitute.{checked, stand_in_of}
 import textures.trims.{COPPER, copper_trim, is_copper}
 import types.text.{copy_down, copy_nbt_down}
 import types.modifier.{id_for, uuid_for}
@@ -296,6 +296,10 @@ pub struct Items {
     kinds_in: List<i32>
     // Canonical component type ID → its ID in `to`, or -1.
     kinds_out: List<i32>
+    // The components of `from` that are the same in `to`, number and all, for `Reader.pass_components`. And those of them that are also there while
+    // the step has numbers of its own for the enchantments.
+    forms: List<u8>
+    unchanted: List<u8>
     // Whether it crosses between 769 and 770, where tooltips changed form, or is a step below that.
     tooltips: bool
     older: bool
@@ -405,7 +409,23 @@ impl Items {
         }
         let tooltips = old_tooltips(ids.from, ids.to)
         let older = not tooltips and (before_1_21_5(ids.from) or before_1_21_5(ids.to))
-        return Items { ids: ids, kinds_in: kinds_in, kinds_out: kinds_out, tooltips: tooltips, older: older }
+        var forms = List<u8>()
+        for (kind, c) in kinds_in.enumerate() {
+            forms.push(if kinds_out[usize.wrap(c)] != i32.wrap(kind) { 0u8 } else {
+                match c {
+                    // max_stack_size, max_damage, damage, rarity, repair_cost, map_id
+                    1 | 2 | 3 | 12 | 19 | 46 => 1u8,
+                    // custom_data, custom_name, item_name
+                    0 | 6 | 9 => 2u8,
+                    LORE => 3u8,
+                    // Before 1.21.5 a flag comes behind them.
+                    ENCHANTMENTS | STORED_ENCHANTMENTS => if older { 0u8 } else { 4u8 },
+                    _ => 0u8,
+                }
+            })
+        }
+        let unchanted = forms.map(|form| if form == 4 { 0u8 } else { form })
+        return Items { ids: ids, kinds_in: kinds_in, kinds_out: kinds_out, forms: forms, unchanted: unchanted, tooltips: tooltips, older: older }
     }
 
     /// Whether `protocol` sends templates and plain registry IDs (26.1) rather than slots and
@@ -447,9 +467,66 @@ impl Items {
         }
         w.varint(count)
         let item = try r.varint()
+        if self.is_direct(item) {
+            w.varint(try self.ids.item(item))
+            if try self.direct(mut r, mut w, depth) { return }
+            let whole = try self.patch(mut r, depth)
+            whole.write(mut w)
+            return
+        }
         var patch = try self.patch(mut r, depth)
         w.varint(try self.stand_in(item, mut patch, named))
         patch.write(mut w)
+    }
+
+    // Whether nobody looks at the components of `item` once they are written: going down, where the older side has the item, and at a step that
+    // makes none of them out of another.
+    fn is_direct(self, item: i32) -> bool {
+        return self.ids.down() and not self.tooltips and before_1_21_2(self.ids.from) == before_1_21_2(self.ids.to) and stand_in_of(self.ids, item) == none
+    }
+
+    // Writes the components of such a stack straight to `w`. By way of a `Patch` each is copied twice more, and a chest of books has 700 KB of them.
+    // False, with nothing read or written, for a stack with more of them than fit in a byte.
+    fn direct(self, r: mut Reader, w: mut Writer, depth: i32) -> bool ! Error {
+        let start = r.mark()
+        let added = try r.count(MAX_LIST)
+        let removed = try r.count(MAX_LIST)
+        if added > 127 or removed > 127 {
+            r.seek(start)
+            return false
+        }
+        // How many of each there are in `to` is known behind them.
+        let counts = w.len()
+        w.u8(0)
+        w.u8(0)
+        var left = added
+        var kept: u8 = 0
+        while left > 0 {
+            let from = r.mark()
+            let same = if self.ids.maps.value.enchantments == none { r.pass_components(left, self.forms) } else { r.pass_components(left, self.unchanted) }
+            if same > 0 {
+                r.copy_since(from, mut w)
+                left -= same
+                kept += u8.wrap(same)
+                continue
+            }
+            let c = try self.canon(try r.varint())
+            let to = self.kinds_out[usize.wrap(c)]
+            let before = w.len()
+            w.varint(to)
+            if (try self.component(c, mut r, mut w, depth)) and to >= 0 { kept += 1 } else { w.cut(before) }
+            left -= 1
+        }
+        var gone: u8 = 0
+        for _ in 0usize..removed {
+            let to = self.kinds_out[usize.wrap(try self.canon(try r.varint()))]
+            if to < 0 { continue }
+            w.varint(to)
+            gone += 1
+        }
+        w.put(counts, kept)
+        w.put(counts + 1usize, gone)
+        return true
     }
 
     // Item `item` in `to`. Going down, a stand-in's patch gets its mark, and its name if `named`
@@ -485,6 +562,16 @@ impl Items {
                 return true
             }
             item = try r.varint()
+        }
+        if count > 0 and self.is_direct(item) {
+            let mapped = try self.ids.item(item)
+            let first = Items.templates(self.ids.to)
+            w.varint(if first { mapped } else { count })
+            w.varint(if first { count } else { mapped })
+            if try self.direct(mut r, mut w, depth) { return true }
+            let whole = try self.patch(mut r, depth)
+            whole.write(mut w)
+            return true
         }
         var patch = try self.patch(mut r, depth)
         let mapped = try self.stand_in(item, mut patch, named)

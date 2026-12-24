@@ -16,7 +16,7 @@
 /// itself) are left out.
 module steps.s765_766.items
 
-import nbt.tag.{Form, read, write}
+import nbt.tag.{Form, read, write, write_field}
 import std.json.{Json, parse}
 import std.nbt.{Tag}
 import steps.s340_393.items.{egg_mob}
@@ -111,6 +111,8 @@ pub struct Stack {
     pub item: i32
     pub count: i32
     pub tag: LinkedMap<String, Tag>
+    // The pages of a written book, as the list is in the packet: the tag has an empty one in its place. Only for a stack that is written at once.
+    pages: Writer? = none
 }
 
 // What the components of one stack make of its tag, collected before it is put together:
@@ -124,6 +126,9 @@ struct Parts {
     // `item_name`, shown as the name when no `custom_name` is set.
     item_name: Tag?
     glint: bool
+    // `Stack.pages`, and whether the stack may have any.
+    pages: Writer? = none
+    written: bool = false
 }
 
 fn parts() -> Parts {
@@ -132,7 +137,7 @@ fn parts() -> Parts {
 
 /// Reads a 1.20.6 `Slot` and writes it as a 1.20.4 slot.
 pub fn slot_down(s: Store, r: mut Reader, w: mut Writer, naming: bool = true) ! Error {
-    let stack = try read_stack(s, mut r, 0, naming)
+    let stack = try read_stack(s, mut r, 0, naming, written: true)
     write_slot(mut w, stack)
 }
 
@@ -147,6 +152,17 @@ pub fn write_slot(w: mut Writer, stack: own Stack?) {
     w.i8(clamp_byte(st.count))
     if st.tag.len() == 0 {
         w.u8(0)
+    } else if let pages = st.pages {
+        w.u8(10)
+        for (name, value) in st.tag {
+            if name == "pages" {
+                w.field(9, name)
+                w.append(pages)
+            } else {
+                write_field(mut w, name, value)
+            }
+        }
+        w.u8(0)
     } else {
         write(mut w, Form.Nameless, some(Tag.Compound(st.tag)))
     }
@@ -154,7 +170,8 @@ pub fn write_slot(w: mut Writer, stack: own Stack?) {
 
 /// Reads a 1.20.6 `Slot`; none for an empty one. An item 1.20.4 has only a stand-in for is marked and
 /// named (`types.substitute`); not named in entity metadata, where `naming` is false.
-pub fn read_stack(s: Store, r: mut Reader, depth: i32, naming: bool = true) -> Stack? ! Error {
+/// `written` is for one that `write_slot` writes: the pages of a book stay out of the tag.
+pub fn read_stack(s: Store, r: mut Reader, depth: i32, naming: bool = true, written: bool = false) -> Stack? ! Error {
     if depth > MAX_DEPTH {
         fail "item stacks nested more than {MAX_DEPTH} deep"
     }
@@ -167,6 +184,7 @@ pub fn read_stack(s: Store, r: mut Reader, depth: i32, naming: bool = true) -> S
     let added = try r.count(MAX_LIST)
     let removed = try r.count(MAX_LIST)
     var p = parts()
+    p.written = written
     for _ in 0usize..added {
         let kind = try r.varint()
         try component(s, kind, mut r, mut p, depth)
@@ -178,12 +196,13 @@ pub fn read_stack(s: Store, r: mut Reader, depth: i32, naming: bool = true) -> S
             p.tag.insert(String("AttributeModifiers"), Tag.List([]))
         }
     }
+    let pages = p.pages.take()
     var tag = finish(p)
     if let known = stand_in(766, source) {
         let name = if naming { json_name(String(known.name), rarity_color(known.rarity, has_enchantments(tag)).0) } else { String() }
         mark(mut tag, 766, source, name)
     }
-    return some(Stack { item: item, count: count, tag: tag })
+    return some(Stack { item: item, count: count, tag: tag, pages: pages })
 }
 
 /// Reads a 1.20.6 `ItemCost` (`trade_list`'s wanted items): item, count (VarInts) and the
@@ -520,6 +539,19 @@ fn component(s: Store, kind: i32, r: mut Reader, p: mut Parts, depth: i32) ! Err
             p.tag.insert(String("author"), Tag.String(try r.string(MAX_STRING)))
             p.tag.insert(String("generation"), Tag.Int(try r.varint()))
             let n = try r.count(MAX_LIST)
+            if p.written {
+                let first = r.mark()
+                var list = Writer.new()
+                list.u8(8)
+                list.i32(i32.wrap(n))
+                if n > 0 and r.store_plain_pages(mut list, n) == n {
+                    p.pages = some(list)
+                    p.tag.insert(String("pages"), Tag.List([]))
+                    p.tag.insert(String("resolved"), Tag.Byte(if try r.bool() { 1 } else { 0 }))
+                    return
+                }
+                r.seek(first)
+            }
             var pages = List<Tag>()
             var filtered = LinkedMap<String, Tag>()
             for i in 0usize..n {
