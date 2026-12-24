@@ -26,7 +26,8 @@ const DARKER: [(str, str); 7] = [("white", "black"), ("gray", "dark_gray"), ("ye
 /// The most light a color of its own may have, of 255.
 const LIGHT: i32 = 130
 
-/// The most a page may weigh, and the whole book, as the game counts (`weight`). A page full of letters weighs some 7,000.
+/// The most a page may weigh, and the whole book, as the game counts (`weight`). A page of plain text weighs some 1,700, and one with a dozen
+/// parts some 7,000, so a book has room for 270 of the first kind.
 const PAGE: i64 = 65536
 const BOOK: i64 = 524288
 /// The most a tooltip, or what a click does, may weigh, and how heavy a page may get with tooltips. The rest is for words.
