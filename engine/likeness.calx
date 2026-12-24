@@ -42,6 +42,10 @@ pub const DISPLAYS: i32 = 762
 const TURNS: i32 = 764
 /// The first that says something every tick (1.21.2). An older one is silent for up to a second while its player stands still.
 const TICKS_ALOUD: i32 = 768
+/// From 1.21.5 to 1.21.8 `entity_look` tells a display to stay where it is at that moment, on its way to where it was told to be
+/// (`ClientPacketListener.handleMoveEntity`, 1.21.5 jar). A mob that turned while it walked fell behind.
+const HALTS_FROM: i32 = 770
+const HALTS_TO: i32 = 772
 
 /// The IDs of the displays, which no server gives out. `steps.s776_777` has the next ones.
 const FIRST_ID: i32 = -1342177280
@@ -127,6 +131,7 @@ const POSES: i32 = 5
 const FALLING: i32 = 6
 const FACING: i32 = 7
 const SPRINGS: i32 = 8
+const STANDS_FACING: i32 = 9
 const MODELS: i32 = 1000
 
 /// What every mob's data says of how it is, and there the bit of one that attacks (`Mob.isAggressive`).
@@ -948,7 +953,7 @@ impl Likenesses {
         w.varint(b.carrier)
         w.raw(listed(m.shown_by(b).filter(|one| one != b.carrier)).into_bytes())
         out.push(told(SEATS, self.riders, w, [number(0usize), ids(ID), NONE]))
-        if self.client >= TURNS { self.face(parts, b.said.body, mut out) }
+        if self.client >= TURNS { self.face(parts, b.carrier, b.said.body, mut out) }
         if b.flags & GLOWS != 0 { self.glow(m, b, mut out) }
     }
 
@@ -1016,11 +1021,19 @@ impl Likenesses {
         }
     }
 
-    // `entity_look` for each display.
-    fn face(self, parts: List<Shown>, yaw: u8, out: mut List<Drawn>) {
+    // `entity_look` for each display. For the carrier it is `entity_move_look` with a step of nothing where a game takes the other for a halt.
+    fn face(self, parts: List<Shown>, carrier: i32, yaw: u8, out: mut List<Drawn>) {
         for p in parts {
             var w = Writer.new()
             w.varint(p.id)
+            if p.id == carrier and self.client >= HALTS_FROM and self.client <= HALTS_TO {
+                w.varint(0)
+                for _ in 0..3 { w.i16(0) }
+                w.u8(yaw)
+                w.u8(0)
+                out.push(told(STANDS_FACING, self.step_and_look, w, [number(0usize), pair(ID + 7), NONE]))
+                continue
+            }
             w.bool(false)
             w.u8(yaw)
             w.u8(0)
@@ -1046,7 +1059,7 @@ impl Likenesses {
         b.said = after_this
         if swings or springs { b.stepped = m.now }
         let turns = after_this.body != before.body
-        if turns and self.client >= TURNS { self.face(m.parts(b), after_this.body, mut out) }
+        if turns and self.client >= TURNS { self.face(m.parts(b), b.carrier, after_this.body, mut out) }
         let all = springs or (turns and self.client < TURNS)
         if all or looks or swings or arms { self.pose(m, b, TICKS, all, looks, swings, arms, mut out) }
         if springs { self.stretch(m, b, mut out) }
