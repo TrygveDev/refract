@@ -86,8 +86,9 @@ const GLOWS: u8 = 0x40
 const NO_SIZE: u8 = 0x10
 /// As bright as can be, from the sky and from blocks (`Brightness.pack`).
 const BRIGHT: i32 = 15 << 4 | 15 << 20
-/// A text that always faces the player, on the ground every name has.
-const TO_THE_PLAYER: u8 = 3
+/// A text that turns around itself to face the player, on the ground every name has. One that leans to the player too would be behind the mob for who looks down
+/// at it, because how high it is above the mob leans with it.
+const TO_THE_PLAYER: u8 = 1
 const AS_A_NAME: u8 = 4
 /// How far a name is seen that isn't always shown, in parts of 64 blocks: a game shows it to who aims at the mob, and a display can't tell.
 const NEAR: f32 = 0.0625
