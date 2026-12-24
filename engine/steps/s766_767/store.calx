@@ -4,7 +4,7 @@ module steps.s766_767.store
 
 import mappings.lookup.{IdMap}
 import std.nbt.{Tag}
-import steps.s766_767.names.{ATTRIBUTES_766, ATTRIBUTES_767, DISCS_766, ENCHANTMENTS_766, FIRST_DISC_766, NEW_SONGS_767, PAINTINGS_766, PAINTING_HEIGHTS_766, PAINTING_WIDTHS_766}
+import steps.s766_767.names.{ATTRIBUTES_766, ATTRIBUTES_767, DISCS_766, ENCHANTMENTS_766, FIRST_DISC_766, PAINTINGS_766, PAINTING_HEIGHTS_766, PAINTING_WIDTHS_766}
 import types.ids.{Ids, by_name}
 import types.item.{Items}
 import wire.{Position}
@@ -34,7 +34,7 @@ pub struct Motion {
     pub z: i16
 }
 
-/// A song of a data pack, which no 1.20.6 disc plays: its sound, by a name the client knows, how far that is heard if it says so, and what the song is called.
+/// A song that no 1.20.6 disc plays, a newer one or one of a data pack: its sound, by a name the client knows, how far that is heard if it says so, and what the song is called.
 pub struct Song {
     pub sound: String
     pub range: f32?
@@ -156,16 +156,12 @@ impl Store {
     }
 
     /// The 1.20.6 disc item that plays song `id` of the server's `jukebox_song` registry, or none
-    /// if no 1.20.6 disc plays it. The three songs 1.21 added play as disc 13, which is what their
-    /// discs are on a 1.20.6 client.
+    /// if no 1.20.6 disc plays it.
     pub fn disc(self, id: i32) -> i32? {
         if id < 0 or usize.wrap(id) >= self.songs.len() {
             return none
         }
         let song = self.songs[usize.wrap(id)].copy()
-        if NEW_SONGS_767.split(" ").contains(song) {
-            return some(FIRST_DISC_766)
-        }
         let at = DISCS_766.split(" ").position(|d| d == song) else return none
         return some(FIRST_DISC_766 + i32.wrap(at))
     }
@@ -243,7 +239,7 @@ fn registries_of_the_server_become_maps() ! Error {
     assert((try s.down.ids.painting(2)) == some(21) and (try s.down.ids.painting(3)) == some(12))
     assert((try s.up.ids.painting(2)) == some(0) and (try s.up.ids.painting(0)) == none)
     s.jukebox_songs(["minecraft:11", "minecraft:creator", "minecraft:pigstep", "plugin:song"], [none, none, none, none])
-    assert(s.disc(0) == some(1178) and s.disc(1) == some(1168) and s.disc(2) == some(1183))
+    assert(s.disc(0) == some(1178) and s.disc(1) == none and s.disc(2) == some(1183))
     assert(s.disc(3) == none and s.disc(4) == none and s.disc(-1) == none)
 }
 
