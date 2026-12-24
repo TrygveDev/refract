@@ -124,8 +124,8 @@ export function table (packs, sizes) {
     one.varint(mobs.length)
     const drawn = layers => {
       one.varint(layers.length)
-      for (const { shape, shines, dyed, reddens, number, item } of layers) {
-        one.varint(shape * 8 + (reddens ? 4 : 0) + (dyed ? 2 : 0) + (shines ? 1 : 0)).varint(!number || item ? number ?? 0 : number - MOB_NUMBERS + 1)
+      for (const { shape, shines, dyed, reddens, stays, number, item } of layers) {
+        one.varint(shape * 16 + (stays ? 8 : 0) + (reddens ? 4 : 0) + (dyed ? 2 : 0) + (shines ? 1 : 0)).varint(!number || item ? number ?? 0 : number - MOB_NUMBERS + 1)
         if (how(protocols[0]) === 3 && number) one.varint(item)
       }
     }

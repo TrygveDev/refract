@@ -94,6 +94,7 @@ const COMPONENT: i32 = 5
 const NO_OR_COMPONENT: i32 = 6
 const STACK: i32 = 7
 const YES: i32 = 8
+const VILLAGER: i32 = 18
 const VECTOR: i32 = 39
 const QUATERNION: i32 = 40
 
@@ -143,6 +144,8 @@ const MOST_WORN: i32 = 2048
 /// blocks, and farther off every third.
 const CLOSE: f64 = 16.0
 const CLOSEST: usize = 8
+/// How far the legs of a young mob come in a tick at most, where a round is 9.4 of these: seven ticks.
+const QUICKEST: f64 = 1.35
 
 /// The kinds of packets that are alike (`alike.calx`). Those that show a model have three for each number, from `MODELS` on.
 const SPAWNS: i32 = 1
@@ -166,6 +169,8 @@ const LIKE_A_ZOMBIE: u8 = 2
 const LIKE_A_CUBE: u8 = 3
 /// This one wears what players put on it to ride it.
 const LIKE_A_MOUNT: u8 = 4
+/// How many colors there are for what is dyed.
+const DYES: i32 = 16
 /// How a mob's data says that it has another look (`MOB_STATES`): by a bit, a number, or a time that is to come.
 const HAS_BIT: u8 = 1
 const IS_NUMBER: u8 = 2
@@ -516,7 +521,7 @@ impl Likeness {
             for (i, bone) in self.sheets[l.shape].bones.enumerate() {
                 let model = if l.number == INSIDE { INSIDE } else { l.number + i32.wrap(i) }
                 let colored = if l.dyed { model + b.dye * many } else { model }
-                if not bone.is_empty() { out.push(Shown { id: id, shape: l.shape, bone: i, number: colored, item: l.item, red: if l.reddens { model + many } else { 0 }, by: (fit ?? Fit {}).by, shines: l.shines, worn: fit == none or l.dyed }) }
+                if not bone.is_empty() { out.push(Shown { id: id, shape: l.shape, bone: i, number: colored, item: l.item, red: if l.reddens { colored + many * (if l.dyed { DYES } else { 1 }) } else { 0 }, by: (fit ?? Fit {}).by, shines: l.shines, worn: fit == none or l.stays }) }
                 id += 1
             }
         }
@@ -1013,10 +1018,11 @@ impl Likenesses {
             } else if entry.index != 0 and entry.index == its.look {
                 b.coat = if entry.serializer == YES { i32((try r.u8())) } else { try r.varint() }
                 if not its.names.is_empty() { b.coat = m.look_among(b.kind, b.coat) }
-            } else if entry.index != 0 and entry.index == its.dye.0 {
-                b.dye = (try r.varint()) & 15
-            } else if entry.index != 0 and its.states.any(|s| s.0 == entry.index) {
+                // Behind where a villager is from are what it does and how well.
+                if entry.serializer == VILLAGER { for _ in 0..2 { _ = try r.varint() } }
+            } else if entry.index != 0 and (entry.index == its.dye.0 or its.states.any(|s| s.0 == entry.index)) {
                 let told_so = if entry.serializer == LONG { try r.varlong() } else if entry.serializer == BYTE or entry.serializer == YES { i64((try r.u8())) } else { i64((try r.varint())) }
+                if entry.index == its.dye.0 { b.dye = i32.wrap(told_so) & (DYES - 1) }
                 for (i, s) in its.states.enumerate() {
                     if s.0 != entry.index { continue }
                     let holds = match s.1 { HAS_BIT => told_so & i64(s.2) != 0, IS_NUMBER => told_so == i64(s.2), _ => told_so > 0 }
@@ -1507,7 +1513,7 @@ fn held(sheet: Sheet, whole: [f64; 4], s: Stance, fit: Fit) -> List<([f64; 4], V
         var (angles, joined) = (bone.turn, bone.at)
         match bone.role {
             Role.Looks => {
-                angles[0] = pitch
+                angles[0] += pitch
                 angles[1] = head
             },
             Role.Turns => angles[1] = head,
@@ -1700,7 +1706,8 @@ fn stride(b: mut Body, strides: (f64, f64), now: i64) {
     let aim = if now <= b.until { (b.pace * strides.0).min(strides.1) } else { 0.0 }
     b.speed += (aim - b.speed) * 0.4
     if b.speed < 0.01 { b.speed = 0.0 }
-    b.swing += b.speed
+    // A young one makes three steps where a grown one makes one. The client is told every third tick, so a round has to take a little longer than two of those.
+    b.swing += if b.baby { (b.speed * 3.0).min(QUICKEST) } else { b.speed }
 }
 
 // A cube comes to the ground or leaves it: it is flat at once, or high.

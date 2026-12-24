@@ -53,7 +53,7 @@ fn roles() -> [Role; 8] { return [Role.Still, Role.Looks, Role.Leg, Role.OtherLe
 
 fn role_of(name: String) -> Role {
     return match name[..] {
-        "head" => Role.Looks,
+        "head" | "head_parts" => Role.Looks,
         "right_leg" | "right_hind_leg" | "left_front_leg" => Role.Leg,
         "left_leg" | "left_hind_leg" | "right_front_leg" => Role.OtherLeg,
         "left_arm" => Role.Arm,

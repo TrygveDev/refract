@@ -824,8 +824,15 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         var made = try bones(made_of, names[0], names[1], picture, dots)
         if kind == 8 {
             for one in mut made { if one.0.role == Role.Looks { one.0.role = eyes } }
-            // In a pose of its own a leg doesn't swing.
-            for (i, name) in names[0].enumerate() { if turns.any(|t| t.0 == name and t.2 != none) { made[i + 1].0.role = Role.Still } }
+            for (i, name) in names[0].enumerate() {
+                if made[i + 1].0.role == Role.Looks {
+                    // How far up a head looks goes on top of how it is held, which its class only says by mistake.
+                    if not turns.any(|t| t.0 == name) { made[i + 1].0.turn = [0.0, 0.0, made[i + 1].0.turn[2]] }
+                } else if turns.any(|t| t.0 == name and t.2 != none) {
+                    // In a pose of its own a leg doesn't swing.
+                    made[i + 1].0.role = Role.Still
+                }
+            }
             let round = try part_of(mut r)
             var own_walk = Walk {}
             if round != 0.0 {

@@ -70,7 +70,7 @@ fn by_wear(l: mut Layer) {
     if l.number == INSIDE { return }
     l.number = 2 * (l.number - MOB_BASE) + 1
     l.item = 1073
-    l.reddens = not l.shines and not l.dyed
+    l.reddens = not l.shines and not l.stays
 }
 
 // How a client tells the models apart.
@@ -108,9 +108,14 @@ fn looks_of(protocol: i32) -> List<Mob> {
     // A wolf that isn't pale, one that is angry, and one that is tame or sits, with a collar that has a model for each color and part.
     for (look, shape, collar) in [(1, 0usize, 0usize), (10, 1, 0), (19, 0, 3), (28, 0, 3), (55, 1, 3)] {
         var layers: List<Layer> = [Layer { shape: shape, shines: false, number: MOB_BASE + (if shape == 0 { 78 } else { 82 }) }]
-        if collar != 0 { layers.push(Layer { shape: collar, shines: false, dyed: true, number: MOB_BASE + 90 }) }
+        if collar != 0 { layers.push(Layer { shape: collar, shines: false, dyed: true, stays: true, number: MOB_BASE + 90 }) }
         looks.push(Mob { kind: kind_of("wolf"), look: look, shadow: 0.5, high: 0.85, layers: layers })
     }
+    // A lamb with its wool, which has a model for each color and part, and those in red behind them all, and one without it. And children of the plains and of a swamp.
+    let wool = Layer { shape: 3, shines: false, dyed: true, reddens: true, number: MOB_BASE + 130 }
+    looks.push(Mob { kind: kind_of("sheep"), look: 0, baby: true, shadow: 0.35, high: 0.65, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 126 }, wool] })
+    looks.push(Mob { kind: kind_of("sheep"), look: 1, baby: true, shadow: 0.35, high: 0.65, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 126 }] })
+    for (look, number) in [(2, 200), (5, 204)] { looks.push(Mob { kind: kind_of("villager"), look: look, baby: true, shadow: 0.25, high: 0.98, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + number }] }) }
     // Up to 1.13.2 the models are looks of an item that wears out, and those in red come behind them.
     if protocol < 477 {
         for look in mut looks {
@@ -867,6 +872,50 @@ fn a_wolf_looks_as_its_coat_its_owner_and_its_mood_have_it() {
     for n in [5, 1, 0, 0] { hurt.varint(n) }
     hurt.bool(false)
     assert(count(c.gets("damage_event", hurt), "entity_metadata") == 3usize)
+}
+
+// A young one's data: that it is one, and `more` behind it.
+fn a_young_one(id: i32, more: List<u8>) -> Writer {
+    var w = Writer.new()
+    w.varint(id)
+    w.raw([16, 8, 1])
+    w.raw(more)
+    w.u8(0xFF)
+    return w
+}
+
+@test
+fn a_lamb_has_wool_of_its_color_until_it_is_shorn() {
+    var c = joined(767, 8usize)
+    // Nothing is said of the wool of a white one.
+    let lambs: List<(i32, List<u8>, i32)> = [(1, [], 130), (2, [18, 0, 3], 136)]
+    for (id, wool, model) in lambs {
+        _ = c.spawns_a("sheep", id, 0.0)
+        let all = c.gets("entity_metadata", a_young_one(id, wool.copy()))
+        assert(count(all, "spawn_entity") == 5usize and models(all).contains(127) and models(all).contains(model) and models(all).contains(model + 1), "{id}: {models(all)}")
+    }
+    // Its wool turns red with it.
+    var hurt = Writer.new()
+    for n in [2, 1, 0, 0] { hurt.varint(n) }
+    hurt.bool(false)
+    assert(models(c.gets("damage_event", hurt)).contains(130 + 2 * 16 + 6))
+    let shorn = c.gets("entity_metadata", one_entry_of(2, 18, 0, 3 + 16))
+    assert(count(shorn, "entity_destroy") == 1usize and count(shorn, "spawn_entity") == 3usize)
+    // Grown up it is the game's own, whose data nobody reads from then on.
+    let grown = c.gets("entity_metadata", one_entry_of(2, 16, 8, 0))
+    assert(count(grown, "entity_destroy") == 1usize and count(grown, "spawn_entity") == 0usize)
+    assert(c.gets("entity_metadata", one_entry_of(2, 18, 0, 5)).len() == 1usize)
+}
+
+@test
+fn a_child_wears_what_they_wear_where_it_is_from() {
+    var c = joined(767, 8usize)
+    // From a swamp, with what it does and how well behind that, and one of which nothing is said.
+    let children: List<(i32, List<u8>, i32)> = [(1, [19, 18, 5, 11, 1, 6, 1, 0], 205), (2, [], 201)]
+    for (id, from, model) in children {
+        _ = c.spawns_a("villager", id, 0.0)
+        assert(models(c.gets("entity_metadata", a_young_one(id, from.copy()))).contains(model))
+    }
 }
 
 @test

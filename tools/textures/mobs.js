@@ -153,6 +153,25 @@ const SITTING_PUP = {
   left_front_leg: [5.811947, 0, 0, -0.005, 0.5, 0],
   tail: [TAILS.tame, 0, 0, 0, 4.5, -1]
 }
+const LAMB = { ...FOUR_LEGS, classes: ['animal/sheep/BabySheepModel', 'animal/sheep/SheepModel', 'QuadrupedModel'] }
+// It hops, and the game says when only by an event. Here its front and its back come forward in turn.
+const KIT = { classes: ['animal/rabbit/BabyRabbitModel', 'animal/rabbit/RabbitModel'], method: 'createBodyLayer', bones: ['head', 'frontlegs', 'backlegs'], waves: walking({ frontlegs: [[0, 0.6]], backlegs: [[0, -0.6]] }) }
+const KITTEN = { classes: ['animal/feline/BabyFelineModel', 'animal/feline/AbstractFelineModel'], method: 'createBabyLayer', bones: ['head', ...PAWS] }
+// `BabyFelineModel.setupAnim`. Its tail is turned by next to nothing then.
+const SITTING_KITTEN = { body: [-0.43633232, 0, 0, 0, 1.25, 0], head: [0, 0, 0, 0, 0, 0.75], tail1: [0, 0, 0, 0, 4, -0.9], right_hind_leg: [0, 0, 0, 0, 0, -0.9], left_hind_leg: [0, 0, 0, 0, 0, -0.9] }
+// `AbstractEquineModel.setupAnim`: the head is held up by 30 degrees, and that of a young donkey straight.
+const FOAL = {
+  classes: ['animal/equine/BabyHorseModel', 'animal/equine/HorseModel', 'animal/equine/AbstractEquineModel'],
+  method: 'createBabyMesh',
+  given: [{ grow: 0 }],
+  size: [64, 64],
+  bones: ['head_parts', ...PAWS],
+  turned: { head_parts: [Math.PI / 6, 0, 0], tail: [-Math.PI / 3, 0, 0] },
+  waves: walking({ right_hind_leg: [[0, -0.5]], left_hind_leg: [[0, 0.5]], right_front_leg: [[0, 0.8]], left_front_leg: [[0, -0.8]] })
+}
+const MARKED_FOAL = { ...FOAL, over: OVER }
+const CHILD = { classes: ['npc/BabyVillagerModel', 'npc/VillagerModel'], method: 'createBodyModel', size: [64, 64], bones: ['head', 'right_leg', 'left_leg'], waves: walking(STROLLING) }
+const SICK_CHILD = { classes: ['monster/zombie/BabyZombieVillagerModel', 'monster/zombie/ZombieVillagerModel', 'HumanoidModel'], method: 'createBodyLayer', bones: LIMBS }
 const only = (part, shape) => ({ ...shape, bones: [], without: ['head', 'body', ...shape === WOLF ? ['upper_body'] : [], ...PAWS, 'tail'].filter(name => name !== part) })
 const COLLAR = { ...only('upper_body', WOLF), over: OVER }
 const SMALL_COLLAR = { ...only('body', SMALL_WOLF), over: OVER }
@@ -299,6 +318,33 @@ export const SHAPES = {
   camel_baby: { ...CAMEL, classes: ['animal/camel/BabyCamelModel', 'animal/camel/CamelModel'], walk: ['CamelBabyAnimation', 'CAMEL_BABY_WALK', 'root', 'body', 'tail', ...EARS] },
   sniffer: { ...SNIFFER, classes: ['animal/sniffer/SnifferModel'] },
   sniffer_baby: { ...SNIFFER, classes: ['animal/sniffer/SniffletModel', 'animal/sniffer/SnifferModel'] },
+  // The young ones games before 26.1 have as small grown ones. A part that a layer over it hides isn't there, and neither is one of such a layer that shows nothing.
+  sheep_baby: LAMB,
+  sheep_baby_below: { ...LAMB, without: ['body'] },
+  sheep_baby_wool: { ...LAMB, over: OVER },
+  rabbit_baby: KIT,
+  cat_baby: { ...KITTEN, waves: walking(paws(1)) },
+  cat_sitting_baby: { ...KITTEN, turned: SITTING_KITTEN },
+  cat_collar_baby: { ...KITTEN, over: OVER, bones: [], without: ['head', ...PAWS, 'tail1'] },
+  cat_collar_sitting_baby: { ...KITTEN, over: OVER, bones: [], without: ['head', ...PAWS, 'tail1'], turned: { body: SITTING_KITTEN.body } },
+  horse_baby: FOAL,
+  horse_baby_white: { ...MARKED_FOAL, without: ['body', 'tail', 'head_parts', ...EARS] },
+  horse_baby_whitefield: { ...MARKED_FOAL, bones: ['head_parts'], without: [...PAWS, 'tail', 'head_parts', ...EARS], waves: undefined },
+  horse_baby_whitedots: { ...MARKED_FOAL, without: ['tail', ...EARS] },
+  horse_baby_blackdots: { ...MARKED_FOAL, bones: PAWS, without: ['tail', 'head_parts', 'head', ...EARS] },
+  donkey_baby: {
+    ...FOAL,
+    classes: ['animal/equine/BabyDonkeyModel', 'animal/equine/DonkeyModel', 'animal/equine/AbstractEquineModel'],
+    method: 'createBabyLayer',
+    given: [],
+    size: [0, 0],
+    turned: { head_parts: [0, 0, 0], tail: [-Math.PI / 12, 0, 0] },
+    without: ['right_chest', 'left_chest']
+  },
+  villager_baby: CHILD,
+  villager_baby_clothes: { ...CHILD, over: OVER },
+  zombie_villager_baby: SICK_CHILD,
+  zombie_villager_baby_clothes: { ...SICK_CHILD, over: OVER },
   wolf: { ...WOLF, waves: PADDING },
   wolf_angry: { ...WOLF, turned: { tail: [TAILS.angry, 0, 0] }, waves: STALKING },
   wolf_tame: { ...WOLF, turned: { tail: [TAILS.tame, 0, 0] }, waves: PADDING },
@@ -321,6 +367,11 @@ const COATS = ['ashen', 'black', 'chestnut', 'rusty', 'snowy', 'spotted', 'strip
 const ANGRY = 9
 const TAME = 18
 const SITS = 36
+// The kinds of cats, the first being the one of which nothing is said, and what more their numbers say.
+const CATS = ['black', 'tabby', 'red', 'siamese', 'british_shorthair', 'calico', 'persian', 'ragdoll', 'white', 'jellie', 'all_black']
+const CAT_TAME = 16
+const CAT_SITS = 32
+const BIOMES = ['desert', 'jungle', 'plains', 'savanna', 'snow', 'swamp', 'taiga']
 
 /**
  * What the engine has to know of a mob besides its looks: what of its data says which look it has (`says`) and whether it is a baby, both by minecraft-data's names,
@@ -384,6 +435,21 @@ export const TYPES = {
   camel: { baby: true, strides: [6, 1] },
   sniffer: { baby: true },
   tropical_fish: { says: 'type_variant' },
+  sheep: { baby: true, also: [['wool', 'bit', 16, 1]], dye: ['wool', 0] },
+  mooshroom: { says: 'type', baby: true },
+  rabbit: { says: 'type', baby: true },
+  ocelot: { baby: true },
+  cat: { says: 'variant', baby: true, among: ['cat_variant', ...CATS], also: [['flags', 'bit', 4, CAT_TAME], ['flags', 'bit', 1, CAT_SITS]], dye: ['collar_color', 14] },
+  horse: { says: 'type_variant', baby: true },
+  donkey: { baby: true },
+  mule: { baby: true },
+  skeleton_horse: { baby: true },
+  zombie_horse: { baby: true },
+  // What it wears by the place it is from, and in the plains if nothing is said (`VillagerType`).
+  villager: { says: 'villager_data', usual: 2, baby: true },
+  zombie_villager: { says: 'villager_data', usual: 2, baby: true, like: 'zombie' },
+  zombie: { baby: true, like: 'zombie' },
+  zombified_piglin: { baby: true, like: 'zombie' },
   wolf: {
     says: 'variant',
     baby: true,
@@ -422,9 +488,12 @@ const FISH = `kob white white, stripey orange gray, flopper gray gray, flopper g
 /**
  * What a mob looks like: its type, for which of what it `says` (0 if nothing, and a yes is 1), whether as a baby, the first protocol that has it, how far its shadow
  * reaches (what its renderer tells `MobRenderer`), how high it is where its type doesn't say it, and its layers, one over the other: each a picture on a shape, and
- * whether it shines in the dark. One with a `color` has that times its picture, and one that is `dyed` has that of its mob's collar, which stays as it is when the mob turns red. A layer without a picture is what the mob has inside, in the middle of that shape. A mob that older games have too has no look for 0,
+ * whether it shines in the dark. One with a `color` has that times its picture, and one that is `dyed` has that of its mob's `collar`, which stays as it is when the mob turns red, or of its `wool`. A layer without a picture is what the mob has inside, in the middle of that shape. A mob that older games have too has no look for 0,
  * and is drawn by them.
  */
+// Since 26.1 the young have shapes of their own, and are no small grown ones any more. These had one from the start.
+const YOUNG = 775
+const YOUNG_ALREADY = ['sniffer', 'happy_ghast', 'nautilus', 'sulfur_cube']
 export const LOOKS = [
   ...['', '_exposed', '_weathered', '_oxidized'].map((worn, kind) => ({
     type: 'copper_golem',
@@ -576,6 +645,55 @@ export const LOOKS = [
       layers: [{ shape: `tropical_fish_${size}`, picture, color: DYES[own] }, { shape: `tropical_fish_${size}_pattern`, picture: `${picture}_pattern_${at + 1}`, color: DYES[other] }]
     }
   }),
+  // Lambs with their wool and without it.
+  { type: 'sheep', kinds: [0], baby: true, since: YOUNG, shadow: 0.35, layers: [{ shape: 'sheep_baby_below', picture: 'sheep/sheep_baby' }, { shape: 'sheep_baby_wool', picture: 'sheep/sheep_wool_baby', dyed: 'wool' }] },
+  { type: 'sheep', kinds: [1], baby: true, since: YOUNG, shadow: 0.35, layers: [{ shape: 'sheep_baby', picture: 'sheep/sheep_baby' }] },
+  ...['red', 'brown'].map((color, kind) => ({ type: 'mooshroom', kinds: [kind], baby: true, since: YOUNG, shadow: 0.35, layers: [{ shape: 'cow_baby', picture: `cow/mooshroom_${color}_baby` }] })),
+  ...[['brown', 0], ['white', 1], ['black', 2], ['white_splotched', 3], ['gold', 4], ['salt', 5], ['caerbannog', 99]].map(([color, kind]) =>
+    ({ type: 'rabbit', kinds: [kind], baby: true, since: YOUNG, shadow: 0.15, layers: [{ shape: 'rabbit_baby', picture: `rabbit/rabbit_${color}_baby` }] })),
+  { type: 'ocelot', kinds: [0], baby: true, since: YOUNG, shadow: 0.2, layers: [{ shape: 'cat_baby', picture: 'cat/ocelot_baby' }] },
+  ...CATS.flatMap((cat, kind) => [[0, 'cat_baby'], [CAT_TAME, 'cat_baby', 'cat_collar_baby'], [CAT_TAME + CAT_SITS, 'cat_sitting_baby', 'cat_collar_sitting_baby']].map(([adds, shape, collar]) => ({
+    type: 'cat',
+    kinds: [kind + adds],
+    baby: true,
+    since: YOUNG,
+    shadow: 0.2,
+    layers: [{ shape, picture: `cat/cat_${cat}_baby` }, ...collar ? [{ shape: collar, picture: 'cat/cat_collar_baby', dyed: 'collar' }] : []]
+  }))),
+  // `Variant` and behind it `Markings`.
+  ...['white', 'creamy', 'chestnut', 'brown', 'black', 'gray', 'darkbrown'].flatMap((color, kind) => ['', 'white', 'whitefield', 'whitedots', 'blackdots'].map((marks, i) => ({
+    type: 'horse',
+    kinds: [kind + 256 * i],
+    baby: true,
+    since: YOUNG,
+    shadow: 0.375,
+    layers: [{ shape: 'horse_baby', picture: `horse/horse_${color}_baby` }, ...marks ? [{ shape: `horse_baby_${marks}`, picture: `horse/horse_markings_${marks}_baby` }] : []]
+  }))),
+  ...['donkey', 'mule', 'skeleton_horse', 'zombie_horse'].map(type => {
+    const undead = type.split('_horse')[0]
+    const [shape, picture] = undead === type ? ['donkey_baby', type] : ['horse_baby', `horse_${undead}`]
+    return { type, kinds: [0], baby: true, since: YOUNG, shadow: 0.375, layers: [{ shape, picture: `horse/${picture}_baby` }] }
+  }),
+  ...['villager', 'zombie_villager'].flatMap(type => BIOMES.map((biome, kind) => ({
+    type,
+    kinds: [kind],
+    baby: true,
+    since: YOUNG,
+    shadow: 0.25,
+    layers: [{ shape: `${type}_baby`, picture: `${type}/${type}_baby` }, { shape: `${type}_baby_clothes`, picture: `${type}/baby/${biome}` }]
+  }))),
+  { type: 'zombie', kinds: [0], baby: true, since: YOUNG, shadow: 0.25, layers: [{ shape: 'frostbite_baby', picture: 'zombie/zombie_baby' }] },
+  { type: 'zombified_piglin', kinds: [0], baby: true, since: YOUNG, shadow: 0.25, layers: [{ shape: 'piglin_baby', picture: 'piglin/zombified_piglin_baby' }] },
+  ...['cow', 'pig', 'chicken'].map(type => ({ type, kinds: [0], baby: true, since: YOUNG, shadow: type === 'chicken' ? 0.15 : 0.35, layers: [{ shape: `${type}_baby`, picture: `${type}/${type}_temperate_baby` }] })),
+  // A pale wolf has a look as long as it is young.
+  ...['', '_angry', '_tame', '_sitting'].map((how, i) => ({
+    type: 'wolf',
+    kinds: [[0], [ANGRY], [TAME, TAME + ANGRY], [TAME + SITS, TAME + ANGRY + SITS]][i],
+    baby: true,
+    since: YOUNG,
+    shadow: 0.25,
+    layers: [{ shape: `wolf${how}_baby`, picture: `wolf/wolf${i < 2 ? how : '_tame'}_baby` }, ...i < 2 ? [] : [{ shape: `wolf_collar${i === 2 ? '' : how}_baby`, picture: 'wolf/wolf_collar_baby', dyed: 'collar' }]]
+  })),
   // One that is tame looks so while it is angry too.
   ...COATS.flatMap((coat, i) => ['', '_baby'].flatMap(age => [
     { how: '', kinds: [0] },
@@ -590,12 +708,14 @@ export const LOOKS = [
     shadow: age ? 0.25 : 0.5,
     layers: [
       { shape: `wolf${how}${age}`, picture: `wolf/wolf_${coat}${collar ? '_tame' : how}${age}` },
-      ...collar ? [{ shape: `${collar}${age}`, picture: `wolf/wolf_collar${age}`, dyed: true }] : []
+      ...collar ? [{ shape: `${collar}${age}`, picture: `wolf/wolf_collar${age}`, dyed: 'collar' }] : []
     ]
   }))))
-]
+].map(look => look.baby && !YOUNG_ALREADY.includes(look.type) ? { ...look, since: Math.max(look.since, YOUNG) } : look)
 
 const COLORS = Object.keys(DYES)
+// Wool is darker than what dyes it (`ColorLerper.Type.SHEEP`).
+const WOOL = Object.fromEntries(COLORS.map(name => [name, name === 'white' ? 0xE6E6E6 : [16, 8, 0].reduce((all, by) => all * 256 + Math.floor((DYES[name] >> by & 255) * 0.75), 0)]))
 const NAUTILI = ['nautilus', 'zombie_nautilus']
 
 /** The slots of what a mount wears, as the server numbers them. */
@@ -633,7 +753,7 @@ const LARGE = ['happy_ghast']
 // What a layer's picture is called in a pack.
 const calledAs = ({ picture, color }) => picture.replaceAll('/', '_') + (color === undefined ? '' : `_${color.toString(16)}`)
 
-// Where the numbers of a layer's models start. They are the same in every pack, and in all looks that have the same layer. One that is dyed has those of each color in a row.
+// Where the numbers of a layer's models start. They are the same in every pack, and in all looks that have the same layer. One that is dyed has those of each color in a row, and those in red are behind them all.
 let next = MOB_NUMBERS
 const numbers = new Map()
 const withNumbers = look => ({
@@ -708,12 +828,14 @@ export function dressMobs (pack, client, newest) {
   // Puts those of some layers into it, and gives the layers as the engine has them. What a mob wears isn't red with it, and what shines stays as it is.
   const drawn = (layers, isWorn = false) => layers.map(layer => {
     const { shape, picture, color, number, shines, dyed } = layer
-    const reddens = (wears || DARK.includes(picture)) && !shines && !dyed && !isWorn
-    const as = { shape: shapeNames.indexOf(shape), shines, dyed, reddens, number }
+    const stays = dyed === 'collar'
+    const reddens = (wears || DARK.includes(picture)) && !shines && !stays && !isWorn
+    const as = { shape: shapeNames.indexOf(shape), shines, dyed: !!dyed, reddens, stays, number }
     if (!picture) return as
     const called = `${shape} ${calledAs(layer)}`
     if (!known.has(called)) {
-      const models = dyed ? COLORS.flatMap(dye => modelsOf(layer, DYES[dye])) : [...modelsOf(layer, color), ...reddens ? modelsOf(layer, color, true) : []]
+      const colors = !dyed ? [color] : COLORS.map(name => (dyed === 'wool' ? WOOL : DYES)[name])
+      const models = [...colors.flatMap(c => modelsOf(layer, c)), ...reddens ? colors.flatMap(c => modelsOf(layer, c, true)) : []]
       if (wears) known.set(called, wears.add(models))
       else {
         known.set(called, {})
