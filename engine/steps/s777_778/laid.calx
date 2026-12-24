@@ -150,8 +150,8 @@ struct Kept {
     stay: i32
 }
 
-// A display that is shown from the same place shows what is there now, so that nothing comes or goes when a door opens or a crafter is switched on. A
-// new armor stand is drawn with its back to the front until its game's next tick, and up to 1.13.2 one that is gone is drawn until then too. `there` says
+// A display that is shown from the same place shows what is there now, so that nothing comes or goes when a door opens or a crafter is switched on. Up
+// to 1.13.2 an armor stand that is gone is drawn until its game's next tick, beside what has come in its place. `there` says
 // which of the models `now` are to be seen. None if a block hasn't IDs enough for both.
 fn kept(old: Shown, before: List<Model>, now: List<Model>, there: i32) -> Kept? {
     var out = Kept { ids: 0, has: 0, showed: [0; 16], stay: 0 }
@@ -227,8 +227,9 @@ pub struct Laid {
     looked: Place?
     /// What the client was shown in the world before.
     left: List<Shown>
-    /// Whether the player is to see none.
-    hidden: bool = false
+    /// Whether the player is a spectator who sees armor stands that are invisible, and whether those would be ghosts to them. Then they see none.
+    spectates: bool = false
+    ghosts: bool = false
     /// How many it gets at most, and whether they are armor stands.
     most: usize = 0
     stands: bool = false
@@ -408,9 +409,11 @@ impl Laid {
 
     /// The client has the pack, in which these blocks have a coat. It gets at most `most` displays (`newer_textures_displays`), or half as
     /// many armor stands, each of which costs a game several times as much to draw (docs/dev/LEGACY_TEXTURES.md, "Displays over a
-    /// stand-in"). With 0 no block counts as one that has a coat, so nothing is remembered either.
-    pub fn dress(mut self, coats: Coats, how: How, most: usize) {
+    /// stand-in"). With 0 no block counts as one that has a coat, so nothing is remembered either. `ghosts` says whether a spectator would see the stands.
+    pub fn dress(mut self, coats: Coats, how: How, most: usize, ghosts: bool = false) {
         if most == 0 { return }
+        self.ghosts = ghosts
+        self.looked = none
         self.most = if self.stands { most / 2 } else { most }
         self.coats = coats.copy()
         self.how = how
@@ -482,10 +485,10 @@ impl Laid {
         return out
     }
 
-    /// Whether the player is to see none.
-    pub fn hide(mut self, on: bool) {
-        if self.hidden != on { self.looked = none }
-        self.hidden = on
+    /// Whether the player sees armor stands that are invisible.
+    pub fn spectate(mut self, on: bool) {
+        if self.spectates != on { self.looked = none }
+        self.spectates = on
     }
 
     /// The player is at `to`.
@@ -511,7 +514,7 @@ impl Laid {
         var kinds = List<Kind>()
         kinds.reserve(KINDS)
         self.nearby.clear()
-        let limit = if self.hidden { 0 } else { nearest(self.chunks, self.coats, self.most, eye, mut kinds, mut self.nearby, mut self.counts) }
+        let limit = if self.spectates and self.ghosts { 0 } else { nearest(self.chunks, self.coats, self.most, eye, mut kinds, mut self.nearby, mut self.counts) }
         for n in 0usize..self.nearby.len() {
             let near = self.nearby[n]
             if near.away > limit or kinds[near.kind].models.is_empty() { continue }
@@ -865,15 +868,19 @@ fn a_block_in_the_ground_has_no_side_that_shows() {
 }
 
 @test
-fn who_is_to_see_none_sees_none() {
-    var laid = dressed((0.5, 64.0, 0.5))
-    let (state, _) = stairs(laid)
-    laid.set(Position { x: 3, y: 64, z: 0 }, state)
-    _ = laid.look()
-    laid.hide(true)
-    assert(laid.due() and told(laid.look()) == (0usize, 0usize, 1usize) and not laid.due())
-    laid.hide(false)
-    assert(laid.due() and told(laid.look()) == (1usize, 0usize, 0usize))
+fn a_spectator_sees_none_that_would_be_ghosts() {
+    for ghosts in [false, true] {
+        let looks = looks_for(767)
+        var laid = dressed((0.5, 64.0, 0.5))
+        laid.dress(looks.coats, looks.how, MOST, ghosts)
+        let (state, _) = stairs(laid)
+        laid.set(Position { x: 3, y: 64, z: 0 }, state)
+        _ = laid.look()
+        laid.spectate(true)
+        assert(laid.due() and told(laid.look()) == (0usize, 0usize, if ghosts { 1usize } else { 0usize }) and not laid.due())
+        laid.spectate(false)
+        assert(laid.due() and told(laid.look()) == (if ghosts { 1usize } else { 0usize }, 0usize, 0usize))
+    }
 }
 
 @test
