@@ -389,19 +389,19 @@ fn a_long_team_name_is_whole_in_the_list_of_players() ! Error {
     let long = "\"[A very long rank] \""
     is(try called(mut t, teams, a_team("vip", 0, long, "\" (away)\"", ["Steve", "Alex", "Gone"])), [])
     // Alex has a name of the server's own.
-    is(try called(mut t, info, a_list(0, [(1, "Steve", ""), (2, "Alex", "\"A.\""), (3, "Other", "")])), ["1 \"[A very long rank] Steve§r (away)\""])
-    is(try called(mut t, info, a_list(3, [(2, "", "")])), ["2 \"[A very long rank] Alex§r (away)\""])
+    is(try called(mut t, info, a_list(0, [(1, "Steve", ""), (2, "Alex", "\"A.\""), (3, "Other", "")])), ["1 \{\"text\":\"[A very long rank] Steve§r (away)\"\}"])
+    is(try called(mut t, info, a_list(3, [(2, "", "")])), ["2 \{\"text\":\"[A very long rank] Alex§r (away)\"\}"])
     is(try called(mut t, info, a_list(3, [(2, "", "\"A.\"")])), [])
     // Who comes into the team and who leaves it, and what the client knows already.
-    is(try called(mut t, teams, a_team("vip", 3, "", "", ["Other"])), ["3 \"[A very long rank] Other§r (away)\""])
+    is(try called(mut t, teams, a_team("vip", 3, "", "", ["Other"])), ["3 \{\"text\":\"[A very long rank] Other§r (away)\"\}"])
     is(try called(mut t, teams, a_team("vip", 2, long, "\" (away)\"", [])), [])
     is(try called(mut t, teams, a_team("vip", 4, "", "", ["Other"])), ["3"])
     // A short one is for the team itself to show.
     is(try called(mut t, teams, a_team("vip", 2, "\"[VIP] \"", "\"\"", [])), ["1"])
-    is(try called(mut t, teams, a_team("vip", 2, long, "\"\"", [])), ["1 \"[A very long rank] Steve\""])
+    is(try called(mut t, teams, a_team("vip", 2, long, "\"\"", [])), ["1 \{\"text\":\"[A very long rank] Steve\"\}"])
     is(try called(mut t, teams, a_team("vip", 1, "", "", [])), ["1"])
     is(try called(mut t, info, a_list(4, [(1, "", "")])), [])
-    is(try called(mut t, teams, a_team("vip", 0, long, "\"\"", ["Steve", "Other"])), ["3 \"[A very long rank] Other\""])
+    is(try called(mut t, teams, a_team("vip", 0, long, "\"\"", ["Steve", "Other"])), ["3 \{\"text\":\"[A very long rank] Other\"\}"])
 }
 
 // Statistics as (kind, ID in 1.13, count), and what 1.12.2 is told of them.

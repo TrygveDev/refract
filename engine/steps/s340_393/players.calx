@@ -70,7 +70,8 @@ pub fn call(ctx: mut Ctx<Store>, names: List<String>) {
             if one.named or one.called == called { continue }
             w.uuid(one.id)
             w.bool(called != "")
-            if called != "" { w.string("{Json.Str(called.copy())}", MAX_JSON) }
+            // A text that is a string and no object ends the connection of a 1.9.4 client.
+            if called != "" { w.string("\{\"text\":{Json.Str(called.copy())}\}", MAX_JSON) }
             one.called = called.copy()
             n += 1usize
         }
