@@ -62,7 +62,6 @@ What somebody saw who looked at whole evenings in Mojang's own games, worst firs
 [ITEMS](../ITEMS.md) lists what every item becomes on every version, and why where that isn't like the real one. *Measured* in the
 packets. What is left:
 
-- **A data pack's own music disc** has the line of the disc it was made from below its name, up to 1.20.4. *Read in code.*
 - **A spear's charge on foot does nothing on 1.8**, because the game walks slowly while it blocks with the sword it is shown. On
   a mount it should work, which was not played. Up to 1.21.10 a shield in the off hand goes up with every use of a spear, and slows the player too. *Read in the jars.*
 - **Stand-ins stack higher or lower than the real item** up to 1.20.4, where a stack can't say its limit itself.
@@ -255,7 +254,6 @@ out. All *read in the client's files* unless it says otherwise.
   - A copper torch burns orange up to 1.21.8, and green in 26.4 and from 1.21.9 on. The game makes the flame by itself, for the torch it shows there. *Seen* on 1.21.3 to 1.21.8 (run 52182758217). The torch of the soul burns blue, so it is no nearer.
   - An ice ball breaks into splinters of a snowball from 1.21 to 1.21.3: those games look only at whether it is a snowball, and not at its picture. *Seen* on 1.21.1 and 1.21.3 with `ice-ball.json` on 28 December 2026, and right from 1.21.5 on.
     The splinters could be sent as particles of the item instead, where the ball was.
-  - The effect of an ominous bottle, the name of a painting, the honey of a hive and the use of a template are missing in tooltips.
   - A long team name is cut in the player list up to 1.12.2.
   - Darkness makes the screen all black up to 1.16.5.
   - Up to 1.20.4 a stack without a tooltip leaves a small empty box. *Those games always draw the name.*
