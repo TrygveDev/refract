@@ -56,6 +56,8 @@ export const SINCE = {
   front: 755,
   // A model that says how it is lit in a slot at all. Before, one with elements is lit from the side there. 1.15 and 1.15.1 pay no heed to it.
   lit: 573,
+  // An item in a frame that is turned by its model alone.
+  frames: 315,
   // All of the world's height, and so the clouds where they should be. The games before see the world 64 blocks too high
   // (docs/steps/notes/s754_755.md), and draw their clouds at a height of their own, which is right above the sea. Where a server
   // shows them the real heights the engine makes the same pack without that (engine/textures/recipe.calx, `CLOUDS`).

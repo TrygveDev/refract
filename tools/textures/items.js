@@ -7,7 +7,7 @@
 import { places, use } from '../../tests/harness/lib/item-kinds.js'
 import { blocks } from './data.js'
 import { HELD, SINCE, SPEARS, bare, edit, resolve, text, tint } from './files.js'
-import { shape, SPEAR } from './shapes.js'
+import { placed, shape, SPEAR } from './shapes.js'
 import { wornModel } from './worn.js'
 
 /** The first protocol whose stacks name their model, and the first with item definitions. */
@@ -69,7 +69,7 @@ function spear (files, name, model) {
     files.texture(layer0)
     return layer0
   })
-  files.put(`assets/${HELD.model.replace(':', '/models/')}.json`, text(SPEAR))
+  files.put(`assets/${HELD.model.replace(':', '/models/')}.json`, text({ ...SPEAR, display: placed(files, SPEAR.display) }))
   // In a slot it has the light of a flat item, as the side that shows there is turned to the front.
   files.put(`assets/refract/models/item/${name}.json`, text({ parent: files.spear('both'), ...files.protocol >= SINCE.lit && { gui_light: 'front' }, textures: { slot, hand, particle: slot } }))
   return `refract:item/${name}`

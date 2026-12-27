@@ -232,33 +232,39 @@ const HONEY = {
   ]
 }
 
-// How far along a spear and how far from its middle the edges of its picture for the hand are, counted in dots across and down together, and a dot at each edge
-// whose color it has there: that at the right one, and the one at the left is across from it.
-const EDGES = [[1, 5, 2, [2, 0]], [5, 8, 3, [4, 1]], [8, 14, 5, [8, 3]], [14, 30, 1.5, [10, 9]], [30, 44, 1.5, [19, 18]], [44, 58, 1.5, [26, 25]], [58, 64, 1.5, [30, 29]]]
-
 /**
  * A spear for games that have one model for an item wherever it is, while it has two pictures: one for a slot and a longer, thinner one for the hand. This has
  * both, across from each other. In a slot, in a frame and on the ground the spear is looked at from its tip and next to nothing long, so that only the
  * picture for the slot is seen, which is small and grows four times. In the hand it is that one which is next to nothing, inside of the spear's head
  * (`spear` in files.js). The spear stands upright, with its tip at the top.
+ *
+ * The picture for the hand is as thick as the game makes one of its own: front and back, and across each row and each column of dots the two sides they would
+ * have there. Where a dot has another beside it, its side is inside of the spear.
  */
 export const SPEAR = (() => {
+  const DOTS = 32
   const [side, thick] = [16 / HELD.scale[0], 1 / HELD.scale[2]]
-  const dot = side / 32 * Math.SQRT1_2
-  const up = along => round(8 + (32 - along) * dot)
+  const dot = side / DOTS
   const [near, far] = [8 - thick / 2, 8 + thick / 2].map(round)
-  const edge = ([from, to, off, [u, v]], right) => {
-    const x = round(8 + (right ? off : -off) * dot)
-    const [a, b] = (right ? [u, v] : [v, u]).map(n => n / 2)
-    return { from: [x, up(to), near], to: [x, up(from), far], faces: { [right ? 'east' : 'west']: { uv: [a, b, a + 0.5, b + 0.5], texture: '#hand' } } }
-  }
-  const [lo, hi] = [8 - side / 2, 8 + side / 2]
-  const seen = (rotation, size, more) => ({ rotation, ...more, scale: [size, 0.01, size] })
+  const [lo, hi] = [8 - side / 2, 8 + side / 2].map(round)
+  const rotation = { origin: [8, 8, 8], axis: 'z', angle: -HELD.turn }
+  const part = (from, to, faces) => ({ from: [...from, near], to: [...to, far], rotation, faces: Object.fromEntries(Object.entries(faces).map(([face, uv]) => [face, { uv, texture: '#hand' }])) })
+  const rows = [...Array(DOTS).keys()].flatMap(n => {
+    const [row, column] = [[0, n / 2, 16, n / 2 + 0.5], [n / 2, 0, n / 2 + 0.5, 16]]
+    return [
+      part([lo, round(hi - (n + 1) * dot)], [hi, round(hi - n * dot)], { up: row, down: row }),
+      part([round(lo + n * dot), lo], [round(lo + (n + 1) * dot), hi], { west: column, east: column })
+    ]
+  })
+  // Where the head is widest, ten dots down from the tip and ten from the side.
+  const head = round(8 + 22 * dot * Math.SQRT1_2)
+  // So flat that nobody sees the rest from the side.
+  const seen = (rotation, size, more) => ({ rotation, ...more, scale: [size, 0.0001, size] })
   return {
     elements: [
-      { from: [lo, lo, near], to: [hi, hi, far], rotation: { origin: [8, 8, 8], axis: 'z', angle: -HELD.turn }, faces: { south: { uv: [0, 0, 16, 16], texture: '#hand' }, north: { uv: [16, 0, 0, 16], texture: '#hand' } } },
-      ...EDGES.flatMap(e => [edge(e, true), edge(e, false)]),
-      { from: [6, up(10), 6], to: [10, up(10), 10], faces: { up: { uv: [0, 0, 16, 16], texture: '#slot' }, down: { uv: [0, 16, 16, 0], texture: '#slot' } } }
+      part([lo, lo], [hi, hi], { south: [0, 0, 16, 16], north: [16, 0, 0, 16] }),
+      ...rows,
+      { from: [6, head, 6], to: [10, head, 10], faces: { up: { uv: [0, 0, 16, 16], texture: '#slot' }, down: { uv: [0, 16, 16, 0], texture: '#slot' } } }
     ],
     display: {
       gui: seen([90, 0, 0], 4),
@@ -270,9 +276,20 @@ export const SPEAR = (() => {
   }
 })()
 
+/**
+ * The places `display` of a model of ours as the client of `files` needs them. Up to 1.10.2 a game turns an item in a frame around by itself when the item
+ * it goes by is flat (`RenderItemFrame`, 1.9.4 and 1.10.2 jars), and those are: tools and swords (worn.js). So a model is turned around there once more.
+ */
+export function placed ({ protocol }, display) {
+  // One without places has those of its parent, a block, which looks alike from both sides.
+  if (protocol >= SINCE.frames || !display) return display
+  const { rotation: [x, y, z], translation: [a, b, c] = [0, 0, 0], ...more } = display.fixed
+  return { ...display, fixed: { ...more, rotation: [-x + 0, (y + 180) % 360, z], translation: [-a + 0, b, -c + 0] } }
+}
+
 function whole (files, name, model) {
   for (const t of Object.values(model.textures)) files.texture(t)
-  files.put(`assets/refract/models/item/${name}.json`, text(model))
+  files.put(`assets/refract/models/item/${name}.json`, text({ ...model, display: placed(files, model.display) }))
   return `refract:item/${name}`
 }
 
@@ -293,7 +310,7 @@ export function shape (files, name, model) {
     ...(light && files.protocol >= SINCE.front && { gui_light: light }),
     textures: Object.fromEntries([...textures.map(([key,, t]) => [key, `refract:item/${t}`]), ['particle', `refract:item/${textures[0][2]}`]]),
     elements: build.elements(model.model),
-    display: build.display
+    display: placed(files, build.display)
   }))
   return `refract:item/${own}`
 }

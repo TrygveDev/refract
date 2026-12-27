@@ -12,7 +12,7 @@ import { Files, SINCE } from './files.js'
 import { dressWorn, restsFor, staysFor } from './items.js'
 import { MAPPINGS, sources } from './kept.js'
 import { below } from './mappings.js'
-import { SPEAR } from './shapes.js'
+import { placed as places, SPEAR } from './shapes.js'
 import { shownOn } from './shown.js'
 import { clouds, faults } from './verify.js'
 import { lackedWorn, runs } from './version.js'
@@ -338,15 +338,38 @@ test('a spear is held upright in a game that does not lift the arm for it, and h
   }
   // No game takes a model that reaches farther.
   assert.ok(SPEAR.elements.every(e => [...e.from, ...e.to].every(n => n >= -16 && n <= 32)))
-  // In a slot that for the slot fills it, and what else there is of the spear is a line.
+  // In a slot that for the slot fills it, and what else there is of the spear is thinner than a dot of the screen.
   const slot = others.pop()
   near(placed(SPEAR.display.gui, slot.from).slice(0, 2), [-8, 8], 'slot')
   near(placed(SPEAR.display.gui, slot.to).slice(0, 2), [8, -8], 'slot')
-  assert.ok(others.every(e => e.from[0] === e.to[0]))
   assert.equal(slot.from[1], slot.to[1])
-  // In the hand it is thinner than the spear and doesn't show beside the head.
+  for (const place of ['gui', 'ground', 'fixed', 'head']) assert.ok((to[1] - from[1]) * Math.SQRT2 * SPEAR.display[place].scale[1] < 0.01, place)
+  // In the hand it is thinner than the spear and as wide as the head at most, which is five dots to each side there.
   assert.ok((slot.to[2] - slot.from[2]) < to[2] - from[2])
-  assert.ok(others.some(e => e.from[1] < slot.from[1] && e.to[1] > slot.from[1] && Math.abs(e.from[0] - 8) > slot.to[0] - 8))
+  assert.ok(slot.to[0] - 8 < 5 * (to[0] - from[0]) / 32 * Math.SQRT1_2)
+  // The spear has a side at each edge of each dot, across the whole picture, in the color of that dot.
+  assert.equal(others.length, 64)
+  for (const { from: a, to: b, faces } of others) {
+    const across = 'up' in faces ? 1 : 0
+    assert.deepEqual([a[1 - across], b[1 - across], a[2], b[2]], [from[0], to[0], from[2], to[2]])
+    const [first, last] = [a, b].map(p => (across ? to[1] - p[1] : p[0] - from[0]) / (to[0] - from[0]) * 16).sort((m, n) => m - n)
+    for (const { uv } of Object.values(faces)) near([uv[across], uv[across + 2]], [first, last], 'side')
+  }
+})
+
+test('up to 1.10.2 an item in a frame, which the game turns around by itself, shows its front', () => {
+  // The slot's side of a spear, by its corners, and a model that isn't in the middle.
+  const { from, to } = SPEAR.elements.at(-1)
+  for (const [display, points] of [[SPEAR.display, [from, to]], [{ fixed: { rotation: [270, 0, 0], translation: [1, 4, -3], scale: [0.5, 0.5, 0.5] } }, [[3, 0, 9], [16, 5, 0]]]]) {
+    assert.equal(places({ protocol: 315 }, display), display)
+    const { fixed, ...others } = places({ protocol: 210 }, display)
+    assert.deepEqual(others, (({ fixed, ...others }) => others)(display))
+    for (const p of points) {
+      const [x, y, z] = placed(fixed, p)
+      near([-x, y, -z], placed(display.fixed, p), 'in a frame')
+    }
+  }
+  assert.equal(places({ protocol: 210 }, undefined), undefined)
 })
 
 test('up to 1.12.2 an item whose model has the name of another one there gets the newer one', () => {
