@@ -54,6 +54,13 @@ export const ELSEWHERE = [
   { type: 'mannequin', field: 'Mannequin.profile' }
 ]
 
+/**
+ * What looks as itself with the pack because all of it is the picture of the item it carries, though it is sent as another entity.
+ * `clients` are the first and last it was seen so on in Mojang's own games (the scene `ice-ball.json`). Up to 1.13.2 a thrown ball carries no item.
+ */
+export const BY_ITEM = [{ type: 'ice_ball', clients: [477, 777] }]
+export const byItem = protocol => BY_ITEM.filter(({ clients: [first, last] }) => protocol >= first && protocol <= last).map(({ type }) => type)
+
 /** Fields that change nothing a player sees, or only on a client that has them. */
 export const UNSEEN = [
   /^AbstractArrow\.(in_ground|pierce_level)$/, /\.from_bucket$/, /\.age_locked$/, /\.sound_variant$/, /\.villager_data_finalized$/, /\.immune_to_zombification$/,

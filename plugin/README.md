@@ -36,13 +36,13 @@ The numbers say how much of 26.4.1 they see, hear and use as it really is, once 
 | Version | Joins and plays | Blocks | Items | Mobs | Sounds | Use | What works differently |
 |---|:---:|---:|---:|---:|---:|---:|---|
 | 26.4 to 26.4.1 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | Nothing |
-| 26.1 to 26.3 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 99 % | From more than 32 blocks away, some newer blocks look like a similar older one. |
-| 1.21.9 to 1.21.11 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 98 % | Players don't see their own spear being charged (1.21.10 and older). From more than 32 blocks away, some newer blocks look like a similar older one. |
-| 1.21.2 to 1.21.8 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 98 % | 🟩 97 % | Players don't see their own spear being charged. From more than 32 blocks away, some newer blocks look like a similar older one. |
-| 1.19.4 to 1.21.1 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 93 % | 🟩 98 % | 🟩 97 % | Players don't see a spear being charged. From more than 32 blocks away, some newer blocks look like a similar older one. |
+| 26.1 to 26.3 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 99 % | 🟩 99 % | From more than 32 blocks away, some newer blocks look like a similar older one. |
+| 1.21.9 to 1.21.11 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 99 % | 🟩 98 % | Players don't see their own spear being charged (1.21.10 and older). From more than 32 blocks away, some newer blocks look like a similar older one. |
+| 1.21.2 to 1.21.8 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 98 % | 🟩 97 % | Players don't see their own spear being charged. From more than 32 blocks away, some newer blocks look like a similar older one. |
+| 1.19.4 to 1.21.1 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 94 % | 🟩 98 % | 🟩 97 % | Players don't see a spear being charged. From more than 32 blocks away, some newer blocks look like a similar older one. |
 | 1.19 to 1.19.3 | ✅ | 🟩 97 % | 🟩 100 % | 🟨 88 % | 🟩 98 % | 🟩 96 % | These players can't chat on a server in online mode until the owner changes one setting (1.19.2 and older). Without the resource pack, the smithing table opens as a hopper. Players don't see a spear being charged. From more than 32 blocks away, some newer blocks look like a similar older one. |
-| 1.17 to 1.18.2 | ✅ | 🟩 97 % | 🟩 100 % | 🟨 83 % | 🟩 97 % | 🟩 95 % | These players can't chat on a server in online mode until the owner changes one setting. Without the resource pack, the smithing table opens as a hopper. Players don't see a spear being charged. From more than 32 blocks away, some newer blocks look like a similar older one. |
-| 1.14 to 1.16.5 | ✅ | 🟩 95 % | 🟩 100 % | 🟨 81 % | 🟩 96 % | 🟩 90 % | Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. Without the resource pack, the smithing table opens as a hopper. Players don't see a spear being charged. From more than 32 blocks away, some newer blocks look like a similar older one. |
+| 1.17 to 1.18.2 | ✅ | 🟩 97 % | 🟩 100 % | 🟨 84 % | 🟩 97 % | 🟩 95 % | These players can't chat on a server in online mode until the owner changes one setting. Without the resource pack, the smithing table opens as a hopper. Players don't see a spear being charged. From more than 32 blocks away, some newer blocks look like a similar older one. |
+| 1.14 to 1.16.5 | ✅ | 🟩 95 % | 🟩 100 % | 🟨 82 % | 🟩 96 % | 🟩 90 % | Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. Without the resource pack, the smithing table opens as a hopper. Players don't see a spear being charged. From more than 32 blocks away, some newer blocks look like a similar older one. |
 | 1.13 to 1.13.2 | ✅ | 🟩 95 % | 🟩 99 % | 🟨 81 % | 🟩 96 % | 🟨 87 % | A lectern opens as the book on it. Without the resource pack, some newer windows, such as the loom's, open as older ones. Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. Players don't see a spear being charged. From more than 32 blocks away, some newer blocks look like a similar older one. |
 | 1.9 to 1.12.2 | ✅ | 🟩 94 % | 🟩 98 % | 🟨 79 % | 🟩 95 % | 🟨 83 % | A lectern opens as the book on it. Without the resource pack, some newer windows, such as the loom's, open as older ones. Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. Players don't see a spear being charged. From more than 32 blocks away, some newer blocks look like a similar older one. |
 | 1.8 to 1.8.9 | ✅ | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟥 22 % | 🟨 81 % | Most newer blocks, items and mobs look like a similar one from 1.8. Players can turn on a resource pack, which plays the newer sounds and shows some of the blocks as they really look, many of those only up close. There is no off hand. Elytra open with two quick presses of the jump key in the air. Some newer windows, such as the loom's, open as older ones. A lectern opens as the book on it. Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. |
@@ -331,8 +331,8 @@ the player: from y 0 to 255 near the ground, from y -64 to 191 in a mine, and fr
 So they can go, dig and build everywhere.
 
 **Deep down and high up the height on F3 is off by 64.** Below y 40 it reads 64 more than the server's, and above y 208 64 less, so a player who writes down where a base is
-should know that. Between y 56 and 176 the two are always the same. Coordinates in chat, on signs and in commands are the server's everywhere, but Tab in a command such as `/tp` fills in the height
-the player reads.
+should know that. Between y 56 and 176 the two are always the same. Coordinates in chat, on signs and in commands are the server's everywhere. Tab in a command such as `/tp` fills in `~ ~ ~`, the
+player's own place, and not the block they look at.
 
 - **It moves when a player gets below y 40 or above y 208**, and back again between y 56 and 176. In a mine there is nothing to see of it but a picture that stands still for a
   moment. Up in the air the land is gone for a moment, on a slow connection for up to a second, and mobs for a fifth of a second.
@@ -378,7 +378,7 @@ world lies at y -64 to -61, so those players would be stuck under the bedrock.
 
 With `false`, Refract moves every position the game sends as a position. It doesn't change numbers
 in text: a coordinate in chat, on a sign or in a command keeps the server's height. From 1.13, Tab
-in a command such as `/tp` fills in the height the player reads, which is 64 too high.
+in a command such as `/tp` fills in `~ ~ ~`, the player's own place, and not the block they look at: the game would give its height 64 too high.
 
 ## Debug mode
 

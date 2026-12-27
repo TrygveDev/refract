@@ -11,7 +11,7 @@ module steps.s761_762.entry
 
 import state.{Bound, Dir, State}
 import step.{Step, Table}
-import steps.s761_762.clientbound.{Advancements, BlockAction, BlockChange, BlockEntityData, Camera, Chunk, ContainerContent, ContainerSetSlot, Cooldown, DamageEvent, EntityEffect, EntityLook, EntityMetadata, EntityMoveLook, EntitySoundEffect, EntityTeleport, LevelEvent, LevelParticles, MerchantOffers, Moved, MultiBlockChange, OpenWindow, Passengers, Position, RelEntityMove, RemoveEntities, Respawn, ServerData, SetEquipment, SoundEffect, SpawnEntity, Statistics, UpdateRecipes}
+import steps.s761_762.clientbound.{Advancements, BlockAction, BlockChange, BlockEntityData, Camera, Chunk, ChunkBiomes, ContainerContent, ContainerSetSlot, Cooldown, DamageEvent, EntityEffect, EntityLook, EntityMetadata, EntityMoveLook, EntitySoundEffect, EntityTeleport, LevelEvent, LevelParticles, MerchantOffers, Moved, MultiBlockChange, OpenWindow, Passengers, Position, RelEntityMove, RemoveEntities, Respawn, ServerData, SetEquipment, SoundEffect, SpawnEntity, Statistics, UpdateRecipes}
 import steps.s761_762.commands.{Commands}
 import steps.s761_762.registries.{Login, UpdateTags}
 import steps.s761_762.serverbound.{ContainerClick, Held, Move, SetCreativeModeSlot, UseEntity, UseItem}
@@ -25,10 +25,10 @@ pub fn step() -> Step {
     let sb = Bound.Serverbound
 
     // Packets 1.19.4 added. A 1.19.3 client handles each packet as it comes, so a bundle's
-    // delimiters go; it has no way to change the biomes of a loaded chunk, and plays the hurt
-    // animation with the hurt event.
+    // delimiters go; it gets a chunk with other biomes once more, and plays the hurt animation with
+    // the hurt event.
     t.discard(down, play, cb, "bundle_delimiter")
-    t.discard(down, play, cb, "chunk_biomes")
+    t.custom<ChunkBiomes>(down, play, cb, "chunk_biomes")
     t.discard(down, play, cb, "hurt_animation")
     t.custom<DamageEvent>(down, play, cb, "damage_event")
 

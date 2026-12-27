@@ -32,6 +32,9 @@ const EVENT_RECORD_STOP: i32 = 1011
 const EVENT_BREAK: i32 = 2001
 const EVENT_BRUSHED: i32 = 3008
 
+/// 1.13, the first that keeps the entities of a chunk it gets once more as a whole one.
+const KEEPS_ENTITIES: i32 = 393
+
 /// The `stat_type` registry, the same nine in both (registry reports): `mined` counts blocks,
 /// `crafted` to `dropped` items, `killed` and `killed_by` entity types, `custom` its own.
 
@@ -109,6 +112,21 @@ impl Handler<Store> for ServerData {
             ctx.w.string(icon, MAX_ICON)
         }
         try ctx.r.copy_to(mut ctx.w, 1usize)
+    }
+}
+
+/// `chunk_biomes` (new in 1.19.4), the biomes that `/fillbiome` changed in chunks the client has. A 1.19.3 client has no packet for them and gets each of those
+/// chunks once more. Up to 1.12.2 that would take the entities in it away (`steps.s754_755.anew`), so there the biomes come with the next time it gets the chunk.
+pub struct ChunkBiomes {}
+
+impl Handler<Store> for ChunkBiomes {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        for _ in 0usize..(try ctx.r.count(MAX_LIST)) {
+            let (z, x) = (try ctx.r.i32(), try ctx.r.i32())
+            let size = try ctx.r.count(MAX_LIST)
+            try ctx.r.skip(size)
+            if ctx.words.client >= KEEPS_ENTITIES { ctx.resend_chunk(x, z) }
+        }
     }
 }
 
