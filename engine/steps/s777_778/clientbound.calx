@@ -876,6 +876,32 @@ impl Handler<Store> for SoundEntity {
     }
 }
 
+// The stack that comes next, which lies in slot `slot` of the open window `window`, whose state is `state`.
+fn stack_of(ctx: mut Ctx<Store>, window: i32, state: i32, slot: i32) ! Error {
+    let start = ctx.r.mark()
+    try stack_in(mut ctx, window, slot)
+    if ctx.store.jukebox.is(window) { ctx.store.jukebox.state = state }
+    if not ctx.store.jukebox.has(window, slot) { return }
+    var stack = Writer.new()
+    ctx.r.copy_since(start, mut stack)
+    let bytes = stack.into_bytes()
+    let is_disc = try ctx.store.down.plays(bytes)
+    ctx.store.jukebox.keep(slot, bytes, is_disc)
+}
+
+// Has the window of a jukebox say which disc is next, if that is another one now (`jukebox`).
+fn say_next(ctx: mut Ctx<Store>) ! Error {
+    for (slot, stack, says) in ctx.store.jukebox.turn() {
+        var w = Writer.new()
+        w.varint(ctx.store.jukebox.window)
+        w.varint(ctx.store.jukebox.state)
+        w.i16(i16.wrap(slot))
+        var r = Reader.new(stack.copy())
+        try ctx.store.down.slot(mut r, mut w, next: says)
+        ctx.to_client("set_slot", w)
+    }
+}
+
 // The stack that comes next, which lies in slot `slot` of window `window`.
 fn stack_in(ctx: mut Ctx<Store>, window: i32, slot: i32) ! Error {
     note(mut ctx)
@@ -945,13 +971,18 @@ impl Handler<Store> for ContainerContent {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let window = try ctx.r.varint()
         ctx.w.varint(window)
-        ctx.w.varint(try ctx.r.varint())
+        let state = try ctx.r.varint()
+        ctx.w.varint(state)
         let n = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(n))
         ctx.store.hand.fill(window, n)
-        for i in 0usize..n { try stack_in(mut ctx, window, i32.wrap(i)) }
+        for i in 0usize..n { try stack_of(mut ctx, window, state, i32.wrap(i)) }
         note(mut ctx)
         try ctx.store.down.slot(mut ctx.r, mut ctx.w)
+        if ctx.store.jukebox.is(window) {
+            ctx.store.jukebox.clicked = false
+            try say_next(mut ctx)
+        }
     }
 }
 
@@ -962,10 +993,12 @@ impl Handler<Store> for ContainerSetSlot {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let window = try ctx.r.varint()
         ctx.w.varint(window)
-        ctx.w.varint(try ctx.r.varint())
+        let state = try ctx.r.varint()
+        ctx.w.varint(state)
         let slot = try ctx.r.i16()
         ctx.w.i16(slot)
-        try stack_in(mut ctx, window, i32(slot))
+        try stack_of(mut ctx, window, state, i32(slot))
+        if ctx.store.jukebox.is(window) { try say_next(mut ctx) }
     }
 }
 
@@ -1164,7 +1197,7 @@ impl Handler<Store> for OpenScreen {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let window = try ctx.r.varint()
         let menu = try ctx.r.varint()
-        ctx.store.jukebox = if menu == MENU_JUKEBOX { window } else { -1 }
+        ctx.store.jukebox.open(window, menu == MENU_JUKEBOX)
         ctx.store.hand.open(window, menu)
         ctx.w.varint(window)
         ctx.w.varint(try ctx.store.down.maps.menu(menu))
@@ -1173,12 +1206,18 @@ impl Handler<Store> for OpenScreen {
 }
 
 /// `craft_progress_bar` (vanilla `container_set_data`): a chest has no numbers, and a client that is
-/// told one for it fails (`AbstractContainerMenu.setData`).
+/// told one for it fails (`AbstractContainerMenu.setData`). The one of a jukebox is the slot of the disc that plays.
 pub struct SetData {}
 
 impl Handler<Store> for SetData {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        if (try ctx.r.varint()) != ctx.store.jukebox { ctx.pass() }
+        if not ctx.store.jukebox.is(try ctx.r.varint()) {
+            ctx.pass()
+            return
+        }
+        _ = try ctx.r.i16()
+        ctx.store.jukebox.plays(i32(try ctx.r.i16()))
+        try say_next(mut ctx)
     }
 }
 

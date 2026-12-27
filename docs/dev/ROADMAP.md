@@ -186,7 +186,6 @@ packets. What is left:
 
 - **Windows that still open as another one with the pack**, of the 24 kinds in [WINDOWS](../WINDOWS.md). The picture of a window is an item that lies in a slot the window has no use for
   ([how](LEGACY_TEXTURES.md#windows)), so one that uses all of its slots can't have a picture. *Read in the games' own code and files*, and the pictures *seen in Mojang's own game*.
-  - The jukebox, up to 26.3, is a chest, and looks like one in 26.4 too. Only the line "Playing Next" below a disc is missing. It would take a line more on a stack that the player may move.
   - The blast furnace and the smoker, up to 1.13.2, are a furnace with their own title. There is nothing left to see: 26.4.1 draws all three with the same pixels, flames and arrow too. They only count as another window.
   - The lectern, up to 1.13.2, is the book itself with a page of buttons. That says more than a picture would.
   - The shulker box, up to 1.10.2, is a chest with its own title. In 26.4.1 it is the picture of a chest too, with the player's own slots one pixel higher.

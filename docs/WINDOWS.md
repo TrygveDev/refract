@@ -14,7 +14,6 @@ A client opens those as themselves, but for these:
 
 | Window | Clients | Opens as |
 |---|---|---|
-| Jukebox | before 26.4 | A chest of three rows, as it looks in 26.4 too. The disc that comes next doesn't say so |
 | Smithing table | before 1.19.4 | A hopper: template, item, material, a gray pane, result |
 | Stonecutter, loom | before 1.14 | A chest of six rows: what goes in at the left of the first row, the result at its right end, and the choices from the second row down. A click on a choice picks it |
 | Lectern | before 1.14 | The book, to read. One page more at its end says which page others see, turns the lectern to any other, and takes the book out |
@@ -41,6 +40,7 @@ Such a window is a chest of three rows, and an item in one of its slots has a mo
 own picture. The slots are where the chest has them, so most lie some pixels from where 26.4.1 has them. A player without the pack, one on 1.8, and one whose server
 has a pack of its own that uses the same item get what the first list says ([how it works](dev/LEGACY_TEXTURES.md#windows)).
 
+A jukebox's window is a chest of three rows in 26.4 too, and the disc that comes next says "Playing Next" on every client.
 Barrels and copper chests are chests to every client, and a dropper is a dispenser. The [table of all versions](COMPATIBILITY.md) counts from
 the three lists above, so a new kind of window goes in them ([how](dev/TESTING.md#the-numbers-on-that-page)).
 
