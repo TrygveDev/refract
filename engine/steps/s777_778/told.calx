@@ -7,16 +7,15 @@
 /// Nothing on the stack says that these lines are ours. A creative player who hands it back gives the server its own stack again (`whole`).
 module steps.s777_778.told
 
-import nbt.tag.{Form, write}
 import std.nbt.{Tag}
 import steps.s777_778.maps.{Maps}
-import steps.s777_778.unseen.{compound, said}
+import steps.s777_778.unseen.{compound, put_below, said}
 import types.patch.{LORE, Patch, TOOLTIP_DISPLAY}
 import types.rules.{key_of}
 import wire.{Reader, Writer}
 
-/// More lines than this no game reads (`ItemLore.MAX_LINES`).
-const MAX_LINES: usize = 256
+/// More hidden components than this no stack has.
+const MAX_HIDDEN: usize = 256
 /// `can_place_on` and `can_break`, and what stands above their blocks, in the order of the newest game.
 const HEADS: [(i32, str); 2] = [(15, "item.canBreak"), (14, "item.canPlace")]
 
@@ -30,7 +29,7 @@ pub fn tell(patch: mut Patch, maps: Maps) ! Error {
     if let body = patch.body_of(TOOLTIP_DISPLAY) {
         var r = Reader.new(body)
         if try r.bool() { return }
-        for _ in 0usize..(try r.count(MAX_LINES)) { hidden.push(try r.varint()) }
+        for _ in 0usize..(try r.count(MAX_HIDDEN)) { hidden.push(try r.varint()) }
     }
     if hidden.contains(LORE) { return }
     var lines: List<Tag> = []
@@ -46,25 +45,7 @@ pub fn tell(patch: mut Patch, maps: Maps) ! Error {
         }
     }
     if lines.is_empty() { return }
-    var body = Writer.new()
-    var before = 0usize
-    if let lore = patch.body_of(LORE) {
-        var r = Reader.new(lore)
-        before = try r.count(MAX_LINES)
-        r.copy_rest_to(mut body)
-    }
-    let n = lines.len().min(MAX_LINES - before)
-    for i in 0usize..n {
-        var one = Writer.new()
-        write(mut one, Form.Nameless, some(lines[i].copy()))
-        var r = Reader.new(one.into_bytes())
-        try maps.text(mut r, mut body)
-    }
-    try patch.take_out(LORE, LORE)
-    var lore = Writer.new()
-    lore.count(before + n)
-    lore.append(body)
-    _ = patch.give(LORE, LORE, lore)
+    _ = try put_below(mut patch, lines, maps)
     try patch.take_out(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY)
     var display = Writer.new()
     display.bool(false)

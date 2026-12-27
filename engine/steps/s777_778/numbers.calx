@@ -6,16 +6,24 @@
 /// where it is the server (`LivingEntity.tick`, 1.20.4 to 1.21.10 jars).
 ///
 /// From 1.21 on a game knows the damage and the speed of the item itself by their name, and shows what they come to: " 6 Attack Damage". Up to
-/// 1.20.6 it compares with the very object its own items have (`ItemStack.getTooltipLines`, `if_acmpne` in the jars of 1.8.9 to 1.20.6), which nothing
-/// from a server can be, and shows what is added: "+5 Attack Damage" and "-3.4 Attack Speed". There they are what they come to, under other names, so that
-/// it says "+6 Attack Damage" and "+0.6 Attack Speed".
+/// 1.20.6 it compares with the very object its own items have (`ItemStack.getTooltipLines`, `==` in the jars of 1.9.4 to 1.20.6), which nothing
+/// from a server can be, and shows what is added: "+5 Attack Damage" in blue, as if on top of the usual. So there the two are lines of the item's
+/// own (`lines`), as that game writes them for its own weapons. They stand at the end of the lore, where the game has the numbers.
+///
+/// A note in the item's own data, `Refract|numbers`, says how many lines there are. A stack that comes back loses them by it.
 module steps.s777_778.numbers
 
 import gen.numbers.{ITEMS, MODIFIERS}
+import std.nbt.{Tag}
+import steps.s777_778.maps.{Maps}
+import steps.s777_778.unseen.{compound, hides, put_below, said, take_below}
+import types.patch.{ATTRIBUTE_MODIFIERS, CUSTOM_DATA, Patch}
 import wire.{MAX_STRING, Reader, Writer}
 
-// The last protocol that shows the damage and the speed as what is added.
+// The last protocol that would show the damage and the speed as what is added.
 const SHOWS_ADDED: i32 = 766
+// The last one that writes what they come to in gray, not in green.
+const IN_GRAY: i32 = 340
 // The last one whose armor for a horse has no numbers in its tooltip, and that has no group of slots for it.
 const HORSES_SAY_NOTHING: i32 = 765
 // 1.8, which has numbers for damage alone. What it says is what a hit does, with the 1 of the bare hand.
@@ -30,40 +38,106 @@ const ATTACK_DAMAGE: i32 = 3
 const ATTACK_SPEED: i32 = 5
 const BODY: i32 = 9
 
+const NOTE: str = "Refract|numbers"
+
+// What the bare hand has of `attribute`, which a weapon's own is added to.
+fn of_a_hand(attribute: i32) -> f64 {
+    return match attribute {
+        ATTACK_DAMAGE => 1.0,
+        ATTACK_SPEED => 4.0,
+        _ => 0.0,
+    }
+}
+
+// Whether a client of protocol `client` gets `attribute` as a line.
+fn as_line(attribute: i32, client: i32) -> bool { return client > ONLY_DAMAGE and client <= SHOWS_ADDED and of_a_hand(attribute) != 0.0 }
+
 /// The body of `attribute_modifiers` for `item` of 26.4 in a client of protocol `client`, or none if it has the item with
 /// the same ones, or shows no numbers either way.
 pub fn numbers_of(item: i32, client: i32) -> Writer? {
     let at = ITEMS.position(|i| i.0 == item) else return none
     let (_, lacks, first, after) = ITEMS[at]
     if client > lacks { return none }
-    var shown = 0
+    var (shown, lined) = (0, false)
     var all = Writer.new()
     for i in first..after {
         let (attribute, name, amount, slot) = MODIFIERS[usize.wrap(i)]
         if (client <= ONLY_DAMAGE and attribute != ATTACK_DAMAGE) or (client <= KNOWS_NO_TOUGHNESS and attribute == TOUGHNESS) { continue }
         if client <= HORSES_SAY_NOTHING and slot == BODY { continue }
-        // What the bare hand has.
-        let hand = match attribute {
-            ATTACK_DAMAGE => 1.0,
-            ATTACK_SPEED => 4.0,
-            _ => 0.0,
+        if as_line(attribute, client) {
+            lined = true
+            continue
         }
-        let sum = client <= SHOWS_ADDED and hand != 0.0
+        // 1.8 says "+6 Attack Damage" of its own weapons too.
+        let sum = client <= ONLY_DAMAGE
         shown += 1
         all.varint(attribute)
         all.string(if sum { name.replace("minecraft:", "refract:") } else { String(name) }, MAX_STRING)
-        all.f64(if sum { amount + hand } else { amount })
+        all.f64(if sum { amount + of_a_hand(attribute) } else { amount })
         // Added, in these slots, and shown as usual.
         all.varint(0)
         all.varint(slot)
         all.varint(0)
     }
-    // An item that says nothing gets an empty list, for its stand-in does.
-    if shown == 0 and first != after { return none }
+    // An item that says nothing gets none, for its stand-in has some. So does one that says it in lines.
+    if shown == 0 and first != after and not lined { return none }
     var w = Writer.new()
     w.varint(shown)
     w.append(all)
     return some(w)
+}
+
+/// Gives a stack of `item` the numbers of it that a client of protocol `client` doesn't know, unless it has some of its own. If somebody can `read`
+/// them, those that such a client would show wrong are lines.
+pub fn show(patch: mut Patch, item: i32, maps: Maps, client: i32, read: bool) ! Error {
+    let numbers = numbers_of(item, client) else return
+    if patch.says(ATTRIBUTE_MODIFIERS) { return }
+    // None at all is how a game says that a stack hasn't got what its item has, and not an empty list.
+    let bare = numbers.at(0usize) == 0
+    if bare { patch.remove(ATTRIBUTE_MODIFIERS, ATTRIBUTE_MODIFIERS) } else { patch.add(ATTRIBUTE_MODIFIERS, ATTRIBUTE_MODIFIERS, numbers) }
+    var n = 0
+    if read and not (try hides(patch, maps)).contains(ATTRIBUTE_MODIFIERS) {
+        let all = lines(item, client, patch.sharp)
+        n = try put_below(mut patch, all, maps)
+    }
+    if bare or n > 0 { try patch.note(NOTE, n, CUSTOM_DATA) }
+}
+
+/// Takes that off a stack that comes back and is one of `item`.
+pub fn unshow(patch: mut Patch, item: i32, client: i32) ! Error {
+    if let numbers = numbers_of(item, client) { patch.take_back(ATTRIBUTE_MODIFIERS, numbers) }
+    let n = (try patch.noted(NOTE, CUSTOM_DATA)) else return
+    try take_below(mut patch, n)
+    if patch.body_of(ATTRIBUTE_MODIFIERS) == none { try patch.take_out(ATTRIBUTE_MODIFIERS, ATTRIBUTE_MODIFIERS) }
+}
+
+// What a game of protocol `client` writes below a weapon of its own like `item`. It counts Sharpness, of level `sharp`, in the damage
+// (`DamageEnchantment.getDamageBonus`, 1.9.4 to 1.20.6 jars).
+fn lines(item: i32, client: i32, sharp: i32) -> List<Tag> {
+    let at = ITEMS.position(|i| i.0 == item) else return []
+    let color = if client <= IN_GRAY { "gray" } else { "dark_green" }
+    var out: List<Tag> = []
+    for i in ITEMS[at].2..ITEMS[at].3 {
+        let (attribute, _, amount, _) = MODIFIERS[usize.wrap(i)]
+        if not as_line(attribute, client) { continue }
+        if out.is_empty() {
+            out.push(compound([("text", said(""))]))
+            out.push(compound([("translate", said("item.modifiers.mainhand")), ("color", said("gray")), ("italic", Tag.Byte(0))]))
+        }
+        let keen = if attribute == ATTACK_DAMAGE and sharp > 0 { 0.5 + 0.5 * f64(sharp) } else { 0.0 }
+        let name = if attribute == ATTACK_DAMAGE { "attribute.name.attack_damage" } else { "attribute.name.attack_speed" }
+        let value = compound([("translate", said("attribute.modifier.equals.0")), ("with", Tag.List([compound([("text", Tag.String(short(amount + of_a_hand(attribute) + keen)))]), compound([("translate", said(name))])]))])
+        out.push(compound([("text", said(" ")), ("color", said(color)), ("italic", Tag.Byte(0)), ("extra", Tag.List([value]))]))
+    }
+    return out
+}
+
+// `n`, which is no less than 0, with the digits a tooltip has of it: two at most behind the point.
+fn short(n: f64) -> String {
+    let hundredths = i32.saturate((n * 100.0 + 0.5).floor())
+    let (whole, rest) = (hundredths / 100, hundredths % 100)
+    if rest == 0 { return "{whole}" }
+    return if rest % 10 == 0 { "{whole}.{rest / 10}" } else if rest < 10 { "{whole}.0{rest}" } else { "{whole}.{rest}" }
 }
 
 /// Reads the body of `attribute_modifiers` as a client of protocol `client`, from 1.21 to 1.21.10, gets it, for tests.
@@ -97,17 +171,33 @@ fn read_back(item: i32, client: i32) -> List<(i32, String, f64, i32)> ! Error {
     return out
 }
 
+// The number in a line of `lines`.
+fn value_of(line: Tag) -> String? {
+    let Tag.List(parts) = line.get(String("extra"))! else return none
+    let Tag.List(with) = parts[0].get(String("with"))! else return none
+    return with[0].get(String("text"))!.as_str()
+}
+
+@test
+fn a_number_is_as_short_as_the_games() {
+    for (n, want) in [(6.0, "6"), (1.5, "1.5"), (0.7999999523162842, "0.8"), (1.0526316165924072, "1.05"), (1.3333333730697632, "1.33"), (0.0, "0")] { assert(short(n) == want, "{n}: {short(n)}") }
+}
+
 @test
 fn a_weapon_says_what_a_hit_does() ! Error {
     // From 1.21 on as the server has them.
     for client in [767, 772] {
         assert((try read_back(COPPER_AXE, client)) == [(3, String("minecraft:base_attack_damage"), 8.0, 1), (5, String("minecraft:base_attack_speed"), -3.200000047683716, 1)])
     }
-    // Before, what they come to.
+    // Before, what they come to is in lines.
     for client in [107, 340, 578, 765, 766] {
-        let told = try read_back(COPPER_AXE, client)
-        assert(told[0] == (3, String("refract:base_attack_damage"), 9.0, 1) and told[1].1 == "refract:base_attack_speed" and told[1].2 > 0.79 and told[1].2 < 0.81, "{client}")
+        assert((try read_back(COPPER_AXE, client)).is_empty())
+        for (sharp, damage) in [(0, "9"), (1, "10"), (4, "11.5")] {
+            let all = lines(COPPER_AXE, client, sharp)
+            assert(all.len() == 4usize and value_of(all[2]) == some(String(damage)) and value_of(all[3]) == some(String("0.8")), "{client}: {all}")
+        }
     }
+    assert(lines(COPPER_AXE, 47, 0).is_empty() and lines(COPPER_AXE, 767, 0).is_empty() and lines(NETHERITE_CHESTPLATE, 578, 0).is_empty())
     // 1.8 has no speed.
     assert((try read_back(MACE, 47)) == [(3, String("refract:base_attack_damage"), 6.0, 1)])
 }

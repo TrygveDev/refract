@@ -20,24 +20,14 @@ Take an entry out in the pull request that fixes it, and add what you find. What
 
 What somebody saw who looked at whole evenings in Mojang's own games, worst first, is in [EVENINGS](EVENINGS.md).
 
-### Before the next release
-
-- **With the pack, a player of 1.8 can't build where the stands of a newer whole block have their feet**, which is the free place in front of each side that can be seen, also when the block they
-  click there is an older one. No release has this yet (0.3.0 is older than those stands), and none is to go out with it: it is mended, or the stands are switched off. *Seen* in Mojang's own 1.8.9 (scene
-  `beside-newer-blocks.json` of #710, run 51670824721: 5 of 6 places refused). Torches, doors and signs go down. The likely reason: the game itself refuses a solid block where a living thing is, also one without a size,
-  and then says only that the item was used in the air. Ways out, none tried:
-  - A stand exactly on the edge of a place shouldn't be in the way. On the higher edge it takes its light from the next place, so the pictures would have to lie otherwise in their items (`tools/textures/plates.js`).
-  - Refract works out which block was meant from where the player looks. For that it has to know the older blocks around them too.
-  - The stands go away only within the player's reach, and only while they hold a block. The newer blocks there are stand-ins for as long.
-
-  To switch the stands off: `if most == 0 or self.unwanted or how == How.Swap { return }` in `Laid.dress` (`engine/steps/s777_778/laid.calx`), which is what `newer_textures_displays = 0` does. Tried
-  with the tests of the engine only: the seven that fail are about the stands themselves. The 101 whole blocks are stand-ins on 1.8 again, and the pages that count them have to say so. Start: `engine/steps/s777_778/plates.calx`.
-
 ### Textures
 
 - **1.8 shows 206 of the 948 newer blocks as themselves**: 60 on states to spare, 45 such as banners and heads by the data beside them, and 101 whole blocks, near the player, by
   [armor stands that hold up a picture for each side](LEGACY_TEXTURES.md#whole-blocks-on-18). None of those states is left that anything newer could use ([why](LEGACY_TEXTURES.md#18-to-1122)), and
   the stands carry whole blocks only: no stairs, slabs, plants or doors. *Measured.* Which blocks, and why not the others, is in [BLOCK_LOOKS](../BLOCK_LOOKS.md).
+- **On 1.8 a solid block put down where such a stand has its feet comes a round trip late**, and not at all if what the player clicks there is a fence, a wall, a pane, a torch, a chest or something else that isn't as wide as its
+  place. The game puts nothing there by itself and doesn't say what was clicked, so [Refract works it out](LEGACY_TEXTURES.md#whole-blocks-on-18). Who bridges a gap along a wall of these blocks on a slow line has to wait for each block.
+  *Seen* in Mojang's own 1.8.9. For the narrow ones the box a player aims at has to be known with its neighbors, as fences and panes join up. Start: `UNKNOWN` in `tools/blocks/aims.mjs`.
 - **From 1.9 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the blocks no state is left for**, up to 1.19.3 armor stands. With them 1.9.4 shows 856 of 933 newer blocks as
   themselves, 1.12.2 787 of 863, 1.13.2 649 of 713, 1.14.4 573 of 635, 1.16.5 501 of 548, 1.18.2 385 of 413 and 1.21.1 229 of 251. They are there for the nearest blocks up to 32 blocks away,
   1,024 at most and 512 stands. Farther off, or in a city of newer stairs, a player sees the stand-ins. *Seen* in Mojang's own game. What still goes
@@ -110,8 +100,8 @@ packets. What is left:
     Mojang's clients.
   - What a tool may harvest is not looked at, only what it digs: a wooden pickaxe on copper is as slow as the stand-in lets it be.
   - Conduit power doesn't hurry a client before 1.13, which has no such effect. *Read in code.*
-- **The colors of `/fillbiome` come late** up to 1.19.3, with the next time the player gets the chunk: those games know no packet for it, so it is dropped. Up to 1.12.2 a chunk that is only sent once more, such as
-  when the pack is taken in the world, doesn't bring them either ([why](../steps/notes/s340_393.md#a-chunk-the-client-has-already)). *Read in code*.
+- **The colors of `/fillbiome` come late** up to 1.12.2, with the next time the player comes near: those games would lose the mobs in a chunk that comes with them
+  ([why](../steps/notes/s340_393.md#a-chunk-the-client-has-already)). *Read in code*.
 - **The light of a stand-in, once a block is put down.** A chunk comes with the server's light, so what stands there when a player comes is lit right. After
   a change the game works the light out by itself, from the block it is shown, until the chunk is sent again: a lightning rod shines up to 1.16.5, since an
   end rod does, a magma block on 1.9 is as bright as the lamp it goes as, and glow berries and a charged respawn anchor give none. With the pack lava in a cauldron gives none either. Up to 1.12.2 the light of a light block goes too, since that is air there: within a minute around
@@ -254,19 +244,21 @@ out. All *read in the client's files* unless it says otherwise.
   *Read in code.* Start: `LEFT` in `tests/harness/lib/world-events.js`, and `engine/world_events.calx`.
 - **What the pack's sounds don't reach**: what a player digs and steps on, and from 1.9 on what they place, which a game plays by itself.
   *Read in code*, with [the ways around it that don't work](LEGACY_TEXTURES.md#the-newer-sounds). What could help is a stand-in that sounds alike for more blocks. Start: `tools/textures/match.js`.
-- **Wax that comes off copper sounds like scraping** up to 1.16.5, unless the copper is oxidized: the server doesn't say which it was. Doors and trapdoors of copper stay silent under an axe and honeycomb. *Read in code.* Start: `rubs` in `engine/own_hands.calx`.
+- **Wax that comes off copper sounds like scraping** up to 1.16.5, unless the copper is oxidized: the server doesn't say which it was, only what the block is afterwards. Calcite's event `player_interact_block` comes before the
+  change and could tell, but it would call the plugin for every click of every player. *Read in code.* Start: `rubs` in `engine/own_hands.calx`.
 - **A few mobs are still silent where today's game makes the sound itself**: a bee's hum up to 1.14.4, the wind on the back of a happy ghast, an illusioner's mirror images. *Read in code.* Start: `engine/voices.calx`.
 - **What a player reads and sees, played but not mended.** *Seen in Mojang's own games* on 24 December 2026, with the `read-*` and `see-*` scenes in `tests/harness/scenes`:
-  - A newer weapon says "+5 Attack Damage" in blue up to 1.20.4, as if on top of the usual. Start: `engine/steps/s777_778/numbers.calx`.
   - Honey and ominous bottles are a blue or a pink bottle in the hand up to 1.13.2.
   - A campfire has no smoke up to 1.13.2, and a hot spring no gas up to 1.20.4.
+  - A copper torch burns orange up to 1.21.8, and green in 26.4 and from 1.21.9 on. The game makes the flame by itself, for the torch it shows there. *Seen* on 1.21.3 to 1.21.8 (run 52182758217). The torch of the soul burns blue, so it is no nearer.
+  - An ice ball breaks into splinters of a snowball from 1.21 to 1.21.3: those games look only at whether it is a snowball, and not at its picture. *Seen* on 1.21.1 and 1.21.3 with `ice-ball.json` on 28 December 2026, and right from 1.21.5 on.
+    The splinters could be sent as particles of the item instead, where the ball was.
   - The effect of an ominous bottle, the name of a painting, the honey of a hive and the use of a template are missing in tooltips.
   - A long team name is cut in the player list up to 1.12.2.
   - Darkness makes the screen all black up to 1.16.5.
   - Up to 1.20.4 a stack without a tooltip leaves a small empty box. *Those games always draw the name.*
   - The scene of deaths and advancements was red on 1.8.9 to 1.20.4 (run 51632480429), by a fault of its own that is mended. Effects and hearts after a death are not judged before it has run again.
 - **What else shows on the way.** *Read in code*: pointing at a newer potion in the chat still says the old name. A swing after bone meal or feeding shows twice when the connection is slower than about 150 ms.
-- **Coordinates completed in a command are 64 too high** on 1.13 to 1.16.5. *Read in code.* It waits for command completion in Calcite.
 
 ### Joining and tags
 
@@ -303,7 +295,7 @@ out. All *read in the client's files* unless it says otherwise.
   runs Linux programs only, so it takes such a computer, or a whole Windows inside qemu.
 - **The Linux ARM64 library is only played in drag and drop**, on GitHub's machines: every version joins once, and a restart. The 52 whole sessions and Mojang's own client run on x64 alone, and how long
   a call takes on a small ARM machine isn't measured. Start: `sessions` in `.github/workflows/release-file.yml`.
-- **The evenings aren't played on every version yet.** [EVENINGS](EVENINGS.md#the-scenes) says which are left: most of 1.21.3 to 26.3.
+- **The evenings with mobs in motion and with work aren't played on most versions up to 1.21.4 yet**, and without the pack only seven versions have one. [EVENINGS](EVENINGS.md#the-scenes) has the list.
 - **The audit of meanings** on the branch `audit/semantics` compares what a packet's values mean in each version. It needs its
   coverage map, tests and a CI step. Every numbered block state and item of 1.12.2 is held against the game's own list since. Leads it has not followed: map colours, `craft_progress_bar`, types of command
   arguments, the `MC|*` channels in `s340_393`, `edit_book` in `s753_754` and `s755_756`, spawns of paintings and orbs, fields

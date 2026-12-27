@@ -13,6 +13,7 @@ import wire.{Writer, to_hex}
 const SERVER: i32 = 779
 const DIAMOND: i32 = 1035
 const WRITTEN_BOOK: i32 = 1397
+const COPPER_AXE: i32 = 1056
 const CUSTOM_NAME: i32 = 6
 const LORE: i32 = 11
 const WRITTEN_BOOK_CONTENT: i32 = 58
@@ -133,5 +134,29 @@ fn what_is_listed_on_a_box_has_no_color_of_its_own() ! Error {
         for n in [TEST_BLOCK, 1, 0, 0] { box.varint(n) }
         let got = try slot_with(client, box)
         assert(got.contains(hex("Test Block")) and not got.contains(hex("light_purple")) and not got.contains(hex("§d")), "{client}: {got}")
+    }
+}
+
+@test
+fn a_weapon_the_game_lacks_says_what_a_hit_does_as_the_games_own() ! Error {
+    var w = Writer.new()
+    for n in [COPPER_AXE, 1, 0, LORE, 1] { w.varint(n) }
+    write(mut w, Form.Nameless, some(try parse_snbt(LINE)))
+    for client in [107, 340, 404, 477, 578, 735, 765, 766] {
+        let got = try slot_with(client, w.copy())
+        // Below the item's own line, with a blank one between.
+        var rest = got.copy()
+        let color = if client < 393 { "§7" } else { "§2" }
+        let lines: List<String> = if client < 477 {
+            [String("§7Click me\0\0"), String("§7In the main hand:"), "{color} 9 Attack Damage", "{color} 0.8 Attack Speed"]
+        } else {
+            [String("Click me"), String("item.modifiers.mainhand"), String("attribute.modifier.equals.0"), String("attribute.modifier.equals.0")]
+        }
+        for line in lines {
+            let parts = rest.split(to_hex(line.to_bytes()))
+            assert(parts.len() > 1usize, "{client}: no {line} in {got}")
+            rest = parts[1..parts.len()].join(to_hex(line.to_bytes()))
+        }
+        assert(client < 477 or got.contains(hex("dark_green")), "{client}: {got}")
     }
 }

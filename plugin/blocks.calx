@@ -20,6 +20,8 @@
 /// Which plant under water a click was meant for (`Output.plants`) is found on the player's line of sight too, and the translator makes a dig of the answer
 /// (`water_plants`).
 ///
+/// What a click was meant for that a stand of ours was in the way of (`Output.aims`) is found on that line too, and the translator makes the click of the answer (`in_the_way`).
+///
 /// What a player placed, or dug in creative (`Output.tried`), is looked at once the server is through with it. Where it refused, the client
 /// is told the blocks around, which it has turned by itself. So it is with a block that comes back after a dig (`Ctx.ask_block`).
 import calcite.{BlockPos, Connection, GAME_MODE_ADVENTURE, GAME_MODE_CREATIVE, GAME_MODE_SURVIVAL, Location, MESSAGE_TARGET_PLAYER, NetCtx, PROTOCOL_STATE_PLAY, Player, RegionCtx, World}
@@ -27,6 +29,7 @@ import memory.{custom_payload}
 import refract.dig_speed.{CHANNEL}
 import refract.gen.packets.{packet_names}
 import refract.halves.{BEGAN, PLACED, Tried}
+import refract.in_the_way.{APART, Aim, Met, goes, meets, message}
 import refract.picks
 import refract.pours.{Look}
 import refract.state.{Bound, State}
@@ -39,7 +42,7 @@ import std.nbt.{Tag, decode_any}
 import translate.{NEW}
 
 // The channels of these messages: blocks, places to look around, blocks the player has started to dig, questions what
-// they look at, where they looked with a bucket, upper halves, what they placed or began to dig, and clicks that may be meant for a plant under water. All name
+// they look at, where they looked with a bucket, upper halves, what they placed or began to dig, clicks that may be meant for a plant under water, and those a stand was in the way of. All name
 // the player first, and those but `BLOCKS`, `DIGS`, `HALVES` and `TRIED` the client's protocol after that.
 pub const BLOCKS: u64 = 1
 pub const AROUND: u64 = 2
@@ -49,6 +52,7 @@ pub const LOOKS: u64 = 10
 pub const HALVES: u64 = 11
 pub const TRIED: u64 = 12
 pub const PLANTS: u64 = 16
+pub const AIMS: u64 = 17
 
 /// How far from the player's eyes a block may be, in blocks. The server lets a player dig as far as
 /// the `block_interaction_range`, 4.5 in survival, and 1 more. A plugin reads blocks as they are, also those
@@ -156,17 +160,37 @@ pub fn ask_plants(net: NetCtx, current: Connection, protocol: i32, clicks: List<
     return 1
 }
 
+/// Sends clicks that a stand of ours was in the way of to the player's region, to find what they were meant for. Gives how many messages that took.
+pub fn ask_aims(net: NetCtx, current: Connection, protocol: i32, aims: List<Aim>) -> usize {
+    if aims.is_empty() { return 0 }
+    let ok(player) = net.connection_player(current) else return 0
+    var w = Writer.new()
+    w.u64(player.raw)
+    w.varint(protocol)
+    for aim in aims {
+        w.varint(aim.slot)
+        for n in [aim.feet.0, aim.feet.1, aim.feet.2] { w.f64(n) }
+        w.f32(aim.yaw)
+        w.f32(aim.pitch)
+        w.varint(i32.wrap(aim.places.len()))
+        for p in aim.places { w.i64(p.pack_xzy()) }
+    }
+    // A host that refuses leaves it at what the client did, which is nothing.
+    if let err(_) = net.message_send(MESSAGE_TARGET_PLAYER, player.raw, u32.wrap(AIMS), w.into_bytes(), 0) { return 0 }
+    return 1
+}
+
 /// A message on `channel` that arrived in a region. The player may have left or moved since, so
 /// what can't be answered is left out: an error here would count as a fault of the plugin. The connection is told when it is through (`asking`).
 pub fn answer(region: RegionCtx, channel: u64) {
-    if channel != BLOCKS and channel != AROUND and channel != DIGS and channel != SIGHT and channel != LOOKS and channel != HALVES and channel != TRIED and channel != PLANTS {
+    if channel != BLOCKS and channel != AROUND and channel != DIGS and channel != SIGHT and channel != LOOKS and channel != HALVES and channel != TRIED and channel != PLANTS and channel != AIMS {
         return
     }
     let ok(input) = region.invocation_input() else return
     var r = Reader.new(input)
     let ok(raw) = r.u64() else return
     var protocol = 0
-    if channel == AROUND or channel == SIGHT or channel == LOOKS or channel == PLANTS {
+    if channel == AROUND or channel == SIGHT or channel == LOOKS or channel == PLANTS or channel == AIMS {
         let ok(named) = r.varint() else return
         protocol = named
     }
@@ -187,6 +211,10 @@ fn tell_what_was_asked(region: RegionCtx, channel: u64, player: Player, connecti
     }
     if channel == PLANTS {
         tell_plants(region, player, connection, protocol, place, mut r)
+        return
+    }
+    if channel == AIMS {
+        tell_aims(region, player, connection, protocol, place, mut r)
         return
     }
     if channel == TRIED {
@@ -286,6 +314,45 @@ fn tell_plants(region: RegionCtx, player: Player, connection: Connection, protoc
                 break
             }
             if picks.fills(i32.wrap(state)) { break }
+        }
+    }
+}
+
+// Answers each click in `r` that a stand of ours was in the way of with the block it was meant for, if one put down there would come to such a stand. It is the first thing the player
+// aims at, so nothing is told that anti-xray hides.
+fn tell_aims(region: RegionCtx, player: Player, connection: Connection, protocol: i32, place: Location, r: mut Reader) {
+    let ok(mode) = region.player_game_mode(player) else return
+    let reach = if mode == GAME_MODE_CREATIVE { water_plants.CREATIVE_REACH } else { water_plants.REACH }
+    let id = packet_id("custom_payload") else return
+    let height = eyes(region, player, protocol)
+    while r.left() > 0 {
+        let ok(slot) = r.varint() else return
+        let ok(x) = r.f64() else return
+        let ok(y) = r.f64() else return
+        let ok(z) = r.f64() else return
+        let ok(yaw) = r.f32() else return
+        let ok(pitch) = r.f32() else return
+        let ok(count) = r.varint() else return
+        var places = List<Position>()
+        for _ in 0..count {
+            let ok(packed) = r.i64() else return
+            places.push(Position.unpack_xzy(packed))
+        }
+        if (x - place.x).abs() > APART or (y - place.y).abs() > APART or (z - place.z).abs() > APART { continue }
+        let eye = (x, y + height, z)
+        for p in picks.along(eye.0, eye.1, eye.2, f64(yaw), f64(pitch)) {
+            let ok(state) = region.block_get(World { raw: place.world }, BlockPos { x: p.x, y: p.y, z: p.z }) else break
+            let (far, side, where_on, gives) = match meets(eye, f64(yaw), f64(pitch), p, i32.wrap(state)) {
+                Met.Past => continue,
+                Met.Unsure => break,
+                Met.Side(far, side, where_on, gives) => (far, side, where_on, gives),
+            }
+            if far > reach { break }
+            let to = goes(p, side, gives) else break
+            if places.contains(to) {
+                if let err(_) = region.packet_send(connection, PROTOCOL_STATE_PLAY, id, message(slot, p, side, where_on)) { return }
+            }
+            break
         }
     }
 }
