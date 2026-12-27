@@ -46,7 +46,8 @@ if neither its width nor its height is more than 35 % off, so that aiming and hi
 ## With the pack
 
 A player who has said yes to [the resource pack](../plugin/README.md#newer-textures) sees some mobs their game lacks as they really look, in place of the stand-in. That one is still there, though nobody sees it, so
-its size below goes on deciding what a click or a blow hits. [MOB_LOOKS](dev/MOB_LOOKS.md) says how it works.
+its size below goes on deciding what a click or a blow hits. [MOB_LOOKS](dev/MOB_LOOKS.md) says how it works. An ice ball
+needs none of that: it goes as a snowball, and that has the look of the item it carries.
 
 | Entity | Shown as itself on |
 |---|---|

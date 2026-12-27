@@ -7,8 +7,7 @@
     "gamemode creative {player}",
     "fill -4 -60 7 5 -55 7 white_concrete",
     "summon ice_ball 1 -58.4 3 {NoGravity:1b}",
-    "summon snowball 0 -58.4 3 {NoGravity:1b}",
-    "give {player} ice_ball 16"
+    "summon snowball 0 -58.4 3 {NoGravity:1b}"
   ],
   "steps": [
     {"stand": [0.5, 0, 0.5], "look": [0.5, 1.6, 3]},
@@ -16,12 +15,6 @@
     {"shot": "an ice ball beside a snowball"},
     {"film": "an ice ball breaks", "part": [480, 270], "commands": ["summon ice_ball 0.5 -58.6 5.5 {Motion:[0.0d,0.0d,0.6d]}", 700]},
     {"wait": 1000},
-    {"film": "a snowball breaks", "part": [480, 270], "commands": ["summon snowball 0.5 -58.6 5.5 {Motion:[0.0d,0.0d,0.6d]}", 700]},
-    {"wait": 500},
-    {"look": [0.5, 3.5, 6.5]},
-    {"record": "thrown"},
-    {"right": 80},
-    {"wait": 900},
-    {"cut": 1}
+    {"film": "a snowball breaks", "part": [480, 270], "commands": ["summon snowball 0.5 -58.6 5.5 {Motion:[0.0d,0.0d,0.6d]}", 700]}
   ]
 }

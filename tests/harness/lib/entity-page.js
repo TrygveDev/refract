@@ -127,7 +127,8 @@ ${lines(['Client', 'Itself', 'Stand-in of its size', 'Stand-in of another size',
 ## With the pack
 
 A player who has said yes to [the resource pack](../plugin/README.md#newer-textures) sees some mobs their game lacks as they really look, in place of the stand-in. That one is still there, though nobody sees it, so
-its size below goes on deciding what a click or a blow hits. [MOB_LOOKS](dev/MOB_LOOKS.md) says how it works.
+its size below goes on deciding what a click or a blow hits. [MOB_LOOKS](dev/MOB_LOOKS.md) says how it works. An ice ball
+needs none of that: it goes as a snowball, and that has the look of the item it carries.
 
 ${lines(['Entity', 'Shown as itself on'], [...gather(PACKS.flatMap(p => p.protocols.flatMap(id => [...p.mobs ?? [], ...byItem(id)].map(type => [type, id]))))].map(([type, ps]) => [called(type), clients(ps)]).sort(([a], [b]) => a.localeCompare(b, 'en')))}
 ${[...gather(PACKS.flatMap(p => (p.young ?? []).flatMap(type => p.protocols.map(id => [type, id]))))].map(([type, ps]) => `\nOf the ${called(type).toLowerCase()} only the young look so, on ${clients(ps)}.`).join('')}
