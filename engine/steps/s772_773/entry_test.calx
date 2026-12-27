@@ -342,8 +342,8 @@ fn a_mannequin_is_a_player_with_its_skin_and_name() {
     assert(got[1].ends_with(":0472662e390008000000000015080002426f0800000118{label}"), "{got[1]}")
     assert(got[2].ends_with(":09{FIGURE}950100000000000000000000000000000000401400000000000000000000000000000000"), "{got[2]}")
     // The line below the name, "N", is a text display (126) on it.
-    let display = "808080800d"
-    assert(got[3].contains(":{display}") and got[3].contains("d00000007e000000"), "{got[3]}")
+    let display = "808080e00c"
+    assert(got[3].contains(":{display}") and got[3].contains("cc0000007e000000"), "{got[3]}")
     assert(got[4].contains(":{display}") and got[4].ends_with("17050800014eff"), "{got[4]}")
     assert(got[5].ends_with(":0901{display}"), "{got[5]}")
     assert(got[6].ends_with(":09000000120000110003ff"), "{got[6]}")

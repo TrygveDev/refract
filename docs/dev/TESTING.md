@@ -738,7 +738,7 @@ order after login and respawn. Only full runs can update the chart.
 
 `node tests/harness/bin/dig-speed.js --task dig-speed` lets one bot of each of eleven versions dig at the speed its own game would, by
 the block it is shown and what it has been told: a copper chest, which its game digs five times too slowly, a creaking heart, which it digs
-five times too fast, and stone. The server's console says whether each block is gone when the bot's game says so. `--players 60`
+five times too fast, stone, and gold ore with a copper pickaxe, which older games have an iron one for and dig four times too fast. The server's console says whether each block is gone when the bot's game says so. `--players 60`
 puts more of them on the server, `--latency 100` makes them late. It prints the ticks with and without the help, how
 many packets the help took, how long it took to come, and whether the bot has its own speed back.
 
