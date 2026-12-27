@@ -1,7 +1,7 @@
 # Compatibility boundaries
 
 Refract is an in-process plugin for Calcite 26.4.1 (779). The release SDK and test host
-are pinned to [0eab04c6](https://github.com/ellipog/calcite/commit/0eab04c6e6b90891d26bc0de7091c9dc359715b5), which is `nightly-2026-12-24`. The original login wait bug
+are pinned to [5a1ca1c6](https://github.com/ellipog/calcite/commit/5a1ca1c632e289e9033848f19b7d690c6a25ad11), its `main` of 27 December 2026. What is said here holds for stable Calcite 1.0 as well, unless it says otherwise. The original login wait bug
 was fixed in [Calcite #1296](https://github.com/ellipog/calcite/pull/1296).
 [Calcite #1329](https://github.com/ellipog/calcite/pull/1329) adds the per-connection heap
 used here and has merged. See [Building Refract](BUILDING.md) for the builds.
@@ -48,10 +48,10 @@ used here and has merged. See [Building Refract](BUILDING.md) for the builds.
 - **A `restart` keeps older players on Linux only.** Calcite's hot restart hands its players to a new process, and starts the game of those whose version a plugin translates over where they stand
   ([Calcite #1603](https://github.com/ellipog/calcite/pull/1603)), for a plugin that says it can take them up again. Refract does, and its packs come along
   ([through a restart](TESTING.md#through-a-restart), [how the packs are tested](TESTING.md#drag-and-drop-and-the-resource-packs)). On macOS Calcite does the same, but Refract has no library for it.
-  Windows has no hot restart: the server tells everyone to join again, 26.4.1 too, and ends, and whatever runs it has to start it again. With
+  Windows has no hot restart: the server tells everyone to join again, 26.4.1 too, stops, and starts again by itself. With
   `restart-transfer-address` in `calcite.properties` and `accepts-transfers` in `server.properties` it sends its players to that address instead. Games before 1.20.5 can't be sent on, so Calcite tells those to join again.
 - **What a plugin sends to a region, or to its own global part, arrives late on a busy server.** Calcite hands such messages over in a tick whose budget for the plugin isn't spent, and the rest wait for the next. With many
-  older players on, translating their packets spends it, tick after tick. With
+  older players on, translating their packets spends it, tick after tick. In a tick that begins late stable Calcite 1.0 hands over none at all, and a newer one goes on for a tenth of a tick ([Calcite #1949](https://github.com/ellipog/calcite/pull/1949)). With
   twenty players on one of GitHub's machines an answer took over 20 seconds. So nothing a player waits for may hang on one: what Refract remembers about a player
   (`ctx.recall`) and whether their texture pack is coming (`ctx.await_pack`) keep their world back for a second at most, and count also when they come later.
 - The native client is left alone. The plugin claims implemented older release protocols,

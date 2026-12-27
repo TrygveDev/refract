@@ -3,16 +3,17 @@
 For the plugin's code see [ARCHITECTURE.md](ARCHITECTURE.md), for its tests [TESTING.md](TESTING.md), and for what GitHub runs [CI.md](CI.md). How a server owner installs and
 sets it is in [the guide](../../plugin/README.md).
 
-The SDK and the test server come from [Calcite at 0eab04c6](https://github.com/ellipog/calcite/commit/0eab04c6e6b90891d26bc0de7091c9dc359715b5),
-pinned in `plugin/get-sdk.sh`. That SDK has plugin API 1.21, and the plugin asks for it in `plugin.toml` since it says that its players can be kept through a restart (`TRANSLATE_FLAG_RESUME`), so the first public build that has all of it is
-`nightly-2026-12-24`, which is that commit. Calcite loads a plugin that asks for a newer minor version than it has, and says nothing. So Refract says it itself in the log (`say_if_old` in `plugin/refract_plugin.calx`).
-*Tried* on `nightly-2026-12-23`: the plugin loads, the log says that this Calcite is too old and what to do, 26.4.1 joins, and everybody on an older version is refused, since that Calcite doesn't know the flag. Whoever moves the pin changes
-the date in `NEEDS` there and in the three texts for owners (`README.md`, `plugin/README.md`, `plugin/description.md`).
+The SDK and the test server come from [Calcite at 5a1ca1c6](https://github.com/ellipog/calcite/commit/5a1ca1c632e289e9033848f19b7d690c6a25ad11),
+pinned in `plugin/get-sdk.sh`. That SDK has plugin API 1.37, newer than what server owners have: stable Calcite 1.0 has 1.26. So `plugin.toml` asks for the lowest one that Refract works with, 1.21, since it says that its players can be kept
+through a restart (`TRANSLATE_FLAG_RESUME`). Before you call something newer, look at which version it came with, and go no higher than the newest stable Calcite: the nightly plays on that one too ([CI](CI.md)).
+Calcite loads a plugin that asks for a newer minor version than it has, and says nothing as long as it does load. So Refract says it itself in the log (`say_if_old` in `plugin/refract_plugin.calx`).
+*Tried* on `nightly-2026-12-23`: the plugin loads, the log says that this Calcite is too old and what to do, 26.4.1 joins, and everybody on an older version is refused, since that Calcite doesn't know the flag. Whoever has `plugin.toml` ask for more changes
+`NEEDS_MINOR` and `NEEDS` there and the three texts for owners (`README.md`, `plugin/README.md`, `plugin/description.md`).
 
 ## Build
 
-Use Calx `0.1.0-nightly.202612240214`, Bash, Git and a Calcite executable: a public build, or one built from that
-commit or a newer one. Calcite itself needs a newer Calx, named in `.github/scripts/get-calcite.sh`. From the Refract repository root:
+Use Calx `0.1.0-nightly.202612252353`, Bash, Git and a Calcite executable: a public build, or one built from that
+commit or a newer one. The Calx that Calcite itself is built with is named in `.github/scripts/get-calcite.sh`. From the Refract repository root:
 
 ```sh
 CALCITE=/absolute/path/to/calcite bash plugin/build.sh
@@ -66,10 +67,10 @@ Without that call a translator has the defaults.
 2. **The file, and everything that plays it**, is one run of GitHub's workflow, from one commit of `main` on which `ci` is green:
 
    ```sh
-   gh workflow run release-file.yml -f ref=$(git rev-parse origin/main) -f calcite=nightly-2026-12-24 -f before=v<the last version>
+   gh workflow run release-file.yml -f ref=$(git rev-parse origin/main) -f calcite=stable -f before=v<the last version>
    ```
 
-   It builds all three libraries, packs them with the public Calcite named there, and checks that the Linux ones run wherever Calcite's own nightly does and that neither x64 one needs AVX2. Then **that very file**
+   It builds all three libraries, packs them with the public Calcite named there (`stable` is the newest that isn't a nightly, which is what owners have), and checks that the Linux ones run wherever Calcite itself does and that neither x64 one needs AVX2. Then **that very file**
    is played on that Calcite: on Linux and Windows dropped into a server nobody has set up, after a restart, after an update from the version before,
    and in a whole session with each of the 52 versions, four at a time on four machines for each system. And Mojang's own client visits it with all 52. Beside that,
    the code of the 51 older games reads every value a server can send, as Refract of that commit passes it on, and every version logs in online.

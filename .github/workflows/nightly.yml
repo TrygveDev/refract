@@ -11,6 +11,8 @@
 # And it plays with `whole_height = true`, which isn't the default yet: an evening of players who go down shafts and glide from the sky, and the survival suite on three versions (docs/dev/WHOLE_HEIGHT.md).
 #
 # And it has the code of every game read every value a server can send, logs in online with every version, and has a bot go through a whole session on each.
+#
+# And a bot of each kind of version goes through that session on the newest Calcite that isn't a nightly, which is what server owners have.
 name: nightly
 
 on:
@@ -73,3 +75,42 @@ jobs:
     with:
       ref: ""
       calcite: ""
+
+  stable:
+    name: Sessions on stable Calcite
+    needs: due
+    if: needs.due.outputs.due == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CALX_NO_UPDATE_CHECK: "1"
+    steps:
+      - uses: actions/checkout@v4
+      # ci.yml is the one place that names the Calx release.
+      - run: echo "CALX_RELEASE=$(sed -n 's/^  CALX_RELEASE: //p' .github/workflows/ci.yml)" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/calcite
+        with:
+          release: stable
+      - uses: ./.github/actions/calx
+        with:
+          builds: plugin
+      - name: Build Refract
+        run: CALCITE="$GITHUB_WORKSPACE/calcite-bin/calcite" bash plugin/build.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tests/harness/package-lock.json
+      - name: npm ci
+        run: npm ci --prefix tests/harness --no-audit --no-fund
+      - name: Play a whole session with one version of each kind
+        run: node tests/harness/bin/refract-e2e.js --slot 100 --at-once 6 --calcite calcite-bin/calcite --plugin build/plugin/refract.calcite --clients 47,340,404,498,578,754,758,763,767,769,774,777,779 --log-dir "$RUNNER_TEMP/out" --out "$RUNNER_TEMP/out/report.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stable
+          path: |
+            ${{ runner.temp }}/out/**/*.log
+            ${{ runner.temp }}/out/**/*.txt
+            ${{ runner.temp }}/out/**/*.json
+          retention-days: 14

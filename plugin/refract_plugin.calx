@@ -1,6 +1,6 @@
 /// Calcite owns the socket, transport, authentication and admission checks.
 /// Refract claims only known non-native protocols, with one engine per connection.
-import calcite.{ABI_MAJOR, ABI_MINOR, AbiError, CALL_KIND_ASYNC, CALL_KIND_FRAME, CALL_KIND_MESSAGE, CALL_KIND_PACKET, CALL_KIND_TASK, Connection, DIRECTION_CLIENTBOUND, DIRECTION_SERVERBOUND, FRAME_DIRECTION_CLOSED, GlobalCtx, LOG_LEVEL_INFO, LOG_LEVEL_WARN, NetCtx, PRIORITY_EARLY, PROTOCOL_STATE_HANDSHAKE, PROTOCOL_STATE_LOGIN, PROTOCOL_STATE_PLAY, PROTOCOL_STATE_STATUS, RegionCtx, STATUS_BAD_ARGUMENT, STATUS_OK, TRANSLATE_FLAG_CONNECTION_HEAP, TRANSLATE_FLAG_LEGACY_LOGIN, TRANSLATE_FLAG_RESUME}
+import calcite.{ABI_MAJOR, AbiError, CALL_KIND_ASYNC, CALL_KIND_FRAME, CALL_KIND_MESSAGE, CALL_KIND_PACKET, CALL_KIND_TASK, Connection, DIRECTION_CLIENTBOUND, DIRECTION_SERVERBOUND, FRAME_DIRECTION_CLOSED, GlobalCtx, LOG_LEVEL_INFO, LOG_LEVEL_WARN, NetCtx, PRIORITY_EARLY, PROTOCOL_STATE_HANDSHAKE, PROTOCOL_STATE_LOGIN, PROTOCOL_STATE_PLAY, PROTOCOL_STATE_STATUS, RegionCtx, STATUS_BAD_ARGUMENT, STATUS_OK, TRANSLATE_FLAG_CONNECTION_HEAP, TRANSLATE_FLAG_LEGACY_LOGIN, TRANSLATE_FLAG_RESUME}
 import calcite.abi.{ConnectionFrames, connection_frame}
 import asking.{Asking}
 import blocks.{AROUND, BLOCKS, DIGS, HALVES, LOOKS, PLANTS, SIGHT, TRIED, answer}
@@ -32,8 +32,10 @@ import wakes
 
 const CURRENT: Connection = Connection { raw: 0x0900000000000000 }
 
-/// The first public Calcite with the plugin API of the pinned SDK (plugin/get-sdk.sh). Change the two together.
-const NEEDS: str = "nightly build of 24 December 2026"
+/// The plugin API Refract can't do without, 1.21, as plugin.toml asks for it. The pinned SDK (plugin/get-sdk.sh) is of a newer one.
+const NEEDS_MINOR: u32 = 21
+/// The first Calcite with that API that isn't a nightly build. Change the two together.
+const NEEDS: str = "1.0.0"
 
 @export_c("calcite_v1_on_load")
 fn load(ctx: u64) -> i32 {
@@ -465,8 +467,8 @@ fn say(net: NetCtx, level: u32, line: String) {
 /// nothing about its age.
 fn say_if_old(g: GlobalCtx) {
     let has = match g.abi_version() { ok(v) => v, err(_) => return }
-    if has >= (ABI_MAJOR << 16 | ABI_MINOR) { return }
-    say_global(g, LOG_LEVEL_WARN, "This Calcite is too old for Refract {VERSION}, which needs the {NEEDS} or a newer one. Players on older versions can't join, or something won't work for them. Type update in the console to get the newest, then start the server again")
+    if has >= (ABI_MAJOR << 16 | NEEDS_MINOR) { return }
+    say_global(g, LOG_LEVEL_WARN, "This Calcite is too old for Refract {VERSION}, which needs Calcite {NEEDS} or newer. Players on older versions can't join, or something won't work for them. Type update in the console to get the newest, then start the server again")
 }
 
 fn say_global(g: GlobalCtx, level: u32, line: String) {
