@@ -66,6 +66,11 @@ impl Handler<Store> for RegistryData {
         if enchantments { ctx.store.down.unseen.clear() }
         let songs = registry == "minecraft:jukebox_song"
         if songs { ctx.store.down.songs.clear() }
+        let patterns = registry == "minecraft:trim_pattern"
+        if patterns {
+            ctx.store.down.patterns.clear()
+            ctx.store.up.patterns.clear()
+        }
         var keys = List<String>()
         var out = Writer.new()
         out.string(registry, MAX_STRING)
@@ -74,6 +79,10 @@ impl Handler<Store> for RegistryData {
             let key = try ctx.r.string(MAX_STRING)
             out.string(key, MAX_STRING)
             if songs { ctx.store.down.songs.push(key.copy()) }
+            if patterns {
+                ctx.store.down.patterns.push(key.copy())
+                ctx.store.up.patterns.push(key.copy())
+            }
             if listed { keys.push(key.copy()) }
             let has = try ctx.r.present()
             out.present(has)

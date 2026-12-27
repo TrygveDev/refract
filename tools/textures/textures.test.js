@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { embedded, stale } from './build.js'
 import { CLIENTS, meta } from './clients.js'
 import { blocks, items, states } from './data.js'
-import { Files, SINCE } from './files.js'
+import { Files, PATTERNS, SINCE } from './files.js'
 import { dressWorn, restsFor, staysFor } from './items.js'
 import { MAPPINGS, sources } from './kept.js'
 import { below } from './mappings.js'
@@ -173,12 +173,21 @@ test('worn armor has the layers the game knows, in the file it reads', () => {
 })
 
 test('copper armor is a trim where a stack can\'t say what is worn', () => {
-  const jar = { has: () => true, list: () => [], json: () => ({}) }
+  const gold = 'trims/color_palettes/gold'
+  const permutations = { gold, gold_darker: `${gold}_darker`, iron: 'trims/color_palettes/iron', iron_darker: 'trims/color_palettes/iron_darker', copper: 'trims/color_palettes/copper' }
+  const jar = { has: () => true, list: folder => [`${folder}coast.png`], json: () => ({ sources: [{ type: 'paletted_permutations', textures: [], permutations }] }) }
   const files = new Files(jar, jar, 767)
   files.trims('copper')
-  const pictures = ['worn_copper', 'worn_leggings_copper']
-  assert.deepEqual([...files.files.keys()], [...pictures.map(p => `assets/refract/textures/trims/models/armor/${p}.png`), 'assets/minecraft/atlases/armor_trims.json'])
-  assert.deepEqual(files.files.get('assets/minecraft/atlases/armor_trims.json').json.sources.map(s => s.resource), pictures.map(p => `refract:trims/models/armor/${p}`))
+  const at = 'assets/refract/textures/trims'
+  const pictures = ['worn_copper', 'worn_leggings_copper', 'worn_coast', 'worn_coast_leggings']
+  assert.deepEqual([...files.files.keys()], [...pictures.map(p => `${at}/models/armor/${p}.png`), `${at}/color_palettes/copper_darker.png`, 'assets/minecraft/atlases/armor_trims.json'])
+  const [one, other, worn] = files.files.get('assets/minecraft/atlases/armor_trims.json').json.sources
+  assert.deepEqual([one.resource, other.resource, ...worn.textures], pictures.map(p => `refract:trims/models/armor/${p}`))
+  // To the game the armor is iron, and its own list has the darker colors for that.
+  assert.deepEqual(worn.permutations, { gold, iron: permutations.iron, iron_darker: permutations.iron, copper: 'refract:trims/color_palettes/copper_darker' })
+  // The pattern lies over the armor, on a picture that is twice as wide as high.
+  const { kind, file, more, width, height } = files.files.get(`${at}/models/armor/worn_coast_leggings.png`)
+  assert.deepEqual([kind, file, ...more, width, height], [9, 'textures/entity/equipment/humanoid_leggings/copper.png', 'textures/trims/entity/humanoid_leggings/coast.png', 64, 32])
   assert.throws(() => files.trims('bronze'), /no trim for bronze/)
 })
 
@@ -196,10 +205,13 @@ test('a game without some patterns of trims gets their pictures beside copper ar
   }
   const files = packed()
   const textures = ['refract:trims/models/armor/bolt', 'refract:trims/models/armor/bolt_leggings']
-  assert.deepEqual(files.get('assets/minecraft/atlases/armor_trims.json').json.sources.slice(2), [{ type: 'paletted_permutations', textures, ...palettes }])
+  assert.deepEqual(files.get('assets/minecraft/atlases/armor_trims.json').json.sources[2], { type: 'paletted_permutations', textures, ...palettes })
   assert.ok(files.has('assets/refract/textures/trims/models/armor/bolt_leggings.png'))
-  assert.ok(![...files.keys()].some(path => path.includes('coast')))
+  assert.ok(!files.has('assets/refract/textures/trims/models/armor/coast.png'))
   assert.throws(() => packed('zigzag.png'), /no pattern zigzag/)
+  // The engine has the same ones.
+  const list = fs.readFileSync(new URL('../../engine/textures/trims.calx', import.meta.url), 'utf8').match(/ON_COPPER: [^=]*= \[([^\]]*)\]/)[1]
+  assert.deepEqual([...list.matchAll(/\("(\w+)", /g)].map(m => m[1]), PATTERNS)
 })
 
 test('up to 1.16.5 a pack takes the clouds away, and later none does', () => {

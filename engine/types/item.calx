@@ -45,7 +45,7 @@ import types.ids.{Ids, by_name}
 import types.parts.{Parts}
 import types.patch.{CUSTOM_DATA, ITEM_NAME, Patch}
 import types.substitute.{checked, stand_in_of}
-import textures.trims.{COPPER, copper_trim, is_copper}
+import textures.trims.{COPPER, copper_trim, is_copper, off_copper, with_pattern}
 import types.text.{copy_down, copy_nbt_down}
 import types.modifier.{id_for, uuid_for}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
@@ -883,7 +883,8 @@ impl Items {
     // removes `consumable`, and removing `fire_resistant` removes `damage_resistant`.
     //
     // 1.21.1 has no `equippable`. One that says copper becomes a trim that looks like it (`textures.trims`), if the
-    // stack says nothing of a trim itself. Going up that trim is left out.
+    // stack says nothing of a trim itself. Going up that trim is left out. One that says copper with a pattern on it has that written out as the pattern of its trim, which
+    // stays so going up: the first step knows which of the server's it is.
     fn patch_across_1_21_2(self, r: mut Reader, depth: i32) -> Patch ! Error {
         let going_down = before_1_21_2(self.ids.to)
         let added = try r.count(MAX_LIST)
@@ -895,6 +896,8 @@ impl Items {
         var effects = Writer.new()
         var effect_count = 0
         var (copper, trimmed) = (false, false)
+        var worn: String? = none
+        var own_trim: List<u8>? = none
         for _ in 0usize..added {
             let kind = try r.varint()
             let c = try self.canon(kind)
@@ -903,7 +906,11 @@ impl Items {
                 var scrap = Writer.new()
                 _ = try r.varint()
                 try self.sound(mut r, mut scrap)
-                if try r.present() { copper = (try r.string(MAX_STRING)) == COPPER }
+                if try r.present() {
+                    let asset = try r.string(MAX_STRING)
+                    copper = asset == COPPER
+                    if off_copper(asset) != none { worn = some(asset) }
+                }
                 if try r.present() { _ = try r.string(MAX_STRING) }
                 if try r.present() { try self.id_set(mut r, mut scrap, SetOf.Entities) }
                 try r.copy_to(mut scrap, 3usize)
@@ -991,7 +998,9 @@ impl Items {
                 var one = Writer.new()
                 let wrote = try self.component(c, mut r, mut one, depth)
                 let to = self.kinds_out[usize.wrap(c)]
-                if wrote and to >= 0 and (going_down or c != TRIM or not (try is_copper_trim(one))) {
+                if going_down and c == TRIM {
+                    own_trim = some(one.into_bytes())
+                } else if wrote and to >= 0 and (c != TRIM or not (try is_copper_trim(one))) {
                     patch.add(c, to, one)
                 }
             }
@@ -1024,7 +1033,11 @@ impl Items {
                 trimmed = trimmed or c == TRIM
             }
         }
-        if copper and not trimmed { patch.add(TRIM, self.kinds_out[usize.wrap(TRIM)], copper_trim()) }
+        let trim = self.kinds_out[usize.wrap(TRIM)]
+        if copper and not trimmed { patch.add(TRIM, trim, copper_trim()) }
+        if let body = own_trim {
+            patch.add(TRIM, trim, if let asset = worn { try with_pattern(body, asset) } else { Writer.on(body) })
+        }
         return patch
     }
 
