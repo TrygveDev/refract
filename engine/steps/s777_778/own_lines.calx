@@ -11,12 +11,14 @@ module steps.s777_778.own_lines
 import std.nbt.{Tag}
 import steps.s777_778.maps.{Maps}
 import steps.s777_778.unseen.{leave_out}
-import types.patch.{CUSTOM_DATA, JUKEBOX_PLAYABLE_778, Patch, TOOLTIP_DISPLAY, UNBREAKABLE}
+import types.patch.{CUSTOM_DATA, JUKEBOX_PLAYABLE_778, PAINTING_VARIANT_778, Patch, TOOLTIP_DISPLAY, UNBREAKABLE}
 import wire.{Writer}
 import words.lookup.{Known, find}
 
 /// The first protocol whose stacks say what they play.
 pub const SAYS_ITSELF: i32 = 767
+/// 1.21.4, the last game that gets no picture with the item of a painting.
+pub const NO_PICTURE: i32 = 769
 /// 1.12.2, the last one that calls every disc by the same key.
 const ONE_KEY: i32 = 340
 
@@ -100,7 +102,9 @@ pub fn show(patch: mut Patch, item: i32, song: str?, songs: List<String>, maps: 
             return
         }
     }
-    if song == none and not misleads(item, client) { return }
+    // A disc writes its own song whatever the stack says, and a painting "Random variant" to a creative player.
+    let told = if patch.body_of(PAINTING_VARIANT_778) != none { client <= NO_PICTURE } else { client < SAYS_ITSELF and disc(item) != none and patch.says(JUKEBOX_PLAYABLE_778) }
+    if song == none and not told and not misleads(item, client) { return }
     let hidden = (try maps.component(HIDDEN_WITH)) else return
     if patch.give(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY, Writer.on([0, 1, u8.wrap(hidden)])) {
         try patch.note(NOTE, LINE_HIDDEN, CUSTOM_DATA)
