@@ -21,14 +21,14 @@ They are in `tests/harness/scenes/`, and [REAL_CLIENTS](REAL_CLIENTS.md) says ho
 | `evening-together.json` | What was new on 24 December, all at once: titles, a clear and a reset while a weapon loads, a sign, a lever, a chest and a stone by hand on newer blocks, a box in a chest, elytra out of it and on, a rocket into a wall of newer blocks and a chest opened there, the inventory in flight |
 | `changed-body.json` | A player and mobs whose size a plugin changed, and a player with little weight, strong legs, high steps, long arms and quick hands |
 | `typing-commands.json` | An operator who types the names of newer things |
-| `beside-newer-blocks.json` | A stone put beside, on and under a newer block, and on a floor of them |
+| `beside-newer-blocks.json` | A stone put beside, on and under a newer block, on a floor of them, on a wall and at its foot, a fence on that wall, one of its blocks dug, and the wall at night and beside a torch |
 
 Two more need several players at once: `each-other` and [`pairs`](REAL_CLIENTS.md#in-pairs).
 
 Played so far with the pack and without it: 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5 and 1.18.2, on 24 December 2026. With the pack, all six
 evenings: 1.10.2, 1.11.2, 1.15.2, 1.17.1, 1.19.2, 1.19.4, 1.20.1 and 1.20.4 too, and nothing was new there. The first three (`around`, `house`, `farm`) with the pack: 1.20.6, 1.21.1 and 1.21.4, and nothing was new,
 and once more on 1.8.9, 1.9.4, 1.12.2 and 1.16.5 after a day of changes, which showed what 1.8 refuses beside a newer block.
-`evening-together` and `evening-house` on 1.8.9, once everything of 24 December was in: nothing gets in the way of anything else, with the pack or without it. Only what stands below about building beside newer blocks is still so.
+`evening-together` and `evening-house` on 1.8.9, once everything of 24 December was in: nothing gets in the way of anything else, with the pack or without it. Only building beside newer blocks was still refused, which is mended since (#771).
 `evening-more` with the pack: 1.8.9, 1.12.2, 1.16.5, 1.18.2, 1.20.4, 1.21.4 and 1.21.11. `evening-works`: 1.8.9, 1.12.2 and 1.16.5.
 
 **Not played yet:** `evening-night`, `evening-nether` and `evening-words` on 1.20.6, 1.21.1 and 1.21.4, and any evening on 1.21.3, 1.21.5 to 1.21.10, 26.1.2, 26.2 and 26.3. Of 1.21.11 only `evening-more`.
@@ -50,7 +50,7 @@ Nothing, on none of the seven versions, with the pack or without it.
 
 | What a player notices | Versions | How to see it | Where it stands |
 |---|---|---|---|
-| Nobody can build on from a newer whole block, with the pack: a solid block can't be put beside it, on it or on a floor of them. The game refuses by itself, as the stands that carry the pictures are in that place. Torches, doors and signs go down | 1.8 to 1.8.9 since #642, *seen* on 1.8.9, and not on 1.9.4, 1.12.2 and 1.13.2 | `beside-newer-blocks`, `evening-house` | Open, with 1.8. The pack is off there until a player turns it on |
+| Nobody could build on from a newer whole block, with the pack: a solid block couldn't be put beside it, on it or on a floor of them. The game refused by itself, as the stands that carry the pictures are in that place. Torches, doors and signs went down | 1.8 to 1.8.9 since #642, *seen* on 1.8.9, and not on 1.9.4, 1.12.2 and 1.13.2 | `beside-newer-blocks`, `evening-house` | Mended (#771). The block comes a round trip later there, and none goes against a fence, a pane or a torch ([ROADMAP](ROADMAP.md#textures)) |
 | In adventure mode nobody could break or place anything with a tool that says which blocks it is for (`can_break`, `can_place_on`), and its tooltip said nothing of them | 1.8 to 1.20.4, *seen* on 1.8.9, 1.12.2 and 1.16.5. With the pack, newer blocks on every version | `evening-more` | Mended (#721) |
 | It snowed in a meadow, and the grass was the color of a cold place | 1.8 to 1.16.1, *seen* on five | `evening-around` | Mended (#655) |
 | Everything below the horizon was white on the back of a happy ghast | 1.8 to 1.21.5, *seen* from 1.8.9 to 1.18.2 | `evening-farm` | Mended (#664) |
