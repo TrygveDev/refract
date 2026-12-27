@@ -22,7 +22,8 @@ test('every protocol is counted, and the two that nothing is translated to have 
     for (const n of [...Object.values(looks), ...Object.values(use)]) assert.equal(n.count, n.of)
   }
   for (const [id, n] of numbers) {
-    if (id < 778) for (const what of ['blocks', 'mobs', 'sounds']) assert.ok(n[what].count < n[what].of, `${what} on ${id}`)
+    // With the pack 26.3 has all blocks.
+    for (const [what, before] of [['blocks', 777], ['mobs', 778], ['sounds', 778]]) if (id < before) assert.ok(n[what].count < n[what].of, `${what} on ${id}`)
   }
 })
 
