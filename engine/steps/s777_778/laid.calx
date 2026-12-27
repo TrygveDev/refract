@@ -1199,6 +1199,46 @@ fn what_was_shown_in_another_world_goes() {
 }
 
 @test
+fn the_lid_of_a_chest_goes_up_and_down_with_the_one_below() {
+    var laid = dressed((0.5, 64.0, 0.5))
+    // Two chests that look the same way, and one that looks another.
+    var lids = List<(i32, i32, i32)>()
+    for (first, count) in laid.coats.runs() {
+        for state in first..first + count {
+            let (_, models) = laid.coats.of(state) else continue
+            for m in models { if m.lid != 0 { lids.push((state, m.lid, i32.wrap(models.len()))) } }
+        }
+    }
+    // Eight kinds, each with 24 states.
+    assert(lids.len() == 192 and lids.all(|l| l.2 == 2) and lids[0].1 == 1 and lids[23].1 == 4)
+    let (north, other, east) = (lids[0].0, lids[24].0, lids[23].0)
+    let at = Position { x: 3, y: 64, z: 0 }
+    assert(laid.lifts(at, true).0 == false)
+    laid.set(at, north)
+    var ids = List<i32>()
+    for said in laid.look() { if let Said.Shows(id, _, _, m, _) = said { if m.lid != 0 { ids.push(id) } } }
+    assert(ids.len() == 1)
+    let shut = laid.lifts(at, false)
+    assert(shut.0 and shut.1 == none)
+    let up = laid.lifts(at, true).1!
+    assert(up.id == ids[0] and up.lid == 1 and up.wait == 0)
+    // Another kind of the same chest, as when it is waxed, keeps the display and how far it is up.
+    laid.set(at, other)
+    assert(told(laid.look()) == (0usize, 0usize, 0usize))
+    assert(laid.lifts(at, true).1!.up == OPEN)
+    let still = laid.lifts(at, true)
+    assert(still.0 and still.1 == none)
+    let down = laid.lifts(at, false).1!
+    assert(down.up == SHUT and down.wait + down.ticks == 10)
+    // One that is turned has a new lid, which is shut.
+    _ = laid.lifts(at, true)
+    laid.set(at, east)
+    let (shows, _, goes) = told(laid.look())
+    assert(shows == 1usize and goes == 1usize, "{shows} {goes}")
+    assert(laid.lifts(at, true).1!.lid == 4)
+}
+
+@test
 fn a_passenger_is_where_the_server_says() {
     var laid = dressed((0.5, 64.0, 0.5))
     laid.went_with(1, 0)
