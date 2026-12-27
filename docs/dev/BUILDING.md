@@ -3,8 +3,8 @@
 For the plugin's code see [ARCHITECTURE.md](ARCHITECTURE.md), for its tests [TESTING.md](TESTING.md), and for what GitHub runs [CI.md](CI.md). How a server owner installs and
 sets it is in [the guide](../../plugin/README.md).
 
-The SDK and the test server come from [Calcite at 5a1ca1c6](https://github.com/ellipog/calcite/commit/5a1ca1c632e289e9033848f19b7d690c6a25ad11),
-pinned in `plugin/get-sdk.sh`. That SDK has plugin API 1.37, newer than what server owners have. So `plugin.toml` asks for the lowest one that Refract works with: 1.26, the one stable Calcite 1.0 has, for `connection_resend_chunk`.
+The SDK and the test server come from [Calcite at bd5fdfe1](https://github.com/ellipog/calcite/commit/bd5fdfe1bb2bf31b344ecb5d0e022de4b952d4bc),
+pinned in `plugin/get-sdk.sh`. That SDK has plugin API 1.38, newer than what server owners have. So `plugin.toml` asks for the lowest one that Refract works with: 1.26, the one stable Calcite 1.0 has, for `connection_resend_chunk`.
 Before you call something newer, look at which version it came with, and go no higher than the newest stable Calcite: the nightly plays on that one too ([CI](CI.md)).
 What Refract can do without may be newer, such as `connection_resend_light`: the SDK answers `STATUS_UNSUPPORTED` where the server's table ends before the function, and `plugin.toml` stays as it is. It has to be in Calcite's `main` by then, since
 a function is called by its number, and that is only certain once it is merged.
