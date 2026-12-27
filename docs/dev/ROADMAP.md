@@ -124,6 +124,9 @@ packets. What is left:
   spawners and vaults, which stay dark. The server sends light only to who has the chunk at the edge of their view, as Mojang's does, and a plugin
   can't ask for it. *Read in code*, and counted from the games' own light of each block. It takes a call in Calcite that sends one player a chunk's light. Up to 1.13.2 light comes only with the
   blocks.
+- **A new floor of 64 lamps or more leaves the ground beside its chunk dark** up to 1.13.2, until something changes there or the chunk comes again. *Seen* in Mojang's games, with 256 blocks of glowstone
+  that came in one tick. The chunk they are in comes anew with its light ([how](../steps/notes/s754_755.md#many-changed-blocks-at-once-the-chunk-itself-up-to-1132)), and those beside it don't. Under a roof and beside it all is right. Asking for the eight around it
+  too, once nothing has changed for a second, would do it, at eight chunks for each such change.
 - **Blocks that go by who stands on them.** The server puts nobody back for any of it (*measured* with bots on every version up to 26.1, and with the pack from 1.9 to 1.16.5, all with 100 ms on the line, stage `soft-ground`), but some of it feels otherwise:
   - In leather boots a player with the pack sinks into powder snow up to 1.16.5, where it is a plant. To show it as solid to who wears them, every chunk in sight would have to come anew each time the boots
     go on or off.
@@ -232,8 +235,8 @@ out. All *read in the client's files* unless it says otherwise.
 - **A boat's chest up to 1.18.2** is the game's own chest on the head of an unseen armor stand in the back seat, three fifths as wide as the real one. With the pack it could have
   the right size: the stand's chest needs a look of its own for that. When another player steers, the chest leads the boat a little in a fast turn, because these games ease a boat's turn longer than
   a stand's. Start: `engine/steps/s758_759/chests.calx`.
-- **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. The line below its name is left out: a text display could show it
-  from 1.19.4 on. So is a name that only shows when the player aims at the figure, and a skin the server knows by its owner's name alone, which a newer game
+- **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. The line below its name is a text display, a quarter of a block lower than in the newest game, and up to 1.19.3 it is left out:
+  a stand that rides the figure would write it over the face. Also left out are a name that only shows when the player aims at the figure, and a skin the server knows by its owner's name alone, which a newer game
   looks up at Mojang. Start: `engine/steps/s772_773/figures.calx`.
 - **A cushion before 1.19.4** is falling carpets, one on the other, and a click finds it a whole block high. 1.8 has one of them, a quarter as high as it should be. Laid on a
   carpet, it takes that one out of the client's view until its block is told again, on 1.8, and from 1.13 to 1.17.1 if it has the same color (*read in the 1.9.4 and 1.12.2 jars*). Under a whole
@@ -290,8 +293,6 @@ out. All *read in the client's files* unless it says otherwise.
   code, or a way in Calx to swap a field with a value. Start: `Live.run` in `engine/step.calx`.
 - **A build that has seen an evening** is a quarter faster: 8.7 to 6.5 ms of a tick, and 11.3 to 8.6 (run 51662491109, two evenings of 20). The compiler gets a profile of which paths are taken. Left: the job in `release-file.yml`, the same on
   Windows and ARM64, and what the rare long calls take, since what the evening never does is made small. The trial had ellipog/calx#249, without which functions of one file only aren't in the profile on every system.
-- **While a server is behind 20 ticks a second, Calcite hands a plugin none of its messages and runs none of its tasks** (*read in code*: `call_cutoff_ns` in its `src/plugin/isolation.calx`). An older player's question to the server's blocks
-  then waits as long as that lasts. Left: a pull request there that gives each plugin a small part of a late tick, with numbers from `evening-pair.js`.
 - **A chunk is translated once for each player**, also for two of the same version who stand beside each other. One translation for all of them could save much where many play. What differs between them (light, windows onto the whole
   height, blocks shown by displays) has to stay their own. Not looked into.
 - **Small costs that were seen and left**, each under 1 % of an evening: the copy of the routes in `hear_packs`, `spare_packs`, `keep_steady`, `note_checksums`, and the loop over biomes in `s777_778/chunk.calx`.

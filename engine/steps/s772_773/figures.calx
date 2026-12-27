@@ -10,7 +10,11 @@
 /// colour codes alone, which draw nothing, and the figure is in a team of its own that has the custom name as its prefix,
 /// or shows no name.
 ///
-/// What an older game can't show: the line below the name, a name that only shows when the player aims at the figure, a skin
+/// The line below the name is a text display that rides the figure, from 1.19.4 on. An older game has only a stand's name for it,
+/// which would be before the figure's face, as a stand that rides can't be lifted. The newest game lifts the name for that
+/// line, and an older one has no way to. So the line begins right below the name, and hides the uppermost of the figure's hair.
+///
+/// What an older game can't show: a name that only shows when the player aims at the figure, a skin
 /// that isn't signed by Mojang, and one the server only knows by the name of its owner, which a newer game looks up by itself. A skin
 /// that changes while the player is there stays the old one.
 module steps.s772_773.figures
@@ -18,9 +22,9 @@ module steps.s772_773.figures
 import nbt.tag.{Form, write}
 import std.nbt.{Tag}
 import step.{Ctx}
-import steps.s772_773.store.{Coming, Figure, MANNEQUIN, Store, metadata_index}
+import steps.s772_773.store.{Coming, Figure, MANNEQUIN, Store, TEXT_DISPLAY_772, metadata_index}
 import types.metadata
-import wire.{MAX_STRING, Reader, Writer}
+import wire.{MAX_STRING, Reader, Uuid, Writer}
 
 /// 1.21.8's type for a player (registry report).
 const PLAYER_772: i32 = 149
@@ -34,6 +38,46 @@ const NAME: u8 = 2
 const NAME_SHOWS: u8 = 3
 const POSE: u8 = 6
 const PROFILE: u8 = 17
+const DESCRIPTION: u8 = 19
+
+/// The bit of the flags for one nobody sees, whose name doesn't show either.
+const UNSEEN: u8 = 0x20
+
+/// The line of a mannequin that was given none (`Mannequin.DEFAULT_DESCRIPTION`, 26.4.1 jar). A server doesn't say it then.
+const NPC: str = "NPC"
+
+/// The first client (1.19.4) with text displays, and the first (1.20.2) on which what rides a player is as high as the player and not
+/// at three quarters of that (`Entity.getPassengersRidingOffset`, 1.20.1 jar).
+const DISPLAYS: i32 = 762
+const ON_TOP: i32 = 764
+
+/// The most significant half of the UUID of a line. The other is its ID.
+const LINES: i64 = 0x3C1A7E5D90B24F68
+
+/// 1.21.8's data of a text display that is used here (`Display` and `Display.TextDisplay`, jar), and its types.
+const TRANSLATION: u8 = 11
+const BILLBOARD: u8 = 15
+const VIEW_RANGE: u8 = 17
+const TEXT: u8 = 23
+const WIDTH: u8 = 24
+const BYTE: i32 = 0
+const INT: i32 = 1
+const FLOAT: i32 = 3
+const COMPONENT: i32 = 5
+const VECTOR: i32 = 33
+
+/// It faces the player from everywhere (`BillboardConstraints.CENTER`), is seen from up to 10 blocks (`EntityRenderer.extractNameTags`,
+/// 26.4.1 jar), which is a part of 64 here, and isn't broken into two for its length.
+const FACES: u8 = 3
+const NEAR: f32 = 0.15625f32
+const UNBROKEN: i32 = 10000
+
+/// How far the lower side of the line is above the top of a figure, and how far before its middle, so that no hair hides it. A name's upper
+/// side is half a block above the figure, a line is 9 * 1.15 dots high, a dot 0.025 blocks, and a display's text 10 dots.
+const ABOVE: f32 = -0.00875f32
+const BEFORE: f32 = 0.3f32
+/// A quarter of the height of a player who stands.
+const QUARTER: f32 = 0.45f32
 
 /// `Pose.CROUCHING` and `Pose.FALL_FLYING`, and the bits of the flags for them (`Entity.FLAG_CROUCHING` and `FLAG_FALL_FLYING`), 26.4.1 jar.
 const CROUCHING: i32 = 5
@@ -60,6 +104,8 @@ struct Said {
     shows: bool? = none
     flags: u8? = none
     pose: i32? = none
+    /// The line below the name, a component, or nothing.
+    line: List<u8>? = none
     /// The properties of the profile, as an entry has them.
     properties: List<u8>? = none
     /// The rest, for the player it is shown as.
@@ -81,8 +127,8 @@ fn label(id: i32) -> String {
 fn team(id: i32) -> String { return "rf.{id}" }
 
 /// Mannequin `id` has come. Its data is next.
-pub fn come(ctx: mut Ctx<Store>, id: i32, uuid: own List<u8>, spawn: own List<u8>) {
-    ctx.store.figures.waiting = some(Coming { id: id, uuid: uuid, spawn: spawn })
+pub fn come(ctx: mut Ctx<Store>, id: i32, uuid: own List<u8>, at: (f64, f64, f64), spawn: own List<u8>) {
+    ctx.store.figures.waiting = some(Coming { id: id, uuid: uuid, at: at, spawn: spawn })
 }
 
 /// 1.21.8's type for a mannequin.
@@ -106,6 +152,7 @@ pub fn tell(ctx: mut Ctx<Store>, id: i32) ! Error {
         rename(mut ctx, id, said)
     }
     let flags = flagged(mut ctx, id, given, pose)
+    lined(mut ctx, id)
     if rest.is_empty() and flags == none { return }
     var w = Writer.new()
     w.varint(id)
@@ -130,6 +177,105 @@ fn flagged(ctx: mut Ctx<Store>, id: i32, given: u8?, pose: i32?) -> u8? {
     return some(figure.flags | (if figure.pose == CROUCHING { CROUCHES } else if figure.pose == GLIDING { GLIDES } else { 0 }))
 }
 
+/// `set_passengers` of `vehicle`, if that is a figure: whether the client was told. While somebody rides it, its name doesn't show (`LivingEntityRenderer.shouldShowName`,
+/// 26.4.1 jar).
+pub fn board(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) -> bool {
+    var name: List<u8> = []
+    var shows = false
+    if let figure = mut ctx.store.figures.known.find(vehicle) {
+        figure.ridden = not riders.is_empty()
+        name = figure.name.copy()
+        shows = figure.shows and riders.is_empty()
+    } else {
+        return false
+    }
+    tell_team(mut ctx, vehicle, UPDATE, name, shows)
+    lined(mut ctx, vehicle)
+    if not riders.is_empty() { seat(mut ctx, vehicle, riders) }
+    return true
+}
+
+fn seat(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) {
+    var w = Writer.new()
+    w.varint(vehicle)
+    w.varint(i32.wrap(riders.len()))
+    for id in riders { w.varint(id) }
+    ctx.to_client("set_passengers", w)
+}
+
+// What becomes of the line below a figure's name: which display it is, whether that is new, where the figure came, and what it says, or nothing.
+struct Line {
+    display: i32
+    new: bool
+    at: (f64, f64, f64)
+    says: List<u8>
+}
+
+// None if the line is as it should be. `next` is the ID of a new display.
+fn change(figure: mut Figure, next: i32) -> Line? {
+    let wanted: List<u8> = if figure.shows and not figure.ridden and figure.flags & UNSEEN == 0 { figure.line.copy() } else { [] }
+    if wanted == figure.lined { return none }
+    let new = figure.lined.is_empty()
+    if new { figure.display = next }
+    figure.lined = wanted.copy()
+    return some(Line { display: figure.display, new: new, at: figure.at, says: wanted })
+}
+
+// Puts up the line below the name of figure `id`, changes it or takes it away, if that isn't as it should be.
+fn lined(ctx: mut Ctx<Store>, id: i32) {
+    if ctx.words.client < DISPLAYS { return }
+    let next = ctx.store.figures.next
+    var changed: Line? = none
+    if let figure = mut ctx.store.figures.known.find(id) { changed = change(mut figure, next) }
+    let it = changed else return
+    let (display, new, at) = (it.display, it.new, it.at)
+    if it.says.is_empty() {
+        gone(mut ctx, display)
+        return
+    }
+    if new {
+        ctx.store.figures.next += 1
+        var w = Writer.new()
+        w.varint(display)
+        w.uuid(Uuid { most: LINES, least: i64(display) })
+        w.varint(TEXT_DISPLAY_772)
+        for n in [at.0, at.1, at.2] { w.f64(n) }
+        w.raw([0, 0, 0])
+        w.varint(0)
+        for _ in 0..3 { w.i16(0) }
+        ctx.to_client("spawn_entity", w)
+    }
+    var w = Writer.new()
+    w.varint(display)
+    if new {
+        w.u8(TRANSLATION)
+        w.varint(VECTOR)
+        for n in [0.0f32, if ctx.words.client < ON_TOP { ABOVE + QUARTER } else { ABOVE }, BEFORE] { w.f32(n) }
+        w.u8(BILLBOARD)
+        w.varint(BYTE)
+        w.u8(FACES)
+        w.u8(VIEW_RANGE)
+        w.varint(FLOAT)
+        w.f32(NEAR)
+        w.u8(WIDTH)
+        w.varint(INT)
+        w.varint(UNBROKEN)
+    }
+    w.u8(TEXT)
+    w.varint(COMPONENT)
+    w.raw(it.says)
+    w.u8(metadata.END)
+    ctx.to_client("entity_metadata", w)
+    if new { seat(mut ctx, id, [display]) }
+}
+
+fn gone(ctx: mut Ctx<Store>, display: i32) {
+    var w = Writer.new()
+    w.varint(1)
+    w.varint(display)
+    ctx.to_client("entity_destroy", w)
+}
+
 /// These entities are gone.
 pub fn leave(ctx: mut Ctx<Store>, ids: List<i32>) {
     let waits = if let waiting = ctx.store.figures.waiting { ids.contains(waiting.id) } else { false }
@@ -148,6 +294,7 @@ pub fn clear(ctx: mut Ctx<Store>, teams: bool) {
 fn forget(ctx: mut Ctx<Store>, ids: List<i32>, teams: bool) {
     for id in ids {
         let figure = ctx.store.figures.known.remove(id) else continue
+        if teams and not figure.lined.is_empty() { gone(mut ctx, figure.display) }
         if teams {
             var w = Writer.new()
             w.string(team(id), MAX_STRING)
@@ -176,10 +323,14 @@ fn appear(ctx: mut Ctx<Store>, it: own Coming, said: Said) {
     var w = Writer.new()
     w.raw(it.spawn)
     ctx.to_client("spawn_entity", w)
-    ctx.store.figures.known.insert(it.id, Figure { uuid: it.uuid, name: name, shows: shows })
+    let line = if let its = said.line { its.copy() } else { words_of(NPC) }
+    ctx.store.figures.known.insert(it.id, Figure { uuid: it.uuid, at: it.at, name: name, shows: shows, line: line })
 }
 
 fn rename(ctx: mut Ctx<Store>, id: i32, said: Said) {
+    if let new = said.line {
+        if let figure = mut ctx.store.figures.known.find(id) { figure.line = new.copy() }
+    }
     if said.name == none and said.shows == none { return }
     var name: List<u8> = []
     var shows = false
@@ -187,7 +338,7 @@ fn rename(ctx: mut Ctx<Store>, id: i32, said: Said) {
         if let new = said.name { figure.name = new.copy() }
         if let new = said.shows { figure.shows = new }
         name = figure.name.copy()
-        shows = figure.shows
+        shows = figure.shows and not figure.ridden
     } else {
         return
     }
@@ -234,6 +385,12 @@ fn tell_team(ctx: mut Ctx<Store>, id: i32, mode: u8, name: List<u8>, shows: bool
     ctx.to_client("teams", w)
 }
 
+fn words_of(words: str) -> List<u8> {
+    var w = Writer.new()
+    text(mut w, words)
+    return w.into_bytes()
+}
+
 fn text(w: mut Writer, words: str) {
     write(mut w, Form.Nameless, some(Tag.String(String(words))))
 }
@@ -263,6 +420,10 @@ fn read_said(ctx: mut Ctx<Store>) -> Said ! Error {
             },
             NAME_SHOWS => {
                 said.shows = some(bytes[0usize] != 0)
+                continue
+            },
+            DESCRIPTION => {
+                said.line = some(if bytes[0usize] == 0 { [] } else { bytes[1usize..].copy() })
                 continue
             },
             PROFILE => {
