@@ -424,11 +424,11 @@ export class ModernDriver {
     this.send('tick_end')
   }
 
-  /** Turns the head to the point `p`. */
+  /** Turns the head to the point `p`. Tells the angles alone, as the game does: 26.3 kicks for a second position in one tick. */
   lookAtPoint (p) {
     const [dx, dy, dz] = [p.x - this.at.x, p.y - this.at.y - 1.62, p.z - this.at.z]
     this.at = { ...this.at, yaw: Math.atan2(-dx, dz) * 180 / Math.PI, pitch: -Math.atan2(dy, Math.hypot(dx, dz)) * 180 / Math.PI }
-    this.send('position_look', { ...this.at, flags: this.flags })
+    this.send('look', { yaw: this.at.yaw, pitch: this.at.pitch, flags: this.flags })
   }
 
   /** Jumps, and calls `falling` with the height above the ground on every tick of the way down. */
