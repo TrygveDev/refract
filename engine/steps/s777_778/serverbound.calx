@@ -79,11 +79,33 @@ impl Handler<Store> for UseItemOn {
         ctx.w.raw(try ctx.r.bytes(14))
         let sequence = try ctx.r.varint()
         ctx.w.varint(sequence)
+        ctx.store.coats.clicked = true
         ctx.store.look.touched(at, sequence)
         if let built = beside(at, side) {
             ctx.store.look.touched(built, sequence)
         }
     }
+}
+
+/// `use_item`, only watched: 1.8 says no more than this of a block that it won't put down (`in_the_way`).
+pub struct UseItem {}
+
+impl Handler<Store> for UseItem {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        if not ctx.store.coats.plates { return }
+        // The hand and the number of the use.
+        for _ in 0..2 { _ = try ctx.r.varint() }
+        ctx.store.coats.used(try ctx.r.f32(), try ctx.r.f32())
+    }
+}
+
+// The client says where it looks, if there is more to read than a byte of flags.
+fn turned(ctx: mut Ctx<Store>) ! Error {
+    if not ctx.store.coats.plates or ctx.r.left() <= 1usize { return }
+    let start = ctx.r.mark()
+    ctx.store.coats.turned(try ctx.r.f32(), try ctx.r.f32())
+    ctx.r.seek(start)
 }
 
 /// `held_item_slot` (vanilla `set_carried_item`), only watched (`hand`).
@@ -134,6 +156,7 @@ impl Handler<Store> for Move {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let at = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
         put(mut ctx.w, ctx.store.obstacles.lead(at))
+        try turned(mut ctx)
         ctx.r.copy_rest_to(mut ctx.w)
         ctx.store.coats.went(at)
         try lay(mut ctx)
@@ -160,6 +183,7 @@ pub struct Stay {}
 
 impl Handler<Store> for Stay {
     fn run(ctx: mut Ctx<Store>) ! Error {
+        try turned(mut ctx)
         let place = ctx.store.obstacles.catch_up() else {
             ctx.pass()
             return
@@ -207,14 +231,16 @@ impl Handler<Store> for Arrived {
     }
 }
 
-/// `tick_end` (vanilla `client_tick_end`), only watched: stands that came some ticks ago get what they hold up now (`steps.s777_778.plates`). A client before
-/// 1.21.2 sends none, and step s767_768 one behind each of its moves.
+/// `tick_end` (vanilla `client_tick_end`), only watched: stands that came some ticks ago get what they hold up now (`steps.s777_778.plates`), and a click that
+/// a stand may have been in the way of is asked about (`in_the_way`). A client before 1.21.2 sends none, and step s767_768 one behind each of its moves.
 pub struct TickEnd {}
 
 impl Handler<Store> for TickEnd {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.pass()
-        if ctx.store.coats.plates { try hand_out(mut ctx) }
+        if not ctx.store.coats.plates { return }
+        try hand_out(mut ctx)
+        if let aim = ctx.store.coats.missed_one() { ctx.ask_aim(aim) }
     }
 }
 
@@ -224,7 +250,9 @@ pub struct Touch {}
 impl Handler<Store> for Touch {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let id = try ctx.r.varint()
-        if not touches(mut ctx, id) { ctx.pass() }
+        if touches(mut ctx, id) { return }
+        ctx.store.coats.clicked = true
+        ctx.pass()
     }
 }
 
