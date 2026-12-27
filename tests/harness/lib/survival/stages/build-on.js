@@ -23,6 +23,7 @@ const SIDES = [
 ]
 /** The type of an armor stand. */
 const STAND = 30
+const EYES = 1.62
 /** How long the host may take to look, and how long nothing has to happen, in milliseconds. */
 const [SLACK, QUIET] = [1000, 800]
 
@@ -35,20 +36,26 @@ export default {
     const slack = SLACK + 4 * (ctx.options.latency ?? 0)
     const sounds = load('sound').get(protocol)?.list ?? []
     const heard = []
-    const stop = listen(client, (name, p) => { const sound = played(sounds, name, p, protocol); if (/^dig\./.test(sound ?? '')) heard.push(sound) })
+    let stands = 0
+    const stop = listen(client, (name, p) => {
+      if (name === 'spawn_entity_living' && p.type === STAND) stands++
+      const sound = played(sounds, name, p, protocol)
+      if (/^dig\./.test(sound ?? '')) heard.push(sound)
+    })
     const rows = []
     const clear = () => server.order(`fill ${spot(at(-4, 0, 0))} ${spot(at(4, 6, 8))} minecraft:air`)
     const count = async () => (await server.inventory())[36]?.count ?? 0
-    /** Has the player stand at `from` and look at a point. */
+    /** Has the player stand at `from` and look at a point. The server turns them, as a bot takes up to a second to turn by itself. */
     const stand = async (from, [px, py, pz]) => {
       if (from.y > at(0, 0, 0).y) await server.setBlock({ ...from, y: from.y - 1 }, 'glass')
-      await server.order(`tp ${ctx.username} ${from.x + 0.5} ${from.y} ${from.z + 0.5}`)
+      const [dx, dy, dz] = [px - from.x - 0.5, py - from.y - EYES, pz - from.z - 0.5]
+      const [yaw, pitch] = [Math.atan2(-dx, dz), -Math.atan2(dy, Math.hypot(dx, dz))].map(a => (a * 180 / Math.PI).toFixed(3))
+      await server.order(`tp ${ctx.username} ${from.x + 0.5} ${from.y} ${from.z + 0.5} ${yaw} ${pitch}`)
       await ctx.until(() => { const p = client.position(); return Math.abs(p.x - from.x - 0.5) < 0.1 && Math.abs(p.z - from.z - 0.5) < 0.1 && Math.abs(p.y - from.y) < 0.1 }, 2000)
-      await client.lookAtPoint({ x: px, y: py, z: pz })
-      // The bot tells of its look with its next step.
-      await ctx.idle(200)
+      // It falls onto the block, and tells of it.
+      await ctx.idle(300)
     }
-    const evidence = start => ctx.packets(/block_place|use_entity|look|block_change|spawn_entity_living/, start, 12)
+    const evidence = start => ctx.packets(/block_place|use_entity|look|block_change/, start, 12)
     /** Uses what is in the hand in the air, as that game does when it won't put a block down, and says whether the block came to `to`. */
     const uses = async (to, ms, before = () => {}) => {
       const [had, start] = [await count(), Date.now()]
@@ -70,10 +77,10 @@ export default {
       for (const { side, from, look, to, older } of SIDES) {
         await clear()
         if (older) await server.setBlock(older, 'andesite')
-        const start = Date.now()
         await stand(from, look)
+        stands = 0
         await server.setBlock(BLOCK, NEWER)
-        if (!await ctx.until(() => client.packets.some(p => p.at >= start && p.name === 'spawn_entity_living' && p.data.type === STAND), 3000)) ctx.problem(`${side}: ${NEWER} has no stand`)
+        if (!await ctx.until(() => stands, 3000)) ctx.problem(`${side}: ${NEWER} has no stand`)
         const one = await uses(to, slack)
         if (!one.came) ctx.problem(`${side}: no stone was put down`, evidence(one.start))
         else if (one.used !== 1) ctx.problem(`${side}: ${one.used} stones are gone from the hand`, evidence(one.start))
