@@ -263,7 +263,6 @@ out. All *read in the client's files* unless it says otherwise.
 - **Wax that comes off copper sounds like scraping** up to 1.16.5, unless the copper is oxidized: the server doesn't say which it was. Doors and trapdoors of copper stay silent under an axe and honeycomb. *Read in code.* Start: `rubs` in `engine/own_hands.calx`.
 - **A few mobs are still silent where today's game makes the sound itself**: a bee's hum up to 1.14.4, the wind on the back of a happy ghast, an illusioner's mirror images. *Read in code.* Start: `engine/voices.calx`.
 - **What a player reads and sees, played but not mended.** *Seen in Mojang's own games* on 24 December 2026, with the `read-*` and `see-*` scenes in `tests/harness/scenes`:
-  - A newer weapon says "+5 Attack Damage" in blue up to 1.20.4, as if on top of the usual. Start: `engine/steps/s777_778/numbers.calx`.
   - Honey and ominous bottles are a blue or a pink bottle in the hand up to 1.13.2.
   - A campfire has no smoke up to 1.13.2, and a hot spring no gas up to 1.20.4.
   - The effect of an ominous bottle, the name of a painting, the honey of a hive and the use of a template are missing in tooltips.
