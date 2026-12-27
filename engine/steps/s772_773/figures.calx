@@ -51,6 +51,9 @@ const NPC: str = "NPC"
 const DISPLAYS: i32 = 762
 const ON_TOP: i32 = 764
 
+/// The first client (1.19.3) with eighteen skins for who has none. One before it has two.
+const EIGHTEEN: i32 = 761
+
 /// The most significant half of the UUID of a line. The other is its ID.
 const LINES: i64 = 0x3C1A7E5D90B24F68
 
@@ -76,8 +79,6 @@ const UNBROKEN: i32 = 10000
 /// side is half a block above the figure, a line is 9 * 1.15 dots high, a dot 0.025 blocks, and a display's text 10 dots.
 const ABOVE: f32 = -0.00875f32
 const BEFORE: f32 = 0.3f32
-/// A quarter of the height of a player who stands.
-const QUARTER: f32 = 0.45f32
 
 /// `Pose.CROUCHING` and `Pose.FALL_FLYING`, and the bits of the flags for them (`Entity.FLAG_CROUCHING` and `FLAG_FALL_FLYING`), 26.4.1 jar.
 const CROUCHING: i32 = 5
@@ -209,24 +210,30 @@ struct Line {
     new: bool
     at: (f64, f64, f64)
     says: List<u8>
+    lift: f32
 }
 
+/// How high a player is in this pose (`Avatar.POSES`, 26.4.1 jar).
+fn height(pose: i32) -> f32 { return match pose { CROUCHING => 1.5f32, 1 | 3 | 4 => 0.6f32, 2 => 0.2f32, _ => 1.8f32 } }
+
 // None if the line is as it should be. `next` is the ID of a new display.
-fn change(figure: mut Figure, next: i32) -> Line? {
+fn change(figure: mut Figure, client: i32, next: i32) -> Line? {
     let wanted: List<u8> = if figure.shows and not figure.ridden and figure.flags & UNSEEN == 0 { figure.line.copy() } else { [] }
-    if wanted == figure.lined { return none }
+    let lift = if client < ON_TOP { ABOVE + height(figure.pose) / 4.0f32 } else { ABOVE }
+    if wanted == figure.lined and (wanted.is_empty() or lift == figure.lift) { return none }
     let new = figure.lined.is_empty()
     if new { figure.display = next }
     figure.lined = wanted.copy()
-    return some(Line { display: figure.display, new: new, at: figure.at, says: wanted })
+    figure.lift = lift
+    return some(Line { display: figure.display, new: new, at: figure.at, says: wanted, lift: lift })
 }
 
 // Puts up the line below the name of figure `id`, changes it or takes it away, if that isn't as it should be.
 fn lined(ctx: mut Ctx<Store>, id: i32) {
     if ctx.words.client < DISPLAYS { return }
-    let next = ctx.store.figures.next
+    let (client, next) = (ctx.words.client, ctx.store.figures.next)
     var changed: Line? = none
-    if let figure = mut ctx.store.figures.known.find(id) { changed = change(mut figure, next) }
+    if let figure = mut ctx.store.figures.known.find(id) { changed = change(mut figure, client, next) }
     let it = changed else return
     let (display, new, at) = (it.display, it.new, it.at)
     if it.says.is_empty() {
@@ -247,10 +254,10 @@ fn lined(ctx: mut Ctx<Store>, id: i32) {
     }
     var w = Writer.new()
     w.varint(display)
+    w.u8(TRANSLATION)
+    w.varint(VECTOR)
+    for n in [0.0f32, it.lift, BEFORE] { w.f32(n) }
     if new {
-        w.u8(TRANSLATION)
-        w.varint(VECTOR)
-        for n in [0.0f32, if ctx.words.client < ON_TOP { ABOVE + QUARTER } else { ABOVE }, BEFORE] { w.f32(n) }
         w.u8(BILLBOARD)
         w.varint(BYTE)
         w.u8(FACES)
@@ -308,8 +315,11 @@ fn forget(ctx: mut Ctx<Store>, ids: List<i32>, teams: bool) {
 fn appear(ctx: mut Ctx<Store>, it: own Coming, said: Said) {
     // One the server puts up again without taking it away.
     forget(mut ctx, [it.id], true)
+    // An older game picks a skin for who has none by their UUID, and the newest one shows every mannequin without as Alex.
+    let bare = if let its = said.properties { its[0usize] == 0 } else { true }
+    let uuid = if bare { as_alex(it.uuid, ctx.words.client) } else { it.uuid.copy() }
     var entry = Writer.new()
-    entry.raw(it.uuid)
+    entry.raw(uuid)
     entry.string(label(it.id), 16)
     if let its = said.properties { entry.raw(its) } else { entry.varint(0) }
     // Survival, not in the list, no latency.
@@ -321,10 +331,23 @@ fn appear(ctx: mut Ctx<Store>, it: own Coming, said: Said) {
     let shows = said.shows ?? false
     tell_team(mut ctx, it.id, CREATE, name, shows)
     var w = Writer.new()
+    w.varint(it.id)
+    w.raw(uuid)
     w.raw(it.spawn)
     ctx.to_client("spawn_entity", w)
     let line = if let its = said.line { its.copy() } else { words_of(NPC) }
-    ctx.store.figures.known.insert(it.id, Figure { uuid: it.uuid, at: it.at, name: name, shows: shows, line: line })
+    ctx.store.figures.known.insert(it.id, Figure { uuid: uuid, at: it.at, name: name, shows: shows, line: line })
+}
+
+/// `uuid` with other last four bytes, so that a client of protocol `client` picks Alex by it: the first of eighteen, or up to 1.19.2 the second of two
+/// (`DefaultPlayerSkin`, 1.19.2 and 1.21.8 jars). It goes by all four parts, one over the other (`UUID.hashCode`).
+fn as_alex(uuid: List<u8>, client: i32) -> List<u8> {
+    var out = uuid[0usize..12usize]
+    for i in 0usize..4 {
+        let first = if i == 3 and client < EIGHTEEN { 1u8 } else { 0u8 }
+        out.push(first ^ uuid[i] ^ uuid[i + 4] ^ uuid[i + 8])
+    }
+    return out
 }
 
 fn rename(ctx: mut Ctx<Store>, id: i32, said: Said) {

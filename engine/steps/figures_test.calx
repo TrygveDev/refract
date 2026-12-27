@@ -7,7 +7,7 @@ import mappings.mobs.{MOBS}
 import pipeline.{Atlas, Mode, Output, Translator}
 import state.{Bound, State}
 import steps.all.{step_between}
-import wire.{Writer, from_hex, to_hex}
+import wire.{Reader, Writer, from_hex, to_hex}
 
 const SERVER: i32 = 779
 const ENTITY: i32 = 5
@@ -219,5 +219,57 @@ fn the_line_below_a_name_is_a_display_on_the_figure() {
     for client in [340, 578, 761] {
         var t = translator(client)
         assert(not has(put_up(mut t, client, "Bo"), "set_passengers"), "{client}")
+    }
+}
+
+// Mannequin 6 with the UUID `FIGURE` and data `entries`, and the UUID it has for the client.
+fn uuid_of(client: i32, entries: str) -> String {
+    var t = translator(client)
+    var spawn = Writer.new()
+    spawn.varint(6)
+    spawn.raw(from_hex(FIGURE))
+    spawn.varint(i32.wrap(MOBS.to_list().position(|m| m.0 == "mannequin")!))
+    for _ in 0..3 { spawn.f64(1.0) }
+    spawn.raw([0, 0, 0, 0, 0])
+    _ = down(mut t, client, "spawn_entity", spawn)
+    var data = Writer.new()
+    data.varint(6)
+    data.raw(from_hex(entries))
+    data.u8(0xFF)
+    let got = down(mut t, client, "entity_metadata", data)
+    let entry = first(got, "player_info")
+    let at = entry.find(FIGURE[0usize..24usize])!
+    let uuid = entry[at..at + 32usize]
+    // The figure itself has the same one.
+    let spawned = first(got, if client < 764 { "named_entity_spawn" } else { "spawn_entity" })
+    assert(spawned.contains(uuid), "{client}: {spawned}")
+    return uuid
+}
+
+@test
+fn a_mannequin_without_a_skin_is_alex() {
+    for client in [47, 340, 578, 760, 761, 764, 772] {
+        // No data, a profile with nothing in it, and one with a name alone.
+        for entries in ["030801", "11290000000000000000", "1129000102426f000000000000"] {
+            let uuid = uuid_of(client, entries)
+            var parts = Reader.new(from_hex(uuid))
+            var hash = 0
+            for _ in 0..4 { hash = hash ^ parts.i32()! }
+            assert(if client < 761 { hash & 1 == 1 } else { hash.floor_mod(18) == 0 }, "{client}: {uuid}")
+        }
+        // One with a skin keeps its own.
+        assert(uuid_of(client, "11290000000108746578747572657304736b696e01047369676e00000000") == FIGURE, "{client}")
+    }
+}
+
+@test
+fn the_line_is_lower_on_one_that_crouches() {
+    // Up to 1.20.1 what rides a player is at three quarters of its height: a crouching one is 1.5 blocks high.
+    for (client, moved) in [(762, true), (763, true), (764, false), (772, false)] {
+        var t = translator(client)
+        _ = put_up(mut t, client, "Bo")
+        let crouched = says(mut t, client, "061405")
+        assert(crouched.len() == (if moved { 2usize } else { 1usize }), "{client}: {crouched.len()}")
+        assert(says(mut t, client, "061405").len() == 1usize, "{client}")
     }
 }
