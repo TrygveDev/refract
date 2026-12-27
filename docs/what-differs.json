@@ -1,7 +1,6 @@
 [
-  {"up_to": "26.3", "from": "1.9", "readme": "From more than 32 blocks away, some newer blocks look like a similar older one."},
   {"up_to": "26.3", "what": "with Refract 0.3.0 newer items and blocks are older ones where another plugin has a resource pack", "how": "read in code"},
-  {"up_to": "26.3", "from": "1.9", "what": "with the pack, some newer blocks look like a similar older one from 32 blocks away, and from nearer where there are very many of them", "how": "measured"},
+  {"up_to": "26.3", "from": "1.19.4", "what": "with the pack, some newer blocks look like a similar older one where there are nearer ones by the hundreds", "how": "measured"},
   {"up_to": "26.3", "what": "in adventure mode a tool that may break a tag of blocks (`#minecraft:logs`) breaks only those of them the game has", "how": "read in code"},
   {"up_to": "26.3", "from": "1.16.2", "what": "particles newer than the game are missing from the biomes of the server's data packs, and the closest old sounds play there", "how": "measured"},
   {"up_to": "1.21.10", "from": "1.21.2", "readme": "Players don't see their own spear being charged."},
@@ -29,6 +28,8 @@
   {"up_to": "1.19.4", "from": "1.19.4", "what": "an armor trim newer than the game, such as Bolt, isn't on the armor", "how": "measured"},
   {"up_to": "1.19.4", "what": "copper armor looks like leather armor dyed like copper when worn", "how": "measured"},
   {"up_to": "1.19.4", "from": "1.17", "what": "the player's own copper boots look like iron boots", "how": "measured"},
+  {"up_to": "1.19.3", "from": "1.9", "readme": "From more than 32 blocks away, some newer blocks look like a similar older one."},
+  {"up_to": "1.19.3", "from": "1.9", "what": "with the pack, some newer blocks look like a similar older one from 32 blocks away, and from nearer where there are very many of them", "how": "measured"},
   {"up_to": "1.19.3", "what": "the line below a mannequin's name doesn't show", "how": "its own game"},
   {"up_to": "1.19.3", "from": "1.14", "readme": "Without the resource pack, the smithing table opens as a hopper."},
   {"up_to": "1.19.3", "from": "1.9", "what": "with the pack, a newer mob that looks like the real one has no shadow on the ground, and a happy ghast still looks like an older mob", "how": "its own game"},

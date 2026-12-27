@@ -54,7 +54,7 @@ On 1.8 the resource pack is off until the player turns it on, so 1.8 has two row
 <!-- End of the table of versions. -->
 
 **Red means that much looks different, not that it doesn't work.** From 1.9 to 1.13.2 the pack shows [nearly every newer item](../docs/ITEMS.md#with-the-pack-on-19-to-1132), but
-a block or food is an older one while the player holds it. Most newer blocks show as themselves from 1.9 on, many of them only [up to 32 blocks away](#newer-textures); on 1.8 it is about 160 of 950. Players who say no to it get the closest old one everywhere, and the same mobs.
+a block or food is an older one while the player holds it. Most newer blocks show as themselves from 1.9 on, up to 1.19.3 many of them only [up to 32 blocks away](#newer-textures); on 1.8 it is about 160 of 950. Players who say no to it get the closest old one everywhere, and the same mobs.
 
 What becomes what: [items](../docs/ITEMS.md), [blocks](../docs/BLOCK_LOOKS.md), [mobs](../docs/ENTITIES.md), [sounds](../docs/SOUNDS.md), [windows](../docs/WINDOWS.md), and [how each block acts](../docs/BLOCKS.md).
 Every single version, how each number is counted, and what was played in Mojang's own game: [compatibility](../docs/COMPATIBILITY.md). It is about the newest code, which can be a little ahead of the last release.
@@ -118,7 +118,7 @@ Players get the pack from your server, on the address and port they play on.
 - What the server sends waits for the answer, 30 seconds at most.
 - The game remembers a no for your server, for every later pack too. The player changes it by editing the server in their list.
 - From 1.9 on, many newer blocks, such as stairs, doors and signs, are drawn with something Refract lays over them: displays, or on 1.9 to
-  1.19.3 armor stands nobody sees. Only the nearest get one, up to 32 blocks away, and the others look like the closest old block. On 1.12.2 one that faces a way, such as a copper door that opens,
+  1.19.3 armor stands nobody sees. Only the nearest get one, up to 1.19.3 those within 32 blocks, and the others look like the closest old block. On 1.12.2 one that faces a way, such as a copper door that opens,
   flickers for a moment when it changes. If players with weak computers find a town of such blocks slow, lower
   `newer_textures_displays` in [the settings](#settings), or set it to 0.
 - On 1.8 armor stands do the same for whole blocks, such as planks, concrete, bricks and logs, with one for each side, 256 at most. So a wall of them looks right up to some nine blocks
