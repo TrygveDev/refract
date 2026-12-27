@@ -147,8 +147,10 @@ packets. What is left:
   - Suspicious sand and gravel are plain sand and gravel up to 1.19.3, so nobody knows where to brush.
   - An icicle and a sulfur spike are a wall of cobblestone up to 1.16.5. One of diorite and one of sandstone (1.14 and newer) are nearer, but both blocks come down as pointed dripstone, which older steps can't tell apart.
   - Leaf litter is a dead bush up to 1.21.4. A brown carpet is as flat, but one steps up onto it.
+- **An icicle is thinner to bump into than it looks** up to 26.3, by up to a quarter of a block on each side, and a click near its edge goes past it. No block of those games has its body, so this one stays. The server is told that the player
+  stands beside it, so nobody is put back. *Counted from the games' own shapes.*
 - **What has no look of its own with the pack yet**, what is met most first: chains up to 1.15.2, hanging signs up to 1.19.2, a grindstone up to 1.13.2, soul fire up to 1.12.2, twisting and weeping vines on 1.13.2 to 1.15.2,
-  pointed dripstone up to 1.16.5, icicles up to 1.19.3, sulfur spikes up to 1.18.2, lit candles up to 1.16.5.
+  pointed dripstone up to 1.16.5, icicles up to 1.21.8, sulfur spikes up to 1.18.2, lit candles up to 1.16.5.
 - **A refused placing is only tried on samples**: doors, beds, a tall plant, fences and what else is joined to its neighbours, and buckets when the
   server says no (scenes `refused-halves.json` and `refused-neighbours.json`, and `protected` and `buckets` in the survival suite). What is allowed has been gone through: every item placed on land and in water, and
   every block clicked with an empty hand and 29 items, does on 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.17.1, 1.19.4, 1.20.4 and 1.21.1 what it does on 26.4.1

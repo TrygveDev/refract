@@ -20,7 +20,7 @@ repository, the plugin file, a release, a CI cache or an artifact, screenshots w
 - **On 1.9 to 1.13.2 nearly every one has too**: 880 of 896 on 1.13.2 and all but 16 or 17 of about 1,050 on the older ones. A block, food or anything
   else the game itself does something with is [its stand-in while the player holds it](#in-the-hand), because being usable goes before looks.
 - **Blocks are harder.** A game has only so many states to spare. 1.13.2 shows 252 of the 713 blocks it lacks that way, 1.14.4 247 of 635, 1.16.5
-  212 of 548, 1.18.2 164 of 413, 1.20.1 116 of 308, 1.21.1 73 of 251, 1.21.11 45 of 145 and 26.3 16 of 25: full cubes, leaves, plants, flat things, doors, trapdoors and fence gates.
+  212 of 548, 1.18.2 164 of 413, 1.20.1 116 of 308, 1.21.1 72 of 251, 1.21.11 46 of 145 and 26.3 17 of 25: full cubes, leaves, plants, flat things, doors, trapdoors and fence gates.
 - **On 1.8 to 1.12.2 there is room for few.** 1.8.9 shows 60 of the 948 blocks it lacks that way and 1.12.2 63 of 863, those that
   players meet most in the wild: deepslate and its ores, blackstone, basalt, mud, sculk, nylium. 101 more have it on 1.8 by [stands with a picture on the head](#whole-blocks-on-18), near the player: planks, concrete, bricks, logs.
 - **From 1.9 on many of the others are drawn over their stand-ins** ([how](#displays-over-a-stand-in)): stairs, slabs, walls, fences and more, and up to 1.19.3 whole blocks too. With
@@ -176,6 +176,12 @@ that need one.
 served: states of a tripwire on 1.13 to 1.13.2, 1.17 to 1.21.1 and 1.21.4, and mostly of sugar cane on 1.21.2, 1.21.3 and 1.21.5 to 26.2. **On 1.14 to 1.16.5 there aren't eight left**, so there it stays a brown mushroom, and as
 it doesn't cover that, no display or armor stand can be laid over it either.
 
+**An icicle goes on a lightning rod** from 1.21.9 on, its thicker parts on a cactus and the root of a wet one on wet leaves. No older block has its body: a rod is up to a quarter of a block thinner on each side. The rod stands
+in the middle of the icicle and is as high, so the server is told that the player is beside it or on top of it, as with a carpet below. Its stand-in, dripstone, is moved a little by where it is, and an icicle isn't.
+The rule is for posts alone (`posts` in `match.js`): room on each side, at most 4.5 pixels thinner and two thicker there, and at most one lower.
+
+**What is dark doesn't go on what shines.** The game works out light by itself when a block changes, so two potted plants on copper lanterns lit up the room they were put in.
+
 From 1.14 on there are three rules more:
 
 - **A block moves over for another.** When there is nothing left that a block can go on, the tool looks whether one that already has a carrier would do as well, or nearly, on another kind,
@@ -214,6 +220,7 @@ would put them on, and so do the two swords whose wear is full.
 | **A display that goes and one that comes aren't exchanged in one picture.** Up to 1.13.2 a game draws what was removed until its next tick. So a crafter that began to craft showed both looks for one to three pictures | A block that changes keeps its displays: each shows another model, and only what nothing is shown from any more goes. They are matched by the place they are shown from (`kept` in `laid.calx`), because a door that opens has a side less. Up to 1.13.2 a stand takes its hat off before it goes. A block has sixteen IDs of its own for that |
 | **Up to 1.16.1** Refract sets every marker stand on fire, unseen, because the heads and blocks servers build things of were black there ([s736_751](../steps/notes/s736_751.md)). A stand on fire is as bright by night as by day | Not those that wear a coat. Each is in the place whose light it has to have |
 | **Whole blocks** let no light in, so a display in one is black | On 1.9 to 1.19.3 each of the six sides is a model shown from the place beside it, and so is each book in a chiseled bookshelf. Up to 1.12.2, where states are few, that is most whole blocks. From 1.13 on nearly all have a state, but for those that shine, such as copper bulbs and froglights, for which no state gives light, and two slabs on each other. From 1.19.4 on whole blocks get no coat |
+| **What one sees through** is darker with a second pane on it, so a whole block of that kind has no coat | Brittle ice is ice with cracks in it, dot for dot. So the cracks alone lie over the ice it goes as (`cracks` in `coats.js`), and none on a side that meets other ice, where the game draws no side (`meets` in `laid.calx`). Beside ice that was there before, those of the side between them show until the chunk comes anew |
 | **What lies in the ground** can't be seen, and an ore behind stone would take a display from a wall in the sun | A side against a solid block gets none (`engine/gen/solid.calx`), and a block that is buried has none at all. What lies in the next section or chunk isn't known when a chunk arrives, so a side there counts as seen until that block changes |
 | **Walls up to 1.12.2** have a post wherever something lies on them, because those games look for themselves. In 26.4 a straight wall has high sides there and no post | A wall with a high side wears the coat with a post on 1.9 to 1.12.2 |
 | **What the biome colors**, such as leaves, stems and petals, is gray in Mojang's files, and an item on display has no biome | Its picture is painted in one color, as for a look on a carrier the game doesn't color (`picked` in `coats.js`): the grass and the leaves of the plains, the litter of a forest. In a swamp or a jungle it is greener or paler than the grass beside it |
