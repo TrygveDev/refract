@@ -1,0 +1,23 @@
+{
+  "operator": true,
+  "commands": [
+    "difficulty peaceful",
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "gamerule advance_weather false",
+    "time set 6000",
+    "weather clear",
+    "kill @e[type=!player]",
+    "fillbiome -16 -64 -16 31 -40 31 minecraft:plains"
+  ],
+  "steps": [
+    {"command":"summon armor_stand 3 -60 8 {NoGravity:1b,ShowArms:1b}"},
+    {"command":"summon cow -2 -60 9 {NoAI:1b,Silent:1b,Rotation:[180f,0f]}"},
+    {"command":"setblock 0 -60 7 minecraft:chest"},
+    {"command":"setblock 1 -60 9 minecraft:oak_leaves[persistent=true]"},
+    {"stand":[0.5,3,0.5],"look":[0.5,0,9.5]}, {"wait":2500}, {"shot":"plains"},
+    {"command":"fillbiome -16 -64 -16 31 -40 31 minecraft:badlands"}, {"wait":2500}, {"shot":"badlands"},
+    {"command":"fillbiome -16 -64 -16 31 -40 31 minecraft:swamp"}, {"wait":2500}, {"shot":"swamp"},
+    {"command":"setblock 2 -60 6 minecraft:stone"}, {"wait":700}, {"shot":"and a block put down after it"}
+  ]
+}
