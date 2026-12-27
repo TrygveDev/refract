@@ -1,0 +1,30 @@
+{
+  "view": 6,
+  "commands": [
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "time set 6000",
+    "weather clear"
+  ],
+  "steps": [
+    { "stand": [7.5, 0, 24.5], "look": [7.5, 3, 0] },
+    { "wait": 4000 },
+    { "command": "setblock 40 -60 0 minecraft:command_block{Command:\"fill 0 -50 0 15 -50 15 minecraft:stone\",auto:1b}" },
+    { "wait": 1500 },
+    { "shot": "a roof by day" },
+    { "command": "setblock 40 -60 2 minecraft:command_block{Command:\"fill 0 -50 0 15 -50 15 minecraft:air\",auto:1b}" },
+    { "wait": 1500 },
+    { "shot": "no roof by day" },
+    { "command": "time set 18000" },
+    { "wait": 1500 },
+    { "command": "setblock 40 -60 4 minecraft:command_block{Command:\"fill 0 -50 0 15 -50 15 minecraft:glowstone\",auto:1b}" },
+    { "wait": 1500 },
+    { "shot": "a roof that shines by night" },
+    { "command": "setblock 40 -60 6 minecraft:command_block{Command:\"fill 0 -50 0 15 -50 15 minecraft:air\",auto:1b}" },
+    { "wait": 1500 },
+    { "shot": "no roof by night" },
+    { "command": "setblock 40 -60 8 minecraft:command_block{Command:\"fill 0 -61 0 15 -61 15 minecraft:glowstone\",auto:1b}" },
+    { "wait": 1500 },
+    { "shot": "a floor that shines by night" }
+  ]
+}
