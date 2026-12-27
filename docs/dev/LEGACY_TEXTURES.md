@@ -417,10 +417,13 @@ definitions, which say what changes the look.
 does to a model in each place hides one of them. In a slot, in a frame and on the ground the spear is looked at from its tip and pressed next to flat, and the picture for the slot is made four times as large. In
 the hand that one is pressed together instead, and lies inside the head. The spear is as thick there as 26.4.1's by 24 copies of its picture, one behind another. With sides of its own, as the game gives a picture, it
 was a dark block over every slot, frame and spear on the ground, because one looks at those from the tip (run 52187087893). A copy has no width from there, and in the hand the light on a side is that on the front.
+Seen beside 26.4.1 in Mojang's own 1.9.4, 1.12.2, 1.16.5, 1.21.3, 1.21.4 and 1.21.10 (scene `charging-spear.json`, run 52189551989, every picture looked at). What is pressed that flat has the wrong light in a frame and on
+the ground up to 1.20.4: 1.9.4 and 1.12.2 draw it as bright as its picture is, and 1.16.5 at some 60 % of what it should be.
 
 The newest game also lifts the arm that holds a spear, by 26 degrees more than with a sword, and older ones don't: there the
 spear is turned by as much, up to 1.21.10. While somebody charges with one, the arm of 1.21.2 to 1.21.10 is that of a raised shield, and from 1.21.4 on the spear has a model for that too, which points along
 the look (`HOLDS` in `files.js`). On 1.21.2 and 1.21.3 it stands upright then.
+The newest game's arm also follows the head (`SpearAnimations.thirdPersonHandUse`, 26.4.1) and an older one's the body, so there a spear leans to the side while somebody looks over their shoulder. A model can't know of that.
 
 **A stack of an item that wears out.** Most missing items stack, and 1.9 to 1.13.2 only tell items apart that wear out
 and so don't stack themselves. What these games do with such a stack was tried in Mojang's own 1.12.2 and 1.13.2 on 22 December 2026
