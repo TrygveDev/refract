@@ -390,9 +390,7 @@ impl Handler<Store> for BlockChange {
 
 // Gives the client the server's light around the blocks in `glow`.
 fn shine(ctx: mut Ctx<Store>, glow: Glow) {
-    let (parts, chunks) = ctx.store.lights.shine(glow, ctx.now())
-    for p in parts { ctx.resend_light(p.x, p.z, p.low, p.high) }
-    for (x, z) in chunks { ctx.resend_chunk(x, z) }
+    for (x, z) in ctx.store.lights.shine(glow, ctx.now()) { ctx.resend_chunk(x, z) }
 }
 
 /// `update_time`, only watched, as it comes every second: chunks that wait to be sent for their light (`lights`).
