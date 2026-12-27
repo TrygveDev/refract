@@ -1,5 +1,5 @@
 /// A chunk that goes through several steps in one piece (`types.column`) comes out as it does handler by handler, which is how it
-/// goes while the translator keeps diagnostics.
+/// goes while the translator keeps diagnostics. And up to 1.13.2 it comes anew when many blocks of it change at once (`steps.s754_755.anew`).
 module steps.column_test
 
 import gen.packets.{packet_names}
@@ -10,7 +10,7 @@ import state.{Bound, State}
 import std.nbt.{Tag}
 import std.random.{Random}
 import steps.all.{step_between}
-import wire.{MAX_STRING, Writer, to_hex}
+import wire.{MAX_STRING, Reader, Writer, to_hex}
 
 const SERVER: i32 = 779
 const SECTIONS: i32 = 24
@@ -169,5 +169,111 @@ fn a_chunk_in_one_piece_is_the_same_as_step_by_step() {
             assert(want.len() > 1000 or sections != SECTIONS, "{client}, chunk {i}: {want}")
             assert(got == want, "{client}, chunk {i}: {got.len()} and {want.len()} long")
         }
+    }
+}
+
+// The chunk at 0, 0 with a layer of stone sections in it, each one of `stone` from the bottom, and nothing else.
+fn sections_of(stone: List<i32>) -> Writer {
+    var data = Writer.new()
+    for s in 0..SECTIONS {
+        let full = stone.contains(s)
+        data.i16(if full { 4096i16 } else { 0i16 })
+        data.i16(0)
+        data.u8(0)
+        data.varint(if full { 1 } else { 0 })
+        data.u8(0)
+        data.varint(0)
+    }
+    var w = Writer.new()
+    w.i32(0)
+    w.i32(0)
+    w.varint(0)
+    let bytes = data.into_bytes()
+    w.varint(i32.wrap(bytes.len()))
+    w.raw(bytes)
+    // No block entities, no light.
+    for _ in 0..7 { w.varint(0) }
+    return w
+}
+
+// `n` blocks of section `y`, from the bottom, that turn to stone.
+fn blocks_of(y: i32, n: i32) -> Writer {
+    var w = Writer.new()
+    w.i64(i64(y - 4) & 0xFFFFFi64)
+    w.varint(n)
+    for i in 0..n { w.varlong((1i64 << 12) | i64(i)) }
+    return w
+}
+
+struct Got {
+    names: List<String>
+    // Of the last chunk: whether it is a whole one, and its sections.
+    whole: bool = false
+    mask: i32 = 0
+    // The chunks the host is asked for.
+    chunks: List<(i32, i32)>
+}
+
+fn told(t: mut Translator, client: i32, name: str, body: own Writer) -> Got ! Error {
+    let id = packet_names(SERVER, State.Play, Bound.Clientbound)[..].position(|n| n == name)!
+    var out = Output.new()
+    _ = t.clientbound(i32.wrap(id), body.into_bytes(), mut out)
+    assert(out.problems.is_empty(), "{client}: {out.problems[0].message}")
+    var got = Got { names: [], chunks: out.chunks.copy() }
+    for p in out.to_client {
+        let name_there = packet_names(client, State.Play, Bound.Clientbound)[usize.wrap(p.id)]
+        got.names.push(String(name_there))
+        if name_there != "map_chunk" { continue }
+        var r = Reader.new(out.body(p))
+        try r.skip(8usize)
+        got.whole = try r.bool()
+        got.mask = if client == 47 { i32(try r.u16()) } else { try r.varint() }
+    }
+    return got
+}
+
+@test
+fn many_blocks_at_once_bring_the_chunk_anew_up_to_1_13_2() ! Error {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    for client in protocols() {
+        if client > 404 { continue }
+        var t = joined(mut atlas, client, false)
+        let first = try told(mut t, client, "map_chunk", sections_of([0]))
+        assert(first.whole and first.mask == 1, "{client}: {first.mask}")
+        t.clock(100)
+        // A list up to 63 blocks in one tick, whichever sections they are in.
+        let few = try told(mut t, client, "multi_block_change", blocks_of(12, 40))
+        assert(few.names.contains("multi_block_change") and few.chunks.is_empty(), "{client}: {few.names}")
+        assert(not (try told(mut t, client, "multi_block_change", blocks_of(11, 23))).names.is_empty())
+        t.clock(101)
+        assert(not (try told(mut t, client, "multi_block_change", blocks_of(11, 63))).names.is_empty())
+        let many = try told(mut t, client, "multi_block_change", blocks_of(13, 2))
+        assert(many.names.is_empty() and many.chunks == [(0, 0)], "{client}: {many.names} {many.chunks.len()}")
+        // What the client doesn't see is nothing to it.
+        let above = try told(mut t, client, "multi_block_change", blocks_of(20, 200))
+        assert(above.names.is_empty() and above.chunks.is_empty(), "{client}")
+        // It keeps the chunk it has, and what stands in it. Section 11 had blocks for the client and is empty now.
+        let again = try told(mut t, client, "map_chunk", sections_of([0, 12, 13]))
+        assert(not again.whole and again.mask == 0b11_1000_0000_0001, "{client}: {again.whole} {again.mask}")
+        let once_more = try told(mut t, client, "map_chunk", sections_of([0, 12, 13]))
+        assert(not once_more.whole and once_more.mask == 0b11_0000_0000_0001, "{client}: {once_more.mask}")
+        // One it no longer has is a whole one.
+        var gone = Writer.new()
+        gone.i32(0)
+        gone.i32(0)
+        _ = try told(mut t, client, "unload_chunk", gone)
+        assert((try told(mut t, client, "map_chunk", sections_of([0]))).whole, "{client}")
+    }
+}
+
+@test
+fn many_blocks_at_once_are_a_list_from_1_14_on() ! Error {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    for client in [477, 754] {
+        var t = joined(mut atlas, client, false)
+        _ = try told(mut t, client, "map_chunk", sections_of([0]))
+        let many = try told(mut t, client, "multi_block_change", blocks_of(12, 200))
+        assert(many.names.contains("multi_block_change") and many.chunks.is_empty(), "{client}: {many.names}")
+        assert((try told(mut t, client, "map_chunk", sections_of([0]))).whole, "{client}")
     }
 }
