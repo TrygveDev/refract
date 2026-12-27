@@ -6,6 +6,7 @@ import dig_speed.{CHANNEL}
 import gen.packets.{packet_names}
 import gen.versions.{protocols}
 import hold.{ANSWER_TICKS, HOLD_TICKS}
+import in_the_way
 import likeness_test.{a_sheet}
 import mappings.lookup.{Registry, load}
 import mappings.mobs.{MOBS}
@@ -3264,6 +3265,107 @@ fn on_1_8_0_nothing_is_in_the_players_way() ! Error {
     assert(gone == 4usize)
     let after = try laid_with(mut rig, state)
     assert(after.len() == 1usize and after[0].0 == "block_change" and ticks(mut rig, 5).is_empty())
+}
+
+// Seven of the server's `item` in the first slot of the hotbar.
+fn holds(rig: mut Rig, item: i32) {
+    var one = Writer.new()
+    for n in [0, 0] { one.varint(n) }
+    one.i16(36)
+    for n in [7, item, 0, 0] { one.varint(n) }
+    _ = rig.server("set_slot", one)
+}
+
+// What a client of 1.8 says when it uses seven of stone in the air.
+fn uses(rig: mut Rig) {
+    var click = Writer.new()
+    click.i64(-1)
+    click.u8(255)
+    click.raw(from_hex("000107000000000000"))
+    _ = rig.does("block_place", click)
+    assert(rig.out.aims.is_empty() and reaches_server(rig).contains(String("use_item")), "{reaches_server(rig)}")
+}
+
+// The end of the tick, in which the player looks west and somewhat down. Gives how many clicks are asked about.
+fn looks_west(rig: mut Rig) -> usize {
+    var look = Writer.new()
+    look.f32(90.0f32)
+    look.f32(17.7f32)
+    look.u8(1)
+    _ = rig.does("look", look)
+    return rig.out.aims.len()
+}
+
+// What the server gets once the host has answered.
+fn hears_from_host(rig: mut Rig, answer: List<u8>) -> List<String> {
+    var w = Writer.new()
+    w.raw(answer)
+    _ = rig.server("custom_payload", w)
+    assert(rig.out.to_client.is_empty())
+    return reaches_server(rig)
+}
+
+// That game says nothing of a block it won't put down, because a stand is there, but that something was used in the air.
+@test
+fn on_1_8_a_block_goes_where_a_stand_is() ! Error {
+    let state = looks_for(47).coats.runs()[0].0
+    let (block, there) = (Position { x: 1, y: 70, z: 1 }, Position { x: 2, y: 70, z: 1 })
+    var rig = with_plates(ON, (5.5, 70.0, 1.5))
+    holds(mut rig, 1)
+    uses(mut rig)
+    assert(looks_west(mut rig) == 0usize)
+    _ = try laid_with(mut rig, state)
+    uses(mut rig)
+    assert(looks_west(mut rig) == 1usize)
+    let aim = rig.out.aims[0].copy()
+    assert(aim.slot == 0 and aim.places.contains(there) and aim.feet == (5.5, 70.0, 1.5) and aim.yaw == 90.0f32, "{aim.places}")
+    assert(looks_west(mut rig) == 0usize)
+    // The host has found the side of the block, and the server gets a click on it.
+    let answer = in_the_way.message(aim.slot, block, 5, [1.0f32, 0.5f32, 0.5f32])
+    assert(hears_from_host(mut rig, answer) == [String("block_place")], "{reaches_server(rig)}")
+    var r = Reader.new(rig.out.body(rig.out.to_server[0]))
+    assert((try r.varint()) == 0 and Position.unpack_xzy(try r.i64()) == block and (try r.varint()) == 5)
+    // Not once another slot is in the hand.
+    _ = rig.takes(1)
+    assert(hears_from_host(mut rig, answer).is_empty())
+    uses(mut rig)
+    assert(looks_west(mut rig) == 0usize, "the hand is empty")
+    _ = rig.takes(0)
+    // Somebody was clicked, or a block, and behind it that game says something was used in the air.
+    var hit = Writer.new()
+    hit.varint(5)
+    hit.varint(0)
+    _ = rig.does("use_entity", hit)
+    uses(mut rig)
+    assert(looks_west(mut rig) == 0usize)
+    var click = Writer.new()
+    click.position(block, 47)
+    click.u8(5)
+    click.raw(from_hex("000107000000100808"))
+    _ = rig.does("block_place", click)
+    uses(mut rig)
+    assert(looks_west(mut rig) == 0usize)
+    // Any item but a block tells what it was used on.
+    holds(mut rig, IRON_PICKAXE)
+    uses(mut rig)
+    assert(looks_west(mut rig) == 0usize)
+    holds(mut rig, 1)
+    uses(mut rig)
+    assert(looks_west(mut rig) == 1usize)
+}
+
+@test
+fn on_1_8_nothing_is_asked_without_the_pack() ! Error {
+    var rig = Rig.new(47, OFF)
+    rig.login()
+    var w = Writer.new()
+    for v in [5.5, 70.0, 1.5] { w.f64(v) }
+    w.u8(1)
+    _ = rig.does("position", w)
+    holds(mut rig, 1)
+    _ = try laid_with(mut rig, looks_for(47).coats.runs()[0].0)
+    uses(mut rig)
+    assert(looks_west(mut rig) == 0usize)
 }
 
 @test

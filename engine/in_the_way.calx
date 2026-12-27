@@ -1,0 +1,210 @@
+/// Puts down the block that 1.8's own game wouldn't, because a stand that holds a picture is in its place.
+///
+/// With the texture pack a newer whole block has its pictures from armor stands (`steps.s777_778.plates`), and each has its feet in the free place beside the block, where the
+/// light is right. That game puts no solid block where a living thing is, also one without a size (`World.checkNoEntityCollision`, 1.8.9 jar). It then says
+/// nothing of the block that was clicked, only that the item was used in the air (`PlayerControllerMP.onPlayerRightClick` and `sendUseItem`). A newer game always says
+/// what was clicked, and leaves the rest to the server.
+///
+/// So when an item is used in the air, and nothing was clicked in that tick, the step looks whether the player's line of sight goes through a place with such feet
+/// (`Laid.in_the_way`). If so, the host is asked what the player aims at (`Output.aims`). When a block put down there would come into one of those places, the server gets the
+/// click, as from a 26.4.1 client. It decides as ever, so nobody builds into a mob, into themselves or where they may not. The player sees the block when the server has
+/// answered, with the sound and the swing of the arm (`own_hands`).
+///
+/// The look is the one the game tells of right behind the click, in the same tick, and the feet are where they were before it: the game aims before it moves.
+///
+/// What is asked and answered is in the server's format.
+module in_the_way
+
+import dig_speed.{Sent}
+import gen.aims.{AIMS, BOXES}
+import std.math.{PI, cos, sin}
+import types.fires.{beside}
+import wire.{Position, Reader, Writer}
+
+/// The channel of the host's answer.
+pub const CHANNEL: str = "refract:aim"
+const MAX_STRING: i32 = 32767
+
+/// What `BOXES` counts in.
+const GRID: f64 = 160.0
+
+/// How far from where the server has the player their game may say they are. Farther off nothing is made of the click: they ride, or were just put elsewhere.
+pub const APART: f64 = 2.0
+
+/// A click that came to nothing on the player's own game: which slot of the hotbar was in the hand, where the feet were, where they looked, and the places in that line a stand keeps free.
+pub struct Aim {
+    pub slot: i32
+    pub feet: (f64, f64, f64)
+    pub yaw: f32
+    pub pitch: f32
+    pub places: List<Position>
+}
+
+/// What a look meets in the place of a block.
+pub enum Met {
+    /// Nothing: it goes on behind.
+    Past
+    /// Something, but where isn't known.
+    Unsure
+    /// So many blocks from the eyes this side, there on it, each from 0 to 1. The last says whether a block put down there takes the place of this one.
+    Side(f64, i32, [f32; 3], bool)
+}
+
+// What `gen.aims` says of the server's block `state`.
+fn says(state: i32) -> i32 {
+    var (low, high) = (0usize, AIMS.len())
+    while high - low > 1usize {
+        let middle = (low + high) / 2usize
+        if i32.wrap(AIMS[middle] >> 16) <= state { low = middle } else { high = middle }
+    }
+    return i32.wrap(AIMS[low] & 0xFFFF)
+}
+
+/// What a look from `eye` along `yaw` and `pitch`, in degrees, meets of the server's block `state` at `at`, as 1.8 shows it.
+pub fn meets(eye: (f64, f64, f64), yaw: f64, pitch: f64, at: Position, state: i32) -> Met {
+    let kind = says(state)
+    if kind == 0 { return Met.Unsure }
+    if kind == 1 { return Met.Past }
+    let box = BOXES[usize.wrap((kind - 2) >> 1)]
+    let (turn, tilt) = (yaw * PI / 180.0, pitch * PI / 180.0)
+    let to = [0.0 - sin(turn) * cos(tilt), 0.0 - sin(tilt), cos(turn) * cos(tilt)]
+    let from = [eye.0 - f64(at.x), eye.1 - f64(at.y), eye.2 - f64(at.z)]
+    var (near, far, axis) = (0.0, 1000.0, 3usize)
+    for i in 0usize..3usize {
+        let (low, high) = (f64(box[i]) / GRID, f64(box[i + 3usize]) / GRID)
+        if to[i].abs() < 0.000001 {
+            if from[i] < low or from[i] > high { return Met.Past }
+            continue
+        }
+        let (a, b) = ((low - from[i]) / to[i], (high - from[i]) / to[i])
+        if a.min(b) > near {
+            near = a.min(b)
+            axis = i
+        }
+        far = far.min(a.max(b))
+    }
+    if near > far { return Met.Past }
+    // The eyes are in it.
+    if axis == 3usize { return Met.Unsure }
+    let side = [4, 0, 2][axis] + (if to[axis] > 0.0 { 0 } else { 1 })
+    var where_on: [f32; 3] = [0.0f32; 3]
+    for i in 0usize..3usize { where_on[i] = f32.nearest((from[i] + to[i] * near).max(0.0).min(1.0)) }
+    return Met.Side(near, side, where_on, (kind & 1) == 1)
+}
+
+/// Where a block goes that is put on side `side` of the one at `at`, which it takes the place of if that `gives` way.
+pub fn goes(at: Position, side: i32, gives: bool) -> Position? {
+    return if gives { some(Position { x: at.x, y: at.y, z: at.z }) } else { beside(at, side) }
+}
+
+/// The host's answer: what was in the hand, and the side of the block at `at` that was meant.
+pub fn message(slot: i32, at: Position, side: i32, where_on: [f32; 3]) -> List<u8> {
+    var w = Writer.new()
+    w.string(String(CHANNEL), MAX_STRING)
+    w.varint(slot)
+    w.i64(at.pack_xzy())
+    w.varint(side)
+    for n in where_on { w.f32(n) }
+    return w.into_bytes()
+}
+
+/// What a (client, server) pair needs: the server's `custom_payload` and the client's `block_place` as the server gets it.
+pub struct InTheWay {
+    payload: i32
+    place: i32
+}
+
+/// The last protocol of a game that is shown whole blocks by stands: 1.8.
+const TO: i32 = 47
+
+/// What a client of protocol `client` needs on a server whose play packets are `clientbound` and `serverbound`. None if nothing of ours is ever in its way.
+pub fn in_the_way(client: i32, clientbound: List<str>, serverbound: List<str>) -> InTheWay? {
+    if client > TO { return none }
+    let payload = clientbound.position(|n| n == "custom_payload") else return none
+    let place = serverbound.position(|n| n == "block_place") else return none
+    return some(InTheWay { payload: i32.wrap(payload), place: i32.wrap(place) })
+}
+
+impl InTheWay {
+    /// Whether the server's packet `id` may be the host's answer.
+    pub fn watches(self, id: i32) -> bool { return id == self.payload }
+
+    /// The click the server gets if its packet `id` is the host's answer, and which slot of the hotbar it was made with.
+    pub fn answered(self, id: i32, body: List<u8>) -> (i32, Sent)? {
+        if id != self.payload { return none }
+        var r = Reader.new(body.copy())
+        // Another's channel, or one that can't be read, isn't for here.
+        let ok(channel) = r.string(MAX_STRING) else return none
+        if channel != CHANNEL { return none }
+        let ok(slot) = r.varint() else return none
+        let ok(at) = r.i64() else return none
+        let ok(side) = r.varint() else return none
+        let ok(where_on) = r.bytes(12) else return none
+        var w = Writer.new()
+        // The main hand, the only one 1.8 has.
+        w.varint(0)
+        w.i64(at)
+        w.varint(side)
+        w.raw(where_on)
+        // The player's head isn't in the block, and it isn't the world's border.
+        w.bool(false)
+        w.bool(false)
+        // The client counts its own clicks, and waits for no answer to this one.
+        w.varint(0)
+        return some((slot, Sent { id: self.place, body: w.into_bytes() }))
+    }
+}
+
+const STONE: i32 = 1
+const WATER: i32 = 89
+const SHORT_GRASS: i32 = 2363
+const FENCE: i32 = 9048
+
+// The side met, or -1 past it and -2 where that isn't known, and how far off.
+fn side_of(met: Met) -> (i32, f64) {
+    return match met {
+        Met.Past => (-1, 0.0),
+        Met.Unsure => (-2, 0.0),
+        Met.Side(far, side, _, _) => (side, far),
+    }
+}
+
+@test
+fn a_look_meets_the_near_side_of_a_block() {
+    let at = Position { x: 0, y: 64, z: 3 }
+    let eye = (0.5, 64.5, 0.5)
+    // South, and from every other side of it.
+    assert(side_of(meets(eye, 0.0, 0.0, at, STONE)) == (2, 2.5))
+    assert(side_of(meets((0.5, 64.5, 6.0), 180.0, 0.0, at, STONE)) == (3, 2.0))
+    assert(side_of(meets((-2.0, 64.5, 3.5), -90.0, 0.0, at, STONE)) == (4, 2.0))
+    assert(side_of(meets((3.0, 64.5, 3.5), 90.0, 0.0, at, STONE)) == (5, 2.0))
+    assert(side_of(meets((0.5, 62.0, 3.5), 0.0, -90.0, at, STONE)) == (0, 2.0))
+    assert(side_of(meets((0.5, 67.0, 3.5), 0.0, 90.0, at, STONE)) == (1, 2.0))
+    // Beside it, behind the player, and from inside.
+    assert(side_of(meets((1.5, 64.5, 0.5), 0.0, 0.0, at, STONE)).0 == -1 and side_of(meets(eye, 180.0, 0.0, at, STONE)).0 == -1)
+    assert(side_of(meets((0.5, 64.5, 3.5), 0.0, 0.0, at, STONE)).0 == -2)
+    // Water is looked through, and nobody knows where a fence is met.
+    assert(side_of(meets(eye, 0.0, 0.0, at, WATER)).0 == -1 and side_of(meets(eye, 0.0, 0.0, at, FENCE)).0 == -2)
+    let Met.Side(_, _, place, gives) = meets((0.25, 64.75, 0.5), 0.0, 0.0, at, STONE) else panic("nothing is there")
+    assert(place == [0.25f32, 0.75f32, 0.0f32] and not gives)
+    // Grass gives way, and the look goes over its top.
+    let Met.Side(_, _, _, away) = meets(eye, 0.0, 0.0, at, SHORT_GRASS) else panic("no grass is there")
+    assert(away and side_of(meets((0.5, 64.9, 0.5), 0.0, 0.0, at, SHORT_GRASS)).0 == -1)
+    assert(goes(at, 2, false) == some(Position { x: 0, y: 64, z: 2 }) and goes(at, 2, true) == some(Position { x: 0, y: 64, z: 3 }))
+}
+
+@test
+fn the_hosts_answer_is_a_click_for_the_server() ! Error {
+    let names: List<str> = ["chat", "custom_payload"]
+    let up: List<str> = ["use_item", "block_place"]
+    assert(in_the_way(107, names, up) == none)
+    let watch = in_the_way(47, names, up)!
+    let at = Position { x: -6, y: -59, z: 4 }
+    let body = message(3, at, 2, [0.5f32, 0.25f32, 0.0f32])
+    assert(watch.answered(0, body) == none and watch.answered(1, [1, 65]) == none)
+    let (slot, sent) = watch.answered(1, body)!
+    assert(slot == 3 and sent.id == 1)
+    var r = Reader.new(sent.body.copy())
+    assert(try r.varint() == 0 and Position.unpack_xzy(try r.i64()) == at and try r.varint() == 2)
+    assert(try r.f32() == 0.5f32 and try r.f32() == 0.25f32 and try r.f32() == 0.0f32 and not (try r.bool()) and not (try r.bool()) and try r.varint() == 0 and r.left() == 0usize)
+}

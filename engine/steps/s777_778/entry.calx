@@ -21,7 +21,7 @@ import steps.s777_778.commands.{Commands}
 import steps.s777_778.login.{LoginFinished, ProxyLogin}
 import steps.s777_778.packs.{Answer, Click, Offer, OtherPack, PackGone, Told}
 import steps.s777_778.registries.{RegistryData, UpdateTags}
-import steps.s777_778.serverbound.{Arrived, ContainerClick, ContainerClose, Move, Payload, PlayerAction, SetCarriedItem, SetCreativeModeSlot, Stay, Steer, TickEnd, Touch, UseItemOn}
+import steps.s777_778.serverbound.{Arrived, ContainerClick, ContainerClose, Move, Payload, PlayerAction, SetCarriedItem, SetCreativeModeSlot, Stay, Steer, TickEnd, Touch, UseItem, UseItemOn}
 import steps.s777_778.store.{Store, new_store, serve}
 import types.text.{NEW_FORM_FROM}
 import types.text_packets.{OneText, ShowDialog, texts}
@@ -134,6 +134,7 @@ pub fn step() -> Step {
     // Serverbound play.
     t.rewrite<PlayerAction>(down, play, sb, "block_dig")
     t.rewrite<UseItemOn>(down, play, sb, "block_place")
+    t.custom<UseItem>(down, play, sb, "use_item")
     t.rewrite<SetCreativeModeSlot>(down, play, sb, "set_creative_slot")
     t.rewrite<ContainerClick>(down, play, sb, "window_click")
     t.custom<SetCarriedItem>(down, play, sb, "held_item_slot")

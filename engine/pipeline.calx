@@ -76,14 +76,15 @@ import halves.{Halves, Placing, Tried, halves}
 import refused.{Clicked, Refusals, refusals}
 import hold.{ANSWER_TICKS, Held, Kept}
 import kept_packs.{ANSWER, OFFERS, PackPackets, Packs, pack_packets}
+import in_the_way.{Aim, InTheWay, in_the_way}
 import later.{FORGET, Late, Later, WORK}
 import likeness.{Likeness, Likenesses, clicked, likenesses, stands_message}
 import mob_clicks.{FOLLOWED, Hands, MobClicks, mob_clicks}
 import mappings.mobs.{MOBS}
 import moods.{Moods, moods}
 import mounts.{Mounts, Ride, mounts}
-import own_hands.{Doings, HANDED, OwnHands, own_hands}
-import picks.{PICKED, Picker, Picks, Told, picks}
+import own_hands.{Doings, HANDED, OwnHands, own_hands, put_for}
+import picks.{PICKED, Picker, Picks, Told, is_block, picks}
 import played.{Horns, Lately, PLAYED, Played, played}
 import pours.{Look, Poured, Pours, pours}
 import session.{Call, Effect, Instance, Io, Seen, Session}
@@ -278,6 +279,8 @@ struct Routes {
     halves: Halves?
     // The plants under water a client sees and can't aim at, or none.
     water_plants: WaterPlants?
+    // The blocks 1.8 doesn't put down, as a stand of ours is there, or none.
+    in_the_way: InTheWay?
     // What the player clicked with a stack in the hand, for a server that does nothing with it.
     refusals: Refusals?
     // What a client without a spyglass needs to look through one.
@@ -772,6 +775,7 @@ impl Atlas {
                 if let at = nodes[0].value.names[back].position(|n| n == watched) { fast[back][at] = -1 }
             }
         }
+        let aimed = in_the_way(client, nodes[top].value.names[play], nodes[top].value.names[back])
         let denied = refusals(client, server, nodes[top].value.names[play], nodes[top].value.names[back], nodes[0].value.names[back])
         if let d = denied {
             for id in d.watched() { fast[play][usize.wrap(id)] = -1 }
@@ -872,6 +876,7 @@ impl Atlas {
             if let m = moody { if id == m.event { who |= FOR_MOODS } }
             if let p = picked { if p.watches(id) { who |= FOR_WATCHED } }
             if let p = poured { if p.watches(id) { who |= FOR_WATCHED } }
+            if let a = aimed { if a.watches(id) { who |= FOR_WATCHED } }
             if let d = denied { if d.watched().contains(id) { who |= FOR_WATCHED } }
             if let h = halved { if h.watches(id) { who |= FOR_WATCHED } }
             if let d = digs { if d.watches(id) { who |= FOR_WATCHED } }
@@ -894,6 +899,7 @@ impl Atlas {
             pours: poured,
             halves: halved,
             water_plants: sunk,
+            in_the_way: aimed,
             refusals: denied,
             spyglass: looked,
             riptide: carried,
@@ -1046,6 +1052,10 @@ pub struct Output {
     /// server's, with the place (as in `block_change`) of the first plant in the player's line of sight, if `water_plants.meets` one before the block they hit.
     /// A host without a world leaves them.
     pub plants: List<Click>
+    /// Clicks that the player's own game made nothing of, as a stand of ours was in the way (`in_the_way`): find the first block that a look from the player's eyes above
+    /// `feet` meets (`in_the_way.meets`), within their reach. If a block put on that side goes to one of `places`, send the client `in_the_way.message` of it, as a packet of
+    /// the server's. A host without a world leaves them.
+    pub aims: List<Aim>
     /// What the player placed and began to dig that the server is through with (`halves`): where it refused, send the client the blocks around,
     /// as for `halves`. It has refused what was placed if the block on the side clicked doesn't give that item. A dig counts in creative
     /// alone, where the first hit breaks the block: it is refused if the block is still there, and then the client is sent that one as well.
@@ -1088,7 +1098,7 @@ impl Output {
     pub fn new() -> Output {
         return Output {
             bytes: [], to_client: [], to_server: [], close: none, asks: [], recall: false, remember: none, around: [],
-            digs: [], picks: [], looks: [], halves: [], plants: [], tried: [], packs: [], awaits: false, sheets: false, wakes: false, wakes_each: false, resend: false, chunks: [], lights: [], chat_refused: false, steers: none,
+            digs: [], picks: [], looks: [], halves: [], plants: [], aims: [], tried: [], packs: [], awaits: false, sheets: false, wakes: false, wakes_each: false, resend: false, chunks: [], lights: [], chat_refused: false, steers: none,
             problems: [],
         }
     }
@@ -1108,6 +1118,7 @@ impl Output {
         self.looks.clear()
         self.halves.clear()
         self.plants.clear()
+        self.aims.clear()
         self.tried.clear()
         self.packs.clear()
         self.awaits = false
@@ -2354,6 +2365,15 @@ impl Translator {
                 return
             }
         }
+        if let watch = routes.value.in_the_way {
+            if let (slot, click) = watch.answered(id, body) {
+                // Something else is in the hand by now.
+                if slot != self.hands.hand() { return }
+                if routes.value.own_hands != none { put_for(mut self.doings, self.hands, click) }
+                out.push(Bound.Serverbound, click.id, click.body)
+                return
+            }
+        }
         if let watch = routes.value.pours {
             if watch.watches(id) {
                 let answer = watch.answered(mut self.poured, self.hands, body)
@@ -3173,6 +3193,11 @@ impl Translator {
                 Effect.HoldOn(ticks) => if let h = mut self.held { h.wait(ticks) },
                 Effect.Remember(what) => out.remember = some(what.copy()),
                 Effect.AskAround(place) => out.around.push(place),
+                Effect.AskAim(aim) => {
+                    // Any other item tells what it was used on, also there.
+                    let slot = self.hands.hand()
+                    if let held = self.hands.stack(slot) { if is_block(held.item) { out.aims.push(Aim { slot, feet: aim.feet, yaw: aim.yaw, pitch: aim.pitch, places: aim.places.copy() }) } }
+                },
                 Effect.AskPack(url) => out.packs.push(url.copy()),
                 Effect.Joined(made) => {
                     var settings = self.session.settings.value.copy()

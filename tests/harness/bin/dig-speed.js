@@ -24,14 +24,17 @@ const usage = `usage: node bin/dig-speed.js (--task <name> | --slot <n>) [--clie
   [--latency <ms round trip>] [--plugin <file>] [--calcite <exe>] [--log-dir <dir>]`
 
 // What is dug, with what, and how many ticks the server needs. The creaking heart is a log to clients
-// before 1.21.4 and the chest an oak one before 1.21.9. Without wax it would turn green now and then.
+// before 1.21.4 and the chest an oak one before 1.21.9. Without wax it would turn green now and then. A copper pickaxe gets
+// nothing out of gold ore, and is an iron one, which does, to clients before 1.21.9.
 const DIGS = [
   { block: 'waxed_copper_chest', item: 'iron_pickaxe', server: 15 },
   { block: 'creaking_heart', item: 'diamond_axe', server: 38 },
-  { block: 'stone', item: 'iron_pickaxe', server: 8 }
+  { block: 'stone', item: 'iron_pickaxe', server: 8 },
+  { block: 'gold_ore', item: 'copper_pickaxe', server: 60, tooHard: true }
 ]
+const COPPER_FROM = 773
 const TOOLS = { pickaxe: 1, axe: 2, shovel: 3, hoe: 4 }
-const SPEEDS = { iron: 6, diamond: 8 }
+const SPEEDS = { copper: 5, iron: 6, diamond: 8 }
 const FATIGUE = [1, 0.3, 0.09, 0.0027, 0.00081]
 
 /** Each version's profile of every block state, from `gen.digging`. */
@@ -178,13 +181,14 @@ async function join (protocol, name, port, versions) {
   await bot.waitForChunksToLoad()
   p.sees = () => states[bot.blockAt(new Vec3(p.at[0], p.at[1] + lift, p.at[2]))?.stateId]
   let sequence = 0
-  p.dig = async ({ item }) => {
+  p.dig = async ({ item, tooHard }) => {
     if (p.ended) throw new Error(`${protocol} is gone: ${p.ended}`)
-    const [kind, tool] = item.split('_')
+    const [real, tool] = item.split('_')
+    const kind = real === 'copper' && protocol < COPPER_FROM ? 'iron' : real
     const { hardness, tools } = p.sees() ?? {}
     if (!hardness) throw new Error(`${protocol} was not shown the block`)
     const right = (tools >> TOOLS[tool] & 1) === 1
-    const own = (right ? SPEEDS[kind] : 1) / hardness / (right || !(tools & 1) ? 30 : 100)
+    const own = (right ? SPEEDS[kind] : 1) / hardness / ((right && !(tooHard && kind === real)) || !(tools & 1) ? 30 : 100)
     const act = status => bot._client.write('block_dig', { status, location: { x: p.at[0], y: p.at[1] + lift, z: p.at[2] }, face: 1, sequence: ++sequence })
     bot.setQuickBarSlot(0)
     p.packets = 0
