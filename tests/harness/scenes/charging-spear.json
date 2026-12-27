@@ -36,6 +36,8 @@
     {"wait": 700},
     {"right": 1200, "shot": "the player's own body charging"},
     {"key": "F5"},
+    {"wait": 700},
+    {"right": 1200, "shot": "the player's own body charging from the front"},
     {"key": "F5"},
     {"right": 1200, "shot": "the player's own hand charging"},
     {"wait": 1000},
