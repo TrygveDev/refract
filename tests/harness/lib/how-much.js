@@ -9,6 +9,7 @@ import { RELEASES, PROTOCOLS } from './versions.js'
 import { blocks, items, states } from '../../../tools/textures/data.js'
 import { above, below } from '../../../tools/textures/mappings.js'
 import { FLAT, toldOf } from '../../../tools/textures/old.js'
+import { byItem } from './entity-looks.js'
 
 const read = name => fs.readFileSync(path.join(repoRoot(), name), 'utf8')
 const releases = [...RELEASES.values()].flat()
@@ -124,7 +125,7 @@ export function howMuch (acts) {
     const row = {
       blocks: { count: blocks.size - lacks + right, of: blocks.size },
       items: { count: kinds - lacked + (pack?.items ?? 0), of: kinds },
-      mobs: { count: (own ? sums.mobs : itself.get(id)) + (pack?.mobs?.length ?? 0), of: sums.mobs },
+      mobs: { count: (own ? sums.mobs : itself.get(id)) + (pack ? (pack.mobs?.length ?? 0) + byItem(id).length : 0), of: sums.mobs },
       sounds: own ? { count: sums.sounds, of: sums.sounds } : { count: recordings.get(id) + (pack ? brought.get(id) : 0), of: sums.sounds },
       use: {
         blocks: { count: blocks.size - (own ? 0 : acts.get(id).size), of: blocks.size },
