@@ -137,7 +137,8 @@ impl Handler<Store> for SpawnEntity {
         ctx.store.entities.insert(id, kind)
         let mapped = try ctx.store.down.ids.entity(kind)
         w.varint(if kind == COPPER_GOLEM { golems.shown_as(ctx.words.client, mapped) } else if kind == MANNEQUIN { figures.shown_as() } else { mapped })
-        try ctx.r.copy_to(mut w, 24usize)
+        let at = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
+        for n in [at.0, at.1, at.2] { w.f64(n) }
         var moving = Writer.new()
         try velocity(mut ctx.r, mut moving)
         // Pitch, yaw, head yaw.
@@ -146,7 +147,7 @@ impl Handler<Store> for SpawnEntity {
         w.varint(if kind == FALLING_BLOCK { try ctx.store.down.ids.state(data) } else { data })
         w.raw(moving.into_bytes())
         if kind == MANNEQUIN {
-            figures.come(mut ctx, id, uuid, w.into_bytes())
+            figures.come(mut ctx, id, uuid, at, w.into_bytes())
             return
         }
         ctx.to_client("spawn_entity", w)
@@ -211,6 +212,22 @@ impl Handler<Store> for RemoveEntities {
         ctx.pass()
         figures.leave(mut ctx, mannequins)
     }
+}
+
+/// `set_passengers`: a mannequin has the line below its name on it (`figures`).
+pub struct Passengers {}
+
+impl Handler<Store> for Passengers {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let vehicle = try ctx.r.varint()
+        var riders = List<i32>()
+        for _ in 0usize..(try ctx.r.count(MAX_LIST)) { riders.push(try ctx.r.varint()) }
+        if not figures.board(mut ctx, vehicle, riders) { ctx.pass() }
+    }
+}
+
+impl Quick<Store> for Passengers {
+    fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error { return if store.figures.known.contains(try r.varint()) { Seen.Full } else { Seen.Same } }
 }
 
 // A shoulder entry: 1.21.10 sends the parrot's variant (an optional unsigned int, 0 for none,
