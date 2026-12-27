@@ -32,8 +32,8 @@ import wakes
 
 const CURRENT: Connection = Connection { raw: 0x0900000000000000 }
 
-/// The plugin API Refract can't do without, 1.21, as plugin.toml asks for it. The pinned SDK (plugin/get-sdk.sh) is of a newer one.
-const NEEDS_MINOR: u32 = 21
+/// The plugin API Refract can't do without, 1.26, as plugin.toml asks for it. The pinned SDK (plugin/get-sdk.sh) is of a newer one.
+const NEEDS_MINOR: u32 = 26
 /// The first Calcite with that API that isn't a nightly build. Change the two together.
 const NEEDS: str = "1.0.0"
 
