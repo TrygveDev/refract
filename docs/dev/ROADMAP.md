@@ -111,9 +111,6 @@ packets. What is left:
   - While a dig is hurried, the arm of a client before 1.20.5 swings too fast to be seen, from about twice the speed on. *Seen* in
     Mojang's clients.
   - What a tool may harvest is not looked at, only what it digs: a wooden pickaxe on copper is as slow as the stand-in lets it be.
-  - A copper pickaxe is shown as an iron one up to 1.21.8, which is right for all it can harvest (a speed of 6 for 5). On gold, redstone,
-    diamond and emerald ore, where it gets nothing, the client is through four times too soon, and the ore comes back until
-    the server is. From 1.20.5 on the stack could say so itself, in `tool`. *Read in code.*
   - Conduit power doesn't hurry a client before 1.13, which has no such effect. *Read in code.*
 - **The colors of `/fillbiome` come late** up to 1.19.3, with the next time the player gets the chunk: those games know no packet for it, so it is dropped. Up to 1.12.2 a chunk that is only sent once more, such as
   when the pack is taken in the world, doesn't bring them either ([why](../steps/notes/s340_393.md#a-chunk-the-client-has-already)). *Read in code*.

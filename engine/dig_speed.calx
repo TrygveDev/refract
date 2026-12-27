@@ -53,6 +53,11 @@ const ATTRIBUTE_FROM: i32 = 766
 /// (`BlockStatePredictionHandler`).
 const ASKS_FROM: i32 = 759
 
+/// The first protocol (1.21.9) with a copper pickaxe. Older games have an iron one for it, which harvests what copper can't: gold, diamond, redstone and
+/// emerald ore, and the blocks of gold, diamond, emerald and raw gold, by the first and the last of their states in 26.4.1.
+const COPPER_FROM: i32 = 773
+const NOT_WITH_COPPER: [(i32, i32); 7] = [(132, 133), (3830, 3830), (6863, 6865), (8551, 8554), (11728, 11729), (11882, 11882), (37546, 37546)]
+
 /// The channel of the host's answer.
 pub const CHANNEL: str = "refract:dig"
 
@@ -151,6 +156,8 @@ const MAX_STRING: i32 = 32767
 struct Dug {
     hardness: f64
     tools: u8
+    /// Whether a pickaxe of copper is too weak for it, and the other side takes that for iron.
+    past_copper: bool = false
 }
 
 /// A block of the server's and what the client has for it.
@@ -301,7 +308,7 @@ pub struct Digger {
     /// The server's state of the block being dug, or -1 if the client needs no help with it or the host
     /// hasn't answered yet, and what the player holds.
     state: i32 = -1
-    held: Tool = Tool { bit: 0, speed: 1.0 }
+    held: Tool = Tool { bit: 0, speed: 1.0, copper: false }
     /// How much faster than by itself the client has been told to dig. 0 is no speed at all.
     factor: f64? = none
     /// Whether the block being dug is gone already for the client, or on the server.
@@ -786,7 +793,14 @@ impl DigSpeeds {
     // How hard the server's block `state` is.
     fn dug(self, state: i32) -> Dug? {
         let number = profile_in(self.server, state) else return none
-        return some(profile(number))
+        var dug = profile(number)
+        dug.past_copper = self.past_copper(state)
+        return some(dug)
+    }
+
+    // Whether the server's block `state` takes a copper pickaxe longer than the client thinks.
+    fn past_copper(self, state: i32) -> bool {
+        return self.client < COPPER_FROM and NOT_WITH_COPPER.to_list().any(|r| state >= r.0 and state <= r.1)
     }
 
     // The block at `at` is still there, and `state`.
@@ -904,7 +918,11 @@ impl DigSpeeds {
     fn look_up(self, maps: Mappings, dressed: Dressed, state: i32) -> Pair? {
         let shown = maps.trace(self.chain, Registry.BlockState, sent_for(self.client, dressed, state)) ?? 0
         let (ours, theirs) = numbers(self.server, self.client, state, shown) else return none
-        return if ours == theirs { none } else { some(Pair { server: profile(ours), client: profile(theirs) }) }
+        let past = self.past_copper(state)
+        if ours == theirs and not past { return none }
+        var server = profile(ours)
+        server.past_copper = past
+        return some(Pair { server: server, client: profile(theirs) })
     }
 
     // The dig is over. The client keeps the speed for a block it had broken at one click and hits again, or digs something behind.
@@ -1235,6 +1253,7 @@ fn varint(at: mut usize) -> usize {
 struct Tool {
     bit: u8
     speed: f64
+    copper: bool
 }
 
 // `ToolMaterial`'s speeds. A tool the client only has a stand-in for is a little faster or slower there,
@@ -1243,7 +1262,7 @@ fn tool(item: String) -> Tool {
     let name = item.trim_prefix("minecraft:")
     let bit = if name.ends_with("_pickaxe") { 2u8 } else if name.ends_with("_axe") { 4u8 } else if name.ends_with("_shovel") { 8u8 } else if name.ends_with("_hoe") { 16u8 } else { 0u8 }
     let speed = if name.starts_with("wooden_") { 2.0 } else if name.starts_with("stone_") { 4.0 } else if name.starts_with("copper_") { 5.0 } else if name.starts_with("iron_") { 6.0 } else if name.starts_with("diamond_") { 8.0 } else if name.starts_with("netherite_") { 9.0 } else if name.starts_with("golden_") { 12.0 } else { 1.0 }
-    return Tool { bit: bit, speed: speed }
+    return Tool { bit: bit, speed: speed, copper: name.starts_with("copper_") }
 }
 
 impl Dug {
@@ -1255,7 +1274,8 @@ impl Dug {
         }
         let right = with.bit & self.tools != 0
         let speed = if right { with.speed + efficiency } else { 1.0 }
-        let share = if right or self.tools & 1 == 0 { 30.0 } else { 100.0 }
+        let harvests = right and not (with.copper and self.past_copper)
+        let share = if harvests or self.tools & 1 == 0 { 30.0 } else { 100.0 }
         return speed / share / self.hardness.max(0.0001)
     }
 }
@@ -1400,7 +1420,7 @@ fn looks_up_what_the_table_says(client: i32) {
             let theirs = all[usize.wrap(state)]
             let got = d.look_up(maps, dressed, state)
             if ours == theirs {
-                assert(got == none, "{client} state {state}")
+                assert(got == none or d.past_copper(state), "{client} state {state}")
             } else {
                 let pair = got ?? panic("{client} state {state} is alike")
                 let (a, b) = (profile(ours), profile(theirs))
