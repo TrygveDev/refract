@@ -112,8 +112,8 @@ packets. What is left:
     Mojang's clients.
   - What a tool may harvest is not looked at, only what it digs: a wooden pickaxe on copper is as slow as the stand-in lets it be.
   - Conduit power doesn't hurry a client before 1.13, which has no such effect. *Read in code.*
-- **The colors of `/fillbiome` come late** up to 1.19.3, with the next time the player gets the chunk: those games know no packet for it, so it is dropped. Up to 1.12.2 a chunk that is only sent once more, such as
-  when the pack is taken in the world, doesn't bring them either ([why](../steps/notes/s340_393.md#a-chunk-the-client-has-already)). *Read in code*.
+- **The colors of `/fillbiome` come late** up to 1.12.2, with the next time the player comes near: those games would lose the mobs in a chunk that comes with them
+  ([why](../steps/notes/s340_393.md#a-chunk-the-client-has-already)). *Read in code*.
 - **The light of a stand-in, once a block is put down.** A chunk comes with the server's light, so what stands there when a player comes is lit right. After
   a change the game works the light out by itself, from the block it is shown, until the chunk is sent again: a lightning rod shines up to 1.16.5, since an
   end rod does, a magma block on 1.9 is as bright as the lamp it goes as, and glow berries and a charged respawn anchor give none. With the pack lava in a cauldron gives none either. Up to 1.12.2 the light of a light block goes too, since that is air there: within a minute around
