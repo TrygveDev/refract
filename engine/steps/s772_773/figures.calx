@@ -79,6 +79,8 @@ const UNBROKEN: i32 = 10000
 /// side is half a block above the figure, a line is 9 * 1.15 dots high, a dot 0.025 blocks, and a display's text 10 dots.
 const ABOVE: f32 = -0.00875f32
 const BEFORE: f32 = 0.3f32
+/// How much lower a player who crouches is drawn, name and all (`PlayerRenderer.getRenderOffset`, 1.20.1 and 1.21.8 jars).
+const LOWER: f32 = 0.125f32
 
 /// `Pose.CROUCHING` and `Pose.FALL_FLYING`, and the bits of the flags for them (`Entity.FLAG_CROUCHING` and `FLAG_FALL_FLYING`), 26.4.1 jar.
 const CROUCHING: i32 = 5
@@ -219,7 +221,7 @@ fn height(pose: i32) -> f32 { return match pose { CROUCHING => 1.5f32, 1 | 3 | 4
 // None if the line is as it should be. `next` is the ID of a new display.
 fn change(figure: mut Figure, client: i32, next: i32) -> Line? {
     let wanted: List<u8> = if figure.shows and not figure.ridden and figure.flags & UNSEEN == 0 { figure.line.copy() } else { [] }
-    let lift = if client < ON_TOP { ABOVE + height(figure.pose) / 4.0f32 } else { ABOVE }
+    let lift = ABOVE + (if client < ON_TOP { height(figure.pose) / 4.0f32 } else { 0.0f32 }) - (if figure.pose == CROUCHING { LOWER } else { 0.0f32 })
     if wanted == figure.lined and (wanted.is_empty() or lift == figure.lift) { return none }
     let new = figure.lined.is_empty()
     if new { figure.display = next }
