@@ -71,6 +71,7 @@ its size below goes on deciding what a click or a blow hits. [MOB_LOOKS](dev/MOB
 | Happy Ghast | 1.19.4 to 1.21.5 |
 | Hoglin | 1.9 to 1.15.2 |
 | Husk | 1.9 to 1.9.4 |
+| Ice Ball | 1.14 to 26.3 |
 | Illusioner | 1.9 to 1.11.2 |
 | Llama | 1.9 to 1.10.2 |
 | Nautilus | 1.9 to 1.21.10 |

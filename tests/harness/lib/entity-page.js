@@ -5,7 +5,7 @@ import path from 'node:path'
 import { repoRoot } from './paths.js'
 import { PROTOCOLS, RELEASES } from './versions.js'
 import { FITS, fits, NEWEST } from './entity-table.js'
-import { BESIDE, SEEN } from './entity-looks.js'
+import { BESIDE, byItem, SEEN } from './entity-looks.js'
 import { enumNames } from './semantics.js'
 
 export const PAGE = path.join(repoRoot(), 'docs', 'ENTITIES.md')
@@ -129,7 +129,7 @@ ${lines(['Client', 'Itself', 'Stand-in of its size', 'Stand-in of another size',
 A player who has said yes to [the resource pack](../plugin/README.md#newer-textures) sees some mobs their game lacks as they really look, in place of the stand-in. That one is still there, though nobody sees it, so
 its size below goes on deciding what a click or a blow hits. [MOB_LOOKS](dev/MOB_LOOKS.md) says how it works.
 
-${lines(['Entity', 'Shown as itself on'], [...gather(PACKS.flatMap(p => (p.mobs ?? []).flatMap(type => p.protocols.map(id => [type, id]))))].map(([type, ps]) => [called(type), clients(ps)]).sort(([a], [b]) => a.localeCompare(b, 'en')))}
+${lines(['Entity', 'Shown as itself on'], [...gather(PACKS.flatMap(p => p.protocols.flatMap(id => [...p.mobs ?? [], ...byItem(id)].map(type => [type, id]))))].map(([type, ps]) => [called(type), clients(ps)]).sort(([a], [b]) => a.localeCompare(b, 'en')))}
 ${[...gather(PACKS.flatMap(p => (p.young ?? []).flatMap(type => p.protocols.map(id => [type, id]))))].map(([type, ps]) => `\nOf the ${called(type).toLowerCase()} only the young look so, on ${clients(ps)}.`).join('')}
 ${[...gather(PACKS.flatMap(p => (p.kinds ?? []).flatMap(type => p.protocols.map(id => [type, id]))))].map(([type, ps]) => `\nA ${called(type).toLowerCase()} of a cold or a warm place looks so too, on ${clients(ps)}.`).join('')}
 
