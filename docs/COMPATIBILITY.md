@@ -124,7 +124,7 @@ has seen every one of them there. What was played is in the two columns behind t
 | An armor trim newer than the game, such as Bolt, isn't on the armor | 1.19.4 | measured |
 | Copper armor looks like leather armor dyed like copper when worn | 1.8 to 1.19.4 | measured |
 | The player's own copper boots look like iron boots | 1.17 to 1.19.4 | measured |
-| The line below a mannequin's name doesn't show | 1.8 to 1.19.3 | read in code |
+| The line below a mannequin's name doesn't show | 1.8 to 1.19.3 | its own game |
 | With the pack, a newer mob that looks like the real one has no shadow on the ground, and a happy ghast still looks like an older mob | 1.9 to 1.19.3 | its own game |
 | Without the pack a shelf looks like an open trapdoor of its wood | 1.8 to 1.19.3 | measured |
 | What is on a shelf hovers before it and turns, as something dropped does | 1.8 to 1.19.3 | measured |
