@@ -155,8 +155,7 @@ packets. What is left:
   ([how](TESTING.md#placing-and-using-every-block)). *Verified end to end* with bots; on 1.12.2 and 1.16.5 also with 100 ms of
   latency, but for the clicks with something in the hand.
 - **What lies on a shelf turns** up to 1.19.3, because it is shown as something dropped. The hand of an armor stand nobody sees would hold it still, but each kind of
-  item sits differently in it, so it needs a table for each. Start: `tools/blocks/shelved.mjs`, which has one for item displays. The pattern of a banner and the trim of armor are left out on
-  every version (`docs/steps/notes/s777_778.md`, "What lies on a shelf").
+  item sits differently in it, so it needs a table for each. Start: `tools/blocks/shelved.mjs`, which has one for item displays.
 - **The back of a sign** is blank up to 1.19.4, whose signs have one side. A sign that hangs or stands could be shown turned round, with the other text, to a player
   who is behind it. Nobody has tried it. *Read in code.* Start: `block_entity_nbt` in `engine/steps/s762_763/clientbound.calx`.
 - A hole dug from more than 5.5 blocks away stays open on the client up to 1.18.2, because the plugin tells of no block that far away: it
