@@ -1,0 +1,94 @@
+/// `player_info` for the list of players on 1.12.2 and older (`roster`).
+module steps.s340_393.players
+
+import std.json.{Json}
+import step.{Ctx, Handler}
+import steps.s340_393.sidebar.{FIGURES}
+import steps.s340_393.store.{Store}
+import wire.{Writer}
+
+const MAX_PLAYERS: usize = 1048576
+const MAX_JSON: i32 = 262144
+/// The longest name an account can have, and the longest value and signature of a skin.
+const NAME: i32 = 16
+const SKIN: i32 = 32767
+
+/// What a `player_info` does.
+const ADD: i32 = 0
+const MODE: i32 = 1
+const PING: i32 = 2
+const CALL: i32 = 3
+const REMOVE: i32 = 4
+
+/// `player_info`, the same on both sides.
+pub struct PlayerInfo {}
+
+impl Handler<Store> for PlayerInfo {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let action = try ctx.r.varint()
+        var names = List<String>()
+        if action != MODE and action != PING {
+            for _ in 0usize..(try ctx.r.count(MAX_PLAYERS)) {
+                let id = try ctx.r.uuid()
+                if action == REMOVE {
+                    ctx.store.roster.remove(id)
+                    continue
+                }
+                var name = String()
+                if action == ADD {
+                    name = try ctx.r.string(NAME)
+                    for _ in 0usize..(try ctx.r.count(MAX_PLAYERS)) {
+                        _ = try ctx.r.string(SKIN)
+                        _ = try ctx.r.string(SKIN)
+                        if try ctx.r.bool() { _ = try ctx.r.string(SKIN) }
+                    }
+                    _ = try ctx.r.varint()
+                    _ = try ctx.r.varint()
+                }
+                let named = try ctx.r.bool()
+                if named { _ = try ctx.r.string(MAX_JSON) }
+                if action == ADD {
+                    ctx.store.roster.add(id, name.copy(), named)
+                    names.push(name)
+                } else if let its = ctx.store.roster.name(id, named) { names.push(its) }
+            }
+        }
+        ctx.pass()
+        call(mut ctx, names)
+    }
+}
+
+/// Calls the players `names` in the list what they are called with their team, where the client doesn't yet.
+pub fn call(ctx: mut Ctx<Store>, names: List<String>) {
+    var w = Writer.new()
+    var n = 0usize
+    for name in names {
+        if not ctx.store.roster.all.contains(name) { continue }
+        let called = in_team(ctx.store, name)
+        var its = ctx.store.roster.all.remove(name) else continue
+        for one in mut its {
+            if one.named or one.called == called { continue }
+            w.uuid(one.id)
+            w.bool(called != "")
+            if called != "" { w.string("{Json.Str(called.copy())}", MAX_JSON) }
+            one.called = called.copy()
+            n += 1usize
+        }
+        ctx.store.roster.all.insert(name.copy(), its)
+    }
+    if n == 0usize { return }
+    var all = Writer.new()
+    all.varint(CALL)
+    all.count(n)
+    all.raw(w.into_bytes())
+    ctx.to_client("player_info", all)
+}
+
+// What a player is called whose team has a text that the client doesn't get all of. Nothing for all others.
+fn in_team(store: Store, name: String) -> String {
+    let team = store.board.team(name)
+    if team == "" or team.starts_with(FIGURES) { return String() }
+    let it = store.board.teams.find(team) else return String()
+    let (before, behind) = it.around else return String()
+    return "{before}{name}{behind}"
+}

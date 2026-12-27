@@ -1,0 +1,25 @@
+{
+  "commands": [
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "time set 6000",
+    "kill @e[type=!player]",
+    "team add vip",
+    "team modify vip prefix [{text:\"✦ \",color:\"#ffaa00\"},{text:\"Grandmaster \",color:\"#ff66cc\"}]",
+    "team modify vip suffix [{text:\" [The Long Named Guild]\",color:\"#66ccff\"}]",
+    "team modify vip color gold",
+    "team add red",
+    "team modify red prefix \"[Red] \"",
+    "team modify red color red"
+  ],
+  "steps": [
+    {"stand":[0.5,0,0.5],"look":[0.5,1.6,4.5]},
+    {"other": {"stand": [0.5, 0, 4.5], "look": [0.5, 1.6, 0.5], "item": "mace"}}, {"wait": 1500},
+    {"press": "Tab"}, {"wait": 700}, {"shot": "no teams"},
+    {"command": "team join vip Other"}, {"command": "team join red {player}"}, {"wait": 700}, {"shot": "a guild with a long name and a short team"},
+    {"command": "team modify vip suffix \" [Guild]\""}, {"command": "team modify vip prefix \"Master \""}, {"wait": 700}, {"shot": "the guild has a short name"},
+    {"command": "team modify vip suffix \" [The Long Named Guild]\""}, {"command": "team join vip {player}"}, {"wait": 700}, {"shot": "both in a guild with a long name"},
+    {"command": "team remove vip"}, {"wait": 700}, {"shot": "no guild any more"},
+    {"release": "Tab"}
+  ]
+}
