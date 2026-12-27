@@ -69,7 +69,7 @@ function darker (protocols) {
         // A client that is shown something as bright as before doesn't look at the light again, so it is off by what it was before.
         const most = new Map()
         for (const { ours, shown } of all) most.set(theirs[shown] ?? 0, Math.max(ours, most.get(theirs[shown] ?? 0) ?? 0))
-        for (const { id, ours, shown } of all) {
+        for (const { id, shown } of all) {
           const light = theirs[shown] ?? 0
           const high = most.get(light)
           if (high - light >= SEEN) out.set(id, { since: out.get(id)?.since ?? protocol, until: protocol, reach: Math.max(high - 1, out.get(id)?.reach ?? 0) })
