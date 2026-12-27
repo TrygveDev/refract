@@ -1,0 +1,182 @@
+/// Lets a player of 1.9 to 1.12.2 pick what grows in the sea: kelp, seagrass and sea pickles.
+///
+/// Before 1.13 a block can't be a plant and water at once, so these go as water, and with the pack they are drawn over it (`textures.looks.Coats`). The crosshair of a
+/// game goes through water. So the player saw kelp, hit it, and dug the ground behind it, or nothing at all.
+///
+/// So when the player begins to dig, or swings at nothing, the host is asked for the first of these plants in their line of sight (`Output.plants`), up to the block they
+/// hit. If there is one, the server gets the start of a dig at it, as from a 26.4.1 client, and as none of them has any hardness it is gone at once. The block behind is dug
+/// all the same, since the player's own game does so. It takes a tick or two longer than on 26.4.1, in which the server's world is asked.
+///
+/// Who doesn't see the plants, without the pack or on 1.8, picks none.
+///
+/// All this is at the server's end of the chain and in the server's format.
+module water_plants
+
+import dig_speed.{Dressed, Sent}
+import mappings.mobs.{NEWEST}
+import std.math.{PI, cos, sin}
+import wire.{Position, Reader, Writer}
+
+/// The versions that are shown the plants and can't aim at them: 1.9 to 1.12.2.
+const FROM: i32 = 107
+const TO: i32 = 340
+
+/// The channel of the host's answer.
+pub const CHANNEL: str = "refract:plant"
+const MAX_STRING: i32 = 32767
+
+/// Of `block_dig`.
+const START: i32 = 0
+/// The side of the plant that is hit. The server doesn't look at it.
+const UP: i32 = 1
+
+/// While a button is held the arm swings in every tick, also in the five between two blocks. A swing so long after the last is a new click.
+const APART: i64 = 6
+
+/// How far a player reaches on those games (`PlayerControllerMP.getBlockReachDistance`, 1.12.2 jar).
+pub const REACH: f64 = 4.5
+pub const CREATIVE_REACH: f64 = 5.0
+
+/// The plants by their block states (26.4): the first, how many there are, and the box a 26.4.1 client aims at, in sixteenths of a block: how far in it begins on every
+/// side, and how high it is. All of a sea pickle's have an even number for two, wet and dry.
+const PLANTS: [(i32, i32, i32, i32); 8] = [
+    (2370, 1, 2, 12), (2371, 2, 2, 16), (19248, 26, 0, 9), (19274, 1, 0, 16),
+    (19453, 2, 6, 6), (19455, 2, 3, 6), (19457, 2, 2, 6), (19459, 2, 2, 7),
+]
+
+/// What a (client, server) pair needs: the client's packets as the server gets them, and the server's.
+pub struct WaterPlants {
+    dig: i32
+    punch: i32
+    attack: i32
+    payload: i32
+}
+
+/// What one connection's player does with the left button.
+pub struct Reaching {
+    /// When they last swung, hit or dug, in ticks.
+    last: i64 = -1000
+}
+
+/// A click that may have been meant for a plant: the block it hit, or none if it hit nothing.
+pub struct Click {
+    pub hit: Position?
+}
+
+fn place(names: List<str>, name: str) -> i32 {
+    return if let at = names.position(|n| n == name) { i32.wrap(at) } else { -1 }
+}
+
+/// What a client of protocol `client` needs on a server of protocol `server`, whose play packets are `clientbound` and `serverbound`. None if it can aim at the
+/// plants itself, or never sees them.
+pub fn water_plants(client: i32, server: i32, clientbound: List<str>, serverbound: List<str>) -> WaterPlants? {
+    if client < FROM or client > TO or server != NEWEST { return none }
+    return some(WaterPlants {
+        dig: place(serverbound, "block_dig"),
+        punch: place(serverbound, "punch"),
+        attack: place(serverbound, "attack"),
+        payload: place(clientbound, "custom_payload"),
+    })
+}
+
+impl WaterPlants {
+    /// Looks at packet `id` on its way to the server at the tick `now`, which `r` is at the start of. Returns the click the host is to look into.
+    pub fn follow(self, p: mut Reaching, dressed: Dressed, id: i32, now: i64, r: mut Reader) -> Click? ! Error {
+        if id != self.dig and id != self.punch and id != self.attack { return none }
+        let before = p.last
+        p.last = now
+        if not dressed.coats or id == self.attack { return none }
+        if id == self.punch { return if now - before > APART { some(Click { hit: none }) } else { none } }
+        if (try r.varint()) != START { return none }
+        return some(Click { hit: some(Position.unpack_xzy(try r.i64())) })
+    }
+
+    /// The start of a dig the server gets for `body`, if the server's packet `id` is the host's answer.
+    pub fn answered(self, id: i32, body: List<u8>) -> Sent? {
+        if id != self.payload { return none }
+        var r = Reader.new(body.copy())
+        // Another's channel, or one that can't be read, isn't for here.
+        let ok(channel) = r.string(MAX_STRING) else return none
+        if channel != CHANNEL { return none }
+        let ok(at) = r.i64() else return none
+        var w = Writer.new()
+        w.varint(START)
+        w.i64(at)
+        w.varint(UP)
+        // The client counts its own actions, and waits for no answer to this one.
+        w.varint(0)
+        return some(Sent { id: self.dig, body: w.into_bytes() })
+    }
+}
+
+/// How far from the eyes at `x`, `y`, `z` a look along `yaw` and `pitch`, in degrees, meets the plant that is the block state `state` (26.4) at `at`. None if that is no
+/// such plant, or the look goes past it.
+pub fn meets(x: f64, y: f64, z: f64, yaw: f64, pitch: f64, at: Position, state: i32) -> f64? {
+    let which = PLANTS.position(|p| state >= p.0 and state < p.0 + p.1) else return none
+    let (_, _, inset, height) = PLANTS[which]
+    let (edge, top) = (f64(inset) / 16.0, f64(height) / 16.0)
+    let (turn, tilt) = (yaw * PI / 180.0, pitch * PI / 180.0)
+    let to = [0.0 - sin(turn) * cos(tilt), 0.0 - sin(tilt), cos(turn) * cos(tilt)]
+    let from = [x - f64(at.x), y - f64(at.y), z - f64(at.z)]
+    let low = [edge, 0.0, edge]
+    let high = [1.0 - edge, top, 1.0 - edge]
+    var (near, far) = (0.0, 1000.0)
+    for i in 0usize..3usize {
+        if to[i].abs() < 0.000001 {
+            if from[i] < low[i] or from[i] > high[i] { return none }
+            continue
+        }
+        let (a, b) = ((low[i] - from[i]) / to[i], (high[i] - from[i]) / to[i])
+        near = near.max(a.min(b))
+        far = far.min(a.max(b))
+    }
+    return if near <= far { some(near) } else { none }
+}
+
+const KELP: i32 = 19248
+const SEAGRASS: i32 = 2370
+const PICKLE: i32 = 19453
+
+fn none_or(far: f64?, want: f64?) -> bool {
+    let a = far else return want == none
+    let b = want else return false
+    return (a - b).abs() < 0.001
+}
+
+@test
+fn a_look_meets_a_plant_where_a_newer_game_aims_at_it() {
+    let at = Position { x: 0, y: 60, z: 3 }
+    // Straight ahead (south) at eyes half a block above the ground, two and a half blocks away.
+    assert(none_or(meets(0.5, 60.5, 0.5, 0.0, 0.0, at, KELP), some(2.5)))
+    assert(none_or(meets(0.5, 60.5, 0.5, 0.0, 0.0, at, SEAGRASS), some(2.625)))
+    // Over the top of kelp, which is nine sixteenths high, and through that of its stem.
+    assert(none_or(meets(0.5, 60.6, 0.5, 0.0, 0.0, at, KELP + 25), none) and none_or(meets(0.5, 60.6, 0.5, 0.0, 0.0, at, KELP + 26), some(2.5)))
+    // Beside one sea pickle, and into it.
+    assert(none_or(meets(0.3, 60.2, 0.5, 0.0, 0.0, at, PICKLE), none) and none_or(meets(0.5, 60.2, 0.5, 0.0, 0.0, at, PICKLE + 1), some(2.875)))
+    // Behind the player, and what is no plant.
+    assert(none_or(meets(0.5, 60.5, 0.5, 180.0, 0.0, at, KELP), none) and none_or(meets(0.5, 60.5, 0.5, 0.0, 0.0, at, 1), none))
+    // From inside, and from above at an angle.
+    assert(none_or(meets(0.5, 60.2, 3.5, 0.0, 0.0, at, KELP), some(0.0)))
+    assert(meets(0.5, 62.0, 1.5, 0.0, 45.0, at, KELP) != none and meets(0.5, 63.2, 1.5, 0.0, 45.0, at, KELP) == none)
+}
+
+/// Whether packet `id` without anything in it is a click to look into.
+fn clicks(p: mut Reaching, dressed: Dressed, id: i32, now: i64) -> bool {
+    var nothing = Reader.new([])
+    let ok(click) = (WaterPlants { dig: 1, punch: 2, attack: 3, payload: 4 }).follow(mut p, dressed, id, now, mut nothing) else return false
+    return click != none
+}
+
+@test
+fn only_a_new_click_at_nothing_is_looked_into() {
+    let seen = Dressed { on: true, coats: true }
+    var p = Reaching {}
+    assert(clicks(mut p, seen, 2, 100))
+    // The arm goes on in every tick of a dig, and rests no longer than five.
+    for now in [101i64, 102, 107, 113] { assert(not clicks(mut p, seen, 2, now), "{now}") }
+    assert(clicks(mut p, seen, 2, 120))
+    // With a hit on a mob.
+    assert(not clicks(mut p, seen, 3, 140) and not clicks(mut p, seen, 2, 140))
+    // Who doesn't see the plants doesn't pick them.
+    assert(not clicks(mut p, Dressed {}, 2, 200))
+}

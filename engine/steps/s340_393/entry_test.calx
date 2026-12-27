@@ -4,7 +4,7 @@ module steps.s340_393.entry_test
 import gen.packets.{packet_names}
 import gen.versions.{protocols}
 import nbt.tag.{Form, read, write}
-import pipeline.{Atlas, Mode, Output, Translator}
+import pipeline.{Atlas, Mode, Output, Routed, Translator}
 import state.{Bound, State}
 import std.nbt.{Tag}
 import step.{Step}
@@ -602,5 +602,185 @@ fn a_chunk_the_client_has_comes_as_a_partial_one() ! Error {
         world.string(String("default"), 16)
         _ = try chunk_for(mut t, client, "respawn", world)
         assert((try chunk_for(mut t, client, "map_chunk", chunk_of(0, 0, some_blocks))) == whole, "{client}")
+    }
+}
+
+// What 1.12.2 gets for a packet of the server's: each packet's name and body.
+fn gets(t: mut Translator, name: str, body: str) -> String { return sent(mut t, name, from_hex(String(body))) }
+
+fn sent(t: mut Translator, name: str, body: List<u8>) -> String {
+    let id = packet_names(393, State.Play, Bound.Clientbound).position(|n| n == name)!
+    var out = Output.new()
+    _ = t.clientbound(i32.wrap(id), body, mut out)
+    assert(out.problems.is_empty(), "{name}: {out.problems.len()} problems")
+    return out.to_client.map(|p| "{packet_names(340, State.Play, Bound.Clientbound)[usize.wrap(p.id)]} {to_hex(out.body(p))}").join(", ")
+}
+
+// And for a mob of the `kind` at 8.5 64 8.5 that looks south.
+fn comes(t: mut Translator, id: i32, kind: i32) -> String {
+    var raw = Writer.new()
+    raw.varint(id)
+    raw.raw([0; 16])
+    raw.varint(kind)
+    for at in [8.5, 64.0, 8.5] { raw.f64(at) }
+    raw.raw([0; 9])
+    raw.u8(255)
+    return sent(mut t, "spawn_entity_living", raw.into_bytes())
+}
+
+const COD: i32 = 8
+
+@test
+fn a_fish_is_its_item_on_a_stand() {
+    var t = session(340)
+    let first = comes(mut t, 5, COD)
+    // Nobody sees the silverfish. A quarter to its left and a bit ahead of it, a block and a half down, is a stand that nobody sees either and that burns, so it
+    // isn't dark. It has no size, and a raw fish in its left hand.
+    let place = "4021800000000000404f3ea8000000004021 5a8000000000".replace(" ", "")
+    let stand = "85808080095e7a0c1b6f2d4e8600000000000000051e{place}000000000000000000000021 0b0010 0e07 43340000 42340000 c2b40000 ff".replace(" ", "")
+    assert(first.starts_with("spawn_entity_living 05") and first.ends_with(", spawn_entity_living {stand}, entity_equipment 858080800901015d01000000, entity_metadata 05000020ff"), first)
+    // Its data leaves it unseen, and it goes a block along x, turns to the west, and does both.
+    assert(gets(mut t, "entity_metadata", "05000001ff") == "entity_metadata 05000021ff")
+    assert(gets(mut t, "rel_entity_move", "0510000000000001") == "rel_entity_move 0510000000000001, entity_move_look 8580808009100000000000000000")
+    let turned = gets(mut t, "entity_look", "05400001")
+    assert(turned == "entity_look 05400001, entity_move_look 8580808009f92c0000012c400000", turned)
+    let both = gets(mut t, "entity_move_look", "05f00000100000000001")
+    assert(both == "entity_move_look 05f00000100000000001, entity_move_look 8580808009f6d40010fed4000000", both)
+    // Far off it is told the place.
+    let far = gets(mut t, "entity_teleport", "05405900000000000040500000000000004021000000000000000001")
+    assert(far.contains(", entity_teleport 85808080094059100000000000"), far)
+    // It is gone with the fish, and a silverfish and a cow have none.
+    assert(gets(mut t, "entity_destroy", "0105") == "entity_destroy 0105, entity_destroy 018580808009")
+    for kind in [10, 61] { assert(not comes(mut t, 5, kind).contains(", "), "{kind}") }
+}
+
+@test
+fn a_fish_is_as_it_was_while_its_item_would_mislead() {
+    var t = session(340)
+    _ = comes(mut t, 6, COD)
+    _ = comes(mut t, 7, 10)
+    // It rides and is ridden, is invisible, and has a name that always shows, which those games don't show of what is invisible.
+    for (packet, off, on) in [("set_passengers", "070106", "0700"), ("set_passengers", "060107", "0600"), ("entity_metadata", "06000020ff", "06000000ff"), ("entity_metadata", "06030701ff", "06030700ff")] {
+        let without = gets(mut t, packet, off)
+        assert(without.contains(", entity_destroy 018680808009, entity_metadata 060000"), without)
+        let with = gets(mut t, packet, on)
+        assert(with.contains(", spawn_entity_living 86808080095e7a") and with.ends_with(", entity_metadata 06000020ff"), with)
+    }
+    // What it rides is gone.
+    _ = gets(mut t, "set_passengers", "070106")
+    let off = gets(mut t, "entity_destroy", "0107")
+    assert(off.contains(", spawn_entity_living 8680808009"), off)
+}
+
+@test
+fn so_many_fish_swim_at_once() {
+    var t = session(340)
+    var stands = 0
+    for id in 200..400 { if comes(mut t, id, COD).contains(", ") { stands += 1 } }
+    assert(stands == 128, "{stands}")
+    // Where one goes the next that comes has room.
+    _ = gets(mut t, "entity_destroy", "01c801")
+    assert(comes(mut t, 200, COD).contains(", "))
+}
+
+// What the client hears after a move of its player, and whether the server hears of the move.
+fn swims(t: mut Translator, client: i32, y: f64) -> List<String> {
+    var w = Writer.new()
+    for part in [8.5, y, 8.5] { w.f64(part) }
+    w.bool(false)
+    var out = Output.new()
+    let id = packet_names(client, State.Play, Bound.Serverbound).position(|n| n == "position")!
+    _ = t.serverbound(i32.wrap(id), w.into_bytes(), mut out)
+    assert(out.problems.is_empty() and out.to_server.len() == 1usize)
+    let names = packet_names(client, State.Play, Bound.Clientbound)
+    return out.to_client.map(|p| "{names[usize.wrap(p.id)]}:{to_hex(out.body(p))}")
+}
+
+// The client's player joins, as entity 77.
+fn joins(t: mut Translator, out: mut Output) {
+    var login = Writer.new()
+    login.i32(77)
+    login.u8(0)
+    login.i32(0)
+    login.u8(0)
+    login.u8(20)
+    login.string("default", 16)
+    login.bool(false)
+    _ = t.clientbound(id_of(393, "login"), login.into_bytes(), mut out)
+}
+
+@test
+fn a_column_of_bubbles_carries_the_player() ! Error {
+    var t = session(340)
+    var out = Output.new()
+    joins(mut t, mut out)
+    assert(swims(mut t, 340, 64.0).is_empty())
+    // Lifted by a chunk's, and by one that comes on top of it.
+    _ = t.clientbound(id_of(393, "map_chunk"), chunk_of(0, 0, [(8, 8, 8577)]).into_bytes(), mut out)
+    _ = t.clientbound(id_of(393, "block_change"), now(8, 8, 8577, y: 65).into_bytes(), mut out)
+    assert(out.problems.is_empty())
+    let first = swims(mut t, 340, 64.0)
+    assert(first.len() == 2usize and first[0].starts_with("entity_velocity:4d0000") and first[1] == "transaction:00830000", "{first}")
+    // The client gives the number back, and the server hears nothing of it, but of another.
+    for (body, heard) in [("00830001", 0usize), ("00000701", 1usize)] {
+        var back = Output.new()
+        let id = packet_names(340, State.Play, Bound.Serverbound).position(|n| n == "transaction")!
+        let passed = if let Routed.Forward(_) = t.serverbound(i32.wrap(id), from_hex(String(body)), mut back) { 1usize } else { back.to_server.len() }
+        assert(passed == heard and back.problems.is_empty(), "{body}")
+    }
+    // Dried up.
+    var dry = Output.new()
+    _ = t.clientbound(id_of(393, "block_change"), now(8, 8, 0, y: 65).into_bytes(), mut dry)
+    _ = t.clientbound(id_of(393, "multi_block_change"), changes([(8, 8, 0)]).into_bytes(), mut dry)
+    assert(dry.problems.is_empty() and swims(mut t, 340, 64.1).is_empty())
+}
+
+@test
+fn who_falls_slowly_has_a_levitation_below_zero() ! Error {
+    var t = session(340)
+    var out = Output.new()
+    joins(mut t, mut out)
+    // Somebody else's.
+    _ = t.clientbound(id_of(393, "entity_effect"), from_hex("051c006406"), mut out)
+    assert(swims(mut t, 340, 80.0).is_empty() and swims(mut t, 340, 79.9).is_empty())
+    _ = t.clientbound(id_of(393, "entity_effect"), from_hex("4d1c006406"), mut out)
+    // Two below zero for a tenth of a block in a tick, and one for the way to it. A game counts from 0, so it is a step lower on the wire. No particles.
+    assert(swims(mut t, 340, 79.8) == ["remove_entity_effect:4d19", "entity_effect:4d19fcb00900"])
+    // As it ends the player falls as ever.
+    _ = t.clientbound(id_of(393, "remove_entity_effect"), from_hex("4d1c"), mut out)
+    assert(swims(mut t, 340, 79.7) == ["remove_entity_effect:4d19"] and out.problems.is_empty())
+}
+
+// 1.13's packet for `count` specks of blue dust.
+fn cloud_of_dust(count: i32) -> List<u8> {
+    var w = Writer.new()
+    w.i32(11)
+    w.bool(true)
+    for part in [8.0f32, 64.0, -3.0, 0.5, 0.0, 0.5, 0.1] { w.f32(part) }
+    w.i32(count)
+    for part in [0.0f32, 0.5, 1.0, 1.0] { w.f32(part) }
+    return w.into_bytes()
+}
+
+@test
+fn a_cloud_of_dust_is_a_cloud() ! Error {
+    var t = session(340)
+    let id = packet_names(393, State.Play, Bound.Clientbound).position(|n| n == "world_particles")!
+    for (count, specks) in [(0, 1usize), (1, 1), (5, 5), (400, 12)] {
+        var out = Output.new()
+        _ = t.clientbound(i32.wrap(id), cloud_of_dust(count), mut out)
+        assert(out.problems.is_empty() and out.to_client.len() == specks, "{count}: {out.to_client.len()}")
+        var places = List<f32>()
+        for p in out.to_client {
+            var r = Reader.new(out.body(p))
+            // Dust that is seen from far, and near the middle.
+            assert((try r.i32()) == 30 and (try r.bool()))
+            let x = try r.f32()
+            assert((x - 8.0).abs() <= 2.0 and (count > 0 or x == 8.0) and (try r.f32()) == 64.0 and ((try r.f32()) + 3.0).abs() <= 2.0, "{x}")
+            assert(not places.contains(x))
+            places.push(x)
+            // The color, which is no red at all here, as one speck of no count.
+            assert((try r.f32()) == 0.0001 and (try r.f32()) == 0.5 and (try r.f32()) == 1.0 and (try r.f32()) == 1.0 and (try r.i32()) == 0 and r.left() == 0usize)
+        }
     }
 }

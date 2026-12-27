@@ -5,7 +5,7 @@ module words.texts
 
 /// Key and text, sorted by key (a test checks it). `%s` is the next argument, `%1$s` a certain
 /// one and `%%` a percent sign, as in the game's own texts.
-pub const TEXTS: [(str, str); 1077] = [
+pub const TEXTS: [(str, str); 1089] = [
     ("advMode.notEnabled.spawner", "Spawner commands are turned off on this server"),
     ("advMode.setCommand.disabled", "Command set, but command blocks are turned off here: %1$s"),
     ("advancements.empty", "There is nothing to show yet"),
@@ -124,6 +124,12 @@ pub const TEXTS: [(str, str); 1077] = [
     ("attribute.modifier.equals.0", "%1$s %2$s"),
     ("attribute.modifier.equals.1", "%1$s%% %2$s"),
     ("attribute.modifier.equals.2", "%1$s%% %2$s"),
+    ("attribute.modifier.plus.0", "+%1$s %2$s"),
+    ("attribute.modifier.plus.1", "+%1$s%% %2$s"),
+    ("attribute.modifier.plus.2", "+%1$s%% %2$s"),
+    ("attribute.modifier.take.0", "-%1$s %2$s"),
+    ("attribute.modifier.take.1", "-%1$s%% %2$s"),
+    ("attribute.modifier.take.2", "-%1$s%% %2$s"),
     ("attribute.name.follow_range", "Mob Follow Range"),
     ("attribute.name.movement_speed", "Speed"),
     ("attribute.name.spawn_reinforcements", "Zombie Reinforcements"),
@@ -158,6 +164,7 @@ pub const TEXTS: [(str, str); 1077] = [
     ("block.minecraft.redstone_block", "Block of Redstone"),
     ("block.minecraft.repeater", "Redstone Repeater"),
     ("block.minecraft.resin_block", "Block of Resin"),
+    ("block.minecraft.set_spawn", "You will come back here from now on"),
     ("block.minecraft.smooth_quartz", "Smooth Quartz Block"),
     ("block.minecraft.spawn.not_valid", "Your bed or respawn anchor is gone, empty or blocked, so you start at the world spawn"),
     ("block.minecraft.spawner", "Monster Spawner"),
@@ -846,8 +853,10 @@ pub const TEXTS: [(str, str); 1077] = [
     ("disconnect.packetError", "Something in the connection couldn't be read"),
     ("disconnect.transfer", "The server is sending you to another one"),
     ("disconnect.unknownHost", "There is no server at this address"),
+    ("effect.duration.infinite", "Infinite"),
     ("effect.minecraft.dolphins_grace", "Dolphin's Grace"),
     ("effect.minecraft.unluck", "Bad Luck"),
+    ("effect.none", "No effect"),
     ("enchantment.minecraft.binding_curse", "Curse of Binding"),
     ("enchantment.minecraft.sweeping", "Sweeping Edge"),
     ("enchantment.minecraft.vanishing_curse", "Curse of Vanishing"),
@@ -1048,9 +1057,12 @@ pub const TEXTS: [(str, str); 1077] = [
     ("particle.notFound", "There is no particle called %1$s"),
     ("permissions.requires.entity", "Only an entity can run this command"),
     ("permissions.requires.player", "Only a player can run this command"),
+    ("potion.potency.1", "II"),
+    ("potion.potency.2", "III"),
     ("potion.potency.3", "IV"),
     ("potion.potency.4", "V"),
     ("potion.potency.5", "VI"),
+    ("potion.whenDrank", "When used:"),
     ("potion.withAmplifier", "%1$s %2$s"),
     ("potion.withDuration", "%1$s (%2$s)"),
     ("sign.back_text", "Text on the back"),

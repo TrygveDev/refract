@@ -64,6 +64,8 @@ export class Mounts {
     this.version = loadVersion(ctx.protocol, ctx.protocol > 775 ? { prefer: 'supplement' } : {})
     this.known = new Map()
     this.riding = null
+    /** Which of its seats the player has, the first being 0. */
+    this.seat = null
     this.corrections = []
     this.stop = listen(this.client, (name, data) => this.read(name, data))
   }
@@ -81,9 +83,9 @@ export class Mounts {
       for (const a of p.properties) if (/movement_?speed$/i.test(String(a.key ?? a.name))) this.entry(p.entityId).speed = total(a)
     }
     const me = this.client.selfId()
-    if (name === 'attach_entity' && p.leash !== true && p.leash !== 1 && p.entityId === me) this.riding = p.vehicleId === -1 ? null : p.vehicleId
+    if (name === 'attach_entity' && p.leash !== true && p.leash !== 1 && p.entityId === me) { this.riding = p.vehicleId === -1 ? null : p.vehicleId; this.seat = 0 }
     if (name === 'set_passengers') {
-      if (p.passengers.includes(me)) this.riding = p.entityId
+      if (p.passengers.includes(me)) { this.riding = p.entityId; this.seat = p.passengers.indexOf(me) }
       else if (this.riding === p.entityId) this.riding = null
     }
     if (name === 'vehicle_move' && this.moving) {

@@ -1,0 +1,20 @@
+{
+  "commands": [
+    "gamerule immediate_respawn true",
+    "gamerule keep_inventory true",
+    "item replace entity {player} hotbar.0 with minecraft:diamond_sword",
+    "spawnpoint {player} 20 -60 0"
+  ],
+  "steps": [
+    {"stand": [0.5, 0, 0.5], "look": [0.5, 1.6, 5.5]}, {"wait": 1000}, {"shot": "alive"},
+    {"command": "damage {player} 1000 minecraft:generic"}, {"wait": 150}, {"shot": "just killed"},
+    {"wait": 1500}, {"shot": "back without a click"},
+    {"expect": "entity @a[name={player},x=20,y=-60,z=0,distance=..12]"},
+    {"hold": "w", "ms": 700}, {"wait": 400}, {"shot": "and walks"},
+    {"command": "damage {player} 1000 minecraft:generic"}, {"wait": 1600}, {"shot": "back a second time"},
+    {"expect": "entity @a[name={player},nbt={Health:20.0f}]"},
+    {"command": "gamerule immediate_respawn false"}, {"wait": 300},
+    {"command": "damage {player} 1000 minecraft:generic"}, {"wait": 1600}, {"shot": "with the rule off the screen waits"},
+    {"expect": "entity @a[name={player},nbt={Health:0.0f}]"}
+  ]
+}

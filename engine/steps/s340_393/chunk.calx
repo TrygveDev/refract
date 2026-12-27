@@ -6,6 +6,7 @@ import mappings.lookup.{IdMap}
 import nbt.tag.{Form, read, skip_without, write}
 import std.nbt.{Tag}
 import step.{Ctx, Handler}
+import steps.s340_393.bubbles.{bubbles}
 import steps.s340_393.chests.{MOST, Shown, chest, chunk_key, place_key}
 import steps.s340_393.items.{patterns, plain}
 import steps.s340_393.store.{Store, new_store}
@@ -64,7 +65,7 @@ pub fn unpack(words: List<i64>, bits: u8) -> List<i32> ! Error {
 }
 
 /// Translate a section without its light. The map records YZX offsets which
-/// need a legacy block entity, and the chests. Numeric-to-numeric steps leave it empty.
+/// need a legacy block entity, the chests and the columns of bubbles. Numeric-to-numeric steps leave it empty.
 pub fn section(ids: Ids, r: mut Reader, w: mut Writer, base: i32, tiles: mut Map<i32, i32>) ! Error {
     let bits = try r.u8()
     let direct = bits > 8
@@ -84,7 +85,7 @@ pub fn section(ids: Ids, r: mut Reader, w: mut Writer, base: i32, tiles: mut Map
         for _ in 0usize..n {
             let id = try r.varint()
             palette.push(id)
-            if flat and (extra(id) or chest(id)) { scan = true }
+            if flat and (extra(id) or chest(id) or bubbles(id)) { scan = true }
             w.varint(try state(ids, id))
         }
     }
@@ -111,7 +112,7 @@ pub fn section(ids: Ids, r: mut Reader, w: mut Writer, base: i32, tiles: mut Map
             if tiles.len() >= 16384usize { fail "too many legacy block entities" }
             tiles.insert(base + i32.wrap(i), id)
         }
-        if flat and chest(id) and tiles.len() < MOST { tiles.insert(base + i32.wrap(i), id) }
+        if flat and (chest(id) or bubbles(id)) and tiles.len() < MOST { tiles.insert(base + i32.wrap(i), id) }
     }
     if direct {
         pack_spanning(mut w, mapped, 13)
@@ -209,7 +210,7 @@ fn keep(store: mut Store, pos: Position, id: i32) {
 
 /// Shared 1.9.4–1.13 chunk body. Sky light follows the current dimension. A full chunk becomes a partial one, with the
 /// same sections and no biomes, if the client `keeps` the one it has. Returns the blocks of a 1.13 chunk whose data is made here, and the
-/// chests, by `place_key`.
+/// chests and columns of bubbles, by `place_key`.
 pub fn chunk(ids: Ids, biomes: IdMap, sky: bool, r: mut Reader, w: mut Writer, keeps: bool = false) -> Map<i32, i32> ! Error {
     let x = try r.i32()
     let z = try r.i32()
@@ -244,7 +245,7 @@ pub fn chunk(ids: Ids, biomes: IdMap, sky: bool, r: mut Reader, w: mut Writer, k
         return tiles
     }
     let all = tiles.copy()
-    for (key, id) in all { if chest(id) { _ = tiles.remove(key) } }
+    for (key, id) in all { if chest(id) or bubbles(id) { _ = tiles.remove(key) } }
     let n = try r.count(65536usize)
     var entities = Writer.new()
     for _ in 0usize..n {
@@ -295,6 +296,7 @@ impl Handler<Store> for Chunk {
         if full { ctx.store.has.insert(key, mask) } else if let sections = had { ctx.store.has.insert(key, sections | mask) }
         var tiles = Map<i32, i32>()
         var chests = Map<i32, i32>()
+        var columns = Map<i32, i32>()
         if not full {
             // What was in a section that comes anew is gone, unless it comes with it.
             for (place, id) in ctx.store.tiles.remove(key) ?? Map<i32, i32>() { if mask & (1 << (place >> 12)) == 0 { tiles.insert(place, id) } }
@@ -302,9 +304,11 @@ impl Handler<Store> for Chunk {
         for (place, id) in try chunk(ctx.store.down, ctx.store.biomes, ctx.store.skylight, mut ctx.r, mut ctx.w, keeps: keeps) {
             if kept(id) { tiles.insert(place, id) }
             if chest(id) { chests.insert(place, id) }
+            if bubbles(id) { columns.insert(place, id) }
         }
         _ = ctx.store.tiles.remove(key)
         if not tiles.is_empty() { ctx.store.tiles.insert(key, tiles) }
+        ctx.store.lift.comes(key, if full { 0xFFFF } else { mask }, columns)
         let otherwise = ctx.store.chests.comes(key, if full { 0xFFFF } else { mask }, chests)
         try show(mut ctx, otherwise)
     }
@@ -350,6 +354,7 @@ impl Handler<Store> for Changes {
         body.varint(try state(ctx.store.down, ctx.store.chests.look(pos, id)))
         try update(mut updates, pos, id)
         keep(mut ctx.store, pos, id)
+        ctx.store.lift.set(pos, id)
         ctx.to_client("block_change", body)
         for packet in updates { ctx.to_client("tile_entity_data", packet) }
         try show(mut ctx, otherwise)
@@ -404,6 +409,7 @@ impl Handler<Store> for Multi {
             body.varint(try state(ctx.store.down, ctx.store.chests.look(pos, id)))
             try update(mut updates, pos, id)
             keep(mut ctx.store, pos, id)
+            ctx.store.lift.set(pos, id)
         }
         ctx.to_client("multi_block_change", body)
         for packet in updates { ctx.to_client("tile_entity_data", packet) }
@@ -419,6 +425,7 @@ impl Handler<Store> for Unload {
         _ = ctx.store.tiles.remove(key)
         _ = ctx.store.has.remove(key)
         ctx.store.chests.goes(key)
+        ctx.store.lift.goes(key)
         ctx.pass()
     }
 }

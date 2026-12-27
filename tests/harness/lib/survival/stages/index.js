@@ -9,6 +9,9 @@ import place from './place.js'
 import fire from './fire.js'
 import text from './text.js'
 import newerTexts from './newer-texts.js'
+import hotbarLine from './hotbar-line.js'
+import newerPotions from './newer-potions.js'
+import menuItems from './menu-items.js'
 import commands from './commands.js'
 import question from './question.js'
 import kick from './kick.js'
@@ -52,6 +55,7 @@ import stonecutter from './stonecutter.js'
 import newBlocks from './new-blocks.js'
 import blockLooks from './block-looks.js'
 import blockDisplays from './block-displays.js'
+import cages from './cages.js'
 import wholeBlocks from './whole-blocks.js'
 import tripwire from './tripwire.js'
 import stand from './stand.js'
@@ -59,6 +63,7 @@ import steerThrough from './steer-through.js'
 import walkThrough from './walk-through.js'
 import softGround from './soft-ground.js'
 import oneClick from './one-click.js'
+import waterPlants from './water-plants.js'
 import storage from './storage.js'
 import crafting from './crafting.js'
 import recipeBook from './recipe-book.js'
@@ -88,6 +93,9 @@ import stacks from './stacks.js'
 import hidden from './hidden.js'
 import lines from './lines.js'
 import holding from './holding.js'
+import bubbles from './bubbles.js'
+import particles from './particles.js'
+import falls from './falls.js'
 import riptide from './riptide.js'
 import signs from './signs.js'
 import creative from './creative.js'
@@ -105,10 +113,10 @@ import hoard from './hoard.js'
 export const STAGES = [
   dig,
   newBlocks,
-  blockLooks, blockDisplays, wholeBlocks, tripwire,
+  blockLooks, blockDisplays, cages, wholeBlocks, tripwire,
   stand,
   walkThrough, softGround, steerThrough,
-  oneClick,
+  oneClick, waterPlants,
   refused,
   pickup,
   drop,
@@ -117,7 +125,7 @@ export const STAGES = [
   fire,
   teleport, teleportKinds,
   text,
-  newerTexts,
+  newerTexts, hotbarLine, newerPotions, menuItems,
   kick,
   // Before `commands`, which types so many that the server ends the connection at the next one of a player who is no operator.
   question,
@@ -177,6 +185,9 @@ export const STAGES = [
   usedOnce,
   stacks,
   holding,
+  bubbles,
+  particles,
+  falls,
   riptide,
   creative, pickBlock,
   otherHand, riderClicks,

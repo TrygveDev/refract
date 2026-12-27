@@ -1,0 +1,43 @@
+{
+  "beside": ["shown"],
+  "menu": true,
+  "commands": [
+    "difficulty easy",
+    "gamerule spawn_mobs false",
+    "gamerule mob_drops false",
+    "gamerule advance_time false",
+    "time set noon",
+    "kill @e[type=!player]"
+  ],
+  "steps": [
+    { "command": "clear {player}" },
+    { "command": "summon cow -1.6 -60 4 {Tags:[\"moves\"],NoAI:1b,Silent:1b,variant:\"minecraft:cold\",Rotation:[200f,0f]}" },
+    { "command": "summon copper_golem 0.5 -60 3.6 {Tags:[\"hit\"],NoAI:1b,Silent:1b,Rotation:[180f,0f],CustomName:\"Named\",CustomNameVisible:1b}" },
+    { "command": "summon parched 2.4 -60 4 {NoAI:1b,Silent:1b,Rotation:[165f,0f]}" },
+    { "stand": [0.5, 0, 0.5], "look": [0.5, 1.0, 4] },
+    { "wait": 2500 },
+    { "shot": "with the pack" },
+    { "say": "/see pack" },
+    { "wait": 1500 },
+    { "shot": "another pack has come, after one and a half seconds" },
+    { "wait": 1500 },
+    { "shot": "after three seconds" },
+    { "wait": 2000 },
+    { "shot": "after five seconds" },
+    { "wait": 3000 },
+    { "shot": "after eight seconds" },
+    { "wait": 7000 },
+    { "shot": "after fifteen seconds" },
+    { "wait": 15000 },
+    { "shot": "after thirty seconds, with one pack of both" },
+    { "command": "tp @e[tag=moves] -1.0 -60 3 180 0" },
+    { "wait": 1200 },
+    { "shot": "the cow has moved" },
+    { "stand": [0.5, 0, 0.9], "look": [0.5, 0.5, 3.6] },
+    { "wait": 900 },
+    { "left": 80 },
+    { "wait": 500 },
+    { "expect": "entity @e[tag=hit,nbt=!{Health:12.0f}]" },
+    { "command": "kill @e[type=!player]" }
+  ]
+}

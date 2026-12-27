@@ -192,8 +192,26 @@ const SEARCHED: usize = 64
 // The longest text `Reader.copy_quoted` takes. The step looks at a longer one itself: a text may be too long for NBT once it is JSON.
 const SHORT_LINE: usize = 2048
 
+// The longest page `Reader.store_plain_pages` takes, of which JSON makes twice as much at most. The game lets nobody write one of over 1,024 letters.
+const LONG_PAGE: usize = 8192
+// How each page it writes begins: the place of its length, and `{"text":"`.
+const PAGE_OPENS: [u8; 11] = [0, 0, 0x7B, 0x22, 0x74, 0x65, 0x78, 0x74, 0x22, 0x3A, 0x22]
+
 const TOP: u64 = 0x8080808080808080
 const LOW: u64 = 0x7F7F7F7F7F7F7F7F
+
+// The bits of which one is set in a byte from 0x20 on, and what is zero after `^` where a quote is, a backslash, and the first of the two bytes a
+// zero takes in Modified UTF-8.
+const HIGH: u64 = 0x6060606060606060
+const QUOTES: u64 = 0x2222222222222222
+const SLASHES: u64 = 0x5C5C5C5C5C5C5C5C
+const ZEROS: u64 = 0xC0C0C0C0C0C0C0C0
+
+// Whether JSON writes each of the eight bytes in `x` as it is: none is below 0x20, and none is one of those three. See `is_same_in_java`.
+fn is_quiet(x: u64) -> bool {
+    let (quote, slash, zero) = (x ^ QUOTES, x ^ SLASHES, x ^ ZEROS)
+    return ((x & HIGH) + LOW | x) & ((quote & LOW) + LOW | quote) & ((slash & LOW) + LOW | slash) & ((zero & LOW) + LOW | zero) & TOP == TOP
+}
 
 // Whether `text`, as UTF-8, is the same bytes in Modified UTF-8. That writes only a zero and a character of four bytes, such
 // as an emoji, differently.
@@ -232,6 +250,25 @@ fn is_same_in_java(text: List<u8>) -> bool {
         let x = u64_le(text, i)
         if ((x & LOW) + LOW | x) & ((~x & 0x7070707070707070) + LOW | ~x) & TOP != TOP { return false }
         i += 8usize
+    }
+    return true
+}
+
+/// Whether `text` is JSON for a string without a backslash in it, so that what is between its quotes is the string itself. Most names and lines of
+/// lore are.
+pub fn is_bare_json(text: String) -> bool {
+    let bytes = text.to_bytes()
+    let n = bytes.len()
+    if n < 2usize or bytes[0] != 0x22 or bytes[n - 1usize] != 0x22 { return false }
+    let end = n - 1usize
+    var i = 1usize
+    while i + 8usize <= end {
+        if not is_quiet(u64_le(bytes, i)) { return false }
+        i += 8usize
+    }
+    while i < end {
+        if bytes[i] < 0x20 or bytes[i] == 0x22 or bytes[i] == 0x5C { return false }
+        i += 1usize
     }
     return true
 }
@@ -1287,6 +1324,64 @@ impl Reader {
         return found
     }
 
+    /// Copies `n` pages of a written book to `w`, each a text without a style and with nothing behind it for a player who has words filtered, as the
+    /// strings the games up to 1.20.4 keep: JSON text. Gives how many it did: the step looks at any other page itself. A chest can have over a
+    /// thousand full ones, so this is one loop, calls nothing, and looks at 32 bytes at a time.
+    pub fn store_plain_pages(mut self, w: mut Writer, n: usize) -> usize {
+        let opens = PAGE_OPENS[..]
+        for done in 0usize..n {
+            // The kind of the tag, the length of the string, the string, and `false`.
+            let from = self.at + 3usize
+            if from > self.end or self.data[self.at] != 8 { return done }
+            let to = from + ((usize(self.data[self.at + 1usize]) << 8) | usize(self.data[self.at + 2usize]))
+            let work = SKIP_WORK + i64.wrap(to - from)
+            if to >= self.end or self.data[to] != 0 or to - from > LONG_PAGE or work > self.spare { return done }
+            let start = w.data.len()
+            w.data.extend(opens)
+            var i = from
+            var copied = from
+            while i < to {
+                if i + 32usize <= to {
+                    let (a, b) = (u64_le(self.data, i), u64_le(self.data, i + 8usize))
+                    let (c, d) = (u64_le(self.data, i + 16usize), u64_le(self.data, i + 24usize))
+                    // `is_quiet` of all four, written out: a page has twenty of these, and Calcite counts a call as it counts a turn.
+                    let low = ((a & HIGH) + LOW | a) & ((b & HIGH) + LOW | b) & ((c & HIGH) + LOW | c) & ((d & HIGH) + LOW | d)
+                    let quotes = (((a ^ QUOTES) & LOW) + LOW | (a ^ QUOTES)) & (((b ^ QUOTES) & LOW) + LOW | (b ^ QUOTES)) & (((c ^ QUOTES) & LOW) + LOW | (c ^ QUOTES)) & (((d ^ QUOTES) & LOW) + LOW | (d ^ QUOTES))
+                    let slashes = (((a ^ SLASHES) & LOW) + LOW | (a ^ SLASHES)) & (((b ^ SLASHES) & LOW) + LOW | (b ^ SLASHES)) & (((c ^ SLASHES) & LOW) + LOW | (c ^ SLASHES)) & (((d ^ SLASHES) & LOW) + LOW | (d ^ SLASHES))
+                    let zeros = (((a ^ ZEROS) & LOW) + LOW | (a ^ ZEROS)) & (((b ^ ZEROS) & LOW) + LOW | (b ^ ZEROS)) & (((c ^ ZEROS) & LOW) + LOW | (c ^ ZEROS)) & (((d ^ ZEROS) & LOW) + LOW | (d ^ ZEROS))
+                    if low & quotes & slashes & zeros & TOP == TOP {
+                        i += 32usize
+                        continue
+                    }
+                }
+                if i + 8usize <= to and is_quiet(u64_le(self.data, i)) {
+                    i += 8usize
+                    continue
+                }
+                let b = self.data[i]
+                if b == 0x22 or b == 0x5C or b == 0x0A {
+                    w.data.extend(self.data[copied..i])
+                    w.data.push(0x5C)
+                    w.data.push(if b == 0x0A { 0x6E } else { b })
+                    copied = i + 1usize
+                } else if b < 0x20 or b == 0xC0 {
+                    w.data.truncate(start)
+                    return done
+                }
+                i += 1usize
+            }
+            w.data.extend(self.data[copied..to])
+            w.data.push(0x22)
+            w.data.push(0x7D)
+            let long = w.data.len() - start - 2usize
+            w.data[start] = u8.wrap(long >> 8)
+            w.data[start + 1usize] = u8.wrap(long)
+            self.spare -= work
+            self.at = to + 1usize
+        }
+        return n
+    }
+
     /// Copies `n` strings of an NBT list to `w`, each as the JSON text of a string. Gives how many it did: it stops before one that JSON writes with a
     /// backslash. The empty lines of a sign are strings too, and a chunk can have thousands, so this is one loop and calls nothing.
     pub fn copy_quoted(mut self, w: mut Writer, n: usize) -> usize {
@@ -1306,12 +1401,7 @@ impl Reader {
                 }
                 // The last eight are looked at whether or not some of them were before.
                 if i + 8usize > to { i = to - 8usize }
-                let x = u64_le(self.data, i)
-                let quote = x ^ 0x2222222222222222
-                let backslash = x ^ 0x5C5C5C5C5C5C5C5C
-                let zero = x ^ 0xC0C0C0C0C0C0C0C0
-                // No byte below 0x20, and none that is zero in the other three: see `is_same_in_java`. A zero is 0xC0 0x80 in Modified UTF-8.
-                if ((x & 0x6060606060606060) + LOW | x) & ((quote & LOW) + LOW | quote) & ((backslash & LOW) + LOW | backslash) & ((zero & LOW) + LOW | zero) & TOP != TOP { return done }
+                if not is_quiet(u64_le(self.data, i)) { return done }
                 i += 8usize
             }
             w.data.push(u8.wrap((long + 2usize) >> 8))
@@ -1398,11 +1488,6 @@ impl Reader {
     /// Whether the bytes from `from`, where this reader has been, up to where it is now have these `bytes` among them.
     pub fn had_all(self, from: usize, bytes: str) -> bool {
         return from < self.at and find(self.data[from..self.at], bytes.to_bytes()) != none
-    }
-
-    /// Whether `byte` is among those from `from`, where this reader has been, up to where it is now.
-    pub fn had(self, from: usize, byte: u8) -> bool {
-        return from < self.at and find_byte(self.data[from..self.at], byte) != none
     }
 
     /// Copies to `w` the pages of a written book that come next, as long as they are plain: a text that is nothing but a string, with none
@@ -1624,6 +1709,12 @@ impl Writer {
         self.varint(i32.wrap(n))
         return Measure { at: at, start: self.data.len() }
     }
+
+    /// Takes back all that was written from `at` on, a `len` of before.
+    pub fn cut(mut self, at: usize) { self.data.truncate(at) }
+
+    /// Writes `b` over the byte at `at`.
+    pub fn put(mut self, at: usize, b: u8) { self.data[at] = b }
 
     /// Ends the part `measure` began: puts its length in front of it.
     pub fn measured(mut self, part: Measure) {

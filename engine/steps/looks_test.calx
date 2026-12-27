@@ -6,6 +6,7 @@ import dig_speed.{CHANNEL}
 import gen.packets.{packet_names}
 import gen.versions.{protocols}
 import hold.{ANSWER_TICKS, HOLD_TICKS}
+import likeness_test.{a_sheet}
 import mappings.lookup.{Registry, load}
 import mappings.mobs.{MOBS}
 import nbt.tag.{Form, read, write}
@@ -17,17 +18,20 @@ import steps.all.{step_between}
 import steps.s316_335.store.{make}
 import steps.s777_778.armor.{own_leather}
 import steps.s777_778.numbers.{go_past_numbers, numbers_of}
-import steps.s777_778.packs.{BEING_MADE, MADE_WITHIN, PACK, joined_message, ready_message}
+import steps.s777_778.packs.{BEING_MADE, MADE_WITHIN, PACK, joined_message, ready_message, sheets_answer, wake_message}
 import steps.s777_778.plates.{carrier, standing}
 import std.nbt.{Tag}
 import std.zlib.{crc32}
 import textures.alike.{sent_as}
 import textures.joined.{Joined, mark_of}
 import textures.looks.{How, Item, MODEL_BASE, looks_for, pack_for, packs}
+import textures.recipe.{recipe}
 import textures.theirs.{Hidden, left_message}
 import types.patch.{MAX_STACK_SIZE}
 import types.substitute.{rarity_color}
 import textures.sounds.{newer_for}
+import textures.walks.{Walk}
+import water_plants
 import wire.{MAX_STRING, Position, Reader, Uuid, Writer, from_hex, to_hex}
 
 const SERVER: i32 = 779
@@ -45,6 +49,7 @@ const CLIENTS: [i32; 2] = [47, 754]
 // 26.4 states and items.
 const LITTER: i32 = 35813
 const CHERRY_PLANKS: i32 = 20
+const BAMBOO_PLANKS: i32 = 28
 const POLISHED_DEEPSLATE: i32 = 36304
 const RESIN_BRICKS: i32 = 11069
 const DEAD_BUSH_ITEM: i32 = 256
@@ -310,6 +315,23 @@ fn a_client_that_loads_the_pack_gets_what_was_kept_back_with_the_new_look() ! Er
         assert(litter != plain[usize.wrap(LITTER)])
         // From here on at once.
         assert(rig.block(LITTER) == ["block_change"] and (try rig.shown()) == litter)
+    }
+}
+
+// Which of the two a server has is in its address (`textures.looks.pack_at`).
+@test
+fn the_pack_is_offered_with_the_hash_of_the_one_that_is_served() ! Error {
+    for clouds in [false, true] {
+        let hash = pack_for(404, clouds)!.sha1
+        let url = "http://packs.example/{hash}.zip"
+        var rig = Rig.new(404, ON)
+        var settings = Settings.read(String(ON))
+        settings.pack_url = url.copy()
+        rig.t.configure(settings)
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        var r = Reader.new(rig.out.body(rig.out.to_client[0]))
+        assert((try r.string(MAX_STRING)) == url and (try r.string(40)) == hash)
     }
 }
 
@@ -699,6 +721,79 @@ fn rig_late(client: i32) -> Rig {
     _ = rig.block(LITTER)
     assert(rig.ready("") == ["block_change"] and not rig.t.holding() and not rig.out.resend)
     return rig
+}
+
+// With a golem of copper beside the player since before the pack came, whose sheets are there too.
+fn rig_beside_a_golem(client: i32) -> Rig {
+    let golem = MOBS[..].position(|mob| mob.0 == "copper_golem")!
+    var rig = rig_late(client)
+    var chunk = Writer.new()
+    chunk.i32(0)
+    chunk.i32(0)
+    _ = rig.server("map_chunk", chunk)
+    var w = Writer.new()
+    w.varint(5)
+    w.raw([7; 16])
+    w.varint(i32.wrap(golem))
+    for v in [8.5, 64.0, 8.5] { w.f64(v) }
+    w.raw([0; 5])
+    _ = rig.server("spawn_entity", w)
+    w = Writer.new()
+    w.raw([5, 0, 0, 0, 0xFF])
+    _ = rig.server("entity_metadata", w)
+    _ = rig.ready(URL)
+    _ = rig.answer(LOADED)
+    assert(rig.out.sheets, "{client}")
+    var sheets = List<List<u8>>()
+    for _ in recipe().sheets() { sheets.push(a_sheet(Walk {})) }
+    w = Writer.new()
+    w.raw(sheets_answer(sheets))
+    _ = rig.server("custom_payload", w)
+    return rig
+}
+
+@test
+fn a_mob_from_before_a_late_pack_looks_like_itself_once_it_is_there() {
+    for client in [107, 340, 754, 762, 765, 772] {
+        var rig = rig_beside_a_golem(client)
+        var got = rig.names()
+        rig.t.clock(20)
+        got.extend(rig.server("chunk_batch_start", Writer.new()))
+        assert(got.any(|name| name.starts_with("spawn_entity")), "{client}: {got.join(" ")}")
+    }
+}
+
+// A golem of copper that turns its head, whose body follows for a second. A server that is behind comes back late for it, and would have as many questions of every
+// player to answer as ticks have gone by.
+@test
+fn the_host_is_asked_for_one_turn_at_a_time() {
+    for client in [107, 340, 754, 762, 765] {
+        var rig = rig_beside_a_golem(client)
+        // It has come for what there was until now.
+        rig.t.clock(20)
+        var w = Writer.new()
+        w.raw(wake_message(true))
+        _ = rig.server("custom_payload", w)
+        var asks = if rig.out.wakes { 1 } else { 0 }
+        w = Writer.new()
+        w.varint(5)
+        w.u8(64)
+        _ = rig.server("entity_head_rotation", w)
+        if rig.out.wakes { asks += 1 }
+        for tick in 21i64..=32i64 {
+            rig.t.clock(tick)
+            _ = rig.server("chunk_batch_start", Writer.new())
+            if rig.out.wakes { asks += 1 }
+        }
+        assert(asks == 1, "{client}: {asks}")
+        // The last of its turns has come, and none before that does.
+        for (last, again) in [(false, false), (true, true), (true, false)] {
+            w = Writer.new()
+            w.raw(wake_message(last))
+            _ = rig.server("custom_payload", w)
+            assert(rig.out.wakes == again, "{client}: {last}")
+        }
+    }
 }
 
 @test
@@ -1709,11 +1804,11 @@ fn hurried(rig: mut Rig, state: i32, tool: str) -> bool {
     return not told.is_empty()
 }
 
-// With a pack the client digs a newer block as fast as the one that has its look, not as the stand-in.
+// With a pack the client digs a newer block as fast as the one that has its look, not as the stand-in. Bamboo planks go as oak planks, and cherry planks as terracotta, which an axe is no good for.
 @test
 fn a_block_with_a_look_is_dug_at_the_speed_of_its_carrier() {
     let (axe, pickaxe) = ("minecraft:iron_axe", "minecraft:iron_pickaxe")
-    for (client, state, tool, plain, dressed) in [(754, CHERRY_PLANKS, axe, false, true), (754, POLISHED_DEEPSLATE, pickaxe, true, false), (767, RESIN_BRICKS, pickaxe, true, false)] {
+    for (client, state, tool, plain, dressed) in [(754, BAMBOO_PLANKS, axe, false, true), (754, CHERRY_PLANKS, axe, true, true), (754, POLISHED_DEEPSLATE, pickaxe, true, false), (767, RESIN_BRICKS, pickaxe, true, false)] {
         for (answer, helped) in [(DECLINED, plain), (LOADED, dressed)] {
             var rig = Rig.new(client, ON)
             rig.login()
@@ -2525,6 +2620,49 @@ fn a_spear_still_stabs_with_its_look() ! Error {
             for p in rig.out.to_server { sent.push(String(packet_names(SERVER, State.Play, Bound.Serverbound)[usize.wrap(p.id)])) }
             assert(sent.contains(String("block_dig")) == stabs, "{client}: {item} sends {sent}")
         }
+    }
+}
+
+// The names of what the server gets.
+fn reaches_server(rig: Rig) -> List<String> {
+    return rig.out.to_server.map(|p| String(packet_names(SERVER, State.Play, Bound.Serverbound)[usize.wrap(p.id)]))
+}
+
+@test
+fn a_click_through_the_water_picks_the_plant_in_the_way() ! Error {
+    let behind = Position { x: 3, y: 60, z: -4 }
+    let kelp = Position { x: 3, y: 61, z: -5 }
+    for client in [47, 107, 110, 210, 316, 340, 404] {
+        // Without the pack nobody sees the plant.
+        var plain = Rig.new(client, OFF)
+        plain.login()
+        act(mut plain, "block_dig", 0, behind, [1])
+        assert(plain.out.plants.is_empty() and reaches_server(plain).contains(String("block_dig")), "{client}: {reaches_server(plain)}")
+        var rig = Rig.new(client, ON)
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        if client > 47 { assert(rig.answer(LOADED).is_empty()) }
+        act(mut rig, "block_dig", 0, behind, [1])
+        let asks = client > 47 and client < 393
+        assert(rig.out.plants.len() == (if asks { 1usize } else { 0usize }), "{client}: {rig.out.plants.len()}")
+        if not asks { continue }
+        // The dig itself goes on.
+        assert(reaches_server(rig).contains(String("block_dig")), "{client}: {reaches_server(rig)}")
+        assert(rig.out.plants[0].hit == some(Position { x: 3, y: 60, z: -4 }), "{client}")
+        // The host has found kelp before that block.
+        var found = Writer.new()
+        found.string(String(water_plants.CHANNEL), 32767)
+        found.i64(kelp.pack_xzy())
+        _ = rig.server("custom_payload", found)
+        assert(rig.out.to_client.is_empty() and reaches_server(rig) == [String("block_dig")], "{client}: {reaches_server(rig)}")
+        var r = Reader.new(rig.out.body(rig.out.to_server[0]))
+        assert((try r.varint()) == 0 and Position.unpack_xzy(try r.i64()) == kelp and (try r.varint()) == 1 and (try r.varint()) == 0 and r.left() == 0usize, "{client}")
+        // Another plugin's word goes on to the client.
+        var other = Writer.new()
+        other.string(String("other:plant"), 32767)
+        other.i64(kelp.pack_xzy())
+        _ = rig.server("custom_payload", other)
+        assert(rig.out.to_server.is_empty(), "{client}")
     }
 }
 

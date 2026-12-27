@@ -24,7 +24,7 @@ const TILES: [(str, str); 23] = [
     ("skull", "Skull"), ("structure_block", "Structure"), ("dispenser", "Trap"),
 ]
 
-const MOBS: [(str, str); 36] = [
+const MOBS: [(str, str); 38] = [
     ("bat", "Bat"), ("blaze", "Blaze"), ("cave_spider", "CaveSpider"), ("chicken", "Chicken"), ("cow", "Cow"),
     ("creeper", "Creeper"), ("enderman", "Enderman"), ("endermite", "Endermite"), ("ghast", "Ghast"), ("guardian", "Guardian"),
     ("horse", "EntityHorse"), ("magma_cube", "LavaSlime"), ("mooshroom", "MushroomCow"), ("ocelot", "Ozelot"),
@@ -33,6 +33,8 @@ const MOBS: [(str, str); 36] = [
     ("spider", "Spider"), ("squid", "Squid"), ("villager", "Villager"), ("villager_golem", "VillagerGolem"), ("witch", "Witch"),
     ("wither", "WitherBoss"), ("wolf", "Wolf"), ("zombie", "Zombie"), ("armor_stand", "ArmorStand"), ("giant", "Giant"),
     ("ender_dragon", "EnderDragon"), ("ender_crystal", "EnderCrystal"),
+    // What turns in a cage without a mob (`steps.s777_778.cages`).
+    ("item", "Item"), ("area_effect_cloud", "AreaEffectCloud"),
 ]
 
 fn tag_key(tag: Tag) -> String {
@@ -123,8 +125,11 @@ fn mob(tag: mut Tag, hi: i32, up: bool) {
         let profession = (tag.remove(String("Profession")) ?? Tag.End).as_int() ?? 0i64
         let variant = if profession >= 0i64 and profession <= 4i64 { i32.wrap(profession) + 1 } else { 1 }
         _ = tag.insert(String("ZombieType"), Tag.Int(if name == "husk" { 6 } else { variant }))
-    } else if name == "evocation_illager" or name == "vindication_illager" {
+    } else if name == "evocation_illager" {
         rename(mut tag, "Witch")
+    } else if name == "vindication_illager" {
+        rename(mut tag, "Zombie")
+        _ = tag.insert(String("ZombieType"), Tag.Int(4))
     } else if name == "vex" { rename(mut tag, "Bat") }
     else {
         for (i, horse) in ["donkey", "mule", "zombie_horse", "skeleton_horse", "llama"].enumerate() {
@@ -513,7 +518,7 @@ impl Handler<Store> for Trades {
 
 @test
 fn older_slots_keep_damage_and_replace_new_content_only_at_its_boundary() ! Error {
-    for (hi, lo, src, dst) in [(335, 316, "00fb01000e00", "002301000e00"), (335, 316, "016301000b00", "016301000000"), (316, 315, "01c401000000", "017301000000"), (315, 210, "011601012c00", "011601012c00"), (210, 110, "00d601000000", "002301000e00")] {
+    for (hi, lo, src, dst) in [(335, 316, "00fb01000e00", "002301000e00"), (335, 316, "016301000b00", "016301000000"), (316, 315, "01c401000000", "017201000000"), (315, 210, "011601012c00", "011601012c00"), (210, 110, "00d601000000", "002301000e00")] {
         var r = Reader.new(from_hex(String(src)))
         var w = Writer.new()
         _ = try slot(make(hi, lo), mut r, mut w, false)
@@ -615,7 +620,7 @@ fn a_substitute_says_what_it_is_and_goes_back_as_itself() ! Error {
         (335, 316, "00fb01000e00", "002301000e", "§rRed Concrete"),
         (335, 316, "016301000b00", "0163010000", "§rBlue Bed"),
         (335, 316, "016301000000", "0163010000", "§rWhite Bed"),
-        (316, 315, "01c405000000", "0173050000", "§rIron Nugget"),
+        (316, 315, "01c405000000", "0172050000", "§rIron Nugget"),
         (315, 210, "00da40000000", "0017400000", "§rObserver"),
         (315, 210, "01c101000000", "01a2010000", "§r§eTotem of Undying"),
         (210, 110, "00d602000000", "002302000e", "§rNether Wart Block"),

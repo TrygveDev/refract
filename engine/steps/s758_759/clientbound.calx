@@ -7,6 +7,8 @@ module steps.s758_759.clientbound
 import nbt.tag.{Form, copy, skip}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, Through}
+import steps.s758_759.chests
+import steps.s758_759.loom.{CHOSEN, LOOM_MENU, OFFERED, told}
 import steps.s758_759.serverbound.{finish}
 import steps.s758_759.store.{ALLAY, BOAT, BOAT_WOOD, CHEST_BOAT, ENCHANTMENT_MENU, FALLING_BLOCK, FROG, GOAT, JUNGLE_WOOD, Kind, MANGROVE_WOOD, PAINTING, Painting, RABBIT_COLOUR, Store, TADPOLE, WARDEN, not_living, old_block_entity, old_game_event, old_painting, rabbit}
 import types.changed.{pass_records}
@@ -123,6 +125,7 @@ impl Handler<Store> for SpawnEntity {
             w.i32(if kind == FALLING_BLOCK { try ctx.store.down.state(data) } else { data })
             w.raw(velocity)
             ctx.to_client("spawn_entity", w)
+            if kind == CHEST_BOAT { chests.load(mut ctx, id, uuid, (x, y, z), yaw) }
             return
         }
         w.u8(yaw)
@@ -143,30 +146,64 @@ impl Handler<Store> for SpawnEntity {
     }
 }
 
-/// `entity_destroy` (vanilla `remove_entities`): only watched, to forget the entities whose
-/// metadata the step changes.
+/// `entity_destroy` (vanilla `remove_entities`): forgets the entities whose metadata the step changes, and takes what shows
+/// a boat's chest away with the boat (`chests`).
 pub struct RemoveEntities {}
 
 impl Handler<Store> for RemoveEntities {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let n = try ctx.r.count(MAX_LIST)
+        var gone = List<i32>()
         for _ in 0usize..n {
-            _ = ctx.store.kinds.remove(try ctx.r.varint())
+            let id = try ctx.r.varint()
+            _ = ctx.store.kinds.remove(id)
+            gone.push(id)
+            gone.extend(chests.unload(mut ctx.store, id))
         }
-        ctx.pass()
+        if gone.len() == n {
+            ctx.pass()
+            return
+        }
+        var w = Writer.new()
+        w.count(gone.len())
+        for id in gone { w.varint(id) }
+        ctx.to_client("entity_destroy", w)
     }
 }
 
-/// Whatever moves or turns an entity is as it was, but for a painting (`Painting`).
+/// `set_passengers`: a boat's chest sits behind who rides in it (`chests`).
+pub struct Passengers {}
+
+impl Handler<Store> for Passengers {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let vehicle = try ctx.r.varint()
+        if not ctx.store.chests.contains(vehicle) {
+            ctx.pass()
+            return
+        }
+        var riders = List<i32>()
+        for _ in 0usize..(try ctx.r.count(MAX_LIST)) { riders.push(try ctx.r.varint()) }
+        chests.seat(mut ctx, vehicle, riders)
+    }
+}
+
+impl Quick<Store> for Passengers {
+    fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
+        return if store.chests.contains(try r.varint()) { Seen.Full } else { Seen.Same }
+    }
+}
+
+/// Whatever moves or turns an entity is as it was, but for a painting (`Painting`) and a boat with a chest (`chests`).
 pub struct Moved {}
 
 impl Quick<Store> for Moved {
     fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
-        return if hung(store, try r.varint()) == none { Seen.Same } else { Seen.Full }
+        let id = try r.varint()
+        return if hung(store, id) == none and not store.chests.contains(id) { Seen.Same } else { Seen.Full }
     }
 }
 
-/// `rel_entity_move` and `entity_move_look`: not for a painting.
+/// `rel_entity_move`: not for a painting.
 pub struct StepBy {}
 
 impl Handler<Store> for StepBy {
@@ -182,19 +219,40 @@ impl Handler<Store> for StepBy {
     }
 }
 
+/// `entity_move_look`: the same, and a boat's chest turns with it.
+pub struct StepAndTurn {}
+
+impl Handler<Store> for StepAndTurn {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let from = ctx.r.mark()
+        let id = try ctx.r.varint()
+        if not ctx.store.chests.contains(id) {
+            ctx.r.seek(from)
+            try StepBy.run(mut ctx)
+            return
+        }
+        _ = try ctx.r.bytes(6usize)
+        let yaw = try ctx.r.u8()
+        ctx.pass()
+        chests.turn(mut ctx, id, yaw)
+    }
+}
+
 /// `entity_look`: not for a painting, as clients up to 1.12.2 count a turn as a move of nothing
-/// (`NetHandlerPlayClient.handleEntityMovement`, 1.8.9 jar).
+/// (`NetHandlerPlayClient.handleEntityMovement`, 1.8.9 jar). A boat's chest turns with it.
 pub struct Look {}
 
 impl Handler<Store> for Look {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        if hung(ctx.store, try ctx.r.varint()) == none {
-            ctx.pass()
-        }
+        let id = try ctx.r.varint()
+        if hung(ctx.store, id) != none { return }
+        let yaw = try ctx.r.u8()
+        ctx.pass()
+        chests.turn(mut ctx, id, yaw)
     }
 }
 
-/// `entity_teleport`: not for a painting (`Painting`).
+/// `entity_teleport`: not for a painting (`Painting`). A boat's chest turns with it.
 pub struct Teleport {}
 
 impl Handler<Store> for Teleport {
@@ -205,7 +263,10 @@ impl Handler<Store> for Teleport {
             rehang(mut ctx, id, p, to)
             return
         }
+        _ = try ctx.r.bytes(24usize)
+        let yaw = try ctx.r.u8()
         ctx.pass()
+        chests.turn(mut ctx, id, yaw)
     }
 }
 
@@ -830,7 +891,7 @@ impl Handler<Store> for Statistics {
     }
 }
 
-/// `open_window` (vanilla `open_screen`): the same in both; watched for the enchanting table.
+/// `open_window` (vanilla `open_screen`): the same in both; watched for the enchanting table and the loom.
 pub struct OpenWindow {}
 
 impl Handler<Store> for OpenWindow {
@@ -838,28 +899,32 @@ impl Handler<Store> for OpenWindow {
         let window = try ctx.r.varint()
         let menu = try ctx.r.varint()
         ctx.store.enchanting = if menu == ENCHANTMENT_MENU { window } else { -1 }
+        ctx.store.loom.window = if menu == LOOM_MENU { window } else { -1 }
         ctx.pass()
     }
 }
 
 /// `craft_progress_bar` (vanilla `container_set_data`): an enchanting table's clues are
 /// enchantment IDs, mapped (`swift_sneak`, new in 1.19 and a treasure enchantment no table
-/// offers, is what the mapping data gives); -1 is no clue.
+/// offers, is what the mapping data gives); -1 is no clue. A loom's chosen pattern is `loom`'s.
 pub struct ContainerSetData {}
 
 impl Handler<Store> for ContainerSetData {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let window = try ctx.r.u8()
         let property = try ctx.r.i16()
-        let value = try ctx.r.i16()
-        ctx.w.u8(window)
-        ctx.w.i16(property)
-        if i32(window) == ctx.store.enchanting and property >= CLUE_FIRST and property <= CLUE_LAST and value >= 0 {
-            let to = try ctx.store.down.enchantment(i32(value))
-            ctx.w.i16(i16.wrap(to ?? -1))
-            return
+        var value = try ctx.r.i16()
+        if i32(window) == ctx.store.loom.window and property == CHOSEN {
+            let chosen = told(i32(value)) else return
+            value = i16.wrap(chosen)
+        } else if i32(window) == ctx.store.enchanting and property >= CLUE_FIRST and property <= CLUE_LAST and value >= 0 {
+            value = i16.wrap((try ctx.store.down.enchantment(i32(value))) ?? -1)
         }
-        ctx.w.i16(value)
+        var out = Writer.new()
+        out.u8(window)
+        out.i16(property)
+        out.i16(value)
+        ctx.to_client("craft_progress_bar", out)
     }
 }
 
@@ -877,6 +942,10 @@ impl Handler<Store> for UpdateTags {
         var registries = 0
         for _ in 0usize..n {
             let registry = try ctx.r.string(MAX_STRING)
+            if registry == "minecraft:banner_pattern" {
+                try offered(mut ctx)
+                continue
+            }
             let keep = kept_registries.contains(registry)
             var w = Writer.new()
             w.string(registry, MAX_STRING)
@@ -892,6 +961,16 @@ impl Handler<Store> for UpdateTags {
         }
         ctx.w.varint(registries)
         ctx.w.raw(out.into_bytes())
+    }
+}
+
+// Keeps what a loom offers. The client gets none of these tags.
+fn offered(ctx: mut Ctx<Store>) ! Error {
+    for _ in 0usize..try ctx.r.count(MAX_LIST) {
+        let name = try ctx.r.string(MAX_STRING)
+        var patterns: List<i32> = []
+        for _ in 0usize..try ctx.r.count(MAX_LIST) { patterns.push(try ctx.r.varint()) }
+        if name == OFFERED { ctx.store.loom.offered = patterns }
     }
 }
 

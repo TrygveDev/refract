@@ -1,0 +1,23 @@
+{
+  "commands": [
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "time set noon",
+    "kill @e[type=!player]"
+  ],
+  "names": true,
+  "items": [
+    "gray_stained_glass_pane[tooltip_display={hide_tooltip:true}]",
+    "mace[lore=[\"Not for you\"],tooltip_display={hide_tooltip:true}]",
+    "diamond_sword[custom_name={text:\"Duels\",color:\"gold\",italic:false},lore=[{text:\"Two players, one chest\",color:\"gray\",italic:false},{text:\"Click to join\",color:\"yellow\",italic:false}],enchantments={sharpness:5},unbreakable={},tooltip_display={hidden_components:[enchantments,attribute_modifiers,unbreakable]}]",
+    "copper_chestplate[custom_name={text:\"Kits\",color:\"aqua\",italic:false},lore=[{text:\"Archer\",color:\"gray\",italic:false},{text:\"Knight\",color:\"gray\",italic:false}],tooltip_display={hidden_components:[attribute_modifiers]}]",
+    "leather_helmet[custom_name={text:\"Red team\",color:\"red\",italic:false},dyed_color=16711680,tooltip_display={hidden_components:[attribute_modifiers,dyed_color]}]",
+    "music_disc_cat[custom_name={text:\"Music\",color:\"green\",italic:false},lore=[{text:\"Now off\",color:\"gray\",italic:false}],tooltip_display={hidden_components:[jukebox_playable]}]",
+    "music_disc_pigstep[custom_name={text:\"Louder music\",color:\"green\",italic:false},tooltip_display={hidden_components:[jukebox_playable,attribute_modifiers]}]",
+    "potion[custom_name={text:\"Speed\",color:\"aqua\",italic:false},lore=[{text:\"50 coins\",color:\"gold\",italic:false}],potion_contents=\"minecraft:wind_charged\",tooltip_display={hidden_components:[potion_contents]}]",
+    "stick[custom_name={text:\"Plain\",italic:false},lore=[\"For the plugin only\"],tooltip_display={hidden_components:[lore]}]"
+  ],
+  "steps": [
+    {"expect": "entity {player}"}
+  ]
+}

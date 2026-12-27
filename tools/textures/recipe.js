@@ -19,6 +19,12 @@ export class Bytes {
     return this.raw([...out, n])
   }
 
+  /** In ten-thousandths, with the sign in the lowest bit. */
+  part (number) {
+    const n = Math.round(number * 10000)
+    return this.varint(n < 0 ? -2 * n - 1 : 2 * n)
+  }
+
   text (s) { const b = Buffer.from(s, 'utf8'); return this.varint(b.length).raw(b) }
   u16 (n) { return this.raw([n >> 8, n & 255]) }
   u24 (n) { return this.raw([n >> 16, (n >> 8) & 255, n & 255]) }
@@ -40,6 +46,8 @@ const FETCHED = 2
 const PIECE = 84 * 1024
 /** How many files of the packs the plugin goes through before it asks itself whether there is time for more. */
 const BATCH = 128
+/** And how many bytes they take in a zip at most, all of them together, so that a slow server gets through each (`a_slow_server_gets_there_in_smaller_steps`). */
+const BATCH_BYTES = 110_000
 /** How many batches the plugin has numbers for (`making.calx`). */
 const MOST_BATCHES = 2047
 
@@ -146,12 +154,14 @@ function madeTable (p) {
   const all = p.made.map(f => {
     const place = (to, { original, packed, size, method }) => to.varint(original).varint(packed).varint(size).raw([method])
     const body = place(new Bytes().raw([f.kind]), p.raw.get(filesOf(f)[0]))
-    if (f.kind === 2) body.raw([f.color >> 16, (f.color >> 8) & 255, f.color & 255])
+    if ([2, 10, 11].includes(f.kind)) body.raw([f.color >> 16, (f.color >> 8) & 255, f.color & 255, f.redder ?? 0])
     if (f.kind === 3) body.raw([f.alpha])
     if (f.kind === 4) {
-      body.varint(f.edits.length)
+      // What the plugin reads at once is no longer than a text of the protocol may be, so a long one goes in as several.
+      const edits = f.edits.flatMap(([start, length, by]) => (by.match(/[^]{1,8000}/g) ?? ['']).map((piece, i) => i ? [start + length, 0, piece] : [start, length, piece]))
+      body.varint(edits.length)
       let at = 0
-      for (const [start, length, by] of f.edits) { body.varint(start - at).varint(length).text(by); at = start + length }
+      for (const [start, length, by] of edits) { body.varint(start - at).varint(length).text(by); at = start + length }
     }
     if (f.kind === 5) {
       body.varint(f.how).varint(f.pictures.length)
@@ -171,15 +181,30 @@ function madeTable (p) {
       for (const [i, file] of f.more.entries()) { place(body, p.raw.get(file)); cut(f.pieces[i + 1]) }
     }
     if (f.kind === 7 || f.kind === 8) {
-      const { method, given, size, scale, lower, bones, without, picture, walk } = f.how
+      const { method, given, size, scale, lower, over, bones, without, turned = {}, picture, walk, waves, worn } = f.how
       body.varint(f.files.length - 1)
       for (const file of f.files.slice(1)) place(body, p.raw.get(file))
-      body.text(method).varint(size[0]).varint(size[1]).varint(Math.round(scale * 10000)).varint(Math.round(lower * 1000)).text(picture)
+      body.text(method).varint(size[0]).varint(size[1]).varint(Math.round(scale * 10000)).varint(Math.round(lower * 1000)).varint(Math.round(over * 1000)).text(picture)
       body.varint(given.length)
       // How much larger every box is in thousandths, a yes or no, or a whole number.
       for (const g of given) typeof g === 'boolean' ? body.varint(1).varint(g ? 1 : 0) : g.grow === undefined ? body.varint(2).varint(g) : body.varint(0).varint(Math.round(g.grow * 1000))
       for (const names of [bones, without]) { body.varint(names.length); for (const name of names) body.text(name) }
-      if (f.kind === 8) body.text(walk)
+      body.varint(Object.keys(turned).length)
+      for (const [name, turn] of Object.entries(turned)) { body.text(name).varint(turn.length > 3 ? 1 : 0); for (const n of turn) body.part(n) }
+      if (f.kind === 7) body.varint(worn ?? 0)
+      else {
+        body.text(walk).part(waves?.round ?? 0)
+        if (waves) {
+          const { faster = 1, gain = 1, rest = 0, legs = 0, clock = 0, bones: moved } = waves
+          for (const n of [faster, gain, rest, legs, clock]) body.part(n)
+          const all = Object.entries(moved).flatMap(([name, own]) => own.map(wave => [bones.indexOf(name), ...wave]))
+          body.varint(all.length)
+          for (const [bone, axis, far, times = 1, from = 0, more = 0] of all) {
+            if (bone < 0) throw new Error(`${method} has a wave for what is no bone`)
+            body.varint(bone).varint(axis).part(far).part(times).part(from).part(more)
+          }
+        }
+      }
     }
     return body
   })
@@ -262,15 +287,20 @@ function pathTable (entries) {
   return [rows.raw(texts.done()), new Bytes().raw(table)]
 }
 
-// The entries in batches of at most `BATCH`, none of which is in two pieces: the first entry of each, and its piece. Then one more behind the last.
+// The entries in batches of at most `BATCH` and `BATCH_BYTES`, none of which is in two pieces: the first entry of each, and its piece. Then one more behind the last.
 function batchesOf (p, entries) {
   const pieceOf = e => e.in === HERE ? p.pieces.length : p.pieces.findIndex(piece => e.at >= piece.from && e.at + e.packed <= piece.to)
   const out = []
+  let bytes = 0
   for (const [i, e] of entries.entries()) {
     const piece = pieceOf(e)
     if (piece < 0) throw new Error(`${e.path} is in no piece of the source`)
     const last = out.at(-1)
-    if (!last || last.piece !== piece || i - last.first === BATCH) out.push({ first: i, piece })
+    const own = 30 + Buffer.byteLength(e.path) + e.packed
+    bytes += own
+    if (last && last.piece === piece && i - last.first < BATCH && bytes <= BATCH_BYTES) continue
+    out.push({ first: i, piece })
+    bytes = own
   }
   if (out.length > MOST_BATCHES) throw new Error(`the packs have files in ${out.length} batches, and the plugin has numbers for ${MOST_BATCHES}`)
   return [...out, { first: entries.length, piece: p.pieces.length + 1 }]
@@ -363,8 +393,9 @@ export function recipe (p) {
         lines += 46 + name
       }
     }
-    packs.push(measure(own.map(n => entries[n])))
-    const look = looker(own.map(n => entries[n]))
+    const mine = own.map(n => entries[n])
+    packs.push({ ...measure(mine), cloudy: measure(mine.map(e => e.path === CLOUDS ? { ...e, path: UNUSED } : e)).sha1 })
+    const look = looker(mine)
     stands.push(standsTable(itemsOn(pack, look, names), statesOn(pack, look), path => known.get(path)))
   }
   const pieces = new Bytes().u32(p.pieces.length)
@@ -375,7 +406,7 @@ export function recipe (p) {
   const rows = new Bytes()
   for (const { first, piece } of batches) rows.u32(first).u32(piece)
   const sections = [rawTable(p), madeTable(p), table, paths, find, packed, rows, lists, pieces, on, indexed(stands), sheetTable(p)]
-  const head = new Bytes().raw('RFTX').raw([7]).text(p.where.version).text(p.where.url)
+  const head = new Bytes().raw('RFTX').raw([9]).text(p.where.version).text(p.where.url)
   // Where each section starts, counted from the start of the recipe.
   let at = head.length + 4 * sections.length
   for (const s of sections) { head.u32(at); at += s.length }
@@ -405,6 +436,11 @@ function about ({ path, method, crc, packed, size }) {
   out.writeUInt16LE(Buffer.byteLength(path), 22)
   return out
 }
+
+// Where the picture that takes a game's clouds away goes, and where no game looks for it. The names are as long, so a pack that leaves the
+// clouds differs in nothing else. engine/textures/recipe.calx has the same two.
+const CLOUDS = 'assets/minecraft/textures/environment/clouds.png'
+const UNUSED = 'assets/minecraft/textures/environment/unused.png'
 
 // The zip of a pack, for its size and SHA-1. engine/textures/zip.calx writes the same.
 function measure (entries) {
