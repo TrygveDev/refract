@@ -1878,7 +1878,7 @@ With the pit, the tree, the village and the rest no line waited longer than 0.29
 
 ### The light of newer blocks
 
-What a game makes of the light it is sent ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)) only its pictures show. Two scenes, both at night:
+What a game makes of the light it is sent ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)) only its pictures show. Three scenes, all at night:
 
 | Scene | What it does |
 |---|---|

@@ -924,9 +924,9 @@ impl DigSpeeds {
 
     // The block being dug has this state, as far as the server says.
     fn becomes(self, d: mut Digger, state: i32) -> List<Sent> {
-        // Air: the server is through with it.
+        // Air: the server is through with it, and what is put there next is not being dug. A client that has broken it at one click says nothing more.
         if state == 0 { d.through = true }
-        d.state = if self.pair(mut d, state) == none { -1 } else { state }
+        d.state = if state == 0 or self.pair(mut d, state) == none { -1 } else { state }
         return self.help(mut d, false)
     }
 

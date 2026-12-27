@@ -343,7 +343,7 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Llama | colour (1.8 to 1.10.2) |
 | Mangrove Boat | shaking over bubbles (1.8 to 1.12.2) |
 | Mangrove Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
-| Mannequin | line below its name (1.8 to 1.21.8) |
+| Mannequin | line below its name (1.8 to 1.19.3) |
 | Nautilus | baby (1.8 to 1.21.1); sitting and tame, armour, saddle (1.8 to 1.21.10) |
 | Oak Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
 | Ominous Item Spawner | growing (1.8 to 1.19.3); growing and turning (1.19.4 to 1.20.4) |
