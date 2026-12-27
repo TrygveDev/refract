@@ -79,7 +79,7 @@ pub fn numbers_of(item: i32, client: i32) -> Writer? {
         all.varint(slot)
         all.varint(0)
     }
-    // An item that says nothing gets an empty list, for its stand-in does. So does one that says it in lines.
+    // An item that says nothing gets none, for its stand-in has some. So does one that says it in lines.
     if shown == 0 and first != after and not lined { return none }
     var w = Writer.new()
     w.varint(shown)
@@ -91,17 +91,24 @@ pub fn numbers_of(item: i32, client: i32) -> Writer? {
 /// them, those that such a client would show wrong are lines.
 pub fn show(patch: mut Patch, item: i32, maps: Maps, client: i32, read: bool) ! Error {
     let numbers = numbers_of(item, client) else return
-    if not patch.give(ATTRIBUTE_MODIFIERS, ATTRIBUTE_MODIFIERS, numbers) or not read { return }
-    let all = lines(item, client, patch.sharp)
-    if all.is_empty() or (try hides(patch, maps)).contains(ATTRIBUTE_MODIFIERS) { return }
-    let n = try put_below(mut patch, all, maps)
-    try patch.note(NOTE, n, CUSTOM_DATA)
+    if patch.says(ATTRIBUTE_MODIFIERS) { return }
+    // None at all is how a game says that a stack hasn't got what its item has, and not an empty list.
+    let bare = numbers.at(0usize) == 0
+    if bare { patch.remove(ATTRIBUTE_MODIFIERS, ATTRIBUTE_MODIFIERS) } else { patch.add(ATTRIBUTE_MODIFIERS, ATTRIBUTE_MODIFIERS, numbers) }
+    var n = 0
+    if read and not (try hides(patch, maps)).contains(ATTRIBUTE_MODIFIERS) {
+        let all = lines(item, client, patch.sharp)
+        n = try put_below(mut patch, all, maps)
+    }
+    if bare or n > 0 { try patch.note(NOTE, n, CUSTOM_DATA) }
 }
 
 /// Takes that off a stack that comes back and is one of `item`.
 pub fn unshow(patch: mut Patch, item: i32, client: i32) ! Error {
     if let numbers = numbers_of(item, client) { patch.take_back(ATTRIBUTE_MODIFIERS, numbers) }
-    if let n = try patch.noted(NOTE, CUSTOM_DATA) { try take_below(mut patch, n) }
+    let n = (try patch.noted(NOTE, CUSTOM_DATA)) else return
+    try take_below(mut patch, n)
+    if patch.body_of(ATTRIBUTE_MODIFIERS) == none { try patch.take_out(ATTRIBUTE_MODIFIERS, ATTRIBUTE_MODIFIERS) }
 }
 
 // What a game of protocol `client` writes below a weapon of its own like `item`. It counts Sharpness, of level `sharp`, in the damage
