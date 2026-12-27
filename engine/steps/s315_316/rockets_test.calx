@@ -1,0 +1,134 @@
+/// A rocket that carries the player of 1.9.4, 1.10.2 and 1.11, from the packets of 1.12.
+module steps.s315_316.rockets_test
+
+import gen.packets.{packet_names}
+import pipeline.{Atlas, Mode, Output, Routed, Translator}
+import state.{Bound, State}
+import step.{Step}
+import steps.s110_210.entry as a
+import steps.s210_315.entry as b
+import steps.s315_316.entry as c
+import steps.s316_335.entry as d
+import wire.{MAX_STRING, Reader, Writer}
+
+const ME: i32 = 9
+const ROCKET: i32 = 40
+
+fn find(lo: i32, hi: i32) -> Step? {
+    return match (lo, hi) {
+        (110, 210) => some(a.step()),
+        (210, 315) => some(b.step()),
+        (315, 316) => some(c.step()),
+        (316, 335) => some(d.step()),
+        _ => none,
+    }
+}
+
+fn number(version: i32, bound: Bound, name: str) -> i32 {
+    return i32.wrap(packet_names(version, State.Play, bound).position(|n| n == name)!)
+}
+
+// The speeds the client was told, out of what came of a packet.
+fn speeds(client: i32, out: Output) -> List<(f64, f64, f64)> ! Error {
+    for problem in out.problems { panic(problem.message) }
+    var told = List<(f64, f64, f64)>()
+    for packet in out.to_client {
+        if packet.id != number(client, Bound.Clientbound, "entity_velocity") { continue }
+        var r = Reader.new(out.body(packet))
+        assert((try r.varint()) == ME)
+        told.push((f64(try r.i16()) / 8000.0, f64(try r.i16()) / 8000.0, f64(try r.i16()) / 8000.0))
+    }
+    return told
+}
+
+fn server(t: mut Translator, name: str, w: own Writer) {
+    var out = Output.new()
+    _ = t.clientbound(number(335, Bound.Clientbound, name), w.into_bytes(), mut out)
+    for problem in out.problems { panic(problem.message) }
+}
+
+fn flags(t: mut Translator, who: i32, value: u8) {
+    var w = Writer.new()
+    w.varint(who)
+    // Air first, so that the flags have to be looked for.
+    w.raw([1, 1, 0xac, 0x02, 0, 0, value, 255])
+    server(mut t, "entity_metadata", w)
+}
+
+fn moves(t: mut Translator, client: i32, z: f64, stands: bool) -> List<(f64, f64, f64)> ! Error {
+    var w = Writer.new()
+    for part in [0.5, 100.0, z] { w.f64(part) }
+    w.f32(0.0)
+    w.f32(-30.0)
+    w.bool(stands)
+    var out = Output.new()
+    let id = number(client, Bound.Serverbound, "position_look")
+    if let Routed.Forward(_) = t.serverbound(id, w.into_bytes(), mut out) { return [] }
+    // The move goes on to the server whatever comes of it.
+    assert(out.to_server.len() == 1usize)
+    return try speeds(client, out)
+}
+
+// A rocket, and whom it hangs on.
+fn lit(t: mut Translator, on: i32) {
+    var w = Writer.new()
+    w.varint(ROCKET)
+    for _ in 0..16 { w.u8(0) }
+    w.u8(76)
+    for _ in 0..26 { w.u8(0) }
+    w.i32(0)
+    for _ in 0..6 { w.u8(0) }
+    server(mut t, "spawn_entity", w)
+    var m = Writer.new()
+    m.varint(ROCKET)
+    m.raw([7, 1])
+    m.varint(on)
+    m.u8(255)
+    server(mut t, "entity_metadata", m)
+}
+
+@test
+fn a_rocket_carries_who_glides() ! Error {
+    for client in [110, 210, 315] {
+        var atlas = Atlas.new([110, 210, 315, 316, 335], packet_names, find)
+        var t = match Translator.new(mut atlas, client, 335, Mode.Strict) {
+            ok(made) => made,
+            err(e) => panic(e.message),
+        }
+        t.set_state(State.Play)
+        var login = Writer.new()
+        login.i32(ME)
+        login.u8(0)
+        login.i32(0)
+        login.u8(0)
+        login.u8(20)
+        login.string("default", MAX_STRING)
+        login.bool(false)
+        server(mut t, "login", login)
+        // Somebody else's glide, and a rocket on somebody else.
+        flags(mut t, 8, 0x80)
+        lit(mut t, 8)
+        assert((try moves(mut t, client, 1.0, false)).is_empty(), "{client}")
+        flags(mut t, ME, 0x80)
+        assert((try moves(mut t, client, 2.0, false)).is_empty(), "{client}")
+        lit(mut t, ME)
+        // Up at 30 degrees: a tenth and three quarters of the look, and half of the speed there was, which was all along z.
+        let told = try moves(mut t, client, 3.0, false)
+        assert(told.len() == 1usize, "{client}")
+        let (x, y, z) = told[0]
+        assert(x == 0.0 and (y - 0.425).abs() < 0.001 and (z - 1.236).abs() < 0.001, "{client}: {x} {y} {z}")
+        // On the ground, and once more in the air.
+        assert((try moves(mut t, client, 4.0, true)).is_empty() and (try moves(mut t, client, 5.0, false)).len() == 1usize, "{client}")
+        // It has burnt out.
+        var gone = Writer.new()
+        gone.varint(1)
+        gone.varint(ROCKET)
+        server(mut t, "entity_destroy", gone)
+        assert((try moves(mut t, client, 6.0, false)).is_empty(), "{client}")
+        // The next one, and the elytra are folded.
+        lit(mut t, ME)
+        assert((try moves(mut t, client, 7.0, false)).len() == 1usize, "{client}")
+        flags(mut t, ME, 0)
+        assert((try moves(mut t, client, 8.0, false)).is_empty(), "{client}")
+    }
+}

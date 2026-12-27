@@ -94,6 +94,7 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   stand_ins.calx        The real names of mobs a client only has a stand-in for, and the hearts of mounts.
   whole.calx            What an older game can't keep of a stack, given back when a creative player hands it back.
   dig_speed.calx        The server's digging speed for blocks a client only has a stand-in for.
+  water_plants.calx     Kelp, seagrass and sea pickles, which the player sees and can't aim at up to 1.12.2.
   spyglass.calx         The narrow view through a spyglass, for a client that has none.
   brushing.calx         The arm and the sound of the player's own brush at work, for a client that has none.
   riptide.calx          The push of a trident with Riptide, for a client that has no tridents.
@@ -253,8 +254,8 @@ there (`Stop`). A handler sends by name, and `Node.places` says where a name is.
 each player, and with many of them on a server every table it reads beyond those has left the processor's cache.
 
 What looks at a server's packet before the steps do (stand-ins' names, notes on stacks, what the player digs with, picks, mounts, sounds)
-has its IDs in `Routes.looked_at`. A packet that isn't there goes straight to the steps, so something new that looks has to be added
-there too.
+has a bit in `Routes.looks`, which says for each ID who wants it. `Translator.enter` reads that number once and calls only those. A packet
+nobody wants goes straight to the steps. "Something that looks at packets" in [STEPS.md](STEPS.md) says how to add one.
 
 The host API is small:
 
@@ -306,6 +307,11 @@ ways, as the two ends are once the logins are over.
   Its `digs` are blocks the player has started to dig, asked for in the same way. For these the
   answer is a `custom_payload` on `dig_speed.CHANNEL` with the block and the tool, which goes no
   further than the engine.
+
+  The plugin asks the region in portions (`plugin/asking.calx`): up to eight questions of a player at a time, and
+  the next when the region says that it is done with those. Meanwhile the same question again is one. Calcite lets a
+  plugin's messages wait while a server is behind, and hands out all of them once it has time, so without this a slow
+  server would have a minute's questions of every player to answer in one tick.
 
   `remember` and `recall` are what a step wants remembered about the player, and that it wants to know it
   (`ctx.remember(what)`, `ctx.recall()`). The host answers a `recall` with a `custom_payload` on the engine's own
@@ -483,6 +489,9 @@ clients on 1.21.5 to 26.3. The other step leaves the text alone.
   servers did from 1.9 to 1.20.2. 1.9 to 1.11.2 read a text with a Gson (2.2.4) that takes no string by itself: they closed the connection over
   a chest with a name, a title, a line in the chat, a boss bar or the words over the player list, left a sign blank and put a book's words in quotes. 0.2.0 has that fault.
   JSON from a sign goes through `not_alone`, and a book's pages through `stored_page`. The names and lore of items keep 1.20.4's form (`stored_json`), so that a stack comes back as it was.
+- Up to 1.15.2 a game lays a page of a book out one piece of a style after the other. It cuts the first word of a piece in two if that is what doesn't fit on the line, and
+  takes a word of several pieces apart between them. `steps/s765_766/pages.calx` lays the page out as the newest game does, and puts a newline in place of the space where the
+  client would end the line elsewhere. Its test holds up to 1,600 pages against both games' rules. The chat of those games cuts the same way. It is left as it is: a line there is nearly three times as wide, so it is rare, and the player may have set another width.
 - The packets that only carry texts are declared once, in `engine/types/text_packets.calx`, and both steps use it. A new packet with a
   text in it goes there, and in `tests/harness/lib/text-places.js`, whose test fails until it does.
 - A step that makes a text itself, such as the chat frames of `s758_759`, runs it through

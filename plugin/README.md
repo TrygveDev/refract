@@ -4,7 +4,7 @@ Refract lets players on Minecraft Java 1.8 to 26.3 join your Calcite 26.4.1 serv
 
 ## Install
 
-1. Use **Calcite 26.4.1**, the nightly build of 24 December 2026 or a newer one. On an older one players on older versions can't join, or something won't work
+1. Use **Calcite 1.0.0** or newer, for Minecraft 26.4.1. On an older one players on older versions can't join, or something won't work
    for them, and [the log says so](#is-calcite-too-old). Calcite's Legacy build, for processors without AVX2, is fine too.
 2. Stop the server and put [**refract.calcite**](https://github.com/TrygveDev/refract/releases/latest/download/refract.calcite) in `plugins/`. Keep only one copy.
 3. Start the server. The log says `Loaded plugin refract 0.3.0`.
@@ -29,27 +29,27 @@ have [strict trust](#servers-with-strict-trust) on.
 Everyone plays in the same world. What a game doesn't know is shown as the closest thing it has, under its real name.
 With [a small resource pack](#newer-textures) from your server, much of it is shown as itself.
 
-How much of 26.4.1 they see or hear as itself, once they said yes to the pack:
+The numbers say how much of 26.4.1 they see, hear and use as it really is, once they said yes to that pack:
 
 <!-- The table of versions is made by tests/harness/bin/compatibility.js. Do not edit it by hand. -->
 
 | Version | Joins and plays | Blocks | Items | Mobs | Sounds | Use | What works differently |
 |---|:---:|---:|---:|---:|---:|---:|---|
 | 26.4 to 26.4.1 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | Nothing |
-| 26.1 to 26.3 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 99 % | With the pack, some newer blocks turn into the closest older one from 32 blocks away, and nearer where there are very many of them (1.9 to 26.3) |
-| 1.21.9 to 1.21.11 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 98 % | The same, and the player doesn't see their own spear being charged, only that of others (1.21.2 to 1.21.10) |
-| 1.21.2 to 1.21.8 | ✅ | 🟩 98 % | 🟩 100 % | 🟩 96 % | 🟩 98 % | 🟩 97 % | The same |
-| 1.19.4 to 1.21.1 | ✅ | 🟩 97 % | 🟩 100 % | 🟩 93 % | 🟩 98 % | 🟩 97 % | The same, and the game doesn't show a spear being charged (1.9 to 1.21.1) |
-| 1.19 to 1.19.3 | ✅ | 🟩 95 % | 🟩 100 % | 🟨 80 % | 🟩 98 % | 🟩 96 % | The same, and without the pack the smithing table opens as a hopper; on a server in online mode nobody sees their chat until the owner sets `enforce-secure-profile=false` (up to 1.19.2) |
-| 1.17 to 1.18.2 | ✅ | 🟩 95 % | 🟩 100 % | 🟧 73 % | 🟩 97 % | 🟩 95 % | The same |
-| 1.14 to 1.16.5 | ✅ | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟩 90 % | The same, and players see 256 of the world's 384 blocks of height at a time, those around them |
-| 1.13 to 1.13.2 | ✅ | 🟩 95 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 87 % | The same, and a lectern opens as its book, and without the pack looms, stonecutters, grindstones and cartography tables open as other windows |
-| 1.9 to 1.12.2 | ✅ | 🟩 93 % | 🟩 98 % | 🟧 50 % | 🟩 95 % | 🟨 83 % | The same |
-| 1.8 to 1.8.9 | ✅ | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟥 22 % | 🟨 81 % | The same, and the pack is off until the player turns it on; with the pack, whole newer blocks turn into the closest older one some nine blocks away, and the others always are it; there is no off hand and no attack cooldown to see; a mount shows one rider, and elytra can't be steered |
-| 1.8 to 1.8.9 with the pack turned on | ✅ | 🟥 43 % | 🟥 32 % | 🟥 43 % | 🟩 95 % | 🟨 81 % | The same |
+| 26.1 to 26.3 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 99 % | From more than 32 blocks away, some newer blocks look like a similar older one. |
+| 1.21.9 to 1.21.11 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 98 % | Players don't see their own spear being charged (1.21.10 and older). From more than 32 blocks away, some newer blocks look like a similar older one. |
+| 1.21.2 to 1.21.8 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 98 % | 🟩 97 % | Players don't see their own spear being charged. From more than 32 blocks away, some newer blocks look like a similar older one. |
+| 1.19.4 to 1.21.1 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 93 % | 🟩 98 % | 🟩 97 % | Players don't see a spear being charged. From more than 32 blocks away, some newer blocks look like a similar older one. |
+| 1.19 to 1.19.3 | ✅ | 🟩 97 % | 🟩 100 % | 🟨 88 % | 🟩 98 % | 🟩 96 % | These players can't chat on a server in online mode until the owner changes one setting (1.19.2 and older). Without the resource pack, the smithing table opens as a hopper. Players don't see a spear being charged. From more than 32 blocks away, some newer blocks look like a similar older one. |
+| 1.17 to 1.18.2 | ✅ | 🟩 97 % | 🟩 100 % | 🟨 83 % | 🟩 97 % | 🟩 95 % | These players can't chat on a server in online mode until the owner changes one setting. Without the resource pack, the smithing table opens as a hopper. Players don't see a spear being charged. From more than 32 blocks away, some newer blocks look like a similar older one. |
+| 1.14 to 1.16.5 | ✅ | 🟩 95 % | 🟩 100 % | 🟨 81 % | 🟩 96 % | 🟩 90 % | Players see 256 of the world's 384 blocks of height at a time, those around them. These players can't chat on a server in online mode until the owner changes one setting. Without the resource pack, the smithing table opens as a hopper. Players don't see a spear being charged. From more than 32 blocks away, some newer blocks look like a similar older one. |
+| 1.13 to 1.13.2 | ✅ | 🟩 95 % | 🟩 99 % | 🟨 81 % | 🟩 96 % | 🟨 87 % | A lectern opens as the book on it. Without the resource pack, some newer windows, such as the loom's, open as older ones. Players see 256 of the world's 384 blocks of height at a time, those around them. These players can't chat on a server in online mode until the owner changes one setting. Players don't see a spear being charged. From more than 32 blocks away, some newer blocks look like a similar older one. |
+| 1.9 to 1.12.2 | ✅ | 🟩 94 % | 🟩 98 % | 🟨 79 % | 🟩 95 % | 🟨 83 % | A lectern opens as the book on it. Without the resource pack, some newer windows, such as the loom's, open as older ones. Players see 256 of the world's 384 blocks of height at a time, those around them. These players can't chat on a server in online mode until the owner changes one setting. Players don't see a spear being charged. From more than 32 blocks away, some newer blocks look like a similar older one. |
+| 1.8 to 1.8.9 | ✅ | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟥 22 % | 🟨 81 % | Most newer blocks, items and mobs look like a similar one from 1.8. Players can turn on a resource pack, which plays the newer sounds and shows some of the blocks as they really look, many of those only up close. There is no off hand. Elytra open with two quick presses of the jump key in the air. Some newer windows, such as the loom's, open as older ones. A lectern opens as the book on it. Players see 256 of the world's 384 blocks of height at a time, those around them. These players can't chat on a server in online mode until the owner changes one setting. |
+| 1.8 to 1.8.9 with the pack turned on | ✅ | 🟥 43 % | 🟥 32 % | 🟥 43 % | 🟩 95 % | 🟨 81 % | Most newer blocks, items and mobs look like a similar one from 1.8. Some blocks look as they really do, many of those only up close. There is no off hand. Elytra open with two quick presses of the jump key in the air. Some newer windows, such as the loom's, open as older ones. A lectern opens as the book on it. Players see 256 of the world's 384 blocks of height at a time, those around them. These players can't chat on a server in online mode until the owner changes one setting. |
 
-🟩 90 % or more · 🟨 75 % or more · 🟧 50 % or more · 🟥 less, rounded down. A row has the number of its lowest version. **Use** is how many of all blocks, items and windows work just like on 26.4.1.
-On 1.8 the pack is off until the player turns it on, so 1.8 has a row for everybody who joins and one for who did.
+🟩 90 % or more · 🟨 75 % or more · 🟧 50 % or more · 🟥 less, rounded down. A row for several versions has the lowest number of them. **Use** is how many blocks, items and windows work just like on 26.4.1.
+On 1.8 the resource pack is off until the player turns it on, so 1.8 has two rows: one without it and one with it.
 
 <!-- End of the table of versions. -->
 
@@ -64,7 +64,7 @@ Every single version, how each number is counted, and what was played in Mojang'
 - **On Windows everyone has to join again after a `restart`**, whatever version they play. Calcite can't restart by itself there: it stops, and
   whatever runs your server has to start it again. On Linux everyone stays on, and older games load the world anew where they stood.
 - **1.16.5 and older see 256 blocks of height at a time**, those around the player. They can go everywhere, but in a deep mine and high up [the height on F3 is 64 off](#the-whole-height).
-- **1.8** shows one rider on a mount, and can't steer with elytra.
+- **1.8** opens elytra by pressing jump twice in the air, turns come a little late, and a wall hurts more on a slow line.
 - **On a server in online mode, players on 1.19.2 and older can't chat** until you [change one setting](#chat-on-a-server-in-online-mode).
 - **Many older players take a lot of the server's time.** On one of GitHub's small machines Refract took 10 to 11 ms of each tick for 20 bots on a mix of versions, who built and flew about all the time, and
   53 ms for 50. A tick has 50 ms in all, so that server ran slowly. Nobody has tried 100. [The numbers](../docs/dev/TESTING.md#what-older-players-cost).
@@ -126,25 +126,31 @@ Players get the pack from your server, on the address and port they play on.
 - They cost your server time too, most of all for players on 1.9 to 1.12.2: up to 0.1 ms of each tick for each of them, measured with twenty who kept running through a dense town of such
   blocks. That is 2 ms for all twenty, and a tick has 50. On 1.13.2 it was 0.02 ms. If your server is short of time and many play on those versions, set `newer_textures_displays` to 0, and it is nothing.
   It counts for players on every version.
-- On 1.16.5 and older the pack also takes the clouds away. With `whole_height = false` these games draw them [right above the sea](#true-heights), as white boxes on every beach, and the pack is the same for both.
+- On 1.16.5 and older with `whole_height = false` the pack also takes the clouds away. These games draw them [right above the sea](#true-heights) then, as white boxes on every beach. By default, and with `true_heights = true`, they are where they should be, and the pack leaves them alone.
 
 To turn the pack off, set `newer_textures = false` in [the settings](#settings). How it works, and what can't be shown and why, is in
 [Newer textures on older clients](../docs/dev/LEGACY_TEXTURES.md).
 
 ### Newer mobs
 
-With the pack, players on 1.19.4 and newer see mobs their game lacks as they really look: the copper golem in each stage of its weathering, the bogged, the armadillo, the creaking, the breeze, the happy ghast,
+With the pack, players on 1.9 and newer see mobs their game lacks as they really look: the copper golem in each stage of its weathering, the bogged, the armadillo, the creaking, the breeze, the happy ghast,
 the nautilus, the zombie nautilus, the parched, the frostbite and the sulfur cube with the block it has swallowed, and their babies. The same goes for the cows, pigs
-and chickens of cold and warm places, which 1.21.4 and older don't have. [ENTITIES](../docs/ENTITIES.md) has the versions. Without the pack, and on older versions, each is the closest old mob.
+and chickens of cold and warm places, which 1.21.4 and older don't have, for wolves with the coats 1.20.4 and older don't have, and for the camel husk.
+The young of nearly all mobs got shapes of their own in 26.1. Players on 1.9 to 1.21.11 see those too: calves, piglets, chicks, lambs in the color of their wool, kittens, foals, and the children of villagers and zombies.
+On 1.9 to 1.19.3 it goes for nearly all the others too that a game is too old for, from the drowned, phantoms, foxes, pandas, bees, piglins, striders and axolotls to the warden, frogs, camels and sniffers. Glow squids and cats are
+an old mob of the same shape there, and on 1.9 to 1.12.2 one tropical fish in ten has the pattern of another. [ENTITIES](../docs/ENTITIES.md) has the versions. Without the pack, and on 1.8, each is the closest old mob.
 
 - They turn, look around, turn red when they are hurt and fall when they die. Each walks or swims in its own way, and those with a bow aim. What else only their own models do is missing: a golem that opens a chest, or an
   armadillo rolling up. That one is a ball at once.
-- A happy ghast wears its harness, with the goggles down while somebody rides, and a nautilus its saddle and its armor.
+- A happy ghast wears its harness, with the goggles down while somebody rides, and a nautilus its saddle and its armor. A wolf that is tame has its collar in the right color, sits when it is told to, and wears its armor. Foxes sit and sleep, grown pandas sit and lie on their backs, and camels sit down. A camel's saddle isn't seen up to 1.19.2, nor a camel husk's up to 1.21.4.
 - Boats of pale oak and poplar look like oak ones to games that lack them. Those games draw a boat even when they are told to hide it, so nothing can be shown in its place.
-- Who steers a nautilus sees it as the old mob while they do, and who sits on a happy ghast doesn't see it, because it would hide everything below them. Everyone else sees the real ones.
 - A hit or a click goes by the size of the old mob, which is still there although nobody sees it.
 - One that rides something is the old mob, and so are those beyond the nearest 32, or fewer where the mobs have many parts or never hold still: of bogged it is 21, and of happy ghasts 12. Change that number with `newer_mobs` in [the settings](#settings). 32 golems take 0.04 to 0.09 ms of
   a tick for each player who sees them.
+- On 1.9 to 1.19.3 it is half as many, so 16 golems, because armor stands show them there, which those games draw more slowly. The same stands show newer blocks, so there are fewer over blocks while such mobs are near. Mobs
+  shown so have no shadow, and a happy ghast is too large for it and stays the old mob: only its young look real.
+  An axolotl on land holds its legs as if it swam.
+  Who rides a camel or a llama that their game lacks sees a horse while they do, because the game moves that one by itself. Everyone else sees the real one.
 
 ### Newer windows
 
@@ -176,7 +182,7 @@ The server hands them out itself, and fetches as much from Mojang once for each 
 
 - **Your own steps, and the blocks you dig, break and place yourself,** still sound like the block an older game shows. A game plays these by itself. When somebody else walks, builds or breaks a block, you hear the real sound.
 - **On [1.8](#newer-textures-on-18)** they come with the pack a player turns on there. The file for those who put it in themselves has none.
-- **On a server with [a pack of its own](#a-resource-pack-of-your-own)** or of another plugin players on 1.20.2 and older get them in one file with that pack. There is room for that in most versions if yours has up to 25 MB, and in none if it has 45 or more.
+- **On a server with [a pack of its own](#a-resource-pack-of-your-own)** or of another plugin players on 1.20.2 and older get them in one file with that pack. There is room for that in most versions if yours has up to 23 MB, in half of them with 25, and in none if it has 45 or more.
 - `newer_sounds = false` in [the settings](#settings) turns them off, for a server that pays for what it sends. The textures stay.
 
 Which sounds each version has, from its own game and from the pack: [every sound](../docs/SOUNDS.md).
@@ -216,6 +222,7 @@ Keep it as it is, with `resource-pack` in `calcite.properties`. It always wins.
   - [Newer sounds](#newer-sounds) go into a second file behind that, half a minute later. A player who got the first one downloads the second at the next join, with your pack in it once more.
     A game that can't download it is offered the first one again, and after that your pack alone.
   - Only for a pack of up to 25 MB. Your server hands the file out itself, on the port you play on, once to each player. `newer_textures_joined_mb` changes the limit, up to 50, and 0 turns this off.
+    1.14.4 and older take no file over 50 MB, Refract's textures included. So with a pack of 47 MB or more, some of those players get yours alone, and the log says which.
     A server you made with an older Refract keeps the 10 it has in `plugins/refract/config.toml` until you change it.
   - Only up to 1 MB if the web server your pack is on can't hand out parts of a file. Most can. The log says so if yours can't.
   - If anything goes wrong, those players get your pack alone, from its own address, and the log says why. The same goes for a larger pack.
@@ -302,10 +309,11 @@ startup. New settings are added to your file by themselves.
 | `newer_textures` | `true` | Offers players on older versions a resource pack that shows [newer blocks and items](#newer-textures) as themselves. |
 | `newer_sounds` | `true` | Gives them [the newer sounds](#newer-sounds) with that pack, up to 13 MB more for each player, once. Needs `newer_textures`. |
 | `newer_textures_displays` | `1024` | How many displays at most each player on 1.19.4 to 26.3 gets over newer blocks near them, 0 to 1024. Players on 1.9 to 1.19.3 get half as many armor stands, which are slower to draw, and those on 1.8 a quarter. With 0 these blocks look like the closest old ones, and a server with many players on 1.9 to 1.12.2 saves [up to 0.1 ms of each tick for each](#newer-textures). |
-| `newer_mobs` | `32` | How many newer mobs near each player on 1.19.4 to 26.3 are shown [as they really look](#newer-mobs), 0 to 256. The others, and with 0 all of them, are the closest old mob. |
+| `newer_mobs` | `32` | How many newer mobs near each player on 1.19.4 to 26.3 are shown [as they really look](#newer-mobs), 0 to 256, and half as many on 1.9 to 1.19.3. The others, and with 0 all of them, are the closest old mob. |
 | `newer_textures_1_8` | `false` | Offers the pack to everyone on 1.8 as they join. **Read [the notice](#newer-textures-on-18) first:** without a certain folder, a player's game crashes when they say yes. |
 | `newer_textures_1_8_message` | `true` | While `newer_textures_1_8` is `false`, tells players on 1.8 about the pack in the chat and lets [each of them turn it on](#newer-textures-on-18). |
 | `newer_textures_joined_mb` | `25` | How large [your own resource pack](#a-resource-pack-of-your-own) may be, in MB, for players on 1.20.2 and older to get it and the newer textures in one file. 0 to 50, and 0 turns it off. |
+| `attack_cooldown_1_8` | `true` | Shows players on 1.8 a thin line under the crosshair while their weapon loads after a blow, which their game knows nothing of. It is a subtitle and makes way for your own titles. Where nothing has to load, because players have a high attack speed, it never shows. |
 | `newer_textures_source` | `""` | Another address for Minecraft's client file, if the server can't reach Mojang's. |
 | `whole_height` | `true` | Lets players on 1.16.5 and older see and reach [the whole height](#the-whole-height) of a world, 256 blocks of it at a time. With `false` they always see the same 256. |
 | `true_heights` | `false` | Only with `whole_height = false`: which 256 blocks of the overworld those players always see. See [True heights](#true-heights). |
@@ -341,7 +349,7 @@ With `whole_height = true`, the default, it does nothing.
 |---|---|---|
 | See the overworld | from y -64 to 191 | from y 0 to 255 |
 | Read heights (F3, minimaps and other client mods) | 64 too high: the sea is at 127 | as on the server: the sea is at 63 |
-| See the clouds | at server y 64, right above the sea, and none with [the pack](#newer-textures) | at y 128, as on an old server, and none with the pack |
+| See the clouds | at server y 64, right above the sea, and none with [the pack](#newer-textures) | at y 128, as on an old server |
 | Dig and explore below y 0 | yes, down to the bedrock | no |
 | See builds and mountains above y 191 | no | yes, up to y 255 |
 | Work with `/tp`, command blocks and coordinates in chat or on signs | only after taking 64 off the height they read | yes, the heights agree |

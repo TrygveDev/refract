@@ -1,0 +1,482 @@
+{
+ "max_fps": 120,
+ "commands": [
+  "difficulty normal",
+  "gamerule spawn_mobs false",
+  "gamerule mob_drops false",
+  "gamerule advance_time false",
+  "gamerule mob_griefing false",
+  "time set noon",
+  "kill @e[type=!player]"
+ ],
+ "steps": [
+  {
+   "key": "F1"
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    0.5
+   ],
+   "look": [
+    0.5,
+    0.3,
+    4
+   ]
+  },
+  {
+   "command": "summon sheep -1.6 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[130f,0f],Age:-24000,Color:0b}"
+  },
+  {
+   "command": "summon sheep -0.55 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[142f,0f],Age:-24000,Color:14b}"
+  },
+  {
+   "command": "summon sheep 0.5 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[155f,0f],Age:-24000,Color:15b}"
+  },
+  {
+   "command": "summon sheep 1.55 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[168f,0f],Age:-24000,Color:12b}"
+  },
+  {
+   "command": "summon sheep 2.6 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f],Age:-24000,Color:5b,Sheared:1b}"
+  },
+  {
+   "command": "summon sheep -1.6 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[130f,0f],Age:-24000,Color:0b,Sheared:1b}"
+  },
+  {
+   "command": "summon sheep -0.2 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[147f,0f],Age:-24000,Color:4b}"
+  },
+  {
+   "command": "summon sheep 1.2 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[163f,0f],Age:-24000,Color:6b}"
+  },
+  {
+   "command": "summon sheep 2.6 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f],Age:-24000,Color:8b}"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "lambs, one of them shorn"
+  },
+  {
+   "film": "lambs walk away",
+   "part": [
+    640,
+    300
+   ],
+   "commands": [
+    "setblock 0 -63 0 minecraft:repeating_command_block{auto:1b,TrackOutput:0b,Command:\"execute as @e[tag=walks] at @s run tp @s ~ ~ ~0.08 90 0\"}",
+    2500,
+    "setblock 0 -63 0 minecraft:dirt",
+    500
+   ]
+  },
+  {
+   "film": "they are hit",
+   "part": [
+    640,
+    300
+   ],
+   "commands": [
+    "execute as @e[tag=walks] run damage @s 1",
+    1500
+   ]
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    0.5
+   ],
+   "look": [
+    0.5,
+    0.3,
+    4
+   ]
+  },
+  {
+   "command": "summon horse -1.6 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[130f,0f],Age:-24000,Variant:0}"
+  },
+  {
+   "command": "summon horse -0.55 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[142f,0f],Age:-24000,Variant:257}"
+  },
+  {
+   "command": "summon horse 0.5 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[155f,0f],Age:-24000,Variant:514}"
+  },
+  {
+   "command": "summon horse 1.55 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[168f,0f],Age:-24000,Variant:771}"
+  },
+  {
+   "command": "summon horse 2.6 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f],Age:-24000,Variant:1028}"
+  },
+  {
+   "command": "summon horse -2.3 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[121f,0f],Age:-24000,Variant:5}"
+  },
+  {
+   "command": "summon horse -0.9 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[138f,0f],Age:-24000,Variant:262}"
+  },
+  {
+   "command": "summon donkey 0.5 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[155f,0f],Age:-24000}"
+  },
+  {
+   "command": "summon mule 1.9 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[172f,0f],Age:-24000}"
+  },
+  {
+   "command": "summon skeleton_horse 3.3 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[189f,0f],Age:-24000}"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "foals"
+  },
+  {
+   "film": "foals walk away",
+   "part": [
+    640,
+    300
+   ],
+   "commands": [
+    "setblock 0 -63 0 minecraft:repeating_command_block{auto:1b,TrackOutput:0b,Command:\"execute as @e[tag=walks] at @s run tp @s ~ ~ ~0.08 90 0\"}",
+    2500,
+    "setblock 0 -63 0 minecraft:dirt",
+    500
+   ]
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    0.5
+   ],
+   "look": [
+    0.5,
+    0.3,
+    4
+   ]
+  },
+  {
+   "command": "summon cat -1.6 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[130f,0f],Age:-24000,variant:\"minecraft:tabby\"}"
+  },
+  {
+   "command": "summon cat -0.55 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[142f,0f],Age:-24000,variant:\"minecraft:siamese\"}"
+  },
+  {
+   "command": "summon cat 0.5 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[155f,0f],Age:-24000,variant:\"minecraft:calico\"}"
+  },
+  {
+   "command": "summon cat 1.55 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[168f,0f],Age:-24000,variant:\"minecraft:white\"}"
+  },
+  {
+   "command": "summon ocelot 2.6 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f],Age:-24000}"
+  },
+  {
+   "command": "summon cat -2.3 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[121f,0f],Age:-24000,Owner:[I;1,2,3,4],CollarColor:11b,variant:\"minecraft:red\"}"
+  },
+  {
+   "command": "summon cat -0.9 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[138f,0f],Age:-24000,Owner:[I;1,2,3,4],CollarColor:14b,variant:\"minecraft:jellie\"}"
+  },
+  {
+   "command": "summon cat 0.5 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[155f,0f],Age:-24000,Owner:[I;1,2,3,4],CollarColor:5b,variant:\"minecraft:british_shorthair\",Sitting:1b}"
+  },
+  {
+   "command": "summon cat 1.9 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[172f,0f],Age:-24000,Owner:[I;1,2,3,4],CollarColor:4b,variant:\"minecraft:persian\",Sitting:1b}"
+  },
+  {
+   "command": "summon cat 3.3 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[189f,0f],Age:-24000,Owner:[I;1,2,3,4],CollarColor:0b,variant:\"minecraft:ragdoll\"}"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "kittens, those behind tame"
+  },
+  {
+   "film": "kittens walk away",
+   "part": [
+    640,
+    300
+   ],
+   "commands": [
+    "setblock 0 -63 0 minecraft:repeating_command_block{auto:1b,TrackOutput:0b,Command:\"execute as @e[tag=walks] at @s run tp @s ~ ~ ~0.08 90 0\"}",
+    2500,
+    "setblock 0 -63 0 minecraft:dirt",
+    500
+   ]
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    0.5
+   ],
+   "look": [
+    0.5,
+    0.3,
+    4
+   ]
+  },
+  {
+   "command": "summon rabbit -1.6 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[130f,0f],Age:-24000,RabbitType:0}"
+  },
+  {
+   "command": "summon rabbit -0.55 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[142f,0f],Age:-24000,RabbitType:1}"
+  },
+  {
+   "command": "summon rabbit 0.5 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[155f,0f],Age:-24000,RabbitType:3}"
+  },
+  {
+   "command": "summon rabbit 1.55 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[168f,0f],Age:-24000,RabbitType:4}"
+  },
+  {
+   "command": "summon rabbit 2.6 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f],Age:-24000,RabbitType:5}"
+  },
+  {
+   "command": "summon cow -2.3 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[121f,0f],Age:-24000,variant:\"minecraft:temperate\"}"
+  },
+  {
+   "command": "summon cow -0.9 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[138f,0f],Age:-24000,variant:\"minecraft:warm\"}"
+  },
+  {
+   "command": "summon cow 0.5 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[155f,0f],Age:-24000,variant:\"minecraft:cold\"}"
+  },
+  {
+   "command": "summon mooshroom 1.9 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[172f,0f],Age:-24000,Type:\"red\"}"
+  },
+  {
+   "command": "summon mooshroom 3.3 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[189f,0f],Age:-24000,Type:\"brown\"}"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "young rabbits, calves and mooshrooms"
+  },
+  {
+   "film": "rabbits and calves walk away",
+   "part": [
+    640,
+    300
+   ],
+   "commands": [
+    "setblock 0 -63 0 minecraft:repeating_command_block{auto:1b,TrackOutput:0b,Command:\"execute as @e[tag=walks] at @s run tp @s ~ ~ ~0.08 90 0\"}",
+    2500,
+    "setblock 0 -63 0 minecraft:dirt",
+    500
+   ]
+  },
+  {
+   "command": "time set 12700"
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    0.5
+   ],
+   "look": [
+    0.5,
+    0.3,
+    4
+   ]
+  },
+  {
+   "command": "summon villager -1.6 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[130f,0f],Age:-24000,VillagerData:{type:\"minecraft:plains\",profession:\"minecraft:none\",level:1}}"
+  },
+  {
+   "command": "summon villager -0.55 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[142f,0f],Age:-24000,VillagerData:{type:\"minecraft:desert\",profession:\"minecraft:none\",level:1}}"
+  },
+  {
+   "command": "summon villager 0.5 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[155f,0f],Age:-24000,VillagerData:{type:\"minecraft:snow\",profession:\"minecraft:none\",level:1}}"
+  },
+  {
+   "command": "summon villager 1.55 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[168f,0f],Age:-24000,VillagerData:{type:\"minecraft:swamp\",profession:\"minecraft:none\",level:1}}"
+  },
+  {
+   "command": "summon villager 2.6 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f],Age:-24000,VillagerData:{type:\"minecraft:taiga\",profession:\"minecraft:none\",level:1}}"
+  },
+  {
+   "command": "summon zombie_villager -2.3 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[121f,0f],IsBaby:1b,VillagerData:{type:\"minecraft:plains\",profession:\"minecraft:none\",level:1}}"
+  },
+  {
+   "command": "summon zombie_villager -0.9 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[138f,0f],IsBaby:1b,VillagerData:{type:\"minecraft:savanna\",profession:\"minecraft:none\",level:1}}"
+  },
+  {
+   "command": "summon zombie 0.5 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[155f,0f],IsBaby:1b}"
+  },
+  {
+   "command": "summon zombified_piglin 1.9 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[172f,0f],IsBaby:1b}"
+  },
+  {
+   "command": "summon husk 3.3 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[189f,0f],IsBaby:1b}"
+  },
+  {
+   "command": "summon drowned 0.5 -60 5.8 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[155f,0f],IsBaby:1b}"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "children"
+  },
+  {
+   "film": "children walk away",
+   "part": [
+    640,
+    300
+   ],
+   "commands": [
+    "setblock 0 -63 0 minecraft:repeating_command_block{auto:1b,TrackOutput:0b,Command:\"execute as @e[tag=walks] at @s run tp @s ~ ~ ~0.08 90 0\"}",
+    2500,
+    "setblock 0 -63 0 minecraft:dirt",
+    500
+   ]
+  },
+  {
+   "command": "time set noon"
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    0.5
+   ],
+   "look": [
+    0.5,
+    0.3,
+    4
+   ]
+  },
+  {
+   "command": "summon pig -1.6 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[130f,0f],Age:-24000,variant:\"minecraft:temperate\"}"
+  },
+  {
+   "command": "summon pig -0.55 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[142f,0f],Age:-24000,variant:\"minecraft:warm\"}"
+  },
+  {
+   "command": "summon pig 0.5 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[155f,0f],Age:-24000,variant:\"minecraft:cold\"}"
+  },
+  {
+   "command": "summon chicken 1.55 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[168f,0f],Age:-24000,variant:\"minecraft:temperate\"}"
+  },
+  {
+   "command": "summon chicken 2.6 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f],Age:-24000,variant:\"minecraft:warm\"}"
+  },
+  {
+   "command": "summon goat -2.3 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[121f,0f],Age:-24000}"
+  },
+  {
+   "command": "summon turtle -0.9 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[138f,0f],Age:-24000}"
+  },
+  {
+   "command": "summon fox 0.5 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[155f,0f],Age:-24000}"
+  },
+  {
+   "command": "summon panda 1.9 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[172f,0f],Age:-24000}"
+  },
+  {
+   "command": "summon wolf 3.3 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[189f,0f],Age:-24000,variant:\"minecraft:pale\"}"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "piglets, chicks and kids"
+  },
+  {
+   "film": "piglets and chicks walk away",
+   "part": [
+    640,
+    300
+   ],
+   "commands": [
+    "setblock 0 -63 0 minecraft:repeating_command_block{auto:1b,TrackOutput:0b,Command:\"execute as @e[tag=walks] at @s run tp @s ~ ~ ~0.08 90 0\"}",
+    2500,
+    "setblock 0 -63 0 minecraft:dirt",
+    500
+   ]
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    0.5
+   ],
+   "look": [
+    0.5,
+    0.3,
+    4
+   ]
+  },
+  {
+   "command": "summon llama -1.6 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[130f,0f],Age:-24000}"
+  },
+  {
+   "command": "summon polar_bear -0.55 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[142f,0f],Age:-24000}"
+  },
+  {
+   "command": "summon camel 0.5 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[155f,0f],Age:-24000}"
+  },
+  {
+   "command": "summon armadillo 1.55 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[168f,0f],Age:-24000}"
+  },
+  {
+   "command": "summon axolotl 2.6 -60 2.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f],Age:-24000}"
+  },
+  {
+   "command": "summon piglin -2.3 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[121f,0f],IsBaby:1b,IsImmuneToZombification:1b}"
+  },
+  {
+   "command": "summon hoglin -0.9 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[138f,0f],IsBaby:1b,IsImmuneToZombification:1b}"
+  },
+  {
+   "command": "summon bee 0.5 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[155f,0f],Age:-24000}"
+  },
+  {
+   "command": "summon strider 1.9 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[172f,0f],Age:-24000}"
+  },
+  {
+   "command": "summon fox 3.3 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[189f,0f],Age:-24000,Type:\"snow\"}"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "other young ones"
+  },
+  {
+   "film": "others walk away",
+   "part": [
+    640,
+    300
+   ],
+   "commands": [
+    "setblock 0 -63 0 minecraft:repeating_command_block{auto:1b,TrackOutput:0b,Command:\"execute as @e[tag=walks] at @s run tp @s ~ ~ ~0.08 90 0\"}",
+    2500,
+    "setblock 0 -63 0 minecraft:dirt",
+    500
+   ]
+  }
+ ]
+}

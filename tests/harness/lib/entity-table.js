@@ -114,7 +114,7 @@ export async function clientRows (xlate, protocol) {
     }
     const made = r.spawned && MADE[r.type]?.find(m => m.as === r.as && protocol < (m.to ?? Infinity))
     if (made && !made.hit) return { type: r.type, as: r.as, itself: false, spawned: true, named: false, real: box(r.type, NEWEST), box: box(r.type, NEWEST), lost: {}, problems: r.problems, made }
-    return { type: r.type, as: r.as, itself: r.spawned && (r.as === r.type || isKind(r, protocol)), spawned: r.spawned, named: r.spawned && protocol < namedBefore.get(r.type), real: box(r.type, NEWEST), box: r.as && shownBox(r, protocol), lost, problems: r.problems, ...(made && { made }) }
+    return { type: r.type, as: r.as, itself: r.spawned && (r.as === r.type || isKind(r, protocol)), spawned: r.spawned, named: r.spawned && !made && protocol < namedBefore.get(r.type), real: box(r.type, NEWEST), box: r.as && shownBox(r, protocol), lost, problems: r.problems, ...(made && { made }) }
   })
 }
 

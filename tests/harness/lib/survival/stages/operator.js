@@ -1,7 +1,7 @@
 // A second player is made an operator, loses the rights, and joins as an operator. An operator gets
 // the big tree of commands. The client must be able to read all of it, complete a command with it, and
 // use one.
-import { paths, registriesIn, unreadable } from '../command-tree.js'
+import { paths, registriesIn, silenced, unreadable } from '../command-tree.js'
 import { joins, listen, send } from '../player.js'
 import { component, plainText } from '../text.js'
 
@@ -42,6 +42,8 @@ class Guest {
     if (!tree) throw new Error(`${whose} gets no tree of commands`)
     const wrong = unreadable(this.ctx.protocol, tree, this.registries)
     if (wrong.length) this.ctx.problem(`${whose} can't read ${wrong.length} arguments: ${wrong.slice(0, 5).join('; ')}`, wrong)
+    const mute = silenced(tree)
+    if (mute.length) this.ctx.problem(`${whose} gets no suggestions in ${mute.length} places: ${mute.slice(0, 5).join('; ')}`, mute)
     return tree
   }
 
@@ -78,6 +80,8 @@ export default {
     const old = protocol < TREE
     const use = async guest => {
       if (old) await guest.complete('/tim', '/time')
+      await guest.complete('/give @s minecraft:copper_go', 'minecraft:copper_golem_statue')
+      await guest.complete('/setblock ~ ~ ~ minecraft:copper_go', 'minecraft:copper_golem_statue')
       const words = await guest.complete('/advancement grant @s only ', 'minecraft:adventure/adventuring_time')
       return `${words} advancements to complete with, /time says "${await guest.type('time set noon')}"`
     }

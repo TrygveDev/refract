@@ -134,6 +134,38 @@ fn entity_teleports_become_absolute() {
 }
 
 @test
+fn a_move_behind_a_teleport_counts_from_before_it() {
+    let zeros = "00000000000000000000000000000000"
+    let one = "3ff0000000000000"
+    let two = "4000000000000000"
+    let nil = "0000000000000000"
+    let still = "{nil}{nil}{nil}"
+    let goes = cb("entity_teleport")
+    var t = translator(State.Play)
+    // An arrow at (1, 0, 0) that a command puts at (1, 1, 0). The server says so twice.
+    _ = down(mut t, State.Play, "spawn_entity", "08{zeros}06{one}{nil}{nil}00000000000000000000")
+    let put = down(mut t, State.Play, "entity_teleport", "08{one}{one}{nil}{still}00000000000000000000000000")
+    assert(put == ["{goes}:08{one}{one}{nil}000000"], "{put}")
+    let again = down(mut t, State.Play, "rel_entity_move", String("0800001000000000"))
+    assert(again == ["{goes}:08{one}{one}{nil}000000"], "{again}")
+    // The next move is one from there.
+    let next = down(mut t, State.Play, "rel_entity_move", String("0800001000000001"))
+    assert(next == ["{cb("rel_entity_move")}:0800001000000001"], "{next}")
+    // It is at (1, 2, 0) now. A teleport of one more, relative, and one more of that kind count from where it is.
+    _ = down(mut t, State.Play, "entity_teleport", "08{nil}{one}{nil}{still}00000000000000000000000300")
+    let more = down(mut t, State.Play, "entity_teleport", "08{nil}{one}{nil}{still}00000000000000000000000300")
+    assert(more == ["{goes}:08{one}4010000000000000{nil}000000"], "{more}")
+    // With a turn. It counts from (1, 2, 0) and not from (1, 4, 0).
+    let turned = down(mut t, State.Play, "entity_move_look", String("08000010000000400001"))
+    assert(turned == ["{goes}:08{one}4008000000000000{nil}400001"], "{turned}")
+    // Behind a place of the server's own nothing is left of a teleport.
+    _ = down(mut t, State.Play, "entity_teleport", "08{two}{two}{nil}{still}00000000000000000000000000")
+    _ = down(mut t, State.Play, "sync_entity_position", "08{one}{one}{one}{still}000000000000000000")
+    let last = down(mut t, State.Play, "rel_entity_move", String("0800001000000000"))
+    assert(last == ["{cb("rel_entity_move")}:0800001000000000"], "{last}")
+}
+
+@test
 fn a_creaking_strikes_with_the_arm_of_its_stand_in() {
     var t = translator(State.Play)
     let zeros = "00000000000000000000000000000000"

@@ -22,7 +22,7 @@ const VERSIONS = 'tests/harness/lib/versions.js'
 const LISTS_THEM = 'engine/steps/all.calx'
 
 /** The programs of `ci`'s job "Every packet on every version" that send packets through xlate. */
-export const SWEEPS = ['block-states', 'items', 'texts', 'tags', 'statistics', 'commands', 'entities', 'sounds', 'slowest']
+export const SWEEPS = ['block-states', 'items', 'texts', 'tags', 'statistics', 'commands', 'entities', 'sounds', 'slowest', 'small-packets']
 const sweepFile = (name) => `tests/harness/bin/${name}.js`
 
 // Plugins that a scene asks for beside Refract. real-client.yml and reads.yml build them, and `ci` never does.
@@ -34,7 +34,7 @@ const READS = [
   [/^data\/registries\//, ['tools/registries/lists.mjs', DATAGEN]],
   [/^data\/semantics\//, ['tests/harness/lib/semantics.js']],
   [/^tests\/fixtures\//, ['tests/harness/lib/fixtures.js', 'tests/harness/lib/semantic-prelude.js']],
-  [/^tests\/harness\/scenes\//, ['tests/harness/bin/real-client.js']],
+  [/^tests\/harness\/scenes\//, ['tests/harness/bin/real-client.js', 'tests/harness/test/real-client.test.js']],
   [ONLY_VISITS, ['tests/harness/bin/real-client.js']],
   // `refract_datagen --check` compares what it makes with these.
   [/^(docs\/steps\/(diff|mappings)|engine\/gen|engine\/mappings|tools\/datagen\/mappings)\//, [DATAGEN]],

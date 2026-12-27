@@ -1,7 +1,7 @@
 id = "refract"
 name = "Refract"
 version = "0.3.0"
-api_version = "1.22"
+api_version = "1.26"
 # Raw packet calls name packets by their IDs in these protocols. 779 is Minecraft 26.4.1, the
 # protocol Calcite speaks.
 protocol = [779]
@@ -24,5 +24,5 @@ description_file = "assets/description.md"
 [[directory.compatibility]]
 mc_version = "26.4.1"
 protocol = 779
-calcite_version = "0.1.0"
+calcite_version = "1.0.0"
 players = "no_client_install"

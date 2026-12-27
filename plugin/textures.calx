@@ -10,6 +10,7 @@ module textures
 
 import back.{say}
 import calcite.{AbiError, AsyncOp, CAP_FILES, CAP_NET_HTTP, CAP_PERSISTENCE, Connection, DATA_OWNER_GLOBAL, FEATURE_ASYNC_IO, GlobalCtx, LIFETIME_SESSION, LOG_LEVEL_INFO, LOG_LEVEL_WARN, MESSAGE_TARGET_GLOBAL, NetCtx, STATUS_DENIED, STATUS_NOT_FOUND, Task}
+import clouds
 import kept.{keep_as, kept_as}
 import calcite.kit.{FileOp, PackSource, Request, TaskOn, cancel_task, compound, file, from_bytes, http, input, publish_pack, recall, remember, result, schedule, to_bytes, u64_le}
 import refract.settings.{Settings}
@@ -41,12 +42,14 @@ const MAKING: str = "textures_making"
 struct Server {
     g: GlobalCtx
     all: List<Pack>
+    cloudy: bool
     /// Whether Refract may remember anything from one call to the next.
     remembers: bool
 }
 
 fn server(g: GlobalCtx) -> Server ! AbiError {
-    return Server { g: g, all: packs(), remembers: try g.has_capability(CAP_PERSISTENCE) }
+    let cloudy = clouds.left(g)
+    return Server { g: g, all: packs(cloudy), cloudy: cloudy, remembers: try g.has_capability(CAP_PERSISTENCE) }
 }
 
 fn log(g: GlobalCtx, level: u32, line: String) {
@@ -134,6 +137,10 @@ impl Host for Server {
 
     fn is_piece(self, piece: usize, bytes: List<u8>) ! Error {
         try recipe().is_piece(piece, bytes)
+    }
+
+    fn clouds(self) -> bool {
+        return self.cloudy
     }
 }
 

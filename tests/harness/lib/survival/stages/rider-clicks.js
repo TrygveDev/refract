@@ -23,7 +23,7 @@ export default {
   timeoutMs: 120000,
   async run (ctx) {
     const { server, client, protocol } = ctx
-    if (protocol < 107 || !client.press) return { skipped: 'no second hand, or a bot that has no buttons' }
+    if (protocol < 107 || !client.press || !client.wire) return { skipped: 'no second hand, or a bot that has no buttons' }
     const mounts = new Mounts(ctx)
     const p = at(0, 0, 2)
     const seen = {}
@@ -49,7 +49,7 @@ export default {
           let last = 0
           const clicks = (tick, now) => {
             if (tick % EVERY !== EVERY - 1 || done > 4) return
-            client.bot.setQuickBarSlot(done++)
+            client.select(done++)
             const place = { x: now.x, y: now.y + seat(protocol < 764), z: now.z, yaw: 0, pitch: 0, onGround: false, flags: { onGround: false, hasHorizontalCollision: false } }
             const shelf = { x: p.x + 2, y: -60, z: Math.floor(now.z) + (moving ? 0 : done - 2) }
             last = now.velocity

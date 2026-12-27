@@ -59,17 +59,18 @@
 module steps.s777_778.packs
 
 import hold.{ANSWER_TICKS, HOLD_TICKS}
-import likeness.{sheets_message}
+import likeness.{LENT, sheets_message}
 import nbt.tag.{Form, write}
 import state.{State}
 import std.nbt.{Tag}
 import step.{Ctx, Handler, MEMORY}
 import steps.s777_778.coats
+import steps.s777_778.laid.{DISPLAYS}
 import steps.s777_778.invite
 import steps.s777_778.looks.{ItemLooks, Other, Phase}
 import steps.s777_778.store.{Store}
 import textures.joined.{Joined, mark_of}
-import textures.looks.{How, MODEL_BASE, looks_for, pack_for}
+import textures.looks.{How, MODEL_BASE, looks_for, pack_at, pack_for}
 import textures.theirs.{CHANNEL, Hidden, hear}
 import types.pictures
 import types.text.{NEW_FORM_FROM}
@@ -91,6 +92,8 @@ pub const JOINED: str = "refract:joined"
 pub const SHEETS: str = "refract:sheets"
 /// The channel of what only gives the engine a turn (`Output.wakes`).
 const WAKE: str = "refract:wake"
+/// The channel on which the host's part for blocks says that it is done with a question. The host's part for the connection takes it, but for one that comes too late.
+pub const HEARD: str = "refract:heard"
 
 /// Its first answer, in place of an address, while the pack is being made.
 pub const BEING_MADE: str = "being made"
@@ -161,6 +164,8 @@ pub fn joined(ctx: mut Ctx<Store>) {
 // Asks what the other packs leave of Refract's, as far as nobody has said. The plugin can't answer a client before it is in
 // the world, so this comes more than once: the first time only has it start looking. `there` is whether this one is in the world.
 fn wonder(ctx: mut Ctx<Store>, there: bool) {
+    // Every batch of chunks asks, and most servers have no other pack.
+    if ctx.store.look.others.is_empty() { return }
     let phase = ctx.store.look.phase
     let there_is = is_there(ctx)
     var urls = List<String>()
@@ -230,10 +235,11 @@ pub fn sheets_answer(sheets: List<List<u8>>) -> List<u8> {
     return w.into_bytes()
 }
 
-/// What the host sends for `Output.wakes`.
-pub fn wake_message() -> List<u8> {
+/// What the host sends for `Output.wakes`, and whether it is the last for now.
+pub fn wake_message(last: bool) -> List<u8> {
     var w = Writer.new()
     w.string(String(WAKE), MAX_STRING)
+    w.bool(last)
     return w.into_bytes()
 }
 
@@ -299,8 +305,8 @@ fn offer(ctx: mut Ctx<Store>) {
 }
 
 fn offer_textures(ctx: mut Ctx<Store>) {
-    let pack = pack_for(ctx.words.client) else return
     let url = address(ctx)
+    let pack = pack_at(ctx.words.client, url) else return
     push(mut ctx, PACK, url, pack.sha1)
 }
 
@@ -348,7 +354,7 @@ fn remembered(ctx: mut Ctx<Store>) ! Error {
         offer(mut ctx)
         return
     }
-    if said == by_hand(ctx.words.client) {
+    if said == by_hand(ctx) {
         finish(mut ctx, true)
         return
     }
@@ -363,8 +369,8 @@ fn remembered(ctx: mut Ctx<Store>) ! Error {
 }
 
 // What is remembered about a player who has put the pack of today in themselves.
-fn by_hand(client: i32) -> String {
-    let pack = pack_for(client) else return String()
+fn by_hand(ctx: Ctx<Store>) -> String {
+    let pack = pack_at(ctx.words.client, address(ctx)) else return String()
     return "{HAND} {pack.sha1}"
 }
 
@@ -393,7 +399,7 @@ impl Handler<Store> for Click {
             ctx.remember(String(NO))
             tell(mut ctx, invite.refused())
         } else if word == invite.HAND {
-            let what = by_hand(ctx.words.client)
+            let what = by_hand(ctx)
             ctx.remember(what)
             if phase != Phase.On {
                 wear(mut ctx)
@@ -652,8 +658,13 @@ impl Handler<Store> for Told {
         } else if channel == SHEETS {
             let sheets = ctx.r.rest()
             ctx.sheets(sheets)
+        } else if channel == LENT {
+            ctx.store.coats.lend(usize.wrap(try ctx.r.varint()))
         } else if channel == WAKE {
-            // It has done what it is for.
+            // It has done what it is for, and the last says that there may be more.
+            if try ctx.r.bool() { ctx.woke() }
+        } else if channel == HEARD {
+            // One that came too late for the host's part.
         } else {
             ctx.pass()
         }
@@ -779,9 +790,12 @@ fn finish(ctx: mut Ctx<Store>, loaded: bool) {
         ctx.store.look.turns = false
         ctx.store.look.undress(mut ctx.store.down.maps.ids.maps.value.states)
         ctx.store.down.looks = none
+        ctx.store.down.beneath = []
         ctx.store.up.looks = none
         coats.undress(mut ctx)
-        ctx.likenesses([], How.Swap, 0usize)
+        // One who comes while the packs are made gets theirs in the world, and so does the first beside a server's own.
+        let later = not ctx.store.look.refused
+        ctx.likenesses([], How.Swap, 0usize, later: later)
     }
     let covers = not ctx.store.coats.coats.is_empty()
     ctx.dressed(loaded, covers)
@@ -805,13 +819,16 @@ fn wear(ctx: mut Ctx<Store>) {
     }
     let looks = hidden.from(looks_for(ctx.words.client))
     ctx.store.look.hidden = hidden
-    let ghosts = ctx.words.client >= coats.GHOSTS or ctx.store.look.hidden.stands
     ctx.store.look.dress(mut ctx.store.down.maps.ids.maps.value.states, looks.states)
     ctx.store.look.turns = looks.turns
+    let ghosts = coats.ghosts(ctx)
     ctx.store.coats.dress(looks.coats, looks.how, usize.wrap(ctx.number("newer_textures_displays")), ghosts, ctx.store.look.plainly(ctx.store.down.maps.ids.maps.value.states, looks.coats.unders))
     ctx.store.down.looks = some(ItemLooks.of(looks))
+    ctx.store.down.beneath = looks.coats.beneath()
     ctx.store.up.looks = some(ItemLooks.of(looks))
-    let most = usize.wrap(ctx.number("newer_mobs"))
+    // Half as many mobs as with displays: a game draws an armor stand more slowly, and blocks have what is left of theirs (`Laid.lend`).
+    let most = usize.wrap(if ctx.words.client < DISPLAYS { (ctx.number("newer_mobs") + 1) / 2 } else { ctx.number("newer_mobs") })
     ctx.likenesses(looks.mobs, looks.how, most)
     if most > 0 and not looks.mobs.is_empty() { ctx.ask_sheets() }
+    coats.haunt(mut ctx)
 }

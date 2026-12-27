@@ -142,7 +142,7 @@ impl Handler<Store> for WindowItems {
         cursor.i8(-1)
         cursor.i16(-1)
         try copy_slot(mut ctx.r, mut cursor)
-        ctx.to_client("window_items", items)
+        ctx.window_to_client(items)
         ctx.to_client("set_slot", cursor)
         if ctx.store.asks {
             let ping = ctx.store.send(window, state_id)

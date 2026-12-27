@@ -7,7 +7,13 @@
 /** What a file of a pack is made of. The numbers are those of `Make` in recipe.calx. */
 export const text = json => ({ kind: 0, json })
 export const copy = file => ({ kind: 1, file })
-export const tint = (file, color) => ({ kind: 2, file, color })
+/** The picture `file` times `color`, and that much `redder`. */
+export const tint = (file, color, redder) => ({ kind: 2, file, color, ...redder && { redder } })
+/** The same, filled up to a square with nothing. */
+export const square = (file, color, redder) => ({ kind: 10, file, color, ...redder && { redder } })
+/** The same for a mob's picture, which stays as wide as it is. */
+export const repaint = (file, color, redder) => ({ kind: 11, file, color, ...redder && { redder } })
+export const isSquare = png => png.readUInt32BE(16) === png.readUInt32BE(20)
 /** The picture `file`, whose dots that show let all but `alpha` of 255 through. */
 export const faint = (file, alpha) => ({ kind: 3, file, alpha })
 /** `file` with each [from, length, replacement] of `edits` done to its text, in order. */
@@ -49,7 +55,8 @@ export const SINCE = {
   // Light from the front on a model with sides, in a slot. 1.15.2 to 1.16.5 light the wrong sides then.
   front: 755,
   // All of the world's height, and so the clouds where they should be. The games before see the world 64 blocks too high
-  // (docs/steps/notes/s754_755.md), and draw their clouds at a height of their own, which is right above the sea.
+  // (docs/steps/notes/s754_755.md), and draw their clouds at a height of their own, which is right above the sea. Where a server
+  // shows them the real heights the engine makes the same pack without that (engine/textures/recipe.calx, `CLOUDS`).
   sky: 755,
   // A texture of a model as {"sprite": ..., "force_translucent": ...}, not just its name.
   sprites: 775,
@@ -75,16 +82,24 @@ export const SINCE = {
   widePictures: 477
 }
 
+/** Whether a game before 1.13 shows a picture wrongly, by its bytes. */
+export const misread = png => png[25] === 0 || png[25] === 4 || (png[25] === 2 && png.includes('tRNS'))
+
 // The picture of an armor stand up to 26.4, and how much of 255 its dots have in the pack: the least that is more than a tenth, and some. From 1.15 on a
 // game draws all that has more than one of 255, of a stand that can be seen too (`RenderType.entityCutoutNoCull`, 1.15.2 and 1.16.5 jars).
 const GHOST = 'assets/minecraft/textures/entity/armorstand/wood.png'
 const ghostly = protocol => protocol >= 573 ? 5 : 28
 
+/** The first protocol (1.19.3) that has lists of the pictures it puts together on one sheet, by what they are for, and the one for the models of blocks and items. */
+export const LISTED = 761
+const BLOCKS_LIST = 'assets/minecraft/atlases/blocks.json'
+/** Whether the game has the picture `name` for a model without a list. */
+export const inFolder = name => /^(\w+:)?(block|item)\//.test(name)
+
 /** The first protocol (1.17) that goes by the picture alone and draws the ghost of a stand wherever it draws one that can be seen (`rendertype_entity_translucent.fsh`). */
 export const GHOSTS = 755
 
 const wide = png => png.readUInt32BE(16) > png.readUInt32BE(20)
-const misread = png => png[25] === 0 || png[25] === 4 || (png[25] === 2 && png.includes('tRNS'))
 
 // Finds what `pattern` matches in the text and gives [from, length, replacement] for each.
 const changes = (s, pattern, by) => [...s.matchAll(pattern)].map(m => [m.index, m[0].length, by(m)])
@@ -221,7 +236,7 @@ export function shaped (jar, name) {
 /** Collects the files one pack needs. `newest` and `client` are jars. */
 export class Files {
   constructor (newest, client, protocol) {
-    Object.assign(this, { newest, client, protocol, files: new Map(), differing: new Map() })
+    Object.assign(this, { newest, client, protocol, files: new Map(), differing: new Map(), listed: new Set() })
   }
 
   /** Puts a file of our own in the pack. */
@@ -353,6 +368,14 @@ export class Files {
     this.files.set(`assets/minecraft/${file}`, this.readable(file))
     // How it moves.
     if (this.newest.has(`${file}.mcmeta`)) this.files.set(`assets/minecraft/${file}.mcmeta`, copy(`${file}.mcmeta`))
+  }
+
+  /** The picture `name` for a model of ours, from any folder. What isn't in those for blocks and items the game has for a model only if it is in a list, from 1.19.3 on. */
+  onSheet (name) {
+    this.texture(name)
+    if (this.protocol < LISTED || inFolder(name)) return
+    this.listed.add(bare(name))
+    this.files.set(BLOCKS_LIST, text({ sources: [...this.listed].sort().map(resource => ({ type: 'single', resource })) }))
   }
 
   /** The definition of item `name`, which games read from 1.21.4 on, with its models. */

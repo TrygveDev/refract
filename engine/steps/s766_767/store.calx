@@ -8,6 +8,7 @@ import steps.s766_767.names.{ATTRIBUTES_766, ATTRIBUTES_767, DISCS_766, ENCHANTM
 import types.ids.{Ids, by_name}
 import types.item.{Items}
 import wire.{Position}
+import words.lookup.{Known, find}
 
 /// The entity types of both (the same 130, registry reports) that are `AbstractHurtingProjectile`s,
 /// the only ones `set_projectile_power` is sent for: breeze_wind_charge, dragon_fireball,
@@ -19,6 +20,9 @@ pub const WIND_CHARGES: [i32; 2] = [13, 117]
 
 /// The entity type painting (73 in both, registry reports).
 pub const PAINTING: i32 = 73
+
+/// 1.13, the first protocol that calls each disc by a key of its own.
+const SAYS_WHICH: i32 = 393
 
 /// The sound that plays nothing.
 const SILENCE: str = "intentionally_empty"
@@ -34,11 +38,13 @@ pub struct Motion {
     pub z: i16
 }
 
-/// A song that no 1.20.6 disc plays, a newer one or one of a data pack: its sound, by a name the client knows, how far that is heard if it says so, and what the song is called.
+/// A song that no disc of the client's plays, a newer one or one of a data pack: its sound, by a name the client knows, how far that is heard if it says so, and what the song is called.
 pub struct Song {
     pub sound: String
     pub range: f32?
     pub description: Tag?
+    /// The 1.20.6 disc item whose sound it is, if the client has that disc. A song newer than its game sounds like disc 13 (`mappings.sounds`).
+    pub disc: i32?
 }
 
 /// A jukebox that plays such a song, and the song's sound.
@@ -52,9 +58,9 @@ pub struct Store {
     pub down: Items
     /// From 1.20.6 to 1.21.1: the creative and container packets.
     pub up: Items
-    /// The server's `jukebox_song` registry, names without `minecraft:`, in its order.
-    pub songs: List<String>
-    /// Those of them that no 1.20.6 disc plays and that have a sound, by their place among `songs`.
+    /// The songs of the server's `jukebox_song` registry that a disc of the client's plays, by their place there, and the 1.20.6 disc item.
+    pub discs: Map<i32, i32>
+    /// Those that none plays and that have a sound.
     pub own_songs: Map<i32, Song>
     /// The jukeboxes that play one, the last ones that began.
     pub playing: List<Playing>
@@ -90,7 +96,7 @@ pub fn new_store() -> Store {
     // build fault.
     let down = Items.new(ids(767, 766)!)!
     let up = Items.new(ids(766, 767)!)!
-    return Store { down: down, up: up, songs: [], own_songs: Map<i32, Song>(), playing: [], projectiles: Map<i32, Motion>(), bare: -1, enchanting: -1, yaw: 0.0, pitch: 0.0 }
+    return Store { down: down, up: up, discs: Map<i32, i32>(), own_songs: Map<i32, Song>(), playing: [], projectiles: Map<i32, Motion>(), bare: -1, enchanting: -1, yaw: 0.0, pitch: 0.0 }
 }
 
 // A registry entry name without the `minecraft:` namespace; another namespace stays.
@@ -101,14 +107,37 @@ fn plain(name: String) -> String {
     return name.copy()
 }
 
+// Whether the game of protocol `client` has the disc with `song`. Up to 1.12.2 all are called the same, and it has the first twelve.
+fn has_disc(song: String, client: i32) -> bool {
+    if client < SAYS_WHICH { return song != "otherside" and song != "relic" and song != "5" and song != "pigstep" }
+    return find("item.minecraft.music_disc_{song}", client) == Known.Same
+}
+
+// The 1.20.6 item of the disc with `song`, if there is one.
+fn disc_with(song: String) -> i32? {
+    let at = DISCS_766.split(" ").position(|d| d == song) else return none
+    return some(FIRST_DISC_766 + i32.wrap(at))
+}
+
+// The 1.20.6 disc item whose sound `name` is, as a game of protocol `client` calls it, if that game has the disc.
+fn disc_that_plays(name: String, client: i32) -> i32? {
+    for before in ["music_disc.", "record.", "records."] {
+        if not name.starts_with(before) { continue }
+        let song = name[before.len()..name.len()]
+        return if has_disc(song.copy(), client) { disc_with(song) } else { none }
+    }
+    return none
+}
+
 // What the registry says of a song, or none if it has no sound that is one.
-fn song_of(entry: Tag) -> Song? {
+fn song_of(entry: Tag, client: i32) -> Song? {
     let sound = entry.get(String("sound_event")) ?? Tag.End
     // By its name, or with it.
     let name = sound.as_str() ?? (sound.get(String("sound_id")) ?? Tag.End).as_str() else return none
     if plain(name) == SILENCE { return none }
     let range: f32? = if let Tag.Float(far) = sound.get(String("range")) ?? Tag.End { some(far) } else { none }
-    return some(Song { sound: name.copy(), range: range, description: entry.get(String("description")) })
+    let disc = if range == none { disc_that_plays(plain(name), client) } else { none }
+    return some(Song { sound: name.copy(), range: range, description: entry.get(String("description")), disc: disc })
 }
 
 impl Store {
@@ -143,30 +172,30 @@ impl Store {
         self.up.ids.maps.value.paintings = some(by_name(old, server))
     }
 
-    /// Sets the server's `jukebox_song` registry, by name in its order, with what it says of each.
-    pub fn jukebox_songs(mut self, names: List<String>, entries: List<Tag?>) {
-        self.songs = names.map(|n| plain(n))
+    /// Sets the server's `jukebox_song` registry, by name in its order, with what it says of each. A client of protocol `client` that lacks the
+    /// disc of a song has another in its place, and would say "Now playing: C418 - 13".
+    pub fn jukebox_songs(mut self, names: List<String>, entries: List<Tag?>, client: i32) {
+        self.discs.clear()
         self.own_songs.clear()
         for (i, entry) in entries.enumerate() {
             let id = i32.wrap(i)
-            let its = entry else continue
-            if self.disc(id) != none { continue }
-            if let song = song_of(its) { self.own_songs.insert(id, song) }
+            let name = plain(names[i])
+            let its = if let says = entry { song_of(says, client) } else { none }
+            if let disc = disc_with(name.copy()) {
+                if its == none or has_disc(name, client) {
+                    self.discs.insert(id, disc)
+                    continue
+                }
+            }
+            if let song = its { self.own_songs.insert(id, song) }
         }
     }
 
     /// The 1.20.6 disc item that plays song `id` of the server's `jukebox_song` registry, or none
-    /// if no 1.20.6 disc plays it.
-    pub fn disc(self, id: i32) -> i32? {
-        if id < 0 or usize.wrap(id) >= self.songs.len() {
-            return none
-        }
-        let song = self.songs[usize.wrap(id)].copy()
-        let at = DISCS_766.split(" ").position(|d| d == song) else return none
-        return some(FIRST_DISC_766 + i32.wrap(at))
-    }
+    /// if the client has no disc that plays it.
+    pub fn disc(self, id: i32) -> i32? { return self.discs.get(id) }
 
-    /// Song `id` of the server's `jukebox_song` registry, if no 1.20.6 disc plays it and it has a sound.
+    /// Song `id` of the server's `jukebox_song` registry, if no disc of the client's plays it and it has a sound.
     pub fn song_without_disc(self, id: i32) -> Song? {
         let its = self.own_songs.find(id) else return none
         return some(its.copy())
@@ -238,7 +267,7 @@ fn registries_of_the_server_become_maps() ! Error {
     assert((try s.down.ids.painting(0)) == some(2) and (try s.down.ids.painting(1)) == some(0))
     assert((try s.down.ids.painting(2)) == some(21) and (try s.down.ids.painting(3)) == some(12))
     assert((try s.up.ids.painting(2)) == some(0) and (try s.up.ids.painting(0)) == none)
-    s.jukebox_songs(["minecraft:11", "minecraft:creator", "minecraft:pigstep", "plugin:song"], [none, none, none, none])
+    s.jukebox_songs(["minecraft:11", "minecraft:creator", "minecraft:pigstep", "plugin:song"], [none, none, none, none], 766)
     assert(s.disc(0) == some(1178) and s.disc(1) == none and s.disc(2) == some(1183))
     assert(s.disc(3) == none and s.disc(4) == none and s.disc(-1) == none)
 }

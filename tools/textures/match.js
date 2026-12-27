@@ -176,7 +176,9 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   const tint = look.shape.tinted ? mine.tint : null
   if (tint && tint !== its.tint && (its.tint || tint === 'own')) return 'shape'
   if (mine.climbs !== its.climbs) return 'shape'
-  if (facts.friction !== block.facts.friction && now.facts.friction === block.facts.friction) return 'shape'
+  // Up to 1.12.2 no block slides quite as blue ice does, so what counts is how near each comes to it.
+  const slides = f => Math.abs(f.friction - block.facts.friction)
+  if (slides(facts) > slides(now.facts) + 1e-6) return 'shape'
   // Redstone ore that is lit gives 9, and nobody lights a room with it.
   if (real.light > 9 && Math.abs(real.light - is.light) > Math.abs(real.light - now.is.light)) return 'light'
 
@@ -397,10 +399,37 @@ export function match (blocks, spare, now, protocol) {
     }
   }
 
+  // Who waits finds the carriers that fit best taken, a sapling those of saplings. So two change places where both together
+  // do better for it. True if any did.
+  const traded = () => {
+    const held = new Map()
+    for (const { block, looks } of shown) for (const l of looks) held.set(l.carrier, [...held.get(l.carrier) ?? [], { block, l }])
+    const on = (those, to) => those.reduce((sum, { block, l }) => sum + (offers(block, l.look, true).known.get(kindOf(to)) ?? Infinity), 0)
+    const own = those => those.reduce((sum, { l }) => sum + l.cost, 0)
+    let best = null
+    const all = [...held]
+    for (const [i, [a, those]] of all.entries()) {
+      for (const [b, others] of all.slice(i + 1)) {
+        if (kindOf(a) === kindOf(b)) continue
+        const less = own(those) + own(others) - on(those, b) - on(others, a)
+        if (less > (best?.less ?? 0.05)) best = { less, moves: [[those, a, b], [others, b, a]] }
+      }
+    }
+    if (!best) return false
+    const moved = best.moves.map(([those, from, to]) => ({ those, from, to, key: sameness(those[0].l.look) }))
+    for (const { key, from } of moved) shared.get(key).delete(from)
+    for (const { those, to, key } of moved) {
+      shared.get(key).add(to)
+      for (const { block, l } of those) Object.assign(l, { carrier: to, cost: offers(block, l.look, true).known.get(kindOf(to)), how: way(l.look, to, protocol) })
+    }
+    return true
+  }
+
   // What only a carrier can show that is far too slow to dig by itself waits until the others have had their turn, and on
   // the oldest games what BADLY says.
   for (const block of blocks) give(block, false)
   for (const { block } of later) give(block, true)
+  if (protocol < FLAT) while (traded());
   for (const entry of shown.filter(s => s.fewer)) more(entry)
   return { shown, left, doubles: left.flatMap(({ block }) => doubled(block, shared, now, protocol)), free: [...free.values()].flat() }
 }

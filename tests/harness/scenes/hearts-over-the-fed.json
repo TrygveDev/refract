@@ -1,0 +1,30 @@
+{
+  "commands": ["difficulty easy", "gamerule spawn_mobs false", "gamerule advance_time false", "time set noon", "kill @e[type=!player]"],
+  "steps": [
+    { "command": "clear {player}" },
+    { "command": "item replace entity {player} hotbar.0 with minecraft:tall_dry_grass 5" },
+    { "stand": [0.5, 0, 0.5], "look": [0.5, 0.9, 2.5] },
+    { "command": "summon cow 0.5 -60 2.5 {NoAI:1b,Silent:1b,Tags:[\"one\"]}" },
+    { "wait": 1000 },
+    { "right": 80 },
+    { "wait": 2500 },
+    { "shot": "a cow that got dry grass" },
+    { "expect": "items entity {player} hotbar.0 minecraft:tall_dry_grass" },
+    { "command": "kill @e[tag=one]" },
+    { "command": "item replace entity {player} hotbar.0 with minecraft:wheat 5" },
+    { "command": "summon strider 0.5 -60 2.5 {NoAI:1b,Silent:1b,Tags:[\"one\"]}" },
+    { "wait": 1000 },
+    { "right": 80 },
+    { "wait": 2500 },
+    { "shot": "a strider that got wheat" },
+    { "command": "kill @e[tag=one]" },
+    { "command": "summon cow 0.5 -60 2.5 {NoAI:1b,Silent:1b,Tags:[\"one\"]}" },
+    { "wait": 1000 },
+    { "right": 80 },
+    { "wait": 1200 },
+    { "shot": "a cow that got wheat" },
+    { "expect": "items entity {player} hotbar.0 minecraft:wheat[count=4]" },
+    { "wait": 1300 },
+    { "shot": "the same cow a little later" }
+  ]
+}

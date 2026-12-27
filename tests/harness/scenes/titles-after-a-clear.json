@@ -1,0 +1,31 @@
+{
+  "commands": ["time set noon","gamerule advance_time false","weather clear","gamerule spawn_mobs false"],
+  "steps": [
+    {"stand":[0.5,0,0.5],"look":[0.5,1.62,20.5]},
+    {"wait":900},
+    {"command":"title {player} subtitle \"below the first\""},
+    {"command":"title {player} title \"First\""},
+    {"wait":1200},
+    {"shot":"a title and what is below it"},
+    {"command":"title {player} clear"},
+    {"wait":700},
+    {"shot":"after a clear"},
+    {"command":"title {player} title \"Second\""},
+    {"wait":1200},
+    {"shot":"the next title, with nothing below it"},
+    {"command":"title {player} clear"},
+    {"wait":300},
+    {"command":"title {player} times 0 400 0"},
+    {"command":"title {player} subtitle \"below the third\""},
+    {"command":"title {player} title \"Third\""},
+    {"wait":1200},
+    {"command":"title {player} reset"},
+    {"wait":700},
+    {"shot":"after a reset"},
+    {"command":"title {player} title \"Fourth\""},
+    {"wait":1200},
+    {"shot":"a title after a reset"},
+    {"wait":5500},
+    {"shot":"and it is gone again"}
+  ]
+}

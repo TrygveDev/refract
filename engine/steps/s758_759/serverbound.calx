@@ -6,6 +6,7 @@ import step.{Ctx, Handler}
 import steps.s758_759.digs.{START, STOP, Unfinished}
 import steps.s758_759.store.{Store}
 import types.v119
+import types.window.{NOWHERE, NO_STATE}
 import wire.{Writer}
 
 const MAX_LIST: usize = 128
@@ -127,6 +128,34 @@ impl Handler<Store> for ContainerClick {
             try v119.slot(ctx.store.up, mut ctx.r, mut ctx.w)
         }
         try v119.slot(ctx.store.up, mut ctx.r, mut ctx.w)
+    }
+}
+
+/// `enchant_item` (vanilla `container_button_click`): a pattern pressed in a loom, as the server counts them. The client has put it on the banner
+/// already, so for one the server doesn't offer all of the window is asked for, by a click that does nothing (`types.window`).
+pub struct ContainerButtonClick {}
+
+impl Handler<Store> for ContainerButtonClick {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let window = try ctx.r.u8()
+        if i32(window) != ctx.store.loom.window {
+            ctx.pass()
+            return
+        }
+        var out = Writer.new()
+        out.u8(window)
+        if let button = ctx.store.loom.up(i32(try ctx.r.u8())) {
+            out.u8(u8.wrap(button))
+            ctx.to_server("enchant_item", out)
+            return
+        }
+        out.varint(NO_STATE)
+        out.i16(i16.wrap(NOWHERE))
+        out.u8(0)
+        out.varint(0)
+        out.varint(0)
+        out.present(false)
+        ctx.to_server("window_click", out)
     }
 }
 
