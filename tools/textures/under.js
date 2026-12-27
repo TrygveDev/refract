@@ -41,6 +41,19 @@ export function setAside (spare, states = [], newest = () => undefined) {
 // what the client has nothing for, which is worse.
 const STEP = 0.6 * 16
 
+/**
+ * So many sixteenths of a block may one of the client's own end before what lies over it: a large bud of amethyst before a crystal of ice, beside which a cluster would stick out.
+ * The server is told that the player stands on top of the crystal (engine/steps/s777_778/obstacles.calx).
+ */
+const SHORT = 2
+
+/** Whether `its` is one box as `real` is, on the same side of the block and as wide, and ends at most so much before it. */
+function shorter ([real, ...more], [its, ...rest]) {
+  if (!real || !its || more.length || rest.length) return false
+  const apart = real.map((n, i) => Math.abs(n - its[i])).filter(n => n > 1e-6)
+  return apart.length === 1 && apart[0] <= SHORT
+}
+
 const climbs = ({ class: name }) => /Ladder|Vine|Scaffolding/.test(name)
 
 // What the client takes a click on for its own, by class. On anything else it puts down the block it holds, which is gone again when the server has opened the gate.
@@ -50,7 +63,7 @@ const CLICKED = new RegExp(['Button', 'Door', 'Gate', 'Lever', 'Chest', 'Craftin
 const clicks = ({ class: name }) => CLICKED.test(name)
 
 // How much of what lies under a coat, of all its dots, may show in the holes of that. The stand-in may more (`covers`), as it is what the block was before.
-const SHOWS = 0.02
+const SHOWS = 0.03
 
 /** How much of the ground may show beside a coat, of 256 dots, over a state that has a floor drawn. */
 const STRIP = 48
@@ -104,7 +117,7 @@ export function beneath ({ client, chosen, protocol, down }) {
       const { is, facts } = s
       const bump = apart(real.collision, is.collision)
       const lifts = [real, is].every(({ collision }) => collision.some(box => box[1] === 0) && collision.every(box => box[4] <= STEP))
-      if (worse(bump[0], than(b => b.bump[0])) || (!lifts && worse(bump[1], Math.max(than(b => b.bump[1]), 0.05)))) continue
+      if ((worse(bump[0], than(b => b.bump[0])) && (one.carrier || !shorter(real.collision, is.collision))) || (!lifts && worse(bump[1], Math.max(than(b => b.bump[1]), 0.05)))) continue
       const past = missed(atRest(real), atRest(is))
       if (past > Math.max(0.5, than(b => b.past))) continue
       if (s.wet !== look.wet && nows.some(n => s.wet !== n.wet)) continue

@@ -168,8 +168,8 @@ function formOf (list) {
 // How much of a stand-in may show in the holes of its coat, of all its dots: a door's windows have some of the old one's wood in them, and leaves have leaves.
 const THROUGH = 1 / 3
 // Scaffolding goes as a ladder, and that lies wholly within its frame. All of it may show there: it is what one climbs in both. What creeps over a wall goes as a vine, whose green isn't theirs. Nor is
-// the green of another sapling that of a pale oak's. The top of a furnace would show where one looks down on the lava in a cauldron.
-const mayShow = ({ name }) => ({ scaffolding: 1, lava_cauldron: 0.05, pale_oak_sapling: 0.05, sculk_vein: 0.05, resin_clump: 0.05, glow_lichen: 0.05 })[name] ?? THROUGH
+// the green of another sapling that of a pale oak's, or an amethyst's pink that of a crystal of ice. The top of a furnace would show where one looks down on the lava in a cauldron.
+const mayShow = ({ name }) => ({ scaffolding: 1, lava_cauldron: 0.05, pale_oak_sapling: 0.05, sculk_vein: 0.05, resin_clump: 0.05, glow_lichen: 0.05, ice_crystal: 0.05 })[name] ?? THROUGH
 
 /** Whether `coat` hides `under`, which lies in the same place, but for `most` of its dots in the holes. Both are forms. */
 const covered = new Map()
@@ -505,7 +505,7 @@ export function dressCoats (files, coats, wears) {
     const parts = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? [] : look.parts.map(p => ({ ...first(p), ...color && { paint: color }, ...overs.has(look) && { over: overs.get(look) } }))])))
     const local = []
     const whole = new Set([...parts.values()].filter(l => l.length > 1).map(l => JSON.stringify(l))).size <= FEW
-    const codes = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? 0 : codeOf(its.get(look), look, unders)])))
+    const codes = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? 0 : codeOf(its.get(look), look, unders, files.protocol)])))
     const pattern = [...parts].sort((a, b) => a[0] - b[0]).map(([id, list]) => [codes.get(id), ...grouped(files.newest, list, whole).flatMap(those => together(files, those)).map(([name, from]) => {
       if (!local.includes(name)) local.push(name)
       return local.indexOf(name) * 8 + from
@@ -541,10 +541,10 @@ export function dressCoats (files, coats, wears) {
 
 // What lies under a look: 0 for the stand-in. Else its place in `unders` from 1 on, times 4, and 2 more if nothing of it is seen, so that its coat needn't be in front of it, and 1 more
 // if the block is only shown to who is near (`CLOSE` in engine/steps/s777_778/laid.calx): what nobody bumps into is small, and there can be hundreds of it in a meadow or a sea.
-function codeOf (one, look, unders) {
+function codeOf (one, look, unders, protocol) {
   if (!one) return 0
   if (one.as !== undefined && !unders.includes(one.as)) unders.push(one.as)
-  return (one.as === undefined ? 0 : unders.indexOf(one.as) + 1) * 4 + (one.as === undefined || one.carrier ? 2 : 0) + (look.is.collision.length ? 0 : 1)
+  return (one.as === undefined ? 0 : unders.indexOf(one.as) + 1) * 4 + (one.as === undefined || one.carrier ? 2 : 0) + (look.is.collision.length || protocol >= DISPLAYS ? 0 : 1)
 }
 
 // Which of `all`, as [how many models it has, how many fit], has the fewest and room for so many more.

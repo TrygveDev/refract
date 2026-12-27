@@ -163,6 +163,25 @@ test('up to 1.12.2 a potted plant lies over the empty pot, which a pot is until 
   assert.equal(over([POST[0], [10, 5, 10]]), null)
 })
 
+test('one of the game\'s own that is as wide and a little shorter lies under a block, if the coat hides it', () => {
+  const client = jarOf({ bud: POST })
+  client.files.set('blockstates/bud.json', { variants: { '': parts('bud')[0] } })
+  const is = { key: 1, outline: [], hard: 0, light: 0, dims: 0, solid: false, moved: false, replaced: false }
+  const facts = { class: 'AmethystClusterBlock', sound: 'any' }
+  const crystal = { ...is, collision: [[3, 0, 3, 13, 7, 13]] }
+  const under = (collision, box = POST) => {
+    const states = [{ id: 0, block: 'cluster', props: {}, is: crystal, facts }, { id: 1, block: 'bud', props: {}, is: { ...is, key: 2, collision }, facts }]
+    const find = beneath({ client, chosen: { states, empty: [], spare: [], free: [] }, protocol: 777, down: [0, 0, 1] })
+    return find({ facts }, { is: crystal, states: [0], shape: {} }, seen(jarOf({ crystal: box }), parts('crystal')))
+  }
+  assert.deepEqual(under([[3, 0, 3, 13, 5, 13]]), { as: 2 })
+  assert.deepEqual(under([[3, 2, 3, 13, 7, 13]]), { as: 2 })
+  // Three pixels are too many, a thinner one isn't as wide, and this one would show.
+  assert.equal(under([[3, 0, 3, 13, 4, 13]]), null)
+  assert.equal(under([[4, 0, 4, 12, 7, 12]]), null)
+  assert.equal(under([[3, 0, 3, 13, 5, 13]], [POST[0], [10, 5, 10]]), null)
+})
+
 test('an armor stand that faces south has the block on its head in the place it is for', () => {
   // The place beside the block that each side is shown from, as `BESIDE` in engine/steps/s777_778/coats.calx has them.
   const beside = [[0, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0]]
