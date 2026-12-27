@@ -6,6 +6,8 @@ sets it is in [the guide](../../plugin/README.md).
 The SDK and the test server come from [Calcite at 5a1ca1c6](https://github.com/ellipog/calcite/commit/5a1ca1c632e289e9033848f19b7d690c6a25ad11),
 pinned in `plugin/get-sdk.sh`. That SDK has plugin API 1.37, newer than what server owners have. So `plugin.toml` asks for the lowest one that Refract works with: 1.26, the one stable Calcite 1.0 has, for `connection_resend_chunk`.
 Before you call something newer, look at which version it came with, and go no higher than the newest stable Calcite: the nightly plays on that one too ([CI](CI.md)).
+What Refract can do without may be newer, such as `connection_resend_light`: the SDK answers `STATUS_UNSUPPORTED` where the server's table ends before the function, and `plugin.toml` stays as it is. It has to be in Calcite's `main` by then, since
+a function is called by its number, and that is only certain once it is merged.
 Calcite loads a plugin that asks for a newer minor version than it has, and says nothing as long as it does load. So Refract says it itself in the log (`say_if_old` in `plugin/refract_plugin.calx`).
 *Tried* on `nightly-2026-12-23`: the plugin loads, the log says that this Calcite is too old and what to do, 26.4.1 joins, and everybody on an older version is refused, since that Calcite doesn't know the flag. Whoever has `plugin.toml` ask for more changes
 `NEEDS_MINOR` and `NEEDS` there and the three texts for owners (`README.md`, `plugin/README.md`, `plugin/description.md`).
