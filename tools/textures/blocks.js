@@ -6,7 +6,7 @@ import { fewer, least } from './fewer.js'
 import { bare, lastOf, resolve, text, tint } from './files.js'
 import { OWN, match, prepare } from './match.js'
 import { FLAT, joined, oldCarriers, partsOfLine, toldOf, upright } from './old.js'
-import { applies, drawer, drawings, holed, locks } from './states.js'
+import { applies, drawer, drawings, halved, holed, locks } from './states.js'
 import { COLORS, tintOf } from './tint.js'
 import { setAside } from './under.js'
 import { fromAfar, inOrder, wanted } from './wanted.js'
@@ -30,7 +30,7 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
   // A state the mappings never give, or give as another, is no use.
   const usable = old ? spare : spare.filter(s => down[up[s.id]] === s.id && down[up[s.to]] === s.to)
   const now = look => states[down[look.states[0]]]
-  const lacks = wanted(newest.jar, newest.facts, down, up, idle).map(prepare)
+  const lacks = wanted(newest.jar, newest.facts, down, up, idle, protocol < SINCE.z ? halved : undefined).map(prepare)
   const unlike = block => {
     const look = block.looks.find(l => l.usual) ?? block.looks[0]
     const state = now(look)

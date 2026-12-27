@@ -26,7 +26,7 @@
 module steps.s777_778.chunk
 
 import std.bytes.{i64_be}
-import steps.s777_778.laid.{Coated, is_solid}
+import steps.s777_778.laid.{Coated, is_icy, is_solid}
 import steps.s777_778.maps.{FIRE_FIRST, FIRE_LAST, is_fire}
 import steps.s777_778.obstacles.{Found, shape_of}
 import types.chunk.{bits_for}
@@ -114,6 +114,7 @@ fn states(ids: Ids, client: i32, coats: Coats, r: mut Reader, w: mut Writer, sec
     if bits != bits_for(ids.maps.value.states.len()) or bits != bits_for(ids.maps.value.states.dst_len) {
         fail "a direct block palette of {bits} bits, where protocol {ids.from} has {ids.maps.value.states.len()} states and {ids.to} has {ids.maps.value.states.dst_len}"
     }
+    let start = r.mark()
     let per = 64usize / usize(bits)
     let mask = (1i64 << i64(bits)) - 1
     var left = BLOCKS
@@ -123,6 +124,7 @@ fn states(ids: Ids, client: i32, coats: Coats, r: mut Reader, w: mut Writer, sec
     var shape = -1
     var models = 0
     var full = false
+    var icy = false
     var solid: [u64; 64] = [0; 64]
     for _ in 0usize..longs(BLOCKS, bits) {
         let packed = try r.i64()
@@ -140,6 +142,7 @@ fn states(ids: Ids, client: i32, coats: Coats, r: mut Reader, w: mut Writer, sec
                 shape = shape_of(client, id)
                 models = coats.count(id)
                 full = is_solid(id)
+                icy = icy or (models > 0 and is_icy(id))
             }
             if full {
                 let at = BLOCKS - left - 1usize
@@ -160,7 +163,30 @@ fn states(ids: Ids, client: i32, coats: Coats, r: mut Reader, w: mut Writer, sec
         w.i64(out)
     }
     if not coated.is_empty() { coated.lies_in(solid) }
+    if icy {
+        let end = r.mark()
+        r.seek(start)
+        coated.lies_in_ice(try ice_in([], bits, mut r))
+        r.seek(end)
+    }
     return burning
+}
+
+// Which blocks of a section are ice one sees through, a bit for each. Its longs are what `r` is at, and `blocks` is its palette, which is empty where they have the states themselves.
+fn ice_in(blocks: List<i32>, bits: u8, r: mut Reader) -> [u64; 64] ! Error {
+    var out: [u64; 64] = [0; 64]
+    let long = usize(bits)
+    let per = 64usize / long
+    let mask = (1i64 << i64(bits)) - 1
+    for first in (0usize..BLOCKS).step_by(per) {
+        let word = try r.i64()
+        for at in first..(first + per).min(BLOCKS) {
+            let entry = i32.wrap((word >> i64.wrap((at - first) * long)) & mask)
+            let id = if usize.wrap(entry) < blocks.len() { blocks[usize.wrap(entry)] } else { entry }
+            if is_icy(id) { out[at >> 6] = out[at >> 6] | (1u64 << u64(at & 63)) }
+        }
+    }
+    return out
 }
 
 // Whether one of `blocks[from..to]` is a fire, an obstacle or a block with a coat.
@@ -183,7 +209,7 @@ fn all_of(id: i32, client: i32, coats: Coats, section: i32, obstacles: mut Found
     let models = coats.count(id)
     if models > 0 {
         for i in 0usize..BLOCKS { coated.add(i, id, models) }
-        coated.lies_in([if is_solid(id) { 0xFFFFFFFFFFFFFFFF } else { 0 }; 64])
+        coated.lies_in([if is_solid(id) or is_icy(id) { 0xFFFFFFFFFFFFFFFF } else { 0 }; 64])
     }
     if not is_fire(id) {
         return none
@@ -204,11 +230,13 @@ fn those_in(blocks: List<i32>, bits: u8, client: i32, coats: Coats, r: mut Reade
     var worn = List<i32>()
     var full = List<bool>()
     var wanted = List<bool>()
-    var (any, covered) = (false, false)
+    var (any, covered, icy) = (false, false, false)
+    let start = r.mark()
     for id in blocks {
         let (fire, shape, models) = (is_fire(id), shape_of(client, id), coats.count(id))
         any = any or fire
         covered = covered or models > 0
+        icy = icy or (models > 0 and is_icy(id))
         burns.push(fire)
         shapes.push(shape)
         worn.push(models)
@@ -259,6 +287,10 @@ fn those_in(blocks: List<i32>, bits: u8, client: i32, coats: Coats, r: mut Reade
         at += here
     }
     if covered { coated.lies_in(behind) }
+    if icy {
+        r.seek(start)
+        coated.lies_in_ice(try ice_in(blocks, bits, mut r))
+    }
     return if any { some(found) } else { none }
 }
 
@@ -608,6 +640,7 @@ fn blocks_with_a_coat_are_found_in_every_kind_of_palette() ! Error {
 fn one_by_one(blocks: List<i32>, values: List<i32>, coats: Coats) -> (Burning, Found, Coated) {
     var (burning, obstacles, coated) = (Burning.new(0), Found.new(0), Coated.new(0))
     var solid: [u64; 64] = [0; 64]
+    var icy: [u64; 64] = [0; 64]
     for (i, value) in values.enumerate() {
         if usize.wrap(value) >= blocks.len() { continue }
         let id = blocks[usize.wrap(value)]
@@ -615,8 +648,10 @@ fn one_by_one(blocks: List<i32>, values: List<i32>, coats: Coats) -> (Burning, F
         if shape_of(340, id) >= 0 { obstacles.add(i, shape_of(340, id)) }
         if coats.count(id) > 0 { coated.add(i, id, coats.count(id)) }
         if is_solid(id) { solid[i >> 6] = solid[i >> 6] | (1u64 << u64(i & 63)) }
+        if is_icy(id) { icy[i >> 6] = icy[i >> 6] | (1u64 << u64(i & 63)) }
     }
     coated.lies_in(solid)
+    coated.lies_in_ice(icy)
     return (burning, obstacles, coated)
 }
 

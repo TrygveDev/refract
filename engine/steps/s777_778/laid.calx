@@ -11,6 +11,8 @@
 ///
 /// **In the ground.** A side against a solid block can't be seen, so there is no display for it, and none at all for an ore behind stone.
 ///
+/// Nor where ice one sees through meets other ice, as brittle ice does in a frozen lake: the game draws neither side there.
+///
 /// **In front of the stand-in.** A coat is hardly larger than what is under it, so that the frame around the block the player points at still
 /// shows. The farther off, the less a game can tell two things apart that are so near each other, and it would draw bits of both. So
 /// beyond the player's reach the whole coat is moved a little toward them (`RINGS`): on each side they can see it is in front then.
@@ -21,7 +23,7 @@
 /// pack draws nothing for or one the coat hides (`Coats.under`, tools/textures/under.js). It gets the usual stand-in back when the coat goes.
 module steps.s777_778.laid
 
-import gen.solid.{SOLID}
+import gen.solid.{ICY, SOLID}
 import steps.s777_778.plates.{Waiting}
 import textures.looks.{COAT_IDS, Coats, How, Model, Under, looks_for}
 import wire.{Position}
@@ -78,7 +80,7 @@ pub struct Coated {
     /// The section's number: its lowest block's y over 16.
     pub section: i32
     blocks: List<i32>
-    /// Which sides of each lie against a solid block, where nobody can see them: a bit for each, as `AROUND` has them, and `TWO_BELOW`.
+    /// Which sides of each lie against a solid block, or ice against ice, where nobody can see them: a bit for each, as `AROUND` has them, and `TWO_BELOW`.
     shut: List<i32>
 }
 
@@ -88,6 +90,27 @@ const AROUND: [(i32, i32, i32); 6] = [(0, -1, 0), (0, 1, 0), (0, 0, -1), (0, 0, 
 /// Whether nobody can see past block `state` (26.4).
 pub fn is_solid(state: i32) -> bool {
     return state >= 0 and usize.wrap(state >> 6) < SOLID.len() and (SOLID[usize.wrap(state >> 6)] >> (state & 63)) & 1 == 1
+}
+
+/// Whether block `state` (26.4) is ice one sees through.
+pub fn is_icy(state: i32) -> bool {
+    for (first, last) in ICY { if state >= first and state <= last { return true } }
+    return false
+}
+
+// Whether nobody can see the side of block state `state` that lies against `other`.
+fn hides(other: i32, state: i32) -> bool { return is_solid(other) or (is_icy(other) and is_icy(state)) }
+
+// Which of the blocks around the one at `index` in its section are marked in `marks`, a bit for each, as `Coated.shut` has them.
+fn marked(marks: [u64; 64], index: i32) -> i32 {
+    let (x, z, y) = (index & 15, (index >> 4) & 15, index >> 8)
+    var all = 0
+    for (side, (inside, by)) in [(y > 0, -256), (y < 15, 256), (z > 0, -16), (z < 15, 16), (x > 0, -1), (x < 15, 1), (y > 1, -512)].enumerate() {
+        if not inside { continue }
+        let other = usize.wrap(index + by)
+        if (marks[other >> 6] >> u64(other & 63)) & 1 == 1 { all = all | (1 << i32.wrap(side)) }
+    }
+    return all
 }
 
 impl Coated {
@@ -101,16 +124,13 @@ impl Coated {
 
     /// Which of the section's blocks are solid, a bit for each. Those of the sections beside it aren't known, and what lies against them counts as seen.
     pub fn lies_in(mut self, solid: [u64; 64]) {
+        for (i, block) in self.blocks.enumerate() { self.shut[i] = marked(solid, block >> 19) }
+    }
+
+    /// Which of them are ice one sees through, where one of those has a coat. Say this after what is solid.
+    pub fn lies_in_ice(mut self, icy: [u64; 64]) {
         for (i, block) in self.blocks.enumerate() {
-            let index = block >> 19
-            let (x, z, y) = (index & 15, (index >> 4) & 15, index >> 8)
-            var all = 0
-            for (side, (inside, by)) in [(y > 0, -256), (y < 15, 256), (z > 0, -16), (z < 15, 16), (x > 0, -1), (x < 15, 1), (y > 1, -512)].enumerate() {
-                if not inside { continue }
-                let other = usize.wrap(index + by)
-                if (solid[other >> 6] >> u64(other & 63)) & 1 == 1 { all = all | (1 << i32.wrap(side)) }
-            }
-            self.shut[i] = all
+            if is_icy((block >> 3) & 0xFFFF) { self.shut[i] = self.shut[i] | (marked(icy, block >> 19) & (TWO_BELOW - 1)) }
         }
     }
 
@@ -124,13 +144,14 @@ impl Coated {
         return (low, low < self.blocks.len() and self.blocks[low] >> 19 == index)
     }
 
-    // Side `side` of the block at `index` lies against a solid block now, or doesn't, or for 6 what `TWO_BELOW` says. Gives whether that block is solid itself, and whether this is new.
-    fn meets(mut self, index: i32, side: i32, solid: bool) -> (bool, bool) {
+    // Side `side` of the block at `index` lies against block state `other` now, or for 6 that one is two below it. Gives whether it hides the side of that block, and whether this is new.
+    fn meets(mut self, index: i32, side: i32, other: i32) -> (bool, bool) {
         let (at, there) = self.find(index)
         if not there { return (false, false) }
+        let state = (self.blocks[at] >> 3) & 0xFFFF
         let was = self.shut[at]
-        self.shut[at] = if solid { was | (1 << side) } else { was & ~(1 << side) }
-        return (is_solid((self.blocks[at] >> 3) & 0xFFFF), self.shut[at] != was)
+        self.shut[at] = if (if side < 6 { hides(other, state) } else { is_solid(other) }) { was | (1 << side) } else { was & ~(1 << side) }
+        return (hides(state, other), self.shut[at] != was)
     }
 
     pub fn is_empty(self) -> bool { return self.blocks.is_empty() }
@@ -547,19 +568,18 @@ impl Laid {
         let count = self.count(state)
         // Nearly every change is of another block, with none of these around it.
         if self.chunks.is_empty() and count == 0 { return }
-        let solid = is_solid(state)
         var (changed, shut) = (false, 0)
         for (side, (x, y, z)) in AROUND.enumerate() {
             // It lies on the other side of that one.
-            let (full, new) = self.meets(Position { x: at.x + x, y: at.y + y, z: at.z + z }, i32.wrap(side) ^ 1, solid)
+            let (full, new) = self.meets(Position { x: at.x + x, y: at.y + y, z: at.z + z }, i32.wrap(side) ^ 1, state)
             changed = changed or new
             if full { shut = shut | (1 << i32.wrap(side)) }
         }
         if self.plates {
-            let (_, new) = self.meets(Position { x: at.x, y: at.y + 2, z: at.z }, 6, solid)
+            let (_, new) = self.meets(Position { x: at.x, y: at.y + 2, z: at.z }, 6, state)
             changed = changed or new
             // 7 is none of them, and changes nothing.
-            if self.meets(Position { x: at.x, y: at.y - 2, z: at.z }, 7, false).0 { shut = shut | TWO_BELOW }
+            if self.meets(Position { x: at.x, y: at.y - 2, z: at.z }, 7, -1).0 { shut = shut | TWO_BELOW }
         }
         if count > 0 or self.chunks.contains(key) {
             var found = self.chunks.remove(key) ?? List<Coated>()
@@ -611,11 +631,11 @@ impl Laid {
     }
 
     // `Coated.meets` for the block at `at`.
-    fn meets(mut self, at: Position, side: i32, solid: bool) -> (bool, bool) {
+    fn meets(mut self, at: Position, side: i32, other: i32) -> (bool, bool) {
         let key = chunk_key(at.x >> 4, at.z >> 4)
         if not self.chunks.contains(key) { return (false, false) }
         var found = self.chunks.remove(key) ?? List<Coated>()
-        let out = if let i = found.position(|s| s.section == at.y >> 4) { found[i].meets(index_of(at), side, solid) } else { (false, false) }
+        let out = if let i = found.position(|s| s.section == at.y >> 4) { found[i].meets(index_of(at), side, other) } else { (false, false) }
         self.chunks.insert(key, found)
         return out
     }
@@ -1099,6 +1119,36 @@ fn a_side_against_a_solid_block_isnt_shown() {
     assert(laid.due() and told(laid.look()).0 > 0usize)
     laid.set(Position { x: 14, y: 79, z: 0 }, 1)
     assert(laid.due() and told(laid.look()).2 > 0usize)
+}
+
+@test
+fn no_side_is_shown_where_brittle_ice_meets_ice() {
+    let looks = looks_for(777)
+    var laid = Laid.new()
+    laid.dress(looks.coats, looks.how, MOST)
+    laid.went((0.5, 64.0, 0.5))
+    let (ice, brittle) = (ICY[0].0, ICY[2].0)
+    assert(laid.coats.count(brittle) == 6 and laid.coats.count(ice) == 0)
+    let at = Position { x: 0, y: 65, z: 4 }
+    laid.set(at, brittle)
+    // It is before the player, and level with their eyes: only the side toward them and those they can come to see.
+    let (all, _, _) = told(laid.look())
+    laid.set(Position { x: 0, y: 65, z: 3 }, ice)
+    assert(told(laid.look()) == (0usize, 0usize, 1usize))
+    laid.set(Position { x: 0, y: 65, z: 3 }, brittle + 1)
+    // The side between the two stays away, and the new one has as many as the first had, but for the one against that.
+    assert(told(laid.look()) == (all, 0usize, 0usize))
+    laid.set(Position { x: 0, y: 65, z: 3 }, 0)
+    assert(told(laid.look()) == (1usize, 0usize, all))
+    // The same for those that came with their chunk.
+    var section = Coated.new(4)
+    section.add(256 + 4 * 16, brittle, 6)
+    section.lies_in([0; 64])
+    var icy: [u64; 64] = [0; 64]
+    // The block north of it, number 256 + 3 * 16.
+    icy[4] = 1u64 << 48
+    section.lies_in_ice(icy)
+    assert(section.shut[0] == 4)
 }
 
 @test

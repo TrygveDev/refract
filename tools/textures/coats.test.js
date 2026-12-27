@@ -9,7 +9,7 @@ import { beneath } from './under.js'
 
 const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
 
-/** A picture of 16 dots by 16, black where `shows(column, row)`. */
+/** A picture of 16 dots by 16, black where `shows(column, row)`, or as much of it as that says, to 255. */
 function png (shows) {
   const chunk = (type, body) => {
     const size = Buffer.alloc(4)
@@ -20,7 +20,7 @@ function png (shows) {
   head.writeUInt32BE(16, 0)
   head.writeUInt32BE(16, 4)
   head.set([8, 6], 8)
-  const rows = Array.from({ length: 16 }, (_, r) => [0, ...Array.from({ length: 16 }, (_, c) => [0, 0, 0, shows(c, r) ? 255 : 0]).flat()])
+  const rows = Array.from({ length: 16 }, (_, r) => [0, ...Array.from({ length: 16 }, (_, c) => [0, 0, 0, Number(shows(c, r)) > 1 ? shows(c, r) : shows(c, r) ? 255 : 0]).flat()])
   return Buffer.concat([Buffer.alloc(8), chunk('IHDR', head), chunk('IDAT', deflateSync(Buffer.from(rows.flat())))])
 }
 
@@ -119,6 +119,22 @@ test('a coat that is see-through goes as an item the game draws so', () => {
   const look = (name, veil, id) => ({ block: { name, facts: {}, looks: [{ parts: parts(name), states: [id], shape: { veil }, is: { collision: [] } }] }, bare: [] })
   const itemsOf = coats => { const { items, blocks } = dressCoats(new Files(jarOf({ glass: POST, wall: POST }), jarOf({}), 736), coats); return blocks.map(b => items[b[3]]) }
   assert.deepEqual(itemsOf([look('wall', 1, 1), look('glass', 2, 2)]), ['stone', 'ice'].map(itemId))
+})
+
+test('a block one sees through that only has cracks its stand-in lacks gets those and no more', () => {
+  const [BLOCK, ice] = [[[0, 0, 0], [16, 16, 16]], () => 190]
+  const [newest, client] = [jarOf({ cracked: [...BLOCK, (c, r) => c > 2 && c < 5 && r < 3 ? 255 : 190] }), jarOf({ ice: [...BLOCK, ice], cloudy: [...BLOCK, () => 230], stone: BLOCK })]
+  const look = { parts: parts('cracked'), shape: shaped({ shape: 'clear cube', veil: 2 }), states: [0], is: { collision: [[0, 0, 0, 16, 16, 16]] } }
+  const on = name => coated({ newest, client, left: [{ block: { name: 'brittle_ice', facts: {}, looks: [look] } }], under: () => parts(name) })
+  assert.equal(on('stone').not[0].why, 'cube')
+  // That lets less through than the block does, and no coat takes something away.
+  assert.equal(on('cloudy').not[0].why, 'cube')
+  const { coats } = on('ice')
+  assert.deepEqual([...coats[0].overs], [[look, 'block/ice']])
+  const files = new Files(newest, client, 777)
+  const { patterns } = dressCoats(files, coats)
+  assert.deepEqual(patterns, [[[0, 1, 2, 3, 4, 5, 6].map((n, i) => i ? (n - 1) * 8 + n : 0)]])
+  assert.deepEqual(files.files.get('assets/refract/models/coat/north/cracks_cracked.json').json.elements, [{ from: [11, 13, -0.003], to: [13, 16, -0.003], faces: { north: { uv: [3, 0, 5, 3], texture: '#all' } } }])
 })
 
 test('a head lies in front of the skull under it, which the game draws nearer than it is from 1.15 on', () => {

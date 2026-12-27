@@ -12,7 +12,7 @@ import { carriers } from './carriers.js'
 import { CLIENTS } from './clients.js'
 import { atRest, besideMiddle, factsOf, held, missed } from './facts.js'
 import { fewer, least } from './fewer.js'
-import { PAST, match, way } from './match.js'
+import { PAST, match, posts, way } from './match.js'
 import { shownOn } from './shown.js'
 import { dots, locks, partsOf, reach, shapeOf, still } from './states.js'
 import { strangers } from './verify.js'
@@ -135,6 +135,22 @@ test('a carpet may go on what the client has nothing of, and a slab may not', ()
   const wire = { ...TARGET, layer: 'cutout', is: () => is({ collision: [], solid: false, hard: 0, outline: [[0, 0, 0, 16, 1, 16]] }) }
   const why = (high, protocol) => match([block('new', [look({ is: flat(high), opaque: false, shape: { shape: 'boxes', veil: 0, covers: {} } })])], spareOf(game({ wire })).spare, () => ({ ...now, is: flat(high) }), protocol).left[0]?.why
   assert.deepEqual([why(1, 477), why(8, 477), why(1, 404)], [undefined, 'shape', 'shape'])
+})
+
+test('a post may go on one that is a little thinner, wider or lower, and on nothing that is higher or fills its place', () => {
+  const post = (side, low = 0, high = 16) => [[side, low, side, 16 - side, high, 16 - side]]
+  const icicle = post(2)
+  assert.deepEqual([post(6), post(1, 0, 15), post(0), post(7), post(2, 0, 14), post(2, 1)].map(its => posts(icicle, its) !== undefined), [true, true, true, false, false, false])
+  // What it has above and below is told, and that may not be much.
+  assert.equal(posts(post(5, 0, 11), post(6)), 5 * 16 / 4096)
+  assert.equal(posts(post(0), post(0)), undefined)
+  assert.equal(posts([...icicle, ...icicle], icicle), undefined)
+})
+
+test('no block that is dark goes on one that shines', () => {
+  const lamp = { ...TARGET, is: () => is({ light: 15 }) }
+  const why = (light, standIn) => match([block('new', [look({ is: is({ light }) })])], spareOf(game({ lamp })).spare, () => ({ ...now, is: is({ light: standIn }) }), 777).left[0]?.why
+  assert.deepEqual([why(0, 0), why(15, 0), why(0, 15)], ['light', undefined, undefined])
 })
 
 test('ice that no older game has goes on nothing that slides less than its stand-in', () => {
