@@ -16,7 +16,7 @@ const MOVES_FROM: i32 = 107
 
 /// The mobs a rider steers that no older client has anything alike for. A camel isn't one: it is shown as a
 /// horse, and the client steers that.
-const STEERED: [str; 4] = ["happy_ghast", "nautilus", "strider", "zombie_nautilus"]
+pub const STEERED: [str; 4] = ["happy_ghast", "nautilus", "strider", "zombie_nautilus"]
 
 /// The most riders a packet can name.
 const MAX_RIDERS: usize = 65536

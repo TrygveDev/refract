@@ -8,7 +8,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { inflateRawSync } from 'node:zlib'
-import { answer } from './calls.js'
+import { answer, plainArgs } from './calls.js'
 import { sharedRoot, writeWhole } from './shared.js'
 
 const at = (...parts) => path.join(sharedRoot(), 'again', ...parts)
@@ -64,6 +64,29 @@ export function remember (key, root, folder) {
 
 /** What was kept under `key` with the files as they are, whether or not the answers still are the same. A few, the newest first. */
 export const asked = (key, root) => notesOf(key).filter(n => sameFiles(root, n.files) && n.calls.every(c => fs.existsSync(inputFile(c.input)))).slice(0, 5)
+
+/**
+ * What all checks on this machine asked about a player of `protocol` when they last passed: `[{ args, input() }]`. Those of the last `days` only, and of
+ * questions with the same options and about the same size the last one, as branches ask nearly the same.
+ */
+export function questionsOf (protocol, days = 2) {
+  const newest = new Map()
+  const folders = fs.existsSync(at()) ? fs.readdirSync(at()).filter(name => name.length === 2) : []
+  for (const name of folders.flatMap(dir => fs.readdirSync(at(dir)).map(n => path.join(dir, n)))) {
+    const used = fs.statSync(at(name), { throwIfNoEntry: false })?.mtimeMs ?? 0
+    const key = name.split('.')[0]
+    if (used > Date.now() - days * 24 * 3600 * 1000 && !(newest.get(key)?.used > used)) newest.set(key, { used, name })
+  }
+  const found = new Map()
+  for (const { name } of [...newest.values()].sort((a, b) => a.used - b.used)) {
+    for (const { args, input } of JSON.parse(fs.readFileSync(at(name), 'utf8')).calls) {
+      if (args[args.indexOf('--client') + 1] !== String(protocol)) continue
+      const size = fs.statSync(inputFile(input), { throwIfNoEntry: false })?.size
+      if (size) found.set(JSON.stringify([plainArgs(args).args, Math.round(4 * Math.log(size))]), { args, input: () => inflateRawSync(fs.readFileSync(inputFile(input))) })
+    }
+  }
+  return [...found.values()]
+}
 
 /** One question again. */
 function ask (xlate, { args, input, heard }) {

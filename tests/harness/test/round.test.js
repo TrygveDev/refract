@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import path from 'node:path'
 import test from 'node:test'
-import { why } from '../lib/github.js'
+import { pushed, why } from '../lib/github.js'
 import { machinesFor, outcome, secondsFor, shares, stagesFor } from '../lib/round.js'
 import { CLIENTS, dealt, joined, secondsOf, servers } from '../lib/survival/parts.js'
 import { STAGES } from '../lib/survival/stages/index.js'
@@ -89,4 +89,27 @@ test('the command refuses what no bot plays, and says how it is used', async () 
   assert.match(said[0], /999/)
   assert.match(said[1], /there is no nothing\.js/)
   assert.match(said[2], /--github/)
+})
+
+test('a pull request is at the commit its branch was pushed to, also while GitHub still names the one before', async () => {
+  const [old, next, later] = ['a', 'b', 'c'].map(c => c.repeat(40))
+  // What GitHub names and what the branch is at, each time it is asked. The last answer stays.
+  const ask = (named, tips, more = {}, options = {}) => {
+    const said = { views: 0, tips: 0 }
+    const view = async () => ({ number: 7, state: 'OPEN', headRefName: 'one', headRefOid: named[Math.min(said.views++, named.length - 1)], ...more })
+    const tip = async branch => { assert.equal(branch, 'one'); return tips[Math.min(said.tips++, tips.length - 1)] }
+    return pushed('7', { view, tip, every: 1, most: 1000, ...options }).then(p => [p.head, p.headRefOid, said.views])
+  }
+  assert.deepEqual(await ask([next], [next]), [next, next, 1])
+  assert.deepEqual(await ask([old, old, next], [next]), [next, next, 3])
+  assert.deepEqual(await ask([old, next, later], [next, later]), [later, later, 3], 'pushed again meanwhile')
+  assert.deepEqual(await ask([old], [next], {}, { now: true }), [next, old, 1], 'not waited for')
+  await assert.rejects(ask([old], [next], {}, { most: 20 }), /bbbbbbbb was pushed to #7, and GitHub still names aaaaaaaa/)
+  // Right after a push from here too, and before one.
+  assert.deepEqual(await ask([old, next], [next], {}, { mine: next }), [next, next, 2])
+  await assert.rejects(ask([old], [old], {}, { mine: next }), /you are at bbbbbbbb: push first/)
+  // These have no branch here, or none any more.
+  assert.deepEqual(await ask([old], [next], { state: 'MERGED' }), [old, old, 1])
+  assert.deepEqual(await ask([old], [next], { isCrossRepository: true }), [old, old, 1])
+  assert.deepEqual(await ask([old], ['']), [old, old, 1])
 })

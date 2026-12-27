@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Gets a Calcite server for Linux or Windows, x64 or ARM64: the public release $RELEASE, or else $COMMIT built from source.
+# Gets a Calcite server for Linux or Windows, x64 or ARM64: the public release $RELEASE, such as v1.0.2 or stable for the newest
+# that isn't a nightly, or else $COMMIT built from source, out of $FROM if that is set, such as TrygveDev/calcite.
 #
 #   get-calcite.sh key         prints the name it has in the cache
 #   get-calcite.sh get <dir>   puts the server and what lies beside it in <dir>
@@ -10,12 +11,14 @@ set -euo pipefail
 
 # The Calx a commit is built with. Calcite moves to a newer one more often than Refract does, so it has its own: change it
 # when the commit in plugin/get-sdk.sh doesn't build with this one. Releases bring theirs along.
-calx=v0.1.0-nightly.202612240214
+calx=v0.1.0-nightly.202612252353
 
 mode="${1:?usage: get-calcite.sh key | get <dir>}"
 here="$(cd "$(dirname "$0")" && pwd)"
 release="${RELEASE:-}"
 commit="${COMMIT:-}"
+downloads="https://github.com/ellipog/calcite/releases/download/$release"
+if [ "$release" = stable ]; then downloads=https://github.com/ellipog/calcite/releases/latest/download; fi
 
 case "$(uname -s)" in
   Linux*) os=linux; ext=tar.gz ;;
@@ -37,7 +40,7 @@ fetch() {
   for attempt in 1 2 3 4 5; do
     if [ "$attempt" = 5 ]; then patience=(); fi
     if (cd "$work" && curl --fail --location --silent --show-error --connect-timeout 10 "${patience[@]}" \
-      "https://github.com/ellipog/calcite/releases/download/$release/$1" -o "$1"); then return 0; fi
+      "$downloads/$1" -o "$1"); then return 0; fi
     sleep "$attempt"
   done
   echo "::error::Could not download $1 from Calcite's release $release." >&2
@@ -67,7 +70,7 @@ case "$mode" in
     dir="$(cd "$2" && pwd)"
     if [ -z "$release" ]; then
       git init -q "$work/src"
-      git -C "$work/src" fetch -q --depth 1 https://github.com/ellipog/calcite.git "$commit"
+      git -C "$work/src" fetch -q --depth 1 "https://github.com/${FROM:-ellipog/calcite}.git" "$commit"
       git -C "$work/src" checkout -q FETCH_HEAD
       # Beside the runner's own Calx, which finds its library in the home folder. So this one gets a home of its own.
       CALX_RELEASE="$calx" CALX_DEST="$work/home/.calx" bash "$here/install-calx.sh"

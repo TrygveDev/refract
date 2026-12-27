@@ -456,6 +456,78 @@ fn a_mangrove_boat_is_a_jungle_boat() {
     }
 }
 
+// A small armor stand without a size, which nobody sees, in the boat of `spawn`.
+fn unseen(id: i32, uuid: str) -> List<String> {
+    var w = Writer.new()
+    w.varint(id)
+    w.raw(from_hex(uuid))
+    w.varint(1)
+    w.f64(0.0)
+    w.f64(64.0)
+    w.f64(3.0)
+    w.raw(from_hex("020002000000000000"))
+    return [cb("spawn_entity_living", w), cb("entity_metadata", metadata(id, "0000 20 0f00 11"))]
+}
+
+fn seated(boat: i32, riders: List<i32>) -> Writer {
+    var w = Writer.new()
+    w.varint(boat)
+    w.count(riders.len())
+    for id in riders { w.varint(id) }
+    return w
+}
+
+fn turned(id: i32, yaw: u8) -> Writer {
+    var w = Writer.new()
+    w.varint(id)
+    w.u8(yaw)
+    w.raw(from_hex("0000"))
+    return w
+}
+
+@test
+fn a_boats_chest_is_on_a_stand_in_its_back() {
+    let (front, back) = (-268435456, -268435455)
+    var t = logged_in()
+    let came = down(mut t, "spawn_entity", spawn(11, 9, 0.0, 0))
+    // Behind the boat its two stands with UUIDs of their own, the chest for the second, and who sits where.
+    var want = unseen(front, "1111111111111111eeeeeeeeeeeeeeee")
+    want.extend(unseen(back, "1011111111111111eeeeeeeeeeeeeeee"))
+    var worn = Writer.new()
+    worn.varint(back)
+    worn.raw(from_hex("0501f5010100"))
+    want.push(cb("entity_equipment", worn))
+    want.push(cb("set_passengers", seated(11, [front, back])))
+    assert(came[1..] == want, "{came}")
+    // Who gets in has the front, and the chest stays where it is.
+    assert(down(mut t, "set_passengers", seated(11, [5])) == [cb("set_passengers", seated(11, [5, back, front]))])
+    assert(down(mut t, "set_passengers", seated(11, [])) == [cb("set_passengers", seated(11, [front, back]))])
+    assert(down(mut t, "set_passengers", seated(12, [5])) == [cb("set_passengers", seated(12, [5]))])
+    // It turns with the boat, and is told once.
+    let moves = down(mut t, "rel_entity_move", step_by(11, 64i16))
+    assert(moves == [cb("rel_entity_move", step_by(11, 64i16))], "{moves}")
+    assert(down(mut t, "entity_look", turned(11, 40u8)) == [cb("entity_look", turned(11, 40u8)), cb("entity_look", turned(back, 40u8))])
+    var on = Writer.new()
+    on.varint(11)
+    on.raw(from_hex("0040000000002800 00"))
+    assert(down(mut t, "entity_move_look", on).len() == 1usize)
+    var at = Writer.new()
+    at.varint(11)
+    at.f64(5.0)
+    at.f64(64.0)
+    at.f64(3.0)
+    at.raw(from_hex("500000"))
+    let put = down(mut t, "entity_teleport", at)
+    assert(put.len() == 2usize and put[1] == cb("entity_look", turned(back, 80u8)), "{put}")
+    // It goes with the boat, and only then.
+    var gone = Writer.new()
+    for n in [2, 6, 11] { gone.varint(n) }
+    var all = Writer.new()
+    for n in [4, 6, 11, front, back] { all.varint(n) }
+    assert(down(mut t, "entity_destroy", gone) == [cb("entity_destroy", all)])
+    assert(down(mut t, "set_passengers", seated(11, [])) == [cb("set_passengers", seated(11, []))])
+}
+
 @test
 fn metadata_loses_what_1_18_2_does_not_have() {
     var t = logged_in()
@@ -885,4 +957,58 @@ fn enchanting_clues_are_mapped() {
     unset_want.raw(from_hex("03 0006 ffff".replace(" ", "")))
     let kept = down(mut t, "craft_progress_bar", unset)
     assert(kept == [cb("craft_progress_bar", unset_want)], "{kept}")
+}
+
+@test
+fn a_loom_makes_the_pattern_that_was_pressed() {
+    var t = logged_in()
+    // It offers the patterns 1, 2 and 4 without an item.
+    var tags = Writer.new()
+    tags.varint(1)
+    tags.string(s("minecraft:banner_pattern"), MAX_STRING)
+    tags.varint(2)
+    tags.string(s("minecraft:pattern_item/globe"), MAX_STRING)
+    tags.varint(1)
+    tags.varint(35)
+    tags.string(s("minecraft:no_item_required"), MAX_STRING)
+    tags.varint(3)
+    for pattern in [1, 2, 4] { tags.varint(pattern) }
+    _ = down(mut t, "tags", tags)
+    var open = Writer.new()
+    open.varint(3)
+    open.varint(17)
+    open.string(s("\"Loom\""), 262144)
+    _ = down(mut t, "open_window", open)
+    // The fourth in the client's list is the third the server offers, whose number is 2.
+    var press = Writer.new()
+    press.raw(from_hex("0304"))
+    var want = Writer.new()
+    want.raw(from_hex("0302"))
+    let got = up(mut t, "enchant_item", press)
+    assert(got == [sb("enchant_item", want)], "{got}")
+    // It has no third, so the server is asked for all of the window.
+    var gone = Writer.new()
+    gone.raw(from_hex("0303"))
+    var ask = Writer.new()
+    ask.raw(from_hex("03 ffffffff0f ffff 00 00 00 00".replace(" ", "")))
+    let whole = up(mut t, "enchant_item", gone)
+    assert(whole == [sb("window_click", ask)], "{whole}")
+    // The client knows what is chosen, and calls none 0.
+    var chosen = Writer.new()
+    chosen.raw(from_hex("0300000002"))
+    let silent = down(mut t, "craft_progress_bar", chosen)
+    assert(silent.is_empty(), "{silent}")
+    var none_left = Writer.new()
+    none_left.raw(from_hex("030000ffff"))
+    var zero = Writer.new()
+    zero.raw(from_hex("0300000000"))
+    let told = down(mut t, "craft_progress_bar", none_left)
+    assert(told == [cb("craft_progress_bar", zero)], "{told}")
+    // Another window's buttons are its own.
+    var other = Writer.new()
+    other.raw(from_hex("0402"))
+    var same = Writer.new()
+    same.raw(from_hex("0402"))
+    let kept = up(mut t, "enchant_item", other)
+    assert(kept == [sb("enchant_item", same)], "{kept}")
 }

@@ -96,7 +96,11 @@ export const KINDS = [
  * `hit`, the player hits `as`, which nobody sees.
  */
 export const MADE = {
-  ...Object.fromEntries(list('cod salmon tropical_fish pufferfish').map(t => [t, [{ as: t === 'pufferfish' ? 'squid' : 'silverfish', to: 107, hit: true, called: 'its item in the hand of an invisible Armor Stand', lost: 'wriggling, turning red when it is hit, being dark at night' }]])),
+  ...Object.fromEntries(list('cod salmon tropical_fish pufferfish').map(t => [t, [{ as: t === 'pufferfish' ? 'squid' : 'silverfish', to: 393, hit: true, called: 'its item in the hand of an invisible Armor Stand', lost: 'wriggling, turning red when it is hit, being dark at night' }]])),
+  // `engine/steps/s047_107/clouds.calx`.
+  area_effect_cloud: [{ as: 'armor_stand', to: 107, called: 'particles, and its name on an invisible Armor Stand', lost: 'most of the particles of a potion, so that it is thinner' }],
+  // `engine/steps/s210_315/fangs.calx`.
+  evoker_fangs: [{ as: 'armor_stand', to: 315, called: 'a skull that comes out of the ground, on the head of an invisible Armor Stand', lost: 'closing, and half of their size' }],
   text_display: [{ as: 'armor_stand', called: 'Name of an invisible Armor Stand for each line', lost: 'size, turning, alignment, background, shadow and see-through letters' }],
   block_display: [{ as: 'armor_stand', called: 'its item on the head of an invisible Armor Stand', lost: 'the exact size, all of its state but the way it faces, sliding, glowing and anything under a fifth of a block' }],
   item_display: [{ as: 'armor_stand', called: 'a dropped item on an invisible Armor Stand, or worn by it', lost: 'the exact size, sliding, and turning unless it is a block' }],
@@ -106,10 +110,20 @@ export const MADE = {
     { as: 'item_display', called: 'an Item Display of its item, as large as a dropped one', lost: 'growing and turning' }
   ],
   cushion: [
-    { as: 'armor_stand', called: 'a Falling Block of a carpet in its color, a quarter as high and clicked a whole block high, with an invisible seat', lost: 'three quarters of its height' },
+    { as: 'armor_stand', to: 107, called: 'a Falling Block of a carpet in its color, a quarter as high and clicked a whole block high, with an invisible seat', lost: 'three quarters of its height' },
+    { as: 'armor_stand', called: 'four Falling Blocks of a carpet in its color, one on the other, as high as a cushion and clicked a whole block high, with an invisible seat' },
     { as: 'interaction', called: 'a Block Display of a carpet in its color, four times as high as a carpet' }
   ]
 }
+
+/**
+ * What a client sees on a stand-in that the stand-in's own type doesn't have: `called` is that stand-in's name on the page,
+ * for the clients `from` up to before `to`. The entity itself is the stand-in as ever.
+ */
+export const BESIDE = [
+  // `engine/steps/s758_759/chests.calx`.
+  { type: /_chest_(boat|raft)$/, as: 'boat', from: 47, to: 759, called: 'Oak Boat with a smaller chest' }
+]
 
 /**
  * Entities a client shows larger or smaller than their type is, as `[width, height]`: by the `value` of a `field`, or
@@ -119,8 +133,10 @@ export const SIZES = [
   { as: 'skeleton', field: 'Skeleton.skeleton_type', value: 1, to: 107, size: [0.72, 2.535] },
   { as: 'skeleton', field: 'Skeleton.skeleton_type', value: 1, from: 107, to: 315, size: [0.7, 2.4] },
   { as: 'magma_cube', field: 'Slime.size', value: 2, to: 107, size: [1.02, 1.02] },
-  // `engine/steps/s772_773/golems.calx`: the attribute `scale`, which came with 1.20.5.
-  { type: 'copper_golem', as: 'iron_golem', from: 766, to: 773, size: [0.51, 0.98] }
+  // `engine/steps/s772_773/golems.calx`: the attribute `scale`, which came with 1.20.5, and before it a villager's child, half as large as a grown one.
+  { type: 'copper_golem', as: 'iron_golem', from: 766, to: 773, size: [0.51, 0.98] },
+  { type: 'copper_golem', as: 'villager', to: 107, size: [0.3, 0.9] },
+  { type: 'copper_golem', as: 'villager', from: 107, to: 766, size: [0.3, 0.98] }
 ]
 
 const HUMANS = list('armor_stand bogged drowned frostbite giant husk mannequin parched piglin piglin_brute player skeleton stray wither_skeleton zombie zombie_villager zombified_piglin')
@@ -146,6 +162,8 @@ export const DRAWN = {
 export const draws = (type, slot, protocol) => {
   if (type === 'wolf') return protocol >= 766
   if (type === 'skeleton_horse' || type === 'zombie_horse') return protocol >= (slot === 'body' ? 774 : 770)
+  // From 1.14 on its picture has a layer for that (the class that has `villager.png` in the jars of 1.13.2 and 1.14.4).
+  if (type === 'villager' && protocol < 477) return false
   return (DRAWN[type] ?? []).includes(slot)
 }
 

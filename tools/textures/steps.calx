@@ -121,6 +121,7 @@ impl making.Host for Making {
     fn take(self, part: usize, body: List<u8>) -> Taken ! Error { return try recipe().take(part, body) }
     fn change(self, from: usize, room: usize, originals: List<u8>) -> Changed ! Error { return try recipe().change(from, room, originals) }
     fn is_piece(self, piece: usize, bytes: List<u8>) ! Error { try recipe().is_piece(piece, bytes) }
+    fn clouds(self) -> bool { return false }
 }
 
 fn make(h: mut Making) {
@@ -252,6 +253,7 @@ impl joining.Host for Joining {
     fn is_piece(self, piece: usize, bytes: List<u8>) ! String {
         if let err(e) = recipe().is_piece(piece, bytes) { fail e.message() }
     }
+    fn clouds(self) -> bool { return false }
     fn withdraw(mut self, name: String) { panic(name) }
     fn say(mut self, line: String) { self.log.push(line.copy()) }
     fn warn(mut self, line: String) { panic(line) }

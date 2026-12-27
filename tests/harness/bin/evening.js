@@ -12,13 +12,14 @@ import { cli, run, writeJson } from '../lib/cli.js'
 import { FLOOR, PORTAL, homeOf } from '../lib/evening/player.js'
 import { machineLoad, profiled, sampleProcess, watchProcess } from '../lib/evening/measure.js'
 import { growing, summarize, told } from '../lib/evening/summary.js'
-import { countInstructions, recordIn, sampleCrowd, weighAll } from '../lib/evening/weigh.js'
+import { against, countInstructions, recordIn, sampleCrowd, weighAll } from '../lib/evening/weigh.js'
 import { cacheRoot, repoRoot } from '../lib/paths.js'
 import { portsFor, taskFrom } from '../lib/ports.js'
 import { overBudget } from '../lib/survival/diagnostics.js'
 import { TOWN, townCommands } from '../lib/evening/town.js'
 import { PACKS_OFF, PACKS_ON, READY, READY_WITHIN } from '../lib/survival/packs.js'
 import { ServerView } from '../lib/survival/server.js'
+import { buildOf, commitOf } from '../lib/translator.js'
 import { toProtocol } from '../lib/versions.js'
 
 const USAGE = `usage: node bin/evening.js --task <name> [options]
@@ -32,6 +33,9 @@ const USAGE = `usage: node bin/evening.js --task <name> [options]
                       village down to y 12, and sky, with an elytra down from y 300
   --town              not the usual evening: everybody takes the pack with the newer textures, and runs through a town of
                       newer blocks, teleports out and comes back
+  --packs             everybody takes the pack with the newer textures, which an owner has on from the start. Without this it is off
+  --among <n>         so many peaceful newer mobs walk about the village, and everybody takes the pack, which shows them as they look.
+                      Setting newer_mobs=0 leaves their looks out
   --settings <toml>   lines for Refract's config.toml, with \\n between them, such as newer_textures_displays=0
   --view <chunks>     the server's view distance, default 8
   --per-process <n>   players in one process, default 6
@@ -42,6 +46,8 @@ const USAGE = `usage: node bin/evening.js --task <name> [options]
   --weigh             and send it through the translator for each older version (bin/weigh.js)
   --crowd <n>         and among this many players who get each packet in turn, with --perf function by function
   --count <a,b,..>    and count its instructions, function by function, for these versions. Needs valgrind
+  --against <commit>  with --weigh: whether each version gets the same bytes of that commit's engine, and with --count how many
+                      instructions that one needs
   --perf <seconds>    look with Linux's perf at what the server spends its time on, from a minute into the evening
   --xlate <exe>       that translator, default $REFRACT_XLATE or build/xlate
   --plugin <path>     default build/plugin/refract.calcite
@@ -54,6 +60,13 @@ const HALF = 47
 const OLDER = ['1.8.9', '1.12.2', '1.16.5', '1.20.1', '1.21.1', '1.21.8']
 /** As many houses as the village has room for, but for the last street, where the portal is. */
 const MOST = 110
+
+/** Newer than most of the clients, and none of them hurts a player. */
+const PEACEFUL = ['copper_golem', 'armadillo', 'sniffer', 'camel', 'allay', 'frog', 'strider', 'bee', 'fox', 'panda']
+
+async function letInMobs (server, count) {
+  for (let i = 0; i < count; i++) await server.order(`summon minecraft:${PEACEFUL[i % PEACEFUL.length]} ${(i * 29) % 81 - 40}.5 ${FLOOR + 1} ${(i * 53) % 81 - 40}.5 {PersistenceRequired:1b}`)
+}
 
 /** A village in the sky: a floor with a house's place and a chest for each player, and a way to the Nether. */
 async function buildVillage (server, players) {
@@ -90,9 +103,10 @@ run(async () => {
   const { values } = cli(USAGE, {
     task: { type: 'string' }, slot: { type: 'string' }, players: { type: 'string', default: '10' }, first: { type: 'string', default: '0' }, clients: { type: 'string', default: '1.8.9,1.12.2,1.16.5,1.20.1,1.21.1,1.21.8,26.4.1' },
     minutes: { type: 'string', default: '8' }, stay: { type: 'string', default: '240' }, only: { type: 'string' }, view: { type: 'string', default: '8' }, 'per-process': { type: 'string', default: '6' },
-    rest: { type: 'string', default: '45' }, steady: { type: 'string' }, town: { type: 'boolean', default: false }, settings: { type: 'string', default: '' }, record: { type: 'boolean', default: false }, weigh: { type: 'boolean', default: false }, count: { type: 'string' }, crowd: { type: 'string', default: '0' }, perf: { type: 'string' }, xlate: { type: 'string' }, 'at-once': { type: 'boolean', default: false }, 'no-plugin': { type: 'boolean', default: false }, out: { type: 'string' }, plugin: { type: 'string' }, calcite: { type: 'string' }, 'log-dir': { type: 'string' }
+    rest: { type: 'string', default: '45' }, steady: { type: 'string' }, town: { type: 'boolean', default: false }, packs: { type: 'boolean', default: false }, among: { type: 'string', default: '0' }, settings: { type: 'string', default: '' }, record: { type: 'boolean', default: false }, weigh: { type: 'boolean', default: false }, count: { type: 'string' }, against: { type: 'string' }, crowd: { type: 'string', default: '0' }, perf: { type: 'string' }, xlate: { type: 'string' }, 'at-once': { type: 'boolean', default: false }, 'no-plugin': { type: 'boolean', default: false }, out: { type: 'string' }, plugin: { type: 'string' }, calcite: { type: 'string' }, 'log-dir': { type: 'string' }
   })
   const dir = values['log-dir'] || path.join(cacheRoot(), 'evening', String(Date.now()))
+  const packs = values.packs || values.town || Number(values.among) > 0
   fs.mkdirSync(dir, { recursive: true })
   const players = Number(values.players)
   if (!(players >= 1 && players <= MOST)) throw new Error(`Use 1 to ${MOST} players`)
@@ -106,7 +120,7 @@ run(async () => {
   const lines = []
   const backend = await startCalcite({
     port: portsFor(taskFrom(values)).backend, calcite: values.calcite, plugin: values['no-plugin'] ? undefined : values.plugin || path.join(repoRoot(), 'build/plugin/refract.calcite'), copyLogTo: path.join(dir, 'backend.log'),
-    viewDistance: Number(values.view), pluginConfig: values['no-plugin'] ? undefined : `${values.town ? PACKS_ON : PACKS_OFF}${values.settings.replaceAll('\\n', '\n')}\n`,
+    viewDistance: Number(values.view), pluginConfig: values['no-plugin'] ? undefined : `${packs ? PACKS_ON : PACKS_OFF}${values.settings.replaceAll('\\n', '\n')}\n`,
     properties: { 'level-type': 'minecraft:normal', 'generator-settings': '{}', difficulty: 'normal', 'max-players': players + 1, 'allow-flight': false }
   })
   const report = { machine: `${os.cpus().length} x ${os.cpus()[0]?.model.trim()}`, players, protocols, minutes: Number(values.minutes), samples: [], profiles: [], marks: {}, people: [], stray: [], late: [] }
@@ -117,8 +131,9 @@ run(async () => {
     const server = new ServerView(backend, 'Nobody')
     server.patience = 60000
     await buildVillage(server, first + players)
-    if (values.town) {
-      await buildTown(server)
+    if (values.town) await buildTown(server)
+    await letInMobs(server, Number(values.among))
+    if (packs) {
       for (const by = Date.now() + READY_WITHIN; !backend.proc.lines.some(l => READY.test(l)); await sleep(500)) if (Date.now() > by) throw new Error('the plugin made no packs')
     }
     const load = machineLoad()
@@ -143,7 +158,7 @@ run(async () => {
         })
         workers.push(child)
       }
-      workers.at(-1).send({ player: { n: first + n, protocol: protocols[n % protocols.length], port: backend.port, stay: Number(values.stay), only: values.town ? ['town'] : values.only?.split(','), packs: values.town, record: n === protocols.indexOf(779) ? visitsIn : null } })
+      workers.at(-1).send({ player: { n: first + n, protocol: protocols[n % protocols.length], port: backend.port, stay: Number(values.stay), only: values.town ? ['town'] : values.only?.split(','), packs, record: n === protocols.indexOf(779) ? visitsIn : null } })
       if (!values['at-once']) await sleep(1500)
     }
     // Their first join is a time of its own: what they need then, they need once.
@@ -191,6 +206,12 @@ run(async () => {
     report.weights = await weighAll({ ...what, clients: OLDER.map(toProtocol), crowd: Number(values.crowd) })
     if (values.perf && Number(values.crowd)) report.sampled = sampleCrowd({ ...what, clients: OLDER.map(toProtocol), crowd: Number(values.crowd) })
     if (values.count) report.counts = countInstructions({ ...what, clients: values.count.split(',').map(v => toProtocol(v.trim())) })
+    if (values.against) {
+      const commit = commitOf(values.against)
+      log(`against the engine of ${commit}:`)
+      const before = await buildOf(commit, path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'refract-against-')), 'xlate'))
+      report.against = { commit, ...await against({ before, after: path.resolve(what.xlate), record: what.record, clients: OLDER.map(toProtocol), counts: report.counts, log }) }
+    }
   }
   writeJson(values.out || path.join(dir, 'report.json'), report)
   for (const l of told(report.summary)) log(l)

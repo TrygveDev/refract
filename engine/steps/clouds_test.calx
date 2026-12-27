@@ -1,0 +1,137 @@
+/// A dragon's breath and the cloud of a potion on a 26.4.1 server, for a 1.8 game, which has neither (`s047_107.clouds`).
+module steps.clouds_test
+
+import gen.packets.{packet_names}
+import gen.versions.{protocols}
+import pipeline.{Atlas, Mode, Output, Translator}
+import state.{Bound, State}
+import steps.all.{step_between}
+import wire.{Reader, Writer}
+
+const SERVER: i32 = 779
+/// `area_effect_cloud`, `dragon_breath` and `entity_effect` in 26.4.1 (registry report).
+const CLOUD: i32 = 3
+const BREATH: i32 = 15
+const EFFECT: i32 = 28
+/// 26.4.1's entity data: a float, a truth and a particle, and the places of a cloud's radius, of whether it waits, and of its particle (`AreaEffectCloud`).
+const FLOAT: i32 = 3
+const BOOLEAN: i32 = 8
+const PARTICLE: i32 = 16
+const RADIUS: u8 = 8
+const WAITS: u8 = 9
+const SHOWN: u8 = 10
+
+fn id_of(protocol: i32, bound: Bound, packet: str) -> i32 {
+    let at = packet_names(protocol, State.Play, bound).position(|n| n == packet) else panic("protocol {protocol} has no {packet}")
+    return i32.wrap(at)
+}
+
+// What the client got: each packet's name and body.
+fn got(out: Output) -> List<(String, List<u8>)> {
+    for p in out.problems { panic("{p.message}") }
+    let names = packet_names(47, State.Play, Bound.Clientbound)
+    return out.to_client.map(|p| (String(names[usize.wrap(p.id)]), out.body(p)))
+}
+
+fn told(t: mut Translator, name: str, body: own Writer) -> List<(String, List<u8>)> {
+    var out = Output.new()
+    _ = t.clientbound(id_of(SERVER, Bound.Clientbound, name), body.into_bytes(), mut out)
+    return got(out)
+}
+
+// What it gets for one tick of its own.
+fn ticked(t: mut Translator) -> List<(String, List<u8>)> {
+    var out = Output.new()
+    _ = t.serverbound(id_of(47, Bound.Serverbound, "flying"), [1u8], mut out)
+    return got(out)
+}
+
+struct Puff { kind: i32, x: f32, y: f32, z: f32, spread: [f32; 3], speed: f32, count: i32 }
+
+fn puffs(all: List<(String, List<u8>)>) -> List<Puff> ! Error {
+    var out = List<Puff>()
+    for (name, body) in all {
+        assert(name == "world_particles", name)
+        var r = Reader.new(body.copy())
+        let kind = try r.i32()
+        assert(try r.bool())
+        out.push(Puff { kind: kind, x: try r.f32(), y: try r.f32(), z: try r.f32(), spread: [try r.f32(), try r.f32(), try r.f32()], speed: try r.f32(), count: try r.i32() })
+        assert(r.rest().is_empty())
+    }
+    return out
+}
+
+fn spawned(t: mut Translator, id: i32) -> List<(String, List<u8>)> {
+    var spawn = Writer.new()
+    spawn.varint(id)
+    spawn.raw([1u8; 16])
+    spawn.varint(CLOUD)
+    for at in [10.0, 64.0, -20.0] { spawn.f64(at) }
+    // No velocity, three angles and no data.
+    spawn.raw([0u8; 5])
+    return told(mut t, "spawn_entity", spawn)
+}
+
+@test
+fn a_cloud_is_particles() ! Error {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    var t = try Translator.new(mut atlas, 47, SERVER, Mode.Strict)
+    t.set_state(State.Play)
+    let first = spawned(mut t, 7)
+    assert(first.any(|p| p.0 == "spawn_entity") and first.any(|p| p.0 == "entity_metadata"))
+    // A dragon's breath as it comes: three blocks wide to each side, which is what a new one is, so the server doesn't say it.
+    var breath = Writer.new()
+    breath.varint(7)
+    breath.u8(SHOWN)
+    breath.varint(PARTICLE)
+    breath.varint(BREATH)
+    breath.f32(1.0)
+    breath.u8(255)
+    _ = told(mut t, "entity_metadata", breath)
+    var all = 0
+    for _ in 0..20 {
+        for puff in try puffs(ticked(mut t)) {
+            assert(puff.kind == 17 and puff.y == 64.0 and puff.speed == 0.0, "{puff.kind} {puff.y}")
+            assert((puff.x - 10.0).abs() <= 3.0 and (puff.z + 20.0).abs() <= 3.0, "{puff.x} {puff.z}")
+            all += puff.count
+        }
+    }
+    assert(all >= 560 and all <= 640, "{all}")
+    // Before it does something it is small. One of healing is red, 0xFFF82423.
+    var waits = Writer.new()
+    waits.varint(7)
+    waits.u8(WAITS)
+    waits.varint(BOOLEAN)
+    waits.bool(true)
+    waits.u8(SHOWN)
+    waits.varint(PARTICLE)
+    waits.varint(EFFECT)
+    waits.i32(-0x0007_DBDD)
+    waits.u8(255)
+    _ = told(mut t, "entity_metadata", waits)
+    let one = try puffs(ticked(mut t))
+    assert(one.len() == 1 and one[0].kind == 15 and one[0].count == 0 and one[0].speed == 1.0, "{one.len()}")
+    assert(one[0].spread[0] > 0.8 and one[0].spread[1] < 0.2 and one[0].spread[2] < 0.2, "{one[0].spread[0]} {one[0].spread[1]} {one[0].spread[2]}")
+    // It shrinks, and one without a size draws nothing.
+    for (radius, many) in [(2.0f32, 4usize), (0.0f32, 0usize)] {
+        var w = Writer.new()
+        w.varint(7)
+        w.u8(RADIUS)
+        w.varint(FLOAT)
+        w.f32(radius)
+        w.u8(WAITS)
+        w.varint(BOOLEAN)
+        w.bool(false)
+        w.u8(255)
+        _ = told(mut t, "entity_metadata", w)
+        let now = try puffs(ticked(mut t))
+        assert(now.len() == many, "{radius}: {now.len()}")
+    }
+    // A second one, and then both are gone.
+    _ = spawned(mut t, 8)
+    assert(not ticked(mut t).is_empty())
+    var gone = Writer.new()
+    for n in [2, 7, 8] { gone.varint(n) }
+    _ = told(mut t, "entity_destroy", gone)
+    assert(ticked(mut t).is_empty())
+}

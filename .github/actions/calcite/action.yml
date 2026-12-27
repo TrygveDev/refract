@@ -5,10 +5,13 @@ name: calcite
 description: A Calcite server at calcite-bin/, from the cache when it is there
 inputs:
   release:
-    description: A public release, such as nightly-2026-12-24 (empty to build a commit)
+    description: A public release, such as v1.0.2, or stable for the newest that isn't a nightly (empty to build a commit)
     default: ""
   commit:
     description: The commit to build when no release is named. Linux only
+    default: ""
+  from:
+    description: The repository the commit is in, such as TrygveDev/calcite (empty for ellipog/calcite)
     default: ""
 outputs:
   key:
@@ -33,6 +36,7 @@ runs:
       env:
         RELEASE: ${{ inputs.release }}
         COMMIT: ${{ inputs.commit }}
+        FROM: ${{ inputs.from }}
       run: bash "$GITHUB_ACTION_PATH/../../scripts/get-calcite.sh" get calcite-bin
     # At once and not at the end of the job, so that what is kept is what was fetched or built.
     - if: steps.cache.outputs.cache-hit != 'true'

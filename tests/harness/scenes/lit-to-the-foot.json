@@ -1,0 +1,125 @@
+{
+  "commands": [
+    "difficulty peaceful",
+    "gamerule advance_time false",
+    "gamerule advance_weather false",
+    "time set 6000",
+    "weather clear",
+    "forceload add -16 -16 64 64",
+    "fill -12 -41 -12 12 -41 12 grass_block",
+    "fill -12 -42 28 12 -41 52 grass_block",
+    "setblock -6 -40 4 oak_planks",
+    "setblock -4 -40 4 oak_slab[type=double]",
+    "setblock -2 -40 4 pale_oak_planks",
+    "setblock 0 -40 4 cherry_planks",
+    "setblock 2 -40 4 sulfur",
+    "setblock 4 -40 4 blackstone",
+    "setblock 6 -40 4 calcite",
+    "setblock 6 -40 -4 deepslate_bricks",
+    "setblock 4 -40 -4 warped_planks",
+    "setblock 2 -40 -4 resin_bricks",
+    "setblock 0 -40 -4 tuff",
+    "setblock -2 -40 -4 crimson_planks",
+    "setblock -4 -40 -4 cobblestone_slab[type=double]",
+    "setblock -6 -40 -4 stone_bricks",
+    "setblock -6 -40 44 oak_planks",
+    "setblock -4 -40 44 oak_slab[type=double]",
+    "setblock -2 -40 44 pale_oak_planks",
+    "setblock 0 -40 44 cherry_planks",
+    "setblock 2 -40 44 sulfur",
+    "setblock 4 -40 44 blackstone",
+    "setblock 6 -40 44 calcite",
+    "setblock 6 -40 36 deepslate_bricks",
+    "setblock 4 -40 36 warped_planks",
+    "setblock 2 -40 36 resin_bricks",
+    "setblock 0 -40 36 tuff",
+    "setblock -2 -40 36 crimson_planks",
+    "setblock -4 -40 36 cobblestone_slab[type=double]",
+    "setblock -6 -40 36 stone_bricks",
+    "fill 35 -60 -5 45 -58 5 cobblestone",
+    "fill 36 -60 -4 44 -58 4 air",
+    "fill 35 -57 -5 45 -52 5 pale_oak_planks hollow",
+    "setblock 36 -60 -4 torch",
+    "setblock 40 -56 0 torch"
+  ],
+  "shots": [
+    {
+      "name": "a floor one block thick, row 1",
+      "from": [
+        0.5,
+        20,
+        -0.5
+      ],
+      "look": [
+        0.5,
+        20.3,
+        4.5
+      ]
+    },
+    {
+      "name": "a floor one block thick, row 2",
+      "from": [
+        0.5,
+        20,
+        1.5
+      ],
+      "look": [
+        0.5,
+        20.3,
+        -3.5
+      ]
+    },
+    {
+      "name": "ground two blocks thick, row 1",
+      "from": [
+        0.5,
+        20,
+        39.5
+      ],
+      "look": [
+        0.5,
+        20.3,
+        44.5
+      ]
+    },
+    {
+      "name": "ground two blocks thick, row 2",
+      "from": [
+        0.5,
+        20,
+        41.5
+      ],
+      "look": [
+        0.5,
+        20.3,
+        36.5
+      ]
+    },
+    {
+      "name": "the upper storey of a house, a wall",
+      "from": [
+        38,
+        4,
+        -3
+      ],
+      "look": [
+        40.5,
+        4.8,
+        5
+      ]
+    },
+    {
+      "name": "the upper storey of a house, the corner",
+      "from": [
+        38,
+        4,
+        -3
+      ],
+      "look": [
+        45,
+        4.5,
+        4
+      ]
+    }
+  ]
+}

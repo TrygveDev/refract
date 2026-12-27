@@ -34,7 +34,8 @@ gh run download <run id> -D out        # one folder per version
 | `pack` | What the player does about resource packs. The run waits until Refract has made its packs, but not with `early`: there the client joins while they are made, waits for its pack, and says yes. With `late` that takes half a minute, so the client is let in without, and says yes in the world, at the step `question` of a scene such as `late-pack.json`. `yes` and `no` answer the game's question. `broken` says yes, and the download then fails with a 404. `own` gives the server a pack of its own, with pink diamonds, and says yes to it after 35 seconds, longer than a game stays that hears nothing. `plugin` puts the same files into the test plugin `pack`, which the scene has to ask for with `"beside": ["pack"]`, so that Calcite makes a pack of them and offers it in the world. The check fails when the game asks more or fewer times than it should, or doesn't fetch what it should, so on a version without a pack it checks that nothing is asked, and with `own` from 1.20.3 on that it fetches Refract's too, without a question of its own. There is a picture of each question. `sounds` says yes on a server where a bot of the same version has been before, so the pack with the newer sounds is there too, and `own-sounds` is that on a server that has a pack of its own; in all the others `newer_sounds` is off. `own-early` and `own-late` are `early` and `late` on a server that has a pack of its own: the game says yes to that one, and from 1.20.3 on gets Refract's beneath it later, without a question. With `own-first` the client is the first of its version to come to such a server, so up to 1.20.2 it gets the server's pack alone and in the world the one of both. With these three a game older than 1.20 joins by its menu: one that is told its server at start forgets the yes and asks again. With the scene `all-sounds.json` the game's own log then says which of the 2,049 sounds it plays right. The pack for 1.8 is turned on for this, unless you give `settings` of your own: those then need `newer_textures_1_8 = true`. `asked` and `by-hand` are for scenes about the message on 1.8, with the settings as they come: with `asked` the folder isn't there until the step `question`, and with `by-hand` the game starts with the pack already among its own. |
 | `control` | Also run the client on Mojang's own server of its version. Turn it off to save two minutes when you only want pictures. |
 | `file_run` | The number of a run of `release-file.yml`: play the very file it made instead of building one. For a release ([BUILDING](BUILDING.md#a-release)). |
-| `calcite` | A public release of Calcite to play on, such as `nightly-2026-12-24`, as a server owner has it. Empty means the commit in `plugin/get-sdk.sh`. |
+| `calcite` | A public release of Calcite to play on, such as `v1.0.2`, or `stable` for the newest that isn't a nightly, as a server owner has it. Empty means the commit in `plugin/get-sdk.sh`. |
+| `sheets` | `true` to get the artifact `sheets` too: the picture of the same name from every version beside each other, oldest first, on sheets of two names, with `index.txt` that says which is where. It is the quickest way to look at a scene on many versions. Put 26.4.1 among them, to see what it should look like. `tests/harness/bin/side-by-side.js` makes them. |
 | `bots` | A program of `tests/harness/bin` to run on Linux on the same server and plugin, with its options, such as `textures.js --restarts 1.16.5`. It needs `--log-dir` and `--out`, which the job gives it, and its report and logs are the artifact `bots-1`. With a semicolon between them, as in `online.js; refract-e2e.js --at-once 4`, each has a machine of its own, `at_once` at the same time, and an artifact with its number. [`bots.js`](TESTING.md#a-round-of-bots) fills this in and reads the answer. For what only Linux shows, and for when your own machine is busy. With `versions=none` nothing else runs. Its folder is uploaded for everybody to see, so only the reports in it are: `.log`, `.txt`, `.md`, `.json` and `.png`. A world, or a recording of what a server sent, never is |
 
 ### Only what a change reaches
@@ -74,8 +75,9 @@ that have said it on Mojang's own server without Refract (`SOUND_ENGINE` in the 
 together, so that one can see if it becomes more. On any other version the line is an error. When it is all that was wrong, the report says on how many versions it was seen without Refract, and the visit is played once more: the second one counts, and
 the first is beside it in `refract-first`.
 Up to 1.10.2 a game that draws a frame between the two packets a dropped item comes in says `Item entity <id> has no item?!`, and shows a block of stone for that frame. It does so on Mojang's own server too, for one item in 2,000
-to 30,000 that come into sight (`LATE_ITEM` in the same file has the versions and the runs). So the line is let through on those versions when it is no more than one frame of an item, which is three lines, and no more than two items of a visit. The report counts
-them. An item that waits longer, or never hears what it is, turns the visit red. What this can't see: a fault of ours that keeps one or two items waiting for a single frame.
+to 30,000 that come into sight (`LATE_ITEM` in the same file has the versions and the runs). So the line is let through on those versions when it is no more than one frame of an item, and no more than two items of a visit.
+One frame is four lines at most: two as the item is drawn, and one for each tick, of which a slow frame has two. The report counts them. An item that waits longer, or never hears what it is, turns the visit red.
+What this can't see: a fault of ours that keeps one or two items waiting for a frame, or for two quick ones.
 A [scene](#scenes) is held to the game's log too, but for all the sound engine says, as a scene can play more sounds than it has room for, and for the
 letters 1.16 can't draw while it loads its packs.
 A visit says what went wrong, not why: with nothing set up there is no trace. Play the same part as a scene with the usual settings for that.
@@ -84,7 +86,7 @@ A visit says what went wrong, not why: with nothing set up there is no trace. Pl
 
 Blocks and items look the same in every visit of a version, to the pixel. So 22 places in nine of the pictures are compared with what somebody has seen there before and found right: the blocks that are
 broken and placed, and the items in the hotbar, the chest and the crafting table. `tests/harness/looks.json` has them, nine colors a place, each the mean of a ninth of it. That is far too coarse to
-see a texture in. The check fails when one of the nine is more than 7 of 255 away from what it was. Two visits of the same version were 5 apart at most in three runs of all 52, a copper axe and a copper pickaxe are 26 apart, and a block that wasn't placed more than 50.
+see a texture in. The ground there is two blocks thick, as on a thin floor [some blocks are dark at the foot](LEGACY_TEXTURES.md#how-it-works) up to 1.13.2 (scene `lit-to-the-foot.json`). The check fails when one of the nine is more than 7 of 255 away from what it was. Two visits of the same version were 5 apart at most in three runs of all 52, a copper axe and a copper pickaxe are 26 apart, and a block that wasn't placed more than 50.
 A picture that doesn't fit is taken again for eight seconds, because a game on a busy machine draws late. Where nothing is recorded yet, it is taken until two in a row are alike. `lateMs` in the notes says how long the last one took.
 
 **The rest a person has to look at**, because it moves or is never the same twice: mobs, the world, the Nether, the sky, chat, menus, and what the player holds. `summary.md` names those pictures, and `sheet-1.png` and `sheet-2.png`
@@ -102,7 +104,7 @@ node tests/harness/bin/looks.js out/client-*/*/refract/report.json
 `release-file.yml` plays them all with the file it builds, on the public Calcite named there ([BUILDING](BUILDING.md#a-release)). To play them again, or without the rest:
 
 ```sh
-gh workflow run real-client.yml -f versions=all -f scenario=tour -f control=false -f at_once=26 -f per_machine=2 -f file_run=<its run id> -f calcite=nightly-2026-12-24
+gh workflow run real-client.yml -f versions=all -f scenario=tour -f control=false -f at_once=26 -f per_machine=2 -f file_run=<its run id> -f calcite=stable
 gh workflow run real-client.yml -f versions=all -f scenario=tour -f control=false -f at_once=26 -f per_machine=2 -f ref=$(git rev-parse origin/main)      # built from main
 ```
 
@@ -140,6 +142,26 @@ each player has got it all with the join. Seen so on 1.8.9, 1.9.4, 1.12.2, 1.13.
 
 It is a check of right and wrong. Four games drawn by one processor say nothing about how fast anything is. The artifact is `together`, with a
 folder for each version and the server's log, and `--settings` can turn the trace on. Every night 1.8.9, 1.12.2, 1.16.5, 1.20.1 and 26.4.1 play it on one machine beside the tours (`nightly.yml`).
+
+### Seen by each other
+
+`-f together=true -f scenario=each-other` has them do what players do in each other's sight: they sneak, eat, hold up a shield, draw a bow, ride, sleep, dig, swim, glide and die. Every
+other one of them does it while the rest take pictures, then they change places. So each picture shows two or three players from other versions, and with `sheets` those of all who looked stand
+beside each other. It checks nothing but that everybody is still there: somebody has to look.
+
+```sh
+gh workflow run real-client.yml -f versions=1.8.9,1.12.2,1.13.2,1.16.5,26.4.1 -f control=false -f together=true -f scenario=each-other -f sheets=true
+```
+
+### In pairs
+
+`-f together=true -f scenario=pairs` has two and two of them, in the order of `versions`, hit and shoot each other, hold up a shield, throw something over, put something in a chest both look into,
+write a sign and a book the other one reads, die, and row in one boat. Then they change roles. Here the server is asked what came of it: whether the arrow hurt, and whether the spear is
+with the other one and no longer with the first. Put an old and a new version beside each other:
+
+```sh
+gh workflow run real-client.yml -f versions=1.8.9,26.4.1,1.12.2,1.16.5 -f control=false -f together=true -f scenario=pairs -f sheets=true
+```
 
 ## On a server in online mode
 
@@ -187,6 +209,8 @@ in the time the others walk 5.
 
 ## Scenes
 
+The `evening-` scenes play what a player does on a first evening, and [EVENINGS](EVENINGS.md) has what was wrong in them.
+
 A scene is a JSON object. Every part is optional, and they are played in this order:
 
 | Key | What it does |
@@ -195,6 +219,7 @@ A scene is a JSON object. Every part is optional, and they are played in this or
 | `beside` | Test plugins on the server beside Refract, by their folder in `tests/harness/plugins`: `["song"]` has `/own-song` for the player to say, which puts a disc whose song is written out in the stack in the middle of the inventory's first row. The game's commands can't make one. `["header"]` has `/own-header`, which puts plain words over and under the player list (`tests/harness/scenes/plain-words.json`). `["shown"]` has `/see <what>`, for what plugins show one player through Calcite: `holograms`, `people`, `displays`, `sidebar`, `scores`, `team`, `players`, `bars`, `blocks`, `border`, `question` and `camera`; `/see less` changes them and `/see nothing` takes them away (`shown-by-plugins.json`). The run builds them. On your own machine `bash tests/harness/plugins/build.sh song` puts it beside `refract.calcite`. |
 | `own` | With `pack` set to `own` or `plugin`: `{"items": ["saddle"], "blocks": ["tnt"]}` has that pack change these as well. They look like its pink diamond. With `"sounds": ["block.deepslate.step"]` the pack brings the newest game's recording of each as a sound of its own, `own:block.deepslate.step`. |
 | `operator` | `true` for a player who is an operator from before they join. |
+| `menu` | With `pack`: `true` for a game older than 1.20 that joins by its menu, as a player does, and so doesn't ask again when another pack comes in the world. |
 | `protected` | How many blocks around the world's spawn only operators may change, `spawn-protection` in `server.properties`. It holds as soon as the server has an operator, such as after the command `op Somebody`, and until the last is gone. |
 | `subtitles` | `true` to have the client write the sounds it plays in the corner, as its own setting does (1.9 and newer). That is how to see on a picture what a player hears. `sounds` below reads it from the game's own log. |
 | `view` | How many chunks far the server and the game show the world, which is 4 unless you say otherwise. Most servers run 10. |
@@ -221,6 +246,7 @@ where that is `0 -60 0`. The world is flat unless the scene says otherwise, and 
 | `{"left": 3000}`, `{"right": 80}`, `{"middle": 80}` | Holds a mouse button for so many milliseconds. `"held": "shift"` holds a key meanwhile. With `"shot": "name"` there is a picture just before the button is let go. |
 | `{"press": "left"}`, `{"release": "left"}` | Holds the left, middle or right mouse button, or a key, while the next steps run, and lets go of it. |
 | `{"key": "e"}`, `{"hold": "w", "ms": 800}` | Presses or holds a key, by its X name (`Escape`, `F5`, `space`). |
+| `{"turn": [90, 0], "ms": 800}` | Turns the player with the mouse, so many degrees to the right and down, in that time. `stand` and the command `rotate` have the server do it, which a game answers with a move of its own. |
 | `{"click": "chest", "slot": {"chest": 0}}` | Clicks a slot of the open window: `chest` or `inventory`, and `chest`, `main` or `hotbar` with a number from 0. `"rows"` is how many rows the chest has, if not 3; a hopper is one of 1 row whose first slot is number 2. A `crafting` table has a `grid` from 0 to 8 and a `result` too. `"held"` holds a key here too, and `"button": 3` is the right one. `"times": 2` is a double click. |
 | `{"quick": "chest", "slots": [{"chest": 0}, {"chest": 9}], "gap": 150, "shot": "sorting"}` | Left clicks one slot after another, `gap` ms apart, without waiting for the server. A slot can have `"button": 3` for the right one, or `"fills": true` for the one that puts something into a bundle in that version. With `shot` it takes a picture before each next click. |
 | `{"drag": "inventory", "slots": [{"main": 0}, {"main": 1}]}` | Holds the button while the pointer goes over the slots, which spreads what it carries. |

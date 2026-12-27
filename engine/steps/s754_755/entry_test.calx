@@ -120,9 +120,14 @@ fn titles_go_back_into_one_packet() {
     assert(down(mut t, "set_title_subtitle", String(sub)) == ["{title}:01{sub}"])
     let bar = "2f7b227472616e736c617465223a22636861742e747970652e74657874222c2277697468223a5b2261222c2262225d7d"
     assert(down(mut t, "action_bar", String(bar)) == ["{title}:02{bar}"])
-    // Clearing hides the title; with the flag it also resets the times.
-    assert(down(mut t, "clear_titles", String("00")) == ["{title}:04"])
-    assert(down(mut t, "clear_titles", String("01")) == ["{title}:05"])
+    // Clearing hides the title and takes the subtitle away. The older games lose their times over it, so they get them again. With the flag they are the usual ones.
+    let none_left = "{title}:010b7b2274657874223a22227d"
+    assert(down(mut t, "clear_titles", String("00")) == [none_left.copy(), "{title}:04", "{title}:030000000a000000280000000a"])
+    // A time below 0 leaves the one before.
+    assert(down(mut t, "set_title_time", String("ffffffff000000c8ffffffff")) == ["{title}:03ffffffff000000c8ffffffff"])
+    assert(down(mut t, "clear_titles", String("00")) == [none_left.copy(), "{title}:04", "{title}:030000000a000000c80000000a"])
+    assert(down(mut t, "clear_titles", String("01")) == [none_left.copy(), "{title}:04", "{title}:030000000a0000004600000014"])
+    assert(down(mut t, "clear_titles", String("00")) == [none_left, "{title}:04", "{title}:030000000a0000004600000014"])
 }
 
 @test

@@ -20,31 +20,11 @@ module steps.s578_735.text
 
 import std.json.{Json, parse}
 import std.nbt.{Tag}
+import types.named_colors.{COLORED, in_names, nearest}
 import wire.{Reader, Writer}
 
 /// The longest component text of both (`FriendlyByteBuf.readComponent`: 262,144).
 pub const MAX_COMPONENT: i32 = 262144
-
-/// The 16 named colours and their RGB (`ChatFormatting`, 1.16 jar).
-const NAMES: [str; 16] = ["black", "dark_blue", "dark_green", "dark_aqua", "dark_red", "dark_purple", "gold", "gray", "dark_gray", "blue", "green", "aqua", "red", "light_purple", "yellow", "white"]
-const RGB: [i32; 16] = [0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xFFAA00, 0xAAAAAA, 0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF]
-
-/// The named colour nearest to `rgb`.
-pub fn nearest(rgb: i32) -> str {
-    var best = 0usize
-    var distance = i64.MAX
-    for i in 0usize..16usize {
-        let dr = i64((rgb >> 16) & 255) - i64((RGB[i] >> 16) & 255)
-        let dg = i64((rgb >> 8) & 255) - i64((RGB[i] >> 8) & 255)
-        let db = i64(rgb & 255) - i64(RGB[i] & 255)
-        let d = dr * dr + dg * dg + db * db
-        if d < distance {
-            distance = d
-            best = i
-        }
-    }
-    return NAMES[best]
-}
 
 /// A component's JSON text as 1.15.2 reads it. Text that isn't JSON is left as it is: 1.15.2
 /// fails on it as 1.16 would.
@@ -60,9 +40,57 @@ pub fn down(text: String) -> String {
     return made
 }
 
-/// The name and lore in a stack's NBT as 1.15.2 reads them. False if there is no colour to change, which are the only
-/// ones that show: nothing can be pointed at in a tooltip.
+/// The name, the lore and the pages of a book in a stack's NBT as 1.15.2 reads them. False if there is nothing to change: a colour, or
+/// what a page shows when something on it is pointed at. Nothing can be pointed at in a tooltip.
 pub fn on_item(tag: mut Tag) -> bool {
+    let read = on_pages(mut tag)
+    return on_display(mut tag) or read
+}
+
+/// How 1.16 begins what is shown when a text is pointed at. Quotes in what a player wrote have a `\` before them, so this is nothing but that.
+const POINTED: str = "\"contents\":"
+const SHOWN: str = "\"action\":\"show_text\",\"contents\":"
+
+/// Whether a stack's NBT, as it is in the packet, may have something for `on_item`, by the texts that stand in it.
+pub const CHANGES: [str; 2] = ["\"#", POINTED]
+
+fn on_pages(tag: mut Tag) -> bool {
+    let Tag.List(pages) = tag.get(String("pages")) ?? Tag.End else return false
+    var changed = false
+    var out = List<Tag>()
+    out.reserve(pages.len())
+    for one in pages {
+        if let text = one.as_str() {
+            if let other = page(text) {
+                changed = true
+                out.push(Tag.String(other))
+                continue
+            }
+        }
+        out.push(one.copy())
+    }
+    if changed { _ = tag.insert(String("pages"), Tag.List(out)) }
+    return changed
+}
+
+// A page of a book as 1.15.2 reads it, none if that is the same. A book can have a hundred pages and a chest a few dozen books, so colours and
+// texts to point at are changed where they stand. Only a page with an item or an entity to point at is read as a whole.
+fn page(text: String) -> String? {
+    let points = text.contains(POINTED)
+    if not points and not text.contains(COLORED) { return none }
+    var now = text.copy()
+    if points {
+        now = now.replace(SHOWN, "\"action\":\"show_text\",\"value\":")
+        if now.contains(POINTED) { now = down(now) }
+    }
+    if let other = in_names(now) { now = other }
+    return if now == text or now.len() > MAX_STORED { none } else { some(now) }
+}
+
+// The longest string NBT holds.
+const MAX_STORED: usize = 65535
+
+fn on_display(tag: mut Tag) -> bool {
     var display = match tag.remove(String("display")) {
         some(d) => d,
         none => return false,
@@ -276,4 +304,18 @@ fn hover_contents_become_a_value() {
     // An event that has a value already, and text that isn't JSON, are left as they are.
     assert(down(String("\{\"hoverEvent\":\{\"action\":\"show_text\",\"value\":\"v\"\}\}")) == "\{\"hoverEvent\":\{\"action\":\"show_text\",\"value\":\"v\"\}\}")
     assert(down(String("plain")) == "plain")
+}
+
+@test
+fn a_book_keeps_its_colours_and_what_its_links_say() {
+    let of = |one: str| page(String(one)) ?? String("the same")
+    assert(of("\{\"text\":\"a\"\}") == "the same")
+    assert(of("\{\"text\":\"\",\"extra\":[\{\"text\":\"a\",\"color\":\"#aa0000\"\},\{\"color\":\"#FF8800\",\"text\":\"b\"\}]\}") == "\{\"text\":\"\",\"extra\":[\{\"text\":\"a\",\"color\":\"dark_red\"\},\{\"color\":\"gold\",\"text\":\"b\"\}]\}")
+    // What a player wrote stays, and so does what is no color.
+    assert(of("\{\"text\":\"\\\"color\\\":\\\"#aa0000\\\"\"\}") == "the same")
+    assert(of("\{\"text\":\"a\",\"color\":\"#aa\"\}") == "the same")
+    let link = "\{\"text\":\"a\",\"hoverEvent\":\{\"action\":\"show_text\",\"contents\":\{\"text\":\"b\",\"color\":\"#66ccff\"\}\}\}"
+    assert(of(link) == "\{\"text\":\"a\",\"hoverEvent\":\{\"action\":\"show_text\",\"value\":\{\"text\":\"b\",\"color\":\"aqua\"\}\}\}", of(link))
+    let item = of("\{\"text\":\"a\",\"hoverEvent\":\{\"action\":\"show_item\",\"contents\":\{\"id\":\"minecraft:stone\"\}\}\}")
+    assert(item.contains("\"value\":") and not item.contains("contents"), item)
 }

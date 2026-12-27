@@ -65,7 +65,7 @@ impl Handler<Store> for Contents {
             if slot == 0 { remember(mut ctx.store, window, stack) } else if stack.len() > 2usize { filled = true }
             out.append(stack)
         }
-        ctx.to_client("window_items", out)
+        ctx.window_to_client(out)
         if filled { repeat(mut ctx, window) }
     }
 }

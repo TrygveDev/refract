@@ -37,6 +37,10 @@ export function setAside (spare, states = [], newest = () => undefined) {
   return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...looseVine(states, newest)] }
 }
 
+// A player steps onto what is this high without a jump. So where the block is no higher than that and stands on the ground, one that is wider stops nobody either. The server puts back who walks into
+// what the client has nothing for, which is worse.
+const STEP = 0.6 * 16
+
 const climbs = ({ class: name }) => /Ladder|Vine|Scaffolding/.test(name)
 
 // What the client takes a click on for its own, by class. On anything else it puts down the block it holds, which is gone again when the server has opened the gate.
@@ -52,6 +56,9 @@ const SHOWS = 0.02
 const STRIP = 48
 // The same for a coat, from straight above: where it has nothing that looks up.
 const ground = ({ spots }) => 256 - new Set(spots.filter(({ at, side, lean }) => side === 1 && !lean && at.every(n => n >= 0 && n <= 16)).map(({ at: [x, , z] }) => Math.floor(x) * 16 + Math.floor(z))).size
+
+/** What may lie on something darker than its stand-in: nothing a player can look into gives light, and lava in a cauldron goes as a burning furnace. */
+const MAY_DIM = /^lava_cauldron$/
 
 /** Up to this hard, a block may lie under its coat as one that breaks at a touch. The server digs on at such a one by itself (engine/dig_speed.calx), which takes a hand 0.75 s for this. */
 const QUICK = 0.5
@@ -96,11 +103,12 @@ export function beneath ({ client, chosen, protocol, down }) {
     for (const { s, one } of all) {
       const { is, facts } = s
       const bump = apart(real.collision, is.collision)
-      if (worse(bump[0], than(b => b.bump[0])) || worse(bump[1], Math.max(than(b => b.bump[1]), 0.05))) continue
+      const lifts = [real, is].every(({ collision }) => collision.some(box => box[1] === 0) && collision.every(box => box[4] <= STEP))
+      if (worse(bump[0], than(b => b.bump[0])) || (!lifts && worse(bump[1], Math.max(than(b => b.bump[1]), 0.05)))) continue
       const past = missed(atRest(real), atRest(is))
       if (past > Math.max(0.5, than(b => b.past))) continue
       if (s.wet !== look.wet && nows.some(n => s.wet !== n.wet)) continue
-      if (worse(Math.abs(is.light - real.light), than(b => Math.abs(b.s.is.light - real.light)))) continue
+      if (!MAY_DIM.test(block.name) && worse(Math.abs(is.light - real.light), than(b => Math.abs(b.s.is.light - real.light)))) continue
       if (climbs(facts) !== climbs(block.facts) && nows.some(n => climbs(facts) !== climbs(n.facts))) continue
       if (clicks(block.facts) && nows.every(n => clicks(n.facts)) && !clicks(facts)) continue
       // Drawn as nothing, it still keeps the game from drawing what is next to it.
