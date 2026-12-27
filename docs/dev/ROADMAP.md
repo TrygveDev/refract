@@ -101,9 +101,6 @@ packets. What is left:
   - While a dig is hurried, the arm of a client before 1.20.5 swings too fast to be seen, from about twice the speed on. *Seen* in
     Mojang's clients.
   - What a tool may harvest is not looked at, only what it digs: a wooden pickaxe on copper is as slow as the stand-in lets it be.
-  - A copper pickaxe is shown as an iron one up to 1.21.8, which is right for all it can harvest (a speed of 6 for 5). On gold, redstone,
-    diamond and emerald ore, where it gets nothing, the client is through four times too soon, and the ore comes back until
-    the server is. From 1.20.5 on the stack could say so itself, in `tool`. *Read in code.*
   - Conduit power doesn't hurry a client before 1.13, which has no such effect. *Read in code.*
 - **The colors of `/fillbiome` come late** up to 1.19.3, with the next time the player gets the chunk: those games know no packet for it, so it is dropped. Up to 1.12.2 a chunk that is only sent once more, such as
   when the pack is taken in the world, doesn't bring them either ([why](../steps/notes/s340_393.md#a-chunk-the-client-has-already)). *Read in code*.
@@ -114,6 +111,9 @@ packets. What is left:
   spawners and vaults, which stay dark. The server sends light only to who has the chunk at the edge of their view, as Mojang's does, and a plugin
   can't ask for it. *Read in code*, and counted from the games' own light of each block. It takes a call in Calcite that sends one player a chunk's light. Up to 1.13.2 light comes only with the
   blocks.
+- **A new floor of 64 lamps or more leaves the ground beside its chunk dark** up to 1.13.2, until something changes there or the chunk comes again. *Seen* in Mojang's games, with 256 blocks of glowstone
+  that came in one tick. The chunk they are in comes anew with its light ([how](../steps/notes/s754_755.md#many-changed-blocks-at-once-the-chunk-itself-up-to-1132)), and those beside it don't. Under a roof and beside it all is right. Asking for the eight around it
+  too, once nothing has changed for a second, would do it, at eight chunks for each such change.
 - **Blocks that go by who stands on them.** The server puts nobody back for any of it (*measured* with bots on every version up to 26.1, and with the pack from 1.9 to 1.16.5, all with 100 ms on the line, stage `soft-ground`), but some of it feels otherwise:
   - In leather boots a player with the pack sinks into powder snow up to 1.16.5, where it is a plant. To show it as solid to who wears them, every chunk in sight would have to come anew each time the boots
     go on or off.
@@ -145,8 +145,7 @@ packets. What is left:
   ([how](TESTING.md#placing-and-using-every-block)). *Verified end to end* with bots; on 1.12.2 and 1.16.5 also with 100 ms of
   latency, but for the clicks with something in the hand.
 - **What lies on a shelf turns** up to 1.19.3, because it is shown as something dropped. The hand of an armor stand nobody sees would hold it still, but each kind of
-  item sits differently in it, so it needs a table for each. Start: `tools/blocks/shelved.mjs`, which has one for item displays. The pattern of a banner and the trim of armor are left out on
-  every version (`docs/steps/notes/s777_778.md`, "What lies on a shelf").
+  item sits differently in it, so it needs a table for each. Start: `tools/blocks/shelved.mjs`, which has one for item displays.
 - **The back of a sign** is blank up to 1.19.4, whose signs have one side. A sign that hangs or stands could be shown turned round, with the other text, to a player
   who is behind it. Nobody has tried it. *Read in code.* Start: `block_entity_nbt` in `engine/steps/s762_763/clientbound.calx`.
 - A hole dug from more than 5.5 blocks away stays open on the client up to 1.18.2, because the plugin tells of no block that far away: it
@@ -223,8 +222,8 @@ out. All *read in the client's files* unless it says otherwise.
 - **A boat's chest up to 1.18.2** is the game's own chest on the head of an unseen armor stand in the back seat, three fifths as wide as the real one. With the pack it could have
   the right size: the stand's chest needs a look of its own for that. When another player steers, the chest leads the boat a little in a fast turn, because these games ease a boat's turn longer than
   a stand's. Start: `engine/steps/s758_759/chests.calx`.
-- **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. The line below its name is left out: a text display could show it
-  from 1.19.4 on. So is a name that only shows when the player aims at the figure, and a skin the server knows by its owner's name alone, which a newer game
+- **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. The line below its name is a text display, a quarter of a block lower than in the newest game, and up to 1.19.3 it is left out:
+  a stand that rides the figure would write it over the face. Also left out are a name that only shows when the player aims at the figure, and a skin the server knows by its owner's name alone, which a newer game
   looks up at Mojang. Start: `engine/steps/s772_773/figures.calx`.
 - **A cushion before 1.19.4** is falling carpets, one on the other, and a click finds it a whole block high. 1.8 has one of them, a quarter as high as it should be. Laid on a
   carpet, it takes that one out of the client's view until its block is told again, on 1.8, and from 1.13 to 1.17.1 if it has the same color (*read in the 1.9.4 and 1.12.2 jars*). Under a whole
@@ -237,10 +236,6 @@ out. All *read in the client's files* unless it says otherwise.
 ### Seen in tests, and not understood
 
 - **A hit that didn't hurt a llama** on 1.21.1, once, in the bots' `husbandry` with packs (run 51341940223). It passed when it was played again at once, and seven times of seven after that.
-- **Two parts of the bots' session are red on `main`** (*seen* on 24 December 2026, on `main` without anything else, `operator` in run 51671049983 too). `falls` on 1.8.9 was the third, and there the stage was wrong: without a delay Mojang's 1.8.9 rises by 0.136 of a block in each tick, as it should (51678618353).
-  - `one-click` on 1.12.2 with the pack: after a candle that went with one click, a turtle egg set down in the same place gives the player haste before they touch it. *Suspected*: the button still counts as held, as the game says nothing after such a click.
-  - `operator` on 1.13.2: an operator who types `/time set ` is offered nothing, neither `noon` nor `day`. Sent, the command works. 1.13 to 1.13.2 have no `time`, so it is a word that asks the server (`engine/steps/s404_477/commands.calx`, `word()`), and
-    `timemarker` beside it asks as well. A game forgets its first question when it asks the second. `time` should ask only if nothing beside it does, as `one_asks` has it for newer names (`engine/steps/s777_778/commands.calx`). *Seen* in Mojang's 1.13.2, which shows no list where 1.14.4 has four names (51678630746), and the cause *read in code*.
 
 ### Interface
 
@@ -251,7 +246,8 @@ out. All *read in the client's files* unless it says otherwise.
   *Read in code.* Start: `LEFT` in `tests/harness/lib/world-events.js`, and `engine/world_events.calx`.
 - **What the pack's sounds don't reach**: what a player digs and steps on, and from 1.9 on what they place, which a game plays by itself.
   *Read in code*, with [the ways around it that don't work](LEGACY_TEXTURES.md#the-newer-sounds). What could help is a stand-in that sounds alike for more blocks. Start: `tools/textures/match.js`.
-- **Wax that comes off copper sounds like scraping** up to 1.16.5, unless the copper is oxidized: the server doesn't say which it was. Doors and trapdoors of copper stay silent under an axe and honeycomb. *Read in code.* Start: `rubs` in `engine/own_hands.calx`.
+- **Wax that comes off copper sounds like scraping** up to 1.16.5, unless the copper is oxidized: the server doesn't say which it was, only what the block is afterwards. Calcite's event `player_interact_block` comes before the
+  change and could tell, but it would call the plugin for every click of every player. *Read in code.* Start: `rubs` in `engine/own_hands.calx`.
 - **A few mobs are still silent where today's game makes the sound itself**: a bee's hum up to 1.14.4, the wind on the back of a happy ghast, an illusioner's mirror images. *Read in code.* Start: `engine/voices.calx`.
 - **What a player reads and sees, played but not mended.** *Seen in Mojang's own games* on 24 December 2026, with the `read-*` and `see-*` scenes in `tests/harness/scenes`:
   - A newer weapon says "+5 Attack Damage" in blue up to 1.20.4, as if on top of the usual. Start: `engine/steps/s777_778/numbers.calx`.
@@ -281,8 +277,6 @@ out. All *read in the client's files* unless it says otherwise.
   code, or a way in Calx to swap a field with a value. Start: `Live.run` in `engine/step.calx`.
 - **A build that has seen an evening** is a quarter faster: 8.7 to 6.5 ms of a tick, and 11.3 to 8.6 (run 51662491109, two evenings of 20). The compiler gets a profile of which paths are taken. Left: the job in `release-file.yml`, the same on
   Windows and ARM64, and what the rare long calls take, since what the evening never does is made small. The trial had ellipog/calx#249, without which functions of one file only aren't in the profile on every system.
-- **While a server is behind 20 ticks a second, Calcite hands a plugin none of its messages and runs none of its tasks** (*read in code*: `call_cutoff_ns` in its `src/plugin/isolation.calx`). An older player's question to the server's blocks
-  then waits as long as that lasts. Left: a pull request there that gives each plugin a small part of a late tick, with numbers from `evening-pair.js`.
 - **A chunk is translated once for each player**, also for two of the same version who stand beside each other. One translation for all of them could save much where many play. What differs between them (light, windows onto the whole
   height, blocks shown by displays) has to stay their own. Not looked into.
 - **Small costs that were seen and left**, each under 1 % of an evening: the copy of the routes in `hear_packs`, `spare_packs`, `keep_steady`, `note_checksums`, and the loop over biomes in `s777_778/chunk.calx`.

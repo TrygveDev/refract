@@ -334,20 +334,25 @@ fn a_mannequin_is_a_player_with_its_skin_and_name() {
     // with one signed property, immovable (18) and a description (19).
     let data = "000000020601080002426f0308010f00001000031124000000010874657874757265730161010162000000001208011306010800014e"
     let got = down(mut t, "entity_metadata", metadata(9, data))
-    assert(named(got) == ["player_info", "teams", "spawn_entity", "entity_metadata"], "{named(got)}")
+    assert(named(got) == ["player_info", "teams", "spawn_entity", "spawn_entity", "entity_metadata", "set_passengers", "entity_metadata"], "{named(got)}")
     let label = to_hex("§0§0§0§0§0§0§0§9".to_bytes())
     // Added with the game mode, not listed (the last but one), and the latency.
     assert(got[0].ends_with(":1d01{FIGURE}18{label}010874657874757265730161010162000000"), "{got[0]}")
     // Its team: always shows, always collides, no colour, "Bo", nothing behind it, and the one member.
     assert(got[1].ends_with(":0472662e390008000000000015080002426f0800000118{label}"), "{got[1]}")
     assert(got[2].ends_with(":09{FIGURE}950100000000000000000000000000000000401400000000000000000000000000000000"), "{got[2]}")
-    assert(got[3].ends_with(":09000000120000110003ff"), "{got[3]}")
+    // The line below the name, "N", is a text display (126) on it.
+    let display = "808080e00c"
+    assert(got[3].contains(":{display}") and got[3].contains("cc0000007e000000"), "{got[3]}")
+    assert(got[4].contains(":{display}") and got[4].ends_with("17050800014eff"), "{got[4]}")
+    assert(got[5].ends_with(":0901{display}"), "{got[5]}")
+    assert(got[6].ends_with(":09000000120000110003ff"), "{got[6]}")
 
     // Another name, and then none that shows.
     let renamed = down(mut t, "entity_metadata", metadata(9, "02060108000141"))
     assert(renamed.len() == 1usize and renamed[0].ends_with(":0472662e39020800000000001508000141080000"), "{renamed}")
     let hidden = down(mut t, "entity_metadata", metadata(9, "030800"))
-    assert(hidden.len() == 1usize and hidden[0].ends_with(":0472662e390208000000010015080000080000"), "{hidden}")
+    assert(named(hidden) == ["teams", "entity_destroy"] and hidden[0].ends_with(":0472662e390208000000010015080000080000"), "{hidden}")
     // Its flags alone say nothing of the name.
     assert(named(down(mut t, "entity_metadata", metadata(9, "000020"))) == ["entity_metadata"])
 

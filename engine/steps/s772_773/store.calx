@@ -15,6 +15,12 @@ pub const PLAYER: i32 = 151
 /// The entity types of 1.21.8 in registry order (registry report), for `entity_data`'s `id`.
 const ENTITIES_772: str = "acacia_boat acacia_chest_boat allay area_effect_cloud armadillo armor_stand arrow axolotl bamboo_chest_raft bamboo_raft bat bee birch_boat birch_chest_boat blaze block_display bogged breeze breeze_wind_charge camel cat cave_spider cherry_boat cherry_chest_boat chest_minecart chicken cod command_block_minecart cow creaking creeper dark_oak_boat dark_oak_chest_boat dolphin donkey dragon_fireball drowned egg elder_guardian enderman endermite ender_dragon ender_pearl end_crystal evoker evoker_fangs experience_bottle experience_orb eye_of_ender falling_block fireball firework_rocket fox frog furnace_minecart ghast happy_ghast giant glow_item_frame glow_squid goat guardian hoglin hopper_minecart horse husk illusioner interaction iron_golem item item_display item_frame jungle_boat jungle_chest_boat leash_knot lightning_bolt llama llama_spit magma_cube mangrove_boat mangrove_chest_boat marker minecart mooshroom mule oak_boat oak_chest_boat ocelot ominous_item_spawner painting pale_oak_boat pale_oak_chest_boat panda parrot phantom pig piglin piglin_brute pillager polar_bear splash_potion lingering_potion pufferfish rabbit ravager salmon sheep shulker shulker_bullet silverfish skeleton skeleton_horse slime small_fireball sniffer snowball snow_golem spawner_minecart spectral_arrow spider spruce_boat spruce_chest_boat squid stray strider tadpole text_display tnt tnt_minecart trader_llama trident tropical_fish turtle vex villager vindicator wandering_trader warden wind_charge witch wither wither_skeleton wither_skull wolf zoglin zombie zombie_horse zombie_villager zombified_piglin player fishing_bobber"
 
+/// 1.21.8's type for a text on display, its place in that list.
+pub const TEXT_DISPLAY_772: i32 = 126
+
+/// The first of our own IDs. A server's count up from 1. Those of `s776_777` begin 200 million before these, and the pack's displays (`textures.looks.COAT_IDS`) 67 million behind.
+pub const FIRST_ID: i32 = -872415232
+
 /// `block_entity_type` of 1.21.8 and 1.21.10 (registry reports): 1.21.9 added `shelf` and
 /// `copper_golem_statue`.
 const BLOCK_ENTITIES_772: str = "furnace chest trapped_chest ender_chest jukebox dispenser dropper sign hanging_sign mob_spawner creaking_heart piston brewing_stand enchanting_table end_portal beacon skull daylight_detector hopper comparator banner structure_block end_gateway command_block shulker_box bed conduit barrel smoker blast_furnace lectern bell jigsaw campfire beehive sculk_sensor calibrated_sculk_sensor sculk_catalyst sculk_shrieker chiseled_bookshelf brushable_block decorated_pot crafter trial_spawner vault test_block test_instance_block"
@@ -71,25 +77,37 @@ pub struct Figures {
     /// The one whose data hasn't come yet.
     pub waiting: Coming? = none
     pub known: Map<i32, Figure> = Map<i32, Figure>()
+    /// The ID of the next line below a name.
+    pub next: i32 = FIRST_ID
 }
 
 /// A mannequin before its data.
 pub struct Coming {
     pub id: i32
     pub uuid: List<u8>
-    /// The whole spawn, as 1.21.8 has it.
+    pub at: (f64, f64, f64)
+    /// What is behind the UUID in its spawn, as 1.21.8 has it.
     pub spawn: List<u8>
 }
 
 /// One the client has.
 pub struct Figure {
     pub uuid: List<u8>
+    /// Where it came.
+    pub at: (f64, f64, f64)
     /// The custom name, a component, or nothing.
     pub name: List<u8>
     pub shows: bool
     /// The flags the server gave it, and its pose.
     pub flags: u8 = 0
     pub pose: i32 = 0
+    pub ridden: bool = false
+    /// The line below the name, a component, or nothing, what of it the client has now, and the display that shows it.
+    pub line: List<u8> = []
+    pub lined: List<u8> = []
+    /// How far up the client has it.
+    pub lift: f32 = 0.0f32
+    pub display: i32 = 0
 }
 
 pub fn new_store() -> Store {
@@ -152,7 +170,7 @@ pub fn metadata_index(kind: i32, index: u8) -> i32 {
 
 @test
 fn the_lists_have_the_registry_sizes() ! Error {
-    assert(names(ENTITIES_772).len() == 151usize)
+    assert(names(ENTITIES_772).len() == 151usize and names(ENTITIES_772)[usize.wrap(TEXT_DISPLAY_772)] == "text_display")
     assert(names(BLOCK_ENTITIES_772).len() == 47usize and names(BLOCK_ENTITIES_773).len() == 49usize)
     let down = try ids(773, 772)
     assert((try down.block_entity(40)) == none and (try down.block_entity(41)) == some(40))
