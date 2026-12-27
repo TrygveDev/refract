@@ -60,20 +60,66 @@ pub fn anything() -> StandIn {
 /// Copies a command tree, with what `stand_in` gives in place of the parsers it names.
 pub fn tree(stand_in: fn(String) -> StandIn?, r: mut Reader, w: mut Writer) ! Error {
     let n = try r.count(MAX_NODES)
-    w.varint(i32.wrap(n))
+    var nodes = List<Node>()
     for _ in 0usize..n {
-        try node(stand_in, mut r, mut w)
+        nodes.push(try node(stand_in, mut r))
     }
-    w.varint(try r.varint())
+    let root = try r.varint()
+    for at in 0usize..n {
+        if nodes[at].children.len() > 1usize {
+            let children = nodes[at].children.copy()
+            one_asks(children, mut nodes)
+        }
+    }
+    w.varint(i32.wrap(n))
+    for one in nodes {
+        let added = one.asks and one.ours
+        w.u8(if added { one.flags | SUGGESTS } else { one.flags })
+        w.raw(one.body.copy())
+        if added {
+            w.string(String(ASK_SERVER), MAX_STRING)
+        }
+    }
+    w.varint(root)
 }
 
-fn node(stand_in: fn(String) -> StandIn?, r: mut Reader, w: mut Writer) ! Error {
-    var flags = try r.u8()
+struct Node {
+    flags: u8
+    children: List<i32>
+    /// All behind the flags, but for a question to the server that is `ours`.
+    body: List<u8>
+    /// Whether the client asks the server what to suggest here.
+    asks: bool
+    /// Whether it does because of a stand-in, and not because the tree says so.
+    ours: bool
+}
+
+// Of `children`, which come in the same place, no stand-in asks the server when another one does. The server answers for all of
+// them, and a client that asks twice forgets the first question and shows nothing (*seen* in Mojang's 1.13.2 after `/time set `).
+fn one_asks(children: List<i32>, nodes: mut List<Node>) {
+    var asked = false
+    for ours in [false, true] {
+        for child in children {
+            let at = usize.wrap(child)
+            if child < 0 or at >= nodes.len() or not nodes[at].asks or nodes[at].ours != ours { continue }
+            if ours and asked { nodes[at].asks = false }
+            asked = true
+        }
+    }
+}
+
+fn node(stand_in: fn(String) -> StandIn?, r: mut Reader) -> Node ! Error {
+    let flags = try r.u8()
     var body = Writer.new()
-    let children = try r.count(MAX_CHILDREN)
-    body.varint(i32.wrap(children))
-    for _ in 0usize..children {
-        body.varint(try r.varint())
+    var children = List<i32>()
+    var asks = false
+    var ours = false
+    let count = try r.count(MAX_CHILDREN)
+    body.varint(i32.wrap(count))
+    for _ in 0usize..count {
+        let child = try r.varint()
+        children.push(child)
+        body.varint(child)
     }
     if (flags & REDIRECTS) != 0 {
         body.varint(try r.varint())
@@ -91,22 +137,19 @@ fn node(stand_in: fn(String) -> StandIn?, r: mut Reader, w: mut Writer) ! Error 
             if let byte = shown.property {
                 body.u8(byte)
             }
-            if (flags & SUGGESTS) == 0 and shown.asks {
-                flags = flags | SUGGESTS
-                body.string(String(ASK_SERVER), MAX_STRING)
-            } else if (flags & SUGGESTS) != 0 {
-                body.string(try r.string(MAX_STRING), MAX_STRING)
-            }
+            ours = (flags & SUGGESTS) == 0 and shown.asks
+            asks = ours
         } else {
             body.string(parser.copy(), MAX_STRING)
             try properties(parser, mut r, mut body)
-            if (flags & SUGGESTS) != 0 {
-                body.string(try r.string(MAX_STRING), MAX_STRING)
-            }
+        }
+        if (flags & SUGGESTS) != 0 {
+            let from = try r.string(MAX_STRING)
+            asks = from == ASK_SERVER
+            body.string(from, MAX_STRING)
         }
     }
-    w.u8(flags)
-    w.raw(body.into_bytes())
+    return Node { flags: flags, children: children, body: body.into_bytes(), asks: asks, ours: ours }
 }
 
 // Copies the properties of parser `name`: number bounds, a string's kind, an entity's or a score
@@ -203,6 +246,19 @@ fn every_other_node_is_copied() ! Error {
     assert((try hex_tree(sample, nodes.copy())) == nodes.replace(" ", ""))
     let entity = hex_argument("02", "{hex_text(String("minecraft:entity"))} 03")
     assert((try hex_tree(sample, entity.copy())) == entity)
+}
+
+@test
+fn one_of_two_in_a_place_asks_the_server() ! Error {
+    let ask = hex_text(String(ASK_SERVER))
+    let text = hex_text(String("brigadier:string"))
+    let tag = hex_text(String("minecraft:nbt_tag"))
+    let profile = hex_text(String("minecraft:game_profile"))
+    // Two stand-ins: the first asks for both.
+    assert((try hex_tree(sample, "03 00 02 01 02 02 00 0161 {tag} 02 00 0162 {tag} 00")) == "03 00 02 01 02 12 00 0161 {text} 02 {ask} 02 00 0162 {text} 02 00".replace(" ", ""))
+    // One that asks by itself behind a stand-in: it goes on asking, and the stand-in doesn't.
+    let asker = "12 00 0162 {profile} {ask} 00"
+    assert((try hex_tree(sample, "03 00 02 01 02 02 00 0161 {tag} {asker}")) == "03 00 02 01 02 02 00 0161 {text} 02 {asker}".replace(" ", ""))
 }
 
 /// Reads what follows a command that comes from a client: how many messages that has seen since the last time
