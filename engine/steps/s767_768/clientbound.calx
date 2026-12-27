@@ -107,6 +107,7 @@ pub struct Login {}
 impl Handler<Store> for Login {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.store.entities.clear()
+        ctx.store.put.clear()
         ctx.store.sizes.clear()
         ctx.store.lines.clear()
         try ctx.r.copy_to(mut ctx.w, 5usize)
@@ -131,6 +132,7 @@ pub struct Respawn {}
 impl Handler<Store> for Respawn {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.store.entities.clear()
+        ctx.store.put.clear()
         ctx.store.sizes.clear()
         ctx.store.lectern.forget()
         try spawn_info(mut ctx.r, mut ctx.w)
@@ -219,6 +221,11 @@ fn moved(s: mut Store, id: i32, x: f64, y: f64, z: f64, yaw: f32, pitch: f32, fl
 /// floats and the position optionally relative (1.21.3 jar, `PositionMoveRotation` and
 /// `Relative`). 1.21.1's packet is absolute with angle bytes: relative parts are added to where
 /// the step last saw the entity, and the velocity goes.
+///
+/// In 1.21.1 the next relative move counts from there. From 1.21.2 on it counts from where the last move or
+/// `sync_entity_position` had put the entity (`ClientPacketListener.handleTeleportEntity` of the 1.21.1, 1.21.3 and 26.4.1 jars).
+/// So the next one goes as another teleport (`goes`). The server sends both when a command or a plugin moves an item frame, a
+/// painting, an end crystal, a dropped item or a projectile (`Entity.sendTeleportTransitionToPlayers`, 26.4.1 jar).
 pub struct EntityTeleport {}
 
 impl Handler<Store> for EntityTeleport {
@@ -232,9 +239,39 @@ impl Handler<Store> for EntityTeleport {
         let pitch = try ctx.r.f32()
         let flags = try ctx.r.u32()
         let ground = try ctx.r.bool()
+        // Where the next relative move counts from, and where the entity is.
+        let base = ctx.store.entities.get(id)
+        if let there = ctx.store.put.remove(id) {
+            if let b = base { _ = moved(mut ctx.store, id, there.0, there.1, there.2, b.yaw, b.pitch, 0) }
+        }
         let m = moved(mut ctx.store, id, x, y, z, yaw, pitch, flags)
+        if let b = base {
+            _ = moved(mut ctx.store, id, b.x, b.y, b.z, m.yaw, m.pitch, 0)
+            if m.x != b.x or m.y != b.y or m.z != b.z { ctx.store.put.insert(id, (m.x, m.y, m.z)) }
+        }
         ctx.to_client("entity_teleport", teleport(id, m, ground))
     }
+}
+
+// A relative move of an entity, which goes as a teleport if one has put the entity elsewhere than where the move counts from.
+fn goes(ctx: mut Ctx<Store>, turns: bool) ! Error {
+    let id = try ctx.r.varint()
+    let was = ctx.store.entities.get(id) else {
+        ctx.pass()
+        return
+    }
+    let x = f64(try ctx.r.i16()) / 4096.0
+    let y = f64(try ctx.r.i16()) / 4096.0
+    let z = f64(try ctx.r.i16()) / 4096.0
+    let yaw = if turns { degrees(try ctx.r.u8()) } else { was.yaw }
+    let pitch = if turns { degrees(try ctx.r.u8()) } else { was.pitch }
+    let m = moved(mut ctx.store, id, x, y, z, yaw, pitch, REL_X | REL_Y | REL_Z)
+    if ctx.store.put.remove(id) == none {
+        ctx.pass()
+        return
+    }
+    let ground = try ctx.r.bool()
+    ctx.to_client("entity_teleport", teleport(id, m, ground))
 }
 
 /// `sync_entity_position` (vanilla `entity_position_sync`, new in 1.21.2): the absolute position
@@ -251,6 +288,7 @@ impl Handler<Store> for SyncEntityPosition {
         let yaw = try ctx.r.f32()
         let pitch = try ctx.r.f32()
         let ground = try ctx.r.bool()
+        _ = ctx.store.put.remove(id)
         let m = moved(mut ctx.store, id, x, y, z, yaw, pitch, 0)
         ctx.to_client("entity_teleport", teleport(id, m, ground))
     }
@@ -278,17 +316,23 @@ impl Handler<Store> for MoveMinecart {
         let pitch = degrees(try ctx.r.u8())
         let yaw = degrees(try ctx.r.u8())
         try ctx.r.skip(4usize)
+        _ = ctx.store.put.remove(id)
         let m = moved(mut ctx.store, id, x, y, z, yaw, pitch, 0)
         ctx.to_client("entity_teleport", teleport(id, m, true))
     }
 }
 
-/// `rel_entity_move` (vanilla `move_entity_pos`): only watched, for the entity's position.
+/// `rel_entity_move` (vanilla `move_entity_pos`): only watched, for the entity's position, but for one behind a teleport.
 pub struct RelEntityMove {}
+
+impl Handler<Store> for RelEntityMove {
+    fn run(ctx: mut Ctx<Store>) ! Error { try goes(mut ctx, false) }
+}
 
 impl Quick<Store> for RelEntityMove {
     fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
         let id = try r.varint()
+        if not store.put.is_empty() and store.put.contains(id) { return Seen.Full }
         if let m = store.entities.get(id) {
             let x = f64(try r.i16()) / 4096.0
             let y = f64(try r.i16()) / 4096.0
@@ -302,9 +346,14 @@ impl Quick<Store> for RelEntityMove {
 /// `entity_move_look` (vanilla `move_entity_pos_rot`): only watched, as `rel_entity_move`.
 pub struct EntityMoveLook {}
 
+impl Handler<Store> for EntityMoveLook {
+    fn run(ctx: mut Ctx<Store>) ! Error { try goes(mut ctx, true) }
+}
+
 impl Quick<Store> for EntityMoveLook {
     fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
         let id = try r.varint()
+        if not store.put.is_empty() and store.put.contains(id) { return Seen.Full }
         if store.entities.get(id) != none {
             let x = f64(try r.i16()) / 4096.0
             let y = f64(try r.i16()) / 4096.0
@@ -398,6 +447,7 @@ impl Handler<Store> for RemoveEntities {
         for _ in 0usize..n {
             let id = try ctx.r.varint()
             _ = ctx.store.entities.remove(id)
+            _ = ctx.store.put.remove(id)
             _ = ctx.store.sizes.remove(id)
         }
         ctx.pass()
@@ -967,7 +1017,7 @@ impl Handler<Store> for ContainerContent {
         ctx.store.bundles.carry(newer(carried))
         note(mut ctx)
         try ctx.store.down.slot(mut ctx.r, mut out)
-        ctx.to_client("window_items", out)
+        ctx.window_to_client(out)
     }
 }
 

@@ -246,7 +246,7 @@ async function showItems (t, items, names) {
  * each part optional and played in that order. See docs/dev/REAL_CLIENTS.md.
  */
 export function sceneFrom (scene) {
-  const known = ['world', 'protected', 'beside', 'operator', 'subtitles', 'max_fps', 'view', 'own', 'commands', 'gallery', 'pages', 'clicks', 'entities', 'blocks', 'on', 'items', 'names', 'sounds', 'steps', 'shots']
+  const known = ['world', 'protected', 'beside', 'operator', 'menu', 'subtitles', 'max_fps', 'view', 'own', 'commands', 'gallery', 'pages', 'clicks', 'entities', 'blocks', 'on', 'items', 'names', 'sounds', 'steps', 'shots']
   const odd = Object.keys(scene).filter(k => !known.includes(k))
   if (odd.length) throw new Error(`a scene has no ${odd.join(', ')}; it has ${known.join(', ')}`)
   const before = (scene.commands ?? []).map(command => ({ command }))
@@ -261,6 +261,22 @@ export function sceneFrom (scene) {
     if (scene.items) await showItems(t, scene.items, scene.names)
     if (scene.sounds) await playSounds(t, scene.sounds)
     await play(t, steps)
+  }
+}
+
+// How far the player turns with a pixel of the mouse, in degrees, as it is set when a game starts for the first time.
+const PIXEL = 0.15
+
+/** Turns the player with the mouse, so many degrees to the right and down, over `ms`. */
+async function turn ({ display, sleep }, by, ms) {
+  const steps = Math.max(1, Math.round(ms / 50))
+  const began = Date.now()
+  let at = [0, 0]
+  for (let n = 1; n <= steps; n++) {
+    const to = by.map(degrees => Math.round(degrees / PIXEL * n / steps))
+    display.moves(to[0] - at[0], to[1] - at[1])
+    at = to
+    await sleep(began + ms * n / steps - Date.now())
   }
 }
 
@@ -309,6 +325,7 @@ async function play (t, steps) {
         case 'hold': display.keyDown(step.hold); await t.sleep(step.ms); display.keyUp(step.hold); break
         case 'press': (BUTTONS[step.press] ? display.buttonDown(BUTTONS[step.press]) : display.keyDown(step.press)); break
         case 'release': (BUTTONS[step.release] ? display.buttonUp(BUTTONS[step.release]) : display.keyUp(step.release)); break
+        case 'turn': await turn(t, step.turn, step.ms ?? 0); break
         case 'other': await (typeof step.other === 'string' ? t.other.does(step.other) : t.other.stands(t, step.other)); break
         case 'left':
         case 'middle':

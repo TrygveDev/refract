@@ -1,0 +1,51 @@
+/// The loom's patterns, for step s758_759.
+///
+/// A click on a pattern is the button `n` of the window (`container_button_click`). Up to 1.18.2 that is the pattern's place in the
+/// game's own list, in which 0 is the bare banner, and so is the number the window tells the client (`LoomMenu.clickMenuButton`,
+/// `BannerPattern`, 1.14.4 to 1.18.2 jars). From 1.19 it is the place among the patterns the loom offers, from 0, and -1 is none
+/// (`LoomMenu`, 1.19 jar). Those it offers without a pattern item are the tag `no_item_required`, and the list has other gaps than the
+/// client's: a curly border and bricks have an item of their own since 1.21.2, and the client still shows them.
+///
+/// The client's list and 1.19's registry have the same order (both jars), so an ID of the tag is the client's number.
+module steps.s758_759.loom
+
+/// The loom's menu in both (registry reports), and the data slot with the chosen pattern.
+pub const LOOM_MENU: i32 = 17
+pub const CHOSEN: i16 = 0
+
+/// The tag of the patterns that take no item.
+pub const OFFERED: str = "minecraft:no_item_required"
+
+/// The bare banner, which is the client's word for no pattern.
+const NONE: i32 = 0
+
+pub struct Loom {
+    /// The window ID of the open loom, or -1.
+    pub window: i32 = -1
+    /// What it offers without a pattern item, in the server's order.
+    pub offered: List<i32> = []
+}
+
+impl Loom {
+    /// The button the server has for the client's `pattern`, if it offers that.
+    pub fn up(self, pattern: i32) -> i32? {
+        let at = self.offered.position(|p| p == pattern) else return none
+        return some(i32.wrap(at))
+    }
+}
+
+/// What the client is told when the server has chosen `at`: nothing but that there is no pattern. Whatever the server chooses the client
+/// has chosen by then: it does so by itself at a click and for the item in the window (`LoomMenu.slotsChanged`, 1.18.2 jar), and for an
+/// item the number is always 0.
+pub fn told(at: i32) -> i32? { return if at < 0 { some(NONE) } else { none } }
+
+@test
+fn a_pattern_is_counted_as_the_server_does() {
+    // 1 to 30 are offered, then 32 and 33: the list has a curly border at 31 and bricks at 34.
+    var offered: List<i32> = []
+    for pattern in 1..34 { if pattern != 31 { offered.push(pattern) } }
+    let loom = Loom { offered: offered }
+    assert(loom.up(1) == some(0) and loom.up(30) == some(29) and loom.up(33) == some(31))
+    assert(loom.up(31) == none and loom.up(34) == none and loom.up(0) == none)
+    assert(told(-1) == some(0) and told(0) == none and told(31) == none)
+}

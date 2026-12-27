@@ -12,22 +12,17 @@ import wire.{Writer, to_hex}
 
 const SERVER: i32 = 779
 const DIAMOND: i32 = 1035
+const WRITTEN_BOOK: i32 = 1397
 const CUSTOM_NAME: i32 = 6
 const LORE: i32 = 11
+const WRITTEN_BOOK_CONTENT: i32 = 58
 
 const NAME: str = "\{text:\"\",italic:false,extra:[\{text:\"Rubber \",color:\"#FF5556\"\},\{translate:\"item.minecraft.diamond\",bold:true\}]\}"
 const LINE: str = "\{text:\"Click me\",color:\"gray\",italic:false\}"
 
 // What a client gets for a diamond with that name and line, in hexadecimal.
 fn sent(client: i32) -> String ! Error {
-    var atlas = Atlas.new(protocols(), packet_names, step_between)
-    var t = try Translator.new(mut atlas, client, SERVER, Mode.Strict)
-    t.set_state(State.Play)
     var w = Writer.new()
-    w.varint(0)
-    w.varint(0)
-    w.i16(36)
-    w.varint(1)
     w.varint(DIAMOND)
     w.varint(2)
     w.varint(0)
@@ -36,6 +31,40 @@ fn sent(client: i32) -> String ! Error {
     w.varint(LORE)
     w.varint(1)
     write(mut w, Form.Nameless, some(try parse_snbt(LINE)))
+    return try slot_with(client, w)
+}
+
+// What it gets for a book of these pages.
+fn sent_book(client: i32, pages: List<str>) -> String ! Error {
+    var w = Writer.new()
+    w.varint(WRITTEN_BOOK)
+    w.varint(1)
+    w.varint(0)
+    w.varint(WRITTEN_BOOK_CONTENT)
+    w.string("Rules", 32)
+    w.bool(false)
+    w.string("Ann", 32767)
+    w.varint(0)
+    w.varint(i32.wrap(pages.len()))
+    for page in pages {
+        write(mut w, Form.Nameless, some(try parse_snbt(page)))
+        w.bool(false)
+    }
+    w.bool(true)
+    return try slot_with(client, w)
+}
+
+// What a client gets for one of `item`, an item's number and its components.
+fn slot_with(client: i32, item: own Writer) -> String ! Error {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    var t = try Translator.new(mut atlas, client, SERVER, Mode.Strict)
+    t.set_state(State.Play)
+    var w = Writer.new()
+    w.varint(0)
+    w.varint(0)
+    w.i16(36)
+    w.varint(1)
+    w.append(item)
     var id = 0
     for (i, name) in packet_names(SERVER, State.Play, Bound.Clientbound).enumerate() {
         if name == "set_slot" { id = i32.wrap(i) }
@@ -69,4 +98,19 @@ fn a_name_and_lore_keep_their_colours_and_words() ! Error {
     }
     let got = try sent(735)
     assert(got.contains(hex("#FF5556")), "{got}")
+}
+
+@test
+fn a_page_keeps_its_colours_and_what_a_link_says() ! Error {
+    let page = "[\{text:\"Rules\",color:\"#aa0000\",bold:1b\},\{text:\"[more]\",color:\"#ff8800\",click_event:\{action:\"change_page\",page:2\},hover_event:\{action:\"show_text\",value:\{text:\"The last one\",color:\"#66ccff\"\}\}\}]"
+    for client in [47, 107, 210, 315, 340, 393, 404, 477, 498, 573, 578, 735, 754] {
+        let got = try sent_book(client, [page, "\"Plain\""])
+        let old = client < 735
+        for (hex_one, named) in [("#aa0000", "dark_red"), ("#ff8800", "gold"), ("#66ccff", "aqua")] {
+            // 1.16 writes the digits in capitals.
+            let digits = got.contains(hex(hex_one)) or got.contains(to_hex(String(hex_one).to_upper_root().to_bytes()))
+            assert(digits != old and got.contains(hex(named)) == old, "{client}: {got}")
+        }
+        assert(got.contains(hex("The last one")) and got.contains(hex("\"value\":\{")) == old and got.contains(hex("Plain")), "{client}: {got}")
+    }
 }

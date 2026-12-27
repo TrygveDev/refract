@@ -67,6 +67,7 @@ import brushing.{Brush, Brushing, brushing}
 import checksums.{Checksums, Sent as Summed, checksums}
 import diag.{Diagnostics, Loss}
 import dig_speed.{DigSpeeds, Digger, Dressed, Sent, Watched, dig_speeds}
+import drawn.{Drawn}
 import early.{Arrivals, Early, MAX_PACKETS, early}
 import explosions.{Explosions, explosions}
 import frame.{put_packet}
@@ -76,7 +77,7 @@ import refused.{Clicked, Refusals, refusals}
 import hold.{ANSWER_TICKS, Held, Kept}
 import kept_packs.{ANSWER, OFFERS, PackPackets, Packs, pack_packets}
 import later.{FORGET, Late, Later, WORK}
-import likeness.{Drawn, Likeness, Likenesses, likenesses}
+import likeness.{Likeness, Likenesses, clicked, likenesses, stands_message}
 import mob_clicks.{FOLLOWED, Hands, MobClicks, mob_clicks}
 import mappings.mobs.{MOBS}
 import moods.{Moods, moods}
@@ -101,11 +102,43 @@ import types.plain
 import textures.sounds.{Newer, newer_for}
 import types.sound.{Names as SoundNames, sound_names}
 import whole.{Known, Packets, TRIP_WORK, Stack, Whole, arrived, leaving, mend, noted, number, stack_packets}
+import water_plants.{Click, Reaching, WaterPlants, water_plants}
 import wire.{LARGE, NO_LIMIT, Position, Reader, WireError, Writer, roomy}
 import unheard.{Ear, Unheard, unheard}
 import voices.{Heard as Voiced, Voices, voices}
 import whereabouts.{Follow, Followed, OWN_MOVES, follow}
 import world_events.{Chance, WorldEvents, world_events}
+
+// Who looks at a packet of the server's before the steps do, each by the function of `Translator` that is named (`Routes.looks`, `enter`).
+const NOBODY: u32 = 0
+// `later`
+const FOR_LATER: u32 = 1
+// `keep_early`
+const FOR_EARLY: u32 = 2
+// `add_sounds`
+const FOR_HEARING: u32 = 4
+// `share_sounds`
+const FOR_PLAYED: u32 = 8
+// `tell_event`
+const FOR_EVENTS: u32 = 16
+// `put_sound` and `name_sound`
+const FOR_SOUNDS: u32 = 32
+// `watch_hands`
+const FOR_HANDS: u32 = 64
+// `note_stacks`
+const FOR_STACKS: u32 = 128
+// `follow_ride`
+const FOR_RIDE: u32 = 256
+// `follow_eye`
+const FOR_EYE: u32 = 512
+// `see_brush`
+const FOR_BRUSH: u32 = 1024
+// `feel`
+const FOR_MOODS: u32 = 2048
+// `deliver_watched`
+const FOR_WATCHED: u32 = 4096
+// `deliver_named`
+const FOR_NAMES: u32 = 8192
 
 /// What a translator does about packets its chain doesn't handle.
 pub enum Mode {
@@ -244,6 +277,8 @@ struct Routes {
     pours: Pours?
     // What the client places two blocks high, or none if it takes that back.
     halves: Halves?
+    // The plants under water a client sees and can't aim at, or none.
+    water_plants: WaterPlants?
     // What the player clicked with a stack in the hand, for a server that does nothing with it.
     refusals: Refusals?
     // What a client without a spyglass needs to look through one.
@@ -272,9 +307,9 @@ struct Routes {
     in_stages: List<i32>
     // The one of them that is `DEAR`, or -1.
     dear: i32
-    // By ID in play on the server's side: whether anything here looks at the packet before the steps do. Most pass at once.
+    // By ID in play on the server's side: who looks at the packet before the steps do (`FOR_LATER` and those below it), a bit for each. Most pass at once.
     // Whatever `enter` hands a packet to has to say so in `routes_for`, or it never sees it.
-    looked_at: List<bool>
+    looks: List<u32>
     // The mounts the client can't move, if there are any.
     mounts: Mounts?
     // The hearts and the smoke of mobs the client has a stand-in for, or none if its game shows them all (`moods`).
@@ -732,6 +767,12 @@ impl Atlas {
                 if let at = nodes[0].value.names[back].position(|n| n == watched) { fast[back][at] = -1 }
             }
         }
+        let sunk = water_plants(client, server, nodes[top].value.names[play], nodes[top].value.names[back])
+        if sunk != none {
+            for watched in ["block_dig", "arm_animation", "use_entity"] {
+                if let at = nodes[0].value.names[back].position(|n| n == watched) { fast[back][at] = -1 }
+            }
+        }
         let denied = refusals(client, server, nodes[top].value.names[play], nodes[top].value.names[back], nodes[0].value.names[back])
         if let d = denied {
             for id in d.watched() { fast[play][usize.wrap(id)] = -1 }
@@ -809,35 +850,36 @@ impl Atlas {
             }
         }
         let legs = build_legs(nodes, steps)
-        var looked_at = List<bool>()
+        var looks = List<u32>()
+        // Whom `follows` and `likens` speak for is asked for each packet, as that hangs on the mobs in sight.
         for n in 0usize..nodes[top].value.names[play].len() {
             let id = i32.wrap(n)
-            var looks = in_stages.contains(id)
-            if let s = sounds { looks = looks or s.watched().contains(id) }
-            if let e = events { looks = looks or id == e.event }
-            if let b = blasts { looks = looks or id == b.explosion }
-            if let q = quiet { looks = looks or q.watched().contains(id) }
-            if let h = hands { looks = looks or h.always().contains(id) }
-            if let p = shared { looks = looks or p.watched.contains(id) }
-            if let c = clicks { looks = looks or c.watched().contains(id) }
-            if let p = stacks { looks = looks or p.carries(id) }
-            if let m = ridden { looks = looks or m.watches(id) }
-            if let d = digs { looks = looks or d.watches(id) }
-            if let m = mobs { looks = looks or m.watches(id) }
-            if let p = picked { looks = looks or p.watches(id) }
-            if let p = poured { looks = looks or p.watches(id) }
-            if let h = halved { looks = looks or h.watches(id) }
-            if let d = denied { looks = looks or d.watched().contains(id) }
-            if let s = looked { looks = looks or s.watches(id) }
-            if let c = carried { looks = looks or c.watched().contains(id) }
-            if let b = brushed { looks = looks or b.watched().contains(id) }
-            if let e = first_chunks { looks = looks or e.watched().contains(id) }
-            if let m = moody { looks = looks or id == m.event }
-            if let v = voiced { looks = looks or v.watched().contains(id) }
-            if let f = followed { looks = looks or f.watched().contains(id) }
-            looked_at.push(looks)
+            var who = NOBODY
+            if in_stages.contains(id) { who |= FOR_LATER }
+            if let e = first_chunks { if e.watched().contains(id) { who |= FOR_EARLY } }
+            if let q = quiet { if q.watched().contains(id) { who |= FOR_HEARING } }
+            if let h = hands { if h.always().contains(id) { who |= FOR_HEARING } }
+            if let c = carried { if c.watched().contains(id) { who |= FOR_HEARING } }
+            if let v = voiced { if v.watched().contains(id) { who |= FOR_HEARING } }
+            if let p = shared { if p.watched.contains(id) { who |= FOR_PLAYED } }
+            if let e = events { if id == e.event { who |= FOR_EVENTS } }
+            if let b = blasts { if id == b.explosion { who |= FOR_EVENTS } }
+            if let s = sounds { if s.watched().contains(id) { who |= FOR_SOUNDS } }
+            if let c = clicks { if c.watched().contains(id) { who |= FOR_HANDS } }
+            if let p = stacks { if p.carries(id) { who |= FOR_STACKS } }
+            if let m = ridden { if m.watches(id) { who |= FOR_RIDE } }
+            if let s = looked { if s.watches(id) { who |= FOR_EYE } }
+            if let b = brushed { if b.watched().contains(id) { who |= FOR_BRUSH } }
+            if let m = moody { if id == m.event { who |= FOR_MOODS } }
+            if let p = picked { if p.watches(id) { who |= FOR_WATCHED } }
+            if let p = poured { if p.watches(id) { who |= FOR_WATCHED } }
+            if let d = denied { if d.watched().contains(id) { who |= FOR_WATCHED } }
+            if let h = halved { if h.watches(id) { who |= FOR_WATCHED } }
+            if let d = digs { if d.watches(id) { who |= FOR_WATCHED } }
+            if let m = mobs { if m.watches(id) { who |= FOR_NAMES } }
+            looks.push(who)
         }
-        let alike_mobs = likenesses(client, server, nodes[top].value.names[play], nodes[top].value.names[table_index(State.Play, Bound.Serverbound)], nodes[top].value.names[table_index(State.Configuration, Bound.Clientbound)])
+        let alike_mobs = likenesses(client, server, nodes[top].value.names[play], nodes[top].value.names[table_index(State.Play, Bound.Serverbound)], nodes[top].value.names[table_index(State.Configuration, Bound.Clientbound)], nodes[0].value.names[table_index(State.Play, Bound.Serverbound)])
         // One to a line, so that two branches that each add one don't get in each other's way.
         let routes = Shared(Routes {
             dir: dir,
@@ -852,6 +894,7 @@ impl Atlas {
             picks: picked,
             pours: poured,
             halves: halved,
+            water_plants: sunk,
             refusals: denied,
             spyglass: looked,
             riptide: carried,
@@ -873,7 +916,7 @@ impl Atlas {
             early: first_chunks,
             in_stages: in_stages,
             dear: dear,
-            looked_at: looked_at,
+            looks: looks,
             unhandled: missing,
             stubs: stubs,
         })
@@ -1000,6 +1043,10 @@ pub struct Output {
     /// Where the upper half of a door or a tall plant can be that the server is through with (`halves`): send the client the blocks
     /// there, as for `asks`, but not one without air beside it, where the client can't have put anything.
     pub halves: List<Position>
+    /// Clicks that may have been meant for a plant under water (`water_plants`): send the client a `custom_payload` on `water_plants.CHANNEL`, as a packet of the
+    /// server's, with the place (as in `block_change`) of the first plant in the player's line of sight, if `water_plants.meets` one before the block they hit.
+    /// A host without a world leaves them.
+    pub plants: List<Click>
     /// What the player placed and began to dig that the server is through with (`halves`): where it refused, send the client the blocks around,
     /// as for `halves`. It has refused what was placed if the block on the side clicked doesn't give that item. A dig counts in creative
     /// alone, where the first hit breaks the block: it is refused if the block is still there, and then the client is sent that one as well.
@@ -1016,8 +1063,11 @@ pub struct Output {
     /// them, on the channel `steps.s777_778.packs.SHEETS` as a packet of the server's. A host that has none leaves it.
     pub sheets: bool
     /// Whether a mob that is shown as it is goes on by itself (`likeness`), and the client may be silent meanwhile: send the client, two ticks from now, what
-    /// `steps.s777_778.packs.wake_message` makes, as a packet of the server's. It only gives the engine a turn. A host that can't leaves it.
+    /// `steps.s777_778.packs.wake_message` makes, as a packet of the server's. It only gives the engine a turn, and says when it was the last. Before that one
+    /// has come the engine doesn't ask again. A host that can't says so (`Translator.unwoken`).
+    /// With `wakes_each` it is to be sent in each of the next three ticks.
     pub wakes: bool
+    pub wakes_each: bool
     /// Whether a handler wants the client to get what it has once more, now that it is shown it otherwise (`Ctx.resend`): send it the
     /// chunks in its view and the items in its windows as packets of the server's.
     pub resend: bool
@@ -1036,7 +1086,7 @@ impl Output {
     pub fn new() -> Output {
         return Output {
             bytes: [], to_client: [], to_server: [], close: none, asks: [], recall: false, remember: none, around: [],
-            digs: [], picks: [], looks: [], halves: [], tried: [], packs: [], awaits: false, sheets: false, wakes: false, resend: false, chunks: [], chat_refused: false, steers: none,
+            digs: [], picks: [], looks: [], halves: [], plants: [], tried: [], packs: [], awaits: false, sheets: false, wakes: false, wakes_each: false, resend: false, chunks: [], chat_refused: false, steers: none,
             problems: [],
         }
     }
@@ -1055,11 +1105,13 @@ impl Output {
         self.picks.clear()
         self.looks.clear()
         self.halves.clear()
+        self.plants.clear()
         self.tried.clear()
         self.packs.clear()
         self.awaits = false
         self.sheets = false
         self.wakes = false
+        self.wakes_each = false
         self.resend = false
         self.chunks.clear()
         self.chat_refused = false
@@ -1075,6 +1127,16 @@ impl Output {
     /// Adds a packet to the end of `out` as an uncompressed frame: length, ID, body.
     pub fn frame(self, packet: Packet, out: mut List<u8>) ! WireError {
         try put_packet(mut out, packet.id, self.bytes, packet.start, packet.end)
+    }
+
+    // The first packet, which may be a chest of books: 700 KB that need no other place.
+    fn take(mut self, bound: Bound, id: i32, body: own List<u8>) {
+        self.push(bound, id, [])
+        self.bytes = body
+        match bound {
+            Bound.Clientbound => self.to_client[self.to_client.len() - 1usize].end = self.bytes.len(),
+            Bound.Serverbound => self.to_server[self.to_server.len() - 1usize].end = self.bytes.len(),
+        }
     }
 
     fn push(mut self, bound: Bound, id: i32, body: List<u8>) {
@@ -1201,6 +1263,8 @@ pub struct Translator {
     clicked: Clicked = Clicked {}
     // What the player has placed and dug, for `halves`.
     placing: Placing = Placing {}
+    // What they do with the left button, for `water_plants`.
+    reaching: Reaching = Reaching {}
     // What the player looks through, for `spyglass`.
     eye: Eye = Eye {}
     // Where the player looks, for `riptide`.
@@ -1270,7 +1334,7 @@ impl Translator {
     /// Gives the connection its settings, which handlers read with `ctx.flag` and the like.
     /// A translator nobody configures has the catalog's defaults.
     pub fn configure(mut self, settings: own Settings) {
-        self.packs.there_are(settings.joined)
+        self.packs.there_are(settings.joined, settings.leaves_clouds())
         self.session.configure(settings)
     }
 
@@ -1429,6 +1493,7 @@ impl Translator {
             let told = if way == Bound.Serverbound { self.read_checksums(id, body) } else { body }
             self.enter(way, id, told, mut out)
             if way == Bound.Serverbound {
+                self.follow_plants(mut out)
                 self.follow_digs(id, mut out)
                 self.follow_picks(mut out)
                 self.follow_pours(out)
@@ -1716,6 +1781,21 @@ impl Translator {
         }
     }
 
+    // Looks for clicks that may have been meant for a plant under water among the packets that go to the server (`water_plants`).
+    fn follow_plants(mut self, out: mut Output) {
+        let routes = self.routes.copy()
+        let watch = routes.value.water_plants else return
+        if out.to_server.is_empty() or self.server_state(Bound.Serverbound) != State.Play or self.server_state(Bound.Clientbound) != State.Play {
+            return
+        }
+        for packet in out.to_server {
+            var r = Reader.new(out.body(packet))
+            // One that can't be read is the server's to refuse.
+            let ok(told) = watch.follow(mut self.reaching, self.digger.dressed, packet.id, self.digger.now, mut r) else continue
+            if let click = told { out.plants.push(click) }
+        }
+    }
+
     // Looks for clicks on blocks among the packets that go to the server (`refused`).
     fn follow_refused(mut self, out: mut Output) {
         let routes = self.routes.copy()
@@ -1853,46 +1933,85 @@ impl Translator {
         return left <= 0
     }
 
+    // Who looks at the server's play packet `id` on its way in.
+    fn looks_at(self, id: i32) -> u32 {
+        if id < 0 or usize.wrap(id) >= self.routes.value.looks.len() { return NOBODY }
+        return self.routes.value.looks[usize.wrap(id)]
+    }
+
     // Delivers a packet that enters the chain now, straight from its sender or after it was held.
     fn enter(mut self, way: Bound, id: i32, body: own List<u8>, out: mut Output) {
         let entry = self.entry(way)
         if way == Bound.Clientbound and self.session.state(entry, way) == State.Play {
-            // Nothing below sees a packet that isn't in `looked_at`, but for one about a mob that waits (`early`) or is followed (`whereabouts`).
-            if not self.arrivals.waits() and not self.ear.waits() and not self.follows(id) and not self.likens(id) and not self.doings.waits() and id >= 0 and usize.wrap(id) < self.routes.value.looked_at.len() and not self.routes.value.looked_at[usize.wrap(id)] {
+            // Each looks at a few packets only, and most come many times a second. So whoever isn't asked for costs nothing.
+            var who = self.looks_at(id)
+            let (moves, likens) = (self.follows(id), self.likens(id))
+            let hears = who & FOR_HEARING != 0 or self.ear.waits() or self.doings.waits()
+            if who == NOBODY and not moves and not likens and not hears and not self.arrivals.waits() {
                 self.deliver(entry, way, id, body, 0, mut out)
                 return
             }
-            if self.routes.value.in_stages.contains(id) {
+            if who & FOR_LATER != 0 {
                 self.later.add(Late { node: entry, state: State.Play, id: id, body: body, fresh: false, weight: if id == self.routes.value.dear { DEAR_WEIGHT } else { 1 } }, false)
                 return
             }
-            let known = self.keep_early(id, body) else return
-            self.follow_mobs(id, known)
-            for p in self.add_sounds(id, known) { self.enter(way, p.id, p.body.copy(), mut out) }
-            let (goes, more) = self.share_sounds(id, known)
-            for p in more { self.enter(way, p.id, p.body.copy(), mut out) }
-            if not goes { return }
-            if let instead = self.tell_event(id, known) {
-                for p in instead { self.enter(way, p.id, p.body.copy(), mut out) }
-                return
+            var now = id
+            var known = body
+            if who & FOR_EARLY != 0 or self.arrivals.waits() {
+                let goes = self.keep_early(id, known) else return
+                known = goes
             }
-            let (now, placed) = self.put_sound(id, known)
-            let named = self.name_sound(now, placed) else return
-            let watched = self.watch_hands(now, named)
-            let sent = self.note_stacks(entry, now, watched)
-            let same = self.follow_ride(now, sent, mut out)
-            let (seen, view) = self.follow_eye(now, same)
-            let used = self.see_brush(now, seen)
-            let mood = self.feel(now, used)
-            let (alike, parts) = self.follow_likeness(now, used)
-            self.deliver_watched(entry, now, alike, mut out)
+            if moves { self.follow_mobs(id, known) }
+            if hears { for p in self.add_sounds(id, known) { self.enter(way, p.id, p.body.copy(), mut out) } }
+            if who & FOR_PLAYED != 0 {
+                let (goes, more) = self.share_sounds(id, known)
+                for p in more { self.enter(way, p.id, p.body.copy(), mut out) }
+                if not goes { return }
+            }
+            if who & FOR_EVENTS != 0 {
+                if let instead = self.tell_event(id, known) {
+                    for p in instead { self.enter(way, p.id, p.body.copy(), mut out) }
+                    return
+                }
+            }
+            if who & FOR_SOUNDS != 0 {
+                let (named, placed) = self.put_sound(id, known)
+                now = named
+                who = self.looks_at(now)
+                let heard = self.name_sound(now, placed) else return
+                known = heard
+            }
+            if who & FOR_HANDS != 0 { known = self.watch_hands(now, known) }
+            if who & FOR_STACKS != 0 { known = self.note_stacks(entry, now, known) }
+            if who & FOR_RIDE != 0 { known = self.follow_ride(now, known, mut out) }
+            var view: Sent? = none
+            if who & FOR_EYE != 0 {
+                let (seen, behind) = self.follow_eye(now, known)
+                known = seen
+                view = behind
+            }
+            if who & FOR_BRUSH != 0 { known = self.see_brush(now, known) }
+            let mood = if who & FOR_MOODS != 0 { self.feel(now, known) } else { none }
+            var parts = List<Drawn>()
+            if self.likens(now) {
+                let (alike, drawn) = self.follow_likeness(now, known, mut out)
+                known = alike
+                parts = drawn
+            }
+            if who & FOR_WATCHED != 0 {
+                self.deliver_watched(entry, now, known, mut out)
+            } else if who & FOR_NAMES != 0 {
+                self.deliver_named(entry, now, known, mut out)
+            } else {
+                self.deliver(entry, way, now, known, 0, mut out)
+            }
             self.send_drawn(parts, mut out)
             if let v = view { self.send_all([v], mut out) }
             if let v = mood { self.send_all([v], mut out) }
         } else {
             let first = out.to_server.len()
             if way == Bound.Clientbound { self.learn_horns(id, body) }
-            let told = if way == Bound.Clientbound { self.follow_registry(entry, id, body) } else { body }
+            let told = if way == Bound.Clientbound { self.follow_registry(entry, id, body) } else { self.aim(entry, id, body, mut out) }
             self.deliver(entry, way, id, told, 0, mut out)
             if way == Bound.Serverbound {
                 self.mend_stacks(id, first, mut out)
@@ -2139,12 +2258,18 @@ impl Translator {
         r.seek(first)
         let boxes = p.boxes(bytes, inside)
         var trips = TRIP_WORK
-        for one in stacks {
-            if not (try self.loses(entry, p, one, mut trips)) { continue }
+        stacks.reverse()
+        while let one = stacks.pop() {
+            let found = try self.loses(entry, p, one, mut trips)
+            if found == Known.Fine { continue }
             let before = one.start - r.mark()
             try r.copy_to(mut w, before)
-            (try noted(one.stack.shown(boxes), one.key)).write(mut w, false)
+            try one.stack.write_noted(boxes, one.key, mut w)
             r.seek(one.end)
+            // Nothing is known of it: it is kept as it is, for when the player hands it back.
+            if found == Known.New {
+                if let known = mut self.whole { known.keep(one.key, one.stack.parts, one.stack.box) }
+            }
         }
         r.copy_rest_to(mut w)
     }
@@ -2154,27 +2279,26 @@ impl Translator {
         return try whole.read(mut r)
     }
 
-    // Whether the client can't give a stack back as it is. `trips` is what the trips of this call may still
+    // Whether the client can't give a stack back as it is, or `New` if this can't tell. `trips` is what the trips of this call may still
     // cost. A stack without components takes its own whatever is left: it is small, and with a note it
     // wouldn't go on one pile with the same item from the creative menu.
-    fn loses(mut self, entry: usize, p: Packets, one: Going, trips: mut usize) -> bool ! Error {
+    fn loses(mut self, entry: usize, p: Packets, one: Going, trips: mut usize) -> Known ! Error {
         let box = one.stack.box
-        var known = self.whole.take() else return false
+        var known = self.whole.take() else return Known.Fine
         var found = known.known(one.key, one.stack.parts)
+        self.whole = some(known)
         if found == Known.New and (box != none or (p.trip(one.stack.parts) > trips and one.stack.parts.size() > 0usize)) {
             if box == none { trips = 0usize }
-            known.keep(one.key, one.stack.parts.whole(), box)
-            found = Known.Loses
+            return found
         }
-        self.whole = some(known)
         if found == Known.New {
             trips -= p.trip(one.stack.parts).min(trips)
-            let back = (try self.trip(entry, p, try noted(one.stack.parts.whole(), one.key))) else return false
-            var learner = self.whole.take() else return false
+            let back = (try self.trip(entry, p, try noted(one.stack.parts.whole(), one.key))) else return Known.Fine
+            var learner = self.whole.take() else return Known.Fine
             found = learner.learn(one.key, one.stack.parts.whole(), back)
             self.whole = some(learner)
         }
-        return found == Known.Loses
+        return found
     }
 
     // What comes back of `stack` if the client gets it in a window it doesn't have and hands it back. The
@@ -2249,6 +2373,12 @@ impl Translator {
                 for p in told.server { out.push(Bound.Serverbound, p.id, p.body) }
                 self.send_all(told.client, mut out)
                 self.follow_clicks(mut out)
+                return
+            }
+        }
+        if let watch = routes.value.water_plants {
+            if let dig = watch.answered(id, body) {
+                out.push(Bound.Serverbound, dig.id, dig.body)
                 return
             }
         }
@@ -2358,11 +2488,14 @@ impl Translator {
     }
 
     // Looks at the server's packet `id` for `likeness`. Gives it back, with what the client gets behind it.
-    fn follow_likeness(mut self, id: i32, body: own List<u8>) -> (List<u8>, List<Drawn>) {
+    fn follow_likeness(mut self, id: i32, body: own List<u8>, out: mut Output) -> (List<u8>, List<Drawn>) {
         let routes = self.routes.copy()
         let l = routes.value.likenesses else return (body, [])
         if not l.watches(self.likeness, id) { return (body, []) }
-        return l.follow(mut self.likeness, id, body)
+        let told = l.follow(mut self.likeness, id, body)
+        // One that is hurt now goes on in the next tick, and not when something else comes.
+        self.wakes(l, mut out)
+        return told
     }
 
     // Looks at a packet from before the player joins for `likeness`, which has to know what the numbers of a mob's variants stand for. Gives it back.
@@ -2373,6 +2506,16 @@ impl Translator {
         return l.lists(mut self.likeness, body)
     }
 
+    // A click on a part of a mob that is shown as it is, is one on the mob (`likeness`). Gives the client's packet `id` back.
+    fn aim(mut self, entry: usize, id: i32, body: own List<u8>, out: mut Output) -> List<u8> {
+        let routes = self.routes.copy()
+        let l = routes.value.likenesses else return body
+        if id != l.clicks or self.session.state(entry, Bound.Serverbound) != State.Play { return body }
+        let told = clicked(mut self.likeness, self.digger.now, body)
+        self.wakes(l, mut out)
+        return told
+    }
+
     // Has the mobs that are shown as they are go on with what they do, once a tick.
     fn beat(mut self, out: mut Output) {
         if not self.likeness.due(self.digger.now) or self.server_state(Bound.Clientbound) != State.Play { return }
@@ -2380,7 +2523,23 @@ impl Translator {
         let l = routes.value.likenesses else return
         let packets = l.beat(mut self.likeness, self.digger.now)
         self.send_drawn(packets, mut out)
-        if l.wakes(mut self.likeness) { out.wakes = true }
+        if let n = l.told_stands(mut self.likeness) {
+            let entry = self.entry(Bound.Clientbound)
+            let id = id_of(self.routes.value, entry, table_index(State.Play, Bound.Clientbound), "custom_payload")
+            self.hops_left = MAX_HOPS
+            self.deliver(entry, Bound.Clientbound, id, stands_message(n), 0, mut out)
+        }
+        self.wakes(l, mut out)
+    }
+
+    /// The host can't come back for what `Output.wakes` asked, so it may be asked again.
+    pub fn unwoken(mut self) { self.likeness.unwoken() }
+
+    // Has the host come back if a mob that is shown as it is goes on by itself.
+    fn wakes(mut self, l: Likenesses, out: mut Output) {
+        if not l.wakes(mut self.likeness) { return }
+        out.wakes = true
+        out.wakes_each = l.wakes_each()
     }
 
     // Sends the client what `likeness` has for it.
@@ -2439,7 +2598,8 @@ impl Translator {
             ok(found) => found,
             err(_) => List<(i32, List<u8>)>(),
         }
-        self.deliver(entry, Bound.Clientbound, id, r.into_bytes(), 0, mut out)
+        let goes = if let l = routes.value.likenesses { l.disguise(self.likeness, id, r.into_bytes()) } else { r.into_bytes() }
+        self.deliver(entry, Bound.Clientbound, id, goes, 0, mut out)
         for (next, content) in more {
             self.deliver(entry, Bound.Clientbound, next, content.copy(), 0, mut out)
         }
@@ -2688,8 +2848,12 @@ impl Translator {
             }
             if hop.trigger != Trigger.None { self.apply(node, way, hop.trigger) }
             if node == exit {
-                out.push(way, id, packet)
-                self.recycle(packet)
+                if out.bytes.is_empty() and packet.len() >= LARGE {
+                    out.take(way, id, packet)
+                } else {
+                    out.push(way, id, packet)
+                    self.recycle(packet)
+                }
                 return
             }
             // With a single step left there is nothing to spare.
@@ -3047,10 +3211,16 @@ impl Translator {
                     out.awaits = true
                     if let h = mut self.held { h.wait(ANSWER_TICKS) }
                 },
-                Effect.Likenesses { looks, how, most } => self.likeness.wear(looks.copy(), how, most),
+                Effect.Likenesses { looks, how, most, later } => self.likeness.wear(looks.copy(), how, most, later),
                 Effect.AskSheets => out.sheets = true,
                 // The host's own word, so it can always be read.
                 Effect.Sheets(sheets) => if let err(_) = self.likeness.hear(sheets.copy()) { self.likeness.clear() },
+                Effect.Haunts(on) => self.likeness.haunt(on),
+                Effect.Woke => {
+                    self.likeness.woke(self.digger.now)
+                    // A beat asks by itself, but there may have been one in this tick.
+                    if let l = self.routes.value.likenesses.copy() { if not self.likeness.due(self.digger.now) { self.wakes(l, mut out) } }
+                },
                 Effect.Resend => {
                     // What is kept back is translated as it is let go.
                     let kept = if let h = self.held { not h.is_open() } else { false }
@@ -3113,6 +3283,7 @@ impl Translator {
         }
         self.late_work = left
         self.alike.forget()
+        self.likeness.again()
     }
 
     // Takes out what a step has set aside, for `portion` to send in front of whatever comes from now on in this call.

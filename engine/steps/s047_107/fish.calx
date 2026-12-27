@@ -1,58 +1,32 @@
-/// Fish. No mob of 1.8 is one, so cod, salmon and tropical fish are silverfish there and a pufferfish a squid, and every river would be full of vermin. But
-/// 1.8 has all four as items. So where such a fish is, an armor stand nobody sees holds that item, with its head where the fish looks, and nobody sees the
-/// silverfish either. What the player aims at and hits is still that one: the stand has no size.
-///
-/// A fish that rides something is told no places. For as long it is the silverfish.
+/// How 1.8 is shown a fish: as its item, held by an armor stand (`fish`).
 module steps.s047_107.fish
 
-import std.math.{PI, cos, sin}
+import fish.{ARMOR_STAND, BURNS, LAST, MOST, RAW_FISH, STANDS, UNSEEN, on_1_8}
 import step.{Ctx}
-import steps.s047_107.names.{UNSEEN, is_seated}
+import steps.s047_107.names.{is_seated}
 import steps.s047_107.store.{Entity, Store}
 import wire.{Writer}
 
 /// Where the data of a silverfish or a squid says which fish it is. `s340_393` writes that, for 1.8 only, and 1.10 has every place one further up.
 pub const WHICH: u8 = 199
 
-/// The ID of the stand of entity 0. No server gives out these, and nothing else in Refract does (`likeness`, `textures.looks`, `names`).
-pub const STANDS: i32 = -1879048192
-const LAST: i32 = 0x10000000
-/// How many there are at once: each is one more thing that the game draws.
-const MOST: i32 = 128
-
-const ARMOR_STAND: u8 = 30
-const RAW_FISH: i16 = 349
-/// Bits of the stand's flags. A stand is as bright as the place its feet are in, a block and a half below what it holds, and in the ground that is black. One
-/// that burns is always bright (`RenderManager.renderEntityStatic`, 1.8.9 jar), and has no flames, as they are as wide as it is.
-const BURNS: u8 = 0x01
 /// Bits of an armor stand's own: it doesn't fall and has no size.
 const STAND: u8 = 0x02 | 0x10
-/// How it turns its right arm, in degrees, so that the fish in it is upright and swims ahead. The picture of a fish has its head at the lower left.
-const ARM: [f32; 3] = [180.0, -45.0, 90.0]
-/// Where that has the middle of the fish: to the left of the stand, above its feet and ahead of it, in blocks. By `ModelBiped.postRenderArm`, `LayerHeldItem`,
-/// `ItemCameraTransforms` and `RenderItem` of the 1.8.9 jar, with `item/cod.json`.
-const LEFT: f64 = 0.25
-const UP: f64 = 1.6674
-const AHEAD: f64 = -0.1768
-/// How high above its feet the middle of each is, in blocks: cod, salmon, tropical fish, pufferfish, as the damage of the item counts them.
-const MIDDLES: [f64; 4] = [0.15, 0.2, 0.2, 0.35]
-
-fn units(blocks: f64) -> i64 { return i64.saturate((blocks * 4096.0 + 0.5).floor()) }
 
 /// The stand of fish `mob`, where it is.
 pub fn stand(mob: Entity) -> Entity {
-    let angle = f64(mob.yaw) / 128.0 * PI
+    let away = on_1_8().away(mob.fish - 1, mob.yaw)
     var it = mob
     it.kind = i32(ARMOR_STAND)
-    it.x -= units(LEFT * cos(angle) - AHEAD * sin(angle))
-    it.y += units(MIDDLES[usize(mob.fish - 1) & 3usize] - UP)
-    it.z -= units(LEFT * sin(angle) + AHEAD * cos(angle))
+    it.x += away[0]
+    it.y += away[1]
+    it.z += away[2]
     it.pitch = 0
     return it
 }
 
-/// The fish whose stand `id` is, if it is one of these.
-pub fn of(id: i32) -> i32? { return if id >= STANDS and id < STANDS + LAST { some(id - STANDS) } else { none } }
+/// The ID of the stand of entity `id`.
+pub fn stand_of(id: i32) -> i32 { return STANDS + id }
 
 /// Puts the stand of entity `id` where it is or takes it away, as its data and what it rides say now.
 pub fn update(ctx: mut Ctx<Store>, id: i32) {
@@ -85,7 +59,7 @@ fn place(ctx: mut Ctx<Store>, id: i32, mob: Entity) {
     body.u8(10)
     body.u8(STAND)
     body.u8(0xEE)
-    for angle in ARM { body.f32(angle) }
+    for angle in on_1_8().arm { body.f32(angle) }
     body.u8(127)
     ctx.to_client("spawn_entity_living", body)
     var held = Writer.new()

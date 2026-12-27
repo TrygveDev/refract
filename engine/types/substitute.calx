@@ -385,16 +385,23 @@ fn put_item(w: mut Writer, id: i32, short: bool) {
     }
 }
 
+/// The tag of a stack that comes next, named and marked, if the older side has only a stand-in for `item`. None, with nothing read, if it has
+/// the item itself.
+pub fn stood_in(ids: Ids, item: i32, shape: Shape, r: mut Reader) -> LinkedMap<String, Tag>? ! Error {
+    let known = stand_in_of(ids, item) else return none
+    var fields = try fields_of(try read(mut r, shape.from))
+    let name = if shape.named { json_name(String(known.name), rarity_color(known.rarity, has_enchantments(fields)).0) } else { String() }
+    mark(mut fields, shape.hi, item, name)
+    return some(fields)
+}
+
 /// Copies a stack of 1.13 to 1.20.4 whose item ID, `item`, was read: the item mapped, the count
 /// and the NBT. A stand-in gets its name and mark going down, and gives them back going up.
 pub fn copy_stack(ids: Ids, item: i32, shape: Shape, r: mut Reader, w: mut Writer) ! Error {
     let mapped = try ids.item(item)
     let count = try r.i8()
     if ids.down() {
-        if let known = stand_in_of(ids, item) {
-            var fields = try fields_of(try read(mut r, shape.from))
-            let name = if shape.named { json_name(String(known.name), rarity_color(known.rarity, has_enchantments(fields)).0) } else { String() }
-            mark(mut fields, shape.hi, item, name)
+        if let fields = try stood_in(ids, item, shape, mut r) {
             put_item(mut w, mapped, shape.short)
             w.i8(count)
             write(mut w, shape.to, tag_of(fields))

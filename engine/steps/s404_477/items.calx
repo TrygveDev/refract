@@ -30,7 +30,7 @@ impl Handler<Store> for WindowItems {
             note(mut ctx)
             try slot(ctx.store.down, mut ctx.r, mut w)
         }
-        ctx.to_client("window_items", w)
+        ctx.window_to_client(w)
         if ctx.store.hands.uses_any(window) { go_on(mut ctx) }
     }
 }

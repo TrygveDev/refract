@@ -1,0 +1,98 @@
+/// Levitation and Slow Falling through the chain of a 1.8 client, which has neither and is told each speed by the step to 1.13
+/// (`steps.s340_393.bubbles`), beside 1.9, which has the first.
+module steps.carried_test
+
+import gen.packets.{packet_names}
+import gen.versions.{protocols}
+import pipeline.{Atlas, Mode, Output, Translator}
+import state.{Bound, State}
+import steps.all.{step_between}
+import wire.{Writer, from_hex, to_hex}
+
+/// 1.13, whose step does it.
+const SERVER: i32 = 393
+
+fn id_of(protocol: i32, bound: Bound, packet: str) -> i32 {
+    let at = packet_names(protocol, State.Play, bound).position(|n| n == packet) else { panic("protocol {protocol} has no {packet}") }
+    return i32.wrap(at)
+}
+
+// What the client hears of a packet of the server's, as "name:body".
+fn gets(t: mut Translator, client: i32, name: str, body: List<u8>) -> List<String> {
+    var out = Output.new()
+    _ = t.clientbound(id_of(SERVER, Bound.Clientbound, name), body, mut out)
+    return heard(client, out)
+}
+
+// What it hears of a move of its own, in the air or not.
+fn goes(t: mut Translator, client: i32, y: f64, stands: bool = false) -> List<String> {
+    var w = Writer.new()
+    for part in [8.5, y, 8.5] { w.f64(part) }
+    w.bool(stands)
+    var out = Output.new()
+    _ = t.serverbound(id_of(client, Bound.Serverbound, "position"), w.into_bytes(), mut out)
+    return heard(client, out)
+}
+
+fn heard(client: i32, out: Output) -> List<String> {
+    for p in out.problems { panic("{client}: {p.message}") }
+    let names = packet_names(client, State.Play, Bound.Clientbound)
+    return out.to_client.map(|p| "{names[usize.wrap(p.id)]}:{to_hex(out.body(p))}")
+}
+
+// The client's player, entity 77, is in the world.
+fn joined(client: i32) -> Translator ! Error {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    var t = try Translator.new(mut atlas, client, SERVER, Mode.Strict)
+    t.set_state(State.Play)
+    var login = Writer.new()
+    login.i32(77)
+    login.u8(0)
+    login.i32(0)
+    login.u8(0)
+    login.u8(20)
+    login.string("default", 16)
+    login.bool(false)
+    _ = gets(mut t, client, "login", login.into_bytes())
+    return t
+}
+
+@test
+fn a_player_of_1_8_is_told_each_speed_of_levitation() ! Error {
+    var t = try joined(47)
+    assert(goes(mut t, 47, 80.0).is_empty())
+    // Level 3, which counts from 0 on the wire, brings a fifth of 0.15 in the first tick. The game doesn't hear of the effect itself.
+    assert(gets(mut t, 47, "entity_effect", from_hex("4d19026400")).is_empty())
+
+    let told = goes(mut t, 47, 80.0, stands: true)
+    assert(told == ["entity_velocity:4d000000eb0000", "transaction:00830000"], "{told}")
+    // Its head gets under water, where the effect does nothing: the air gets less.
+    _ = gets(mut t, 47, "entity_metadata", from_hex("4d0101ac02ff"))
+    _ = gets(mut t, 47, "entity_metadata", from_hex("4d0000000101ab02ff"))
+    assert(goes(mut t, 47, 80.0).is_empty())
+    _ = gets(mut t, 47, "entity_metadata", from_hex("4d0101af02ff"))
+    assert(goes(mut t, 47, 80.0).len() == 2usize)
+    _ = gets(mut t, 47, "remove_entity_effect", from_hex("4d19"))
+    assert(goes(mut t, 47, 80.0).is_empty())
+}
+
+@test
+fn a_player_of_1_8_is_told_each_speed_of_a_slow_fall() ! Error {
+    var t = try joined(47)
+    _ = goes(mut t, 47, 80.0)
+    _ = gets(mut t, 47, "entity_effect", from_hex("4d1c006400"))
+    // As ever for the first blocks, as in a jump.
+    assert(goes(mut t, 47, 79.0).is_empty() and goes(mut t, 47, 78.0).is_empty())
+    let told = goes(mut t, 47, 77.0)
+    assert(told.len() == 2usize and told[0].starts_with("entity_velocity:4d0000fe41"), "{told}")
+}
+
+@test
+fn from_1_9_on_the_game_has_levitation_itself() ! Error {
+    for client in [107, 340] {
+        var t = try joined(client)
+        _ = goes(mut t, client, 80.0)
+        assert(gets(mut t, client, "entity_effect", from_hex("4d19026400")).len() == 1usize)
+        for y in [80.0, 80.1, 80.2] { assert(goes(mut t, client, y).is_empty()) }
+    }
+}

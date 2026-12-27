@@ -455,9 +455,10 @@ impl Handler<Store> for LevelParticles {
 }
 
 /// `world_event` (vanilla `level_event`): a jukebox's song becomes the 1.20.6 disc that plays it.
-/// A newer song, or one of a data pack, has no disc there. Its sound is played by its name instead, which a client has by itself or
-/// with the server's resource pack, above the hotbar stands what the song is called, and the sound is
-/// stopped as the jukebox stops, or begins something else. Without a sound the event is dropped.
+/// A song newer than the client's game, or one of a data pack, has no disc there. If it sounds like one of the client's, that disc plays, so the
+/// game stops it by itself and lets notes rise. Else its sound is played by its name, which a client has by itself or
+/// with the server's resource pack, and is stopped as the jukebox stops, or begins something else. Above the hotbar stands what the song is
+/// called in both cases. Without a sound the event is dropped.
 pub struct LevelEvent {}
 
 impl Handler<Store> for LevelEvent {
@@ -481,16 +482,19 @@ impl Handler<Store> for LevelEvent {
             return
         }
         let song = try ctx.r.i32()
-        if let disc = ctx.store.disc(song) {
+        let its = ctx.store.song_without_disc(song)
+        if let disc = ctx.store.disc(song) ?? its?.disc {
             var out = Writer.new()
             out.i32(event)
             out.position(at, 767)
             out.i32(disc)
             try ctx.r.copy_to(mut out, 1usize)
             ctx.to_client("world_event", out)
-        } else if let its = ctx.store.song_without_disc(song) {
-            play(mut ctx, at, its)
+        } else if let sung = its {
+            play(mut ctx, at, sung)
         }
+        // Behind the event, whose own line it replaces.
+        if let sung = its { call(mut ctx, sung) }
     }
 }
 
@@ -511,14 +515,17 @@ fn play(ctx: mut Ctx<Store>, at: BlockAt, song: Song) {
     ctx.to_client("sound_effect", sound)
     if ctx.store.playing.len() >= JUKEBOXES { _ = ctx.store.playing.remove(0usize) }
     ctx.store.playing.push(Playing { at: at, sound: song.sound.copy() })
-    if let called = song.description {
-        var text = LinkedMap<String, Tag>()
-        text.insert(String("translate"), Tag.String(String("record.nowPlaying")))
-        text.insert(String("with"), Tag.List([called.copy()]))
-        var words = Writer.new()
-        write(mut words, Form.Nameless, some(Tag.Compound(text)))
-        ctx.to_client("action_bar", words)
-    }
+}
+
+// Says above the hotbar what `song` is called.
+fn call(ctx: mut Ctx<Store>, song: Song) {
+    let called = song.description else return
+    var text = LinkedMap<String, Tag>()
+    text.insert(String("translate"), Tag.String(String("record.nowPlaying")))
+    text.insert(String("with"), Tag.List([called.copy()]))
+    var words = Writer.new()
+    write(mut words, Form.Nameless, some(Tag.Compound(text)))
+    ctx.to_client("action_bar", words)
 }
 
 /// `statistics` (vanilla `award_stats`): `types.stats`. The custom ones are the same on both sides.

@@ -58,7 +58,7 @@ impl Handler<Store> for RegistryData {
         } else if kind == 2 {
             ctx.store.paintings(names, widths, heights)
         } else {
-            ctx.store.jukebox_songs(names, entries)
+            ctx.store.jukebox_songs(names, entries, ctx.words.client)
         }
     }
 }

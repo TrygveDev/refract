@@ -33,7 +33,7 @@ impl Handler<Store> for Login {
         ctx.w.string(try ctx.r.string(16), 16)
         ctx.w.varint(try ctx.r.varint())
         ctx.w.bool(try ctx.r.bool())
-        _ = try ctx.r.bool()
+        ctx.store.at_once = not (try ctx.r.bool())
         ctx.store.kinds.clear()
         ctx.store.player = some(id)
         ctx.store.dimension = some(dimension)

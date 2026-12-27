@@ -89,8 +89,14 @@ fn every_older_client_sees_a_cushion_and_can_hit_it() ! Error {
         for (name, id) in shown {
             if name == "spawn_entity" or name == "spawn_entity_living" { ids.push(id) }
         }
-        assert(ids.len() == 2usize and ids[0] == CUSHION and ids[1] < 0, "{client}: {shown}")
-        assert((try hit(mut t, client, ids[1])) == CUSHION and (try hit(mut t, client, CUSHION)) == CUSHION, "{client}")
+        // A carpet of its height from 1.19.4 on. Before that four, up to 1.12.2 on a stand each, and one on 1.8.
+        let carpets = if client >= 762 or client == 47 { 1usize } else { 4usize }
+        let stands = if client >= 107 and client < 393 { 4usize } else { 0usize }
+        assert(ids.len() == 1usize + carpets + stands and ids[0] == CUSHION and ids[1] < 0, "{client}: {shown}")
+        for id in ids { assert((try hit(mut t, client, id)) == CUSHION, "{client}: {id}") }
+        var held = 0usize
+        for (name, id) in shown { if name == "set_passengers" and ids.contains(id) { held += 1usize } }
+        assert(held == stands, "{client}: {shown}")
 
         var dye = Writer.new()
         dye.varint(CUSHION)
@@ -100,7 +106,7 @@ fn every_older_client_sees_a_cushion_and_can_hit_it() ! Error {
         dye.u8(0xff)
         let dyed = try down(mut t, client, "entity_metadata", dye)
         assert(not dyed.is_empty(), "{client}: nothing")
-        for (name, id) in dyed { assert(id == ids[1], "{client}: {name} of {id}") }
+        for (name, id) in dyed { assert(id != CUSHION and ids.contains(id), "{client}: {name} of {id}") }
         // A falling block has to come again for it.
         assert((dyed[0].0 == "entity_destroy") == (client < 762), "{client}: {dyed}")
 
@@ -108,6 +114,83 @@ fn every_older_client_sees_a_cushion_and_can_hit_it() ! Error {
         gone.varint(1)
         gone.varint(CUSHION)
         let left = try down(mut t, client, "entity_destroy", gone)
-        assert(left == [("entity_destroy", CUSHION), ("entity_destroy", ids[1])], "{client}: {left}")
+        assert(left.len() == ids.len() and left[0] == ("entity_destroy", CUSHION), "{client}: {left}")
+        for id in ids { assert(left.contains(("entity_destroy", id)), "{client}: {id} stays: {left}") }
+    }
+}
+
+// Where client `client` sees something that isn't the seat, in pixels above y 64.
+fn heights(client: i32) -> List<f64> ! Error {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    var t = try Translator.new(mut atlas, client, SERVER, Mode.Strict)
+    t.set_state(State.Play)
+    var w = Writer.new()
+    w.varint(CUSHION)
+    w.i64(1)
+    w.i64(2)
+    w.varint(kind_of("cushion"))
+    for at in [8.5, 64.0, -2.5] { w.f64(at) }
+    for _ in 0..5 { w.u8(0) }
+    var out = Output.new()
+    _ = t.clientbound(id_of(SERVER, Bound.Clientbound, "spawn_entity"), w.into_bytes(), mut out)
+    var all = List<f64>()
+    for p in out.to_client {
+        // Up to 1.18.2 a stand comes as a living thing. It has the same in front.
+        let name = "{packet_names(client, State.Play, Bound.Clientbound)[usize.wrap(p.id)]}"
+        if name != "spawn_entity" and name != "spawn_entity_living" { continue }
+        var r = Reader.new(out.body(p).copy())
+        let id = try r.varint()
+        _ = try r.uuid()
+        _ = try r.varint()
+        _ = try r.f64()
+        let y = try r.f64()
+        if id != CUSHION { all.push((y - 64.0) * 16.0) }
+    }
+    return all
+}
+
+@test
+fn carpets_lie_a_pixel_apart_where_no_display_is() ! Error {
+    for client in [404, 578, 754, 758, 761] {
+        let seen = try heights(client)
+        assert(seen == [0.0, 1.0, 2.0, 3.0], "{client}: {seen}")
+    }
+    // Up to 1.12.2 a stand is where the carpet it holds will be, and the carpet comes where it takes no other away.
+    for client in [107, 110, 210, 340] {
+        let held = try heights(client)
+        let far = -17408.0
+        assert(held == [far, 0.0, far, 1.0, far, 2.0, far, 3.0], "{client}: {held}")
+    }
+    assert((try heights(762)) == [0.0])
+}
+
+@test
+fn who_sits_down_does_so_on_top() ! Error {
+    // From 1.20.2 to 1.21.1 only a pose behind the height has the game seat a rider by it.
+    for client in [762, 763, 764, 765, 766, 767, 768, 774] {
+        var atlas = Atlas.new(protocols(), packet_names, step_between)
+        var t = try Translator.new(mut atlas, client, SERVER, Mode.Strict)
+        t.set_state(State.Play)
+        var w = Writer.new()
+        w.varint(CUSHION)
+        w.i64(1)
+        w.i64(2)
+        w.varint(kind_of("cushion"))
+        for at in [8.5, 64.0, -2.5] { w.f64(at) }
+        for _ in 0..5 { w.u8(0) }
+        var out = Output.new()
+        _ = t.clientbound(id_of(SERVER, Bound.Clientbound, "spawn_entity"), w.into_bytes(), mut out)
+        var told = List<u8>()
+        for p in out.to_client {
+            if packet_names(client, State.Play, Bound.Clientbound)[usize.wrap(p.id)] != "entity_metadata" { continue }
+            var r = Reader.new(out.body(p).copy())
+            if (try r.varint()) == CUSHION { told = r.rest() }
+        }
+        // The height is entry 9, a float of a quarter of a block, and the pose entry 6.
+        var all: List<u8> = [9, 3, 0x3E, 0x80, 0, 0]
+        // Poses are number 21 from 1.20.5 to 1.21.1.
+        if client >= 764 and client <= 767 { all.extend([6, if client >= 766 { 21 } else { 20 }, 0]) }
+        all.push(0xFF)
+        assert(told == all, "{client}: {told}")
     }
 }
