@@ -19,9 +19,10 @@ const ME: i32 = 77
 const AT: Position = Position { x: 9, y: 70, z: 5 }
 
 /// Block states of 26.4.1: a creaking heart, which takes 300 ticks by hand and is an oak log to clients
-/// before 1.21.4, and stone.
+/// before 1.21.4, stone, and gold ore.
 const HEART: i32 = 5452
 const STONE: i32 = 1
+const GOLD_ORE: i32 = 132
 
 /// A lantern and an amethyst cluster, which older clients break at one click as a torch or a flower, and a candle, which the server
 /// needs three ticks for.
@@ -385,6 +386,21 @@ fn a_block_both_dig_alike_costs_the_client_nothing() ! Error {
         try p.answer(STONE, "minecraft:iron_pickaxe")
         try p.dig(2)
         assert(p.got == 0 and p.asked == 1)
+    }
+}
+
+@test
+fn a_copper_pickaxe_shown_as_an_iron_one_gets_nothing_out_of_gold_ore_sooner() ! Error {
+    for client in protocols() {
+        if client >= 778 { continue }
+        for (state, item, slower) in [(GOLD_ORE, "minecraft:copper_pickaxe", client < 773), (GOLD_ORE, "minecraft:iron_pickaxe", false), (STONE, "minecraft:copper_pickaxe", false)] {
+            var p = try Player.join(client)
+            try p.dig(0)
+            try p.answer(state, item)
+            // 5 of 100 a tick where an iron one has 6 of 30.
+            assert(p.plain() != slower, "{client}: {state} with {item} at {p.haste} {p.fatigue} {p.modifiers}")
+            if slower and client < 766 { assert(p.pace() > 0.2 and p.pace() < 0.35, "{client}: {p.pace()}") }
+        }
     }
 }
 
