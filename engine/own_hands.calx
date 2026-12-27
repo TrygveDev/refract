@@ -59,6 +59,9 @@ const NEUTRAL: i32 = 6
 const WHACK: i32 = 1
 const SWING_TICKS: i32 = 6
 
+/// The sneak key among the keys the server is told of.
+const SNEAK: u8 = 0x20
+
 /// The off hand among the slots of `Hands`.
 const OFF_HAND: i32 = 9
 
@@ -88,10 +91,12 @@ const SUBTRACTS: f32 = 0.55
 /// The first protocol (1.17) that knows copper.
 const COPPER_FROM: i32 = 755
 /// Copper in 26.4.1: the first state of each kind of block and how many states one block of it has. Eight blocks follow each other: fresh, exposed,
-/// weathered and oxidized, and the same with wax. Not here are doors and trapdoors, which open under most clicks, and that looks the same from here.
+/// weathered and oxidized, and the same with wax.
 const COPPER: [(i32, i32); 13] = [
     (10137, 32), (10399, 6), (25031, 4), (33216, 1), (33226, 1), (33234, 1), (33242, 80), (33882, 6), (34954, 2), (34970, 4), (35002, 24), (35194, 32), (35450, 24),
 ]
+/// Doors and trapdoors open under most clicks, and from here that looks the same. Only with the sneak key does an axe or honeycomb get to them.
+const COPPER_DOORS: [(i32, i32); 2] = [(33930, 64), (34442, 64)]
 const OXIDIZED: i32 = 3
 const HONEYCOMB: i32 = 1556
 const AXES: [i32; 7] = [1051, 1056, 1061, 1066, 1071, 1076, 1081]
@@ -107,6 +112,8 @@ pub struct OwnHands {
     use: i32
     air: i32
     swung: i32
+    /// `player_input`, as the server gets it, and the bit of it for the sneak key.
+    keys: i32
     // The server's packets.
     login: i32
     respawn: i32
@@ -130,6 +137,8 @@ struct Use {
     idle: bool = false
     idle_other: bool = false
     passed: bool = false
+    /// Whether the player held the sneak key.
+    sneaking: bool = false
     sequence: i32
 }
 
@@ -141,6 +150,8 @@ pub struct Doings {
     fresh: bool = false
     // How many swings of the arm the client will tell of that Refract told it of.
     echoes: i32 = 0
+    // Whether the player holds the sneak key.
+    sneaking: bool = false
 }
 
 impl Doings {
@@ -165,7 +176,7 @@ pub const HANDED: [str; 3] = ["block_place", "use_item", "arm_animation"]
 pub fn own_hands(client: i32, server: i32, clientbound: List<str>, serverbound: List<str>, sent: List<str>) -> OwnHands? {
     if client >= KNOWS_FROM or server != NEWEST { return none }
     return some(OwnHands {
-        client, use: place(serverbound, "block_place"), air: place(serverbound, "use_item"), swung: place(sent, "arm_animation"),
+        client, use: place(serverbound, "block_place"), air: place(serverbound, "use_item"), swung: place(sent, "arm_animation"), keys: place(serverbound, "player_input"),
         login: place(clientbound, "login"), respawn: place(clientbound, "respawn"), swing: place(clientbound, "swing_animation"), block: place(clientbound, "block_change"), blocks: place(clientbound, "multi_block_change"),
         done: place(clientbound, "acknowledge_player_digging"), sound: place(clientbound, "sound_effect"),
     })
@@ -193,13 +204,15 @@ fn used(d: mut Doings, hands: Hands, r: mut Reader) ! Error {
         }
     }
     if d.uses.len() >= MOST { _ = d.uses.remove(0usize) }
-    d.uses.push(Use { at, beside, item, sequence })
+    d.uses.push(Use { at, beside, item, sneaking: d.sneaking, sequence })
 }
 
 impl OwnHands {
     /// Looks at packet `id` on its way to the server, which `r` is at the start of.
     pub fn follow(self, d: mut Doings, hands: Hands, id: i32, r: mut Reader) ! Error {
-        if id == self.use {
+        if id == self.keys {
+            d.sneaking = (try r.u8()) & SNEAK != 0
+        } else if id == self.use {
             try used(mut d, hands, mut r)
             d.fresh = true
         } else if id == self.air and d.fresh and d.waits() {
@@ -334,7 +347,9 @@ fn poured(item: i32) -> i32? {
 // Copper without wax may have had some or been a stage older. Nothing but wax comes off the oldest, and for the others it is said to be scraped:
 // the server doesn't tell, and only a map of the world before would.
 fn rubs(u: Use, state: i32) -> (i32, i32) {
-    for (first, size) in COPPER {
+    var copper = COPPER.to_list()
+    if u.sneaking { copper.extend(COPPER_DOORS.to_list()) }
+    for (first, size) in copper {
         let block = (state - first) / size
         if state < first or block > 7 { continue }
         for (hand, item) in [(0, u.item), (1, u.other)] {
@@ -463,17 +478,19 @@ fn copper_is_heard_under_an_axe_and_honeycomb() ! Error {
     let names: List<str> = ["block_change", "sound_effect", "login", "respawn", "swing_animation"]
     let at = Position { x: 20, y: -60, z: -5 }
     let axe = AXES[1]
-    // The client, what is in its hands, what the copper is then, and the sound.
-    for (client, item, other, state, sound) in [
-        (754, axe, -1, 33216, SCRAPE), (754, axe, -1, 33218, SCRAPE), (754, axe, -1, 33219, WAX_OFF), (107, axe, -1, 33482, WAX_OFF), (754, 1, axe, 35450, SCRAPE),
-        (754, HONEYCOMB, -1, 33220, WAX_ON), (754, HONEYCOMB, -1, 35641, WAX_ON), (47, HONEYCOMB, -1, 10392, WAX_ON), (754, -1, HONEYCOMB, 10446, WAX_ON),
+    // The client, what is in its hands, what the copper is then, and the sound. The last ones hold the sneak key.
+    for (client, item, other, state, sound, sneaking) in [
+        (754, axe, -1, 33216, SCRAPE, false), (754, axe, -1, 33218, SCRAPE, false), (754, axe, -1, 33219, WAX_OFF, false), (107, axe, -1, 33482, WAX_OFF, false), (754, 1, axe, 35450, SCRAPE, false),
+        (754, HONEYCOMB, -1, 33220, WAX_ON, false), (754, HONEYCOMB, -1, 35641, WAX_ON, false), (47, HONEYCOMB, -1, 10392, WAX_ON, false), (754, -1, HONEYCOMB, 10446, WAX_ON, false),
         // Not by these: what was there already, another thing in the hand, a door, and a game that has copper.
-        (754, axe, -1, 33220, 0), (754, HONEYCOMB, -1, 33216, 0), (754, 1, -1, 10137, 0), (754, axe, -1, 33930, 0), (755, axe, -1, 33216, 0), (754, axe, -1, 33224, 0),
+        (754, axe, -1, 33220, 0, false), (754, HONEYCOMB, -1, 33216, 0, false), (754, 1, -1, 10137, 0, false), (754, axe, -1, 33930, 0, false), (755, axe, -1, 33216, 0, false), (754, axe, -1, 33224, 0, false),
+        (754, axe, -1, 33930, SCRAPE, true), (47, axe, -1, 34185, WAX_OFF, true), (754, axe, -1, 34570, SCRAPE, true), (754, HONEYCOMB, -1, 34186, WAX_ON, true), (340, -1, HONEYCOMB, 34953, WAX_ON, true),
+        (754, axe, -1, 34186, 0, true), (754, 1, -1, 33930, 0, true), (755, axe, -1, 33930, 0, true), (754, axe, -1, 34954, SCRAPE, true),
     ] {
         let old = own_hands(client, NEWEST, names, ["block_place", "use_item"], ["arm_animation"])!
         var chance = Chance {}
         var d = Doings { player: 9 }
-        d.uses.push(Use { at, beside: Position { x: 20, y: -59, z: -5 }, item, other, idle: item != 1, idle_other: true, sequence: 1 })
+        d.uses.push(Use { at, beside: Position { x: 20, y: -59, z: -5 }, item, other, idle: item != 1, idle_other: true, sneaking: sneaking, sequence: 1 })
         var w = Writer.new()
         w.position(at, NEWEST)
         w.varint(state)

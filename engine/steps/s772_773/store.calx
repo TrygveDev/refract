@@ -18,8 +18,8 @@ const ENTITIES_772: str = "acacia_boat acacia_chest_boat allay area_effect_cloud
 /// 1.21.8's type for a text on display, its place in that list.
 pub const TEXT_DISPLAY_772: i32 = 126
 
-/// The first of our own IDs. A server's count up from 1, and `s776_777` and `s761_762` have others.
-const FIRST_ID: i32 = -805306368
+/// The first of our own IDs. A server's count up from 1. Those of `s776_777` begin 200 million before these, and the pack's displays (`textures.looks.COAT_IDS`) 67 million behind.
+pub const FIRST_ID: i32 = -872415232
 
 /// `block_entity_type` of 1.21.8 and 1.21.10 (registry reports): 1.21.9 added `shelf` and
 /// `copper_golem_statue`.
@@ -86,7 +86,7 @@ pub struct Coming {
     pub id: i32
     pub uuid: List<u8>
     pub at: (f64, f64, f64)
-    /// The whole spawn, as 1.21.8 has it.
+    /// What is behind the UUID in its spawn, as 1.21.8 has it.
     pub spawn: List<u8>
 }
 
@@ -105,6 +105,8 @@ pub struct Figure {
     /// The line below the name, a component, or nothing, what of it the client has now, and the display that shows it.
     pub line: List<u8> = []
     pub lined: List<u8> = []
+    /// How far up the client has it.
+    pub lift: f32 = 0.0f32
     pub display: i32 = 0
 }
 

@@ -21,10 +21,9 @@ test('every protocol is counted, and the two that nothing is translated to have 
     const { use, ...looks } = numbers.get(id)
     for (const n of [...Object.values(looks), ...Object.values(use)]) assert.equal(n.count, n.of)
   }
-  for (const [id, n] of numbers) {
-    // With the pack 26.3 has all blocks.
-    for (const [what, before] of [['blocks', 777], ['mobs', 778], ['sounds', 778]]) if (id < before) assert.ok(n[what].count < n[what].of, `${what} on ${id}`)
-  }
+  // Of the older ones only these have all of something, with what the pack brings.
+  const all = what => [...numbers].filter(([id, n]) => id < 778 && n[what].count === n[what].of).map(([id]) => id)
+  assert.deepEqual({ blocks: all('blocks'), mobs: all('mobs'), sounds: all('sounds') }, { blocks: [777], mobs: [777], sounds: [] })
 })
 
 test('1.8 is counted without the pack, and once more with it', () => {

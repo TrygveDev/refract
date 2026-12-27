@@ -112,8 +112,8 @@ packets. What is left:
     Mojang's clients.
   - What a tool may harvest is not looked at, only what it digs: a wooden pickaxe on copper is as slow as the stand-in lets it be.
   - Conduit power doesn't hurry a client before 1.13, which has no such effect. *Read in code.*
-- **The colors of `/fillbiome` come late** up to 1.19.3, with the next time the player gets the chunk: those games know no packet for it, so it is dropped. Up to 1.12.2 a chunk that is only sent once more, such as
-  when the pack is taken in the world, doesn't bring them either ([why](../steps/notes/s340_393.md#a-chunk-the-client-has-already)). *Read in code*.
+- **The colors of `/fillbiome` come late** up to 1.12.2, with the next time the player comes near: those games would lose the mobs in a chunk that comes with them
+  ([why](../steps/notes/s340_393.md#a-chunk-the-client-has-already)). *Read in code*.
 - **The light of a stand-in, once a block is put down.** A chunk comes with the server's light, so what stands there when a player comes is lit right. After
   a change the game works the light out by itself, from the block it is shown, until the chunk is sent again: a lightning rod shines up to 1.16.5, since an
   end rod does, a magma block on 1.9 is as bright as the lamp it goes as, and glow berries and a charged respawn anchor give none. With the pack lava in a cauldron gives none either. Up to 1.12.2 the light of a light block goes too, since that is air there: within a minute around
@@ -157,8 +157,7 @@ packets. What is left:
   ([how](TESTING.md#placing-and-using-every-block)). *Verified end to end* with bots; on 1.12.2 and 1.16.5 also with 100 ms of
   latency, but for the clicks with something in the hand.
 - **What lies on a shelf turns** up to 1.19.3, because it is shown as something dropped. The hand of an armor stand nobody sees would hold it still, but each kind of
-  item sits differently in it, so it needs a table for each. Start: `tools/blocks/shelved.mjs`, which has one for item displays. The pattern of a banner and the trim of armor are left out on
-  every version (`docs/steps/notes/s777_778.md`, "What lies on a shelf").
+  item sits differently in it, so it needs a table for each. Start: `tools/blocks/shelved.mjs`, which has one for item displays.
 - **The back of a sign** is blank up to 1.19.4, whose signs have one side. A sign that hangs or stands could be shown turned round, with the other text, to a player
   who is behind it. Nobody has tried it. *Read in code.* Start: `block_entity_nbt` in `engine/steps/s762_763/clientbound.calx`.
 - A hole dug from more than 5.5 blocks away stays open on the client up to 1.18.2, because the plugin tells of no block that far away: it
@@ -259,19 +258,20 @@ out. All *read in the client's files* unless it says otherwise.
   *Read in code.* Start: `LEFT` in `tests/harness/lib/world-events.js`, and `engine/world_events.calx`.
 - **What the pack's sounds don't reach**: what a player digs and steps on, and from 1.9 on what they place, which a game plays by itself.
   *Read in code*, with [the ways around it that don't work](LEGACY_TEXTURES.md#the-newer-sounds). What could help is a stand-in that sounds alike for more blocks. Start: `tools/textures/match.js`.
-- **Wax that comes off copper sounds like scraping** up to 1.16.5, unless the copper is oxidized: the server doesn't say which it was. Doors and trapdoors of copper stay silent under an axe and honeycomb. *Read in code.* Start: `rubs` in `engine/own_hands.calx`.
+- **Wax that comes off copper sounds like scraping** up to 1.16.5, unless the copper is oxidized: the server doesn't say which it was, only what the block is afterwards. Calcite's event `player_interact_block` comes before the
+  change and could tell, but it would call the plugin for every click of every player. *Read in code.* Start: `rubs` in `engine/own_hands.calx`.
 - **A few mobs are still silent where today's game makes the sound itself**: a bee's hum up to 1.14.4, the wind on the back of a happy ghast, an illusioner's mirror images. *Read in code.* Start: `engine/voices.calx`.
 - **What a player reads and sees, played but not mended.** *Seen in Mojang's own games* on 24 December 2026, with the `read-*` and `see-*` scenes in `tests/harness/scenes`:
-  - A newer weapon says "+5 Attack Damage" in blue up to 1.20.4, as if on top of the usual. Start: `engine/steps/s777_778/numbers.calx`.
   - Honey and ominous bottles are a blue or a pink bottle in the hand up to 1.13.2.
   - A campfire has no smoke up to 1.13.2, and a hot spring no gas up to 1.20.4.
+  - An ice ball breaks into splinters of a snowball from 1.21 to 1.21.3: those games look only at whether it is a snowball, and not at its picture. *Seen* on 1.21.1 and 1.21.3 with `ice-ball.json` on 28 December 2026, and right from 1.21.5 on.
+    The splinters could be sent as particles of the item instead, where the ball was.
   - The effect of an ominous bottle, the name of a painting, the honey of a hive and the use of a template are missing in tooltips.
   - A long team name is cut in the player list up to 1.12.2.
   - Darkness makes the screen all black up to 1.16.5.
   - Up to 1.20.4 a stack without a tooltip leaves a small empty box. *Those games always draw the name.*
   - The scene of deaths and advancements was red on 1.8.9 to 1.20.4 (run 51632480429), by a fault of its own that is mended. Effects and hearts after a death are not judged before it has run again.
 - **What else shows on the way.** *Read in code*: pointing at a newer potion in the chat still says the old name. A swing after bone meal or feeding shows twice when the connection is slower than about 150 ms.
-- **Coordinates completed in a command are 64 too high** on 1.13 to 1.16.5. *Read in code.* It waits for command completion in Calcite.
 
 ### Joining and tags
 

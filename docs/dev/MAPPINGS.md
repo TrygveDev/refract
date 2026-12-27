@@ -274,8 +274,9 @@ a stack a step sends down as a stand-in:
   (`engine/steps/s777_778/numbers.calx`), for all versions at once, as `attribute_modifiers`. `tools/blocks/numbers.mjs` writes the table, from the
   newest version's `modifiers.json` in the supplement. A stack that has modifiers of its own keeps those. 1.20.5 and
   1.20.6 get them for their own mace too, which had other numbers then. From 1.21 on it reads like any
-  weapon, " 6 Attack Damage" in green. Up to 1.20.6 a game does that for its own items alone, so there it says "+6 Attack Damage" in blue. 1.8
-  has a line for the damage only.
+  weapon, " 6 Attack Damage" in green. From 1.9 to 1.20.6 a game does that for its own items alone, and would say "+5 Attack Damage" in blue. So
+  there the damage and the speed are lines at the end of the lore, where the game has them, in its own words and color, with Sharpness counted as
+  it does. Up to 1.13.2 lore is letters, so they are in English. 1.8 has the damage only, and says "+6" of its own weapons too.
 
 On the way up the same step reads the mark, restores the item and removes them all. The server never sees
 them: a creative client's stack is kept as it is sent, and a renamed brown dye would not stack with
