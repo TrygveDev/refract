@@ -9,6 +9,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { crc32 } from 'node:zlib'
 import { VERSIONS } from '../registries/collect.mjs'
 import { sameAs, soundsOf } from '../registries/same.mjs'
 import { CLIENTS } from './clients.js'
@@ -24,6 +25,10 @@ const LEAST = 0.6
 const MOST = 5e6
 /** The largest that comes for one sound alone, which else would have none: 100 KB. A music disc is one to three megabytes. */
 const ONE = 1e5
+/** Up to how much a pack is filled with what is left, discs too, so that a game that lacks little hears everything: 8 MB. Older ones have more than that without. */
+const FILLED = 8e6
+/** A longer recording is fetched in parts of so many bytes, as engine/textures/sounds.calx has it. */
+const PART = 262144
 
 const plain = name => name.replace(/^minecraft:/, '')
 const NEWEST = Math.max(...Object.keys(VERSIONS).map(Number))
@@ -87,7 +92,7 @@ export function groupOf (sound) {
 /**
  * The recordings a game gets that has `own`, their names there by SHA-1, and lacks the sounds `lacked`: a set of files of
  * the newest game. The best for its size comes first, and what it is worth depends on what is there already. Then each sound that is worth
- * anything and has none yet gets its smallest one.
+ * anything and has none yet gets its smallest one. Those that still have none get theirs as long as there is room, the smallest first.
  */
 export function choose (newest, own, lacked, worthOf) {
   const sizeOf = file => newest.files.get(file).size / 1024
@@ -116,7 +121,21 @@ export function choose (newest, own, lacked, worthOf) {
     const [file] = s.files.filter(f => newest.files.get(f).size <= ONE).sort((a, b) => sizeOf(a) - sizeOf(b) || (a < b ? -1 : 1))
     if (file) take(file)
   }
+  const bytes = file => newest.files.get(file).size
+  const smallest = s => s.files.reduce((a, b) => bytes(b) < bytes(a) || (bytes(b) === bytes(a) && b < a) ? b : a)
+  let size = [...there].reduce((sum, file) => sum + bytes(file), 0)
+  for (const [s, file] of sounds.map(s => [s, smallest(s)]).sort(([, a], [, b]) => bytes(a) - bytes(b) || (a < b ? -1 : 1))) {
+    if (s.has || size + bytes(file) > FILLED) continue
+    size += bytes(file)
+    take(file)
+  }
   return there
+}
+
+/** The CRC-32 of a recording that is fetched in parts, and the SHA-1 of each. */
+async function partsOf ({ hash }) {
+  const all = fs.readFileSync(await fetched(path.join(SHARED, 'sounds', `${hash}.ogg`), addressOf(hash), hash))
+  return { crc: crc32(all), sums: Array.from({ length: Math.ceil(all.length / PART) }, (_, i) => crypto.createHash('sha1').update(all.subarray(i * PART, (i + 1) * PART)).digest('hex')) }
 }
 
 /** What every group of clients gets, by `CLIENTS`: `{ version, protocols, lacked, own, there, sounds }`. */
@@ -137,12 +156,14 @@ export async function soundPacks (clients = CLIENTS) {
     const heard = file => there.has(file) || own.has(newest.files.get(file).hash)
     return { version, protocols, lacked, own, there, sounds: lacked.filter(sound => entriesOf(newest, sound).some(e => heard(e.file))) }
   }))
-  return { newest, packs }
+  const long = [...new Set(packs.flatMap(p => [...p.there]))].filter(file => newest.files.get(file).size > PART)
+  const parts = new Map(await Promise.all(long.map(async file => [file, await partsOf(newest.files.get(file))])))
+  return { newest, packs, parts }
 }
 
 /** How a recording is played, in the bits that go with it: what isn't there is 1, or no. */
 const VOLUME = 1; const PITCH = 2; const WEIGHT = 4; const STREAM = 8
-const FORMAT = 3
+const FORMAT = 4
 const PREFIX = 'subtitles.'
 
 const bits = (list, chosen) => {
@@ -162,12 +183,13 @@ const u16 = n => { const b = Buffer.alloc(2); b.writeUInt16BE(n); return b }
 const byBytes = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b))
 
 /** The engine's table, as engine/textures/sounds.calx reads it, which has the format. */
-export function table ({ newest, packs }) {
+export function table ({ newest, packs, parts }) {
   const made = packs.filter(p => p.there.size)
   const names = [...new Set(made.flatMap(p => p.sounds))].sort(byBytes)
   const wanted = new Set(names.flatMap(name => entriesOf(newest, name).map(e => e.file)))
   const hashOf = file => newest.files.get(file).hash
-  const recordings = [...wanted].filter(file => made.some(p => p.there.has(file) || p.own.has(hashOf(file)))).sort(byBytes)
+  // Those that come in parts are the last ones, so that nothing gets between the parts.
+  const recordings = [...wanted].filter(file => made.some(p => p.there.has(file) || p.own.has(hashOf(file)))).sort((a, b) => parts.has(a) - parts.has(b) || byBytes(a, b))
   const at = new Map(recordings.map((file, i) => [file, i]))
   const ids = soundsOf(NEWEST)
 
@@ -197,7 +219,11 @@ export function table ({ newest, packs }) {
     for (const file of other) one.varint(at.get(file)).text(own.get(hashOf(file)))
     list.varint(one.length).raw(one.done())
   }
-  const files = indexed(recordings.map(file => new Bytes().raw(Buffer.from(hashOf(file), 'hex')).varint(newest.files.get(file).size).text(file).done()))
+  const files = indexed(recordings.map(file => {
+    const out = new Bytes().raw(Buffer.from(hashOf(file), 'hex')).varint(newest.files.get(file).size).text(file)
+    if (parts.has(file)) out.u32(parts.get(file).crc).raw(Buffer.from(parts.get(file).sums.join(''), 'hex'))
+    return out.done()
+  }))
 
   const sections = [Buffer.concat(numbers), indexed(bodies), list.done(), files]
   const out = new Bytes().raw(Buffer.from('RFSN')).raw([FORMAT])
