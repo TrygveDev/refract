@@ -12,6 +12,7 @@ import state.{Bound, State}
 import std.nbt.{Tag}
 import step.{Step, expect_complete}
 import steps.s754_755.entry.{step}
+import types.commands.{hex_argument, hex_text}
 import wire.{MAX_STRING, Position, Writer, from_hex, to_hex}
 
 @test
@@ -774,6 +775,17 @@ fn true_heights_move_no_position() {
     let record = to_hex(rec.into_bytes())
     assert(down(mut t, "multi_block_change", "00000000000000040001{record}") == ["{cb("multi_block_change")}:00000000000000040001{record}"])
     assert(down(mut t, "multi_block_change", "00000000000000100001{record}") == [])
+}
+
+@test
+fn the_server_names_the_heights_of_a_command_but_with_true_heights() {
+    let block_pos = hex_text(String("minecraft:block_pos"))
+    let of_its_own = hex_argument("02", block_pos.copy())
+    let asked = hex_argument("12", "{block_pos} {hex_text(String("minecraft:ask_server"))}")
+    var t = lowest()
+    assert(down(mut t, "declare_commands", of_its_own.copy()) == ["{cb("declare_commands")}:{asked}"])
+    var same = true_heights(-64, 384)
+    assert(down(mut same, "declare_commands", of_its_own.copy()) == ["{cb("declare_commands")}:{of_its_own}"])
 }
 
 @test
