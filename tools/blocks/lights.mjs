@@ -66,13 +66,13 @@ function darker (protocols) {
     for (const dressed of [new Map(), new Map([...packed.looks, ...packed.real, ...packed.under])]) {
       for (const block of blocks.values()) {
         const all = [...states(block)].map(([id]) => ({ id, ours: server[id], shown: down[dressed.get(id) ?? id] }))
-        // A client that is shown the same as before doesn't look at the light again, so it is off by what it was before.
+        // A client that is shown something as bright as before doesn't look at the light again, so it is off by what it was before.
         const most = new Map()
-        for (const { ours, shown } of all) most.set(shown, Math.max(ours, most.get(shown) ?? 0))
+        for (const { ours, shown } of all) most.set(theirs[shown] ?? 0, Math.max(ours, most.get(theirs[shown] ?? 0) ?? 0))
         for (const { id, ours, shown } of all) {
-          const lights = [ours, theirs[shown] ?? 0, most.get(shown)]
-          const high = Math.max(...lights)
-          if (most.get(shown) - lights[1] >= SEEN) out.set(id, { since: out.get(id)?.since ?? protocol, until: protocol, reach: Math.max(high - 1, out.get(id)?.reach ?? 0) })
+          const light = theirs[shown] ?? 0
+          const high = most.get(light)
+          if (high - light >= SEEN) out.set(id, { since: out.get(id)?.since ?? protocol, until: protocol, reach: Math.max(high - 1, out.get(id)?.reach ?? 0) })
         }
       }
     }

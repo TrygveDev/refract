@@ -41,8 +41,7 @@ export default {
       await shines('campfire[lit=true]', 15)
       await server.order(`setblock ${spot(at(3, 1, 3))} minecraft:stone`)
       await shines('cave_vines[berries=true]', 14)
-      // 1.8 is shown another plant once they are picked, and works its light out by itself.
-      if (ctx.protocol > 47) await shines('cave_vines[berries=false]', 0)
+      await shines('cave_vines[berries=false]', 0)
     } finally {
       world.off('chunkColumnLoad', comes)
       await server.order(`fill ${spot(lamp)} ${spot(at(3, 1, 3))} minecraft:air`)

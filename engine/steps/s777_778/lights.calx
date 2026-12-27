@@ -153,11 +153,11 @@ fn dark(client: i32, state: i32) -> i32 { return reach_in(Table.Dark, client, st
 fn a_block_whose_light_the_client_knows_is_nothing_to_it() {
     for client in [47, 404] {
         assert(dark(client, STONE) == 0 and dark(client, -1) == 0 and dark(client, 1 << 30) == 0, "{client}")
-        // Only what it takes for dark: vines on every version, and never a rod, which shines there.
-        assert(dark(client, BERRIES) == 13 and dark(client, ROD) == 0, "{client}")
+        // Only what it takes for dark: vines on every version, also picked, as their two stand-ins are as dark as each other, and never a rod, which shines there.
+        assert(dark(client, BERRIES) == 13 and dark(client, PICKED) == 13 and dark(client, ROD) == 0, "{client}")
     }
-    // A candle where the pack has it as a plant, and berries that go where they look the same as before.
-    assert(dark(47, CANDLE) == 0 and dark(107, CANDLE) > 0 and dark(47, PICKED) == 0 and dark(107, PICKED) == 13)
+    // A candle where the pack has it as a plant.
+    assert(dark(47, CANDLE) == 0 and dark(107, CANDLE) > 0)
     // The newer games get their light another way.
     for state in [CANDLE, BERRIES, PICKED, ROD] { assert(dark(477, state) == 0 and dark(754, state) == 0, "{state}") }
     var l = Lights { client: 340 }
