@@ -2,7 +2,7 @@
 // pictures for those and no model. `withShapes` gives the game's jar with a model of ours for each, so that coats.js lays them over a stand-in as it does any other. It has
 // them for the stand-ins that are drawn by code too, a chest and a skull, to tell whether they are hidden then.
 //
-// The boxes are those of the game's classes (26.4.1 jar), and a model has the front to the south before it is turned. A lid stays shut, and what turns by less than a quarter goes by steps of 22.5 degrees, as
+// The boxes are those of the game's classes (26.4.1 jar), and a model has the front to the south before it is turned. A lid is shut (`hinge`), and what turns by less than a quarter goes by steps of 22.5 degrees, as
 // the games up to 26.0 want it.
 import { stateOf } from './data.js'
 import { bare } from './files.js'
@@ -148,6 +148,9 @@ const BLOCKS = new Map([
   }))
 ])
 
+// Where a chest's lid turns, before the chest is turned itself.
+const HINGE = [8, 9, 1]
+
 const BELL = 'refract:code/bell'
 const models = new Map()
 /** The model for one line of BLOCKS, and its name. Up to 1.13.2 a game draws a skull on a wall 0.16 of a dot farther out than the block is, so a head over it is a little farther out still. */
@@ -162,7 +165,7 @@ function modelOf (shape, textures, y, wall, x = 0) {
     const straight = angle ? built.map(({ rotation, ...e }) => ({ ...e, rotation: { origin: [8, 8, 8], axis: 'y', angle } })) : built
     const put = (its, elements, more) => models.set(its, { textures, elements: (wall ? moved([0, 4, shape === 'skull' ? -3.84 : -3.8], elements) : elements).map(e => quarters(e, { x, y: quarter % 4 * 90 })), ...more })
     const leans = angle && built.some(e => e.rotation)
-    put(name, straight, leans && { spun: { model: `${name}_still`, by: angle } })
+    put(name, straight, leans ? { spun: { model: `${name}_still`, by: angle } } : shape.startsWith('chest') && { hinge: turned(HINGE, { x, y }) })
     if (leans) put(`${name}_still`, built)
   }
   return name

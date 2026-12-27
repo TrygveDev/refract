@@ -10,7 +10,7 @@ import std.nbt.{Tag}
 import step.{Ctx, Handler, Quick, Through}
 import steps.s777_778.cages.{TRIAL_SPAWNER, caged, has_cage, is_trial}
 import steps.s777_778.chunk.{biome_sections, open, sections}
-import steps.s777_778.coats.{lay, plays, pull, push}
+import steps.s777_778.coats.{lay, lift, plays, pull, push}
 import steps.s777_778.hand.{in_own, item_of}
 import steps.s777_778.items.{SetOf}
 import steps.s777_778.looks.{send_alike}
@@ -787,8 +787,8 @@ impl Handler<Store> for LevelEvent {
     }
 }
 
-/// `block_action` (vanilla `block_event`): the block ID. A chest under the coat of a copper one hears that nobody looks into it, or its lid
-/// would open through the coat, whose lid stays shut. A piston that moves takes what is shown over the blocks
+/// `block_action` (vanilla `block_event`): the block ID. A chest under the coat of a copper one opens with it from 1.19.4 on, where a display turns the lid. An older client's hears that nobody looks
+/// into it, or its lid would open through the coat, whose lid stays shut there. A piston that moves takes what is shown over the blocks
 /// it moves away before them.
 pub struct BlockAction {}
 
@@ -804,7 +804,8 @@ impl Handler<Store> for BlockAction {
         let block = try ctx.r.varint()
         ctx.w.position(at, ctx.to)
         ctx.w.u8(does)
-        ctx.w.u8(if ctx.store.coats.covers(at) { 0u8 } else { way })
+        let shut = ctx.store.coats.covers(at) and not lift(mut ctx, at, way > 0)
+        ctx.w.u8(if shut { 0u8 } else { way })
         ctx.w.varint(try ctx.store.down.maps.block(block))
         if block == PISTON or block == STICKY_PISTON {
             if does == GOES_OUT { push(mut ctx, at, usize(way)) } else if block == STICKY_PISTON { pull(mut ctx, at, usize(way)) }

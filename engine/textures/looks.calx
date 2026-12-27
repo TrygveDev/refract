@@ -118,7 +118,11 @@ impl Coats {
         let (block, at) = self.find(state) else return none
         let (pattern, first, item) = (self.blocks[block].pattern, self.blocks[block].model, self.blocks[block].item)
         if self.patterns[pattern][at].is_empty() { return none }
-        return some((item, self.patterns[pattern][at].map(|n| Model { number: self.base + first + (n >> 3), side: n & 7 })))
+        return some((item, self.patterns[pattern][at].map(|n| Model {
+            number: self.base + first + (n >> 3),
+            side: if n & 7 == LID { 0 } else { n & 7 },
+            lid: if n & 7 == LID { 1 + i32.wrap(at) / WAYS } else { 0 },
+        })))
     }
 
     /// How many models lie over `state`, without looking at them: 0 for nearly every one.
@@ -146,7 +150,7 @@ impl Coats {
         let (block, at) = self.find(state) else return 0
         var out = 0
         for n in self.patterns[self.blocks[block].pattern][at] {
-            if n & 7 == 0 {
+            if n & 7 == 0 or n & 7 == LID {
                 if out & 7 < 7 { out += 1 }
                 continue
             }
@@ -252,7 +256,13 @@ pub struct Model {
     /// 0 for one that is as bright as the block's own place. One that fills a side of the block is as bright as the place beside it:
     /// 1 to 6 for the one below, above, and to the north, south, west and east.
     pub side: i32
+    /// For the lid of a chest, whose hinge is in the middle of the model, where the chest looks: 1 to 4 for north, south, west and east. 0 for all else.
+    pub lid: i32 = 0
 }
+
+// What a lid has in the place of a side (`LID` in tools/textures/coats.js), and how many states of a chest look one way: three types, dry or in water.
+const LID: i32 = 7
+const WAYS: i32 = 6
 
 /// The number of the model of a coat is this plus its place among those of its pack.
 pub const COAT_BASE: i32 = 14100000
