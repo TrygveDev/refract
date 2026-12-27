@@ -1,0 +1,26 @@
+{
+  "commands": [
+    "time set noon",
+    "gamerule advance_time false",
+    "gamerule spawn_mobs false",
+    "kill @e[type=!player]",
+    "gamemode creative {player}",
+    "fill -4 -61 0 12 -61 10 smooth_stone",
+    "setblock 0 -60 4 decorated_pot[facing=north]{sherds:{back:\"minecraft:angler_pottery_sherd\",left:\"minecraft:heart_pottery_sherd\",right:\"minecraft:skull_pottery_sherd\",front:\"minecraft:archer_pottery_sherd\"}}",
+    "setblock 2 -60 4 decorated_pot[facing=south]{sherds:{back:\"minecraft:angler_pottery_sherd\",left:\"minecraft:heart_pottery_sherd\",right:\"minecraft:skull_pottery_sherd\",front:\"minecraft:archer_pottery_sherd\"}}",
+    "setblock 4 -60 4 decorated_pot[facing=west]{sherds:{back:\"minecraft:angler_pottery_sherd\",left:\"minecraft:heart_pottery_sherd\",right:\"minecraft:skull_pottery_sherd\",front:\"minecraft:archer_pottery_sherd\"}}",
+    "setblock 6 -60 4 decorated_pot[facing=east]{sherds:{back:\"minecraft:angler_pottery_sherd\",left:\"minecraft:heart_pottery_sherd\",right:\"minecraft:skull_pottery_sherd\",front:\"minecraft:archer_pottery_sherd\"}}",
+    "setblock 8 -60 4 decorated_pot[facing=north]{sherds:{front:\"minecraft:prize_pottery_sherd\"}}"
+  ],
+  "steps": [
+    {"key": "F1"},
+    {"stand": [4.5, 0, 0.5], "look": [4.5, 0.4, 4.5]},
+    {"wait": 2500},
+    {"shot": "pots as they were put"},
+    {"stand": [4.5, 0, 200.5], "look": [4.5, 0.4, 210.5]},
+    {"wait": 2500},
+    {"stand": [4.5, 0, 0.5], "look": [4.5, 0.4, 4.5]},
+    {"wait": 2500},
+    {"shot": "pots of a chunk"}
+  ]
+}

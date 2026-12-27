@@ -171,3 +171,53 @@ fn a_figure_that_crouches_does_so_before_poses() {
         assert(stays == (if client == 47 { "0500027f" } else { "05000002ff" }), "{client}: {stays}")
     }
 }
+
+// Data of the figure that has come: one entry of it.
+fn says(t: mut Translator, client: i32, entry: str) -> List<Packet> {
+    var w = Writer.new()
+    w.varint(ENTITY)
+    w.raw(from_hex(entry))
+    w.u8(0xFF)
+    return down(mut t, client, "entity_metadata", w)
+}
+
+fn board(t: mut Translator, client: i32, riders: List<i32>) -> List<Packet> {
+    var w = Writer.new()
+    w.varint(ENTITY)
+    w.varint(i32.wrap(riders.len()))
+    for id in riders { w.varint(id) }
+    return down(mut t, client, "set_passengers", w)
+}
+
+@test
+fn the_line_below_a_name_is_a_display_on_the_figure() {
+    let sent = |words: str| to_hex(words.to_bytes())
+    for client in [762, 763, 764, 767, 770, 772] {
+        var t = translator(client)
+        let got = put_up(mut t, client, "Bo")
+        // A server doesn't say what every mannequin has.
+        assert(first(got, "entity_metadata").contains(sent("NPC")), "{client}")
+        let seat = first(got, "set_passengers")
+        assert(seat.starts_with("0501"), "{client}: {seat}")
+        let display = seat[4usize..seat.len()]
+        // Another line, on the same display. Then none, and one again.
+        let other = says(mut t, client, "1306010800034F6E65")
+        assert(other.len() == 1usize and other[0].name == "entity_metadata" and other[0].hex.starts_with(display) and other[0].hex.contains(sent("One")), "{client}")
+        let none_now = says(mut t, client, "130600")
+        assert(none_now.len() == 1usize and first(none_now, "entity_destroy") == "01{display}", "{client}")
+        assert(has(says(mut t, client, "1306010800034F6E65"), "set_passengers"), "{client}")
+        // Who rides it takes the place of the line and of the name.
+        let ridden = board(mut t, client, [9])
+        assert(has(ridden, "entity_destroy") and first(ridden, "set_passengers") == "050109" and first(ridden, "teams").contains(sent("never")) == (client < 770), "{client}: {first(ridden, "teams")}")
+        assert(first(board(mut t, client, []), "set_passengers").starts_with("0501"), "{client}")
+        // Nobody sees the line of one that is invisible, nor of one whose name doesn't show.
+        assert(has(says(mut t, client, "000020"), "entity_destroy"), "{client}")
+        assert(has(says(mut t, client, "000000"), "set_passengers"), "{client}")
+        assert(has(says(mut t, client, "030800"), "entity_destroy"), "{client}")
+    }
+    // A stand that rides can't be lifted out of the figure's face.
+    for client in [340, 578, 761] {
+        var t = translator(client)
+        assert(not has(put_up(mut t, client, "Bo"), "set_passengers"), "{client}")
+    }
+}

@@ -121,6 +121,9 @@ packets. What is left:
   spawners and vaults, which stay dark. The server sends light only to who has the chunk at the edge of their view, as Mojang's does, and a plugin
   can't ask for it. *Read in code*, and counted from the games' own light of each block. It takes a call in Calcite that sends one player a chunk's light. Up to 1.13.2 light comes only with the
   blocks.
+- **A new floor of 64 lamps or more leaves the ground beside its chunk dark** up to 1.13.2, until something changes there or the chunk comes again. *Seen* in Mojang's games, with 256 blocks of glowstone
+  that came in one tick. The chunk they are in comes anew with its light ([how](../steps/notes/s754_755.md#many-changed-blocks-at-once-the-chunk-itself-up-to-1132)), and those beside it don't. Under a roof and beside it all is right. Asking for the eight around it
+  too, once nothing has changed for a second, would do it, at eight chunks for each such change.
 - **Blocks that go by who stands on them.** The server puts nobody back for any of it (*measured* with bots on every version up to 26.1, and with the pack from 1.9 to 1.16.5, all with 100 ms on the line, stage `soft-ground`), but some of it feels otherwise:
   - In leather boots a player with the pack sinks into powder snow up to 1.16.5, where it is a plant. To show it as solid to who wears them, every chunk in sight would have to come anew each time the boots
     go on or off.
@@ -230,8 +233,8 @@ out. All *read in the client's files* unless it says otherwise.
 - **A boat's chest up to 1.18.2** is the game's own chest on the head of an unseen armor stand in the back seat, three fifths as wide as the real one. With the pack it could have
   the right size: the stand's chest needs a look of its own for that. When another player steers, the chest leads the boat a little in a fast turn, because these games ease a boat's turn longer than
   a stand's. Start: `engine/steps/s758_759/chests.calx`.
-- **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. The line below its name is left out: a text display could show it
-  from 1.19.4 on. So is a name that only shows when the player aims at the figure, and a skin the server knows by its owner's name alone, which a newer game
+- **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. The line below its name is a text display, a quarter of a block lower than in the newest game, and up to 1.19.3 it is left out:
+  a stand that rides the figure would write it over the face. Also left out are a name that only shows when the player aims at the figure, and a skin the server knows by its owner's name alone, which a newer game
   looks up at Mojang. Start: `engine/steps/s772_773/figures.calx`.
 - **A cushion before 1.19.4** is falling carpets, one on the other, and a click finds it a whole block high. 1.8 has one of them, a quarter as high as it should be. Laid on a
   carpet, it takes that one out of the client's view until its block is told again, on 1.8, and from 1.13 to 1.17.1 if it has the same color (*read in the 1.9.4 and 1.12.2 jars*). Under a whole
@@ -244,10 +247,6 @@ out. All *read in the client's files* unless it says otherwise.
 ### Seen in tests, and not understood
 
 - **A hit that didn't hurt a llama** on 1.21.1, once, in the bots' `husbandry` with packs (run 51341940223). It passed when it was played again at once, and seven times of seven after that.
-- **Two parts of the bots' session are red on `main`** (*seen* on 24 December 2026, on `main` without anything else, `operator` in run 51671049983 too). `falls` on 1.8.9 was the third, and there the stage was wrong: without a delay Mojang's 1.8.9 rises by 0.136 of a block in each tick, as it should (51678618353).
-  - `one-click` on 1.12.2 with the pack: after a candle that went with one click, a turtle egg set down in the same place gives the player haste before they touch it. *Suspected*: the button still counts as held, as the game says nothing after such a click.
-  - `operator` on 1.13.2: an operator who types `/time set ` is offered nothing, neither `noon` nor `day`. Sent, the command works. 1.13 to 1.13.2 have no `time`, so it is a word that asks the server (`engine/steps/s404_477/commands.calx`, `word()`), and
-    `timemarker` beside it asks as well. A game forgets its first question when it asks the second. `time` should ask only if nothing beside it does, as `one_asks` has it for newer names (`engine/steps/s777_778/commands.calx`). *Seen* in Mojang's 1.13.2, which shows no list where 1.14.4 has four names (51678630746), and the cause *read in code*.
 
 ### Interface
 

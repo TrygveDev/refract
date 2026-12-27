@@ -1,0 +1,104 @@
+/// The sides of a decorated pot. 26.3 saves them by name, each as a stack: `sherds: {back: {id: "minecraft:brick"}, ...}`. 26.2 and every
+/// game before it has a list of four items there, the back, the left, the right and the front (`PotDecorations.CODEC`, both jars), and one
+/// that gets anything else shows four plain sides.
+module steps.s776_777.pots
+
+import nbt.tag.{Form, copy, read, write}
+import std.nbt.{Tag, parse_snbt}
+import wire.{Reader, Writer}
+
+/// `decorated_pot` among the block entity types, the same number in both games (registry reports).
+pub const POT: i32 = 41
+
+const SIDES: [str; 4] = ["back", "left", "right", "front"]
+
+/// What 26.2 writes for a side without a sherd (`PotDecorations.ordered`).
+const PLAIN: str = "minecraft:brick"
+
+/// Copies the data of a block entity of the type `kind`.
+pub fn data_down(kind: i32, r: mut Reader, w: mut Writer) ! Error {
+    if kind != POT {
+        try copy(mut r, mut w, Form.Nameless, Form.Nameless)
+        return
+    }
+    let tag = (try read(mut r, Form.Nameless)) ?? Tag.End
+    let Tag.Compound(pot) = tag else {
+        write(mut w, Form.Nameless, some(tag))
+        return
+    }
+    var out = pot.copy()
+    if let sides = pot.find("sherds") {
+        if let Tag.Compound(_) = sides {
+            var list = List<Tag>()
+            for name in SIDES { list.push(Tag.String(item_of(sides.get(String(name)) ?? Tag.End))) }
+            out.insert(String("sherds"), Tag.List(list))
+        }
+    }
+    write(mut w, Form.Nameless, some(Tag.Compound(out)))
+}
+
+/// Copies the `n` block entities of a chunk.
+pub fn entities_down(n: i32, r: mut Reader, w: mut Writer) ! Error {
+    for _ in 0..n {
+        // Packed x and z, y.
+        try r.copy_to(mut w, 3usize)
+        let kind = try r.varint()
+        w.varint(kind)
+        try data_down(kind, mut r, mut w)
+    }
+}
+
+fn item_of(side: Tag) -> String {
+    let id = side.get(String("id")) ?? Tag.End
+    return id.as_str() ?? String(PLAIN)
+}
+
+fn after(kind: i32, snbt: str) -> String {
+    var w = Writer.new()
+    write(mut w, Form.Nameless, some(parse_snbt(String(snbt))!))
+    var out = Writer.new()
+    var r = Reader.new(w.into_bytes())
+    data_down(kind, mut r, mut out)!
+    assert(r.left() == 0usize)
+    var back = Reader.new(out.into_bytes())
+    return (read(mut back, Form.Nameless)! ?? Tag.End).to_snbt()
+}
+
+@test
+fn a_pot_s_sides_are_a_list_in_the_old_order() {
+    // As Calcite sends one from a trial chamber.
+    let one = after(POT, "\{sherds:\{back:\{id:\"minecraft:guster_pottery_sherd\"\},front:\{id:\"minecraft:flow_pottery_sherd\",count:1\},left:\{id:\"minecraft:scrape_pottery_sherd\"\},right:\{id:\"minecraft:brick\"\}\}\}")
+    assert(one == "\{sherds:[\"minecraft:guster_pottery_sherd\",\"minecraft:scrape_pottery_sherd\",\"minecraft:brick\",\"minecraft:flow_pottery_sherd\"]\}", "{one}")
+    // A side that isn't named is a plain one, and what lies in the pot stays.
+    let some_sides = after(POT, "\{item:\{id:\"minecraft:diamond\",count:2\},sherds:\{front:\{id:\"minecraft:heart_pottery_sherd\"\}\}\}")
+    assert(some_sides == "\{item:\{count:2,id:\"minecraft:diamond\"\},sherds:[\"minecraft:brick\",\"minecraft:brick\",\"minecraft:brick\",\"minecraft:heart_pottery_sherd\"]\}", "{some_sides}")
+}
+
+@test
+fn anything_else_stays_as_it_is() {
+    assert(after(POT, "\{sherds:[\"minecraft:brick\"]\}") == "\{sherds:[\"minecraft:brick\"]\}")
+    assert(after(POT, "\{\}") == "\{\}")
+    assert(after(POT - 1, "\{sherds:\{back:\{id:\"minecraft:brick\"\}\}\}") == "\{sherds:\{back:\{id:\"minecraft:brick\"\}\}\}")
+}
+
+@test
+fn a_chunk_s_pots_are_among_its_other_block_entities() {
+    var w = Writer.new()
+    for kind in [1, POT, 2] {
+        w.raw([0x12, 0, 64])
+        w.varint(kind)
+        write(mut w, Form.Nameless, some(parse_snbt(String("\{sherds:\{\}\}"))!))
+    }
+    var out = Writer.new()
+    var r = Reader.new(w.into_bytes())
+    entities_down(3, mut r, mut out)!
+    assert(r.left() == 0usize)
+    var back = Reader.new(out.into_bytes())
+    for (kind, data) in [(1, "\{sherds:\{\}\}"), (POT, "\{sherds:[\"minecraft:brick\",\"minecraft:brick\",\"minecraft:brick\",\"minecraft:brick\"]\}"), (2, "\{sherds:\{\}\}")] {
+        assert(back.bytes(3usize)! == [0x12, 0, 64])
+        assert(back.varint()! == kind)
+        let got = (read(mut back, Form.Nameless)! ?? Tag.End).to_snbt()
+        assert(got == data, "{got}")
+    }
+    assert(back.left() == 0usize)
+}
