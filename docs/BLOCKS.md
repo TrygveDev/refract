@@ -14,21 +14,21 @@ turn and doors open, so those states are left out. How long a block takes to dig
 
 | Version | Act the same | Breaks at one click | Not solid | Solid only there | Another form | Another outline |
 |---|---:|---:|---:|---:|---:|---:|
-| 26.3 | 1310 | 0 | 0 | 0 | 1 | 1 |
-| 26.1 to 26.2 | 1304 | 0 | 1 | 0 | 3 | 7 |
-| 1.21.9 to 1.21.11 | 1302 | 0 | 1 | 0 | 4 | 9 |
-| 1.21.6 to 1.21.8 | 1283 | 0 | 1 | 0 | 23 | 28 |
-| 1.21.5 | 1282 | 0 | 1 | 0 | 24 | 29 |
-| 1.21.4 | 1272 | 0 | 1 | 1 | 24 | 39 |
-| 1.21.2 to 1.21.3 | 1269 | 0 | 1 | 1 | 24 | 42 |
-| 1.20.5 to 1.21.1 | 1265 | 2 | 2 | 1 | 24 | 45 |
-| 1.20.2 to 1.20.4 | 1264 | 2 | 2 | 1 | 25 | 46 |
-| 1.20 to 1.20.1 | 1263 | 2 | 2 | 1 | 25 | 47 |
-| 1.19.4 | 1260 | 2 | 3 | 0 | 26 | 50 |
-| 1.19.3 | 1259 | 2 | 3 | 0 | 27 | 51 |
-| 1.19 to 1.19.2 | 1232 | 2 | 16 | 0 | 29 | 78 |
-| 1.18 to 1.18.2 | 1227 | 3 | 16 | 0 | 30 | 83 |
-| 1.17 to 1.17.1 | 1226 | 3 | 16 | 0 | 30 | 84 |
+| 26.3 | 1309 | 0 | 0 | 0 | 2 | 2 |
+| 26.1 to 26.2 | 1303 | 0 | 1 | 0 | 4 | 8 |
+| 1.21.9 to 1.21.11 | 1301 | 0 | 1 | 0 | 5 | 10 |
+| 1.21.6 to 1.21.8 | 1282 | 0 | 1 | 0 | 24 | 29 |
+| 1.21.5 | 1281 | 0 | 1 | 0 | 25 | 30 |
+| 1.21.4 | 1271 | 0 | 1 | 1 | 25 | 40 |
+| 1.21.2 to 1.21.3 | 1268 | 0 | 1 | 1 | 25 | 43 |
+| 1.20.5 to 1.21.1 | 1264 | 2 | 2 | 1 | 25 | 46 |
+| 1.20.2 to 1.20.4 | 1263 | 2 | 2 | 1 | 26 | 47 |
+| 1.20 to 1.20.1 | 1262 | 2 | 2 | 1 | 26 | 48 |
+| 1.19.4 | 1259 | 2 | 3 | 0 | 27 | 51 |
+| 1.19.3 | 1258 | 2 | 3 | 0 | 28 | 52 |
+| 1.19 to 1.19.2 | 1231 | 2 | 16 | 0 | 30 | 79 |
+| 1.18 to 1.18.2 | 1226 | 3 | 16 | 0 | 31 | 84 |
+| 1.17 to 1.17.1 | 1225 | 3 | 16 | 0 | 31 | 85 |
 | 1.16.2 to 1.16.5 | 1170 | 25 | 39 | 0 | 54 | 140 |
 | 1.16 to 1.16.1 | 1161 | 25 | 39 | 0 | 63 | 149 |
 | 1.15 to 1.15.2 | 1111 | 25 | 39 | 0 | 63 | 199 |
@@ -180,6 +180,7 @@ The player stands or stops a little beside where the server has it. Where the se
 
 | Versions | Blocks |
 |---|---|
+| 1.9 to 1.12.2, 1.17 to 26.3 | `ice_crystal` |
 | 1.8 to 26.3 | `icicle` |
 | 1.8 to 26.2 | `straw_bed` |
 | 1.21.9 to 26.2 | `potted_poplar_sapling` |
@@ -196,7 +197,7 @@ The player stands or stops a little beside where the server has it. Where the se
 | 1.8 to 1.14.4 | `honey_block` |
 | 1.8 to 1.13.2 | `*_bed` (16), `cauldron`, `water_cauldron`, `lava_cauldron`, `powder_snow_cauldron`, `scaffolding`, `grindstone`, `lectern`, `stonecutter`, `bell`, `campfire`, `soul_campfire`, `composter` |
 | 1.8 to 1.12.2 | `piston_head`, `brewing_stand`, `end_portal_frame`, `anvil`, `chipped_anvil`, `damaged_anvil`, `hopper`, `chorus_plant`, `turtle_egg`, `sea_pickle`, `conduit` |
-| 1.9 to 1.12.2 | `ice_crystal`, `amethyst_cluster`, `large_amethyst_bud`, `medium_amethyst_bud` |
+| 1.9 to 1.12.2 | `amethyst_cluster`, `large_amethyst_bud`, `medium_amethyst_bud` |
 | 1.9 to 1.10.2 | `cocoa` |
 | 1.8 to 1.9.4 | `farmland` |
 | 1.8 to 1.8.9 | `ladder`, `iron_bars`, `copper_bars` (8), `glass_pane`, `lily_pad`, `*_stained_glass_pane` (16), `dirt_path` |
@@ -207,7 +208,7 @@ The player has another box to aim at, so a click near its edge can meet somethin
 
 | Versions | Blocks |
 |---|---|
-| 1.8 to 26.3 | `icicle` |
+| 1.8 to 26.3 | `ice_crystal`, `icicle` |
 | 1.8 to 26.2 | `straw_bed`, `red_shrub`, `nether_wart`, `shelf_mushroom` |
 | 1.21.9 to 26.2 | `potted_poplar_sapling` |
 | 1.8 to 1.12.2, 1.21.4 to 26.2 | `poplar_button` |
@@ -231,7 +232,7 @@ The player has another box to aim at, so a click near its edge can meet somethin
 | 1.8 to 1.18.2 | `sculk_vein`, `sculk_shrieker`, `frogspawn`, `mangrove_propagule` |
 | 1.9 to 1.18.2 | `mud` |
 | 1.8 to 1.17.1 | `hanging_roots` |
-| 1.8 to 1.16.5 | `glow_lichen`, `end_portal`, `candle`, `*_candle` (16), `candle_cake`, `*_candle_cake` (16), `ice_crystal`, `amethyst_cluster`, `large_amethyst_bud`, `medium_amethyst_bud`, `small_amethyst_bud`, `sculk_sensor`, `calibrated_sculk_sensor`, `pointed_dripstone`, `sulfur_spike`, `cave_vines`, `cave_vines_plant`, `spore_blossom`, `azalea`, `flowering_azalea`, `big_dripleaf`, `big_dripleaf_stem` |
+| 1.8 to 1.16.5 | `glow_lichen`, `end_portal`, `candle`, `*_candle` (16), `candle_cake`, `*_candle_cake` (16), `amethyst_cluster`, `large_amethyst_bud`, `medium_amethyst_bud`, `small_amethyst_bud`, `sculk_sensor`, `calibrated_sculk_sensor`, `pointed_dripstone`, `sulfur_spike`, `cave_vines`, `cave_vines_plant`, `spore_blossom`, `azalea`, `flowering_azalea`, `big_dripleaf`, `big_dripleaf_stem` |
 | 1.8 to 1.8.9, 1.13 to 1.16.5 | `vine` |
 | 1.9 to 1.16.5 | `powder_snow` |
 | 1.14 to 1.16.5 | `moss_carpet` |
