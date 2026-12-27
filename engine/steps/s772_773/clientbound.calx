@@ -133,6 +133,7 @@ impl Handler<Store> for SpawnEntity {
         w.varint(id)
         let uuid = try ctx.r.bytes(16usize)
         w.raw(uuid)
+        let head = w.len()
         let kind = try ctx.r.varint()
         ctx.store.entities.insert(id, kind)
         let mapped = try ctx.store.down.ids.entity(kind)
@@ -147,7 +148,7 @@ impl Handler<Store> for SpawnEntity {
         w.varint(if kind == FALLING_BLOCK { try ctx.store.down.ids.state(data) } else { data })
         w.raw(moving.into_bytes())
         if kind == MANNEQUIN {
-            figures.come(mut ctx, id, uuid, at, w.into_bytes())
+            figures.come(mut ctx, id, uuid, at, w.into_bytes()[head..])
             return
         }
         ctx.to_client("spawn_entity", w)

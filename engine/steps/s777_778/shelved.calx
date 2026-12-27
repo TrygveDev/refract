@@ -44,10 +44,46 @@ const ITEM_MODEL: i32 = 10
 const CUSTOM_MODEL_DATA: i32 = 17
 const DYED_COLOR: i32 = 48
 const POTION_CONTENTS: i32 = 54
+const TRIM: i32 = 59
 const PROFILE: i32 = 73
+const BANNER_PATTERNS: i32 = 75
+const BASE_COLOR: i32 = 76
+
+/// The 16 colors in their order (`DyeColor`, 26.4.1 jar).
+const COLORS: str = "white orange magenta light_blue yellow lime pink gray light_gray cyan purple blue brown green red black"
 
 /// The `potion` registry of 26.4 (registry report).
 pub const POTIONS: str = "water mundane thick awkward night_vision long_night_vision invisibility long_invisibility leaping long_leaping strong_leaping fire_resistance long_fire_resistance swiftness long_swiftness strong_swiftness slowness long_slowness strong_slowness turtle_master long_turtle_master strong_turtle_master water_breathing long_water_breathing healing strong_healing harming strong_harming poison long_poison strong_poison regeneration long_regeneration strong_regeneration strength long_strength strong_strength weakness long_weakness luck slow_falling long_slow_falling wind_charged weaving oozing infested freezing long_freezing"
+
+/// What the server has in its registries that a stack in a block entity has by name and a packet by number, in the server's order, without a `minecraft:` in front.
+pub struct Listed {
+    patterns: List<String> = []
+    trims: List<String> = []
+    materials: List<String> = []
+}
+
+/// Whether `Listed` has the entries of `registry`.
+pub fn lists(registry: String) -> bool { return registry == "minecraft:banner_pattern" or registry == "minecraft:trim_pattern" or registry == "minecraft:trim_material" }
+
+impl Listed {
+    /// The server sends `registry`, and these are its entries.
+    pub fn learn(mut self, registry: String, keys: List<String>) {
+        let names = keys.map(|k| plain(k))
+        if registry == "minecraft:banner_pattern" { self.patterns = names } else if registry == "minecraft:trim_pattern" { self.trims = names } else { self.materials = names }
+    }
+}
+
+// The place in `list` of what `key` in `m` names.
+fn place_of(m: LinkedMap<String, Tag>, key: str, list: List<String>) -> i32? {
+    let wanted = plain(text_in(m, key) ?? String())
+    let at = list.position(|n| n == wanted) else return none
+    return some(i32.wrap(at))
+}
+
+fn dye(name: String) -> i32? {
+    let at = COLORS.split(" ").position(|c| c == name) else return none
+    return some(i32.wrap(at))
+}
 
 /// A thing on a shelf: item `item` of 26.4, as a stack.
 pub struct Thing {
@@ -78,6 +114,7 @@ pub enum Word {
 pub struct Shelves {
     client: i32
     most: usize
+    pub listed: Listed
     chunks: Map<i64, List<Shelf>>
     /// The chunks in which something is shown, and how many displays there are.
     shown: List<i64>
@@ -104,7 +141,7 @@ impl Shelf {
     }
 
     // What its block entity says of it, but for what a client of protocol `client` shows by itself.
-    fn fill(mut self, data: Tag, client: i32) {
+    fn fill(mut self, data: Tag, client: i32, listed: Listed) {
         let Tag.Compound(m) = data else return
         let low = (number_in(m, "align_items_to_bottom") ?? 0) != 0
         var now: List<Thing?> = [none, none, none]
@@ -114,7 +151,7 @@ impl Shelf {
                     let Tag.Compound(stack) = one else continue
                     let place = i32.wrap(number_in(stack, "Slot") ?? -1)
                     if place < 0 or place >= i32.wrap(PLACES) { continue }
-                    let there = thing(stack) else continue
+                    let there = thing(stack, listed) else continue
                     if not knows(client, there.item) { now[usize.wrap(place)] = some(there) }
                 }
             }
@@ -148,7 +185,7 @@ fn both(a: Thing?, b: Thing?) -> (Thing, Thing)? {
 
 impl Shelves {
     pub fn new() -> Shelves {
-        return Shelves { client: NEWEST, most: MOST, chunks: Map<i64, List<Shelf>>(), shown: [], count: 0, left: [], center: none, due: false, next: FIRST_ID }
+        return Shelves { client: NEWEST, most: MOST, listed: Listed {}, chunks: Map<i64, List<Shelf>>(), shown: [], count: 0, left: [], center: none, due: false, next: FIRST_ID }
     }
 
     /// The client is one of protocol `client`.
@@ -168,7 +205,7 @@ impl Shelves {
         for (i, (at, data)) in found.enumerate() {
             let facing = facing_of(states[i]) else continue
             var shelf = Shelf.new(at, facing)
-            shelf.fill(data, self.client)
+            shelf.fill(data, self.client, self.listed)
             all.push(shelf)
         }
         if all.is_empty() { return }
@@ -215,7 +252,7 @@ impl Shelves {
     pub fn fill(mut self, at: Position, data: Tag) {
         let all = mut self.chunks.find(chunk_key(at.x >> 4, at.z >> 4)) else return
         let i = all.position(|s| s.at == at) else return
-        all[i].fill(data, self.client)
+        all[i].fill(data, self.client, self.listed)
         self.due = true
     }
 
@@ -370,14 +407,14 @@ fn text_in(m: LinkedMap<String, Tag>, key: str) -> String? {
 }
 
 /// The stack `m` of a block entity as a packet has it, with what is to see of it. None if it is of an item 26.4 doesn't have.
-fn thing(m: LinkedMap<String, Tag>) -> Thing? {
+fn thing(m: LinkedMap<String, Tag>, listed: Listed) -> Thing? {
     let item = item_of(text_in(m, "id") ?? String()) else return none
     if item == 0 { return none }
     var (n, body) = (0, Writer.new())
     if let components = m.find(String("components")) {
         if let Tag.Compound(all) = components {
             for (key, value) in all {
-                let (id, one) = component(plain(key), value) else continue
+                let (id, one) = component(plain(key), value, listed) else continue
                 // An enchanted thing that says itself whether it shines.
                 if id == GLINT and plain(key) != "enchantment_glint_override" and all.contains(String("minecraft:enchantment_glint_override")) { continue }
                 body.varint(id)
@@ -396,7 +433,7 @@ fn thing(m: LinkedMap<String, Tag>) -> Thing? {
 }
 
 /// The component `name` of a stack, if it says what it looks like: its ID, and `value` as a packet has it.
-fn component(name: String, value: Tag) -> (i32, Writer)? {
+fn component(name: String, value: Tag, listed: Listed) -> (i32, Writer)? {
     var w = Writer.new()
     if name == "enchantments" {
         let Tag.Compound(all) = value else return none
@@ -425,6 +462,35 @@ fn component(name: String, value: Tag) -> (i32, Writer)? {
     if name == "potion_contents" {
         potion(value, mut w)
         return some((POTION_CONTENTS, w))
+    }
+    // An entry of a registry is its number and one: 0 would be one that is written out.
+    if name == "trim" {
+        let Tag.Compound(m) = value else return none
+        let material = place_of(m, "material", listed.materials) else return none
+        let pattern = place_of(m, "pattern", listed.trims) else return none
+        w.varint(material + 1)
+        w.varint(pattern + 1)
+        return some((TRIM, w))
+    }
+    if name == "banner_patterns" {
+        let Tag.List(layers) = value else return none
+        var (n, body) = (0, Writer.new())
+        for one in layers {
+            let Tag.Compound(m) = one else continue
+            let pattern = place_of(m, "pattern", listed.patterns) else continue
+            body.varint(pattern + 1)
+            body.varint(dye(text_in(m, "color") ?? String()) ?? 0)
+            n += 1
+        }
+        w.varint(n)
+        w.append(body)
+        return some((BANNER_PATTERNS, w))
+    }
+    if name == "base_color" {
+        let Tag.String(its) = value else return none
+        let base = dye(its) else return none
+        w.varint(base)
+        return some((BASE_COLOR, w))
     }
     if name == "profile" {
         profile(value, mut w)

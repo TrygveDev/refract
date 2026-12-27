@@ -24,7 +24,7 @@ This page is about the newest code. The last release, 0.3.0, is a little behind 
 | 26.1 to 26.1.2 | 775 | ✅ | ✅ 26.1.2 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 1.21.11 | 774 | ✅ | ✅ 1.21.11 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 1.21.9 to 1.21.10 | 773 | ✅ | ✅ 1.21.10 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | The player doesn't see their own spear being charged, only that of others (1.21.2 to 1.21.10); a nautilus opens its window only with the sneak key held, and the inventory key in its saddle opens the player's own (1.12 to 1.21.10); an enchanting table gives no hint of an enchantment the game lacks |
-| 1.21.7 to 1.21.8 | 772 | ✅ | ✅ 1.21.8 | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 97 % | 🟩 98 % | 🟩 95 % ▸ | With the pack, a newer mob walks and looks around like the real one, but a golem opens a chest and an armadillo rolls up without a movement (1.9 to 1.21.8); a shelf flaps for a moment when clicked; the pattern of a banner and the trim of armor don't show on a shelf; with the pack, a newer block that is smaller than any older one shows no cracks while it is dug (1.9 to 1.21.8); with the pack, the lid of a copper chest stays shut while somebody looks into it (1.9 to 1.21.8) |
+| 1.21.7 to 1.21.8 | 772 | ✅ | ✅ 1.21.8 | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 97 % | 🟩 98 % | 🟩 95 % ▸ | With the pack, a newer mob walks and looks around like the real one, but a golem opens a chest and an armadillo rolls up without a movement (1.9 to 1.21.8); a shelf flaps for a moment when clicked; with the pack, a newer block that is smaller than any older one shows no cracks while it is dug (1.9 to 1.21.8); with the pack, the lid of a copper chest stays shut while somebody looks into it (1.9 to 1.21.8) |
 | 1.21.6 | 771 | ✅ | ✅ 1.21.6 | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 97 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 1.21.5 | 770 | ✅ | ✅ 1.21.5 | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 97 % | 🟩 98 % | 🟩 95 % ▸ | A dialog the server opens is a book with words to click, and what has to be typed is written in the chat |
 | 1.21.4 | 769 | ✅ | ✅ 1.21.4 | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 97 % | 🟩 98 % | 🟩 95 % ▸ | |
@@ -105,7 +105,6 @@ has seen every one of them there. What was played is in the two columns behind t
 | An enchanting table gives no hint of an enchantment the game lacks | 1.8 to 1.21.10 | read in code |
 | With the pack, a newer mob walks and looks around like the real one, but a golem opens a chest and an armadillo rolls up without a movement | 1.9 to 1.21.8 | read in code |
 | A shelf flaps for a moment when clicked | 1.8 to 1.21.8 | read in code |
-| The pattern of a banner and the trim of armor don't show on a shelf | 1.8 to 1.21.8 | read in code |
 | With the pack, a newer block that is smaller than any older one shows no cracks while it is dug | 1.9 to 1.21.8 | read in code |
 | With the pack, the lid of a copper chest stays shut while somebody looks into it | 1.9 to 1.21.8 | read in code |
 | A dialog the server opens is a book with words to click, and what has to be typed is written in the chat | 1.8 to 1.21.5 | measured |
@@ -124,7 +123,7 @@ has seen every one of them there. What was played is in the two columns behind t
 | An armor trim newer than the game, such as Bolt, isn't on the armor | 1.19.4 | measured |
 | Copper armor looks like leather armor dyed like copper when worn | 1.8 to 1.19.4 | measured |
 | The player's own copper boots look like iron boots | 1.17 to 1.19.4 | measured |
-| The line below a mannequin's name doesn't show | 1.8 to 1.19.3 | read in code |
+| The line below a mannequin's name doesn't show | 1.8 to 1.19.3 | its own game |
 | With the pack, a newer mob that looks like the real one has no shadow on the ground, and a happy ghast still looks like an older mob | 1.9 to 1.19.3 | its own game |
 | Without the pack a shelf looks like an open trapdoor of its wood | 1.8 to 1.19.3 | measured |
 | What is on a shelf hovers before it and turns, as something dropped does | 1.8 to 1.19.3 | measured |
