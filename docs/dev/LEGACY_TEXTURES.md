@@ -415,7 +415,10 @@ definitions, which say what changes the look.
 
 **A spear has two pictures**, a thick one for a slot and a long, thin one for the hand, and those games have one model for both. So ours has both in it, across from each other (`SPEAR` in `shapes.js`), and what a game
 does to a model in each place hides one of them. In a slot, in a frame and on the ground the spear is looked at from its tip and pressed next to flat, and the picture for the slot is made four times as large. In
-the hand that one is pressed together instead, and lies inside the head. The newest game also lifts the arm that holds a spear, by 26 degrees more than with a sword, and older ones don't: there the
+the hand that one is pressed together instead, and lies inside the head. The spear is as thick there as 26.4.1's by 24 copies of its picture, one behind another. With sides of its own, as the game gives a picture, it
+was a dark block over every slot, frame and spear on the ground, because one looks at those from the tip (run 52187087893). A copy has no width from there, and in the hand the light on a side is that on the front.
+
+The newest game also lifts the arm that holds a spear, by 26 degrees more than with a sword, and older ones don't: there the
 spear is turned by as much, up to 1.21.10. While somebody charges with one, the arm of 1.21.2 to 1.21.10 is that of a raised shield, and from 1.21.4 on the spear has a model for that too, which points along
 the look (`HOLDS` in `files.js`). On 1.21.2 and 1.21.3 it stands upright then.
 
