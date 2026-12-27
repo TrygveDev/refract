@@ -43,7 +43,7 @@ import steps.s777_778.armor.{HIDES_DYE_FROM, leather_for, own_leather, stays_usu
 import steps.s777_778.jukebox
 import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.maps.{DISPENSE_BEHAVIOR, Maps, SILENT_777}
-import steps.s777_778.numbers.{numbers_of}
+import steps.s777_778.numbers
 import steps.s777_778.own_lines
 import steps.s777_778.quiet.{quiet}
 import steps.s777_778.told.{tell}
@@ -51,7 +51,7 @@ import steps.s777_778.unseen.{ENCHANTMENTS, STORED_ENCHANTMENTS, Unseen, leave_o
 import textures.trims.{LACKS_PATTERNS, PICTURED}
 import types.hashed.{Hashed}
 import types.parts.{Parts}
-import types.patch.{ATTRIBUTE_MODIFIERS, CUSTOM_DATA, CUSTOM_NAME, DYED_COLOR_778, ITEM_NAME, JUKEBOX_PLAYABLE_778, OMEN_LEVEL_778, POTION_CONTENTS_778, POTION_SCALE_778, Patch, TRIM_778}
+import types.patch.{CUSTOM_DATA, CUSTOM_NAME, DYED_COLOR_778, ITEM_NAME, JUKEBOX_PLAYABLE_778, OMEN_LEVEL_778, POTION_CONTENTS_778, POTION_SCALE_778, Patch, TRIM_778}
 import types.rules.{FLAT_FROM, Shown}
 import types.substitute.{checked}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
@@ -273,9 +273,7 @@ impl Items {
         if self.maps.down() {
             if self.pictures_trims() and patch.says(TRIM_778) { try patch.note(PICTURED, 1, CUSTOM_DATA) }
             // Only a tooltip shows them, and there is none of a stack inside another.
-            if depth == 0 {
-                if let numbers = numbers_of(item, self.client) { _ = patch.give(ATTRIBUTE_MODIFIERS, ATTRIBUTE_MODIFIERS, numbers) }
-            }
+            if depth == 0 { try numbers.show(mut patch, item, self.maps, self.client, named) }
             if usual {
                 if named and depth == 0 { try own_lines.show(mut patch, item, song, self.songs, self.maps, self.client) }
                 return try patch.settle(self.maps.ids, item, mapped, named, kinds)
@@ -322,7 +320,7 @@ impl Items {
             }
         }
         let back = real ?? (try patch.settle(self.maps.ids, item, mapped, named, kinds))
-        if let numbers = numbers_of(back, self.client) { patch.take_back(ATTRIBUTE_MODIFIERS, numbers) }
+        try numbers.unshow(mut patch, back, self.client)
         if let (_, dye, _) = own_leather(back, self.client, true) {
             patch.take_back(DYED_COLOR_778, dye)
             // 26.4 has `split_lines` before that.

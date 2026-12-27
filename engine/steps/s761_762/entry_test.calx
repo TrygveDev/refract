@@ -183,7 +183,8 @@ fn damage_becomes_the_hurt_event_of_its_type() {
     assert(down(mut t, "damage_event", "0509000001{zeros(24)}") == [cb("entity_status", String("0000000502"))])
     assert(down(mut t, "hurt_animation", String("0500000000")).len() == 0usize)
     assert(down(mut t, "bundle_delimiter", String("")).len() == 0usize)
-    assert(down(mut t, "chunk_biomes", String("00")).len() == 0usize)
+    // The chunks at 3, -2 and 4, -2, of which this client gets each once more; the biomes themselves are for the server to send.
+    assert(down(mut t, "chunk_biomes", String("02 fffffffe00000003020000 fffffffe00000004020000").replace(" ", "")).len() == 0usize)
 }
 
 @test

@@ -5,7 +5,7 @@ module words.texts
 
 /// Key and text, sorted by key (a test checks it). `%s` is the next argument, `%1$s` a certain
 /// one and `%%` a percent sign, as in the game's own texts.
-pub const TEXTS: [(str, str); 1101] = [
+pub const TEXTS: [(str, str); 1102] = [
     ("advMode.notEnabled.spawner", "Spawner commands are turned off on this server"),
     ("advMode.setCommand.disabled", "Command set, but command blocks are turned off here: %1$s"),
     ("advancements.empty", "There is nothing to show yet"),
@@ -950,6 +950,7 @@ pub const TEXTS: [(str, str); 1101] = [
     ("item.minecraft.tnt_minecart", "Minecart with TNT"),
     ("item.minecraft.turtle_helmet", "Turtle Shell"),
     ("item.minecraft.writable_book", "Book and Quill"),
+    ("item.modifiers.mainhand", "In the main hand:"),
     ("jukebox_song.minecraft.5", "Samuel Åberg - 5"),
     ("jukebox_song.minecraft.bounce", "fingerspit - Bounce"),
     ("jukebox_song.minecraft.creator", "Lena Raine - Creator"),
