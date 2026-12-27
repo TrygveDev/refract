@@ -9,6 +9,9 @@
     "fill -5 -60 -5 5 -58 5 air",
     "setblock 0 -60 3 minecraft:weathered_copper",
     "setblock 0 -60 -3 minecraft:cut_copper",
+    "setblock 3 -60 0 minecraft:exposed_copper_door[facing=west,half=lower]",
+    "setblock 3 -59 0 minecraft:exposed_copper_door[facing=west,half=upper]",
+    "setblock -3 -60 0 minecraft:copper_trapdoor[facing=east,half=bottom]",
     "item replace entity {player} hotbar.0 with minecraft:iron_axe",
     "item replace entity {player} hotbar.1 with minecraft:honeycomb 16"
   ],
@@ -28,6 +31,18 @@
     {"wait": 150},
     {"shot": "the arm behind the honeycomb"},
     {"hears": "item.honeycomb.wax_on", "times": 1},
-    {"expect": "block 0 -60 -3 minecraft:waxed_cut_copper"}
+    {"expect": "block 0 -60 -3 minecraft:waxed_cut_copper"},
+    {"key": "1"},
+    {"stand": [0.5, 0, 0.5], "look": [3.0, 0.8, 0.5]},
+    {"wait": 1000},
+    {"right": 60, "held": "shift"},
+    {"hears": "item.axe.scrape", "times": 1},
+    {"expect": "block 3 -60 0 minecraft:copper_door[open=false]"},
+    {"key": "2"},
+    {"stand": [-0.5, 0, 0.5], "look": [-2.5, 0.1, 0.5]},
+    {"wait": 1000},
+    {"right": 60, "held": "shift"},
+    {"hears": "item.honeycomb.wax_on", "times": 1},
+    {"expect": "block -3 -60 0 minecraft:waxed_copper_trapdoor[open=false]"}
   ]
 }
