@@ -169,6 +169,9 @@ fn stack(id: str, components: own List<(str, Tag)>) -> String ! Error {
     let at = Position { x: 1, y: 2, z: 3 }
     var shelves = Shelves.new()
     shelves.serve(772)
+    shelves.listed.learn("minecraft:banner_pattern", [String("minecraft:base"), String("minecraft:creeper"), String("a:mine")])
+    shelves.listed.learn("minecraft:trim_pattern", [String("minecraft:coast"), String("minecraft:dune")])
+    shelves.listed.learn("minecraft:trim_material", [String("minecraft:amethyst"), String("minecraft:copper"), String("minecraft:redstone")])
     shelves.went(0, 0)
     shelves.set(at, SOUTH)
     shelves.fill(at, holding([compound([("Slot", Tag.Byte(0)), ("id", Tag.String(String(id))), ("components", compound(components))])]))
@@ -202,6 +205,13 @@ fn a_thing_looks_as_its_components_say() ! Error {
     let skin = compound([("name", Tag.String(String("textures"))), ("value", Tag.String(String("x")))])
     let owner = compound([("name", Tag.String(String("A"))), ("properties", Tag.List([skin]))])
     assert((try stack("minecraft:stone", [("minecraft:profile", owner)])) == "010101004900010141000108746578747572657301780000000000")
+    // Patterns (75) and trims (59) go by their numbers in the server's registries, and one more. A pattern the server hasn't is left out.
+    let named = |id: str| Tag.String(String(id))
+    let layers = Tag.List([compound([("pattern", named("minecraft:creeper")), ("color", named("red"))]), compound([("pattern", named("minecraft:gone")), ("color", named("red"))]), compound([("pattern", named("a:mine")), ("color", named("black"))])])
+    assert((try stack("minecraft:stone", [("minecraft:banner_patterns", layers)])) == "010101004b02020e030f")
+    assert((try stack("minecraft:stone", [("minecraft:base_color", named("lime"))])) == "010101004c05")
+    assert((try stack("minecraft:stone", [("minecraft:trim", compound([("pattern", named("minecraft:dune")), ("material", named("minecraft:redstone"))]))])) == "010101003b0302")
+    assert((try stack("minecraft:stone", [("minecraft:trim", compound([("pattern", named("minecraft:gone")), ("material", named("minecraft:redstone"))]))])) == "01010000")
     // A game that is newer than this one may know more.
     assert((try stack("minecraft:stone", [("minecraft:something_newer", Tag.Int(1))])) == "01010000")
 }
