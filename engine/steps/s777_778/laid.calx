@@ -259,7 +259,7 @@ struct Shown {
 /// What the client is to be told.
 pub enum Said {
     /// Display `id` of `model` for the block at `at`, as item `item` of the list.
-    Shows(i32, Position, usize, Model, (i32, i32, i32, i32))
+    Shows(i32, Position, usize, Model, (i32, i32, i32, i32), i32)
     /// The display `id`, which stays where it is, shows `model` now, as item `item` of the list. It is moved this way.
     Wears(i32, usize, Model, (i32, i32, i32, i32))
     /// The display `id` of this model is moved this way now, and was that way before.
@@ -718,7 +718,7 @@ impl Laid {
             if near.counts > limit or kinds[near.kind].models.is_empty() { continue }
             let key = key_of(near.at)
             let state = kinds[near.kind].state
-            let under = kinds[near.kind].under.place
+            let (under, leans) = (kinds[near.kind].under.place, kinds[near.kind].under.leans)
             var way = if self.plates { (0, 0, 0, ring_of(near.away)) } else if kinds[near.kind].under.unseen { (0, 0, 0, 0) } else { moved(near.at, near.away, eye) }
             var (first, ids, was, moved_before, had) = (0, IN_ORDER, 0, way, 0)
             var there = 0
@@ -738,7 +738,9 @@ impl Laid {
                     moved_before = old.moved
                 } else {
                     let (item, before) = self.coats.of(old.state) ?? (0usize, List<Model>())
-                    if let new = kept(old, before, kinds[near.kind].models, there, self.plates) {
+                    // What the game puts off its place has a display that is there, and nothing else is.
+                    let same = if self.coats.under(old.state).leans == leans { kept(old, before, kinds[near.kind].models, there, self.plates) } else { none }
+                    if let new = same {
                         way = stays(old.moved, way, self.far)
                         first = old.first
                         ids = new.ids
@@ -758,7 +760,7 @@ impl Laid {
             for (i, m) in kinds[near.kind].models.enumerate() {
                 let (id, bit) = (first + id_of(ids, i), 1 << i32.wrap(i))
                 if there & bit != 0 and was & bit == 0 {
-                    out.push(Said.Shows(id, near.at, kinds[near.kind].item, m, way))
+                    out.push(Said.Shows(id, near.at, kinds[near.kind].item, m, way, leans))
                 } else if there & bit == 0 and was & bit != 0 {
                     out.push(Said.Goes(id))
                 } else if there & bit != 0 {
@@ -861,7 +863,7 @@ fn told(said: List<Said>) -> (usize, usize, usize) {
     var (shows, moves, goes) = (0usize, 0usize, 0usize)
     for one in said {
         match one {
-            Said.Shows(_, _, _, _, _) => shows += 1,
+            Said.Shows(_, _, _, _, _, _) => shows += 1,
             Said.Moves(_, _, _, _) => moves += 1,
             Said.Goes(_) => goes += 1,
             Said.Drops(_) => goes += 1,
@@ -914,7 +916,7 @@ fn a_block_that_changes_keeps_its_displays() {
     let at = Position { x: 3, y: 64, z: 0 }
     laid.set(at, one)
     var had = 0
-    for said in laid.look() { if let Said.Shows(id, _, _, _, _) = said { had = id } }
+    for said in laid.look() { if let Said.Shows(id, _, _, _, _, _) = said { had = id } }
     for state in [other, one] {
         laid.set(at, state)
         let said = laid.look()
@@ -1020,6 +1022,37 @@ fn a_block_that_changes_keeps_those_shown_from_the_same_places() {
 }
 
 @test
+fn what_the_game_puts_off_its_place_has_a_display_of_its_own() {
+    // A sulfur spike on 1.21.11, and in its place stairs.
+    let looks = looks_for(774)
+    var (spike, other) = (-1, -1)
+    for (first, count) in looks.coats.runs() {
+        for state in first..first + count {
+            if looks.coats.count(state) == 0 { continue }
+            if looks.coats.under(state).leans > 0 { spike = state } else { other = state }
+        }
+    }
+    assert(looks.coats.under(spike).leans == 1 and looks.coats.under(spike).place == 0)
+    var laid = Laid.new()
+    laid.dress(looks.coats, looks.how, MOST)
+    laid.went((0.5, 64.0, 0.5))
+    let at = Position { x: 4, y: 64, z: 4 }
+    laid.set(at, spike)
+    var had = 0
+    for one in laid.look() { if let Said.Shows(id, _, _, _, _, leans) = one { had = id; assert(leans == 1) } }
+    laid.set(at, other)
+    var (goes, comes) = (false, 0)
+    for one in laid.look() {
+        match one {
+            Said.Goes(id) => goes = goes or id == had,
+            Said.Shows(_, _, _, _, _, leans) => { comes += 1; assert(leans == 0) },
+            _ => {},
+        }
+    }
+    assert(goes and comes == looks.coats.count(other), "{goes} {comes}")
+}
+
+@test
 fn what_a_piston_pushes_or_pulls_goes_at_once() {
     var laid = dressed((0.5, 64.0, 0.5))
     let (state, _) = stairs(laid)
@@ -1056,7 +1089,7 @@ fn a_coat_farther_off_is_nearer_to_the_player() {
     var laid = dressed((0.5, 64.0, 0.5))
     let (state, _) = stairs(laid)
     laid.set(Position { x: 9, y: 64, z: 0 }, state)
-    for one in laid.look() { if let Said.Shows(_, _, _, _, way) = one { assert(way == (-1, 1, 0, 1)) } }
+    for one in laid.look() { if let Said.Shows(_, _, _, _, way, _) = one { assert(way == (-1, 1, 0, 1)) } }
     laid.went((7.5, 64.0, 0.5))
     assert(told(laid.look()) == (0usize, 1usize, 0usize))
     laid.went((-20.5, 70.0, 0.5))
@@ -1344,7 +1377,7 @@ fn on_1_8_the_side_above_a_low_gap_isnt_shown() {
     let at = Position { x: 3, y: 70, z: 0 }
     let sides = |said: List<Said>| {
         var out = 0
-        for one in said { if let Said.Shows(_, _, _, m, _) = one { out = out | (1 << m.side) } }
+        for one in said { if let Said.Shows(_, _, _, m, _, _) = one { out = out | (1 << m.side) } }
         out
     }
     // The block two below it is there before or after it, or came with it.

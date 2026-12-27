@@ -10,7 +10,7 @@ import { aims } from './aims.js'
 import { partsLeft } from './blocks.js'
 import { carriers } from './carriers.js'
 import { CLIENTS } from './clients.js'
-import { atRest, besideMiddle, factsOf, held, missed } from './facts.js'
+import { atRest, besideMiddle, factsOf, held, leans, missed } from './facts.js'
 import { fewer, least } from './fewer.js'
 import { PAST, match, posts, way } from './match.js'
 import { shownOn } from './shown.js'
@@ -259,6 +259,8 @@ test('a plant is looked at in the middle of its block, wherever the game moves i
   assert.deepEqual(atRest(moved), OUTLINES.flower)
   assert.equal(atRest(moved), atRest(is({ outline: moved.outline, moved: true })))
   assert.equal(atRest(is({ outline: OUTLINES.bud })), OUTLINES.bud)
+  // A quarter of a block is two eighths. One that doesn't move has none.
+  assert.deepEqual([moved, is({ outline: [[3, 0, 3, 9, 11, 9]], moved: true }), is({ outline: moved.outline }), is({ outline: [], moved: true })].map(leans), [2, 1, 0, 0])
 })
 
 test('no block goes where a click on it hits what is behind', () => {

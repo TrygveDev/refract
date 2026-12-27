@@ -247,12 +247,13 @@ const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
  * null: it has the same shape. `bare` are the looks that go without one: two slabs on each other, which are a whole block, and up to half of the states
  * where the stand-in lies another way than the block, as a button on the ground does up to 1.12.2 (`some`). With `whole` a whole block gets one too: up to 1.12.2 there is
  * hardly a state to lend, so that most whole blocks are left, and later those that shine, for which there never is one. `moved` says whether the client draws a state off its place, by where in the
- * world it is, as flowers and grass are. A coat stands still, and such a stand-in would stick out beside it.
+ * world it is, as flowers and grass are. A coat stands still, and such a stand-in would stick out beside it. But `along` gives for a state and its look how many eighths of a block the client
+ * may put the one off that the other is too: there the coat goes along (`leaning`).
  *
  * `beneath` (under.js) finds what the client gets in place of a stand-in that would show, and `unders` has what it found for each look. Not for a sign: what is written on
  * it is drawn by the block. `overs` has the picture of the stand-in for each look of which only the other dots are shown (`cracked`).
  */
-export function coated ({ newest, client, left, under: now, code = () => null, moved = () => false, whole = false, beneath = () => null }) {
+export function coated ({ newest, client, left, under: now, code = () => null, moved = () => false, along = () => 0, whole = false, beneath = () => null }) {
   const drawn = ([parts, theirs]) => theirs ? seen(newest, theirs) : parts && seen(client, parts)
   const out = []
   const not = []
@@ -261,6 +262,7 @@ export function coated ({ newest, client, left, under: now, code = () => null, m
     const shows = []
     const unders = new Map()
     const overs = new Map()
+    const leaning = new Map()
     // Flames have other holes from one moment to the next, and only those of campfires the same as their stand-in's.
     let why = /^(soul_)?fire$/.test(block.name) ? 'shows' : null
     for (const look of block.looks) {
@@ -278,7 +280,12 @@ export function coated ({ newest, client, left, under: now, code = () => null, m
       const below = [...new Set(look.states.map(id => JSON.stringify([now(id), code(id)])))].map(s => drawn(JSON.parse(s)))
       if (!coat) { why = 'code'; continue }
       const byCode = below.some(b => !b?.form.spots.length)
-      if (!byCode && !look.states.some(moved) && below.every(b => covers(coat.form, b.form, mayShow(block)))) continue
+      const by = new Set(look.states.map(id => along(id, look)))
+      const goes = by.size === 1 && [...by][0]
+      if (!byCode && (goes || !look.states.some(moved)) && below.every(b => covers(coat.form, b.form, mayShow(block)))) {
+        if (goes) leaning.set(look, goes)
+        continue
+      }
       const one = coat.form.spots.length && !/_sign$/.test(block.name) ? beneath(block, look, coat) : null
       if (one) unders.set(look, one)
       else if (byCode) why = 'code'
@@ -287,7 +294,7 @@ export function coated ({ newest, client, left, under: now, code = () => null, m
     if (!why && many(shows) > many(block.looks) / 2) why = 'shows'
     if (!why && bare.length === block.looks.length) why = 'cube'
     if (why) not.push({ block, why })
-    else out.push({ block, bare, some: shows.length > 0, unders, overs })
+    else out.push({ block, bare, some: shows.length > 0, unders, overs, leaning })
   }
   return { coats: out, not }
 }
@@ -500,12 +507,12 @@ export function dressCoats (files, coats, wears) {
   const unders = []
   const numbers = new Map()
   const all = [...coats].map(c => ({ ...c, from: Math.min(...c.block.looks.flatMap(l => l.states)) })).sort((a, b) => a.from - b.from)
-  for (const [i, { block, bare: none, from, unders: its = new Map(), overs = new Map() }] of all.entries()) {
+  for (const [i, { block, bare: none, from, unders: its = new Map(), overs = new Map(), leaning = new Map() }] of all.entries()) {
     const color = block.facts.tinted && tintOf(block.name, block.facts)
     const parts = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? [] : look.parts.map(p => ({ ...first(p), ...color && { paint: color }, ...overs.has(look) && { over: overs.get(look) } }))])))
     const local = []
     const whole = new Set([...parts.values()].filter(l => l.length > 1).map(l => JSON.stringify(l))).size <= FEW
-    const codes = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? 0 : codeOf(its.get(look), look, unders, files.protocol)])))
+    const codes = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? 0 : leaning.has(look) ? leaning.get(look) * 4 : codeOf(its.get(look), look, unders, files.protocol)])))
     const pattern = [...parts].sort((a, b) => a[0] - b[0]).map(([id, list]) => [codes.get(id), ...grouped(files.newest, list, whole).flatMap(those => together(files, those)).map(([name, from]) => {
       if (!local.includes(name)) local.push(name)
       return local.indexOf(name) * 8 + from
@@ -539,12 +546,12 @@ export function dressCoats (files, coats, wears) {
   return { items: on.map(itemId), unders, patterns: [...known.keys()].map(k => JSON.parse(k)), blocks, models, numbers, bases: [...bases.values()].sort((a, b) => a.id - b.id), worn: wears && on.map(name => [wears.named(name), wears.uses(name)]) }
 }
 
-// What lies under a look: 0 for the stand-in. Else its place in `unders` from 1 on, times 4, and 2 more if nothing of it is seen, so that its coat needn't be in front of it, and 1 more
+// What lies under a look: 0 for the stand-in, or if the game puts that off its place and the coat with it, by how many eighths of a block, times 4. Else its place in `unders` from 1 on, times 16, and 2 more if nothing of it is seen, so that its coat needn't be in front of it, and 1 more
 // if the block is only shown to who is near (`CLOSE` in engine/steps/s777_778/laid.calx): what nobody bumps into is small, and there can be hundreds of it in a meadow or a sea.
 function codeOf (one, look, unders, protocol) {
   if (!one) return 0
   if (one.as !== undefined && !unders.includes(one.as)) unders.push(one.as)
-  return (one.as === undefined ? 0 : unders.indexOf(one.as) + 1) * 4 + (one.as === undefined || one.carrier ? 2 : 0) + (look.is.collision.length || protocol >= DISPLAYS ? 0 : 1)
+  return (one.as === undefined ? 0 : unders.indexOf(one.as) + 1) * 16 + (one.as === undefined || one.carrier ? 2 : 0) + (look.is.collision.length || protocol >= DISPLAYS ? 0 : 1)
 }
 
 // Which of `all`, as [how many models it has, how many fit], has the fewest and room for so many more.

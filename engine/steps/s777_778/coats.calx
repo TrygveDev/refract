@@ -6,6 +6,7 @@ module steps.s777_778.coats
 import alike
 import step.{Ctx}
 import steps.s777_778.laid.{DISPLAYS, Place, RINGS, Said}
+import steps.s777_778.obstacles.{lean}
 import steps.s777_778.plates.{carrier, standing}
 import steps.s777_778.store.{Store}
 import steps.s777_778.values.{END}
@@ -233,8 +234,10 @@ fn tell(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
                 w.u8(END)
                 ctx.to_client_alike(MOVED, "entity_metadata", w, [alike.number(0usize), alike.floats(ID + 2), alike.NONE])
             },
-            Said.Shows(id, at, item, model, way) => {
-                arrives(mut ctx, mut w, id, ITEM_DISPLAY, beside(at, model.side), 0)
+            Said.Shows(id, at, item, model, way, leans) => {
+                let (x, y, z) = beside(at, model.side)
+                let (dx, dz) = lean(at.x, at.z, f64(leans) / 8.0)
+                arrives(mut ctx, mut w, id, ITEM_DISPLAY, (x + dx, y, z + dz), 0)
                 w.clear()
                 try shows(mut ctx, mut w, id, item, model, way)
             },
@@ -308,7 +311,7 @@ fn tell_of_stands(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
                 for by in [to.0 - from.0, to.1 - from.1, to.2 - from.2] { w.i16(i16.wrap(i32.saturate((by * STEPS + 0.5).floor()))) }
                 ctx.to_client_alike(MOVED, "rel_entity_move", w, [alike.number(0usize), alike.shorts(ID + 1), alike.NONE])
             },
-            Said.Shows(id, at, item, model, way) => {
+            Said.Shows(id, at, item, model, way, _) => {
                 let (place, by, up) = (beside(at, model.side), aside(way), feet(ctx.words.client, model.side))
                 arrives(mut ctx, mut w, id, ARMOR_STAND, (place.0 + by.0, place.1 + by.1 + up, place.2 + by.2), SOUTH)
                 w.clear()
@@ -340,7 +343,7 @@ fn tell_of_plates(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
             Said.Under(_, _) => {},
             Said.Over(_, _) => {},
             Said.Moves(id, model, way, _) => holds(mut ctx, mut w, id, model, way.3),
-            Said.Shows(id, at, _, model, way) => {
+            Said.Shows(id, at, _, model, way, _) => {
                 let stand = standing(model, way.3)
                 let (x, y, z) = stand.feet
                 let place = (f64(at.x) + f64(x) / 32.0, f64(at.y) + f64(y) / 32.0, f64(at.z) + f64(z) / 32.0)

@@ -79,7 +79,8 @@ pub struct Coats {
     pub unders: List<i32>
     /// For each state of a block its models, by their place among those of the block. All stairs have the same.
     patterns: List<List<List<i32>>>
-    /// And what lies under them (`codeOf` in tools/textures/coats.js): the place in `unders` from 1 on, times 4, or 0 for the stand-in, and `UNSEEN` and `CLOSE`.
+    /// And what lies under them (`codeOf` in tools/textures/coats.js): the place in `unders` from 1 on, times 16, or 0 for the stand-in, how many eighths of a block the
+    /// game may put that off its place, times 4, and `UNSEEN` and `CLOSE`.
     codes: List<List<i32>>
     blocks: List<Coat>
     /// What makes the place of a model its number: `COAT_BASE`, or 1 for a client that goes by wear, where they start anew with each item. 0 for 1.8, where a
@@ -95,6 +96,8 @@ const CLOSE: i32 = 1
 pub struct Under {
     /// Its place in `Coats.unders` from 1 on, or 0 for the usual stand-in.
     pub place: i32 = 0
+    /// The game puts it up to so many eighths of a block off its place, by where that is, and the models with it.
+    pub leans: i32 = 0
     /// Nothing of it can be seen, so the models needn't be in front of it.
     pub unseen: bool = false
     /// The block is small, and there can be hundreds of it: it is only shown to who is near.
@@ -131,7 +134,7 @@ impl Coats {
     pub fn under(self, state: i32) -> Under {
         let (block, at) = self.find(state) else return Under {}
         let code = self.codes[self.blocks[block].pattern][at]
-        return Under { place: code >> 2, unseen: code & UNSEEN != 0, close: code & CLOSE != 0 }
+        return Under { place: code >> 4, leans: (code >> 2) & 3, unseen: code & UNSEEN != 0, close: code & CLOSE != 0 }
     }
 
     /// The state of 26.4.1 the client has under the models of `state`, if that isn't the usual stand-in.
@@ -206,7 +209,7 @@ impl Coats {
             if runs.any(|r| under >= r.first and under < r.first + r.count) { continue }
             for (p, codes) in self.codes.enumerate() {
                 for (at, code) in codes.enumerate() {
-                    if code >> 2 != i32.wrap(i) + 1 or code & UNSEEN == 0 { continue }
+                    if code >> 4 != i32.wrap(i) + 1 or code & UNSEEN == 0 { continue }
                     out.codes[p][at] = 0
                     out.patterns[p][at].clear()
                 }
@@ -224,7 +227,7 @@ impl Coats {
         for codes in self.codes {
             var seen: List<i32> = []
             for code in codes {
-                let place = code >> 2
+                let place = code >> 4
                 if place > 0 and not seen.contains(place) { seen.push(place) }
             }
             places.push(seen)

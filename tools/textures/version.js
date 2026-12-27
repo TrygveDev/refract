@@ -5,7 +5,7 @@ import { DRAWN, hasShape, reshaped, withShapes } from './code.js'
 import { COATS, DISPLAYS, NUMBERED, coated, dressCoats } from './coats.js'
 import { dataFile, itemId, items, stateOf } from './data.js'
 import { FACTS } from './facts/all.mjs'
-import { factsOf } from './facts.js'
+import { factsOf, leans } from './facts.js'
 import { Files, GHOSTS, SINCE, text } from './files.js'
 import { dressItems, dressWorn, restsFor } from './items.js'
 import { fetchJar } from './jar.js'
@@ -117,10 +117,12 @@ export async function make (entry, world, minecraftData) {
   }
   // It is dark in a whole block, and a model of ours is one piece in the middle of it.
   const moved = id => { const { is } = chosen.states[below(protocol)[id]]; return is.moved || (is.solid && shaped && hasShape(stateOf(id)[0])) }
+  // What a display shows can be off its place as the game's own is. An older game has little under what stands so that a display would hide.
+  const along = (id, look) => { const { is } = chosen.states[below(protocol)[id]]; return !stands && leans(is) === leans(look.is) ? leans(is) : 0 }
   if (flat && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: drawnHere(one.block) }))
   if (shaped && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: reshaped(one.block, newest) }))
   const lies = chosen ? beneath({ client, chosen, protocol, down: below(protocol) }) : undefined
-  const { coats, not } = protocol >= COATS && chosen ? coated({ newest, client, left: chosen.left.filter(one => one.why !== 'same'), under: drawn, code, moved, whole: stands, beneath: lies }) : { coats: [], not: [] }
+  const { coats, not } = protocol >= COATS && chosen ? coated({ newest, client, left: chosen.left.filter(one => one.why !== 'same'), under: drawn, code, moved, along, whole: stands, beneath: lies }) : { coats: [], not: [] }
   const empty = emptied(coats)
   if (empty.length) {
     chosen.pairs = pairsOf(chosen, below(protocol), up, empty)

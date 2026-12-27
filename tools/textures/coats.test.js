@@ -83,6 +83,19 @@ test('no stand-in that the game draws off its place has a block over it', () => 
   assert.deepEqual(over({ a: POST, b: SLAB }, { old: POST, other: SLAB }, { moved: id => id === 0 }), [0])
 })
 
+test('a coat goes along with a stand-in that the game draws as far off its place as the block', () => {
+  const laid = along => {
+    const [newest, client] = [jarOf({ spike: POST, base: SLAB }), jarOf({ old: POST, other: SLAB })]
+    const looks = ['spike', 'base'].map((name, i) => ({ parts: parts(name), shape: shaped(), states: [i], is: { collision: [] } }))
+    const { coats, not } = coated({ newest, client, left: [{ block: { name: 'new_spike', looks, facts: {} } }], under: id => parts(['old', 'other'][id]), moved: () => true, along })
+    if (not.length) return not[0].why
+    return dressCoats(new Files(newest, client, 767), coats).patterns.flatMap(states => states.map(([code]) => code))
+  }
+  assert.equal(laid(() => 0), 'shows')
+  assert.deepEqual(laid(() => 1), [4, 4])
+  assert.deepEqual(laid(id => id + 1), [4, 8])
+})
+
 test('a stand-in that would show may have another state in its place, but not under a sign', () => {
   const lies = { as: 7, carrier: {} }
   const asked = []
