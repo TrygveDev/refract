@@ -33,7 +33,7 @@
     {"stand":[22.5,0,1.2],"look":[22.5,1.5,4]}, {"wait":1200}, {"shot":"before a wall"},
     {"right":80}, {"wait":600}, {"shot":"a stone on a wall"},
     {"expect":"block 22 -59 3 stone"},
-    {"look":[22.5,1.5,3],"stand":[22.5,0,0.5]}, {"wait":600}, {"right":80}, {"wait":600}, {"shot":"a stone on that stone"},
+    {"stand":[22.5,0,0.5],"look":[22.5,1.5,3]}, {"wait":600}, {"right":80}, {"wait":600}, {"shot":"a stone on that stone"},
     {"expect":"block 22 -59 2 stone"},
     {"stand":[20.5,0,1.2],"look":[20.5,0,3.5]}, {"wait":1200}, {"right":80}, {"wait":600}, {"shot":"a stone on the grass at the foot of the wall"},
     {"expect":"block 20 -60 3 stone"},
