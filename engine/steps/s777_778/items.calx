@@ -421,13 +421,14 @@ impl Items {
         try self.template_at(mut r, mut w, 0, named)
     }
 
-    fn template_at(self, r: mut Reader, w: mut Writer, depth: i32, named: bool = true) ! Error {
+    fn template_at(self, r: mut Reader, w: mut Writer, depth: i32, named: bool = true, in_box: bool = false) ! Error {
         if depth > MAX_DEPTH {
             fail "item stacks nested more than {MAX_DEPTH} deep"
         }
         let item = try r.varint()
         let count = try r.varint()
         var patch = try self.patch(mut r, depth)
+        patch.in_box = in_box
         w.varint(try self.stand_in(item, mut patch, depth, named))
         if named { try tell(mut patch, self.maps) }
         w.varint(count)
@@ -435,9 +436,9 @@ impl Items {
     }
 
     // An optional template: a bool, then the template if true.
-    fn optional_template(self, r: mut Reader, w: mut Writer, depth: i32) ! Error {
+    fn optional_template(self, r: mut Reader, w: mut Writer, depth: i32, in_box: bool = false) ! Error {
         if try present(mut r, mut w) {
-            try self.template_at(mut r, mut w, depth + 1)
+            try self.template_at(mut r, mut w, depth + 1, in_box: in_box)
         }
     }
 
@@ -1069,7 +1070,7 @@ impl Items {
             CONTAINER => {
                 let n = try list(mut r, mut w)
                 for _ in 0usize..n {
-                    try self.optional_template(mut r, mut w, depth)
+                    try self.optional_template(mut r, mut w, depth, in_box: true)
                 }
             },
             // block_state

@@ -114,3 +114,24 @@ fn a_page_keeps_its_colours_and_what_a_link_says() ! Error {
         assert(got.contains(hex("The last one")) and got.contains(hex("\"value\":\{")) == old and got.contains(hex("Plain")), "{client}: {got}")
     }
 }
+
+const SHULKER_BOX: i32 = 678
+const TEST_BLOCK: i32 = 1022
+const CONTAINER: i32 = 78
+
+// A test block is epic and newer than 1.20.6, which writes the name of what lies in a box in one color, but of what is in a slot in the color of its rarity.
+@test
+fn what_is_listed_on_a_box_has_no_color_of_its_own() ! Error {
+    var bare = Writer.new()
+    for n in [TEST_BLOCK, 0, 0] { bare.varint(n) }
+    let one = try slot_with(766, bare)
+    assert(one.contains(hex("Test Block")) and one.contains(hex("light_purple")), "{one}")
+    for client in [340, 404, 498, 754, 765, 766] {
+        var box = Writer.new()
+        for n in [SHULKER_BOX, 1, 0, CONTAINER, 1] { box.varint(n) }
+        box.bool(true)
+        for n in [TEST_BLOCK, 1, 0, 0] { box.varint(n) }
+        let got = try slot_with(client, box)
+        assert(got.contains(hex("Test Block")) and not got.contains(hex("light_purple")) and not got.contains(hex("§d")), "{client}: {got}")
+    }
+}
