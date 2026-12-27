@@ -6,7 +6,7 @@ import std.nbt.{Tag}
 import steps.s777_778.items.{Items}
 import steps.s777_778.maps.{Maps}
 import steps.s777_778.unseen.{ENCHANTMENTS, STORED_ENCHANTMENTS, compound, said}
-import types.patch.{GLINT, LORE, TOOLTIP_DISPLAY}
+import types.patch.{ATTRIBUTE_MODIFIERS, GLINT, LORE, TOOLTIP_DISPLAY}
 import wire.{Reader, Writer}
 
 // Mending, Density, a data pack's Lumberjack and its Silence, which has one level.
@@ -21,9 +21,11 @@ fn server_for(client: i32) -> Items {
 }
 
 // One stone sword with `components`, each a number and its body.
-fn sword(components: List<(i32, Writer)>) -> List<u8> {
+fn sword(components: List<(i32, Writer)>) -> List<u8> { return one_of(888, components) }
+
+fn one_of(item: i32, components: List<(i32, Writer)>) -> List<u8> {
     var w = Writer.new()
-    for n in [1, 888, i32.wrap(components.len()), 0] { w.varint(n) }
+    for n in [1, item, i32.wrap(components.len()), 0] { w.varint(n) }
     for (c, body) in components {
         w.varint(c)
         w.append(body)
@@ -117,5 +119,40 @@ fn what_the_server_hides_stays_hidden() ! Error {
         for kind in kinds { display.varint(kind) }
         let (lines, glint, _) = try shown(items, sword([(ENCHANTMENTS, enchanted([(1, 1)])), (TOOLTIP_DISPLAY, display)]))
         assert(lines.len() == want and glint, "{hide} {kinds}: {lines}")
+    }
+}
+
+@test
+fn the_numbers_of_a_weapon_come_and_go() ! Error {
+    let axe = 1056
+    for client in [340, 766] {
+        var down = server_for(client)
+        down.client = client
+        down.unseen.learn(String("minecraft:sharpness"), none, client)
+        var up = Items.new(Maps.between(777, 778)!)
+        up.client = client
+        var hidden = Writer.new()
+        for n in [1, 0, 1, ATTRIBUTE_MODIFIERS] { hidden.varint(n) }
+        // One modifier of the server's: 12 more damage in the main hand.
+        var strong = Writer.new()
+        for n in [1, 3] { strong.varint(n) }
+        strong.string("refract:strong", 32767)
+        strong.f64(12.0)
+        for n in [0, 1, 0] { strong.varint(n) }
+        // Sharpness is the fifth enchantment here.
+        let cases: List<(List<(i32, Writer)>, usize)> = [([], 4), ([(ENCHANTMENTS, enchanted([(4, 5)]))], 4), ([(TOOLTIP_DISPLAY, hidden)], 0), ([(ATTRIBUTE_MODIFIERS, strong)], 0)]
+        for (parts, want) in cases {
+            for lines in [0usize, 1usize] {
+                var all = parts.copy()
+                if lines > 0usize { all.push((LORE, lore([said("Mine")]))) }
+                let stack = one_of(axe, all)
+                let (told, _, sent) = try shown(down, stack)
+                assert(told.len() == lines + want, "{client}: {told}")
+                var r = Reader.new(sent)
+                var w = Writer.new()
+                try up.slot(mut r, mut w)
+                assert(w.into_bytes() == stack, "{client}: {told}")
+            }
+        }
     }
 }
