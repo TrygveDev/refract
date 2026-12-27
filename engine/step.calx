@@ -35,6 +35,7 @@ module step
 
 import alike.{Place, put}
 import gen.packets.{packet_names}
+import in_the_way.{Aim}
 import mappings.lookup.{Registry}
 import session.{Call, Codec, Effect, Factory, Instance, Io, Nothing, Seen, Substitution, nothing}
 import settings.{Settings}
@@ -298,6 +299,11 @@ impl<S> Ctx<S> {
     /// pack has on them (`textures.looks.turns`).
     pub fn ask_around(mut self, at: Position) {
         self.effects.push(Effect.AskAround(at))
+    }
+
+    /// Asks the host what the player aimed at with a click their own game made nothing of, as a stand of ours was in the way (`in_the_way`). The server gets that click then.
+    pub fn ask_aim(mut self, aim: Aim) {
+        self.effects.push(Effect.AskAim(aim.copy()))
     }
 
     /// Asks the host which files the server's own resource pack at `url` has. What that means for
