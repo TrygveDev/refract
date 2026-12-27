@@ -46,7 +46,8 @@ if neither its width nor its height is more than 35 % off, so that aiming and hi
 ## With the pack
 
 A player who has said yes to [the resource pack](../plugin/README.md#newer-textures) sees some mobs their game lacks as they really look, in place of the stand-in. That one is still there, though nobody sees it, so
-its size below goes on deciding what a click or a blow hits. [MOB_LOOKS](dev/MOB_LOOKS.md) says how it works.
+its size below goes on deciding what a click or a blow hits. [MOB_LOOKS](dev/MOB_LOOKS.md) says how it works. An ice ball
+needs none of that: it goes as a snowball, and that has the look of the item it carries.
 
 | Entity | Shown as itself on |
 |---|---|
@@ -71,6 +72,7 @@ its size below goes on deciding what a click or a blow hits. [MOB_LOOKS](dev/MOB
 | Happy Ghast | 1.19.4 to 1.21.5 |
 | Hoglin | 1.9 to 1.15.2 |
 | Husk | 1.9 to 1.9.4 |
+| Ice Ball | 1.14 to 26.3 |
 | Illusioner | 1.9 to 1.11.2 |
 | Llama | 1.9 to 1.10.2 |
 | Nautilus | 1.9 to 1.21.10 |
@@ -343,7 +345,7 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Llama | colour (1.8 to 1.10.2) |
 | Mangrove Boat | shaking over bubbles (1.8 to 1.12.2) |
 | Mangrove Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
-| Mannequin | line below its name (1.8 to 1.21.8) |
+| Mannequin | line below its name (1.8 to 1.19.3) |
 | Nautilus | baby (1.8 to 1.21.1); sitting and tame, armour, saddle (1.8 to 1.21.10) |
 | Oak Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
 | Ominous Item Spawner | growing (1.8 to 1.19.3); growing and turning (1.19.4 to 1.20.4) |

@@ -72,6 +72,7 @@ pub fn go(ctx: mut Ctx<Store>) {
     ctx.moves_world()
     // What isn't there yet would hang at the wrong height until it is.
     for k in ctx.store.window.shown() { unload(mut ctx, k) }
+    ctx.store.anew.goes(ctx.store.window.chunks)
     if by < 0.0 { ctx.fetch_aside(last_first: true) }
     let wheel = ctx.store.window.wheel
     if let t = waits {
@@ -374,9 +375,12 @@ impl Handler<Store> for Chunk {
         let k = key(try ctx.r.i32(), try ctx.r.i32())
         ctx.r.seek(start)
         var w = Writer.room(ctx.r.left())
-        try world.chunk(ctx.store, ctx.store.window.wanted ?? ctx.store.first, mut ctx.r, mut w)
+        // What is set aside is for a client that no longer has the chunk.
+        let had = if ctx.store.window.wanted == none { ctx.store.anew.had(k) } else { none }
+        let blocks = try world.chunk(ctx.store, ctx.store.window.wanted ?? ctx.store.first, had, mut ctx.r, mut w)
         if ctx.store.window.wanted == none {
             ctx.to_client("map_chunk", w)
+            ctx.store.anew.sent(k, blocks)
             if ctx.store.window.moves { ctx.store.window.chunks.insert(k, false) }
             return
         }
@@ -412,8 +416,9 @@ pub struct Unload {}
 impl Handler<Store> for Unload {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.pass()
-        if not ctx.store.window.moves { return }
         let (x, z) = (try ctx.r.i32(), try ctx.r.i32())
+        ctx.store.anew.lost(key(x, z))
+        if not ctx.store.window.moves { return }
         ctx.store.window.lost(key(x, z))
         if ctx.store.window.wanted == none { return }
         var w = Writer.new()
