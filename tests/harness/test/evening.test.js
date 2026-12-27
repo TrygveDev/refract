@@ -186,7 +186,8 @@ test('who comes down from the sky glides until they are home, however long the c
         return ['Teleported Eve0']
       }
       asked = client.sent.length
-      await new Promise(resolve => setTimeout(resolve, 400))
+      // It answers once the game has moved four times more. On a busy computer that takes a while.
+      for (const end = Date.now() + 10000; client.sent.length < asked + 4 && Date.now() < end;) await new Promise(resolve => setTimeout(resolve, 10))
       return [`Eve0 has the following entity data: ${client.at.y}d`]
     }
   })
