@@ -57,23 +57,73 @@ pub fn anything() -> StandIn {
     return StandIn { parser: "minecraft:score_holder", property: some(0), asks: false }
 }
 
+/// A node on its way, without the word on suggestions that ends it.
+struct Node {
+    flags: u8
+    children: List<i32>
+    body: List<u8>
+    suggestion: String?
+    /// Whether it asks the server only because the client lacks its parser.
+    stands_in: bool
+}
+
 /// Copies a command tree, with what `stand_in` gives in place of the parsers it names.
+///
+/// A client forgets the question it has asked when it asks another, and then shows nothing. The server
+/// answers for all the arguments that may come in a place, so a stand-in asks only when nothing beside it does.
 pub fn tree(stand_in: fn(String) -> StandIn?, r: mut Reader, w: mut Writer) ! Error {
     let n = try r.count(MAX_NODES)
-    w.varint(i32.wrap(n))
+    var nodes = List<Node>()
     for _ in 0usize..n {
-        try node(stand_in, mut r, mut w)
+        nodes.push(try node(stand_in, mut r))
+    }
+    for at in 0usize..n {
+        if nodes[at].children.len() > 1usize {
+            let children = nodes[at].children.copy()
+            one_asks(children, mut nodes)
+        }
+    }
+    w.varint(i32.wrap(n))
+    for one in nodes {
+        w.u8(one.flags)
+        w.raw(one.body)
+        if let from = one.suggestion {
+            w.string(from.copy(), MAX_STRING)
+        }
     }
     w.varint(try r.varint())
 }
 
-fn node(stand_in: fn(String) -> StandIn?, r: mut Reader, w: mut Writer) ! Error {
+// Of `children`, which come in the same place, leaves one that asks the server: one that did before, if there is one.
+fn one_asks(children: List<i32>, nodes: mut List<Node>) {
+    var asked = children.any(|c| c >= 0 and usize.wrap(c) < nodes.len() and asks_itself(nodes[usize.wrap(c)]))
+    for child in children {
+        let at = usize.wrap(child)
+        if child < 0 or at >= nodes.len() or not nodes[at].stands_in { continue }
+        if asked {
+            nodes[at].flags = nodes[at].flags & ~SUGGESTS
+            nodes[at].suggestion = none
+            nodes[at].stands_in = false
+        }
+        asked = true
+    }
+}
+
+fn asks_itself(one: Node) -> bool {
+    let from = one.suggestion else return false
+    return from == ASK_SERVER and not one.stands_in
+}
+
+fn node(stand_in: fn(String) -> StandIn?, r: mut Reader) -> Node ! Error {
     var flags = try r.u8()
     var body = Writer.new()
-    let children = try r.count(MAX_CHILDREN)
-    body.varint(i32.wrap(children))
-    for _ in 0usize..children {
-        body.varint(try r.varint())
+    let n = try r.count(MAX_CHILDREN)
+    body.varint(i32.wrap(n))
+    var children = List<i32>()
+    for _ in 0usize..n {
+        let child = try r.varint()
+        body.varint(child)
+        children.push(child)
     }
     if (flags & REDIRECTS) != 0 {
         body.varint(try r.varint())
@@ -82,8 +132,11 @@ fn node(stand_in: fn(String) -> StandIn?, r: mut Reader, w: mut Writer) ! Error 
     if kind == 1 or kind == 2 {
         body.string(try r.string(MAX_STRING), MAX_STRING)
     }
+    var suggestion: String? = none
+    var stands_in = false
     if kind == 2 {
         let parser = try r.string(MAX_STRING)
+        var asks = false
         if let shown = stand_in(parser) {
             var unused = Writer.new()
             try properties(parser, mut r, mut unused)
@@ -91,22 +144,20 @@ fn node(stand_in: fn(String) -> StandIn?, r: mut Reader, w: mut Writer) ! Error 
             if let byte = shown.property {
                 body.u8(byte)
             }
-            if (flags & SUGGESTS) == 0 and shown.asks {
-                flags = flags | SUGGESTS
-                body.string(String(ASK_SERVER), MAX_STRING)
-            } else if (flags & SUGGESTS) != 0 {
-                body.string(try r.string(MAX_STRING), MAX_STRING)
-            }
+            asks = shown.asks
         } else {
             body.string(parser.copy(), MAX_STRING)
             try properties(parser, mut r, mut body)
-            if (flags & SUGGESTS) != 0 {
-                body.string(try r.string(MAX_STRING), MAX_STRING)
-            }
+        }
+        if (flags & SUGGESTS) != 0 {
+            suggestion = some(try r.string(MAX_STRING))
+        } else if asks {
+            flags = flags | SUGGESTS
+            suggestion = some(String(ASK_SERVER))
+            stands_in = true
         }
     }
-    w.u8(flags)
-    w.raw(body.into_bytes())
+    return Node { flags: flags, children: children, body: body.into_bytes(), suggestion: suggestion, stands_in: stands_in }
 }
 
 // Copies the properties of parser `name`: number bounds, a string's kind, an entity's or a score
@@ -193,6 +244,20 @@ fn a_stand_in_has_its_own_property() ! Error {
     let ask = hex_text(String(ASK_SERVER))
     assert((try hex_tree(sample, hex_argument("02", hex_text(String("minecraft:angle"))))) == hex_argument("02", "{hex_text(String("minecraft:score_holder"))} 00"))
     assert((try hex_tree(sample, hex_argument("02", hex_text(String("minecraft:nbt_tag"))))) == hex_argument("12", "{hex_text(String("brigadier:string"))} 02 {ask}"))
+}
+
+@test
+fn of_two_in_one_place_only_one_asks() ! Error {
+    let ask = hex_text(String(ASK_SERVER))
+    let key = hex_text(String("minecraft:resource_location"))
+    let angle = hex_text(String("minecraft:nbt_tag"))
+    let line = "{hex_text(String("brigadier:string"))} 02"
+    // The root with two arguments: one the client lacks, and one that asks already, as `time` and `timemarker` are in `/time set`.
+    let both = "03 00 02 01 02 02 00 0161 {angle} 12 00 0162 {key} {ask} 00"
+    assert((try hex_tree(sample, both)) == "03 00 02 01 02 02 00 0161 {line} 12 00 0162 {key} {ask} 00".replace(" ", ""))
+    // Two the client lacks: the first asks.
+    let lacks = "03 00 02 01 02 02 00 0161 {angle} 02 00 0162 {angle} 00"
+    assert((try hex_tree(sample, lacks)) == "03 00 02 01 02 12 00 0161 {line} {ask} 02 00 0162 {line} 00".replace(" ", ""))
 }
 
 @test
