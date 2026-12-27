@@ -131,12 +131,23 @@ impl Coats {
         return i32.wrap(self.patterns[self.blocks[block].pattern][at].len())
     }
 
-    /// What lies under the models of `state`.
+    /// What lies under the models of `state`. For a chest that is its stand-in (`raised`).
     pub fn under(self, state: i32) -> Under {
         let (block, at) = self.find(state) else return Under {}
-        let code = self.codes[self.blocks[block].pattern][at]
+        let pattern = self.blocks[block].pattern
+        if self.has_lid(pattern, at) { return Under {} }
+        let code = self.codes[pattern][at]
         return Under { place: code >> 2, unseen: code & UNSEEN != 0, close: code & CLOSE != 0 }
     }
+
+    /// What lies under a chest while its lid is up, as `Under.place`: something drawn as nothing, or the lid of the client's own chest would show. 0 if there is nothing for it, and for all else.
+    pub fn raised(self, state: i32) -> i32 {
+        let (block, at) = self.find(state) else return 0
+        let pattern = self.blocks[block].pattern
+        return if self.has_lid(pattern, at) { self.codes[pattern][at] >> 2 } else { 0 }
+    }
+
+    fn has_lid(self, pattern: usize, at: usize) -> bool { return self.patterns[pattern][at].any(|n| n & 7 == LID) }
 
     /// The state of 26.4.1 the client has under the models of `state`, if that isn't the usual stand-in.
     pub fn lies(self, state: i32) -> i32? {
@@ -212,7 +223,8 @@ impl Coats {
                 for (at, code) in codes.enumerate() {
                     if code >> 2 != i32.wrap(i) + 1 or code & UNSEEN == 0 { continue }
                     out.codes[p][at] = 0
-                    out.patterns[p][at].clear()
+                    // A chest is as before, and its lid stays shut.
+                    if not self.has_lid(p, at) { out.patterns[p][at].clear() }
                 }
             }
         }
@@ -225,10 +237,11 @@ impl Coats {
         var out: List<(i32, i32)> = []
         if self.unders.is_empty() { return out }
         var places: List<List<i32>> = []
-        for codes in self.codes {
+        for (p, codes) in self.codes.enumerate() {
             var seen: List<i32> = []
-            for code in codes {
-                let place = code >> 2
+            for (at, code) in codes.enumerate() {
+                // What lies under a chest is there for a moment.
+                let place = if self.has_lid(p, at) { 0 } else { code >> 2 }
                 if place > 0 and not seen.contains(place) { seen.push(place) }
             }
             places.push(seen)

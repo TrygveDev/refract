@@ -149,6 +149,23 @@ test('a chest has its lid as a model of its own where a display can turn it, wit
   assert.deepEqual(made(761), [[0], [[[1, 0, 1], [15, 10, 15]], [[1, 9, 1], [15, 14, 15]]], undefined])
 })
 
+test('what lies under the lid of a chest is asked for where a display can turn it, and for nothing else that is hidden', () => {
+  const model = 'refract:code/chest_single_copper'
+  const newest = jarOf({ chest: SLAB })
+  newest.files.set(`models/${model}.json`, { ...newest.json('models/block/chest.json'), hinge: [8, 9, 1] })
+  const lies = (parts, whole) => {
+    const asked = []
+    const look = { parts, shape: shaped(), states: [0] }
+    const { coats: [{ unders, bare }] } = coated({
+      newest, client: jarOf({}), left: [{ block: { name: 'copper_chest', looks: [look] } }], under: () => null, code: () => [{ model }], whole, beneath: (...given) => { asked.push(given[3]); return { as: 7 } }
+    })
+    return [asked, unders.get(look)?.as, bare.length]
+  }
+  assert.deepEqual(lies([{ model }], false), [[true], 7, 0])
+  assert.deepEqual(lies([{ model }], true), [[], undefined, 0])
+  assert.deepEqual(lies(parts('chest'), false), [[], undefined, 0])
+})
+
 test('up to 1.12.2 a potted plant lies over the empty pot, which a pot is until the game is told what is in it', () => {
   const client = jarOf({ flower_pot: POST })
   client.files.set('blockstates/flower_pot.json', { variants: { 'contents=empty': { model: 'flower_pot' }, 'contents=rose': { model: 'flower_pot_rose' } } })

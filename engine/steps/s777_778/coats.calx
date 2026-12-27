@@ -423,10 +423,12 @@ fn translation(w: mut Writer, model: Model, way: (i32, i32, i32, i32)) {
     w.f32(f32.nearest(by.2 - f64(z) - f64(front.1) * HINGE.0))
 }
 
-/// Turns the lid of the chest at `at` if the client is shown one, now that somebody looks into it or nobody does any longer. Whether it is shown one.
-pub fn lift(ctx: mut Ctx<Store>, at: Position, open: bool) -> bool {
-    let (has, said) = ctx.store.coats.lifts(at, open)
-    let how = said else return has
+/// Turns the lid of the chest at `at` if the client is shown one, now that somebody looks into it or nobody does any longer.
+pub fn lift(ctx: mut Ctx<Store>, at: Position, open: bool) ! Error {
+    let now = ctx.now()
+    let (under, turns) = ctx.store.coats.lifts(at, open, now)
+    if let said = under { try change(mut ctx, [said]) }
+    let how = turns else return
     let front = FRONT[usize.wrap(how.lid)]
     var w = Writer.new()
     w.varint(how.id)
@@ -441,7 +443,14 @@ pub fn lift(ctx: mut Ctx<Store>, at: Position, open: bool) -> bool {
     for n in [-f64(front.1) * how.up.0, 0.0, f64(front.0) * how.up.0, how.up.1] { w.f32(f32.nearest(n)) }
     w.u8(END)
     ctx.to_client_alike(LIFTED + (how.wait << 8), "entity_metadata", w, [alike.number(0usize), alike.turn(ID + 8), alike.NONE])
-    return true
+}
+
+/// Gives the client its own chests back whose lids are down again.
+pub fn shut(ctx: mut Ctx<Store>) ! Error {
+    if not ctx.store.coats.is_shutting() { return }
+    let now = ctx.now()
+    let said = ctx.store.coats.shut(now)
+    try change(mut ctx, said)
 }
 
 // One of the client's item `stack`, number `item` of those that carry coats, which looks like model `number`.

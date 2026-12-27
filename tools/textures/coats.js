@@ -229,7 +229,7 @@ const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
  * hardly a state to lend, so that most whole blocks are left, and later those that shine, for which there never is one. `moved` says whether the client draws a state off its place, by where in the
  * world it is, as flowers and grass are. A coat stands still, and such a stand-in would stick out beside it.
  *
- * `beneath` (under.js) finds what the client gets in place of a stand-in that would show, and `unders` has what it found for each look. Not for a sign: what is written on
+ * `beneath` (under.js) finds what the client gets in place of a stand-in that would show, and `unders` has what it found for each look. For a chest that is only while its lid is up. Not for a sign: what is written on
  * it is drawn by the block.
  */
 export function coated ({ newest, client, left, under: now, code = () => null, moved = () => false, whole = false, beneath = () => null }) {
@@ -252,7 +252,11 @@ export function coated ({ newest, client, left, under: now, code = () => null, m
       const below = [...new Set(look.states.map(id => JSON.stringify([now(id), code(id)])))].map(s => drawn(JSON.parse(s)))
       if (!coat) { why = 'code'; continue }
       const byCode = below.some(b => !b?.form.spots.length)
-      if (!byCode && !look.states.some(moved) && below.every(b => covers(coat.form, b.form, mayShow(block)))) continue
+      if (!byCode && !look.states.some(moved) && below.every(b => covers(coat.form, b.form, mayShow(block)))) {
+        const one = !whole && look.parts.some(p => hingeOf(newest, first(p))) ? beneath(block, look, coat, true) : null
+        if (one) unders.set(look, one)
+        continue
+      }
       const one = coat.form.spots.length && !/_sign$/.test(block.name) ? beneath(block, look, coat) : null
       if (one) unders.set(look, one)
       else if (byCode) why = 'code'
@@ -322,6 +326,9 @@ function picked (files, { model, paint: color }, picture) {
   return picture
 }
 
+// Where the lid of a chest that code.js made is joined, or nothing for all else.
+const hingeOf = (newest, part) => ours(part) ? newest.json(`models/${part.model}.json`).hinge : undefined
+
 function dress (files, part) {
   const out = []
   const { newest } = files
@@ -332,7 +339,7 @@ function dress (files, part) {
     const grown = elements.map(e => ({ ...e, from: e.from.map(n => round(n - by)), to: e.to.map(n => round(n + by)) }))
     const name = part.model.replace('refract:', 'coat/')
     for (const t of Object.values(textures)) files.onSheet(t)
-    const hinge = files.protocol >= DISPLAYS && newest.json(`models/${part.model}.json`).hinge
+    const hinge = files.protocol >= DISPLAYS && hingeOf(newest, part)
     files.put(`assets/refract/models/${name}.json`, text({ textures, elements: hinge ? grown.slice(0, 1) : grown, ...onHead(files, 0, spun?.by) }))
     if (!hinge) return [[`refract:${name}`, 0]]
     // A display turns what it shows about its middle, so that is where the hinge is.
