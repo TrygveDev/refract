@@ -376,11 +376,11 @@ impl Handler<Store> for Chunk {
         ctx.r.seek(start)
         var w = Writer.room(ctx.r.left())
         // What is set aside is for a client that no longer has the chunk.
-        let had = if ctx.store.window.wanted == none { ctx.store.anew.had(k) } else { none }
-        let blocks = try world.chunk(ctx.store, ctx.store.window.wanted ?? ctx.store.first, had, mut ctx.r, mut w)
+        let was = if ctx.store.window.wanted == none { some(k) } else { none }
+        let (blocks, biomes) = try world.chunk(ctx.store, ctx.store.window.wanted ?? ctx.store.first, was, mut ctx.r, mut w)
         if ctx.store.window.wanted == none {
             ctx.to_client("map_chunk", w)
-            ctx.store.anew.sent(k, blocks)
+            ctx.store.anew.sent(k, blocks, biomes)
             if ctx.store.window.moves { ctx.store.window.chunks.insert(k, false) }
             return
         }

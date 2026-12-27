@@ -1,0 +1,43 @@
+/// `declare_commands` (vanilla `commands`) for 1.16.5, which sees a tall world 64 blocks higher than it is (`world.lift`).
+///
+/// A client suggests the block it looks at for a place in a command, in the heights it sees
+/// (`ClientSuggestionProvider.getRelevantCoordinates`, 1.16.5 jar), and the server reads what is typed in its own.
+/// Nothing in the tree moves a number, so the client asks the server instead, which suggests `~ ~ ~`.
+module steps.s754_755.commands
+
+import step.{Ctx, Handler}
+import steps.s754_755.store.{Store}
+import types.commands.{StandIn, hex_argument, hex_text, hex_tree, other, tree}
+
+pub struct Commands {}
+
+impl Handler<Store> for Commands {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        // The tree is sent once, and the player may go to a world that is moved afterwards.
+        if ctx.flag("true_heights") and not ctx.flag("whole_height") {
+            ctx.r.copy_rest_to(mut ctx.w)
+            return
+        }
+        try tree(parser, mut ctx.r, mut ctx.w)
+    }
+}
+
+// The two that read a height. A `column_pos` and a `vec2` have none.
+fn parser(name: String) -> StandIn? {
+    if name == "minecraft:block_pos" { return some(other("minecraft:block_pos")) }
+    if name == "minecraft:vec3" { return some(other("minecraft:vec3")) }
+    return none
+}
+
+@test
+fn the_server_is_asked_for_a_place_with_a_height() ! Error {
+    let ask = hex_text(String("minecraft:ask_server"))
+    for name in ["minecraft:block_pos", "minecraft:vec3"] {
+        let place = hex_text(String(name))
+        assert((try hex_tree(parser, hex_argument("02", place.copy()))) == hex_argument("12", "{place} {ask}"))
+    }
+    for name in ["minecraft:column_pos", "minecraft:vec2"] {
+        let place = hex_argument("02", hex_text(String(name)))
+        assert((try hex_tree(parser, place.copy())) == place)
+    }
+}
