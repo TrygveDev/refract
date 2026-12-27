@@ -28,6 +28,7 @@ const STONE: i32 = 1
 const LANTERN: i32 = 25026
 const CLUSTER: i32 = 27611
 const CANDLE: i32 = 27285
+const TURTLE_EGG: i32 = 19276
 /// How many ticks the server needs for the second by hand.
 const CLUSTER_TICKS: i64 = 45
 
@@ -1113,6 +1114,21 @@ fn the_servers_effects_come_back_after_a_dig_without_speed() ! Error {
         assert(p.halted(), "{client}")
         try p.gone(9)
         assert(p.haste == -1 and p.conduit == -1 and p.fatigue == 0, "{client}: {p.haste} {p.conduit}")
+    }
+}
+
+@test
+fn what_is_put_down_after_one_click_is_not_dug_yet() ! Error {
+    for client in protocols() {
+        if client >= 755 { continue }
+        var p = try Player.join(client)
+        // The client breaks a candle at one click, says so once and nothing more.
+        try p.dig(0)
+        try p.answer(CANDLE, "minecraft:air")
+        try p.gone(AT.x)
+        try p.there(AT.x, TURTLE_EGG)
+        try p.there(AT.x, HEART)
+        assert(p.haste == -1 and p.fatigue == -1, "{client}: {p.haste} {p.fatigue}")
     }
 }
 
