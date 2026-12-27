@@ -25,6 +25,7 @@ export const MAKERS = [
   { by: 'tools/blocks/lights.mjs', makes: /^engine\/gen\/lights\.calx$/ },
   { by: 'tools/blocks/shelved.mjs', makes: /^engine\/gen\/shelved\.calx$/ },
   { by: 'tools/blocks/solid.mjs', makes: /^engine\/gen\/solid\.calx$/ },
+  { by: 'tools/blocks/aims.mjs', makes: /^engine\/gen\/aims\.calx$/ },
   { by: 'tools/blocks/met.mjs', makes: /^tools\/blocks\/met\.json$/ },
   { by: 'tools/textures/loudness.js', measured: true, makes: /^engine\/gen\/loudness\.calx$/ },
   { by: 'tests/harness/bin/entities.js', measured: true, makes: /^docs\/ENTITIES\.md$/ },

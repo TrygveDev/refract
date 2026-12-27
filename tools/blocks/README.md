@@ -16,6 +16,7 @@ node tools/blocks/lights.mjs                      # engine/gen/lights.calx, from
 node tools/blocks/names.mjs                       # engine/gen/blocks.calx, from data/registries and the mappings: what 26.4 calls each block, and older games did
 node tools/blocks/picks.mjs                       # engine/gen/picks.calx, from shapes.bin and the names of 26.4
 node tools/blocks/numbers.mjs                     # engine/gen/numbers.calx, from data/supplement: what newer weapons and armor say of themselves
+node tools/blocks/aims.mjs                        # engine/gen/aims.calx, from the same: what a player of 1.8 points at in each block
 node tools/blocks/solid.mjs                       # engine/gen/solid.calx, from the same: what nobody can see past
 node tools/blocks/breaks.mjs <folder>             # engine/gen/breaks.calx, or with --check whether it is up to date
 node tools/blocks/shelved.mjs                     # engine/gen/shelved.calx, or with --check whether it is up to date

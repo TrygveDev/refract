@@ -207,6 +207,13 @@ fn used(d: mut Doings, hands: Hands, r: mut Reader) ! Error {
     d.uses.push(Use { at, beside, item, sneaking: d.sneaking, sequence })
 }
 
+/// The server gets `click`, a use on a block that the client's own game made nothing of (`in_the_way`).
+pub fn put_for(d: mut Doings, hands: Hands, click: Sent) {
+    var r = Reader.new(click.body.copy())
+    if let err(_) = used(mut d, hands, mut r) { return }
+    if d.uses.len() > 0 { d.uses[d.uses.len() - 1].idle = true }
+}
+
 impl OwnHands {
     /// Looks at packet `id` on its way to the server, which `r` is at the start of.
     pub fn follow(self, d: mut Doings, hands: Hands, id: i32, r: mut Reader) ! Error {
