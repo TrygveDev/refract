@@ -89,6 +89,8 @@ pub enum Effect {
     Sheets(List<u8>)
     /// Whether the player sees armor stands that are invisible (`Ctx.haunts`).
     Haunts(bool)
+    /// The host has come back for the last time it was asked to (`Ctx.woke`).
+    Woke
     /// Have the host send the client its chunks and items once more (`Ctx.resend`).
     Resend
     /// Tell the host that the server wants chat signed and this client can't (`Ctx.chat_refused`).

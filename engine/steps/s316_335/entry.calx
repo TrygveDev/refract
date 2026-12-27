@@ -25,7 +25,8 @@ pub fn common(lo: i32, hi: i32) -> Table<Store> {
         t.rewrite<Metadata>(down, play, cb, "entity_metadata")
         t.custom<Destroy>(down, play, cb, "entity_destroy")
     }
-    t.rewrite<ObjectSpawn>(down, play, cb, "spawn_entity")
+    // 1.10.2 has no fangs (`steps.s210_315.fangs`).
+    if hi != 315 { t.rewrite<ObjectSpawn>(down, play, cb, "spawn_entity") }
     t.rewrite<Mob>(down, play, cb, "spawn_entity_living")
     t.rewrite<Player>(down, play, cb, "named_entity_spawn")
     t.rewrite<Equipment>(down, play, cb, "entity_equipment")

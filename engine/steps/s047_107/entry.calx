@@ -7,6 +7,7 @@ import steps.s047_107.chunks
 import steps.s047_107.entities
 import steps.s047_107.gameplay
 import steps.s047_107.inventory
+import steps.s047_107.loading
 import steps.s047_107.sounds
 import steps.s047_107.store.{Store, create}
 import steps.s047_107.world
@@ -18,6 +19,7 @@ pub fn step() -> Step {
     entities.register(mut t)
     gameplay.register(mut t)
     inventory.register(mut t)
+    loading.register(mut t)
     sounds.register(mut t)
     world.register(mut t)
     return t.build(create)

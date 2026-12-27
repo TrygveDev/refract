@@ -331,6 +331,9 @@ impl<S> Ctx<S> {
         self.effects.push(Effect.Sheets(bytes.copy()))
     }
 
+    /// Tells the engine that the host has come back for the last time it was asked to (`Output.wakes`).
+    pub fn woke(mut self) { self.effects.push(Effect.Woke) }
+
     /// Tells the engine whether the player is a spectator who would see the armor stands that show mobs before 1.19.4 (`likeness`).
     pub fn haunts(mut self, on: bool) { self.effects.push(Effect.Haunts(on)) }
 

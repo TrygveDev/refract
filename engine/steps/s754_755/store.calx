@@ -53,7 +53,12 @@ pub struct Store {
     pub player: i32
     pub mount: i32?
     pub riders: List<i32>
+    /// For how many ticks a title fades in, stays and fades out, as the server said last (`split`).
+    pub title: (i32, i32, i32) = TITLE_TIMES
 }
+
+/// The times of a title nobody has said anything about (`Gui.resetTitleTimes`, the same in every version).
+pub const TITLE_TIMES: (i32, i32, i32) = (10, 70, 20)
 
 /// The most `ping`s the step waits on an answer for; an older one is forgotten.
 pub const MAX_PINGS: usize = 256

@@ -5,7 +5,7 @@ module gen.loudness
 
 /// The number of a sound in 26.4.1 and its name, the first protocol this is for and the first it isn't for any more, and what to multiply its
 /// volume and its pitch by. True if another recording stands in for it, which was measured.
-pub const LOUDNESS: [(i32, str, i32, i32, f32, f32, bool); 597] = [
+pub const LOUDNESS: [(i32, str, i32, i32, f32, f32, bool); 601] = [
     (2, "entity.allay.death", 47, 315, 0.33, 1.0, true),
     (3, "entity.allay.hurt", 315, 759, 4.0, 1.0, true),
     (13, "ambient.crimson_forest.mood", 47, 735, 0.43, 1.0, true),
@@ -285,9 +285,11 @@ pub const LOUDNESS: [(i32, str, i32, i32, f32, f32, bool); 597] = [
     (875, "entity.parrot.imitate.zombie", 47, 335, 0.6, 1.8, false),
     (876, "entity.parrot.imitate.zombie_horse", 47, 774, 0.7, 1.8, false),
     (878, "entity.parrot.imitate.zombie_villager", 315, 335, 0.6, 1.8, false),
-    (880, "entity.phantom.ambient", 47, 393, 0.22, 1.0, true),
-    (882, "entity.phantom.death", 47, 393, 0.35, 1.0, true),
-    (884, "entity.phantom.hurt", 47, 393, 0.41, 1.0, true),
+    (880, "entity.phantom.ambient", 47, 315, 0.22, 1.0, true),
+    (880, "entity.phantom.ambient", 315, 393, 2.4, 1.0, true),
+    (882, "entity.phantom.death", 47, 315, 0.35, 1.0, true),
+    (884, "entity.phantom.hurt", 47, 315, 0.41, 1.0, true),
+    (884, "entity.phantom.hurt", 315, 393, 4.0, 1.0, true),
     (886, "entity.pig.saddle", 47, 770, 0.5, 1.0, false),
     (891, "entity.baby_pig.step", 47, 775, 0.34, 1.0, true),
     (892, "entity.baby_pig.eat", 47, 775, 0.3, 1.0, true),
@@ -365,6 +367,8 @@ pub const LOUDNESS: [(i32, str, i32, i32, f32, f32, bool); 597] = [
     (1192, "entity.wandering_trader.death", 47, 477, 2.0, 1.0, true),
     (1195, "entity.wandering_trader.drink_potion", 47, 477, 0.675, 1.0, false),
     (1200, "entity.wandering_trader.yes", 47, 477, 2.5, 1.0, true),
+    (1202, "entity.warden.ambient", 47, 759, 0.44, 1.0, true),
+    (1205, "entity.warden.death", 47, 759, 0.42, 1.0, true),
     (1228, "entity.wind_charge.wind_burst", 765, 766, 1.0, 1.25, false),
     (1230, "entity.witch.ambient", 47, 107, 2.3, 1.0, true),
     (1231, "entity.witch.celebrate", 47, 107, 2.5, 1.0, true),

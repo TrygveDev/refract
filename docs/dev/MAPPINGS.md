@@ -128,6 +128,7 @@ and the step maps by those names:
 - Up, every numeric state goes to the 1.13 state that maps back to it and is nearest its block's
   default. legacy.json writes the last value of what a meta doesn't encode (`53:0` is an
   `outer_right` stair); the table takes the default (`straight`) instead.
+- Two blocks legacy.json has wrong are set right by `numeric` in `borrow.txt`: levers on a floor or under a ceiling, and comparators that are on.
 - A meta legacy.json doesn't list takes its block's or item's lowest listed meta's name. It passes
   through unchanged between numeric versions but is never chosen as a destination.
 - Flowing and still water and lava flatten to the same names; down goes to the still ones
@@ -189,6 +190,20 @@ What is left on a last resort, by registry: sounds go to
 (mostly non-mobs in the 1.10 to 1.11 mob list, which the mob spawn packet never carries), objects
 to a snowball, effects to Speed, enchantments to unbreaking, biomes to plains, blocks to stone or
 air, items to stone.
+
+### Particles
+
+A step's fallback for a particle is found by its number, and a number can't say a color. So lava, honey and a crying obsidian's tears dripped as water, a soul was a letter from an enchanting
+table, sculk was the sweep of a sword and a cherry leaf a gray speck. And what fell back to dust or to a block's pieces, the dust of a pot and the flames of a trial spawner among them, didn't come at
+all, because the older particle needs a color or a block that the newer one doesn't bring.
+
+`steps/s777_778/particles.calx` has a table for these. Before the first step it turns such a particle into one the client's game has and that looks like it: lava that falls is lava that drips, a
+soul fire's flame is a flame. If there is none, it is dust in the color the game paints the particle with. What isn't in the table is left to the steps, whose word for it is good.
+
+Up to 1.12.2 dust says its color where every other particle says how far it spreads and how fast it flies, so a cloud of colored dust was as many specks in one place. There
+`steps/s340_393/dust.calx` shows it as single specks, each at a place of its own, 12 at the most.
+
+This is only for the packet that a server or a plugin shows particles with. Most of what drips, floats and burns around a block is drawn by the game itself, from the block it shows.
 
 ### Sounds
 
@@ -273,10 +288,27 @@ each item as, and writes that at once: the stand-in with its real name and this 
 renamed, and before 1.13 the number and the variant. The answer is the one the steps come to for a stack in the hand. It
 is worked out once per connection, at the login, for clients of 1.11 to 1.20.2; it takes up to 0.2 ms.
 
+**The blocks a tool may break** and those a block may go on, in adventure mode, are a list the game asks itself: it looks up the
+block it *sees* there. A newer block is another one on an older game, and with the pack a borrowed one. So the newest step, where the
+server's own numbers still stand, adds to such a list every block the client shows for the ones in it (`engine/types/rules.calx`).
+Where the client's own list would then name the wrong blocks, the step hides it and writes the real names below the item.
+The step that writes NBT, `s765_766`, writes the names of the client at the end of the chain (`engine/gen/blocks.calx`), and numbers before 1.13.
+
 Each step marks for itself, so a stack may carry several. Only the first adds a name. Where no name or
 mark is added: what a trade costs from 1.20.5 and slot displays that hold only an item, since neither
 has room for components. From 1.21.5 a click carries hashes of the client's stacks and is not
 restored: the server compares them with its own and sends the slot again if they differ.
+
+### What is in a box or a bundle
+
+A game looks into a shulker box from 1.11 on and into a bundle from 1.17 on. An older one shows colored clay and a saddle for them, and nothing said what the player had packed. So
+`steps/s765_766/within.calx` writes the first five stacks as lines above the item's own lore, white and not slanted, "12 x Copper Ingot", and slanted below them how many more there are. That
+is what 26.4.1 writes on a box. On a bundle it draws pictures instead, which no lore can. The names are the player's own, those of a potion, a book or a head, or the item's, in the player's
+language from 1.14 on and in English before that, when lore had no translations.
+
+It stands in this step because the stacks inside are complete here and already have the names of the stand-ins. What the server hides stays hidden, and a box inside a box has no lines. The
+things themselves stay behind, as such a game has no use for them: the server's box is made whole [as below](#creative-stacks) when a creative player moves it. `Refract|within` in the
+item's own data is the number of lines, by which they come off then.
 
 ### Enchantments a game lacks
 
@@ -329,6 +361,21 @@ A potion that is only effects of a plugin, all of them known, needs none of that
 `Refract|brew` in the item's own data says which potion it was, plus 256 if the color is ours, 512 if the name is and 1024 if the hiding is. A stack that comes back is by that what it was.
 An effect or a potion of a new version goes into the tables of `brews.calx`, with the first protocol that has it.
 
+### What turns in a cage
+
+A spawner has its mob in its data by name, and no step looks into it. So a game that lacks the mob, or calls it otherwise, had an empty cage: every newer mob, but also the zombified piglin
+up to 1.15.2 and the iron golem and the snow golem up to 1.12.2. `steps/s777_778/cages.calx` puts the name there that the client's game has for the mob, or that of its stand-in.
+
+A trial spawner is a spawner up to 1.20.2 and a vault one up to 1.20.4. Their data went, and a spawner without any has a pig in flames in it, on every version. Now
+
+- a trial spawner has its own mob in flames while it waits for players and while it fights them, as in 26.4. Its data has the mob at all times, and only the state of its block says which
+  time it is: the server sends the block right before the data (`ChunkHolder.broadcastChanges`), and in a chunk it is looked up;
+- a vault has the item it shows, in flames, while a player who can open it is near;
+- at any other time the cage is empty and without flames. It has the cloud of an effect in it, which no game draws, as one with nothing in it is a pig again up to 1.17.1, and a
+  `RequiredPlayerRange` of 0, behind which a game draws no flames.
+
+An item in a cage is read as it stands there, not by any step, so `s765_766/blocks.calx` writes it as the client at the end of the chain has it: its number and damage up to 1.12.2, its name above.
+
 ### Creative stacks
 
 A server in creative mode keeps the stack the player's game sends, and an older game only sends what it knows. So each
@@ -352,7 +399,9 @@ hold together decides (`Boxes` in `engine/whole.calx`):
 | a few full boxes | everything | everything |
 | up to 16,384 stacks times steps | every stack in its slot, the first five with their names | what the game shows: five names and how many more |
 | more | four stacks with their names, and a stone called "…" with how many more | four names and "… x23" |
-| more than a few, on 1.8 to 1.10.2 | nothing | nothing is missing: those games show nothing of a closed box |
+
+Up to 1.10.2 more than a few full boxes go down as in the third row, since no game shows what is in one. What the player reads there are
+[lines on the box](#what-is-in-a-box-or-a-bundle), and nothing of the box itself goes further than the step that writes them.
 
 What is in a box goes down without the look of the pack on 1.9.4 to 1.13.2, whose games show no picture of it. With the look, a double chest and an inventory
 of full boxes took 3,979 thousand loop turns on 1.11.2, and without it 2,759, nearly what it takes for a player without the pack.
@@ -366,7 +415,7 @@ without their enchantments, for the connection no longer knows the note.
 `note` in `substitute.calx` tells debug mode ([DEBUG.md](DEBUG.md)). `engine/steps/stand_in_test.calx`
 sends every item of a 26.4.1 server to every client and back.
 
-Mobs and boats get their real names too, so that a warden shown as an iron golem is called "Warden".
+Mobs and boats get their real names too, so that a warden shown as an enderman is called "Warden".
 `engine/mappings/mobs.calx` says from which version on a client has each type, which is the oldest
 version it can go down to and come back from as itself. `mobnames.calx` has the exceptions by hand:
 the variants 1.11 made types of their own (a husk was a zombie with a flag, and 1.10 drew it), and
@@ -530,6 +579,7 @@ override <step> <registry> <up|down> <source> -> <destination> -- <why>
 borrow <protocol> <registries> <from protocol> -- <why>
 distrust <protocol>,... <registries> -- <why>
 absent <protocol>[-<protocol>] <id>:<meta>[-<meta>] ... -- <why>
+numeric <id>:<meta> <state> -- <source>
 ```
 
 - **rename** (`renames.txt`): the game renamed an entry in this step. Applies both ways, before
@@ -558,6 +608,8 @@ absent <protocol>[-<protocol>] <id>:<meta>[-<meta>] ... -- <why>
 - **known** (`borrow.txt`): entries of a registry that differ from the game's own list, in which protocols, and why that is all right.
 - **absent** (`borrow.txt`): numeric block states the data lists and the game of these protocols doesn't have. A client draws such a
   state as air, so nothing is mapped to it. With all sixteen states of a number absent the block is gone from the block list too. `tools/blocks` reads from the game which ones it has.
+- **numeric** (`borrow.txt`): the name of a numeric block state that `legacy.json` has wrong. The generator fails once it isn't needed any more. All of `legacy.json` was held
+  against the list the game itself changes old worlds by (`BlockStateData` in the 1.14.4 jar), and only levers and comparators were others.
 
 ### Overriding a fallback by hand
 

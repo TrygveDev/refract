@@ -12,6 +12,9 @@ import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 /// A dropped item and a thrown potion, as object types below zero.
 const DROPPED: i32 = -2
 const POTION: i32 = -73
+/// The fangs of an evoker, as the object type 1.11 has for them, and the flags of the stand nobody sees that 1.10.2 is shown for them (`steps.s210_315.fangs`).
+pub const FANGS: i32 = -79
+pub const FANGS_FLAGS: u8 = 0x20
 
 /// Effects, object data and entity metadata pack the variant above bit 11.
 /// The block state table instead uses the bottom nibble.
@@ -97,6 +100,7 @@ fn bits(hi: i32, kind: i32, key: u8, value: u8) -> u8 {
         28 | 29 | 31 | 32 | 100 | 103 => if key == 13 { horse_flags(value) } else { value },
         // A snow golem's bit says it has its pumpkin, and up to 1.10.2 that it lost it.
         97 => if key == 12 { value ^ 16 } else { value },
+        FANGS => if key == 0 { FANGS_FLAGS } else { value },
         _ => value,
     }
 }

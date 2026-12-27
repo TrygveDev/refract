@@ -38,7 +38,7 @@ pub fn step() -> Step {
     t.rewrite<Painting>(Dir.Down, play, cb, "spawn_entity_painting")
     t.custom<Metadata>(Dir.Down, play, cb, "entity_metadata")
     t.custom<Destroy>(Dir.Down, play, cb, "entity_destroy")
-    t.rewrite<Particles>(Dir.Down, play, cb, "world_particles")
+    t.custom<Particles>(Dir.Down, play, cb, "world_particles")
     t.custom<Effect>(Dir.Down, play, cb, "entity_effect")
     t.custom<EffectEnd>(Dir.Down, play, cb, "remove_entity_effect")
     t.rewrite<Window>(Dir.Down, play, cb, "window_items")

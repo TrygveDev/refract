@@ -55,6 +55,9 @@ pub struct Store {
     pub coats: Laid
     /// What lies on the shelves, for a game that has none.
     pub shelves: Shelves
+    /// The trial spawners of the last change of blocks that had any, with their states. The server tells of what is in a block right behind the
+    /// block (`ChunkHolder.broadcastChanges`, 26.4.1 jar), and only the state says whether a trial spawner shows its mob (`cages`).
+    pub trials: List<(Position, i32)>
 }
 
 pub fn new_store() -> Store {
@@ -62,7 +65,7 @@ pub fn new_store() -> Store {
     // build fault.
     let down = Items.new(Maps.between(778, 777)!)
     let up = Items.new(Maps.between(777, 778)!)
-    return Store { down: down, up: up, entities: Map<i32, i32>(), me: -1, min_ys: [], dimension: -1, jukebox: -1, fires: Fires.new(), punched: [], obstacles: Obstacles.new(), cursor_sent: false, coats: Laid.new(), shelves: Shelves.new() }
+    return Store { down: down, up: up, entities: Map<i32, i32>(), me: -1, min_ys: [], dimension: -1, jukebox: -1, fires: Fires.new(), punched: [], obstacles: Obstacles.new(), cursor_sent: false, coats: Laid.new(), shelves: Shelves.new(), trials: [] }
 }
 
 /// Tells the storage which client it is for, whose texts the codecs write.

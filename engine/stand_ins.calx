@@ -1,6 +1,6 @@
 /// The real names of mobs and boats a client only has a stand-in for, and the hearts of mounts.
 ///
-/// 1.18 shows a warden as an iron golem, because its step maps the type to one it has
+/// 1.18 shows a warden as an enderman, because its step maps the type to one it has
 /// (docs/dev/MAPPINGS.md, "Fallbacks"). So that the player can tell, the stand-in gets the warden's
 /// name as its custom name. It isn't set to show always, so a client draws it as it draws a name tag:
 /// only for the mob the player aims at within reach, not from afar and not through a wall. A boat gets

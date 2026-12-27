@@ -115,14 +115,14 @@ impl Handler<Store> for Chunk {
         ctx.r.widen(after)
         let n = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(n))
-        try entities(ctx.store.down, n, mut ctx.r, mut ctx.w)
+        try entities(ctx.store.down, n, ctx.words.client, mut ctx.r, mut ctx.w)
         ctx.w.bool(true)
         ctx.r.copy_rest_to(mut ctx.w)
     }
 }
 
-// Copies the `n` block entities of a chunk.
-fn entities(ids: Ids, n: usize, r: mut Reader, w: mut Writer) ! Error {
+// Copies the `n` block entities of a chunk, for a game of protocol `client`.
+fn entities(ids: Ids, n: usize, client: i32, r: mut Reader, w: mut Writer) ! Error {
     for _ in 0usize..n {
         // Packed X and Z, Y.
         try r.copy_to(mut w, 3usize)
@@ -131,7 +131,7 @@ fn entities(ids: Ids, n: usize, r: mut Reader, w: mut Writer) ! Error {
             fail "block entity type {kind} has no 1.19.4 counterpart"
         }
         w.varint(old)
-        try block_entity_nbt(kind, mut r, mut w)
+        try block_entity_nbt(kind, client, mut r, mut w)
     }
 }
 
@@ -141,7 +141,7 @@ impl Through<Store> for Chunk {
         if not column.map_states(store.down.maps.value.states) { return false }
         if column.count > 0 {
             var w = Writer.new()
-            try entities(store.down, usize.wrap(column.count), mut column.entities, mut w)
+            try entities(store.down, usize.wrap(column.count), words.client, mut column.entities, mut w)
             column.entities = Reader.new(w.into_bytes())
         }
         // Whether the light at the edges can be trusted comes before the masks.
@@ -211,7 +211,7 @@ impl Handler<Store> for BlockEntityData {
             fail "block entity type {kind} has no 1.19.4 counterpart"
         }
         ctx.w.varint(old)
-        try block_entity_nbt(kind, mut ctx.r, mut ctx.w)
+        try block_entity_nbt(kind, ctx.words.client, mut ctx.r, mut ctx.w)
     }
 }
 

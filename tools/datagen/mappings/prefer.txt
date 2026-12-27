@@ -179,7 +179,8 @@ override s404_477 block down composter[level=7] -> cauldron[level=3] -- full
 override s404_477 block down composter[level=8] -> cauldron[level=3] -- full, and there is bone meal to take
 override s498_573 block down beehive[honey_level=5] -> hay_block[axis=y] -- there is honey to take, and hives were made of straw
 override s498_573 block down bee_nest[honey_level=5] -> hay_block[axis=y] -- as above
-override s754_755 block down lava_cauldron -> cauldron[level=3] -- it is full
+override s754_755 block down lava_cauldron -> furnace[facing=north,lit=true] -- it burns who gets in, and a full cauldron looks like water. A game has to take the click of a bucket on it, or it uses the bucket once more and pours the lava out
+override s110_210 block down 213:0 -> 124:0 -- magma burns, and netherrack is all around it. A lamp that is lit is as brown, and glows
 override s754_755 block down cave_vines[berries=true] -> rose_bush[half=lower] -- something to pick
 override s754_755 block down cave_vines_plant[berries=true] -> rose_bush[half=lower] -- as above
 override s761_762 block down torchflower_crop[age=0] -> carrots[age=2] -- as low as the sprout; full-grown it is a flower

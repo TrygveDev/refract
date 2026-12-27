@@ -295,8 +295,8 @@ impl Shelves {
     }
 }
 
-// The states of the blocks `wanted`, each a section, counted from the bottom, and a place in it, in the chunk data `r` is at (`chunk`).
-fn states_at(r: mut Reader, wanted: List<(i32, i32)>) -> List<i32> ! Error {
+/// The states of the blocks `wanted`, each a section, counted from the bottom, and a place in it, in the chunk data `r` is at (`chunk`).
+pub fn states_at(r: mut Reader, wanted: List<(i32, i32)>) -> List<i32> ! Error {
     var out: List<i32> = []
     for _ in wanted { out.push(-1) }
     var section = 0

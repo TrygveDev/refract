@@ -73,7 +73,8 @@ export async function tour (t) {
 
   await t.check('ground to play on', async () => {
     server.command(`forceload add ${-HALF} ${-HALF} ${HALF} ${HALF}`)
-    const fill = `fill ${-HALF} ${y - 1} ${-HALF} ${HALF} ${y - 1} ${HALF} minecraft:grass_block`
+    // Two blocks thick, as ground is: up to 1.13.2 a game lights the foot of two slabs, and of what a pack shows on them, by what is under a thin floor.
+    const fill = `fill ${-HALF} ${y - 2} ${-HALF} ${HALF} ${y - 1} ${HALF} minecraft:grass_block`
     await t.until('the world being there', async () => /filled/i.test(await server.ask(fill, /filled|not loaded/i)), 60000)
     await t.stand(PLAYER, [0.5, 1.6, 10])
     await t.sleep(1000)

@@ -7,9 +7,12 @@
 /** What a file of a pack is made of. The numbers are those of `Make` in recipe.calx. */
 export const text = json => ({ kind: 0, json })
 export const copy = file => ({ kind: 1, file })
-export const tint = (file, color) => ({ kind: 2, file, color })
+/** The picture `file` times `color`, and that much `redder`. */
+export const tint = (file, color, redder) => ({ kind: 2, file, color, ...redder && { redder } })
 /** The same, filled up to a square with nothing. */
-export const square = (file, color) => ({ kind: 10, file, color })
+export const square = (file, color, redder) => ({ kind: 10, file, color, ...redder && { redder } })
+/** The same for a mob's picture, which stays as wide as it is. */
+export const repaint = (file, color, redder) => ({ kind: 11, file, color, ...redder && { redder } })
 export const isSquare = png => png.readUInt32BE(16) === png.readUInt32BE(20)
 /** The picture `file`, whose dots that show let all but `alpha` of 255 through. */
 export const faint = (file, alpha) => ({ kind: 3, file, alpha })
@@ -54,7 +57,8 @@ export const SINCE = {
   // A model that says how it is lit in a slot at all. Before, one with elements is lit from the side there. 1.15 and 1.15.1 pay no heed to it.
   lit: 573,
   // All of the world's height, and so the clouds where they should be. The games before see the world 64 blocks too high
-  // (docs/steps/notes/s754_755.md), and draw their clouds at a height of their own, which is right above the sea.
+  // (docs/steps/notes/s754_755.md), and draw their clouds at a height of their own, which is right above the sea. Where a server
+  // shows them the real heights the engine makes the same pack without that (engine/textures/recipe.calx, `CLOUDS`).
   sky: 755,
   // A texture of a model as {"sprite": ..., "force_translucent": ...}, not just its name.
   sprites: 775,

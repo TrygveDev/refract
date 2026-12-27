@@ -1,0 +1,26 @@
+{
+  "max_fps": 120,
+  "steps": [
+    {"command": "clear {player}"},
+    {"command": "gamerule spawn_mobs false"},
+    {"command": "gamerule mob_drops false"},
+    {"command": "time set noon"},
+    {"command": "kill @e[type=!player]"},
+    {"stand": [0.5, 0, 0.5], "look": [0.5, 0.8, 4]},
+    {"command": "summon piglin -2.2 -60 4 {NoAI:1b,Silent:1b,Rotation:[180f,0f],IsImmuneToZombification:1b,equipment:{mainhand:{id:\"minecraft:golden_sword\"},offhand:{id:\"minecraft:gold_ingot\"}}}"},
+    {"command": "summon pillager -0.8 -60 4 {NoAI:1b,Silent:1b,Rotation:[180f,0f],equipment:{mainhand:{id:\"minecraft:crossbow\"}}}"},
+    {"command": "summon allay 0.5 -59.5 3.4 {NoAI:1b,Silent:1b,Rotation:[180f,0f],equipment:{mainhand:{id:\"minecraft:diamond\"}}}"},
+    {"command": "summon copper_golem 1.8 -60 3.6 {NoAI:1b,Silent:1b,Rotation:[180f,0f],equipment:{mainhand:{id:\"minecraft:iron_ingot\"}}}"},
+    {"command": "summon fox 3 -60 3.6 {NoAI:1b,Silent:1b,Rotation:[180f,0f],equipment:{mainhand:{id:\"minecraft:emerald\"}}}"},
+    {"wait": 1500},
+    {"shot": "five that hold something, before the pack is there"},
+    {"question": 1},
+    {"wait": 2500},
+    {"shot": "the same with the pack, and nothing told again"},
+    {"command": "item replace entity @e[type=copper_golem,limit=1] weapon.mainhand with minecraft:golden_sword"},
+    {"command": "item replace entity @e[type=allay,limit=1] weapon.mainhand with minecraft:air"},
+    {"wait": 700},
+    {"shot": "the golem has a sword now, and the allay nothing"},
+    {"command": "kill @e[type=!player]"}
+  ]
+}

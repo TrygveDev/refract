@@ -4,11 +4,13 @@
 module steps.s578_735.entry_test
 
 import gen.packets.{packet_names}
+import gen.versions.{protocols}
 import nbt.tag.{Form, write}
 import pipeline.{Atlas, Mode, Output, Routed, Translator}
 import state.{Bound, State}
 import std.nbt.{Tag}
 import step.{Step, expect_complete}
+import steps.all.{step_between}
 import steps.s578_735.entry.{step}
 import types.v1161.{pack, pack_spanning}
 import wire.{MAX_STRING, Position, Reader, Writer, from_hex, to_hex}
@@ -528,6 +530,23 @@ fn one_attribute(entity: i32, name: str, value: f64) -> Writer {
     w.f64(value)
     w.varint(0)
     return w
+}
+
+// 1.8 lacks the attack speed, and what the player's own does is shown there as a line under the crosshair (`s047_107.loads`).
+@test
+fn only_the_players_own_attack_speed_goes_to_1_8() ! Error {
+    for (whose, packets) in [(PLAYER, 3usize), (PLAYER + 1, 0usize)] {
+        var atlas = Atlas.new(protocols(), packet_names, step_between)
+        var t = try Translator.new(mut atlas, 47, 735, Mode.Lenient)
+        t.set_state(State.Play)
+        _ = down(mut t, "login", login_735("minecraft:overworld", "minecraft:overworld", false))
+        assert(down(mut t, "entity_update_attributes", one_attribute(whose, "minecraft:generic.attack_speed", 1.6)).is_empty())
+        // A click into the air, and the move after it.
+        var out = Output.new()
+        _ = t.serverbound(10, [], mut out)
+        _ = t.serverbound(3, [1], mut out)
+        assert(out.to_client.len() == packets, "{whose}: {out.to_client.len()}")
+    }
 }
 
 @test

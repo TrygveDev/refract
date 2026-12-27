@@ -109,7 +109,8 @@ const POSES = [
     name: 'gliding',
     commands: (who, x, nr) => [`clear ${who}`, `effect give ${who} resistance 30 4 true`, ...wears(who, { chest: 'elytra' }), `tp ${who} ${-5 - 2 * nr} -47 ${-4 - 2 * nr} -90 0`],
     own: true,
-    begin: async (t) => { await t.sleep(300); t.display.key('space'); await t.sleep(700) },
+    // The first press opens them. 1.8 needs both, the others don't mind the second.
+    begin: async (t) => { await t.sleep(300); t.display.key('space'); t.display.key('space'); await t.sleep(600) },
     soon: 1000,
     lookers: [0, 12, -6],
     after: (who) => [`tp ${who} 0 -60 0`, `clear ${who}`, `effect clear ${who}`]
