@@ -664,7 +664,7 @@ was offered a pack again. So did all 41 behind a Velocity. A new process had the
 them was in the game again within 1.7 to 1.9 seconds, that time 5.8.
 
 Windows has no such restart ([limits](CALCITE_LIMITS.md#what-the-host-controls)). *Verified end to end* there on the same day and build, with 1.8.9, 1.12.2, 1.16.5, 1.20.4, 1.21.4, 26.3 and 26.4.1: each is told
-"The server is restarting. Join again in a moment.", and the server ends. With an address to send them to, 1.20.5, 26.3 and 26.4.1 were sent there, and 1.8.9, 1.20.1, 1.20.2 and 1.20.4 told to join again.
+"The server is restarting. Join again in a moment.", and the server stops. Since Calcite 1.0.0 it starts again by itself. With an address to send them to, 1.20.5, 26.3 and 26.4.1 were sent there, and 1.8.9, 1.20.1, 1.20.2 and 1.20.4 told to join again.
 
 On 23 December, behind a Velocity, the one on 1.13.2 was thrown out (run 51212569396) after the first restart, for a call of 21.9 ms:
 the list of recipes, which went out as soon as the game said that it had the pack. That list goes a few steps at a time now, and the dearest call of that moment has 0.5 million
