@@ -25,6 +25,7 @@ module steps.s754_755.entry
 import state.{Bound, Dir, State}
 import step.{Step, Table}
 import steps.s754_755.clientbound.{Advancements, Attributes, BlockAction, BlockChange, BlockEntityData, BreakAnimation, ContainerContent, ContainerSetSlot, Cooldown, DiggingAck, EntityMetadata, EntitySound, Explosion, FacePlayer, LevelEvent, LevelParticles, Login, MapData, MerchantOffers, MultiBlockChange, NamedSound, OpenSign, Passengers, ResourcePack, Respawn, SetEquipment, Sound, SpawnEntity, SpawnLiving, SpawnOrb, SpawnPainting, SpawnPlayer, SpawnPosition, Statistics, UpdateRecipes, UpdateTags, VehicleMove}
+import steps.s754_755.commands.{Commands}
 import steps.s754_755.serverbound.{BlockFirst, BlockSecond, CreativeSlot, Dig, EditBook, Settings, SignText, Transaction, WindowClick}
 import steps.s754_755.shift.{Carries, Chunk, Clock, EntityTeleport, Goes, GoesAndTurns, Light, MovePlayer, MovePlayerLook, PlayerPosition, Steers, TeleportConfirm, Turns, Unload}
 import steps.s754_755.split.{ActionBar, BorderCenter, BorderInitialize, BorderLerpSize, BorderSize, BorderWarningDelay, BorderWarningReach, ClearTitles, CombatDeath, CombatEnd, CombatEnter, DestroyEntity, Ping, TitleSubtitle, TitleText, TitleTimes}
@@ -93,6 +94,7 @@ pub fn step() -> Step {
     t.rewrite<SpawnPosition>(down, play, cb, "spawn_position")
     t.rewrite<MapData>(down, play, cb, "map")
     t.rewrite<UpdateTags>(down, play, cb, "tags")
+    t.rewrite<Commands>(down, play, cb, "declare_commands")
 
     // Clientbound play: entities.
     t.rewrite<SpawnEntity>(down, play, cb, "spawn_entity")
