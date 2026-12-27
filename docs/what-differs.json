@@ -29,7 +29,7 @@
   {"up_to": "1.19.4", "from": "1.19.4", "what": "an armor trim newer than the game, such as Bolt, isn't on the armor", "how": "measured"},
   {"up_to": "1.19.4", "what": "copper armor looks like leather armor dyed like copper when worn", "how": "measured"},
   {"up_to": "1.19.4", "from": "1.17", "what": "the player's own copper boots look like iron boots", "how": "measured"},
-  {"up_to": "1.19.3", "what": "the line below a mannequin's name doesn't show", "how": "read in code"},
+  {"up_to": "1.19.3", "what": "the line below a mannequin's name doesn't show", "how": "its own game"},
   {"up_to": "1.19.3", "from": "1.14", "readme": "Without the resource pack, the smithing table opens as a hopper."},
   {"up_to": "1.19.3", "from": "1.9", "what": "with the pack, a newer mob that looks like the real one has no shadow on the ground, and a happy ghast still looks like an older mob", "how": "its own game"},
   {"up_to": "1.19.3", "what": "without the pack a shelf looks like an open trapdoor of its wood", "how": "measured"},
