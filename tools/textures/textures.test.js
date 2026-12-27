@@ -314,7 +314,8 @@ test('a spear is held upright in a game that does not lift the arm for it, and h
   assert.deepEqual([older.gui_light, older.parent], [undefined, 'refract:item/spear'])
 
   // The corners of the picture for the hand are where the newest game has them. A game turns the left hand the other way around.
-  const [{ from, to }, ...others] = SPEAR.elements
+  const copies = SPEAR.elements.slice(0, -1)
+  const [{ from }, { to }] = [copies[0], copies.at(-1)]
   const upright = ([x, y, z]) => [8 + ((x - 8) + (y - 8)) * Math.SQRT1_2, 8 + ((y - 8) - (x - 8)) * Math.SQRT1_2, z]
   const inLeft = ({ rotation: [x, y, z], translation: [a, ...rest], ...more }) => ({ ...more, rotation: [x, -y, -z], translation: [-a, ...rest] })
   for (const [hand, how] of Object.entries(older.display)) {
@@ -338,23 +339,25 @@ test('a spear is held upright in a game that does not lift the arm for it, and h
   }
   // No game takes a model that reaches farther.
   assert.ok(SPEAR.elements.every(e => [...e.from, ...e.to].every(n => n >= -16 && n <= 32)))
-  // In a slot that for the slot fills it, and what else there is of the spear is thinner than a dot of the screen.
-  const slot = others.pop()
+  // In a slot that for the slot fills it.
+  const slot = SPEAR.elements.at(-1)
   near(placed(SPEAR.display.gui, slot.from).slice(0, 2), [-8, 8], 'slot')
   near(placed(SPEAR.display.gui, slot.to).slice(0, 2), [8, -8], 'slot')
   assert.equal(slot.from[1], slot.to[1])
-  for (const place of ['gui', 'ground', 'fixed', 'head']) assert.ok((to[1] - from[1]) * Math.SQRT2 * SPEAR.display[place].scale[1] < 0.01, place)
   // In the hand it is thinner than the spear and as wide as the head at most, which is five dots to each side there.
   assert.ok((slot.to[2] - slot.from[2]) < to[2] - from[2])
   assert.ok(slot.to[0] - 8 < 5 * (to[0] - from[0]) / 32 * Math.SQRT1_2)
-  // The spear has a side at each edge of each dot, across the whole picture, in the color of that dot.
-  assert.equal(others.length, 64)
-  for (const { from: a, to: b, faces } of others) {
-    const across = 'up' in faces ? 1 : 0
-    assert.deepEqual([a[1 - across], b[1 - across], a[2], b[2]], [from[0], to[0], from[2], to[2]])
-    const [first, last] = [a, b].map(p => (across ? to[1] - p[1] : p[0] - from[0]) / (to[0] - from[0]) * 16).sort((m, n) => m - n)
-    for (const { uv } of Object.values(faces)) near([uv[across], uv[across + 2]], [first, last], 'side')
+  // The spear is as thick as the newest game's by copies of the whole picture, none of which has a side to be seen from the tip. From there they have no width.
+  for (const { from: a, to: b, faces } of copies) {
+    assert.deepEqual([a[0], a[1], b[0], b[1], Object.keys(faces)], [from[0], from[1], to[0], to[1], ['south', 'north']])
+    for (const place of ['gui', 'ground', 'fixed', 'head']) {
+      const corners = [a, [a[0], b[1], a[2]], [b[0], b[1], a[2]], [b[0], a[1], a[2]]].map(p => placed(SPEAR.display[place], upright(p)))
+      for (const [, y, z] of corners) near([y, z], corners[0].slice(1), place)
+    }
   }
+  // Between two of them is less than a thirtieth of that, so that nobody looks through from the side.
+  const at = copies.flatMap(e => [e.from[2], e.to[2]])
+  assert.ok(at.every((z, n) => !n || z > at[n - 1] && z - at[n - 1] < (to[2] - from[2]) / 30))
 })
 
 test('up to 1.10.2 an item in a frame, which the game turns around by itself, shows its front', () => {

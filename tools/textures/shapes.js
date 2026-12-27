@@ -238,32 +238,28 @@ const HONEY = {
  * picture for the slot is seen, which is small and grows four times. In the hand it is that one which is next to nothing, inside of the spear's head
  * (`spear` in files.js). The spear stands upright, with its tip at the top.
  *
- * The picture for the hand is as thick as the game makes one of its own: front and back, and across each row and each column of dots the two sides they would
- * have there. Where a dot has another beside it, its side is inside of the spear.
+ * The picture for the hand is as thick as the game makes one of its own, by copies of it that lie one behind another: a real side would face whoever looks at
+ * the tip, and be all over the slot. A copy is a line without any width there. In the hand the light on a side is that on the front, so nobody sees a difference.
  */
 export const SPEAR = (() => {
-  const DOTS = 32
+  const [DOTS, COPIES] = [32, 24]
   const [side, thick] = [16 / HELD.scale[0], 1 / HELD.scale[2]]
   const dot = side / DOTS
-  const [near, far] = [8 - thick / 2, 8 + thick / 2].map(round)
   const [lo, hi] = [8 - side / 2, 8 + side / 2].map(round)
-  const rotation = { origin: [8, 8, 8], axis: 'z', angle: -HELD.turn }
-  const part = (from, to, faces) => ({ from: [...from, near], to: [...to, far], rotation, faces: Object.fromEntries(Object.entries(faces).map(([face, uv]) => [face, { uv, texture: '#hand' }])) })
-  const rows = [...Array(DOTS).keys()].flatMap(n => {
-    const [row, column] = [[0, n / 2, 16, n / 2 + 0.5], [n / 2, 0, n / 2 + 0.5, 16]]
-    return [
-      part([lo, round(hi - (n + 1) * dot)], [hi, round(hi - n * dot)], { up: row, down: row }),
-      part([round(lo + n * dot), lo], [round(lo + (n + 1) * dot), hi], { west: column, east: column })
-    ]
-  })
+  // Each has a front and a back that aren't at the same place, with as much between two copies as in one: some games draw the back of what faces away.
+  const step = thick / (2 * COPIES - 1)
+  const copy = n => {
+    const [near, far] = [2 * n, 2 * n + 1].map(k => round(8 - thick / 2 + k * step))
+    const faces = Object.fromEntries(Object.entries({ south: [0, 0, 16, 16], north: [16, 0, 0, 16] }).map(([face, uv]) => [face, { uv, texture: '#hand' }]))
+    return { from: [lo, lo, near], to: [hi, hi, far], rotation: { origin: [8, 8, 8], axis: 'z', angle: -HELD.turn }, faces }
+  }
   // Where the head is widest, ten dots down from the tip and ten from the side.
   const head = round(8 + 22 * dot * Math.SQRT1_2)
   // So flat that nobody sees the rest from the side.
-  const seen = (rotation, size, more) => ({ rotation, ...more, scale: [size, 0.0001, size] })
+  const seen = (rotation, size, more) => ({ rotation, ...more, scale: [size, 0.000001, size] })
   return {
     elements: [
-      part([lo, lo], [hi, hi], { south: [0, 0, 16, 16], north: [16, 0, 0, 16] }),
-      ...rows,
+      ...[...Array(COPIES).keys()].map(copy),
       { from: [6, head, 6], to: [10, head, 10], faces: { up: { uv: [0, 0, 16, 16], texture: '#slot' }, down: { uv: [0, 16, 16, 0], texture: '#slot' } } }
     ],
     display: {
