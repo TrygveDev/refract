@@ -3,7 +3,8 @@
 /// is taken back.
 module steps.dig_speed_test
 
-import dig_speed.{CHANNEL}
+import dig_speed.{CHANNEL, is_leaves}
+import gen.blocks.{FIRSTS, NAMES}
 import gen.packets.{packet_names}
 import gen.versions.{protocols}
 import pipeline.{Atlas, Mode, Output, Routed, Translator}
@@ -30,6 +31,10 @@ const LANTERN: i32 = 25026
 const CLUSTER: i32 = 27611
 const CANDLE: i32 = 27285
 const TURTLE_EGG: i32 = 19276
+/// Chiseled packed ice, which goes as leaves from 1.13.2 to 1.16.5 with the pack, and leaves. By hand and with all but a pickaxe the server needs so many ticks for the first.
+const PACKED_ICE: i32 = 15586
+const ICE_TICKS: f64 = 50.0
+const CHERRY_LEAVES: i32 = 407
 /// How many ticks the server needs for the second by hand.
 const CLUSTER_TICKS: i64 = 45
 
@@ -853,6 +858,44 @@ fn what_breaks_at_one_click_is_dug_once_it_is_in_sight_again() ! Error {
             }
             try p.gone(AT.x)
             assert(as_before(p, level), "{client} keeps {p.haste} {p.fatigue} {p.modifiers}")
+        }
+    }
+}
+
+@test
+fn the_leaves_of_26_4_1_are_known() {
+    let names = NAMES.to_list()
+    for (at, name) in names.enumerate() {
+        let (first, end) = (i32(FIRSTS[at]), i32(FIRSTS[at + 1usize]))
+        for state in [first, end - 1] { assert(is_leaves(state) == name.ends_with("_leaves"), "{name}") }
+    }
+}
+
+// Shears cut leaves at one click and a sword digs them half as fast again as a hand, and up to 1.18.2 the engine is told which blocks go as such.
+@test
+fn what_goes_as_leaves_takes_shears_and_a_sword_as_long_as_the_server() ! Error {
+    for client in [404, 498, 578, 754] {
+        // A hand takes six ticks for leaves.
+        var p = try Player.with_the_pack(client)
+        try p.dig(0)
+        try p.answer(PACKED_ICE, "minecraft:shears")
+        assert(p.finished == 1 and p.shown == 1, "{client}: {p.finished} finishes, shown {p.shown} times")
+        assert(p.then == p.pace(), "{client} sees it before it has the speed")
+        let ticks = 6.0 / 15.0 / p.pace()
+        assert(ticks > ICE_TICKS * 0.7 and ticks < ICE_TICKS * 0.95, "{client}: {ticks}")
+
+        p = try Player.with_the_pack(client)
+        try p.dig(0)
+        try p.answer(PACKED_ICE, "minecraft:diamond_sword")
+        let slashed = 6.0 / 1.5 / p.pace()
+        assert(p.finished == 0 and p.shown == 0 and slashed > ICE_TICKS * 0.72 and slashed < ICE_TICKS / 0.72, "{client}: {slashed}")
+
+        // Leaves are leaves for both.
+        for item in ["minecraft:shears", "minecraft:diamond_sword", "minecraft:air"] {
+            p = try Player.with_the_pack(client)
+            try p.dig(0)
+            try p.answer(CHERRY_LEAVES, item)
+            assert(p.plain() and p.finished == 0 and p.shown == 0, "{client} is told something of leaves with {item}")
         }
     }
 }
