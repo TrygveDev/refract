@@ -76,6 +76,7 @@ needs none of that: it goes as a snowball, and that has the look of the item it 
 | Fox | 1.9 to 1.13.2 |
 | Frog | 1.9 to 1.18.2 |
 | Frostbite | 1.9 to 26.3 |
+| Glow Squid | 1.9 to 1.16.5 |
 | Goat | 1.9 to 1.16.5 |
 | Happy Ghast | 1.9 to 1.21.5 |
 | Hoglin | 1.9 to 1.15.2 |
@@ -122,6 +123,7 @@ needs none of that: it goes as a snowball, and that has the look of the item it 
 Of the sheep only the young look so, on 1.9 to 1.21.11.
 Of the mooshroom only the young look so, on 1.9 to 1.21.11.
 Of the rabbit only the young look so, on 1.9 to 1.21.11.
+Of the squid only the young look so, on 1.9 to 1.21.11.
 Of the ocelot only the young look so, on 1.9 to 1.21.11.
 Of the cat only the young look so, on 1.9 to 1.21.11.
 Of the horse only the young look so, on 1.9 to 1.21.11.
@@ -153,6 +155,7 @@ Of the hoglin only the young look so, on 1.16 to 1.21.11.
 Of the zoglin only the young look so, on 1.16 to 1.21.11.
 Of the axolotl only the young look so, on 1.17 to 1.21.11.
 Of the goat only the young look so, on 1.17 to 1.21.11.
+Of the glow squid only the young look so, on 1.17 to 1.21.11.
 Of the camel only the young look so, on 1.19.3 to 1.21.11.
 Of the armadillo only the young look so, on 1.20.5 to 1.21.11.
 
