@@ -294,6 +294,8 @@ the water out of it. Its box stays, so it is rowed, hit, clicked and stood on as
 - When the player gets in, the new stands wear nothing for two ticks, until they stand the boat's way, and the old ones stay until then.
 - From 1.20.3 on a game shows the name of anything the player aims at, and before that only of mobs (`EntityRenderer.shouldShowName`). A stand-in has the real boat's name, for those without the pack. Where the boat is seen as it is,
   that name is taken from it (`Boats.rocks`), as no boat has one in 26.4.1. One the server gives it stays.
+- **When the player steers it no more**, a game up to 1.14.4 still remembers where the boat was to go when they got in, if that was within ten ticks of the server's last word of it. It goes there and lies the way it lay then, with whoever sits in it.
+  So it is told where the boat is (`Boats.lets_go`). The games do the same on a server of their own, so a boat of an older wood is left as it is.
 - What the server itself has on the player's head, such as a name a plugin shows there, stays with it (`Fleet.carries`).
 - **Up to 1.18.2 no boat has a chest.** With the pack such a boat comes to the client as one without, so that the small chest isn't put into it that is there [without the pack](../steps/notes/s758_759.md), and a stand shows the real one. Of a wood the game knows, the boat itself is the game's own.
 - The nearest are shown, as many as mobs (`newer_mobs`) and counted for themselves. A boat is three armor stands, and four with a chest.

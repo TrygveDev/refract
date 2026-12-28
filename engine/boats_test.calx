@@ -610,6 +610,49 @@ fn the_hull_has_the_last_number_on_1_14() {
     assert(hashed(1) == 0x78E)
 }
 
+// Up to 1.14.4 a game goes on to where it was told a boat goes before its player got in, once that one steers it no more.
+@test
+fn a_boat_stays_where_its_player_left_it() {
+    for client in [107, 340, 404, 498, 573, 754, 774] {
+        for (then, away) in [(List<i32>(), true), ([OTHER, ME][..].copy(), true), ([ME, OTHER][..].copy(), false)] {
+            var c = joined(client)
+            c.spawns("player", OTHER, 0.0)
+            c.spawns("poplar_boat", BOAT, 0.0)
+            c.sit(BOAT, [ME])
+            c.waits(3)
+            // The client says where it is, and the server says so to everybody a little later.
+            for z in [2.0f64, 4.0] {
+                var w = Writer.new()
+                for v in [0.0, 64.0, z] { w.f64(v) }
+                for angle in [90.0f32, 0.0] { w.f32(angle) }
+                w.bool(false)
+                var r = Reader.new(w.into_bytes())
+                c.m.steers(mut r)!
+            }
+            var w = Writer.new()
+            for n in [BOAT, 0] { w.varint(n) }
+            for v in [0.0f64, 64.0, 2.0] { w.f64(v) }
+            for angle in [90.0f32, 0.0, 90.0] { w.f32(angle) }
+            w.bool(false)
+            c.gets("sync_entity_position", w)
+            c.all.clear()
+            c.sit(BOAT, then)
+            // It is told so behind the packet that gets them out, as before that it steers by itself. The server's next step is counted from where the server had it last.
+            var told = List<f64>()
+            assert(c.all[0].id == id_of("set_passengers"))
+            for p in c.all {
+                if p.id != id_of("sync_entity_position") or p.kind != 0 { continue }
+                var r = Reader.new(p.body.copy())
+                if r.varint()! != BOAT { continue }
+                assert(r.varint()! == 0)
+                for _ in 0..3 { told.push(r.f64()!) }
+                told.push(f64(r.f32()!))
+            }
+            assert(told == (if away and client < 573 { [0.0, 64.0, 2.0, 90.0] } else { [] }), "{client} {then}: {told}")
+        }
+    }
+}
+
 // A stand is drawn the way of who it rides while its head is within 50 degrees of that. Gives how far off it is at most, `late` ticks behind, of a boat that turns for a while as fast as
 // one can and then no more: it gets a degree in a tick more, and `keeps` nine tenths of what it had (`AbstractBoat.controlBoat`), or almost all of it on ice. Its player says each tick where it is, and of somebody
 // else's, in whose boat they sit, the server does each third. Its game may stand still from tick `from` on for `stall` ticks, and then makes up for them in one picture.

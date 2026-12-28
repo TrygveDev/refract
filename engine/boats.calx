@@ -53,7 +53,7 @@ const QUICK: i32 = 770
 /// stand-in gets (`stand_ins`).
 const NAMES_ALL: i32 = 765
 /// The first client (1.14) that draws what there is by the hash of its number, and not chunk by chunk in the order it came there, and the first (1.15) that keeps what one sees through
-/// for last. Read in the jars of 1.9.4, 1.12.2, 1.13.2 and 1.14.4.
+/// for last. That one also forgets where a boat was to go once its own player steers it (`Boats.lets_go`). Read in the jars of 1.9.4, 1.12.2, 1.13.2, 1.14.4 and 1.15.2.
 const BY_HASH: i32 = 477
 const SORTED: i32 = 573
 /// The bits of a hash that say where in the client's table a number is, for as many entities as it ever has. The table is read from its end.
@@ -459,7 +459,9 @@ impl Boats {
             if id == to { continue }
             if let known = f.boats.find(id) { if not known.riders.any(|one| gone.contains(one)) { continue } }
             var b = f.boats.remove(id) else continue
+            let steered = f.steers(b)
             b.riders = b.riders.filter(|one| not gone.contains(one))
+            if steered { self.lets_go(f, id, mut b, mut out) }
             self.settle(mut f, id, mut b, mut out)
             f.boats.insert(id, b)
         }
@@ -477,12 +479,30 @@ impl Boats {
         self.off(mut f, riders, mount, mut out)
         var b = f.boats.remove(mount) else return none
         // What the server says next may be where the boat was before its rider got off, and that isn't told twice.
+        let steered = f.steers(b)
         b.riders = riders.copy()
         b.late = f.tick
+        if steered { self.lets_go(f, mount, mut b, mut out) }
         self.settle(mut f, mount, mut b, mut out)
         f.boats.insert(mount, b)
         f.restless = true
         return none
+    }
+
+    // The client's own player steered the boat `id` until now. Up to 1.14.4 a game still remembers where a boat was to go when they got in, if it was on its way there, and once they steer it
+    // no more it goes there, and lies the way it lay then. So it is told where it is, and how it lies.
+    fn lets_go(self, f: Fleet, id: i32, b: mut Boat, out: mut List<Drawn>) {
+        if self.client >= SORTED or f.steers(b) { return }
+        let yaw = b.slide.seen[3]
+        var w = Writer.new()
+        w.varint(id)
+        w.varint(0)
+        // The next step is counted from there.
+        for v in [b.base.0, b.base.1, b.base.2] { w.f64(v) }
+        for angle in [yaw, 0.0, yaw] { w.f32(f32.nearest(angle)) }
+        w.bool(false)
+        out.push(Drawn { id: self.moves.path, body: w.into_bytes() })
+        b.slide.goes([b.base.0, b.base.1, b.base.2, yaw], 10, f.tick)
     }
 
     // `entity_metadata`. The server's word of how the boat rocks takes the place of ours, so that comes again. So it does when the boat loses a name, for which it gets the stand-in's again.
