@@ -285,14 +285,20 @@ test('who had libc copy or the system read a clock, and how long a function and 
     7ffe __vdso_clock_gettime+0x4 ([vdso])
     5506 begin+0x4 (/calcite)
     5503 tick+0x1 (/calcite)
+
+    5507 cx_free+0x4 (/calcite)
+    5508 cx_drop_Effects+0x4 (/calcite)
+    5509 settle+0x4 (/calcite)
+    5503 tick+0x1 (/calcite)
 `
   const said = callersIn(text)
-  assert.match(said, /^4 looks/)
-  assert.match(said, / 50\.00 % {2}send\n/)
-  assert.match(said, / 75\.00 % {2}tick\n/)
-  assert.match(said, / 25\.00 % {2}__memmove for bytes_of < send < tick\n/)
-  assert.match(said, / 25\.00 % {2}clock_gettime for begin < tick\n/)
-  assert.match(said, / 25\.00 % {2}__vdso_clock_gettime for begin < tick\n/)
+  assert.match(said, /^5 looks/)
+  assert.match(said, / 40\.00 % {2}send\n/)
+  assert.match(said, / 80\.00 % {2}tick\n/)
+  assert.match(said, / 20\.00 % {2}__memmove for bytes_of < send < tick\n/)
+  assert.match(said, / 20\.00 % {2}clock_gettime for begin < tick\n/)
+  assert.match(said, / 20\.00 % {2}__vdso_clock_gettime for begin < tick\n/)
+  assert.match(said, / 20\.00 % {2}cx_drop_Effects for settle < tick\n/)
 })
 
 test('the functions of the plugin on the server\'s thread, for a closer look', () => {
