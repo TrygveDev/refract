@@ -33,10 +33,12 @@ const TURTLE_EGG: i32 = 19276
 /// How many ticks the server needs for the second by hand.
 const CLUSTER_TICKS: i64 = 45
 
-/// What some clients with the pack have a plate or a button without any hardness for: the plates of cherry and of poplar and the button of poplar. By hand
-/// the server needs so many ticks for each.
-const PLATES: [(i32, i32); 9] = [(761, 8540), (762, 8548), (763, 8548), (765, 8548), (766, 8548), (767, 8548), (768, 8548), (769, 13070), (774, 13070)]
+/// The plate of cherry, which 1.19.3 with the pack has as something without any hardness. By hand the server needs so many ticks for it.
+const PLATE: i32 = 8540
 const PLATE_TICKS: i64 = 15
+
+/// The plate and the button of poplar, which newer ones have as those of oak with a display over it.
+const OVER_OAK: [(i32, i32); 8] = [(762, 8548), (763, 8548), (765, 8548), (766, 8548), (767, 8548), (768, 8548), (769, 13070), (774, 13070)]
 
 /// A copper chest, which a pickaxe digs, and a chest to clients before 1.21.9, which an axe digs.
 const CHEST: i32 = 35002
@@ -966,29 +968,38 @@ fn amethyst_is_dug_for_as_long_as_the_server_needs() ! Error {
 }
 
 @test
-fn with_the_pack_newer_games_take_their_time_too() ! Error {
-    for (client, plate) in PLATES {
-        // A single click.
+fn with_the_pack_a_plate_takes_its_time_too() ! Error {
+    let client = 761
+    // A single click.
+    var p = try Player.with_the_pack(client)
+    try p.dig(0)
+    try p.answer(PLATE, "minecraft:air")
+    assert(p.halted(), "{client}: {p.haste} {p.conduit} {p.modifiers}")
+    p.t.clock(20)
+    try p.gone(4)
+    assert(p.plain() and p.broke == 0 and since(p, 0) == [(BEGIN, 9), (LEAVE, 9)], "{client}: {since(p, 0)}")
+    // And the button held.
+    p = try Player.with_the_pack(client)
+    try p.dig(0)
+    try p.answer(PLATE, "minecraft:air")
+    p.t.clock(2)
+    try p.dig(0)
+    try p.answer(PLATE, "minecraft:air")
+    try p.dig_on(3, PLATE_TICKS - 1)
+    assert(p.finished == 0 and p.halted() and p.cracks > 5, "{client}: {p.cracks}")
+    try p.dig_on(PLATE_TICKS - 1, PLATE_TICKS + 1)
+    assert(p.finished == 1, "{client}: {since(p, 0)}")
+    try p.gone(9)
+    assert(p.plain() and p.cracks == -1 and p.broke == 1, "{client}: {p.haste} {p.conduit} {p.modifiers} {p.broke}")
+}
+
+@test
+fn what_has_a_display_over_it_is_dug_as_what_it_goes_as() ! Error {
+    for (client, block) in OVER_OAK {
         var p = try Player.with_the_pack(client)
         try p.dig(0)
-        try p.answer(plate, "minecraft:air")
-        assert(p.halted(), "{client}: {p.haste} {p.conduit} {p.modifiers}")
-        p.t.clock(20)
-        try p.gone(4)
-        assert(p.plain() and p.broke == 0 and since(p, 0) == [(BEGIN, 9), (LEAVE, 9)], "{client}: {since(p, 0)}")
-        // And the button held.
-        p = try Player.with_the_pack(client)
-        try p.dig(0)
-        try p.answer(plate, "minecraft:air")
-        p.t.clock(2)
-        try p.dig(0)
-        try p.answer(plate, "minecraft:air")
-        try p.dig_on(3, PLATE_TICKS - 1)
-        assert(p.finished == 0 and p.halted() and p.cracks > 5, "{client}: {p.cracks}")
-        try p.dig_on(PLATE_TICKS - 1, PLATE_TICKS + 1)
-        assert(p.finished == 1, "{client}: {since(p, 0)}")
-        try p.gone(9)
-        assert(p.plain() and p.cracks == -1 and p.broke == 1, "{client}: {p.haste} {p.conduit} {p.modifiers} {p.broke}")
+        try p.answer(block, "minecraft:air")
+        assert(p.plain() and not p.halted(), "{client}: {p.haste} {p.conduit} {p.modifiers}")
     }
 }
 

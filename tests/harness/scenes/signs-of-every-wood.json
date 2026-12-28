@@ -59,7 +59,41 @@
     "setblock 15 -60 -6 cherry_sign[rotation=13]{front_text:{messages:[\"cherry\",\"line 2\",\"line 3\",\"\"]}}",
     "setblock 16 -60 -6 cherry_sign[rotation=14]{front_text:{messages:[\"cherry\",\"line 2\",\"line 3\",\"\"]}}",
     "setblock 17 -60 -6 cherry_sign[rotation=15]{front_text:{messages:[\"cherry\",\"line 2\",\"line 3\",\"\"]}}",
-    "fill 0 -60 -10 20 -57 -10 stone"
+    "fill 0 -60 -10 20 -57 -10 stone",
+    "fill 0 -55 18 33 -55 18 stone",
+    "fill 0 -58 18 33 -58 18 stone",
+    "setblock 2 -56 18 poplar_hanging_sign[rotation=0,attached=false]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 18 -56 18 poplar_hanging_sign[rotation=0,attached=true]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 4 -56 18 poplar_hanging_sign[rotation=1,attached=false]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 20 -56 18 poplar_hanging_sign[rotation=1,attached=true]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 6 -56 18 poplar_hanging_sign[rotation=2,attached=false]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 22 -56 18 poplar_hanging_sign[rotation=2,attached=true]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 8 -56 18 poplar_hanging_sign[rotation=3,attached=false]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 24 -56 18 poplar_hanging_sign[rotation=3,attached=true]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 10 -56 18 poplar_hanging_sign[rotation=4,attached=false]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 26 -56 18 poplar_hanging_sign[rotation=4,attached=true]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 12 -56 18 poplar_hanging_sign[rotation=5,attached=false]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 28 -56 18 poplar_hanging_sign[rotation=5,attached=true]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 14 -56 18 poplar_hanging_sign[rotation=6,attached=false]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 30 -56 18 poplar_hanging_sign[rotation=6,attached=true]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 16 -56 18 poplar_hanging_sign[rotation=7,attached=false]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 32 -56 18 poplar_hanging_sign[rotation=7,attached=true]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 2 -59 18 poplar_hanging_sign[rotation=8,attached=false]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 18 -59 18 poplar_hanging_sign[rotation=8,attached=true]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 4 -59 18 poplar_hanging_sign[rotation=9,attached=false]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 20 -59 18 poplar_hanging_sign[rotation=9,attached=true]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 6 -59 18 poplar_hanging_sign[rotation=10,attached=false]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 22 -59 18 poplar_hanging_sign[rotation=10,attached=true]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 8 -59 18 poplar_hanging_sign[rotation=11,attached=false]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 24 -59 18 poplar_hanging_sign[rotation=11,attached=true]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 10 -59 18 poplar_hanging_sign[rotation=12,attached=false]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 26 -59 18 poplar_hanging_sign[rotation=12,attached=true]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 12 -59 18 poplar_hanging_sign[rotation=13,attached=false]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 28 -59 18 poplar_hanging_sign[rotation=13,attached=true]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 14 -59 18 poplar_hanging_sign[rotation=14,attached=false]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 30 -59 18 poplar_hanging_sign[rotation=14,attached=true]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 16 -59 18 poplar_hanging_sign[rotation=15,attached=false]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}",
+    "setblock 32 -59 18 poplar_hanging_sign[rotation=15,attached=true]{front_text:{messages:[\"poplar\",\"line 2\",\"line 3\",\"\"]},back_text:{messages:[\"back\",\"line 2\",\"line 3\",\"\"]}}"
   ],
   "steps": [
     {
@@ -154,6 +188,60 @@
     },
     {
       "shot": "turned the other ways"
+    },
+    {
+      "stand": [
+        9.5,
+        1,
+        24.5
+      ],
+      "look": [
+        9.5,
+        2.5,
+        18
+      ]
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "poplar signs hang every way"
+    },
+    {
+      "stand": [
+        25.5,
+        1,
+        24.5
+      ],
+      "look": [
+        25.5,
+        2.5,
+        18
+      ]
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "poplar signs hang from a narrow block"
+    },
+    {
+      "stand": [
+        8.5,
+        2,
+        20.5
+      ],
+      "look": [
+        8.5,
+        4.2,
+        18
+      ]
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "poplar signs hang near by"
     },
     {
       "stand": [

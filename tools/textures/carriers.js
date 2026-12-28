@@ -121,7 +121,7 @@ export function carriers (jar, facts, list) {
     }
     for (const group of groups.values()) {
       const [first, ...others] = group.sort((a, b) => busy(a) - busy(b) || a.id - b.id)
-      for (const s of others) spare(s, first, own.class, rule)
+      for (const s of others) spare(s, first, own.class, rule.grows ? { ...rule, goes: first.is } : rule)
     }
   }
   // Blocks that are all of another block.
