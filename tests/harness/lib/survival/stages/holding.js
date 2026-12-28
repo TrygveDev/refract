@@ -235,9 +235,9 @@ export default {
         await start(item)
         walks = []
         const during = await hold(ctx, 900, { during: usesIt })
-        // Refract tells for a spear up to 1.21.10. A game before 1.21.2 that stands quite still says something only
-        // once a second, so there it takes up to two.
-        const patience = what === 'iron_spear' && protocol >= 107 && protocol < 768 ? 2500 : 1000
+        // Refract tells for a spear up to 1.21.10. A game before 1.21.2 that stands quite still says nothing, so it is
+        // asked twice when the next use is overdue.
+        const patience = 1000 + (what === 'iron_spear' && protocol >= 107 && protocol < 768 ? 4 * (ctx.options.latency ?? 0) : 0)
         const after = !await ctx.until(() => !usesIt(), patience)
         seen[what] = during && !after
         if (!during) ctx.problem(`${what}: held for 0.9 s, and nobody sees it used`)
