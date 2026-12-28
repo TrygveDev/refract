@@ -75,9 +75,12 @@ packets. What is left:
 - **Stand-ins stack higher or lower than the real item** up to 1.20.4, where a stack can't say its limit itself.
 - **A piglin head on someone's head is a skeleton skull** up to 1.19.2. It is right in a slot and in the hand, but the game draws a worn
   skull with code of its own, which no pack changes. *Measured* in the packets.
-- **The player's own copper boots look like iron boots when worn** from 1.17 to 1.19.4, to 1.21.1 with the pack if they have a trim of a data pack's, and to 1.21.8 for who hasn't got the
+- **The player's own copper boots look like iron boots when worn** from 1.17 to 1.19.3, to 1.21.1 with the pack if they have a trim of a data pack's, and to 1.21.8 for who hasn't got the
   pack. Everything else is copper with the pack, or leather dyed like copper. A horse's looks like iron armor up to 1.13.2.
   Why is in [LEGACY_TEXTURES](LEGACY_TEXTURES.md). *Read in code.*
+- **A horse's copper or netherite armor looks like leather armor in its color** from 1.14 to 1.21.1. Nothing mends it: the game draws a horse's armor by the item alone, leather is the only one that takes a color, and a trim,
+  which is how the player's own gets its picture, isn't drawn on a horse. *Read in the jars.*
+- **Copper and netherite armor say "Dyed" below their name** up to 1.12.2. Nothing mends it: the game writes that line for the same number it colors the leather by, and hides it for nothing else. *Read in the jars.*
 - **A hotbar saved in creative mode forgets enchantments in full boxes** if it was saved while many boxes were in sight and is loaded
   on another day. *Read in code.* Why is in [MAPPINGS](MAPPINGS.md), "Creative stacks".
 - **A creative player who picks an item off a frame** on 1.21.3 or older gets it without what the version doesn't know. The game
@@ -169,17 +172,21 @@ packets. What is left:
 - **Who is made larger is put back at a door too low for them** up to 1.20.4, seven to eight times while they walk against it (*measured* in Mojang's games). The attribute `scale` came with 1.20.5, and an older
   game takes its own player to be 1.8 blocks high, so it walks in where the server doesn't let them. Only a command or a plugin makes a player larger. A step could stop them at the door as it does before small blocks
   (`obstacles`), if it knew every block around them.
-- **What a plugin or a command changes about a player's body does nothing for the player** up to 1.20.4: gravity, jump strength, faster digging (`block_break_speed`, `mining_efficiency`), step height, reach and size
-  (`changed-body.json`, seen on 1.8.9, 1.16.5 and 1.20.4; 1.20.6 has all of it). Kits and small games use the first three, and those games can follow. None of this is begun.
-  - *Faster digging*: `engine/dig_speed.calx` reads both numbers already, but uses them only for a block the game shows as something else. Haste and mining fatigue could stand for them all the time, and not only from the
-    server's answer to a dig on, or a quick dig would still take one way there and back longer.
-  - *Jump strength*: the effect Jump Boost adds 0.1 a level to a jump of 0.42, and a level below 0 takes away, so the closest level is at most 0.05 off.
-  - *Gravity*: no effect of those games is a smaller weight on the way up, so it takes a speed with each move, as Levitation has it on 1.8 (`engine/steps/s340_393/falls.calx`).
-  - *Step height, reach and size*: the older games have fixed numbers for these and no packet that changes them. The server would let the player do more than their game tries. A mob a plugin made small could go as its young.
+- **A step height, a reach or a size of their own does nothing for the player** up to 1.20.4 (`changed-body.json`, seen on 1.8.9, 1.16.5 and 1.20.4; 1.20.6 has all of it). Those games have fixed numbers for them and no packet that
+  changes one. How fast the player digs, how high they jump and how they fall do change (`dig_speed`, `jump_strength` and `weight` in `engine/`).
+  - *Step height*: the game stops at a whole block, and the player has to jump. To lift them from here would take a teleport at each block, a round trip after they bumped into it. With a height of less than half a block their game goes up a
+    slab and the server puts them back. *Read in code.*
+  - *Reach*: the game looks for a block or a mob 4.5 and 3 blocks away and says nothing of one further off, only that the arm swings. So the server can't tell a hit from any other swing, nor when a dig ends. With a shorter reach the
+    server turns down what is too far away.
+  - *Size*: the player's own box, eyes and pace stay. A mob a plugin made small is shown as its young (`engine/steps/s765_766/sizes.calx`), but not one whose newer look the pack brings: the displays that draw it know no size
+    (seen on 1.12.2 in run 52212036745).
+- **A player whose weight a plugin changed** climbs ladders and swims as with an ordinary one up to 1.20.4, and so does who wears elytra (`engine/weight.calx`). A level comes a round trip after the move it goes by, so the start of each
+  jump is as ever: a quarter of the weight gives 3.2 to 3.5 blocks of 3.7 at 0 ms, and mostly 2.8 to 3.5 at 100 ms. 1.8 has to be told each speed. There a line that comes unevenly makes such a jump jerk, and a heavier player jumps
+  nearly as high as ever on a slow one and only comes down faster.
 - **1.8 has no off hand.** What is there can't be seen or used, but for a shield, which goes up when the player blocks with a sword (`steps/s047_107/off_hand.calx`). Its inventory has no slot for it, and the game holds one
   thing at a time.
-- **Geysers don't throw a player up** up to 26.1, which have no such block. 26.2 and 26.3 do it by themselves, as 26.4.1 does (`PotentSulfurBlockEntity`). By their code each tick in one adds 0.2 blocks a tick to the
-  speed, up to 0.3 and a tenth more for each block of water below. It could go the way of the bubbles. *Read in code.*
+- **A geyser doesn't throw up a boat or a mount** the player steers, up to 26.1. The server leaves that to the game of who steers, and those have no geysers. The player alone is pushed by an explosion that is nothing else (`engine/geysers.calx`),
+  and an explosion moves no boat. A `vehicle_move` could, but it stops what the player is doing with it. *Read in code.*
 - **An arrow starts 0.27 blocks lower than a sneaking player's eyes** on 1.13.2 and older, whose player sneaks less deep. The server takes the newer height. *Read in code.*
 
 ### Containers and crafting
@@ -216,7 +223,7 @@ out. All *read in the client's files* unless it says otherwise.
 
 - **Stand-ins of another size**, *measured* with the table, where the old game has nothing closer that also moves and answers as the entity does: a turtle is a squid up to 1.12.2 and a phantom a bat up to 1.10.2, a bee a
   parrot or a bat up to 1.14.4, a copper golem a villager's child up to 1.20.4, a ravager an iron golem up to 1.13.2, a hoglin a cow up to 1.9.4, a camel a horse up to 1.19.2 so that it can be ridden, a llama a horse up to 1.10.2. Start: `tools/datagen/mappings/fallbacks.txt`.
-- **Newer mobs as they really look**: with the pack, the copper golem, bogged, armadillo, creaking, parched, frostbite, happy ghast, breeze, sulfur cube and both nautiluses on 1.9 and newer, and the cows, pigs and chickens of cold and warm places ([MOB_LOOKS](MOB_LOOKS.md)). So are the wolves of all coats before 1.20.5, wild, angry, tame with a collar, sitting and in armor. They walk and swim as the client's own animations say, and wear their harnesses, saddles and armor. The camel husk is one before 1.21.11, and before 26.1 the young of nearly all mobs have the shapes they got there. A young squid is still a small grown one. One that is scaled (`minecraft:scale`) has its usual size, and boats of pale oak and poplar stay oak ones: a boat is drawn although it is told to be invisible, and the player has to be able to row what is there. *Seen in Mojang's own game* on 1.20.1, 1.21.4 and 1.21.10.
+- **Newer mobs as they really look**: with the pack, the copper golem, bogged, armadillo, creaking, parched, frostbite, happy ghast, breeze, sulfur cube, cushion and both nautiluses on 1.9 and newer, and the cows, pigs and chickens of cold and warm places ([MOB_LOOKS](MOB_LOOKS.md)). So are the wolves of all coats before 1.20.5, wild, angry, tame with a collar, sitting and in armor. They walk and swim as the client's own animations say, and wear their harnesses, saddles and armor. The camel husk is one before 1.21.11, and before 26.1 the young of nearly all mobs have the shapes they got there. A young squid is still a small grown one. One that is scaled (`minecraft:scale`) has its usual size, and boats of pale oak and poplar stay oak ones: a boat is drawn although it is told to be invisible, and the player has to be able to row what is there. A hull laid over the oak one would leave its oars oak ([why](MOB_LOOKS.md#what-differs-from-the-real-mob)). *Seen in Mojang's own game* on 1.20.1, 1.21.4 and 1.21.10.
 - **Up to 1.19.3 those mobs are [on armor stands](MOB_LOOKS.md#on-armor-stands)**, 16 for a player, and 37 more that only these games lack, such as a drowned on 1.12.2 or a warden on 1.18.2. What is missing there:
   - *The rarer tropical fish on 1.9 to 1.12.2* go as the usual one most like them, so the pattern of one in ten isn't its own.
   - *Some ways to sit and lie*: a cat that lies down beside its owner, a fox that crouches and pounces, a panda that rolls or sneezes, and a young panda that sits or lies stand there.
@@ -235,7 +242,7 @@ out. All *read in the client's files* unless it says otherwise.
 - **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. The line below its name is a text display, a quarter of a block lower than in the newest game, and up to 1.19.3 it is left out:
   a stand that rides the figure would write it over the face. Also left out are a name that only shows when the player aims at the figure, and a skin the server knows by its owner's name alone, which a newer game
   looks up at Mojang. Start: `engine/steps/s772_773/figures.calx`.
-- **A cushion before 1.19.4** is falling carpets, one on the other, and a click finds it a whole block high. 1.8 has one of them, a quarter as high as it should be. Laid on a
+- **A cushion before 1.19.4** is found by a click a whole block high. With the pack it looks like itself from 1.9 on, and without it is falling carpets, one on the other. 1.8 has one of them, a quarter as high as it should be. Laid on a
   carpet, it takes that one out of the client's view until its block is told again, on 1.8, and from 1.13 to 1.17.1 if it has the same color (*read in the 1.9.4 and 1.12.2 jars*). Under a whole
   block it is dark, since these games light a falling block from the block its top is in.
 - **A thrown potion can lose its colour** on 1.9 to 1.9.4. Vanilla has the same fault.
@@ -262,8 +269,6 @@ out. All *read in the client's files* unless it says otherwise.
 - **A few mobs are still silent where today's game makes the sound itself**: a bee's hum up to 1.14.4, the wind on the back of a happy ghast, an illusioner's mirror images. *Read in code.* Start: `engine/voices.calx`.
 - **What a player reads and sees, played but not mended.** *Seen in Mojang's own games* on 24 December 2026, with the `read-*` and `see-*` scenes in `tests/harness/scenes`:
   - Honey and ominous bottles are a blue or a pink bottle in the hand up to 1.13.2.
-  - A hot spring has no gas up to 1.20.4. The newest game makes it by itself, once a second above the uppermost water over potent sulfur (`PotentSulfurBlockEntity`), and the server says nothing of it. So Refract would have to know the
-    water above each such block, whose places it only remembers for a player with the pack (`steps.s777_778.laid`). A campfire's smoke is made that way (`steps.s777_778.smoke`), from 1.9 on and with the pack: the others see no campfire that could smoke.
   - A copper torch burns orange up to 1.21.8, and green in 26.4 and from 1.21.9 on. The game makes the flame by itself, for the torch it shows there. *Seen* on 1.21.3 to 1.21.8 (run 52182758217). The torch of the soul burns blue, so it is no nearer.
   - An ice ball breaks into splinters of a snowball from 1.21 to 1.21.3: those games look only at whether it is a snowball, and not at its picture. *Seen* on 1.21.1 and 1.21.3 with `ice-ball.json` on 28 December 2026, and right from 1.21.5 on.
     The splinters could be sent as particles of the item instead, where the ball was.

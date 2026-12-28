@@ -170,6 +170,10 @@ One that is `dyed` has the color of its mob's collar, and a model for each of th
 **Red.** A mob that is hurt has seven tenths of its color and three of red (`OverlayTexture`). A game can mix a color into a model, but that only makes it darker: enough for a light mob, and hardly seen on a warden. So those in `DARK`
 in `mobs.js` have models in that red behind their own, and so have all of them up to 1.13.2, whose games mix no color into them at all. A picture that is painted for this keeps its width and height (`repaint` in `picture.calx`), because the model goes by them.
 
+**A cushion** is no mob, but it is shown the same way: one part, with a look for each of its sixteen colors. It has no head and lies one of four ways (`lies` in `likeness.calx`), and nobody steers it, so who sits on it sees
+it too. It counts as one of the mobs near the player, so of a hall full of them the farthest are carpets. The carpets that stand in for it stay where they are for the crosshair, and nobody sees them. A game draws a falling block even when it is told to be invisible, so before 1.19.4 they turn into barriers, which no game
+draws (`cushions.hide`).
+
 **What it wears.** A happy ghast's harness, a nautilus's saddle and armor, a wolf's armor and a strider's saddle are layers too: `GEAR` in `mobs.js` has each with its slot, its item, its picture and the shape Mojang has for it, and `Mob.gear` those a mob can wear. The server says
 what a mob wears (`entity_equipment`). When that changes, the mob is shown anew with those layers over its own. They don't turn red when the mob is hurt, just as in the newest game. Only grown mobs wear something, and only a mob that is `like` a `mount` in `TYPES` is
 looked at for it. Below a harness the ghast itself is a sixteenth smaller, or the two would lie in one place (`fits`, by `HappyGhastModel.setupAnim`): its models are the same, and the engine shows them smaller and closer together (`Fit`).
@@ -271,7 +275,7 @@ stands until another is three blocks nearer (`STAYS`), so that nothing changes b
 3. Add the type to `TYPES` there: what of its data says which look it has, by its name in minecraft-data, whether it can be a baby, and what it is `like` if it does more than walk.
 4. What it wears goes into `GEAR`, if its stand-in doesn't draw that by itself. Add its looks to `LOOKS` there: the type, for which values of that, the first protocol that has it, its shadow and its layers. If its renderer has a `scale` of its own, the shape needs `scale` and `lower`.
 5. `node tools/textures/build.js`. If `shapes.calx` doesn't know a call the class makes, it says which.
-6. Look at it beside the real one in Mojang's own game: `tests/harness/scenes/mobs-as-themselves.json`, `newer-mobs.json`, `mobs-that-hover.json`, `cold-and-warm-animals.json`, `sulfur-cubes.json` and `what-mobs-wear.json`, and on armor stands
+6. Look at it beside the real one in Mojang's own game: `tests/harness/scenes/mobs-as-themselves.json`, `newer-mobs.json`, `mobs-that-hover.json`, `cold-and-warm-animals.json`, `sulfur-cubes.json`, `what-mobs-wear.json` and `cushions.json`, and on armor stands
    with `mobs-on-armor-stands.json` and `mobs-on-armor-stands-touched.json` ([REAL_CLIENTS](REAL_CLIENTS.md)).
    Then play several of a kind together: `older-mobs-by-the-dozen.json`, `older-mobs-in-play.json`, `fish-and-a-warden.json` and, for what they hold, `hands-of-newer-mobs.json`.
 
@@ -288,7 +292,8 @@ A mob Mojang changes in a later version comes out right by itself, as long as it
   A pale one is the game's own wolf, so its armor isn't seen.
 - **What a nautilus or a happy ghast wears has no glint** if it is enchanted, and the ropes of a ghast that holds others on leashes aren't on its harness.
 - **A boat of pale oak or poplar is an oak one**, up to 1.21.1 and 26.2. Displays can't mend that. Nobody must see the stand-in while they are there, but a game draws a boat that is told to be invisible all the same, so there would be two boats in one
-  place. And it can't be another entity that does hide, because the player couldn't row that. Another picture for the oak boat in the pack would change every oak boat.
+  place. And it can't be another entity that does hide, because the player couldn't row that. Another picture for the oak boat in the pack would change every oak boat, and every other wood is a boat of its own already. A hull a little larger
+  than the oak one could ride in the boat and cover it. But the game moves the oars by itself, so those would stay oak, the oak hull would show whenever the boat rocks, and who sits in it alone would sit too far ahead, as with someone behind them. *Read in code.*
 - **Who is a spectator sees the stand-in** as a ghost inside the real mob, as invisible mobs look to spectators.
 - **A name stays when the player hides the screen's displays** with F1. A server isn't told of that key.
 - **On armor stands** (1.9 to 1.19.3) a mob has no shadow on the ground, and a cube gets no higher or wider. A pillager and a piglin hold their crossbow up while they load it, and an allay's arms hang down while it holds something.

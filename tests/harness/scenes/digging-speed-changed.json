@@ -1,0 +1,48 @@
+{
+  "commands": [
+    "difficulty peaceful",
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "gamerule random_tick_speed 0",
+    "gamerule immediate_respawn true",
+    "time set 6000",
+    "weather clear"
+  ],
+  "steps": [
+    {"command":"setblock 0 -59 3 oak_planks"}, {"stand":[0.5,0,0.5],"look":[0.5,1.5,3.2]}, {"wait":500},
+    {"left":900}, {"wait":400}, {"expect":"block 0 -59 3 oak_planks"},
+    {"command":"attribute {player} minecraft:block_break_speed base set 6"}, {"wait":500},
+    {"left":900,"shot":"six times as fast"}, {"wait":400}, {"expect":"block 0 -59 3 air"}, {"shot":"broken in half a second"},
+    {"key":"e"}, {"wait":500}, {"shot":"the inventory of quick hands"}, {"key":"e"}, {"wait":200},
+    {"command":"effect give {player} minecraft:haste 60 1"}, {"wait":400}, {"key":"e"}, {"wait":500}, {"shot":"with a haste of the server"}, {"key":"e"}, {"wait":200},
+    {"command":"effect clear {player}"}, {"command":"setblock 0 -59 3 oak_planks"}, {"wait":500}, {"left":900}, {"wait":400}, {"expect":"block 0 -59 3 air"},
+
+    {"command":"execute in minecraft:the_nether run forceload add 0 0"}, {"wait":1500},
+    {"command":"execute in minecraft:the_nether run fill -3 99 -3 3 104 5 air"}, {"command":"execute in minecraft:the_nether run fill -3 99 -3 3 99 5 stone"},
+    {"command":"execute in minecraft:the_nether run tp {player} 0.5 100 0.5 0 0"}, {"wait":3000}, {"shot":"in another world"},
+    {"command":"execute in minecraft:overworld run tp {player} 0.5 -60 0.5 0 0"}, {"wait":3000},
+    {"command":"setblock 0 -59 3 oak_planks"}, {"stand":[0.5,0,0.5],"look":[0.5,1.5,3.2]}, {"wait":500}, {"left":900}, {"wait":400}, {"expect":"block 0 -59 3 air"},
+
+    {"command":"kill {player}"}, {"wait":3000},
+    {"command":"setblock 0 -59 3 oak_planks"}, {"stand":[0.5,0,0.5],"look":[0.5,1.5,3.2]}, {"wait":500}, {"left":900}, {"wait":400}, {"expect":"block 0 -59 3 air"},
+
+    {"rejoin":1}, {"wait":1500},
+    {"command":"setblock 0 -59 3 oak_planks"}, {"stand":[0.5,0,0.5],"look":[0.5,1.5,3.2]}, {"wait":500}, {"left":900}, {"wait":400}, {"expect":"block 0 -59 3 air"},
+
+    {"command":"attribute {player} minecraft:block_break_speed base set 0.5"}, {"command":"setblock 0 -59 3 oak_planks"}, {"wait":500},
+    {"left":4000}, {"wait":300}, {"expect":"block 0 -59 3 oak_planks"}, {"shot":"half as fast and not through"}, {"left":7500}, {"wait":300}, {"expect":"block 0 -59 3 air"},
+    {"command":"attribute {player} minecraft:block_break_speed base set 0"}, {"command":"setblock 0 -59 3 dirt"}, {"wait":500},
+    {"left":2500,"shot":"no dig at all"}, {"wait":300}, {"expect":"block 0 -59 3 dirt"}, {"shot":"the dirt is there"},
+    {"command":"attribute {player} minecraft:block_break_speed base set 1024"}, {"command":"setblock 0 -59 3 stone"}, {"wait":500},
+    {"left":80}, {"wait":400}, {"expect":"block 0 -59 3 air"},
+
+    {"command":"attribute {player} minecraft:block_break_speed base reset"}, {"command":"setblock 0 -59 3 oak_planks"}, {"wait":500},
+    {"left":900}, {"wait":400}, {"expect":"block 0 -59 3 oak_planks"}, {"left":4000}, {"wait":400}, {"expect":"block 0 -59 3 air"},
+    {"key":"e"}, {"wait":500}, {"shot":"the inventory of ordinary hands"}, {"key":"e"}, {"wait":200},
+
+    {"command":"attribute {player} minecraft:mining_efficiency base set 72"}, {"command":"item replace entity {player} hotbar.0 with minecraft:diamond_pickaxe"}, {"key":"1"},
+    {"command":"setblock 0 -59 3 obsidian"}, {"wait":500}, {"left":1900}, {"wait":400}, {"expect":"block 0 -59 3 air"},
+    {"command":"setblock 0 -59 3 dirt"}, {"wait":300}, {"left":1200,"shot":"dirt with a pickaxe"}, {"wait":400}, {"expect":"block 0 -59 3 air"},
+    {"command":"attribute {player} minecraft:mining_efficiency base reset"}
+  ]
+}

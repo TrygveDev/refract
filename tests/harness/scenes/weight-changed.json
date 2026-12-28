@@ -1,0 +1,41 @@
+{
+  "commands": [
+    "difficulty peaceful",
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "gamerule random_tick_speed 0",
+    "gamerule immediate_respawn true",
+    "gamerule fall_damage false",
+    "time set 6000",
+    "weather clear"
+  ],
+  "steps": [
+    {"command":"fill -3 -60 4 3 -58 9 stone"}, {"command":"fill 20 -60 -3 26 -41 3 stone"}, {"command":"fill -8 -60 0 -8 -50 0 stone"}, {"command":"fill -7 -60 0 -7 -50 0 ladder[facing=east]"},
+    {"stand":[0.5,0,0.5],"look":[0.5,1.6,9.5]}, {"wait":500}, {"command":"say ordinary weight"}, {"hold":"space","ms":120}, {"wait":1200},
+    {"command":"attribute {player} minecraft:gravity base set 0.02"}, {"wait":400}, {"command":"say a quarter of the weight"}, {"hold":"space","ms":120}, {"wait":700},
+    {"shot":"a jump with little weight"}, {"key":"e"}, {"wait":300}, {"shot":"the inventory in the air"}, {"key":"e"}, {"wait":1800},
+    {"command":"say once more"}, {"hold":"space","ms":120}, {"wait":2900},
+    {"command":"say up a wall of three"}, {"stand":[0.5,0,2.5],"look":[0.5,1.6,9.5]}, {"wait":600}, {"press":"w"}, {"hold":"space","ms":120}, {"wait":1100}, {"release":"w"}, {"wait":1900},
+    {"expect":"entity @a[name={player},x=-20,dx=40,y=-57,dy=1,z=3,dz=7]"},
+    {"command":"say hopping with the key held"}, {"stand":[0.5,0,-10.5],"look":[0.5,1.6,-40.5]}, {"wait":600}, {"press":"w"}, {"hold":"space","ms":7500}, {"release":"w"}, {"wait":2500},
+    {"command":"say off a tower"}, {"stand":[25.5,19,0.5],"look":[60.5,20,0.5]}, {"wait":600}, {"hold":"w","ms":500}, {"wait":5500},
+    {"command":"say on a ladder"}, {"stand":[-6.5,0,0.5],"look":[-9.5,1.6,0.5]}, {"wait":600}, {"hold":"w","ms":2500}, {"wait":300}, {"shot":"on a ladder"}, {"wait":3500},
+    {"command":"fill -2 -61 -2 2 -61 2 slime_block"}, {"stand":[0.5,0,0.5],"look":[0.5,1.6,9.5]}, {"wait":600}, {"command":"say on slime"}, {"hold":"space","ms":120}, {"wait":7000},
+    {"command":"fill -2 -61 -2 2 -61 2 grass_block"}, {"command":"fill -2 -60 -2 2 -57 2 glass hollow"}, {"command":"fill -1 -60 -1 1 -57 1 water"},
+    {"stand":[0.5,0,0.5],"look":[0.5,1.6,9.5]}, {"wait":600}, {"command":"say in water"}, {"hold":"space","ms":3000}, {"wait":2500}, {"command":"fill -2 -60 -2 2 -57 2 air"},
+    {"stand":[0.5,0,0.5],"look":[0.5,1.6,9.5]}, {"wait":600}, {"command":"effect give {player} minecraft:levitation 2 1"}, {"command":"say with a levitation of the server"}, {"wait":6500},
+    {"command":"effect give {player} minecraft:slow_falling 6 0"}, {"wait":300}, {"command":"say with slow falling"}, {"hold":"space","ms":120}, {"wait":4500}, {"command":"effect clear {player}"},
+    {"command":"execute in minecraft:the_nether run forceload add 0 0"}, {"wait":1500}, {"command":"execute in minecraft:the_nether run fill -3 99 -3 3 109 5 air"},
+    {"command":"execute in minecraft:the_nether run fill -3 99 -3 3 99 5 stone"}, {"command":"execute in minecraft:the_nether run tp {player} 0.5 100 0.5 0 0"}, {"wait":3000},
+    {"command":"say in another world"}, {"hold":"space","ms":120}, {"wait":2900},
+    {"command":"execute in minecraft:overworld run tp {player} 0.5 -60 0.5 0 0"}, {"wait":3000},
+    {"command":"kill {player}"}, {"wait":3000}, {"stand":[0.5,0,0.5],"look":[0.5,1.6,9.5]}, {"wait":600}, {"command":"say in a new life"}, {"hold":"space","ms":120}, {"wait":2900},
+    {"rejoin":1}, {"wait":1500}, {"command":"say joined again"}, {"hold":"space","ms":120}, {"wait":2900},
+    {"command":"attribute {player} minecraft:gravity base set 0.16"}, {"wait":600}, {"command":"say twice the weight"}, {"hold":"space","ms":120}, {"wait":1000}, {"command":"say once more so heavy"}, {"hold":"space","ms":120}, {"wait":1000},
+    {"key":"e"}, {"wait":300}, {"shot":"the inventory of who is heavy"}, {"key":"e"}, {"wait":200},
+    {"command":"say off a tower and heavy"}, {"stand":[25.5,19,0.5],"look":[60.5,20,0.5]}, {"wait":600}, {"hold":"w","ms":500}, {"wait":2500},
+    {"stand":[0.5,0,0.5],"look":[0.5,1.6,9.5]}, {"wait":600}, {"command":"attribute {player} minecraft:gravity base set -0.01"}, {"command":"say less than nothing"}, {"wait":2500},
+    {"command":"attribute {player} minecraft:gravity base reset"}, {"command":"say and as ever"}, {"wait":2500}, {"hold":"space","ms":120}, {"wait":1200},
+    {"key":"e"}, {"wait":300}, {"shot":"the inventory of who weighs what everybody does"}, {"key":"e"}, {"wait":200}
+  ]
+}

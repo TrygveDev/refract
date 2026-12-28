@@ -9,6 +9,7 @@ import steps.s765_766.blocks.{CHANGED, entity_down}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, Through}
 import steps.s765_766.items.{Stack, read_cost, read_stack, slot_down, write_slot}
+import steps.s765_766.sizes
 import steps.s765_766.particles.{ENTITY_EFFECT_765, EXPLOSION_765, Particle, read_particle, rgb, write_particle}
 import steps.s765_766.store.{AREA_EFFECT_CLOUD_766, BOGGED_766, FALLING_BLOCK_766, HORSE_766, LLAMA_766, OMINOUS_ITEM_SPAWNER_766, Store, TRADER_LLAMA_766, named, plain}
 import steps.s765_766.names.{DYES, RECIPE_SERIALIZERS}
@@ -158,6 +159,7 @@ pub struct Login {}
 impl Handler<Store> for Login {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.store.entities = Map<i32, i32>()
+        ctx.store.sizes.clear()
         ctx.store.shows_to(ctx.words.client)
         // Entity ID, hardcore.
         try ctx.r.copy_to(mut ctx.w, 5usize)
@@ -251,17 +253,26 @@ impl Handler<Store> for RemoveEffect {
 /// `entity_update_attributes` (vanilla `update_attributes`): the attribute is a registry ID in
 /// 1.20.6 and its name in 1.20.4 (`minecraft:generic.max_health`); the eight attributes 1.20.6
 /// added go with their modifiers, and `generic.jump_strength` is 1.20.4's `horse.jump_strength`.
-/// Modifiers (UUID, amount, operation byte) are the same.
+/// Modifiers (UUID, amount, operation byte) are the same. `generic.scale` makes some mobs small (`sizes`).
 pub struct UpdateAttributes {}
 
 impl Handler<Store> for UpdateAttributes {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.w.varint(try ctx.r.varint())
+        let entity = try ctx.r.varint()
+        ctx.w.varint(entity)
         let n = try ctx.r.count(MAX_LIST)
         var body = Writer.new()
         var kept = 0
         for _ in 0usize..n {
-            let to = try ctx.store.down.attribute(try ctx.r.varint())
+            let attribute = try ctx.r.varint()
+            if attribute == sizes.SCALE {
+                let base = try ctx.r.f64()
+                let by = try ctx.r.count(MAX_LIST)
+                let scale = try sizes.comes_to(base, by, mut ctx.r)
+                sizes.scaled(mut ctx, entity, scale)
+                continue
+            }
+            let to = try ctx.store.down.attribute(attribute)
             var one = Writer.new()
             try ctx.r.copy_to(mut one, 8usize)
             let modifiers = try ctx.r.count(MAX_LIST)
@@ -398,7 +409,8 @@ impl Handler<Store> for SpawnEntity {
         try ctx.r.copy_to(mut ctx.w, 16usize)
         let kind = try ctx.r.varint()
         ctx.w.varint(try ctx.store.down.entity(kind))
-        if watched(kind) {
+        _ = ctx.store.sizes.remove(id)
+        if watched(kind) or sizes.changes(kind) {
             ctx.store.entities.insert(id, kind)
         } else {
             _ = ctx.store.entities.remove(id)
@@ -422,7 +434,9 @@ impl Handler<Store> for RemoveEntities {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let n = try ctx.r.count(MAX_LIST)
         for _ in 0usize..n {
-            _ = ctx.store.entities.remove(try ctx.r.varint())
+            let id = try ctx.r.varint()
+            _ = ctx.store.entities.remove(id)
+            _ = ctx.store.sizes.remove(id)
         }
         ctx.pass()
     }
@@ -439,6 +453,7 @@ impl Handler<Store> for RemoveEntities {
 /// - **Llama** and **trader llama**: the variant moves from 20 to 21, past the carpet colour.
 /// - **Bogged** (as a skeleton) loses `sheared`, and an **ominous item spawner**'s item is that of an
 ///   item display.
+/// - Whether a mob is young, an armor stand small and how large a slime is go by the mob's `scale` too (`sizes`).
 /// - Values of the serializers 1.20.4 lacks (`wolf_variant`, `armadillo_state`) go.
 pub struct EntityMetadata {}
 
@@ -453,6 +468,7 @@ impl Handler<Store> for EntityMetadata {
                 break
             }
             let id = try ctx.r.varint()
+            if try sizes.aged(mut ctx.store, entity, kind, index, id, mut ctx.r, mut ctx.w) { continue }
             if id == S_PARTICLES {
                 let colour = try mixed_colour(ctx.store, mut ctx.r)
                 if index == EFFECTS_INDEX {
@@ -495,12 +511,12 @@ impl Handler<Store> for EntityMetadata {
     }
 }
 
-// A cloud's color is among its first entries in 1.20.4, and so is what a spawner's item is shown as.
+// A cloud's color is among its first entries in 1.20.4, and so is what a spawner's item is shown as. An armor stand is small by the last of them.
 impl Quick<Store> for EntityMetadata {
     fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
         let entity = try r.varint()
         let kind = store.entities.get(entity) ?? -1
-        return if kind == AREA_EFFECT_CLOUD_766 or kind == OMINOUS_ITEM_SPAWNER_766 { Seen.Full } else { Seen.Same }
+        return if kind == AREA_EFFECT_CLOUD_766 or kind == OMINOUS_ITEM_SPAWNER_766 or kind == sizes.ARMOR_STAND { Seen.Full } else { Seen.Same }
     }
 }
 

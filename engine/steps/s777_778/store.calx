@@ -9,6 +9,7 @@ import steps.s777_778.lights.{Lights}
 import steps.s777_778.looks.{Look}
 import steps.s777_778.obstacles.{Obstacles, body_of}
 import steps.s777_778.shelved.{Shelves}
+import steps.s777_778.springs.{Springs}
 import steps.s777_778.maps.{DROWNED_778, FROSTBITE_778, HUSK_778, Maps, ZOMBIE_778, ZOMBIE_VILLAGER_778, ZOMBIFIED_PIGLIN_778}
 import types.fires.{Fires}
 import wire.{Position}
@@ -61,6 +62,8 @@ pub struct Store {
     pub coats: Laid
     /// What lies on the shelves, for a game that has none.
     pub shelves: Shelves
+    /// Where there may be geysers, for a game that has none.
+    pub springs: Springs = Springs {}
     /// The blocks that give the client another light than the server has.
     pub lights: Lights = Lights {}
     /// The trial spawners of the last change of blocks that had any, with their states. The server tells of what is in a block right behind the
@@ -90,6 +93,7 @@ pub fn serve(store: mut Store, client: i32) {
     store.hand.serve(client)
     store.obstacles.serve(client)
     store.shelves.serve(client)
+    store.springs.serve(client)
     store.coats.serve(client)
     store.lights.serve(client)
 }
@@ -104,6 +108,7 @@ impl Store {
         self.obstacles.clear()
         self.coats.leave()
         self.shelves.leave()
+        self.springs.leave()
         self.lights.leave()
         self.mount = -1
     }

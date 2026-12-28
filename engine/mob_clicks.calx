@@ -66,6 +66,9 @@ const LAST_SLOT: u8 = 0x7F
 /// for a window with those numbers.
 pub const PLAYER: i32 = -2
 const OFFHAND: i32 = 40
+
+/// Elytra among the items of 26.4.1.
+const ELYTRA: i32 = 997
 /// In the player's own window the hotbar is at 36 and the off hand right behind it. Every other window that
 /// shows the player's slots has these 36 at its end, the hotbar last.
 const HOTBAR: i32 = 36
@@ -140,6 +143,8 @@ pub struct Hands {
     selected: usize = 0
     /// Whether something is worn on the head, the chest, the legs and the feet.
     worn: [bool; 4] = [false, false, false, false]
+    /// Whether it is elytra on the chest.
+    pub glides: bool = false
     /// The last window the server filled, and how many slots it has.
     window: i32 = 0
     size: i32 = 0
@@ -286,6 +291,7 @@ impl MobClicks {
     /// The slot gets `held`.
     pub fn fill(self, h: mut Hands, window: i32, slot: i32, held: Parts) {
         h.wear(window, slot, true)
+        if held.item == ELYTRA and on_chest(window, slot) { h.glides = true }
         let at = h.place(window, slot) else return
         h.slots[at] = none
         if held.size() > MAX_STACK { return }
@@ -393,6 +399,9 @@ impl MobClicks {
     }
 }
 
+// Whether slot `slot` of window `window` is for what is worn on the chest.
+fn on_chest(window: i32, slot: i32) -> bool { return if window == PLAYER { slot == 38 } else { window == 0 and slot == 6 } }
+
 impl Hands {
     pub fn new() -> Hands {
         var slots = List<Stack?>()
@@ -421,6 +430,7 @@ impl Hands {
     fn wear(mut self, window: i32, slot: i32, on: bool) {
         let at = if window == PLAYER { 39 - slot } else if window == 0 { slot - 5 } else { return }
         if at >= 0 and at < 4 { self.worn[usize.wrap(at)] = on }
+        if on_chest(window, slot) { self.glides = false }
     }
 
     /// Whether something is worn at `at`, from the head down.

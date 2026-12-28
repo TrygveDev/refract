@@ -128,13 +128,14 @@ PR <full URL>, head <SHA>, <merged | open: reason>
 ## Updating the compatibility chart
 
 When a direct client route is enabled or re-tested, use the [recording workflow](TESTING.md#recording-compatibility)
-and include the results and what the script writes in the PR. Protocol steps alone do
-not establish that a client can join Calcite. Run `node tests/harness/bin/compatibility.js --check`
-before pushing a change to recorded results.
+and include `docs/compatibility.json` in the PR. Protocol steps alone do
+not establish that a client can join Calcite.
 
-**Did you mend something a player notices, or find something new?** Change its line in `docs/what-differs.json` in the same pull request
-and run `node tests/harness/bin/compatibility.js`, which writes [COMPATIBILITY](../COMPATIBILITY.md). The numbers there come from the tables and
-the other generated pages, so run it after their generators too ([how](TESTING.md#the-numbers-on-that-page)).
+**Did you mend something a player notices, or find something new?** Change its line in `docs/what-differs.json` in the same pull request.
+`node tests/harness/bin/compatibility.js` says whether the tables bear it out ([how](TESTING.md#the-numbers-on-that-page)).
+
+**Don't commit the pages made from those**: `docs/COMPATIBILITY.md`, `docs/BLOCKS.md`, `assets/compatibility.svg` and the table of versions in both READMEs.
+They are [renewed in a pull request of their own](CI.md#the-compatibility-pages), with `node tests/harness/bin/compatibility.js --write`, and in any other they only bring conflicts. `ci` shows on its page what yours changes on them.
 
 ## A new Minecraft version
 

@@ -1,7 +1,7 @@
 // How much of the newest version each older one has as itself, and uses in the same way.
 //
 // Nothing here is typed by hand: every number is counted from a table Refract itself uses, or read from the "by version"
-// table of a page that is generated from one. So a change to those moves it, and `ci` asks for a new COMPATIBILITY.md.
+// table of a page that is generated from one. So a change to those moves it.
 import fs from 'node:fs'
 import path from 'node:path'
 import { repoRoot } from './paths.js'
