@@ -23,7 +23,7 @@ import steps.s340_393.items.{egg_mob}
 import steps.s765_766.pages.{whole_words}
 import steps.s765_766.store.{Store, named}
 import steps.s765_766.within.{Within, blind}
-import textures.trims.{PICTURED, UNKNOWN_TRIM, copper_tag, is_copper, pictured}
+import textures.trims.{PICTURED, UNKNOWN_TRIM, copper_tag, is_copper, off_copper, pictured, worn_tag}
 import types.heads.{give_id}
 import types.inside.{Held}
 import types.json_text.{stored_json, stored_page}
@@ -596,6 +596,10 @@ fn component(s: Store, kind: i32, r: mut Reader, p: mut Parts, depth: i32) ! Err
                 p.tag.insert(String("Trim"), copper_tag())
             } else if let m = material {
                 if let pa = pattern {
+                    if off_copper(pa) != none {
+                        p.tag.insert(String("Trim"), worn_tag(m, pa))
+                        return
+                    }
                     var trim = LinkedMap<String, Tag>()
                     trim.insert(String("material"), Tag.String(m))
                     trim.insert(String("pattern"), Tag.String(pa.copy()))
@@ -915,7 +919,7 @@ fn holder_name(s: Store, r: mut Reader, registry: str) -> String? ! Error {
         _ = try r.varint()
         _ = try nbt_of(mut r)
         _ = try r.bool()
-        if is_copper(asset) { return some(asset) }
+        if is_copper(asset) or off_copper(asset) != none { return some(asset) }
     } else {
         // Asset, translation key.
         _ = try r.string(MAX_STRING)

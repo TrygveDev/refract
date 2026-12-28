@@ -238,8 +238,8 @@ impl ItemLooks {
 
     /// What tells the client how `item` looks when worn, where its stand-in would look like itself: an
     /// `equippable` and its body. Games before 1.21.2 go by the item alone, but from 1.20 on armor can have a trim that shows it
-    /// (`textures.trims`), which the step to 1.21.1 makes of this.
-    pub fn dressed(self, item: i32) -> (i32, Writer)? {
+    /// (`textures.trims`), which the step to 1.21.1 makes of this. `trimmed` is what such a game is to show if the armor has a trim of its own (`textures.trims.on_copper`).
+    pub fn dressed(self, item: i32, trimmed: String? = none) -> (i32, Writer)? {
         if self.how != How.Model and not self.trims {
             return none
         }
@@ -254,7 +254,7 @@ impl ItemLooks {
         // The server plays the sound, and says who can wear what.
         w.bool(false)
         w.bool(true)
-        w.string(asset, MAX_STRING)
+        w.string(trimmed?.copy() ?? asset, MAX_STRING)
         w.bool(false)
         w.bool(false)
         // It can be dispensed and swapped, and wears out. A click on an animal does nothing by itself.
