@@ -636,12 +636,42 @@ install something, which is what Refract is there to avoid.
 | Limit in the game | 50 MB on 1.8.9, 100 MB on 1.16.5 |
 | Joining, no pack offered | No change |
 | Joining, answered at once | 25 to 90 ms from the offer to the first chunk, with a bot on the same machine |
-| Loading in a real 1.9 to 1.13.2 | The game stands still, the first time for 5 to 18 s on GitHub's machines, which have no graphics card and two of these games each, and once for over 20 (run 52255659682). In 0.3.0 it was 3 to 13 (run 51536623826). What grew most is the area of the pictures: with the game's own it is about 2.0 times 2048x1024 on 1.9 to 1.10.2, where it was 0.4, and 1.3 of that is the sheets of newer mobs, nearly half of them in red for a mob that is hurt. Up to 1.12.2 a game works out a smaller copy of each picture four times over, dot by dot and as slowly where there is nothing to see. That alone was 3 of 5 s on 1.9.2 and 1.12.2 in run 52264278827, by thread dumps, and next to nothing on the machine 1.11 had there. The pack of 0.3.0 took 2 s on both, with no such work in any dump (run 52264283098) |
+| Loading in a real 1.9 to 1.13.2 | The game stands still, TIMES on GitHub's machines, which have no graphics card. [What it takes and why](#how-long-a-game-loads) |
 | Loading in a real 1.16.5 | 3 s from yes to loaded, on a CI runner without a graphics card, most of it the game reloading its own resources. That grows with the player's own packs |
 | Later joins | The file is kept under its hash or address and not downloaded again. The game still reloads |
 
 Refract holds back what the server sends between the offer and the answer, 30 seconds at most. A chunk
 that left before the answer would keep the old look until it is loaded again, or sent once more ([below](#how-it-works)).
+
+### How long a game loads
+
+Up to 1.13.2 a game stands still from the player's yes until it has loaded the pack, and up to 1.12.2 it [answers nothing meanwhile](#2-other-packs-refusals-and-failures). From "Reloading ResourceManager" in its log to when it reads again, in Mojang's own games, the two packs in turns on the same machine:
+
+TABLE
+
+**The large picture.** Such a game puts every picture that some model names on one, and makes four smaller copies of that for what is far away. From 1.9 to 1.12.2 that is the most of it: each dot of a copy takes four powers (`Math.pow`), and a power of nothing, which is what an empty
+dot asks for, takes 118 to 276 ns on GitHub's Intel processors and 11 to 32 on its AMD ones, in the Java these games come with (8u202). In the game an empty dot was 1.1 µs on Intel. That is why the same pack took 5.2 s on one machine and 2.0 on another, and why
+a time says nothing without the processor it is from. 1.13.2 makes the copies another way and hardly notices. What it takes is for the models and the files, by thread dumps (run 52282898560).
+
+| Dots on the large picture | 1.8.9 | 1.9.4 | 1.10.2 | 1.11.2 | 1.12.2 | 1.13.2 |
+|---|---|---|---|---|---|---|
+| The game alone | 0.21 million | 0.23 | 0.24 | 0.24 | 0.24 | 0.30 |
+| With the pack as it was on 28 December 2026 | 0.26 | 4.18 | | | 3.92 | 3.76 |
+| With the pack now | SIZES |
+| Of a quarter as many in the first copy, empty before | | 0.66 | | | 0.62 | 0.59 |
+| and now | EMPTIES |
+
+**What is done about it** (`tools/textures/packing.js`, `laid_out` in `engine/textures/picture.calx`). The models of a mob show about a quarter of its picture, and these games take only square ones, so most of what they made copies of was never seen. Now `build.js` finds out which sides the
+models of each shape show, lays them out next to each other on the smallest square that holds them, and the recipe says where each went (section 15). The server cuts the pictures, and the models it makes say the new places. Shapes that share a picture share the layout, and
+so do the colors of one picture, a hurt mob's red among them. Each piece begins at an even dot, because the first copy takes two by two. The pictures themselves are as they were: the same dots in the same faces.
+
+What is left between the pieces has a color of the picture and isn't empty, for the powers' sake. Nobody sees it. A face ends a hair inside its piece, and what is worn or held is drawn from the large picture itself, never from a smaller copy
+(`setBlurMipmap(false, false)` around it, *read in the jars* of 1.9.4, 1.12.2 and 1.13.2). SEEN
+
+**The limit.** `packing.test.js` fails in `ci` when a game up to 1.13.2 has more than 2.8 million dots on its large picture, or more than 180,000 empty ones in the first copy. `build.js` counts both and writes them to `made.json`. A new mob needs nothing by hand, as its picture is laid out like
+the others. If the test fails, look first for a picture that isn't laid out: a window or an item of its own, with much around it that nobody sees. Fill or cut that. Raise the limit only with times from Intel and AMD beside it.
+
+**What is left** over 0.3.0 is the number of models and of pictures, 12,000 and 1,800 on 1.12.2: [ROADMAP](ROADMAP.md).
 
 ## How it works
 
