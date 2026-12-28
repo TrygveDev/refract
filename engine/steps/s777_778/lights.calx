@@ -283,8 +283,9 @@ impl Lights {
     }
 }
 
-// In 26.4: a candle (one, lit and dry), cave vines without berries, a lightning rod, and stone.
+// In 26.4: a candle (one, lit and dry) and one that is out, cave vines with berries and without, a lightning rod, and stone.
 const CANDLE: i32 = 27283
+const UNLIT: i32 = 27285
 const BERRIES: i32 = 35723
 const PICKED: i32 = 35724
 const ROD: i32 = 35450
@@ -297,13 +298,13 @@ fn a_block_whose_light_the_client_knows_is_nothing_to_it() {
     for client in [47, 404, 754, 774] {
         assert(reach_of(client, STONE) == 0 and reach_of(client, -1) == 0 and reach_of(client, 1 << 30) == 0, "{client}")
     }
-    // 1.17 has candles and cave vines.
-    for state in [CANDLE, PICKED] {
-        assert(reach_of(754, state) == 13 and reach_of(477, state) == 13 and reach_of(755, state) == 0, "{state}: {reach_of(754, state)}")
+    // 1.17 has candles and cave vines. Those without berries are as dark to the client as they are, and so is a candle that is out.
+    for (state, reach) in [(CANDLE, 13), (BERRIES, 13), (PICKED, 0), (UNLIT, 0)] {
+        assert(reach_of(754, state) == reach and reach_of(477, state) == reach and reach_of(404, state) == reach and reach_of(755, state) == 0, "{state}: {reach_of(754, state)}")
     }
     // Up to 1.13.2 what it takes for dark, such as vines, and what it takes for a lamp that hardly shines: a candle and a rod.
     for client in [47, 107, 404] {
-        for (state, glares) in [(BERRIES, 0), (PICKED, 0), (CANDLE, 13), (ROD, 13)] { assert(reach_of(client, state) == 13 and glares_from(client, state) == glares, "{client}: {state}") }
+        for (state, glares) in [(BERRIES, 0), (CANDLE, 13), (ROD, 13)] { assert(reach_of(client, state) == 13 and glares_from(client, state) == glares, "{client}: {state}") }
     }
     assert(reach_of(477, ROD) == 13 and glares_from(477, ROD) == 0)
     var l = Lights { client: 754 }
@@ -345,14 +346,14 @@ fn light_comes_as_far_as_the_blocks_reach() {
 fn games_with_light_in_their_chunks_get_those_once_a_second() {
     var l = Lights { client: WITH_CHUNKS }
     var glow = Glow {}
-    l.set(mut glow, spot(8, 70, 8), PICKED)
+    l.set(mut glow, spot(8, 70, 8), BERRIES)
     let (parts, first) = l.shine(glow, 100)
     assert(parts.is_empty() and first.len() == 5usize and first.contains((0, 0)), "{first.len()}")
     // The next wait for each other.
     let (_, soon) = l.shine(glow, 101)
     assert(soon.is_empty())
     var beside = Glow {}
-    l.set(mut beside, spot(24, 70, 8), PICKED)
+    l.set(mut beside, spot(24, 70, 8), BERRIES)
     let (_, still) = l.shine(beside, 119)
     assert(still.is_empty() and l.rest(119).is_empty())
     let all = l.rest(120)
@@ -375,7 +376,7 @@ fn a_candle_whose_model_comes_gets_its_light_again() {
 fn a_lamp_on_a_clock_brings_chunks_less_and_less_often() {
     var l = Lights { client: 340 }
     var glow = Glow {}
-    l.set(mut glow, spot(8, 70, 8), PICKED)
+    l.set(mut glow, spot(8, 70, 8), BERRIES)
     var times = List<i64>()
     for now in 100i64..700 {
         let (_, chunks) = l.shine(glow, now)
@@ -393,7 +394,7 @@ fn a_lamp_on_a_clock_brings_chunks_less_and_less_often() {
 fn chunks_that_wait_are_nothing_to_another_world() {
     var l = Lights { client: WITH_CHUNKS }
     var glow = Glow {}
-    l.set(mut glow, spot(8, 70, 8), PICKED)
+    l.set(mut glow, spot(8, 70, 8), BERRIES)
     // Those of another world are nothing to it.
     let (_, again) = l.shine(glow, 200)
     let (_, late) = l.shine(glow, 201)

@@ -336,3 +336,29 @@ fn on_1_8_what_is_near_the_player_keeps_its_light() {
         }
     }
 }
+
+@test
+fn candles_put_down_in_a_row_are_lit_and_put_out_at_once() {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    // Up to 1.13.2 by their chunks, and so it is from 1.14 on with a host that has no light of its own.
+    for client in [335, 340, 404, 477, 754] {
+        var t = joined(mut atlas, client, pack: true)
+        if client > 404 {
+            var w = Writer.new()
+            w.raw(unlit_message())
+            _ = told(mut t, client, "custom_payload", w)
+        }
+        t.clock(100)
+        _ = goes(mut t, client, 10.5)
+        // One, two and three that don't burn have no light to bring.
+        for (now, state) in [(200i64, CANDLE + 2), (216, CANDLE + 6), (232, CANDLE + 10)] {
+            t.clock(now)
+            assert(put(mut t, client, 8, 8, state).chunks.is_empty() and goes(mut t, client, 10.5).chunks.is_empty() and second(mut t, client).chunks.is_empty(), "{client}: {state}")
+        }
+        // Lit, put out, and lit and dug.
+        for (now, state) in [(240i64, CANDLE + 8), (310, CANDLE + 10), (380, CANDLE + 8), (450, 0)] {
+            t.clock(now)
+            assert(put(mut t, client, 8, 8, state).chunks.contains((0, 0)), "{client}: {state}")
+        }
+    }
+}
