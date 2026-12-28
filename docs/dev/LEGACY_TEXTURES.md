@@ -419,12 +419,22 @@ definitions, which say what changes the look.
 does to a model in each place hides one of them. In a slot, in a frame and on the ground the spear is looked at from its tip and pressed next to flat, and the picture for the slot is made four times as large. In
 the hand that one is pressed together instead, and lies inside the head. The spear is as thick there as 26.4.1's by 24 copies of its picture, one behind another. With sides of its own, as the game gives a picture, it
 was a dark block over every slot, frame and spear on the ground, because one looks at those from the tip (run 52187087893). A copy has no width from there, and in the hand the light on a side is that on the front.
-Seen beside 26.4.1 in Mojang's own 1.9.4, 1.12.2, 1.16.5, 1.21.3, 1.21.4 and 1.21.10 (scene `charging-spear.json`, run 52189551989, every picture looked at). What is pressed that flat has the wrong light in a frame and on
-the ground up to 1.20.4: 1.9.4 and 1.12.2 draw it as bright as its picture is, and 1.16.5 at some 60 % of what it should be.
+Seen beside 26.4.1 in Mojang's own 1.9.4, 1.12.2, 1.16.5, 1.21.3, 1.21.4 and 1.21.10 (scene `charging-spear.json`, run 52189551989, every picture looked at).
+
+What is pressed that flat has the wrong light in a frame and on the ground up to 1.20.4: 1.9.4 and 1.12.2 draw it as bright as its picture is, and 1.16.5 at some 60 % of what it should be. So up to 1.21.1 a spear
+that lies somewhere is an item of its own in the table (`LYING` in `data.js`), with the newest game's flat model for a slot.
 
 The newest game also lifts the arm that holds a spear, by 26 degrees more than with a sword, and older ones don't: there the
 spear is turned by as much, up to 1.21.10. While somebody charges with one, the arm of 1.21.2 to 1.21.10 is that of a raised shield, and from 1.21.4 on the spear has a model for that too, which points along
-the look (`HOLDS` in `files.js`). On 1.21.2 and 1.21.3 it stands upright then.
+the look (`HOLDS` in `files.js`). Older games know no such model, and up to 1.21.1 no arm either: what
+they show held up when somebody uses it is a shield, and that has another model while it is. So up to 1.21.3 a spear in somebody else's hand goes as a shield (`GUARD` in `data.js`) that looks like the spear at rest,
+and like the charged one while it is held up. The player's own stays what it was, since a shield in their hand would block and slow them. Three things about it:
+
+- Up to 1.10.2 the game colors a flat picture on a shield like a banner, by the number of the stack (`ItemColors`, 1.10.2 jar), and a charged spear was blue (run 52195184537). One with sides of its own isn't colored.
+- The shield's own model has to be in the pack for this, as the older game has it. The newest one holds it another way in some places (`asOlder` in `files.js`).
+- Up to 1.12.2 the arm goes down when the stack in the hand is another one, which it is after a hit that wears the spear. *Read in the jars.*
+
+Seen beside 26.4.1 in Mojang's own 1.9.4, 1.10.2, 1.11.2, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.20.4, 1.21.1 and 1.21.3 (`charging-spear.json`, run 52196985870, every picture looked at).
 The newest game's arm also follows the head (`SpearAnimations.thirdPersonHandUse`, 26.4.1) and an older one's the body, so there a spear leans to the side while somebody looks over their shoulder. A model can't know of that.
 
 **A stack of an item that wears out.** Most missing items stack, and 1.9 to 1.13.2 only tell items apart that wear out
