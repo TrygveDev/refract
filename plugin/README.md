@@ -70,12 +70,8 @@ Every single version, how each number is counted, and what was played in Mojang'
   53 ms for 50. A tick has 50 ms in all, so that server ran slowly. Nobody has tried 100. [The numbers](../docs/dev/TESTING.md#what-older-players-cost).
 - **A slow server can take some minutes longer to make its packs**, and players on older versions see the usual stand-ins until then. The log may say `Plugin refract ran over its time budget in async`.
   Refract takes that step again, and after three of them it waits for a minute, since Calcite turns a plugin off after five. `newer_sounds = false` in [the settings](#settings) takes the sounds' share of that work away.
-- **Small blocks shown as something you can walk through**, such as a lantern shown as a torch up to 1.13.2, or a candle up to 1.16.5: one click
-  is enough to break it, and it is gone when the server is through. A slow one is in sight again until then.
-- **On 1.9 to 1.10.2, where a llama looks like a donkey**, a click on one with a chest while sneaking has sometimes put the player in the saddle in our tests, instead of opening the chest. 0.2.0 did
-  that too, and we don't know why yet.
-- **Crossbows load too fast on 1.8 to 1.13.2**, which have none of their own. If your server has PvP, keep that in mind.
-- **On a slow connection** a filled bundle can jump back for a moment when a player on 1.17 to 26.3 puts something in it or takes something out.
+- **A candle breaks at one quick click** on 1.16.5 and older, where 26.4.1 takes the button for a moment.
+- **On a slow connection** some clicks with a bundle show an older picture of the window for a moment on 1.17 to 1.20.4: when nothing more fits though it has fewer than 64 items, or when a newer item fills a slot with another number.
 - **On a server on Windows 10 or 11 the texture pack can stand still.** Those send only two files at a time this way for the whole machine. When two downloads of any program stand still,
   the pack waits too: the player is let in after 30 seconds at most, with the older-looking blocks and items. That should be rare, but nobody has measured how often it happens. If
   your players run into it, set the environment variable `CALX_NET_FILE_PARTS=1` before the server starts, for example by typing `set CALX_NET_FILE_PARTS=1` and then `start.cmd` in the same command
