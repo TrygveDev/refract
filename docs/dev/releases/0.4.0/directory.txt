@@ -3,7 +3,7 @@ Older players now see newer mobs as they really look, nine of ten newer blocks a
 Needs Calcite 1.0.0 or newer.
 
 New, with the resource pack your server makes
-- Newer mobs as themselves on 1.9 to 26.3, up to 32 near a player.
+- Newer mobs and boats as themselves on 1.9 to 26.3, up to 32 near a player.
 - More newer blocks: 787 of 863 on 1.12.2, 501 of 548 on 1.16.5, 250 of 251 on 1.21.1, and all on 1.21.9 and newer.
 - Newer sounds on 1.8 too, and newer windows, cushions, spears and copper armor as they are.
 
@@ -14,7 +14,7 @@ New, also without it
 
 Fixed
 - 1.21.4: /fillbiome threw players out.
-- Up to 1.12.2 only the first of a row of chests was there.
+- Up to 1.12.2 only the first of a row of chests was there, and none could be put beside a double one.
 - Up to 1.13.2 crossbows loaded too fast.
 - Up to 1.16.5 titles stopped after a server cleared one, and small blocks broke at one click.
 - Up to 1.20.4 a player in adventure mode could break or place nothing.

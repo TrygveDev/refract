@@ -1,7 +1,7 @@
 **Refract 0.4.0**
 Older players now see newer mobs as they really look, nine of ten newer blocks as themselves from 1.9 on, and hear nearly every newer sound.
 
-- Newer mobs as themselves on 1.9 to 26.3, with the pack your server makes
+- Newer mobs and boats as themselves on 1.9 to 26.3, with the pack your server makes
 - 787 of 863 newer blocks on 1.12.2, 501 of 548 on 1.16.5, all of them on 1.21.9 and newer
 - 1.8 glides with elytra, and hears the newer sounds with the pack
 - Dialogs as a book to click in, geysers that throw players up
