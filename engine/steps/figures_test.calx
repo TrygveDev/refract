@@ -265,10 +265,70 @@ fn the_line_is_where_a_name_is_and_the_name_above_it() {
         gone.raw([1, u8.wrap(ENTITY)])
         assert(all(down(mut t, client, "entity_destroy", gone), "entity_destroy").contains("04{low}{low_stand}{high}{high_stand}"), "{client}")
     }
-    // A game without areas has nothing that would lift a name, and one who is nobody's needs no stands.
-    for client in [340, 578, 761] {
+}
+
+// The numbers of a packet that is nothing else. Some steps write one longer than it has to be.
+fn numbers(hex: String) -> List<i32> {
+    var r = Reader.new(from_hex(hex))
+    var out: List<i32> = []
+    while r.left() > 0 { out.push(r.varint()!) }
+    return out
+}
+
+// Who goes, in one packet or in more.
+fn removed(got: List<Packet>) -> List<i32> {
+    var out: List<i32> = []
+    for hex in all(got, "entity_destroy") { out.extend(numbers(hex)[1..]) }
+    return out
+}
+
+@test
+fn a_game_without_areas_has_the_line_as_the_figures_name_and_the_name_on_clouds() {
+    let (low, high, name) = (id_of(PLATE_ID), id_of(PLATE_ID + 1), id_of(PLATE_ID + 2))
+    for client in [107, 110, 340, 404, 477, 498, 578, 754, 758, 760, 761] {
         var t = translator(client)
-        assert(not has(put_up(mut t, client, "Bo"), "set_passengers"), "{client}")
+        up(mut t, client, "position_look", stand(2.5, 180.0))
+        let got = put_up(mut t, client, "Bo")
+        assert(first(got, "teams").contains(sent("NPC")) and not first(got, "teams").contains(sent("Bo")), "{client}: {first(got, "teams")}")
+        // The figure carries a cloud, that another one, and that a stand.
+        assert(all(got, "set_passengers") == ["{low}01{high}", "{high}01{name}", "0501{low}"], "{client}: {all(got, "set_passengers")}")
+        let told = all(got, "entity_metadata")
+        assert(about(told, name).contains(sent("Bo")) and not about(told, low).contains(sent("Bo")) and about(told, high).contains(float(0.0)), "{client}: {told}")
+        // Another line is another name of the figure, and nothing else.
+        let another = says(mut t, client, "1306010800034F6E65")
+        assert(another.len() == 1usize and first(another, "teams").contains(sent("One")), "{client}")
+        // Without a line the name is the figure's own.
+        let bare = says(mut t, client, "130600")
+        assert(first(bare, "teams").contains(sent("Bo")) and about(all(bare, "entity_metadata"), name).starts_with("{name}03"), "{client}")
+        let again = says(mut t, client, "1306010800034F6E65")
+        assert(first(again, "teams").contains(sent("One")) and about(all(again, "entity_metadata"), name).starts_with("{name}03"), "{client}")
+        // Nobody reads either over one who is ridden.
+        let ridden = board(mut t, client, [9])
+        assert(numbers(first(ridden, "set_passengers")) == [ENTITY, 2, 9, PLATE_ID] and first(ridden, "teams").contains(sent("never")) and has(ridden, "entity_metadata"), "{client}")
+        let left = board(mut t, client, [])
+        assert(first(left, "set_passengers") == "0501{low}" and first(left, "teams").contains(sent("One")) and has(left, "entity_metadata"), "{client}")
+        // One that crouches is lower. There a single cloud lifts the name, or has it itself.
+        let crouches = says(mut t, client, "061405")
+        assert(removed(crouches) == [PLATE_ID, PLATE_ID + 1, PLATE_ID + 2], "{client}: {all(crouches, "entity_destroy")}")
+        let (cloud, over) = (id_of(PLATE_ID + 3), id_of(PLATE_ID + 4))
+        let seats = all(crouches, "set_passengers")
+        if client < 477 {
+            assert(seats == ["{cloud}01{over}", "0501{cloud}"], "{client}: {seats}")
+        } else {
+            assert(seats == ["0501{cloud}"] and about(all(crouches, "entity_metadata"), cloud).contains(sent("Bo")), "{client}: {seats}")
+        }
+        // All of it goes with the figure.
+        var gone = Writer.new()
+        gone.raw([1, u8.wrap(ENTITY)])
+        let last = removed(down(mut t, client, "entity_destroy", gone))
+        assert(last.contains(PLATE_ID + 3) and last.contains(PLATE_ID + 4) == (client < 477), "{client}: {last}")
+    }
+    // 1.8 has no clouds. And who is far away reads no line, so the name is the figure's own.
+    for client in [47, 340, 578, 761] {
+        var t = translator(client)
+        if client == 47 { up(mut t, client, "position_look", stand(2.5, 180.0)) }
+        let got = put_up(mut t, client, "Bo")
+        assert(not has(got, "set_passengers") and not has(got, "attach_entity") and first(got, if client == 47 { "scoreboard_team" } else { "teams" }).contains(sent("Bo")), "{client}")
     }
 }
 
