@@ -527,6 +527,9 @@ impl Likeness {
     /// Whether the client has no such pack, so that the time doesn't matter.
     pub fn is_idle(self) -> bool { return self.looks.is_empty() }
 
+    /// It is `now`. The time stands still while there is no mob, and the first one would have come long ago: its stand-in would be seen before it is.
+    pub fn starts(mut self, now: i64) { if self.mobs.is_empty() { self.now = now } }
+
     /// Whether `beat` has something to do at `now`.
     pub fn due(self, now: i64) -> bool { return self.anew or (now != self.now and not self.mobs.is_empty() and not self.looks.is_empty()) }
 

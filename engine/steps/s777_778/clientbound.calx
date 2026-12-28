@@ -17,7 +17,7 @@ import steps.s777_778.items.{SetOf}
 import steps.s777_778.looks.{send_alike}
 import steps.s777_778.maps.{FALLING_BLOCK, MENU_JUKEBOX, Maps, PLAYER_778, SILENT_777, is_fire, poi}
 import steps.s777_778.laid.{Coated}
-import steps.s777_778.lights.{Glow}
+import steps.s777_778.lights.{ALONE, CHECKED, Glow}
 import steps.s777_778.obstacles.{Found, set_in}
 import steps.s777_778.packs.{joined}
 import steps.s777_778.particles.{particle_for}
@@ -451,6 +451,7 @@ pub struct Second {}
 
 impl Handler<Store> for Second {
     fn run(ctx: mut Ctx<Store>) ! Error {
+        if ctx.words.client <= ALONE { if let at = ctx.store.coats.place() { ctx.store.lights.fade(ctx.store.obstacles.fading(at, CHECKED), ctx.now()) } }
         for (x, z) in ctx.store.lights.rest(ctx.now()) { ctx.resend_chunk(x, z) }
         ctx.r.copy_rest_to(mut ctx.w)
         if let near = ctx.store.springs.near(true) { ctx.ask_springs(near) }
@@ -515,8 +516,8 @@ impl Handler<Store> for MultiBlockChange {
             let state = i32.wrap(record >> 12)
             let within = i32.wrap(record & 0xFFF)
             let at = Position { x: x * 16 + (within >> 8), y: y * 16 + (within & 15), z: z * 16 + ((within >> 4) & 15) }
-            let shape = ctx.store.obstacles.shape(state)
-            if shape >= 0 or not obstacles.is_empty() { set_in(mut obstacles, y, within, shape) }
+            let kept = ctx.store.obstacles.kept(state)
+            if kept >= 0 or not obstacles.is_empty() { set_in(mut obstacles, y, within, kept) }
             ctx.store.coats.set(at, state)
             ctx.store.shelves.set(at, state)
             ctx.store.lights.set(mut glow, at, state)

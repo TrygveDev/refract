@@ -29,8 +29,8 @@ const USAGE = `usage: node bin/evening.js --task <name> [options]
   --clients <a,b,..>  their versions, in turn. Default 1.8.9,1.12.2,1.16.5,1.20.1,1.21.1,1.21.8,26.4.1
   --minutes <n>       how long they play, default 8
   --stay <seconds>    how long a player stays before leaving for some seconds, default 240
-  --only <a,b,..>     only some of build, chest, fight, stroll, fly, land, nether, and two that nobody does otherwise: shaft, from the
-                      village down to y 12, and sky, with an elytra down from y 300
+  --only <a,b,..>     only some of build, chest, fight, stroll, fly, land, nether, and three that nobody does otherwise: die, shaft, from
+                      the village down to y 12, and sky, with an elytra down from y 300
   --town              not the usual evening: everybody takes the pack with the newer textures, and runs through a town of
                       newer blocks, teleports out and comes back
   --packs             everybody takes the pack with the newer textures, which an owner has on from the start. Without this it is off

@@ -9,6 +9,7 @@ import { onCleanup, startProcess, waitForLine } from './proc.js'
 import { assertFree, waitForPort } from './ports.js'
 import { cacheRoot } from './paths.js'
 import { removeDir } from './backend.js'
+import { writeWhole } from './shared.js'
 
 /** PaperMC's own download (https://papermc.io/downloads/velocity). It needs Java 25. */
 export const VELOCITY = {
@@ -29,8 +30,8 @@ export async function velocityJar () {
   if (!res.ok) throw new Error(`${url}: ${res.status}`)
   const data = Buffer.from(await res.arrayBuffer())
   if (sha256(data) !== want) throw new Error(`${url} has the wrong checksum`)
-  fs.mkdirSync(path.dirname(file), { recursive: true })
-  fs.writeFileSync(file, data)
+  // Several start at once and each fetches it, so one would find half of another's.
+  writeWhole(file, data)
   return file
 }
 
