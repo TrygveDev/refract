@@ -341,9 +341,15 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
         await player.clickAt(fromMiddle(display, [-104, half - 42]))
         for (let waited = 0; waited < 4000 && !taken(); waited += 100) await sleep(100)
       }
+      const asks = questions && !usesList
+      // About a server's own pack the game asks on the way in, from 1.20.2 on.
+      if (asks && want.early) {
+        await server.waitFor(OWN_SENT, 60000, since.server)
+        await reply()
+      }
       await server.waitFor(joined, 60000, since.server)
       heard?.()
-      if (questions && !usesList) await reply()
+      if (asks && !want.early) await reply()
       await hears()
       await player.seesGame()
       await sleep(1000)

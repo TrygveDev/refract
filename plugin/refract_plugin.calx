@@ -17,7 +17,7 @@ import refract.steps.s777_778.packs.{ready_message, unlit_message}
 import refract.state.{Bound, State}
 import refract.step.{NO_MEMORY}
 import refract.version.{CONFIGURATION_FROM}
-import refract.wire.{MAX_STRING, Reader, Uuid}
+import refract.wire.{MAX_STRING, Reader, Uuid, Writer}
 import refract.textures.gathering
 import std.nbt.{Tag}
 import textures
@@ -33,6 +33,8 @@ import unsigned
 import wakes
 
 const CURRENT: Connection = Connection { raw: 0x0900000000000000 }
+// The first byte of what is kept of a connection over a restart, if it says whose it is.
+const WHOSE: u8 = 1
 
 /// The plugin API Refract can't do without, 1.26, as plugin.toml asks for it. The pinned SDK (plugin/get-sdk.sh) is of a newer one.
 const NEEDS_MINOR: u32 = 26
@@ -208,6 +210,38 @@ impl ConnectionFrames for Session {
     }
 }
 
+// What the process after a restart is to know of a connection: whose it is, as the host can't tell in its first frames, and the client's packs.
+fn kept_of(me: Uuid?, packs: List<u8>) -> List<u8> {
+    let who = me else return packs.copy()
+    var w = Writer.new()
+    w.u8(WHOSE)
+    w.uuid(who)
+    w.raw(packs)
+    return w.into_bytes()
+}
+
+// The same read again. What a Refract kept that didn't say whose it is begins with another byte (`refract.kept_packs`).
+fn read_kept(kept: List<u8>) -> (Uuid?, List<u8>) {
+    if kept.is_empty() or kept[0] != WHOSE { return (none, kept.copy()) }
+    var r = Reader.new(kept[1..].copy())
+    let ok(who) = r.uuid() else return (none, [])
+    return (some(who), r.rest())
+}
+
+@test
+fn whose_connection_it_is_goes_over_a_restart_with_the_packs() {
+    let me = Uuid { most: 5, least: -6 }
+    for text in ["", "Qab"] {
+        let packs = text.to_bytes()
+        let (who, rest) = read_kept(kept_of(some(me), packs))
+        assert(who == some(me) and rest == packs)
+        let (nobody, all) = read_kept(kept_of(none, packs))
+        assert(nobody == none and all == packs)
+    }
+    let (nobody, nothing) = read_kept([WHOSE, 1, 2])
+    assert(nobody == none and nothing.is_empty())
+}
+
 // Who plays on this connection, or none if the host can't tell.
 fn playing(net: NetCtx) -> Uuid? {
     let ok(player) = net.connection_player(CURRENT) else return none
@@ -223,7 +257,9 @@ impl Session {
             let kept = try net.connection_state_read(CURRENT)
             if kept.len() < 2 { fail invalid() }
             self.protocol = (i32(kept[0]) << 8) | i32(kept[1])
-            self.kept = kept[2..]
+            let (who, packs) = read_kept(kept[2..].copy())
+            self.me = who
+            self.kept = packs
             try net.connection_state_write(CURRENT, [])
             if state != PROTOCOL_STATE_STATUS {
                 self.settings = some(Settings.read(match net.config_read() { ok(text) => text, err(_) => String() }))
@@ -257,7 +293,7 @@ impl Session {
             if state == PROTOCOL_STATE_PLAY {
                 // One who was here before a restart said no name to this process, and no login told who they are.
                 self.debug = Debug.of(settings, self.player)
-                self.me = playing(net)
+                self.me = self.me ?? playing(net)
             }
             settings.me = self.me
             textures.find(net, CURRENT, self.protocol, mut settings)
@@ -293,7 +329,7 @@ impl Session {
         if let t = mut self.translator {
             self.problems += try relay(net, mut t, mut self.output, mut self.debug, mut self.lost, mut self.asking, self.player, self.protocol, direction, packet)
             // Calcite hands this to the process after a restart (`claim`).
-            if let packs = t.packs_kept() { try net.connection_state_write(CURRENT, packs) }
+            if let packs = t.packs_kept() { try net.connection_state_write(CURRENT, kept_of(self.me, packs)) }
             if self.comes and state == PROTOCOL_STATE_PLAY and not t.holding() {
                 self.comes = false
                 discs.is_in(net, CURRENT)

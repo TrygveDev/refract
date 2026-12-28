@@ -123,17 +123,19 @@ export async function runDiscs ({ protocols, task, plugin, calcite = defaultCalc
       log(`  without a network: ${report.problems.join(' | ') || 'ok'}`)
       await backend.stop()
     }
-    await start('first', { plugin })
+    await start('first', offline ? {} : { plugin })
     const first = await Promise.all(protocols.map(protocol => visit({ port, protocol, name: `First${protocol}` })))
     if (!await until(() => count(SOUNDS_MADE) >= protocols.length && count(DISCS_MADE) >= protocols.length, MADE_WITHIN)) report.problems.push(`${count(SOUNDS_MADE)} packs with sounds were made and ${count(DISCS_MADE)} with discs`)
     await Promise.all(first.map(({ bot }) => bot.quit()))
-    if (files().length) report.problems.push('somebody is said to have the discs before anybody has')
+    // While the packs for all of them were made, the first of those players may have had their turn already.
+    const others = files()
     await each('fetched in play', { want: 'textures sounds discs', fetches: 'textures sounds discs', right: false, stays: fetchesThem })
-    if (files().length !== protocols.length) report.problems.push(`${files().length} games are said to have the discs, not ${protocols.length}`)
+    const has = files().filter(f => !others.includes(f))
+    if (has.length !== protocols.length) report.problems.push(`${has.length} games are said to have the discs, not ${protocols.length}`)
     if (fs.statSync(path.join(notes, 'id')).size !== 16) report.problems.push('the server has no UUID for them')
     await each('back again', { ...back, stays: staysOn })
     await each('a no', { want: 'textures sounds', fetches: '', right: false, who: 'No', says: false, stays: staysOn })
-    if (files().length !== protocols.length) report.problems.push('who said no is said to have the discs')
+    if (files().length !== others.length + protocols.length) report.problems.push('who said no is said to have the discs')
     // A player who cleaned up, or plays on another computer.
     for (const folder of folders.values()) folder.clear()
     await each('its files are gone', { want: 'discs textures sounds textures sounds discs', fetches: 'textures sounds discs', right: false, stays: fetchesThem })

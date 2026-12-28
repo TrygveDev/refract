@@ -1,5 +1,7 @@
 // What a real client is made to do. Each scenario gets the player from player.js.
 
+import fs from 'node:fs'
+import path from 'node:path'
 import { showEntities } from './entities.js'
 import { startFilm } from './film.js'
 import { clickAll } from './clicks.js'
@@ -284,7 +286,7 @@ const BUTTONS = { left: 1, middle: 2, right: 3 }
 
 /**
  * Sends the player a line of chat every `every` milliseconds, and `end` gives how many milliseconds later each was in the game's log: how long what the
- * server says takes to arrive just then. -1 is one that never came.
+ * server says takes to arrive just then. -1 is one that never came, and those that were still on their way are left out.
  */
 export function howLate ({ client, server, name }, every) {
   const [sent, came] = [[], []]
@@ -297,7 +299,15 @@ export function howLate ({ client, server, name }, every) {
   }
   const watch = setInterval(look, 5)
   const says = setInterval(() => { sent.push(performance.now()); server.command(`tellraw ${name} "late ${sent.length - 1}"`) }, every)
-  return { end () { look(); clearInterval(watch); clearInterval(says); return sent.map((_, n) => came[n] ?? -1) } }
+  return {
+    end () {
+      look()
+      clearInterval(watch)
+      clearInterval(says)
+      const now = performance.now()
+      return sent.map((at, n) => came[n] ?? (now - at < 1000 ? null : -1)).filter(ms => ms !== null)
+    }
+  }
 }
 
 /** What `howLate` measured, in short: the usual one, and the longest before and from line `at` on. One that never came counts as the longest there is. */
