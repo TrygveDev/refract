@@ -351,3 +351,25 @@ fn a_jump_of_1_8_is_as_high_in_another_world() ! Error {
         }
     }
 }
+
+@test
+fn a_hitch_of_1_8_spoils_no_other_jump() ! Error {
+    var p = try Older.weighing(0.02, 3)
+    for hitch in [0, 12, 0] {
+        var (most, long) = (0.0, 0)
+        try p.ticks(jumps: true)
+        while not p.stands {
+            most = most.max(p.y - 80.0)
+            long += 1
+            // What is on its way is read after twelve moves more.
+            if long == 25 and hitch > 0 {
+                var held = List<(i64, Push)>()
+                while not p.coming.is_empty() { held.push(p.coming.remove(0usize)) }
+                for (at, push) in held { p.coming.push((at + i64(hitch), push)) }
+            }
+            try p.ticks()
+        }
+        assert(most > 2.7 and most < 3.8, "{hitch}: {most}")
+        for _ in 0..12 { try p.ticks() }
+    }
+}
