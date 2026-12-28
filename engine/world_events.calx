@@ -15,8 +15,9 @@
 /// keeps the event, whose sound fits what it shows.
 ///
 /// Not here, because an older game or the server has a sound for it already: 1053 and 1054, a splash potion, which the games up to
-/// 26.2 play with its cloud, and 3008, a brushed block, which up to 1.19.3 breaks (`steps.s761_762`). Nor what a game looks up in the world
-/// itself: the drop from a dripstone, 1504, and the dust a mace makes of the block it hits, 2013.
+/// 26.2 play with its cloud, and 3008, a brushed block, which up to 1.19.3 breaks (`steps.s761_762`). Nor the drop from a dripstone, 1504, for which a
+/// game looks what is above it. The dust a mace makes, 2013, is of the block it hits, which the event doesn't name either. The host is asked for that
+/// one, and says it in a `block_change` (`dust`), which it does for a block the player could reach.
 ///
 /// The server doesn't tell who waxes copper or scrapes it, as their own game shows that. `own_hands` does it for those that don't.
 module world_events
@@ -24,6 +25,7 @@ module world_events
 import dig_speed.{Sent}
 import gen.breaks.{BREAKS}
 import mappings.mobs.{NEWEST}
+import std.math.{PI, cos, sin}
 import textures.sounds.{Newer, newer_for}
 import wire.{Position, Reader, Writer}
 
@@ -162,11 +164,32 @@ const PIECE: i32 = 1
 /// The pieces of a block without its sound: brittle ice that cracks under somebody.
 const PIECES: (i32, i32, i32, str) = (2014, 777, 1, "block")
 
+/// The dust of the ground that a mace hits: the event, the first protocol that shows it, and the particle.
+const SMASH: (i32, i32, i32, str) = (2013, 766, 121, "dust_pillar")
+/// A third of it flies up where the mace hit, and the rest all around, so many blocks away. That is so many clouds.
+const RING: f64 = 3.5
+const AROUND: i32 = 12
+/// For so many ticks a block that is told is the one a mace hit.
+const FRESH: i64 = 40
+/// Nobody hits the ground more often than that before the host has answered.
+const HITS: usize = 8
+/// A mace makes 750 of it. A plugin that says more gets no more than this.
+const MOST_DUST: i32 = 1500
+
+/// Where a mace hit the ground, how much dust that makes, and when it was.
+pub struct Smash {
+    at: Position
+    dust: i32
+    since: i64
+}
+
 /// What a client needs that lacks some of them.
 pub struct WorldEvents {
     client: i32
     /// The server's `world_event`.
     pub event: i32
+    /// The server's `block_change`, or -1 if the client shows the dust under a mace by itself.
+    pub block: i32
     sound: i32
     particles: i32
 }
@@ -174,7 +197,8 @@ pub struct WorldEvents {
 /// None if the client knows every event of the server, or if the server isn't the newest.
 pub fn world_events(client: i32, server: i32, names: List<str>) -> WorldEvents? {
     if server != NEWEST or client >= LAST { return none }
-    return some(WorldEvents { client, event: place(names, "world_event"), sound: place(names, "sound_effect"), particles: place(names, "world_particles") })
+    let block = if client < SMASH.1 { place(names, "block_change") } else { -1 }
+    return some(WorldEvents { client, block, event: place(names, "world_event"), sound: place(names, "sound_effect"), particles: place(names, "world_particles") })
 }
 
 /// The first protocol (26.4) that knows them all.
@@ -258,6 +282,44 @@ impl WorldEvents {
         }
         if event == SCULK.0 and self.client < SCULK.1 { return some(self.sculk(at, data >> 6, mut chance)) }
         return if out.is_empty() { none } else { some(out) }
+    }
+
+    /// Where a mace hit the ground at tick `now`, if the event in `body` says so and the client has to be shown the dust. It is kept in `hits` until the
+    /// host has said which block it is.
+    pub fn smashed(self, body: List<u8>, now: i64, hits: mut List<Smash>) -> Position? {
+        if self.client >= SMASH.1 or body.len() != 17 { return none }
+        var r = Reader.new(body.copy())
+        let ok(event) = r.i32() else return none
+        if event != SMASH.0 { return none }
+        let ok(at) = r.position(NEWEST) else return none
+        let ok(dust) = r.i32() else return none
+        if dust <= 0 { return none }
+        if hits.len() >= HITS { _ = hits.remove(0) }
+        hits.push(Smash { at, dust: dust.min(MOST_DUST), since: now })
+        return some(at)
+    }
+
+    /// The dust of the block in `body`, a `block_change`, and the packet behind it, if a mace has just hit that block.
+    pub fn dust(self, body: List<u8>, now: i64, hits: mut List<Smash>) -> List<Sent>? {
+        var r = Reader.new(body.copy())
+        let ok(at) = r.position(NEWEST) else return none
+        let ok(state) = r.varint() else return none
+        let which = hits.position(|h| h.at == at) else return none
+        let hit = hits.remove(which)
+        if state == 0 or now - hit.since > FRESH { return none }
+        var kind = Writer.new()
+        kind.varint(SMASH.2)
+        kind.varint(state)
+        let kinds = kind.into_bytes()
+        let (x, y, z) = (f64(at.x) + 0.5, f64(at.y) + 1.0, f64(at.z) + 0.5)
+        var out: List<Sent> = [Sent { id: self.particles, body: cloud_body(kinds, false, (x, y, z), (0.5, 0.0, 0.5), 0.2, hit.dust / 3) }]
+        for i in 0..AROUND {
+            let turn = f64(i) * 2.0 * PI / f64(AROUND)
+            let middle = (x + RING * cos(turn), y, z + RING * sin(turn))
+            out.push(Sent { id: self.particles, body: cloud_body(kinds, false, middle, (0.6, 0.0, 0.6), 0.05, hit.dust * 2 / 3 / AROUND) })
+        }
+        out.push(Sent { id: self.block, body: body.copy() })
+        return some(out)
     }
 
     // A block or a sound the game itself doesn't have. It would throw the pieces from all over the block, each its own way, and so does this.
@@ -551,4 +613,33 @@ fn a_sound_is_as_loud_and_high_as_the_game_has_it() ! Error {
         high = high.max(pitch)
     }
     assert(low >= 1.8 and low < 2.0 and high <= 3.4 and high > 3.2, "{low} to {high}")
+}
+
+@test
+fn the_dust_under_a_mace_is_of_the_block_it_hit() ! Error {
+    let names: List<str> = ["sound_effect", "world_event", "world_particles", "block_change"]
+    let events = world_events(765, NEWEST, names)!
+    let at = Position { x: 1, y: 64, z: -3 }
+    var hits = List<Smash>()
+    assert(events.smashed(event_body(2001, at, 750), 5, mut hits) == none and hits.is_empty())
+    assert(events.smashed(event_body(2013, at, 750), 5, mut hits) == some(at) and hits.len() == 1usize)
+    var told = Writer.new()
+    told.position(at, NEWEST)
+    told.varint(17)
+    let body = told.into_bytes()
+    let out = events.dust(body, 7, mut hits)!
+    var all = 0
+    for one in out[..13] {
+        var r = Reader.new(one.body.copy())
+        assert(one.id == 2 and (try r.varint()) == 121 and (try r.varint()) == 17)
+        _ = try r.bytes(2usize + 24 + 24)
+        all += try r.varint()
+    }
+    // The host's word goes on behind it, and is one like any other the second time.
+    assert(out.len() == 14usize and out[13].id == 3 and out[13].body == body and all == 742, "{out.len()} {all}")
+    assert(hits.is_empty() and events.dust(body, 7, mut hits) == none)
+    // Much later somebody has changed the block.
+    _ = events.smashed(event_body(2013, at, 750), 5, mut hits)
+    assert(events.dust(body, 60, mut hits) == none and hits.is_empty())
+    assert(world_events(766, NEWEST, names)!.block == -1)
 }

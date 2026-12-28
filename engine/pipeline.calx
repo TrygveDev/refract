@@ -111,7 +111,7 @@ import unheard.{Ear, Unheard, unheard}
 import voices.{Heard as Voiced, Voices, voices}
 import weight.{Body, WEIGHED, Weights, weights}
 import whereabouts.{Follow, Followed, OWN_MOVES, follow}
-import world_events.{Chance, WorldEvents, world_events}
+import world_events.{Chance, Smash, WorldEvents, world_events}
 
 // Who looks at a packet of the server's before the steps do, each by the function of `Translator` that is named (`Routes.looks`, `enter`).
 const NOBODY: u32 = 0
@@ -743,7 +743,7 @@ impl Atlas {
         }
         let events = world_events(client, server, nodes[top].value.names[play])
         if let e = events {
-            if e.event >= 0 { fast[play][usize.wrap(e.event)] = -1 }
+            for id in [e.event, e.block] { if id >= 0 { fast[play][usize.wrap(id)] = -1 } }
         }
         let blasts = explosions(client, server, nodes[top].value.names[play])
         if let b = blasts {
@@ -923,7 +923,7 @@ impl Atlas {
             if let c = carried { if c.watched().contains(id) { who |= FOR_HEARING } }
             if let v = voiced { if v.watched().contains(id) { who |= FOR_HEARING } }
             if let p = shared { if p.watched.contains(id) { who |= FOR_PLAYED } }
-            if let e = events { if id == e.event { who |= FOR_EVENTS } }
+            if let e = events { if id == e.event or id == e.block { who |= FOR_EVENTS } }
             if let b = blasts { if id == b.explosion { who |= FOR_EVENTS } }
             if let s = sounds { if s.watched().contains(id) { who |= FOR_SOUNDS } }
             if let c = clicks { if c.watched().contains(id) { who |= FOR_HANDS } }
@@ -1344,6 +1344,8 @@ pub struct Translator {
     newer: Newer? = none
     // What the sounds of `events` are drawn from.
     chance: Chance = Chance {}
+    // Where a mace hit the ground, until the host has said which block is there.
+    smashes: List<Smash> = []
     // What the player holds, for `clicks`, `picks`, `pours` and `spyglass`.
     hands: Hands
     // What the player picks, for `picks`.
@@ -2102,7 +2104,7 @@ impl Translator {
                 if not goes { return }
             }
             if who & FOR_EVENTS != 0 {
-                if let instead = self.tell_event(id, known) {
+                if let instead = self.tell_event(id, known, mut out) {
                     for p in instead { self.enter(way, p.id, p.body.copy(), mut out) }
                     return
                 }
@@ -2319,14 +2321,16 @@ impl Translator {
     }
 
     // What the client gets in place of the server's packet `id` if that is a world event its game doesn't know, or an explosion it would
-    // show its own way.
-    fn tell_event(mut self, id: i32, body: List<u8>) -> List<Sent>? {
+    // show its own way. The block a mace hits is asked for, and the dust comes with the answer.
+    fn tell_event(mut self, id: i32, body: List<u8>, out: mut Output) -> List<Sent>? {
         let routes = self.routes.copy()
         if let blasts = routes.value.blasts {
             if id == blasts.explosion { return blasts.instead(body, mut self.chance) }
         }
         let events = routes.value.events else return none
+        if id == events.block { return if self.smashes.is_empty() { none } else { events.dust(body, self.digger.now, mut self.smashes) } }
         if id != events.event { return none }
+        if let place = events.smashed(body, self.digger.now, mut self.smashes) { out.asks.push(place) }
         return events.instead(body, mut self.chance, newer: self.newer)
     }
 

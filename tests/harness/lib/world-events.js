@@ -41,7 +41,7 @@ export const LEFT = {
   1053: 'the games up to 26.2 have the sound with the cloud, 2002 and 2007',
   1054: 'the same',
   1504: 'a drop from dripstone, of what is above it: the event only says where, and the game looks',
-  2013: 'dust where a mace hits the ground, of the block there, which the game looks up too. The server also plays the sound',
+  2013: 'dust where a mace hits the ground. It comes once the host has said which block is there (`dust`, tested in `world_events.calx`), and the server plays the sound',
   2019: 'pieces of a block somebody digs, where the event only says from which side',
   2020: 'the same'
 }
