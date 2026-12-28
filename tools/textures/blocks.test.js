@@ -7,10 +7,11 @@ import os from 'node:os'
 import path from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { aims } from './aims.js'
-import { partsLeft } from './blocks.js'
+import { pairUp, partsLeft } from './blocks.js'
 import { carriers } from './carriers.js'
 import { CLIENTS } from './clients.js'
 import { atRest, besideMiddle, factsOf, held, leans, missed } from './facts.js'
+import { nearest } from './far.js'
 import { fewer, least } from './fewer.js'
 import { PAST, match, posts, way } from './match.js'
 import { shownOn } from './shown.js'
@@ -171,10 +172,10 @@ test('ice that no older game has goes on nothing that slides less than its stand
   assert.deepEqual([why(0.6, 0.98), why(0.98, 0.98), why(0.6, 0.6), why(0.6, 0.989)], ['shape', undefined, undefined, 'shape'])
 })
 
-test('with armor stands what is farthest from its stand-in goes first, and planks before other building blocks but not before trees', () => {
+test('with armor stands leaves go first, then what is farthest from its stand-in, and planks before other building blocks', () => {
   const list = ['deepslate_bricks', 'cherry_planks', 'red_poplar_leaves', 'azalea', 'crafter', 'mud', 'deepslate_iron_ore'].map(name => block(name, [look()]))
   const often = new Map(list.map(b => [b.name, { mud: { place: 0, files: 9, wild: 9 }, red_poplar_leaves: { place: 1, files: 3, wild: 3 }, azalea: { place: 1, files: 9, wild: 9 } }[b.name] ?? { place: 2, files: 0, wild: 0 }]))
-  assert.deepEqual(fromAfar(list, often, b => ({ cherry_planks: 1, azalea: 11, deepslate_bricks: 23 }[b.name] ?? 30)).map(b => b.name), ['mud', 'red_poplar_leaves', 'cherry_planks', 'deepslate_bricks', 'azalea', 'crafter', 'deepslate_iron_ore'])
+  assert.deepEqual(fromAfar(list, often, b => ({ cherry_planks: 1, azalea: 11, deepslate_bricks: 23 }[b.name] ?? 30)).map(b => b.name), ['red_poplar_leaves', 'mud', 'cherry_planks', 'deepslate_bricks', 'azalea', 'crafter', 'deepslate_iron_ore'])
 })
 
 test('with armor stands what players sow waits for what lies in the woods', () => {
@@ -307,10 +308,11 @@ test('where to click is the middle of the largest part, and which side it lies a
 })
 
 // A picture two dots wide, each row's dots said as how much of them shows.
-function picture (...rows) {
+const picture = (...rows) => painted([9, 9, 9], ...rows)
+function painted (rgb, ...rows) {
   const chunk = (type, body) => { const head = Buffer.alloc(8); head.writeUInt32BE(body.length); head.write(type, 4, 'latin1'); return Buffer.concat([head, body, Buffer.alloc(4)]) }
   const size = Buffer.from([0, 0, 0, 2, 0, 0, 0, rows.length, 8, 6, 0, 0, 0])
-  const data = Buffer.from(rows.flatMap(([a, b]) => [0, 9, 9, 9, a, 9, 9, 9, b]))
+  const data = Buffer.from(rows.flatMap(([a, b]) => [0, ...rgb, a, ...rgb, b]))
   return Buffer.concat([Buffer.alloc(8), chunk('IHDR', size), chunk('IDAT', deflateSync(data))])
 }
 
@@ -323,6 +325,27 @@ function jarOf (models, pictures) {
   }
 }
 
+test('newer doors go on older ones by color, so that all of them together are as near as can be', () => {
+  // The first is nearest to the first column too, but the second would have to go far for that.
+  assert.deepEqual(nearest([[1, 2, 9], [1, 10, 9]]), [1, 0])
+  assert.deepEqual(nearest([]), [])
+  const GRAY = { black: 0, dark: 60, light: 200, white: 255 }
+  const model = name => ({ textures: { all: `block/${name}` }, elements: [{ from: [0, 0, 0], to: [16, 16, 16], faces: FACES }] })
+  const jar = jarOf(Object.fromEntries(Object.keys(GRAY).map(n => [n, model(n)])), Object.fromEntries(Object.entries(GRAY).map(([n, v]) => [n, painted([v, v, v], [255, 255])])))
+  const halves = ['half=lower', 'half=upper']
+  const client = { ...jar, json: f => /^blockstates/.test(f) ? { variants: Object.fromEntries(halves.map(h => [h, { model: f.slice(12, -10) }])) } : jar.json(f) }
+  const old = name => halves.map(h => ({ block: `${name}_door`, line: `${name}_door#${h}?powered=true`, alone: true, facts: facts({ class: 'DoorBlock' }) }))
+  const [black, white] = ['black', 'white'].map(old)
+  const on = (name, [lower, upper]) => {
+    const looks = halves.map(() => ({ parts: [{ model: `block/${name}` }] }))
+    return { block: { name: `${name}_door`, facts: facts({ class: 'DoorBlock' }), looks }, looks: [{ look: looks[0], carrier: lower }, { look: looks[1], carrier: upper }] }
+  }
+  const stone = { block: { name: 'stone', facts: facts(), looks: [] }, looks: [{ carrier: { block: 'other', facts: facts() } }] }
+  const shown = [on('light', black), stone, on('dark', white)]
+  pairUp(shown, [...black, ...white, stone.looks[0].carrier], jar, client)
+  assert.deepEqual(shown.map(s => s.looks.map(l => l.carrier.line ?? l.carrier.block)), [white.map(c => c.line), ['other'], black.map(c => c.line)])
+})
+
 test('holes are cut out where the carrier has none, and where they would hide what is behind', () => {
   const plant = { opaque: false, shape: { shape: 'planes', veil: 1, still: true, covers: {} } }
   const carrier = (layer, own = {}) => ({ facts: facts({ layer }), is: is({ solid: false, ...own }) })
@@ -332,6 +355,9 @@ test('holes are cut out where the carrier has none, and where they would hide wh
   assert.equal(way(plant, carrier('tripwire'), 767), 'whole')
   assert.equal(way({ ...plant, shape: { ...plant.shape, still: false } }, carrier('solid'), 754), 'clear')
   assert.equal(way({ ...plant, shape: { ...plant.shape, veil: 2 } }, carrier('solid'), 754), 'clear')
+  // Leaves up to 1.12.2 can hide the ground under them.
+  assert.equal(way(plant, { ...carrier('cutout'), whole: true }, 340), 'shape')
+  assert.equal(way({ ...plant, shape: { ...plant.shape, shape: 'clear cube' } }, { ...carrier('cutout'), whole: true }, 340), 'whole')
 })
 
 test('a look covers what its carrier keeps the game from drawing', () => {

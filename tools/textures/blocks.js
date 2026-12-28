@@ -1,11 +1,11 @@
 // The blocks of one version's pack: which states they go on, and the files that give those their looks.
 import { carriers, idle } from './carriers.js'
 import { stateOf } from './data.js'
-import { apartBy, colorOf } from './far.js'
+import { apartBy, colorOf, nearest } from './far.js'
 import { fewer, least } from './fewer.js'
 import { bare, lastOf, lit, resolve, text, tint } from './files.js'
 import { OWN, match, prepare } from './match.js'
-import { FLAT, joined, oldCarriers, partsOfLine, toldOf, upright } from './old.js'
+import { FLAT, joined, oldCarriers, partsOfLine, readLine, said as told, toldOf, upright } from './old.js'
 import { applies, drawer, drawings, halved, holed, locks, still, texture } from './states.js'
 import { COLORS, tintOf } from './tint.js'
 import { setAside } from './under.js'
@@ -32,8 +32,6 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
   const usable = old ? spare : spare.filter(s => down[up[s.id]] === s.id && down[up[s.to]] === s.to)
   const now = look => states[down[look.states[0]]]
   const lacks = wanted(newest.jar, newest.facts, down, up, idle, protocol < SINCE.z ? halved : undefined).map(prepare)
-  // The upper half of a small pitcher crop is nothing, and goes as air. Any other block would have a frame around it, with nothing in it.
-  for (const b of lacks) if (!b.why) b.looks = b.looks.filter(l => l.shape.shape !== 'none' || l.is.outline.length || now(l)?.block !== 'air')
   const unlike = block => {
     const look = block.looks.find(l => l.usual) ?? block.looks[0]
     const state = now(look)
@@ -43,14 +41,21 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
   const missing = old ? coats ? fromAfar(lacks.map(upright), often, unlike) : inOrder(lacks.map(upright), often, true) : inOrder(lacks, often, false, protocol >= OWN ? needs : undefined)
   const right = alreadyRight(newest.jar, client.jar, now, up)
   for (const b of missing) {
-    if (old && coats) fill(b)
     if (old && !coats) settle(b)
+    // Both halves of a door have to be of one kind.
+    if (old && idle(b.facts.class)) b.alike = true
     if (toldOf(b.name, protocol) || b.looks.every(l => right(b, l))) b.why = 'same'
     else if (!b.why && b.looks.some(l => !reads(newest.jar, l, protocol))) b.why = 'unread'
   }
   const { spare: lend, empty } = coats ? setAside(usable, states, id => up[id], protocol) : { spare: usable, empty: [] }
+  // The upper half of a small pitcher crop is nothing, and goes as air. Any other block would have a frame around it, with nothing in it.
+  const whole = new Map(missing.map(b => [b, b.looks]))
+  const seen = l => l.shape.shape !== 'none' || l.is.outline.length || now(l)?.block !== 'air'
   const answer = () => {
+    for (const [b, looks] of whole) if (looks.some(seen)) b.looks = looks.filter(seen)
     const found = match(missing, lend, now, protocol)
+    for (const [b, looks] of whole) b.looks = looks
+    pairUp(found.shown, lend, newest.jar, client.jar)
     return { ...found, spare: usable, empty, states, missing, pairs: pairs(found, down, up), without }
   }
   const without = names => {
@@ -60,14 +65,27 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
   return answer()
 }
 
+// Every door of wood does for every newer one, so they go by color: a light one on a light one. What flies off a door that breaks is of the old one, and one that is put down by a signal
+// is the newer one until the server has answered. The gates the same.
+export function pairUp (shown, spare, newest, client) {
+  const lent = Map.groupBy(spare.filter(c => c.alone), c => c.facts.class)
+  for (const [type, carriers] of lent) {
+    const kinds = [...Map.groupBy(carriers, c => c.block).values()]
+    const newer = shown.filter(({ looks }) => looks[0].carrier.alone && looks[0].carrier.facts.class === type)
+    const plain = c => { const { file, variant } = readLine(c.line); return partsOfLine(client, `${file}#${variant}`) }
+    const theirs = kinds.map(all => colorOf(client, all.flatMap(plain), all[0].block, all[0].facts))
+    const taken = nearest(newer.map(({ block }) => {
+      const mine = colorOf(newest, block.looks.flatMap(l => l.parts), block.name, block.facts)
+      return theirs.map(color => apartBy(mine, color))
+    }))
+    for (const [i, { looks }] of newer.entries()) {
+      for (const l of looks) l.carrier = kinds[taken[i]].find(c => readLine(c.line).variant === readLine(l.carrier.line).variant)
+    }
+  }
+}
+
 /** The block states a client gets as others, by what match.js found and what is drawn as nothing (`emptied` in under.js). */
 export const pairs = ({ shown, doubles }, down, up, empty = []) => pairsOf([...shown, ...empty, { looks: doubles }], down, up)
-
-// Leaves have holes, and up to 1.12.2 next to no line is left for a whole block one sees through. So there they may go as one that isn't: the game draws its holes in
-// the color Mojang's picture has under them, which is black, as it does with its own leaves if the graphics are set to fast.
-function fill ({ facts, looks }) {
-  if (/Leaves/.test(facts.class)) for (const look of looks) look.filled = look.shape.shape === 'clear cube'
-}
 
 // 1.8 has nothing to lay over a stand-in, and a campfire is where people live. So there it may go on a flat block that is hardly lower, and one that shows black where a picture has holes:
 // its flames are cut out as they are for a moment, and stand still.
@@ -139,7 +157,7 @@ export function dressBlocks (files, shown) {
         })
         return all.length > 1 ? all : all[0]
       })
-      const file = carrier.line?.split('#')[0] ?? carrier.block
+      const file = carrier.line ? readLine(carrier.line).file : carrier.block
       if (!own.has(file)) own.set(file, new Map())
       const said = own.get(file)
       if (said.has(carrier) && JSON.stringify(said.get(carrier)) !== JSON.stringify(drawn)) throw new Error(`two looks on ${carrier.block} ${keyOf(carrier.props)}`)
@@ -152,9 +170,9 @@ export function dressBlocks (files, shown) {
 // The game takes each state from the topmost pack that says something of it, so a file needs the
 // carriers only. But parts to put together are for all states of a block or for none: with those, the
 // file repeats what the client says of the others, and the game goes by that first.
-function stateFile (files, name, said) {
+export function stateFile (files, name, said) {
   const states = [...said].sort((a, b) => a[0].id - b[0].id)
-  if (states[0][0].line) return { variants: Object.fromEntries(states.map(([{ line }, [look]]) => [line.split('#')[1], inBlocks(look)])) }
+  if (states[0][0].line) return lineFile(files, name, states.map(([{ line, every }, [look]]) => ({ ...readLine(line), every, look: inBlocks(look) })))
   const variants = {}
   const multipart = []
   for (const [{ props }, parts] of states) {
@@ -165,6 +183,35 @@ function stateFile (files, name, said) {
   const file = files.client.json(`blockstates/${name}.json`)
   if (!file.variants) return { ...(Object.keys(variants).length && { variants }), multipart: [...partsLeft(file.multipart, states.map(([c]) => c)), ...multipart] }
   return { variants: { ...others(file.variants, states.map(([c]) => c)), ...variants }, multipart }
+}
+
+// The same for lines. Some states of a line can only look otherwise than the others by parts with conditions. The client's own part comes first, because what flies off a block that breaks is
+// always of the first.
+function lineFile (files, name, lines) {
+  const variants = Object.fromEntries(lines.filter(l => !l.besides).map(l => [l.variant, l.look]))
+  const some = Map.groupBy(lines.filter(l => l.besides), l => l.variant)
+  if (!some.size) return { variants }
+  const multipart = []
+  const own = files.client.json(`blockstates/${name}.json`).variants
+  for (const [variant, lent] of some) {
+    const [{ props, every }] = lent
+    const rest = every.filter(all => !lent.some(l => told(l.besides) === all)).map(all => readLine(`${name}#${variant}?${all}`).besides)
+    multipart.push({ when: either(rest.map(besides => ({ ...props, ...besides }))), apply: own[variant] }, ...lent.map(l => ({ when: { ...props, ...l.besides }, apply: l.look })))
+  }
+  const others = { ...Object.fromEntries(Object.entries(own).filter(([variant]) => !some.has(variant))), ...variants }
+  return { ...(Object.keys(others).length && { variants: others }), multipart }
+}
+
+// One condition for all in `list`. Those that differ in one property only become one, such as `age: 0|2|3`.
+function either (list) {
+  const out = []
+  for (const one of list) {
+    const apart = out.map(o => [o, Object.keys({ ...o, ...one }).filter(key => o[key] !== one[key])])
+    const [near, [key] = []] = apart.find(([o, [key, ...more]]) => !more.length && key in o && key in one) ?? []
+    if (near) near[key] += `|${one[key]}`
+    else out.push({ ...one })
+  }
+  return out.length > 1 ? { OR: out } : out[0]
 }
 
 /** The client's own `parts` of a block that is made of them already, as fire is, for all states but those in `taken`. */
