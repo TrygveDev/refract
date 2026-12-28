@@ -1,0 +1,219 @@
+/// The lines that only a newer game writes below an item, and the stack back as it was.
+module steps.s777_778.newer_lines_test
+
+import nbt.tag.{Form, read, write}
+import std.nbt.{Tag}
+import steps.s777_778.items.{Items}
+import steps.s777_778.maps.{Maps}
+import steps.s777_778.unseen.{compound, said}
+import types.patch.{BEES_778, BLOCK_STATE_778, JUKEBOX_PLAYABLE_778, LORE, PAINTING_VARIANT_778, TOOLTIP_DISPLAY}
+import wire.{MAX_STRING, Reader, Writer}
+
+// 26.4's items (registry report).
+const PAINTING: i32 = 1122
+const DISC_13: i32 = 1485
+const NEST: i32 = 1557
+const HIVE: i32 = 1558
+const UPGRADE: i32 = 1607
+const COAST: i32 = 1610
+const BOLT: i32 = 1625
+
+fn server_for(client: i32) -> Items {
+    var items = Items.new(Maps.between(778, 777)!)
+    items.maps.ids.client = client
+    items.client = client
+    items.songs = [String("minecraft:cat"), String("pack:mine")]
+    items.newer.learn_song(String("minecraft:cat"), none)
+    items.newer.learn_song(String("pack:mine"), some(compound([("description", compound([("text", said("Me - Mine"))]))])))
+    items.newer.learn_picture(none)
+    items.newer.learn_picture(some(compound([
+        ("title", compound([("text", said("Fields")), ("color", said("yellow"))])), ("author", compound([("text", said("Somebody"))])), ("width", Tag.Int(4)), ("height", Tag.Int(2)),
+    ])))
+    return items
+}
+
+fn numbers(all: List<i32>) -> Writer {
+    var w = Writer.new()
+    for n in all { w.varint(n) }
+    return w
+}
+
+fn stack(item: i32, added: List<(i32, Writer)>, gone: List<i32>) -> List<u8> {
+    var w = numbers([1, item, i32.wrap(added.len()), i32.wrap(gone.len())])
+    for (c, body) in added {
+        w.varint(c)
+        w.append(body)
+    }
+    for c in gone { w.varint(c) }
+    return w.into_bytes()
+}
+
+// The words of a text, one after another.
+fn words(tag: Tag) -> String {
+    if let plain = tag.as_str() { return plain }
+    var out = (tag.get(String("translate")) ?? tag.get(String("text")) ?? Tag.End).as_str() ?? String()
+    if let Tag.List(all) = tag.get(String("with")) ?? Tag.End { out = "{out}({all.map(words).join(",")})" }
+    if let Tag.List(all) = tag.get(String("extra")) ?? Tag.End { out = "{out}{all.map(words).join("")}" }
+    return out
+}
+
+// What is on a stack of 26.4, whatever the order.
+fn parts(body: own List<u8>) -> List<(i32, List<u8>)> ! Error {
+    var r = Reader.new(body)
+    let (its, _) = (try server_for(777).split(mut r))!
+    var all = its.added.copy()
+    all.sort_by(|a, b| a.0.cmp(b.0))
+    all.push((its.item, []))
+    for c in its.removed { all.push((c, [])) }
+    return all
+}
+
+// What a client of protocol `client` gets for `body`, which comes back as it was.
+fn shown(client: i32, body: List<u8>) -> (List<String>, List<u8>) ! Error {
+    let sent = try sent_to(client, body)
+    var again = Reader.new(sent.copy())
+    var home = Writer.new()
+    try Items.new(Maps.between(777, 778)!).slot(mut again, mut home)
+    let got = home.into_bytes()
+    assert((try parts(got.copy())) == (try parts(body.copy())), "it comes back as another from {client}: {got} for {body}")
+    return try read_lines(sent)
+}
+
+fn sent_to(client: i32, body: List<u8>) -> List<u8> ! Error {
+    var r = Reader.new(body.copy())
+    var w = Writer.new()
+    try server_for(client).slot(mut r, mut w)
+    return w.into_bytes()
+}
+
+// The lines of a stack as the client gets it, and what the tooltip leaves out as it is written.
+fn read_lines(sent: own List<u8>) -> (List<String>, List<u8>) ! Error {
+    var back = Reader.new(sent)
+    let (its, _) = (try Items.new(Maps.between(777, 778)!).split(mut back))!
+    var (lines, hidden): (List<String>, List<u8>) = ([], [])
+    for (c, one) in its.added {
+        if c == TOOLTIP_DISPLAY { hidden = one.copy() }
+        if c != LORE { continue }
+        var at = Reader.new(one.copy())
+        for _ in 0..(try at.varint()) { lines.push(words((try read(mut at, Form.Nameless)) ?? Tag.End)) }
+    }
+    return (lines, hidden)
+}
+
+@test
+fn a_painting_says_which_picture_it_is() ! Error {
+    let fields = stack(PAINTING, [(PAINTING_VARIANT_778, numbers([2]))], [])
+    for client in [47, 340, 498, 761, 762, 765, 766, 767, 769] {
+        let (lines, hidden) = try shown(client, fields)
+        assert(lines == ["Fields", "Somebody", "painting.dimensions(4,2)"], "{client}: {lines}")
+        // Not "Random variant" as well: `potion_contents`, 53 in 26.3, for what an item writes by itself.
+        assert(hidden == [0, 1, 53], "{client}: {hidden}")
+    }
+    let (newer, kept) = try shown(770, fields)
+    assert(newer.is_empty() and kept.is_empty(), "{newer} {kept}")
+    // One of no certain picture, and one the server didn't describe.
+    for body in [stack(PAINTING, [], []), stack(PAINTING, [(PAINTING_VARIANT_778, numbers([1]))], []), stack(PAINTING, [(PAINTING_VARIANT_778, numbers([9]))], [])] {
+        let (none_at_all, _) = try shown(340, body)
+        assert(none_at_all.is_empty(), "{none_at_all}")
+    }
+}
+
+@test
+fn a_picture_that_the_stack_describes_itself_is_read() ! Error {
+    var made = numbers([0, 3, 1])
+    made.string("pack:mine", MAX_STRING)
+    made.present(true)
+    write(mut made, Form.Nameless, some(said("Mine")))
+    made.present(false)
+    let (lines, _) = try shown(765, stack(PAINTING, [(PAINTING_VARIANT_778, made)], []))
+    assert(lines == ["Mine", "painting.dimensions(3,1)"], "{lines}")
+}
+
+@test
+fn a_hive_says_what_is_in_it() ! Error {
+    var state = numbers([1])
+    state.string("honey_level", MAX_STRING)
+    state.string("4", MAX_STRING)
+    // One bee without a word about it, in there for 0 of 600 ticks.
+    var bees = numbers([1, 12])
+    write(mut bees, Form.Nameless, some(Tag.Compound(LinkedMap<String, Tag>())))
+    bees.append(numbers([0, 600]))
+    let full = stack(NEST, [(BLOCK_STATE_778, state), (BEES_778, bees)], [])
+    for client in [47, 498, 573, 767] {
+        let (lines, _) = try shown(client, full)
+        assert(lines == ["container.beehive.bees(1,3)", "container.beehive.honey(4,5)"], "{client}: {lines}")
+        let (empty, _) = try shown(client, stack(HIVE, [], []))
+        assert(empty == ["container.beehive.bees(0,3)", "container.beehive.honey(0,5)"], "{client}: {empty}")
+    }
+    for body in [full, stack(HIVE, [], [])] {
+        let (newer, _) = try shown(768, body)
+        assert(newer.is_empty(), "{newer}")
+    }
+    let (gone, _) = try shown(340, stack(HIVE, [], [BLOCK_STATE_778, BEES_778]))
+    let (stone, _) = try shown(340, stack(1, [], []))
+    assert(gone.is_empty() and stone.is_empty(), "{gone} {stone}")
+}
+
+@test
+fn a_template_says_what_it_is_for() ! Error {
+    let key = "item.minecraft.smithing_template"
+    let trim: List<String> = [String(key), String(), "{key}.applies_to", " {key}.armor_trim.applies_to", "{key}.ingredients", " {key}.armor_trim.ingredients"]
+    // 1.19.4 has the templates, 1.20.5 those of the trial chambers.
+    for (item, last) in [(COAST, 761), (BOLT, 765)] {
+        for client in [47, 340, 754, 761, 762, 765, 766, 774] {
+            let (lines, _) = try shown(client, stack(item, [], []))
+            assert(lines == (if client <= last { trim.copy() } else { [] }), "{item} on {client}: {lines}")
+        }
+    }
+    let (upgrade, _) = try shown(340, stack(UPGRADE, [], []))
+    assert(upgrade[3] == " {key}.netherite_upgrade.applies_to" and upgrade[5] == " {key}.netherite_upgrade.ingredients", "{upgrade}")
+    // What comes behind the last of them has none.
+    for item in [UPGRADE - 1, BOLT + 1] {
+        let (other, _) = try shown(340, stack(item, [], []))
+        assert(other.is_empty(), "{item}: {other}")
+    }
+}
+
+@test
+fn a_stack_that_says_what_it_plays_is_believed() ! Error {
+    let mine = stack(DISC_13, [(JUKEBOX_PLAYABLE_778, numbers([2]))], [])
+    for client in [47, 340, 578, 765, 766] {
+        let (lines, hidden) = try shown(client, mine)
+        assert(lines == ["Me - Mine"] and hidden == [0, 1, 53], "{client}: {lines} {hidden}")
+        // Of a stick nothing is to be hidden.
+        let (stick, rest) = try shown(client, stack(1, [(JUKEBOX_PLAYABLE_778, numbers([1]))], []))
+        assert(stick == ["jukebox_song.minecraft.cat"] and rest.is_empty(), "{client}: {stick} {rest}")
+        // A disc that plays nothing says nothing.
+        let (silent, other) = try shown(client, stack(DISC_13, [], [JUKEBOX_PLAYABLE_778]))
+        assert(silent.is_empty() and other == [0, 1, 53], "{client}: {silent} {other}")
+    }
+    let (newer, kept) = try shown(767, mine)
+    assert(newer.is_empty() and kept.is_empty(), "{newer} {kept}")
+    // The song in the stack itself: a sound with a name and no distance, the description, how long it is and what a comparator reads.
+    var made = numbers([0, 0])
+    made.string("pack:song", MAX_STRING)
+    made.present(false)
+    write(mut made, Form.Nameless, some(said("Its own")))
+    made.f32(12.0)
+    made.varint(3)
+    let (lines, _) = try shown(340, stack(DISC_13, [(JUKEBOX_PLAYABLE_778, made)], []))
+    assert(lines == ["Its own"], "{lines}")
+}
+
+@test
+fn what_the_server_leaves_out_stays_out() ! Error {
+    for (item, kind) in [(HIVE, BEES_778), (PAINTING, PAINTING_VARIANT_778)] {
+        var added = List<(i32, Writer)>()
+        // `split_lines`, not the whole tooltip, and one component.
+        var one = Writer.on([1, 0, 1])
+        one.varint(kind)
+        added.push((TOOLTIP_DISPLAY, one))
+        if item == PAINTING { added.push((PAINTING_VARIANT_778, numbers([2]))) }
+        let (lines, _) = try read_lines(try sent_to(340, stack(item, added, [])))
+        assert(lines == (if item == HIVE { [String("container.beehive.honey(0,5)")] } else { [] }), "{item}: {lines}")
+    }
+    for item in [HIVE, BOLT] {
+        let (lines, _) = try read_lines(try sent_to(340, stack(item, [(TOOLTIP_DISPLAY, Writer.on([1, 1, 0]))], [])))
+        assert(lines.is_empty(), "{item}: {lines}")
+    }
+}
