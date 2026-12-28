@@ -49,6 +49,7 @@
   {"up_to": "1.19.2", "readme": "These players can't chat on a server in online mode until the owner changes one setting."},
   {"up_to": "1.19.2", "what": "on a server in online mode nobody sees their chat until the owner sets `enforce-secure-profile=false`", "how": "measured"},
   {"up_to": "1.19.2", "what": "a worn piglin head looks like a skeleton skull", "how": "measured"},
+  {"up_to": "1.18.2", "from": "1.13", "what": "with the pack, a copper golem statue and a few other newer blocks have no water around them when they stand in water", "how": "measured"},
   {"up_to": "1.18.2", "from": "1.12", "what": "the inventory key in a boat with a chest opens the player's own inventory, not the chest, which a click with the sneak key held opens", "how": "read in code"},
   {"up_to": "1.18.2", "what": "the chest in a boat is three fifths as wide as the real one", "how": "measured"},
   {"up_to": "1.18.2", "what": "the game doesn't show a goat horn being blown", "how": "read in code"},
