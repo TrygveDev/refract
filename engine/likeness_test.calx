@@ -856,7 +856,7 @@ fn behind_a_breeze_is_a_mob_that_does_not_smoke() {
     }
 }
 
-// A warden says how angry it is where a golem has its flags, and a game ends the connection over a number there.
+// A warden says how angry it is where a golem has its flags, and a game that finds a number there leaves out all that the packet says (run 52237438854).
 @test
 fn a_mob_that_is_another_one_says_nothing_of_its_own() {
     for (client, other) in [(107, "iron_golem"), (340, "iron_golem"), (404, "iron_golem"), (754, "iron_golem"), (758, "iron_golem"), (759, "warden")] {
