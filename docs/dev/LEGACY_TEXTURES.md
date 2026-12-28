@@ -636,7 +636,7 @@ install something, which is what Refract is there to avoid.
 | Limit in the game | 50 MB on 1.8.9, 100 MB on 1.16.5 |
 | Joining, no pack offered | No change |
 | Joining, answered at once | 25 to 90 ms from the offer to the first chunk, with a bot on the same machine |
-| Loading in a real 1.9 to 1.13.2 | The game stands still, TIMES on GitHub's machines, which have no graphics card. [What it takes and why](#how-long-a-game-loads) |
+| Loading in a real 1.9 to 1.13.2 | The game stands still, 2 to 4 s on 1.9 to 1.12.2 and 4 to 6 on 1.13.2 on GitHub's machines, which have no graphics card. [What it takes and why](#how-long-a-game-loads) |
 | Loading in a real 1.16.5 | 3 s from yes to loaded, on a CI runner without a graphics card, most of it the game reloading its own resources. That grows with the player's own packs |
 | Later joins | The file is kept under its hash or address and not downloaded again. The game still reloads |
 
@@ -647,7 +647,13 @@ that left before the answer would keep the old look until it is loaded again, or
 
 Up to 1.13.2 a game stands still from the player's yes until it has loaded the pack, and up to 1.12.2 it [answers nothing meanwhile](#2-other-packs-refusals-and-failures). From "Reloading ResourceManager" in its log to when it reads again, in Mojang's own games, the two packs in turns on the same machine:
 
-TABLE
+| Seconds, two visits with each pack | Intel Xeon 6975P-C | Intel Xeon 8573C | AMD EPYC 9V45 | AMD EPYC 9V74 | AMD EPYC 7763 |
+|---|---|---|---|---|---|
+| Before the pictures were laid out, and since (run 52292530363) | 1.12.2: 5.3 and 2.9 | | 1.9.4: 1.9 and 1.8. 1.11.2: 2.3 and 2.2. 1.12.2: 2.3 and 2.1 | | 1.9.4: 3.1 and 2.8. 1.13.2: 6.6 and 6.0 |
+| 0.3.0, and since (run 52292526817) | 1.9.4: 1.7 and 2.7. 1.12.2: 1.9 and 2.9, on two machines. 1.13.2: 3.5 and 4.6 | 1.11.2: 2.5 and 3.8 | | 1.9.4: 1.6 and 2.2 | |
+| 0.3.0, and before (run 52283468634) | 1.9.4: 1.7 and 5.1. 1.12.2: 1.9 and 5.2 | | 1.9.4: 1.3 and 2.0 | 1.10.2: 1.6 and 2.4. 1.11.2: 1.9 and 2.8 | 1.9.4: 2.1 and 3.1. 1.12.2: 2.5 and 3.5 |
+
+`loadedMs` in the report of a visit stops when the picture is put together, before most of this. On a slow computer the first load took up to 18 s with the packs before, and once over 20 (run 52255659682). That hasn't been tried again.
 
 **The large picture.** Such a game puts every picture that some model names on one, and makes four smaller copies of that for what is far away. From 1.9 to 1.12.2 that is the most of it: each dot of a copy takes four powers (`Math.pow`), and a power of nothing, which is what an empty
 dot asks for, takes 118 to 276 ns on GitHub's Intel processors and 11 to 32 on its AMD ones, in the Java these games come with (8u202). In the game an empty dot was 1.1 µs on Intel. That is why the same pack took 5.2 s on one machine and 2.0 on another, and why
