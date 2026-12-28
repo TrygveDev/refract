@@ -32,10 +32,11 @@ The lower level costs 0.1% of the translator's processor time on an EPYC 9V45 an
 **After a profile.** The libraries of a release are compiled after an evening of play. The compiler sees which ways the code went, makes those fast and what never happened small. Players get the same bytes
 from both builds, and a call of Refract takes 21 to 27 % less time on Linux and 10 to 18 % less on Windows ([numbers](TESTING.md#what-a-profile-gives)). The run of a release does it by itself:
 
-- Its first job builds a plugin that counts (`CALX_PGO=generate`) and plays with it (`.github/scripts/profile.sh`): an evening of 14 players on seven versions, a town with the packs, full chests, and a large server's join and longest packets on
+- Its first job builds a plugin that counts (`CALX_PGO=generate`) and plays with it (`.github/scripts/profile.sh`): an evening of 14 players on seven versions with the pack and newer mobs about, a town of newer blocks, full chests, and a large server's join and longest packets on
   every version. What is rare but long has to be in it: with the evening alone the statistics took up to 29 % longer on Linux x64. Linux x64 and ARM64 each make one at the same time, and Windows has that of
   Linux x64.
-- `-f profile=false` builds without one. When one can't be made, such as when LLVM's packages can't be fetched, its libraries are built without too, with a warning on the run's page. `BUILD.txt` says which it was.
+- `-f profile=false` builds without one. When one can't be made, its libraries are built without too, with a warning on the run's page, and `BUILD.txt` says which it was. That is so when LLVM's packages can't be fetched and when anything of what is played goes wrong:
+  a player who never comes in, a fault of the plugin, a chest that isn't as it should be. Half a profile counts as none.
 - **The same file again** takes the same profile, as two evenings are never alike. The run keeps both for 30 days, as the artifacts `profile-X64` and `profile-ARM64`: `CALX_PGO=/absolute/path/to/refract.profdata CALCITE=/absolute/path/to/calcite bash plugin/build.sh`.
 - `ci`, the nightly and a build by hand have none, so what they play is compiled another way than what goes out. The round before a release plays the file itself.
 
@@ -94,9 +95,10 @@ Without that call a translator has the defaults.
 3. **The pictures** of the 52 visits have to be looked at. [REAL_CLIENTS](REAL_CLIENTS.md#all-52-before-a-release) says what to look for.
    Play what the version fixes with the same file too, as `tests/harness/scenes/fixed-since-0.2.0.json` does for six faults and `plain-words.json` beside it for the texts of 1.9 to 1.11.2: `real-client.yml` with `file_run=<the round's run id>`.
    What no command of the game makes comes from a [test plugin](REAL_CLIENTS.md#scenes) on the server, which the run builds by itself. It never goes into the release.
-4. **The release** is a draft until somebody has read it: `gh release create v<version> --draft --target <commit> --title "Refract <version> for Calcite 26.4.1" --notes-file docs/dev/releases/<version>/github.md refract.calcite SHA256SUMS`.
+4. **Read `BUILD.txt`**: all three libraries should be compiled after a profile. If one isn't, start the round again, or say in the release's texts that it is slower.
+5. **The release** is a draft until somebody has read it: `gh release create v<version> --draft --target <commit> --title "Refract <version> for Calcite 26.4.1" --notes-file docs/dev/releases/<version>/github.md refract.calcite SHA256SUMS`.
    A draft makes no tag. Publishing it does.
-5. **Calcite's plugin directory** takes the same file, see [below](#the-plugin-directory).
+6. **Calcite's plugin directory** takes the same file, see [below](#the-plugin-directory).
 
 **Only a few fixes on top of a release**, while `main` has moved on: `release/<version>` begins at the last commit of `main` that holds nothing else, and takes the rest with `git cherry-pick -x`.
 Version, picture and texts go on it, and what `node tests/harness/bin/compatibility.js --write` writes. `ci` runs for pull requests only, so open a draft one to a branch at that first commit (`release/<version>-base`). It is never merged: close it when the version is out.

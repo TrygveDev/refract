@@ -37,7 +37,7 @@ export CALX_PGO=generate CALX_CC="$clang" CALCITE="$REFRACT_CALCITE"
 level=""; if [ "$(uname -m)" = x86_64 ]; then level="--cpu x86-64-v2"; fi
 bash "$harness/.github/scripts/together.sh" <<EOF
 REFRACT_OUT='$work/plugin' bash '$sources/plugin/build.sh'
-cd '$sources' && calx build --release --fuel $level tools/xlate/xlate.calx -o '$work/xlate'
+cd '$sources' && CALX_NO_INCR=1 calx build --release --fuel $level tools/xlate/xlate.calx -o '$work/xlate'
 EOF
 unset CALX_PGO CALX_CC CALCITE
 
@@ -46,19 +46,32 @@ export LLVM_PROFILE_FILE="$work/raw/%m-%p.profraw"
 play="node '$harness/tests/harness/bin"
 counting="--plugin '$work/plugin/refract.calcite'"
 
+# An evening ends well even if Calcite has turned the plugin off or somebody never came in. Its counts are of no use then.
+played() {
+  node -e '
+    const { people, summary: { refract } } = JSON.parse(fs.readFileSync(process.argv[1]))
+    const came = people.filter(p => p.joins).length
+    if (came >= process.argv[2] && refract?.calls && !refract.faults) process.exit()
+    console.log(`::error::No profile from this evening: ${came} of ${process.argv[2]} players came in, ${refract?.calls ?? 0} calls and ${refract?.faults ?? 0} faults of the plugin`)
+    process.exit(1)' "$1/report.json" "$2"
+}
+
+# With newer mobs about, everybody is offered the pack, as on a server whose owner has set up nothing.
 step "An evening"
 bash "$harness/.github/scripts/together.sh" <<EOF
-$play/evening.js' --slot 100 $counting --players 14 --clients 1.8.9,1.12.2,1.16.5,1.18.2,1.20.1,1.21.1,1.21.8 --minutes 3 --rest 5 --log-dir '$work/evening'
+$play/evening.js' --slot 100 $counting --players 14 --clients 1.8.9,1.12.2,1.16.5,1.18.2,1.20.1,1.21.1,1.21.8 --among 20 --minutes 3 --rest 5 --log-dir '$work/evening'
 EOF
+played "$work/evening" 14
 
 # The compiler makes what it never saw small instead of fast, so it also has to see what is rare but long: Calcite turns a plugin off whose
-# calls take too long too often. What the bots think of what they saw is no matter here, as what they had the plugin do is counted either way.
+# calls take too long too often. If any of it fails there is no profile: nobody has measured a plugin that is compiled after half of one.
 step "What takes long: full windows, the packs, a large server's join on every version"
-bash "$harness/.github/scripts/together.sh" <<EOF || echo "::notice::Something of the profile's long calls went wrong. The profile has what was played, and the round shows whether the file is all right."
+bash "$harness/.github/scripts/together.sh" <<EOF
 $play/slowest.js' '$work/xlate'
 $play/evening.js' --slot 110 $counting --players 6 --clients 1.12.2,1.16.5,1.20.1 --town --minutes 1 --rest 5 --log-dir '$work/town'
 $play/survival.js' --slot 120 $counting --jobs 2 --no-rerun --clients 1.8.9,1.12.2,1.16.5,1.20.1 --stages hoard,signs,scoreboard,recipe-book,map,worlds --log-dir '$work/hoards' --out '$work/hoards.json'
 EOF
+played "$work/town" 6
 unset LLVM_PROFILE_FILE
 
 step "The profile"
