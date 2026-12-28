@@ -4,11 +4,12 @@
 // than its own class put there, so each entry that comes out has to be one the entity has on the
 // client's side. The fields both sides have must also keep their value's meaning.
 
-import { packetTable, parsePacket } from './protocol.js'
+import { packetTable, parsePacket, serializePacket } from './protocol.js'
 import { casesFor, leavesOf } from './semantic-cases.js'
-import { runInGame, TO_CLIENT } from './semantic-prelude.js'
+import { runInGame, TO_CLIENT, TO_SERVER } from './semantic-prelude.js'
 import { names, show } from './semantic-sweep.js'
-import { entityFields, entityTypes, registry } from './semantics.js'
+import { entityEvents, entityFields, entityTypes, registry } from './semantics.js'
+import { PROTOCOLS } from './versions.js'
 
 // What the values of a type mean. The rest compare as they are.
 const MEANINGS = {
@@ -88,35 +89,72 @@ export function spawned (packet, to) {
   return undefined
 }
 
+const hasClass = (type, name, protocol) => entityFields(type, protocol)?.some(f => f.class === name) ?? false
+
+/** Two blocks from where the player of `semantic-prelude.js` stands. */
+const PLACE = { x: -4.5, y: -60, z: -1.5 }
+
+/** What an animal shows when it refuses to be tamed, is tamed or falls in love, and a dolphin that is glad: a number the server sends, and the game does the rest. */
+const MOODS = { 6: 'smoke', 7: 'hearts', 18: 'hearts', 38: 'green sparks' }
+// It is an animal, but never falls in love (`HappyGhast.canFallInLove`, 26.4.1 jar).
+const MOODLESS = ['happy_ghast']
+
+/** What shows only while something else is on: a name that shows has the line below it (`EntityRenderer.extractNameTags`, 26.4.1 jar). */
+const SHOWS_WITH = { 'Mannequin.description': 'Entity.custom_name_visible' }
+
+/** Another player, who sits on each entity in turn when the pack is on. */
+const RIDER = 4999
+
 /**
  * Checks one step, or all steps between two versions. Gives `{ type, as, came, problems, lost }` for
  * every entity type of the newer side: `as` is what the older client sees it as, `came` the data that
  * was set along with the spawn as `{ field: value }`, `problems` texts, and `lost` the fields that did not arrive as
- * `{ field, has, instead }`: whether the client has that field, and the ones that were set instead.
+ * `{ field, has, instead }`: whether the client has that field, and the ones that were set instead. With `pack` the player has the newer
+ * textures. Then another player sits on each entity too, and they all come once more in the other order, so that what one leaves behind meets another one next.
  */
-export async function sweepMetadata (xlate, from, to, { only = null, renamed = (_, name) => name } = {}) {
+export async function sweepMetadata (xlate, from, to, { only = null, renamed = (_, name) => name, pack = false } = {}) {
   const [state, direction] = ['play', 'toClient']
   const table = packetTable(from, state, direction)
   const packets = []
   const seen = new Set()
   const rows = []
+  const again = []
+  const whole = from.protocol === PROTOCOLS.at(-1)
+  const plain = (name, data) => serializePacket(from, state, direction, name, data)
+  // The player says where they stand, as every game does. What is written over a mannequin hangs on that (`engine/captions.calx`).
+  if (whole) packets.push({ way: TO_SERVER, payload: serializePacket(to, state, 'toServer', 'position', { ...PLACE, stance: PLACE.y + 1.62, onGround: true, flags: { onGround: true, hasHorizontalCollision: false } }) })
+  if (pack) {
+    const made = casesFor(from, state, direction, 'spawn_entity', path => /^entityId$/i.test(path) ? [RIDER] : path in PLACE ? [PLACE[path]] : path === 'type' ? [spawnPacket(from, 'player', true)[1]] : null, { limit: 1 })
+    packets.push({ payload: made.cases[0].payload })
+  }
   entityTypes(from.protocol).forEach((type, n) => {
     if (only && !only.test(type)) return
     const fields = entityFields(type, from.protocol)
-    const living = fields.some(f => f.class === 'LivingEntity')
+    const living = hasClass(type, 'LivingEntity', from.protocol)
     const how = spawnPacket(from, type, living)
     const row = { type, as: null, spawned: false, all: new Map(), came: {}, problems: new Set(), filled: new Set(), lost: [], checked: 0, unmade: [] }
     rows.push(row)
     if (!how || !table.byName.has(how[0])) { row.unmade.push('no spawn packet'); return }
     const entity = row.entity = 5000 + n
-    const about = (path, more) => /^entityId$/i.test(path) ? [entity] : more(path)
+    // Beside the player, where the parts of a mob that the pack shows are drawn.
+    const about = (path, more) => /^entityId$/i.test(path) ? [entity] : path in PLACE ? [PLACE[path]] : more(path)
     const made = casesFor(from, state, direction, how[0], path => about(path, p => p === 'type' ? [how[1]] : null), { limit: 1 })
     if (!made.cases.length) { row.unmade.push([...made.failures.values()][0]); return }
-    packets.push({ row, payload: made.cases[0].payload })
+    const spawn = { row, payload: made.cases[0].payload }
+    // `engine/moods.calx` does it before the first step, so one step alone knows nothing of it.
+    const moods = whole ? entityEvents(type, from.protocol).filter(n => n in MOODS && !MOODLESS.includes(type)) : []
+    const end = moods.map(event => ({ row, event, payload: plain('entity_status', { entityId: entity, entityStatus: event }) }))
+    if (pack) {
+      const sits = [[RIDER], []].map(passengers => ({ row, carries: passengers.length > 0, payload: plain('set_passengers', { entityId: entity, passengers }) }))
+      // Only so many get parts at once, so each one goes before the next comes.
+      end.push(...sits, { payload: plain('entity_destroy', { entityIds: [entity] }) })
+      again.unshift(spawn, ...end)
+    }
+    packets.push(spawn)
     for (const field of fields) {
-      // Inherited fields get all their values once, on the first type that has them.
+      // Inherited fields get all their values once, on the first type that has them. With the pack only where they go is asked, so a few will do.
       const key = `${field.class}.${field.name}`
-      const limit = seen.has(key) ? 1 : 80
+      const limit = seen.has(key) ? 1 : pack ? 8 : 80
       seen.add(key)
       const cases = casesFor(from, state, direction, 'entity_metadata', (path, kind) => about(path, p => {
         if (p === 'metadata' && kind === 'array') return [1]
@@ -132,23 +170,39 @@ export async function sweepMetadata (xlate, from, to, { only = null, renamed = (
         return null
       }), { limit })
       if (!cases.cases.length) row.unmade.push(`${key}: ${[...cases.failures.values()][0]}`)
+      const needs = fields.find(f => `${f.class}.${f.name}` === SHOWS_WITH[key])
+      if (needs) {
+        const on = casesFor(from, state, direction, 'entity_metadata', (path, kind) => about(path, p =>
+          p === 'metadata' && kind === 'array' ? [1] : p === 'metadata[].key' ? [needs.index] : p === 'metadata[].type' ? [needs.type] : kind === 'bool' ? [true] : null), { limit: 1 })
+        packets.push({ payload: on.cases[0].payload })
+      }
       for (const c of cases.cases) if (c.at !== 'metadata#') packets.push({ row, field, ...c })
     }
+    packets.push(...end)
   })
-  const results = await runInGame(xlate, from.protocol, to.protocol, packets.map(p => ({ way: TO_CLIENT, payload: p.payload })))
-  packets.forEach((p, i) => check(p, results[i], { from, to, state, direction, renamed }))
+  packets.push(...again)
+  const results = await runInGame(xlate, from.protocol, to.protocol, packets.map(p => ({ way: p.way ?? TO_CLIENT, payload: p.payload })), pack)
+  packets.forEach((p, i) => { if (p.row) check(p, results[i], { from, to, state, direction, renamed }) })
   for (const row of rows) row.problems = [...row.problems]
   return rows
 }
 
 function check (p, result, { from, to, state, direction, renamed }) {
-  const { row, field } = p
+  const { row, field, event } = p
   for (const x of result.problems) if (x.kind !== 'unhandled') row.problems.add(`${field ? `${field.class}.${field.name}=${show(p.pick)}: ` : ''}${x.kind}: ${x.message}`)
   const out = result.out.filter(o => o.way === TO_CLIENT).map(o => parsePacket(to, state, direction, o.payload))
   for (const o of out) {
+    // A game draws no name over a mob or a player that carries something (`LivingEntityRenderer.shouldShowName`). A mannequin is a player in a team, which always has one.
+    const carrier = o.name === 'set_passengers' && o.data?.passengers.length ? o.data.entityId : null
+    if (carrier === RIDER) row.problems.add('a player on it carries something of ours, so nobody sees their name')
+    else if (carrier === row.entity && !p.carries && hasClass(row.as, 'Mob', to.protocol)) row.problems.add('it carries something of ours, so nobody sees its name')
     const as = o.data && spawned(o, to)
     // The first one: a value of its data may have it come again as something else, as a baby happy ghast does.
     if (as && !row.all.has(o.data.entityId)) { row.all.set(o.data.entityId, as); row.spawned = true }
+  }
+  if (event && row.as) {
+    const [does, told] = [entityEvents(row.as, to.protocol).includes(event), out.some(o => o.name === 'world_particles')]
+    if (does === told) row.problems.add(`event ${event}: ${does ? `the client is sent the ${MOODS[event]} that its ${row.as} makes by itself` : `nobody sees the ${MOODS[event]}, as its ${row.as} makes none`}`)
   }
   // A stand-in can be made of more than one entity. The one with the entity's own number stands for it.
   if (row.spawned) row.as = row.all.get(row.entity) ?? [...row.all.values()].at(-1)

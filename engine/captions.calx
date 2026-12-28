@@ -1,0 +1,324 @@
+/// What the player sees written over a mannequin right now.
+///
+/// The newest game shows a name to everybody only if the server says so. Another one shows to who aims at the figure, and the line below a name only up to ten blocks
+/// away (`EntityRenderer.extractNameTags` and `shouldShowName`, 26.4.1 jar). A game before 1.21.9 gets a player in the mannequin's place and does none of that by
+/// itself: `steps.s772_773.figures` shows what the figure's data says, near or far.
+///
+/// So here that data says what the player sees now, in the server's format and before the first step: the name shows if it always does or if the player aims at it,
+/// and the line is there if the player is near. When that changes, because one of them moves or the player looks around, the figure gets the two entries anew.
+///
+/// Walls aren't regarded, as nobody here knows them: who aims at a figure right behind one reads its name.
+module captions
+
+import dig_speed.{Sent}
+import mappings.mobs.{MOBS, NEWEST}
+import nbt.tag.{Form, write}
+import std.java.math.{cos, sin}
+import std.nbt.{Tag}
+import steps.s777_778.items.{Items}
+import steps.s777_778.maps.{Maps}
+import steps.s777_778.values.{next, value}
+import turning.{PI}
+import whereabouts.{Followed, place}
+import wire.{Reader, Writer}
+
+pub const MANNEQUIN: str = "mannequin"
+
+/// The first protocol (1.21.9) whose game has mannequins.
+pub const KNOWN_FROM: i32 = 773
+
+/// Entries of its data in 26.4.1: the name, whether it always shows, the pose and the line, and the end. The types of two of them.
+const NAME: u8 = 2
+const NAME_SHOWS: u8 = 3
+const POSE: u8 = 6
+const LINE: u8 = 19
+const END: u8 = 0xFF
+const NO_OR_COMPONENT: i32 = 6
+const YES: i32 = 8
+
+/// The line of one that was given none (`Mannequin.DEFAULT_DESCRIPTION`, 26.4.1 jar). The server doesn't say it.
+const NPC: str = "NPC"
+
+/// How near the player's eyes have to be to the figure's feet to read the line.
+const READS: f64 = 10.0
+
+/// How high the eyes are of who stands and of who sneaks, how far a player reaches, and how far in creative (`Player`, `Attributes.ENTITY_INTERACTION_RANGE`, 26.4.1 jar).
+const EYES: f64 = 1.62
+const LOW_EYES: f64 = 1.27
+const REACH: f64 = 3.0
+const CREATIVE_REACH: f64 = 5.0
+
+/// The bit of `player_abilities` for creative, and the sneak key among the keys the server is told of.
+const CREATIVE: u8 = 8
+const SNEAK: u8 = 0x20
+
+/// Half the width of a figure.
+const HALF: f64 = 0.3
+
+const MAX_LIST: usize = 65536
+
+/// The client's packets that `moved` has to see.
+pub const LOOKS: [str; 6] = ["position", "position_look", "look", "teleport_confirm", "vehicle_move", "player_input"]
+
+/// What a (client, server) pair needs. Made once and shared by its connections.
+pub struct Captions {
+    items: Items
+    /// The server's entity type.
+    kind: i32
+    // The server's packets.
+    spawn: i32
+    metadata: i32
+    removed: i32
+    login: i32
+    respawn: i32
+    abilities: i32
+    // The client's, as the server gets them.
+    arrived: i32
+    position: i32
+    position_look: i32
+    look: i32
+    rides: i32
+    keys: i32
+}
+
+/// A mannequin: what the server says of it, and what the client was told instead.
+struct Caption {
+    mob: i32
+    named: bool = false
+    shows: bool = false
+    pose: i32 = 0
+    /// Whether there is a line, and the text of it.
+    line: List<u8>
+    /// Whether its data has come, or a move of the player's since it came, by when there is none.
+    settled: bool = false
+    told_shows: bool = false
+    told_line: List<u8>
+}
+
+/// The mannequins near one player, and where the player is and looks.
+pub struct Sight {
+    captions: List<Caption> = List<Caption>()
+    feet: (f64, f64, f64)? = none
+    yaw: f32 = 0.0f32
+    pitch: f32 = 0.0f32
+    sneaks: bool = false
+    creative: bool = false
+}
+
+impl Sight {
+    pub fn clear(mut self) { self = Sight {} }
+
+    /// Whether there is any mannequin.
+    pub fn any(self) -> bool { return not self.captions.is_empty() }
+}
+
+/// What a client of protocol `client` needs on a server of protocol `server`, whose play packets are `clientbound` and `serverbound`. None if its game has mannequins.
+pub fn captions(client: i32, server: i32, clientbound: List<str>, serverbound: List<str>) -> Captions? {
+    if server != NEWEST or client >= KNOWN_FROM { return none }
+    let kind = MOBS.position(|m| m.0 == MANNEQUIN) else return none
+    let ok(maps) = Maps.between(778, 777) else return none
+    return some(Captions {
+        items: Items.new(maps), kind: i32.wrap(kind),
+        spawn: place(clientbound, "spawn_entity"), metadata: place(clientbound, "entity_metadata"), removed: place(clientbound, "entity_destroy"),
+        login: place(clientbound, "login"), respawn: place(clientbound, "respawn"), abilities: place(clientbound, "abilities"),
+        arrived: place(serverbound, "teleport_confirm"), position: place(serverbound, "position"), position_look: place(serverbound, "position_look"),
+        look: place(serverbound, "look"), rides: place(serverbound, "vehicle_move"), keys: place(serverbound, "player_input"),
+    })
+}
+
+fn default_line() -> List<u8> {
+    var w = Writer.new()
+    w.bool(true)
+    write(mut w, Form.Nameless, some(Tag.String(String(NPC))))
+    return w.into_bytes()
+}
+
+impl Captions {
+    /// The server's packets that `hears` has to see.
+    pub fn watched(self) -> List<i32> { return [self.spawn, self.metadata, self.removed, self.login, self.respawn, self.abilities] }
+
+    /// Whether the place of mobs of the server's entity type `kind` is needed.
+    pub fn follows(self, kind: usize) -> bool { return i32.wrap(kind) == self.kind }
+
+    /// The server's packet `id`, one of `watched`, as the first step gets it. One that can't be read is reported by the step that reads it.
+    pub fn hears(self, s: mut Sight, near: Followed, id: i32, body: own List<u8>) -> List<u8> {
+        if id == self.metadata and s.captions.is_empty() { return body }
+        var r = Reader.new(body)
+        return match self.read(mut s, near, id, mut r) {
+            ok(instead) => if let other = instead { other } else { r.into_bytes() },
+            err(_) => r.into_bytes(),
+        }
+    }
+
+    fn read(self, s: mut Sight, near: Followed, id: i32, r: mut Reader) -> List<u8>? ! Error {
+        if id == self.login or id == self.respawn {
+            s.captions.clear()
+            s.feet = none
+        } else if id == self.abilities {
+            s.creative = (try r.u8()) & CREATIVE != 0
+        } else if id == self.removed {
+            for _ in 0usize..(try r.count(MAX_LIST)) {
+                let gone = try r.varint()
+                s.captions.retain(|c| c.mob != gone)
+            }
+        } else if id == self.spawn {
+            let mob = try r.varint()
+            try r.skip(16usize)
+            s.captions.retain(|c| c.mob != mob)
+            if try r.varint() == self.kind { s.captions.push(Caption { mob: mob, line: default_line(), told_line: default_line() }) }
+        } else if id == self.metadata {
+            let mob = try r.varint()
+            let at = s.captions.position(|c| c.mob == mob) else return none
+            var w = Writer.new()
+            w.varint(mob)
+            var its = s.captions[at].copy()
+            try self.learns(mut its, mut r, mut w)
+            its.settled = true
+            s.captions[at] = its
+            let seen = sees(s, near)
+            _ = tell(mut s.captions[at], seen, mut w)
+            w.u8(END)
+            return some(w.into_bytes())
+        }
+        return none
+    }
+
+    // What the server says of a mannequin. The entries go on to `w`, but for the two that hang on where the player is.
+    fn learns(self, c: mut Caption, r: mut Reader, w: mut Writer) ! Error {
+        loop {
+            let from = r.mark()
+            let entry = try next(mut r) else return
+            var copied = Writer.new()
+            try value(self.items, entry.serializer, mut r, mut copied)
+            let bytes = copied.into_bytes()
+            if entry.index == NAME_SHOWS {
+                c.shows = bytes[0usize] != 0
+                continue
+            }
+            if entry.index == LINE {
+                c.line = bytes
+                continue
+            }
+            if entry.index == NAME { c.named = bytes[0usize] != 0 }
+            if entry.index == POSE {
+                var pose = Reader.new(bytes)
+                c.pose = try pose.varint()
+            }
+            let to = r.mark()
+            r.seek(from)
+            w.raw(try r.bytes(to - from))
+        }
+    }
+
+    /// Whether packet `id` on its way to the server says where the player is or looks.
+    pub fn watches(self, id: i32) -> bool {
+        return id == self.position or id == self.position_look or id == self.look or id == self.arrived or id == self.rides or id == self.keys
+    }
+
+    /// Looks at one, which `r` is at the start of.
+    pub fn moved(self, s: mut Sight, id: i32, r: mut Reader) ! Error {
+        if id == self.keys {
+            s.sneaks = (try r.u8()) & SNEAK != 0
+            return
+        }
+        if id == self.arrived { _ = try r.varint() }
+        if id != self.look { s.feet = some((try r.f64(), try r.f64(), try r.f64())) }
+        if id != self.position {
+            s.yaw = try r.f32()
+            s.pitch = try r.f32()
+        }
+    }
+
+    /// What the client gets because the player or a mannequin has moved: the data of each that has something else over its head now. `own` if it was the player.
+    pub fn now(self, s: mut Sight, near: Followed, own_move: bool) -> List<Sent> {
+        var out = List<Sent>()
+        let aimed = sees(s, near)
+        for i in 0usize..s.captions.len() {
+            // The data comes right behind the mob, and the step takes the first there is for all of it.
+            if not s.captions[i].settled {
+                s.captions[i].settled = own_move
+                continue
+            }
+            var w = Writer.new()
+            w.varint(s.captions[i].mob)
+            if not tell(mut s.captions[i], aimed, mut w) { continue }
+            w.u8(END)
+            out.push(Sent { id: self.metadata, body: w.into_bytes() })
+        }
+        return out
+    }
+}
+
+/// Whom the player aims at, and who is near enough for the line.
+struct Seen {
+    aims_at: i32?
+    near: List<i32>
+}
+
+fn sees(s: Sight, near: Followed) -> Seen {
+    var seen = Seen { aims_at: none, near: [] }
+    let feet = s.feet else return seen
+    let eyes = (feet.0, feet.1 + (if s.sneaks { LOW_EYES } else { EYES }), feet.2)
+    let (yaw, pitch) = (f64(s.yaw) * PI / 180.0, f64(s.pitch) * PI / 180.0)
+    let ahead = (-sin(yaw) * cos(pitch), -sin(pitch), cos(yaw) * cos(pitch))
+    var nearest = if s.creative { CREATIVE_REACH } else { REACH }
+    for c in s.captions {
+        let at = near.at(c.mob) else continue
+        let (x, y, z) = (at.0 - eyes.0, at.1 - eyes.1, at.2 - eyes.2)
+        if x * x + y * y + z * z < READS * READS { seen.near.push(c.mob) }
+        let far = meets(ahead, (x - HALF, y, z - HALF), (x + HALF, y + high(c.pose), z + HALF)) else continue
+        if far <= nearest {
+            nearest = far
+            seen.aims_at = some(c.mob)
+        }
+    }
+    return seen
+}
+
+/// How far away a look `ahead` meets a box, which is seen from the eyes, or none if it passes it.
+fn meets(ahead: (f64, f64, f64), least: (f64, f64, f64), most: (f64, f64, f64)) -> f64? {
+    var (enters, leaves) = (0.0f64, 1024.0f64)
+    for (along, low, up) in [(ahead.0, least.0, most.0), (ahead.1, least.1, most.1), (ahead.2, least.2, most.2)] {
+        if along.abs() < 0.0000001 {
+            if low > 0.0 or up < 0.0 { return none }
+            continue
+        }
+        let (one, other) = (low / along, up / along)
+        enters = enters.max(one.min(other))
+        leaves = leaves.min(one.max(other))
+    }
+    return if enters <= leaves { some(enters) } else { none }
+}
+
+/// How high a player is in this pose (`Avatar.POSES`, 26.4.1 jar).
+fn high(pose: i32) -> f64 { return match pose { 5 => 1.5, 1 | 3 | 4 => 0.6, 2 => 0.2, _ => 1.8 } }
+
+// Writes what the client has to be told of `c` to `w`. Returns whether there was anything.
+fn tell(c: mut Caption, seen: Seen, w: mut Writer) -> bool {
+    let shows = c.shows or (c.named and seen.aims_at == some(c.mob))
+    let line: List<u8> = if seen.near.contains(c.mob) { c.line.copy() } else { [0] }
+    let (other_name, other_line) = (shows != c.told_shows, line != c.told_line)
+    if other_name {
+        c.told_shows = shows
+        w.u8(NAME_SHOWS)
+        w.varint(YES)
+        w.bool(shows)
+    }
+    if other_line {
+        w.u8(LINE)
+        w.varint(NO_OR_COMPONENT)
+        w.raw(line)
+        c.told_line = line
+    }
+    return other_name or other_line
+}
+
+@test
+fn a_look_meets_what_is_ahead() {
+    let far = meets((0.0, 0.0, 1.0), (-0.3, -1.6, 1.7), (0.3, 0.2, 2.3))
+    assert((far ?? 0.0) == 1.7)
+    assert(meets((0.0, 0.0, -1.0), (-0.3, -1.6, 1.7), (0.3, 0.2, 2.3)) == none)
+    assert(meets((1.0, 0.0, 0.0), (-0.3, -1.6, 1.7), (0.3, 0.2, 2.3)) == none)
+    // Who stands in it.
+    assert(meets((1.0, 0.0, 0.0), (-0.3, -1.6, -0.3), (0.3, 0.2, 0.3)) == some(0.0))
+}

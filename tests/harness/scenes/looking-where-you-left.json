@@ -1,0 +1,31 @@
+{
+  "steps": [
+    {"command": "difficulty peaceful"},
+    {"command": "gamerule spawn_mobs false"},
+    {"command": "kill @e[type=!player]"},
+    {"command": "setblock 0 -60 -6 redstone_block"},
+    {"command": "setblock 0 -60 7 gold_block"},
+    {"command": "setblock -5 -60 7 diamond_block"},
+    {"command": "tp {player} 0.5 -60 0.5 37 25"},
+    {"wait": 1500},
+    {"shot": "on foot, before leaving"},
+    {"rejoin": 1},
+    {"wait": 1500},
+    {"shot": "on foot, a while after joining again"},
+    {"expect": "entity @a[name={player},y_rotation=36..38,x_rotation=24..26]"},
+    {"command": "summon oak_boat 0.5 -60 0.5 {Rotation:[37f,0f],Tags:[\"mine\"]}"},
+    {"wait": 500},
+    {"command": "ride {player} mount @e[tag=mine,limit=1]"},
+    {"wait": 1000},
+    {"command": "tp {player} ~ ~ ~ 37 25"},
+    {"wait": 500},
+    {"command": "ride {player} mount @e[tag=mine,limit=1]"},
+    {"wait": 1500},
+    {"shot": "in a boat, before leaving"},
+    {"expect": "entity @a[name={player},x_rotation=24..26]"},
+    {"rejoin": 1},
+    {"wait": 1500},
+    {"shot": "in a boat, a while after joining again"},
+    {"expect": "entity @a[name={player},x_rotation=24..26]"}
+  ]
+}

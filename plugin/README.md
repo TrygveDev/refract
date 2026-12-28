@@ -7,7 +7,7 @@ Refract lets players on Minecraft Java 1.8 to 26.3 join your Calcite 26.4.1 serv
 1. Use **Calcite 1.0.0** or newer, for Minecraft 26.4.1. On an older one players on older versions can't join, or something won't work
    for them, and [the log says so](#is-calcite-too-old). Calcite's Legacy build, for processors without AVX2, is fine too.
 2. Stop the server and put [**refract.calcite**](https://github.com/TrygveDev/refract/releases/latest/download/refract.calcite) in `plugins/`. Keep only one copy.
-3. Start the server. The log says `Loaded plugin refract 0.3.0`.
+3. Start the server. The log says `Loaded plugin refract 0.4.0`.
 
 That's it. Players join on the address they always use, with the game as Mojang made it. There is no proxy, port or folder to set up, and your
 login and whitelist work as before. The file is for Linux x64, Linux ARM64 and Windows x64.
@@ -36,19 +36,21 @@ The numbers say how much of 26.4.1 they see, hear and use as it really is, once 
 | Version | Joins and plays | Blocks | Items | Mobs | Sounds | Use | What works differently |
 |---|:---:|---:|---:|---:|---:|---:|---|
 | 26.4 to 26.4.1 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | Nothing |
-| 26.1 to 26.3 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 98 % | 🟩 100 % | 🟩 99 % | Nothing |
-| 1.21.9 to 1.21.11 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 98 % | 🟩 100 % | 🟩 99 % | Nothing |
-| 1.21.2 to 1.21.8 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 97 % | Nothing |
-| 1.19.4 to 1.21.1 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 94 % | 🟩 99 % | 🟩 97 % | Nothing |
-| 1.19 to 1.19.3 | ✅ | 🟩 97 % | 🟩 100 % | 🟨 88 % | 🟩 99 % | 🟩 96 % | These players can't chat on a server in online mode until the owner changes one setting (1.19.2 and older). From more than 32 blocks away, some newer blocks look like a similar older one. Without the resource pack, the smithing table opens as a hopper. |
-| 1.17 to 1.18.2 | ✅ | 🟩 97 % | 🟩 100 % | 🟨 84 % | 🟩 97 % | 🟩 95 % | These players can't chat on a server in online mode until the owner changes one setting. From more than 32 blocks away, some newer blocks look like a similar older one. Without the resource pack, the smithing table opens as a hopper. |
-| 1.14 to 1.16.5 | ✅ | 🟩 95 % | 🟩 100 % | 🟨 82 % | 🟩 96 % | 🟩 90 % | Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. From more than 32 blocks away, some newer blocks look like a similar older one. Without the resource pack, the smithing table opens as a hopper. |
-| 1.13 to 1.13.2 | ✅ | 🟩 95 % | 🟩 99 % | 🟨 81 % | 🟩 96 % | 🟨 87 % | A lectern opens as the book on it. Without the resource pack, some newer windows, such as the loom's, open as older ones. Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. From more than 32 blocks away, some newer blocks look like a similar older one. |
-| 1.9 to 1.12.2 | ✅ | 🟩 94 % | 🟩 98 % | 🟨 79 % | 🟩 95 % | 🟨 83 % | A lectern opens as the book on it. Without the resource pack, some newer windows, such as the loom's, open as older ones. Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. From more than 32 blocks away, some newer blocks look like a similar older one. |
+| 26.1 to 26.3 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | Nothing |
+| 1.21.9 to 1.21.11 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | Nothing |
+| 1.21.2 to 1.21.8 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | Nothing |
+| 1.19.4 to 1.21.1 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 97 % | Nothing |
+| 1.19 to 1.19.3 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 94 % | 🟩 99 % | 🟩 96 % | These players can't chat on a server in online mode until the owner changes one setting (1.19.2 and older). From more than 32 blocks away, some newer blocks look like a similar older one. Without the resource pack, the smithing table opens as a hopper. |
+| 1.17 to 1.18.2 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 94 % | 🟩 97 % | 🟩 96 % | These players can't chat on a server in online mode until the owner changes one setting. From more than 32 blocks away, some newer blocks look like a similar older one. Without the resource pack, the smithing table opens as a hopper. |
+| 1.14 to 1.16.5 | ✅ | 🟩 97 % | 🟩 100 % | 🟩 92 % | 🟩 96 % | 🟩 90 % | Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. From more than 32 blocks away, some newer blocks look like a similar older one. Without the resource pack, the smithing table opens as a hopper. |
+| 1.13 to 1.13.2 | ✅ | 🟩 95 % | 🟩 99 % | 🟩 92 % | 🟩 96 % | 🟨 81 % | A lectern opens as the book on it. Without the resource pack, some newer windows, such as the loom's, open as older ones. Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. From more than 32 blocks away, some newer blocks look like a similar older one. |
+| 1.9 to 1.12.2 | ✅ | 🟩 94 % | 🟩 98 % | 🟩 90 % | 🟩 95 % | 🟨 76 % | A lectern opens as the book on it. Without the resource pack, some newer windows, such as the loom's, open as older ones. Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. From more than 32 blocks away, some newer blocks look like a similar older one. |
 | 1.8 to 1.8.9 | ✅ | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟥 22 % | 🟨 81 % | Most newer blocks, items and mobs look like a similar one from 1.8. Players can turn on a resource pack, which plays the newer sounds and shows some of the blocks as they really look, many of those only up close. There is no off hand. Elytra open with two quick presses of the jump key in the air. Some newer windows, such as the loom's, open as older ones. A lectern opens as the book on it. Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. |
 | 1.8 to 1.8.9 with the pack turned on | ✅ | 🟥 43 % | 🟥 32 % | 🟥 43 % | 🟩 95 % | 🟨 81 % | Most newer blocks, items and mobs look like a similar one from 1.8. Some blocks look as they really do, many of those only up close. There is no off hand. Elytra open with two quick presses of the jump key in the air. Some newer windows, such as the loom's, open as older ones. A lectern opens as the book on it. Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. |
 
 🟩 90 % or more · 🟨 75 % or more · 🟧 50 % or more · 🟥 less, rounded down. A row for several versions has the lowest number of them. **Use** is how many blocks, items and windows work just like on 26.4.1.
+On 1.9 to 1.13.2 the pack makes a newer item a tool with its picture, which that game stacks to one. The server still does with it what it should, but it doesn't count under Use.
+**Use can't be 100 % on an older version.** A game works out what a player aims at by the block it is shown, and it has no block with the outline of some newer ones, such as an icicle. At most it could be 99 % from 1.21.2 to 26.3, 98 % from 1.19.4 to 1.21.1, 97 % from 1.17 to 1.19.3, 94 % from 1.14 to 1.16.5, 93 % from 1.13 to 1.13.2, 91 % from 1.9 to 1.12.2, 89 % from 1.8 to 1.8.9.
 On 1.8 the resource pack is off until the player turns it on, so 1.8 has two rows: one without it and one with it.
 
 <!-- End of the table of versions. -->
@@ -66,7 +68,7 @@ Every single version, how each number is counted, and what was played in Mojang'
 - **1.16.5 and older see 256 blocks of height at a time**, those around the player. They can go everywhere, but in a deep mine and high up [the height on F3 is 64 off](#the-whole-height).
 - **1.8** opens elytra by pressing jump twice in the air, turns come a little late, and a wall hurts more on a slow line.
 - **On a server in online mode, players on 1.19.2 and older can't chat** until you [change one setting](#chat-on-a-server-in-online-mode).
-- **Many older players take a lot of the server's time.** On GitHub's small machines Refract took 7 to 19 ms of each tick for 20 bots on a mix of versions with the pack, who built and flew about all the time, and
+- **Many older players take a lot of the server's time.** On GitHub's small machines Refract took 7 to 16 ms of each tick for 20 bots on a mix of versions with the pack, who built and flew about all the time, and
   up to a quarter less without it. A tick has 50 ms in all. 50 and 100 bots could play too, but on such a machine the server ran slowly then. [The numbers](../docs/dev/TESTING.md#what-older-players-cost).
 - **A slow server can take some minutes longer to make its packs**, and players on older versions see the usual stand-ins until then. The log may say `Plugin refract ran over its time budget in async`.
   Refract takes that step again, and after three of them it waits for a minute, since Calcite turns a plugin off after five. `newer_sounds = false` in [the settings](#settings) takes the sounds' share of that work away.
@@ -104,7 +106,7 @@ What that changes:
 ## Newer textures
 
 The pack shows newer blocks and items with Minecraft's own textures. They are not in Refract. On its first start your server
-fetches them from Mojang (3 MB), makes the packs and keeps them in `plugins/refract/files/textures`. That takes about 40 seconds, and again after an update of Refract that changes them.
+fetches them from Mojang (3 MB), makes the packs and keeps them in `plugins/refract/files/textures`. That takes about half a minute, and again after an update of Refract that changes them.
 Who joins before it is done waits up to ten seconds for theirs. If it takes longer, they are let in with the old blocks and items, and the game asks about the pack as soon as it is there. After a yes the blocks and items around them change. If it fails, the log says why in one line and the next start tries again.
 
 Players get the pack from your server, on the address and port they play on.
@@ -112,6 +114,7 @@ Players get the pack from your server, on the address and port they play on.
 - The game asks them once. Who says no, or whose download fails, plays on and is never kicked for it. From 1.17 to 1.20.2 the game asks
   a player whose download failed whether to go on: *Proceed* is the right answer.
 - What the server sends waits for the answer, 30 seconds at most.
+- Up to 1.13.2 the game stands still while it loads the pack, for a few seconds, and on a slow computer for 20 or more. A player on 1.12.2 or older loses the connection if it takes more than 30.
 - The game remembers a no for your server, for every later pack too. The player changes it by editing the server in their list.
 - From 1.9 on, many newer blocks, such as stairs, doors and signs, are drawn with something Refract lays over them: displays, or on 1.9 to
   1.19.3 armor stands nobody sees. Only the nearest get one, up to 1.19.3 those within 32 blocks, and the others look like the closest old block. On 1.12.2 one that faces a way, such as a copper door that opens,
@@ -405,7 +408,8 @@ With Calcite's default settings Refract is granted what it asks for:
 |---|---|
 | `raw_packets` | Translating, login included. Without it Refract can't translate anything |
 | `net_http` and `files` | [Newer textures](#newer-textures): fetching them from Mojang once, reading your own pack, and keeping what was made in `plugins/refract/files`. Denied, players see the old blocks and items and nothing else changes |
-| `persistence` | Noticing when the fetching has come to a stop, to start it over, which is only kept until the server stops. And remembering what a player on 1.8 answered about the [textures](#newer-textures-on-18): one word, kept with the world |
+| `net_http` alone | The skin of a mannequin you gave only a player's name or UUID. A newer game asks Mojang for it by itself, and for players before 1.21.9 your server does: it sends Mojang that name or UUID and nothing else, and no more often than every ten minutes. Denied, the mannequin looks like Alex to them |
+| `persistence` | Remembering those skins until the server stops. Noticing when the fetching has come to a stop, to start it over, which is only kept until the server stops. And remembering what a player on 1.8 answered about the [textures](#newer-textures-on-18): one word, kept with the world |
 
 If you use `require-trusted-plugins=true`, review the library and add `refract` to `trusted-plugins` in `calcite.properties`. A grant in
 `plugins/capabilities.toml` alone can't authorize an untrusted native library there.

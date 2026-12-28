@@ -95,6 +95,21 @@
     {"wait": 300},
     {"shot": "Dolly dies"},
     {"wait": 1500},
-    {"shot": "nothing is left"}
+    {"shot": "nothing is left"},
+    {"command": "kill @e[type=!player]"},
+    {"stand": [0.5, 0, 0.5], "look": [0.5, 1.6, 3.5]},
+    {"wait": 500},
+    {"command": "summon ravager 0.5 -60 3.7 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"},
+    {"wait": 1200},
+    {"shot": "a ravager the player aims at"},
+    {"command": "kill @e[type=ravager]"},
+    {"command": "summon warden 0.5 -60 3.7 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"},
+    {"wait": 1200},
+    {"shot": "a warden the player aims at"},
+    {"command": "kill @e[type=warden]"},
+    {"command": "summon axolotl 0.5 -59 3.0 {NoAI:1b,NoGravity:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"},
+    {"stand": [0.5, 0, 0.5], "look": [0.5, 1.2, 3.0]},
+    {"wait": 1200},
+    {"shot": "an axolotl the player aims at"}
   ]
 }

@@ -22,7 +22,7 @@ module textures.making
 
 import std.bytes.{hex}
 import std.hash.{sha1}
-import textures.recipe.{Changed, Picked, ROOM, Taken, recipe, whose}
+import textures.recipe.{CHANGES, Changed, Picked, ROOM, Taken, recipe, whose}
 import textures.turns.{TURNS, Turns, most_in_a_minute}
 
 /// Something the server does meanwhile. Files are done in the order they were asked for, but a pack is served whenever there is time for it.
@@ -81,14 +81,18 @@ pub interface Host {
     fn clouds(self) -> bool
     fn parts(self) -> usize
     fn take(self, part: usize, body: List<u8>) -> Taken ! Error
+    /// What `count` of the lots get of a part, from number `from` of those it has files for.
+    fn gives(self, part: usize, body: List<u8>, from: usize, count: usize) -> List<(usize, bool, List<u8>)>
     fn change(self, from: usize, room: usize, originals: List<u8>) -> Changed ! Error
     /// Says why not if `bytes` aren't that piece of what the packs are made of.
     fn is_piece(self, piece: usize, bytes: List<u8>) ! Error
 }
 
 pub const FOLDER: str = "textures"
-/// What the changed files are made from. As long as this is there, the pieces are not all there or not whole.
-const ORIGINALS: str = "textures/originals.bin"
+/// What the changed files are made from, a file for each lot (`recipe`). As long as one of these is there, the pieces are not all there or not whole.
+const ORIGINALS: str = "originals"
+/// A part that has files for more lots than one step writes to.
+const PART: str = "textures/originals-part.bin"
 /// As long as this is there, packs are being made, and any of them can be half of one.
 const HALFWAY: str = "textures/halfway.bin"
 const PIECE: str = "piece-"
@@ -99,7 +103,7 @@ const PIECE_BEFORE: str = "source-"
 pub const STEP: u32 = 0x54000000
 // The place is 1 when the packs have been made, and 0 before.
 const LISTED: u32 = 1
-// The place is a part.
+// The place is a part. From `PARTS` on that is on the disk, and the place says which of its lots come next too.
 const FETCHED: u32 = 2
 // The place is the first file to change.
 const CHANGING: u32 = 3
@@ -112,6 +116,9 @@ const GONE: u32 = 7
 const PACKS: usize = 64
 const BATCHES: usize = 2048
 const PLACE: u32 = 0x3FFFF
+const PARTS: usize = 1024
+/// How many lots a step gives files to. Each is a file to write to, which takes a slow server longer than the few KB that go in it.
+const GIVES: usize = 8
 
 /// Where the packs go on: with a batch of the files of one, or of their lines in the list at its end. Behind the last batch of those comes the end.
 struct Spot {
@@ -130,15 +137,21 @@ impl Spot {
     }
 }
 
-/// How many looks in a row may find everything where it was before the answer is asked for again. A fetch and the serving go through
+/// How many looks in a row may find everything where it was before the answer is asked for again. A pack that is served and a fetch go through
 /// other hands and can take longer. If the first answer comes after all, it is as good.
 const PATIENCE: u64 = 3
+const PATIENCE_SERVED: u64 = 5
 const PATIENCE_OUTSIDE: u64 = 10
 /// How many tries one step gets.
 const TRIES: u64 = 6
 /// After how many looks without a loss the steps grow again, twice as many for each step lost so far, up to five. A busy machine drops a call now and then however little that does, and
-/// there are some 750 of them, so one lost says little. Where they are lost again and again they stay small for long.
+/// there are some 500 of them, so one lost says little. Where they are lost again and again they stay at a quarter for long. Smaller than that they only stay for 10 looks: such a step is little more than the call itself,
+/// so it isn't its size that loses it, and the more of them there are, the more are lost.
 const GROWS: u64 = 5
+/// So many steps lost, and the others never grow to more than half again. A server where a whole one takes a little too long would lose one each time they have grown back.
+const FULL: u64 = 2
+/// How many times over a step is asked to do a quarter of the work at most, unless the same one is lost again: then it may well be too large still.
+const SMALLEST: u64 = 3
 /// How often a fetch is tried again that failed, after 1, 2, 4 and 8 looks.
 const FETCHES: u64 = 4
 /// How often a pack is made again that came out wrong.
@@ -218,8 +231,10 @@ impl Now {
         return none
     }
 
-    fn room(self) -> usize {
-        return (ROOM >> u32.wrap((self.lost * 2).min(16))).max(1)
+    // What a step has room for that would have `most` if none was lost.
+    fn room(self, most: usize = ROOM) -> usize {
+        let halves = (self.lost * 2).max(if self.losses < FULL { 0 } else { 1 })
+        return (most >> u32.wrap(halves.min(16))).max(1)
     }
 }
 
@@ -241,6 +256,9 @@ pub fn piece_file(piece: usize) -> String {
 fn piece_name(piece: usize) -> String {
     return "{PIECE}{piece}-{recipe().pieces[piece].crc}.bin"
 }
+
+// Where a lot of what the changed files are made from is, until they are made.
+fn lot_file(lot: usize) -> String { return "{FOLDER}/{ORIGINALS}-{lot}.bin" }
 
 /// Where a pack is in the plugin's files.
 pub fn path_of(hash: String) -> String {
@@ -267,8 +285,8 @@ fn go<H: Host>(h: mut H, now: mut Now, step: u32, place: usize) ! Error {
     now.held = if h.free_turns() == 0 { 1 } else { 0 }
     if now.held != 0 { return }
     try h.step(match step {
-        FETCHED => Ask.Fetch(place),
-        CHANGING => Ask.Read(String(ORIGINALS)),
+        FETCHED => if place < PARTS { Ask.Fetch(place) } else { Ask.Read(String(PART)) },
+        CHANGING => Ask.Read(lot_file(recipe().lot_of(place))),
         PACKING if piece_at(Spot.of(place)) < recipe().ours() => Ask.Read(piece_file(piece_at(Spot.of(place)))),
         // Nothing is needed but an answer.
         _ => Ask.List,
@@ -325,7 +343,8 @@ fn clear<H: Host>(h: mut H, now: Now) {
     var left = List<String>()
     if now.whole == 0 {
         for i in 0usize..recipe().ours() { left.push(piece_file(i)) }
-        left.push(String(ORIGINALS))
+        for i in 0usize..recipe().lots() { left.push(lot_file(i)) }
+        left.push(String(PART))
     }
     if now.making != 0 {
         for i in 0usize..h.packs() { if now.making & ~now.made & bit(i) != 0 { left.push(path_of(h.sha1(i))) } }
@@ -375,7 +394,8 @@ fn go_on<H: Host>(h: mut H, now: mut Now, number: u32, answer: Answer) ! Error {
     now.beat += 1
     match what {
         LISTED => try listed(mut h, mut now, place == 1, answer),
-        FETCHED => try fetched(mut h, mut now, place, answer),
+        FETCHED if place < PARTS => try fetched(mut h, mut now, place, answer),
+        FETCHED => try giving(mut h, mut now, place, answer),
         CHANGING => try changing(mut h, mut now, place, answer),
         PACKING => try packing(mut h, mut now, Spot.of(place), answer),
         _ => {},
@@ -430,7 +450,7 @@ fn listed<H: Host>(h: mut H, now: mut Now, finished: bool, answer: Answer) ! Err
         let text = if answer.ok { String.from_utf8(answer.data.copy()) ?? String() } else { String() }
         let there = text.split("\n")
         // What was under way when the server stopped can't be trusted.
-        let fetching = there.any(|name| "{FOLDER}/{name}" == ORIGINALS)
+        let fetching = there.any(|name| name.starts_with(ORIGINALS))
         let making = there.any(|name| "{FOLDER}/{name}" == HALFWAY or name.starts_with(PIECE_BEFORE))
         var wanted = List<String>()
         now.made = 0
@@ -502,10 +522,30 @@ fn fetched<H: Host>(h: mut H, now: mut Now, part: usize, answer: Answer) ! Error
     now.failed = 0
     now.retry = 0
     try add(mut h, now, piece_file(taken.piece), taken.first, taken.source)
-    try add(mut h, now, String(ORIGINALS), part == 0, taken.originals)
-    if part + 1 < h.parts() {
+    if recipe().fills(part).len() > now.room(GIVES) {
+        try h.ask(Ask.Write(String(PART), answer.data.copy()), now.number(WRITTEN, 0))
+        try go(mut h, mut now, FETCHED, part + PARTS)
+        return
+    }
+    try give(mut h, mut now, part, 0, answer.data)
+}
+
+// Goes on with a part that is on the disk.
+fn giving<H: Host>(h: mut H, now: mut Now, place: usize, answer: Answer) ! Error {
+    try went(answer, "read")
+    try give(mut h, mut now, place % PARTS, place / PARTS - 1, answer.data)
+}
+
+// Gives the lots from number `from` of those `part` has files for theirs, as many as there is room for, and goes on.
+fn give<H: Host>(h: mut H, now: mut Now, part: usize, from: usize, body: List<u8>) ! Error {
+    let next = from + now.room(GIVES)
+    for (lot, begins, bytes) in h.gives(part, body, from, next - from) { try add(mut h, now, lot_file(lot), begins, bytes.copy()) }
+    if next < recipe().fills(part).len() {
+        try go(mut h, mut now, FETCHED, part + PARTS * (next + 1))
+    } else if part + 1 < h.parts() {
         try go(mut h, mut now, FETCHED, part + 1)
     } else {
+        try h.ask(Ask.Delete(String(PART)), now.number(GONE, 0))
         try go(mut h, mut now, CHANGING, 0)
     }
 }
@@ -523,7 +563,8 @@ fn add<H: Host>(h: mut H, now: Now, path: own String, first: bool, bytes: own Li
 fn changing<H: Host>(h: mut H, now: mut Now, start_at: usize, answer: Answer) ! Error {
     try went(answer, "read")
     var from = start_at
-    var room = now.room()
+    var room = now.room(CHANGES)
+    let lot = recipe().lot_of(start_at)
     loop {
         let made = try h.change(from, room, answer.data)
         try add(mut h, now, piece_file(made.piece), made.first, made.source.copy())
@@ -531,12 +572,13 @@ fn changing<H: Host>(h: mut H, now: mut Now, start_at: usize, answer: Answer) ! 
         from = next
         room = made.room
         if room == 0 {
+            if recipe().lot_of(from) != lot { try h.ask(Ask.Delete(lot_file(lot)), now.number(GONE, 0)) }
             try go(mut h, mut now, CHANGING, from)
             return
         }
     }
     now.whole = FETCHED_NOW
-    try h.ask(Ask.Delete(String(ORIGINALS)), now.number(GONE, 0))
+    try h.ask(Ask.Delete(lot_file(lot)), now.number(GONE, 0))
     if not h.keeps() { now.made = 0 }
     try make(mut h, mut now)
 }
@@ -666,7 +708,7 @@ fn look_at<H: Host>(h: mut H, now: mut Now) ! Error {
         // A fetch that failed is an answer, but no way forward.
         if now.retry == 0 {
             now.row = 0
-            if now.lost > 0 and now.looks - now.since >= GROWS << now.losses.min(5) {
+            if now.lost > 0 and now.looks - now.since >= GROWS << (if now.lost > 1 { 1u64 } else { now.losses.min(5) }) {
                 now.lost -= 1
                 now.since = now.looks
             }
@@ -684,7 +726,7 @@ fn look_at<H: Host>(h: mut H, now: mut Now) ! Error {
         return
     }
     if now.held == 0 {
-        let patience = if now.waits == 0 or what == FETCHED { PATIENCE_OUTSIDE } else { PATIENCE }
+        let patience = if now.waits == 0 { PATIENCE_SERVED } else if what == FETCHED and place < PARTS { PATIENCE_OUTSIDE } else { PATIENCE }
         if now.looks - now.moved < patience {
             return
         }
@@ -693,7 +735,7 @@ fn look_at<H: Host>(h: mut H, now: mut Now) ! Error {
             fail "the server was too busy to finish them"
         }
         now.row += 1
-        now.lost += 1
+        if now.row > 1 or now.lost < SMALLEST { now.lost += 1 }
         now.losses += 1
         now.since = now.looks
     }
@@ -728,6 +770,8 @@ struct Pretend {
     /// The calls that are dropped, by their number, and those that ask for more bytes than this to be written.
     drops: List<usize> = List<usize>()
     most: usize = 1 << 30
+    /// And those that ask for more files than this to be written to.
+    writes: usize = 1 << 30
     calls: usize = 0
     /// The time in milliseconds, and when each one was lost.
     clock: i64 = 0
@@ -742,10 +786,13 @@ struct Pretend {
     /// What the web server says to the first so many fetches instead of the part: 0 for no answer at all.
     refuses: usize = 0
     with: i32 = 0
+    /// What each lot has once all parts have come, and which one each changed file is in.
+    lots: List<List<u8>> = []
+    lot_of: List<usize> = []
 }
 
-// How many bytes a part gives of what the changed files are made from.
-const ORIGINAL: usize = 1000
+// How many bytes a part gives a lot of what the changed files are made from.
+const ORIGINAL: usize = 100
 // How much room a changed file takes.
 const CHANGE: usize = 100
 
@@ -788,18 +835,25 @@ impl Host for Pretend {
     fn take(self, part: usize, body: List<u8>) -> Taken ! Error {
         assert(body == pretend_originals(part))
         let (piece, first, source) = self.share(part, recipe().pieces.map(|p| p.parts))
-        return Taken { piece: piece, first: first, source: source, originals: body.copy() }
+        return Taken { piece: piece, first: first, source: source }
+    }
+    fn gives(self, part: usize, body: List<u8>, from: usize, count: usize) -> List<(usize, bool, List<u8>)> {
+        assert(body == pretend_originals(part))
+        let fills = recipe().fills(part)
+        return fills[from..(from + count).min(fills.len())].map(|f| (f.0, f.1, body.copy()))
     }
     fn change(self, from: usize, room: usize, originals: List<u8>) -> Changed ! Error {
-        // All of them are there, and none twice.
-        assert(originals.len() == self.parts() * ORIGINAL)
+        // All of its lot are there, and none twice.
+        let lot = self.lot_of[from]
+        assert(originals == self.lots[lot])
         let counts = recipe().pieces.map(|p| p.changed)
         let (piece, first, bytes) = self.share(from, counts)
         var out = Changed { piece: piece, first: first, source: bytes, next: none, room: room.saturating_sub(CHANGE) }
         for i in from + 1..counts.sum() {
             let (at, _, more) = self.share(i, counts)
-            if at != piece or out.room == 0 {
+            if at != piece or out.room == 0 or self.lot_of[i] != lot {
                 out.next = some(i)
+                if self.lot_of[i] != lot { out.room = 0 }
                 break
             }
             out.source.extend(more)
@@ -875,14 +929,21 @@ impl Pretend {
     fn ends(mut self, before: own Pretend) {
         self.calls += 1
         var bytes = 0usize
+        var writes = 0usize
         for (what, _) in self.now {
             match what {
-                Write(_, b) => bytes += b.len(),
-                Append(_, b) => bytes += b.len(),
+                Write(_, b) => {
+                    bytes += b.len()
+                    writes += 1
+                },
+                Append(_, b) => {
+                    bytes += b.len()
+                    writes += 1
+                },
                 _ => {},
             }
         }
-        if self.drops.contains(self.calls - 1) or bytes > self.most {
+        if self.drops.contains(self.calls - 1) or bytes > self.most or writes > self.writes {
             self.faults.push(self.clock)
             self.kept = before.kept
             self.turns = before.turns
@@ -902,8 +963,11 @@ impl Pretend {
     }
 
     // Runs the server for at most so many ticks, or until there's nothing left to do. Gives the ticks it took.
-    fn runs(mut self, ticks: usize) -> usize {
-        for tick in 0usize..ticks {
+    fn runs(mut self, ticks: usize) -> usize { return self.goes(0, ticks) }
+
+    // The same from tick `from` on, up to tick `to`. Gives the tick there was nothing left to do in, or `to`.
+    fn goes(mut self, from: usize, to: usize) -> usize {
+        for tick in from..to {
             self.clock += 50
             if tick % 20 == 19 and self.looks {
                 let before = self.stands()
@@ -932,7 +996,7 @@ impl Pretend {
                 self.ends(before)
             }
         }
-        return ticks
+        return to
     }
 
     fn starts(mut self) {
@@ -963,6 +1027,9 @@ fn pretend(packs: usize, cloudy: bool = false) -> Pretend {
     let r = recipe(cloudy)
     var out = Pretend { count: packs, source: pretend_source(), cloudy: cloudy }
     for i in 0usize..packs { out.names.push(hex(sha1(r.whole(i, out.source)))) }
+    for _ in 0usize..r.lots() { out.lots.push([]) }
+    for i in 0usize..r.pieces.map(|p| p.changed).sum() { out.lot_of.push(r.lot_of(i)) }
+    for part in 0usize..r.parts.len() { for (lot, _, _) in r.fills(part) { out.lots[lot].extend(pretend_originals(part)) } }
     return out
 }
 
@@ -973,7 +1040,8 @@ fn all_packs_are_made_in_few_steps() {
     let ticks = h.runs(1000)
     println("{h.count} packs in {ticks} ticks, {h.reads} reads, {h.bytes} bytes read, {h.largest} at most in a step")
     assert(h.finished() and h.fetches == h.parts() and h.log.len() == 2usize)
-    assert(ticks <= 250, "{ticks} ticks")
+    // One for each part, piece of a pack and lot of the changed files, and some more for the parts with files for many lots.
+    assert(ticks <= 340, "{ticks} ticks")
 }
 
 @test
@@ -994,25 +1062,43 @@ fn packs_that_leave_the_clouds_are_made_in_the_place_of_the_others() {
     assert(h.names.all(|n| not others.contains(n)) and h.finished(), "{h.log}")
 }
 
-@test
-fn a_step_that_is_dropped_is_taken_again() {
-    let fresh = pretend(4)
-    var h = fresh.copy()
-    h.starts()
-    _ = h.runs(1000)
-    let calls = h.calls
-    assert(h.finished() and calls > h.parts())
-    for first in 0usize..calls {
-        for many in [1usize, 2] {
-            h = fresh.copy()
-            for i in first..first + many { h.drops.push(i) }
-            h.starts()
-            _ = h.runs(4000)
-            assert(h.finished(), "without calls {h.drops}: {h.log}")
-            assert(h.log.len() == 2usize, "without calls {h.drops}: {h.log}")
+// Drops each fourth call from call `nth` on, by itself and with the next one. There are so many that one test for all of them takes minutes, which `ci` takes for one that never ends.
+fn drops_calls(nth: usize) {
+    // The server that drops nothing, tick by tick. One that drops a call is the same up to the tick it is in, so it goes on from there.
+    var before = pretend(4)
+    before.starts()
+    var tick = 0usize
+    loop {
+        var after = before.copy()
+        let done = after.goes(tick, tick + 1) == tick
+        for first in before.calls..after.calls {
+            if first % 4 != nth { continue }
+            for many in [1usize, 2] {
+                var h = before.copy()
+                for i in first..first + many { h.drops.push(i) }
+                _ = h.goes(tick, 4000)
+                assert(h.finished(), "without calls {h.drops}: {h.log}")
+                assert(h.log.len() == 2usize, "without calls {h.drops}: {h.log}")
+            }
         }
+        before = after
+        if done { break }
+        tick += 1
     }
+    assert(before.finished() and before.calls > before.parts())
 }
+
+@test
+fn a_step_that_is_dropped_is_taken_again() { drops_calls(0) }
+
+@test
+fn so_is_the_one_after_it() { drops_calls(1) }
+
+@test
+fn so_is_the_third() { drops_calls(2) }
+
+@test
+fn so_is_the_fourth() { drops_calls(3) }
 
 @test
 fn an_answer_that_comes_twice_is_used_once() {
@@ -1052,9 +1138,18 @@ fn a_slow_server_gets_there_in_smaller_steps() {
 }
 
 @test
+fn a_server_that_writes_slowly_gets_there_a_few_files_at_a_time() {
+    var h = pretend(1)
+    h.writes = 2
+    h.starts()
+    _ = h.runs(20000)
+    assert(h.finished() and h.faults.len() > 0usize, "{h.log}, lost at {h.faults}")
+}
+
+@test
 fn steps_grow_again_after_a_loss() {
-    // Lost so far, how small that has made them, and after how many looks without another they are as large as ever.
-    for (losses, times, looks) in [(1u64, 1u64, 10u64), (2, 1, 20), (3, 3, 120), (9, 1, 160)] {
+    // Lost so far, how small that has made them, and after how many looks without another they are as large as they get again.
+    for (losses, times, looks) in [(1u64, 1u64, 10u64), (2, 1, 20), (3, 3, 60), (9, 1, 160), (9, 2, 170)] {
         var h = pretend(1)
         h.starts()
         var now = read(h)
@@ -1062,14 +1157,15 @@ fn steps_grow_again_after_a_loss() {
         now.losses = losses
         now.since = now.looks
         let from = now.looks
-        while now.room() < ROOM and now.looks < 1000 {
+        let most = if losses < FULL { ROOM } else { ROOM / 2 }
+        while now.room() < most and now.looks < 1000 {
             // An answer has come since.
             now.beat += 1
             keep(mut h, now)
             look(mut h)
             now = read(h)
         }
-        assert(now.looks - from == looks, "{losses} lost: {now.looks - from}")
+        assert(now.looks - from == looks and now.room() == most, "{losses} lost: {now.looks - from}")
     }
 }
 
@@ -1145,7 +1241,7 @@ fn what_the_packs_are_made_of_is_fetched_again_while_they_are_served() {
     whole.starts()
     _ = whole.runs(1000)
     // One that is gone, one from another Refract, and a server that stopped while it fetched them. None of the packs is made again.
-    let cases: List<(str, str)> = [("textures/piece-3-", ""), ("textures/piece-0-", "textures/piece-0-17.bin"), ("", ORIGINALS)]
+    let cases: List<(str, str)> = [("textures/piece-3-", ""), ("textures/piece-0-", "textures/piece-0-17.bin"), ("", "textures/originals-3.bin"), ("", "textures/originals.bin")]
     for (gone, left) in cases {
         var h = whole.copy()
         for (path, _) in whole.files { if gone != "" and path.starts_with(gone) { _ = h.files.remove(path) } }
@@ -1160,7 +1256,7 @@ fn what_the_packs_are_made_of_is_fetched_again_while_they_are_served() {
         for (path, bytes) in whole.files { assert(h.files[path] == bytes, path) }
         // Without Mojang the packs are as good.
         h = whole.copy()
-        h.files.insert(String(ORIGINALS), [1])
+        h.files.insert(lot_file(0), [1])
         h.refuses = 1000
         h.log = []
         h.serves = []
@@ -1222,6 +1318,8 @@ fn every_number_says_its_run_step_and_place() {
     assert(r.packs <= PACKS and all(64) == u64.MAX and all(2) == 3)
     // Behind the last batch comes the end.
     assert(r.batches < BATCHES)
+    // And the last lot of the last part.
+    assert(r.parts.len() <= PARTS and PARTS * (r.lots() + GIVES + 1) <= usize(PLACE))
     for spot in [Spot {}, Spot { batch: 700, pack: 63 }, Spot { lines: true, batch: BATCHES - 1, pack: PACKS - 1 }] {
         let back = Spot.of(spot.place())
         assert(back.lines == spot.lines and back.batch == spot.batch and back.pack == spot.pack and spot.place() <= usize(PLACE))

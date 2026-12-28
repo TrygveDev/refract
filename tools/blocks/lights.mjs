@@ -25,6 +25,10 @@ const TELLS = 498
 const WITH_CHUNKS = 404
 /** A step of light more or less is nothing a player sees. */
 const SEEN = 2
+/** So much more is worth sending chunks for, again and again: a candle or a lightning rod that shines like a torch, but not a torch of the soul. */
+const GLARING = 6
+/** The Nether has them by the hundred, and only 1.9 without the pack takes them for lamps. */
+const TOO_MANY = ['magma_block']
 
 const BIN = new URL('lights.bin', import.meta.url)
 /** Where it is written. */
@@ -59,12 +63,19 @@ function facts (folders, version) {
   return runs
 }
 
+/** The states nothing shines through. Two slabs in one place are among them, as stone is, but a spawner isn't. */
+function opaque () {
+  const shapes = shapesOf(SERVER)
+  return new Set([...blocks.values()].filter(b => !b.transparent).flatMap(b => [...states(b)].map(([id]) => id)).filter(id => JSON.stringify(shapes[id].hit) === '[[0,0,0,16,16,16]]'))
+}
+
 /** By state: the first and the last of `protocols` that have another light for it, or with `dark` none for one that has, and how many blocks away that shows. */
 function differing (protocols, dark) {
   const out = new Map()
   const server = lightsOf(SERVER)
+  const solid = opaque()
   for (const protocol of protocols) {
-    const [theirs, down, packed] = [lightsOf(protocol), below(protocol), shownOn(protocol)]
+    const [theirs, down, up, packed] = [lightsOf(protocol), below(protocol), above(protocol), shownOn(protocol)]
     for (const dressed of [new Map(), new Map([...packed.looks, ...packed.real, ...packed.under])]) {
       for (const block of blocks.values()) {
         const all = [...states(block)].map(([id]) => ({ id, ours: server[id], shown: down[dressed.get(id) ?? id] }))
@@ -75,8 +86,11 @@ function differing (protocols, dark) {
           most.set(light, Math.max(ours, most.get(light) ?? 0))
           least.set(light, Math.min(ours, least.get(light) ?? 15))
         }
-        for (const { id, shown } of all) {
+        // What is dark to both, such as a candle that is put down, needs none: the glow of what was there before goes with that (`staying`).
+        const alone = all.every(({ ours, shown }) => (theirs[shown] ?? 0) || !ours || !solid.has(up[shown]))
+        for (const { id, ours, shown } of all) {
           const light = theirs[shown] ?? 0
+          if (alone && !ours && !light) continue
           const [high, low] = [Math.max(light, most.get(light)), Math.min(light, least.get(light))]
           const wrong = dark ? most.get(light) - light : high - low
           if (wrong >= SEEN) out.set(id, { since: out.get(id)?.since ?? protocol, until: protocol, reach: Math.max(high - 1, out.get(id)?.reach ?? 0) })
@@ -103,19 +117,35 @@ function goingOut (protocols) {
 
 /**
  * By state, as `differing`: those the client has as something that is dark and lets light through. When one goes, neither changes for the client, so it doesn't look at the light there again
- * (`World.setBlockState`, 1.12.2 jar), and the glow stays. Two slabs in one place let no light through, as stone doesn't, but a spawner does.
+ * (`World.setBlockState`, 1.12.2 jar), and the glow stays.
  */
 function staying (protocols) {
   const out = new Map()
   const server = lightsOf(SERVER)
-  const shapes = shapesOf(SERVER)
-  const opaque = new Set([...blocks.values()].filter(b => !b.transparent).flatMap(b => [...states(b)].map(([id]) => id)).filter(id => JSON.stringify(shapes[id].hit) === '[[0,0,0,16,16,16]]'))
+  const solid = opaque()
   for (const protocol of protocols) {
     const [theirs, down, up, packed] = [lightsOf(protocol), below(protocol), above(protocol), shownOn(protocol)]
     for (const dressed of [new Map(), new Map([...packed.looks, ...packed.real, ...packed.under])]) {
       for (const [id, light] of server.entries()) {
         const shown = down[dressed.get(id) ?? id]
-        if (light - (theirs[shown] ?? 0) >= SEEN && !opaque.has(up[shown])) out.set(id, { since: out.get(id)?.since ?? protocol, until: protocol, reach: light - 1 })
+        if (light - (theirs[shown] ?? 0) >= SEEN && !solid.has(up[shown])) out.set(id, { since: out.get(id)?.since ?? protocol, until: protocol, reach: light - 1 })
+      }
+    }
+  }
+  return out
+}
+
+/** By state, as `differing`: those the client has as a lamp, and the server as something far darker. */
+function glaring (protocols) {
+  const out = new Map()
+  const server = lightsOf(SERVER)
+  const left = new Set(TOO_MANY.flatMap(name => [...states(blocks.get(name))].map(([id]) => id)))
+  for (const protocol of protocols) {
+    const [theirs, down, packed] = [lightsOf(protocol), below(protocol), shownOn(protocol)]
+    for (const dressed of [new Map(), new Map([...packed.looks, ...packed.real, ...packed.under])]) {
+      for (const [id, light] of server.entries()) {
+        const shown = theirs[down[dressed.get(id) ?? id]] ?? 0
+        if (shown - light >= GLARING && !left.has(id)) out.set(id, { since: out.get(id)?.since ?? protocol, until: protocol, reach: shown - 1 })
       }
     }
   }
@@ -139,12 +169,14 @@ function runsOf (found) {
 
 /** The whole file. */
 export function source () {
-  const old = PROTOCOLS.filter(p => p <= WITH_CHUNKS)
+  const all = PROTOCOLS.filter(p => p < ALIKE)
+  const old = all.filter(p => p <= WITH_CHUNKS)
   const tables = [
     ['DARK', differing(old, true), 'For clients up to 1.13.2, only of blocks they take for dark'],
-    ['LIGHTS', differing(PROTOCOLS.filter(p => p > WITH_CHUNKS && p < ALIKE), false), 'For clients from 1.14 on'],
-    ['OUT', goingOut(old), 'For clients up to 1.13.2, of blocks that go from a lamp to something dark when their coat comes'],
-    ['STAYS', staying(old), 'For clients up to 1.13.2, of blocks whose glow stays when they go'],
+    ['LIGHTS', differing(all.filter(p => p > WITH_CHUNKS), false), 'For clients from 1.14 on'],
+    ['OUT', goingOut(all), 'Blocks that go from a lamp to something dark when their coat comes'],
+    ['STAYS', staying(all), 'Blocks whose glow stays when they go'],
+    ['GLARES', glaring(old), 'For clients up to 1.13.2, of blocks they take for a lamp'],
     ['LAMPS', shining(old), 'For clients up to 1.13.2, of all blocks that shine']
   ]
   const marks = Array.from({ length: Math.ceil(lightsOf(SERVER).length / 64) }, () => 0n)

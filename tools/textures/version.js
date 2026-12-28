@@ -13,6 +13,7 @@ import { above, below } from './mappings.js'
 import { ASKS } from './match.js'
 import { FLAT, dressStones, drawnHere, oldStates, partsBeside } from './old.js'
 import { LAMP, dressPlates } from './plates.js'
+import { HANGS, dressSigns, fewer, real, thinned, under } from './signs.js'
 import { partsOf } from './states.js'
 import { SHOWS, beneath, emptied } from './under.js'
 
@@ -81,7 +82,7 @@ export async function make (entry, world, minecraftData) {
   const { version, protocols, format } = entry
   const protocol = protocols.at(-1)
   const wearing = protocol < NUMBERED
-  // Where armor stands show the looks. Only they show whole blocks.
+  // Where armor stands show the looks.
   const stands = protocol < DISPLAYS
   // Where the game lacks something of what code.js draws.
   const shaped = protocol < DRAWN
@@ -97,7 +98,7 @@ export async function make (entry, world, minecraftData) {
     newest: world,
     client: { jar: client, facts: !flat && factsOf(FACTS, version, client, protocol >= TAGGED ? world.facts : null) },
     list,
-    old: flat && oldStates(FACTS, version, { up, next: await flattened(minecraftData) }),
+    old: flat && oldStates(FACTS, version, { up, next: await flattened(minecraftData), protocol }),
     protocol,
     down: below(protocol),
     up,
@@ -121,9 +122,13 @@ export async function make (entry, world, minecraftData) {
   }
   // It is dark in a whole block, and a model of ours is one piece in the middle of it.
   const moved = id => { const { is } = at(id); return is.moved || (is.solid && shaped && hasShape(stateOf(id)[0])) }
-  // What a display shows can be off its place as the game's own is. An older game has little under what stands so that a display would hide.
-  const along = (id, look) => { const { is } = at(id); return !stands && leans(is) === leans(look.is) ? leans(is) : 0 }
-  const lay = (left, most) => coated({ newest, client, left, under: drawn, at, code, moved, along, whole: stands, beneath: beneath({ newest, client, chosen, protocol, down: below(protocol) }), writes: protocol >= WRITES, most })
+  // What a display or a stand shows can be off its place as the game's own is.
+  const along = (id, look) => { const { is } = at(id); return leans(is) === leans(look.is) ? leans(is) : 0 }
+  // The signs that hang, where the game has none and can write on ours.
+  const hangs = chosen && protocol >= HANGS[0] && protocol <= HANGS[1] ? real(newest, world.facts) : null
+  // Two slabs on each other go as the whole block of their material where the client is shown that, and no water is in them.
+  const right = id => { const { type, waterlogged } = stateOf(id)[1]; return type === 'double' && (waterlogged === 'true' || chosen.doubles.some(({ look }) => look.states.includes(id))) }
+  const lay = (left, most) => coated({ newest, client, left, under: drawn, at, code, moved, along, right, stands, beneath: beneath({ newest, client, chosen, protocol, down: below(protocol) }), writes: protocol >= WRITES, lent: hangs ? under : undefined, most })
   // Displays cost a game little, so there a block needn't be on a carrier that acts otherwise.
   if (chosen && !stands) {
     const better = betterUnder(chosen.shown, off => lay(off, SHOWS).coats, at)
@@ -131,11 +136,16 @@ export async function make (entry, world, minecraftData) {
   }
   if (flat && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: drawnHere(one.block) }))
   if (shaped && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: reshaped(one.block, newest) }))
-  const { coats, not } = protocol >= COATS && chosen ? lay(chosen.left.filter(one => one.why !== 'same')) : { coats: [], not: [] }
+  if (hangs) chosen.left = chosen.left.map(one => ({ ...one, block: thinned(one.block) }))
+  const { coats, not } = protocol >= COATS && chosen ? lay([...chosen.left.filter(one => one.why !== 'same'), ...hangs?.signs ?? []]) : { coats: [], not: [] }
   const empty = emptied(coats)
   if (empty.length) {
     chosen.pairs = pairsOf(chosen, below(protocol), up, empty)
     chosen.free = chosen.free.filter(c => !empty.some(({ looks: [{ carrier }] }) => carrier === c))
+  }
+  if (hangs) {
+    chosen.pairs = [...chosen.pairs, ...hangs.pairs].sort((a, b) => a[0] - b[0])
+    dressSigns(files)
   }
   // What newer games have a display for, 1.8 has as pictures on the heads of armor stands, and only whole blocks.
   const plates = protocol < COATS && chosen ? dressPlates(files, chosen.left.filter(one => one.why !== 'same')) : null
@@ -195,6 +205,7 @@ export async function make (entry, world, minecraftData) {
     swaps: stones.length / 2 + (plates ? 1 : 0),
     list,
     chosen,
+    letters: hangs ? fewer(client, newest, protocol) : undefined,
     empty,
     not,
     newest,

@@ -2,6 +2,7 @@
 // Refract keeps for a player must stay that player's, also when it begins for all of them at once.
 
 import { expect } from './player.js'
+import { sceneFrom } from './scenarios.js'
 
 /** The most clients one machine draws the game for. */
 export const MOST = 5
@@ -161,6 +162,46 @@ export function together ({ names, meet, rounds = 3 }) {
       expect(!lost.length, `the server doesn't list ${lost.join(', ')}`)
     })
     // Nobody goes before all have asked.
+    await meet.all()
+  }
+}
+
+// So far apart that nobody is in another's body. They still see nearly the same.
+const APART = 0.75
+
+/**
+ * What the player with number `nr` does in `scene`: the steps they all have, by the same numbers. The console does a thing once, for the first of them, unless it is
+ * about `{player}`. The others wait for as long.
+ */
+export function partOf (scene, nr) {
+  const odd = Object.keys(scene).filter(k => !['commands', 'steps', 'shots'].includes(k))
+  if (odd.length) throw new Error(`a scene for several players has commands, steps and shots, and this one has ${odd.join(', ')}`)
+  const mine = (command) => !nr || command.includes('{player}')
+  return {
+    ...scene,
+    commands: (scene.commands ?? []).map(command => mine(command) ? command : 'list'),
+    steps: (scene.steps ?? []).map(step => {
+      if (step.command && !mine(step.command)) return { wait: 100 }
+      return step.film ? { ...step, commands: step.commands.filter(one => typeof one === 'number' || mine(one)) } : step
+    })
+  }
+}
+
+/** A scene that all of `names` play beside each other, each step at the same time. */
+export const sceneForAll = (scene) => ({ names, meet }) => {
+  const parts = names.map((_, nr) => sceneFrom(partOf(scene, nr)))
+  return async (t) => {
+    const nr = names.indexOf(t.name)
+    const aside = (nr - (names.length - 1) / 2) * APART
+    await parts[nr](Object.assign(Object.create(t), {
+      check: async (...one) => { await meet.all(); return t.check(...one) },
+      // To the side of where they look.
+      stand: ([x, y, z], look) => {
+        const [dx, dz] = [look[0] - x, look[2] - z]
+        const far = Math.hypot(dx, dz) || 1
+        return t.stand([x - dz / far * aside, y, z + dx / far * aside], look)
+      }
+    }))
     await meet.all()
   }
 }

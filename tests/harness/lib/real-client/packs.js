@@ -51,6 +51,8 @@ export function kindOf (answer) {
   const when = more ?? answer
   return { answer: own ?? answer, sounds: when === 'sounds', comes: ['early', 'late', 'first'].includes(when) ? when : null }
 }
+/** Whether what a visit with this answer waits for (`OWN_SENT`, `OFFERED_LATE`) stands only in Refract's trace. One who comes when the packs are ready, and says yes or no to them, waits for none of it. */
+export const readsTrace = ({ answer, comes }) => Boolean(comes) || !['yes', 'no', 'broken'].includes(answer)
 /** Those that begin with the message in 1.8's chat, on a server with the settings it comes with. */
 export const BY_CHAT = ['asked', 'by-hand']
 
@@ -184,6 +186,23 @@ export async function putInByHand ({ version, port, game }) {
   return { resourcePacks: `["${sha1}.zip"]` }
 }
 
+/**
+ * Puts a pack of the player's own in the game's folder, and returns the option that turns it on. Its pictures are not as large as the game's: a diamond of 8 by 8 dots, with which
+ * the game makes one smaller copy less of every picture, and stone, dirt and sand of 128. So all others lie elsewhere on its large picture.
+ */
+export function putPlayersIn ({ version, game }) {
+  const { format } = CLIENTS.find(c => c.protocols.includes(toProtocol(version)))
+  const [items, blocks] = format < 4 ? ['items', 'blocks'] : ['item', 'block']
+  const pictures = [[`${items}/diamond`, [255, 0, 200], 8], [`${blocks}/stone`, [90, 90, 120], 128], [`${blocks}/dirt`, [120, 80, 40], 128], [`${blocks}/sand`, [230, 220, 150], 128]]
+  const folder = path.join(game, 'resourcepacks')
+  fs.mkdirSync(folder, { recursive: true })
+  fs.writeFileSync(path.join(folder, 'mine.zip'), zip([
+    ['pack.mcmeta', Buffer.from(JSON.stringify({ pack: { ...meta(format).pack, description: 'The pack of the player' } }))],
+    ...pictures.map(([name, color, side]) => [`assets/minecraft/textures/${name}.png`, plain(color, side)])
+  ]))
+  return { resourcePacks: `["${format < 4 ? '' : 'file/'}mine.zip"]` }
+}
+
 /** The items the game `version` lacks, which it sees by the pack or as stand-ins. */
 export function newerItems (version) {
   const protocol = toProtocol(version)
@@ -202,16 +221,16 @@ export function itemsOf (wanted, version) {
 const u32 = (n) => { const b = Buffer.alloc(4); b.writeUInt32BE(n); return b }
 
 /** A picture of 16 by 16 pixels in one color, as a PNG. */
-function plain (rgb) {
+function plain (rgb, side = 16) {
   const chunk = (type, data) => {
     const body = Buffer.concat([Buffer.from(type), data])
     return Buffer.concat([u32(data.length), body, u32(zlib.crc32(body))])
   }
-  const row = Buffer.concat([Buffer.from([0]), ...Array(16).fill(Buffer.from(rgb))])
+  const row = Buffer.concat([Buffer.from([0]), ...Array(side).fill(Buffer.from(rgb))])
   return Buffer.concat([
     Buffer.from('89504e470d0a1a0a', 'hex'),
-    chunk('IHDR', Buffer.concat([u32(16), u32(16), Buffer.from([8, 2, 0, 0, 0])])),
-    chunk('IDAT', zlib.deflateSync(Buffer.concat(Array(16).fill(row)))),
+    chunk('IHDR', Buffer.concat([u32(side), u32(side), Buffer.from([8, 2, 0, 0, 0])])),
+    chunk('IDAT', zlib.deflateSync(Buffer.concat(Array(side).fill(row)))),
     chunk('IEND', Buffer.alloc(0))
   ])
 }

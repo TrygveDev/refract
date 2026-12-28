@@ -88,8 +88,8 @@ pub struct Coats {
     pub unders: List<i32>
     /// For each state of a block its models, by their place among those of the block. All stairs have the same.
     patterns: List<List<List<i32>>>
-    /// And what lies under them (`codeOf` in tools/textures/coats.js): the place in `unders` from 1 on, times 16, or 0 for the stand-in, how many eighths of a block the
-    /// game may put that off its place, times 4, and `UNSEEN` and `CLOSE`.
+    /// And what lies under them (`codeOf` in tools/textures/coats.js): the place in `unders` from 1 on, as many bits up as `PLACE` says, or 0 for the stand-in, how many eighths of a block the
+    /// game may put that off its place, times 4, and `ITSELF`, `UNSEEN` and `CLOSE`.
     codes: List<List<i32>>
     blocks: List<Coat>
     /// What makes the place of a model its number: `COAT_BASE`, or 1 for a client that goes by wear, where they start anew with each item. 0 for 1.8, where a
@@ -97,7 +97,9 @@ pub struct Coats {
     base: i32
 }
 
-// What lies under these can't be seen, and these are only shown to who is near.
+// What flies off what lies under these is their own, what lies under these can't be seen, and these are only shown to who is near.
+const PLACE: i32 = 5
+const ITSELF: i32 = 16
 const UNSEEN: i32 = 2
 const CLOSE: i32 = 1
 
@@ -111,6 +113,8 @@ pub struct Under {
     pub unseen: bool = false
     /// The block is small, and there can be hundreds of it: it is only shown to who is near.
     pub close: bool = false
+    /// What flies off it is what flies off the block itself, and not off the stand-in.
+    pub itself: bool = false
 }
 
 struct Coat {
@@ -153,14 +157,14 @@ impl Coats {
         let pattern = self.blocks[block].pattern
         if self.has_lid(pattern, at) { return Under {} }
         let code = self.codes[pattern][at]
-        return Under { place: code >> 4, leans: (code >> 2) & 3, unseen: code & UNSEEN != 0, close: code & CLOSE != 0 }
+        return Under { place: code >> PLACE, leans: (code >> 2) & 3, unseen: code & UNSEEN != 0, close: code & CLOSE != 0, itself: code & ITSELF != 0 }
     }
 
     /// What lies under a chest while its lid is up, as `Under.place`: something drawn as nothing, or the lid of the client's own chest would show. 0 if there is nothing for it, and for all else.
     pub fn raised(self, state: i32) -> i32 {
         let (block, at) = self.find(state) else return 0
         let pattern = self.blocks[block].pattern
-        return if self.has_lid(pattern, at) { self.codes[pattern][at] >> 4 } else { 0 }
+        return if self.has_lid(pattern, at) { self.codes[pattern][at] >> PLACE } else { 0 }
     }
 
     fn has_lid(self, pattern: usize, at: usize) -> bool { return self.patterns[pattern][at].any(|n| way_of(n) == LID) }
@@ -230,14 +234,16 @@ impl Coats {
     }
 
     /// Without those over a state that is drawn as nothing and that a real block isn't sent as another one for any longer: `runs` says which are. With
-    /// a server's own pack such a block looks like itself, and it would show.
-    pub fn over(self, runs: List<Run>) -> Coats {
+    /// a server's own pack such a block looks like itself, and it would show. And without those of blocks in `lost`, which the server's pack shows: the sign that is lent (`steps.s777_778.hanging`) has a coat
+    /// only because it goes as another.
+    pub fn over(self, runs: List<Run>, lost: List<Run> = []) -> Coats {
         var out = self.copy()
+        out.blocks.retain(|b| not lost.any(|r| b.first >= r.first and b.first < r.first + r.count))
         for (i, under) in self.unders.enumerate() {
             if runs.any(|r| under >= r.first and under < r.first + r.count) { continue }
             for (p, codes) in self.codes.enumerate() {
                 for (at, code) in codes.enumerate() {
-                    if code >> 4 != i32.wrap(i) + 1 or code & UNSEEN == 0 { continue }
+                    if code >> PLACE != i32.wrap(i) + 1 or code & UNSEEN == 0 { continue }
                     out.codes[p][at] = 0
                     // A chest is as before, and its lid stays shut.
                     if not self.has_lid(p, at) { out.patterns[p][at].clear() }
@@ -257,7 +263,7 @@ impl Coats {
             var seen: List<i32> = []
             for (at, code) in codes.enumerate() {
                 // What lies under a chest is there for a moment.
-                let place = if self.has_lid(p, at) { 0 } else { code >> 4 }
+                let place = if self.has_lid(p, at) { 0 } else { code >> PLACE }
                 if place > 0 and not seen.contains(place) { seen.push(place) }
             }
             places.push(seen)
@@ -529,6 +535,20 @@ pub fn in_pack(protocol: i32, state: i32, coats: bool = false) -> i32 {
 fn in_pack_as(protocol: i32, state: i32, coats: bool) -> i32 ! WireError {
     let part = try part_of(protocol) else return state
     var r = part.reader()
+    try to_states(mut r)
+    var (first, to) = (0, state)
+    for _ in 0usize..(try r.count(MOST)) {
+        first += try r.varint()
+        let (count, target, step) = (try r.varint(), try r.varint(), try r.varint())
+        if state >= first and state < first + count { to = target + (state - first) * step }
+        // They are in order, so there is no other for it.
+        if state < first + count and not coats { return to }
+    }
+    return if coats { (try lies_in(mut r, state)) ?? to } else { to }
+}
+
+// Past all that lies before the states.
+fn to_states(r: mut Reader) ! WireError {
     let turning = try r.count(MOST)
     try r.skip_varints(turning * 2)
     let worn = (try r.u8()) == WORN
@@ -539,15 +559,31 @@ fn in_pack_as(protocol: i32, state: i32, coats: bool) -> i32 ! WireError {
         let bases = try r.count(MOST)
         try r.skip_varints(bases * 4)
     }
-    var (first, to) = (0, state)
+}
+
+/// `Looks.states` for a client of `protocol`, without the rest of `looks_for`.
+pub fn states_for(protocol: i32) -> List<Run> {
+    match states_of(protocol) {
+        ok(runs) => return runs,
+        err(e) => panic("gen/looks.bin: {e.message}. Run node tools/textures/build.js"),
+    }
+}
+
+fn states_of(protocol: i32) -> List<Run> ! WireError {
+    let part = try part_of(protocol) else return List<Run>()
+    var r = part.reader()
+    try to_states(mut r)
+    return try runs_in(mut r)
+}
+
+fn runs_in(r: mut Reader) -> List<Run> ! WireError {
+    var states = List<Run>()
+    var first = 0
     for _ in 0usize..(try r.count(MOST)) {
         first += try r.varint()
-        let (count, target, step) = (try r.varint(), try r.varint(), try r.varint())
-        if state >= first and state < first + count { to = target + (state - first) * step }
-        // They are in order, so there is no other for it.
-        if state < first + count and not coats { return to }
+        states.push(Run { first: first, count: try r.varint(), target: try r.varint(), step: try r.varint() })
     }
-    return if coats { (try lies_in(mut r, state)) ?? to } else { to }
+    return states
 }
 
 // `Coats.lies` for one block, from where the coats start (`coats_in`).
@@ -572,7 +608,7 @@ fn lies_in(r: mut Reader, state: i32) -> i32? ! WireError {
     for _ in 0..pattern { try skip_pattern(mut r) }
     if usize.wrap(state - from) >= (try r.count(MOST)) { return none }
     for _ in from..state { try skip_state(mut r) }
-    let place = (try r.varint()) >> 4
+    let place = (try r.varint()) >> PLACE
     if place == 0 { return none }
     // Under a chest it lies while the lid is up, and that is a moment (`Coats.raised`).
     for _ in 0usize..(try r.count(MOST)) { if way_of(try r.varint()) == LID { return none } }
@@ -729,12 +765,7 @@ fn body(r: mut Reader, names: usize) -> Looks ! WireError {
             worn.push(Base { id: try r.varint(), uses: try r.varint(), looks: try r.varint(), worn: try r.varint() })
         }
     }
-    var states = List<Run>()
-    var first = 0
-    for _ in 0usize..(try r.count(MOST)) {
-        first += try r.varint()
-        states.push(Run { first: first, count: try r.varint(), target: try r.varint(), step: try r.varint() })
-    }
+    let states = try runs_in(mut r)
     var coats = try coats_in(mut r)
     if how == How.Worn { coats.base = 1 }
     if how == How.Swap { coats.base = 0 }

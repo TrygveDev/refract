@@ -34,8 +34,8 @@ export function faults (pack, client, protocol) {
     const bytes = pack.readPath(path)
     if (path.endsWith('.png')) {
       const [width, height] = [bytes.readUInt32BE(16), bytes.readUInt32BE(20)]
-      // The pictures of mobs are only for games that have oblong ones of their own among those of blocks and items, such as a sign's.
-      if (width !== height && !path.includes('/entity/') && !path.includes('/item/mob/') && !path.includes('/trims/') && !has(`${path}.mcmeta`)) out.push(`${path} is ${width} by ${height}, and doesn't move`)
+      // The pictures of mobs are only for games that have oblong ones of their own among those of blocks and items, such as a sign's. A font's are for no model.
+      if (width !== height && !path.includes('/entity/') && !path.includes('/item/mob/') && !path.includes('/trims/') && !path.includes('/textures/font/') && !has(`${path}.mcmeta`)) out.push(`${path} is ${width} by ${height}, and doesn't move`)
       // Before 1.13 Java's own reader opens it: gray without a palette comes out too bright, and what tRNS clears black.
       const gray = bytes[25] === 0 || bytes[25] === 4
       if (protocol < 393 && (gray || (bytes[25] === 2 && bytes.includes('tRNS')))) out.push(`${path} is kept in a way the game misreads`)
@@ -95,6 +95,9 @@ export function faults (pack, client, protocol) {
   return out
 }
 
+// What the game colors: faces with a number there. In the text of `drawings` it comes after the turn.
+const gray = drawn => drawn && drawn.replace(/,(\d+),\d+,(\\"[a-z0-9_/]+\\"\])/g, ',$1,null,$2')
+
 // A picture painted in one color stands for the gray one.
 const plain = drawn => drawn && drawn.replace(new RegExp(`${PAINTED}\\b`, 'g'), '$1')
 
@@ -126,8 +129,6 @@ export function strangers (pack, client, newest, shown, list) {
   const [older, newer] = [drawings(client, true), drawings(newest, true)]
   const looks = new Map()
   for (const { block, looks: all } of shown) for (const { look, carrier, how } of all) looks.set(carrier.id, { look: [block.name, look.as ?? look.props], colored: block.facts?.tinted, colors: carrier.facts.tinted, cut: how === 'pieces' && look.parts, floor: look.floor, cracks: look.cracks })
-  // What the game colors: faces with a number there. In the text of `drawings` it comes after the turn.
-  const gray = drawn => drawn && drawn.replace(/,(\d+),\d+,(\\"[a-z0-9_/]+\\"\])/g, ',$1,null,$2')
   let found = 0
   for (const path of pack.files.keys()) {
     const [, name] = /^assets\/minecraft\/blockstates\/(\w+)\.json$/.exec(path) ?? []
@@ -169,29 +170,40 @@ export function strangers (pack, client, newest, shown, list) {
   return out
 }
 
-/** The same for 1.8 to 1.12.2, where a file has lines and no states: the pack may say something of a carrier's line only. */
+/** The same for 1.8 to 1.12.2, where a file has lines and no states: the pack may say something of a carrier's line only. A file with parts says what the client does of all others. */
 export function oldStrangers (pack, client, newest, shown) {
   const out = []
   const files = new Layers(pack, client)
-  const [both, newer] = [drawer(files, true), drawer(newest, true)]
-  const looks = new Map(shown.flatMap(({ block, looks }) => looks.map(l => [l.carrier.line, { ...l, name: block.name, colored: block.facts.tinted }])))
+  const [both, newer, older] = [drawer(files, true), drawer(newest, true), drawer(client, true)]
+  const looks = new Map(shown.flatMap(({ block, looks }) => looks.map(l => [l.carrier.line, { ...l, name: block.name, colored: block.facts.tinted, colors: l.carrier.facts.tinted }])))
+  // What the states of a line can have besides it, for each line whose states don't all look alike.
+  const every = new Map([...looks.values()].filter(l => l.carrier.every).map(({ carrier: { line, every } }) => [line.split('?')[0], every]))
   let found = 0
   for (const path of pack.files.keys()) {
     const [, name] = /^assets\/minecraft\/blockstates\/(\w+)\.json$/.exec(path) ?? []
     if (!name) continue
-    const { variants, ...more } = JSON.parse(pack.readPath(path))
+    const { variants = {}, multipart, ...more } = JSON.parse(pack.readPath(path))
     if (Object.keys(more).length) out.push(`${path} says more than its lines`)
-    for (const variant of Object.keys(variants)) {
+    const its = client.json(`blockstates/${name}.json`).variants
+    const lines = Object.keys(multipart ? { ...its, ...variants } : variants).flatMap(variant => {
       const line = `${name}#${variant}`
+      return multipart && !variants[variant] ? every.get(line)?.map(all => `${line}?${all}`) ?? line : line
+    })
+    for (const line of lines) {
+      const variant = line.slice(name.length + 1)
       const said = looks.get(line)
-      if (!said || !client.json(`blockstates/${name}.json`).variants[variant]) { out.push(`${path}: nothing goes on ${variant}`); continue }
-      found++
       const parts = partsOfLine(files, line)
-      const { look, how, colored } = said
+      if (!said && multipart && its[variant.split('?')[0]]) {
+        if (both(parts) !== older(partsOfLine(client, line))) out.push(`${path}: ${variant} isn't drawn as the client does`)
+        continue
+      }
+      if (!said || !its[variant.split('?')[0]]) { out.push(`${path}: nothing goes on ${variant}`); continue }
+      found++
+      const { look, how, colored, colors } = said
       const cut = how === 'pieces' || look.parts.length > 1
       const same = !look.parts.length ? pointed(files, parts) : cut
         ? together(dots(files, newest, parts, !colored)) === together(dots(newest, newest, look.parts, !colored))
-        : plain(both(parts)) === newer(look.parts)
+        : plain(both(parts)) === (colors && !colored ? gray(newer(look.parts)) : newer(look.parts))
       if (!same) out.push(`${path}: ${variant} isn't drawn as ${said.name} ${JSON.stringify(look.props)}`)
     }
   }

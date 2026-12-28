@@ -9,13 +9,14 @@ import steps.s777_778.coats.{hand_out, lay, shut, smoke, touches}
 import steps.s777_778.hand.{as_sent, item_of}
 import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.obstacles.{Place}
+import steps.s777_778.stonecutter.{INPUT}
 import steps.s777_778.store.{Store}
 import textures.looks.{looks_for}
 import types.fires.{beside}
 import types.height.{MOVED}
 import types.lecterns.{HAS_ONE}
 import types.window.{NOWHERE}
-import wire.{MAX_STRING, Writer}
+import wire.{MAX_STRING, Reader, Writer}
 
 /// Actions as 26.3 numbers them (`steps.player_action_test`): 1 is another side of the block and 2 a dig broken off.
 const START_DESTROY_BLOCK: i32 = 0
@@ -66,6 +67,16 @@ impl Handler<Store> for PlayerAction {
     }
 }
 
+/// `displayed_recipe` (vanilla `recipe_book_seen_recipe`): the player has looked at a new recipe.
+pub struct SeenRecipe {}
+
+impl Handler<Store> for SeenRecipe {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.store.learned.seen(try ctx.r.varint())
+        ctx.pass()
+    }
+}
+
 /// `block_place` (vanilla `use_item_on`), unchanged: the hand, the block and the side of it. The
 /// client may have opened a door, or built on that side, and changed the blocks around either
 /// (`Look.turns`).
@@ -85,6 +96,7 @@ impl Handler<Store> for UseItemOn {
         let sequence = try ctx.r.varint()
         ctx.w.varint(sequence)
         ctx.store.coats.clicked = true
+        ctx.store.boards.clicks(sequence)
         ctx.store.look.touched(at, sequence)
         if let built = beside(at, side) {
             ctx.store.look.touched(built, sequence)
@@ -132,6 +144,7 @@ pub struct ContainerClose {}
 impl Handler<Store> for ContainerClose {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.pass()
+        ctx.store.stonecutter.open(-1, false)
         if ctx.store.hand.wanted {
             let slots = ctx.store.hand.close()
             try show(mut ctx, slots)
@@ -179,6 +192,17 @@ impl Handler<Store> for Steer {
         ctx.r.copy_rest_to(mut ctx.w)
         ctx.store.coats.went(at)
         try lay(mut ctx)
+    }
+}
+
+/// `settings` (vanilla `client_information`), only watched: how far the player sees (`relights`).
+pub struct Settings {}
+
+impl Handler<Store> for Settings {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        _ = try ctx.r.string(16)
+        ctx.store.relights.sees(i32(try ctx.r.u8()))
+        ctx.pass()
     }
 }
 
@@ -236,7 +260,7 @@ impl Handler<Store> for Arrived {
     }
 }
 
-/// `tick_end` (vanilla `client_tick_end`), only watched: chests that shut are the client's own again, campfires smoke (`steps.s777_778.smoke`), stands that came some ticks ago get what they hold up now
+/// `tick_end` (vanilla `client_tick_end`), only watched: chests that shut are the client's own again, campfires smoke and candles burn (`steps.s777_778.smoke`), stands that came some ticks ago get what they hold up now
 /// (`steps.s777_778.plates`), and a click that a stand may have been in the way of is asked about (`in_the_way`). A client before 1.21.2 sends none, and step s767_768 one behind each of its moves.
 pub struct TickEnd {}
 
@@ -244,10 +268,26 @@ impl Handler<Store> for TickEnd {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.pass()
         try shut(mut ctx)
-        if ctx.store.coats.smoke.wanted { smoke(mut ctx) }
+        if ctx.store.coats.smoke.is_wanted() { smoke(mut ctx) }
         if not ctx.store.coats.plates { return }
         try hand_out(mut ctx)
         if let aim = ctx.store.coats.missed_one() { ctx.ask_aim(aim) }
+    }
+}
+
+/// `update_sign` (vanilla `sign_update`), only watched: the player is done writing on a sign that hangs, which has its coat again then (`hanging`).
+pub struct Written {}
+
+impl Handler<Store> for Written {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        let at = try ctx.r.position(ctx.from)
+        if not ctx.store.boards.is_written(at) { return }
+        var lines = List<String>()
+        for _ in 0..4 { lines.push(try ctx.r.string(MAX_STRING)) }
+        let bare = ctx.store.boards.written(at, usize.wrap(try ctx.r.varint()), lines)
+        ctx.store.coats.bares(at, bare)
+        try lay(mut ctx)
     }
 }
 
@@ -322,6 +362,7 @@ impl Handler<Store> for ContainerClick {
         click.i16(slot)
         try ctx.r.copy_to(mut click, 1usize)
         click.varint(try ctx.r.varint())
+        let cuts = ctx.store.stonecutter.is(window)
         // What lies in a jukebox can have a line that is to stay there (`jukebox`).
         var in_jukebox = ctx.store.jukebox.has(window, i32(slot))
         let n = try ctx.r.count(MAX_LIST)
@@ -332,15 +373,23 @@ impl Handler<Store> for ContainerClick {
             in_jukebox = in_jukebox or ctx.store.jukebox.has(window, i32(changed))
             let has = try ctx.r.present()
             click.present(has)
+            var item = -1
             if has {
-                _ = try ctx.store.up.hashed(mut ctx.r, mut click)
+                var stack = Writer.new()
+                _ = try ctx.store.up.hashed(mut ctx.r, mut stack)
+                let hashed = stack.into_bytes()
+                var r = Reader.new(hashed[..hashed.len().min(5usize)])
+                item = try r.varint()
+                click.raw(hashed)
             }
+            if cuts and i32(changed) == INPUT { ctx.store.stonecutter.touch(item) }
         }
         let carried = try ctx.r.present()
         click.present(carried)
         let whole = if carried { try ctx.store.up.hashed(mut ctx.r, mut click) } else { true }
         ctx.w.varint(window)
-        ctx.w.varint(if in_jukebox or (whole and ctx.store.cursor_sent) { NO_STATE } else { state })
+        let asks = cuts and ctx.store.stonecutter.asks()
+        ctx.w.varint(if in_jukebox or asks or (whole and ctx.store.cursor_sent) { NO_STATE } else { state })
         if in_jukebox { ctx.store.jukebox.clicked = true }
         ctx.w.raw(click.into_bytes())
         ctx.store.cursor_sent = not whole

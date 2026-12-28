@@ -3,6 +3,7 @@
 module steps.looks_test
 
 import dig_speed.{CHANNEL}
+import gen.blocks.{FIRSTS}
 import gen.packets.{packet_names}
 import gen.versions.{protocols}
 import geysers.{DRY}
@@ -19,6 +20,8 @@ import step.{MEMORY, NO_MEMORY}
 import steps.all.{step_between}
 import steps.s316_335.store.{make}
 import steps.s777_778.armor.{own_leather}
+import steps.s777_778.coats.{BARRIER}
+import steps.s777_778.maps.{FALLING_BLOCK}
 import steps.s777_778.numbers.{go_past_numbers, numbers_of}
 import steps.s777_778.packs.{BEING_MADE, MADE_WITHIN, PACK, joined_message, ready_message, sheets_answer, wake_message}
 import steps.s777_778.plates.{carrier, standing}
@@ -26,7 +29,7 @@ import std.nbt.{Tag}
 import std.zlib.{crc32}
 import textures.alike.{sent_as}
 import textures.joined.{Joined, mark_of}
-import textures.looks.{GUARD, How, Item, LYING, MODEL_BASE, OWN, looks_for, pack_for, packs}
+import textures.looks.{GUARD, How, Item, LYING, MODEL_BASE, OWN, looks_for, pack_for, packs, states_for}
 import textures.recipe.{recipe}
 import textures.theirs.{Hidden, left_message}
 import types.patch.{MAX_STACK_SIZE}
@@ -56,6 +59,8 @@ const POLISHED_DEEPSLATE: i32 = 36304
 const RESIN_BRICKS: i32 = 11069
 const DEAD_BUSH_ITEM: i32 = 256
 const LITTER_ITEM: i32 = 343
+/// The first and the last icicle.
+const ICICLES: (i32, i32) = (35643, 35682)
 const MOSS_ITEM: i32 = 345
 
 const LOADED: i32 = 0
@@ -174,6 +179,15 @@ impl Rig {
         _ = self.t.serverbound(id_of(self.client, Bound.Serverbound, name), body.into_bytes(), mut self.out)
         assert(self.out.problems.is_empty())
         return self.names().filter(|n| n != "transaction")
+    }
+
+    // A move of the client's.
+    fn moves(mut self, name: str, yaw: f32, pitch: f32) {
+        var w = Writer.new()
+        if name != "look" { for v in [8.5, 20.0, 8.5] { w.f64(v) } }
+        if name != "position" { for v in [yaw, pitch] { w.f32(v) } }
+        w.u8(1)
+        _ = self.does(name, w)
     }
 
     // The texts of the chat messages in the last output.
@@ -460,8 +474,8 @@ fn a_mob_that_was_kept_back_still_gets_its_name() {
         chunk.i32(0)
         chunk.i32(0)
         got = rig.server("map_chunk", chunk)
-        // On 1.8 the name is on a stand over it as well (`steps.s047_107.names`).
-        assert(got.join(" ").ends_with(if client < 107 { "spawn_entity_living entity_metadata spawn_entity_living" } else { "spawn_entity_living entity_metadata" }), "{client}: {got.join(" ")}")
+        // On 1.8 the name goes from the mob to a stand over it (`steps.s047_107.names`).
+        assert(got.join(" ").ends_with(if client < 107 { "spawn_entity_living entity_metadata entity_metadata spawn_entity_living" } else { "spawn_entity_living entity_metadata" }), "{client}: {got.join(" ")}")
     }
 }
 
@@ -480,8 +494,8 @@ fn a_client_that_says_no_gets_the_usual_stand_ins() ! Error {
     }
 }
 
-// A chunk with coated blocks for a client that has the pack, and what comes with it.
-fn with_coats(client: i32, step_by_step: bool) -> List<String> {
+// A client from 1.20.2 on that takes the pack, in a world 48 blocks high.
+fn rig_in_a_world(client: i32, step_by_step: bool = false) -> Rig {
     var rig = Rig.new(client, ON)
     if step_by_step { rig.t.diagnose() }
     rig.t.set_state(State.Configuration)
@@ -497,6 +511,43 @@ fn with_coats(client: i32, step_by_step: bool) -> List<String> {
     _ = rig.setup("registry_data", worlds)
     rig.t.set_state(State.Play)
     rig.login()
+    return rig
+}
+
+@test
+fn who_waits_for_the_pack_moves_only_once_they_know_where_they_are() {
+    // 1.20.4, 1.21.3, whose answer begins with the move, and 1.21.8.
+    for client in [765, 768, 772] {
+        var rig = rig_in_a_world(client)
+        var to = Writer.new()
+        to.varint(1)
+        for v in [8.5, 20.0, 8.5, 0.0, 0.0, 0.0] { to.f64(v) }
+        for v in [37.0f32, 25.0f32] { to.f32(v) }
+        to.i32(0)
+        assert(rig.server("position", to).is_empty())
+        _ = rig.server("chunk_batch_start", Writer.new())
+        // It falls from where every player begins, and looks north.
+        rig.moves("position", -180.0f32, 0.0f32)
+        rig.moves("position_look", -180.0f32, 0.0f32)
+        rig.moves("look", -180.0f32, 0.0f32)
+        assert(rig.out.to_server.is_empty(), "{client}")
+        assert(rig.answer(LOADED).contains("position"), "{client}")
+        // This one was on its way.
+        rig.moves("position", -180.0f32, 0.0f32)
+        assert(rig.out.to_server.is_empty(), "{client}")
+        var confirm = Writer.new()
+        confirm.varint(1)
+        if client == 768 { rig.moves("position_look", 37.0f32, 25.0f32) }
+        _ = rig.does("teleport_confirm", confirm)
+        if client != 768 { rig.moves("position_look", 37.0f32, 25.0f32) }
+        rig.moves("position", 37.0f32, 25.0f32)
+        assert(not rig.out.to_server.is_empty(), "{client}")
+    }
+}
+
+// A chunk with coated blocks for a client that has the pack, and what comes with it.
+fn with_coats(client: i32, step_by_step: bool) -> List<String> {
+    var rig = rig_in_a_world(client, step_by_step)
     _ = rig.server("chunk_batch_start", Writer.new())
     _ = rig.answer(LOADED)
     var at = Writer.new()
@@ -549,6 +600,72 @@ fn a_chunk_in_one_piece_has_the_coats_it_has_step_by_step() {
         let (whole, steps) = (with_coats(client, false), with_coats(client, true))
         assert(whole.any(|p| p.starts_with("map_chunk ")) and whole.any(|p| p.starts_with("spawn_entity ")), "{client}: {whole.map(|p| p[..p.len().min(60)]).join(", ")}")
         assert(whole == steps, "{client}")
+    }
+}
+
+// Block state `state` falls as entity `id`, over the block at 2, 20 and 1.
+fn falls(rig: mut Rig, id: i32, state: i32) -> List<String> {
+    var w = Writer.new()
+    w.varint(id)
+    w.uuid(Uuid { most: 1, least: i64(id) })
+    w.varint(FALLING_BLOCK)
+    for v in [2.5, 20.0, 1.5] { w.f64(v) }
+    // Its speed, three angles, and the block.
+    for _ in 0..4 { w.u8(0) }
+    w.varint(state)
+    rig.out = Output.new()
+    return rig.server("spawn_entity", w)
+}
+
+@test
+fn a_block_that_falls_has_its_coat_with_it() ! Error {
+    for client in protocols().filter(|p| p >= 764 and p < 778) {
+        let coats = looks_for(client).coats
+        let plain = below(client, Registry.BlockState)
+        var rig = rig_in_a_world(client)
+        _ = rig.server("chunk_batch_start", Writer.new())
+        _ = rig.answer(LOADED)
+        // The chunk it falls in, of which only the start is read here (`early`).
+        var chunk = Writer.new()
+        for _ in 0..2 { chunk.i32(0) }
+        _ = rig.server("map_chunk", chunk)
+        // Stone, a sulfur spike and an icicle.
+        for (n, state) in [1, 35710, 35650].enumerate() {
+            let entity = 40 + i32.wrap(n)
+            let count = usize.wrap(coats.count(state))
+            let told = falls(mut rig, entity, state)
+            assert(rig.out.problems.is_empty() and told[0] == "spawn_entity" and told.len() == (if count == 0 { 1 } else { count * 2 + 2 }), "{client}: {told}")
+            // What falls there is the last number of the packet, but for the speed behind it up to 1.21.8. Nothing is seen of a barrier.
+            var end = Writer.new()
+            end.varint(plain[usize.wrap(if count == 0 { state } else { BARRIER })])
+            if client < 773 { for _ in 0..3 { end.i16(0) } }
+            let first = to_hex(rig.out.body(rig.out.to_client[0usize]))
+            assert((count == 0 and state != 1) or first.ends_with(to_hex(end.into_bytes())), "{client}: {state} falls as {first}")
+            var riders = List<i32>()
+            if count > 0 {
+                assert(told[told.len() - 1] == "set_passengers", "{client}: {told}")
+                var r = Reader.new(rig.out.body(rig.out.to_client[told.len() - 1]))
+                assert((try r.varint()) == entity)
+                for _ in 0..(try r.varint()) { riders.push(try r.varint()) }
+                assert(riders.len() == count and r.left() == 0)
+            }
+            // They go with it.
+            var gone = Writer.new()
+            gone.varint(1)
+            gone.varint(entity)
+            rig.out = Output.new()
+            _ = rig.server("entity_destroy", gone.copy())
+            assert(rig.out.problems.is_empty() and rig.out.to_client.len() == (if count == 0 { 1 } else { 2 }), "{client}: {state}: {rig.names()}")
+            if count == 0 { continue }
+            var r = Reader.new(rig.out.body(rig.out.to_client[1usize]))
+            for one in 0..(try r.varint()) { assert((try r.varint()) == riders[usize.wrap(one)]) }
+        }
+        // There is an end to how many it is shown at once.
+        if coats.count(35710) == 0 { continue }
+        for n in 0..70 {
+            let told = falls(mut rig, 100 + n, 35710).len()
+            assert((told > 1) == (n < 64), "{client}: {n}")
+        }
     }
 }
 
@@ -886,6 +1003,74 @@ fn a_pack_that_takes_long_is_offered_in_the_world() ! Error {
         let sent = told.remembered(String(said)).join(" ")
         assert(sent == names, "{said}: {sent}")
     }
+}
+
+// Whether both are states of one block of 26.4.
+fn same_block(a: i32, b: i32) -> bool {
+    let at = FIRSTS.to_list().position(|first| i32(first) > a)!
+    return b >= i32(FIRSTS[at - 1usize]) and b < i32(FIRSTS[at])
+}
+
+// The states of `client`'s own blocks that go another way beside its pack.
+fn moved_within(client: i32) -> List<i32> {
+    var found = List<i32>()
+    for run in states_for(client) {
+        for i in 0..run.count { if same_block(run.first + i, run.target + i * run.step) { found.push(run.first + i) } }
+    }
+    return found
+}
+
+// What the client is shown for each of `states`.
+fn shown_for(rig: mut Rig, states: List<i32>) -> List<i32> ! Error {
+    var all = List<i32>()
+    for state in states {
+        _ = rig.block(state)
+        all.push(try rig.shown())
+    }
+    return all
+}
+
+// A game has the pack's models the moment it has loaded them, and gets everything again only when the server has heard of it.
+@test
+fn a_clients_own_blocks_go_the_same_way_before_the_pack_comes_in_the_world() ! Error {
+    var changed = 0
+    for client in [47, 109, 340, 404, 498, 754, 763, 765, 772] {
+        let states = moved_within(client)
+        let below_it = below(client, Registry.BlockState)
+        let plain = states.map(|state| below_it[usize.wrap(state)])
+        // It takes long to make.
+        var rig = rig_late(client)
+        let before = try shown_for(mut rig, states)
+        for (i, id) in before.enumerate() { if id != plain[i] { changed += 1 } }
+        _ = rig.ready(URL)
+        assert(rig.answer(LOADED).is_empty() and rig.out.resend)
+        assert((try shown_for(mut rig, states)) == before, "{client}")
+        // One that says no gets them as the mappings say.
+        var no = rig_late(client)
+        _ = no.ready(URL)
+        _ = no.answer(DECLINED)
+        assert((try shown_for(mut no, states)) == plain, "{client}")
+        // The server has one of its own, and the one made of both comes later.
+        if client >= 764 { continue }
+        var both = offered(client, EITHER, false)
+        assert(says_of_it(mut both, LOADED) == 1usize)
+        both.t.set_state(State.Play)
+        both.login()
+        assert(not both.t.holding() and (try shown_for(mut both, states)) == before, "{client}")
+        _ = both.server("custom_payload", left_of(some(Hidden { items: [], runs: [] })))
+        _ = both.server("custom_payload", made_of())
+        assert(both.answer(LOADED).is_empty() and both.out.resend)
+        assert((try shown_for(mut both, states)) == before, "{client}")
+    }
+    assert(changed > 1000, "{changed}")
+    // And a player of 1.8 can take it at any time.
+    let states = moved_within(47)
+    var asked = rig_told()
+    _ = asked.remembered(String())
+    let before = try shown_for(mut asked, states)
+    _ = asked.says(String("/refract textures on"))
+    _ = asked.answer(LOADED)
+    assert(asked.out.resend and (try shown_for(mut asked, states)) == before)
 }
 
 @test
@@ -2376,8 +2561,9 @@ fn copper_armor_on_somebody_goes_by_what_the_pack_shows() ! Error {
     }
 }
 
-/// 26.4's iron spear, shield, and dropped item among the types of entities (registry report).
+/// 26.4's iron spear, trident, shield, and dropped item among the types of entities (registry report).
 const IRON_SPEAR: i32 = 1475
+const TRIDENT: i32 = 1509
 const SHIELD: i32 = 1471
 const DROPPED: i32 = 74
 
@@ -2385,7 +2571,11 @@ const DROPPED: i32 = 74
 // gets, and which look of the spear it has there.
 @test
 fn a_spear_has_another_look_in_somebody_elses_hand_and_where_it_lies() ! Error {
-    for client in [110, 210, 340, 404, 477, 754, 765, 766, 767, 768, 769, 773] {
+    // And a trident, where the game has none.
+    var asked = List<(i32, i32)>()
+    for client in [110, 210, 340, 404, 477, 754, 765, 766, 767, 768, 769, 773] { asked.push((client, IRON_SPEAR)) }
+    for client in [107, 110, 210, 316, 340] { asked.push((client, TRIDENT)) }
+    for (client, item) in asked {
         let looks = looks_for(client)
         let plain = below(client, Registry.Item)
         var rig = Rig.new(client, ON)
@@ -2414,7 +2604,7 @@ fn a_spear_has_another_look_in_somebody_elses_hand_and_where_it_lies() ! Error {
                 // Its stack, where an item has it, as a serializer 7.
                 w.raw([5, 8, 7])
             }
-            for v in [1, IRON_SPEAR, 0, 0] { w.varint(v) }
+            for v in [1, item, 0, 0] { w.varint(v) }
             if slot == none { w.u8(0xFF) }
             rig.out = Output.new()
             let packet = if slot == none { "entity_metadata" } else { "entity_equipment" }
@@ -2431,14 +2621,14 @@ fn a_spear_has_another_look_in_somebody_elses_hand_and_where_it_lies() ! Error {
                 back.raw(stack)
                 rig.out = Output.new()
                 _ = rig.t.serverbound(id_of(client, Bound.Serverbound, "set_creative_slot"), back.into_bytes(), mut rig.out)
-                assert(rig.out.problems.is_empty() and to_hex(rig.out.body(rig.out.to_server[0])) == untouched(IRON_SPEAR), "{client}: {hex}")
+                assert(rig.out.problems.is_empty() and to_hex(rig.out.body(rig.out.to_server[0])) == untouched(item), "{client}: {hex}")
             }
             // From 1.21.2 on it has the right light anywhere, and from 1.21.4 on the spear itself says what it looks like to somebody who sees it used.
             let has = if client >= 769 or (client == 768 and further == LYING) { 0 } else { further }
-            let look = looks.items[looks.items.position(|i| i.id == IRON_SPEAR + has)!]
+            let look = looks.items[looks.items.position(|i| i.id == item + has)!]
             assert((look.goes_as == some(SHIELD)) == (has == GUARD), "{client}, {further}: {look.goes_as ?? 0}")
             let number = if looks.how == How.Worn { look.look } else { 0 }
-            assert((try item_in(stack, client)) == plain[usize.wrap(look.goes_as ?? IRON_SPEAR)] + (if client < 393 { number } else { 0 }), "{client}, {further}: {hex}")
+            assert((try item_in(stack, client)) == plain[usize.wrap(look.goes_as ?? item)] + (if client < 393 { number } else { 0 }), "{client}, {further}: {hex}")
             var mark = Writer.new()
             if client < 393 { continue }
             if client < 477 {
@@ -2446,9 +2636,9 @@ fn a_spear_has_another_look_in_somebody_elses_hand_and_where_it_lies() ! Error {
                 mark.i32(number)
             } else if client < 766 {
                 mark.raw(String("CustomModelData").to_bytes())
-                mark.i32(MODEL_BASE + IRON_SPEAR + has)
+                mark.i32(MODEL_BASE + item + has)
             } else if client < 768 {
-                mark.varint(MODEL_BASE + IRON_SPEAR + has)
+                mark.varint(MODEL_BASE + item + has)
             } else {
                 mark.string("minecraft:iron_spear", MAX_STRING)
             }
@@ -2467,7 +2657,7 @@ fn the_players_own_spear_points_forward_while_they_charge() ! Error {
             rig.login()
             _ = rig.server("chunk_batch_start", Writer.new())
             assert(rig.answer(answer).is_empty())
-            for (item, points) in [(IRON_SPEAR, answer == LOADED and client < 769), (SHIELD, false)] {
+            for (item, points) in [(IRON_SPEAR, answer == LOADED and client < 769), (TRIDENT, answer == LOADED and client < 393), (SHIELD, false)] {
                 let (rests, _) = try there_and_back(mut rig, item)
                 for (flags, further) in [(1u8, OWN), (0u8, 0)] {
                     var w = Writer.new()
@@ -2500,7 +2690,7 @@ fn the_players_own_spear_points_forward_while_they_charge() ! Error {
                 }
             }
         }
-        assert(looks.items.any(|i| i.id == IRON_SPEAR + OWN) == (client < 769), "{client}")
+        assert(looks.items.any(|i| i.id == IRON_SPEAR + OWN) == (client < 769) and looks.items.any(|i| i.id == TRIDENT + OWN) == (client < 393), "{client}")
     }
 }
 
@@ -3123,6 +3313,354 @@ fn the_recipe_book_shows_an_ingredient_as_the_player_has_it() ! Error {
     }
 }
 
+// What a client from 1.13 to 1.21.1 is told that a recipe takes with `display` in two cells: all of `declare_recipes`.
+fn declared(rig: mut Rig, display: List<i32>) -> String ! Error {
+    var w = Writer.new()
+    // One recipe, number 0, without a shape, of two ingredients, which makes a stick at an `empty` table.
+    for v in [1, 0, 0, 2] { w.varint(v) }
+    for _ in 0..2 {
+        for v in display { w.varint(v) }
+    }
+    for v in [4, STICK_ITEM, 0] { w.varint(v) }
+    // No group, the first category, nothing said of what it takes, nothing told to the player, and these are all.
+    for v in [0, 0] { w.varint(v) }
+    w.bool(false)
+    w.u8(0)
+    w.bool(true)
+    var got = rig.server("recipe_book_add", w)
+    // It goes a few steps in a call.
+    for _ in 0..60 {
+        assert(rig.out.problems.is_empty(), "{rig.client}: {rig.out.problems}")
+        if let at = rig.names().position(|n| n == "declare_recipes") { return to_hex(rig.out.body(rig.out.to_client[at])) }
+        got = rig.server("chunk_batch_start", Writer.new())
+    }
+    fail "{rig.client}: no recipes, but {got}"
+}
+
+@test
+fn an_older_recipe_book_shows_an_ingredient_as_the_player_has_it() ! Error {
+    for client in protocols() {
+        if client < 393 or client >= 768 { continue }
+        for says in [LOADED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(says).is_empty())
+            let stick = try item_in((try there_and_back(mut rig, STICK_ITEM, "0000", BESIDE)).0, client)
+            for (i, look) in looks_for(client).items.enumerate() {
+                if look.id >= LYING { break }
+                // Some of each pack.
+                if i % 7 != 0 { continue }
+                let (stack, _) = try there_and_back(mut rig, look.id, "0000", BESIDE)
+                // Who hasn't got the pack gets no lines of a tool's numbers there, so only the item and its name are compared.
+                let head = if client < 404 { 2usize } else { 1usize + (if try item_in(stack, client) < 128 { 1usize } else { 2usize }) }
+                let one = to_hex(if says == LOADED { stack.copy() } else { stack[..head].copy() })
+                let name = to_hex(look.title().to_bytes())
+                // A disc says in a line what it is. Without the pack hanging roots are a stick, and as one with it beside one.
+                let named = to_hex(stack).contains(name) and (says == LOADED or (try item_in(stack, client)) != stick)
+                // An `item`, and a set of that alone and of a stick and that, which is how the server sends what a recipe takes.
+                for (display, count) in [([4, look.id].to_list(), "01"), ([6, 2, look.id].to_list(), "01"), ([6, 3, STICK_ITEM, look.id].to_list(), "")] {
+                    let told = try declared(mut rig, display)
+                    let found = told.split("{count}{one}").len()
+                    assert((if says == LOADED { found == 3usize } else { found > 2usize }) and (told.contains(name) or not named), "{client}, {says}: {look.id} is {to_hex(stack)} in a slot, and the book has {told}")
+                }
+            }
+        }
+    }
+}
+
+// Puts `count` of `item` in slot `slot` of the player's own window.
+fn put_in_slot(rig: mut Rig, slot: i32, item: i32, count: i32, patch: str = "0000") {
+    var w = Writer.new()
+    for v in [0, 0] { w.varint(v) }
+    w.i16(i16.wrap(slot))
+    w.varint(count)
+    if count > 0 {
+        w.varint(item)
+        w.raw(from_hex(patch))
+    }
+    _ = rig.server("set_slot", w)
+    assert(rig.out.problems.is_empty(), "{rig.client}: {rig.out.problems}")
+}
+
+// What the client is told of the recipes it knows by the last packet and once the host has come back: each time whether it knows or forgets them, and all of it.
+fn told_of_recipes(rig: mut Rig) -> List<(i32, String)> {
+    var said = List<(i32, String)>()
+    var back = Writer.new()
+    back.raw(wake_message(true))
+    var names = rig.names()
+    for call in 0..40 {
+        assert(rig.out.problems.is_empty(), "{rig.client}: {rig.out.problems}")
+        for (i, name) in names.enumerate() {
+            if name != "unlock_recipes" { continue }
+            let body = rig.out.body(rig.out.to_client[i])
+            said.push((i32(body[0]), to_hex(body)))
+        }
+        names = if call == 0 { rig.server("custom_payload", back.copy()) } else { rig.server("chunk_batch_start", Writer.new()) }
+    }
+    return said
+}
+
+const POPLAR_PLANKS_ITEM: i32 = 84
+const CHERRY_PLANKS_ITEM: i32 = 80
+const OAK_PLANKS_ITEM: i32 = 75
+const PALE_OAK_PLANKS_ITEM: i32 = 82
+const COPPER_INGOT_ITEM: i32 = 1043
+const STONE_ITEM: i32 = 1
+// One component, `custom_name` (6), and none taken away: the text "A".
+const NAMED: str = "01000608000141"
+
+@test
+fn an_older_recipe_book_shows_what_can_be_made_with_newer_items() ! Error {
+    for client in protocols() {
+        if client < 393 or client > 765 { continue }
+        for says in [LOADED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(says).is_empty())
+            // A tag, which goes on to the client without what it lacks.
+            let planks = String("minecraft:planks")
+            var tags = Writer.new()
+            tags.varint(1)
+            tags.string(String("minecraft:item"), MAX_STRING)
+            tags.varint(1)
+            tags.string(planks, MAX_STRING)
+            for v in [4, OAK_PLANKS_ITEM, CHERRY_PLANKS_ITEM, PALE_OAK_PLANKS_ITEM, POPLAR_PLANKS_ITEM] { tags.varint(v) }
+            _ = rig.server("tags", tags)
+            for (newer, tagged) in [(POPLAR_PLANKS_ITEM, false), (POPLAR_PLANKS_ITEM, true), (CHERRY_PLANKS_ITEM, false), (CHERRY_PLANKS_ITEM, true), (COPPER_INGOT_ITEM, false)] {
+                if (newer == COPPER_INGOT_ITEM and client >= 755) or (newer == CHERRY_PLANKS_ITEM and client >= 762) { continue }
+                let what = "{client}, {says}, {newer}, {tagged}"
+                // The book is open. One recipe, number 0, which takes two of it and a stone.
+                var open = Writer.new()
+                open.raw([1, 0, 0, 0, 0, 0, 0, 0])
+                _ = rig.server("recipe_book_settings", open)
+                var w = Writer.new()
+                for v in [1, 0, 0, 3] { w.varint(v) }
+                for _ in 0..2 {
+                    w.varint(6)
+                    if tagged {
+                        w.varint(0)
+                        w.string(planks, MAX_STRING)
+                    } else {
+                        w.varint(2)
+                        w.varint(newer)
+                    }
+                }
+                for v in [6, 2, STONE_ITEM, 4, STICK_ITEM, 0, 0, 0] { w.varint(v) }
+                w.bool(false)
+                w.u8(0)
+                w.bool(true)
+                _ = rig.server("recipe_book_add", w)
+                let first = told_of_recipes(mut rig)
+                assert(first.len() > 0usize and first.all(|one| one.0 == 0 and not one.1.contains(to_hex("/b".to_bytes()))), "{what}: {first}")
+                // One is too few, and so are two without a stone.
+                put_in_slot(mut rig, 36, newer, 1)
+                put_in_slot(mut rig, 37, STONE_ITEM, 5)
+                assert(told_of_recipes(mut rig).is_empty(), what)
+                put_in_slot(mut rig, 37, STONE_ITEM, 0)
+                put_in_slot(mut rig, 36, newer, 2)
+                assert(told_of_recipes(mut rig).is_empty(), what)
+                // Now the client knows the one that takes only a stone.
+                put_in_slot(mut rig, 37, STONE_ITEM, 1)
+                let can = told_of_recipes(mut rig)
+                assert(can.len() == 2usize and can[0].0 == 0 and can[0].1.contains(to_hex("/00000/b".to_bytes())) and can[1].0 == 2 and not can[1].1.contains(to_hex("/b".to_bytes())), "{what}: {can}")
+                assert(told_of_recipes(mut rig).is_empty(), what)
+                // Two stacks of one do too. A stack with a name of its own doesn't count, as in 26.4.
+                put_in_slot(mut rig, 36, newer, 1)
+                put_in_slot(mut rig, 1, newer, 1)
+                assert(told_of_recipes(mut rig).is_empty(), what)
+                put_in_slot(mut rig, 1, newer, 1, NAMED)
+                let cannot = told_of_recipes(mut rig)
+                assert(cannot.len() == 2usize and cannot[0].0 == 0 and not cannot[0].1.contains(to_hex("/b".to_bytes())) and cannot[1].0 == 2 and cannot[1].1.contains(to_hex("/00000/b".to_bytes())), "{what}: {cannot}")
+                put_in_slot(mut rig, 1, newer, 0)
+                put_in_slot(mut rig, 36, newer, 0)
+                put_in_slot(mut rig, 37, STONE_ITEM, 0)
+            }
+        }
+    }
+}
+
+// What the client is told of recipes in the last call, but for how often their names were given out.
+fn told_now(rig: Rig) -> List<String> {
+    assert(rig.out.problems.is_empty(), "{rig.client}: {rig.out.problems}")
+    var told = List<String>()
+    for (i, name) in rig.names().enumerate() {
+        if name.contains("recipe") { told.push("{name} {to_hex(rig.out.body(rig.out.to_client[i])).replace(to_hex(String("refract:r2").to_bytes()), to_hex(String("refract:r1").to_bytes()))}") }
+    }
+    return told
+}
+
+// And in all from there on, as it goes a few steps in a call.
+fn told_of_all(rig: mut Rig) -> List<String> {
+    var told = List<String>()
+    for _ in 0..80 {
+        told.extend(told_now(rig))
+        _ = rig.server("chunk_batch_start", Writer.new())
+    }
+    return told
+}
+
+// The server tells of a stonecutter's recipe and of three for the book: 7 makes a stick of an item with a look, 8 is gone again and 9 is like 7, with a note, and new.
+fn hears_of_recipes(rig: mut Rig, look: i32) -> List<String> {
+    var w = Writer.new()
+    // No property sets. The item makes itself.
+    for v in [0, 1, 2, look, 5, look, 1, 0, 0] { w.varint(v) }
+    _ = rig.server("declare_recipes", w)
+    var told = told_of_all(mut rig)
+    for (id, flags) in [(7, 0), (8, 0), (9, 3)] {
+        w = Writer.new()
+        for v in [1, id, 0, 1, 4, look, 4, STICK_ITEM, 0, 0, 0, 0] { w.varint(v) }
+        w.u8(u8.wrap(flags))
+        w.bool(id == 7)
+        _ = rig.server("recipe_book_add", w)
+        told.extend(told_of_all(mut rig))
+    }
+    w = Writer.new()
+    for v in [1, 8] { w.varint(v) }
+    _ = rig.server("recipe_book_remove", w)
+    told.extend(told_of_all(mut rig))
+    return told
+}
+
+@test
+fn who_takes_the_pack_in_the_world_is_told_of_the_recipes_once_more() ! Error {
+    for client in protocols() {
+        if client < 393 or client > 777 { continue }
+        var looks = List<i32>()
+        for look in looks_for(client).items {
+            if look.id < LYING and looks.len() < 1usize { looks.push(look.id) }
+        }
+        for look in looks {
+            var late = rig_late(client)
+            let before = hears_of_recipes(mut late, look)
+            let offer = late.ready(URL)
+            assert(offer.any(|name| name.contains("resource_pack")), "{client}: {offer} {late.out.problems}")
+            assert(told_of_all(mut late).is_empty() and late.answer(LOADED).all(|name| name.contains("recipe")))
+            let now = told_of_all(mut late)
+            // What one with the pack is told of 7 and 9 at once.
+            var one = Rig.new(client, ON)
+            one.login()
+            _ = one.server("chunk_batch_start", Writer.new())
+            _ = one.answer(LOADED)
+            var w = Writer.new()
+            for v in [0, 1, 2, look, 5, look, 1, 0, 0] { w.varint(v) }
+            _ = one.server("declare_recipes", w)
+            var wanted = told_now(one)
+            w = Writer.new()
+            w.varint(2)
+            for (id, flags) in [(7, 0), (9, 2)] {
+                for v in [id, 0, 1, 4, look, 4, STICK_ITEM, 0, 0, 0, 0] { w.varint(v) }
+                w.u8(u8.wrap(flags))
+            }
+            w.bool(true)
+            _ = one.server("recipe_book_add", w)
+            // Of two lists that wait at once only the last one goes out.
+            let whole = told_of_all(mut one)
+            if whole.any(|told| told.starts_with("declare_recipes")) { wanted.clear() }
+            wanted.extend(whole)
+            assert(now.len() >= 2usize and now == wanted, "{client}, {look}: {now} and not {wanted}")
+            assert(before[0] != now[0], "{client}, {look}: {now[0]}")
+        }
+    }
+}
+
+// The server's recipes for a stonecutter: each takes one of `inputs` and makes sticks, as many as its place says. Those of `without` aren't there.
+// What the client is told of them at last.
+fn told_of_cuts(rig: mut Rig, inputs: List<i32>, without: i32) -> String {
+    var w = Writer.new()
+    w.varint(0)
+    w.count(inputs.filter(|item| item != without).len())
+    for (i, item) in inputs.enumerate() {
+        if item == without { continue }
+        for v in [2, item, 5, i32.wrap(i) + 1, STICK_ITEM, 0, 0] { w.varint(v) }
+    }
+    _ = rig.server("declare_recipes", w)
+    return cuts_now(mut rig).1
+}
+
+// The packets of recipes and slots that come from now on, and the last recipes.
+fn cuts_now(rig: mut Rig) -> (List<String>, String) {
+    var heard = List<String>()
+    var recipes = String()
+    for _ in 0..20 {
+        assert(rig.out.problems.is_empty(), "{rig.client}: {rig.out.problems}")
+        for (i, name) in rig.names().enumerate() {
+            if name == "declare_recipes" { recipes = to_hex(rig.out.body(rig.out.to_client[i])) }
+            if name == "declare_recipes" or name == "set_slot" { heard.push(name.copy()) }
+        }
+        _ = rig.server("chunk_batch_start", Writer.new())
+    }
+    return (heard, recipes)
+}
+
+@test
+fn a_newer_block_in_a_stonecutter_has_its_own_cuts() {
+    // Tuff is andesite to a game before 1.17, polished calcite is polished diorite to all, and stone is stone.
+    let (stone, andesite, tuff, diorite, calcite) = (1, 6, 24, 5, 16)
+    for client in protocols() {
+        if client < 477 or client > 777 { continue }
+        for (older, newer) in [(andesite, tuff), (diorite, calcite)] {
+            if newer == tuff and client > 754 { continue }
+            let all: List<i32> = [older, newer, older, stone, newer, older, newer, stone]
+            var rig = Rig.new(client, ON, url: "")
+            rig.login()
+            let usual = told_of_cuts(mut rig, all, -1)
+            var w = Writer.new()
+            for v in [3, 25] { w.varint(v) }
+            w.raw([8, 0, 1, 0x61])
+            _ = rig.server("open_window", w)
+            for item in [stone, newer, older] {
+                var stack = Writer.new()
+                for v in [3, 9] { stack.varint(v) }
+                stack.i16(0)
+                for v in [4, item, 0, 0] { stack.varint(v) }
+                _ = rig.server("set_slot", stack)
+                let (heard, recipes) = cuts_now(mut rig)
+                if item == stone {
+                    assert(heard == ["set_slot"], "{client}: {heard}")
+                    continue
+                }
+                // The recipes, and then the slot empty and full. They are what they are where the other one can't be cut.
+                assert(heard == ["set_slot", "declare_recipes", "set_slot", "set_slot"], "{client}, {item}: {heard}")
+                var alone = Rig.new(client, ON, url: "")
+                alone.login()
+                let wanted = if item == older { usual.copy() } else { told_of_cuts(mut alone, all, older) }
+                assert(not wanted.is_empty() and recipes == wanted, "{client}, {item}: {recipes} and not {wanted}")
+            }
+        }
+    }
+}
+
+@test
+fn a_long_recipe_book_comes_to_a_player_who_stands_still() {
+    for client in [404, 767] {
+        var rig = Rig.new(client, "newer_textures = false")
+        rig.login()
+        var w = Writer.new()
+        w.varint(1500)
+        for id in 0..1500 {
+            // Without a shape, of a stick, and it makes one.
+            for v in [id, 0, 1, 4, STICK_ITEM, 4, STICK_ITEM, 0, 0, 0, 0, 0] { w.varint(v) }
+        }
+        w.bool(true)
+        var got = rig.server("recipe_book_add", w)
+        var asks = 0
+        // Nobody but the host says anything, and it comes back three times for each time it is asked.
+        while not got.contains(String("unlock_recipes")) {
+            assert(rig.out.problems.is_empty() and rig.out.wakes and asks < 20, "{client}: {asks} {rig.out.problems}")
+            asks += 1
+            for last in [false, false, true] {
+                w = Writer.new()
+                w.raw(wake_message(last))
+                got.extend(rig.server("custom_payload", w))
+                if not last and not got.contains(String("unlock_recipes")) { assert(not rig.out.wakes) }
+            }
+        }
+        assert(got.contains(String("declare_recipes")) and asks > 0, "{client}: {got}")
+    }
+}
+
 @test
 fn the_packs_were_made_for_these_stand_ins() {
     for pack in packs() {
@@ -3364,6 +3902,8 @@ fn displays_over_stand_ins(from: usize) ! Error {
                     if found >= run.first and found < run.first + run.count { under = run.target + (found - run.first) * run.step }
                 }
                 if let lies = looks.coats.lies(found) { under = lies }
+                // A vine that hangs, with none above it here, is taken to be right under a ceiling, and has a sapling there and not the vine that hangs on nothing (`Laid.below_a_ceiling`).
+                if under == 10536 and ((found >= 25163 and found <= 25189) or (found >= 35723 and found <= 35776)) { under = 31 }
                 // Up to 1.12.2 the data beside a pot or a head says what is in it and how it is turned, and not its number.
                 let (sent, meant) = (try r.varint(), plain[usize.wrap(under)])
                 let beside = client < 393 and (sent == POT or sent == HEAD) and meant >> 4 == sent >> 4
@@ -3426,7 +3966,7 @@ fn a_side_a_lid_and_crossed_planes_are_told_apart() {
         // How many models are stretched and turned each way, and in how many states there are two.
         var turned = List<i32>()
         for _ in 0..11 { turned.push(0) }
-        var (twos, rings) = (0, 0)
+        var (twos, rings, rimed) = (0, 0, 0)
         for (first, count) in coats.runs() {
             for state in first..first + count {
                 let (_, models) = coats.of(state) else continue
@@ -3437,8 +3977,13 @@ fn a_side_a_lid_and_crossed_planes_are_told_apart() {
                         assert(m.side == 0 and m.stretched == 0 and state >= COPPER_CHEST and state < COPPER_CHEST + chests, "{client}: {state}")
                         lids += 1
                     }
-                    if m.stretched > 0 { assert(m.side == 0 and models.len() <= 2, "{client}: {state}") }
+                    if m.stretched > 0 { assert(m.side == 0 and models.len() <= 3, "{client}: {state}") }
                     turned[usize.wrap(m.stretched)] += 1
+                }
+                if models.len() == 3 and models.any(|m| m.stretched > 0) {
+                    // An icicle under or on a block it has frozen to: its end, the rime around it, and its middle.
+                    assert(state >= ICICLES.0 and state <= ICICLES.1 and models[0].stretched == 0 and models[1].stretched == 0 and models[2].stretched == 1, "{client}: {state}")
+                    rimed += 1
                 }
                 if models.len() == 2 and models[0].stretched > 0 {
                     // The two planes of a crystal on a wall, or of a chain that lies.
@@ -3452,6 +3997,8 @@ fn a_side_a_lid_and_crossed_planes_are_told_apart() {
             }
         }
         assert(lids == chests and sides > 0 and turned[1] > 0 and twos > 0, "{client}: {sides}, {lids}, {turned}, {twos}")
+        // From 1.21.9 on an icicle is a block.
+        assert((rimed > 0) == (client < 773), "{client}: {rimed}")
         // A copper torch, on a floor and on a wall, is newer than 1.21.8, and so is a copper lantern. A crystal on a wall is newer than all.
         assert((rings > 0) == (client <= 772), "{client}: {rings} lanterns")
         for way in 2..11 { assert((turned[usize.wrap(way)] > 0) == (way >= 7 or client <= 772), "{client}: {turned}") }
@@ -3518,7 +4065,7 @@ fn a_stand_in_that_would_stick_out_from_under_a_display_goes_while_that_is_there
     for client in [110, 340, 404] {
         let coats = looks_for(client).coats
         let plain = below(client, Registry.BlockState)
-        // One that is only shown to who is near, and one that is shown as far as all others.
+        // One that comes after all others from 16 blocks on, and one that doesn't.
         var (close, far) = (-1, -1)
         for (first, count) in coats.runs() {
             for state in first..first + count {
@@ -3537,7 +4084,7 @@ fn a_stand_in_that_would_stick_out_from_under_a_display_goes_while_that_is_there
             _ = rig.answer(LOADED)
             // Where the player goes, and what is there then: beside it, 20 blocks away, 40, and back.
             var before = -1
-            for (x, wanted) in [(2.5, under), (21.5, if state == close { stand_in } else { under }), (41.5, stand_in), (2.5, under)] {
+            for (x, wanted) in [(2.5, under), (21.5, under), (41.5, stand_in), (2.5, under)] {
                 var at = Writer.new()
                 for v in [x, 70.0, 1.5] { at.f64(v) }
                 at.u8(1)

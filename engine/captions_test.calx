@@ -1,0 +1,171 @@
+/// What is written over a mannequin, by where the player is and looks, through the real steps (`captions`).
+module captions_test
+
+import gen.packets.{packet_names}
+import mappings.mobs.{MOBS}
+import pipeline.{Mode, Output, Translator}
+import refract.{atlas}
+import state.{Bound, State}
+import wire.{Writer, from_hex, to_hex}
+
+const SERVER: i32 = 779
+const MANNEQUIN: i32 = 5
+
+struct Client {
+    protocol: i32
+    t: Translator
+}
+
+fn joined(protocol: i32) -> Client {
+    var catalog = atlas()
+    var t = match Translator.new(mut catalog, protocol, SERVER, Mode.Lenient) {
+        ok(made) => made,
+        err(e) => panic(e.message),
+    }
+    t.set_state(State.Play)
+    var c = Client { protocol: protocol, t: t }
+    // `early` asks for the world and the chunks. The steps report that there is more to both.
+    var world = Writer.new()
+    world.i32(1)
+    _ = c.gets("login", world)
+    for x in 0..3 {
+        var chunk = Writer.new()
+        chunk.i32(x)
+        chunk.i32(0)
+        _ = c.gets("map_chunk", chunk)
+    }
+    return c
+}
+
+impl Client {
+    // What the names over the mannequin say and whether they show, as the client's packets with metadata put it.
+    fn gets(mut self, name: str, body: own Writer) -> String {
+        let at = packet_names(SERVER, State.Play, Bound.Clientbound).position(|n| n == name)!
+        var out = Output.new()
+        if self.t.begin_packet(Bound.Clientbound, i32.wrap(at), mut out) != none { return String() }
+        self.t.translate_body(Bound.Clientbound, i32.wrap(at), body.into_bytes(), mut out)
+        for p in out.problems { if name != "login" and name != "map_chunk" { panic("{self.protocol} {name} {p.step}: {p.message}") } }
+        return self.read(out)
+    }
+
+    fn does(mut self, name: str, body: own Writer) -> String {
+        let at = packet_names(self.protocol, State.Play, Bound.Serverbound).position(|n| n == name)!
+        var out = Output.new()
+        if self.t.begin_packet(Bound.Serverbound, i32.wrap(at), mut out) != none { return String() }
+        self.t.translate_body(Bound.Serverbound, i32.wrap(at), body.into_bytes(), mut out)
+        assert(out.problems.is_empty(), "{self.protocol} {name}: {out.problems.len()} problems")
+        assert(not out.to_server.is_empty(), "{self.protocol} {name}")
+        return self.read(out)
+    }
+
+    fn read(self, out: Output) -> String {
+        let names = packet_names(self.protocol, State.Play, Bound.Clientbound)
+        let wanted = if self.protocol == 47 { "scoreboard_team" } else if self.protocol < 762 { "teams" } else { "entity_metadata" }
+        return "{out.to_client.filter(|p| names[usize.wrap(p.id)] == wanted).map(|p| to_hex(out.body(p))).join(" ")}"
+    }
+
+    // The mannequin at x 0.5, y 64 and z `z`, named Bo and with the line Hi. The name shows to everybody if `shows`.
+    fn meets(mut self, z: f64, shows: bool) -> String {
+        var spawn = Writer.new()
+        spawn.varint(MANNEQUIN)
+        spawn.raw([7; 16])
+        spawn.varint(i32.wrap(MOBS.position(|m| m.0 == "mannequin")!))
+        for v in [0.5, 64.0, z] { spawn.f64(v) }
+        spawn.raw([0; 5])
+        assert(self.gets("spawn_entity", spawn).is_empty())
+        var data = Writer.new()
+        data.varint(MANNEQUIN)
+        data.raw(from_hex("020601080002426f"))
+        if shows { data.raw(from_hex("030801")) }
+        data.raw(from_hex("1306010800024869ff"))
+        return self.gets("entity_metadata", data)
+    }
+
+    // The player stands at x 0.5, y 64 and z `z` and looks this way.
+    fn stands(mut self, z: f64, yaw: f32) -> String {
+        var w = Writer.new()
+        for v in [0.5, 64.0, z] { w.f64(v) }
+        w.f32(yaw)
+        w.f32(0.0f32)
+        w.u8(1)
+        return self.does("position_look", w)
+    }
+
+    fn turns(mut self, yaw: f32) -> String {
+        var w = Writer.new()
+        w.f32(yaw)
+        w.f32(0.0f32)
+        w.u8(1)
+        return self.does("look", w)
+    }
+}
+
+const BO: str = "0002426f"
+const HI: str = "00024869"
+
+@test
+fn the_line_shows_to_who_is_near() {
+    for protocol in [762, 763, 764, 767, 768, 769, 770, 771, 772] {
+        var c = joined(protocol)
+        _ = c.stands(0.0, 0.0f32)
+        let far = c.meets(12.0, true)
+        // In 1.19.4 to 1.20.2 a text is JSON.
+        let (bo, hi) = if protocol < 765 { (to_hex("Bo".to_bytes()), to_hex("Hi".to_bytes())) } else { (String(BO), String(HI)) }
+        assert(far.contains(bo) and not far.contains(hi), "{protocol}: {far}")
+        assert(c.stands(1.0, 0.0f32).is_empty(), "{protocol}")
+        let near = c.stands(3.0, 0.0f32)
+        assert(near.contains(hi) and near.contains(bo), "{protocol}: {near}")
+        assert(c.stands(3.5, 0.0f32).is_empty(), "{protocol}")
+        // The mannequin goes away from the player, two and a half blocks.
+        var step = Writer.new()
+        for n in [MANNEQUIN, 1] { step.varint(n) }
+        for n in [0i16, 0i16, 10240i16] { step.i16(n) }
+        let left = c.gets("rel_entity_move", step)
+        assert(left.contains(bo) and not left.contains(hi), "{protocol}: {left}")
+    }
+}
+
+@test
+fn a_name_that_is_for_who_aims_shows_only_then() {
+    for protocol in [47, 340, 404, 754, 760, 761, 762, 767, 769, 772] {
+        var c = joined(protocol)
+        _ = c.stands(0.0, 180.0f32)
+        let bo = to_hex("Bo".to_bytes())
+        let away = c.meets(2.5, false)
+        assert(not away.contains(bo), "{protocol}: {away}")
+        let aims = c.turns(0.0f32)
+        assert(aims.contains(bo), "{protocol}: {aims}")
+        assert(c.turns(3.0f32).is_empty(), "{protocol}")
+        assert(not c.turns(90.0f32).is_empty(), "{protocol}")
+        // Too far to reach it.
+        assert(c.stands(-1.0, 0.0f32).is_empty(), "{protocol}")
+    }
+}
+
+@test
+fn in_creative_a_player_reaches_farther() {
+    var c = joined(772)
+    _ = c.stands(-1.5, 0.0f32)
+    assert(not c.meets(2.5, false).contains(BO))
+    var flags = Writer.new()
+    flags.u8(13)
+    flags.f32(0.05f32)
+    flags.f32(0.1f32)
+    _ = c.gets("abilities", flags)
+    assert(c.turns(1.0f32).contains(BO))
+}
+
+@test
+fn one_without_data_has_its_line_only_near() {
+    var c = joined(772)
+    _ = c.stands(0.0, 0.0f32)
+    var spawn = Writer.new()
+    spawn.varint(MANNEQUIN)
+    spawn.raw([7; 16])
+    spawn.varint(i32.wrap(MOBS.position(|m| m.0 == "mannequin")!))
+    for v in [0.5, 64.0, 5.0] { spawn.f64(v) }
+    spawn.raw([0; 5])
+    assert(c.gets("spawn_entity", spawn).is_empty())
+    // Nothing goes between the mob and its data.
+    assert(c.turns(1.0f32).is_empty())
+}

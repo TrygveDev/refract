@@ -78,8 +78,8 @@ const volume = ([missing, extra]) => missing * 4 + extra
 // goes where is a matter of its own.
 export const OWN = 477
 
-// The first protocol (1.21.4) with so much to lend that nether wart can keep its ages. Before it something else would only take them.
-const KEEPS = 769
+// The first protocol (1.19) where a crop that lends an age costs more than that, so that carrots, potatoes and nether wart keep theirs as long as there is anything else. Before it nothing else is left.
+const KEEPS = 759
 
 // Whether a player on the ground beside it hardly notices going up on it.
 const low = boxes => boxes.every(b => b[1] === 0 && b[4] <= 2)
@@ -111,8 +111,8 @@ const LEAVES_OUT = 755
 export function way (look, carrier, protocol) {
   const { is, only } = carrier
   const { shape, veil, still, covers } = look.shape
-  if (is.solid && look.filled) return 'whole'
   if (is.solid && !look.opaque) return shape === 'cube' ? 'clear' : 'shape'
+  if (carrier.whole && !/cube$/.test(shape)) return 'shape'
   const can = draws(carrier)
   const cut = veil === 1 && (can === 0 || (can === 2 && protocol < LEAVES_OUT))
   if (cut ? !still && !look.settles : veil > can) return 'clear'
@@ -162,7 +162,7 @@ export const PRESSED = 0.15
 const MIDDLE = 0.45
 
 // Why `look` can't go on `carrier` by the space the two take, or nothing. It is the same for all carriers of one likeness.
-const likeness = c => [c.is.key, draws(c), !!c.only, about(c.block, c.facts).type === 'FireBlock'].join()
+const likeness = c => [c.is.key, draws(c), !!c.only, !!c.whole, about(c.block, c.facts).type === 'FireBlock'].join()
 function unlike (block, look, carrier, now, protocol) {
   const how = way(look, carrier, protocol)
   if (how !== 'whole' && how !== 'pieces') return how
@@ -192,6 +192,7 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   const no = unlike(block, look, carrier, now, protocol)
   if (no) return no
   if (carrier.only && !(mine.type === its.type && Object.entries(carrier.props).every(([k, v]) => carrier.free?.includes(k) || (look.props[k] ?? v) === v))) return 'shape'
+  if (carrier.alone && mine.sound !== its.sound) return 'acts'
   if (carrier.wet !== look.wet && carrier.wet !== now.wet) return 'shape'
   // What the biome colors can't go on what is colored by something else.
   const tint = look.shape.tinted ? mine.tint : null
@@ -209,7 +210,11 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   const digs = pace(real, block.facts, is, facts, protocol, slowly)
   if (typeof digs === 'string') return digs
   sum += digs
+  // Gone at the click, back when the server has answered, and gone again when it is through.
+  if (protocol >= ASKS && is.hard === 0 && ticks(real, block.facts) > 1) sum += 1
   if (facts.sound !== block.facts.sound) sum += mine.sound === its.sound ? 0.2 : 1
+  // A player grows saplings and aims at them more than at any flower, so before 1.13 those of the game are for them first.
+  if (protocol < FLAT && mine.type === 'SaplingBlock' && its.type !== 'SaplingBlock') sum += 0.5
   if (carrier.clicks && !mine.clicked) sum += 1.5
   if (carrier.by === 'two slabs') sum += 0.25
   if (carrier.turns) sum += 0.1
@@ -217,7 +222,7 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   const bump = apart(real.collision, is.collision)
   sum += 4 * Math.min(1, missed(atRest(real), atRest(is)) + apart(real.outline, is.outline)[1]) + 8 * (protocol >= OWN && posts(real.collision, is.collision) !== undefined ? bump[0] + bump[1] : volume(bump))
   // A crop that lends an age is aimed at like a younger one from then on.
-  if (carrier.goes && protocol >= KEEPS) sum += 4 * Math.min(1, missed(atRest(is), atRest(carrier.goes)) + apart(is.outline, carrier.goes.outline)[1])
+  if (carrier.goes && protocol >= KEEPS) sum += 1.5 + 4 * Math.min(1, missed(atRest(is), atRest(carrier.goes)) + apart(is.outline, carrier.goes.outline)[1])
   // One color in every biome.
   if (tint && !its.tint) sum += 0.5
   sum += Math.abs(real.light - is.light) / 15
@@ -225,7 +230,6 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   if (way(look, carrier, protocol) === 'pieces') sum += 0.3
   // Leaves and the like are few, and the only ones for what light gets through.
   if (!is.solid && look.opaque) sum += 2.5
-  if (is.solid && look.filled) sum += 1
   return sum > MOST ? 'shape' : sum
 }
 
@@ -483,7 +487,8 @@ function choose (block, free, shared, offers, slowly) {
   const bare = none.find(o => !o.known.size) ?? none[0]
   if (bare) return bare.known.size ? { why: 'room', lacks: bare } : { why: ['light', 'quick', 'clear', 'shape'].find(w => bare.said.has(w)) }
   // One kind of block for all of them if there is one, so that every side of a log digs alike.
-  const families = new Set(options.flatMap(o => [...o.fits.map(f => f.one), ...o.both]).map(familyOf))
+  // Where all have to be of one, one that shows the same already goes first.
+  const families = new Set(options.flatMap(o => [...block.alike ? o.both : [], ...o.fits.map(f => f.one), ...o.both]).map(familyOf))
   let [best, lacks] = [null, null]
   for (const family of block.alike ? families : [...families, null]) {
     const found = assign(options, free, family, block.fewer)

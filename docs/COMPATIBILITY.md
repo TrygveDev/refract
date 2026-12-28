@@ -7,72 +7,76 @@ that is new in 26.4.1. It shows the most similar thing it has instead, and most 
 
 **Red means "looks or sounds different", not "doesn't work".** The columns from Blocks to Sounds say how much of 26.4.1 a player sees or hears as it really is.
 The three columns called "Use" say how much works just like on 26.4.1. The numbers are for players who said yes to
-[the resource pack](../plugin/README.md#newer-textures) that the server offers them. They are rounded down: 🟩 90 % or more · 🟨 75 % or more · 🟧 50 % or more · 🟥 less.
+[the resource pack](../plugin/README.md#newer-textures) that the server offers them.
+They are rounded down: 🟩 90 % or more · 🟨 75 % or more · 🟧 50 % or more · 🟥 less.
 
 **On 1.8 the resource pack is off until the player turns it on, so 1.8 has two rows: one without it and one with it.**
 1.8.7 to 1.8.9 crash on a server's resource pack until the player has made a folder for it. So Refract doesn't offer it to anybody on 1.8, and
 [players turn it on themselves](../plugin/README.md#newer-textures-on-18).
 
-This page is about the newest code. The last release, 0.3.0, is a little behind it. Where a player notices that, the line says so.
+This page is about the newest code. When the last release, 0.4.0, is behind it and a player notices, the line says so.
 
 | Version | Protocol | Bots | Mojang's own game | Blocks | Items | Mobs | Sounds | Use: blocks | Use: items | Use: windows | What works differently, from here down |
 |---|---:|:---:|---|---:|---:|---:|---:|---:|---:|---:|---|
 | 26.4.1 | 779 | ✅ | ✅ 26.4.1 | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % ▸ | |
 | 26.4 | 778 | ✅ | ✅ 26.4 | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % ▸ | |
-| 26.3 | 777 | ✅ | ✅ 26.3 | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | 🟩 100 % | 🟩 100 % ▸ | With Refract 0.3.0 newer items and blocks are older ones where another plugin has a resource pack; with the pack, some newer blocks look like a similar older one where there are nearer ones by the hundreds (1.19.4 to 26.3); with the pack, ice crystals and a few newer plants, such as a poplar sapling in a pot, are darker than in 26.4 (1.19.4 to 26.3); in adventure mode a tool that may break a newer block cracks the older one that stands in for it too, and it comes back; in the biomes of the server's data packs, particles and sounds newer than the game are the closest old ones, and crumbs of a newer block or item are missing (1.16.2 to 26.3) |
-| 26.2 | 776 | ✅ | ✅ 26.2 | 🟩 100 % | 🟩 100 % | 🟩 98 % | 🟩 100 % | 🟩 99 % | 🟩 98 % | 🟩 100 % ▸ | With a block such as a torch in the other hand, that arm moves when a newer small block is put down from the main hand, and on a fast line the right arm stays still (1.9 to 26.2) |
-| 26.1 to 26.1.2 | 775 | ✅ | ✅ 26.1.2 | 🟩 100 % | 🟩 100 % | 🟩 98 % | 🟩 100 % | 🟩 99 % | 🟩 98 % | 🟩 100 % ▸ | The jet of a geyser is made of clouds and drops, and it doesn't throw up a boat (up to 26.1) |
-| 1.21.11 | 774 | ✅ | ✅ 1.21.11 | 🟩 100 % | 🟩 100 % | 🟩 98 % | 🟩 100 % | 🟩 99 % | 🟩 98 % | 🟩 100 % ▸ | |
-| 1.21.9 to 1.21.10 | 773 | ✅ | ✅ 1.21.10 | 🟩 100 % | 🟩 100 % | 🟩 98 % | 🟩 100 % | 🟩 99 % | 🟩 98 % | 🟩 100 % ▸ | With the pack, a spear in somebody's hand points where their body faces, not where they look (1.9 to 1.21.10); without the pack, the player doesn't see their own spear being charged (1.21.2 to 1.21.10); with the pack, the player's own arm hangs lower than it should while they charge with a spear, seen from outside (1.9 to 1.21.10); the bar in the saddle of a nautilus doesn't show the two seconds until it can dash again (1.20.5 to 1.21.10) |
-| 1.21.7 to 1.21.8 | 772 | ✅ | ✅ 1.21.8 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 100 % | 🟩 98 % | 🟩 98 % | 🟩 100 % ▸ | With the pack, a newer mob walks and looks around like the real one, but a golem opens a chest and an armadillo rolls up without a movement (1.9 to 1.21.8); a shelf flaps for a moment when clicked; with the pack, a newer block that is smaller than any older one shows no cracks while it is dug (1.9 to 1.21.8); with the pack, the lid of a copper chest stays shut while somebody looks into it (1.9 to 1.21.8) |
-| 1.21.6 | 771 | ✅ | ✅ 1.21.6 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 100 % | 🟩 98 % | 🟩 98 % | 🟩 100 % ▸ | |
-| 1.21.5 | 770 | ✅ | ✅ 1.21.5 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 97 % | 🟩 98 % | 🟩 100 % ▸ | A dialog the server opens is a book with words to click, and what has to be typed is written in an anvil, or in the chat if it may be long |
-| 1.21.4 | 769 | ✅ | ✅ 1.21.4 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 97 % | 🟩 98 % | 🟩 100 % ▸ | |
-| 1.21.2 to 1.21.3 | 768 | ✅ | ✅ 1.21.3 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 96 % | 🟩 98 % | 🟩 100 % ▸ | In survival, a middle click on a newer block doesn't take it in hand |
-| 1.21 to 1.21.1 | 767 | ✅ | ✅ 1.21.1 | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 96 % | 🟩 98 % | 🟩 100 % ▸ | A charge with a spear ends one to two seconds after the button is let go if the player stands still (1.9 to 1.21.1); without the pack, the game doesn't show anybody charging a spear (1.9 to 1.21.1); a horse's copper or netherite armor looks like leather armor in the color of it (1.14 to 1.21.1); copper armor with a trim of a data pack's looks like leather armor dyed like copper with it, and the player's own boots like iron ones (1.19.4 to 1.21.1) |
-| 1.20.5 to 1.20.6 | 766 | ✅ | ✅ 1.20.6 | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 96 % | 🟩 98 % | 🟩 100 % ▸ | An enchanting table gives no hint of an enchantment the game lacks |
-| 1.20.3 to 1.20.4 | 765 | ✅ | ✅ 1.20.4 | 🟩 99 % | 🟩 100 % | 🟩 95 % | 🟩 99 % | 🟩 96 % | 🟩 97 % | 🟩 100 % ▸ | In adventure mode a tool that may break a block only in one state, or with something in it, cracks it in every other too, and it comes back; a restart that sends everyone on to another address (`restart-transfer-address`) tells them to join again instead; an item from a saved hotbar with an enchantment above level 255 has it at 255 (1.12 to 1.20.4); a mob or player whose size a plugin changed looks as large as any other, and is hit where the changed one is; a player's own weight, strength of a jump, height of a step and reach stay as they are, whatever a plugin sets them to; a player a plugin has dig faster or slower sees Haste or Mining Fatigue in their inventory, and at more than twice the speed their own arm stands still; a few newer items stack higher or lower than they should; without the pack, an armor trim newer than the game, such as Bolt, isn't on the armor (1.19.4 to 1.20.4); a nautilus opens its window only with the sneak key held, and the inventory key in its saddle opens the player's own (1.12 to 1.20.4); a nautilus doesn't dash, its hearts don't show, and its rider sits a third of a block too low |
-| 1.20.2 | 764 | ✅ | ✅ 1.20.2 | 🟩 99 % | 🟩 100 % | 🟩 94 % | 🟩 99 % | 🟩 96 % | 🟩 97 % | 🟩 100 % ▸ | Without the pack a crafter opens as a crafting table; on Calcite 1.0 weathered and oxidized copper bulbs, trial spawners and vaults that change give no light until the player comes back (1.17 to 1.20.2) |
-| 1.20 to 1.20.1 | 763 | ✅ | ✅ 1.20.1 | 🟩 99 % | 🟩 100 % | 🟩 94 % | 🟩 99 % | 🟩 96 % | 🟩 97 % | 🟩 100 % ▸ | |
-| 1.19.4 | 762 | ✅ | ✅ 1.19.4 | 🟩 99 % | 🟩 100 % | 🟩 94 % | 🟩 99 % | 🟩 96 % | 🟩 97 % | 🟩 100 % ▸ | A sign shows nothing on its back, whatever is written there |
-| 1.19.3 | 761 | ✅ | ✅ 1.19.3 | 🟩 99 % | 🟩 100 % | 🟩 90 % | 🟩 99 % | 🟩 95 % | 🟩 97 % | 🟩 100 % ▸ | Copper armor looks like leather armor dyed like copper when worn; the player's own copper boots look like iron boots (1.17 to 1.19.3); with the pack, some newer blocks look like a similar older one from 32 blocks away, and from nearer where there are very many of them (1.9 to 1.19.3); the line below a mannequin's name doesn't show; with the pack, a newer mob that looks like the real one has no shadow on the ground, and a happy ghast still looks like an older mob (1.9 to 1.19.3); without the pack a shelf looks like an open trapdoor of its wood; what is on a shelf hovers before it and turns, as something dropped does; without the pack the smithing table opens as a hopper; a brush at work goes up and down like a tool and raises no dust, and others only hear it; with the pack, a decorated pot shows plain sides, whatever sherds it is made of (1.9 to 1.19.3) |
-| 1.19.1 to 1.19.2 | 760 | ✅ | ✅ 1.19.2 | 🟩 97 % | 🟩 100 % | 🟨 88 % | 🟩 99 % | 🟩 93 % | 🟩 97 % | 🟩 100 % ▸ | On a server in online mode nobody sees their chat until the owner sets `enforce-secure-profile=false`; a worn piglin head looks like a skeleton skull |
-| 1.19 | 759 | ✅ | ✅ 1.19 | 🟩 97 % | 🟩 100 % | 🟨 88 % | 🟩 99 % | 🟩 93 % | 🟩 97 % | 🟩 100 % ▸ | |
-| 1.18.2 | 758 | ✅ | ✅ 1.18.2 | 🟩 97 % | 🟩 100 % | 🟨 84 % | 🟩 98 % | 🟩 93 % | 🟩 97 % | 🟩 100 % ▸ | The inventory key in a boat with a chest opens the player's own inventory, not the chest, which a click with the sneak key held opens (1.12 to 1.18.2); the chest in a boat is three fifths as wide as the real one; the game doesn't show a goat horn being blown; a loom offers the curly border and the bricks without their banner pattern too, and a click on one of them does nothing (1.14 to 1.18.2) |
-| 1.18 to 1.18.1 | 757 | ✅ | ✅ 1.18.1 | 🟩 97 % | 🟩 100 % | 🟨 84 % | 🟩 98 % | 🟩 93 % | 🟩 97 % | 🟩 100 % ▸ | |
-| 1.17.1 | 756 | ✅ | ✅ 1.17.1 | 🟩 97 % | 🟩 100 % | 🟨 84 % | 🟩 97 % | 🟩 93 % | 🟩 97 % | 🟩 100 % ▸ | |
-| 1.17 | 755 | ✅ | ✅ 1.17 | 🟩 97 % | 🟩 100 % | 🟨 84 % | 🟩 97 % | 🟩 93 % | 🟩 97 % | 🟩 100 % ▸ | |
-| 1.16.4 to 1.16.5 | 754 | ✅ | ✅ 1.16.5 | 🟩 96 % | 🟩 100 % | 🟨 82 % | 🟩 97 % | 🟨 89 % | 🟩 94 % | 🟩 100 % ▸ | Players see 256 of the world's 384 blocks of height; one quick click is enough to break a candle, which takes the button for a moment on 26.4.1; with the pack the sky has no clouds, and without it they hang right above the sea; a spyglass zooms without showing its rim; without the pack a cauldron full of lava is a burning furnace, and who stands on it burns as in the lava; without the pack powder snow is white glass that can be stood on, and who stands on it freezes all the same (1.9 to 1.16.5); without the pack cave vines can't be climbed (1.16 to 1.16.5); a spyglass doesn't zoom for who has turned off "FOV Effects" in the game's options (1.16.2 to 1.16.5); with the pack, the player sinks into powder snow in leather boots too (1.9 to 1.16.5); with the pack, resin clumps and sculk veins turn into vines from 16 blocks away (1.14 to 1.16.5); on Calcite 1.0 a candle or a lightning rod that is put down lights the room like a torch (1.14 to 1.16.5); on Calcite 1.0 glow berries that grow or are put down give no light until the player comes back (1.14 to 1.16.5) |
-| 1.16.3 | 753 | ✅ | ✅ 1.16.3 | 🟩 96 % | 🟩 100 % | 🟨 82 % | 🟩 97 % | 🟨 89 % | 🟩 94 % | 🟩 100 % ▸ | |
-| 1.16.2 | 751 | ✅ | ✅ 1.16.2 | 🟩 96 % | 🟩 100 % | 🟨 82 % | 🟩 97 % | 🟨 89 % | 🟩 94 % | 🟩 100 % ▸ | |
-| 1.16.1 | 736 | ✅ | ✅ 1.16.1 | 🟩 95 % | 🟩 100 % | 🟨 82 % | 🟩 97 % | 🟨 88 % | 🟩 94 % | 🟩 100 % ▸ | A newer biome, or one of the server's data packs, has the music, the background noise and the colors of one the game knows |
-| 1.16 | 735 | ✅ | ✅ 1.16 | 🟩 95 % | 🟩 100 % | 🟨 82 % | 🟩 97 % | 🟨 88 % | 🟩 94 % | 🟩 100 % ▸ | |
-| 1.15.2 | 578 | ✅ | ✅ 1.15.2 | 🟩 95 % | 🟩 100 % | 🟨 82 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 100 % ▸ | Cave vines can't be climbed; netherite armor looks like dark leather armor when worn |
-| 1.15.1 | 575 | ✅ | ✅ 1.15.1 | 🟩 95 % | 🟩 100 % | 🟨 82 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 100 % ▸ | |
-| 1.15 | 573 | ✅ | ✅ 1.15 | 🟩 95 % | 🟩 100 % | 🟨 82 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 100 % ▸ | |
-| 1.14.4 | 498 | ✅ | ✅ 1.14.4 | 🟩 95 % | 🟩 100 % | 🟨 82 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 100 % ▸ | |
-| 1.14.3 | 490 | ✅ | ✅ 1.14.3 | 🟩 95 % | 🟩 100 % | 🟨 82 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 100 % ▸ | |
-| 1.14.2 | 485 | ✅ | ✅ 1.14.2 | 🟩 95 % | 🟩 100 % | 🟨 82 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 100 % ▸ | |
-| 1.14.1 | 480 | ✅ | ✅ 1.14.1 | 🟩 95 % | 🟩 100 % | 🟨 82 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 100 % ▸ | |
-| 1.14 | 477 | ✅ | ✅ 1.14 | 🟩 95 % | 🟩 100 % | 🟨 82 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 100 % ▸ | |
-| 1.13.2 | 404 | ✅ | ✅ 1.13.2 | 🟩 95 % | 🟩 99 % | 🟨 81 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟨 87 % ▸ | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor; a lectern opens as its book, and without the pack looms, stonecutters, grindstones and cartography tables open as other windows; with the pack, newer flowers and other small blocks look like similar older ones from 16 blocks away (1.9 to 1.13.2); with the pack, some newer whole blocks, such as planks and sulfur, are dark at the foot on a thin floor with little light under it, as the game's own double slabs are (1.9 to 1.13.2); with the pack, scaffolding has a ladder in it (1.9 to 1.13.2); a lectern doesn't show the book that lies on it (1.13 to 1.13.2); with the pack, a stack shows a wrong count for a moment when more is put on it (1.9 to 1.13.2); with the pack, a newer full block or food looks like an older one while the player holds it (1.9 to 1.13.2); scaffolding is a ladder: the player climbs it by walking against it, and slides down from its top unless they sneak; weeping and twisting vines can only be climbed against a wall; with Refract 0.3.0 glow berries, campfires and glow lichen that are put down give no light until the player comes back; a lightning rod that is put down lights the room like a torch, and so does a candle without the pack |
-| 1.13.1 | 401 | ✅ | ✅ 1.13.1 | 🟩 95 % | 🟩 99 % | 🟨 81 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟨 87 % ▸ | |
-| 1.13 | 393 | ✅ | ✅ 1.13 | 🟩 95 % | 🟩 99 % | 🟨 81 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟨 87 % ▸ | |
-| 1.12.2 | 340 | ✅ | ✅ 1.12.2 | 🟩 94 % | 🟩 98 % | 🟨 80 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 87 % ▸ | With the pack, somebody's charged spear goes down when a hit wears it (1.9 to 1.12.2); with the pack, kelp, seagrass and sea pickles have no outline when the player looks at them, but a click picks them (1.9 to 1.12.2); chests that stand side by side are shown as chests and trapped chests in turn, and the player can't put one down beside a double one that looks the same; in adventure mode a tool that may break one kind of planks, stone or wool cracks the others too, and they come back; the game doesn't show a trident being aimed; copper and netherite armor say "Dyed" below their name; a fish is the picture of its item: it swims without wriggling, and is as bright at night as by day; a fish doesn't show the name of a name tag (1.9 to 1.12.2) |
-| 1.12.1 | 338 | ✅ | ✅ 1.12.1 | 🟩 94 % | 🟩 98 % | 🟨 80 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 87 % ▸ | |
-| 1.12 | 335 | ✅ | ✅ 1.12 | 🟩 94 % | 🟩 98 % | 🟨 80 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 87 % ▸ | |
-| 1.11.1 to 1.11.2 | 316 | ✅ | ✅ 1.11.2 | 🟩 94 % | 🟩 98 % | 🟨 80 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 87 % ▸ | There is no recipe book |
-| 1.11 | 315 | ✅ | ✅ 1.11 | 🟩 94 % | 🟩 98 % | 🟨 80 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 87 % ▸ | |
-| 1.10 to 1.10.2 | 210 | ✅ | ✅ 1.10.2 | 🟩 94 % | 🟩 98 % | 🟨 79 % | 🟩 95 % | 🟨 75 % | 🟩 90 % | 🟨 79 % ▸ | A shulker box opens as a chest |
-| 1.9.3 to 1.9.4 | 110 | ✅ | ✅ 1.9.4 | 🟩 94 % | 🟩 98 % | 🟨 79 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 79 % ▸ | |
-| 1.9.2 | 109 | ✅ | ✅ 1.9.2 | 🟩 94 % | 🟩 98 % | 🟨 79 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 79 % ▸ | |
-| 1.9.1 | 108 | ✅ | ✅ 1.9.1 | 🟩 94 % | 🟩 98 % | 🟨 79 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 79 % ▸ | |
-| 1.9 | 107 | ✅ | ✅ 1.9 | 🟩 94 % | 🟩 98 % | 🟨 79 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 79 % ▸ | |
-| 1.8 to 1.8.9 | 47 | ✅ | ✅ 1.8.9 | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟥 22 % | 🟧 70 % | 🟨 89 % | 🟧 50 % ▸ | The pack is off until the player turns it on; with the pack, some newer blocks look as they really do, most of those only up to some nine blocks away, and the others look like a similar 1.8 block; with the pack, a solid block put right beside, on or under some newer whole blocks comes only once the server has answered; with the pack, who wears one of 100 older blocks on the head sees a flat picture beside themselves from outside; there is no off hand; how far a weapon has loaded after a blow is a thin line under the crosshair in four steps, not a small sword, and there is none while a title of the server's shows; the player's own netherite armor looks like diamond armor; powder snow is white glass that can be stood on, and who stands on it freezes all the same; elytra open by pressing jump twice in the air, turns come a little late, and a wall hurts more on a slow line |
+| 26.3 | 777 | ✅ | ✅ 26.3 | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | 🟩 100 % | 🟩 100 % ▸ | With the pack, some newer blocks look like a similar older one where there are nearer ones by the hundreds (1.19.4 to 26.3); in adventure mode a tool that may break a newer block cracks the older one that stands in for it too, and it comes back; in the biomes of the server's data packs, particles and sounds newer than the game are the closest old ones, and crumbs of a newer block or item are missing (1.16.2 to 26.3) |
+| 26.2 | 776 | ✅ | ✅ 26.2 | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | 🟩 99 % | 🟩 100 % ▸ | With a block such as a torch in the other hand, that arm moves too when a newer small block is put down from the main hand, a moment before the right one (1.9 to 26.2); with the pack, a boat of a newer wood doesn't rock when it is hit (1.9 to 26.2) |
+| 26.1 to 26.1.2 | 775 | ✅ | ✅ 26.1.2 | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | 🟩 99 % | 🟩 100 % ▸ | The jet of a geyser is made of clouds and drops, and it doesn't throw up a boat (up to 26.1) |
+| 1.21.11 | 774 | ✅ | ✅ 1.21.11 | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | 🟩 99 % | 🟩 100 % ▸ | |
+| 1.21.9 to 1.21.10 | 773 | ✅ | ✅ 1.21.10 | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | 🟩 99 % | 🟩 100 % ▸ | With the pack, a spear in somebody's hand points where their body faces, not where they look (1.9 to 1.21.10); without the pack, the player doesn't see their own spear being charged (1.21.2 to 1.21.10); with the pack, the player's own arm hangs lower than it should while they charge with a spear, seen from outside (1.9 to 1.21.10); the bar in the saddle of a nautilus doesn't show the two seconds until it can dash again (1.9 to 1.21.10) |
+| 1.21.7 to 1.21.8 | 772 | ✅ | ✅ 1.21.8 | 🟩 99 % | 🟩 100 % | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 99 % | 🟩 100 % ▸ | Without the pack a shelf flaps for a moment when clicked (1.20.3 to 1.21.8); with the pack, a copper golem statue in water shows no cracks while it is dug (1.21.6 to 1.21.8) |
+| 1.21.6 | 771 | ✅ | ✅ 1.21.6 | 🟩 99 % | 🟩 100 % | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 99 % | 🟩 100 % ▸ | |
+| 1.21.5 | 770 | ✅ | ✅ 1.21.5 | 🟩 99 % | 🟩 100 % | 🟩 99 % | 🟩 99 % | 🟩 97 % | 🟩 99 % | 🟩 100 % ▸ | With the pack, a newer block that is smaller than any older one shows no cracks while it is dug (1.9 to 1.21.5); a dialog the server opens is a book with words to click, and what has to be typed is written in an anvil, or in the chat if it may be long |
+| 1.21.4 | 769 | ✅ | ✅ 1.21.4 | 🟩 99 % | 🟩 100 % | 🟩 99 % | 🟩 99 % | 🟩 97 % | 🟩 99 % | 🟩 100 % ▸ | |
+| 1.21.2 to 1.21.3 | 768 | ✅ | ✅ 1.21.3 | 🟩 99 % | 🟩 100 % | 🟩 99 % | 🟩 99 % | 🟩 96 % | 🟩 99 % | 🟩 100 % ▸ | In survival, a middle click on a newer block doesn't take it in hand |
+| 1.21 to 1.21.1 | 767 | ✅ | ✅ 1.21.1 | 🟩 99 % | 🟩 100 % | 🟩 99 % | 🟩 99 % | 🟩 96 % | 🟩 99 % | 🟩 100 % ▸ | Without the pack, the game doesn't show anybody charging a spear (1.9 to 1.21.1); a horse's copper or netherite armor looks like leather armor in the color of it (1.14 to 1.21.1); copper armor with a trim of a data pack's looks like leather armor dyed like copper with it, and the player's own boots like iron ones (1.19.4 to 1.21.1) |
+| 1.20.5 to 1.20.6 | 766 | ✅ | ✅ 1.20.6 | 🟩 99 % | 🟩 100 % | 🟩 99 % | 🟩 99 % | 🟩 96 % | 🟩 99 % | 🟩 100 % ▸ | An enchanting table gives no hint of an enchantment the game lacks |
+| 1.20.3 to 1.20.4 | 765 | ✅ | ✅ 1.20.4 | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 99 % | 🟩 96 % | 🟩 98 % | 🟩 100 % ▸ | With the pack, an armadillo walks and looks around like the real one, but rolls up without a movement (1.9 to 1.20.4); in adventure mode a tool that may break a block only in one state, or with something in it, cracks it in every other too, and it comes back; a restart that sends everyone on to another address (`restart-transfer-address`) tells them to join again instead; an item from a saved hotbar with an enchantment above level 255 has it at 255 (1.12 to 1.20.4); a player whose size a plugin changed, or a mob it made larger, looks as large as any other, and is hit where the changed one is; a mob a plugin made small looks like a young one, and as large as ever if its kind has no young or it is nearer to that size; with the pack, a mob in its newer look stays as large as ever when a plugin makes it small (1.9 to 1.20.4); a player's own size, height of a step and reach stay as they are, whatever a plugin sets them to; a player whose weight a plugin changed sees Levitation in their inventory while they are in the air, and on the ground too if they are heavier (1.9 to 1.20.4); a player whose weight a plugin changed begins each jump as ever, and at 100 ms jumps up to three tenths lower than they should; a player whose weight a plugin changed climbs a ladder as fast as anybody; a player whose weight a plugin changed swims and glides as anybody does; a player a plugin has dig faster or slower sees Haste or Mining Fatigue in their inventory, and at more than twice the speed their own arm stands still; a player a plugin gives stronger or weaker legs sees Jump Boost in their inventory; a player a plugin gives stronger legs doesn't hear the thud of a fall that only just hurts; a player a plugin gives stronger legs jumps higher from honey than they should (1.15 to 1.20.4); a few newer items stack higher or lower than they should; without the pack, an armor trim newer than the game, such as Bolt, isn't on the armor (1.19.4 to 1.20.4); what a furnace makes of an item the game lacks, such as charcoal of pale oak, is red in the recipe book though the player has it, but a click on it works (1.17 to 1.20.4) |
+| 1.20.2 | 764 | ✅ | ✅ 1.20.2 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 96 % | 🟩 98 % | 🟩 100 % ▸ | Without the pack a crafter opens as a crafting table; a shelf flaps for a moment when clicked; on Calcite 1.0 weathered and oxidized copper bulbs, trial spawners and vaults that change give no light until the player comes back (1.17 to 1.20.2) |
+| 1.20 to 1.20.1 | 763 | ✅ | ✅ 1.20.1 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 96 % | 🟩 98 % | 🟩 100 % ▸ | |
+| 1.19.4 | 762 | ✅ | ✅ 1.19.4 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 96 % | 🟩 98 % | 🟩 100 % ▸ | A sign flat on a wall shows nothing on its back, which is seen through a fence or glass |
+| 1.19.3 | 761 | ✅ | ✅ 1.19.3 | 🟩 99 % | 🟩 100 % | 🟩 94 % | 🟩 99 % | 🟩 95 % | 🟩 98 % | 🟩 100 % ▸ | Copper armor looks like leather armor dyed like copper when worn; the player's own copper boots look like iron boots (1.17 to 1.19.3); with the pack, some newer blocks look like a similar older one from 32 blocks away, and from nearer where there are very many of them (1.9 to 1.19.3); the line below a mannequin's name doesn't show; with the pack, a newer mob that looks like the real one has no shadow on the ground, and a happy ghast still looks like an older mob (1.9 to 1.19.3); without the pack a shelf looks like an open trapdoor of its wood; a trident, a spyglass or a dragon head on a shelf hovers before it and turns, as something dropped does, and with the pack so does a spear; tools and shields on a shelf are larger than they should be, blocks a little smaller and beds half as large, and at the lower edge of the screen things on a shelf are gone a little early (1.9 to 1.19.3); without the pack the smithing table opens as a hopper; a brush at work goes up and down like a tool and raises no dust, and others only hear it; with the pack, a decorated pot shows plain sides, whatever sherds it is made of (1.9 to 1.19.3); with the pack, the lid of a copper chest stays shut while somebody looks into it (1.9 to 1.19.3) |
+| 1.19.1 to 1.19.2 | 760 | ✅ | ✅ 1.19.2 | 🟩 99 % | 🟩 100 % | 🟩 94 % | 🟩 99 % | 🟩 93 % | 🟩 98 % | 🟩 100 % ▸ | On a server in online mode nobody sees their chat until the owner sets `enforce-secure-profile=false`; a worn piglin head looks like a skeleton skull; with the pack, a jungle sign is one of oak while the player writes on it, and more than 32 blocks away (1.14 to 1.19.2); with the pack, a hanging sign with underlined, slanted or Chinese words, or that the player writes on, is a sign that stands or lies on the wall (1.14 to 1.19.2); with the pack, who sits on a bamboo raft sits a third of a block too low, with their legs in it (1.9 to 1.19.2) |
+| 1.19 | 759 | ✅ | ✅ 1.19 | 🟩 99 % | 🟩 100 % | 🟩 94 % | 🟩 99 % | 🟩 93 % | 🟩 98 % | 🟩 100 % ▸ | An allay that got an amethyst shard while it dances seems to hold it (1.19) |
+| 1.18.2 | 758 | ✅ | ✅ 1.18.2 | 🟩 99 % | 🟩 100 % | 🟩 94 % | 🟩 98 % | 🟩 93 % | 🟩 98 % | 🟩 100 % ▸ | With the pack, a copper golem statue and a few other newer blocks have no water around them when they stand in water (1.13 to 1.18.2); the inventory key in a boat with a chest opens the player's own inventory, not the chest, which a click with the sneak key held opens (1.12 to 1.18.2); without the pack, the chest in a boat is three fifths as wide as the real one; the game doesn't show a goat horn being blown; a loom offers the curly border and the bricks without their banner pattern too, and a click on one of them does nothing (1.14 to 1.18.2) |
+| 1.18 to 1.18.1 | 757 | ✅ | ✅ 1.18.1 | 🟩 99 % | 🟩 100 % | 🟩 94 % | 🟩 98 % | 🟩 93 % | 🟩 98 % | 🟩 100 % ▸ | |
+| 1.17.1 | 756 | ✅ | ✅ 1.17.1 | 🟩 99 % | 🟩 100 % | 🟩 94 % | 🟩 97 % | 🟩 93 % | 🟩 98 % | 🟩 100 % ▸ | |
+| 1.17 | 755 | ✅ | ✅ 1.17 | 🟩 99 % | 🟩 100 % | 🟩 94 % | 🟩 97 % | 🟩 93 % | 🟩 98 % | 🟩 100 % ▸ | |
+| 1.16.4 to 1.16.5 | 754 | ✅ | ✅ 1.16.5 | 🟩 98 % | 🟩 100 % | 🟩 92 % | 🟩 97 % | 🟨 89 % | 🟩 95 % | 🟩 100 % ▸ | Players see 256 of the world's 384 blocks of height; one quick click is enough to break a candle, which takes the button for a moment on 26.4.1; with the pack the sky has no clouds, and without it they hang right above the sea; a spyglass zooms without showing its rim; without the pack a cauldron full of lava is a burning furnace, and who stands on it burns as in the lava; without the pack powder snow is white glass that can be stood on, and who stands on it freezes all the same (1.9 to 1.16.5); without the pack cave vines can't be climbed (1.16 to 1.16.5); a spyglass doesn't zoom for who has turned off "FOV Effects" in the game's options (1.16.2 to 1.16.5); with the pack, the player sinks into powder snow in leather boots too (1.9 to 1.16.5); on Calcite 1.0 a candle or a lightning rod that is put down lights the room like a torch (1.14 to 1.16.5); on Calcite 1.0 glow berries that grow or are put down give no light until the player comes back (1.14 to 1.16.5) |
+| 1.16.3 | 753 | ✅ | ✅ 1.16.3 | 🟩 98 % | 🟩 100 % | 🟩 92 % | 🟩 97 % | 🟨 89 % | 🟩 95 % | 🟩 100 % ▸ | |
+| 1.16.2 | 751 | ✅ | ✅ 1.16.2 | 🟩 98 % | 🟩 100 % | 🟩 92 % | 🟩 97 % | 🟨 89 % | 🟩 95 % | 🟩 100 % ▸ | |
+| 1.16.1 | 736 | ✅ | ✅ 1.16.1 | 🟩 97 % | 🟩 100 % | 🟩 92 % | 🟩 97 % | 🟨 88 % | 🟩 95 % | 🟩 100 % ▸ | A sign that is opened again to write on starts empty, and loses its words when the player closes it like that (1.16 to 1.16.1); a newer biome, or one of the server's data packs, has the music, the background noise and the colors of one the game knows |
+| 1.16 | 735 | ✅ | ✅ 1.16 | 🟩 97 % | 🟩 100 % | 🟩 92 % | 🟩 97 % | 🟨 88 % | 🟩 95 % | 🟩 100 % ▸ | |
+| 1.15.2 | 578 | ✅ | ✅ 1.15.2 | 🟩 97 % | 🟩 100 % | 🟩 92 % | 🟩 96 % | 🟨 84 % | 🟩 95 % | 🟩 100 % ▸ | With the pack, who has turned on "Force Unicode Font" can't read hanging signs (1.14 to 1.15.2); most of what is on a shelf right above a solid block hovers before it and turns, and so does what is on one that was just put down, until the player comes back (1.9 to 1.15.2); a chain is iron bars, so one that lies is a grille as high as a block (1.9 to 1.15.2); cave vines can't be climbed; netherite armor looks like dark leather armor when worn |
+| 1.15.1 | 575 | ✅ | ✅ 1.15.1 | 🟩 97 % | 🟩 100 % | 🟩 92 % | 🟩 96 % | 🟨 84 % | 🟩 95 % | 🟩 100 % ▸ | |
+| 1.15 | 573 | ✅ | ✅ 1.15 | 🟩 97 % | 🟩 100 % | 🟩 92 % | 🟩 96 % | 🟨 84 % | 🟩 95 % | 🟩 100 % ▸ | |
+| 1.14.4 | 498 | ✅ | ✅ 1.14.4 | 🟩 97 % | 🟩 100 % | 🟩 92 % | 🟩 96 % | 🟨 84 % | 🟩 95 % | 🟩 100 % ▸ | Where two biomes meet, the colors of grass, leaves and water change in steps of four blocks and not in a frayed line |
+| 1.14.3 | 490 | ✅ | ✅ 1.14.3 | 🟩 97 % | 🟩 100 % | 🟩 92 % | 🟩 96 % | 🟨 84 % | 🟩 95 % | 🟩 100 % ▸ | |
+| 1.14.2 | 485 | ✅ | ✅ 1.14.2 | 🟩 97 % | 🟩 100 % | 🟩 92 % | 🟩 96 % | 🟨 84 % | 🟩 95 % | 🟩 100 % ▸ | |
+| 1.14.1 | 480 | ✅ | ✅ 1.14.1 | 🟩 97 % | 🟩 100 % | 🟩 92 % | 🟩 96 % | 🟨 84 % | 🟩 95 % | 🟩 100 % ▸ | |
+| 1.14 | 477 | ✅ | ✅ 1.14 | 🟩 97 % | 🟩 100 % | 🟩 92 % | 🟩 96 % | 🟨 84 % | 🟩 95 % | 🟩 100 % ▸ | |
+| 1.13.2 | 404 | ✅ | ✅ 1.13.2 | 🟩 95 % | 🟩 99 % | 🟩 92 % | 🟩 96 % | 🟨 81 % | 🟨 82 % | 🟨 87 % ▸ | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor; a lectern opens as its book, and without the pack looms, stonecutters, grindstones and cartography tables open as other windows; with the pack, the recipe book has newer blocks such as planks under the tools (1.13 to 1.13.2); a blast furnace and a smoker have the furnace's recipe book, so it also shows what they can't make (1.13 to 1.13.2); with the pack, some newer whole blocks, such as planks and sulfur, are dark at the foot on a thin floor with little light under it, as the game's own double slabs are (1.9 to 1.13.2); with the pack, scaffolding has a ladder in it (1.9 to 1.13.2); a lectern doesn't show the book that lies on it (1.13 to 1.13.2); with the pack, a stack shows a wrong count for a moment when more is put on it (1.9 to 1.13.2); with the pack, a newer full block or food looks like an older one while the player holds it (1.9 to 1.13.2); scaffolding is a ladder: the player climbs it by walking against it, and slides down from its top unless they sneak; weeping and twisting vines can only be climbed against a wall; soul torches and soul lanterns give as much light as ordinary ones |
+| 1.13.1 | 401 | ✅ | ✅ 1.13.1 | 🟩 95 % | 🟩 99 % | 🟩 92 % | 🟩 96 % | 🟨 81 % | 🟨 82 % | 🟨 87 % ▸ | |
+| 1.13 | 393 | ✅ | ✅ 1.13 | 🟩 95 % | 🟩 99 % | 🟩 92 % | 🟩 96 % | 🟨 81 % | 🟨 81 % | 🟨 87 % ▸ | |
+| 1.12.2 | 340 | ✅ | ✅ 1.12.2 | 🟩 94 % | 🟩 98 % | 🟩 91 % | 🟩 95 % | 🟨 77 % | 🟨 79 % | 🟨 87 % ▸ | With the pack, kelp, seagrass and sea pickles have no outline when the player looks at them, but a click picks them (1.9 to 1.12.2); chests that stand side by side are shown as chests and trapped chests in turn; in adventure mode a tool that may break one kind of planks, stone or wool cracks the others too, and they come back; the game doesn't show a trident being aimed; copper and netherite armor say "Dyed" below their name; a fish is the picture of its item: it swims without wriggling, and is as bright at night as by day; a fish doesn't show the name of a name tag (1.9 to 1.12.2); a block that game wouldn't put down by its own rules, such as a chest beside a double one that looks the same, comes only once the server has answered (1.9 to 1.12.2) |
+| 1.12.1 | 338 | ✅ | ✅ 1.12.1 | 🟩 94 % | 🟩 98 % | 🟩 91 % | 🟩 95 % | 🟨 77 % | 🟨 79 % | 🟨 87 % ▸ | |
+| 1.12 | 335 | ✅ | ✅ 1.12 | 🟩 94 % | 🟩 98 % | 🟩 91 % | 🟩 95 % | 🟨 77 % | 🟨 79 % | 🟨 87 % ▸ | |
+| 1.11.1 to 1.11.2 | 316 | ✅ | ✅ 1.11.2 | 🟩 94 % | 🟩 98 % | 🟩 91 % | 🟩 95 % | 🟨 77 % | 🟨 79 % | 🟨 87 % ▸ | There is no recipe book |
+| 1.11 | 315 | ✅ | ✅ 1.11 | 🟩 94 % | 🟩 98 % | 🟩 91 % | 🟩 95 % | 🟨 77 % | 🟨 79 % | 🟨 87 % ▸ | |
+| 1.10 to 1.10.2 | 210 | ✅ | ✅ 1.10.2 | 🟩 94 % | 🟩 98 % | 🟩 90 % | 🟩 95 % | 🟨 76 % | 🟨 77 % | 🟨 79 % ▸ | A shulker box opens as a chest |
+| 1.9.3 to 1.9.4 | 110 | ✅ | ✅ 1.9.4 | 🟩 94 % | 🟩 98 % | 🟩 90 % | 🟩 95 % | 🟨 75 % | 🟨 77 % | 🟨 79 % ▸ | |
+| 1.9.2 | 109 | ✅ | ✅ 1.9.2 | 🟩 94 % | 🟩 98 % | 🟩 90 % | 🟩 95 % | 🟨 75 % | 🟨 77 % | 🟨 79 % ▸ | |
+| 1.9.1 | 108 | ✅ | ✅ 1.9.1 | 🟩 94 % | 🟩 98 % | 🟩 90 % | 🟩 95 % | 🟨 75 % | 🟨 77 % | 🟨 79 % ▸ | |
+| 1.9 | 107 | ✅ | ✅ 1.9 | 🟩 94 % | 🟩 98 % | 🟩 90 % | 🟩 95 % | 🟨 75 % | 🟨 77 % | 🟨 79 % ▸ | |
+| 1.8 to 1.8.9 | 47 | ✅ | ✅ 1.8.9 | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟥 22 % | 🟧 70 % | 🟨 89 % | 🟧 50 % ▸ | What is on a shelf hovers before it and turns, as something dropped does; the pack is off until the player turns it on; with the pack, some newer blocks look as they really do, most of those only up to some nine blocks away, and the others look like a similar 1.8 block; a block that game has no place for by its own rules can't be put down, such as a chest beside a double one that looks the same, a gate over nothing or a sapling on moss; with the pack, a solid block put right under some newer whole blocks, or beside a log that lies, comes only once the server has answered; a campfire, glow berries or glow lichen beside the player go dark about once a minute, for five seconds at most; with the pack, every lantern near the player is an iron one with a chain and the flame of a torch on top, and farther off a torch; with the pack, a campfire's flames stand still and it has no smoke; with the pack, who wears one of 100 older blocks on the head sees a flat picture beside themselves from outside; there is no off hand; how far a weapon has loaded after a blow is a thin line under the crosshair in four steps, not a small sword, and there is none while a title of the server's shows; the player's own netherite armor looks like diamond armor; powder snow is white glass that can be stood on, and who stands on it freezes all the same; a nautilus doesn't dash, its hearts don't show, and its rider sits a third of a block too low; a wind charge is a snowball, and can't be hit away; elytra open by pressing jump twice in the air, turns come a little late, and a wall hurts more on a slow line |
 | 1.8 to 1.8.9 with the pack turned on | 47 | ✅ | ✅ 1.8.9 | 🟥 43 % | 🟥 32 % | 🟥 43 % | 🟩 95 % | 🟧 70 % | 🟨 89 % | 🟧 50 % ▸ | |
 
 Versions in one row speak to a server in the same way, by the same protocol number. The last column says each thing once, in the row of the newest version it is true for.
 It is true for all older versions below as well, unless it names the versions.
+
+**"Use: blocks" can't be 100 % before 26.4.** A game works out what a player aims at by the block it is shown, and on 26.3 no block has the outline of an icicle. The further down, the more blocks are like that
+([which](BLOCKS.md#no-block-has-its-form)). At most it could be 99 % from 1.21.9 to 26.3, 98 % from 1.21.5 to 1.21.8, 97 % from 1.19.3 to 1.21.4, 95 % from 1.19 to 1.19.2, 94 % from 1.17 to 1.18.2, 90 % from 1.16 to 1.16.5, 87 % from 1.14 to 1.15.2, 84 % from 1.13 to 1.13.2, 82 % from 1.11 to 1.12.2, 81 % from 1.9 to 1.10.2, 76 % from 1.8 to 1.8.9.
 
 ## What the columns say
 
@@ -85,7 +89,8 @@ It is true for all older versions below as well, unless it names the versions.
 - **Mobs**: of the 163 kinds of mobs, boats, arrows and everything else that moves, those that are themselves, or that [the pack shows](ENTITIES.md#with-the-pack) as they are. [Every one](ENTITIES.md).
 - **Sounds**: of the 2,049 sounds, those a player hears with the same recordings, from their game or from the pack, which has them from a player's second visit on. A game plays the steps and the digging of its own player by itself, and there the block it shows decides. [Every sound](SOUNDS.md).
 - **Use: blocks**: of the 1,311 blocks, those a player bumps into, aims at and breaks just as the server does, to the pixel. [What the others do](BLOCKS.md).
-- **Use: items**: of the 1,685 items, those that place, stack, wear out and are used like the real one. [What the others do](ITEMS.md#stand-ins-that-arent-like-the-real-thing).
+- **Use: items**: of the 1,685 items, those that place, stack, wear out and are used like the real one. With the pack on 1.9 to 1.13.2 a newer item is held as a tool with a picture,
+  which stacks to one in that game and moves the hand late, so fewer count there, though the server does the thing all the same. [ITEMS](ITEMS.md#by-version) has the numbers without the pack beside these, and [what the others do](ITEMS.md#stand-ins-that-arent-like-the-real-thing).
 - **Use: windows**: of the 24 kinds of window, such as a chest or an anvil, those that open as themselves. The others open as another one and work. ▸ means that bots also played
   [every check of windows](WINDOWS.md#what-has-been-tried) on a release of that row.
 
@@ -96,55 +101,69 @@ has seen every one of them there. What was played is in the two columns behind t
 
 | What | Versions | How sure |
 |---|---|---|
-| With Refract 0.3.0 newer items and blocks are older ones where another plugin has a resource pack | 1.8 to 26.3 | read in code |
 | With the pack, some newer blocks look like a similar older one where there are nearer ones by the hundreds | 1.19.4 to 26.3 | measured |
-| With the pack, ice crystals and a few newer plants, such as a poplar sapling in a pot, are darker than in 26.4 | 1.19.4 to 26.3 | measured |
 | In adventure mode a tool that may break a newer block cracks the older one that stands in for it too, and it comes back | 1.8 to 26.3 | read in code |
 | In the biomes of the server's data packs, particles and sounds newer than the game are the closest old ones, and crumbs of a newer block or item are missing | 1.16.2 to 26.3 | measured |
-| With a block such as a torch in the other hand, that arm moves when a newer small block is put down from the main hand, and on a fast line the right arm stays still | 1.9 to 26.2 | read in code |
+| With a block such as a torch in the other hand, that arm moves too when a newer small block is put down from the main hand, a moment before the right one | 1.9 to 26.2 | measured |
+| With the pack, a boat of a newer wood doesn't rock when it is hit | 1.9 to 26.2 | measured |
 | The jet of a geyser is made of clouds and drops, and it doesn't throw up a boat | 1.8 to 26.1 | read in code |
 | With the pack, a spear in somebody's hand points where their body faces, not where they look | 1.9 to 1.21.10 | measured |
 | Without the pack, the player doesn't see their own spear being charged | 1.21.2 to 1.21.10 | read in code |
 | With the pack, the player's own arm hangs lower than it should while they charge with a spear, seen from outside | 1.9 to 1.21.10 | measured |
-| The bar in the saddle of a nautilus doesn't show the two seconds until it can dash again | 1.20.5 to 1.21.10 | its own game |
-| With the pack, a newer mob walks and looks around like the real one, but a golem opens a chest and an armadillo rolls up without a movement | 1.9 to 1.21.8 | read in code |
-| A shelf flaps for a moment when clicked | 1.8 to 1.21.8 | read in code |
-| With the pack, a newer block that is smaller than any older one shows no cracks while it is dug | 1.9 to 1.21.8 | read in code |
-| With the pack, the lid of a copper chest stays shut while somebody looks into it | 1.9 to 1.21.8 | read in code |
+| The bar in the saddle of a nautilus doesn't show the two seconds until it can dash again | 1.9 to 1.21.10 | its own game |
+| Without the pack a shelf flaps for a moment when clicked | 1.20.3 to 1.21.8 | measured |
+| With the pack, a copper golem statue in water shows no cracks while it is dug | 1.21.6 to 1.21.8 | measured |
+| With the pack, a newer block that is smaller than any older one shows no cracks while it is dug | 1.9 to 1.21.5 | measured |
 | A dialog the server opens is a book with words to click, and what has to be typed is written in an anvil, or in the chat if it may be long | 1.8 to 1.21.5 | measured |
 | In survival, a middle click on a newer block doesn't take it in hand | 1.8 to 1.21.3 | read in code |
-| A charge with a spear ends one to two seconds after the button is let go if the player stands still | 1.9 to 1.21.1 | measured |
 | Without the pack, the game doesn't show anybody charging a spear | 1.9 to 1.21.1 | read in code |
 | A horse's copper or netherite armor looks like leather armor in the color of it | 1.14 to 1.21.1 | measured |
 | Copper armor with a trim of a data pack's looks like leather armor dyed like copper with it, and the player's own boots like iron ones | 1.19.4 to 1.21.1 | read in code |
 | An enchanting table gives no hint of an enchantment the game lacks | 1.8 to 1.20.6 | read in code |
+| With the pack, an armadillo walks and looks around like the real one, but rolls up without a movement | 1.9 to 1.20.4 | read in code |
 | In adventure mode a tool that may break a block only in one state, or with something in it, cracks it in every other too, and it comes back | 1.8 to 1.20.4 | read in code |
 | A restart that sends everyone on to another address (`restart-transfer-address`) tells them to join again instead | 1.8 to 1.20.4 | measured |
 | An item from a saved hotbar with an enchantment above level 255 has it at 255 | 1.12 to 1.20.4 | measured |
-| A mob or player whose size a plugin changed looks as large as any other, and is hit where the changed one is | 1.8 to 1.20.4 | measured |
-| A player's own weight, strength of a jump, height of a step and reach stay as they are, whatever a plugin sets them to | 1.8 to 1.20.4 | measured |
+| A player whose size a plugin changed, or a mob it made larger, looks as large as any other, and is hit where the changed one is | 1.8 to 1.20.4 | measured |
+| A mob a plugin made small looks like a young one, and as large as ever if its kind has no young or it is nearer to that size | 1.8 to 1.20.4 | measured |
+| With the pack, a mob in its newer look stays as large as ever when a plugin makes it small | 1.9 to 1.20.4 | measured |
+| A player's own size, height of a step and reach stay as they are, whatever a plugin sets them to | 1.8 to 1.20.4 | measured |
+| A player whose weight a plugin changed sees Levitation in their inventory while they are in the air, and on the ground too if they are heavier | 1.9 to 1.20.4 | measured |
+| A player whose weight a plugin changed begins each jump as ever, and at 100 ms jumps up to three tenths lower than they should | 1.8 to 1.20.4 | measured |
+| A player whose weight a plugin changed climbs a ladder as fast as anybody | 1.8 to 1.20.4 | measured |
+| A player whose weight a plugin changed swims and glides as anybody does | 1.8 to 1.20.4 | read in code |
 | A player a plugin has dig faster or slower sees Haste or Mining Fatigue in their inventory, and at more than twice the speed their own arm stands still | 1.8 to 1.20.4 | measured |
+| A player a plugin gives stronger or weaker legs sees Jump Boost in their inventory | 1.8 to 1.20.4 | measured |
+| A player a plugin gives stronger legs doesn't hear the thud of a fall that only just hurts | 1.8 to 1.20.4 | read in code |
+| A player a plugin gives stronger legs jumps higher from honey than they should | 1.15 to 1.20.4 | measured |
 | A few newer items stack higher or lower than they should | 1.8 to 1.20.4 | measured |
 | Without the pack, an armor trim newer than the game, such as Bolt, isn't on the armor | 1.19.4 to 1.20.4 | read in code |
-| A nautilus opens its window only with the sneak key held, and the inventory key in its saddle opens the player's own | 1.12 to 1.20.4 | measured |
-| A nautilus doesn't dash, its hearts don't show, and its rider sits a third of a block too low | 1.8 to 1.20.4 | read in code |
+| What a furnace makes of an item the game lacks, such as charcoal of pale oak, is red in the recipe book though the player has it, but a click on it works | 1.17 to 1.20.4 | measured |
 | Without the pack a crafter opens as a crafting table | 1.8 to 1.20.2 | measured |
+| A shelf flaps for a moment when clicked | 1.8 to 1.20.2 | measured |
 | On Calcite 1.0 weathered and oxidized copper bulbs, trial spawners and vaults that change give no light until the player comes back | 1.17 to 1.20.2 | read in code |
-| A sign shows nothing on its back, whatever is written there | 1.8 to 1.19.4 | its own game |
+| A sign flat on a wall shows nothing on its back, which is seen through a fence or glass | 1.8 to 1.19.4 | its own game |
 | Copper armor looks like leather armor dyed like copper when worn | 1.8 to 1.19.3 | measured |
 | The player's own copper boots look like iron boots | 1.17 to 1.19.3 | measured |
 | With the pack, some newer blocks look like a similar older one from 32 blocks away, and from nearer where there are very many of them | 1.9 to 1.19.3 | measured |
 | The line below a mannequin's name doesn't show | 1.8 to 1.19.3 | its own game |
 | With the pack, a newer mob that looks like the real one has no shadow on the ground, and a happy ghast still looks like an older mob | 1.9 to 1.19.3 | its own game |
 | Without the pack a shelf looks like an open trapdoor of its wood | 1.8 to 1.19.3 | measured |
-| What is on a shelf hovers before it and turns, as something dropped does | 1.8 to 1.19.3 | measured |
+| A trident, a spyglass or a dragon head on a shelf hovers before it and turns, as something dropped does, and with the pack so does a spear | 1.8 to 1.19.3 | measured |
+| Tools and shields on a shelf are larger than they should be, blocks a little smaller and beds half as large, and at the lower edge of the screen things on a shelf are gone a little early | 1.9 to 1.19.3 | measured |
 | Without the pack the smithing table opens as a hopper | 1.8 to 1.19.3 | measured |
 | A brush at work goes up and down like a tool and raises no dust, and others only hear it | 1.8 to 1.19.3 | measured |
 | With the pack, a decorated pot shows plain sides, whatever sherds it is made of | 1.9 to 1.19.3 | read in code |
+| With the pack, the lid of a copper chest stays shut while somebody looks into it | 1.9 to 1.19.3 | read in code |
 | On a server in online mode nobody sees their chat until the owner sets `enforce-secure-profile=false` | 1.8 to 1.19.2 | measured |
 | A worn piglin head looks like a skeleton skull | 1.8 to 1.19.2 | measured |
-| The inventory key in a boat with a chest opens the player's own inventory, not the chest, which a click with the sneak key held opens | 1.12 to 1.18.2 | read in code |
-| The chest in a boat is three fifths as wide as the real one | 1.8 to 1.18.2 | measured |
+| With the pack, a jungle sign is one of oak while the player writes on it, and more than 32 blocks away | 1.14 to 1.19.2 | measured |
+| With the pack, a hanging sign with underlined, slanted or Chinese words, or that the player writes on, is a sign that stands or lies on the wall | 1.14 to 1.19.2 | measured |
+| With the pack, who sits on a bamboo raft sits a third of a block too low, with their legs in it | 1.9 to 1.19.2 | measured |
+| An allay that got an amethyst shard while it dances seems to hold it | 1.19 | its own game |
+| With the pack, a copper golem statue and a few other newer blocks have no water around them when they stand in water | 1.13 to 1.18.2 | measured |
+| The inventory key in a boat with a chest opens the player's own inventory, not the chest, which a click with the sneak key held opens | 1.12 to 1.18.2 | measured |
+| Without the pack, the chest in a boat is three fifths as wide as the real one | 1.8 to 1.18.2 | measured |
 | The game doesn't show a goat horn being blown | 1.8 to 1.18.2 | read in code |
 | A loom offers the curly border and the bricks without their banner pattern too, and a click on one of them does nothing | 1.14 to 1.18.2 | measured |
 | Players see 256 of the world's 384 blocks of height | 1.8 to 1.16.5 | measured |
@@ -156,15 +175,20 @@ has seen every one of them there. What was played is in the two columns behind t
 | Without the pack cave vines can't be climbed | 1.16 to 1.16.5 | read in code |
 | A spyglass doesn't zoom for who has turned off "FOV Effects" in the game's options | 1.16.2 to 1.16.5 | read in code |
 | With the pack, the player sinks into powder snow in leather boots too | 1.9 to 1.16.5 | measured |
-| With the pack, resin clumps and sculk veins turn into vines from 16 blocks away | 1.14 to 1.16.5 | read in code |
 | On Calcite 1.0 a candle or a lightning rod that is put down lights the room like a torch | 1.14 to 1.16.5 | measured |
 | On Calcite 1.0 glow berries that grow or are put down give no light until the player comes back | 1.14 to 1.16.5 | measured |
+| A sign that is opened again to write on starts empty, and loses its words when the player closes it like that | 1.16 to 1.16.1 | its own game |
 | A newer biome, or one of the server's data packs, has the music, the background noise and the colors of one the game knows | 1.8 to 1.16.1 | read in code |
+| With the pack, who has turned on "Force Unicode Font" can't read hanging signs | 1.14 to 1.15.2 | read in code |
+| Most of what is on a shelf right above a solid block hovers before it and turns, and so does what is on one that was just put down, until the player comes back | 1.9 to 1.15.2 | measured |
+| A chain is iron bars, so one that lies is a grille as high as a block | 1.9 to 1.15.2 | its own game |
 | Cave vines can't be climbed | 1.8 to 1.15.2 | measured |
 | Netherite armor looks like dark leather armor when worn | 1.8 to 1.15.2 | measured |
+| Where two biomes meet, the colors of grass, leaves and water change in steps of four blocks and not in a frayed line | 1.8 to 1.14.4 | read in code |
 | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor | 1.8 to 1.13.2 | measured |
 | A lectern opens as its book, and without the pack looms, stonecutters, grindstones and cartography tables open as other windows | 1.8 to 1.13.2 | measured |
-| With the pack, newer flowers and other small blocks look like similar older ones from 16 blocks away | 1.9 to 1.13.2 | measured |
+| With the pack, the recipe book has newer blocks such as planks under the tools | 1.13 to 1.13.2 | its own game |
+| A blast furnace and a smoker have the furnace's recipe book, so it also shows what they can't make | 1.13 to 1.13.2 | read in code |
 | With the pack, some newer whole blocks, such as planks and sulfur, are dark at the foot on a thin floor with little light under it, as the game's own double slabs are | 1.9 to 1.13.2 | measured |
 | With the pack, scaffolding has a ladder in it | 1.9 to 1.13.2 | measured |
 | A lectern doesn't show the book that lies on it | 1.13 to 1.13.2 | read in code |
@@ -172,26 +196,32 @@ has seen every one of them there. What was played is in the two columns behind t
 | With the pack, a newer full block or food looks like an older one while the player holds it | 1.9 to 1.13.2 | measured |
 | Scaffolding is a ladder: the player climbs it by walking against it, and slides down from its top unless they sneak | 1.8 to 1.13.2 | measured |
 | Weeping and twisting vines can only be climbed against a wall | 1.8 to 1.13.2 | measured |
-| With Refract 0.3.0 glow berries, campfires and glow lichen that are put down give no light until the player comes back | 1.8 to 1.13.2 | measured |
-| A lightning rod that is put down lights the room like a torch, and so does a candle without the pack | 1.8 to 1.13.2 | measured |
-| With the pack, somebody's charged spear goes down when a hit wears it | 1.9 to 1.12.2 | read in code |
+| Soul torches and soul lanterns give as much light as ordinary ones | 1.8 to 1.13.2 | read in code |
 | With the pack, kelp, seagrass and sea pickles have no outline when the player looks at them, but a click picks them | 1.9 to 1.12.2 | its own game |
-| Chests that stand side by side are shown as chests and trapped chests in turn, and the player can't put one down beside a double one that looks the same | 1.8 to 1.12.2 | measured |
+| Chests that stand side by side are shown as chests and trapped chests in turn | 1.8 to 1.12.2 | measured |
 | In adventure mode a tool that may break one kind of planks, stone or wool cracks the others too, and they come back | 1.8 to 1.12.2 | read in code |
 | The game doesn't show a trident being aimed | 1.8 to 1.12.2 | read in code |
 | Copper and netherite armor say "Dyed" below their name | 1.8 to 1.12.2 | read in code |
 | A fish is the picture of its item: it swims without wriggling, and is as bright at night as by day | 1.8 to 1.12.2 | measured |
 | A fish doesn't show the name of a name tag | 1.9 to 1.12.2 | measured |
+| A block that game wouldn't put down by its own rules, such as a chest beside a double one that looks the same, comes only once the server has answered | 1.9 to 1.12.2 | measured |
 | There is no recipe book | 1.8 to 1.11.2 | its own game |
 | A shulker box opens as a chest | 1.8 to 1.10.2 | measured |
+| What is on a shelf hovers before it and turns, as something dropped does | 1.8 to 1.8.9 | measured |
 | The pack is off until the player turns it on | 1.8 to 1.8.9 | measured |
 | With the pack, some newer blocks look as they really do, most of those only up to some nine blocks away, and the others look like a similar 1.8 block | 1.8 to 1.8.9 | measured |
-| With the pack, a solid block put right beside, on or under some newer whole blocks comes only once the server has answered | 1.8 to 1.8.9 | measured |
+| A block that game has no place for by its own rules can't be put down, such as a chest beside a double one that looks the same, a gate over nothing or a sapling on moss | 1.8 to 1.8.9 | measured |
+| With the pack, a solid block put right under some newer whole blocks, or beside a log that lies, comes only once the server has answered | 1.8 to 1.8.9 | measured |
+| A campfire, glow berries or glow lichen beside the player go dark about once a minute, for five seconds at most | 1.8 to 1.8.9 | measured |
+| With the pack, every lantern near the player is an iron one with a chain and the flame of a torch on top, and farther off a torch | 1.8 to 1.8.9 | measured |
+| With the pack, a campfire's flames stand still and it has no smoke | 1.8 to 1.8.9 | measured |
 | With the pack, who wears one of 100 older blocks on the head sees a flat picture beside themselves from outside | 1.8 to 1.8.9 | measured |
 | There is no off hand | 1.8 to 1.8.9 | its own game |
 | How far a weapon has loaded after a blow is a thin line under the crosshair in four steps, not a small sword, and there is none while a title of the server's shows | 1.8 to 1.8.9 | measured |
 | The player's own netherite armor looks like diamond armor | 1.8 to 1.8.9 | measured |
 | Powder snow is white glass that can be stood on, and who stands on it freezes all the same | 1.8 to 1.8.9 | measured |
+| A nautilus doesn't dash, its hearts don't show, and its rider sits a third of a block too low | 1.8 to 1.8.9 | read in code |
+| A wind charge is a snowball, and can't be hit away | 1.8 to 1.8.9 | measured |
 | Elytra open by pressing jump twice in the air, turns come a little late, and a wall hurts more on a slow line | 1.8 to 1.8.9 | measured |
 
 - **Measured**: seen in Mojang's own game or with a bot, or counted in what is sent

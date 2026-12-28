@@ -5,25 +5,44 @@ import fs from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { allowed, fill, librariesOf, offlineUuid, startLine } from '../lib/real-client/mojang.js'
+import { allowed, fill, librariesOf, link, offlineUuid, put, startLine } from '../lib/real-client/mojang.js'
 import { chatPoint, rowsOf } from '../lib/real-client/chat.js'
 import { LOADED, serverList } from '../lib/real-client/client.js'
 import { SPOT, off, place, targets } from '../lib/real-client/clicks.js'
 import { toolsReady } from '../lib/real-client/display.js'
-import { meeting, shared } from '../lib/real-client/several.js'
+import { meeting, partOf, sceneForAll, shared } from '../lib/real-client/several.js'
 import { PICTURE, galleryOf, pictures, spot } from '../lib/real-client/gallery.js'
 import { startFilm } from '../lib/real-client/film.js'
 import { lineOf, startGate } from '../lib/real-client/gate.js'
 import { asksWhatIsHeard, byMark, hears, judgeOf, playedIn } from '../lib/real-client/heard.js'
 import { errors, inScene, newTroubles, rawKeys, shape, troubles, withoutUnread, inWords, withoutLateItems, withoutSoundEngine } from '../lib/real-client/logs.js'
 import { outcome, table } from '../lib/real-client/table.js'
-import { expected, itemsOf, kindOf, ownPack } from '../lib/real-client/packs.js'
+import { ANSWERS, expected, itemsOf, kindOf, ownPack, putPlayersIn, readsTrace } from '../lib/real-client/packs.js'
 import { aim, fromMiddle, makePlayer, slotPoint } from '../lib/real-client/player.js'
 import { byLabel, shotsOf } from '../lib/real-client/side-by-side.js'
 import { sceneFrom } from '../lib/real-client/scenarios.js'
 import { stopwatch, timesInWords } from '../lib/real-client/times.js'
 import { pixels, readPng } from '../lib/real-client/picture.js'
 import { statesOf } from '../../../tools/textures/data.js'
+
+test('two versions put the same Java in one folder at once', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-java-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const file = path.join(dir, 'bin', 'java')
+  for (let i = 0; i < 2; i++) put(file, 'java', 0o755)
+  assert.equal(fs.readFileSync(file, 'utf8'), 'java')
+  assert.deepEqual(fs.readdirSync(path.dirname(file)), ['java'])
+  const license = path.join(dir, 'legal', 'java.net.http', 'LICENSE')
+  try { link('../java.base/LICENSE', license) } catch (e) {
+    // Windows lets only some users make links, and no game is started there.
+    if (e.code === 'EPERM') return t.skip('no links here')
+    throw e
+  }
+  // Its target isn't there yet, so to `existsSync` neither is the link.
+  assert.equal(fs.existsSync(license), false)
+  link('../java.base/LICENSE', license)
+  assert.equal(fs.readlinkSync(license).replaceAll('\\', '/'), '../java.base/LICENSE')
+})
 
 test('library rules are read as the launcher reads them', () => {
   assert.equal(allowed(undefined), true)
@@ -151,6 +170,13 @@ test('what the sound engine says by itself at a change of world is let through, 
     assert.equal(errors(troubles([said])).length, 1)
   }
 
+  // 1.21.6 says it as it goes to a server too, however long ago it left the last one. Another version, three seconds later or before it goes, is an error.
+  const goes = (s) => `[13:59:${s}] [Render thread/INFO]: Connecting to 127.0.0.1, 25570`
+  assert.deepEqual(withoutSoundEngine([goes(47), line], [], '1.21.6'), { kept: [goes(47)], heard: { [words]: 1 } })
+  for (const [s, version] of [[46, '1.21.6'], [50, '1.21.6'], [48, '1.21.8'], [48, '1.21.4']]) {
+    assert.deepEqual(withoutSoundEngine([goes(s), line], [], version), { kept: [goes(s), line], heard: {} })
+  }
+
   // 1.13 gives its sound engine a thread without a name, a new one each time the sound starts.
   const start = (n) => `[13:07:3${n % 10}] [Thread-${n}/INFO]: OpenAL initialized.`
   const pair = (n) => [`[13:07:59] [Thread-${n}/ERROR]: Error in class 'Source'`, `[13:07:59] [Thread-${n}/ERROR]: Channel null in method 'stop'`]
@@ -241,6 +267,10 @@ test("who comes before Refract's pack is made gets it beneath the server's own w
   assert.deepEqual(expected('1.20.4', 'own', { comes: 'first' }), expected('1.20.4', 'own'))
 })
 
+test('only who comes when the packs are ready can be played with without the trace', () => {
+  assert.deepEqual(ANSWERS.filter(answer => !readsTrace(kindOf(answer))), ['yes', 'no', 'broken'])
+})
+
 test('the newer sounds come in the one pack a game holds, or beside it with the same question', () => {
   const sounds = true
   for (const version of ['1.9.4', '1.16.5', '1.20.2']) assert.deepEqual(expected(version, 'sounds', { sounds }), { early: 0, late: 1, unasked: 0, fetched: 1 }, version)
@@ -260,6 +290,18 @@ test("the server's own pack is written as each game reads it", () => {
   assert.ok(newer.includes('"layer0":"minecraft:item/diamond"') && newer.includes('textures/block/own.png') && newer.includes('{"variants":{"":{"model":"minecraft:block/own"}}}'))
   const sounding = ownPack('1.16.5', { sounds: new Map([['block.new.step', { file: 'block/new/step1', bytes: Buffer.from('OggS') }]]) }).toString('latin1')
   assert.ok(sounding.includes('assets/own/sounds.json{"block.new.step":{"sounds":["own:block/new/step1"]}}') && sounding.includes('assets/own/sounds/block/new/step1.oggOggS'))
+})
+
+test('a pack of the player\'s own is in the game\'s folder, under the names of the pictures there', () => {
+  const game = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-own-'))
+  try {
+    for (const [version, option, stone] of [['1.12.2', '["mine.zip"]', 'textures/blocks/stone.png'], ['1.13.2', '["file/mine.zip"]', 'textures/block/stone.png']]) {
+      assert.deepEqual(putPlayersIn({ version, game }), { resourcePacks: option })
+      assert.ok(fs.readFileSync(path.join(game, 'resourcepacks', 'mine.zip')).includes(stone))
+    }
+  } finally {
+    fs.rmSync(game, { recursive: true, force: true })
+  }
 })
 
 test('the server list is written as the game reads it', () => {
@@ -315,6 +357,23 @@ test('the gate holds the client until it opens, then passes bytes both ways', as
   const answer = new Promise(resolve => second.once('data', d => resolve(String(d))))
   second.write('again')
   assert.equal(await answer, '>again')
+})
+
+test('a game that reads slowly gets a pack to its last byte, though the server has hung up', async (t) => {
+  const pack = Buffer.alloc(8 << 20, 7)
+  const server = net.createServer(socket => socket.once('data', () => socket.end(pack)))
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  const gate = await startGate({ port: 0, to: server.address().port, latencyMs: 20 })
+  t.after(() => { server.close(); return gate.stop() })
+  const game = net.connect({ host: '127.0.0.1', port: gate.port })
+  let got = 0
+  game.on('data', (bytes) => { got += bytes.length })
+  game.write('go')
+  game.pause()
+  await new Promise(resolve => setTimeout(resolve, 400))
+  game.resume()
+  await new Promise(resolve => game.once('close', resolve))
+  assert.equal(got, pack.length)
 })
 
 test('a slow line takes as long as its bytes do, and loses none', async (t) => {
@@ -473,6 +532,37 @@ test('several players wait for each other, and not for one who has left', async 
   }
   await Promise.all([player('a', 3), player('b', 1), player('c', 3)])
   assert.deepEqual(seen.map(s => s.slice(1)), ['1', '1', '1', '2', '2', '3', '3'])
+})
+
+test('players who play a scene together have the same steps, and the console does each thing once', async () => {
+  const scene = {
+    commands: ['time set noon', 'clear {player}'],
+    steps: [{ stand: [0.5, 0, 0.5], look: [0.5, 1, 9] }, { command: 'say hello' }, { command: 'give {player} stone' }, { film: 'it goes', commands: ['say now', 500] }]
+  }
+  assert.deepEqual(partOf(scene, 0), scene)
+  assert.deepEqual(partOf(scene, 2), {
+    commands: ['list', 'clear {player}'],
+    steps: [scene.steps[0], { wait: 100 }, scene.steps[2], { film: 'it goes', commands: [500] }]
+  })
+  assert.throws(() => partOf({ ...scene, gallery: 'all' }, 0), /this one has gallery/)
+
+  // They stand beside each other and go on only when all are through with a step.
+  const stood = {}
+  const done = []
+  const names = ['a', 'b', 'c']
+  const meet = meeting(3)
+  const player = (name) => ({
+    name,
+    client: { lines: [] },
+    server: { command () {} },
+    sleep: async () => {},
+    film: async () => [],
+    stand: async (from) => { stood[name] = from },
+    check: async (label, act) => { await act({}); done.push(label.split(':')[0]) }
+  })
+  await Promise.all(names.map(name => sceneForAll({ steps: scene.steps })({ names, meet })(player(name)).finally(meet.leave)))
+  assert.deepEqual(stood, { a: [1.25, 0, 0.5], b: [0.5, 0, 0.5], c: [-0.25, 0, 0.5] })
+  assert.deepEqual(done, [1, 2, 3, 4].flatMap(n => Array(3).fill(`step ${n}`)))
 })
 
 test('players on one server ask its console one after the other', async () => {

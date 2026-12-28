@@ -15,6 +15,12 @@
     {"shot": "an ice ball beside a snowball"},
     {"film": "an ice ball breaks", "part": [480, 270], "commands": ["summon ice_ball 0.5 -58.6 5.5 {Motion:[0.0d,0.0d,0.6d]}", 700]},
     {"wait": 1000},
-    {"film": "a snowball breaks", "part": [480, 270], "commands": ["summon snowball 0.5 -58.6 5.5 {Motion:[0.0d,0.0d,0.6d]}", 700]}
+    {"film": "a snowball breaks", "part": [480, 270], "commands": ["summon snowball 0.5 -58.6 5.5 {Motion:[0.0d,0.0d,0.6d]}", 700]},
+    {"command": "kill @e[type=!player]"},
+    {"stand": [0.5, 0, 0.5], "look": [0.5, 0.2, 3.5]},
+    {"wait": 1000},
+    {"film": "ice balls fall", "part": [640, 270], "commands": ["summon ice_ball 0 -59.3 3.5", "summon ice_ball 0.5 -59.3 3.5", "summon ice_ball 1 -59.3 3.5", 1200]},
+    {"wait": 1000},
+    {"film": "snowballs fall", "part": [640, 270], "commands": ["summon snowball 0 -59.3 3.5", "summon snowball 0.5 -59.3 3.5", "summon snowball 1 -59.3 3.5", 1200]}
   ]
 }

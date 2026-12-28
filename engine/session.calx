@@ -42,6 +42,8 @@ pub enum Effect {
     /// The same toward the client, but a few steps at a time (`Ctx.to_client_later`). It `replaces`
     /// the last one of that name still waiting.
     ToClientLater { name: str, start: usize, end: usize, replaces: bool }
+    /// A packet of the server's that this step is to handle once more (`Ctx.again`), under its name on the server's side.
+    Again { name: str, start: usize, end: usize }
     /// The same toward the client, for a packet that is like all others of its `kind` (`Ctx.to_client_alike`). Its body has its places
     /// in front (`alike.put`).
     ToClientAlike { name: str, start: usize, end: usize, kind: i32 }
@@ -97,6 +99,8 @@ pub enum Effect {
     Haunts(bool)
     /// The host has come back for the last time it was asked to (`Ctx.woke`).
     Woke
+    /// Have it come back in the next ticks (`Ctx.come_back`).
+    ComeBack
     /// Have the host send the client its chunks and items once more (`Ctx.resend`).
     Resend
     /// Have it send the client one chunk once more (`Ctx.resend_chunk`).

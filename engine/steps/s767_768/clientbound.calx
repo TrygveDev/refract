@@ -6,12 +6,14 @@ module steps.s767_768.clientbound
 import nbt.tag.{Form, copy, write}
 import std.nbt.{Tag}
 import session.{Seen}
-import step.{Ctx, Handler, Quick, Through}
+import step.{Ctx, Handler, Quick, Through, WAKE}
 import steps.s767_768.bundles.{newer}
 import steps.s767_768.cutting.{MENU, recipe_name}
 import steps.s767_768.lectern.{LECTERN, readable}
-import steps.s767_768.recipes.{declare, sets_as_recipes}
+import steps.s767_768.makeable.{COUNTS_TO}
+import steps.s767_768.recipes.{count_again, declare, recount, sets_as_recipes}
 import steps.s767_768.sizes
+import steps.s767_768.slots.{own_slot}
 import steps.s767_768.store.{ARROW, CREAKING, CREAKING_TRANSIENT, DOLPHIN, FALLING_BLOCK, GLOW_SQUID, MINECART_BLOCK, Mob, SALMON, SPECTRAL_ARROW, SQUID, Store, TRIDENT, boat_type, minecart}
 import types.changed.{pass_records}
 import types.chunk.{map_kinds, sections}
@@ -154,6 +156,7 @@ pub struct UpdateTime {}
 
 impl Handler<Store> for UpdateTime {
     fn run(ctx: mut Ctx<Store>) ! Error {
+        count_again(mut ctx)
         ctx.w.i64(try ctx.r.i64())
         let time = try ctx.r.i64()
         let ticks = try ctx.r.bool()
@@ -635,7 +638,16 @@ pub struct Told {}
 
 impl Handler<Store> for Told {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        if (try ctx.r.string(MAX_STRING)) == CHANNEL { ctx.store.lectern.gone(try ctx.r.i64()) } else { ctx.pass() }
+        let channel = try ctx.r.string(MAX_STRING)
+        if channel == CHANNEL {
+            ctx.store.lectern.gone(try ctx.r.i64())
+        } else if channel == WAKE {
+            count_again(mut ctx)
+            // Step s765_766 may have something due too, and takes it.
+            if ctx.words.client <= COUNTS_TO { ctx.pass() }
+        } else {
+            ctx.pass()
+        }
     }
 }
 
@@ -785,6 +797,7 @@ pub struct ContainerClose {}
 impl Handler<Store> for ContainerClose {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.store.bundles.close()
+        ctx.store.makeable.close()
         try container(mut ctx.r, mut ctx.w)
     }
 }
@@ -813,6 +826,7 @@ impl Handler<Store> for OpenScreen {
         let menu = try ctx.r.varint()
         let lectern = ctx.store.choices.wanted and menu == LECTERN
         ctx.store.cutter.open(window, menu == MENU)
+        ctx.store.makeable.open(menu)
         ctx.store.smithing = if menu == SMITHING { window } else { -1 }
         if let chest = ctx.store.choices.open(window, menu, ctx.pictures) {
             var out = Writer.new()
@@ -873,6 +887,18 @@ pub fn next_item(r: mut Reader) -> i32 ! Error {
     let item = if (try r.varint()) > 0 { try r.varint() } else { -1 }
     r.seek(start)
     return item
+}
+
+// Notes the stack that comes next as what is in a slot, for the recipe book. Reads nothing.
+fn counted(ctx: mut Ctx<Store>, window: i32, slot: i32) ! Error {
+    if not ctx.store.makeable.counts(window, slot) { return }
+    let start = ctx.r.mark()
+    if let one = try ctx.store.down.split(mut ctx.r) {
+        try ctx.store.makeable.put(window, slot, one.count, one.item, one.added, false)
+    } else {
+        try ctx.store.makeable.put(window, slot, 0, -1, [], false)
+    }
+    ctx.r.seek(start)
 }
 
 // The stack that comes next, for the client.
@@ -1001,10 +1027,12 @@ impl Handler<Store> for ContainerContent {
                 }
             }
             ctx.store.bundles.open(window, n)
+            ctx.store.makeable.fill(window, n)
             for slot in 0usize..n {
                 let item = try next_item(mut ctx.r)
                 ctx.store.bundles.put(window, i32.wrap(slot), newer(item))
                 note(mut ctx)
+                try counted(mut ctx, window, i32.wrap(slot))
                 try ctx.store.down.slot(mut ctx.r, mut out)
             }
         }
@@ -1013,6 +1041,7 @@ impl Handler<Store> for ContainerContent {
         note(mut ctx)
         try ctx.store.down.slot(mut ctx.r, mut out)
         ctx.window_to_client(out)
+        recount(mut ctx)
     }
 }
 
@@ -1066,8 +1095,10 @@ impl Handler<Store> for ContainerSetSlot {
         let item = try next_item(mut ctx.r)
         ctx.store.bundles.put(window, i32(slot), newer(item))
         note(mut ctx)
+        try counted(mut ctx, window, i32(slot))
         try ctx.store.down.slot(mut ctx.r, mut out)
         ctx.to_client("set_slot", out)
+        recount(mut ctx)
     }
 }
 
@@ -1114,8 +1145,10 @@ impl Handler<Store> for SetPlayerInventory {
         let item = try next_item(mut ctx.r)
         ctx.store.bundles.stow(slot, newer(item))
         note(mut ctx)
+        try counted(mut ctx, 0, own_slot(slot))
         try ctx.store.down.slot(mut ctx.r, mut out)
         ctx.to_client("set_slot", out)
+        recount(mut ctx)
     }
 }
 

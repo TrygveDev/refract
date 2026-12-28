@@ -47,7 +47,8 @@ if neither its width nor its height is more than 35 % off, so that aiming and hi
 
 A player who has said yes to [the resource pack](../plugin/README.md#newer-textures) sees some mobs their game lacks as they really look, in place of the stand-in. That one is still there, though nobody sees it, so
 its size below goes on deciding what a click or a blow hits. [MOB_LOOKS](dev/MOB_LOOKS.md) says how it works. An ice ball
-needs none of that: it goes as a snowball, and that has the look of the item it carries.
+needs none of that: it goes as a snowball, or as an egg from 1.20.5 to 1.21.3, and those have the look of the item they carry.
+Neither does a mannequin: it goes as a player with the same skin, gear and pose, and from 1.19.4 on its name and the line below it stand over it as they should.
 
 | Entity | Shown as itself on |
 |---|---|
@@ -86,8 +87,10 @@ needs none of that: it goes as a snowball, and that has the look of the item it 
 | Llama | 1.9 to 1.10.2 |
 | Mangrove Boat | 1.9 to 1.18.2 |
 | Mangrove Boat with Chest | 1.9 to 1.18.2 |
+| Mannequin | 1.19.4 to 1.21.8 |
 | Nautilus | 1.9 to 1.21.10 |
 | Oak Boat with Chest | 1.9 to 1.18.2 |
+| Ominous Item Spawner | 1.19.4 to 1.20.4 |
 | Pale Oak Boat | 1.9 to 1.21.1 |
 | Pale Oak Boat with Chest | 1.9 to 1.21.1 |
 | Panda | 1.9 to 1.13.2 |
@@ -205,7 +208,7 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Happy Ghast | 4 × 4 | 1.21.6 | Ghast (1.8 to 1.21.5) | yes |
 | Hoglin | 1.4 × 1.4 | 1.16 | Cow, **0.9 × 1.3** (1.8 to 1.8.9); Cow, **0.9 × 1.4** (1.9 to 1.9.4); Polar Bear (1.10 to 1.15.2) | yes |
 | Husk | 0.6 × 1.95 | 1.10 | Zombie (1.8 to 1.9.4) | yes |
-| Ice Ball | 0.25 × 0.25 | 26.4 | Snowball (1.8 to 26.3) |  |
+| Ice Ball | 0.25 × 0.25 | 26.4 | Snowball (1.8 to 1.20.4, 1.21.4 to 26.3); Thrown Egg (1.20.5 to 1.21.3) |  |
 | Illusioner | 0.6 × 1.95 | 1.12 | Witch (1.8 to 1.10.2); Evoker (1.11 to 1.11.2) | yes |
 | Interaction | 0 × 0 | 1.19.4 | nothing to see, but invisible entities to click all over its area (1.8 to 1.19.3) |  |
 | Item Display | 0 × 0 | 1.19.4 | a dropped item on an invisible Armor Stand, or worn by it (1.8 to 1.19.3) |  |
@@ -220,7 +223,7 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Marker | 0 × 0 | 1.17 | Armor Stand, **0.5 × 1.98** (1.8 to 1.16.5) |  |
 | Nautilus | 0.88 × 0.95 | 1.21.11 | Squid (1.8 to 1.21.10) | yes |
 | Oak Boat with Chest | 1.38 × 0.56 | 1.19 | Oak Boat with a smaller chest (1.8 to 1.18.2) | yes |
-| Ominous Item Spawner | 0.25 × 0.25 | 1.20.5 | a dropped item on an invisible Armor Stand (1.8 to 1.19.3); an Item Display of its item, as large as a dropped one (1.19.4 to 1.20.4) |  |
+| Ominous Item Spawner | 0.25 × 0.25 | 1.20.5 | a dropped item on an invisible Armor Stand (1.8 to 1.19.3); an Item Display of its item, which grows, turns and draws in sparks as the real one does (1.19.4 to 1.20.4) |  |
 | Pale Oak Boat | 1.38 × 0.56 | 1.21.2 | Oak Boat (1.8 to 1.21.1) | yes |
 | Pale Oak Boat with Chest | 1.38 × 0.56 | 1.21.2 | Oak Boat with a smaller chest (1.8 to 1.18.2); Oak Boat with Chest (1.19 to 1.21.1) | yes |
 | Panda | 1.3 × 1.25 | 1.14 | Cow, **0.9 × 1.3** (1.8 to 1.8.9); Cow, **0.9 × 1.4** (1.9 to 1.9.4); Polar Bear (1.10 to 1.13.2) | yes |
@@ -362,7 +365,7 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Mannequin | line below its name (1.8 to 1.19.3) |
 | Nautilus | baby (1.8 to 1.21.1); sitting and tame, armour, saddle (1.8 to 1.21.10) |
 | Oak Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
-| Ominous Item Spawner | growing (1.8 to 1.19.3); growing and turning (1.19.4 to 1.20.4) |
+| Ominous Item Spawner | growing (1.8 to 1.19.3) |
 | Pale Oak Boat | shaking over bubbles (1.8 to 1.12.2) |
 | Pale Oak Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
 | Panda | shaking its head, sneezing, eating, rolling, sitting and sneezing, personality, what it holds (1.8 to 1.13.2) |

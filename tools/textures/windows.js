@@ -2,8 +2,9 @@
 // whole window, cut from the newest client's own picture of it and laid so that each of its slots is where the chest has one. What changes while the
 // window is open, such as a slot of a crafter that is off, is an item too. The engine puts them there (engine/types/pictures.calx) and has the same numbers.
 import { itemId } from './data.js'
-import { copy, sheet, text } from './files.js'
+import { SINCE, copy, filled, sheet, text } from './files.js'
 import { DEFINED, NAMED } from './items.js'
+import { alphaOf } from './states.js'
 import { wornModel } from './worn.js'
 
 /** The first number of a picture. Below are those of items, coats and mobs. */
@@ -219,6 +220,15 @@ export function drawn ({ of, slot, parts, over }, lean) {
   }
 }
 
+// Beside and below a window its picture has nothing, more than half of it, and there a game up to 1.13.2 is slowest (docs/dev/LEGACY_TEXTURES.md, "How long a game loads").
+function full (file, newest) {
+  const { width, at } = alphaOf(newest, file.slice('textures/'.length, -'.png'.length))
+  for (const { sheet, from: [x, y, w, h] } of PICTURES.filter(p => file.endsWith(`/${p.of}.png`)).flatMap(p => p.parts)) {
+    if (!sheet && Array.from({ length: h }, (_, i) => at.slice((y + i) * width + x, (y + i) * width + x + w)).some(row => row.some(a => a < 255))) throw new Error(`a window shows a dot of ${file} where there is nothing`)
+  }
+  return filled(file)
+}
+
 /** Adds to `pack` the pictures of the windows its game lacks. `newest` is the client they are cut from and `client` the game's own. */
 export function dressWindows (pack, client, newest) {
   const protocol = pack.protocols[0]
@@ -227,7 +237,7 @@ export function dressWindows (pack, client, newest) {
   const all = PICTURES.map((p, i) => ({ ...p, number: i + 1 })).filter(p => protocol < p.since)
   if (!all.length) return
   const lean = pack.protocols.at(-1) < LEANS ? LEAN : 0
-  for (const of of new Set(all.filter(p => p.parts.some(part => !part.sheet)).map(p => p.of))) pack.files.set(`assets/refract/textures/item/window/${of}.png`, copy(`${GUI}container/${of}.png`))
+  for (const of of new Set(all.filter(p => p.parts.some(part => !part.sheet)).map(p => p.of))) pack.files.set(`assets/refract/textures/item/window/${of}.png`, (protocol < SINCE.widePictures ? full : copy)(`${GUI}container/${of}.png`, newest))
   for (const [name, pictures] of Object.entries(SHEETS)) {
     if (all.some(p => p.parts.some(part => part.sheet === name))) pack.files.set(`assets/refract/textures/item/window/${name}.png`, sheet(64, pictures.map(([path, pieces]) => [`${GUI}sprites/container/${path}.png`, pieces])))
   }

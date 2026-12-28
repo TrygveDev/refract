@@ -55,6 +55,10 @@ pub type Names = fn(i32, State, Bound) -> List<str>
 
 /// The channel of the host's answer to `Ctx.recall`, and the answer of one that can't remember.
 pub const MEMORY: str = "refract:memory"
+
+/// The channel of what only gives the engine a turn (`Output.wakes`), and the first protocol (1.21.11) whose client needs none for its spears (`steps.s773_774.spears`).
+pub const WAKE: str = "refract:wake"
+pub const SPEARS_FROM: i32 = 774
 pub const NO_MEMORY: str = "?"
 
 /// What happens to a packet at a step.
@@ -140,6 +144,14 @@ impl<S> Ctx<S> {
         let start = self.bytes.len()
         body.append_to(mut self.bytes)
         self.effects.push(Effect.ToClientLater { name: name, start: start, end: self.bytes.len(), replaces: replaces })
+    }
+
+    /// Has a packet of the server's come once more, as this step and those behind it got it then: for a client that is shown it otherwise from now on. The step
+    /// handles it in a later call, in one queue with those of `to_client_later`. `name` is the packet's name in protocol `hi`.
+    pub fn again(mut self, name: str, body: List<u8>) {
+        let start = self.bytes.len()
+        self.bytes.extend(body)
+        self.effects.push(Effect.Again { name: name, start: start, end: self.bytes.len() })
     }
 
     /// Sends a packet toward the client that is like every other of its `kind` but for what is at `places` (`alike.calx`), for what a
@@ -346,6 +358,10 @@ impl<S> Ctx<S> {
 
     /// Tells the engine that the host has come back for the last time it was asked to (`Output.wakes`).
     pub fn woke(mut self) { self.effects.push(Effect.Woke) }
+
+    /// Has the host come back in each of the next three ticks, for a client that may say nothing until then. Step s773_774 hears of it as a `custom_payload`
+    /// on the channel `WAKE`, and has to take that. Others ask too, so it can come more often.
+    pub fn come_back(mut self) { self.effects.push(Effect.ComeBack) }
 
     /// Tells the engine whether the player is a spectator who would see the armor stands that show mobs before 1.19.4 (`likeness`).
     pub fn haunts(mut self, on: bool) { self.effects.push(Effect.Haunts(on)) }

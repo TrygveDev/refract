@@ -4,8 +4,9 @@
 module steps.s777_778.coats
 
 import alike
+import nbt.tag.{Form, write}
 import step.{Ctx}
-import steps.s777_778.laid.{DISPLAYS, Place, RINGS, Said}
+import steps.s777_778.laid.{DISPLAYS, Laid, Place, RINGS, Said}
 import steps.s777_778.obstacles.{lean}
 import steps.s777_778.plates.{carrier, standing}
 import steps.s777_778.store.{Store}
@@ -13,6 +14,7 @@ import steps.s777_778.values.{END}
 import textures.looks.{COAT_BASE, COAT_IDS, How, Model}
 import types.lpvec
 import types.patch.{CUSTOM_MODEL_DATA, DAMAGE, ITEM_MODEL, UNBREAKABLE}
+import types.text.{newest}
 import wire.{MAX_STRING, Position, Uuid, Writer}
 
 /// The most significant half of a coat's UUID. The other is its ID.
@@ -54,11 +56,6 @@ const LARGE_MARKER: u8 = 0x18
 const HEAD: u8 = 5
 const HAND: u8 = 0
 
-/// 26.3's particles that are a pale puff and a dark one, and how far to the side the smoke of a campfire goes.
-const POOF: i32 = 69
-const LARGE_SMOKE: i32 = 65
-const ASIDE: f32 = 0.15
-
 /// How far above the floor of its place a stand is (`feet`).
 const LOW: f64 = 0.0048828125
 const HALF: f64 = 0.5
@@ -85,6 +82,14 @@ const ONE_GONE: i32 = 755
 const DRAWN: f32 = 8.0
 
 const SPECTATOR: i32 = 3
+
+/// What a falling block with a coat is to the client, in 26.4: a barrier, which every game draws as nothing. Air would be gone with the next tick (`FallingBlockEntity.tick`, 1.19.4 jar).
+pub const BARRIER: i32 = 14794
+
+/// How far above the feet of a falling block, which is 0.98 high, what rides it is: three quarters of that up to 1.20.1, and at its top from 1.20.2 on (`Entity.getPassengersRidingOffset`,
+/// 1.20.1 jar, and `getPassengerAttachmentPoint`, 1.20.2 jar).
+const RIDES: (f64, f64) = (0.735, 0.98)
+const AT_ITS_TOP: i32 = 764
 
 /// The first client (1.17) for which no picture hides an armor stand from a spectator (`GHOSTS` in tools/textures/files.js).
 const GHOSTS: i32 = 755
@@ -137,6 +142,7 @@ pub fn lay(ctx: mut Ctx<Store>) ! Error {
     if not ctx.store.coats.due() { return }
     let said = ctx.store.coats.look()
     try tell(mut ctx, said)
+    if ctx.store.coats.signs_left { ctx.come_back() }
 }
 
 /// The piston at `at` goes out toward `way` (`Laid.pushed`).
@@ -178,6 +184,7 @@ fn feet(client: i32, side: i32) -> f64 { return if client >= BRIGHTEST or (clien
 
 /// The client hasn't the pack any longer.
 pub fn undress(ctx: mut Ctx<Store>) {
+    ctx.store.boards.dress(ctx.words.client, 0)
     let said = ctx.store.coats.undress()
     destroy(mut ctx, said)
     ctx.forget_alike()
@@ -223,24 +230,41 @@ fn destroy(ctx: mut Ctx<Store>, said: List<Said>) {
     ctx.to_client_alike(GONE, "entity_destroy", w, [alike.ids(0usize), alike.NONE, alike.NONE])
 }
 
+// `Laid.lie_all`, asked once for each section and block state.
+fn lie_all(coats: Laid, brings: mut List<(i64, i32, bool)>, at: Position, state: i32) -> bool {
+    let section = section_of(at)
+    for (there, other, lies) in brings { if there == section and other == state { return lies } }
+    let lies = coats.lie_all(at, state)
+    brings.push((section, state, lies))
+    return lies
+}
+
+fn section_of(at: Position) -> i64 {
+    return ((i64(at.x >> 4) & 0x3FFFFF) << 42) | ((i64(at.z >> 4) & 0x3FFFFF) << 20) | (i64(at.y >> 4) & 0xFFFFF)
+}
+
 // The blocks that get another state under their coat, or the usual stand-in again: a packet for each section. At once and in one with the changes the server sends,
 // as nothing of this may come after a later one.
 fn change(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
     var all = List<(i64, i64)>()
+    // Whether the chunk can bring what lies under a block state in a section. It goes through all of the section for that, so once for all of them.
+    var brings = List<(i64, i32, bool)>()
     for one in said {
         let (at, state) = match one {
             Said.Under(at, n) => {
                 let state = ctx.store.coats.worn(at)
                 let reach = ctx.store.lights.lost(state)
                 // A chunk that can't bring it would only have the client told of it again.
-                if reach > 0 and ctx.store.coats.lie_all(at, state) { ctx.store.lights.covered(at, reach) }
+                if reach > 0 and (not ctx.store.lights.with_chunks() or lie_all(ctx.store.coats, mut brings, at, state)) { ctx.store.lights.covered(at, reach) }
                 (at, ctx.store.coats.unders[usize.wrap(n - 1)])
             },
-            Said.Over(at, state) => (at, try ctx.store.down.maps.state(state)),
+            Said.Over(at, state) => {
+                ctx.store.lights.bared(at, state)
+                (at, try ctx.store.down.maps.state(state))
+            },
             _ => continue,
         }
-        let section = ((i64(at.x >> 4) & 0x3FFFFF) << 42) | ((i64(at.z >> 4) & 0x3FFFFF) << 20) | (i64(at.y >> 4) & 0xFFFFF)
-        all.push((section, (i64(state) << 12) | i64(((at.x & 15) << 8) | ((at.z & 15) << 4) | (at.y & 15))))
+        all.push((section_of(at), (i64(state) << 12) | i64(((at.x & 15) << 8) | ((at.z & 15) << 4) | (at.y & 15))))
     }
     all.sort_by(|a, b| a.0.cmp(b.0))
     var from = 0usize
@@ -254,6 +278,25 @@ fn change(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
         ctx.to_client("multi_block_change", w)
         from = end
     }
+    for p in ctx.store.lights.uncovered() { ctx.resend_light(p.x, p.z, p.low, p.high) }
+    if not ctx.store.boards.wanted { return }
+    for one in said {
+        match one {
+            Said.Under(at, _) => says(mut ctx, at, true),
+            Said.Over(at, _) => says(mut ctx, at, false),
+            _ => {},
+        }
+    }
+}
+
+// What is written on the sign that hangs at `at`, if there is one, for a client that has a coat there now, or has none any longer (`hanging`).
+fn says(ctx: mut Ctx<Store>, at: Position, covered: bool) {
+    let (kind, data) = ctx.store.boards.shown(at, covered) else return
+    var w = Writer.new()
+    w.position(at, ctx.to)
+    w.varint(kind)
+    write(mut w, Form.Nameless, some(newest(data, mut ctx.words)))
+    ctx.to_client("tile_entity_data", w)
 }
 
 fn tell(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
@@ -271,7 +314,7 @@ fn tell(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
             Said.Drops(_) => {},
             Said.Moves(id, model, way, _) => {
                 w.varint(id)
-                translation(mut w, model, way)
+                translation(mut w, model, aside(way))
                 w.u8(END)
                 ctx.to_client_alike(MOVED, "entity_metadata", w, [alike.number(0usize), alike.floats(ID + 2), alike.NONE])
             },
@@ -289,11 +332,42 @@ fn tell(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
     }
 }
 
+/// The block that falls at `at` as entity `entity` has a coat: the client is to have a `BARRIER` fall, and the models ride it. Whether that is so. A game moves what rides together with
+/// what it rides, so nothing has to follow by itself.
+pub fn falls(ctx: mut Ctx<Store>, entity: i32, at: Place, state: i32) -> bool ! Error {
+    let (first, item, models) = ctx.store.coats.falls(entity, state) else return false
+    let up = if ctx.words.client < AT_ITS_TOP { RIDES.0 } else { RIDES.1 }
+    let (dx, dz) = lean(i32.saturate(at.0.floor()), i32.saturate(at.2.floor()), f64(ctx.store.coats.coats.under(state).leans) / 8.0)
+    var riders = Writer.new()
+    riders.varint(entity)
+    riders.varint(i32.wrap(models.len()))
+    var w = Writer.new()
+    for (i, model) in models.enumerate() {
+        let id = first + i32.wrap(i)
+        riders.varint(id)
+        w.clear()
+        arrival(mut w, id, ITEM_DISPLAY, (at.0, at.1 + up, at.2), 0)
+        ctx.to_client("spawn_entity", w)
+        w.clear()
+        // All of them ride in the same place, and what a game looks for on the screen would be above the block, so it looks for nothing.
+        try looks(ctx, mut w, id, item, Model { number: model.number, side: 0, lid: model.lid, stretched: model.stretched }, (dx, -up, dz), 0.0)
+        ctx.to_client("entity_metadata", w)
+    }
+    ctx.to_client("set_passengers", riders)
+    return true
+}
+
 // All there is to say of display `id`, written to `w`.
 fn shows(ctx: mut Ctx<Store>, w: mut Writer, id: i32, item: usize, model: Model, way: (i32, i32, i32, i32)) ! Error {
+    try looks(ctx, mut w, id, item, model, aside(way), 1.0)
+    ctx.to_client_alike(dressed(model.number, item), "entity_metadata", w, [alike.number(0usize), alike.floats(ID + 2), alike.NONE])
+}
+
+// How display `id` looks, moved by `by`, in a box so wide and high.
+fn looks(ctx: Ctx<Store>, w: mut Writer, id: i32, item: usize, model: Model, by: Place, box: f32) ! Error {
     let stack = try ctx.store.down.maps.item(ctx.store.coats.coats.items[item])
     w.varint(id)
-    translation(mut w, model, way)
+    translation(mut w, model, by)
     // Not for any other: a display keeps its item for good, or gets one that is shown the same way (`kept` in `laid`).
     if model.stretched > 0 {
         w.u8(SCALE)
@@ -308,7 +382,7 @@ fn shows(ctx: mut Ctx<Store>, w: mut Writer, id: i32, item: usize, model: Model,
     w.u8(TURNED)
     w.varint(QUATERNION)
     for n in [0.0f32, 1.0f32, 0.0f32, 0.0f32] { w.f32(n) }
-    for (index, n) in [(VIEW, DRAWN), (WIDTH, 1.0f32), (HEIGHT, 1.0f32)] {
+    for (index, n) in [(VIEW, DRAWN), (WIDTH, box), (HEIGHT, box)] {
         w.u8(index)
         w.varint(FLOAT)
         w.f32(n)
@@ -317,7 +391,6 @@ fn shows(ctx: mut Ctx<Store>, w: mut Writer, id: i32, item: usize, model: Model,
     w.varint(STACK)
     worn(mut w, stack, item, model.number, ctx.store.coats.how)
     w.u8(END)
-    ctx.to_client_alike(dressed(model.number, item), "entity_metadata", w, [alike.number(0usize), alike.floats(ID + 2), alike.NONE])
 }
 
 // Up to 1.13.2 a model's number is how worn the item is, and from 1.14 on it begins at `COAT_BASE`.
@@ -334,6 +407,13 @@ fn beside(at: Position, side: i32) -> Place {
 
 // `spawn_entity`, written to `w`.
 fn arrives(ctx: mut Ctx<Store>, w: mut Writer, id: i32, kind: i32, at: Place, yaw: u8) {
+    arrival(mut w, id, kind, at, yaw)
+    // Behind the ID a UUID, which 1.8 isn't told, and the type, a byte.
+    let one = if ctx.words.client < 107 { alike.NONE } else { alike.half(ID + 8) }
+    ctx.to_client_alike(SPAWNED + (i32(yaw) << 8), "spawn_entity", w, [alike.number(0usize), one, alike.doubles(ID + 16 + 1)])
+}
+
+fn arrival(w: mut Writer, id: i32, kind: i32, at: Place, yaw: u8) {
     w.varint(id)
     w.uuid(Uuid { most: UUIDS, least: i64(id) })
     w.varint(kind)
@@ -341,9 +421,6 @@ fn arrives(ctx: mut Ctx<Store>, w: mut Writer, id: i32, kind: i32, at: Place, ya
     lpvec.write(mut w, 0.0, 0.0, 0.0)
     for turned in [0u8, yaw, yaw] { w.u8(turned) }
     w.varint(0)
-    // Behind the ID a UUID, which 1.8 isn't told, and the type, a byte.
-    let one = if ctx.words.client < 107 { alike.NONE } else { alike.half(ID + 8) }
-    ctx.to_client_alike(SPAWNED + (i32(yaw) << 8), "spawn_entity", w, [alike.number(0usize), one, alike.doubles(ID + 16 + 1)])
 }
 
 fn tell_of_stands(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
@@ -362,9 +439,10 @@ fn tell_of_stands(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
                 for by in [to.0 - from.0, to.1 - from.1, to.2 - from.2] { w.i16(i16.wrap(i32.saturate((by * STEPS + 0.5).floor()))) }
                 ctx.to_client_alike(MOVED, "rel_entity_move", w, [alike.number(0usize), alike.shorts(ID + 1), alike.NONE])
             },
-            Said.Shows(id, at, item, model, way, _) => {
+            Said.Shows(id, at, item, model, way, leans) => {
                 let (place, by, up) = (beside(at, model.side), aside(way), feet(ctx.words.client, model.side))
-                arrives(mut ctx, mut w, id, ARMOR_STAND, (place.0 + by.0, place.1 + by.1 + up, place.2 + by.2), SOUTH)
+                let (dx, dz) = lean(at.x, at.z, f64(leans) / 8.0)
+                arrives(mut ctx, mut w, id, ARMOR_STAND, (place.0 + by.0 + dx, place.1 + by.1 + up, place.2 + by.2 + dz), SOUTH)
                 w.clear()
                 w.varint(id)
                 for (index, flags) in [(FLAGS, INVISIBLE), (STAND_FLAGS, SMALL_MARKER)] {
@@ -428,16 +506,15 @@ fn holds(ctx: mut Ctx<Store>, w: mut Writer, id: i32, model: Model, ring: i32) {
     ctx.to_client_alike(HELD_AS + (ring << 8) + (pose << 12), "entity_metadata", w, [alike.number(0usize), alike.NONE, alike.NONE])
 }
 
-/// The smoke of the campfires that the client is shown, for as long as none was sent (`smoke`).
+/// The smoke of the campfires and the flames of the candles that the client is shown, for as long as none was sent (`smoke`).
 pub fn smoke(ctx: mut Ctx<Store>) {
-    for puff in ctx.store.coats.smoke.puffs(ctx.now()) {
+    for puff in ctx.store.coats.puffs(ctx.now()) {
         var w = Writer.new()
-        w.varint(if puff.dark { LARGE_SMOKE } else { POOF })
-        // Also for who has turned particles down, and from afar, as for a campfire's own.
-        w.bool(true)
-        w.bool(true)
+        w.varint(puff.particle)
+        w.bool(puff.always)
+        w.bool(puff.always)
         for v in [puff.at.0, puff.at.1, puff.at.2] { w.f64(v) }
-        for v in [ASIDE, puff.spread, ASIDE, 0.0, 0.0, 0.0] { w.f32(v) }
+        for v in [puff.aside, puff.spread, puff.aside, 0.0, 0.0, 0.0] { w.f32(v) }
         w.varint(puff.count)
         w.varint(0)
         ctx.to_client("world_particles", w)
@@ -476,10 +553,9 @@ fn aside(way: (i32, i32, i32, i32)) -> Place {
     return (f64(way.0) * by, f64(way.1) * by, f64(way.2) * by)
 }
 
-// From the lower side of the place it is shown from to the middle of its block, and a little toward the player. A lid goes to its hinge, behind the middle and above.
-fn translation(w: mut Writer, model: Model, way: (i32, i32, i32, i32)) {
+// From the lower side of the place it is shown from to the middle of its block, and by so much more, a little toward the player. A lid goes to its hinge, behind the middle and above.
+fn translation(w: mut Writer, model: Model, by: Place) {
     let (x, y, z) = BESIDE[usize.wrap(model.side)]
-    let by = aside(way)
     let front = FRONT[usize.wrap(model.lid)]
     let up = if model.lid == 0 { 0.0 } else { HINGE.1 }
     w.u8(TRANSLATION)

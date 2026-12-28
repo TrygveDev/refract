@@ -6,6 +6,7 @@ import nbt.tag.{Form, read, skip, write}
 import std.nbt.{Tag}
 import steps.s047_107.store.{Store, create}
 import steps.s340_393.items.{egg_label}
+import steps.s777_778.brews.{NOTE, POURED}
 import types.substitute.{rarity_color, has_enchantments, fields_of, legacy_name, mark, numeric_name, numeric_rarity, tag_of, take_mark, remove_name, wear, worn}
 import wire.{Reader, Writer, from_hex, to_hex}
 
@@ -100,6 +101,15 @@ fn shown_as(store: Store, id: i32, damage: i32, fields: LinkedMap<String, Tag>) 
     return display(store, id, damage)
 }
 
+/// The effects a stack has beside its potion's. 1.8 reads them in place of those, but takes the color from the potion (`ItemPotion`, 1.8.9 jar).
+const EFFECTS: str = "CustomPotionEffects"
+
+// Whether a stack of 1.9 with these fields is a bottle of something else that goes as a potion for its color.
+fn poured(fields: LinkedMap<String, Tag>) -> bool {
+    if let Tag.Int(note) = fields.find(String(NOTE)) { return note & POURED != 0 }
+    return false
+}
+
 // The name of an item 1.8 lacks, or "".
 fn label(id: i32, damage: i32, fields: LinkedMap<String, Tag>) -> str {
     if id == 383 {
@@ -143,6 +153,8 @@ pub fn down(store: Store, r: mut Reader, w: mut Writer, named: bool = true) -> (
         r.copy_since(start, mut w)
         return none
     }
+    // Without an effect it doesn't shine.
+    if poured(fields) { fields.insert(EFFECTS, Tag.List([])) }
     let name = label(id, damage, fields)
     let code = rarity_color(numeric_rarity(107, id, damage), has_enchantments(fields)).1
     mark(mut fields, 107, (id << 16) | (damage & 65535), if named { legacy_name(name, code) } else { String() })
@@ -164,6 +176,7 @@ pub fn up(store: Store, r: mut Reader, w: mut Writer) ! Error {
     let start = r.mark()
     var fields = try fields_of(try read(mut r, Form.Named))
     let held = take_mark(mut fields, 107)
+    if poured(fields) { _ = fields.remove(String(EFFECTS)) }
     if let (real, named) = held {
         let (real_id, real_damage) = (real >> 16, i32(i16.wrap(real)))
         if real_id > 0 and shown_as(store, real_id, real_damage, fields) == (i32(id), i32(damage)) {
@@ -285,4 +298,34 @@ fn a_made_up_mark_does_not_turn_one_item_into_another() ! Error {
     var out = Writer.new()
     try up(store, mut r, mut out)
     assert(to_hex(out.into_bytes()) == "014e01000000")
+}
+
+@test
+fn a_bottle_that_was_no_potion_does_not_shine() ! Error {
+    let store = create()
+    for note in [0, POURED] {
+        var fields = LinkedMap<String, Tag>()
+        fields.insert("Potion", Tag.String("minecraft:fire_resistance"))
+        if note != 0 { fields.insert(NOTE, Tag.Int(note)) }
+        var sent = Writer.new()
+        sent.i16(373)
+        sent.u8(1)
+        sent.i16(0)
+        write(mut sent, Form.Named, tag_of(fields))
+        let whole = sent.into_bytes()
+        var r = Reader.new(whole.copy())
+        var w = Writer.new()
+        _ = try down(store, mut r, mut w)
+        let old = w.into_bytes()
+        var seen = Reader.new(old.copy())
+        assert(try seen.i16() == 373)
+        try seen.skip(1usize)
+        assert(potion_name(i32(try seen.i16())) == "minecraft:fire_resistance")
+        let its = try fields_of(try read(mut seen, Form.Named))
+        assert(its.contains(String(EFFECTS)) == (note != 0), "{note}")
+        var back = Reader.new(old)
+        var restored = Writer.new()
+        try up(store, mut back, mut restored)
+        assert(restored.into_bytes() == whole, "{note}")
+    }
 }

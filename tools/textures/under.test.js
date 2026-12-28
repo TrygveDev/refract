@@ -19,6 +19,9 @@ test('one state of each kind is kept to lie under coats, and the rest is lent as
   assert.deepEqual(empty.map(e => e.carrier.id), [1, 5, 4])
   assert.deepEqual(left.map(c => c.id), [2, 3, 6, 7])
   assert.deepEqual(setAside([]), { spare: [], empty: [] })
+  // From 1.19.4 on nothing lies over a sapling, so it is lent like any other.
+  assert.deepEqual([761, 762].map(protocol => setAside(spare, [], undefined, protocol).empty.map(e => e.carrier.id)), [[1, 5, 4], [5, 4]])
+  assert.deepEqual(setAside(spare, [], undefined, 762).spare.map(c => c.id), [1, 2, 3, 6, 7])
   // A campfire needs a dry one, and one under water a wet one.
   const low = (id, wet) => ({ ...carrier(id, 'SlabBlock', { type: 'bottom' }), wet })
   assert.deepEqual(setAside([low(1, true), low(2, true), low(3, false), low(4, false)]).empty.map(e => e.carrier.id), [3, 1])
@@ -30,6 +33,61 @@ test('a vine that hangs on nothing lies under what is climbed, up to 1.12.2', ()
   const { spare, empty: [{ carrier: loose }, ...more] } = setAside([], all, id => id + 100)
   assert.deepEqual([spare, loose.id, loose.as, more], [[], 3, 103, []])
   assert.deepEqual(setAside([], [vine(3, {}, null)]).empty, [])
+})
+
+test('a rod that hangs down and was struck lies under icicles, from 1.19.4 on and up to where there are rods with wax', () => {
+  const rod = (id, powered, waterlogged = 'false', facing = 'down') => ({ ...carrier(id, 'LightningRodBlock', { facing, powered, waterlogged }), block: 'lightning_rod', wet: waterlogged === 'true' })
+  const all = [rod(0, 'true', 'false', 'up'), rod(1, 'true', 'true'), rod(2, 'false', 'true'), rod(3, 'true'), rod(4, 'false')]
+  const set = (protocol, states = all) => setAside([], states, id => id + 100, protocol).empty.map(({ carrier: c, bits }) => [c.id, c.to, c.as, !!c.wet, bits])
+  const both = [[3, 4, 103, false, 'block/icicle_side'], [1, 2, 101, true, 'block/icicle_side']]
+  assert.deepEqual([set(762), set(772), set(761)], [both, both, []])
+  assert.deepEqual(set(773, [...all, { ...carrier(5, 'LightningRodBlock'), block: 'waxed_lightning_rod' }]), [])
+})
+
+test('a thin block hangs over another thin one, though the player bumps into it a little beside', () => {
+  const [icicle, rod] = [{ collision: [[4, 0, 4, 12, 11, 12]], outline: [[4, 0, 4, 12, 11, 12]] }, { collision: [[6, 0, 6, 10, 16, 10]], outline: [[6, 0, 6, 10, 16, 10]] }]
+  const cube = { collision: [[0, 0, 0, 16, 16, 16]], outline: [[0, 0, 0, 16, 16, 16]] }
+  assert.equal(lying(icicle, icicle, { empty: [rod] }), 'empty_0')
+  assert.equal(lying(icicle, icicle, { empty: [cube] }), null)
+})
+
+test('an icicle breaks as ice, over one of its own if what is lent breaks as planks', () => {
+  const none = { north: 0n, south: 0n, west: 0n, east: 0n, up: 0n, down: 0n }
+  const leaves = (id, block, more = {}) => ({ id, block, props: {}, line: block, wet: false, facts: { class: 'LeavesBlock', sound: 'grass' }, is: { key: 1, collision: [], outline: POST, hard: 0, light: 0, dims: 0, solid: false }, ...more })
+  const under = (name, free, bits = 'block/oak_planks') => {
+    const standIn = { ...leaves(0, 'glass'), is: { ...leaves(0).is, key: 0, solid: true } }
+    const lies = beneath({ client: { has: () => false }, chosen: { states: [standIn], empty: [{ carrier: leaves(1, 'oak_leaves'), bits }], spare: [], free }, protocol: 404, down: [0, 0, 1, 2, 3, 4] })
+    const one = lies({ name, facts: { class: 'New', sound: 'any' } }, { is: standIn.is, states: [1], wet: false, shape: { covers: none } }, { form: { id: -1, spots: [], boxes: [] } })
+    return one && [one.carrier.id, one.as, one.bits, ...one.own ? ['own'] : []]
+  }
+  const free = [leaves(2, 'oak_leaves'), leaves(3, 'birch_leaves', { wet: true }), leaves(4, 'birch_leaves')]
+  assert.deepEqual(under('icicle', free), [4, 5, 'block/icicle_side', 'own'])
+  // What is ice already stays, and nothing else gets one.
+  assert.deepEqual(under('icicle', free, 'block/icicle_side'), [1, 2, 'block/icicle_side', 'own'])
+  assert.deepEqual(under('other', free), [1, 2, 'block/oak_planks'])
+  // Not over leaves the game colors, as ice would be green. An azalea's have no color, and cherry leaves would let their petals fall.
+  const colored = free.map(c => ({ ...c, facts: { ...c.facts, tinted: true } }))
+  const other = (id, block, name) => leaves(id, block, { facts: { class: name, sound: block } })
+  assert.equal(under('icicle', colored), null)
+  assert.deepEqual(under('icicle', [...colored.slice(0, 2), other(3, 'cherry_leaves', 'CherryLeavesBlock'), other(4, 'azalea_leaves', 'LeavesBlock')]), [4, 5, 'block/icicle_side', 'own'])
+  // Rather nothing than dust of wood.
+  assert.equal(under('icicle', free.slice(0, 2)), null)
+})
+
+test('a vine on all four sides and the ceiling is lent while a game has none of the Nether, and a real one goes without the ceiling', () => {
+  const vine = (id, up, sides = 'true') => ({ ...carrier(id, 'VineBlock', { north: sides, east: 'true', south: 'true', west: 'true', up }), block: 'vine' })
+  const all = [undefined, vine(1, 'false'), vine(2, 'true', 'false'), vine(3, 'true')]
+  const [{ carrier: lent }, ...more] = setAside([], all, id => id + 100).empty
+  assert.deepEqual([lent.id, lent.as, lent.to, more], [3, 103, 1, []])
+  assert.deepEqual(setAside([], [...all, { ...carrier(4, 'WeepingVinesBlock'), block: 'weeping_vines' }]).empty, [])
+})
+
+test('bamboo that has grown out is lent while a game has no dripstone, and a real one goes as one that grows', () => {
+  const bamboo = (id, leaves, stage, age = '0') => ({ ...carrier(id, 'BambooBlock', { age, leaves, stage }), block: 'bamboo' })
+  const all = [undefined, bamboo(1, 'none', '0'), bamboo(2, 'none', '1'), bamboo(3, 'small', '1'), bamboo(4, 'large', '0'), bamboo(5, 'large', '1', '1'), bamboo(6, 'large', '1')]
+  const lent = setAside([], all, id => id + 100).empty.map(({ carrier: c }) => [c.id, c.as, c.to])
+  assert.deepEqual(lent, [[2, 102, 1], [6, 106, 4]])
+  assert.deepEqual(setAside([], [...all, { ...carrier(7, 'PointedDripstoneBlock'), block: 'pointed_dripstone' }]).empty, [])
 })
 
 /** What a block of a newer game is and what it goes as, and what a client has besides: `own` with [name, what it is], and `empty` ones. */
@@ -68,7 +126,7 @@ test('a shelf lies over a trapdoor that is lent, and so is what a click makes of
   const usual = door(0, 'oak_trapdoor', 'true', { powered: 'false' })
   const find = (free, names = ['oak_shelf']) => {
     const lies = beneath({ client: {}, chosen: { states: [usual], empty: [], spare: [], free }, protocol: 772, down: [0, 0, 1, 2, 3, 4] })
-    return names.map(name => lies({ name, facts: { class: 'ShelfBlock' } }, { is: {}, states: [1] })).map(one => one && [one.carrier.id, one.shut.id, one.as, one.bits])
+    return names.map(name => lies({ name, facts: { class: 'ShelfBlock' } }, { is: {}, states: [1] })).map(one => one && [one.carrier.id, one.shut.id, one.as, one.own && one.bits])
   }
   const [open, shut] = [door(3, 'birch_trapdoor', 'true'), door(4, 'birch_trapdoor', 'false')]
   assert.deepEqual(find([door(2, 'birch_trapdoor', 'true', { facing: 'south' }), open, shut]), [[3, 4, 4, 'block/oak_planks']])
@@ -109,6 +167,19 @@ test('a small block lies over one that the pack draws nothing for', () => {
   assert.equal(lying({}, {}), null)
   // The one that is most like the block.
   assert.equal(lying({ collision: SLAB, outline: SLAB }, {}, { empty: [{}, { collision: SLAB, outline: SLAB }] }), 'empty_1')
+})
+
+test('a post that the game puts off its place lies over a thinner one that it puts off too', () => {
+  // As both stand at 0 0, where each is as far to the north and west as it goes.
+  const post = (half, off, top = 16) => [[8 - half - off, 0, 8 - half - off, 8 + half - off, top, 8 + half - off]]
+  const spike = (half, more) => ({ collision: post(half, 2), outline: post(half, 2), moved: true, ...more })
+  const stalk = { collision: post(1.5, 4), outline: post(5, 4), moved: true }
+  const wall = { collision: [[4, 0, 4, 12, 24, 12]], outline: [[4, 0, 4, 12, 16, 12]] }
+  assert.equal(lying(spike(6), wall, { empty: [stalk] }), 'empty_0')
+  assert.equal(lying(spike(3, { collision: post(3, 2, 11) }), wall, { empty: [stalk] }), 'empty_0')
+  // Not one that stands still, nor one that is wider still.
+  assert.equal(lying(spike(6, { moved: false }), wall, { empty: [stalk] }), null)
+  assert.equal(lying(spike(7), wall, { empty: [stalk] }), null)
 })
 
 test('what lies under a block is no worse to bump into, to dig and to see by than its stand-in', () => {

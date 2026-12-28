@@ -4,8 +4,10 @@ module steps.newer_lights_test
 import gen.packets.{packet_names}
 import gen.versions.{protocols}
 import pipeline.{Atlas, Mode, Output, Translator}
+import signs_test.{joined}
 import state.{Bound, State}
 import steps.all.{step_between}
+import steps.s777_778.packs.{unlit_message}
 import wire.{Position, Writer}
 
 const SERVER: i32 = 779
@@ -104,9 +106,62 @@ fn up_to_1_13_2_the_chunks_come_anew_once_a_second() {
         assert(late.chunks.contains((0, 0)) and late.chunks.contains((0, -1)) and late.lights.is_empty(), "{client}: {late.chunks.len()}")
         t.clock(161)
         assert(second(mut t, client).chunks.is_empty(), "{client}")
-        // A rod shines for them whatever they are told.
-        t.clock(500)
-        assert(put(mut t, client, 12, 12, ROD).chunks.is_empty(), "{client}")
+    }
+}
+
+// The chunk `x`, 0 comes, with nothing in it. Only the steps that go by the newest games' blocks take one so bare.
+fn comes(t: mut Translator, x: i32) {
+    var w = Writer.new()
+    w.i32(x)
+    w.i32(0)
+    w.raw([0; 3])
+    let id = packet_names(SERVER, State.Play, Bound.Clientbound).position(|p| p == "map_chunk")!
+    var out = Output.new()
+    _ = t.clientbound(i32.wrap(id), w.into_bytes(), mut out)
+}
+
+// The player says that they see `chunks` far.
+fn sees(t: mut Translator, client: i32, chunks: u8) {
+    let id = packet_names(client, State.Play, Bound.Serverbound).position(|p| p == "settings")!
+    var w = Writer.new()
+    w.string("en_us", 16)
+    w.u8(chunks)
+    w.raw([0, 1, 127])
+    if client > 47 { w.varint(1) }
+    var out = Output.new()
+    _ = t.serverbound(i32.wrap(id), w.into_bytes(), mut out)
+    for p in out.problems { panic("{client}: {p.message}") }
+}
+
+@test
+fn a_rod_that_goes_as_a_torch_is_told_dark_before_it_shines() {
+    for client in [47, 110, 340, 404, 477, 754] {
+        let old = client <= 404
+        // With twelve chunks in sight, as long as nobody says otherwise, and with six.
+        for (chunks, every) in [(0u8, 13580i64), (6, 3660)] {
+            var t = translator(client)
+            if chunks > 0 { sees(mut t, client, chunks) }
+            t.clock(100)
+            _ = second(mut t, client)
+            for x in [-1, 0, 1] { comes(mut t, x) }
+            assert(put(mut t, client, 8, 8, ROD).chunks.contains((0, 0)) == old, "{client}")
+            // Near it, but not so near that a game of 1.8 lights it up by itself.
+            stands(mut t, client, 20.5)
+            var sent = List<i64>()
+            for i in 1..((every * 5 / 2) / 20) {
+                let now = 100 + i * 20
+                t.clock(now)
+                let all = second(mut t, client).chunks
+                if all.is_empty() { continue }
+                sent.push(now)
+                assert(all.len() == 5usize and all.contains((0, 0)), "{client}: {all}")
+            }
+            assert(sent == (if old { [100 + every, 100 + every * 2] } else { [] }), "{client} {chunks}: {sent}")
+            // Without it there is nothing to do, and its light goes by itself.
+            assert(put(mut t, client, 8, 8, STONE).chunks.is_empty(), "{client}")
+            t.clock(1000000)
+            assert(second(mut t, client).chunks.is_empty(), "{client}")
+        }
     }
 }
 
@@ -119,20 +174,83 @@ fn many(t: mut Translator, client: i32, n: i32, state: i32) -> Asked {
     return told(mut t, client, "multi_block_change", w)
 }
 
+// The player stands at `x`, and some ticks pass. What the host is asked for.
+fn goes(t: mut Translator, client: i32, x: f64) -> Asked {
+    let id = packet_names(client, State.Play, Bound.Serverbound).position(|p| p == "position")!
+    var w = Writer.new()
+    // The world is 64 higher to a game before 1.17.
+    for v in [x, 134.0, 8.5] { w.f64(v) }
+    w.u8(1)
+    var out = Output.new()
+    _ = t.serverbound(i32.wrap(id), w.into_bytes(), mut out)
+    for p in out.problems { panic("{client}: {p.message}") }
+    var all = Asked { lights: out.lights.copy(), chunks: out.chunks.copy() }
+    for _ in 0..6 {
+        var alive = Writer.new()
+        alive.i64(5)
+        let more = told(mut t, client, "keep_alive", alive)
+        all.lights.extend(more.lights)
+        all.chunks.extend(more.chunks)
+    }
+    return all
+}
+
+@test
+fn a_candle_brings_its_light_whenever_its_model_comes_or_goes() {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    for client in protocols() {
+        if client < 477 or client > 754 { continue }
+        // One candle, and four: what lies under the model gives no light, and what stands in for it far off shines like a torch.
+        for candle in [CANDLE, CANDLE + 12] {
+            var t = joined(mut atlas, client, pack: true)
+            _ = goes(mut t, client, 60.5)
+            _ = put(mut t, client, 8, 8, candle)
+            assert(goes(mut t, client, 58.5).lights.is_empty(), "{client}: nothing has changed")
+            for x in [10.5, 60.5, 10.5] {
+                let all = goes(mut t, client, x)
+                assert(all.lights.any(|l| l.0 == 0 and l.1 == 0 and l.2 <= 4 and l.3 >= 4) and all.chunks.is_empty(), "{client} {candle} {x}: {all.lights}")
+                assert(goes(mut t, client, x + 1.0).lights.is_empty(), "{client}: once is enough")
+            }
+        }
+    }
+}
+
+@test
+fn a_host_without_light_of_its_own_sends_the_chunks() {
+    for client in [477, 754, 762] {
+        var t = translator(client)
+        let block = if client <= 754 { CANDLE } else { BULB }
+        t.clock(100)
+        assert(put(mut t, client, 8, 8, block).chunks.is_empty(), "{client}")
+        var w = Writer.new()
+        w.raw(unlit_message())
+        _ = told(mut t, client, "custom_payload", w)
+        let first = put(mut t, client, 8, 8, block)
+        assert(first.lights.is_empty() and first.chunks.contains((0, 0)), "{client}: {first.lights} {first.chunks}")
+        // As up to 1.13.2: the next wait for each other.
+        t.clock(110)
+        assert(put(mut t, client, 9, 8, block).chunks.is_empty(), "{client}")
+        t.clock(121)
+        assert(second(mut t, client).chunks.contains((0, 0)), "{client}")
+    }
+}
+
 @test
 fn a_glow_goes_with_the_block() {
     for client in protocols() {
-        // The later ones are told the light, and work it out from what they know.
+        // From 1.14 on they are told the light alone, and 1.17 has both and works it out by itself.
         let old = client <= 404
         for state in [BERRIES, LICHEN] {
             var t = translator(client)
             t.clock(100)
             _ = put(mut t, client, 8, 8, state)
             t.clock(200)
-            assert(put(mut t, client, 8, 8, 0).chunks.contains((0, 0)) == old, "{client} {state}")
+            let gone = put(mut t, client, 8, 8, 0)
+            assert(gone.chunks.contains((0, 0)) == old and gone.lights.any(|l| l.0 == 0 and l.1 == 0) == (client > 404 and client < 755), "{client} {state}")
             t.clock(300)
             // Once.
-            assert(put(mut t, client, 8, 8, 0).chunks.is_empty(), "{client} {state}")
+            let again = put(mut t, client, 8, 8, 0)
+            assert(again.chunks.is_empty() and again.lights.is_empty(), "{client} {state}")
         }
         if not old { continue }
         // Among others that go, and not for stone.
@@ -215,6 +333,35 @@ fn on_1_8_what_is_near_the_player_keeps_its_light() {
         for now in [2100i64, 2200, 2300] {
             t.clock(now)
             assert(second(mut t, client).chunks.is_empty(), "{client} at {now}")
+        }
+    }
+}
+
+@test
+fn candles_put_down_in_a_row_are_lit_and_put_out_at_once() {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    // Up to 1.13.2 by their chunks, and so it is from 1.14 on with a host that has no light of its own.
+    for client in [335, 340, 404, 477, 754] {
+        var t = joined(mut atlas, client, pack: true)
+        if client > 404 {
+            var w = Writer.new()
+            w.raw(unlit_message())
+            _ = told(mut t, client, "custom_payload", w)
+        }
+        t.clock(100)
+        _ = goes(mut t, client, 10.5)
+        // One, two and three that don't burn have no light to bring.
+        for (now, state) in [(200i64, CANDLE + 2), (216, CANDLE + 6), (232, CANDLE + 10)] {
+            t.clock(now)
+            assert(put(mut t, client, 8, 8, state).chunks.is_empty() and goes(mut t, client, 10.5).chunks.is_empty() and second(mut t, client).chunks.is_empty(), "{client}: {state}")
+        }
+        // Lit, put out, and lit and dug, each less than three seconds after the last. The server answers a click with the block twice.
+        for (now, state) in [(300i64, CANDLE + 8), (372, CANDLE + 10), (427, CANDLE + 12), (480, 0)] {
+            t.clock(now)
+            assert(put(mut t, client, 8, 8, state).chunks.contains((0, 0)), "{client}: {state}")
+            assert(state == 0 or put(mut t, client, 8, 8, state).chunks.is_empty(), "{client}: {state} once more")
+            t.clock(now + 21)
+            assert(state == 0 or second(mut t, client).chunks.is_empty(), "{client}: {state} once more, later")
         }
     }
 }
