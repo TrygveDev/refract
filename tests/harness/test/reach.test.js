@@ -185,7 +185,8 @@ test('makes again only what both sides changed the sources of, and what is made 
   const after = (ours, theirs, open = []) => stale({ ours, theirs, open, users })
   const [names, packs, supplement] = ['tools/datagen/mappings/fallbacks.txt', 'tools/textures/coats.js', 'docs/what-differs.json']
   assert.deepEqual(after([names], [supplement]), [])
-  assert.deepEqual(by(after([supplement], [supplement])), ['compatibility.js'])
+  // GitHub makes that one on main at night, also when git couldn't merge it.
+  assert.deepEqual(after([supplement], [supplement], ['docs/COMPATIBILITY.md']), [])
   const tables = after([names], [names])
   assert.equal(tables[0].by, 'tools/datagen/refract_datagen.calx')
   // The packs are made from the mappings.
