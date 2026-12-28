@@ -666,7 +666,9 @@ models of each shape show, lays them out next to each other on the smallest squa
 so do the colors of one picture, a hurt mob's red among them. Each piece begins at an even dot, because the first copy takes two by two. The pictures themselves are as they were: the same dots in the same faces.
 
 What is left between the pieces has a color of the picture and isn't empty, for the powers' sake. Nobody sees it. A face ends a hair inside its piece, and what is worn or held is drawn from the large picture itself, never from a smaller copy
-(`setBlurMipmap(false, false)` around it, *read in the jars* of 1.9.4, 1.12.2 and 1.13.2). SEEN
+(`setBlurMipmap(false, false)` around it, *read in the jars* of 1.9.4, 1.12.2 and 1.13.2). *Seen* as well, in Mojang's own 1.9.4, 1.12.2 and 1.13.2 (scene `thin-parts-in-snow.json`, runs 52292488059 and 52292492754, beside the packs before in 52290948348 and 52290952581): with the setting for smaller copies
+at 4 and at 0 a creaking and a bogged are the same to the dot, 4, 30 and 60 blocks away, while the snow around them changes. Beside the packs before, 200 of the 161,700 dots around them differ near by, all where one dot of the picture meets the next, and 4 of 2,232 at 30 blocks. The single dots that stood beside the edges of
+a mob's parts are gone, 4 around those two and none now, because what lies beside a piece in the picture is the piece's own edge. A pack of the player's own or of the server's changes nothing about it (runs 52292497397 and 52292501748).
 
 **The limit.** `packing.test.js` fails in `ci` when a game up to 1.13.2 has more than 2.8 million dots on its large picture, or more than 180,000 empty ones in the first copy. `build.js` counts both and writes them to `made.json`. A new mob needs nothing by hand, as its picture is laid out like
 the others. If the test fails, look first for a picture that isn't laid out: a window or an item of its own, with much around it that nobody sees. Fill or cut that. Raise the limit only with times from Intel and AMD beside it.
