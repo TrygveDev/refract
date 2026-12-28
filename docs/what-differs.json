@@ -41,7 +41,7 @@
   {"up_to": "1.20.2", "what": "without the pack a crafter opens as a crafting table", "how": "measured"},
   {"up_to": "1.20.2", "what": "a shelf flaps for a moment when clicked", "how": "measured"},
   {"up_to": "1.20.2", "from": "1.17", "what": "on Calcite 1.0 weathered and oxidized copper bulbs, trial spawners and vaults that change give no light until the player comes back", "how": "read in code"},
-  {"up_to": "1.19.4", "what": "a sign shows nothing on its back, whatever is written there", "how": "its own game"},
+  {"up_to": "1.19.4", "what": "a sign flat on a wall shows nothing on its back, which is seen through a fence or glass", "how": "its own game"},
   {"up_to": "1.19.3", "what": "copper armor looks like leather armor dyed like copper when worn", "how": "measured"},
   {"up_to": "1.19.3", "from": "1.17", "what": "the player's own copper boots look like iron boots", "how": "measured"},
   {"up_to": "1.19.3", "from": "1.9", "readme": "From more than 32 blocks away, some newer blocks look like a similar older one."},

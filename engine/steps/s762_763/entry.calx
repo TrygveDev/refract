@@ -11,9 +11,9 @@ module steps.s762_763.entry
 
 import state.{Bound, Dir, State}
 import step.{Step, Table}
-import steps.s762_763.clientbound.{Advancements, BlockAction, BlockChange, BlockEntityData, Chunk, ContainerContent, ContainerSetSlot, Cooldown, DeathCombat, EndCombat, EntityMetadata, FeatureFlags, LevelEvent, LevelParticles, MerchantOffers, MultiBlockChange, OpenSign, OpenWindow, RemoveEntities, Respawn, SetEquipment, Sound, SoundEntity, SpawnEntity, Statistics, UpdateLight, UpdateRecipes}
+import steps.s762_763.clientbound.{Advancements, BlockAction, BlockChange, BlockEntityData, Chunk, ContainerContent, ContainerSetSlot, Cooldown, DeathCombat, EndCombat, EntityMetadata, FeatureFlags, LevelEvent, LevelParticles, MerchantOffers, MultiBlockChange, OpenSign, OpenWindow, RemoveEntities, Respawn, SetEquipment, Sound, SoundEntity, SpawnEntity, Statistics, UnloadChunk, UpdateLight, UpdateRecipes}
 import steps.s762_763.registries.{Login, UpdateTags}
-import steps.s762_763.serverbound.{ContainerClick, SetCreativeModeSlot, UpdateSign}
+import steps.s762_763.serverbound.{ContainerClick, Moved, SetCreativeModeSlot, UpdateSign}
 import steps.s762_763.store.{Store, new_store}
 
 pub fn step() -> Step {
@@ -40,6 +40,7 @@ pub fn step() -> Step {
     t.rewrite<BlockChange>(down, play, cb, "block_change")
     t.rewrite<BlockAction>(down, play, cb, "block_action")
     t.rewrite<BlockEntityData>(down, play, cb, "tile_entity_data")
+    t.custom<UnloadChunk>(down, play, cb, "unload_chunk")
     t.custom<LevelEvent>(down, play, cb, "world_event")
 
     // Registry IDs.
@@ -65,5 +66,9 @@ pub fn step() -> Step {
     t.rewrite<UpdateSign>(down, play, sb, "update_sign")
     t.rewrite<SetCreativeModeSlot>(down, play, sb, "set_creative_slot")
     t.rewrite<ContainerClick>(down, play, sb, "window_click")
+    for name in ["position", "position_look", "vehicle_move"] {
+        t.custom<Moved>(down, play, sb, name)
+        t.quick<Moved>(down, play, sb, name)
+    }
     return t.build(new_store)
 }

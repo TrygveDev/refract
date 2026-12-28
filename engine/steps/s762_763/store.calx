@@ -4,6 +4,7 @@ module steps.s762_763.store
 
 import mappings.lookup.{IdMap}
 import steps.s762_763.names.{GAME_EVENTS_762, GAME_EVENTS_763}
+import steps.s762_763.signs.{Signs}
 import types.ids.{Ids, by_name}
 
 /// Block entity types (registry reports): 1.20.1 inserted `calibrated_sculk_sensor` at 35 and
@@ -35,32 +36,38 @@ pub struct Store {
     pub up: Ids
     /// 1.20.1's game event IDs in 1.19.4, -1 for the `resonate_*` events.
     pub game_events: IdMap
-    /// The section count of each dimension type of the last `login` (its `height` over 16).
-    pub dimensions: Map<String, i32>
-    /// The section count of the player's dimension, or -1 before the `login`.
+    /// The section count of each dimension type of the last `login` (its `height` over 16), and which its lowest section is (its `min_y` over 16).
+    pub dimensions: Map<String, (i32, i32)>
+    /// The section count of the player's dimension, or -1 before the `login`, and which its lowest is.
     pub sections: i32
+    pub lowest: i32
     /// The item displays the client has (`clientbound.turned`).
     pub displays: Set<i32>
+    /// The signs that can be shown from behind.
+    pub signs: Signs
 }
 
 impl Store {
     /// Takes the player into the dimension of type `name`.
     pub fn enter(mut self, name: String) {
-        self.sections = self.dimensions.get(name.copy()) ?? vanilla_sections(name)
+        let (sections, lowest) = self.dimensions.get(name.copy()) ?? vanilla_sections(name)
+        self.sections = sections
+        self.lowest = lowest
         self.displays.clear()
+        self.signs.clear()
     }
 }
 
-/// The section count of the vanilla dimension type `name` (each one's `height` over 16, the
+/// The section count of the vanilla dimension type `name` and its lowest section (each one's `height` and `min_y` over 16, the
 /// `dimension_type` entries of both `login`s), or -1 for another.
-pub fn vanilla_sections(name: String) -> i32 {
+pub fn vanilla_sections(name: String) -> (i32, i32) {
     if name == "minecraft:overworld" or name == "minecraft:overworld_caves" {
-        return 24
+        return (24, -4)
     }
     if name == "minecraft:the_nether" or name == "minecraft:the_end" {
-        return 16
+        return (16, 0)
     }
-    return -1
+    return (-1, 0)
 }
 
 /// A 1.20.1 block entity type as 1.19.4's.
@@ -107,7 +114,7 @@ pub fn new_store() -> Store {
     // The mapping data is generated and checked by its own tests, so a missing table is a
     // build fault.
     let events = by_name(GAME_EVENTS_763.split(" "), GAME_EVENTS_762.split(" "))
-    return Store { down: ids(763, 762)!, up: ids(762, 763)!, game_events: events, dimensions: Map<String, i32>(), sections: -1, displays: Set<i32>() }
+    return Store { down: ids(763, 762)!, up: ids(762, 763)!, game_events: events, dimensions: Map<String, (i32, i32)>(), sections: -1, lowest: 0, displays: Set<i32>(), signs: Signs.new() }
 }
 
 @test
