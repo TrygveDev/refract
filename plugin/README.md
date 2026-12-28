@@ -174,10 +174,16 @@ A player downloads the sounds once, together with the textures (up to 8 MB), and
 | 1.21.11 to 26.1.2 | 5 to 6 MB |
 | 26.2 and 26.3 | 2 MB |
 
-With 10 Mbit/s, 13 MB takes ten seconds. From 1.21.6 on every newer sound is in there. Before that some newer music discs play an old one, and up to 1.18.2 all of them, since they would be up to 19 MB more.
+With 10 Mbit/s, 13 MB takes ten seconds. From 1.21.6 on every newer sound is in there.
+
+**On 1.20.3 to 1.21.5** two to six newer music discs are left over, 4 to 11 MB more. Nobody waits for those: half a minute after a player came in, their game fetches them while they go on playing, with a small message in the corner. They hear them
+from the next time they join. The server has one game at a time do that, and none while somebody else is joining. It remembers whose game has them in `plugins/refract/discs`, an empty file for each player, named by their UUID.
+You can delete that folder: the games of those players then fetch the discs once more.
+
+**On 1.20.2 and older** some newer music discs play an old one, and up to 1.18.2 all of them, since they would be up to 19 MB more. Those games can't fetch anything while you play.
 
 The server hands them out itself, and fetches as much from Mojang once for each version that comes by. They stay in `plugins/refract/files/textures/sounds`, a file of
-2 to 17 MB for each version that has been there, some 280 MB if it was every one. While it runs, Calcite keeps a copy of each beside them. When an update of Refract changes them, the server makes those files again as it starts, and nobody has to come first.
+2 to 17 MB for each version that has been there, and one with the discs, some 320 MB if it was every one. While it runs, Calcite keeps a copy of each beside them. When an update of Refract changes them, the server makes those files again as it starts, and nobody has to come first.
 
 - **Your own steps, and the blocks you dig, break and place yourself,** still sound like the block an older game shows. A game plays these by itself. When somebody else walks, builds or breaks a block, you hear the real sound.
 - **On [1.8](#newer-textures-on-18)** they come with the pack a player turns on there. The file for those who put it in themselves has none.
@@ -306,7 +312,7 @@ startup. New settings are added to your file by themselves.
 | Key | Default | What it does |
 |---|---|---|
 | `newer_textures` | `true` | Offers players on older versions a resource pack that shows [newer blocks and items](#newer-textures) as themselves. |
-| `newer_sounds` | `true` | Gives them [the newer sounds](#newer-sounds) with that pack, up to 13 MB more for each player, once. Needs `newer_textures`. |
+| `newer_sounds` | `true` | Gives them [the newer sounds](#newer-sounds) with that pack, up to 13 MB more for each player, once, and on 1.20.3 to 1.21.5 up to 11 MB of music discs while they play. Needs `newer_textures`. |
 | `newer_textures_displays` | `1024` | How many displays at most each player on 1.19.4 to 26.3 gets over newer blocks near them, 0 to 1024. Players on 1.9 to 1.19.3 get half as many armor stands, which are slower to draw, and those on 1.8 a quarter. With 0 these blocks look like the closest old ones, and a server with many players on 1.9 to 1.12.2 saves [up to 0.1 ms of each tick for each](#newer-textures). |
 | `newer_mobs` | `32` | How many newer mobs near each player on 1.19.4 to 26.3 are shown [as they really look](#newer-mobs), 0 to 256, and half as many on 1.9 to 1.19.3. The others, and with 0 all of them, are the closest old mob. |
 | `newer_textures_1_8` | `false` | Offers the pack to everyone on 1.8 as they join. **Read [the notice](#newer-textures-on-18) first:** without a certain folder, a player's game crashes when they say yes. |
@@ -408,6 +414,7 @@ With Calcite's default settings Refract is granted what it asks for:
 |---|---|
 | `raw_packets` | Translating, login included. Without it Refract can't translate anything |
 | `net_http` and `files` | [Newer textures](#newer-textures): fetching them from Mojang once, reading your own pack, and keeping what was made in `plugins/refract/files`. Denied, players see the old blocks and items and nothing else changes |
+| `data_folder` | Remembering in `plugins/refract/discs` whose game has fetched [the largest music discs](#newer-sounds). Denied, those discs play an old one |
 | `persistence` | Noticing when the fetching has come to a stop, to start it over, which is only kept until the server stops. And remembering what a player on 1.8 answered about the [textures](#newer-textures-on-18): one word, kept with the world |
 
 If you use `require-trusted-plugins=true`, review the library and add `refract` to `trusted-plugins` in `calcite.properties`. A grant in
