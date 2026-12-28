@@ -1,6 +1,6 @@
 // What a client with the pack gets in place of what, read back from the table the engine has.
 import fs from 'node:fs'
-import { items as newest, stateOf } from './data.js'
+import { LYING, items as newest, stateOf } from './data.js'
 
 const TABLE = new URL('../../engine/gen/looks.bin', import.meta.url)
 /** `How.Swap` and `How.Worn` of the engine. A table of the second says more of each item, and what the items go as. */
@@ -46,7 +46,8 @@ export function shownOn (protocol, table = fs.readFileSync(TABLE)) {
     for (let rows = varint(); rows > 0; rows--) {
       item += varint()
       const as = varint()
-      if (as) items.set(named(item), named(as - 1))
+      // A further look of one (`LYING` in items.js) isn't an item.
+      if (as && item < LYING) items.set(named(item), named(as - 1))
       if (worn) skip(1, 2)
     }
     if (worn) skip(varint(), 4)
@@ -72,7 +73,7 @@ export function shownOn (protocol, table = fs.readFileSync(TABLE)) {
       return {
         first: block, pattern, model: worn ? item * MOST_USES + model : model, states: states.map(s => s.models),
         // Under a chest there is its stand-in, and something else only while its lid is up.
-        under: states.map(({ code, models }) => models.some(n => (n & 7) === LID) ? 0 : unders[(code >> 2) - 1] ?? 0), near: states.map(({ code }) => (code & 1) === 1)
+        under: states.map(({ code, models }) => models.some(n => (n & 7) === LID) ? 0 : unders[(code >> 4) - 1] ?? 0), near: states.map(({ code }) => (code & 1) === 1)
       }
     })
     const under = coats.flatMap(c => c.under.map((as, i) => [c.first + i, as])).filter(p => p[1])

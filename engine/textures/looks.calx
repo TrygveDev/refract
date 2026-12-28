@@ -44,6 +44,15 @@ pub enum How {
 /// The model number of an item is this plus its ID.
 pub const MODEL_BASE: i32 = 14000000
 
+/// What is added to the ID of a spear for a further look of it, which the table has as an item of its own (tools/textures/items.js). The first is for
+/// a stack that lies somewhere, up to 1.21.1: its usual model is pressed flat there and has the wrong light. The other is for the hand of somebody else, up to 1.21.3.
+/// It goes as a shield, which is the one thing that game shows held up when somebody uses it, and has another model then, for a charge.
+pub const LYING: i32 = 10000
+pub const GUARD: i32 = 20000
+
+/// And for the player's own hand while they charge, up to 1.21.3 (`steps.s777_778.hand`). From 1.21.4 on the spear's own definition asks for the button.
+pub const OWN: i32 = 30000
+
 /// A resource pack.
 pub struct Pack {
     /// The clients it is for.
@@ -79,7 +88,8 @@ pub struct Coats {
     pub unders: List<i32>
     /// For each state of a block its models, by their place among those of the block. All stairs have the same.
     patterns: List<List<List<i32>>>
-    /// And what lies under them (`codeOf` in tools/textures/coats.js): the place in `unders` from 1 on, times 4, or 0 for the stand-in, and `UNSEEN` and `CLOSE`.
+    /// And what lies under them (`codeOf` in tools/textures/coats.js): the place in `unders` from 1 on, times 16, or 0 for the stand-in, how many eighths of a block the
+    /// game may put that off its place, times 4, and `UNSEEN` and `CLOSE`.
     codes: List<List<i32>>
     blocks: List<Coat>
     /// What makes the place of a model its number: `COAT_BASE`, or 1 for a client that goes by wear, where they start anew with each item. 0 for 1.8, where a
@@ -95,6 +105,8 @@ const CLOSE: i32 = 1
 pub struct Under {
     /// Its place in `Coats.unders` from 1 on, or 0 for the usual stand-in.
     pub place: i32 = 0
+    /// The game puts it up to so many eighths of a block off its place, by where that is, and the models with it.
+    pub leans: i32 = 0
     /// Nothing of it can be seen, so the models needn't be in front of it.
     pub unseen: bool = false
     /// The block is small, and there can be hundreds of it: it is only shown to who is near.
@@ -137,14 +149,14 @@ impl Coats {
         let pattern = self.blocks[block].pattern
         if self.has_lid(pattern, at) { return Under {} }
         let code = self.codes[pattern][at]
-        return Under { place: code >> 2, unseen: code & UNSEEN != 0, close: code & CLOSE != 0 }
+        return Under { place: code >> 4, leans: (code >> 2) & 3, unseen: code & UNSEEN != 0, close: code & CLOSE != 0 }
     }
 
     /// What lies under a chest while its lid is up, as `Under.place`: something drawn as nothing, or the lid of the client's own chest would show. 0 if there is nothing for it, and for all else.
     pub fn raised(self, state: i32) -> i32 {
         let (block, at) = self.find(state) else return 0
         let pattern = self.blocks[block].pattern
-        return if self.has_lid(pattern, at) { self.codes[pattern][at] >> 2 } else { 0 }
+        return if self.has_lid(pattern, at) { self.codes[pattern][at] >> 4 } else { 0 }
     }
 
     fn has_lid(self, pattern: usize, at: usize) -> bool { return self.patterns[pattern][at].any(|n| n & 7 == LID) }
@@ -221,7 +233,7 @@ impl Coats {
             if runs.any(|r| under >= r.first and under < r.first + r.count) { continue }
             for (p, codes) in self.codes.enumerate() {
                 for (at, code) in codes.enumerate() {
-                    if code >> 2 != i32.wrap(i) + 1 or code & UNSEEN == 0 { continue }
+                    if code >> 4 != i32.wrap(i) + 1 or code & UNSEEN == 0 { continue }
                     out.codes[p][at] = 0
                     // A chest is as before, and its lid stays shut.
                     if not self.has_lid(p, at) { out.patterns[p][at].clear() }
@@ -241,7 +253,7 @@ impl Coats {
             var seen: List<i32> = []
             for (at, code) in codes.enumerate() {
                 // What lies under a chest is there for a moment.
-                let place = if self.has_lid(p, at) { 0 } else { code >> 2 }
+                let place = if self.has_lid(p, at) { 0 } else { code >> 4 }
                 if place > 0 and not seen.contains(place) { seen.push(place) }
             }
             places.push(seen)
@@ -544,7 +556,7 @@ fn lies_in(r: mut Reader, state: i32) -> i32? ! WireError {
     for _ in 0..pattern { try skip_pattern(mut r) }
     if usize.wrap(state - from) >= (try r.count(MOST)) { return none }
     for _ in from..state { try skip_state(mut r) }
-    let place = (try r.varint()) >> 2
+    let place = (try r.varint()) >> 4
     if place == 0 { return none }
     // Under a chest it lies while the lid is up, and that is a moment (`Coats.raised`).
     for _ in 0usize..(try r.count(MOST)) { if (try r.varint()) & 7 == LID { return none } }

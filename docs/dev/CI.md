@@ -37,7 +37,7 @@ The first job, "What the change reaches", takes some seconds and says which of t
 |---|---|---|
 | Calx check | `calx check` and `fmt --check`, four files at a time (`.github/scripts/calx-ci.sh`) | Linux, Windows |
 | Calx test | The engine's tests as one program on one machine of each system, and `calx test` for each of the other files with tests ([below](#the-engines-tests-as-one-program)). On `main` and at night `calx test` for every file, four at a time, on two machines with Linux and three with Windows | Linux, Windows |
-| Plugin | `calx doctor` and the native plugin | Linux, Windows |
+| Plugin | `calx doctor` and the native plugin, which on Linux may ask for no newer glibc than 2.34 (`oldest-linux.sh`) | Linux, Windows |
 | Every packet on every version (1 to 2) | The sweeps over blocks, slots, texts, tags, statistics, commands, entities, sounds and the slowest call, and the generated tables, four programs at a time on a machine (`together.sh`) | Linux |
 | Every item (1 to 3) | Every item to a third of the versions and back. The last also puts the three together, fails if a version is missing, and compares `docs/ITEMS.md` | Linux |
 | Harness unit tests | The Node tests, all files side by side | Linux, Windows |

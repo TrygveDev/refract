@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { compare, outside, ticks } from '../../../tools/blocks/table.mjs'
+import { outside } from '../../../tools/blocks/boxes.mjs'
+import { compare, ticks } from '../../../tools/blocks/table.mjs'
 
 const FULL = [[0, 0, 0, 16, 16, 16]]
 const LOW = [[0, 0, 0, 16, 14, 16]]

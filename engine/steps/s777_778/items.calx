@@ -40,6 +40,7 @@ import nbt.tag.{Form, copy}
 import std.nbt.{Tag}
 import steps.s777_778.brews
 import steps.s777_778.armor.{HIDES_DYE_FROM, leather_for, own_leather, stays_usual}
+import steps.s777_778.jukebox
 import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.maps.{DISPENSE_BEHAVIOR, Maps, SILENT_777}
 import steps.s777_778.newer_lines.{Newer}
@@ -48,6 +49,7 @@ import steps.s777_778.own_lines
 import steps.s777_778.quiet.{quiet}
 import steps.s777_778.told.{tell}
 import steps.s777_778.unseen.{ENCHANTMENTS, STORED_ENCHANTMENTS, Unseen, leave_out, put, unshow}
+import textures.looks.{GUARD, LYING, OWN}
 import textures.trims.{LACKS_PATTERNS, PICTURED, off_copper, on_copper}
 import types.hashed.{Hashed}
 import types.parts.{Parts}
@@ -182,20 +184,30 @@ impl Items {
 
     /// A `Slot`: an item stack that may be empty. An item 26.3 has only a stand-in for is marked and
     /// named (`types.substitute`); not named in entity metadata, where `named` is false. `held` says that the player has it in
-    /// a hand (`hand`), and `usual` that it is its stand-in there whatever it is.
-    pub fn slot(self, r: mut Reader, w: mut Writer, named: bool = true, held: bool = false, usual: bool = false) ! Error {
+    /// a hand (`hand`), and `usual` that it is its stand-in there whatever it is. `next` says that a jukebox plays it next (`jukebox`).
+    pub fn slot(self, r: mut Reader, w: mut Writer, named: bool = true, held: bool = false, usual: bool = false, next: bool = false, further: i32 = 0) ! Error {
         var tools = Tools {}
-        try self.slot_at(mut tools, mut r, mut w, 0, named, held, usual)
+        try self.slot_at(mut tools, mut r, mut w, 0, named, held, usual, next, further)
+    }
+
+    /// Whether a jukebox can play `stack`: it says itself what it plays, or it is a disc.
+    pub fn plays(self, stack: List<u8>) -> bool ! Error {
+        var r = Reader.new(stack.copy())
+        if (try r.varint()) <= 0 { return false }
+        let item = try r.varint()
+        var tools = Tools {}
+        let patch = try self.patch(mut tools, mut r, 1)
+        return if patch.says(JUKEBOX_PLAYABLE_778) { patch.body_of(JUKEBOX_PLAYABLE_778) != none } else { own_lines.disc(item) != none }
     }
 
     /// The same with what is known already of the tags that tools say, for the stacks of a window.
-    pub fn stack(self, tools: mut Tools, r: mut Reader, w: mut Writer, named: bool = true, held: bool = false, usual: bool = false) ! Error {
-        try self.slot_at(mut tools, mut r, mut w, 0, named, held, usual)
+    pub fn stack(self, tools: mut Tools, r: mut Reader, w: mut Writer, named: bool = true, held: bool = false, usual: bool = false, further: i32 = 0) ! Error {
+        try self.slot_at(mut tools, mut r, mut w, 0, named, held, usual, further: further)
     }
 
-    /// A stack that somebody has on or in their hand (`set_equipment`): as `slot`, but for armor that the client would see as
+    /// A stack that somebody has on or, if `held`, in their hand (`set_equipment`): as `slot`, but for armor that the client would see as
     /// another (`armor`).
-    pub fn on_somebody(self, r: mut Reader, w: mut Writer) ! Error {
+    pub fn on_somebody(self, r: mut Reader, w: mut Writer, held: bool) ! Error {
         let count = try r.varint()
         if count <= 0 {
             w.varint(0)
@@ -213,7 +225,7 @@ impl Items {
                 item = leather
             }
         }
-        w.varint(try self.stand_in(item, mut patch, 0, true, stays_usual(item, self.client)))
+        w.varint(try self.stand_in(item, mut patch, 0, true, stays_usual(item, self.client), if held { GUARD } else { LYING }))
         patch.write(mut w)
     }
 
@@ -275,7 +287,13 @@ impl Items {
         return looks.rests(item)
     }
 
-    fn slot_at(self, tools: mut Tools, r: mut Reader, w: mut Writer, depth: i32, named: bool = true, held: bool = false, usual: bool = false) ! Error {
+    /// Whether item `item` is a spear that looks another way while the player charges with it.
+    pub fn points(self, item: i32) -> bool {
+        let looks = self.looks else return false
+        return looks.there(item, OWN) != item
+    }
+
+    fn slot_at(self, tools: mut Tools, r: mut Reader, w: mut Writer, depth: i32, named: bool = true, held: bool = false, usual: bool = false, next: bool = false, further: i32 = 0) ! Error {
         let count = try r.varint()
         if count <= 0 {
             w.varint(0)
@@ -284,16 +302,17 @@ impl Items {
         w.varint(count)
         let item = try r.varint()
         var patch = try self.patch(mut tools, mut r, if named { depth } else { depth + 1 })
-        w.varint(try self.stand_in(item, mut patch, depth, named, usual or (held and self.rests(item))))
+        w.varint(try self.stand_in(item, mut patch, depth, named, usual or (held and self.rests(item)), if named { further } else { LYING }))
         if named { try tell(mut patch, self.maps) }
+        if next { try jukebox.say(mut patch, self.maps) }
         patch.write(mut w)
     }
 
     // Item `item` in the destination, as `types.item` does it: a stand-in's patch gets its mark
     // and name going down, and loses them going up. A `usual` one gets nothing of the pack's. What lies in another stack, at a
     // `depth` above 0, gets no wear for its look: a game that goes by the wear shows no more of it than its name, and all the steps
-    // would carry it for each of the thousands of stacks in somebody's boxes.
-    fn stand_in(self, item: i32, patch: mut Patch, depth: i32, named: bool, usual: bool = false) -> i32 ! Error {
+    // would carry it for each of the thousands of stacks in somebody's boxes. `further` says which look it is to have there, if it has more than one (`textures.looks.LYING`).
+    fn stand_in(self, item: i32, patch: mut Patch, depth: i32, named: bool, usual: bool = false, further: i32 = 0) -> i32 ! Error {
         // A stack that says itself what it plays is another disc than the game's.
         let song = if named and depth == 0 and self.maps.down() and not patch.says(JUKEBOX_PLAYABLE_778) { own_lines.song_of(item, self.client) } else { none }
         if self.maps.down() {
@@ -306,6 +325,7 @@ impl Items {
             try self.unseen.show(mut patch, self.maps, named, others)
             if hides { try self.cover(mut patch) }
         } else {
+            try jukebox.unsay(mut patch)
             try unshow(mut patch)
             try Items.unbrewed(mut patch)
         }
@@ -320,8 +340,10 @@ impl Items {
                 return try patch.settle(self.maps.ids, item, mapped, named, kinds)
             }
             let bare = try self.bare(item, patch)
+            var there = item
             if let looks = self.looks {
-                if let (c, body) = looks.model(item) {
+                there = looks.there(item, further)
+                if let (c, body) = looks.model(there) {
                     _ = patch.give(c, c, body)
                 }
                 if not bare {
@@ -332,7 +354,7 @@ impl Items {
                         _ = patch.give(c, c, sent)
                     }
                 }
-                if depth == 0 { try looks.wear(item, mut patch) }
+                if depth == 0 { try looks.wear(there, mut patch) }
             }
             // Behind the wear, whose item writes no line, but hides one of its own.
             if named and depth == 0 { try own_lines.show(mut patch, item, song, self.songs, self.maps, self.client) }
@@ -340,7 +362,7 @@ impl Items {
                 _ = patch.give(DYED_COLOR_778, try self.dye(), dye)
                 if self.client >= HIDES_DYE_FROM { _ = try patch.leave_out(try self.dye()) }
             }
-            if let (shown, name, rarity) = self.goes_as(item, bare) {
+            if let (shown, name, rarity) = self.goes_as(there, bare) {
                 try patch.stand_for(self.maps.ids, item, name, rarity, named, kinds)
                 return try self.maps.item(shown)
             }
@@ -369,8 +391,11 @@ impl Items {
             patch.take_back(TOOLTIP_DISPLAY, Writer.on([1, 0, 1, u8.wrap(DYED_COLOR_778)]))
         }
         if let looks = self.looks {
-            if let (c, body) = looks.model(back) {
-                patch.take_back(c, body)
+            // One that a creative player took out of a frame by a click has the look it had there, and one from their hand may have that of a charge.
+            for look in [back, looks.there(back, LYING), looks.there(back, OWN)] {
+                if let (c, body) = looks.model(look) {
+                    patch.take_back(c, body)
+                }
             }
             if let (c, body) = looks.dressed(back) {
                 patch.take_back(c, body)

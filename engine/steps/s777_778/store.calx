@@ -3,6 +3,7 @@ module steps.s777_778.store
 
 import steps.s777_778.hand.{Hand}
 import steps.s777_778.items.{Items, Tools}
+import steps.s777_778.jukebox.{Jukebox}
 import steps.s777_778.laid.{Laid}
 import steps.s777_778.lights.{Lights}
 import steps.s777_778.looks.{Look}
@@ -40,8 +41,8 @@ pub struct Store {
     /// dimension type, from `login` and `respawn`, -1 until known. They place the fire and the obstacles in chunks.
     pub min_ys: List<i32>
     pub dimension: i32
-    /// The window of the open jukebox, which the client has as a chest. -1 for none.
-    pub jukebox: i32
+    /// The window of a jukebox, which the client has as a chest.
+    pub jukebox: Jukebox = Jukebox {}
     /// The fire in the client's world, and the ones the client has punched and the server hasn't
     /// answered yet (`clientbound.BlockChange`).
     pub fires: Fires
@@ -65,6 +66,8 @@ pub struct Store {
     /// The trial spawners of the last change of blocks that had any, with their states. The server tells of what is in a block right behind the
     /// block (`ChunkHolder.broadcastChanges`, 26.4.1 jar), and only the state says whether a trial spawner shows its mob (`cages`).
     pub trials: List<(Position, i32)>
+    /// The block the player clicked last with the main hand, for a client that has no lectern (`types.lecterns`). None once it is known to be none with a book.
+    pub used: Position? = none
     /// Whether the client has the pack's recordings of newer sounds, and for the number of each song that has one there the number of the song
     /// that plays it (`registries`).
     pub sounding: bool = false
@@ -76,7 +79,7 @@ pub fn new_store() -> Store {
     // build fault.
     let down = Items.new(Maps.between(778, 777)!)
     let up = Items.new(Maps.between(777, 778)!)
-    return Store { down: down, up: up, entities: Map<i32, i32>(), me: -1, min_ys: [], dimension: -1, jukebox: -1, fires: Fires.new(), punched: [], obstacles: Obstacles.new(), cursor_sent: false, coats: Laid.new(), shelves: Shelves.new(), trials: [] }
+    return Store { down: down, up: up, entities: Map<i32, i32>(), me: -1, min_ys: [], dimension: -1, fires: Fires.new(), punched: [], obstacles: Obstacles.new(), cursor_sent: false, coats: Laid.new(), shelves: Shelves.new(), trials: [] }
 }
 
 /// Tells the storage which client it is for, whose texts the codecs write.
