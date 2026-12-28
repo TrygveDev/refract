@@ -331,8 +331,8 @@ the player: from y 0 to 255 near the ground, from y -64 to 191 in a mine, and fr
 So they can go, dig and build everywhere.
 
 **Deep down and high up the height on F3 is off by 64.** Below y 40 it reads 64 more than the server's, and above y 208 64 less, so a player who writes down where a base is
-should know that. Between y 56 and 176 the two are always the same. Coordinates in chat, on signs and in commands are the server's everywhere, but Tab in a command such as `/tp` fills in the height
-the player reads.
+should know that. Between y 56 and 176 the two are always the same. Coordinates in chat, on signs and in commands are the server's everywhere. Tab in a command such as `/tp` fills in `~ ~ ~`, the
+player's own place, and not the block they look at.
 
 - **It moves when a player gets below y 40 or above y 208**, and back again between y 56 and 176. In a mine there is nothing to see of it but a picture that stands still for a
   moment. Up in the air the land is gone for a moment, on a slow connection for up to a second, and mobs for a fifth of a second.
@@ -378,7 +378,7 @@ world lies at y -64 to -61, so those players would be stuck under the bedrock.
 
 With `false`, Refract moves every position the game sends as a position. It doesn't change numbers
 in text: a coordinate in chat, on a sign or in a command keeps the server's height. From 1.13, Tab
-in a command such as `/tp` fills in the height the player reads, which is 64 too high.
+in a command such as `/tp` fills in `~ ~ ~`, the player's own place, and not the block they look at: the game would give its height 64 too high.
 
 ## Debug mode
 

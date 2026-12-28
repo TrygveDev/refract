@@ -368,6 +368,8 @@ need (`plates.js`, `WORTH`): first what whole walls and floors are built of, the
 | **A stand that goes is drawn until the next tick**, like on every version up to 1.13.2 | It takes its hat off before it goes |
 | **Light.** A stand is as bright as the place its feet are in | They are in the place beside that side. Under a ceiling they are two places down, so a ceiling with only one free block below it shows the stand-in from below (`TWO_BELOW`) |
 | **Pictures that can't be turned as they should.** A log on its side, a pillar and a barrel turn their picture by a half on two sides | It is upside down there. On these pictures that shows only up close (`EITHER_WAY`) |
+| **1.8 puts no solid block where a stand has its feet**, not even one without a size, and that is the free place beside each side. It then says only that the item was used in the air | Refract makes that click itself (`engine/in_the_way.calx`). If nothing was clicked in that tick and the player looks through such a place, the host looks for the first block in their line of sight, with the boxes that 1.8 has for it (`tools/blocks/aims.mjs`), and the server gets a click on that side, as from a 26.4.1 client. It decides as ever, so nobody builds into a mob or into themselves. The block is there after a round trip, with its sound and the swing of the arm |
+| **Another place for the stands was no way out.** On the very edge of a place one isn't in the way | One item has one way to lie on a head. If the sides and the top were on such an edge, the pictures couldn't lean any more and would flicker from afar, and the stand for the underside would still be in the middle of a place |
 | **1.8.0 can click on such a stand.** Markers came in 1.8.1, and all of 1.8 speaks one protocol | The first click on one tells. Then that player gets the stand-ins alone, as before, and the server never hears of the click (`Laid.unwanted`) |
 
 ### In the hand
@@ -412,6 +414,18 @@ sword (`STACKS`), some 120 to 150 as each.
 Up to 1.21.3 a stand-in has one look, whatever state the item is in: a recovery compass points one way, and a
 bundle doesn't show whether there is something in it. From 1.21.4 the pack has the newest game's own item
 definitions, which say what changes the look.
+
+**A spear has two pictures**, a thick one for a slot and a long, thin one for the hand, and those games have one model for both. So ours has both in it, across from each other (`SPEAR` in `shapes.js`), and what a game
+does to a model in each place hides one of them. In a slot, in a frame and on the ground the spear is looked at from its tip and pressed next to flat, and the picture for the slot is made four times as large. In
+the hand that one is pressed together instead, and lies inside the head. The spear is as thick there as 26.4.1's by 24 copies of its picture, one behind another. With sides of its own, as the game gives a picture, it
+was a dark block over every slot, frame and spear on the ground, because one looks at those from the tip (run 52187087893). A copy has no width from there, and in the hand the light on a side is that on the front.
+Seen beside 26.4.1 in Mojang's own 1.9.4, 1.12.2, 1.16.5, 1.21.3, 1.21.4 and 1.21.10 (scene `charging-spear.json`, run 52189551989, every picture looked at). What is pressed that flat has the wrong light in a frame and on
+the ground up to 1.20.4: 1.9.4 and 1.12.2 draw it as bright as its picture is, and 1.16.5 at some 60 % of what it should be.
+
+The newest game also lifts the arm that holds a spear, by 26 degrees more than with a sword, and older ones don't: there the
+spear is turned by as much, up to 1.21.10. While somebody charges with one, the arm of 1.21.2 to 1.21.10 is that of a raised shield, and from 1.21.4 on the spear has a model for that too, which points along
+the look (`HOLDS` in `files.js`). On 1.21.2 and 1.21.3 it stands upright then.
+The newest game's arm also follows the head (`SpearAnimations.thirdPersonHandUse`, 26.4.1) and an older one's the body, so there a spear leans to the side while somebody looks over their shoulder. A model can't know of that.
 
 **A stack of an item that wears out.** Most missing items stack, and 1.9 to 1.13.2 only tell items apart that wear out
 and so don't stack themselves. What these games do with such a stack was tried in Mojang's own 1.12.2 and 1.13.2 on 22 December 2026
