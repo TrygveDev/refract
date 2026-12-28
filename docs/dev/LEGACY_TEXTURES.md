@@ -426,8 +426,9 @@ that lies somewhere is an item of its own in the table (`LYING` in `data.js`), w
 
 The newest game also lifts the arm that holds a spear, by 26 degrees more than with a sword, and older ones don't: there the
 spear is turned by as much, up to 1.21.10. While somebody charges with one, the arm of 1.21.2 to 1.21.10 is that of a raised shield, and from 1.21.4 on the spear has a model for that too, which points along
-the look (`HOLDS` in `files.js`). Older games know no such model, and up to 1.21.1 no arm either: what
-they show held up when somebody uses it is a shield, and that has another model while it is. So up to 1.21.3 a spear in somebody else's hand goes as a shield (`GUARD` in `data.js`) that looks like the spear at rest,
+the look (`HOLDS` in `files.js`).
+
+Older games know no such model, and up to 1.21.1 no arm either. What they show held up when somebody uses it is a shield, and that has another model while it is. So up to 1.21.3 a spear in somebody else's hand goes as a shield (`GUARD` in `data.js`) that looks like the spear at rest,
 and like the charged one while it is held up. The player's own stays what it was, since a shield in their hand would block and slow them. Three things about it:
 
 - Up to 1.10.2 the game colors a flat picture on a shield like a banner, by the number of the stack (`ItemColors`, 1.10.2 jar), and a charged spear was blue (run 52195184537). One with sides of its own isn't colored.
@@ -435,6 +436,17 @@ and like the charged one while it is held up. The player's own stays what it was
 - Up to 1.12.2 the arm goes down when the stack in the hand is another one, which it is after a hit that wears the spear. *Read in the jars.*
 
 Seen beside 26.4.1 in Mojang's own 1.9.4, 1.10.2, 1.11.2, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.20.4, 1.21.1 and 1.21.3 (`charging-spear.json`, run 52196985870, every picture looked at).
+
+The player's own arm is another matter. A game that hears that its player uses something walks at a fifth of its speed, where a charge does nothing on foot, so it isn't told (`engine/steps/s773_774/spears.calx`), and
+nothing in a stack makes it use a sword without that. But from 1.21.4 on an item definition can ask for a key: a spear that is selected and has `key.use` down is drawn as in the newest game's `SpearAnimations.firstPersonUse`, after its
+first second, and from outside it lies along the look in the fist of the arm that hangs down (`OWN_CHARGED`). It also does while the button works a door, and not for a spear in the other hand, since the definition can't tell what is used.
+Seen beside 26.4.1 in Mojang's own 1.21.4, 1.21.5, 1.21.8 and 1.21.10 (`charging-spear.json`, runs 52191268871 and 52193283184).
+
+Up to 1.21.3 no model can ask for a key. There the stack in the player's hand gets another look from when the server says that they use it until it says that they don't (`uses_now` in `engine/steps/s777_778/hand.calx`),
+and in that look the spear is held as from 1.21.4 on (`OWN` in `data.js`). It comes a trip to the server and back after the button. The hand goes down and up again for some 0.3 seconds both times, as it does for any other
+stack (`ItemInHandRenderer.tick`, 1.16.5 and 1.21.1). Up to 1.13.2 the slot doesn't show meanwhile how worn the spear is, because the look is in the wear.
+Seen beside 26.4.1 in Mojang's own 1.9.4, 1.10.2, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.20.4, 1.20.6, 1.21.1 and 1.21.3 (`charging-spear.json`, run 52197252571, every picture looked at).
+
 The newest game's arm also follows the head (`SpearAnimations.thirdPersonHandUse`, 26.4.1) and an older one's the body, so there a spear leans to the side while somebody looks over their shoulder. A model can't know of that.
 
 **A stack of an item that wears out.** Most missing items stack, and 1.9 to 1.13.2 only tell items apart that wear out
@@ -1087,10 +1099,10 @@ beside the looks: `engine/gen/sounds.bin`, written by `tools/textures/sounds.js`
 they lack, which recordings those need, and under which SHA-1 Mojang hands each one out. Names, sizes and sums are all that is in Refract.
 
 **Which ones.** First the 5 MB that are worth most. What a recording is worth is how often its sound is heard (`tools/textures/sounds.txt`: steps, digging and a mob's own
-noise first), and a second recording of the same sound is worth less than the first. Then one recording for every other sound that a server or Refract can play, unless it is larger than 100 KB, as only discs are. What a game has itself is named in the list and not brought. Nothing else of
+noise first), and a second recording of the same sound is worth less than the first. Then one recording for every other sound that a server or Refract can play, unless it is larger than 100 KB, as only discs are. And if there are less than 8 MB by then, one for each sound that is left, the smallest first, discs and what a game plays by itself too, until there are 8 MB. So a game from 1.21.6 on has them all, and an older one from 1.19.3 on lacks two to seven discs. What a game has itself is named in the list and not brought. Nothing else of
 `sounds.json` is changed: the pack has a namespace of its own, `refract`, so it stands in the way of no game's sound and no other pack's.
 
-How much that should be was weighed on 24 December 2026. The time is that of the sounds alone on a line of 10 Mbit/s, which a player waits for once:
+How much that should be was weighed on 24 December 2026, without the 8 MB, which came on the 28th. They change nothing up to 1.18.2, where there is more already. The time is that of the sounds alone on a line of 10 Mbit/s, which a player waits for once:
 
 | What comes along | 1.9.4 | 1.16.5 | 1.20.4 | 26.3 | What is still wrong |
 |---|---:|---:|---:|---:|---|
@@ -1111,7 +1123,8 @@ publishes up to 250 MiB. All recordings would be over the limit of 1.9 to 1.12.2
 **Making one** (`engine/textures/gathering.calx`, and `plugin/sounds.calx` for what it needs of Calcite). The first player who could use a pack has it made. Up to 1.20.2 it begins with the textures, out of [the pieces](#in-small-steps). Then come 40 to 1,050
 recordings, each a file of its own at `resources.download.minecraft.net`, two at a time at most, so one of the three turns is left for a pack somebody waits for. Each is checked against its SHA-1 and goes behind the ones before in the
 file, then the list of sounds, then the zip's own list. Calcite gives all calls of a plugin in one tick 10 ms together, and what a call over that did has not happened, so what is remembered
-says which answers are still to come, and one that stays away is asked for again. On GitHub's machines a pack is there 4 (26.1.2) to 30 seconds (1.9.4) after the player (run 51581309596). With 8 at a time it was three, but then a slow server could lose more than three calls in a minute. It stays in `textures/sounds`, and the next start only checks and serves it.
+says which answers are still to come, and one that stays away is asked for again. A recording over 256 KB, as every disc is, comes in parts of so many bytes, one after the other and after all the others, because one answer
+of a megabyte would take the time of a whole tick. The table has the SHA-1 of each part and the CRC-32 of the whole, which the zip wants in front of it. On GitHub's machines a pack is there 4 (26.1.2) to 30 seconds (1.9.4) after the player (run 51581309596). With 8 at a time it was three, but then a slow server could lose more than three calls in a minute. It stays in `textures/sounds`, and the next start only checks and serves it.
 
 **After an update** of Refract with other sounds or textures, the server makes the packs anew as it starts, one after the other, for each version that had one. So players hear newer sounds at their first visit
 after it too. The old file's name says which version it was for, and it stays until the new one is served, so a server that is stopped in between goes on with it at the next start. A version somebody joins with in the meantime goes first.
@@ -1125,11 +1138,15 @@ server's address in it, and its file the SHA-1 of the server's list, so the one 
 A player who comes before it is there gets what there is by then, so the first ones on a new server download the server's files up to three times: alone, with the textures, and with the sounds.
 
 It isn't made where it would be larger than the game takes: 50 MB (52,428,800 bytes) up to 1.14.4, 100 MB up to 1.17.1 and 250 MB from 1.18 on (*read in code*). Nor is it where it would take the room of a pack that matters more. Calcite hands out 1 GiB
-for one plugin, and Refract's own packs and one with the textures for each version come first (`has_room`). With a pack of 10 MB every version gets its sounds, with one of 25 MB half of them do, those that come first,
-and from 47 MB on none. The log says which don't. On the disk they take as much again as the joined ones without the sounds, and the sounds.
+for one plugin, and Refract's own packs and one with the textures for each version come first (`has_room`). With a pack of up to 14 MB every version gets its sounds, with one of 25 MB eight of the 18 downloads do, those that come first,
+and from 43 MB on none. The log says which don't. On the disk they take as much again as the joined ones without the sounds, and the sounds.
 
 **What a player is told.** Once the game says it has the pack, a sound the pack has goes out as `refract:block.deepslate.step` instead of its stand-in (`textures.sounds`, `types/sound.calx`), at
 once after the answer and never before. A no, a failed download or another plugin's pack in its place leaves everything as it was.
+
+**A jukebox** (`with_recordings` in `steps/s777_778/registries.calx`). Up to 1.20.6 the song of a disc the game lacks is played by the name of its sound, so it goes the same way. From 1.21 on the game takes what it plays from
+the list of songs, which it gets before anybody knows whether it says yes to the pack. So each song the pack can have a recording of is in that list twice: as the server has it, and behind all of the server's with the pack's sound. A
+jukebox begins the second one for who has the pack.
 
 **What it doesn't reach.** Steps, digging, and from 1.9 on placing are played by the player's own game, by the sound group of the block it shows them. So the player's own steps on deepslate sound like its stand-in, with the pack too, while
 everybody else's sound right. Three ways around it were looked at on 24 December 2026, *read in the code* of 1.14.4, 1.16.5, 1.20.1 and 26.3, and none works:

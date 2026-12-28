@@ -39,6 +39,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - With `whole_height = true` or `true_heights = true`, players on 1.16.5 and older with the pack have their clouds again. The server makes those packs once more at its first start, and players download them
   again (#672).
 - With the pack, a spear in somebody's hand is as long and thin on 1.9 to 1.21.3 as it is on 26.4.1, and is held upright up to 1.21.10. It was a small flat picture, or lay across the player. From 1.21.4 on it points forward when they charge (#749).
+- With the pack, players on 1.21.4 to 1.21.10 see their own spear point forward while they charge. It stayed upright, and only other people's moved (#784).
 - A chest and an inventory of blocks, food and other plain things take a quarter of the time on 1.12.2 and older (#670).
 - A chest of full written books takes about half the time on every older version (#673).
 - A chest and an inventory of enchanted gear take about a fifth less time on 1.15.2 and older (#676).
