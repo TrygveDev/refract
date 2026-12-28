@@ -1,26 +1,26 @@
 {
   "1.8.9": {
-    "together": 199,
-    "entity_velocity": 167,
-    "entity_head_rotation": 88,
-    "rel_entity_move": 289,
-    "entity_move_look": 294,
-    "entity_look": 242
+    "together": 173,
+    "entity_velocity": 147,
+    "entity_head_rotation": 89,
+    "rel_entity_move": 240,
+    "entity_move_look": 244,
+    "entity_look": 214
   },
   "1.16.5": {
-    "together": 172,
-    "entity_velocity": 156,
-    "entity_head_rotation": 96,
-    "rel_entity_move": 228,
-    "entity_move_look": 232,
-    "entity_look": 206
+    "together": 155,
+    "entity_velocity": 141,
+    "entity_head_rotation": 98,
+    "rel_entity_move": 197,
+    "entity_move_look": 200,
+    "entity_look": 184
   },
   "1.21.8": {
-    "together": 128,
-    "entity_velocity": 124,
-    "entity_head_rotation": 92,
-    "rel_entity_move": 155,
-    "entity_move_look": 155,
-    "entity_look": 128
+    "together": 122,
+    "entity_velocity": 118,
+    "entity_head_rotation": 94,
+    "rel_entity_move": 141,
+    "entity_move_look": 142,
+    "entity_look": 126
   }
 }
