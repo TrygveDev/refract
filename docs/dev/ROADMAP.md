@@ -79,6 +79,9 @@ packets. What is left:
 - **A horse's copper or netherite armor looks like leather armor in its color** from 1.14 to 1.21.1. Nothing mends it: the game draws a horse's armor by the item alone, leather is the only one that takes a color, and a trim,
   which is how the player's own gets its picture, isn't drawn on a horse. *Read in the jars.*
 - **Copper and netherite armor say "Dyed" below their name** up to 1.12.2. Nothing mends it: the game writes that line for the same number it colors the leather by, and hides it for nothing else. *Read in the jars.*
+- **The recipe book shows what a recipe takes as stand-ins with the pack too** from 1.13 to 1.21.1. What comes out of it is itself. *Read in code.* Start: `write_ingredient` in `engine/steps/s767_768/recipes.calx`, which
+  writes an item without its look. An item with one wouldn't be the item the game counts in the inventory, so that has to be looked at first. And who takes the pack in the middle of a visit keeps the book as it was until
+  they join again, on every version. *Read in code.*
 - **A hotbar saved in creative mode forgets enchantments in full boxes** if it was saved while many boxes were in sight and is loaded
   on another day. *Read in code.* Why is in [MAPPINGS](MAPPINGS.md), "Creative stacks".
 - **A creative player who picks an item off a frame** on 1.21.3 or older gets it without what the version doesn't know. The game
