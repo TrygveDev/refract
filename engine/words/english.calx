@@ -90,6 +90,9 @@ fn name_of(key: String) -> String? {
         if family == "painting" and last == "title" {
             return some(title(id))
         }
+        if family == "painting" and last == "author" {
+            return some(painter(id))
+        }
         if family == "item" and id == "shield" {
             return some("{title(last)} Shield")
         }
@@ -114,6 +117,12 @@ fn name_of(key: String) -> String? {
         }
     }
     return none
+}
+
+// Who painted picture `id`: Kristoffer Zetterstrand nearly all of them.
+fn painter(id: String) -> String {
+    if "earth fire water wind wither".split(" ").contains(id) { return String("Mojang") }
+    return String(if "baroque dennis humble meditative prairie_ride unpacked".split(" ").contains(id) { "Sarah Boeving" } else { "Kristoffer Zetterstrand" })
 }
 
 // The name of a block, item or entity by its ID, with the ways vanilla turns an ID around.

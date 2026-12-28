@@ -45,7 +45,7 @@
 ///                                    there are any how much faster and how strong they are, how strong at least, and how much legs and clock count,
 ///                                    and for each which bone, around which axis, how far, how often, from where and what more (`Wave`), in
 ///                                    ten-thousandths but for the first two. Out comes where its parts are joined and how they move (`bones.calx`)
-///               9 pictures on one:   how wide and high that is, how many pieces of the first go there, and for each: where it is from the left and from the
+///               9 pictures on one:   how wide that is, how high, how many pieces of the first go there, and for each: where it is from the left and from the
 ///                                    top, how wide and high, and where it goes. Then how many more pictures there are, each as where in the
 ///                                    originals and so on, and its pieces
 ///              10 a square picture:  as 2, with nothing to be seen on the right or below, and with a list of its colors
@@ -794,13 +794,13 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         return try turn_models(all, f64(grow) / 1000.0, without)
     }
     if kind == 9 {
-        let side = try number(mut r)
+        let (width, height) = (try number(mut r), try number(mut r))
         var parts: List<(List<u8>, List<Piece>)> = [(plain.copy(), try snippets(mut r))]
         for _ in 0usize..(try r.count(MOST)) {
             let more = try original(mut r, originals)
             parts.push((more, try snippets(mut r)))
         }
-        return try sheet(side, parts)
+        return try sheet(width, height, parts)
     }
     if kind == 7 or kind == 8 {
         var classes = List<Class>()

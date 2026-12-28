@@ -4,6 +4,9 @@
 // client has no file of that name. What an older game can't read is changed where the pack is made,
 // by the edits here: the repository has the edits, never the files.
 
+/** The patterns of trims that engine/textures/trims.calx knows on copper armor. */
+export const PATTERNS = ['coast', 'dune', 'eye', 'host', 'raiser', 'rib', 'sentry', 'shaper', 'silence', 'snout', 'spire', 'tide', 'vex', 'ward', 'wayfinder', 'wild', 'bolt', 'flow']
+
 /** What a file of a pack is made of. The numbers are those of `Make` in recipe.calx. */
 export const text = json => ({ kind: 0, json })
 export const copy = file => ({ kind: 1, file })
@@ -39,10 +42,10 @@ export const turnedBy = (file, how, x, y, grow, without, more = []) => ({ kind: 
 export const mobPart = (files, how, part) => ({ kind: part === 'sheet' ? 8 : 7, files, how, part })
 
 /**
- * A square picture `side` dots wide with pieces of others on it, and nothing in between. `parts` are [[file, pieces]], and a piece is where it is in
- * the picture, how large, and where it goes: [x, y, width, height, x, y].
+ * A picture `width` dots wide with pieces of others on it, and nothing in between. `parts` are [[file, pieces]], and a piece is where it is in
+ * the picture, how large, and where it goes: [x, y, width, height, x, y]. Where it has nothing there is what the one before it has.
  */
-export const sheet = (side, parts) => ({ kind: 9, file: parts[0][0], more: parts.slice(1).map(p => p[0]), side, pieces: parts.map(p => p[1]) })
+export const sheet = (width, parts, height = width) => ({ kind: 9, file: parts[0][0], more: parts.slice(1).map(p => p[0]), width, height, pieces: parts.map(p => p[1]) })
 
 // In the order the engine has them.
 const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
@@ -120,11 +123,21 @@ export const HELD = { model: 'refract:item/spear', turn: 45, scale: [0.48, 0.48,
  */
 const CHARGED = { right: { rotation: [-50, -2, -69], translation: [4.3, 3, 2.2] }, left: { rotation: [130, 2, -111], translation: [4.3, 3, 2.2] } }
 
+/**
+ * And how the player's own is held while they charge. Their arm stays at rest, as their game isn't told that they use anything (`engine/steps/s773_774/spears.calx`).
+ * Before their eyes it is where the newest game has it after a second (`SpearAnimations.firstPersonUse`, 26.4.1), and from outside it lies along the look, in the fist.
+ */
+const OWN_CHARGED = {
+  first: { right: { rotation: [115, 0, 125], translation: [4.13, 1.11, -0.67] }, left: { rotation: [-65, 0, 55], translation: [4.13, 1.11, -0.67] } },
+  third: { right: { rotation: [-13.5, 0.3, -39.1], translation: [-0.4, 1.78, 0.09] }, left: { rotation: [166.5, -0.3, -140.9], translation: [-0.4, 1.78, 0.09] } }
+}
+
 const round = n => Math.round(n * 1e4) / 1e4
 // The ways a spear is held in the pack: the name of the model, and what each hand's place in the newest client's becomes.
 const HOLDS = {
   held: { name: `minecraft:${SPEAR}`, as: (held, person) => person === 'third' ? { ...held, rotation: held.rotation.map((n, i) => i ? n : n + LIFTED) } : held },
   charged: { name: 'refract:item/spear_charged', as: (held, person, hand) => person === 'third' ? { ...held, ...CHARGED[hand] } : held },
+  own: { name: 'refract:item/spear_own_charged', as: (held, person, hand) => ({ ...held, ...OWN_CHARGED[person][hand] }) },
   both: {
     name: `refract:${SPEAR}`,
     parent: HELD.model,
@@ -396,8 +409,8 @@ export class Files {
   }
 
   /**
-   * How a spear is held in a game that doesn't lift the arm for it, so that it is where it is in the newest. `how`: at rest (`held`), charged with, or by the model
-   * `spear` in shapes.js puts in the pack, which has the picture for a slot in it too (`both`). Returns the model's name.
+   * How a spear is held in a game that doesn't lift the arm for it, so that it is where it is in the newest. `how`: at rest (`held`), charged with by somebody else
+   * (`charged`) or by the player (`own`), or by the model `spear` in shapes.js puts in the pack, which has the picture for a slot in it too (`both`). Returns the model's name.
    */
   spear (how) {
     const { name, parent, as } = HOLDS[how]
@@ -411,14 +424,23 @@ export class Files {
     return name
   }
 
-  /** The definition of the spear `name`, whose picture for the hand is `layer0`, for a game that has definitions and doesn't lift the arm for it. */
+  /**
+   * The definition of the spear `name`, whose picture for the hand is `layer0`, for a game that has definitions and doesn't lift the arm for it. Somebody else charges
+   * when the server says so. The player does as long as the button is down, if the spear is what they hold: a spear in the other hand may not be what they use.
+   */
   spearDefinition (name, layer0) {
     this.spear('held')
-    const charged = `refract:item/${name}_charged`
-    this.put(`assets/${charged.replace(':', '/models/')}.json`, text({ parent: this.spear('charged'), textures: { layer0 } }))
-    const model = m => ({ type: 'minecraft:model', model: m })
+    const model = how => {
+      const it = `refract:item/${name}_${how}`
+      this.put(`assets/${it.replace(':', '/models/')}.json`, text({ parent: this.spear(how), textures: { layer0 } }))
+      return { type: 'minecraft:model', model: it }
+    }
+    const when = (property, yes, no, more) => ({ type: 'minecraft:condition', property: `minecraft:${property}`, ...more, on_true: yes, on_false: no })
     this.definition(name, s => {
-      const out = changes(s, /(?<="fallback"\s*:\s*)\{[^{}]*\}/g, ([inHand]) => JSON.stringify({ type: 'minecraft:condition', property: 'minecraft:using_item', on_true: model(charged), on_false: JSON.parse(inHand) }))
+      const out = changes(s, /(?<="fallback"\s*:\s*)\{[^{}]*\}/g, ([it]) => {
+        const rests = JSON.parse(it)
+        return JSON.stringify(when('using_item', model('charged'), when('selected', when('keybind_down', model('own'), rests, { keybind: 'key.use' }), rests)))
+      })
       if (out.length !== 1) throw new Error(`${name} is drawn another way now`)
       return out
     })
@@ -474,25 +496,31 @@ export class Files {
   /**
    * The armor `name` as a trim that covers all of the armor beneath, for games that draw trims and go by the item for the rest: a picture for the
    * leggings and one for the other pieces, and their place in the list the game has of such pictures. The patterns of trims the game
-   * lacks come along (engine/textures/trims.calx): it gives those the colors of each material itself, as it does its own.
+   * lacks come along (engine/textures/trims.calx): it gives those the colors of each material itself, as it does its own. And each pattern comes on this armor, for a piece that has it.
    */
   trims (name) {
     if (name !== 'copper') throw new Error(`engine/textures/trims.calx has no trim for ${name} armor`)
     const pictures = { [`worn_${name}`]: 'humanoid', [`worn_leggings_${name}`]: 'humanoid_leggings' }
     for (const [own, layer] of Object.entries(pictures)) this.put(`assets/refract/textures/trims/models/armor/${own}.png`, copy(`textures/entity/equipment/${layer}/${name}.png`))
     const sources = Object.keys(pictures).map(own => ({ type: 'single', resource: `refract:trims/models/armor/${own}` }))
-    const newer = this.newest.list('textures/trims/entity/humanoid/').filter(file => file.endsWith('.png')).map(file => file.slice(file.lastIndexOf('/') + 1, -4))
-      .filter(pattern => !this.client.has(`textures/trims/models/armor/${pattern}.png`))
-    if (newer.length) {
-      const strange = newer.find(pattern => !['bolt', 'flow'].includes(pattern))
-      if (strange) throw new Error(`engine/textures/trims.calx has no pattern ${strange}`)
-      const textures = newer.flatMap(pattern => [[pattern, 'humanoid'], [`${pattern}_leggings`, 'humanoid_leggings']].map(([own, layer]) => {
-        this.put(`assets/refract/textures/trims/models/armor/${own}.png`, copy(`textures/trims/entity/${layer}/${pattern}.png`))
-        return `refract:trims/models/armor/${own}`
-      }))
-      const own = this.client.json('atlases/armor_trims.json').sources.find(source => /(^|:)paletted_permutations$/.test(source.type))
-      sources.push({ ...own, textures })
-    }
+    const patterns = this.newest.list('textures/trims/entity/humanoid/').filter(file => file.endsWith('.png')).map(file => file.slice(file.lastIndexOf('/') + 1, -4))
+    const strange = patterns.find(pattern => !PATTERNS.includes(pattern))
+    if (strange) throw new Error(`engine/textures/trims.calx has no pattern ${strange}`)
+    // The pictures of `which` patterns, for the leggings and for the rest, as `make` has them.
+    const pictured = (which, mark, make) => which.flatMap(pattern => [[pattern, 'humanoid'], [`${pattern}_leggings`, 'humanoid_leggings']].map(([own, layer]) => {
+      this.put(`assets/refract/textures/trims/models/armor/${mark}${own}.png`, make(`textures/trims/entity/${layer}/${pattern}.png`, layer))
+      return `refract:trims/models/armor/${mark}${own}`
+    }))
+    const own = this.client.json('atlases/armor_trims.json').sources.find(source => /(^|:)paletted_permutations$/.test(source.type))
+    const newer = patterns.filter(pattern => !this.client.has(`textures/trims/models/armor/${pattern}.png`))
+    if (newer.length) sources.push({ ...own, textures: pictured(newer, '', file => copy(file)) })
+    const all = [0, 0, 64, 32, 0, 0]
+    const textures = pictured(patterns, 'worn_', (file, layer) => sheet(64, [[`textures/entity/equipment/${layer}/${name}.png`, [all]], [file, [all]]], 32))
+    // The armor is iron to the game, which has a trim of iron darker there. On copper it is one of copper that is, by a list of colors only the newest game has.
+    const palette = `trims/color_palettes/${name}_darker`
+    this.put(`assets/refract/textures/${palette}.png`, copy(`textures/palettes/trim/${name}_darker.png`))
+    const plain = Object.fromEntries(Object.entries(own.permutations).filter(([material]) => !material.endsWith('_darker')))
+    sources.push({ ...own, textures, permutations: { ...plain, iron_darker: plain.iron, [name]: `refract:${palette}` } })
     this.put('assets/minecraft/atlases/armor_trims.json', text({ sources }))
   }
 

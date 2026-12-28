@@ -19,7 +19,7 @@ module steps.s769_770.entry
 
 import state.{Bound, Dir, State}
 import step.{Step, Table}
-import steps.s769_770.clientbound.{Advancements, BlockAction, BlockChange, BlockEntityData, Chunk, ContainerContent, ContainerSetSlot, EntityMetadata, Explode, LevelEvent, Login, LevelParticles, MerchantOffers, MultiBlockChange, PlaceGhostRecipe, PlayerChat, RecipeBookAdd, RemoveEntities, Respawn, SetCursorItem, SetEquipment, SetPlayerInventory, Sound, SoundEntity, SpawnEntity, Statistics, Teams, UpdateAttributes, UpdateRecipes}
+import steps.s769_770.clientbound.{Advancements, BlockAction, BlockChange, BlockEntityData, Chunk, ChunkBiomes, ContainerContent, ContainerSetSlot, EntityMetadata, Explode, LevelEvent, Login, LevelParticles, MerchantOffers, MultiBlockChange, PlaceGhostRecipe, PlayerChat, RecipeBookAdd, RemoveEntities, Respawn, SetCursorItem, SetEquipment, SetPlayerInventory, Sound, SoundEntity, SpawnEntity, Statistics, Teams, UpdateAttributes, UpdateRecipes}
 import steps.s769_770.commands.{Commands}
 import steps.s769_770.registries.{RegistryData, UpdateTags}
 import steps.s769_770.serverbound.{ChatCommandSigned, ChatMessage, ContainerClick, SetCreativeModeSlot}
@@ -70,6 +70,7 @@ pub fn step() -> Step {
     t.rewrite<MultiBlockChange>(down, play, cb, "multi_block_change")
     t.rewrite<Chunk>(down, play, cb, "map_chunk")
     t.through<Chunk>("map_chunk")
+    t.rewrite<ChunkBiomes>(down, play, cb, "chunk_biomes")
     t.custom<BlockEntityData>(down, play, cb, "tile_entity_data")
     t.custom<LevelEvent>(down, play, cb, "world_event")
     t.rewrite<BlockAction>(down, play, cb, "block_action")
