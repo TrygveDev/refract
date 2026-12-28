@@ -1,10 +1,14 @@
-/// The smoke of a campfire, for the games that have none and are shown one (`steps.s777_778.laid`): 1.9 to 1.13.2 with the pack.
+/// What burns, for the games that lack it and are shown it (`steps.s777_778.laid`): the smoke of a campfire from 1.9 to 1.13.2, and the flames of candles from 1.9 to 1.16.5, with the pack.
 ///
-/// The server says nothing of it. Each game makes it by itself for the campfires it has (`CampfireBlockEntity.particleTick`, 26.4.1 jar): in a tick in nine two or
+/// The server says nothing of either. Each game makes it by itself for the campfires it has (`CampfireBlockEntity.particleTick`, 26.4.1 jar): in a tick in nine two or
 /// three puffs, which go up by 0.07 blocks a tick for some five seconds, and over a bale of hay for fifteen (`CampfireSmokeParticle`). So there are some thirty of them
 /// in a column of 7 blocks, or eighty in one of 21. The puffs of the older games are as large, but go out after a second or two and hardly rise. So they don't start
 /// at the fire: they are put along the whole column, as many as it takes to have it as full. None is as gray either: a `poof` is nearly white and a `large_smoke`
 /// nearly black. Two of the first to one of the second make the gray of the newer games.
+///
+/// **Candles.** A game makes these flames by itself too, the more often the nearer the player is: two or three a second for each wick close by, one every five seconds 16 blocks off, and with three
+/// in ten of them some smoke (`ClientLevel.animateTick`, `AbstractCandleBlock.addParticlesAndSound`). A flame lasts for 12 to 44 ticks in every game. So each wick near the player gets a few once
+/// a second. Theirs are half as large as those of a torch (`small_flame`), which no game before 1.17 has.
 ///
 /// It is told when the client's tick ends, so with each step the player takes, and once a second while they stand still. It makes up for the ticks between.
 module steps.s777_778.smoke
@@ -15,6 +19,15 @@ import world_events.{Chance}
 /// The first protocol that has campfires.
 const SMOKES_FROM: i32 = 477
 
+/// The first and the last that are shown candles which don't burn by themselves. On 1.8 there is a torch under them, with its own flame.
+const FLAMES: (i32, i32) = (107, 754)
+
+/// The particles of 26.3: a pale puff, a dark one, a thin one, and a small flame.
+const POOF: i32 = 69
+const LARGE_SMOKE: i32 = 65
+const SMOKE: i32 = 72
+const SMALL_FLAME: i32 = 103
+
 /// The first states of a campfire and of one with soul fire in 26.4, and how many each has: four ways, and for each of them whether it is lit, whether its smoke goes
 /// up high and whether water is in it, with yes first.
 const CAMPFIRE: i32 = 25063
@@ -22,6 +35,34 @@ const SOUL_CAMPFIRE: i32 = 25095
 const STATES: i32 = 32
 const OUT: i32 = 4
 const LOW: i32 = 2
+
+/// The first state of a candle and of a cake with one, how many there are of each color, how many colors with the plain one, and in which of them it doesn't burn.
+const CANDLE: i32 = 27282
+const CAKE: i32 = 27554
+const COLORS: i32 = 17
+const CANDLE_STATES: i32 = 16
+const CAKE_STATES: i32 = 2
+const CANDLE_OUT: i32 = 2
+const CAKE_OUT: i32 = 1
+
+/// Where the wicks are in the block, in sixteenths (`CandleBlock.PARTICLE_OFFSETS`): of one candle, two, three and four, and of the one on a cake.
+const WICKS: [[(f64, f64, f64); 4]; 5] = [
+    [(8.0, 8.0, 8.0), (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), (0.0, 0.0, 0.0)],
+    [(6.0, 7.0, 8.0), (10.0, 8.0, 7.0), (0.0, 0.0, 0.0), (0.0, 0.0, 0.0)],
+    [(8.0, 5.0, 10.0), (6.0, 7.0, 8.0), (9.0, 8.0, 7.0), (0.0, 0.0, 0.0)],
+    [(7.0, 5.0, 9.0), (10.0, 7.0, 9.0), (6.0, 7.0, 6.0), (9.0, 8.0, 6.0)],
+    [(8.0, 16.0, 8.0), (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), (0.0, 0.0, 0.0)],
+]
+
+/// How often the wicks get flames, in ticks, how many when they are nearer than so many blocks, and from how far off they get none.
+const AGAIN: i64 = 20
+const FULL: i32 = 3
+const NEAR: f64 = 8.0
+const FAR: f64 = 16.0
+/// How much smoke there is for each flame.
+const SMOKES: f32 = 0.3
+/// The most blocks with candles that burn at once: the nearest.
+const MOST_LIT: usize = 16
 
 /// How often a puff is told of, in ticks, and the longest time that is made up for.
 const EVERY: i64 = 5
@@ -32,6 +73,9 @@ const HIGH: f64 = 7.0
 const PUFFS: i32 = 3
 const SPREAD: f32 = 1.2
 const SIGNAL: i32 = 3
+
+/// How far to the side they lie.
+const ASIDE: f32 = 0.15
 
 /// How many of the puffs are dark.
 const DARK: f32 = 0.33
@@ -45,39 +89,94 @@ struct Fire {
     signal: bool
 }
 
-/// Some puffs around a place: how many, how far they lie from it up and down, and whether they are the dark ones.
-pub struct Puff {
-    pub at: (f64, f64, f64)
-    pub spread: f32
-    pub count: i32
-    pub dark: bool
+/// A block with candles that burn: where it is, which of `WICKS` it has, how many, and how far it is from the player.
+struct Lit {
+    at: Position
+    wicks: usize
+    count: i32
+    away: f64
 }
 
-/// The campfires that the client is shown.
+/// Some of one particle around a place: how many, how far they lie from it to the sides and up and down, and whether they are seen from afar and by who has turned particles down.
+pub struct Puff {
+    pub particle: i32
+    pub at: (f64, f64, f64)
+    pub aside: f32 = 0.0
+    pub spread: f32 = 0.0
+    pub count: i32
+    pub always: bool = false
+}
+
+/// The campfires and the candles that the client is shown.
 pub struct Smoke {
-    /// Whether this client's game makes none.
-    pub wanted: bool = false
+    /// Whether this client's game makes no smoke for a campfire, and no flames for a candle.
+    smokes: bool = false
+    flames: bool = false
     fires: List<Fire> = []
-    // When their smoke was told of last.
+    lit: List<Lit> = []
+    // When their smoke and their flames were told of last.
     last: i64 = 0
+    burnt: i64 = 0
     chance: Chance = Chance {}
 }
 
 impl Smoke {
     /// Says which client this is for.
-    pub fn serve(mut self, client: i32) { self.wanted = client < SMOKES_FROM }
+    pub fn serve(mut self, client: i32) {
+        self.smokes = client < SMOKES_FROM
+        self.flames = client >= FLAMES.0 and client <= FLAMES.1
+    }
 
-    pub fn clear(mut self) { self.fires.clear() }
+    /// Whether this client's game lacks any of it.
+    pub fn is_wanted(self) -> bool { return self.smokes or self.flames }
 
-    /// The client is shown the block `state` at `at`.
-    pub fn sees(mut self, at: Position, state: i32) {
-        if state < CAMPFIRE or state >= SOUL_CAMPFIRE + STATES or (state - CAMPFIRE) & OUT != 0 or self.fires.len() >= MOST { return }
+    pub fn clear(mut self) {
+        self.fires.clear()
+        self.lit.clear()
+    }
+
+    /// The client is shown the block `state` at `at`, and its player is at `eye`.
+    pub fn sees(mut self, at: Position, state: i32, eye: (f64, f64, f64)) {
+        if state >= CANDLE and state < CAKE + COLORS * CAKE_STATES {
+            if self.flames { self.burns(at, state, eye) }
+            return
+        }
+        if not self.smokes or state < CAMPFIRE or state >= SOUL_CAMPFIRE + STATES or (state - CAMPFIRE) & OUT != 0 or self.fires.len() >= MOST { return }
         self.fires.push(Fire { at: at, signal: (state - CAMPFIRE) & LOW == 0 })
     }
 
-    /// The puffs that are due at tick `now`.
+    fn burns(mut self, at: Position, state: i32, eye: (f64, f64, f64)) {
+        let cake = state >= CAKE
+        if (if cake { (state - CAKE) & CAKE_OUT } else { (state - CANDLE) & CANDLE_OUT }) != 0 { return }
+        let (x, y, z) = (f64(at.x) + 0.5 - eye.0, f64(at.y) + 0.5 - eye.1, f64(at.z) + 0.5 - eye.2)
+        let away = (x * x + y * y + z * z).sqrt()
+        if away > FAR { return }
+        let count = if cake { 1 } else { ((state - CANDLE) % CANDLE_STATES >> 2) + 1 }
+        let one = Lit { at: at, wicks: if cake { 4usize } else { usize.wrap(count - 1) }, count: count, away: away }
+        if self.lit.len() < MOST_LIT {
+            self.lit.push(one)
+            return
+        }
+        var last = 0usize
+        for i in 1..self.lit.len() { if self.lit[i].away > self.lit[last].away { last = i } }
+        if self.lit[last].away > away { self.lit[last] = one }
+    }
+
+    /// The puffs and the flames that are due at tick `now`.
     pub fn puffs(mut self, now: i64) -> List<Puff> {
         var out = List<Puff>()
+        if not self.lit.is_empty() and now - self.burnt >= AGAIN {
+            self.burnt = now
+            for one in self.lit {
+                let flames = if one.away < NEAR { FULL } else { 1 }
+                for i in 0..usize.wrap(one.count) {
+                    let wick = WICKS[one.wicks][i]
+                    let at = (f64(one.at.x) + wick.0 / 16.0, f64(one.at.y) + wick.1 / 16.0, f64(one.at.z) + wick.2 / 16.0)
+                    out.push(Puff { particle: SMALL_FLAME, at: at, count: flames })
+                    if self.chance.roll() < SMOKES * f32.nearest(flames) { out.push(Puff { particle: SMOKE, at: at, count: 1 }) }
+                }
+            }
+        }
         if self.fires.is_empty() or now - self.last < EVERY { return out }
         let times = (now - self.last).min(LONGEST) / EVERY
         self.last = now
@@ -85,13 +184,17 @@ impl Smoke {
             for _ in 0..times {
                 for n in 0..(if fire.signal { SIGNAL } else { 1 }) {
                     let up = 0.5 + (f64(n) + f64(self.chance.roll())) * HIGH
-                    out.push(Puff { at: (f64(fire.at.x) + 0.5, f64(fire.at.y) + up, f64(fire.at.z) + 0.5), spread: SPREAD, count: PUFFS, dark: self.chance.roll() < DARK })
+                    let particle = if self.chance.roll() < DARK { LARGE_SMOKE } else { POOF }
+                    // Also for who has turned particles down, and from afar, as for a campfire's own.
+                    out.push(Puff { particle: particle, at: (f64(fire.at.x) + 0.5, f64(fire.at.y) + up, f64(fire.at.z) + 0.5), aside: ASIDE, spread: SPREAD, count: PUFFS, always: true })
                 }
             }
         }
         return out
     }
 }
+
+const FAR_OFF: (f64, f64, f64) = (40.0, 0.0, 0.0)
 
 @test
 fn a_campfire_smokes_while_it_burns_and_its_game_has_none() {
@@ -100,7 +203,7 @@ fn a_campfire_smokes_while_it_burns_and_its_game_has_none() {
     for (state, times) in [(CAMPFIRE + 3, 1usize), (CAMPFIRE + 11, 1), (SOUL_CAMPFIRE + 3, 1), (CAMPFIRE + 1, 3), (CAMPFIRE + 7, 0), (CAMPFIRE - 1, 0), (SOUL_CAMPFIRE + STATES, 0)] {
         var smoke = Smoke {}
         smoke.serve(404)
-        smoke.sees(at, state)
+        smoke.sees(at, state, FAR_OFF)
         let puffs = smoke.puffs(100)
         // What it has waited for is made up for, and no more than a second of it.
         assert(puffs.len() == 4 * times, "{state}: {puffs.len()}")
@@ -116,15 +219,52 @@ fn a_campfire_smokes_while_it_burns_and_its_game_has_none() {
     }
     // One in three is dark.
     var smoke = Smoke {}
-    smoke.sees(at, CAMPFIRE + 3)
+    smoke.serve(404)
+    smoke.sees(at, CAMPFIRE + 3, FAR_OFF)
     var dark = 0
     for n in 1..=3000 {
         for puff in smoke.puffs(i64(n) * EVERY) {
-            if puff.dark { dark += 1 }
+            if puff.particle == LARGE_SMOKE { dark += 1 }
         }
     }
     assert(dark > 900 and dark < 1100, "{dark}")
     var newer = Smoke {}
     newer.serve(SMOKES_FROM)
-    assert(not newer.wanted)
+    assert(newer.is_wanted())
+    newer.sees(at, CAMPFIRE + 3, FAR_OFF)
+    assert(newer.puffs(100).is_empty())
+}
+
+@test
+fn a_candle_burns_at_each_wick_while_the_player_is_near() {
+    let at = Position { x: 3, y: -60, z: -7 }
+    let eye = (4.5, -58.4, -6.5)
+    // The state, and how many wicks burn: one to four candles in water and not, one that is out, a cake with one and that one out, the last of each, and what comes before and after.
+    for (state, wicks) in [(CANDLE, 1usize), (CANDLE + 1, 1), (CANDLE + 5, 2), (CANDLE + 9, 3), (CANDLE + 13, 4), (CANDLE + 3, 0), (CANDLE + 14, 0), (CAKE, 1), (CAKE + 1, 0), (CAKE - 3, 4), (CAKE - 1, 0), (CAKE + 32, 1), (CAKE + 33, 0), (CANDLE - 1, 0), (CAKE + 34, 0)] {
+        for client in [47, 107, 404, 754, 755] {
+            var smoke = Smoke {}
+            smoke.serve(client)
+            smoke.sees(at, state, eye)
+            let flames = smoke.puffs(100).filter(|p| p.particle == SMALL_FLAME)
+            assert(flames.len() == (if client >= 107 and client < 755 { wicks } else { 0usize }), "{client} {state}: {flames.len()}")
+            // A few for each, that lie where the wick is.
+            assert(flames.all(|p| p.count == FULL and p.aside == 0.0 and not p.always and p.at.0 > 3.3 and p.at.0 < 3.7 and p.at.1 > -59.7 and p.at.1 <= -59.0), "{client} {state}")
+            // Once a second.
+            assert(smoke.puffs(119).is_empty() and smoke.puffs(120).is_empty() == flames.is_empty())
+        }
+    }
+    // Far off fewer, and then none.
+    for (x, count) in [(9.5, 3), (13.5, 1), (25.5, 0)] {
+        var smoke = Smoke {}
+        smoke.serve(404)
+        smoke.sees(at, CANDLE + 1, (x, -58.4, -6.5))
+        let flames = smoke.puffs(100).filter(|p| p.particle == SMALL_FLAME)
+        assert(if count == 0 { flames.is_empty() } else { flames.len() == 1usize and flames[0].count == count }, "{x}")
+    }
+    // The nearest of many.
+    var smoke = Smoke {}
+    smoke.serve(404)
+    for x in [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, -1, -2, -3] { smoke.sees(Position { x: x, y: -60, z: -7 }, CANDLE + 1, (0.5, -59.5, -6.5)) }
+    let burning = smoke.puffs(100).filter(|p| p.particle == SMALL_FLAME)
+    assert(burning.len() == MOST_LIT and burning.all(|p| p.at.0 < 13.0), "{burning.len()}")
 }

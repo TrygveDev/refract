@@ -1033,9 +1033,9 @@ impl Laid {
             self.signs_left = true
             self.looked = none
         }
-        if self.smoke.wanted {
+        if self.smoke.is_wanted() {
             self.smoke.clear()
-            for (key, now) in self.shown { self.smoke.sees(place_of(key), now.state) }
+            for (key, now) in self.shown { self.smoke.sees(place_of(key), now.state, eye) }
         }
         return out
     }
