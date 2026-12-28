@@ -90,7 +90,7 @@ export function withoutUnread (lines, left) {
 }
 
 // What it says of a pack it couldn't fetch. 1.8.9 only prints that the line broke off.
-const NOT_FETCHED = /\/ERROR\](?: \[[^\]]*\])?: Failed to download (?:file|http:\/\/localhost:\d+\/[0-9a-f]{40}\.zip)$|^(?:\[stderr\] )?java\.net\.SocketException: Connection reset$/
+const NOT_FETCHED = /\/ERROR\](?: \[[^\]]*\])?: Failed to download (?:file|http:\/\/(?:localhost|127\.0\.0\.1):\d+\/(?:[0-9a-f]{40}|own)\.zip)$|^(?:\[stderr\] )?java\.net\.SocketException: Connection reset$/
 
 /** `lines` without the first `times` errors a game logs for a pack it couldn't fetch, in a run that has that many downloads fail. One more is an error. */
 export function withoutBroken (lines, times) {

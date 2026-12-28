@@ -104,7 +104,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
   try {
     stage('the server and its packs')
     const dir = path.join(work, `server-${kind}`)
-    if (pack?.answer === 'own') own = await serveOwn(port + 2, ownPack(version, pack.changes))
+    if (pack?.answer === 'own') own = await serveOwn(port + 2, pack.dead ? undefined : ownPack(version, pack.changes))
     const joined = new RegExp(`${name}.* joined the game`)
     // The last parts of the file the packs are made from are there two seconds after the player, who waits for the
     // pack until then. All of it at that point is too much for a machine that draws the game with its processor.
@@ -235,7 +235,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       // What follows is about the game with the pack, so not before it has it.
       await loads(from, 'the client said yes and had not loaded the pack a minute later').catch((e) => {
         // The scene then shows what a player is left with whose download broke off.
-        if (!pack.breaks) throw e
+        if (!pack.breaks && !pack.dead) throw e
         faults.push(e.message)
       })
       if (pack.breaks && pack.answer !== 'own') await afterAll()
@@ -489,7 +489,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     report.checks.push({ name: 'newer blocks and items look as they should', ok: !wrong.length, error: wrong.join('; ') || null, notes: { places, most, lateMs } })
   }
   // The downloads this run has fail.
-  const broken = pack?.answer === 'broken' ? 2 : pack?.breaks?.length ?? 0
+  const broken = pack?.answer === 'broken' ? 2 : pack?.dead ? 1 : pack?.breaks?.length ?? 0
   if (untouched) {
     const changes = player?.worldChanges ?? []
     const { kept: told, late } = withoutLateItems(withoutBroken(withoutUnread((client?.lines ?? []).slice(0, played), leaves), broken), version)

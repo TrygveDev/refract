@@ -44,12 +44,13 @@ export const SAID_OF_A_PACK = /C>S \w+ resource_pack_receive/
  * once the scene has clicked its way there in the chat. `by-hand`, on 1.8: the player has put the pack in themselves.
  * `sounds`: yes, on a server where somebody with such a game has been before, so the newer sounds are there too. In the others they are off.
  * `own-sounds`, `own-early`, `own-late` and `own-once` are those on a server that has a pack of its own (`kindOf`). `own-first`: nobody with such a game has been
- * there, so a game that holds one pack gets the server's alone, and the one of both in the world.
+ * there, so a game that holds one pack gets the server's alone, and the one of both in the world. `own-dead`: the server's own isn't where it
+ * says, and the newer sounds are there.
  *
  * Behind a slash, which downloads break off, in the order the game fetches Refract's packs: with `sounds/2` the one of the newer sounds from 1.20.3 on,
  * with `own-sounds/1+2` both. `once` is `yes/1`.
  */
-export const ANSWERS = ['yes', 'no', 'broken', 'once', 'own', 'plugin', 'early', 'late', 'asked', 'by-hand', 'sounds', 'own-sounds', 'own-early', 'own-late', 'own-first', 'own-once']
+export const ANSWERS = ['yes', 'no', 'broken', 'once', 'own', 'plugin', 'early', 'late', 'asked', 'by-hand', 'sounds', 'own-sounds', 'own-early', 'own-late', 'own-first', 'own-once', 'own-dead']
 
 /** Whether a run can be about `text`: one of `ANSWERS`, and for a player who says yes to what is there which downloads break off. */
 export function isAnswer (text) {
@@ -61,7 +62,7 @@ export function isAnswer (text) {
 export function kindOf (answer) {
   const [, own, when, downloads] = /^(?:(own)-(?=.))?(.+?)(?:\/(\d+(?:\+\d+)*))?$/.exec(answer)
   const breaks = when === 'once' ? [1] : downloads?.split('+').map(Number)
-  return { answer: own ?? when, sounds: when === 'sounds', comes: ['early', 'late', 'first'].includes(when) ? when : null, ...(breaks && { breaks }) }
+  return { answer: own ?? when, sounds: ['sounds', 'dead'].includes(when), comes: ['early', 'late', 'first'].includes(when) ? when : null, ...(breaks && { breaks }), ...(when === 'dead' && { dead: true }) }
 }
 /** Whether what a visit with this answer waits for (`OWN_SENT`, `OFFERED_LATE`) stands only in Refract's trace. One who comes when the packs are ready, and says yes or no to them, waits for none of it. */
 export const readsTrace = ({ answer, comes }) => Boolean(comes) || !['yes', 'no', 'broken', 'once'].includes(answer)
