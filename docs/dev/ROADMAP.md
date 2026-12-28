@@ -132,7 +132,8 @@ packets. What is left:
   - A stand-in that is only softer than the block is in sight again after 1.5 seconds, and a player who holds the button digs it as on 26.4.1 (*seen* in Mojang's own
     1.8.9, 1.12.2, 1.16.5, 1.19.2, 1.20.4 and 1.21.1, scene `button-held.json`).
     Shears cut leaves at one click, so that goes for what is shown as leaves too, up to 1.18.2 (*seen* in 1.13.2 and 1.16.5, also with 100 ms there and back,
-    scene `shears-on-what-goes-as-leaves.json`).
+    scene `shears-on-what-goes-as-leaves.json`). One click is enough there, though: the game doesn't say that the button is up, so the server digs on and the block goes when its time is up. On 1.12.2 a crimson stem is gone 3 seconds after one click
+    with shears, where 26.4.1 keeps it (*seen*, run 52363616542). A game whose button is down hits the block again as soon as it is back, so one that doesn't within a round trip could be told apart. Start: `clicked` in `engine/dig_speed.calx`.
   - A block that takes the client four ticks or less by itself can be gone before the help is there. It comes back once, up to 1.18.2 only if the server needs another
     1.5 seconds for it: with 100 ms there and back a sword on what goes as leaves is that quick (*seen* in 1.13.2 and 1.16.5). With the texture
     pack that is, on 1.19 to 1.19.4, what goes as a chorus flower or as cherry leaves: cherry and pale oak planks, pale oak wood, copper grates and
