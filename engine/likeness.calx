@@ -830,6 +830,7 @@ impl Likenesses {
             err(_) => return (r.into_bytes(), []),
         }
         let its = self.boats else return (told_so, behind)
+        if not its.watches(m.fleet, id) { return (told_so, behind) }
         let with = its.follow(self.items, mut m.fleet, id, told_so, mut behind)
         if m.fleet.restless { m.restless = true }
         return (if let other = with { other } else { told_so }, behind)
