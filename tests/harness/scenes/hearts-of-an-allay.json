@@ -14,9 +14,12 @@
     { "stand": [0.5, 0, 0.5], "look": [0.5, 1.1, 2.5] },
     { "wait": 1000 },
     { "shot": "an allay that dances" },
+    { "record": "an amethyst shard" },
+    { "wait": 300 },
     { "right": 80 },
-    { "wait": 700 },
-    { "shot": "the same one with an amethyst shard" },
-    { "expect": "items entity {player} hotbar.0 minecraft:amethyst_shard[count=4]" }
+    { "wait": 1500 },
+    { "cut": 1 },
+    { "expect": "items entity {player} hotbar.0 minecraft:amethyst_shard[count=4]" },
+    { "expect": "entity @e[type=allay,tag=!one]" }
   ]
 }
