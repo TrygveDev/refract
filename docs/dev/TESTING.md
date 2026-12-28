@@ -1254,6 +1254,10 @@ From 0.2.0 to `main` of 22 December, where #348 had changed every pack, 30 were 
 it. The server waits for that before it lets them in, and a game leaves that hears nothing for 30 seconds, so the longest
 silence each bot met is measured.
 
+`--standstill 1.8.9,1.9.4,1.11,1.12.2` is about [games that read nothing while they load a pack](LEGACY_TEXTURES.md#2-other-packs-refusals-and-failures). Two bots of each version say that they have Refract's pack, 3 seconds before the server's next question, and from
+then on they neither read nor send. One wakes up after 25 seconds, answers what it was asked, and must still be there 35 seconds later. The other never does, and the server must let it go within 33 seconds. Without `standstill.calx` all eight
+were gone after 18 seconds, and with it four stay and four are let go after 30 (28 December, Calcite 1.0.2, on Windows). The nightly plays it on 1.9.4 and 1.12.2.
+
 ```sh
 bash tests/harness/plugins/build.sh pack
 node tests/harness/bin/textures.js --task <name> --clients 1.16.5,1.21.4 --fresh none --fetch none --no-asked --pack-plugin build/plugin/pack.calcite
@@ -1558,7 +1562,7 @@ way: clicks, drops and books are the survival suite's.
 ## Every entity
 
 `entities.js` sends the spawn of every entity type of 26.4.1, every value of all its data and what it can wear to every
-older client, and reads what arrives as that client's own entity. It takes about 25 seconds.
+older client, and reads what arrives as that client's own entity. Then it does the same for players who have the pack. It takes about 30 seconds in `ci`.
 
 ```sh
 node tests/harness/bin/entities.js build/xlate            # writes docs/ENTITIES.md
@@ -1570,6 +1574,14 @@ node tests/harness/bin/entities.js build/xlate --json build/entities.json
 the real name, and which looks and behaviour are lost. The check fails when the page no longer fits what the engine does, and
 when a client would get data at an index or of a type its own entity doesn't have. The game fails on both, and from 1.21.2 on
 that ends the connection ([why](#what-a-game-takes-for-granted)). The few such cases that are right are in `KNOWN` in `lib/entity-looks.js`, each with its reason.
+
+With the pack there is another mob behind some, such as an iron golem behind a warden, and there are parts in front of them. So all of that is read as
+what the client was sent there. Each entity comes twice, the second time in the other order, so that a number that was one thing is another one next: that is how a boat's armor
+stands got the data of a display on 1.19.4 to 1.20.1. The check fails for these too:
+
+- Another player sits on each entity, and nothing of ours may hang on them, nor on a mob by itself. A game draws no name over whoever carries something, which is why nobody saw who sat in a newer boat for a while.
+- A mob refuses to be tamed, is tamed or falls in love, and a dolphin is glad. The server only sends a number for that. Either the game does it by itself for what it was sent (`data/semantics/entity_events.json`, from the jars), or a cloud of
+  particles comes with it (`engine/moods.calx`), and never both.
 
 `lib/entity-looks.js` also says what each field shows a player. A new version's field in neither of its lists stops the
 script until it gets a place. A change that is meant to change a stand-in runs the script and commits the page.
@@ -1846,6 +1858,8 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
   a call takes 14 % less. What newer mobs cost can't be told from the noise. No single change did it (run 52222644800, 2 to 4 % of noise in each step): up to #707 it was 2 %, up to #751 4, up to #767 nothing, #767 itself 8 % and what came after it 9. In a profile it is the
   search for the nearest thousand displays at every block a player goes, which reach 256 blocks since #767 and reached 32 before.
   Played again on `c2c22126f` (run 52240736284) a call is 20 % dearer with the pack, 7 without, 11 in the town and 31 among the newer mobs. There are more calls too, so of a tick Refract takes about a third more with the pack: 13.0 and 16.8 ms.
+  Since then the search goes through the chunks only at every fourth block or so, and through what it found there in between (`Around` in `laid.calx`). It takes 36 to 46 % less in five pairs with a profile, and Refract's own code 7 to 14 % less
+  (run 52262936818, `b1b3e28a9` and `b8a9ba76d`). Of a tick with the pack that is 11.8 and 11.4 ms, the mean of seven pairs with that run and 52258731396, and nothing in the town.
   Don't lay the numbers of two runs beside each other: the same `325b579dd` took 7.4 µs a call on one machine and 12.9 on another.
 - **More than 20 ms in one call** costs a player the connection. It happened 13 times in 86 evenings with 268 million calls
   ([what is known](ROADMAP.md#remaining-work)), and in none of the 37 million calls of the evenings with 50 and 100.

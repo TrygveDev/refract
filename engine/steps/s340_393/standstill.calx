@@ -1,0 +1,60 @@
+/// A game that stands still while it loads a server's resource pack.
+///
+/// Up to 1.12.2 it loads the pack as a task of its main thread, and holds the lock of the list of tasks until it is done (`runGameLoop` and
+/// `addScheduledTask` of `Minecraft`, 1.8, 1.8.9, 1.9, 1.9.4, 1.11.2, 1.12 and 1.12.2 jars). The thread that reads the connection needs that lock for nearly
+/// every packet, so it stops at the next one. A `keep_alive` it would answer by itself, but it doesn't get to it. The server asks every
+/// 15 seconds and removes a player who hasn't answered when it is time to ask again, so a slow computer was thrown out for loading the pack:
+/// 1.11 on one of GitHub's machines, which had no graphics card, after 20 seconds (run 52255659682).
+///
+/// So the server is answered at once from the client's word that it takes a pack, and the client's own answer to the same question ends here. That goes for
+/// the server's own pack as for Refract's, and for 30 seconds at most:
+///
+/// | The client says | What it does then |
+/// |---|---|
+/// | that it takes the pack | It fetches it, or loads it if it has it already |
+/// | that it has loaded it | One it had is loaded by now. One it has just fetched it starts to load: it says so when the download is done (`downloadResourcePack`, same jars). The 30 seconds start anew |
+/// | no, or that it couldn't fetch it | It plays |
+///
+/// More would change nothing: Calcite also lets go whoever it has read nothing from for 30 seconds, whatever a plugin answers (`READ_TIMEOUT_NS` in its
+/// `src/server/network.calx`, 1.0.0 to 1.0.2 and the newest). So a game may stand still for 30 seconds, where it was 15 to 30 by when the last question came,
+/// and a player whose connection is gone without a word is let go after those 30.
+/// The server believes meanwhile that the client answers within no time, which the list of players shows as a fast connection.
+///
+/// From 1.13 on that list has no lock, and the client answers while it loads (1.13, 1.13.1 and 1.13.2 jars).
+module steps.s340_393.standstill
+
+/// How long the server is answered after the client's last word about a pack, in ticks: 30 seconds.
+pub const ANSWERED: i64 = 600
+
+// The client's word about a pack.
+const LOADED: i32 = 0
+const ACCEPTED: i32 = 3
+
+/// What a connection has of this.
+pub struct Standstill {
+    /// The tick from which on the client answers for itself.
+    until: i64 = 0
+    /// The questions the server has its answer to, and the client may still answer.
+    answered: List<i64> = []
+}
+
+impl Standstill {
+    /// The client says `word` about a pack in tick `now`.
+    pub fn told(mut self, word: i32, now: i64) {
+        self.until = if word == ACCEPTED or word == LOADED { now + ANSWERED } else { 0 }
+    }
+
+    /// The server asks `question` in tick `now`. Whether to answer it for the client.
+    pub fn asked(mut self, question: i64, now: i64) -> bool {
+        if now >= self.until { return false }
+        self.answered.push(question)
+        return true
+    }
+
+    /// The client answers `question`. Whether the server has that answer: it removes a player who answers what it didn't ask.
+    pub fn has(mut self, question: i64) -> bool {
+        let at = self.answered.position(|one| one == question) else return false
+        _ = self.answered.remove(at)
+        return true
+    }
+}

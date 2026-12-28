@@ -282,27 +282,60 @@ function filled (coat, under) {
   }).filter(Boolean)
 }
 
+// A cube of one by one, as a number. Two far apart may have the same, so whoever looks one up still has to compare.
+const cellOf = (x, y, z) => ((x + 512) * 1024 + y + 512) * 1024 + z + 512
+const grids = new WeakMap()
+// The dots of a coat by the way they face and by cube, and how far they reach. A coat is held to hundreds of stand-ins, each with thousands of dots.
+function gridOf (coat) {
+  if (!grids.has(coat)) {
+    const near = new Map()
+    const low = [Infinity, Infinity, Infinity]
+    const high = [-Infinity, -Infinity, -Infinity]
+    for (const { at, side, lean } of coat.spots) {
+      const way = lean * 8 + side
+      if (!near.has(way)) near.set(way, new Map())
+      const cells = near.get(way)
+      const cell = cellOf(Math.floor(at[0]), Math.floor(at[1]), Math.floor(at[2]))
+      if (cells.has(cell)) cells.get(cell).push(at)
+      else cells.set(cell, [at])
+      for (let i = 0; i < 3; i++) { low[i] = Math.min(low[i], at[i]); high[i] = Math.max(high[i], at[i]) }
+    }
+    grids.set(coat, { near, low, high })
+  }
+  return grids.get(coat)
+}
+
+// Whether one of the dots in `cells` is less than NEAR from `at` along each axis. NEAR is less than one, so it is in the same cube or one beside it.
+function besides (cells, at) {
+  const [x, y, z] = at.map(Math.floor)
+  for (let i = x - 1; i <= x + 1; i++) {
+    for (let j = y - 1; j <= y + 1; j++) {
+      for (let k = z - 1; k <= z + 1; k++) {
+        const there = cells.get(cellOf(i, j, k))
+        if (there) for (const p of there) if (Math.abs(p[0] - at[0]) < NEAR && Math.abs(p[1] - at[1]) < NEAR && Math.abs(p[2] - at[2]) < NEAR) return true
+      }
+    }
+  }
+  return false
+}
+
 // Which part of the dots of `under` shows through `coat`, and which beside it.
 export function bared (coat, under) {
-  const near = new Map()
-  for (const { at, side, lean } of coat.spots) {
-    const key = `${side} ${lean} ${at.map(Math.floor)}`
-    if (!near.has(key)) near.set(key, [])
-    near.get(key).push(at)
-  }
-  const beside = [-1, 0, 1]
+  const { near, low, high } = gridOf(coat)
   const bare = under.spots.filter(({ at, side, lean }) => !hidden(at, side, lean))
   // A dot may stick out by one: a torch is as much higher than the lantern over it.
-  const [low, high] = [Math.min, Math.max].map((end, i) => [0, 1, 2].map(axis => coat.spots.reduce((n, { at }) => end(n, at[axis]), i ? -Infinity : Infinity) + (i ? 1 : -1) * 1.1))
-  const beyond = bare.filter(({ at }) => at.some((n, i) => n < low[i] || n > high[i])).length
+  const beyond = bare.filter(({ at }) => at.some((n, i) => n < low[i] - 1.1 || n > high[i] + 1.1)).length
   return { holes: (bare.length - beyond) / under.spots.length, beyond: beyond / under.spots.length }
 
   function hidden (at, side, lean) {
     const own = turns[lean]
     const there = own ? swung(at, own) : at
-    if (coat.boxes.some(([from, to, askew]) => (askew ? swung(there, askew, true) : there).every((n, i) => n > from[i] - HAIR && n < to[i] + HAIR))) return true
-    const [x, y, z] = at.map(Math.floor)
-    return beside.some(i => beside.some(j => beside.some(k => near.get(`${side} ${lean} ${[x + i, y + j, z + k]}`)?.some(p => p.every((n, a) => Math.abs(n - at[a]) < NEAR)))))
+    for (const [from, to, askew] of coat.boxes) {
+      const [x, y, z] = askew ? swung(there, askew, true) : there
+      if (x > from[0] - HAIR && x < to[0] + HAIR && y > from[1] - HAIR && y < to[1] + HAIR && z > from[2] - HAIR && z < to[2] + HAIR) return true
+    }
+    const cells = near.get(lean * 8 + side)
+    return !!cells && besides(cells, at)
   }
 }
 
@@ -848,7 +881,14 @@ export function torn (files, newest, coats, { patterns, blocks, worn }, protocol
       tables.set(item, said.filter(o => o.threshold ?? o.predicate.custom_model_data !== undefined).map(o => o.threshold === undefined ? [o.predicate.custom_model_data, o.model] : [o.threshold, o.model.model]))
     }
     // The last one that isn't above the number.
-    return tables.get(item).filter(([from]) => from <= n).at(-1)?.[1]
+    return tables.get(item).findLast(([from]) => from <= n)?.[1]
+  }
+  // Many states have the same few models.
+  const models = new Map()
+  const modelFor = (item, n) => {
+    const key = `${item} ${n}`
+    if (!models.has(key)) models.set(key, model(item, n))
+    return models.get(key)
   }
   // What is seen of the newest game's look but for the dots it has from the client's picture `under`.
   const only = (real, under) => under ? { ...real, form: { spots: real.form.spots.filter(({ of, dot }) => cracks(newest, real.pictures[of], files.client, under).includes((dot % 4096) * 16 + Math.floor(dot / 4096))) } } : real
@@ -869,7 +909,7 @@ export function torn (files, newest, coats, { patterns, blocks, worn }, protocol
     for (const look of block.looks) {
       for (const id of look.states) {
         const its = patterns[pattern][id - from].slice(1)
-        const given = its.map(n => model(item, COAT_NUMBERS + base + modelOf(n)))
+        const given = its.map(n => modelFor(item, COAT_NUMBERS + base + modelOf(n)))
         const upright = its.map(turnsOf)
         const stands = upright.some(Boolean)
         for (const [i, n] of its.entries()) if (wayOf(n) === LID) hinges.set(`models/${given[i]}.json`, newest.json(`models/${first(look.parts[0]).model}.json`).hinge)
