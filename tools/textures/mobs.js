@@ -924,9 +924,10 @@ export function dressMobs (pack, client, newest) {
     const made = wears && !isSquare(newest.read(file)) ? square(file, color ?? 0xFFFFFF, redder) : color === undefined ? copy(file) : repaint(file, color, redder)
     pack.files.set(`assets/refract/textures/${name.slice(8)}.png`, made)
   }
-  // The first model of a shape has its boxes, and the others are that one with another picture. A pack holds all names as they are, each four times, and there are
+  // The first model of a part has its boxes, and the others are that one with another picture. A pack holds all names as they are, each four times, and there are
   // thousands of these. So the others go by a number, and say nothing that the first says for them.
   const boxes = new Map()
+  const firsts = new Map()
   const known = new Map()
   // Puts the models of a family into the pack, with its pictures times `color`, and in `red` if it is hurt.
   const modelsOf = ({ models, layer: { shines } }, color, red) => models.map(({ shape, part, picture }) => {
@@ -939,10 +940,11 @@ export function dressMobs (pack, client, newest) {
     const name = `refract:item/mob/${called}`
     if (red) painted(name, file, color === undefined ? HURT[0] : times(HURT[0], color), HURT[1])
     else painted(name, file, protocol < SINCE.plainPictures && misread(newest.read(file)) ? color ?? 0xFFFFFF : color)
-    const first = `refract:item/mob/${shape}/${part}`
     const n = pictures.indexOf(called)
-    const model = n ? `refract:item/mob/${shape}/${n}_${part}` : first
-    pack.files.set(`assets/refract/models/${model.slice(8)}.json`, n ? text({ parent: first, textures: { 0: name } }) : made(shape, name, part, file, stands && shines ? how + 16 : how))
+    const model = `refract:item/mob/${shape}/${n ? `${n}_` : ''}${part}`
+    const first = firsts.get(`${shape}/${part}`) ?? model
+    firsts.set(`${shape}/${part}`, first)
+    pack.files.set(`assets/refract/models/${model.slice(8)}.json`, first === model ? made(shape, name, part, file, stands && shines ? how + 16 : how) : text({ parent: first, textures: { 0: name } }))
     return model
   })
   // Puts those of some layers into it, and gives the layers as the engine has them. What a mob wears isn't red with it, and what shines stays as it is.
