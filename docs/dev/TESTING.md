@@ -147,6 +147,10 @@ node tests/harness/bin/bots.js --run 51184347770                          # what
 plays a round, [survival](#survival-gameplay) unless you name another program, and says in a few lines what came of it: each fault once, with the versions that have it, and one line in the end. Options it doesn't know are the program's.
 
 - **Several servers at a time.** Every stage starts clean, so the stages of a version are shared out over servers of about two minutes each (`lib/survival/parts.js`), and a round takes as long as its machines need, not as long as its stages do one after another.
+- **Eight servers on a machine** of GitHub's. A bot mostly waits, so four of them left it nine tenths idle. *Measured* on 28 December 2026, each stage against the same one in ordinary rounds of four: with eight servers half of the stages take no longer
+  and nine of ten at most 1 % longer, or 6 % with the pack, where two rounds of four differ by 2 % (runs 52267720881 and 52274425534, 13 and 16 % busy). With twelve and sixteen the stages are as quick, but a server took over half a second to answer in up to 10 of 206 stages, nearly always
+  the first one, while all of them started (runs 52271265798, 52274425534 and 52274768394). With four that is one in 700, and with eight it was one in 387. So five versions with all stages are 7 machines and not 12, and all 32 take half the time. `refract-e2e.js` stays at four. What measures time, such as `evening.js` and
+  `slowest.js --ms`, has a machine to itself, and a time that a stage of survival tells, such as the longest call of `hoard`, is from a machine that others use too.
 - **Here** a round is played when all servers together need twenty minutes at most, which is four or five in all. It builds the plugin from the worktree, once for the same sources, on the Calcite `plugin/get-sdk.sh` names, which it builds once as well, or on
   `REFRACT_CALCITE`. Where the machine has a queue, each server takes its own turn. `--here` plays any round here.
   This plugin is linked without ThinLTO, so it is there sooner after an edit and a tenth slower in the game than the one that is released. GitHub's machines play the one that is released. When you build one by hand to try something, do the same: `CALX_LTO=0 bash plugin/build.sh`.
@@ -1866,6 +1870,8 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
   a call takes 14 % less. What newer mobs cost can't be told from the noise. No single change did it (run 52222644800, 2 to 4 % of noise in each step): up to #707 it was 2 %, up to #751 4, up to #767 nothing, #767 itself 8 % and what came after it 9. In a profile it is the
   search for the nearest thousand displays at every block a player goes, which reach 256 blocks since #767 and reached 32 before.
   Played again on `c2c22126f` (run 52240736284) a call is 20 % dearer with the pack, 7 without, 11 in the town and 31 among the newer mobs. There are more calls too, so of a tick Refract takes about a third more with the pack: 13.0 and 16.8 ms.
+  Since then the search goes through the chunks only at every fourth block or so, and through what it found there in between (`Around` in `laid.calx`). It takes 36 to 46 % less in five pairs with a profile, and Refract's own code 7 to 14 % less
+  (run 52262936818, `b1b3e28a9` and `b8a9ba76d`). Of a tick with the pack that is 11.8 and 11.4 ms, the mean of seven pairs with that run and 52258731396, and nothing in the town.
   Don't lay the numbers of two runs beside each other: the same `325b579dd` took 7.4 µs a call on one machine and 12.9 on another.
 - **More than 20 ms in one call** costs a player the connection. It happened 13 times in 86 evenings with 268 million calls
   ([what is known](ROADMAP.md#remaining-work)), and in none of the 37 million calls of the evenings with 50 and 100.
