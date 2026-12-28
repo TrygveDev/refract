@@ -419,7 +419,7 @@ On 1.8:
 
 From 1.9 to 1.19.2 a camel is a horse to the player's own game, so the jump key makes it hop as a horse does, and not dash.
 
-Who rides a nautilus sees its hearts and the bar for its dash from 1.20.5 on, and opens its window with the inventory key. Before that it doesn't dash, and its window takes the sneak key.
+Who rides a nautilus opens its window with the inventory key. From 1.9 on they see its hearts and the bar for its dash too. On 1.8 it doesn't dash.
 
 ## Poses
 

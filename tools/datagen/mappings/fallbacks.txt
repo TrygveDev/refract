@@ -639,7 +639,7 @@ fallback entity_type allay -> vex -- it holds things too
 fallback entity_type copper_golem -> iron_golem -- as small as the real one, and a villager's child before 1.20.5: engine/steps/s772_773/golems.calx
 fallback entity_type vex -> bat | Bat
 fallback entity_type pillager | vindicator | evoker | illusioner -> vindicator | vindication_illager | witch | Witch
-fallback entity_type wandering_trader -> villager | Villager
+fallback entity_type wandering_trader -> villager | Villager -- in a priest's purple robe: engine/steps/s404_477/metadata.calx
 fallback entity_type villager -> Villager
 fallback entity_type trader_llama -> llama | horse | EntityHorse
 fallback entity_type camel | camel_husk -> camel | horse | EntityHorse -- a player can't steer a llama

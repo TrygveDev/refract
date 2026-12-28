@@ -14,6 +14,10 @@
 /// With the pack a few candles are such a dark block too, as what lies under their model is a sapling (`coats`). Until the model is there the client has a torch in its place, and it works
 /// the light out again when that becomes a sapling. So it gets the chunk once more then (`OUT`), which brings the sapling with the light (`Laid.load_again`).
 ///
+/// **1.8 loses it again.** In each tick it looks at the light of one block, any of those up to five away from its player along each axis (`World.setActivePlayerChunksAndCheckLight` in the 1.8.9
+/// jar, and only the server does that from 1.9 on). When that is the campfire, all its light goes out, some 66 seconds after the player came. So while such a block is
+/// that near (`Obstacles.fading`), the client gets the chunks around it every five seconds.
+///
 /// The client still takes such a block for what it is shown as. If a lamp next to it goes out, it works out the light of both again, and is off until the next change.
 module steps.s777_778.lights
 
@@ -26,6 +30,12 @@ const WITH_CHUNKS: i32 = 404
 /// So many ticks lie between two times that such a game gets chunks for their light, and at most so many after some times in a row.
 const PAUSE: i64 = 20
 const LONGEST: i64 = 100
+
+/// 1.8, the last that looks at the light around its player by itself, and how far from them.
+pub const ALONE: i32 = 47
+pub const CHECKED: i32 = 5
+/// How far a light has to come to be sent again for that. That of magma and amethyst comes less far, and there can be hundreds of them.
+const WORTH: i32 = 5
 
 /// What is around some blocks whose light the client doesn't know, all of them in one box.
 pub struct Glow {
@@ -50,12 +60,22 @@ pub struct Lights {
     since: i64 = 0
     pause: i64 = PAUSE
     waits: List<(i32, i32)> = []
+    /// The chunks that a client of 1.8 may have lost light in since it last got them for that, and when that was.
+    faded: List<(i32, i32)> = []
+    fresh: i64 = 0
 }
 
 enum Table { Dark, Light, Out }
 
 /// How many blocks away a client of protocol `client` has another light than the server for the block state `state` (26.4), or 0 if it has the same.
 fn reach_of(client: i32, state: i32) -> i32 { return reach_in(if client <= WITH_CHUNKS { Table.Dark } else { Table.Light }, client, state) }
+
+/// How far the light of block state `state` comes that a client of protocol `client` loses when it is near, or 0 if it doesn't.
+pub fn fades_from(client: i32, state: i32) -> i32 {
+    if client > ALONE { return 0 }
+    let reach = reach_in(Table.Dark, client, state)
+    return if reach < WORTH { 0 } else { reach }
+}
 
 fn reach_in(table: Table, client: i32, state: i32) -> i32 {
     if state < 0 or usize.wrap(state >> 6) >= MARKED.len() or (MARKED[usize.wrap(state >> 6)] >> (state & 63)) & 1 == 0 { return 0 }
@@ -93,6 +113,11 @@ impl Glow {
         self.reach = self.reach.max(reach)
     }
 
+    /// Adds the chunks the light comes to, if they aren't in `all`.
+    fn add_chunks(self, all: mut List<(i32, i32)>) {
+        for p in self.parts() { if not all.contains((p.x, p.z)) { all.push((p.x, p.z)) } }
+    }
+
     /// The sections the light comes to. It gets one less with each block along any axis, so what is far to the side is less high.
     fn parts(self) -> List<Part> {
         var out = List<Part>()
@@ -116,7 +141,10 @@ impl Lights {
     pub fn serve(mut self, client: i32) { self.client = client }
 
     /// The client is in another world, with no chunks yet.
-    pub fn leave(mut self) { self.waits.clear() }
+    pub fn leave(mut self) {
+        self.waits.clear()
+        self.faded.clear()
+    }
 
     /// The block at `at` is `state` now, one of those that change together, for `glow`.
     pub fn set(self, glow: mut Glow, at: Position, state: i32) {
@@ -132,8 +160,15 @@ impl Lights {
         return ([], self.rest(now))
     }
 
-    fn wait_for(mut self, glow: Glow) {
-        for p in glow.parts() { if not self.waits.contains((p.x, p.z)) { self.waits.push((p.x, p.z)) } }
+    fn wait_for(mut self, glow: Glow) { glow.add_chunks(mut self.waits) }
+
+    /// The blocks `near` are so near the player of 1.8 that it can have lost their light (`Obstacles.fading`), with how far that comes. Every now and then the chunks around them wait to be sent.
+    pub fn fade(mut self, near: List<(Position, i32)>, now: i64) {
+        for (at, reach) in near { Glow { low: at, high: at, reach: reach }.add_chunks(mut self.faded) }
+        if self.faded.is_empty() or now - self.fresh < LONGEST { return }
+        self.fresh = now
+        for chunk in self.faded { if not self.waits.contains(chunk) { self.waits.push(chunk) } }
+        self.faded.clear()
     }
 
     /// How far the light of the block `state` comes, if the client takes it away once it is told of what lies under its coat. Else 0.
