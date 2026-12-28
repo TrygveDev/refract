@@ -355,10 +355,13 @@ fn candles_put_down_in_a_row_are_lit_and_put_out_at_once() {
             t.clock(now)
             assert(put(mut t, client, 8, 8, state).chunks.is_empty() and goes(mut t, client, 10.5).chunks.is_empty() and second(mut t, client).chunks.is_empty(), "{client}: {state}")
         }
-        // Lit, put out, and lit and dug.
-        for (now, state) in [(240i64, CANDLE + 8), (310, CANDLE + 10), (380, CANDLE + 8), (450, 0)] {
+        // Lit, put out, and lit and dug, each less than three seconds after the last. The server answers a click with the block twice.
+        for (now, state) in [(300i64, CANDLE + 8), (372, CANDLE + 10), (427, CANDLE + 12), (480, 0)] {
             t.clock(now)
             assert(put(mut t, client, 8, 8, state).chunks.contains((0, 0)), "{client}: {state}")
+            assert(state == 0 or put(mut t, client, 8, 8, state).chunks.is_empty(), "{client}: {state} once more")
+            t.clock(now + 21)
+            assert(state == 0 or second(mut t, client).chunks.is_empty(), "{client}: {state} once more, later")
         }
     }
 }

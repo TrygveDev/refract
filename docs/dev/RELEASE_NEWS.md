@@ -10,6 +10,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 Up to #849 it is said in [the news of 0.4.0](releases/0.4.0/github.md), which isn't out yet. What came after that goes here, and from here into those files before the release.
 
 - Signs that hang do so on 1.14 to 1.19.2 too with the pack, in every wood, with their chains and with the words on both sides. Before they were signs of oak that stood under the block or lay on the wall.
+- Lit candles are candles on 1.9 to 1.16.5 too with the pack, as many as were put down and in their color, with a flame on each wick and with as much light as on 26.4.1. Before they were torches.
 
 ## Picture
 
