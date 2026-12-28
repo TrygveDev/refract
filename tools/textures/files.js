@@ -122,11 +122,11 @@ const CHARGED = { right: { rotation: [-50, -2, -69], translation: [4.3, 3, 2.2] 
 
 /**
  * And how the player's own is held while they charge. Their arm stays at rest, as their game isn't told that they use anything (`engine/steps/s773_774/spears.calx`).
- * Before their eyes it is where the newest game has it after a second (`SpearAnimations.firstPersonUse`, 26.4.1), and from outside it lies along the look.
+ * Before their eyes it is where the newest game has it after a second (`SpearAnimations.firstPersonUse`, 26.4.1), and from outside it lies along the look, in the fist.
  */
 const OWN_CHARGED = {
   first: { right: { rotation: [115, 0, 125], translation: [4.13, 1.11, -0.67] }, left: { rotation: [-65, 0, 55], translation: [4.13, 1.11, -0.67] } },
-  third: { right: { rotation: [-13.5, 0.3, -39.1], translation: [3.73, 3.18, 2.88] }, left: { rotation: [166.5, -0.3, -140.9], translation: [3.73, 3.18, 2.88] } }
+  third: { right: { rotation: [-13.5, 0.3, -39.1], translation: [-0.4, 1.78, 0.09] }, left: { rotation: [166.5, -0.3, -140.9], translation: [-0.4, 1.78, 0.09] } }
 }
 
 const round = n => Math.round(n * 1e4) / 1e4
