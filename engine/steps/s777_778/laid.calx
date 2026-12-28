@@ -219,7 +219,7 @@ fn kept(old: Shown, before: List<Model>, now: List<Model>, there: i32, plates: b
         var id = -1
         for (j, was) in before.enumerate() {
             let bit = 1 << i32.wrap(j)
-            if was.side != m.side or was.lid != m.lid or was.upright != m.upright or (plates and (was.number ^ m.number) & 3 != 0) or old.there & ~out.stay & bit == 0 or (there >> i32.wrap(i)) & 1 == 0 { continue }
+            if was.side != m.side or was.lid != m.lid or was.stretched != m.stretched or (plates and (was.number ^ m.number) & 3 != 0) or old.there & ~out.stay & bit == 0 or (there >> i32.wrap(i)) & 1 == 0 { continue }
             id = id_of(old.ids, j)
             out.has = out.has | (1 << i32.wrap(i))
             out.stay = out.stay | bit

@@ -13,7 +13,7 @@
 ///   bases:  only there: item, uses, items that go as it, and how many of them wear out
 ///   states: first since, count, target, step
 ///   coats:  items: the ones they go as; patterns: count of states, and for each of those its count of models and their
-///           numbers among the block's times 16, plus which side of the block it is shown from, 7 for a lid or 8 for upright planes (`Model`); blocks: first state since, pattern, first model, which of the items
+///           numbers among the block's times 32, plus which side of the block it is shown from, 7 for a lid or from 8 on how it is turned when it is stretched (`Model`); blocks: first state since, pattern, first model, which of the items
 ///   mobs:   type, which of the type's looks times 2, plus 1 if it is a baby's, how wide its shadow is and how high it stands in hundredths of a block, and its layers: which shape
 ///           times 32, plus 1 if it shines, 2 if it is dyed, 4 if it has models for when it is hurt, 8 if it never turns red and 16 if its models are at `MOB_PLACES`, and the number of its first model behind `MOB_BASE` and one more, or 0 for what the mob has inside.
 ///           Where items are told apart by wear, that number is the wear, and behind it the item that has it. Then which of `MOB_PLACES`, if any, and what it can
@@ -134,7 +134,7 @@ impl Coats {
             number: self.base + first + model_of(n),
             side: side_of(n),
             lid: if way_of(n) == LID { 1 + i32.wrap(at) / WAYS } else { 0 },
-            upright: way_of(n) == UPRIGHT,
+            stretched: (way_of(n) - UPRIGHT + 1).max(0),
         })))
     }
 
@@ -284,18 +284,18 @@ pub struct Model {
     pub side: i32
     /// For the lid of a chest, whose hinge is in the middle of the model, where the chest looks: 1 to 4 for north, south, west and east. 0 for all else.
     pub lid: i32 = 0
-    /// It is made of upright planes that lie almost flat in it, and a display makes it as high as they are and turns it (`shows` in `steps.s777_778.coats`).
-    pub upright: bool = false
+    /// Its planes lie almost flat in it, and a display makes it as high as they are and turns it: which of the turns that is (`TURNS` in `steps.s777_778.coats`), from 1 on. 0 for all else.
+    pub stretched: i32 = 0
 }
 
-// What a lid and one of those have in place of a side, as they are shown from the block's own place (`LID` and `UPRIGHT` in tools/textures/shown.js).
+// What a lid and the first of those have in place of a side, as they are shown from the block's own place (`LID` and `UPRIGHT` in tools/textures/shown.js).
 const LID: i32 = 7
 const UPRIGHT: i32 = 8
 // How many states of a chest look one way: three types, dry or in water.
 const WAYS: i32 = 6
 
-// A number in a pattern is a model, by its place among its block's, and in the lowest bits the side it is shown from or one of the two above (`packed` in tools/textures/shown.js).
-const WAY_BITS: i32 = 4
+// A number in a pattern is a model, by its place among its block's, and in the lowest bits the side it is shown from or one of those above (`packed` in tools/textures/shown.js).
+const WAY_BITS: i32 = 5
 fn model_of(n: i32) -> i32 { return n >> WAY_BITS }
 fn way_of(n: i32) -> i32 { return n & ((1 << WAY_BITS) - 1) }
 

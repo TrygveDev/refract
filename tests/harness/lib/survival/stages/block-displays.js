@@ -2,7 +2,7 @@
 // touch a display, so all there is to see is whether it is there: over that block, all of it, and no longer than the block is.
 import { HINGE, TURN } from '../../../../../tools/textures/code.js'
 import { COAT_NUMBERS as FIRST, DISPLAYS, STRETCH, feet } from '../../../../../tools/textures/coats.js'
-import { LID, MOST_USES, UPRIGHT, modelOf, shownOn, sideOf, stateText, wayOf } from '../../../../../tools/textures/shown.js'
+import { LID, MOST_USES, modelOf, shownOn, sideOf, stateText, turnsOf, wayOf } from '../../../../../tools/textures/shown.js'
 import { below } from '../../../../../tools/textures/mappings.js'
 import { turned } from '../../../../../tools/textures/states.js'
 import { shapesOf } from '../../../../../tools/blocks/shapes.mjs'
@@ -100,13 +100,13 @@ export default {
       sides: new Map(coats.flatMap(c => c.states.flat().map(m => [c.model + modelOf(m), sideOf(m)]))),
       hinges: new Map(coats.flatMap(c => c.states.flatMap((models, i) => models.filter(m => wayOf(m) === LID).map(m => [c.model + modelOf(m), hinged(c.first + i)]))))
     }
-    const flat = new Set(coats.flatMap(c => c.states.flat().filter(m => wayOf(m) === UPRIGHT).map(m => c.model + modelOf(m))))
+    const flat = new Set(coats.flatMap(c => c.states.flat().filter(turnsOf).map(m => c.model + modelOf(m))))
     const heard = listen(client)
     const start = Date.now()
     const lift = client.lift ?? 0
     const now = () => shown(heard.since(start, PACKETS), protocol, places, lift, goesAs)
     // One of each kind, in the state with the most models, or one that stands: all stairs of a kind have the same.
-    const ranks = ({ models }) => models.length * 2 + models.some(m => wayOf(m) === UPRIGHT)
+    const ranks = ({ models }) => models.length * 2 + models.some(turnsOf)
     const kinds = [...Map.groupBy(coats, c => c.pattern).values()].map(([one]) => {
       const dry = one.states.map((models, i) => ({ id: one.first + i, models, lies: one.under[i], small: one.near[i], leans: protocol < DISPLAYS ? 0 : leaning(one.first + i) })).filter(s => !/waterlogged=true/.test(stateText(s.id)))
       return dry.reduce((a, b) => ranks(b) > ranks(a) ? b : a)
@@ -131,7 +131,7 @@ export default {
     /** Those that are over nothing. */
     const stray = eye => now().filter(d => !placed.some(b => isOver(d, b, eye)))
     const over = (block, eye) => now().filter(d => isOver(d, block, eye))
-    // Crossed planes lie flat in their model, and nothing else does.
+    // What is as bright as what looks up lies flat in its model, and nothing else does.
     const pressed = d => d.high !== (flat.has(d.number - FIRST) ? STRETCH : 1)
     /** What is wrong with the displays over `block` for a player whose eye is at `eye`, or null. */
     const wrong = (block, eye) => {
