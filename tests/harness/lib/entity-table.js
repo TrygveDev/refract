@@ -118,6 +118,25 @@ export async function clientRows (xlate, protocol) {
   })
 }
 
+/** The numbers of what is drawn for a mob or a boat that the pack shows as it is (`MOB_IDS` in engine/textures/looks.calx). */
+const drawn = id => id >= -1342177280 && id <= -1073741825
+
+/**
+ * The same with the pack on, where a mob can be another one than without it, behind parts that show it as it is: `{ refused, drawn }`, with
+ * `refused` as `{ type, text, known }` for what a client could refuse of the mob or its parts, and in `drawn` how many entities had parts.
+ */
+export async function dressedRows (xlate, protocol) {
+  const [from, to] = [loadVersion(NEWEST), loadVersion(protocol)]
+  const rows = await sweepMetadata(xlate, from, to, { pack: true })
+  return {
+    refused: rows.flatMap(r => refusals(r, protocol).map(({ text, known }) => ({ type: r.type, text, known }))),
+    drawn: rows.filter(r => [...r.all.keys()].some(drawn)).length
+  }
+}
+
+/** `dressedRows` of all clients older than the newest version, by protocol. */
+export const dressedTable = (xlate, clients = PROTOCOLS.slice(0, -1)) => eachClient(import.meta.url, 'dressedRows', xlate, clients)
+
 /** All clients older than the newest version, as a Map from protocol to its rows. */
 export const entityTable = (xlate, clients = PROTOCOLS.slice(0, -1)) => eachClient(import.meta.url, 'clientRows', xlate, clients)
 
