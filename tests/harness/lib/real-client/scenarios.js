@@ -340,6 +340,7 @@ async function play (t, steps) {
           expect(notes.packs === step.packs && !notes.loads, `the game has fetched ${notes.packs} packs and loaded them ${notes.loads} times meanwhile`)
           break
         }
+        case 'forget': fs.rmSync(path.join(client.game, step.forget), { recursive: true, force: true }); break
         case 'key': display.key(step.key); await t.sleep(300); break
         case 'hold': display.keyDown(step.hold); await t.sleep(step.ms); display.keyUp(step.hold); break
         case 'press': (BUTTONS[step.press] ? display.buttonDown(BUTTONS[step.press]) : display.keyDown(step.press)); break
