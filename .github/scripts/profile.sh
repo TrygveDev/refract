@@ -32,6 +32,8 @@ if [ "${OS:-}" = Windows_NT ]; then
   profdata="$(find "$work/llvm" -name llvm-profdata.exe | head -1)"
   library="$(find "$work/llvm" -path '*/lib/windows/libclang_rt.profile-x86_64.a' | head -1)"
   named=libclang_rt.profile-x86_64.a
+  # The compiler packs the functions' names, and this llvm-profdata is built without what unpacks them.
+  export CCC_OVERRIDE_OPTIONS='#+-mllvm +-enable-name-compression=false'
 else
   exe='' system=linux
   major="$("$toolchain/bin/clang" -dumpversion | cut -d. -f1)"
@@ -57,7 +59,7 @@ bash "$harness/.github/scripts/together.sh" <<EOF
 REFRACT_OUT='$work/plugin' bash '$sources/plugin/build.sh'
 cd '$sources' && CALX_NO_INCR=1 calx build --release --fuel $level tools/xlate/xlate.calx -o '$work/xlate$exe'
 EOF
-unset CALX_PGO CALX_CC CALCITE
+unset CALX_PGO CALX_CC CALCITE CCC_OVERRIDE_OPTIONS
 
 # Each program writes its counts to a file as it ends.
 export LLVM_PROFILE_FILE="$work/raw/%m-%p.profraw"
