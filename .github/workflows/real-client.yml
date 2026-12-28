@@ -372,7 +372,8 @@ jobs:
     needs: build
     if: needs.build.outputs.bots != '[]'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # An evening of an hour takes 64 minutes.
+    timeout-minutes: ${{ contains(matrix.run, '--minutes 60') && 90 || 45 }}
     strategy:
       fail-fast: false
       max-parallel: ${{ fromJSON(inputs.at_once) }}
