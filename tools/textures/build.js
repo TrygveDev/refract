@@ -186,7 +186,7 @@ ${Object.entries(TYPES).map(knownOf).join('\n')}
 
 /// What else in a mob's data says which look it has: the mob, where that is, how it says so, a number, and how much it adds to the number of its look. It says so if it
 /// 1 has that bit, 2 is that number, or 3 is a time that is still to come. With 4 it is the color of its collar, which is that number while the server says nothing of it, and
-/// with 5 what the mob is at (`textures.bones.Sheet.acts`).
+/// with 5 what the mob is at (\`textures.bones.Sheet.acts\`).
 pub const MOB_STATES: [(str, u8, u8, i32, i32); ${more.length}] = [
 ${more.join('\n')}
 ]
