@@ -103,6 +103,7 @@
   {"up_to": "1.13.2", "what": "weeping and twisting vines can only be climbed against a wall", "how": "measured"},
   {"up_to": "1.13.2", "what": "soul torches and soul lanterns give as much light as ordinary ones", "how": "read in code"},
   {"up_to": "1.12.2", "from": "1.9", "what": "with the pack, kelp, seagrass and sea pickles have no outline when the player looks at them, but a click picks them", "how": "its own game"},
+  {"up_to": "1.12.2", "from": "1.9", "what": "with the pack, many newer whole blocks, such as a beehive, have no soft shade where they meet others, so they are about a quarter too bright at the foot", "how": "measured"},
   {"up_to": "1.12.2", "what": "chests that stand side by side are shown as chests and trapped chests in turn", "how": "measured"},
   {"up_to": "1.12.2", "what": "in adventure mode a tool that may break one kind of planks, stone or wool cracks the others too, and they come back", "how": "read in code"},
   {"up_to": "1.12.2", "from": "1.9", "what": "without the pack, the game doesn't show a trident being aimed", "how": "read in code"},
