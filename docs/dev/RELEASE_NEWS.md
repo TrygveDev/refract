@@ -12,7 +12,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - **The pack loads faster on 1.9 to 1.12.2.** The game stands still for 2.7 to 3 seconds on Intel's processors where it was 5 to 5.5, and up to a tenth less on AMD's. In 0.3.0 it was 2. 1.13.2 is nearly a tenth faster too.
 - **All newer leaves, and most newer doors and gates, look like themselves at any distance on 1.9 to 1.12.2** with the pack. From 32 blocks away a cherry tree was one of pink wool. So do nine plants such as berry bushes and warped roots, and eight whole blocks such as cut copper and resin bricks.
 - **A trident is a real one in the hand on 1.9 to 1.12.2** with the pack, and everybody sees when somebody aims it. It was a flat picture, held the same way until it flew.
-- **A torchflower, a pitcher plant and other newer plants are as bright as in the ground on 1.9 to 1.12.2** with the pack, and crystals of ice and amethyst are too, on 1.14.4 as well. They were darker.
+- **Newer plants, such as a torchflower and a pitcher plant, are brighter on 1.9 to 1.12.2** with the pack, nearer to how they are in the ground. So is amethyst, on 1.14.4 too. What is light or strong in color is still up to a quarter darker there than on 26.4.1.
 
 ## Picture
 
