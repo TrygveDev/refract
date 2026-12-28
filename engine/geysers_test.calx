@@ -2,15 +2,21 @@
 module geysers_test
 
 import gen.packets.{packet_names}
-import geysers.{Spring, jets_message}
+import geysers.{DRY, LAST_WITHOUT, Spring, jets_message}
+import nbt.tag.{Form, write}
 import pipeline.{Mode, Output, Translator}
 import refract.{atlas}
 import state.{Bound, State}
+import std.nbt.{Tag}
+import steps.s777_778.clientbound.{Chunk}
+import steps.s777_778.springs.{SULFUR}
+import steps.s777_778.store.{new_store, serve}
+import types.column.{Column}
 import wire.{Position, Writer}
+import words.component.{Words}
 
 const SERVER: i32 = 779
-/// Block states of 26.4: a potent sulfur that is dry, and one that erupts now and then.
-const DRY: i32 = 28886
+/// The block state of 26.4 of a potent sulfur that erupts now and then.
 const ERUPTING: i32 = 28889
 
 struct Client {
@@ -106,5 +112,32 @@ fn the_host_is_asked_what_is_near_and_a_jet_pushes() {
         c.turns(at, ERUPTING)
         c.second()
         assert(c.out.springs == none, "{protocol}")
+    }
+}
+
+@test
+fn a_chunk_brings_its_potent_sulfur() ! Error {
+    var chunk = Writer.new()
+    chunk.i32(2)
+    chunk.i32(-3)
+    // No heightmaps and no sections. A chest, and potent sulfur at 1, 3 in the chunk and y -46.
+    chunk.varint(0)
+    chunk.varint(0)
+    chunk.varint(2)
+    for (within, kind) in [(0x24u8, 1), (0x13u8, SULFUR)] {
+        chunk.raw([within, 0xff, 0xd2])
+        chunk.varint(kind)
+        write(mut chunk, Form.Nameless, some(Tag.Compound(LinkedMap<String, Tag>())))
+    }
+    let body = chunk.into_bytes()
+    for client in [47, LAST_WITHOUT, LAST_WITHOUT + 1] {
+        var store = new_store()
+        serve(mut store, client)
+        store.springs.goes(2, -3)
+        var column = Column.new(body.copy())
+        var words = Words.new(client)
+        assert(try Chunk.pass(mut store, mut column, mut words))
+        let near = store.springs.near(true)
+        assert(if client <= LAST_WITHOUT { near!.places == [Position { x: 33, y: -46, z: -45 }] } else { near == none }, "{client}")
     }
 }

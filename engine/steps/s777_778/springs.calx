@@ -1,16 +1,12 @@
-/// Where potent sulfur lies in the chunks the client has. A 26.1 client has another block there and no geysers, so the engine makes those (`geysers`), and has to know where
-/// to look.
-module steps.s775_776.springs
+/// Where potent sulfur lies in the chunks the client has. A client up to 26.1 has another block there and no geysers, so the engine makes those (`geysers`), and has to know
+/// where to look. This step keeps it, as the ones after it may get the block as what the client's pack shows it with.
+module steps.s777_778.springs
 
-import geysers.{Near}
-import types.chunk.{Lost}
+import geysers.{DRY, LAST_WITHOUT, Near, sulfur}
 import wire.{Position}
 
-/// Block states of 26.2 (`blocks.json`): the first and the last of `potent_sulfur`.
-const FIRST: i32 = 24688
-const LAST: i32 = 24692
-/// Its block entity type (registry report).
-const KIND: i32 = 48
+/// A potent sulfur in 26.4's `block_entity_type` (registry report).
+pub const SULFUR: i32 = 48
 
 /// How many chunks from the player's own one is looked at. What a geyser shows and plays is gone long before the end of the next one.
 const REACH: i32 = 2
@@ -18,6 +14,8 @@ const REACH: i32 = 2
 const MOST: usize = 48
 
 pub struct Springs {
+    /// Whether the client needs them.
+    wanted: bool = false
     chunks: Map<(i32, i32), List<Position>> = Map<(i32, i32), List<Position>>()
     /// The player's chunk, once the server has said it.
     center: (i32, i32)? = none
@@ -26,10 +24,11 @@ pub struct Springs {
     loud: bool = false
 }
 
-/// Whether the state is one of a potent sulfur.
-pub fn sulfur(state: i32) -> bool { return state >= FIRST and state <= LAST }
-
 impl Springs {
+    pub fn serve(mut self, client: i32) { self.wanted = client <= LAST_WITHOUT }
+
+    pub fn wants(self) -> bool { return self.wanted }
+
     /// The player is in a new world, and the client has no chunks.
     pub fn leave(mut self) {
         self.chunks.clear()
@@ -39,10 +38,8 @@ impl Springs {
     /// The player went to another chunk.
     pub fn goes(mut self, x: i32, z: i32) { self.center = some((x, z)) }
 
-    /// A chunk came with block entities 26.1 doesn't have.
-    pub fn comes(mut self, x: i32, z: i32, lost: List<Lost>) {
-        var places = List<Position>()
-        for one in lost { if one.kind == KIND { places.push(Position { x: x * 16 + one.x, y: one.y, z: z * 16 + one.z }) } }
+    /// A chunk came with potent sulfur at `places`.
+    pub fn comes(mut self, x: i32, z: i32, places: own List<Position>) {
         if places.is_empty() { self.gone(x, z) } else { self.chunks.insert((x, z), places) }
     }
 
@@ -51,7 +48,7 @@ impl Springs {
 
     /// The block at `at` is `state` now. Whether that is something to look at.
     pub fn becomes(mut self, at: Position, state: i32) -> bool {
-        if not sulfur(state) and self.chunks.len() == 0usize { return false }
+        if not self.wanted or (not sulfur(state) and self.chunks.len() == 0usize) { return false }
         let key = (at.x >> 4, at.z >> 4)
         var places = self.chunks.remove(key) ?? List<Position>()
         let known = places.position(|p| p == at)
@@ -84,16 +81,17 @@ impl Springs {
 @test
 fn what_is_near_is_looked_at_once_a_second() {
     var s = Springs {}
+    s.serve(LAST_WITHOUT)
     assert(s.near(true) == none)
     s.goes(0, -1)
-    s.comes(1, -2, [Lost { kind: KIND, x: 3, y: -20, z: 15 }, Lost { kind: 7, x: 0, y: 0, z: 0 }])
-    s.comes(3, 0, [Lost { kind: KIND, x: 0, y: 0, z: 0 }])
+    s.comes(1, -2, [Position { x: 19, y: -20, z: -17 }])
+    s.comes(3, 0, [Position { x: 48, y: 0, z: 0 }])
     let first = s.near(true)!
     assert(first.places.len() == 1 and first.places[0] == Position { x: 19, y: -20, z: -17 } and first.loud)
     assert(not s.near(true)!.loud and not s.near(false)!.loud and s.near(true)!.loud)
     // One that erupts now, one built by hand, and one dug away.
     let at = Position { x: -1, y: 4, z: -1 }
-    assert(s.becomes(first.places[0], LAST) and s.becomes(at, FIRST) and s.near(false)!.places.len() == 2)
+    assert(s.becomes(first.places[0], DRY + 4) and s.becomes(at, DRY) and s.near(false)!.places.len() == 2)
     assert(not s.becomes(Position { x: 5, y: 5, z: 5 }, 1) and s.becomes(at, 1) and s.near(false)!.places.len() == 1)
     // Once more when there is none left, so that nobody takes the last ones to be there still.
     s.goes(0, 9)
@@ -103,4 +101,12 @@ fn what_is_near_is_looked_at_once_a_second() {
     s.gone(1, -2)
     s.leave()
     assert(s.near(true) != none and s.near(true) == none)
+}
+
+@test
+fn a_client_with_geysers_of_its_own_has_none_looked_at() {
+    var s = Springs {}
+    s.serve(LAST_WITHOUT + 1)
+    s.goes(0, 0)
+    assert(not s.wants() and not s.becomes(Position { x: 1, y: 1, z: 1 }, DRY) and s.near(true) == none)
 }

@@ -148,31 +148,15 @@ pub fn biomes_counted(r: mut Reader, w: mut Writer) ! Error {
     }
 }
 
-/// A block entity whose type the older side doesn't have: that type, and where it is in the chunk.
-pub struct Lost {
-    pub kind: i32
-    pub x: i32
-    pub y: i32
-    pub z: i32
-}
-
 /// Copies the `n` block entities of a chunk whose type `ids` has an ID for, with that one, and gives how many those are. Their data
 /// has a root in form `form`.
 pub fn map_kinds(ids: Ids, form: Form, n: i32, r: mut Reader, w: mut Writer) -> i32 ! Error {
-    var lost = List<Lost>()
-    return try map_kinds_losing(ids, form, n, mut r, mut w, mut lost)
-}
-
-/// The same, and adds the others to `lost`.
-pub fn map_kinds_losing(ids: Ids, form: Form, n: i32, r: mut Reader, w: mut Writer, lost: mut List<Lost>) -> i32 ! Error {
     var kept = 0
     for _ in 0..n {
         // Packed x and z, y.
         let start = r.mark()
-        let packed = i32(try r.u8())
-        let y = i32(try r.i16())
-        let from = try r.varint()
-        let to = try ids.block_entity(from)
+        try r.skip(3usize)
+        let to = try ids.block_entity(try r.varint())
         if let kind = to {
             let after = r.mark()
             r.seek(start)
@@ -182,7 +166,6 @@ pub fn map_kinds_losing(ids: Ids, form: Form, n: i32, r: mut Reader, w: mut Writ
             try copy(mut r, mut w, form, form)
             kept += 1
         } else {
-            lost.push(Lost { kind: from, x: packed >> 4, y: y, z: packed & 15 })
             try skip(mut r, form)
         }
     }

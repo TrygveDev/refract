@@ -4,7 +4,7 @@
 /// gas over the water between two eruptions, the sound that goes on and the push are the work of each game itself (`PotentSulfurBlockEntity`, 26.4.1 jar), so the older ones
 /// had none of it.
 ///
-/// The step to 26.1 knows where potent sulfur lies (`steps.s775_776.springs`). Once a second it has the host look at what is near the player (`Output.springs`), as only the
+/// The step from the server's version knows where potent sulfur lies (`steps.s777_778.springs`). Once a second it has the host look at what is near the player (`Output.springs`), as only the
 /// server's world says how much water there is and what is in the way of the jet. The host then sends what is to be seen and heard in that second (`Spring.shows`), and
 /// tells of the jets in a packet that stops here (`jets_message`).
 ///
@@ -23,7 +23,7 @@ import wire.{MAX_STRING, Position, Reader, Writer}
 import world_events.{Chance, cloud_body, place, sound_body}
 
 /// The last protocol (26.1) without geysers.
-const LAST_WITHOUT: i32 = 775
+pub const LAST_WITHOUT: i32 = 775
 /// The first (1.13) whose player is in the water as soon as their feet are, and sinks slowly in it.
 const SWIMS_FROM: i32 = 393
 

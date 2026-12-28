@@ -5,10 +5,9 @@ module steps.s775_776.clientbound
 
 import nbt.tag.{Form, copy}
 import step.{Ctx, Handler, Through}
-import steps.s775_776.springs.{Springs}
 import steps.s775_776.store.{BED_BLOCK_ENTITY, FALLING_BLOCK, PLAYER, Store}
 import types.changed.{pass_records}
-import types.chunk.{Lost, map_kinds_losing, sections_marking}
+import types.chunk.{map_kinds, sections_marking}
 import types.column.{Column}
 import types.cutting.{Cuts, item_set}
 import types.item.{SetOf}
@@ -19,7 +18,7 @@ import types.recipe.{recipe_display, slot_display}
 import types.sound.{sound_held}
 import types.stats
 import types.substitute.{note}
-import wire.{MAX_STRING, Position, Reader, Writer}
+import wire.{MAX_STRING, Reader, Writer}
 import words.component.{Words}
 
 const MAX_LIST: usize = 1048576
@@ -72,7 +71,6 @@ impl Handler<Store> for Login {
         let me = try ctx.r.i32()
         ctx.w.i32(me)
         ctx.store.entities.insert(me, PLAYER)
-        ctx.store.springs.leave()
         try ctx.r.copy_to(mut ctx.w, 1usize)
         let worlds = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(worlds))
@@ -95,9 +93,7 @@ pub struct Respawn {}
 impl Handler<Store> for Respawn {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.store.dimension = try ctx.r.varint()
-        ctx.store.springs.leave()
         ctx.pass()
-        if let near = ctx.store.springs.near(false) { ctx.ask_springs(near) }
     }
 }
 
@@ -263,12 +259,8 @@ pub struct BlockChange {}
 
 impl Handler<Store> for BlockChange {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let at = try ctx.r.i64()
-        ctx.w.i64(at)
-        let state = try ctx.r.varint()
-        ctx.w.varint(try ctx.store.down.ids.state(state))
-        if not ctx.store.springs.becomes(Position.unpack_xzy(at), state) { return }
-        if let near = ctx.store.springs.near(false) { ctx.ask_springs(near) }
+        try ctx.r.copy_to(mut ctx.w, 8usize)
+        ctx.w.varint(try ctx.store.down.ids.state(try ctx.r.varint()))
     }
 }
 
@@ -278,58 +270,8 @@ pub struct MultiBlockChange {}
 
 impl Handler<Store> for MultiBlockChange {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let section = try ctx.r.i64()
-        ctx.w.i64(section)
-        let changed = try sulfur_among(mut ctx.store.springs, section, mut ctx.r)
+        try ctx.r.copy_to(mut ctx.w, 8usize)
         try pass_records(ctx.store.down.ids, mut ctx.r, mut ctx.w)
-        if not changed { return }
-        if let near = ctx.store.springs.near(false) { ctx.ask_springs(near) }
-    }
-}
-
-// Whether the changes in `section` are any for `springs`, which learns them. `r` stays at the first.
-fn sulfur_among(springs: mut Springs, section: i64, r: mut Reader) -> bool ! Error {
-    let start = r.mark()
-    var changed = false
-    for _ in 0usize..(try r.count(MAX_LIST)) {
-        let record = try r.varlong()
-        let i = i32.wrap(record & 0xFFF)
-        // x and z in 22 bits each, y in 20, and in the section x, z and y from the top.
-        let at = Position { x: i32.wrap(section >> 42) * 16 + (i >> 8), y: i32.wrap(section << 44 >> 44) * 16 + (i & 15), z: i32.wrap(section << 22 >> 42) * 16 + (i >> 4 & 15) }
-        if springs.becomes(at, i32.wrap(record >> 12)) { changed = true }
-    }
-    r.seek(start)
-    return changed
-}
-
-/// `unload_chunk` (vanilla `forget_level_chunk`), `update_view_position` (`set_chunk_cache_center`) and `update_time` (`set_time`): only watched, for the geysers.
-pub struct ForgetChunk {}
-
-impl Handler<Store> for ForgetChunk {
-    fn run(ctx: mut Ctx<Store>) ! Error {
-        let z = try ctx.r.i32()
-        ctx.store.springs.gone(try ctx.r.i32(), z)
-        ctx.pass()
-    }
-}
-
-pub struct ViewCenter {}
-
-impl Handler<Store> for ViewCenter {
-    fn run(ctx: mut Ctx<Store>) ! Error {
-        let x = try ctx.r.varint()
-        ctx.store.springs.goes(x, try ctx.r.varint())
-        ctx.pass()
-    }
-}
-
-/// The server says the time every 20 ticks.
-pub struct SetTime {}
-
-impl Handler<Store> for SetTime {
-    fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.pass()
-        if let near = ctx.store.springs.near(true) { ctx.ask_springs(near) }
     }
 }
 
@@ -344,10 +286,7 @@ pub struct Chunk {}
 
 impl Handler<Store> for Chunk {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let x = try ctx.r.i32()
-        let z = try ctx.r.i32()
-        ctx.w.i32(x)
-        ctx.w.i32(z)
+        try ctx.r.copy_to(mut ctx.w, 8usize)
         let maps = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(maps))
         for _ in 0usize..maps {
@@ -367,9 +306,7 @@ impl Handler<Store> for Chunk {
 
         let n = try ctx.r.count(MAX_LIST)
         var entities = Writer.new()
-        var lost = List<Lost>()
-        let kept = (try map_kinds_losing(ctx.store.down.ids, Form.Nameless, i32.wrap(n), mut ctx.r, mut entities, mut lost)) + i32.wrap(beds.len())
-        ctx.store.springs.comes(x, z, lost)
+        let kept = (try map_kinds(ctx.store.down.ids, Form.Nameless, i32.wrap(n), mut ctx.r, mut entities)) + i32.wrap(beds.len())
         add_beds(beds, min_y ?? 0, mut entities)
         ctx.w.varint(kept)
         ctx.w.raw(entities.into_bytes())
@@ -394,14 +331,12 @@ impl Through<Store> for Chunk {
         let min_y = store.min_y()
         let beds = if min_y == none { List<i32>() } else { try column.marked(store.beds) }
         if not column.map_states(store.down.ids.maps.value.states) { return false }
-        var lost = List<Lost>()
         if column.count > 0 or not beds.is_empty() {
             var w = Writer.new()
-            column.count = (try map_kinds_losing(store.down.ids, Form.Nameless, column.count, mut column.entities, mut w, mut lost)) + i32.wrap(beds.len())
+            column.count = (try map_kinds(store.down.ids, Form.Nameless, column.count, mut column.entities, mut w)) + i32.wrap(beds.len())
             add_beds(beds, min_y ?? 0, mut w)
             column.entities = Reader.new(w.into_bytes())
         }
-        store.springs.comes(column.x, column.z, lost)
         return true
     }
 }

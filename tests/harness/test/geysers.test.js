@@ -1,4 +1,4 @@
-// The numbers `engine/geysers.calx` and the step to 26.1 know blocks and particles by are those of the registries.
+// The numbers `engine/geysers.calx` knows blocks and particles by are those of the registries.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
@@ -36,7 +36,6 @@ test('geysers know their blocks', () => {
   assert.deepEqual([constant('geysers.calx', 'WATER'), constant('geysers.calx', 'FLOWING')], run(779, 'water'))
   const [up, down] = run(779, 'bubble_column')
   assert.deepEqual(constant('geysers.calx', 'AIR'), [...['air', 'void_air', 'cave_air'].map(name => run(779, name)[0]), up, down])
-  assert.deepEqual([constant('steps/s775_776/springs.calx', 'FIRST'), constant('steps/s775_776/springs.calx', 'LAST')], run(776, 'potent_sulfur'))
 })
 
 test('geysers know their particles', () => {

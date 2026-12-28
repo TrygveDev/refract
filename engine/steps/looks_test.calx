@@ -5,6 +5,7 @@ module steps.looks_test
 import dig_speed.{CHANNEL}
 import gen.packets.{packet_names}
 import gen.versions.{protocols}
+import geysers.{DRY}
 import hold.{ANSWER_TICKS, HOLD_TICKS}
 import in_the_way
 import likeness_test.{a_sheet}
@@ -316,6 +317,25 @@ fn a_client_that_loads_the_pack_gets_what_was_kept_back_with_the_new_look() ! Er
         assert(litter != plain[usize.wrap(LITTER)])
         // From here on at once.
         assert(rig.block(LITTER) == ["block_change"] and (try rig.shown()) == litter)
+    }
+}
+
+// With its new look the block is another one to the steps below.
+@test
+fn potent_sulfur_is_found_by_a_client_that_sees_it_as_it_is() ! Error {
+    for client in [404, 763, 770, 775] {
+        var rig = Rig.new(client, ON)
+        assert(rig.block(DRY) == ["block_change"])
+        let plain = try rig.shown()
+        rig.login()
+        var center = Writer.new()
+        center.varint(0)
+        center.varint(0)
+        assert(rig.server("update_view_position", center).is_empty())
+        _ = rig.server("chunk_batch_start", Writer.new())
+        _ = rig.answer(LOADED)
+        assert(rig.block(DRY).contains(String("block_change")) and (try rig.shown()) != plain, "{client} has no look for it")
+        assert(rig.out.springs!.places == [Position { x: 1, y: 70, z: 1 }], "{client}")
     }
 }
 
