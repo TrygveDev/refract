@@ -272,9 +272,26 @@ sea pickle on land, as a player steps onto either without a jump (`STEP`). The s
 - **A block with nothing drawn under it shows no cracks while it is dug**, as the game draws those on the block and not on the stand. The crumbs are of wood, moss or copper. Golem statues have them on 1.21.6 to 1.21.8:
   the game draws cracks on the boxes of a block's model, so each way a statue stands has a state of its own below with the statue's boxes in a dot that can be seen through (`cracking`). They are ages of a cactus, of which 12 are
   left there. 1.21.2 to 1.21.5 have four of a copper grate, which are too few, and leaves, which would sound like grass. 1.15 to 1.21.1 have too few of any kind. Up to 1.14.4 the game takes the cracks from where a side has its picture, and in that dot there are none. A statue in water shows none anywhere, as a cactus can't stand in water.
-- **Signs keep their stand-in**, because the game writes the text on that.
+- **Signs keep their stand-in**, because the game writes the text on that. One that hangs has [a sign that isn't drawn](#signs-that-hang) from 1.16 to 1.19.2.
 
 A coat is for the eye only. The sound, the crumbs of a broken block and the map's color are those of the stand-in, as before.
+
+#### Signs that hang
+
+Up to 1.19.2 a game has no sign that hangs, so it is one of oak that stands or lies on a wall. From 1.16 on the pack makes it what it is: an armor stand shows the sign, and the words are written on another sign under it that isn't drawn
+(`tools/textures/signs.js`, `engine/steps/s777_778/hanging.calx`).
+
+- **The jungle sign is lent for that.** A game draws a sign with the picture of its wood, whatever its state says, so there are no spare states that look alike. The pack takes the picture of the jungle sign away. Oak looks most like it, so real jungle signs go as those of oak, with a coat of jungle. Farther off than
+  32 blocks, and in the game's editor, they are of oak.
+- **The words of a sign that stands are 4.5 pixels too high and three quarters as large.** So the pack has a font for each of the four lines, made of the game's own letters, larger and lower (`lowered`). The engine writes each line in its font for as long as the coat is there. It takes a
+  font the game can be told of by name, which 1.16 is the first to have. All stand to within a tenth of a pixel of where 26.4.1 has them.
+- **The board is two thirds as thick**, as the words of a sign that stands are that much nearer to its middle. Up to 1.18.2 a space is a quarter narrower than it should be, since no font of those games can say how wide one is.
+- **What those letters can't say keeps the stand-in**, with its words: letters the game takes from elsewhere, such as Chinese ones, words the game finds by itself, such as the name of a key, a font of a server's own, and text that is underlined, struck through, slanted or scrambled.
+- **While a player writes on it, that sign is the stand-in too**, since the editor of those games draws the sign it finds there. It hangs again as soon as they are done.
+- **Its two sides** are read and written as [those of any other](../steps/notes/s762_763.md), as the sign under the coat is turned for who stands behind it.
+- **The lines of cracks** a dig leaves are drawn on the sign that isn't there, so they float over the board.
+
+Not on 1.9 to 1.13.2: those games have one wood for signs. If that were lent, each real sign would be nothing but its words 33 blocks away. Up to 1.12.2 a pack can't bring a font of its own either, only another picture for the one there is.
 
 ### 1.8 to 1.12.2
 

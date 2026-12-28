@@ -251,6 +251,22 @@ impl Handler<Store> for TickEnd {
     }
 }
 
+/// `update_sign` (vanilla `sign_update`), only watched: the player is done writing on a sign that hangs, which has its coat again then (`hanging`).
+pub struct Written {}
+
+impl Handler<Store> for Written {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        let at = try ctx.r.position(ctx.from)
+        if not ctx.store.boards.is_written(at) { return }
+        var lines = List<String>()
+        for _ in 0..4 { lines.push(try ctx.r.string(MAX_STRING)) }
+        let bare = ctx.store.boards.written(at, usize.wrap(try ctx.r.varint()), lines)
+        ctx.store.coats.bares(at, bare)
+        try lay(mut ctx)
+    }
+}
+
 /// `use_entity` and `attack` (vanilla `interact` and `attack`), which start with the entity they are about. One about a stand of ours is nothing to the server.
 pub struct Touch {}
 

@@ -348,9 +348,10 @@ const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
  * if it is drawn as nothing and acts just as the block does: a sensor lies on a slab, which is as high, and not on a daylight detector. `overs` has the picture of the stand-in for each look of which
  * only the other dots are shown (`cracked`), `fills` the dots that are added to one (`filled`), and `pots` has the looks of which only the plant has to be shown (`sharesPot`). With `most` no more
  * than that part of any stand-in may show.
- * Without `writes` what is written on a sign that hangs lies so near its board that a coat would be over it for who is ten blocks away.
+ * Without `writes` what is written on a sign that hangs lies so near its board that a coat would be over it for who is ten blocks away. `lent` gives what lies under a look whose stand-in needn't be asked
+ * about (signs.js).
  */
-export function coated ({ newest, client, left, under: now, at, code = () => null, moved = () => false, along = () => 0, whole = false, beneath = () => null, writes = true, most }) {
+export function coated ({ newest, client, left, under: now, at, code = () => null, moved = () => false, along = () => 0, whole = false, beneath = () => null, writes = true, lent = () => null, most }) {
   const drawn = ([parts, theirs]) => theirs ? seen(newest, theirs) : parts && seen(client, parts)
   const out = []
   const not = []
@@ -365,6 +366,12 @@ export function coated ({ newest, client, left, under: now, at, code = () => nul
     // Flames have other holes from one moment to the next, and only those of campfires the same as their stand-in's.
     let why = /^(soul_)?fire$/.test(block.name) ? 'shows' : !writes && /(?<!_wall)_hanging_sign$/.test(block.name) ? 'writing' : null
     for (const look of block.looks) {
+      const own = lent(block, look)
+      if (own) {
+        why = null
+        unders.set(look, own)
+        continue
+      }
       if (why) break
       if (!look.parts.length) continue
       if (!whole && (look.shape.shape === 'cube' || look.shape.shape === 'clear cube')) {
@@ -604,6 +611,13 @@ function dress (files, part) {
     const grown = elements.map(e => ({ ...e, from: e.from.map(n => round(n - by)), to: e.to.map(n => round(n + by)) }))
     const name = part.model.replace('refract:', 'coat/')
     for (const t of Object.values(textures)) files.onSheet(t)
+    if (HANGING.test(part.model)) {
+      // All woods have the same boards.
+      const [own, shape] = [name, name.replace(HANGING, 'coat/code/')]
+      files.put(`assets/refract/models/${shape}.json`, text({ textures: { particle: '#all' }, elements: grown, ...onHead(files) }))
+      files.put(`assets/refract/models/${own}.json`, text({ parent: `refract:${shape}`, textures: { all: textures.all } }))
+      return [[`refract:${own}`, 0]]
+    }
     const hinge = files.protocol >= DISPLAYS && hingeOf(newest, part)
     files.put(`assets/refract/models/${name}.json`, text({ textures, elements: hinge ? grown.slice(0, 1) : grown, ...onHead(files, 0, spun?.by) }))
     if (!hinge) return [[`refract:${name}`, 0]]
@@ -690,6 +704,8 @@ const FEW = 16
 
 // Whether a part is a model of code.js, which is in none of Mojang's files.
 const ours = ({ model }) => model.startsWith('refract:')
+// A sign that hangs (signs.js), with its wood.
+const HANGING = /^(refract:|coat\/)code\/\w+?_(?=(wall_)?hanging_sign)/
 const overSkull = ({ model }) => model.startsWith('refract:code/piglin_')
 // How an armor stand has such a model on that it turns itself (`spun` in code.js), or nothing.
 const spunOf = (protocol, newest, part) => protocol < DISPLAYS && ours(part) ? newest.json(`models/${part.model}.json`).spun : undefined
@@ -794,11 +810,11 @@ export function dressCoats (files, coats, wears) {
 }
 
 // What lies under a look: 0 for the stand-in, or if the game puts that off its place and the coat with it, by how many eighths of a block, times 4. Else its place in `unders` from 1 on, times 16, and 2 more if nothing of it is seen, so that its coat needn't be in front of it, and 1 more
-// if the block is only shown to who is near (`CLOSE` in engine/steps/s777_778/laid.calx): what nobody bumps into is small, and there can be hundreds of it in a meadow or a sea.
+// if the block is only shown to who is near (`CLOSE` in engine/steps/s777_778/laid.calx): what nobody bumps into is small, and there can be hundreds of it in a meadow or a sea. `far` is for what is shown farther off all the same.
 function codeOf (one, look, unders, protocol) {
   if (!one) return 0
   if (one.as !== undefined && !unders.includes(one.as)) unders.push(one.as)
-  return (one.as === undefined ? 0 : unders.indexOf(one.as) + 1) * 16 + (one.as === undefined || one.carrier ? 2 : 0) + (look.is.collision.length || protocol >= DISPLAYS ? 0 : 1)
+  return (one.as === undefined ? 0 : unders.indexOf(one.as) + 1) * 16 + (one.as === undefined || one.carrier || one.unseen ? 2 : 0) + (look.is.collision.length || one.far || protocol >= DISPLAYS ? 0 : 1)
 }
 
 // Which of `all`, as [how many models it has, how many fit], has the fewest and room for so many more.

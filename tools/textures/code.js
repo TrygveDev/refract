@@ -7,6 +7,7 @@
 import { stateOf } from './data.js'
 import { bare } from './files.js'
 import { BUILD, box, moved } from './shapes.js'
+import { hangingModels } from './signs.js'
 import { PLACES, facing, leaning, partsOf, turned } from './states.js'
 
 /** The first protocol (1.21.9) that has every block there are shapes for here. */
@@ -179,11 +180,11 @@ const BESIDE = new Map([['bell', [{ apply: { model: BELL } }]], ['lectern', BOOK
 export const hasShape = name => BLOCKS.has(name)
 
 const known = new WeakMap()
-/** `jar`, the newest game's, with a model for what it draws by code. */
+/** `jar`, the newest game's, with a model for what it draws by code, and those of signs.js. */
 export function withShapes (jar) {
   if (!known.has(jar)) {
     const files = new Map([...BLOCKS].map(([name, states]) => [`blockstates/${name}.json`, { variants: Object.fromEntries(states.map(([when, ...how]) => [when, { model: modelOf(...how) }])) }]))
-    for (const [name, model] of models) files.set(`models/${name}.json`, model)
+    for (const [name, model] of [...models, ...hangingModels(jar)]) files.set(`models/${name}.json`, model)
     for (const [name, parts] of BESIDE) files.set(`blockstates/${name}.json`, beside(jar.json(`blockstates/${name}.json`), parts))
     known.set(jar, { has: file => files.has(file) || jar.has(file), json: file => files.get(file) ?? jar.json(file), read: file => jar.read(file), list: folder => jar.list(folder) })
   }

@@ -4,6 +4,7 @@
 module steps.s777_778.coats
 
 import alike
+import nbt.tag.{Form, write}
 import step.{Ctx}
 import steps.s777_778.laid.{DISPLAYS, Place, RINGS, Said}
 import steps.s777_778.obstacles.{lean}
@@ -13,6 +14,7 @@ import steps.s777_778.values.{END}
 import textures.looks.{COAT_BASE, COAT_IDS, How, Model}
 import types.lpvec
 import types.patch.{CUSTOM_MODEL_DATA, DAMAGE, ITEM_MODEL, UNBREAKABLE}
+import types.text.{newest}
 import wire.{MAX_STRING, Position, Uuid, Writer}
 
 /// The most significant half of a coat's UUID. The other is its ID.
@@ -178,6 +180,7 @@ fn feet(client: i32, side: i32) -> f64 { return if client >= BRIGHTEST or (clien
 
 /// The client hasn't the pack any longer.
 pub fn undress(ctx: mut Ctx<Store>) {
+    ctx.store.boards.dress(ctx.words.client, 0)
     let said = ctx.store.coats.undress()
     destroy(mut ctx, said)
     ctx.forget_alike()
@@ -254,6 +257,24 @@ fn change(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
         ctx.to_client("multi_block_change", w)
         from = end
     }
+    if not ctx.store.boards.wanted { return }
+    for one in said {
+        match one {
+            Said.Under(at, _) => says(mut ctx, at, true),
+            Said.Over(at, _) => says(mut ctx, at, false),
+            _ => {},
+        }
+    }
+}
+
+// What is written on the sign that hangs at `at`, if there is one, for a client that has a coat there now, or has none any longer (`hanging`).
+fn says(ctx: mut Ctx<Store>, at: Position, covered: bool) {
+    let (kind, data) = ctx.store.boards.shown(at, covered) else return
+    var w = Writer.new()
+    w.position(at, ctx.to)
+    w.varint(kind)
+    write(mut w, Form.Nameless, some(newest(data, mut ctx.words)))
+    ctx.to_client("tile_entity_data", w)
 }
 
 fn tell(ctx: mut Ctx<Store>, said: List<Said>) ! Error {

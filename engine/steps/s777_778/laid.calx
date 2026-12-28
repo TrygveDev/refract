@@ -337,6 +337,8 @@ pub struct Laid {
     /// How often the nearest were looked for.
     turn: i32
     next: i32
+    /// The blocks that go without their coat for now, as what is written on them can't be shown on it (`hanging`).
+    bare: Set<i64> = Set<i64>()
     // The chests whose lids are on their way down.
     falling: List<i64>
     // What `nearest` found last, and how many displays there are at each distance. Kept, so that
@@ -702,8 +704,16 @@ impl Laid {
     /// The state the client is shown a coat for at `at`, as 26.4 calls it, or -1. Ask after `look`.
     pub fn worn(self, at: Position) -> i32 { return if let old = self.shown.find(key_of(at)) { old.state } else { -1 } }
 
-    // The state with a coat at `at`, or -1.
-    fn state_at(self, at: Position) -> i32 {
+    /// The block at `at` goes without its coat from now on, or doesn't any longer.
+    pub fn bares(mut self, at: Position, on: bool) {
+        let key = key_of(at)
+        if self.bare.contains(key) == on { return }
+        if on { self.bare.insert(key) } else { self.bare.remove(key) }
+        self.looked = none
+    }
+
+    /// The state with a coat at `at`, whether it is shown or not, or -1.
+    pub fn state_at(self, at: Position) -> i32 {
         let found = self.chunks.find(chunk_key(at.x >> 4, at.z >> 4)) else return -1
         let i = found.position(|s| s.section == at.y >> 4) else return -1
         let (n, there) = found[i].find(index_of(at))
@@ -769,6 +779,11 @@ impl Laid {
 
     /// The client forgot a chunk.
     pub fn unload(mut self, x: i32, z: i32) {
+        if not self.bare.is_empty() {
+            var those = List<i64>()
+            for key in self.bare { if i32.wrap(key >> 42) == x and i32.wrap((key << 26) >> 42) == z { those.push(key) } }
+            for key in those { self.bare.remove(key) }
+        }
         // If it comes again it has the usual stand-ins.
         if not self.unders.is_empty() {
             var here = List<i64>()
@@ -913,6 +928,7 @@ impl Laid {
             let near = self.nearby[n]
             if near.counts > limit or kinds[near.kind].models.is_empty() { continue }
             let key = key_of(near.at)
+            if not self.bare.is_empty() and self.bare.contains(key) { continue }
             let state = kinds[near.kind].state
             var under = kinds[near.kind].under.place
             let leans = kinds[near.kind].under.leans
@@ -1004,6 +1020,7 @@ impl Laid {
         self.smoke.clear()
         self.waiting.clear()
         self.chunks.clear()
+        self.bare.clear()
         self.at = none
         self.looked = none
         self.missed = none
