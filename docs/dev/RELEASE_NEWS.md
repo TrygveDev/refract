@@ -7,7 +7,7 @@ claim from the release notes or [COMPATIBILITY.md](../COMPATIBILITY.md).
 
 What isn't clear from the titles of the pull requests. Take a line away once it has been said.
 
-Up to #913 it is said in [the news of 0.4.0](releases/0.4.0/github.md), which isn't out yet. What came after that goes here, and from here into those files before the release.
+0.4.0 is out, with everything on `main` up to a924ad779. [Its news](releases/0.4.0/github.md) say it. What came after that goes here, and from here into the files of the next version before its release. #901, #911 and #915 came after it, and their news are not written here yet.
 
 ## Picture
 
