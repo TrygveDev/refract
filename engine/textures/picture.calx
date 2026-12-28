@@ -5,8 +5,8 @@ import std.bytes.{u32_be, put_u16_le, put_u32_be}
 import std.image.png.{Decoded, decode}
 import std.zlib.{adler32, crc32}
 
-// Nothing Refract touches is larger. A picture it makes is unpacked and has to fit a deflate block (`encode`).
-const MOST_PIXELS: u64 = 4400
+// Nothing Refract touches is larger than the 32 pictures of soul fire below each other. A picture it makes is unpacked and has to fit a deflate block (`encode`).
+const MOST_PIXELS: u64 = 8192
 // That of a mob is only looked at.
 const MOST_OF_A_MOB: u64 = 65536
 // What a game doesn't draw at all: a tenth of what can be seen.
@@ -322,6 +322,18 @@ fn pictures_are_laid_on_one() ! String {
 fn what_shows_is_faint_and_the_rest_nothing() ! String {
     let p = try decode(try faint(drawing(|x, _| x == 3), 28))
     assert(pixel(p, 3, 5) == (200, 100, 50, 28) and pixel(p, 4, 5).3 == 0)
+}
+
+@test
+fn the_pictures_of_a_fire_below_each_other_are_one() ! String {
+    var rows = List<u8>()
+    for y in 0usize..512 {
+        rows.push(0)
+        for x in 0usize..16 { rows.extend([u8.wrap(y), u8.wrap(x), 0, 255]) }
+    }
+    let made = try tinted(try encode(16, 512, rows), [255, 255, 255, 0])
+    let p = try decode(made, MOST_PIXELS)
+    assert(p.width == 16 and p.height == 512 and pixel(p, 15, 511) == (255, 15, 0, 255))
 }
 
 @test
