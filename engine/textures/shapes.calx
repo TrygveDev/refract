@@ -59,6 +59,8 @@ const ALL_SIDES: u32 = 63
 // Far more than any mob takes.
 const MOST_STEPS: usize = 100000
 const MOST_DEEP: usize = 12
+// The instruction that ends a method which gives nothing.
+const RETURN: u8 = 177
 
 const GEOM: str = "net/minecraft/client/model/geom/"
 const MOVES: str = "net/minecraft/client/animation/"
@@ -89,14 +91,20 @@ enum Value {
     Mesh(usize)
     Layer(usize, i32, i32)
     Moves(List<Move>)
-    /// A method to call later, and what it gets before what it is called with.
-    Later(Member, List<Value>)
+    /// A method to call later. In a box, as each value takes as much room as the largest kind, and they are copied all the time.
+    Later(Box<Later>)
     /// What an animation is put together from: a list, a place or angles, one of its frames, those of a part, and all of it.
     Row(usize)
     Vector([f32; 3])
     Still(Frame)
     Told(What, usize)
     Whole(usize)
+}
+
+// A method, and what it gets before what it is called with.
+struct Later {
+    what: Member
+    before: List<Value>
 }
 
 struct Pile {
@@ -122,19 +130,58 @@ struct Work {
     piles: List<Pile>
     rows: List<List<Value>>
     animations: List<Animation>
-    // The fields that are all of its class that is wanted, and not filled yet.
-    wanted: List<String>
-    // What is known from `told`.
-    named: Map<usize, (Member, List<String>, String)>
+    // What the constants of the classes name that were asked for so far, and for each constant of each class its place there plus 1, or 0 (`told`).
+    named: List<Told>
+    places: List<List<u32>>
     steps: usize
     fresh: usize
+}
+
+// What a constant of a class names. An animation has some hundred frames, and each names the same few.
+struct Told {
+    what: Member
+    /// What it takes and gives, if it is a method.
+    takes: List<String>
+    gives: String
+    /// What it is, if it is a field of the game that is the same for every mob.
+    value: Value?
+    call: Call
+}
+
+// The calls an animation is put together with, and all others.
+enum Call {
+    PosVec
+    DegreeVec
+    ScaleVec
+    Keyframe
+    Channel
+    WithLength
+    // A step of the builder that changes nothing here.
+    Same
+    AddAnimation
+    Other
+}
+
+fn call_of(what: Member, takes: usize) -> Call {
+    if not what.owner.starts_with(MOVES) { return Call.Other }
+    return match (what.owner[MOVES.len()..], what.name[..]) {
+        ("KeyframeAnimations", "posVec") => Call.PosVec,
+        ("KeyframeAnimations", "degreeVec") => Call.DegreeVec,
+        ("KeyframeAnimations", "scaleVec") => Call.ScaleVec,
+        ("Keyframe", "<init>") if takes == 3 => Call.Keyframe,
+        ("AnimationChannel", "<init>") => Call.Channel,
+        ("AnimationDefinition$Builder", "withLength") => Call.WithLength,
+        ("AnimationDefinition$Builder", "looping" | "build") => Call.Same,
+        ("AnimationDefinition$Builder", "addAnimation") => Call.AddAnimation,
+        _ => Call.Other,
+    }
 }
 
 /// The shape method `name` of the first of `classes` puts together. The others are those it calls. A method that leaves the size of the picture to
 /// its caller needs `size`. `scale` is what that one makes it larger by, with its feet where they are.
 pub fn shape(classes: own List<Class>, name: String, given: List<Given>, size: (i32, i32), scale: f32) -> Shape ! String {
     let ready = classes.map(|_| false)
-    var w = Work { classes: classes, ready: ready, fields: [], nodes: [], piles: [], rows: [], animations: [], wanted: [], named: Map<usize, (Member, List<String>, String)>(), steps: 0, fresh: 0 }
+    var w = Work { classes: classes, ready: ready, fields: [], nodes: [], piles: [], rows: [], animations: [], named: [], places: [], steps: 0, fresh: 0 }
     if w.classes.is_empty() { fail String("a shape needs a class") }
     let first = w.classes[0].name.copy()
     let (class, method) = try w.find(first, name, String())
@@ -156,11 +203,18 @@ pub fn shape(classes: own List<Class>, name: String, given: List<Given>, size: (
     return out
 }
 
-/// The animations that `class` keeps in `fields`, in that order. They all come out of one run through the class, which is most of the work.
+/// The animations that `class` keeps in `fields`, in that order. They all come out of one method, which is most of the work, so only what fills these is gone through.
 pub fn animations(class: own Class, fields: List<String>) -> List<Animation> ! String {
-    var w = Work { classes: [class], ready: [true], fields: [], nodes: [], piles: [], rows: [], animations: [], wanted: fields.copy(), named: Map<usize, (Member, List<String>, String)>(), steps: 0, fresh: 0 }
+    var w = Work { classes: [class], ready: [true], fields: [], nodes: [], piles: [], rows: [], animations: [], named: [], places: [], steps: 0, fresh: 0 }
     let method = w.classes[0].method(String("<clinit>"), String()) else fail "{w.classes[0].name} has nothing"
-    _ = try w.run(0, method, [], 0)
+    var code = w.classes[0].code(method)
+    if let stretches = filling(code) {
+        var some_of_it = List<u8>()
+        for (from, to, n) in stretches { if fields.contains((try w.classes[0].member(n)).name) { some_of_it.extend(code[from..to]) } }
+        some_of_it.push(RETURN)
+        code = some_of_it
+    }
+    _ = try w.follow(0, code, [], 0)
     var out = List<Animation>()
     for field in fields {
         let at = w.fields.position(|f| f.0 == "{w.classes[0].name}.{field}") else fail "{w.classes[0].name} has no animation {field}"
@@ -168,6 +222,28 @@ pub fn animations(class: own Class, fields: List<String>) -> List<Animation> ! S
         out.push(w.animations[which].copy())
     }
     return out
+}
+
+// From where to where `code` fills a field, and the constant that names it, for all it fills one after the other. None if it doesn't go straight on.
+fn filling(code: List<u8>) -> List<(usize, usize, usize)>? {
+    var out = List<(usize, usize, usize)>()
+    var (from, at) = (0usize, 0usize)
+    while at < code.len() {
+        let next = at + (match code[at] {
+            0..=15 | 26..=53 | 59..=131 | 133..=152 | RETURN | 190 | 191 | 194 | 195 => 1usize,
+            16 | 18 | 21..=25 | 54..=58 | 188 => 2,
+            17 | 19 | 20 | 132 | 178..=184 | 187 | 189 | 192 | 193 => 3,
+            185 | 186 => 5,
+            _ => return none,
+        })
+        if next > code.len() { return none }
+        if code[at] == 179 {
+            out.push((from, next, usize(code[at + 1]) << 8 | usize(code[at + 2])))
+            from = next
+        }
+        at = next
+    }
+    return some(out)
 }
 
 // What `MeshTransformer.scaling` does: larger, and down again to where the feet were.
@@ -258,10 +334,10 @@ impl Work {
 
     fn change(mut self, mesh: usize, by: Value, deep: usize) -> Value ! String {
         if let Moves(moves) = by { return Value.Mesh(self.moved(mesh, moves)) }
-        if let Later(what, before) = by {
-            var args = before.copy()
+        if let Later(it) = by {
+            var args = it.value.before.copy()
             args.push(Value.Mesh(mesh))
-            return try self.call(what, args, deep)
+            return try self.call(it.value.what, args, deep)
         }
         fail String("a shape is changed by something that isn't known")
     }
@@ -284,16 +360,6 @@ impl Work {
     }
 
     fn field(mut self, what: Member, deep: usize) -> Value ! String {
-        if what.owner == "{GEOM}builders/CubeDeformation" and what.name == "NONE" { return Value.Grow([0.0, 0.0, 0.0]) }
-        if what.owner == "{GEOM}PartPose" and what.name == "ZERO" { return Value.Pose(Pose()) }
-        if what.owner == "{GEOM}builders/MeshTransformer" and what.name == "IDENTITY" { return Value.Moves([]) }
-        if what.owner == "{MOVES}AnimationChannel$Targets" {
-            return Value.Int(match what.name { "POSITION" => 0, "ROTATION" => 1, "SCALE" => 2, _ => fail "nothing is known of {what.name}" })
-        }
-        if what.owner == "{MOVES}AnimationChannel$Interpolations" { return Value.Int(if what.name == "LINEAR" { 0 } else { 1 }) }
-        if what.owner == "net/minecraft/core/Direction" {
-            if let side = SIDE_NAMES.position(|s| s == what.name) { return Value.Side(1 << u32.wrap(side)) }
-        }
         let class = self.classes.position(|c| c.name == what.owner) else return Value.Nothing
         if not self.ready[class] {
             self.ready[class] = true
@@ -307,13 +373,22 @@ impl Work {
         return self.fields[at].1.copy()
     }
 
-    // The field or method that constant `n` of a class names, and what a method takes and gives. An animation has some hundred frames, and each names the same few, so whoever
-    // asks puts it back into `named`. A copy would be seven texts for each call.
-    fn told(mut self, class: usize, n: usize) -> (Member, List<String>, String) ! String {
-        if let known = self.named.remove(class << 16 | n) { return known }
+    // Where in `named` it is what constant `n` of a class names.
+    fn told(mut self, class: usize, n: usize) -> usize ! String {
+        while self.places.len() <= class { self.places.push([]) }
+        if n < self.places[class].len() and self.places[class][n] != 0 { return usize(self.places[class][n]) - 1 }
         let what = try self.classes[class].member(n)
-        let (takes, gives) = if what.descriptor.starts_with("(") { try arguments(what.descriptor) } else { (List<String>(), String()) }
-        return (what, takes, gives)
+        if what.descriptor.starts_with("(") {
+            let (takes, gives) = try arguments(what.descriptor)
+            let call = call_of(what, takes.len())
+            self.named.push(Told { what: what, takes: takes, gives: gives, value: none, call: call })
+        } else {
+            let value = try given_by_the_game(what)
+            self.named.push(Told { what: what, takes: [], gives: String(), value: value, call: Call.Other })
+        }
+        while self.places[class].len() <= n { self.places[class].push(0) }
+        self.places[class][n] = u32.wrap(self.named.len())
+        return self.named.len() - 1
     }
 
     fn run(mut self, class: usize, method: usize, args: own List<Value>, deep: usize) -> Value ! String {
@@ -324,10 +399,15 @@ impl Work {
             locals.push(a.copy())
             if i < takes.len() and (takes[i] == "D" or takes[i] == "J") { locals.push(Value.Nothing) }
         }
+        let code = self.classes[class].code(method)
+        return try self.follow(class, code, locals, deep)
+    }
+
+    // Goes through code of a class. `locals` has what it was given.
+    fn follow(mut self, class: usize, code: own List<u8>, locals: own List<Value>, deep: usize) -> Value ! String {
         var stack = List<Value>()
         var at = 0usize
         // With two more, for what an instruction at its end would read.
-        var code = self.classes[class].code(method)
         let end = code.len()
         code.extend([0, 0])
         while at < end {
@@ -446,37 +526,44 @@ impl Work {
                 177 => return Value.Nothing,
                 178 => {
                     let told = try self.told(class, short)
-                    stack.push(try self.field(told.0, deep))
-                    self.named.insert(class << 16 | short, told)
+                    if let known = self.named[told].value {
+                        stack.push(known.copy())
+                    } else {
+                        let what = self.named[told].what.copy()
+                        stack.push(try self.field(what, deep))
+                    }
                     len = 3
                 },
                 179 => {
                     let what = try self.classes[class].member(short)
                     let v = try pop(mut stack)
                     self.fields.push(("{what.owner}.{what.name}", v))
-                    if deep == 0 and self.wanted.contains(what.name) {
-                        self.wanted.retain(|name| name != what.name)
-                        if self.wanted.is_empty() { return Value.Nothing }
-                    }
                     len = 3
                 },
                 182..=185 => {
-                    let (what, its, gives) = try self.told(class, short)
-                    let count = its.len() + (if op == 184 { 0 } else { 1 })
-                    if stack.len() < count { fail "{what.name} is called with too little" }
-                    var given = List<Value>()
-                    for _ in 0usize..count { given.insert(0, try pop(mut stack)) }
-                    let made = try self.does(what, its, given, deep)
-                    if what.name == "<init>" {
+                    let told = try self.told(class, short)
+                    let count = self.named[told].takes.len() + (if op == 184 { 0 } else { 1 })
+                    if stack.len() < count { fail "{self.named[told].what.name} is called with too little" }
+                    let first = stack.len() - count
+                    let call = self.named[told].call
+                    let made = if call == Call.Other {
+                        let (what, takes) = (self.named[told].what.copy(), self.named[told].takes.copy())
+                        try self.does(what, takes, stack[first..].copy(), deep)
+                    } else {
+                        try self.moves(call, told, stack[first..])
+                    }
+                    if self.named[told].what.name == "<init>" {
                         // Whoever holds the thing holds it as it is now.
-                        if let Fresh(n) = given[0] {
+                        if let Fresh(n) = stack[first] {
+                            stack.truncate(first)
                             for v in mut stack { if let Fresh(m) = v { if m == n { v = made.copy() } } }
                             for v in mut locals { if let Fresh(m) = v { if m == n { v = made.copy() } } }
                         }
-                    } else if gives != "V" {
-                        stack.push(made)
+                        stack.truncate(first)
+                    } else {
+                        stack.truncate(first)
+                        if self.named[told].gives != "V" { stack.push(made) }
                     }
-                    self.named.insert(class << 16 | short, (what, its, gives))
                     len = if op == 185 { 5 } else { 3 }
                 },
                 186 => {
@@ -487,7 +574,7 @@ impl Work {
                     if let recipe = try self.classes[class].recipe(short) {
                         stack.push(Value.Text(try filled(recipe, given)))
                     } else {
-                        stack.push(if what.name == "" { Value.Nothing } else { Value.Later(what, given) })
+                        stack.push(if what.name == "" { Value.Nothing } else { Value.Later(Box(Later { what: what, before: given })) })
                     }
                     len = 5
                 },
@@ -504,7 +591,8 @@ impl Work {
                     for _ in 0..n { row.push(Value.Nothing) }
                     self.rows.push(row)
                     stack.push(Value.Row(self.rows.len() - 1))
-                    len = 3
+                    at = try self.frames(class, code, at + 3)
+                    continue
                 },
                 192 => len = 3,
                 _ => fail "{self.classes[class].name} does {op}, which isn't known",
@@ -514,9 +602,47 @@ impl Work {
         fail "{self.classes[class].name} has a method without an end"
     }
 
+    // Fills the list just made with the frames that `code` puts into it from `at` on, and says where it goes on after those. An animation is some
+    // hundred frames, each the same fourteen instructions with other numbers. What isn't just that is left to `follow`.
+    fn frames(mut self, class: usize, code: List<u8>, at: usize) -> usize ! String {
+        let row = self.rows.len() - 1
+        var on = at
+        loop {
+            // The list, the frame's place in it, and the frame: made, and once more to be told what with.
+            var c = on + 1
+            if code[on] != 89 { return on }
+            let place = usize(if code[c] == 16 and code[c + 1] < 128 { code[c + 1] } else if code[c] >= 3 and code[c] <= 8 { code[c] - 3 } else { return on })
+            c += if code[c] == 16 { 2 } else { 1 }
+            if c + 4 >= code.len() or code[c] != 187 or code[c + 3] != 89 or place >= self.rows[row].len() { return on }
+            c += 4
+            var said = [0.0f32; 4]
+            for i in 0usize..4 {
+                if c + 2 >= code.len() { return on }
+                let op = code[c]
+                if op >= 11 and op <= 15 {
+                    said[i] = f32(op) - (if op < 14 { 11.0 } else { 14.0 })
+                    c += 1
+                    continue
+                }
+                if op < 18 or op > 20 { return on }
+                let known = self.classes[class].decimal(if op == 18 { usize(code[c + 1]) } else { short_at(code, c + 1) }) else return on
+                said[i] = known
+                c += if op == 18 { 2 } else { 3 }
+            }
+            if c + 10 > code.len() or code[c] != 184 or code[c + 3] != 178 or code[c + 6] != 183 or code[c + 9] != 83 { return on }
+            let (made, way, frame) = (try self.told(class, short_at(code, c + 1)), try self.told(class, short_at(code, c + 4)), try self.told(class, short_at(code, c + 7)))
+            let Int(curved) = self.named[way].value.copy() ?? Value.Nothing else return on
+            if self.named[frame].call != Call.Keyframe or self.named[made].takes.len() != 3 { return on }
+            let value = turned(self.named[made].call, said[1], said[2], said[3]) else return on
+            self.steps += 14
+            if self.steps > MOST_STEPS { fail "{self.classes[class].name} takes too many steps" }
+            self.rows[row][place] = Value.Still(Frame { at: said[0], value: value, curved: curved == 1 })
+            on = c + 10
+        }
+    }
+
     // What the call does. `given` has the thing it is called on first, unless it is called on none.
     fn does(mut self, what: Member, takes: List<String>, given: List<Value>, deep: usize) -> Value ! String {
-        if what.owner.starts_with(MOVES) { return try self.moves(what, takes, given) }
         if not what.owner.starts_with(GEOM) {
             if self.classes.any(|c| c.name == what.owner) { return try self.call(what, given.copy(), deep) }
             if what.owner == "java/util/Set" and what.name == "of" {
@@ -636,48 +762,36 @@ impl Work {
     }
 
     // The calls an animation is put together with.
-    fn moves(mut self, what: Member, takes: List<String>, given: List<Value>) -> Value ! String {
-        match what.owner[MOVES.len()..] {
-            "KeyframeAnimations" => {
-                let v = [try nth(given, 0), try nth(given, 1), try nth(given, 2)]
-                match what.name {
-                    "posVec" => return Value.Vector([v[0], -v[1], v[2]]),
-                    "degreeVec" => return Value.Vector([v[0] * 0.017453292, v[1] * 0.017453292, v[2] * 0.017453292]),
-                    "scaleVec" => return Value.Vector([v[0] - 1.0, v[1] - 1.0, v[2] - 1.0]),
-                    _ => {},
-                }
+    fn moves(mut self, call: Call, told: usize, given: List<Value>) -> Value ! String {
+        match call {
+            PosVec | DegreeVec | ScaleVec => {
+                if let v = turned(call, try nth(given, 0), try nth(given, 1), try nth(given, 2)) { return Value.Vector(v) }
             },
-            "Keyframe" if what.name == "<init>" and takes.len() == 3 => {
+            Keyframe => {
                 if let Vector(value) = given[2] { return Value.Still(Frame { at: try nth(given, 1), value: value, curved: (try whole(given[3].copy())) == 1 }) }
             },
-            "AnimationChannel" if what.name == "<init>" => {
+            Channel => {
                 if let Row(row) = given[2] {
                     return Value.Told(match try whole(given[1].copy()) { 0 => What.Shift, 1 => What.Turn, _ => What.Scale }, row)
                 }
             },
-            "AnimationDefinition$Builder" => {
-                if what.name == "withLength" {
-                    self.animations.push(Animation { length: try nth(given, 0), tracks: [] })
-                    return Value.Whole(self.animations.len() - 1)
-                }
-                let Whole(which) = given[0] else fail "{what.name} is called on no animation"
-                match what.name {
-                    "looping" | "build" => return Value.Whole(which),
-                    "addAnimation" => {
-                        if let Text(part) = given[1] {
-                            if let Told(does, row) = given[2] {
-                                var frames = List<Frame>()
-                                for v in self.rows[row] { if let Still(f) = v { frames.push(f) } }
-                                self.animations[which].tracks.push(Track { part: part.copy(), what: does, frames: frames })
-                                return Value.Whole(which)
-                            }
-                        }
-                    },
-                    _ => {},
+            WithLength => {
+                self.animations.push(Animation { length: try nth(given, 0), tracks: [] })
+                return Value.Whole(self.animations.len() - 1)
+            },
+            Same | AddAnimation => {
+                let Whole(which) = given[0] else fail "{self.named[told].what.name} is called on no animation"
+                if call == Call.Same { return Value.Whole(which) }
+                if let (Text(part), Told(does, row)) = (given[1].copy(), given[2].copy()) {
+                    var frames = List<Frame>()
+                    for v in self.rows[row] { if let Still(f) = v { frames.push(f) } }
+                    self.animations[which].tracks.push(Track { part: part, what: does, frames: frames })
+                    return Value.Whole(which)
                 }
             },
-            _ => {},
+            Other => {},
         }
+        let what = self.named[told].what.copy()
         fail "{what.owner}.{what.name}{what.descriptor} isn't known"
     }
 
@@ -730,6 +844,33 @@ impl Work {
     }
 }
 
+// What a frame says of its part, as the call that makes it does it: a place with y going down, radians, or how much larger it gets.
+fn turned(call: Call, x: f32, y: f32, z: f32) -> [f32; 3]? {
+    return match call {
+        PosVec => some([x, -y, z]),
+        DegreeVec => some([x * 0.017453292, y * 0.017453292, z * 0.017453292]),
+        ScaleVec => some([x - 1.0, y - 1.0, z - 1.0]),
+        _ => none,
+    }
+}
+
+fn short_at(code: List<u8>, at: usize) -> usize { return usize(code[at]) << 8 | usize(code[at + 1]) }
+
+// A field of the classes shapes and animations are put together with, or none if it is of another.
+fn given_by_the_game(what: Member) -> Value? ! String {
+    if what.owner == "{GEOM}builders/CubeDeformation" and what.name == "NONE" { return some(Value.Grow([0.0, 0.0, 0.0])) }
+    if what.owner == "{GEOM}PartPose" and what.name == "ZERO" { return some(Value.Pose(Pose())) }
+    if what.owner == "{GEOM}builders/MeshTransformer" and what.name == "IDENTITY" { return some(Value.Moves([])) }
+    if what.owner == "{MOVES}AnimationChannel$Targets" {
+        return some(Value.Int(match what.name { "POSITION" => 0, "ROTATION" => 1, "SCALE" => 2, _ => fail "nothing is known of {what.name}" }))
+    }
+    if what.owner == "{MOVES}AnimationChannel$Interpolations" { return some(Value.Int(if what.name == "LINEAR" { 0 } else { 1 })) }
+    if what.owner == "net/minecraft/core/Direction" {
+        if let side = SIDE_NAMES.position(|s| s == what.name) { return some(Value.Side(1 << u32.wrap(side))) }
+    }
+    return none
+}
+
 fn pop(stack: mut List<Value>) -> Value ! String {
     let v = stack.pop() else fail String("a method takes more than there is")
     return v
@@ -779,7 +920,12 @@ fn filled(recipe: String, given: List<Value>) -> String ! String {
 
 fn nth(given: List<Value>, at: usize) -> f32 ! String {
     if at >= given.len() { fail String("a call is given too little") }
-    return try single(given[at].copy())
+    return match given[at] {
+        Int(n) => f32.nearest(n),
+        Float(n) => n,
+        Double(n) => f32.nearest(n),
+        _ => fail String("a number is missing"),
+    }
 }
 
 fn double(v: own Value) -> f64 ! String {

@@ -72,11 +72,9 @@ packets. What is left:
 
 - **A spear's charge on foot does nothing on 1.8**, because the game walks slowly while it blocks with the sword it is shown. On
   a mount it should work, which was not played. Up to 1.21.10 a shield in the off hand goes up with every use of a spear, and slows the player too. *Read in the jars.*
-- **A charge with a spear ends one to two seconds late for who stands still** from 1.9 to 1.21.1, because the game doesn't say that the button is up, and says nothing else either then. Who moves or looks around is through after 0.3 seconds.
-  *Seen in Mojang's own games* (run 52197252571). What would help is a turn for the step every other tick, as `Output.wakes` gives one for newer mobs.
-- **The wrong arm moves when both hands hold something** from 1.9 to 26.2, if the main one has a block that game only knows as an item, such as a lantern up to 1.13.2 or a candle up to 1.16.5, and the other a block like a torch. Up to
-  1.16.5 an axe or honeycomb on copper does it too. The game puts the torch down by itself and moves that arm. On a slow line the right arm follows when the server has answered. On a fast one it stays still, since a game starts no swing in the
-  first 0.15 seconds of another. *Seen in Mojang's own 1.12.2 and 1.16.5* (runs 52203207028 and 52203215702, scene `arm-of-the-other-hand.json`), and *read in code* for 1.17 and newer. The server's swing could wait until that time is over. Start: `again` in `engine/own_hands.calx`.
+- **Both arms move when both hands hold something** from 1.9 to 26.2, if the main one has a block that game only knows as an item, such as a lantern up to 1.13.2, a candle up to 1.16.5 or a shelf mushroom up to 26.2, and the other a block like a torch.
+  Up to 1.16.5 an axe or honeycomb on copper does it too. The game puts the torch down by itself and moves that arm before anybody hears of the click. The right one follows once the first is through, some 0.2 seconds later on a fast line.
+  Nothing mends the first: *seen in Mojang's own games* from 1.9.4 to 26.2 (scene `arm-of-the-other-hand.json`).
 - **Stand-ins stack higher or lower than the real item** up to 1.20.4, where a stack can't say its limit itself. With the pack from 1.14 on a cushion stacks as it should.
 - **A middle click on a cushion that lies takes nothing** up to 1.21.3, in creative mode. The game asks the server for blocks only, and knows no item for the area the cushion is there.
   *Seen in Mojang's own games* (run 52227866485).
