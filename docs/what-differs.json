@@ -87,7 +87,7 @@
   {"up_to": "1.12.2", "what": "copper and netherite armor say \"Dyed\" below their name", "how": "read in code"},
   {"up_to": "1.12.2", "what": "a fish is the picture of its item: it swims without wriggling, and is as bright at night as by day", "how": "measured"},
   {"up_to": "1.12.2", "from": "1.9", "what": "a fish doesn't show the name of a name tag", "how": "measured"},
-  {"up_to": "1.11.2", "what": "there is no recipe book", "how": "its own game"},
+  {"up_to": "1.11.2", "what": "there is no recipe book at all", "how": "its own game"},
   {"up_to": "1.10.2", "what": "a shulker box opens as a chest", "how": "measured"},
   {"up_to": "1.8.9", "pack": "off", "readme": "Most newer blocks, items and mobs look like a similar one from 1.8. Players can turn on a resource pack, which plays the newer sounds and shows some of the blocks as they really look, many of those only up close."},
   {"up_to": "1.8.9", "pack": "on", "readme": "Most newer blocks, items and mobs look like a similar one from 1.8. Some blocks look as they really do, many of those only up close."},
