@@ -352,7 +352,8 @@ Because there are so few, some rules are other than on 1.13 and newer:
 - **On 1.9 to 1.12.2 leaves go first, on leaves.** There are 18 states of those and eight newer kinds, and a forest has them by the hundreds, for which there are no stands. Until 28 December 2026 only pale oak and yellow poplar had a line on 1.12.2, as a
   chorus flower. The others were stands: 32 blocks away a cherry tree was one of pink wool and two of the poplars one of orange and one of red wool (run 52273865326, on `main`), and nearer too, once the 512 stands were used.
 - **A newer door is an older one with a signal.** A signal shows nowhere, and the upper half of a door tells it to the lower (`BlockDoor.getActualState`), so that one state of the upper half makes both look like the newer door. It opens at a click, before the
-  server has answered. There are six for seven newer woods, so doors of copper stay stands, as do one door and one gate of wood. Those are the ones nearest to their stand-in in color (`openers` in `old.js`).
+  server has answered. There are six for seven newer woods, so doors of copper stay stands, as do one door and one gate of wood. Those are the ones nearest to their stand-in in color (`openers` in `old.js`). The game's own never go that way.
+  But a wooden door or gate that is put down where a signal already is looks like a newer one until the server has answered, because the game itself gives it that signal. *Seen* at 250 ms each way (run 52289067742), doors on 1.9.4 and 1.12.2, gates on 1.12.2.
 - **Soul fire stays orange.** A fire has an age as well, but where something solid is below it these games draw it as a new one, whatever was sent (`BlockFire.getActualState`, 1.9.4 to 1.12.2 jars). *Tried* in Mojang's own (run 52269215419): it was blue on 1.9.4, where soul soil went as farmland that day, and orange on 1.12.2.
 - **Leaves carry whole blocks only.** With the graphics set to fast these games don't draw the side of a block that leaves lie on (`BlockLeaves.isOpaqueCube`, 1.9.4 and 1.12.2 jars). A bush there would leave a hole in the ground.
 - **Stone that lies on its side stands up.** Basalt, deepslate and their like take one line and not three. They are the same on every side but
@@ -363,6 +364,7 @@ Because there are so few, some rules are other than on 1.13 and newer:
 
 *Seen* beside 26.4.1 in Mojang's own 1.9.4, 1.11.2 and 1.12.2 with 100 ms each way: the leaves, the plants on cane and what is put down among them (scene `leaves-and-cane.json`, run 52274095375), and doors and gates (`newer-doors-and-gates.json`, run 52274091114).
 From afar on 1.9.4 and 1.12.2 (`seen-from-afar.json`, run 52274099470), with fast graphics (`leaves-with-fast-graphics.json`, run 52269227626) and in a cherry grove and a wood of poplars on 1.12.2 (`natural.json`, run 52274147675). Every picture read.
+What an old world has of its own, on 1.9.4 and 1.12.2: sugar cane of all 16 ages, leaves about to fall, and doors and gates with a signal, as a chunk loads and as blocks change (run 52289067742). But for that door they look as they always did.
 
 **What grows in water stays water.** Before 1.13 a block can't be a plant and water at once. Seagrass and kelp on a spare line would be holes of
 air in the sea, so they go as the water they stand in. Corals are too much of a reef to be left out, and go as flowers in such a hole. A coral fan has its own look there.
