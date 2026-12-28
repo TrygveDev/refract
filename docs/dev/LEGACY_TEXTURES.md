@@ -481,8 +481,16 @@ and so don't stack themselves. What these games do with such a stack was tried i
 | The count, picking up all or half, putting in an empty slot, number keys, throwing one | As with cobblestone, on a slow line too: `guess.calx` knows these clicks, so an answer that says nothing new is kept back ([measured](TESTING.md#clicks-on-a-slow-connection)) |
 | Putting on more of the same, one or all, shift click onto the same | Wrong until the server has answered, such as 9 for 10, then right |
 | Spreading by dragging | The same: one in each slot until the answer, then the right numbers |
+| Picking up from the ground, with some of the same in the bag | As with cobblestone: 40 and 12 are 52 in one slot, 40 and 30 are 64 and 6 |
+| Creative, putting on more of the same | One is left in the slot and the pointer has all the others, 1 and 63 for two halves of 32, and it stays so: there the game itself says what is in each slot |
+| Creative, spreading by dragging | One in each slot, and the rest stays on the pointer |
+| Creative, shift click with some of the same in the hotbar | It goes in a free slot |
 | Use on a block, with an empty other hand | Nothing by itself, and the server hears of it |
 | Use on a block, with a torch in the other hand | The game goes on to the other hand, because the first one's item did nothing. Calcite leaves that out where the real item took the click ([CALCITE_LIMITS](CALCITE_LIMITS.md)) |
+
+In creative nothing is lost and nothing comes out of nowhere. The server had the right count after each of these in Mojang's own 1.9.4, 1.12.2 and 1.13.2 on 28 December 2026
+(`stacks-in-creative.json` with raw iron, runs 52237607372 and 52237611329 with 100 ms each way, the pictures of 1.12.2 and 1.13.2 read). A stack that the server puts in the bag while the
+creative inventory is open can be there twice after it was moved. That is the game's own: these three do the same with cobblestone and without the pack (run 52237614451).
 
 ### Windows
 
