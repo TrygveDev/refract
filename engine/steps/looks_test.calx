@@ -59,6 +59,8 @@ const POLISHED_DEEPSLATE: i32 = 36304
 const RESIN_BRICKS: i32 = 11069
 const DEAD_BUSH_ITEM: i32 = 256
 const LITTER_ITEM: i32 = 343
+/// The first and the last icicle.
+const ICICLES: (i32, i32) = (35643, 35682)
 const MOSS_ITEM: i32 = 345
 
 const LOADED: i32 = 0
@@ -2559,8 +2561,9 @@ fn copper_armor_on_somebody_goes_by_what_the_pack_shows() ! Error {
     }
 }
 
-/// 26.4's iron spear, shield, and dropped item among the types of entities (registry report).
+/// 26.4's iron spear, trident, shield, and dropped item among the types of entities (registry report).
 const IRON_SPEAR: i32 = 1475
+const TRIDENT: i32 = 1509
 const SHIELD: i32 = 1471
 const DROPPED: i32 = 74
 
@@ -2568,7 +2571,11 @@ const DROPPED: i32 = 74
 // gets, and which look of the spear it has there.
 @test
 fn a_spear_has_another_look_in_somebody_elses_hand_and_where_it_lies() ! Error {
-    for client in [110, 210, 340, 404, 477, 754, 765, 766, 767, 768, 769, 773] {
+    // And a trident, where the game has none.
+    var asked = List<(i32, i32)>()
+    for client in [110, 210, 340, 404, 477, 754, 765, 766, 767, 768, 769, 773] { asked.push((client, IRON_SPEAR)) }
+    for client in [107, 110, 210, 316, 340] { asked.push((client, TRIDENT)) }
+    for (client, item) in asked {
         let looks = looks_for(client)
         let plain = below(client, Registry.Item)
         var rig = Rig.new(client, ON)
@@ -2597,7 +2604,7 @@ fn a_spear_has_another_look_in_somebody_elses_hand_and_where_it_lies() ! Error {
                 // Its stack, where an item has it, as a serializer 7.
                 w.raw([5, 8, 7])
             }
-            for v in [1, IRON_SPEAR, 0, 0] { w.varint(v) }
+            for v in [1, item, 0, 0] { w.varint(v) }
             if slot == none { w.u8(0xFF) }
             rig.out = Output.new()
             let packet = if slot == none { "entity_metadata" } else { "entity_equipment" }
@@ -2614,14 +2621,14 @@ fn a_spear_has_another_look_in_somebody_elses_hand_and_where_it_lies() ! Error {
                 back.raw(stack)
                 rig.out = Output.new()
                 _ = rig.t.serverbound(id_of(client, Bound.Serverbound, "set_creative_slot"), back.into_bytes(), mut rig.out)
-                assert(rig.out.problems.is_empty() and to_hex(rig.out.body(rig.out.to_server[0])) == untouched(IRON_SPEAR), "{client}: {hex}")
+                assert(rig.out.problems.is_empty() and to_hex(rig.out.body(rig.out.to_server[0])) == untouched(item), "{client}: {hex}")
             }
             // From 1.21.2 on it has the right light anywhere, and from 1.21.4 on the spear itself says what it looks like to somebody who sees it used.
             let has = if client >= 769 or (client == 768 and further == LYING) { 0 } else { further }
-            let look = looks.items[looks.items.position(|i| i.id == IRON_SPEAR + has)!]
+            let look = looks.items[looks.items.position(|i| i.id == item + has)!]
             assert((look.goes_as == some(SHIELD)) == (has == GUARD), "{client}, {further}: {look.goes_as ?? 0}")
             let number = if looks.how == How.Worn { look.look } else { 0 }
-            assert((try item_in(stack, client)) == plain[usize.wrap(look.goes_as ?? IRON_SPEAR)] + (if client < 393 { number } else { 0 }), "{client}, {further}: {hex}")
+            assert((try item_in(stack, client)) == plain[usize.wrap(look.goes_as ?? item)] + (if client < 393 { number } else { 0 }), "{client}, {further}: {hex}")
             var mark = Writer.new()
             if client < 393 { continue }
             if client < 477 {
@@ -2629,9 +2636,9 @@ fn a_spear_has_another_look_in_somebody_elses_hand_and_where_it_lies() ! Error {
                 mark.i32(number)
             } else if client < 766 {
                 mark.raw(String("CustomModelData").to_bytes())
-                mark.i32(MODEL_BASE + IRON_SPEAR + has)
+                mark.i32(MODEL_BASE + item + has)
             } else if client < 768 {
-                mark.varint(MODEL_BASE + IRON_SPEAR + has)
+                mark.varint(MODEL_BASE + item + has)
             } else {
                 mark.string("minecraft:iron_spear", MAX_STRING)
             }
@@ -2650,7 +2657,7 @@ fn the_players_own_spear_points_forward_while_they_charge() ! Error {
             rig.login()
             _ = rig.server("chunk_batch_start", Writer.new())
             assert(rig.answer(answer).is_empty())
-            for (item, points) in [(IRON_SPEAR, answer == LOADED and client < 769), (SHIELD, false)] {
+            for (item, points) in [(IRON_SPEAR, answer == LOADED and client < 769), (TRIDENT, answer == LOADED and client < 393), (SHIELD, false)] {
                 let (rests, _) = try there_and_back(mut rig, item)
                 for (flags, further) in [(1u8, OWN), (0u8, 0)] {
                     var w = Writer.new()
@@ -2683,7 +2690,7 @@ fn the_players_own_spear_points_forward_while_they_charge() ! Error {
                 }
             }
         }
-        assert(looks.items.any(|i| i.id == IRON_SPEAR + OWN) == (client < 769), "{client}")
+        assert(looks.items.any(|i| i.id == IRON_SPEAR + OWN) == (client < 769) and looks.items.any(|i| i.id == TRIDENT + OWN) == (client < 393), "{client}")
     }
 }
 
@@ -3959,7 +3966,7 @@ fn a_side_a_lid_and_crossed_planes_are_told_apart() {
         // How many models are stretched and turned each way, and in how many states there are two.
         var turned = List<i32>()
         for _ in 0..11 { turned.push(0) }
-        var (twos, rings) = (0, 0)
+        var (twos, rings, rimed) = (0, 0, 0)
         for (first, count) in coats.runs() {
             for state in first..first + count {
                 let (_, models) = coats.of(state) else continue
@@ -3970,8 +3977,13 @@ fn a_side_a_lid_and_crossed_planes_are_told_apart() {
                         assert(m.side == 0 and m.stretched == 0 and state >= COPPER_CHEST and state < COPPER_CHEST + chests, "{client}: {state}")
                         lids += 1
                     }
-                    if m.stretched > 0 { assert(m.side == 0 and models.len() <= 2, "{client}: {state}") }
+                    if m.stretched > 0 { assert(m.side == 0 and models.len() <= 3, "{client}: {state}") }
                     turned[usize.wrap(m.stretched)] += 1
+                }
+                if models.len() == 3 and models.any(|m| m.stretched > 0) {
+                    // An icicle under or on a block it has frozen to: its end, the rime around it, and its middle.
+                    assert(state >= ICICLES.0 and state <= ICICLES.1 and models[0].stretched == 0 and models[1].stretched == 0 and models[2].stretched == 1, "{client}: {state}")
+                    rimed += 1
                 }
                 if models.len() == 2 and models[0].stretched > 0 {
                     // The two planes of a crystal on a wall, or of a chain that lies.
@@ -3985,6 +3997,8 @@ fn a_side_a_lid_and_crossed_planes_are_told_apart() {
             }
         }
         assert(lids == chests and sides > 0 and turned[1] > 0 and twos > 0, "{client}: {sides}, {lids}, {turned}, {twos}")
+        // From 1.21.9 on an icicle is a block.
+        assert((rimed > 0) == (client < 773), "{client}: {rimed}")
         // A copper torch, on a floor and on a wall, is newer than 1.21.8, and so is a copper lantern. A crystal on a wall is newer than all.
         assert((rings > 0) == (client <= 772), "{client}: {rings} lanterns")
         for way in 2..11 { assert((turned[usize.wrap(way)] > 0) == (way >= 7 or client <= 772), "{client}: {turned}") }
