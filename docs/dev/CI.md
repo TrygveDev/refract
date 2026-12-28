@@ -38,10 +38,13 @@ The first job, "What the change reaches", takes some seconds and says which of t
 | Calx check | `calx check` and `fmt --check`, four files at a time (`.github/scripts/calx-ci.sh`) | Linux, Windows |
 | Calx test | The engine's tests as one program on one machine of each system, and `calx test` for each of the other files with tests ([below](#the-engines-tests-as-one-program)). On `main` and at night `calx test` for every file, four at a time, on two machines with Linux and three with Windows | Linux, Windows |
 | Plugin | `calx doctor` and the native plugin, which on Linux may ask for no newer glibc than 2.34 (`oldest-linux.sh`) | Linux, Windows |
-| Every packet on every version (1 to 2) | The sweeps over blocks, slots, texts, tags, statistics, commands, entities, sounds and the slowest call, and the generated tables, four programs at a time on a machine (`together.sh`) | Linux |
-| Every item (1 to 3) | Every item to a third of the versions and back. The last also puts the three together, fails if a version is missing, and compares `docs/ITEMS.md` | Linux |
+| Every packet on every version | The sweeps over blocks, slots, texts, tags, statistics, commands, entities, sounds and the slowest call, and the generated tables, four programs at a time (`together.sh`) | Linux |
+| Every item | Every item to every version and back, compared with `docs/ITEMS.md` | Linux |
 | Harness unit tests | The Node tests, all files side by side, and [the compatibility pages](#the-compatibility-pages) made from the sources | Linux, Windows |
 | ci | Red when one of the others is, green when each passed or wasn't reached. The one name that is there in every run | Linux |
+
+**No job waits for another one that may not have a machine yet.** Three machines shared the items until 28 December, and the last one stood waiting for the parts of the others. On a full day one of those got its machine after more than ten
+minutes, and a pull request was red for nothing. One machine takes a minute longer than three did, and still less than the tests on Windows or the packs beside it, and getting ready once instead of three times makes up for much of that.
 
 A new check goes where it fits, and into a job of its own when that job would take longer than the others. Take a program that uses one processor
 into `SWEEPS` of `.github/scripts/ci-plan.mjs`, and tell `tests/harness/lib/reach.js` of it. A new push to a pull request stops the run of the one before.
