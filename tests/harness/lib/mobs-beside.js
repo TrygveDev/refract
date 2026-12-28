@@ -1,4 +1,4 @@
-// What mobs-beside.js puts beside its players, and what happens to it there: a data pack of functions, so that the server changes all of it every other tick by itself.
+// What mobs-beside.js puts beside its players, and what happens to it there: a data pack of functions, so that the server changes all of it by itself.
 import fs from 'node:fs'
 import path from 'node:path'
 import { repoRoot } from './paths.js'
@@ -71,19 +71,20 @@ const TURNS = [
 ]
 
 /**
- * The functions for `batches`, by their names: for each batch, and for all of them as `all`, `<batch>/summon` puts them there, and `<batch>/turn0` begins what doesn't end by itself.
- * Each turn is two ticks after the one before, ten for all of them, and a quarter of them goes and comes again once a round.
+ * The functions for `batches`, by their names: for each batch, and for all of them as `all`, `<batch>/summon` puts them there, and `<batch>/turn0` begins what goes on until `<batch>/end`.
+ * `<batch>/gone` takes away whatever is there. Each turn is four ticks after the one before, ten for all of them, and a quarter of them goes and comes again once a round.
  */
 export function functionsOf (batches) {
   const out = {}
   // One that is large dies into several, each with its tags.
-  const goes = ['execute as @e[tag=again] run data merge entity @s {Size:0}', 'kill @e[tag=again]']
+  const goes = which => [`execute as ${which} run data merge entity @s {Size:0}`, `kill ${which}`]
   for (const [name, batch] of [...batches.map((b, n) => [`b${n}`, b.map((mob, i) => [mob, i])]), ['all', batches.flatMap(b => b.map((mob, i) => [mob, i]))]]) {
-    const again = [...goes, ...batch.filter(([, i]) => i % 4 === 0).map(([mob, i]) => summonOf(mob, i))]
+    const again = [...goes('@e[tag=again]'), ...batch.filter(([, i]) => i % 4 === 0).map(([mob, i]) => summonOf(mob, i))]
     out[`${name}/summon`] = batch.map(([mob, i]) => summonOf(mob, i))
     const turns = [...TURNS, again]
-    for (const [n, turn] of turns.entries()) out[`${name}/turn${n}`] = [...turn, `schedule function beside:${name}/turn${(n + 1) % turns.length} ${name === 'all' ? 10 : 2}t`]
+    for (const [n, turn] of turns.entries()) out[`${name}/turn${n}`] = [...turn, `schedule function beside:${name}/turn${(n + 1) % turns.length} ${name === 'all' ? 10 : 4}t`]
     out[`${name}/end`] = turns.map((_, n) => `schedule clear beside:${name}/turn${n}`)
+    out[`${name}/gone`] = goes('@e[type=!player]')
   }
   return out
 }

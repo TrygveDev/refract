@@ -15,7 +15,7 @@ import { PACKS_ON, READY, READY_WITHIN } from '../lib/survival/packs.js'
 import { ServerView } from '../lib/survival/server.js'
 
 const USAGE = `usage: node bin/mobs-beside.js --task <name> [options]
-A dozen mobs at a time stand around the players, and all of them change every other tick, by themselves. Meanwhile everybody joins and answers the pack. In the end they join beside
+A dozen mobs at a time stand around the players, and all of them change every fifth of a second, by themselves. Meanwhile everybody joins and answers the pack. In the end they join beside
 all mobs at once. Nobody may be thrown out or get what their game can't read, and Refract may have no fault in the server's log.
 
   --clients <a,b>   which versions, all on one server. Default 1.8.9,1.9.4,1.12.2,1.13.2,1.16.5,1.18.2,1.20.1,1.21.4,1.21.8,1.21.11
@@ -72,6 +72,12 @@ run(async () => {
     const answer = (await server.ask(`function beside:${name}`)).join(' / ')
     if (!/Executed|Running/i.test(answer)) throw new Error(`function ${name}: ${answer}`)
   }
+  /** Takes all mobs away. One left over would be there with the next ones too, and a slime that splits soon makes hundreds. */
+  const goes = async name => {
+    await calls(`${name}/gone`)
+    await sleep(1500)
+    if ((await server.ask('execute if entity @e[tag=beside]')).some(l => /passed/i.test(l))) throw new Error('some mobs are still there after they were taken away')
+  }
   const stay = guests.filter(g => g.answer === 'stays')
   const come = guests.filter(g => g.answer !== 'stays')
   /** Everybody joins while the mobs of `name` change. */
@@ -84,8 +90,7 @@ run(async () => {
     await sleep(STAYS)
     await calls(`${name}/end`)
     look(what)
-    await server.ask('kill @e[type=!player]')
-    await sleep(300)
+    await goes(name)
     look(`${what}, as they die`)
   }
   try {
@@ -103,7 +108,7 @@ run(async () => {
       await sleep(STAYS)
       await calls('all/end')
       look('all of them, and the packs come later')
-      await server.ask('kill @e[type=!player]')
+      await goes('all')
     }
     if (!await until(() => lines.some(l => READY.test(l)), READY_WITHIN)) throw new Error('the plugin made no packs')
     for (let round = 1; round <= Number(values.rounds); round++) {

@@ -1304,7 +1304,7 @@ something their game can't read, and Refract may have no fault in the server's l
 gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f bots="mobs-beside.js --clients 1.9.4,1.16.5,1.21.8;first-player.js --clients 1.9.4;first-player.js --clients 1.21.8"
 ```
 
-- **`mobs-beside.js`**: all 92 kinds of mob stand around the players, a dozen at a time, grown and young, and with them boats, displays and a minecart. A data pack changes all of them every other tick: they get things into their hands, put them on and drop
+- **`mobs-beside.js`**: all 92 kinds of mob stand around the players, a dozen at a time, grown and young, and with them boats, displays and a minecart. A data pack changes all of them five times a second: they get things into their hands, put them on and drop
   them, sit on each other, grow up, change their looks, get hurt, go and come again. Meanwhile four players of each version join, over and over: one takes the pack at once, one after half a second to four, one says no, and one has been there since before the server had made its packs.
 - **`first-player.js`**: the server starts in a world with all of those mobs, a wall of item frames, displays, signs, heads, 36 kinds of blocks with data of their own and a village, and one player joins, the first one, right in the middle. That is on the first start while the packs are made, once they are there,
   and after a restart with the pack and without it, and then after one more restart for each dozen of the mobs.
