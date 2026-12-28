@@ -125,7 +125,15 @@ pub fn tagged(tags: List<u8>, tag: String) -> List<i32> ! Error {
     if tags.is_empty() { return out }
     var r = Reader.new(tags.copy())
     for _ in 0usize..(try r.count(MAX_LIST)) {
-        let found = (try r.string(MAX_STRING)) == tag
+        // Most names have another length, and needn't be read.
+        let at = r.mark()
+        let long = try r.length(MAX_LIST)
+        try r.skip(long)
+        var found = long == tag.len()
+        if found {
+            r.seek(at)
+            found = (try r.string(MAX_STRING)) == tag
+        }
         let members = try r.count(MAX_LIST)
         if not found {
             try r.skip_varints(members)
