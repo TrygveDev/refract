@@ -167,6 +167,55 @@ export function formless (protocol, names = [...blocks.keys()]) {
 }
 
 /**
+ * How far the form `theirs` is from `ours`, to bump into and to aim at: 0 is the same to the pixel, 1 another form, and 2 there in the one game and not in
+ * the other.
+ */
+function farOff (block, protocol, ours, theirs) {
+  const what = unlike(block, protocol, ours, theirs)
+  const some = [ours, theirs].every(({ aim }) => aim.length)
+  return [what.includes('form') ? 1 : what.includes('open') || what.includes('closed') ? 2 : 0, what.includes('outline') ? some ? 1 : 2 : 0]
+}
+
+/**
+ * Those of `names` that are all on `protocol` that its game can have, though they act otherwise. Each has `{ body, outline, both, of }`: in how many of its states that game can't
+ * have what is bumped into, what is aimed at, and neither of them, of how many states. A block isn't here as long as
+ *
+ * - one of its states goes as a block while another one of that game is nearer to it: right in more, and not worse in the rest;
+ * - one breaks at one click, isn't solid or can't be aimed at where the server's is, or the other way round. A game has blocks for that, though of another form.
+ *
+ * What stands in the way of a nearer one doesn't matter, such as that players meet it everywhere. That could be mended, at a price.
+ */
+export function allItCan (protocol, names, pack = protocol > 47) {
+  const [server, theirs, down, as] = [shapesOf(779), shapesOf(protocol), below(protocol), shownInstead(protocol, pack)]
+  const kinds = [...new Set(theirs)].filter(Boolean)
+  const out = new Map()
+  for (const name of names) {
+    const [block, seen, lacks] = [blocks.get(name), new Map(), { body: 0, outline: 0, both: 0, of: 0 }]
+    const all = [...counted(block, protocol)].every(id => {
+      const [ours, is] = [server[id], theirs[down[as.get(id) ?? id]]]
+      if (is.touch && is.aim.length && brief().has(id)) return false
+      const [body, outline] = farOff(block, protocol, ours, is)
+      if (body > 1 || outline > 1) return false
+      lacks.body += body
+      lacks.outline += outline
+      lacks.both += body && outline
+      lacks.of++
+      if (!body && !outline) return true
+      const pair = `${kinds.indexOf(is)} ${JSON.stringify([ours.hit, ours.aim])}`
+      if (!seen.has(pair)) {
+        seen.set(pair, !kinds.some(kind => {
+          const [b, o] = farOff(block, protocol, ours, kind)
+          return (b <= body && o <= outline && b + o < body + outline) || (body && outline && (!b || !o))
+        }))
+      }
+      return seen.get(pair)
+    })
+    if (all) out.set(name, lacks)
+  }
+  return out
+}
+
+/**
  * The blocks a player of 26.4.1 can aim at and one of `protocol` can't, in half of their states or more: they go as water, or are fire, which the older
  * game's crosshair passes. So nobody there can break one by hand. Each has the mark `outline` as well.
  */

@@ -10,6 +10,7 @@ import { blocks, items, states } from '../../../tools/textures/data.js'
 import { above, below } from '../../../tools/textures/mappings.js'
 import { FLAT, toldOf } from '../../../tools/textures/old.js'
 import { asAnother } from './entity-looks.js'
+import { notCounted } from './not-counted.js'
 
 const read = name => fs.readFileSync(path.join(repoRoot(), name), 'utf8')
 const releases = [...RELEASES.values()].flat()
@@ -97,9 +98,10 @@ function windowsPlayed () {
 /**
  * For each protocol what of the newest version it has: `blocks`, `items`, `mobs` and `sounds` as themselves for a player who said yes to
  * the pack, and in `use` what works the same way, the items without the pack. `acts` has the blocks that act otherwise (`everyBlock`). Each is `{ count, of }`, or null where nothing counts it.
+ * What that game can't have is in neither of the two, and what it can only have a part of counts by that part (`except`, from `not-counted.js`).
  * Where the pack is off all of it is without the pack, sounds too, and `withPack` has the same for who turned it on.
  */
-export function howMuch (acts) {
+export function howMuch (acts, except = notCounted(acts)) {
   const packs = JSON.parse(read('tools/textures/made.json')).packs
   const lacksItems = byVersion('docs/ITEMS.md', 'Version', 'Not in that game')
   const [usedAlike, usedWith] = ['Used alike', 'With the pack'].map(head => byVersion('docs/ITEMS.md', 'Version', head))
@@ -122,13 +124,14 @@ export function howMuch (acts) {
     const right = lent ? lent.shown + lent.coats + (lent.left.same ?? 0) : id < FLAT ? missing.filter(b => toldOf(b.name, id)).length : 0
     if (lent && lent.missing !== lacks) throw new Error(`Protocol ${id} lacks ${lacks} blocks, and ${lent.missing} by the pack`)
     const lacked = own ? 0 : lacksItems.get(id)
+    const { blocks: part, gone } = except.get(id)
     const row = {
       blocks: { count: blocks.size - lacks + right, of: blocks.size },
       items: { count: kinds - lacked + (pack?.items ?? 0), of: kinds },
       mobs: { count: (own ? sums.mobs : itself.get(id)) + (pack ? (pack.mobs?.length ?? 0) + asAnother(id).length : 0), of: sums.mobs },
       sounds: own ? { count: sums.sounds, of: sums.sounds } : { count: recordings.get(id) + (pack ? brought.get(id) : 0), of: sums.sounds },
       use: {
-        blocks: { count: blocks.size - (own ? 0 : acts.get(id).size), of: blocks.size },
+        blocks: { count: blocks.size - (own ? 0 : acts.get(id).size) + part.size - gone.length, of: blocks.size - gone.length },
         items: counted(pack ? usedWith : usedAlike, kinds),
         windows: { count: of - (own ? 0 : other.get(id).size), of, played: RELEASES.get(id).find(v => played.has(v)) }
       }
