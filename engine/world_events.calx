@@ -141,6 +141,9 @@ pub struct Chance {
 }
 
 impl Chance {
+    /// A row of its own that begins with `seed`.
+    pub fn of(seed: u32) -> Chance { return Chance { state: seed } }
+
     /// Any 24 bits.
     pub fn next(mut self) -> u32 {
         self.state = u32.wrap(u64(self.state) * 1664525 + 1013904223)
