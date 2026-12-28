@@ -199,13 +199,26 @@ pub fn bones(shape: Shape, names: List<String>, without: List<String>, picture: 
         var smaller = 1.0f64
         while reach / smaller > REACH { smaller *= 2.0 }
         let on = if at == 0 { 0usize } else { order.position(|o| o == rests[at - 1].0)! }
-        let q = angles(rest.turn)
-        // A display has the mob's front ahead of it: what is up in it is down in a shape, and what is ahead behind.
-        let bone = Bone { on: on, role: if at == 0 { Role.Still } else { role_of(names[out.len() - 1]) }, at: Vec { x: rest.at.x / 16.0, y: -rest.at.y / 16.0, z: -rest.at.z / 16.0 }, turn: [q[0], -q[1], -q[2]], scale: smaller, low: if boxes[at].is_empty() { 0.0 } else { low / 16.0 }, high: if boxes[at].is_empty() { 0.0 } else { high / 16.0 } }
+        let (joint, turn) = shown_at(rest)
+        let bone = Bone { on: on, role: if at == 0 { Role.Still } else { role_of(names[out.len() - 1]) }, at: joint, turn: turn, scale: smaller, low: if boxes[at].is_empty() { 0.0 } else { low / 16.0 }, high: if boxes[at].is_empty() { 0.0 } else { high / 16.0 } }
         if on > out.len() or (on == out.len() and at > 0) { fail "{names[out.len() - 1]} is named before what it hangs on" }
         out.push((bone, try model(shape, boxes[at], smaller, picture, seen)))
     }
     return out
+}
+
+// Where the joint of a part at `rest` is and how that is turned, as a display has them. That has the mob's front ahead of it: what is up in it is down in a shape, and what is ahead behind.
+fn shown_at(rest: Placed) -> (Vec, [f64; 3]) {
+    let q = angles(rest.turn)
+    return (Vec { x: rest.at.x / 16.0, y: -rest.at.y / 16.0, z: -rest.at.z / 16.0 }, [q[0], -q[1], -q[2]])
+}
+
+// Where part `i` of a shape is, which stands on its feet and not on its middle.
+fn stood(shape: Shape, i: usize) -> Placed {
+    var here = placed(shape.parts[i])
+    if i > 0 { return joined(stood(shape, shape.parts[i].on), here) }
+    here.at.y -= FEET
+    return here
 }
 
 /// How high the joint of an armor stand's head is over its feet, and that of a small one: up to 1.19.3 a mob's parts are what stands nobody sees wear (`puppets`).
@@ -315,16 +328,21 @@ pub fn afloat(shape: Shape, names: List<String>, without: List<String>, picture:
     let made = try bones(shape, names, without, picture, seen)
     var out = made.map(|m| m.1.copy())
     if how.dry != "" { out[0] = try dry(out[0], shape, names, how.dry) }
+    // In another pose only how a bone is turned at its joint is another, and its boxes are where they were on it.
     var held = List<List<Bone>>()
     for frame in 0usize..how.frames.max(1) {
-        var posed = shape.copy()
+        var posed = made.map(|m| m.0)
         for (i, name) in names.enumerate() {
-            let at = posed.parts.position(|p| p.name == name) else fail "there is no {name} to row with"
+            let at = shape.parts.position(|p| p.name == name) else fail "there is no {name} to row with"
+            var part = shape.parts[at].copy()
             for axis in 0usize..3 {
-                if how.waves.any(|w| w.bone == i and w.axis == axis) { posed.parts[at].pose.turn[axis] = f32.nearest(swung(how.waves, i, axis, f64.nearest(frame) / f64.nearest(how.frames))) }
+                if how.waves.any(|w| w.bone == i and w.axis == axis) { part.pose.turn[axis] = f32.nearest(swung(how.waves, i, axis, f64.nearest(frame) / f64.nearest(how.frames))) }
             }
+            let (joint, turn) = shown_at(joined(stood(shape, part.on), placed(part)))
+            posed[i + 1].at = joint
+            posed[i + 1].turn = turn
         }
-        held.push((try bones(posed, names, without, picture, none)).map(|m| m.0))
+        held.push(posed)
     }
     for bone in 0usize..made.len() { out.push(hangs(held[0][bone], "{how.called}{bone}", how.free, 0.0)) }
     for seat in how.seats {
@@ -349,13 +367,10 @@ fn hangs(b: Bone, parent: String, lift: f64, ahead: f64) -> List<u8> {
 // `hull`, the model of a boat, with something that hides the water in it: a plane over its bottom, as high as its rim, in a picture that can hardly be seen. A game draws water last, and not where
 // something is before it.
 fn dry(hull: List<u8>, shape: Shape, names: List<String>, called: String) -> List<u8> ! String {
-    var where = List<Placed>()
     var (a, b) = (Vec { x: f64.INFINITY, y: 0.0, z: f64.INFINITY }, Vec { x: f64.NEG_INFINITY, y: f64.NEG_INFINITY, z: f64.NEG_INFINITY })
     for (i, p) in shape.parts.enumerate() {
-        var here = placed(p)
-        if i == 0 { here.at.y -= FEET } else { here = joined(where[p.on], here) }
-        where.push(here)
         if names.contains(p.name) { continue }
+        let here = stood(shape, i)
         for one in p.boxes {
             for corner in 0usize..8 {
                 let v = shown(point(here, corner_of(one, corner)), 1.0)
