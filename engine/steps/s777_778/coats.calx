@@ -6,7 +6,7 @@ module steps.s777_778.coats
 import alike
 import nbt.tag.{Form, write}
 import step.{Ctx}
-import steps.s777_778.laid.{DISPLAYS, Place, RINGS, Said}
+import steps.s777_778.laid.{DISPLAYS, Laid, Place, RINGS, Said}
 import steps.s777_778.obstacles.{lean}
 import steps.s777_778.plates.{carrier, standing}
 import steps.s777_778.store.{Store}
@@ -55,11 +55,6 @@ const SMALL_MARKER: u8 = 0x19
 const LARGE_MARKER: u8 = 0x18
 const HEAD: u8 = 5
 const HAND: u8 = 0
-
-/// 26.3's particles that are a pale puff and a dark one, and how far to the side the smoke of a campfire goes.
-const POOF: i32 = 69
-const LARGE_SMOKE: i32 = 65
-const ASIDE: f32 = 0.15
 
 /// How far above the floor of its place a stand is (`feet`).
 const LOW: f64 = 0.0048828125
@@ -227,24 +222,41 @@ fn destroy(ctx: mut Ctx<Store>, said: List<Said>) {
     ctx.to_client_alike(GONE, "entity_destroy", w, [alike.ids(0usize), alike.NONE, alike.NONE])
 }
 
+// `Laid.lie_all`, asked once for each section and block state.
+fn lie_all(coats: Laid, brings: mut List<(i64, i32, bool)>, at: Position, state: i32) -> bool {
+    let section = section_of(at)
+    for (there, other, lies) in brings { if there == section and other == state { return lies } }
+    let lies = coats.lie_all(at, state)
+    brings.push((section, state, lies))
+    return lies
+}
+
+fn section_of(at: Position) -> i64 {
+    return ((i64(at.x >> 4) & 0x3FFFFF) << 42) | ((i64(at.z >> 4) & 0x3FFFFF) << 20) | (i64(at.y >> 4) & 0xFFFFF)
+}
+
 // The blocks that get another state under their coat, or the usual stand-in again: a packet for each section. At once and in one with the changes the server sends,
 // as nothing of this may come after a later one.
 fn change(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
     var all = List<(i64, i64)>()
+    // Whether the chunk can bring what lies under a block state in a section. It goes through all of the section for that, so once for all of them.
+    var brings = List<(i64, i32, bool)>()
     for one in said {
         let (at, state) = match one {
             Said.Under(at, n) => {
                 let state = ctx.store.coats.worn(at)
                 let reach = ctx.store.lights.lost(state)
                 // A chunk that can't bring it would only have the client told of it again.
-                if reach > 0 and ctx.store.coats.lie_all(at, state) { ctx.store.lights.covered(at, reach) }
+                if reach > 0 and (not ctx.store.lights.with_chunks() or lie_all(ctx.store.coats, mut brings, at, state)) { ctx.store.lights.covered(at, reach) }
                 (at, ctx.store.coats.unders[usize.wrap(n - 1)])
             },
-            Said.Over(at, state) => (at, try ctx.store.down.maps.state(state)),
+            Said.Over(at, state) => {
+                ctx.store.lights.bared(at, state)
+                (at, try ctx.store.down.maps.state(state))
+            },
             _ => continue,
         }
-        let section = ((i64(at.x >> 4) & 0x3FFFFF) << 42) | ((i64(at.z >> 4) & 0x3FFFFF) << 20) | (i64(at.y >> 4) & 0xFFFFF)
-        all.push((section, (i64(state) << 12) | i64(((at.x & 15) << 8) | ((at.z & 15) << 4) | (at.y & 15))))
+        all.push((section_of(at), (i64(state) << 12) | i64(((at.x & 15) << 8) | ((at.z & 15) << 4) | (at.y & 15))))
     }
     all.sort_by(|a, b| a.0.cmp(b.0))
     var from = 0usize
@@ -258,6 +270,7 @@ fn change(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
         ctx.to_client("multi_block_change", w)
         from = end
     }
+    for p in ctx.store.lights.uncovered() { ctx.resend_light(p.x, p.z, p.low, p.high) }
     if not ctx.store.boards.wanted { return }
     for one in said {
         match one {
@@ -450,16 +463,15 @@ fn holds(ctx: mut Ctx<Store>, w: mut Writer, id: i32, model: Model, ring: i32) {
     ctx.to_client_alike(HELD_AS + (ring << 8) + (pose << 12), "entity_metadata", w, [alike.number(0usize), alike.NONE, alike.NONE])
 }
 
-/// The smoke of the campfires that the client is shown, for as long as none was sent (`smoke`).
+/// The smoke of the campfires and the flames of the candles that the client is shown, for as long as none was sent (`smoke`).
 pub fn smoke(ctx: mut Ctx<Store>) {
-    for puff in ctx.store.coats.smoke.puffs(ctx.now()) {
+    for puff in ctx.store.coats.puffs(ctx.now()) {
         var w = Writer.new()
-        w.varint(if puff.dark { LARGE_SMOKE } else { POOF })
-        // Also for who has turned particles down, and from afar, as for a campfire's own.
-        w.bool(true)
-        w.bool(true)
+        w.varint(puff.particle)
+        w.bool(puff.always)
+        w.bool(puff.always)
         for v in [puff.at.0, puff.at.1, puff.at.2] { w.f64(v) }
-        for v in [ASIDE, puff.spread, ASIDE, 0.0, 0.0, 0.0] { w.f32(v) }
+        for v in [puff.aside, puff.spread, puff.aside, 0.0, 0.0, 0.0] { w.f32(v) }
         w.varint(puff.count)
         w.varint(0)
         ctx.to_client("world_particles", w)
