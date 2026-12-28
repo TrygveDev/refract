@@ -343,8 +343,8 @@ fn the_heads_follow_the_way_of_the_boat() {
 
 // A stand is drawn the way of who it rides while its head is within 50 degrees of that. Gives how far off it is at most, `late` ticks behind, of a boat that turns for a while as fast as
 // one can and then no more: it gets a degree in a tick more, and keeps nine tenths of what it had (`AbstractBoat.controlBoat`). Its player says each tick where it is, and of somebody
-// else's the server does each third.
-fn furthest(client: i32, rower: i32, late: usize) -> f64 {
+// else's the server does each third. Its game may stand still for `stall` ticks, and then makes up for them in one picture.
+fn furthest(client: i32, rower: i32, late: usize, stall: usize) -> f64 {
     var c = joined(client)
     c.spawns("player", OTHER, 0.0)
     c.spawns("poplar_boat", BOAT, 0.0)
@@ -357,9 +357,11 @@ fn furthest(client: i32, rower: i32, late: usize) -> f64 {
     var (seen, to, left) = (0.0, 0.0, 0)
     var (head, goal, nods) = (0.0, 0.0, 0)
     for tick in 0usize..100 {
-        fast = fast * 0.9 + (if tick < 70 { 1.0 } else { 0.0 })
-        yaw = turned(yaw + fast)
-        if rower == ME or tick % 3 == 0 {
+        let ticks = if tick < 30 or tick > 30 + stall { 1usize } else if tick < 30 + stall { 0 } else { stall + 1 }
+        for _ in 0usize..ticks {
+            fast = fast * 0.9 + (if tick < 70 { 1.0 } else { 0.0 })
+            yaw = turned(yaw + fast)
+            if rower != ME and tick % 3 != 0 { continue }
             var w = Writer.new()
             if rower != ME { for n in [BOAT, 0] { w.varint(n) } }
             for v in [0.0f64, 64.0, 0.0] { w.f64(v) }
@@ -384,11 +386,13 @@ fn furthest(client: i32, rower: i32, late: usize) -> f64 {
             left -= 1
         }
         told.push(f64(c.heads.get(c.wears.first()!) ?? 0) * 360.0 / 256.0)
-        if tick >= late and (tick == late or told[tick - late] != goal) {
+        if ticks == 0 { continue }
+        if tick >= late and told[tick - late] != goal {
             goal = told[tick - late]
             nods = 3
         }
-        if nods > 0 {
+        for _ in 0usize..ticks {
+            if nods == 0 { break }
             head += turned(goal - head) / f64(nods)
             nods -= 1
         }
@@ -400,8 +404,10 @@ fn furthest(client: i32, rower: i32, late: usize) -> f64 {
 @test
 fn a_boat_that_turns_fast_is_never_askew() {
     // Up to a third of a second behind.
-    for late in 1usize..8 { assert(furthest(754, ME, late) < 40.0, "{late}") }
-    for client in [754, 770] { for late in 0usize..2 { assert(furthest(client, OTHER, late) < 20.0, "{client} {late}") } }
+    for late in 1usize..8 { assert(furthest(754, ME, late, 0) < 40.0, "{late}") }
+    for client in [754, 770] { for late in 0usize..2 { assert(furthest(client, OTHER, late, 0) < 20.0, "{client} {late}") } }
+    // Nor after a picture that took half a second.
+    for late in 1usize..5 { for stall in [4usize, 8, 10] { assert(furthest(754, ME, late, stall) < 48.0, "{late} {stall} {furthest(754, ME, late, stall)}") } }
 }
 
 @test

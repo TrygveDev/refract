@@ -68,6 +68,8 @@ const LOOSE: f64 = 15.0
 /// For how many ticks ahead the heads are told where the boat will face: of one its own player steers, which turned before the server heard of it, and of any other. A client takes a few ticks
 /// to turn a head, and draws a stand whose head is more than 50 degrees from who it rides askew (`LivingEntityRenderer`). A boat turns by up to 10 degrees in a tick.
 const AHEAD: (f64, f64) = (6.0, 3.0)
+/// How many ticks a game that stood still makes up for at once (`Minecraft.runTick`). While it says nothing, the boat its player steers is taken to turn on.
+const MADE_UP: i64 = 10
 /// How often the nearest are looked for, in ticks, and how many blocks nearer another one has to be.
 const LOOKS_AROUND: i64 = 10
 const STAYS: f64 = 3.0
@@ -149,6 +151,8 @@ struct Boat {
     slide: Slide
     /// By how many degrees the client has it turn in a tick.
     turns: f64 = 0.0
+    /// When the client last said where it is, if its own player steers it.
+    heard: i64 = 0
     /// Where its next step is counted from (`Moves.after`).
     base: (f64, f64, f64)
     riders: List<i32> = []
@@ -210,9 +214,10 @@ impl Fleet {
     /// The client says where the boat is that its player steers: `vehicle_move`, as the server gets it. Gives that place.
     pub fn steered(mut self, r: mut Reader) -> Vec ! WireError {
         let (x, y, z, yaw) = (try r.f64(), try r.f64(), try r.f64(), f64((try r.f32())))
-        let me = self.me
+        let (me, now) = (self.me, self.now)
         for b in mut self.boats.values() {
             if b.riders.is_empty() or b.riders[0] != me { continue }
+            b.heard = now
             // A game says so once in each of its ticks.
             b.turns = way(yaw - b.slide.seen[3])
             b.slide = Slide.at([x, y, z, yaw])
@@ -452,7 +457,8 @@ impl Boats {
         }
         let yaw = b.slide.seen[3]
         if crew.host != none {
-            let soon = yaw + b.turns * (if f.steers(b) { AHEAD.0 } else { AHEAD.1 })
+            let quiet = (f.now - b.heard - 1).max(0).min(MADE_UP)
+            let soon = yaw + b.turns * (if f.steers(b) { AHEAD.0 + f64.nearest(quiet) } else { AHEAD.1 })
             if way(soon - crew.head).abs() > LOOSE {
                 crew.head = soon
                 for s in crew.puppet.stands { out.push(self.faces(s.id, soon)) }
