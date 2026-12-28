@@ -1008,7 +1008,7 @@ with the thirteen stages from `storage` on.
 | `enchanting` | With fifteen shelves the table makes three offers, the hint of the third is what the sword gets, and it costs three levels. |
 | `beacon` | One iron pays for speed, and on four levels for regeneration or a stronger speed too, on the server and in the window when it is opened again. |
 | `trading` | A villager's four offers show with the right items. Choosing one puts the payment in, and a click and a shift click on the result pay the right price. |
-| `riding` | From the saddle, a horse's window takes its armor, and a donkey's, a mule's and a llama's chest give their stone. A camel's opens. A nautilus's opens with the sneak key held, and its saddle comes off and goes on again. Up to 1.11.2 and from 1.20.5 on the inventory key opens it from the saddle too, and up to 1.11.2 and from 1.19 on the chest of a boat, as in the newest game (`tests/harness/scenes/inventory-key-in-the-saddle.json` in Mojang's own). Up to 1.13.2 the title is the mount's name. |
+| `riding` | From the saddle, a horse's window takes its armor, and a donkey's, a mule's and a llama's chest give their stone. A camel's opens. A nautilus's opens with the sneak key held, and its saddle comes off and goes on again. The inventory key opens it from the saddle too, and up to 1.11.2 and from 1.19 on the chest of a boat, as in the newest game (`tests/harness/scenes/inventory-key-in-the-saddle.json` in Mojang's own). Up to 1.13.2 the title is the mount's name. |
 | `lectern` | The page turns and the book can be taken. A client before 1.14 gets the book to read, turns the lectern and takes the book by the links on the last page, puts nothing there by one that is out of date, and can open a chest right after. |
 | `workshop` | A grindstone, loom and cartography table do their work in the client's own window or a stand-in, or keep nothing. The loom makes the pattern that was pressed. A crafter shows what it would make, keeps it when it is clicked in any way, and switches a slot off, and a stand-in switches it by the same clicks. A chest on a jukebox opens. |
 | `smithing` | A sword becomes netherite by clicks, an iron chestplate gets a trim by shift clicks, number keys put things in and take them out, and what does not belong in the table comes back. Before 1.19.4 it is a hopper with a pane, and clicks on the pane do nothing. |
@@ -1505,7 +1505,8 @@ game fails on" when
 
 `item-table.js` sends every item of 26.4.1 to every older client and back, through the whole chain in both
 directions: as it is, and with each component that changes what it is or does (`lib/item-cases.js`), with the
-values the game itself gives them. It runs two processes at a time, four in CI (`--jobs`), and takes about a
+values the game itself gives them. The items as they are and worn go once more to a player who said yes to the
+pack, which is what "With the pack" counts. It runs two processes at a time, four in CI (`--jobs`), and takes about a
 minute there. While you work, name the versions you changed and leave the rest to CI.
 
 ```sh
@@ -2234,7 +2235,7 @@ pull request that changes one of these moves them, and needn't do more for that 
 | Items | "Not in that game" in [ITEMS](../ITEMS.md), and `items` in `made.json` |
 | Mobs, sounds | "Itself" in [ENTITIES](../ENTITIES.md), "The same recordings" in [SOUNDS](../SOUNDS.md) |
 | Use: blocks | [BLOCKS](../BLOCKS.md), which the same script writes: the shape and hardness of every version's blocks (`tools/blocks/shapes.bin`), what each block goes as (`mappings.bin` and `engine/textures/alike.calx`) and what the pack shows (`engine/gen/looks.bin`) |
-| Use: items | "Used alike" in ITEMS |
+| Use: items | "With the pack" in ITEMS |
 | Use: windows | The three lists at the top of [WINDOWS](../WINDOWS.md), which are written by hand. ▸ comes from its table of what bots have played |
 
 The same script writes the short table between its two marks in [README](../../README.md#compatibility) and [plugin/README](../../plugin/README.md#what-your-players-see).

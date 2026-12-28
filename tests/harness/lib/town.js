@@ -1,7 +1,7 @@
 // A player who has the pack with the newer textures walks through a town that is built of newer blocks: stairs, fences and walls that the
 // client has a stand-in for, with displays over the nearest (docs/dev/LEGACY_TEXTURES.md, "Displays over a stand-in").
 import { shownOn } from '../../../tools/textures/shown.js'
-import { both, joined } from './item-sweep.js'
+import { PACK, both, joined } from './item-sweep.js'
 import { encodeVarInt as varint } from './framing.js'
 import { parsePacket, packetTable, serializePacket } from './protocol.js'
 import { capture } from './semantic-prelude.js'
@@ -9,10 +9,6 @@ import { rng } from './synth.js'
 import { loadVersion } from './versions.js'
 
 const V = loadVersion(779)
-/** Refract's own, by its UUID. */
-export const PACK = '5e7a0c1b-6f2d-4e83-a4d3-82e1b0c59467'
-/** Where the client is told to get the pack from. Nobody fetches it here. */
-export const PACK_URL = 'http://127.0.0.1:1/newer.zip'
 const [ACCEPTED, LOADED] = [3, 0]
 /** How far the player goes in a tick: a sprint. */
 const STEP = 0.28
