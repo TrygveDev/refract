@@ -94,17 +94,23 @@ export function withoutUnread (lines, left) {
  * Mojang's own server, with no Refract near. From 1.14 on it came 34 times in 8,600 changes there, and on 1.13.2 the two lines once
  * in 200 (runs 51070342787, 51074217805, 51077097785 and 51243011228). In the last of them 32 versions had 200 changes each, and those
  * that aren't here didn't say it. Another version is added when it has done so there too, and not before.
+ *
+ * `joining` are those that say it as they go to a server too, which can be long after they left the one before: 1.21.6 said it 6 times in 162
+ * joins of Mojang's own server that has a pack and no Refract, and 6 times in 162 with Refract (run 52370836379).
  */
 const SOUND_ENGINE = [
   { words: ["Error in class 'Source'", "Channel null in method 'stop'"], versions: ['1.13', '1.13.1', '1.13.2'] },
   {
     words: ['Stop: Invalid name parameter.'],
     versions: ['1.14', '1.14.1', '1.14.2', '1.14.3', '1.15', '1.15.1', '1.16', '1.16.1', '1.16.2', '1.16.3', '1.16.5', '1.17', '1.18.1', '1.19', '1.19.3',
-      '1.20.4', '1.21.5', '1.21.6', '1.21.8']
+      '1.20.4', '1.21.5', '1.21.6', '1.21.8'],
+    joining: ['1.21.6']
   }
 ]
 /** How many seconds from a change of world those lines may be. */
 const NEAR = 5
+/** How many seconds after a game goes to a server they came at most, on the versions of `joining`. */
+const JOINS = 2
 const DAY = 24 * 60 * 60
 
 /** The time of day in seconds, as the game's log has it. */
@@ -113,10 +119,15 @@ export const timeOfDay = (at = new Date()) => at.getHours() * 3600 + at.getMinut
 /**
  * `lines` without those of the sound engine that are the game's own in this `version`, and how often each of them was there in
  * any version: `{ kept, heard: { <words>: <times> } }`. `changes` are the times of day at which the player changed worlds. Away from
- * them such a line is an error like any other, and so is everything else the sound engine says.
+ * them, and from a join where that counts, such a line is an error like any other, and so is everything else the sound engine says.
  */
 export function withoutSoundEngine (lines, changes, version) {
-  const apart = (a, b) => Math.min((a - b + DAY) % DAY, (b - a + DAY) % DAY)
+  const after = (a, b) => (a - b + DAY) % DAY
+  const saidAt = (line) => {
+    const [h, m, s] = /(\d{1,2}):(\d\d):(\d\d)/.exec(line).slice(1).map(Number)
+    return h * 3600 + m * 60 + s
+  }
+  const joins = lines.filter(line => connects(line) && HEAD.test(line)).map(saidAt)
   const heard = {}
   // The thread has no name of its own before 1.14. It is the one that has started the sound.
   let sound = 'Sound engine'
@@ -125,8 +136,9 @@ export function withoutSoundEngine (lines, changes, version) {
     if (text === 'OpenAL initialized.' && /^Thread-\d+$/.test(thread)) sound = thread
     const own = level === 'ERROR' && thread === sound && SOUND_ENGINE.find(s => s.words.includes(text))
     if (!own) return true
-    const [h, m, s] = /(\d{1,2}):(\d\d):(\d\d)/.exec(line).slice(1).map(Number)
-    if (!changes.some(c => apart(c, h * 3600 + m * 60 + s) <= NEAR)) return true
+    const at = saidAt(line)
+    const joining = own.joining?.includes(version) && joins.some(j => after(at, j) <= JOINS)
+    if (!joining && !changes.some(c => Math.min(after(at, c), after(c, at)) <= NEAR)) return true
     heard[text] = (heard[text] ?? 0) + 1
     return !own.versions.includes(version)
   })
