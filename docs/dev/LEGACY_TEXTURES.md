@@ -250,8 +250,10 @@ stand-in's place as long as the coat is there, and the stand-in again when the c
   dark as coal for the strip a campfire leaves open (*seen* as sky in 1.13.2 before it had, run 51583287864).
 - **One of the client's own that the coat hides**, if no empty one fits: a block may have it as well as any stand-in.
 - **Water**, where that is the stand-in already: seagrass and kelp stand in it, as in their own game.
-- **A vine that hangs on nothing**, up to 1.12.2, for weeping, twisting and cave vines: it draws nothing in the open, and can be climbed. Under a ceiling the game adds a tuft of green at the top. 1.13 can't aim at one, so
-  there only cave vines show as themselves.
+- **A vine that hangs on nothing**, up to 1.12.2, for weeping, twisting and cave vines: it draws nothing in the open, and can be climbed. Right under a ceiling the game hangs it there by itself: it
+  adds a tuft of green at the top, and only that can be aimed at, so nobody could pick the berries there. No player has their feet in that place, so the vine there has the sapling that isn't drawn, as flowers do
+  (`below_a_ceiling` in `laid.calx`). Glow lichen lies flat against the ceiling and keeps the vine. 1.13 can't aim at one, so there only cave vines show as themselves.
+  *Seen* in Mojang's own 1.9.4, 1.11.2 and 1.12.2 at 100 ms (scene `berries-under-a-ceiling.json`, run 52250381885, and 52252152107 beside 26.4.1), where the server says that the berries are picked and the vines gone. On `main` it said no (run 52248274100).
 - **An empty pot**, up to 1.12.2, under a potted plant. What is in a pot isn't in its state there: the game shows an empty one until it is told of a plant, and of one it doesn't have it is told nothing.
 
 Scaffolding keeps its ladder, though that shows: the ladder lies within the frame, and is what one climbs in both (`mayShow` in `coats.js`).
@@ -289,13 +291,14 @@ Up to 1.19.2 a game has no sign that hangs, so it is one of oak that stands or l
   stand to within a tenth of a pixel of where 26.4.1 has them. Before 1.16 a text can't name a font, so the letters of all four lines are in the game's one, under the numbers from U+E000 on, which no language has. There is room for those that game has too, not for all of 26.4.1's.
   Servers use the same numbers for pictures of their own. So where the server's pack has a `font/default.json`, signs that hang keep the stand-in on those games.
 - **The board is two thirds as thick**, as the words of a sign that stands are that much nearer to its middle. Up to 1.18.2 a space is a quarter narrower than it should be, since no font of those games can say how wide one is.
+- **A line that is a little too wide is shown whole.** A game leaves out the words of a line that go past its width, 60 pixels for a sign that hangs on 26.4.1 and 67 of these letters here. So "Stone bricks" is only "Stone" there.
 - **What those letters can't say keeps the stand-in**, with its words: letters the game takes from elsewhere, such as Chinese ones, words the game finds by itself, such as the name of a key, a font of a server's own, and text that is underlined, struck through, slanted or scrambled.
 - **While a player writes on it, that sign is the stand-in too**, since the editor of those games draws the sign it finds there. It hangs again as soon as they are done.
   The editor of a jungle sign opens a tick later on 1.19 to 1.19.2: those games keep the block their player put down, here the lent one, until the server has said it is through with the click.
 - **Its two sides** are read and written as [those of any other](../steps/notes/s762_763.md), as the sign under the coat is turned for who stands behind it.
 - **The lines of cracks** a dig leaves are drawn on the sign that isn't there, so they float over the board.
-- **A street of shops comes 32 signs at a time** (`SIGNS` in `laid.calx`), because the words of each are sent anew when it gets its coat or loses it, and go through all of the steps. The host comes back for the others in the next ticks (`Ctx.come_back`). With 500 at once the call
-  that gave them their coats took up to 3.6 million turns, and those past some 220 lost their words. Now one takes 0.3 million at most, and `slowest.js` walks past 256 of them.
+- **A street of shops comes 16 signs at a time** (`SIGNS` in `laid.calx`), because the words of each are sent anew when it gets its coat or loses it, and go through all of the steps. The host comes back for the others in the next ticks (`Ctx.come_back`). With 500 at once the call
+  that gave them their coats took up to 3.6 million turns, and those past some 220 lost their words. Now one takes 0.2 million at most, and `slowest.js` walks past 256 of them.
 
 Not on 1.9 to 1.13.2: those games have one wood for signs. If that were lent, each real sign would be nothing but its words 33 blocks away. Up to 1.12.2 a pack can't add letters either, only change the picture of those there are.
 

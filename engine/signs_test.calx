@@ -162,11 +162,17 @@ fn words(w: mut Writer, front: str, back: str) {
     write(mut w, Form.Nameless, some(Tag.Compound(m)))
 }
 
-/// The chunk at 0, 0 with nothing but the sign `state` at `AT`.
-fn chunk(state: i32, front: str, back: str) -> Writer {
+/// The chunk at 0, 0 with nothing but the sign `state` at `AT`, or with `many` of it, in rows over one another.
+fn chunk(state: i32, front: str, back: str, many: i32 = 1) -> Writer {
     var data = Writer.new()
+    var longs = List<i64>()
+    for _ in 0..256 { longs.push(0i64) }
+    for i in AT.x..AT.x + many {
+        let at = (((AT.y & 15) + i / 16) * 16 + AT.z) * 16 + i % 16
+        longs[usize.wrap(at / 16)] = longs[usize.wrap(at / 16)] | (1i64 << i64(at % 16 * 4))
+    }
     for s in 0..SECTIONS {
-        data.i16(if s == 0 { 1i16 } else { 0i16 })
+        data.i16(if s == 0 { i16.wrap(many) } else { 0i16 })
         data.i16(0)
         if s == 0 {
             // Two kinds of blocks, 4 bits each, 16 to a long.
@@ -174,8 +180,7 @@ fn chunk(state: i32, front: str, back: str) -> Writer {
             data.varint(2)
             data.varint(0)
             data.varint(state)
-            let at = ((AT.y & 15) * 16 + AT.z) * 16 + AT.x
-            for l in 0..256 { data.i64(if l == at / 16 { 1i64 << i64(at % 16 * 4) } else { 0i64 }) }
+            for l in longs { data.i64(l) }
         } else {
             data.u8(0)
             data.varint(0)
@@ -190,11 +195,13 @@ fn chunk(state: i32, front: str, back: str) -> Writer {
     let bytes = data.into_bytes()
     w.varint(i32.wrap(bytes.len()))
     w.raw(bytes)
-    w.varint(1)
-    w.u8(u8.wrap(AT.x * 16 + AT.z))
-    w.i16(i16.wrap(AT.y))
-    w.varint(kind_of(state))
-    words(mut w, front, back)
+    w.varint(many)
+    for i in AT.x..AT.x + many {
+        w.u8(u8.wrap(i % 16 * 16 + AT.z))
+        w.i16(i16.wrap(AT.y + i / 16))
+        w.varint(kind_of(state))
+        words(mut w, front, back)
+    }
     for _ in 0..6 { w.varint(0) }
     return w
 }
@@ -258,6 +265,25 @@ fn a_sign_shows_the_side_the_player_is_at() {
         t.diagnose()
         _ = down(mut t, client, State.Play, "map_chunk", chunk(STANDS, "Baker", "Closed"))
         assert(is_turned(client, walks(mut t, client, 3.0), "Closed"), "{client}: it came step by step")
+    }
+}
+
+@test
+fn a_street_of_signs_turns_a_few_at_a_time() {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    for client in protocols() {
+        if client > LAST { continue }
+        var t = joined(mut atlas, client)
+        _ = down(mut t, client, State.Play, "map_chunk", chunk(STANDS, "Baker", "Closed", many: 170))
+        assert(walks(mut t, client, 8.0).is_empty(), "{client}")
+        // `got` says it if one is lost.
+        var turned = 0usize
+        for i in 0..6 {
+            let now = walks(mut t, client, 3.0 + f64(i) / 100.0).filter(|p| p.says("Closed")).len()
+            assert(now == (if i < 5 { 32usize } else { 10usize }), "{client}: {now} the {i}th time")
+            turned += now
+        }
+        assert(turned == 170usize and walks(mut t, client, 3.0).is_empty(), "{client}: {turned}")
     }
 }
 
