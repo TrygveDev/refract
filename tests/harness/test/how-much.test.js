@@ -23,7 +23,7 @@ test('every protocol is counted, and the two that nothing is translated to have 
   }
   // Of the older ones only these have all of something, with what the pack brings.
   const all = what => [...numbers].filter(([id, n]) => id < 778 && n[what].count === n[what].of).map(([id]) => id)
-  assert.deepEqual({ blocks: all('blocks'), mobs: all('mobs'), sounds: all('sounds') }, { blocks: [777], mobs: [777], sounds: [771, 772, 773, 774, 775, 776, 777] })
+  assert.deepEqual({ blocks: all('blocks'), mobs: all('mobs'), sounds: all('sounds') }, { blocks: [773, 774, 775, 776, 777], mobs: [777], sounds: [771, 772, 773, 774, 775, 776, 777] })
 })
 
 test('1.8 is counted without the pack, and once more with it', () => {
