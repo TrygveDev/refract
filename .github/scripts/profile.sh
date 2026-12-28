@@ -28,7 +28,7 @@ if [ "${OS:-}" = Windows_NT ]; then
   mkdir "$work/llvm"
   "$SYSTEMROOT/System32/tar.exe" -xf "$work/llvm.zip" -C "$work/llvm" '*/bin/*' '*/lib/clang/*'
   profdata="$(find "$work/llvm" -name llvm-profdata.exe | head -1)"
-  library="$(find "$work/llvm" -name 'libclang_rt.profile-x86_64.a' | head -1)"
+  library="$(find "$work/llvm" -path '*/lib/windows/libclang_rt.profile-x86_64.a' | head -1)"
   named=libclang_rt.profile-x86_64.a
 else
   exe='' system=linux
