@@ -2,20 +2,19 @@
 
 # Every entity on every version
 
-For each of the 163 entity types of 26.4.1 the spawn, every value of its data and
-what it can wear go through the same steps a player's connection does, and what comes out is read as that client would.
-This is **schema-checked**. [TESTING.md](dev/TESTING.md#every-entity) says how to run it.
-Sizes are the hit boxes of each version, from its own jar up to 1.13.2 and from minecraft-data after that.
+Find your version to see which mobs, boats and other entities your game can show. We check all 163 entity types from 26.4.1.
+For each one we send the spawn, every data value and the equipment it can wear through the same steps as a player connection.
 
-What this can't show: how something looks on the screen, moves or sounds, and whether a value that arrives also means the
-same to the client. [The roadmap](dev/ROADMAP.md) has the faults known there, and
-[the real-client checks](dev/TESTING.md#real-client-checks) say what was seen in Mojang's own game.
+These results are **schema-checked**. We read the data the way your game does. That cannot tell us how an entity looks, moves or sounds,
+or whether your game interprets each value the same way. Sizes are hitboxes from each version's jar through 1.13.2 and from minecraft-data after that.
+
+See [how to run the check](dev/TESTING.md#every-entity), [known problems](dev/ROADMAP.md) and
+[what we saw in Mojang's own game](dev/TESTING.md#real-client-checks).
 
 ## How many
 
-**Itself** is the entity as the client's own game has it, also where an old game had it as a kind of another one: a donkey was a
-horse up to 1.10.2, and a birch boat a boat up to 1.21.1. A **stand-in** is another entity in its place. It is of the entity's size
-if neither its width nor its height is more than 35 % off, so that aiming and hitting feel the same.
+- **Itself** means your game has the entity. This includes older versions that treat it as a variant. A donkey was a kind of horse through 1.10.2, and a birch boat a kind of boat through 1.21.1.
+- A **stand-in** is an entity your game shows in its place. We count it as the same size if both width and height are within 35 % of the original. This matters when you aim or hit.
 
 | Client | Itself | Stand-in of its size | Stand-in of another size | Not shown |
 |---|---|---|---|---|
@@ -45,10 +44,13 @@ if neither its width nor its height is more than 35 % off, so that aiming and hi
 
 ## With the pack
 
-A player who has said yes to [the resource pack](../plugin/README.md#newer-textures) sees some mobs their game lacks as they really look, in place of the stand-in. That one is still there, though nobody sees it, so
-its size below goes on deciding what a click or a blow hits. [MOB_LOOKS](dev/MOB_LOOKS.md) says how it works. An ice ball
-needs none of that: it goes as a snowball, or as an egg from 1.20.5 to 1.21.3, and those have the look of the item they carry.
-Neither does a mannequin: it goes as a player with the same skin, gear and pose, and from 1.19.4 on its name and the line below it stand over it as they should.
+If you accept [the resource pack](../plugin/README.md#newer-textures), some newer mobs look like themselves.
+The stand-in is still there, hidden. Its size determines where your clicks and hits land. See [how Refract draws these mobs](dev/MOB_LOOKS.md).
+
+Two cases work differently.
+
+- An ice ball uses a snowball, or an egg on 1.20.5 to 1.21.3. Both look like the item they carry.
+- A mannequin uses a player with the same skin, gear and pose. From 1.19.4 you also see its name and the line below it in the right place.
 
 | Entity | Shown as itself on |
 |---|---|
@@ -124,51 +126,51 @@ Neither does a mannequin: it goes as a player with the same skin, gear and pose,
 | Zoglin | 1.9 to 1.15.2 |
 | Zombie Nautilus | 1.9 to 1.21.10 |
 
-Of the happy ghast only the young look so, on 1.9 to 1.19.3.
-Of the sheep only the young look so, on 1.9 to 1.21.11.
-Of the mooshroom only the young look so, on 1.9 to 1.21.11.
-Of the rabbit only the young look so, on 1.9 to 1.21.11.
-Of the ocelot only the young look so, on 1.9 to 1.21.11.
-Of the cat only the young look so, on 1.9 to 1.21.11.
-Of the horse only the young look so, on 1.9 to 1.21.11.
-Of the donkey only the young look so, on 1.9 to 1.21.11.
-Of the mule only the young look so, on 1.9 to 1.21.11.
-Of the skeleton horse only the young look so, on 1.9 to 1.21.11.
-Of the zombie horse only the young look so, on 1.9 to 1.21.11.
-Of the villager only the young look so, on 1.9 to 1.21.11.
-Of the zombie villager only the young look so, on 1.9 to 1.21.11.
-Of the zombie only the young look so, on 1.9 to 1.21.11.
-Of the zombified piglin only the young look so, on 1.9 to 1.21.11.
-Of the cow only the young look so, on 1.9 to 1.21.11.
-Of the pig only the young look so, on 1.9 to 1.21.11.
-Of the chicken only the young look so, on 1.9 to 1.21.11.
-Of the wolf only the young look so, on 1.9 to 1.21.11.
-Of the polar bear only the young look so, on 1.10 to 1.21.11.
-Of the husk only the young look so, on 1.10 to 1.21.11.
-Of the llama only the young look so, on 1.11 to 1.21.11.
-Of the drowned only the young look so, on 1.13 to 1.21.11.
-Of the dolphin only the young look so, on 1.13 to 1.21.11.
-Of the turtle only the young look so, on 1.13 to 1.21.11.
-Of the fox only the young look so, on 1.14 to 1.21.11.
-Of the panda only the young look so, on 1.14 to 1.21.11.
-Of the trader llama only the young look so, on 1.14 to 1.21.11.
-Of the bee only the young look so, on 1.15 to 1.21.11.
-Of the piglin only the young look so, on 1.16 to 1.21.11.
-Of the strider only the young look so, on 1.16 to 1.21.11.
-Of the hoglin only the young look so, on 1.16 to 1.21.11.
-Of the zoglin only the young look so, on 1.16 to 1.21.11.
-Of the axolotl only the young look so, on 1.17 to 1.21.11.
-Of the goat only the young look so, on 1.17 to 1.21.11.
-Of the camel only the young look so, on 1.19.3 to 1.21.11.
-Of the armadillo only the young look so, on 1.20.5 to 1.21.11.
+On 1.9 to 1.19.3, only the young happy ghast looks like itself.
+On 1.9 to 1.21.11, only the young sheep looks like itself.
+On 1.9 to 1.21.11, only the young mooshroom looks like itself.
+On 1.9 to 1.21.11, only the young rabbit looks like itself.
+On 1.9 to 1.21.11, only the young ocelot looks like itself.
+On 1.9 to 1.21.11, only the young cat looks like itself.
+On 1.9 to 1.21.11, only the young horse looks like itself.
+On 1.9 to 1.21.11, only the young donkey looks like itself.
+On 1.9 to 1.21.11, only the young mule looks like itself.
+On 1.9 to 1.21.11, only the young skeleton horse looks like itself.
+On 1.9 to 1.21.11, only the young zombie horse looks like itself.
+On 1.9 to 1.21.11, only the young villager looks like itself.
+On 1.9 to 1.21.11, only the young zombie villager looks like itself.
+On 1.9 to 1.21.11, only the young zombie looks like itself.
+On 1.9 to 1.21.11, only the young zombified piglin looks like itself.
+On 1.9 to 1.21.11, only the young cow looks like itself.
+On 1.9 to 1.21.11, only the young pig looks like itself.
+On 1.9 to 1.21.11, only the young chicken looks like itself.
+On 1.9 to 1.21.11, only the young wolf looks like itself.
+On 1.10 to 1.21.11, only the young polar bear looks like itself.
+On 1.10 to 1.21.11, only the young husk looks like itself.
+On 1.11 to 1.21.11, only the young llama looks like itself.
+On 1.13 to 1.21.11, only the young drowned looks like itself.
+On 1.13 to 1.21.11, only the young dolphin looks like itself.
+On 1.13 to 1.21.11, only the young turtle looks like itself.
+On 1.14 to 1.21.11, only the young fox looks like itself.
+On 1.14 to 1.21.11, only the young panda looks like itself.
+On 1.14 to 1.21.11, only the young trader llama looks like itself.
+On 1.15 to 1.21.11, only the young bee looks like itself.
+On 1.16 to 1.21.11, only the young piglin looks like itself.
+On 1.16 to 1.21.11, only the young strider looks like itself.
+On 1.16 to 1.21.11, only the young hoglin looks like itself.
+On 1.16 to 1.21.11, only the young zoglin looks like itself.
+On 1.17 to 1.21.11, only the young axolotl looks like itself.
+On 1.17 to 1.21.11, only the young goat looks like itself.
+On 1.19.3 to 1.21.11, only the young camel looks like itself.
+On 1.20.5 to 1.21.11, only the young armadillo looks like itself.
 
 
 ## What each one is shown as
 
 71 are themselves on every client: Armor Stand, Arrow, Bat, Blaze, Cat, Cave Spider, Chicken, Cow, Creeper, Donkey, Elder Guardian, End Crystal, Ender Dragon, Enderman, Endermite, Experience Orb, Eye of Ender, Falling Block, Fireball, Firework Rocket, Fishing Bobber, Ghast, Giant, Guardian, Horse, Iron Golem, Item, Item Frame, Leash Knot, Lightning Bolt, Magma Cube, Minecart, Minecart with Chest, Minecart with Command Block, Minecart with Furnace, Minecart with Hopper, Minecart with Monster Spawner, Minecart with TNT, Mooshroom, Mule, Oak Boat, Ocelot, Painting, Pig, Player, Primed TNT, Rabbit, Sheep, Silverfish, Skeleton, Skeleton Horse, Slime, Small Fireball, Snow Golem, Snowball, Spider, Splash Potion, Squid, Thrown Bottle o' Enchanting, Thrown Egg, Thrown Ender Pearl, Villager, Witch, Wither, Wither Skeleton, Wither Skull, Wolf, Zombie, Zombie Horse, Zombie Villager, Zombified Piglin.
 
-The rest have a stand-in on the clients older than the version in the third column. A stand-in of another size has its own in
-bold. **Name** says whether the player reads the real name when they aim at it, as a name tag. Only mobs and boats get one.
+If your version is older than **Itself from**, you see the stand-in under **Before that**. A size in bold differs from the original.
+**Name** tells you whether the real name appears when you aim at it. Only mobs and boats get name tags.
 
 | Entity | Size | Itself from | Before that | Name |
 |---|---|---|---|---|
@@ -267,7 +269,7 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 
 ## What an entity's own game can't show
 
-These are themselves, but their game is older than the look or the behaviour, so there is no place to send it.
+Your game has these entities but cannot show some newer features or behavior.
 
 | Entity | Lost |
 |---|---|
@@ -399,8 +401,8 @@ These are themselves, but their game is older than the look or the behaviour, so
 
 ## Riding
 
-Since 1.9 a player's own game moves what they steer and tells the server where it is. Where that game can't, the server moves
-the mount by the same rules, from the keys held and the way the player looks.
+From 1.9 on, your game moves the mount you steer and reports its position to the server.
+When your game cannot do that, the server uses the same rules, the keys you press and the direction you face.
 
 | Mount | The player's game moves it | The server moves it |
 |---|---|---|
@@ -413,24 +415,20 @@ the mount by the same rules, from the keys held and the way the player looks.
 | Happy Ghast | 1.21.6 to 26.4 | 1.8 to 1.21.5 |
 | Nautilus | 1.21.11 to 26.4 | 1.8 to 1.21.10 |
 
-What the server moves goes as far, as fast and as high as in the newest game, but it answers a key one round trip later. A
-minecart is moved by the server for everyone. Measured on 1.8.9 from the key to the first move the player sees: 0.06 to 0.16
-seconds without delay, and mostly 0.15 to 0.27 with a round trip of 100 ms. A horse always answered that late on a 1.8 server.
-A boat didn't, because 1.8 moved its own.
+When the server moves your mount, speed, distance and jump height match the newest game. You see your key presses take effect one round trip later.
+The server moves minecarts for everyone.
 
-On 1.8:
+On 1.8.9 we measured the time from a key press to the first movement on screen. It took 0.06 to 0.16 seconds without added delay.
+With a round trip of 100 ms it mostly took 0.15 to 0.27 seconds. Horses had the same delay on 1.8 servers. Boats responded sooner because 1.8 moved them itself.
 
-- A boat turns with the left and right keys, as in the newest game, and not with the player's look as it did in 1.8.
-- A camel walks and dashes, but doesn't run: 1.8 doesn't tell the server of the sprint key in a saddle.
-
-From 1.9 to 1.19.2 a camel is a horse to the player's own game, so the jump key makes it hop as a horse does, and not dash.
-
-Who rides a nautilus opens its window with the inventory key. From 1.9 on they see its hearts and the bar for its dash too. On 1.8 it doesn't dash.
+- On 1.8, turn a boat with the left and right keys, as in the newest game. Looking around no longer steers it.
+- On 1.8, camels walk and dash. They cannot run because 1.8 does not send the sprint key while you ride.
+- On 1.9 to 1.19.2, your game treats a camel as a horse. Pressing jump makes it hop instead of dashing.
+- Press the inventory key while riding a nautilus to open its window. From 1.9 you also see its hearts and dash bar. On 1.8 it cannot dash.
 
 ## Poses
 
-A pose the client doesn't have is sent as standing. Clients before 1.14 have no poses, but flags for sneaking, swimming (1.13 on)
-and gliding.
+If your game lacks a pose, Refract sends the standing pose. Before 1.14, games use flags for sneaking, gliding and, from 1.13, swimming.
 
 | Pose | From |
 |---|---|
@@ -455,14 +453,9 @@ and gliding.
 
 ## Fighting
 
-The server decides every fight by the newest game's rules, for players on every version alike. Refract only translates. So the
-same blow does the same damage from 1.8 as from 26.4, and these differ from what an old game taught its players:
+The server uses the newest combat rules for everyone. Refract translates what you send and see. The same hit deals the same damage on 1.8 and 26.4.
 
-- **A weapon charges between blows on 1.8 too**, and a quick second blow does little. 1.8 has no meter for it. A sword takes
-  about 0.6 seconds, an axe a second or more.
-- **Guarding with a sword doesn't help.** A shield does: 1.8 shows one as a sword, and holding the right button raises it. With
-  a shield in the off hand, the right button raises that one, whatever sword is in the main hand.
-- **A spear only hits from 2 to 3 blocks away** up to 1.21.10. It hits from 2 to 4.5, but the older game picks what
-  is within 3. Its charge is on [the page of items](ITEMS.md).
-- Critical hits, sweeps, the mace's fall, knockback, arrows, crossbows, tridents, wind charges, potions and the fishing rod do what they do in
-  the newest game, and other players see them.
+- **Wait between hits, even on 1.8.** A quick second hit does little damage. A sword takes about 0.6 seconds to recharge and an axe takes a second or more. There is no meter on 1.8.
+- **Use a shield to block.** A sword alone offers no protection. On 1.8 a shield looks like a sword. Hold the right mouse button to raise it. That also raises a shield in your off hand when you hold a sword in your main hand.
+- **On 1.21.10 and older, aim a spear from 2 to 3 blocks away.** Spears reach from 2 to 4.5 blocks, but those games only target within 3 blocks. See [how spears charge](ITEMS.md).
+- Critical hits, sweeps, falling hits with a mace, knockback, arrows, crossbows, tridents, wind charges, potions and fishing rods work as in the newest game. Other players see them too.
