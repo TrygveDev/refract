@@ -7,6 +7,7 @@ newer sees the real mob instead: its shape, its picture, the way it turns and wa
 - [What a mob looks like](#what-a-mob-looks-like): made on the server, the same for everything that shows it
 - [How it is shown](#how-it-is-shown): with item displays, from 1.19.4
 - [On armor stands](#on-armor-stands): from 1.9 to 1.19.3
+- [Boats](#boats): on the head of whoever sits in them, from 1.9
 - [Adding a mob](#adding-a-mob)
 - [What differs from the real mob](#what-differs-from-the-real-mob)
 - [What it costs](#what-it-costs)
@@ -25,6 +26,7 @@ What a mob looks like and how that is shown are kept apart. The first half knows
 | Showing | `engine/likeness.calx` | Follows the mobs a client is told of, hides the stand-ins and shows displays |
 | | `engine/likeness_gear.calx` | What a mob wears that is drawn over it: which of it the pack has |
 | | `engine/puppets.calx` | Shows the parts on the heads of armor stands, for the games without displays |
+| | `engine/boats.calx` | Shows the boats of newer woods, and the chest in a boat where the game knows none |
 | | `plugin/wakes.calx` | Has the engine go on when no packet comes |
 | | `plugin/sheets.calx` | Reads the sheets from the server's disk when the first player needs them |
 | | `engine/alike.calx` | Has only the first of many packets that are alike go through all steps |
@@ -263,6 +265,28 @@ stands until another is three blocks nearer (`STAYS`), so that nothing changes b
 
 **When the pack goes**, because another plugin sends one of its own, each mob is its stand-in again, and itself once the player has both packs in one.
 
+## Boats
+
+A boat is no mob. Its player's own game moves it before the server knows, a game draws it although it is told to be invisible, and it has to be a boat of that game's, or nobody could row it. So [`boats.calx`](../../engine/boats.calx) has a way of its own, the same in every game from 1.9 on.
+
+**The stand-in is hidden by how it rocks.** A boat that was hit leans over as far as its damage says, for as many ticks as it is told. It is told a damage without an end, for ever, and a boat that leans over endlessly far is drawn nowhere, with its oars and with what keeps
+the water out of it. Its box stays, so it is rowed, hit, clicked and stood on as ever, and its shadow stays too. The number is infinity and not NaN: up to 1.14.4 the graphics card turns the boat, and one from NVIDIA draws it all the same with that.
+
+**Armor stands wear the boat** (`bones.afloat`): one the hull, one for each oar, and one the chest. The shape and the pictures come out of Minecraft's own client as a mob's do, and how the oars go round is `AbstractBoat.animatePaddle` in eight poses (`PADDLES` in `mobs.js`).
+
+| | Where the stands are | Which way they stand |
+|---|---|---|
+| A player sits in it | On that player's head. The client has them there itself, in each picture it draws, so they are where the boat is, also in the boat its own player rows ahead of the server | A stand on somebody's head stands as they sit, and who sits in a boat sits its way. That holds as long as the stand's own head is turned less than 50 degrees from it, so that one is told each 15 |
+| Nobody, or only mobs | 0.6 above the boat. They are told where the client has it in three ticks: a game takes ten for a boat's move up to 1.21.4, and three later | They all stand to the south, and their heads are turned. A game shows that at once |
+
+- How far below the head the boat is lies in the model, and so does how far ahead: one who is alone sits in the middle, two sit before and behind it, and who has a chest behind them a little before it (`SEATS`). A head is lower up to 1.20.1 (`liftOf`). So a hull is there five times in a pack, and an oar 33 times, but as
+  one shape and as many lines that only say where that is.
+- **The water** is drawn over by a plane as high as the rim, in a picture that can hardly be seen. A game draws water last, and not where something is before it.
+- When somebody gets in, the new stands wear nothing for two ticks, until they stand the boat's way, and the old ones stay until then.
+- What the server itself has on a player's head, such as a name a plugin shows there, stays with it (`Fleet.players`).
+- **Up to 1.18.2 no boat has a chest.** With the pack such a boat comes to the client as one without, so that the small chest isn't put into it that is there [without the pack](../steps/notes/s758_759.md), and a stand shows the real one. Of a wood the game knows, the boat itself is the game's own.
+- The nearest are shown, as many as mobs (`newer_mobs`) and counted for themselves.
+
 ## Adding a mob
 
 1. Find its model class in Mojang's jar (`net/minecraft/client/model/`), the method that has its boxes, and the names of its parts. The renderer's class says which pictures it has and how large its shadow is.
@@ -286,9 +310,9 @@ A mob Mojang changes in a later version comes out right by itself, as long as it
 - **A wolf holds its tail as high as one in full health**, doesn't tilt its head for a bone and doesn't shake itself. Its armor has no color and no cracks, and none on the legs, which would be four more parts for a few dots.
   A pale one is the game's own wolf, so its armor isn't seen.
 - **What a nautilus or a happy ghast wears has no glint** if it is enchanted, and the ropes of a ghast that holds others on leashes aren't on its harness.
-- **A boat of pale oak or poplar is an oak one**, up to 1.21.1 and 26.2. Displays can't mend that. Nobody must see the stand-in while they are there, but a game draws a boat that is told to be invisible all the same, so there would be two boats in one
-  place. And it can't be another entity that does hide, because the player couldn't row that. Another picture for the oak boat in the pack would change every oak boat, and every other wood is a boat of its own already. A hull a little larger
-  than the oak one could ride in the boat and cover it. But the game moves the oars by itself, so those would stay oak, the oak hull would show whenever the boat rocks, and who sits in it alone would sit too far ahead, as with someone behind them. *Read in code.*
+- **A boat of a newer wood doesn't rock** when it is hit or over bubbles, because that is what hides the stand-in.
+- **Who sits on a bamboo raft sits a third of a block too low** up to 1.19.2, with their legs in it: these games have only boats, which are as deep as that.
+- **A boat before a chest** up to 1.18.2 has who sits in it in its middle, 0.15 blocks behind where they would be.
 - **Who is a spectator sees the stand-in** as a ghost inside the real mob, as invisible mobs look to spectators.
 - **A name stays when the player hides the screen's displays** with F1. A server isn't told of that key.
 - **On armor stands** (1.9 to 1.19.3) a mob has no shadow on the ground, and a cube gets no higher or wider. A pillager and a piglin hold their crossbow up while they load it, and an allay's arms hang down while it holds something.
