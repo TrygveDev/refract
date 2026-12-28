@@ -147,6 +147,10 @@ node tests/harness/bin/bots.js --run 51184347770                          # what
 plays a round, [survival](#survival-gameplay) unless you name another program, and says in a few lines what came of it: each fault once, with the versions that have it, and one line in the end. Options it doesn't know are the program's.
 
 - **Several servers at a time.** Every stage starts clean, so the stages of a version are shared out over servers of about two minutes each (`lib/survival/parts.js`), and a round takes as long as its machines need, not as long as its stages do one after another.
+- **Eight servers on a machine** of GitHub's. A bot mostly waits, so four of them left it nine tenths idle. *Measured* on 28 December 2026, each stage against the same one in ordinary rounds of four: with eight servers half of the stages take no longer
+  and nine of ten at most 1 % longer, or 6 % with the pack, where two rounds of four differ by 2 % (runs 52267720881 and 52274425534, 13 and 16 % busy). With twelve and sixteen the stages are as quick, but a server took over half a second to answer in up to 10 of 206 stages, nearly always
+  the first one, while all of them started (runs 52271265798, 52274425534 and 52274768394). With four that is one in 700, and with eight it was one in 387. So five versions with all stages are 7 machines and not 12, and all 32 take half the time. `refract-e2e.js` stays at four. What measures time, such as `evening.js` and
+  `slowest.js --ms`, has a machine to itself, and a time that a stage of survival tells, such as the longest call of `hoard`, is from a machine that others use too.
 - **Here** a round is played when all servers together need twenty minutes at most, which is four or five in all. It builds the plugin from the worktree, once for the same sources, on the Calcite `plugin/get-sdk.sh` names, which it builds once as well, or on
   `REFRACT_CALCITE`. Where the machine has a queue, each server takes its own turn. `--here` plays any round here.
   This plugin is linked without ThinLTO, so it is there sooner after an edit and a tenth slower in the game than the one that is released. GitHub's machines play the one that is released. When you build one by hand to try something, do the same: `CALX_LTO=0 bash plugin/build.sh`.
@@ -1254,9 +1258,18 @@ From 0.2.0 to `main` of 22 December, where #348 had changed every pack, 30 were 
 it. The server waits for that before it lets them in, and a game leaves that hears nothing for 30 seconds, so the longest
 silence each bot met is measured.
 
-`--standstill 1.8.9,1.9.4,1.11,1.12.2` is about [games that read nothing while they load a pack](LEGACY_TEXTURES.md#2-other-packs-refusals-and-failures). Two bots of each version say that they have Refract's pack, 3 seconds before the server's next question, and from
-then on they neither read nor send. One wakes up after 25 seconds, answers what it was asked, and must still be there 35 seconds later. The other never does, and the server must let it go within 33 seconds. Without `standstill.calx` all eight
-were gone after 18 seconds, and with it four stay and four are let go after 30 (28 December, Calcite 1.0.2, on Windows). The nightly plays it on 1.9.4 and 1.12.2.
+`--standstill 1.8.9,1.9.4,1.11,1.12.2` is about [games that read nothing while they load a pack](LEGACY_TEXTURES.md#2-other-packs-refusals-and-failures). Four bots of each version neither read nor send from 3 seconds before the server's next question on. Three wake up, two after 25 seconds
+and one after 10, answer what they were asked, and must still be there 35 seconds later. The fourth never does, and the server must let it go within 33 seconds. One of the three stands still from its yes on, as a game that has the pack already, and the others
+once they have said that it is fetched. Without `standstill.calx` those who stood still for 25 seconds from there on, and those never heard of again, were gone after 18 seconds, and with it only the latter are let go, after 30 (28 December, Calcite 1.0.2, on Windows). The nightly plays it on 1.9.4 and 1.12.2.
+
+With `--velocity` they come through a [Velocity](#behind-velocity) that forwards nothing, and the answer also says what the proxy and the server wrote about who was let go, and when. That is no setup anybody is told to have: one that signs what it forwards refuses these versions.
+*Verified end to end* with 1.9.4 and 1.12.2 on 28 December 2026, Velocity 4.4.1, on Windows. The other two rows are from a `velocity.toml` changed by hand:
+
+| `read-timeout` in `velocity.toml` | 10 seconds | 25 seconds | Never heard of again |
+|---|---|---|---|
+| 30000, as it comes | stay | stay | let go by Velocity after 30 seconds ("read timed out") |
+| 20000 | stay | let go by Velocity after 20 | let go by Velocity after 20 |
+| 60000 | stay | stay | let go by Calcite after 30 ("Timed out") |
 
 ```sh
 bash tests/harness/plugins/build.sh pack
@@ -1664,7 +1677,8 @@ with 100 pages, each in that version's own format (`lib/large-client.js`). First
 build the player's translator, on a server with compression and on one without. A player whose game takes the pack with the newer textures gets
 the whole join after their answer, and every recipe of the newest game in the book, which each item with a look makes dearer. A player up to 1.16.5 goes down a shaft, past the height at which the [window onto the world](WHOLE_HEIGHT.md)
 moves and the land around them is sent once more. Last, a player with the pack from 1.19.4 on sprints
-through a town in which one block in eight is a newer one with displays over it (`lib/town.js`). A tick of that has a limit too, 20,000 turns. It prints the slowest packet of each version and fails when one is over its limit.
+through a town in which one block in eight is a newer one with displays over it (`lib/town.js`). A tick of that has a limit too, 20,000 turns. From 1.13 on they also
+walk away from a street of 256 written signs that hang, and back. It prints the slowest packet of each version and fails when one is over its limit.
 
 ```sh
 calx build --release --fuel tools/xlate/xlate.calx -o build/xlate

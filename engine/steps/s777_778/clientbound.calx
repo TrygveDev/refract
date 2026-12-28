@@ -13,6 +13,7 @@ import steps.s777_778.cages.{TRIAL_SPAWNER, caged, has_cage, is_trial}
 import steps.s777_778.chunk.{biome_sections, open, sections}
 import steps.s777_778.coats.{lay, lift, plays, pull, push}
 import steps.s777_778.hand.{in_own, item_of}
+import steps.s777_778.hanging.{HANGING, hangs}
 import steps.s777_778.items.{SetOf}
 import steps.s777_778.looks.{send_alike}
 import steps.s777_778.maps.{FALLING_BLOCK, MENU_JUKEBOX, Maps, PLAYER_778, SILENT_777, is_fire, poi}
@@ -411,6 +412,7 @@ impl Handler<Store> for BlockChange {
         let state = try ctx.r.varint()
         let glowed = ctx.store.obstacles.set(at, state)
         ctx.store.coats.set(at, state)
+        if ctx.store.boards.set(at, state) { ctx.store.coats.bares(at, false) }
         ctx.store.shelves.set(at, state)
         var glow = Glow {}
         glow.add(at, glowed)
@@ -502,6 +504,12 @@ impl Handler<Store> for ActionsDone {
         for place in ctx.store.look.done(sequence) {
             ctx.ask_around(place)
         }
+        if let (at, front) = ctx.store.boards.through(sequence) {
+            var w = Writer.new()
+            w.position(at, ctx.to)
+            w.bool(front)
+            ctx.to_client("open_sign_entity", w)
+        }
     }
 }
 
@@ -535,6 +543,7 @@ impl Handler<Store> for MultiBlockChange {
             let kept = ctx.store.obstacles.kept(state)
             if kept >= 0 or not obstacles.is_empty() { glow.add(at, set_in(mut obstacles, y, within, kept)) }
             ctx.store.coats.set(at, state)
+            if ctx.store.boards.set(at, state) { ctx.store.coats.bares(at, false) }
             ctx.store.shelves.set(at, state)
             ctx.store.lights.set(mut glow, at, state)
             if many { ctx.store.lights.shines(mut lamps, at, state) }
@@ -599,7 +608,7 @@ impl Handler<Store> for Chunk {
         if again.is_empty() { _ = load_again(mut ctx.store, x, z, coated) }
         let entities = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(entities))
-        let (shelves, springs) = try copy_entities(ctx.store, entities, x, z, packet, mut ctx.r, mut ctx.w, mut ctx.words)
+        let (shelves, springs) = try copy_entities(mut ctx.store, entities, x, z, packet, mut ctx.r, mut ctx.w, mut ctx.words)
         try stock(mut ctx.store, x, z, shelves, packet, mut ctx.r)
         ctx.store.springs.comes(x, z, springs)
         ctx.r.copy_rest_to(mut ctx.w)
@@ -635,10 +644,11 @@ fn load_again(store: mut Store, x: i32, z: i32, coated: own List<Coated>) -> Lis
 }
 
 // The `n` block entities of the chunk at `x` and `z`: packed x and z, y, type and data. Gives its shelves with what is on them, if the client needs them
-// shown, and where its potent sulfur is, if it needs that. The packet begins at `packet`.
-fn copy_entities(store: Store, n: usize, x: i32, z: i32, packet: usize, r: mut Reader, w: mut Writer, words: mut Words) -> (List<(Position, Tag)>, List<Position>) ! Error {
+// shown, and where its potent sulfur is, if it needs that. What its signs that hang say is remembered. The packet begins at `packet`.
+fn copy_entities(store: mut Store, n: usize, x: i32, z: i32, packet: usize, r: mut Reader, w: mut Writer, words: mut Words) -> (List<(Position, Tag)>, List<Position>) ! Error {
     var shelves = List<(Position, Tag)>()
     var springs = List<Position>()
+    store.boards.unload(x, z)
     for _ in 0usize..n {
         let within = i32(try r.u8())
         let y = try r.i16()
@@ -650,8 +660,13 @@ fn copy_entities(store: Store, n: usize, x: i32, z: i32, packet: usize, r: mut R
             try cage_down(kind, state, mut r, mut w, mut words)
             continue
         }
-        w.varint(kind)
         let at = Position { x: x * 16 + (within >> 4), y: i32(y), z: z * 16 + (within & 15) }
+        if kind == HANGING and store.boards.wanted {
+            try hears(mut store, at, mut r)
+            repeats(store, at, mut w, mut words)
+            continue
+        }
+        w.varint(kind)
         if kind == SHELF and store.shelves.wants() {
             let start = r.mark()
             if let data = try read(mut r, Form.Nameless) { shelves.push((at, data)) }
@@ -661,6 +676,19 @@ fn copy_entities(store: Store, n: usize, x: i32, z: i32, packet: usize, r: mut R
         try copy_newest(mut r, mut w, mut words)
     }
     return (shelves, springs)
+}
+
+// Remembers what the sign that hangs at `at` says.
+fn hears(store: mut Store, at: Position, r: mut Reader) ! Error {
+    let bare = store.boards.told(at, (try read(mut r, Form.Nameless)) ?? Tag.Compound(LinkedMap<String, Tag>()))
+    store.coats.bares(at, bare)
+}
+
+// Its type and that, as the client is to have it: it may be under its coat already.
+fn repeats(store: Store, at: Position, w: mut Writer, words: mut Words) {
+    let (kind, data) = store.boards.shown(at, store.coats.under(at, store.coats.worn(at)) != none) else return
+    w.varint(kind)
+    write(mut w, Form.Nameless, some(newest(data, mut words)))
 }
 
 // The kind and the data of a block with something in a cage, `state` as in `caged`.
@@ -726,11 +754,13 @@ impl Through<Store> for Chunk {
         var springs = List<Position>()
         if entities > 0 {
             var w = Writer.new()
-            let (stocked, sulfur) = try copy_entities(store, entities, column.x, column.z, packet, mut column.r, mut w, mut words)
+            let (stocked, sulfur) = try copy_entities(mut store, entities, column.x, column.z, packet, mut column.r, mut w, mut words)
             shelves = stocked
             springs = sulfur
             column.count = i32.wrap(entities)
             column.entities = Reader.new(w.into_bytes())
+        } else {
+            store.boards.unload(column.x, column.z)
         }
         column.light = column.r.mark()
         remember(mut store, column.x, column.z, fires, obstacles)
@@ -756,6 +786,13 @@ impl Handler<Store> for BlockEntityData {
             try cage_down(kind, state, mut ctx.r, mut ctx.w, mut ctx.words)
             return
         }
+        if kind == HANGING and ctx.store.boards.wanted {
+            try hears(mut ctx.store, at, mut ctx.r)
+            // They may be such that it can have its coat now, or can't any longer.
+            try lay(mut ctx)
+            repeats(ctx.store, at, mut ctx.w, mut ctx.words)
+            return
+        }
         ctx.w.varint(kind)
         if kind == SHELF and ctx.store.shelves.wants() {
             let start = ctx.r.mark()
@@ -764,6 +801,25 @@ impl Handler<Store> for BlockEntityData {
         }
         try copy_newest(mut ctx.r, mut ctx.w, mut ctx.words)
         try lay_out(mut ctx)
+    }
+}
+
+/// `open_sign_entity` (vanilla `open_sign_editor`), only watched: the game's editor draws the sign as it stands there, so one that hangs goes without its coat while the player writes on it
+/// (`hanging`). The coat of one that stands stays, and is there before the editor is.
+pub struct OpenSign {}
+
+impl Handler<Store> for OpenSign {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let at = try ctx.r.position(ctx.from)
+        let state = ctx.store.coats.state_at(at)
+        if ctx.store.boards.wanted and hangs(state) {
+            ctx.store.boards.opens(at)
+            ctx.store.coats.bares(at, true)
+            try lay(mut ctx)
+        } else if state >= 0 and ctx.store.boards.waits(at, try ctx.r.bool()) {
+            return
+        }
+        ctx.pass()
     }
 }
 
@@ -841,6 +897,7 @@ impl Handler<Store> for UnloadChunk {
         ctx.store.fires.unload(x, z)
         ctx.store.obstacles.unload(x, z)
         ctx.store.coats.unload(x, z)
+        ctx.store.boards.unload(x, z)
         ctx.store.relights.goes(x, z)
         ctx.store.shelves.unload(x, z)
         ctx.store.springs.gone(x, z)

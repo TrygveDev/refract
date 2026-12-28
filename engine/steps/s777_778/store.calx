@@ -2,6 +2,7 @@
 module steps.s777_778.store
 
 import steps.s777_778.hand.{Hand}
+import steps.s777_778.hanging.{Boards}
 import steps.s777_778.items.{Items, Tools}
 import steps.s777_778.jukebox.{Jukebox}
 import steps.s777_778.laid.{Laid}
@@ -61,6 +62,8 @@ pub struct Store {
     pub hand: Hand = Hand {}
     /// The newer blocks that look like themselves only with something laid over them.
     pub coats: Laid
+    /// What is written on signs that hang, for a game that has none.
+    pub boards: Boards = Boards {}
     /// What lies on the shelves, for a game that has none.
     pub shelves: Shelves
     /// Where there may be geysers, for a game that has none.
@@ -111,6 +114,7 @@ impl Store {
         self.hand.start()
         self.obstacles.clear()
         self.coats.leave()
+        self.boards.leave()
         self.shelves.leave()
         self.springs.leave()
         self.lights.leave()
