@@ -606,17 +606,24 @@ impl Likeness {
         var act = b.act
         var since = self.now + i64(ahead) - b.acts_from
         if act == 0 {
-            // Each golem has a time of its own, or all of them would do it at once.
-            let rests = RESTS + i64(b.first & 31)
+            let round = rests_of(b)
             act = RESTING
-            since -= rests
+            since -= round - RESTS_TENTH
             if since < 0 { return (0, 0) }
-            since = since % (rests + RESTS_TENTH)
+            since = since % round
         }
         if act <= 0 or act > i32.wrap(self.sheets[shape].acts.len()) { return (0, 0) }
         let round = f64.nearest(since) / self.sheets[shape].acts[usize.wrap(act - 1)].round
         if act == RESTING and round >= 1.0 { return (0, 0) }
         return (act, u8.wrap(i32.saturate((round - round.floor()) * 256.0)))
+    }
+
+    /// When mob `id` is heard turning its head, if it is shown doing so (`act_of`): every so many ticks, counted from which one. That is at the tenth tick of the movement.
+    pub fn turns_its_head(self, id: i32) -> (i64, i64)? {
+        let b = self.mobs.find(id) else return none
+        let look = b.look else return none
+        if b.first == 0 or b.act != 0 or self.sheets.is_empty() or self.sheets[self.looks[look].layers[0].shape].acts.len() < usize.wrap(RESTING) { return none }
+        return some((b.acts_from, rests_of(b)))
     }
 
     // Whether a mob that is shown moves by the clock, so that it never is at rest.
@@ -2032,6 +2039,9 @@ fn fallen(m: Likeness, b: Body, more: f64) -> [f64; 4] {
     if not b.dead { return around(2, 0.0) }
     return around(2, -((f64.nearest(m.now - b.died) + more) / 20.0 * 1.6).max(0.0).min(1.0).sqrt() * PI / 2.0)
 }
+
+// How long a golem at nothing takes from one tenth tick of what it does by itself to the next. Each has a time of its own, or all of them would do it at once.
+fn rests_of(b: Body) -> i64 { return RESTS + i64(b.first & 31) + RESTS_TENTH }
 
 /// The client's click on an entity, whose number is in front of `body` in every version, in tick `now`. Armor stands without a size aren't clicked, but one with a size may
 /// look out of the mob's own box. A game says such a click is done with, so the player doesn't draw a bow, eat, or raise a shield there. One who holds the button clicks

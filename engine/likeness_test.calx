@@ -762,6 +762,15 @@ fn a_golem_that_is_at_nothing_moves_by_itself_now_and_then() {
         let next = late.filter(|t| t > ends)
         assert(late[0] >= 195 and late[0] <= 235, "{client} {late}")
         assert(next[0] - late[0] >= 205 and next[0] - late[0] <= 245, "{client} {late}")
+        // It is heard in the tenth tick of each, and the client is told of a movement up to three ticks ahead.
+        let (from, every) = c.m.turns_its_head(GOLEM) else panic("{client}: it isn't heard")
+        for (began, turn) in [(late[0], 1), (next[0], 2)] {
+            let ahead = i32.wrap(from + every * i64(turn) - c.now) + 699 - began
+            assert(ahead >= 8 and ahead <= 13, "{client} {ahead}")
+        }
+        // At a chest its head does something else.
+        _ = c.gets("entity_metadata", does(1))
+        assert(c.m.turns_its_head(GOLEM) == none, "{client}")
     }
 }
 

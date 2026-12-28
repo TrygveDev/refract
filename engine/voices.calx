@@ -18,6 +18,7 @@
 module voices
 
 import dig_speed.{Sent}
+import likeness.{Likeness}
 import mappings.mobs.{MOBS, NEWEST}
 import steps.s777_778.items.{Items}
 import steps.s777_778.maps.{Maps}
@@ -252,13 +253,17 @@ impl Voices {
         }
     }
 
-    /// What the client hears by the clock, which is at `now`.
-    pub fn sounds(self, h: mut Heard, near: Followed, now: i64, chance: mut Chance, newer: Newer? = none) -> List<Sent> {
+    /// What the client hears by the clock, which is at `now`. `shown` are the mobs it sees as they are: a golem's head is heard when it turns.
+    pub fn sounds(self, h: mut Heard, near: Followed, shown: Likeness, now: i64, chance: mut Chance, newer: Newer? = none) -> List<Sent> {
         var out = List<Sent>()
         if now == h.looked { return out }
+        let before = h.looked
         h.looked = now
         for i in 0usize..h.voices.len() {
             let mob = h.voices[i].mob
+            if SPEAKS[h.voices[i].kind].0 == GOLEM {
+                if let (from, every) = shown.turns_its_head(mob) { h.voices[i].next = turn_after(from, every, before) }
+            }
             for sound in due(mut h.voices[i], near, now, mut chance) { out.extend(self.played(near, mob, sound, mut chance, newer)) }
         }
         return out
@@ -279,6 +284,9 @@ impl Voices {
 fn between(least: i64, most: i64, chance: mut Chance) -> i64 {
     return least + i64(chance.next()) % (most - least + 1)
 }
+
+// The first tick behind `before` at which something is heard that comes every so many ticks from `from` on.
+fn turn_after(from: i64, every: i64, before: i64) -> i64 { return from + ((before - from).max(0) / every + 1) * every }
 
 // The sounds of a voice whose time has come, which also gets the time of its next ones.
 fn due(v: mut Voice, near: Followed, now: i64, chance: mut Chance) -> List<Sound> {
@@ -358,4 +366,18 @@ fn each_is_heard_by_its_own_clock() {
     let all = heard(BREEZE, 0, 0, 4000)
     let (whirls, mutters) = (all.filter(|s| s.1 == WHIRL).len(), all.filter(|s| s.1 == IDLE_AIR).len())
     assert(whirls > 70usize and whirls < 130usize and mutters >= 24usize and mutters <= 50usize, "{whirls} and {mutters} of {all.len()}")
+}
+
+@test
+fn a_golem_that_is_seen_turning_is_heard_then() {
+    var v = Voice { mob: 1, kind: SPEAKS.to_list().position(|s| s.0 == GOLEM)! }
+    var chance = Chance {}
+    var at = List<i64>()
+    // The clock may leave out a tick, and one sound is enough for it.
+    for now in 0i64..1000 {
+        if now == 350 or now == 351 { continue }
+        v.next = turn_after(140, 210, if now == 352 { 349 } else { now - 1 })
+        if not due(mut v, Followed.new(), now, mut chance).is_empty() { at.push(now) }
+    }
+    assert(at == [352, 560, 770, 980], "{at}")
 }
