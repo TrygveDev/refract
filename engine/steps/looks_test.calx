@@ -3421,6 +3421,73 @@ fn who_takes_the_pack_in_the_world_is_told_of_the_recipes_once_more() ! Error {
     }
 }
 
+// The server's recipes for a stonecutter: each takes one of `inputs` and makes sticks, as many as its place says. Those of `without` aren't there.
+// What the client is told of them at last.
+fn told_of_cuts(rig: mut Rig, inputs: List<i32>, without: i32) -> String {
+    var w = Writer.new()
+    w.varint(0)
+    w.count(inputs.filter(|item| item != without).len())
+    for (i, item) in inputs.enumerate() {
+        if item == without { continue }
+        for v in [2, item, 5, i32.wrap(i) + 1, STICK_ITEM, 0, 0] { w.varint(v) }
+    }
+    _ = rig.server("declare_recipes", w)
+    return cuts_now(mut rig).1
+}
+
+// The packets of recipes and slots that come from now on, and the last recipes.
+fn cuts_now(rig: mut Rig) -> (List<String>, String) {
+    var heard = List<String>()
+    var recipes = String()
+    for _ in 0..20 {
+        assert(rig.out.problems.is_empty(), "{rig.client}: {rig.out.problems}")
+        for (i, name) in rig.names().enumerate() {
+            if name == "declare_recipes" { recipes = to_hex(rig.out.body(rig.out.to_client[i])) }
+            if name == "declare_recipes" or name == "set_slot" { heard.push(name.copy()) }
+        }
+        _ = rig.server("chunk_batch_start", Writer.new())
+    }
+    return (heard, recipes)
+}
+
+@test
+fn a_newer_block_in_a_stonecutter_has_its_own_cuts() {
+    // Tuff is andesite to a game before 1.17, polished calcite is polished diorite to all, and stone is stone.
+    let (stone, andesite, tuff, diorite, calcite) = (1, 6, 24, 5, 16)
+    for client in protocols() {
+        if client < 477 or client > 777 { continue }
+        for (older, newer) in [(andesite, tuff), (diorite, calcite)] {
+            if newer == tuff and client > 754 { continue }
+            let all: List<i32> = [older, newer, older, stone, newer, older, newer, stone]
+            var rig = Rig.new(client, ON, url: "")
+            rig.login()
+            let usual = told_of_cuts(mut rig, all, -1)
+            var w = Writer.new()
+            for v in [3, 25] { w.varint(v) }
+            w.raw([8, 0, 1, 0x61])
+            _ = rig.server("open_window", w)
+            for item in [stone, newer, older] {
+                var stack = Writer.new()
+                for v in [3, 9] { stack.varint(v) }
+                stack.i16(0)
+                for v in [4, item, 0, 0] { stack.varint(v) }
+                _ = rig.server("set_slot", stack)
+                let (heard, recipes) = cuts_now(mut rig)
+                if item == stone {
+                    assert(heard == ["set_slot"], "{client}: {heard}")
+                    continue
+                }
+                // The recipes, and then the slot empty and full. They are what they are where the other one can't be cut.
+                assert(heard == ["set_slot", "declare_recipes", "set_slot", "set_slot"], "{client}, {item}: {heard}")
+                var alone = Rig.new(client, ON, url: "")
+                alone.login()
+                let wanted = if item == older { usual.copy() } else { told_of_cuts(mut alone, all, older) }
+                assert(not wanted.is_empty() and recipes == wanted, "{client}, {item}: {recipes} and not {wanted}")
+            }
+        }
+    }
+}
+
 @test
 fn a_long_recipe_book_comes_to_a_player_who_stands_still() {
     for client in [404, 767] {
