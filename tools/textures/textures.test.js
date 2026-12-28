@@ -28,7 +28,9 @@ test('the packs are made from what is here now', () => {
   const written = fs.readFileSync(engine('looks.calx'), 'utf8').replaceAll('\r\n', '\n')
   // Which letters there are only a client's files say.
   const letters = ['LETTERS', 'FEWER'].map(name => [...written.split(`pub const ${name}:`)[1].split('\n]\n')[0].matchAll(/^ {4}\((\d+), (\d+), (\d+)\),$/gm)].map(run => run.slice(1).map(Number)))
-  assert.equal(written, embedded(recipe.length, looks.length, ...letters))
+  const widths = written.split('pub const WIDTHS:')[1].split('= [')[1].match(/\d+/g).map(Number)
+  assert.equal(widths.length, letters[0].reduce((n, [first, last]) => n + last - first + 1, 0))
+  assert.equal(written, embedded(recipe.length, looks.length, widths, ...letters))
   // The engine's table names the packs by the SHA-1s written down here.
   for (const { sha1, cloudy = sha1, protocols } of made.packs) {
     assert.ok(looks.includes(Buffer.from(sha1 + cloudy, 'hex')), sha1)
