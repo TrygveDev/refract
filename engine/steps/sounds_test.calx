@@ -10,7 +10,7 @@ import settings.{Settings}
 import state.{Bound, State}
 import std.nbt.{Tag}
 import steps.all.{step_between}
-import steps.s777_778.packs.{PACK, SOUNDS}
+import steps.s777_778.packs.{PACK, SOON, SOUNDS}
 import textures.looks.{pack_for}
 import textures.sounds.{Served, newer_for}
 import wire.{MAX_STRING, Position, Reader, Uuid, Writer, to_hex}
@@ -260,16 +260,31 @@ fn a_client_that_says_no_hears_what_it_did_before() ! Error {
 @test
 fn a_pack_that_cant_be_fetched_with_the_sounds_is_offered_without_them() ! Error {
     let id = newer_sound(754)
-    var one = rig(754)
-    _ = try one.offers()
-    let again = one.says(PACK, FAILED)
-    assert((try one.asked(again)) == [(String(URL), textures_of(754))] and one.t.holding())
-    _ = one.says(PACK, LOADED)
-    assert(not one.t.holding() and (try one.hears(id)) != some(String(OURS)))
+    let (all, textures): (List<(String, String)>, List<(String, String)>) = ([(String(WITH_SOUNDS), String(SHA1))], [(String(URL), textures_of(754))])
+    // Who knew soon that it broke off gets it once more, counted from when the player said yes, and may have it then.
+    for second in [LOADED, FAILED] {
+        var one = rig(754)
+        one.t.clock(1000)
+        _ = try one.offers()
+        one.t.clock(1100)
+        _ = one.says(PACK, ACCEPTED)
+        one.t.clock(1100 + SOON)
+        assert((try one.asked(one.says(PACK, FAILED))) == all and one.t.holding())
+        _ = one.says(PACK, ACCEPTED)
+        let after = try one.asked(one.says(PACK, second))
+        if second == FAILED {
+            assert(after == textures and one.t.holding())
+            _ = one.says(PACK, LOADED)
+        }
+        assert(not one.t.holding() and ((try one.hears(id)) == some(String(OURS))) == (second == LOADED))
+    }
     // With nothing left to offer, that's it.
     var two = rig(754)
+    two.t.clock(1000)
     _ = try two.offers()
-    _ = two.says(PACK, FAILED)
+    _ = two.says(PACK, ACCEPTED)
+    two.t.clock(1001 + SOON)
+    assert((try two.asked(two.says(PACK, FAILED))) == textures)
     assert((try two.asked(two.says(PACK, FAILED))).is_empty() and not two.t.holding())
 }
 
