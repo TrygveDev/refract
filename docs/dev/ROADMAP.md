@@ -142,7 +142,7 @@ packets. What is left:
   sapling, two pixels narrower on each side: only a bush has its outline, and a fifth of that would show between the twigs. *Measured.* It would take blocks of our own in the player's game.
   - The item of a shelf mushroom is a rabbit hide in the player's game, so the mushroom is there once the server has answered. A tripwire hook goes where it does, but the game takes back what it knows of a new hook in the same moment, so a real one would flash
     there (*read* in the 26.2 and 26.3 jars). And who lands on a shelf mushroom bounces from 26.3 on, which is that game's own to do (*read in code*).
-- **A poplar boat is one of oak on every older version**, with a chest or without. The game draws a boat by its kind and has no other picture to lend, and who sits in it steers it themselves, so what a display would lay over it would trail behind. *Read in code.*
+- **Without the pack a poplar boat is one of oak on every older version**, with a chest or without. The game draws a boat by its kind and has no other picture to lend. With the pack it is the real one from 1.9 on.
 - **Stand-ins that are solid where the block is not.** Powder snow can be stood on up to 1.16.5 by who has no pack, on 1.8 by who has not turned it on (*measured* with bots), and who stands on it freezes all the same. So it is white glass there and not
   snow, which nobody would step off. A cauldron of lava is a burning furnace there, and who stands on it burns as in the lava (*measured*, scene `what-hides-a-danger.json`). [BLOCKS](../BLOCKS.md) has them all, on every version. Start: the block tables ([MAPPINGS](MAPPINGS.md)).
 - **Stand-ins that still mislead who has no pack** (candidates *seen* beside each other in Mojang's own 1.12.2, 1.16.5 and 26.4.1, run 51669812897):
@@ -234,7 +234,7 @@ out. All *read in the client's files* unless it says otherwise.
   - *The rarer tropical fish on 1.9 to 1.12.2* go as the usual one most like them, so the pattern of one in ten isn't its own.
   - *Some ways to sit and lie*: a cat that lies down beside its owner, a fox that crouches and pounces, a panda that rolls or sneezes, and a young panda that sits or lies stand there.
   - *A camel's saddle* up to 1.19.2, and a camel husk's up to 1.21.4. Start: `GEAR` in `tools/textures/mobs.js`, with `like: 'mount'` for both in `TYPES`.
-  - *Room for more models on 1.9 to 1.13.2*: helmets and armor of leather can't carry any. An elytra, a shield, a fishing rod and flint and steel aren't used yet.
+  - *Room for more models on 1.9 to 1.13.2*: helmets and armor of leather can't carry any. An elytra, a fishing rod and flint and steel aren't used yet.
   - *How some things are held*, *seen in Mojang's own game*: a crossbow is held up while it is loaded, an allay's arms hang down while it holds something (to raise them, its parts in the pack have to change), a drowned has its trident over its shoulder up to 1.12.2,
     and a fox a tool upright and a block too large up to 1.13.2. What a panda or a wandering trader holds isn't seen where their stand-in draws nothing in its hand (*read in code*).
   - *The shadow on the ground.* A falling `barrier` draws nothing and casts one of half a block (*read in the 1.12.2 and 1.16.5 jars*). It would be one more entity for each mob, and its box can catch the crosshair. Not tried.
