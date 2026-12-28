@@ -181,8 +181,11 @@ packets. What is left:
   every block clicked with an empty hand and 29 items, does on 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.17.1, 1.19.4, 1.20.4 and 1.21.1 what it does on 26.4.1
   ([how](TESTING.md#placing-and-using-every-block)). *Verified end to end* with bots; on 1.12.2 and 1.16.5 also with 100 ms of
   latency, but for the clicks with something in the hand.
-- **What lies on a shelf turns** up to 1.19.3, because it is shown as something dropped. The hand of an armor stand nobody sees would hold it still, but each kind of
-  item sits differently in it, so it needs a table for each. Start: `tools/blocks/shelved.mjs`, which has one for item displays.
+- **Some of what lies on a shelf turns** up to 1.19.3, because it is shown as something dropped. From 1.9 on the hand of an armor stand nobody sees holds the rest still ([how](../steps/notes/s777_778.md#what-lies-on-a-shelf)).
+  A trident, a spyglass and, with the pack, a spear have another model in a hand than on a shelf, and a dragon head is held in two ways. Up to 1.15.2 a stand is as dark as the block its feet are in, which for most things is the one below the shelf.
+  So nothing is held above a solid block, nor on a shelf that was just put down, as nothing is remembered of the blocks around it until its chunk comes again. A hand has its own size for each kind of item: a sword is 1.7 times as
+  large as on 26.4.1, a flat item 1.1 times, a block three quarters and a bed half. A game draws a stand only while the half block around its feet is on the screen, so at the lower edge a flat item is gone a fifth of a block early and a head
+  two fifths. Nothing was changed for 1.8. *Seen* in Mojang's own games. Start: `engine/steps/s777_778/hands.calx`.
 - **The back of a sign flat on a wall** is blank up to 1.19.4, whose signs have one side, and can't be written on there. It is seen through what the sign hangs on, such as a fence or glass. One that stands or hangs is turned round for a player
   behind it, but the board of this one would then be at the other side of its block. And who rides in a minecart, or behind somebody else, sees each sign as it was when they got in: their game doesn't say where they are, and only what the server tells of the vehicle does. *Read in code.* Start: `engine/steps/s762_763/signs.calx`.
 - A hole dug from more than 5.5 blocks away stays open on the client up to 1.18.2, because the plugin tells of no block that far away: it

@@ -75,7 +75,7 @@ export default {
     const shows = protocol < 778
     const unknown = name => protocol < (NEWER[name] ?? 773)
     const lying = () => {
-      if (protocol < 762) return new Map(hovering().map((_id, n) => [n, 'something']))
+      if (protocol < 762) return new Map([...hovering(), ...held()].map((_id, n) => [n, 'something']))
       const [on, item, moved] = [new Map(), protocol < 764 ? 22 : 23, protocol < 764 ? 10 : 11]
       for (const { name, data } of heard.since(began, /^(?:spawn_entity|entity_metadata|entity_destroy)$/)) {
         if (name === 'spawn_entity' && Math.hypot(data.x - pos.x - 0.5, data.y - pos.y, data.z - pos.z - 0.5) < 0.01) on.set(data.entityId, {})
@@ -89,7 +89,9 @@ export default {
       // It faces north, with the first place on the right of who looks at it from behind.
       return new Map([...on.values()].filter(d => !d.shelf).map(({ item, at }) => [at && Math.abs(at[2] - 0.25) < 0.07 ? 1 - at[0] / 0.3125 : `out of place at ${at}`, item]))
     }
-    // Before 1.19.4 it is a dropped item that rides a stand.
+    // Before 1.19.4 a stand holds it, from 1.9 on. What can't be held there is a dropped item that rides a stand. Up to 1.17.1 the client has all of it 64 higher.
+    const held = () => protocol < 107 ? [] : Object.values(client.bot.entities).filter(({ name, position, equipment }) => /^armor_?stand$/i.test(name ?? '') &&
+      Math.hypot(position.x - pos.x - 0.5, position.z - pos.z - 0.5) < 0.6 && Math.abs(position.y - (client.toClient?.(pos) ?? pos).y) < 1.1 && (equipment[0] || equipment[1])).map(e => e.id)
     const hovering = () => [...seats(heard.since(began, /./))].filter(([rider, mount]) => {
       const [thing, stand] = [client.bot.entities[rider], client.bot.entities[mount]]
       return thing && stand && /^item(_stack)?$/i.test(thing.name) && Math.hypot(stand.position.x - pos.x - 0.5, stand.position.z - pos.z - 0.5) < 0.6
