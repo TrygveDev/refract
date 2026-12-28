@@ -12,6 +12,7 @@ module steps.s773_774.clientbound
 import nbt.tag.{Form, copy, write}
 import std.nbt.{Tag}
 import step.{Ctx, Handler, WAKE}
+import steps.s767_768.makeable.{COUNTS_TO}
 import steps.s773_774.ridden
 import steps.s773_774.ridden.{BYTE, FLOAT, HEALTH, MOB_FLAGS, NO_AI, SADDLE, sits_on_a_horse}
 import steps.s773_774.spears.{is_spear}
@@ -77,6 +78,8 @@ impl Handler<Store> for Payload {
             ctx.pass()
             return
         }
+        // A step below has asked for it too.
+        if ctx.words.client <= COUNTS_TO { ctx.pass() }
         let (ping, again) = ctx.store.spears.turn(ctx.now(), try ctx.r.bool())
         if again { ctx.come_back() }
         if let id = ping {

@@ -90,7 +90,7 @@ const LISTED: i32 = 5
 // The stack that stands for the others: a stone, which every version has, called "…".
 const STONE: i32 = 1
 /// The first version that is told what its recipes are, 1.13.
-const DECLARED_FROM: i32 = 393
+pub const DECLARED_FROM: i32 = 393
 const MAX_STACK: i32 = 64
 const MORE: [u8; 6] = [0x08, 0x00, 0x03, 0xe2, 0x80, 0xa6]
 
@@ -155,6 +155,8 @@ pub struct Items {
     pub redrawn: Redrawn = Redrawn {}
     /// The server's tags of blocks, as they came: what a tool's rule names by one tag (`rule`).
     pub block_tags: List<u8> = []
+    /// Its tags of items with one in them that no version before the last with such a recipe book has, for a client with that book (`values.shown_of`).
+    pub newer_tags: Map<String, List<i32>> = Map<String, List<i32>>()
     /// The server's enchantments that the client lacks.
     pub unseen: Unseen = Unseen {}
     /// The server's songs, in its order.

@@ -10,7 +10,7 @@ This is **counted from tables**: the shapes come from Mojang's own games, the re
 [some of them](dev/ROADMAP.md#blocks). [What each block looks like](BLOCK_LOOKS.md) is another page.
 
 **Act the same** is a block with none of the marks to its right in any of its states. One pixel off is enough for a mark, and less than one is not. Before 1.13 the game itself works out how fences join, stairs
-turn and doors open, so those states are left out. How long a block takes to dig isn't here, since the player's game gets the server's speed for that.
+turn and doors open, and from 1.9 on that a gate between walls is lower, so those states are left out. How long a block takes to dig isn't here, since the player's game gets the server's speed for that.
 
 | Version | Act the same | Breaks at one click | Not solid | Solid only there | Another form | Another outline |
 |---|---:|---:|---:|---:|---:|---:|
@@ -28,15 +28,15 @@ turn and doors open, so those states are left out. How long a block takes to dig
 | 1.19 to 1.19.2 | 1231 | 2 | 16 | 0 | 30 | 79 |
 | 1.18 to 1.18.2 | 1226 | 3 | 16 | 0 | 31 | 84 |
 | 1.17 to 1.17.1 | 1225 | 3 | 16 | 0 | 31 | 85 |
-| 1.16.2 to 1.16.5 | 1170 | 25 | 39 | 0 | 54 | 140 |
-| 1.16 to 1.16.1 | 1161 | 25 | 39 | 0 | 63 | 149 |
-| 1.15 to 1.15.2 | 1111 | 25 | 39 | 0 | 63 | 199 |
-| 1.14 to 1.14.4 | 1111 | 24 | 39 | 0 | 64 | 199 |
-| 1.13.1 to 1.13.2 | 1068 | 23 | 48 | 1 | 92 | 242 |
-| 1.13 | 1063 | 23 | 48 | 1 | 92 | 247 |
-| 1.11 to 1.12.2 | 995 | 21 | 48 | 1 | 107 | 315 |
-| 1.10 to 1.10.2 | 984 | 21 | 48 | 1 | 108 | 326 |
-| 1.9 to 1.9.4 | 977 | 21 | 48 | 1 | 109 | 332 |
+| 1.16.2 to 1.16.5 | 1172 | 25 | 39 | 0 | 52 | 138 |
+| 1.16 to 1.16.1 | 1163 | 25 | 39 | 0 | 61 | 147 |
+| 1.15 to 1.15.2 | 1113 | 25 | 39 | 0 | 61 | 197 |
+| 1.14 to 1.14.4 | 1113 | 24 | 39 | 0 | 62 | 197 |
+| 1.13.1 to 1.13.2 | 1070 | 23 | 48 | 1 | 90 | 240 |
+| 1.13 | 1065 | 23 | 48 | 1 | 90 | 245 |
+| 1.11 to 1.12.2 | 1010 | 21 | 48 | 1 | 105 | 300 |
+| 1.10 to 1.10.2 | 999 | 21 | 48 | 1 | 106 | 311 |
+| 1.9 to 1.9.4 | 992 | 21 | 48 | 1 | 107 | 317 |
 | 1.8 to 1.8.9 | 928 | 19 | 57 | 5 | 133 | 378 |
 
 26.4 and 26.4.1 have all of them right. A block can have more than one mark.
@@ -48,10 +48,10 @@ game and go as a block it has.
 
 | Versions | Its own | of them only the outline | Newer | of them only the outline |
 |---|---:|---:|---:|---:|
-| 1.16.2 to 1.16.5 | 5 | 5 | 136 | 38 |
-| 1.14 to 1.15.2 | 21 | 21 | 179 | 72 |
-| 1.13 to 1.13.2 | 26 | 9 | 217 | 89 |
-| 1.9 to 1.12.2 | 30 | 20 | 286 | 141 |
+| 1.16.2 to 1.16.5 | 5 | 5 | 134 | 38 |
+| 1.14 to 1.15.2 | 21 | 21 | 177 | 72 |
+| 1.13 to 1.13.2 | 26 | 9 | 215 | 89 |
+| 1.9 to 1.12.2 | 24 | 14 | 277 | 134 |
 | 1.8 to 1.8.9 | 69 | 39 | 314 | 148 |
 
 These are the 70 a player meets most, the first one most: what the ground is made of, then what grows, lies or stands on it, counted by the files the newest game makes its worlds with
@@ -83,7 +83,7 @@ These are the 70 a player meets most, the first one most: what the ground is mad
 | `poppy` | – | – | – | – | *itself*: outline |
 | `dandelion` | – | – | – | – | *itself*: outline |
 | `sweet_berry_bush` | – | – | `sugar_cane`: outline | `oak_sapling`: outline | `rose_bush`: outline |
-| `sulfur_spike` | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
+| `sulfur_spike` | `sandstone_wall`: form, outline | `sandstone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
 | `pink_petals` | `tripwire`: outline | `tripwire`: outline | `tripwire`: outline | `oak_sapling`: outline | `pink_tulip`: outline |
 | `lily_pad` | – | – | – | – | *itself*: form, outline |
 | `lily_of_the_valley` | – | – | `spruce_sapling`: outline | `oak_sapling`: outline | `white_tulip`: outline |
@@ -117,12 +117,12 @@ These are the 70 a player meets most, the first one most: what the ground is mad
 | `torchflower` | `carrots`: outline | `potatoes`: outline | `carrots`: outline | `oak_sapling`: outline | `orange_tulip`: outline |
 | `torchflower_crop` | `potatoes`: outline | `carrots`: outline | `potatoes`: outline | `oak_sapling`: outline | `carrots`: outline |
 | `pitcher_crop` | `tripwire`: not solid, outline | `tripwire`: not solid, outline | `tripwire`: not solid, outline | `oak_sapling`: not solid, outline | `tall_grass`: not solid, outline |
-| `icicle` | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
+| `icicle` | `diorite_wall`: form, outline | `diorite_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
 | `cave_vines_plant` | `twisting_vines`: outline | `oak_sapling`: outline | `oak_sapling`: outline | `vine`: outline | `rose_bush`: outline |
 | `wither_rose` | – | – | `potatoes`: outline | `potatoes`: outline | `dead_bush`: outline |
 | `tall_seagrass` | – | – | – | `water`: outline | `water`: outline |
 | `vine` | *itself*: outline | *itself*: outline | *itself*: outline | – | *itself*: outline |
-| `pointed_dripstone` | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
+| `pointed_dripstone` | `granite_wall`: form, outline | `granite_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
 | `sea_pickle` | – | – | – | `water`: form, outline | `water`: form, outline |
 | `nether_sprouts` | – | `potatoes`: outline | `carrots`: outline | `light_weighted_pressure_plate`: outline | `blue_orchid`: outline |
 | `kelp` | – | – | – | `water`: outline | `water`: outline |
@@ -189,7 +189,7 @@ The player stands or stops a little beside where the server has it. Where the se
 | 1.8 to 1.19.3 | `decorated_pot` |
 | 1.8 to 1.19.2 | `piglin_head`, `piglin_wall_head` |
 | 1.8 to 1.18.2 | `mud` |
-| 1.8 to 1.16.5 | `candle_cake`, `*_candle_cake` (16), `sculk_sensor`, `calibrated_sculk_sensor`, `pointed_dripstone`, `sulfur_spike`, `azalea`, `flowering_azalea`, `big_dripleaf` |
+| 1.8 to 1.16.5 | `candle_cake`, `*_candle_cake` (16), `pointed_dripstone`, `sulfur_spike`, `azalea`, `flowering_azalea`, `big_dripleaf` |
 | 1.8 to 1.16.1 | `iron_chain`, `copper_chain` (8) |
 | 1.8 to 1.14.4 | `honey_block` |
 | 1.8 to 1.13.2 | `*_bed` (16), `cauldron`, `water_cauldron`, `lava_cauldron`, `powder_snow_cauldron`, `scaffolding`, `grindstone`, `lectern`, `stonecutter`, `bell`, `campfire`, `soul_campfire`, `composter` |
@@ -197,7 +197,7 @@ The player stands or stops a little beside where the server has it. Where the se
 | 1.9 to 1.12.2 | `amethyst_cluster`, `large_amethyst_bud`, `medium_amethyst_bud` |
 | 1.9 to 1.10.2 | `cocoa` |
 | 1.8 to 1.9.4 | `farmland` |
-| 1.8 to 1.8.9 | `ladder`, `iron_bars`, `copper_bars` (8), `glass_pane`, `lily_pad`, `*_stained_glass_pane` (16), `dirt_path` |
+| 1.8 to 1.8.9 | `ladder`, `iron_bars`, `copper_bars` (8), `glass_pane`, `lily_pad`, `*_stained_glass_pane` (16), `dirt_path`, `sculk_sensor`, `calibrated_sculk_sensor` |
 
 ### Another outline
 
@@ -223,7 +223,7 @@ The player has another box to aim at, so a click near its edge can meet somethin
 | 1.8 to 1.18.2 | `sculk_vein`, `sculk_shrieker`, `frogspawn`, `mangrove_propagule` |
 | 1.9 to 1.18.2 | `mud` |
 | 1.8 to 1.17.1 | `hanging_roots` |
-| 1.8 to 1.16.5 | `glow_lichen`, `end_portal`, `candle`, `*_candle` (16), `candle_cake`, `*_candle_cake` (16), `amethyst_cluster`, `large_amethyst_bud`, `medium_amethyst_bud`, `small_amethyst_bud`, `sculk_sensor`, `calibrated_sculk_sensor`, `pointed_dripstone`, `sulfur_spike`, `cave_vines`, `cave_vines_plant`, `spore_blossom`, `azalea`, `flowering_azalea`, `big_dripleaf`, `big_dripleaf_stem` |
+| 1.8 to 1.16.5 | `glow_lichen`, `end_portal`, `candle`, `*_candle` (16), `candle_cake`, `*_candle_cake` (16), `amethyst_cluster`, `large_amethyst_bud`, `medium_amethyst_bud`, `small_amethyst_bud`, `pointed_dripstone`, `sulfur_spike`, `cave_vines`, `cave_vines_plant`, `spore_blossom`, `azalea`, `flowering_azalea`, `big_dripleaf`, `big_dripleaf_stem` |
 | 1.8 to 1.8.9, 1.13 to 1.16.5 | `vine` |
 | 1.9 to 1.16.5 | `powder_snow` |
 | 1.14 to 1.16.5 | `moss_carpet` |
@@ -234,12 +234,12 @@ The player has another box to aim at, so a click near its edge can meet somethin
 | 1.13 to 1.15.2 | `pale_oak_sapling` |
 | 1.8 to 1.13.2 | `*_bed` (16), `cornflower`, `wither_rose`, `lily_of_the_valley`, `cauldron`, `water_cauldron`, `lava_cauldron`, `powder_snow_cauldron`, `bamboo`, `scaffolding`, `grindstone`, `lectern`, `stonecutter`, `bell`, `lantern`, `soul_lantern`, `copper_lantern` (8), `campfire`, `soul_campfire`, `sweet_berry_bush`, `composter`, `bamboo_sapling` |
 | 1.8 to 1.13 | `dead_tube_coral`, `dead_brain_coral`, `dead_bubble_coral`, `dead_fire_coral`, `dead_horn_coral` |
-| 1.8 to 1.12.2 | `*_fence_gate` (13), `*_button` (13), `seagrass`, `tall_seagrass`, `piston_head`, `moving_piston`, `lever`, `stone_button`, `cactus`, `attached_pumpkin_stem`, `attached_melon_stem`, `pumpkin_stem`, `melon_stem`, `brewing_stand`, `end_portal_frame`, `anvil`, `chipped_anvil`, `damaged_anvil`, `hopper`, `chorus_plant`, `kelp`, `kelp_plant`, `turtle_egg`, `tube_coral`, `brain_coral`, `bubble_coral`, `fire_coral`, `horn_coral`, `dead_tube_coral_fan`, `dead_brain_coral_fan`, `dead_bubble_coral_fan`, `dead_fire_coral_fan`, `dead_horn_coral_fan`, `tube_coral_fan`, `brain_coral_fan`, `bubble_coral_fan`, `fire_coral_fan`, `horn_coral_fan`, `dead_tube_coral_wall_fan`, `dead_brain_coral_wall_fan`, `dead_bubble_coral_wall_fan`, `dead_fire_coral_wall_fan`, `dead_horn_coral_wall_fan`, `tube_coral_wall_fan`, `brain_coral_wall_fan`, `bubble_coral_wall_fan`, `fire_coral_wall_fan`, `horn_coral_wall_fan`, `sea_pickle`, `conduit`, `polished_blackstone_button` |
+| 1.8 to 1.12.2 | `*_button` (13), `seagrass`, `tall_seagrass`, `piston_head`, `moving_piston`, `lever`, `stone_button`, `cactus`, `attached_pumpkin_stem`, `attached_melon_stem`, `pumpkin_stem`, `melon_stem`, `brewing_stand`, `end_portal_frame`, `anvil`, `chipped_anvil`, `damaged_anvil`, `hopper`, `chorus_plant`, `kelp`, `kelp_plant`, `turtle_egg`, `tube_coral`, `brain_coral`, `bubble_coral`, `fire_coral`, `horn_coral`, `dead_tube_coral_fan`, `dead_brain_coral_fan`, `dead_bubble_coral_fan`, `dead_fire_coral_fan`, `dead_horn_coral_fan`, `tube_coral_fan`, `brain_coral_fan`, `bubble_coral_fan`, `fire_coral_fan`, `horn_coral_fan`, `dead_tube_coral_wall_fan`, `dead_brain_coral_wall_fan`, `dead_bubble_coral_wall_fan`, `dead_fire_coral_wall_fan`, `dead_horn_coral_wall_fan`, `tube_coral_wall_fan`, `brain_coral_wall_fan`, `bubble_coral_wall_fan`, `fire_coral_wall_fan`, `horn_coral_wall_fan`, `sea_pickle`, `conduit`, `polished_blackstone_button` |
 | 1.8 to 1.10.2 | `dandelion`, `poppy`, `blue_orchid`, `allium`, `azure_bluet`, `*_tulip` (4), `oxeye_daisy` |
 | 1.9 to 1.10.2 | `cocoa` |
 | 1.9 to 1.9.4 | `muddy_mangrove_roots`, `soul_soil`, `warped_nylium`, `warped_planks`, `warped_slab` |
 | 1.8 to 1.9.4 | `structure_void` |
-| 1.8 to 1.8.9 | `torch`, `wall_torch`, `wheat`, `ladder`, `redstone_torch`, `redstone_wall_torch`, `soul_torch`, `soul_wall_torch`, `copper_torch`, `copper_wall_torch`, `iron_bars`, `copper_bars` (8), `glass_pane`, `lily_pad`, `tripwire_hook`, `tripwire`, `*_stained_glass_pane` (16), `end_rod`, `beetroots`, `end_gateway`, `lightning_rod` (8), `cherry_sapling` |
+| 1.8 to 1.8.9 | `*_fence_gate` (13), `torch`, `wall_torch`, `wheat`, `ladder`, `redstone_torch`, `redstone_wall_torch`, `soul_torch`, `soul_wall_torch`, `copper_torch`, `copper_wall_torch`, `iron_bars`, `copper_bars` (8), `glass_pane`, `lily_pad`, `tripwire_hook`, `tripwire`, `*_stained_glass_pane` (16), `end_rod`, `beetroots`, `end_gateway`, `sculk_sensor`, `calibrated_sculk_sensor`, `lightning_rod` (8), `cherry_sapling` |
 
 ### Nothing to aim at
 
