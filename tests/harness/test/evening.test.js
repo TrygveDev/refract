@@ -7,6 +7,7 @@ import { glide, lookVector } from '../lib/evening/glide.js'
 import { fly, open, roam } from '../lib/evening/land.js'
 import { EveningPlayer, homeOf, numbers } from '../lib/evening/player.js'
 import { callerMoves } from '../lib/survival/driver-mineflayer.js'
+import { noteChunks, sameChunks, toldChunks } from '../lib/evening/chunks.js'
 import { callersIn, pluginsOwn } from '../lib/evening/measure.js'
 import { averages, joinsOf, orderOf } from '../lib/evening/pair.js'
 import { growing, readMspt, readProfile, readThreads, readTicks, summarize, told, wrong } from '../lib/evening/summary.js'
@@ -284,14 +285,20 @@ test('who had libc copy or the system read a clock, and how long a function and 
     7ffe __vdso_clock_gettime+0x4 ([vdso])
     5506 begin+0x4 (/calcite)
     5503 tick+0x1 (/calcite)
+
+    5507 cx_free+0x4 (/calcite)
+    5508 cx_drop_Effects+0x4 (/calcite)
+    5509 settle+0x4 (/calcite)
+    5503 tick+0x1 (/calcite)
 `
   const said = callersIn(text)
-  assert.match(said, /^4 looks/)
-  assert.match(said, / 50\.00 % {2}send\n/)
-  assert.match(said, / 75\.00 % {2}tick\n/)
-  assert.match(said, / 25\.00 % {2}__memmove for bytes_of < send < tick\n/)
-  assert.match(said, / 25\.00 % {2}clock_gettime for begin < tick\n/)
-  assert.match(said, / 25\.00 % {2}__vdso_clock_gettime for begin < tick\n/)
+  assert.match(said, /^5 looks/)
+  assert.match(said, / 40\.00 % {2}send\n/)
+  assert.match(said, / 80\.00 % {2}tick\n/)
+  assert.match(said, / 20\.00 % {2}__memmove for bytes_of < send < tick\n/)
+  assert.match(said, / 20\.00 % {2}clock_gettime for begin < tick\n/)
+  assert.match(said, / 20\.00 % {2}__vdso_clock_gettime for begin < tick\n/)
+  assert.match(said, / 20\.00 % {2}cx_drop_Effects for settle < tick\n/)
 })
 
 test('the functions of the plugin on the server\'s thread, for a closer look', () => {
@@ -301,4 +308,44 @@ test('the functions of the plugin on the server\'s thread, for a closer look', (
      0.20%  Server thread    linux-x64.so          [.] cx_free
 `
   assert.deepEqual(pluginsOwn(text), ['refract_pipeline__Translator__deliver', 'cx_free'])
+})
+
+test('houses far apart are a multiple of the way between them, and each has its street around it', () => {
+  const homes = Array.from({ length: 110 }, (_, n) => homeOf(n, 320))
+  assert.equal(new Set(homes.map(h => `${h.x} ${h.z}`)).size, 110)
+  for (const [i, a] of homes.entries()) for (const b of homes.slice(0, i)) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= 320)
+  const player = new EveningPlayer({ n: 3, protocol: 754, port: 0, ask () {}, log () {}, apart: 320 })
+  assert.deepEqual([player.home, player.middle], [homeOf(3, 320), homeOf(3, 320).x])
+})
+
+test('a chunk counts as made again when somebody of the same version had the same bytes', () => {
+  const chunk = (at, x, sum, bytes = 1048576) => [at, x, 0, sum, bytes]
+  const people = [
+    { name: 'a', protocol: 47, chunks: [chunk(0, 1, 'one'), chunk(30000, 1, 'one'), chunk(31000, 2, 'other')] },
+    { name: 'b', protocol: 47, chunks: [chunk(500, 1, 'one'), chunk(40000, 2, 'changed since')] },
+    { name: 'c', protocol: 340, chunks: [chunk(600, 1, 'one'), chunk(700, 1, 'one')] }
+  ]
+  const told = sameChunks(people)
+  assert.deepEqual(told, { chunks: 7, mb: 7, again: 3, own: 1, within: { 1: 2, 10: 2, 60: 3, 600: 3 }, kept: { 4: 3, 16: 3, 64: 3 } })
+  assert.match(toldChunks(told)[0], /^7 chunks of 7 MiB .* before: 43 %, and 14 % only/)
+  // What lies longest without being asked for makes room.
+  const many = [{ name: 'a', protocol: 47, chunks: [chunk(0, 1, 'x'), ...Array.from({ length: 4 }, (_, i) => chunk(i + 1, i + 2, 'y')), chunk(9, 1, 'x')] }]
+  assert.deepEqual(sameChunks(many).kept, { 4: 0, 16: 1, 64: 1 })
+})
+
+test('the chunks a game gets are noted from its connection, whichever library it is', () => {
+  const payload = Buffer.concat([Buffer.from([0x21]), Buffer.from([0, 0, 0, 7, 255, 255, 255, 254]), Buffer.alloc(20, 1)])
+  const old = []
+  let hear
+  noteChunks({ wire: { on: (_, f) => { hear = f } } }, 47, old)
+  hear(payload, { state: 'play' })
+  hear(payload, { state: 'login' })
+  hear(Buffer.from([0x22, 1]), { state: 'play' })
+  assert.equal(old.length, 1)
+  assert.deepEqual([old[0][1], old[0][2], old[0][4]], [7, -2, 29])
+  const [kept, own] = [[], []]
+  const client = { client: { keep: state => kept.push(state) } }
+  noteChunks(client, 779, own)
+  client.client.keep('play', payload)
+  assert.deepEqual(kept, ['play'])
 })
