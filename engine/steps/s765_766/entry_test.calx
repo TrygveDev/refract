@@ -9,6 +9,7 @@ import state.{Bound, State}
 import std.nbt.{Tag, parse_snbt}
 import step.{Step, expect_complete}
 import steps.s765_766.entry.{step}
+import steps.s777_778.packs.{wake_message}
 import wire.{Writer, from_hex, to_hex}
 
 @test
@@ -747,15 +748,71 @@ fn entities_take_1_20_4_types_and_metadata() {
     bogged_765.varint(4)
     bogged_765.u8(0xFF)
     assert(down(mut t, State.Play, "entity_metadata", bogged) == [play("entity_metadata", bogged_765)])
-    // An ominous item spawner (61) is an item display (56), which has its item (stone) at 23 and draws it as one on the ground.
+}
+
+// What the client gets for the item (stone) of spawner 5.
+fn hung(t: mut Translator) -> List<String> {
+    // An ominous item spawner (61) is an item display (56), which has its item at 23 and draws it as one on the ground.
     let spawner = down(mut t, State.Play, "spawn_entity", spawn(5, 61, 0))
     assert(spawner == [play("spawn_entity", spawn(5, 56, 0))], "{spawner}")
     var held = Writer.new()
     held.raw(from_hex("05080701010000ff"))
-    var held_765 = Writer.new()
-    held_765.raw(from_hex("05180007170701010100ff"))
-    let item = down(mut t, State.Play, "entity_metadata", held)
-    assert(item == [play("entity_metadata", held_765)], "{item}")
+    return down(mut t, State.Play, "entity_metadata", held)
+}
+
+fn wake(last: bool) -> Writer {
+    var w = Writer.new()
+    w.raw(wake_message(last))
+    return w
+}
+
+@test
+fn an_ominous_spawners_item_grows_and_turns() {
+    var t = translator(State.Play)
+    t.clock(100)
+    // As bright as can be (16), seen from 16 blocks (17), and a fiftieth as large (12) at first.
+    var held = Writer.new()
+    held.raw(from_hex("051800071707010101001001f081c00711033e8000000c1a3ca3d70a3ca3d70a3ca3d70aff"))
+    let item = hung(mut t)
+    assert(item == [play("entity_metadata", held)], "{item}")
+    // The player goes somewhere, and the server hears of it as before.
+    assert(up(mut t, State.Play, "position", stood_at()) == [to_server(State.Play, "position", stood_at())])
+    // The host's word ends here, and brings the first squares: each comes and is told how it looks.
+    t.clock(101)
+    let first = down(mut t, State.Play, "custom_payload", wake(false))
+    let spawns = "{id_of(765, State.Play, Bound.Clientbound, "spawn_entity")}:"
+    let data = "{id_of(765, State.Play, Bound.Clientbound, "entity_metadata")}:"
+    assert(first.len() >= 2usize and first.len() <= 6usize and first.len() % 2 == 0, "{first}")
+    for (i, one) in first.enumerate() { assert(if i % 2 == 0 { one.starts_with(spawns) } else { one.starts_with(data) }, "{one}") }
+    // Two ticks after it came it is told to go on: from now on (8) in three ticks (9), a third of a turn (13), and a tenth as large.
+    t.clock(102)
+    var turns = Writer.new()
+    turns.raw(from_hex("050801000901030d1b000000003f5db3d7000000003f0000000c1a3dcccccd3dcccccd3dcccccdff"))
+    let second = down(mut t, State.Play, "custom_payload", wake(true))
+    assert(second == [play("entity_metadata", turns)], "{second}")
+    // Then it goes, and its squares arrive without it.
+    var gone = Writer.new()
+    gone.raw([1, 5])
+    var gone_765 = Writer.new()
+    gone_765.raw([1, 5])
+    assert(down(mut t, State.Play, "entity_destroy", gone) == [play("entity_destroy", gone_765)])
+    t.clock(103)
+    assert(down(mut t, State.Play, "custom_payload", wake(false)).len() == first.len() / 2)
+    t.clock(140)
+    assert(down(mut t, State.Play, "custom_payload", wake(false)).len() == 1usize)
+    assert(down(mut t, State.Play, "custom_payload", wake(false)).is_empty())
+    // What isn't the host's goes on to the client.
+    var other = Writer.new()
+    other.string("a:b", 32767)
+    var same = Writer.new()
+    same.string("a:b", 32767)
+    assert(down(mut t, State.Play, "custom_payload", other) == [play("custom_payload", same)])
+}
+
+fn stood_at() -> Writer {
+    var w = Writer.new()
+    w.raw(from_hex("3ff0000000000000c04e000000000000400000000000000001"))
+    return w
 }
 
 // A 1.20.6 `Slot` of `item` with a custom name.
