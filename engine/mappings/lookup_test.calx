@@ -348,3 +348,26 @@ fn a_changed_table_is_the_same_for_every_reader() {
         assert(at(table, i32.wrap(id)) == to and ids[id] == to and read.varint()! == to, "{id}")
     }
 }
+
+@test
+fn ranges_of_ids_go_where_each_of_them_goes() {
+    let maps = load()
+    for (from, to) in [(778, 777), (777, 776), (764, 763), (759, 758), (393, 340)] {
+        let stored = maps.table(from, to, Registry.BlockState) else continue
+        // A table a step has changed is a list of its own.
+        var its = stored.copy()
+        its.set(5, 1)
+        for table in [stored, its] {
+            let all = table.to_list()
+            let last = i32.wrap(all.len()) - 1
+            for (first, end) in [(0, last), (0, 0), (last, last), (3, 9), (last / 3, last / 3 + 700), (last / 2, last - 1)] {
+                var there = Set<i32>()
+                for (a, b) in table.ranges([(first, end)]) { for id in a..b + 1 { there.insert(id) } }
+                var one_by_one = Set<i32>()
+                for id in first..end + 1 { one_by_one.insert(all[usize.wrap(id)]) }
+                assert(there == one_by_one, "{from} to {to}: {first} to {end}")
+            }
+        }
+    }
+    assert(maps.table(778, 777, Registry.BlockState)!.ranges([]).is_empty())
+}
