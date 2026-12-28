@@ -9,7 +9,7 @@
   "316": {"join":true,"play":true,"online":true,"client":"1.11.2"},
   "335": {"join":true,"play":true,"online":true,"client":"1.12"},
   "338": {"join":true,"play":true,"online":true,"client":"1.12.1"},
-  "340": {"join":true,"play":true,"online":true,"client":"1.12.2"},
+  "340": {"join":false,"play":true,"online":true,"client":"1.12.2"},
   "393": {"join":true,"play":true,"online":true,"client":"1.13"},
   "401": {"join":true,"play":true,"online":true,"client":"1.13.1"},
   "404": {"join":true,"play":true,"online":true,"client":"1.13.2"},
