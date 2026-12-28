@@ -261,6 +261,8 @@ fn the_back_of_a_sign_can_be_written_on() {
         _ = walks(mut t, client, 3.0)
         let editor = down(mut t, client, State.Play, "open_sign_entity", opened(true))
         assert(editor.len() == 3usize and not editor[1].says("Baker") and editor[2].name == "open_sign_entity", "{client}: {editor.map(|p| p.name)}")
+        // Without its four lines up to 1.12.2 a sign can't be written on, the game stops.
+        for line in ["Text1", "Text2", "Text3", "Text4"] { assert(client < 110 or editor[1].says(line), "{client}: no {line}") }
         assert(writes(mut t, client) == 0, "{client}")
         // It stays as it is until the server says what is on it now.
         assert(walks(mut t, client, 3.0).is_empty(), "{client}: it is turned back before the answer")

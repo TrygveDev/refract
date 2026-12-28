@@ -10,7 +10,7 @@
 module steps.s762_763.signs
 
 import std.math.{PI, cos, sin}
-import wire.{Position, Reader}
+import wire.{Position, Reader, Writer}
 
 /// Block states of 1.20.1 (block report). Each wood of a sign that stands has 32, by which way it is turned and then whether there is water in it. One that hangs
 /// from a block has them twice, for its two kinds of chains, and one that hangs on a wall has 8, by its facing.
@@ -32,8 +32,18 @@ const MAX_SIGNS: usize = 4096
 /// The server says what a sign says once the player has written on it. The sign stays as it is until then, for so many of the player's moves at most: two seconds.
 const ANSWER: i32 = 40
 
-/// A sign's data with nothing on it: a compound with no name and nothing in it.
-const BARE: [u8; 4] = [0x0A, 0, 0, 0]
+/// A sign's data with nothing on it. All four lines are in it: up to 1.12.2 one that isn't there is `null` to the game, whose editor stops the game at the first letter
+/// (`GuiEditSign.keyTyped`, 1.12.2 jar).
+fn bare() -> List<u8> {
+    var w = Writer.new()
+    w.raw([0x0A, 0, 0])
+    for name in ["Text1", "Text2", "Text3", "Text4"] {
+        w.field(8, name)
+        w.java_string("\{\"text\":\"\"\}")
+    }
+    w.u8(0)
+    return w.into_bytes()
+}
 
 /// A sign that can be turned.
 struct Sign {
@@ -106,7 +116,7 @@ fn front_of(state: i32) -> (f64, f64) {
 impl Sign {
     fn shown(self, at: i64) -> Shown {
         let words = if self.turned { self.back.copy() } else { self.front.copy() }
-        return Shown { at: at, state: if self.turned { turned(self.state) } else { self.state }, kind: self.kind, words: if words.is_empty() { BARE[..].copy() } else { words } }
+        return Shown { at: at, state: if self.turned { turned(self.state) } else { self.state }, kind: self.kind, words: if words.is_empty() { bare() } else { words } }
     }
 }
 
