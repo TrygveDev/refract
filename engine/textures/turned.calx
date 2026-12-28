@@ -8,13 +8,11 @@ import textures.cutout.{SIDES, along, corner, elements_of, list, locked, numbers
 /// The model `source`, which has elements, turned by a quarter `turn % 4` times around x and then `turn / 4` times around y, as a blockstates file has it. Each
 /// element is larger by `grow` sixteenths of a block on every side. `how` has two bits for each side of `SIDES`, before it is turned: how many
 /// quarters its picture turns clockwise first, which is what "uvlock" does. What lies on a side of the block that `without` has a bit for, in the
-/// same order but once it is turned, is left out, and with `BRIGHT` what a block draws without shade.
+/// same order but once it is turned, is left out. With `ONE_SIDE` in it a leaf without a thickness has a picture on one side only: games up to 1.14.4 draw what is worn from behind
+/// too, and there the two sides of a leaf would fill each other's holes. That is the upper one, as a game lights what looks up best. With `BRIGHT` what a block draws without shade is left out.
 pub fn turn_model(source: List<u8>, how: u32, turn: usize, grow: f64, without: u32) -> List<u8> ! String {
     return try turn_models([(source.copy(), how, turn)], grow, without)
 }
-
-// What `without` has for the elements that a block draws without shade.
-const BRIGHT: u32 = 64
 
 /// Several models as one, such as a fence's post and its arms, each a source with its `how` and `turn`.
 pub fn turn_models(all: List<(List<u8>, u32, usize)>, grow: f64, without: u32) -> List<u8> ! String {
@@ -23,6 +21,10 @@ pub fn turn_models(all: List<(List<u8>, u32, usize)>, grow: f64, without: u32) -
     for (source, how, turn) in all { try add_turned(source, how, turn, grow, without, mut out, mut particle) }
     return "\{\"textures\":\{\"particle\":\"{particle}\"\},\"elements\":[{out}]\}\n".to_bytes()
 }
+
+/// Behind the bits of the six sides.
+const ONE_SIDE: u32 = 64
+const BRIGHT: u32 = 128
 
 fn add_turned(source: List<u8>, how: u32, by: usize, grow: f64, without: u32, out: mut String, particle: mut String) ! String {
     for e in try elements_of(source) {
@@ -38,9 +40,7 @@ fn add_turned(source: List<u8>, how: u32, by: usize, grow: f64, without: u32, ou
         var shown = String("")
         let Json.Object(faces) = e.get("faces") ?? Json.Null else fail String("an element has no faces")
         for (side, face) in faces {
-            let said = (face.get("texture") ?? Json.Null).as_str() ?? ""
-            // A heavy core's model leaves out the hash.
-            let name = if said.starts_with("#") { said.copy() } else { "#{said}" }
+            let name = named(face)
             if particle.is_empty() { particle = name.copy() }
             let place = SIDES.position(|s| s == side) else fail "a block has no side {side}"
             let given = if let uv = face.get("uv") { try numbers(uv, 4) } else { usual(side, from, to) }
@@ -50,6 +50,9 @@ fn add_turned(source: List<u8>, how: u32, by: usize, grow: f64, without: u32, ou
             let across = [1usize, 1, 2, 2, 0, 0][there]
             let edge = if there % 2 == 0 { low[across] == 0.0 } else { high[across] == 16.0 }
             if edge and (without >> u32.wrap(there)) & 1 == 1 and angle == none { continue }
+            if without & ONE_SIDE != 0 and low[across] == high[across] and (now == "down" or now == "south" or now == "east") {
+                if let other_side = (e.get("faces") ?? Json.Null).get(behind(side)) { if named(other_side) == name { continue } }
+            }
             let way = (before + more) % 4
             if not shown.is_empty() { shown.push(',') }
             shown.push_str("\"{now}\":\{\"uv\":{list(uv)},\"texture\":\"{name}\"")
@@ -75,6 +78,15 @@ fn add_turned(source: List<u8>, how: u32, by: usize, grow: f64, without: u32, ou
         out.push_str(",\"faces\":\{{shown}\}\}")
     }
 }
+
+// What a face calls its picture. A heavy core's model leaves out the hash.
+fn named(face: Json) -> String {
+    let said = (face.get("texture") ?? Json.Null).as_str() ?? ""
+    return if said.starts_with("#") { said.copy() } else { "#{said}" }
+}
+
+// The other side of an element.
+fn behind(side: String) -> str { return ["up", "down", "south", "north", "east", "west"][SIDES.position(|s| s == side) ?? 0usize] }
 
 // A point turned around the one that has `middle` three times.
 fn turned(point: List<f64>, turn: usize, middle: f64) -> List<f64> {
@@ -186,6 +198,28 @@ fn a_model_turns_with_what_is_on_it() {
     assert(made(slab, 3 << 2, 4) == with("[0,0,0]", "[16,8,16]", "\"up\":\{{uv}\}"), made(slab, 3 << 2, 4))
 }
 
+// Which sides an element has a picture on once it is turned.
+fn sides(element: String, turn: usize, without: u32) -> List<str> {
+    let out = String.from_utf8(turn_model("\{\"elements\":[{element}]\}".to_bytes(), 0, turn, 0.003, without)!)!
+    var all = List<str>()
+    for side in SIDES { if out.contains("\"{side}\":") { all.push(side) } }
+    return all
+}
+
+@test
+fn a_leaf_has_a_picture_on_one_side_if_it_is_worn() {
+    let face = |side: str, picture: str| "\"{side}\":\{\"uv\":[0,0,16,16],\"texture\":\"{picture}\"\}"
+    let leaf = "\{\"from\":[0,0,8],\"to\":[16,16,8],\"shade\":false,\"faces\":\{{face("north", "#a")},{face("south", "#a")}\}\}"
+    assert(sides(leaf, 0, 0) == ["north", "south"] and sides(leaf, 0, ONE_SIDE) == ["north"] and sides(leaf, 4, ONE_SIDE) == ["west"])
+    // Lying it is the upper one, whichever way it was turned to lie.
+    assert(sides(leaf, 1, ONE_SIDE) == ["up"] and sides(leaf, 3, ONE_SIDE) == ["up"])
+    // With another picture behind, or only one of them, it stays as it is, and so does what is thick.
+    let two = "\{\"from\":[0,0,8],\"to\":[16,16,8],\"faces\":\{{face("north", "#a")},{face("south", "#b")}\}\}"
+    let thick = "\{\"from\":[0,0,7],\"to\":[16,16,8],\"faces\":\{{face("north", "#a")},{face("south", "#a")}\}\}"
+    let back = "\{\"from\":[0,0,8],\"to\":[16,16,8],\"faces\":\{{face("south", "#a")}\}\}"
+    assert(sides(two, 0, ONE_SIDE).len() == 2usize and sides(thick, 0, ONE_SIDE).len() == 2usize and sides(back, 0, ONE_SIDE) == ["south"])
+}
+
 @test
 fn what_leans_leans_the_same_way_once_it_is_turned() {
     let post = |rest: String| "\{\"from\":[6,0,8],\"to\":[10,16,8],\"rotation\":\{{rest}\},\"shade\":false,\"faces\":\{\"north\":\{\"uv\":[0,0,4,16],\"texture\":\"#a\"\}\}\}"
@@ -238,7 +272,7 @@ fn what_a_block_draws_without_shade_can_be_left_out() {
     let box = |name: String, more: String| "\{\"from\":[5,1,5],\"to\":[11,8,11]{more},\"faces\":\{\"up\":\{\"uv\":[0,9,6,15],\"texture\":\"#{name}\"\}\}\}"
     // As 26.4 has it, and as the games before it.
     let source = "\{\"elements\":[{box("a", "")},{box("b", ",\"shade_direction_override\":\"up\"")},{box("c", ",\"shade\":false")}]\}".to_bytes()
-    let out = String.from_utf8(turn_model(source, 0, 0, 0.0, 64)!)!
+    let out = String.from_utf8(turn_model(source, 0, 0, 0.0, 128)!)!
     assert(out.contains("\"#a\"") and not out.contains("\"#b\"") and not out.contains("\"#c\""), out)
     assert(String.from_utf8(turn_model(source, 0, 0, 0.0, 0)!)!.contains("\"#c\""))
 }

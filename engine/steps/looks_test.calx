@@ -2941,6 +2941,157 @@ fn an_item_gets_its_name_with_its_look() ! Error {
     assert(not to_hex(bush).contains(hex_text("Refract")))
 }
 
+const WHITE_CUSHION: i32 = 1194
+const ARMOR_STAND_ITEM: i32 = 1430
+
+@test
+fn a_cushion_goes_as_an_armor_stand_that_looks_like_one() ! Error {
+    for client in protocols() {
+        // Up to 1.13.2 it goes by its wear, as everything that has a look does there, and 26.3 has cushions.
+        if client < 477 or client >= 777 { continue }
+        let plain = below(client, Registry.Item)
+        let stand = plain[usize.wrap(ARMOR_STAND_ITEM)]
+        for says in [LOADED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(says).is_empty())
+            for color in 0..16 {
+                let item = WHITE_CUSHION + color
+                let (stack, back) = try there_and_back(mut rig, item)
+                let is = try item_in(stack, client)
+                assert(is != stand or says == LOADED, "{client}: without the pack {item} is {is}")
+                assert(is == stand or says == DECLINED, "{client}: with the pack {item} is {is}")
+                assert(to_hex(stack).contains(hex_text("Cushion")) and back == untouched(item), "{client}: {item} came back as {back}")
+            }
+            // One a player had before their game took the pack is a carpet, which is still that cushion.
+            var usual = Rig.new(client, ON)
+            let (carpet, _) = try there_and_back(mut usual, WHITE_CUSHION)
+            var w = Writer.new()
+            w.i16(i16.wrap(HELD))
+            w.raw(if client < 770 { carpet } else { try with_lengths(carpet, client) })
+            _ = rig.t.serverbound(id_of(client, Bound.Serverbound, "set_creative_slot"), w.into_bytes(), mut rig.out)
+            assert(to_hex(rig.out.body(rig.out.to_server[0])) == untouched(WHITE_CUSHION), "{client}: a carpet from before")
+            // A real armor stand and a real carpet are nothing else.
+            for item in [ARMOR_STAND_ITEM, 597] {
+                let (stack, back) = try there_and_back(mut rig, item)
+                assert((try item_in(stack, client)) == plain[usize.wrap(item)] and not to_hex(stack).contains(hex_text("Refract")) and back == untouched(item), "{client}: {item}")
+            }
+        }
+    }
+}
+
+// The host sends every stack once more then (`Ctx.resend`).
+@test
+fn a_cushion_changes_when_the_pack_comes_and_when_it_goes() ! Error {
+    for client in protocols() {
+        if client < 477 or client >= 777 { continue }
+        let stand = below(client, Registry.Item)[usize.wrap(ARMOR_STAND_ITEM)]
+        var rig = rig_late(client)
+        assert((try item_in((try there_and_back(mut rig, WHITE_CUSHION)).0, client)) != stand, "{client}: before the pack")
+        _ = rig.ready(URL)
+        assert(rig.answer(LOADED).is_empty() and rig.out.resend)
+        assert((try item_in((try there_and_back(mut rig, WHITE_CUSHION)).0, client)) == stand, "{client}: with the pack")
+        // From 1.20.3 on a game keeps it beside the others.
+        if client >= 765 { continue }
+        _ = rig.server("add_resource_pack", theirs(Uuid { most: 1, least: 2 }))
+        assert(rig.out.resend)
+        assert((try item_in((try there_and_back(mut rig, WHITE_CUSHION)).0, client)) != stand, "{client}: after the pack")
+    }
+}
+
+// A creative player's hotbar is saved by their game, with the looks the stacks had then.
+@test
+fn a_hotbar_saved_with_the_pack_is_the_same_without_it() ! Error {
+    var seen = 0
+    for client in protocols() {
+        let items = looks_for(client).items.filter(|look| look.id < LYING)
+        // On 1.8 the player decides in the chat.
+        if client < 107 or items.is_empty() { continue }
+        for says in [DECLINED, LOADED] {
+            var with = Rig.new(client, ON)
+            with.login()
+            _ = with.server("chunk_batch_start", Writer.new())
+            assert(with.answer(LOADED).is_empty())
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(says).is_empty())
+            for (i, look) in items.enumerate() {
+                // Some of each pack, and all cushions.
+                if i % 9 != 0 and (look.id < WHITE_CUSHION or look.id >= WHITE_CUSHION + 16) { continue }
+                let (stack, back) = try there_and_back(mut with, look.id, "0000", BESIDE)
+                var w = Writer.new()
+                w.i16(i16.wrap(BESIDE))
+                w.raw(if client < 770 { stack } else { try with_lengths(stack, client) })
+                _ = rig.t.serverbound(id_of(client, Bound.Serverbound, "set_creative_slot"), w.into_bytes(), mut rig.out)
+                let got = to_hex(rig.out.body(rig.out.to_server[0]))
+                assert(got == back, "{client}, {says}: {look.id} was saved, and comes back as {got} in place of {back}")
+                seen += 1
+            }
+        }
+    }
+    assert(seen > 1000, "{seen}")
+}
+
+const STICK_ITEM: i32 = 1083
+
+// What the recipe book shows for something made of one ingredient, whose `display` the server sends, and the item it says that takes, which is
+// `item`: a client from 1.21.2 on.
+fn in_the_book(rig: mut Rig, display: List<i32>, item: i32) -> (List<u8>, i32) ! Error {
+    var w = Writer.new()
+    // One recipe, number 0, without a shape, of one ingredient, with an `empty` result and table.
+    for v in [1, 0, 0, 1] { w.varint(v) }
+    for v in display { w.varint(v) }
+    for v in [0, 0] { w.varint(v) }
+    // No group, the first category, and what it takes: one set of one item.
+    for v in [0, 0] { w.varint(v) }
+    w.bool(true)
+    for v in [1, 2, item] { w.varint(v) }
+    // Whether the player is told, and whether these are all.
+    w.u8(0)
+    w.bool(false)
+    let got = rig.server("recipe_book_add", w)
+    assert(got.contains(String("recipe_book_add")) and rig.out.problems.is_empty(), "{rig.client}: {item} makes {got} {rig.out.problems}")
+    let at = rig.names().position(|n| n == "recipe_book_add")!
+    let body = rig.out.body(rig.out.to_client[at])
+    // The table, the group, the category, that it says what it takes, one set and its size, and at the end the two flags.
+    var from = body.len() - 3usize
+    while body[from - 1usize] & 0x80 != 0 { from -= 1usize }
+    var r = Reader.new(body[from..].copy())
+    return (body[..from - 7usize].copy(), try r.varint())
+}
+
+@test
+fn the_recipe_book_shows_an_ingredient_as_the_player_has_it() ! Error {
+    for client in protocols() {
+        if client < 768 or client >= 778 { continue }
+        for says in [LOADED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(says).is_empty())
+            var seen = 0
+            for look in looks_for(client).items {
+                if look.id >= LYING { break }
+                let (stack, _) = try there_and_back(mut rig, look.id, "0000", BESIDE)
+                let is = try item_in(stack, client)
+                var model = Writer.new()
+                model.string("minecraft:{look.key()}", MAX_STRING)
+                let named = to_hex(model.into_bytes())
+                // An `item`, and a set of that alone and of a stick and that, which is how the server sends what a recipe takes.
+                for display in [[4, look.id].to_list(), [6, 2, look.id].to_list(), [6, 3, STICK_ITEM, look.id].to_list()] {
+                    let (shown, takes) = try in_the_book(mut rig, display, look.id)
+                    assert(takes == is, "{client}, {says}: {look.id} is {is} in a slot, and the book wants {takes}")
+                    assert(says == DECLINED or to_hex(shown).contains(named), "{client}: the book shows {look.id} as {to_hex(shown)}")
+                }
+                seen += 1
+            }
+            assert(says == DECLINED or seen > 0, "{client}")
+        }
+    }
+}
+
 @test
 fn the_packs_were_made_for_these_stand_ins() {
     for pack in packs() {
