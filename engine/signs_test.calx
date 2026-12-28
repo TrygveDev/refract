@@ -129,14 +129,6 @@ pub fn joined(atlas: mut Atlas, client: i32, pack: bool = false) -> Translator {
     w.varint(63)
     for _ in 0..2 { w.bool(false) }
     _ = down(mut t, client, State.Play, "login", w)
-    // Where the player stands, which says what of the world's height they see up to 1.16.5.
-    var stands = Writer.new()
-    stands.varint(1)
-    for at in [3.5, -60.0, 8.0, 0.0, 0.0, 0.0] { stands.f64(at) }
-    stands.f32(0.0)
-    stands.f32(0.0)
-    stands.i32(0)
-    _ = down(mut t, client, State.Play, "position", stands)
     if pack {
         assert(down(mut t, client, State.Play, "chunk_batch_start", Writer.new()).any(|p| p.name == "resource_pack_send"), "{client}: no pack")
         var loaded = Writer.new()
@@ -145,6 +137,26 @@ pub fn joined(atlas: mut Atlas, client: i32, pack: bool = false) -> Translator {
         loaded.varint(0)
         _ = up(mut t, client, "resource_pack_receive", loaded)
     }
+    // Where the player stands, which says what of the world's height they see up to 1.16.5.
+    var there = Writer.new()
+    there.varint(1)
+    for at in [3.5, -60.0, 8.0, 0.0, 0.0, 0.0] { there.f64(at) }
+    there.f32(0.0)
+    there.f32(0.0)
+    there.i32(0)
+    _ = down(mut t, client, State.Play, "position", there)
+    // The game says that it is there.
+    if client >= 107 {
+        var number = Writer.new()
+        number.varint(1)
+        _ = up(mut t, client, "teleport_confirm", number)
+    }
+    var here = Writer.new()
+    for at in [3.5, f64(at_of(client).y), 8.0] { here.f64(at) }
+    here.f32(0.0)
+    here.f32(0.0)
+    here.u8(1)
+    _ = up(mut t, client, "position_look", here)
     return t
 }
 
