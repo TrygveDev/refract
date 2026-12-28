@@ -1251,6 +1251,7 @@ fetch it the one without the sounds, and then the server's own. After the restar
 
 `--discs 1.20.4,1.21.1,1.21.5 --fresh none --clients none --fetch none --no-asked` is about [the largest music discs](LEGACY_TEXTURES.md#the-largest-discs), in some seven minutes, as a game has its turn after half a minute. Bots that do with several packs what a game does (`lib/pack-game.js`)
 must be told to fetch them while they play, and to put them away before they are there. At the next visit they must be offered them with the others, and fetch nothing. Then they say no, lose the files their game had, stay through a `restart`, and come back after the server was stopped and started. Last the owner denies `data_folder`.
+With `--offline` that server has no network when it is first started, and one from its second start on. It takes Linux and a user who may use `sudo`, as on GitHub: Mojang's names lead nowhere, for that one process only.
 
 `--update-from <refract.calcite>` starts a server with an older Refract, waits until that one has made its packs, stops it, puts the new file in its place and starts it again. The bots must get
 their packs, and the report says how many files were kept, made and deleted. A pack that is still right must be kept as it is, none may be missing, and none that nothing uses may be left. It does so a second time with

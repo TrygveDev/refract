@@ -48,6 +48,7 @@ keeps, and with 1.8 bots that are asked in the chat. One server runs at a time.
                      each version and server (default "none")
   --discs <a,b>      also join one with games that fetch the largest music discs while their players go on, from 1.20.3 to 1.21.5,
                      and come back with them (default "none")
+  --offline          with --discs, the server has no network when it is first started. On Linux, for a user who may use sudo
   --fetch <a,b>      only these fetches, or "none" (default all)
   --no-asked         leave out the message on 1.8
   --pack-plugin <path>  the --clients also join a server with this test plugin, which brings files of its own for the
@@ -75,6 +76,7 @@ run(async () => {
     early: { type: 'string', default: 'none' },
     sounds: { type: 'string', default: 'none' },
     discs: { type: 'string', default: 'none' },
+    offline: { type: 'boolean', default: false },
     fetch: { type: 'string' },
     'no-asked': { type: 'boolean' },
     'pack-plugin': { type: 'string' },
@@ -157,7 +159,7 @@ run(async () => {
   }
   let discs = { ok: true, runs: [], problems: [] }
   if (values.discs !== 'none') {
-    discs = await runDiscs({ protocols: values.discs.split(',').map(v => toProtocol(v.trim())), task: slot, plugin, calcite: values.calcite, logDir: path.join(logDir, 'discs'), log })
+    discs = await runDiscs({ protocols: values.discs.split(',').map(v => toProtocol(v.trim())), task: slot, plugin, calcite: values.calcite, offline: values.offline, logDir: path.join(logDir, 'discs'), log })
     log(`the largest discs: ${discs.ok ? 'PASS' : 'FAIL'} ${discs.problems.join(' | ')}`)
   }
   const fetching = values.fetch === 'none' ? { ok: true, cases: [] } : await runFetching({ task: slot, plugin, calcite: values.calcite, logDir: path.join(logDir, 'fetch'), log, only })

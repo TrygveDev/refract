@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { removeDir, startCalcite } from './backend.js'
+import { defaultCalcite, removeDir, startCalcite } from './backend.js'
 import { PackGame } from './pack-game.js'
 import { visit } from './pack-visitor.js'
 import { repoRoot } from './paths.js'
@@ -19,11 +19,23 @@ import { read } from '../../../tools/textures/sounds.js'
 /** How long somebody stays who is to be offered nothing more: a game has its turn after half a minute, if nobody else has it then. */
 const NOTHING_MORE = 50000
 
+/** On Linux: a Calcite that finds nobody on the internet, as Mojang's names lead nowhere for it, and only for it. It is written to `dir`. */
+function cutOff (calcite, dir) {
+  const [hosts, file] = [path.join(dir, 'hosts'), path.join(dir, 'calcite-without-a-network')]
+  fs.writeFileSync(hosts, ['localhost', 'piston-data.mojang.com', 'piston-meta.mojang.com', 'launchermeta.mojang.com', 'resources.download.minecraft.net'].map(name => `127.0.0.1 ${name}\n`).join(''))
+  // The names belong to the whole machine, so it gets a view of the files of its own, which only root may give it. Then it is an ordinary user's again.
+  fs.writeFileSync(file, `#!/bin/sh
+exec sudo -n unshare --mount sh -c 'mount --bind "$1" /etc/hosts && shift && exec setpriv --reuid=${process.getuid()} --regid=${process.getgid()} --clear-groups env HOME="$0" "$@"' '${os.homedir()}' '${hosts}' '${path.resolve(calcite)}' "$@"
+`, { mode: 0o755 })
+  return file
+}
+
 /**
  * A new server, and a player of each of `protocols` whose game fetches the discs in play, and who then comes back: as they are, on a server that was stopped and
  * started, without the files their game had, and on one that restarts under them. Besides one who says no, and what the owner can turn off.
+ * With `offline` the server has no network when it is first started, which takes Linux and a user who may use sudo.
  */
-export async function runDiscs ({ protocols, task, plugin, calcite, logDir, log }) {
+export async function runDiscs ({ protocols, task, plugin, calcite = defaultCalcite(), offline = false, logDir, log }) {
   const { backend: port } = portsFor(task)
   fs.mkdirSync(logDir, { recursive: true })
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-discs-'))
@@ -34,9 +46,9 @@ export async function runDiscs ({ protocols, task, plugin, calcite, logDir, log 
   const folders = new Map(protocols.map(p => [p, new Map()]))
   let backend
   const count = line => backend.proc.lines.filter(l => line.test(l)).length
-  const start = async (name, options) => {
+  const start = async (name, { says = READY, ...options } = {}) => {
     backend = await startCalcite({ port, calcite, dir, keep: true, sounds: true, copyLogTo: path.join(logDir, `${name}.log`), ...options })
-    if (!await until(() => count(READY), READY_WITHIN)) throw new Error(`${name}: the packs did not come`)
+    if (!await until(() => count(says), READY_WITHIN)) throw new Error(`${name}: the log does not have ${says}`)
   }
   const files = () => fs.existsSync(notes) ? fs.readdirSync(notes).flatMap(name => name === 'id' ? [] : fs.readdirSync(path.join(notes, name)).map(player => `${name}/${player}`)) : []
   /** One player of each version at once. They are offered `want`, fetch `fetches`, and hear the discs as they are if `right`. */
@@ -94,7 +106,23 @@ export async function runDiscs ({ protocols, task, plugin, calcite, logDir, log 
   }
   const staysOn = () => sleep(NOTHING_MORE)
   const back = { want: 'discs textures sounds', fetches: '', right: true }
+  const beside = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-discs-beside-'))
   try {
+    if (offline) {
+      // Calcite needs Mojang's data for its own first start, so that is there already.
+      await (await startCalcite({ port, calcite })).stop()
+      await start('without-a-network', { plugin, calcite: cutOff(calcite, beside), says: /No newer textures for players on older versions/ })
+      const came = await Promise.all(protocols.map(protocol => visit({ port, protocol, name: `First${protocol}` })))
+      await sleep(5000)
+      for (const { bot, offered } of came) {
+        if (offered.length) report.problems.push(`${bot.username} was offered ${offered.join(' ')} by a server without a network`)
+        report.problems.push(...faultLines(backend.proc.lines, bot.username))
+        await bot.quit()
+      }
+      if (count(SOUNDS_MADE) || count(DISCS_MADE)) report.problems.push('packs were made without a network')
+      log(`  without a network: ${report.problems.join(' | ') || 'ok'}`)
+      await backend.stop()
+    }
     await start('first', { plugin })
     const first = await Promise.all(protocols.map(protocol => visit({ port, protocol, name: `First${protocol}` })))
     if (!await until(() => count(SOUNDS_MADE) >= protocols.length && count(DISCS_MADE) >= protocols.length, MADE_WITHIN)) report.problems.push(`${count(SOUNDS_MADE)} packs with sounds were made and ${count(DISCS_MADE)} with discs`)
@@ -141,6 +169,7 @@ export async function runDiscs ({ protocols, task, plugin, calcite, logDir, log 
   } finally {
     await backend?.stop()
     await removeDir(dir)
+    await removeDir(beside)
   }
   report.ok = report.problems.length === 0 && report.runs.length >= 7 * protocols.length && report.runs.every(r => r.problems.length === 0)
   return report
