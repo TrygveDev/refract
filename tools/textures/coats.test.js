@@ -203,7 +203,7 @@ test('a leaf that a stand wears is as much brighter as the game makes it darker,
   // It lies so that the game takes it to look north or south, flat in x from 1.14 on and leaning back on 1.13. Before that it looks there anyway.
   assert.deepEqual([made(404, { as: 5, carrier: true }), made(340, { as: 5, carrier: true })].map(([without]) => without), [64 + 512, 64])
   // One dot of it, from the front alone, is what the pack's check looks for then.
-  const [both, one] = [false, true].map(once => seen(newest, parts('dripleaf_stem'), newest, once).form.spots)
+  const [both, one] = [0, 64].map(how => seen(newest, parts('dripleaf_stem'), newest, how).form.spots)
   assert.ok(one.length * 2 === both.length && both.length > 0)
 })
 

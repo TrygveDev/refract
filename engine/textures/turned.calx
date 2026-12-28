@@ -10,8 +10,8 @@ import textures.cutout.{SIDES, along, corner, elements_of, list, locked, numbers
 /// quarters its picture turns clockwise first, which is what "uvlock" does. What lies on a side of the block that `without` has a bit for, in the
 /// same order but once it is turned, is left out. With `ONE_SIDE` in it a leaf without a thickness has a picture on one side only: games up to 1.14.4 draw what is worn from behind
 /// too, and there the two sides of a leaf would fill each other's holes. That is the upper one, as a game lights what looks up best. With `BRIGHT` what a block draws without shade is left out.
-/// An upright plane from corner to corner looks two ways at once, and a game lights it by the one that its rounding comes to: to the north and south it has half as much light
-/// again as to the east and west. The same plane can be flat in x or in z before it leans, and with `FLAT_X` it is so in x. With `LEANS_BACK` it leans by -45 and not by 45 degrees.
+/// A leaf from corner to corner, which is drawn without shade, looks two ways at once, and a game lights it by the one that its rounding comes to: to the north and south it has half as much light
+/// again as to the east and west. The same leaf can be flat in x or in z before it leans, and with `FLAT_X` it is so in x. With `LEANS_BACK` it leans by -45 and not by 45 degrees.
 pub fn turn_model(source: List<u8>, how: u32, turn: usize, grow: f64, without: u32) -> List<u8> ! String {
     return try turn_models([(source.copy(), how, turn)], grow, without)
 }
@@ -32,7 +32,7 @@ const LEANS_BACK: u32 = 512
 
 fn add_turned(source: List<u8>, how: u32, by: usize, grow: f64, without: u32, out: mut String, particle: mut String) ! String {
     for e in try elements_of(source) {
-        if without & BRIGHT != 0 and (e.get("shade_direction_override") != none or not ((e.get("shade") ?? Json.Null).as_bool() ?? true)) { continue }
+        if without & BRIGHT != 0 and unshaded(e) { continue }
         let (from, to) = (try corner(e, "from"), try corner(e, "to"))
         let (turn, angle) = try turn_of(e, by, without)
         let (one, other) = (turned(from, turn, 8.0), turned(to, turn, 8.0))
@@ -82,6 +82,9 @@ fn add_turned(source: List<u8>, how: u32, by: usize, grow: f64, without: u32, ou
         out.push_str(",\"faces\":\{{shown}\}\}")
     }
 }
+
+// Whether a block draws an element without shade, as 26.4 says it or as the games before it.
+fn unshaded(e: Json) -> bool { return e.get("shade_direction_override") != none or not ((e.get("shade") ?? Json.Null).as_bool() ?? true) }
 
 // What a face calls its picture. A heavy core's model leaves out the hash.
 fn named(face: Json) -> String {
@@ -158,9 +161,9 @@ fn turn_of(e: Json, by: usize, without: u32) -> (usize, f64?) ! String {
     return (turn, if angle.abs() < 0.01 { none } else { some(angle) })
 }
 
-// Whether an element is an upright plane that a game would light as if it looked to the east or west.
+// Whether an element is a leaf that a game would light as if it looked to the east or west.
 fn looks_aside(e: Json, by: usize, back: bool, without: u32) -> bool ! String {
-    if without & (FLAT_X | LEANS_BACK) == 0 { return false }
+    if without & (FLAT_X | LEANS_BACK) == 0 or not unshaded(e) { return false }
     let (from, to) = (try corner(e, "from"), try corner(e, "to"))
     let flat_in_x = from[0] == to[0]
     if not flat_in_x and from[2] != to[2] { return false }
@@ -259,7 +262,7 @@ fn what_leans_leans_the_same_way_once_it_is_turned() {
 // A plane from corner to corner that has a picture on `side`, once its model is turned.
 fn plane(side: String, angle: i64, turn: usize, without: u32) -> String {
     let ends = if side == "north" or side == "south" { "\"from\":[1,0,8],\"to\":[15,16,8]" } else { "\"from\":[8,0,1],\"to\":[8,16,15]" }
-    let element = "\{{ends},\"rotation\":\{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":{angle}\},\"faces\":\{\"{side}\":\{\"uv\":[0,0,16,16],\"texture\":\"#a\"\}\}\}"
+    let element = "\{{ends},\"rotation\":\{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":{angle}\},\"shade\":false,\"faces\":\{\"{side}\":\{\"uv\":[0,0,16,16],\"texture\":\"#a\"\}\}\}"
     return String.from_utf8(turn_model("\{\"elements\":[{element}]\}".to_bytes(), 0, turn, 0.0, without)!)!
 }
 

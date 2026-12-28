@@ -146,9 +146,9 @@ const known = new WeakMap()
  * What a player sees of `parts`, with the models of `jar` and the pictures of `drawn`, as { form, pictures }, or null for what a game draws by itself. `form` has
  * the middle of each dot that shows, as { at, side, lean, of, dot }, and the boxes nothing is seen through, as [from, to]. `side` is where it faces, `lean` how its
  * element is turned, `of` which of `pictures` it is from and `dot` which column and row of that. Both are where they would be if their
- * element weren't turned, and a box has a third entry that says how it is. With `once` a leaf has the picture on one of its sides only.
+ * element weren't turned, and a box has a third entry that says how it is. `how` is as `turnedBy` has it: whether a leaf has the picture on one of its sides only, and which way it lies.
  */
-export function seen (jar, parts, drawn = jar, once = false) {
+export function seen (jar, parts, drawn = jar, how = 0) {
   const list = parts.map(first).map(({ model, x = 0, y = 0, uvlock }) => {
     const { elements = [], textures } = resolve(jar, model)
     const names = [...new Set(elements.flatMap(e => Object.values(e.faces).map(f => lastOf(textures, f.texture.slice(1)))))]
@@ -158,36 +158,39 @@ export function seen (jar, parts, drawn = jar, once = false) {
   if (list.some(p => p.files.includes(null))) return null
   if (!known.has(jar)) known.set(jar, new Map())
   const all = known.get(jar)
-  const key = JSON.stringify([once, ...list.map(p => [p.file, p.turn, p.uvlock, p.names, p.files.map(maskOf)])])
-  if (!all.has(key)) all.set(key, formOf(list, once))
+  const key = JSON.stringify([how, ...list.map(p => [p.file, p.turn, p.uvlock, p.names, p.files.map(maskOf)])])
+  if (!all.has(key)) all.set(key, formOf(list, how))
   return { form: all.get(key), pictures: list.flatMap(p => p.pictures) }
 }
 
 // How an element is turned in a model that is turned `by`, with its model and by itself, as `turn_of` in engine/textures/turned.calx has it: more than 45 degrees are
-// a quarter and some back, and less than a hair is none.
-function turnOf ({ rotation: r }, by) {
+// a quarter and some back, and less than a hair is none. `how` says which way a leaf lies.
+function turnOf (e, by, how) {
+  const r = e.rotation
   let angle = r?.angle ?? 0
   let turn = by
-  if (Math.abs(angle) > 45 && !by.x && r.axis === 'y' && r.origin[0] === 8 && r.origin[2] === 8) {
-    turn = { ...by, y: (by.y + (angle < 0 ? 90 : 270)) % 360 }
+  const back = angle < 0 !== (by.x === 180)
+  const aside = () => by.x % 180 === 0 && isLeaf(e) && (how & LEANS_BACK ? !back : how & FLAT_X && (e.from[0] === e.to[0]) !== (by.y % 180 === 0))
+  if ((Math.abs(angle) === 45 ? aside() : Math.abs(angle) > 45 && !by.x) && r.axis === 'y' && r.origin[0] === 8 && r.origin[2] === 8) {
+    turn = { ...by, y: (by.y + (back ? 90 : 270)) % 360 }
     angle += angle < 0 ? 90 : -90
   }
   return [turn, Math.abs(angle) < 0.01 ? undefined : { ...r, angle }]
 }
 
-function formOf (list, once) {
+function formOf (list, how) {
   const spots = []
   const boxes = []
   let before = 0
   for (const { elements, textures, turn: by, uvlock, names, files } of list) {
     for (const e of elements) {
-      const [turn, askew] = turnOf(e, by)
+      const [turn, askew] = turnOf(e, by, how)
       let whole = !askew?.rescale
-      const how = leaning(askew, turn)
-      const lean = numbered(leans, JSON.stringify(how ?? 0))
-      if (how && whole) turns[lean] = how
-      const gone = once ? backs(e, turn) : []
-      if (how) ways[lean] = how
+      const way = leaning(askew, turn)
+      const lean = numbered(leans, JSON.stringify(way ?? 0))
+      if (way && whole) turns[lean] = way
+      const gone = how & ONE_SIDE ? backs(e, turn) : []
+      if (way) ways[lean] = way
       for (const [side, face] of Object.entries(e.faces)) {
         if (gone.includes(side)) continue
         const which = names.indexOf(lastOf(textures, face.texture.slice(1)))
@@ -210,7 +213,7 @@ function formOf (list, once) {
       }
       if (whole) {
         const ends = [turned(e.from, turn), turned(e.to, turn)]
-        boxes.push([...[Math.min, Math.max].map(end => [0, 1, 2].map(i => end(ends[0][i], ends[1][i]))), ...(how ? [how] : [])])
+        boxes.push([...[Math.min, Math.max].map(end => [0, 1, 2].map(i => end(ends[0][i], ends[1][i]))), ...(way ? [way] : [])])
       }
     }
     before += names.length
@@ -926,7 +929,7 @@ export function torn (files, newest, coats, { patterns, blocks, worn }, protocol
         const upright = its.map(turnsOf)
         const stands = upright.some(Boolean)
         for (const [i, n] of its.entries()) if (wayOf(n) === LID) hinges.set(`models/${given[i]}.json`, newest.json(`models/${first(look.parts[0]).model}.json`).hinge)
-        const one = once({ protocol }, unders?.get(look))
+        const one = (once({ protocol }, unders?.get(look)) ? ONE_SIDE : 0) + flat(protocol)
         const key = JSON.stringify([given, upright, one, none.includes(look) ? [] : look.parts])
         const spun = look.parts.map(p => spunOf(protocol, newest, first(p)))
         const turned = () => spun.every((s, i) => !s || files.json(`models/${given[i]}.json`).display.head.rotation[1] === 180 + s.by)
