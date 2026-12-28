@@ -10,7 +10,7 @@ Older players now see newer mobs as they really look, nine of ten newer blocks a
 
 Your world and settings stay as they are, and there is nothing you have to set. Good to know before you do it:
 
-- **The first start makes the texture packs anew, which takes about 40 seconds.** It was nine with 0.3.0. The server is up meanwhile. Who joins right then waits up to ten seconds, comes in with the old-looking blocks and is asked about the pack as soon as it is there.
+- **The first start makes the texture packs anew, which takes about half a minute.** It was nine seconds with 0.3.0. The server is up meanwhile. Who joins right then waits up to ten seconds, comes in with the old-looking blocks and is asked about the pack as soon as it is there.
 - **Players on older versions download the pack once more.** It is larger, since the mobs are in it: 7.6 MB on 1.9.4, 3.7 on 1.16.5, 2.8 on 1.20.1 and 2.1 on 1.21.4. The newer sounds come on top the next time they join, up to 13 MB. After that they have it.
 - **Your server keeps 100 MB of packs** in `plugins/refract/files/textures` instead of 54, and more with the sounds of each version that has been there.
 - **On Windows** everyone has to join again after a `restart`, whatever version they play. On Linux everyone stays on.
