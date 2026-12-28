@@ -4,10 +4,11 @@
 module steps.s777_778.clientbound
 
 import mappings.mobs.{MOBS}
-import nbt.tag.{Form, read}
+import nbt.tag.{Form, read, write}
 import session.{Seen}
 import std.nbt.{Tag}
 import step.{Ctx, Handler, Quick, Through}
+import steps.s777_778.cages.{TRIAL_SPAWNER, caged, has_cage, is_trial}
 import steps.s777_778.chunk.{biome_sections, open, sections}
 import steps.s777_778.coats.{lay, plays, pull, push}
 import steps.s777_778.hand.{in_own, item_of}
@@ -15,9 +16,11 @@ import steps.s777_778.items.{SetOf}
 import steps.s777_778.looks.{send_alike}
 import steps.s777_778.maps.{FALLING_BLOCK, MENU_JUKEBOX, Maps, PLAYER_778, SILENT_777, is_fire, poi}
 import steps.s777_778.laid.{Coated}
+import steps.s777_778.lights.{Glow}
 import steps.s777_778.obstacles.{Found, set_in}
 import steps.s777_778.packs.{joined}
-import steps.s777_778.shelved.{SHELF}
+import steps.s777_778.particles.{particle_for}
+import steps.s777_778.shelved.{SHELF, states_at}
 import steps.s777_778.shelves.{lay_out}
 import steps.s777_778.store.{Store}
 import steps.s777_778.values.{END, next, particle, recipe_display, slot_display, value}
@@ -30,7 +33,7 @@ import types.lpvec
 import types.sound.{sound_held}
 import types.stats.{Passing}
 import types.substitute.{note}
-import types.text.{NEW_FORM_FROM, copy_down, copy_newest, copy_optional_down}
+import types.text.{NEW_FORM_FROM, copy_down, copy_newest, copy_optional_down, newest}
 import types.text_packets.{chat_type}
 import types.window.{LOOK}
 import wire.{MAX_STRING, Position, Reader, Writer, degrees_to_angle}
@@ -42,6 +45,8 @@ const MAX_LIST: usize = 1048576
 /// finished), as in 26.1 (every server call of `levelEvent` with `Block.getId`).
 const EVENT_BREAK: i32 = 2001
 const EVENT_BRUSHED: i32 = 3008
+/// 1010, a jukebox that starts: the number of its song (`JukeboxSongPlayer.play`).
+const EVENT_JUKEBOX: i32 = 1010
 
 /// The `level_event` type of a fire going out, with its hiss (`SOUND_EXTINGUISH_FIRE`).
 const EVENT_FIRE_OUT: i32 = 1009
@@ -370,14 +375,33 @@ impl Handler<Store> for BlockChange {
         ctx.store.obstacles.set(at, state)
         ctx.store.coats.set(at, state)
         ctx.store.shelves.set(at, state)
+        var glow = Glow {}
+        ctx.store.lights.set(mut glow, at, state)
+        if is_trial(state) { ctx.store.trials = [(at, state)] }
         if ctx.store.changed(at, is_fire(state)) {
             fire_out(mut ctx, at)
         }
         // What the client gets may lie under a coat, which shows by now.
         try lay(mut ctx)
+        shine(mut ctx, glow)
         ctx.w.position(at, ctx.to)
         ctx.w.varint(ctx.store.coats.under(at, state) ?? (try ctx.store.down.maps.state(state)))
         try lay_out(mut ctx)
+    }
+}
+
+// Gives the client the server's light around the blocks in `glow`.
+fn shine(ctx: mut Ctx<Store>, glow: Glow) {
+    for (x, z) in ctx.store.lights.shine(glow, ctx.now()) { ctx.resend_chunk(x, z) }
+}
+
+/// `update_time`, only watched, as it comes every second: chunks that wait to be sent for their light (`lights`).
+pub struct Second {}
+
+impl Handler<Store> for Second {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        for (x, z) in ctx.store.lights.rest(ctx.now()) { ctx.resend_chunk(x, z) }
+        ctx.r.copy_rest_to(mut ctx.w)
     }
 }
 
@@ -430,7 +454,9 @@ impl Handler<Store> for MultiBlockChange {
         ctx.w.varint(i32.wrap(n))
         var obstacles = ctx.store.obstacles.take(x, z)
         var changes = List<(Position, i64)>()
+        var trials = List<(Position, i32)>()
         changes.reserve(n)
+        var glow = Glow {}
         for _ in 0usize..n {
             let record = try ctx.r.varlong()
             let state = i32.wrap(record >> 12)
@@ -440,13 +466,17 @@ impl Handler<Store> for MultiBlockChange {
             if shape >= 0 or not obstacles.is_empty() { set_in(mut obstacles, y, within, shape) }
             ctx.store.coats.set(at, state)
             ctx.store.shelves.set(at, state)
+            ctx.store.lights.set(mut glow, at, state)
+            if is_trial(state) { trials.push((at, state)) }
             if ctx.store.changed(at, is_fire(state)) {
                 fire_out(mut ctx, at)
             }
             changes.push((at, record))
         }
         ctx.store.obstacles.load(x, z, obstacles)
+        if not trials.is_empty() { ctx.store.trials = trials }
         try lay(mut ctx)
+        shine(mut ctx, glow)
         for (at, record) in changes {
             let state = i32.wrap(record >> 12)
             ctx.w.varlong((i64(ctx.store.coats.under(at, state) ?? (try ctx.store.down.maps.state(state))) << 12) | (record & 0xFFF))
@@ -477,25 +507,34 @@ impl Handler<Store> for Chunk {
         }
         let size = try ctx.r.count(MAX_LIST * 8usize)
         let after = try ctx.r.narrow(size)
+        var again = List<(i32, i32, i32)>()
+        if ctx.store.coats.lies_in(x, z) {
+            // What it brings under coats goes by all that is in it.
+            let start = ctx.r.mark()
+            var nothing = Writer.new()
+            let (_, _, found) = try sections(ctx.store.down.maps.ids, ctx.words.client, ctx.store.coats.coats, mut ctx.r, mut nothing)
+            ctx.r.seek(start)
+            again = load_again(mut ctx.store, x, z, found)
+        }
         let part = ctx.w.measure(size)
-        let (fires, obstacles, coated) = try sections(ctx.store.down.maps.ids, ctx.words.client, ctx.store.coats.coats, mut ctx.r, mut ctx.w)
+        let (fires, obstacles, coated) = try sections(ctx.store.down.maps.ids, ctx.words.client, ctx.store.coats.coats, mut ctx.r, mut ctx.w, again)
         ctx.w.measured(part)
         ctx.r.widen(after)
-        remember(mut ctx.store, x, z, fires, obstacles, coated)
+        remember(mut ctx.store, x, z, fires, obstacles)
+        if again.is_empty() { _ = load_again(mut ctx.store, x, z, coated) }
         let entities = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(entities))
-        let shelves = try copy_entities(entities, x, z, ctx.store.shelves.wants(), mut ctx.r, mut ctx.w, mut ctx.words)
+        let shelves = try copy_entities(ctx.store, entities, x, z, packet, mut ctx.r, mut ctx.w, mut ctx.words)
         try stock(mut ctx.store, x, z, shelves, packet, mut ctx.r)
         ctx.r.copy_rest_to(mut ctx.w)
     }
 }
 
 // Remembers what is in the chunk at `x` and `z`, whose sections are numbered from the bottom one, which is 0.
-fn remember(store: mut Store, x: i32, z: i32, fires: own List<Burning>, obstacles: own List<Found>, coated: own List<Coated>) {
+fn remember(store: mut Store, x: i32, z: i32, fires: own List<Burning>, obstacles: own List<Found>) {
     let bottom = store.min_y() else {
         store.fires.unload(x, z)
         store.obstacles.unload(x, z)
-        store.coats.unload(x, z)
         return
     }
     for i in 0usize..fires.len() {
@@ -506,14 +545,21 @@ fn remember(store: mut Store, x: i32, z: i32, fires: own List<Burning>, obstacle
         obstacles[i].section += bottom >> 4
     }
     store.obstacles.load(x, z, obstacles)
-    for i in 0usize..coated.len() {
-        coated[i].section += bottom >> 4
-    }
-    store.coats.load(x, z, coated)
 }
 
-// The `n` block entities of the chunk at `x` and `z`: packed x and z, y, type and data. Gives its shelves with what is on them, if `wanted`.
-fn copy_entities(n: usize, x: i32, z: i32, wanted: bool, r: mut Reader, w: mut Writer, words: mut Words) -> List<(Position, Tag)> ! Error {
+// The same for the blocks with a coat. Gives in which sections a block state has to go as something else, and as what (`Laid.load_again`).
+fn load_again(store: mut Store, x: i32, z: i32, coated: own List<Coated>) -> List<(i32, i32, i32)> {
+    let bottom = store.min_y() else {
+        store.coats.unload(x, z)
+        return []
+    }
+    for i in 0usize..coated.len() { coated[i].section += bottom >> 4 }
+    return store.coats.load_again(x, z, coated).map(|a| (a.0 - (bottom >> 4), a.1, a.2))
+}
+
+// The `n` block entities of the chunk at `x` and `z`: packed x and z, y, type and data. Gives its shelves with what is on them, if the client needs them
+// shown. The packet begins at `packet`.
+fn copy_entities(store: Store, n: usize, x: i32, z: i32, packet: usize, r: mut Reader, w: mut Writer, words: mut Words) -> List<(Position, Tag)> ! Error {
     var shelves = List<(Position, Tag)>()
     for _ in 0usize..n {
         let within = i32(try r.u8())
@@ -521,8 +567,13 @@ fn copy_entities(n: usize, x: i32, z: i32, wanted: bool, r: mut Reader, w: mut W
         w.u8(u8.wrap(within))
         w.i16(y)
         let kind = try r.varint()
+        if has_cage(kind) {
+            let state = if kind == TRIAL_SPAWNER { try state_in(store, within, i32(y), packet, mut r) } else { none }
+            try cage_down(kind, state, mut r, mut w, mut words)
+            continue
+        }
         w.varint(kind)
-        if kind == SHELF and wanted {
+        if kind == SHELF and store.shelves.wants() {
             let start = r.mark()
             if let data = try read(mut r, Form.Nameless) { shelves.push((Position { x: x * 16 + (within >> 4), y: i32(y), z: z * 16 + (within & 15) }, data)) }
             r.seek(start)
@@ -530,6 +581,13 @@ fn copy_entities(n: usize, x: i32, z: i32, wanted: bool, r: mut Reader, w: mut W
         try copy_newest(mut r, mut w, mut words)
     }
     return shelves
+}
+
+// The kind and the data of a block with something in a cage, `state` as in `caged`.
+fn cage_down(kind: i32, state: i32?, r: mut Reader, w: mut Writer, words: mut Words) ! Error {
+    let (now, data) = caged(words.client, kind, state, (try read(mut r, Form.Nameless)) ?? Tag.Compound(LinkedMap<String, Tag>()))
+    w.varint(now)
+    write(mut w, Form.Nameless, some(newest(data, mut words)))
 }
 
 // Remembers the shelves of the chunk at `x` and `z`. Which way they face is in its blocks, which `r` reads again: `packet` is where it begins.
@@ -540,6 +598,26 @@ fn stock(store: mut Store, x: i32, z: i32, shelves: List<(Position, Tag)>, packe
         return
     }
     let after = r.mark()
+    let end = try to_sections(packet, mut r)
+    try store.shelves.load(x, z, bottom, mut r, shelves)
+    r.widen(end)
+    r.seek(after)
+}
+
+// The state of the block with this y, whose x and z are packed in `within`, in the chunk packet that begins at `packet`. None if the world's bottom isn't
+// known.
+fn state_in(store: Store, within: i32, y: i32, packet: usize, r: mut Reader) -> i32? ! Error {
+    let bottom = store.min_y() else return none
+    let after = r.mark()
+    let end = try to_sections(packet, mut r)
+    let states = try states_at(mut r, [((y - bottom) >> 4, ((y - bottom) & 15) << 8 | (within & 15) << 4 | (within >> 4))])
+    r.widen(end)
+    r.seek(after)
+    return some(states[0])
+}
+
+// Goes back to the sections of the chunk packet that begins at `packet`, and leaves `r` with them alone. Gives what to widen it to again.
+fn to_sections(packet: usize, r: mut Reader) -> usize ! Error {
     r.seek(packet)
     try r.skip(8usize)
     for _ in 0usize..(try r.count(MAX_LIST)) {
@@ -548,33 +626,37 @@ fn stock(store: mut Store, x: i32, z: i32, shelves: List<(Position, Tag)>, packe
         try r.skip(longs * 8usize)
     }
     let size = try r.count(MAX_LIST * 8usize)
-    let end = try r.narrow(size)
-    try store.shelves.load(x, z, bottom, mut r, shelves)
-    r.widen(end)
-    r.seek(after)
+    return try r.narrow(size)
 }
 
 impl Through<Store> for Chunk {
     fn pass(store: mut Store, column: mut Column, words: mut Words) -> bool ! Error {
         let packet = column.r.mark()
         let (fires, obstacles, coated) = (try open(words.client, store.coats.coats, mut column)) else return false
+        // The palettes still have 26.4's states.
+        var under = List<(usize, i32)>()
+        for (section, state, other) in load_again(mut store, column.x, column.z, coated) {
+            let s = column.sections[usize.wrap(section)]
+            for i in s.from..s.to { if column.states[i] == state { under.push((i, other)) } }
+        }
         if not column.map_states(store.down.maps.ids.maps.value.states) { return false }
+        for (i, state) in under { column.states[i] = state }
         let entities = try column.r.count(MAX_LIST)
         var shelves = List<(Position, Tag)>()
         if entities > 0 {
             var w = Writer.new()
-            shelves = try copy_entities(entities, column.x, column.z, store.shelves.wants(), mut column.r, mut w, mut words)
+            shelves = try copy_entities(store, entities, column.x, column.z, packet, mut column.r, mut w, mut words)
             column.count = i32.wrap(entities)
             column.entities = Reader.new(w.into_bytes())
         }
         column.light = column.r.mark()
-        remember(mut store, column.x, column.z, fires, obstacles, coated)
+        remember(mut store, column.x, column.z, fires, obstacles)
         try stock(mut store, column.x, column.z, shelves, packet, mut column.r)
         return true
     }
 }
 
-/// `tile_entity_data` (vanilla `block_entity_data`): the texts in its data. The types are the same.
+/// `tile_entity_data` (vanilla `block_entity_data`): the texts in its data. The types are the same, but for a cage the client lacks (`cages`).
 pub struct BlockEntityData {}
 
 impl Handler<Store> for BlockEntityData {
@@ -582,6 +664,14 @@ impl Handler<Store> for BlockEntityData {
         let at = try ctx.r.position(ctx.from)
         ctx.w.position(at, ctx.to)
         let kind = try ctx.r.varint()
+        if has_cage(kind) {
+            var state: i32? = none
+            if kind == TRIAL_SPAWNER {
+                for (place, known) in ctx.store.trials { if place == at { state = some(known) } }
+            }
+            try cage_down(kind, state, mut ctx.r, mut ctx.w, mut ctx.words)
+            return
+        }
         ctx.w.varint(kind)
         if kind == SHELF and ctx.store.shelves.wants() {
             let start = ctx.r.mark()
@@ -738,7 +828,12 @@ impl Handler<Store> for LevelEvent {
         }
         ctx.w.i32(event)
         ctx.w.position(at, ctx.to)
-        ctx.w.i32(if event == EVENT_BREAK or event == EVENT_BRUSHED { try ctx.store.down.maps.state(data) } else { data })
+        ctx.w.i32(match event {
+            EVENT_BREAK | EVENT_BRUSHED => try ctx.store.down.maps.state(data),
+            // The song with the pack's own recording, if the client has the pack and its game not the song.
+            EVENT_JUKEBOX => if ctx.store.sounding { ctx.store.recorded.get(data) ?? data } else { data },
+            _ => data,
+        })
         try ctx.r.copy_to(mut ctx.w, 1usize)
     }
 }
@@ -769,12 +864,12 @@ impl Handler<Store> for BlockAction {
 }
 
 /// `world_particles` (vanilla `level_particles`): the particle, which comes first in 26.3 and
-/// 26.4.
+/// 26.4. One the client's game doesn't have is another one here (`particles`).
 pub struct LevelParticles {}
 
 impl Handler<Store> for LevelParticles {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        try particle(ctx.store.down, mut ctx.r, mut ctx.w)
+        try particle_for(ctx.words.client, ctx.store.down, mut ctx.r, mut ctx.w)
         ctx.r.copy_rest_to(mut ctx.w)
     }
 }

@@ -1,0 +1,45 @@
+/// What a server has a tooltip leave out, for a game that can't leave it out by itself.
+///
+/// From 1.21.5 on a stack says which of its components a tooltip leaves out, or that there is none at all. Menus of plugins live on that: a pane
+/// that only fills a place, a sword that is a button. 1.21.4 has no way to leave out the lore, 1.20.4 none to leave out the name, and
+/// what is on a disc was the disc's own to write up to 1.20.6. What an item has by itself, such as a sword's damage, goes down in `types.item`.
+///
+/// So the stack loses its lore there, and its name is an empty one: of a tooltip nobody is to see there is a little box without a word. Nothing
+/// is noted, because a stack that a creative player hands back is made whole at the end (`whole`).
+module steps.s777_778.quiet
+
+import steps.s777_778.maps.{Maps}
+import steps.s777_778.own_lines.{HIDDEN_WITH, SAYS_ITSELF, disc, say}
+import steps.s777_778.unseen.{compound, leave_out, put, said}
+import types.patch.{CUSTOM_NAME, JUKEBOX_PLAYABLE_778, LORE, Patch, TOOLTIP_DISPLAY}
+import wire.{Reader, Writer}
+
+/// 1.20.4, the last game whose tooltips always have the name.
+const ALWAYS_NAMED: i32 = 765
+/// 1.21.4, the last one whose tooltips always have the lore.
+const ALWAYS_LORE: i32 = 769
+
+const MAX_LIST: usize = 256
+
+/// Has the tooltip of a stack of `item` say no more than the server wants, for a client of protocol `client`. `songs` are the server's.
+pub fn quiet(patch: mut Patch, item: i32, songs: List<String>, maps: Maps, client: i32) ! Error {
+    if client > ALWAYS_LORE { return }
+    let body = patch.body_of(TOOLTIP_DISPLAY) else return
+    var r = Reader.new(body)
+    if try r.bool() {
+        if client > ALWAYS_NAMED { return }
+        try patch.take_out(LORE, LORE)
+        patch.uncall()
+        var one = Writer.new()
+        try put(mut one, compound([("text", said(""))]), maps)
+        _ = patch.call(CUSTOM_NAME, CUSTOM_NAME, one)
+        return
+    }
+    var hidden: List<i32> = []
+    for _ in 0usize..(try r.count(MAX_LIST)) { hidden.push(try r.varint()) }
+    if hidden.contains(LORE) { try patch.take_out(LORE, LORE) }
+    let plays = (try maps.component(JUKEBOX_PLAYABLE_778)) else return
+    if not hidden.contains(plays) { return }
+    let song = disc(item) else return
+    if client < SAYS_ITSELF { try leave_out(mut patch, HIDDEN_WITH, maps) } else { _ = try say(mut patch, song, songs, maps) }
+}

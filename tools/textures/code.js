@@ -9,6 +9,8 @@ import { bare } from './files.js'
 import { BUILD, box, moved } from './shapes.js'
 import { PLACES, facing, leaning, partsOf, turned } from './states.js'
 
+/** The first protocol (1.21.9) that has every block there are shapes for here. */
+export const DRAWN = 773
 const TURN = { south: 0, west: 90, north: 180, east: 270 }
 
 const round = n => Math.round(n * 1000) / 1000 + 0
@@ -180,7 +182,7 @@ export function withShapes (jar) {
     const files = new Map([...BLOCKS].map(([name, states]) => [`blockstates/${name}.json`, { variants: Object.fromEntries(states.map(([when, ...how]) => [when, { model: modelOf(...how) }])) }]))
     for (const [name, model] of models) files.set(`models/${name}.json`, model)
     for (const [name, parts] of BESIDE) files.set(`blockstates/${name}.json`, beside(jar.json(`blockstates/${name}.json`), parts))
-    known.set(jar, { has: file => files.has(file) || jar.has(file), json: file => files.get(file) ?? jar.json(file), read: file => jar.read(file) })
+    known.set(jar, { has: file => files.has(file) || jar.has(file), json: file => files.get(file) ?? jar.json(file), read: file => jar.read(file), list: folder => jar.list(folder) })
   }
   return known.get(jar)
 }

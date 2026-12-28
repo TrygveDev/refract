@@ -26,6 +26,11 @@ const GLOBAL_POS = ['container', [{ name: 'dimensionName', type: 'string' }, { n
  * right there. Mojang's own code says so (`tools/texts`), and docs/dev/TESTING.md lists the fields.
  */
 const CORRECTIONS = [
+  // Falling dust came with 1.10 and has the number of its block (`EnumParticleTypes` of the 1.12.2 jar).
+  [210, 340, (types, play) => {
+    const { fields } = field(play.packet_world_particles, 'data').type[1]
+    fields[46] = fields[37]
+  }],
   [755, 758, (types, play) => {
     const to = field(play.packet_sculk_vibration_signal, 'destination').type[1]
     to.fields = { 'minecraft:block': to.fields.block, 'minecraft:entity': to.fields.entityId }

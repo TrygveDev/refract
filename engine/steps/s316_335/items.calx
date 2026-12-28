@@ -24,7 +24,7 @@ const TILES: [(str, str); 23] = [
     ("skull", "Skull"), ("structure_block", "Structure"), ("dispenser", "Trap"),
 ]
 
-const MOBS: [(str, str); 36] = [
+const MOBS: [(str, str); 38] = [
     ("bat", "Bat"), ("blaze", "Blaze"), ("cave_spider", "CaveSpider"), ("chicken", "Chicken"), ("cow", "Cow"),
     ("creeper", "Creeper"), ("enderman", "Enderman"), ("endermite", "Endermite"), ("ghast", "Ghast"), ("guardian", "Guardian"),
     ("horse", "EntityHorse"), ("magma_cube", "LavaSlime"), ("mooshroom", "MushroomCow"), ("ocelot", "Ozelot"),
@@ -33,6 +33,8 @@ const MOBS: [(str, str); 36] = [
     ("spider", "Spider"), ("squid", "Squid"), ("villager", "Villager"), ("villager_golem", "VillagerGolem"), ("witch", "Witch"),
     ("wither", "WitherBoss"), ("wolf", "Wolf"), ("zombie", "Zombie"), ("armor_stand", "ArmorStand"), ("giant", "Giant"),
     ("ender_dragon", "EnderDragon"), ("ender_crystal", "EnderCrystal"),
+    // What turns in a cage without a mob (`steps.s777_778.cages`).
+    ("item", "Item"), ("area_effect_cloud", "AreaEffectCloud"),
 ]
 
 fn tag_key(tag: Tag) -> String {
@@ -123,8 +125,11 @@ fn mob(tag: mut Tag, hi: i32, up: bool) {
         let profession = (tag.remove(String("Profession")) ?? Tag.End).as_int() ?? 0i64
         let variant = if profession >= 0i64 and profession <= 4i64 { i32.wrap(profession) + 1 } else { 1 }
         _ = tag.insert(String("ZombieType"), Tag.Int(if name == "husk" { 6 } else { variant }))
-    } else if name == "evocation_illager" or name == "vindication_illager" {
+    } else if name == "evocation_illager" {
         rename(mut tag, "Witch")
+    } else if name == "vindication_illager" {
+        rename(mut tag, "Zombie")
+        _ = tag.insert(String("ZombieType"), Tag.Int(4))
     } else if name == "vex" { rename(mut tag, "Bat") }
     else {
         for (i, horse) in ["donkey", "mule", "zombie_horse", "skeleton_horse", "llama"].enumerate() {

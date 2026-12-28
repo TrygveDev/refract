@@ -299,7 +299,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     player = makePlayer({ client, server, display, shotsDir, report, log, question, lost: gaveUp, fits: asDrawn(recorded, shotsDir) })
     player.ears = ears
     player.other = another(name => visit({ port, protocol: kind === 'calcite' ? NEWEST : toProtocol(version), name }))
-    const seesList = async () => {
+    const seesList = async ({ byTitle } = {}) => {
       // The game takes the server's pack off first, and says when it has read its own things again. The loading screen goes
       // away slowly then and takes no clicks. Several games on one machine take longer to get there.
       const [began, most, from] = [Date.now(), turn ? 9000 : 5000, leaves.at(-1)]
@@ -308,6 +308,10 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       if (turn) await sleep(most)
       else await player.sees([2, 2], colour => !loading(colour), Math.max(0, most - (Date.now() - began)))
       await sleep(300)
+      if (byTitle) {
+        await player.clickAt(fromMiddle(display, [0, Math.floor(size.height / GUI_SCALE / 4) + 82 - size.height / GUI_SCALE / 2]))
+        await sleep(1500)
+      }
       player.shot('the server list')
       since = { client: client.lines.length, server: server.lines.length }
     }
@@ -349,7 +353,8 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       await player.clickAt(fromMiddle(display, middle))
       player.worldChanged()
       await server.waitFor(new RegExp(`${name} lost connection: Disconnected`), 10000, from)
-      await seesList()
+      // 1.8.0 goes to its title screen, 1.8.9 to the list.
+      await seesList({ byTitle: version === '1.8' })
     }
     player.leaveAndJoin = async () => {
       await player.leave()

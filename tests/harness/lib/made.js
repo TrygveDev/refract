@@ -15,14 +15,17 @@ export const MAKERS = [
     args: ['--minecraft-data', MINECRAFT_DATA],
     makes: /^engine\/gen\/(versions|packets|carriers)\.calx$|^engine\/mappings\/(mappings\.bin|(data|names|mobs|stack_sizes|sounds)\.calx)$|^docs\/steps\/(diff|mappings)\//
   },
+  { by: 'tools/blocks/names.mjs', makes: /^engine\/gen\/blocks\.calx$/ },
   { by: 'tools/blocks/picks.mjs', makes: /^engine\/gen\/picks\.calx$/ },
   { by: 'tools/blocks/numbers.mjs', makes: /^engine\/gen\/numbers\.calx$/ },
   { by: 'tools/textures/sounds.js', args: ['--write'], makes: /^engine\/gen\/sounds\.(bin|calx)$/ },
   { by: 'tools/blocks/breaks.mjs', facts: 'newest', makes: /^engine\/gen\/(breaks|places)\.calx$/ },
   { by: 'tools/textures/build.js', also: ['tools/textures/pack.calx'], long: true, makes: /^engine\/gen\/(looks\.(bin|calx)|textures\.bin)$|^docs\/BLOCK_LOOKS\.md$|^tools\/textures\/(made|aims)\.json$/ },
   { by: 'tools/blocks/obstacles.mjs', makes: /^engine\/gen\/obstacles\.calx$/ },
+  { by: 'tools/blocks/lights.mjs', makes: /^engine\/gen\/lights\.calx$/ },
   { by: 'tools/blocks/shelved.mjs', makes: /^engine\/gen\/shelved\.calx$/ },
   { by: 'tools/blocks/solid.mjs', makes: /^engine\/gen\/solid\.calx$/ },
+  { by: 'tools/blocks/aims.mjs', makes: /^engine\/gen\/aims\.calx$/ },
   { by: 'tools/blocks/met.mjs', makes: /^tools\/blocks\/met\.json$/ },
   { by: 'tools/textures/loudness.js', measured: true, makes: /^engine\/gen\/loudness\.calx$/ },
   { by: 'tests/harness/bin/entities.js', measured: true, makes: /^docs\/ENTITIES\.md$/ },
@@ -33,7 +36,7 @@ export const MAKERS = [
 ]
 
 /** What a program made once out of what isn't here at all. A conflict in one of them is for whoever has that. */
-export const FROM_ELSEWHERE = /^data\/(registries|supplement|semantics)\/|^engine\/words\/keys\.(txt|calx)$|^engine\/steps\/(all|s761_762\/worn)\.calx$|^tools\/datagen\/mappings\/recordings\.txt$|^tools\/registries\/sounds-1\.8\.txt$|^tools\/blocks\/shapes\.bin$|^tools\/textures\/measured\.txt$/
+export const FROM_ELSEWHERE = /^data\/(registries|supplement|semantics)\/|^engine\/words\/keys\.(txt|calx)$|^engine\/steps\/(all|s761_762\/worn)\.calx$|^tools\/datagen\/mappings\/recordings\.txt$|^tools\/registries\/sounds-1\.8\.txt$|^tools\/blocks\/(shapes|lights)\.bin$|^tools\/textures\/measured\.txt$/
 
 export const makerOf = (file) => MAKERS.find(m => m.makes.test(file)) ?? null
 

@@ -647,7 +647,8 @@ features in one day made an evening 16 % dearer, though each of them wanted only
 - In `enter`, call it only behind that bit: `if who & FOR_… != 0 { … }`. Never call it for every packet to let it find out by itself.
 - When the IDs hang on what goes on, as with a mob that is followed, ask something that is already there: a flag, or whether a list is
   empty. No list is made for it (`x.watched()` makes one each time), and `self.routes.copy()` comes after the question.
-- `node tests/harness/bin/same-bytes.js` shows that nothing changed for whoever doesn't have the feature.
+- `node tests/harness/bin/same-bytes.js` shows that nothing changed for whoever doesn't have the feature. `ci` counts what a mob's move costs and
+  is red when it is more than before ([What a small packet costs](TESTING.md#what-a-small-packet-costs)).
 
 ## Calx, as much as a step needs
 

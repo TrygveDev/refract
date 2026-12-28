@@ -1,5 +1,5 @@
 // A mob the client does not have is shown as another one. Its real name must come with it, shown only
-// when the player aims at it, but for enemies 1.8 shows as something harmless (engine/stand_ins.calx, `MISTAKEN`), and a name tag must still win.
+// when the player aims at it, but for those 1.8 shows as something they aren't at all (engine/stand_ins.calx, `MISTAKEN`), and a name tag must still win.
 import { HOME } from '../context.js'
 import { listen, summon } from '../entities.js'
 
@@ -13,7 +13,7 @@ const MOBS = [
 ]
 
 /** Those whose name always shows on 1.8. */
-const MISTAKEN = ['hoglin', 'axolotl', 'warden', 'happy_ghast']
+const MISTAKEN = ['polar_bear', 'hoglin', 'axolotl', 'warden', 'happy_ghast', 'sulfur_cube']
 
 /** Fish there are an item on a stand. Nobody can aim at the mob below it, so the stand shows their name too (engine/steps/s047_107/fish.calx). */
 const FISH = ['pufferfish']

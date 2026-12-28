@@ -7,6 +7,7 @@ import nbt.tag.{Form, copy}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, Through}
 import steps.s776_777.cushions
+import steps.s776_777.pots.{data_down, entities_down}
 import steps.s776_777.store.{CUSHION, FALLING_BLOCK, MAP_DECORATIONS_776, PLAYER, SLEEP_IN_STRAW_BED, Store, Teleport}
 import types.changed.{pass_records}
 import types.chunk.{sections}
@@ -182,7 +183,7 @@ impl Handler<Store> for RemoveEntities {
             let id = try ctx.r.varint()
             _ = ctx.store.entities.remove(id)
             gone.push(id)
-            if let seen = cushions.remove(mut ctx, id) { gone.push(seen) }
+            for seen in cushions.remove(mut ctx, id) { gone.push(seen) }
         }
         if gone.len() == n {
             ctx.pass()
@@ -513,7 +514,7 @@ fn light(r: mut Reader, w: mut Writer) ! Error {
 }
 
 /// `map_chunk` (vanilla `level_chunk_with_light`): block states mapped (`types.chunk`) and the
-/// light masks as longs. Block entity types are the same in both (registry reports).
+/// light masks as longs. Block entity types are the same in both (registry reports), and their data but for a decorated pot (`pots`).
 pub struct Chunk {}
 
 impl Handler<Store> for Chunk {
@@ -533,13 +534,9 @@ impl Handler<Store> for Chunk {
         try sections(ctx.store.down.ids, mut ctx.r, mut ctx.w)
         ctx.w.measured(part)
         ctx.r.widen(after)
-        let n = try ctx.r.count(MAX_LIST)
-        ctx.w.varint(i32.wrap(n))
-        for _ in 0usize..n {
-            try ctx.r.copy_to(mut ctx.w, 3usize)
-            ctx.w.varint(try ctx.r.varint())
-            try copy_nbt(mut ctx.r, mut ctx.w)
-        }
+        let n = i32.wrap(try ctx.r.count(MAX_LIST))
+        ctx.w.varint(n)
+        try entities_down(n, mut ctx.r, mut ctx.w)
         try light(mut ctx.r, mut ctx.w)
     }
 }
@@ -547,12 +544,29 @@ impl Handler<Store> for Chunk {
 impl Through<Store> for Chunk {
     fn pass(store: mut Store, column: mut Column, words: mut Words) -> bool ! Error {
         if not column.map_states(store.down.ids.maps.value.states) { return false }
+        if column.count > 0 {
+            var w = Writer.new()
+            try entities_down(column.count, mut column.entities, mut w)
+            column.entities = Reader.new(w.into_bytes())
+        }
         column.r.seek(column.light)
         for _ in 0..4 {
             try bitset(mut column.r, mut column.masks)
         }
         column.light = column.r.mark()
         return true
+    }
+}
+
+/// `tile_entity_data` (vanilla `block_entity_data`): the sides of a decorated pot (`pots`).
+pub struct BlockEntityData {}
+
+impl Handler<Store> for BlockEntityData {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        try ctx.r.copy_to(mut ctx.w, 8usize)
+        let kind = try ctx.r.varint()
+        ctx.w.varint(kind)
+        try data_down(kind, mut ctx.r, mut ctx.w)
     }
 }
 
@@ -606,8 +620,7 @@ impl Handler<Store> for PlayerChat {
     }
 }
 
-/// `tile_entity_data`, `block_change`, `multi_block_change`, `world_event`, `block_action`:
-/// block states and blocks.
+/// `block_change`, `multi_block_change`, `world_event`, `block_action`: block states and blocks.
 pub struct BlockChange {}
 
 impl Handler<Store> for BlockChange {

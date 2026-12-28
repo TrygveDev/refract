@@ -11,6 +11,7 @@ import text from './text.js'
 import newerTexts from './newer-texts.js'
 import hotbarLine from './hotbar-line.js'
 import newerPotions from './newer-potions.js'
+import menuItems from './menu-items.js'
 import commands from './commands.js'
 import question from './question.js'
 import kick from './kick.js'
@@ -54,12 +55,15 @@ import stonecutter from './stonecutter.js'
 import newBlocks from './new-blocks.js'
 import blockLooks from './block-looks.js'
 import blockDisplays from './block-displays.js'
+import cages from './cages.js'
 import wholeBlocks from './whole-blocks.js'
+import buildOn from './build-on.js'
 import tripwire from './tripwire.js'
 import stand from './stand.js'
 import steerThrough from './steer-through.js'
 import walkThrough from './walk-through.js'
 import softGround from './soft-ground.js'
+import newerLights from './newer-lights.js'
 import oneClick from './one-click.js'
 import waterPlants from './water-plants.js'
 import storage from './storage.js'
@@ -92,6 +96,7 @@ import hidden from './hidden.js'
 import lines from './lines.js'
 import holding from './holding.js'
 import bubbles from './bubbles.js'
+import particles from './particles.js'
 import falls from './falls.js'
 import riptide from './riptide.js'
 import signs from './signs.js'
@@ -110,9 +115,9 @@ import hoard from './hoard.js'
 export const STAGES = [
   dig,
   newBlocks,
-  blockLooks, blockDisplays, wholeBlocks, tripwire,
+  blockLooks, blockDisplays, cages, wholeBlocks, buildOn, tripwire,
   stand,
-  walkThrough, softGround, steerThrough,
+  walkThrough, softGround, newerLights, steerThrough,
   oneClick, waterPlants,
   refused,
   pickup,
@@ -122,7 +127,7 @@ export const STAGES = [
   fire,
   teleport, teleportKinds,
   text,
-  newerTexts, hotbarLine, newerPotions,
+  newerTexts, hotbarLine, newerPotions, menuItems,
   kick,
   // Before `commands`, which types so many that the server ends the connection at the next one of a player who is no operator.
   question,
@@ -183,6 +188,7 @@ export const STAGES = [
   stacks,
   holding,
   bubbles,
+  particles,
   falls,
   riptide,
   creative, pickBlock,

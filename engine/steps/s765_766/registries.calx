@@ -14,6 +14,7 @@ import std.nbt.{Tag}
 import step.{Ctx, Handler}
 import steps.s762_763.names.{NEW_TEMPLATES_763}
 import steps.s765_766.store.{Synced, Store, index_of}
+import types.rules.{FLAT_FROM}
 import types.tags.{pass_by, pass_tags}
 import wire.{MAX_STRING, Reader, Writer}
 
@@ -88,7 +89,8 @@ pub struct ConfigTags {}
 impl Handler<Store> for ConfigTags {
     fn run(ctx: mut Ctx<Store>) ! Error {
         var body = Writer.new()
-        try tags_body(ctx.store, mut ctx.r, mut body)
+        let blocks = try tags_body(ctx.store, mut ctx.r, mut body)
+        if ctx.words.client < FLAT_FROM { ctx.store.block_tags = blocks }
         send_codec(mut ctx)
         ctx.to_client("tags", body)
     }
@@ -99,7 +101,8 @@ pub struct PlayTags {}
 
 impl Handler<Store> for PlayTags {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        try tags_body(ctx.store, mut ctx.r, mut ctx.w)
+        let blocks = try tags_body(ctx.store, mut ctx.r, mut ctx.w)
+        if ctx.words.client < FLAT_FROM { ctx.store.block_tags = blocks }
     }
 }
 
@@ -289,28 +292,31 @@ fn nested(level: own LinkedMap<String, Tag>) -> LinkedMap<String, Tag> {
 /// types get their 1.20.4 IDs, without the ones 1.20.4 lacks (a fallback would put another
 /// thing in the tag); banner patterns are numbered by name in 1.20.4's built-in order; the
 /// other registries are the same in both (registry reports) or the server's own order
-/// (synchronized ones, sent in that order in the codec).
-pub fn tags_body(s: Store, r: mut Reader, w: mut Writer) ! Error {
+/// (synchronized ones, sent in that order in the codec). Gives the tags of blocks as they were written.
+pub fn tags_body(s: Store, r: mut Reader, w: mut Writer) -> List<u8> ! Error {
     let n = try r.count(MAX_LIST)
     var body = Writer.new()
     var kept = 0
+    var blocks: List<u8> = []
     for _ in 0usize..n {
         let registry = try r.string(MAX_STRING)
         let keep = TAGGED_765.position(|t| registry == t) != none
         var one = Writer.new()
-        one.string(registry, MAX_STRING)
         if registry == "minecraft:banner_pattern" {
             try pass_by(mut r, mut one, |id| if let name = s.entry_name("minecraft:banner_pattern", id) { index_of(s.banner_names, name) ?? -1 } else { -1 })
         } else {
             try pass_tags(registry, s.down, s.up, mut r, mut one)
         }
         if keep {
-            body.raw(one.into_bytes())
+            body.string(registry, MAX_STRING)
+            body.append(one)
             kept += 1
+            if registry == "minecraft:block" { blocks = one.into_bytes() }
         }
     }
     w.varint(kept)
     w.raw(body.into_bytes())
+    return blocks
 }
 
 /// `encryption_begin` (login): 1.20.5 appended whether the client should authenticate with

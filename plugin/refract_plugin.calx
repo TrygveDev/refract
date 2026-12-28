@@ -1,9 +1,11 @@
 /// Calcite owns the socket, transport, authentication and admission checks.
 /// Refract claims only known non-native protocols, with one engine per connection.
-import calcite.{ABI_MAJOR, ABI_MINOR, AbiError, CALL_KIND_ASYNC, CALL_KIND_FRAME, CALL_KIND_MESSAGE, CALL_KIND_PACKET, CALL_KIND_TASK, Connection, DIRECTION_CLIENTBOUND, DIRECTION_SERVERBOUND, FRAME_DIRECTION_CLOSED, GlobalCtx, LOG_LEVEL_INFO, LOG_LEVEL_WARN, NetCtx, PRIORITY_EARLY, PROTOCOL_STATE_HANDSHAKE, PROTOCOL_STATE_LOGIN, PROTOCOL_STATE_PLAY, PROTOCOL_STATE_STATUS, RegionCtx, STATUS_BAD_ARGUMENT, STATUS_OK, TRANSLATE_FLAG_CONNECTION_HEAP, TRANSLATE_FLAG_LEGACY_LOGIN, TRANSLATE_FLAG_RESUME}
+import calcite.{ABI_MAJOR, AbiError, CALL_KIND_ASYNC, CALL_KIND_FRAME, CALL_KIND_MESSAGE, CALL_KIND_PACKET, CALL_KIND_TASK, Connection, DIRECTION_CLIENTBOUND, DIRECTION_SERVERBOUND, FRAME_DIRECTION_CLOSED, GlobalCtx, LOG_LEVEL_INFO, LOG_LEVEL_WARN, NetCtx, PRIORITY_EARLY, PROTOCOL_STATE_HANDSHAKE, PROTOCOL_STATE_LOGIN, PROTOCOL_STATE_PLAY, PROTOCOL_STATE_STATUS, RegionCtx, STATUS_BAD_ARGUMENT, STATUS_OK, TRANSLATE_FLAG_CONNECTION_HEAP, TRANSLATE_FLAG_LEGACY_LOGIN, TRANSLATE_FLAG_RESUME}
 import calcite.abi.{ConnectionFrames, connection_frame}
-import blocks.{AROUND, BLOCKS, DIGS, HALVES, LOOKS, PLANTS, SIGHT, TRIED, answer, ask, ask_plants, ask_tried}
+import asking.{Asking}
+import blocks.{AIMS, AROUND, BLOCKS, DIGS, HALVES, LOOKS, PLANTS, SIGHT, TRIED, answer}
 import calcite.kit.{to_bytes}
+import clouds
 import memory
 import debug.{Debug, Sent, client_fields, quiet_summary, server_fields, summary, trace_line}
 import refract.diag.{loss_name}
@@ -30,8 +32,10 @@ import wakes
 
 const CURRENT: Connection = Connection { raw: 0x0900000000000000 }
 
-/// The first public Calcite with the plugin API of the pinned SDK (plugin/get-sdk.sh). Change the two together.
-const NEEDS: str = "nightly build of 24 December 2026"
+/// The plugin API Refract can't do without, 1.26, as plugin.toml asks for it. The pinned SDK (plugin/get-sdk.sh) is of a newer one.
+const NEEDS_MINOR: u32 = 26
+/// The first Calcite with that API that isn't a nightly build. Change the two together.
+const NEEDS: str = "1.0.0"
 
 @export_c("calcite_v1_on_load")
 fn load(ctx: u64) -> i32 {
@@ -50,6 +54,7 @@ fn load(ctx: u64) -> i32 {
     say_global(g, LOG_LEVEL_INFO, settings.told())
     // So are the textures: without them, older clients see the usual stand-ins.
     turns.begin(g)
+    clouds.settle(g, settings)
     if let err(e) = textures.start(g, settings) {
         say_global(g, LOG_LEVEL_WARN, "Could not start fetching newer textures ({e.name()})")
     }
@@ -168,6 +173,8 @@ struct Session {
     told: bool = false
     // The packs the client had before a restart (`Translator.keep_packs`).
     kept: List<u8> = []
+    // What the region is asked about blocks.
+    asking: Asking = Asking {}
 }
 
 fn create() -> dyn ConnectionFrames { return Session { output: Output.new() } }
@@ -265,7 +272,7 @@ impl Session {
             tell_of_clicks(net)
         }
         if let t = mut self.translator {
-            self.problems += try relay(net, mut t, mut self.output, mut self.debug, mut self.lost, self.player, self.protocol, direction, packet)
+            self.problems += try relay(net, mut t, mut self.output, mut self.debug, mut self.lost, mut self.asking, self.player, self.protocol, direction, packet)
             // Calcite hands this to the process after a restart (`claim`).
             if let packs = t.packs_kept() { try net.connection_state_write(CURRENT, packs) }
         }
@@ -318,7 +325,7 @@ impl Session {
             t.set_state(State.Login)
             var out = Output.new()
             var quiet = Debug {}
-            _ = try relay(net, mut t, mut out, mut quiet, mut self.lost, self.player, self.protocol, direction, packet)
+            _ = try relay(net, mut t, mut out, mut quiet, mut self.lost, mut self.asking, self.player, self.protocol, direction, packet)
         } else if packet == 3 {
             var r = Reader.new(try net.packet_read())
             let ok(threshold) = r.varint() else fail invalid()
@@ -365,10 +372,15 @@ fn tell_of_clicks(net: NetCtx) {
 
 // Translates one frame and sends what came of it. Returns how many problems the translator
 // reported. `told` has the kinds the log was told of for this connection.
-fn relay(net: NetCtx, t: mut Translator, out: mut Output, dbg: mut Debug, told: mut lost.Told, player: String, protocol: i32, direction: u32, packet: u32) -> u64 ! AbiError {
+fn relay(net: NetCtx, t: mut Translator, out: mut Output, dbg: mut Debug, told: mut lost.Told, asking: mut Asking, player: String, protocol: i32, direction: u32, packet: u32) -> u64 ! AbiError {
     let way = if direction == DIRECTION_CLIENTBOUND { Bound.Clientbound } else { Bound.Serverbound }
     let id = i32.wrap(packet)
     if t.times() { t.clock(tick(net)) }
+    if way == Bound.Clientbound and asking.listens(packet) and asking.takes(try net.packet_read()) {
+        if asking.waits() { asking.send(net, CURRENT, protocol, tick(net)) }
+        try net.packet_cancel()
+        return 0
+    }
     // The states a trace names packets in, before this packet can change them.
     var entry_state = State.Play
     if dbg.trace {
@@ -400,20 +412,24 @@ fn relay(net: NetCtx, t: mut Translator, out: mut Output, dbg: mut Debug, told: 
     } else if problems > 0 {
         lost.tell(net, mut told, out.problems, player, protocol)
     }
-    try emit(net, protocol, out, direction, false)
+    try emit(net, protocol, out, mut asking, direction, false)
     if out.recall and not memory.recall(net, CURRENT) {
         // Nobody to ask, and the step waits for an answer.
         _ = t.clientbound(i32.wrap(memory.custom_payload()), memory.told(String(NO_MEMORY)), mut out)
-        try emit(net, protocol, out, direction, true)
+        try emit(net, protocol, out, mut asking, direction, true)
     }
     if out.chat_refused { unsigned.tell(net) }
     if out.awaits and not textures.await_pack(net, CURRENT, protocol) {
         _ = t.clientbound(i32.wrap(memory.custom_payload()), ready_message(String()), mut out)
-        try emit(net, protocol, out, direction, true)
+        try emit(net, protocol, out, mut asking, direction, true)
     }
     if out.resend { textures.resend(net, CURRENT) }
+    for (x, z) in out.chunks {
+        // It can't fail for a chunk that something just changed in. If it does, that has to be found.
+        if let err(e) = net.connection_resend_chunk(CURRENT, x, z) { say(net, LOG_LEVEL_WARN, "{player}: chunk {x}, {z} wasn't sent again ({e.code}), and lacks what has changed in it") }
+    }
     if out.sheets { sheets.ask(net, CURRENT) }
-    if out.wakes { wakes.ask(net, CURRENT, out.wakes_each) }
+    if out.wakes and not wakes.ask(net, CURRENT, out.wakes_each) { t.unwoken() }
     return problems
 }
 
@@ -451,8 +467,8 @@ fn say(net: NetCtx, level: u32, line: String) {
 /// nothing about its age.
 fn say_if_old(g: GlobalCtx) {
     let has = match g.abi_version() { ok(v) => v, err(_) => return }
-    if has >= (ABI_MAJOR << 16 | ABI_MINOR) { return }
-    say_global(g, LOG_LEVEL_WARN, "This Calcite is too old for Refract {VERSION}, which needs the {NEEDS} or a newer one. Players on older versions can't join, or something won't work for them. Type update in the console to get the newest, then start the server again")
+    if has >= (ABI_MAJOR << 16 | NEEDS_MINOR) { return }
+    say_global(g, LOG_LEVEL_WARN, "This Calcite is too old for Refract {VERSION}, which needs Calcite {NEEDS} or newer. Players on older versions can't join, or something won't work for them. Type update in the console to get the newest, then start the server again")
 }
 
 fn say_global(g: GlobalCtx, level: u32, line: String) {
@@ -556,7 +572,7 @@ fn trace_output(net: NetCtx, t: Translator, player: String, protocol: i32, way: 
 }
 
 // `more`: the packet that arrived has been dealt with, and these come on top of it.
-fn emit(net: NetCtx, protocol: i32, out: Output, direction: u32, more: bool) ! AbiError {
+fn emit(net: NetCtx, protocol: i32, out: Output, asking: mut Asking, direction: u32, more: bool) ! AbiError {
     var replaced = more
     for packet in out.to_client {
         if not replaced and direction == DIRECTION_CLIENTBOUND {
@@ -575,9 +591,8 @@ fn emit(net: NetCtx, protocol: i32, out: Output, direction: u32, more: bool) ! A
         }
     }
     if not replaced { try net.packet_cancel() }
-    ask(net, CURRENT, protocol, out.asks.copy(), out.around.copy(), out.digs.copy(), out.picks.copy(), out.looks.copy(), out.halves.copy())
-    ask_tried(net, CURRENT, out.tried)
-    ask_plants(net, CURRENT, protocol, out.plants)
+    asking.hear(out)
+    if asking.waits() { asking.send(net, CURRENT, protocol, tick(net)) }
     if let what = out.remember { memory.remember(net, CURRENT, what) }
     theirs.ask_packs(net, CURRENT, protocol, out.packs)
     if let on = out.steers {
@@ -591,7 +606,7 @@ fn emit(net: NetCtx, protocol: i32, out: Output, direction: u32, more: bool) ! A
 
 @test
 fn every_kind_of_message_has_a_channel_of_its_own() {
-    let channels = [BLOCKS, AROUND, DIGS, SIGHT, LOOKS, HALVES, TRIED, PLANTS, memory.REMEMBERS, sounds.WANTED, theirs.ASKED, textures.WAITS, unsigned.REFUSED, lost.LOST, sheets.ASKED, wakes.WAKES]
+    let channels = [BLOCKS, AROUND, DIGS, SIGHT, LOOKS, HALVES, TRIED, PLANTS, AIMS, memory.REMEMBERS, sounds.WANTED, theirs.ASKED, textures.WAITS, unsigned.REFUSED, lost.LOST, sheets.ASKED, wakes.WAKES]
     for i in 0usize..channels.len() {
         for j in 0usize..i { assert(channels[i] != channels[j], "{channels[i]} is taken twice") }
     }

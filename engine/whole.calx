@@ -18,7 +18,7 @@
 ///   in a closed box, so the box gets the server's own contents again whatever comes back.
 /// - **Many full boxes** in one packet, as in somebody's storage room, would take longer than a server gives one
 ///   packet. They go down with what a game shows of them (`Boxes`): the names of the first five stacks and how
-///   many there are.
+///   many there are. Before 1.11, where no game does that, Refract says it in lines (`steps.s765_766.within`).
 /// - **Going up** in `set_creative_slot`, a stack with a note is compared with what came back from the trip.
 ///   What is the same then was only moved, and gets the server's own value again. What differs is the
 ///   player's doing, and stays.
@@ -75,7 +75,7 @@ const FULL_WORK: usize = 262144
 const LISTED_WORK: usize = 16384
 /// What a stack in a box costs on top of its bytes, in bytes.
 const STACK_BASE: usize = 32
-/// The first client protocol with shulker boxes. No game before it shows what is in a closed box.
+/// The first client protocol with shulker boxes. An older one gets lines about the first five stacks and has no use for the others.
 const SHOWN_FROM: i32 = 315
 
 /// The packets of one (client, server) pair that carry stacks of the player's inventory.
@@ -159,8 +159,7 @@ impl Packets {
     /// How the boxes in one packet go down, with `bytes` in all of them together, in `stacks`.
     pub fn boxes(self, bytes: usize, stacks: usize) -> Boxes {
         if (bytes + stacks * STACK_BASE) * self.steps <= FULL_WORK { return Boxes.Full }
-        if self.client < SHOWN_FROM { return Boxes.Shut }
-        return if stacks * self.steps <= LISTED_WORK { Boxes.Listed } else { Boxes.Brief }
+        return if self.client >= SHOWN_FROM and stacks * self.steps <= LISTED_WORK { Boxes.Listed } else { Boxes.Brief }
     }
 
     // Whether a client before 1.13 may give an item without components back as another one. A chest is full of them, and a trip takes 7,600 turns.
@@ -190,8 +189,6 @@ pub enum Boxes {
     Listed
     /// Four stacks with their names and one that stands for the others.
     Brief
-    /// Nothing, for a game that shows nothing of it.
-    Shut
 }
 
 /// The server's `set_slot` with which `stack` starts its trip.
@@ -281,7 +278,6 @@ impl Stack {
             Boxes.Full => self.parts.whole(),
             Boxes.Listed => with_box(self.parts, self.box, some(look.listed.copy())),
             Boxes.Brief => with_box(self.parts, self.box, some(look.brief.copy())),
-            Boxes.Shut => with_box(self.parts, self.box, none),
         }
     }
 }

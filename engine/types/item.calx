@@ -459,7 +459,7 @@ impl Items {
         try self.slot_at(mut r, mut w, 0, named)
     }
 
-    fn slot_at(self, r: mut Reader, w: mut Writer, depth: i32, named: bool = true) ! Error {
+    fn slot_at(self, r: mut Reader, w: mut Writer, depth: i32, named: bool = true, in_box: bool = false) ! Error {
         let count = try r.varint()
         if count <= 0 {
             w.varint(0)
@@ -475,6 +475,7 @@ impl Items {
             return
         }
         var patch = try self.patch(mut r, depth)
+        patch.in_box = in_box
         w.varint(try self.stand_in(item, mut patch, named))
         patch.write(mut w)
     }
@@ -543,7 +544,7 @@ impl Items {
         return try self.stack_at(mut r, mut w, 0, named)
     }
 
-    fn stack_at(self, r: mut Reader, w: mut Writer, depth: i32, named: bool = true) -> bool ! Error {
+    fn stack_at(self, r: mut Reader, w: mut Writer, depth: i32, named: bool = true, in_box: bool = false) -> bool ! Error {
         if depth > MAX_DEPTH {
             fail "item stacks nested more than {MAX_DEPTH} deep"
         }
@@ -574,6 +575,7 @@ impl Items {
             return true
         }
         var patch = try self.patch(mut r, depth)
+        patch.in_box = in_box
         let mapped = try self.stand_in(item, mut patch, named)
         if count <= 0 {
             // A template's count must be positive (`ItemStackTemplate`); one that isn't is no
@@ -610,12 +612,12 @@ impl Items {
             if Items.templates(self.ids.to) {
                 w.present(true)
             }
-            _ = try self.stack_at(mut r, mut w, depth + 1)
+            _ = try self.stack_at(mut r, mut w, depth + 1, in_box: true)
             return
         }
         if Items.templates(self.ids.to) {
             var one = Writer.new()
-            if try self.stack_at(mut r, mut one, depth + 1) {
+            if try self.stack_at(mut r, mut one, depth + 1, in_box: true) {
                 w.present(true)
                 w.raw(one.into_bytes())
             } else {
@@ -623,7 +625,7 @@ impl Items {
             }
             return
         }
-        try self.slot_at(mut r, mut w, depth + 1)
+        try self.slot_at(mut r, mut w, depth + 1, in_box: true)
     }
 
     /// `HashedSlot` from `container_click`: item, count, then component types with the hash of
@@ -859,6 +861,11 @@ impl Items {
             patch.add(TOOLTIP_DISPLAY, self.kinds_out[usize.wrap(TOOLTIP_DISPLAY)], display)
         }
         try self.removals(mut r, removed, mut patch)
+        // What an item does by itself isn't on the stack, and the flag to hide it stands beside it. The game only writes the list, what
+        // the item does is the server's to say: so none of them is told, and that isn't shown either.
+        if going_down and tips.hidden.contains(ATTRIBUTE_MODIFIERS) and not patch.says(ATTRIBUTE_MODIFIERS) {
+            patch.add(ATTRIBUTE_MODIFIERS, self.kinds_out[usize.wrap(ATTRIBUTE_MODIFIERS)], Writer.on([0, 0]))
+        }
         return patch
     }
 
@@ -3313,6 +3320,20 @@ fn a_hidden_component_loses_only_its_own_flag() ! Error {
         let hidden = try run(lower, "01010200{high}{body}{display}0001{high}", 0)
         assert(hidden == "01010100{low}{body}00", "{name}: {hidden}")
     }
+}
+
+@test
+fn what_an_item_does_by_itself_can_be_hidden() ! Error {
+    let lower = Items.new(try Ids.between(770, 769))!
+    let display = try kind_hex(770, "tooltip_display")
+    let high = try kind_hex(770, "attribute_modifiers")
+    let low = try kind_hex(769, "attribute_modifiers")
+    // The stack says nothing of them: a list without any, and not shown.
+    let hidden = try run(lower, "01010100{display}0001{high}", 0)
+    assert(hidden == "01010100{low}0000", hidden)
+    // It says that it has none.
+    let without = try run(lower, "01010101{display}0001{high}{high}", 0)
+    assert(without == "01010001{low}", without)
 }
 
 @test

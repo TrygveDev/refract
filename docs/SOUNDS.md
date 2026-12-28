@@ -28,23 +28,23 @@ silence: no sound is better than a wrong one. Without the pack those it has are 
 | 1.16 to 1.16.5 | 1061 | 941 | 25 | 25 | 9.4 MB |
 | 1.17 to 1.17.1 | 1260 | 746 | 25 | 21 | 8.6 MB |
 | 1.18 to 1.18.2 | 1271 | 743 | 17 | 21 | 8.6 MB |
-| 1.19 to 1.19.2 | 1370 | 647 | 14 | 21 | 7.2 MB |
-| 1.19.3 | 1487 | 528 | 13 | 21 | 6.4 MB |
-| 1.19.4 | 1499 | 517 | 12 | 21 | 6.3 MB |
-| 1.20 to 1.20.1 | 1500 | 517 | 11 | 21 | 6.3 MB |
-| 1.20.2 | 1515 | 502 | 11 | 21 | 6.2 MB |
-| 1.20.3 to 1.20.4 | 1590 | 429 | 11 | 19 | 5.4 MB |
-| 1.20.5 to 1.20.6 | 1623 | 397 | 11 | 18 | 4.9 MB |
-| 1.21 to 1.21.1 | 1633 | 390 | 8 | 18 | 4.9 MB |
-| 1.21.2 to 1.21.3 | 1654 | 374 | 7 | 15 | 4.6 MB |
-| 1.21.4 | 1669 | 360 | 6 | 14 | 4.4 MB |
-| 1.21.5 | 1725 | 307 | 6 | 11 | 3.7 MB |
-| 1.21.6 to 1.21.8 | 1754 | 284 | 4 | 7 | 3.3 MB |
-| 1.21.9 to 1.21.10 | 1791 | 248 | 4 | 6 | 2.9 MB |
-| 1.21.11 | 1854 | 187 | 4 | 4 | 2.0 MB |
-| 26.1 to 26.1.2 | 1910 | 131 | 4 | 4 | 1.3 MB |
-| 26.2 | 1975 | 68 | 3 | 3 | 0.7 MB |
-| 26.3 | 1993 | 51 | 3 | 2 | 0.6 MB |
+| 1.19 to 1.19.2 | 1370 | 672 | 9 | 1 | 7.9 MB |
+| 1.19.3 | 1487 | 554 | 8 | 0 | 7.8 MB |
+| 1.19.4 | 1499 | 543 | 7 | 0 | 7.7 MB |
+| 1.20 to 1.20.1 | 1500 | 543 | 6 | 0 | 7.7 MB |
+| 1.20.2 | 1515 | 528 | 6 | 0 | 7.6 MB |
+| 1.20.3 to 1.20.4 | 1590 | 453 | 6 | 0 | 6.8 MB |
+| 1.20.5 to 1.20.6 | 1623 | 421 | 5 | 0 | 7.7 MB |
+| 1.21 to 1.21.1 | 1633 | 413 | 3 | 0 | 7.0 MB |
+| 1.21.2 to 1.21.3 | 1654 | 393 | 3 | 0 | 6.7 MB |
+| 1.21.4 | 1669 | 377 | 3 | 0 | 6.4 MB |
+| 1.21.5 | 1725 | 322 | 2 | 0 | 7.2 MB |
+| 1.21.6 to 1.21.8 | 1754 | 295 | 0 | 0 | 7.2 MB |
+| 1.21.9 to 1.21.10 | 1791 | 258 | 0 | 0 | 6.7 MB |
+| 1.21.11 | 1854 | 195 | 0 | 0 | 5.7 MB |
+| 26.1 to 26.1.2 | 1910 | 139 | 0 | 0 | 5.1 MB |
+| 26.2 | 1975 | 74 | 0 | 0 | 2.4 MB |
+| 26.3 | 1993 | 56 | 0 | 0 | 2.3 MB |
 | 26.4 | 2049 | 0 | 0 | 0 |  |
 
 **What a game plays by itself stays its own**, with or without the pack: your own steps, the blocks you dig and place, and a block that breaks. Your game takes these
@@ -435,10 +435,10 @@ what is said of 1.9 (`engine/steps/s047_107/sounds.calx`). A `*` is the same end
 | `entity.parrot` | imitate.pillager, imitate.ravager | nothing (1.9 to 1.13.2) |
 | `entity.parrot` | imitate.stray | `entity.skeleton.ambient` (1.9 to 1.9.4) |
 | `entity.parrot` | imitate.vex | `entity.bat.ambient` (1.9 to 1.10.2) |
-| `entity.parrot` | imitate.vindicator | `entity.witch.ambient` (1.9 to 1.10.2) |
+| `entity.parrot` | imitate.vindicator | `entity.zombie.ambient` (1.9 to 1.10.2) |
 | `entity.parrot` | imitate.warden | nothing (1.9 to 1.16.5) |
 | `entity.parrot` | step | `block.stone.*` (1.9 to 1.11.2) |
-| `entity.phantom` | ambient, death, hurt | `entity.bat.*` (1.9 to 1.12.2) |
+| `entity.phantom` | ambient, death, hurt | `entity.bat.*` (1.9 to 1.10.2); `entity.vex.*` (1.11 to 1.12.2) |
 | `entity.phantom` | bite, flap, swoop | nothing (1.9 to 1.12.2) |
 | `entity.pig` | eat | `entity.generic.*` (1.9 to 1.21.11) |
 | `entity.pig_big` | ambient, death, hurt | `entity.pig.*` (1.9 to 1.21.11) |
@@ -451,8 +451,8 @@ what is said of 1.9 (`engine/steps/s047_107/sounds.calx`). A `*` is the same end
 | `entity.piglin_brute` | ambient, angry, death, hurt | `entity.zombie_pig.*` (1.9 to 1.12.2); `entity.zombie_pigman.*` (1.13 to 1.15.2) |
 | `entity.piglin_brute` | step | `block.stone.*` (1.9 to 1.15.2) |
 | `entity.piglin_brute` | converted_to_zombified | nothing (1.9 to 1.15.2) |
-| `entity.pillager` | ambient, death, hurt | `entity.witch.*` (1.9 to 1.10.2); `entity.vindication_illager.*` (1.11 to 1.12.2); `entity.vindicator.*` (1.13 to 1.13.2) |
-| `entity.pillager` | celebrate | `entity.witch.ambient` (1.9 to 1.10.2); `entity.vindication_illager.ambient` (1.11 to 1.12.2); `entity.vindicator.ambient` (1.13 to 1.13.2) |
+| `entity.pillager` | ambient, death, hurt | `entity.zombie.*` (1.9 to 1.10.2); `entity.vindication_illager.*` (1.11 to 1.12.2); `entity.vindicator.*` (1.13 to 1.13.2) |
+| `entity.pillager` | celebrate | `entity.zombie.ambient` (1.9 to 1.10.2); `entity.vindication_illager.ambient` (1.11 to 1.12.2); `entity.vindicator.ambient` (1.13 to 1.13.2) |
 | `entity.player` | hurt_drown, hurt_on_fire | `entity.player.hurt` (1.9 to 1.11.2) |
 | `entity.player` | hurt_freeze | `entity.player.hurt` (1.9 to 1.16.5) |
 | `entity.player` | hurt_sweet_berry_bush | `entity.player.hurt` (1.9 to 1.13.2) |
@@ -503,13 +503,14 @@ what is said of 1.9 (`engine/steps/s047_107/sounds.calx`). A `*` is the same end
 | `entity.vex` | ambient, death, hurt | `entity.bat.*` (1.9 to 1.10.2) |
 | `entity.vex` | charge | nothing (1.9 to 1.10.2) |
 | `entity.villager` | work_armorer, work_butcher, work_cartographer, work_farmer, work_fisherman, work_fletcher, work_leatherworker, work_librarian, work_mason, work_shepherd, work_toolsmith, work_weaponsmith | nothing (1.9 to 1.13.2) |
-| `entity.vindicator` | ambient, death, hurt | `entity.witch.*` (1.9 to 1.10.2) |
-| `entity.vindicator` | celebrate | `entity.witch.ambient` (1.9 to 1.10.2); `entity.vindication_illager.ambient` (1.11 to 1.12.2); `entity.vindicator.ambient` (1.13 to 1.13.2) |
+| `entity.vindicator` | ambient, death, hurt | `entity.zombie.*` (1.9 to 1.10.2) |
+| `entity.vindicator` | celebrate | `entity.zombie.ambient` (1.9 to 1.10.2); `entity.vindication_illager.ambient` (1.11 to 1.12.2); `entity.vindicator.ambient` (1.13 to 1.13.2) |
 | `entity.wandering_trader` | ambient, death, hurt, no, yes | `entity.villager.*` (1.9 to 1.13.2) |
 | `entity.wandering_trader` | disappeared, drink_milk, reappeared | nothing (1.9 to 1.13.2) |
 | `entity.wandering_trader` | trade | `entity.villager.trading` (1.9 to 1.12.2); `entity.villager.*` (1.13 to 1.13.2) |
-| `entity.warden` | agitated, ambient, angry, attack_impact, dig, emerge, heartbeat, listening, listening_angry, nearby_close, nearby_closer, nearby_closest, roar, sniff, sonic_boom, sonic_charge | nothing (1.9 to 1.18.2) |
-| `entity.warden` | death, hurt, step | `entity.irongolem.*` (1.9 to 1.12.2); `entity.iron_golem.*` (1.13 to 1.18.2) |
+| `entity.warden` | agitated, angry, attack_impact, dig, emerge, heartbeat, listening, listening_angry, nearby_close, nearby_closer, nearby_closest, roar, sniff, sonic_boom, sonic_charge | nothing (1.9 to 1.18.2) |
+| `entity.warden` | ambient, death, hurt | `entity.endermen.*` (1.9 to 1.12.2); `entity.enderman.*` (1.13 to 1.18.2) |
+| `entity.warden` | step | `entity.irongolem.*` (1.9 to 1.12.2); `entity.iron_golem.*` (1.13 to 1.18.2) |
 | `entity.warden` | tendril_clicks | nothing (1.9 to 1.16.5) |
 | `entity.wind_charge` | wind_burst | `entity.enderdragon.flap` (1.9 to 1.12.2); `entity.ender_dragon.flap` (1.13 to 1.20.2) |
 | `entity.wolf_angry` | ambient, death, growl, hurt, pant, whine | `entity.wolf.*` (1.9 to 1.21.4) |

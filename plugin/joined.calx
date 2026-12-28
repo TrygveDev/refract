@@ -6,6 +6,7 @@ module joined
 import back.{say}
 import calcite.{AbiError, AsyncOp, CAP_NET_HTTP, Connection, GlobalCtx, LOG_LEVEL_INFO, LOG_LEVEL_WARN, NetCtx, RegionCtx, Task}
 import calcite.kit.{FileOp, IoResult, PackSource, Request, TaskOn, cancel_task, file, http, input, packs, publish_pack, recall as recall_number, remember as remember_number, result, schedule, u64_le}
+import clouds
 import kept.{keep_as, kept_as}
 import refract.settings.{Settings}
 import refract.steps.s777_778.packs.{SEVERAL_PACKS, joined_message, setting_for}
@@ -66,6 +67,10 @@ impl Host for Server {
 
     fn is_piece(self, piece: usize, bytes: List<u8>) ! String {
         if let err(e) = recipe().is_piece(piece, bytes) { fail e.message() }
+    }
+
+    fn clouds(self) -> bool {
+        return clouds.left(self.g)
     }
 
     fn withdraw(mut self, name: String) {

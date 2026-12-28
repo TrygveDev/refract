@@ -12,6 +12,7 @@ import steps.s340_393.fish.{register}
 import steps.s340_393.inventory.{Advancements, Click, Cooldown, Creative, Equipment, Open, Property, Slot, Window}
 import steps.s340_393.moves.{watch}
 import steps.s340_393.play.{Action, Complete, Event, Icons, Join, Matches, Respawn, Sound}
+import steps.s340_393.players.{PlayerInfo}
 import steps.s340_393.scoreboard.{Objective, Score, Teams}
 import steps.s340_393.store.{Store, new_store}
 
@@ -38,7 +39,7 @@ pub fn step() -> Step {
     t.rewrite<Painting>(Dir.Down, play, cb, "spawn_entity_painting")
     t.custom<Metadata>(Dir.Down, play, cb, "entity_metadata")
     t.custom<Destroy>(Dir.Down, play, cb, "entity_destroy")
-    t.rewrite<Particles>(Dir.Down, play, cb, "world_particles")
+    t.custom<Particles>(Dir.Down, play, cb, "world_particles")
     t.custom<Effect>(Dir.Down, play, cb, "entity_effect")
     t.custom<EffectEnd>(Dir.Down, play, cb, "remove_entity_effect")
     t.rewrite<Window>(Dir.Down, play, cb, "window_items")
@@ -56,6 +57,7 @@ pub fn step() -> Step {
     t.rewrite<Objective>(Dir.Down, play, cb, "scoreboard_objective")
     t.rewrite<Score>(Dir.Down, play, cb, "scoreboard_score")
     t.custom<Teams>(Dir.Down, play, cb, "teams")
+    t.custom<PlayerInfo>(Dir.Down, play, cb, "player_info")
     t.custom<Sound>(Dir.Down, play, cb, "sound_effect")
     t.custom<Matches>(Dir.Down, play, cb, "tab_complete")
 

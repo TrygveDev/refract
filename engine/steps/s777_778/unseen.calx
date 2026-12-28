@@ -12,13 +12,22 @@ module steps.s777_778.unseen
 import nbt.tag.{Form, copy, write}
 import std.nbt.{Tag}
 import steps.s777_778.maps.{Maps}
-import types.patch.{CUSTOM_DATA, GLINT, JUKEBOX_PLAYABLE_778, LORE, OMEN_LEVEL_778, POTION_CONTENTS_778, Patch, TOOLTIP_DISPLAY}
+import types.patch.{ATTRIBUTE_MODIFIERS, BEES_778, BLOCK_STATE_778, CUSTOM_DATA, GLINT, JUKEBOX_PLAYABLE_778, LORE, OMEN_LEVEL_778, PAINTING_VARIANT_778, POTION_CONTENTS_778, Patch, TOOLTIP_DISPLAY, WITHIN}
 import wire.{Reader, Writer}
 import words.lookup.{Known, find}
 
 /// The components with enchantments, in 26.4's numbering.
 pub const ENCHANTMENTS: i32 = 13
 pub const STORED_ENCHANTMENTS: i32 = 46
+/// In the place of a component: a line that an item writes by itself, which only goes with the whole tooltip.
+pub const ITSELF: i32 = -1
+// What a line of ours can be about.
+const ABOUT: [i32; 9] = [
+    ENCHANTMENTS, STORED_ENCHANTMENTS, ATTRIBUTE_MODIFIERS, JUKEBOX_PLAYABLE_778, POTION_CONTENTS_778, OMEN_LEVEL_778, BLOCK_STATE_778, BEES_778, PAINTING_VARIANT_778,
+]
+
+/// The enchantment that a game up to 1.20.6 counts in a weapon's damage (`EnchantmentHelper.getDamageBonus`, for a mob of no kind).
+const SHARPNESS: str = "minecraft:sharpness"
 
 /// The first protocol that gets its enchantments from the server, a data pack's among them.
 const FROM_SERVER: i32 = 767
@@ -42,6 +51,8 @@ pub struct Enchantment {
 /// The server's enchantments by number: none for one the client has.
 pub struct Unseen {
     all: List<Enchantment?> = []
+    /// The number of `SHARPNESS`.
+    sharp: usize? = none
 }
 
 fn has(name: String, client: i32) -> bool {
@@ -62,10 +73,14 @@ pub fn said(text: str) -> Tag { return Tag.String(String(text)) }
 
 impl Unseen {
     /// Forgets the enchantments: the server names them anew.
-    pub fn clear(mut self) { self.all = [] }
+    pub fn clear(mut self) {
+        self.all = []
+        self.sharp = none
+    }
 
     /// The next enchantment of the server is `name`, with what the server says of it.
     pub fn learn(mut self, name: String, data: Tag?, client: i32) {
+        if name == SHARPNESS { self.sharp = some(self.all.len()) }
         if has(name, client) {
             self.all.push(none)
             return
@@ -102,6 +117,7 @@ impl Unseen {
             let id = try r.varint()
             let level = try r.varint()
             let known = id < 0 or usize.wrap(id) >= self.all.len() or self.all[usize.wrap(id)] == none
+            if c == ENCHANTMENTS and self.sharp == some(usize.wrap(id)) { patch.sharp = level }
             if known { patch.shines = patch.shines or c == ENCHANTMENTS } else { patch.unseen.push((c, id, level)) }
         }
     }
@@ -166,30 +182,79 @@ pub fn put(body: mut Writer, line: own Tag, maps: Maps) ! Error {
     try maps.text(mut r, mut body)
 }
 
-// The components of the stack that the game says nothing of, in 26.4's numbering.
-fn hides(patch: Patch, maps: Maps) -> List<i32> ! Error {
+/// Puts `lines` below the item's own, as many as a game reads, and says how many that were.
+pub fn put_below(patch: mut Patch, lines: List<Tag>, maps: Maps) -> i32 ! Error {
+    var body = Writer.new()
+    var before = 0usize
+    if let lore = patch.body_of(LORE) {
+        var r = Reader.new(lore)
+        before = try r.count(MAX_LINES)
+        r.copy_rest_to(mut body)
+    }
+    let n = lines.len().min(MAX_LINES - before)
+    if n == 0usize { return 0 }
+    for i in 0usize..n { try put(mut body, lines[i].copy(), maps) }
+    try patch.take_out(LORE, LORE)
+    var lore = Writer.new()
+    lore.count(before + n)
+    lore.append(body)
+    _ = patch.give(LORE, LORE, lore)
+    return i32.wrap(n)
+}
+
+/// Has the tooltip leave out component `kind` of 26.4 as well.
+pub fn leave_out(patch: mut Patch, kind: i32, maps: Maps) ! Error {
+    if let one = try maps.component(kind) { _ = try patch.leave_out(one) }
+}
+
+/// The components of the stack that the game says nothing of, in 26.4's numbering.
+pub fn hides(patch: Patch, maps: Maps) -> List<i32> ! Error {
     let body = patch.body_of(TOOLTIP_DISPLAY) else return []
     var r = Reader.new(body)
-    if try r.bool() { return [ENCHANTMENTS, STORED_ENCHANTMENTS, JUKEBOX_PLAYABLE_778, POTION_CONTENTS_778, OMEN_LEVEL_778] }
     var out = List<i32>()
+    if try r.bool() {
+        out.push(ITSELF)
+        for c in ABOUT { out.push(c) }
+        return out
+    }
     for _ in 0usize..(try r.count(MAX_LINES)) {
         let kind = try r.varint()
-        for c in [ENCHANTMENTS, STORED_ENCHANTMENTS, LORE, JUKEBOX_PLAYABLE_778, POTION_CONTENTS_778, OMEN_LEVEL_778] {
+        if kind == LORE { out.push(LORE) }
+        for c in ABOUT {
             if (try maps.component(c)) == some(kind) { out.push(c) }
         }
     }
     return out
 }
 
-/// Takes the lines and the glint off a stack that comes back, if it has the note.
+/// Takes the lines and the glint off a stack that comes back, if it has the note. Those about what is in it stand above.
 pub fn unshow(patch: mut Patch) ! Error {
+    if let lines = try patch.noted(WITHIN, CUSTOM_DATA) { try take_lines(mut patch, lines) }
     let note = (try patch.noted(NOTE, CUSTOM_DATA)) else return
     if note >= SHINES {
         var one = Writer.new()
         one.bool(true)
         patch.take_back(GLINT, one)
     }
-    let lines = note % SHINES
+    try take_lines(mut patch, note % SHINES)
+}
+
+/// Takes the last `lines` lines off the lore.
+pub fn take_below(patch: mut Patch, lines: i32) ! Error {
+    let body = patch.body_of(LORE) else return
+    var r = Reader.new(body)
+    let left = i32.wrap(try r.count(MAX_LINES)) - lines
+    if lines <= 0 or left < 0 { return }
+    try patch.take_out(LORE, LORE)
+    if left == 0 { return }
+    var rest = Writer.new()
+    rest.varint(left)
+    for _ in 0..left { try copy(mut r, mut rest, Form.Nameless, Form.Nameless) }
+    _ = patch.give(LORE, LORE, rest)
+}
+
+// Takes the first `lines` lines off the lore.
+fn take_lines(patch: mut Patch, lines: i32) ! Error {
     let body = patch.body_of(LORE) else return
     var r = Reader.new(body)
     let all = i32.wrap(try r.count(MAX_LINES))

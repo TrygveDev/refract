@@ -958,3 +958,57 @@ fn enchanting_clues_are_mapped() {
     let kept = down(mut t, "craft_progress_bar", unset)
     assert(kept == [cb("craft_progress_bar", unset_want)], "{kept}")
 }
+
+@test
+fn a_loom_makes_the_pattern_that_was_pressed() {
+    var t = logged_in()
+    // It offers the patterns 1, 2 and 4 without an item.
+    var tags = Writer.new()
+    tags.varint(1)
+    tags.string(s("minecraft:banner_pattern"), MAX_STRING)
+    tags.varint(2)
+    tags.string(s("minecraft:pattern_item/globe"), MAX_STRING)
+    tags.varint(1)
+    tags.varint(35)
+    tags.string(s("minecraft:no_item_required"), MAX_STRING)
+    tags.varint(3)
+    for pattern in [1, 2, 4] { tags.varint(pattern) }
+    _ = down(mut t, "tags", tags)
+    var open = Writer.new()
+    open.varint(3)
+    open.varint(17)
+    open.string(s("\"Loom\""), 262144)
+    _ = down(mut t, "open_window", open)
+    // The fourth in the client's list is the third the server offers, whose number is 2.
+    var press = Writer.new()
+    press.raw(from_hex("0304"))
+    var want = Writer.new()
+    want.raw(from_hex("0302"))
+    let got = up(mut t, "enchant_item", press)
+    assert(got == [sb("enchant_item", want)], "{got}")
+    // It has no third, so the server is asked for all of the window.
+    var gone = Writer.new()
+    gone.raw(from_hex("0303"))
+    var ask = Writer.new()
+    ask.raw(from_hex("03 ffffffff0f ffff 00 00 00 00".replace(" ", "")))
+    let whole = up(mut t, "enchant_item", gone)
+    assert(whole == [sb("window_click", ask)], "{whole}")
+    // The client knows what is chosen, and calls none 0.
+    var chosen = Writer.new()
+    chosen.raw(from_hex("0300000002"))
+    let silent = down(mut t, "craft_progress_bar", chosen)
+    assert(silent.is_empty(), "{silent}")
+    var none_left = Writer.new()
+    none_left.raw(from_hex("030000ffff"))
+    var zero = Writer.new()
+    zero.raw(from_hex("0300000000"))
+    let told = down(mut t, "craft_progress_bar", none_left)
+    assert(told == [cb("craft_progress_bar", zero)], "{told}")
+    // Another window's buttons are its own.
+    var other = Writer.new()
+    other.raw(from_hex("0402"))
+    var same = Writer.new()
+    same.raw(from_hex("0402"))
+    let kept = up(mut t, "enchant_item", other)
+    assert(kept == [sb("enchant_item", same)], "{kept}")
+}

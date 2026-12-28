@@ -37,7 +37,7 @@ module types.v1161
 import nbt.tag as nbt
 import nbt.tag.{Form, copy, skip_without}
 import std.nbt.{Tag}
-import steps.s578_735.text.{on_item}
+import steps.s578_735.text.{CHANGES, on_item}
 import types.chunk.{bits_for}
 import types.fires.{Burning}
 import types.heads.{stack_down, stack_up}
@@ -137,9 +137,9 @@ pub fn slot(ids: Ids, r: mut Reader, w: mut Writer, named: bool = true) ! Error 
 fn copy_changed(r: mut Reader, w: mut Writer, down: bool) ! Error {
     let start = r.mark()
     // Nearly no stack has any of the three, and one with a colour of its own has it as `"#rrggbb"`. The byte of a `#` alone is in most: it is
-    // also a length or a number.
+    // also a length or a number. And a page of a book may have something to point at.
     let same = try skip_without(mut r, Form.Named, ["SkullOwner", "Owner", "AttributeModifiers"])
-    if same and not (down and r.had_all(start, "\"#")) {
+    if same and not (down and (r.had_all(start, CHANGES[0]) or r.had_all(start, CHANGES[1]))) {
         r.copy_since(start, mut w)
         return
     }

@@ -84,7 +84,7 @@ run(async () => {
   let restarts = { ok: true, runs: [], problems: [] }
   if (values.restarts !== 'none') {
     restarts = await runRestarts({ protocols: values.restarts.split(',').map(v => toProtocol(v.trim())), task: slot, plugin, calcite: values.calcite, logDir: path.join(logDir, 'restarts'), log })
-    log(`a server that restarts: ${restarts.ok ? 'PASS' : 'FAIL'} ${restarts.problems.join(' | ')} ${JSON.stringify(restarts.took)}, ${restarts.hot} hot`)
+    log(`a server that restarts: ${restarts.ok ? 'PASS' : 'FAIL'} ${restarts.problems.join(' | ')} ${JSON.stringify(restarts.took)}`)
     for (const r of restarts.runs) log(`  ${r.answer}: ${r.problems.length ? r.problems.slice(0, 6).join(' | ') : 'ok'}`)
   }
   const updates = []

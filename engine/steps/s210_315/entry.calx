@@ -5,6 +5,7 @@ module steps.s210_315.entry
 import gen.packets.{packet_names}
 import state.{Bound, Dir, State}
 import step.{Ctx, Handler, Step, expect_complete}
+import steps.s210_315.fangs
 import steps.s315_316.entry.{Property}
 import steps.s316_335.entities.{combined}
 import steps.s316_335.entry.{common}
@@ -197,6 +198,7 @@ pub fn step() -> Step {
     let cb = Bound.Clientbound
     let sb = Bound.Serverbound
     let play = State.Play
+    fangs.register(mut t)
     t.custom<Title>(Dir.Down, play, cb, "title")
     t.rewrite<Collect>(Dir.Down, play, cb, "collect")
     t.rewrite<MapData>(Dir.Down, play, cb, "map")

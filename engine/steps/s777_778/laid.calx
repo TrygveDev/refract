@@ -22,7 +22,9 @@
 module steps.s777_778.laid
 
 import gen.solid.{SOLID}
-import steps.s777_778.plates.{Waiting}
+import in_the_way.{Aim}
+import picks.{along}
+import steps.s777_778.plates.{STANDS_IN, Waiting}
 import textures.looks.{COAT_IDS, Coats, How, Model, Under, looks_for}
 import wire.{Position}
 
@@ -44,8 +46,9 @@ const KINDS: usize = 32
 /// How far the player goes until the nearest are looked for anew.
 const AGAIN: f64 = 1.0
 
-/// How high above their feet a player's eyes are.
+/// How high above their feet a player's eyes are, and of one who sneaks on 1.8.
 const EYES: f64 = 1.62
+const LOW_EYES: f64 = 1.54
 
 /// How far a coat is moved toward the player along each axis, in blocks, up to so many blocks from their eyes. A game's depth has 24 bits and
 /// starts 0.05 blocks from the eye, so at `d` blocks it tells apart what is `d * d / 840000` from each other. With what a coat is larger by itself
@@ -130,7 +133,7 @@ impl Coated {
         if not there { return (false, false) }
         let was = self.shut[at]
         self.shut[at] = if solid { was | (1 << side) } else { was & ~(1 << side) }
-        return (is_solid((self.blocks[at] >> 3) & 0xFFFF), self.shut[at] != was)
+        return (is_solid(state_of(self.blocks[at])), self.shut[at] != was)
     }
 
     pub fn is_empty(self) -> bool { return self.blocks.is_empty() }
@@ -210,6 +213,9 @@ fn kept(old: Shown, before: List<Model>, now: List<Model>, there: i32, plates: b
 // Where a block is in the order of its section.
 fn index_of(at: Position) -> i32 { return (((at.y & 15) << 8) | ((at.z & 15) << 4)) | (at.x & 15) }
 
+// The state of a block of `Coated.blocks`.
+fn state_of(block: i32) -> i32 { return (block >> 3) & 0xFFFF }
+
 fn packed(index: i32, state: i32, count: i32) -> i32 {
     return (index << 19) | (state << 3) | count.min(7)
 }
@@ -272,6 +278,9 @@ pub struct Laid {
     pub unwanted: bool = false
     /// Which of those don't wear anything yet.
     pub waiting: Waiting
+    /// Whether the client told of a click on a block or on somebody in this tick, and else of one that hit nothing.
+    pub clicked: bool = false
+    missed: Aim? = none
     /// How many of these mobs have now (`likeness`).
     lent: usize = 0
     /// How often the nearest were looked for.
@@ -349,7 +358,7 @@ fn nearest(chunks: Map<i64, List<Coated>>, coats: Coats, most: usize, plates: bo
             let (bx, by, bz) = (index & 15, index >> 8, (index >> 4) & 15)
             let away = i32.saturate(far_x[bx] + far_y[by] + far_z[bz])
             if away > FAR * FAR { continue }
-            let state = (block >> 3) & 0xFFFF
+            let state = state_of(block)
             if state != last {
                 last = state
                 if let at = known.get(state) {
@@ -493,15 +502,63 @@ impl Laid {
         return if old.under > 0 and old.state == state { some(self.unders[usize.wrap(old.under - 1)]) } else { none }
     }
 
+    // The places in the line of `aim` where 1.8 puts no block, as a stand has its feet there. Also those with one in the place above, as a fence or a wall reaches into it, and in the one below: on 1.8.0
+    // a stand is as tall as any other.
+    fn in_the_way(self, aim: Aim) -> List<Position> {
+        var out = List<Position>()
+        if not self.plates or self.shown.is_empty() { return out }
+        for eyes in [EYES, LOW_EYES] {
+            for p in along(aim.feet.0, aim.feet.1 + eyes, aim.feet.2, f64(aim.yaw), f64(aim.pitch)) {
+                if not out.contains(p) and [0, 1, -1].any(|up| self.stands_in(Position { x: p.x, y: p.y + up, z: p.z })) { out.push(p) }
+            }
+        }
+        return out
+    }
+
+    // Whether a stand has its feet in the place `p`.
+    fn stands_in(self, p: Position) -> bool {
+        for (side, by) in STANDS_IN.enumerate() {
+            let old = self.shown.find(key_of(Position { x: p.x - by.0, y: p.y - by.1, z: p.z - by.2 })) else continue
+            let (_, models) = self.coats.of(old.state) else continue
+            for (i, m) in models.enumerate() { if m.side == i32.wrap(side) + 1 and (old.there >> i32.wrap(i)) & 1 == 1 { return true } }
+        }
+        return false
+    }
+
+    /// The player used what they hold in the air, looking along `yaw` and `pitch`.
+    pub fn used(mut self, yaw: f32, pitch: f32) {
+        let at = self.at else return
+        if self.plates and not self.clicked { self.missed = some(Aim { slot: 0, feet: at, yaw, pitch, places: [] }) }
+    }
+
+    /// They look along `yaw` and `pitch` now.
+    pub fn turned(mut self, yaw: f32, pitch: f32) {
+        if let aim = mut self.missed {
+            aim.yaw = yaw
+            aim.pitch = pitch
+        }
+    }
+
+    /// A tick of the client is over. Gives the click in it that its own game made nothing of, if a stand can have been in the way.
+    pub fn missed_one(mut self) -> Aim? {
+        self.clicked = false
+        var aim = self.missed.take() else return none
+        aim.places = self.in_the_way(aim)
+        return if aim.places.is_empty() { none } else { some(aim) }
+    }
+
     /// Whether the client is shown a coat over the block at `at`. Ask after `look`.
     pub fn covers(self, at: Position) -> bool { return self.shown.contains(key_of(at)) }
+
+    /// The state the client is shown a coat for at `at`, as 26.4 calls it, or -1. Ask after `look`.
+    pub fn worn(self, at: Position) -> i32 { return if let old = self.shown.find(key_of(at)) { old.state } else { -1 } }
 
     // The state with a coat at `at`, or -1.
     fn state_at(self, at: Position) -> i32 {
         let found = self.chunks.find(chunk_key(at.x >> 4, at.z >> 4)) else return -1
         let i = found.position(|s| s.section == at.y >> 4) else return -1
         let (n, there) = found[i].find(index_of(at))
-        return if there { (found[i].blocks[n] >> 3) & 0xFFFF } else { -1 }
+        return if there { state_of(found[i].blocks[n]) } else { -1 }
     }
 
     /// How many models block state `state` has: 0 for nearly every one.
@@ -513,6 +570,52 @@ impl Laid {
         if found.is_empty() { return }
         self.chunks.insert(chunk_key(x, z), found)
         if self.near(x, z) { self.looked = none }
+    }
+
+    /// Whether each block `state` of the section `at` is in has a coat for the client, with something else under it, so that its chunk can bring that (`load_again`).
+    pub fn lie_all(self, at: Position, state: i32) -> bool {
+        let found = self.chunks.find(chunk_key(at.x >> 4, at.z >> 4)) else return false
+        let i = found.position(|s| s.section == at.y >> 4) else return false
+        for block in found[i].blocks {
+            if state_of(block) != state { continue }
+            let index = block >> 19
+            let there = Position { x: (at.x & ~15) + (index & 15), y: (at.y & ~15) + (index >> 8), z: (at.z & ~15) + ((index >> 4) & 15) }
+            if self.under(there, state) == none { return false }
+        }
+        return true
+    }
+
+    /// Whether the client has something else under a coat in that chunk.
+    pub fn lies_in(self, x: i32, z: i32) -> bool {
+        if self.unders.is_empty() { return false }
+        for (key, old) in self.shown { if old.under > 0 and i32.wrap(key >> 42) == x and i32.wrap((key << 26) >> 42) == z { return true } }
+        return false
+    }
+
+    /// `load` for a chunk that may bring what the client has under coats already, so it isn't told of that after it. Gives what it has to bring, the same all over a section:
+    /// the section, the block state, and what comes in its place, as 26.3 calls it. A block gets its light with the chunk, and a game up to 1.13.2 works it out itself once the block is changed.
+    pub fn load_again(mut self, x: i32, z: i32, found: own List<Coated>) -> List<(i32, i32, i32)> {
+        // Those the client has something under now, that are still the same: the section, the state, what is under it and how many.
+        var all = List<(i32, i32, i32, i32)>()
+        var those = List<(i64, i32)>()
+        if not self.unders.is_empty() and not found.is_empty() {
+            for (key, old) in self.shown {
+                if old.under == 0 or i32.wrap(key >> 42) != x or i32.wrap((key << 26) >> 42) != z { continue }
+                let at = place_of(key)
+                let s = found.position(|s| s.section == at.y >> 4) else continue
+                let (n, there) = found[s].find(index_of(at))
+                if not there or state_of(found[s].blocks[n]) != old.state { continue }
+                those.push((key, old.under))
+                if let i = all.position(|a| a.0 == at.y >> 4 and a.1 == old.state) { all[i].3 += 1 } else { all.push((at.y >> 4, old.state, old.under, 1)) }
+            }
+        }
+        all = all.filter(|a| found.any(|s| s.section == a.0 and i32.wrap(s.blocks.filter(|b| state_of(b) == a.1).len()) == a.3))
+        self.load(x, z, found)
+        for (key, under) in those {
+            let section = place_of(key).y >> 4
+            if let old = mut self.shown.find(key) { if all.any(|a| a.0 == section and a.1 == old.state) { old.under = under } }
+        }
+        return all.map(|a| (a.0, a.1, self.unders[usize.wrap(a.2 - 1)]))
     }
 
     /// The client forgot a chunk.
@@ -737,6 +840,7 @@ impl Laid {
         self.chunks.clear()
         self.at = none
         self.looked = none
+        self.missed = none
     }
 
     /// The client's world lies elsewhere, and what it was shown over it is still where it was: that goes, and comes back at once.
@@ -1249,6 +1353,66 @@ fn on_1_8_the_side_above_a_low_gap_isnt_shown() {
         laid.set(below, 0)
         assert(laid.due() and sides(laid.look()) == 2, "{order}")
     }
+}
+
+@test
+fn on_1_8_a_click_into_a_stand_is_known() {
+    let block = Position { x: 0, y: 70, z: 0 }
+    // From where a player sees each side, and how they look at the middle of the block.
+    let from: [(Place, f32, f32); 6] = [
+        ((0.5, 66.0, 0.5), 0.0, -90.0), ((0.5, 71.0, 0.5), 0.0, 90.0), ((0.5, 68.88, -2.5), 0.0, 0.0),
+        ((0.5, 68.88, 3.5), 180.0, 0.0), ((-2.5, 68.88, 0.5), -90.0, 0.0), ((3.5, 68.88, 0.5), 90.0, 0.0),
+    ]
+    for (side, (at, yaw, pitch)) in from.enumerate() {
+        let (made, state) = on_1_8(at)
+        var laid = made
+        laid.set(block, state)
+        laid.used(yaw, pitch)
+        // Nothing stands there yet.
+        assert(laid.missed_one() == none, "{side}")
+        _ = laid.look()
+        let by = STANDS_IN[side]
+        let feet = Position { x: block.x + by.0, y: block.y + by.1, z: block.z + by.2 }
+        // The look is told behind the click.
+        laid.used(yaw + 180.0, pitch)
+        laid.turned(yaw, pitch)
+        let aim = laid.missed_one() else panic("{side}: nothing is in the way")
+        assert(aim.places.contains(feet) and aim.feet == at and aim.yaw == yaw and aim.pitch == pitch, "{side}: {aim.places}")
+        // It is asked about once, and not at all when a block or somebody was clicked in that tick.
+        assert(laid.missed_one() == none, "{side}")
+        laid.clicked = true
+        laid.used(yaw, pitch)
+        assert(laid.missed_one() == none and not laid.clicked, "{side}")
+        // Nor with nothing there anymore.
+        laid.set(block, 0)
+        _ = laid.look()
+        laid.used(yaw, pitch)
+        assert(laid.missed_one() == none, "{side}")
+    }
+}
+
+@test
+fn on_1_8_a_fence_below_a_stand_is_in_its_way() {
+    let (made, state) = on_1_8((0.5, 68.88, 3.5))
+    var laid = made
+    laid.set(Position { x: 0, y: 70, z: 0 }, state)
+    _ = laid.look()
+    // At the block below that one. A fence before it reaches half a block into the place of the stand.
+    laid.used(180.0, 21.8)
+    let aim = laid.missed_one() else panic("nothing is in the way")
+    assert(aim.places.contains(Position { x: 0, y: 69, z: 1 }), "{aim.places}")
+}
+
+@test
+fn on_1_8_0_the_place_above_the_feet_of_a_stand_isnt_free() {
+    let (made, state) = on_1_8((0.5, 66.0, 0.5))
+    var laid = made
+    laid.set(Position { x: 0, y: 70, z: 0 }, state)
+    _ = laid.look()
+    // Right under the block, whose stand has its feet two places down.
+    laid.used(0.0, -90.0)
+    let aim = laid.missed_one() else panic("nothing is in the way")
+    assert(aim.places.contains(Position { x: 0, y: 69, z: 0 }), "{aim.places}")
 }
 
 @test

@@ -12,6 +12,7 @@ import state.{Bound, State}
 import std.nbt.{Tag}
 import step.{Step, expect_complete}
 import steps.s754_755.entry.{step}
+import types.commands.{hex_argument, hex_text}
 import wire.{MAX_STRING, Position, Writer, from_hex, to_hex}
 
 @test
@@ -120,9 +121,14 @@ fn titles_go_back_into_one_packet() {
     assert(down(mut t, "set_title_subtitle", String(sub)) == ["{title}:01{sub}"])
     let bar = "2f7b227472616e736c617465223a22636861742e747970652e74657874222c2277697468223a5b2261222c2262225d7d"
     assert(down(mut t, "action_bar", String(bar)) == ["{title}:02{bar}"])
-    // Clearing hides the title; with the flag it also resets the times.
-    assert(down(mut t, "clear_titles", String("00")) == ["{title}:04"])
-    assert(down(mut t, "clear_titles", String("01")) == ["{title}:05"])
+    // Clearing hides the title and takes the subtitle away. The older games lose their times over it, so they get them again. With the flag they are the usual ones.
+    let none_left = "{title}:010b7b2274657874223a22227d"
+    assert(down(mut t, "clear_titles", String("00")) == [none_left.copy(), "{title}:04", "{title}:030000000a000000280000000a"])
+    // A time below 0 leaves the one before.
+    assert(down(mut t, "set_title_time", String("ffffffff000000c8ffffffff")) == ["{title}:03ffffffff000000c8ffffffff"])
+    assert(down(mut t, "clear_titles", String("00")) == [none_left.copy(), "{title}:04", "{title}:030000000a000000c80000000a"])
+    assert(down(mut t, "clear_titles", String("01")) == [none_left.copy(), "{title}:04", "{title}:030000000a0000004600000014"])
+    assert(down(mut t, "clear_titles", String("00")) == [none_left, "{title}:04", "{title}:030000000a0000004600000014"])
 }
 
 @test
@@ -772,6 +778,17 @@ fn true_heights_move_no_position() {
 }
 
 @test
+fn the_server_names_the_heights_of_a_command_but_with_true_heights() {
+    let block_pos = hex_text(String("minecraft:block_pos"))
+    let of_its_own = hex_argument("02", block_pos.copy())
+    let asked = hex_argument("12", "{block_pos} {hex_text(String("minecraft:ask_server"))}")
+    var t = lowest()
+    assert(down(mut t, "declare_commands", of_its_own.copy()) == ["{cb("declare_commands")}:{asked}"])
+    var same = true_heights(-64, 384)
+    assert(down(mut same, "declare_commands", of_its_own.copy()) == ["{cb("declare_commands")}:{of_its_own}"])
+}
+
+@test
 fn the_floor_stays_bedrock_and_what_is_below_goes() {
     var t = true_heights(-64, 384)
     let bedrock = v(33)
@@ -979,6 +996,22 @@ fn the_window_goes_down_with_the_player() {
     assert(goes(mut t, 102.0) == (["{sb("position")}:{place(1.5, 38.0, 1.5)}01"], false))
     // From now on everything is 64 higher.
     assert(down(mut t, "block_change", "{block_at(1, -7, 2)}{v(1)}") == ["{cb("block_change")}:{block_at(1, 57, 2)}{v(1)}"])
+}
+
+@test
+fn who_lands_after_a_fall_gets_the_chunk_there_again() {
+    var t = whole_height()
+    let chunk = tall_chunk(24, [1, 1, 1, 1, 1], 70, [])
+    _ = down(mut t, "map_chunk", chunk.copy())
+    _ = goes(mut t, 43.0)
+    assert(goes(mut t, 39.5).1 and down(mut t, "map_chunk", chunk.copy()).len() == 2)
+    assert(up(mut t, "teleport_confirm", OWN) == [] and up(mut t, "position_look", "{place(1.5, 103.5, 1.5)}{TURN}00") == [])
+    // Its 100 is the server's 36. Still falling, on the ground, and on from there.
+    for (y, ground, want) in [(100.0, "00", 0usize), (96.0, "01", 1usize), (96.0, "01", 0usize)] {
+        var out = Output.new()
+        _ = t.serverbound(id_of(754, Bound.Serverbound, "position"), from_hex("{place(1.5, y, 1.5)}{ground}"), mut out)
+        assert(out.chunks.len() == want and not out.resend, "{y} {ground}: {out.chunks.len()}")
+    }
 }
 
 @test

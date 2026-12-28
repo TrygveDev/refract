@@ -1,7 +1,7 @@
 # Compatibility boundaries
 
 Refract is an in-process plugin for Calcite 26.4.1 (779). The release SDK and test host
-are pinned to [0eab04c6](https://github.com/ellipog/calcite/commit/0eab04c6e6b90891d26bc0de7091c9dc359715b5), which is `nightly-2026-12-24`. The original login wait bug
+are pinned to [5a1ca1c6](https://github.com/ellipog/calcite/commit/5a1ca1c632e289e9033848f19b7d690c6a25ad11), its `main` of 27 December 2026. What is said here holds for stable Calcite 1.0 as well, unless it says otherwise. The original login wait bug
 was fixed in [Calcite #1296](https://github.com/ellipog/calcite/pull/1296).
 [Calcite #1329](https://github.com/ellipog/calcite/pull/1329) adds the per-connection heap
 used here and has merged. See [Building Refract](BUILDING.md) for the builds.
@@ -34,6 +34,9 @@ used here and has merged. See [Building Refract](BUILDING.md) for the builds.
 - **Calcite sends a client its chunks and items once more** when Refract calls `connection_resend` ([Calcite #1517](https://github.com/ellipog/calcite/pull/1517), plugin API 1.16), for one that got
   the newer textures while it was in the world ([LEGACY_TEXTURES](LEGACY_TEXTURES.md#how-it-works)). Two small things are left there: with a view distance over 32 the near chunks wait for all the
   far ones, and a torch placed in the tick its chunk goes again can come with the light from before.
+- **Calcite sends a client one chunk once more** when Refract calls `connection_resend_chunk` ([Calcite #1796](https://github.com/ellipog/calcite/pull/1796), plugin API 1.26): up to 1.13.2 in place of a list of 64
+  changed blocks or more, for which those games would work out the light one by one and stand still for seconds ([how](../steps/notes/s754_755.md#many-changed-blocks-at-once-the-chunk-itself-up-to-1132)), and for the light of a block
+  they take for a dark one ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)). From 1.14 on that needs a call for the light alone ([Calcite #1799](https://github.com/ellipog/calcite/pull/1799)), which isn't in yet.
 - **Calcite compares a stack of an older client by its item and count.** A click says since 1.21.5 what the client has in each slot, with
   a checksum for each component, and Refract can't make the server's checksums for an older client's stack. It gives none and calls
   `connection_clicks_by_item` ([Calcite #1452](https://github.com/ellipog/calcite/pull/1452)). Without it Calcite sends an
@@ -46,10 +49,10 @@ used here and has merged. See [Building Refract](BUILDING.md) for the builds.
 - **A `restart` keeps older players on Linux only.** Calcite's hot restart hands its players to a new process, and starts the game of those whose version a plugin translates over where they stand
   ([Calcite #1603](https://github.com/ellipog/calcite/pull/1603)), for a plugin that says it can take them up again. Refract does, and its packs come along
   ([through a restart](TESTING.md#through-a-restart), [how the packs are tested](TESTING.md#drag-and-drop-and-the-resource-packs)). On macOS Calcite does the same, but Refract has no library for it.
-  Windows has no hot restart: the server tells everyone to join again, 26.4.1 too, and ends, and whatever runs it has to start it again. With
+  Windows has no hot restart: the server tells everyone to join again, 26.4.1 too, stops, and starts again by itself. With
   `restart-transfer-address` in `calcite.properties` and `accepts-transfers` in `server.properties` it sends its players to that address instead. Games before 1.20.5 can't be sent on, so Calcite tells those to join again.
 - **What a plugin sends to a region, or to its own global part, arrives late on a busy server.** Calcite hands such messages over in a tick whose budget for the plugin isn't spent, and the rest wait for the next. With many
-  older players on, translating their packets spends it, tick after tick. With
+  older players on, translating their packets spends it, tick after tick. In a tick that begins late stable Calcite 1.0 hands over none at all, and a newer one goes on for a tenth of a tick ([Calcite #1949](https://github.com/ellipog/calcite/pull/1949)). With
   twenty players on one of GitHub's machines an answer took over 20 seconds. So nothing a player waits for may hang on one: what Refract remembers about a player
   (`ctx.recall`) and whether their texture pack is coming (`ctx.await_pack`) keep their world back for a second at most, and count also when they come later.
 - The native client is left alone. The plugin claims implemented older release protocols,
@@ -89,7 +92,7 @@ used here and has merged. See [Building Refract](BUILDING.md) for the builds.
   The chart records runs with no operator override.
 - Direct clients range from 1.8 (47) through native 26.4.1 (779). The manifest pins
   the server to 779. Older server protocols are outside this build.
-- The 1.8 client has no offhand or attack cooldown display and
-  cannot control elytra flight. Some newer items and entities appear as substitutes.
+- The 1.8 client has no offhand. Its elytra open with two presses
+  of the jump key, and Refract tells it every tick how they carry it. Some newer items and entities appear as substitutes.
   See the [1.8 step](../steps/notes/s047_107.md). Older clients can also lack
   newer containers. Clients before 1.12 have no recipe book.

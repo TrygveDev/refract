@@ -1,0 +1,115 @@
+/// The cloud of a lingering potion or a dragon's breath, which came with 1.9. A 1.8 game has nothing like it, so who stood in one was hurt by nothing they could see.
+///
+/// The cloud itself draws nothing: a newer game makes particles in it every tick, pi times the square of its radius (`EntityAreaEffectCloud.onUpdate`, 1.9.4 jar).
+/// Here they come with each tick of the client's, as packets. One of those holds many particles of a kind, so a dragon's breath is as thick as it should be. Those of a
+/// potion have its color, and 1.8 takes one with a color only by itself (`NetHandlerPlayClient.handleParticles`, 1.8.9 jar), so there are fewer.
+///
+/// The entity is an armor stand nobody sees, which shows the cloud's name if it has one.
+module steps.s047_107.clouds
+
+import std.math.{PI, cos, sin}
+import step.{Ctx}
+import steps.s047_107.metadata.{value}
+import steps.s047_107.names.{UNSEEN}
+import steps.s047_107.store.{Cloud, Store}
+import wire.{Reader, Writer}
+
+/// The object ID of a cloud, negative as `Entity.kind` has it, and of an armor stand.
+pub const CLOUD: i32 = -3
+pub const ARMOR_STAND: u8 = 78
+const NO_SIZE: u8 = 0x10
+
+/// A dragon's breath in 1.9, and the particles of 1.8 that are used here: those of a potion, with and without a color, a witch's, which are as purple as a dragon's
+/// breath, and the first and last that say more than their number.
+const DRAGONS_BREATH: i32 = 42
+const POTION: i32 = 13
+const COLORED: [i32; 2] = [15, 16]
+const WITCH: i32 = 17
+const SAYS_MORE: (i32, i32) = (36, 38)
+
+/// How large a cloud is that doesn't do anything yet.
+const WAITING: f64 = 0.2
+/// The most clouds that are drawn, and the most particles for one each tick: with a color, and without.
+const CLOUDS: usize = 8
+const SINGLE: f64 = 6.0
+const TOGETHER: f64 = 60.0
+/// How many of the particles there are of those with a color, and how many packets the others come in.
+const SHARE: f64 = 0.25
+const HEAPS: i32 = 3
+
+/// Hides the stand of cloud `id`, which was put there just now.
+pub fn load(ctx: mut Ctx<Store>, id: i32) {
+    ctx.store.clouds.insert(id, Cloud {})
+    var w = Writer.new()
+    w.varint(id)
+    // Each entry of its data is its type over 5 bits of its place, and both of these are bytes.
+    for byte in [0u8, UNSEEN, 10u8, NO_SIZE, 127u8] { w.u8(byte) }
+    ctx.to_client("entity_metadata", w)
+}
+
+/// What `entity_metadata` in `r` says of cloud `id`.
+pub fn heed(store: mut Store, id: i32, r: mut Reader) ! Error {
+    var it = store.clouds.get(id) else return
+    var unused = Writer.new()
+    loop {
+        let index = try r.u8()
+        if index == 255 { break }
+        let ty = try r.varint()
+        match (index, ty) {
+            (5, 2) => it.radius = try r.f32(),
+            (6, 1) => it.color = try r.varint(),
+            (7, 6) => it.waits = try r.bool(),
+            (8, 1) => it.particle = try r.varint(),
+            _ => try value(store, mut r, mut unused, CLOUD, i32(index), ty),
+        }
+    }
+    store.clouds.insert(id, it)
+}
+
+/// Once per client tick: the particles of all clouds.
+pub fn puff(ctx: mut Ctx<Store>) {
+    if ctx.store.clouds.is_empty() { return }
+    var all = List<((f64, f64, f64), Cloud)>()
+    for (id, cloud) in ctx.store.clouds {
+        if all.len() == CLOUDS { break }
+        if let it = ctx.store.entities.get(id) { all.push(((f64.nearest(it.x) / 4096.0, f64.nearest(it.y) / 4096.0, f64.nearest(it.z) / 4096.0), cloud)) }
+    }
+    for (at, cloud) in all { draw(mut ctx, at, cloud) }
+}
+
+fn draw(ctx: mut Ctx<Store>, at: (f64, f64, f64), cloud: Cloud) {
+    let shown = if cloud.particle == DRAGONS_BREATH { WITCH } else { ctx.store.particles.get(cloud.particle) ?? POTION }
+    let kind = if shown >= SAYS_MORE.0 and shown <= SAYS_MORE.1 { POTION } else { shown }
+    let radius = if cloud.waits { WAITING } else { f64(cloud.radius) }
+    if not (radius > 0.0) { return }
+    let many = if cloud.waits { 1.0 } else { PI * radius * radius }
+    if COLORED.contains(kind) {
+        let of = [cloud.color >> 16, cloud.color >> 8, cloud.color].map(|part| f32.nearest(f64(part & 255) / 255.0))
+        for _ in 0..i32.saturate((many * SHARE).min(SINGLE).ceil()) {
+            particle(mut ctx, kind, at, radius, of, 1.0, 0)
+        }
+        return
+    }
+    let heaps = if cloud.waits { 1 } else { HEAPS }
+    let spread = f32.nearest(radius * 0.2)
+    for _ in 0..heaps {
+        particle(mut ctx, kind, at, radius * 0.8, [spread, 0.0, spread], 0.0, i32.saturate((many.min(TOGETHER) / f64(heaps)).ceil()))
+    }
+}
+
+// `count` particles somewhere in the circle of `radius` around `at`. The places are spread evenly by the golden angle, each new one in the largest gap.
+fn particle(ctx: mut Ctx<Store>, kind: i32, at: (f64, f64, f64), radius: f64, spread: [f32; 3], speed: f32, count: i32) {
+    ctx.store.puffs = (ctx.store.puffs + 1) % 10000
+    let n = f64(ctx.store.puffs)
+    let (angle, part) = (n * 2.399963229728653, n * 0.7548776662466927)
+    let far = radius * (part - part.floor()).sqrt()
+    var w = Writer.new()
+    w.i32(kind)
+    // Also for who has turned particles down, as a newer game does.
+    w.bool(true)
+    for x in [at.0 + far * cos(angle), at.1, at.2 + far * sin(angle)] { w.f32(f32.nearest(x)) }
+    for x in spread { w.f32(x) }
+    w.f32(speed)
+    w.i32(count)
+    ctx.to_client("world_particles", w)
+}

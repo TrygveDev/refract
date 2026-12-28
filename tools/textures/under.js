@@ -57,6 +57,9 @@ const STRIP = 48
 // The same for a coat, from straight above: where it has nothing that looks up.
 const ground = ({ spots }) => 256 - new Set(spots.filter(({ at, side, lean }) => side === 1 && !lean && at.every(n => n >= 0 && n <= 16)).map(({ at: [x, , z] }) => Math.floor(x) * 16 + Math.floor(z))).size
 
+/** What may lie on something darker than its stand-in: nothing a player can look into gives light, and lava in a cauldron goes as a burning furnace. */
+const MAY_DIM = /^lava_cauldron$/
+
 /** Up to this hard, a block may lie under its coat as one that breaks at a touch. The server digs on at such a one by itself (engine/dig_speed.calx), which takes a hand 0.75 s for this. */
 const QUICK = 0.5
 
@@ -105,7 +108,7 @@ export function beneath ({ client, chosen, protocol, down }) {
       const past = missed(atRest(real), atRest(is))
       if (past > Math.max(0.5, than(b => b.past))) continue
       if (s.wet !== look.wet && nows.some(n => s.wet !== n.wet)) continue
-      if (worse(Math.abs(is.light - real.light), than(b => Math.abs(b.s.is.light - real.light)))) continue
+      if (!MAY_DIM.test(block.name) && worse(Math.abs(is.light - real.light), than(b => Math.abs(b.s.is.light - real.light)))) continue
       if (climbs(facts) !== climbs(block.facts) && nows.some(n => climbs(facts) !== climbs(n.facts))) continue
       if (clicks(block.facts) && nows.every(n => clicks(n.facts)) && !clicks(facts)) continue
       // Drawn as nothing, it still keeps the game from drawing what is next to it.

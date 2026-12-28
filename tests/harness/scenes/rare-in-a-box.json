@@ -1,0 +1,16 @@
+{
+  "commands": [
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "time set noon",
+    "kill @e[type=!player]"
+  ],
+  "names": true,
+  "items": [
+    "white_shulker_box[container=[{slot:0,item:{id:\"minecraft:mace\"}},{slot:1,item:{id:\"minecraft:test_block\"}},{slot:2,item:{id:\"minecraft:test_instance_block\"}},{slot:3,item:{id:\"minecraft:pale_oak_log\",count:8}}]]",
+    "test_block"
+  ],
+  "steps": [
+    {"expect": "entity {player}"}
+  ]
+}
