@@ -169,6 +169,7 @@ test('how blocks act is told from the shapes of both games', () => {
   assert.equal(on(498, 'lantern'), undefined) // 1.14's own
   assert.deepEqual(on(340, 'cobblestone_wall'), ['outline'])
   assert.equal(on(754, 'infested_stone'), undefined) // sent as plain stone, engine/textures/alike.calx
+  assert.deepEqual([47, 340, 578, 735].map(id => goesAs(id, 'iron_chain')), ['nether_brick_fence', 'iron_bars', 'iron_bars', 'iron_chain']) // from there too
   for (const [id, found] of acts) for (const name of ['stone', 'oak_planks', 'air']) assert.ok(!found.has(name), `${name} on ${id}`)
   assert.equal(on(754, 'dragon_head'), undefined) // half a pixel off
   assert.ok(!on(754, 'light')?.includes('touch')) // it goes as air, which nobody can click
