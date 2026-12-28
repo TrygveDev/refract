@@ -14,7 +14,7 @@ import std.nbt.{Tag}
 import steps.s777_778.maps.{Maps}
 import types.patch.{ATTRIBUTE_MODIFIERS, BEES_778, BLOCK_STATE_778, CUSTOM_DATA, GLINT, JUKEBOX_PLAYABLE_778, LORE, OMEN_LEVEL_778, PAINTING_VARIANT_778, POTION_CONTENTS_778, Patch, TOOLTIP_DISPLAY, WITHIN}
 import wire.{Reader, Writer}
-import words.lookup.{Known, find}
+import words.lookup.{Known, NAMES_ENCHANTMENTS, find}
 
 /// The components with enchantments, in 26.4's numbering.
 pub const ENCHANTMENTS: i32 = 13
@@ -29,8 +29,6 @@ const ABOUT: [i32; 9] = [
 /// The enchantment that a game up to 1.20.6 counts in a weapon's damage (`EnchantmentHelper.getDamageBonus`, for a mob of no kind).
 const SHARPNESS: str = "minecraft:sharpness"
 
-/// The first protocol that gets its enchantments from the server, a data pack's among them.
-const FROM_SERVER: i32 = 767
 /// More lines than this no game reads (`ItemLore.MAX_LINES`).
 const MAX_LINES: usize = 256
 /// The levels a game has a word for. It shows a higher one as the key of a word nobody wrote.
@@ -56,7 +54,8 @@ pub struct Unseen {
 }
 
 fn has(name: String, client: i32) -> bool {
-    if not name.starts_with("minecraft:") { return client >= FROM_SERVER }
+    if client >= NAMES_ENCHANTMENTS { return true }
+    if not name.starts_with("minecraft:") { return false }
     return match find("enchantment.{name.replace(":", ".")}", client) {
         Known.Same | Known.As { .. } => true,
         Known.Lost | Known.Foreign => false,

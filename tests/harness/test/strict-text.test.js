@@ -6,13 +6,15 @@ import { faults, plain, textFaults } from '../lib/strict-text.js'
 import { missing } from '../lib/text-places.js'
 
 const refused = JSON.parse(fs.readFileSync(new URL('../../../tools/texts/refused.json', import.meta.url)))
+// The games were asked with the enchantments they came with. From 1.21 on they have those the server names.
+const NAMED = protocol => protocol >= 767 ? ['lunge'] : []
 const ASKED = [765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777, 778, 779]
 
 for (const protocol of ASKED) {
   test(`the strict reader refuses what the game of protocol ${protocol} refuses`, () => {
     for (const [name, text] of CASES) {
       const found = faults(plain(tag(protocol < 770 ? oldForm(text) : text)), protocol)
-      assert.equal(found.length > 0, Boolean(refused[name]?.includes(protocol)), `${name}: ${found.join('; ') || 'nothing wrong found'}`)
+      assert.equal(found.length > 0, !NAMED(protocol).includes(name) && Boolean(refused[name]?.includes(protocol)), `${name}: ${found.join('; ') || 'nothing wrong found'}`)
     }
   })
 }
