@@ -21,7 +21,7 @@ const MOST: i32 = 256
 
 const ARMOR_STAND: u8 = 30
 /// Bits of an entity's flags: it sneaks, and nobody sees it. The name of one that sneaks is faint, isn't seen through walls, and only up to 32 blocks away.
-const SNEAKS: u8 = 0x02
+pub const SNEAKS: u8 = 0x02
 pub const UNSEEN: u8 = 0x20
 /// How near the player such a name is as clear as any other, and how far away it is faint again, in blocks. Faint letters are hard to read on the sky, and a mob
 /// this near is heard as well, so it is no secret that it is behind a wall.
