@@ -1601,7 +1601,7 @@ and how loud a stand-in is beside the real sound, measured in Mojang's recording
 For much of what happens in the world the server only names an event, and the game does the rest. `engine/world_events.calx` tells an older game what it
 doesn't know. Each such event goes to every client too, and the check fails unless it hears the same as for the sound by itself, and gets the particles or the older event that belong to it.
 `tests/harness/lib/world-events.js` has the first version of every event, read in the games' own code, and why some are left out. `tests/harness/scenes/world-events.json` with `pack=sounds`
-plays six of them in Mojang's own game.
+plays six of them in Mojang's own game, and `sparks-of-events.json` films wax and an axe on copper, lightning in a rod, a trial spawner and a vault.
 
 A block that breaks is such an event too. The check breaks the first and the last state of each kind of block in `engine/gen/breaks.calx` for every client. Who has the pack must get the
 block's own sound and pieces of the very block the event would have shown, and who doesn't must get the event. `tests/harness/scenes/broken-blocks.json` with `pack=sounds` breaks five of them

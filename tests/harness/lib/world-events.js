@@ -40,31 +40,24 @@ export const LEFT = {
   3008: 'the step below 1.19.4 makes it a block that breaks',
   1053: 'the games up to 26.2 have the sound with the cloud, 2002 and 2007',
   1054: 'the same',
-  1504: 'drops from dripstone, which these games show as another block',
-  3002: 'sparks on a lightning rod',
-  3003: 'wax put on, which the server also plays the sound of',
-  3004: 'wax taken off, the same',
-  3005: 'copper scraped, the same',
-  3009: 'cracks in a sniffer egg, the same',
-  3011: 'flames of a trial spawner',
-  3017: 'smoke of a vault',
-  2013: 'dust where a mace hits the ground, the same',
+  1504: 'a drop from dripstone, of what is above it: the event only says where, and the game looks',
+  2013: 'dust where a mace hits the ground, of the block there, which the game looks up too. The server also plays the sound',
   2019: 'pieces of a block somebody digs, where the event only says from which side',
   2020: 'the same'
 }
 
-/** What `world_events.calx` says, by event: `{ since, sounds: [[number, name]], particle: [number, name], older }`. */
+/** What `world_events.calx` says, by event: `{ since, sounds: [[number, name]], particles: [[number, name]], older }`. */
 export function told (text = fs.readFileSync(path.join(repoRoot(), 'engine', 'world_events.calx'), 'utf8')) {
   const out = new Map()
   const at = (event, since) => {
-    const one = out.get(event) ?? out.set(event, { since, sounds: [] }).get(event)
+    const one = out.get(event) ?? out.set(event, { since, sounds: [], particles: [] }).get(event)
     if (one.since !== since) throw new Error(`${event} is new in ${one.since} and in ${since}`)
     return one
   }
   const table = (name) => new RegExp(`^const ${name}: .*?= (.*?)\\n(?=\\n|const|///)`, 'ms').exec(text)[1]
   const rows = (name) => [...table(name).matchAll(/\((\d+), (\d+), (\d+)(?:, "([a-z0-9_.]+)")?/g)].map(([, event, since, number, name]) => [Number(event), Number(since), Number(number), name])
   for (const name of ['HEARD', 'OMINOUS', 'SCULK']) for (const [event, since, number, sound] of rows(name)) at(event, since).sounds.push([number, sound])
-  for (const name of ['SHOWN', 'MOVED', 'PIECES']) for (const [event, since, number, particle] of rows(name)) at(event, since).particle = [number, particle]
+  for (const name of ['SHOWN', 'FLAMES', 'SIDES', 'SPARKS', 'MOVED', 'PIECES']) for (const [event, since, number, particle] of rows(name)) at(event, since).particles.push([number, particle])
   for (const [event, since, older] of rows('OLDER')) at(event, since).older = older
   return out
 }
@@ -80,10 +73,10 @@ export function gaps (table = told()) {
     }
   }
   const all = Object.values(FIRST).flat()
-  for (const [event, { sounds, particle }] of table) {
+  for (const [event, { sounds, particles }] of table) {
     if (!all.includes(event)) out.push(`${event}: every game knows it`)
     for (const [number, name] of sounds) if (newest('sound')[number] !== name) out.push(`${event}: ${number} is ${newest('sound')[number]}, not ${name}`)
-    if (particle && newest('particle')[particle[0]] !== particle[1]) out.push(`${event}: ${particle[0]} is ${newest('particle')[particle[0]]}, not ${particle[1]}`)
+    for (const [number, name] of particles) if (newest('particle')[number] !== name) out.push(`${event}: ${number} is ${newest('particle')[number]}, not ${name}`)
   }
   return out
 }
@@ -166,14 +159,14 @@ export async function clientEvents (xlate, protocol) {
       const { name, data, error } = parsePacket(version, 'play', 'toClient', payload)
       if (error) throw new Error(`event ${cases[from % cases.length][0]}: ${error}`)
       const sound = played(soundsOf(protocol), name, data)
-      // A line is more than one cloud.
+      // A line is more than one cloud, and so is what is on the sides of a block.
       if (name === 'world_particles' && got[from].at(-1) === name) continue
       got[from].push(sound !== null ? `sound ${sound}` : name === 'world_event' ? `event ${data.effectId}` : name)
     }
-    for (const [i, [event, , { since, particle, older, sounds }]] of cases.entries()) {
+    for (const [i, [event, , { since, particles, older, sounds }]] of cases.entries()) {
       const want = protocol >= since
         ? [`event ${event}`]
-        : [...older ? [same(protocol, older) ? `event ${older}` : `not ${older}`] : [], ...particle ? ['world_particles'] : [], ...sounds.length ? got[cases.length + i] : []]
+        : [...older ? [same(protocol, older) ? `event ${older}` : `not ${older}`] : [], ...particles.length ? ['world_particles'] : [], ...sounds.length ? got[cases.length + i] : []]
       if (got[i].join() !== want.join()) out.push(`${protocol} event ${event}${more.length ? ' with the pack' : ''}: ${got[i].join(', ') || 'nothing'}, not ${want.join(', ') || 'nothing'}`)
     }
   }
