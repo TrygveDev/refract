@@ -16,6 +16,19 @@ export function faultLines (lines, username) {
   return lines.map(l => LINE.exec(l)?.[1]).filter(l => l && (l.startsWith(`${username}: `) || l.startsWith('Translation error')))
 }
 
+/**
+ * Everything that went wrong in Refract in these server lines, whoever it hit: what it logged itself, some of it only with `debug = true`, and what Calcite says of a call that broke off or
+ * took too long. The one who was in the way is thrown out for some of that and notices nothing of the rest.
+ */
+export function pluginFaults (lines) {
+  return lines.flatMap(l => {
+    const own = LINE.exec(l)?.[1]
+    if (own) return /^(\w{1,16}: |Translation error)/.test(own) || /\/(WARN|ERROR)\]/.test(l) ? [own] : []
+    const said = /\/(?:WARN|ERROR)\]: (Plugin refract (?!runs native without a sandbox).*)$/.exec(l)?.[1]
+    return said ? [said.replace(/ \(fault \d+ of \d+\).*$/, '')] : []
+  })
+}
+
 /** Trace lines whose packet name matches, without the prefix. */
 export function traceLines (lines, re = /./) {
   return lines.map(l => LINE.exec(l)?.[1]).filter(l => l?.startsWith('trace ') && re.test(l.split(' ')[4] ?? ''))
