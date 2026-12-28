@@ -84,7 +84,10 @@ export async function runSurvival ({ client: version, stages, plugin, calcite, t
       }
       if (client.gameMode() !== 'survival') throw new Error(`the bot is in ${client.gameMode()}, not survival`)
     }
-    await join()
+    // What a stage wants to be there when the first player of the server comes, and how it goes away again.
+    const ends = []
+    for (const stage of stages) if (stage.before) ends.push(await stage.before(server))
+    try { await join() } finally { for (const end of ends) await end() }
 
     for (const stage of stages) {
       const result = { name: stage.name, status: 'fail', ms: 0, problems: [], advice: [], detail: null, rejoined: null, pluginFaults: [] }

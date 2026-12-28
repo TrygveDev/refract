@@ -216,6 +216,16 @@ impl Handler<Store> for SetPassengers {
     }
 }
 
+/// `position` (vanilla `player_position`), only watched: the server puts the player somewhere, and waits for the client to confirm it (`obstacles`).
+pub struct Put {}
+
+impl Handler<Store> for Put {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.store.obstacles.send(try ctx.r.varint())
+        ctx.pass()
+    }
+}
+
 /// `vehicle_move` (vanilla `move_vehicle`), only watched: the server puts back what the player steers.
 pub struct VehiclePut {}
 
@@ -1280,7 +1290,7 @@ impl Handler<Store> for RecipeBookAdd {
                 let sets = try ctx.r.count(MAX_LIST)
                 ctx.w.varint(i32.wrap(sets))
                 for _ in 0usize..sets {
-                    try ctx.store.down.id_set(mut ctx.r, mut ctx.w, SetOf.Items)
+                    try ctx.store.down.id_set(mut ctx.r, mut ctx.w, SetOf.Taken)
                 }
             }
             try ctx.r.copy_to(mut ctx.w, 1usize)
