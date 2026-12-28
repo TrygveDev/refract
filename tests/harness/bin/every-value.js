@@ -210,7 +210,7 @@ try {
       })
       const answers = (await ask(VERSIONS[NEWEST], 'ReadPackets.java', [...session, ...lines])).slice(session.length)
       const names = Object.fromEntries(['configuration', 'play'].map(state => [state, packetTable(loadVersion(NEWEST, { prefer: 'supplement' }), state, 'toServer').byId]))
-      answers.forEach((a, i) => { if (a !== 'ok') faults.push([from[i], `${names[from[i].state].get(readVarInt(Buffer.from(lines[i].slice(2, 14), 'hex')).value)} ${a}`]) })
+      answers.forEach((a, i) => { if (a !== 'ok') faults.push([from[i], `${names[from[i].state ?? 'play'].get(readVarInt(Buffer.from(lines[i].slice(2, 14), 'hex')).value)} ${a}`]) })
       report[p] = byPlace(faults)
       console.log(`${VERSIONS[p]}: ${good.length} of ${cases.length} packets are its own, ${lines.length} come out, ${faults.length ? `${faults.length} REFUSED` : 'all read'}, after ${passed()}`)
     })
