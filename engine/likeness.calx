@@ -308,6 +308,8 @@ struct Body {
     ends: i64 = 0
     dye: i32 = 0
     at: Vec
+    /// Where its next step is counted from (`Moves.after`).
+    base: (f64, f64, f64)
     /// Where it walks to and looks to, as the server says it, and how its body stands, in degrees.
     yaw: f64
     head: f64
@@ -929,7 +931,9 @@ impl Likenesses {
             b.head = f64(angle_to_degrees(try r.u8()))
         } else {
             let (was, from) = (b.at, r.mark())
-            let to = try self.moves.after(id, mut r, (was.x, was.y, was.z))
+            // After a teleport a step goes from elsewhere than where the parts are.
+            let along = (id == self.step or id == self.step_and_look) and b.base == (was.x, was.y, was.z)
+            let to = try self.moves.after(id, mut r, (was.x, was.y, was.z), mut b.base)
             b.at = Vec { x: to.0, y: to.1, z: to.2 }
             let (x, z) = (to.0 - was.x, to.2 - was.z)
             let far = (x * x + z * z).sqrt()
@@ -946,7 +950,7 @@ impl Likenesses {
                     b.moved = true
                     b.puppet.goes(b.at)
                 }
-                if b.first != 0 and self.client >= DISPLAYS { try self.carry(b, id == self.step or id == self.step_and_look, mut r, mut behind) }
+                if b.first != 0 and self.client >= DISPLAYS { try self.carry(b, along, mut r, mut behind) }
                 if id != self.step and id != self.step_and_look {
                     b.told = b.on != none
                     if b.lost {
@@ -1144,7 +1148,7 @@ impl Likenesses {
         let pitch = f64(angle_to_degrees(try r.u8()))
         let yaw = f64(angle_to_degrees(try r.u8()))
         let head = f64(angle_to_degrees(try r.u8()))
-        var b = Body { kind: kind, outgrown: its.outgrown, variant: its.usual, coat: its.usual, dye: its.dye.1, look: m.look_of(kind, its.usual, false), at: at, yaw: yaw, head: head, pitch: pitch, body: yaw, held: head, since: m.now, came: m.now, near: m.mobs.len() < m.most }
+        var b = Body { kind: kind, outgrown: its.outgrown, variant: its.usual, coat: its.usual, dye: its.dye.1, look: m.look_of(kind, its.usual, false), at: at, base: (at.x, at.y, at.z), yaw: yaw, head: head, pitch: pitch, body: yaw, held: head, since: m.now, came: m.now, near: m.mobs.len() < m.most }
         if its.like == LIKE_A_CUSHION { lies(mut b) }
         m.mobs.insert(mob, b)
     }

@@ -1123,6 +1123,59 @@ fn a_cushion_lies_one_of_four_ways_and_stays_for_who_sits_on_it() {
     }
 }
 
+// Where the first of a cushion's parts is once the client has done what `all` says. A step goes from where the packet before left it.
+fn led(all: List<(String, List<u8>)>, part: i32, from: [f64; 3]) -> [f64; 3] {
+    var at = from
+    for (name, body) in all {
+        if first(body) != part { continue }
+        var r = Reader.new(body.copy())
+        _ = r.varint()!
+        if name == "rel_entity_move" or name == "entity_move_look" {
+            _ = r.varint()!
+            for i in 0usize..3 { at[i] += f64(r.i16()!) / 4096.0 }
+        } else if name == "sync_entity_position" {
+            _ = r.varint()!
+            for i in 0usize..3 { at[i] = r.f64()! }
+        }
+    }
+    return at
+}
+
+@test
+fn a_step_after_a_teleport_leads_to_the_same_place() {
+    for client in [107, 340, 754, 761, 762, 766, 774] {
+        var c = joined(client, 8usize)
+        _ = c.gets("spawn_entity", a_cushion(5, 0))
+        let comes = c.gets("entity_metadata", one_entry_of(5, 8, 43, 14))
+        _ = c.waits(20)
+        let part = ids_come(comes)[0]
+        let began = [0.0, 64.0, 0.0]
+        var at = began
+        // A block up, and then down again and a block to the north. The server says where it is, and then the way from where it was before.
+        var was = began
+        for to in [[0.0, 65.0, 0.0], [0.0, 64.0, -1.0]] {
+            var there = Writer.new()
+            there.varint(5)
+            for i in 0usize..3 { there.f64(to[i]) }
+            for _ in 0..3 { there.f64(0.0) }
+            for _ in 0..2 { there.f32(0.0) }
+            there.i32(0)
+            there.bool(true)
+            var step = Writer.new()
+            step.varint(5)
+            step.varint(1)
+            for i in 0usize..3 { step.i16(i16.wrap(i32.saturate((to[i] - was[i]) * 4096.0))) }
+            at = led(c.gets("entity_teleport", there), part, at)
+            at = led(c.waits(20), part, at)
+            assert(at == to, "{client}: a teleport to {to} leads to {at}")
+            at = led(c.gets("rel_entity_move", step), part, at)
+            at = led(c.waits(20), part, at)
+            assert(at == to, "{client}: the step after it leads from {to} to {at}")
+            was = to
+        }
+    }
+}
+
 @test
 fn a_mount_shows_what_it_wears() {
     var c = joined(766, 8usize)
