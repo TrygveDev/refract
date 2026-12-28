@@ -1,11 +1,21 @@
 # Guide for contributors and agents
 
-Read this and [ARCHITECTURE.md](ARCHITECTURE.md) before you write anything.
+Before you change anything, read this guide and [how Refract works](ARCHITECTURE.md).
+Check [which sources you may use](#sources-and-licence) and [which folders you own](#ownership) first.
+
+| If you need to | Start here |
+|---|---|
+| Build the plugin | [Building Refract](BUILDING.md) |
+| Write Calx | [Language guide and examples](CALX.md) |
+| Translate packets between two versions | [Protocol steps](STEPS.md) and [mappings](MAPPINGS.md) |
+| Reproduce a problem | [Debugging](DEBUG.md) and [known limits in Calcite](CALCITE_LIMITS.md) |
+| Choose a test | [Testing](TESTING.md) and [Mojang's own game](REAL_CLIENTS.md) |
+| Open a pull request | [Git and pull requests](#git-and-pull-requests) and [CI](CI.md) |
 
 ## Reference material
 
-Reference material is not in the repository. It lives in one folder on the build machine, and
-your task tells you its path. This guide calls it `$REF`.
+Your task gives you the path to a shared folder on the build machine. We call it `$REF`.
+The repository does not include these files.
 
 | Path | What it is |
 |---|---|
@@ -20,23 +30,24 @@ downloads you want to keep between runs.
 
 ## Calx
 
-Calx is a new language. You have not seen it before, so do not guess its syntax.
+Read [CALX.md](CALX.md) first. It covers compiler errors, tests and common mistakes.
+Run `sh docs/dev/calx-examples/check.sh` to compile and run the examples. Add what you learn if it could save someone else time.
 
-- Read the reference pages you need in `calx-full.md` before writing. The pages on ownership,
-  errors, optionals, modules, packages and strictness matter most.
-- Read real code. Calcite's `src/protocol/wire.calx`, `frame.calx` and `play.calx` show how a
-  protocol codec is written in Calx.
-- **`node tests/harness/bin/check.js` after every change and before every push.** It runs what your change can have
-  broken, the nearest first, and nothing that has passed on the same contents before, here or in another worktree
-  ([how](TESTING.md#while-you-work)). When it would take long, `--seconds 40` begins the nearest and leaves the rest to `ci`. For one file by hand: `calx check <file>`, `calx fmt <folder>`, and for its `@test` functions
-  `node tests/harness/bin/engine-tests.js <file> [a piece of a test's name]`, which answers in some seconds after an edit ([how](TESTING.md#one-test-again-and-again)).
-- **`node tests/harness/bin/bots.js --clients eras` for a round of bots**, on any versions and stages, here or on GitHub, with a short answer ([how](TESTING.md#a-round-of-bots)). Write no loop of your own over versions: it plays them all at once.
-- **`node tests/harness/bin/wait.js` in the background to wait for GitHub.** It ends at the first red job and says why ([how](TESTING.md#waiting-for-github)).
-- Read [CALX.md](CALX.md) first: the field guide to Calx for this project, with the compiler's errors,
-  how tests are run and the traps earlier workers hit. Every sample in it is compiled; `sh
-  docs/dev/calx-examples/check.sh` runs them. If you learn something that would have saved you time,
-  add it there.
-- The toolchain is `calx 0.1.0-nightly.202612252353`. Do not run `calx update`. `check.js` fetches that release for itself when the machine has another.
+Use `calx 0.1.0-nightly.202612252353`. **Do not run `calx update`.** If you have another version, `check.js` fetches the right one for itself.
+
+- Check syntax in `calx-full.md` before you write. Pay particular attention to ownership, errors, optionals, modules, packages and strictness.
+- For examples of a protocol codec, see Calcite's `src/protocol/wire.calx`, `frame.calx` and `play.calx`.
+
+**Run `node tests/harness/bin/check.js` after every change and before every push.** It starts with the checks closest to your edit.
+It reuses passing results for identical inputs across worktrees. If a run would take too long, `--seconds 40` starts the nearest checks and leaves the rest to `ci`.
+See [how it selects checks](TESTING.md#while-you-work).
+
+| Task | Command |
+|---|---|
+| Check a file or format a folder | `calx check <file>` or `calx fmt <folder>` |
+| [Run a file's `@test` functions](TESTING.md#one-test-again-and-again) within seconds of an edit | `node tests/harness/bin/engine-tests.js <file> [a piece of a test's name]` |
+| [Run bots](TESTING.md#a-round-of-bots) locally or on GitHub | `node tests/harness/bin/bots.js --clients eras` runs versions in parallel and gives a short report. Choose any versions and stages. Do not write a loop over versions. |
+| [Wait for GitHub](TESTING.md#waiting-for-github) | Run `node tests/harness/bin/wait.js` in the background. It stops at the first failed job and tells you why. |
 
 ## Rules
 
@@ -106,18 +117,15 @@ Every task ends in one pull request against `main` on GitHub.
 3. **Authorship.** Commits carry only the configured git user. Do not add `Co-Authored-By`
    lines, "Generated with" lines, session links or any other tool attribution to commits, pull
    request titles or bodies. Do not change `user.name` or `user.email`.
-4. Before opening the pull request: `node tests/harness/bin/merge-main.js --github`, which merges `main` and
-   [makes again what programs make](TESTING.md#merging-main), then `node tests/harness/bin/check.js`, which runs what your branch can have broken. When that reaches many
-   versions it sweeps one of each kind, and says who does the others.
-5. Open the pull request with a body that says what it adds, how it was verified (in the words
-   above) and what is left.
-   `node tests/harness/bin/wait.js` tells you when `ci` is done, or why it is red.
-6. When your own checks pass, `gh pr merge <number> --auto --squash`. GitHub merges it when `ci`
-   is green on Linux and Windows and deletes the branch ([the rule](CI.md#the-rule-for-main)).
-   Don't wait for it. A red `ci` run is yours to fix, and so is a conflict, for which `ci` doesn't
-   start: `node tests/harness/bin/merge-main.js --github` settles most of them. Look at `ci` on `main` after the merge: when that is red, mend it first. Do not
-   force-push `main`. Do not merge a pull request that is not yours.
-7. If the merge is blocked and you cannot fix it, leave the pull request open and say why.
+4. Run `node tests/harness/bin/merge-main.js --github` to [merge main and regenerate files](TESTING.md#merging-main).
+   Then run `node tests/harness/bin/check.js`. If your change affects many versions, it checks one of each kind and tells you where the rest run.
+5. Open the pull request. Describe what changed, what you verified using the [terms above](#reporting) and what remains.
+   Run `node tests/harness/bin/wait.js` to find out when `ci` finishes or why it failed.
+6. Once your own checks pass, run `gh pr merge <number> --auto --squash`. You can keep working.
+   GitHub [merges the pull request](CI.md#the-rule-for-main) and deletes the branch once `ci` passes on Linux and Windows.
+7. Fix any failed checks or conflicts. A conflict prevents `ci` from starting. Run `node tests/harness/bin/merge-main.js --github` to resolve most conflicts.
+   If you cannot unblock the merge, leave the pull request open and explain why.
+8. Check `ci` on `main` after the merge. If it fails, fix that first. Never force-push `main` or merge someone else's pull request.
 
 Your final message ends with one line:
 
@@ -127,24 +135,30 @@ PR <full URL>, head <SHA>, <merged | open: reason>
 
 ## Updating the compatibility chart
 
-When a direct client route is enabled or re-tested, use the [recording workflow](TESTING.md#recording-compatibility)
-and include `docs/compatibility.json` in the PR. Protocol steps alone do
-not establish that a client can join Calcite.
+- When you enable or retest a direct client route, [record the result](TESTING.md#recording-compatibility) and include `docs/compatibility.json` in your pull request.
+  A protocol step alone cannot prove that a client can join Calcite.
+- When you find or fix a difference players notice, update `docs/what-differs.json` in the same pull request.
+  Run `node tests/harness/bin/compatibility.js` to [check the notes against the tables](TESTING.md#the-numbers-on-that-page).
 
-**Did you mend something a player notices, or find something new?** Change its line in `docs/what-differs.json` in the same pull request.
-`node tests/harness/bin/compatibility.js` says whether the tables bear it out ([how](TESTING.md#the-numbers-on-that-page)).
+**Leave these generated pages out of your pull request** to avoid conflicts. The `ci` summary shows how your changes affect them.
 
-**Don't commit the pages made from those**: `docs/COMPATIBILITY.md`, `docs/BLOCKS.md`, `assets/compatibility.svg` and the table of versions in `README.md`.
-They are [renewed in a pull request of their own](CI.md#the-compatibility-pages), with `node tests/harness/bin/compatibility.js --write`, and in any other they only bring conflicts. `ci` shows on its page what yours changes on them.
+- `docs/COMPATIBILITY.md`
+- `docs/BLOCKS.md`
+- `assets/compatibility.svg`
+- The version table in `README.md`
+
+A [separate pull request](CI.md#the-compatibility-pages) updates them with `node tests/harness/bin/compatibility.js --write`.
 
 ## A new Minecraft version
 
-Besides its step and tables, bring [newer textures](LEGACY_TEXTURES.md) up to date: change the version in
-`tools/textures/jar.js` and the folder in `data.js`, run `node tools/textures/build.js`, or have [GitHub run it](TESTING.md#on-github), and commit what it wrote.
-It fetches the new client, notes where its textures lie now and stops if one has a new name. Run it after a change in the mappings as
-well: it only works through the versions they say something new of, and `ci` is red without it.
-[Its README](../../tools/textures/README.md) has the rest. Until this is done, servers go on fetching from the
-version before, which Mojang keeps up.
+Update the protocol step, its tables and [newer textures](LEGACY_TEXTURES.md).
+
+1. Change the version in `tools/textures/jar.js` and the folder in `data.js`.
+2. Run `node tools/textures/build.js` or [run it on GitHub](TESTING.md#on-github). It fetches the new client, records where its textures are and stops if a name changed.
+3. Commit the files it wrote. Until then, servers keep fetching from the previous version, which Mojang keeps available.
+
+Run the build after mapping changes too. It only rebuilds affected versions. Skipping it can fail `ci`.
+See the [texture build guide](../../tools/textures/README.md).
 
 ## Running things
 
