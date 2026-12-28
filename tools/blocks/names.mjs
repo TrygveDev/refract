@@ -1,15 +1,16 @@
 #!/usr/bin/env node
-// What 26.4 calls each block, which states it has and what older games called it, for `engine/types/rules.calx`: up to 1.20.4 what a tool may break is a
-// list of names.
+// What 26.4 calls each block, which states it has, what older games called it, and what they have in the place of one they lack, for
+// `engine/types/rules.calx`: up to 1.20.4 what a tool may break is a list of names.
 //
 //   node tools/blocks/names.mjs
 //
 // Writes engine/gen/blocks.calx out of the blocks of 26.4, data/registries/block.txt and the mappings. It needs no Minecraft. A test compares it with the file.
 import fs from 'node:fs'
 import { pathToFileURL } from 'node:url'
+import { PROTOCOLS } from '../../tests/harness/lib/versions.js'
 import { load } from '../registries/lists.mjs'
 import { blocks } from '../textures/data.js'
-import { above } from '../textures/mappings.js'
+import { above, below } from '../textures/mappings.js'
 
 /** Where it is written. */
 export const FILE = new URL('../../engine/gen/blocks.calx', import.meta.url)
@@ -38,6 +39,47 @@ for (const [protocol, { list }] of NAMING) {
   })
 }
 
+/** The versions, the oldest first, up to the one that has all the blocks. */
+const HAS_ALL = 778
+export const VERSIONS = PROTOCOLS.filter(p => p <= HAS_ALL).sort((a, b) => a - b)
+/** The first with a name for every block. The blocks of the older ones are numbers, here behind those of 26.4. */
+const FLAT = VERSIONS.indexOf(393)
+
+const blockOf = all.flatMap((b, i) => Array(b.maxStateId - b.minStateId + 1).fill(i))
+/** By version and state of 26.4: the block that is there, by the tables of states. */
+export const PLACED = VERSIONS.map((protocol, v) => {
+  if (protocol === HAS_ALL) return blockOf
+  const [down, up] = [below(protocol), above(protocol)]
+  return down.map(state => v < FLAT ? all.length + (state >> 4) : blockOf[up[state]])
+})
+
+/**
+ * What stands in the place of what: rows of a block, the first version that has it, and the rows of what is there one version before that.
+ * A game shows a wool slab as a stone slab where it lies alone and as wool where two lie on each other, and the game before that has another stone slab,
+ * which two of are a block of their own. So a row is for some states of a block, and the first ones are for all states of each.
+ */
+const found = []
+const byKey = new Map()
+function row (states, from) {
+  const block = PLACED[from][states[0]]
+  let v = from
+  while (v > 0 && states.every(s => PLACED[v - 1][s] === block)) v--
+  const next = v > 0 ? Map.groupBy(states, s => PLACED[v - 1][s]) : new Map()
+  const to = [...next.values()].map(some => row(some, v - 1)).sort((a, b) => a - b)
+  const key = `${block} ${v} ${to}`
+  if (!byKey.has(key)) byKey.set(key, found.push({ block, since: VERSIONS[v], to }) - 1)
+  return byKey.get(key)
+}
+const whole = all.map((b, i) => row(Array.from({ length: firsts[i + 1] - firsts[i] }, (_, n) => firsts[i] + n), VERSIONS.length - 1))
+const order = [...whole, ...found.keys().filter(at => !whole.includes(at))]
+if (new Set(order).size !== order.length) throw new Error('two blocks have one row')
+export const ROWS = order.map(at => ({ ...found[at], to: found[at].to.map(n => order.indexOf(n)) }))
+let end = 0
+const ends = ROWS.map(r => (end += r.to.length))
+
+/** The block of 26.4 that goes down to each of the numbers blocks had before 1.13, or air. */
+export const NUMBERED = Array.from({ length: 256 }, (_, n) => above(VERSIONS[FLAT - 1], 'block')[n] ?? 0)
+
 const rows = (list, each) => Array.from({ length: Math.ceil(list.length / each) }, (_, i) => `    ${list.slice(i * each, i * each + each).join(', ')},`).join('\n')
 
 /** The whole file. */
@@ -59,6 +101,32 @@ ${rows(all.map(b => `"${b.name}"`), 6)}
 /// The blocks that had another name in a game from 1.13 to 1.20.4: the last protocol with it, the block and that name.
 pub const RENAMED: [(i32, i32, str); ${RENAMED.length}] = [
 ${rows(RENAMED.map(([last, block, name]) => `(${last}, ${block}, "${name}")`), 6)}
+]
+
+/// What older games have in the place of a block, row by row: the first protocol that has the block of this row. The first rows are for the
+/// blocks themselves, by their numbers. A game that shows only some states of a newer block as this one has a row behind them.
+pub const SINCE: [u16; ${ROWS.length}] = [
+${rows(ROWS.map(r => r.since), 20)}
+]
+
+/// Where the rows of what is there in the version before that end in \`INSTEAD\`. They begin where those of the row before end.
+pub const ENDS: [u16; ${ROWS.length}] = [
+${rows(ends, 20)}
+]
+
+/// Those rows.
+pub const INSTEAD: [u16; ${end}] = [
+${rows(ROWS.flatMap(r => r.to), 20)}
+]
+
+/// Which block the rows behind the blocks' own are for. From ${all.length} on it is a number from before 1.13, ${all.length} more than that.
+pub const PARTS: [u16; ${ROWS.length - all.length}] = [
+${rows(ROWS.slice(all.length).map(r => r.block), 20)}
+]
+
+/// The block that goes down to each of the numbers from before 1.13, or air.
+pub const NUMBERED: [u16; 256] = [
+${rows(NUMBERED, 20)}
 ]
 `
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

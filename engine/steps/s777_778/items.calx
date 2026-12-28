@@ -54,7 +54,7 @@ import textures.trims.{LACKS_PATTERNS, PICTURED, off_copper, on_copper}
 import types.hashed.{Hashed}
 import types.parts.{Parts}
 import types.patch.{CUSTOM_DATA, CUSTOM_NAME, DYED_COLOR_778, ITEM_NAME, JUKEBOX_PLAYABLE_778, OMEN_LEVEL_778, POTION_CONTENTS_778, POTION_SCALE_778, Patch, TRIM_778}
-import types.rules.{FLAT_FROM, Shown}
+import types.rules.{FLAT_FROM, Redrawn, has, instead_of}
 import types.substitute.{checked}
 import types.tags.{tagged}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
@@ -137,10 +137,11 @@ pub struct Tools {
 
 struct Tagged {
     tag: String
-    // The server's blocks of it, whether the client lacks some of them, and what the client has in the place of those.
+    // The server's blocks of it, whether the client lacks some of them, and what the client has in the place of those, as a set of 26.3's blocks.
+    // Before 1.13 it is what it has for any of them. Empty if that is nothing.
     blocks: List<i32>
     newer: bool
-    beside: List<i32>
+    beside: List<u8>
 }
 
 /// Copies item stacks from protocol `maps.ids.from` to `maps.ids.to`.
@@ -148,8 +149,8 @@ pub struct Items {
     pub maps: Maps
     /// Set for a client that has Refract's resource pack.
     pub looks: ItemLooks? = none
-    /// What a client with the pack has under the models that displays draw over a block: one of its states, and the state there (`textures.looks.Coats.beneath`).
-    pub beneath: List<(i32, i32)> = []
+    /// What a client with the pack gets for some blocks beside what the mappings say.
+    pub redrawn: Redrawn = Redrawn {}
     /// The server's tags of blocks, as they came: what a tool's rule names by one tag (`rule`).
     pub block_tags: List<u8> = []
     /// The server's enchantments that the client lacks.
@@ -805,7 +806,8 @@ impl Items {
     }
 
     // `can_place_on` or `can_break` of the stack itself, going down: a block the client doesn't know goes as all it has in its place (`types.rules`).
-    // A tag stays, as the client has it too, but without those blocks. So all it has in their place comes behind it, as a predicate of its own.
+    // A tag stays, as the client has it too, but without those blocks. So all it has in their place comes behind it, as a predicate of its own. A game
+    // from before 1.13 has no tags, so it gets the blocks, each number once: the step that writes them would look up all of the tag's for every stack.
     // Where the client would name other blocks than the server, `patch` notes which they are (`told`).
     fn rule(self, c: i32, tools: mut Tools, r: mut Reader, patch: mut Patch) -> Writer ! Error {
         var w = Writer.new()
@@ -814,7 +816,7 @@ impl Items {
         let n = try r.count(MAX_LIST)
         var more = 0usize
         for _ in 0usize..n {
-            var beside: List<i32> = []
+            var beside: List<u8> = []
             if not (try present(mut r, mut w)) {
                 listed = false
             } else {
@@ -824,22 +826,28 @@ impl Items {
                     let tag = try r.string(MAX_STRING)
                     let at = try self.tag(tag, mut tools)
                     all.extend(tools.tags[at].blocks)
-                    beside = tools.tags[at].beside.copy()
                     if tools.tags[at].blocks.is_empty() { listed = false }
                     if tools.tags[at].newer { known = false }
-                    w.varint(0)
-                    w.string(tag, MAX_STRING)
+                    if self.client < FLAT_FROM and not tools.tags[at].beside.is_empty() {
+                        w.raw(tools.tags[at].beside)
+                    } else {
+                        beside = tools.tags[at].beside.copy()
+                        w.varint(0)
+                        w.string(tag, MAX_STRING)
+                    }
                 } else {
                     var blocks: List<i32> = []
                     for _ in 1..size { blocks.push(try r.varint()) }
                     all.extend(blocks)
-                    let shown = Shown.on(self.client)
                     // Before 1.13 no block has the name it has here.
-                    let newer = if self.client >= FLAT_FROM { shown.newer(blocks) } else { blocks.copy() }
-                    if not newer.is_empty() { known = false }
-                    var set: List<i32> = []
-                    for block in blocks { if not newer.contains(block) { set.push(try self.maps.block(block)) } }
-                    for block in shown.of(newer, self.maps.ids.maps.value.states, self.beneath) { set.push(try self.maps.block(block)) }
+                    var (set, newer): (List<i32>, List<i32>) = ([], [])
+                    for block in blocks {
+                        if self.client >= FLAT_FROM and has(self.client, block) { set.push(try self.maps.block(block)) } else { newer.push(block) }
+                    }
+                    if not newer.is_empty() {
+                        known = false
+                        for block in instead_of(self.client, newer, self.maps.ids.maps.value.states, self.redrawn) { set.push(try self.maps.block(block)) }
+                    }
                     // Nothing that can be hit. Then its number has to do.
                     if set.is_empty() { for block in newer { set.push(try self.maps.block(block)) } }
                     put_set(set, mut w)
@@ -849,7 +857,7 @@ impl Items {
             try self.matchers(mut r, mut w, 0)
             if not beside.is_empty() {
                 w.bool(true)
-                put_set(beside, mut w)
+                w.raw(beside)
                 r.seek(start)
                 try self.matchers(mut r, mut w, 0)
                 more += 1usize
@@ -866,14 +874,18 @@ impl Items {
     // be full of pickaxes.
     fn tag(self, tag: String, tools: mut Tools) -> usize ! Error {
         for i in 0usize..tools.tags.len() { if tools.tags[i].tag == tag { return i } }
-        let shown = Shown.on(self.client)
         let blocks = try tagged(self.block_tags, tag)
-        let newer = shown.newer(blocks)
-        var beside: List<i32> = []
+        let newer = blocks.filter(|block| self.client < FLAT_FROM or not has(self.client, block))
+        var beside = Writer.new()
         if not newer.is_empty() {
-            for block in shown.of(newer, self.maps.ids.maps.value.states, self.beneath, blocks) { beside.push(try self.maps.block(block)) }
+            let said: List<i32> = if self.client < FLAT_FROM { [] } else { blocks.copy() }
+            let there = instead_of(self.client, newer, self.maps.ids.maps.value.states, self.redrawn, said)
+            if not there.is_empty() {
+                beside.count(there.len() + 1usize)
+                for block in there { beside.varint(try self.maps.block(block)) }
+            }
         }
-        tools.tags.push(Tagged { tag: tag.copy(), newer: not newer.is_empty(), blocks: blocks, beside: beside })
+        tools.tags.push(Tagged { tag: tag.copy(), newer: not newer.is_empty(), blocks: blocks, beside: beside.into_bytes() })
         return tools.tags.len() - 1usize
     }
 
