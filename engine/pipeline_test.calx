@@ -881,11 +881,11 @@ fn a_full_recipe_book_goes_down_a_few_steps_in_each_call_and_nothing_of_the_book
     var full = List<u8>()
     // A byte of it counts twice.
     for _ in 0..25000 { full.push(7) }
-    // Three of its five steps, then the last two after a packet that needn't wait.
+    // Three of its five steps, then the last two after a packet that needn't wait. The host is asked to come back for them, as there may be none for a while.
     _ = t.clientbound(1, full, mut out)
-    assert(out.to_client.is_empty() and out.problems.is_empty())
+    assert(out.to_client.is_empty() and out.problems.is_empty() and out.wakes and out.wakes_each)
     _ = t.clientbound(0, [1], mut out)
-    assert(out.to_client.map(|p| p.id) == [0, 1])
+    assert(out.to_client.map(|p| p.id) == [0, 1] and not out.wakes)
     assert(out.to_client[1].end - out.to_client[1].start == full.len())
     _ = t.clientbound(1, full, mut out)
     _ = t.clientbound(2, [2], mut out)
@@ -904,12 +904,14 @@ fn the_advancements_of_somebody_who_knows_all_recipes_take_one_step_in_each_call
     for _ in 0..400000 { all.push(7) }
     _ = t.clientbound(3, all, mut out)
     assert(out.to_client.is_empty() and out.problems.is_empty())
-    // The tab to open comes after what is in it, and other packets don't wait.
+    // The tab to open comes after what is in it, and other packets don't wait. The host is asked once, and again if it couldn't.
+    assert(out.wakes)
     _ = t.clientbound(4, [4], mut out)
-    assert(out.to_client.is_empty())
-    for _ in 0..2 {
+    assert(out.to_client.is_empty() and not out.wakes)
+    t.unwoken()
+    for i in 0..2 {
         _ = t.clientbound(0, [1], mut out)
-        assert(out.to_client.map(|p| p.id) == [0])
+        assert(out.to_client.map(|p| p.id) == [0] and out.wakes == (i == 0))
     }
     _ = t.clientbound(0, [1], mut out)
     assert(out.to_client.map(|p| p.id) == [0, 3])
