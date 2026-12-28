@@ -1,5 +1,6 @@
 /// The ingredients in `declare_recipes`, each a list of the stacks it accepts. A full book has over 5,000 stacks there, those of any planks 160
-/// times. So where a stack is much work, an ingredient that was there before is copied from what it became.
+/// times. So where a stack is much work, an ingredient that was there before is copied from what it became. So is what a recipe makes if the one
+/// before it made the same: up to 1.20.4 one with a newer item is there twice in a row (`steps.s767_768.recipes`).
 module types.ingredients
 
 import wire.{Reader, Writer}
@@ -9,6 +10,8 @@ const MAX_LIST: usize = 65536
 pub struct Ingredients {
     // Each as it came and as it went, by its first four bytes and how many others begin so.
     known: Map<(u32, i32), (List<u8>, List<u8>)> = Map<(u32, i32), (List<u8>, List<u8>)>()
+    // The last that a recipe made, as it came and as it went.
+    made: (List<u8>, List<u8>) = (List<u8>(), List<u8>())
 }
 
 impl Ingredients {
@@ -34,6 +37,19 @@ impl Ingredients {
         // An empty cell is one byte, and what follows it isn't its own.
         if n > 0usize { self.known.insert(key, (came.into_bytes(), went)) }
     }
+
+    /// Copies what a recipe makes, one stack.
+    pub fn result<S>(mut self, s: S, r: mut Reader, w: mut Writer, stack: fn(S, mut Reader, mut Writer) ! Error) ! Error {
+        if self.made.0.is_empty() or not r.pass_same(self.made.0) {
+            let start = r.mark()
+            var out = Writer.new()
+            try stack(s, mut r, mut out)
+            var came = Writer.new()
+            r.copy_since(start, mut came)
+            self.made = (came.into_bytes(), out.into_bytes())
+        }
+        w.raw(self.made.1)
+    }
 }
 
 // One byte is a stack, and it becomes the next number.
@@ -49,4 +65,13 @@ fn an_ingredient_that_comes_again_is_copied() ! Error {
     for _ in 0..3 { try all.carry(100, mut r, mut w, next_number) }
     assert(r.left() == 1usize)
     assert(w.into_bytes() == [4u8, 2, 3, 4, 5, 0, 4, 2, 3, 4, 10, 4, 2, 3, 4, 5, 4, 2, 3, 4, 10, 0])
+}
+
+@test
+fn what_the_recipe_before_made_is_copied() ! Error {
+    var all = Ingredients {}
+    var r = Reader.new([7u8, 7, 8, 7])
+    var w = Writer.new()
+    for by in [1, 100, 1, 2] { try all.result(by, mut r, mut w, next_number) }
+    assert(r.left() == 0usize and w.into_bytes() == [8u8, 8, 9, 9])
 }

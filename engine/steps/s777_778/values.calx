@@ -290,8 +290,8 @@ fn shown(items: Items, made: mut Made, item: i32, w: mut Writer) ! Error {
 // Whether the client is to be shown `item` as a stack: it has a name or a look that its number in the destination doesn't tell.
 fn as_stack(items: Items, item: i32) -> bool { return stand_in(items.maps.ids.from, item) != none or items.looks_in_the_book(item) }
 
-// The display of a set of items: a tag's name, or the items themselves, which is how the server sends what a recipe takes. A set has only their
-// numbers, so one with an item that has a look goes as a display for each, which the client draws in turn as it does those of a set.
+// The display of a set of items: a tag's name, or the items themselves. A set has only their numbers, so one with an item that has a look goes as a
+// display for each, which the client draws in turn as it does those of a set. So does a tag with an item that is lost on the way to a client's recipe book.
 fn shown_of(items: Items, made: mut Made, r: mut Reader, w: mut Writer) ! Error {
     let key = try set_bytes(mut r)
     if let known = made.displays.find(key) {
@@ -301,12 +301,19 @@ fn shown_of(items: Items, made: mut Made, r: mut Reader, w: mut Writer) ! Error 
     var set = Reader.new(key.copy())
     let n = try set.varint()
     var all: List<i32> = []
+    var newer = false
     if n > 1 and items.maps.ids.down() { all = try set.varints(usize.wrap(n - 1)) }
+    if n == 0 {
+        if let members = items.newer_tags.find(try set.string(MAX_STRING)) {
+            all = members.copy()
+            newer = true
+        }
+    }
     var out = Writer.new()
-    if all.any(|item| as_stack(items, item)) {
+    if newer or all.any(|item| as_stack(items, item)) {
         if all.len() > 1usize {
             out.varint(COMPOSITE)
-            out.varint(n - 1)
+            out.count(all.len())
         }
         for item in all { try shown(items, mut made, item, mut out) }
     } else {

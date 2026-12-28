@@ -3179,6 +3179,118 @@ fn an_older_recipe_book_shows_an_ingredient_as_the_player_has_it() ! Error {
     }
 }
 
+// Puts `count` of `item` in slot `slot` of the player's own window.
+fn put_in_slot(rig: mut Rig, slot: i32, item: i32, count: i32, patch: str = "0000") {
+    var w = Writer.new()
+    for v in [0, 0] { w.varint(v) }
+    w.i16(i16.wrap(slot))
+    w.varint(count)
+    if count > 0 {
+        w.varint(item)
+        w.raw(from_hex(patch))
+    }
+    _ = rig.server("set_slot", w)
+    assert(rig.out.problems.is_empty(), "{rig.client}: {rig.out.problems}")
+}
+
+// What the client is told of the recipes it knows by the last packet and once the host has come back: each time whether it knows or forgets them, and all of it.
+fn told_of_recipes(rig: mut Rig) -> List<(i32, String)> {
+    var said = List<(i32, String)>()
+    var back = Writer.new()
+    back.raw(wake_message(true))
+    var names = rig.names()
+    for call in 0..40 {
+        assert(rig.out.problems.is_empty(), "{rig.client}: {rig.out.problems}")
+        for (i, name) in names.enumerate() {
+            if name != "unlock_recipes" { continue }
+            let body = rig.out.body(rig.out.to_client[i])
+            said.push((i32(body[0]), to_hex(body)))
+        }
+        names = if call == 0 { rig.server("custom_payload", back.copy()) } else { rig.server("chunk_batch_start", Writer.new()) }
+    }
+    return said
+}
+
+const POPLAR_PLANKS_ITEM: i32 = 84
+const CHERRY_PLANKS_ITEM: i32 = 80
+const OAK_PLANKS_ITEM: i32 = 75
+const PALE_OAK_PLANKS_ITEM: i32 = 82
+const COPPER_INGOT_ITEM: i32 = 1043
+const STONE_ITEM: i32 = 1
+// One component, `custom_name` (6), and none taken away: the text "A".
+const NAMED: str = "01000608000141"
+
+@test
+fn an_older_recipe_book_shows_what_can_be_made_with_newer_items() ! Error {
+    for client in protocols() {
+        if client < 393 or client > 765 { continue }
+        for says in [LOADED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(says).is_empty())
+            // A tag, which goes on to the client without what it lacks.
+            let planks = String("minecraft:planks")
+            var tags = Writer.new()
+            tags.varint(1)
+            tags.string(String("minecraft:item"), MAX_STRING)
+            tags.varint(1)
+            tags.string(planks, MAX_STRING)
+            for v in [4, OAK_PLANKS_ITEM, CHERRY_PLANKS_ITEM, PALE_OAK_PLANKS_ITEM, POPLAR_PLANKS_ITEM] { tags.varint(v) }
+            _ = rig.server("tags", tags)
+            for (newer, tagged) in [(POPLAR_PLANKS_ITEM, false), (POPLAR_PLANKS_ITEM, true), (CHERRY_PLANKS_ITEM, false), (CHERRY_PLANKS_ITEM, true), (COPPER_INGOT_ITEM, false)] {
+                if (newer == COPPER_INGOT_ITEM and client >= 755) or (newer == CHERRY_PLANKS_ITEM and client >= 762) { continue }
+                let what = "{client}, {says}, {newer}, {tagged}"
+                // The book is open. One recipe, number 0, which takes two of it and a stone.
+                var open = Writer.new()
+                open.raw([1, 0, 0, 0, 0, 0, 0, 0])
+                _ = rig.server("recipe_book_settings", open)
+                var w = Writer.new()
+                for v in [1, 0, 0, 3] { w.varint(v) }
+                for _ in 0..2 {
+                    w.varint(6)
+                    if tagged {
+                        w.varint(0)
+                        w.string(planks, MAX_STRING)
+                    } else {
+                        w.varint(2)
+                        w.varint(newer)
+                    }
+                }
+                for v in [6, 2, STONE_ITEM, 4, STICK_ITEM, 0, 0, 0] { w.varint(v) }
+                w.bool(false)
+                w.u8(0)
+                w.bool(true)
+                _ = rig.server("recipe_book_add", w)
+                let first = told_of_recipes(mut rig)
+                assert(first.len() > 0usize and first.all(|one| one.0 == 0 and not one.1.contains(to_hex("/b".to_bytes()))), "{what}: {first}")
+                // One is too few, and so are two without a stone.
+                put_in_slot(mut rig, 36, newer, 1)
+                put_in_slot(mut rig, 37, STONE_ITEM, 5)
+                assert(told_of_recipes(mut rig).is_empty(), what)
+                put_in_slot(mut rig, 37, STONE_ITEM, 0)
+                put_in_slot(mut rig, 36, newer, 2)
+                assert(told_of_recipes(mut rig).is_empty(), what)
+                // Now the client knows the one that takes only a stone.
+                put_in_slot(mut rig, 37, STONE_ITEM, 1)
+                let can = told_of_recipes(mut rig)
+                assert(can.len() == 2usize and can[0].0 == 0 and can[0].1.contains(to_hex("/00000/b".to_bytes())) and can[1].0 == 2 and not can[1].1.contains(to_hex("/b".to_bytes())), "{what}: {can}")
+                assert(told_of_recipes(mut rig).is_empty(), what)
+                // Two stacks of one do too. A stack with a name of its own doesn't count, as in 26.4.
+                put_in_slot(mut rig, 36, newer, 1)
+                put_in_slot(mut rig, 1, newer, 1)
+                assert(told_of_recipes(mut rig).is_empty(), what)
+                put_in_slot(mut rig, 1, newer, 1, NAMED)
+                let cannot = told_of_recipes(mut rig)
+                assert(cannot.len() == 2usize and cannot[0].0 == 0 and not cannot[0].1.contains(to_hex("/b".to_bytes())) and cannot[1].0 == 2 and cannot[1].1.contains(to_hex("/00000/b".to_bytes())), "{what}: {cannot}")
+                put_in_slot(mut rig, 1, newer, 0)
+                put_in_slot(mut rig, 36, newer, 0)
+                put_in_slot(mut rig, 37, STONE_ITEM, 0)
+            }
+        }
+    }
+}
+
 @test
 fn the_packs_were_made_for_these_stand_ins() {
     for pack in packs() {

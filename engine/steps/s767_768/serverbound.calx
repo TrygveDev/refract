@@ -8,12 +8,17 @@ import step.{Ctx, Handler}
 import steps.s767_768.bundles.{older}
 import steps.s767_768.clientbound.{next_item}
 import steps.s767_768.lectern.{COMMAND, Click}
+import steps.s767_768.recipes.{recount}
 import steps.s767_768.store.{Store}
 import types.commands.{messages_seen}
 import types.window.{NOWHERE, NO_STATE}
 import wire.{MAX_STRING, Reader, Writer}
 
 const MAX_LIST: usize = 65536
+
+/// `player_action`: the stack in the hand is thrown away, or one of it (`ServerboundPlayerActionPacket.Action`, the same in both jars).
+const DROP_ALL: i32 = 3
+const DROP_ONE: i32 = 4
 
 /// `player_command` actions (`ServerboundPlayerCommandPacket.Action`, the same nine in both
 /// jars): `PRESS_SHIFT_KEY` 0, `RELEASE_SHIFT_KEY` 1, `START_SPRINTING` 3, `STOP_SPRINTING` 4.
@@ -167,6 +172,7 @@ pub struct ContainerClose {}
 impl Handler<Store> for ContainerClose {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.store.bundles.close()
+        ctx.store.makeable.close()
         ctx.w.varint(i32(try ctx.r.u8()))
     }
 }
@@ -219,14 +225,17 @@ impl Handler<Store> for ContainerClick {
             out.i16(slot)
             let there = try next_item(mut ctx.r)
             ctx.store.bundles.put(window, i32(slot), older(there))
-            if slot != 0 or window != ctx.store.cutter.window {
+            let cut = slot == 0 and window == ctx.store.cutter.window
+            if not cut and not ctx.store.makeable.wanted() {
                 try ctx.store.up.slot(mut ctx.r, mut out)
                 continue
             }
-            // The server says nothing of a stack in the stonecutter that the client foresaw.
+            // The server says nothing of a stack that the client foresaw.
             var stack = Writer.new()
             try ctx.store.up.slot(mut ctx.r, mut stack)
             out.append(stack)
+            try told(mut ctx.store, window, i32(slot), stack)
+            if not cut { continue }
             var item = Reader.new(stack.into_bytes())
             ctx.store.cutter.put(if (try item.varint()) > 0 { try item.varint() } else { -1 })
         }
@@ -234,6 +243,29 @@ impl Handler<Store> for ContainerClick {
         ctx.store.bundles.carry(older(carried))
         try ctx.store.up.slot(mut ctx.r, mut out)
         ctx.to_server("window_click", out)
+        recount(mut ctx)
+    }
+}
+
+// The client says that `stack`, which is for the server, is in a slot.
+fn told(store: mut Store, window: i32, slot: i32, stack: Writer) ! Error {
+    if not store.makeable.counts(window, slot) { return }
+    var r = Reader.new(stack.copy().into_bytes())
+    if let one = try store.down.split(mut r) {
+        try store.makeable.put(window, slot, one.count, one.item, one.added, true)
+    } else {
+        try store.makeable.put(window, slot, 0, -1, [], true)
+    }
+}
+
+/// `block_dig` (vanilla `player_action`) is only watched, for what the player throws away: the server doesn't say that it is gone.
+pub struct PlayerAction {}
+
+impl Handler<Store> for PlayerAction {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let action = try ctx.r.varint()
+        if action == DROP_ALL or action == DROP_ONE { ctx.store.makeable.throws(i32(ctx.store.held), action == DROP_ALL) }
+        ctx.pass()
     }
 }
 
@@ -295,8 +327,11 @@ impl Handler<Store> for SetCreativeModeSlot {
         out.i16(slot)
         let item = try next_item(mut ctx.r)
         ctx.store.bundles.put(0, i32(slot), older(item))
-        try ctx.store.up.slot(mut ctx.r, mut out)
+        var stack = Writer.new()
+        try ctx.store.up.slot(mut ctx.r, mut stack)
+        out.append(stack)
         ctx.to_server("set_creative_slot", out)
+        try told(mut ctx.store, 0, i32(slot), stack)
         if slot >= 1 and slot <= 45 {
             var echo = Writer.new()
             echo.u8(0)
