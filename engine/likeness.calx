@@ -304,7 +304,7 @@ struct Body {
     look: usize? = none
     /// What its data says of that by itself, how much each of the `Says.states` that hold adds to it, when one of those ends, or 0, and the color of its collar.
     coat: i32 = 0
-    states: [i32; 3] = [0, 0, 0]
+    states: [i32; 4] = [0, 0, 0, 0]
     ends: i64 = 0
     dye: i32 = 0
     at: Vec
@@ -2102,6 +2102,11 @@ fn legs(b: Body, walk: Walk, now: i64, ahead: i32) -> (i32, u8) {
 
 fn said(b: Body, swing: i32, phase: u8, arms: u8) -> Said {
     return Said { body: degrees_to_angle(f32.nearest(b.body)), head: degrees_to_angle(f32.nearest(way(b.head - b.body))), pitch: degrees_to_angle(f32.nearest(b.pitch)), swing: swing, phase: phase, arms: arms }
+}
+
+@test
+fn a_mob_has_room_for_all_that_makes_it_another_look() {
+    for (name, _, _, _, _) in MOB_STATES { assert(MOB_STATES.to_list().filter(|s| s.0 == name).len() <= 4, name) }
 }
 
 @test

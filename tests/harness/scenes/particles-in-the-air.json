@@ -1,0 +1,25 @@
+{
+  "operator": true,
+  "data_packs": ["air"],
+  "commands": [
+    "difficulty peaceful",
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "gamerule advance_weather false",
+    "time set 13500",
+    "weather clear",
+    "kill @e[type=!player]",
+    "fill -8 -60 10 8 -54 10 black_concrete"
+  ],
+  "steps": [
+    {"stand":[0.5,0,0.5],"look":[0.5,2.5,9.5]}, {"wait":1500},
+    {"command":"fillbiome -16 -64 -16 -1 -1 -1 air:freezing"}, {"command":"fillbiome -16 -64 0 -1 -1 15 air:freezing"}, {"command":"fillbiome -16 -64 16 -1 -1 31 air:freezing"}, {"command":"fillbiome 0 -64 -16 15 -1 -1 air:freezing"}, {"command":"fillbiome 0 -64 0 15 -1 15 air:freezing"}, {"command":"fillbiome 0 -64 16 15 -1 31 air:freezing"}, {"wait":4000}, {"shot":"freezing"},
+    {"command":"fillbiome -16 -64 -16 -1 -1 -1 air:noxious_gas"}, {"command":"fillbiome -16 -64 0 -1 -1 15 air:noxious_gas"}, {"command":"fillbiome -16 -64 16 -1 -1 31 air:noxious_gas"}, {"command":"fillbiome 0 -64 -16 15 -1 -1 air:noxious_gas"}, {"command":"fillbiome 0 -64 0 15 -1 15 air:noxious_gas"}, {"command":"fillbiome 0 -64 16 15 -1 31 air:noxious_gas"}, {"wait":4000}, {"shot":"noxious gas"},
+    {"command":"fillbiome -16 -64 -16 -1 -1 -1 air:firefly"}, {"command":"fillbiome -16 -64 0 -1 -1 15 air:firefly"}, {"command":"fillbiome -16 -64 16 -1 -1 31 air:firefly"}, {"command":"fillbiome 0 -64 -16 15 -1 -1 air:firefly"}, {"command":"fillbiome 0 -64 0 15 -1 15 air:firefly"}, {"command":"fillbiome 0 -64 16 15 -1 31 air:firefly"}, {"wait":4000}, {"shot":"firefly"},
+    {"command":"fillbiome -16 -64 -16 -1 -1 -1 air:red_poplar_leaves"}, {"command":"fillbiome -16 -64 0 -1 -1 15 air:red_poplar_leaves"}, {"command":"fillbiome -16 -64 16 -1 -1 31 air:red_poplar_leaves"}, {"command":"fillbiome 0 -64 -16 15 -1 -1 air:red_poplar_leaves"}, {"command":"fillbiome 0 -64 0 15 -1 15 air:red_poplar_leaves"}, {"command":"fillbiome 0 -64 16 15 -1 31 air:red_poplar_leaves"}, {"wait":4000}, {"shot":"red poplar leaves"},
+    {"command":"fillbiome -16 -64 -16 -1 -1 -1 air:tinted_leaves"}, {"command":"fillbiome -16 -64 0 -1 -1 15 air:tinted_leaves"}, {"command":"fillbiome -16 -64 16 -1 -1 31 air:tinted_leaves"}, {"command":"fillbiome 0 -64 -16 15 -1 -1 air:tinted_leaves"}, {"command":"fillbiome 0 -64 0 15 -1 15 air:tinted_leaves"}, {"command":"fillbiome 0 -64 16 15 -1 31 air:tinted_leaves"}, {"wait":4000}, {"shot":"tinted leaves"},
+    {"command":"fillbiome -16 -64 -16 -1 -1 -1 air:soul_fire_flame"}, {"command":"fillbiome -16 -64 0 -1 -1 15 air:soul_fire_flame"}, {"command":"fillbiome -16 -64 16 -1 -1 31 air:soul_fire_flame"}, {"command":"fillbiome 0 -64 -16 15 -1 -1 air:soul_fire_flame"}, {"command":"fillbiome 0 -64 0 15 -1 15 air:soul_fire_flame"}, {"command":"fillbiome 0 -64 16 15 -1 31 air:soul_fire_flame"}, {"wait":4000}, {"shot":"soul fire flame"},
+    {"command":"fillbiome -16 -64 -16 -1 -1 -1 air:small_flame"}, {"command":"fillbiome -16 -64 0 -1 -1 15 air:small_flame"}, {"command":"fillbiome -16 -64 16 -1 -1 31 air:small_flame"}, {"command":"fillbiome 0 -64 -16 15 -1 -1 air:small_flame"}, {"command":"fillbiome 0 -64 0 15 -1 15 air:small_flame"}, {"command":"fillbiome 0 -64 16 15 -1 31 air:small_flame"}, {"wait":4000}, {"shot":"small flame"},
+    {"command":"fillbiome -16 -64 -16 -1 -1 -1 air:infested"}, {"command":"fillbiome -16 -64 0 -1 -1 15 air:infested"}, {"command":"fillbiome -16 -64 16 -1 -1 31 air:infested"}, {"command":"fillbiome 0 -64 -16 15 -1 -1 air:infested"}, {"command":"fillbiome 0 -64 0 15 -1 15 air:infested"}, {"command":"fillbiome 0 -64 16 15 -1 31 air:infested"}, {"wait":4000}, {"shot":"infested"}
+  ]
+}
