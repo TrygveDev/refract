@@ -58,7 +58,7 @@ const HAIR = 0.01
 
 // Two upright planes from corner to corner (`models/block/cross.json`, and that of dripstone), such as a flower's, are as bright in a block as what looks up. On an item every face has the light of where it looks,
 // so that a crystal of ice was as dark as a wall in the shade. The game takes for that which side a face is nearest to in the model. So there they lie almost flat, `STRETCH` times as low as they are high, and look up,
-// and the display draws the model so many times as high (`stretched` in engine/steps/s777_778/coats.calx). They lean by 1/200 of a pixel then.
+// and the display draws the model so many times as high (`STRETCH` in engine/steps/s777_778/coats.calx). They lean by 1/200 of a pixel then.
 export const STRETCH = 8192
 /** What such a model has in place of the side it is shown from. */
 export const UPRIGHT = 7
@@ -216,8 +216,9 @@ function placed (at, how) {
   return swung(at.map((n, i) => axis[i] ? n : origin[i] + (n - origin[i]) * by), how)
 }
 
-// The upright planes from corner to corner in a part, however it is turned, that the game draws without shade, and what else there is in it: { planes, others }, or null if it has none.
+// Whether an element is an upright plane from corner to corner, before its model is turned.
 const crosses = ({ from, to, rotation: r, faces }) => r?.axis === 'y' && r.angle === 45 && r.rescale && equal(r.origin, [8, 8, 8]) && [0, 2].some(i => from[i] === 8 && to[i] === 8) && Object.values(faces).every(f => f.uv && !f.rotation)
+// Those of a part, what else there is in it, and whether the game draws them without shade: { planes, others, bright }, or null if it has none.
 function crossOf (jar, { model, uvlock }) {
   const { elements = [] } = resolve(jar, model)
   const planes = elements.filter(crosses)
