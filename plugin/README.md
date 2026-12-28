@@ -3,7 +3,7 @@
 Refract lets players on Minecraft Java 1.8 to 26.3 join the same Calcite 26.4.1 server as players on 26.4 and 26.4.1.
 They use your usual address and install nothing. Your login and whitelist still work as before.
 
-[Check a version](#what-your-players-see) · [Known limits](#what-doesnt-work-yet) · [Settings](#settings) · [Report a problem](#debug-mode)
+[Check a version](../README.md#compatibility) · [Known limits](#what-doesnt-work-yet) · [Settings](#settings) · [Report a problem](#debug-mode)
 
 ## Install
 
@@ -43,33 +43,8 @@ On 1.8, the pack covers about 160 of 950 newer blocks.
 On 1.14 and newer, every newer item has its own texture. On 1.9 to 1.13.2, [nearly every newer item](../docs/ITEMS.md#with-the-pack-on-19-to-1132) does,
 but blocks and food look like older items while you hold them.
 
-The table shows how much looks, sounds or works the same as on 26.4.1 with the pack. For 1.8 it also shows what you get without it.
-**A red score can mean something looks different even if it still works.** The figures cover the latest code, which can be ahead of the last release.
-
-<!-- The table of versions is made by tests/harness/bin/compatibility.js. Do not edit it by hand. -->
-
-| Version | Joins and plays | Blocks | Items | Mobs | Sounds | Use | What works differently |
-|---|:---:|---:|---:|---:|---:|---:|---|
-| 26.4 to 26.4.1 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | Nothing |
-| 26.1 to 26.3 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | Nothing |
-| 1.21.9 to 1.21.11 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | Nothing |
-| 1.21.2 to 1.21.8 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | 🟩 99 % | Nothing |
-| 1.19.4 to 1.21.1 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | 🟩 98 % | Nothing |
-| 1.19 to 1.19.3 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 94 % | 🟩 99 % | 🟩 96 % | These players can't chat on a server in online mode until the owner changes one setting (1.19.2 and older). From more than 32 blocks away, some newer blocks look like a similar older one. Without the resource pack, the smithing table opens as a hopper. |
-| 1.17 to 1.18.2 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 94 % | 🟩 97 % | 🟩 96 % | These players can't chat on a server in online mode until the owner changes one setting. From more than 32 blocks away, some newer blocks look like a similar older one. Without the resource pack, the smithing table opens as a hopper. |
-| 1.14 to 1.16.5 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 92 % | 🟩 96 % | 🟩 90 % | Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. From more than 32 blocks away, some newer blocks look like a similar older one. Without the resource pack, the smithing table opens as a hopper. |
-| 1.13 to 1.13.2 | ✅ | 🟩 96 % | 🟩 99 % | 🟩 92 % | 🟩 96 % | 🟨 81 % | A lectern opens as the book on it. Without the resource pack, some newer windows, such as the loom's, open as older ones. Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. From more than 32 blocks away, some newer blocks look like a similar older one. |
-| 1.9 to 1.12.2 | ✅ | 🟩 95 % | 🟩 98 % | 🟩 90 % | 🟩 95 % | 🟨 76 % | A lectern opens as the book on it. Without the resource pack, some newer windows, such as the loom's, open as older ones. Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. From more than 32 blocks away, some newer blocks look like a similar older one. |
-| 1.8 to 1.8.9 | ✅ | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟥 22 % | 🟨 81 % | Most newer blocks, items and mobs look like a similar one from 1.8. Players can turn on a resource pack, which plays the newer sounds and shows some of the blocks as they really look, many of those only up close. There is no off hand. Elytra open with two quick presses of the jump key in the air. Some newer windows, such as the loom's, open as older ones. A lectern opens as the book on it. Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. |
-| 1.8 to 1.8.9 with the pack turned on | ✅ | 🟥 43 % | 🟥 32 % | 🟥 43 % | 🟩 95 % | 🟨 81 % | Most newer blocks, items and mobs look like a similar one from 1.8. Some blocks look as they really do, many of those only up close. There is no off hand. Elytra open with two quick presses of the jump key in the air. Some newer windows, such as the loom's, open as older ones. A lectern opens as the book on it. Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. |
-
-🟩 90 % or more · 🟨 75 % or more · 🟧 50 % or more · 🟥 less, rounded down. A row for several versions has the lowest number of them. **Use** is how many blocks, items and windows work just like on 26.4.1.
-On 1.9 to 1.13.2 the pack makes a newer item a tool with its picture, which that game stacks to one. The server still does with it what it should, but it doesn't count under Use.
-**100 % is everything that version's game can do.** What a game can't have, whatever a server sends and whatever pack it takes, isn't counted: [how much that is, and why](../docs/COMPATIBILITY.md#what-isnt-counted).
-That has not been gone through on 1.19.3 and older yet, so everything new counts there. Use could be at most 97 % from 1.17 to 1.19.3, 94 % from 1.14 to 1.16.5, 93 % from 1.13 to 1.13.2, 91 % from 1.9 to 1.12.2, 89 % from 1.8 to 1.8.9.
-On 1.8 the resource pack is off until the player turns it on, so 1.8 has two rows: one without it and one with it.
-
-<!-- End of the table of versions. -->
+[Compare versions in the compatibility table](../README.md#compatibility). It covers the latest code, which can be ahead of the last release.
+**Red** can mean a block looks different even if you can still use it. **100 %** means everything that version of the game can do.
 
 [Results for each version](../docs/COMPATIBILITY.md) include how we counted and what we tested in Mojang's own game.
 You can also look up a specific [item](../docs/ITEMS.md), [block texture](../docs/BLOCK_LOOKS.md), [block behavior](../docs/BLOCKS.md),
