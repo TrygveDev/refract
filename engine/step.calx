@@ -43,7 +43,7 @@ import settings.{Settings}
 import state.{Bound, Dir, Side, State, bound_name, dir_name, source_side, state_name, states, table_index}
 import textures.joined.{Joined, mark_of}
 import textures.looks.{How, Mob}
-import textures.sounds.{Served}
+import textures.sounds.{Discs, Served}
 import types.column.{Column}
 import version.{CONFIGURATION_FROM, step_name}
 import wire.{Position, Reader, Uuid, Writer, to_hex}
@@ -274,10 +274,17 @@ impl<S> Ctx<S> {
         self.effects.push(Effect.Pictured(on))
     }
 
-    /// Tells the engine whether the client has the recordings of the newer sounds (`textures.sounds`), so that it is told
-    /// to play them.
-    pub fn sounding(mut self, on: bool) {
-        self.effects.push(Effect.Sounding(on))
+    /// Tells the engine whether the client has the recordings of the newer sounds (`textures.sounds`), and those of the largest music
+    /// discs, so that it is told to play them.
+    pub fn sounding(mut self, on: bool, discs: bool) {
+        self.effects.push(Effect.Sounding(on, discs))
+    }
+
+    /// Tells the host that the client is through with its packs and would take the one with the largest music discs. `lost` says that it
+    /// doesn't have it any more, although `Settings.discs` had it. The host picks a quiet moment and answers with a `custom_payload` of the
+    /// server's on the channel `DISCS` of `steps.s777_778.packs`, or never.
+    pub fn want_discs(mut self, lost: bool) {
+        self.effects.push(Effect.WantDiscs(lost))
     }
 
     /// Asks the host to close the connection. Packets sent before and after this call in the
@@ -492,6 +499,12 @@ impl<S> Ctx<S> {
     pub fn sound_pack(self) -> Served? {
         let s = self.settings else return none
         return if s.value.flag("newer_sounds") { s.value.sounds.copy() } else { none }
+    }
+
+    /// The pack with the largest music discs, if the client should have it from a visit before and the operator wants it.
+    pub fn disc_pack(self) -> Discs? {
+        let s = self.settings else return none
+        return if s.value.flag("newer_sounds") { s.value.discs.copy() } else { none }
     }
 
     /// The host has `made` for this client by now: `joined_pack` finds it from the next packet on.

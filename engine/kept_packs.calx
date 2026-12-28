@@ -183,6 +183,11 @@ impl Packs {
         return out
     }
 
+    /// Whether the client has the pack `id` with that SHA-1 from before the restart.
+    pub fn has_still(self, id: Uuid, sha1: String) -> bool {
+        return self.has.any(|p| p.before and p.id == id and p.sha1 == sha1)
+    }
+
     /// A packet to the client that `follows`. Gives the client's answers if it isn't to be sent, in order.
     pub fn sent(mut self, packets: PackPackets, in_game: bool, id: i32, body: List<u8>) -> List<List<u8>>? {
         // The client is the one to complain of a packet that can't be read.

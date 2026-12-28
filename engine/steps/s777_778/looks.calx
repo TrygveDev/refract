@@ -46,6 +46,22 @@ pub enum Phase {
     On
 }
 
+/// How far the client is with the pack with the largest music discs.
+pub enum Songs {
+    /// Nobody has said anything of it.
+    Unsaid
+    /// It was offered along with the others, as the client should have it from a visit before.
+    Offered
+    /// The client didn't have it any more, so it gives up the others that came along, and is offered those again.
+    Gone
+    /// It has begun with those.
+    Lost
+    /// The host was told that the client would take it.
+    Wanted
+    /// It was offered by itself, and is taken back once the client has begun to fetch it.
+    Fetched
+}
+
 /// A pack the server, or another plugin, sent of its own.
 pub struct Other {
     pub id: Uuid
@@ -88,6 +104,9 @@ pub struct Look {
     pub late: bool = false
     /// Whether the pack the client was offered has the newer sounds in it (`textures.sounds`).
     pub sounds: bool = false
+    /// The pack with the largest music discs, and which one that is once it was offered.
+    pub songs: Songs = Songs.Unsaid
+    pub discs: Uuid? = none
     /// The player decides in the chat (`invite`), and has just clicked, so they are waiting to hear.
     pub invited: bool = false
     pub clicked: bool = false

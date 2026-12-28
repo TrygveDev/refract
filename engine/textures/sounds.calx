@@ -109,14 +109,6 @@ pub struct Discs {
     pub id: Uuid
     pub url: String
     pub sha1: String
-    /// Whether it is offered along with the others. One who was here before the server restarted under them keeps what they have.
-    pub now: bool = true
-}
-
-/// What the engine has to say about those: the client could fetch them now, or doesn't have them any more, although the host said so.
-pub enum DiscsWord {
-    Wanted
-    Lost
 }
 
 /// Which newer sounds a client has with its packs.

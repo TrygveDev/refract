@@ -14,7 +14,7 @@ module settings
 
 import std.toml.{Toml, parse}
 import textures.joined.{Joined}
-import textures.sounds.{Served}
+import textures.sounds.{Discs, Served}
 import wire.{Uuid}
 
 /// A setting's value.
@@ -82,6 +82,9 @@ pub struct Settings {
     pub joined: List<Joined> = []
     /// Nor this: the pack with the newer sounds, if the host has it for this client (`textures.sounds`).
     pub sounds: Served? = none
+    /// Nor this: the pack with the largest music discs, if this client should have it from a visit before. It is offered it from an address where
+    /// there is nothing, so that nobody waits for a download should it be gone (`steps/s777_778/packs.calx`).
+    pub discs: Discs? = none
     /// Nor this: who the player is, once the server has let them in.
     pub me: Uuid? = none
     /// Nor this: whether they come through a Velocity (`Ctx.waits_for_login`).
