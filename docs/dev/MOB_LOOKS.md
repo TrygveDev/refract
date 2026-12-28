@@ -8,6 +8,7 @@ newer sees the real mob instead: its shape, its picture, the way it turns and wa
 - [How it is shown](#how-it-is-shown): with item displays, from 1.19.4
 - [On armor stands](#on-armor-stands): from 1.9 to 1.19.3
 - [Boats](#boats): on the head of the player who sits in them, and standing there for everybody else, from 1.9
+- [Wind charges](#wind-charges): on a snowball nobody sees, from 1.19.4 to 1.20.4
 - [Adding a mob](#adding-a-mob)
 - [What differs from the real mob](#what-differs-from-the-real-mob)
 - [What it costs](#what-it-costs)
@@ -27,6 +28,7 @@ What a mob looks like and how that is shown are kept apart. The first half knows
 | | `engine/likeness_gear.calx` | What a mob wears that is drawn over it: which of it the pack has |
 | | `engine/puppets.calx` | Shows the parts on the heads of armor stands, for the games without displays |
 | | `engine/boats.calx` | Shows the boats of newer woods, and the chest in a boat where the game knows none |
+| | `engine/charges.calx` | Shows wind charges, from 1.19.4 to 1.20.4 |
 | | `plugin/wakes.calx` | Has the engine go on when no packet comes |
 | | `plugin/sheets.calx` | Reads the sheets from the server's disk when the first player needs them |
 | | `engine/alike.calx` | Has only the first of many packets that are alike go through all steps |
@@ -310,6 +312,23 @@ the water out of it. Its box stays, so it is rowed, hit, clicked and stood on as
 - **Up to 1.18.2 no boat has a chest.** With the pack such a boat comes to the client as one without, so that the small chest isn't put into it that is there [without the pack](../steps/notes/s758_759.md), and a stand shows the real one. Of a wood the game knows, the boat itself is the game's own.
 - The nearest are shown, as many as mobs (`newer_mobs`) and counted for themselves. A boat is three armor stands, and four with a chest.
 - `tests/harness/scenes/riding-a-newer-boat.json` has a player get in and out, row alone, with another one and with a cow, open the chest, break boats, stand at a pier of twelve and turn on blue ice.
+
+## Wind charges
+
+A wind charge is no mob either. It is told once how fast it flies, and the game flies it from there. A display can't fly, and one that is moved by the server comes three ticks late and stands still at a wall it has long hit. So [`charges.calx`](../../engine/charges.calx) has a way of its own from
+1.19.4 to 1.20.4. Without the pack it is a shulker bullet up to 1.20.2, and up to 1.20.4 the game's own wind charge, which was an experiment then and looks different.
+
+- **A snowball carries it.** Any game flies one by itself, straight on when it has no weight. Its item has a model without anything in it. In the air it would lose a hundredth of its speed in each tick and in water a fifth, where a charge loses none, so it is told its speed anew in each tick.
+- **Its box is an *interaction***, with the number the server gave the charge. So who hits it hits the charge, which then flies where they look, as the server says. A charge is 0.3125 large and begins 0.15 below its place, but the crosshair of 26.4 hits it a whole block farther on each side
+  (`Projectile.getPickRadius`), so the box is 2.3125. A game does nothing with the item in the hand when its player right-clicks an *interaction*, and tries again after four ticks if the button is still down. That is the price of it, for the few ticks in which a charge is that near.
+- **The wind and the core are two displays**, which turn against each other by 16° a tick as in `WindChargeModel.setupAnim`. A display goes the shorter way, so each is told every four ticks where it is eight ticks later.
+- **They have no shade on their sides**, as in 26.4. A game takes the light on a side of an item from where it looks in the model, so upright sides lie almost flat there and look up, and the display draws the model 2,048 times as high (`UNSHADED` in `bones.calx`, as with the
+  crossed planes of plants). What looks down stays darker.
+- The box rides the snowball. The displays ride a second *interaction* beside it, which has a height and no width, so that nothing hits it. It lifts them to where the charge is, since a display has the light of the place it is at. Up to 1.20.1 a rider sits at three quarters of a mount's height, and
+  from 1.20.2 on top of it.
+- **The wind blows in the picture**: 32 pictures one after the other, in each of which it is two dots further. The game moves it by 1.92 dots in a tick.
+- 32 at a time are shown so for each player. More of them are their stand-ins, and so are those that fly already when the pack comes.
+- `tests/harness/scenes/wind-charges-near.json` has them near, from above and below, at night, beside a light, up to 55 blocks away, in water, hit away, hit and missed by who aims beside them, and thrown, beside `wind-charges.json` and `wind-charges-thrown.json`.
 
 ## Adding a mob
 

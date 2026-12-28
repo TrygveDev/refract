@@ -11,6 +11,8 @@ const MOST_PIXELS: u64 = 4400
 const MOST_OF_A_MOB: u64 = 65536
 // What a game doesn't draw at all: a tenth of what can be seen.
 const UNSEEN: u8 = 25
+// How many bytes a deflate block holds that isn't packed.
+const BLOCK: usize = 65535
 
 /// Says where a picture can be seen. Only the dots someone asks for are looked at.
 pub struct Seen {
@@ -263,6 +265,15 @@ pub struct Piece {
     pub top: usize
 }
 
+impl Piece {
+    // Whether it is on `p`, and has room on another so wide and high.
+    fn fits(self, p: Decoded, width: usize, height: usize) ! String {
+        if self.x + self.width > p.width or self.y + self.height > p.height or self.left + self.width > width or self.top + self.height > height {
+            fail "a piece of a picture of {p.width} by {p.height} is over an edge"
+        }
+    }
+}
+
 /// How far within its piece a side begins, in dots. A game that draws a point on the very edge of a side may take the dot beyond it, which is one of another side there.
 const IN: f64 = 0.01
 
@@ -282,9 +293,10 @@ impl Layout {
 }
 
 /// A picture `width` wide and `height` high with pieces of others on it, PNGs all. Between them one sees through it, and where a piece has nothing there
-/// is what the one before it has.
+/// is what the one before it has. One that is too large for that is `listed_sheet`.
 pub fn sheet(width: usize, height: usize, parts: List<(List<u8>, List<Piece>)>) -> List<u8> ! String {
     let line = width * 4 + 1
+    if line * height > BLOCK { return try listed_sheet(width, height, parts) }
     var blank = List<u8>()
     for _ in 0usize..line { blank.push(0) }
     var rows = List<u8>()
@@ -292,9 +304,7 @@ pub fn sheet(width: usize, height: usize, parts: List<(List<u8>, List<Piece>)>) 
     for (png, pieces) in parts {
         let p = try decode(png, MOST_PIXELS)
         for piece in pieces {
-            if piece.x + piece.width > p.width or piece.y + piece.height > p.height or piece.left + piece.width > width or piece.top + piece.height > height {
-                fail "a piece of a picture of {p.width} by {p.height} is over an edge"
-            }
+            try piece.fits(p, width, height)
             for y in 0usize..piece.height {
                 for x in 0usize..piece.width {
                     let (r, g, b, a) = pixel(p, piece.x + x, piece.y + y)
@@ -311,6 +321,43 @@ pub fn sheet(width: usize, height: usize, parts: List<(List<u8>, List<Piece>)>) 
     return try encode(width, height, rows)
 }
 
+// The same with a list of its colors, of which there can be 16: what moves has many pictures below each other, and few colors. Those are all the same one a little further to the side, so its dots are looked at
+// once, and then whole rows are copied. To go through every dot of what comes out took two milliseconds of a slow server's time. Two dots are a byte here, so a piece begins and ends at an even place, and all of it
+// covers what is below it.
+fn listed_sheet(width: usize, height: usize, parts: List<(List<u8>, List<Piece>)>) -> List<u8> ! String {
+    var colors = Colors {}
+    var blank = List<u8>()
+    for _ in 0usize..width / 2 + 1 { blank.push(0) }
+    var rows = List<List<u8>>()
+    for _ in 0usize..height { rows.push(blank.copy()) }
+    for (png, pieces) in parts {
+        let p = try decode(png, MOST_PIXELS)
+        var dots = List<u8>()
+        for y in 0usize..p.height {
+            dots.push(0)
+            for x in 0usize..p.width { dots.push(try colors.number(pixel(p, x, y))) }
+        }
+        if colors.clear.len() > 16 or width % 2 == 1 { fail "a picture of {width} by {height} is too large" }
+        let line = p.width / 2 + 1
+        let two = halved(dots, p.width + 1)
+        for piece in pieces {
+            try piece.fits(p, width, height)
+            if (piece.x | piece.left | piece.width | p.width) % 2 == 1 { fail "a piece of a large picture begins or ends at an odd place" }
+            let (left, right) = (piece.left / 2 + 1, (piece.left + piece.width) / 2 + 1)
+            for y in 0usize..piece.height {
+                let begin = (piece.y + y) * line + 1 + piece.x / 2
+                var row = rows[piece.top + y][..left].copy()
+                row.extend(two[begin..begin + piece.width / 2])
+                row.extend(rows[piece.top + y][right..])
+                rows[piece.top + y] = row
+            }
+        }
+    }
+    var all = List<u8>()
+    for row in rows { all.extend(row) }
+    return try colors.picture(width, height, 4, all, [255, 255, 255, 0])
+}
+
 fn pixel(p: Decoded, x: usize, y: usize) -> (u8, u8, u8, u8) {
     let at = (y * p.width + x) * p.channels
     let v = p.pixels[at]
@@ -324,7 +371,7 @@ fn encode(width: usize, height: usize, rows: List<u8>) -> List<u8> ! String { re
 
 // A PNG whose data isn't packed: packing isn't the same in every build of zlib. `kind` says how many bits each number has, and then 6 for RGBA, and 3 for one with a list of colors.
 fn written(width: usize, height: usize, kind: (u8, u8), before: List<(str, List<u8>)>, rows: List<u8>) -> List<u8> ! String {
-    if rows.len() > 65535usize {
+    if rows.len() > BLOCK {
         fail "a picture of {width} by {height} is too large"
     }
     var out: List<u8> = [137, 80, 78, 71, 13, 10, 26, 10]
@@ -442,6 +489,42 @@ fn pictures_are_laid_on_one() ! String {
     for (x, y, seen) in [(3usize, 2usize, true), (4usize, 2usize, false), (3usize, 9usize, true), (4usize, 9usize, true), (17usize, 9usize, false)] {
         assert((pixel(both, x, y).3 == 255) == seen, "{x}, {y}")
     }
+}
+
+@test
+fn a_picture_that_moves_fits() ! String {
+    // Eight pictures below each other, where one is two dots further to the left than the one above it, and what goes out on the left comes in on the right.
+    let one = drawing(|x, y| x == y or x == 3)
+    let moving = |apart: usize| {
+        var pieces = List<Piece>()
+        for i in 0usize..8 {
+            pieces.push(Piece { x: i * 2, y: 0, width: 16 - i * 2, height: 16, left: 0, top: i * apart })
+            if i > 0 { pieces.push(Piece { x: 0, y: 0, width: i * 2, height: 16, left: 16 - i * 2, top: i * apart }) }
+        }
+        pieces
+    }
+    let made = try sheet(64, 512, [(one.copy(), moving(32))])
+    let p = try decode(made)
+    assert(p.width == 64 and p.height == 512 and made.len() < 18000)
+    // Dot for dot what a smaller one has, and nothing beside and below them.
+    let small = try decode(try sheet(16, 128, [(one.copy(), moving(16))]))
+    for y in 0usize..512 {
+        for x in 0usize..64 {
+            let (i, down) = (y / 32, y % 32)
+            assert(pixel(p, x, y) == (if x < 16 and down < 16 and i < 8 { pixel(small, x, i * 16 + down) } else { (0, 0, 0, 0) }), "{x} {y}")
+        }
+    }
+    assert(pixel(p, 1, 32 + 3) == (200, 100, 50, 255) and pixel(p, 15, 32 + 1) == (200, 100, 50, 255) and pixel(p, 2, 32 + 3).3 == 0)
+    // Two dots are a byte.
+    if let ok(_) = sheet(64, 512, [(one.copy(), [Piece { x: 1, y: 0, width: 2, height: 16, left: 0, top: 0 }])]) { panic("a piece can't begin in a byte") }
+    if let ok(_) = sheet(64, 512, [(one.copy(), [Piece { x: 0, y: 0, width: 16, height: 16, left: 50, top: 0 }])]) { panic("it is over the edge") }
+    // One of many colors doesn't.
+    var rows = List<u8>()
+    for _ in 0usize..16 {
+        rows.push(0)
+        for x in 0usize..16 { rows.extend([u8.wrap(x * 10), 0, 0, 255]) }
+    }
+    if let ok(_) = sheet(64, 512, [(try encode(16, 16, rows), moving(32))]) { panic("so many colors have no room") }
 }
 
 @test
