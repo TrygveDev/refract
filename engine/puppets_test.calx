@@ -385,6 +385,43 @@ fn who_sits_on_a_happy_ghast_sees_its_stand_in() {
     }
 }
 
+@test
+fn who_stands_on_a_happy_ghast_sees_its_stand_in() ! Error {
+    for (client, all_the_same) in [(107, false), (340, false), (754, false), (761, false), (766, true)] {
+        var (c, g) = (joined(client, 8usize), Game.new())
+        try g.takes(c.spawns_a("happy_ghast", GOLEM, 0.0))
+        try g.takes(c.gets("entity_metadata", one_entry_of(GOLEM, 0, 0, 0)))
+        // Beside it, on it, close to its edge, over its edge, and on it again: where the player is, and whether they see the real one there.
+        for (x, y, real) in [(6.0f64, 64.0f64, true), (1.0, 68.0, false), (2.5, 68.0, false), (3.5, 68.0, true), (2.5, 68.0, true), (0.0, 68.0, false), (0.0, 80.0, true)] {
+            c.stands_at(x, y)
+            try g.takes(c.waits(12))
+            assert(not g.stands().is_empty() == (real or all_the_same), "{client}: {x} {y}")
+        }
+    }
+}
+
+@test
+fn a_happy_ghast_turns_as_a_whole_while_somebody_rides() ! Error {
+    for client in [340, 754] {
+        for (rider, turns) in [(8, true), (0, false)] {
+            var (c, g) = (joined(client, 8usize), Game.new())
+            try g.takes(c.spawns_a("happy_ghast", GOLEM, 0.0))
+            try g.takes(c.gets("entity_metadata", one_entry_of(GOLEM, 0, 0, 0)))
+            if rider != 0 { try g.takes(c.gets("set_passengers", ridden_by(GOLEM, [rider]))) }
+            var w = Writer.new()
+            w.varint(GOLEM)
+            for n in [1u8, 64, 0] { w.u8(n) }
+            try g.takes(c.gets("entity_look", w))
+            for _ in 0..8 {
+                g.ticks()
+                try g.takes(c.waits(1))
+            }
+            // The server says nothing of its head, which another mob would still have where it was.
+            assert(g.stands().all(|s| (s.yaw == 90.0) == turns), "{client} {rider} {g.stands()[0].yaw}")
+        }
+    }
+}
+
 fn in_hands(main: i32, other: i32) -> Writer {
     var w = Writer.new()
     w.varint(GOLEM)
