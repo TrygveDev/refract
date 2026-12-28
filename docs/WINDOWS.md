@@ -91,8 +91,9 @@ From 1.21.2 your game gets the original packets from the server.
 
 ## What has been tried
 
-Bots play 17 checks in survival against Calcite 26.4.1: `storage`, `crafting`, `furnaces`, `brewing`, `anvil`, `enchanting`, `beacon`, `trading`, `riding`,
-`lectern`, `workshop`, `closing`, `pockets`, `smithing`, `stonecutter`, `bundle` and `recipe-book`. [TESTING](dev/TESTING.md#the-stages) says what each does.
+Bots run [17 survival checks](dev/TESTING.md#what-each-stage-proves) on Calcite 26.4.1.
+They cover `storage`, `crafting`, `furnaces`, `brewing`, `anvil`, `enchanting`, `beacon`, `trading`, `riding`,
+`lectern`, `workshop`, `closing`, `pockets`, `smithing`, `stonecutter`, `bundle` and `recipe-book`.
 
 | Time there and back | Versions that pass all of them |
 |---|---|
