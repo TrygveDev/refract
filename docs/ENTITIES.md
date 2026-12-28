@@ -51,18 +51,25 @@ needs none of that: it goes as a snowball, or as an egg from 1.20.5 to 1.21.3, a
 
 | Entity | Shown as itself on |
 |---|---|
+| Acacia Boat with Chest | 1.9 to 1.18.2 |
 | Allay | 1.9 to 1.18.2 |
 | Armadillo | 1.9 to 1.20.4 |
 | Axolotl | 1.9 to 1.16.5 |
+| Bamboo Raft | 1.9 to 1.19.2 |
+| Bamboo Raft with Chest | 1.9 to 1.19.2 |
 | Bee | 1.9 to 1.14.4 |
+| Birch Boat with Chest | 1.9 to 1.18.2 |
 | Bogged | 1.9 to 1.20.4 |
 | Breeze | 1.9 to 1.20.2 |
 | Camel | 1.9 to 1.19.2 |
 | Camel Husk | 1.9 to 1.21.10 |
+| Cherry Boat | 1.9 to 1.19.3 |
+| Cherry Boat with Chest | 1.9 to 1.19.3 |
 | Cod | 1.9 to 1.12.2 |
 | Copper Golem | 1.9 to 1.21.8 |
 | Creaking | 1.9 to 1.21.1 |
 | Cushion | 1.9 to 26.2 |
+| Dark Oak Boat with Chest | 1.9 to 1.18.2 |
 | Dolphin | 1.9 to 1.12.2 |
 | Drowned | 1.9 to 1.12.2 |
 | Evoker | 1.9 to 1.10.2 |
@@ -75,8 +82,14 @@ needs none of that: it goes as a snowball, or as an egg from 1.20.5 to 1.21.3, a
 | Husk | 1.9 to 1.9.4 |
 | Ice Ball | 1.14 to 26.3 |
 | Illusioner | 1.9 to 1.11.2 |
+| Jungle Boat with Chest | 1.9 to 1.18.2 |
 | Llama | 1.9 to 1.10.2 |
+| Mangrove Boat | 1.9 to 1.18.2 |
+| Mangrove Boat with Chest | 1.9 to 1.18.2 |
 | Nautilus | 1.9 to 1.21.10 |
+| Oak Boat with Chest | 1.9 to 1.18.2 |
+| Pale Oak Boat | 1.9 to 1.21.1 |
+| Pale Oak Boat with Chest | 1.9 to 1.21.1 |
 | Panda | 1.9 to 1.13.2 |
 | Parched | 1.9 to 1.21.10 |
 | Parrot | 1.9 to 1.11.2 |
@@ -85,10 +98,13 @@ needs none of that: it goes as a snowball, or as an egg from 1.20.5 to 1.21.3, a
 | Piglin Brute | 1.9 to 1.16.1 |
 | Pillager | 1.9 to 1.13.2 |
 | Polar Bear | 1.9 to 1.9.4 |
+| Poplar Boat | 1.9 to 26.2 |
+| Poplar Boat with Chest | 1.9 to 26.2 |
 | Pufferfish | 1.9 to 1.12.2 |
 | Ravager | 1.9 to 1.13.2 |
 | Salmon | 1.9 to 1.12.2 |
 | Sniffer | 1.9 to 1.19.3 |
+| Spruce Boat with Chest | 1.9 to 1.18.2 |
 | Stray | 1.9 to 1.9.4 |
 | Strider | 1.9 to 1.15.2 |
 | Sulfur Cube | 1.9 to 26.1.2 |
