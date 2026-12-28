@@ -20,6 +20,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
   On 1.9 to 1.13.2 they see what a fox has in its mouth too.
 - On 1.16.5 and older, amethyst, lanterns up to 1.13.2, lightning rods and other small blocks no longer break at one click. The player holds the button for as long as on 26.4.1, and sees the
   cracks (#627).
+- On 1.8 to 1.13.2, newer blocks that shine light the room when they are put down or change, as on 26.4.1: glow berries, campfires and glow lichen. They stayed dark until the player came back (#764).
 - From 1.9 to 1.12.2 with the pack, a click on kelp, seagrass or a sea pickle picks it. It went through them to the ground behind (#668).
 - A rocket carries who glides on 1.9 to 1.11 too. It did nothing for them, as only 1.11.1 and newer work that out by themselves (#693).
 - A shulker is solid on 1.8 too. The player walked into it and couldn't stand on one, and the server put them back three or four times a second (#726).
@@ -38,6 +39,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - A chunk with many signs takes about half the time on every older version, and one with many heads a third less on 1.8.9 (#663).
 - With `whole_height = true` or `true_heights = true`, players on 1.16.5 and older with the pack have their clouds again. The server makes those packs once more at its first start, and players download them
   again (#672).
+- With `whole_height = true`, players on 1.13.2 see the land within a second or two after a high fall. On a slow computer and a slow line it could be missing, or too low, for 4 seconds and more (#781).
 - With the pack, a spear in somebody's hand is as long and thin on 1.9 to 1.21.3 as it is on 26.4.1, and is held upright up to 1.21.10. It was a small flat picture, or lay across the player. From 1.21.4 on it points forward when they charge (#749).
 - With the pack, copper armor with a trim is copper armor with that trim on it, on 1.20 to 1.21.1. It was dyed leather armor, and the player's own boots were iron ones (#782).
 - A chest and an inventory of blocks, food and other plain things take a quarter of the time on 1.12.2 and older (#670).
