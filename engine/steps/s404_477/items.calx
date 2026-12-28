@@ -4,10 +4,11 @@ module steps.s404_477.items
 
 import step.{Ctx, Handler}
 import steps.s498_573.forms.{recipe}
-import steps.s404_477.in_use.{go_on}
+import steps.s404_477.in_use.{go_on, goes_on}
 import steps.s404_477.stacks.{slot}
 import steps.s404_477.store.{Store}
 import types.ids.{Ids}
+import types.ingredients.{Ingredients}
 import types.substitute.{note}
 import types.v1161.{MAX_COMPONENT, MAX_LIST}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
@@ -127,6 +128,7 @@ impl Handler<Store> for Equipment {
         note(mut ctx)
         try slot(ctx.store.down, mut ctx.r, mut w)
         ctx.to_client("entity_equipment", w)
+        goes_on(mut ctx, id, where)
     }
 }
 
@@ -210,12 +212,16 @@ impl Handler<Store> for EditBook {
     }
 }
 
+// A stack of a recipe, as one in a slot.
+fn stack(ids: Ids, r: mut Reader, w: mut Writer) ! Error { try slot(ids, mut r, mut w) }
+
 /// 1.13 reads the key before an unqualified serializer name.
 pub struct DeclareRecipes {}
 
 impl Handler<Store> for DeclareRecipes {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.store.omitted.clear()
+        var seen = Ingredients {}
         let n = try ctx.r.count(MAX_LIST)
         var w = Writer.new()
         var kept = 0
@@ -225,13 +231,13 @@ impl Handler<Store> for DeclareRecipes {
             if kind == "minecraft:blasting" or kind == "minecraft:smoking" or kind == "minecraft:campfire_cooking" or kind == "minecraft:stonecutting" or kind == "minecraft:crafting_special_suspiciousstew" {
                 ctx.store.omitted.insert(key)
                 var skipped = Writer.new()
-                try recipe(ctx.store.down, kind, mut ctx.r, mut skipped)
+                try recipe(ctx.store.down, mut seen, kind, mut ctx.r, mut skipped, stack)
                 continue
             }
             w.string(key, MAX_STRING)
             if not kind.starts_with("minecraft:") { fail "unexpected serializer {kind}" }
             w.string(kind[10usize..kind.len()].copy(), MAX_STRING)
-            try recipe(ctx.store.down, kind, mut ctx.r, mut w)
+            try recipe(ctx.store.down, mut seen, kind, mut ctx.r, mut w, stack)
             kept += 1
         }
         ctx.w.varint(kept)
@@ -288,6 +294,7 @@ fn shapeless_recipes_map_each_alternative_and_result() ! Error {
     let ids = Ids.between(477, 404)!
     var r = Reader.new(from_hex("000102 01010100 00 01010200"))
     var w = Writer.new()
-    try recipe(ids, "minecraft:crafting_shapeless", mut r, mut w)
+    var seen = Ingredients {}
+    try recipe(ids, mut seen, "minecraft:crafting_shapeless", mut r, mut w, stack)
     assert(to_hex(w.into_bytes()) == "000102010101000001010200")
 }

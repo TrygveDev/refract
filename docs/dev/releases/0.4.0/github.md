@@ -10,7 +10,7 @@ Older players now see newer mobs as they really look, nine of ten newer blocks a
 
 Your world and settings stay as they are, and there is nothing you have to set. Good to know before you do it:
 
-- **The first start makes the texture packs anew, which takes about 40 seconds.** It was nine with 0.3.0. The server is up meanwhile. Who joins right then waits up to ten seconds, comes in with the old-looking blocks and is asked about the pack as soon as it is there.
+- **The first start makes the texture packs anew, which takes about half a minute.** It was nine seconds with 0.3.0. The server is up meanwhile. Who joins right then waits up to ten seconds, comes in with the old-looking blocks and is asked about the pack as soon as it is there.
 - **Players on older versions download the pack once more.** It is larger, since the mobs are in it: 7.6 MB on 1.9.4, 3.7 on 1.16.5, 2.8 on 1.20.1 and 2.1 on 1.21.4. The newer sounds come on top the next time they join, up to 13 MB. After that they have it.
 - **Your server keeps 100 MB of packs** in `plugins/refract/files/textures` instead of 54, and more with the sounds of each version that has been there.
 - **On Windows** everyone has to join again after a `restart`, whatever version they play. On Linux everyone stays on.
@@ -129,7 +129,7 @@ Measured against 0.3.0 with bots, both in turn on the same machine of GitHub's.
 - **1.8 looks furthest from the real thing**: about a third of 26.4.1's blocks and items look like themselves there, and somewhat more blocks with the pack. On 1.9 to 1.13.2 a newer full block or food is an older one while the player holds it.
 - **On Calcite 1.0** a copper bulb, trial spawner or vault that changes gives no light on 1.17 to 1.20.2 until the player comes back. It takes a Calcite newer than 1.0.
 - **1.16.5 and older** see 256 of the world's 384 blocks of height, unless you turn `whole_height` on.
-- **A slow server** can take some minutes to make its packs. On a very slow one that nobody has joined yet it can stop halfway and goes on once somebody does. Players see the usual stand-ins until then. One ten times as slow as GitHub's machines can't make them at all, which 0.3.0 could.
+- **A slow server** can take some minutes to make its packs. On a very slow one that nobody has joined yet it can stop halfway and goes on once somebody does. Players see the usual stand-ins until then. One ten times as slow as GitHub's machines takes one to three minutes.
 - **A chest full of full shulker boxes**, opened with an inventory full of them, can still cost a player on 1.11.2 or 1.12.2 the connection on a slow server.
 - **With Velocity** 1.8 to 1.12.2 can't join, and the textures need one setting.
 - **On Windows 10 and 11** the pack can stand still when two downloads of any program do. [The guide has a setting for it](https://github.com/TrygveDev/refract/blob/v0.4.0/plugin/README.md#what-doesnt-work-yet).

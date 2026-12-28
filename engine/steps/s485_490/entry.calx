@@ -5,8 +5,9 @@ import gen.packets.{packet_names}
 import pipeline.{Atlas, Mode, Output, Translator}
 import state.{Bound, Dir, State}
 import step.{Ctx, Handler, Step, Table, expect_complete}
-import steps.s498_573.forms.{recipe, slot}
+import steps.s498_573.forms.{named_slot, recipe, slot}
 import types.ids.{Ids}
+import types.ingredients.{Ingredients}
 import types.v1161.{MAX_LIST}
 import wire.{MAX_STRING, Writer, from_hex}
 
@@ -48,6 +49,7 @@ struct Recipes {}
 
 impl Handler<Ids> for Recipes {
     fn run(ctx: mut Ctx<Ids>) ! Error {
+        var seen = Ingredients {}
         let n = try ctx.r.count(MAX_LIST)
         var kept = 0
         var out = Writer.new()
@@ -60,7 +62,7 @@ impl Handler<Ids> for Recipes {
             }
             out.string(kind.copy(), MAX_STRING)
             out.string(key, MAX_STRING)
-            try recipe(ctx.store, kind, mut ctx.r, mut out)
+            try recipe(ctx.store, mut seen, kind, mut ctx.r, mut out, named_slot)
             kept += 1
         }
         ctx.w.varint(kept)

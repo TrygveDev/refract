@@ -33,11 +33,13 @@ What somebody saw who looked at whole evenings in Mojang's own games, worst firs
 - **On 1.8 a solid block comes a round trip late right under a block with such a stand, and beside a log that lies.** The game puts nothing there by itself and doesn't say what was clicked, so [Refract works it out](LEGACY_TEXTURES.md#whole-blocks-on-18).
   On top of all of them and beside all others it is there at once. Against a brewing stand nothing goes down there, as that game gives it one of two boxes by what was asked for last. Start: `engine/in_the_way.calx`.
 - **From 1.9 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the blocks no state is left for**, up to 1.19.3 armor stands. With them 1.9.4 shows 856 of 933 newer blocks as
-  themselves, 1.12.2 787 of 863, 1.13.2 649 of 713, 1.14.4 573 of 635, 1.16.5 501 of 548, 1.18.2 385 of 413 and 1.21.1 229 of 251. They are there for the nearest blocks: 1,024 displays at most, up to 256 blocks
+  themselves, 1.12.2 787 of 863, 1.13.2 649 of 713, 1.14.4 599 of 635, 1.16.5 527 of 548, 1.18.2 411 of 413 and 1.21.1 229 of 251. They are there for the nearest blocks: 1,024 displays at most, up to 256 blocks
   away, and up to 1.19.3 512 stands, up to 32. Farther off, or in a city of newer stairs, a player sees the stand-ins. *Seen* in Mojang's own game. What still goes
-  as something else is hanging signs up to 1.19.4, the lit candles of 1.16.5 and older, pointed dripstone up to 1.16.5, chains up to 1.16.1 (the iron one up to 1.15.2), the vines of the Nether up to 1.15.2 and grindstones up to 1.13.2. For the others that are smaller than their stand-in
+  as something else is hanging signs up to 1.13.2 and three kinds of them on 1.19.3 and 1.19.4, the lit candles of 1.16.5 and older, pointed dripstone up to 1.16.5, chains up to 1.16.1 (the iron one up to 1.15.2), the vines of the Nether up to 1.15.2 and grindstones up to 1.13.2. For the others that are smaller than their stand-in
   the client [gets something else under them](LEGACY_TEXTURES.md#something-else-under-a-coat). What keeps these from it: a lit candle needs something that can be aimed at and gives light, or the room is dark once the display is there, a chain and a grindstone something as thin and as hard to walk into,
-  and the words on a hanging sign belong to the sign under it. *Measured.*
+  and the words on a hanging sign belong to the sign under it, which takes a wood to lend, and up to 1.13.2 all signs are of one ([more](LEGACY_TEXTURES.md#signs-that-hang)). *Measured.*
+- **On 1.14 to 1.19.2 some hanging signs are signs that stand or lie on a wall**, with the pack too: while the player writes on one, farther off than 32 blocks, and where its words are underlined, struck through, slanted, scrambled or in letters the game has no picture of its own for, such as Chinese ones.
+  Who has turned on "Force Unicode Font" in the options of 1.14 to 1.15.2 can't read those that hang, since the letters for them aren't in that font, and the game doesn't say so (*read in code*). A jungle sign is one of oak in the first two cases, as its own is lent to those that hang. *Seen*, scenes `hanging-signs.json` and `hanging-signs-by-hand.json`. Start: `lowered` in `engine/steps/s777_778/hanging.calx`.
 - **On 1.9 to 1.13.2 some newer whole blocks are dark at the foot on a thin floor with little light under it**, such as a bridge or a storey over a dim cellar: those that go as two slabs, 20 or 21 up to 1.12.2 (pale oak, cherry, mangrove, bamboo, poplar and crimson planks, sulfur,
   cinnabar, calcite, tuff, blackstone, basalt and others) and 15 on 1.13.2 (deepslate and copper among them). The game's own two slabs are as dark there. *Seen*, scene `lit-to-the-foot.json`, which has such a floor. The visits stand on ground two blocks thick since 25 December 2026 and don't show it any more. Two ways out, neither tried: `"ambientocclusion": false` in their models,
   but then every block of a wall by a torch has one brightness for each side, without the soft shades of the blocks around, in every house and not only over a cellar. Or other states, of which there are too few. Start: `dressBlocks` in `tools/textures/blocks.js`.
@@ -57,6 +59,9 @@ What somebody saw who looked at whole evenings in Mojang's own games, worst firs
   stand-in's item by itself, and tells the server only when it finds one (`Minecraft.pickBlock`, 1.21.3 jar). *Read in code.* So nobody hears of the click, and there is nothing to put right. In creative it says what it took, and there `engine/picks.calx` puts it
   right. Still a stand-in there: a block picked with the control key held, which comes with what is in it, and one picked while swimming or gliding, when
   the eyes are lower than the plugin takes them to be.
+- **A game from 1.9 to 1.13.2 stands still about twice as long as with 0.3.0 while it loads the pack**, the first time for 5 to 18 seconds on a slow computer ([numbers](LEGACY_TEXTURES.md#6-size-and-time)). A game up to 1.12.2 that needs more than 30 seconds loses the connection, as Calcite waits no longer for a sign of life. *Measured.* Most of what
+  came is the sheets of newer mobs, of which a model uses a quarter. Cut down to the corner that is used they and the windows would take 2.0 times 2048x1024 to 1.5, and with only the parts that are used, laid side by side, to less than 1. Every model of a mob then has to know where its part went.
+  Start: `painted` in `tools/textures/mobs.js`, `squared` in `engine/textures/picture.calx`.
 - **A pack of the server's own over 25 MB**, or over what the owner has set, 50 at most, goes to players on 1.20.2 and older without the newer textures. Why, and how smaller ones are joined, is in
   [LEGACY_TEXTURES](LEGACY_TEXTURES.md#one-pack-out-of-the-servers-and-ours).
 - **The first player on 1.20.3 to 1.21.8 beside a server's own pack of an old format** plays that visit without the newer textures. Those games hold both packs, but
@@ -86,9 +91,10 @@ packets. What is left:
 - **A horse's copper or netherite armor looks like leather armor in its color** from 1.14 to 1.21.1. Nothing mends it: the game draws a horse's armor by the item alone, leather is the only one that takes a color, and a trim,
   which is how the player's own gets its picture, isn't drawn on a horse. *Read in the jars.*
 - **Copper and netherite armor say "Dyed" below their name** up to 1.12.2. Nothing mends it: the game writes that line for the same number it colors the leather by, and hides it for nothing else. *Read in the jars.*
-- **The recipe book shows what a recipe takes as stand-ins with the pack too** from 1.13 to 1.21.1. What comes out of it is itself. *Read in code.* Start: `write_ingredient` in `engine/steps/s767_768/recipes.calx`, which
-  writes an item without its look. An item with one wouldn't be the item the game counts in the inventory, so that has to be looked at first. And who takes the pack in the middle of a visit keeps the book as it was until
-  they join again, on every version. *Read in code.*
+- **A recipe that takes a newer item is red in the recipe book** from 1.13 to 1.20.4 though the player has what it takes, with the pack and without, and the book leaves it out when it shows only what can be made. A click on it works. *Seen in Mojang's
+  own games* (run 52269545282). Those games count no stack with a name (`StackedContents.accountSimpleStack`), and a stand-in has one, or it would be called what it isn't. From 1.20.5 on the name goes another way and they count it. So nothing on
+  the stack can mend it, but a recipe with nothing in the newer item's cell is one the game would count right.
+- **Who takes the pack in the middle of a visit keeps the recipe book as it was** until they join again, on every version. *Read in code.*
 - **A hotbar saved in creative mode forgets enchantments in full boxes** if it was saved while many boxes were in sight and is loaded
   on another day. *Read in code.* Why is in [MAPPINGS](MAPPINGS.md), "Creative stacks".
 - **A creative player who picks an item off a frame** on 1.21.3 or older gets it without what the version doesn't know. The game
@@ -156,6 +162,9 @@ packets. What is left:
   sapling, two pixels narrower on each side: only a bush has its outline, and a fifth of that would show between the twigs. *Measured.* It would take blocks of our own in the player's game.
   - The item of a shelf mushroom is a rabbit hide in the player's game, so the mushroom is there once the server has answered. A tripwire hook goes where it does, but the game takes back what it knows of a new hook in the same moment, so a real one would flash
     there (*read* in the 26.2 and 26.3 jars). And who lands on a shelf mushroom bounces from 26.3 on, which is that game's own to do (*read in code*).
+- **1.8 puts nothing down where its own rules have no place for it**: a chest beside a double one that looks the same, a gate or a pumpkin over nothing, a sapling on moss. It only says that the item was used in the air. From 1.9 to 1.12.2 the
+  other hand's click says where it was ([how](../steps/notes/s340_393.md#blocks-the-game-turns-down)), unless that hand holds a block the game turns down too. On 1.8 Refract would have to find the block that was meant, as it does where a stand is in the way.
+  Start: `engine/in_the_way.calx`.
 - **Without the pack a poplar boat is one of oak on every older version**, with a chest or without. The game draws a boat by its kind and has no other picture to lend. With the pack it is the real one from 1.9 on.
 - **Stand-ins that are solid where the block is not.** Powder snow can be stood on up to 1.16.5 by who has no pack, on 1.8 by who has not turned it on (*measured* with bots), and who stands on it freezes all the same. So it is white glass there and not
   snow, which nobody would step off. A cauldron of lava is a burning furnace there, and who stands on it burns as in the lava (*measured*, scene `what-hides-a-danger.json`). A cobweb is the one block 1.8 has that lets a player in as slowly, but it holds them at a quarter of their speed, which the snow doesn't, and nobody would take it for snow. [BLOCKS](../BLOCKS.md) has them all, on every version. Start: the block tables ([MAPPINGS](MAPPINGS.md)).
@@ -166,7 +175,7 @@ packets. What is left:
   - Suspicious sand and gravel are plain sand and gravel up to 1.19.3, so nobody knows where to brush.
   - Dripstone, an icicle and a sulfur spike are a wall of cobblestone up to 1.13.2, whose only other one is mossy. From 1.14 to 1.16.5 they are walls of granite, diorite and sandstone (`sent_as` in `engine/textures/alike.calx`), with the pack too, but still posts as thick at the tip as at the foot. *Seen*, scene `spikes.json`.
   - Leaf litter is a dead bush up to 1.21.4. A brown carpet is as flat, but one steps up onto it.
-- **What has no look of its own with the pack yet**, what is met most first: chains up to 1.15.2, hanging signs up to 1.19.2, a grindstone up to 1.13.2, soul fire up to 1.12.2, twisting and weeping vines on 1.13.2 to 1.15.2,
+- **What has no look of its own with the pack yet**, what is met most first: chains up to 1.15.2, hanging signs up to 1.13.2, a grindstone up to 1.13.2, soul fire up to 1.12.2, twisting and weeping vines on 1.13.2 to 1.15.2,
   pointed dripstone up to 1.16.5, icicles up to 1.21.8, sulfur spikes up to 1.18.2, lit candles up to 1.16.5.
 - **A chain is iron bars** from 1.9 to 1.15.2, with the pack and without (`sent_as` in `engine/textures/alike.calx`). One that hangs is as thin as it should be, and a player stops at it, jumps onto it and digs it as in 26.4.1. But bars are lighter,
   a copper chain is gray, and a chain that lies is a grille as high as a block. Up to 1.12.2 chains beside each other or beside a wall grow together, which that game works out by itself. The item is still a nether brick fence, so that is what a player who puts down
@@ -233,7 +242,7 @@ packets. What is left:
 - **What the pictures of windows lack**: the bar of the stonecutter and the loom can't be dragged and takes no wheel up to 1.13.2, since a game tells nobody of either in a chest. The armor stand of the smithing table, the nautilus and
   the map on the cartography table's sheet are drawn by the newer game, not by a picture.
 - **The inventory key in a boat with a chest** opens the player's own inventory from 1.12 to 1.18.2. The game says nothing to the server then, unless the player sits on a horse. Who rides a nautilus does, on one that nobody sees
-  (`engine/steps/s773_774/ridden.calx`). In a boat that isn't possible, since the player's own game steers it. *Read in code.*
+  (`engine/steps/s773_774/ridden.calx`). In a boat that isn't possible, since the player's own game steers it. *Seen in Mojang's own game* on 1.16.5 and 1.18.2.
 - **The bar in the saddle of a nautilus** doesn't turn dark for the two seconds until it can dash again, from 1.9 to 1.21.10: only a camel's does, and that one waits longer. *Seen in Mojang's own games.* On 1.8 a nautilus doesn't dash and shows no hearts, as nothing is done there yet.
 - **A dialog's long text is typed in the chat** up to 1.21.5, because the line of the anvil that shorter ones are written in has room for 30 to 50 letters. A dialog while the
   player joins, before they are in the world, isn't shown: a game that old can show nothing there but a question about a pack. Start: `engine/steps/s770_771/dialogs.calx`.
@@ -269,7 +278,7 @@ out. All *read in the client's files* unless it says otherwise.
 - **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. The line below its name is a text display, a quarter of a block lower than in the newest game, and up to 1.19.3 it is left out:
   a stand that rides the figure would write it over the face. Also left out are a name that only shows when the player aims at the figure, and a skin the server knows by its owner's name alone, which a newer game
   looks up at Mojang. Start: `engine/steps/s772_773/figures.calx`.
-- **A cushion before 1.19.4** is found by a click a whole block high. With the pack it looks like itself from 1.9 on, and without it is falling carpets, one on the other. 1.8 has one of them, a quarter as high as it should be, and on a fence it floats half a block above it (*seen* in 1.8.9, run 52230575360). Laid on a
+- **A cushion before 1.19.4** is found by a click a whole block high. With the pack it looks like itself from 1.9 on, and without it is falling carpets, one on the other. 1.8 has one of them, a quarter as high as it should be, and on a fence it floats half a block above it (*seen* in 1.8.9, run 52230575360). One that a command lifts into the air sinks again there (*seen*, run 52260549535). Laid on a
   carpet, it takes that one out of the client's view until its block is told again, on 1.8, and from 1.13 to 1.17.1 if it has the same color (*read in the 1.9.4 and 1.12.2 jars*). Under a whole
   block it is dark, since these games light a falling block from the block its top is in.
 - **A thrown potion can lose its colour** on 1.9 to 1.9.4. Vanilla has the same fault.
@@ -289,7 +298,8 @@ out. All *read in the client's files* unless it says otherwise.
 
 - **Some sounds have a poor stand-in**: [SOUNDS](../SOUNDS.md) has them all. Since [the pack has newer sounds](LEGACY_TEXTURES.md#the-newer-sounds) this is about
   players who say no to it, about their first visit, about those on 1.8 who put the pack in themselves, and about newer music discs up to 1.21.5: two of them there, seven on 1.19.3 and all up to 1.18.2, which would be up to 19 MB more.
-- **What an older game still doesn't see of the world**: the bits of copper that is scraped or waxed up to 1.16.5, dust under a mace up to 1.20.4, and flames of a trial spawner. Their sounds are there.
+- **What an older game still doesn't see of the world**: drops from dripstone up to 1.16.5, which are of what is above it, and the server only says where they fall. And up to 1.20.4 the dust under a mace farther away than the player
+  could reach: the host names no block out there, since that could tell what is hidden.
   *Read in code.* Start: `LEFT` in `tests/harness/lib/world-events.js`, and `engine/world_events.calx`.
 - **What the pack's sounds don't reach**: what a player digs and steps on, and from 1.9 on what they place, which a game plays by itself.
   *Read in code*, with [the ways around it that don't work](LEGACY_TEXTURES.md#the-newer-sounds). What could help is a stand-in that sounds alike for more blocks. Start: `tools/textures/match.js`.
@@ -297,11 +307,10 @@ out. All *read in the client's files* unless it says otherwise.
   change and could tell, but it would call the plugin for every click of every player. *Read in code.* Start: `rubs` in `engine/own_hands.calx`.
 - **A few mobs are still silent where today's game makes the sound itself**: a bee's hum up to 1.14.4, the wind on the back of a happy ghast, an illusioner's mirror images. *Read in code.* Start: `engine/voices.calx`.
 - **What a player reads and sees, played but not mended.** *Seen in Mojang's own games* on 24 December 2026, with the `read-*` and `see-*` scenes in `tests/harness/scenes`:
-  - Honey and ominous bottles are a blue or a pink bottle in the hand up to 1.13.2.
+  - Honey looks like a bottle of water on 1.9 to 1.10.2, in the player's own hand, and everywhere without the pack. *Seen* on 1.9.4 and 1.10.2 (runs 52259143587 and 52259147057). A stack there only has a color by an effect, and with one it shines purple, which turns honey pink (run 52255794195).
   - A copper torch burns orange up to 1.21.8, and green in 26.4 and from 1.21.9 on. The game makes the flame by itself, for the torch it shows there. *Seen* on 1.21.3 to 1.21.8 (run 52182758217). The torch of the soul burns blue, so it is no nearer.
   - Darkness makes the screen all black up to 1.16.5.
   - Up to 1.20.4 a stack without a tooltip leaves a small empty box. *Those games always draw the name.*
-  - The scene of deaths and advancements was red on 1.8.9 to 1.20.4 (run 51632480429), by a fault of its own that is mended. Effects and hearts after a death are not judged before it has run again.
 
 ### Joining and tags
 
@@ -327,8 +336,10 @@ out. All *read in the client's files* unless it says otherwise.
 - **Small costs that were seen and left**, each under 1 % of an evening: the copy of the routes in `hear_packs`, `spare_packs`, `keep_steady`, `note_checksums`, and the loop over biomes in `s777_778/chunk.calx`.
 - **Newer clients on an older server** are not supported. Add routes as protocols appear beyond the server. The steps that lead up
   don't make a general implementation.
-- **Many players at once** are *measured* with bots: up to 50 of seven versions for some minutes ([what they cost](TESTING.md#what-older-players-cost)), and 100 who
-  [join in the same second](TESTING.md#everybody-joins-in-the-same-second). Left: 100 who play a whole evening, and an hour or more.
+- **Many players at once** are *measured* with bots: 20 to 100 for some minutes and 100 for an hour ([what they cost](TESTING.md#many-older-players-near-each-other-and-far-apart)), and 100 who
+  [join in the same second](TESTING.md#everybody-joins-in-the-same-second). Left: 100 on a machine that is large enough, with the players on another one.
+- **What Calcite does around each packet** is the next largest cost with many players. After [Calcite #2136](https://github.com/ellipog/calcite/pull/2136) each call still makes, moves and drops a value of 3 KB for all that a plugin may have asked for
+  (`Effects`, *read in its code*), and a packet's bytes are still copied some times on the way. How much that takes isn't measured, as a profile doesn't see who calls whom inside Calcite.
 - **A chunk that took more than 20 ms now and then** is probably gone, which more evenings have to show. It was *seen* 13 times in 86 evenings of bots on GitHub's
   machines, among 268 million calls: chunks of 27 to 37 KB to players on 1.16.5, 1.20.1, 1.21.1 and 1.21.8 that took 25 to 53 ms, though a
   chunk in flight is at most 74,000 loop turns, far below a millisecond ([how](TESTING.md#the-slowest-call)). Until 24 December 2026 Calcite also counted the time in which the machine let something else run on that processor.
@@ -341,11 +352,12 @@ out. All *read in the client's files* unless it says otherwise.
   runs Linux programs only, so it takes such a computer, or a whole Windows inside qemu.
 - **The Linux ARM64 library is only played in drag and drop**, on GitHub's machines: every version joins once, and a restart. The 52 whole sessions and Mojang's own client run on x64 alone, and how long
   a call takes on a small ARM machine isn't measured. Start: `sessions` in `.github/workflows/release-file.yml`.
-- **The evenings with mobs in motion and with work aren't played on most versions up to 1.21.4 yet**, and without the pack only seven versions have one. [EVENINGS](EVENINGS.md#the-scenes) has the list.
-- **The audit of meanings** on the branch `audit/semantics` compares what a packet's values mean in each version. It needs its
-  coverage map, tests and a CI step. Every numbered block state and item of 1.12.2 is held against the game's own list since. Leads it has not followed: map colours, `craft_progress_bar`, types of command
-  arguments, the `MC|*` channels in `s340_393`, `edit_book` in `s753_754` and `s755_756`, spawns of paintings and orbs, fields
-  of the configuration and login, and biomes with a particle the client lacks.
+- **`evening-more` isn't played with the pack on ten versions between 1.10.2 and 1.21.1 yet**, and nobody has played an evening without the pack on 1.20.6 or from 1.21.5 on. [EVENINGS](EVENINGS.md#the-scenes) has the list.
+- **The audit of meanings** asks of every number in a packet whether it still says the same to an older game. [Every entity](TESTING.md#every-entity) does it in `ci` for the data of each mob and boat, with the pack and without, and
+  [`semantics.js`](TESTING.md#the-meaning-of-every-field) for one step at a time, when somebody runs it. Read against the jars in December 2026 and in order: map colors, `craft_progress_bar`, types of command arguments, the `MC|*` channels, `edit_book`,
+  paintings and orbs, what comes with the login, biomes with a particle the client lacks, world events, and the numbers in the engine's own tables. Not in a check yet: what a mob does with a number that is no mood, such as a ravager's roar.
+- **Where two biomes meet**, the colors of grass, leaves and water change in steps of four blocks up to 1.14.4, and not in a frayed line. 26.4 sends a biome for every block. The chain keeps one for every four, as 1.15 to 26.3 have it, and those games fray them
+  by themselves, a block or two beside the server's line (*read in code*). Start: `biomes` in `engine/steps/s498_573/world.calx`.
 - **A real account behind a Velocity** is not tried. Bots on every version from 1.13 are, and Mojang's own client on 20 of them, with a login service of ours
   ([Behind Velocity](TESTING.md#behind-velocity)).
 - **An error in the game's own log**, on 22 December. A visit goes red on such a line, and nothing leaves it out on most versions. The other parts of those visits passed.

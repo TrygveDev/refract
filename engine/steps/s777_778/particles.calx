@@ -69,10 +69,10 @@ const SHOWN: [(i32, str, i32, i32, i32, f32); 55] = [
     (108, "falling_dripstone_water", 755, 20, OWN, 0.0),
     (109, "glow_squid_ink", 755, DUST, 0x33CC99, 2.0),
     (110, "glow", 755, DUST, 0x99FFCC, 0.7),
-    (111, "wax_on", 755, DUST, 0xE88C14, 0.7),
+    (111, "wax_on", 755, DUST, 0xE88C14, 1.0),
     (112, "wax_off", 755, 38, OWN, 0.0),
-    (113, "electric_spark", 755, 38, OWN, 0.0),
-    (114, "scrape", 755, DUST, 0x5CAC90, 0.7),
+    (113, "electric_spark", 755, 13, OWN, 0.0),
+    (114, "scrape", 755, DUST, 0x5CAC90, 1.0),
     (115, "shriek", 759, DUST, 0x39D6E0, 1.5),
     (117, "dust_plume", 765, DUST, 0xBAB1C2, 1.0),
     (118, "trial_spawner_detection", 765, 40, OWN, 0.0),
@@ -84,10 +84,11 @@ const SHOWN: [(i32, str, i32, i32, i32, f32); 55] = [
 ]
 
 /// What those are called that stand in for one above and aren't above themselves.
-const CALLED: [(i32, str); 13] = [
+const CALLED: [(i32, str); 14] = [
     (BLOCK, "block"),
     (3, "bubble"),
     (11, "cloud"),
+    (13, "crit"),
     (16, "dripping_lava"),
     (19, "dripping_water"),
     (DUST, "dust"),

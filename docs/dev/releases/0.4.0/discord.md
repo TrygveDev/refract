@@ -7,7 +7,7 @@ Older players now see newer mobs as they really look, nine of ten newer blocks a
 - Dialogs as a book to click in, geysers that throw players up
 - Fixed: /fillbiome threw players on 1.21.4 out, only one chest of a row was there up to 1.12.2, crossbows loaded too fast up to 1.13.2
 
-Good to know: the first start makes the packs anew, about 40 seconds, and older players download theirs once more. With the pack, Refract takes about a third more of your server's time than 0.3.0 did.
+Good to know: the first start makes the packs anew, about half a minute, and older players download theirs once more. With the pack, Refract takes about a third more of your server's time than 0.3.0 did.
 
 You need Calcite 1.0.0 or newer: type `update` in the console, then swap the file in `plugins/`.
 

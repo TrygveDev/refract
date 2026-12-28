@@ -18,7 +18,7 @@
 /// that hand the way they do in a mob's (`ItemInHandLayer`), so it needs no model of ours. Such a stand is in the middle of the mob.
 module puppets
 
-import alike.{NONE, doubles, floats, half, number, pair, shorts}
+import alike.{NONE, doubles, floats, half, pair, shorts, stand}
 import drawn.{Drawn, ID, told}
 import textures.bones.{JOINT, SMALL_JOINT, Vec}
 import textures.looks.{How, MOB_BASE}
@@ -286,7 +286,7 @@ impl Strings {
             for _ in 0..3 { w.u8(0) }
             w.varint(0)
             // The steps have to know of one that something is said of in a packet that isn't alike.
-            out.push(told(if s.known { 0 } else { SPAWNS }, self.spawn, w, [number(0usize), half(ID + 8), doubles(from)]))
+            out.push(told(if s.known { 0 } else { SPAWNS }, self.spawn, w, [stand(0usize), half(ID + 8), doubles(from)]))
             w = Writer.new()
             w.varint(s.id)
             for (index, bits) in [(FLAGS, INVISIBLE | (if s.lit { BURNS } else { 0 })), (STAND_FLAGS, looks(s))] {
@@ -299,7 +299,7 @@ impl Strings {
             w.bool(true)
             let at = turn_of(mut w, s)
             w.u8(END)
-            out.push(told(if s.known { 0 } else { BEGINS + (if s.small { 1 } else { 0 }) + (if s.lit { 2 } else { 0 }) + (if s.told_thin { 4 } else { 0 }) }, self.metadata, w, [number(0usize), floats(at), NONE]))
+            out.push(told(if s.known { 0 } else { BEGINS + (if s.small { 1 } else { 0 }) + (if s.lit { 2 } else { 0 }) + (if s.told_thin { 4 } else { 0 }) }, self.metadata, w, [stand(0usize), floats(at), NONE]))
         }
         self.place(mut p, places, yaw, false, now, mut out)
         p.placed = now
@@ -311,7 +311,7 @@ impl Strings {
         w.varint(id)
         w.u8(HEAD)
         w.raw(stack)
-        out.push(told(kind, self.equipment, w, [number(0usize), NONE, NONE]))
+        out.push(told(kind, self.equipment, w, [stand(0usize), NONE, NONE]))
     }
 
     /// Has stand `id` wear model `model` of the pack, which `item` has where that goes by wear. In red if it `reddens`.
@@ -369,7 +369,7 @@ impl Strings {
             w.varint(BYTE)
             w.u8(bits)
             w.u8(END)
-            out.push(told(if s.known { 0 } else { SIZES + i32(bits) }, self.metadata, w, [number(0usize), NONE, NONE]))
+            out.push(told(if s.known { 0 } else { SIZES + i32(bits) }, self.metadata, w, [stand(0usize), NONE, NONE]))
         }
     }
 
@@ -427,7 +427,7 @@ impl Strings {
                 for by in moves[n] { w.i16(i16.wrap(by)) }
                 w.u8(yaw)
                 w.u8(0)
-                out.push(told(MOVES, self.step_and_look, w, [number(0usize), shorts(ID + 1), pair(ID + 7)]))
+                out.push(told(MOVES, self.step_and_look, w, [stand(0usize), shorts(ID + 1), pair(ID + 7)]))
             }
         }
     }
@@ -448,7 +448,7 @@ impl Strings {
             let at = turn_of(mut w, s)
             w.u8(END)
             let kind = match s.hand { none => TURNS, some(Hand.Right) => REACHES, some(Hand.Left) => REACHES + 1 }
-            out.push(told(kind, self.metadata, w, [number(0usize), floats(at), NONE]))
+            out.push(told(kind, self.metadata, w, [stand(0usize), floats(at), NONE]))
         }
     }
 }

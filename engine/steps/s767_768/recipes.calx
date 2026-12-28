@@ -4,6 +4,7 @@ module steps.s767_768.recipes
 import step.{Ctx, Handler}
 import steps.s767_768.book.{FORGOTTEN, KNOWN, LEARNED}
 import steps.s767_768.store.{Store}
+import types.recipe.{told_as}
 import wire.{MAX_STRING, Reader, Writer}
 
 const MAX_LIST: usize = 65536
@@ -24,6 +25,10 @@ const TRIM: i32 = 5
 const REMAINDER: i32 = 6
 const COMPOSITE: i32 = 7
 
+/// Component types (1.21.3's registry report): Refract's mark, and what a newer item is called.
+const CUSTOM_DATA: i32 = 0
+const ITEM_NAME: i32 = 6
+
 /// The serializers of 1.21.1 (`recipe_serializer`, registry report), and which of them and which of its
 /// own categories each of 1.21.3's `recipe_book_category` is, from 4 on; 0 to 3 are the crafting table's,
 /// the same in both (`CraftingBookCategory` and `CookingBookCategory`, 1.21.1 jar). A stonecutter's and a
@@ -43,31 +48,65 @@ pub fn declare(ctx: mut Ctx<Store>) {
     ctx.to_client_later("declare_recipes", body, true)
 }
 
-// What a slot display shows, as items, into `out`.
-fn items_of(s: Store, r: mut Reader, depth: i32, out: mut List<i32>) ! Error {
+// An item that a slot display shows.
+struct Shown {
+    item: i32
+    // All of the stack it is, and what of it one sees, where a newer item is another with a name or a look.
+    stack: List<u8> = []
+    look: List<u8> = []
+}
+
+// One of `item` with nothing on it.
+fn plain(item: i32) -> List<u8> {
+    var w = Writer.new()
+    w.varint(1)
+    w.varint(item)
+    w.raw([0, 0])
+    return w.into_bytes()
+}
+
+// Reads a stack that a slot display shows.
+fn stack_of(s: Store, r: mut Reader) -> Shown? ! Error {
+    let start = r.mark()
+    let parts = (try s.down.split(mut r)) else return none
+    var one = Shown { item: parts.item }
+    if parts.added.is_empty() and parts.removed.is_empty() { return some(one) }
+    var whole = Writer.new()
+    r.copy_since(start, mut whole)
+    one.stack = whole.into_bytes()
+    var look = Writer.new()
+    for (kind, body) in parts.added {
+        if kind == CUSTOM_DATA or kind == ITEM_NAME { continue }
+        look.varint(kind)
+        look.raw(body)
+    }
+    one.look = look.into_bytes()
+    return some(one)
+}
+
+// What a slot display shows into `out`.
+fn items_of(s: Store, r: mut Reader, depth: i32, out: mut List<Shown>) ! Error {
     if depth > MAX_DEPTH { fail "slot displays nested more than {MAX_DEPTH} deep" }
     let kind = try r.varint()
     match kind {
         EMPTY => {},
         ANY_FUEL => {},
-        ITEM => out.push(try r.varint()),
+        ITEM => out.push(Shown { item: try r.varint() }),
         STACK => {
-            let start = r.mark()
-            if (try r.varint()) > 0 { out.push(try r.varint()) }
-            r.seek(start)
-            var gone = Writer.new()
-            try s.down.slot(mut r, mut gone)
+            if let one = try stack_of(s, mut r) { out.push(one) }
         },
         TAG => {
-            if let items = s.book.tags.find(try r.string(MAX_STRING)) { out.extend(items) }
+            if let items = s.book.tags.find(try r.string(MAX_STRING)) {
+                for item in items { out.push(Shown { item: item }) }
+            }
         },
         TRIM => {
-            var parts = List<i32>()
+            var parts = List<Shown>()
             for _ in 0..3 { try items_of(s, mut r, depth + 1, mut parts) }
         },
         REMAINDER => {
             try items_of(s, mut r, depth + 1, mut out)
-            var left = List<i32>()
+            var left = List<Shown>()
             try items_of(s, mut r, depth + 1, mut left)
         },
         COMPOSITE => {
@@ -78,7 +117,7 @@ fn items_of(s: Store, r: mut Reader, depth: i32, out: mut List<i32>) ! Error {
 }
 
 fn skip(s: Store, r: mut Reader) ! Error {
-    var gone = List<i32>()
+    var gone = List<Shown>()
     try items_of(s, mut r, 0, mut gone)
 }
 
@@ -104,7 +143,7 @@ pub fn sets_as_recipes(s: Store, sets: Map<String, List<i32>>, w: mut Writer) ->
         // No group, and a category every furnace has.
         w.string("", MAX_STRING)
         w.varint(MISC)
-        try write_ingredient(s, items, mut w)
+        try write_ingredient(s, items.map(|item| Shown { item: item }), mut w)
         // What comes out doesn't matter, but it has to be something.
         w.varint(1)
         w.varint(try s.down.ids.item(items[0]))
@@ -119,31 +158,35 @@ pub fn sets_as_recipes(s: Store, sets: Map<String, List<i32>>, w: mut Writer) ->
     for name in SMITHED {
         let items = sets.find(String(name)) else return count
         if items.is_empty() { return count }
-        try write_ingredient(s, items, mut trim)
+        try write_ingredient(s, items.map(|item| Shown { item: item }), mut trim)
     }
     w.append(trim)
     return count + 1
 }
 
-// An ingredient of 1.21.1: every item that will do, as stacks. Those the client shows alike go as one, as
-// the item it has itself if that is among them.
-fn write_ingredient(s: Store, items: List<i32>, w: mut Writer) ! Error {
-    var kept = List<i32>()
-    var looks = List<i32>()
-    for item in items {
-        let look = s.cutter.seen(item)
-        if let at = looks.position(|l| l == look) {
-            if s.cutter.shown(item) == item { kept[at] = item }
+// An ingredient of 1.21.1: every item that will do, as stacks, each what the player has of it in a slot. The client counts by the item alone
+// (`Ingredient.test` and `StackedContents`, 1.13.2 to 1.21.1 jars), so a name and a look are only for the eye. Those it shows alike go as one,
+// as the item it has itself if that is among them.
+fn write_ingredient(s: Store, all: List<Shown>, w: mut Writer) ! Error {
+    var kept = List<usize>()
+    var seen = List<i32>()
+    for (i, one) in all.enumerate() {
+        let is = s.cutter.seen(one.item)
+        var twin: usize? = none
+        for (at, other) in kept.enumerate() {
+            if seen[at] == is and all[other].look == one.look { twin = some(at) }
+        }
+        if let at = twin {
+            if one.stack.is_empty() and s.cutter.shown(one.item) == one.item { kept[at] = i }
             continue
         }
-        looks.push(look)
-        kept.push(item)
+        seen.push(is)
+        kept.push(i)
     }
     w.count(kept.len())
-    for item in kept {
-        w.varint(1)
-        w.varint(try s.down.ids.item(item))
-        w.raw([0, 0])
+    for i in kept {
+        var stack = Reader.new(if all[i].stack.is_empty() { plain(all[i].item) } else { all[i].stack.copy() })
+        try s.down.slot(mut stack, mut w)
     }
 }
 
@@ -166,8 +209,14 @@ struct Recipe {
     whole: bool = true
 }
 
+// What the packet in hand has told that recipes take, by its number (`types.recipe.again`).
+struct Told {
+    written: List<u8> = []
+    first: i32 = -1
+}
+
 // Reads an ingredient of a recipe. An empty cell of a shaped one takes nothing.
-fn ingredient(s: mut Store, r: mut Reader, into: mut Recipe) ! Error {
+fn ingredient(s: Store, told: mut List<Told>, r: mut Reader, into: mut Recipe) ! Error {
     into.cells += 1
     let start = r.mark()
     let kind = try r.varint()
@@ -175,27 +224,29 @@ fn ingredient(s: mut Store, r: mut Reader, into: mut Recipe) ! Error {
         into.ingredients.varint(0)
         return
     }
-    var key = String()
+    var at = told.len()
     if kind == TAG {
-        key = try r.string(MAX_STRING)
-        if let written = s.book.ready.find(key) {
-            into.ingredients.raw(written)
-            if let items = s.book.tags.find(key) { into.first(items[0]) }
-            return
-        }
+        if let before = told_as(try r.string(MAX_STRING)) { at = before }
     }
-    r.seek(start)
-    var items = List<i32>()
-    try items_of(s, mut r, 0, mut items)
-    if items.is_empty() {
+    if at == told.len() {
+        r.seek(start)
+        var items = List<Shown>()
+        try items_of(s, mut r, 0, mut items)
+        var one = Told {}
+        if not items.is_empty() {
+            var written = Writer.new()
+            try write_ingredient(s, items, mut written)
+            one = Told { written: written.into_bytes(), first: items[0].item }
+        }
+        told.push(one)
+    }
+    if at >= told.len() { fail "ingredient {at} of {told.len()} that were told" }
+    if told[at].written.is_empty() {
         into.whole = false
         return
     }
-    var written = Writer.new()
-    try write_ingredient(s, items, mut written)
-    into.ingredients.append(written)
-    into.first(items[0])
-    if key != "" { s.book.ready.insert(key, written.into_bytes()) }
+    into.ingredients.raw(told[at].written)
+    into.first(told[at].first)
 }
 
 impl Recipe {
@@ -220,45 +271,41 @@ fn result(s: Store, r: mut Reader, into: mut Recipe) ! Error {
         if count <= 0 { into.whole = false }
     } else {
         r.seek(start)
-        var items = List<i32>()
+        var items = List<Shown>()
         try items_of(s, mut r, 0, mut items)
         if items.is_empty() {
             into.whole = false
             return
         }
-        into.makes = items[0]
-        var stack = Writer.new()
-        stack.varint(1)
-        stack.varint(items[0])
-        stack.raw([0, 0])
-        var plain = Reader.new(stack.into_bytes())
-        try s.down.slot(mut plain, mut into.result)
+        into.makes = items[0].item
+        var stack = Reader.new(plain(items[0].item))
+        try s.down.slot(mut stack, mut into.result)
     }
     if into.makes >= 0 and (try s.up.ids.item(try s.down.ids.item(into.makes))) != into.makes { into.makes = -1 }
 }
 
 // Reads a recipe display.
-fn display(s: mut Store, r: mut Reader) -> Recipe ! Error {
+fn display(s: Store, told: mut List<Told>, r: mut Reader) -> Recipe ! Error {
     var made = Recipe { ingredients: Writer.new(), result: Writer.new() }
     let kind = try r.varint()
     match kind {
         SHAPELESS => {
             made.kind = SHAPELESS_767
-            for _ in 0usize..try r.count(MAX_LIST) { try ingredient(mut s, mut r, mut made) }
+            for _ in 0usize..try r.count(MAX_LIST) { try ingredient(s, mut told, mut r, mut made) }
             try result(s, mut r, mut made)
         },
         SHAPED => {
             made.kind = SHAPED_767
             made.width = try r.varint()
             made.height = try r.varint()
-            for _ in 0usize..try r.count(MAX_LIST) { try ingredient(mut s, mut r, mut made) }
+            for _ in 0usize..try r.count(MAX_LIST) { try ingredient(s, mut told, mut r, mut made) }
             if i64(made.width) * i64(made.height) != i64(made.cells) { made.whole = false }
             try result(s, mut r, mut made)
         },
         FURNACE => {
             // Which of the four cooking serializers it is, its category says.
             made.kind = COOKING[0].0
-            try ingredient(mut s, mut r, mut made)
+            try ingredient(s, mut told, mut r, mut made)
             try skip(s, mut r)
             try result(s, mut r, mut made)
         },
@@ -339,13 +386,14 @@ impl Handler<Store> for RecipeBookAdd {
         if replace {
             ctx.store.book.start_over()
         }
+        var told = List<Told>()
         // Those the client shows a note for when they are learned, and the others.
         var noted = List<i32>()
         var quiet = List<i32>()
         var marked = List<i32>()
         for _ in 0usize..try ctx.r.count(MAX_LIST) {
             let id = try ctx.r.varint()
-            let made = try display(mut ctx.store, mut ctx.r)
+            let made = try display(ctx.store, mut told, mut ctx.r)
             // None is 0, a group its number and one.
             let group = try ctx.r.varint()
             let category = try ctx.r.varint()

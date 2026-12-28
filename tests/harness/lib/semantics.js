@@ -108,6 +108,9 @@ export function entityFields (type, protocol) {
   })
 }
 
+/** The numbers of `entity_event` that an entity acts on in a version, but for those every living thing does. */
+export const entityEvents = (type, protocol) => (at(once('events', () => read('entity_events.json'))[type] ?? {}, protocol) || '').split(' ').filter(Boolean).map(Number)
+
 export const entityTypes = protocol => Object.entries(once('entities', () => read('entities.json')).types).filter(([, t]) => at(t, protocol)).map(e => e[0])
 
 /** The hit box of an entity type before 1.14, as `[width, height]`, or null. */
