@@ -1562,7 +1562,7 @@ fn what_lies_under_a_coat_is_told_when_it_comes_and_goes() {
     // One that is too far away has its stand-in again, and one whose chunk is gone has nothing.
     laid.set(at, one)
     _ = laid.look()
-    laid.went((60.5, 64.0, 0.5))
+    laid.went((90.5, 64.0, 0.5))
     assert(told_of(mut laid, at) == one and laid.under(at, one) == none)
     laid.went((0.5, 64.0, 0.5))
     assert(told_of(mut laid, at) == lies)
@@ -1610,7 +1610,7 @@ fn a_street_of_signs_comes_and_goes_a_few_at_a_time() {
             assert(swapped(laid.look()) == (if on { 0 } else { 1 }, if on { 1 } else { 0 }) and laid.swaps(one) != on, "{client}: {on}")
         }
         // The player opens one, and is far away before the others are bare. That one doesn't wait for them.
-        laid.went((-60.5, 64.0, 0.5))
+        laid.went((-90.5, 64.0, 0.5))
         assert(swapped(laid.look()) == (0, 16) and laid.signs_left)
         var next: Position? = none
         for (key, _) in laid.shown { next = some(place_of(key)) }
@@ -1805,22 +1805,27 @@ fn a_coat_farther_off_is_nearer_to_the_player() {
 }
 
 @test
-fn an_armor_stand_is_only_shown_within_32_blocks() {
-    let looks = looks_for(761)
-    var laid = Laid.new()
-    laid.serve(761)
-    laid.dress(looks.coats, looks.how, MOST)
-    let (state, _) = stairs(laid)
-    laid.set(Position { x: 9, y: 64, z: 0 }, state)
-    laid.went((-20.5, 64.0, 0.5))
-    let said = laid.look()
-    assert(told(said) == (1usize, 0usize, 0usize))
-    // And moved no more than one that far off has to be.
-    laid.went((-19.0, 64.0, 0.5))
-    assert(laid.look().is_empty())
-    for (_, there) in laid.shown { assert(there.moved.3 == 8) }
-    laid.went((-24.5, 64.0, 0.5))
-    assert(told(laid.look()) == (0usize, 0usize, 1usize))
+fn an_armor_stand_is_only_shown_within_64_blocks() {
+    for client in [107, 340, 477, 761] {
+        let looks = looks_for(client)
+        var laid = Laid.new()
+        laid.serve(client)
+        laid.dress(looks.coats, looks.how, MOST)
+        let (state, _) = stairs(laid)
+        laid.set(Position { x: 9, y: 64, z: 0 }, state)
+        laid.went((-52.5, 64.0, 0.5))
+        assert(told(laid.look()) == (1usize, 0usize, 0usize), "{client}")
+        // And moved no more than one that far off has to be.
+        laid.went((-51.0, 64.0, 0.5))
+        assert(laid.look().is_empty(), "{client}")
+        for (_, there) in laid.shown { assert(there.moved.3 == 12, "{client}: {there.moved.3}") }
+        laid.went((-56.5, 64.0, 0.5))
+        assert(told(laid.look()) == (0usize, 0usize, 1usize), "{client}")
+    }
+    // On 1.8 a block takes several, and there are half as many of them.
+    var plates = Laid.new()
+    plates.serve(47)
+    assert(plates.far == FAR)
 }
 
 @test
