@@ -23,6 +23,7 @@ Players stand around a pen in which mobs walk about. Prints how long Refract wor
   --mob <type>      which, default copper_golem
   --wears <item>    what each has on its body, such as red_harness
   --mobs <n>        how many of them walk there, default 32
+  --rows            the mob is a boat, such as poplar_boat: each player sits in one there and rows round and round, instead of --mobs
   --shown <a,b>     what newer_mobs is set to, in turn. Default 0,32,32,0
   --seconds <n>     how long each is measured, default 30
   --plugin <path>   default build/plugin/refract.calcite
@@ -53,13 +54,27 @@ async function join (n, protocol, port) {
   return { client, seen, report }
 }
 
+/** Has player `n` sit in a boat of their own and row round and round, once in five seconds. */
+async function row (server, client, boat, n) {
+  const [x, z] = [(n % 4) * 5 - 7.5, Math.floor(n / 4) * 5 - 7.5]
+  await server.order(`summon minecraft:${boat} ${x + 1} -60 ${z} {Tags:["of${n}"]}`)
+  await server.order(`ride Sees${n} mount @e[tag=of${n},limit=1]`)
+  await sleep(300)
+  client.write('steer_boat', { leftPaddle: true, rightPaddle: true })
+  let turn = 0
+  return setInterval(() => {
+    turn += Math.PI / 50
+    client.write('vehicle_move', { x: x + Math.cos(turn), y: -60, z: z + Math.sin(turn), yaw: turn * 180 / Math.PI, pitch: 0, onGround: true })
+  }, 50)
+}
+
 run(async () => {
   const { values } = cli(USAGE, {
     task: { type: 'string' }, slot: { type: 'string' }, clients: { type: 'string', default: '1.19.4,1.20.1,1.21.1,1.21.4,1.21.8' }, players: { type: 'string', default: '10' },
-    mob: { type: 'string', default: 'copper_golem' }, wears: { type: 'string' }, mobs: { type: 'string', default: '32' }, shown: { type: 'string', default: '0,32,32,0' }, seconds: { type: 'string', default: '30' },
+    mob: { type: 'string', default: 'copper_golem' }, wears: { type: 'string' }, mobs: { type: 'string', default: '32' }, rows: { type: 'boolean' }, shown: { type: 'string', default: '0,32,32,0' }, seconds: { type: 'string', default: '30' },
     plugin: { type: 'string' }, calcite: { type: 'string' }, out: { type: 'string' }, 'log-dir': { type: 'string' }
   })
-  const [players, mobs, seconds] = [values.players, values.mobs, values.seconds].map(Number)
+  const [players, mobs, seconds] = [values.players, values.rows ? values.players : values.mobs, values.seconds].map(Number)
   const port = portsFor(taskFrom(values)).backend
   const folder = values['log-dir'] ? path.resolve(values['log-dir']) : path.join(cacheRoot(), 'mobs-load', String(Date.now()))
   fs.mkdirSync(folder, { recursive: true })
@@ -80,15 +95,20 @@ run(async () => {
       await server.order(`fill ${-WIDE} -60 ${-WIDE} ${WIDE} -58 ${WIDE} minecraft:air`)
       await server.order('kill @e[type=!player]')
       const worn = values.wears ? `,equipment:{body:{id:"minecraft:${values.wears}"}}` : ''
-      for (let i = 0; i < mobs; i++) await server.order(`summon minecraft:${values.mob} ${(i * 5) % (2 * WIDE - 1) - WIDE + 1} -60 ${(i * 7) % (2 * WIDE - 1) - WIDE + 1} {PersistenceRequired:1b${worn}}`)
+      for (let i = 0; i < mobs && !values.rows; i++) await server.order(`summon minecraft:${values.mob} ${(i * 5) % (2 * WIDE - 1) - WIDE + 1} -60 ${(i * 7) % (2 * WIDE - 1) - WIDE + 1} {PersistenceRequired:1b${worn}}`)
       for (const version of values.clients.split(',')) {
         const all = []
+        const rowing = []
         try {
           for (let n = 0; n < players; n++) {
             all.push(await join(n, toProtocol(version), backend.port))
             // Nobody is attacked who can't be hurt.
             await server.order(`gamemode creative Sees${n}`)
             await server.order(`tp Sees${n} ${n * 2 - players + 0.5} -60 ${WIDE + 2.5} 180 0`)
+          }
+          if (values.rows) {
+            await server.order('kill @e[type=!player]')
+            for (const [n, { client }] of all.entries()) rowing.push(await row(server, client, values.mob, n))
           }
           // What a join takes isn't what is asked here.
           await sleep(5000)
@@ -109,6 +129,7 @@ run(async () => {
           rows.push(row)
           console.log(`${version}, ${shown} shown at most: ${row.micros} µs of a tick for each player (${row.p99} ms for all in the slowest of a hundred, a whole tick ${row.whole} ms), ${row.spawned} entities and ${row.packets} packets a second each`)
         } finally {
+          for (const one of rowing) clearInterval(one)
           for (const { client } of all) await client.quit().catch(() => {})
           await sleep(1500)
         }
