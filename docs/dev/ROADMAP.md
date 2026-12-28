@@ -198,7 +198,7 @@ packets. What is left:
   a small one that nobody sees (`engine/steps/s773_774/ridden.calx`), and have the window, the hearts, the bar and the dash of a nautilus. No older game can make a mob smaller, and on a whole horse the player would sit a block too high. *Read in code.*
 - **A nautilus doesn't dash** up to 1.20.4, since the game sends a jump only from a horse. Those games tell the server of the jump key in every saddle, so the time between its press and its release could be sent on as the
   jump, without a bar. Nobody has tried it. From 1.20.5 to 1.21.10 it dashes, but its bar doesn't turn dark for the two seconds until the next: only a camel's does, and that one waits longer. *Seen in Mojang's own games.*
-- **A dialog's text is typed in the chat** up to 1.21.5, because the book it is shown as has no line to type in. The window of an anvil has one, for a name of 30 to 50 letters. Nobody has tried it. A dialog while the
+- **A dialog's long text is typed in the chat** up to 1.21.5, because the line of the anvil that shorter ones are written in has room for 30 to 50 letters. A dialog while the
   player joins, before they are in the world, isn't shown: a game that old can show nothing there but a question about a pack. Start: `engine/steps/s770_771/dialogs.calx`.
 - **Some clicks with a bundle are answered with the whole window** from 1.17 to 1.20.4: one that finds no room though the bundle has fewer than 64 items, and one on a stand-in that fills a slot with another number of items.
   The game may think of another number than the server, and then something else fits. On a slow connection the player sees an older picture for a moment. *Read in the code* (`engine/steps/s765_766/bundles.calx`).

@@ -745,8 +745,14 @@ fn reckon(how: i32, a: own Value, b: own Value) -> Value ! String {
         return Value.Int(match how { 0 => x + y, 1 => x - y, 2 => x * y, 3 => x / y, _ => x % y })
     }
     if let (Float(x), Float(y)) = (a.copy(), b.copy()) {
-        return Value.Float(match how { 0 => x + y, 1 => x - y, 2 => x * y, 3 => x / y, _ => x % y })
+        return Value.Float(match how { 0 => x + y, 1 => x - y, 2 => x * y, 3 => x / y, _ => f32.nearest(left_over(f64(x), f64(y))) })
     }
     let (x, y) = (try double(a), try double(b))
-    return Value.Double(match how { 0 => x + y, 1 => x - y, 2 => x * y, 3 => x / y, _ => x % y })
+    return Value.Double(match how { 0 => x + y, 1 => x - y, 2 => x * y, 3 => x / y, _ => left_over(x, y) })
+}
+
+// `%` on decimals is the C library's `fmod`, and one built on a new Linux asks for glibc 2.38, which is newer than Calcite itself needs.
+fn left_over(x: f64, y: f64) -> f64 {
+    let times = x / y
+    return x - (if times < 0.0 { times.ceil() } else { times.floor() }) * y
 }
