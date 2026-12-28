@@ -680,6 +680,9 @@ What is left between the pieces has a color of the picture and isn't empty, for 
 at 4 and at 0 a creaking and a bogged are the same to the dot, 4, 30 and 60 blocks away, while the snow around them changes. Beside the packs before, 200 of the 161,700 dots around them differ near by, all where one dot of the picture meets the next, and 4 of 2,232 at 30 blocks. The single dots that stood beside the edges of
 a mob's parts are gone, 4 around those two and none now, because what lies beside a piece in the picture is the piece's own edge. A pack of the player's own or of the server's changes nothing about it (runs 52292497397 and 52292501748). The seven windows are the same to the dot, but for the shine that moves over an enchanted sword (run 52297008438 beside 52296262358).
 
+**A side that is lost is a hole in the mob**, and a model just leaves out what has no place on its square. So `build.js` counts the sides of each model before and after, and stops when one is missing (`lost` in `packing.js`). That happened to the happy ghast, whose picture and harnesses have
+twice as many dots each way as its model counts (`finer` in `picture.calx`): three of its six sides were gone, *seen* on 1.9.4, 1.12.2 and 1.13.2 (run 52367870740), and nothing in `ci` said so.
+
 **The limit.** `packing.test.js` fails in `ci` when a game up to 1.13.2 has more than 2.8 million dots on its large picture, or more than 110,000 empty ones in the first copy. `build.js` counts both and writes them to `made.json`. A new mob needs nothing by hand, as its picture is laid out like
 the others. If the test fails, look first for a picture that isn't laid out: an item of its own, with much around it that nobody sees. Fill that as the windows are (`solid_behind`), or cut it. Raise the limit only with times from Intel and AMD beside it.
 

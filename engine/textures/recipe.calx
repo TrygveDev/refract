@@ -979,7 +979,9 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>, layout
             if n != 0 {
                 var shown = List<usize>()
                 for _ in 0usize..(try r.count(MOST)) { shown.push(try number(mut r)) }
-                made_of.laid = some(try layout(layouts, n - 1, some(shown)))
+                var laid = try layout(layouts, n - 1, some(shown))
+                if let seen = dots { laid.finer = f64.nearest(seen.picture.width.max(seen.picture.height)) / f64(made_of.width.max(made_of.height)) }
+                made_of.laid = some(laid)
             }
         }
         if worn_as & FROM_BEHIND != 0 {

@@ -25,7 +25,7 @@ import { Lanes } from './lanes.js'
 import { above, below } from './mappings.js'
 import { FLAT } from './old.js'
 import { LOOKS, MOB_NUMBERS, PLACES, SHEETS, TYPES, dressMobs } from './mobs.js'
-import { atlas, isSquare, layOut } from './packing.js'
+import { atlas, isSquare, layOut, lost } from './packing.js'
 import { MINECRAFT_DATA, OUT, ROOT } from './places.js'
 import { Bytes, filesOf, finish, keyOf as sameChange, plan, recipe } from './recipe.js'
 import { report } from './report.js'
@@ -291,11 +291,15 @@ async function main () {
   const parts = there.map(p => ({ ...p, files: new Map([...p.files].filter(([, f]) => isSquare(f))) }))
   const alone = plan(newest, locate(newest, parts.flatMap(p => [...p.files.values()]).flatMap(filesOf)), parts)
   const texts = alone.made.length ? changes(alone) : []
-  const layouts = layOut(there, newest, f => texts[alone.made.findIndex(m => sameChange(m) === sameChange(f))])
+  const { layouts, sides } = layOut(there, newest, f => texts[alone.made.findIndex(m => sameChange(m) === sameChange(f))])
   const needed = [...there.flatMap(p => [...p.files.values()]), ...SHEETS.map(s => s.file)]
   const first = plan(newest, locate(newest, needed.flatMap(filesOf)), there, SHEETS, layouts)
   // With the changed files the packs can be put together, and the engine makes them all as a check.
-  const second = finish(first, changes(first))
+  const changed = changes(first)
+  const numbers = new Map(first.made.map((m, i) => [sameChange(m), i]))
+  const hole = lost(sides, key => changed[numbers.get(key)])
+  if (hole) throw new Error(hole)
+  const second = finish(first, changed)
   const done = write(second, there, ...written)
   const said = new Map([...run('packs', jar, OUT).matchAll(/^(\d+) ([0-9a-f]{40}) ([0-9a-f]{40}) (\d+)$/gm)].map(m => [Number(m[1]), m.slice(2, 4)]))
   const versions = there.map((p, i) => {

@@ -12,7 +12,7 @@ module textures.bones
 import std.image.png.{Decoded}
 import std.java.math.{acos, asin, atan2, cos, sin}
 import textures.cutout.{SIDES, list}
-import textures.picture.{Layout, Seen}
+import textures.picture.{Layout, Piece, Seen}
 import textures.shapes.{Cube, Part, Pose, Shape}
 import textures.walks.{Animation, Frame, POINTS, Pace, Track, Walk, Wave, What, less_rounds, swung}
 import wire.{Reader, WireError, Writer}
@@ -709,7 +709,7 @@ fn faces_of(b: Cube, corners: List<Vec>, low: Vec, high: Vec, turn: Turn, size: 
         var (place, whole) = (pictures[side], size)
         if let laid = layout {
             // How many dots of the picture one of the box's is.
-            let (across, down) = (f64(b.stretch.0), f64(b.stretch.1))
+            let (across, down) = (f64(b.stretch.0) / laid.finer, f64(b.stretch.1) / laid.finer)
             let there = laid.place((place.0 / across, place.1 / down, place.2 / across, place.3 / down)) else continue
             place = there
             whole = (f64.nearest(laid.side), f64.nearest(laid.side))
@@ -855,6 +855,16 @@ fn a_box_with_holes_is_seen_from_inside_too() ! String {
     // One without holes is as it was.
     let full = Seen { picture: Decoded { width: 1, height: 1, channels: 1, pixels: [0] } }
     assert(String.from_utf8((try bones(a_mob(), ["right_leg"], [], "it", some(full)))[1].1.copy())! == plain)
+}
+
+@test
+fn a_picture_twice_as_fine_as_its_mob_counts_has_all_sides() ! String {
+    // The leg has 8 by 11 dots of the mob's, and that are 16 by 22 of this picture.
+    var mob = a_mob()
+    let piece = Piece { x: 0, y: 0, width: 16, height: 22, left: 4, top: 2 }
+    mob.laid = some(Layout { side: 32, pieces: [piece], finer: 2.0 })
+    let fine = String.from_utf8((try bones(mob, ["right_leg"], [], "it", none))[1].1.copy())!
+    assert(fine.split("\"uv\"").len() == 7 and fine.contains("\"south\":\{\"uv\":[8.005,3.005,9.995,11.995]"), fine)
 }
 
 @test
