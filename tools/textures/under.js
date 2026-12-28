@@ -26,14 +26,17 @@ function looseVine (states, newest) {
   return loose ? [{ carrier: { ...loose, as: newest(loose.id), by: 'vine', ids: [loose.id], twins: new Map() }, bits: 'block/weeping_vines_plant' }] : []
 }
 
+const ICE = 'block/icicle_side'
+
 // A rod that hangs down and was just struck, for what is as thin as an icicle. It is as one that wasn't but for the white it is drawn in for eight ticks (`LightningRodBlock.onLightningStrike`, 1.21.8 jar), and is
-// shown as that. From 1.21.9 on there are rods with wax to lend, and icicles go on those.
-function struckRod (states, newest) {
-  if (states.some(s => s?.block === 'waxed_lightning_rod')) return []
+// shown as that. From 1.21.9 on there are rods with wax to lend, and icicles go on those. An armor stand has enough to hide as it is.
+const DISPLAYS = 762
+function struckRod (states, newest, protocol) {
+  if (protocol < DISPLAYS || states.some(s => s?.block === 'waxed_lightning_rod')) return []
   const rod = (powered, wet) => states.find(s => s?.block === 'lightning_rod' && s.props.facing === 'down' && s.props.powered === powered && s.wet === wet)
   return [false, true].flatMap(wet => {
     const [struck, idle] = [rod('true', wet), rod('false', wet)]
-    return struck ? [{ carrier: { ...struck, to: idle.id, as: newest(struck.id), by: 'struck rod' }, bits: 'block/icicle_side' }] : []
+    return struck ? [{ carrier: { ...struck, to: idle.id, as: newest(struck.id), by: 'struck rod' }, bits: ICE }] : []
   })
 }
 
@@ -41,12 +44,12 @@ function struckRod (states, newest) {
  * Takes one carrier of each kind in EMPTY out of `spare`: { spare, empty: [{ carrier, bits }] }. `states` are all of the client's, and `newest` gives the newest game's state that comes down to one. Up to 1.12.2 there are so few that otherwise none would be left. As
  * a carrier an empty sapling shows one block, and under coats it does so for a hundred. Of what can stand in water it takes a dry one and a wet one.
  */
-export function setAside (spare, states = [], newest = () => undefined) {
+export function setAside (spare, states = [], newest = () => undefined, protocol = 0) {
   const empty = EMPTY.flatMap(({ of, type, ...how }) => [false, true].flatMap(wet => {
     const carrier = spare.find(c => c.facts.class === of && !!c.wet === wet && !c.is.solid && !c.only && (!type || c.props.type === type))
     return carrier ? [{ carrier, ...how }] : []
   }))
-  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...looseVine(states, newest), ...struckRod(states, newest)] }
+  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...looseVine(states, newest), ...struckRod(states, newest, protocol)] }
 }
 
 // A player steps onto what is this high without a jump. So where the block is no higher than that and stands on the ground, one that is wider stops nobody either. The server puts back who walks into
@@ -138,22 +141,36 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
     lentTo.set(pairOf(carrier), shelf)
     return { as: reach.get(carrier.id), carrier, shut, bits: `block/${shelf.replace('_shelf', '_planks')}` }
   }
+  const lineOf = c => c.line ?? c.id
+  // Another of the client's own that is as `s` is and `fits`, for what has to be drawn or to break in a way of its own.
+  const given = []
+  const another = (s, fits) => chosen.free.find(c => fits(c) && !c.only && c.wet === s.wet && c.is.key === s.is.key && ![s, ...given].some(g => lineOf(g) === lineOf(c)))
   // The game draws the cracks of a block that is dug on the sides of its model, and what is drawn as nothing has none. So a golem statue lies over one that has the statue's own boxes, which nobody sees. That takes a
   // state for each way it stands. Two that differ in no more than the nose share one, and the nose stays whole. What has too few states of a kind left goes on without cracks.
-  const given = []
+  const statues = []
   const cracking = (look, s, one) => {
     const boxes = look.parts.flatMap(p => resolve(newest, p.model).elements).map(({ from, to, rotation }) => JSON.stringify({ from, to, rotation }))
-    const same = given.find(g => g.kind === s.block && boxes.filter(b => !g.under.cracks.includes(b)).length < 2)
+    const same = statues.find(g => g.kind === s.block && boxes.filter(b => !g.under.cracks.includes(b)).length < 2)
     if (same) {
       same.under.cracks = same.under.cracks.filter(b => boxes.includes(b))
       return same.under
     }
-    const lineOf = c => c.line ?? c.id
-    const carrier = chosen.free.find(c => c.block === s.block && !c.only && c.wet === s.wet && c.is.key === s.is.key && lineOf(c) !== lineOf(s) && !given.some(g => lineOf(g.under.carrier) === lineOf(c)))
+    const carrier = another(s, c => c.block === s.block)
     if (!carrier) return one
+    given.push(carrier)
     const under = { as: reach.get(carrier.id), carrier, bits: 'block/copper_block', cracks: boxes }
-    given.push({ kind: s.block, under })
+    statues.push({ kind: s.block, under })
     return under
+  }
+  // What flies off a block that breaks is of the picture of what lies there. Most of what is lent has that of planks, and an icicle is ice.
+  const icy = new Map()
+  const iced = (s, one) => one.bits === ICE ? s : icy.get(s) ?? another(s, c => c.facts.class === s.facts.class && c.facts.sound === s.facts.sound)
+  const freezing = (s, one) => {
+    const carrier = iced(s, one)
+    if (carrier === s) return one
+    if (!icy.has(s)) given.push(carrier)
+    icy.set(s, carrier)
+    return { as: reach.get(carrier.id), carrier, bits: ICE }
   }
   return (block, look, coat, open = false) => {
     const real = look.is
@@ -170,13 +187,16 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
       if (open && (!one.carrier || s.wet !== look.wet)) continue
       const bump = apart(real.collision, is.collision)
       const lifts = [real, is].every(({ collision }) => collision.some(box => box[1] === 0) && collision.every(box => box[4] <= STEP))
-      if (!open && ((worse(bump[0], free) && (one.carrier ? posts(real.collision, is.collision) === undefined : !shorter(real.collision, is.collision))) || (!lifts && worse(bump[1], Math.max(more, 0.05))))) continue
+      const post = one.carrier ? posts(real.collision, is.collision) : undefined
+      if (!open && ((worse(bump[0], free) && post === undefined && (one.carrier || !shorter(real.collision, is.collision))) || (!lifts && worse(post ?? bump[1], Math.max(more, 0.05))))) continue
       const past = missed(atRest(real), atRest(is))
       if (!open && past > Math.max(0.5, aside)) continue
       if (s.wet !== look.wet && nows.some(n => s.wet !== n.wet)) continue
       if (!MAY_DIM.test(block.name) && worse(Math.abs(is.light - real.light), dimmer)) continue
       if (climbs(facts) !== climbs(block.facts) && nows.some(n => climbs(facts) !== climbs(n.facts))) continue
       if (!open && clicks(block.facts) && nows.every(n => clicks(n.facts)) && !clicks(facts)) continue
+      if (one.carrier && clicks(facts) && !clicks(block.facts) && !nows.some(n => clicks(n.facts))) continue
+      if (one.carrier && block.name === 'icicle' && !iced(s, one)) continue
       // Drawn as nothing, it still keeps the game from drawing what is next to it.
       if (one.carrier && opened(is, look.shape.covers, true).some(side => side !== 'down' || ground(coat.form) > (one.floor ? STRIP : 0))) continue
       if (is.hard === 0 && real.hard > QUICK && nows.every(n => n.is.hard > 0)) continue
@@ -188,6 +208,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
       if (!one.carrier && !(formOf(s)?.spots.length && covers(coat.form, formOf(s), SHOWS))) continue
       best = { cost, s, one }
     }
+    if (best?.one.carrier && block.name === 'icicle') return freezing(best.s, best.one)
     if (protocol >= DECALS && best?.one.carrier && look.parts?.some(p => /\/statue_/.test(p.model))) return cracking(look, best.s, best.one)
     return best?.one ?? null
   }
