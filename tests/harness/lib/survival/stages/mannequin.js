@@ -41,6 +41,20 @@ export default {
       return first && told(/^(scoreboard_team|teams)$/).filter(p => p.data.team === first.data.team).at(-1).data
     }
     const says = (team, name) => Boolean(team) && !gone(team) && words(team.prefix).includes(name)
+    /** What the armor stands over entity `id` say, from the lowest one up: each rides an area that rides the entity. */
+    const over = id => {
+      const riders = of => told(/^set_passengers$/).filter(p => p.data.entityId === of).at(-1)?.data.passengers ?? []
+      return riders(id).flatMap(riders).map(stand => {
+        const data = Object.fromEntries(told(/^entity_metadata$/).filter(p => p.data.entityId === stand).flatMap(p => p.data.metadata).map(m => [m.key, m.value]))
+        return data[3] ? words(data[2]) : ''
+      })
+    }
+    /** Whether the client reads `name` over the mannequin with this entry: over the line below it from 1.19.4 on, and as the figure's own before. */
+    const reads = (id, entry, name) => {
+      if (protocol < 762) return says(teamOf(entry.name), name)
+      const [line, above, ...more] = over(id)
+      return Boolean(line?.includes('NPC') && above?.includes(name)) && !more.length
+    }
     const summon = async (nbt) => {
       const start = Date.now()
       await server.order(`summon minecraft:mannequin ${at.x} ${at.y} ${at.z} {DeathLootTable:"minecraft:empty"${nbt}}`)
@@ -67,10 +81,10 @@ export default {
         if (!EMPTY.test(entry.name) || entry.name.length > 16) ctx.problem(`its entry has the name ${JSON.stringify(entry.name)}, which a player could see`)
         if (entry.properties[0]?.value !== TEXTURES) ctx.problem(`its entry has another skin: ${JSON.stringify(entry.properties)}`)
         if (protocol >= 761 && entry.listed) ctx.problem('it is in the list the player sees')
-        const team = () => teamOf(entry.name)
-        if (!await ctx.until(() => says(team(), 'Shopkeeper'), 1000)) ctx.problem(`its team does not have its name: ${JSON.stringify(team())}`)
+        const now = () => JSON.stringify([teamOf(entry.name), over(one.id)])
+        if (!await ctx.until(() => reads(one.id, entry, 'Shopkeeper'), 1500)) ctx.problem(`its name does not show: ${now()}`)
         await server.order(`data merge entity ${all} {CustomName:"Night watch"}`)
-        if (!await ctx.until(() => says(team(), 'Night watch'), 1500)) ctx.problem(`it has a new name, and its team does not: ${JSON.stringify(team())}`)
+        if (!await ctx.until(() => reads(one.id, entry, 'Night watch'), 1500)) ctx.problem(`it has a new name, which does not show: ${now()}`)
         // A client before 1.14 has a bit in the entity's flags for it.
         const data = () => client.bot?.entities[one.id]?.metadata ?? []
         const crouches = () => !client.bot || (protocol < 477 ? (data()[0] & 2) === 2 : data()[6] === 5)
@@ -93,6 +107,7 @@ export default {
         if (!entries(one.uuid).at(-1).gone) ctx.problem('it is gone, and its entry in the list of players is not')
         // Without a name: a player's would show, so its team hides it.
         const other = await summon('')
+        if (over(other.id).some(Boolean)) ctx.problem(`it has no name, and something is written over it: ${over(other.id)}`)
         const { name } = entries(other.uuid)[0]
         const hides = () => { const t = teamOf(name); return ['never', 1].includes(t?.nameTagVisibility) }
         if (!await ctx.until(hides, 1000)) ctx.problem(`it has no name, and its team does not hide one: ${JSON.stringify(teamOf(name))}`)
