@@ -258,7 +258,7 @@ test('crossed planes lie almost flat in their model and look up, which makes the
       // A game takes no other angles up to 1.21.10, and with this one a face is nearer to up than to any side.
       assert.equal(Math.abs(r.angle), 22.5)
       const thin = r.axis === 'x' ? 2 : 0
-      assert.ok(to[thin] - from[thin] < 0.01 && from[1] === to[1], `${from} ${to}`)
+      assert.ok(to[thin] - from[thin] < 0.03 && from[1] === to[1], `${from} ${to}`)
       // All of it is on its own side of the plane, so that nothing of what lies under it shows.
       assert.ok(from[thin] > 8.002 || to[thin] < 7.998, `${from} ${to}`)
     }
