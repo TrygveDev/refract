@@ -5,10 +5,10 @@
 // name is that of an item definition, which the pack can take from the newest client as it is. From 1.9
 // to 1.13.2 there is only how worn an item is (worn.js).
 import { places, use } from '../../tests/harness/lib/item-kinds.js'
-import { blocks } from './data.js'
-import { HELD, SINCE, SPEARS, bare, edit, resolve, text, tint } from './files.js'
+import { GUARD, LYING, OWN, blocks } from './data.js'
+import { HELD, SINCE, SPEARS, asOlder, bare, edit, resolve, text, tint } from './files.js'
 import { placed, shape, SPEAR } from './shapes.js'
-import { wornModel } from './worn.js'
+import { held, wornModel } from './worn.js'
 
 /** The first protocol whose stacks name their model, and the first with item definitions. */
 export const NAMED = 768
@@ -63,16 +63,22 @@ const isSpear = ({ newest }, { type, fallback }) => bare(type) === 'select' && b
 // The model of a spear for a game that has one model for an item wherever it is, or null for any other item.
 function spear (files, name, model) {
   if (!isSpear(files, model)) return null
-  const [slot, hand] = [mainModel(model).model, model.fallback.model].map(m => {
+  for (const [m, wanted] of [[mainModel(model).model, name], [model.fallback.model, `${name}_in_hand`]]) {
     const { layer0, ...others } = resolve(files.newest, m).textures
-    if (Object.keys(others).length) throw new Error(`${name} is drawn another way now`)
+    if (bare(m) !== `item/${wanted}` || Object.keys(others).length) throw new Error(`${name} is drawn another way now`)
     files.texture(layer0)
-    return layer0
-  })
+  }
   files.put(`assets/${HELD.model.replace(':', '/models/')}.json`, text({ ...SPEAR, display: placed(files, SPEAR.display) }))
-  // In a slot it has the light of a flat item, as the side that shows there is turned to the front.
-  files.put(`assets/refract/models/item/${name}.json`, text({ parent: files.spear('both'), ...files.protocol >= SINCE.lit && { gui_light: 'front' }, textures: { slot, hand, particle: slot } }))
-  return `refract:item/${name}`
+  return files.spearModel(name, 'held')
+}
+
+// The further looks of the spear `name` whose model for all places is `model`, as [what to add to its ID, model or models]. From 1.21.2 on the light is right in all of them.
+function further (files, name, model) {
+  const out = [[GUARD, [model, files.spearModel(name, 'charged')]], [OWN, files.spearModel(name, 'own')]]
+  if (files.protocol >= NAMED) return out
+  const lying = bare(mainModel(files.newest.json(`items/${name}.json`).model).model)
+  files.model(lying)
+  return [[LYING, lying], ...out]
 }
 
 /**
@@ -133,14 +139,15 @@ function shown (select) {
 
 /**
  * Gives the items `missing` ([{ name, id, base }]) their look, puts what that takes in `files`, and
- * returns what the engine must know: [{ id, name, as, worn }], the items with a look, the item of 26.4 one
- * goes as where that isn't its usual stand-in, and what `worn` says. `named` gives the client's name for an
+ * returns what the engine must know: [{ id, name, as, worn, key }], the items with a look, the item of 26.4 one
+ * goes as where that isn't its usual stand-in, what `worn` says, and what the pack calls the look if not by the item's name. `named` gives the client's name for an
  * item of 26.4. `more` has further numbers for some of the client's items: name to [[number, model]].
  */
 export function dressItems (files, missing, named, more = new Map()) {
   const { newest, client, protocol } = files
   const out = []
   const numbers = new Map()
+  const number = (as, id, look) => numbers.set(as, [...numbers.get(as) ?? [], [NUMBERS + id, look]])
   for (const { name, id, base } of missing) {
     const definition = newest.json(`items/${name}.json`)
     if (protocol >= DEFINED) {
@@ -149,26 +156,36 @@ export function dressItems (files, missing, named, more = new Map()) {
       continue
     }
     const leather = leatherFor(name, protocol)
-    let model = leather ? overDye(files, name) : spear(files, name, definition.model) ?? shape(files, name, definition.model)
+    const long = spear(files, name, definition.model)
+    let model = leather ? overDye(files, name) : long ?? shape(files, name, definition.model)
     if (!model) model = kept(files, name, base, mainModel(definition.model).model, definition)
     files.model(model)
     const flat = !model.startsWith('refract:') && !resolve(newest, model).elements
     const other = leather ?? uncolored(base, definition, flat)
     const shownAs = other ? named(other) : base
     out.push({ id, name, ...(other && { as: other }), worn: worn(files, name) })
+    const spares = long ? further(files, name, model) : []
     if (protocol >= NAMED) {
       const own = `models/item/${name}.json`
-      if (bare(model) !== `item/${name}`) files.put(`assets/minecraft/${own}`, text({ parent: model }))
+      const [[, [, up]] = [0, []], [, pointed] = []] = spares
+      if (up) {
+        const key = `${name}_own`
+        out.push({ id: id + GUARD, name, as: 'shield' }, { id: id + OWN, name, key })
+        files.put(`assets/minecraft/models/item/${key}.json`, text({ parent: pointed }))
+      }
+      if (bare(model) !== `item/${name}`) files.put(`assets/minecraft/${own}`, text({ parent: model, ...up && { overrides: [{ predicate: { blocking: 1 }, model: up }] } }))
       continue
     }
     const shows = [[shownAs, model]]
+    for (const [add, look] of spares) {
+      const as = add === GUARD ? 'shield' : other
+      out.push({ id: id + add, name, ...(as && { as }) })
+      number(as ? named(as) : base, id + add, look)
+    }
     // Copper armor is shown by a trim (`trims` in files.js). A piece that has one of its own goes as leather, as before there were trims.
     const trimmed = protocol >= TRIMS && leatherFor(name, TRIMS - 1)
     if (trimmed) shows.push([named(trimmed), overDye(files, name)])
-    for (const [as, look] of shows) {
-      if (!numbers.has(as)) numbers.set(as, [])
-      numbers.get(as).push([NUMBERS + id, look])
-    }
+    for (const [as, look] of shows) number(as, id, look)
   }
   for (const [base, list] of more) numbers.set(base, [...numbers.get(base) ?? [], ...list])
   for (const [base, list] of numbers) {
@@ -181,7 +198,7 @@ export function dressItems (files, missing, named, more = new Map()) {
 function define (files, name, { model }) {
   const own = known(files, model) ? null : shape(files, name, model)
   if (own) files.put(`assets/minecraft/items/${name}.json`, text({ model: { type: 'minecraft:model', model: own } }))
-  else if (files.protocol < SPEARS && isSpear(files, model)) files.spearDefinition(name, resolve(files.newest, model.fallback.model).textures.layer0)
+  else if (files.protocol < SPEARS && isSpear(files, model)) files.spearDefinition(name)
   else files.definition(name)
 }
 
@@ -249,8 +266,14 @@ export function dressWorn (files, missing, named, uses, items) {
     const { name, id, base } = item
     const { maxDurability = 0 } = items.get(name)
     const as = leatherFor(name, files.protocol) ?? share(SHARES, resting, item) ?? share(STACKS, stacks, item) ?? (maxDurability && uses(base) ? base : CARRIER)
-    if (!groups.has(as)) groups.set(as, [])
-    groups.get(as).push({ id, name, as, uses: maxDurability, carried: as !== base, rests: resting.includes(item) })
+    const own = { id, name, as, uses: maxDurability, carried: as !== base, rests: resting.includes(item) }
+    const long = spear(files, name, newest.json(`items/${name}.json`).model)
+    // How worn it is only the player's own shows, in a slot.
+    const more = long ? further(files, name, long).map(([add, look]) => ({ ...own, id: id + add, uses: 0, look, ...add === GUARD && { as: 'shield', carried: true } })) : []
+    for (const one of [own, ...more]) {
+      if (!groups.has(one.as)) groups.set(one.as, [])
+      groups.get(one.as).push(one)
+    }
   }
   const looks = []
   const bases = []
@@ -258,7 +281,8 @@ export function dressWorn (files, missing, named, uses, items) {
     // Those that wear out come first.
     group.sort((a, b) => (b.uses > 0) - (a.uses > 0) || a.id - b.id)
     const worn = group.filter(i => i.uses).length
-    const models = group.map(({ name }) => {
+    const models = group.map(({ name, look }) => {
+      if (look) return look
       const definition = newest.json(`items/${name}.json`)
       const model = leatherFor(name, files.protocol) ? overDye(files, name) : dyed(files, name, definition.model) ?? spear(files, name, definition.model) ?? shape(files, name, definition.model) ?? painted(files, name, mainModel(definition.model))
       // Up to 1.12.2 `stone_stairs` is cobblestone, and `pumpkin` has a face.
@@ -303,7 +327,7 @@ function known ({ protocol }, model) {
  */
 function withNumbers ({ newest, client }, base, list) {
   const file = `models/item/${base}.json`
-  const ours = [...list, [list.at(-1)[0] + 1, `item/${base}`]].map(([n, model]) => ({ predicate: { custom_model_data: n }, model }))
+  const ours = [...list, [list.at(-1)[0] + 1, `item/${base}`]].flatMap(([n, look]) => held(look).map(([model, more]) => ({ predicate: { custom_model_data: n, ...more }, model })))
   const own = client.json(file)
   const overrides = [...theirs(base, own.overrides ?? []), ...ours]
   // The newest client mostly still has the file, but for the overrides.
@@ -319,7 +343,7 @@ function withNumbers ({ newest, client }, base, list) {
     const head = { parent, textures, overrides }
     return edit(kept, [[s.indexOf('{'), 1, `${JSON.stringify(head).slice(0, -1)},`]])
   }
-  if (Object.keys(more).length) throw new Error(`${client.version}: the model of ${base} has ${Object.keys(more)} the newest has no file for`)
+  if (Object.keys(more).length) return asOlder(newest, file, own, overrides)
   return text({ parent, textures, overrides })
 }
 
@@ -333,6 +357,8 @@ function theirs (base, wanted) {
     const at = i => i === 0 ? 0 : (2 * i - 1) / 64
     const frame = i => `item/compass${(16 + i) % 32 === 16 ? '' : `_${String((16 + i) % 32).padStart(2, '0')}`}`
     made = Array.from({ length: 33 }, (_, i) => ({ predicate: { angle: at(i) }, model: frame(i) }))
+  } else if (base === 'shield') {
+    made = [{ predicate: { blocking: 1 }, model: 'item/shield_blocking' }]
   } else if (base === 'bundle') {
     made = [{ predicate: { filled: 1e-7 }, model: 'item/bundle_filled' }]
   } else {
