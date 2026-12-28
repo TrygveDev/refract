@@ -49,7 +49,7 @@
   {"up_to": "1.19.3", "from": "1.9", "what": "with the pack, some newer blocks look like a similar older one from 32 blocks away, and from nearer where there are very many of them", "how": "measured"},
   {"up_to": "1.19.3", "what": "the line below a mannequin's name doesn't show", "how": "its own game"},
   {"up_to": "1.19.3", "from": "1.14", "readme": "Without the resource pack, the smithing table opens as a hopper."},
-  {"up_to": "1.19.3", "from": "1.9", "what": "with the pack, a newer mob that looks like the real one has no shadow on the ground, and who sits on a happy ghast sees an older mob", "how": "its own game"},
+  {"up_to": "1.19.3", "from": "1.9", "what": "with the pack, a newer mob that looks like the real one has no shadow on the ground, and who sits or stands on a happy ghast sees an older mob", "how": "its own game"},
   {"up_to": "1.19.3", "what": "without the pack a shelf looks like an open trapdoor of its wood", "how": "measured"},
   {"up_to": "1.19.3", "what": "what is on a shelf hovers before it and turns, as something dropped does", "how": "measured"},
   {"up_to": "1.19.3", "what": "without the pack the smithing table opens as a hopper", "how": "measured"},

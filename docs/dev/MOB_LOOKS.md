@@ -222,7 +222,7 @@ The **name** of a mob would hang on the stand-in at its height, and an invisible
 - while the mob rides something or is ridden into place by it, because a carrier can't sit there too,
 - by who steers it, the first of its riders: their game moves the mob before the server knows, and its parts would come behind. A nautilus and a happy ghast are seen by them too, because the server moves these for a client that has
   another mob in their place (`mounts.STEERED`),
-- by everybody who sits on a happy ghast up to 1.19.3: they look down past the stand in its middle, and a game draws none that is out of sight,
+- by everybody who sits or stands on a happy ghast up to 1.19.3 (`carries`): they look down past the stand in its middle, and a game draws none that is out of sight,
 - when there are more mobs near the player than `newer_mobs` in the settings (32 if not changed). The nearest get their looks, looked for twice in a second. Together they have eight displays for each at most, so of 32 bogged, which have
   twelve, 21 are shown (`Likeness.takes`). A display of a mob that moves by the clock counts as two, because it is told anew all the time: of happy ghasts it is 12,
 - for a player who hasn't taken the pack, and until the pack is loaded,
