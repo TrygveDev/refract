@@ -623,7 +623,7 @@ the stack, and 1.20 to 1.20.4 in its NBT. It comes off again when a creative pla
 A piece with a trim of its own has no room for another, so its trim is `refract:worn_coast` in place of `minecraft:coast`: for each of the 18 patterns the plugin lays the picture of the pattern over that of copper
 armor (`sheet` in `files.js`), and the game colors it. It changes only the eight grays a pattern is drawn in, and copper armor has none of them. Iron armor with a trim of iron takes the colors `iron_darker`, so those are
 the plain ones there, and a trim of copper has the darker ones the newest game gives it on copper armor. A trim of resin looks like one of copper, as it does on all armor up to 1.21.3. The first step knows the
-server's patterns and says in `equippable` which picture it is, and the one to 1.21.1 writes the pattern out.
+server's patterns and says in `equippable` which picture it is, and the one to 1.21.1 writes the pattern out. Seen beside 26.4.1 in Mojang's own 1.20.1, 1.20.4, 1.20.6 and 1.21.1 (scene `trimmed-copper.json`, run 52192245023, every picture looked at).
 
 A trim with a pattern of a data pack's isn't in the pack. A piece with one goes as leather armor dyed like copper with that trim, as all copper armor does up to 1.19.4, and the pack has its picture on the leather too. Three things stay iron:
 
