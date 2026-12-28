@@ -1070,9 +1070,10 @@ printed as `STALE`, also when the stage still fails for another reason. Never wi
 the stages start once the pack is loaded: the blocks and items with a look of their own are then
 other ones to the game, so digging, placing and moving them is worth a second run. `block-looks` goes through the blocks.
 
-The nightly plays the stages that go another way with the packs, on seven versions from 1.8.9 to 1.20.1. No other round does it by itself, so
-`block-displays` was red on `main` from 24 to 28 December 2026 and nobody saw it: the displays had been moved, and the stage still looked in the old place.
-It now asks what makes the packs (`feet` in `tools/textures/coats.js`).
+The nightly plays the ten stages that go another way with the packs, on seven versions from 1.8.9 to 1.20.1. That is one machine for
+six and a half minutes (run 52200525765). No other round does it by itself, so `block-displays` was red on `main` from 24 to 28 December 2026
+and nobody saw it: the displays had been moved, and the stage still looked in the old place. It now asks what makes the packs (`feet` in
+`tools/textures/coats.js`), and it is red for one display that is missing (run 52200406945, with a plugin that left some out on purpose).
 
 ### Playing with latency
 
