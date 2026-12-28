@@ -65,8 +65,8 @@ fn down(t: mut Translator, client: i32, packet: str, body: String) -> List<(Stri
     return got
 }
 
-// Whether a packet is about a stand that shows a mob's name or a fish, and not about the mob (`steps.s047_107`, `fish`): its ID is a varint of five bytes.
-fn is_stand(body: List<u8>) -> bool { return to_hex(body).contains("8080800a") or to_hex(body).contains("80808009") }
+// Whether a packet is about a stand that shows a mob's name or a fish (`steps.s047_107`, `fish`), whose ID is a varint of five bytes, or takes the name from the mob that is under one.
+fn is_stand(body: List<u8>) -> bool { return to_hex(body).contains("8080800a") or to_hex(body).contains("80808009") or to_hex(body).ends_with("82007f") }
 
 @test
 fn a_fish_is_its_item_up_to_1_12_2() {
@@ -141,10 +141,10 @@ fn what_1_8_takes_for_something_else_always_shows_its_name() {
         assert(sent[sent.len() - 1usize].1.contains(name), "{client} {mob}")
         assert(shows(mut t, client, spawn_as(ENTITY + 1, kind_of(mob))) == always, "{client} {mob}")
     }
-    // 1.8 has the flags at 0, a byte: what the server says of them. That it sneaks is for the stand with the name only.
+    // 1.8 has the flags at 0, a byte: what the server says of them, and that it sneaks.
     var t = translator(47)
     _ = down(mut t, 47, "spawn_entity", spawn(kind_of("hoglin")))
-    assert(last(mut t, "0500000101012cff") == "0500017f")
+    assert(last(mut t, "0500000101012cff") == "0500037f")
     // One that isn't mistaken for another keeps its own.
     _ = down(mut t, 47, "spawn_entity", spawn(kind_of("husk")))
     assert(last(mut t, "05000001ff") == "0500017f")
