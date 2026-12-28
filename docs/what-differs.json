@@ -9,7 +9,7 @@
   {"up_to": "1.21.10", "from": "1.9", "what": "with the pack, a spear in somebody's hand points where their body faces, not where they look", "how": "measured"},
   {"up_to": "1.21.10", "from": "1.21.2", "what": "without the pack, the player doesn't see their own spear being charged", "how": "read in code"},
   {"up_to": "1.21.10", "from": "1.9", "what": "with the pack, the player's own arm hangs lower than it should while they charge with a spear, seen from outside", "how": "measured"},
-  {"up_to": "1.21.10", "from": "1.20.5", "what": "the bar in the saddle of a nautilus doesn't show the two seconds until it can dash again", "how": "its own game"},
+  {"up_to": "1.21.10", "from": "1.9", "what": "the bar in the saddle of a nautilus doesn't show the two seconds until it can dash again", "how": "its own game"},
   {"up_to": "1.21.8", "from": "1.9", "what": "with the pack, a newer mob walks and looks around like the real one, but a golem opens a chest and an armadillo rolls up without a movement", "how": "read in code"},
   {"up_to": "1.21.8", "what": "a shelf flaps for a moment when clicked", "how": "read in code"},
   {"up_to": "1.21.8", "from": "1.9", "what": "with the pack, a newer block that is smaller than any older one shows no cracks while it is dug", "how": "read in code"},
@@ -37,8 +37,6 @@
   {"up_to": "1.20.4", "from": "1.15", "what": "a player a plugin gives stronger legs jumps higher from honey than they should", "how": "measured"},
   {"up_to": "1.20.4", "what": "a few newer items stack higher or lower than they should", "how": "measured"},
   {"up_to": "1.20.4", "from": "1.19.4", "what": "without the pack, an armor trim newer than the game, such as Bolt, isn't on the armor", "how": "read in code"},
-  {"up_to": "1.20.4", "from": "1.12", "what": "a nautilus opens its window only with the sneak key held, and the inventory key in its saddle opens the player's own", "how": "measured"},
-  {"up_to": "1.20.4", "what": "a nautilus doesn't dash, its hearts don't show, and its rider sits a third of a block too low", "how": "read in code"},
   {"up_to": "1.20.2", "what": "without the pack a crafter opens as a crafting table", "how": "measured"},
   {"up_to": "1.20.2", "from": "1.17", "what": "on Calcite 1.0 weathered and oxidized copper bulbs, trial spawners and vaults that change give no light until the player comes back", "how": "read in code"},
   {"up_to": "1.19.4", "what": "a sign shows nothing on its back, whatever is written there", "how": "its own game"},
@@ -117,6 +115,7 @@
   {"up_to": "1.8.9", "what": "how far a weapon has loaded after a blow is a thin line under the crosshair in four steps, not a small sword, and there is none while a title of the server's shows", "how": "measured"},
   {"up_to": "1.8.9", "what": "the player's own netherite armor looks like diamond armor", "how": "measured"},
   {"up_to": "1.8.9", "what": "powder snow is white glass that can be stood on, and who stands on it freezes all the same", "how": "measured", "while": "closed powder_snow"},
+  {"up_to": "1.8.9", "what": "a nautilus doesn't dash, its hearts don't show, and its rider sits a third of a block too low", "how": "read in code"},
   {"up_to": "1.8.9", "what": "a wind charge is a snowball, and can't be hit away", "how": "measured"},
   {"up_to": "1.8.9", "what": "elytra open by pressing jump twice in the air, turns come a little late, and a wall hurts more on a slow line", "how": "measured"}
 ]
