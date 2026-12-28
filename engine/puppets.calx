@@ -21,9 +21,11 @@ module puppets
 import alike.{NONE, doubles, floats, half, number, pair, shorts}
 import drawn.{Drawn, ID, told}
 import textures.bones.{JOINT, SMALL_JOINT, Vec}
+import textures.looks.{How, MOB_BASE}
 import turning.{as_head, way}
 import types.lpvec
-import wire.{Uuid, Writer, angle_to_degrees}
+import types.patch.{CUSTOM_MODEL_DATA, DAMAGE, DYED_COLOR_778, ITEM_MODEL, UNBREAKABLE}
+import wire.{MAX_STRING, Uuid, Writer, angle_to_degrees}
 
 /// How many ticks a game takes for a move.
 pub const TICKS: i32 = 3
@@ -84,6 +86,14 @@ const SIZES: i32 = 40
 /// Arms, the right ones and then the left ones.
 const REACHES: i32 = 23
 pub const WEARS: i32 = 300
+
+/// What shows a part, by its ID in 26.4: the only item without a use for which every game mixes a color into a model.
+const CARRIER: i32 = 1436
+pub const WHITE: i32 = 0xFFFFFF
+/// A game mixes three tenths of red into a mob that is hurt. A color can only take away, which on a dark one is hardly seen, so the pack has models for those.
+pub const RED: i32 = 0xFF8C8C
+/// More than an item can be used, for the kinds of packets that go by wear.
+const MOST_WORN: i32 = 2048
 
 /// The server's IDs of the packets that tell of stands, and of their entity type.
 pub struct Strings {
@@ -302,6 +312,13 @@ impl Strings {
         out.push(told(kind, self.equipment, w, [number(0usize), NONE, NONE]))
     }
 
+    /// Has stand `id` wear model `model` of the pack, which `item` has where that goes by wear. In red if it `reddens`.
+    pub fn show(self, id: i32, how: How, item: i32, model: i32, reddens: bool, out: mut List<Drawn>) {
+        var w = Writer.new()
+        looks_like(mut w, how, item, model, if reddens { RED } else { WHITE })
+        self.wear(id, w.into_bytes(), WEARS + (if item != 0 { item * MOST_WORN + model } else { 2 * (model - MOB_BASE) + (if reddens { 1 } else { 0 }) }), mut out)
+    }
+
     /// Has stand `id` hold `stack`, which is empty for nothing, in `hand`.
     pub fn hold(self, id: i32, hand: Hand, stack: List<u8>, out: mut List<Drawn>) {
         out.push(self.gives(id, [(match hand { Hand.Right => MAIN, Hand.Left => OTHER }, stack.copy())]))
@@ -415,6 +432,32 @@ impl Strings {
             let kind = match s.hand { none => TURNS, some(Hand.Right) => REACHES, some(Hand.Left) => REACHES + 1 }
             out.push(told(kind, self.metadata, w, [number(0usize), floats(at), NONE]))
         }
+    }
+}
+
+/// The stack that looks like model `model`: of `kind` where that is how worn it is, and in `color` where it isn't.
+pub fn looks_like(w: mut Writer, how: How, kind: i32, model: i32, color: i32) {
+    w.varint(1)
+    if how == How.Worn {
+        w.varint(kind)
+        for n in [3, 0, DAMAGE, model, UNBREAKABLE, CUSTOM_MODEL_DATA, 1] { w.varint(n) }
+        // Says that the wear is meant as it is (`steps.s777_778.looks`).
+        w.f32(f32.nearest(MOB_BASE))
+        for _ in 0..3 { w.varint(0) }
+        return
+    }
+    w.varint(CARRIER)
+    w.varint(if how == How.Model { 3 } else { 2 })
+    w.varint(0)
+    w.varint(CUSTOM_MODEL_DATA)
+    w.varint(1)
+    w.f32(f32.nearest(model))
+    for _ in 0..3 { w.varint(0) }
+    w.varint(DYED_COLOR_778)
+    w.i32(color)
+    if how == How.Model {
+        w.varint(ITEM_MODEL)
+        w.string(String("refract:mob"), MAX_STRING)
     }
 }
 
