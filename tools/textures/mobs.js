@@ -27,7 +27,7 @@ const DARK = `warden/warden sniffer/sniffer sniffer/snifflet tadpole/tadpole ill
   strider/strider strider/strider_baby strider/strider_cold strider/strider_cold_baby wandering_trader/wandering_trader zombie/drowned zombie/drowned_outer_layer
   zombie/drowned_baby phantom/phantom cow/cow_warm_baby wolf/wolf_black wolf/wolf_black_baby camel/camel_husk cow/cow_temperate_baby cow/mooshroom_red_baby
   horse/horse_markings_blackdots_baby horse/horse_darkbrown_baby horse/horse_black_baby horse/horse_brown_baby horse/horse_chestnut_baby horse/horse_gray_baby
-  squid/squid_baby squid/glow_squid squid/glow_squid_baby illager/vex illager/vex_charging
+  squid/squid_baby squid/glow_squid squid/glow_squid_baby illager/vex illager/vex_charging allay/allay
   horse/horse_creamy_baby horse/mule_baby horse/horse_zombie_baby cat/cat_all_black_baby cat/cat_black_baby rabbit/rabbit_black_baby villager/baby/swamp villager/baby/plains
   villager/baby/savanna zombie_villager/baby/swamp zombie_villager/baby/plains zombie_villager/baby/jungle zombie_villager/baby/savanna zombie_villager/baby/taiga`.split(/\s+/)
 
@@ -711,7 +711,7 @@ export const LOOKS = [
   // One out of lava is cold.
   ...['strider', 'strider_cold'].flatMap((picture, kind) => ['', '_baby'].map(age => ({ type: 'strider', kinds: [kind], baby: !!age, since: 735, shadow: age ? 0.25 : 0.5, layers: [{ shape: `strider${age}`, picture: `strider/${picture}${age}` }] }))),
   { type: 'warden', kinds: [0], since: 759, shadow: 0.9, layers: [{ shape: 'warden', picture: 'warden/warden' }, { shape: 'warden_glow', picture: 'warden/warden_bioluminescent_layer', shines: true }] },
-  { type: 'allay', kinds: [0], since: 759, shadow: 0.4, layers: [{ shape: 'allay', picture: 'allay/allay' }] },
+  { type: 'allay', kinds: [0], since: 759, shadow: 0.4, layers: [{ shape: 'allay', picture: 'allay/allay', shines: true }] },
   ...['temperate', 'warm', 'cold'].map((climate, kind) => ({ type: 'frog', kinds: [kind], since: 759, shadow: 0.3, layers: [{ shape: 'frog', picture: `frog/frog_${climate}` }] })),
   { type: 'pillager', kinds: [0], since: 477, shadow: 0.5, layers: [{ shape: 'pillager', picture: 'illager/pillager' }] },
   { type: 'wandering_trader', kinds: [0], since: 477, shadow: 0.5, layers: [{ shape: 'wandering_trader', picture: 'wandering_trader/wandering_trader' }] },

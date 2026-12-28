@@ -248,7 +248,6 @@ times as large at most. A happy ghast's body is four blocks wide and stands on t
 |---|---|
 | 1.9 to 1.13.2 | An item's look goes by how worn it is (`tools/textures/worn.js`), and each part has a second model in red. Pictures have to be square, so they are filled up with nothing. No side says that the item colors it (`uncolored`): up to 1.10.2 a shield would, as its banner is, and black without one. The models are on the items with the most room, but never on a helmet, which a stand wears as armor whatever its model is, nor on armor of leather, which the game colors brown. What finds no room there goes on a pair of elytra (`SPARE` in `mobs.js`) |
 | 1.9 to 1.14.4 | What a stand wears is drawn from behind too. So a flat box has one side only (`from_behind`), or the two show in stripes |
-| 1.14 to 1.14.4 | The parts of a mob are drawn in no fixed order, and a dot one sees half through hides what is drawn behind it later. So the spots that shine on a warden have only the dots nobody sees through there (`OVER_IT` in `mobs.js`) |
 | 1.9 to 1.16.1 | What a stand wears is as bright as the place it looks from, which is its feet if it has no size |
 | 1.16.2 to 1.19.3 | It is as bright as the brightest place the stand would reach if it had a size |
 
