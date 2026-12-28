@@ -1641,7 +1641,7 @@ impl Translator {
     fn hear(mut self, id: i32, body: List<u8>) -> Heard {
         let routes = self.routes.copy()
         if let hands = routes.value.own_hands {
-            if self.client_state(Bound.Serverbound) == State.Play and hands.stops(mut self.doings, id, self.digger.now) { return Heard.Ours }
+            if self.client_state(Bound.Serverbound) == State.Play and hands.stops(mut self.doings, id, body, self.digger.now) { return Heard.Ours }
         }
         if let watch = routes.value.refusals {
             if self.client_state(Bound.Serverbound) == State.Play { watch.hears(mut self.clicked, id, body, self.digger.now) }
