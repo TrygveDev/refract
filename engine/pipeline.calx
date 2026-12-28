@@ -3424,6 +3424,12 @@ impl Translator {
                         self.later.add(Late { node: k, state: there, id: far, body: bytes[start..end], fresh: true }, replaces)
                     }
                 },
+                Effect.Again { name, start, end } => {
+                    let there = self.session.state(k + 1usize, Bound.Clientbound)
+                    let near = id_of(self.routes.value, k + 1usize, table_index(there, Bound.Clientbound), name)
+                    let first = id_of(self.routes.value, self.session.nodes() - 1usize, table_index(State.Play, Bound.Clientbound), name)
+                    if near >= 0 { self.later.add(Late { node: k + 1usize, state: there, id: near, body: bytes[start..end], fresh: false, weight: self.weight_of(first) }, false) }
+                },
                 Effect.ToClientAlike { name, start, end, kind } => {
                     let there = self.session.state(k, Bound.Clientbound)
                     let far = id_of(self.routes.value, k, table_index(there, Bound.Clientbound), name)

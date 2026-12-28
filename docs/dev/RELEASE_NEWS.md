@@ -8,6 +8,7 @@ claim from the release notes or [COMPATIBILITY.md](../COMPATIBILITY.md).
 What isn't clear from the titles of the pull requests. Take a line away once it has been said.
 
 What is in main up to `5a0a0fb96` is said in [the news of 0.4.0](releases/0.4.0/github.md), which isn't out yet. What came after that goes here, and from here into those files before the release.
+- Who takes the pack in the middle of a visit sees the newer items as themselves in the recipe book and the stonecutter at once, and not only after joining again.
 
 ## Picture
 
