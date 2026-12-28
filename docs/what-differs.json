@@ -4,6 +4,7 @@
   {"up_to": "26.3", "from": "1.9", "what": "with the pack, some newer blocks look like a similar older one from 32 blocks away, and from nearer where there are very many of them", "how": "measured"},
   {"up_to": "26.3", "what": "in adventure mode a tool that may break a newer block cracks the older one that stands in for it too, and it comes back", "how": "read in code"},
   {"up_to": "26.3", "from": "1.16.2", "what": "in the biomes of the server's data packs, particles and sounds newer than the game are the closest old ones, and crumbs of a newer block or item are missing", "how": "measured"},
+  {"up_to": "26.2", "from": "1.9", "what": "with a block such as a torch in the other hand, that arm moves when a newer small block is put down from the main hand, and on a fast line the right arm stays still", "how": "read in code"},
   {"up_to": "1.21.10", "from": "1.9", "what": "with the pack, a spear in somebody's hand points where their body faces, not where they look", "how": "measured"},
   {"up_to": "1.21.10", "from": "1.21.2", "what": "without the pack, the player doesn't see their own spear being charged", "how": "read in code"},
   {"up_to": "1.21.10", "from": "1.9", "what": "with the pack, the player's own arm hangs lower than it should while they charge with a spear, seen from outside", "how": "measured"},
