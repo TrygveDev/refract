@@ -6,7 +6,7 @@ import gen.versions.{protocols}
 import mappings.mobs.{MOBS}
 import pipeline.{Atlas, Mode, Output, Translator}
 import state.{Bound, State}
-import steps.s772_773.store.{FIRST_ID as LINE_ID}
+import steps.s772_773.store.{FIRST_ID as PLATE_ID}
 import steps.all.{step_between}
 import textures.looks.{COAT_IDS, MOB_IDS}
 import wire.{Reader, Writer, from_hex, to_hex}
@@ -101,7 +101,10 @@ fn a_mannequin_is_a_player_on_every_older_client() {
         let entry = first(got, "player_info")
         assert(entry.contains(FIGURE) and entry.contains(LABEL) and entry.contains(to_hex("skin".to_bytes())) and entry.contains(to_hex("sign".to_bytes())), "{client}: {entry}")
         let team = first(got, if client == 47 { "scoreboard_team" } else { "teams" })
-        assert(team.contains(to_hex("Bo".to_bytes())) and team.contains(LABEL), "{client}: {team}")
+        assert(team.contains(LABEL), "{client}: {team}")
+        // From 1.19.4 on an armor stand has the name, and the figure's own never shows.
+        let named = if client < 762 { team } else { "{got.filter(|p| p.name == "entity_metadata").map(|p| p.hex.copy()).join(" ")}" }
+        assert(named.contains(to_hex("Bo".to_bytes())), "{client}: {named}")
         let spawned = got.position(|p| p.name == "named_entity_spawn" or (p.name == "spawn_entity" and client >= 764))
         let listed = got.position(|p| p.name == "player_info")
         assert(spawned != none and (listed ?? 99usize) < (spawned ?? 0usize), "{client}")
@@ -191,35 +194,75 @@ fn board(t: mut Translator, client: i32, riders: List<i32>) -> List<Packet> {
     return down(mut t, client, "set_passengers", w)
 }
 
+// The bytes of an ID, and of a text as it is in entity data.
+fn id_of(id: i32) -> String {
+    var w = Writer.new()
+    w.varint(id)
+    return to_hex(w.into_bytes())
+}
+
+fn sent(words: str) -> String { return to_hex(words.to_bytes()) }
+
+fn all(got: List<Packet>, name: str) -> List<String> { return got.filter(|p| p.name == name).map(|p| p.hex.copy()) }
+
+// What `told` says of the one with this ID.
+fn about(told: List<String>, id: String) -> String { return told.filter(|m| m.starts_with(id)).join(" ") }
+
+fn float(n: f32) -> String {
+    var w = Writer.new()
+    w.f32(n)
+    return to_hex(w.into_bytes())
+}
+
 @test
-fn the_line_below_a_name_is_a_display_on_the_figure() {
-    let sent = |words: str| to_hex(words.to_bytes())
+fn the_line_is_where_a_name_is_and_the_name_above_it() {
+    let (low, low_stand, high, high_stand) = (id_of(PLATE_ID), id_of(PLATE_ID + 1), id_of(PLATE_ID + 2), id_of(PLATE_ID + 3))
+    // No ID that the pack's displays or the mobs of armor stands have.
+    for (from, to) in [COAT_IDS, MOB_IDS] { assert(PLATE_ID < from or PLATE_ID > to) }
     for client in [762, 763, 764, 767, 770, 772] {
         var t = translator(client)
+        // Three blocks away, where the line can be read (`captions`), and with the back to the figure.
+        up(mut t, client, "position_look", stand(2.5, 180.0))
         let got = put_up(mut t, client, "Bo")
+        assert(first(got, "teams").contains(sent("never")) == (client < 770), "{client}: {first(got, "teams")}")
+        // The figure carries two areas, and each area its stand.
+        let seats = all(got, "set_passengers")
+        assert(seats == ["{low}01{low_stand}", "{high}01{high_stand}", "0502{low}{high}"], "{client}: {seats}")
+        let told = all(got, "entity_metadata")
         // A server doesn't say what every mannequin has.
-        assert(first(got, "entity_metadata").contains(sent("NPC")), "{client}")
-        let seat = first(got, "set_passengers")
-        // No ID that the pack's displays or the mobs of armor stands have.
-        for (from, to) in [COAT_IDS, MOB_IDS] { assert(LINE_ID < from or LINE_ID > to) }
-        assert(seat.starts_with("0501"), "{client}: {seat}")
-        let display = seat[4usize..seat.len()]
-        // Another line, on the same display. Then none, and one again.
-        let other = says(mut t, client, "1306010800034F6E65")
-        assert(other.len() == 1usize and other[0].name == "entity_metadata" and other[0].hex.starts_with(display) and other[0].hex.contains(sent("One")), "{client}")
-        let none_now = says(mut t, client, "130600")
-        assert(none_now.len() == 1usize and first(none_now, "entity_destroy") == "01{display}", "{client}")
-        assert(has(says(mut t, client, "1306010800034F6E65"), "set_passengers"), "{client}")
-        // Who rides it takes the place of the line and of the name.
+        assert(about(told, low_stand).contains(sent("NPC")) and about(told, high_stand).contains(sent("Bo")), "{client}: {told}")
+        // A rider is three quarters up its mount up to 1.20.1, so there the area makes good for the rest of the figure too.
+        let a_line = 9.0f32 * 1.15f32 * 0.025f32
+        let (one, other) = if client < 764 { ((0.0f32 + 1.8f32 / 4.0f32) / 0.75f32, (a_line + 1.8f32 / 4.0f32) / 0.75f32) } else { (0.0f32, a_line) }
+        assert(about(told, low).contains(float(one)) and about(told, high).contains(float(other)), "{client}: {told}")
+        // Another line, on the same stand.
+        let another = says(mut t, client, "1306010800034F6E65")
+        assert(another.len() == 1usize and another[0].hex.starts_with(low_stand) and another[0].hex.contains(sent("One")), "{client}")
+        // Without a line the name is where a name is, and the stand above says nothing.
+        let bare = all(says(mut t, client, "130600"), "entity_metadata")
+        assert(bare.len() == 2usize and bare[0].starts_with(low_stand) and bare[0].contains(sent("Bo")) and bare[1] == "{high_stand}030800ff", "{client}: {bare}")
+        let again = all(says(mut t, client, "1306010800034F6E65"), "entity_metadata")
+        assert(again == ["{low_stand}{again[0][low_stand.len()..]}", "{high_stand}030801ff"] and again[0].contains(sent("One")), "{client}: {again}")
+        // Nobody reads the name of one who is ridden, is invisible, or whose name doesn't show.
+        let hidden = ["{low_stand}030800ff", "{high_stand}030800ff"].to_list()
+        let shown = ["{low_stand}030801ff", "{high_stand}030801ff"].to_list()
         let ridden = board(mut t, client, [9])
-        assert(has(ridden, "entity_destroy") and first(ridden, "set_passengers") == "050109" and first(ridden, "teams").contains(sent("never")) == (client < 770), "{client}: {first(ridden, "teams")}")
-        assert(first(board(mut t, client, []), "set_passengers").starts_with("0501"), "{client}")
-        // Nobody sees the line of one that is invisible, nor of one whose name doesn't show.
-        assert(has(says(mut t, client, "000020"), "entity_destroy"), "{client}")
-        assert(has(says(mut t, client, "000000"), "set_passengers"), "{client}")
-        assert(has(says(mut t, client, "030800"), "entity_destroy"), "{client}")
+        assert(first(ridden, "set_passengers") == "050309{low}{high}" and all(ridden, "entity_metadata") == hidden, "{client}: {all(ridden, "entity_metadata")}")
+        let left = board(mut t, client, [])
+        assert(first(left, "set_passengers") == "0502{low}{high}" and all(left, "entity_metadata") == shown, "{client}")
+        let of_stands = |its: List<Packet>| all(its, "entity_metadata").filter(|m| not m.starts_with("05"))
+        assert(of_stands(says(mut t, client, "000020")) == hidden and of_stands(says(mut t, client, "000000")) == shown, "{client}")
+        assert(of_stands(says(mut t, client, "030800")) == hidden and of_stands(says(mut t, client, "030801")) == shown, "{client}")
+        // One that crouches is drawn an eighth of a block lower, names and all.
+        let crouched = of_stands(says(mut t, client, "061405"))
+        let (short, tall) = if client < 764 { ((-0.125f32 + 1.5f32 / 4.0f32) / 0.75f32, (a_line - 0.125f32 + 1.5f32 / 4.0f32) / 0.75f32) } else { (-0.125f32, a_line - 0.125f32) }
+        assert(crouched.len() == 2usize and crouched[0].contains(float(short)) and crouched[1].contains(float(tall)), "{client}: {crouched}")
+        // They go with the figure.
+        var gone = Writer.new()
+        gone.raw([1, u8.wrap(ENTITY)])
+        assert(all(down(mut t, client, "entity_destroy", gone), "entity_destroy").contains("04{low}{low_stand}{high}{high_stand}"), "{client}")
     }
-    // A stand that rides can't be lifted out of the figure's face.
+    // A game without areas has nothing that would lift a name, and one who is nobody's needs no stands.
     for client in [340, 578, 761] {
         var t = translator(client)
         assert(not has(put_up(mut t, client, "Bo"), "set_passengers"), "{client}")
@@ -263,20 +306,5 @@ fn a_mannequin_without_a_skin_is_alex() {
         }
         // One with a skin keeps its own.
         assert(uuid_of(client, "11290000000108746578747572657304736b696e01047369676e00000000") == FIGURE, "{client}")
-    }
-}
-
-@test
-fn the_line_is_lower_on_one_that_crouches() {
-    for client in [762, 763, 764, 772] {
-        var t = translator(client)
-        _ = put_up(mut t, client, "Bo")
-        let crouched = says(mut t, client, "061405")
-        // Its height is 1.8 blocks, and then 1.5. Up to 1.20.1 what rides a player is at three quarters of that. And it is drawn an eighth of a block lower.
-        var low = Writer.new()
-        low.f32(-0.00875f32 + (if client < 764 { 1.5f32 / 4.0f32 } else { 0.0f32 }) - 0.125f32)
-        let wanted = to_hex(low.into_bytes())
-        assert(crouched.len() == 2usize and crouched.any(|p| p.hex.contains(wanted)), "{client}: {crouched.len()}")
-        assert(says(mut t, client, "061405").len() == 1usize, "{client}")
     }
 }
