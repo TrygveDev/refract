@@ -11,6 +11,11 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 
 - **The pack loads faster on 1.9 to 1.12.2.** The game stands still for 2.7 to 3 seconds on Intel's processors where it was 5 to 5.5, and up to a tenth less on AMD's. In 0.3.0 it was 2. 1.13.2 is nearly a tenth faster too.
 - **All newer leaves, and most newer doors and gates, look like themselves at any distance on 1.9 to 1.12.2** with the pack. From 32 blocks away a cherry tree was one of pink wool. So do nine plants such as berry bushes and warped roots, and eight whole blocks such as cut copper and resin bricks.
+- **What hangs over an ominous trial spawner before it falls grows, turns and shines on 1.19.4 to 1.20.4**, with its sparks, as on 26.4. It was an item that hung there without moving, and dark at night.
+- **A trident is a real one in the hand on 1.9 to 1.12.2** with the pack, and everybody sees when somebody aims it. It was a flat picture, held the same way until it flew.
+- **Newer plants, such as a torchflower and a pitcher plant, are brighter on 1.9 to 1.12.2** with the pack, nearer to how they are in the ground. So is amethyst, on 1.14.4 too. What is light or strong in color is still up to a quarter darker there than on 26.4.1.
+- **Lit candles are candles on 1.9 to 1.16.5** with the pack, as many as were put down and in their color, with a flame on each wick and with as much light as on 26.4.1. Before they were torches.
+- **On stable Calcite 1.0 newer lamps give the light they should on 1.14 to 1.20.2** as well, such as a candle, glow berries and an old copper bulb. Before they were as bright as a torch, or dark, until the player came back.
 - **1.19 to 1.21.4**: with the pack, the frame around carrots, potatoes and nether wart fits how far they have grown. It was up to three pixels too low, so a click at the top of a plant went past it. Up to 1.21.1 one click no longer breaks a block of pale moss, which takes a moment to dig.
 
 ## Picture

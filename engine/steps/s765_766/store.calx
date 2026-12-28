@@ -4,6 +4,7 @@ module steps.s765_766.store
 
 import mappings.lookup.{Registry, load}
 import wire.{Writer}
+import steps.s765_766.spawners.{Spawners}
 import steps.s765_766.names.{ATTRIBUTES_765, ATTRIBUTES_766, BANNER_CODES_765, BANNER_PATTERNS_765, EFFECTS_766, ENCHANTMENTS_766, INSTRUMENTS, ITEMS_765, POTIONS_766}
 import types.ids.{Ids, by_name}
 import types.inside.{FLAT, Held, Inside, called}
@@ -65,6 +66,8 @@ pub struct Store {
     pub entities: Map<i32, i32>
     /// Those of them that are young or whose size a plugin changed.
     pub sizes: Map<i32, Sized>
+    /// The items over ominous trial spawners.
+    pub spawners: Spawners
     /// The server's tags of blocks with 1.20.4's numbers, as `tags` has them, for a client from before 1.13, which has no tags (`tagged`).
     pub block_tags: List<u8>
     /// The version at the end of the chain, and what it shows 1.20.4's items as inside another stack. Known from `login` on.
@@ -104,6 +107,7 @@ pub fn new_store() -> Store {
         secure_chat: false,
         entities: Map<i32, i32>(),
         sizes: Map<i32, Sized>(),
+        spawners: Spawners.new(),
         block_tags: [],
         client: 765,
         inside: Inside.same(765),

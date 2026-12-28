@@ -69,11 +69,16 @@ function backs ({ from, to, faces }, turn) {
   })
 }
 
-// Whether all of a model is leaves that stand upright, turned by 45 degrees.
-function leafy (jar, model) {
-  const { elements = [] } = resolve(jar, model)
-  return elements.length > 0 && elements.every(({ from, to, faces, shade, rotation: r }) => shade === false && r?.axis === 'y' && Math.abs(r.angle) === 45 && Object.keys(faces).every(s => AXIS[s] !== 1 && from[AXIS[s]] === to[AXIS[s]]))
+// Whether `part` has `picture` on leaves alone that stand upright, turned by 45 degrees. A pitcher plant's have edges too, without a width.
+function leafy (jar, { model, x = 0 }, picture) {
+  const { textures, elements = [] } = resolve(jar, model)
+  const wide = ({ from, to }, side) => from.every((n, i) => i === AXIS[side] || n !== to[i])
+  const its = elements.flatMap(e => Object.keys(e.faces).filter(s => wide(e, s) && texture(textures, e.faces[s].texture) === picture).map(s => [e, s]))
+  return x % 180 === 0 && its.length > 0 && its.every(([{ from, to, shade, rotation: r }, s]) => shade === false && r?.axis === 'y' && Math.abs(r.angle) === 45 && AXIS[s] !== 1 && from[AXIS[s]] === to[AXIS[s]])
 }
+
+// Whether the picture `name` moves. Beside one that doesn't may lie a file that says how it looks from afar.
+const moves = (jar, name) => jar.has(`textures/${name}.png.mcmeta`) && !!jar.json(`textures/${name}.png.mcmeta`).animation
 
 // How far a dot of the stand-in may be from one of the coat and still lie under it, in sixteenths of a block. A dot is one wide.
 const NEAR = 0.75
@@ -520,9 +525,10 @@ export function onHead ({ protocol }, side = 0, spin = 0) {
 }
 
 // A picture in the pack, painted if it is one the game colors by the biome: a display has no biome.
-function picked (files, { model, paint: color, once }, picture) {
+function picked (files, part, picture) {
+  const { model, paint: color, once } = part
   const { textures, ...rest } = resolve(files.newest, model)
-  const bright = once && leafy(files.newest, model) && !files.newest.has(`textures/${bare(picture)}.png.mcmeta`)
+  const bright = once && leafy(files.newest, part, picture) && !moves(files.newest, bare(picture))
   const painted = color && [...gray({ textures, ...rest })].some(key => texture(textures, `#${key}`) === picture)
   if (painted || bright) return paint(files, bare(picture), painted && color, bright)
   files.texture(picture)

@@ -75,8 +75,11 @@ const STRIP = 48
 // The same for a coat, from straight above: where it has nothing that looks up.
 const ground = ({ spots }) => 256 - new Set(spots.filter(({ at, side, lean }) => side === 1 && !lean && at.every(n => n >= 0 && n <= 16)).map(({ at: [x, , z] }) => Math.floor(x) * 16 + Math.floor(z))).size
 
-/** What may lie on something darker than its stand-in: nothing a player can look into gives light, and lava in a cauldron goes as a burning furnace. */
-const MAY_DIM = /^lava_cauldron$/
+/**
+ * What may lie on something darker than its stand-in. Nothing a player can look into gives light, and lava in a cauldron goes as a burning furnace. Nothing as low as a candle does either, and three or four
+ * would need a torch beside them. The client gets the light of the server once more when it's told of what lies there (engine/steps/s777_778/lights.calx).
+ */
+const MAY_DIM = /^lava_cauldron$|(^|_)candle$/
 
 /** Up to this hard, a block may lie under its coat as one that breaks at a touch. The server digs on at such a one by itself (engine/dig_speed.calx), which takes a hand 0.75 s for this. */
 const QUICK = 0.5

@@ -12,7 +12,7 @@ export const text = json => ({ kind: 0, json })
 export const copy = file => ({ kind: 1, file })
 /** The picture `file` times `color`, and that much `redder`. */
 export const tint = (file, color, redder) => ({ kind: 2, file, color, ...redder && { redder } })
-/** The same, and as much brighter as games make a leaf darker that a stand wears (`LIT` in engine/textures/recipe.calx). */
+/** The same, and as much brighter as games make a leaf darker that a stand wears (`LIT` in engine/textures/recipe.calx), or as far as a dot can without another color. */
 export const lit = (file, color) => ({ kind: 12, file, color })
 /** The same as `tint`, filled up to a square with nothing. */
 export const square = (file, color, redder) => ({ kind: 10, file, color, ...redder && { redder } })
