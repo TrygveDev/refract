@@ -85,8 +85,6 @@ What somebody saw who looked at whole evenings in Mojang's own games, worst firs
   branch `textures/copy-while-playing`.
 - **Cauldrons of lava and powder snow don't match the others** up to 1.12.2: the pack gives them today's sides, and the empty one and the one with water have that game's own. *Seen* on 1.10.2 and 1.11.2 (run 52277201871). The
   recipe could take the sides from the game's own cauldron there.
-- **A download that the game drops by itself** leaves a player without the pack until they join again. *Seen* once on 1.21.3 (run 52287164771): a `ConcurrentModificationException`, as the thread that downloads goes through the game's
-  notices while another one comes, such as the one about chat messages at the join (*read* in the game's own log). The game says that it failed, so Refract could offer the pack once more. Start: `FAILED` in `engine/steps/s777_778/packs.calx`.
 - **Three items are lit a little differently in a slot** up to 1.16.5: `calibrated_sculk_sensor`, `shelf_mushroom` and `decorated_pot`.
   *Seen in Mojang's own client.* Those games can't light them from the front, see [LEGACY_TEXTURES](LEGACY_TEXTURES.md).
 
@@ -341,6 +339,10 @@ out. All *read in the client's files* unless it says otherwise.
 - **A wind charge can't be hit away** on 1.8, where it is a snowball. A click goes through a snowball there (`Entity.canBeCollidedWith`, *read in the 1.8.9 jar*), and what can be hit in the air burns.
 - **A wind charge is a little darker from below** on 1.19.4 to 1.20.4, with the pack, as those games shade what a display shows by the side it is on (*seen in Mojang's own game* beside 26.4.1, run 52381040381). A right click does nothing for a fifth of a second
   while one is right before the player, as the game thinks they clicked on the box that lets them hit it, and beyond 32 at a time for a player they are the stand-ins they were before (*both read in code*). Start: `engine/charges.calx`.
+- **A wind charge in the hand or in a slot shines purple** up to 1.20.4, with the pack and without, as if it were enchanted. It is a bottle o' enchanting there, which those games always draw with a shine (`ExperienceBottleItem.isFoil`, *read in the 1.20.4 jar*, and *seen* on 1.19.4, 1.20.2 and 1.20.4, run 52386027129).
+  No other item of theirs is thrown, takes 64 to a slot and is one fewer at the click. An empty map doesn't shine, but its number would only drop once the server has answered, and that is worse in a fight.
+- **Every salmon is of the same size** from 1.13 to 1.20.4, though 45 in 95 should be half as large or half as large again (`Salmon.finalizeSpawn`, *read in the 26.4.1 jar*). Those games know one size, and a server can't send another before 1.20.5. The pack could show those 45 with displays, as it does the mobs these games lack.
+  But then nearly half the fish of a river would be an invisible mob with a display on it, where the game now moves one fish by itself. So they stay as they are.
 
 ### Seen in tests, and not understood
 

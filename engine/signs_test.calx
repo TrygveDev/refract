@@ -523,6 +523,43 @@ fn a_sign_of_a_newer_wood_that_hangs_has_the_words_of_another_that_does() {
     }
 }
 
+/// 1.19.3 and 1.19.4 take shorter lines on a sign that hangs than the newest game, and leave out the last word of one that is wider. With the pack such a line has a letter on each side that leads back.
+@test
+fn a_line_that_is_nearly_full_is_whole_on_a_sign_that_hangs() {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    // 58 wide, of 50 and 60.
+    let long = "Open 9 to 5"
+    for client in protocols() {
+        if client < HAS or client > LAST + 1 { continue }
+        for (state, pack) in [(HANGS, true), (JUNGLE, true), (POPLAR, true), (HANGS, false)] {
+            let fits = pack and client <= LAST
+            var t = joined(mut atlas, client, pack: pack)
+            _ = walks(mut t, client, 8.0)
+            var came = down(mut t, client, State.Play, "map_chunk", chunk(state, "Baker", ""))
+            for p in rests(mut t, client) { came.push(p.copy()) }
+            assert(not came.any(|p| p.says("refract:back")), "{client}, {state}: a short line is as it is")
+            // One of 63 is too wide on the newest game too.
+            assert(not down(mut t, client, State.Play, "tile_entity_data", told("Stone bricks", "", HANGING)).any(|p| p.says("refract:back")), "{client}, {state}")
+            let said = down(mut t, client, State.Play, "tile_entity_data", told(long, "", HANGING))
+            assert(said.any(|p| p.says(long)) and said.any(|p| p.says("refract:back")) == fits, "{client}, {state}: {said.map(|p| p.name)}")
+            // The editor has the words alone, and has them before it opens.
+            let opens = down(mut t, client, State.Play, "open_sign_entity", opened(false))
+            let names = opens.map(|p| p.name)
+            assert(not opens.any(|p| p.says("refract:back")), "{client}, {state}: {names}")
+            if not fits { continue }
+            let editor = opens.position(|p| p.name == "open_sign_entity")!
+            assert(opens[..editor].any(|p| p.name == "tile_entity_data" and p.says(long)), "{client}, {state}: {names}")
+            assert(not down(mut t, client, State.Play, "tile_entity_data", told(long, "", HANGING)).any(|p| p.says("refract:back")), "{client}, {state}: while they write")
+            var w = Writer.new()
+            w.position(at_of(client), client)
+            for line in ["Baker", long, "", ""] { w.string(String(line), MAX_STRING) }
+            let (there, back) = up(mut t, client, "update_sign", w)
+            assert(there.len() == 1usize and not there.any(|p| find(p.1, "refract".to_bytes()) != none), "{client}, {state}")
+            assert(back.any(|p| p.says(long) and p.says("refract:back")), "{client}, {state}: {back.map(|p| p.name)}")
+        }
+    }
+}
+
 @test
 fn who_writes_on_a_sign_that_hangs_sees_it_as_it_is_without_the_pack() {
     var atlas = Atlas.new(protocols(), packet_names, step_between)

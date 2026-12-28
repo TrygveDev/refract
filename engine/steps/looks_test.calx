@@ -23,7 +23,7 @@ import steps.s777_778.armor.{own_leather}
 import steps.s777_778.coats.{BARRIER}
 import steps.s777_778.maps.{FALLING_BLOCK}
 import steps.s777_778.numbers.{go_past_numbers, numbers_of}
-import steps.s777_778.packs.{BEING_MADE, MADE_WITHIN, PACK, joined_message, ready_message, sheets_answer, wake_message}
+import steps.s777_778.packs.{BEING_MADE, MADE_WITHIN, PACK, PAUSE, joined_message, ready_message, sheets_answer, wake_message}
 import steps.s777_778.plates.{carrier, standing}
 import std.nbt.{Tag}
 import std.zlib.{crc32}
@@ -134,6 +134,29 @@ impl Rig {
         _ = self.t.serverbound(id_of(self.client, Bound.Serverbound, "resource_pack_receive"), w.into_bytes(), mut self.out)
         assert(self.out.to_server.is_empty() and self.out.problems.is_empty())
         return self.names()
+    }
+
+    // The host has come back, for the last time it was asked to or for one before that.
+    fn wake(mut self, last: bool) -> List<String> {
+        var w = Writer.new()
+        w.raw(wake_message(last))
+        return self.server("custom_payload", w)
+    }
+
+    // The client couldn't fetch the pack, and what it gets then. From 1.20.3 on that takes the host's coming back.
+    fn fails(mut self) -> List<String> {
+        let at_once = self.answer(FAILED)
+        if self.client < 765 { return at_once }
+        assert(at_once.is_empty() and self.out.wakes and self.out.wakes_each)
+        return self.waits()
+    }
+
+    fn waits(mut self) -> List<String> {
+        for _ in 1..PAUSE {
+            for last in [false, false] { assert(self.wake(last).is_empty() and not self.out.wakes) }
+            assert(self.wake(true).is_empty() and self.out.wakes and self.out.wakes_each)
+        }
+        return self.wake(true)
     }
 
     // The host's answer about what it remembers.
@@ -483,14 +506,12 @@ fn a_mob_that_was_kept_back_still_gets_its_name() {
 fn a_client_that_says_no_gets_the_usual_stand_ins() ! Error {
     for client in CLIENTS {
         let plain = below(client, Registry.BlockState)
-        for action in [DECLINED, 2] {
-            var rig = Rig.new(client, ON)
-            rig.login()
-            _ = rig.block(LITTER)
-            _ = rig.server("chunk_batch_start", Writer.new())
-            assert(rig.answer(action) == ["block_change"])
-            assert((try rig.shown()) == plain[usize.wrap(LITTER)] and not rig.t.holding())
-        }
+        var rig = Rig.new(client, ON)
+        rig.login()
+        _ = rig.block(LITTER)
+        _ = rig.server("chunk_batch_start", Writer.new())
+        assert(rig.answer(DECLINED) == ["block_change"])
+        assert((try rig.shown()) == plain[usize.wrap(LITTER)] and not rig.t.holding())
     }
 }
 
@@ -685,6 +706,76 @@ fn a_client_that_never_answers_is_let_in_after_a_while() ! Error {
         assert(rig.answer(LOADED).is_empty() and rig.out.resend)
         _ = rig.block(LITTER)
         assert((try rig.shown()) != plain[usize.wrap(LITTER)])
+    }
+}
+
+@test
+fn a_client_whose_download_broke_off_is_offered_the_pack_once_more() ! Error {
+    for client in CLIENTS {
+        let plain = below(client, Registry.BlockState)
+        let offer = if client < 765 { "resource_pack_send" } else { "add_resource_pack" }
+        // What the game shows of the first download goes away up to 1.16.5.
+        let again: List<str> = if client < 755 { ["close_window", offer] } else { [offer] }
+        for second in [LOADED, FAILED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            assert(rig.server("chunk_batch_start", Writer.new()).contains(String(offer)) and rig.block(LITTER).is_empty())
+            assert(rig.fails() == again.map(|n| String(n)) and rig.t.holding(), "{client}: {rig.names()}")
+            var r = Reader.new(rig.out.body(rig.out.to_client[rig.out.to_client.len() - 1]))
+            if client >= 765 { assert((try r.uuid()) == PACK) }
+            assert((try r.string(MAX_STRING)) == URL and (try r.string(40)) == pack_for(client)!.sha1)
+            assert(rig.answer(ACCEPTED).is_empty() and rig.t.holding())
+            let last = rig.answer(second)
+            assert(last == (if second == FAILED and client < 755 { ["close_window", "block_change"] } else { ["block_change"] }) and not rig.t.holding(), "{client}: {last}")
+            assert(((try rig.shown()) != plain[usize.wrap(LITTER)]) == (second == LOADED), "{client}")
+        }
+        // Also in the world, to one who was let in meanwhile. The blocks there come once more when it has the pack.
+        var rig = Rig.new(client, ON)
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        rig.t.clock(50)
+        _ = rig.block(LITTER)
+        rig.t.clock(50 + HOLD_TICKS)
+        assert(rig.block(LITTER) == ["block_change", "block_change"])
+        assert(rig.fails() == again.map(|n| String(n)) and not rig.out.resend and not rig.t.holding())
+        assert(rig.answer(LOADED).is_empty() and rig.out.resend, "{client}")
+    }
+    // Beside a server's own it lies beneath that again.
+    let its = Uuid { most: 1, least: 2 }
+    for client in holding_several() {
+        var rig = try beneath(client, false)
+        rig.t.set_state(State.Play)
+        rig.login()
+        _ = rig.server("custom_payload", left_of(some(Hidden {})))
+        assert(rig.fails() == ["add_resource_pack", "add_resource_pack"], "{client}: {rig.names()}")
+        let (sent, rest) = try offers_in(rig)
+        assert(sent == [(PACK, String(URL)), (its, String(THEIRS))] and rest == [1, 0], "{client}")
+        assert(answers_about(mut rig, its, DISCARDED) == 0usize and rig.t.holding())
+        assert(rig.answer(LOADED).is_empty() and not rig.t.holding() and try has_look(mut rig, looks_for(client).items[0]), "{client}")
+    }
+}
+
+@test
+fn a_client_whose_download_broke_off_before_the_world_is_offered_the_pack_there() ! Error {
+    for client in holding_several() {
+        for taken_away in [false, true] {
+            var rig = try beneath(client, false)
+            let id = packet_names(client, State.Configuration, Bound.Serverbound)[..].position(|n| n == "resource_pack_receive")!
+            var w = Writer.new()
+            w.uuid(PACK)
+            w.varint(FAILED)
+            _ = rig.t.serverbound(i32.wrap(id), w.into_bytes(), mut rig.out)
+            // The host can't come back to it yet.
+            assert(rig.out.to_server.is_empty() and rig.out.to_client.is_empty() and not rig.out.wakes, "{client}")
+            rig.t.set_state(State.Play)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.out.wakes and rig.t.holding(), "{client}")
+            // One of the others may change anything: Refract takes its look back, and doesn't offer it any more.
+            if taken_away { _ = rig.server("custom_payload", left_of(none)) }
+            let sent = rig.waits()
+            assert(sent.contains(String("add_resource_pack")) != taken_away and rig.t.holding() != taken_away, "{client}: {sent}")
+        }
     }
 }
 
@@ -1139,7 +1230,11 @@ fn on_1_8_an_answer_is_remembered() ! Error {
     assert(declined.answer(DECLINED) == ["block_change"] and declined.out.remember == some(String("no")))
     var failed = rig_told()
     _ = failed.remembered(String("yes"))
-    assert(failed.answer(2) == ["chat", "block_change"] and failed.out.remember == some(String("yes")))
+    assert(failed.answer(FAILED) == ["close_window", "resource_pack_send"] and failed.out.remember == none and failed.t.holding())
+    assert(failed.answer(FAILED) == ["close_window", "chat", "block_change"] and failed.out.remember == some(String("yes")))
+    // Who clicks on it later gets both tries again.
+    assert(failed.says(String("/refract textures on")) == 0usize and failed.names() == ["resource_pack_send"])
+    assert(failed.answer(FAILED) == ["close_window", "resource_pack_send"] and failed.answer(FAILED) == ["close_window", "chat"])
 }
 
 @test
@@ -1560,9 +1655,17 @@ fn who_got_the_servers_alone_gets_the_joined_pack_once_it_is_made() ! Error {
         lost.t.set_state(State.Play)
         lost.login()
         _ = lost.server("custom_payload", made_of())
-        _ = lost.answer(FAILED)
+        // The game still has that one, so nothing else would take away what it shows of the download that failed.
+        assert(lost.answer(FAILED) == ["close_window", "resource_pack_send"], "{client}: {lost.names()}")
         assert(try offered_there(lost) == [String(plain)], "{client}")
-        assert(lost.answer(LOADED).is_empty() and not lost.out.resend)
+        // From 1.17 on the game may have asked about it since.
+        let said = lost.answer(LOADED)
+        assert(if client < 755 { said.is_empty() } else { said == ["close_window"] }, "{client}: {said}")
+        assert(lost.out.wakes == (client >= 755))
+        // And that can come a moment after the word that the pack is there.
+        if client >= 755 { assert(lost.waits() == ["close_window"] and lost.wake(true).is_empty() and not lost.out.wakes, "{client}: {lost.names()}") }
+        assert(not lost.out.resend)
+        assert(lost.answer(LOADED).is_empty(), "{client}")
         _ = lost.server("custom_payload", made_of())
         assert((try offered_there(lost)).is_empty())
         // Another one came in its place meanwhile.
@@ -1937,7 +2040,7 @@ fn a_plugins_pack_brings_the_newer_sounds_too() ! Error {
             if fails {
                 // The one without them is many times smaller.
                 assert(says_in_world(mut rig, FAILED) == 0usize)
-                r = Reader.new(rig.out.body(rig.out.to_client[0]))
+                r = Reader.new(rig.out.body(rig.out.to_client[rig.out.to_client.len() - 1]))
                 assert((try r.string(MAX_STRING)) == JOINED, "{client}")
             }
             assert(says_in_world(mut rig, LOADED) == 1usize)
