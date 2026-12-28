@@ -18,13 +18,14 @@ import { CLIENTS } from './clients.js'
 import { LYING, entityHeight, entityId, entityKey, itemId, items, rarity } from './data.js'
 import { factsOf } from './facts.js'
 import { FACTS, facts } from './facts/all.mjs'
-import { VERSION, clientFile, fetchJar, locate } from './jar.js'
+import { SINCE } from './files.js'
+import { Jar, VERSION, clientFile, fetchJar, locate } from './jar.js'
 import { clear, engine, keep, kept, keyOf, sources, tables } from './kept.js'
 import { Lanes } from './lanes.js'
 import { above, below } from './mappings.js'
 import { FLAT } from './old.js'
 import { LOOKS, MOB_NUMBERS, PLACES, SHEETS, TYPES, dressMobs } from './mobs.js'
-import { isSquare, layOut } from './packing.js'
+import { atlas, isSquare, layOut } from './packing.js'
 import { MINECRAFT_DATA, OUT, ROOT } from './places.js'
 import { Bytes, filesOf, finish, keyOf as sameChange, plan, recipe } from './recipe.js'
 import { report } from './report.js'
@@ -265,8 +266,10 @@ async function main () {
     return pack && { ...pack, entry, files: new Map(pack.files) }
   }))
   const there = packs.filter(Boolean)
+  const clients = new Map()
   for (const p of there) {
     const client = await fetchJar(p.version)
+    clients.set(p, client)
     dressMobs(p, client, newest)
     dressWindows(p, client, newest)
   }
@@ -298,7 +301,9 @@ async function main () {
   const versions = there.map((p, i) => {
     const { sha1, cloudy, size, files } = done.sizes[i]
     if (`${said.get(p.protocols[0])}` !== `${[sha1, cloudy]}`) throw new Error(`the engine makes other packs for ${p.version}: ${said.get(p.protocols[0])}, not ${[sha1, cloudy]}`)
-    return { version: p.version, protocols: p.protocols, missingItems: p.lacks, items: p.items.filter(({ id }) => id < LYING).length - p.swaps, states: p.states.reduce((n, r) => n + r[1], 0), files, size, sha1, ...(cloudy !== sha1 && { cloudy }), ...(p.chosen && { blocks: p.blocks }), ...shownBy(p.mobs ?? []) }
+    // Up to 1.13.2 a game stands still the longer the more there is (`atlas`).
+    const large = p.protocols[0] < SINCE.widePictures && atlas(new Jar(p.version, '', fs.readFileSync(path.join(OUT, `${sha1}.zip`))), clients.get(p))
+    return { version: p.version, protocols: p.protocols, missingItems: p.lacks, items: p.items.filter(({ id }) => id < LYING).length - p.swaps, states: p.states.reduce((n, r) => n + r[1], 0), files, size, sha1, ...(cloudy !== sha1 && { cloudy }), ...(large && { atlas: large }), ...(p.chosen && { blocks: p.blocks }), ...shownBy(p.mobs ?? []) }
   })
   // Read back as the game would, unless the same pack made from the same was.
   const wrong = (await Promise.all(there.map(async (p, i) => {

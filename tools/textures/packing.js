@@ -73,6 +73,18 @@ export function laidOut (rects) {
   }
 }
 
+/** How many dots the pictures have that the models of `pack` and of its `client` name, each step of a moving one too: what a game puts on its large picture and makes smaller copies of. */
+export function atlas (pack, client) {
+  const paths = new Set([client, pack].flatMap(jar => [...jar.files.keys()].filter(path => /^assets\/\w+\/models\/.*\.json$/.test(path))))
+  const lies = path => [pack, client].find(jar => jar.files.has(path))
+  const pictures = new Set([...paths].flatMap(path => Object.values(JSON.parse(lies(path).readPath(path)).textures ?? {})).map(name => name.replace(/^minecraft:/, '')))
+  return [...pictures].map(name => name.includes(':') ? `assets/${name.replace(':', '/textures/')}.png` : `assets/minecraft/textures/${name}.png`).filter(lies)
+    .reduce((dots, path) => {
+      const png = lies(path).readPath(path)
+      return dots + png.readUInt32BE(16) * png.readUInt32BE(20)
+    }, 0)
+}
+
 const SHAPE = /^assets\/refract\/models\/item\/mob\/(\w+)\/[\w/]+\.json$/
 const PICTURE = /^assets\/refract\/textures\/item\/mob\/\w+\.png$/
 
