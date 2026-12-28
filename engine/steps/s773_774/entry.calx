@@ -16,8 +16,9 @@ module steps.s773_774.entry
 import state.{Bound, Dir, State}
 import step.{Step, Table}
 import steps.s773_774.border.{BorderInitialize, BorderLerpSize, BorderWarningDelay}
-import steps.s773_774.clientbound.{Advancements, AwardStats, ContainerContent, ContainerSetSlot, EntityEffect, EntityMetadata, EntityStatus, Explode, LevelParticles, Login, MerchantOffers, MountScreenOpen, OpenScreen, PlaceGhostRecipe, RecipeBookAdd, RemoveEntities, RemoveEntityEffect, SetCursorItem, SetEquipment, SetPlayerInventory, SetSelectedSlot, SetTime, Sound, SoundEntity, SpawnEntity, UpdateRecipes}
+import steps.s773_774.clientbound.{Advancements, Attributes, AwardStats, Center, ContainerContent, ContainerSetSlot, EntityEffect, EntityMetadata, EntityStatus, Explode, LevelParticles, Login, MerchantOffers, MountScreenOpen, OpenScreen, Passengers, PlaceGhostRecipe, RecipeBookAdd, RemoveEntities, RemoveEntityEffect, SetCursorItem, SetEquipment, SetPlayerInventory, SetSelectedSlot, SetTime, Sound, SoundEntity, SpawnEntity, UpdateRecipes}
 import steps.s773_774.registries.{RegistryData, UpdateTags}
+import steps.s773_774.ridden.{HEALTH}
 import steps.s773_774.serverbound.{ContainerClick, Dig, HeldItemSlot, SetCreativeModeSlot, Swing, TickEnd, UseEntity, UseItem, UseItemOn}
 import steps.s773_774.store.{Store, new_store, serve}
 
@@ -39,8 +40,11 @@ pub fn step() -> Step {
     t.custom<RemoveEntities>(down, play, cb, "entity_destroy")
     t.rewrite<EntityMetadata>(down, play, cb, "entity_metadata")
     t.custom<EntityStatus>(down, play, cb, "entity_status")
-    // What a nautilus and a parched have of their own starts at 16.
-    t.plain_below(down, play, cb, "entity_metadata", 16)
+    // The health of a nautilus is the first that isn't left alone.
+    t.plain_below(down, play, cb, "entity_metadata", i32(HEALTH))
+    t.custom<Passengers>(down, play, cb, "set_passengers")
+    t.custom<Attributes>(down, play, cb, "entity_update_attributes")
+    t.custom<Center>(down, play, cb, "update_view_position")
     t.rewrite<UpdateTags>(down, play, cb, "tags")
 
     // Clientbound play: the world border's times.
