@@ -49,6 +49,9 @@ function word (name, protocol) {
 
 const ids = new Map(JSON.parse(fs.readFileSync(path.join(repoRoot(), 'data/supplement/pc/26.4.1/items.json'))).map(row => [row.name, row]))
 
+/** The variants that say whether an item is used like the real one: as it is, and worn. */
+export const IN_USE_OF = ['plain', 'worn']
+
 /** `{ item, variant, components }` of every stack the sweep sends. `variants` limits it to some. */
 export function stacks (variants) {
   const out = []
@@ -65,7 +68,13 @@ export function stacks (variants) {
 
 export const both = (way, payload) => frame(Buffer.concat([Buffer.from([way]), payload]))
 
-const session = (protocol, pack) => ['--server', String(SERVER), '--client', String(protocol), '--state', 'join', '--bound', 'both', ...pack ? ['--pack', 'http://127.0.0.1:1/newer.zip', '--settings', 'newer_textures_1_8 = true'] : []]
+/** Refract's own pack, by its UUID, and where the client is told to get it from. Nobody fetches it here. */
+export const PACK = '5e7a0c1b-6f2d-4e83-a4d3-82e1b0c59467'
+export const PACK_URL = 'http://127.0.0.1:1/newer.zip'
+const PACKS = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'tools/textures/made.json'), 'utf8')).packs
+/** Whether players on `protocol` can have the pack. */
+export const hasPack = protocol => PACKS.some(p => p.protocols.includes(protocol))
+const session = (protocol, pack) => ['--server', String(SERVER), '--client', String(protocol), '--state', 'join', '--bound', 'both', ...pack ? ['--pack', PACK_URL, '--settings', 'newer_textures_1_8 = true'] : []]
 const input = packets => Buffer.concat(packets.map(([way, payload]) => both(way, payload)))
 
 /** Puts what xlate wrote on standard output with the packets it came of, each `{ client, server, problems }`. */
@@ -177,7 +186,7 @@ export function taken (protocol) {
     down('position', { teleportId: 1, ...at, dx: 0, dy: 0, dz: 0, yaw: 0, pitch: 0, flags: 0 }),
     up('position', { ...at, onGround: true, flags: { onGround: true, hasHorizontalCollision: false } }),
     down('chunk_batch_start', {}),
-    ...[3, 0].map(result => up('resource_pack_receive', { hash: '0'.repeat(40), uuid: '5e7a0c1b-6f2d-4e83-a4d3-82e1b0c59467', result })),
+    ...[3, 0].map(result => up('resource_pack_receive', { hash: '0'.repeat(40), uuid: PACK, result })),
     down('chunk_batch_finished', { batchSize: 0 })
   ]
 }
@@ -368,7 +377,8 @@ export function differences (item, shown, protocol, limit, lasts = false) {
   return out
 }
 
-const neverWears = (protocol, stack) => protocol >= 766 ? stack.components.some(c => c.type === 'unbreakable') : Boolean(stack.nbtData?.value && nbt.simplify(stack.nbtData).Unbreakable)
+/** Whether a client's stack says that it never wears out, which leaves it without a durability bar. A newer item is a sword or a tool like that with the pack on 1.9 to 1.13.2. */
+export const neverWears = (protocol, stack) => protocol >= 766 ? stack.components.some(c => c.type === 'unbreakable') : Boolean(stack.nbtData?.value && nbt.simplify(stack.nbtData).Unbreakable)
 
 const WORDS = [...KEYS].filter(([key]) => key.startsWith('attribute.name.')).flatMap(([, ranges]) => ranges)
 // Only horses jumped by an attribute then, so today's key has none of these before it.
@@ -385,10 +395,11 @@ function unreadModifiers (protocol, stack) {
 /** How many of its 13 pixels the bar has left: `ItemStack.getBarWidth`, the same in every version. */
 const bar = (damage, lasts) => Math.round(13 - damage * 13 / lasts)
 
-/** What is wrong with how worn `shown` looks with `seen` damage, for an `item` with `damage`, or null. */
-export function wrongBar (item, damage, shown, seen) {
+/** What is wrong with how worn `shown` looks with `seen` damage, for an `item` with `damage`, or null. `lasts` says that it never wears out (`neverWears`). */
+export function wrongBar (item, damage, shown, seen, lasts = false) {
   const [real, fake] = [FACTS[item].wears, FACTS[shown]?.wears]
   if (!real || !fake) return null
+  if (lasts) return 'no durability bar'
   const worn = damage > 0
   if (worn === seen > 0 && seen < fake && Math.abs(bar(damage, real) - bar(seen, fake)) <= 1) return null
   return `${real} uses shown as ${fake}`
@@ -424,7 +435,7 @@ function look (protocol, version, cases, came, { rows, back, faults: of }) {
     const today = todays(protocol, stack, shown)
     const native = (today === c.item && !strangeEgg(protocol, stack, shown)) || (names.names.has(c.item) && !notYet(c.item, protocol))
     if (c.variant === 'worn' && !native && !stack.components?.some(x => x.type === 'max_damage')) {
-      const wrong = neverWears(protocol, stack) ? 'no durability bar' : wrongBar(c.item, c.components[0].data, today, shown.damage)
+      const wrong = wrongBar(c.item, c.components[0].data, today, shown.damage, neverWears(protocol, stack))
       if (wrong && !wear.has(c.item)) {
         faults.push({ item: c.item, variant: 'plain', nr: 0, class: 'wear', detail: wrong })
         wear.add(c.item)
@@ -457,7 +468,7 @@ function look (protocol, version, cases, came, { rows, back, faults: of }) {
 }
 
 /**
- * Sends `cases` to `protocol` and back. Returns `{ protocol, sent, rows, faults }`: `rows` has per item
+ * Sends `cases` to `protocol` and back, with `pack` to a player who said yes to the pack. Returns `{ protocol, sent, rows, faults }`: `rows` has per item
  * what the client gets for the plain stack, `faults` every difference as `{ item, variant, class, detail }`.
  */
 export async function sweep (xlate, protocol, cases, pack = false) {
