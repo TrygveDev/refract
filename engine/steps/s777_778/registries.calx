@@ -6,6 +6,7 @@ import std.nbt.{Tag}
 import step.{Ctx, Handler}
 import steps.s777_778.clientbound.{round_trips}
 import steps.s777_778.maps.{poi}
+import steps.s777_778.own_lines.{NO_PICTURE}
 import steps.s777_778.shelved.{lists}
 import steps.s777_778.store.{Store, UNKNOWN_Y, new_store}
 import types.entries.{known, names_things}
@@ -53,7 +54,9 @@ impl Handler<Store> for RegistryData {
         let checked = names_things(registry)
         // What lies on a shelf has these by name.
         let listed = ctx.store.shelves.wants() and lists(registry)
-        if not checked and not listed and client < NEW_FORM_FROM {
+        // So has the item of a painting what is on it.
+        let pictures = registry == "minecraft:painting_variant" and client <= NO_PICTURE
+        if not checked and not listed and not pictures and client < NEW_FORM_FROM {
             ctx.pass()
             return
         }
@@ -65,7 +68,11 @@ impl Handler<Store> for RegistryData {
         let enchantments = registry == "minecraft:enchantment"
         if enchantments { ctx.store.down.unseen.clear() }
         let songs = registry == "minecraft:jukebox_song"
-        if songs { ctx.store.down.songs.clear() }
+        if songs {
+            ctx.store.down.songs.clear()
+            ctx.store.down.newer.clear_songs()
+        }
+        if pictures { ctx.store.down.newer.clear_pictures() }
         var keys = List<String>()
         var out = Writer.new()
         out.string(registry, MAX_STRING)
@@ -79,6 +86,8 @@ impl Handler<Store> for RegistryData {
             out.present(has)
             if not has {
                 if enchantments { ctx.store.down.unseen.learn(key, none, client) }
+                if songs { ctx.store.down.newer.learn_song(key, none) }
+                if pictures { ctx.store.down.newer.learn_picture(none) }
                 if dimensions {
                     // Data the client has in its known packs: not this step's to know.
                     ctx.store.min_ys.push(UNKNOWN_Y)
@@ -90,6 +99,8 @@ impl Handler<Store> for RegistryData {
                 ctx.store.min_ys.push(min_y(tag))
             }
             if enchantments { ctx.store.down.unseen.learn(key, tag, client) }
+            if songs { ctx.store.down.newer.learn_song(key, tag) }
+            if pictures { ctx.store.down.newer.learn_picture(tag) }
             if attributes {
                 strip_attribute(mut tag)
             }

@@ -61,7 +61,6 @@ What somebody saw who looked at whole evenings in Mojang's own games, worst firs
 [ITEMS](../ITEMS.md) lists what every item becomes on every version, and why where that isn't like the real one. *Measured* in the
 packets. What is left:
 
-- **A data pack's own music disc** has the line of the disc it was made from below its name, up to 1.20.4. *Read in code.*
 - **A spear's charge on foot does nothing on 1.8**, because the game walks slowly while it blocks with the sword it is shown. On
   a mount it should work, which was not played. Up to 1.21.10 a shield in the off hand goes up with every use of a spear, and slows the player too. *Read in the jars.*
 - **A spear in a frame or on the ground has the wrong light** with the pack: it is too bright from 1.9 to 1.14.4 and too dark from 1.15 to 1.20.4, because its model is pressed flat there
@@ -256,11 +255,10 @@ out. All *read in the client's files* unless it says otherwise.
   - A copper torch burns orange up to 1.21.8, and green in 26.4 and from 1.21.9 on. The game makes the flame by itself, for the torch it shows there. *Seen* on 1.21.3 to 1.21.8 (run 52182758217). The torch of the soul burns blue, so it is no nearer.
   - An ice ball breaks into splinters of a snowball from 1.21 to 1.21.3: those games look only at whether it is a snowball, and not at its picture. *Seen* on 1.21.1 and 1.21.3 with `ice-ball.json` on 28 December 2026, and right from 1.21.5 on.
     The splinters could be sent as particles of the item instead, where the ball was.
-  - The effect of an ominous bottle, the name of a painting, the honey of a hive and the use of a template are missing in tooltips.
   - Darkness makes the screen all black up to 1.16.5.
   - Up to 1.20.4 a stack without a tooltip leaves a small empty box. *Those games always draw the name.*
   - The scene of deaths and advancements was red on 1.8.9 to 1.20.4 (run 51632480429), by a fault of its own that is mended. Effects and hearts after a death are not judged before it has run again.
-- **What else shows on the way.** *Read in code*: pointing at a newer potion in the chat still says the old name. A swing after bone meal or feeding shows twice when the connection is slower than about 150 ms.
+- **What else shows on the way.** *Read in code*: a swing after bone meal or feeding shows twice when the connection is slower than about 150 ms.
 
 ### Joining and tags
 

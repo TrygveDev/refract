@@ -24,6 +24,10 @@ const MARK: str = "526566726163747c"
 
 /// 26.4's mace. 1.20.5 has one that hits another way, and gets a note of the numbers of this one (`steps.s777_778.numbers`).
 const MACE: i32 = 1399
+/// The two hives. Up to 1.21.1 a game that has them doesn't write how many bees and how much honey are in one, so each gets the lines
+/// (`steps.s777_778.newer_lines`).
+const HIVES: [i32; 2] = [1557, 1558]
+const NO_HONEY: i32 = 767
 /// One component, `map_id` 0, and none removed.
 const MAP_ZERO: str = "0100310100"
 
@@ -254,6 +258,10 @@ fn every_item_comes_back(part: usize) ! Error {
                 let (tint, code) = rarity_color(known.rarity, false)
                 if known.name != "" and not shown.contains(to_hex(String(if client < 393 { code } else { tint }).to_bytes())) {
                     wrong.push("{item} isn't {tint}: {shown}")
+                }
+            } else if client <= NO_HONEY and HIVES.to_list().contains(item) {
+                for line in ["Bees inside: ", "Honey level: "] {
+                    if not shown.contains(to_hex(line.to_bytes())) { wrong.push("{item} doesn't say {line}: {shown}") }
                 }
             } else if client >= 393 and shown.contains(MARK) and (client, item) != (766, MACE) {
                 wrong.push("{item} isn't a stand-in: {shown}")
