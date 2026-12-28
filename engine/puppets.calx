@@ -386,7 +386,7 @@ impl Strings {
         w.varint(BYTE)
         w.u8(INVISIBLE | (if shines { BURNS } else { 0 }))
         w.u8(END)
-        out.push(told(SHINES + (if shines { 1 } else { 0 }), self.metadata, w, [number(0usize), NONE, NONE]))
+        out.push(told(SHINES + (if shines { 1 } else { 0 }), self.metadata, w, [stand(0usize), NONE, NONE]))
     }
 
     /// Has all stands go to `places` within three ticks, and turn to `yaw`. With `next` they are to be there after one, on a way that isn't straight: the client goes
