@@ -1590,7 +1590,7 @@ impl Translator {
     fn hear(mut self, id: i32, body: List<u8>) -> Heard {
         let routes = self.routes.copy()
         if let hands = routes.value.own_hands {
-            if self.client_state(Bound.Serverbound) == State.Play and hands.stops(mut self.doings, id) { return Heard.Ours }
+            if self.client_state(Bound.Serverbound) == State.Play and hands.stops(mut self.doings, id, self.digger.now) { return Heard.Ours }
         }
         if let watch = routes.value.refusals {
             if self.client_state(Bound.Serverbound) == State.Play { watch.hears(mut self.clicked, id, body, self.digger.now) }
@@ -1945,7 +1945,10 @@ impl Translator {
                 known = goes
             }
             if moves { self.follow_mobs(id, known) }
-            if hears { for p in self.add_sounds(id, known) { self.enter(way, p.id, p.body.copy(), mut out) } }
+            if hears {
+                if self.moves_already(id, known) { return }
+                for p in self.add_sounds(id, known) { self.enter(way, p.id, p.body.copy(), mut out) }
+            }
             if who & FOR_PLAYED != 0 {
                 let (goes, more) = self.share_sounds(id, known)
                 for p in more { self.enter(way, p.id, p.body.copy(), mut out) }
@@ -2040,6 +2043,13 @@ impl Translator {
         }
     }
 
+    // Whether the server's packet `id` moves an arm that the client's game is moving by itself (`own_hands`).
+    fn moves_already(mut self, id: i32, body: List<u8>) -> bool {
+        let routes = self.routes.copy()
+        let hands = routes.value.own_hands else return false
+        return hands.again(mut self.doings, id, body, self.digger.now)
+    }
+
     // What the client hears ahead of the server's packet `id` that its game would wait for, and the push of a trident that is heard.
     fn add_sounds(mut self, id: i32, body: List<u8>) -> List<Sent> {
         let routes = self.routes.copy()
@@ -2126,7 +2136,7 @@ impl Translator {
         let work = routes.value.brushing else return
         let told = work.stroke(mut self.brush, self.digger.now, mut self.chance)
         if told.is_empty() { return }
-        self.doings.swings()
+        self.doings.swings(self.digger.now)
         self.send_all(told, mut out)
     }
 
