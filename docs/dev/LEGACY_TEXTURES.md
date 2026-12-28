@@ -1451,8 +1451,9 @@ The first visit counts from the player's yes, and coming back from the click on 
 The chat is what the server says every 200 ms while the discs are fetched, which is how to see whether the game stands still. The latest line of all came after 0.3 s, and with `main` too. The games use as much memory as before, within 2 MB, and the server 20 MB with both
 (runs 52377250541, 52377264401, 52377277180, 52377291464, 52381998086 and 52382003700). On 1.21.1 and 1.21.4 what a game loads when it comes back takes up to a tenth of a second more, as it is one pack more.
 
-**Seen** in Mojang's own 1.20.4, 1.20.6, 1.21.1, 1.21.3, 1.21.4 and 1.21.5 (`largest-discs.json`, run 52377380625): fetched while the player plays, with nothing loaded, and each disc in its own recording from the next visit on, after a restart in place too. On
-1.20.4 and 1.21.4 on a server with a pack of its own (run 52377032001), on 1.20.4 and 1.21.5 for a player who says no (run 52374075514), and for one whose game has lost its files (run 52385055217). That one sees for a moment that a pack failed. Bots have done
+**Seen** in Mojang's own 1.20.4, 1.20.6, 1.21.1, 1.21.3, 1.21.4 and 1.21.5 (`largest-discs.json`, run 52377380625): fetched while the player plays, with nothing loaded, and each disc in its own recording from the next visit on, after a restart in place too. One that
+has lost its files gets them again the same way (`largest-discs-lost.json`, all six in run 52401622973, and beside a server's own pack on 1.20.4 and 1.21.4 in run 52401627429). That player sees for a moment that a pack failed, and has the others up to half a second later than at the visit after it. On
+1.20.4 and 1.21.4 on a server with a pack of its own (run 52377032001), and on 1.20.4 and 1.21.5 for a player who says no (run 52374075514). Bots have done
 the same on all six, on a server without a network at its first start too (run 52377009990).
 
 **Up to 1.20.2 there is no good way.** Such a game holds one pack, and the next one takes its place. It loads each as soon as it is there, and shows a screen over the whole game while it fetches. So the discs would have to be in the one pack, and everybody would wait for them on the way in:
