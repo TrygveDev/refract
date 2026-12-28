@@ -938,8 +938,8 @@ has a button that opens the one beside it, and both ways start there. The comman
 is taken out of the stream in the top step, for these players only, so the server never sees it.
 
 **In strict mode** (`require-trusted-plugins=true`) a trusted plugin gets every capability it declares, so there is
-nothing more to allow. A plugin that is denied `net_http`, `files` or `persistence` still loads and translates. Without
-the last one the packs are made as usual, but nothing starts the chain over.
+nothing more to allow. A plugin that is denied `net_http`, `files`, `persistence` or `data_folder` still loads and translates. Without
+`persistence` the packs are made as usual, but nothing starts the chain over. Without `data_folder` [the largest music discs](#the-largest-discs) play an old one.
 
 What was looked at:
 
@@ -1373,13 +1373,14 @@ to be offered it while its player plays, it would load it at once, behind the lo
 - For that the pack is offered from an address where nothing is, so the game has it at once or not at all, and nobody waits for a download. A game drops all packs it was offered along with one that fails, so they are offered once more, without a question.
   The player has the textures and the sounds a moment later than usual, and their game fetches the discs again while they play. That is what happens to somebody who empties their game's folder, or plays on another computer.
 - A game keeps a file by its SHA-1 and the UUID it was offered under, and keeps the newest 20. The UUID is this server's own, or a game that had been on another server with Refract would have the file already.
+- After a restart in place Calcite can't tell in a connection's first frames whose it is. So the process before it hands that on together with the packs the game has (`kept_of` in `plugin/refract_plugin.calx`), and the discs go on as they are.
 - It needs `data_folder`, as a connection has to know at once whether its player's game has the file. Without that capability the discs' pack isn't made, and all is as it was.
 
 **When a game has its turn** (`engine/textures/discs.calx`). One at a time, half a minute after it has loaded the others, and only while nobody is on the way in, since it is the server's line that they share. Each has two seconds and what its pack takes at a megabyte a second
 before the next one begins. On a server where people never stop coming in, a game has its turn after ten minutes anyway.
 
 **Up to 1.20.2 there is no good way.** Such a game holds one pack, and the next one takes its place. It loads each as soon as it is there, and shows a screen over the whole game while it fetches. So the discs would have to be in the one pack, and everybody would wait for them on the way in:
-11 to 12.6 MB more on 1.19.4 to 1.20.2, 10 seconds with 10 Mbit/s, for six or seven discs. They stay as they were.
+11.2 MB more on 1.20 to 1.20.2 and 13.2 MB on 1.19.4, which is 9 to 11 seconds with 10 Mbit/s, for six or seven discs. They stay as they were.
 
 **A jukebox** (`with_recordings` in `steps/s777_778/registries.calx`). Up to 1.20.6 the song of a disc the game lacks is played by the name of its sound, so it goes the same way. From 1.21 on the game takes what it plays from
 the list of songs, which it gets before anybody knows whether it says yes to the pack. So each song the pack can have a recording of is in that list twice: as the server has it, and behind all of the server's with the pack's sound. A

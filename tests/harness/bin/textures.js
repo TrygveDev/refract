@@ -34,7 +34,7 @@ keeps, and with 1.8 bots that are asked in the chat. One server runs at a time.
   --standstill <a,b>  also join with games that stand still for 10 and 25 seconds to load the pack they are offered,
                      as those up to 1.12.2 can on a slow computer, and with one that is never heard of again,
                      which the server must let go. All at once, a minute and a half after the packs are made (default "none")
-  --velocity         with --standstill, through a Velocity that forwards nothing, the only kind that lets these versions in.
+  --velocity         with --standstill and --discs, through a Velocity that forwards nothing, the only kind that lets these versions in.
                      It needs Java 25
   --empty <a,b>      also join a server that has just got Refract and stood empty until it paused
                      (default "none")
@@ -159,7 +159,7 @@ run(async () => {
   }
   let discs = { ok: true, runs: [], problems: [] }
   if (values.discs !== 'none') {
-    discs = await runDiscs({ protocols: values.discs.split(',').map(v => toProtocol(v.trim())), task: slot, plugin, calcite: values.calcite, offline: values.offline, logDir: path.join(logDir, 'discs'), log })
+    discs = await runDiscs({ protocols: values.discs.split(',').map(v => toProtocol(v.trim())), task: slot, plugin, calcite: values.calcite, offline: values.offline, velocity: values.velocity, logDir: path.join(logDir, 'discs'), log })
     log(`the largest discs: ${discs.ok ? 'PASS' : 'FAIL'} ${discs.problems.join(' | ')}`)
   }
   const fetching = values.fetch === 'none' ? { ok: true, cases: [] } : await runFetching({ task: slot, plugin, calcite: values.calcite, logDir: path.join(logDir, 'fetch'), log, only })
