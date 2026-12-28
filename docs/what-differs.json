@@ -10,6 +10,7 @@
   {"up_to": "1.21.10", "what": "an enchanting table gives no hint of an enchantment the game lacks", "how": "read in code"},
   {"up_to": "1.21.8", "from": "1.9", "what": "with the pack, a copper golem turns its head around now and then without the sound of it", "how": "read in code"},
   {"up_to": "1.21.8", "from": "1.20.3", "what": "without the pack a shelf flaps for a moment when clicked", "how": "measured"},
+  {"up_to": "1.21.8", "from": "1.21.6", "what": "with the pack, a copper golem statue in water shows no cracks while it is dug", "how": "measured"},
   {"up_to": "1.21.5", "from": "1.9", "what": "with the pack, a newer block that is smaller than any older one shows no cracks while it is dug", "how": "measured"},
   {"up_to": "1.21.5", "what": "a dialog the server opens is a book with words to click, and what has to be typed is written in the chat", "how": "measured"},
   {"up_to": "1.21.3", "from": "1.21.2", "readme": "Players don't see their own spear being charged."},

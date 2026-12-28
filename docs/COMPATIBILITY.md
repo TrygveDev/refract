@@ -24,7 +24,7 @@ This page is about the newest code. The last release, 0.3.0, is a little behind 
 | 26.1 to 26.1.2 | 775 | ✅ | ✅ 26.1.2 | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 100 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 1.21.11 | 774 | ✅ | ✅ 1.21.11 | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 100 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 1.21.9 to 1.21.10 | 773 | ✅ | ✅ 1.21.10 | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 100 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | With the pack, a spear in somebody's hand points where their body faces, not where they look (1.9 to 1.21.10); without the pack, the player doesn't see their own spear being charged (1.21.4 to 1.21.10); the bar in the saddle of a nautilus doesn't show the two seconds until it can dash again (1.20.5 to 1.21.10); an enchanting table gives no hint of an enchantment the game lacks |
-| 1.21.7 to 1.21.8 | 772 | ✅ | ✅ 1.21.8 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 100 % | 🟩 97 % | 🟩 98 % | 🟩 95 % ▸ | With the pack, a copper golem turns its head around now and then without the sound of it (1.9 to 1.21.8); without the pack a shelf flaps for a moment when clicked (1.20.3 to 1.21.8) |
+| 1.21.7 to 1.21.8 | 772 | ✅ | ✅ 1.21.8 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 100 % | 🟩 97 % | 🟩 98 % | 🟩 95 % ▸ | With the pack, a copper golem turns its head around now and then without the sound of it (1.9 to 1.21.8); without the pack a shelf flaps for a moment when clicked (1.20.3 to 1.21.8); with the pack, a copper golem statue in water shows no cracks while it is dug (1.21.6 to 1.21.8) |
 | 1.21.6 | 771 | ✅ | ✅ 1.21.6 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 100 % | 🟩 97 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 1.21.5 | 770 | ✅ | ✅ 1.21.5 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 97 % | 🟩 98 % | 🟩 95 % ▸ | With the pack, a newer block that is smaller than any older one shows no cracks while it is dug (1.9 to 1.21.5); a dialog the server opens is a book with words to click, and what has to be typed is written in the chat |
 | 1.21.4 | 769 | ✅ | ✅ 1.21.4 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 97 % | 🟩 98 % | 🟩 95 % ▸ | |
@@ -106,6 +106,7 @@ has seen every one of them there. What was played is in the two columns behind t
 | An enchanting table gives no hint of an enchantment the game lacks | 1.8 to 1.21.10 | read in code |
 | With the pack, a copper golem turns its head around now and then without the sound of it | 1.9 to 1.21.8 | read in code |
 | Without the pack a shelf flaps for a moment when clicked | 1.20.3 to 1.21.8 | measured |
+| With the pack, a copper golem statue in water shows no cracks while it is dug | 1.21.6 to 1.21.8 | measured |
 | With the pack, a newer block that is smaller than any older one shows no cracks while it is dug | 1.9 to 1.21.5 | measured |
 | A dialog the server opens is a book with words to click, and what has to be typed is written in the chat | 1.8 to 1.21.5 | measured |
 | The player doesn't see their own spear being charged, only that of others | 1.21.2 to 1.21.3 | measured |
