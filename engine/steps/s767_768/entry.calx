@@ -10,7 +10,7 @@ module steps.s767_768.entry
 
 import state.{Bound, Dir, State}
 import step.{Step, Table}
-import steps.s767_768.clientbound.{Advancements, BlockAction, BlockChange, BlockEntityData, Chunk, ContainerClose, ContainerContent, ContainerSetData, ContainerSetSlot, EntityLook, EntityMetadata, EntityMoveLook, EntityStatus, EntityTeleport, Explode, HeldByServer, HorseScreenOpen, LevelEvent, LevelParticles, Login, MerchantOffers, MoveMinecart, MultiBlockChange, OpenScreen, PlayerRotation, Position, RelEntityMove, RemoveEntities, Respawn, SetCooldown, SetCursorItem, SetEquipment, SetPlayerInventory, Sound, SoundEntity, SpawnEntity, SpawnExperienceOrb, Statistics, SyncEntityPosition, UpdateAttributes, UpdateRecipes, UpdateTime}
+import steps.s767_768.clientbound.{Advancements, BlockAction, BlockChange, BlockEntityData, Chunk, ContainerClose, ContainerContent, ContainerSetData, ContainerSetSlot, EntityLook, EntityMetadata, EntityMoveLook, EntityStatus, EntityTeleport, Explode, HeldByServer, HorseScreenOpen, LevelEvent, LevelParticles, Login, MerchantOffers, MoveMinecart, MultiBlockChange, OpenScreen, PlayerRotation, Position, RelEntityMove, RemoveEntities, Respawn, SetCooldown, SetCursorItem, SetEquipment, SetPlayerInventory, Sound, SoundEntity, SpawnEntity, SpawnExperienceOrb, Statistics, SyncEntityPosition, Told, UpdateAttributes, UpdateRecipes, UpdateTime}
 import steps.s767_768.lines.{PlayerInfo, PlayerRemove}
 import steps.s767_768.recipes.{ChangeSettings, PlaceGhostRecipe, PlaceRecipe, RecipeBookAdd, RecipeBookRemove, RecipeBookSettings, SeenRecipe}
 import steps.s767_768.registries.{FeatureFlags, RegistryData, UpdateTags}
@@ -97,6 +97,9 @@ pub fn table() -> Table<Store> {
     t.rewrite<Statistics>(down, play, cb, "statistics")
     t.custom<Sound>(down, play, cb, "sound_effect")
     t.custom<SoundEntity>(down, play, cb, "entity_sound_effect")
+
+    // What a step says to another.
+    t.custom<Told>(down, play, cb, "custom_payload")
 
     // Serverbound play.
     t.rewrite<ClientInformation>(down, play, sb, "settings")
