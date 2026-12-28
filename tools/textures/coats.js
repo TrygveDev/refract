@@ -638,17 +638,17 @@ function bright (files, part) {
   const { model, x = 0, y = 0 } = part
   const { elements = [], textures } = resolve(files.newest, model)
   const its = part.pot ? elements.filter(crosses) : part.fill ? elements : elements.filter(e => e.shade === false)
-  if (part.uvlock || !its.length || its.some(e => Object.values(e.faces).some(f => f.rotation))) return null
+  if (part.uvlock && (x || y) || !its.length || its.some(e => Object.values(e.faces).some(f => f.rotation))) return null
   const shaded = !part.pot && its.length < elements.length
   const all = facesOf(files.newest, part, its)
   const shown = stretched(all)
-  if (!shown || shaded && (shown.length > 1 || Object.keys(lids(files.newest, part)).length)) return null
+  if (!shown || shaded && shown.length > 1) return null
   const lit = shown.map(([way, faces], i) => {
     const name = `coat/bright${x ? `_x${x}` : ''}${y ? `_y${y}` : ''}${i ? '_2' : ''}/${bare(model).replace(/^block\//, '')}`
     files.put(`assets/refract/models/${name}.json`, text({ textures: { particle: `#${all[0].name}`, ...Object.fromEntries(faces.map(f => [f.name, picked(files, part, textures[f.name])])) }, elements: faces.map(laidDown) }))
     return [`refract:${name}`, UPRIGHT + way]
   })
-  return shaded ? [rest(files, part, BRIGHT, 0), ...lit] : lit
+  return { shaded, lit }
 }
 
 // Where the lid of a chest that code.js made is joined, or nothing for all else.
@@ -657,8 +657,8 @@ const hingeOf = (newest, part) => ours(part) ? newest.json(`models/${part.model}
 function dress (files, part) {
   const out = []
   const { newest } = files
-  const all = files.protocol >= DISPLAYS && !ours(part) && bright(files, part)
-  if (all) return all
+  const { shaded, lit = [] } = (files.protocol >= DISPLAYS && !ours(part) && bright(files, part)) || {}
+  if (lit.length && !shaded) return lit
   if (ours(part)) {
     const spun = spunOf(files.protocol, newest, part)
     const { elements, textures } = resolve(newest, spun?.model ?? part.model)
@@ -704,8 +704,8 @@ function dress (files, part) {
   // are the two sides of mud bricks that have their picture mirrored.
   if (files.protocol < DISPLAYS && left.every(onEdge)) {
     for (const side of SIDES.keys()) if (left.some(s => s.side === side)) out.push(rest(files, part, 63 & ~(1 << side), side + 1))
-  } else out.push(rest(files, part, SIDES.reduce((all, side, i) => all | (own[side] ? 1 << i : 0), worn(files, [part])), 0))
-  return out
+  } else out.push(rest(files, part, SIDES.reduce((all, side, i) => all | (own[side] ? 1 << i : 0), worn(files, [part]) | (shaded ? BRIGHT : 0)), 0))
+  return [...out, ...lit]
 }
 
 // Some dots of a picture of 16 by 16 as few boxes: [first column, first row, and the column and row after the last].
@@ -864,13 +864,13 @@ export function dressCoats (files, coats, wears) {
   return { items: on.map(itemId), unders, patterns: [...known.keys()].map(k => JSON.parse(k)), blocks, models, numbers, bases: [...bases.values()].sort((a, b) => a.id - b.id), worn: wears && on.map(name => [wears.named(name), wears.uses(name)]) }
 }
 
-// What lies under a look: 0 for the stand-in, or its place in `unders` from 1 on, times 16, and 2 more if nothing of it is seen, so that its coat needn't be in front of it, and 1 more
+// What lies under a look: 0 for the stand-in, or its place in `unders` from 1 on, times 32, and 16 more if what flies off it is the block's own (`own` in under.js), 2 more if nothing of it is seen, so that its coat needn't be in front of it, and 1 more
 // if the block is only shown to who is near (`CLOSE` in engine/steps/s777_778/laid.calx): what nobody bumps into is small, and there can be hundreds of it in a meadow or a sea. `far` is for what is shown farther off all the same.
 // Where the coat goes along with what the game puts off its place, that comes on top: by how many eighths of a block, times 4.
 function codeOf (one, look, unders, protocol) {
   if (!one) return 0
   if (one.as !== undefined && !unders.includes(one.as)) unders.push(one.as)
-  return (one.as === undefined ? 0 : unders.indexOf(one.as) + 1) * 16 + (one.as === undefined || one.carrier || one.unseen ? 2 : 0) + (look.is.collision.length || one.far || protocol >= DISPLAYS ? 0 : 1)
+  return (one.as === undefined ? 0 : unders.indexOf(one.as) + 1) * 32 + (one.own ? 16 : 0) + (one.as === undefined || one.carrier || one.unseen ? 2 : 0) + (look.is.collision.length || one.far || protocol >= DISPLAYS ? 0 : 1)
 }
 
 // Which of `all`, as [how many models it has, how many fit], has the fewest and room for so many more.
