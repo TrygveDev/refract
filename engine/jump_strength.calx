@@ -94,6 +94,9 @@ impl Jumps {
 }
 
 impl Jumper {
+    /// How fast the client's player jumps.
+    pub fn leap(self) -> f64 { return NORMAL + LEVEL * f64(self.shown + 1) }
+
     // The level less one of Jump Boost with which the client jumps as the server has it.
     fn level(self) -> i32 {
         let real = if let b = self.boost { b.level } else { NONE }
