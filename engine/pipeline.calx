@@ -76,6 +76,7 @@ import geysers.{Geysers, Jets, Near, geysers}
 import halves.{Halves, Placing, Tried, halves}
 import refused.{Clicked, Refusals, refusals}
 import hold.{ANSWER_TICKS, Held, Kept}
+import jump_strength.{Jumper, Jumps, jumps}
 import kept_packs.{ANSWER, OFFERS, PackPackets, Packs, pack_packets}
 import in_the_way.{Aim, InTheWay, in_the_way}
 import later.{FORGET, Late, Later, WORK}
@@ -271,6 +272,8 @@ struct Routes {
     stacks: Packets?
     // The digs the client needs help with, or none if it digs as the server does.
     dig_speeds: DigSpeeds?
+    // What a client needs to jump as high as the server has its player jump.
+    jumps: Jumps?
     // What the client's game does by itself with a stand-in on a mob, or none if it has every item.
     clicks: MobClicks?
     // What the client picks by itself with a middle click, or none if it asks the server.
@@ -732,6 +735,7 @@ impl Atlas {
             }
         }
         let digs = dig_speeds(client, server, nodes[top].value.names[play], nodes[top].value.names[back], nodes[0].value.names[back])
+        let leaps = jumps(client, server, nodes[top].value.names[play])
         if let d = digs {
             for id in d.watched() {
                 if id >= 0 { fast[play][usize.wrap(id)] = -1 }
@@ -900,6 +904,7 @@ impl Atlas {
             stand_ins: mobs,
             stacks: stacks,
             dig_speeds: digs,
+            jumps: leaps,
             clicks: clicks,
             picks: picked,
             pours: poured,
@@ -1275,8 +1280,9 @@ pub struct Translator {
     whole: Whole? = none
     // The chunks the client has and the mobs that wait for theirs, for `early`.
     arrivals: Arrivals
-    // What the player digs with, for `dig_speeds`.
+    // What the player digs with, for `dig_speeds`, and how strong their legs are.
     digger: Digger = Digger {}
+    jumper: Jumper = Jumper {}
     // The newer sounds the client has from Refract's pack, for `sounds`.
     newer: Newer? = none
     // What the sounds of `events` are drawn from.
@@ -2490,9 +2496,17 @@ impl Translator {
         }
         var r = Reader.new(body)
         // A packet that can't be read is reported by the step that reads it.
-        let told = match digs.watch(mut self.digger, id, mut r) {
+        var told = match digs.watch(mut self.digger, id, mut r) {
             ok(w) => w,
             err(_) => Watched {},
+        }
+        // It watches some of the same packets.
+        if let j = routes.value.jumps {
+            r = Reader.new(r.into_bytes())
+            if let ok(more) = j.watch(mut self.jumper, self.digger.now, id, mut r) {
+                told.before.extend(more.before)
+                told.after.extend(more.after)
+            }
         }
         self.send_all(told.before, mut out)
         if not told.taken {

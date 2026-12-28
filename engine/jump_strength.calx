@@ -1,0 +1,130 @@
+/// Has a player jump as high as a plugin or a command says (`jump_strength`), on the games before 1.20.5, whose player always jumps with 0.42 blocks a tick.
+///
+/// They know Jump Boost, which adds a tenth to that for each level (`LivingEntity.getJumpPower`, 1.20.4 jar; the same in 1.8.9, 1.12.2 and 1.16.5). A level is a signed byte, and one
+/// below zero takes as much away. So the client gets the level that comes closest, a twentieth off at most, for as long as the server has changed the strength. It has no
+/// particles and no icon, but nothing keeps an effect out of the inventory. A Jump Boost of the server's keeps its look and its time, and only its level changes. The
+/// server never hears of it, and works out by itself whom a fall hurts.
+///
+/// On honey a game halves the 0.42 and not what the effect adds, so who has strong legs jumps higher there than on 26.4.1. And a game plays the sound of a fall by itself, for one that hurts
+/// by its own count, in which Jump Boost makes a fall as many blocks shorter as it has levels.
+///
+/// All this is at the server's end of the chain and in the server's format.
+module jump_strength
+
+import dig_speed.{ATTRIBUTE_FROM, Given, NONE, Sent, Watched, attributes, given_in, leveled}
+import mappings.mobs.{NEWEST}
+import wire.{Reader, Writer, WireError}
+import world_events.{place}
+
+/// The server's numbers (26.4.1) of the attribute and the effect.
+const JUMP_STRENGTH: i32 = 19
+const JUMP_BOOST: i32 = 7
+
+/// How strong a player's legs are, and what a level adds.
+const NORMAL: f64 = 0.42
+const LEVEL: f64 = 0.1
+/// The most the server takes for it (`Attributes`).
+const MOST: f64 = 32.0
+
+/// With less than this a player doesn't jump at all (`LivingEntity.jumpFromGround`, 26.4.1 jar), and so many levels leave them on the ground.
+const LEAST: f64 = 0.00001
+const NO_JUMP: i32 = -5
+
+/// The highest level less one a byte can say.
+const HIGHEST: i32 = 127
+
+/// The server's packets this has to see.
+pub struct Jumps {
+    login: i32
+    respawn: i32
+    attributes: i32
+    effect: i32
+    effect_end: i32
+}
+
+/// The player of one connection: who it is, how strong their legs are, the Jump Boost the server gave them, and the level less one the client has.
+pub struct Jumper {
+    me: i32 = -1
+    strength: f64 = NORMAL
+    boost: Given? = none
+    shown: i32 = NONE
+}
+
+/// What a client of protocol `client` needs on a server of protocol `server`, whose play packets are `clientbound`. None if its game knows the strength.
+pub fn jumps(client: i32, server: i32, clientbound: List<str>) -> Jumps? {
+    if server != NEWEST or client >= ATTRIBUTE_FROM { return none }
+    return some(Jumps { login: place(clientbound, "login"), respawn: place(clientbound, "respawn"), attributes: place(clientbound, "entity_update_attributes"), effect: place(clientbound, "entity_effect"), effect_end: place(clientbound, "remove_entity_effect") })
+}
+
+impl Jumps {
+    /// Looks at the server's packet `id`, which `r` is at the start of and which comes in tick `now`. Returns what the client is to be told before and after it.
+    pub fn watch(self, j: mut Jumper, now: i64, id: i32, r: mut Reader) -> Watched ! WireError {
+        var out = Watched {}
+        if id == self.login {
+            j = Jumper { me: try r.i32() }
+        } else if id == self.respawn {
+            // The client makes a new player without effects, and keeps the attributes only if the last byte says so.
+            let rest = r.left().saturating_sub(1)
+            try r.skip(rest)
+            j = Jumper { me: j.me, strength: if try r.u8() & 1 == 0 { NORMAL } else { j.strength } }
+            out.after = self.tell(mut j, now)
+        } else if id == self.attributes {
+            if try r.varint() != j.me { return out }
+            for a in try attributes(mut r) { if a.id == JUMP_STRENGTH { j.strength = a.value.max(0.0).min(MOST) } }
+            out.after = self.tell(mut j, now)
+        } else if id == self.effect or id == self.effect_end {
+            if try r.varint() != j.me or try r.varint() != JUMP_BOOST { return out }
+            j.boost = if id == self.effect { some(try given_in(mut r, now)) } else { none }
+            let level = if let b = j.boost { b.level } else { NONE }
+            // An older game doesn't take a lower level in the place of a higher one. The end is the server's own word.
+            if level != NONE and level < j.shown { out.before = leveled((self.effect, self.effect_end), j.me, now, JUMP_BOOST, j.shown, NONE, none) }
+            j.shown = level
+            out.after = self.tell(mut j, now)
+        }
+        return out
+    }
+
+    // Gives the client the level it needs, if it has another.
+    fn tell(self, j: mut Jumper, now: i64) -> List<Sent> {
+        let wanted = j.level()
+        let out = leveled((self.effect, self.effect_end), j.me, now, JUMP_BOOST, j.shown, wanted, j.boost)
+        j.shown = wanted
+        return out
+    }
+}
+
+impl Jumper {
+    // The level less one of Jump Boost with which the client jumps as the server has it.
+    fn level(self) -> i32 {
+        let real = if let b = self.boost { b.level } else { NONE }
+        if (self.strength - NORMAL).abs() < 0.0001 { return real }
+        let power = self.strength + LEVEL * f64(real + 1)
+        let levels = if power <= LEAST { NO_JUMP } else { i32.wrap(i64.round((power - NORMAL) / LEVEL)) }
+        return (levels - 1).min(HIGHEST)
+    }
+}
+
+// A Jump Boost of the server's.
+fn boosted(level: i32) -> Given? ! WireError {
+    var w = Writer.new()
+    w.varint(level)
+    w.varint(600)
+    w.u8(6)
+    var r = Reader.new(w.into_bytes())
+    return some(try given_in(mut r, 0))
+}
+
+@test
+fn a_level_is_at_most_a_twentieth_off() ! Error {
+    for n in 1..130 {
+        let strength = f64(n) * 0.1 + 0.003
+        let power = NORMAL + LEVEL * f64((Jumper { strength: strength }).level() + 1)
+        assert((power - strength).abs() < 0.0501, "{strength}: {power}")
+    }
+    // The server's own number is a little below 0.42.
+    assert((Jumper { strength: 0.41999998688697815 }).level() == NONE)
+    // Who may not jump stays down, and who has the server's Jump Boost as well does as on 26.4.1.
+    assert((Jumper { strength: 0.0 }).level() == NO_JUMP - 1 and (Jumper { strength: 32.0 }).level() == HIGHEST)
+    assert((Jumper { strength: 0.0, boost: try boosted(1) }).level() == -3 and (Jumper { boost: try boosted(1) }).level() == 1)
+    assert((Jumper { strength: 0.9, boost: try boosted(1) }).level() == 6)
+}

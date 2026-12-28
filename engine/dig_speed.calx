@@ -52,8 +52,8 @@ import wire.{Position, Reader, WireError, Writer}
 /// The first protocol (26.4) that digs every block of 26.4.1 as the server does. A test looks at every block.
 const ALIKE_FROM: i32 = 778
 
-/// The first protocol (1.20.5) whose players have a `block_break_speed`.
-const ATTRIBUTE_FROM: i32 = 766
+/// The first protocol (1.20.5) whose players have a `block_break_speed`, and a jump strength.
+pub const ATTRIBUTE_FROM: i32 = 766
 
 /// The first protocol (1.21) whose players have a `mining_efficiency`, and the modifier of it that a tool's own Efficiency is, which the games before
 /// work out from the tool.
@@ -106,7 +106,7 @@ const STILL: i32 = 5
 /// The level less one of haste that leaves nothing of the speed: 1 + 0.2 × (-6 + 1), which is 0 to the last bit.
 const NOTHING: i32 = -6
 /// An effect the client doesn't have.
-const NONE: i32 = -1
+pub const NONE: i32 = -1
 /// The first protocol (1.13) with conduit power. Its game takes the higher of that and haste, and one it doesn't have counts as 0
 /// (`MobEffectUtil.getDigSpeedAmplification`), so it needs both to have no speed.
 const CONDUIT_FROM: i32 = 393
@@ -207,10 +207,45 @@ pub struct DigSpeeds {
 }
 
 /// An effect the server gave the player: its level less one, the tick it ends in or -1, and its flags.
-struct Given {
-    level: i32
+pub struct Given {
+    pub level: i32
     until: i64
     flags: u8
+}
+
+/// Reads the rest of an `entity_effect`, behind the effect, that comes in tick `now`.
+pub fn given_in(r: mut Reader, now: i64) -> Given ! WireError {
+    let level = try r.varint()
+    let duration = try r.varint()
+    return Given { level: level, until: if duration < 0 { -1 } else { now + i64(duration) }, flags: try r.u8() }
+}
+
+/// What a client is told whose player `me` has `effect` at the level less one `had` and is to have it at `level`. `packets` are the server's numbers of `entity_effect` and
+/// `remove_entity_effect`. One the server gave keeps its look and its time. Older games (seen in 1.12.2, not in 1.16.5) keep the higher level of the one they have
+/// and the one they get, so an effect ends before it comes back lower.
+pub fn leveled(packets: (i32, i32), me: i32, now: i64, effect: i32, had: i32, level: i32, by: Given?) -> List<Sent> {
+    var out = List<Sent>()
+    if level == had { return out }
+    if had != NONE and (level < had or had < NONE) {
+        var w = Writer.new()
+        w.varint(me)
+        w.varint(effect)
+        out.push(Sent { id: packets.1, body: w.into_bytes() })
+    }
+    if level == NONE { return out }
+    var w = Writer.new()
+    w.varint(me)
+    w.varint(effect)
+    w.varint(level)
+    if let g = by {
+        w.varint(if g.until < 0 { -1 } else { i32.wrap((g.until - now).max(1)) })
+        w.u8(g.flags)
+    } else {
+        w.varint(DURATION)
+        w.u8(0)
+    }
+    out.push(Sent { id: packets.0, body: w.into_bytes() })
+    return out
 }
 
 /// A click that took a block away for the client and waits for the server's time.
@@ -439,7 +474,7 @@ impl DigSpeeds {
             out.after = self.help(mut d, false)
         } else if id == self.attributes {
             if try r.varint() == d.me {
-                let lost = try attributes(mut d, mut r) and d.factor != none
+                let lost = try note(mut d, mut r) and d.factor != none
                 out.after = self.help(mut d, lost)
             }
         } else if id == self.effect {
@@ -447,9 +482,8 @@ impl DigSpeeds {
                 return out
             }
             let effect = try r.varint()
-            let level = try r.varint()
-            let duration = try r.varint()
-            let given = Given { level: level, until: if duration < 0 { -1 } else { d.now + i64(duration) }, flags: try r.u8() }
+            let given = try given_in(mut r, d.now)
+            let level = given.level
             if effect == HASTE {
                 if level < d.shown.0 { out.before.push(self.ended(d, HASTE)) }
                 d.haste = some(given)
@@ -1069,33 +1103,11 @@ impl DigSpeeds {
         return Sent { id: self.effect_end, body: w.into_bytes() }
     }
 
-    // Brings haste, mining fatigue and conduit power to these levels on the client. One the server gave keeps its look
-    // and its time. Older games (seen in 1.12.2, not in 1.16.5) keep the higher level of the one they have
-    // and the one they get, so an effect ends before it comes back lower.
+    // Brings haste, mining fatigue and conduit power to these levels on the client.
     fn show(self, d: mut Digger, wanted: (i32, i32, i32)) -> List<Sent> {
         var out = List<Sent>()
         for (effect, level, had, given) in [(HASTE, wanted.0, d.shown.0, d.haste), (MINING_FATIGUE, wanted.1, d.shown.1, d.fatigue), (CONDUIT_POWER, wanted.2, d.shown.2, d.conduit)] {
-            if level == had {
-                continue
-            }
-            if had != NONE and (level < had or had < NONE) {
-                out.push(self.ended(d, effect))
-            }
-            if level == NONE {
-                continue
-            }
-            var w = Writer.new()
-            w.varint(d.me)
-            w.varint(effect)
-            w.varint(level)
-            if let g = given {
-                w.varint(if g.until < 0 { -1 } else { i32.wrap((g.until - d.now).max(1)) })
-                w.u8(g.flags)
-            } else {
-                w.varint(DURATION)
-                w.u8(0)
-            }
-            out.push(Sent { id: self.effect, body: w.into_bytes() })
+            out.extend(leveled((self.effect, self.effect_end), d.me, d.now, effect, had, level, given))
         }
         d.shown = wanted
         return out
@@ -1201,9 +1213,20 @@ impl Digger {
     }
 }
 
-// Reads what the player's attributes say of the speed of a dig. Returns whether the speed is among them.
-fn attributes(d: mut Digger, r: mut Reader) -> bool ! WireError {
-    var found = false
+/// One of the attributes in an `entity_update_attributes`: its number, its base value, how many modifiers it has, their bytes, and what all that comes to. `enchanted` is
+/// what the tool in the hand adds by its own Efficiency.
+pub struct Attribute {
+    pub id: i32
+    base: f64
+    count: i32
+    modifiers: List<u8>
+    pub value: f64
+    enchanted: f64
+}
+
+/// Reads the rest of such a packet, behind the entity (`AttributeInstance.calculateValue`, 26.4.1 jar).
+pub fn attributes(r: mut Reader) -> List<Attribute> ! WireError {
+    var out = List<Attribute>()
     for _ in 0usize..try r.count(MAX_LIST) {
         let id = try r.varint()
         let base = try r.f64()
@@ -1223,19 +1246,28 @@ fn attributes(d: mut Digger, r: mut Reader) -> bool ! WireError {
                 total *= 1.0 + amount
             }
         }
-        // Neither attribute goes past these (`Attributes`).
-        let value = (added * (1.0 + times) * total).max(0.0).min(1024.0)
-        if id == BREAK_SPEED {
-            var w = Writer.new()
-            r.copy_since(from, mut w)
-            d.base = base
-            d.count = i32.wrap(count)
-            d.modifiers = w.into_bytes()
+        var w = Writer.new()
+        r.copy_since(from, mut w)
+        out.push(Attribute { id: id, base: base, count: i32.wrap(count), modifiers: w.into_bytes(), value: added * (1.0 + times) * total, enchanted: enchanted })
+    }
+    return out
+}
+
+// Notes what the player's attributes say of the speed of a dig. Returns whether the speed is among them.
+fn note(d: mut Digger, r: mut Reader) -> bool ! WireError {
+    var found = false
+    for a in try attributes(mut r) {
+        // Neither goes past these (`Attributes`).
+        let value = a.value.max(0.0).min(1024.0)
+        if a.id == BREAK_SPEED {
+            d.base = a.base
+            d.count = a.count
+            d.modifiers = a.modifiers.copy()
             d.speed = value
             found = true
-        } else if id == MINING_EFFICIENCY {
+        } else if a.id == MINING_EFFICIENCY {
             d.efficiency = value
-            d.enchanted = enchanted
+            d.enchanted = a.enchanted
         }
     }
     return found
