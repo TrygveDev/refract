@@ -67,6 +67,8 @@ What somebody saw who looked at whole evenings in Mojang's own games, worst firs
 - **The first player on 1.20.3 to 1.21.8 beside a server's own pack of an old format** plays that visit without the newer textures. Those games hold both packs, but
   need a copy of the server's with a format they can read, and it is made when the first of them comes. Up to 1.20.2 they get it while they play. Begun on the
   branch `textures/copy-while-playing`.
+- **Cauldrons of lava and powder snow don't match the others** up to 1.12.2: the pack gives them today's sides, and the empty one and the one with water have that game's own. *Seen* on 1.10.2 and 1.11.2 (run 52277201871). The
+  recipe could take the sides from the game's own cauldron there.
 - **Three items are lit a little differently in a slot** up to 1.16.5: `calibrated_sculk_sensor`, `shelf_mushroom` and `decorated_pot`.
   *Seen in Mojang's own client.* Those games can't light them from the front, see [LEGACY_TEXTURES](LEGACY_TEXTURES.md).
 
@@ -216,6 +218,8 @@ packets. What is left:
 - **A player whose weight a plugin changed** climbs ladders and swims as with an ordinary one up to 1.20.4, and so does who wears elytra (`engine/weight.calx`). A level comes a round trip after the move it goes by, so the start of each
   jump is as ever: a quarter of the weight gives 3.2 to 3.5 blocks of 3.7 at 0 ms, and mostly 2.8 to 3.5 at 100 ms. 1.8 has to be told each speed. There a line that comes unevenly makes such a jump jerk, and a heavier player jumps
   nearly as high as ever on a slow one and only comes down faster.
+- **Who rides and is turned by the server looks straight ahead again** on 1.16 to 1.16.5. *Seen* on 1.16.5 (run 52279217681). Those games get off with every `position`, so the step seats them again right behind it
+  (*read in code*, `send_player` in `engine/steps/s754_755/shift.calx`), and after that they look ahead. Only a command or a plugin turns somebody who rides.
 - **1.8 has no off hand.** What is there can't be seen or used, but for a shield, which goes up when the player blocks with a sword (`steps/s047_107/off_hand.calx`). Its inventory has no slot for it, and the game holds one
   thing at a time.
 - **A geyser doesn't throw up a boat or a mount** the player steers, up to 26.1. The server leaves that to the game of who steers, and those have no geysers. The player alone is pushed by an explosion that is nothing else (`engine/geysers.calx`),
@@ -349,7 +353,7 @@ out. All *read in the client's files* unless it says otherwise.
   runs Linux programs only, so it takes such a computer, or a whole Windows inside qemu.
 - **The Linux ARM64 library is only played in drag and drop**, on GitHub's machines: every version joins once, and a restart. The 52 whole sessions and Mojang's own client run on x64 alone, and how long
   a call takes on a small ARM machine isn't measured. Start: `sessions` in `.github/workflows/release-file.yml`.
-- **`evening-more` isn't played with the pack on ten versions between 1.10.2 and 1.21.1 yet**, and nobody has played an evening without the pack on 1.20.6 or from 1.21.5 on. [EVENINGS](EVENINGS.md#the-scenes) has the list.
+- **Five of the nine evenings aren't played without the pack** on 1.20.6 and from 1.21.5 on, and none on 1.21.3, 1.21.6, 1.21.10, 26.1.2 and 26.3. The four that were showed nothing new. [EVENINGS](EVENINGS.md#the-scenes) has the list.
 - **The audit of meanings** asks of every number in a packet whether it still says the same to an older game. [Every entity](TESTING.md#every-entity) does it in `ci` for the data of each mob and boat, with the pack and without, and
   [`semantics.js`](TESTING.md#the-meaning-of-every-field) for one step at a time, when somebody runs it. Read against the jars in December 2026 and in order: map colors, `craft_progress_bar`, types of command arguments, the `MC|*` channels, `edit_book`,
   paintings and orbs, what comes with the login, biomes with a particle the client lacks, world events, and the numbers in the engine's own tables. Not in a check yet: what a mob does with a number that is no mood, such as a ravager's roar.
