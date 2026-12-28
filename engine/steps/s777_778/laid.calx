@@ -85,7 +85,13 @@ const PUSHED: i32 = 12
 /// so there is nothing to climb, and such vines have a sapling that isn't drawn, as flowers do. Lichen and the like lie flat against the ceiling, and are right with the vine.
 const LOOSE: i32 = 10536
 const SAPLING: i32 = 31
-const HANGS: [(i32, i32); 2] = [(25163, 25216), (35723, 35776)]
+
+/// Those that hang, which are weeping vines and cave vines. They only stay below others of theirs or below a ceiling, so where there is none of them above, there is a ceiling. `Coated.shut` doesn't always know of that: not of
+/// one in the section above, and not of one that was there before the vine when that was planted.
+const HANG: [(i32, i32); 2] = [(25163, 25189), (35723, 35776)]
+
+/// Twisting vines grow upward, and have a ceiling above them only if they have grown to one.
+const GROW: (i32, i32) = (25190, 25216)
 
 /// In `Coated.shut`: a solid block is above.
 const ROOF: i32 = 2
@@ -474,7 +480,7 @@ fn nearest(chunks: Map<i64, List<Coated>>, coats: Coats, most: usize, far: i32, 
                     if shown.contains(key_of(at)) { as = held(away) } else if away > NEW * NEW { continue }
                 }
                 counts[usize.wrap(as)] += count
-                all.push(Near { away: away, counts: as, at: at, kind: kind, sides: sides, hangs: shut & ROOF != 0 and HANGS.any(|h| state >= h.0 and state <= h.1) })
+                all.push(Near { away: away, counts: as, at: at, kind: kind, sides: sides, roof: shut & ROOF != 0 })
             }
         }
     }
@@ -489,6 +495,9 @@ fn nearest(chunks: Map<i64, List<Coated>>, coats: Coats, most: usize, far: i32, 
 
 // The place of block state `state` in `unders`, from 1 on, or 0.
 fn place_among(unders: List<i32>, state: i32) -> i32 { return if let i = unders.position(|u| u == state) { i32.wrap(i) + 1 } else { 0 } }
+
+// Whether block state `state` is a vine that hangs.
+fn hangs(state: i32) -> bool { return HANG.any(|h| state >= h.0 and state <= h.1) }
 
 fn chunk_key(x: i32, z: i32) -> i64 { return (i64(x) << 32) | (i64(z) & 0xFFFFFFFF) }
 
@@ -564,8 +573,8 @@ struct Near {
     at: Position
     kind: usize
     sides: i32
-    /// Whether it is one of `HANGS` right under a solid block.
-    hangs: bool
+    /// Whether a solid block is known to be right above it.
+    roof: bool
 }
 
 impl Laid {
@@ -726,6 +735,12 @@ impl Laid {
         let i = found.position(|s| s.section == at.y >> 4) else return -1
         let (n, there) = found[i].find(index_of(at))
         return if there { state_of(found[i].blocks[n]) } else { -1 }
+    }
+
+    // Whether `near`, of block state `state`, is a vine right below a ceiling.
+    fn below_a_ceiling(self, near: Near, state: i32) -> bool {
+        if state >= GROW.0 and state <= GROW.1 { return near.roof }
+        return hangs(state) and (near.roof or not hangs(self.state_at(Position { x: near.at.x, y: near.at.y + 1, z: near.at.z })))
     }
 
     /// How many models block state `state` has: 0 for nearly every one.
@@ -933,7 +948,7 @@ impl Laid {
             let key = key_of(near.at)
             let state = kinds[near.kind].state
             var under = kinds[near.kind].under.place
-            if near.hangs and under > 0 and under == self.loose.0 and self.loose.1 > 0 { under = self.loose.1 }
+            if under > 0 and under == self.loose.0 and self.loose.1 > 0 and self.below_a_ceiling(near, state) { under = self.loose.1 }
             let leans = kinds[near.kind].under.leans
             var way = if self.plates { (0, 0, 0, ring_of(near.away)) } else if kinds[near.kind].under.unseen { (0, 0, 0, 0) } else { moved(near.at, near.away, eye) }
             var (first, ids, was, moved_before, had) = (0, IN_ORDER, 0, way, 0)
@@ -1257,36 +1272,51 @@ fn vines_right_under_a_ceiling_can_be_aimed_at() {
         // Something else with a vine under it, such as glow lichen.
         var flat = -1
         for (first, count) in looks.coats.runs() {
-            for state in first..first + count { if looks.coats.lies(state) == some(LOOSE) and not HANGS.any(|h| state >= h.0 and state <= h.1) { flat = state } }
+            for state in first..first + count { if looks.coats.lies(state) == some(LOOSE) and not hangs(state) and (state < GROW.0 or state > GROW.1) { flat = state } }
         }
         assert(flat != -1 and looks.coats.lies(vines) == some(LOOSE), "{client}")
         var laid = Laid.new()
         laid.serve(client)
         laid.dress(looks.coats, looks.how, MOST, unders: looks.coats.unders.copy())
         laid.went((0.5, 64.0, 0.5))
+        // Planted below a stone that was there before, of which nothing is known.
         let (at, over) = (Position { x: 3, y: 66, z: 2 }, Position { x: 3, y: 67, z: 2 })
         laid.set(at, vines)
-        assert(told_of(mut laid, at) == LOOSE, "{client}: {vines}")
-        laid.set(over, 1)
         assert(told_of(mut laid, at) == SAPLING and laid.under(at, vines) == some(SAPLING), "{client}: {vines}")
-        laid.set(over, 0)
-        assert(told_of(mut laid, at) == LOOSE, "{client}: {vines}")
+        // A player can climb those that hang from it.
+        let below = Position { x: 3, y: 65, z: 2 }
+        laid.set(below, vines)
+        assert(told_of(mut laid, below) == LOOSE and laid.under(at, vines) == some(SAPLING), "{client}: {vines}")
+        // Another grows in its place, with one of them above.
+        laid.set(over, vines)
+        _ = laid.look()
+        assert(laid.under(over, vines) == some(SAPLING) and laid.under(at, vines) == some(LOOSE), "{client}: {vines}")
         laid.set(over, 1)
+        assert(told_of(mut laid, at) == SAPLING, "{client}: {vines}")
         laid.set(at, flat)
         // The packet that says so brings what lies under it.
         _ = laid.look()
         assert(laid.under(at, flat) == some(LOOSE), "{client}: {flat}")
+        // The one above is in the section above this one.
+        let (low, high) = (Position { x: 5, y: 63, z: 2 }, Position { x: 5, y: 64, z: 2 })
+        laid.set(high, vines)
+        laid.set(low, vines)
+        _ = laid.look()
+        assert(laid.under(high, vines) == some(SAPLING) and laid.under(low, vines) == some(LOOSE), "{client}: {vines}")
+        // Twisting vines grow up from the floor, and there is a ceiling only where one is known of.
+        laid.set(at, GROW.0)
+        laid.set(over, 0)
+        _ = laid.look()
+        assert(laid.under(at, GROW.0) == some(LOOSE), "{client}")
+        laid.set(over, 1)
+        _ = laid.look()
+        assert(laid.under(at, GROW.0) == some(SAPLING), "{client}")
         // A chunk brings the same, however many there are of each in a section.
         var section = Coated.new(4)
-        var solid: [u64; 64] = [0; 64]
-        for (i, place) in [Position { x: 2, y: 66, z: 2 }, at].enumerate() {
-            section.add(usize.wrap(index_of(place)), vines, looks.coats.count(vines))
-            if i == 1 { solid[usize.wrap(index_of(over) >> 6)] = 1u64 << u64.wrap(index_of(over) & 63) }
-        }
-        section.lies_in(solid)
+        for place in [Position { x: 2, y: 65, z: 2 }, Position { x: 2, y: 66, z: 2 }] { section.add(usize.wrap(index_of(place)), vines, looks.coats.count(vines)) }
         laid.load(0, 0, [section].to_list())
         _ = laid.look()
-        assert(laid.under(at, vines) == some(SAPLING) and laid.under(Position { x: 2, y: 66, z: 2 }, vines) == some(LOOSE), "{client}: {vines}")
+        assert(laid.under(Position { x: 2, y: 66, z: 2 }, vines) == some(SAPLING) and laid.under(Position { x: 2, y: 65, z: 2 }, vines) == some(LOOSE), "{client}: {vines}")
     }
 }
 
