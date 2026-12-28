@@ -1,0 +1,104 @@
+/// What the server said of recipes, as it came: those of the stonecutter, and the ones the player knows. Both name items that a client with Refract's
+/// pack is shown otherwise than one without, and the server says neither twice. So one that takes its pack in the world, or loses it, is told of all of
+/// them once more (`Ctx.again`). A player who knows every recipe of vanilla costs 86 KB for that.
+module steps.s777_778.learned
+
+import wire.{Writer}
+
+/// The flag of a recipe that is marked as new. The other one, 1, has a note shown for it (`ClientboundRecipeBookAddPacket.Entry`, 26.4.1 jar).
+const MARKED: u8 = 2
+
+pub struct Learned {
+    /// `declare_recipes`, empty before it has come.
+    pub declared: List<u8> = []
+    // Where each recipe the player knows is in `bytes`, from its number to its flags.
+    known: LinkedMap<i32, (usize, usize)>
+    bytes: List<u8> = []
+    // How many of those are of recipes that are gone or were told of again since.
+    old: usize = 0
+}
+
+impl Learned {
+    pub fn new() -> Learned { return Learned { known: LinkedMap<i32, (usize, usize)>() } }
+
+    /// Learns the recipes of a `recipe_book_add`: the packet, and the number of each with where it is in there. `all` says that the player knows no others.
+    pub fn add(mut self, body: List<u8>, each: List<(i32, usize, usize)>, all: bool) {
+        if all { self.known.clear() }
+        if self.known.is_empty() {
+            self.bytes.clear()
+            self.old = 0
+        }
+        if self.old > self.bytes.len() / 2usize { self.tidy() }
+        let before = self.bytes.len()
+        self.bytes.extend(body)
+        for (id, start, end) in each {
+            if let (a, b) = self.known.get(id) { self.old += b - a }
+            self.known.insert(id, (before + start, before + end))
+            // The note was shown.
+            self.bytes[before + end - 1usize] &= MARKED
+        }
+    }
+
+    pub fn forget(mut self, id: i32) {
+        if let (start, end) = self.known.remove(id) { self.old += end - start }
+    }
+
+    // Keeps the bytes of the known ones alone. A server may give and take recipes for hours.
+    fn tidy(mut self) {
+        var kept: List<u8> = []
+        for at in mut self.known.values() {
+            let start = kept.len()
+            kept.extend(self.bytes[at.0..at.1].copy())
+            at = (start, kept.len())
+        }
+        self.bytes = kept
+        self.old = 0
+    }
+
+    /// The player has looked at one.
+    pub fn seen(mut self, id: i32) {
+        if let (_, end) = self.known.get(id) { self.bytes[end - 1usize] = 0 }
+    }
+
+    /// A `recipe_book_add` of all of them, or nothing if there are none.
+    pub fn book(self) -> List<u8> {
+        if self.known.is_empty() { return [] }
+        var w = Writer.new()
+        w.count(self.known.len())
+        for (_, (start, end)) in self.known { w.raw_range(self.bytes, start, end) }
+        w.bool(true)
+        return w.into_bytes()
+    }
+}
+
+@test
+fn each_recipe_is_told_of_as_it_is_now() {
+    var l = Learned.new()
+    assert(l.book().is_empty())
+    // Two of them: 5, which takes 9 and is new, with a note, and 6.
+    l.add([2, 5, 9, 3, 6, 8, 8, 0, 0], [(5, 1usize, 4usize), (6, 4usize, 8usize)], false)
+    assert(l.book() == [2u8, 5, 9, 2, 6, 8, 8, 0, 1])
+    // One more, one that is something else by now, one that was looked at and one that is gone.
+    l.add([2, 7, 1, 2, 6, 4, 2, 0], [(7, 1usize, 4usize), (6, 4usize, 7usize)], false)
+    l.seen(7)
+    l.seen(100)
+    l.forget(5)
+    assert(l.book() == [2u8, 6, 4, 2, 7, 1, 0, 1])
+    l.add([1, 4, 0, 1], [(4, 1usize, 3usize)], true)
+    assert(l.book() == [1u8, 4, 0, 1] and l.bytes.len() == 4usize)
+    l.forget(4)
+    assert(l.book().is_empty())
+}
+
+@test
+fn a_recipe_that_comes_and_goes_takes_no_more_room() {
+    var l = Learned.new()
+    l.add([1, 6, 8, 0, 0], [(6, 1usize, 4usize)], false)
+    for _ in 0..100 {
+        l.add([1, 5, 9, 9, 9, 2, 0], [(5, 1usize, 6usize)], false)
+        l.forget(5)
+        l.add([1, 6, 8, 2, 0], [(6, 1usize, 4usize)], false)
+    }
+    assert(l.book() == [1u8, 6, 8, 2, 1])
+    assert(l.bytes.len() < 64usize, "{l.bytes.len()}")
+}

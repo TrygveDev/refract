@@ -3291,6 +3291,90 @@ fn an_older_recipe_book_shows_what_can_be_made_with_newer_items() ! Error {
     }
 }
 
+// What the client is told of recipes in the last call, but for how often their names were given out.
+fn told_now(rig: Rig) -> List<String> {
+    assert(rig.out.problems.is_empty(), "{rig.client}: {rig.out.problems}")
+    var told = List<String>()
+    for (i, name) in rig.names().enumerate() {
+        if name.contains("recipe") { told.push("{name} {to_hex(rig.out.body(rig.out.to_client[i])).replace(to_hex(String("refract:r2").to_bytes()), to_hex(String("refract:r1").to_bytes()))}") }
+    }
+    return told
+}
+
+// And in all from there on, as it goes a few steps in a call.
+fn told_of_all(rig: mut Rig) -> List<String> {
+    var told = List<String>()
+    for _ in 0..80 {
+        told.extend(told_now(rig))
+        _ = rig.server("chunk_batch_start", Writer.new())
+    }
+    return told
+}
+
+// The server tells of a stonecutter's recipe and of three for the book: 7 makes a stick of an item with a look, 8 is gone again and 9 is like 7, with a note, and new.
+fn hears_of_recipes(rig: mut Rig, look: i32) -> List<String> {
+    var w = Writer.new()
+    // No property sets. The item makes itself.
+    for v in [0, 1, 2, look, 5, look, 1, 0, 0] { w.varint(v) }
+    _ = rig.server("declare_recipes", w)
+    var told = told_of_all(mut rig)
+    for (id, flags) in [(7, 0), (8, 0), (9, 3)] {
+        w = Writer.new()
+        for v in [1, id, 0, 1, 4, look, 4, STICK_ITEM, 0, 0, 0, 0] { w.varint(v) }
+        w.u8(u8.wrap(flags))
+        w.bool(id == 7)
+        _ = rig.server("recipe_book_add", w)
+        told.extend(told_of_all(mut rig))
+    }
+    w = Writer.new()
+    for v in [1, 8] { w.varint(v) }
+    _ = rig.server("recipe_book_remove", w)
+    told.extend(told_of_all(mut rig))
+    return told
+}
+
+@test
+fn who_takes_the_pack_in_the_world_is_told_of_the_recipes_once_more() ! Error {
+    for client in protocols() {
+        if client < 393 or client > 777 { continue }
+        var looks = List<i32>()
+        for look in looks_for(client).items {
+            if look.id < LYING and looks.len() < 1usize { looks.push(look.id) }
+        }
+        for look in looks {
+            var late = rig_late(client)
+            let before = hears_of_recipes(mut late, look)
+            let offer = late.ready(URL)
+            assert(offer.any(|name| name.contains("resource_pack")), "{client}: {offer} {late.out.problems}")
+            assert(told_of_all(mut late).is_empty() and late.answer(LOADED).all(|name| name.contains("recipe")))
+            let now = told_of_all(mut late)
+            // What one with the pack is told of 7 and 9 at once.
+            var one = Rig.new(client, ON)
+            one.login()
+            _ = one.server("chunk_batch_start", Writer.new())
+            _ = one.answer(LOADED)
+            var w = Writer.new()
+            for v in [0, 1, 2, look, 5, look, 1, 0, 0] { w.varint(v) }
+            _ = one.server("declare_recipes", w)
+            var wanted = told_now(one)
+            w = Writer.new()
+            w.varint(2)
+            for (id, flags) in [(7, 0), (9, 2)] {
+                for v in [id, 0, 1, 4, look, 4, STICK_ITEM, 0, 0, 0, 0] { w.varint(v) }
+                w.u8(u8.wrap(flags))
+            }
+            w.bool(true)
+            _ = one.server("recipe_book_add", w)
+            // Of two lists that wait at once only the last one goes out.
+            let whole = told_of_all(mut one)
+            if whole.any(|told| told.starts_with("declare_recipes")) { wanted.clear() }
+            wanted.extend(whole)
+            assert(now.len() >= 2usize and now == wanted, "{client}, {look}: {now} and not {wanted}")
+            assert(before[0] != now[0], "{client}, {look}: {now[0]}")
+        }
+    }
+}
+
 @test
 fn a_long_recipe_book_comes_to_a_player_who_stands_still() {
     for client in [404, 767] {

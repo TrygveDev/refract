@@ -6,6 +6,7 @@ import steps.s777_778.hanging.{Boards}
 import steps.s777_778.items.{Items, Tools}
 import steps.s777_778.jukebox.{Jukebox}
 import steps.s777_778.laid.{Laid}
+import steps.s777_778.learned.{Learned}
 import steps.s777_778.lights.{Lights}
 import steps.s777_778.looks.{Look}
 import steps.s777_778.obstacles.{Obstacles, body_of}
@@ -60,6 +61,8 @@ pub struct Store {
     pub look: Look = Look {}
     /// What the player holds, for a client whose pack can't show all of it there.
     pub hand: Hand = Hand {}
+    /// What it was told of recipes, if it may be shown newer items otherwise one day.
+    pub learned: Learned
     /// The newer blocks that look like themselves only with something laid over them.
     pub coats: Laid
     /// What is written on signs that hang, for a game that has none.
@@ -88,7 +91,7 @@ pub fn new_store() -> Store {
     // build fault.
     let down = Items.new(Maps.between(778, 777)!)
     let up = Items.new(Maps.between(777, 778)!)
-    return Store { down: down, up: up, entities: Map<i32, i32>(), me: -1, min_ys: [], dimension: -1, fires: Fires.new(), punched: [], obstacles: Obstacles.new(), cursor_sent: false, coats: Laid.new(), shelves: Shelves.new(), trials: [] }
+    return Store { down: down, up: up, entities: Map<i32, i32>(), me: -1, min_ys: [], dimension: -1, fires: Fires.new(), punched: [], obstacles: Obstacles.new(), cursor_sent: false, learned: Learned.new(), coats: Laid.new(), shelves: Shelves.new(), trials: [] }
 }
 
 /// Tells the storage which client it is for, whose texts the codecs write.
