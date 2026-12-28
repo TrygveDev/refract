@@ -69,6 +69,14 @@ const ASKS_FROM: i32 = 759
 const COPPER_FROM: i32 = 773
 const NOT_WITH_COPPER: [(i32, i32); 7] = [(132, 133), (3830, 3830), (6863, 6865), (8551, 8554), (11728, 11729), (11882, 11882), (37546, 37546)]
 
+/// Leaves, the first and the last of their states in 26.4.1. Shears dig them fifteen times as fast as a hand and a sword half as fast again, in every version
+/// (`ShearsItem` and `SwordItem.getDestroySpeed`, and `ShearsItem.createToolProperties` in 26.4.1). In the data they are what is as hard as this and no tool digs, or
+/// a hoe. Beds are as well, and go as nothing else.
+const LEAVES: (i32, i32) = (267, 658)
+const AS_LEAVES: f64 = 0.2
+const BY_SHEARS: f64 = 15.0
+const BY_SWORD: f64 = 1.5
+
 /// The channel of the host's answer.
 pub const CHANNEL: str = "refract:dig"
 
@@ -91,6 +99,7 @@ const STOP: i32 = 3
 
 /// The server takes a finish when 7/10 of the dig is done (`ServerPlayerGameMode.handleBlockBreakAction`),
 /// so a client only a little faster needs no help, and one a little slower costs the player nothing.
+const ACCEPTED: f64 = 0.7
 const EARLIEST: f64 = 0.72
 const LATEST: f64 = 0.85
 
@@ -120,6 +129,9 @@ const TOO_FAR: f64 = 1.3
 
 /// A block the client has broken is shown again if the server takes longer than so many ticks for it.
 const LONG: f64 = 30.0
+
+/// A client that needs more ticks than this for a block by itself has its help in time: half a second for the way there and back.
+const IN_TIME: f64 = 10.0
 
 /// How many ticks the server may be late with a block it digs on at by itself, and how old a click may be that waits for its turn.
 const LATE: i64 = 10
@@ -173,6 +185,8 @@ struct Dug {
     tools: u8
     /// Whether a pickaxe of copper is too weak for it, and the other side takes that for iron.
     past_copper: bool = false
+    /// Whether it is leaves to whoever digs it, which shears cut at one click.
+    leaves: bool = false
 }
 
 /// A block of the server's and what the client has for it.
@@ -434,6 +448,9 @@ fn numbers(server: i32, client: i32, state: i32, to: i32) -> (u8, u8)? {
     let ours = profile_in(server, state) else return none
     return some((ours, profile_in(client, to) ?? ours))
 }
+
+/// Whether the server's block `state` is leaves.
+pub fn is_leaves(state: i32) -> bool { return state >= LEAVES.0 and state <= LEAVES.1 }
 
 fn place(names: List<str>, name: str) -> i32 {
     return if let at = names.position(|n| n == name) { i32.wrap(at) } else { -1 }
@@ -845,6 +862,7 @@ impl DigSpeeds {
         let number = profile_in(self.server, state) else return none
         var dug = profile(number)
         dug.past_copper = self.past_copper(state)
+        dug.leaves = is_leaves(state)
         return some(dug)
     }
 
@@ -934,8 +952,11 @@ impl DigSpeeds {
             if let a = d.again {
                 if a.at == at { d.again = none }
             }
+            let back = if action == STOP and itself { self.too_early(mut d, at) } else { none }
             out.taken = self.slow_ends(mut d, at, itself, mut out)
             out.after.extend(self.finish(mut d))
+            // The speed goes before the block, so that nobody hits it without.
+            if let s = back { out.after.push(s) }
             if out.taken { return out }
             if action == STOP and at == d.last and d.busy == none { d.stopped = some(at) }
             // A step says it for a client that has broken the block at one click. If the server needs long for that one, it isn't to dig on by itself,
@@ -951,6 +972,22 @@ impl DigSpeeds {
             if d.kept.len() >= MOST_CLICKS { d.goes_on() }
         }
         return out
+    }
+
+    // The client says that it is through with the block at `at`. If it needs so few ticks for that one that it was before its help was there, and the server
+    // needs long, the block is shown again, and the client digs it with the speed from there on. The server digs on at it by itself, from the start of the dig.
+    // A client from 1.19 on puts it back without that.
+    fn too_early(self, d: mut Digger, at: i64) -> Sent? {
+        if self.client >= ASKS_FROM or d.at != some(at) or d.state < 0 or d.busy != none { return none }
+        let state = d.state
+        let pair = self.pair(mut d, state) else return none
+        let server = pair.server.progress(d.held, d.efficiency) * d.alike()
+        let client = pair.client.progress(d.held, self.counts(d)) * self.alone(d)
+        let done = f64.nearest(d.now - d.when)
+        if client * IN_TIME < 1.0 or server <= 0.0 or server * done >= ACCEPTED or 1.0 / server - done <= LONG { return none }
+        d.again = some(Again { at: at, state: state, held: d.held, hit: d.now })
+        d.busy = some(Busy { at: at, state: state, due: d.when + i64.saturate((1.0 / server).ceil()) })
+        return some(self.still(at, state))
     }
 
     // The server's block `state` and what this client has for it, if they are not dug alike.
@@ -977,7 +1014,11 @@ impl DigSpeeds {
         if ours == theirs and not past { return none }
         var server = profile(ours)
         server.past_copper = past
-        return some(Pair { server: server, client: profile(theirs) })
+        server.leaves = is_leaves(state)
+        var client = profile(theirs)
+        // From 1.19 on there is sculk, which is as hard and dug by a hoe too. Those clients put back by themselves what they cut too soon.
+        client.leaves = if self.client < ASKS_FROM { client.tools & 15 == 0 and (client.hardness - AS_LEAVES).abs() < 0.001 } else { server.leaves }
+        return some(Pair { server: server, client: client })
     }
 
     // The dig is over. The client keeps the speed for a block it had broken at one click and hits again, or digs something behind.
@@ -1335,6 +1376,8 @@ struct Tool {
     bit: u8
     speed: f64
     copper: bool
+    /// How fast it digs leaves, if it isn't meant for them.
+    cuts: f64 = 1.0
 }
 
 // `ToolMaterial`'s speeds. A tool the client only has a stand-in for is a little faster or slower there,
@@ -1343,7 +1386,8 @@ fn tool(item: String) -> Tool {
     let name = item.trim_prefix("minecraft:")
     let bit = if name.ends_with("_pickaxe") { 2u8 } else if name.ends_with("_axe") { 4u8 } else if name.ends_with("_shovel") { 8u8 } else if name.ends_with("_hoe") { 16u8 } else { 0u8 }
     let speed = if name.starts_with("wooden_") { 2.0 } else if name.starts_with("stone_") { 4.0 } else if name.starts_with("copper_") { 5.0 } else if name.starts_with("iron_") { 6.0 } else if name.starts_with("diamond_") { 8.0 } else if name.starts_with("netherite_") { 9.0 } else if name.starts_with("golden_") { 12.0 } else { 1.0 }
-    return Tool { bit: bit, speed: speed, copper: name.starts_with("copper_") }
+    let cuts = if name == "shears" { BY_SHEARS } else if name.ends_with("_sword") { BY_SWORD } else { 1.0 }
+    return Tool { bit: bit, speed: speed, copper: name.starts_with("copper_"), cuts: cuts }
 }
 
 impl Tool {
@@ -1359,7 +1403,7 @@ impl Dug {
             return 0.0
         }
         let right = with.bit & self.tools != 0
-        let speed = if right { with.speed + efficiency } else { 1.0 }
+        let speed = if right { with.speed + efficiency } else if self.leaves and with.cuts > 1.0 { with.cuts + efficiency } else { 1.0 }
         let harvests = right and not (with.copper and self.past_copper)
         let share = if harvests or self.tools & 1 == 0 { 30.0 } else { 100.0 }
         return speed / share / self.hardness.max(0.0001)

@@ -1,7 +1,7 @@
 // docs/BLOCKS.md: which blocks act otherwise on an older version, and in what way.
 import { blocks } from '../../../tools/textures/data.js'
 import { mostMet } from '../../../tools/blocks/met.mjs'
-import { ACTS, actsOtherwise, goesAs, outOfReach } from './block-acts.js'
+import { ACTS, actsOtherwise, formless, goesAs, outOfReach } from './block-acts.js'
 import { grouped as byColor, versions } from './item-report.js'
 import { PROTOCOLS } from './versions.js'
 
@@ -59,13 +59,16 @@ function rest (all, line) {
 /** The blocks that act otherwise, for each protocol something is translated for. */
 export const everyBlock = () => new Map(PROTOCOLS.filter(id => id < 778).map(id => [id, actsOtherwise(id)]))
 
-export function blocksPage (all) {
+/** Those of `all` that no block of their game has the form for, by protocol: what no work on Refract can mend. A block that acts the same has one. */
+export const withoutForm = all => new Map([...all].map(([id, found]) => [id, new Set(formless(id, [...found.keys()]))]))
+
+export function blocksPage (all, none = withoutForm(all)) {
   const line = cells => `| ${cells.join(' | ')} |`
   const list = [...all].reverse()
   // Neighbours with the same counts are one row.
   const rows = []
   for (const [id, found] of list) {
-    const cells = [blocks.size - found.size, ...ACTS.map(a => [...found.values()].filter(l => l.includes(a)).length)]
+    const cells = [blocks.size - found.size, none.get(id).size, ...ACTS.map(a => [...found.values()].filter(l => l.includes(a)).length)]
     if (rows.at(-1)?.cells.join() === cells.join()) rows.at(-1).ids.push(id)
     else rows.push({ ids: [id], cells })
   }
@@ -93,13 +96,17 @@ export function blocksPage (all) {
     '[some of them](dev/ROADMAP.md#blocks). [What each block looks like](BLOCK_LOOKS.md) is another page.', '',
     '**Act the same** is a block with none of the marks to its right in any of its states. One pixel off is enough for a mark, and less than one is not. Before 1.13 the game itself works out how fences join, stairs',
     'turn and doors open, and from 1.9 on that a gate between walls is lower, so those states are left out. How long a block takes to dig isn\'t here, since the player\'s game gets the server\'s speed for that.', '',
-    line(['Version', 'Act the same', ...ACTS.map(a => WORDS[a][0])]), `|---|${'---:|'.repeat(ACTS.length + 1)}`,
+    '**No block has its form** is how many of the others can\'t be mended. Those are the blocks with a state that no block of that game is like, both to bump into and to aim at, whatever it looks like.', '',
+    line(['Version', 'Act the same', 'No block has its form', ...ACTS.map(a => WORDS[a][0])]), `|---|${'---:|'.repeat(ACTS.length + 2)}`,
     ...rows.map(({ ids, cells }) => line([versions(ids), ...cells])), '',
     '26.4 and 26.4.1 have all of them right. A block can have more than one mark.', '',
     ...rest(all, line),
     '## Which ones', '',
     'A name with a `*` stands for every color, wood or stone of it, and the number behind a name says how many there are, such as the stages of copper.', '',
     ...which,
+    '### No block has its form', '',
+    'A game goes by the form of the block it is shown, and a resource pack can\'t change that. An invisible mob can stop a player from 1.20.5 on, but it can\'t be dug: a click on it ends the digging. So these stay a little off.', '',
+    ...table((id, name) => none.get(id).has(name)),
     '### Nothing to aim at', '',
     'What grows under water goes as water, because no older block would have the water around it, and the crosshair of an older game passes fire. So the player can\'t aim at these there.',
     'These are among those with another outline too, and count as such. A light block isn\'t here: it goes as air or water, and on 26.4.1 nobody can aim at one either without one in the hand.',

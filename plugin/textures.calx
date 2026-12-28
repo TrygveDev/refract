@@ -131,6 +131,10 @@ impl Host for Server {
         return try recipe().take(part, body)
     }
 
+    fn gives(self, part: usize, body: List<u8>, from: usize, count: usize) -> List<(usize, bool, List<u8>)> {
+        return recipe().gives(part, body, from, count)
+    }
+
     fn change(self, from: usize, room: usize, originals: List<u8>) -> Changed ! Error {
         return try recipe().change(from, room, originals)
     }

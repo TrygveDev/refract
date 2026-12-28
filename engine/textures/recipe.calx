@@ -1,7 +1,8 @@
 /// How the resource packs of `gen.looks` are made out of Minecraft's own client. Nothing of
 /// Mojang's is in Refract: the plugin fetches the parts of the client's jar the recipe names, keeps
 /// the files' packed bytes one after another (the *source*), adds to it the few files a pack needs
-/// changed, and puts each pack together from that. What the changed files are made from is kept apart (the *originals*).
+/// changed, and puts each pack together from that. What the changed files are made from is kept apart (the *originals*), in *lots*: each has all that some
+/// changed files after each other need, 64 KB at most but for one that needs more. So a step that changes files reads one lot, and not everything.
 ///
 /// The source is in pieces, and in every pack the files lie in the order they have in the source. So whoever makes the packs has one piece at hand
 /// at a time, and adds what is in it to all of them. After the pieces come the files the recipe has itself, and then the list that closes each zip.
@@ -18,11 +19,11 @@
 ///
 /// ```text
 /// "RFTX", 1 byte format, text version, text address of the jar
-/// 12 u32: where each of these sections starts, from the start of the recipe
+/// 15 u32: where each of these sections starts, from the start of the recipe
 /// 1 parts:    u32 how many, and for each: u32 first byte, u32 length, u32 its first file, u32 how many files, 32 bytes SHA-256
-///   files:    u32 first byte, u32 packed length times 4, plus 1 if it goes in the source and 2 if in the originals (in the jar's order)
+///   files:    u32 first byte, u32 packed length times 2, plus 1 if it goes in the source (in the jar's order)
 /// 2 changes:  u32 how many, u32 for each: where it ends behind these, and then each, its numbers as VarInts and the length before a text:
-///               1 byte kind, where in the originals, packed length, length, 1 byte zip method, and
+///               1 byte kind, where in its lot of the originals, packed length, length, 1 byte zip method, and
 ///               2 a tinted texture:  3 bytes RGB, and how much redder it is besides
 ///               3 a faint texture:   1 byte alpha
 ///               4 an edited text:    edits: bytes since the last, how many to drop, text to put there
@@ -39,7 +40,8 @@
 ///                                    and those that aren't there; how many parts are turned another way than the class has them, and for each
 ///                                    text its name, whether it is moved too, three numbers in ten-thousandths of a radian, and three in those of
 ///                                    a sixteenth of a block if it is, and then it holds still; and how armor stands wear them (`bones.FROM_BEHIND` and what
-///                                    follows it), or 0. Out comes a model for each part, a line each (`bones.calx`)
+///                                    follows it), or 0. With `FILLED` the layout of its picture plus 1, or 0 for one as it is, and how many pieces of that
+///                                    the parts show, and which. Out comes a model for each part, a line each (`bones.calx`)
 ///               8 a mob's sheet:     as 7 up to those, and text the field its walk is in and the parts that hold still in it, with spaces between,
 ///                                    or nothing. Then the last class is the one that has it. And the waves it moves in instead: their round, and if
 ///                                    there are any how much faster and how strong they are, how strong at least, and how much legs and clock count,
@@ -52,6 +54,9 @@
 ///              10 a square picture:  as 2, with nothing to be seen on the right or below, and with a list of its colors
 ///              11 a mob's picture:   as 2, as wide and high as it is, and with a list of its colors
 ///              12 a lit picture:     as 2, and brighter (`LIT`)
+///              13 what is shown:     the layout, and how many times it comes out and for each as 2: only the pieces that some model shows, on a square, and with
+///                                    a list of its colors. One behind another, all of one length
+///              14 a full picture:    a gray where there is nothing (`solid_behind`)
 /// 3 entries:  1 byte zip method, plus 1 if the bytes are in section 6 and not in the source, 3 bytes path, u32 where the bytes are, u32 the next
 ///             entry with the same path plus 1, u32 where in section 10 the files are that it leads to, or 0, and as a zip has it from the
 ///             CRC-32 to the length of the extra field: 16 bytes
@@ -68,6 +73,11 @@
 ///             stands on. Then how many runs of states, and for each: how many things it stands on, or 0 for those of the run before, and these.
 ///             What something stands on is a path plus 3 or one of `ON_NOTHING`, `ON_THE_SAME` and `ON_THE_STAND_IN`
 /// 12 sheets:  u32 how many, and for each of the mobs' shapes: u32 piece, u32 first byte in it, u32 length
+/// 13 lots:    u32 how many, and for each: u32 the number behind the last changed file it is for
+/// 14 fillers: as section 2 for each part, all VarInts: how many lots it has files for, and for each: its number times 2, plus 1 if it begins with these,
+///             how many files, and each: its number among the part's, less that of the one before. A lot has its files in the jar's order
+/// 15 layouts: as section 2 for each: 1 byte a sixteenth of its side, and for each piece as bytes where it is in the picture from the left and from the top, how wide and
+///             high, and where it goes (`Layout`)
 /// ```
 module textures.recipe
 
@@ -79,7 +89,7 @@ import textures.bones.{AFLOAT, Afloat, FILLED, FROM_BEHIND, Role, act_of, afloat
 import textures.classes.{Class}
 import textures.cutout.{Cloth, cut_out}
 import textures.looks.{packs, place_of}
-import textures.picture.{Piece, Seen, dots_of, faint, repaint, sheet, squared, tinted}
+import textures.picture.{Layout, Piece, Seen, dots_of, faint, laid_out, repaint, sheet, solid_behind, squared, tinted}
 import textures.shapes.{Given, animations, shape}
 import textures.turned.{turn_models}
 import textures.walks.{Pace, Walk, Wave, looks, pace, waving}
@@ -111,7 +121,6 @@ pub struct Taken {
     pub piece: usize
     pub first: bool
     pub source: List<u8>
-    pub originals: List<u8>
 }
 
 /// Some changed files, and as `Taken` where they go.
@@ -182,7 +191,7 @@ impl Picked {
     }
 }
 
-const FORMAT: u8 = 9
+const FORMAT: u8 = 11
 /// The picture of the clouds up to 1.16.5. A pack has one with nothing in it, since those games draw them at y 128 of their own, which is right above the sea
 /// when they see the lowest 256 blocks of the world. Where they see the world at its real heights the clouds are where they should be, and a pack is to leave them alone. It has
 /// that picture under a name then that no game asks for. Both names are as long, so all the recipe says of how long a pack is where goes for both.
@@ -195,19 +204,29 @@ const LIT: u8 = 189
 /// How much a step does of what this recipe is for, in turns of a loop. On the slowest of GitHub's machines that is up to 1 ms. After a step that was lost the
 /// next ones do a quarter of it, and so on. tools/textures/steps.calx holds it against what a step really takes.
 pub const ROOM: usize = 100000
+/// The same for the files that are changed. Their turns take less time than those of the rest: 26 million of them for all files are 95 ms there.
+pub const CHANGES: usize = 150000
 /// So many bytes that are only copied are as much as one turn.
 pub const BYTES: usize = 12
 /// A file in a pack, or its line in the list.
 const FILE: usize = 20
-/// A text to edit, and a file that is made anew: what comes with each, and in that one with each byte of it.
-const EDIT: usize = 200
+/// A text to edit, a file that is made anew, and models that are turned: what comes with each, and with each byte of it. These, and those below, are from the time each of the
+/// files took on one machine, held against that of a mob's part.
+const EDIT: usize = 800
+const EDIT_BYTES: usize = 5
 const MADE: usize = 1500
 const MADE_BYTE: usize = 2
-/// A part of a mob: its classes are read, and what they say is gone through. How much that is shows in what comes out, with each byte of it. The dearest one
-/// takes more than a step has room for, so none is begun unless there is that much left.
-const MOB: usize = 20000
-const MOB_BYTE: usize = 8
+const TURNED_BYTE: usize = 7
+/// A part of a mob: its classes are read, and what they say is gone through. How much that is shows in what comes out, with each byte of it, and that is right for them all
+/// together. The dearest one takes twice as much as it has here, so none is begun unless there is some room left.
+const MOB: usize = 14000
+const MOB_BYTE: usize = 5
 const MOB_NEEDS: usize = 50000
+/// All of a mob's sheet, for the games that turn its parts themselves, takes twice as much for what comes out.
+const WHOLE: usize = 23000
+const WHOLE_BYTE: usize = 10
+/// Two dots of a mob's picture that is laid out closer: all of it is read, however little comes out.
+const LAID_DOTS: usize = 3
 
 // The sections, by their place in `starts`.
 const PARTS: usize = 0
@@ -222,13 +241,17 @@ const PIECES: usize = 8
 const LEADS: usize = 9
 const STANDS: usize = 10
 const SHEETS: usize = 11
-const SECTIONS: usize = 12
+const LOTS: usize = 12
+const FILLERS: usize = 13
+const LAYOUTS: usize = 14
+const SECTIONS: usize = 15
 
 // How long a row is in the tables.
 const PART: usize = 48
 const ENTRY: usize = 32
 const PIECE: usize = 20
 const COUNTS: usize = 12
+const LAID: usize = 6
 
 // What a zip has before what an entry says of its file: whose header it is, the version a reader needs, no flags, the method, and 1980-01-01.
 const LOCAL_STORED: [u8; 14] = [0x50, 0x4B, 3, 4, 10, 0, 0, 0, 0, 0, 0, 0, 0x21, 0]
@@ -282,6 +305,13 @@ fn long(at: usize) -> usize {
     return usize(RECIPE[at]) << 24 | usize(RECIPE[at + 1]) << 16 | usize(RECIPE[at + 2]) << 8 | usize(RECIPE[at + 3])
 }
 
+// From where to where number `i` is of the section at `at`, which says first how many it has and where each ends.
+fn row_of(at: usize, i: usize) -> (usize, usize) {
+    let start = at + 4
+    let behind = start + long(at) * 4
+    return (behind + (if i == 0 { 0usize } else { long(start + (i - 1) * 4) }), behind + long(start + i * 4))
+}
+
 // The path of the entry whose row is at `row`.
 fn number_at(row: usize) -> usize {
     return usize(RECIPE[row + 1]) << 16 | usize(RECIPE[row + 2]) << 8 | usize(RECIPE[row + 3])
@@ -333,20 +363,65 @@ impl Recipe {
             fail "part {at + 1} of {self.parts.len()} isn't what {self.version}'s client has there"
         }
         let (piece, first) = whose(at, self.pieces.map(|p| p.parts))
-        var out = Taken { piece: piece, first: first, source: [], originals: [] }
+        var out = Taken { piece: piece, first: first, source: [] }
         for i in part.first..part.first + part.files {
             let f = self.kept(i)
             let start = f.from - part.from
             if f.source { out.source.extend(body[start..start + f.packed]) }
-            if f.original { out.originals.extend(body[start..start + f.packed]) }
         }
         return out
     }
 
+    /// What the lots get of part `at`, which is `body`: the number of each, and whether it starts with that. Those from number `from` of `fills` on, at most `count`.
+    pub fn gives(self, at: usize, body: List<u8>, from: usize, count: usize) -> List<(usize, bool, List<u8>)> {
+        let part = self.parts[at].copy()
+        var out = List<(usize, bool, List<u8>)>()
+        let all = self.fills(at)
+        for (lot, starts, files) in all[from..(from + count).min(all.len())] {
+            var bytes = List<u8>()
+            for i in files {
+                let f = self.kept(part.first + i)
+                bytes.extend(body[f.from - part.from..f.from - part.from + f.packed])
+            }
+            out.push((lot, starts, bytes))
+        }
+        return out
+    }
+
+    /// The lots that part `at` has files for, whether it is the first with some, and which of its files they are.
+    pub fn fills(self, at: usize) -> List<(usize, bool, List<usize>)> {
+        var its = Numbers { at: self.indexed(FILLERS, at).0 }
+        var out = List<(usize, bool, List<usize>)>()
+        for _ in 0usize..its.next() {
+            let lot = its.next()
+            var files = List<usize>()
+            var last = 0usize
+            for _ in 0usize..its.next() {
+                last += its.next()
+                files.push(last)
+            }
+            out.push((lot / 2, lot % 2 == 1, files))
+        }
+        return out
+    }
+
+    /// How many lots there are.
+    pub fn lots(self) -> usize { return long(self.starts[LOTS]) }
+
+    /// The lot that has what changed file `i` is made from.
+    pub fn lot_of(self, i: usize) -> usize {
+        var out = 0usize
+        while self.lot_until(out) <= i { out += 1 }
+        return out
+    }
+
+    // The number behind the last changed file of a lot.
+    fn lot_until(self, lot: usize) -> usize { return long(self.starts[LOTS] + 4 + lot * 4) }
+
     // File `i` of all that the parts have.
     fn kept(self, i: usize) -> Kept {
         let n = long(self.in_parts + i * 8 + 4)
-        return Kept { from: long(self.in_parts + i * 8), packed: n / 4, source: n & 1 != 0, original: n & 2 != 0 }
+        return Kept { from: long(self.in_parts + i * 8), packed: n / 2, source: n & 1 != 0 }
     }
 
     // How many files are changed.
@@ -360,11 +435,7 @@ impl Recipe {
     }
 
     // The same for number `i` of any section that says first how many it has and where each ends.
-    fn indexed(self, section: usize, i: usize) -> (usize, usize) {
-        let start = self.starts[section] + 4
-        let behind = start + long(start - 4) * 4
-        return (behind + (if i == 0 { 0usize } else { long(start + (i - 1) * 4) }), behind + long(start + i * 4))
-    }
+    fn indexed(self, section: usize, i: usize) -> (usize, usize) { return row_of(self.starts[section], i) }
 
     /// What the looks of pack `at` stand on.
     pub fn stands(self, at: usize) -> Numbers {
@@ -382,11 +453,13 @@ impl Recipe {
         return out
     }
 
-    /// The changed files from number `from` on, for one piece of the source: at least one, and as many as there is `room` for. It says that none is left if the next doesn't fit.
+    /// The changed files from number `from` on, for one piece of the source: at least one, and as many as there is `room` for. `originals` is the lot of the
+    /// first. It says that no room is left if the next doesn't fit, or needs another lot.
     pub fn change(self, from: usize, room: usize, originals: List<u8>) -> Changed ! Error {
         let counts = self.pieces.map(|p| p.changed)
         let (piece, first) = whose(from, counts)
-        let until = counts[..piece + 1].sum()
+        let lot_ends = self.lot_until(self.lot_of(from))
+        let until = counts[..piece + 1].sum().min(lot_ends)
         var out = Changed { piece: piece, first: first, source: [], next: none, room: room }
         for i in from..until {
             if i > from and not self.fits(i, out.room) {
@@ -395,29 +468,30 @@ impl Recipe {
                 return out
             }
             let (at, ends) = self.change_at(i)
-            let made = try change_number(i, RECIPE[at..ends], originals)
+            let (made, turns) = try change_number(i, RECIPE[at..ends], originals, self.starts[LAYOUTS])
             // Nobody knows before how much it is, but one alone is a small part of what a step has room for.
-            out.room = out.room.saturating_sub(match RECIPE[at] { 4 => EDIT + made.len() / BYTES, 7 | 8 => MOB + made.len() * MOB_BYTE, _ => MADE + made.len() * MADE_BYTE })
+            out.room = out.room.saturating_sub(turns)
             out.source.extend(made)
         }
         if until < self.changes() {
             out.next = some(until)
-            if not self.fits(until, out.room) { out.room = 0 }
+            if until == lot_ends or not self.fits(until, out.room) { out.room = 0 }
         }
         return out
     }
 
     // Whether a step that has `room` left can change file `i` as well.
     fn fits(self, i: usize, room: usize) -> bool {
-        return match RECIPE[self.change_at(i).0] { 7 | 8 => room >= MOB_NEEDS, _ => room > 0 }
+        return match RECIPE[self.change_at(i).0] { 7 | 8 | 13 => room >= MOB_NEEDS, _ => room > 0 }
     }
 
-    /// All changed files, one by one.
-    pub fn changed_files(self, originals: List<u8>) -> List<List<u8>> ! Error {
+    /// All changed files, one by one, out of all lots.
+    pub fn changed_files(self, originals: List<List<u8>>) -> List<List<u8>> ! Error {
         var out = List<List<u8>>()
         for i in 0usize..self.changes() {
             let (at, ends) = self.change_at(i)
-            out.push(try change_number(i, RECIPE[at..ends], originals))
+            let (made, _) = try change_number(i, RECIPE[at..ends], originals[self.lot_of(i)], self.starts[LAYOUTS])
+            out.push(made)
         }
         return out
     }
@@ -726,22 +800,32 @@ struct Kept {
     from: usize
     packed: usize
     source: bool
-    original: bool
 }
 
-fn change_number(i: usize, how: own List<u8>, originals: List<u8>) -> List<u8> ! Error {
-    match change_by(how, originals) {
-        ok(bytes) => return bytes,
+fn change_number(i: usize, how: own List<u8>, originals: List<u8>, layouts: usize) -> (List<u8>, usize) ! Error {
+    match change_by(how, originals, layouts) {
+        ok(both) => return both,
         err(e) => fail "file {i} to change: {e}",
     }
 }
 
-// The file that a change of section 2 makes.
-fn change_by(how: own List<u8>, originals: List<u8>) -> List<u8> ! Error {
+// The file that a change of section 2 makes, and how many turns that is of those a step has room for. `layouts` is where section 15 starts.
+fn change_by(how: own List<u8>, originals: List<u8>, layouts: usize) -> (List<u8>, usize) ! Error {
     var r = Reader.new(how)
     let kind = try r.u8()
     let plain = try original(mut r, originals)
-    return try changed(kind, mut r, plain, originals)
+    let made = try changed(kind, mut r, plain, originals, layouts)
+    let size = made.len()
+    let turns = match kind {
+        4 => EDIT + size / EDIT_BYTES,
+        6 => MADE + size * TURNED_BYTE,
+        7 => MOB + size * MOB_BYTE,
+        8 => WHOLE + size * WHOLE_BYTE,
+        // How wide and high a PNG is stands at its start.
+        13 => MADE + size * MADE_BYTE + (usize(plain[18]) << 8 | usize(plain[19])) * (usize(plain[22]) << 8 | usize(plain[23])) * LAID_DOTS / 2,
+        _ => MADE + size * MADE_BYTE,
+    }
+    return (made, turns)
 }
 
 // A file the client has, unpacked. `r` is where a change says which.
@@ -762,7 +846,22 @@ fn snippets(r: mut Reader) -> List<Piece> ! Error {
     return out
 }
 
-fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> List<u8> ! Error {
+// Number `n` of the layouts, which start at `layouts`, or only those of its pieces.
+fn layout(layouts: usize, n: usize, only: List<usize>?) -> Layout ! Error {
+    if n >= long(layouts) { fail "there is no layout {n}" }
+    let (at, ends) = row_of(layouts, n)
+    let many = (ends - at) / LAID
+    var out = Layout { side: usize(RECIPE[at]) * 16, pieces: [] }
+    for i in 0usize..(if let these = only { these.len() } else { many }) {
+        let which = if let these = only { these[i] } else { i }
+        if which >= many { fail "layout {n} has no piece {which}" }
+        let row = at + 1 + which * LAID
+        out.pieces.push(Piece { x: usize(RECIPE[row]), y: usize(RECIPE[row + 1]), width: usize(RECIPE[row + 2]), height: usize(RECIPE[row + 3]), left: usize(RECIPE[row + 4]), top: usize(RECIPE[row + 5]) })
+    }
+    return out
+}
+
+fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>, layouts: usize) -> List<u8> ! Error {
     if kind == 2 {
         return try tinted(plain, try r.bytes(4))
     }
@@ -777,8 +876,17 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
     if kind == 11 {
         return try repaint(plain, try r.bytes(4))
     }
+    if kind == 13 {
+        let its = try layout(layouts, try number(mut r), none)
+        var paints = List<List<u8>>()
+        for _ in 0usize..(try r.count(MOST)) { paints.push(try r.bytes(4)) }
+        return try laid_out(plain, paints, its)
+    }
     if kind == 3 {
         return try faint(plain, try r.u8())
+    }
+    if kind == 14 {
+        return try solid_behind(plain)
     }
     if kind == 5 {
         let how = u32.wrap(try r.varint())
@@ -865,6 +973,14 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
             for _ in 0usize..(try r.count(MOST)) { how.seats.push(try part_of(mut r)) }
             how.waves = try waves_of(mut r)
             boat = some(how)
+        }
+        if worn_as & FILLED != 0 {
+            let n = try number(mut r)
+            if n != 0 {
+                var shown = List<usize>()
+                for _ in 0usize..(try r.count(MOST)) { shown.push(try number(mut r)) }
+                made_of.laid = some(try layout(layouts, n - 1, some(shown)))
+            }
         }
         if worn_as & FROM_BEHIND != 0 {
             made_of = from_behind(made_of, dots)
@@ -957,13 +1073,21 @@ fn part_of(r: mut Reader) -> f64 ! Error {
 @test
 fn the_recipe_reads_to_its_end() ! Error {
     let r = recipe()
+    var filled = List<usize>()
     assert(r.packs > 0usize and r.url.starts_with("https://piston-data.mojang.com/") and r.url.ends_with("/client.jar"))
     var files = 0usize
     for (i, p) in r.parts.enumerate() {
         assert(p.first == files)
         for n in p.first..p.first + p.files {
             let f = r.kept(n)
-            assert(f.from >= p.from and f.from + f.packed <= p.from + p.len and (f.source or f.original))
+            assert(f.from >= p.from and f.from + f.packed <= p.from + p.len)
+        }
+        // Each file goes somewhere, and the first part that has some for a lot says so.
+        let fills = r.fills(i)
+        for n in 0usize..p.files { assert(r.kept(p.first + n).source or fills.any(|f| f.2.contains(n)), "nobody needs file {n} of part {i}") }
+        for (lot, begins, its) in fills {
+            assert(begins == not filled.contains(lot) and lot < r.lots() and its.all(|n| n < p.files))
+            filled.push(lot)
         }
         files += p.files
         assert(i == 0usize or p.from > r.parts[i - 1usize].from)
@@ -1109,6 +1233,6 @@ fn a_part_that_is_not_the_clients_is_refused() {
 fn a_text_is_edited_in_place() ! Error {
     // Two edits: "b" to "BB" and "d" dropped.
     let how: List<u8> = [4, 1, 5, 5, 0, 2, 1, 1, 2, 66, 66, 1, 1, 0]
-    assert((try change_by(how.copy(), "xabcdex".to_bytes())) == "aBBce".to_bytes())
-    if let ok(_) = change_by(how, "xabcd".to_bytes()) { panic("a file came out of half of one") }
+    assert((try change_by(how.copy(), "xabcdex".to_bytes(), 0)) == ("aBBce".to_bytes(), EDIT + 1))
+    if let ok(_) = change_by(how, "xabcd".to_bytes(), 0) { panic("a file came out of half of one") }
 }

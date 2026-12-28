@@ -30,6 +30,14 @@ import wire.{MAX_STRING, Uuid, Writer, angle_to_degrees}
 /// How many ticks a game takes for a move.
 pub const TICKS: i32 = 3
 
+/// The first client (1.14) that draws what there is by the hash of its number, and not chunk by chunk in the order it came there, and the first (1.15) that keeps what one sees through
+/// for last. That one also forgets where a boat was to go once its own player steers it (`Boats.lets_go`). Read in the jars of 1.9.4, 1.12.2, 1.13.2, 1.14.4 and 1.15.2.
+pub const BY_HASH: i32 = 477
+pub const SORTED: i32 = 573
+/// The bits of a hash that say where in the client's table a number is, for as many entities as it ever has. The table is read from its end, and has 32 places or twice, four times and
+/// so on as many, of which up to three quarters are taken. What finds its place taken gets the next free one, and behind the last place comes the first.
+const IN_TABLE: u32 = 0xFFF
+
 /// The most significant half of the stands' UUIDs. The other is the ID.
 const UUIDS: i64 = 0x5E7A0C1B6F2D4E85
 
@@ -141,6 +149,9 @@ pub enum Hand {
     Left
 }
 
+/// How far above the joint of a stand's head the middle of a block it wears is, and on a small stand.
+pub const WORN: f64 = 0.25
+pub const SMALL_WORN: f64 = 0.175
 /// How high above its feet the shoulders of a stand are, and how far beside the middle.
 pub const SHOULDER: f64 = 1.376
 pub const BESIDE: f64 = 0.3125
@@ -155,6 +166,8 @@ pub struct Stand {
     thin: bool
     told_thin: bool
     aside: i64 = 0
+    /// Whether one sees half through what it shows, so that it comes after the others.
+    pub last: bool = false
     /// Whether it is told of something that isn't alike: a name, or what a cube has inside.
     known: bool = false
     /// How high above its feet what it shows is.
@@ -183,7 +196,7 @@ impl Stand {
 
     /// One that wears a block. Its middle is so far above the joint, as a game holds it.
     pub fn of_block(id: i32, small: bool) -> Stand {
-        return Stand { id: id, small: small, lit: false, thin: false, told_thin: false, known: true, high: if small { SMALL_JOINT + 0.175 } else { JOINT + 0.25 } }
+        return Stand { id: id, small: small, lit: false, thin: false, told_thin: false, known: true, high: if small { SMALL_JOINT + SMALL_WORN } else { JOINT + WORN } }
     }
 }
 
@@ -265,39 +278,42 @@ impl Strings {
         p.yaw = 0
         p.faces = Easing.at(0.0)
         p.left = 0
-        var i = 0usize
-        for s in mut p.stands {
-            let to = [places[i].x, places[i].y - s.high, places[i].z]
-            i += 1
-            for axis in 0usize..3 {
-                s.at[axis] = parts(to[axis])
-                s.seen[axis] = f64.nearest(s.at[axis]) / PARTS
+        for last in [false, true] {
+            var i = 0usize
+            for s in mut p.stands {
+                i += 1
+                if s.last != last { continue }
+                let to = [places[i - 1].x, places[i - 1].y - s.high, places[i - 1].z]
+                for axis in 0usize..3 {
+                    s.at[axis] = parts(to[axis])
+                    s.seen[axis] = f64.nearest(s.at[axis]) / PARTS
+                }
+                s.turn = as_head(turns[i - 1])
+                var w = Writer.new()
+                w.varint(s.id)
+                w.uuid(Uuid { most: UUIDS, least: i64(s.id) })
+                w.varint(self.kind)
+                let from = w.len()
+                for v in s.seen { w.f64(v) }
+                lpvec.write(mut w, 0.0, 0.0, 0.0)
+                for _ in 0..3 { w.u8(0) }
+                w.varint(0)
+                // The steps have to know of one that something is said of in a packet that isn't alike.
+                out.push(told(if s.known { 0 } else { SPAWNS }, self.spawn, w, [stand(0usize), half(ID + 8), doubles(from)]))
+                w = Writer.new()
+                w.varint(s.id)
+                for (index, bits) in [(FLAGS, INVISIBLE | (if s.lit { BURNS } else { 0 })), (STAND_FLAGS, looks(s))] {
+                    w.u8(index)
+                    w.varint(BYTE)
+                    w.u8(bits)
+                }
+                w.u8(WEIGHTLESS)
+                w.varint(YES)
+                w.bool(true)
+                let at = turn_of(mut w, s)
+                w.u8(END)
+                out.push(told(if s.known { 0 } else { BEGINS + (if s.small { 1 } else { 0 }) + (if s.lit { 2 } else { 0 }) + (if s.told_thin { 4 } else { 0 }) }, self.metadata, w, [stand(0usize), floats(at), NONE]))
             }
-            s.turn = as_head(turns[i - 1])
-            var w = Writer.new()
-            w.varint(s.id)
-            w.uuid(Uuid { most: UUIDS, least: i64(s.id) })
-            w.varint(self.kind)
-            let from = w.len()
-            for v in s.seen { w.f64(v) }
-            lpvec.write(mut w, 0.0, 0.0, 0.0)
-            for _ in 0..3 { w.u8(0) }
-            w.varint(0)
-            // The steps have to know of one that something is said of in a packet that isn't alike.
-            out.push(told(if s.known { 0 } else { SPAWNS }, self.spawn, w, [stand(0usize), half(ID + 8), doubles(from)]))
-            w = Writer.new()
-            w.varint(s.id)
-            for (index, bits) in [(FLAGS, INVISIBLE | (if s.lit { BURNS } else { 0 })), (STAND_FLAGS, looks(s))] {
-                w.u8(index)
-                w.varint(BYTE)
-                w.u8(bits)
-            }
-            w.u8(WEIGHTLESS)
-            w.varint(YES)
-            w.bool(true)
-            let at = turn_of(mut w, s)
-            w.u8(END)
-            out.push(told(if s.known { 0 } else { BEGINS + (if s.small { 1 } else { 0 }) + (if s.lit { 2 } else { 0 }) + (if s.told_thin { 4 } else { 0 }) }, self.metadata, w, [stand(0usize), floats(at), NONE]))
         }
         self.place(mut p, places, yaw, false, now, mut out)
         p.placed = now
@@ -459,6 +475,27 @@ pub fn looks_like(w: mut Writer, how: How, kind: i32, model: i32, color: i32) {
         w.varint(ITEM_MODEL)
         w.string(String("refract:mob"), MAX_STRING)
     }
+}
+
+/// Where in its table a client of 1.14 has the entity `id`: `HashCommon.mix` of the library it uses, but for the bits a small table leaves out.
+pub fn hashed(id: i32) -> u32 {
+    let h = u32.wrap(id).wrapping_mul(0x9E3779B9)
+    return (h ^ (h >> 16)) & IN_TABLE
+}
+
+/// Whether such a client draws `id` after all that is `drawn_early`, in a table of any size. Only the hull of a boat comes later (`boats`).
+pub fn drawn_late(id: i32) -> bool {
+    let at = hashed(id)
+    return at > 0 and at < 4
+}
+
+/// Whether `id` is in the upper three quarters of a table of any size, and not at its very end, from where it could come to the beginning if its place is taken.
+pub fn drawn_early(id: i32) -> bool {
+    let at = hashed(id) >> 2
+    if at & 7 == 7 { return false }
+    for bit in 0u32..9 { if (at >> bit) & 3 == 0 { return false } }
+    for bit in 0u32..7 { if (at >> bit) & 15 == 15 { return false } }
+    return true
 }
 
 // What a stand is told of its size.

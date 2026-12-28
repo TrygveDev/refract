@@ -10,6 +10,8 @@
 /// left one fills the bundle.
 module steps.s767_768.bundles
 
+import steps.s767_768.slots.{Slots, own_slot}
+
 /// 1.17, the first version with a bundle.
 const BUNDLE_FROM: i32 = 755
 
@@ -23,26 +25,14 @@ const NOTHING: u8 = 0
 const STACK: u8 = 1
 const BUNDLE: u8 = 2
 
-/// The slots of the player's own window, and those of the inventory that end every other one.
-const OWN: usize = 46
-const SHARED: usize = 36
-const FIRST_SHARED: usize = 9
-
 pub struct Bundles {
     /// Whether the client has bundles.
     pub wanted: bool
-    player: List<u8>
-    // The other window that is open, -1 for none, and its slots before the inventory's.
-    window: i32
-    top: List<u8>
+    slots: Slots<u8>
     cursor: u8
 }
 
-fn empty(n: usize) -> List<u8> {
-    var all = List<u8>()
-    for _ in 0usize..n { all.push(NOTHING) }
-    return all
-}
+fn nothing() -> u8 { return NOTHING }
 
 /// What the item `id` of 1.21.3 is to a click, -1 for no item.
 pub fn newer(id: i32) -> u8 {
@@ -55,51 +45,30 @@ pub fn older(id: i32) -> u8 {
 }
 
 impl Bundles {
-    pub fn new() -> Bundles { return Bundles { wanted: false, player: empty(OWN), window: -1, top: [], cursor: NOTHING } }
+    pub fn new() -> Bundles { return Bundles { wanted: false, slots: Slots.new(nothing), cursor: NOTHING } }
 
     pub fn serve(mut self, client: i32) { self.wanted = client >= BUNDLE_FROM }
 
     /// The server sends all `n` slots of `window`.
-    pub fn open(mut self, window: i32, n: usize) {
-        if window == 0 { return }
-        self.window = window
-        self.top = empty(if n < SHARED { n } else { n - SHARED })
-    }
+    pub fn open(mut self, window: i32, n: usize) { self.slots.open(window, n, nothing) }
 
     pub fn close(mut self) {
-        self.window = -1
+        self.slots.close()
         self.cursor = NOTHING
     }
 
     pub fn carry(mut self, there: u8) { self.cursor = there }
 
-    // Where slot `slot` of `window` is kept: in `top` or not, and the place.
-    fn place(self, window: i32, slot: i32) -> (bool, usize)? {
-        if slot < 0 { return none }
-        let n = usize.wrap(slot)
-        if window == 0 { return if n < OWN { some((false, n)) } else { none } }
-        if window != self.window { return none }
-        if n < self.top.len() { return some((true, n)) }
-        let shared = n - self.top.len()
-        return if shared < SHARED { some((false, FIRST_SHARED + shared)) } else { none }
-    }
+    pub fn put(mut self, window: i32, slot: i32, there: u8) { self.slots.put(window, slot, there) }
 
-    pub fn put(mut self, window: i32, slot: i32, there: u8) {
-        let (above, n) = self.place(window, slot) else return
-        if above { self.top[n] = there } else { self.player[n] = there }
-    }
-
-    /// Something in slot `slot` of the inventory, which counts from the hotbar, then the armor from the feet up
-    /// and the off hand.
-    pub fn stow(mut self, slot: i32, there: u8) {
-        self.put(0, if slot < 9 { slot + 36 } else if slot < 36 { slot } else if slot < 40 { 44 - slot } else { slot + 5 }, there)
-    }
+    /// Something in slot `slot` of the inventory (`slots.own_slot`).
+    pub fn stow(mut self, slot: i32, there: u8) { self.put(0, own_slot(slot), there) }
 
     /// Whether a click on slot `slot` of `window` brings a bundle and a stack together.
     pub fn meet(self, window: i32, slot: i32) -> bool {
         if not self.wanted or self.cursor == NOTHING { return false }
-        let (above, n) = self.place(window, slot) else return false
-        let there = if above { self.top[n] } else { self.player[n] }
+        let (above, n) = self.slots.place(window, slot) else return false
+        let there = if above { self.slots.top[n] } else { self.slots.player[n] }
         return there != NOTHING and (there == BUNDLE or self.cursor == BUNDLE)
     }
 }

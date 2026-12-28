@@ -93,7 +93,11 @@ const cache = new Map()
 export async function prelude (xlate, server, client) {
   const key = `${server} ${client >= 764}`
   if (!cache.has(key)) cache.set(key, make(xlate, server, client))
-  return cache.get(key)
+  const made = await cache.get(key)
+  if (made.start !== 'configuration') return made
+  // The client's answer has another number in its own version. Without the right one its side never gets into the game, and nothing it says there is read.
+  const answer = { way: TO_SERVER, payload: pack(loadVersion(client), 'configuration', 'finish_configuration') }
+  return { ...made, packets: made.packets.map(p => p.way === TO_SERVER ? answer : p) }
 }
 
 async function make (xlate, server, client) {
@@ -110,7 +114,7 @@ async function make (xlate, server, client) {
         ? [packets[i]]
         : x.out.filter(o => o.way === TO_CLIENT))
     }
-    if (client >= 764) return { start: 'configuration', packets: stream.map(p => p.way === TO_SERVER ? { way: TO_SERVER, payload: pack(loadVersion(client), 'configuration', 'finish_configuration') } : p) }
+    if (client >= 764) return { start: 'configuration', packets: stream }
     const success = serializePacket(v, 'login', 'toClient', 'success', { uuid: '00112233-4455-6677-8899-aabbccddeeff', username: 'Refract', properties: [], strictErrorHandling: false, sessionId: '00000000-0000-0000-0000-000000000000', options: 0 })
     return { start: 'login', packets: [{ way: TO_CLIENT, payload: success }, ...stream.filter(p => p.way === TO_CLIENT)] }
   }
