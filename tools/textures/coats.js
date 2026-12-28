@@ -1,10 +1,9 @@
 // Blocks no state is left for that a client still gets to see as themselves: the client has the usual stand-in, which it bumps into,
 // aims at and digs, and Refract lays a *coat* over it, items on display that draw the newer block (engine/steps/s777_778/coats.calx).
 //
-// A coat only hides a stand-in it covers whole: one stair another, a wall a wall. And it is as bright as the place it is in, which is
-// dark in a whole block. So this is for what has the form of its stand-in and lets light by. A side that fills one of the block's, such as the
-// lower one of stairs, keeps the light from getting through. The game draws it as bright as the block beside it, so it is a model of its own that is
-// shown from there: a ceiling of slabs would else be as bright from below as the roof is from above.
+// A coat only hides a stand-in it covers whole: one stair another, a wall a wall. And it is as bright as the place it is in. A side that fills one of the block's, such as the
+// lower one of stairs or any of a whole block, keeps the light from getting through. The game draws it as bright as the block beside it, so it is a model of its own that is
+// shown from there: a ceiling of slabs would else be as bright from below as the roof is from above, and a whole block black.
 //
 // A block one sees through that only differs from its stand-in by some dots, as brittle ice does from ice by its cracks, has a coat of those dots and nothing else.
 import { createHash } from 'node:crypto'
@@ -372,14 +371,14 @@ function cracks (newest, name, client, under) {
   return known.get(key)
 }
 
-// Of a look that is a whole block one sees through: the picture of its stand-in, if that is such a block too and most of its dots are those of the look, or null.
+// Of a look that is a whole block: the picture of its stand-in, if that is such a block too and most of its dots are those of the look, false if all are, or null.
 function cracked (newest, client, parts, theirs) {
   if (parts.length !== 1 || theirs?.length !== 1) return null
   const [real, its] = [lids(newest, first(parts[0])), lids(client, first(theirs[0]))]
   const pictures = [real, its].map(l => [...new Set(Object.values(l).map(([picture, turn]) => turn ? null : picture))])
   if ([real, its].some(l => Object.keys(l).length !== 6) || pictures.some(p => p.length !== 1 || !p[0])) return null
   const apart = cracks(newest, pictures[0][0], client, pictures[1][0])
-  return apart?.length && apart.length < 171 ? pictures[1][0] : null
+  return apart && !apart.length ? false : apart?.length < 171 ? pictures[1][0] : null
 }
 
 // Whether a look acts on a state of the client's as in the newest game: the same to bump into and to aim at, but for less than a pixel.
@@ -391,9 +390,10 @@ const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
 /**
  * Which of the blocks `left` a coat can show, as [{ block, bare, some, unders, overs }], and why the others can't. `under` gives what the client draws for a
  * state of the newest game, as `partsOf` does, or null. `code` gives for one that goes as what an older game draws by code, such as a sign or a chest, what the newest game has for that, or
- * null: it has the same shape. `bare` are the looks that go without one: two slabs on each other, which are a whole block, and up to half of the states
- * where the stand-in lies another way than the block, as a button on the ground does up to 1.12.2 (`some`). With `whole` a whole block gets one too: up to 1.12.2 there is
- * hardly a state to lend, so that most whole blocks are left, and later those that shine, for which there never is one. `moved` says whether the client draws a state off its place, by where in the
+ * null: it has the same shape. `bare` are the looks that go without one: up to half of the states where the stand-in lies another way than the block, as a button on the ground does up to
+ * 1.12.2 (`some`). A whole block gets one too: up to 1.12.2 there is hardly a state to lend, so that most whole blocks are left, and later those that shine, for which there never is one. But on a
+ * display one that is seen through has only the dots its stand-in lacks (`cracked`), and none has one if the client shows it right without: its stand-in has the same picture, or `right` says so of
+ * the state. `stands` says that armor stands show the coats. `moved` says whether the client draws a state off its place, by where in the
  * world it is, as flowers and grass are. A coat stands still, and such a stand-in would stick out beside it. But `along` gives for a state and its look how many eighths of a block the client
  * may put the one off that the other is too: there the coat goes along (`leaning`). So it does over one drawn as nothing, which an armor stand gets there too if there is one: no dot of the poppy shows in the holes of a torchflower then.
  *
@@ -405,7 +405,7 @@ const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
  * Without `writes` what is written on a sign that hangs lies so near its board that a coat would be over it for who is ten blocks away. `lent` gives what lies under a look whose stand-in needn't be asked
  * about (signs.js).
  */
-export function coated ({ newest, client, left, under: now, at, code = () => null, moved = () => false, along = () => 0, whole = false, beneath = () => null, writes = true, lent = () => null, most }) {
+export function coated ({ newest, client, left, under: now, at, code = () => null, moved = () => false, along = () => 0, right = () => false, stands = false, beneath = () => null, writes = true, lent = () => null, most }) {
   const drawn = ([parts, theirs]) => theirs ? seen(newest, theirs) : parts && seen(client, parts)
   const out = []
   const not = []
@@ -428,11 +428,10 @@ export function coated ({ newest, client, left, under: now, at, code = () => nul
       }
       if (why) break
       if (!look.parts.length) continue
-      if (!whole && (look.shape.shape === 'cube' || look.shape.shape === 'clear cube')) {
-        const under = [...new Set(look.states.map(id => cracked(newest, client, look.parts, now(id))))]
-        if (under.length === 1 && under[0]) overs.set(look, under[0])
-        else bare.push(look)
-        continue
+      if (!stands && /cube$/.test(look.shape.shape)) {
+        const [under, ...others] = new Set(look.states.map(id => right(id) ? false : cracked(newest, client, look.parts, now(id))))
+        if (under && !others.length) { overs.set(look, under); continue }
+        if ((under === false && !others.length) || look.shape.shape === 'clear cube') { bare.push(look); continue }
       }
       if (look.shape.tinted && block.facts.tinted && !COLORS[tintOf(block.name, block.facts)]) { why = 'color'; continue }
       if (!plain(newest, look.parts)) { why = 'unread'; continue }
@@ -456,9 +455,9 @@ export function coated ({ newest, client, left, under: now, at, code = () => nul
       if (hidden) fill(look.states.map(now))
       // What is hidden under a chest shows once its lid is up, and under a shelf once the player clicks it (under.js).
       const hinged = look.parts.some(p => hingeOf(newest, first(p)))
-      const lid = hidden && !whole && hinged
+      const lid = hidden && !stands && hinged
       if (hidden && !lid && block.facts?.class !== 'ShelfBlock') {
-        if (goes ? whole : !hinged && at && !look.states.every(id => acts(look, at(id).is))) {
+        if (goes ? stands : !hinged && at && !look.states.every(id => acts(look, at(id).is))) {
           const one = beneath(block, look, coat)
           if (one?.carrier && (goes || acts(look, one.carrier.is))) unders.set(look, one)
         }
