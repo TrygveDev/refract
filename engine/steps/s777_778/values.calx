@@ -174,10 +174,13 @@ pub fn value(items: Items, id: i32, r: mut Reader, w: mut Writer) ! Error {
 // Types of slot displays (`slot_display` registry, 26.3's and 26.4.1's reports).
 const ITEM: i32 = 4
 const STACK: i32 = 5
+const SET: i32 = 6
+const COMPOSITE: i32 = 10
 
-// The display of `item`: one the client lacks as a stack, which has its name and its look.
+// The display of `item`: one the client lacks as a stack, which has its name and its look. The steps below know nothing of looks, so one that only
+// they have a stand-in for is a stack from here on if the client's pack has a look for it.
 fn shown(items: Items, item: i32, w: mut Writer) ! Error {
-    if not items.maps.ids.down() or stand_in(items.maps.ids.from, item) == none {
+    if not items.maps.ids.down() or (stand_in(items.maps.ids.from, item) == none and not items.looks_in_the_book(item)) {
         w.varint(ITEM)
         w.varint(try items.maps.item(item))
         return
@@ -189,6 +192,28 @@ fn shown(items: Items, item: i32, w: mut Writer) ! Error {
     w.varint(STACK)
     var r = Reader.new(one.into_bytes())
     try items.template(mut r, mut w)
+}
+
+// The display of a set of items: a tag's name, or the items themselves, which is how the server sends what a recipe takes. A set has only their
+// numbers, so one with an item that has a look goes as a display for each, which the client draws in turn as it does those of a set.
+fn shown_of(items: Items, r: mut Reader, w: mut Writer) ! Error {
+    let start = r.mark()
+    let n = try r.varint()
+    if n > 1 and items.maps.ids.down() and usize.wrap(n - 1) <= r.left() {
+        var all: List<i32> = []
+        for _ in 0..n - 1 { all.push(try r.varint()) }
+        if all.any(|item| items.looks_in_the_book(item)) {
+            if all.len() > 1usize {
+                w.varint(COMPOSITE)
+                w.varint(n - 1)
+            }
+            for item in all { try shown(items, item, mut w) }
+            return
+        }
+    }
+    r.seek(start)
+    w.varint(SET)
+    try items.id_set(mut r, mut w, SetOf.Items)
 }
 
 /// Copies a slot display.
@@ -219,6 +244,10 @@ fn display_at(items: Items, r: mut Reader, w: mut Writer, depth: i32) ! Error {
         try shown(items, try r.varint(), mut w)
         return
     }
+    if kind == SET {
+        try shown_of(items, mut r, mut w)
+        return
+    }
     w.varint(kind)
     match kind {
         // empty, any_fuel
@@ -226,7 +255,6 @@ fn display_at(items: Items, r: mut Reader, w: mut Writer, depth: i32) ! Error {
         // with_any_potion
         2 => try display_at(items, mut r, mut w, depth + 1),
         STACK => try items.template(mut r, mut w),
-        6 => try items.id_set(mut r, mut w, SetOf.Items),
         // dyed_slot_demo, with_remainder
         7 | 9 => {
             try display_at(items, mut r, mut w, depth + 1)
@@ -237,7 +265,7 @@ fn display_at(items: Items, r: mut Reader, w: mut Writer, depth: i32) ! Error {
             try display_at(items, mut r, mut w, depth + 1)
             try items.trim_pattern(mut r, mut w)
         },
-        10 => {
+        COMPOSITE => {
             let n = try r.count(MAX_LIST)
             w.varint(i32.wrap(n))
             for _ in 0usize..n {

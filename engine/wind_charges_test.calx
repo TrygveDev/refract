@@ -9,7 +9,7 @@ import pipeline.{Atlas, Mode, Output, Translator}
 import state.{Bound, State}
 import steps.all.{step_between}
 import types.lpvec
-import wire.{Reader, Writer}
+import wire.{Reader, Writer, to_hex}
 
 const SERVER: i32 = 779
 const CHARGE: i32 = 5
@@ -27,12 +27,16 @@ struct Shown {
     after: String
 }
 
-// What a client is told of a wind charge of type `name` thrown along the x axis.
-fn shown(client: i32, name: str) -> Shown ! Error {
-    let type_id = MOBS.position(|m| m.0 == name) else panic("no {name}")
+fn translator(client: i32) -> Translator ! Error {
     var atlas = Atlas.new(protocols(), packet_names, step_between)
     var t = try Translator.new(mut atlas, client, SERVER, Mode.Strict)
     t.set_state(State.Play)
+    return t
+}
+
+// The server's packet of one of type `name` thrown along the x axis.
+fn thrown(name: str) -> List<u8> {
+    let type_id = MOBS.position(|m| m.0 == name) else panic("no {name}")
     var w = Writer.new()
     w.varint(CHARGE)
     w.i64(1)
@@ -42,8 +46,14 @@ fn shown(client: i32, name: str) -> Shown ! Error {
     // Its speed, the three angles and the data.
     lpvec.write(mut w, 1.5, 0.0, 0.0)
     for _ in 0..4 { w.u8(0) }
+    return w.into_bytes()
+}
+
+// What a client is told of a wind charge of type `name`.
+fn shown(client: i32, name: str) -> Shown ! Error {
+    var t = try translator(client)
     var out = Output.new()
-    _ = t.clientbound(id_of(SERVER, "spawn_entity"), w.into_bytes(), mut out)
+    _ = t.clientbound(id_of(SERVER, "spawn_entity"), thrown(name), mut out)
     for p in out.problems { panic("{client}: {p.step}: {p.message}") }
     let names = packet_names(client, State.Play, Bound.Clientbound)
     var after = List<String>()
@@ -64,10 +74,10 @@ fn shown(client: i32, name: str) -> Shown ! Error {
 
 @test
 fn a_wind_charge_floats_and_goes_no_faster_by_itself() ! Error {
-    // The client, the type it is shown (an object number up to 1.13.2, a small fireball 64 and a shulker's bullet 67),
+    // The client, the type it is shown (an object number up to 1.13.2, a snowball 61 and a shulker's bullet 67),
     // whether the spawn has the speed, and what comes after it.
     let want: [(i32, i32, bool, str); 14] = [
-        (47, 64, true, "entity_velocity"),
+        (47, 61, false, "entity_velocity"),
         (107, 67, false, "entity_velocity"),
         (110, 67, false, "entity_velocity"),
         (210, 67, false, "entity_velocity"),
@@ -83,10 +93,44 @@ fn a_wind_charge_floats_and_goes_no_faster_by_itself() ! Error {
         (767, 117, true, "entity_velocity"),
     ]
     for (client, kind, moves, after) in want {
-        let thrown = try shown(client, "wind_charge")
-        assert(thrown.kind == kind and thrown.moves == moves and thrown.after == after, "{client}: {thrown.kind} {thrown.moves} {thrown.after}")
+        let ours = try shown(client, "wind_charge")
+        assert(ours.kind == kind and ours.moves == moves and ours.after == after, "{client}: {ours.kind} {ours.moves} {ours.after}")
         // A breeze's is the same, but 1.20.5 has a type of its own for it.
         let theirs = try shown(client, "breeze_wind_charge")
         assert(theirs.kind == (if client >= 766 { 13 } else { kind }) and theirs.moves == moves and theirs.after == after, "{client}: {theirs.kind}")
+    }
+}
+
+// The speeds the client is told of with one tick of its own, in which it stands still.
+fn ticks(t: mut Translator, client: i32) -> List<String> {
+    let id = packet_names(client, State.Play, Bound.Serverbound).position(|n| n == "flying") else panic("{client}")
+    var out = Output.new()
+    _ = t.serverbound(i32.wrap(id), [1], mut out)
+    assert(out.problems.is_empty())
+    let speed = id_of(client, "entity_velocity")
+    return out.to_client.filter(|p| p.id == speed).map(|p| to_hex(out.body(p)))
+}
+
+@test
+fn a_snowball_that_stands_in_for_one_doesnt_fall() ! Error {
+    for (client, told) in [(47, 1usize), (107, 0), (340, 0)] {
+        var t = try translator(client)
+        var out = Output.new()
+        _ = t.clientbound(id_of(SERVER, "spawn_entity"), thrown("wind_charge"), mut out)
+        assert(out.problems.is_empty() and ticks(mut t, client).len() == told, "{client}")
+        // The server tells of another speed, half a block a tick straight up.
+        var w = Writer.new()
+        w.varint(CHARGE)
+        lpvec.write(mut w, 0.0, 0.5, 0.0)
+        out = Output.new()
+        _ = t.clientbound(id_of(SERVER, "entity_velocity"), w.into_bytes(), mut out)
+        for _ in 0..2 {
+            let speeds = ticks(mut t, client)
+            assert(speeds.len() == told and (told == 0usize or speeds[0].starts_with("0500000f")), "{client}: {speeds}")
+        }
+        // It bursts.
+        out = Output.new()
+        _ = t.clientbound(id_of(SERVER, "entity_destroy"), [1, u8.wrap(CHARGE)], mut out)
+        assert(out.problems.is_empty() and ticks(mut t, client).is_empty(), "{client}")
     }
 }

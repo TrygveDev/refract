@@ -5,6 +5,7 @@ module steps.s340_393.entities
 import nbt.tag.{Form, copy}
 import fish.{KINDS, UNSEEN}
 import step.{Ctx, Handler}
+import steps.s340_393.afloat.{BULLET, HAS_BULLETS}
 import steps.s340_393.chunk.{effect_state, state}
 import steps.s340_393.dust.{specks}
 import steps.s340_393.falls.{FLOATS_FROM, LEVITATION}
@@ -211,7 +212,9 @@ impl Handler<Store> for ObjectSpawn {
         } else if kind == 71 {
             ctx.w.i32(match data { 2 => 2, 4 => 1, 5 => 3, _ => 0 })
         } else { ctx.w.i32(data) }
-        try ctx.r.copy_to(mut ctx.w, 6usize)
+        let speed = [try ctx.r.i16(), try ctx.r.i16(), try ctx.r.i16()]
+        for part in speed { ctx.w.i16(part) }
+        if kind == BULLET and ctx.words.client < HAS_BULLETS { ctx.store.afloat.insert(id, speed) }
         try remember(mut ctx.store, id, -kind)
     }
 }
@@ -256,6 +259,7 @@ impl Handler<Store> for Destroy {
         for _ in 0usize..try ctx.r.count(65536usize) {
             let id = try ctx.r.varint()
             _ = ctx.store.kinds.remove(id)
+            _ = ctx.store.afloat.remove(id)
             ids.push(id)
         }
         leave(mut ctx, ids)
