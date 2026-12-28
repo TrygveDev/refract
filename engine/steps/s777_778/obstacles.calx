@@ -865,6 +865,8 @@ fn a_block_that_is_only_here_for_its_light_is_in_nobodys_way() {
     // Cave vines with berries, which 1.8 has as something as thin, and a campfire, which has a shape besides.
     let (berries, fire) = (35723, 25066)
     assert(kept_of(47, berries) == (13 << 8) | NO_SHAPE and kept_of(47, fire) == (14 << 8) | (if shape_of(47, fire) < 0 { NO_SHAPE } else { shape_of(47, fire) }))
+    // Magma.
+    assert(kept_of(47, 17655) == shape_of(47, 17655))
     for client in [107, 404, 777] { for state in [berries, fire] { assert(kept_of(client, state) == shape_of(client, state), "{client}: {state}") } }
     // No shape has that number.
     assert(SHAPES.len() < 255usize)

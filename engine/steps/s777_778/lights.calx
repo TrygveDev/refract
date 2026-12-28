@@ -34,6 +34,8 @@ const LONGEST: i64 = 100
 /// 1.8, the last that looks at the light around its player by itself, and how far from them.
 pub const ALONE: i32 = 47
 pub const CHECKED: i32 = 5
+/// How far a light has to come to be sent again for that. That of magma and amethyst comes less far, and there can be hundreds of them.
+const WORTH: i32 = 5
 
 /// What is around some blocks whose light the client doesn't know, all of them in one box.
 pub struct Glow {
@@ -69,7 +71,11 @@ enum Table { Dark, Light, Out }
 fn reach_of(client: i32, state: i32) -> i32 { return reach_in(if client <= WITH_CHUNKS { Table.Dark } else { Table.Light }, client, state) }
 
 /// How far the light of block state `state` comes that a client of protocol `client` loses when it is near, or 0 if it doesn't.
-pub fn fades_from(client: i32, state: i32) -> i32 { return if client <= ALONE { reach_in(Table.Dark, client, state) } else { 0 } }
+pub fn fades_from(client: i32, state: i32) -> i32 {
+    if client > ALONE { return 0 }
+    let reach = reach_in(Table.Dark, client, state)
+    return if reach < WORTH { 0 } else { reach }
+}
 
 fn reach_in(table: Table, client: i32, state: i32) -> i32 {
     if state < 0 or usize.wrap(state >> 6) >= MARKED.len() or (MARKED[usize.wrap(state >> 6)] >> (state & 63)) & 1 == 0 { return 0 }
