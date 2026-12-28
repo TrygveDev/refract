@@ -61,6 +61,8 @@ export function stateProblem (protocol, source, target, names) {
   const numeric = protocol < 393
   // An old client takes the kind of a tall plant's upper half from the half below it.
   if (numeric && props.half === 'upper' && TALL_PLANTS.has(name) && TALL_PLANTS.has(target.name) && target.props.half === 'upper') return
+  // The upper half of a small one is nothing from 1.21.5 on. `block-states.js` knows which.
+  if (name === 'pitcher_crop' && target.name === 'air') return
   if (name !== target.name && names.has(name) && !(numeric && name.startsWith('potted_'))) return 'changed native block'
   if (target.name === 'vine' && !on(target.props) && !(numeric && props.up === 'true') && (on(props) || props.down !== 'false' && name !== 'vine')) return 'a vine on no side'
   const kind = shape(name)
