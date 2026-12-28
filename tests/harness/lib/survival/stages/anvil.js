@@ -4,7 +4,7 @@ import { clientStack, written } from '../items.js'
 import { payload } from '../menu.js'
 
 /** Types a name into an anvil as this version's client does. */
-function rename (client, name) {
+export function rename (client, name) {
   if (client.protocol >= 393) client.write('name_item', { name })
   else client.write('custom_payload', { channel: 'MC|ItemName', data: payload.string(name) })
 }

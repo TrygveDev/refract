@@ -257,6 +257,22 @@ fn a_walk_is_as_its_class_says() ! String {
 }
 
 @test
+fn what_is_left_over_is_as_java_has_it() ! String {
+    for (all, wanted) in [(7.5f32, 1.5f32), (-7.5, -1.5), (6.0, 0.0), (1.25, 1.25)] {
+        var c = Written { constants: Writer.new(), code: Writer.new() }
+        c.number(all)
+        c.number(2.0)
+        c.code.u8(114)
+        c.member(184, 10, "{MOVES}AnimationDefinition$Builder", "withLength", "(F)L;")
+        c.member(182, 10, "{MOVES}AnimationDefinition$Builder", "build", "()L;")
+        c.member(179, 9, "test/Model", "WALK", "L;")
+        c.code.u8(177)
+        let walk = try animation(try Class.read(c.into_method("<clinit>")), "WALK")
+        assert(walk.length == wanted, "{all}: {walk.length}")
+    }
+}
+
+@test
 fn a_model_says_how_fast_it_walks() ! String {
     var c = Written { constants: Writer.new(), code: Writer.new() }
     c.state("walkAnimationPos")
