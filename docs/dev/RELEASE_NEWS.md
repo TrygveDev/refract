@@ -22,6 +22,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - **A mannequin has the skin of the player it was named after**, on 1.8 to 1.21.8 too. When the server knows only a name or a UUID, Refract asks Mojang for the skin, as a newer game does by itself.
 - **Copper bulbs and exposed ones are themselves on 1.19.4 to 1.20.2**, with the pack, lit and dark. They were redstone lamps.
 - **1.19 to 1.21.4**: with the pack, the frame around carrots, potatoes and nether wart fits how far they have grown. It was up to three pixels too low, so a click at the top of a plant went past it. Up to 1.21.1 one click no longer breaks a block of pale moss, which takes a moment to dig.
+- **Icicles look like icicles** on 1.19.4 to 1.21.8 too. They were dripstone there.
 - **Happy ghasts and glow squids look real on 1.9 to 1.19.3**, with the pack. A ghast has its harness and goggles, and a glow squid shines in the dark. Who sits on a happy ghast sees a plain ghast there. All squids swim with strokes, and their young have their own shape up to 1.21.11. An allay shines in the dark too.
 - **A block inside a sulfur cube faces back on 1.9 to 1.19.3 too**, and stays in the middle when the cube falls over (#901).
 
