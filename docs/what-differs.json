@@ -10,7 +10,6 @@
   {"up_to": "1.21.10", "from": "1.21.2", "what": "without the pack, the player doesn't see their own spear being charged", "how": "read in code"},
   {"up_to": "1.21.10", "from": "1.9", "what": "with the pack, the player's own arm hangs lower than it should while they charge with a spear, seen from outside", "how": "measured"},
   {"up_to": "1.21.10", "from": "1.9", "what": "the bar in the saddle of a nautilus doesn't show the two seconds until it can dash again", "how": "its own game"},
-  {"up_to": "1.21.8", "from": "1.9", "what": "with the pack, a copper golem turns its head around now and then without the sound of it", "how": "read in code"},
   {"up_to": "1.21.8", "from": "1.20.3", "what": "without the pack a shelf flaps for a moment when clicked", "how": "measured"},
   {"up_to": "1.21.8", "from": "1.21.6", "what": "with the pack, a copper golem statue in water shows no cracks while it is dug", "how": "measured"},
   {"up_to": "1.21.5", "from": "1.9", "what": "with the pack, a newer block that is smaller than any older one shows no cracks while it is dug", "how": "measured"},

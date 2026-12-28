@@ -124,7 +124,7 @@ Some move **by the clock**, also while they stand: a nautilus swims, the rods of
 
 **At a chest** a copper golem gets something, finds nothing, puts something in or can't, and the server says which (`CopperGolemState`). Each is an animation of three seconds that goes on as long as the server says so. They are `acts` in `SHAPES`,
 and `acts` in `TYPES` names where the mob's data has the number. `bones.act_of` reads one point for every three ticks, as the client is told no more often. It comes on top of how the golem stands and walks. While it is at nothing it turns its head around once in 210 to 250 ticks, which its own game does without a word from the server (`RESTING` in
-`engine/likeness.calx`). The sound of that isn't played.
+`engine/likeness.calx`). The sound comes in the tenth tick of that, as there (`turns_its_head`, `engine/voices.calx`). One without a will of its own (`NoAI`) does nothing of it, as in its own game.
 
 **In waves.** Many mobs have no animation, but code that turns a part by a sine: the wings of a bee and a phantom, the legs of a strider, the tail of a fish. `waves` in `SHAPES` says that in numbers: how long a round is, how strong the
 mob's speed makes it (`gain`) and how strong it is at least (`rest`), whether steps (`legs`) or ticks (`clock`) bring it on, and for each part around which axis, how far, how often in a round, from where in it, and what is always there.
