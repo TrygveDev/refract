@@ -20,7 +20,7 @@ on:
         description: The version to update from, such as v0.1.0 (empty for none)
         default: ""
       profile:
-        description: Compile it after a profile of an evening that this run plays first, which takes a quarter off what it costs a server
+        description: Compile it after an evening that this run plays first, so that it costs a server up to a quarter less
         type: boolean
         default: true
       play:
@@ -55,7 +55,7 @@ defaults:
 jobs:
   # Plays an evening with a copy of the plugin that counts which ways its code goes, for the compiler: docs/dev/BUILDING.md, "After a profile".
   # Only the counts leave this job. When it can't make them, the file is built without, and says so in BUILD.txt and on the run's page.
-  # Windows has the one of Linux x64. ARM64 gets a quarter less with its own, and a sixth with that one (runs 52201305902 and 52195807549).
+  # Windows has the one of Linux x64. ARM64 saves a quarter with its own, and a sixth with that one (docs/dev/TESTING.md, "What a profile gives").
   profile:
     name: Profile (${{ matrix.os }})
     if: inputs.profile

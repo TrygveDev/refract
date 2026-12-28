@@ -1791,24 +1791,27 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
 
 ### What a profile gives
 
-The libraries of a release are compiled after an evening of play ([BUILDING](BUILDING.md#build)). *Measured* on 28 December 2026 with both builds in turn on the same machine, two evenings of 20 players with each (run 52195807549), in milliseconds of a tick
-and as what one call takes of what it took:
+The libraries of a release are compiled after an evening of play ([BUILDING](BUILDING.md#build)). *Measured* on 28 December 2026 with both builds in turn on the same machine, two evenings of 20 players with each. Linux x64 and Windows had the
+files of two release builds of one commit (run 52202890258), Linux ARM64 two that a trial had made in the same way (run 52201305902). In milliseconds of a tick, and what one call takes of what it took:
 
 | | Without | With | A call |
 |---|---|---|---|
-| Linux x64 | 15.1 (14.5, 15.7) | 9.5 (9.9, 9.2) | 73 % |
-| Linux x64, another machine | 8.7 (8.7, 8.7) | 6.8 (6.9, 6.7) | 79 % |
-| Linux ARM64 | 5.5 (5.6, 5.5) | 4.7 (4.6, 4.8) | 82 % |
-| Linux ARM64, another machine | 12.2 (13.2, 11.2) | 10.7 (11.0, 10.3) | 84 % |
-| Windows | 7.7 (7.1, 8.3) | 6.6 (6.6, 6.7) | 90 % |
-| Windows, another machine | 11.8 (11.5, 12.1) | 10.2 (9.8, 10.6) | 82 % |
+| Linux x64 | 8.4 (8.5, 8.3) | 6.5 (6.7, 6.3) | 76 % |
+| Linux x64, another machine | 7.3 (7.4, 7.2) | 5.6 (5.4, 5.7) | 79 % |
+| Linux ARM64 | 12.5 (12.1, 12.8) | 9.2 (9.5, 8.8) | 74 % |
+| Linux ARM64, another machine | 14.5 (13.0, 16.0) | 9.6 (9.4, 9.9) | 75 % |
+| Windows | 19.6 (21.1, 18.1) | 15.9 (17.1, 14.6) | 83 % |
+| Windows, another machine | 13.6 (14.1, 13.2) | 12.1 (12.9, 11.3) | 89 % |
 
-- **The same bytes** come out for all 51 older versions, on all three systems (`same-bytes.js` with `tools/xlate` built both ways, the same run).
-- **The longest single calls** stay as long or get shorter. Of the calls of `slowest.js` that take half a millisecond or more, each three times with each build, the middle one takes 89 % of before on Linux x64, 92 % on Windows and 95 % on ARM64, and the longest
-  went from 4.7 to 4.1 ms, from 3.8 to 3.5 and stayed at 4.9. What rose did so by 0.1 to 0.2 ms, but for the join of 1.11.2 and 1.12.2 on ARM64, from 2.1 to 2.4.
-- **In the plugin itself**, four turns with each (run 52198775018): the longest call while the packs are made went from 1.9 to 1.7 ms on Linux x64 and stayed at 1.75 on ARM64 and 4.0 on Windows. The calls of a join, of large fills and of a
-  chest with 27 full books take 11 to 33 % less together on 1.8.9 and 1.16.5. None came near the limit.
-- **The long calls have to be in the profile.** After the evening alone the statistics took 29 % longer on Linux x64, and on Windows and ARM64 the middle call of `slowest.js` gained nothing.
+Four more machines had given 73 and 79 % on Linux x64 and 82 and 90 % on Windows (run 52195807549).
+
+- **The same bytes** come out for all 51 older versions, on all three systems (`same-bytes.js` with `tools/xlate` built both ways, the same runs).
+- **The longest single calls get shorter.** Of the calls of `slowest.js` that take half a millisecond or more, the middle one takes 86 % of before on Linux x64, 88 % on ARM64 and 85 % on Windows, and the longest went from 6.6 to 5.5 ms, from 6.2 to 5.6 and from
+  7.3 to 6.2. A few take longer: the list of 200 players on 1.18.2 on Linux x64, 2.3 ms instead of 1.9, and the join of six versions on ARM64, by 0.1 to 0.2 ms of 3. On Windows none does.
+- **In the plugin itself** (Linux x64 and Windows, two turns with each on two machines): all calls of a join, of large fills and of a chest with 27 full books take 10 to 30 % less together on 1.8.9 and 1.16.5, and those that make the packs 3 to 10 %. The longest stayed at
+  1.4 to 2.3 ms on Linux and 3.5 to 4.5 on Windows, where it is mostly the start of the server. None came near the limit.
+- **The long calls have to be in the profile.** After the evening alone the statistics took up to 29 % longer on Linux x64 (run 52195807549), and it saved an evening no more (101 and 102 %, run 52198775018).
+- **ARM64 needs a profile of its own.** With the one from Linux x64 a call took 82 and 84 % (run 52195807549), as the compiler can't use it for 512 functions, and some of those run all the time.
 
 ### Players at every height
 

@@ -128,7 +128,7 @@ One run of `release-file.yml` ([BUILDING](BUILDING.md#a-release) has the command
 
 | Job | What | Machines |
 |---|---|---|
-| Profile | An evening and what takes long, played with a plugin that counts, so the compiler knows which ways the code goes ([BUILDING](BUILDING.md#build)). Only the counts leave it. The next line and the visits wait for it | 1 |
+| Profile | An evening and what takes long, played with a plugin that counts, so the compiler knows which ways the code goes ([BUILDING](BUILDING.md#build)). Only the counts leave it. One on Linux x64, for Windows too, and one on ARM64. The next line and the visits wait for them | 2 |
 | Windows library, Linux ARM64 library, refract.calcite | All three libraries at the same time, after the profile. The third job packs the file once the other two are done (`wait-for-artifact.sh`) | 3 |
 | Drag and drop | A server nobody has set up, a restart, and an update from the version before, at the same time, on Linux x64, Linux ARM64 and Windows. On ARM64 the update is left out while the version before has no library for it, as 0.2.0 hasn't | 3 |
 | Sessions 0 to 3 | A whole session of a bot on each of the 52 versions, four at a time | 8 |
@@ -136,13 +136,13 @@ One run of `release-file.yml` ([BUILDING](BUILDING.md#a-release) has the command
 | Visits | Mojang's own client on each of the 52 versions ([REAL_CLIENTS](REAL_CLIENTS.md#all-52-before-a-release)) | 26, with two visits on each |
 | Online login | A session that is valid and one that isn't, on each of the 50 versions up to 26.3, and then what a player says where the server asks for signed chat and where it doesn't, on the 48 below 26.2 ([TESTING](TESTING.md#online-login)). It is the job `Bots` of the visits, and runs without any visits too | 1 |
 
-**The profile takes @PROFILE**, and nothing is played before it is there but the reads. The build itself starts from nothing then, as `ci` compiles without one: @BUILDS. When the job fails, the round goes on: the file is built without a profile, and
-the run's page and `BUILD.txt` say so. The job itself shows red then, and the run is green. `-f profile=false` leaves it out, and the x64 libraries start from what `ci` compiled on `main`.
+**The profile takes nine to ten minutes**, and nothing but the reads is played before it is there. The build itself starts from nothing then, as `ci` compiles without one, and takes two and a half minutes instead of one. A round without visits took
+17 minutes, and the file was there after 13 (run 52205553226). When the job fails, the round goes on: the file is built without a profile, and the run's page and `BUILD.txt` say so (runs 52201060000 and 52205560758). The job itself shows red then, and the run is green. `-f profile=false` leaves it out, and the x64 libraries start from what `ci` compiled on `main`.
 
 After the build that is three more than the 40 machines there are, so the last three jobs start when the first are through. What else waits in line makes the round longer, so tell the others first. For a round that leaves them room:
 `-f visits=eras` plays 12 versions of Mojang's client instead of all, and `-f visits=none` none of them.
 
-**Linux ARM64** is only played in drag and drop, not in the 52 sessions and not with Mojang's own client. `ci` doesn't build that library, so it always starts from nothing: @ARM for the whole job, of
+**Linux ARM64** is only played in drag and drop, not in the 52 sessions and not with Mojang's own client. `ci` doesn't build that library, so it always starts from nothing: a minute for the whole job (run 52205553226), of
 the ten minutes `wait-for-artifact.sh` waits.
 
 **Is a library still the same?** Only with the same profile, or with none, as two evenings are never alike. Two such builds of one commit differ in what no server loads: debug information on Linux, the build's ID and time on Windows. In four builds of `bfd5940f`, two of them from nothing, everything a server loads
