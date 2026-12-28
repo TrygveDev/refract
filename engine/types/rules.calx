@@ -98,6 +98,7 @@ pub fn instead_of(client: i32, blocks: List<i32>, down: IdMap, by: Redrawn, said
     var states: List<i32> = []
     var redrawn: Each = [false; 1567]
     let usual = Way.between(NEWEST, BELOW, Registry.BlockState)
+    let on = Way.between(BELOW, client, Registry.BlockState)
     var others = sent_as(client).map(|pair| pair.0)
     others.sort()
     others = blocks_with(others)
@@ -108,6 +109,8 @@ pub fn instead_of(client: i32, blocks: List<i32>, down: IdMap, by: Redrawn, said
         redrawn[at] = true
         for state in i32(FIRSTS[at])..i32(FIRSTS[at + 1usize]) {
             let there = down.get(state) else continue
+            // Nobody can hit air.
+            if on.end(there) == some(0) { continue }
             // The rest of its states go the usual way.
             if client >= FLAT_FROM and usual.end(state) == some(there) {
                 if rows.is_empty() or rows[rows.len() - 1usize] != at { rows.push(at) }

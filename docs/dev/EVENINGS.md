@@ -56,6 +56,10 @@ What was left was played on `72a986d43`, beside 26.4.1, and every picture was lo
 
 Nobody was thrown out, frozen or stuck. What was wrong with boats of newer woods had come in with #850, which no release has. The rest of what was new is small, and all of it is in the tables below.
 
+What changed the packs after 0.4.0 (#891, #904, #912, #897 and #916) was played all together on `ae12a54a3`, with the pack and beside 26.4.1, and every picture was looked at: `evening-around` on 1.9.4, 1.12.2, 1.14.4, 1.16.5 and 1.20.1 (run 52375497606), and
+`evening-house` on 1.12.2, 1.13.2, 1.16.5, 1.18.2 and 1.21.8 (run 52375502588). Nothing gets in the way of anything else, and nothing was new. The bots' survival suite with the pack was green on 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.18.2, 1.20.1 and 1.21.8 (run 52375492985).
+1.21.8 writes 80 lines in its log, as it did before, about models of copper chests and golem statues that name no picture for their crumbs (`particle`). Nothing of that is seen.
+
 **Not played yet:** without the pack `house`, `farm`, `night`, `nether` and `words` on 1.20.6 and from 1.21.5 on, and any evening on 1.21.3, 1.21.6, 1.21.10, 26.1.2 and 26.3.
 
 The newer mobs in motion (`evening-mobs`, with the pack): 1.9.4, 1.12.2 and 1.16.5. None stands beside its place, lags behind, stays lying after it died or leaves something behind.
