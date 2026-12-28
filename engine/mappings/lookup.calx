@@ -124,6 +124,19 @@ fn unfold(runs: List<Run>, len: usize) -> List<i32> {
     return out
 }
 
+// Adds `id` to the last of `ranges` if it is in there or right behind it, and else as a range of its own.
+fn widen(ranges: mut List<(i32, i32)>, id: i32) {
+    if not ranges.is_empty() {
+        let (first, last) = ranges[ranges.len() - 1usize]
+        if id >= first and id <= last { return }
+        if id == last + 1 {
+            ranges[ranges.len() - 1usize] = (first, id)
+            return
+        }
+    }
+    ranges.push((id, id))
+}
+
 impl IdMap {
     /// A table a step makes itself: `map[s]` is where source ID `s` goes.
     pub fn of(map: own List<i32>, dst_len: usize) -> IdMap { return IdMap { list: map, dst_len: dst_len } }
@@ -200,6 +213,33 @@ impl IdMap {
                 add(mut out, at, if goes & 1 == 1 { goes } else { run.goes + goes })
                 there += 1usize
                 at = if there < count { i32.wrap(word(body + there * RUN)) - by } else { end }
+            }
+        }
+        return out
+    }
+
+    /// Where the IDs of `ranges` go, each from its first to its last one, as ranges again. What goes where the one before it went is left out. For
+    /// thousands of states that nearly all go along beside each other.
+    pub fn ranges(self, ranges: List<(i32, i32)>) -> List<(i32, i32)> {
+        var out: List<(i32, i32)> = []
+        for (first, last) in ranges {
+            if first == last or self.at == 0usize {
+                for id in first..last + 1 {
+                    if let to = self.get(id) { widen(mut out, to) }
+                }
+                continue
+            }
+            let (body, count) = (self.at + HEAD, word(self.at + 2usize))
+            var at = first
+            var there = self.run_of(usize.wrap(first))
+            while at <= last {
+                let goes = goes_at(body + there * RUN)
+                there += 1usize
+                let end = if there < count { i32.wrap(word(body + there * RUN)).min(last + 1) } else { last + 1 }
+                let by = goes >> 1
+                let to = if goes & 1 == 1 { (by, by) } else { (at + by, end - 1 + by) }
+                if out.is_empty() or out[out.len() - 1usize] != to { out.push(to) }
+                at = end
             }
         }
         return out

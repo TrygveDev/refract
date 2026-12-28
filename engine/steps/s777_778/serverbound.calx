@@ -5,7 +5,7 @@ module steps.s777_778.serverbound
 
 import step.{Ctx, Handler}
 import steps.s777_778.clientbound.{show}
-import steps.s777_778.coats.{hand_out, lay, touches}
+import steps.s777_778.coats.{hand_out, lay, smoke, touches}
 import steps.s777_778.hand.{as_sent, item_of}
 import steps.s777_778.obstacles.{Place}
 import steps.s777_778.store.{Store}
@@ -217,13 +217,14 @@ impl Handler<Store> for Arrived {
     }
 }
 
-/// `tick_end` (vanilla `client_tick_end`), only watched: stands that came some ticks ago get what they hold up now (`steps.s777_778.plates`), and a click that
-/// a stand may have been in the way of is asked about (`in_the_way`). A client before 1.21.2 sends none, and step s767_768 one behind each of its moves.
+/// `tick_end` (vanilla `client_tick_end`), only watched: campfires smoke (`steps.s777_778.smoke`), stands that came some ticks ago get what they hold up now
+/// (`steps.s777_778.plates`), and a click that a stand may have been in the way of is asked about (`in_the_way`). A client before 1.21.2 sends none, and step s767_768 one behind each of its moves.
 pub struct TickEnd {}
 
 impl Handler<Store> for TickEnd {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.pass()
+        if ctx.store.coats.smoke.wanted { smoke(mut ctx) }
         if not ctx.store.coats.plates { return }
         try hand_out(mut ctx)
         if let aim = ctx.store.coats.missed_one() { ctx.ask_aim(aim) }

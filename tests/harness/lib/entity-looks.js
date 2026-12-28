@@ -43,13 +43,16 @@ export const KNOWN = [
   { about: /^(ThrowableItemProjectile\.item_stack|ItemEntity\.item|Display\$BlockDisplay\.block_state)$/, clients: [107, 110], why: 'A thrown potion and a dropped item share a class for their item there, so each has it at 5 or at 6, whichever the game saw first. Both get it at both, and the client skips the index it lacks.' },
 ]
 
-/** What a player does see, though not by the entity's data, which is all the table looks at. `clients` are the first and last it is so on, if not all. */
+/** What a player does see, though not by the entity's data of that name, which is all the table looks at, or what never is. `clients` are the first and last it is so on, if not all. */
 export const ELSEWHERE = [
   // `engine/steps/s770_771/ghastlings.calx`: a small ghast by an attribute, and before 1.20.5 a squid.
   { type: 'happy_ghast', field: 'AgeableMob.baby' },
   // `engine/steps/s767_768/sizes.calx`: the attribute `scale`, which came with 1.20.5.
   ...['dolphin', 'squid', 'glow_squid'].map(type => ({ type, field: 'AgeableMob.baby', clients: [766, 767] })),
   { type: 'salmon', field: 'Salmon.type', clients: [766, 767] },
+  // A young sulfur cube has the size 1 and a grown one 2 (`SulfurCube.ageBoundaryReached`), which the slime gets that is there for it. And 26.2 made
+  // slimes and magma cubes a kind of what can be young, but these never are (`canBeABaby`).
+  ...['sulfur_cube', 'slime', 'magma_cube'].map(type => ({ type, field: 'AgeableMob.baby' })),
   // `engine/steps/s772_773/figures.calx`: the entry in the list of players, from where these take the skin of the player they show.
   { type: 'mannequin', field: 'Mannequin.profile' }
 ]
