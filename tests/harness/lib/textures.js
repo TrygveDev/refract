@@ -469,7 +469,7 @@ export async function runFresh ({ protocols, task, plugin, calcite, logDir, log 
 const GRANT_OF_0_1_0 = '[plugins.refract]\ngrant = ["raw_packets"]\n'
 
 /** When each pack in the server's folder was written, by the SHA-1 it is named after. */
-function packFiles (dir) {
+export function packFiles (dir) {
   const folder = packsIn(dir)
   if (!fs.existsSync(folder)) return new Map()
   return new Map(fs.readdirSync(folder).filter(f => f.endsWith('.zip')).map(f => [f.slice(0, -4), fs.statSync(path.join(folder, f)).mtimeMs]))
@@ -795,7 +795,7 @@ async function offerFaults ({ got, pack, protocol, port, backend }) {
   return packFaults(bytes, soundPacks().find(p => p.protocols.includes(protocol)), textures).slice(0, 5)
 }
 
-async function dropIn ({ protocol, port, backend, packs, logDir, log, name = 'Fresh', on18 = false, stays }) {
+export async function dropIn ({ protocol, port, backend, packs, logDir, log, name = 'Fresh', on18 = false, stays }) {
   const username = `${name}${protocol}`
   // The textures on 1.8 are off until the server's owner turns them on (docs/dev/LEGACY_TEXTURES.md).
   const pack = protocol === 47 && !on18 ? undefined : packs.find(p => p.protocols.includes(protocol))
