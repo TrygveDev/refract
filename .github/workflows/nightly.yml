@@ -10,7 +10,7 @@
 #
 # And it plays with `whole_height = true`, which isn't the default yet: an evening of players who go down shafts and glide from the sky, and the survival suite on three versions (docs/dev/WHOLE_HEIGHT.md).
 #
-# And it plays the stages of the survival suite that go another way with the resource packs, on one version of each way a pack is made. Nothing else plays them with the packs.
+# And it plays the stages of the survival suite that go another way with the resource packs, on seven versions. Nothing else plays them with the packs by itself.
 #
 # And it has the code of every game read every value a server can send, logs in online with every version, and has a bot go through a whole session on each.
 #
