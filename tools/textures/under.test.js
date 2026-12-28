@@ -32,6 +32,14 @@ test('a vine that hangs on nothing lies under what is climbed, up to 1.12.2', ()
   assert.deepEqual(setAside([], [vine(3, {}, null)]).empty, [])
 })
 
+test('a vine on all four sides and the ceiling is lent while a game has none of the Nether, and a real one goes without the ceiling', () => {
+  const vine = (id, up, sides = 'true') => ({ ...carrier(id, 'VineBlock', { north: sides, east: 'true', south: 'true', west: 'true', up }), block: 'vine' })
+  const all = [undefined, vine(1, 'false'), vine(2, 'true', 'false'), vine(3, 'true')]
+  const [{ carrier: lent }, ...more] = setAside([], all, id => id + 100).empty
+  assert.deepEqual([lent.id, lent.as, lent.to, more], [3, 103, 1, []])
+  assert.deepEqual(setAside([], [...all, { ...carrier(4, 'WeepingVinesBlock'), block: 'weeping_vines' }]).empty, [])
+})
+
 /** What a block of a newer game is and what it goes as, and what a client has besides: `own` with [name, what it is], and `empty` ones. */
 function lying (real, standIn, { own = [], empty = [], block = {}, wet = false, spots = [], open = false } = {}) {
   const is = ({ key = 0, collision = [], outline = POST, hard = 0, light = 0, ...rest }) => ({ key, collision, outline, hard, light, dims: 0, solid: false, moved: false, replaced: false, ...rest })
