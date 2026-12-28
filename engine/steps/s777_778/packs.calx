@@ -65,6 +65,7 @@ import state.{State}
 import std.nbt.{Tag}
 import step.{Ctx, Handler, MEMORY, SPEARS_FROM, WAKE}
 import steps.s777_778.coats
+import steps.s777_778.hanging.{FIRST}
 import steps.s777_778.laid.{DISPLAYS}
 import steps.s777_778.invite
 import steps.s777_778.items.{Tools}
@@ -669,6 +670,7 @@ impl Handler<Store> for Told {
         } else if channel == WAKE {
             // It has done what it is for, and the last says that there may be more.
             if try ctx.r.bool() { ctx.woke() }
+            if ctx.store.coats.signs_left { try coats.lay(mut ctx) }
             // Step s773_774 has something due too, and takes it.
             if ctx.words.client < SPEARS_FROM { ctx.pass() }
         } else if channel == HEARD {
@@ -832,6 +834,7 @@ fn wear(ctx: mut Ctx<Store>) {
     ctx.store.look.turns = looks.turns
     let ghosts = coats.ghosts(ctx)
     ctx.store.coats.dress(looks.coats, looks.how, usize.wrap(ctx.number("newer_textures_displays")), ghosts, ctx.store.look.plainly(ctx.store.down.maps.ids.maps.value.states, looks.coats.unders))
+    ctx.store.boards.dress(ctx.words.client, ctx.store.coats.coats.under(FIRST).place)
     ctx.store.down.looks = some(ItemLooks.of(looks))
     ctx.store.down.redrawn = Redrawn.new(looks.states.map(|run| run.first), looks.coats.beneath())
     ctx.store.tools = Tools {}
