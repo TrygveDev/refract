@@ -43,7 +43,8 @@ const FAR: i32 = 32
 /// The same for displays, 16 chunks. Only the nearest have some either way, so it is no more to draw than a house beside the player.
 const HORIZON: i32 = 256
 
-/// The same for what is small, and of which there can be hundreds: a meadow of petals, seagrass (`Under.close`).
+/// What is small, and of which there can be hundreds, such as a meadow of petals or seagrass (`Under.close`), takes its turn by how far off it is only up to here. Up to `FAR` it gets
+/// what all others leave over, or the walls of the house behind the meadow would be stand-ins.
 const CLOSE: i32 = 16
 
 // How many kinds of blocks with a coat a look has room for without growing.
@@ -379,7 +380,9 @@ fn nearest(chunks: Map<i64, List<Coated>>, coats: Coats, most: usize, far: i32, 
     var known = Map<i32, usize>()
     var (last, kind) = (-1, 0usize)
     counts.clear()
-    let places = place_in(far * far) + 1
+    let last_place = place_in(far * far)
+    // Those of `CLOSE` that are farther off come after all others.
+    let places = last_place + 1 + place_in(FAR * FAR) + 1
     counts.reserve(usize.wrap(places))
     for _ in 0..places { counts.push(0) }
     // How many displays there are nearer than `nearer`.
@@ -452,14 +455,15 @@ fn nearest(chunks: Map<i64, List<Coated>>, coats: Coats, most: usize, far: i32, 
                         known.insert(state, kind)
                     }
                 }
-                if away > CLOSE * CLOSE and kinds[kind].under.close { continue }
+                let after = away > CLOSE * CLOSE and kinds[kind].under.close
+                if after and away > FAR * FAR { continue }
                 let shut = found[i].shut[n]
                 let sides = (side_x[bx] | side_y[by] | side_z[bz]) & ~(if plates { shut | (shut / TWO_BELOW) } else { shut })
                 let count = takes(kinds[kind].sides, sides)
                 // One in the ground, or that shows nothing from here.
                 if count == 0 { continue }
                 let at = Position { x: x + i32.wrap(bx), y: y + i32.wrap(by), z: z + i32.wrap(bz) }
-                var as = place_in(away)
+                var as = if after { last_place + 1 + away } else { place_in(away) }
                 if plates {
                     if shown.contains(key_of(at)) { as = held(away) } else if away > NEW * NEW { continue }
                 }
@@ -1379,6 +1383,33 @@ fn an_armor_stand_is_only_shown_within_32_blocks() {
     for (_, there) in laid.shown { assert(there.moved.3 == 8) }
     laid.went((-24.5, 64.0, 0.5))
     assert(told(laid.look()) == (0usize, 0usize, 1usize))
+}
+
+@test
+fn a_meadow_far_off_gets_what_a_house_leaves_over() {
+    for client in [107, 340, 404, 754] {
+        let looks = looks_for(client)
+        // Something small, such as petals, and stairs.
+        var small = -1
+        for (first, count) in looks.coats.runs() { for state in first..first + count { if small == -1 and looks.coats.under(state).close and looks.coats.count(state) == 1 { small = state } } }
+        if small == -1 { continue }
+        var laid = Laid.new()
+        laid.serve(client)
+        laid.dress(looks.coats, looks.how, MOST)
+        let (stair, _) = stairs(laid)
+        laid.went((0.5, 64.0, 0.5))
+        // A flower 10 blocks away, one 25 and one 40, and none of a wall between them.
+        for z in [10, 25, 40] { laid.set(Position { x: 0, y: 64, z: z }, small) }
+        assert(told(laid.look()).0 == 2usize, "{client}")
+        // The wall is larger than there are stands, and behind the second flower.
+        for x in -16..16 { for y in 60..78 { laid.set(Position { x: x, y: y, z: 27 }, stair) } }
+        _ = laid.look()
+        for (z, has) in [(10, true), (25, false), (40, false), (27, true)] { assert(laid.shown.contains(key_of(Position { x: 0, y: 64, z: z })) == has, "{client}: {z}") }
+        // With the wall gone there is room again.
+        for x in -16..16 { for y in 60..78 { laid.set(Position { x: x, y: y, z: 27 }, 1) } }
+        _ = laid.look()
+        assert(laid.shown.len() == 2usize, "{client}: {laid.shown.len()}")
+    }
 }
 
 @test
