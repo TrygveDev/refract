@@ -12,7 +12,7 @@ import { Files, PATTERNS, SINCE, bare, resolve } from './files.js'
 import { NUMBERS, dressItems, dressWorn, restsFor, staysFor } from './items.js'
 import { MAPPINGS, sources } from './kept.js'
 import { below } from './mappings.js'
-import { placed as places, SPEAR } from './shapes.js'
+import { placed as places, SPEAR, TRIDENT } from './shapes.js'
 import { shownOn } from './shown.js'
 import { clouds, faults } from './verify.js'
 import { lackedWorn, runs } from './version.js'
@@ -425,6 +425,63 @@ const placed = ({ rotation, translation = [0, 0, 0], scale }, p) => {
   return [x, y, z].map((n, i) => Math.round((n + translation[i]) * 100) / 100 + 0)
 }
 const near = (a, b, how) => a.forEach((n, i) => assert.ok(Math.abs(n - b[i]) < 0.02, `${how}: ${a} and not ${b}`))
+
+test('a trident is boxes in the hand and a picture in a slot up to 1.12.2, held and aimed as in the newest game', () => {
+  // What `trident_in_hand` and `trident_throwing` say in 26.4.1. In the left hand a game turns it the other way around.
+  const held = (rotation, translation) => ({ rotation, translation, scale: [1, 1, 1] })
+  const eyes = { right: held([0, -90, 25], [-3, 17, 1]), left: held([0, 90, -25], [13, 17, 1]) }
+  const rests = { first: eyes, third: { right: held([0, 60, 0], [11, 17, -2]), left: held([0, 60, 0], [3, 17, 12]) } }
+  const thrown = { first: eyes, third: { right: held([0, 90, 180], [8, -17, 9]), left: held([0, 90, 180], [8, -17, -7]) } }
+  const inLeft = ({ rotation: [x, y, z], translation: [a, ...rest], ...more }) => ({ ...more, rotation: [x, -y, -z], translation: [-a, ...rest] })
+  // A point as `TridentModel` has it, with y down, in the newest game's item and in ours, whose boxes are nine times as wide and deep.
+  const theirs = ([x, y, z]) => [x, -y, -z]
+  const ours = ([x, y, z]) => [8 + 9 * x, 20 - y, 8 - 9 * z]
+  const [tip, end, side] = [[0, -4, 0], [0, 27, 0], [2.5, 0, 0]]
+  const turn = ([a, b], angle) => [a * Math.cos(angle) - b * Math.sin(angle), a * Math.sin(angle) + b * Math.cos(angle)]
+  // Where something in a hand is from the shoulder on, with y down, if the arm is raised by `raised` and turned inward (`ItemInHandLayer`).
+  const fromShoulder = ([x, y, z], out, raised, inward = 0) => {
+    ;[x, y, z] = [-x, y, -z]
+    ;[x, y, z] = [x - -out, y + 2, z - 10]
+    return onArm([x - 2 * out, ...turn([y, z], -Math.PI / 2)], out, raised, inward)
+  }
+  const onArm = ([x, y, z], out, raised, inward) => {
+    ;[y, z] = turn([y, z], -raised)
+    ;[z, x] = turn([z, x], -out * inward)
+    return [x, y, z]
+  }
+  const less = (a, b) => a.map((n, i) => n - b[i])
+  for (const [hand, as, out] of [['right', d => d, 1], ['left', inLeft, -1]]) {
+    const at = (how, person, p) => placed(as(how[`${person}person_${hand}hand`]), ours(p))
+    for (const person of ['first', 'third']) for (const p of [tip, end, side]) near(at(TRIDENT.display, person, p), placed(as(rests[person][hand]), theirs(p)), `at rest, ${person}, ${hand}`)
+    for (const p of [tip, end, side]) near(at(TRIDENT.charged, 'first', p), at(TRIDENT.display, 'first', p), hand)
+    // Somebody who aims has the arm straight up. With an arm that holds up a shield, or one that hangs down, it points the same way, and the fist is around the same spot of it.
+    const newest = p => fromShoulder(placed(as(thrown.third[hand]), theirs(p)), out, Math.PI)
+    const fist = [0, 7, 0]
+    for (const [how, ...arm] of [[TRIDENT.charged, 0.9424779, 0.5235988], [TRIDENT.own, Math.PI / 10, 0]]) {
+      const now = p => fromShoulder(at(how, 'third', p), out, ...arm)
+      for (const p of [tip, end, side]) near(less(now(p), now(fist)), less(newest(p), newest(fist)), `aimed, ${hand}, ${arm}`)
+      near([Math.hypot(...now(fist))], [Math.hypot(...newest(fist))], `the fist, ${hand}, ${arm}`)
+    }
+    // Before the player's own eyes, ready to be thrown (`ItemInHandRenderer`): farther out and a fifth longer, which slants it by next to nothing.
+    for (const p of [tip, end]) {
+      let [x, y, z] = placed(as(thrown.first[hand]), theirs(p))
+      ;[z, x] = turn([z, x], -out * Math.PI / 4)
+      z = z * 1.2 + 3.2
+      ;[x, y] = turn([x, y], -out * 9.785 * Math.PI / 180)
+      ;[z, x] = turn([z, x], out * 35.3 * Math.PI / 180)
+      ;[y, z] = turn([y, z], -55 * Math.PI / 180)
+      assert.ok(Math.hypot(...less(at(TRIDENT.own, 'first', p), [x - 8 * out, y + 11.2, z + 1.6])) < 0.25, `the player's own, ${hand}`)
+    }
+  }
+  const [slot, ...boxes] = TRIDENT.elements.toReversed()
+  assert.ok(TRIDENT.elements.every(e => [...e.from, ...e.to].every(n => n >= -16 && n <= 32)))
+  near(placed(TRIDENT.display.gui, slot.from).slice(0, 2), [-8, 8], 'slot')
+  near(placed(TRIDENT.display.gui, slot.to).slice(0, 2), [8, -8], 'slot')
+  assert.equal(slot.from[1], slot.to[1])
+  // From the tip nobody sees a side of a box, and in the hand the picture for the slot is inside of the widest one.
+  assert.ok(boxes.every(e => Object.keys(e.faces).join() === 'north,south,west,east'))
+  assert.ok(boxes.some(({ from, to }) => [0, 1, 2].every(i => from[i] < slot.from[i] && slot.to[i] < to[i])))
+})
 
 test('a spear is held upright in a game that does not lift the arm for it, and has a picture for a slot and one for the hand', () => {
   const held = (rotation, more = {}) => ({ rotation, translation: [0, 2, 2], scale: [1.7, 1.7, 0.85], ...more })

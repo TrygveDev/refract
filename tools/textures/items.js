@@ -6,8 +6,8 @@
 // to 1.13.2 there is only how worn an item is (worn.js).
 import { places, use } from '../../tests/harness/lib/item-kinds.js'
 import { GUARD, LYING, OWN, blocks } from './data.js'
-import { HELD, SINCE, SPEARS, asOlder, bare, edit, resolve, text, tint } from './files.js'
-import { placed, shape, SPEAR } from './shapes.js'
+import { HELD, SINCE, SPEARS, asOlder, bare, copy, edit, resolve, text, tint } from './files.js'
+import { placed, shape, SPEAR, TRIDENT } from './shapes.js'
 import { held, wornModel } from './worn.js'
 
 /** The first protocol whose stacks name their model, and the first with item definitions. */
@@ -85,6 +85,25 @@ function further (files, name, model) {
   const lying = bare(mainModel(files.newest.json(`items/${name}.json`).model).model)
   files.model(lying)
   return [[LYING, lying], ...out]
+}
+
+// The model of a trident for a game that has one model for an item wherever it is, or null for any other item. How it is aimed goes by the names `aimed` has.
+function trident (files, name, { type, fallback }) {
+  if (bare(type) !== 'select' || bare(fallback.type) !== 'condition' || bare(fallback.on_true.model?.type ?? '') !== 'trident') return null
+  const { all, slot } = TRIDENT.textures
+  files.put('assets/refract/textures/item/trident_in_hand.png', copy(`textures/${all}.png`))
+  files.texture(slot)
+  const put = (model, what) => files.put(`assets/${model.replace(':', '/models/')}.json`, text(what))
+  const model = `refract:item/${name}`
+  put(model, { textures: { all: 'refract:item/trident_in_hand', slot, particle: slot }, elements: TRIDENT.elements, display: placed(files, TRIDENT.display) })
+  for (const how of ['charged', 'own']) put(`${model}_${how}`, { parent: model, display: TRIDENT[how] })
+  return model
+}
+
+// The further looks of the trident `name`, as `further` has those of a spear.
+function aimed (files, name, model) {
+  files.model(`item/${name}`)
+  return [[LYING, `item/${name}`], [GUARD, [model, `${model}_charged`]], [OWN, `${model}_own`]]
 }
 
 /**
@@ -286,9 +305,10 @@ export function dressWorn (files, missing, named, uses, items) {
     const { maxDurability = 0 } = items.get(name)
     const as = leatherFor(name, files.protocol) ?? share(SHARES, resting, item) ?? share(STACKS, stacks, item) ?? (maxDurability && uses(base) ? base : CARRIER)
     const own = { id, name, as, uses: maxDurability, carried: as !== base, rests: resting.includes(item) }
-    const long = spear(files, name, newest.json(`items/${name}.json`).model)
+    const { model } = newest.json(`items/${name}.json`)
+    const [long, pronged] = [spear(files, name, model), trident(files, name, model)]
     // How worn it is only the player's own shows, in a slot.
-    const more = long ? further(files, name, long).map(([add, look]) => ({ ...own, id: id + add, uses: 0, look, ...add === GUARD && { as: 'shield', carried: true } })) : []
+    const more = long || pronged ? (long ? further(files, name, long) : aimed(files, name, pronged)).map(([add, look]) => ({ ...own, id: id + add, uses: 0, look, ...add === GUARD && { as: 'shield', carried: true } })) : []
     for (const one of [own, ...more]) {
       if (!groups.has(one.as)) groups.set(one.as, [])
       groups.get(one.as).push(one)
@@ -303,7 +323,7 @@ export function dressWorn (files, missing, named, uses, items) {
     const models = group.map(({ name, look }) => {
       if (look) return look
       const definition = newest.json(`items/${name}.json`)
-      const model = leatherFor(name, files.protocol) ? overDye(files, name) : dyed(files, name, definition.model) ?? spear(files, name, definition.model) ?? shape(files, name, definition.model) ?? painted(files, name, mainModel(definition.model))
+      const model = leatherFor(name, files.protocol) ? overDye(files, name) : dyed(files, name, definition.model) ?? spear(files, name, definition.model) ?? trident(files, name, definition.model) ?? shape(files, name, definition.model) ?? painted(files, name, mainModel(definition.model))
       // Up to 1.12.2 `stone_stairs` is cobblestone, and `pumpkin` has a face.
       return model.startsWith('refract:') ? model : bare(files.named(model))
     })
