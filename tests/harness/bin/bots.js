@@ -140,5 +140,5 @@ run(async () => {
   const at = rest.findIndex(a => a.startsWith('--stages'))
   const seconds = secondsFor(program, clients, stagesFor(at === -1 ? null : rest[at].split('=')[1] ?? rest[at + 1]))
   if (own.here || (!own.github && isShort(seconds))) return here(program, rest, clients, own)
-  return onGitHub(shares(program, rest, clients, machinesFor(program, seconds, Number(own.machines ?? 12))), own)
+  return onGitHub(shares(program, rest, clients, machinesFor(program, rest, seconds, Number(own.machines ?? 12))), own)
 })
