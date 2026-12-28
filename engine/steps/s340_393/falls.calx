@@ -65,6 +65,9 @@ impl Falls {
         return some(Level.Ends)
     }
 
+    /// The client's heights are `by` more from now on.
+    pub fn lifts(mut self, by: f64) { if let height = self.height { self.height = some(height + by) } }
+
     /// The server gives the player a Levitation of its own, or takes it. The client is told of it, and that is the end of ours.
     pub fn floated(mut self, on: bool) {
         self.floats = on
@@ -125,6 +128,9 @@ impl Carried {
         self.under = air < self.air
         self.air = air
     }
+
+    /// The client's heights are `by` more from now on.
+    pub fn lifts(mut self, by: f64) { self.top += by }
 
     /// The player swims with the jump key, which does nothing in the air.
     pub fn swam(mut self) { self.swims = SWIMS }

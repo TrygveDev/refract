@@ -22,7 +22,7 @@ const FLIES: u8 = 2
 
 fn moves(ctx: mut Ctx<Store>, places: bool, turns: bool) ! Error {
     var to: Way? = none
-    if places { to = some(Way { x: try ctx.r.f64(), y: try ctx.r.f64(), z: try ctx.r.f64() }) }
+    if places { to = some(ctx.store.lift.placed(Way { x: try ctx.r.f64(), y: try ctx.r.f64(), z: try ctx.r.f64() })) }
     if turns { try ctx.r.skip(8usize) }
     let stands = (try ctx.r.u8()) != 0
     ctx.pass()
@@ -93,6 +93,17 @@ impl Handler<Store> for Answers {
     }
 }
 
+/// `position` of the server's: the client's world lies higher or lower from now on (`steps.s754_755.shift`), and the player goes on in it as they did.
+struct Lifts {}
+impl Handler<Store> for Lifts {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        let by = (try ctx.store.lift.lifted.told(mut ctx.r)) else return
+        ctx.store.lift.lifts(by)
+        ctx.store.falls.lifts(by)
+    }
+}
+
 /// `abilities`, of the server's and of the client's own.
 struct Flies {}
 impl Handler<Store> for Flies {
@@ -124,6 +135,7 @@ pub fn watch(t: mut Table<Store>) {
     t.custom<Turns>(down, play, sb, "look")
     t.custom<Stays>(down, play, sb, "flying")
     t.custom<Answers>(down, play, sb, "transaction")
+    t.custom<Lifts>(down, play, Bound.Clientbound, "position")
     t.custom<Flies>(down, play, sb, "abilities")
     t.custom<Flies>(down, play, Bound.Clientbound, "abilities")
     t.quick<Struck>(down, play, Bound.Clientbound, "entity_velocity")

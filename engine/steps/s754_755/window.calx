@@ -6,35 +6,51 @@ module steps.s754_755.window
 /// The sections a client of 1.16.5 has.
 const SEEN: i32 = 16
 
-/// How near the player gets to the lower and the upper edge before the window moves, and between which heights it goes back to the one
-/// from y 0, where the client's heights are the server's.
-const LOW: f64 = 40.0
-const HIGH: f64 = 48.0
+/// How near the player gets to an edge before the window moves: as soon as they stand still, in any good moment, and at once.
+const STILL: f64 = 32.0
+const GOOD: f64 = 24.0
+const EDGE: f64 = 16.0
+
+/// From this height on it is the window from y 0, where the client's heights are the server's, unless there is something to see over y 255 (`Window.looks_up`).
 const TRUE_FROM: f64 = 56.0
-const TRUE_TO: f64 = 176.0
 
-/// For somebody who works right there, up and down again and again: within ten minutes of a move it goes back only when the player is this near to the edge.
+/// Who comes from elsewhere gets it from here on.
+const TRUE_ANEW: f64 = 40.0
+
+/// What is over y 255 is shown to a player from the first of these heights on if something is built there within `FAR` chunks, and from the second on, from where they
+/// could build there, if something reaches up to y 240 beside them. Which window it is matters to nobody else up there: the land is as far away as these games draw it.
+const TALL_FROM: f64 = 224.0
+const BUILDS_FROM: f64 = 246.0
+const FAR: i32 = 5
+
+/// It is shown until they are below this again, or so many chunks away from all of it.
+const TALL_TO: f64 = 208.0
+const FARTHER: i32 = 8
+
+/// Up to 1.13.2 the games put whatever is over y 255 in the section below that and draw it only if they see that one, so somebody who flies up there sees neither mobs nor
+/// themselves, and in 1.8 it is dark there (`docs/dev/WHOLE_HEIGHT.md`). They are shown the upper window from here on, whatever is built.
+const BLIND_FROM: f64 = 256.0
+
+/// For somebody who works right there, up and down again and again: for ten minutes after a move up it goes down again only `GOOD` blocks from the edge, and after one to the
+/// upper window it goes back only below this height.
 const LATELY: i64 = 12000
-const LOW_LATELY: f64 = 26.0
-const HIGH_LATELY: f64 = 32.0
+const TALL_TO_LATELY: f64 = 176.0
 
-/// Nearer than this to an edge the move doesn't wait for a better moment.
-const EDGE: f64 = 24.0
+/// It doesn't leave the upper window because nothing is built there before the chunks around have had the time to come, in ticks.
+const SETTLES: i64 = 200
 
-/// The ticks somebody who falls or flies is thought ahead, and the speed that counts as either, in blocks a tick.
-const AHEAD: f64 = 10.0
+/// Somebody who falls or flies faster than this, in blocks a tick, is thought ahead by the ticks the chunks took the last time and those an answer takes, within these bounds.
 const FAST: f64 = 0.6
-
-/// These games draw their clouds at y 128 of their own, so they go along with the window. Who comes down through the air is let through
-/// them before it moves, or they'd come through them again. They draw the dark below the world for who is under y 63 of
-/// their own, though, which is y 127 of the window below. A cloud in the face for a tick is less than a black sky, so this is just inside them, and the
-/// move is asked for as many ticks ahead as it takes, and one more: those the chunks took the last time, and those an answer takes, both of them within reason.
-const IN_CLOUDS: f64 = 129.0
+const AHEAD: i64 = 10
+const MOST_AHEAD: i64 = 30
 const CHUNKS_TAKE: i64 = 3
-const MOST_AHEAD: i64 = 15
 
-/// So many moves without going up or down, and somebody in the air flies there rather than being on their way.
-const HOVERS: i32 = 20
+/// Who falls faster than this is on the way to the land, and isn't shown what is over y 255 any more once they will be below this height.
+const DROPS: f64 = 1.2
+const DROPS_TO: f64 = 250.0
+
+/// A jump is over after so many moves.
+const JUMP: i32 = 14
 
 /// Slower than this, in blocks a tick, and what the player steers stands. The packet that moves it says where it is, not how much further, so it
 /// goes back by as much as it has done while that packet and the client's last one were on their way.
@@ -162,6 +178,12 @@ pub struct Window {
     pub went: (i64, i32)? = none
     /// Whether that was in a fall, and the player isn't down yet.
     falls: bool = false
+    /// When it last moved, or the server last put the player somewhere.
+    settled: i64 = 0
+    /// Whether the client is one of those `BLIND_FROM` is for.
+    pub blind: bool = false
+    /// The chunks with blocks from y 240 on, and the highest section of each that has any, counted from the dimension's lowest.
+    talls: Map<i64, i32> = Map<i64, i32>()
     /// The server's own teleport that waits with it.
     pub teleport: Teleport? = none
     /// The chunks the client has, and whether each is set aside for the window to come.
@@ -189,8 +211,8 @@ pub struct Window {
     pub rise: f64 = 0.0
     /// How far to the side since the tick before.
     side: f64 = 0.0
-    /// How many moves the player has been at this height for.
-    level: i32 = 0
+    /// How many moves the player has been in the air for.
+    air: i32 = 0
     pub dug: Dug? = none
     /// The sign the player writes on: where the client has it, and the window it was opened in.
     pub sign: (i64, i32)? = none
@@ -203,23 +225,22 @@ pub fn chunk_of(k: i64) -> (i32, i32) { return (i32.wrap(k >> 32), i32.wrap(k)) 
 
 fn chunk_at(x: f64, z: f64) -> (i32, i32) { return (i32.saturate((x / 16.0).floor()), i32.saturate((z / 16.0).floor())) }
 
-/// The window for a player at `y` in a dimension of `sections` sections from `bottom` on, who has the one of `now`, or none yet, and may
-/// come as near as `low` and `high` to its edges.
-pub fn best(bottom: i32, sections: i32, y: f64, now: i32?, low_edge: f64 = LOW, high_edge: f64 = HIGH) -> i32 {
+/// The window for a player at `y` in a dimension of `sections` sections from `bottom` on, who has the one of `now`, or none yet. `up` says that they have to see what is over
+/// y 255. It goes down when they are `low_edge` blocks from its lower edge.
+pub fn best(bottom: i32, sections: i32, y: f64, now: i32?, up: bool, low_edge: f64 = STILL) -> i32 {
     if sections <= SEEN { return 0 }
     let highest = bottom + sections - SEEN
     let true_one = bottom <= 0 and highest >= 0
-    if true_one and y >= TRUE_FROM and y < TRUE_TO { return bottom }
-    // On the way down the player comes in below the clouds, and on the way up above them.
+    if true_one and y >= TRUE_FROM and not up { return bottom }
     var part = SEEN / 2
     if let first = now {
         let base = bottom - first
         let low = base == bottom or y >= f64(base * 16) + low_edge
-        let high = base == highest or y < f64((base + SEEN) * 16) - high_edge
+        let high = base == highest or y < f64((base + SEEN) * 16) - STILL
         if low and high { return first }
         part += if low { 1 } else { -1 }
     }
-    if true_one and y >= LOW and y < f64(SEEN * 16) - HIGH { return bottom }
+    if true_one and y >= TRUE_ANEW and not up { return bottom }
     let middle = i32.saturate((y / 16.0).floor()) - part
     return bottom - middle.max(bottom).min(highest)
 }
@@ -227,8 +248,8 @@ pub fn best(bottom: i32, sections: i32, y: f64, now: i32?, low_edge: f64 = LOW, 
 impl Window {
     /// The player comes into a world, which the client is shown from `first` until they have a place.
     pub fn enter(mut self, moves: bool, first: i32) {
-        let issued = self.issued
-        self = Window { moves: moves, told: first }
+        let (issued, clock, blind) = (self.issued, self.clock, self.blind)
+        self = Window { moves: moves, told: first, clock: clock, blind: blind }
         self.issued = issued
     }
 
@@ -241,23 +262,69 @@ impl Window {
         return room
     }
 
+    /// The chunk `k` has blocks up to its section `top`, counted from the dimension's lowest, or none with -1.
+    pub fn reaches(mut self, bottom: i32, k: i64, top: i32) {
+        if top >= SEEN - bottom - 1 { self.talls.insert(k, top) } else { _ = self.talls.remove(k) }
+    }
+
+    /// Something is set in the section `at` of the chunk `k`, counted the same way.
+    pub fn rises(mut self, bottom: i32, k: i64, at: i32) {
+        if at >= SEEN - bottom - 1 and at > (self.talls.get(k) ?? -1) and self.chunks.get(k) != none { self.talls.insert(k, at) }
+    }
+
+    /// Whether there are blocks in section `from` or over it within `far` chunks of `x`, `z`.
+    fn built(self, from: i32, far: i32, x: f64, z: f64) -> bool {
+        if self.talls.is_empty() { return false }
+        let (cx, cz) = chunk_at(x, z)
+        for (k, top) in self.talls {
+            let (ox, oz) = chunk_of(k)
+            if top >= from and (ox - cx).abs() <= far and (oz - cz).abs() <= far { return true }
+        }
+        return false
+    }
+
+    /// Whether it has moved up in the last ten minutes, and not down since.
+    fn lately(self) -> bool {
+        let (at, by) = self.went else { return false }
+        return self.clock - at < LATELY and by < 0
+    }
+
+    /// Whether a player at `x`, `y` and `z` has to see what is over y 255, who has the window of `first` now.
+    fn looks_up(self, bottom: i32, first: i32, x: f64, y: f64, z: f64) -> bool {
+        let over = SEEN - bottom
+        let (cx, cz) = chunk_at(x, z)
+        if first >= bottom { return (y >= TALL_FROM and self.built(over, FAR, x, z)) or (y >= BUILDS_FROM and self.built(over - 1, 1, x, z)) or (y >= BLIND_FROM and self.blind) }
+        if y < TALL_TO_LATELY { return false }
+        if y >= TALL_TO and (self.clock - self.settled < SETTLES or self.chunks.get(key(cx, cz)) == none) { return true }
+        return (y >= (if self.lately() { TALL_TO_LATELY } else { TALL_TO }) and self.built(over, FARTHER, x, z)) or (y >= TALL_FROM and (self.blind or self.built(over - 1, 2, x, z)))
+    }
+
+    /// The window for a player whom the server puts at `x`, `y` and `z`.
+    pub fn there(self, bottom: i32, sections: i32, first: i32, x: f64, y: f64, z: f64) -> i32 {
+        let now: i32? = if self.fresh { none } else { some(self.wanted ?? first) }
+        let (cx, cz) = chunk_at(x, z)
+        let known = self.chunks.get(key(cx, cz)) != none
+        return best(bottom, sections, y, now, if known { self.looks_up(bottom, now ?? first, x, y, z) } else { y >= BUILDS_FROM })
+    }
+
     /// Where it should go now that the player is where they are, if it should.
     pub fn move_to(self, bottom: i32, sections: i32, first: i32, ground: bool) -> i32? {
         if not self.moves or self.fresh or self.wanted != none or not self.asked.is_empty() { return none }
-        let ahead = if self.rise.abs() > FAST { self.y + self.rise * AHEAD } else { self.y }
-        let to = best(bottom, sections, ahead, some(first))
+        let lead = f64.nearest((self.takes + (self.way ?? 0) + 2).max(AHEAD).min(MOST_AHEAD))
+        let ahead = if self.rise.abs() > FAST { self.y + self.rise * lead } else { self.y }
+        let falls = if first < bottom { self.rise < -DROPS and ahead < DROPS_TO } else { self.rise < -FAST }
+        let up = not falls and self.looks_up(bottom, first, self.x, ahead, self.z)
+        let to = best(bottom, sections, ahead, some(first), up, if self.lately() and first >= bottom { GOOD } else { STILL })
         if to == first { return none }
-        if let (at, by) = self.went {
-            if self.clock - at < LATELY and (to > first) != (by > 0) and best(bottom, sections, ahead, some(first), LOW_LATELY, HIGH_LATELY) == first { return none }
-        }
-        if self.room(bottom, sections, first) <= EDGE { return some(to) }
+        let room = self.room(bottom, sections, first)
+        if room <= EDGE { return some(to) }
         // Who dives as far as the land would only come back.
-        if best(bottom, sections, self.y, some(to)) != to { return none }
+        if best(bottom, sections, self.y, some(to), up) != to { return none }
         let digs = if let dug = self.dug { dug.moves < LONG_DIG } else { false }
-        let falls = not ground and to > first
-        if falls and self.y + self.rise * f64.nearest((self.takes + (self.way ?? 0) + 1).min(MOST_AHEAD)) >= f64((bottom - to) * 16) + IN_CLOUDS { return none }
         let rides = self.wheel != none and self.side.max(self.rise.abs()) > STANDS
-        let waits = digs or rides or self.sign != none or (not ground and self.level < HOVERS)
+        let jumps = not ground and self.air < JUMP
+        let walks = room > GOOD and room <= STILL and (self.side > 0.0 or self.rise != 0.0)
+        let waits = digs or rides or jumps or walks or self.sign != none
         return if waits and self.rise.abs() <= FAST { none } else { some(to) }
     }
 
@@ -310,6 +377,7 @@ impl Window {
         self.aside = 0
         self.takes = self.clock - self.since
         self.went = some((self.clock, by))
+        self.settled = self.clock
         self.falls = by > 0 and self.rise < -FAST
     }
 
@@ -349,7 +417,12 @@ impl Window {
     pub fn shown(mut self) -> List<i64> {
         var old: List<i64> = []
         var all = Map<i64, bool>()
-        for (k, aside) in self.chunks { if aside { all.insert(k, false) } else { old.push(k) } }
+        for (k, aside) in self.chunks {
+            if aside { all.insert(k, false) } else {
+                old.push(k)
+                _ = self.talls.remove(k)
+            }
+        }
         self.chunks = all
         return old
     }
@@ -357,6 +430,7 @@ impl Window {
     /// The client no longer has the chunk `k`.
     pub fn lost(mut self, k: i64) {
         _ = self.chunks.remove(k)
+        _ = self.talls.remove(k)
         self.later.retain(|l| l != k)
         self.lacks_not(k)
     }
@@ -448,14 +522,15 @@ impl Window {
         self.z = z
         self.rise = 0.0
         self.side = 0.0
-        self.level = 0
+        self.air = 0
+        self.settled = self.clock
     }
 
-    /// The player is at `x`, `y` and `z`.
-    pub fn moved(mut self, x: f64, y: f64, z: f64) {
+    /// The player is at `x`, `y` and `z`, on the ground or in the air.
+    pub fn moved(mut self, x: f64, y: f64, z: f64, ground: bool = true) {
         self.rise = y - self.y
         self.side = (x - self.x).abs().max((z - self.z).abs())
-        self.level = if self.rise == 0.0 { self.level + 1 } else { 0 }
+        self.air = if ground { 0 } else { self.air + 1 }
         self.x = x
         self.y = y
         self.z = z
@@ -466,83 +541,126 @@ impl Window {
 
 @test
 fn an_overworld_has_three_windows() {
-    // Joining at the sea, in a mine, on a peak, and in the flat world.
-    assert(best(-4, 24, 63.0, none) == -4 and best(-4, 24, 12.0, none) == 0 and best(-4, 24, 250.0, none) == -8 and best(-4, 24, -60.0, none) == 0)
-    // Down into a mine and up again: at 40 it goes, and only from 56 on back.
-    assert(best(-4, 24, 40.0, some(-4)) == -4 and best(-4, 24, 39.9, some(-4)) == 0)
-    assert(best(-4, 24, 55.9, some(0)) == 0 and best(-4, 24, 56.0, some(0)) == -4)
+    // Joining at the sea, in a mine, on a peak, on something built there, and in the flat world.
+    assert(best(-4, 24, 63.0, none, false) == -4 and best(-4, 24, 12.0, none, false) == 0 and best(-4, 24, 250.0, none, false) == -4)
+    assert(best(-4, 24, 250.0, none, true) == -8 and best(-4, 24, -60.0, none, false) == 0)
+    // Down into a mine and up again: at 32 it goes, and only from 56 on back.
+    assert(best(-4, 24, 32.0, some(-4), false) == -4 and best(-4, 24, 31.9, some(-4), false) == 0)
+    assert(best(-4, 24, 55.9, some(0), false) == 0 and best(-4, 24, 56.0, some(0), false) == -4)
     // Up a tower and down again.
-    assert(best(-4, 24, 207.0, some(-4)) == -4 and best(-4, 24, 208.0, some(-4)) == -8)
-    assert(best(-4, 24, 176.0, some(-8)) == -8 and best(-4, 24, 175.0, some(-8)) == -4)
-    assert(best(-4, 24, 319.0, some(-8)) == -8 and best(-4, 24, -64.0, some(0)) == 0 and best(-4, 24, 500.0, some(-8)) == -8)
-    // A teleport from any of them to anywhere leads to one of them.
+    assert(best(-4, 24, 224.0, some(-4), true) == -8 and best(-4, 24, 224.0, some(-4), false) == -4)
+    assert(best(-4, 24, 319.0, some(-8), true) == -8 and best(-4, 24, 319.0, some(-8), false) == -4 and best(-4, 24, 500.0, some(-8), true) == -8)
+    // A teleport from any of them to anywhere leads to one of them, and from y 56 on to the server's heights if nothing is to be seen over them.
     for first in [0, -4, -8] {
         for y in -64..320 {
-            let to = best(-4, 24, f64(y), some(first))
-            assert(to == 0 or to == -4 or to == -8, "{y} from {first}")
+            for up in [false, y >= 224] {
+                let to = best(-4, 24, f64(y), some(first), up)
+                assert(to == 0 or to == -4 or to == -8, "{y} from {first}")
+                assert(up or y < 56 or to == -4, "{y} from {first}")
+            }
         }
     }
-    assert(best(-4, 24, 200.0, some(0)) == -4 and best(-4, 24, 50.0, some(-8)) == -4)
+    assert(best(-4, 24, 200.0, some(0), false) == -4 and best(-4, 24, 50.0, some(-8), false) == -4)
 }
 
 @test
 fn a_world_of_256_blocks_never_moves() {
-    for y in [-10.0, 0.0, 100.0, 300.0] { assert(best(0, 16, y, none) == 0 and best(-4, 16, y, some(0)) == 0) }
+    for y in [-10.0, 0.0, 100.0, 300.0] { assert(best(0, 16, y, none, true) == 0 and best(-4, 16, y, some(0), true) == 0) }
 }
 
 @test
 fn a_very_tall_world_moves_on_and_on() {
-    // y -2032 to 2031, the most a data pack can ask for.
-    var first = best(-127, 254, -2000.0, none)
+    // y -2032 to 2031, the most a data pack can ask for, with something built all the way up.
+    var first = best(-127, 254, -2000.0, none, false)
     assert(first == 0)
     var moved = 0
     for i in 0..4000 {
         let y = -2000.0 + f64(i)
-        let next = best(-127, 254, y, some(first))
+        let next = best(-127, 254, y, some(first), y >= TALL_FROM)
         if next != first { moved += 1 }
         first = next
         let from = f64((-127 - first) * 16)
-        assert((y >= from + 40.0 or from == -2032.0) and (y < from + 208.0 or from == 1776.0), "{y} from {from}")
+        assert((y >= from + 32.0 or from == -2032.0) and (y < from + 224.0 or from == 1776.0), "{y} from {from}")
     }
     assert(moved <= 63, "{moved}")
 }
 
+// A player in the middle of the chunk 0, 0, which the client has, long after they came. With `top` its highest section with blocks, 20 being the one from y 256 on.
+fn somebody(top: i32 = 10, client: i32 = 754) -> Window {
+    var w = Window { moves: true, fresh: false, blind: client <= 404, clock: 1000000 }
+    w.chunks.insert(key(0, 0), false)
+    w.reaches(-4, key(0, 0), top)
+    return w
+}
+
+// They stand at `y`.
+fn stands(w: mut Window, y: f64) {
+    for _ in 0..2 { w.moved(8.0, y, 8.0) }
+}
+
+// They fall or rise by `rise` and are at `y`.
+fn goes_on(w: mut Window, y: f64, rise: f64) {
+    for back in [1.0, 0.0] { w.moved(8.0, y - rise * back, 8.0, false) }
+}
+
 @test
 fn it_waits_for_a_better_moment_but_not_at_the_edge() {
-    var w = Window { moves: true, fresh: false }
-    w.moved(0.0, 38.0, 0.0)
-    w.moved(0.0, 38.0, 0.0)
-    assert(w.move_to(-4, 24, -4, true) == some(0) and w.move_to(-4, 24, -4, false) == none)
+    var w = somebody()
+    // It goes while they stand still, and not in a jump or while they dig.
+    w.moved(8.0, 31.0, 8.0)
+    assert(w.move_to(-4, 24, -4, true) == none)
+    stands(mut w, 31.0)
+    assert(w.move_to(-4, 24, -4, true) == some(0))
+    w.moved(8.0, 31.0, 8.0, false)
+    assert(w.move_to(-4, 24, -4, false) == none)
+    stands(mut w, 31.0)
     w.dug = some(Dug { at: 0, first: -4, moves: 0 })
     assert(w.move_to(-4, 24, -4, true) == none)
-    w.moved(0.0, 23.0, 0.0)
-    w.moved(0.0, 23.0, 0.0)
+    w.dug = none
+    // Further down while they walk too, and right at the edge whatever they do.
+    for y in [23.3, 23.0] { w.moved(8.0, y, 8.0) }
+    assert(w.move_to(-4, 24, -4, true) == some(0))
+    w.dug = some(Dug { at: 0, first: -4, moves: 0 })
+    assert(w.move_to(-4, 24, -4, true) == none)
+    w.moved(8.0, 16.0, 8.0, false)
     assert(w.move_to(-4, 24, -4, false) == some(0))
     // Somebody who falls is asked for where they will be.
-    var f = Window { moves: true, fresh: false }
-    f.moved(0.0, 59.0, 0.0)
-    f.moved(0.0, 55.1, 0.0)
+    var f = somebody()
+    goes_on(mut f, 55.1, -3.9)
     assert(f.move_to(-4, 24, -4, false) == some(0))
     // Not from where they would come back: they may dive as far as the land only.
-    f.moved(0.0, 72.0, 0.0)
-    f.moved(0.0, 68.1, 0.0)
+    goes_on(mut f, 60.0, -3.9)
     assert(f.move_to(-4, 24, -4, false) == none)
-    f.moved(0.0, 55.1, 0.0)
+    goes_on(mut f, 55.1, -3.9)
     f.asked.push(Asked { id: 1, first: 0, ours: false, seen: false })
     assert(f.move_to(-4, 24, -4, false) == none)
 }
 
 @test
+fn who_climbs_out_of_a_mine_goes_before_they_are_out() {
+    // On a ladder nobody stands on the ground.
+    var w = somebody()
+    var y = 40.0
+    stands(mut w, y)
+    while w.move_to(-4, 24, 0, false) == none {
+        y += 0.1176
+        w.moved(8.0, y, 8.0, false)
+        assert(y < 57.0)
+    }
+    assert(y >= 56.0)
+}
+
+@test
 fn who_works_right_there_keeps_the_window() {
-    // A stair between y 34 and y 60, up and down for five minutes, half a block every third tick.
-    var w = Window { moves: true, fresh: false }
+    // A stair between y 26 and y 60, up and down for five minutes, half a block every third tick.
+    var w = somebody()
     var (first, moves, y, up) = (-4, 0, 60.0, false)
     for tick in 0i64..6000i64 {
         if tick % 3 == 0 { y += if up { 0.5 } else { -0.5 } }
-        if y <= 34.0 { up = true }
+        if y <= 26.0 { up = true }
         if y >= 60.0 { up = false }
-        w.moved(0.0, y, 0.0)
-        w.clock = tick
+        w.moved(8.0, y, 8.0)
+        w.clock = 1000000 + tick
         let to = w.move_to(-4, 24, first, true) else continue
         w.goes(to - first)
         first = to
@@ -551,85 +669,128 @@ fn who_works_right_there_keeps_the_window() {
     // Down, and back up to the heights the server has.
     assert(moves == 2 and first == -4, "{moves}")
     // Deeper than that it goes with the player all the same.
-    w.moved(0.0, 25.0, 0.0)
-    w.moved(0.0, 25.0, 0.0)
+    stands(mut w, 23.0)
     assert(w.move_to(-4, 24, -4, true) == some(0))
 }
 
 @test
 fn what_is_steered_stands_first() {
-    var w = Window { moves: true, fresh: false, wheel: some(Wheel { x: 0.0, y: 39.0, z: 0.0, yaw: 0.0, pitch: 0.0 }) }
-    w.moved(0.0, 39.0, 0.0)
-    w.moved(0.3, 39.0, 0.0)
+    var w = somebody()
+    w.wheel = some(Wheel { x: 0.0, y: 23.0, z: 0.0, yaw: 0.0, pitch: 0.0 })
+    w.moved(8.0, 23.0, 8.0)
+    w.moved(8.3, 23.0, 8.0)
     assert(w.move_to(-4, 24, -4, true) == none)
-    w.moved(0.3, 39.0, 0.0)
+    w.moved(8.3, 23.0, 8.0)
     assert(w.move_to(-4, 24, -4, true) == some(0))
     // At the edge there is no time for that, nor in a fall.
-    w.moved(0.6, 24.0, 0.0)
-    w.moved(0.9, 24.0, 0.0)
+    w.moved(8.6, 16.0, 8.0)
+    w.moved(8.9, 16.0, 8.0)
     assert(w.move_to(-4, 24, -4, true) == some(0))
-    w.moved(0.9, 38.0, 0.0)
-    w.moved(0.9, 37.0, 0.0)
+    w.moved(8.9, 24.0, 8.0)
+    w.moved(8.9, 23.0, 8.0)
     assert(w.move_to(-4, 24, -4, true) == some(0))
 }
 
 @test
-fn who_comes_down_through_the_clouds_does_so_once() {
-    var w = Window { moves: true, fresh: false }
-    // Falling as fast as one can: the window with the clouds at y 128 comes only once the player is as good as through them.
-    w.moved(0.0, 179.0, 0.0)
-    w.moved(0.0, 175.1, 0.0)
-    assert(w.move_to(-4, 24, -8, false) == none and w.move_to(-4, 24, -8, true) == some(-4))
-    w.moved(0.0, 139.0, 0.0)
-    w.moved(0.0, 135.1, 0.0)
-    assert(w.move_to(-4, 24, -8, false) == some(-4))
-    // An answer takes 4 ticks, so it is asked for that much earlier.
-    w.moved(0.0, 156.0, 0.0)
-    w.moved(0.0, 152.1, 0.0)
+fn nobody_leaves_the_true_heights_over_ordinary_land() {
+    // Flying about at any height, falling from there, and standing on a peak: 1.14 and newer. Up to 1.13.2 they see nobody over y 255.
+    for y in [208.0, 230.0, 245.9, 256.0, 300.0, 319.0] {
+        for rise in [0.0, 1.5, -0.3, -3.9] {
+            var w = somebody()
+            goes_on(mut w, y, rise)
+            assert(w.move_to(-4, 24, -4, false) == none and w.there(-4, 24, -4, 8.0, y, 8.0) == -4, "{y} by {rise}")
+            var old = somebody(10, 404)
+            old.moved(8.0, y, 8.0)
+            assert((old.there(-4, 24, -4, 8.0, y, 8.0) == -8) == (y >= 256.0), "{y}")
+        }
+    }
+    // Where the chunks aren't known yet, who comes to y 246 or over it may be on something built.
+    let w = somebody()
+    assert(w.there(-4, 24, -4, 800.0, 245.0, 8.0) == -4 and w.there(-4, 24, -4, 800.0, 246.0, 8.0) == -8)
+}
+
+@test
+fn a_tower_is_shown_to_who_goes_up() {
+    // It ends at y 260, 3 chunks from the player.
+    var w = somebody()
+    w.chunks.insert(key(3, 0), false)
+    w.rises(-4, key(3, 0), 20)
+    stands(mut w, 223.0)
+    assert(w.move_to(-4, 24, -4, true) == none)
+    stands(mut w, 224.0)
+    assert(w.move_to(-4, 24, -4, true) == some(-8))
+    w.goes(-4)
+    // For ten minutes they keep it down to y 176, and then to 208.
+    stands(mut w, 176.0)
+    assert(w.move_to(-4, 24, -8, true) == none)
+    stands(mut w, 175.0)
+    assert(w.move_to(-4, 24, -8, true) == some(-4))
+    w.clock += LATELY
+    stands(mut w, 208.0)
+    assert(w.move_to(-4, 24, -8, true) == none)
+    stands(mut w, 207.0)
+    assert(w.move_to(-4, 24, -8, true) == some(-4))
+    // Whoever leaves it behind, high up: 9 chunks from it.
+    w.chunks.insert(key(-6, 0), false)
+    w.moved(-90.0, 300.0, 8.0)
+    assert(w.move_to(-4, 24, -8, true) == some(-4))
+    w.settled = w.clock - 5
+    assert(w.move_to(-4, 24, -8, true) == none)
+    // One that ends below y 256 is seen as it is, until they stand where they could build on.
+    var low = somebody(19)
+    stands(mut low, 245.0)
+    assert(low.move_to(-4, 24, -4, true) == none)
+    stands(mut low, 246.0)
+    assert(low.move_to(-4, 24, -4, true) == some(-8))
+    stands(mut low, 224.0)
+    assert(low.move_to(-4, 24, -8, true) == none)
+    stands(mut low, 223.0)
+    assert(low.move_to(-4, 24, -8, true) == some(-4))
+    // Gone with its chunk.
+    low.lost(key(0, 0))
+    low.chunks.insert(key(0, 0), false)
+    stands(mut low, 250.0)
+    assert(low.move_to(-4, 24, -4, true) == none)
+}
+
+@test
+fn who_falls_from_a_tower_has_the_land_long_before_they_are_down() {
+    var w = somebody(23)
+    // A hop down a ledge isn't a fall.
+    goes_on(mut w, 260.0, -0.9)
     assert(w.move_to(-4, 24, -8, false) == none)
+    goes_on(mut w, 290.0, -3.9)
+    assert(w.move_to(-4, 24, -8, false) == none)
+    goes_on(mut w, 288.0, -3.9)
+    assert(w.move_to(-4, 24, -8, false) == some(-4))
+    // It doesn't go up again as they pass.
+    goes_on(mut w, 240.0, -3.9)
+    assert(w.move_to(-4, 24, -4, false) == none)
+    // On a slow line it is asked for that much earlier.
     w.ask(Asked { id: 1, first: -8, ours: false })
-    w.clock += 4
-    assert(not w.answered(1) and w.move_to(-4, 24, -8, false) == some(-4))
-    // Flying about at y 120 it moves after a second, and gliding down by the edge.
-    w.moved(0.0, 120.0, 0.0)
-    for _ in 0..19 {
-        w.moved(1.0, 120.0, 0.0)
-        assert(w.move_to(-4, 24, -8, false) == none)
-    }
-    w.moved(1.0, 120.0, 0.0)
+    w.clock += 11
+    assert(not w.answered(1))
+    goes_on(mut w, 300.0, -3.9)
     assert(w.move_to(-4, 24, -8, false) == some(-4))
-    w.moved(1.0, 119.7, 0.0)
-    assert(w.move_to(-4, 24, -8, false) == none)
-    w.moved(1.0, 88.0, 0.0)
-    w.moved(1.0, 87.9, 0.0)
-    assert(w.move_to(-4, 24, -8, false) == some(-4))
-    // In a very tall world too: the player comes in below the clouds of the window to come, or above them on the way up.
-    for y in [1000.0, 1007.0, 1015.9] {
-        let base = -127 - best(-127, 254, y, some(-127 - (62 - 1)))
-        assert(y - f64(base * 16) < 130.0, "{y}")
-        let up = -127 - best(-127, 254, y, some(-127 - (62 - 14)))
-        assert(y - f64(up * 16) > 132.0, "{y}")
-    }
 }
 
 @test
 fn who_falls_as_it_moves_lands_once() {
     for (ground, last) in [(true, 71.0), (false, 74.5)] {
-        var w = Window { moves: true, fresh: false }
-        w.moved(0.0, 139.0, 0.0)
-        w.moved(0.0, 135.1, 0.0)
+        var w = somebody()
+        goes_on(mut w, 135.1, -3.9)
         assert(not w.lands(true))
         w.goes(4)
-        w.moved(0.0, 75.0, 0.0)
+        w.moved(8.0, 75.0, 8.0)
         assert(not w.lands(false))
-        w.moved(0.0, last, 0.0)
+        w.moved(8.0, last, 8.0)
         assert(w.lands(ground) and not w.lands(true), "{last}")
     }
     // Who walks down a stair sees the land all the way, and who flies up leaves it.
     for (y, by) in [(39.5, 4), (43.0, -4)] {
-        var w = Window { moves: true, fresh: false }
-        w.moved(0.0, 40.0, 0.0)
-        w.moved(0.0, y, 0.0)
+        var w = somebody()
+        w.moved(8.0, 40.0, 8.0)
+        w.moved(8.0, y, 8.0)
         w.goes(by)
         assert(not w.lands(true), "{y}")
     }

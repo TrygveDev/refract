@@ -88,19 +88,21 @@ impl Handler<Store> for Gone {
     }
 }
 
-/// `teleport_confirm`: the server has put the player somewhere, where they stand still.
+/// `teleport_confirm`: the server has put the player somewhere, where they stand still. Who only had their world lifted goes on.
 pub struct Placed {}
 impl Handler<Store> for Placed {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.store.flight.placed()
         ctx.pass()
-        ctx.store.flight.confirmed(try ctx.r.varint())
+        let id = try ctx.r.varint()
+        if ctx.store.flight.lifted.id == some(id) { return }
+        ctx.store.flight.placed()
+        ctx.store.flight.confirmed(id)
     }
 }
 
 fn moves(ctx: mut Ctx<Store>, places: bool, turns: bool) ! Error {
     var to: Way? = none
-    if places { to = some(Way { x: try ctx.r.f64(), y: try ctx.r.f64(), z: try ctx.r.f64() }) }
+    if places { to = some(ctx.store.flight.heard(Way { x: try ctx.r.f64(), y: try ctx.r.f64(), z: try ctx.r.f64() })) }
     if turns {
         ctx.store.flight.yaw = f64(try ctx.r.f32())
         ctx.store.flight.pitch = f64(try ctx.r.f32())

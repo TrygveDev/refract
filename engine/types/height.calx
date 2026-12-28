@@ -1,6 +1,59 @@
 /// What the steps tell each other of the height the client's world lies at (`steps.s754_755.window`).
 module types.height
 
+import wire.{Reader, Writer}
+
 /// The channel of a `custom_payload` that goes up the chain when the client's world lies at another height from now on, with nothing in
 /// it. A step that has shown the client things past the steps below it (`Ctx.to_client_alike`) shows them again. The step for 26.3 keeps it.
 pub const MOVED: str = "refract:height"
+
+/// The flags of a `position` that adds every field to what the client has.
+const ALL_RELATIVE: i8 = 0x1F
+
+/// How much higher the client's heights are than those it still sends, from the `position` that lifts its world (`steps.s754_755.shift`) until it has heard of that. A step
+/// that goes by the player's way from one move to the next takes them to be where they will be then, or it would see them leap.
+pub struct Lifted {
+    pub by: f64 = 0.0
+    /// The ID of that `position`.
+    pub id: i32? = none
+}
+
+impl Lifted {
+    /// Reads a `position` of the server's. Gives by how much it lifts the world, if it does.
+    pub fn told(mut self, r: mut Reader) -> f64? ! Error {
+        let (x, by, z) = (try r.f64(), try r.f64(), try r.f64())
+        try r.skip(8usize)
+        if (try r.i8()) != ALL_RELATIVE or x != 0.0 or z != 0.0 or by % 16.0 != 0.0 { return none }
+        self.by += by
+        self.id = some(try r.varint())
+        return some(by)
+    }
+
+    /// The height of a player who says to be at `y` and was at `last`.
+    pub fn height(mut self, y: f64, last: f64) -> f64 {
+        if self.by == 0.0 { return y }
+        if (y + self.by - last).abs() < (y - last).abs() { return y + self.by }
+        self.by = 0.0
+        return y
+    }
+}
+
+@test
+fn a_player_whose_world_is_lifted_goes_on_from_where_they_are() ! Error {
+    let position = |y: f64, flags: i8| {
+        var w = Writer.new()
+        for part in [0.0, y, 0.0] { w.f64(part) }
+        for _ in 0..2 { w.f32(0.0) }
+        w.i8(flags)
+        w.varint(-1000000001)
+        Reader.new(w.into_bytes())
+    }
+    var l = Lifted {}
+    // One of the server's own says nothing.
+    var r = position(64.0, 0)
+    assert((try l.told(mut r)) == none and l.id == none and l.height(3.0, 3.0) == 3.0)
+    r = position(64.0, ALL_RELATIVE)
+    assert((try l.told(mut r)) == some(64.0) and l.id == some(-1000000001))
+    // It still sends the old heights, then the new ones, and from there on it is left alone, however far it goes.
+    assert(l.height(30.0, 95.0) == 94.0 and l.height(29.0, 94.0) == 93.0 and l.height(92.0, 93.0) == 92.0 and l.height(28.0, 92.0) == 28.0)
+}

@@ -10,6 +10,7 @@ import step.{Ctx, Handler, LoginHandler}
 import steps.s754_755.split.{title_times}
 import steps.s754_755.store.{FALLING_BLOCK, GOAT, SHULKER, Store, TITLE_TIMES, old_custom_stat, old_index, watched}
 import steps.s754_755.shift.{remember}
+import steps.s754_755.anew.{LIGHTS_ITSELF}
 import steps.s754_755.window.{Kept, Painting, Thing, key}
 import steps.s754_755.world
 import types.map_colors.{copy_colors}
@@ -81,6 +82,7 @@ impl LoginHandler<Store> for Login {
         ctx.w.string(ctx.store.world, MAX_STRING)
         ctx.drop_aside()
         ctx.store.anew.enter(ctx.words.client)
+        ctx.store.window.blind = ctx.words.client <= LIGHTS_ITSELF
         ctx.r.copy_rest_to(mut ctx.w)
         ctx.store.kinds.clear()
         ctx.store.decorations.clear()
@@ -115,6 +117,7 @@ impl Handler<Store> for Respawn {
         ctx.store.world = name
         ctx.drop_aside()
         ctx.store.anew.enter(ctx.words.client)
+        ctx.store.window.blind = ctx.words.client <= LIGHTS_ITSELF
         ctx.r.copy_rest_to(mut ctx.w)
         ctx.store.kinds.clear()
         ctx.store.mount = none
@@ -271,6 +274,7 @@ impl Handler<Store> for BlockChange {
         let at = try ctx.r.i64()
         let state = try ctx.store.down.state(try ctx.r.varint())
         let p = Position.unpack_xzy(at)
+        if state != 0 { ctx.store.window.rises(ctx.store.bottom, key(p.x >> 4, p.z >> 4), (p.y >> 4) - ctx.store.bottom) }
         if let w = changed(ctx.store, ctx.store.first, at, state) {
             ctx.to_client("block_change", w)
             let (y, now) = ((p.y + world.lift(ctx.store)) >> 4, ctx.now())
@@ -304,6 +308,7 @@ impl Handler<Store> for MultiBlockChange {
         try ctx.r.skip(1usize)
         let n = i32.wrap(try ctx.r.count(MAX_LIST))
         ctx.r.seek(start)
+        ctx.store.window.rises(ctx.store.bottom, key(x, z), i32.wrap((section << 44) >> 44) - ctx.store.bottom)
         let next = ctx.store.window.doubled(x * 16, z * 16)
         // The client's section, now or in the window to come.
         let y = section_in(ctx.store, ctx.store.first, section) ?? section_in(ctx.store, next ?? ctx.store.first, section) else return
