@@ -4,6 +4,7 @@ import path from 'node:path'
 import { repoRoot } from './paths.js'
 import { RELEASES, PROTOCOLS, gameVersionOf } from './versions.js'
 import { howMuch } from './how-much.js'
+import { notCounted } from './not-counted.js'
 import { blocksPage, everyBlock, withoutForm } from './block-acts-page.js'
 import { bots, familyRows, holds, inShort, page, shortTable, whatDiffers, withTable } from './compatibility-page.js'
 import { chart } from './compatibility-chart.js'
@@ -86,16 +87,16 @@ export function refresh (updates = {}, check = false) {
     rows.push(`  "${id}": ${JSON.stringify(Object.fromEntries(fields.filter(k => k in record).map(k => [k, record[k]])))}`)
   }
   const acts = everyBlock()
-  const numbers = howMuch(acts)
+  const except = notCounted(acts)
+  const numbers = howMuch(acts, except)
   const facts = holds(whatDiffers(), acts)
   const families = familyRows(results, numbers, inShort())
   const none = withoutForm(acts)
-  const table = shortTable(families, none)
   const pages = [
     ['assets/compatibility.svg', chart(families, PROTOCOLS.filter(id => bots(results[id]) === '✅').length, PROTOCOLS.length)],
     ['docs/BLOCKS.md', blocksPage(acts, none)],
-    ['docs/COMPATIBILITY.md', page(results, numbers, facts, none)],
-    ...['README.md', 'plugin/README.md'].map(name => [name, withTable(unix(fs.readFileSync(file(name), 'utf8')), table)])
+    ['docs/COMPATIBILITY.md', page(results, numbers, facts, none, except)],
+    ...[['README.md', 'docs/'], ['plugin/README.md', '../docs/']].map(([name, docs]) => [name, withTable(unix(fs.readFileSync(file(name), 'utf8')), shortTable(families, none, docs))])
   ]
   const records = '{\n' + rows.join(',\n') + '\n}\n'
   if (!check) fs.writeFileSync(resultsFile, records)
