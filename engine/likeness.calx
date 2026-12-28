@@ -2064,7 +2064,8 @@ fn stood(m: Likeness, b: Body, at: Vec, whole: [f64; 4], s: Stance) -> (List<[f6
             if is_right_hand(bone.role, s.arms) { arms[0] = some(poses[i]) }
             if bone.role == Role.Arm { arms[1] = some(poses[i]) }
             if bone.is_empty() { continue }
-            turns.push(poses[i].0)
+            // A stand shows the front of a block it wears before it, and in a cube that is behind (`SulfurCubeInnerLayer`).
+            turns.push(if l.number == INSIDE { after(poses[i].0, around(1, PI)) } else { poses[i].0 })
             places.push(Vec { x: at.x + poses[i].1.x, y: at.y + poses[i].1.y, z: at.z + poses[i].1.z })
         }
     }

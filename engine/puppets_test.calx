@@ -1,7 +1,7 @@
 /// Mobs on armor stands (`puppets`), as a game shows them that moves a stand over three ticks and turns its head at once.
 module puppets_test
 
-import likeness_test.{ARMOR, Client, GOLEM, OLDER, SADDLE, first, id_of, ids_gone, joined, one_entry_of, posed, ridden_by, walking, wearing}
+import likeness_test.{ARMOR, Client, GOLEM, OLDER, SADDLE, first, id_of, ids_gone, joined, one_entry_of, posed, ridden_by, swallowed, walking, wearing}
 import puppets.{BESIDE, SHOULDER, drawn_early, drawn_late}
 import std.java.math.{cos, sin}
 import textures.bones.{SMALL_JOINT, Vec}
@@ -106,7 +106,7 @@ impl Game {
                         let slot = usize(which & 0x7F)
                         if slot > 1 {
                             // What the mob itself wears is for its stand-in.
-                            if id == GOLEM { break }
+                            if not thing.stands { break }
                             assert(which == 5)
                             thing.wears = r.rest()
                             break
@@ -742,6 +742,33 @@ fn of_many_mobs_only_the_nearest_turn_their_parts_every_tick() ! Error {
     for _ in 0..4 { told.push(turns(c.waits(1))) }
     assert(told.all(|n| n >= 8 and n <= 15), "{told}")
     assert(told[0] + told[1] == 28 and told[2] + told[3] == 28, "{told}")
+}
+
+// The front of a block that a cube has inside is behind.
+@test
+fn a_block_in_a_cube_faces_back() ! Error {
+    for client in [107, 340, 498, 754] {
+        var c = joined(client, 8usize)
+        var g = Game.new()
+        try g.takes(c.spawns_a("sulfur_cube", 5, 0.0))
+        try g.takes(c.gets("entity_metadata", one_entry_of(5, 0, 0, 0)))
+        try g.takes(c.gets("entity_equipment", swallowed(5, 1)))
+        for _ in 0..8 { try g.takes(c.waits(1)) }
+        var (block, outside): (Thing?, Thing?) = (none, none)
+        for one in g.things.values() {
+            if not one.stands { continue }
+            // The stack is as the server has it, and what the pack shows is not.
+            if one.wears == [1u8, 1, 0, 0] { block = some(one.copy()) } else { outside = some(one.copy()) }
+        }
+        let (some(its), some(other)) = (block, outside) else panic("{client}: no block")
+        // Where the front of each is once its head is turned.
+        let front = |head: List<f64>| {
+            let turn = head.map(|n| n * PI / 180.0)
+            turned(after(around(2, -turn[2]), after(around(1, -turn[1]), around(0, turn[0]))), Vec { x: 0.0, y: 0.0, z: 1.0 })
+        }
+        let (a, b) = (front(its.head), front(other.head))
+        assert((a.x + b.x).abs() < 0.01 and (a.y + b.y).abs() < 0.01 and (a.z + b.z).abs() < 0.01 and its.yaw_to == other.yaw_to, "{client} {its.head} {other.head}")
+    }
 }
 
 // Where there are more mobs than the client gets stands for, each has all of its parts or none: no inside without its outside, and none that stays behind.
