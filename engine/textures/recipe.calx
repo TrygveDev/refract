@@ -115,8 +115,6 @@ pub struct Taken {
     pub piece: usize
     pub first: bool
     pub source: List<u8>
-    /// What the lots get of it: the number of each, and whether it starts with that.
-    pub originals: List<(usize, bool, List<u8>)>
 }
 
 /// Some changed files, and as `Taken` where they go.
@@ -342,19 +340,27 @@ impl Recipe {
             fail "part {at + 1} of {self.parts.len()} isn't what {self.version}'s client has there"
         }
         let (piece, first) = whose(at, self.pieces.map(|p| p.parts))
-        var out = Taken { piece: piece, first: first, source: [], originals: [] }
+        var out = Taken { piece: piece, first: first, source: [] }
         for i in part.first..part.first + part.files {
             let f = self.kept(i)
             let start = f.from - part.from
             if f.source { out.source.extend(body[start..start + f.packed]) }
         }
-        for (lot, starts, files) in self.fills(at) {
+        return out
+    }
+
+    /// What the lots get of part `at`, which is `body`: the number of each, and whether it starts with that. Those from number `from` of `fills` on, at most `count`.
+    pub fn gives(self, at: usize, body: List<u8>, from: usize, count: usize) -> List<(usize, bool, List<u8>)> {
+        let part = self.parts[at].copy()
+        var out = List<(usize, bool, List<u8>)>()
+        let all = self.fills(at)
+        for (lot, starts, files) in all[from..(from + count).min(all.len())] {
             var bytes = List<u8>()
             for i in files {
                 let f = self.kept(part.first + i)
                 bytes.extend(body[f.from - part.from..f.from - part.from + f.packed])
             }
-            out.originals.push((lot, starts, bytes))
+            out.push((lot, starts, bytes))
         }
         return out
     }
