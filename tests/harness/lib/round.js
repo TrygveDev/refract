@@ -3,10 +3,14 @@ import { STAGES } from './survival/stages/index.js'
 import { CLIENTS, joined, servers } from './survival/parts.js'
 import { overview } from './survival/overview.js'
 
-/** Servers on one of GitHub's machines at the same time. It has four processors. */
-export const PER_MACHINE = 4
-/** What a machine of GitHub's is given to do, in seconds of all its servers together: about three minutes for each. */
-const SHARE = PER_MACHINE * 180
+/**
+ * Servers on one of GitHub's machines at the same time. It has four processors, and a bot in survival mostly waits: eight play
+ * every stage as fast as four do. With twelve or sixteen the first stage gets slow answers while all of them start.
+ * docs/dev/TESTING.md, "A round of bots".
+ */
+const atOnce = (program) => program === 'survival.js' ? 8 : 4
+/** What a machine is given to do, in seconds of all its servers together. Survival's servers take two minutes each, and two go one after the other. */
+const share = (program) => atOnce(program) * (program === 'survival.js' ? 240 : 180)
 /** Played here when it takes no longer than this, all servers together. GitHub needs a minute and a half before it plays. */
 const SHORT = 1200
 
@@ -16,16 +20,16 @@ export function secondsFor (program, clients, stages) {
   return servers(clients, stages, false).reduce((sum, s) => sum + s.seconds, 0)
 }
 export const stagesFor = (asked) => STAGES.filter(s => asked ? asked.split(',').map(a => a.trim()).includes(s.name) : !s.onRequest).map(s => s.name)
-export const machinesFor = (seconds, most) => Math.max(1, Math.min(most, Math.ceil(seconds / SHARE)))
+export const machinesFor = (program, seconds, most) => Math.max(1, Math.min(most, Math.ceil(seconds / share(program))))
 export const isShort = (seconds) => seconds <= SHORT
 export const canPlay = (protocol) => CLIENTS.includes(protocol)
 
 /** The programs for `machines` machines, as real-client.yml takes them: `survival.js` shares itself out, of the others each gets some versions. */
 export function shares (program, options, clients, machines) {
-  if (program === 'survival.js') return Array.from({ length: machines }, (_, i) => [program, '--clients', clients.join(','), ...options, '--jobs', String(PER_MACHINE), ...machines > 1 ? ['--part', `${i + 1}/${machines}`] : []].join(' '))
+  if (program === 'survival.js') return Array.from({ length: machines }, (_, i) => [program, '--clients', clients.join(','), ...options, '--jobs', String(atOnce(program)), ...machines > 1 ? ['--part', `${i + 1}/${machines}`] : []].join(' '))
   const groups = Array.from({ length: Math.min(machines, clients.length || 1) }, (_, i) => clients.filter((_c, n) => n % machines === i))
-  const atOnce = program === 'refract-e2e.js' ? ['--at-once', String(PER_MACHINE)] : []
-  return groups.map(some => [program, ...some.length ? ['--clients', some.join(',')] : [], ...options, ...atOnce].join(' '))
+  const together = program === 'refract-e2e.js' ? ['--at-once', String(atOnce(program))] : []
+  return groups.map(some => [program, ...some.length ? ['--clients', some.join(',')] : [], ...options, ...together].join(' '))
 }
 
 /** What came of it: `{ ok, lines }`, from the reports of all machines. A fault is said once, with the versions that have it. */
