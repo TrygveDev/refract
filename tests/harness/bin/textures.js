@@ -27,9 +27,11 @@ keeps, and with 1.8 bots that are asked in the chat. One server runs at a time.
   --update-from <file>  also put this older refract.calcite on a server, play on it, and put the new one in its place
   --slow-answer <a,b>  also join a server with a resource pack of its own and take 35 seconds to answer,
                      all at once (default "none")
-  --standstill <a,b>  also join with a game that stands still for 25 seconds to load the pack it is offered,
+  --standstill <a,b>  also join with games that stand still for 10 and 25 seconds to load the pack they are offered,
                      as those up to 1.12.2 can on a slow computer, and with one that is never heard of again,
                      which the server must let go. All at once, a minute and a half after the packs are made (default "none")
+  --velocity         with --standstill, through a Velocity that forwards nothing, the only kind that lets these versions in.
+                     It needs Java 25
   --empty <a,b>      also join a server that has just got Refract and stood empty until it paused
                      (default "none")
   --busy <a,b>       also join one on a machine that had far too much to do while the packs were made.
@@ -59,6 +61,7 @@ run(async () => {
     'update-from': { type: 'string' },
     'slow-answer': { type: 'string', default: 'none' },
     standstill: { type: 'string', default: 'none' },
+    velocity: { type: 'boolean', default: false },
     empty: { type: 'string', default: 'none' },
     busy: { type: 'string', default: 'none' },
     tight: { type: 'string', default: 'none' },
@@ -107,9 +110,9 @@ run(async () => {
   }
   let still = { ok: true, runs: [] }
   if (values.standstill !== 'none') {
-    still = await runStandstill({ protocols: values.standstill.split(',').map(v => toProtocol(v.trim())), task: slot, plugin, calcite: values.calcite, logDir: path.join(logDir, 'standstill'), log })
+    still = await runStandstill({ protocols: values.standstill.split(',').map(v => toProtocol(v.trim())), velocity: values.velocity, task: slot, plugin, calcite: values.calcite, logDir: path.join(logDir, 'standstill'), log })
     log(`a game that stands still while it loads a pack: ${still.ok ? 'PASS' : 'FAIL'}`)
-    for (const r of still.runs) log(`  ${r.answer}: ${r.problems.length ? r.problems.slice(0, 6).join(' | ') : 'ok'}, ${r.stoodFor ?? 0} ms`)
+    for (const r of still.runs) log(`  ${r.answer}: ${r.problems.length ? r.problems.slice(0, 6).join(' | ') : 'ok'}, ${r.stoodFor ?? 0} ms${r.letGo.length ? `, ${r.letGo.join(' | ')}` : ''}`)
   }
   const firstStarts = []
   for (const when of ['empty', 'busy', 'tight']) {
