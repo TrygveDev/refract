@@ -1029,7 +1029,8 @@ fn one_that_sits_has_most_models_of_one_that_stands() {
     _ = c.spawns_a("fox", 1, 0.0)
     assert(models(c.gets("entity_metadata", one_entry_of(1, 18, 1, 1))) == [211, 212, 213])
     let sits = c.gets("entity_metadata", one_entry_of(1, 19, 0, 1))
-    assert(count(sits, "entity_destroy") == 1usize and models(sits) == [215, 211, 212], "{models(sits)}")
+    // Its parts are in the same places, so they only look another way.
+    assert(count(sits, "entity_destroy") == 0usize and models(sits) == [215, 211, 212], "{models(sits)}")
 }
 
 // The pack has 22 of 3072 kinds. Another looks like the one of them that is most like it.
@@ -1317,12 +1318,64 @@ fn a_glow_squid_is_dark_for_a_while_after_a_hit() {
         _ = c.spawns_a("glow_squid", 5, 0.0)
         _ = c.gets("entity_metadata", one_entry_of(5, 0, 0, 0))
         _ = c.waits(10)
-        // It says how many ticks are left, and shines again in the last ones.
-        for (left, comes) in [(100u8, true), (60, false), (6, false), (5, true), (0, false)] {
+        // It says how many ticks are left, and shines again in the last ones. Both of its parts are told how bright they are and what they look like.
+        for (left, changes) in [(100u8, true), (60, false), (6, false), (5, true), (0, false)] {
             let all = c.gets("entity_metadata", one_entry_of(5, 18, 1, left))
-            assert((count(all, "spawn_entity") > 0usize) == comes, "{client}: {left}")
+            assert(count(all, "spawn_entity") == 0 and count(all, "entity_destroy") == 0, "{client}: {left}")
+            assert(count(all, "entity_metadata") + count(all, "entity_equipment") == (if changes { 5usize } else { 1 }), "{client}: {left}")
         }
     }
+}
+
+// The server says of the hit first, and in its next tick that the squid is dark.
+@test
+fn one_that_changes_its_look_as_it_is_hurt_is_red() {
+    for (mob, says, then) in [("glow_squid", (0u8, 0u8, 0u8), (18u8, 1u8, 100u8)), ("fox", (18, 1, 1), (19, 0, 1))] {
+        var c = joined(767, 8usize)
+        _ = c.spawns_a(mob, 5, 0.0)
+        _ = c.gets("entity_metadata", one_entry_of(5, says.0, says.1, says.2))
+        _ = c.waits(10)
+        var hurt = Writer.new()
+        for n in [5, 1, 0, 0] { hurt.varint(n) }
+        hurt.bool(false)
+        _ = c.gets("damage_event", hurt)
+        _ = c.waits(1)
+        let all = c.gets("entity_metadata", one_entry_of(5, then.0, then.1, then.2))
+        assert(count(all, "entity_destroy") == 0 and reds(all) == models(all).len() and reds(all) >= 2, "{mob}: {reds(all)}")
+        // And no longer than it would have been.
+        assert(models(c.waits(8)).is_empty(), "{mob}")
+        let after_that = c.waits(1)
+        assert(models(after_that).len() == models(all).len() and reds(after_that) == 0, "{mob}")
+    }
+}
+
+// How many parts are told to be in the color that makes them red.
+fn reds(all: List<(String, List<u8>)>) -> usize {
+    return all.filter(|p| p.0 == "entity_metadata" and is_red(p.1)).len()
+}
+
+fn is_red(body: List<u8>) -> bool {
+    for at in 0usize..body.len().max(4) - 3 { if body[at..at + 4] == [0, 0xFF, 0x8C, 0x8C] { return true } }
+    return false
+}
+
+@test
+fn one_that_is_shown_while_it_is_hurt_is_red() {
+    var c = joined(766, 8usize)
+    _ = c.spawns_a("glow_squid", 5, 0.0)
+    _ = c.gets("entity_metadata", one_entry_of(5, 18, 1, 100))
+    _ = c.waits(10)
+    var hurt = Writer.new()
+    for n in [5, 1, 0, 0] { hurt.varint(n) }
+    hurt.bool(false)
+    _ = c.gets("damage_event", hurt)
+    // Its name comes with all of it anew.
+    let all = c.is_told(5, 0, "Inky", 0)
+    assert(count(all, "entity_destroy") == 1usize and reds(all) == 2usize, "{reds(all)}")
+    // And no longer than it would have been.
+    assert(models(c.waits(9)).is_empty())
+    let after_that = c.waits(1)
+    assert(models(after_that).len() == 2usize and reds(after_that) == 0usize)
 }
 
 // How high the displays of a cube are told to be: its packets have that behind the ID and two numbers.

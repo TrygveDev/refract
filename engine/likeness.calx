@@ -102,6 +102,8 @@ const GLOWS: u8 = 0x40
 const NO_SIZE: u8 = 0x10
 /// As bright as can be, from the sky and from blocks (`Brightness.pack`).
 const BRIGHT: i32 = 15 << 4 | 15 << 20
+/// As bright as it is where the display is (`Display.NO_BRIGHTNESS_OVERRIDE`).
+const AS_IT_IS: i32 = -1
 /// A text that turns around itself to face the player, on the ground every name has. One that leans to the player too would be behind the mob for who looks down
 /// at it, because how high it is above the mob leans with it.
 const TO_THE_PLAYER: u8 = 1
@@ -159,6 +161,8 @@ const FALLING: i32 = 6
 const FACING: i32 = 7
 const SPRINGS: i32 = 8
 const STANDS_FACING: i32 = 9
+/// One that doesn't shine any more, and then one that does.
+const SHINES: i32 = 10
 const MODELS: i32 = 1000
 
 /// What every mob's data says of how it is, and there the bit of one that attacks (`Mob.isAggressive`).
@@ -469,6 +473,18 @@ struct Shown {
     by: f64
     shines: bool
     worn: bool
+}
+
+// Whether two looks of a mob are the same parts in the same places. What stays as it is when the mob is hurt has to be the same one too, and what is inside a cube is as
+// large as that is.
+fn are_alike(a: List<Shown>, b: List<Shown>) -> bool {
+    if a.len() != b.len() { return false }
+    for (i, p) in a.enumerate() {
+        let q = b[i]
+        if p.number == INSIDE or q.number == INSIDE { return false }
+        if p.id != q.id or p.shape != q.shape or p.bone != q.bone or p.by != q.by or p.worn != q.worn or (p.worn and p.number != q.number) { return false }
+    }
+    return true
 }
 
 impl Likeness {
@@ -1241,12 +1257,14 @@ impl Likenesses {
         if b.ends != 0 { m.awaits = true }
         let shown = b.first != 0
         let look = if variant != b.variant or baby != b.baby { m.look_of(b.kind, b.variant, b.baby) } else { b.look }
+        let called = named != b.named or name != b.name
         // Another look, and a name, are rare enough for all of it to be shown anew. What goes is what it had until now.
-        if shown and (look != b.look or named != b.named or name != b.name or dye != b.dye) {
-            let called = b.name.copy()
+        if shown and (called or dye != b.dye or not self.alters(m, mut b, look, mut behind)) {
+            let (red, is_called) = (b.red, b.name.copy())
             b.name = name.copy()
             self.hide(m, mob, mut b, mut behind)
-            b.name = called
+            b.name = is_called
+            b.red = red
         }
         b.look = look
         self.settle(mut m, mob, mut b, mut behind)
@@ -1259,6 +1277,40 @@ impl Likenesses {
         var bytes = r.rest()
         bytes[its_flags] = self.unseen(b.flags)
         return some(bytes)
+    }
+
+    // Has a mob look as `look` says from now on, with the parts it is shown by, if that look has the same ones in the same places. A squid that glows is dark from the
+    // moment it is hit, so it has to turn red then, and to fall if that was its end.
+    fn alters(self, m: Likeness, b: mut Body, look: usize?, out: mut List<Drawn>) -> bool {
+        if look == b.look { return true }
+        let to = look else return false
+        if b.first == 0 or not b.left.is_empty() { return false }
+        let (were, before, wore) = (m.parts(b), b.look, b.gear.copy())
+        b.look = look
+        b.gear = b.wears.of(m.looks[to].gear)
+        let are = m.parts(b)
+        if not are_alike(were, are) {
+            b.look = before
+            b.gear = wore
+            return false
+        }
+        for (i, p) in are.enumerate() {
+            if p.shines == were[i].shines { continue }
+            if self.client < DISPLAYS {
+                let bones = m.sheets[p.shape].bones.copy()
+                self.strings.light(mut b.puppet, p.id, p.shines, is_thin(bones[p.bone], joints(bones)[p.bone], self.client >= LIT_BY_BOX), mut out)
+                continue
+            }
+            var w = Writer.new()
+            w.varint(p.id)
+            w.u8(BRIGHTNESS)
+            w.varint(INT)
+            w.varint(if p.shines { BRIGHT } else { AS_IT_IS })
+            w.u8(END)
+            out.push(told(SHINES + (if p.shines { 1 } else { 0 }), self.metadata, w, [number(0usize), NONE, NONE]))
+        }
+        self.color(m, b, b.red != 0 or b.dead, mut out)
+        return true
     }
 
     // The server says what time it is, after which some mobs look as they did before, such as a wolf that isn't angry any more: it says nothing else of that.
@@ -1274,7 +1326,7 @@ impl Likenesses {
                 b.ends = 0
                 self.looks_as(m, mut b)
                 let look = m.look_of(b.kind, b.variant, b.baby)
-                if look != b.look {
+                if not self.alters(m, mut b, look, mut behind) {
                     if b.first != 0 { self.hide(m, id, mut b, mut behind) }
                     b.look = look
                     self.settle(mut m, id, mut b, mut behind)
@@ -1519,6 +1571,7 @@ impl Likenesses {
         out.push(told(SEATS, self.riders, w, [number(0usize), ids(ID), NONE]))
         if self.client >= TURNS { self.face(m.drawn(b), b.carrier, b.said.body, mut out) }
         if b.flags & GLOWS != 0 { self.glow(m, b, mut out) }
+        if b.red > m.now { self.color(m, b, true, mut out) }
     }
 
     // Puts armor stands where the parts are.

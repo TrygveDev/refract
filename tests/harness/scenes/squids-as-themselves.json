@@ -8,7 +8,7 @@
     { "command": "kill @e[type=!player]" },
     { "command": "clear {player}" },
     { "key": "F1" },
-    { "command": "fill -8 -60 2 8 -53 14 glass" },
+    { "command": "fill -8 -60 2 8 -53 14 barrier" },
     { "command": "fill -7 -60 3 7 -53 13 water" },
     { "command": "effect give {player} night_vision infinite 0 true" },
     { "stand": [0.5, 0, -1.5], "look": [0.5, 2, 5] },
