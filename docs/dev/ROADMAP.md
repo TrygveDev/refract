@@ -176,8 +176,8 @@ packets. What is left:
     slab and the server puts them back. *Read in code.*
   - *Reach*: the game looks for a block or a mob 4.5 and 3 blocks away and says nothing of one further off, only that the arm swings. So the server can't tell a hit from any other swing, nor when a dig ends. With a shorter reach the
     server turns down what is too far away.
-  - *Size*: the player's own box, eyes and pace stay. A mob a plugin made small is shown as its young (`engine/steps/s765_766/sizes.calx`), but not one whose newer look the pack brings: the displays that draw it know no size. *Read
-    in code.*
+  - *Size*: the player's own box, eyes and pace stay. A mob a plugin made small is shown as its young (`engine/steps/s765_766/sizes.calx`), but not one whose newer look the pack brings: the displays that draw it know no size
+    (seen on 1.12.2 in run 52212036745).
 - **A player whose weight a plugin changed** climbs ladders and swims as with an ordinary one up to 1.20.4, and so does who wears elytra (`engine/weight.calx`). A level comes a round trip after the move it goes by, so the start of each
   jump is as ever: a quarter of the weight gives 3.2 to 3.5 blocks of 3.7 at 0 ms, and mostly 2.8 to 3.5 at 100 ms. 1.8 has to be told each speed. There a line that comes unevenly makes such a jump jerk, and a heavier player jumps
   nearly as high as ever on a slow one and only comes down faster.
