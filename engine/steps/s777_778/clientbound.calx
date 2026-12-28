@@ -45,6 +45,8 @@ const MAX_LIST: usize = 1048576
 /// finished), as in 26.1 (every server call of `levelEvent` with `Block.getId`).
 const EVENT_BREAK: i32 = 2001
 const EVENT_BRUSHED: i32 = 3008
+/// 1010, a jukebox that starts: the number of its song (`JukeboxSongPlayer.play`).
+const EVENT_JUKEBOX: i32 = 1010
 
 /// The `level_event` type of a fire going out, with its hiss (`SOUND_EXTINGUISH_FIRE`).
 const EVENT_FIRE_OUT: i32 = 1009
@@ -826,7 +828,12 @@ impl Handler<Store> for LevelEvent {
         }
         ctx.w.i32(event)
         ctx.w.position(at, ctx.to)
-        ctx.w.i32(if event == EVENT_BREAK or event == EVENT_BRUSHED { try ctx.store.down.maps.state(data) } else { data })
+        ctx.w.i32(match event {
+            EVENT_BREAK | EVENT_BRUSHED => try ctx.store.down.maps.state(data),
+            // The song with the pack's own recording, if the client has the pack and its game not the song.
+            EVENT_JUKEBOX => if ctx.store.sounding { ctx.store.recorded.get(data) ?? data } else { data },
+            _ => data,
+        })
         try ctx.r.copy_to(mut ctx.w, 1usize)
     }
 }

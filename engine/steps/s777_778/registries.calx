@@ -9,6 +9,7 @@ import steps.s777_778.maps.{poi}
 import steps.s777_778.own_lines.{NO_PICTURE}
 import steps.s777_778.shelved.{lists}
 import steps.s777_778.store.{Store, UNKNOWN_Y, new_store}
+import textures.sounds.{newer_for}
 import types.entries.{known, names_things}
 import types.tags.{pass_tags}
 import types.text.{NEW_FORM_FROM, newest}
@@ -76,7 +77,8 @@ impl Handler<Store> for RegistryData {
         var keys = List<String>()
         var out = Writer.new()
         out.string(registry, MAX_STRING)
-        out.varint(i32.wrap(n))
+        let recorded = if songs { try with_recordings(mut ctx, n) } else { List<(String, Tag)>() }
+        out.varint(i32.wrap(n + recorded.len()))
         for _ in 0usize..n {
             let key = try ctx.r.string(MAX_STRING)
             out.string(key, MAX_STRING)
@@ -112,9 +114,40 @@ impl Handler<Store> for RegistryData {
             }
             write(mut out, Form.Nameless, tag)
         }
+        for (name, song) in recorded {
+            out.string(name, MAX_STRING)
+            out.present(true)
+            write(mut out, Form.Nameless, some(if client >= NEW_FORM_FROM { newest(song, mut ctx.words) } else { song.copy() }))
+        }
         if listed { ctx.store.shelves.listed.learn(registry, keys) }
         ctx.to_client("registry_data", out)
     }
+}
+
+// The songs among the `n` that come which the client's pack can have the recording of (`textures.sounds`), each once more with that for its
+// sound. They stand behind the server's own, so that no number changes. Nobody knows yet whether the client gets the pack, and it learns its
+// songs only here. A jukebox plays one of these to a client that has it (`clientbound.LevelEvent`).
+fn with_recordings(ctx: mut Ctx<Store>, n: usize) -> List<(String, Tag)> ! Error {
+    var out = List<(String, Tag)>()
+    ctx.store.recorded.clear()
+    let newer = newer_for(ctx.words.client) else return out
+    let here = ctx.r.mark()
+    for i in 0usize..n {
+        _ = try ctx.r.string(MAX_STRING)
+        if not (try ctx.r.present()) { continue }
+        let Tag.Compound(says) = (try read(mut ctx.r, Form.Nameless)) ?? Tag.End else continue
+        let sound = says.find("sound_event") else continue
+        let name = sound.as_str() ?? (sound.get(String("sound_id")) ?? Tag.End).as_str() else continue
+        let theirs = newer.by_name(name) else continue
+        var whole = LinkedMap<String, Tag>()
+        whole.insert(String("sound_id"), Tag.String(theirs))
+        var song = says.copy()
+        song.insert(String("sound_event"), Tag.Compound(whole))
+        ctx.store.recorded.insert(i32.wrap(i), i32.wrap(n + out.len()))
+        out.push(("refract:song_{i}", Tag.Compound(song)))
+    }
+    ctx.r.seek(here)
+    return out
 }
 
 fn min_y(tag: Tag?) -> i32 {

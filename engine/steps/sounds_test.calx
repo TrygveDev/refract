@@ -4,14 +4,16 @@ module steps.sounds_test
 
 import gen.packets.{packet_names}
 import gen.versions.{protocols}
+import nbt.tag.{Form, read, write}
 import pipeline.{Atlas, Mode, Output, Translator}
 import settings.{Settings}
 import state.{Bound, State}
+import std.nbt.{Tag}
 import steps.all.{step_between}
 import steps.s777_778.packs.{PACK, SOUNDS}
 import textures.looks.{pack_for}
 import textures.sounds.{Served, newer_for}
-import wire.{MAX_STRING, Reader, Uuid, Writer, to_hex}
+import wire.{MAX_STRING, Position, Reader, Uuid, Writer, to_hex}
 
 const SERVER: i32 = 779
 const URL: str = "http://packs.example/textures.zip"
@@ -170,6 +172,76 @@ fn a_client_plays_a_newer_sound_once_it_has_the_recordings() ! Error {
         stop.string("minecraft:{NEW}", MAX_STRING)
         let stopped = one.server("stop_sound", stop)
         assert(stopped.len() == 1usize and to_hex(stopped[0].1).contains(to_hex(OURS.to_bytes())), "{client}")
+    }
+}
+
+// Tells the client of the songs `cat` and `newer` before it is in the world, and gives back the names of those it is told.
+fn learns_songs(one: mut Rig, newer: str) -> List<String> ! Error {
+    var w = Writer.new()
+    w.string("minecraft:jukebox_song", MAX_STRING)
+    w.varint(2)
+    for name in ["cat", newer] {
+        w.string("minecraft:{name}", MAX_STRING)
+        w.present(true)
+        var its = LinkedMap<String, Tag>()
+        its.insert(String("sound_event"), Tag.String("minecraft:music_disc.{name}"))
+        its.insert(String("description"), Tag.String(String(name)))
+        its.insert(String("length_in_seconds"), Tag.Float(180.0))
+        its.insert(String("comparator_output"), Tag.Int(3))
+        write(mut w, Form.Nameless, some(Tag.Compound(its)))
+    }
+    one.t.set_state(State.Configuration)
+    for (node, protocol) in one.t.chain().enumerate() {
+        if protocol < 764 {
+            for bound in [Bound.Clientbound, Bound.Serverbound] { one.t.set_node_state(node, bound, State.Play) }
+        }
+    }
+    let id = packet_names(SERVER, State.Configuration, Bound.Clientbound)[..].position(|n| n == "registry_data")!
+    _ = one.t.clientbound(i32.wrap(id), w.into_bytes(), mut one.out)
+    assert(one.out.problems.is_empty(), "{one.client}: {one.out.problems}")
+    var found = List<String>()
+    for p in one.out.to_client {
+        var r = Reader.new(one.out.body(p))
+        if one.client < 767 or (try r.string(MAX_STRING)) != "minecraft:jukebox_song" { continue }
+        for _ in 0..(try r.varint()) {
+            found.push(try r.string(MAX_STRING))
+            if try r.present() { _ = try read(mut r, Form.Nameless) }
+        }
+    }
+    one.t.set_state(State.Play)
+    return found
+}
+
+@test
+fn a_jukebox_plays_the_recording_to_who_has_the_pack() ! Error {
+    // Each with a disc its game doesn't have and its pack does.
+    for (client, disc) in [(761, "creator_music_box"), (763, "creator_music_box"), (764, "creator_music_box"), (766, "creator_music_box"), (767, "lava_chicken"), (770, "lava_chicken"), (776, "flurry"), (777, "flurry")] {
+        for action in [LOADED, DECLINED] {
+            var one = rig(client)
+            let songs = try learns_songs(mut one, disc)
+            // The server's own keep their numbers, and nobody knows yet who gets the pack.
+            assert(client < 767 or songs == ["minecraft:cat", "minecraft:{disc}", "refract:song_1"], "{client}: {songs}")
+            _ = try one.offers()
+            _ = one.says(PACK, action)
+            if client >= 765 { _ = one.says(SOUNDS, action) }
+            for song in 0u8..2 {
+                var w = Writer.new()
+                w.i32(1010)
+                w.position(Position { x: 3, y: 64, z: -5 }, SERVER)
+                w.i32(i32(song))
+                w.bool(false)
+                let got = one.server("world_event", w)
+                let (first, body) = (got[0].0.copy(), to_hex(got[0].1))
+                let ours = song == 1 and action == LOADED
+                if client >= 767 {
+                    assert(got.len() == 1usize and body.ends_with("000000{to_hex([if ours { 2u8 } else { song }])}00"), "{client}: {body}")
+                } else {
+                    // Its own disc, or the recording by its name.
+                    assert((first == "sound_effect") == ours, "{client}: {first}")
+                    assert(body.contains(to_hex("refract:music_disc.{disc}".to_bytes())) == ours, "{client}: {body}")
+                }
+            }
+        }
     }
 }
 
