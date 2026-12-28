@@ -29,8 +29,10 @@ export function aim (from, to) {
  * has a `grid` of nine and a `result`.
  */
 export function slotPoint (display, screen, slot, { rows = 3 } = {}) {
-  const width = 176
-  const height = { chest: 114 + rows * 18, hopper: 133 }[screen] ?? 166
+  // The tab of the creative inventory that has the player's own things.
+  const creative = screen === 'creative'
+  const width = creative ? 195 : 176
+  const height = { chest: 114 + rows * 18, hopper: 133, creative: 136 }[screen] ?? 166
   const left = Math.floor((Math.floor(display.width / GUI_SCALE) - width) / 2)
   const top = Math.floor((Math.floor(display.height / GUI_SCALE) - height) / 2)
   let x, y
@@ -49,8 +51,9 @@ export function slotPoint (display, screen, slot, { rows = 3 } = {}) {
   } else {
     // The player's own slots sit at the bottom: three rows and the hotbar under them.
     const base = height - 82
-    if (slot.hotbar !== undefined) { x = 8 + slot.hotbar * 18; y = base + 58 } else {
-      x = 8 + (slot.main % 9) * 18
+    const from = creative ? 9 : 8
+    if (slot.hotbar !== undefined) { x = from + slot.hotbar * 18; y = base + 58 } else {
+      x = from + (slot.main % 9) * 18
       y = base + Math.floor(slot.main / 9) * 18
     }
   }
