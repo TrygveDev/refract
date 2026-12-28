@@ -19,7 +19,7 @@ This page is about the newest code. The last release, 0.3.0, is a little behind 
 |---|---:|:---:|---|---:|---:|---:|---:|---:|---:|---:|---|
 | 26.4.1 | 779 | ✅ | ✅ 26.4.1 | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % ▸ | |
 | 26.4 | 778 | ✅ | ✅ 26.4 | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % ▸ | |
-| 26.3 | 777 | ✅ | ✅ 26.3 | 🟩 99 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | 🟩 99 % | 🟩 100 % | 🟩 95 % ▸ | With Refract 0.3.0 newer items and blocks are older ones where another plugin has a resource pack; with the pack, some newer blocks look like a similar older one from 32 blocks away, and from nearer where there are very many of them (1.9 to 26.3); in adventure mode a tool that may break a tag of blocks (`#minecraft:logs`) breaks only those of them the game has; particles newer than the game are missing from the biomes of the server's data packs, and the closest old sounds play there (1.16.2 to 26.3) |
+| 26.3 | 777 | ✅ | ✅ 26.3 | 🟩 99 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | 🟩 99 % | 🟩 100 % | 🟩 95 % ▸ | With Refract 0.3.0 newer items and blocks are older ones where another plugin has a resource pack; with the pack, some newer blocks look like a similar older one from 32 blocks away, and from nearer where there are very many of them (1.9 to 26.3); in adventure mode a tool that may break a newer block cracks the older one that stands in for it too, and it comes back; particles newer than the game are missing from the biomes of the server's data packs, and the closest old sounds play there (1.16.2 to 26.3) |
 | 26.2 | 776 | ✅ | ✅ 26.2 | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 26.1 to 26.1.2 | 775 | ✅ | ✅ 26.1.2 | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 1.21.11 | 774 | ✅ | ✅ 1.21.11 | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
@@ -98,7 +98,7 @@ has seen every one of them there. What was played is in the two columns behind t
 |---|---|---|
 | With Refract 0.3.0 newer items and blocks are older ones where another plugin has a resource pack | 1.8 to 26.3 | read in code |
 | With the pack, some newer blocks look like a similar older one from 32 blocks away, and from nearer where there are very many of them | 1.9 to 26.3 | measured |
-| In adventure mode a tool that may break a tag of blocks (`#minecraft:logs`) breaks only those of them the game has | 1.8 to 26.3 | read in code |
+| In adventure mode a tool that may break a newer block cracks the older one that stands in for it too, and it comes back | 1.8 to 26.3 | read in code |
 | Particles newer than the game are missing from the biomes of the server's data packs, and the closest old sounds play there | 1.16.2 to 26.3 | measured |
 | The player doesn't see their own spear being charged, only that of others | 1.21.2 to 1.21.10 | measured |
 | A nautilus opens its window only with the sneak key held, and the inventory key in its saddle opens the player's own | 1.12 to 1.21.10 | measured |

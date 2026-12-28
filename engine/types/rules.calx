@@ -81,41 +81,66 @@ impl Shown {
         }
     }
 
-    /// Whether the client has block `block` itself, and says its name right.
-    pub fn knows(self, block: i32) -> bool {
-        if self.client < FLAT_FROM { return false }
-        let there = self.down.end(block) else return true
-        return self.up.end(there) == some(block)
-    }
-
-    /// The blocks the client has in its world where the server has `block`, one it doesn't know, by their numbers in 26.4. `states` is the table of
-    /// block states down from 26.4, with what the client's pack has in it. `beneath` has what lies under the models that displays draw
-    /// over a block: one of its states, and the state there.
-    pub fn of(self, block: i32, states: IdMap, beneath: List<(i32, i32)>) -> List<i32> {
-        if block < 0 or usize.wrap(block) >= NAMES.len() { return [] }
+    /// Those of `blocks` that the client doesn't have itself.
+    pub fn newer(self, blocks: List<i32>) -> List<i32> {
+        // There and back. A tag has up to a thousand, so all go through a table at once.
+        var all = blocks.filter(|b| b >= 0 and usize.wrap(b) < NAMES.len())
+        let sent = all.copy()
+        for table in self.down.tables { _ = table.each(mut all) }
+        for table in self.up.tables { _ = table.each(mut all) }
         var out: List<i32> = []
-        var last = -1
-        let (first, next) = (i32(FIRSTS[usize.wrap(block)]), i32(FIRSTS[usize.wrap(block) + 1usize]))
-        for state in first..next {
-            let sent = states.get(state) ?? 0
-            // Whole rows of states are often one there.
-            if sent == last { continue }
-            last = sent
-            self.add(sent, mut out)
-        }
-        for (over, state) in beneath {
-            if over >= first and over < next { self.add(states.get(state) ?? 0, mut out) }
-        }
+        for i in 0usize..all.len() { if all[i] != sent[i] { out.push(sent[i]) } }
         return out
     }
 
-    // Adds the block that the client has for the state `sent` of 26.3, but for air, which nobody can hit.
-    fn add(self, sent: i32, out: mut List<i32>) {
-        let there = self.states.end(sent) else return
-        let state = self.back.end(there) else return
-        let block = block_of(state)
-        if state != 0 and not out.contains(block) { out.push(block) }
+    /// The blocks the client has in its world where the server has one of `blocks`, which it doesn't know, by their numbers in 26.4. `states` is
+    /// the table of block states down from 26.4, with what the client's pack has in it. `beneath` has what lies under the models that displays
+    /// draw over a block: one of its states, and the state there. Those that `said` has are left out.
+    pub fn of(self, blocks: List<i32>, states: IdMap, beneath: List<(i32, i32)>, said: List<i32> = []) -> List<i32> {
+        var wanted = NAMES.to_list().map(|_| false)
+        var all: List<(i32, i32)> = []
+        for block in blocks {
+            if block < 0 or usize.wrap(block) >= NAMES.len() { continue }
+            let at = usize.wrap(block)
+            wanted[at] = true
+            all.push((i32(FIRSTS[at]), i32(FIRSTS[at + 1usize]) - 1))
+        }
+        for (over, state) in beneath {
+            if wanted[usize.wrap(block_of(over))] { all.push((state, state)) }
+        }
+        // Newer blocks are often neighbours, and more and more of them are one and the same on the way down.
+        all = joined(states.ranges(joined(all)))
+        for table in self.states.tables { all = joined(table.ranges(all)) }
+        for table in self.back.tables { all = joined(table.ranges(all)) }
+        var out: List<i32> = []
+        var got = NAMES.to_list().map(|_| false)
+        for block in said { if block >= 0 and usize.wrap(block) < NAMES.len() { got[usize.wrap(block)] = true } }
+        for (first, last) in all {
+            for block in block_of(first)..block_of(last) + 1 {
+                // Nobody can hit air, the first of all.
+                if block == 0 or got[usize.wrap(block)] { continue }
+                got[usize.wrap(block)] = true
+                out.push(block)
+            }
+        }
+        return out
     }
+}
+
+// All that is in `ranges`, in as few as that takes, and in order.
+fn joined(ranges: own List<(i32, i32)>) -> List<(i32, i32)> {
+    var all = ranges
+    all.sort()
+    var out: List<(i32, i32)> = []
+    for (first, last) in all {
+        if not out.is_empty() and first <= out[out.len() - 1usize].1 + 1 {
+            let (from, to) = out[out.len() - 1usize]
+            out[out.len() - 1usize] = (from, to.max(last))
+        } else {
+            out.push((first, last))
+        }
+    }
+    return out
 }
 
 /// Says the blocks of a rule as a game up to 1.20.4 does.
@@ -177,7 +202,7 @@ fn every_state_of_a_block_is_one_the_rule_says() {
         let below = maps.table(778, BELOW, Registry.BlockState)!
         let back: IdMap? = if client < FLAT_FROM { none } else { maps.compose(maps.chain(client, NEWEST)!, Registry.BlockState) }
         for block in 0..i32.wrap(NAMES.len()) {
-            let named: List<i32> = if shown.knows(block) { [block] } else { shown.of(block, below, []) }
+            let named: List<i32> = if client >= FLAT_FROM and shown.newer([block]).is_empty() { [block] } else { shown.of([block], below, []) }
             var says: List<String> = []
             for one in named { says.extend(names.of(one)) }
             var last = 0
