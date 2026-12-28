@@ -602,12 +602,12 @@ What armor looks like on a player or a horse is another matter. This is what eac
 | Game | On a player, a mob or an armor stand | On a horse |
 |---|---|---|
 | 1.8 to 1.13.2 | The item. The stack gives only leather a color | A number: iron, gold or diamond |
-| 1.14 to 1.19.4 | The item, as before | The item, and leather has a color |
-| 1.20 to 1.21.1 | The item, and over it the trim in the stack. A pack can add pictures of trims | The item, without trims |
+| 1.14 to 1.19.3 | The item, as before | The item, and leather has a color |
+| 1.19.4 to 1.21.1 | The item, and over it the trim in the stack. A pack can add pictures of trims | The item, without trims |
 | 1.21.2 to 1.21.3 | The stack: `equippable` names a file in `models/equipment` | The same |
 | 1.21.4 and later | The stack: `equippable` names a file in `equipment` | The same |
 
-1.19.4 has trims too, but only with an experiment turned on. No game before 1.20.5 draws armor on a wolf.
+1.19.4 has trims only with an experiment, which Refract turns on (`update_1_20` in `engine/steps/s762_763`). No game before 1.20.5 draws armor on a wolf.
 
 So up to 1.21.1 copper armor is iron armor as soon as the player puts it on. From 1.21.2 a stack can say it itself, in `equippable`, by the name of a file that lists a
 picture for each layer. The pack has the newest game's files for copper (up to 1.21.8) and for the horse's layer of
@@ -615,42 +615,45 @@ netherite (up to 1.21.10), with only the layers the game knows, because it drops
 says `minecraft:copper`, and that comes off again too. Whatever else a server gives that look by name gets it as well. The
 game has a `minecraft:netherite` of its own, for armor, and that stays: the horse's is `refract:netherite`.
 
-Up to 1.21.1 the look goes with the item and nothing in the stack changes it, except an armor trim, from 1.20 on. So there copper
+Up to 1.21.1 the look goes with the item and nothing in the stack changes it, except an armor trim, from 1.19.4 on. So there copper
 armor is iron armor with a trim, `refract:worn`, whose picture is the whole of the copper armor and hides the iron
 ([`trims.calx`](../../engine/textures/trims.calx)). The pattern isn't in the game's registry: 1.20.5 to 1.21.1 get it written out in
-the stack, and 1.20 to 1.20.4 in its NBT. It comes off again when a creative player sends the stack back.
+the stack, and 1.19.4 to 1.20.4 in its NBT. It comes off again when a creative player sends the stack back.
 
 A piece with a trim of its own has no room for another, so its trim is `refract:worn_coast` in place of `minecraft:coast`: for each of the 18 patterns the plugin lays the picture of the pattern over that of copper
 armor (`sheet` in `files.js`), and the game colors it. It changes only the eight grays a pattern is drawn in, and copper armor has none of them. Iron armor with a trim of iron takes the colors `iron_darker`, so those are
 the plain ones there, and a trim of copper has the darker ones the newest game gives it on copper armor. A trim of resin looks like one of copper, as it does on all armor up to 1.21.3. The first step knows the
 server's patterns and says in `equippable` which picture it is, and the one to 1.21.1 writes the pattern out.
 
-A trim with a pattern of a data pack's isn't in the pack. A piece with one goes as leather armor dyed like copper with that trim, as all copper armor does up to 1.19.4, and the pack has its picture on the leather too. Three things stay iron:
+A trim with a pattern of a data pack's isn't in the pack. A piece with one goes as leather armor dyed like copper with that trim, as all copper armor does up to 1.19.3, and the pack has its picture on the leather too. Three things stay iron:
 
 - boots with such a trim on the player's feet, as leather ones walk on powder snow
 - a horse's armor, which has no trims
-- on 1.20 to 1.20.2, with a pack of the server's own that has trims too. The game has one list of their pictures
+- on 1.19.4 to 1.20.2, with a pack of the server's own that has trims too. The game has one list of their pictures
   (`atlases/armor_trims.json`), two packs in one have one, and that is the server's.
 
-**Bolt and Flow** came with 1.20.5. 1.20 to 1.20.4 aren't told of them, because they log an error for a pattern they don't know, in every frame. The pack has their pictures, and
-adds them to that list of the game's with the game's own colors for each material. The pattern is then written out in the stack too, as `refract:bolt` and `refract:flow`, so that
+**Newer patterns.** Host, Raiser, Shaper, Silence and Wayfinder came with 1.20, and Bolt and Flow with 1.20.5. A game that lacks one isn't told of it, because it logs an error for a pattern it doesn't know, in every frame. The pack has their pictures, and
+adds them to that list of the game's with the game's own colors for each material. The pattern is then written out in the stack too, as `refract:bolt` and so on, so that
 nobody without the pack is sent to a picture that isn't there. Only the first step knows whether there is a pack, and only the last one which pattern it is, so the first leaves a
 note on every stack with a trim (`Refract|trim`). Without the pack the armor has no trim, as before.
 
 Others are easier, because `set_equipment` is for their picture alone. Wherever the pack doesn't show copper armor on them, or there is no pack, they wear leather armor dyed
-like copper ([`armor.calx`](../../engine/steps/s777_778/armor.calx)): it has the same shape, and only its straps stay brown. That is so on every version up to 1.19.4, for the
-first two of those three on 1.20 to 1.21.1, and for a horse from 1.14 on, which had no leather armor before. Netherite armor up to 1.15.2, a horse's from 1.14 to 1.21.1 and
+like copper ([`armor.calx`](../../engine/steps/s777_778/armor.calx)): it has the same shape, and only its straps stay brown. That is so on every version up to 1.19.3, for the
+first two of those three on 1.19.4 to 1.21.1, and for a horse from 1.14 on, which had no leather armor before. Netherite armor up to 1.15.2, a horse's from 1.14 to 1.21.1 and
 a turtle shell up to 1.12.2 go the same way, each in its own color.
 
 Up to 1.13.2 a horse's armor is a number that only iron, gold and diamond armor have. So newer armor on a horse is sent as its usual stand-in there, whatever the pack has for the
 item: copper and leather are iron, netherite is diamond.
 
-What the player has on is in their inventory, where the game goes by the stack. So up to 1.19.4 a stack of copper armor is a stack of that dyed leather armor, wherever it lies, with
-the pack or without it (`own_leather`). From 1.20 to 1.21.8 it is for who doesn't have the pack, which shows the copper there. Netherite armor is from 1.9 to 1.15.2. The leather has the armor's name and a mark, is as worn as the armor, and comes back as itself. With
+In a slot a trim is one more picture on the armor's own. 1.19.4 to 1.21.3 pick the model for that by a number for the material (`trim_type`), whatever armor it is, so the pack has the newest game's ten models of each piece of
+copper armor beside its number (`withTrims` in `items.js`). From 1.21.4 on the item definition does it.
+
+What the player has on is in their inventory, where the game goes by the stack. So up to 1.19.3 a stack of copper armor is a stack of that dyed leather armor, wherever it lies, with
+the pack or without it (`own_leather`). From 1.19.4 to 1.21.8 it is for who doesn't have the pack, which shows the copper there. Netherite armor is from 1.9 to 1.15.2. The leather has the armor's name and a mark, is as worn as the armor, and comes back as itself. With
 the pack it has the armor's own picture too: the game puts the dye on the first layer of whatever model leather armor has, so the picture is there twice, and the second layer covers
 the first. What stays as it was:
 
-- copper boots from 1.17 on, up to 1.19.4 with the pack and up to 1.21.8 without it, are iron boots, because the game lets who wears leather ones walk on powder snow, and the server doesn't
+- copper boots from 1.17 on, up to 1.19.3 with the pack and up to 1.21.8 without it, are iron boots, because the game lets who wears leather ones walk on powder snow, and the server doesn't
 - netherite armor on 1.8 is diamond armor, because that game counts the armor bar from the items, and leather would empty most of it. Later ones are told
 - a turtle shell up to 1.12.2 is its stand-in
 - up to 1.12.2 the game says "Dyed" below the name. 1.16.2 knows a bit that hides it. The games between say it only for a color that is an int and take any number for the dye, so a

@@ -14,8 +14,10 @@ import { wornModel } from './worn.js'
 export const NAMED = 768
 export const DEFINED = 769
 
-/** The first protocol whose game draws trims on armor: 1.20. */
-const TRIMS = 763
+/** The first protocol whose game draws trims on armor: 1.19.4, whose experiment with them Refract turns on (`feature_flags` in engine/steps/s762_763). */
+const TRIMS = 762
+/** The materials of trims, as a game up to 1.21.3 numbers them for the picture in a slot (`trim_type`): the first is 0.1, and the last 1. */
+const MATERIALS = ['quartz', 'iron', 'netherite', 'redstone', 'copper', 'gold', 'emerald', 'diamond', 'lapis', 'amethyst']
 
 /** An item's `custom_model_data` is this plus its ID. */
 export const NUMBERS = 14000000
@@ -99,7 +101,7 @@ function inColor (files, name, model, value) {
 
 /**
  * How item `name` looks when worn, for a stack that says so itself: `[slot, equipment asset]`, or nothing. The asset gets
- * its place in the pack. From 1.20 to 1.21.1 copper armor is iron armor with a trim (engine/textures/trims.calx), and a horse's has none.
+ * its place in the pack. From 1.19.4 to 1.21.1 copper armor is iron armor with a trim (engine/textures/trims.calx), and a horse's has none.
  */
 function worn (files, name) {
   const [, asset, part] = /^(\w+?)_(boots|leggings|chestplate|helmet|horse_armor)$/.exec(name) ?? []
@@ -112,6 +114,16 @@ function worn (files, name) {
   }
   const id = files.equipment(asset, layer)
   return id && [slot, id]
+}
+
+// What an item looks like in a slot with a trim of each material: [[model, what of the stack it goes by]].
+function withTrims (files, { type, property, cases }) {
+  if (files.protocol < TRIMS || bare(type) !== 'select' || bare(property) !== 'trim_material') return []
+  return MATERIALS.map((material, i) => {
+    const { model } = cases.find(c => bare(c.when) === material).model
+    files.model(model)
+    return [model, { trim_type: (i + 1) / 10 }]
+  })
 }
 
 /** The one model of an item definition that shows best what the item is. */
@@ -156,18 +168,20 @@ export function dressItems (files, missing, named, more = new Map()) {
     const other = leather ?? uncolored(base, definition, flat)
     const shownAs = other ? named(other) : base
     out.push({ id, name, ...(other && { as: other }), worn: worn(files, name) })
+    const trims = withTrims(files, definition.model)
     if (protocol >= NAMED) {
       const own = `models/item/${name}.json`
       if (bare(model) !== `item/${name}`) files.put(`assets/minecraft/${own}`, text({ parent: model }))
+      else if (trims.length) files.files.set(`assets/minecraft/${own}`, withOverrides(newest, own, trims.map(([model, predicate]) => ({ predicate, model }))))
       continue
     }
-    const shows = [[shownAs, model]]
-    // Copper armor is shown by a trim (`trims` in files.js). A piece that has one of its own goes as leather, as before there were trims.
+    const shows = [[shownAs, model], ...trims.map(([look, more]) => [shownAs, look, more])]
+    // Copper armor is shown by a trim (`trims` in files.js). A piece that has one of a data pack's goes as leather, as before there were trims.
     const trimmed = protocol >= TRIMS && leatherFor(name, TRIMS - 1)
     if (trimmed) shows.push([named(trimmed), overDye(files, name)])
-    for (const [as, look] of shows) {
+    for (const [as, look, more] of shows) {
       if (!numbers.has(as)) numbers.set(as, [])
-      numbers.get(as).push([NUMBERS + id, look])
+      numbers.get(as).push([NUMBERS + id, look, more])
     }
   }
   for (const [base, list] of more) numbers.set(base, [...numbers.get(base) ?? [], ...list])
@@ -297,19 +311,21 @@ function known ({ protocol }, model) {
   return !(protocol < 773 && s.includes('"minecraft:copper_golem_statue"')) && !(protocol < 775 && s.includes('"transformation"'))
 }
 
+// The newest client's `file` of a model with these.
+const withOverrides = (newest, file, overrides) => edit(file, [[newest.read(file).toString('utf8').lastIndexOf('}'), 0, `,"overrides":${JSON.stringify(overrides)}`]])
+
 /**
- * The model of item `base` as the client has it, with another for each [number, model] of `list`.
+ * The model of item `base` as the client has it, with another for each [number, model, what else it goes by] of `list`.
  * The first files of the pack that take the place of the client's own: all of theirs must stay.
  */
 function withNumbers ({ newest, client }, base, list) {
   const file = `models/item/${base}.json`
-  const ours = [...list, [list.at(-1)[0] + 1, `item/${base}`]].map(([n, model]) => ({ predicate: { custom_model_data: n }, model }))
+  const ours = [...list, [list.at(-1)[0] + 1, `item/${base}`]].map(([n, model, more]) => ({ predicate: { custom_model_data: n, ...more }, model }))
   const own = client.json(file)
   const overrides = [...theirs(base, own.overrides ?? []), ...ours]
   // The newest client mostly still has the file, but for the overrides.
   if (newest.has(file) && JSON.stringify(settled(newest.json(file))) === JSON.stringify(settled(own))) {
-    const s = newest.read(file).toString('utf8')
-    return edit(file, [[s.lastIndexOf('}'), 0, `,"overrides":${JSON.stringify(overrides)}`]])
+    return withOverrides(newest, file, overrides)
   }
   const { parent, textures, overrides: _, ...more } = own
   if (base === 'chest') {
@@ -337,8 +353,7 @@ function theirs (base, wanted) {
     made = [{ predicate: { filled: 1e-7 }, model: 'item/bundle_filled' }]
   } else {
     const own = base.split('_')[0]
-    made = ['quartz', 'iron', 'netherite', 'redstone', 'copper', 'gold', 'emerald', 'diamond', 'lapis', 'amethyst']
-      .map((m, i) => ({ predicate: { trim_type: (i + 1) / 10 }, model: `item/${base}_${m}${m === own ? '_darker' : ''}_trim` }))
+    made = MATERIALS.map((m, i) => ({ predicate: { trim_type: (i + 1) / 10 }, model: `item/${base}_${m}${m === own ? '_darker' : ''}_trim` }))
   }
   const plainly = l => JSON.stringify(l.map(o => [bare(o.model), o.predicate]))
   if (plainly(made) !== plainly(wanted)) throw new Error(`the overrides of ${base} are others than its rule gives:\n${plainly(wanted)}\n${plainly(made)}`)
