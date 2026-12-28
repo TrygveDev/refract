@@ -243,11 +243,9 @@ test('only what a game can\'t have leaves its count, and what it can have a part
   const pale = [...plants, 'resin_clump', 'open_eyeblossom', 'closed_eyeblossom']
   same([768], [...forms, 'dried_ghast'], pale)
   same([765, 766, 767], [...forms, 'dried_ghast'], [...pale, 'pale_hanging_moss'])
-  // Up to 1.20.2 a straw bed goes as a daylight detector, and snow would be nearer.
-  const older = [...forms.filter(name => name !== 'straw_bed'), 'dried_ghast']
-  same([764], older, [...pale, 'pale_hanging_moss'])
-  same([763], older, [...pale, 'pale_hanging_moss', 'pink_petals'])
-  same([762], [...older, 'sniffer_egg'], [...pale, 'pale_hanging_moss', 'pink_petals', 'pitcher_plant', 'torchflower_crop'])
+  same([764], [...forms, 'dried_ghast'], [...pale, 'pale_hanging_moss'])
+  same([763], [...forms, 'dried_ghast'], [...pale, 'pale_hanging_moss', 'pink_petals'])
+  same([762], [...forms, 'dried_ghast', 'sniffer_egg'], [...pale, 'pale_hanging_moss', 'pink_petals', 'pitcher_plant', 'torchflower_crop'])
   for (const [id, { blocks: some, gone }] of except) {
     if (id < SINCE) assert.equal(some.size, 0, `protocol ${id}`)
     // No block of that game has the form of any of them, which another program says too, or it is said which.
@@ -264,7 +262,6 @@ test('a block stays missing as long as its game has one that is nearer and could
   const missing = (id, ...names) => assert.deepEqual([...allItCan(id, names).keys()], [], `protocol ${id}`)
   missing(765, 'heavy_core') // a skull has its form, and a display would hide it, though it shows no cracks
   missing(769, 'wildflowers') // and pink petals would lie under a display of them
-  missing(764, 'straw_bed') // four layers of snow are as low as its foot, and nothing has to be further off for that
   // Nobody bumps into what a shelf mushroom goes as without the pack, and they would into a real one. No block has its form, but one that stops a player is nearer, as with it.
   assert.ok(none.get(776).has('shelf_mushroom'))
   assert.deepEqual([true, false].map(pack => allItCan(776, ['shelf_mushroom'], pack).size), [1, 0])
@@ -277,8 +274,8 @@ test('what players meet as itself can\'t be lent, unless its game has it twice',
   assert.deepEqual(nearer(776, 'red_shrub'), { bush: false })
   // A skull with a signal looks like one without, and there is none with it before 1.20.2.
   assert.deepEqual([764, 763].map(id => nearer(id, 'heavy_core').skeleton_skull), [true, false])
-  // Snow is right in the one, and two pixels off in the other where a trapdoor is one off in both.
-  assert.deepEqual([...nearerOnes(776, 'straw_bed').other], ['snow'])
+  // Snow is as low as a straw bed's foot, but a click on it is no click on a bed.
+  assert.deepEqual([764, 776].flatMap(id => [...nearerOnes(id, 'straw_bed').unfit]), Array(2).fill(['snow', 'leaves a click to what the player holds']))
   // A sugar cane is as thick as an icicle at its top, and there are sixteen of the same, but it breaks at one click.
   assert.equal(nearerOnes(777, 'icicle').unfit.get('sugar_cane'), 'breaks at one click')
   assert.equal(nearerOnes(769, 'tall_dry_grass').unfit.get('cave_vines'), 'is climbed')
