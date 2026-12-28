@@ -39,8 +39,14 @@ pub type Place = (f64, f64, f64)
 /// The first client that has displays. An older one gets armor stands.
 pub const DISPLAYS: i32 = 762
 
-/// How far from the player's eyes the middle of a block may be that armor stands show. Each costs a game several times what a display does.
+/// How far from the player's eyes the middle of a block may be that armor stands show on 1.8, where they carry whole blocks a side at a time.
 const FAR: i32 = 32
+
+/// The same from 1.9 on. Each stand costs a game several times what a display does, and there are no more of them for that: only the nearest have some either way.
+const FARTHER: i32 = 64
+
+/// The first client (1.9) whose stands carry any model.
+const STANDS_FROM: i32 = 107
 
 /// The same for displays, 16 chunks. Only the nearest have some either way, so it is no more to draw than a house beside the player.
 const HORIZON: i32 = 256
@@ -765,7 +771,7 @@ impl Laid {
     /// Says which client this is for.
     pub fn serve(mut self, client: i32) {
         self.stands = client < DISPLAYS
-        self.far = if self.stands { FAR } else { HORIZON }
+        self.far = if not self.stands { HORIZON } else if client < STANDS_FROM { FAR } else { FARTHER }
         self.smoke.serve(client)
     }
 
