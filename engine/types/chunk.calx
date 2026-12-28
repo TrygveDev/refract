@@ -140,6 +140,47 @@ fn walk(ids: Ids, r: mut Reader, w: mut Writer, marked: List<bool>, count: i32) 
     return found
 }
 
+/// The block states at `places` of a chunk whose data `r` is at, each place as `sections_marking` gives them, or -1 for one the chunk doesn't have. The data is
+/// that of 1.20.4 (765) and older, with the count of longs in front of them. The reader ends somewhere in it.
+pub fn states_at(r: mut Reader, places: List<i32>) -> List<i32> ! Error {
+    var found = places.map(|_| -1)
+    let last = (places.max() ?? -1) >> 12
+    for section in 0..last + 1 {
+        if r.left() == 0usize { break }
+        try r.skip(2usize)
+        let bits = try r.u8()
+        var palette = List<i32>()
+        if bits <= BLOCK_INDIRECT_MAX {
+            for _ in 0..(if bits == 0 { 1 } else { try r.varint() }) { palette.push(try r.varint()) }
+        }
+        let n = usize.wrap(try r.varint())
+        let start = r.mark()
+        for (i, place) in places.enumerate() {
+            if place >> 12 != section { continue }
+            if bits == 0 {
+                found[i] = palette[0]
+                continue
+            }
+            let (at, per) = (usize.wrap(place & 4095), 64usize / usize(bits))
+            if at / per >= n { continue }
+            r.seek(start + at / per * 8usize)
+            let entry = i32.wrap(((try r.i64()) >> i64.wrap(at % per * usize(bits))) & ((1i64 << i64(bits)) - 1))
+            found[i] = if bits > BLOCK_INDIRECT_MAX { entry } else if usize.wrap(entry) < palette.len() { palette[usize.wrap(entry)] } else { -1 }
+        }
+        r.seek(start)
+        try r.skip(n * 8usize)
+        // The biomes.
+        let kinds = try r.u8()
+        if kinds <= BIOME_INDIRECT_MAX {
+            let kept = if kinds == 0 { 1 } else { try r.varint() }
+            try r.skip_varints(usize.wrap(kept))
+        }
+        let packed = usize.wrap(try r.varint())
+        try r.skip(packed * 8usize)
+    }
+    return found
+}
+
 /// Copies the biomes `/fillbiome` changed in a chunk (`chunk_biomes`): the biomes of each of its sections, back to back, with the count of
 /// longs 1.21.4 and older read in front of them. The source is 1.21.5, which has none.
 pub fn biomes_counted(r: mut Reader, w: mut Writer) ! Error {
@@ -642,6 +683,38 @@ fn unpadded_sections_of_1_21_5_all_reach_1_21_4() ! Error {
         ok => panic("a short buffer was accepted"),
         err(e) => assert("{e}" == "the buffer ends after 1 of the dimension's 2 chunk sections", "{e}"),
     }
+}
+
+@test
+fn single_blocks_of_a_chunk_can_be_read() ! Error {
+    var w = Writer.new()
+    // All of one state, with biomes of two kinds.
+    w.i16(4096)
+    w.u8(0)
+    w.varint(77)
+    w.varint(0)
+    w.u8(1)
+    for n in [2, 0, 300, 1] { w.varint(n) }
+    w.i64(5)
+    // Two states at 5 bits, 12 to a long: the 13th block is the second one's. A single biome.
+    w.i16(1)
+    w.u8(5)
+    for n in [2, 0, 27000, 342] { w.varint(n) }
+    for l in 0..342 { w.i64(if l == 1 { 1i64 } else { 0i64 }) }
+    w.u8(0)
+    w.varint(0)
+    w.varint(0)
+    // Without a palette, 15 bits and 4 to a long: the sixth.
+    w.i16(1)
+    w.u8(15)
+    w.varint(1024)
+    for l in 0..1024 { w.i64(if l == 1 { 29000i64 << 15i64 } else { 0i64 }) }
+    w.u8(0)
+    w.varint(0)
+    w.varint(0)
+    var r = Reader.new(w.into_bytes())
+    let found = try states_at(mut r, [2 * 4096 + 5, 4096 + 12, 4096 + 11, 9, 3 * 4096, -1])
+    assert(found == [29000, 27000, 0, 77, -1, -1], "{found}")
 }
 
 @test

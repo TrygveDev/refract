@@ -429,6 +429,49 @@ fn a_slot_takes_as_many_as_the_clients_game_says() ! Error {
 }
 
 @test
+fn a_stack_of_what_does_not_stack_there_moves_like_any_other() ! Error {
+    // As 64 of raw iron do that go as a sword with a picture.
+    for client in CLIENTS {
+        var p = try at_chest(client, [(0, (SWORD, 64)), (1, (DIRT, 5))])
+        p.press(0, 0, 0)
+        assert(p.answer((SWORD, 64), [(0, NOTHING)]).is_empty(), "{client}")
+        p.press(5, 0, 0)
+        assert(p.answer(NOTHING, [(5, (SWORD, 64))]).is_empty(), "{client}")
+        // Half of it, for something else, and with shift to a free slot.
+        p.press(5, 1, 0)
+        assert(p.answer((SWORD, 32), [(5, (SWORD, 32))]).is_empty(), "{client}")
+        p.press(1, 0, 0)
+        assert(p.answer((DIRT, 5), [(1, (SWORD, 32))]).is_empty(), "{client}")
+        p.press(6, 0, 0)
+        assert(p.answer(NOTHING, [(6, (DIRT, 5))]).is_empty(), "{client}")
+        p.press(1, 0, 1)
+        assert(p.answer(NOTHING, [(1, NOTHING), (62, (SWORD, 32))]).is_empty(), "{client}")
+        // With the key 3, one thrown away, and one each in two slots.
+        p.press(5, 2, 2)
+        assert(p.answer(NOTHING, [(5, NOTHING), (56, (SWORD, 32))]).is_empty(), "{client}")
+        p.press(56, 0, 4)
+        assert(p.answer(NOTHING, [(56, (SWORD, 31))]).is_empty(), "{client}")
+        p.press(56, 0, 0)
+        assert(p.answer((SWORD, 31), [(56, NOTHING)]).is_empty(), "{client}")
+        p.press(OUTSIDE, 4, 5)
+        p.press(10, 5, 5)
+        p.press(11, 5, 5)
+        p.press(OUTSIDE, 6, 5)
+        for _ in 0..3 { assert(p.fill().is_empty(), "{client}") }
+        assert(p.answer((SWORD, 29), [(10, (SWORD, 1)), (11, (SWORD, 1))]).is_empty(), "{client}")
+        // The game puts no more on what lies there, and the server does.
+        p.press(62, 0, 0)
+        assert(p.answer(NOTHING, [(62, (SWORD, 61))]) == ["window_items", "set_slot", "ask"], "{client}")
+        assert(p.reply().is_empty(), "{client}")
+        p.press(10, 0, 1)
+        assert(p.answer(NOTHING, [(10, NOTHING), (62, (SWORD, 62))]) == ["window_items", "set_slot", "ask"], "{client}")
+        assert(p.reply().is_empty(), "{client}")
+        p.press(62, 0, 0)
+        assert(p.answer((SWORD, 62), [(62, NOTHING)]).is_empty(), "{client}")
+    }
+}
+
+@test
 fn a_drag_goes_only_where_the_stack_can() ! Error {
     for client in CLIENTS {
         var p = try at_chest(client, [(0, (STONE, 9)), (1, (DIRT, 5)), (2, (STONE, 60))])

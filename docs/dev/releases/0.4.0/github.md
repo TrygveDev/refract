@@ -71,6 +71,7 @@ And without it:
 - A click on kelp, seagrass or a sea pickle picks it on 1.9 to 1.12.2, with the pack.
 - A comparator that is on looks like one on 1.12.2 and older, and levers on a floor or a ceiling lie as they were set.
 - Chains are iron bars on 1.9 to 1.15.2, and without the pack dripstone, icicles and sulfur spikes are walls of their color on 1.14 to 1.16.5.
+- Up to 1.19.4 players see what is on the back of a sign and can write there. One flat on a wall still shows its front only.
 - Without the pack, what hurts no longer looks harmless: a cauldron of lava, powder snow, and magma up to 1.9.4. And poplars and cherry trees have their color.
 - With the pack, bushes, saplings and flowers are as light and as fine on 1.9 to 1.12.2 as on 26.4.1. They were darker and fuller.
 - One stands on a sculk sensor on 1.9 to 1.16.5, and no longer sinks into it.
@@ -78,7 +79,7 @@ And without it:
 
 **Mobs**
 - They float and turn their head evenly on 1.9 to 1.21.1.
-- Up to 1.21.8 one sees what a copper golem carries, and on 1.9 to 1.13.2 what a fox has in its mouth.
+- With the pack one sees what a copper golem carries and how it reaches into a chest, on 1.9 to 1.21.8, and on 1.9 to 1.13.2 what a fox has in its mouth.
 - Without the pack, a warden is an enderman up to 1.18.2, a phantom a vex on 1.11 to 1.12.2 and a copper golem a villager's child up to 1.20.4, so an enemy looks like one and a friend too. A fox is a red cat and a wandering trader wears purple up to 1.13.2, and a strider is a red sheep up to 1.15.2.
 - Newer mobs in sight change as soon as the pack comes in the world, for who joined while the server made its packs.
 - A mob that a plugin made small is shown as a young one up to 1.20.4.
@@ -91,6 +92,7 @@ And without it:
 - With the pack, the recipe book shows newer ingredients as themselves on 1.21.2 to 26.2.
 - With the pack, cushions stack to 16 and go down at once on 1.14 to 26.2. The game laid down a carpet first.
 - What a creative player saved in their hotbar with the pack is still the right items in a visit without it, on 1.9 to 26.2.
+- With the pack, a chest stays in order while newer items are sorted fast on a slow line, on 1.9 to 1.13.2. They were back in their old place for up to a second.
 - Menus of plugins are clean up to 1.21.4: no damage of a sword that is a button, no "Gray Stained Glass Pane".
 - A page of a book ends its lines between words on 1.8 to 1.15.2.
 

@@ -38,7 +38,13 @@ const LIMBS = ['head', 'right_arm', 'left_arm', 'right_leg', 'left_leg']
 const PAWS = ['right_hind_leg', 'left_hind_leg', 'right_front_leg', 'left_front_leg']
 const SKELETON = ['monster/skeleton/SkeletonModel', 'HumanoidModel']
 const ZOMBIE = ['monster/zombie/ZombieModel', 'HumanoidModel']
-const GOLEM = { classes: ['animal/golem/CopperGolemModel'], method: 'createBodyLayer', walk: ['CopperGolemAnimation', 'COPPER_GOLEM_WALK'] }
+// At a chest a golem gets something, finds nothing, puts something in or can't, in the order of `CopperGolemState`.
+const GOLEM = {
+  classes: ['animal/golem/CopperGolemModel'],
+  method: 'createBodyLayer',
+  walk: ['CopperGolemAnimation', 'COPPER_GOLEM_WALK'],
+  acts: [...['NOITEM_GET', 'NOITEM_NOGET', 'ITEM_DROP', 'ITEM_NODROP'].map(name => `COPPER_GOLEM_CHEST_INTERACTION_${name}`), 'COPPER_GOLEM_IDLE']
+}
 const ARMADILLO = { classes: ['animal/armadillo/AdultArmadilloModel', 'animal/armadillo/ArmadilloModel'], method: 'createBodyLayer' }
 const BABY_ARMADILLO = { ...ARMADILLO, classes: ['animal/armadillo/BabyArmadilloModel', 'animal/armadillo/ArmadilloModel'] }
 const ALL_BUT_ITS_SHELL = ['body', 'tail', 'head', 'head_cube', 'right_ear', 'right_ear_cube', 'left_ear', 'left_ear_cube', ...PAWS]
@@ -246,7 +252,7 @@ const FROSTBITE = { classes: ['monster/zombie/FrostbiteModel', ...ZOMBIE], metho
 /**
  * Shapes by name: the model class and what it needs besides, the method, what that is given, how large its picture is where the method doesn't
  * say, how much larger the game draws the mob and how much lower, in sixteenths of a block, how much further each box reaches in those (`over`), the parts that move and those whose boxes aren't shown. A part comes after what it hangs on. With `walk`, the class and
- * the field of its own walk, or of how it hovers, and what of that is left out: parts that are none of `bones` and hold still here, or `root` for all of the mob at once. Without, its legs swing as those of most mobs do. With `turned`, parts that its code holds another way than they are made,
+ * the field of its own walk, or of how it hovers, and what of that is left out: parts that are none of `bones` and hold still here, or `root` for all of the mob at once. `acts` are fields of the same class it goes through once in a while. Without, its legs swing as those of most mobs do. With `turned`, parts that its code holds another way than they are made,
  * and with `waves` how that has its bones go to and fro: how long a round is, how strong for its speed (`gain`) and at least (`rest`), how much its way (`legs`) and
  * each tick (`clock`) bring it on, and for each bone around which axis (or along, 3 to 5), how far, how often in a round, from where in it, and what is always there.
  */
@@ -467,10 +473,10 @@ const BIOMES = ['desert', 'jungle', 'plains', 'savanna', 'snow', 'swamp', 'taiga
  * A `piglin`, a `shooter` and an `allay` hold something, a `carrier` has a golem's hands for it, and a `fox` its mouth. A variant is the number of an entry in one of the
  * server's registries, which a data pack can change. `among` names that registry and its entries as `LOOKS` counts them. The first is what a mob is if nothing is said, or
  * if it is one of a data pack. What else its data says can make it another look (`also`): by which key, whether that has a `bit`, `is` a number or is a time `until` which it is
- * so, and how much that adds to the look's number. With `dye`, the key of the color its collar has and the usual one. With `strides`, how far its legs come for a block it goes and in a tick at most, if its class has an `updateWalkAnimation` of its own.
+ * so, and how much that adds to the look's number. With `dye`, the key of the color its collar has and the usual one. With `acts`, the key of what it is at, as a number of the `acts` of its shapes from 1 on. The fifth is what it does by itself while it is at nothing (`RESTING` in engine/likeness.calx). With `strides`, how far its legs come for a block it goes and in a tick at most, if its class has an `updateWalkAnimation` of its own.
  */
 export const TYPES = {
-  copper_golem: { says: 'weather_state', like: 'carrier' },
+  copper_golem: { says: 'weather_state', like: 'carrier', acts: 'copper_golem_state' },
   bogged: { says: 'sheared', like: 'skeleton' },
   parched: { like: 'skeleton' },
   frostbite: { baby: true, like: 'zombie' },
@@ -907,11 +913,11 @@ const times = (a, b) => [16, 8, 0].reduce((all, by) => all * 256 + Math.round((a
  * (from 1.16.2 on, `ArmorStand.getLightProbePosition`), and 16 more for what shines, which lies on something of the same shape.
  */
 export function made (name, picture, part, file, worn = 0) {
-  const { classes, method, given = [], size = [0, 0], scale = 1, lower = 0, over = 0, bones, without = [], turned = {}, walk, waves } = SHAPES[name]
+  const { classes, method, given = [], size = [0, 0], scale = 1, lower = 0, over = 0, bones, without = [], turned = {}, walk, acts = [], waves } = SHAPES[name]
   const files = classes.map(c => `/${MODELS}${c}.class`)
   const how = { method, given, size, scale, lower, over, bones, without, turned, picture }
   if (part !== 'sheet') return mobPart([...files, file], { ...how, ...worn && { worn } }, part)
-  return mobPart(walk ? [...files, `/${WALKS}${walk[0]}.class`] : files, { ...how, walk: walk?.slice(1).join(' ') ?? '', waves }, part)
+  return mobPart(walk ? [...files, `/${WALKS}${walk[0]}.class`] : files, { ...how, walk: walk?.slice(1).join(' ') ?? '', waves, acts: acts.join(' ') }, part)
 }
 
 /** The sheets, in the order the engine has the shapes in. */

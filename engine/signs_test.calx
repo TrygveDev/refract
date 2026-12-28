@@ -1,0 +1,307 @@
+/// Signs with words on the back, as the games up to 1.19.4 get them, whose signs have one side (`steps.s762_763.signs`).
+module signs_test
+
+import gen.packets.{packet_names}
+import gen.versions.{protocols}
+import nbt.tag.{Form, write}
+import pipeline.{Atlas, Mode, Output, Translator}
+import state.{Bound, State}
+import std.bytes.{find}
+import std.nbt.{Tag}
+import steps.all.{step_between}
+import wire.{MAX_STRING, Position, Reader, Writer}
+
+const SERVER: i32 = 779
+/// The last game whose signs have one side.
+const LAST: i32 = 762
+const SECTIONS: i32 = 24
+
+/// 26.4's `oak_sign[rotation=0,waterlogged=false]`, `oak_wall_sign[facing=south,waterlogged=false]` (block report) and the block entity type of both.
+const STANDS: i32 = 6892
+const ON_A_WALL: i32 = 7418
+const SIGN: i32 = 7
+
+const AT: Position = Position { x: 3, y: -60, z: 5 }
+
+/// A packet the client gets, by its name there.
+struct Got {
+    name: str
+    body: List<u8>
+}
+
+impl Got {
+    fn says(self, word: str) -> bool { return find(self.body, word.to_bytes()) != none }
+
+    /// The state in a `block_change`: the last number, behind the eight bytes of the place.
+    fn state(self) -> i32 {
+        var r = Reader.new(self.body[8usize..].copy())
+        return r.varint()!
+    }
+}
+
+fn down(t: mut Translator, client: i32, state: State, name: str, body: own Writer) -> List<Got> {
+    let id = packet_names(SERVER, state, Bound.Clientbound)[..].position(|n| n == name)!
+    var out = Output.new()
+    _ = t.clientbound(i32.wrap(id), body.into_bytes(), mut out)
+    return got(client, name, out)
+}
+
+fn got(client: i32, name: str, out: Output) -> List<Got> {
+    for p in out.problems { panic("{client}, {name}: {p.message}") }
+    return out.to_client.map(|p| Got { name: packet_names(client, State.Play, Bound.Clientbound)[usize.wrap(p.id)], body: out.body(p) })
+}
+
+/// What the client's packet `name` brings the server and the client.
+fn up(t: mut Translator, client: i32, name: str, body: own Writer) -> (List<(str, List<u8>)>, List<Got>) {
+    let id = packet_names(client, State.Play, Bound.Serverbound)[..].position(|n| n == name)!
+    let sent = body.into_bytes()
+    var out = Output.new()
+    _ = t.serverbound(i32.wrap(id), sent, mut out)
+    let there = out.to_server.map(|p| (packet_names(SERVER, State.Play, Bound.Serverbound)[usize.wrap(p.id)], out.body(p)))
+    return (there, got(client, name, out))
+}
+
+/// The player is `z` blocks along z, beside the sign.
+fn walks(t: mut Translator, client: i32, z: f64) -> List<Got> {
+    var w = Writer.new()
+    w.f64(3.5)
+    w.f64(-60.0)
+    w.f64(z)
+    w.u8(1)
+    let (_, back) = up(mut t, client, "position", w)
+    return back
+}
+
+fn joined(atlas: mut Atlas, client: i32) -> Translator {
+    var t = match Translator.new(mut atlas, client, SERVER, Mode.Strict) {
+        ok(made) => made,
+        err(e) => panic(e.message),
+    }
+    t.set_state(State.Configuration)
+    for (node, protocol) in t.chain().enumerate() {
+        if protocol >= 764 { continue }
+        t.set_node_state(node, Bound.Serverbound, State.Play)
+        t.set_node_state(node, Bound.Clientbound, State.Play)
+    }
+    var world = LinkedMap<String, Tag>()
+    for (name, n) in [("min_y", -64), ("height", SECTIONS * 16), ("logical_height", SECTIONS * 16)] { world.insert(String(name), Tag.Int(n)) }
+    var worlds = Writer.new()
+    worlds.string(String("minecraft:dimension_type"), MAX_STRING)
+    worlds.varint(1)
+    worlds.string(String("minecraft:overworld"), MAX_STRING)
+    worlds.bool(true)
+    write(mut worlds, Form.Nameless, some(Tag.Compound(world)))
+    _ = down(mut t, client, State.Configuration, "registry_data", worlds)
+    _ = down(mut t, client, State.Configuration, "finish_configuration", Writer.new())
+    t.set_state(State.Play)
+    var w = Writer.new()
+    w.i32(1)
+    w.bool(false)
+    for _ in 0..4 { w.varint(0) }
+    for _ in 0..3 { w.bool(false) }
+    w.varint(0)
+    w.string(String("minecraft:overworld"), MAX_STRING)
+    for _ in 0..2 { w.varint(0) }
+    for _ in 0..2 { w.bool(false) }
+    w.varint(0)
+    w.varint(63)
+    for _ in 0..2 { w.bool(false) }
+    _ = down(mut t, client, State.Play, "login", w)
+    return t
+}
+
+fn side(first: str) -> Tag {
+    var m = LinkedMap<String, Tag>()
+    var lines = List<Tag>()
+    for line in [first, "", "", ""] { lines.push(Tag.String(String(line))) }
+    m.insert(String("messages"), Tag.List(lines))
+    m.insert(String("color"), Tag.String(String("black")))
+    m.insert(String("has_glowing_text"), Tag.Byte(0i8))
+    return Tag.Compound(m)
+}
+
+/// What a sign says on its front and its back, as the server sends it.
+fn words(w: mut Writer, front: str, back: str) {
+    var m = LinkedMap<String, Tag>()
+    m.insert(String("front_text"), side(front))
+    m.insert(String("back_text"), side(back))
+    m.insert(String("is_waxed"), Tag.Byte(0i8))
+    write(mut w, Form.Nameless, some(Tag.Compound(m)))
+}
+
+/// The chunk at 0, 0 with nothing but the sign `state` at `AT`.
+fn chunk(state: i32, front: str, back: str) -> Writer {
+    var data = Writer.new()
+    for s in 0..SECTIONS {
+        data.i16(if s == 0 { 1i16 } else { 0i16 })
+        data.i16(0)
+        if s == 0 {
+            // Two kinds of blocks, 4 bits each, 16 to a long.
+            data.u8(4)
+            data.varint(2)
+            data.varint(0)
+            data.varint(state)
+            let at = ((AT.y & 15) * 16 + AT.z) * 16 + AT.x
+            for l in 0..256 { data.i64(if l == at / 16 { 1i64 << i64(at % 16 * 4) } else { 0i64 }) }
+        } else {
+            data.u8(0)
+            data.varint(0)
+        }
+        data.u8(0)
+        data.varint(0)
+    }
+    var w = Writer.new()
+    w.i32(0)
+    w.i32(0)
+    w.varint(0)
+    let bytes = data.into_bytes()
+    w.varint(i32.wrap(bytes.len()))
+    w.raw(bytes)
+    w.varint(1)
+    w.u8(u8.wrap(AT.x * 16 + AT.z))
+    w.i16(i16.wrap(AT.y))
+    w.varint(SIGN)
+    words(mut w, front, back)
+    for _ in 0..6 { w.varint(0) }
+    return w
+}
+
+fn placed(state: i32) -> Writer {
+    var w = Writer.new()
+    w.i64(AT.pack_xzy())
+    w.varint(state)
+    return w
+}
+
+fn told(front: str, back: str) -> Writer {
+    var w = Writer.new()
+    w.i64(AT.pack_xzy())
+    w.varint(SIGN)
+    words(mut w, front, back)
+    return w
+}
+
+fn opened(back: bool) -> Writer {
+    var w = Writer.new()
+    w.i64(AT.pack_xzy())
+    w.varint(if back { 0 } else { 1 })
+    return w
+}
+
+/// What a client gets for a sign that is turned: the block first, and then its words, which up to 1.9.2 have a packet of their own.
+fn is_turned(client: i32, all: List<Got>, word: str) -> bool {
+    return all.len() == 2usize and all[0].name == "block_change" and all[1].name == (if client < 110 { "update_sign" } else { "tile_entity_data" }) and all[1].says(word)
+}
+
+@test
+fn a_sign_shows_the_side_the_player_is_at() {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    for client in protocols() {
+        if client > LAST { continue }
+        var t = joined(mut atlas, client)
+        _ = down(mut t, client, State.Play, "map_chunk", chunk(STANDS, "Baker", "Closed"))
+        assert(walks(mut t, client, 8.0).is_empty(), "{client}: in front of it")
+        let behind = walks(mut t, client, 3.0)
+        assert(is_turned(client, behind, "Closed"), "{client}: {behind.map(|p| p.name)}")
+        assert(walks(mut t, client, 2.0).is_empty(), "{client}: still behind it")
+        let before = walks(mut t, client, 8.0)
+        assert(is_turned(client, before, "Baker") and before[0].state() != behind[0].state(), "{client}: {before.map(|p| p.name)}")
+        // Another side is written on while the player is behind, and the block is sent once more, as when a player clicks it.
+        _ = walks(mut t, client, 3.0)
+        let written = down(mut t, client, State.Play, "tile_entity_data", told("Baker", "Open"))
+        assert(written.len() == 1usize and written[0].says("Open"), "{client}")
+        let same = down(mut t, client, State.Play, "block_change", placed(STANDS))
+        assert(same.len() == 1usize and same[0].state() == behind[0].state(), "{client}")
+        // A back without words needs no turning.
+        let bare = down(mut t, client, State.Play, "tile_entity_data", told("Baker", ""))
+        assert(bare.len() == 2usize and bare[0].says("Baker") and bare[1].state() == before[0].state(), "{client}: {bare.map(|p| p.name)}")
+        assert(walks(mut t, client, 2.0).is_empty(), "{client}: nothing behind")
+        // What is gone isn't turned.
+        _ = down(mut t, client, State.Play, "tile_entity_data", told("Baker", "Open"))
+        _ = walks(mut t, client, 8.0)
+        _ = down(mut t, client, State.Play, "block_change", placed(0))
+        assert(walks(mut t, client, 3.0).is_empty(), "{client}: no sign any more")
+        // A chunk that waits for its turn goes through the steps one by one, as it does while they are looked at.
+        t.diagnose()
+        _ = down(mut t, client, State.Play, "map_chunk", chunk(STANDS, "Baker", "Closed"))
+        assert(is_turned(client, walks(mut t, client, 3.0), "Closed"), "{client}: it came step by step")
+    }
+}
+
+@test
+fn many_blocks_at_once_can_bring_a_sign_and_take_it() {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    for client in protocols() {
+        if client > LAST { continue }
+        var t = joined(mut atlas, client)
+        _ = down(mut t, client, State.Play, "map_chunk", chunk(0, "", ""))
+        let changes = |state: i32| {
+            var w = Writer.new()
+            w.i64(i64(AT.y >> 4) & 0xFFFFFi64)
+            w.varint(2)
+            w.varlong((1i64 << 12) | 1i64)
+            w.varlong((i64(state) << 12) | i64((AT.x << 8) | (AT.z << 4) | (AT.y & 15)))
+            w
+        }
+        _ = walks(mut t, client, 3.0)
+        _ = down(mut t, client, State.Play, "multi_block_change", changes(STANDS))
+        let come = down(mut t, client, State.Play, "tile_entity_data", told("Baker", "Closed"))
+        assert(come.len() == 2usize and come[0].says("Closed") and come[1].name == "block_change", "{client}: {come.map(|p| p.name)}")
+        // The client has it as it is now, so it is turned once more.
+        _ = down(mut t, client, State.Play, "multi_block_change", changes(STANDS))
+        assert(is_turned(client, walks(mut t, client, 3.0), "Closed"), "{client}")
+        _ = down(mut t, client, State.Play, "multi_block_change", changes(1))
+        assert(walks(mut t, client, 8.0).is_empty(), "{client}")
+    }
+}
+
+@test
+fn the_back_of_a_sign_can_be_written_on() {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    for client in protocols() {
+        if client > LAST { continue }
+        var t = joined(mut atlas, client)
+        _ = down(mut t, client, State.Play, "map_chunk", chunk(STANDS, "Baker", ""))
+        _ = walks(mut t, client, 3.0)
+        let editor = down(mut t, client, State.Play, "open_sign_entity", opened(true))
+        assert(editor.len() == 3usize and not editor[1].says("Baker") and editor[2].name == "open_sign_entity", "{client}: {editor.map(|p| p.name)}")
+        // Without its four lines up to 1.12.2 a sign can't be written on, the game stops.
+        for line in ["Text1", "Text2", "Text3", "Text4"] { assert(client < 110 or editor[1].says(line), "{client}: no {line}") }
+        assert(writes(mut t, client) == 0, "{client}")
+        // It stays as it is until the server says what is on it now.
+        assert(walks(mut t, client, 3.0).is_empty(), "{client}: it is turned back before the answer")
+        let answer = down(mut t, client, State.Play, "tile_entity_data", told("Baker", "Closed"))
+        assert(answer.len() == 1usize and answer[0].says("Closed"), "{client}: {answer.map(|p| p.name)}")
+        // The front, from there too.
+        let front = down(mut t, client, State.Play, "open_sign_entity", opened(false))
+        assert(front.len() == 3usize and front[1].says("Baker"), "{client}: {front.map(|p| p.name)}")
+        assert(writes(mut t, client) == 1, "{client}")
+        // Without an answer it is as the player sees it again after a while.
+        var turned = false
+        for _ in 0..60 { turned = turned or is_turned(client, walks(mut t, client, 3.0), "Closed") }
+        assert(turned, "{client}: it stays turned")
+    }
+}
+
+/// The player is done writing. Gives which side the server is told of.
+fn writes(t: mut Translator, client: i32) -> i32 {
+    var w = Writer.new()
+    w.position(Position { x: AT.x, y: if client < 755 { AT.y + 64 } else { AT.y }, z: AT.z }, client)
+    for line in ["Closed", "", "", ""] { w.string(if client < 107 { "\"{line}\"" } else { String(line) }, MAX_STRING) }
+    let (there, _) = up(mut t, client, "update_sign", w)
+    assert(there.len() == 1usize and there[0].0 == "update_sign", "{client}")
+    return i32(there[0].1[there[0].1.len() - 1usize])
+}
+
+@test
+fn a_sign_on_a_wall_stays_as_it_is() {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    for client in protocols() {
+        if client > LAST { continue }
+        var t = joined(mut atlas, client)
+        _ = down(mut t, client, State.Play, "map_chunk", chunk(ON_A_WALL, "Baker", "Closed"))
+        assert(walks(mut t, client, 3.0).is_empty() and down(mut t, client, State.Play, "open_sign_entity", opened(true)).is_empty(), "{client}")
+        let front = down(mut t, client, State.Play, "open_sign_entity", opened(false))
+        assert(front.len() == 1usize and front[0].name == "open_sign_entity", "{client}")
+    }
+}
