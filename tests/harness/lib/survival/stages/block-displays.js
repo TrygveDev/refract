@@ -3,6 +3,7 @@
 import { COAT_NUMBERS as FIRST, DISPLAYS, feet } from '../../../../../tools/textures/coats.js'
 import { MOST_USES, shownOn, stateText } from '../../../../../tools/textures/shown.js'
 import { below } from '../../../../../tools/textures/mappings.js'
+import { shapesOf } from '../../../../../tools/blocks/shapes.mjs'
 import { off } from '../../real-client/clicks.js'
 import { at, spot } from '../context.js'
 import { listen } from '../entities.js'
@@ -27,6 +28,14 @@ const AWAY = 160
 /** How many blocks stand beside each other, one apart, so that none is too far to have displays. The rest stand above them. */
 const WIDE = 13
 const name = id => stateText(id).replace(/\[.*$/, '')
+
+/** How far the game may put a state of 26.4 off the middle of its place, and its displays with it. The table has the box of such a one as far to the north and west as it can be. */
+function leaning (id) {
+  const { aim } = shapesOf(779)[id]
+  if (!aim.length) return 0
+  const [x, z] = [0, 2].map(i => 0.5 - (aim[0][i] + aim[0][i + 3]) / 32)
+  return aim.length === 1 && x === z && x > 0 ? x : 0
+}
 
 const PACKETS = /^(spawn_entity(_living)?|entity_destroy|entity_metadata|entity_equipment|rel_entity_move)$/
 /** The number of the model a stack shows over a block, NaN for any other stack. */
@@ -88,13 +97,13 @@ export default {
     const now = () => shown(heard.since(start, PACKETS), protocol, sides, lift, goesAs)
     // One of each kind, in the state with the most models: all stairs of a kind have the same.
     const kinds = [...Map.groupBy(coats, c => c.pattern).values()].map(([one]) => {
-      const dry = one.states.map((models, i) => ({ id: one.first + i, models, lies: one.under[i], small: one.near[i], leans: one.leans[i] / 8 })).filter(s => !/waterlogged=true/.test(stateText(s.id)))
+      const dry = one.states.map((models, i) => ({ id: one.first + i, models, lies: one.under[i], small: one.near[i], leans: protocol < DISPLAYS ? 0 : leaning(one.first + i) })).filter(s => !/waterlogged=true/.test(stateText(s.id)))
       return dry.reduce((a, b) => b.models.length > a.models.length ? b : a)
     }).sort((a, b) => b.small - a.small)
     const rows = Math.ceil(kinds.length / WIDE)
     const placed = kinds.map((kind, i) => {
       const pos = at(2 * (i % WIDE) - Math.min(WIDE, kinds.length) + 1, 1 + 2 * Math.floor(i / WIDE), 5)
-      // What the game puts off the middle of its place has its displays there too.
+      // What the game puts off the middle of its place has its displays there too. Stands are in the middle.
       const [dx, dz] = off(pos.x, pos.z).map(n => Math.max(-kind.leans, Math.min(kind.leans, n)))
       return { ...kind, pos, middle: [pos.x + 0.5 + dx, pos.y + 0.5, pos.z + 0.5 + dz] }
     })

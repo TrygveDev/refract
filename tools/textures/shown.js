@@ -19,7 +19,7 @@ export const named = id => (names ??= new Map([...newest].map(([name, i]) => [i.
  * names of the items that go as another one because of the pack, name => name. `coats` are the newer blocks that stay their stand-in and
  * have displays over it (coats.js): for each block which models each of its states has, { first, model, states: [[model * 8 + side]], pattern }, where blocks
  * with the same `pattern` have the same. `under` has for each state the one the client gets in place of its stand-in while the displays are there, as a state of 26.4, or 0, and `near` whether
- * they are only shown to who is near (under.js). `leans` says how far the game may put them off the middle of their place, in eighths of a block, as it does with a flower. From 1.9 to 1.13.2 a model is an item and how worn it is. There `wears` are those items, by 26.4's IDs, and the
+ * they are only shown to who is near (under.js). From 1.9 to 1.13.2 a model is an item and how worn it is. There `wears` are those items, by 26.4's IDs, and the
  * `model` of a block is `MOST_USES` times the place of its item among them, plus the wear less 1. On 1.8 a model is a picture that an item carries, times 4, plus how
  * far it is turned (plates.js). There `carriers` are those items, and behind them, as many again, what is worn on a head in place of each.
  */
@@ -70,8 +70,7 @@ export function shownOn (protocol, table = fs.readFileSync(TABLE)) {
       const states = patterns[pattern]
       return {
         first: block, pattern, model: worn ? item * MOST_USES + model : model, states: states.map(s => s.models),
-        under: states.map(({ code }) => unders[(code >> 4) - 1] ?? 0), near: states.map(({ code }) => (code & 1) === 1),
-        leans: states.map(({ code }) => (code >> 2) & 3)
+        under: states.map(({ code }) => unders[(code >> 4) - 1] ?? 0), near: states.map(({ code }) => (code & 1) === 1)
       }
     })
     const under = coats.flatMap(c => c.under.map((as, i) => [c.first + i, as])).filter(p => p[1])
