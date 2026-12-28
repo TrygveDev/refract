@@ -83,6 +83,9 @@ pub struct Patch {
     pub rules: List<(i32, List<i32>)> = []
     /// The `potion_contents` as the server sent it, if the client's game may lack something of it. The codec sets it.
     pub potion: List<u8>? = none
+    /// The stack lies in a closed box. A game lists what is in there by its name in one color, however rare it is
+    /// (`ItemContainerContents.addToTooltip`, 26.1.2 to 26.4.1 jars, and before it `ShulkerBoxBlock`). The codec sets it.
+    pub in_box: bool = false
     // The stack has a name of its own, or takes the item's away.
     has_name: bool
 }
@@ -244,7 +247,7 @@ impl Patch {
         self.cut_data()
         self.add_nbt(CUSTOM_DATA, kinds.0, Tag.Compound(fields))
         if naming {
-            let tint = if self.own_rarity { "" } else { rarity_color(rarity, self.enchanted).0 }
+            let tint = if self.own_rarity or self.in_box { "" } else { rarity_color(rarity, self.enchanted).0 }
             self.add_nbt(ITEM_NAME, kinds.1, name_for(name, ids.client, tint))
         }
         // `max_stack_size` has the same number in every version from 1.20.5 on.

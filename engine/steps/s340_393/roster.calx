@@ -1,0 +1,71 @@
+/// The list of players on 1.12.2 and older, for a team whose prefix or suffix is too long for them.
+///
+/// These games put the strings of its team around a name in the list, 16 characters each. But a player in it can also have a name of its own there, a
+/// component of any length, which they show in place of all that (`GuiPlayerTabOverlay.getPlayerName`, 1.12.2 jar). So who is in a team that
+/// had to be cut gets one with all of its text, unless the server gives one itself. Above the head it stays cut.
+module steps.s340_393.roster
+
+import steps.s340_393.legacy.{TEXT, prefix, suffix, team_look}
+import steps.s340_393.sidebar.{Team}
+import wire.{Uuid}
+
+/// More than fits beside a name in the list.
+const LONG: usize = 256
+
+/// A player in the list.
+pub struct Listed {
+    pub id: Uuid
+    /// Whether the server gives it a name of its own there.
+    pub named: bool
+    /// What it is called there because of its team, or nothing.
+    pub called: String = ""
+}
+
+pub struct Roster {
+    /// By the name of the account: two can have the same.
+    pub all: Map<String, List<Listed>>
+    names: Map<(i64, i64), String>
+}
+
+impl Roster {
+    pub fn new() -> Roster { return Roster { all: Map<String, List<Listed>>(), names: Map<(i64, i64), String>() } }
+
+    /// Another player in the list, for whom the server may have a name there.
+    pub fn add(mut self, id: Uuid, name: own String, named: bool) {
+        self.remove(id)
+        self.names.insert((id.most, id.least), name.copy())
+        var its = self.all.remove(name) ?? List<Listed>()
+        its.push(Listed { id: id, named: named })
+        self.all.insert(name, its)
+    }
+
+    pub fn remove(mut self, id: Uuid) {
+        let name = self.names.remove((id.most, id.least)) else return
+        var its = self.all.remove(name) else return
+        its.retain(|one| one.id != id)
+        if not its.is_empty() { self.all.insert(name, its) }
+    }
+
+    /// The server gives it a name in the list, or takes it away, and then it has none.
+    pub fn name(mut self, id: Uuid, named: bool) -> String? {
+        var of = String()
+        if let its = self.names.find((id.most, id.least)) { of = its.copy() }
+        var its = self.all.remove(of) else return none
+        for one in mut its {
+            if one.id == id {
+                one.named = named
+                one.called = String()
+            }
+        }
+        self.all.insert(of.copy(), its)
+        return some(of)
+    }
+}
+
+/// The text a team has around a name, if it is longer than the client has room for.
+pub fn around(it: Team) -> (String, String)? {
+    let look = team_look(it.colour)
+    let (before, behind) = (prefix(it.prefix, look, LONG), suffix(it.suffix, look, LONG))
+    if before.utf16_len() <= TEXT and behind.utf16_len() <= TEXT { return none }
+    return some((before, behind))
+}
