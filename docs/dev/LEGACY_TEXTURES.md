@@ -833,7 +833,7 @@ again after 1, 2, 4 and 8 seconds first.
 can happen on a busy machine, however little the call does. Nothing the call did has happened then: not what it asked for, and not what it remembered
 (`remember` in the plugin kit). So what is remembered always fits what is on the disk, and has the number of the answer that comes next. A task looks in every second. If nothing has moved
 for 3 looks, 5 while the packs are served or 10 while something is fetched, it asks for that answer again, and the same step is taken again with a quarter of the work, and so are those after it. Everything
-made before stays. When none has been lost for 10 looks the steps grow again, and after 20, 40, 80 and 160 when it was the second, third, fourth or a later one. With some 500 steps one is easily lost by chance, and that
+made before stays. When none has been lost for 10 looks the steps grow again, and after 20, 40, 80 and 160 when it was the second, third, fourth or a later one. From the second on they only grow back to half, because where a whole step takes a little too long one would be lost each time. With some 500 steps one is easily lost by chance, and that
 made all the others small for good. Where steps are lost again and again they stay at a quarter for long. A step that is lost while they are small makes them smaller still, down to a 64th, or further if the same one is lost again, but only for 10 looks at a time: such a
 step is little more than the call itself, so it isn't its size that loses it, and the more of them there are, the more are lost. Before that a server ten times as slow that lost ten steps wasn't done after nine minutes (run 52267551421). An answer that comes twice is used once, because its number is no longer the one that is waited for.
 

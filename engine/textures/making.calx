@@ -148,6 +148,8 @@ const TRIES: u64 = 6
 /// there are some 500 of them, so one lost says little. Where they are lost again and again they stay at a quarter for long. Smaller than that they only stay for 10 looks: such a step is little more than the call itself,
 /// so it isn't its size that loses it, and the more of them there are, the more are lost.
 const GROWS: u64 = 5
+/// So many steps lost, and the others never grow to more than half again. A server where a whole one takes a little too long would lose one each time they have grown back.
+const FULL: u64 = 2
 /// How many times over a step is asked to do a quarter of the work at most, unless the same one is lost again: then it may well be too large still.
 const SMALLEST: u64 = 3
 /// How often a fetch is tried again that failed, after 1, 2, 4 and 8 looks.
@@ -231,7 +233,8 @@ impl Now {
 
     // What a step has room for that would have `most` if none was lost.
     fn room(self, most: usize = ROOM) -> usize {
-        return (most >> u32.wrap((self.lost * 2).min(16))).max(1)
+        let halves = (self.lost * 2).max(if self.losses < FULL { 0 } else { 1 })
+        return (most >> u32.wrap(halves.min(16))).max(1)
     }
 }
 
@@ -1145,7 +1148,7 @@ fn a_server_that_writes_slowly_gets_there_a_few_files_at_a_time() {
 
 @test
 fn steps_grow_again_after_a_loss() {
-    // Lost so far, how small that has made them, and after how many looks without another they are as large as ever.
+    // Lost so far, how small that has made them, and after how many looks without another they are as large as they get again.
     for (losses, times, looks) in [(1u64, 1u64, 10u64), (2, 1, 20), (3, 3, 60), (9, 1, 160), (9, 2, 170)] {
         var h = pretend(1)
         h.starts()
@@ -1154,14 +1157,15 @@ fn steps_grow_again_after_a_loss() {
         now.losses = losses
         now.since = now.looks
         let from = now.looks
-        while now.room() < ROOM and now.looks < 1000 {
+        let most = if losses < FULL { ROOM } else { ROOM / 2 }
+        while now.room() < most and now.looks < 1000 {
             // An answer has come since.
             now.beat += 1
             keep(mut h, now)
             look(mut h)
             now = read(h)
         }
-        assert(now.looks - from == looks, "{losses} lost: {now.looks - from}")
+        assert(now.looks - from == looks and now.room() == most, "{losses} lost: {now.looks - from}")
     }
 }
 
