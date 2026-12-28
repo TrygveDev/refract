@@ -88,6 +88,20 @@ test('a bot digs a double slab, a gate and a mushroom before 1.13 as long as the
   assert.deepEqual([43, 183, 99, 111, 1].map(id => hardness('1.8.9', 47, id)), [2, 2, 0.2, 0, 1.5])
 })
 
+test('a bot with an axe takes as long for leaves and a chorus flower as the game does up to 1.16.5', () => {
+  const ms = (version, protocol, name, tool) => {
+    const registry = registryFor(version)
+    prepareRegistry(registry, protocol)
+    const { id, minStateId } = registry.blocksByName[name]
+    return blockFor(registry).fromStateId(protocol < 393 ? id * 16 : minStateId, 0).digTime(tool && registry.itemsByName[tool].id, false, false, false, [], {})
+  }
+  for (const [version, protocol] of [['1.8.9', 47], ['1.9.4', 110], ['1.11.2', 316], ['1.12.2', 340], ['1.13.1', 401], ['1.13.2', 404], ['1.16.5', 754]]) {
+    const leaves = protocol < 393 ? 'leaves' : 'oak_leaves'
+    assert.deepEqual([null, 'iron_axe', 'shears'].map(t => ms(version, protocol, leaves, t)), [300, 300, 0], version)
+    if (protocol > 47) assert.deepEqual([null, 'iron_axe'].map(t => ms(version, protocol, 'chorus_flower', t)), [600, 100], version)
+  }
+})
+
 test('legacy sign and entity names match the client registry', () => {
   for (const protocol of [47, 107, 108, 109, 110, 210, 315, 316, 335, 338, 340, 393, 401, 404, 477, 485]) {
     const data = minecraftData(clientLibrary(protocol).version)
