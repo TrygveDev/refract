@@ -6,7 +6,7 @@
 /// it for ten minutes, also that there is no such player, and no more than 256 of them (`ProfileResolver.Cached`, 26.4.1 jar). A server runs longer than a game, so
 /// after an hour it asks again. If Mojang couldn't be asked at all, it does so after ten minutes.
 ///
-/// Nothing waits for an answer. Until it comes, the mannequin is Alex.
+/// Nothing waits for an answer. Until it comes, the mannequin is Alex. If there is none, it has the skin the newest game gives who isn't found.
 module lookups
 
 import skins.{is_somebody, message}
@@ -211,7 +211,8 @@ fn ask<H: Host>(h: mut H, now: mut Now, time: i64) {
         now.since = time
         now.waits = true
     } else {
-        // It isn't granted, or too much is under way. Those who wait keep Alex.
+        // It isn't granted, or too much is under way. To those who wait it is as if Mojang couldn't be reached.
+        for one in now.asked { for c in one.waiting { h.tell(c, message(one.whose, [])) } }
         now.asked.clear()
         now.id = String()
         now.tries = 0

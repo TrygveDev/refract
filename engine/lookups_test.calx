@@ -149,7 +149,9 @@ fn a_lost_answer_is_asked_for_again() {
 fn what_a_host_or_mojang_cannot_do_costs_nothing_else() {
     var h = Made { refuses: true }
     wanted(mut h, String("bo"), 1, 0)
-    assert(h.told.is_empty() and not h.watched)
+    // Who waits hears that there is none, as in a game that can't reach Mojang.
+    assert(h.told.len() == 1usize and h.told[0].1 == message(String("bo"), []) and not h.watched)
+    h.told.clear()
     h.refuses = false
     for (says, i) in [("", 0), ("no json", 1), (#"{"id": 5}"#, 2), (#"{"id": "../../else"}"#, 3)] {
         wanted(mut h, "bo{i}", 1, 0)

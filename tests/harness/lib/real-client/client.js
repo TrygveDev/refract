@@ -63,7 +63,7 @@ export function serverList (name, address) {
  * Returns a handle with its log lines and the player's hands. With `sounds` its log says what it plays (heard.js).
  * With `byMenu` it isn't told of the server, and joins once it has loaded and `joinByMenu` is called.
  */
-export function startClient (installed, { display, dir, logFile, name, server, account, options = {}, memory = '2G', sounds = false, byMenu = false }) {
+export function startClient (installed, { display, dir, logFile, name, server, account, keys, options = {}, memory = '2G', sounds = false, byMenu = false }) {
   // 1.17, told to join at start, draws the connect screen before it has the shaders for it and
   // crashes, on Mojang's server too. It joins through its menu, as a player does.
   byMenu ||= installed.values.version_name === '1.17'
@@ -73,13 +73,14 @@ export function startClient (installed, { display, dir, logFile, name, server, a
   fs.writeFileSync(path.join(game, 'options.txt'), Object.entries(settings).map(([k, v]) => `${k}:${v}\n`).join(''))
   // The player is made up and the server is in offline mode, so there is nothing to ask Mojang's
   // account services. With all of these set the client asks this address instead, where nobody
-  // answers, and it carries on as it does offline. With an `account` a service of ours answers (account.js).
+  // answers, and it carries on as it does offline. With an `account` a service of ours answers, and with `keys` one that has Mojang's public keys (account.js).
   const nobody = 'http://127.0.0.1:9'
+  const at = { session: account?.origin, services: account?.origin ?? keys }
   const jvm = [
     `-Xmx${memory}`,
     // Java's second compiler makes better code, but takes the processors that also draw for it. The game starts sooner without.
     '-XX:TieredStopAtLevel=1',
-    ...['auth', 'account', 'session', 'services', 'profiles'].map(s => `-Dminecraft.api.${s}.host=${account && ['session', 'services'].includes(s) ? account.origin : nobody}`),
+    ...['auth', 'account', 'session', 'services', 'profiles'].map(s => `-Dminecraft.api.${s}.host=${at[s] ?? nobody}`),
     '-Dminecraft.api.env=custom',
     ...(sounds ? [logSounds(dir)] : [])
   ]

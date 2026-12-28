@@ -557,8 +557,13 @@ fn skin_of(profile: own List<u8>) -> Skin ! Error {
         uuid = some(try r.uuid())
         _ = try r.string(MAX_STRING)
     } else {
-        if try r.present() { _ = try r.string(MAX_STRING) }
-        if try r.present() { uuid = some(try r.uuid()) }
+        // One with a UUID alone is still looked for (`skins`).
+        let named = try r.present()
+        if named { _ = try r.string(MAX_STRING) }
+        if try r.present() {
+            let its = try r.uuid()
+            if named { uuid = some(its) }
+        }
     }
     var w = Writer.new()
     let n = try r.count(MAX_LIST)

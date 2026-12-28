@@ -4,6 +4,8 @@
 /// shows Alex until it has it (`ResolvableProfile.Dynamic` and `ClientMannequin`, 26.4.1 jar). It also changes the skin as soon as the server names another.
 /// An older game does neither with a player: it takes the skin from the player's entry in its list of players when it first draws them, and keeps it.
 ///
+/// Of somebody Mojang doesn't know it goes by the UUID, and shows one of its own skins.
+///
 /// So the host is asked for such a skin (`Output.skins`, and `lookups` for how it finds out). When it has answered, or when the server names another skin, the
 /// mannequin goes and comes again in one go, with all that the server has said of it. That is kept here, in the server's format and before the first step.
 module skins
@@ -15,6 +17,7 @@ import steps.s777_778.items.{Items}
 import steps.s777_778.maps.{Maps}
 import steps.s777_778.values.{END, next, value}
 import types.lpvec
+import types.modifier.{name_uuid}
 import whereabouts.{Followed, Moves, moves, place}
 import wire.{MAX_STRING, Reader, Writer, to_hex}
 
@@ -388,31 +391,43 @@ fn put_profile(w: mut Writer, profile: List<u8>) {
     w.raw(profile)
 }
 
-/// What a profile without a skin leaves open: whose it is, if the newest game would look that up, and where in it stand the textures that take the place of its own.
+/// What a profile says of whose it is, and where in it stand the textures that take the place of its own.
 struct Open {
-    whose: String?
-    patches: usize
+    name: String? = none
+    id: List<u8>? = none
+    patches: usize = 0
 }
 
-// `said` is a `ResolvableProfile`: a whole profile or a part of one, and behind it four things that may be there. The game looks up one of which it knows the name
-// or the UUID and nothing else (`ResolvableProfile.create`, 26.4.1 jar).
-fn open(said: List<u8>) -> Open ! Error {
+impl Open {
+    // Whose skin the host can be asked for.
+    fn whose(self) -> String? {
+        // Mojang finds a name in any case.
+        let whose = if let called = self.name { called.to_lower_root() } else if let id = self.id { to_hex(id) } else { String() }
+        return if is_somebody(whose) { some(whose) } else { none }
+    }
+}
+
+// `said` is a `ResolvableProfile`: a whole profile or a part of one, and behind it four things that may be there. None if the game takes it as it is, and doesn't look
+// it up: it does so with one of which it knows the name or the UUID and nothing else (`ResolvableProfile.create`, 26.4.1 jar).
+fn open(said: List<u8>) -> Open? ! Error {
     var r = Reader.new(said.copy())
-    if try r.present() { return Open { whose: none, patches: said.len() } }
-    var name: String? = none
-    var id: String? = none
-    if try r.present() { name = some(try r.string(MAX_STRING)) }
-    if try r.present() { id = some(to_hex(try r.bytes(16usize))) }
-    if try r.count(MAX_LIST) != 0usize or (name != none) == (id != none) { return Open { whose: none, patches: said.len() } }
-    // Mojang finds a name in any case.
-    let whose = if let called = name { called.to_lower_root() } else { id ?? String() }
-    return Open { whose: if is_somebody(whose) { some(whose) } else { none }, patches: r.mark() }
+    if said.is_empty() or try r.present() { return none }
+    var found = Open {}
+    if try r.present() { found.name = some(try r.string(MAX_STRING)) }
+    if try r.present() { found.id = some(try r.bytes(16usize)) }
+    if try r.count(MAX_LIST) != 0usize or (found.name != none) == (found.id != none) { return none }
+    found.patches = r.mark()
+    return some(found)
+}
+
+fn opened(said: List<u8>) -> Open? {
+    let ok(found) = open(said) else return none
+    return found
 }
 
 fn whose_of(said: List<u8>) -> String? {
-    if said.is_empty() { return none }
-    let ok(found) = open(said) else return none
-    return found.whose
+    let found = opened(said) else return none
+    return found.whose()
 }
 
 fn answer_of(d: Mannequins, who: String) -> List<u8>? {
@@ -420,17 +435,25 @@ fn answer_of(d: Mannequins, who: String) -> List<u8>? {
     return some(d.answers[at].1.copy())
 }
 
-// The profile as the client gets it: with the skin the host found, if it has.
+// The profile as the client gets it: with the skin the host found, if it has. Of somebody who can't be found the game has the UUID, and of a name alone that of a player
+// offline (`ResolvableProfile.createPartialProfile`, 26.4.1 jar). It is by both here, which says that nobody looks for them any more.
 fn profile_for(d: Mannequins, said: List<u8>) -> List<u8> {
-    if said.is_empty() { return [] }
-    let ok(found) = open(said) else return said.copy()
-    let who = found.whose else return said.copy()
-    let answer = answer_of(d, who) else return said.copy()
-    // Nobody has that name.
-    if answer.is_empty() { return said.copy() }
+    let found = opened(said) else return said.copy()
     var w = Writer.new()
-    w.present(true)
-    w.raw(answer)
+    let answer: List<u8>? = if let who = found.whose() { answer_of(d, who) } else { some([]) }
+    let known = answer else return said.copy()
+    if known.is_empty() {
+        let name = found.name ?? String()
+        w.present(false)
+        w.present(true)
+        w.string(name, MAX_STRING)
+        w.present(true)
+        w.raw(found.id ?? name_uuid("OfflinePlayer:{name}"))
+        w.varint(0)
+    } else {
+        w.present(true)
+        w.raw(known)
+    }
     w.raw(said[found.patches..].copy())
     return w.into_bytes()
 }

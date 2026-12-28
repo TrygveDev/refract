@@ -7,7 +7,8 @@ import pipeline.{Mode, Output, Translator}
 import refract.{atlas}
 import skins.{message}
 import state.{Bound, State}
-import wire.{Writer, from_hex, to_hex}
+import types.modifier.{name_uuid}
+import wire.{Reader, Writer, from_hex, to_hex}
 
 const SERVER: i32 = 779
 const MANNEQUIN: i32 = 5
@@ -132,18 +133,58 @@ fn a_skin_known_by_its_owner_is_asked_for_and_shown() {
     }
 }
 
+// The UUID a mannequin has in the client's list of players. An old list says it once more to take the one before away.
+fn listed(all: List<(str, String)>) -> List<u8> {
+    let entries = all.filter(|p| p.0 == "player_info")
+    let entry = entries[entries.len() - 1].1.copy()
+    // It keeps the first 24 digits of its own.
+    let at = entry.find("07".repeat(12))!
+    return from_hex(entry[at..at + DIGITS])
+}
+
+const DIGITS: usize = 32
+
+// Which skin a client picks by a UUID, of eighteen, or of two before 1.19.3.
+fn skin_by(protocol: i32, id: List<u8>) -> i32 {
+    var r = Reader.new(id.copy())
+    var hash = 0
+    for _ in 0..4 { hash = hash ^ r.i32()! }
+    return if protocol < 761 { hash & 1 } else { hash.floor_mod(18) }
+}
+
 @test
-fn nobody_by_that_name_changes_nothing() {
-    for protocol in VERSIONS {
-        var c = joined(protocol)
-        _ = c.spawns(MANNEQUIN, "mannequin")
-        _ = c.learns(BY_NAME)
-        assert(c.answers("bo", String()).is_empty(), "{protocol}")
-        assert(c.answers("somebody", answer()).is_empty(), "{protocol}")
-        _ = c.learns(BY_NAME)
-        assert(c.asked.is_empty(), "{protocol}")
+fn who_is_not_found_has_a_skin_of_the_games_own() {
+    // The UUID of an offline player called Bo, and OWNER.
+    for (profile, whose, instead) in [(BY_NAME, "bo", offline("Bo")), (BY_ID, OWNER, from_hex(OWNER))] {
+        for protocol in VERSIONS {
+            var c = joined(protocol)
+            _ = c.spawns(MANNEQUIN, "mannequin")
+            // Alex, while the host looks.
+            let first = skin_by(protocol, listed(c.learns(profile)))
+            assert(first == if protocol < 761 { 1 } else { 0 }, "{protocol} {whose}: {first}")
+            assert(c.answers("somebody", answer()).is_empty(), "{protocol}")
+            let then = skin_by(protocol, listed(c.answers(whose, String())))
+            // The newest game's eighteen are nine with slim arms and the same with wide ones, the first of each Alex and the seventh Steve. An older game has those two alone.
+            let its = skin_by(772, instead)
+            let two = if its % 9 == 0 or (its % 9 != 6 and its < 9) { 1 } else { 0 }
+            assert(then == if protocol < 761 { two } else { its }, "{protocol} {whose}: {then}")
+            assert(c.answers(whose, String()).is_empty(), "{protocol}")
+            _ = c.learns(profile)
+            assert(c.asked.is_empty(), "{protocol}")
+        }
     }
 }
+
+@test
+fn a_name_no_player_can_have_is_not_asked_for() {
+    var c = joined(772)
+    _ = c.spawns(MANNEQUIN, "mannequin")
+    // "a b"
+    let got = c.learns("000103612062000000000000")
+    assert(c.asked.is_empty() and skin_by(772, listed(got)) == skin_by(772, offline("a b")))
+}
+
+fn offline(name: str) -> List<u8> { return name_uuid("OfflinePlayer:{name}") }
 
 @test
 fn a_skin_that_changes_shows_with_all_the_rest() {

@@ -1,7 +1,7 @@
 /// Finds out whose skin a mannequin has for players whose game doesn't look it up by itself (`refract.skins`). What is asked, how often and how long an answer is
 /// kept is `refract.lookups`. Here is what that needs of the server: the web, a word that lasts from one call to the next, and a way back to the connections.
 ///
-/// Without `net_http` or `persistence` such a mannequin looks like Alex.
+/// Without `net_http` such a mannequin looks as it does in a game that can't reach Mojang.
 module skins
 
 import back.{say}

@@ -1,4 +1,5 @@
 {
+  "players": true,
   "commands": [
     "summon minecraft:mannequin 0.5 -60 -3.5 {Tags:[\"named\"],profile:\"jeb_\",CustomName:\"By name\",CustomNameVisible:true,equipment:{mainhand:{id:\"minecraft:iron_sword\",count:1},feet:{id:\"minecraft:iron_boots\",count:1}}}",
     "summon minecraft:mannequin -1.5 -60 -3.5 {Tags:[\"numbered\"],profile:{id:[I;110787060,1156138790,-1514210135,238594805]},CustomName:\"By UUID\",CustomNameVisible:true,pose:\"crouching\"}",
