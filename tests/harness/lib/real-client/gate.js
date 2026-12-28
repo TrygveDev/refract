@@ -95,7 +95,8 @@ export async function startGate ({ port, to, latencyMs = 0, mbit = 0, open = asy
     })
     carry(client, server, latencyMs)
     const left = mbit ? trickle(server, client, latencyMs, mbit) : carry(server, client, latencyMs)
-    const over = () => left?.() ? setTimeout(over, 20) : client.destroy()
+    // A game that reads slowly hasn't had everything yet when the server hangs up.
+    const over = () => !client.destroyed && (left?.() || client.writableLength) ? setTimeout(over, 20) : client.destroy()
     server.on('close', () => setTimeout(over, latencyMs))
     client.resume()
   })
