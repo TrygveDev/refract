@@ -45,9 +45,9 @@ const tableOf = (head, body) => [`| ${head.join(' | ')} |`, `|${head.map(() => '
 // What the items that became usable look like now. Read in Mojang's 1.8.9, 1.10.2 and 1.12.2: which picture each
 // stand-in has. All of them, new and old, are flat pictures in the inventory and in the hand.
 const TRADE = [
-  '**What that costs in looks.** Being usable goes before looks. Up to 1.12.2 a lantern shown as a torch could never be hung from a ceiling,',
-  'so it is dust now, which looks less like one. Each still has its own name, and once placed the block looks as it did. In the',
-  'inventory, in the hand and on the ground the game draws the stand-in, a flat picture. These are the same on 1.8, 1.9 to 1.11.2 and 1.12.2:', '',
+  '**Why some items look less like the original.** Through 1.12.2, a lantern shown as a torch cannot hang from the ceiling.',
+  'Refract shows it as dust so you can hang it. It keeps its name and looks the same as before once placed.',
+  'In your inventory, in your hand and on the ground you see a flat picture of the stand-in. The examples below apply to 1.8, 1.9 to 1.11.2 and 1.12.2.', '',
   ...tableOf(['Item', 'Looks like', 'Looked like', 'Better or worse'], [
     ['Lanterns, also soul and copper ones', 'A heap of glowstone dust', 'A torch', '**Worse.** All ten looked alike before too'],
     ['`candle`', 'A bone, held like a tool from 1.9 on', 'A torch', '**Worse**'],
@@ -59,20 +59,20 @@ const TRADE = [
     ['`weeping_vines`, `twisting_vines`', 'Red or cyan dye', 'Green vines', 'The shape is worse, the color better'],
     ['Campfires', 'Blaze powder', 'A torch', '**Worse**']
   ]),
-  'Refract\'s resource pack changes this from 1.9 on, where all of these look like themselves. The pack for 1.8, which is off by default, has none of them.', ''
+  'From 1.9, the resource pack gives all these items their own look. The 1.8 pack is off by default and includes none of them.', ''
 ]
 
 // Why an item is its stand-in with the pack on 1.9 to 1.13.2: always, by what `staysFor` calls it, and in the player's own hand,
 // by what `restsFor` calls it.
 const KEEPS = {
-  map: ['A map', 'The game draws the map, in the hand and in a frame.'],
-  box: ['A shulker box without a color, from 1.11 on', 'The game says what is in it when the player points at it.']
+  map: ['A map', 'Your game draws the map in your hand and in a frame.'],
+  box: ['An uncolored shulker box, from 1.11 on', 'Your game shows the contents when you point at it.']
 }
 const RESTS = {
-  block: ['A block shown as a block, if somebody can stand on it', 'The game puts it down at once. Later, whoever bridges a gap would fall.'],
-  food: ['Food and drink', 'The game itself holds it to the mouth.'],
-  rest: ['A wind charge', 'It rests between two, which every other item shown as that tool would show too.'],
-  stew: ['Suspicious stew', 'The game itself holds it to the mouth.']
+  block: ['A block you can stand on, shown as a block', 'Your game places it immediately. A delay could make you fall while building a bridge.'],
+  food: ['Food and drink', 'Your game lifts the item to your mouth.'],
+  rest: ['A wind charge', 'After you use one, every item shown as the same tool would show the cooldown too.'],
+  stew: ['Suspicious stew', 'Your game lifts it to your mouth.']
 }
 
 /** What the pack leaves as it is on 1.9 to 1.13.2, and why. From 1.14 on it has every item. */
@@ -85,29 +85,30 @@ function kept (reports) {
   const rows = (all, key) => Object.entries(all).map(([why, [what, because]]) => [what, per(i => i[key] === why), because])
   return [
     '## With the pack on 1.9 to 1.13.2', '',
-    'From 1.14 on Refract\'s resource pack shows every item as itself. These games choose a picture only by how worn an item is, so there an item goes',
-    `as a sword, a tool or a piece of armor whose wear stands for it. That gives ${per(i => !i.stays)} of the ${range(missing.map(m => m.length))} missing items their own look. The others keep the`,
-    'stand-in they have without the pack, because the game shows more of that one than a picture:', '',
+    'From 1.14, the pack gives every item its own look. On 1.9 to 1.13.2, the game can only choose a different texture based on wear.',
+    'Refract uses a sword, tool or piece of armor with a specific amount of wear for each newer item.',
+    `That gives ${per(i => !i.stays)} of the ${range(missing.map(m => m.length))} missing items their own look. These keep their usual stand-in because the game needs it to show more than a texture.`, '',
     ...tableOf(['Item', 'How many', 'Why'], rows(KEEPS, 'stays')),
-    `Of those with a look ${per(i => i.rests)} are their stand-in in the player's own hands, in the slot of the hotbar that is chosen and in the other hand. It does`,
-    'something there that a sword or a tool doesn\'t, and being usable goes before looks. They look like themselves in every other slot, in chests, on the ground, in frames and in', 'the hands of others:', '',
+    `Of the items that get their own look, ${per(i => i.rests)} switch back to a stand-in in your selected hotbar slot or off hand.`,
+    'That lets you use them in ways a tool or sword would not allow. They keep their own look in other slots, chests, frames,',
+    "on the ground and in other players' hands.", '',
     ...tableOf(['Item', 'How many', 'Why'], rows(RESTS, 'rests'))
   ]
 }
 
 /** Why the pack lets fewer items be used like the real ones there. */
-export const PACKED = 'On 1.9 to 1.13.2 a newer item is held as a tool with a picture, which stacks to one in that game and moves the hand late. The server does the thing all the same.'
+export const PACKED = 'On 1.9 to 1.13.2 the pack shows newer items as tools. Your game stacks them one at a time and moves your hand late. The server still uses the item correctly.'
 
 // The faults of a stand-in, each with its heading and what it means to a player.
 const OF_A_STAND_IN = {
-  kind: ['Another kind of thing', 'What the item is and what it is shown as.'],
-  places: ['A block for an item, or an item for a block', 'The game puts a block down by itself before the server has answered, or doesn\'t.', TRADE],
-  'held back': ['Not let go everywhere', 'Up to 1.12.2 the game says nothing to the server of a block it thinks can\'t go there.'],
-  use: ['Used another way', 'What holding the use button does in the player\'s own game.'],
-  stack: ['Another stack size', 'The game takes its limit from the stand-in, and doesn\'t let the player stack past it.'],
-  wear: ['Durability', 'Whether the item has a durability bar, and whether the bar is as long as the real one, new, worn and about to break.'],
-  'made of': ['Another material', 'Told by the tool that digs it best. The game hears from Refract how fast the server digs it, so what differs is how it looks and sounds.'],
-  language: ['A name the game has a word for', 'It is shown in English.'],
+  kind: ['Another kind of thing', 'Compare the original item with what you see.'],
+  places: ['A block for an item, or an item for a block', 'Your game places a block before the server replies only if it thinks you are holding a block.', TRADE],
+  'held back': ['Not let go everywhere', 'Through 1.12.2, if your game thinks you cannot place a block somewhere, it never tells the server you tried.'],
+  use: ['Used another way', 'What happens in your game when you hold the use button.'],
+  stack: ['Another stack size', 'Your game limits the stack to what the stand-in allows.'],
+  wear: ['Durability', 'Does the item have a durability bar? Does its length match when the item is new, worn and about to break?'],
+  'made of': ['Another material', 'We identify the material by the best tool for digging it. The server sets the speed, so only the look and sound differ.'],
+  language: ['A name the game has a word for', 'You see the English name.'],
   name: ['Another name', ''],
   replaced: ['Has the item, and gets another', '']
 }
@@ -133,8 +134,8 @@ function withThePack (reports) {
   return [
     '## Used another way with the pack', '',
     PACKED, '',
-    ...worse.length ? ['Used like the real one only without the pack:', '', ...tableOf(['Items', 'What the pack changes it to', 'Versions'], worse)] : [],
-    ...better.length ? ['And only with it:', '', ...tableOf(['Items', 'What it is without the pack', 'Versions'], better)] : []
+    ...worse.length ? ['These items work like the original only without the pack.', '', ...tableOf(['Items', 'What the pack changes it to', 'Versions'], worse)] : [],
+    ...better.length ? ['These items work like the original only with the pack.', '', ...tableOf(['Items', 'What it is without the pack', 'Versions'], better)] : []
   ]
 }
 
@@ -168,22 +169,23 @@ export function itemReport (reports, stacks, reasons) {
   const out = [
     '<!-- GENERATED by tests/harness/bin/item-table.js. Do not edit by hand. -->', '',
     '# Every item on every version', '',
-    `Each of the ${items.toLocaleString('en')} items of 26.4.1, sent to each older client and back the way a player in creative mode sends a stack: as it is, and`,
-    `with the components that change what it is or does, ${stacks.length.toLocaleString('en')} stacks in all. What a client gets is read with its own version's packets and`,
-    'item list, and what comes back is compared with what the server sent. This is **schema-checked**: it shows what reaches a game,',
-    'not what the game does with it. [TESTING.md](dev/TESTING.md#every-item) says how to run it.', '',
-    'An item a game doesn\'t have is shown as another one, its *stand-in*, under its own name. The server never hears of that.', '',
+    'When your game lacks an item, Refract shows a different item under the original name. We call it a *stand-in*.',
+    'The server still sees the original item.', '',
+    `We send each of the ${items.toLocaleString('en')} items in 26.4.1 to every older version and back, as if you moved a stack in creative mode.`,
+    `We try plain items and items with components that change what they are or do. That makes ${stacks.length.toLocaleString('en')} stacks.`, '',
+    'The results are **schema-checked**. We read each packet with the rules and item list for that version. We compare what comes back with what the server sent.',
+    'This tells us what reaches the game. It cannot tell us what happens on screen. See [how to run the check](dev/TESTING.md#every-item).', '',
     '## By version', '',
-    `"Used alike" counts the items, of all ${items.toLocaleString('en')}, that have no mark under "Block or item", "Held back", "Used another way", "Stack size" or`,
-    '"Durability", and "With the pack" the same for a player who said yes to [the resource pack](../plugin/README.md#newer-textures). All other columns are without',
-    'it. Those from "Another kind" on count stand-ins that differ from the real item in a way a player can notice. The last column counts stacks that don\'t come back',
-    'whole when a creative player moves them.', '',
+    `- **Used alike** counts how many of the ${items.toLocaleString('en')} items match in all five columns from **Block or item** through **Durability**.`,
+    '- **With the pack** counts the same things if you accept [the resource pack](../plugin/README.md#newer-textures). All other columns assume you play without it.',
+    '- **Another kind** through **Known word in English** count differences you might notice in a stand-in.',
+    '- **Changed on the way back** counts stacks that change when you move them in creative mode.', '',
     ...tableOf(['Version', 'Not in that game', 'Used alike', 'With the pack', 'Broken', 'Another kind', 'Block or item', 'Held back', 'Used another way', 'Stack size', 'Durability', 'Material', 'Known word in English', 'Changed on the way back'],
       reports.map(r => [
         versions([r.protocol]), r.rows.filter(([, x]) => !x.native).length, usedAlike(r), usedAlike(r.pack ?? r), r.faults.filter(f => BROKEN.includes(f.class)).length,
         ...['kind', 'places', 'held back', 'use', 'stack', 'wear', 'made of', 'language'].map(c => plain(r, c)), `${wrongBack(r)} of ${r.sent}`
       ])),
-    'Broken: a packet the game can\'t read, an item it doesn\'t have, a wrong count, or a stack Refract failed to translate.', ''
+    '**Broken** includes unreadable packets, unknown items, wrong counts and stacks Refract could not translate.', ''
   ]
   const broken = rows(reports, f => BROKEN.includes(f.class), f => `${f.class}\t${f.variant}: ${f.detail}`)
   if (broken.length) out.push('## Broken', '', ...tableOf(['Items', 'What', 'Versions'], broken.map(r => [grouped(r.items), r.key.split('\t').join(', '), r.span])))
@@ -199,7 +201,7 @@ export function itemReport (reports, stacks, reasons) {
   }
   out.push(...kept(reports), ...withThePack(reports))
   out.push('## What a creative player\'s stack loses', '',
-    'In survival the server keeps every stack itself, and none of this happens. A server in creative mode keeps the stack the player\'s game sends.', '')
+    'In creative mode, the server keeps the stack your game sends back. These losses cannot happen in survival because the server keeps its own copy.', '')
   const back = rows(reports, f => BACK.includes(f.class), f => `${f.variant}\t${f.class}\t${f.class === 'lost' ? f.detail : f.detail.split(':')[0]}`)
   out.push(...tableOf(['Stack', 'What', 'Component', 'Items', 'Versions'], back.map(r => {
     const [variant, what, detail] = r.key.split('\t')

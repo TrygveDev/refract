@@ -82,6 +82,7 @@ test('what differs is told in the row of the newest version it goes for', () => 
   assert.equal(wordsFor(facts, ['1.21', '1.21.1']), 'b is so')
   assert.equal(wordsFor(facts, ['1.21', '1.21.1', '1.21.2', '1.21.3']), 'b is so (up to 1.21.1)')
   assert.equal(wordsFor(facts, ['1.8']), '')
+  assert.equal(wordsFor(facts, ['1.21.1', '26.3']), 'a is so (1.21.5 to 26.3). B is so (up to 1.21.1)')
   const wrong = change => () => whatDiffers([{ up_to: '1.21.1', what: 'b is so', how: 'measured', ...change }])
   assert.throws(wrong({ up_to: '1.21.99' }), /no version/)
   assert.throws(wrong({ from: '26.3' }), /newer than/)
