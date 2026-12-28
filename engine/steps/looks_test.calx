@@ -2941,6 +2941,46 @@ fn an_item_gets_its_name_with_its_look() ! Error {
     assert(not to_hex(bush).contains(hex_text("Refract")))
 }
 
+const WHITE_CUSHION: i32 = 1194
+const ARMOR_STAND_ITEM: i32 = 1430
+
+@test
+fn a_cushion_goes_as_an_armor_stand_that_looks_like_one() ! Error {
+    for client in protocols() {
+        // Up to 1.13.2 it goes by its wear, as everything that has a look does there, and 26.3 has cushions.
+        if client < 477 or client >= 777 { continue }
+        let plain = below(client, Registry.Item)
+        let stand = plain[usize.wrap(ARMOR_STAND_ITEM)]
+        for says in [LOADED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(says).is_empty())
+            for color in 0..16 {
+                let item = WHITE_CUSHION + color
+                let (stack, back) = try there_and_back(mut rig, item)
+                let is = try item_in(stack, client)
+                assert(is != stand or says == LOADED, "{client}: without the pack {item} is {is}")
+                assert(is == stand or says == DECLINED, "{client}: with the pack {item} is {is}")
+                assert(to_hex(stack).contains(hex_text("Cushion")) and back == untouched(item), "{client}: {item} came back as {back}")
+            }
+            // One a player had before their game took the pack is a carpet, which is still that cushion.
+            var usual = Rig.new(client, ON)
+            let (carpet, _) = try there_and_back(mut usual, WHITE_CUSHION)
+            var w = Writer.new()
+            w.i16(i16.wrap(HELD))
+            w.raw(if client < 770 { carpet } else { try with_lengths(carpet, client) })
+            _ = rig.t.serverbound(id_of(client, Bound.Serverbound, "set_creative_slot"), w.into_bytes(), mut rig.out)
+            assert(to_hex(rig.out.body(rig.out.to_server[0])) == untouched(WHITE_CUSHION), "{client}: a carpet from before")
+            // A real armor stand and a real carpet are nothing else.
+            for item in [ARMOR_STAND_ITEM, 597] {
+                let (stack, back) = try there_and_back(mut rig, item)
+                assert((try item_in(stack, client)) == plain[usize.wrap(item)] and not to_hex(stack).contains(hex_text("Refract")) and back == untouched(item), "{client}: {item}")
+            }
+        }
+    }
+}
+
 const STICK_ITEM: i32 = 1083
 
 // What the recipe book shows for something made of one ingredient, whose `display` the server sends, and the item it says that takes, which is
