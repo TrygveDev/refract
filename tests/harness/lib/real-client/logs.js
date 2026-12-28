@@ -89,6 +89,23 @@ export function withoutUnread (lines, left) {
   return kept
 }
 
+// What it says of a pack it couldn't fetch. 1.8.9 only prints that the line broke off.
+const NOT_FETCHED = /\/ERROR\](?: \[[^\]]*\])?: Failed to download (?:file|http:\/\/localhost:\d+\/[0-9a-f]{40}\.zip)$|^(?:\[stderr\] )?java\.net\.SocketException: Connection reset$/
+
+/** `lines` without the first `times` errors a game logs for a pack it couldn't fetch, in a run that has that many downloads fail. One more is an error. */
+export function withoutBroken (lines, times) {
+  let left = times
+  let failed = false
+  // Whether the line before is a logged error, whose exception this can be.
+  let headed = false
+  return lines.filter(line => {
+    const itsException = headed && /^[\w.$]+Exception\b/.test(line)
+    if (!more(line) && !itsException) failed = left > 0 && NOT_FETCHED.test(line) && left-- > 0
+    headed = ['WARN', 'ERROR', 'FATAL'].includes(HEAD.exec(line)?.[2])
+    return !failed
+  })
+}
+
 /**
  * What the game's sound engine now and then logs as the player changes worlds, word for word, and the versions that did so on
  * Mojang's own server, with no Refract near. From 1.14 on it came 34 times in 8,600 changes there, and on 1.13.2 the two lines once
