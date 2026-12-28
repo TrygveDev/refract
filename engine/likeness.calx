@@ -1180,7 +1180,7 @@ impl Likenesses {
         let pitch = f64(angle_to_degrees(try r.u8()))
         let yaw = f64(angle_to_degrees(try r.u8()))
         let head = f64(angle_to_degrees(try r.u8()))
-        m.mobs.insert(mob, Body { kind: kind, outgrown: its.outgrown, variant: its.usual, coat: its.usual, dye: its.dye.1, look: m.look_of(kind, its.usual, false), at: at, yaw: yaw, head: head, pitch: pitch, body: yaw, held: head, since: m.now, came: m.now, near: m.mobs.len() < m.most })
+        m.mobs.insert(mob, Body { kind: kind, outgrown: its.outgrown, variant: its.usual, coat: its.usual, dye: its.dye.1, look: m.look_of(kind, its.usual, false), at: at, yaw: yaw, head: head, pitch: pitch, body: yaw, held: head, since: m.now, acts_from: m.now, came: m.now, near: m.mobs.len() < m.most })
     }
 
     // `set_passengers`. What rides something goes where that goes, and the server says nothing of it until it has got off.
