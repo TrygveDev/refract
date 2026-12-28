@@ -3,7 +3,7 @@
 Refract lets players on Minecraft Java 1.8 to 26.3 join the same Calcite 26.4.1 server as players on 26.4 and 26.4.1.
 They use your usual address and install nothing. Your login and whitelist still work as before.
 
-[Check a version](#what-your-players-see) · [Known limits](#what-doesnt-work-yet) · [Settings](#settings) · [Report a problem](#debug-mode)
+[Check a version](../README.md#compatibility) · [Known limits](#what-doesnt-work-yet) · [Settings](#settings) · [Report a problem](#debug-mode)
 
 ## Install
 
