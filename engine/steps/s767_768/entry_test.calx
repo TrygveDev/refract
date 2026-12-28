@@ -766,7 +766,7 @@ fn a_client_without_a_lectern_turns_its_page_by_a_command() {
     assert(exchange(mut t, Bound.Clientbound, "open_window", String("0a11080000")).is_empty())
     // The step at the server's end says that a block has no book on it, first another one. What the player holds stays in the hand then.
     for (at, there) in [("0000014000005041", true), (place, false)] {
-        assert(down(mut t, State.Play, "custom_payload", "10{hex_of("refract:lectern")}{at}").is_empty())
+        assert(down(mut t, State.Play, "custom_payload", "0f{hex_of("refract:lectern")}{at}").is_empty())
         let answer = exchange(mut t, Bound.Serverbound, "chat_command", link_to("2"))
         assert(answer.len() == 1usize and answer[0].starts_with(if there { clicked.copy() } else { "<{cb("system_chat")}:" }), "{answer}")
     }
