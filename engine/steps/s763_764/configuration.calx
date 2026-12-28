@@ -126,9 +126,31 @@ pub struct KeepAlive {}
 
 impl Handler<Store> for KeepAlive {
     fn run(ctx: mut Ctx<Store>) ! Error {
+        let question = try ctx.r.i64()
+        ctx.store.questions.asked(question)
         var body = Writer.new()
-        ctx.r.copy_rest_to(mut body)
+        body.i64(question)
         ctx.to_client("keep_alive", body)
+    }
+}
+
+/// Play `keep_alive` from the server, unchanged, and the client's answer to one, which goes on only while the server is still in the state
+/// it asked in (`Questions`).
+pub struct AskedInPlay {}
+
+impl Handler<Store> for AskedInPlay {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        ctx.store.questions.asked(try ctx.r.i64())
+    }
+}
+
+pub struct Answered {}
+
+impl Handler<Store> for Answered {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        if ctx.store.questions.is_late(try ctx.r.i64()) { return }
+        ctx.pass()
     }
 }
 
@@ -182,6 +204,7 @@ pub struct FinishConfiguration {}
 
 impl Handler<Store> for FinishConfiguration {
     fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.store.questions.moved_on()
         ctx.to_server("finish_configuration", Writer.new())
     }
 }
@@ -195,6 +218,7 @@ impl Handler<Store> for StartConfiguration {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.store.again = true
         ctx.store.pace.restart()
+        ctx.store.questions.moved_on()
         ctx.to_server("configuration_acknowledged", Writer.new())
     }
 }

@@ -11,7 +11,7 @@ module steps.s763_764.entry
 import state.{Bound, Dir, State}
 import step.{Step, Table}
 import steps.s763_764.clientbound.{Advancements, BlockChange, BlockEntityData, Chunk, ContainerContent, ContainerSetSlot, DisplayObjective, EntityMetadata, ForgetChunk, GameEvent, LevelEvent, LevelParticles, MapData, MerchantOffers, MultiBlockChange, RemoveEntities, RemoveMobEffect, Respawn, SetEquipment, Sound, SoundEntity, SpawnEntity, TagQuery, UpdateMobEffect, UpdateRecipes}
-import steps.s763_764.configuration.{ChunkBatchFinished, Disconnect, FinishConfiguration, HoldFeatures, HoldPayload, HoldTags, KeepAlive, Login, LoginStart, LoginSuccess, Ping, Pong, RegistryData, ResourcePack, StartConfiguration, UpdateTime}
+import steps.s763_764.configuration.{Answered, AskedInPlay, ChunkBatchFinished, Disconnect, FinishConfiguration, HoldFeatures, HoldPayload, HoldTags, KeepAlive, Login, LoginStart, LoginSuccess, Ping, Pong, RegistryData, ResourcePack, StartConfiguration, UpdateTime}
 import steps.s763_764.registries.{UpdateTags}
 import steps.s763_764.serverbound.{ContainerClick, SetBeacon, SetCreativeModeSlot}
 import steps.s763_764.store.{Store, new_store}
@@ -44,6 +44,7 @@ pub fn step() -> Step {
     t.custom<StartConfiguration>(down, play, cb, "start_configuration")
     t.custom<ChunkBatchFinished>(down, play, cb, "chunk_batch_finished")
     t.custom<UpdateTime>(down, play, cb, "update_time")
+    t.custom<AskedInPlay>(down, play, cb, "keep_alive")
     t.discard(down, play, cb, "chunk_batch_start")
     t.discard(down, play, cb, "ping_response")
 
@@ -82,6 +83,7 @@ pub fn step() -> Step {
 
     // Serverbound play.
     t.custom<Pong>(down, play, sb, "pong")
+    t.custom<Answered>(down, play, sb, "keep_alive")
     t.rewrite<SetCreativeModeSlot>(down, play, sb, "set_creative_slot")
     t.rewrite<ContainerClick>(down, play, sb, "window_click")
     t.rewrite<SetBeacon>(down, play, sb, "set_beacon_effect")
