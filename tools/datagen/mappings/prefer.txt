@@ -97,6 +97,9 @@ override s340_393 block down nether_brick_slab[type=double,waterlogged=true] -> 
 override s340_393 block down mushroom_stem[down=true,east=false,north=true,south=true,up=true,west=true] -> 100:15 -- the same stem as 99:15
 override s340_393 block down mushroom_stem[down=true,east=false,north=true,south=true,up=false,west=true] -> 100:10 -- the same stem as 99:10
 
+# The slab of old wood, which only a command gives, is a block of its own there and sounds like stone. On 1.8 its item carries the picture of a lantern (`LAMP` in tools/textures/plates.js).
+override s340_393 item down petrified_oak_slab -> 44:2 -- the item of the block it goes down as
+
 # A dropper has its front on any of the six sides. The crafter's front is the first of its two words.
 override s764_765 block down crafter[orientation=down_east] -> dropper[facing=down] -- its front
 override s764_765 block down crafter[orientation=down_north] -> dropper[facing=down] -- its front
