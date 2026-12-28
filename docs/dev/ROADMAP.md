@@ -123,8 +123,9 @@ packets. What is left:
 - **The colors of `/fillbiome` come late** up to 1.12.2, with the next time the player comes near: those games would lose the mobs in a chunk that comes with them
   ([why](../steps/notes/s340_393.md#a-chunk-the-client-has-already)). *Read in code*.
 - **What a stand-in still lights wrongly.** After a change near a newer block the client gets the server's light ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)). Four things are left:
-  - Up to 1.13.2 a candle without the pack, a soul torch, a soul lantern, a copper bulb that has weathered and a lightning rod are as bright as the torch, the lamp or the end rod they are shown as. Those games turn
-    them up again by themselves, whatever light they are sent. Only another stand-in would mend it, one that gives no light. *Read in the 1.12.2 jar*, and *seen* for a candle and a rod.
+  - Up to 1.13.2 a soul torch and a soul lantern are as bright as what they are shown as, a torch and a lamp, where they should be 10. Those games turn them up again by themselves, whatever light they are sent. For a
+    rod, a candle and an old bulb Refract sends the light once more each time just before ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)). For four steps of light, and with as many of them as
+    a base in the Nether has, that is a lot of chunks. *Read in the 1.12.2 jar.*
   - From 1.14 to 1.16.5, when a real lamp goes out next to such a block, the block shines as its stand-in does until something changes there. *Seen* with a torch beside a lightning rod. The server's light would have to
     go out for every lamp that goes, wherever one of those blocks is near, and Refract doesn't know what is near.
   - On 1.8 a campfire, glow berries or glow lichen beside the player go dark about once a minute, for five seconds at most. That game puts their light out by itself, and Refract can't see when ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)).
