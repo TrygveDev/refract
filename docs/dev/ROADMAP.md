@@ -291,9 +291,10 @@ out. All *read in the client's files* unless it says otherwise.
   head were turned for the half second it takes. Who sits on a bamboo raft up to 1.19.2 sits a third of a block too low, as those games only know boats. *Seen in Mojang's own game.* Start: `engine/boats.calx`.
   Without the pack the chest is the game's own on the head of an unseen armor stand in the back seat, three fifths as wide as the real one. When another player steers, it leads the boat a little in a fast turn, because these games ease a boat's turn longer than
   a stand's. Start: `engine/steps/s758_759/chests.calx`.
-- **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. The line below its name is a text display, a quarter of a block lower than in the newest game, and up to 1.19.3 it is left out:
-  a stand that rides the figure would write it over the face. Also left out are a name that only shows when the player aims at the figure, and a skin the server knows by its owner's name alone, which a newer game
-  looks up at Mojang. Start: `engine/steps/s772_773/figures.calx`.
+- **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. From 1.19.4 on the name and the line below it are those of two armor stands nobody sees, each as high as in the newest game. Up to 1.19.3 the line is left out:
+  a stand that rides the figure would write it over the face, and these games have nothing that lifts it. A name that is only for who aims at the figure shows then, also to who aims at one right behind a wall, as Refract doesn't know the blocks
+  in between. With F1 the names stay, because these games hide a player's name with the hand but not a stand's. A skin the server knows by its owner's name alone, which a newer game looks up at Mojang, isn't there, one that changes
+  stays the old one until the player was away, and a team the server puts a mannequin in isn't followed. Start: `engine/steps/s772_773/figures.calx` and `engine/captions.calx`.
 - **A cushion before 1.19.4** is found by a click a whole block high. With the pack it looks like itself from 1.9 on, and without it is falling carpets, one on the other. 1.8 has one of them, a quarter as high as it should be, and on a fence it floats half a block above it (*seen* in 1.8.9, run 52230575360). One that a command lifts into the air sinks again there (*seen*, run 52260549535). Laid on a
   carpet, it takes that one out of the client's view until its block is told again, on 1.8, and from 1.13 to 1.17.1 if it has the same color (*read in the 1.9.4 and 1.12.2 jars*). Under a whole
   block it is dark, since these games light a falling block from the block its top is in.

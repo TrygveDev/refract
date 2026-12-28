@@ -64,6 +64,7 @@ module pipeline
 
 import alike.{Alike, HEAD, marked}
 import brushing.{Brush, Brushing, brushing}
+import captions.{Captions, LOOKS, Sight, captions}
 import checksums.{Checksums, Sent as Summed, checksums}
 import diag.{Diagnostics, Loss}
 import dig_speed.{DigSpeeds, Digger, Dressed, Sent, Watched, dig_speeds}
@@ -147,6 +148,8 @@ const FOR_MOODS: u32 = 2048
 const FOR_WATCHED: u32 = 4096
 // `deliver_named`
 const FOR_NAMES: u32 = 8192
+// `caption`
+const FOR_CAPTIONS: u32 = 16384
 
 /// What a translator does about packets its chain doesn't handle.
 pub enum Mode {
@@ -335,6 +338,8 @@ struct Routes {
     likenesses: Likenesses?
     // What such a mob is heard doing that its own game would play by itself, or none if the client has them all (`voices`).
     voices: Voices?
+    // What the player sees written over a mannequin, or none if the client's game has them (`captions`).
+    captions: Captions?
     // The mobs whose place `moods` and `voices` ask for.
     follow: Follow?
     // The mobs that have to wait for their chunk, or none if the client takes them before it.
@@ -884,10 +889,17 @@ impl Atlas {
         if let v = voiced {
             for id in v.watched() { fast[play][usize.wrap(id)] = -1 }
         }
+        let captioned = captions(client, server, nodes[top].value.names[play], nodes[top].value.names[back])
+        if let c = captioned {
+            for id in c.watched() { fast[play][usize.wrap(id)] = -1 }
+            for name in LOOKS {
+                if let at = nodes[0].value.names[back].position(|n| n == name) { fast[back][at] = -1 }
+            }
+        }
         var followed: Follow? = none
-        if moody != none or voiced != none {
+        if moody != none or voiced != none or captioned != none {
             var kinds = List<bool>()
-            for kind in 0usize..MOBS.len() { kinds.push((moody?.follows(kind) ?? false) or (voiced?.follows(kind) ?? false)) }
+            for kind in 0usize..MOBS.len() { kinds.push((moody?.follows(kind) ?? false) or (voiced?.follows(kind) ?? false) or (captioned?.follows(kind) ?? false)) }
             let player_too = voiced?.own_place() ?? false
             let f = follow(kinds, player_too, nodes[top].value.names[play], nodes[top].value.names[back])
             for id in f.watched() { fast[play][usize.wrap(id)] = -1 }
@@ -942,6 +954,7 @@ impl Atlas {
             if let s = looked { if s.watches(id) { who |= FOR_EYE } }
             if let b = brushed { if b.watched().contains(id) { who |= FOR_BRUSH } }
             if let m = moody { if id == m.event { who |= FOR_MOODS } }
+            if let c = captioned { if c.watched().contains(id) { who |= FOR_CAPTIONS } }
             if let p = picked { if p.watches(id) { who |= FOR_WATCHED } }
             if let p = poured { if p.watches(id) { who |= FOR_WATCHED } }
             if let a = aimed { if a.watches(id) { who |= FOR_WATCHED } }
@@ -996,6 +1009,7 @@ impl Atlas {
             moods: moody,
             likenesses: alike_mobs,
             voices: voiced,
+            captions: captioned,
             follow: followed,
             early: first_chunks,
             in_stages: in_stages,
@@ -1384,6 +1398,8 @@ pub struct Translator {
     // The mobs followed for `moods` and `voices`, and those with a voice.
     followed: Followed
     voiced: Voiced = Voiced {}
+    // The mannequins near the player, and where the player looks.
+    sight: Sight = Sight {}
     // Those that are shown as they are, for `likenesses`.
     likeness: Likeness
     doings: Doings = Doings {}
@@ -1624,6 +1640,7 @@ impl Translator {
                 self.follow_look(out)
                 self.follow_weight(mut out)
                 self.follow_player(out)
+                self.follow_sight(mut out)
                 self.follow_jets(mut out)
                 self.follow_hands(out)
                 self.follow_brush(out)
@@ -2187,6 +2204,7 @@ impl Translator {
             }
             if who & FOR_BRUSH != 0 { known = self.see_brush(now, known) }
             let mood = if who & FOR_MOODS != 0 { self.feel(now, known) } else { none }
+            if who & FOR_CAPTIONS != 0 { known = self.caption(now, known) }
             var parts = List<Drawn>()
             if self.likens(now) {
                 let (alike, drawn) = self.follow_likeness(now, known, mut out)
@@ -2205,6 +2223,8 @@ impl Translator {
             self.send_drawn(parts, mut out)
             if let v = view { self.send_all([v], mut out) }
             if let v = mood { self.send_all([v], mut out) }
+            // One of them may have come nearer.
+            if moves and self.sight.any() { self.see_captions(false, mut out) }
         } else {
             let first = out.to_server.len()
             if way == Bound.Clientbound { self.learn_horns(id, body) }
@@ -2219,6 +2239,7 @@ impl Translator {
                 self.arrivals.clear()
                 self.followed.clear()
                 self.voiced.clear()
+                self.sight.clear()
                 self.likeness.clear()
                 self.jets.clear()
                 self.ear = Ear {}
@@ -2736,6 +2757,36 @@ impl Translator {
             // One that can't be read is the server's to refuse.
             if let err(_) = f.moved(mut self.followed, packet.id, mut r) { continue }
         }
+    }
+
+    // Looks at the server's packet `id` for the mannequins near the player. Gives it back, with what is over one as the player sees it (`captions`).
+    fn caption(mut self, id: i32, body: own List<u8>) -> List<u8> {
+        let routes = self.routes.copy()
+        let c = routes.value.captions else return body
+        return c.hears(mut self.sight, self.followed, id, body)
+    }
+
+    // Looks for where the player goes and looks among the packets that go to the server.
+    fn follow_sight(mut self, out: mut Output) {
+        let routes = self.routes.copy()
+        let c = routes.value.captions else return
+        var moved = false
+        for packet in out.to_server {
+            if not c.watches(packet.id) or self.server_state(Bound.Serverbound) != State.Play { continue }
+            var r = Reader.new(out.body(packet))
+            // One that can't be read is the server's to refuse.
+            if let err(_) = c.moved(mut self.sight, packet.id, mut r) { continue }
+            moved = true
+        }
+        if moved and self.sight.any() { self.see_captions(true, mut out) }
+    }
+
+    // Tells the client what is over the mannequins now.
+    fn see_captions(mut self, own_move: bool, out: mut Output) {
+        let routes = self.routes.copy()
+        let c = routes.value.captions else return
+        let told = c.now(mut self.sight, self.followed, own_move)
+        self.send_all(told, mut out)
     }
 
     // What the client sees behind the server's packet `id` if that says how a mob feels (`moods`).
