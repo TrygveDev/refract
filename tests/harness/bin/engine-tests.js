@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Runs tests of the engine out of the one program that has them all (lib/test-program.js). After an edit only what has changed is
-// compiled, so a test answers in some seconds, where `calx test` builds a program of its own for each file.
+// Runs tests of the engine out of the one program that has them all (lib/test-program.js). What Calx has compiled already comes from its
+// cache, so a test answers in some seconds after an edit, where `calx test` builds a program of its own for each file.
 //
 //   node tests/harness/bin/engine-tests.js                                          # all of them
 //   node tests/harness/bin/engine-tests.js engine/steps/looks_test.calx engine/wire.calx
@@ -55,7 +55,7 @@ async function test (args, env) {
 }
 
 const { passed, all, failed } = await runAll(some, {
-  together: (picks, more) => test(['--no-line', program, ...picks], { ...forAllTests(env), ...more }),
+  together: (picks) => test(['--no-line', program, ...picks], forAllTests(env)),
   alone: confirm && ((file, tests) => test([file, ...tests], env)),
   say: (text) => console.log(text)
 })
