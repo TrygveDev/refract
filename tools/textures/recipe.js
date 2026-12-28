@@ -181,7 +181,7 @@ function madeTable (p) {
       for (const [i, file] of f.more.entries()) { place(body, p.raw.get(file)); cut(f.pieces[i + 1]) }
     }
     if (f.kind === 7 || f.kind === 8) {
-      const { method, given, size, scale, lower, over, bones, without, turned = {}, picture, walk, waves, worn } = f.how
+      const { method, given, size, scale, lower, over, bones, without, turned = {}, picture, walk, waves, worn, afloat } = f.how
       body.varint(f.files.length - 1)
       for (const file of f.files.slice(1)) place(body, p.raw.get(file))
       body.text(method).varint(size[0]).varint(size[1]).varint(Math.round(scale * 10000)).varint(Math.round(lower * 1000)).varint(Math.round(over * 1000)).text(picture)
@@ -191,18 +191,28 @@ function madeTable (p) {
       for (const names of [bones, without]) { body.varint(names.length); for (const name of names) body.text(name) }
       body.varint(Object.keys(turned).length)
       for (const [name, turn] of Object.entries(turned)) { body.text(name).varint(turn.length > 3 ? 1 : 0); for (const n of turn) body.part(n) }
-      if (f.kind === 7) body.varint(worn ?? 0)
-      else {
+      const swing = moved => {
+        const all = Object.entries(moved).flatMap(([name, own]) => own.map(wave => [bones.indexOf(name), ...wave]))
+        body.varint(all.length)
+        for (const [bone, axis, far, times = 1, from = 0, more = 0] of all) {
+          if (bone < 0) throw new Error(`${method} has a wave for what is no bone`)
+          body.varint(bone).varint(axis).part(far).part(times).part(from).part(more)
+        }
+      }
+      if (f.kind === 7) {
+        body.varint(worn ?? 0)
+        if (afloat) {
+          const { free, lift, poses, called, dry, seats, rows } = afloat
+          body.part(free).part(lift).varint(poses).text(called).text(dry).varint(seats.length)
+          for (const n of seats) body.part(n)
+          swing(rows)
+        }
+      } else {
         body.text(walk).part(waves?.round ?? 0)
         if (waves) {
           const { faster = 1, gain = 1, rest = 0, legs = 0, clock = 0, bones: moved } = waves
           for (const n of [faster, gain, rest, legs, clock]) body.part(n)
-          const all = Object.entries(moved).flatMap(([name, own]) => own.map(wave => [bones.indexOf(name), ...wave]))
-          body.varint(all.length)
-          for (const [bone, axis, far, times = 1, from = 0, more = 0] of all) {
-            if (bone < 0) throw new Error(`${method} has a wave for what is no bone`)
-            body.varint(bone).varint(axis).part(far).part(times).part(from).part(more)
-          }
+          swing(moved)
         }
       }
     }
