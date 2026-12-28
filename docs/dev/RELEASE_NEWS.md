@@ -51,6 +51,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
   and a lit lamp now, and a sculk shrieker is a pale slab one sees in the dark (#748).
 - Without the pack, red, orange and yellow poplars and cherry trees have their color on every version that lacks them, as wool. They were green (#748).
 - On 1.12.2 and older a comparator that is on looks like one. It was dark and pointed the wrong way. And levers on a floor or a ceiling lie as they were set, not crosswise (#736).
+- `/fillbiome` changes the colors on 1.19.4 to 1.21.4 too. It threw players on 1.21.4 out of the game, and did nothing on the others (#785).
 - Mobs that stand still, item frames, paintings and armor stands stay in sight on 1.8 to 1.12.2 when a player takes the pack in the world. They were gone until they moved or the player
   came back, and nearly every player of 1.8 takes it there the first time (#662).
 - Cushions are as high as they are on 26.4.1 for players on 1.9 to 1.19.3, with or without the pack. They were flat as a carpet. And from 1.20.2 to 1.21.1 players sit on top of it, not a quarter of a block too low (#694).
