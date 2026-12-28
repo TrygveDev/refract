@@ -2,33 +2,40 @@
 
 ## Current target
 
-One native plugin on current Calcite. See the [install guide](../../plugin/README.md).
-Every [version](https://github.com/TrygveDev/refract/releases) is one `refract.calcite`, and
-`plugin/get-sdk.sh` pins the host revision the plugin is built and tested against. The next goal is that every item
-and block of 26.4.1 looks right and works on every client from 1.8 to 26.4.
+The next goal is for every block and item from 26.4.1 to look right and work on every version from 1.8 to 26.4.
+
+Each [release](https://github.com/TrygveDev/refract/releases) ships one native plugin, `refract.calcite`, for current Calcite.
+See the [install guide](../../plugin/README.md). The build and tests use the host revision in `plugin/get-sdk.sh`.
 
 ## Remaining work
 
-One section per area. Each entry says what a player notices, on which versions, how sure that is, and where a fix starts:
+Look up the area you are working on. Each entry tells you what players notice, which versions it affects and where to start a fix.
 
-- **measured**: seen in Mojang's own client, or with a bot against Calcite
-- **read in code**: follows from our code, the tables or the client's own files, not tried in play
-- **suspected**: a lead nobody has followed yet
+| Evidence | What we know |
+|---|---|
+| **measured** | We saw it in Mojang's own game or with a bot on Calcite. |
+| **read in code** | We found it in our code, the tables or the game's files. We have not tried it in play. |
+| **suspected** | Nobody has checked this lead yet. |
 
-Take an entry out in the pull request that fixes it, and add what you find. What a player notices in ordinary play also has a line in
-`docs/what-differs.json`, from which the [table of all versions](../COMPATIBILITY.md) is made ([how](TESTING.md#the-numbers-on-that-page)).
+Add new findings here. Remove an entry in the pull request that fixes it.
+For differences players notice in ordinary play, also update `docs/what-differs.json`.
+It supplies the [version table](../COMPATIBILITY.md). See [how the table works](TESTING.md#the-numbers-on-that-page).
 
-What somebody saw who looked at whole evenings in Mojang's own games, worst first, is in [EVENINGS](EVENINGS.md).
+For differences we found by comparing screenshots of a whole evening in Mojang's own game, see [Evenings](EVENINGS.md). The worst problems come first.
 
 ### Textures
 
-- **1.8 shows 209 of the 948 newer blocks as themselves**: 63 on states to spare, 45 such as banners and heads by the data beside them, and 101 whole blocks, near the player, by
-  [armor stands that hold up a picture for each side](LEGACY_TEXTURES.md#whole-blocks-on-18). None of those states is left that anything newer could use ([why](LEGACY_TEXTURES.md#18-to-1122)), and
-  the stands carry whole blocks and one lantern only: no stairs, slabs, plants or doors. *Measured.* Which blocks, and why not the others, is in [BLOCK_LOOKS](../BLOCK_LOOKS.md).
-  - A falling block would show any state and needs no item, but no state is left for it. And one that is hidden in the block below or behind what it shows would take that block's clicks: the game makes the box of
-    every entity 0.1 larger when it looks for what one points at (`Entity.getCollisionBorderSize`, *read in the 1.8.9 jar*), so it stands out by 0.09 at the sides and 0.08 on top.
-- **On 1.8 every lantern is an iron one that hangs**, near the player and with the pack. One that stands has its chain on too, as there is one item for a picture that is no whole block, and nearly all lanterns that the
-  game itself builds with hang (308 of 360 in its structures). The torch under it still has its flame, which shows on top, as up to 1.13.2. *Seen* in Mojang's own 1.8.9 and 1.8.3 beside 26.4.1 (runs 52236907234 and 52236883773).
+- **With the pack, 1.8 shows 209 of the 948 newer blocks with their own look.** *Measured.* The [block report](../BLOCK_LOOKS.md) lists the rest and explains why.
+  - 63 use spare states. [No useful spare states remain](LEGACY_TEXTURES.md#18-to-1122).
+  - 45 use extra block data. Banners and heads are examples.
+  - 101 full blocks use [armor stands with one picture per side](LEGACY_TEXTURES.md#whole-blocks-on-18) up close. The stands can show full blocks and one lantern. They cannot show stairs, slabs, plants or doors.
+  - A falling block could show any state without an item, but no state is free. Hiding it below or behind a block would also intercept clicks.
+    When you aim, 1.8.9 expands each entity's box by 0.1 (`Entity.getCollisionBorderSize`, *read in the 1.8.9 jar*).
+    That leaves 0.09 sticking out on the sides and 0.08 on top.
+- **On 1.8, every nearby lantern looks like a hanging iron lantern with the pack.** Even a standing lantern has a chain.
+  Only one item can carry a picture for a shape other than a full block. Of the 360 lanterns in the game's structures, 308 hang.
+  The torch underneath still shows a flame on top, as it does through 1.13.2.
+  *Seen* in Mojang's own 1.8.9 and 1.8.3 beside 26.4.1 (runs 52236907234 and 52236883773).
 - **On 1.8 a campfire's flames stand still** with the pack, and it doesn't smoke: that game moves a picture only if all of it has the same holes.
 - **On 1.8 a solid block comes a round trip late right under a block with such a stand, and beside a log that lies.** The game puts nothing there by itself and doesn't say what was clicked, so [Refract works it out](LEGACY_TEXTURES.md#whole-blocks-on-18).
   On top of all of them and beside all others it is there at once. Against a brewing stand nothing goes down there, as that game gives it one of two boxes by what was asked for last. Start: `engine/in_the_way.calx`.

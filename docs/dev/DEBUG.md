@@ -1,15 +1,16 @@
 # Debug mode: reading the output and reporting a glitch
 
-Debug mode records what Refract did to one connection. This page is for whoever reads that record.
-How an operator turns it on is in [plugin/README.md](../../plugin/README.md#debug-mode).
+Use debug mode to follow one connection and [turn a glitch into a report](#from-a-glitch-to-a-report).
+[Turn it on in the server settings](../../plugin/README.md#debug-mode), reproduce the problem once and disconnect.
+Start with [faults](#faults) in the [summary](#the-summary). Use [the trace](#the-trace) to follow individual packets.
 
-All output goes to the server log with the prefix `[refract]`. The plugin has no access to other files.
+Look for `[refract]` in the server log. The plugin cannot write a separate debug file.
 
 ## What is logged
 
 | When | Lines |
 |---|---|
-| Startup | `Settings:` with each flag and number of `config.toml` as Refract read it, lists that were changed, and of an address only that it is set. The harness compares this with what a test asked for and stops if they differ. Then `Debug mode is on`, and a warning for each mistake in `config.toml` |
+| Startup | `Settings:` shows how Refract read each flag and number in `config.toml` and which lists changed. For an address it only says whether you set one. The harness stops if the settings differ from the test request. Look next for `Debug mode is on` and a warning for each configuration error |
 | A packet is lost to a fault | A warning at once, for the first 3 occurrences of each distinct fault |
 | With `trace = true` | One line per packet, except those in `trace_skip` |
 | The player leaves | The summary |
@@ -20,8 +21,9 @@ With `debug` off, the log still gets one line for each kind of lost packet in a 
 Translation error in s758_759 for entity_effect on 759: not enough bytes: 1 wanted, 0 left (first for R758, 1.18.2 (protocol 758))
 ```
 
-A kind is the step, the packet and what went wrong. Its message isn't part of it, for that may have the number of a block or a mob. The next player who loses the same packet adds no line,
-and neither does the same one again. Past 64 kinds the log says that it leaves out the rest. And each connection that lost packets has one line of counts when it closes.
+Refract groups faults by step, packet and cause. The message can include a block or mob number, so it does not affect the grouping.
+The same fault on another connection produces no extra line. After 64 kinds, Refract warns that it will omit the rest.
+When a connection closes, the log gives counts if it lost packets.
 
 *Tried* on 24 December 2026 on Windows, with two handlers broken on purpose: 1.8.9, 1.16.5 and 1.18.2 lost six packets each, and the log got two such lines and three of counts.
 
@@ -139,29 +141,32 @@ line. Neither are login packets.
 
 ## From a glitch to a report
 
-1. Set `debug = true`, `trace = true` and your name in `trace_players`, and restart.
-2. Join with the client that shows the glitch. Do it **once**, away from other players, then leave.
-   Note what you did, in what order, and what you saw.
-3. Find it in the log. Look at faults first. If there are none, follow the packets:
-   - **A block won't break:** find the `C>S block_dig` lines. Is there a `stop_destroy` after
-     `start_destroy`, and are the position and face right on both sides? Then find the `block_change`
-     that follows. If it puts the old block back, the server refused the dig: compare the time
-     between the two digs with what the server expects for that block and tool.
-   - **An item is wrong, or comes back:** find `window_click`, `set_creative_slot` or `block_dig` with
-     `drop_item`, and the `set_slot`, `set_cursor_item` or `window_items` that follow. Compare
-     the slot, the item and the count on the two sides. Picking up is `collect`.
-   - **An entity or block looks wrong:** compare the two sides of `spawn_entity` or
-     `block_change`, then look up the ID in `docs/steps/mappings/`.
-4. Report:
-   - the client version, with its protocol from the summary, and any mods;
-   - the Refract version and the Calcite commit;
-   - what you did, what you expected and what happened, and whether a 26.4.1 client on the same server
-     does it right;
-   - the summary, and the trace from a second before the glitch to a second after.
-5. To reproduce it, replay the same actions with a bot of the same protocol.
-   [TESTING.md](TESTING.md) describes the harness, and `node plugin/debug-check.mjs --task <name> --clients
-   1.8.9 --mode trace --keep-logs <dir>` runs a bot with the trace on and keeps the log. Compare its
-   lines with the player's: a real client often sends something the bot does not.
+1. Set `debug = true` and `trace = true`. Add your name to `trace_players` and restart the server.
+2. Join on the affected version. Reproduce the problem **once**, away from other players, then disconnect.
+   Write down each action in order and what you saw.
+3. Check the log for [faults](#faults). If you find none, use the table below to follow the packets.
+
+| Symptom | What to look for |
+|---|---|
+| A block will not break | Find `C>S block_dig`. Check that `stop_destroy` follows `start_destroy` and compare positions and faces on both sides. If the next `block_change` restores the old block, the server refused the dig. Compare the time between the two digs with the time the server expects for that block and tool. |
+| An item looks wrong or comes back | Find `window_click`, `set_creative_slot` or `block_dig` with `drop_item`. Check the following `set_slot`, `set_cursor_item` or `window_items`. Compare slot, item and count on both sides. Look for `collect` when you pick up an item. |
+| An entity or block looks wrong | Compare both sides of `spawn_entity` or `block_change`. Look up the ID in `docs/steps/mappings/`. |
+
+**Include these details in the report**
+
+- Your game version, the protocol number from the summary and any mods
+- The Refract version and Calcite commit
+- The steps, expected result, actual result and whether the same steps work on 26.4.1 on that server
+- The summary and the trace from one second before the problem to one second after
+
+**To reproduce the problem with a bot**, repeat the actions with the same protocol.
+For example, this [harness](TESTING.md) command runs a bot on 1.8.9 with tracing on and saves the log.
+
+```sh
+node plugin/debug-check.mjs --task <name> --clients 1.8.9 --mode trace --keep-logs <dir>
+```
+
+Compare the two traces. A player's game often sends packets the bot does not.
 
 ## In the code
 
