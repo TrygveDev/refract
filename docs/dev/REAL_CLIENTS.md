@@ -226,6 +226,7 @@ A scene is a JSON object. Every part is optional, and they are played in this or
 | `protected` | How many blocks around the world's spawn only operators may change, `spawn-protection` in `server.properties`. It holds as soon as the server has an operator, such as after the command `op Somebody`, and until the last is gone. |
 | `subtitles` | `true` to have the client write the sounds it plays in the corner, as its own setting does (1.9 and newer). That is how to see on a picture what a player hears. `sounds` below reads it from the game's own log. |
 | `view` | How many chunks far the server and the game show the world, which is 4 unless you say otherwise. Most servers run 10. |
+| `fast_graphics` | `true` starts the game with its graphics set to fast (`fancyGraphics` in its options, and `graphicsMode` from 1.16 on). Up to 1.12.2 leaves are whole blocks to it then, and what is behind them isn't drawn. |
 | `max_fps` | How many pictures a second the game may draw, which is 30 unless you say otherwise. `260` lifts the limit, to read on the debug screen what something costs it. |
 | `commands` | Server commands, in 26.4.1's syntax and without the slash. `{player}` is the player's name. |
 | `gallery` | Versions, such as `["1.16.5", "1.21.1"]`: every block the pack for that version shows, 63 a picture, and then the real blocks that lent them a state. A game that is in the list shows its own pack's only, and any other shows them all, so with 26.4.1 beside them in `versions` you see what they should look like. `bin/compare-gallery.js` compares the two. |

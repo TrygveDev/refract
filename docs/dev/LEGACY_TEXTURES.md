@@ -282,10 +282,14 @@ A coat is for the eye only. The sound, the crumbs of a broken block and the map'
 
 ### 1.8 to 1.12.2
 
-These games have no spare states, only spare *lines*. The client's code says which line of a blockstates file draws a state, and leaves out what it
-finds doesn't show. So a pack can't give one state a look of its own, and all states of a line have to lend themselves together. `facts/OldLooks.java`
-asks each client for its lines and `old.js` finds the spare ones by the same measure as above: 106 on 1.8.9, 114 on 1.9 to 1.12.2. Fewer than 30 of them are
-full cubes:
+The client's code says which *line* of a blockstates file draws a state here, and leaves out what it finds doesn't show. So on 1.8 there are no spare states, only spare lines: a pack can't give one state a look
+of its own, and all states of a line have to lend themselves together. `facts/OldLooks.java` asks each client for its lines and `old.js` finds the spare ones by the same measure as above: 106 on 1.8.9, 114 on 1.9
+to 1.12.2. Fewer than 30 of them are full cubes.
+
+**From 1.9 on the states of a line can look unlike each other after all.** A blockstates file can have parts with conditions there (`multipart`), and a condition sees all of a state, also what its line leaves out: whether leaves fall, or how
+old a sugar cane is (read in the 1.9.4 and 1.12.2 jars). That gives 33 more, and six doors and six gates. Such a file has to say what all states of the block look like, so it begins with the game's own look for those that aren't lent (`lineFile` in `blocks.js`). That one is
+first because the bits that fly off a block that breaks are always of the first part, whatever the state: cherry leaves on an oak's break into bits of oak leaves, as they did when they were a stand-in. In `old.js` such a state has a line of its own,
+`oak_leaves#normal?check_decay=false,decayable=true`, and `BESIDES` has the blocks it is done for.
 
 | Lines | The real block then goes as |
 |---|---|
@@ -296,6 +300,9 @@ full cubes:
 | Mushroom blocks with pores or stem on all sides, and the numbers that mean nothing | A mushroom block that looks the same |
 | Plates with a signal, farmland that is a little wet, saplings about to grow, crops between two pictures, the age of a chorus flower (1.9 and newer) | The same without |
 | Daylight detectors with a signal | One without. Only the straw bed lies as low |
+| Leaves by whether they fall and whether the server is about to look at them (1.9 and newer), 18 | Leaves that stay, which is what a player's own game puts down |
+| Sugar cane by its age (1.9 and newer), 15 | Young cane, which is what a player's own game puts down |
+| Doors and gates of wood with a signal (1.9 and newer), six of each | One without |
 
 They are full. What was free on 1.8 to 1.12.2 is 22 lines of a daylight detector, one of a plate or three of farmland, and nothing newer that
 players meet is as low as those, but for two. On 1.8, which has nothing to lay over a stand-in, a dirt path has one of farmland, and a campfire goes on a daylight
@@ -310,7 +317,12 @@ Because there are so few, some rules are other than on 1.13 and newer:
 - **On 1.9 to 1.12.2 what looks most unlike its stand-in goes first.** An armor stand shows any block near the player. Only a spare line does from afar, where one sees no more of a block than its color: a red poplar was a green tree
   from across a field, and turned red as one walked up to it. So after what the ground is made of comes what is farthest from its stand-in in color (`far.js`). What grows counts twice as much as what houses are built of,
   and that more than twice as much as the rest. Planks come right after the trees, however near they are to their stand-in: one house of them can take all the stands a game gets. What lies in stone comes last, as nobody sees it from afar (`fromAfar`).
-- **Leaves may go as a whole block there.** Next to no line is left for one that can be seen through. The holes at the edge of such a tree are black and not sky, as in those games' own leaves with the graphics set to fast.
+- **On 1.9 to 1.12.2 leaves go first, on leaves.** There are 18 states of those and eight newer kinds, and a forest has them by the hundreds, for which there are no stands. Until 28 December 2026 only pale oak and yellow poplar had a line on 1.12.2, as a
+  chorus flower. The others were stands: a cherry grove was a wood of birches 32 blocks away, and nearer too, once the 512 stands were used.
+- **A newer door is an older one with a signal.** A signal shows nowhere, and the upper half of a door tells it to the lower (`BlockDoor.getActualState`), so that one state of the upper half makes both look like the newer door. It opens at a click, before the
+  server has answered. There are six for seven newer woods, so doors of copper stay stands, as do one door and one gate of wood. Those are the ones nearest to their stand-in in color (`openers` in `old.js`).
+- **Soul fire stays orange.** A fire has an age as well, but where something solid is below it these games draw it as a new one, whatever was sent (`BlockFire.getActualState`, 1.9.4 to 1.12.2 jars). *Tried* in Mojang's own (run 52269215419): it was blue on 1.9.4, where soul soil went as farmland that day, and orange on 1.12.2.
+- **Leaves carry whole blocks only.** With the graphics set to fast these games don't draw the side of a block that leaves lie on (`BlockLeaves.isOpaqueCube`, 1.9.4 and 1.12.2 jars). A bush there would leave a hole in the ground.
 - **Stone that lies on its side stands up.** Basalt, deepslate and their like take one line and not three. They are the same on every side but
   two, and hardly anyone lays them down. A trunk keeps all three or gets none, because its rings would be on the wrong side.
 - **What has a stand-in of its own kind waits**: a jungle button that shows as another button, a flower that shows as a flower. So does what fits badly.

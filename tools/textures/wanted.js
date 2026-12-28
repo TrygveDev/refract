@@ -109,20 +109,22 @@ const BURIED = /(_ore|^ancient_debris|^raw_\w+_block|^infested_\w+|^(budding_)?a
 // with their two states, so that no tree has to wait for a house.
 const PLANKS = /_planks$/
 const LEAST = 15
+// Leaves have states to go on that fit nothing else as well, and there are just enough for all kinds. A forest is hundreds of them.
+const LEAVES = /_leaves$/
 // What only grows where a player has sown it, though a feature names it.
 const SOWN = /_crop$/
 // What houses are built of: there are stairs or slabs of it.
 const built = name => { const base = name.replace(/_planks$|_block$|s$/, ''); return blocks.has(`${base}_stairs`) || blocks.has(`${base}_slab`) }
 
 /**
- * The order for a game with room for few that lays coats over the rest (coats.js), which are there for the nearest blocks only: what the ground is made of as `inOrder`
+ * The order for a game with room for few that lays coats over the rest (coats.js), which are there for the nearest blocks only: leaves, what the ground is made of as `inOrder`
  * has it, then what looks most unlike its stand-in from afar, for each state it takes. `unlike` gives that for a block (`apartBy` in far.js), or null. What grows in the wild counts twice as much as what
  * houses are built of, and that more than twice as much as anything else, of which there is one here and there. Planks count for `LEAST` at least. What lies in stone comes last.
  */
 export function fromAfar (list, often, unlike) {
   const rank = new Map(inOrder(list, often, true).map((b, i) => {
     const { place, wild } = often.get(b.name)
-    const group = b.name === FIRST ? 0 : BURIED.test(b.name) || b.name === LAST ? 3 : place === 0 ? 1 : 2
+    const group = b.name === FIRST || LEAVES.test(b.name) ? 0 : BURIED.test(b.name) || b.name === LAST ? 3 : place === 0 ? 1 : 2
     const much = place === 1 && wild && !SOWN.test(b.name) ? 1 : built(b.name) ? 0.5 : 0.2
     const far = Math.max((unlike(b) ?? 0) * much, PLANKS.test(b.name) ? LEAST : 0)
     return [b, [group, group === 2 ? -far / b.looks.length : 0, i]]
