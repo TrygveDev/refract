@@ -80,6 +80,16 @@ const NEW: i32 = FAR - 2
 /// How many blocks a piston pushes at most.
 const PUSHED: i32 = 12
 
+/// What lies under vines up to 1.12.2 is one that hangs on nothing (`looseVine` in tools/textures/under.js). Below a solid block the game says by itself that it hangs there, and one that hangs on one side alone can only be aimed at
+/// there: in the topmost sixteenth of the block (`BlockVine.getBoundingBox`, 1.12.2 jar). So nobody could pick the berries right under a ceiling, and a tuft of green showed there. In that place no player has their feet,
+/// so there is nothing to climb, and such vines have a sapling that isn't drawn, as flowers do. Lichen and the like lie flat against the ceiling, and are right with the vine.
+const LOOSE: i32 = 10536
+const SAPLING: i32 = 31
+const HANGS: [(i32, i32); 2] = [(25163, 25216), (35723, 35776)]
+
+/// In `Coated.shut`: a solid block is above.
+const ROOF: i32 = 2
+
 /// In `Coated.shut`: the block two below is solid. On 1.8 what shows the lower side is as bright as that place, so it would be black.
 const TWO_BELOW: i32 = 64
 
@@ -307,6 +317,8 @@ pub struct Laid {
     pub how: How
     /// `Coats.unders`, as 26.3 calls them.
     pub unders: List<i32> = []
+    /// The places of `LOOSE` and of `SAPLING` in there, from 1 on, or 0.
+    loose: (i32, i32) = (0, 0)
     chunks: Map<i64, List<Coated>>
     shown: Map<i64, Shown>
     /// Where the player is, and where they were when the nearest were looked for. None if what is near changed since.
@@ -462,7 +474,7 @@ fn nearest(chunks: Map<i64, List<Coated>>, coats: Coats, most: usize, far: i32, 
                     if shown.contains(key_of(at)) { as = held(away) } else if away > NEW * NEW { continue }
                 }
                 counts[usize.wrap(as)] += count
-                all.push(Near { away: away, counts: as, at: at, kind: kind, sides: sides })
+                all.push(Near { away: away, counts: as, at: at, kind: kind, sides: sides, hangs: shut & ROOF != 0 and HANGS.any(|h| state >= h.0 and state <= h.1) })
             }
         }
     }
@@ -474,6 +486,9 @@ fn nearest(chunks: Map<i64, List<Coated>>, coats: Coats, most: usize, far: i32, 
     }
     return limit
 }
+
+// The place of block state `state` in `unders`, from 1 on, or 0.
+fn place_among(unders: List<i32>, state: i32) -> i32 { return if let i = unders.position(|u| u == state) { i32.wrap(i) + 1 } else { 0 } }
 
 fn chunk_key(x: i32, z: i32) -> i64 { return (i64(x) << 32) | (i64(z) & 0xFFFFFFFF) }
 
@@ -549,6 +564,8 @@ struct Near {
     at: Position
     kind: usize
     sides: i32
+    /// Whether it is one of `HANGS` right under a solid block.
+    hangs: bool
 }
 
 impl Laid {
@@ -579,6 +596,7 @@ impl Laid {
         self.coats = coats.copy()
         self.how = how
         self.unders = unders
+        self.loose = (place_among(coats.unders, LOOSE), place_among(coats.unders, SAPLING))
     }
 
     /// What the client has for block state `state` at `at` if that isn't the usual stand-in, as 26.3 calls it. Ask after `look`.
@@ -915,6 +933,7 @@ impl Laid {
             let key = key_of(near.at)
             let state = kinds[near.kind].state
             var under = kinds[near.kind].under.place
+            if near.hangs and under > 0 and under == self.loose.0 and self.loose.1 > 0 { under = self.loose.1 }
             let leans = kinds[near.kind].under.leans
             var way = if self.plates { (0, 0, 0, ring_of(near.away)) } else if kinds[near.kind].under.unseen { (0, 0, 0, 0) } else { moved(near.at, near.away, eye) }
             var (first, ids, was, moved_before, had) = (0, IN_ORDER, 0, way, 0)
@@ -1228,6 +1247,47 @@ fn what_lies_under_a_coat_is_told_when_it_comes_and_goes() {
     assert(laid.under(at, one) == none and told_of(mut laid, at) == lies and laid.under(at, one) == some(lies))
     laid.unload(0, -2)
     assert(told_of(mut laid, at) == 0 and laid.shown.is_empty())
+}
+
+@test
+fn vines_right_under_a_ceiling_can_be_aimed_at() {
+    // Cave vines with berries, and weeping vines. The later games have no vine under them.
+    for (client, vines) in [(110, 35723), (110, 25163), (210, 35723), (316, 35723), (335, 25189), (340, 35723), (340, 35776)] {
+        let looks = looks_for(client)
+        // Something else with a vine under it, such as glow lichen.
+        var flat = -1
+        for (first, count) in looks.coats.runs() {
+            for state in first..first + count { if looks.coats.lies(state) == some(LOOSE) and not HANGS.any(|h| state >= h.0 and state <= h.1) { flat = state } }
+        }
+        assert(flat != -1 and looks.coats.lies(vines) == some(LOOSE), "{client}")
+        var laid = Laid.new()
+        laid.serve(client)
+        laid.dress(looks.coats, looks.how, MOST, unders: looks.coats.unders.copy())
+        laid.went((0.5, 64.0, 0.5))
+        let (at, over) = (Position { x: 3, y: 66, z: 2 }, Position { x: 3, y: 67, z: 2 })
+        laid.set(at, vines)
+        assert(told_of(mut laid, at) == LOOSE, "{client}: {vines}")
+        laid.set(over, 1)
+        assert(told_of(mut laid, at) == SAPLING and laid.under(at, vines) == some(SAPLING), "{client}: {vines}")
+        laid.set(over, 0)
+        assert(told_of(mut laid, at) == LOOSE, "{client}: {vines}")
+        laid.set(over, 1)
+        laid.set(at, flat)
+        // The packet that says so brings what lies under it.
+        _ = laid.look()
+        assert(laid.under(at, flat) == some(LOOSE), "{client}: {flat}")
+        // A chunk brings the same, however many there are of each in a section.
+        var section = Coated.new(4)
+        var solid: [u64; 64] = [0; 64]
+        for (i, place) in [Position { x: 2, y: 66, z: 2 }, at].enumerate() {
+            section.add(usize.wrap(index_of(place)), vines, looks.coats.count(vines))
+            if i == 1 { solid[usize.wrap(index_of(over) >> 6)] = 1u64 << u64.wrap(index_of(over) & 63) }
+        }
+        section.lies_in(solid)
+        laid.load(0, 0, [section].to_list())
+        _ = laid.look()
+        assert(laid.under(at, vines) == some(SAPLING) and laid.under(Position { x: 2, y: 66, z: 2 }, vines) == some(LOOSE), "{client}: {vines}")
+    }
 }
 
 @test
