@@ -339,6 +339,7 @@ A mob Mojang changes in a later version comes out right by itself, as long as it
 - **A wolf holds its tail as high as one in full health**, doesn't tilt its head for a bone and doesn't shake itself. Its armor has no color and no cracks, and none on the legs, which would be four more parts for a few dots.
   A pale one is the game's own wolf, so its armor isn't seen.
 - **What a nautilus or a happy ghast wears has no glint** if it is enchanted, and the ropes of a ghast that holds others on leashes aren't on its harness.
+- **A glow squid has no sparks around it** up to 1.16.5. Its own game makes them (`GlowSquid.aiStep`), and these games have no such particle. All squids swim at the usual pace, and one that was dark is bright again at once.
 - **A boat of a newer wood doesn't rock** when it is hit or over bubbles, because that is what hides the stand-in.
 - **Who sits on a bamboo raft sits a third of a block too low** up to 1.19.2, with their legs in it: these games have only boats, which are as deep as that.
 - **Who sits in a boat of a newer wood** loses what is below its rim for two or three ticks when it comes over the border of such a part of the world, up to 1.13.2, and for as long as it stands where one ends right above its floor.
