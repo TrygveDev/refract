@@ -61,9 +61,9 @@
   "three blocks placed": {
    "planks, front": "7b7575 7a7373 7b7675 7a7775 787473 797574 696464 686363 696464",
    "planks, top": "e1d8d7 dfd7d5 e1d7d6 dbd1d0 dcd3d1 dbcfce e2d9d8 e2d9d8 e0d5d4",
-   "bricks, front": "61270b 5f2307 622608 6b340f 6b3412 6b310d 652e0d 66300e 5f290e",
+   "bricks, front": "6e2c0c 6b2708 6f2b09 703610 703612 70330d 602c0c 622d0d 5b270d",
    "bricks, top": "ce5817 c45319 c85419 c55216 d36219 cb5818 c9591a cd5c19 c95619",
-   "leaf litter": "475f46 4a6248 4c654a 4a563e 505d43 51664a 495e45 59563c 546045"
+   "leaf litter": "455c44 496147 4c654a 49543d 4f5c42 51664a 475b43 59563c 546045"
   },
   "chest": {
    "planks": "a9a6a5 d6cecd a3a09f 918c8c 8f8988 838080 8c8989 7b7676 a8a7a7",
@@ -80,7 +80,7 @@
   },
   "played on": {
    "front": "7b7575 787171 797372 7a7675 787372 7a7675 6b6767 696564 6b6666",
-   "top": "ded5d3 e0d7d6 e0d7d6 dad0ce ddd4d2 d8cccb e5dbda e3dad8 e1d7d6"
+   "top": "d7cecd d9d1d0 dad1d0 d6cbca d9d0ce d3c8c7 e2d9d8 e0d7d6 ded4d3"
   }
  },
  "1.9.1": {
@@ -103,9 +103,9 @@
   "three blocks placed": {
    "planks, front": "7b7575 7a7373 7b7675 7a7775 787473 797574 696464 686363 696464",
    "planks, top": "e1d8d7 dfd7d5 e1d7d6 dbd1d0 dcd3d1 dbcfce e2d9d8 e2d9d8 e0d5d4",
-   "bricks, front": "61270b 5f2307 622608 6b340f 6b3412 6b310d 652e0d 66300e 5f290e",
+   "bricks, front": "6e2c0c 6b2708 6f2b09 703610 703612 70330d 602c0c 622d0d 5b270d",
    "bricks, top": "ce5817 c45319 c85419 c55216 d36219 cb5818 c9591a cd5c19 c95619",
-   "leaf litter": "475f46 4a6248 4c654a 4a563e 505d43 51664a 495e45 59563c 546045"
+   "leaf litter": "455c44 496147 4c654a 49543d 4f5c42 51664a 475b43 59563c 546045"
   },
   "chest": {
    "planks": "a9a6a5 d6cecd a3a09f 918c8c 8f8988 838080 8c8989 7b7676 a8a7a7",
@@ -122,7 +122,7 @@
   },
   "played on": {
    "front": "7b7575 787171 797372 7a7675 787372 7a7675 6b6767 696564 6b6666",
-   "top": "ded5d4 e0d7d6 e0d7d6 dbd0cf ddd4d3 d8cccb e5dbda e3dad8 e1d7d6"
+   "top": "d8cfce dad1d0 dad1d0 d6ccca d9d0cf d4c8c7 e2d9d8 e1d7d6 ded4d3"
   }
  },
  "1.9.2": {
@@ -145,9 +145,9 @@
   "three blocks placed": {
    "planks, front": "7b7575 7a7373 7b7675 7a7775 787473 797574 696464 686363 696464",
    "planks, top": "e1d8d7 dfd7d5 e1d7d6 dbd1d0 dcd3d1 dbcfce e2d9d8 e2d9d8 e0d5d4",
-   "bricks, front": "61270b 5f2307 622608 6b340f 6b3412 6b310d 652e0d 66300e 5f290e",
+   "bricks, front": "6e2c0c 6b2708 6f2b09 703610 703612 70330d 602c0c 622d0d 5b270d",
    "bricks, top": "ce5817 c45319 c85419 c55216 d36219 cb5818 c9591a cd5c19 c95619",
-   "leaf litter": "475f46 4a6248 4c654a 4a563e 505d43 51664a 495e45 59563c 546045"
+   "leaf litter": "455c44 496147 4c654a 49543d 4f5c42 51664a 475b43 59563c 546045"
   },
   "chest": {
    "planks": "a9a6a5 d6cecd a3a09f 918c8c 8f8988 838080 8c8989 7b7676 a8a7a7",
@@ -164,7 +164,7 @@
   },
   "played on": {
    "front": "7b7575 787171 797372 7a7675 787372 7a7675 6b6767 696564 6b6666",
-   "top": "ded5d4 e0d7d6 e1d8d7 dbd0cf ddd4d3 d8cccb e5dcda e3dad9 e1d7d6"
+   "top": "d7cfcd dad1d0 dad1d0 d6cbca d9d0ce d3c8c7 e2d9d8 e0d7d6 ded4d3"
   }
  },
  "1.9.4": {
@@ -187,9 +187,9 @@
   "three blocks placed": {
    "planks, front": "7b7575 7a7373 7b7675 7a7775 787473 797574 696464 686363 696464",
    "planks, top": "e1d8d7 dfd7d5 e1d7d6 dbd1d0 dcd3d1 dbcfce e2d9d8 e2d9d8 e0d5d4",
-   "bricks, front": "61270b 5f2307 622608 6b340f 6b3412 6b310d 652e0d 66300e 5f290e",
+   "bricks, front": "6e2c0c 6b2708 6f2b09 703610 703612 70330d 602c0c 622d0d 5b270d",
    "bricks, top": "ce5817 c45319 c85419 c55216 d36219 cb5818 c9591a cd5c19 c95619",
-   "leaf litter": "475f46 4a6248 4c654a 4a563e 505d43 51664a 495e45 59563c 546045"
+   "leaf litter": "455c44 496147 4c654a 49543d 4f5c42 51664a 475b43 59563c 546045"
   },
   "chest": {
    "planks": "a9a6a5 d6cecd a3a09f 918c8c 8f8988 838080 8c8989 7b7676 a8a7a7",
@@ -206,7 +206,7 @@
   },
   "played on": {
    "front": "7b7575 787171 797372 7a7675 787372 7a7675 6b6767 696564 6b6666",
-   "top": "dfd6d4 e1d8d6 e1d8d7 dbd0cf ddd4d3 d8cccb e6dcdb e4dad9 e1d7d6"
+   "top": "d8cfce dad2d0 dad2d0 d6cccb d9d0cf d4c8c7 e2d9d8 e1d7d6 ded4d3"
   }
  },
  "1.10.2": {
@@ -229,7 +229,7 @@
   "three blocks placed": {
    "planks, front": "7b7575 7a7373 7b7675 7a7775 787473 797574 696464 686363 696464",
    "planks, top": "e1d8d7 dfd7d5 e1d7d6 dbd1d0 dcd3d1 dbcfce e2d9d8 e2d9d8 e0d5d4",
-   "bricks, front": "61270b 5f2307 622608 6b340f 6b3412 6b310d 652e0d 66300e 5f290e",
+   "bricks, front": "6e2c0c 6b2708 6f2b09 703610 703612 70330d 602c0c 622d0d 5b270d",
    "bricks, top": "ce5817 c45319 c85419 c55216 d36219 cb5818 c9591a cd5c19 c95619",
    "leaf litter": "475f46 4a6248 4c654a 4a563e 505d43 51664a 495e45 59563c 546045"
   },
@@ -248,7 +248,7 @@
   },
   "played on": {
    "front": "7b7575 787171 797372 7a7675 787372 7a7675 6b6767 696564 6b6666",
-   "top": "ded5d3 e0d7d6 e0d7d6 dbd0cf ddd4d3 d8cccb e5dbda e3dad8 e1d7d6"
+   "top": "d7cecd d9d0cf d9d1cf d5cbca d8cfce d3c7c6 e2d8d7 e0d7d6 ded4d3"
   }
  },
  "1.11": {
@@ -271,7 +271,7 @@
   "three blocks placed": {
    "planks, front": "7b7575 7a7373 7b7675 7a7775 787473 797574 696464 686363 696464",
    "planks, top": "e1d8d7 dfd7d5 e1d7d6 dbd1d0 dcd3d1 dbcfce e2d9d8 e2d9d8 e0d5d4",
-   "bricks, front": "61270b 5f2307 622608 6b340f 6b3412 6b310d 652e0d 66300e 5f290e",
+   "bricks, front": "6e2c0c 6b2708 6f2b09 703610 703612 70330d 602c0c 622d0d 5b270d",
    "bricks, top": "ce5817 c45319 c85419 c55216 d36219 cb5818 c9591a cd5c19 c95619",
    "leaf litter": "475f46 4a6248 4c654a 4a563e 505d43 51664a 495e45 59563c 546045"
   },
@@ -290,7 +290,7 @@
   },
   "played on": {
    "front": "7b7575 787171 797372 7a7675 787372 7a7675 6b6767 696564 6b6666",
-   "top": "ded5d3 e0d7d6 e0d7d6 dad0cf ddd4d2 d8cccb e5dbda e3dad8 e1d7d6"
+   "top": "d9d0cf dbd2d1 dbd3d1 d7cccb d9d0cf d4c8c7 e3d9d8 e1d8d7 ded5d4"
   }
  },
  "1.11.2": {
@@ -313,7 +313,7 @@
   "three blocks placed": {
    "planks, front": "7b7575 7a7373 7b7675 7a7775 787473 797574 696464 686363 696464",
    "planks, top": "e1d8d7 dfd7d5 e1d7d6 dbd1d0 dcd3d1 dbcfce e2d9d8 e2d9d8 e0d5d4",
-   "bricks, front": "61270b 5f2307 622608 6b340f 6b3412 6b310d 652e0d 66300e 5f290e",
+   "bricks, front": "6e2c0c 6b2708 6f2b09 703610 703612 70330d 602c0c 622d0d 5b270d",
    "bricks, top": "ce5817 c45319 c85419 c55216 d36219 cb5818 c9591a cd5c19 c95619",
    "leaf litter": "475f46 4a6248 4c654a 4a563e 505d43 51664a 495e45 59563c 546045"
   },
@@ -332,7 +332,7 @@
   },
   "played on": {
    "front": "7b7575 787171 797372 7a7675 787372 7a7675 6b6767 696564 6b6666",
-   "top": "dfd6d4 e1d8d6 e1d8d7 dbd0cf ddd4d3 d8cccb e6dcdb e4dbd9 e2d8d7"
+   "top": "d9d0cf dbd2d1 dbd3d1 d7cccb d9d0cf d4c8c7 e3d9d8 e1d8d7 ded5d4"
   }
  },
  "1.12": {
@@ -355,9 +355,9 @@
   "three blocks placed": {
    "planks, front": "7b7575 7a7373 7b7675 7a7775 787473 797574 696464 686363 696464",
    "planks, top": "e1d8d7 dfd7d5 e1d7d6 dbd1d0 dcd3d1 dbcfce e2d9d8 e2d9d8 e0d5d4",
-   "bricks, front": "61270b 5f2307 622608 6b340f 6b3412 6b310d 652e0d 66300e 5f290e",
+   "bricks, front": "6e2c0c 6b2708 6f2b09 703610 703612 70330d 602c0c 622d0d 5b270d",
    "bricks, top": "ce5817 c45319 c85419 c55216 d36219 cb5818 c9591a cd5c19 c95619",
-   "leaf litter": "475f46 4a6248 4c654a 4a563e 505d43 51664a 495e45 59563c 546045"
+   "leaf litter": "4f694d 4d674b 4c654b 515e44 526046 51664b 51674c 5b593e 546046"
   },
   "chest": {
    "planks": "a9a6a5 d6cecd a3a09f 918c8c 8f8988 838080 8c8989 7b7676 a8a7a7",
@@ -374,7 +374,7 @@
   },
   "played on": {
    "front": "7b7575 787171 797372 7a7675 787372 7a7675 6b6767 696564 6b6666",
-   "top": "dfd6d4 e1d8d6 e1d8d7 dbd0cf ddd4d3 d8cccb e6dcdb e4dad9 e1d8d7"
+   "top": "dad1cf dcd3d2 dcd3d2 d7cdcc dad1d0 d5c9c8 e3dad9 e1d8d7 dfd5d4"
   }
  },
  "1.12.1": {
@@ -397,9 +397,9 @@
   "three blocks placed": {
    "planks, front": "7b7575 7a7373 7b7675 7a7775 787473 797574 696464 686363 696464",
    "planks, top": "e1d8d7 dfd7d5 e1d7d6 dbd1d0 dcd3d1 dbcfce e2d9d8 e2d9d8 e0d5d4",
-   "bricks, front": "61270b 5f2307 622608 6b340f 6b3412 6b310d 652e0d 66300e 5f290e",
+   "bricks, front": "6e2c0c 6b2708 6f2b09 703610 703612 70330d 602c0c 622d0d 5b270d",
    "bricks, top": "ce5817 c45319 c85419 c55216 d36219 cb5818 c9591a cd5c19 c95619",
-   "leaf litter": "475f46 4a6248 4c654a 4a563e 505d43 51664a 495e45 59563c 546045"
+   "leaf litter": "4f694d 4d674b 4c654b 515e44 526046 51664b 51674c 5b593e 546046"
   },
   "chest": {
    "planks": "a9a6a5 d6cecd a3a09f 918c8c 8f8988 838080 8c8989 7b7676 a8a7a7",
@@ -416,7 +416,7 @@
   },
   "played on": {
    "front": "7b7575 787171 797372 7a7675 787372 7a7675 6b6767 696564 6b6666",
-   "top": "ded5d3 e0d7d6 e0d7d6 dad0cf ddd4d2 d8cccb e5dbda e3dad8 e1d7d6"
+   "top": "d9d0cf dbd2d1 dbd3d1 d7cccb d9d0cf d4c8c7 e3d9d8 e1d8d7 dfd5d4"
   }
  },
  "1.12.2": {
@@ -439,9 +439,9 @@
   "three blocks placed": {
    "planks, front": "7b7575 7a7373 7b7675 7a7775 787473 797574 696464 686363 696464",
    "planks, top": "e1d8d7 dfd7d5 e1d7d6 dbd1d0 dcd3d1 dbcfce e2d9d8 e2d9d8 e0d5d4",
-   "bricks, front": "61270b 5f2307 622608 6b340f 6b3412 6b310d 652e0d 66300e 5f290e",
+   "bricks, front": "6e2c0c 6b2708 6f2b09 703610 703612 70330d 602c0c 622d0d 5b270d",
    "bricks, top": "ce5817 c45319 c85419 c55216 d36219 cb5818 c9591a cd5c19 c95619",
-   "leaf litter": "475f46 4a6248 4c654a 4a563e 505d43 51664a 495e45 59563c 546045"
+   "leaf litter": "4f694d 4d674b 4c654b 515e44 526046 51664b 51674c 5b593e 546046"
   },
   "chest": {
    "planks": "a9a6a5 d6cecd a3a09f 918c8c 8f8988 838080 8c8989 7b7676 a8a7a7",
@@ -458,7 +458,7 @@
   },
   "played on": {
    "front": "7b7575 787171 797372 7a7675 787372 7a7675 6b6767 696564 6b6666",
-   "top": "ded5d4 e0d7d6 e0d8d6 dbd0cf ddd4d3 d8cccb e5dcda e3dad9 e1d7d6"
+   "top": "d9d0cf dbd2d1 dbd3d1 d7cccb d9d0cf d4c8c7 e3d9d8 e1d8d7 ded5d4"
   }
  },
  "1.13": {

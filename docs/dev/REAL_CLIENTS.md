@@ -100,6 +100,8 @@ gh run download <id> -D out
 node tests/harness/bin/looks.js out/client-*/*/refract/report.json
 ```
 
+That records all of a visit. Compare it with an earlier good one first: where nothing changed, two visits can lie on either side of what is recorded, because of crumbs that fly by among other things. The top of a log on 1.9.4 was 5 off both ways, so 10 apart (runs 52374057700 and 52406822256). Keep the old color in such a place, or the next visit is red by chance.
+
 ### All 52 before a release
 
 `release-file.yml` plays them all with the file it builds, on the public Calcite named there ([BUILDING](BUILDING.md#a-release)). To play them again, or without the rest:
