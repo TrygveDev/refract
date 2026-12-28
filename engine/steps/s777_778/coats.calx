@@ -87,7 +87,7 @@ const SPECTATOR: i32 = 3
 const GHOSTS: i32 = 755
 
 /// How many times as high as in its model crossed planes, a torch or a chain is drawn (`STRETCH` in tools/textures/coats.js). A game takes the light on a face from where it looks in the model, so that they are as bright as in a block.
-const STRETCH: f32 = 8192.0
+const STRETCH: f32 = 2048.0
 /// How it is turned then, by `Model.stretched` less 1 (`TURNS` in tools/textures/shown.js): crossed planes, a torch, a torch on a wall to the east, south, west and north, and one plane of two that lie along x or z.
 const TURNS: [(f32, f32, f32, f32); 10] = [
     (0.0, 0.38268343, 0.0, 0.92387953),

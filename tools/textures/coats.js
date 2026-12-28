@@ -81,9 +81,10 @@ const HAIR = 0.01
 
 // Two upright planes from corner to corner (`models/block/cross.json`, and that of dripstone), such as a flower's, are as bright in a block as what looks up, and so are a torch and a chain. On an item every face has the light of where it
 // looks, so that a crystal of ice was as dark as a wall in the shade. The game takes for that which side a face is nearest to in the model. So there they lie almost flat, `STRETCH` times as low as they are high, and look up,
-// and the display draws the model so many times as high and then turns it (`STRETCH` in engine/steps/s777_778/coats.calx, `TURNS` in shown.js). They lean by 1/200 of a pixel then. What looks up in the model may look up to 45 degrees
+// and the display draws the model so many times as high and then turns it (`STRETCH` in engine/steps/s777_778/coats.calx, `TURNS` in shown.js). They lean by 1/60 of a pixel then. With
+// 8,192 the game's single precision puts a plane on a wall up to 3.5 thousandths of a pixel beside its place, more than `GROW`, so that dots of the stand-in show. What looks up in the model may look up to 45 degrees
 // away from that in the world, and is as bright. So of two planes that lie each has a display of its own.
-export const STRETCH = 8192
+export const STRETCH = 2048
 const TILT = 22.5
 const CROSS = [[[0.8, 0, 8], [15.2, 16, 8]], [[8, 0, 0.8], [8, 16, 15.2]]]
 // The most dots a face may have that stays dark because it looks down: the foot of a torch.

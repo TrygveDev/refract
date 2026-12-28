@@ -3429,8 +3429,8 @@ fn a_side_a_lid_and_crossed_planes_are_told_apart() {
 
 @test
 fn crossed_planes_come_flat_and_are_stretched_and_turned_by_their_display() ! Error {
-    // Once as wide and 8192 times as high, as VECTOR3.
-    let high = "3f800000460000003f800000"
+    // Once as wide and 2048 times as high, as VECTOR3.
+    let high = "3f800000450000003f800000"
     // Half of 45 degrees around y, as QUATERNION, which is said after the height and turns what is stretched already.
     let corners = "000000003ec3ef15000000003f6c835e"
     var tried = 0
