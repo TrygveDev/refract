@@ -380,7 +380,7 @@ fn a_squid_stays_in_one_piece_while_it_swims() ! Error {
             g.ticks()
             try g.takes(c.waits(1))
             if i < 6 { continue }
-            // Its tentacle is joined half a block below its middle.
+            // Its tentacle is joined half a block below its middle. A stand goes straight to where it is next, so it cuts the corner a little when the squid turns right over.
             let both = g.stands()
             assert(both.len() == 2usize, "{client}")
             var apart = 0.0f64
@@ -389,7 +389,7 @@ fn a_squid_stays_in_one_piece_while_it_swims() ! Error {
             most = most.max(apart.sqrt())
             farthest = farthest.max((both[0].at[1] - both[1].at[1]).abs())
         }
-        assert(least > 0.47 and most < 0.51 and farthest > 0.49, "{client}: {least} {most} {farthest}")
+        assert(least > 0.45 and most < 0.51 and farthest > 0.49, "{client}: {least} {most} {farthest}")
     }
 }
 
