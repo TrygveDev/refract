@@ -24,6 +24,12 @@ const MAGMA_CUBE: u8 = 62
 const SLIME_SIZE: u8 = 16
 const A_BLOCK_WIDE: u8 = 2
 
+// A wolf's collar is red until it is dyed, and the server says nothing of it before that. 1.8 believes so too, but starts at the 14 that
+// is red wool and reads it as a dye, which is orange (`EntityWolf.entityInit`, 1.8.9 jar). Its color is entry 20, a byte.
+const WOLF: u8 = 95
+const COLLAR: u8 = 20
+const RED_DYE: u8 = 1
+
 // No entity has this ID.
 const NOBODY: i32 = -1
 
@@ -87,6 +93,11 @@ impl Handler<Store> for Mob {
         if kind == SHULKER {
             ctx.w.u8(SLIME_SIZE)
             ctx.w.u8(A_BLOCK_WIDE)
+        }
+        // One that is dyed says so behind this, and the last one counts.
+        if kind == WOLF {
+            ctx.w.u8(COLLAR)
+            ctx.w.u8(RED_DYE)
         }
         let name = try convert(ctx.store, mut entity, mut ctx.r, mut ctx.w)
         ctx.store.entities.insert(id, entity)

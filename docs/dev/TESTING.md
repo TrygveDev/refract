@@ -233,7 +233,7 @@ What a Calx test reads at run time isn't written down. Only two do, and `READS` 
 Many tasks run tests on one machine at once, so each gets its own ports. A task name (any
 string, such as `steps/s047-107`) or a slot number picks a slot; a slot is 10 consecutive
 ports, from 30000 up to 48999. That stays below 49152, where Windows starts to hand
-out ephemeral ports, and never touches 25565. Linux hands them out from 32768 on, so where many servers run there, pass a slot below 270, as the workflows do.
+out ephemeral ports, and never touches 25565. Linux hands them out from 32768 on, so there a name picks one of the first 256 slots. A number you pass there should be below 270.
 
 | Port | Role |
 |---|---|
@@ -1601,7 +1601,8 @@ and how loud a stand-in is beside the real sound, measured in Mojang's recording
 For much of what happens in the world the server only names an event, and the game does the rest. `engine/world_events.calx` tells an older game what it
 doesn't know. Each such event goes to every client too, and the check fails unless it hears the same as for the sound by itself, and gets the particles or the older event that belong to it.
 `tests/harness/lib/world-events.js` has the first version of every event, read in the games' own code, and why some are left out. `tests/harness/scenes/world-events.json` with `pack=sounds`
-plays six of them in Mojang's own game.
+plays six of them in Mojang's own game, and `sparks-of-events.json` films wax and an axe on copper, lightning in a rod, a trial spawner and a vault. The dust under a mace
+needs the host, which says what block is there: `mace-hits-the-ground.json` films it.
 
 A block that breaks is such an event too. The check breaks the first and the last state of each kind of block in `engine/gen/breaks.calx` for every client. Who has the pack must get the
 block's own sound and pieces of the very block the event would have shown, and who doesn't must get the event. `tests/harness/scenes/broken-blocks.json` with `pack=sounds` breaks five of them
@@ -1875,6 +1876,25 @@ Runs 52240275665 (the village), 52240279768 (the usual evening, and the village 
   in a village and 30 to 42 % in a usual evening.
 - **With 100 this machine is too small** for the server and its players together, in all three. After two minutes 95 of them were in the village, 42 in the usual evening and 39 far apart. There the longest call took 90 ms by the
   clock on the wall. Calcite counts only the time a call ran, and none was over its 20 ms, so something else had the processor meanwhile.
+
+- **What was mended after that**, with 50 players and both builds in turn on one machine. The places a packet stops at lie in the order it comes to them ([#857](https://github.com/TrygveDev/refract/pull/857)): 34.5 to 31.1 ms of a tick
+  in a village and 27.8 to 24.8 on another machine, and 31.5 to 30.2 in a usual evening (runs 52244728385 and 52247979448). Calcite no longer copies what a plugin may see for every packet ([Calcite #2136](https://github.com/ellipog/calcite/pull/2136)):
+  76.7 to 71.5 ms for the whole tick in a village (run 52245898856). That needs a Calcite with that change in it. With 20 players neither can be told from the noise.
+
+**An hour with 100**, on 28 December 2026 with #857 and without the change in Calcite (run 52248336083), each on a machine of its own:
+
+| | 21 versions in a village, with the pack | Seven versions, the usual evening |
+|---|---|---|
+| A tick, and at the 99th of 100 | 152 and 288 ms | 299 and 560 ms |
+| Refract in it | 67 ms | 77 ms |
+| Calls, and the longest by the clock on the wall | 228 million, 17.9 ms | 105 million, 68.6 ms |
+| Calls over their time, faults, errors in the log | none | none |
+| The server's memory over the four quarters | 819, 850, 863, 879 MiB | 1,439, 1,547, 1,475, 1,538 MiB |
+| After everybody left | 248 MiB | 379 MiB |
+| Thrown out | nobody | one player on 26.4.1, three times, for flying |
+
+It holds, but not at full speed: every tick was over 50 ms, as this machine is too small for the server and 100 players together. What each player costs in Refract, 0.7 to 0.8 ms of a tick, is as in the evenings of four minutes.
+Refract translates nothing for a player on 26.4.1, so that wasn't its doing. That the slow server took a player who glided for one who floats is *suspected*, not shown.
 
 ### Players at every height
 
