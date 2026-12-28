@@ -1,0 +1,180 @@
+{
+  "view": 10,
+  "commands": [
+    "time set noon",
+    "gamemode creative {player}",
+    "gamerule spawn_mobs false",
+    "kill @e[type=!player]",
+    "fill -6 -60 4 -6 -58 93 blue_wool_stairs[facing=east]",
+    "fill 6 -60 4 6 -58 93 lime_wool_stairs[facing=west]",
+    "fill -6 -57 4 -6 -57 93 pink_wool_slab[type=bottom]",
+    "fill 6 -57 4 6 -57 93 white_wool_slab[type=bottom]",
+    "fill -5 -61 4 5 -61 93 stone",
+    "fill -4 -60 98 4 -56 98 white_concrete_stairs[facing=south]",
+    "fill -4 -55 98 4 -55 98 sulfur_brick_wall[east=tall,west=tall,up=false]"
+  ],
+  "steps": [
+    {
+      "key": "F1"
+    },
+    {
+      "stand": [
+        0.5,
+        0,
+        -4.5
+      ],
+      "look": [
+        0.5,
+        2,
+        40
+      ]
+    },
+    {
+      "wait": 3000
+    },
+    {
+      "shot": "the street from its end"
+    },
+    {
+      "hold": "w",
+      "ms": 2500
+    },
+    {
+      "wait": 500
+    },
+    {
+      "shot": "some steps in"
+    },
+    {
+      "hold": "w",
+      "ms": 4000
+    },
+    {
+      "wait": 500
+    },
+    {
+      "shot": "farther in"
+    },
+    {
+      "turn": [
+        180,
+        0
+      ],
+      "ms": 600
+    },
+    {
+      "wait": 400
+    },
+    {
+      "shot": "back the way"
+    },
+    {
+      "stand": [
+        0.5,
+        0,
+        47.96
+      ],
+      "look": [
+        0.5,
+        2,
+        99
+      ]
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "the house from the middle"
+    },
+    {
+      "stand": [
+        0.5,
+        0,
+        63.9
+      ],
+      "look": [
+        0.5,
+        2,
+        99
+      ]
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "the house from nearer"
+    },
+    {
+      "stand": [
+        4.2,
+        0,
+        50.5
+      ],
+      "look": [
+        6.5,
+        1,
+        53
+      ]
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "close to the wall"
+    },
+    {
+      "command": "setblock 6 -59 52 red_wool_stairs[facing=west]"
+    },
+    {
+      "wait": 400
+    },
+    {
+      "shot": "one is red"
+    },
+    {
+      "command": "setblock 6 -59 52 air"
+    },
+    {
+      "wait": 400
+    },
+    {
+      "shot": "one is gone"
+    },
+    {
+      "stand": [
+        0.5,
+        0,
+        -140.5
+      ],
+      "look": [
+        0.5,
+        2,
+        4
+      ]
+    },
+    {
+      "wait": 3000
+    },
+    {
+      "shot": "from 140 blocks away"
+    },
+    {
+      "stand": [
+        4.2,
+        0,
+        50.5
+      ],
+      "look": [
+        6.5,
+        1,
+        53
+      ]
+    },
+    {
+      "wait": 2500
+    },
+    {
+      "shot": "close to the wall again"
+    }
+  ]
+}
