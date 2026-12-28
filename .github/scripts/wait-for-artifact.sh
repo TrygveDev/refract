@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # wait-for-artifact.sh <artifact> <folder> <job>
 # Downloads an artifact that another job of this run is still making, so the two jobs can work at the same time. Fails
-# when that job, whose name begins with <job>, has failed, and after ten minutes. Needs GH_TOKEN.
+# when that job, whose name begins with <job>, has failed, and after ten minutes. The time in which that job has no machine
+# yet doesn't count: the limit of the job that waits is the one for that. Needs GH_TOKEN.
 set -euo pipefail
 name="$1" into="$2" job="$3"
 run="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
@@ -17,12 +18,13 @@ while [ "$SECONDS" -lt "$until" ]; do
     echo "$name came after $SECONDS s"
     exit 0
   fi
-  said="$(gh api "$run/jobs?per_page=100" --jq ".jobs[] | select(.name | startswith(\"$job\")) | .conclusion // empty" || true)"
-  if [ -n "$said" ] && [ "$said" != success ]; then
-    echo "::error::$name does not come: the job \"$job\" ended with $said"
-    exit 1
-  fi
-  sleep 3
+  said="$(gh api "$run/jobs?per_page=100" --jq ".jobs[] | select(.name | startswith(\"$job\")) | .conclusion // .status" || true)"
+  case "$said" in
+    # Asked less often, as GitHub answers a thousand questions an hour for all runs of the repository.
+    queued | waiting | pending) sleep 15; until=$((SECONDS + 600)) ;;
+    "" | success | in_progress) sleep 3 ;;
+    *) echo "::error::$name does not come: the job \"$job\" ended with $said"; exit 1 ;;
+  esac
 done
 echo "::error::$name did not come in ten minutes"
 exit 1

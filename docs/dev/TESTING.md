@@ -1564,7 +1564,7 @@ way: clicks, drops and books are the survival suite's.
 ## Every entity
 
 `entities.js` sends the spawn of every entity type of 26.4.1, every value of all its data and what it can wear to every
-older client, and reads what arrives as that client's own entity. It takes about 25 seconds.
+older client, and reads what arrives as that client's own entity. Then it does the same for players who have the pack. It takes about 30 seconds in `ci`.
 
 ```sh
 node tests/harness/bin/entities.js build/xlate            # writes docs/ENTITIES.md
@@ -1576,6 +1576,14 @@ node tests/harness/bin/entities.js build/xlate --json build/entities.json
 the real name, and which looks and behaviour are lost. The check fails when the page no longer fits what the engine does, and
 when a client would get data at an index or of a type its own entity doesn't have. The game fails on both, and from 1.21.2 on
 that ends the connection ([why](#what-a-game-takes-for-granted)). The few such cases that are right are in `KNOWN` in `lib/entity-looks.js`, each with its reason.
+
+With the pack there is another mob behind some, such as an iron golem behind a warden, and there are parts in front of them. So all of that is read as
+what the client was sent there. Each entity comes twice, the second time in the other order, so that a number that was one thing is another one next: that is how a boat's armor
+stands got the data of a display on 1.19.4 to 1.20.1. The check fails for these too:
+
+- Another player sits on each entity, and nothing of ours may hang on them, nor on a mob by itself. A game draws no name over whoever carries something, which is why nobody saw who sat in a newer boat for a while.
+- A mob refuses to be tamed, is tamed or falls in love, and a dolphin is glad. The server only sends a number for that. Either the game does it by itself for what it was sent (`data/semantics/entity_events.json`, from the jars), or a cloud of
+  particles comes with it (`engine/moods.calx`), and never both.
 
 `lib/entity-looks.js` also says what each field shows a player. A new version's field in neither of its lists stops the
 script until it gets a place. A change that is meant to change a stand-in runs the script and commits the page.

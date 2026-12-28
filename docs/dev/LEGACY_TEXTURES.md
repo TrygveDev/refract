@@ -424,7 +424,7 @@ What that costs a player:
 | A click on the item in the chosen slot, or one put there | The picture on the cursor or in the slot is the other form until the server has answered, as after any click there |
 | Putting more on the same | As for every item here that stacks ([further down](#in-the-hand)): the count is wrong until the server has answered |
 | In creative | The game moves items by itself there. What went to or from the hand gets its form when the inventory is closed |
-| The recipe book of 1.12 to 1.13.2 | It counts what the game sees, so newer planks and the like in the inventory don't light up a recipe. Clicking it works all the same |
+| The recipe book of 1.12 to 1.13.2 | It counts what the game sees, so newer planks and the like in the inventory don't light up a recipe. Clicking it works all the same. On 1.16.5 the recipes of copper stay red too, with ingots and sticks at hand, and on 1.18.2 they don't (*seen*, `evening-words`, run 52250692672). Why is not looked into |
 
 **Why a block isn't itself in the hand until the player begins to build.** Then only the first block of a row would come a round trip late, and the hand would change once.
 But the first block is often the one that can't be late. Who jumps to put a block under themselves is more than a block high for five ticks, from
@@ -459,7 +459,7 @@ and like the charged one while it is held up. The player's own stays what it was
 
 - Up to 1.10.2 the game colors a flat picture on a shield like a banner, by the number of the stack (`ItemColors`, 1.10.2 jar), and a charged spear was blue (run 52195184537). One with sides of its own isn't colored.
 - The shield's own model has to be in the pack for this, as the older game has it. The newest one holds it another way in some places (`asOlder` in `files.js`).
-- Up to 1.12.2 the arm goes down when the stack in the hand is another one, which it is after a hit that wears the spear. *Read in the jars.*
+- Up to 1.13.2 the arm goes down when the stack in the hand is another one, which it is after a hit that wears the spear. So the client hears again that it is in use (`steps/s404_477/hands.calx`).
 
 Seen beside 26.4.1 in Mojang's own 1.9.4, 1.10.2, 1.11.2, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.20.4, 1.21.1 and 1.21.3 (`charging-spear.json`, run 52196985870, every picture looked at).
 

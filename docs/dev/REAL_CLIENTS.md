@@ -153,10 +153,12 @@ beside each other. It checks nothing but that everybody is still there: somebody
 gh workflow run real-client.yml -f versions=1.8.9,1.12.2,1.13.2,1.16.5,26.4.1 -f control=false -f together=true -f scenario=each-other -f sheets=true
 ```
 
+With `-f pack=yes` all of them say yes to the pack, here and in pairs, and otherwise there is none. It takes no other answer.
+
 ### In pairs
 
 `-f together=true -f scenario=pairs` has two and two of them, in the order of `versions`, hit and shoot each other, hold up a shield, throw something over, put something in a chest both look into,
-write a sign and a book the other one reads, die, and row in one boat. Then they change roles. Here the server is asked what came of it: whether the arrow hurt, and whether the spear is
+write a sign and a book the other one reads, die, put something on a shelf the other takes it from, sit in a boat whose chest the other opens, and row in one boat, all of newer woods. Then they change roles. Here the server is asked what came of it: whether the arrow hurt, and whether the spear is
 with the other one and no longer with the first. Put an old and a new version beside each other:
 
 ```sh
@@ -256,7 +258,7 @@ where that is `0 -60 0`. The world is flat unless the scene says otherwise, and 
 | `{"type": "Dear diary"}` | Types it into the screen that is open, such as a book or a sign. |
 | `{"chat": "[No thanks]"}` | Clicks on that text in the chat, with a picture before and after. The chat has to be open: `{"key": "t"}`. |
 | `{"question": 1}` | Makes the folder 1.8 needs, says yes to the game's question about a pack and waits until the pack is loaded. |
-| `{"other": {"stand": [0.5, 0, 4.5], "look": [0.5, 1.6, 0.5], "item": "iron_spear"}}` | A second player, a bot that plays the newest version, stands there, looks at that point and has that in the main hand. For what one player sees of another. `{"other": "press"}` and `{"other": "release"}` hold and let go of its use button. `{"other": "sneak"}` has them sneak until `{"other": "stand up"}`. `{"other": {"rows": [0.5, -60.4, 6.5], "yaw": [0, 180], "ms": 3000}}` has them row the boat they sit in from that place of the server's on, while its way turns from the one angle to the other. The next steps run meanwhile. |
+| `{"other": {"stand": [0.5, 0, 4.5], "look": [0.5, 1.6, 0.5], "item": "iron_spear"}}` | A second player, a bot that plays the newest version, stands there, looks at that point and has that in the main hand. For what one player sees of another. `{"other": "press"}` and `{"other": "release"}` hold and let go of its use button, and `{"other": "press other hand"}` holds it for what is in the other hand. `{"other": "sneak"}` has them sneak until `{"other": "stand up"}`. `{"other": {"rows": [0.5, -60.4, 6.5], "yaw": [0, 180], "ms": 3000}}` has them row the boat they sit in from that place of the server's on, while its way turns from the one angle to the other. The next steps run meanwhile. |
 | `{"rejoin": 12}` | Leaves by the game's menu and joins again from the server list, so many times. |
 | `{"return": 3}` | After the game has thrown the player out: back to the server list and in again, at most so many times. The notes of the check say how each try ended. It fails if the player never gets in, or was not thrown out. For finding out what a fault does to a player. |
 | `{"wait": 1000}`, `{"shot": "name"}` | Waits; takes a picture. |

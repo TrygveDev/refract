@@ -10,6 +10,9 @@
 /// From 1.9 on the server's word on the player's own hands makes the game begin a use or end it (`EntityPlayerSP.notifyDataManagerChange`).
 /// So behind such a slot the client hears that it uses nothing, and then what it heard before, and goes on with the new stack.
 /// 1.8 doesn't listen to that word. What it gets instead is in `steps/s047_107/in_use.calx`.
+///
+/// It is the same with everybody else, who the client only knows from the server: a shield that a blow wears went down, and stayed down while they
+/// still held it up. So did a spear, once it had hit. Behind such a stack (`entity_equipment`) the client hears both of them too.
 module steps.s404_477.hands
 
 /// `LivingEntity.DATA_LIVING_ENTITY_FLAGS` in 1.14 and in 1.13.2: whether something is in use, and whether in the off hand.
@@ -24,6 +27,10 @@ const OFF_HAND: i32 = 45
 const INVENTORY: u8 = 254
 const STORED_OFF_HAND: i32 = 40
 
+/// The slots of `entity_equipment`.
+const MAIN: i32 = 0
+const OFF: i32 = 1
+
 /// The first protocol (1.9) whose game listens to the word on the player's own hands.
 const LISTENS_FROM: i32 = 107
 
@@ -32,6 +39,8 @@ pub struct Hands {
     selected: i32 = 0
     /// The last word on the player's own hands, or 0 once the client has ended the use by itself.
     pub told: u8 = 0
+    /// The same of everybody else who uses something now.
+    others: Map<i32, u8> = Map<i32, u8>()
     listens: bool = false
 }
 
@@ -49,6 +58,22 @@ impl Hands {
     pub fn tell(mut self, flags: u8) { self.told = flags }
 
     pub fn stop(mut self) { self.told = 0 }
+
+    /// The word on somebody else's hands.
+    pub fn tell_of(mut self, entity: i32, flags: u8) {
+        if self.listens and flags & IN_USE != 0 { self.others.insert(entity, flags) } else { self.forget(entity) }
+    }
+
+    pub fn forget(mut self, entity: i32) { if not self.others.is_empty() { _ = self.others.remove(entity) } }
+
+    pub fn forget_all(mut self) { self.others.clear() }
+
+    /// The word on `entity`, somebody else, if what they use is in slot `slot` of `entity_equipment`.
+    pub fn used_by(self, entity: i32, slot: i32) -> u8? {
+        if self.others.is_empty() { return none }
+        let told = self.others.get(entity) else return none
+        return if slot == (if told & IN_OFF_HAND != 0 { OFF } else { MAIN }) { some(told) } else { none }
+    }
 
     /// Whether slot `slot` of window `window` has what the player uses.
     pub fn uses(self, window: u8, slot: i32) -> bool {
@@ -81,4 +106,21 @@ fn the_slot_of_the_hand_in_use_is_found() {
     h.serve(47)
     h.tell(1)
     assert(not h.uses(0, 39) and not h.uses_any(0))
+}
+
+@test
+fn the_hand_somebody_else_uses_is_found() {
+    var h = Hands {}
+    h.serve(110)
+    h.tell_of(7, 1)
+    h.tell_of(8, 3)
+    h.tell_of(9, 2)
+    assert(h.used_by(7, 0) == some(1u8) and h.used_by(7, 1) == none and h.used_by(7, 4) == none)
+    assert(h.used_by(8, 1) == some(3u8) and h.used_by(8, 0) == none and h.used_by(9, 1) == none)
+    h.tell_of(7, 0)
+    h.forget(8)
+    assert(h.used_by(7, 0) == none and h.used_by(8, 1) == none and h.others.is_empty())
+    h.serve(47)
+    h.tell_of(7, 1)
+    assert(h.used_by(7, 0) == none)
 }

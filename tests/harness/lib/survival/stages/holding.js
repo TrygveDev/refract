@@ -95,6 +95,23 @@ export function uses ({ client: other }, id, protocol) {
 }
 
 /**
+ * Whether the game of `other` still shows the player use what is in the main hand after `worn` has changed that stack. Up to 1.13.2 it only goes on with
+ * the very stack it began with, for everybody (`EntityLivingBase.updateActiveHand`), and begins again when it hears that the player uses nothing and then that they do.
+ */
+async function goesOn ({ client: other }, id, protocol, worn) {
+  let on = true
+  let changed = false
+  const undo = listen(other, (name, p) => {
+    if (p.entityId !== id) return
+    if (name === 'entity_equipment' && p.slot === 0) { on = false; changed = true }
+    const told = name === 'entity_metadata' && p.metadata.find(m => m.key === hands(protocol))
+    if (told) on = Boolean(told.value & 1)
+  })
+  try { await worn(() => changed) } finally { undo() }
+  return changed ? on : null
+}
+
+/**
  * One left click on a creature with a spear. From 1.21.11 on the game tells the server of a stab, whatever it
  * points at, and swings its arm, which from 26.3 on the server does alone (`Minecraft.startAttack`). An older
  * one takes it for a hit with the sword it is shown.
@@ -240,7 +257,18 @@ export default {
         await start(item)
         walks = []
         const before = hands.splice(0)
-        const during = await hold(ctx, 900, { during: usesIt })
+        // A hit wears it while it is held up, which up to 1.13.2 is another stack to the game.
+        const wears = async () => {
+          if (protocol < 107 || protocol >= 477 || !['iron_spear', 'shield'].includes(item)) return true
+          if (!await ctx.until(usesIt, 1500)) return null
+          return goesOn(eye, client.selfId(), protocol, async changed => {
+            await server.order(`item replace entity ${ctx.username} weapon.mainhand with minecraft:${item}[damage=9]`)
+            await ctx.until(changed, 1000)
+            await ctx.idle(200)
+          })
+        }
+        const [during, stays] = await Promise.all([hold(ctx, 1500, { during: usesIt }), wears()])
+        if (!stays) ctx.problem(`${what}: ${stays === null ? 'others never saw it worn' : 'goes down for others when a hit wears it'}`)
         // Refract tells for a spear up to 1.21.10. A game before 1.21.2 that stands quite still says nothing by itself, so
         // it is asked in every tick (`engine/steps/s773_774/spears.calx`).
         const after = !await ctx.until(() => !usesIt(), 1000)

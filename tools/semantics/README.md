@@ -10,12 +10,14 @@ synched data of every entity with its index and type, and the hit boxes of 1.8 t
 | `java/Facts.java` | Starts the server's own classes and asks them for their registries, enums and entity data. |
 | `java/OldRegistries.java` | The registries of 1.8 to 1.13.2, which have no report to read. |
 | `java/OldSizes.java` | The hit boxes of 1.8 to 1.13.2, from the constants in each entity's constructor. |
+| `events.mjs`, `java/Events.java` | Make `data/semantics/entity_events.json`: which numbers of `entity_event` each entity acts on. |
 | `compile.mjs`, `enums.mjs`, `entities.mjs` | Make `data/semantics/*.json` from the raw facts, one line per change. |
 
 ```sh
 node tools/semantics/extract.mjs --ref <folder with the jars> --out <folder outside the repository>
 node tools/semantics/compile.mjs --raw <that folder> --ref <folder with the jars>          # writes data/semantics
 node tools/semantics/compile.mjs --raw <that folder> --ref <folder with the jars> --check  # only compares
+node tools/semantics/events.mjs --raw <that folder> --jars <folder with the clients' jars>  # writes entity_events.json
 ```
 
 **The jars, Mojang's mappings and the raw facts stay out of the repository.** The tables hold names and numbers.

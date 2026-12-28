@@ -21,6 +21,7 @@ export function another (visit) {
     does (what) {
       if (!bot) throw new Error('the other player is not there yet')
       if (what === 'press') return bot.press(0)
+      if (what === 'press other hand') return bot.press(1)
       if (what === 'release') return bot.letGo()
       if (what === 'sneak' || what === 'stand up') return bot.send('player_input', { inputs: { shift: what === 'sneak' } })
       throw new Error(`the other player can't ${what}`)
