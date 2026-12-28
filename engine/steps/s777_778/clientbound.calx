@@ -3,6 +3,7 @@
 /// their sources; where a layout comes from somewhere else, the handler says so.
 module steps.s777_778.clientbound
 
+import geysers.{MYSELF}
 import mappings.mobs.{MOBS}
 import nbt.tag.{Form, read, write}
 import session.{Seen}
@@ -254,7 +255,7 @@ pub struct AddEntityMotion {}
 impl Handler<Store> for AddEntityMotion {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let entity = try ctx.r.varint()
-        if entity != ctx.store.me {
+        if entity != ctx.store.me and entity != MYSELF {
             return
         }
         let (x, y, z) = try lpvec.read(mut ctx.r)

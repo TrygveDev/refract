@@ -1,0 +1,110 @@
+/// Geysers for the games that have none, through the real steps (`geysers`).
+module geysers_test
+
+import gen.packets.{packet_names}
+import geysers.{Spring, jets_message}
+import pipeline.{Mode, Output, Translator}
+import refract.{atlas}
+import state.{Bound, State}
+import wire.{Position, Writer}
+
+const SERVER: i32 = 779
+/// Block states of 26.4: a potent sulfur that is dry, and one that erupts now and then.
+const DRY: i32 = 28886
+const ERUPTING: i32 = 28889
+
+struct Client {
+    protocol: i32
+    t: Translator
+    out: Output
+}
+
+fn joined(protocol: i32) -> Client {
+    var catalog = atlas()
+    var t = match Translator.new(mut catalog, protocol, SERVER, Mode.Lenient) {
+        ok(made) => made,
+        err(e) => panic(e.message),
+    }
+    t.set_state(State.Play)
+    return Client { protocol: protocol, t: t, out: Output.new() }
+}
+
+impl Client {
+    // Sends a packet the way it goes, and gives the names of what the client gets.
+    fn sees(mut self, way: Bound, name: str, body: own Writer) -> List<String> {
+        let from = if way == Bound.Clientbound { SERVER } else { self.protocol }
+        let at = packet_names(from, State.Play, way).position(|n| n == name) else panic("no {name}")
+        if self.t.begin_packet(way, i32.wrap(at), mut self.out) != none { return [] }
+        self.t.translate_body(way, i32.wrap(at), body.into_bytes(), mut self.out)
+        for p in self.out.problems { panic("{self.protocol} {name} {p.step}: {p.message}") }
+        let names = packet_names(self.protocol, State.Play, Bound.Clientbound)
+        return self.out.to_client.map(|p| String(names[usize.wrap(p.id)]))
+    }
+
+    fn turns(mut self, at: Position, state: i32) {
+        var w = Writer.new()
+        w.i64(at.pack_xzy())
+        w.varint(state)
+        _ = self.sees(Bound.Clientbound, "block_change", w)
+    }
+
+    fn center(mut self, x: i32, z: i32) {
+        var w = Writer.new()
+        w.varint(x)
+        w.varint(z)
+        _ = self.sees(Bound.Clientbound, "update_view_position", w)
+    }
+
+    // The server's word of the time, which comes once a second.
+    fn second(mut self) {
+        var w = Writer.new()
+        w.i64(5)
+        w.varint(0)
+        _ = self.sees(Bound.Clientbound, "update_time", w)
+    }
+
+    // The player's own move to a place. Whether the client gets a push for it.
+    fn goes(mut self, x: f64, y: f64, z: f64) -> bool {
+        var w = Writer.new()
+        for v in [x, y, z] { w.f64(v) }
+        w.u8(0)
+        return self.sees(Bound.Serverbound, "position", w).contains(String("explosion"))
+    }
+}
+
+@test
+fn the_host_is_asked_what_is_near_and_a_jet_pushes() {
+    let at = Position { x: 37, y: 60, z: -20 }
+    for protocol in [47, 110, 340, 404, 578, 754, 758, 763, 767, 770, 774, 775] {
+        var c = joined(protocol)
+        c.center(2, -1)
+        c.second()
+        assert(c.out.springs == none, "{protocol}: nothing is near")
+        c.turns(at, DRY)
+        assert(c.out.springs!.places == [at] and not c.out.springs!.shows, "{protocol}")
+        c.second()
+        assert(c.out.springs!.places == [at] and c.out.springs!.shows and c.out.springs!.loud, "{protocol}")
+        // Until a jet is near the moves go their quick way.
+        assert(not c.goes(37.5, 61.0, -19.5), "{protocol}")
+        c.turns(at, ERUPTING)
+        assert(c.out.springs != none, "{protocol}")
+        var said = Writer.new()
+        said.raw(jets_message(37.5, 61.0, -19.5, true, [Spring { at: at, water: 2, height: 12 }]))
+        let got = c.sees(Bound.Clientbound, "custom_payload", said)
+        assert(got == [String("explosion")], "{protocol}: {got}")
+        assert(c.goes(37.5, 61.05, -19.5) and c.out.to_server.len() > 0, "{protocol}: the server hears of the move too")
+        assert(not c.goes(39.5, 61.2, -19.5), "{protocol}: beside it")
+        // Away from there it is over, without another question.
+        c.center(20, 20)
+        c.second()
+        assert(c.out.springs == none and not c.goes(37.5, 61.2, -19.5), "{protocol}")
+    }
+    // A game with geysers of its own is left alone.
+    for protocol in [776, 777, SERVER] {
+        var c = joined(protocol)
+        c.center(2, -1)
+        c.turns(at, ERUPTING)
+        c.second()
+        assert(c.out.springs == none, "{protocol}")
+    }
+}

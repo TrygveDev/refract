@@ -21,7 +21,7 @@ This page is about the newest code. The last release, 0.3.0, is a little behind 
 | 26.4 | 778 | ✅ | ✅ 26.4 | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % ▸ | |
 | 26.3 | 777 | ✅ | ✅ 26.3 | 🟩 99 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | 🟩 100 % | 🟩 95 % ▸ | With Refract 0.3.0 newer items and blocks are older ones where another plugin has a resource pack; with the pack, some newer blocks look like a similar older one from 32 blocks away, and from nearer where there are very many of them (1.9 to 26.3); in adventure mode a tool that may break a newer block cracks the older one that stands in for it too, and it comes back; particles newer than the game are missing from the biomes of the server's data packs, and the closest old sounds play there (1.16.2 to 26.3) |
 | 26.2 | 776 | ✅ | ✅ 26.2 | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 100 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
-| 26.1 to 26.1.2 | 775 | ✅ | ✅ 26.1.2 | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 100 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
+| 26.1 to 26.1.2 | 775 | ✅ | ✅ 26.1.2 | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 100 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | The jet of a geyser is made of clouds and drops, and it doesn't throw up a boat (up to 26.1) |
 | 1.21.11 | 774 | ✅ | ✅ 1.21.11 | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 100 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 1.21.9 to 1.21.10 | 773 | ✅ | ✅ 1.21.10 | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 100 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | With the pack, a spear in somebody's hand points where their body faces, not where they look (1.9 to 1.21.10); without the pack, the player doesn't see their own spear being charged (1.21.4 to 1.21.10); the bar in the saddle of a nautilus doesn't show the two seconds until it can dash again (1.20.5 to 1.21.10); an enchanting table gives no hint of an enchantment the game lacks |
 | 1.21.7 to 1.21.8 | 772 | ✅ | ✅ 1.21.8 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 100 % | 🟩 97 % | 🟩 98 % | 🟩 95 % ▸ | With the pack, a newer mob walks and looks around like the real one, but a golem opens a chest and an armadillo rolls up without a movement (1.9 to 1.21.8); a shelf flaps for a moment when clicked; with the pack, a newer block that is smaller than any older one shows no cracks while it is dug (1.9 to 1.21.8); with the pack, the lid of a copper chest stays shut while somebody looks into it (1.9 to 1.21.8) |
@@ -100,6 +100,7 @@ has seen every one of them there. What was played is in the two columns behind t
 | With the pack, some newer blocks look like a similar older one from 32 blocks away, and from nearer where there are very many of them | 1.9 to 26.3 | measured |
 | In adventure mode a tool that may break a newer block cracks the older one that stands in for it too, and it comes back | 1.8 to 26.3 | read in code |
 | Particles newer than the game are missing from the biomes of the server's data packs, and the closest old sounds play there | 1.16.2 to 26.3 | measured |
+| The jet of a geyser is made of clouds and drops, and it doesn't throw up a boat | 1.8 to 26.1 | read in code |
 | With the pack, a spear in somebody's hand points where their body faces, not where they look | 1.9 to 1.21.10 | measured |
 | Without the pack, the player doesn't see their own spear being charged | 1.21.4 to 1.21.10 | read in code |
 | The bar in the saddle of a nautilus doesn't show the two seconds until it can dash again | 1.20.5 to 1.21.10 | its own game |

@@ -2,6 +2,7 @@
 /// mapping data doesn't have.
 module steps.s775_776.store
 
+import steps.s775_776.springs.{Springs}
 import types.ids.{Ids, by_name}
 import types.item.{Items}
 
@@ -64,6 +65,8 @@ pub struct Store {
     pub dimension: i32
     /// Bed block states of 26.2, flagged by ID, for `types.chunk.sections_marking`.
     pub beds: List<bool>
+    /// Where there may be geysers, which 26.1 doesn't have.
+    pub springs: Springs = Springs {}
 }
 
 pub fn new_store() -> Store {
