@@ -6,7 +6,7 @@ import { deflateSync } from 'node:zlib'
 import { MIDDLE, WORN, betterUnder, coated, dressCoats, feet, onHead, seen, torn } from './coats.js'
 import { itemId } from './data.js'
 import { Files } from './files.js'
-import { LID, UPRIGHT, WAY_BITS, modelOf, packed, sideOf, wayOf } from './shown.js'
+import { LID, TURNS, UPRIGHT, WAY_BITS, modelOf, packed, sideOf, wayOf } from './shown.js'
 import { beneath } from './under.js'
 
 const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
@@ -236,23 +236,29 @@ function crystals (more = () => false, protocol = 777, name = 'ice_crystal') {
   const laid = dressCoats(files, coats)
   const json = file => files.files.get(file.replace(/^(\w+)\/refract:/, 'assets/refract/$1/'))?.json
   const pack = { client, has: file => !!json(file), json }
-  // The engine makes the usual models of those on a wall (`turnedBy`), so there is nothing to read of them here.
-  return { coats, laid, json, faults: () => torn(pack, newest, coats, laid, protocol).filter(f => f.includes('coat/cross')) }
+  return { coats, laid, json, faults: () => torn(pack, newest, coats, laid, protocol).filter(f => f.includes('coat/bright')) }
 }
 
-test('crossed planes that stand or hang lie almost flat in their model and look up, which makes them as bright as in a block', () => {
+// One display for both planes of a crystal that stands or hangs, and one for each of a crystal on a wall, by how the planes lie.
+const WAYS = [[UPRIGHT], [UPRIGHT], ...[8, 6, 8, 6].map(n => [UPRIGHT + n, UPRIGHT + n + 1])]
+
+test('crossed planes lie almost flat in their model and look up, which makes them as bright as in a block', () => {
   const { laid, json, faults } = crystals()
-  assert.deepEqual(laid.patterns[0].map(([, n]) => wayOf(n)), [UPRIGHT, UPRIGHT, 0, 0, 0, 0])
+  assert.deepEqual(laid.patterns[0].map(([, ...all]) => all.map(wayOf)), WAYS)
   assert.deepEqual(faults(), [])
-  for (const name of ['cross', 'cross_x180']) {
-    const { elements } = json(`models/refract:coat/${name}/crystal.json`)
-    assert.equal(elements.length, 4)
+  const names = ['', '_x180', ...['', '_y90', '_y180', '_y270'].flatMap(y => [`_x90${y}`, `_x90${y}_2`])]
+  for (const name of names) {
+    const { elements } = json(`models/refract:coat/bright${name}/crystal.json`)
+    // Of a crystal on a wall one display has the plane that lies its way, and of the other plane the side that looks up there.
+    assert.equal(elements.length, name.startsWith('_x90') ? name.endsWith('_2') ? 1 : 3 : 4)
     for (const { from, to, rotation: r, faces } of elements) {
       assert.deepEqual(Object.keys(faces), ['up'])
+      // One of the other plane, which looks up as it lies.
+      if (!r) continue
       // A game takes no other angles up to 1.21.10, and with this one a face is nearer to up than to any side.
       assert.equal(Math.abs(r.angle), 22.5)
       const thin = r.axis === 'x' ? 2 : 0
-      assert.ok(to[thin] - from[thin] < 0.01 && from[1] === to[1], `${from} ${to}`)
+      assert.ok(to[thin] - from[thin] < 0.03 && from[1] === to[1], `${from} ${to}`)
       // All of it is on its own side of the plane, so that nothing of what lies under it shows.
       assert.ok(from[thin] > 8.002 || to[thin] < 7.998, `${from} ${to}`)
     }
@@ -261,28 +267,83 @@ test('crossed planes that stand or hang lie almost flat in their model and look 
 
 test('the check of a pack sees when such a plane shows its picture turned, or somewhere else', () => {
   const { json, faults } = crystals()
-  const [plane] = json('models/refract:coat/cross/crystal.json').elements
+  const [plane] = json('models/refract:coat/bright/crystal.json').elements
   plane.faces.up.rotation = (plane.faces.up.rotation + 180) % 360
   assert.equal(faults().length, 1)
   plane.faces.up.rotation = (plane.faces.up.rotation + 180) % 360
   assert.deepEqual(crystals().faults(), [])
   const other = crystals()
-  other.json('models/refract:coat/cross_x180/crystal.json').elements[2].rotation.angle *= -1
+  other.json('models/refract:coat/bright_x180/crystal.json').elements[2].rotation.angle *= -1
   assert.equal(other.faults().length, 1)
 })
 
 test('a dot or two of a bud that show beside a crystal have the nearest dot of the crystal before them, and more stay as they are', () => {
   const { coats, laid, json, faults } = crystals((c, r) => c === 12 && r === 11)
   assert.deepEqual([...coats[0].fills.values()].map(dots => dots.length), Array(6).fill(4))
-  assert.deepEqual(laid.patterns[0].map(([, n]) => wayOf(n)), [UPRIGHT, UPRIGHT, 0, 0, 0, 0])
+  assert.deepEqual(laid.patterns[0].map(([, ...all]) => all.map(wayOf)), WAYS)
   assert.deepEqual(faults(), [])
   for (const turn of ['', '_x180', '_x90', '_x90_y90', '_x90_y180', '_x90_y270']) {
-    const { elements } = json(`models/refract:coat/cross${turn}/crystal.json`)
+    const elements = ['', '_2'].flatMap(end => json(`models/refract:coat/bright${turn}${end}/crystal.json`)?.elements ?? [])
     // Column 11 of row 12 is as near as any, and row 11 ends with column 10.
-    const dots = elements.slice(4).map(e => Object.values(e.faces)[0].uv.slice(0, 2).join(' '))
+    const dots = elements.filter(e => Object.values(e.faces)[0].uv[2] < 16).map(e => Object.values(e.faces)[0].uv.slice(0, 2).join(' '))
     assert.ok(dots.length === 4 && dots.every(d => d === '11 12'), `${turn}: ${dots}`)
+    assert.ok(elements.every(e => !e.faces.down), `${turn} has one that looks down`)
   }
   assert.equal(crystals((c, r) => c === 13 && r > 8 && r < 14, 777, 'sulfur_spike').coats[0].fills.size, 0)
+})
+
+/** What is made for one block whose model is `elements`, turned in each of `turns`, over one like it. */
+function lit (elements, turns, protocol = 772) {
+  const jars = ['new', 'old'].map(name => {
+    const jar = jarOf({ [name]: [[0, 0, 0], [16, 16, 16], (c, r) => (c * 7 + r * 3) % 5 ? 255 : 200] })
+    jar.files.set(`models/block/${name}.json`, { textures: { all: `block/${name}` }, elements })
+    return jar
+  })
+  const looks = turns.map((turn, i) => ({ parts: [{ model: 'block/new', ...turn }], shape: shaped(), states: [i], is: { collision: [] } }))
+  const { coats } = coated({ newest: jars[0], client: jars[1], left: [{ block: { name: 'new', facts: {}, looks } }], under: id => [{ model: 'block/old', ...turns[id] }] })
+  const files = new Files(...jars, protocol)
+  const laid = dressCoats(files, coats)
+  const json = file => files.files.get(file.replace(/^(\w+)\/refract:/, 'assets/refract/$1/'))?.json
+  return { files: files.files, ways: laid.patterns[0].map(([, ...all]) => all.map(n => wayOf(n))), models: laid.models.map(name => json(`models/${name}.json`)), faults: torn({ client: jars[1], has: file => !!json(file), json }, jars[0], coats, laid, protocol) }
+}
+
+test('a torch and a chain are as bright as in a block, with one display, and a chain that lies with two', () => {
+  const faces = (...all) => Object.fromEntries(all.map(([side, ...uv]) => [side, { uv, texture: '#all' }]))
+  const stick = faces(['down', 7, 13, 9, 15], ['up', 7, 6, 9, 8], ...['north', 'east', 'south', 'west'].map(side => [side, 7, 6, 9, 16]))
+  const around = [{}, { y: 90 }, { y: 180 }, { y: 270 }]
+  const all = {
+    torch: [[{ from: [7, 0, 7], to: [9, 10, 9], shade: false, faces: stick }], [{}], [[9]]],
+    'torch on a wall': [[{ from: [-1, 3.5, 7], to: [1, 13.5, 9], rotation: { origin: [0, 3.5, 8], axis: 'z', angle: -22.5 }, shade: false, faces: stick }], around, [[10], [11], [12], [13]]],
+    chain: [[
+      { from: [6.5, 0, 8], to: [9.5, 16, 8], rotation: { origin: [8, 8, 8], axis: 'y', angle: 45 }, shade: false, faces: faces(['north', 3, 0, 0, 16], ['south', 0, 0, 3, 16]) },
+      { from: [8, 0, 6.5], to: [8, 16, 9.5], rotation: { origin: [8, 8, 8], axis: 'y', angle: 45 }, shade: false, faces: faces(['west', 6, 0, 3, 16], ['east', 3, 0, 6, 16]) }
+    ], [{}, { x: 90 }, { x: 90, y: 90 }], [[8], [16, 17], [14, 15]]]
+  }
+  for (const [name, [elements, turns, ways]] of Object.entries(all)) {
+    const { ways: got, models, faults } = lit(elements, turns)
+    assert.deepEqual([got, faults], [ways, []], name)
+    // Nothing looks down but the foot of a torch.
+    const down = models.flatMap(m => m.elements.filter(e => e.faces.down))
+    assert.equal(down.length, name === 'chain' ? 0 : turns.length, name)
+  }
+  // What a game shades by its sides stays as it is, also below a ring, which has a display of its own.
+  const lamp = { from: [5, 0, 5], to: [11, 7, 11], faces: stick }
+  assert.deepEqual(lit([lamp], [{}]).ways, [[0]])
+  const { ways, models, files } = lit([lamp, ...all.chain[0]], [{}])
+  assert.deepEqual([ways, models[1].elements.length], [[[0, 8]], 4])
+  assert.deepEqual([...files.values()].flatMap(f => f.without ?? []), [128])
+  // But for one that would take two more.
+  assert.deepEqual(lit([lamp, ...all.chain[0]], [{ x: 90 }]).ways, [[0]])
+})
+
+test('the engine turns what it stretches as the pack is made for', () => {
+  const source = fs.readFileSync(new URL('../../engine/steps/s777_778/coats.calx', import.meta.url), 'utf8')
+  const table = [...source.match(/const TURNS: [^=]*= \[([\s\S]*?)\n\]/)[1].matchAll(/\(([^)]+)\)/g)].map(m => m[1].split(',').map(Number))
+  const times = ([a, b, c, d], [e, f, g, h]) => [d * e + a * h + b * g - c * f, d * f - a * g + b * h + c * e, d * g + a * f - b * e + c * h, d * h - a * e - b * f - c * g]
+  const one = ([axis, angle]) => { const half = angle * Math.PI / 360; return ['x', 'y', 'z'].map(a => a === axis ? Math.sin(half) : 0).concat(Math.cos(half)) }
+  const wanted = TURNS.map(turns => turns.reduce((all, turn) => times(one(turn), all), [0, 0, 0, 1]))
+  assert.equal(table.length, wanted.length)
+  for (const [i, q] of wanted.entries()) for (const [j, n] of q.entries()) assert.ok(Math.abs(n * Math.sign(q[3]) - table[i][j]) < 1e-6, `${i}: ${q} is ${table[i]}`)
 })
 
 test('a plant in the pot that its stand-in has too is shown without that, and one in another pot with it', () => {
@@ -301,7 +362,7 @@ test('a plant in the pot that its stand-in has too is shown without that, and on
     const files = new Files(newest, client, 777)
     const laid = dressCoats(files, coats)
     const json = file => files.files.get(file.replace(/^(\w+)\/refract:/, 'assets/refract/$1/'))?.json
-    return [wayOf(laid.patterns[0][0][1]), laid.models[0].includes('coat/cross/') ? json(`models/${laid.models[0]}.json`).elements.length : 0, () => torn({ client, has: file => !!json(file), json }, newest, coats, laid, 777)]
+    return [wayOf(laid.patterns[0][0][1]), laid.models[0].includes('coat/bright/') ? json(`models/${laid.models[0]}.json`).elements.length : 0, () => torn({ client, has: file => !!json(file), json }, newest, coats, laid, 777)]
   }
   for (const empty of [false, true]) {
     const [side, count, faults] = shows(() => true, empty)
@@ -332,8 +393,8 @@ test('a head lies in front of the skull under it, which the game draws nearer th
 test('each side a model is shown from, a lid and crossed planes have a number of their own, and the engine has the same', () => {
   const source = fs.readFileSync(new URL('../../engine/textures/looks.calx', import.meta.url), 'utf8')
   assert.deepEqual(Object.fromEntries([...source.matchAll(/^const (LID|UPRIGHT|WAY_BITS): i32 = (\d+)\r?$/gm)].map(([, name, n]) => [name, Number(n)])), { LID, UPRIGHT, WAY_BITS })
-  const ways = [0, ...SIDES.map((side, i) => i + 1), LID, UPRIGHT]
-  assert.equal(new Set(ways).size, 9)
+  const ways = [0, ...SIDES.map((side, i) => i + 1), LID, ...TURNS.keys().map(i => UPRIGHT + i)]
+  assert.ok(new Set(ways).size === 8 + TURNS.length && Math.max(...ways) < 1 << WAY_BITS)
   for (const model of [0, 1, 4000]) {
     for (const way of ways) assert.deepEqual([modelOf, wayOf, sideOf].map(part => part(packed(model, way))), [model, way, way > SIDES.length ? 0 : way])
   }

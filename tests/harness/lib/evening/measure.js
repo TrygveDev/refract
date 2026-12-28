@@ -13,7 +13,7 @@ const family = id => [id, ...fs.readFileSync(`/proc/${id}/task/${id}/children`, 
 /**
  * Looks a thousand times a second at what a process is doing, for `seconds`, with Linux's `perf`. Leaves `perf.txt` in `dir`: the
  * share of each function, thread by thread. Then it looks for half of that at who called whom on the server's thread, for
- * `perf-callers.txt`, by the frame pointers that Calx's programs keep.
+ * `perf-callers.txt`, by the frame pointers. The plugin's library keeps them, and Calcite's own program doesn't, so there only the function itself is seen.
  * `perf-lines.txt` has the dearest functions of the plugin's library, one instruction a line, with where in them the time went. Gives the lines of the largest shares.
  */
 export async function sampleProcess (pid, seconds, dir) {

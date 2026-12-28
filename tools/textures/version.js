@@ -12,7 +12,7 @@ import { fetchJar } from './jar.js'
 import { above, below } from './mappings.js'
 import { ASKS } from './match.js'
 import { FLAT, dressStones, drawnHere, oldStates, partsBeside } from './old.js'
-import { dressPlates } from './plates.js'
+import { LAMP, dressPlates } from './plates.js'
 import { partsOf } from './states.js'
 import { SHOWS, beneath, emptied } from './under.js'
 
@@ -166,6 +166,7 @@ export async function make (entry, world, minecraftData) {
   // Among those told apart by their wear these have no number: they go as another item, and that is all.
   const stones = chosen && flat ? dressStones(files, chosen.shown, new Set(looks.map(i => i.name))) : []
   looks.push(...stones.map(({ name, as }) => ({ id: itemId(name), name, as, look: 0, uses: 0 })))
+  if (plates) looks.push({ id: itemId(LAMP.name), name: LAMP.name, as: LAMP.as, look: 0, uses: 0 })
   if (!looks.length && !chosen?.shown.length) return null
   if (protocol < SINCE.sky) files.clearSky()
   if (laid && protocol < GHOSTS) files.clearGhosts()
@@ -190,8 +191,8 @@ export async function make (entry, world, minecraftData) {
     // With what the client calls them, because the mobs come behind their other looks (mobs.js).
     bases: bases.map(base => ({ ...base, named: named(base.name) })),
     lacks,
-    // The client's own stones, which go as others to make room and so are in `items` too.
-    swaps: stones.length / 2,
+    // The client's own stones and its minecart with a command block, which go as others to make room and so are in `items` too.
+    swaps: stones.length / 2 + (plates ? 1 : 0),
     list,
     chosen,
     empty,

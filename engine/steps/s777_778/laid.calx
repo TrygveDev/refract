@@ -219,7 +219,7 @@ fn kept(old: Shown, before: List<Model>, now: List<Model>, there: i32, plates: b
         var id = -1
         for (j, was) in before.enumerate() {
             let bit = 1 << i32.wrap(j)
-            if was.side != m.side or was.lid != m.lid or was.upright != m.upright or (plates and (was.number ^ m.number) & 3 != 0) or old.there & ~out.stay & bit == 0 or (there >> i32.wrap(i)) & 1 == 0 { continue }
+            if was.side != m.side or was.lid != m.lid or was.stretched != m.stretched or (plates and (was.number ^ m.number) & 3 != 0) or old.there & ~out.stay & bit == 0 or (there >> i32.wrap(i)) & 1 == 0 { continue }
             id = id_of(old.ids, j)
             out.has = out.has | (1 << i32.wrap(i))
             out.stay = out.stay | bit
@@ -1667,6 +1667,33 @@ fn on_1_8_the_stands_at_the_edge_dont_come_and_go() {
         for (_, one) in laid.shown { for i in 0..16 { if (one.there >> i) & 1 == 1 { there += 1 } } }
         assert(there <= MOST / 4 and there > MOST / 4 - 40usize, "{x}: {there}")
     }
+}
+
+@test
+fn on_1_8_a_lantern_is_one_stand_wherever_a_player_is() {
+    let (made, _) = on_1_8((0.5, 64.0, 0.5))
+    var laid = made
+    var lanterns = List<i32>()
+    for (first, count) in laid.coats.runs() {
+        for state in first..first + count {
+            if let (_, models) = laid.coats.of(state) { if models.any(|m| m.side == 0) { lanterns.push(state) } }
+        }
+    }
+    // Ten kinds, that hang or stand, in water or not.
+    assert(lanterns.len() == 40usize, "{lanterns}")
+    let at = Position { x: 0, y: 70, z: 0 }
+    laid.set(at, lanterns[0])
+    // Between a beam and a block below it, where a whole block has none.
+    for y in [71, 69] { laid.set(Position { x: 0, y: y, z: 0 }, 1) }
+    let (shows, moves, goes) = told(laid.look())
+    assert((shows, moves, goes) == (1usize, 0usize, 0usize), "{shows} {moves} {goes}")
+    for from in [(0.5, 66.0, 5.5), (-6.5, 72.0, 0.5)] {
+        laid.went(from)
+        let (new, pushed, old) = told(laid.look())
+        assert(new == 0usize and old == 0usize, "{from}: {new} {pushed} {old}")
+    }
+    laid.set(at, 0)
+    assert(told(laid.look()) == (0usize, 0usize, 1usize))
 }
 
 @test
