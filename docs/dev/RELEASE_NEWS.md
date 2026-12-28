@@ -35,6 +35,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - **Signs of pale oak and poplar that hang are of their own wood on 1.19.4**, with the pack, and so are those of cherry on 1.19.3. Those that hang on a wall no longer lose their words from ten blocks away.
 - **A hanging sign shows its whole lines on 1.19.3 and 1.19.4**, with the pack. Those games left out the last word of a line that was nearly full.
 - **The numbers on how much works count something else now.** 100 % is everything that version's game can do. What a game can't have, such as a shelf's form on 1.21.8 or a crystal of ice as one bumps into it on 26.3, isn't counted on 1.19.4 and newer, and [the page](../COMPATIBILITY.md#what-isnt-counted) says what that is. "Use" went from 98 to 99 % on 1.21.2 to 1.21.8, and from 97 to 99 % on 1.19.4 to 1.21.1. Nothing plays differently because of it.
+- **Happy ghasts and glow squids look real on 1.9 to 1.19.3**, with the pack. A ghast has its harness and goggles, and a glow squid shines in the dark. Who sits on a happy ghast sees a plain ghast there. All squids swim with strokes, and their young have their own shape up to 1.21.11. An allay shines in the dark too.
 
 ## Picture
 

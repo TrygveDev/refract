@@ -12,7 +12,7 @@ module textures.bones
 import std.image.png.{Decoded}
 import std.java.math.{acos, asin, atan2, cos, sin}
 import textures.cutout.{SIDES, list}
-import textures.picture.{Layout, Seen}
+import textures.picture.{Layout, Piece, Seen}
 import textures.shapes.{Cube, Part, Pose, Shape}
 import textures.walks.{Animation, Frame, POINTS, Pace, Track, Walk, Wave, What, less_rounds, swung}
 import wire.{Reader, WireError, Writer}
@@ -47,9 +47,10 @@ pub enum Role {
     OtherArm
     Goggles
     Turns
+    Tentacle
 }
 
-fn roles() -> [Role; 8] { return [Role.Still, Role.Looks, Role.Leg, Role.OtherLeg, Role.Arm, Role.OtherArm, Role.Goggles, Role.Turns] }
+fn roles() -> [Role; 9] { return [Role.Still, Role.Looks, Role.Leg, Role.OtherLeg, Role.Arm, Role.OtherArm, Role.Goggles, Role.Turns, Role.Tentacle] }
 
 fn role_of(name: String) -> Role {
     return match name[..] {
@@ -59,7 +60,7 @@ fn role_of(name: String) -> Role {
         "left_arm" => Role.Arm,
         "right_arm" => Role.OtherArm,
         "goggles" => Role.Goggles,
-        _ => Role.Still,
+        _ => if name.starts_with("tentacle") { Role.Tentacle } else { Role.Still },
     }
 }
 
@@ -177,10 +178,14 @@ pub fn bones(shape: Shape, names: List<String>, without: List<String>, picture: 
     // The names have an order of their own, which the numbers of the models go by.
     var order: List<usize> = [0]
     for name in names { order.push(of_parts.position(|n| n > 0 and shape.parts[n].name == name)!) }
+    // What stays with a mob that is larger than three blocks is counted from its middle and not from its feet, as a head can't wear it otherwise (`LARGEST`).
+    let middle = middle_of(boxes[0])
+    for one in mut boxes[0] { one.1.at = less(one.1.at, middle) }
+    for one in mut rests { if one.0 == 0 { one.1.at = less(one.1.at, middle) } }
     var out = List<(Bone, List<u8>)>()
     for at in order {
         var (reach, low, high) = (0.0f64, f64.INFINITY, f64.NEG_INFINITY)
-        let rest = if at == 0 { Placed { turn: Turn { rows: NO_TURN }, scale: 1.0, at: Vec() } } else { rests[at - 1].1 }
+        let rest = if at == 0 { Placed { turn: Turn { rows: NO_TURN }, scale: 1.0, at: middle } } else { rests[at - 1].1 }
         for (b, there) in boxes[at] {
             for corner in 0usize..8 {
                 let v = point(there, corner_of(b, corner))
@@ -207,6 +212,21 @@ pub fn bones(shape: Shape, names: List<String>, without: List<String>, picture: 
     }
     return out
 }
+
+// The middle of `boxes` if they reach twice as far as a model does, or where they are counted from.
+fn middle_of(boxes: List<(Cube, Placed)>) -> Vec {
+    var (low, high) = (Vec { x: f64.INFINITY, y: f64.INFINITY, z: f64.INFINITY }, Vec { x: f64.NEG_INFINITY, y: f64.NEG_INFINITY, z: f64.NEG_INFINITY })
+    for (b, there) in boxes {
+        for corner in 0usize..8 {
+            let v = point(there, corner_of(b, corner))
+            low = Vec { x: low.x.min(v.x), y: low.y.min(v.y), z: low.z.min(v.z) }
+            high = Vec { x: high.x.max(v.x), y: high.y.max(v.y), z: high.z.max(v.z) }
+        }
+    }
+    return if boxes.is_empty() or not [low.x, low.y, low.z, high.x, high.y, high.z].any(|n| n.abs() > 2.0 * REACH) { Vec() } else { Vec { x: (low.x + high.x) / 2.0, y: (low.y + high.y) / 2.0, z: (low.z + high.z) / 2.0 } }
+}
+
+fn less(a: Vec, b: Vec) -> Vec { return Vec { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z } }
 
 // Where the joint of a part at `rest` is and how that is turned, as a display has them. That has the mob's front ahead of it: what is up in it is down in a shape, and what is ahead behind.
 fn shown_at(rest: Placed) -> (Vec, [f64; 3]) {
@@ -751,7 +771,7 @@ fn faces_of(b: Cube, corners: List<Vec>, low: Vec, high: Vec, turn: Turn, size: 
         var (place, whole) = (pictures[side], size)
         if let laid = layout {
             // How many dots of the picture one of the box's is.
-            let (across, down) = (f64(b.stretch.0), f64(b.stretch.1))
+            let (across, down) = (f64(b.stretch.0) / laid.finer, f64(b.stretch.1) / laid.finer)
             let there = laid.place((place.0 / across, place.1 / down, place.2 / across, place.3 / down)) else continue
             place = there
             whole = (f64.nearest(laid.side), f64.nearest(laid.side))
@@ -899,6 +919,16 @@ fn a_box_with_holes_is_seen_from_inside_too() ! String {
 }
 
 @test
+fn a_picture_twice_as_fine_as_its_mob_counts_has_all_sides() ! String {
+    // The leg has 8 by 11 dots of the mob's, and that are 16 by 22 of this picture.
+    var mob = a_mob()
+    let piece = Piece { x: 0, y: 0, width: 16, height: 22, left: 4, top: 2 }
+    mob.laid = some(Layout { side: 32, pieces: [piece], finer: 2.0 })
+    let fine = String.from_utf8((try bones(mob, ["right_leg"], [], "it", none))[1].1.copy())!
+    assert(fine.split("\"uv\"").len() == 7 and fine.contains("\"south\":\{\"uv\":[8.005,3.005,9.995,11.995]"), fine)
+}
+
+@test
 fn what_has_no_shade_lies_almost_flat_and_looks_up() ! String {
     // One sees through all of it, so it is seen from inside too.
     var dots = List<u8>()
@@ -959,6 +989,21 @@ fn a_large_model_is_made_smaller_and_shown_larger() ! String {
     shape.parts[3] = Part { name: "right_leg", on: 0, pose: Pose { at: [-2.0, 24.0, 0.0], turn: [f32.nearest(PI / 4.0), 0.0, 0.0] }, boxes: [a_box([-1.0, 0.0, -1.0], [2.0, 30.0, 2.0])] }
     let leaning = try bones(shape, ["body"], ["head"], "it", none)
     assert(leaning[0].0.scale == 2.0 and leaning[1].0.scale == 1.0)
+}
+
+@test
+fn a_mob_of_four_blocks_is_worn_by_its_middle() ! String {
+    var shape = a_mob()
+    let plain = try bones(shape, ["head"], ["right_leg"], "it", none)
+    assert(plain[0].0.at.y == 0.0 and plain[0].0.scale == 1.0)
+    // It stands on the ground, and its head is where it was.
+    shape.parts[1].boxes = [a_box([-32.0, -55.0, -32.0], [64.0, 64.0, 64.0])]
+    let large = try bones(shape, ["head"], ["right_leg"], "it", none)
+    assert(is_near(large[0].0.at.y, 2.0) and is_near(large[0].0.low, -2.0) and is_near(large[0].0.high, 2.0) and large[0].0.scale == 2.0, "{large[0].0.at.y} {large[0].0.low} {large[0].0.high}")
+    let (was, now) = (joints(plain.map(|m| m.0))[1], joints(large.map(|m| m.0))[1])
+    assert(is_near(was.x, now.x) and is_near(was.y, now.y) and is_near(was.z, now.z))
+    // A head makes nothing more than four times as large.
+    assert(String.from_utf8(worn(large, 1)[0].1.copy())!.contains("\"scale\":[3.2,3.2,3.2]"))
 }
 
 @test
