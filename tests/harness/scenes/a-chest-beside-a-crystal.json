@@ -24,13 +24,25 @@
     {"command": "setblock 14 -60 1 minecraft:ice_crystal[facing=up]"},
     {"wait": 1000},
     {"shot": "they have changed places"},
-    {"look": [13.5, 0.5, 1.9]},
+    {"stand": [13.5, 0, 4], "look": [13.5, 0.3, 1.9]},
     {"wait": 500},
     {"right": 80},
     {"wait": 1200},
     {"shot": "the other chest is open"},
     {"key": "Escape"},
     {"wait": 1200},
-    {"shot": "and shut"}
+    {"shot": "and shut"},
+    {"command": "fill 10 -60 1 20 -59 1 minecraft:air"},
+    {"command": "setblock 12 -60 4 minecraft:exposed_copper_chest[facing=west]{Items:[{Slot:0b,id:\"minecraft:apple\",count:1}]}"},
+    {"command": "setblock 12 -60 3 minecraft:ice_crystal[facing=up]"},
+    {"command": "setblock 13 -60 5 minecraft:ice_crystal[facing=up]"},
+    {"command": "setblock 16 -60 4 minecraft:chest[facing=west]"},
+    {"stand": [11, 0, 8], "look": [12.5, 0.5, 4.5]},
+    {"wait": 1500},
+    {"record": "a golem opens one beside a crystal", "marks": "S>C play block_action"},
+    {"command": "summon minecraft:copper_golem 10.5 -60 4.5"},
+    {"wait": 12000},
+    {"cut": true},
+    {"shot": "after the golem"}
   ]
 }
