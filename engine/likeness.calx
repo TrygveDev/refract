@@ -21,13 +21,14 @@
 module likeness
 
 import alike.{HEAD, NONE, doubles, floats, half, ids, number, pair, shorts, turn}
+import boats.{BOAT_IDS, Boats, Fleet, Model, boats}
 import drawn.{Drawn, ID, told}
 import gen.looks.{MOB_DATA, MOB_STATES}
 import likeness_gear.{Worn}
 import mappings.mobs.{MOBS, NEWEST}
 import mounts.{STEERED}
 import nbt.tag.{Form, skip}
-import puppets.{BESIDE, Hand, Puppet, Stand, Strings, WEARS}
+import puppets.{BESIDE, Hand, Puppet, RED, Stand, Strings, WHITE, looks_like}
 import std.java.math.{cos}
 import steps.s777_778.items.{Items}
 import steps.s777_778.maps.{Maps}
@@ -37,7 +38,6 @@ import textures.looks.{Fit, How, INSIDE, Layer, MOB_BASE, MOB_IDS, Mob}
 import textures.walks.{Walk}
 import turning.{PI, after, around, turned, way}
 import types.lpvec
-import types.patch.{CUSTOM_MODEL_DATA, DAMAGE, DYED_COLOR_778, ITEM_MODEL, UNBREAKABLE}
 import whereabouts.{Moves, moves, place}
 import wire.{MAX_STRING, Reader, Uuid, WireError, Writer, angle_to_degrees, degrees_to_angle}
 
@@ -58,11 +58,6 @@ const HALTS_TO: i32 = 772
 /// The most significant half of their UUIDs. The other is the ID.
 const UUIDS: i64 = 0x5E7A0C1B6F2D4E85
 
-/// What shows a mob's parts, by its ID in 26.4: the only item without a use for which every game mixes a color into a model.
-const CARRIER: i32 = 1436
-const WHITE: i32 = 0xFFFFFF
-/// A game mixes three tenths of red into a mob that is hurt. A color can only take away, which on a dark one is hardly seen, so the pack has models for those.
-const RED: i32 = 0xFF8C8C
 /// How many ticks a mob stays red, and how many it takes to fall over.
 const HURTS: i64 = 10
 const FALLS: i32 = 12
@@ -145,8 +140,6 @@ const DISPLAYS_EACH: usize = 8
 /// More of these mobs than are ever near one player. The list starts over past it, and those from before keep what they have.
 const MAX_KNOWN: usize = 4096
 const MAX_LIST: usize = 65536
-/// More than an item can be used, for the kinds of packets that go by wear.
-const MOST_WORN: i32 = 2048
 /// Up to so many blocks from the player the parts on armor stands turn every tick, if the mob is one of the nearest few. Else it is every other one up to twice as many
 /// blocks, and farther off every third.
 const CLOSE: f64 = 16.0
@@ -286,9 +279,12 @@ pub struct Likenesses {
     step_and_look: i32
     /// What tells of armor stands.
     strings: Strings
-    /// The server's IDs of the player's own moves.
+    /// The boats, or nothing if the client has them all.
+    boats: Boats?
+    /// The server's IDs of the player's own moves, and of those of what they steer.
     pub stands: i32
     pub stands_and_looks: i32
+    pub steers: i32
     /// The client's ID of a click on an entity.
     pub clicks: i32
     /// The server's ID of what one of its registries has.
@@ -417,6 +413,7 @@ pub struct Likeness {
     how: How = How.Swap
     sheets: List<Sheet> = []
     mobs: SortedMap<i32, Body>
+    pub fleet: Fleet
     /// By the entity type: which look each entry of the server's registry stands for (`Likenesses.lists`).
     entries: SortedMap<i32, List<i32>>
     /// The player's own ID.
@@ -460,7 +457,7 @@ struct Shown {
 }
 
 impl Likeness {
-    pub fn new() -> Likeness { return Likeness { mobs: SortedMap<i32, Body>(), entries: SortedMap<i32, List<i32>>(), next: MOB_IDS.0 } }
+    pub fn new() -> Likeness { return Likeness { mobs: SortedMap<i32, Body>(), fleet: Fleet.new(), entries: SortedMap<i32, List<i32>>(), next: MOB_IDS.0 } }
 
     /// The client has a pack with `looks` now, or none, but may get one `later`. At most `most` mobs are shown.
     pub fn wear(mut self, looks: own List<Mob>, how: How, most: usize, later: bool = false) {
@@ -496,7 +493,10 @@ impl Likeness {
     }
 
     /// The server sends everything anew.
-    pub fn clear(mut self) { self.mobs.clear() }
+    pub fn clear(mut self) {
+        self.mobs.clear()
+        self.fleet.clear()
+    }
 
     /// The client's world lies elsewhere now (`Ctx.moves_world`), and nobody moves the parts of a mob with it: all are shown anew.
     pub fn again(mut self) { self.anew = true }
@@ -511,10 +511,19 @@ impl Likeness {
     pub fn is_idle(self) -> bool { return self.looks.is_empty() }
 
     /// Whether `beat` has something to do at `now`.
-    pub fn due(self, now: i64) -> bool { return self.anew or (now != self.now and not self.mobs.is_empty() and not self.looks.is_empty()) }
+    pub fn due(self, now: i64) -> bool { return self.anew or (now != self.now and not (self.mobs.is_empty() and self.fleet.is_empty()) and not self.looks.is_empty()) }
 
     /// The player is at the place `r` is at.
     pub fn stands(mut self, r: mut Reader) ! WireError { self.eye = some(Vec { x: try r.f64(), y: try r.f64(), z: try r.f64() }) }
+
+    /// What the player steers is at the place `r` is at, and so are they.
+    pub fn steers(mut self, r: mut Reader) ! WireError { self.eye = some(try self.fleet.steered(mut r)) }
+
+    // The models of the boats, for `boats`: how many parts each has is in its sheet.
+    fn hulls(self, its: Boats) -> List<(i32, List<Model>)> {
+        if self.sheets.is_empty() { return [] }
+        return self.looks.filter(|l| its.has(l.kind)).map(|l| (l.kind, l.layers.map(|one| Model { number: one.number, item: one.item, bones: self.sheets[one.shape].bones.len() })))
+    }
 
     fn ids(self) -> List<i32> {
         var out = List<i32>()
@@ -717,11 +726,22 @@ pub fn likenesses(client: i32, server: i32, packets: List<str>, back: List<str>,
     let ok(names) = Maps.between(778, 777) else return none
     let kind = |name: str| MOBS.to_list().position(|m| m.0 == name)
     let (some(display), some(armor_stand), some(text)) = (kind("item_display"), kind("armor_stand"), kind("text_display")) else return none
+    let strings = Strings {
+        kind: i32.wrap(armor_stand),
+        spawn: place(packets, "spawn_entity"),
+        step_and_look: place(packets, "entity_move_look"),
+        path: place(packets, "sync_entity_position"),
+        metadata: place(packets, "entity_metadata"),
+        equipment: place(packets, "entity_equipment"),
+    }
+    let rowed = boats(client, packets, strings)
+    var hides = hidden(client)
+    if let its = rowed { hides.extend(its.plain) }
     return some(Likenesses {
         client: client,
         items: Items.new(names),
         says: MOBS.to_list().map(|m| says(m.0, client)),
-        hides: hidden(client),
+        hides: hides,
         moves: moves(packets),
         display: i32.wrap(display),
         stand: i32.wrap(armor_stand),
@@ -740,14 +760,9 @@ pub fn likenesses(client: i32, server: i32, packets: List<str>, back: List<str>,
         clock: place(packets, "update_time"),
         step: place(packets, "rel_entity_move"),
         step_and_look: place(packets, "entity_move_look"),
-        strings: Strings {
-            kind: i32.wrap(armor_stand),
-            spawn: place(packets, "spawn_entity"),
-            step_and_look: place(packets, "entity_move_look"),
-            path: place(packets, "sync_entity_position"),
-            metadata: place(packets, "entity_metadata"),
-            equipment: place(packets, "entity_equipment"),
-        },
+        strings: strings,
+        boats: rowed,
+        steers: place(back, "vehicle_move"),
         stands: place(back, "position"),
         stands_and_looks: place(back, "position_look"),
         registry: place(before, "registry_data"),
@@ -794,7 +809,7 @@ impl Likenesses {
 
     /// Whether `follow` has to see packet `id` now.
     pub fn watches(self, m: Likeness, id: i32) -> bool {
-        if m.mobs.is_empty() { return (id == self.spawn or id == self.login) and not m.refused }
+        if m.mobs.is_empty() { return if m.refused { false } else if let its = self.boats { its.watches(m.fleet, id) } else { id == self.spawn or id == self.login } }
         return id == self.look or id == self.head or self.moves.has(id) or id == self.metadata or id == self.equipment or id == self.spawn or id == self.removed or id == self.riders or id == self.event or id == self.hurt or id == self.login or id == self.respawn or (id == self.clock and m.awaits)
     }
 
@@ -810,10 +825,14 @@ impl Likenesses {
     pub fn follow(self, m: mut Likeness, id: i32, body: own List<u8>) -> (List<u8>, List<Drawn>) {
         var behind = List<Drawn>()
         var r = Reader.new(body)
-        match self.read(mut m, id, mut r, mut behind) {
-            ok(instead) => return (if let other = instead { other } else { r.into_bytes() }, behind),
+        let told_so = match self.read(mut m, id, mut r, mut behind) {
+            ok(instead) => if let other = instead { other } else { r.into_bytes() },
             err(_) => return (r.into_bytes(), []),
         }
+        let its = self.boats else return (told_so, behind)
+        let with = its.follow(self.items, mut m.fleet, id, told_so, mut behind)
+        if m.fleet.restless { m.restless = true }
+        return (if let other = with { other } else { told_so }, behind)
     }
 
     /// The server's packet `id` as it goes to the first step: a mob that is another one behind its parts (`HIDES`) comes as that. Whatever goes by what the mob is has to
@@ -1328,6 +1347,10 @@ impl Likenesses {
             }
             if m.follows(b) { m.mobs.insert(id, b) }
         }
+        let its = self.boats else return out
+        if anew { its.renews(mut m.fleet, m.hulls(its), m.how, m.most, m.haunted, mut out) }
+        its.beat(mut m.fleet, now, m.eye, mut out)
+        if m.fleet.restless { m.restless = true }
         return out
     }
 
@@ -1345,6 +1368,7 @@ impl Likenesses {
         if self.client >= DISPLAYS { return none }
         var n = 0usize
         for b in m.mobs.values() { if b.first != 0 { n += b.puppet.stands.len() } }
+        n += m.fleet.stands()
         n = (n + 15) / 16 * 16
         if n == m.lent { return none }
         m.lent = n
@@ -1380,7 +1404,7 @@ impl Likenesses {
         let look = b.look else return
         b.gear = b.wears.of(m.looks[look].gear)
         b.hands = self.hands(m, b)
-        if m.next > MOB_IDS.1 - m.count(b) { m.next = MOB_IDS.0 }
+        if m.next > BOAT_IDS.0 - m.count(b) { m.next = MOB_IDS.0 }
         b.first = m.next
         m.next += m.count(b)
         let parts = m.parts(b)
@@ -1619,12 +1643,11 @@ impl Likenesses {
             // One without models for that has its color mixed.
             let model = if reddens and p.red != 0 { p.red } else { p.number }
             let mixes = reddens and p.red == 0
-            var w = Writer.new()
             if self.client < DISPLAYS {
-                stack(mut w, m.how, p.item, model, if mixes { RED } else { WHITE })
-                self.strings.wear(p.id, w.into_bytes(), if p.item != 0 { WEARS + p.item * MOST_WORN + model } else { WEARS + 2 * (model - MOB_BASE) + (if mixes { 1 } else { 0 }) }, mut out)
+                self.strings.show(p.id, m.how, p.item, model, mixes, mut out)
                 continue
             }
+            var w = Writer.new()
             w.varint(p.id)
             item(mut w, m.how, model, if mixes { RED } else { WHITE })
             w.u8(END)
@@ -1962,33 +1985,7 @@ fn leave(m: mut Likeness, r: mut Reader) -> List<u8>? ! WireError {
 fn item(w: mut Writer, how: How, model: i32, color: i32) {
     w.u8(ITEM)
     w.varint(STACK)
-    stack(mut w, how, 0, model, color)
-}
-
-// The stack that looks like model `model`: of `kind` where that is how worn it is, and in `color` where it isn't.
-fn stack(w: mut Writer, how: How, kind: i32, model: i32, color: i32) {
-    w.varint(1)
-    if how == How.Worn {
-        w.varint(kind)
-        for n in [3, 0, DAMAGE, model, UNBREAKABLE, CUSTOM_MODEL_DATA, 1] { w.varint(n) }
-        // Says that the wear is meant as it is (`steps.s777_778.looks`).
-        w.f32(f32.nearest(MOB_BASE))
-        for _ in 0..3 { w.varint(0) }
-        return
-    }
-    w.varint(CARRIER)
-    w.varint(if how == How.Model { 3 } else { 2 })
-    w.varint(0)
-    w.varint(CUSTOM_MODEL_DATA)
-    w.varint(1)
-    w.f32(f32.nearest(model))
-    for _ in 0..3 { w.varint(0) }
-    w.varint(DYED_COLOR_778)
-    w.i32(color)
-    if how == How.Model {
-        w.varint(ITEM_MODEL)
-        w.string(String("refract:mob"), MAX_STRING)
-    }
+    looks_like(mut w, how, 0, model, color)
 }
 
 fn listed(all: List<i32>) -> Writer {
