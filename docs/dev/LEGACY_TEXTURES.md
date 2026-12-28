@@ -661,7 +661,7 @@ install something, which is what Refract is there to avoid.
 
 | | |
 |---|---|
-| A pack | 7.0 to 7.6 MB with 14,100 to 15,300 files on 1.9 to 1.12.2, 5.7 MB on 1.13.2, 4.4 on 1.14.4, 4.2 on 1.16.5, 3.5 on 1.18.2, 2.9 on 1.20.1, 2.6 on 1.21.1, 1.5 on 1.21.11 and 0.1 on 26.3. 1.8.9 has 0.6. In 0.3.0, without the shapes of newer mobs, 1.9.4 had 4.1 MB and 1.16.5 2.3, most of it the models of displays. A game fetches it once and keeps it |
+| A pack | 6.9 to 7.4 MB with 13,900 to 15,100 files on 1.9 to 1.12.2, 5.8 MB on 1.13.2, 4.5 on 1.14.4, 4.2 on 1.16.5, 3.5 on 1.18.2, 2.9 on 1.20.1, 2.6 on 1.21.1, 1.5 on 1.21.11 and 0.1 on 26.3. 1.8.9 has 0.6. In 0.3.0, without the shapes of newer mobs, 1.9.4 had 4.1 MB and 1.16.5 2.3, most of it the models of displays. A game fetches it once and keeps it |
 | Fetched on the first start | 3 MB in 29 parts, out of a client of 42.6 MB |
 | On the server's disk | 104 MB, every version's pack, and 7.1 MB in the pieces they are made of |
 | In the plugin | 7.5 MB before the file is packed: the recipe for the packs and the table of what to send as what |
@@ -719,7 +719,7 @@ at 4 and at 0 a creaking and a bogged are the same to the dot, 4, 30 and 60 bloc
 a mob's parts are gone, 4 around those two and none now, because what lies beside a piece in the picture is the piece's own edge. A pack of the player's own or of the server's changes nothing about it (runs 52292497397 and 52292501748). The seven windows are the same to the dot, but for the shine that moves over an enchanted sword (run 52297008438 beside 52296262358).
 
 **A side that is lost is a hole in the mob**, and a model just leaves out what has no place on its square. So `build.js` counts the sides of each model before and after, and stops when one is missing (`lost` in `packing.js`). That happened to the happy ghast, whose picture and harnesses have
-twice as many dots each way as its model counts (`finer` in `picture.calx`): three of its six sides were gone, *seen* on 1.9.4, 1.12.2 and 1.13.2 (run 52367870740), and nothing in `ci` said so.
+twice as many dots each way as its model counts (`finer` in `picture.calx`): three of its six sides were gone, *seen* on 1.9.4, 1.12.2 and 1.13.2 (run 52367870740), and nothing in `ci` said so. It is whole since (run 52381958426).
 
 **The limit.** `packing.test.js` fails in `ci` when a game up to 1.13.2 has more than 2.8 million dots on its large picture, or more than 110,000 empty ones in the first copy. `build.js` counts both and writes them to `made.json`. A new mob needs nothing by hand, as its picture is laid out like
 the others. If the test fails, look first for a picture that isn't laid out: an item of its own, with much around it that nobody sees. Fill that as the windows are (`solid_behind`), or cut it. Raise the limit only with times from Intel and AMD beside it.
@@ -1299,7 +1299,7 @@ A web server that can't hand out part of a file gives all of it to each piece, s
 - **The server's own port hands out the whole pack**, which is why there is a limit, `newer_textures_joined_mb`: 25 as it comes, 50 at most. A game keeps the file, so each player costs that once. A server in a data center doesn't
   notice, but at home with 20 Mbit/s up 25 MB takes ten seconds, in which everyone else's game may lag. Calcite publishes up to 250 MiB.
 - **A game takes a pack only up to a size**: 50 MB (52,428,800 bytes) in 1.8 to 1.14.4, 100 MB in 1.15 to 1.17.1 and 250 MB from 1.18 on (*read in code*, `most_for` in `engine/textures/joined.calx`).
-  The setting counts the server's pack alone, and Refract's comes on top, so with 50 a pack of more than 42.7 MB would be too much for 1.9 to 1.9.4 and one of more than 45.7 for 1.14.4. No pack is made for those games
+  The setting counts the server's pack alone, and Refract's comes on top, so with 50 a pack of more than 42.9 MB would be too much for 1.9 to 1.9.4 and one of more than 45.7 for 1.14.4. No pack is made for those games
   then. They get the server's own alone, and the log says so for each.
 - **Disk.** There are 18 packs of Refract's up to 1.20.2, and Calcite keeps a copy of each that is up. So with every version seen a pack of 10 MB takes 360 MB, one of 25 MB 900, and once more its own size for its pieces. Each is made only when its first
   player comes. A plugin may have 1 GiB up at a time, which 18 packs of 50 MB and Refract's own stay below. Those with [the newer sounds](#the-newer-sounds) in them come on top, as far as that goes.
