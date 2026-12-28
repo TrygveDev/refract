@@ -144,7 +144,7 @@ const TRYING: str = "trying"
 const HAND: str = "hand"
 const NO: str = "no"
 
-const PROMPT: str = "This server can show you newer blocks and items as they really look, with a small resource pack. You can play without it."
+const PROMPT: str = "Accept this small resource pack to see newer block and item textures. You can play without it."
 
 /// The setting that says whether a client is offered its pack.
 pub fn setting_for(client: i32) -> str {

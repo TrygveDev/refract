@@ -6,7 +6,7 @@
     { "key": "Escape" },
     { "wait": 500 },
     { "key": "t" },
-    { "chat": "[I'm using it now]" },
+    { "chat": "[I enabled the pack]" },
     { "key": "Escape" },
     { "command": "clear {player}" },
     { "command": "item replace entity {player} hotbar.0 with minecraft:leaf_litter 5" },
