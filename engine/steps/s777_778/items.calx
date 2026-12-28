@@ -40,6 +40,7 @@ import nbt.tag.{Form, copy}
 import std.nbt.{Tag}
 import steps.s777_778.brews
 import steps.s777_778.armor.{HIDES_DYE_FROM, leather_for, own_leather, stays_usual}
+import steps.s777_778.jukebox
 import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.maps.{DISPENSE_BEHAVIOR, Maps, SILENT_777}
 import steps.s777_778.newer_lines.{Newer}
@@ -183,15 +184,25 @@ impl Items {
 
     /// A `Slot`: an item stack that may be empty. An item 26.3 has only a stand-in for is marked and
     /// named (`types.substitute`); not named in entity metadata, where `named` is false. `held` says that the player has it in
-    /// a hand (`hand`), and `usual` that it is its stand-in there whatever it is.
-    pub fn slot(self, r: mut Reader, w: mut Writer, named: bool = true, held: bool = false, usual: bool = false, further: i32 = 0) ! Error {
+    /// a hand (`hand`), and `usual` that it is its stand-in there whatever it is. `next` says that a jukebox plays it next (`jukebox`).
+    pub fn slot(self, r: mut Reader, w: mut Writer, named: bool = true, held: bool = false, usual: bool = false, next: bool = false, further: i32 = 0) ! Error {
         var tools = Tools {}
-        try self.slot_at(mut tools, mut r, mut w, 0, named, held, usual, further)
+        try self.slot_at(mut tools, mut r, mut w, 0, named, held, usual, next, further)
+    }
+
+    /// Whether a jukebox can play `stack`: it says itself what it plays, or it is a disc.
+    pub fn plays(self, stack: List<u8>) -> bool ! Error {
+        var r = Reader.new(stack.copy())
+        if (try r.varint()) <= 0 { return false }
+        let item = try r.varint()
+        var tools = Tools {}
+        let patch = try self.patch(mut tools, mut r, 1)
+        return if patch.says(JUKEBOX_PLAYABLE_778) { patch.body_of(JUKEBOX_PLAYABLE_778) != none } else { own_lines.disc(item) != none }
     }
 
     /// The same with what is known already of the tags that tools say, for the stacks of a window.
     pub fn stack(self, tools: mut Tools, r: mut Reader, w: mut Writer, named: bool = true, held: bool = false, usual: bool = false, further: i32 = 0) ! Error {
-        try self.slot_at(mut tools, mut r, mut w, 0, named, held, usual, further)
+        try self.slot_at(mut tools, mut r, mut w, 0, named, held, usual, further: further)
     }
 
     /// A stack that somebody has on or, if `held`, in their hand (`set_equipment`): as `slot`, but for armor that the client would see as
@@ -282,7 +293,7 @@ impl Items {
         return looks.there(item, OWN) != item
     }
 
-    fn slot_at(self, tools: mut Tools, r: mut Reader, w: mut Writer, depth: i32, named: bool = true, held: bool = false, usual: bool = false, further: i32 = 0) ! Error {
+    fn slot_at(self, tools: mut Tools, r: mut Reader, w: mut Writer, depth: i32, named: bool = true, held: bool = false, usual: bool = false, next: bool = false, further: i32 = 0) ! Error {
         let count = try r.varint()
         if count <= 0 {
             w.varint(0)
@@ -293,6 +304,7 @@ impl Items {
         var patch = try self.patch(mut tools, mut r, if named { depth } else { depth + 1 })
         w.varint(try self.stand_in(item, mut patch, depth, named, usual or (held and self.rests(item)), if named { further } else { LYING }))
         if named { try tell(mut patch, self.maps) }
+        if next { try jukebox.say(mut patch, self.maps) }
         patch.write(mut w)
     }
 
@@ -313,6 +325,7 @@ impl Items {
             try self.unseen.show(mut patch, self.maps, named, others)
             if hides { try self.cover(mut patch) }
         } else {
+            try jukebox.unsay(mut patch)
             try unshow(mut patch)
             try Items.unbrewed(mut patch)
         }
