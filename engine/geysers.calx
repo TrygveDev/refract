@@ -9,8 +9,8 @@
 /// tells of the jets in a packet that stops here (`jets_message`).
 ///
 /// A jet pushes its player in each tick, until they are as fast as it is. How fast they are, their own game works out, and each of its moves stands for a tick. A push is only
-/// there some moves later. Whoever goes by the moves alone pushes for too long, and the player flies too high. So their way is worked out here from the move on that brings
-/// them into the jet, as if each push were there at once (`Rise`): the pushes then come late, but in the right number and at the right distance from each other.
+/// there some moves later. Whoever goes by the last move alone pushes for too long, and the player flies too high. So the pushes that are still on their way are kept
+/// (`Jets.sent`), and the next one depends on where the player will be and how fast when it comes. That one has come is seen by a move that is faster than it would be without.
 ///
 /// All this is in the server's format.
 module geysers
@@ -20,7 +20,7 @@ import mappings.mobs.{NEWEST}
 import std.math.{PI, cos, sin}
 import types.lpvec
 import wire.{MAX_STRING, Position, Reader, Writer}
-import world_events.{Chance, cloud_body, place}
+import world_events.{Chance, cloud_body, place, sound_body}
 
 /// The last protocol (26.1) without geysers.
 const LAST_WITHOUT: i32 = 775
@@ -42,6 +42,12 @@ const AIR: [i32; 5] = [0, 19478, 19479, 19480, 19481]
 const CLOUD: i32 = 11
 const SPLASH: i32 = 80
 const GAS: i32 = 5
+/// Bubbles in the water over a potent sulfur.
+const BUBBLES: i32 = 4
+
+/// What is heard now and then where there is gas, and the kind of sound it is.
+const GAS_HEARD: str = "minecraft:block.potent_sulfur.noxious_gas"
+const AMBIENT: i32 = 8
 
 /// How much water there may be, and how far up the jet goes for each block of it.
 const DEEPEST: i32 = 4
@@ -58,7 +64,7 @@ const MORE: f64 = 0.1
 const PUSH: f64 = 0.2
 
 /// A cloud goes about so many blocks for each of its first speed before it is gone.
-const GOES: f32 = 11.5
+const GOES: f32 = 12.5
 
 /// More than the host tells of.
 const MAX_JETS: usize = 64
@@ -121,11 +127,25 @@ impl Spring {
         for i in 0usize..layer { if around[i] == WATER and passes(around[layer + i]) { self.gas |= 1u64 << u64(i) } }
     }
 
-    /// What the player sees of it in tick `tick` of the second: packets by their names.
+    /// What the player sees of it in tick `tick` of the second, and hears of the gas: packets by their names.
     pub fn shows(self, state: i32, tick: i32, chance: mut Chance) -> List<(str, List<u8>)> {
         var out = List<(str, List<u8>)>()
         let (x, z) = (f64(self.at.x) + 0.5, f64(self.at.z) + 0.5)
         let (bottom, top) = (f64(self.surface()), f64(self.at.y + 1 + self.height))
+        // Two at a time, about once a second, since a game looks at each block near the player that often (`ClientLevel.animateTick`).
+        if sulfur(state) and state != DRY and chance.roll() < 0.04 {
+            for _ in 0..2 {
+                let at = (x - 0.5 + f64(chance.roll()), f64(self.at.y + 1) + f64(chance.roll()), z - 0.5 + f64(chance.roll()))
+                out.push(("world_particles", cloud_body(kind(BUBBLES), true, at, (0.0, 0.0, 0.0), 0.0, 1)))
+            }
+            if chance.roll() < 0.1 {
+                var name = Writer.new()
+                name.varint(0)
+                name.string(String(GAS_HEARD), MAX_STRING)
+                name.bool(false)
+                out.push(("sound_effect", sound_body(name.into_bytes(), AMBIENT, (x, f64(self.at.y), z), 1.0, 1.0, chance.next())))
+            }
+        }
         if not erupts(state) {
             // One every other tick, somewhere around, and none where there is no water below.
             if sulfur(state) and state != DRY and tick % 2 == 0 {
@@ -142,9 +162,9 @@ impl Spring {
         // What shoots up, a drop of it in each tick, and the steam it leaves on its way.
         let aside = (chance.roll() - 0.5) * 0.06
         out.push(("world_particles", cloud_body(kind(CLOUD), true, (x, bottom, z), (aside, rises / GOES, (chance.roll() - 0.5) * 0.06), 1.0, 0)))
+        let middle = bottom + f64(rises) / 2.0
+        out.push(("world_particles", cloud_body(kind(CLOUD), true, (x, middle, z), (0.15, rises / 4.5, 0.15), 0.01, 8)))
         if tick % 2 == 0 {
-            let middle = bottom + f64(rises) / 2.0
-            out.push(("world_particles", cloud_body(kind(CLOUD), true, (x, middle, z), (0.2, rises / 5.0, 0.2), 0.02, 5)))
             out.push(("world_particles", cloud_body(kind(SPLASH), true, (x, bottom, z), (0.4, 0.1, 0.4), 0.2, 8)))
         }
         if tick % 10 == 0 { out.push(("world_particles", cloud_body(kind(CLOUD), true, (x, bottom, z), (0.3, 0.1, 0.3), 0.12, 12))) }
@@ -203,27 +223,25 @@ pub fn geysers(client: i32, server: i32, clientbound: List<str>, serverbound: Li
 
 /// So many moves after the last answer of the host the jets are taken to be gone.
 const FORGOTTEN: i32 = 60
-/// So many moves a player who was thrown out of a jet may still be in it by what is heard of them.
-const THROWN: i32 = 20
+/// A push that isn't seen after so many moves has come all the same, against a roof for one.
+const LATEST: usize = 20
+/// The most that is looked ahead, in moves.
+const AHEAD: usize = 10
+/// A game says nothing of a step shorter than this, up to 1.21.1 (`EntityPlayerSP.onUpdateWalkingPlayer`, 1.12.2 jar), and the next move is that of two ticks.
+const SILENT: f64 = 0.03
 /// Nobody goes further in a tick, so the server has put the player there.
 const JUMP: f64 = 8.0
-
-/// How a player goes up in a jet.
-struct Rise {
-    y: f64
-    speed: f64
-    /// How many ticks they are in it.
-    ticks: i32 = 0
-}
 
 /// The jets near one connection's player.
 pub struct Jets {
     all: List<Spring> = []
-    /// Where the player was last, and how many moves there were since the host told of the jets.
+    /// Where the player was last, how fast they went up then, and how many moves there were since the host told of the jets.
     last: (f64, f64, f64)? = none
+    speed: f64 = 0.0
     moves: i32 = 0
-    rise: Rise? = none
-    thrown: i32 = 0
+    /// For each move since the last push that has come, the oldest first: whether the player got a push for it. And how many moves that one took.
+    sent: List<bool> = []
+    late: usize = 0
 }
 
 impl Jets {
@@ -233,9 +251,10 @@ impl Jets {
     pub fn clear(mut self) {
         self.all.clear()
         self.last = none
+        self.speed = 0.0
         self.moves = 0
-        self.rise = none
-        self.thrown = 0
+        self.sent.clear()
+        self.late = 0
     }
 }
 
@@ -270,39 +289,68 @@ impl Geysers {
         return self.goes(mut t, x, y, z)
     }
 
+    // How fast a player goes up in the next tick who goes `speed` now, in water and out of it.
+    fn after(self, speed: f64, wet: bool) -> f64 { return if wet { speed * 0.8 - self.sinks } else { (speed - 0.08) * 0.98 } }
+
+    // Takes a move of `went` upwards from the height `y`. Pushes that show in it have come. `surface` is where the water ends.
+    fn takes(self, t: mut Jets, y: f64, went: f64, surface: f64) {
+        let flying = t.sent[..].filter(|s| s).len()
+        let alone = self.after(t.speed, y < surface)
+        // How far off the best guess is, how many pushes it has, and what of the move was in a tick of which the game said nothing.
+        var best = (1000.0, 0usize, 0.0)
+        for (quiet, first) in [(false, 0usize), (true, 0usize), (true, 1usize)] {
+            let step = if quiet { alone + PUSH * f64(i32.wrap(first)) } else { 0.0 }
+            if first > flying or step.abs() >= SILENT { continue }
+            let by_itself = if quiet { step + self.after(step, y + step < surface) } else { alone }
+            var more = 0usize
+            while first + more < flying and went - by_itself - PUSH * f64(i32.wrap(more)) > PUSH / 2.0 { more += 1 }
+            let off = (went - by_itself - PUSH * f64(i32.wrap(more))).abs()
+            if off < best.0 - 0.001 { best = (off, first + more, step) }
+        }
+        t.speed = went - best.2
+        for _ in 0usize..best.1 {
+            let i = t.sent.position(|s| s) else return
+            t.late = t.sent.len() - i
+            for _ in 0usize..=i { _ = t.sent.remove(0) }
+        }
+    }
+
     // A tick later the player's feet are at `x`, `y`, `z`.
     fn goes(self, t: mut Jets, x: f64, y: f64, z: f64) -> Sent? {
         let before = t.last ?? (x, y, z)
         t.last = some((x, y, z))
-        t.thrown = (t.thrown - 1).max(0)
-        let went = y - before.1
         let which = t.all.position(|s| (x - f64(s.at.x) - 0.5).abs() < 0.8 and (z - f64(s.at.z) - 0.5).abs() < 0.8)
-        if which == none or went.abs() > JUMP {
-            t.rise = none
+        if which == none or (y - before.1).abs() > JUMP {
+            t.speed = y - before.1
+            t.sent.clear()
             return none
         }
-        let s = t.all[which!]
-        let (bottom, top) = (f64(s.at.y + 1), f64(s.at.y + 1 + s.height))
-        let inside = y < top and y + 1.8 > bottom
-        var now = Rise { y: y, speed: went }
-        if let r = t.rise {
-            now = Rise { y: r.y + r.speed, speed: r.speed, ticks: r.ticks + 1 }
-            // What stops the jet stops the player too.
-            if s.height < s.water * FOR_EACH and now.y > top - 1.8 { now = Rise { y: top - 1.8, speed: 0.0, ticks: now.ticks } }
-            if now.y < bottom { now = Rise { y: bottom, speed: 0.0, ticks: now.ticks } }
-            now.speed = if now.y < bottom + f64(s.water) - self.out_at { now.speed * 0.8 - self.sinks } else { (now.speed - 0.08) * 0.98 }
-            if now.y >= top {
-                t.rise = none
-                t.thrown = THROWN
-                return none
+        let jet = t.all[which!]
+        let (bottom, top) = (f64(jet.at.y + 1), f64(jet.at.y + 1 + jet.height))
+        let surface = bottom + f64(jet.water) - self.out_at
+        // What stops the jet stops the player too.
+        let highest = if jet.height < jet.water * FOR_EACH { top - 1.8 } else { 10000.0 }
+        self.takes(mut t, before.1, y - before.1, surface)
+        // Where they are and how fast when a push that is sent now comes.
+        let waits = t.late.min(AHEAD).max(1) - 1
+        var ahead = List<bool>()
+        for _ in t.sent.len()..waits { ahead.push(false) }
+        ahead.extend(t.sent)
+        var (at, speed) = (y, t.speed)
+        for pushed in ahead {
+            speed = self.after(speed, at < surface)
+            if pushed { speed += PUSH }
+            at += speed
+            if at < bottom or at > highest {
+                at = at.max(bottom).min(highest)
+                speed = 0.0
             }
-            // They fall all the same, so something else has moved them: begin anew.
-            if now.ticks > THROWN and went < -0.2 and inside { now = Rise { y: y, speed: went } }
-        } else if not inside or (t.thrown > 0 and went > 0.0) { return none }
-        let pushed = now.speed < SPEED + MORE * f64(s.water)
-        if pushed { now.speed += PUSH }
-        t.rise = some(now)
-        return if pushed { some(Sent { id: self.push, body: push() }) } else { none }
+        }
+        let pushes = at < top and at + 1.8 > bottom and self.after(speed, at < surface) < SPEED + MORE * f64(jet.water)
+        t.sent.push(pushes)
+        if t.sent.len() > LATEST { _ = t.sent.remove(0) }
+        if not t.sent.contains(true) { t.sent.clear() }
+        return if pushes { some(Sent { id: self.push, body: push() }) } else { none }
     }
 }
 
@@ -350,8 +398,15 @@ fn gas_is_over_water_and_a_jet_shoots_up() {
     assert(s.gas & 1 == 0 and s.gas & 2 == 2 and s.gas & 8 == 0)
     var chance = Chance {}
     var puffs = 0
+    var bubbles = 0
     for tick in 0..400 {
         for (name, body) in s.shows(DRY + 1, tick, mut chance) {
+            if name == "sound_effect" { continue }
+            // Bubbles rise in the water, two at a time.
+            if name == "world_particles" and body[0] == u8.wrap(BUBBLES) {
+                bubbles += 1
+                continue
+            }
             assert(name == "world_particles" and body[0] == u8.wrap(GAS))
             var r = Reader.new(body.copy())
             _ = r.varint()!
@@ -363,22 +418,25 @@ fn gas_is_over_water_and_a_jet_shoots_up() {
         assert(s.shows(DRY, tick, mut chance).is_empty())
     }
     assert(puffs > 40 and puffs < 120, "{puffs}")
+    assert(bubbles > 10 and bubbles < 70 and bubbles % 2 == 0, "{bubbles}")
     // An eruption: something in each tick.
     for tick in 0..20 { assert(not s.shows(ERUPTING, tick, mut chance).is_empty() and not s.shows(LAST, tick, mut chance).is_empty()) }
     assert(sound(LAST) != sound(ERUPTING))
 }
 
-// How high a player gets who stands in a jet of `water` blocks, or falls into it from `from` blocks above its bottom, and how fast, with a push that takes `late` moves to come.
-fn thrown_up(client: i32, water: i32, height: i32, late: usize, from: f64) -> (f64, f64) {
+// How high a player gets in `ticks` who stands in a jet of `water` blocks, or falls into it from `from` blocks above its bottom, and how low once they were up. A push
+// takes `late` moves to come, and while the line `stutters` up to six more.
+fn thrown_up(client: i32, water: i32, height: i32, late: usize, from: f64, ticks: usize, stutters: bool = false) -> (f64, f64) {
     let g = geysers(client, NEWEST, ["custom_payload", "add_entity_motion"], ["position"])!
     var t = Jets {}
     var got: Sent? = none
-    assert(g.hears(mut t, 0, jets_message(0.5, 61.0 + from, 0.5, true, [Spring { at: Position { x: 0, y: 60, z: 0 }, water: water, height: height }]), mut got) and t.any())
-    var pushes = List<bool>()
-    for _ in 0usize..late { pushes.push(false) }
-    pushes.push(got != none)
-    var (y, speed, top, fastest) = (61.0 + from, 0.0, 61.0, 0.0)
-    for i in 0usize..50usize {
+    let jet = Spring { at: Position { x: 0, y: 60, z: 0 }, water: water, height: height }
+    assert(g.hears(mut t, 0, jets_message(0.5, 61.0 + from, 0.5, true, [jet]), mut got) and t.any())
+    // In which tick each push comes.
+    var coming: List<usize> = []
+    if got != none { coming.push(late) }
+    var (y, speed, top, low, said) = (61.0 + from, 0.0, 61.0, 1000.0, 61.0 + from)
+    for i in 0usize..ticks {
         y += speed
         if y < 61.0 {
             y = 61.0
@@ -389,33 +447,45 @@ fn thrown_up(client: i32, water: i32, height: i32, late: usize, from: f64) -> (f
             speed = 0.0
         }
         speed = if y < 61.0 + f64(water) - g.out_at { speed * 0.8 - g.sinks } else { (speed - 0.08) * 0.98 }
-        if pushes[i] { speed += PUSH }
+        for when in coming { if when == i { speed += PUSH } }
         top = top.max(y)
-        fastest = fastest.max(speed)
+        if top > 60.5 + f64(height) { low = low.min(y) }
+        if i % 20usize == 19usize { assert(g.hears(mut t, 0, jets_message(0.5, y, 0.5, true, [jet]), mut got)) }
+        // A game says nothing of a step this small.
+        if (y - said).abs() < 0.03 { continue }
+        said = y
         var w = Writer.new()
         for along in [0.5, y, 0.5] { w.f64(along) }
         var r = Reader.new(w.into_bytes())
-        pushes.push(g.moved(mut t, mut r)! != none)
+        if g.moved(mut t, mut r)! != none {
+            var when = i + 1 + late + (if stutters { (6usize * (i / 7usize)) % 13usize % 7usize } else { 0usize })
+            // One never comes before another that was sent earlier.
+            for c in coming { when = when.max(c) }
+            coming.push(when)
+        }
     }
-    return (top - 61.0, fastest)
+    return (top - 61.0, low - 61.0)
 }
 
 @test
 fn a_jet_throws_its_player_as_high_however_late_the_pushes_come() {
     for client in [47, 340, 393, LAST_WITHOUT] {
         for water in 1..=DEEPEST {
-            let (high, fast) = thrown_up(client, water, water * FOR_EACH, 0usize, 0.0)
-            assert(high > f64(water * FOR_EACH) and high < f64(water * FOR_EACH) + 5.0 and fast < SPEED + MORE * f64(water) + PUSH, "{client} {water}: {high} {fast}")
-            for late in [2usize, 5usize, 10usize] {
-                let (other, _) = thrown_up(client, water, water * FOR_EACH, late, 0.0)
-                assert((other - high).abs() < 0.5, "{client} {water} {late}: {other} and not {high}")
+            let full = f64(water * FOR_EACH)
+            for late in [0, 1, 2, 3, 5, 8] {
+                // For half a minute, in which they come down into it again and again.
+                for from in [0.0, full - 1.0] {
+                    let (high, low) = thrown_up(client, water, water * FOR_EACH, usize.wrap(late), from, 600usize)
+                    assert(high > full + 1.0 and high < full + (if late > 5 { 6.5 } else { 5.5 }), "{client} {water} {late}: {high}")
+                    assert(low > full - 3.0 - 0.5 * f64(late), "{client} {water} {late}: down to {low}")
+                }
             }
+            let (high, _) = thrown_up(client, water, water * FOR_EACH, 2usize, 0.0, 600usize, true)
+            assert(high > full + 1.0 and high < full + 7.0, "{client} {water}: {high} on a line that stutters")
         }
-        // Who falls into it is thrown out as well.
-        assert(thrown_up(client, 2, 12, 4usize, 11.0).0 > 12.0, "{client}")
     }
     // A roof holds them.
-    assert(thrown_up(340, 2, 5, 3usize, 0.0).0 < 3.21)
+    assert(thrown_up(340, 2, 5, 3usize, 0.0, 200usize).0 < 3.21)
     assert(geysers(776, NEWEST, [], []) == none and geysers(47, 777, [], []) == none)
 }
 

@@ -41,5 +41,5 @@ test('geysers know their blocks', () => {
 
 test('geysers know their particles', () => {
   const particles = load('particle').get(779).list.map(p => p.split(':')[0])
-  assert.deepEqual(['CLOUD', 'SPLASH', 'GAS'].map(name => particles[constant('geysers.calx', name)]), ['cloud', 'splash', 'noxious_gas'])
+  assert.deepEqual(['CLOUD', 'SPLASH', 'GAS', 'BUBBLES'].map(name => particles[constant('geysers.calx', name)]), ['cloud', 'splash', 'noxious_gas', 'sulfur_bubbles'])
 })
