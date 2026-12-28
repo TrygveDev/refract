@@ -317,6 +317,8 @@ out. All *read in the client's files* unless it says otherwise.
 - **1.8.0 shows flames** on fish, fangs and the lines of a text, which newer 1.8 games don't, until the player has clicked on one of their stands. Only then does Refract know that it is 1.8.0. Until then the picture of a whole newer block is black there
   where a solid block lies on top of the free place beside it (*seen*, scene `beside-newer-blocks.json`, run 52189336837): that game takes a stand's light from the height of its eyes.
 - **A wind charge can't be hit away** on 1.8, where it is a snowball. A click goes through a snowball there (`Entity.canBeCollidedWith`, *read in the 1.8.9 jar*), and what can be hit in the air burns.
+- **A wind charge is a little darker from below** on 1.19.4 to 1.20.4, with the pack, as those games shade what a display shows by the side it is on (*seen in Mojang's own game* beside 26.4.1, run 52381040381). A right click does nothing for a fifth of a second
+  while one is right before the player, as the game thinks they clicked on the box that lets them hit it, and beyond 32 at a time for a player they are the stand-ins they were before (*both read in code*). Start: `engine/charges.calx`.
 
 ### Seen in tests, and not understood
 
