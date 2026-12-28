@@ -339,7 +339,7 @@ impl Items {
             if let its = song {
                 if let line = own_lines.line_of(its, self.client) { others.push((JUKEBOX_PLAYABLE_778, line)) }
             }
-            let hides = try self.brewed(mut patch, item, named, depth == 0, mut others)
+            let hides = try self.brewed(mut patch, item, named, depth == 0, usual, mut others)
             try self.unseen.show(mut patch, self.maps, named, others)
             if hides { try self.cover(mut patch) }
         } else {
@@ -424,7 +424,7 @@ impl Items {
 
     // Gives a potion that the client's game lacks something of its name and its color, and adds what it does to `lines`, which only somebody
     // who can look at the stack reads. Whether the game's own lines are to be hidden then.
-    fn brewed(self, patch: mut Patch, item: i32, named: bool, looked_at: bool, lines: mut List<(i32, Tag)>) -> bool ! Error {
+    fn brewed(self, patch: mut Patch, item: i32, named: bool, looked_at: bool, usual: bool, lines: mut List<(i32, Tag)>) -> bool ! Error {
         if named and looked_at {
             var level = 0
             if let body = patch.body_of(OMEN_LEVEL_778) {
@@ -435,7 +435,8 @@ impl Items {
         }
         let sent = patch.potion.take() else {
             let color = brews.bottled(item, self.client) else return false
-            let drawn = if let looks = self.looks { looks.draws(item) } else { false }
+            // The pack has a picture of its own for it, but not in the player's own hand, where it is a potion that can be drunk.
+            let drawn = if let looks = self.looks { looks.draws(item) and not usual } else { false }
             if looked_at and not drawn {
                 try self.pour(mut patch, color)
                 try patch.note(BREW, BOTTLED, CUSTOM_DATA)

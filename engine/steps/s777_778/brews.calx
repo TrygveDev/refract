@@ -9,8 +9,8 @@
 /// - **its lines** (`addPotionTooltip`), above the item's own like those of `unseen`, and what the game would write itself is hidden.
 ///   All of them, also of what the game knows: it gets some newer effects as a likeness, freezing as slowness.
 ///
-/// The bad omen of an ominous bottle is a line of the same kind, for a game that lacks the bottle. It and honey are a potion up to 1.14.4, and without
-/// the pack that has a color like what is in them (`bottled`): it was a bottle of water on 1.8 and a pink one after that.
+/// The bad omen of an ominous bottle is a line of the same kind, for a game that lacks the bottle. It and honey are a potion up to 1.14.4. Where
+/// the pack has no picture for that potion, it has the color of what is in the bottle (`bottled`). It was a bottle of water on 1.8 and a pink one after that.
 ///
 /// A note in the item's own data, `Refract|brew`, says which potion it was and what was added. A stack that comes back loses it by that.
 module steps.s777_778.brews
