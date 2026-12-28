@@ -1,0 +1,36 @@
+# Has the next `calx build` of a job of release-file.yml compile after the profile the run has made: sets CALX_PGO. Without one it
+# says so and changes nothing. docs/dev/BUILDING.md, "After a profile".
+name: profile
+description: Compile after the profile of this run, if it has one
+inputs:
+  made:
+    description: "`success` when the run has the artifact `profile`"
+    required: true
+  asked:
+    description: Whether the run was asked for one
+    required: true
+runs:
+  using: composite
+  steps:
+    - if: inputs.made == 'success'
+      uses: actions/download-artifact@v4
+      with:
+        name: profile
+        path: ${{ runner.temp }}/profile
+    - shell: bash
+      env:
+        MADE: ${{ inputs.made }}
+        ASKED: ${{ inputs.asked }}
+      run: |
+        if [ "$MADE" != success ]; then
+          if [ "$ASKED" = true ]; then said="without a profile, as none could be made: it costs a server about a third more than one with it"; echo "::warning::This file is compiled $said"
+          else said="without a profile, as asked"; fi
+          echo "COMPILED=$said" >> "$GITHUB_ENV"
+          exit 0
+        fi
+        folder="$RUNNER_TEMP/profile"
+        if [ "$RUNNER_OS" = Windows ]; then folder="$(cygpath -m "$folder")"; fi
+        # A branch may have moved between the jobs.
+        [ "$(cat "$folder/commit")" = "$(git rev-parse HEAD)" ] || { echo "::error::the profile is of another commit, start the run again"; exit 1; }
+        echo "CALX_PGO=$folder/refract.profdata" >> "$GITHUB_ENV"
+        echo "COMPILED=after the profile $(sha256sum "$folder/refract.profdata" | cut -d' ' -f1)" >> "$GITHUB_ENV"

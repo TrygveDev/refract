@@ -19,6 +19,10 @@ on:
       before:
         description: The version to update from, such as v0.1.0 (empty for none)
         default: ""
+      profile:
+        description: Compile it after a profile of an evening that this run plays first, which takes a quarter off what it costs a server
+        type: boolean
+        default: true
       play:
         description: Play the file after it is built
         type: boolean
@@ -49,10 +53,56 @@ defaults:
     shell: bash
 
 jobs:
-  # The libraries are built at the same time, from what `ci` compiled on main where nothing has changed since, and
-  # the file job packs them when the others are done.
+  # Plays an evening with a copy of the plugin that counts which ways its code goes, for the compiler: docs/dev/BUILDING.md, "After a profile".
+  # Only the counts leave this job. When it can't make them, the file is built without, and says so in BUILD.txt and on the run's page.
+  profile:
+    name: Profile
+    if: inputs.profile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    continue-on-error: true
+    outputs:
+      made: ${{ steps.keep.outcome }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          path: refract
+      - uses: actions/checkout@v4
+        with:
+          path: workflow
+      - run: |
+          echo "CALX_RELEASE=$(sed -n 's/^  CALX_RELEASE: //p' refract/.github/workflows/ci.yml)" >> "$GITHUB_ENV"
+      - uses: ./workflow/.github/actions/calx
+      - uses: ./workflow/.github/actions/calcite
+        with:
+          release: ${{ inputs.calcite }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: workflow/tests/harness/package-lock.json
+      - run: npm ci --prefix workflow/tests/harness --no-audit --no-fund
+      - name: Play and count
+        run: |
+          export REFRACT_CALCITE="$GITHUB_WORKSPACE/calcite-bin/calcite" REFRACT_HARNESS_CACHE="$RUNNER_TEMP/harness-cache"
+          bash workflow/.github/scripts/profile.sh refract "$RUNNER_TEMP/profile/refract.profdata"
+          git -C refract rev-parse HEAD > "$RUNNER_TEMP/profile/commit"
+      - id: keep
+        uses: actions/upload-artifact@v4
+        with:
+          name: profile
+          path: ${{ runner.temp }}/profile
+          if-no-files-found: error
+          # As long as the file: with it, somebody can build the same one again.
+          retention-days: 30
+
+  # The libraries are built at the same time, without a profile from what `ci` compiled on main where nothing has changed since,
+  # and the file job packs them when the others are done.
   windows:
     name: Windows library
+    needs: profile
+    if: ${{ !cancelled() }}
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -70,6 +120,10 @@ jobs:
       - uses: ./workflow/.github/actions/calx
         with:
           builds: plugin
+      - uses: ./workflow/.github/actions/profile
+        with:
+          made: ${{ needs.profile.outputs.made }}
+          asked: ${{ inputs.profile }}
       - name: Build
         run: |
           bash plugin/get-sdk.sh
@@ -86,6 +140,8 @@ jobs:
 
   linux-arm64:
     name: Linux ARM64 library
+    needs: profile
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
     steps:
@@ -103,6 +159,10 @@ jobs:
       - uses: ./workflow/.github/actions/calx
         with:
           builds: plugin
+      - uses: ./workflow/.github/actions/profile
+        with:
+          made: ${{ needs.profile.outputs.made }}
+          asked: ${{ inputs.profile }}
       - name: Build
         run: |
           bash plugin/get-sdk.sh
@@ -122,6 +182,8 @@ jobs:
 
   file:
     name: refract.calcite
+    needs: profile
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -142,6 +204,10 @@ jobs:
         uses: ./workflow/.github/actions/calcite
         with:
           release: ${{ inputs.calcite }}
+      - uses: ./workflow/.github/actions/profile
+        with:
+          made: ${{ needs.profile.outputs.made }}
+          asked: ${{ inputs.profile }}
       - name: Build
         run: CALCITE="$GITHUB_WORKSPACE/calcite-bin/calcite" bash plugin/build.sh
       - name: Pack it with the Windows and Linux ARM64 libraries
@@ -180,6 +246,7 @@ jobs:
           done
           {
             echo "Refract $(sed -n 's/^version = "\(.*\)"/\1/p' plugin.toml), commit $COMMIT, plugin API $(sed -n 's/^api_version = "\(.*\)"/\1/p' plugin.toml)"
+            echo "Compiled $COMPILED"
             echo "SHA-256 $(cut -d' ' -f1 "$GITHUB_WORKSPACE/release/SHA256SUMS"), $(stat -c %s "$GITHUB_WORKSPACE/release/refract.calcite") bytes"
           } | tee "$GITHUB_WORKSPACE/release/BUILD.txt" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
@@ -217,7 +284,9 @@ jobs:
   # played without any visits too.
   visits:
     name: Visits
-    if: inputs.play
+    # What waits for the file does so for ten minutes, which the profile alone could take.
+    needs: profile
+    if: ${{ inputs.play && !cancelled() }}
     uses: ./.github/workflows/real-client.yml
     with:
       versions: ${{ inputs.visits }}
@@ -243,6 +312,8 @@ jobs:
   drop-in:
     name: Drag and drop (${{ matrix.os }})
     needs: [file, plan]
+    # Said in full, as GitHub otherwise leaves it out when the profile was, which the file's job only comes after.
+    if: ${{ !cancelled() && needs.file.result == 'success' && needs.plan.result == 'success' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     strategy:
@@ -290,6 +361,7 @@ jobs:
   sessions:
     name: Sessions ${{ matrix.part }} (${{ matrix.os }})
     needs: [file, plan]
+    if: ${{ !cancelled() && needs.file.result == 'success' && needs.plan.result == 'success' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
