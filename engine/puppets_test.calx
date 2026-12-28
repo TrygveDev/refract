@@ -11,7 +11,7 @@ import types.lpvec
 import wire.{Reader, Writer, angle_to_degrees}
 
 // Something the client moves: where it is, where it goes to and how long still, its way likewise, what a stand has on and how its head stands,
-// and what is in its right hand and its left one and how those arms are turned.
+// and what is in its right hand and its left one and how those arms are turned. `stands` is whether it is one of ours.
 struct Thing {
     at: [f64; 3]
     to: [f64; 3]
@@ -26,6 +26,7 @@ struct Thing {
     glows: bool = false
     small: bool = false
     has_size: bool = true
+    stands: bool = false
 }
 
 // A game: what it has been told of, in the server's format.
@@ -47,7 +48,7 @@ impl Game {
                     let at = [try r.f64(), try r.f64(), try r.f64()]
                     _ = try lpvec.read(mut r)
                     // A new one faces to the south until it is told a way with a move.
-                    self.things.insert(id, Thing { at: at, to: at, yaw: 0.0, yaw_to: 0.0 })
+                    self.things.insert(id, Thing { at: at, to: at, yaw: 0.0, yaw_to: 0.0, stands: id < 0 })
                 },
                 "entity_move_look" | "rel_entity_move" => {
                     let id = try r.varint()
@@ -741,4 +742,41 @@ fn of_many_mobs_only_the_nearest_turn_their_parts_every_tick() ! Error {
     for _ in 0..4 { told.push(turns(c.waits(1))) }
     assert(told.all(|n| n >= 8 and n <= 15), "{told}")
     assert(told[0] + told[1] == 28 and told[2] + told[3] == 28, "{told}")
+}
+
+// Where there are more mobs than the client gets stands for, each has all of its parts or none: no inside without its outside, and none that stays behind.
+@test
+fn a_mob_has_all_its_stands_or_none() ! Error {
+    for client in [107, 340, 404, 477, 498, 754] {
+        var c = joined(client, 6usize)
+        var g = Game.new()
+        var most = 0usize
+        c.looks_from(0.0)
+        for n in 0..24 {
+            let kind = if n % 4 == 0 { "breeze" } else { "sulfur_cube" }
+            try g.takes(c.spawns_a(kind, 10 + n, f64(n) * 4.0))
+            try g.takes(c.gets("entity_metadata", one_entry_of(10 + n, 0, 0, 0)))
+        }
+        for round in 0..60 {
+            c.looks_from(f64(round) * 1.6)
+            try g.takes(c.waits(5))
+            // They are four blocks from each other, so a stand's place says whose it is.
+            var shown = 0usize
+            for n in 0..24 {
+                var there = 0usize
+                for one in g.things.values() { if one.stands and (one.at[0] - f64(n) * 4.0).abs() < 2.0 { there += 1 } }
+                assert(there == 0 or there == (if n % 4 == 0 { 12usize } else { 2 }), "{client} {round} {n}: {there}")
+                shown += there
+            }
+            assert(g.things.len() == 24 + shown, "{client} {round}: {g.things.len()} and {shown}")
+            most = most.max(shown)
+        }
+        assert(most > 10, "{client} {most}")
+        for n in 0..24 {
+            var w = Writer.new()
+            for k in [1, 10 + n] { w.varint(k) }
+            try g.takes(c.gets("entity_destroy", w))
+        }
+        assert(g.things.is_empty(), "{client}")
+    }
 }
