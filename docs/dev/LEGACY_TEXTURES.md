@@ -156,7 +156,7 @@ Two slabs on each other are drawn as the whole block of their material. Where th
 takes no state from anyone. One slab alone stays a stand-in, so such a slab isn't counted among the blocks that are shown.
 
 What a real block loses by lending states: a note block's particle keeps its color, but up to 1.18.2 nothing else says what its instrument is. Leaves, honey,
-signals and ages show nowhere. Carrots, potatoes and nether wart look the same at two to three ages in a row, so all but one of those can be lent. The outline of a young crop is a little lower or higher
+signals and ages show nowhere. Carrots, potatoes and nether wart look the same at two to three ages in a row, so all but one of those can be lent, which is only done up to 1.19.3. The outline of a young crop is a little lower or higher
 than the picture then, as the game has it at the age it is sent as.
 
 **Fire carries only fire.** A fire counts up to its end without showing it, so fire on the ground has 15 states to spare up to 26.3. Soul fire has one of them on 1.13 to 1.15.2, and is blue there. It gives fire's light,
@@ -180,7 +180,11 @@ stripped pale oak log. On the others nothing is left for it to do.
 aims at it now, and was a gold plate, a sapling or sugar cane. So it is with the pressure plates of pale oak and poplar, the golden dandelion, and on 1.21.9 to 26.2 a potted one and a potted poplar sapling. A display costs a game
 little and is there as far as one sees. On 1.9 to 1.19.3 those blocks stay on their carriers: an armor stand costs more, and they reach 32 blocks.
 
-**A crop that lends an age** is aimed at like a younger one from then on. From 1.21.4 on that counts too (`KEEPS` in `match.js`), so nether wart keeps its ages. Older games have so little to lend that something else would only take them.
+**A crop that lends an age** is aimed at like a younger one from then on. From 1.19 on that counts too (`KEEPS` in `match.js`), so carrots, potatoes and nether wart keep their ages from 1.19.4 on, and what lay on them lies on a tripwire, kelp or a sapling.
+1.19 to 1.19.3 have too few of those, so two ages of carrots are lent there. Older games have so little to lend that something else would only take them.
+
+**What takes a moment to dig** goes on what breaks at a touch only if there is nothing else, from 1.19 on. Such a block is gone at the first click, and stays gone if the server is through with it within half a second. So a block of pale moss is a target
+there and no longer TNT, which a block of resin has now, as that breaks at a touch itself.
 
 The order is a rule too (`wanted.js`): first what the ground is made of, then what stands on it or lies in it, both by the newest game's own files for making worlds,
 then what is crafted, then the rest. Within each, the more of those files name a block for each state it takes, the earlier it comes: a crystal that needs twelve states waits for twelve plants
@@ -254,7 +258,7 @@ stand-in's place as long as the coat is there, and the stand-in again when the c
 `tools/textures/under.js` finds that state for each look. It is one of these:
 
 - **One the pack draws nothing for.** One line, or state, of each kind is kept from the looks for that (`EMPTY`): a sapling about to grow, a plate with a signal, a low slab, a high slab, farmland and a chorus flower. The
-  real block goes as its twin. As a carrier such a sapling shows one block, and under coats it does so for more than sixty. Up to 1.12.2 their model has a box without size:
+  real block goes as its twin. As a carrier such a sapling shows one block, and under coats it does so for more than sixty. From 1.19.4 on nothing lies over a sapling, and it is lent. Up to 1.12.2 their model has a box without size:
   a game that finds no box in a model shows a cube of pink and black for it (`ModelBakery`, *seen* in 1.9.4 and 1.12.2, run 51580637133). And 1.13 to 1.13.2 don't draw what a low slab or
   farmland covers of the block beside it, whatever the pack makes of them, so one would look through the world there. They lie only under what covers that by itself. The low slab has a floor as
   dark as coal for the strip a campfire leaves open (*seen* as sky in 1.13.2 before it had, run 51583287864).
@@ -983,6 +987,7 @@ What was looked at:
 | **The same on 1.13, 1.13.1 and 1.13.2** (run 51069300566) | Verified end to end, with 4,057, 4,041 and 4,041 states in the chunks |
 | **The same on 1.8.9, 1.9.4, 1.10.2, 1.11.2 and 1.12.2** (run 51076878183) | Verified end to end, with 573 states in the chunks on 1.8.9 and 578 on the others. Right after a teleport a dig is slow for up to a second on 1.12.2: that game says only once a second that it stands on the ground, and the server counts it as in the air until then. That is vanilla's own |
 | **The same on 1.21.3 to 26.3** (ten clients, on Calcite `40bfc3f8`) | Verified end to end, with 1,377 states in the chunks on 1.21.3, 1,146 on 1.21.4, 1,060 on 1.21.5, 1,012 on 1.21.6 and 1.21.8, 1,020 on 1.21.10 and 1.21.11, 1,016 on 26.1.2, 990 on 26.2 and 578 on 26.3. On 1.21.3 and 1.21.10 one step of making the packs was held up while the machine was busy, which the harness counts as a fault. All seven stages passed there too |
+| **Carrots, potatoes and nether wart of every age, and a block of pale moss**, in Mojang's own 1.19.4, 1.20.1, 1.20.4, 1.21.1, 1.21.3, 1.21.4 and 1.21.8 beside 26.4.1 at 100 ms (scene `crops-by-age.json`, run 52373014945), and without latency on stable Calcite 1.0.2 (run 52373019058) | A click a little above a plant goes past it, and one a little under its top breaks it, for all 20. One click leaves pale moss where it is, and a held button digs it. Of the upper half of a small pitcher crop nothing is there. Before, 11 of these steps failed on 1.19.4, 1.20.4 and 1.21.1 and 6 on 1.21.4 (run 52365790064). 1.12.2, which lends ages of crops, misses nine of the 20 |
 | **A click on a shelf**, in Mojang's own 1.20.4, 1.21.1, 1.21.4 and 1.21.8 beside 1.20.2 at 150 ms (scene `a-shelf-is-clicked.json`, runs 52206435054 and 52206438256), and beside 26.4.1 without latency (runs 52204264814 and 52204267644), the three films of each read | An oak shelf, a cherry one and one that gets an apple stay as they are. On 1.20.2, where nothing is free for those, the trapdoor lies at the shelf's foot for up to 270 ms after each click. The apple lies on the shelf on all of them |
 | **A golem statue that is dug**, in Mojang's own 1.21.6 and 1.21.8 beside 26.4.1, with 1.14.4, 1.20.4 and 1.21.4 (scene `cracks-on-a-statue.json`, runs 52206429127 and 52206432067, six of the eleven pictures of each read, and all eleven on 1.21.6 and 1.21.8 in run 52204259289) | On 1.21.6 and 1.21.8 it cracks as on 26.4.1, whichever way it stands, but for one in water. The older ones show no cracks. A copper block and a real cactus are as always. The water is there around one that stands in it, but not on 1.14.4 |
 | **Shelf mushrooms, and a real tripwire beside them**, in Mojang's own 1.13.2, 1.17.1, 1.19.2, 1.20.1, 1.21.3, 1.21.8 and 26.2 beside 26.4.1 (scene `shelf-mushrooms.json`, run 51319044043, all nine pictures of each read) | The mushrooms look the same on all: small and large, one above the other, from below, from above and around a trunk. The string hangs between its hooks, pulls them when the player stands in it, and lets go of them when it is cut |

@@ -428,6 +428,8 @@ export function coated ({ newest, client, left, under: now, at, code = () => nul
       }
       if (why) break
       if (!look.parts.length) continue
+      // Nothing, and the client has air there.
+      if (at && look.shape.shape === 'none' && look.states.every(id => at(id)?.block === 'air')) { bare.push(look); continue }
       if (!stands && /cube$/.test(look.shape.shape)) {
         const [under, ...others] = new Set(look.states.map(id => right(id) ? false : cracked(newest, client, look.parts, now(id))))
         if (under && !others.length) { overs.set(look, under); continue }
