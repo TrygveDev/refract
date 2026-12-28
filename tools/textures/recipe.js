@@ -175,7 +175,7 @@ function madeTable (p) {
     }
     if (f.kind === 9) {
       const cut = list => { body.varint(list.length); for (const n of list.flat()) body.varint(n) }
-      body.varint(f.side)
+      body.varint(f.width).varint(f.height)
       cut(f.pieces[0])
       body.varint(f.more.length)
       for (const [i, file] of f.more.entries()) { place(body, p.raw.get(file)); cut(f.pieces[i + 1]) }

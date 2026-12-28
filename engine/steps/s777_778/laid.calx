@@ -25,6 +25,7 @@ import gen.solid.{SOLID}
 import in_the_way.{Aim}
 import picks.{along}
 import steps.s777_778.plates.{STANDS_IN, Waiting}
+import steps.s777_778.smoke.{Smoke}
 import textures.looks.{COAT_IDS, Coats, How, Model, Under, looks_for}
 import wire.{Position}
 
@@ -133,7 +134,7 @@ impl Coated {
         if not there { return (false, false) }
         let was = self.shut[at]
         self.shut[at] = if solid { was | (1 << side) } else { was & ~(1 << side) }
-        return (is_solid((self.blocks[at] >> 3) & 0xFFFF), self.shut[at] != was)
+        return (is_solid(state_of(self.blocks[at])), self.shut[at] != was)
     }
 
     pub fn is_empty(self) -> bool { return self.blocks.is_empty() }
@@ -212,6 +213,9 @@ fn kept(old: Shown, before: List<Model>, now: List<Model>, there: i32, plates: b
 
 // Where a block is in the order of its section.
 fn index_of(at: Position) -> i32 { return (((at.y & 15) << 8) | ((at.z & 15) << 4)) | (at.x & 15) }
+
+// The state of a block of `Coated.blocks`.
+fn state_of(block: i32) -> i32 { return (block >> 3) & 0xFFFF }
 
 fn packed(index: i32, state: i32, count: i32) -> i32 {
     return (index << 19) | (state << 3) | count.min(7)
@@ -298,6 +302,8 @@ pub struct Laid {
     /// Whether the client told of a click on a block or on somebody in this tick, and else of one that hit nothing.
     pub clicked: bool = false
     missed: Aim? = none
+    /// What burns among those the client is shown, if its game can't make the smoke.
+    pub smoke: Smoke = Smoke {}
     /// How many of these mobs have now (`likeness`).
     lent: usize = 0
     /// How often the nearest were looked for.
@@ -377,7 +383,7 @@ fn nearest(chunks: Map<i64, List<Coated>>, coats: Coats, most: usize, plates: bo
             let (bx, by, bz) = (index & 15, index >> 8, (index >> 4) & 15)
             let away = i32.saturate(far_x[bx] + far_y[by] + far_z[bz])
             if away > FAR * FAR { continue }
-            let state = (block >> 3) & 0xFFFF
+            let state = state_of(block)
             if state != last {
                 last = state
                 if let at = known.get(state) {
@@ -498,7 +504,10 @@ impl Laid {
     }
 
     /// Says which client this is for.
-    pub fn serve(mut self, client: i32) { self.stands = client < DISPLAYS }
+    pub fn serve(mut self, client: i32) {
+        self.stands = client < DISPLAYS
+        self.smoke.serve(client)
+    }
 
     /// The client has the pack, in which these blocks have a coat. It gets at most `most` displays (`newer_textures_displays`), or half as
     /// many armor stands, each of which costs a game several times as much to draw (docs/dev/LEGACY_TEXTURES.md, "Displays over a
@@ -522,13 +531,14 @@ impl Laid {
         return if old.under > 0 and old.state == state { some(self.unders[usize.wrap(old.under - 1)]) } else { none }
     }
 
-    // The places in the line of `aim` where 1.8 puts no block, as a stand has its feet there. Also those with one in the place above, as a fence or a wall reaches into it.
+    // The places in the line of `aim` where 1.8 puts no block, as a stand has its feet there. Also those with one in the place above, as a fence or a wall reaches into it, and in the one below: on 1.8.0
+    // a stand is as tall as any other.
     fn in_the_way(self, aim: Aim) -> List<Position> {
         var out = List<Position>()
         if not self.plates or self.shown.is_empty() { return out }
         for eyes in [EYES, LOW_EYES] {
             for p in along(aim.feet.0, aim.feet.1 + eyes, aim.feet.2, f64(aim.yaw), f64(aim.pitch)) {
-                if not out.contains(p) and (self.stands_in(p) or self.stands_in(Position { x: p.x, y: p.y + 1, z: p.z })) { out.push(p) }
+                if not out.contains(p) and [0, 1, -1].any(|up| self.stands_in(Position { x: p.x, y: p.y + up, z: p.z })) { out.push(p) }
             }
         }
         return out
@@ -632,12 +642,15 @@ impl Laid {
         return (x - f64(at.x) - 0.5).abs() < 1.0 and (z - f64(at.z) - 0.5).abs() < 1.0 and y > f64(at.y) + 0.5 and y < f64(at.y) + 1.5
     }
 
+    /// The state the client is shown a coat for at `at`, as 26.4 calls it, or -1. Ask after `look`.
+    pub fn worn(self, at: Position) -> i32 { return if let old = self.shown.find(key_of(at)) { old.state } else { -1 } }
+
     // The state with a coat at `at`, or -1.
     fn state_at(self, at: Position) -> i32 {
         let found = self.chunks.find(chunk_key(at.x >> 4, at.z >> 4)) else return -1
         let i = found.position(|s| s.section == at.y >> 4) else return -1
         let (n, there) = found[i].find(index_of(at))
-        return if there { (found[i].blocks[n] >> 3) & 0xFFFF } else { -1 }
+        return if there { state_of(found[i].blocks[n]) } else { -1 }
     }
 
     /// How many models block state `state` has: 0 for nearly every one.
@@ -649,6 +662,52 @@ impl Laid {
         if found.is_empty() { return }
         self.chunks.insert(chunk_key(x, z), found)
         if self.near(x, z) { self.looked = none }
+    }
+
+    /// Whether each block `state` of the section `at` is in has a coat for the client, with something else under it, so that its chunk can bring that (`load_again`).
+    pub fn lie_all(self, at: Position, state: i32) -> bool {
+        let found = self.chunks.find(chunk_key(at.x >> 4, at.z >> 4)) else return false
+        let i = found.position(|s| s.section == at.y >> 4) else return false
+        for block in found[i].blocks {
+            if state_of(block) != state { continue }
+            let index = block >> 19
+            let there = Position { x: (at.x & ~15) + (index & 15), y: (at.y & ~15) + (index >> 8), z: (at.z & ~15) + ((index >> 4) & 15) }
+            if self.under(there, state) == none { return false }
+        }
+        return true
+    }
+
+    /// Whether the client has something else under a coat in that chunk.
+    pub fn lies_in(self, x: i32, z: i32) -> bool {
+        if self.unders.is_empty() { return false }
+        for (key, old) in self.shown { if old.under > 0 and i32.wrap(key >> 42) == x and i32.wrap((key << 26) >> 42) == z { return true } }
+        return false
+    }
+
+    /// `load` for a chunk that may bring what the client has under coats already, so it isn't told of that after it. Gives what it has to bring, the same all over a section:
+    /// the section, the block state, and what comes in its place, as 26.3 calls it. A block gets its light with the chunk, and a game up to 1.13.2 works it out itself once the block is changed.
+    pub fn load_again(mut self, x: i32, z: i32, found: own List<Coated>) -> List<(i32, i32, i32)> {
+        // Those the client has something under now, that are still the same: the section, the state, what is under it and how many.
+        var all = List<(i32, i32, i32, i32)>()
+        var those = List<(i64, i32)>()
+        if not self.unders.is_empty() and not found.is_empty() {
+            for (key, old) in self.shown {
+                if old.under == 0 or i32.wrap(key >> 42) != x or i32.wrap((key << 26) >> 42) != z { continue }
+                let at = place_of(key)
+                let s = found.position(|s| s.section == at.y >> 4) else continue
+                let (n, there) = found[s].find(index_of(at))
+                if not there or state_of(found[s].blocks[n]) != old.state { continue }
+                those.push((key, old.under))
+                if let i = all.position(|a| a.0 == at.y >> 4 and a.1 == old.state) { all[i].3 += 1 } else { all.push((at.y >> 4, old.state, old.under, 1)) }
+            }
+        }
+        all = all.filter(|a| found.any(|s| s.section == a.0 and i32.wrap(s.blocks.filter(|b| state_of(b) == a.1).len()) == a.3))
+        self.load(x, z, found)
+        for (key, under) in those {
+            let section = place_of(key).y >> 4
+            if let old = mut self.shown.find(key) { if all.any(|a| a.0 == section and a.1 == old.state) { old.under = under } }
+        }
+        return all.map(|a| (a.0, a.1, self.unders[usize.wrap(a.2 - 1)]))
     }
 
     /// The client forgot a chunk.
@@ -861,6 +920,10 @@ impl Laid {
             // Of a block that is another now the client is told by the packet that says so.
             if old.under > 0 and self.state_at(place_of(key)) == old.state { out.push(Said.Over(place_of(key), old.state)) }
         }
+        if self.smoke.wanted {
+            self.smoke.clear()
+            for (key, now) in self.shown { self.smoke.sees(place_of(key), now.state) }
+        }
         return out
     }
 
@@ -876,6 +939,7 @@ impl Laid {
     pub fn leave(mut self) {
         for (_, old) in self.shown { self.left.push(old) }
         self.shown.clear()
+        self.smoke.clear()
         self.waiting.clear()
         self.chunks.clear()
         self.at = none
@@ -976,6 +1040,30 @@ fn a_block_gets_its_coat_and_loses_it_when_it_goes() {
     assert(laid.due() and told(laid.look()) == (1usize, 0usize, 0usize))
     laid.set(Position { x: 3, y: 64, z: 0 }, 1)
     assert(laid.due() and told(laid.look()) == (0usize, 0usize, 2usize) and laid.shown.is_empty() and laid.chunks.is_empty())
+}
+
+@test
+fn a_campfire_that_is_drawn_smokes() {
+    // What burns, and that it is out. Only a game without campfires is told.
+    let (lit, out) = (25066, 25070)
+    for (client, smokes) in [(107, true), (340, true), (404, true), (498, false)] {
+        let looks = looks_for(client)
+        var laid = Laid.new()
+        laid.serve(client)
+        laid.dress(looks.coats, looks.how, MOST)
+        laid.went((0.5, 64.0, 0.5))
+        let at = Position { x: 3, y: 64, z: 0 }
+        laid.set(at, lit)
+        _ = laid.look()
+        assert(laid.smoke.puffs(100).is_empty() != smokes, "{client}")
+        laid.set(at, out)
+        _ = laid.look()
+        assert(laid.smoke.puffs(200).is_empty(), "{client}")
+        laid.set(at, lit)
+        _ = laid.look()
+        laid.leave()
+        assert(laid.smoke.puffs(300).is_empty(), "{client}")
+    }
 }
 
 @test
@@ -1504,6 +1592,18 @@ fn on_1_8_a_fence_below_a_stand_is_in_its_way() {
     laid.used(180.0, 21.8)
     let aim = laid.missed_one() else panic("nothing is in the way")
     assert(aim.places.contains(Position { x: 0, y: 69, z: 1 }), "{aim.places}")
+}
+
+@test
+fn on_1_8_0_the_place_above_the_feet_of_a_stand_isnt_free() {
+    let (made, state) = on_1_8((0.5, 66.0, 0.5))
+    var laid = made
+    laid.set(Position { x: 0, y: 70, z: 0 }, state)
+    _ = laid.look()
+    // Right under the block, whose stand has its feet two places down.
+    laid.used(0.0, -90.0)
+    let aim = laid.missed_one() else panic("nothing is in the way")
+    assert(aim.places.contains(Position { x: 0, y: 69, z: 0 }), "{aim.places}")
 }
 
 @test

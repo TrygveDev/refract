@@ -1,0 +1,134 @@
+/// A chunk that comes again, with what lies under the coats of its blocks.
+module steps.s777_778.coats_test
+
+import steps.s777_778.chunk.{sections}
+import steps.s777_778.clientbound.{Chunk}
+import steps.s777_778.laid.{Said}
+import steps.s777_778.store.{Store, new_store, serve}
+import textures.looks.{Coats, looks_for}
+import types.column.{Column}
+import wire.{Position, Reader, Writer}
+import words.component.{Words}
+
+/// A lit candle and stone, in 26.4 (minecraft-data).
+const CANDLE: i32 = 27283
+const STONE: i32 = 1
+
+/// The chunk 0, 0 with two sections: air, and stone with a candle at each of `at`, numbers within the section.
+fn chunk(at: List<i32>) -> List<u8> {
+    var data = Writer.new()
+    data.raw([0, 0, 0, 0, 0, 0, 0, 0])
+    data.i16(4096)
+    data.i16(0)
+    data.u8(4)
+    data.varint(2)
+    data.varint(STONE)
+    data.varint(CANDLE)
+    for i in 0..256 {
+        var long = 0i64
+        for one in at { if one / 16 == i { long = long | (1i64 << i64(one % 16 * 4)) } }
+        data.i64(long)
+    }
+    data.u8(0)
+    data.varint(0)
+    let bytes = data.into_bytes()
+    var w = Writer.new()
+    for _ in 0..2 { w.i32(0) }
+    w.varint(0)
+    w.varint(i32.wrap(bytes.len()))
+    w.raw(bytes)
+    w.varint(0)
+    w.u8(7)
+    return w.into_bytes()
+}
+
+/// The palettes the client's side of the step has for the chunk, and which blocks it is told of afterwards, as their place within the section.
+fn comes(store: mut Store, at: List<i32>) -> (List<i32>, List<i32>) ! Error {
+    var column = Column.new(chunk(at))
+    var words = Words.new(340)
+    assert(try Chunk.pass(mut store, mut column, mut words))
+    var under = List<i32>()
+    for one in store.coats.look() {
+        if let Said.Under(p, _) = one { under.push((((p.y & 15) << 8) | ((p.z & 15) << 4)) | (p.x & 15)) }
+    }
+    under.sort()
+    return (column.states.copy(), under)
+}
+
+@test
+fn a_chunk_that_comes_again_has_what_lies_under_its_coats() ! Error {
+    let looks = looks_for(340)
+    var store = new_store()
+    serve(mut store, 340)
+    store.min_ys.push(0)
+    store.dimension = 0
+    let lying = store.look.plainly(store.down.maps.ids.maps.value.states, looks.coats.unders)
+    store.coats.dress(looks.coats, looks.how, 64, unders: lying)
+    store.coats.went((8.5, 20.0, 8.5))
+    let (air, stone, usual) = (try store.down.maps.state(0), try store.down.maps.state(STONE), try store.down.maps.state(CANDLE))
+    // The first time there is no coat yet, so it has the usual stand-in and the client is told.
+    let (first, told) = try comes(mut store, [0x111, 0x222])
+    assert(first == [air, stone, usual] and told == [0x111, 0x222], "{first} {told}")
+    let lies = store.coats.under(Position { x: 1, y: 17, z: 1 }, CANDLE)!
+    assert(store.coats.lie_all(Position { x: 2, y: 18, z: 2 }, CANDLE))
+    assert(lies != usual)
+    // Again, and once more.
+    for _ in 0..2 {
+        let (again, then) = try comes(mut store, [0x111, 0x222])
+        assert(again == [air, stone, lies] and then.is_empty(), "{again} {then}")
+        assert(store.coats.under(Position { x: 2, y: 18, z: 2 }, CANDLE) == some(lies))
+    }
+    // One less, which goes.
+    let (fewer, gone) = try comes(mut store, [0x111])
+    assert(fewer == [air, stone, lies] and gone.is_empty(), "{fewer} {gone}")
+    // One the client has no coat for yet: all have the stand-in, and it is told of both.
+    let (more, both) = try comes(mut store, [0x111, 0x333])
+    assert(more == [air, stone, usual] and both == [0x111, 0x333], "{more} {both}")
+    // One that isn't shown yet, or another state in its place.
+    store.coats.set(Position { x: 5, y: 21, z: 5 }, CANDLE)
+    assert(not store.coats.lie_all(Position { x: 1, y: 17, z: 1 }, CANDLE))
+    _ = store.coats.look()
+    assert(store.coats.lie_all(Position { x: 1, y: 17, z: 1 }, CANDLE))
+    // It forgot the chunk in between.
+    store.coats.unload(0, 0)
+    _ = store.coats.look()
+    let (new, all) = try comes(mut store, [0x111, 0x333])
+    assert(new == [air, stone, usual] and all == [0x111, 0x333], "{new} {all}")
+}
+
+/// What the section of a chunk that is read step by step has, all candles but for the first block, which is stone: one number a block with `direct`, or else those of its palette.
+fn read_slowly(direct: bool, again: List<(i32, i32, i32)>) -> List<i32> ! Error {
+    let store = new_store()
+    var data = Writer.new()
+    data.i16(4096)
+    data.i16(0)
+    data.u8(if direct { 16 } else { 4 })
+    if not direct { for n in [2, STONE, CANDLE] { data.varint(n) } }
+    let (all, first) = if direct { (0x6A936A936A936A93i64, 0x6A936A936A930001i64) } else { (0x1111111111111111i64, 0x1111111111111110i64) }
+    for i in 0..(if direct { 1024 } else { 256 }) { data.i64(if i == 0 { first } else { all }) }
+    data.u8(0)
+    data.varint(0)
+    var r = Reader.new(data.into_bytes())
+    var w = Writer.new()
+    _ = try sections(store.down.maps.ids, 340, Coats.none_at_all(), mut r, mut w, again)
+    var sent = Reader.new(w.into_bytes())
+    try sent.skip(5usize)
+    if direct {
+        let long = try sent.i64()
+        return [i32.wrap(long & 0xFFFF), i32.wrap((long >> 16) & 0xFFFF), i32.wrap((try sent.i64()) & 0xFFFF)]
+    }
+    _ = try sent.varint()
+    return [try sent.varint(), try sent.varint()]
+}
+
+@test
+fn a_chunk_that_is_read_step_by_step_has_it_too() ! Error {
+    assert(CANDLE == 0x6A93)
+    for direct in [false, true] {
+        let usual = try read_slowly(direct, [])
+        // Another section's, and another block's, are nothing to this one.
+        assert((try read_slowly(direct, [(1, CANDLE, 77), (0, 5, 78)])) == usual, "{usual}")
+        let other = try read_slowly(direct, [(0, CANDLE, 77)])
+        assert(other[0] == usual[0] and other[1..].all(|n| n == 77) and usual[1] != 77, "{other}")
+    }
+}

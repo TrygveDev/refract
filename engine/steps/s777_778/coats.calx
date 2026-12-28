@@ -47,6 +47,11 @@ const SNEAKING: u8 = 0x02
 const SMALL_MARKER: u8 = 0x19
 const HEAD: u8 = 5
 
+/// 26.3's particles that are a pale puff and a dark one, and how far to the side the smoke of a campfire goes.
+const POOF: i32 = 69
+const LARGE_SMOKE: i32 = 65
+const ASIDE: f32 = 0.15
+
 /// How far above the floor of its place a stand is (`feet`).
 const LOW: f64 = 0.0048828125
 const HALF: f64 = 0.5
@@ -197,7 +202,13 @@ fn change(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
     var all = List<(i64, i64)>()
     for one in said {
         let (at, state) = match one {
-            Said.Under(at, n) => (at, ctx.store.coats.unders[usize.wrap(n - 1)]),
+            Said.Under(at, n) => {
+                let state = ctx.store.coats.worn(at)
+                let reach = ctx.store.lights.lost(state)
+                // A chunk that can't bring it would only have the client told of it again.
+                if reach > 0 and ctx.store.coats.lie_all(at, state) { ctx.store.lights.covered(at, reach) }
+                (at, ctx.store.coats.unders[usize.wrap(n - 1)])
+            },
             Said.Over(at, state) => (at, try ctx.store.down.maps.state(state)),
             _ => continue,
         }
@@ -376,6 +387,22 @@ fn holds(ctx: mut Ctx<Store>, w: mut Writer, id: i32, model: Model, ring: i32) {
     // What lies is turned by its body alone, and what stands has one pose for each side.
     let pose = if model.side < 3 { model.side } else { 3 + (model.number & 1) }
     ctx.to_client_alike(HELD_AS + (ring << 8) + (pose << 12), "entity_metadata", w, [alike.number(0usize), alike.NONE, alike.NONE])
+}
+
+/// The smoke of the campfires that the client is shown, for as long as none was sent (`smoke`).
+pub fn smoke(ctx: mut Ctx<Store>) {
+    for puff in ctx.store.coats.smoke.puffs(ctx.now()) {
+        var w = Writer.new()
+        w.varint(if puff.dark { LARGE_SMOKE } else { POOF })
+        // Also for who has turned particles down, and from afar, as for a campfire's own.
+        w.bool(true)
+        w.bool(true)
+        for v in [puff.at.0, puff.at.1, puff.at.2] { w.f64(v) }
+        for v in [ASIDE, puff.spread, ASIDE, 0.0, 0.0, 0.0] { w.f32(v) }
+        w.varint(puff.count)
+        w.varint(0)
+        ctx.to_client("world_particles", w)
+    }
 }
 
 /// A tick of the client is over: the stands that have been there long enough get their plates.
