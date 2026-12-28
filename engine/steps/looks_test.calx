@@ -3123,6 +3123,62 @@ fn the_recipe_book_shows_an_ingredient_as_the_player_has_it() ! Error {
     }
 }
 
+// What a client from 1.13 to 1.21.1 is told that a recipe takes with `display` in two cells: all of `declare_recipes`.
+fn declared(rig: mut Rig, display: List<i32>) -> String ! Error {
+    var w = Writer.new()
+    // One recipe, number 0, without a shape, of two ingredients, which makes a stick at an `empty` table.
+    for v in [1, 0, 0, 2] { w.varint(v) }
+    for _ in 0..2 {
+        for v in display { w.varint(v) }
+    }
+    for v in [4, STICK_ITEM, 0] { w.varint(v) }
+    // No group, the first category, nothing said of what it takes, nothing told to the player, and these are all.
+    for v in [0, 0] { w.varint(v) }
+    w.bool(false)
+    w.u8(0)
+    w.bool(true)
+    var got = rig.server("recipe_book_add", w)
+    // It goes a few steps in a call.
+    for _ in 0..60 {
+        assert(rig.out.problems.is_empty(), "{rig.client}: {rig.out.problems}")
+        if let at = rig.names().position(|n| n == "declare_recipes") { return to_hex(rig.out.body(rig.out.to_client[at])) }
+        got = rig.server("chunk_batch_start", Writer.new())
+    }
+    fail "{rig.client}: no recipes, but {got}"
+}
+
+@test
+fn an_older_recipe_book_shows_an_ingredient_as_the_player_has_it() ! Error {
+    for client in protocols() {
+        if client < 393 or client >= 768 { continue }
+        for says in [LOADED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(says).is_empty())
+            let stick = try item_in((try there_and_back(mut rig, STICK_ITEM, "0000", BESIDE)).0, client)
+            for (i, look) in looks_for(client).items.enumerate() {
+                if look.id >= LYING { break }
+                // Some of each pack.
+                if i % 7 != 0 { continue }
+                let (stack, _) = try there_and_back(mut rig, look.id, "0000", BESIDE)
+                // Who hasn't got the pack gets no lines of a tool's numbers there, so only the item and its name are compared.
+                let head = if client < 404 { 2usize } else { 1usize + (if try item_in(stack, client) < 128 { 1usize } else { 2usize }) }
+                let one = to_hex(if says == LOADED { stack.copy() } else { stack[..head].copy() })
+                let name = to_hex(look.title().to_bytes())
+                // A disc says in a line what it is. Without the pack hanging roots are a stick, and as one with it beside one.
+                let named = to_hex(stack).contains(name) and (says == LOADED or (try item_in(stack, client)) != stick)
+                // An `item`, and a set of that alone and of a stick and that, which is how the server sends what a recipe takes.
+                for (display, count) in [([4, look.id].to_list(), "01"), ([6, 2, look.id].to_list(), "01"), ([6, 3, STICK_ITEM, look.id].to_list(), "")] {
+                    let told = try declared(mut rig, display)
+                    let found = told.split("{count}{one}").len()
+                    assert((if says == LOADED { found == 3usize } else { found > 2usize }) and (told.contains(name) or not named), "{client}, {says}: {look.id} is {to_hex(stack)} in a slot, and the book has {told}")
+                }
+            }
+        }
+    }
+}
+
 @test
 fn the_packs_were_made_for_these_stand_ins() {
     for pack in packs() {

@@ -9,6 +9,8 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 
 Up to #849 it is said in [the news of 0.4.0](releases/0.4.0/github.md), which isn't out yet. What came after that goes here, and from here into those files before the release.
 
+- **The recipe book of 1.13 to 1.21.1 shows what a newer recipe takes as itself** for who has the pack, in the book and on the grid when something is missing. And a player who knows every recipe costs a server less on every version.
+
 ## Picture
 
 ```sh

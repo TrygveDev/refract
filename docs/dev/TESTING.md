@@ -1658,7 +1658,7 @@ skins, 1,000 commands of plugins, a double chest and an inventory of full shulke
 on (`lib/large-server.js`). Then the player clicks a full box and a full book, hands them back in creative mode and closes a book
 with 100 pages, each in that version's own format (`lib/large-client.js`). First come the calls of the login itself, which
 build the player's translator, on a server with compression and on one without. A player whose game takes the pack with the newer textures gets
-the whole join after their answer. A player up to 1.16.5 goes down a shaft, past the height at which the [window onto the world](WHOLE_HEIGHT.md)
+the whole join after their answer, and every recipe of the newest game in the book, which each item with a look makes dearer. A player up to 1.16.5 goes down a shaft, past the height at which the [window onto the world](WHOLE_HEIGHT.md)
 moves and the land around them is sent once more. Last, a player with the pack from 1.19.4 on sprints
 through a town in which one block in eight is a newer one with displays over it (`lib/town.js`). A tick of that has a limit too, 20,000 turns. It prints the slowest packet of each version and fails when one is over its limit.
 

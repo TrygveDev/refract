@@ -46,16 +46,19 @@ pub struct Book {
     /// many these are together.
     cuts: List<u8>
     cut_count: i32
-    /// The item tags, in 1.21.3's IDs, and as ingredients.
+    /// The item tags, in 1.21.3's IDs.
     pub tags: Map<String, List<i32>>
-    pub ready: Map<String, List<u8>>
+    /// Those and what the packet in hand told of before (`types.recipe.again`) as ingredients, each with its first item.
+    pub ready: Map<String, (List<u8>, i32)>
+    /// How many ingredients the packet in hand told of.
+    pub told: i32
     /// The recipe the client last asked for.
     pub asked: i32
 }
 
 impl Book {
     pub fn new() -> Book {
-        return Book { client: 767, round: 0, known: LinkedMap<i32, Entry>(), bytes: [], settings: [0; 8], cuts: [], cut_count: 0, tags: Map<String, List<i32>>(), ready: Map<String, List<u8>>(), asked: -1 }
+        return Book { client: 767, round: 0, known: LinkedMap<i32, Entry>(), bytes: [], settings: [0; 8], cuts: [], cut_count: 0, tags: Map<String, List<i32>>(), ready: Map<String, (List<u8>, i32)>(), told: 0, asked: -1 }
     }
 
     /// Learns which client there is at the end of the chain.

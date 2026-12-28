@@ -38,6 +38,13 @@ import types.item.{Items, SetOf}
 import types.substitute.{stand_in}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
+/// The newest client that is told of recipes as 1.21.1 is, by `steps.s767_768.recipes`.
+pub const NUMBERED_TO: i32 = 767
+
+/// What stands in `recipe_book_add` for a display that told what a recipe takes earlier in the same packet, the `n`th that did so from 0, on
+/// the way to those: a tag of this name. A full book takes most things many times over, and each step would translate them all anew.
+pub fn again(n: i32) -> String { return "refract:{n}" }
+
 const MAX_DEPTH: i32 = 64
 const MAX_LIST: usize = 65536
 

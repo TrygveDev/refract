@@ -424,7 +424,7 @@ What that costs a player:
 | A click on the item in the chosen slot, or one put there | The picture on the cursor or in the slot is the other form until the server has answered, as after any click there |
 | Putting more on the same | As for every item here that stacks ([further down](#in-the-hand)): the count is wrong until the server has answered |
 | In creative | The game moves items by itself there. What went to or from the hand gets its form when the inventory is closed |
-| The recipe book of 1.12 to 1.13.2 | It counts what the game sees, so newer planks and the like in the inventory don't light up a recipe. Clicking it works all the same. On 1.16.5 the recipes of copper stay red too, with ingots and sticks at hand, and on 1.18.2 they don't (*seen*, `evening-words`, run 52250692672). Why is not looked into |
+| The recipe book of 1.12 to 1.13.2 | It counts what the game sees, so newer planks and the like in the inventory don't light up a recipe. Clicking it works all the same. From 1.13 to 1.20.4 that is so of every item the game lacks, with the pack and without ([why](ROADMAP.md)): it counts none with a name |
 
 **Why a block isn't itself in the hand until the player begins to build.** Then only the first block of a row would come a round trip late, and the hand would change once.
 But the first block is often the one that can't be late. Who jumps to put a block under themselves is more than a block high for five ticks, from
@@ -619,7 +619,8 @@ has the stand-in's own model again with one line more for each number. From 1.21
 `item_model`. The mark comes off again when the client sends the item back.
 
 From 1.21.2 on what a recipe takes has that name in the recipe book as well (`shown_of` in [`values.calx`](../../engine/steps/s777_778/values.calx)). The server names a set of items there, which has no room for a look, so
-a set with a newer item in it goes as its items one by one. Up to 1.21.1 the book shows the stand-ins.
+a set with a newer item in it goes as its items one by one. From 1.13 to 1.21.1 an ingredient is a list of stacks, and each is the same as in a slot, with its name and its look (`write_ingredient` in
+[`recipes.calx`](../../engine/steps/s767_768/recipes.calx)). Those games compare the item alone, so a look takes nothing away from what the book counts. 1.12 has its recipes built in and knows none of a newer item.
 
 From 1.14 on an item can go as another one with the pack than without it, if that one is used more like it (`usedAs` in [`items.js`](../../tools/textures/items.js)). A cushion does: without the pack it is a
 carpet, which looks like one, but which the game lays down by itself until the server has answered, and of which 64 go in a slot. With the pack it is an armor stand that looks like a cushion. The game leaves
