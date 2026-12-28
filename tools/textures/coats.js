@@ -257,7 +257,7 @@ const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
  *
  * `beneath` (under.js) finds what the client gets in place of a stand-in that would show, and `unders` has what it found for each look. For a chest that is only while its lid is up. Not for a sign: what is written on
  * it is drawn by the block. It is asked too where the stand-in is hidden but acts otherwise than the block (`at` gives what the client has for a state), and what it finds is taken
- * if that acts just as the block does: a sensor lies on a slab, which is as high, and not on a daylight detector. `overs` has the picture of the stand-in for each look of which
+ * if it is drawn as nothing and acts just as the block does: a sensor lies on a slab, which is as high, and not on a daylight detector. `overs` has the picture of the stand-in for each look of which
  * only the other dots are shown (`cracked`). With `most` no more than that part of any stand-in may show.
  * Without `writes` what is written on a sign that hangs lies so near its board that a coat would be over it for who is ten blocks away.
  */
@@ -297,7 +297,7 @@ export function coated ({ newest, client, left, under: now, at, code = () => nul
           if (one) unders.set(look, one)
         } else if (!goes && at && !look.states.every(id => acts(look, at(id).is))) {
           const one = beneath(block, look, coat)
-          if (one?.as !== undefined && acts(look, (one.carrier ?? at(one.as)).is)) unders.set(look, one)
+          if (one?.carrier && acts(look, one.carrier.is)) unders.set(look, one)
         }
         continue
       }
