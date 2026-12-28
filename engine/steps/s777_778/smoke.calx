@@ -2,8 +2,9 @@
 ///
 /// The server says nothing of it. Each game makes it by itself for the campfires it has (`CampfireBlockEntity.particleTick`, 26.4.1 jar): in a tick in nine two or
 /// three puffs, which go up by 0.07 blocks a tick for some five seconds, and over a bale of hay for fifteen (`CampfireSmokeParticle`). So there are some thirty of them
-/// in a column of 7 blocks, or eighty in one of 21. The puffs of the older games (`poof`) are as pale and as large, but go out after a second or two and hardly rise.
-/// So they don't start at the fire: they are put along the whole column, as many as it takes to have it as full.
+/// in a column of 7 blocks, or eighty in one of 21. The puffs of the older games are as large, but go out after a second or two and hardly rise. So they don't start
+/// at the fire: they are put along the whole column, as many as it takes to have it as full. None is as gray either: a `poof` is nearly white and a `large_smoke`
+/// nearly black. Two of the first to one of the second make the gray of the newer games.
 ///
 /// It is told when the client's tick ends, so with each step the player takes, and once a second while they stand still. It makes up for the ticks between.
 module steps.s777_778.smoke
@@ -30,6 +31,9 @@ const LONGEST: i64 = 20
 const USUAL: (f64, i32) = (7.0, 3)
 const SIGNAL: (f64, i32) = (21.0, 8)
 
+/// How many of the puffs are dark.
+const DARK: f32 = 0.33
+
 /// The most campfires that smoke at once.
 const MOST: usize = 24
 
@@ -39,11 +43,12 @@ struct Fire {
     signal: bool
 }
 
-/// Some puffs around a place: how many, and how far they lie from it up and down.
+/// Some puffs around a place: how many, how far they lie from it up and down, and whether they are the dark ones.
 pub struct Puff {
     pub at: (f64, f64, f64)
     pub spread: f32
     pub count: i32
+    pub dark: bool
 }
 
 /// The campfires that the client is shown.
@@ -78,7 +83,7 @@ impl Smoke {
             let (high, count) = if fire.signal { SIGNAL } else { USUAL }
             for _ in 0..times {
                 let up = 0.5 + f64(self.chance.roll()) * high
-                out.push(Puff { at: (f64(fire.at.x) + 0.5, f64(fire.at.y) + up, f64(fire.at.z) + 0.5), spread: f32.nearest(high / f64(count) / 2.0), count: count })
+                out.push(Puff { at: (f64(fire.at.x) + 0.5, f64(fire.at.y) + up, f64(fire.at.z) + 0.5), spread: f32.nearest(high / f64(count) / 2.0), count: count, dark: self.chance.roll() < DARK })
             }
         }
         return out
@@ -103,6 +108,16 @@ fn a_campfire_smokes_while_it_burns_and_its_game_has_none() {
         smoke.clear()
         assert(smoke.puffs(200).is_empty())
     }
+    // One in three is dark.
+    var smoke = Smoke {}
+    smoke.sees(at, CAMPFIRE + 3)
+    var dark = 0
+    for n in 1..=3000 {
+        for puff in smoke.puffs(i64(n) * EVERY) {
+            if puff.dark { dark += 1 }
+        }
+    }
+    assert(dark > 900 and dark < 1100, "{dark}")
     var newer = Smoke {}
     newer.serve(SMOKES_FROM)
     assert(not newer.wanted)
