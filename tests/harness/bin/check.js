@@ -22,7 +22,7 @@ import { killTrees, startProcess } from '../lib/proc.js'
 import { takeTurn } from '../lib/queue.js'
 import { ASKS_ALL, changedFiles, graph, mergeBase, needs, oneOfEach, QUICK, reach, readSources } from '../lib/reach.js'
 import { bash, calcite, calx, calxRelease, forAllTests, hasPassed, linkingLess, passedBefore, sumOf, tidy, unchanged } from '../lib/shared.js'
-import { cameOf, faultHeard, LEFT_OUT, ofSource, testProgram, unlinked, whatFailed, FROM_ALL } from '../lib/test-program.js'
+import { cameOf, faultHeard, ofSource, testProgram, whatFailed } from '../lib/test-program.js'
 import { toProtocol } from '../lib/versions.js'
 
 const { values } = parseArgs({
@@ -88,7 +88,7 @@ function filesOf (on) {
   if (!hangsOn.has(on)) {
     const files = new Set(ASKS_ALL.has(on) ? Object.keys(sources) : [...needs(on, users), ...settings])
     const names = [...needs(on, users, { translator: false })].sort()
-    hangsOn.set(on, { files, sum: sumOf(root, files, [release, process.version, process.platform]), beside: sumOf(root, settings.filter(f => f.endsWith('.json')), [names, process.version, process.platform]) })
+    hangsOn.set(on, { files, sum: sumOf(root, files, [release, 'from all of it', process.version, process.platform]), beside: sumOf(root, settings.filter(f => f.endsWith('.json')), [names, process.version, process.platform]) })
   }
   return hangsOn.get(on)
 }
@@ -279,9 +279,7 @@ async function runTogether (list) {
   try { made = testProgram(root, into) } catch (e) { return oneByOne(e.message) }
   const { program, names } = made
   const mine = new Map(list.map(one => [one.test, names.get(one.test)]))
-  const ask = (more) => run({ command: exe, args: ['test', '--no-line', program, ...[...mine.values()].map(n => n.pick)], env: { ...forAllTests(env), ...more } }, { enough: values['keep-going'] ? undefined : faultHeard() })
-  let { text: said, seconds } = await ask()
-  if (!stopped() && unlinked(said)) { console.log(LEFT_OUT); ({ text: said, seconds } = await ask(FROM_ALL)) }
+  const { text: said, seconds } = await run({ command: exe, args: ['test', '--no-line', program, ...[...mine.values()].map(n => n.pick)], env: forAllTests(env) }, { enough: values['keep-going'] ? undefined : faultHeard() })
   // Ended because of another's fault, it says nothing.
   if (stopped()) return false
   const text = ofSource(said, into)

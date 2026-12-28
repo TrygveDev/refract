@@ -82,9 +82,9 @@ export default {
       else changed++
       if (wrong.length + changed > 200) break
     }
-    // A sculk sensor hears the others being put down, and may be quiet again before the server was asked.
-    if (wrong.length) {
-      await ctx.idle(2000)
+    // A sculk sensor hears the others being put down, and may be quiet again before the server was asked. Some set each other off every few seconds, so one look more isn't enough. What is wrong stays wrong.
+    for (let look = 0; look < 4 && wrong.length; look++) {
+      await ctx.idle(1000)
       const still = wrong.filter(one => !isRight(one))
       changed += wrong.length - still.length
       wrong = still

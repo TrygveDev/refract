@@ -60,7 +60,7 @@ pub enum Kind {
     /// A hoglin, shown as a polar bear: its baby (15) is the bear's; immunity (16) would have the bear
     /// stand up.
     Hoglin
-    /// A strider, shown as a cow: its baby (15) is the cow's, which has nothing after it.
+    /// A strider, shown as a sheep: its baby (15) is the sheep's, whose wool (16) says whether the strider is cold (17).
     Strider
     /// A horse or one of its kin (`jumps`): only for `has_attribute`, like the next.
     Jumper
@@ -73,6 +73,12 @@ pub enum Kind {
 pub const WOLF_FLAGS: u8 = 16
 pub const WOLF_ANGER: u8 = 20
 pub const ANGRY: u8 = 2
+
+/// Whether a strider is cold in 1.16 (`Strider.DATA_SUFFOCATING`), a sheep's wool in 1.15.2, and the two colors it has for one: red, and purple when it is cold.
+pub const STRIDER_COLD: u8 = 17
+pub const WOOL: u8 = 16
+pub const WARM: u8 = 14
+pub const COLD: u8 = 10
 
 /// What the last metadata said of a wolf, for each can come without the other.
 pub struct Temper {
@@ -216,9 +222,9 @@ pub fn new_store() -> Store {
 fn the_mapping_data_has_this_steps_tables() ! Error {
     let s = new_store()
     // piglin and zombified_piglin to zombie_pigman (57), hoglin and zoglin to polar_bear (58),
-    // strider to cow (11); arrow keeps 2.
+    // strider to sheep (62); arrow keeps 2.
     assert((try s.down.entity(PIGLIN)) == 57 and (try s.down.entity(104)) == 57)
-    assert((try s.down.entity(HOGLIN)) == 58 and (try s.down.entity(ZOGLIN)) == 58 and (try s.down.entity(STRIDER)) == 11)
+    assert((try s.down.entity(HOGLIN)) == 58 and (try s.down.entity(ZOGLIN)) == 58 and (try s.down.entity(STRIDER)) == 62)
     assert((try s.down.entity(ARROW)) == 2 and (try s.down.entity(LIGHTNING_BOLT)) == 100)
     assert(s.down.maps.value.states.len() == 17104usize and s.down.maps.value.states.dst_len == 11337usize)
     assert(not (try s.has_entity(PIGLIN)) and (try s.has_entity(104)) and (try s.has_entity(WOLF)))

@@ -13,6 +13,7 @@ import { UV, PLACES, alphaOf } from './states.js'
 import { meanOf } from './far.js'
 import { lastOf, resolve, text } from './files.js'
 import { BLOCK, lids, onEdge, quarter, seen } from './coats.js'
+import { modelOf, packed, wayOf } from './shown.js'
 
 const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
 
@@ -387,10 +388,10 @@ export function dressPlates (files, left) {
     if (ids.at(-1) - ids[0] !== ids.length - 1) throw new Error(`${block.name} has states between those of its looks`)
     const models = ids.map(id => states.get(id).map((p, side) => {
       const name = nameOf(p, side, block)
-      return (numbers.get(name) * 4 + turnAt(side, p[1])) * 8 + side + 1
+      return packed(numbers.get(name) * 4 + turnAt(side, p[1]), side + 1)
     }))
-    const first = Math.min(...models.flat().map(n => n >> 5))
-    const key = JSON.stringify(models.map(list => [0, ...list.map(n => n - (first << 5))]))
+    const first = Math.min(...models.flat().map(n => modelOf(n) >> 2))
+    const key = JSON.stringify(models.map(list => [0, ...list.map(n => n - packed(first * 4, 0))]))
     if (!patterns.has(key)) patterns.set(key, patterns.size)
     blocks.push([ids[0], patterns.get(key), first * 4, 0])
   }
@@ -452,8 +453,8 @@ export function loose (files, client, newest, { all, items, patterns, blocks, ca
     for (const [id, own] of wants.get(block)) {
       const wrong = own.find(([picture, turn], side) => {
         const its = patterns[pattern][id - from][side + 1]
-        const n = first + (its >> 3)
-        return (its & 7) !== side + 1 || models[n >> 2].textures.new !== picture || !lies(n >> 2, side, turn, n & 3) && !(EITHER_WAY.test(block.name) && side > 1 && lies(n >> 2, side, (turn + 2) % 4, n & 3))
+        const n = first + modelOf(its)
+        return wayOf(its) !== side + 1 || models[n >> 2].textures.new !== picture || !lies(n >> 2, side, turn, n & 3) && !(EITHER_WAY.test(block.name) && side > 1 && lies(n >> 2, side, (turn + 2) % 4, n & 3))
       })
       if (wrong) { out.push(`${block.name} has a side in state ${id} that isn't shown as ${wrong}`); break }
     }

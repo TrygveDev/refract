@@ -1,8 +1,8 @@
 // The newer blocks that keep their stand-in and have displays over it (docs/dev/LEGACY_TEXTURES.md, "Displays over a stand-in"). Nothing can
 // touch a display, so all there is to see is whether it is there: over that block, all of it, and no longer than the block is.
 import { HINGE, TURN } from '../../../../../tools/textures/code.js'
-import { COAT_NUMBERS as FIRST, DISPLAYS, feet } from '../../../../../tools/textures/coats.js'
-import { LID, MOST_USES, shownOn, stateText } from '../../../../../tools/textures/shown.js'
+import { COAT_NUMBERS as FIRST, DISPLAYS, STRETCH, feet } from '../../../../../tools/textures/coats.js'
+import { LID, MOST_USES, UPRIGHT, modelOf, shownOn, sideOf, stateText, wayOf } from '../../../../../tools/textures/shown.js'
 import { below } from '../../../../../tools/textures/mappings.js'
 import { turned } from '../../../../../tools/textures/states.js'
 import { shapesOf } from '../../../../../tools/blocks/shapes.mjs'
@@ -55,7 +55,7 @@ function worn ({ item }, wears) {
 /** The displays the client has of ours, by their ID: { number, at }, with the middle of what each draws. `sides` has the side each model is shown from,
  *  `hinges` how far those that are a lid are from there, the client's world lies `lift` above the server's, and `wears` is for `worn`. */
 function shown (packets, protocol, { sides, hinges }, lift, wears) {
-  const [moved, item] = protocol >= 764 ? [11, 23] : [10, 22]
+  const [moved, scale, item] = protocol >= 764 ? [11, 12, 23] : [10, 11, 22]
   const all = new Map()
   const place = ({ x, y, z }) => ({ x, y: y - lift, z })
   for (const { name, data } of packets) {
@@ -68,6 +68,7 @@ function shown (packets, protocol, { sides, hinges }, lift, wears) {
     if (name !== 'entity_metadata' || protocol < DISPLAYS) continue
     for (const { key, value } of data.metadata) {
       if (key === moved) one.by = [value.x, value.y, value.z]
+      if (key === scale) one.high = value.y
       if (key === item) one.number = numbered(value)
     }
   }
@@ -76,7 +77,7 @@ function shown (packets, protocol, { sides, hinges }, lift, wears) {
     const side = sides.get(d.number - FIRST)
     const by = d.by ?? BESIDE[side].map((n, i) => (i === 1 ? 0.5 - feet(protocol, side) : 0) - n)
     const hinge = hinges.get(d.number - FIRST) ?? [0, 0, 0]
-    return { number: d.number, at: [d.x, d.y, d.z].map((n, i) => n + by[i] - hinge[i]) }
+    return { number: d.number, high: d.high ?? 1, at: [d.x, d.y, d.z].map((n, i) => n + by[i] - hinge[i]) }
   })
 }
 
@@ -96,17 +97,19 @@ export default {
     // A stand-in that lends itself to another block is shown as a state just like it.
     const usual = new Map([...looks, ...real])
     const places = {
-      sides: new Map(coats.flatMap(c => c.states.flat().map(m => [c.model + (m >> 3), m & 7]))),
-      hinges: new Map(coats.flatMap(c => c.states.flatMap((models, i) => models.filter(m => (m & 7) === LID).map(m => [c.model + (m >> 3), hinged(c.first + i)]))))
+      sides: new Map(coats.flatMap(c => c.states.flat().map(m => [c.model + modelOf(m), sideOf(m)]))),
+      hinges: new Map(coats.flatMap(c => c.states.flatMap((models, i) => models.filter(m => wayOf(m) === LID).map(m => [c.model + modelOf(m), hinged(c.first + i)]))))
     }
+    const flat = new Set(coats.flatMap(c => c.states.flat().filter(m => wayOf(m) === UPRIGHT).map(m => c.model + modelOf(m))))
     const heard = listen(client)
     const start = Date.now()
     const lift = client.lift ?? 0
     const now = () => shown(heard.since(start, PACKETS), protocol, places, lift, goesAs)
-    // One of each kind, in the state with the most models: all stairs of a kind have the same.
+    // One of each kind, in the state with the most models, or one that stands: all stairs of a kind have the same.
+    const ranks = ({ models }) => models.length * 2 + models.some(m => wayOf(m) === UPRIGHT)
     const kinds = [...Map.groupBy(coats, c => c.pattern).values()].map(([one]) => {
       const dry = one.states.map((models, i) => ({ id: one.first + i, models, lies: one.under[i], small: one.near[i], leans: protocol < DISPLAYS ? 0 : leaning(one.first + i) })).filter(s => !/waterlogged=true/.test(stateText(s.id)))
-      return dry.reduce((a, b) => b.models.length > a.models.length ? b : a)
+      return dry.reduce((a, b) => ranks(b) > ranks(a) ? b : a)
     }).sort((a, b) => b.small - a.small)
     const rows = Math.ceil(kinds.length / WIDE)
     const placed = kinds.map((kind, i) => {
@@ -122,15 +125,18 @@ export default {
     }
     // `eye` as [x, y, z]: what is shown from a side has to be there for who can see that side, and may be for who nearly can.
     const wanted = ({ models, pos: { x, y, z } }, [ex, ey, ez]) => models.map(m => ({
-      model: m >> 3,
-      must: [true, ey < y, ey > y + 1, ez < z, ez > z + 1, ex < x, ex > x + 1, true][m & 7]
+      model: modelOf(m),
+      must: [true, ey < y, ey > y + 1, ez < z, ez > z + 1, ex < x, ex > x + 1][sideOf(m)]
     }))
     /** Those that are over nothing. */
     const stray = eye => now().filter(d => !placed.some(b => isOver(d, b, eye)))
     const over = (block, eye) => now().filter(d => isOver(d, block, eye))
+    // Crossed planes lie flat in their model, and nothing else does.
+    const pressed = d => d.high !== (flat.has(d.number - FIRST) ? STRETCH : 1)
     /** What is wrong with the displays over `block` for a player whose eye is at `eye`, or null. */
     const wrong = (block, eye) => {
       const there = over(block, eye).map(d => d.number - FIRST)
+      if (over(block, eye).some(pressed)) return 'a display that is as high as another kind should be'
       if (!client.block(block.pos)) return there.length ? `${there.length} displays, and the client has forgotten its chunk` : null
       const away = Math.hypot(...[block.pos.x, block.pos.y, block.pos.z].map((n, i) => n + 0.5 - eye[i])) - (block.small ? CLOSE : farthest)
       if (Math.abs(away) < 1) return null
