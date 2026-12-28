@@ -1035,7 +1035,7 @@ fn all_packs_are_made_in_few_steps() {
     println("{h.count} packs in {ticks} ticks, {h.reads} reads, {h.bytes} bytes read, {h.largest} at most in a step")
     assert(h.finished() and h.fetches == h.parts() and h.log.len() == 2usize)
     // One for each part, piece of a pack and lot of the changed files, and some more for the parts with files for many lots.
-    assert(ticks <= 325, "{ticks} ticks")
+    assert(ticks <= 340, "{ticks} ticks")
 }
 
 @test

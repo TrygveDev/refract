@@ -230,9 +230,11 @@ impl Coats {
     }
 
     /// Without those over a state that is drawn as nothing and that a real block isn't sent as another one for any longer: `runs` says which are. With
-    /// a server's own pack such a block looks like itself, and it would show.
-    pub fn over(self, runs: List<Run>) -> Coats {
+    /// a server's own pack such a block looks like itself, and it would show. And without those of blocks in `lost`, which the server's pack shows: the sign that is lent (`steps.s777_778.hanging`) has a coat
+    /// only because it goes as another.
+    pub fn over(self, runs: List<Run>, lost: List<Run> = []) -> Coats {
         var out = self.copy()
+        out.blocks.retain(|b| not lost.any(|r| b.first >= r.first and b.first < r.first + r.count))
         for (i, under) in self.unders.enumerate() {
             if runs.any(|r| under >= r.first and under < r.first + r.count) { continue }
             for (p, codes) in self.codes.enumerate() {
