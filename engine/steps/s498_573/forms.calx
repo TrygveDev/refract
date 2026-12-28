@@ -42,7 +42,7 @@ pub fn recipe(ids: Ids, seen: mut Ingredients, kind: String, r: mut Reader, w: m
         for _ in 0..(width * height) {
             try seen.carry(ids, mut r, mut w, stack)
         }
-        try stack(ids, mut r, mut w)
+        try seen.result(ids, mut r, mut w, stack)
     } else if kind == "minecraft:crafting_shapeless" {
         w.string(try r.string(MAX_STRING), MAX_STRING)
         let n = try r.count(MAX_LIST)
@@ -50,18 +50,18 @@ pub fn recipe(ids: Ids, seen: mut Ingredients, kind: String, r: mut Reader, w: m
         for _ in 0usize..n {
             try seen.carry(ids, mut r, mut w, stack)
         }
-        try stack(ids, mut r, mut w)
+        try seen.result(ids, mut r, mut w, stack)
     } else if kind == "minecraft:smelting" or kind == "minecraft:blasting" or kind == "minecraft:smoking" or kind == "minecraft:campfire_cooking" {
         w.string(try r.string(MAX_STRING), MAX_STRING)
         try seen.carry(ids, mut r, mut w, stack)
-        try stack(ids, mut r, mut w)
+        try seen.result(ids, mut r, mut w, stack)
         // Experience, cooking time.
         try r.copy_to(mut w, 4usize)
         w.varint(try r.varint())
     } else if kind == "minecraft:stonecutting" {
         w.string(try r.string(MAX_STRING), MAX_STRING)
         try seen.carry(ids, mut r, mut w, stack)
-        try stack(ids, mut r, mut w)
+        try seen.result(ids, mut r, mut w, stack)
     } else if kind.starts_with("minecraft:crafting_special_") {
         // No data.
     } else {

@@ -11,6 +11,7 @@ Up to #849 it is said in [the news of 0.4.0](releases/0.4.0/github.md), which is
 
 - Signs that hang do so on 1.14 to 1.19.2 too with the pack, in every wood, with their chains and with the words on both sides. Before they were signs of oak that stood under the block or lay on the wall.
 - **The recipe book of 1.13 to 1.21.1 shows what a newer recipe takes as itself** for who has the pack, in the book and on the grid when something is missing. And a player who knows every recipe costs a server less on every version.
+- **A recipe turns white in the recipe book of 1.13 to 1.20.4 when the player has the newer items it takes**, and the book shows it among what can be made. It stayed red, though a click on it worked.
 
 ## Picture
 
