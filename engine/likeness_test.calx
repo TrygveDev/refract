@@ -1220,7 +1220,7 @@ fn a_rare_fish_looks_like_the_usual_one_nearest_to_it() {
 }
 
 // What a cube wears on its body, behind a hand without anything in it.
-fn swallowed(id: i32, item: i32) -> Writer {
+pub fn swallowed(id: i32, item: i32) -> Writer {
     var w = Writer.new()
     w.varint(id)
     w.raw([0x80, 0, 6])
