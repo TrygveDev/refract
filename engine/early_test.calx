@@ -140,6 +140,17 @@ fn a_mob_that_moves_waits_for_the_chunk_it_moves_to() {
         jump.i32(7)
         jump.bool(true)
         assert(of(down(mut t, client, "entity_teleport", jump), 22).contains("spawn_entity_living 22"), "{client}")
+        // One that is put somewhere, and told of the way there after that.
+        assert(down(mut t, client, "spawn_entity", spawn(26, 23.0, 3.0)).is_empty())
+        var there = numbers([26])
+        for v in [30.0, 64.0, 3.0, 0.0, 0.0, 0.0] { there.f64(v) }
+        for _ in 0..2 { there.f32(0.0) }
+        there.i32(0)
+        there.bool(true)
+        assert(down(mut t, client, "entity_teleport", there).is_empty())
+        var way = numbers([26, 1])
+        for v in [28672i16, 0i16, 0i16] { way.i16(v) }
+        assert(down(mut t, client, "rel_entity_move", way).is_empty())
         // One on a path of two places, and one that is told of two steps at once.
         assert(down(mut t, client, "spawn_entity", spawn(24, 23.0, 3.0)).is_empty())
         var path = numbers([24, 1, 2])
@@ -163,7 +174,8 @@ fn a_mob_that_moves_waits_for_the_chunk_it_moves_to() {
         assert(down(mut t, client, "spawn_entity", spawn(23, 32.4, 3.0)).is_empty())
         assert(down(mut t, client, "rel_entity_move", walked(23)).is_empty())
         assert(down(mut t, client, "map_chunk", chunk(2, 0)).is_empty(), "{client}")
-        assert(of(down(mut t, client, "map_chunk", chunk(1, 0)), 23).contains("spawn_entity_living 23"), "{client}")
+        let come = down(mut t, client, "map_chunk", chunk(1, 0))
+        for mob in [23, 26] { assert(of(come, mob).contains("spawn_entity_living {mob}"), "{client}: {come}") }
     }
 }
 

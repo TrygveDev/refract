@@ -7,7 +7,7 @@
 /// from that packet, so the stack needs no mark. A trim or a glint of its own stays on it.
 ///
 /// Only others are in `set_equipment`. What the player has on goes by the stack in their inventory, so there the stack itself is the leather
-/// (`own_leather`), with a mark and the armor's name as any stand-in. That is up to 1.19.4, and from 1.20 on for who doesn't have the pack, which
+/// (`own_leather`), with a mark and the armor's name as any stand-in. That is up to 1.19.3, and from 1.19.4 on for who doesn't have the pack, which
 /// shows copper armor there.
 module steps.s777_778.armor
 
@@ -32,9 +32,9 @@ const TURTLE: i32 = 0x47b656
 /// 1.8, where the armor bar goes by the items themselves: leather in place of netherite would empty most of it.
 const COUNTS_ITEMS: i32 = 47
 
-/// From 1.17 on the game lets who has leather boots on walk on powder snow. The first protocol whose pack shows copper armor on its player is 1.20's.
+/// From 1.17 on the game lets who has leather boots on walk on powder snow. The first protocol whose pack shows copper armor on its player is 1.19.4's.
 const HAS_POWDER_SNOW_FROM: i32 = 755
-const SHOWS_COPPER_FROM: i32 = 763
+const SHOWS_COPPER_FROM: i32 = 762
 
 /// From 1.16.2 on a stack can hide that it is dyed, and from 1.13 on it does by the kind of number its color is (`steps.s765_766.items`).
 pub const HIDES_DYE_FROM: i32 = 393

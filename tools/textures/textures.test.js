@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { embedded, stale } from './build.js'
 import { CLIENTS, meta } from './clients.js'
 import { GUARD, LYING, OWN, blocks, items, states } from './data.js'
-import { Files, PATTERNS, SINCE, resolve } from './files.js'
+import { Files, PATTERNS, SINCE, bare, resolve } from './files.js'
 import { NUMBERS, dressItems, dressWorn, restsFor, staysFor } from './items.js'
 import { MAPPINGS, sources } from './kept.js'
 import { below } from './mappings.js'
@@ -212,7 +212,47 @@ test('a game without some patterns of trims gets their pictures beside copper ar
   assert.throws(() => packed('zigzag.png'), /no pattern zigzag/)
   // The engine has the same ones.
   const list = fs.readFileSync(new URL('../../engine/textures/trims.calx', import.meta.url), 'utf8').match(/ON_COPPER: [^=]*= \[([^\]]*)\]/)[1]
-  assert.deepEqual([...list.matchAll(/\("(\w+)", /g)].map(m => m[1]), PATTERNS)
+  assert.deepEqual([...list.matchAll(/"(\w+)"/g)].map(m => m[1]), PATTERNS)
+})
+
+test('copper armor shows its trim in a slot from 1.19.4 on, as the game numbers the materials', () => {
+  const materials = ['quartz', 'iron', 'netherite', 'redstone', 'copper', 'gold', 'emerald', 'diamond', 'lapis', 'amethyst']
+  const looks = Object.fromEntries(materials.map(m => [m, `item/copper_chestplate_${m}${m === 'copper' ? '_darker' : ''}_trim`]))
+  const model = name => ({ type: 'minecraft:model', model: `minecraft:${name}` })
+  const flat = (...layers) => ({ parent: 'minecraft:item/generated', textures: Object.fromEntries(layers.map((l, i) => [`layer${i}`, l])) })
+  const jar = models => ({
+    list: () => [],
+    has: f => f in models || f.endsWith('.png'),
+    json: f => models[f],
+    read: f => f.endsWith('.png') ? Buffer.alloc(33) : Buffer.from(JSON.stringify(models[f]))
+  })
+  const shared = Object.fromEntries([['generated', {}], ...['iron', 'leather'].map(m => [`${m}_chestplate`, flat(`item/${m}_chestplate`)])].map(([name, own]) => [`models/item/${name}.json`, own]))
+  const newest = jar({
+    ...shared,
+    'models/item/copper_chestplate.json': flat('item/copper_chestplate'),
+    ...Object.fromEntries(materials.map(m => [`models/${looks[m]}.json`, flat('item/copper_chestplate', `trims/items/chestplate_trim_${m}`)])),
+    'equipment/copper.json': { layers: { humanoid: [] } },
+    // In another order than the numbers.
+    'items/copper_chestplate.json': { model: { type: 'minecraft:select', property: 'minecraft:trim_material', cases: materials.toSorted().map(m => ({ when: `minecraft:${m}`, model: model(looks[m]) })), fallback: model('item/copper_chestplate') } }
+  })
+  const client = jar({ ...shared, 'atlases/armor_trims.json': { sources: [{ type: 'paletted_permutations', textures: [], permutations: { iron: 'iron' } }] } })
+  const id = items.get('copper_chestplate').id
+  // As the game does it: the last whose every number is reached.
+  const seen = (protocol, file, has) => {
+    const files = new Files(newest, client, protocol)
+    dressItems(files, [{ name: 'copper_chestplate', id, base: 'iron_chestplate' }], name => name)
+    const { edits = [] } = files.files.get(`assets/minecraft/models/item/${file}.json`)
+    if (!edits.length) return
+    return JSON.parse(`{${edits.at(-1)[2].slice(1)}}`).overrides.findLast(({ predicate }) => Object.entries(predicate).every(([key, n]) => (has[key] ?? 0) >= n))?.model
+  }
+  const numbered = { custom_model_data: NUMBERS + id }
+  for (const protocol of [762, 763, 767]) {
+    assert.equal(bare(seen(protocol, 'iron_chestplate', numbered)), 'item/copper_chestplate')
+    materials.forEach((m, i) => assert.equal(bare(seen(protocol, 'iron_chestplate', { ...numbered, trim_type: (i + 1) / 10 })), looks[m]))
+  }
+  // 1.21.3 asks for the armor's own model.
+  assert.equal(seen(768, 'copper_chestplate', {}), undefined)
+  materials.forEach((m, i) => assert.equal(bare(seen(768, 'copper_chestplate', { trim_type: (i + 1) / 10 })), looks[m]))
 })
 
 test('up to 1.16.5 a pack takes the clouds away, and later none does', () => {

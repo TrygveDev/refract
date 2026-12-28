@@ -7,7 +7,7 @@ const MINECRAFT_DATA = 'tests/harness/node_modules/minecraft-data/minecraft-data
  * In the order they run, as a later one reads what an earlier one wrote. `makes` has the files, `also` programs it runs beside itself.
  * `measured` ones ask the translator, so nearly every change could reach them. `check.js` runs their `--check`, and they only run where
  * both sides changed the page. `facts` needs what the games say of themselves, of the newest one or of `all`, which tools/textures/facts/all.mjs
- * asks them once on each machine.
+ * asks them once on each machine. What `apart` ones make is renewed in a pull request of its own, so a branch keeps what main has and they only run when they are named.
  */
 export const MAKERS = [
   {
@@ -32,7 +32,7 @@ export const MAKERS = [
   { by: 'tests/harness/bin/sounds.js', measured: true, makes: /^docs\/SOUNDS\.md$/ },
   { by: 'tests/harness/bin/item-table.js', args: ['--write', '--jobs', '8'], measured: true, makes: /^docs\/ITEMS\.md$/ },
   { by: 'tools/blocks/digging.mjs', facts: 'all', measured: true, makes: /^engine\/gen\/digging\.(bin|calx)$/ },
-  { by: 'tests/harness/bin/compatibility.js', makes: /^docs\/(COMPATIBILITY|BLOCKS)\.md$|^assets\/compatibility\.svg$/, partly: ['README.md', 'plugin/README.md'] }
+  { by: 'tests/harness/bin/compatibility.js', args: ['--write'], apart: true, makes: /^docs\/(COMPATIBILITY|BLOCKS)\.md$|^assets\/compatibility\.svg$/, partly: ['README.md', 'plugin/README.md'] }
 ]
 
 /** What a program made once out of what isn't here at all. A conflict in one of them is for whoever has that. */
@@ -68,6 +68,7 @@ function inOrder (users, picks) {
  */
 export function stale ({ ours, theirs, open, users }) {
   return inOrder(users, (maker, reads, after) => {
+    if (maker.apart) return false
     const both = [ours, theirs].every(side => side.some(file => reads.has(file)))
     return open.some(file => maker.makes.test(file)) || (!maker.measured && (both || after.length > 0))
   })

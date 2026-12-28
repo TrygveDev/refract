@@ -9,6 +9,7 @@ import { bots, familyRows, holds, inShort, page, shortTable, whatDiffers, withTa
 import { chart } from './compatibility-chart.js'
 
 const file = name => path.join(repoRoot(), name)
+const unix = text => text.replaceAll('\r\n', '\n')
 const resultsFile = file('docs/compatibility.json')
 export const minimum = Number(fs.readFileSync(file('plugin/translate.calx'), 'utf8').match(/const MIN_CLIENT: i32 = (\d+)/)[1])
 const columns = ['join', 'play', 'online']
@@ -66,6 +67,11 @@ export function realClientResult (report) {
   return { [protocol]: { client: report.ok ? report.version : false } }
 }
 
+/**
+ * Writes `updates` into docs/compatibility.json, and gives the pages that are made from that and the tables, each as `[file, text]`. It writes none
+ * of those: they are renewed by themselves (docs/dev/CI.md, "The compatibility pages"). Stops at a record that can't be, a sentence the tables no
+ * longer say and a number it can't count. With `check` the records have to be as this writes them already.
+ */
 export function refresh (updates = {}, check = false) {
   if (!check && process.env.REFRACT_EXPLICIT_GRANT === '1' && Object.keys(updates).length) {
     throw new Error('Record results using the default one-file installation')
@@ -84,18 +90,17 @@ export function refresh (updates = {}, check = false) {
   const facts = holds(whatDiffers(), acts)
   const families = familyRows(results, numbers, inShort())
   const table = shortTable(families)
-  const readmes = ['README.md', 'plugin/README.md'].map(file).map(name => [name, withTable(fs.readFileSync(name, 'utf8').replaceAll('\r\n', '\n'), table)])
-  for (const [target, content] of [
-    [resultsFile, '{\n' + rows.join(',\n') + '\n}\n'],
-    [file('assets/compatibility.svg'), chart(families, PROTOCOLS.filter(id => bots(results[id]) === '✅').length, PROTOCOLS.length)],
-    [file('docs/BLOCKS.md'), blocksPage(acts)],
-    [file('docs/COMPATIBILITY.md'), page(results, numbers, facts)],
-    ...readmes
-  ]) {
-    if (check) {
-      if (!fs.existsSync(target) || fs.readFileSync(target, 'utf8').replaceAll('\r\n', '\n') !== content.replaceAll('\r\n', '\n')) {
-        throw new Error(`Stale ${target}. Run node tests/harness/bin/compatibility.js`)
-      }
-    } else fs.writeFileSync(target, content)
-  }
+  const pages = [
+    ['assets/compatibility.svg', chart(families, PROTOCOLS.filter(id => bots(results[id]) === '✅').length, PROTOCOLS.length)],
+    ['docs/BLOCKS.md', blocksPage(acts)],
+    ['docs/COMPATIBILITY.md', page(results, numbers, facts)],
+    ...['README.md', 'plugin/README.md'].map(name => [name, withTable(unix(fs.readFileSync(file(name), 'utf8')), table)])
+  ]
+  const records = '{\n' + rows.join(',\n') + '\n}\n'
+  if (!check) fs.writeFileSync(resultsFile, records)
+  else if (unix(fs.readFileSync(resultsFile, 'utf8')) !== records) throw new Error('docs/compatibility.json isn\'t as the script writes it. Run node tests/harness/bin/compatibility.js')
+  return pages
 }
+
+/** Those of `pages` whose copy in the repository is another. */
+export const old = (pages) => pages.filter(([name, text]) => !fs.existsSync(file(name)) || unix(fs.readFileSync(file(name), 'utf8')) !== unix(text)).map(([name]) => name)
