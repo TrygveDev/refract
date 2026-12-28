@@ -16,6 +16,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - **Newer plants, such as a torchflower and a pitcher plant, are brighter on 1.9 to 1.12.2** with the pack, nearer to how they are in the ground. So is amethyst, on 1.14.4 too. What is light or strong in color is still up to a quarter darker there than on 26.4.1.
 - **Lit candles are candles on 1.9 to 1.16.5** with the pack, as many as were put down and in their color, with a flame on each wick and with as much light as on 26.4.1. Before they were torches.
 - **On stable Calcite 1.0 newer lamps give the light they should on 1.14 to 1.20.2** as well, such as a candle, glow berries and an old copper bulb. Before they were as bright as a torch, or dark, until the player came back.
+- **Every music disc plays its own song on 1.20.3 to 1.21.5** with the pack, from a player's second visit on. Two to six of the newest, such as Flurry and Bounce, played an old one. Nobody waits for them: half a minute after a player came in, their game fetches them while they go on playing, 4 to 11 MB, once.
 
 ## Picture
 
