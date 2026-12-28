@@ -26,7 +26,7 @@ Every newer item has its own texture on **1.14 and newer**. On **1.9 to 1.13.2**
 
 On **1.8**, [turn the pack on yourself](plugin/README.md#newer-textures-on-18). A bug in 1.8.7 to 1.8.9 can crash the game if a folder is missing.
 
-[What players see by version](plugin/README.md#what-your-players-see) · [Known limits](plugin/README.md#what-doesnt-work-yet) · [Items](docs/ITEMS.md) · [Block behavior](docs/BLOCKS.md) · [Mobs](docs/ENTITIES.md) · [Sounds](docs/SOUNDS.md) · [Windows](docs/WINDOWS.md)
+[How older games show newer blocks](plugin/README.md#what-your-players-see) · [Known limits](plugin/README.md#what-doesnt-work-yet) · [Items](docs/ITEMS.md) · [Block behavior](docs/BLOCKS.md) · [Mobs](docs/ENTITIES.md) · [Sounds](docs/SOUNDS.md) · [Windows](docs/WINDOWS.md)
 
 The [server guide](plugin/README.md) also covers [your own resource pack](plugin/README.md#a-resource-pack-of-your-own),
 [Velocity](plugin/README.md#a-velocity-proxy) and [slow servers](plugin/README.md#a-slow-server).

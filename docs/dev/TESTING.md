@@ -183,7 +183,7 @@ node tests/harness/bin/merge-main.js --github && node tests/harness/bin/check.js
 merges `origin/main` into your branch and makes again what programs make: the mapping tables, the packs, the pages in `docs/`. Don't take one side of those by hand and don't look up who makes them, as `lib/made.js` has that, with the order. With `--github` your machine makes only what takes a second or two, and [GitHub the rest](#on-github).
 
 - **A made file is made again only where both sides changed what it is made from**, by the ties of the next section. Otherwise the one there is right already. The pages that are measured with the translator (`ENTITIES.md`, `SOUNDS.md`, `ITEMS.md`) are made again when git can't merge them, and `check.js` says when one is out of date.
-- **The compatibility pages** (`COMPATIBILITY.md`, `BLOCKS.md`, `compatibility.svg` and the table in both READMEs) become those of `main`, whatever the branch had, so it no longer changes them ([why](CI.md#the-compatibility-pages)).
+- **The compatibility pages** (`COMPATIBILITY.md`, `BLOCKS.md`, `compatibility.svg` and the table in `README.md`) become those of `main`, whatever the branch had, so it no longer changes them ([why](CI.md#the-compatibility-pages)).
 - **Of two additions in the same place both are kept**, those of `main` first: facts in `docs/what-differs.json` in the order of their versions, rows of a table, names in one long line of code. It prints each one, so have a look. Two that are alike are left to you, as one may be an earlier state of the other, and so is everything else in code.
 - **What is left it names.** Mend that, run it again, and it goes on from there. `git merge --abort` takes all of it back at any time.
 
@@ -2360,7 +2360,7 @@ For blocks `allItCan` in `block-acts.js` is that program. It goes state by state
 even if nothing can be done with that other block, because players meet it everywhere or the pack can't draw over it. A block that is solid where it shouldn't be, or not solid where it should, can't be aimed at or breaks too soon is missing too, whatever its form. The test
 `only what a game can't have leaves its count` holds the names for each version. No version older than `SINCE` has been gone through, and everything counts there.
 
-The same script writes the short table between its two marks in [README](../../README.md#compatibility) and [plugin/README](../../plugin/README.md#what-your-players-see).
+The same script writes the short table between its two marks in [README.md](../../README.md#compatibility). The [server guide](../../plugin/README.md#what-your-players-see) links to it.
 A row there stands for a family of versions and has the number of the lowest of them. "Joins and plays" is a check mark only when the bots did all of it and Mojang's own
 game was played on every protocol of the family. "Use" is blocks, items and windows together. The picture above it, `assets/compatibility.svg`, is drawn from
 the same rows (`lib/compatibility-chart.js`). Look at it about 850 and 340 pixels wide after changing how it is drawn: that is GitHub on a computer and on a phone.
