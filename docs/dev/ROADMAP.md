@@ -169,8 +169,8 @@ packets. What is left:
   - *Step height, reach and size*: the older games have fixed numbers for these and no packet that changes them. The server would let the player do more than their game tries. A mob a plugin made small could go as its young.
 - **1.8 has no off hand.** What is there can't be seen or used, but for a shield, which goes up when the player blocks with a sword (`steps/s047_107/off_hand.calx`). Its inventory has no slot for it, and the game holds one
   thing at a time.
-- **Geysers don't throw a player up** up to 26.3, which have no such block. By the newest game's code each tick in one adds 0.2 blocks a tick to the speed, up to 0.3 and a tenth more for each block of water below. It could go
-  the way of the bubbles, for the versions up to 1.12.2 first. *Read in code.*
+- **Geysers don't throw a player up** up to 26.1, which have no such block. 26.2 and 26.3 do it by themselves, as 26.4.1 does (`PotentSulfurBlockEntity`). By their code each tick in one adds 0.2 blocks a tick to the
+  speed, up to 0.3 and a tenth more for each block of water below. It could go the way of the bubbles. *Read in code.*
 - **An arrow starts 0.27 blocks lower than a sneaking player's eyes** on 1.13.2 and older, whose player sneaks less deep. The server takes the newer height. *Read in code.*
 
 ### Containers and crafting
@@ -211,9 +211,7 @@ out. All *read in the client's files* unless it says otherwise.
 - **Up to 1.19.3 those mobs are [on armor stands](MOB_LOOKS.md#on-armor-stands)**, 16 for a player, and 37 more that only these games lack, such as a drowned on 1.12.2 or a warden on 1.18.2. What is missing there:
   - *The rarer tropical fish on 1.9 to 1.12.2* go as the usual one most like them, so the pattern of one in ten isn't its own.
   - *Some ways to sit and lie*: a cat that lies down beside its owner, a fox that crouches and pounces, a panda that rolls or sneezes, and a young panda that sits or lies stand there.
-  - *A fox that sleeps* on 1.9 to 1.13.2 has no closed eyes (Mojang's `fox_sleep` and its three sisters aren't used in `LOOKS` of `tools/textures/mobs.js`), and a grown one its tail too close, *seen in Mojang's own game* beside 26.4.1.
   - *A camel's saddle* up to 1.19.2, and a camel husk's up to 1.21.4. Start: `GEAR` in `tools/textures/mobs.js`, with `like: 'mount'` for both in `TYPES`.
-  - *A brown or weak panda* looks like the usual one on 1.9 to 1.13.2: its look goes by `hidden_gene` too, which nothing reads yet.
   - *Room for more models on 1.9 to 1.13.2*: helmets and armor of leather can't carry any. An elytra, a shield, a fishing rod and flint and steel aren't used yet.
   - *How some things are held*, *seen in Mojang's own game*: a crossbow is held up while it is loaded, an allay's arms hang down while it holds something (to raise them, its parts in the pack have to change), a drowned has its trident over its shoulder up to 1.12.2,
     and a fox a tool upright and a block too large up to 1.13.2. What a panda or a wandering trader holds isn't seen where their stand-in draws nothing in its hand (*read in code*).
