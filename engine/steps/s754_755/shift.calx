@@ -39,6 +39,9 @@ const HIDES: i32 = 477
 /// The number of the `transaction` behind a `vehicle_move` of the step's own.
 pub const FENCE: i16 = -31754
 
+/// The number of those behind the place where the client waits (`waits_away`).
+pub const LOOK: i16 = -31755
+
 /// `title`'s action for the line over the hotbar (`ClientboundSetTitlesPacket$Type`, 1.16.5 jar).
 const ACTION_BAR: i32 = 2
 
@@ -57,7 +60,11 @@ pub fn follow(ctx: mut Ctx<Store>, ground: bool) {
     want(mut ctx, to, x, z)
 }
 
-fn lands(ctx: mut Ctx<Store>, ground: bool) { if ctx.store.window.lands(ground) { redraw(mut ctx) } }
+// The player has moved: what lies wrong there goes, and who has come down sees the land drawn again.
+fn lands(ctx: mut Ctx<Store>, ground: bool) {
+    for k in ctx.store.window.met() { unload(mut ctx, k) }
+    if ctx.store.window.lands(ground) { redraw(mut ctx) }
+}
 
 // Has the client draw the land around the player again. From 1.9 on it draws the nearest at once, but only what has changed since it was last put in the queue, and there
 // it stays behind all that was nearer to where the player was then (`RenderGlobal.setupTerrain`, 1.13.2 jar, and `LevelRenderer.setupRender`, 1.14.4 jar). A chunk that
@@ -74,14 +81,14 @@ fn redraw(ctx: mut Ctx<Store>) {
 //
 // It draws what it sees, and keeps what it had drawn of the rest until the player looks there: rock would hang in the sky, for as long as it has more to draw
 // than it can (8 seconds on 1.13.2 without a graphics card). It throws all of that away only when the player is further off than it draws
-// (`ViewFrustum.updateChunkPositions`, 1.8.9 to 1.13.2 jars, and `ViewArea.repositionCamera`, 1.14.4 jar). Then it looks like any other teleport: the sky, and the land from
-// the nearest on. The client has no chunk there, so its player stands still and says nothing.
+// (`ViewFrustum.updateChunkPositions`, 1.8.9 to 1.13.2 jars, and `ViewArea.repositionCamera`, 1.14.4 jar), and only as it draws a picture there. Then it looks like any other
+// teleport: the sky, and the land from the nearest on. The client has no chunk there, so its player stands still and says nothing.
 fn waits_away(ctx: mut Ctx<Store>, t: Teleport, x: f64, y: f64, z: f64, to: i32) {
     let known = ctx.store.window.chunks.get(chunk_key(x, z)) != none
     if not known or ctx.store.mount != none or t.flags != 0 { return }
     let id = ctx.store.window.issue()
     let far = if x > 0.0 { x - AWAY } else { x + AWAY }
-    ctx.store.window.away = some((far, id))
+    ctx.store.window.looks_at(far, id)
     var w = Writer.new()
     w.f64(far)
     w.f64(y + f64(world.lift_in(ctx.store, to)))
@@ -93,6 +100,22 @@ fn waits_away(ctx: mut Ctx<Store>, t: Teleport, x: f64, y: f64, z: f64, to: i32)
     ctx.to_client("position", w)
     let told = ctx.store.window.told
     ctx.store.window.ask(Asked { id: id, first: told, ours: true })
+    fence(mut ctx, LOOK)
+}
+
+/// The client has done everything up to a `transaction` of those behind the place where it waits.
+pub fn looks_on(ctx: mut Ctx<Store>) {
+    ctx.store.window.clock = ctx.now()
+    if ctx.store.window.looks_on() { fence(mut ctx, LOOK) } else if ctx.store.window.ready() { go(mut ctx) }
+}
+
+// The client answers a `transaction` that isn't accepted, when it has done all that came before it.
+fn fence(ctx: mut Ctx<Store>, number: i16) {
+    var w = Writer.new()
+    w.i8(0)
+    w.i16(number)
+    w.bool(false)
+    ctx.to_client("transaction", w)
 }
 
 fn want(ctx: mut Ctx<Store>, to: i32, x: f64, z: f64) {
@@ -180,11 +203,7 @@ fn steer(ctx: mut Ctx<Store>, at: Wheel) {
     ctx.to_client("vehicle_move", w)
     ctx.store.window.put_at = at.y
     ctx.store.window.ask(Asked { id: STEERED, first: ctx.store.first, ours: true })
-    var fence = Writer.new()
-    fence.i8(0)
-    fence.i16(FENCE)
-    fence.bool(false)
-    ctx.to_client("transaction", fence)
+    fence(mut ctx, FENCE)
 }
 
 /// The client has done everything up to the `transaction` behind a `vehicle_move`: a player who didn't steer any more goes by themselves.
@@ -421,7 +440,6 @@ fn moved(ctx: mut Ctx<Store>, name: str) ! Error {
     if ctx.store.window.teleport != none or not ctx.store.window.asked.is_empty() { return }
     let ground = not rest.is_empty() and rest[rest.len() - 1] != 0
     ctx.store.window.moved(x, y, z, ground)
-    for k in ctx.store.window.met() { unload(mut ctx, k) }
     lands(mut ctx, ground)
     follow(mut ctx, ground)
 }

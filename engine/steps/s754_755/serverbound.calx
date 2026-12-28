@@ -3,7 +3,7 @@
 module steps.s754_755.serverbound
 
 import step.{Ctx, Handler}
-import steps.s754_755.shift.{FENCE, steers_no_more}
+import steps.s754_755.shift.{FENCE, LOOK, looks_on, steers_no_more}
 import steps.s754_755.store.{Store}
 import steps.s754_755.window.{Dug}
 import steps.s754_755.world
@@ -135,6 +135,10 @@ impl Handler<Store> for Transaction {
         }
         if number == FENCE and ctx.store.window.moves {
             steers_no_more(mut ctx)
+            return
+        }
+        if number == LOOK and ctx.store.window.moves {
+            looks_on(mut ctx)
             return
         }
         var found: usize? = none

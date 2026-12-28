@@ -224,6 +224,22 @@ fn told(t: mut Translator, client: i32, name: str, body: own Writer) -> Got ! Er
     let id = packet_names(SERVER, State.Play, Bound.Clientbound)[..].position(|n| n == name)!
     var out = Output.new()
     _ = t.clientbound(i32.wrap(id), body.into_bytes(), mut out)
+    return try got_of(out, client)
+}
+
+// What the client gets when it answers the `transaction` behind the place where it waits for the land (`s754_755.shift.LOOK`).
+fn answers(t: mut Translator, client: i32) -> Got ! Error {
+    let id = packet_names(client, State.Play, Bound.Serverbound)[..].position(|n| n == "transaction")!
+    var w = Writer.new()
+    w.i8(0)
+    w.i16(-31755)
+    w.bool(true)
+    var out = Output.new()
+    _ = t.serverbound(i32.wrap(id), w.into_bytes(), mut out)
+    return try got_of(out, client)
+}
+
+fn got_of(out: Output, client: i32) -> Got ! Error {
     assert(out.problems.is_empty(), "{client}: {out.problems[0].message}")
     var got = Got { names: [], chunks: out.chunks.copy() }
     for p in out.to_client {
@@ -295,7 +311,11 @@ fn a_teleport_soon_after_the_window_moved_has_the_land_drawn_again() ! Error {
         // Down where the window has to move: the client waits far away and gets the land there, and then its place.
         let waits = try told(mut t, client, "position", put_at(-50.0))
         assert(waits.names.contains("position") and not waits.names.contains("map_chunk"), "{client}: {waits.names}")
-        let there = try told(mut t, client, "map_chunk", sections_of([0]))
+        assert(not (try told(mut t, client, "map_chunk", sections_of([0]))).names.contains("map_chunk"), "{client}")
+        // It has drawn a picture there after its second answer to a `transaction`.
+        assert(waits.names.contains("transaction") and (try answers(mut t, client)).names == ["transaction"], "{client}")
+        t.clock(1002)
+        let there = try answers(mut t, client)
         // One that has no less in it than before keeps the entities of the old one up to 1.12.2 (`s340_393.chunk`).
         assert(there.whole == (client >= 393) and there.mask == 1 and there.names.contains("position"), "{client}: {there.names} {there.whole} {there.mask}")
         // On from there: a part of the chunk with nothing in it. Long after that none.

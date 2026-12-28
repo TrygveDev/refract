@@ -51,8 +51,9 @@ and who falls beside a tower gets the window for the ground on the way, high ove
 3. When the 25 around the player are there, everything goes in one row: the old chunks away, the new ones, the player, the entities. After five seconds it goes with what it has.
    It is a few MiB, and leaves in portions of 1 MiB a tick (`engine/portions.calx`). Whatever else the server says meanwhile waits behind it, so the game gets everything in the same order as if it came at once.
 4. The chunks further away follow as they come, no faster than the player's line takes them (`steps/s763_764/pace.calx`).
-5. If the player fell as it moved, the chunk under them comes once more when they are down (`Window.lands`). 1.13.2 draws what is near at once, but only if it has changed since it was last
-   put in the game's queue (`RenderGlobal.setupTerrain`, 1.13.2 jar). What was put there during the fall waits behind all that was nearer then, and a slow computer needs seconds for that.
+5. If the player fell as it moved, the game is told to draw the land around them again when they are down (`Window.lands`). It draws what is near at once, but only if it has changed since it was last
+   put in the game's queue (`RenderGlobal.setupTerrain`, 1.13.2 jar). What was put there during the fall waits behind all that was nearer then, and a slow computer needs seconds for that. It is told so with a part of the chunk
+   that has nothing in it (`world.same_chunk`), 20 bytes or less. The same goes out behind each teleport of the server's in the half minute after a move.
 
 At most 5 MiB are set aside, and the 25 around the player always are. Who joins and is teleported at once has the whole land on its way still, and it would be ten times as much. The chunks
 that were too many for that are asked for one by one behind the move (`Ctx.resend_chunk`).
@@ -63,6 +64,16 @@ away, where these games don't draw it. Entities come behind the chunks both time
 
 The player's new place is a `position` that is relative in all, so speed, a fall and the look stay. Whoever steers a horse or a boat goes with a `vehicle_move`. A boat, a minecart and a mount somebody
 else steers would glide to a new place for three ticks, so they are taken away and come back.
+
+**The old land.** A game goes on showing what it has drawn until it has drawn that piece anew, and it draws only what the player looks at. So the land from before would hang 64 blocks too high or too low in a new direction, for as long as the
+game has more to draw than it can.
+
+- *A teleport of the server's* from one window to another waits for the land there anyway. Meanwhile the client's player stands 2,048 blocks further off (`shift.waits_away`), where the client has no chunk: it shows the sky, its player neither moves nor falls, and
+  the game throws away everything it had drawn, since all of that is further off than it draws (`ViewFrustum.updateChunkPositions`, 1.8.9 to 1.13.2 jars, and `ViewArea.repositionCamera`, 1.14.4 jar). So it looks like any other teleport: the sky for a moment, and then
+  the land from the nearest on. The server never hears of it. Not so for who rides, and for who is already further off than the client has land.
+- *From 1.14 on* the game shows a piece of land only if it has the four chunks around that one. So of the chunks that lie wrong only every fifth is taken away, in a pattern that leaves each of the others with one of those beside it, and nothing of them is shown
+  until theirs come. Taking all of them away made the picture stand still: the game's engine for light goes over all 4,096 blocks of every piece it loses light from (`LayerLightSectionStorage.markNewInconsistencies`, 1.14.4 jar), and did
+  that for nearly 400 chunks in one picture. A chunk that lies wrong goes as soon as the player is next to it (`Window.met`), so nobody stands on it.
 
 **A death.** Who dies in a mine and wakes up over it comes into another window. From 1.14 on the game keeps its chunks then (`ClientPacketListener.handleRespawn`), and the server takes none away from
 a dead player but sends them all again. So the ones from before are taken away with the player's first place, or they would stand inside of what lay around them down there. The game holds still until

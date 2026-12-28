@@ -938,6 +938,15 @@ const TURN: str = "0000000000000000"
 const OWN: str = "ffeb94a30c"
 const OWN_SECOND: str = "feeb94a30c"
 
+// The `transaction` behind the place where the client waits, and what the client gets when it answers it.
+const LOOK: str = "0083f500"
+
+fn looks(t: mut Translator) -> List<String> {
+    var out = Output.new()
+    _ = t.serverbound(id_of(754, Bound.Serverbound, "transaction"), from_hex("0083f501"), mut out)
+    return sent(out, true)
+}
+
 fn place(x: f64, y: f64, z: f64) -> String {
     var w = Writer.new()
     w.f64(x)
@@ -1179,6 +1188,9 @@ fn who_dies_below_finds_nothing_of_it_above() {
         _ = down(mut t, "position", "{place(1.5, -50.0, 1.5)}{TURN}000200")
         _ = down(mut t, "map_chunk", chunk.copy())
         _ = down(mut t, "map_chunk", beside.copy())
+        _ = looks(mut t)
+        t.clock(2)
+        _ = looks(mut t)
         assert(up(mut t, "teleport_confirm", "02") == ["{sb("teleport_confirm")}:02"])
         // In the same world the game keeps its chunks, and the server takes none away from a dead player.
         let (r, old_r) = respawn(-64, 384, to)
@@ -1196,13 +1208,26 @@ fn a_teleport_of_the_servers_waits_for_the_chunks_there() {
     var t = whole_height()
     let chunk = tall_chunk(24, [1, 1, 1, 1, 1], 70, [])
     _ = down(mut t, "map_chunk", chunk.copy())
-    // To -50 in the same place: the client waits far away and goes there when it has the chunk. Nobody hears of the first of the two, whenever its answer comes.
+    // To -50 in the same place: the client waits far away and goes there when it has the chunk and has drawn a picture where it waits: two answers and two ticks.
+    // Nobody hears of the first of the two places, whenever its answer comes.
     let away = place(-2046.5, 14.0, 1.5)
     for late in [false, true] {
-        assert(down(mut t, "position", "{place(1.5, if late { 70.0 } else { -50.0 }, 1.5)}{TURN}000200") == ["{cb("position")}:{if late { place(-2046.5, 70.0, 1.5) } else { away.copy() }}{TURN}00{if late { OWN_SECOND } else { OWN }}"])
+        assert(down(mut t, "position", "{place(1.5, if late { 70.0 } else { -50.0 }, 1.5)}{TURN}000200") == [
+            "{cb("position")}:{if late { place(-2046.5, 70.0, 1.5) } else { away.copy() }}{TURN}00{if late { OWN_SECOND } else { OWN }}",
+            "{cb("transaction")}:{LOOK}",
+        ])
         if not late { assert(up(mut t, "teleport_confirm", OWN) == [] and up(mut t, "position_look", "{away}{TURN}00") == []) }
-        let went = down(mut t, "map_chunk", chunk.copy())
+        for tick in 0i64..3 {
+            t.clock(tick)
+            // The chunk comes before the picture, or behind it.
+            if tick == 1 and not late { assert(down(mut t, "map_chunk", chunk.copy()) == []) }
+            if tick < 2 { assert(looks(mut t) == ["{cb("transaction")}:{LOOK}"]) }
+        }
+        let first = looks(mut t)
+        let went = if late { down(mut t, "map_chunk", chunk.copy()) } else { first.copy() }
+        assert(late != (first.len() > 0usize) and looks(mut t) == [])
         assert(went.len() == 2 and went[1] == "{cb("position")}:{place(1.5, if late { 70.0 } else { 14.0 }, 1.5)}{TURN}0002", "{went.len()}")
+        t.clock(0)
         if late { assert(up(mut t, "teleport_confirm", OWN_SECOND) == [] and up(mut t, "position_look", "{place(-2046.5, 70.0, 1.5)}{TURN}00") == []) }
         // What it sent before it got there.
         if not late { assert(goes(mut t, 41.0).0 == ["{sb("position")}:{place(1.5, 41.0, 1.5)}01"]) }

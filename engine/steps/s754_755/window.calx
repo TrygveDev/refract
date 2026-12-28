@@ -78,6 +78,11 @@ const LONG_DIG: i32 = 200
 /// How long a client may take to draw all of the land again, in ticks.
 const DRAWS: i64 = 600
 
+/// A client has drawn a picture for sure when it has answered so many `transaction`s, each sent behind its answer to the one before, and so many ticks have gone by: it answers all that
+/// is there before it draws the next (`Minecraft.runTick`, 1.8.9 to 1.16.5 jars).
+const LOOKS: i32 = 2
+const LOOKS_FOR: i64 = 2
+
 /// How long it waits for the chunks at most, in ticks.
 const LONGEST: i32 = 100
 
@@ -196,6 +201,8 @@ pub struct Window {
     pub later: List<i64> = []
     /// Where the client's player waits for the land of a teleport, and the ID of the teleport that put them there, until the client has carried out the one behind it.
     pub away: (f64, i32)? = none
+    /// How many `transaction`s it has answered there, until it has drawn a picture.
+    looks: i32? = none
     /// The chunks the client still has as they were in another window, until they come again.
     wrong: Map<i64, bool> = Map<i64, bool>()
     /// The chunks it still has from before the player died in this same world, until they have a place again.
@@ -375,8 +382,22 @@ impl Window {
         return true
     }
 
+    /// The client's player waits at `far`, where the teleport `id` puts them, and has to draw a picture there.
+    pub fn looks_at(mut self, far: f64, id: i32) {
+        self.away = some((far, id))
+        self.looks = some(0)
+    }
+
+    /// The client has answered a `transaction` there. Whether it has to answer another.
+    pub fn looks_on(mut self) -> bool {
+        let n = self.looks else { return false }
+        let enough = n + 1 >= LOOKS and self.clock - self.since >= LOOKS_FOR
+        self.looks = if enough { none } else { some(n + 1) }
+        return not enough
+    }
+
     /// Whether it has waited long enough, or for all it needs.
-    pub fn ready(self) -> bool { return self.wanted != none and (self.lacks.is_empty() or self.waited > LONGEST) }
+    pub fn ready(self) -> bool { return self.wanted != none and ((self.lacks.is_empty() and self.looks == none) or self.waited > LONGEST) }
 
     /// Whether the chunk `k` of `bytes` bytes is set aside for the window to come. One around the player always is, and so is one that is already.
     pub fn takes_aside(mut self, k: i64, bytes: usize) -> bool {
@@ -399,6 +420,7 @@ impl Window {
     pub fn goes(mut self, by: i32) {
         self.wanted = none
         self.teleport = none
+        self.looks = none
         self.lacks.clear()
         self.aside = 0
         self.takes = self.clock - self.since
