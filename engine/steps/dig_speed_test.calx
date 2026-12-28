@@ -637,7 +637,8 @@ fn a_stone_with_a_silverfish_takes_time_to_dig() ! Error {
     for client in protocols() {
         for (state, _) in sent_as(client) {
             // Deepslate with a silverfish takes as long as the plain stone these clients get for it.
-            if state >= 37540 { continue }
+            // The walls that spikes are take other times, and `engine/dig_speed.calx` goes through every block.
+            if state >= 37540 or (state >= 35643 and state < 35723) { continue }
             var p = try Player.join(client)
             try p.dig(0)
             try p.answer(state, "minecraft:iron_pickaxe")

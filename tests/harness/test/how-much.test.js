@@ -189,6 +189,16 @@ test('a chain goes as bars with their arms along it, as wet as it is', () => {
   }
 })
 
+test('dripstone, icicles and sulfur spikes go as the walls nearest to their color from 1.14 on', () => {
+  const walls = { icicle: 'diorite_wall', pointed_dripstone: 'granite_wall', sulfur_spike: 'sandstone_wall' }
+  for (const name of Object.keys(walls)) assert.deepEqual([404, 498, 754].map(id => goesAs(id, name)), ['cobblestone_wall', walls[name], walls[name]])
+  assert.equal(goesAs(755, 'pointed_dripstone'), 'pointed_dripstone')
+  for (const [spike, wall] of sentAs(754).filter(([id]) => stateOf(id)[0] in walls)) {
+    const [[name, { waterlogged }], [as, props]] = [stateOf(spike), stateOf(wall)]
+    assert.deepEqual([as, { ...props }], [walls[name], { waterlogged, up: 'true', north: 'none', east: 'none', south: 'none', west: 'none' }])
+  }
+})
+
 test('a block nobody there can aim at is named, and counts as one that acts otherwise', () => {
   assert.ok(outOfReach(340).includes('seagrass'))
   assert.ok(!outOfReach(754).includes('seagrass'))
