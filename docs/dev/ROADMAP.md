@@ -151,6 +151,9 @@ packets. What is left:
   - Leaf litter is a dead bush up to 1.21.4. A brown carpet is as flat, but one steps up onto it.
 - **What has no look of its own with the pack yet**, what is met most first: chains up to 1.15.2, hanging signs up to 1.19.2, a grindstone up to 1.13.2, soul fire up to 1.12.2, twisting and weeping vines on 1.13.2 to 1.15.2,
   pointed dripstone up to 1.16.5, icicles up to 1.21.8, sulfur spikes up to 1.18.2, lit candles up to 1.16.5.
+- **A chain is iron bars** from 1.9 to 1.15.2, with the pack and without (`sent_as` in `engine/textures/alike.calx`). One that hangs is as thin as it should be, and a player stops at it, jumps onto it and digs it as in 26.4.1. But bars are lighter,
+  a copper chain is gray, and a chain that lies is a grille as high as a block. Up to 1.12.2 chains beside each other or beside a wall grow together, which that game works out by itself. The item is still a nether brick fence, so that is what a player who puts down
+  a chain sees until the server has answered. *Seen* in Mojang's own 1.9.4, 1.12.2, 1.13.2 and 1.15.2 beside 26.4.1, also with the pack and 100 ms each way (scene `chains.json`). On 1.8 a lone bar is a cross as wide as the block, so there a chain stays a post of that fence.
 - **A refused placing is only tried on samples**: doors, beds, a tall plant, fences and what else is joined to its neighbours, and buckets when the
   server says no (scenes `refused-halves.json` and `refused-neighbours.json`, and `protected` and `buckets` in the survival suite). What is allowed has been gone through: every item placed on land and in water, and
   every block clicked with an empty hand and 29 items, does on 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.17.1, 1.19.4, 1.20.4 and 1.21.1 what it does on 26.4.1

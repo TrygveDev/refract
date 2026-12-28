@@ -1887,7 +1887,7 @@ fn a_stone_with_a_silverfish_is_sent_as_the_plain_stone_where_one_click_breaks_i
         var rig = Rig.new(client, "newer_textures = false\nnewer_textures_1_8 = false\nnewer_textures_1_8_message = false")
         rig.login()
         let instead = client >= 393 and client < 755
-        assert(sent_as(client).len() == (if instead { 9usize } else { 0usize }))
+        assert(sent_as(client).len() == (if instead { 9usize } else { 0usize }) + (if client >= 107 and client < 735 { 54usize } else { 0usize }))
         for (stone, same) in stones {
             assert(rig.block(stone) == ["block_change"] and (try rig.shown()) == plain[usize.wrap(if instead { same } else { stone })], "{client}: {stone}")
         }
@@ -1895,6 +1895,24 @@ fn a_stone_with_a_silverfish_is_sent_as_the_plain_stone_where_one_click_breaks_i
         for run in looks_for(client).states {
             for i in 0..run.count {
                 for (stone, _) in sent_as(client) { assert(run.target + i * run.step != stone, "{client}: {stone}") }
+            }
+        }
+    }
+}
+
+@test
+fn a_chain_is_iron_bars_where_a_lone_one_is_as_thin() ! Error {
+    // The iron chain and the last of copper, along x, y and z, and the bars with their arms that way.
+    for client in protocols() {
+        if client >= 778 { continue }
+        let plain = below(client, Registry.BlockState)
+        var rig = Rig.new(client, "newer_textures = false\nnewer_textures_1_8 = false\nnewer_textures_1_8_message = false")
+        rig.login()
+        for chain in [10394, 10442] {
+            for (i, bars) in [10119, 10136, 10124].enumerate() {
+                let state = chain + i32.wrap(i) * 2
+                let shown = if client >= 107 and client < 735 { bars } else { state }
+                assert(rig.block(state) == ["block_change"] and (try rig.shown()) == plain[usize.wrap(shown)], "{client}: {state}")
             }
         }
     }
