@@ -93,7 +93,7 @@
   {"up_to": "1.13.2", "what": "scaffolding is a ladder: the player climbs it by walking against it, and slides down from its top unless they sneak", "how": "measured"},
   {"up_to": "1.13.2", "what": "weeping and twisting vines can only be climbed against a wall", "how": "measured"},
   {"up_to": "1.13.2", "what": "with Refract 0.3.0 glow berries, campfires and glow lichen that are put down give no light until the player comes back", "how": "measured"},
-  {"up_to": "1.13.2", "what": "a lightning rod that is put down lights the room like a torch, and so does a candle without the pack", "how": "measured"},
+  {"up_to": "1.13.2", "what": "soul torches and soul lanterns give as much light as ordinary ones", "how": "read in code"},
   {"up_to": "1.12.2", "from": "1.9", "what": "with the pack, somebody's charged spear goes down when a hit wears it", "how": "read in code"},
   {"up_to": "1.12.2", "from": "1.9", "what": "with the pack, kelp, seagrass and sea pickles have no outline when the player looks at them, but a click picks them", "how": "its own game"},
   {"up_to": "1.12.2", "what": "chests that stand side by side are shown as chests and trapped chests in turn, and the player can't put one down beside a double one that looks the same", "how": "measured"},
