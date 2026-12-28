@@ -312,6 +312,7 @@ the water out of it. Its box stays, so it is rowed, hit, clicked and stood on as
    If `packing.test.js` says that a game has more on its large picture than it may, see [how long a game loads](LEGACY_TEXTURES.md#how-long-a-game-loads).
 6. Look at it beside the real one in Mojang's own game: `tests/harness/scenes/mobs-as-themselves.json`, `newer-mobs.json`, `mobs-that-hover.json`, `cold-and-warm-animals.json`, `sulfur-cubes.json`, `what-mobs-wear.json` and `cushions.json`, and on armor stands
    with `mobs-on-armor-stands.json` and `mobs-on-armor-stands-touched.json` ([REAL_CLIENTS](REAL_CLIENTS.md)).
+   One with rods, wings, hairs or a skin one sees through: `thin-parts-in-snow.json`, near and at 30 and 60 blocks, bright and in the dark, for up to 1.13.2 with `mipmaps` at 4 and at 0.
    Then play several of a kind together: `older-mobs-by-the-dozen.json`, `older-mobs-in-play.json`, `fish-and-a-warden.json` and, for what they hold, `hands-of-newer-mobs.json`.
 
 A mob Mojang changes in a later version comes out right by itself, as long as its class and parts keep their names.
