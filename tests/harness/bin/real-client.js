@@ -19,7 +19,7 @@ import { asDrawn, compareLooks, looksOf, recordedLooks } from '../lib/real-clien
 import { allTurnedUp, asksWhatIsHeard, earsFor, recordingsOf, soundLines } from '../lib/real-client/heard.js'
 import { connects, errors, inScene, inWords, newTroubles, rawKeys, troubles, withoutLateItems, withoutSoundEngine, withoutUnread } from '../lib/real-client/logs.js'
 import { install } from '../lib/real-client/mojang.js'
-import { ANSWERS, BY_CHAT, COPIED, DROPPED, JOINED, OFFERED_LATE, OWN_SENT, READY, SAYS_IT_FAILED, SOUNDS_MADE, SOUNDS_WITH_OWN, THINKS_MS, answerPack, expected, itemsOf, kindOf, newerSounds, ownFiles, ownPack, putInByHand, putPlayersIn, readsTrace, serveOwn } from '../lib/real-client/packs.js'
+import { ANSWERS, BY_CHAT, COPIED, DISCS_MADE, DROPPED, JOINED, OFFERED_LATE, OWN_SENT, READY, SAYS_IT_FAILED, SOUNDS_MADE, SOUNDS_WITH_OWN, THINKS_MS, answerPack, expected, itemsOf, kindOf, largestDiscs, newerSounds, ownFiles, ownPack, putInByHand, putPlayersIn, readsTrace, serveOwn } from '../lib/real-client/packs.js'
 import { another } from '../lib/real-client/other.js'
 import { onlineChat, startAccount, takesAccount, takesChatKey } from '../lib/real-client/account.js'
 import { fromMiddle, loading, makePlayer, meanOf } from '../lib/real-client/player.js'
@@ -124,6 +124,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       if (want.own === 0) await server.waitFor(JOINED, 60000).catch(() => { throw new Error('no pack of both was made') })
       if (want.copy) await server.waitFor(COPIED, 60000).catch(() => { throw new Error('no copy of the other pack was made') })
       if (heard) await server.waitFor(want.own === 0 ? SOUNDS_WITH_OWN : SOUNDS_MADE, 120000).catch(() => { throw new Error('no pack with the newer sounds was made') })
+      if (heard && largestDiscs(version).length) await server.waitFor(DISCS_MADE, 120000).catch(() => { throw new Error('no pack with the largest music discs was made') })
       await bot.quit()
     }
     stage('the display')
@@ -299,6 +300,9 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     // Without a record there is nothing to wait for.
     player = makePlayer({ client, server, display, shotsDir, report, log, question, lost: gaveUp, fits: asDrawn(recorded, shotsDir) })
     player.ears = ears
+    // How many packs the game has asked for on the game's port, and how often it has loaded its things since line `from` of its log.
+    player.packs = () => gate.packs.length
+    player.loads = (from) => client.lines.slice(from).filter(l => /Reloading ResourceManager/.test(l)).length
     player.other = another(name => visit({ port, protocol: kind === 'calcite' ? NEWEST : toProtocol(version), name }))
     const seesList = async ({ byTitle } = {}) => {
       // The game takes the server's pack off first, and says when it has read its own things again. The loading screen goes

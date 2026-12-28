@@ -26,6 +26,8 @@ export const DROPPED = /Invalid pack metadata in .*ignoring all/
 
 /** What it logs when it has made a pack with the newer sounds, for the first player who could use one. */
 export const SOUNDS_MADE = /who join from now on hear newer sounds as they are: (\d+) recordings/
+/** What it logs when it has made the pack with the largest music discs, which a game fetches while its player goes on. */
+export const DISCS_MADE = /fetch the largest music discs too, once while they play: (\d+) from Mojang/
 /** The same, if the server's own pack is in it too. */
 export const SOUNDS_WITH_OWN = /hear newer sounds as they are: .* with the (?:server's own resource pack|resource pack of a plugin)/
 
@@ -77,8 +79,11 @@ export function packFor (version) {
   return made.packs.find(p => p.protocols.includes(toProtocol(version)))
 }
 
+const soundsFor = (version) => soundPacks().find(p => p.protocols.includes(toProtocol(version)))
 /** The newer sounds the game `version` gets with its pack, by their names, or none. */
-export const newerSounds = (version) => soundPacks().find(p => p.protocols.includes(toProtocol(version)))?.sounds ?? []
+export const newerSounds = (version) => soundsFor(version)?.sounds ?? []
+/** And those it fetches while its player goes on, and has from the next visit on. */
+export const largestDiscs = (version) => soundsFor(version)?.discs?.sounds ?? []
 
 /**
  * What is wrong with the pack a client got, which has the recordings of `want` and, if it is the only one, all of the textures' pack too, and all

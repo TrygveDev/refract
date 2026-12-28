@@ -300,6 +300,13 @@ function howLate ({ client, server, name }, every) {
   return { end () { look(); clearInterval(watch); clearInterval(says); return sent.map((_, n) => came[n] ?? -1) } }
 }
 
+/** What `howLate` measured, in short: the usual one, and the longest before and from line `at` on. One that never came counts as the longest there is. */
+function lateness (each, at) {
+  const all = each.map(ms => ms < 0 ? Infinity : ms)
+  const most = (list) => Math.max(0, ...list)
+  return { 'chat late, ms': [...all].sort((a, b) => a - b)[all.length >> 1], 'the most before': most(all.slice(0, at)), 'the most from then on': most(all.slice(at)) }
+}
+
 /** Plays steps one after another. The first key of a step says what it does. */
 async function play (t, steps) {
   const { display, client, server } = t
@@ -321,6 +328,18 @@ async function play (t, steps) {
           })
           break
         case 'hears': notes.heard = await hears(t, step.hears, from, step.within, step.times); break
+        case 'packs': {
+          // One it fetches while the player goes on, or that it has them already. Neither may stop the game to load everything.
+          const late = step.late && howLate(t, step.late)
+          const began = Date.now()
+          while (t.packs() < step.packs && Date.now() - began < (step.within ?? 60000)) await t.sleep(50)
+          notes.ms = Date.now() - began
+          await t.sleep(step.then ?? 5000)
+          Object.assign(notes, { packs: t.packs(), loads: t.loads(from) })
+          if (late) Object.assign(notes, lateness(late.end(), Math.floor(notes.ms / step.late)))
+          expect(notes.packs === step.packs && !notes.loads, `the game has fetched ${notes.packs} packs and loaded them ${notes.loads} times meanwhile`)
+          break
+        }
         case 'key': display.key(step.key); await t.sleep(300); break
         case 'hold': display.keyDown(step.hold); await t.sleep(step.ms); display.keyUp(step.hold); break
         case 'press': (BUTTONS[step.press] ? display.buttonDown(BUTTONS[step.press]) : display.keyDown(step.press)); break
