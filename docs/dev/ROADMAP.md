@@ -25,9 +25,9 @@ For differences we found by comparing screenshots of a whole evening in Mojang's
 
 ### Textures
 
-- **With the pack, 1.8 shows 209 of the 948 newer blocks with their own look.** *Measured.* The [block report](../BLOCK_LOOKS.md) lists the rest and explains why.
+- **With the pack, 1.8 shows 210 of the 948 newer blocks with their own look.** *Measured.* The [block report](../BLOCK_LOOKS.md) lists the rest and explains why.
   - 63 use spare states. [No useful spare states remain](LEGACY_TEXTURES.md#18-to-1122).
-  - 45 use extra block data. Banners and heads are examples.
+  - 46 already look right. Some, such as banners and heads, use extra block data.
   - 101 full blocks use [armor stands with one picture per side](LEGACY_TEXTURES.md#whole-blocks-on-18) up close. The stands can show full blocks and one lantern. They cannot show stairs, slabs, plants or doors.
   - A falling block could show any state without an item, but no state is free. Hiding it below or behind a block would also intercept clicks.
     When you aim, 1.8.9 expands each entity's box by 0.1 (`Entity.getCollisionBorderSize`, *read in the 1.8.9 jar*).
@@ -39,8 +39,8 @@ For differences we found by comparing screenshots of a whole evening in Mojang's
 - **On 1.8 a campfire's flames stand still** with the pack, and it doesn't smoke: that game moves a picture only if all of it has the same holes.
 - **On 1.8 a solid block comes a round trip late right under a block with such a stand, and beside a log that lies.** The game puts nothing there by itself and doesn't say what was clicked, so [Refract works it out](LEGACY_TEXTURES.md#whole-blocks-on-18).
   On top of all of them and beside all others it is there at once. Against a brewing stand nothing goes down there, as that game gives it one of two boxes by what was asked for last. Start: `engine/in_the_way.calx`.
-- **From 1.9 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the blocks no state is left for**, up to 1.19.3 armor stands. With them 1.9.4 shows 873 of 933 newer blocks as
-  themselves, 1.12.2 804 of 863, 1.13.2 673 of 713, 1.14.4 622 of 635, 1.16.5 544 of 548, 1.18.2 all 413 and 1.21.1 all 251. They are there for the nearest blocks: 1,024 displays at most, up to 256 blocks
+- **From 1.9 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the blocks no state is left for**, up to 1.19.3 armor stands. With them 1.9.4 shows 874 of 933 newer blocks as
+  themselves, 1.12.2 805 of 863, 1.13.2 673 of 713, 1.14.4 622 of 635, 1.16.5 544 of 548, 1.18.2 all 413 and 1.21.1 all 251. They are there for the nearest blocks: 1,024 displays at most, up to 256 blocks
   away, and up to 1.19.3 512 stands, up to 32. Farther off, or in a city of newer stairs, a player sees the stand-ins. *Seen* in Mojang's own game. What still goes
   as something else is hanging signs up to 1.13.2, chains up to 1.16.1 (the iron one up to 1.15.2), pointed dripstone, sulfur spikes and grindstones up to 1.13.2, dripstone and spikes that stand in water and most of an icicle up to 1.16.5. For the others that are smaller than their stand-in
   the client [gets something else under them](LEGACY_TEXTURES.md#something-else-under-a-coat). What keeps these from it: a chain and a grindstone need something as thin and as hard to walk into,
