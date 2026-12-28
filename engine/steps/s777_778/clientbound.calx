@@ -447,6 +447,9 @@ fn shine(ctx: mut Ctx<Store>, glow: Glow) {
     for (x, z) in chunks { ctx.resend_chunk(x, z) }
 }
 
+/// The lowest block of the Overworld. The Nether and the End begin at 0.
+const OVERWORLD_Y: i32 = -64
+
 /// `update_time`, only watched, as it comes every second: chunks that wait to be sent for their light (`lights`), and the geysers near the player (`springs`).
 pub struct Second {}
 
@@ -454,7 +457,12 @@ impl Handler<Store> for Second {
     fn run(ctx: mut Ctx<Store>) ! Error {
         if ctx.words.client <= ALONE { if let at = ctx.store.coats.place() { ctx.store.lights.fade(ctx.store.obstacles.fading(at, CHECKED), ctx.now()) } }
         if ctx.words.client <= WITH_CHUNKS {
-            if let at = ctx.store.coats.place() { for (x, z) in ctx.store.lights.dim(ctx.store.obstacles.glaring(at, ctx.now()), ctx.now()) { ctx.resend_chunk(x, z) } }
+            if let at = ctx.store.coats.place() {
+                // Under a model is something dark.
+                var lamps = ctx.store.obstacles.glaring(at)
+                lamps.retain(|l| not ctx.store.coats.covers(l))
+                for (x, z) in ctx.store.relights.due(lamps, ctx.now()) { ctx.resend_chunk(x, z) }
+            }
         }
         for (x, z) in ctx.store.lights.rest(ctx.now()) { ctx.resend_chunk(x, z) }
         ctx.r.copy_rest_to(mut ctx.w)
@@ -587,6 +595,7 @@ impl Handler<Store> for Chunk {
         ctx.w.measured(part)
         ctx.r.widen(after)
         remember(mut ctx.store, x, z, fires, obstacles)
+        ctx.store.relights.comes(x, z, ctx.store.min_y() == some(OVERWORLD_Y), ctx.now())
         if again.is_empty() { _ = load_again(mut ctx.store, x, z, coated) }
         let entities = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(entities))
@@ -831,6 +840,7 @@ impl Handler<Store> for UnloadChunk {
         ctx.store.fires.unload(x, z)
         ctx.store.obstacles.unload(x, z)
         ctx.store.coats.unload(x, z)
+        ctx.store.relights.goes(x, z)
         ctx.store.shelves.unload(x, z)
         ctx.store.springs.gone(x, z)
         ctx.pass()

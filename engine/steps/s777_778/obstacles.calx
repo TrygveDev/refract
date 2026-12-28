@@ -24,7 +24,7 @@ module steps.s777_778.obstacles
 import gen.obstacles.{BOXES, MARKED, OBSTACLES, SHAPES}
 import mappings.lookup.{Registry, load}
 import mappings.mobs.{MOBS, NEWEST}
-import steps.s777_778.lights.{Glow, glares_from, glows_from}
+import steps.s777_778.lights.{glares_from, glows_from}
 import wire.{Position}
 
 /// Where the middle of a player's feet is: x, y and z.
@@ -91,9 +91,9 @@ const GLARES: i32 = 1 << 12
 /// Where the place of a block begins, over those.
 const PLACE: i32 = 13
 
-/// How far around the player, along each axis, such lamps are looked for, and in how many turns, one a second.
-const LIT: i32 = 48
-const TURNS: i64 = 60
+/// How far around the player, along each axis, such lamps are looked for, and how far their light comes at most.
+const LIT: i32 = 32
+const BRIGHT: i32 = 14
 
 /// The obstacles in one section, and for a client up to 1.13.2 the blocks whose glow would stay when they go, and those it takes for lamps (`lights`).
 pub struct Found {
@@ -210,8 +210,8 @@ pub fn shape_of(client: i32, state: i32) -> i32 {
 /// its shape, and with `GLARES`. -1 if there is nothing to remember.
 pub fn kept_of(client: i32, state: i32) -> i32 {
     let (shape, glare) = (shape_of(client, state), glares_from(client, state))
-    let reach = glows_from(client, state).max(glare)
-    return if reach == 0 { shape } else { (if glare > 0 { GLARES } else { 0 }) | (reach << 8) | (if shape < 0 { NO_SHAPE } else { shape }) }
+    let reach = glows_from(client, state)
+    return if reach == 0 and glare == 0 { shape } else { (if glare > 0 { GLARES } else { 0 }) | (reach << 8) | (if shape < 0 { NO_SHAPE } else { shape }) }
 }
 
 /// A chunk's key.
@@ -552,7 +552,7 @@ impl Obstacles {
                 for s in sections {
                     if s.section < (y - far) >> 4 or s.section > (y + far) >> 4 { continue }
                     for b in s.blocks {
-                        let reach = reach_of(b)
+                        let reach = if b & GLARES != 0 { BRIGHT } else { reach_of(b) }
                         let there = place_of(cx, s.section, cz, b)
                         if reach > 0 and (there.x - x).abs() <= far and (there.y - y).abs() <= far and (there.z - z).abs() <= far { out.push((there, reach)) }
                     }
@@ -562,20 +562,18 @@ impl Obstacles {
         return out
     }
 
-    /// What the client of a player at `at` takes for lamps and is none, in those chunks near them whose turn it is at the tick `now`. Each has one a minute.
-    pub fn glaring(self, at: Place, now: i64) -> Glow {
-        var out = Glow {}
+    /// Where near a player at `at` something is that the client takes for a lamp, and that hardly shines.
+    pub fn glaring(self, at: Place) -> List<Position> {
+        var out = List<Position>()
         if self.chunks.is_empty() { return out }
         let block = |v: f64| i32.saturate(v.floor())
         let (x, y, z) = (block(at.0), block(at.1), block(at.2))
-        let turn = (now / 20) % TURNS
         for cx in ((x - LIT) >> 4)..=((x + LIT) >> 4) {
             for cz in ((z - LIT) >> 4)..=((z + LIT) >> 4) {
-                if (i64(cx) * 7 + i64(cz) * 13).floor_mod(TURNS) != turn { continue }
                 let sections = self.chunks.find(chunk_key(cx, cz)) else continue
                 for s in sections {
                     if s.section < (y - LIT) >> 4 or s.section > (y + LIT) >> 4 { continue }
-                    for b in s.blocks { if b & GLARES != 0 { out.add(place_of(cx, s.section, cz, b), reach_of(b)) } }
+                    for b in s.blocks { if b & GLARES != 0 { out.push(place_of(cx, s.section, cz, b)) } }
                 }
             }
         }
@@ -909,7 +907,7 @@ fn a_block_that_is_only_here_for_its_light_is_in_nobodys_way() {
     let (berries, fire) = (35723, 25066)
     for client in [47, 107, 404] { assert(kept_of(client, berries) == (13 << 8) | NO_SHAPE and kept_of(client, fire) == (14 << 8) | (if shape_of(client, fire) < 0 { NO_SHAPE } else { shape_of(client, fire) }), "{client}") }
     // A lightning rod, which goes as a torch, says besides that it isn't one.
-    for client in [47, 107, 404] { assert(kept_of(client, 35450) & GLARES != 0 and reach_of(kept_of(client, 35450)) == 13 and kept_of(client, berries) & GLARES == 0, "{client}") }
+    for client in [47, 107, 404] { assert(kept_of(client, 35450) & GLARES != 0 and reach_of(kept_of(client, 35450)) == 0 and kept_of(client, berries) & GLARES == 0, "{client}") }
     assert(kept_of(477, 35450) == shape_of(477, 35450))
     // Magma.
     assert(kept_of(47, 17655) == shape_of(47, 17655))

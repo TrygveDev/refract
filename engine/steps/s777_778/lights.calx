@@ -8,10 +8,8 @@
 /// for the first and then once a second, however many blocks there were. While it goes on, as with a lamp on a clock, the time between grows to five seconds.
 ///
 /// Up to 1.13.2 that is for what the client takes for darker than it is (`DARK`), such as a campfire that goes as a slab, and for what it takes for a lamp and hardly shines (`GLARES`), such as a
-/// lightning rod. A chunk that comes in place of the one it has makes it go over all the light in there within some minutes (`Chunk.enqueueRelightChecks` in the 1.12.2 jar), and it starts from the
-/// air and from what it takes for a lamp. So the campfire's light stays, and the rod would be as bright as a torch again. It goes over ten chunks a tick, half a column of blocks in each, so with 81
-/// chunks in sight it is through after three and a half minutes, and with 441 after nineteen. Each time the chunk comes it begins anew. So while such a block is near, its chunks come once a
-/// minute (`Obstacles.glaring`), and only one in the first few columns of its chunk shines now and then.
+/// lightning rod. A chunk that comes in place of the one it has makes it go over all the light in there within some minutes, and it starts from the air and from what it takes for a lamp. So the campfire's
+/// light stays, and the rod would be as bright as a torch again. The chunk comes once more before that (`relights`).
 ///
 /// With the pack a few candles are such a dark block too, as what lies under their model is a sapling (`coats`). Until the model is there the client has a torch in its place, and it works
 /// the light out again when that becomes a sapling. So it gets the chunk once more then (`OUT`), which brings the sapling with the light (`Laid.load_again`).
@@ -45,9 +43,6 @@ pub const CHECKED: i32 = 5
 /// How far a light has to come to be sent again for that. That of magma and amethyst comes less far, and there can be hundreds of them.
 const WORTH: i32 = 5
 
-/// How long a chunk that came anew for such a lamp is good for, in ticks: it doesn't come once more for another one near it.
-const GOOD: i64 = 600
-
 /// So many blocks of a chunk that change in one tick bring it anew (`s754_755.anew`).
 const MANY: i32 = 64
 
@@ -79,8 +74,6 @@ pub struct Lights {
     fresh: i64 = 0
     /// How many blocks of each chunk have changed in the tick `at`, for a client up to 1.13.2.
     changed: List<(i32, i32, i32)> = []
-    /// The chunks that came anew for a lamp that is none, and when.
-    dimmed: List<(i32, i32, i64)> = []
     at: i64 = 0
 }
 
@@ -149,7 +142,7 @@ impl Glow {
     }
 
     /// Adds the chunks the light comes to, if they aren't in `all`.
-    fn add_chunks(self, all: mut List<(i32, i32)>) {
+    pub fn add_chunks(self, all: mut List<(i32, i32)>) {
         for p in self.parts() { if not all.contains((p.x, p.z)) { all.push((p.x, p.z)) } }
     }
 
@@ -179,7 +172,6 @@ impl Lights {
     pub fn leave(mut self) {
         self.waits.clear()
         self.faded.clear()
-        self.dimmed.clear()
     }
 
     /// The block at `at` is `state` now, one of those that change together, for `glow`.
@@ -228,17 +220,6 @@ impl Lights {
         self.fresh = now
         for chunk in self.faded { if not self.waits.contains(chunk) { self.waits.push(chunk) } }
         self.faded.clear()
-    }
-
-    /// The chunks a client up to 1.13.2 gets for the lamps in `glow` that are none, at the tick `now`: those that didn't come for one a while ago.
-    pub fn dim(mut self, glow: Glow, now: i64) -> List<(i32, i32)> {
-        var all = List<(i32, i32)>()
-        if glow.reach == 0 { return all }
-        glow.add_chunks(mut all)
-        self.dimmed.retain(|c| now - c.2 < GOOD)
-        all.retain(|c| not self.dimmed.any(|d| d.0 == c.0 and d.1 == c.1))
-        for c in all { self.dimmed.push((c.0, c.1, now)) }
-        return all
     }
 
     /// How far the light of the block `state` comes, if the client takes it away once it is told of what lies under its coat. Else 0.
@@ -364,23 +345,6 @@ fn a_lamp_on_a_clock_brings_chunks_less_and_less_often() {
         let (_, chunks) = l.shine(glow, now)
         assert(not chunks.is_empty(), "{now}")
     }
-}
-
-@test
-fn a_chunk_comes_once_for_all_the_rods_around_it() {
-    var l = Lights { client: 340 }
-    var one = Glow {}
-    one.add(spot(8, 70, 8), 13)
-    assert(l.dim(Glow {}, 100).is_empty() and l.dim(one, 100).len() == 5usize)
-    // One in the chunk beside: only those that didn't come.
-    var beside = Glow {}
-    beside.add(spot(24, 70, 8), 13)
-    let rest = l.dim(beside, 120)
-    assert(rest.len() == 3usize and not rest.contains((0, 0)) and not rest.contains((1, 0)), "{rest}")
-    // A minute later they come again, and at once in another world.
-    assert(l.dim(one, 1300).len() == 5usize)
-    l.leave()
-    assert(l.dim(one, 1301).len() == 5usize)
 }
 
 @test
