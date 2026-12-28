@@ -6,14 +6,16 @@ import drawn.{Drawn}
 import gen.packets.{packet_names}
 import likeness.{Likeness, Likenesses, likenesses}
 import likeness_test.{id_of, kind_of}
+import nbt.tag.{Form, skip}
 import pipeline.{Mode, Output, Translator}
 import refract.{atlas}
 import state.{Bound, State}
 import std.java.math.{atan2}
+import textures.bones.{LIFTED, SMALL_JOINT}
 import textures.looks.{How, Layer, MOB_BASE, Mob}
 import turning.{PI, way}
 import types.lpvec
-import wire.{Reader, Writer}
+import wire.{MAX_STRING, Reader, Writer, angle_to_degrees}
 
 const SERVER: i32 = 779
 const CHARGE: i32 = 5
@@ -21,6 +23,8 @@ const CHARGE: i32 = 5
 const MODELS: i32 = MOB_BASE + 700
 /// The games that show them so.
 const GAMES: [i32; 4] = [762, 763, 764, 765]
+/// And those without displays.
+const WITHOUT: [i32; 7] = [477, 498, 578, 754, 758, 759, 761]
 
 /// An entity as such a game has it, and a turn on its way: from what it shows to what it was told, in the ticks that are left.
 struct Thing {
@@ -35,6 +39,10 @@ struct Thing {
     // How high it is to what rides it, which a game reads when it hears how it stands.
     high: f64 = 0.0
     weightless: bool = false
+    // The bits of its flags and of a stand's, how large a slime is, and its UUID.
+    flags: [u8; 2] = [0, 0]
+    cube: i32 = 0
+    uuid: String = ""
     turn: f64 = 0.0
     turned: f64 = 0.0
     to: f64 = 0.0
@@ -50,12 +58,20 @@ struct Client {
     // Who rides on what.
     on: SortedMap<i32, i32>
     wet: bool = false
+    // Who is in the team that pushes nobody.
+    team: List<String> = []
     all: List<Drawn> = []
 }
 
 fn looks(from: i32) -> List<Mob> {
     var out = List<Mob>()
     for name in ["wind_charge", "breeze_wind_charge"] { out.push(Mob { kind: kind_of(name), look: 0, shadow: 0.0, high: 0.3125, layers: [Layer { shape: 0, shines: false, number: from }] }) }
+    return out
+}
+
+fn every() -> List<i32> {
+    var out = GAMES.to_list()
+    out.extend(WITHOUT)
     return out
 }
 
@@ -125,10 +141,11 @@ impl Client {
         if name == "spawn_entity" {
             let id = r.varint()!
             assert(not self.things.contains(id), "{id} comes twice")
-            _ = r.bytes(16usize)!
+            let uuid = r.uuid()!.hyphenated()
             let kind = r.varint()!
             let at = [r.f64()!, r.f64()!, r.f64()!]
-            self.things.insert(id, Thing { kind: kind, at: at, base: at, high: if kind == kind_of("snowball") { 0.25 } else { 0.0 } })
+            for one in self.things.values() { assert(one.uuid != uuid, "{uuid} is there twice") }
+            self.things.insert(id, Thing { kind: kind, uuid: uuid, at: at, base: at, high: if kind == kind_of("snowball") { 0.25 } else { 0.0 } })
         } else if name == "entity_destroy" {
             for _ in 0..r.varint()! {
                 let id = r.varint()!
@@ -175,18 +192,14 @@ impl Client {
                 let index = r.u8()!
                 if index == 0xFF { break }
                 match r.varint()! {
+                    0 => one.flags[if index == 0 { 0 } else { 1 }] = r.u8()!,
                     1 => {
                         let n = r.varint()!
                         if index == 9 { takes = n }
+                        if index == 18 { one.cube = n }
                     },
                     3 => one.size.push(r.f32()!),
-                    7 => {
-                        // How many, what, how many components of which kind come before the model's number, and its color behind that.
-                        for _ in 0..6 { _ = r.varint()! }
-                        one.model = i32.saturate(r.f32()!)
-                        for _ in 0..4 { _ = r.varint()! }
-                        _ = r.i32()!
-                    },
+                    7 => one.model = model(mut r),
                     8 => one.weightless = r.bool()!,
                     20 => {
                         assert(index == 6 and r.varint()! == 0)
@@ -204,12 +217,30 @@ impl Client {
                     other => panic("{other} in the data of {id}"),
                 }
             }
+        } else if name == "entity_equipment" {
+            let id = r.varint()!
+            assert(r.u8()! == 5)
+            if let one = mut self.things.find(id) { one.model = model(mut r) }
+        } else if name == "entity_look" {
+            let id = r.varint()!
+            if let one = mut self.things.find(id) {
+                one.to = f64(angle_to_degrees(r.u8()!))
+                one.left = 3
+            }
+        } else if name == "teams" {
+            assert(self.team.is_empty() and r.string(MAX_STRING)! == "rf.wind" and r.u8()! == 0)
+            for _ in 0..3 { skip(mut r, Form.Nameless)! }
+            // Names as ever, nobody is pushed, no color and no options.
+            for wanted in [0, 1, 0, 0] { assert(r.varint()! == wanted) }
+            for _ in 0..r.varint()! { self.team.push(r.string(MAX_STRING)!) }
+            assert(r.left() == 0usize)
         }
     }
 
     // A tick of the older game: what flies goes on and gets slower, what rides goes along, and what turns goes the shorter way.
     fn ticks(mut self) {
         let rides = if self.protocol < 764 { 0.75 } else { 1.0 }
+        let stand = kind_of("armor_stand")
         for one in mut self.things.values() {
             if one.kind == kind_of("snowball") {
                 for i in 0usize..3 {
@@ -229,7 +260,7 @@ impl Client {
             for (id, mount) in self.on.copy() {
                 let its = self.thing(mount)
                 if (its.kind == kind_of("snowball")) != flies { continue }
-                if let one = mut self.things.find(id) { one.at = [its.at[0], its.at[1] + its.high * rides, its.at[2]] }
+                if let one = mut self.things.find(id) { one.at = [its.at[0], its.at[1] + its.high * rides + (if one.kind == stand { 0.1 } else { 0.0 }), its.at[2]] }
             }
         }
     }
@@ -241,10 +272,20 @@ impl Client {
         self.ticks()
     }
 
-    // Where the models are, which is the place the server has the charge at.
+    // Where the models are, which is the place the server has the charge at. That of a stand is on its head.
     fn drawn(self, id: i32 = CHARGE) -> [f64; 3] {
-        return self.thing(self.mount(id) + 2).at
+        let at = self.thing(self.mount(id) + 2).at
+        return if self.protocol < 762 { [at[0], at[1] + SMALL_JOINT + LIFTED, at[2]] } else { at }
     }
+}
+
+// The number of the model a stack looks like: how many, what, how many components of which kind come before it, and its color behind that.
+fn model(r: mut Reader) -> i32 {
+    for _ in 0..6 { _ = r.varint()! }
+    let out = i32.saturate(r.f32()!)
+    for _ in 0..4 { _ = r.varint()! }
+    _ = r.i32()!
+    return out
 }
 
 fn is_near(a: [f64; 3], b: [f64; 3], by: f64 = 0.002) -> bool { return (a[0] - b[0]).abs() < by and (a[1] - b[1]).abs() < by and (a[2] - b[2]).abs() < by }
@@ -278,11 +319,69 @@ fn a_charge_is_a_box_and_two_models_on_a_snowball_nobody_sees() {
     }
 }
 
+@test
+fn without_displays_two_stands_wear_it_and_a_slime_takes_the_hits() {
+    for protocol in WITHOUT {
+        for name in ["wind_charge", "breeze_wind_charge"] {
+            var c = joined(protocol)
+            c.throws(name)
+            let mount = c.mount()
+            assert(c.things.len() == 4 and mount >= CHARGE_IDS.0 and mount + 3 < CHARGE_IDS.1, "{protocol}")
+            // Nobody sees the slime, and it pushes nobody. Its middle is that of the charge's own box, 0.3125 large and from 0.15 below its place.
+            let slime = c.thing(CHARGE)
+            assert(slime.kind == kind_of("slime") and slime.cube == 4 and slime.flags[0] == 0x20 and c.team.len() == 32 and c.team.contains(slime.uuid))
+            assert(is_near([slime.at[0], slime.at[1] + 2.0808 / 2.0, slime.at[2]], [8.5, 64.0 - 0.15 + 0.15625, -2.5]), "{protocol}: {slime.at}")
+            let snowball = c.thing(mount)
+            assert(snowball.kind == kind_of("snowball") and snowball.weightless and snowball.model == MODELS)
+            for part in [1, 2] {
+                let its = c.thing(mount + part)
+                assert(its.kind == kind_of("armor_stand") and its.model == MODELS + part and its.flags == [0x20, 0x01] and c.on.get(mount + part) == some(mount))
+            }
+            // Nothing jumps when its riders are put where they belong.
+            let before = c.drawn()
+            snowball_stands(mut c, mount)
+            c.ticks()
+            assert(is_near(c.drawn(), before) and is_near(before, [8.5, 64.0, -2.5]) and is_near(c.thing(CHARGE).at, slime.at), "{protocol}: {c.drawn()}")
+            // One that burns or glows would be seen.
+            var w = Writer.new()
+            for n in [CHARGE, 0, 0] { w.varint(n) }
+            for bits in [0x41u8, 0xFF] { w.u8(bits) }
+            c.gets("entity_metadata", w)
+            assert(c.thing(CHARGE).flags[0] == 0x20)
+            // The next has another of the names in the team, which the client is told once in a game.
+            c.throws(name, 6)
+            c.gets("respawn", Writer.new())
+            c.things = SortedMap<i32, Thing>()
+            c.throws(name)
+            assert(c.team.contains(c.thing(CHARGE).uuid))
+        }
+    }
+}
+
+@test
+fn the_stands_turn_evenly_against_each_other() {
+    for late in [0i64, 1] {
+        var c = joined(761)
+        c.throws()
+        let mount = c.mount()
+        c.ticks()
+        for tick in 2i64..120 {
+            c.now += 1
+            if late == 0 or tick % 5 != 0 { c.beats() }
+            c.ticks()
+            let (wind, core) = (c.thing(mount + 1), c.thing(mount + 2))
+            // Seen from above a stand turns the other way around than a model does. An angle has 256 steps on its way.
+            if tick > 8 { assert((wind.turned + 16.0).abs() < 6.0 and (core.turned - 16.0).abs() < 6.0, "{late}: {wind.turned} and {core.turned} in tick {tick}") }
+            if tick > 8 and late == 0 { assert((wind.turned + 16.0).abs() < 1.0 and (core.turned - 16.0).abs() < 1.0, "{wind.turned} and {core.turned} in tick {tick}") }
+        }
+    }
+}
+
 fn snowball_stands(c: mut Client, mount: i32) { if let one = mut c.things.find(mount) { one.speed = [0.0, 0.0, 0.0] } }
 
 @test
 fn it_flies_as_fast_as_the_real_one_in_water_too() {
-    for protocol in GAMES {
+    for protocol in every() {
         for wet in [false, true] {
             var c = joined(protocol)
             c.wet = wet
@@ -337,7 +436,7 @@ fn the_wind_and_the_core_turn_evenly_against_each_other() {
 
 @test
 fn it_goes_where_the_server_says() {
-    for protocol in GAMES {
+    for protocol in every() {
         var c = joined(protocol)
         c.throws()
         // A step, half a block along x and a quarter up.
@@ -448,8 +547,8 @@ fn many_at_once_are_not_all_shown() {
 }
 
 @test
-fn the_games_that_have_them_or_no_displays_get_nothing_new() {
-    for protocol in [107, 340, 404, 578, 754, 761, 766, 767] {
+fn the_games_that_have_them_or_no_item_for_a_snowball_get_nothing_new() {
+    for protocol in [107, 340, 404, 766, 767] {
         var c = waiting(protocol)
         c.m.wear(looks(MODELS), How.Number, 8)
         c.throws()
@@ -460,7 +559,7 @@ fn the_games_that_have_them_or_no_displays_get_nothing_new() {
 @test
 fn every_step_takes_it() ! Error {
     var all = atlas()
-    for client in GAMES {
+    for client in every() {
         var c = joined(client)
         c.throws()
         var w = Writer.new()

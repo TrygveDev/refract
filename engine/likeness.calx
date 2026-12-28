@@ -1599,7 +1599,8 @@ impl Likenesses {
             if m.fleet.restless { m.restless = true }
         }
         if let its = self.charges {
-            if anew { its.renews(mut m.flights, m.air(its), m.how, mut out) }
+            // Who sees armor stands nobody else sees gets the stand-ins.
+            if anew { its.renews(mut m.flights, if m.haunted and self.client < DISPLAYS { none } else { m.air(its) }, m.how, mut out) }
             its.beat(mut m.flights, now, mut out)
             if not m.flights.is_empty() { m.restless = true }
         }
