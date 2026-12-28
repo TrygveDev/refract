@@ -54,6 +54,16 @@ impl Handler<Store> for ContainerClick {
     }
 }
 
+/// `position` and `position_look`: only watched, for where the player is.
+pub struct Stood {}
+
+impl Handler<Store> for Stood {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        try ctx.store.spawners.stands(mut ctx.r)
+        ctx.pass()
+    }
+}
+
 /// `set_creative_slot` (vanilla `set_creative_mode_slot`): the stack up.
 pub struct SetCreativeModeSlot {}
 
