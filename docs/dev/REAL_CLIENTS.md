@@ -71,7 +71,8 @@ hotbar is the same in every version, so a picture that has it as it is has no wi
 The server is asked what came of each part. The run also fails when the connection is lost, when Refract reports a packet it couldn't translate, and on any error
 in the client's log but those a client without an account always has (`ITS_OWN` in `lib/real-client/logs.js`), and what the game's sound engine says by itself as the player changes worlds.
 That is `Stop: Invalid name parameter.`, and up to 1.13.2 `Error in class 'Source'` with `Channel null in method 'stop'`: word for word, from the sound engine's own thread, within five seconds of a change of world, and only on the versions
-that have said it on Mojang's own server without Refract (`SOUND_ENGINE` in the same file has them, with the runs). There it came 34 times in 8,600 changes. Each report counts these lines on every version, and the run's table says how often they came in all visits
+that have said it on Mojang's own server without Refract (`SOUND_ENGINE` in the same file has them, with the runs). There it came 34 times in 8,600 changes. 1.21.6 may say it within two seconds of going to a server as well: with a pack it did so 6 times in 162 joins
+of Mojang's own server without Refract, and as often with Refract (run 52370836379). Each report counts these lines on every version, and the run's table says how often they came in all visits
 together, so that one can see if it becomes more. On any other version the line is an error. When it is all that was wrong, the report says on how many versions it was seen without Refract, and the visit is played once more: the second one counts, and
 the first is beside it in `refract-first`.
 Up to 1.10.2 a game that draws a frame between the two packets a dropped item comes in says `Item entity <id> has no item?!`, and shows a block of stone for that frame. It does so on Mojang's own server too, for one item in 2,000
@@ -87,7 +88,7 @@ A visit says what went wrong, not why: with nothing set up there is no trace. Pl
 Blocks and items look the same in every visit of a version, to the pixel. So 22 places in nine of the pictures are compared with what somebody has seen there before and found right: the blocks that are
 broken and placed, and the items in the hotbar, the chest and the crafting table. `tests/harness/looks.json` has them, nine colors a place, each the mean of a ninth of it. That is far too coarse to
 see a texture in. The ground there is two blocks thick, as on a thin floor [some blocks are dark at the foot](LEGACY_TEXTURES.md#how-it-works) up to 1.13.2 (scene `lit-to-the-foot.json`). The check fails when one of the nine is more than 7 of 255 away from what it was. Two visits of the same version were 5 apart at most in three runs of all 52, a copper axe and a copper pickaxe are 26 apart, and a block that wasn't placed more than 50.
-A picture that doesn't fit is taken again for eight seconds, because a game on a busy machine draws late. Where nothing is recorded yet, it is taken until two in a row are alike. `lateMs` in the notes says how long the last one took.
+A picture that doesn't fit is taken again for eight seconds, because a game on a busy machine draws late. Where nothing is recorded yet, it is taken until two in a row are alike. `lateMs` in the notes says how long the last one took. The tour sets the clock to noon at its start and again after joining again, so that a slow machine does not take the last one at dusk.
 
 **The rest a person has to look at**, because it moves or is never the same twice: mobs, the world, the Nether, the sky, chat, menus, and what the player holds. `summary.md` names those pictures, and `sheet-1.png` and `sheet-2.png`
 in `shots/` hold them, nine on each.
@@ -226,9 +227,11 @@ A scene is a JSON object. Every part is optional, and they are played in this or
 | `protected` | How many blocks around the world's spawn only operators may change, `spawn-protection` in `server.properties`. It holds as soon as the server has an operator, such as after the command `op Somebody`, and until the last is gone. |
 | `subtitles` | `true` to have the client write the sounds it plays in the corner, as its own setting does (1.9 and newer). That is how to see on a picture what a player hears. `sounds` below reads it from the game's own log. |
 | `view` | How many chunks far the server and the game show the world, which is 4 unless you say otherwise. Most servers run 10. |
+| `fast_graphics` | `true` starts the game with its graphics set to fast (`fancyGraphics` in its options, and `graphicsMode` from 1.16 on). Up to 1.12.2 leaves are whole blocks to it then, and what is behind them isn't drawn. |
 | `max_fps` | How many pictures a second the game may draw, which is 30 unless you say otherwise. `260` lifts the limit, to read on the debug screen what something costs it. |
 | `mipmaps` | How many smaller copies the game makes of each picture for what is far away, 0 to 4. It is the game's own setting, and 4 unless you say otherwise. |
 | `players_own` | With `pack`: `true` for a player who has a pack of their own turned on, with a diamond of 8 by 8 dots and stone, dirt and sand of 128 by 128, all of one color. Every other picture lies elsewhere on the game's large picture then. |
+| `players` | `true` for a scene with the skins of real players: the game gets Mojang's public keys to check them with, as from 1.20 on it shows no skin it can't check. It asks nobody else, as always. |
 | `commands` | Server commands, in 26.4.1's syntax and without the slash. `{player}` is the player's name. |
 | `gallery` | Versions, such as `["1.16.5", "1.21.1"]`: every block the pack for that version shows, 63 a picture, and then the real blocks that lent them a state. A game that is in the list shows its own pack's only, and any other shows them all, so with 26.4.1 beside them in `versions` you see what they should look like. `bin/compare-gallery.js` compares the two. |
 | `pages` | `"coats"` to have of `gallery` only the blocks with [displays over a stand-in](LEGACY_TEXTURES.md#displays-over-a-stand-in). |

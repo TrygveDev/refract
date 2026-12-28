@@ -372,14 +372,12 @@ public class BlockFacts {
         return j.toString();
     }
 
+    /** Whether a game puts such a state off its place. Up to 1.18.2 the block says so, from 1.19 on the state (`BlockBehaviour.BlockStateBase.getOffsetType`), and from 1.19.4 on it only says whether. */
     static boolean offsets(Object state, Object offset) throws Exception {
         Object has = any(state, new String[] {"hasOffsetFunction"});
         if (has != null) return (Boolean) has;
-        for (Class<?> k = state.getClass(); k != null; k = k.getSuperclass()) {
-            Object block = any(state, new String[] {"getBlock"});
-            Object type = any(block, new String[] {"getOffsetType"});
-            if (type != null) return !type.toString().equals("NONE") && ((Enum<?>) type).ordinal() != 0;
-        }
-        return false;
+        Object type = any(state, new String[] {"getOffsetType"});
+        if (type == null) type = any(any(state, new String[] {"getBlock"}), new String[] {"getOffsetType"});
+        return type != null && ((Enum<?>) type).ordinal() != 0;
     }
 }

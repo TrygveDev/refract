@@ -11,7 +11,7 @@ const MAX_LIST: usize = 65536
 pub struct Moves {
     step: i32
     step_and_look: i32
-    look: i32
+    pub look: i32
     pub path: i32
     cart: i32
     teleport: i32
@@ -140,7 +140,7 @@ pub struct Follow {
 pub struct Whereabouts {
     pub kind: i32
     pub at: (f64, f64, f64)
-    base: (f64, f64, f64)
+    pub base: (f64, f64, f64)
 }
 
 /// The mobs that are followed near one player, and the player.

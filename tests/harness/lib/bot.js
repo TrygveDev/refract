@@ -171,6 +171,15 @@ const FARMLAND = Array(16).fill([[0, 0, 0, 1, 1, 1]])
 // other way round for (tools/blocks reads that from the games too).
 const HARDNESS = [[/^double_stone_slab$|_fence_gate$/, 2], [/_mushroom_block$/, 0.2], [/^waterlily$/, 0]]
 
+// What an axe digs up to 1.16.5 by the games (engine/gen/digging.bin). minecraft-data has leaves as a plant from 1.11 on, so that a bot broke them
+// at one click with one, and nothing at all for a chorus flower.
+const MATERIALS = [[/^leaves2?$|_leaves$/, 'leaves'], [/^chorus_(?:flower|plant)$/, 'plant']]
+function materials (registry) {
+  for (const block of Object.values(registry.blocks)) {
+    block.material = MATERIALS.find(([name]) => name.test(block.name))?.[1] ?? block.material
+  }
+}
+
 // Before 1.13 prismarine-block gives every ladder, door or bed the box of metadata 0, although the data has one for each.
 function boxesByMetadata (registry, protocol) {
   const { blocks, shapes } = registry.blockCollisionShapes
@@ -185,11 +194,13 @@ function boxesByMetadata (registry, protocol) {
 
 export function prepareRegistry (registry, protocol) {
   if (protocol < 393) boxesByMetadata(registry, protocol)
-  if (protocol !== 401) return
-  const ids = require('minecraft-data')('1.13.2')
-  for (const key of ['blocks', 'blocksByName', 'blocksByStateId', 'blocksArray', 'items', 'itemsByName', 'itemsArray']) {
-    registry[key] = ids[key]
+  if (protocol === 401) {
+    const ids = require('minecraft-data')('1.13.2')
+    for (const key of ['blocks', 'blocksByName', 'blocksByStateId', 'blocksArray', 'items', 'itemsByName', 'itemsArray', 'materials']) {
+      registry[key] = ids[key]
+    }
   }
+  if (protocol < 755) materials(registry)
 }
 
 // The data of 1.17 and 1.17.1 has the height of a section without its sign, so the bot put every change below 0 that

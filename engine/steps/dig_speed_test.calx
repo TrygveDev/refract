@@ -38,12 +38,14 @@ const CHERRY_LEAVES: i32 = 407
 /// How many ticks the server needs for the second by hand.
 const CLUSTER_TICKS: i64 = 45
 
-/// The plate of cherry, which 1.19.3 with the pack has as something without any hardness. By hand the server needs so many ticks for it.
-const PLATE: i32 = 8540
-const PLATE_TICKS: i64 = 15
+/// A large bud of amethyst, which 1.16.5 with the pack has as something without any hardness. By hand the server needs as long for it as for a cluster.
+const BUD: i32 = 27614
 
-/// The plate and the button of poplar, which newer ones have as those of oak with a display over it.
-const OVER_OAK: [(i32, i32); 8] = [(762, 8548), (763, 8548), (765, 8548), (766, 8548), (767, 8548), (768, 8548), (769, 13070), (774, 13070)]
+/// The middle of a dripstone that stands and of a sulfur spike, both dry, which 1.14 to 1.16.5 with the pack have as bamboo. By hand the server needs as long for them as for a cluster.
+const SPIKES: [i32; 2] = [35696, 35716]
+
+/// The button of poplar, which newer ones have as that of oak with a display over it.
+const OVER_OAK: i32 = 13070
 
 /// A copper chest, which a pickaxe digs, and a chest to clients before 1.21.9, which an axe digs.
 const CHEST: i32 = 35002
@@ -1052,12 +1054,12 @@ fn amethyst_is_dug_for_as_long_as_the_server_needs() ! Error {
 }
 
 @test
-fn with_the_pack_a_plate_takes_its_time_too() ! Error {
-    let client = 761
+fn with_the_pack_a_bud_takes_its_time_too() ! Error {
+    let client = 754
     // A single click.
     var p = try Player.with_the_pack(client)
     try p.dig(0)
-    try p.answer(PLATE, "minecraft:air")
+    try p.answer(BUD, "minecraft:air")
     assert(p.halted(), "{client}: {p.haste} {p.conduit} {p.modifiers}")
     p.t.clock(20)
     try p.gone(4)
@@ -1065,24 +1067,60 @@ fn with_the_pack_a_plate_takes_its_time_too() ! Error {
     // And the button held.
     p = try Player.with_the_pack(client)
     try p.dig(0)
-    try p.answer(PLATE, "minecraft:air")
+    try p.answer(BUD, "minecraft:air")
     p.t.clock(2)
     try p.dig(0)
-    try p.answer(PLATE, "minecraft:air")
-    try p.dig_on(3, PLATE_TICKS - 1)
+    try p.answer(BUD, "minecraft:air")
+    try p.dig_on(3, CLUSTER_TICKS - 1)
     assert(p.finished == 0 and p.halted() and p.cracks > 5, "{client}: {p.cracks}")
-    try p.dig_on(PLATE_TICKS - 1, PLATE_TICKS + 1)
+    try p.dig_on(CLUSTER_TICKS - 1, CLUSTER_TICKS + 1)
     assert(p.finished == 1, "{client}: {since(p, 0)}")
     try p.gone(9)
     assert(p.plain() and p.cracks == -1 and p.broke == 1, "{client}: {p.haste} {p.conduit} {p.modifiers} {p.broke}")
 }
 
 @test
+fn a_sword_that_cuts_bamboo_breaks_no_dripstone_at_one_click() ! Error {
+    for client in [498, 578, 754] {
+        for spike in SPIKES {
+            // Hit once, as in a fight. The client's game takes it away, and sees it again.
+            var p = try Player.with_the_pack(client)
+            try p.dig(0)
+            let shown = p.shown
+            try p.answer(spike, "minecraft:iron_sword")
+            assert(p.shown == shown + 1, "{client}: {p.shown}")
+            for now in 1i64..80 {
+                p.t.clock(now)
+                try p.server("chunk_batch_start", Writer.new(), false)
+            }
+            assert(p.finished == 0 and p.broke == 0 and p.plain() and p.digs[p.digs.len() - 1] == (LEAVE, 9), "{client}: {since(p, 0)}")
+            // With the button down it breaks once the server is through, though the client cuts it again and again.
+            p = try Player.with_the_pack(client)
+            try p.dig(0)
+            try p.answer(spike, "minecraft:iron_sword")
+            for now in 1..CLUSTER_TICKS - 1 {
+                p.t.clock(now)
+                try p.swing()
+                if now % 6 == 0 { try p.dig(0) }
+                assert(p.finished == 0, "{client}, {now}: {since(p, 0)}")
+            }
+            try p.dig_on(CLUSTER_TICKS - 1, CLUSTER_TICKS + 40)
+            assert(p.finished == 1, "{client}: {since(p, 0)}")
+            // A pickaxe digs it as it does on the server.
+            p = try Player.with_the_pack(client)
+            try p.dig(0)
+            try p.answer(spike, "minecraft:iron_pickaxe")
+            assert(not p.halted() and p.finished == 0, "{client}: {p.haste} {p.fatigue}")
+        }
+    }
+}
+
+@test
 fn what_has_a_display_over_it_is_dug_as_what_it_goes_as() ! Error {
-    for (client, block) in OVER_OAK {
+    for client in [762, 763, 765, 766, 767, 768, 769, 774] {
         var p = try Player.with_the_pack(client)
         try p.dig(0)
-        try p.answer(block, "minecraft:air")
+        try p.answer(OVER_OAK, "minecraft:air")
         assert(p.plain() and not p.halted(), "{client}: {p.haste} {p.conduit} {p.modifiers}")
     }
 }

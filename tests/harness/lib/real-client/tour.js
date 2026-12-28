@@ -72,6 +72,7 @@ export async function tour (t) {
   })
 
   await t.check('ground to play on', async () => {
+    server.command('time set 6000')
     server.command(`forceload add ${-HALF} ${-HALF} ${HALF} ${HALF}`)
     // Two blocks thick, as ground is: up to 1.13.2 a game lights the foot of two slabs, and of what a pack shows on them, by what is under a thin floor.
     const fill = `fill ${-HALF} ${y - 2} ${-HALF} ${HALF} ${y - 1} ${HALF} minecraft:grass_block`
@@ -82,16 +83,26 @@ export async function tour (t) {
   })
 
   await t.check('walk', async (notes) => {
-    display.keyDown('w')
-    await t.sleep(1200)
-    display.keyUp('w')
-    let [at, before] = []
-    await soon('the player standing still', async () => {
-      before = at
-      at = /\[(-?[\d.]+)d, (-?[\d.]+)d, (-?[\d.]+)d\]/.exec(await server.ask(`data get entity ${t.name} Pos`, /entity data/))?.[3]
-      return at === before && Number(at) !== PLAYER[2]
-    }).catch(() => {})
-    notes.blocks = Math.round((Number(at) - 0.5) * 10) / 10
+    const walk = async () => {
+      display.keyDown('w')
+      await t.sleep(1200)
+      display.keyUp('w')
+      let [at, before] = []
+      await soon('the player standing still', async () => {
+        before = at
+        at = /\[(-?[\d.]+)d, (-?[\d.]+)d, (-?[\d.]+)d\]/.exec(await server.ask(`data get entity ${t.name} Pos`, /entity data/))?.[3]
+        return at === before && Number(at) !== PLAYER[2]
+      }).catch(() => {})
+      return Math.round((Number(at) - 0.5) * 10) / 10
+    }
+    notes.blocks = await walk()
+    if (notes.blocks < 3) {
+      // A game on a busy machine can stand still for most of that time (1.14.4 in run 52374057700). It gets one more try, and the report has both.
+      notes.first = notes.blocks
+      await t.stand(PLAYER, [0.5, 1.6, 10])
+      await t.sleep(1000)
+      notes.blocks = await walk()
+    }
     t.shot('walked')
     expect(notes.blocks >= 3 && notes.blocks < HALF, `the server has the player ${notes.blocks} blocks on`)
   })
@@ -297,6 +308,8 @@ export async function tour (t) {
   await t.check('leave, and join from the server list', () => t.leaveAndJoin())
 
   await t.check('play on after joining again', async () => {
+    // The clock has run since before the game was started, and on a slow machine it would be dusk in the picture.
+    server.command('time set 6000')
     server.command(`clear ${t.name}`)
     await t.give('hotbar.0', 'pale_oak_planks')
     display.key('1')

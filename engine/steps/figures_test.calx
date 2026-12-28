@@ -15,6 +15,9 @@ const SERVER: i32 = 779
 const ENTITY: i32 = 5
 const FIGURE: str = "0123456789abcdef0123456789abcdef"
 
+/// The UUID the figure has for a client before 1.19.3, which picks Alex by an odd one. A newer one picks Alex by the figure's own already.
+const ODD: str = "0123456789abcdef0123456789abcdee"
+
 /// "§0" seven times and "§5": the figure's name in the list of players.
 const LABEL: str = "c2a730c2a730c2a730c2a730c2a730c2a730c2a730c2a735"
 
@@ -99,7 +102,7 @@ fn a_mannequin_is_a_player_on_every_older_client() {
         var t = translator(client)
         let got = put_up(mut t, client, "Bo")
         let entry = first(got, "player_info")
-        assert(entry.contains(FIGURE) and entry.contains(LABEL) and entry.contains(to_hex("skin".to_bytes())) and entry.contains(to_hex("sign".to_bytes())), "{client}: {entry}")
+        assert(entry.contains(if client < 761 { ODD } else { FIGURE }) and entry.contains(LABEL) and entry.contains(to_hex("skin".to_bytes())) and entry.contains(to_hex("sign".to_bytes())), "{client}: {entry}")
         let team = first(got, if client == 47 { "scoreboard_team" } else { "teams" })
         assert(team.contains(LABEL), "{client}: {team}")
         // From 1.19.4 on an armor stand has the name, and the figure's own never shows.
@@ -137,7 +140,7 @@ fn an_old_list_of_players_loses_a_figure_that_was_seen() {
         assert(back.contains(LABEL), "{client}: {back}")
         assert(not has(second(mut t, client), "player_info"), "{client}")
         let gone = first(second(mut t, client), "player_info")
-        assert(gone.contains(FIGURE) and not gone.contains(LABEL), "{client}: {gone}")
+        assert(gone.contains(ODD) and not gone.contains(LABEL), "{client}: {gone}")
         for _ in 0..12 { assert(not has(second(mut t, client), "player_info"), "{client}") }
     }
     // A newer one never had it there.
@@ -294,17 +297,15 @@ fn uuid_of(client: i32, entries: str) -> String {
 }
 
 @test
-fn a_mannequin_without_a_skin_is_alex() {
+fn a_mannequin_without_a_skin_is_alex_and_so_is_one_whose_skin_loads() {
     for client in [47, 340, 578, 760, 761, 764, 772] {
-        // No data, a profile with nothing in it, and one with a name alone.
-        for entries in ["030801", "11290000000000000000", "1129000102426f000000000000"] {
+        // No data, a profile with nothing in it, one with a name alone, and one with a skin.
+        for entries in ["030801", "11290000000000000000", "1129000102426f000000000000", "11290000000108746578747572657304736b696e01047369676e00000000"] {
             let uuid = uuid_of(client, entries)
             var parts = Reader.new(from_hex(uuid))
             var hash = 0
             for _ in 0..4 { hash = hash ^ parts.i32()! }
             assert(if client < 761 { hash & 1 == 1 } else { hash.floor_mod(18) == 0 }, "{client}: {uuid}")
         }
-        // One with a skin keeps its own.
-        assert(uuid_of(client, "11290000000108746578747572657304736b696e01047369676e00000000") == FIGURE, "{client}")
     }
 }

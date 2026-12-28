@@ -73,7 +73,7 @@ fn redone(png: List<u8>, paint: List<u8>, alpha: u8?) -> List<u8> ! String {
         rows.push(0)
         for x in 0usize..p.width {
             let (r, g, b, a) = pixel(p, x, y)
-            for (channel, v) in [r, g, b].enumerate() { rows.push(painted(v, paint, channel)) }
+            rows.extend(painted([r, g, b], paint))
             rows.push(if let weak = alpha { if a < 128 { 0u8 } else { weak } } else { a })
         }
     }
@@ -115,7 +115,7 @@ impl Colors {
     // A picture with these colors, painted, whose `rows` have their numbers, with `depth` bits for each.
     fn picture(self, width: usize, height: usize, depth: u8, rows: List<u8>, paint: List<u8>) -> List<u8> ! String {
         var list: List<u8> = [0, 0, 0]
-        for i in 3usize..self.list.len() { list.push(painted(self.list[i], paint, i % 3)) }
+        for i in 1usize..self.list.len() / 3 { list.extend(painted([self.list[i * 3], self.list[i * 3 + 1], self.list[i * 3 + 2]], paint)) }
         return try written(width, height, (depth, 3), [("PLTE", list), ("tRNS", self.clear.copy())], rows)
     }
 }
@@ -219,11 +219,17 @@ pub fn solid_behind(png: List<u8>) -> List<u8> ! String {
 
 fn is_wide(png: List<u8>) -> bool { return png.len() > 24usize and u32_be(png, 16usize) > u32_be(png, 20usize) }
 
-// With a fifth number that is what a color is counted in, and not 255: with a lower one the picture gets brighter.
-fn painted(v: u8, paint: List<u8>, channel: usize) -> u8 {
-    let full = if paint.len() > 4usize { u32(paint[4]) } else { 255 }
-    let times = (u32(v) * u32(paint[channel]) + full / 2) / full
-    return u8.wrap((if channel == 0 { times + u32(paint[3]) } else { times }).min(255))
+// With a fifth number that is what a color is counted in, and not 255: with a lower one the picture gets brighter. But a dot only as far as its strongest part can, or a crystal of
+// ice turns from blue to a pale green.
+fn painted(dot: [u8; 3], paint: List<u8>) -> [u8; 3] {
+    var full = if paint.len() > 4usize { u32(paint[4]) } else { 255 }
+    for (channel, v) in dot.enumerate() { full = full.max((u32(v) * u32(paint[channel]) + 254) / 255) }
+    var out = dot
+    for (channel, v) in dot.enumerate() {
+        let times = (u32(v) * u32(paint[channel]) + full / 2) / full
+        out[channel] = u8.wrap((if channel == 0 { times + u32(paint[3]) } else { times }).min(255))
+    }
+    return out
 }
 
 // The same for a picture that has a list of its colors: only that list is another. So a mob's picture, which can have 192 by 192, is no work.
@@ -237,7 +243,7 @@ fn repainted(png: List<u8>, paint: List<u8>) -> List<u8>? {
         if to > png.len() { return none }
         if png[at + 4..at + 8] == [80, 76, 84, 69] {
             var colors = List<u8>()
-            for i in 0usize..size { colors.push(painted(png[at + 8 + i], paint, i % 3)) }
+            for i in 0usize..size / 3 { colors.extend(painted([png[at + 8 + i * 3], png[at + 9 + i * 3], png[at + 10 + i * 3]], paint)) }
             chunk(mut out, "PLTE", colors)
         } else {
             out.extend(png[at..to])
@@ -383,9 +389,11 @@ fn a_tint_multiplies_and_keeps_what_is_see_through() ! String {
     let p = try decode(made)
     assert(p.width == 16 and p.height == 16 and p.channels == 4)
     assert(pixel(p, 3, 5) == (200, 50, 0, 255) and pixel(p, 4, 5).3 == 0)
-    // Counted in less than 255 it gets brighter, up to white.
+    // Counted in less than 255 it gets brighter, and keeps its color where it can't get all the way.
     let lit = try decode(try tinted(drawing(|x, _| x == 3), [255, 128, 0, 0, 189]))
-    assert(pixel(lit, 3, 5) == (255, 68, 0, 255), "{pixel(lit, 3, 5)}")
+    assert(pixel(lit, 3, 5) == (255, 64, 0, 255), "{pixel(lit, 3, 5)}")
+    let dim = try decode(try tinted(drawing(|x, _| x == 3), [128, 128, 128, 0, 189]))
+    assert(pixel(dim, 3, 5) == (135, 68, 34, 255), "{pixel(dim, 3, 5)}")
 }
 
 @test
