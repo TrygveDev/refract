@@ -49,6 +49,8 @@ What somebody saw who looked at whole evenings in Mojang's own games, worst firs
 - **On 1.19.3 and 1.19.4 a sign of cherry, pale oak or poplar that hangs from a block shows another wood**, and one that hangs on a wall has its own but can lose its words from about ten blocks away on. Those games write so near the board that a display moved toward
   the player lies over it ([why](LEGACY_TEXTURES.md#displays-over-a-stand-in)). One that is never moved and only there up to eight blocks would do for both, and the wood would change as one walks up. *Seen*, and for the wall *read in code*. Start: `WRITES` in `tools/textures/version.js`.
 - **On 1.14 to 1.16.5 a shelf mushroom is a brown mushroom.** It takes eight states, and fewer are left there of any kind it could go on ([why](LEGACY_TEXTURES.md#which-look-goes-where)). *Measured.*
+- **A shelf and a copper golem statue have another form than on 26.4.1**, up to 1.21.8, so the frame around them and where a player stops are a little off. No block of those games has the form of either. Nearest to a shelf is
+  the open trapdoor it goes as, which lacks the two ledges, 2/16 of a block deep. Nearest to a statue is a chorus plant 1/16 lower, which draws itself, so a statue lies over a cactus with the pack and is a block of copper without it. *Measured.*
 - **Two changes within a twentieth of a second can leave a string slack on the player's screen**, up to 1.18.2. What the plugin reads of the blocks around a placed one (`Ctx.ask_around`) goes out a tick later, behind
   what the server has said since. *Seen* once with a bot on 1.13.2 that put down three pieces within 0.1 s. A held button takes 0.2 s for each. Start: `answer` in `plugin/blocks.calx`, the channel `AROUND`.
 - **In survival a middle click on a newer block takes nothing in hand** on 1.21.3 and older, even if the player has that block. The game looks for the
@@ -75,7 +77,9 @@ packets. What is left:
 - **The wrong arm moves when both hands hold something** from 1.9 to 26.2, if the main one has a block that game only knows as an item, such as a lantern up to 1.13.2 or a candle up to 1.16.5, and the other a block like a torch. Up to
   1.16.5 an axe or honeycomb on copper does it too. The game puts the torch down by itself and moves that arm. On a slow line the right arm follows when the server has answered. On a fast one it stays still, since a game starts no swing in the
   first 0.15 seconds of another. *Seen in Mojang's own 1.12.2 and 1.16.5* (runs 52203207028 and 52203215702, scene `arm-of-the-other-hand.json`), and *read in code* for 1.17 and newer. The server's swing could wait until that time is over. Start: `again` in `engine/own_hands.calx`.
-- **Stand-ins stack higher or lower than the real item** up to 1.20.4, where a stack can't say its limit itself.
+- **Stand-ins stack higher or lower than the real item** up to 1.20.4, where a stack can't say its limit itself. With the pack from 1.14 on a cushion stacks as it should.
+- **A middle click on a cushion that lies takes nothing** up to 1.21.3, in creative mode. The game asks the server for blocks only, and knows no item for the area the cushion is there.
+  *Seen in Mojang's own games* (run 52227866485).
 - **A piglin head on someone's head is a skeleton skull** up to 1.19.2. It is right in a slot and in the hand, but the game draws a worn
   skull with code of its own, which no pack changes. *Measured* in the packets.
 - **The player's own copper boots look like iron boots when worn** from 1.17 to 1.19.3, to 1.21.1 with the pack if they have a trim of a data pack's, and to 1.21.8 for who hasn't got the
@@ -118,7 +122,7 @@ packets. What is left:
   - Conduit power doesn't hurry a client before 1.13, which has no such effect. *Read in code.*
 - **The colors of `/fillbiome` come late** up to 1.12.2, with the next time the player comes near: those games would lose the mobs in a chunk that comes with them
   ([why](../steps/notes/s340_393.md#a-chunk-the-client-has-already)). *Read in code*.
-- **What a stand-in still lights wrongly.** After a change near a newer block the client gets the server's light ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)). Four things are left:
+- **What a stand-in still lights wrongly.** After a change near a newer block the client gets the server's light ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)). Five things are left:
   - Up to 1.13.2 a candle without the pack, a soul torch, a soul lantern, a copper bulb that has weathered and a lightning rod are as bright as the torch, the lamp or the end rod they are shown as. Those games turn
     them up again by themselves, whatever light they are sent. Only another stand-in would mend it, one that gives no light. *Read in the 1.12.2 jar*, and *seen* for a candle and a rod.
   - From 1.14 to 1.16.5, when a real lamp goes out next to such a block, the block shines as its stand-in does until something changes there. *Seen* with a torch beside a lightning rod. The server's light would have to
@@ -126,7 +130,10 @@ packets. What is left:
   - Up to 1.13.2 a glow stays where berries, glow lichen or, with the pack, one or two candles were, until the chunk comes again. The game sees a dark plant become air and has no reason to look at the light
     (*seen* six seconds after 81 candles went, run 51630467973), and Refract doesn't know what stood there. A campfire's goes, *read in the 1.12.2 jar*: it is a slab, which lets no light through. Start: remember where such
     blocks are when a chunk comes, as `Laid` does for what has a model.
-  - Up to 1.12.2 the light of a light block goes, since that is air there: within a minute around the player, and within 4 to 20 minutes everywhere once the chunks have come a second time, such as when the pack is
+  - On 1.8 a campfire, glow berries or glow lichen beside the player go dark about once a minute, for five seconds at most. That game puts their light out by itself, and Refract can't see when ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)).
+    Sending the chunks more often than every five seconds would make it shorter, at half a millisecond for each. Magma, a cake with a candle, amethyst and
+    ice crystals stay dark until their chunk comes again: they shine less, and there can be hundreds of them.
+  - Up to 1.12.2 the light of a light block goes, since that is air there: within 4 to 20 minutes once the chunks have come a second time, such as when the pack is
     taken in the world.
 - **A new floor of 64 lamps or more leaves the ground beside its chunk dark** up to 1.13.2, until something changes there or the chunk comes again. *Seen* in Mojang's games, with 256 blocks of glowstone
   that came in one tick. The chunk they are in comes anew with its light ([how](../steps/notes/s754_755.md#many-changed-blocks-at-once-the-chunk-itself-up-to-1132)), and those beside it don't. Under a roof and beside it all is right. Asking for the eight around it
@@ -185,6 +192,9 @@ packets. What is left:
 
 - **Small blocks an older game has less of, in another pose.** Players who crouch, swim or glide are taken to stand
   (`engine/steps/s777_778/obstacles.calx`), so one who crawls under a hanging lantern is led around it. *Read in code.*
+- **A small block an older game lacks puts the player back where there is no room over it**, such as a lantern on 1.13.2 or a candle on 1.16.5 under a ceiling two blocks up. A 26.4.1 player stops there. Refract knows only these blocks and not
+  the ceiling, so it first takes the player over the block. After one put back the way goes around it. In a tunnel one block wide there is no such way, and the player is put back 5 to 8 times in three seconds while they walk against it. *Measured* in Mojang's 1.8.9
+  to 1.16.5, at 0, 100 and 200 ms. Start: `Obstacles.place`, which would have to know the blocks around.
 - **Who is made larger is put back at a door too low for them** up to 1.20.4, seven to eight times while they walk against it (*measured* in Mojang's games). The attribute `scale` came with 1.20.5, and an older
   game takes its own player to be 1.8 blocks high, so it walks in where the server doesn't let them. Only a command or a plugin makes a player larger. A step could stop them at the door as it does before small blocks
   (`obstacles`), if it knew every block around them.
@@ -261,7 +271,7 @@ out. All *read in the client's files* unless it says otherwise.
 - **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. The line below its name is a text display, a quarter of a block lower than in the newest game, and up to 1.19.3 it is left out:
   a stand that rides the figure would write it over the face. Also left out are a name that only shows when the player aims at the figure, and a skin the server knows by its owner's name alone, which a newer game
   looks up at Mojang. Start: `engine/steps/s772_773/figures.calx`.
-- **A cushion before 1.19.4** is found by a click a whole block high. With the pack it looks like itself from 1.9 on, and without it is falling carpets, one on the other. 1.8 has one of them, a quarter as high as it should be. Laid on a
+- **A cushion before 1.19.4** is found by a click a whole block high. With the pack it looks like itself from 1.9 on, and without it is falling carpets, one on the other. 1.8 has one of them, a quarter as high as it should be, and on a fence it floats half a block above it (*seen* in 1.8.9, run 52230575360). Laid on a
   carpet, it takes that one out of the client's view until its block is told again, on 1.8, and from 1.13 to 1.17.1 if it has the same color (*read in the 1.9.4 and 1.12.2 jars*). Under a whole
   block it is dark, since these games light a falling block from the block its top is in.
 - **A thrown potion can lose its colour** on 1.9 to 1.9.4. Vanilla has the same fault.

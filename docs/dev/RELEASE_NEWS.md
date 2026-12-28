@@ -13,6 +13,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
   next title.
 - With the pack, players on 1.9 to 1.19.3 now see copper golems, bogged, armadillos, creakings, breezes, sulfur cubes, nautiluses and the cows, pigs and chickens of cold and warm places as they really
   look, as players from 1.19.4 on do. Up to 16 at a time; `newer_mobs` changes it (#624).
+- The first newer mob in a while is itself from the start on 1.9 to 1.19.3 with the pack. Its stand-in could show for up to 0.15 seconds.
 - Newer mobs that float or turn their head do so evenly on 1.9 to 1.21.1 while the player stands still. They stopped for up to 0.7 seconds now and then (#743).
 - And 37 more that only these games lack: piglins, hoglins, pillagers, ravagers, drowned, phantoms, foxes, bees, pandas, dolphins, turtles, fish, axolotls, goats, frogs, allays, wardens and others (#637).
   Piglins, pillagers and allays have what they hold in their hands, and aim, strike and look at gold as on 26.4.1 (#705).
@@ -26,6 +27,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - From 1.9 to 1.12.2 with the pack, a click on kelp, seagrass or a sea pickle picks it. It went through them to the ground behind (#668).
 - A rocket carries who glides on 1.9 to 1.11 too. It did nothing for them, as only 1.11.1 and newer work that out by themselves (#693).
 - A shulker is solid on 1.8 too. The player walked into it and couldn't stand on one, and the server put them back three or four times a second (#726).
+- Who walks into a small block their game lacks under a low ceiling, such as a lantern on 1.13.2 or a candle on 1.16.5, gets past it on a slow line too. At 200 ms the server put them back two or three times a second (#827).
 - An elevator of bubbles carries the player on 1.8 to 1.12.2, up over soul sand and down over magma, as fast and as high as on 26.4.1. For those games it was still water (#698).
 - Who gets off a happy ghast stands on its back on 1.8 to 1.21.5, and can walk and jump there. They sank into it, and the server pulled them back up three or four times a second (#719).
 - Slow Falling works on 1.8 to 1.12.2, and Levitation on 1.8: the player floats down as slowly and as far as on 26.4.1, and a shulker lifts them. Those games lack the effects, and they did nothing for them (#706, #712).
@@ -60,11 +62,14 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - Mobs that stand still, item frames, paintings and armor stands stay in sight on 1.8 to 1.12.2 when a player takes the pack in the world. They were gone until they moved or the player
   came back, and nearly every player of 1.8 takes it there the first time (#662).
 - Who rides a nautilus on 1.20.5 to 1.21.10 opens its window with the inventory key, sees its hearts and the bar, dashes with the jump key and sits as high as on 26.4.1. The keys did nothing for it (#793).
-- With the pack, cushions look like cushions on 1.9 to 26.2, in all 16 colors and for who sits on them too. They were carpets (#792).
+- With the pack, cushions look like cushions on 1.9 to 26.2, in all 16 colors and for who sits on them too. They were carpets (#792). From 1.14 on they also stack to 16 and go down without a carpet flashing up first.
+- A creative player's saved hotbar from a visit with the pack still has its newer items in a visit without it, on every version. They came back as their stand-ins.
 - Endermen, shulkers, dragon eggs and who eats a chorus fruit leave their line of purple sparks on 1.8 to 26.2 again. The newest server leaves that to the game, and an older one drew nothing (#786).
+- A cushion on a fence throws no shadow on the ground any more on 1.8 to 1.19.3, as on 26.4.1.
 - Cushions are as high as they are on 26.4.1 for players on 1.9 to 1.19.3, with or without the pack. They were flat as a carpet. And from 1.20.2 to 1.21.1 players sit on top of it, not a quarter of a block too low (#694).
 - From 1.13 on, a command that names a newer item, block or mob is no longer red while it is typed, and its name completes. The command always worked, it only looked wrong (#674).
-- Wind charges are white and don't burn on 1.8 either. They were small fireballs with flames and smoke. And a shulker's bullet flies straight there, where it sank between two moves.
+- Wind charges are white and don't burn on 1.8 either. They were small fireballs with flames and smoke. And a shulker's bullet flies straight there, where it sank between two moves (#822).
+- Campfires, glow berries and glow lichen keep their light on 1.8 when a player is beside them. They went dark after a minute or two and stayed so until the player came back (#837).
 - With the pack, players on 1.8 see dirt paths and campfires as what they are. They were farmland and a wooden slab (#824).
 - With the pack, players on 1.8 see lanterns. They were torches. All ten kinds are the iron one there, and the minecart with a command block looks like a plain minecart (#833).
 - With the pack, a block goes down at once on 1.8 on and beside the newer whole blocks. It came only when the server had answered, so who built along such a wall on a slow line had to wait for each (#824).
