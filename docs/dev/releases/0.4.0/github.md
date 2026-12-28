@@ -54,6 +54,7 @@ And without it:
 - **1.8 to 1.21.1**: a frame, painting or dropped item that a command or plugin moved by a few blocks was seen, and clicked, twice as far away.
 - **1.8 to 1.21.5**: who got off a happy ghast sank into it.
 - **1.9 to 1.11**: a firework rocket did nothing for who glides.
+- **1.13 to 1.20.4**: a recipe that takes a newer item stayed red in the recipe book though the player had it all, and was left out where it shows what can be made.
 - **1.14 to 1.18.2**: a loom made the pattern after the one that was clicked.
 - **1.19.3 and older**: what lies on a shelf floated in front of it and turned. From 1.9 on most of it lies still now, as it should.
 - **1.16.5 and older**: amethyst, lanterns and other small blocks broke at one click. Now they take as long as on 26.4.1.
