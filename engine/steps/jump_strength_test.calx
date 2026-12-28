@@ -1,0 +1,207 @@
+/// How high a client's player jumps when a plugin or a command has changed the strength of their legs (`jump_strength`), through the whole chain.
+module steps.jump_strength_test
+
+import gen.packets.{packet_names}
+import gen.versions.{protocols}
+import pipeline.{Atlas, Mode, Output, Routed, Translator}
+import state.{Bound, State}
+import steps.all.{step_between}
+import wire.{Reader, Writer}
+
+const SERVER: i32 = 779
+const ME: i32 = 77
+
+/// An attribute and an effect of 26.4.1, and what a player is born with.
+const JUMP_STRENGTH: i32 = 19
+const JUMP_BOOST: i32 = 7
+const BORN: f64 = 0.41999998688697815
+
+fn id_of(protocol: i32, bound: Bound, packet: str) -> i32 {
+    let names = packet_names(protocol, State.Play, bound)
+    return i32.wrap(names.position(|n| n == packet) ?? panic("protocol {protocol} has no {packet}"))
+}
+
+/// A client of one version in the game, with the Jump Boost it has been told of.
+struct Player {
+    t: Translator
+    client: i32
+    /// The level less one, or none, the time and the flags.
+    boost: i32? = none
+    time: i32 = 0
+    flags: i32 = 0
+    /// How many packets about effects it got.
+    told: i32 = 0
+}
+
+impl Player {
+    fn join(client: i32) -> Player ! Error {
+        var atlas = Atlas.new(protocols(), packet_names, step_between)
+        var t = try Translator.new(mut atlas, client, SERVER, Mode.Strict)
+        t.set_state(State.Play)
+        var p = Player { t: t, client: client }
+        // The start of a login is enough for the entity ID; the steps can't read the rest and drop it.
+        var login = Writer.new()
+        login.i32(ME)
+        try p.server("login", login)
+        return p
+    }
+
+    fn server(mut self, name: str, body: own Writer) ! Error {
+        var out = Output.new()
+        let bytes = body.into_bytes()
+        match self.t.clientbound(id_of(SERVER, Bound.Clientbound, name), bytes, mut out) {
+            Routed.Forward(to) => try self.hear(to, bytes),
+            Routed.Translated => { for packet in out.to_client { try self.hear(packet.id, out.body(packet)) } },
+        }
+    }
+
+    fn hear(mut self, id: i32, body: List<u8>) ! Error {
+        let name = String(packet_names(self.client, State.Play, Bound.Clientbound)[usize.wrap(id)])
+        if name != "entity_effect" and name != "remove_entity_effect" { return }
+        self.told += 1
+        var r = Reader.new(body.copy())
+        assert(try r.varint() == ME)
+        let effect = if self.client >= 758 { try r.varint() } else { i32(try r.u8()) }
+        // Effects are numbered from 1 up to 1.20.1.
+        assert(effect == JUMP_BOOST + (if self.client < 764 { 1 } else { 0 }), "{self.client}: effect {effect}")
+        if name == "remove_entity_effect" {
+            self.boost = none
+            return
+        }
+        let level = i32(try r.i8())
+        // Older games keep the higher level of the two (`PotionEffect.combine`).
+        if let had = self.boost { if level < had { return } }
+        self.boost = some(level)
+        self.time = try r.varint()
+        self.flags = i32(try r.u8())
+    }
+
+    // The speed the client's player jumps with (`LivingEntity.getJumpPower`, 1.20.4 jar).
+    fn jumps(self) -> f64 { return 0.42 + (if let level = self.boost { 0.1 * f64(level + 1) } else { 0.0 }) }
+
+    fn strength(mut self, to: f64) ! Error {
+        var body = Writer.new()
+        body.varint(ME)
+        body.varint(1)
+        body.varint(JUMP_STRENGTH)
+        body.f64(to)
+        body.varint(0)
+        try self.server("entity_update_attributes", body)
+    }
+
+    fn effect(mut self, level: i32, time: i32, flags: u8) ! Error {
+        var body = Writer.new()
+        body.varint(ME)
+        body.varint(JUMP_BOOST)
+        body.varint(level)
+        body.varint(time)
+        body.u8(flags)
+        try self.server("entity_effect", body)
+    }
+
+    fn no_effect(mut self) ! Error {
+        var body = Writer.new()
+        body.varint(ME)
+        body.varint(JUMP_BOOST)
+        try self.server("remove_entity_effect", body)
+    }
+
+    // A new world, or a new life if the client keeps nothing. Its new player has no effects.
+    fn respawn(mut self, keep: u8) ! Error {
+        self.boost = none
+        var body = Writer.new()
+        body.varint(0)
+        body.string(String("minecraft:overworld"), 32767)
+        body.i64(0)
+        body.u8(0)
+        body.i8(-1)
+        for _ in 0..3 { body.bool(false) }
+        body.varint(0)
+        body.varint(63)
+        body.u8(keep)
+        try self.server("respawn", body)
+    }
+}
+
+fn older() -> List<i32> { return protocols().filter(|p| p < 766) }
+
+@test
+fn a_player_with_ordinary_legs_hears_nothing() ! Error {
+    for client in protocols() {
+        var p = try Player.join(client)
+        try p.strength(BORN)
+        try p.respawn(1)
+        try p.respawn(0)
+        try p.strength(BORN)
+        assert(p.told == 0, "{client} was told {p.told} times")
+        // The server's own effect is all they hear of.
+        if client >= 766 { continue }
+        try p.effect(1, 200, 6)
+        assert(p.told == 1 and p.boost == some(1) and p.time == 200, "{client}")
+        try p.no_effect()
+        assert(p.told == 2 and p.boost == none, "{client}")
+    }
+}
+
+@test
+fn a_player_jumps_as_the_server_has_it() ! Error {
+    for client in older() {
+        var p = try Player.join(client)
+        for strength in [0.9, 0.6, 1.4, 0.2, 3.0] {
+            try p.strength(strength)
+            assert((p.jumps() - strength).abs() < 0.051, "{client} jumps with {p.jumps()} and not {strength}")
+            assert(p.flags & 6 == 0 or client < 477, "{client} would see it")
+        }
+        // Who may not jump doesn't get off the ground.
+        try p.strength(0.0)
+        assert(p.jumps() < 0.0, "{client}: {p.jumps()}")
+        try p.strength(BORN)
+        assert(p.boost == none, "{client}")
+    }
+    // 1.20.5 knows how strong its player's legs are.
+    var p = try Player.join(766)
+    try p.strength(0.9)
+    assert(p.told == 0)
+}
+
+@test
+fn the_servers_jump_boost_counts_beside_it_and_keeps_its_time() ! Error {
+    for client in older() {
+        var p = try Player.join(client)
+        p.t.clock(1000)
+        try p.strength(0.9)
+        try p.effect(1, 340, 6)
+        assert((p.jumps() - 1.1).abs() < 0.051 and p.time == 340 and p.flags != 0, "{client}: {p.jumps()} for {p.time}")
+        // A lower one than the client has.
+        try p.effect(0, 300, 6)
+        assert((p.jumps() - 1.0).abs() < 0.051 and p.time == 300, "{client}: {p.jumps()} for {p.time}")
+        p.t.clock(1100)
+        try p.strength(BORN)
+        assert(p.boost == some(0) and p.time == 200, "{client}: {p.time}")
+        try p.strength(0.7)
+        try p.no_effect()
+        assert((p.jumps() - 0.7).abs() < 0.051, "{client}: {p.jumps()}")
+        try p.strength(BORN)
+        assert(p.boost == none, "{client}")
+    }
+}
+
+@test
+fn another_world_keeps_the_legs_and_a_new_life_does_not() ! Error {
+    for client in older() {
+        for keep in [0u8, 1u8] {
+            var p = try Player.join(client)
+            try p.strength(0.9)
+            try p.respawn(keep)
+            assert((p.boost != none) == (keep == 1), "{client}, {keep}: {p.jumps()}")
+            // Another player of the same connection, as behind a proxy.
+            var login = Writer.new()
+            login.i32(ME)
+            p.boost = none
+            try p.server("login", login)
+            assert(p.boost == none, "{client}")
+            try p.strength(0.9)
+            assert(p.boost != none, "{client}")
+        }
+    }
+}
