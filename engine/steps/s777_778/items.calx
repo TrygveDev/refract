@@ -110,6 +110,8 @@ pub struct Closed {
 /// What an ID set (`HolderSet` on the wire) holds, which says which map its IDs go through.
 pub enum SetOf {
     Items
+    /// Items the client looks for among its own stacks, some of which go as another one than their usual stand-in.
+    Taken
     Blocks
     Entities
     Effects
@@ -279,6 +281,20 @@ impl Items {
     fn bare(self, item: i32, patch: Patch) -> bool ! Error {
         if patch.says(EQUIPPABLE) { return false }
         return not (try self.shows_worn(item, patch))
+    }
+
+    /// Whether the client's pack has a look for item `item` that its recipe book can show. Before 1.21.2 a recipe takes items there and no stacks
+    /// (`steps.s767_768.recipes`), so a look would only be carried down for nothing.
+    pub fn looks_in_the_book(self, item: i32) -> bool {
+        let looks = self.looks else return false
+        return looks.names(item)
+    }
+
+    // The item in the destination that a stack of `item` with nothing on it is.
+    fn plainly(self, item: i32) -> i32 ! Error {
+        let bare = try self.bare(item, Patch.new(false))
+        if let (shown, _, _) = self.goes_as(item, bare) { return try self.maps.item(shown) }
+        return try self.maps.item(item)
     }
 
     /// Whether item `item` is another one in the player's hand than everywhere else.
@@ -1253,6 +1269,7 @@ impl Items {
             let id = try r.varint()
             w.varint(match of {
                 SetOf.Items => try self.maps.item(id),
+                SetOf.Taken => try self.plainly(id),
                 SetOf.Blocks => try self.maps.block(id),
                 SetOf.Entities => try self.maps.entity(id),
                 SetOf.Effects => try self.maps.effect(id),
