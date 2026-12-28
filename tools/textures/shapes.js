@@ -1,7 +1,7 @@
 // Models of our own for the few items a game draws by code, for older games without that code:
 // copper chests, golem statues, shulker boxes, the conduit, the piglin head, the decorated pot and the straw bed.
 // They are put together of boxes, and show the newest client's own textures for them.
-import { bare, copy, resolve, SINCE, text } from './files.js'
+import { bare, copy, HELD, resolve, SINCE, text } from './files.js'
 
 const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
 
@@ -232,9 +232,60 @@ const HONEY = {
   ]
 }
 
+/**
+ * A spear for games that have one model for an item wherever it is, while it has two pictures: one for a slot and a longer, thinner one for the hand. This has
+ * both, across from each other. In a slot, in a frame and on the ground the spear is looked at from its tip and next to nothing long, so that only the
+ * picture for the slot is seen, which is small and grows four times. In the hand it is that one which is next to nothing, inside of the spear's head
+ * (`spear` in files.js). The spear stands upright, with its tip at the top.
+ *
+ * The picture for the hand is as thick as the game makes one of its own, by copies of it that lie one behind another: a real side would face whoever looks at
+ * the tip, and be all over the slot. A copy is a line without any width there. In the hand the light on a side is that on the front, so nobody sees a difference.
+ */
+export const SPEAR = (() => {
+  const [DOTS, COPIES] = [32, 24]
+  const [side, thick] = [16 / HELD.scale[0], 1 / HELD.scale[2]]
+  const dot = side / DOTS
+  const [lo, hi] = [8 - side / 2, 8 + side / 2].map(round)
+  // Each has a front and a back that aren't at the same place, with as much between two copies as in one: some games draw the back of what faces away.
+  const step = thick / (2 * COPIES - 1)
+  const copy = n => {
+    const [near, far] = [2 * n, 2 * n + 1].map(k => round(8 - thick / 2 + k * step))
+    const faces = Object.fromEntries(Object.entries({ south: [0, 0, 16, 16], north: [16, 0, 0, 16] }).map(([face, uv]) => [face, { uv, texture: '#hand' }]))
+    return { from: [lo, lo, near], to: [hi, hi, far], rotation: { origin: [8, 8, 8], axis: 'z', angle: -HELD.turn }, faces }
+  }
+  // Where the head is widest, ten dots down from the tip and ten from the side.
+  const head = round(8 + 22 * dot * Math.SQRT1_2)
+  // So flat that nobody sees the rest from the side.
+  const seen = (rotation, size, more) => ({ rotation, ...more, scale: [size, 0.000001, size] })
+  return {
+    elements: [
+      ...[...Array(COPIES).keys()].map(copy),
+      { from: [6, head, 6], to: [10, head, 10], faces: { up: { uv: [0, 0, 16, 16], texture: '#slot' }, down: { uv: [0, 16, 16, 0], texture: '#slot' } } }
+    ],
+    display: {
+      gui: seen([90, 0, 0], 4),
+      // It hangs lower than another item by an eighth of a block, since a game goes by how high it makes the model.
+      ground: seen([90, 0, 0], 2, { translation: [0, 4, 0] }),
+      fixed: seen([-90, 180, 0], 4),
+      head: seen([-90, 180, 0], 4, { translation: [0, 13, 7] })
+    }
+  }
+})()
+
+/**
+ * The places `display` of a model of ours as the client of `files` needs them. Up to 1.10.2 a game turns an item in a frame around by itself when the item
+ * it goes by is flat (`RenderItemFrame`, 1.9.4 and 1.10.2 jars), and those are: tools and swords (worn.js). So a model is turned around there once more.
+ */
+export function placed ({ protocol }, display) {
+  // One without places has those of its parent, a block, which looks alike from both sides.
+  if (protocol >= SINCE.frames || !display) return display
+  const { rotation: [x, y, z], translation: [a, b, c] = [0, 0, 0], ...more } = display.fixed
+  return { ...display, fixed: { ...more, rotation: [-x + 0, (y + 180) % 360, z], translation: [-a + 0, b, -c + 0] } }
+}
+
 function whole (files, name, model) {
   for (const t of Object.values(model.textures)) files.texture(t)
-  files.put(`assets/refract/models/item/${name}.json`, text(model))
+  files.put(`assets/refract/models/item/${name}.json`, text({ ...model, display: placed(files, model.display) }))
   return `refract:item/${name}`
 }
 
@@ -255,7 +306,7 @@ export function shape (files, name, model) {
     ...(light && files.protocol >= SINCE.front && { gui_light: light }),
     textures: Object.fromEntries([...textures.map(([key,, t]) => [key, `refract:item/${t}`]), ['particle', `refract:item/${textures[0][2]}`]]),
     elements: build.elements(model.model),
-    display: build.display
+    display: placed(files, build.display)
   }))
   return `refract:item/${own}`
 }
