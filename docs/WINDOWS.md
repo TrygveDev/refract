@@ -23,7 +23,7 @@ A client opens those as themselves, but for these:
 | Crafter | before 1.20.3 | A crafting table that shows what the crafter would make, which nobody can take out. A click on an empty slot switches it off and on, with a gray pane in one that is off. Up to 1.13.2 the title says Crafting, as the game writes that itself |
 | Shulker box | before 1.11 | A chest with its own title, which is how 26.4.1 draws it too |
 | Llama | before 1.11 | A donkey's window, with gray panes where the llama has no slot |
-| Nautilus | before 1.21.11 | A hopper: saddle, armor, three gray panes. The player opens it with the sneak key held, because their client shows a squid. From the saddle the inventory key opens it up to 1.11.2 |
+| Nautilus | before 1.21.11 | A hopper: saddle, armor, three gray panes. The player opens it with the sneak key held, because their client shows a squid. From the saddle the inventory key opens it up to 1.11.2 and from 1.20.5 on |
 
 A player who said yes to [the resource pack](../plugin/README.md#newer-textures) has seven of them as they are:
 
@@ -35,7 +35,7 @@ A player who said yes to [the resource pack](../plugin/README.md#newer-textures)
 | Loom | 1.9 to 1.13.2 | The same, and it shows three rows of patterns at a time and not four. The banner beside them is as large as an item |
 | Grindstone | 1.9 to 1.13.2 | Nothing |
 | Cartography table | 1.9 to 1.13.2 | The sheet stays empty. What is on the map shows on the map in the slot |
-| Nautilus | 1.9 to 1.21.10 | The nautilus doesn't swim in it, and it still takes the sneak key |
+| Nautilus | 1.9 to 1.21.10 | The nautilus doesn't swim in it, and up to 1.20.4 it still takes the sneak key |
 
 Such a window is a chest of three rows, and an item in one of its slots has a model that is the whole window, cut out of the newest game's
 own picture. The slots are where the chest has them, so most lie some pixels from where 26.4.1 has them. A player without the pack, one on 1.8, and one whose server

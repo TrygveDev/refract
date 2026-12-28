@@ -230,12 +230,7 @@ jobs:
           test -f native/linux-x64.so && test -f native/linux-arm64.so && test -f native/windows-x64.dll
           # A library says where its sources lay as it was built. That may be a runner's folder and nobody's own.
           if strings -a native/* | grep -oiE '(/home/|[/\\]Users[/\\])[[:alnum:]._-]+' | sort -u | grep -vxE '/home/runner|[/\\]Users[/\\]runneradmin'; then echo "::error::a library names somebody's own folder"; exit 1; fi
-          # The oldest Linux each runs on. Calcite's own nightlies ask for 2.34, and a plugin that asks for more shuts servers out.
-          for lib in native/linux-x64.so native/linux-arm64.so; do
-            glibc="$(readelf --version-info "$lib" | grep -o 'GLIBC_2\.[0-9.]*' | sort -Vu | tail -1)"
-            echo "newest glibc symbol of $lib: $glibc"
-            [ "$(printf '%s\nGLIBC_2.34\n' "$glibc" | sort -V | tail -1)" = GLIBC_2.34 ] || { echo "::error::$lib needs $glibc"; exit 1; }
-          done
+          bash "$GITHUB_WORKSPACE/workflow/.github/scripts/oldest-linux.sh" native/linux-x64.so native/linux-arm64.so
           # Calcite's Legacy build is for processors without AVX2. Calx's own hashes ask the processor first and have some 200 such
           # instructions. A library built for newer processors has 26,000 and ends that server as it starts.
           for library in native/*-x64.*; do
