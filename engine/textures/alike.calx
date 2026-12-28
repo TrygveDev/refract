@@ -9,6 +9,9 @@
 /// A chain is iron bars from 1.9 to 1.15.2: a lone bar is as thin as a chain, within half a pixel on each side, as high, of metal
 /// and as hard, and bars go along a chain that lies. The mappings say a post of a nether brick fence, which is thicker and too high
 /// to jump over. It stays for 1.8, where a lone bar is a cross as wide as the block.
+///
+/// Dripstone, an icicle and a sulfur spike are a wall up to 1.16.5. By the mappings all three come down as dripstone and that as a cobblestone
+/// wall. 1.14 has walls of more stones, and so each gets the one nearest to its color.
 module textures.alike
 
 /// 26.4's states of each kind of stone: the first with a silverfish in it, the first without, and how many there are.
@@ -28,6 +31,13 @@ const CHAINS: i32 = 9
 /// The iron bars for those six: both arms along the chain, or none.
 const BARS: [i32; 6] = [10117, 10119, 10134, 10136, 10122, 10124]
 
+/// What stands and hangs as a spike: the first state, how many, and the wall for one in water and for one that isn't, which take turns.
+const SPIKES: [(i32, i32, i32, i32); 3] = [
+    (35643, 40, 24568, 24571), // icicle, diorite
+    (35683, 20, 21976, 21979), // pointed dripstone, granite
+    (35703, 20, 23920, 23923), // sulfur spike, sandstone
+]
+
 /// What clients of `protocol` get instead: pairs of 26.4's block states, the real one first.
 pub fn sent_as(protocol: i32) -> List<(i32, i32)> {
     var out = List<(i32, i32)>()
@@ -39,6 +49,11 @@ pub fn sent_as(protocol: i32) -> List<(i32, i32)> {
     if protocol >= 107 and protocol <= 578 {
         for kind in 0..CHAINS {
             for (i, bars) in BARS.enumerate() { out.push((CHAIN + kind * 6 + i32.wrap(i), bars)) }
+        }
+    }
+    if protocol >= 477 and protocol <= 754 {
+        for (first, count, wet, dry) in SPIKES {
+            for i in 0..count { out.push((first + i, if i % 2 == 0 { wet } else { dry })) }
         }
     }
     return out
