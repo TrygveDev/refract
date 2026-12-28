@@ -1,0 +1,172 @@
+/// The window of a jukebox, which every game before 26.4 has as a chest with three rows.
+///
+/// They look the same, but the newest game writes "Playing Next" below the disc that comes after the one that plays
+/// (`JukeboxScreen.createSlotTooltip` and `JukeboxBlockEntity.findNextPlaylistPosition`, 26.4.1 jar). So the stack in that slot is sent once more
+/// with this line below its others, for as long as it lies there and is the next one. Another one is next when a disc ends, comes or goes, so this keeps
+/// the stacks as the server sent them.
+///
+/// The line must not go along with a disc that the player takes. The server answers a click that changes one of these slots with the whole window
+/// (`serverbound.ContainerClick`), and if the player has shut the window by then, with their own (`serverbound.ContainerClose`). A stack
+/// that a creative player hands back loses the line by a note in its own data (`unsay`).
+module steps.s777_778.jukebox
+
+import nbt.tag.{Form, copy}
+import std.nbt.{Tag}
+import steps.s777_778.maps.{Maps}
+import steps.s777_778.unseen.{compound, put, said}
+import types.patch.{CUSTOM_DATA, LORE, Patch}
+import wire.{Reader, Writer}
+
+/// The slots of the jukebox, in front of the player's.
+pub const SLOTS: i32 = 27
+/// More lines than this no game reads (`ItemLore.MAX_LINES`).
+const MAX_LINES: usize = 256
+const NOTE: str = "Refract|next"
+
+pub struct Jukebox {
+    /// The open window, or -1 if it is no jukebox, and the last state the server gave it.
+    pub window: i32 = -1
+    pub state: i32 = 0
+    /// Whether the player has clicked on it and the server hasn't answered yet.
+    pub clicked: bool = false
+    // The slot of the disc that plays, or -1, and the one the client has with the line.
+    playing: i32 = -1
+    told: i32 = -1
+    // Each stack as in `set_slot`, and whether it is a disc.
+    stacks: List<(List<u8>, bool)> = []
+}
+
+impl Jukebox {
+    /// Window `window` has opened, and it is a jukebox's or not.
+    pub fn open(mut self, window: i32, is_one: bool) {
+        self.window = if is_one { window } else { -1 }
+        self.clicked = false
+        self.playing = -1
+        self.told = -1
+        self.stacks.clear()
+        if is_one {
+            for _ in 0..SLOTS { self.stacks.push(([0u8], false)) }
+        }
+    }
+
+    /// Whether the open window `window` is a jukebox.
+    pub fn is(self, window: i32) -> bool { return self.window >= 0 and window == self.window }
+
+    /// Whether slot `slot` of window `window` is one of a jukebox.
+    pub fn has(self, window: i32, slot: i32) -> bool { return self.is(window) and slot >= 0 and slot < SLOTS }
+
+    /// The server sent `stack` for its slot `slot`, which the client has without the line now.
+    pub fn keep(mut self, slot: i32, stack: own List<u8>, plays: bool) {
+        self.stacks[usize.wrap(slot)] = (stack, plays)
+        if slot == self.told { self.told = -1 }
+    }
+
+    /// The disc in slot `slot` plays, or none if it is below 0.
+    pub fn plays(mut self, slot: i32) { self.playing = slot.max(-1).min(SLOTS) }
+
+    // The slot of the disc that is next, or -1.
+    fn next(self) -> i32 {
+        for i in 1..SLOTS + 1 {
+            let slot = (self.playing + i) % SLOTS
+            if self.stacks[usize.wrap(slot)].1 { return slot }
+        }
+        return -1
+    }
+
+    /// The slots that need another tooltip now, each with its stack and whether that gets the line.
+    pub fn turn(mut self) -> List<(i32, List<u8>, bool)> {
+        var out: List<(i32, List<u8>, bool)> = []
+        let next = self.next()
+        if next == self.told { return out }
+        for (slot, says) in [(self.told, false), (next, true)] {
+            if slot >= 0 { out.push((slot, self.stacks[usize.wrap(slot)].0.copy(), says)) }
+        }
+        self.told = next
+        return out
+    }
+}
+
+/// Writes the line below all others of the stack.
+pub fn say(patch: mut Patch, maps: Maps) ! Error {
+    var lines = Writer.new()
+    var before = 0usize
+    if let lore = patch.body_of(LORE) {
+        var r = Reader.new(lore)
+        before = try r.count(MAX_LINES)
+        r.copy_rest_to(mut lines)
+    }
+    if before == MAX_LINES { return }
+    try put(mut lines, compound([("translate", said("record.playingNext")), ("color", said("white")), ("italic", Tag.Byte(0))]), maps)
+    try patch.take_out(LORE, LORE)
+    var all = Writer.new()
+    all.count(before + 1usize)
+    all.append(lines)
+    _ = patch.give(LORE, LORE, all)
+    try patch.note(NOTE, 1, CUSTOM_DATA)
+}
+
+/// Takes the line off a stack that comes back.
+pub fn unsay(patch: mut Patch) ! Error {
+    if (try patch.noted(NOTE, CUSTOM_DATA)) == none { return }
+    let lore = patch.body_of(LORE) else return
+    var r = Reader.new(lore)
+    let all = try r.count(MAX_LINES)
+    try patch.take_out(LORE, LORE)
+    if all <= 1usize { return }
+    var rest = Writer.new()
+    rest.count(all - 1usize)
+    for _ in 1usize..all { try copy(mut r, mut rest, Form.Nameless, Form.Nameless) }
+    _ = patch.give(LORE, LORE, rest)
+}
+
+fn with(discs: List<i32>) -> Jukebox {
+    var it = Jukebox {}
+    it.open(3, true)
+    for slot in 0..SLOTS { it.keep(slot, [u8.wrap(slot)], discs.contains(slot)) }
+    return it
+}
+
+// The slots that `turn` names, those without the line below zero.
+fn turned(it: mut Jukebox) -> List<i32> { return it.turn().map(|t| if t.2 { t.0 } else { -1 - t.0 }) }
+
+@test
+fn the_next_disc_is_the_one_behind_what_plays() {
+    var it = with([2, 5, 26])
+    assert(turned(mut it) == [2])
+    assert(turned(mut it).is_empty())
+    it.plays(2)
+    assert(turned(mut it) == [-3, 5])
+    it.plays(5)
+    assert(turned(mut it) == [-6, 26])
+    // Behind the last one comes the first again.
+    it.plays(26)
+    assert(turned(mut it) == [-27, 2])
+    it.plays(-1)
+    assert(turned(mut it).is_empty())
+}
+
+@test
+fn a_disc_alone_comes_after_itself() {
+    var it = with([4])
+    it.plays(4)
+    assert(turned(mut it) == [4])
+}
+
+@test
+fn a_slot_the_server_sends_anew_gets_its_line_again() {
+    var it = with([2, 5])
+    assert(turned(mut it) == [2])
+    it.keep(2, [9u8], true)
+    assert(turned(mut it) == [2])
+    // The disc is taken out, and the client has nothing with the line in it.
+    it.keep(2, [0u8], false)
+    assert(turned(mut it) == [5])
+}
+
+@test
+fn another_window_has_none() {
+    var it = with([2])
+    assert(it.has(3, 26) and not it.has(3, 27) and not it.has(3, -1) and not it.has(4, 2))
+    it.open(4, false)
+    assert(not it.is(4) and not it.is(-1))
+}
