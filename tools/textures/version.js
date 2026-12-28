@@ -19,6 +19,9 @@ import { SHOWS, beneath, emptied } from './under.js'
 // The first protocol (1.17) whose client learns from the server which tools dig a block.
 const TAGGED = 755
 
+// The first protocol (1.20) that writes a hundredth of a block off a hanging sign's board. The two before it write twenty times nearer (`HangingSignRenderer`, 1.19.4 jar).
+const WRITES = 763
+
 /** The first protocol whose models can go by how worn an item is. */
 export const WORN = 107
 
@@ -119,7 +122,7 @@ export async function make (entry, world, minecraftData) {
   const moved = id => { const { is } = chosen.states[below(protocol)[id]]; return is.moved || (is.solid && shaped && hasShape(stateOf(id)[0])) }
   // What a display shows can be off its place as the game's own is. An older game has little under what stands so that a display would hide.
   const along = (id, look) => { const { is } = chosen.states[below(protocol)[id]]; return !stands && leans(is) === leans(look.is) ? leans(is) : 0 }
-  const lay = (left, most) => coated({ newest, client, left, under: drawn, code, moved, along, whole: stands, beneath: beneath({ client, chosen, protocol, down: below(protocol) }), most })
+  const lay = (left, most) => coated({ newest, client, left, under: drawn, code, moved, along, whole: stands, beneath: beneath({ client, chosen, protocol, down: below(protocol) }), writes: protocol >= WRITES, most })
   // Displays cost a game little, so there a block needn't be on a carrier that acts otherwise.
   if (chosen && !stands) {
     const better = betterUnder(chosen.shown, off => lay(off, SHOWS).coats, id => chosen.states[below(protocol)[id]])

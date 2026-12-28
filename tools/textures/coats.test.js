@@ -133,6 +133,13 @@ test('a block that acts otherwise on a carrier gets a coat, if what lies under t
   assert.deepEqual(better({ bare: [block.looks[0]] }), [1, []])
 })
 
+test('a sign that hangs has none where the game writes too near its board', () => {
+  const sign = (name, writes) => over({ slab: SLAB }, { old: SLAB }, { name, writes })
+  assert.equal(sign('new_hanging_sign', false), 'writing')
+  assert.deepEqual(sign('new_hanging_sign', true), [])
+  for (const name of ['new_wall_hanging_sign', 'new_sign', 'new_wall_sign']) assert.deepEqual(sign(name, false), [])
+})
+
 test('what the game colors by the biome has its picture painted, and nothing else has', () => {
   const newest = jarOf({ petals: POST, stem: POST })
   newest.files.get('models/block/petals.json').elements[0].faces.up.tintindex = 0
