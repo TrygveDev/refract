@@ -50,7 +50,8 @@ scenarios. Linux only. Writes logs, screenshots, report.json and summary.md to -
                         Or together, alone: --version is then several, separated by commas, on one server, and
                         their players leave it and join it again in the same second. each-other is the same,
                         but they sneak, eat, ride, sleep and so on, and take pictures of each other. In pairs two and two
-                        of them fight, trade, write to each other and share a boat
+                        of them fight, trade, write to each other, use a shelf and share boats. With --pack yes
+                        they all take the packs
   --no-control          skip the first run, on Mojang's own server of that version without
                         Refract, whose log says which warnings are the client's own
   --plugin <path>       default build/plugin/refract.calcite

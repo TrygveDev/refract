@@ -251,8 +251,9 @@ export function pairs ({ names, meet }) {
         height: 0.5,
         // Its front is to whoever uses it first.
         before: () => { t.command(`setblock ${middle} minecraft:pale_oak_shelf[facing=${first ? 'north' : 'south'}]`); holds('copper_pickaxe') },
+        // Shortly: a button that is held down takes it off again on a machine that is slow.
         does: async () => {
-          await t.client.rightClick()
+          await t.client.rightClick(10)
           await t.sleep(900)
           shot('on the shelf')
           expect(await t.test(`data block ${middle} Items[{id:"minecraft:copper_pickaxe"}]`), 'the shelf has no pickaxe')
@@ -266,7 +267,7 @@ export function pairs ({ names, meet }) {
           await until(() => t.test(`data block ${middle} Items[{id:"minecraft:copper_pickaxe"}]`))
           await t.sleep(1200)
           shot('on the shelf')
-          await t.client.rightClick()
+          await t.client.rightClick(10)
           await t.sleep(900)
           shot('off the shelf')
           expect(await has('copper_pickaxe'), 'the pickaxe has not come over')
