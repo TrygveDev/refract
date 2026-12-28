@@ -112,13 +112,13 @@ export default {
     // One of each kind, in the state with the most models, or one that stands: all stairs of a kind have the same.
     const ranks = ({ models }) => models.length * 2 + models.some(turnsOf)
     const kinds = [...Map.groupBy(coats, c => c.pattern).values()].map(([one]) => {
-      const dry = one.states.map((models, i) => ({ id: one.first + i, models, lies: one.under[i] === LOOSE && HANGS.test(name(one.first + i)) ? SAPLING : one.under[i], small: one.near[i], leans: protocol < DISPLAYS ? 0 : leaning(one.first + i) })).filter(s => !/waterlogged=true/.test(stateText(s.id)))
+      const dry = one.states.map((models, i) => ({ id: one.first + i, models, lies: one.under[i] === LOOSE && HANGS.test(name(one.first + i)) ? SAPLING : one.under[i], small: one.near[i], leans: leaning(one.first + i) })).filter(s => !/waterlogged=true/.test(stateText(s.id)))
       return dry.reduce((a, b) => ranks(b) > ranks(a) ? b : a)
     }).sort((a, b) => b.small - a.small)
     const rows = Math.ceil(kinds.length / WIDE)
     const placed = kinds.map((kind, i) => {
       const pos = at(2 * (i % WIDE) - Math.min(WIDE, kinds.length) + 1, 1 + 2 * Math.floor(i / WIDE), 5)
-      // What the game puts off the middle of its place has its displays there too. Stands are in the middle.
+      // What the game puts off the middle of its place has its displays and stands there too.
       const [dx, dz] = off(pos.x, pos.z).map(n => Math.max(-kind.leans, Math.min(kind.leans, n)))
       return { ...kind, pos, middle: [pos.x + 0.5 + dx, pos.y + 0.5, pos.z + 0.5 + dz] }
     })
