@@ -258,7 +258,6 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Creaking | falling apart (1.21.2 to 1.21.3) |
 | Dark Oak Boat | shaking over bubbles (1.9 to 1.12.2) |
 | Dolphin | baby (1.13 to 1.20.4) |
-| Drowned | shaking before it is a frostbite (1.13 to 26.3) |
 | End Crystal | beam (1.8 to 1.8.9) |
 | Ender Dragon | phase (1.8 to 1.8.9) |
 | Evoker | celebrating (1.11 to 1.13.2) |
@@ -266,7 +265,7 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Fireball | item (1.8 to 1.13.2) |
 | Glow Squid | baby (1.17 to 1.20.4) |
 | Goat | missing horn (1.17 to 1.18.2) |
-| Husk | kind (1.10 to 1.10.2); shaking before it is a drowned (1.10 to 1.12.2); shaking before it is a frostbite (1.10 to 26.3) |
+| Husk | kind (1.10 to 1.10.2); shaking before it is a drowned, shaking before it is a frostbite (1.10 to 1.12.2) |
 | Illusioner | celebrating (1.12 to 1.13.2) |
 | Jungle Boat | shaking over bubbles (1.9 to 1.12.2) |
 | Magma Cube | baby (1.8 to 26.1.2) |
@@ -292,10 +291,10 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Vindicator | celebrating (1.11 to 1.13.2) |
 | Witch | celebrating (1.8 to 1.13.2) |
 | Wolf | breed, armour (1.8 to 1.20.4) |
-| Zombie | shaking before it is a drowned (1.8 to 1.12.2); shaking before it is a frostbite (1.8 to 26.3) |
+| Zombie | shaking before it is a drowned, shaking before it is a frostbite (1.8 to 1.12.2) |
 | Zombie Horse | armour (1.8 to 1.21.10); saddle (1.11 to 1.21.4) |
-| Zombie Villager | kind (1.8 to 1.10.2); shaking before it is a drowned (1.8 to 1.12.2); shaking before it is a frostbite (1.8 to 26.3) |
-| Zombified Piglin | shaking before it is a drowned (1.8 to 1.12.2); shaking before it is a frostbite (1.8 to 26.3) |
+| Zombie Villager | kind (1.8 to 1.10.2); shaking before it is a drowned, shaking before it is a frostbite (1.8 to 1.12.2) |
+| Zombified Piglin | shaking before it is a drowned, shaking before it is a frostbite (1.8 to 1.12.2) |
 
 ## What a stand-in doesn't show
 
@@ -330,7 +329,7 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Evoker Fangs | closing, and half of their size (1.8 to 1.10.2) |
 | Fox | colour, what it holds (1.8 to 1.13.2) |
 | Frog | baby, tongue (1.8 to 1.18.2) |
-| Frostbite | shaking before it is a drowned (1.8 to 1.12.2); shaking before it is a frostbite (1.8 to 26.3) |
+| Frostbite | shaking before it is a drowned, shaking before it is a frostbite (1.8 to 1.12.2) |
 | Glow Squid | baby, going dark when hit (1.8 to 1.16.5) |
 | Goat | missing horn (1.8 to 1.16.5) |
 | Happy Ghast | harness (1.8 to 1.21.5) |
