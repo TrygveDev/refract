@@ -1862,11 +1862,15 @@ No call was over its time, nobody on a server with Refract was thrown out, and t
 | 100, the usual evening | 298 ms | 85.2 ms | 6,578 of 9.8 µs | 1,397 and 1,550 MiB | |
 | 20 far apart | 54 ms | 3.3 ms | 394 of 8.3 µs | 1,057 and 1,091 MiB | 45 ms |
 | 50 far apart | 131 ms | 7.7 ms | 1,008 of 7.5 µs | 2,196 and 2,084 MiB | 125 ms |
-| 100 far apart | 646 ms | 62.2 ms | 1,884 of 21.7 µs | 2.6 and 3.9 GiB | |
+| 100 far apart | 646 ms | 62.2 ms | 1,884 of 21.7 µs | 2.6 and 3.9 GiB | not played: twice the console was too slow while the houses were built |
 
 Runs 52240275665 (the village), 52240279768 (the usual evening, and the village without Refract) and 52242912728 (far apart).
 
 - **Far apart nearly all of it is the server's own work** for the land and the mobs around each player. In a village most of what is dear is what the others do, since everybody is told about everybody.
+- **Where the server's thread spends a tick with 50 in a village** (39 ms, `--perf` in the first run): 15 ms in Refract, of which 3 only to find the next step that wants a packet, up to 11 in Calcite's own game and network,
+  5 in what Calcite does around each call of a plugin, 5 in libc, which copies and clears for all of them, and 2 in giving out memory and taking it back.
+- **What is dear for one older player there**, among 18 others (`--weigh --crowd 18`, mean of six versions): 171 µs of a tick, of which velocities take 14 %, entity data 13, small moves 11, world events 9 and equipment 9. Chunks take 2 to 5 %
+  in a village and 30 to 42 % in a usual evening.
 - **With 100 this machine is too small** for the server and its players together, in all three. After two minutes 95 of them were in the village, 42 in the usual evening and 39 far apart. There the longest call took 90 ms by the
   clock on the wall. Calcite counts only the time a call ran, and none was over its 20 ms, so something else had the processor meanwhile.
 
