@@ -151,6 +151,9 @@ pub enum Hand {
     Left
 }
 
+/// How far above the joint of a stand's head the middle of a block it wears is, and on a small stand.
+pub const WORN: f64 = 0.25
+pub const SMALL_WORN: f64 = 0.175
 /// How high above its feet the shoulders of a stand are, and how far beside the middle.
 pub const SHOULDER: f64 = 1.376
 pub const BESIDE: f64 = 0.3125
@@ -195,7 +198,7 @@ impl Stand {
 
     /// One that wears a block. Its middle is so far above the joint, as a game holds it.
     pub fn of_block(id: i32, small: bool) -> Stand {
-        return Stand { id: id, small: small, lit: false, thin: false, told_thin: false, known: true, high: if small { SMALL_JOINT + 0.175 } else { JOINT + 0.25 } }
+        return Stand { id: id, small: small, lit: false, thin: false, told_thin: false, known: true, high: if small { SMALL_JOINT + SMALL_WORN } else { JOINT + WORN } }
     }
 }
 

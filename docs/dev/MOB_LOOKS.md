@@ -105,7 +105,7 @@ A `fox` has it in its mouth, on armor stands only, as each game with displays ha
 
 The third is a `cube`, which is a sulfur cube. It gets higher and narrower when it jumps, and lower and wider when it lands (`leaps`, `spring` and `taller` in `likeness.calx`, by `AbstractCubeMob.tick`). The server says with every step
 whether a mob is on the ground. And it shows **what it has inside**: the block it has swallowed comes as what it wears on its body, and with one there it has the look 1. The inner layer of that look has no models and the number 0 (`INSIDE`).
-Its shape only says where the block is, and the display there gets the server's own stack, which goes through all steps as any other item does. So a block the player's game doesn't have looks as it does everywhere else.
+Its shape only says where the block is, and the display there gets the server's own stack, which goes through all steps as any other item does. So a block the player's game doesn't have looks as it does everywhere else. Its front is behind (`SulfurCubeInnerLayer`), as a face carved in a pumpkin shows.
 
 **A squid** has no walk but strokes (`Swim` in `likeness.calx`, by `Squid.aiStep`). One takes 27 ticks: the tentacles spread and close, and then nothing of it moves until the server says that the next one begins (status 19).
 Its body leans to where it swims, by the steps the server sends, and it turns around itself. All of that goes around a point half a block above its feet, and a quarter for a young one (`afloat`, by `SquidRenderer.setupRotations`). It doesn't
@@ -176,7 +176,7 @@ size as the layer below it: where two faces are in one place, a game shows the o
 One that is `dyed` has the color of its mob's collar, and a model for each of the sixteen, one color behind the other. The same layer has the same models in every look.
 
 **Red.** A mob that is hurt has seven tenths of its color and three of red (`OverlayTexture`). A game can mix a color into a model, but that only makes it darker: enough for a light mob, and hardly seen on a warden. So those in `DARK`
-in `mobs.js` have models in that red behind their own, and so have all of them up to 1.13.2, whose games mix no color into them at all. Eyes that shine stay as they are, but a glow squid and a vex shine all over: these are in `DARK` too, and red while they shine. A picture that is painted for this keeps its width and height (`repaint` in `picture.calx`), because the model goes by them.
+in `mobs.js` have models in that red behind their own, and so have all of them up to 1.13.2, whose games mix no color into them at all. Eyes that shine stay as they are, but a glow squid and a vex shine all over: these are in `DARK` too, and red while they shine. From 1.14 on a picture that is painted for this keeps its width and height (`repaint` in `picture.calx`), because the model goes by them.
 
 **A cushion** is no mob, but it is shown the same way: one part, with a look for each of its sixteen colors. It has no head and lies one of four ways (`lies` in `likeness.calx`), and nobody steers it, so who sits on it sees
 it too. It counts as one of the mobs near the player, so of a hall full of them the farthest are carpets. The carpets that stand in for it stay where they are for the crosshair, and nobody sees them. A game draws a falling block even when it is told to be invisible, so before 1.19.4 they turn into barriers, which no game
@@ -246,7 +246,7 @@ times as large at most. A happy ghast's body is four blocks wide and stands on t
 
 | Games | What is different in their packs |
 |---|---|
-| 1.9 to 1.13.2 | An item's look goes by how worn it is (`tools/textures/worn.js`), and each part has a second model in red. Pictures have to be square, so they are filled up with nothing. No side says that the item colors it (`uncolored`): up to 1.10.2 a shield would, as its banner is, and black without one. The models are on the items with the most room, but never on a helmet, which a stand wears as armor whatever its model is, nor on armor of leather, which the game colors brown. What finds no room there goes on a pair of elytra (`SPARE` in `mobs.js`) |
+| 1.9 to 1.13.2 | An item's look goes by how worn it is (`tools/textures/worn.js`), and each part has a second model in red. The picture of a shape has only the sides that some model shows, close together on a square ([why and how](LEGACY_TEXTURES.md#how-long-a-game-loads)). No side says that the item colors it (`uncolored`): up to 1.10.2 a shield would, as its banner is, and black without one. The models are on the items with the most room, but never on a helmet, which a stand wears as armor whatever its model is, nor on armor of leather, which the game colors brown. What finds no room there goes on a pair of elytra (`SPARE` in `mobs.js`) |
 | 1.9 to 1.14.4 | What a stand wears is drawn from behind too. So a flat box has one side only (`from_behind`), or the two show in stripes |
 | 1.9 to 1.14.4 | A dot one sees half through hides what is behind it and drawn later. So a layer of such dots comes after the others (`HALF_SEEN` in `engine/likeness.calx`). Up to 1.13.2 its stands arrive last. 1.14 draws in the order of a hash of the ID, so there they have IDs that come last (`drawn_late` in `engine/puppets.calx`). `half-see-through-mobs.json` shows them all |
 | 1.9 to 1.16.1 | What a stand wears is as bright as the place it looks from, which is its feet if it has no size |
@@ -318,9 +318,11 @@ the water out of it. Its box stays, so it is rowed, hit, clicked and stood on as
    `setupAnim` calls `applyWalk`, or `apply` for how it hovers, name the class and the field of that animation in `walk`.
 3. Add the type to `TYPES` there: what of its data says which look it has, by its name in minecraft-data, whether it can be a baby, and what it is `like` if it does more than walk.
 4. What it wears goes into `GEAR`, if its stand-in doesn't draw that by itself. Add its looks to `LOOKS` there: the type, for which values of that, the first protocol that has it, its shadow and its layers. If its renderer has a `scale` of its own, the shape needs `scale` and `lower`.
-5. `node tools/textures/build.js`. If `shapes.calx` doesn't know a call the class makes, it says which.
+5. `node tools/textures/build.js`. If `shapes.calx` doesn't know a call the class makes, it says which. For the games up to 1.13.2 it also finds out what the models show of each picture and lays that out by itself, so there is nothing to do for a new picture or shape.
+   If `packing.test.js` says that a game has more on its large picture than it may, see [how long a game loads](LEGACY_TEXTURES.md#how-long-a-game-loads).
 6. Look at it beside the real one in Mojang's own game: `tests/harness/scenes/mobs-as-themselves.json`, `newer-mobs.json`, `mobs-that-hover.json`, `cold-and-warm-animals.json`, `sulfur-cubes.json`, `what-mobs-wear.json` and `cushions.json`, and on armor stands
    with `mobs-on-armor-stands.json` and `mobs-on-armor-stands-touched.json` ([REAL_CLIENTS](REAL_CLIENTS.md)).
+   One with rods, wings, hairs or a skin one sees through: `thin-parts-in-snow.json`, near and at 30 and 60 blocks, bright and in the dark, for up to 1.13.2 with `mipmaps` at 4 and at 0.
    Then play several of a kind together: `older-mobs-by-the-dozen.json`, `older-mobs-in-play.json`, `fish-and-a-warden.json` and, for what they hold, `hands-of-newer-mobs.json`.
 
 A mob Mojang changes in a later version comes out right by itself, as long as its class and parts keep their names.
@@ -332,6 +334,8 @@ A mob Mojang changes in a later version comes out right by itself, as long as it
 - **What the stand-in's own game does with it is still seen.** Where a sulfur cube lands there are a slime's green drops. Two stand-ins do so all the time, a breeze's blaze that smokes and crackles and a warden's enderman in its purple cloud, so with the pack another mob of about that size is behind the parts
   (`HIDES` in `likeness.calx`). It is seen where the stand-in would be.
 - **A sulfur cube that is about to blow up** doesn't flash or swell.
+- **A young sulfur cube with a block inside** shows it black up to 1.19.3, seen on 1.12.2, 1.14.4 and 1.18.2. Its stand is so small that its game takes the light for it from below the ground. Only a command makes one: a young cube takes no block from
+  a player, a dispenser or the ground (`SulfurCube.canUseSlot`, `SulfurCube.canHoldItem`).
 - **A wolf holds its tail as high as one in full health**, doesn't tilt its head for a bone and doesn't shake itself. Its armor has no color and no cracks, and none on the legs, which would be four more parts for a few dots.
   A pale one is the game's own wolf, so its armor isn't seen.
 - **What a nautilus or a happy ghast wears has no glint** if it is enchanted, and the ropes of a ghast that holds others on leashes aren't on its harness.

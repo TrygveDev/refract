@@ -6,7 +6,7 @@
 
 import { packetTable, parsePacket, serializePacket } from './protocol.js'
 import { casesFor, leavesOf } from './semantic-cases.js'
-import { runInGame, TO_CLIENT } from './semantic-prelude.js'
+import { runInGame, TO_CLIENT, TO_SERVER } from './semantic-prelude.js'
 import { names, show } from './semantic-sweep.js'
 import { entityEvents, entityFields, entityTypes, registry } from './semantics.js'
 import { PROTOCOLS } from './versions.js'
@@ -99,6 +99,9 @@ const MOODS = { 6: 'smoke', 7: 'hearts', 18: 'hearts', 38: 'green sparks' }
 // It is an animal, but never falls in love (`HappyGhast.canFallInLove`, 26.4.1 jar).
 const MOODLESS = ['happy_ghast']
 
+/** What shows only while something else is on: a name that shows has the line below it (`EntityRenderer.extractNameTags`, 26.4.1 jar). */
+const SHOWS_WITH = { 'Mannequin.description': 'Entity.custom_name_visible' }
+
 /** Another player, who sits on each entity in turn when the pack is on. */
 const RIDER = 4999
 
@@ -118,6 +121,8 @@ export async function sweepMetadata (xlate, from, to, { only = null, renamed = (
   const again = []
   const whole = from.protocol === PROTOCOLS.at(-1)
   const plain = (name, data) => serializePacket(from, state, direction, name, data)
+  // The player says where they stand, as every game does. What is written over a mannequin hangs on that (`engine/captions.calx`).
+  if (whole) packets.push({ way: TO_SERVER, payload: serializePacket(to, state, 'toServer', 'position', { ...PLACE, stance: PLACE.y + 1.62, onGround: true, flags: { onGround: true, hasHorizontalCollision: false } }) })
   if (pack) {
     const made = casesFor(from, state, direction, 'spawn_entity', path => /^entityId$/i.test(path) ? [RIDER] : path in PLACE ? [PLACE[path]] : path === 'type' ? [spawnPacket(from, 'player', true)[1]] : null, { limit: 1 })
     packets.push({ payload: made.cases[0].payload })
@@ -165,12 +170,18 @@ export async function sweepMetadata (xlate, from, to, { only = null, renamed = (
         return null
       }), { limit })
       if (!cases.cases.length) row.unmade.push(`${key}: ${[...cases.failures.values()][0]}`)
+      const needs = fields.find(f => `${f.class}.${f.name}` === SHOWS_WITH[key])
+      if (needs) {
+        const on = casesFor(from, state, direction, 'entity_metadata', (path, kind) => about(path, p =>
+          p === 'metadata' && kind === 'array' ? [1] : p === 'metadata[].key' ? [needs.index] : p === 'metadata[].type' ? [needs.type] : kind === 'bool' ? [true] : null), { limit: 1 })
+        packets.push({ payload: on.cases[0].payload })
+      }
       for (const c of cases.cases) if (c.at !== 'metadata#') packets.push({ row, field, ...c })
     }
     packets.push(...end)
   })
   packets.push(...again)
-  const results = await runInGame(xlate, from.protocol, to.protocol, packets.map(p => ({ way: TO_CLIENT, payload: p.payload })), pack)
+  const results = await runInGame(xlate, from.protocol, to.protocol, packets.map(p => ({ way: p.way ?? TO_CLIENT, payload: p.payload })), pack)
   packets.forEach((p, i) => { if (p.row) check(p, results[i], { from, to, state, direction, renamed }) })
   for (const row of rows) row.problems = [...row.problems]
   return rows

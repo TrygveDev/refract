@@ -113,7 +113,8 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   moods.calx            Hearts and smoke over a mob whose stand-in can't have them.
   likeness.calx         Newer mobs as they really look, with displays over their stand-ins (docs/dev/MOB_LOOKS.md).
   voices.calx           What a mob is heard doing that today's game plays by itself and an older one shows as another mob: a warden's heart, an evoker's fangs, a breeze.
-  whereabouts.calx      Where a mob or the player is after the server or they themselves have moved, for the three above and for sounds that go with a mob.
+  captions.calx         What is written over a mannequin before 1.21.9, by how near the player is and whether they aim at it.
+  whereabouts.calx      Where a mob or the player is after the server or they themselves have moved, for the four above and for sounds that go with a mob.
   steady.calx           Keeps back the answer to a click if a client up to 1.16.5 shows just that already.
   guess.calx            What such a client shows after a click, by the rules of its own game.
   checksums.calx        What a client from 1.21.5 on means by the checksum of a stand-in it clicks on.
@@ -458,6 +459,9 @@ cloud of the same particles behind such a number.
 What a mob is heard doing is partly the game's as well. For some the server says a number: fangs that snap, a sniffer that digs. A warden's heart, a phantom's wings and a breeze go by the game's own clock.
 `engine/voices.calx` plays these where the mob is, to a client whose game has no such mob but whose pack has the recordings (`textures.sounds`). A stand-in would be wrong for a sound that comes again and again.
 Up to 1.19.2 a game can follow a mob with a sound only by the sound's number, and what the pack brings has a name. So such a sound is put where the mob is at that moment (`Names.put` in `types/sound.calx`). It doesn't move on with it.
+
+A name can hang on who reads it: a mannequin's shows to who aims at it, and the line below it only up to ten blocks away. A game before 1.21.9 has a player in its place and knows neither rule.
+So `engine/captions.calx` follows where the player is and looks, and changes what the server says of the figure to what that player sees at that moment.
 
 A handler that fails drops its packet and reports it. Nothing a client or a server sends makes
 the engine panic or loop: handlers that keep answering each other are cut off, and a packet from

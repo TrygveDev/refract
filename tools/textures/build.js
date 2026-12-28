@@ -18,14 +18,16 @@ import { CLIENTS } from './clients.js'
 import { LYING, entityHeight, entityId, entityKey, itemId, items, rarity } from './data.js'
 import { factsOf } from './facts.js'
 import { FACTS, facts } from './facts/all.mjs'
-import { VERSION, clientFile, fetchJar, locate } from './jar.js'
+import { SINCE } from './files.js'
+import { Jar, VERSION, clientFile, fetchJar, locate } from './jar.js'
 import { clear, engine, keep, kept, keyOf, sources, tables } from './kept.js'
 import { Lanes } from './lanes.js'
 import { above, below } from './mappings.js'
 import { FLAT } from './old.js'
 import { LOOKS, MOB_NUMBERS, PLACES, SHEETS, TYPES, dressMobs } from './mobs.js'
+import { atlas, isSquare, layOut } from './packing.js'
 import { MINECRAFT_DATA, OUT, ROOT } from './places.js'
-import { Bytes, filesOf, finish, plan, recipe } from './recipe.js'
+import { Bytes, filesOf, finish, keyOf as sameChange, plan, recipe } from './recipe.js'
 import { report } from './report.js'
 import { letters } from './signs.js'
 import { how } from './stands.js'
@@ -264,31 +266,44 @@ async function main () {
     return pack && { ...pack, entry, files: new Map(pack.files) }
   }))
   const there = packs.filter(Boolean)
+  const clients = new Map()
   for (const p of there) {
     const client = await fetchJar(p.version)
+    clients.set(p, client)
     dressMobs(p, client, newest)
     dressWindows(p, client, newest)
   }
-  const needed = [...there.flatMap(p => [...p.files.values()]), ...SHEETS.map(s => s.file)]
-  const first = plan(newest, locate(newest, needed.flatMap(filesOf)), there, SHEETS)
-  // The files the plugin changes are made by the engine's own code, which must have the recipe for
-  // them first. With those the packs can be laid out, and the engine makes them all as a check.
+  // Which letters there are, as the engine has them.
   const few = [...new Set(there.filter(p => p.letters).map(p => JSON.stringify(p.letters)))]
   if (few.length > 1) throw new Error('two games before 1.16 have other letters')
   const written = [letters(newest), JSON.parse(few[0] ?? '[]')]
-  write(first, there, ...written)
   const jar = await clientFile(VERSION)
-  const changed = path.join(OUT, 'changed')
-  fs.rmSync(changed, { recursive: true, force: true })
-  fs.mkdirSync(changed, { recursive: true })
-  run('changed', jar, changed)
-  const second = finish(first, first.made.map((_, i) => fs.readFileSync(path.join(changed, String(i)))))
+  // The files the plugin changes are made by the engine's own code, which must have the recipe for them first.
+  const changes = made => {
+    write(made, there, ...written)
+    const folder = path.join(OUT, 'changed')
+    fs.rmSync(folder, { recursive: true, force: true })
+    fs.mkdirSync(folder, { recursive: true })
+    run('changed', jar, folder)
+    return made.made.map((_, i) => fs.readFileSync(path.join(folder, String(i))))
+  }
+  // Which sides of a mob's picture its models show, only those say. So they are made once before the pictures are laid out, and then again.
+  const parts = there.map(p => ({ ...p, files: new Map([...p.files].filter(([, f]) => isSquare(f))) }))
+  const alone = plan(newest, locate(newest, parts.flatMap(p => [...p.files.values()]).flatMap(filesOf)), parts)
+  const texts = alone.made.length ? changes(alone) : []
+  const layouts = layOut(there, newest, f => texts[alone.made.findIndex(m => sameChange(m) === sameChange(f))])
+  const needed = [...there.flatMap(p => [...p.files.values()]), ...SHEETS.map(s => s.file)]
+  const first = plan(newest, locate(newest, needed.flatMap(filesOf)), there, SHEETS, layouts)
+  // With the changed files the packs can be put together, and the engine makes them all as a check.
+  const second = finish(first, changes(first))
   const done = write(second, there, ...written)
   const said = new Map([...run('packs', jar, OUT).matchAll(/^(\d+) ([0-9a-f]{40}) ([0-9a-f]{40}) (\d+)$/gm)].map(m => [Number(m[1]), m.slice(2, 4)]))
   const versions = there.map((p, i) => {
     const { sha1, cloudy, size, files } = done.sizes[i]
     if (`${said.get(p.protocols[0])}` !== `${[sha1, cloudy]}`) throw new Error(`the engine makes other packs for ${p.version}: ${said.get(p.protocols[0])}, not ${[sha1, cloudy]}`)
-    return { version: p.version, protocols: p.protocols, missingItems: p.lacks, items: p.items.filter(({ id }) => id < LYING).length - p.swaps, states: p.states.reduce((n, r) => n + r[1], 0), files, size, sha1, ...(cloudy !== sha1 && { cloudy }), ...(p.chosen && { blocks: p.blocks }), ...shownBy(p.mobs ?? []) }
+    // Up to 1.13.2 a game stands still the longer the more there is (`atlas`).
+    const large = p.protocols[0] < SINCE.widePictures && atlas(new Jar(p.version, '', fs.readFileSync(path.join(OUT, `${sha1}.zip`))), clients.get(p))
+    return { version: p.version, protocols: p.protocols, missingItems: p.lacks, items: p.items.filter(({ id }) => id < LYING).length - p.swaps, states: p.states.reduce((n, r) => n + r[1], 0), files, size, sha1, ...(cloudy !== sha1 && { cloudy }), ...(large && { atlas: large }), ...(p.chosen && { blocks: p.blocks }), ...shownBy(p.mobs ?? []) }
   })
   // Read back as the game would, unless the same pack made from the same was.
   const wrong = (await Promise.all(there.map(async (p, i) => {
@@ -300,12 +315,12 @@ async function main () {
   }))).flat()
   lanes.close()
   if (wrong.length) throw new Error(`${wrong.length} faults in the packs:\n${wrong.slice(0, 40).join('\n')}`)
-  const { parts, files } = first.where
+  const { parts: fetched, files } = first.where
   if (!asked) fs.writeFileSync(PAGE, report(there.filter(p => p.chosen).map(p => ({ versions: spoken(p.protocols, p.version, options['minecraft-data']), chosen: p.chosen }))))
   if (!asked) fs.writeFileSync(AIMS, listed(aims(factsOf(FACTS, VERSION, newest), new Set(there.flatMap(p => p.chosen?.shown ?? []).filter(s => s.aimed).map(s => s.block.name)))))
   if (!asked) fs.writeFileSync(MADE, `{
   "version": ${JSON.stringify(VERSION)},
-  "fetched": ${JSON.stringify({ parts: parts.length, bytes: parts.reduce((n, p) => n + p.to - p.from, 0), files: files.length, used: files.reduce((n, f) => n + f.packed, 0) })},
+  "fetched": ${JSON.stringify({ parts: fetched.length, bytes: fetched.reduce((n, p) => n + p.to - p.from, 0), files: files.length, used: files.reduce((n, f) => n + f.packed, 0) })},
   "pieces": ${JSON.stringify(done.pieces)},
   "changed": ${first.made.length},
   "packs": [
@@ -319,7 +334,7 @@ ${Object.entries(started).map(e => `    ${e.map(v => JSON.stringify(v)).join(': 
   clear('made')
   console.log(`${lanes.done} versions worked through${before.size ? `, ${before.size} as they were` : ''}`)
   for (const v of versions) console.log(`${v.version}: ${v.items} of ${v.missingItems} items, ${v.files} files, ${v.size} bytes`)
-  console.log(`${files.length} files in ${parts.length} parts, ${parts.reduce((n, p) => n + p.to - p.from, 0)} bytes to fetch; ${done.entries} entries; recipe ${done.recipe}, table ${done.table}`)
+  console.log(`${files.length} files in ${fetched.length} parts, ${fetched.reduce((n, p) => n + p.to - p.from, 0)} bytes to fetch; ${done.entries} entries; recipe ${done.recipe}, table ${done.table}`)
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

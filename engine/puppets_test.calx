@@ -1,10 +1,10 @@
 /// Mobs on armor stands (`puppets`), as a game shows them that moves a stand over three ticks and turns its head at once.
 module puppets_test
 
-import likeness_test.{ARMOR, Client, GOLEM, OLDER, SADDLE, first, id_of, ids_gone, joined, one_entry_of, posed, ridden_by, walking, wearing}
-import puppets.{BESIDE, SHOULDER, drawn_early, drawn_late}
+import likeness_test.{ARMOR, Client, GOLEM, OLDER, SADDLE, first, id_of, ids_gone, joined, one_entry_of, posed, ridden_by, swallowed, walking, wearing}
+import puppets.{BESIDE, SHOULDER, WORN, drawn_early, drawn_late}
 import std.java.math.{cos, sin}
-import textures.bones.{SMALL_JOINT, Vec}
+import textures.bones.{JOINT, SMALL_JOINT, Vec}
 import textures.walks.{Walk}
 import turning.{PI, after, around, turned, way}
 import types.lpvec
@@ -108,7 +108,7 @@ impl Game {
                         let slot = usize(which & 0x7F)
                         if slot > 1 {
                             // What the mob itself wears is for its stand-in.
-                            if id == GOLEM { break }
+                            if not thing.stands { break }
                             assert(which == 5)
                             thing.wears = r.rest()
                             break
@@ -870,6 +870,50 @@ fn of_many_mobs_only_the_nearest_turn_their_parts_every_tick() ! Error {
     for _ in 0..4 { told.push(turns(c.waits(1))) }
     assert(told.all(|n| n >= 8 and n <= 15), "{told}")
     assert(told[0] + told[1] == 28 and told[2] + told[3] == 28, "{told}")
+}
+
+// The way `there` from the joint of its head is turned with that.
+fn on_head(s: Thing, there: Vec) -> Vec {
+    let turn = s.head.map(|n| n * PI / 180.0)
+    return turned(after(around(2, -turn[2]), after(around(1, -turn[1]), around(0, turn[0]))), there)
+}
+
+// The front of a block that a cube has inside is behind, and it is in the middle of the cube, also while that falls over.
+@test
+fn a_block_in_a_cube_faces_back_and_stays_in_its_middle() ! Error {
+    for client in [107, 340, 498, 754] {
+        var c = joined(client, 8usize)
+        var g = Game.new()
+        try g.takes(c.spawns_a("sulfur_cube", 5, 0.0))
+        try g.takes(c.gets("entity_metadata", one_entry_of(5, 0, 0, 0)))
+        try g.takes(c.gets("entity_equipment", swallowed(5, 1)))
+        for _ in 0..8 {
+            g.ticks()
+            try g.takes(c.waits(1))
+        }
+        for i in 0..18 {
+            var (block, outside): (Thing?, Thing?) = (none, none)
+            for one in g.things.values() {
+                if not one.stands { continue }
+                // The stack is as the server has it, and what the pack shows is not.
+                if one.wears == [1u8, 1, 0, 0] { block = some(one.copy()) } else { outside = some(one.copy()) }
+            }
+            let (some(its), some(other)) = (block, outside) else panic("{client}: no block")
+            let (a, b) = (on_head(its, Vec { x: 0.0, y: 0.0, z: 1.0 }), on_head(other, Vec { x: 0.0, y: 0.0, z: 1.0 }))
+            assert((a.x + b.x).abs() < 0.03 and (a.y + b.y).abs() < 0.03 and (a.z + b.z).abs() < 0.03 and its.yaw_to == other.yaw_to, "{client} {i} {its.head} {other.head}")
+            let up = on_head(its, Vec { x: 0.0, y: WORN, z: 0.0 })
+            let (from, to) = ([its.at[0] + up.x, its.at[1] + JOINT + up.y, its.at[2] + up.z], [other.at[0], other.at[1] + (if other.small { SMALL_JOINT } else { JOINT }), other.at[2]])
+            assert(is_at(from, to, 0.05), "{client} {i} {from} {to}")
+            if i == 0 {
+                var w = Writer.new()
+                w.i32(5)
+                w.u8(3)
+                try g.takes(c.gets("entity_status", w))
+            }
+            g.ticks()
+            try g.takes(c.waits(1))
+        }
+    }
 }
 
 // Where there are more mobs than the client gets stands for, each has all of its parts or none: no inside without its outside, and none that stays behind.

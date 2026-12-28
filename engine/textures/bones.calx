@@ -12,7 +12,7 @@ module textures.bones
 import std.image.png.{Decoded}
 import std.java.math.{acos, asin, atan2, cos, sin}
 import textures.cutout.{SIDES, list}
-import textures.picture.{Seen}
+import textures.picture.{Layout, Seen}
 import textures.shapes.{Cube, Part, Pose, Shape}
 import textures.walks.{Animation, Frame, POINTS, Pace, Track, Walk, Wave, What, less_rounds, swung}
 import wire.{Reader, WireError, Writer}
@@ -144,7 +144,7 @@ fn angles(t: Turn) -> [f64; 3] {
 
 /// The bones of `shape` by the names of their parts: each with its model, which has the picture `picture`. The first is the whole mob, and `names` has the
 /// others. A part comes after what it hangs on, so do the names. The parts in `without` are there without their boxes. With `seen`, which is what can be seen of that
-/// picture, a box is seen from inside too where it has holes.
+/// picture, a box is seen from inside too where it has holes. Where the shape has a layout of its picture, a side that isn't on that has nothing to be seen and is left out.
 pub fn bones(shape: Shape, names: List<String>, without: List<String>, picture: String, seen: Seen?) -> List<(Bone, List<u8>)> ! String {
     // For each part the bone it belongs to, and where it is there.
     var where = List<(usize, Placed)>()
@@ -288,6 +288,8 @@ pub const AFLOAT: u32 = 32
 const TINTED: str = ",\"tintindex\":0"
 /// How much larger what shines is, so that it isn't in the very place of what it lies on. 1.16.5 draws what is farther away first, and shows either of two in one place.
 const OVER: f64 = 1.01
+// What a model without boxes ends with, before its last bracket.
+const NO_BOXES: str = "[]"
 
 /// Whether an armor stand without a size wears a bone whose joint is at `at` (`joints`). The crosshair and arrows go through that one, and it has no outline of its own.
 /// But a game draws it only while it sees the place half a block around its feet, so what it wears must not begin far above them. And one that doesn't light it `by_box`
@@ -312,7 +314,7 @@ pub fn worn(made: List<(Bone, List<u8>)>, how: u32) -> List<(Bone, List<u8>)> {
         let size = (one.0.scale / of_head * (if how & SHINES != 0 { OVER } else { 1.0 })).min(LARGEST)
         // Before the last bracket and the end of the line.
         var text = one.1[..one.1.len() - 2]
-        if how & FILLED != 0 and one.0.is_empty() {
+        if how & FILLED != 0 and text[text.len() - 2..] == NO_BOXES.to_bytes()[..] {
             _ = text.pop()
             text.extend("\{\"from\":[8,8,8],\"to\":[8.01,8,8.01],\"faces\":\{\"up\":\{\"uv\":[0,0,1,1],\"texture\":\"#0\"\}\}\}]".to_bytes())
         }
@@ -537,14 +539,14 @@ fn model(shape: Shape, boxes: List<(Cube, Placed)>, smaller: f64, picture: Strin
         let (low, high) = (Vec { x: a.x.min(z.x), y: a.y.min(z.y), z: a.z.min(z.z) }, Vec { x: a.x.max(z.x), y: a.y.max(z.y), z: a.z.max(z.z) })
         let size = (f64(shape.width) * f64(b.stretch.0), f64(shape.height) * f64(b.stretch.1))
         let more = if angle == 0.0 { String("") } else { ",\"rotation\":\{\"origin\":{written(middle)},\"axis\":\"{["x", "y", "z"][lean]}\",\"angle\":{angle}\}" }
-        let faces = faces_of(b, corners, low, high, turn, size, false)
+        let faces = faces_of(b, corners, low, high, turn, size, false, shape.laid)
         if faces.is_empty() { continue }
         if not out.is_empty() { out.push(',') }
         out.push_str("\{\"from\":{written(low)},\"to\":{written(high)}{more},\"faces\":\{{faces.map(|f| f.1.copy()).join(",")}\}\}")
         // A game draws a mob's box from inside too, which is seen through the holes in its picture. A model's isn't, so each side is there once more, flat and the other way around.
         let dots = seen else continue
         let inner = insides(b, size, dots) else continue
-        for (side, face) in faces_of(inner, corners, low, high, turn, size, true) {
+        for (side, face) in faces_of(inner, corners, low, high, turn, size, true, shape.laid) {
             let (from, to) = flat(side, low, high)
             out.push_str(",\{\"from\":{written(from)},\"to\":{written(to)}{more},\"faces\":\{{face}\}\}")
         }
@@ -691,8 +693,8 @@ fn beyond(a: f64, b: f64, whole: f64) -> f64 {
 // How large side `side` of a box is. One without a thickness has sides that aren't there.
 fn area(b: Cube, side: usize) -> f32 { return match side { 0 | 1 => b.size[0] * b.size[2], 2 | 3 => b.size[0] * b.size[1], _ => b.size[2] * b.size[1] } }
 
-// Each side as which one it is in the model, and what that says of it. From `within` it is the one across from it that has the same corners.
-fn faces_of(b: Cube, corners: List<Vec>, low: Vec, high: Vec, turn: Turn, size: (f64, f64), within: bool) -> List<(usize, String)> {
+// Each side as which one it is in the model, and what that says of it. From `within` it is the one across from it that has the same corners. One that has no place on `layout` isn't there.
+fn faces_of(b: Cube, corners: List<Vec>, low: Vec, high: Vec, turn: Turn, size: (f64, f64), within: bool, layout: Layout?) -> List<(usize, String)> {
     let pictures = pictures_of(b, size)
     let out_of = [Vec { y: 1.0 }, Vec { y: -1.0 }, Vec { z: -1.0 }, Vec { z: 1.0 }, Vec { x: 1.0 }, Vec { x: -1.0 }]
     var out = List<(usize, String)>()
@@ -704,7 +706,15 @@ fn faces_of(b: Cube, corners: List<Vec>, low: Vec, high: Vec, turn: Turn, size: 
         let now = if away.y < -0.5 { 0usize } else if away.y > 0.5 { 1 } else if away.z < -0.5 { 2 } else if away.z > 0.5 { 3 } else if away.x < 0.0 { 4 } else { 5 }
         let seen_as = if within { now ^ 1 } else { now }
         let (c0, c1, c2, c3) = CORNERS[side]
-        let (u1, v1, u2, v2) = pictures[side]
+        var (place, whole) = (pictures[side], size)
+        if let laid = layout {
+            // How many dots of the picture one of the box's is.
+            let (across, down) = (f64(b.stretch.0), f64(b.stretch.1))
+            let there = laid.place((place.0 / across, place.1 / down, place.2 / across, place.3 / down)) else continue
+            place = there
+            whole = (f64.nearest(laid.side), f64.nearest(laid.side))
+        }
+        let (u1, v1, u2, v2) = place
         // Where in the picture each corner of the side is, as a model counts them: left above, left below, right below, right above.
         var at: [(f64, f64); 4] = [(0.0, 0.0), (0.0, 0.0), (0.0, 0.0), (0.0, 0.0)]
         for (corner, pu, pv) in [(c0, u2, v1), (c1, u1, v1), (c2, u1, v2), (c3, u2, v2)] {
@@ -718,7 +728,7 @@ fn faces_of(b: Cube, corners: List<Vec>, low: Vec, high: Vec, turn: Turn, size: 
                 4 => (south, not up),
                 _ => (not south, not up),
             }
-            at[match (right, below) { (false, false) => 0usize, (false, true) => 1, (true, true) => 2, _ => 3 }] = (pu * 16.0 / size.0, pv * 16.0 / size.1)
+            at[match (right, below) { (false, false) => 0usize, (false, true) => 1, (true, true) => 2, _ => 3 }] = (short(pu * 16.0 / whole.0, layout), short(pv * 16.0 / whole.1, layout))
         }
         let straight = at[0].0 == at[1].0
         let uv = if straight { [at[0].0, at[0].1, at[2].0, at[2].1] } else { [at[3].0, at[3].1, at[1].0, at[1].1] }
@@ -727,6 +737,9 @@ fn faces_of(b: Cube, corners: List<Vec>, low: Vec, high: Vec, turn: Turn, size: 
     }
     return out
 }
+
+// A place on a picture in as few digits as show it: to a thousandth where a side begins farther in than that (`Layout.place`).
+fn short(n: f64, layout: Layout?) -> f64 { return if layout == none { n } else { (n * 1000.0 + 0.5).floor() / 1000.0 } }
 
 fn is_far(n: f64, low: f64, high: f64) -> bool { return (n - low).abs() > (n - high).abs() }
 
