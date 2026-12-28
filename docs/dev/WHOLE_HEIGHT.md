@@ -5,8 +5,9 @@ Games up to 1.16.5 know 256 blocks of height, y 0 to 255. An overworld on 26.4.1
 
 > **State: on by default.** `whole_height = false` turns it off. Measured in Mojang's own 1.8.9, 1.12.2, 1.13.2, 1.14.4 and 1.16.5 and with bots on every version up to 1.16.5. See [What was seen](#what-was-seen).
 
-**F3 is off by 64 deep down and high up.** Below y 40 it reads 64 more than the server's height, and above y 208 64 less. Between y 56 and 176 the two are always the same. A coordinate in the chat, on a sign or in a command is the
-server's everywhere.
+**F3 is off by 64 in a mine, and near a tall building.** Below y 32 it reads 64 more than the server's height, and goes on doing so until the player is back at y 56. Beside something that is built
+above y 255 it reads 64 less, from y 224 up and until they are below 208. Everywhere else the two are the same, and a coordinate in the chat, on a sign or in a command is the server's at any height.
+[What shows a height](#what-shows-a-height) has the rest.
 
 The code is in `engine/steps/s754_755`: `window.calx` decides where it is, `shift.calx` moves it, and `world.lift` is the one place that says how much
 higher the client's heights are than the server's. Whoever adds something with a height asks there: `lift` for what goes to the client, `told_lift` for what comes from it.
@@ -19,20 +20,29 @@ which comes before the first chunk, and at each teleport. An overworld has three
 | Window | Shows | The client's heights | Goes to another |
 |---|---|---|---|
 | Low | y -64 to 191 | 64 higher | up again at y 56 |
-| True | y 0 to 255 | the server's | down below y 40, up from y 208 on |
-| High | y 64 to 319 | 64 lower | down again below y 176 |
+| True | y 0 to 255 | the server's | down below y 32, up from y 224 on if there is something to see up there |
+| High | y 64 to 319 | 64 lower | down again below y 208, or when there is nothing to see up there |
 
-So between y 56 and 176 the heights on F3, in `/tp` and on signs are always the server's. A taller world of a data pack has more windows, and one of 256 blocks
+So between y 56 and 208 the heights on F3 are always the server's. A taller world of a data pack has more windows, and one of 256 blocks
 or fewer, such as the Nether and the End, has one and never moves.
 
-**Not back and forth.** The blocks between the way there and the way back are for that. Who works right there, on a stair up and down, passes both all the time, so within ten minutes
-of a move it goes back only when the player is within 26 blocks of the lower edge or 32 of the upper one. A stair from y 34 to 60, up and down for five minutes, moves it twice.
+**Only for something to see.** A move costs the player a moment, so it doesn't come before it has to. The step notes how high each chunk has blocks (`Window.reaches`), and the window goes up only when
 
-**A good moment.** It waits while a block is being dug or a sign written on, while the player is in the air for the length of a jump, and until what they steer stands still. Within 24 blocks of the edge it waits for nothing.
+- something within 5 chunks is above y 255 and the player is at y 224 or higher,
+- or the player is at y 246 or higher and something beside them reaches y 240, from where they could build on,
+- or, up to 1.13.2, the player is at y 256 or higher. Those games keep whatever is up there in the section below 256 and draw it only if they see that one, so somebody who flies there sees neither mobs nor themselves, and on
+  1.8 it is dark there (run 52393020925).
 
-**Falling and flying.** Such a player is counted as where they will be in half a second, but a dive that ends on the land doesn't move it, or it would come right back. These games draw
-their clouds at their own y 128 and a dark sky for who is under their own y 63. On the way down from High to True the one is just above the other, so the move is asked for as many ticks ahead as
-the chunks and the line take, and comes as the player gets through the clouds.
+Whoever flies over the land on 1.14 to 1.16.5, or falls out of the sky there, has no move at all.
+
+**Not back and forth.** The blocks between the way there and the way back are for that. Who works right there, on a stair up and down, passes both all the time, so for ten minutes
+after a move up it goes down again only below y 24, and leaves the upper window only below y 176.
+
+**A good moment.** Going down it moves as soon as the player stands still between y 32 and 24, at any good moment below that, and at once below y 16. A good moment is none while a block is being dug or a sign written on, while the
+player is in the air for the length of a jump, and until what they steer stands still. Who climbs or swims is not in a jump, however long it takes them.
+
+**Falling and flying.** Such a player is counted as where they will be when the chunks have come and the line has carried them, half a second to one and a half ahead. A dive that ends on the land doesn't move it, or it would come right back,
+and who falls beside a tower gets the window for the ground on the way, high over the land.
 
 ## How it moves
 
@@ -47,9 +57,9 @@ the chunks and the line take, and comes as the player gets through the clouds.
 At most 5 MiB are set aside, and the 25 around the player always are. Who joins and is teleported at once has the whole land on its way still, and it would be ten times as much. The chunks
 that were too many for that are asked for one by one behind the move (`Ctx.resend_chunk`).
 
-On a slow line the game draws some pictures in between, and in those nothing may be above where it will be: a player over the land doesn't notice that it comes up, but one under it sees
-the dark. So where the client's heights rise, the player goes first and their chunk right behind, and where they fall, the chunks go first, the farthest of them before the others, and the player last.
-Entities come behind the chunks both times, since up to 1.13.2 the game draws only those whose chunk was there before them.
+On a slow line the game draws some pictures in between, and the player should see as little as possible in those. So the chunk they are in goes first and their own place right behind it, with nothing in between: there is no picture in which they
+stand inside of the rock, or fall. The other chunks follow, the nearest first, and then the entities. Only a move up to High goes the other way round, the farthest chunk first and the player last: the land would come nearer, and so it goes further
+away, where these games don't draw it. Entities come behind the chunks both times, since up to 1.13.2 the game draws only those whose chunk was there before them.
 
 The player's new place is a `position` that is relative in all, so speed, a fall and the look stay. Whoever steers a horse or a boat goes with a `vehicle_move`. A boat, a minecart and a mount somebody
 else steers would glide to a new place for three ticks, so they are taken away and come back.
@@ -57,6 +67,9 @@ else steers would glide to a new place for three ticks, so they are taken away a
 **A death.** Who dies in a mine and wakes up over it comes into another window. From 1.14 on the game keeps its chunks then (`ClientPacketListener.handleRespawn`), and the server takes none away from
 a dead player but sends them all again. So the ones from before are taken away with the player's first place, or they would stand inside of what lay around them down there. The game holds still until
 the chunk under it is there. Up to 1.13.2 it gets a new world anyway ([why](../steps/notes/s404_477.md#a-respawn-in-the-same-dimension)). If the window is the same one, nothing is taken away.
+
+**What goes by the player's way.** Some steps work out from one place of the player to the next how fast they are: the bubbles of soul sand and magma, Levitation and Slow Falling on 1.8 to 1.12.2, an elytra on 1.8 and rockets on 1.9 to 1.10.2. For them
+64 blocks at once would be a leap. They take them off (`types.height.Lifted`), so all of these go on through a move.
 
 **What is on its way.** The game answers a teleport as it carries it out. Whatever it sent before that answer counts from the old window,
 and whatever comes behind it from the new one. That holds with any latency, because both directions keep their order. The server never
@@ -130,4 +143,16 @@ were 4.9 and 6.4 ms all at once and 4.7 and 3.1 in portions with 5, and 25.6 and
   it was there in 24 of 24 (runs 52192392582, 52192395800, 52192399415 and 52192402686). In 4 of 5 other falls it was there in the first picture after the landing, and in one it took 0.5 to
   1.5 seconds more (run 52193311146), where without that chunk it was missing in all pictures of 5 falls (run 52193314392). 1.8.9 lacked a strip of it in 1 of 6, and 1.12.2, 1.14.4 and 1.16.5 had it before too. Who lands on a horse gets no
   such chunk. How it is on a computer with a graphics card wasn't tried.
-- **Tab after `/tp`** fills in the game's own height, so there it is off by 64 as F3 is.
+
+## What shows a height
+
+| What | Where the window is Low or High |
+|---|---|
+| F3, and mods that show or save a height, such as a minimap's waypoints | the game's own, 64 off |
+| F3+C and F3+I, from 1.13 on | they copy the game's own height too, so a `/tp` made of it goes 64 blocks wrong |
+| `~` in a command | right: the server works it out |
+| Tab after `/tp`, from 1.13 on | `~ ~ ~`, which is right. Without the window it would fill in the block the player looks at |
+| What a command answers, such as `/locate` and `/tp`, and chat | the server's own words |
+| Signs, books, command blocks and what they say | the server's. Where they stand moves with the window, there and back |
+| Structure blocks and jigsaw blocks | their numbers count from the block, so they are right |
+| A compass, a lodestone's too, and maps | they know no height |

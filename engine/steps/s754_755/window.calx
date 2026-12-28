@@ -75,6 +75,9 @@ const LIGHT: usize = 18 * 4096
 /// Moves after which a dig no longer keeps the window where it is: ten seconds.
 const LONG_DIG: i32 = 200
 
+/// How long a client may take to draw all of the land again, in ticks.
+const DRAWS: i64 = 600
+
 /// How long it waits for the chunks at most, in ticks.
 const LONGEST: i32 = 100
 
@@ -191,6 +194,10 @@ pub struct Window {
     /// How much is set aside, in bytes at the most, and the chunks that were too many for that: they are asked for behind the move.
     aside: usize = 0
     pub later: List<i64> = []
+    /// Where the client's player waits for the land of a teleport, and the ID of the teleport that put them there, until the client has carried out the one behind it.
+    pub away: (f64, i32)? = none
+    /// The chunks the client still has as they were in another window, until they come again.
+    wrong: Map<i64, bool> = Map<i64, bool>()
     /// The chunks it still has from before the player died in this same world, until they have a place again.
     pub stale: List<i64> = []
     pub things: Map<i32, Thing> = Map<i32, Thing>()
@@ -222,6 +229,12 @@ pub struct Window {
 pub fn key(x: i32, z: i32) -> i64 { return (i64(x) << 32) | (i64(z) & 0xFFFFFFFF) }
 
 pub fn chunk_of(k: i64) -> (i32, i32) { return (i32.wrap(k >> 32), i32.wrap(k)) }
+
+/// The chunk of a player at `x`, `z`.
+pub fn chunk_key(x: f64, z: f64) -> i64 {
+    let (cx, cz) = chunk_at(x, z)
+    return key(cx, cz)
+}
 
 fn chunk_at(x: f64, z: f64) -> (i32, i32) { return (i32.saturate((x / 16.0).floor()), i32.saturate((z / 16.0).floor())) }
 
@@ -344,9 +357,22 @@ impl Window {
     }
 
     /// The chunk the player is in.
-    pub fn here(self) -> i64 {
-        let (x, z) = chunk_at(self.x, self.z)
-        return key(x, z)
+    pub fn here(self) -> i64 { return chunk_key(self.x, self.z) }
+
+    /// Whether it has moved so lately that a client may still have a lot to draw.
+    pub fn just_went(self) -> bool {
+        let (at, _) = self.went else { return false }
+        return self.clock - at < DRAWS
+    }
+
+    /// Whether the client says at `x` that its player is where they wait for the land (`shift.waits_away`), which nobody has to hear.
+    pub fn stands_away(mut self, x: f64) -> bool {
+        let (far, id) = self.away else { return false }
+        if (x - far).abs() > NEAR { return false }
+        // Up to 1.8 the answer comes behind the place, and from 1.9 on in front of it.
+        if let at = self.asked.position(|a| a.id == id) { self.asked[at].seen = true }
+        self.answering = false
+        return true
     }
 
     /// Whether it has waited long enough, or for all it needs.
@@ -398,6 +424,7 @@ impl Window {
     pub fn all(self) -> List<i64> {
         var all = self.stale.copy()
         for (k, _) in self.chunks { all.push(k) }
+        for (k, _) in self.wrong { all.push(k) }
         return all
     }
 
@@ -413,13 +440,15 @@ impl Window {
         return old
     }
 
-    /// The window to come is there. Gives the chunks the client still has as they were, which are no longer among those it has.
-    pub fn shown(mut self) -> List<i64> {
+    /// The window to come is there. Gives the chunks the client has to lose of those it still has as they were, which are no longer among those it has. That is all of them,
+    /// or with `thins` one of every five, so that each of the others has one of these beside it.
+    pub fn shown(mut self, thins: bool) -> List<i64> {
         var old: List<i64> = []
         var all = Map<i64, bool>()
         for (k, aside) in self.chunks {
             if aside { all.insert(k, false) } else {
-                old.push(k)
+                let (x, z) = chunk_of(k)
+                if thins and (x + 2 * z) % 5 != 0 { self.wrong.insert(k, true) } else { old.push(k) }
                 _ = self.talls.remove(k)
             }
         }
@@ -427,9 +456,30 @@ impl Window {
         return old
     }
 
+    /// The client gets the chunk `k` as it is now.
+    pub fn came(mut self, k: i64) {
+        self.chunks.insert(k, false)
+        if not self.wrong.is_empty() { _ = self.wrong.remove(k) }
+    }
+
+    /// The chunks that lie wrong and that the player has come to, which the client has to lose: a player waits in front of one that is missing, and stands on one that is there.
+    pub fn met(mut self) -> List<i64> {
+        var all: List<i64> = []
+        if self.wrong.is_empty() { return all }
+        let (cx, cz) = chunk_at(self.x, self.z)
+        for dx in -1..2 {
+            for dz in -1..2 {
+                let k = key(cx + dx, cz + dz)
+                if self.wrong.remove(k) != none { all.push(k) }
+            }
+        }
+        return all
+    }
+
     /// The client no longer has the chunk `k`.
     pub fn lost(mut self, k: i64) {
         _ = self.chunks.remove(k)
+        _ = self.wrong.remove(k)
         _ = self.talls.remove(k)
         self.later.retain(|l| l != k)
         self.lacks_not(k)
@@ -464,6 +514,7 @@ impl Window {
         let at = self.asked.position(|a| a.id == id) else { return false }
         let one = self.asked[at]
         for _ in 0usize..at + 1 { _ = self.asked.remove(0usize) }
+        if let (_, away) = self.away { if id != away and not self.asked.any(|a| a.id == away) { self.away = none } }
         if one.ours and not one.seen { self.answering = true }
         let took = self.clock - one.at
         // The first ones wait for a game that loads.
@@ -793,6 +844,28 @@ fn who_falls_as_it_moves_lands_once() {
         w.moved(8.0, y, 8.0)
         w.goes(by)
         assert(not w.lands(true), "{y}")
+    }
+}
+
+@test
+fn a_game_that_hides_what_has_a_gap_beside_it_loses_every_fifth_chunk() {
+    for thins in [false, true] {
+        var w = somebody()
+        w.chunks.insert(key(0, 0), true)
+        for x in -10..11 { for z in -10..11 { if x != 0 or z != 0 { w.chunks.insert(key(x, z), false) } } }
+        let gone = w.shown(thins)
+        assert(gone.len() == (if thins { 88usize } else { 440usize }) and w.chunks.len() == 1usize, "{gone.len()}")
+        for x in -9..10 {
+            for z in -9..10 {
+                let holes = [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)].count(|by| gone.contains(key(x + by.0, z + by.1)))
+                assert(holes == (if thins { 1usize } else { 5usize }) or (x.abs() + z.abs() <= 1), "{x} {z}: {holes}")
+            }
+        }
+        // What comes is as it is now. The player waits for the rest in front of it, and doesn't stand on what isn't there any more.
+        w.came(key(4, 1))
+        w.moved(65.0, 40.0, 8.0)
+        let met = w.met()
+        assert(met.len() == (if thins { 6usize } else { 0usize }) and not met.contains(key(4, 1)) and w.met().is_empty(), "{met.len()}")
     }
 }
 

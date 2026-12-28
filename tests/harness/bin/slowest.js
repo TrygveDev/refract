@@ -142,7 +142,8 @@ async function goDown (protocol) {
   const arrived = protocol >= 107 ? [['teleport_confirm', { teleportId: 2 }]] : [1, 2, 3, 4].map(n => ['transaction', { windowId: 0, action: -n, accepted: true }])
   const packets = [...sent([...join, place(8, 60, 8), ...view(), ...crowd]), ...arrived.map(p => [1, serializePacket(own, 'play', 'toServer', ...p)]), at(60)]
   const [begin, down] = [packets.length, sent(view())]
-  packets.push(at(39.5), at(39), ...down)
+  // Under y 16 it waits for nothing.
+  packets.push(at(15.5), at(15), ...down)
   const spent = await spentOn(protocol, 'both', Buffer.concat(packets.map(([way, p]) => both(way, p))), ['--settings', 'whole_height = true'])
   return [{ name: 'the window onto the world moves', often: false, spent: Math.max(...spent.slice(begin)) }]
 }

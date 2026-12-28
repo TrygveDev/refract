@@ -215,6 +215,7 @@ struct Got {
     // Of the last chunk: whether it is a whole one, and its sections.
     whole: bool = false
     mask: i32 = 0
+    bytes: usize = 0
     // The chunks the host is asked for.
     chunks: List<(i32, i32)>
 }
@@ -232,6 +233,7 @@ fn told(t: mut Translator, client: i32, name: str, body: own Writer) -> Got ! Er
         var r = Reader.new(out.body(p))
         try r.skip(8usize)
         got.whole = try r.bool()
+        got.bytes = out.body(p).len()
         got.mask = if client == 47 { i32(try r.u16()) } else { try r.varint() }
     }
     return got
@@ -269,6 +271,40 @@ fn many_blocks_at_once_bring_the_chunk_anew_up_to_1_13_2() ! Error {
         gone.i32(0)
         _ = try told(mut t, client, "unload_chunk", gone)
         assert((try told(mut t, client, "map_chunk", sections_of([0]))).whole, "{client}")
+    }
+}
+
+// The server puts the player at 1.5, `y`, 1.5.
+fn put_at(y: f64) -> Writer {
+    var w = Writer.new()
+    w.varint(9)
+    for v in [1.5, y, 1.5, 0.0, 0.0, 0.0] { w.f64(v) }
+    for _ in 0..3 { w.i32(0) }
+    return w
+}
+
+@test
+fn a_teleport_soon_after_the_window_moved_has_the_land_drawn_again() ! Error {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    for client in protocols() {
+        if client > 754 { continue }
+        var t = joined(mut atlas, client, false, "whole_height = true")
+        t.clock(1000)
+        _ = try told(mut t, client, "position", put_at(70.0))
+        assert((try told(mut t, client, "map_chunk", sections_of([0]))).whole, "{client}")
+        // Down where the window has to move: the client waits far away and gets the land there, and then its place.
+        let waits = try told(mut t, client, "position", put_at(-50.0))
+        assert(waits.names.contains("position") and not waits.names.contains("map_chunk"), "{client}: {waits.names}")
+        let there = try told(mut t, client, "map_chunk", sections_of([0]))
+        // One that has no less in it than before keeps the entities of the old one up to 1.12.2 (`s340_393.chunk`).
+        assert(there.whole == (client >= 393) and there.mask == 1 and there.names.contains("position"), "{client}: {there.names} {there.whole} {there.mask}")
+        // On from there: a part of the chunk with nothing in it. Long after that none.
+        for (at, n) in [(1010i64, 1usize), (2000i64, 0usize)] {
+            t.clock(at)
+            let got = try told(mut t, client, "position", put_at(-48.0))
+            assert(got.names.count(|name| name == "map_chunk") == n and got.names[0] == "position", "{client}: {got.names}")
+            assert(not got.whole and got.mask == 0 and got.bytes < 20, "{client}: {got.bytes}")
+        }
     }
 }
 

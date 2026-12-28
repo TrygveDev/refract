@@ -70,7 +70,7 @@
   {"up_to": "1.18.2", "from": "1.14", "what": "a loom offers the curly border and the bricks without their banner pattern too, and a click on one of them does nothing", "how": "measured"},
   {"up_to": "1.16.5", "readme": "Players see 256 of the world's 384 blocks of height at a time, those around them."},
   {"up_to": "1.16.5", "what": "players see 256 of the world's 384 blocks of height at a time, those around them", "how": "measured"},
-  {"up_to": "1.16.5", "what": "in a deep mine and high up in the air, the height on F3 is 64 off", "how": "measured"},
+  {"up_to": "1.16.5", "what": "in a deep mine, and high up beside a tall building, the height on F3 is 64 off", "how": "measured"},
   {"up_to": "1.16.5", "what": "one quick click is enough to break a candle, which takes the button for a moment on 26.4.1", "how": "measured", "while": "touch candle"},
   {"up_to": "1.16.5", "from": "1.9", "what": "with the pack, the flame of a candle is as large as that of a torch, comes within a second after it is lit, and is only there on the 16 nearest blocks with candles", "how": "measured"},
   {"up_to": "1.16.5", "what": "a spyglass zooms without showing its rim", "how": "measured"},

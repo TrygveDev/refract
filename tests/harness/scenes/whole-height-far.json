@@ -38,7 +38,7 @@
     { "command": "fill 110 60 98 110 300 98 minecraft:stone_bricks" },
     { "command": "tp {player} 103.5 200 94.5 -63 -20" },
     { "wait": 2000 },
-    { "command": "effect give {player} minecraft:levitation infinite 6 true" },
+    { "command": "effect give {player} minecraft:levitation infinite 10 true" },
     { "record": "up beside a tower", "marks": "(C>S play teleport_confirm 0x00 5B|S>C play window_items)", "late": 200 },
     { "wait": 7000 },
     { "command": "effect give {player} minecraft:levitation infinite 0 true" },

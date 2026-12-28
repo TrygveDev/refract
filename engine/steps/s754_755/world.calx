@@ -17,7 +17,7 @@ module steps.s754_755.world
 import nbt.tag.{Form, copy, read, skip, write}
 import std.nbt.{Tag}
 import steps.s754_755.store.{Store}
-import steps.s754_755.window.{best}
+import steps.s754_755.window.{best, chunk_of}
 import types.chunk.{bits_for}
 import types.tiles.{copy_lifted, number_at}
 import types.v116
@@ -339,6 +339,18 @@ pub fn chunk(store: Store, first: i32, was: i64?, r: mut Reader, w: mut Writer) 
     w.varint(count)
     w.raw(shown_entities.into_bytes())
     return (blocks, biomes, top)
+}
+
+/// `map_chunk` of the chunk `k` that the client has (`window.key`), with nothing in it: a part of it without a section, the heights or a block entity.
+pub fn same_chunk(k: i64, w: mut Writer) {
+    let (x, z) = chunk_of(k)
+    w.i32(x)
+    w.i32(z)
+    w.bool(false)
+    w.varint(0)
+    write(mut w, Form.Named, some(Tag.Compound(LinkedMap<String, Tag>())))
+    w.varint(0)
+    w.varint(0)
 }
 
 // A chunk without blocks gets one empty section, as its lowest: 1.16.5 reads a chunk with no

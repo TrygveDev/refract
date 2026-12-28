@@ -65,7 +65,7 @@ Every single version, how each number is counted, and what was played in Mojang'
 
 - **On Windows everyone has to join again after a `restart`**, whatever version they play. Calcite can't restart by itself there: it stops, and
   whatever runs your server has to start it again. On Linux everyone stays on, and older games load the world anew where they stood.
-- **1.16.5 and older see 256 blocks of height at a time**, those around the player. They can go everywhere, but in a deep mine and high up [the height on F3 is 64 off](#the-whole-height).
+- **1.16.5 and older see 256 blocks of height at a time**, those around the player. They can go everywhere, but in a deep mine, and high up beside a tall building, [the height on F3 is 64 off](#the-whole-height).
 - **1.8** opens elytra by pressing jump twice in the air, turns come a little late, and a wall hurts more on a slow line.
 - **On a server in online mode, players on 1.19.2 and older can't chat** until you [change one setting](#chat-on-a-server-in-online-mode).
 - **Many older players take a lot of the server's time.** On GitHub's small machines Refract took 7 to 16 ms of each tick for 20 bots on a mix of versions with the pack, who built and flew about all the time, and
@@ -326,15 +326,16 @@ startup. New settings are added to your file by themselves.
 
 Minecraft 1.16.5 and older has 256 blocks of height, from y 0 to 255. The overworld on a 26.4.1 server
 has 384, from y -64 to 319. Players on those versions see 256 of them at a time, and which ones goes with
-the player: from y 0 to 255 near the ground, from y -64 to 191 in a mine, and from y 64 to 319 on a high mountain.
+the player: from y 0 to 255 nearly everywhere, from y -64 to 191 in a mine, and from y 64 to 319 on a tall building.
 So they can go, dig and build everywhere.
 
-**Deep down and high up the height on F3 is off by 64.** Below y 40 it reads 64 more than the server's, and above y 208 64 less, so a player who writes down where a base is
-should know that. Between y 56 and 176 the two are always the same. Coordinates in chat, on signs and in commands are the server's everywhere. Tab in a command such as `/tp` fills in `~ ~ ~`, the
-player's own place, and not the block they look at.
+**In a mine the height on F3 is 64 too high.** That begins below y 32 and ends when the player is back at y 56. Beside something that is built above y 255 it is 64 too low, from y 224 up. Everywhere else it is right, so somebody
+who writes down where a base is should know that. The same goes for a minimap or another client mod that shows a height. Coordinates in chat, on signs and in commands are the server's everywhere, and `~` in a command is right too. Tab in a
+command such as `/tp` fills in `~ ~ ~`, the player's own place, and not the block they look at.
 
-- **It moves when a player gets below y 40 or above y 208**, and back again between y 56 and 176. In a mine there is nothing to see of it but a picture that stands still for a
-  moment. Up in the air the land is gone for a moment, on a slow connection for up to a second, and mobs for a fifth of a second.
+- **It moves when a player gets below y 32**, as soon as they stand still, and back again at y 56. Who goes up and down there all the time has it less often. There is nothing to see of it but a picture that stands still for a moment.
+- **High up it moves only if there is something to see**: from y 224 on, if something nearby is built above y 255. The land below is gone for a moment then, on a slow connection for up to a second, and mobs for a fifth of a second.
+  A tower further than 80 blocks away, or seen from the ground, ends at y 255 for these players.
 - **The Nether, the End** and other worlds of 256 blocks or fewer never move. Players on 1.17 and newer see the whole world and never notice this setting.
 
 With `whole_height = false` these players see the same 256 blocks all the time, and nothing ever moves. [True heights](#true-heights) says which.

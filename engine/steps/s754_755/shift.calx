@@ -9,7 +9,7 @@ module steps.s754_755.shift
 import session.{Seen}
 import step.{Ctx, Handler, Quick}
 import steps.s754_755.store.{Store}
-import steps.s754_755.window.{Asked, Kept, STEERED, Teleport, Thing, Wheel, chunk_of, key}
+import steps.s754_755.window.{Asked, Kept, STEERED, Teleport, Thing, Wheel, chunk_key, chunk_of, key}
 import steps.s754_755.world
 import types.height.{MOVED}
 import types.v116
@@ -25,8 +25,16 @@ const RELATIVE_Z: i8 = 4
 /// 1.16, the first that gets off with a `position`.
 const GETS_OFF: i32 = 735
 
+/// So far off a client draws nothing of where the player was: 32 chunks to each side are the most.
+const AWAY: f64 = 2048.0
+
 /// 1.9, the first that names the teleport it answers, before the place.
 const CONFIRMS: i32 = 107
+
+/// 1.14, the first that draws a section only if the client has the four chunks around its own (`RenderChunk.hasAllNeighbors`, 1.14.4 jar), and the first with an engine for
+/// light: what it takes out of it for every chunk that goes makes the picture stand still for as long as a second, if all of the land goes at once
+/// (`LayerLightSectionStorage.markNewInconsistencies`). So of the chunks that lie wrong only every fifth goes, which hides all the others until theirs come.
+const HIDES: i32 = 477
 
 /// The number of the `transaction` behind a `vehicle_move` of the step's own.
 pub const FENCE: i16 = -31754
@@ -49,12 +57,42 @@ pub fn follow(ctx: mut Ctx<Store>, ground: bool) {
     want(mut ctx, to, x, z)
 }
 
-// 1.13.2 draws the land around the player at once, but only what has changed since it was last put in its queue, and there it stays behind all that was
-// nearer to a player high up (`RenderGlobal.setupTerrain`, 1.13.2 jar). One chunk that comes again counts for the eight around it too.
-fn lands(ctx: mut Ctx<Store>, ground: bool) {
-    if not ctx.store.window.lands(ground) { return }
-    let (x, z) = chunk_of(ctx.store.window.here())
-    ctx.resend_chunk(x, z)
+fn lands(ctx: mut Ctx<Store>, ground: bool) { if ctx.store.window.lands(ground) { redraw(mut ctx) } }
+
+// Has the client draw the land around the player again. From 1.9 on it draws the nearest at once, but only what has changed since it was last put in the queue, and there
+// it stays behind all that was nearer to where the player was then (`RenderGlobal.setupTerrain`, 1.13.2 jar, and `LevelRenderer.setupRender`, 1.14.4 jar). A chunk that
+// comes without any section changes nothing and counts as a change of it and the eight around it.
+fn redraw(ctx: mut Ctx<Store>) {
+    let k = ctx.store.window.here()
+    if ctx.store.window.chunks.get(k) == none { return }
+    var w = Writer.new()
+    world.same_chunk(k, mut w)
+    ctx.to_client("map_chunk", w)
+}
+
+// The client waits far away while the land comes that a teleport of the server's leads to.
+//
+// It draws what it sees, and keeps what it had drawn of the rest until the player looks there: rock would hang in the sky, for as long as it has more to draw
+// than it can (8 seconds on 1.13.2 without a graphics card). It throws all of that away only when the player is further off than it draws
+// (`ViewFrustum.updateChunkPositions`, 1.8.9 to 1.13.2 jars, and `ViewArea.repositionCamera`, 1.14.4 jar). Then it looks like any other teleport: the sky, and the land from
+// the nearest on. The client has no chunk there, so its player stands still and says nothing.
+fn waits_away(ctx: mut Ctx<Store>, t: Teleport, x: f64, y: f64, z: f64, to: i32) {
+    let known = ctx.store.window.chunks.get(chunk_key(x, z)) != none
+    if not known or ctx.store.mount != none or t.flags != 0 { return }
+    let id = ctx.store.window.issue()
+    let far = if x > 0.0 { x - AWAY } else { x + AWAY }
+    ctx.store.window.away = some((far, id))
+    var w = Writer.new()
+    w.f64(far)
+    w.f64(y + f64(world.lift_in(ctx.store, to)))
+    w.f64(z)
+    w.f32(t.yaw)
+    w.f32(t.pitch)
+    w.i8(0)
+    w.varint(id)
+    ctx.to_client("position", w)
+    let told = ctx.store.window.told
+    ctx.store.window.ask(Asked { id: id, first: told, ours: true })
 }
 
 fn want(ctx: mut Ctx<Store>, to: i32, x: f64, z: f64) {
@@ -81,7 +119,8 @@ pub fn go(ctx: mut Ctx<Store>) {
     ctx.store.first = to
     ctx.moves_world()
     // What isn't there yet would hang at the wrong height until it is.
-    for k in ctx.store.window.shown() { unload(mut ctx, k) }
+    let thins = ctx.words.client >= HIDES
+    for k in ctx.store.window.shown(thins) { unload(mut ctx, k) }
     ctx.store.anew.goes(ctx.store.window.chunks)
     let over = to < ctx.store.bottom and by < 0.0
     let here = ctx.store.window.here()
@@ -322,9 +361,11 @@ impl Handler<Store> for PlayerPosition {
         for k in ctx.store.window.outdated(to != ctx.store.first) { unload(mut ctx, k) }
         if to == ctx.store.first {
             send_player(mut ctx, t)
+            if ctx.store.window.just_went() { redraw(mut ctx) }
             return
         }
         ctx.store.window.teleport = some(t)
+        waits_away(mut ctx, t, x, y, z, to)
         want(mut ctx, to, x, z)
     }
 }
@@ -361,6 +402,7 @@ fn moved(ctx: mut Ctx<Store>, name: str) ! Error {
     var w = Writer.new()
     ctx.r.copy_rest_to(mut w)
     let rest = w.into_bytes()
+    if ctx.store.window.stands_away(x) { return }
     let turns = name == "position_look"
     // The server knows where the player is, and may take only one place a tick.
     if turns and (ctx.store.window.answering or (ctx.words.client < CONFIRMS and ctx.store.window.arrived(ctx.store.bottom, own_y))) {
@@ -379,6 +421,7 @@ fn moved(ctx: mut Ctx<Store>, name: str) ! Error {
     if ctx.store.window.teleport != none or not ctx.store.window.asked.is_empty() { return }
     let ground = not rest.is_empty() and rest[rest.len() - 1] != 0
     ctx.store.window.moved(x, y, z, ground)
+    for k in ctx.store.window.met() { unload(mut ctx, k) }
     lands(mut ctx, ground)
     follow(mut ctx, ground)
 }
@@ -399,7 +442,7 @@ impl Handler<Store> for Chunk {
         if ctx.store.window.wanted == none {
             ctx.to_client("map_chunk", w)
             ctx.store.anew.sent(k, blocks, biomes)
-            if ctx.store.window.moves { ctx.store.window.chunks.insert(k, false) }
+            if ctx.store.window.moves { ctx.store.window.came(k) }
             return
         }
         if not ctx.store.window.takes_aside(k, w.len()) {
