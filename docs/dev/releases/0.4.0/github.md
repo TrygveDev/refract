@@ -129,7 +129,7 @@ Measured against 0.3.0 with bots, both in turn on the same machine of GitHub's.
 - **1.8 looks furthest from the real thing**: about a third of 26.4.1's blocks and items look like themselves there, and somewhat more blocks with the pack. On 1.9 to 1.13.2 a newer full block or food is an older one while the player holds it.
 - **On Calcite 1.0** a copper bulb, trial spawner or vault that changes gives no light on 1.17 to 1.20.2 until the player comes back. It takes a Calcite newer than 1.0.
 - **1.16.5 and older** see 256 of the world's 384 blocks of height, unless you turn `whole_height` on.
-- **A slow server** can take some minutes to make its packs. On a very slow one that nobody has joined yet it can stop halfway and goes on once somebody does. Players see the usual stand-ins until then. One ten times as slow as GitHub's machines can't make them at all, which 0.3.0 could.
+- **A slow server** can take some minutes to make its packs. On a very slow one that nobody has joined yet it can stop halfway and goes on once somebody does. Players see the usual stand-ins until then. One ten times as slow as GitHub's machines takes one to three minutes.
 - **A chest full of full shulker boxes**, opened with an inventory full of them, can still cost a player on 1.11.2 or 1.12.2 the connection on a slow server.
 - **With Velocity** 1.8 to 1.12.2 can't join, and the textures need one setting.
 - **On Windows 10 and 11** the pack can stand still when two downloads of any program do. [The guide has a setting for it](https://github.com/TrygveDev/refract/blob/v0.4.0/plugin/README.md#what-doesnt-work-yet).
