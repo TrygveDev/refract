@@ -9,7 +9,7 @@ module textures.subtitles
 import words.english.{sentence}
 
 /// What a mob does, by the end of the key, sorted.
-const DOES: [(str, str); 181] = [
+const DOES: [(str, str); 182] = [
     ("absorb", "takes a block in"),
     ("activate", "starts to move"),
     ("admiring_item", "admires something"),
@@ -134,6 +134,7 @@ const DOES: [(str, str); 181] = [
     ("repair", "is mended"),
     ("retreat", "runs away"),
     ("retrieve", "is reeled in"),
+    ("riding", "glides along"),
     ("roar", "roars"),
     ("roll", "rolls up"),
     ("scenting", "smells something"),
@@ -194,7 +195,7 @@ const DOES: [(str, str); 181] = [
 ]
 
 /// What has a text of its own, sorted.
-const TEXTS: [(str, str); 180] = [
+const TEXTS: [(str, str); 195] = [
     ("block.amethyst_block.chime", "Amethyst rings"),
     ("block.amethyst_block.resonate", "Amethyst hums along"),
     ("block.barrel.close", "A barrel closes"),
@@ -226,30 +227,40 @@ const TEXTS: [(str, str); 180] = [
     ("block.crafter.fail", "A crafter has nothing to make"),
     ("block.creaking_heart.hurt", "A creaking heart groans"),
     ("block.creaking_heart.spawn", "A creaking heart wakes"),
+    ("block.deadbush.idle", "A dead bush rattles"),
     ("block.decorated_pot.insert", "Something goes into a pot"),
     ("block.decorated_pot.insert_fail", "A pot wobbles"),
     ("block.decorated_pot.shatter", "A pot breaks into pieces"),
+    ("block.dried_ghast.ambient", "A dried ghast wants water"),
+    ("block.dried_ghast.ambient_water", "A dried ghast drinks"),
     ("block.dried_ghast.place_in_water", "A dried ghast gets wet"),
     ("block.dried_ghast.transition", "A dried ghast is doing better"),
+    ("block.dry_grass.ambient", "Wind goes through dry grass"),
     ("block.enchantment_table.use", "Something is enchanted"),
     ("block.end_portal.spawn", "A way to the End opens"),
     ("block.end_portal_frame.fill", "An eye goes into its frame"),
     ("block.eyeblossom.close", "An eyeblossom closes up"),
     ("block.eyeblossom.open", "An eyeblossom opens"),
+    ("block.firefly_bush.idle", "Fireflies are about"),
     ("block.frogspawn.hatch", "Tadpoles hatch"),
     ("block.generic.fall", "Something lands on the ground"),
     ("block.grindstone.use", "Something is ground down"),
     ("block.hanging_sign.waxed_interact_fail", "A sign wobbles"),
     ("block.honey_block.slide", "Something slides down honey"),
+    ("block.ice.ambient", "Ice creaks"),
+    ("block.ice_crystal.ambient", "Ice crystals tinkle"),
     ("block.icicle.land", "An icicle hits the ground"),
     ("block.pointed_dripstone.drip_lava_into_cauldron", "A cauldron catches lava"),
     ("block.pointed_dripstone.drip_water_into_cauldron", "A cauldron catches water"),
     ("block.pointed_dripstone.land", "Dripstone hits the ground"),
+    ("block.poplar_leaves.ambient", "Wind goes through a poplar"),
     ("block.potent_sulfur.geyser_eruption", "A geyser bursts out"),
+    ("block.potent_sulfur.noxious_gas", "Gas seeps out of sulfur"),
     ("block.pumpkin.carve", "A pumpkin is carved"),
     ("block.respawn_anchor.charge", "A respawn anchor gets a charge"),
     ("block.respawn_anchor.deplete", "A respawn anchor loses a charge"),
     ("block.respawn_anchor.set_spawn", "Someone will come back at a respawn anchor"),
+    ("block.sand.idle", "Wind goes over sand"),
     ("block.sculk.charge", "Something stirs in the sculk"),
     ("block.sculk.spread", "Sculk grows"),
     ("block.sculk_catalyst.bloom", "A sculk catalyst turns a death into sculk"),
@@ -273,6 +284,8 @@ const TEXTS: [(str, str); 180] = [
     ("block.sulfur_spike.land", "A sulfur spike hits the ground"),
     ("block.sweet_berry_bush.pick_berries", "Berries are picked"),
     ("block.trial_spawner.about_to_spawn_item", "Something is about to appear over a trial"),
+    ("block.trial_spawner.ambient", "A trial spawner glows"),
+    ("block.trial_spawner.ambient_ominous", "A trial spawner glows ominously"),
     ("block.trial_spawner.close_shutter", "A trial spawner closes"),
     ("block.trial_spawner.detect_player", "A trial spawner notices someone"),
     ("block.trial_spawner.eject_item", "A trial spawner hands out a reward"),
@@ -282,6 +295,7 @@ const TEXTS: [(str, str); 180] = [
     ("block.trial_spawner.spawn_item_begin", "Something takes shape over a trial"),
     ("block.trial_spawner.spawn_mob", "A trial spawner sends a mob"),
     ("block.vault.activate", "A vault lights up"),
+    ("block.vault.ambient", "A vault waits for a key"),
     ("block.vault.close_shutter", "A vault closes"),
     ("block.vault.deactivate", "A vault goes dark"),
     ("block.vault.eject_item", "A vault hands out a reward"),
@@ -373,8 +387,10 @@ const TEXTS: [(str, str); 180] = [
     ("item.wolf_armor.repair", "Wolf armor is mended"),
     ("particle.soul_escape", "A soul slips out"),
     ("ui.cartography_table.take_result", "A map is drawn"),
+    ("ui.hud.bubble_pop", "A bubble of air is gone"),
     ("ui.loom.take_result", "A banner gets a pattern"),
     ("ui.stonecutter.take_result", "Stone is cut"),
+    ("weather.end_flash", "Light flashes over the End"),
 ]
 
 const MOB: str = "entity."

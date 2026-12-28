@@ -502,16 +502,14 @@ impl Laid {
         return if old.under > 0 and old.state == state { some(self.unders[usize.wrap(old.under - 1)]) } else { none }
     }
 
-    /// The state the client is shown a coat for at `at`, as 26.4 calls it, or -1.
-    pub fn worn(self, at: Position) -> i32 { return if let old = self.shown.find(key_of(at)) { old.state } else { -1 } }
-
-    // The places in the line of `aim` where 1.8 puts no block, as a stand has its feet there. Also those with one in the place above, as a fence or a wall reaches into it.
+    // The places in the line of `aim` where 1.8 puts no block, as a stand has its feet there. Also those with one in the place above, as a fence or a wall reaches into it, and in the one below: on 1.8.0
+    // a stand is as tall as any other.
     fn in_the_way(self, aim: Aim) -> List<Position> {
         var out = List<Position>()
         if not self.plates or self.shown.is_empty() { return out }
         for eyes in [EYES, LOW_EYES] {
             for p in along(aim.feet.0, aim.feet.1 + eyes, aim.feet.2, f64(aim.yaw), f64(aim.pitch)) {
-                if not out.contains(p) and (self.stands_in(p) or self.stands_in(Position { x: p.x, y: p.y + 1, z: p.z })) { out.push(p) }
+                if not out.contains(p) and [0, 1, -1].any(|up| self.stands_in(Position { x: p.x, y: p.y + up, z: p.z })) { out.push(p) }
             }
         }
         return out
@@ -551,6 +549,9 @@ impl Laid {
 
     /// Whether the client is shown a coat over the block at `at`. Ask after `look`.
     pub fn covers(self, at: Position) -> bool { return self.shown.contains(key_of(at)) }
+
+    /// The state the client is shown a coat for at `at`, as 26.4 calls it, or -1. Ask after `look`.
+    pub fn worn(self, at: Position) -> i32 { return if let old = self.shown.find(key_of(at)) { old.state } else { -1 } }
 
     // The state with a coat at `at`, or -1.
     fn state_at(self, at: Position) -> i32 {
@@ -1400,6 +1401,18 @@ fn on_1_8_a_fence_below_a_stand_is_in_its_way() {
     laid.used(180.0, 21.8)
     let aim = laid.missed_one() else panic("nothing is in the way")
     assert(aim.places.contains(Position { x: 0, y: 69, z: 1 }), "{aim.places}")
+}
+
+@test
+fn on_1_8_0_the_place_above_the_feet_of_a_stand_isnt_free() {
+    let (made, state) = on_1_8((0.5, 66.0, 0.5))
+    var laid = made
+    laid.set(Position { x: 0, y: 70, z: 0 }, state)
+    _ = laid.look()
+    // Right under the block, whose stand has its feet two places down.
+    laid.used(0.0, -90.0)
+    let aim = laid.missed_one() else panic("nothing is in the way")
+    assert(aim.places.contains(Position { x: 0, y: 69, z: 0 }), "{aim.places}")
 }
 
 @test

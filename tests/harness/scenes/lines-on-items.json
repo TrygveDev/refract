@@ -1,0 +1,26 @@
+{
+  "commands": [
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "time set noon",
+    "kill @e[type=!player]"
+  ],
+  "names": true,
+  "items": [
+    "ominous_bottle[ominous_bottle_amplifier=2]",
+    "painting[painting/variant=\"minecraft:meditative\"]",
+    "painting[painting/variant=\"minecraft:kebab\"]",
+    "painting",
+    "bee_nest[bees=[{entity_data:{id:\"minecraft:bee\"},ticks_in_hive:0,min_ticks_in_hive:600}],block_state={honey_level:\"5\"}]",
+    "beehive",
+    "bolt_armor_trim_smithing_template",
+    "netherite_upgrade_smithing_template",
+    "music_disc_13[jukebox_playable=\"minecraft:pigstep\"]",
+    "music_disc_pigstep[jukebox_playable=\"minecraft:cat\"]",
+    "music_disc_cat[jukebox_playable=\"minecraft:cat\",lore=[\"My own line\"]]",
+    "stick[jukebox_playable=\"minecraft:cat\"]"
+  ],
+  "steps": [
+    {"expect": "entity {player}"}
+  ]
+}

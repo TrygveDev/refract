@@ -42,11 +42,15 @@ pub const JUKEBOX_PLAYABLE_778: i32 = 67
 pub const POTION_CONTENTS_778: i32 = 54
 pub const POTION_SCALE_778: i32 = 55
 pub const OMEN_LEVEL_778: i32 = 66
+/// `block_state`, `bees` and `painting/variant`, the same way.
+pub const BLOCK_STATE_778: i32 = 79
+pub const BEES_778: i32 = 80
+pub const PAINTING_VARIANT_778: i32 = 110
 /// What the lines of an enchantment the client lacks go into, and its glint (`steps.s777_778.unseen`).
 pub const LORE: i32 = 11
 pub const GLINT: i32 = 21
 const MAX_HIDDEN: usize = 256
-const LOOKED_AT: [i32; 16] = [MAX_DAMAGE, DAMAGE, UNBREAKABLE, ITEM_MODEL, ATTRIBUTE_MODIFIERS, CUSTOM_MODEL_DATA, TOOLTIP_DISPLAY, EQUIPPABLE, TRIM_778, LORE, GLINT, DYED_COLOR_778, JUKEBOX_PLAYABLE_778, POTION_CONTENTS_778, POTION_SCALE_778, OMEN_LEVEL_778]
+const LOOKED_AT: [i32; 19] = [MAX_DAMAGE, DAMAGE, UNBREAKABLE, ITEM_MODEL, ATTRIBUTE_MODIFIERS, CUSTOM_MODEL_DATA, TOOLTIP_DISPLAY, EQUIPPABLE, TRIM_778, LORE, GLINT, DYED_COLOR_778, JUKEBOX_PLAYABLE_778, POTION_CONTENTS_778, POTION_SCALE_778, OMEN_LEVEL_778, BLOCK_STATE_778, BEES_778, PAINTING_VARIANT_778]
 
 /// A component patch as it is written, with what a stand-in's mark and name need to know of it.
 pub struct Patch {
@@ -79,6 +83,9 @@ pub struct Patch {
     pub rules: List<(i32, List<i32>)> = []
     /// The `potion_contents` as the server sent it, if the client's game may lack something of it. The codec sets it.
     pub potion: List<u8>? = none
+    /// The stack lies in a closed box. A game lists what is in there by its name in one color, however rare it is
+    /// (`ItemContainerContents.addToTooltip`, 26.1.2 to 26.4.1 jars, and before it `ShulkerBoxBlock`). The codec sets it.
+    pub in_box: bool = false
     // The stack has a name of its own, or takes the item's away.
     has_name: bool
 }
@@ -240,7 +247,7 @@ impl Patch {
         self.cut_data()
         self.add_nbt(CUSTOM_DATA, kinds.0, Tag.Compound(fields))
         if naming {
-            let tint = if self.own_rarity { "" } else { rarity_color(rarity, self.enchanted).0 }
+            let tint = if self.own_rarity or self.in_box { "" } else { rarity_color(rarity, self.enchanted).0 }
             self.add_nbt(ITEM_NAME, kinds.1, name_for(name, ids.client, tint))
         }
         // `max_stack_size` has the same number in every version from 1.20.5 on.

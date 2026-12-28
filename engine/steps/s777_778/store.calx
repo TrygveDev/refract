@@ -61,6 +61,10 @@ pub struct Store {
     /// The trial spawners of the last change of blocks that had any, with their states. The server tells of what is in a block right behind the
     /// block (`ChunkHolder.broadcastChanges`, 26.4.1 jar), and only the state says whether a trial spawner shows its mob (`cages`).
     pub trials: List<(Position, i32)>
+    /// Whether the client has the pack's recordings of newer sounds, and for the number of each song that has one there the number of the song
+    /// that plays it (`registries`).
+    pub sounding: bool = false
+    pub recorded: Map<i32, i32> = Map<i32, i32>()
 }
 
 pub fn new_store() -> Store {
