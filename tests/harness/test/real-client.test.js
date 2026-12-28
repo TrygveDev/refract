@@ -17,7 +17,7 @@ import { lineOf, startGate } from '../lib/real-client/gate.js'
 import { asksWhatIsHeard, byMark, hears, judgeOf, playedIn } from '../lib/real-client/heard.js'
 import { errors, inScene, newTroubles, rawKeys, shape, troubles, withoutBroken, withoutUnread, inWords, withoutLateItems, withoutSoundEngine } from '../lib/real-client/logs.js'
 import { outcome, table } from '../lib/real-client/table.js'
-import { ANSWERS, expected, itemsOf, kindOf, ownPack, putPlayersIn, readsTrace } from '../lib/real-client/packs.js'
+import { ANSWERS, afterFailures, expected, isAnswer, itemsOf, kindOf, ownPack, putPlayersIn, readsTrace } from '../lib/real-client/packs.js'
 import { aim, fromMiddle, makePlayer, slotPoint } from '../lib/real-client/player.js'
 import { byLabel, shotsOf } from '../lib/real-client/side-by-side.js'
 import { sceneFrom } from '../lib/real-client/scenarios.js'
@@ -258,9 +258,9 @@ test('a server with a pack of its own hands out one of both where the game holds
 test("who comes before Refract's pack is made gets it beneath the server's own without a second question", () => {
   assert.deepEqual(kindOf('own-early'), { answer: 'own', sounds: false, comes: 'early' })
   assert.deepEqual(kindOf('own-sounds'), { answer: 'own', sounds: true, comes: null })
-  assert.deepEqual(kindOf('own-once'), { answer: 'own', sounds: false, comes: null, breaks: 1 })
-  assert.deepEqual(kindOf('once'), { answer: 'once', sounds: false, comes: null, breaks: 1 })
-  const once = version => { const { fetched, own } = expected(version, 'own', { breaks: 1 }); return [fetched, own] }
+  assert.deepEqual(kindOf('own-once'), { answer: 'own', sounds: false, comes: null, breaks: [1] })
+  assert.deepEqual(kindOf('once'), { answer: 'once', sounds: false, comes: null, breaks: [1] })
+  const once = version => { const { fetched, own } = expected(version, 'own', { breaks: [1] }); return [fetched, own] }
   assert.deepEqual(['1.16.5', '1.21.4', '26.4.1'].map(once), [[1, 1], [2, 1], [0, 1]])
   assert.deepEqual(['yes', 'sounds', 'late', 'by-hand'].map(answer => kindOf(answer).comes), [null, null, 'late', null])
   assert.deepEqual(expected('1.20.4', 'own', { comes: 'early' }), { early: 1, late: 0, unasked: 1, fetched: 1, own: 1 })
@@ -269,6 +269,19 @@ test("who comes before Refract's pack is made gets it beneath the server's own w
   // A game that holds one gets one of both in the place of the server's, and so does the first with such a game at any other time.
   for (const comes of ['early', 'first']) assert.deepEqual(expected('1.16.5', 'own', { comes }), { early: 1, late: 0, unasked: 1, fetched: 1, own: 1 }, comes)
   assert.deepEqual(expected('1.20.4', 'own', { comes: 'first' }), expected('1.20.4', 'own'))
+})
+
+test('what breaks off comes once more, with what the game gave up for it, and nothing for ever', () => {
+  assert.deepEqual(kindOf('own-sounds/1+2'), { answer: 'own', sounds: true, comes: null, breaks: [1, 2] })
+  assert.deepEqual(kindOf('sounds/2'), { answer: 'sounds', sounds: true, comes: null, breaks: [2] })
+  assert.deepEqual(['sounds/2', 'own/1', 'sounds/', 'sounds/b', 'late/1', 'other'].filter(isAnswer), ['sounds/2', 'own/1'])
+  const after = breaks => { const { fetched, has } = afterFailures(['textures', 'sounds'], breaks); return [fetched, has.join()] }
+  // The game keeps what it has fetched, so the second offer is about the lost one alone.
+  assert.deepEqual([after([]), after([2]), after([1]), after([1, 2])], [[2, 'textures,sounds'], [3, 'textures,sounds'], [3, 'textures,sounds'], [4, 'textures,sounds']])
+  // A line on which the sounds never arrive leaves the textures, and one that carries nothing leaves the player alone.
+  assert.deepEqual([after([2, 3]), after([1, 3]), after([1, 2, 3, 4])], [[3, 'textures'], [3, 'sounds'], [4, '']])
+  assert.equal(expected('1.20.4', 'sounds', { sounds: true, breaks: [1, 2, 3, 4] }).none, true)
+  assert.deepEqual(expected('1.21.4', 'own', { sounds: true, breaks: [2] }), { early: 1, late: 0, unasked: 0, fetched: 3, own: 1 })
 })
 
 test('only who comes when the packs are ready can be played with without the trace', () => {
@@ -457,7 +470,7 @@ test('the first pack breaks off on the way, and the next comes whole', async (t)
   const body = Buffer.alloc(300000, 7)
   const server = net.createServer(socket => socket.on('error', () => {}).once('data', () => socket.end(Buffer.concat([Buffer.from(`HTTP/1.1 200 OK\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n`), body]))))
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
-  const gate = await startGate({ port: 0, to: server.address().port, breaks: 1 })
+  const gate = await startGate({ port: 0, to: server.address().port, breaks: [1] })
   t.after(() => { server.close(); return gate.stop() })
   const pack = async () => Buffer.from(await (await fetch(`http://127.0.0.1:${gate.port}/${'0a'.repeat(20)}.zip`)).arrayBuffer())
   await assert.rejects(pack)

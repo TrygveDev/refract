@@ -45,14 +45,23 @@ export const SAID_OF_A_PACK = /C>S \w+ resource_pack_receive/
  * `sounds`: yes, on a server where somebody with such a game has been before, so the newer sounds are there too. In the others they are off.
  * `own-sounds`, `own-early`, `own-late` and `own-once` are those on a server that has a pack of its own (`kindOf`). `own-first`: nobody with such a game has been
  * there, so a game that holds one pack gets the server's alone, and the one of both in the world.
+ *
+ * Behind a slash, which downloads break off, in the order the game fetches Refract's packs: with `sounds/2` the one of the newer sounds from 1.20.3 on,
+ * with `own-sounds/1+2` both. `once` is `yes/1`.
  */
 export const ANSWERS = ['yes', 'no', 'broken', 'once', 'own', 'plugin', 'early', 'late', 'asked', 'by-hand', 'sounds', 'own-sounds', 'own-early', 'own-late', 'own-first', 'own-once']
 
+/** Whether a run can be about `text`: one of `ANSWERS`, and for a player who says yes to what is there which downloads break off. */
+export function isAnswer (text) {
+  const [answer, downloads] = text.split('/')
+  return ANSWERS.includes(answer) && (!text.includes('/') || (['yes', 'sounds', 'own', 'own-sounds'].includes(answer) && /^\d+(\+\d+)*$/.test(downloads)))
+}
+
 /** What one of `ANSWERS` comes down to: what the player does, whether the newer sounds are there, and when the player comes if that is before the packs are ready. */
 export function kindOf (answer) {
-  const [, own, more] = /^(own)-(.+)$/.exec(answer) ?? []
-  const when = more ?? answer
-  return { answer: own ?? answer, sounds: when === 'sounds', comes: ['early', 'late', 'first'].includes(when) ? when : null, ...(when === 'once' && { breaks: 1 }) }
+  const [, own, when, downloads] = /^(?:(own)-(?=.))?(.+?)(?:\/(\d+(?:\+\d+)*))?$/.exec(answer)
+  const breaks = when === 'once' ? [1] : downloads?.split('+').map(Number)
+  return { answer: own ?? when, sounds: when === 'sounds', comes: ['early', 'late', 'first'].includes(when) ? when : null, ...(breaks && { breaks }) }
 }
 /** Whether what a visit with this answer waits for (`OWN_SENT`, `OFFERED_LATE`) stands only in Refract's trace. One who comes when the packs are ready, and says yes or no to them, waits for none of it. */
 export const readsTrace = ({ answer, comes }) => Boolean(comes) || !['yes', 'no', 'broken', 'once'].includes(answer)
@@ -133,32 +142,54 @@ export const needsCopy = (pack) => besideOwn(pack) && pack.protocols[0] <= 772
 export const looksIntoOwn = (pack) => besideOwn(pack) && (pack.protocols[0] < 768 || pack.states > 0)
 
 /**
+ * What a game that holds several packs does when it is offered `packs` and the downloads `breaks` break off: how many it fetches, and which it has in the end.
+ * One that fails takes the others offered with it along, so what is left comes again. What the game has fetched it doesn't fetch again, and what
+ * failed twice isn't offered any more.
+ */
+export function afterFailures (packs, breaks) {
+  const [has, failed] = [new Set(), []]
+  let [fetched, offered] = [0, packs]
+  for (;;) {
+    let whole = true
+    for (const pack of offered.filter(p => !has.has(p))) {
+      fetched++
+      if (!breaks.includes(fetched)) has.add(pack)
+      else { failed.push(pack); whole = false }
+    }
+    if (whole) return { fetched, has: offered }
+    offered = offered.filter(p => failed.filter(f => f === p).length < 2)
+  }
+}
+
+/**
  * What `version` ought to do in such a run: how many questions come before the player is in the
  * world and how many after, how many packs the game then loads without a question, how many of
- * the packs on the game's port it fetches, with `own` how often it asks for the server's, and with `copy` whether that is a copy. 1.8 is offered none unless the settings say so: `untouched` for a server whose
+ * the packs on the game's port it fetches, with `own` how often it asks for the server's, with `copy` whether that is a copy, and with `none` whether it has none in the end. 1.8 is offered none unless the settings say so: `untouched` for a server whose
  * settings are as they came.
  */
-export function expected (version, answer, { untouched = false, sounds = false, comes = null, breaks = 0 } = {}) {
+export function expected (version, answer, { untouched = false, sounds = false, comes = null, breaks = [] } = {}) {
   const pack = untouched && toProtocol(version) === 47 ? undefined : packFor(version)
   const one = pack ? 1 : 0
   if (answer === 'late' || BY_CHAT.includes(answer)) return { early: 0, late: 0, unasked: 0, fetched: 0 }
   // Calcite sends a plugin's in the world, and Refract's goes right before it. A game that holds only one gets one of both.
   if (answer === 'plugin') return { early: 0, late: 1, unasked: 0, fetched: pack && besideOwn(pack) ? 2 : 1, own: pack && oneOfBoth(pack) ? 0 : 1, copy: Boolean(pack && needsCopy(pack)) }
   // A game that holds several has the sounds in a pack beside it, and asks once about both.
-  const all = one && sounds && newerSounds(version).length && toProtocol(version) >= SEVERAL_PACKS ? 2 : one
-  // Refract offers a pack that couldn't be fetched once more, and the game doesn't ask again.
-  if (['broken', 'once'].includes(answer)) return { early: 0, late: one, unasked: 0, fetched: 2 * one }
-  if (answer !== 'own') return { early: 0, late: one, unasked: 0, fetched: answer === 'no' ? 0 : all }
+  const heard = one && sounds && newerSounds(version).length
+  const several = toProtocol(version) >= SEVERAL_PACKS
+  // Refract offers what couldn't be fetched once more, and the game doesn't ask again. Where one pack has the sounds too, the second is the one without them.
+  if (answer === 'broken') return { early: 0, late: one, unasked: 0, fetched: 2 * one }
+  const { fetched, has } = afterFailures([...(one ? ['textures'] : []), ...(heard && several ? ['sounds'] : [])], breaks)
+  if (answer !== 'own') return { early: 0, late: one, unasked: 0, fetched: answer === 'no' ? 0 : fetched, ...(one && !has.length && { none: true }) }
   // Who comes before Refract's pack is made has the server's own by then, and gets the other one later without a question: beneath it, or one of both in its
   // place where a game holds only one. With `late` that is in the middle of the scene.
   if (comes && (comes !== 'first' || (pack && oneOfBoth(pack)))) return { early: 1, late: 0, unasked: comes === 'late' ? 0 : one, fetched: comes === 'late' ? 0 : one, own: 1 }
   // Every version is asked about the server's own before it is in the world. That yes counts for the server,
   // so where Refract offers its pack as well the game asks no more. Where Refract's lies beneath, both come
   // with that question and are loaded at once. A game that holds only one gets one of both.
-  // When the first download breaks off, Refract's comes once more where it lies beneath, and the server's own isn't fetched again. A game that holds only one
+  // When a download breaks off, Refract's come once more where they lie beneath, and the server's own isn't fetched again. A game that holds only one
   // gets the server's alone.
   const both = pack && oneOfBoth(pack)
-  return { early: 1, late: 0, unasked: pack && besideOwn(pack) && !looksIntoOwn(pack) ? 1 : 0, fetched: all + (both ? 0 : breaks * one), own: both && !breaks ? 0 : 1 }
+  return { early: 1, late: 0, unasked: pack && besideOwn(pack) && !looksIntoOwn(pack) ? 1 : 0, fetched: both ? 1 : fetched, own: both && !breaks.length ? 0 : 1 }
 }
 
 /**
