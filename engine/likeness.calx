@@ -300,6 +300,8 @@ struct Body {
     kind: i32
     /// How it swims, if it is a squid.
     swims: Swim? = none
+    /// Whether it is a happy ghast, which carries four and is four blocks wide.
+    large: bool = false
     /// Which of the kind's looks it has, whether it is a baby, and which of the pack's looks that is.
     variant: i32 = 0
     baby: bool = false
@@ -361,6 +363,8 @@ struct Body {
     left: List<i32> = []
     /// Whether the player steers it. Their game moves it before the server knows, so parts that come behind would be left behind.
     ridden: bool = false
+    /// Whether the player stands on it (`carries`).
+    under: bool = false
     /// The first of its IDs, or 0 while its parts aren't shown, and that of its carrier. The second is its name's, and the displays have the others.
     first: i32 = 0
     carrier: i32 = 0
@@ -1190,7 +1194,7 @@ impl Likenesses {
         let pitch = f64(angle_to_degrees(try r.u8()))
         let yaw = f64(angle_to_degrees(try r.u8()))
         let head = f64(angle_to_degrees(try r.u8()))
-        var b = Body { kind: kind, outgrown: its.outgrown, variant: its.usual, coat: its.usual, dye: its.dye.1, look: m.look_of(kind, its.usual, false), at: at, base: (at.x, at.y, at.z), yaw: yaw, head: head, pitch: pitch, body: yaw, held: head, since: m.now, came: m.now, near: m.mobs.len() < m.most }
+        var b = Body { kind: kind, large: MOBS[usize.wrap(kind)].0 == "happy_ghast", outgrown: its.outgrown, variant: its.usual, coat: its.usual, dye: its.dye.1, look: m.look_of(kind, its.usual, false), at: at, base: (at.x, at.y, at.z), yaw: yaw, head: head, pitch: pitch, body: yaw, held: head, since: m.now, came: m.now, near: m.mobs.len() < m.most }
         if its.like == LIKE_A_CUSHION { lies(mut b) }
         if its.like == LIKE_A_SQUID {
             b.swims = some(Swim {})
@@ -1209,7 +1213,7 @@ impl Likenesses {
             // The first of them steers, and the others go where the server says. So does the first where the server moves the mob for this client.
             // And who sits on one that is four blocks wide looks down past the armor stand in its middle, and a game draws none that is out of sight.
             let name = MOBS[usize.wrap(its.kind)].0
-            its.ridden = (not riders.is_empty() and riders[0] == m.me and not STEERED.contains(name) and not self.is_like(its, LIKE_A_CUSHION)) or (self.client < DISPLAYS and name == "happy_ghast" and riders.contains(m.me))
+            its.ridden = (not riders.is_empty() and riders[0] == m.me and not STEERED.contains(name) and not self.is_like(its, LIKE_A_CUSHION)) or (self.client < DISPLAYS and its.large and riders.contains(m.me))
             let (before, first) = (its.mounted, its.first)
             its.mounted = not riders.is_empty()
             self.settle(mut m, mount, mut its, mut behind)
@@ -1355,6 +1359,7 @@ impl Likenesses {
         m.restless = false
         for id in m.ids() {
             var b = m.mobs.remove(id) else continue
+            b.under = self.client < DISPLAYS and carries(b, m.eye)
             self.settle(mut m, id, mut b, mut out)
             if let its = self.says[usize.wrap(b.kind)] {
                 for _ in 0..(if b.first != 0 { ticks } else { 0 }) {
@@ -1412,7 +1417,7 @@ impl Likenesses {
 
     // Shows a mob as it is, or as its stand-in, if it is the other now.
     fn settle(self, m: mut Likeness, id: i32, b: mut Body, out: mut List<Drawn>) {
-        let can = b.look != none and not m.haunted and b.known and b.near and b.on == none and not b.lost and not b.ridden and b.flags & INVISIBLE == 0 and not m.sheets.is_empty()
+        let can = b.look != none and not m.haunted and b.known and b.near and b.on == none and not b.lost and not b.ridden and not b.under and b.flags & INVISIBLE == 0 and not m.sheets.is_empty()
         if can and b.first == 0 and not b.dead { self.show(mut m, id, mut b, mut out) }
         if not can and b.first != 0 { self.hide(m, id, mut b, mut out) }
     }
@@ -2116,8 +2121,24 @@ fn afloat(b: Body, whole: [f64; 4], s: Swim) -> ([f64; 4], Vec) {
     return (all, Vec { x: down.x, y: down.y + (if b.baby { 0.25 } else { 0.5 }), z: down.z })
 }
 
+// Whether a player at `feet` stands on a mob, or did so and is still close to its edge. They look past the armor stand in its middle, as one who rides does.
+fn carries(b: Body, feet: Vec?) -> bool {
+    let at = feet else return false
+    if not b.large or b.baby { return false }
+    let (reach, up) = (if b.under { 2.8 } else { 2.3 }, at.y - b.at.y)
+    return (at.x - b.at.x).abs() < reach and (at.z - b.at.z).abs() < reach and up > 3.5 and up < (if b.under { 7.0 } else { 5.5 })
+}
+
 // How a mob's body stands while it looks around: `BodyRotationControl` in the jar, once a tick.
 fn face_ahead(b: mut Body, now: i64) {
+    // A happy ghast turns as a whole while somebody rides (`HappyGhastBodyRotationControl.clientTick`).
+    if b.large and b.mounted {
+        b.head = b.yaw
+        b.body = b.yaw
+        b.held = b.yaw
+        b.since = now
+        return
+    }
     if now < b.until {
         b.body = b.yaw
         b.held = b.head
