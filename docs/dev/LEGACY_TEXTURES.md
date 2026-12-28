@@ -156,7 +156,7 @@ Two slabs on each other are drawn as the whole block of their material. Where th
 takes no state from anyone. One slab alone stays a stand-in, so such a slab isn't counted among the blocks that are shown.
 
 What a real block loses by lending states: a note block's particle keeps its color, but up to 1.18.2 nothing else says what its instrument is. Leaves, honey,
-signals and ages show nowhere. Carrots, potatoes and nether wart look the same at two to three ages in a row, so all but one of those can be lent. The outline of a young crop is a little lower or higher
+signals and ages show nowhere. Carrots, potatoes and nether wart look the same at two to three ages in a row, so all but one of those can be lent, which is only done up to 1.19.3. The outline of a young crop is a little lower or higher
 than the picture then, as the game has it at the age it is sent as.
 
 **Fire carries only fire.** A fire counts up to its end without showing it, so fire on the ground has 15 states to spare up to 26.3. Soul fire has one of them on 1.13 to 1.15.2, and is blue there. It gives fire's light,
@@ -180,7 +180,11 @@ stripped pale oak log. On the others nothing is left for it to do.
 aims at it now, and was a gold plate, a sapling or sugar cane. So it is with the pressure plates of pale oak and poplar, the golden dandelion, and on 1.21.9 to 26.2 a potted one and a potted poplar sapling. A display costs a game
 little and is there as far as one sees. On 1.9 to 1.19.3 those blocks stay on their carriers: an armor stand costs more, and they reach 32 blocks.
 
-**A crop that lends an age** is aimed at like a younger one from then on. From 1.21.4 on that counts too (`KEEPS` in `match.js`), so nether wart keeps its ages. Older games have so little to lend that something else would only take them.
+**A crop that lends an age** is aimed at like a younger one from then on. From 1.19 on that counts too (`KEEPS` in `match.js`), so carrots, potatoes and nether wart keep their ages from 1.19.4 on, and what lay on them lies on a tripwire, kelp or a sapling.
+1.19 to 1.19.3 have too few of those, so two ages of carrots are lent there. Older games have so little to lend that something else would only take them.
+
+**What takes a moment to dig** goes on what breaks at a touch only if there is nothing else, from 1.19 on. Such a block is gone at the click, back once the server has answered, and gone again when it is through. So a block of pale moss is a target
+there and no longer TNT, which a block of resin has now, as that breaks at a touch itself.
 
 The order is a rule too (`wanted.js`): first what the ground is made of, then what stands on it or lies in it, both by the newest game's own files for making worlds,
 then what is crafted, then the rest. Within each, the more of those files name a block for each state it takes, the earlier it comes: a crystal that needs twelve states waits for twelve plants
@@ -253,7 +257,7 @@ stand-in's place as long as the coat is there, and the stand-in again when the c
 `tools/textures/under.js` finds that state for each look. It is one of these:
 
 - **One the pack draws nothing for.** One line, or state, of each kind is kept from the looks for that (`EMPTY`): a sapling about to grow, a plate with a signal, a low slab, a high slab, farmland and a chorus flower. The
-  real block goes as its twin. As a carrier such a sapling shows one block, and under coats it does so for more than sixty. Up to 1.12.2 their model has a box without size:
+  real block goes as its twin. As a carrier such a sapling shows one block, and under coats it does so for more than sixty. From 1.19.4 on nothing lies over a sapling, and it is lent. Up to 1.12.2 their model has a box without size:
   a game that finds no box in a model shows a cube of pink and black for it (`ModelBakery`, *seen* in 1.9.4 and 1.12.2, run 51580637133). And 1.13 to 1.13.2 don't draw what a low slab or
   farmland covers of the block beside it, whatever the pack makes of them, so one would look through the world there. They lie only under what covers that by itself. The low slab has a floor as
   dark as coal for the strip a campfire leaves open (*seen* as sky in 1.13.2 before it had, run 51583287864).

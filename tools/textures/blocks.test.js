@@ -127,7 +127,20 @@ test('what lies on any side shows fewer of them where there is no room for all',
 test('crops lend the ages that look like another, though they are aimed at a little higher', () => {
   const crop = { class: 'CarrotBlock', layer: 'cutout', states: { age: ['0', '1', '2'] }, look: p => `carrots_${p.age === '2' ? 1 : 0}`, is: p => is({ collision: [], solid: false, hard: 0, outline: [[0, 0, 0, 16, 2 + Number(p.age), 16]] }) }
   const g = game({ carrots: crop, wheat: { ...crop, class: 'CropBlock' } })
-  assert.deepEqual(spareOf(g).spare.map(s => [s.id, s.to, s.turns]), [[1, 0, true]])
+  const { spare } = spareOf(g)
+  assert.deepEqual(spare.map(s => [s.id, s.to, s.turns]), [[1, 0, true]])
+  // A real one is aimed at as it should be then, so from 1.19 on something else is lent, even if that is a little worse for the look.
+  const plant = () => is({ collision: [], solid: false, hard: 0, outline: [[0, 0, 0, 16, 3, 16]] })
+  const other = { id: 9, block: 'tripwire', props: {}, wet: false, is: is({ ...plant(), outline: [[0, 0, 0, 16, 2, 16]] }), facts: { ...spare[0].facts, class: 'TripWireBlock' } }
+  const on = protocol => match([block('new', [look({ is: plant(), opaque: false, shape: { shape: 'planes', veil: 0 } })], { layer: 'cutout' })], [...spare, other], () => ({ ...now, is: plant() }), protocol).shown[0].looks[0].carrier.block
+  assert.deepEqual([758, 759].map(on), ['carrots', 'tripwire'])
+})
+
+test('from 1.19 on what is not gone at a touch goes on what is not either, if there is such a one', () => {
+  const [target] = spareOf(game({ target: { ...TARGET, is: () => is({ hard: 0.25 }), sound: 'wool' } })).spare
+  const tnt = { ...target, id: 9, block: 'tnt', is: is({ hard: 0 }), facts: { ...target.facts, class: 'TntBlock', sound: 'stone' } }
+  const on = (protocol, hard) => match([block('new', [look({ is: is({ hard }) })])], [target, tnt], () => ({ ...now, is: is({ hard }) }), protocol).shown[0].looks[0].carrier.block
+  assert.deepEqual([on(758, 0.1), on(759, 0.1), on(759, 0)], ['tnt', 'target', 'tnt'])
 })
 
 test('a carpet may go on what the client has nothing of, and a slab may not', () => {

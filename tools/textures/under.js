@@ -10,8 +10,9 @@ import { partsOf } from './states.js'
 
 // The kinds of carrier to draw as nothing, by class, and the picture of what flies about when one breaks: of what most often lies on it. From 1.13 on a game doesn't draw the ground
 // under a low slab, and a campfire leaves a narrow strip of that open. There the slab has a `floor`, as dark as the coal.
+// `until` is the last protocol with a use for it: from 1.19.4 on plants are on states of their own, and nothing would lie over a sapling.
 const EMPTY = [
-  { of: 'SaplingBlock', bits: 'block/moss_block' },
+  { of: 'SaplingBlock', bits: 'block/moss_block', until: 761 },
   { of: 'WeightedPressurePlateBlock', bits: 'block/oak_planks' },
   { of: 'FarmBlock', bits: 'block/copper_block' },
   { of: 'ChorusFlowerBlock', bits: 'block/oak_planks' },
@@ -28,10 +29,10 @@ function looseVine (states, newest) {
 
 /**
  * Takes one carrier of each kind in EMPTY out of `spare`: { spare, empty: [{ carrier, bits }] }. `states` are all of the client's, and `newest` gives the newest game's state that comes down to one. Up to 1.12.2 there are so few that otherwise none would be left. As
- * a carrier an empty sapling shows one block, and under coats it does so for a hundred. Of what can stand in water it takes a dry one and a wet one.
+ * a carrier an empty sapling shows one block, and under coats it does so for a hundred. Of what can stand in water it takes a dry one and a wet one. What `protocol` has no use for stays in `spare`.
  */
-export function setAside (spare, states = [], newest = () => undefined) {
-  const empty = EMPTY.flatMap(({ of, type, ...how }) => [false, true].flatMap(wet => {
+export function setAside (spare, states = [], newest = () => undefined, protocol = 0) {
+  const empty = EMPTY.flatMap(({ of, type, until, ...how }) => protocol > until ? [] : [false, true].flatMap(wet => {
     const carrier = spare.find(c => c.facts.class === of && !!c.wet === wet && !c.is.solid && !c.only && (!type || c.props.type === type))
     return carrier ? [{ carrier, ...how }] : []
   }))

@@ -78,8 +78,8 @@ const volume = ([missing, extra]) => missing * 4 + extra
 // goes where is a matter of its own.
 export const OWN = 477
 
-// The first protocol (1.21.4) with so much to lend that nether wart can keep its ages. Before it something else would only take them.
-const KEEPS = 769
+// The first protocol (1.19) where a crop that lends an age costs more than that, so that carrots, potatoes and nether wart keep theirs as long as there is anything else. Before it nothing else is left.
+const KEEPS = 759
 
 // Whether a player on the ground beside it hardly notices going up on it.
 const low = boxes => boxes.every(b => b[1] === 0 && b[4] <= 2)
@@ -209,6 +209,8 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   const digs = pace(real, block.facts, is, facts, protocol, slowly)
   if (typeof digs === 'string') return digs
   sum += digs
+  // Gone at the click, back when the server has answered, and gone again when it is through.
+  if (protocol >= ASKS && is.hard === 0 && ticks(real, block.facts) > 1) sum += 1
   if (facts.sound !== block.facts.sound) sum += mine.sound === its.sound ? 0.2 : 1
   if (carrier.clicks && !mine.clicked) sum += 1.5
   if (carrier.by === 'two slabs') sum += 0.25
@@ -217,7 +219,7 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   const bump = apart(real.collision, is.collision)
   sum += 4 * Math.min(1, missed(atRest(real), atRest(is)) + apart(real.outline, is.outline)[1]) + 8 * (protocol >= OWN && posts(real.collision, is.collision) !== undefined ? bump[0] + bump[1] : volume(bump))
   // A crop that lends an age is aimed at like a younger one from then on.
-  if (carrier.goes && protocol >= KEEPS) sum += 4 * Math.min(1, missed(atRest(is), atRest(carrier.goes)) + apart(is.outline, carrier.goes.outline)[1])
+  if (carrier.goes && protocol >= KEEPS) sum += 1.5 + 4 * Math.min(1, missed(atRest(is), atRest(carrier.goes)) + apart(is.outline, carrier.goes.outline)[1])
   // One color in every biome.
   if (tint && !its.tint) sum += 0.5
   sum += Math.abs(real.light - is.light) / 15

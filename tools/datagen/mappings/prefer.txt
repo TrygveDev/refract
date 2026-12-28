@@ -59,6 +59,9 @@ override s578_735 block down twisting_vines_plant -> vine[north=true,east=true,s
 override s754_755 block down glow_lichen[down=true,north=false,east=false,south=false,west=false,up=false] -> light_gray_carpet -- a vine has no side for the floor, and slows down who walks through it
 override s758_759 block down sculk_vein[down=true,north=false,east=false,south=false,west=false,up=false] -> black_carpet -- a vine has no side for the floor, and slows down who walks through it
 override s768_769 block down resin_clump[down=true,north=false,east=false,south=false,west=false,up=false] -> orange_carpet -- a vine has no side for the floor, and slows down who walks through it
+override s769_770 block down pitcher_crop[half=upper,age=0] -> air -- only a command sets it, and from 1.21.5 on there is nothing to see, touch or aim at; before that it has a body and an outline
+override s769_770 block down pitcher_crop[half=upper,age=1] -> air -- as above
+override s769_770 block down pitcher_crop[half=upper,age=2] -> air -- as above
 
 # A torch burns, so a candle that is out was no other to look at than one that burns.
 override s754_755 block down candle[lit=false] -> redstone_torch[lit=false] -- a small torch that is out
