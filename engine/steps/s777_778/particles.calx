@@ -20,6 +20,8 @@ import wire.{Reader, Writer}
 const BLOCK: i32 = 1
 const DUST: i32 = 21
 const TINTED_LEAVES: i32 = 47
+/// Those that fly off a block and have its picture: `block`, `dust_pillar` and `block_crumble`.
+const PIECES: [i32; 3] = [BLOCK, 121, 125]
 
 /// Nothing to say of the color: the particle has none, or its own.
 pub const OWN: i32 = -1
@@ -142,6 +144,23 @@ pub fn in_place_of(name: String, client: i32) -> (str, i32, f32)? {
         for (other, theirs) in CALLED { if other == now.id { return some((theirs, now.color, now.size)) } }
     }
     return none
+}
+
+/// The block state of 26.4 that the particle at `r` is a piece of, if it is one. `r` stays where it is.
+pub fn piece_of(r: mut Reader) -> i32? ! Error {
+    let start = r.mark()
+    let id = try r.varint()
+    let state = if PIECES.contains(id) { some(try r.varint()) } else { none }
+    r.seek(start)
+    return state
+}
+
+/// Copies a piece of a block for a client of protocol `client` as one of `state`, which is 26.3's number.
+pub fn piece_for(client: i32, items: Items, state: i32, r: mut Reader, w: mut Writer) ! Error {
+    let id = try r.varint()
+    _ = try r.varint()
+    w.varint(try items.maps.particle(if let now = look(client, id) { now.id } else { id }))
+    w.varint(state)
 }
 
 /// Copies a particle of 26.4 for a client of protocol `client`, as one that its game has.
