@@ -166,9 +166,10 @@ have their color, and still go away as fast as wood does. A stand-in that breaks
 An item in the hand is more than its picture. The player's game acts on it before the server has answered, so its
 stand-in is chosen by what that game does with it:
 
-1. **It can be used wherever the real one can.** Up to 1.12.2 the game says nothing to the server of a block it
-   thinks can't go there (read in 1.8.9 and 1.12.2). A lantern shown as a torch never hangs from a ceiling, and a
-   second candle never goes on the first. Torches, plants, ladders, vines, carpets and the like go few places, and
+1. **It can be used wherever the real one can.** Up to 1.12.2 the game doesn't tell the server of a block it
+   thinks can't go there (read in 1.8.9 and 1.12.2). On 1.8 a lantern shown as a torch never hangs from a ceiling, and a
+   second candle never goes on the first. From 1.9 on Refract hears of it by the click of the other hand
+   (`engine/second_hand.calx`), unless that hand's block is turned down too, and the block comes when the server has answered. Torches, plants, ladders, vines, carpets and the like go few places, and
    things that aren't blocks in the hand (dyes, dust, rods, seeds, sugar cane, signs, doors) are never held back.
    One choice goes for every version below the one that lacks the item, because each step passes on what the one
    above it made. From 1.13 the server is always told, and all that an item costs there is that the block shows up

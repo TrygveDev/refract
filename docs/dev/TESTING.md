@@ -1017,7 +1017,7 @@ with the thirteen stages from `storage` on.
 | `workshop` | A grindstone, loom and cartography table do their work in the client's own window or a stand-in, or keep nothing. The loom makes the pattern that was pressed. A crafter shows what it would make, keeps it when it is clicked in any way, and switches a slot off, and a stand-in switches it by the same clicks. A chest on a jukebox opens. |
 | `smithing` | A sword becomes netherite by clicks, an iron chestplate gets a trim by shift clicks, number keys put things in and take them out, and what does not belong in the table comes back. Before 1.19.4 it is a hopper with a pane, and clicks on the pane do nothing. |
 | `closing` | A window closed by the player, a chest or a full crafting table that breaks, a player taken far away, a second window straight after the first and a death: the stack on the cursor is never lost or doubled. 105 windows in a row open. |
-| `holding` | Items used by holding the button and letting go, with a second client watching: a spyglass, goat horn, spear and shield are in use for as long as the button is down, the second client is told to hold a spear up from 1.21.2 to 1.21.10 (`tests/harness/scenes/charging-spear.json` shows it in Mojang's own game), and up to 1.16.5 the spyglass zooms for just as long, a trident flies when it is let go, a crossbow takes its 25 ticks to load, also if the button stays down, shoots with a click and is empty then, with as many arrows left for the client as for the server, a bundle empties by one or by all, and no more once the button is up (`tests/harness/scenes/bundles-used.json` has Mojang's own 1.8.9, 1.12.2, 1.16.5 and 1.20.4 do it, run 51201075242), a player who isn't hungry eats a suspicious stew by holding and not by one click (`tests/harness/scenes/eating-on-1.8.json` has Mojang's own 1.8.9 do it, and eat and drink other things), a brush uncovers a diamond, and up to 1.19.3 the player is told of each stroke once (`tests/harness/scenes/brush.json` has Mojang's own game do it). A stab with a spear does 3 damage, a charge at a run hurts, and the client is neither slowed for it nor told that it is hurt itself (1.9 to 1.21.10). The bot repeats a use as Mojang's client does for an item it doesn't know as held, every fourth of its ticks, and up to 1.13.2 it begins anew when the stack in its hand changes, as that game does. `crossbows.json` is the crossbow and the bundle in Mojang's own game. |
+| `holding` | Items used by holding the button and letting go, with a second client watching: a spyglass, goat horn, spear and shield are in use for as long as the button is down, the second client is told to hold a spear up from 1.21.2 to 1.21.10 (`tests/harness/scenes/charging-spear.json` shows it in Mojang's own game), and a charge is over within a second after the button, also for who stands still (`letting-go-of-a-spear.json`), and up to 1.16.5 the spyglass zooms for just as long, a trident flies when it is let go, a crossbow takes its 25 ticks to load, also if the button stays down, shoots with a click and is empty then, with as many arrows left for the client as for the server, a bundle empties by one or by all, and no more once the button is up (`tests/harness/scenes/bundles-used.json` has Mojang's own 1.8.9, 1.12.2, 1.16.5 and 1.20.4 do it, run 51201075242), a player who isn't hungry eats a suspicious stew by holding and not by one click (`tests/harness/scenes/eating-on-1.8.json` has Mojang's own 1.8.9 do it, and eat and drink other things), a brush uncovers a diamond, and up to 1.19.3 the player is told of each stroke once (`tests/harness/scenes/brush.json` has Mojang's own game do it). A stab with a spear does 3 damage, a charge at a run hurts, and the client is neither slowed for it nor told that it is hurt itself (1.9 to 1.21.10). The bot repeats a use as Mojang's client does for an item it doesn't know as held, every fourth of its ticks, and up to 1.13.2 it begins anew when the stack in its hand changes, as that game does. `crossbows.json` is the crossbow and the bundle in Mojang's own game. |
 | `bubbles` | A player swims up in a shaft over soul sand and down in one over magma. Up to 1.12.2 each move is answered with the speed the newest game would go on with, up to 0.7 blocks per tick up and 0.3 down, and from 1.13 on nothing is said. Still water carries nobody. `tests/harness/scenes/elevators.json` has Mojang's own games ride. |
 | `falls` | A player comes down six blocks, without and with Slow Falling, and has Levitation. From 1.9 to 1.12.2 a slow fall is a Levitation below zero, a step lower each time, that is gone on the ground, and the server's own goes before it. 1.8 is told the speed of each tick for both, and newer versions nothing but their own effects. `tests/harness/scenes/falls.json` has Mojang's own games fall, jump, climb and rise with them. |
 | `particles` | The server shows every particle of the newest game with its own command. A client gets each of them as one that its game has, and as the one in the table of `steps/s777_778/particles.calx` where that has a word to say. `tests/harness/test/particles.test.js` holds the table to the games' own lists, and `tests/harness/scenes/particles.json` has Mojang's own games show it. |
@@ -1607,7 +1607,8 @@ and how loud a stand-in is beside the real sound, measured in Mojang's recording
 For much of what happens in the world the server only names an event, and the game does the rest. `engine/world_events.calx` tells an older game what it
 doesn't know. Each such event goes to every client too, and the check fails unless it hears the same as for the sound by itself, and gets the particles or the older event that belong to it.
 `tests/harness/lib/world-events.js` has the first version of every event, read in the games' own code, and why some are left out. `tests/harness/scenes/world-events.json` with `pack=sounds`
-plays six of them in Mojang's own game.
+plays six of them in Mojang's own game, and `sparks-of-events.json` films wax and an axe on copper, lightning in a rod, a trial spawner and a vault. The dust under a mace
+needs the host, which says what block is there: `mace-hits-the-ground.json` films it.
 
 A block that breaks is such an event too. The check breaks the first and the last state of each kind of block in `engine/gen/breaks.calx` for every client. Who has the pack must get the
 block's own sound and pieces of the very block the event would have shown, and who doesn't must get the event. `tests/harness/scenes/broken-blocks.json` with `pack=sounds` breaks five of them
@@ -1628,7 +1629,8 @@ is for Mojang's own 1.8.9; of its steps only the axe on a log is for 1.12.2, who
 A block that a game only knows as an item, such as a lantern up to 1.13.2 or a candle up to 1.16.5, was put down without a sound and with the arm still on 1.9 to 26.2, and on 1.8 with the arm still. The same
 module makes up for both. The stage `other-hand` clicks as each game does, listens for the sound, and has a second player count the swings: `tests/harness/scenes/placed-as-items.json` is for Mojang's own game up to 1.13.2, and `looks-in-the-hand.json`
 for the same with the pack on 1.9 to 1.13.2: a dye, a pattern, a flower, a torch, a boat, a sign and a bucket, each a picture of a sword and each used. The stage swings the arm that did something, as the games do, and
-fails when the player is told of another. `arm-of-the-other-hand.json` films both arms in Mojang's own game: a lantern, a candle, an axe and honeycomb on copper, each with a torch in the other hand and without. Play it with `latency=150` too, since on a fast line the game shows one arm only.
+fails when the player is told of another. `arm-of-the-other-hand.json` films both arms in Mojang's own game: a lantern, a candle, a shelf mushroom, an axe
+and honeycomb on copper, each with a torch in the other hand and without. The torch's arm moves first and the right one behind it. A game starts no swing in the first 0.15 seconds of another, so the stage also fails when the player is told of one before that is over.
 
 Up to 1.19.2 a sound that goes with a mob is put where the mob is, and what a mob is heard doing by a number of the server's needs the recordings (`engine/voices.calx`). The check gives every client each of the 2,049 sounds with a copper golem
 and fails unless it hears what it does for that sound at a place, with the pack and without. It has fangs snap, a sniffer dig, an armadillo peek and a totem save somebody (`tests/harness/lib/mob-voices.js`). What goes by the clock is
@@ -1880,6 +1882,25 @@ Runs 52240275665 (the village), 52240279768 (the usual evening, and the village 
   in a village and 30 to 42 % in a usual evening.
 - **With 100 this machine is too small** for the server and its players together, in all three. After two minutes 95 of them were in the village, 42 in the usual evening and 39 far apart. There the longest call took 90 ms by the
   clock on the wall. Calcite counts only the time a call ran, and none was over its 20 ms, so something else had the processor meanwhile.
+
+- **What was mended after that**, with 50 players and both builds in turn on one machine. The places a packet stops at lie in the order it comes to them ([#857](https://github.com/TrygveDev/refract/pull/857)): 34.5 to 31.1 ms of a tick
+  in a village and 27.8 to 24.8 on another machine, and 31.5 to 30.2 in a usual evening (runs 52244728385 and 52247979448). Calcite no longer copies what a plugin may see for every packet ([Calcite #2136](https://github.com/ellipog/calcite/pull/2136)):
+  76.7 to 71.5 ms for the whole tick in a village (run 52245898856). That needs a Calcite with that change in it. With 20 players neither can be told from the noise.
+
+**An hour with 100**, on 28 December 2026 with #857 and without the change in Calcite (run 52248336083), each on a machine of its own:
+
+| | 21 versions in a village, with the pack | Seven versions, the usual evening |
+|---|---|---|
+| A tick, and at the 99th of 100 | 152 and 288 ms | 299 and 560 ms |
+| Refract in it | 67 ms | 77 ms |
+| Calls, and the longest by the clock on the wall | 228 million, 17.9 ms | 105 million, 68.6 ms |
+| Calls over their time, faults, errors in the log | none | none |
+| The server's memory over the four quarters | 819, 850, 863, 879 MiB | 1,439, 1,547, 1,475, 1,538 MiB |
+| After everybody left | 248 MiB | 379 MiB |
+| Thrown out | nobody | one player on 26.4.1, three times, for flying |
+
+It holds, but not at full speed: every tick was over 50 ms, as this machine is too small for the server and 100 players together. What each player costs in Refract, 0.7 to 0.8 ms of a tick, is as in the evenings of four minutes.
+Refract translates nothing for a player on 26.4.1, so that wasn't its doing. That the slow server took a player who glided for one who floats is *suspected*, not shown.
 
 ### Players at every height
 

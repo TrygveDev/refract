@@ -16,10 +16,10 @@ module steps.s773_774.entry
 import state.{Bound, Dir, State}
 import step.{Step, Table}
 import steps.s773_774.border.{BorderInitialize, BorderLerpSize, BorderWarningDelay}
-import steps.s773_774.clientbound.{Advancements, Attributes, AwardStats, Center, ContainerContent, ContainerSetSlot, EntityEffect, EntityMetadata, EntityStatus, Explode, LevelParticles, Login, MerchantOffers, MountScreenOpen, OpenScreen, Passengers, PlaceGhostRecipe, RecipeBookAdd, RemoveEntities, RemoveEntityEffect, SetCursorItem, SetEquipment, SetPlayerInventory, SetSelectedSlot, SetTime, Sound, SoundEntity, SpawnEntity, UpdateRecipes}
+import steps.s773_774.clientbound.{Advancements, Attributes, AwardStats, Center, ContainerContent, ContainerSetSlot, EntityEffect, EntityMetadata, EntityStatus, Explode, LevelParticles, Login, MerchantOffers, MountScreenOpen, OpenScreen, Passengers, Payload, PlaceGhostRecipe, RecipeBookAdd, RemoveEntities, RemoveEntityEffect, SetCursorItem, SetEquipment, SetPlayerInventory, SetSelectedSlot, SetTime, Sound, SoundEntity, SpawnEntity, UpdateRecipes}
 import steps.s773_774.registries.{RegistryData, UpdateTags}
 import steps.s773_774.ridden.{HEALTH}
-import steps.s773_774.serverbound.{ContainerClick, Dig, HeldItemSlot, SetCreativeModeSlot, Swing, TickEnd, UseEntity, UseItem, UseItemOn}
+import steps.s773_774.serverbound.{ContainerClick, Dig, HeldItemSlot, Pong, SetCreativeModeSlot, Swing, TickEnd, UseEntity, UseItem, UseItemOn}
 import steps.s773_774.store.{Store, new_store, serve}
 
 pub fn step() -> Step {
@@ -87,6 +87,8 @@ pub fn step() -> Step {
     t.custom<UseItem>(down, play, sb, "use_item")
     t.custom<Dig>(down, play, sb, "block_dig")
     t.custom<Swing>(down, play, sb, "arm_animation")
+    t.custom<Payload>(down, play, cb, "custom_payload")
+    t.custom<Pong>(down, play, sb, "pong")
     t.custom<TickEnd>(down, play, sb, "tick_end")
     return t.build_serving(new_store, serve)
 }
