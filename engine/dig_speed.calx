@@ -12,6 +12,12 @@
 /// and its time, and only its level changes. All of it is taken back when the dig ends, when the player
 /// changes worlds or dies, and when the block goes away. The server never hears of it.
 ///
+/// A plugin or a command can have a player dig faster or slower at every block (`block_break_speed`), or with every tool that is right for the block
+/// (`mining_efficiency`). A game without the first gets the levels that come closest to it for as long as it lasts (`Digger.standing`), and not only from the host's answer on:
+/// that would be a round trip late for each block, and never there for one that breaks at a click. What a tool's own Efficiency adds, every game
+/// counts by itself (`Digger.enchanted`). So a player nobody has changed hears nothing of this. No version leaves these effects out of the
+/// inventory, whatever their flags say (`EffectRenderingInventoryScreen`, 1.20.4 jar, and its like in 1.8.9, 1.12.2 and 1.16.5), so whoever opens theirs sees Haste or Mining Fatigue there.
+///
 /// Only the server knows the block and the tool, so each dig asks the host for them (`Output.digs`),
 /// and the host answers with a packet of the plugin's own, which stops here (`answer`). All this is at
 /// the server's end of the chain and in the server's format, and the steps translate the rest.
@@ -48,6 +54,11 @@ const ALIKE_FROM: i32 = 778
 
 /// The first protocol (1.20.5) whose players have a `block_break_speed`.
 const ATTRIBUTE_FROM: i32 = 766
+
+/// The first protocol (1.21) whose players have a `mining_efficiency`, and the modifier of it that a tool's own Efficiency is, which the games before
+/// work out from the tool.
+const EFFICIENCY_FROM: i32 = 767
+const ENCHANTED: str = "minecraft:enchantment.efficiency/mainhand"
 
 /// The first protocol (1.19) whose client puts back what it has broken unless the server says that it is gone there too
 /// (`BlockStatePredictionHandler`).
@@ -100,8 +111,12 @@ const NONE: i32 = -1
 /// (`MobEffectUtil.getDigSpeedAmplification`), so it needs both to have no speed.
 const CONDUIT_FROM: i32 = 393
 
-/// How long the effects are given for, in ticks. The slowest dig takes 25 minutes less.
-const DURATION: i32 = 32767
+/// How long the effects are given for: until they are taken back.
+const DURATION: i32 = -1
+/// More haste than this and the arm doesn't swing any longer, so a player who digs more slowly than others never gets it.
+const SWINGS_STILL: i32 = 4
+/// Unless their speed would be off by so many times without.
+const TOO_FAR: f64 = 1.3
 
 /// A block the client has broken is shown again if the server takes longer than so many ticks for it.
 const LONG: f64 = 30.0
@@ -284,14 +299,15 @@ pub struct Digger {
     count: i32 = 0
     modifiers: List<u8> = []
     speed: f64 = 1.0
-    /// What an efficient tool adds.
+    /// What an efficient tool adds, and how much of that is the tool's own Efficiency.
     efficiency: f64 = 0.0
+    enchanted: f64 = 0.0
     haste: Given? = none
     fatigue: Given? = none
     /// Conduit power hurries a dig as haste does, and the higher counts.
     conduit: Given? = none
-    /// The server's blocks the player has dug, by state, twice and 1 more for a client with the pack: what each side
-    /// digs, or none if they dig it alike.
+    /// The server's blocks the player has dug, by state, eight times and up to 7 more for what the client has of the pack and for a player whose
+    /// speed the server has changed: what each side digs, or none if they dig it alike.
     known: Map<i32, Pair?> = Map<i32, Pair?>()
     /// The levels less one of haste, mining fatigue and conduit power the client has now.
     shown: (i32, i32, i32) = (NONE, NONE, NONE)
@@ -309,7 +325,7 @@ pub struct Digger {
     /// hasn't answered yet, and what the player holds.
     state: i32 = -1
     held: Tool = Tool { bit: 0, speed: 1.0, copper: false }
-    /// How much faster than by itself the client has been told to dig. 0 is no speed at all.
+    /// How much faster than by itself the client has been told to dig, or how fast if it has no attribute for that. 0 is no speed at all.
     factor: f64? = none
     /// Whether the block being dug is gone already for the client, or on the server.
     through: bool = false
@@ -414,12 +430,13 @@ impl DigSpeeds {
             d.slow = none
             out.before = self.finish(mut d)
             out.before.extend(cracks)
-            d = Digger { now: d.now, dressed: d.dressed, me: d.me, base: d.base, count: d.count, modifiers: d.modifiers.copy(), speed: d.speed, efficiency: d.efficiency }
+            d = Digger { now: d.now, dressed: d.dressed, me: d.me, base: d.base, count: d.count, modifiers: d.modifiers.copy(), speed: d.speed, efficiency: d.efficiency, enchanted: d.enchanted }
             let rest = r.left().saturating_sub(1)
             try r.skip(rest)
             if try r.u8() & 1 == 0 {
                 d = Digger { now: d.now, dressed: d.dressed, me: d.me }
             }
+            out.after = self.help(mut d, false)
         } else if id == self.attributes {
             if try r.varint() == d.me {
                 let lost = try attributes(mut d, mut r) and d.factor != none
@@ -543,9 +560,8 @@ impl DigSpeeds {
             }
         }
         let pair = self.pair(mut d, state) else return
-        let alike = hurry(d.level(), d.slowed())
-        let server = pair.server.progress(held, d.efficiency) * alike * d.speed
-        let client = pair.client.progress(held, d.efficiency) * alike * (if self.attribute { d.speed } else { 1.0 })
+        let server = pair.server.progress(held, d.efficiency) * d.alike()
+        let client = pair.client.progress(held, self.counts(d)) * self.alone(d)
         if client < 1.0 or server >= 1.0 { return }
         if pair.client.hardness == 0.0 and server > 0.0 and server * SHORT < 1.0 {
             self.stays(mut d, at, state, pair.server, held, mut out)
@@ -906,9 +922,14 @@ impl DigSpeeds {
     // The server's block `state` and what this client has for it, if they are not dug alike.
     fn pair(self, d: mut Digger, state: i32) -> Pair? {
         if state < 0 { return none }
-        let key = state * 4 + (if d.dressed.on { 1 } else { 0 }) + (if d.dressed.coats { 2 } else { 0 })
+        let changed = self.changed(d)
+        let key = state * 8 + (if d.dressed.on { 1 } else { 0 }) + (if d.dressed.coats { 2 } else { 0 }) + (if changed { 4 } else { 0 })
         if let known = d.known.get(key) { return known }
-        let found = self.look_up(load(), d.dressed, state)
+        var found = self.look_up(load(), d.dressed, state)
+        // The same block, but not the same player.
+        if found == none and changed {
+            if let dug = self.dug(state) { found = some(Pair { server: dug, client: dug }) }
+        }
         if d.known.len() >= MOST_KNOWN { d.known.clear() }
         d.known.insert(key, found)
         return found
@@ -948,6 +969,32 @@ impl DigSpeeds {
         return self.help(mut d, false)
     }
 
+    // How much an efficient tool adds by the client's own count.
+    fn counts(self, d: Digger) -> f64 { return if self.client >= EFFICIENCY_FROM { d.efficiency } else { d.enchanted } }
+
+    // Whether the server has changed how fast the player digs, and the client doesn't know.
+    fn changed(self, d: Digger) -> bool { return (not self.attribute and d.speed != 1.0) or (self.counts(d) - d.efficiency).abs() > 0.000001 }
+
+    // What hurries or slows the client's digs while it gets no help with one.
+    fn alone(self, d: Digger) -> f64 {
+        if self.attribute { return d.alike() }
+        let (haste, fatigue, power) = self.standing(d)
+        return if haste <= NOTHING { 0.0 } else { hurry(haste.max(power), fatigue) }
+    }
+
+    // The levels less one of haste, mining fatigue and conduit power a client without the attribute has while it gets no help with a dig: the server's own, or those that
+    // make up for what the server has changed. The tool is taken to be right for the block until the host has said what that is.
+    fn standing(self, d: Digger) -> (i32, i32, i32) {
+        if not self.changed(d) { return (if let h = d.haste { h.level } else { NONE }, d.slowed(), d.power()) }
+        let speed = d.alike() * d.held.on_its_own(d.efficiency) / d.held.on_its_own(d.enchanted)
+        if speed <= 0.0 { return self.without(d) }
+        let (haste, fatigue) = closest(speed, d.least(), if d.fatigue != none { 0 } else { -1 })
+        return (haste, fatigue, d.power())
+    }
+
+    // The levels less one that leave a client no speed.
+    fn without(self, d: Digger) -> (i32, i32, i32) { return (NOTHING, d.slowed(), if self.client >= CONDUIT_FROM { NOTHING } else { d.power() }) }
+
     // Works out what the client needs for the dig, at its start and after something it depends on has
     // changed. `lost` if a packet of the server's took the place of what the client had been given.
     fn help(self, d: mut Digger, lost: bool) -> List<Sent> {
@@ -956,9 +1003,10 @@ impl DigSpeeds {
         let (state, held) = if let a = d.again { (a.state, a.held) } else { (d.state, d.held) }
         if state < 0 { return self.off(mut d) }
         let pair = self.pair(mut d, state) else return self.off(mut d)
-        // An older client has no attribute that would tell it of the server's speed.
-        let (both, more) = if self.attribute { (d.speed, 1.0) } else { (1.0, d.speed) }
-        let factor = pair.factor(held, d.efficiency, both * hurry(d.level(), d.slowed()), more, d.again != none) else return self.off(mut d)
+        let alone = self.alone(d)
+        let times = pair.factor(held, (d.efficiency, self.counts(d)), (d.alike(), alone), d.again != none) else return self.off(mut d)
+        // A client without the attribute gets all of its speed anew.
+        let factor = if self.attribute { times } else { times * alone }
         let same = d.factor == some(factor)
         d.factor = some(factor)
         return if self.attribute and same and not lost { [] } else { self.on(mut d) }
@@ -969,7 +1017,7 @@ impl DigSpeeds {
         let same = d.factor == some(0.0)
         d.factor = some(0.0)
         if self.attribute { return if same and not lost { [] } else { [self.speed(d, some(0.0))] } }
-        let wanted = (NOTHING, d.slowed(), if self.client >= CONDUIT_FROM { NOTHING } else { d.power() })
+        let wanted = self.without(d)
         return self.show(mut d, wanted)
     }
 
@@ -980,23 +1028,18 @@ impl DigSpeeds {
         if self.attribute {
             return [self.speed(d, some(if anew { factor / QUICKER } else { factor }))]
         }
-        let least = if d.haste != none { d.power().max(0) } else { d.power() }
-        let (haste, fatigue) = effects(factor * hurry(d.level(), d.slowed()), least, if d.fatigue != none { 0 } else { -1 }, anew)
+        let (haste, fatigue) = effects(factor, d.least(), if d.fatigue != none { 0 } else { -1 }, anew)
         let wanted = (haste, fatigue, d.power())
         return self.show(mut d, wanted)
     }
 
-    // Gives the client back what the server gave it.
+    // Gives the client back what it has while it gets no help.
     fn off(self, d: mut Digger) -> List<Sent> {
-        if d.factor == none {
-            return []
-        }
+        let helped = d.factor != none
         d.factor = none
-        if self.attribute {
-            return [self.speed(d, none)]
-        }
-        let real = (if let h = d.haste { h.level } else { NONE }, d.slowed(), d.power())
-        return self.show(mut d, real)
+        if self.attribute { return if helped { [self.speed(d, none)] } else { [] } }
+        let wanted = self.standing(d)
+        return self.show(mut d, wanted)
     }
 
     // The player's own `block_break_speed`, with our modifier if there is a factor.
@@ -1143,6 +1186,9 @@ impl Digger {
         return if let h = self.haste { h.level.max(self.power()) } else { self.power() }
     }
 
+    // The least level less one of haste for the client: conduit power counts as well, and the server's haste keeps its icon.
+    fn least(self) -> i32 { return if self.haste != none { self.power().max(0) } else { self.power() } }
+
     // The level less one of the player's conduit power.
     fn power(self) -> i32 { return if let c = self.conduit { c.level } else { NONE } }
 
@@ -1163,20 +1209,22 @@ fn attributes(d: mut Digger, r: mut Reader) -> bool ! WireError {
         let base = try r.f64()
         let count = try r.count(MAX_LIST)
         let from = r.mark()
-        var (added, times, total) = (base, 0.0, 1.0)
+        var (added, times, total, enchanted) = (base, 0.0, 1.0, 0.0)
         for _ in 0usize..count {
-            _ = try r.string(MAX_STRING)
+            let name = try r.string(MAX_STRING)
             let amount = try r.f64()
             let operation = try r.i8()
             if operation == 0 {
                 added += amount
+                if name == ENCHANTED { enchanted += amount }
             } else if operation == 1 {
                 times += amount
             } else {
                 total *= 1.0 + amount
             }
         }
-        let value = added * (1.0 + times) * total
+        // Neither attribute goes past these (`Attributes`).
+        let value = (added * (1.0 + times) * total).max(0.0).min(1024.0)
         if id == BREAK_SPEED {
             var w = Writer.new()
             r.copy_since(from, mut w)
@@ -1187,6 +1235,7 @@ fn attributes(d: mut Digger, r: mut Reader) -> bool ! WireError {
             found = true
         } else if id == MINING_EFFICIENCY {
             d.efficiency = value
+            d.enchanted = enchanted
         }
     }
     return found
@@ -1265,6 +1314,11 @@ fn tool(item: String) -> Tool {
     return Tool { bit: bit, speed: speed, copper: name.starts_with("copper_") }
 }
 
+impl Tool {
+    // How fast it digs what it is for, with what an efficient one adds.
+    fn on_its_own(self, efficiency: f64) -> f64 { return if self.bit == 0 { 1.0 } else { self.speed + efficiency } }
+}
+
 impl Dug {
     // How much of the block one tick digs away (`BlockBehaviour.getDestroyProgress`). What both sides
     // count alike is left out: water, being in the air, and the server's own effects.
@@ -1282,13 +1336,13 @@ impl Dug {
 
 impl Pair {
     // How much faster the client has to dig to take as long as the server, or none if it needs no help or
-    // can't be helped. `alike` is what hurries or slows both, and `more` what does so only on the server. `again` if the client has
-    // broken the block at one click.
-    fn factor(self, with: Tool, efficiency: f64, alike: f64, more: f64, again: bool) -> f64? {
-        let server = self.server.progress(with, efficiency) * more
-        let client = self.client.progress(with, efficiency)
+    // can't be helped. `efficiency` is what an efficient tool adds and `alike` what hurries or slows every dig, on the server and on the client. `again` if the
+    // client has broken the block at one click.
+    fn factor(self, with: Tool, efficiency: (f64, f64), alike: (f64, f64), again: bool) -> f64? {
+        let server = self.server.progress(with, efficiency.0) * alike.0
+        let client = self.client.progress(with, efficiency.1) * alike.1
         // The client breaks it with one click, or never. No speed is too low for one that is as soft as a torch.
-        if (client * alike >= 1.0 and not again) or client == 0.0 or self.client.hardness == 0.0 {
+        if (client >= 1.0 and not again) or client == 0.0 or self.client.hardness == 0.0 {
             return none
         }
         let f = server / client
@@ -1330,6 +1384,29 @@ fn effects(speed: f64, haste: i32, fatigue: i32, again: bool) -> (i32, i32) {
         }
     }
     return best ?? (if speed < 1.0 { (haste, 3) } else { (MOST_HASTE.max(haste), fatigue) })
+}
+
+// The levels, less one, of haste and mining fatigue that come closest to `speed` for all digs, from `haste` and `fatigue` on: -1 for none. A client that is too much faster would see
+// its blocks come back.
+fn closest(speed: f64, haste: i32, fatigue: i32) -> (i32, i32) {
+    let slower = speed < 1.0
+    var best: (i32, i32)? = none
+    var off = 0.0
+    for most in [if slower { SWINGS_STILL } else { MOST_HASTE }, MOST_HASTE] {
+        for h in haste..=most.max(haste) {
+            if h == STILL and h != haste { continue }
+            for f in fatigue..=(if slower { 3 } else { fatigue }) {
+                let share = speed / hurry(h, f)
+                let by = share.max(1.0 / share)
+                if share < EARLIEST or (best != none and by >= off) { continue }
+                off = by
+                best = some((h, f))
+            }
+        }
+        // Between two levels of mining fatigue is a gap that takes more haste to fill.
+        if off < TOO_FAR and best != none { break }
+    }
+    return best ?? (haste, 3)
 }
 
 // The number of the profile of every state of `protocol`.
@@ -1443,11 +1520,11 @@ fn a_pickaxe_takes_as_long_for_both_sides() {
     // A copper chest shown as a chest: 15 ticks with an iron pickaxe on the server, 75 on the client.
     let chest = Pair { server: Dug { hardness: 3.0, tools: 1 | 2 }, client: Dug { hardness: 2.5, tools: 4 } }
     let iron = tool(String("minecraft:iron_pickaxe"))
-    assert(((chest.factor(iron, 0.0, 1.0, 1.0, false) ?? 0.0) - 5.0).abs() < 0.01)
+    assert(((chest.factor(iron, (0.0, 0.0), (1.0, 1.0), false) ?? 0.0) - 5.0).abs() < 0.01)
     // By hand the server takes 300 ticks.
-    assert(((chest.factor(tool(String()), 0.0, 1.0, 1.0, false) ?? 0.0) - 0.25).abs() < 0.01)
+    assert(((chest.factor(tool(String()), (0.0, 0.0), (1.0, 1.0), false) ?? 0.0) - 0.25).abs() < 0.01)
     // With haste enough for one click on the client there is no helping it.
-    assert(chest.factor(iron, 26.0, 80.0, 1.0, false) == none)
+    assert(chest.factor(iron, (26.0, 26.0), (80.0, 80.0), false) == none)
 }
 
 @test
@@ -1456,20 +1533,20 @@ fn a_block_the_client_sees_again_gets_the_speed_it_needs() {
     let axe = tool(String("minecraft:netherite_axe"))
     let crafter = Dug { hardness: 1.5, tools: 2 }
     let pair = Pair { server: crafter, client: Dug { hardness: 0.8, tools: 4 } }
-    assert(pair.factor(axe, 26.0, 1.0, 1.0, false) == none)
-    let factor = pair.factor(axe, 26.0, 1.0, 1.0, true) ?? 0.0
+    assert(pair.factor(axe, (26.0, 26.0), (1.0, 1.0), false) == none)
+    let factor = pair.factor(axe, (26.0, 26.0), (1.0, 1.0), true) ?? 0.0
     let (haste, fatigue) = effects(factor, -1, -1, true)
     let ticks = 1.0 / (hurry(haste, fatigue) * pair.client.progress(axe, 26.0))
     assert(ticks > 45.0 * 0.78 and ticks < 45.0 * 0.82, "{ticks}")
     // A torch breaks at once with any speed.
-    assert(Pair { server: crafter, client: Dug { hardness: 0.0, tools: 0 } }.factor(axe, 26.0, 1.0, 1.0, true) == none)
+    assert(Pair { server: crafter, client: Dug { hardness: 0.0, tools: 0 } }.factor(axe, (26.0, 26.0), (1.0, 1.0), true) == none)
 }
 
 @test
 fn a_dig_that_ends_a_little_early_is_left_alone() {
     let log = Dug { hardness: 2.0, tools: 4 }
-    assert(Pair { server: Dug { hardness: 2.5, tools: 4 }, client: log }.factor(tool(String()), 0.0, 1.0, 1.0, false) == none)
-    assert(Pair { server: Dug { hardness: 10.0, tools: 4 }, client: log }.factor(tool(String()), 0.0, 1.0, 1.0, false) != none)
+    assert(Pair { server: Dug { hardness: 2.5, tools: 4 }, client: log }.factor(tool(String()), (0.0, 0.0), (1.0, 1.0), false) == none)
+    assert(Pair { server: Dug { hardness: 10.0, tools: 4 }, client: log }.factor(tool(String()), (0.0, 0.0), (1.0, 1.0), false) != none)
 }
 
 @test
@@ -1497,4 +1574,25 @@ fn haste_and_fatigue_come_close_to_every_speed() {
     // The server's own effects stay on.
     let (haste, fatigue) = effects(0.2, 0, 0, false)
     assert(haste >= 0 and fatigue >= 0)
+}
+
+@test
+fn the_closest_levels_are_close_to_every_speed() {
+    var speed = 1.0
+    while speed < 26.0 {
+        let (haste, fatigue) = closest(speed, -1, -1)
+        let share = speed / hurry(haste, fatigue)
+        assert(fatigue == -1 and haste != STILL and share > 0.89 and share < 1.11, "{speed}: {haste} {fatigue}")
+        speed *= 1.01
+    }
+    // The arm still swings, and nothing the server gives a player to see goes away.
+    speed = 0.0006
+    while speed < 1.0 {
+        let (haste, fatigue) = closest(speed, -1, -1)
+        let share = speed / hurry(haste, fatigue)
+        assert((haste <= SWINGS_STILL or speed < 0.09) and share >= EARLIEST and share < TOO_FAR, "{speed}: {haste} {fatigue}, {share}")
+        let (icon, other) = closest(speed, 0, 0)
+        assert(icon >= 0 and other >= 0)
+        speed *= 1.01
+    }
 }

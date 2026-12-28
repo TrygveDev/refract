@@ -20,6 +20,8 @@
 /// Which plant under water a click was meant for (`Output.plants`) is found on the player's line of sight too, and the translator makes a dig of the answer
 /// (`water_plants`).
 ///
+/// The potent sulfur near a player without geysers (`Output.springs`) is looked at in a module of its own (`springs`).
+///
 /// What a click was meant for that a stand of ours was in the way of (`Output.aims`) is found on that line too, and the translator makes the click of the answer (`in_the_way`).
 ///
 /// What a player placed, or dug in creative (`Output.tried`), is looked at once the server is through with it. Where it refused, the client
@@ -39,6 +41,7 @@ import refract.types.fires.{beside}
 import refract.water_plants
 import refract.wire.{MAX_STRING, Position, Reader, Writer}
 import std.nbt.{Tag, decode_any}
+import springs.{SPRINGS, tell_springs}
 import translate.{NEW}
 
 // The channels of these messages: blocks, places to look around, blocks the player has started to dig, questions what
@@ -183,7 +186,7 @@ pub fn ask_aims(net: NetCtx, current: Connection, protocol: i32, aims: List<Aim>
 /// A message on `channel` that arrived in a region. The player may have left or moved since, so
 /// what can't be answered is left out: an error here would count as a fault of the plugin. The connection is told when it is through (`asking`).
 pub fn answer(region: RegionCtx, channel: u64) {
-    if channel != BLOCKS and channel != AROUND and channel != DIGS and channel != SIGHT and channel != LOOKS and channel != HALVES and channel != TRIED and channel != PLANTS and channel != AIMS {
+    if channel != BLOCKS and channel != AROUND and channel != DIGS and channel != SIGHT and channel != LOOKS and channel != HALVES and channel != TRIED and channel != PLANTS and channel != AIMS and channel != SPRINGS {
         return
     }
     let ok(input) = region.invocation_input() else return
@@ -211,6 +214,10 @@ fn tell_what_was_asked(region: RegionCtx, channel: u64, player: Player, connecti
     }
     if channel == PLANTS {
         tell_plants(region, player, connection, protocol, place, mut r)
+        return
+    }
+    if channel == SPRINGS {
+        tell_springs(region, player, connection, place, mut r)
         return
     }
     if channel == AIMS {
