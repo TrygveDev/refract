@@ -24,7 +24,9 @@ if [ "${OS:-}" = Windows_NT ]; then
   exe=.exe system=windows
   mingw="$(sed -n 's/.*llvm-mingw \([0-9]*\).*/\1/p' "$toolchain/../toolchain.txt" | head -1)"
   curl -fsSL --retry 5 -o "$work/llvm.zip" "https://github.com/mstorsjo/llvm-mingw/releases/download/$mingw/llvm-mingw-$mingw-ucrt-x86_64.zip"
-  unzip -q "$work/llvm.zip" '*/bin/*' '*/lib/clang/*' -d "$work/llvm"
+  # Git's Bash has no unzip. Windows' own tar reads a zip.
+  mkdir "$work/llvm"
+  "$SYSTEMROOT/System32/tar.exe" -xf "$work/llvm.zip" -C "$work/llvm" '*/bin/*' '*/lib/clang/*'
   profdata="$(find "$work/llvm" -name llvm-profdata.exe | head -1)"
   library="$(find "$work/llvm" -name 'libclang_rt.profile-x86_64.a' | head -1)"
   named=libclang_rt.profile-x86_64.a
