@@ -5,7 +5,8 @@
 // of that wood go as those of oak, which look most like it, with a coat of their own over them.
 //
 // 1.19.3 and 1.19.4 have signs that hang, so there it is one of those that is lent, and its words are right as they are. Those games write so near the board that a coat over a sign which is drawn would
-// have to be moved toward the player from ten blocks away on, and over the words.
+// have to be moved toward the player from ten blocks away on, and over the words. But they take shorter lines than the newest game does, so the pack has a letter without a picture that
+// leads back, for the ones that are too wide.
 //
 // On the older ones it is a sign that stands. Its words stand 4.5 pixels too high for a sign that hangs, are three quarters as large and lie nearer to the middle.
 // So they have a font of their own for each of the four lines, whose letters are larger and lie lower, and the board is as thin as that of a sign that stands. Before 1.16 a text can't name
@@ -16,6 +17,7 @@ import { idle } from './carriers.js'
 import { quarters, swung } from './code.js'
 import { blocks, states } from './data.js'
 import { edit, resolve, text } from './files.js'
+import { alpha } from './states.js'
 import { looked } from './wanted.js'
 
 /** The first and the last protocol this is for: 1.14 is the first with a sign for each wood, and 1.20 writes a hundredth of a block off the board of a sign that hangs, which is enough for a coat (coats.js). */
@@ -118,6 +120,12 @@ const FONT = 'font/include/default.json'
 const ONE = 'font/default.json'
 /** The numbers no language has, which are free for anybody's letters: the first and how many. */
 const FREE = [0xE000, 0x1900]
+/**
+ * How wide a line of a sign that hangs may be on 1.19.3 and 1.19.4, and from 1.20 on (`HangingSignBlockEntity.getMaxTextLineWidth`, 1.19.4 and 1.20.1 jars). The first two leave out the last word of a line
+ * between the two. So the pack has a letter that is as much less than nothing wide, and the engine puts one before such a line and one behind it: it is narrow enough then, and still in the middle.
+ */
+const ROOM = [50, 60]
+const BACK = 'assets/refract/font/back.json'
 /** The first protocol that is told by the font how wide a space is, and can be told so. Before it a space is 4 wide in any. */
 const SPACED = 759
 
@@ -125,7 +133,7 @@ const SPACED = 759
 export function dressSigns (files) {
   const { newest, client, protocol } = files
   files.files.set(boardOf(kindOf(protocol)), files.readable('textures/block/redstone_dust_overlay.png'))
-  if (protocol >= OWN) return
+  if (protocol >= OWN) return files.put(BACK, text({ providers: [{ type: 'space', advances: { [String.fromCodePoint(FREE[0])]: ROOM[0] - ROOM[1] } }] }))
   const fonts = newest.json(FONT).providers
   for (const { type, file } of fonts) {
     if (type !== 'bitmap') throw new Error(`${FONT} has a font of the kind ${type}`)
@@ -179,3 +187,23 @@ function runs (all) {
 export const letters = jar => runs(sorted(lettersIn(jar, FONT)))
 /** The same for `client` of `protocol`, if it is one that has them under free numbers. */
 export const fewer = (client, newest, protocol) => protocol >= HANGS[0] && protocol < NAMED ? runs(own(client, newest)) : undefined
+
+/** How wide each of these letters is, in their order, with the dot behind it, as the game works it out from the picture (`BitmapProvider`, 1.19.4 jar). A space is 4 wide. */
+export function widths (jar) {
+  const out = new Map([[32, 4]])
+  for (const { file, height = USUAL, chars } of jar.json(FONT).providers) {
+    const picture = alpha(jar.read(file.replace('minecraft:', 'textures/')))
+    const high = picture.height / chars.length
+    chars.forEach((row, y) => {
+      const letters = [...row]
+      const wide = picture.width / letters.length
+      letters.forEach((c, x) => {
+        if (c === '\0' || out.has(c.codePointAt(0))) return
+        const shows = i => Array.from({ length: high }, (_, j) => picture.at[(y * high + j) * picture.width + x * wide + i]).some(Boolean)
+        const last = Array.from({ length: wide }, (_, i) => i).findLastIndex(shows)
+        out.set(c.codePointAt(0), Math.floor(0.5 + (last + 1) * height / high) + 1)
+      })
+    })
+  }
+  return sorted(lettersIn(jar, FONT)).map(c => out.get(c))
+}

@@ -5,7 +5,7 @@ module steps.s777_778.serverbound
 
 import step.{Ctx, Handler}
 import steps.s777_778.clientbound.{show}
-import steps.s777_778.coats.{hand_out, lay, shut, smoke, touches}
+import steps.s777_778.coats.{hand_out, lay, shut, smoke, touches, writes_again}
 import steps.s777_778.hand.{as_sent, item_of}
 import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.obstacles.{Place}
@@ -288,6 +288,7 @@ impl Handler<Store> for Written {
         let bare = ctx.store.boards.written(at, usize.wrap(try ctx.r.varint()), lines)
         ctx.store.coats.bares(at, bare)
         try lay(mut ctx)
+        if ctx.store.boards.is_fitted(at) { writes_again(mut ctx, at, false) }
     }
 }
 

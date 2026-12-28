@@ -1,8 +1,9 @@
 // Signs that hang on the games that have none, or not of all woods: what lies under them and how low their words are.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { deflateSync } from 'node:zlib'
 import { blocks, states } from './data.js'
-import { dressSigns, fewer, hangingModels, lentBy, letters, lowered, thinned, under } from './signs.js'
+import { dressSigns, fewer, hangingModels, lentBy, letters, lowered, thinned, under, widths } from './signs.js'
 
 const propsOf = (name, id) => new Map(states(blocks.get(name))).get(id)
 
@@ -34,10 +35,10 @@ test('the pack has nothing on the picture of the signs that are lent, and those 
   const [stands, hangs] = ['jungle', 'hanging/jungle'].map(n => `assets/minecraft/textures/entity/signs/${n}.png`)
   assert.deepEqual(['jungle_sign', 'jungle_wall_sign', 'jungle_hanging_sign', 'jungle_wall_hanging_sign'].map(lentBy), [stands, stands, hangs, hangs])
   for (const name of ['oak_sign', 'oak_hanging_sign', 'jungle_planks']) assert.equal(lentBy(name), undefined)
-  // The words are right as they are on a game that has such signs.
+  // On a game that has such signs the words are right as they are, but for a line that is too wide there, and the pack has a letter that leads back for that.
   const files = new Map()
-  dressSigns({ protocol: 762, files, readable: file => file })
-  assert.deepEqual([...files], [[hangs, 'textures/block/redstone_dust_overlay.png']])
+  dressSigns({ protocol: 762, files, readable: file => file, put: (path, made) => files.set(path, made) })
+  assert.deepEqual([...files], [[hangs, 'textures/block/redstone_dust_overlay.png'], ['assets/refract/font/back.json', { kind: 0, json: { providers: [{ type: 'space', advances: { '\uE000': -10 } }] } }]])
 })
 
 test('the board of a sign that hangs is as much thinner as a coat is larger where the game writes right in front of it', () => {
@@ -74,6 +75,17 @@ test('letters of another height stand on the same line as the others', () => {
 test('the engine is told which letters there are, and that a space is one', () => {
   const jar = { json: () => ({ providers: [{ chars: ['AB\u0000', 'é'] }, { chars: ['CB', '\u{1F600}'] }] }) }
   assert.deepEqual(letters(jar), [[32, 32, 0], [65, 67, 1], [233, 233, 4], [0x1F600, 0x1F600, 5]])
+})
+
+test('a letter is as wide as its picture shows, with a dot behind it, and a space is 4', () => {
+  // Two letters of 4 dots each, 8 high: one shows its first dot, the other its first three.
+  const chunk = (type, body) => { const size = Buffer.alloc(4); size.writeUInt32BE(body.length); return Buffer.concat([size, Buffer.from(type), body, Buffer.alloc(4)]) }
+  const head = Buffer.alloc(13)
+  head.writeUInt32BE(8, 0); head.writeUInt32BE(8, 4); head.set([1, 0], 8)
+  const rows = Array.from({ length: 8 }, (_, y) => [0, y === 2 ? 0b10001110 : 0]).flat()
+  const picture = Buffer.concat([Buffer.alloc(8), chunk('IHDR', head), chunk('tRNS', Buffer.from([0, 0])), chunk('IDAT', deflateSync(Buffer.from(rows)))])
+  const jar = { json: () => ({ providers: [{ file: 'minecraft:font/a.png', chars: ['Ab'] }] }), read: () => picture }
+  assert.deepEqual(widths(jar), [4, 2, 4])
 })
 
 test('before 1.16 the letters both games have are in the one font, once for each line', () => {

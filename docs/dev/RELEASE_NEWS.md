@@ -13,6 +13,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - **All newer leaves, and most newer doors and gates, look like themselves at any distance on 1.9 to 1.12.2** with the pack. From 32 blocks away a cherry tree was one of pink wool. So do nine plants such as berry bushes and warped roots, and eight whole blocks such as cut copper and resin bricks.
 - **What hangs over an ominous trial spawner before it falls grows, turns and shines on 1.19.4 to 1.20.4**, with its sparks, as on 26.4. It was an item that hung there without moving, and dark at night.
 - **Signs of pale oak and poplar that hang are of their own wood on 1.19.4**, with the pack, and so are those of cherry on 1.19.3. Those that hang on a wall no longer lose their words from ten blocks away.
+- **A hanging sign shows its whole lines on 1.19.3 and 1.19.4**, with the pack. Those games left out the last word of a line that was nearly full.
 
 ## Picture
 
