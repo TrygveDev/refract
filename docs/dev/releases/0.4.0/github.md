@@ -19,18 +19,18 @@ New here? [The guide](https://github.com/TrygveDev/refract/blob/v0.4.0/plugin/RE
 
 ### New
 
-With the pack that your server makes and offers by itself:
+With the pack that your server makes and offers by itself (a player on 1.8 [turns it on](https://github.com/TrygveDev/refract/blob/v0.4.0/plugin/README.md#newer-textures-on-18)):
 
 - **Newer mobs as themselves** on 1.9 to 26.3, from the copper golem, the breeze, the creaking and the armadillo to piglins, foxes, bees, axolotls and the warden on the oldest of them. Calves, piglets, chicks and other young have their new shapes too. Up to 32 near a player, 16 on 1.9 to 1.19.3, and `newer_mobs` changes that. They were the closest old mob before.
-- **More newer blocks as themselves**: 856 of the 933 that 1.9.4 lacks (717 in 0.3.0), 787 of 863 on 1.12.2 (664), 649 of 713 on 1.13.2 (605), 501 of 548 on 1.16.5 (461) and 250 of 251 on 1.21.1 (229). From 1.19.4 on they show up to 256 blocks away instead of 32. 1.8 has 101 whole blocks more, such as concrete and cherry planks. [Every block](https://github.com/TrygveDev/refract/blob/v0.4.0/docs/BLOCK_LOOKS.md).
-- **Newer sounds, nearly all of them**, and now on 1.8 too. Only some music discs are missing up to 1.21.5.
+- **More newer blocks as themselves**: 856 of the 933 that 1.9.4 lacks (717 in 0.3.0), 787 of 863 on 1.12.2 (664), 649 of 713 on 1.13.2 (605), 501 of 548 on 1.16.5 (461) and 250 of 251 on 1.21.1 (229). On 1.21.9 to 26.3 it is all of them. From 1.19.4 on they show up to 256 blocks away instead of 32, for the nearest thousand or so. 1.8 has 101 whole blocks more, such as concrete and cherry planks. [Every block](https://github.com/TrygveDev/refract/blob/v0.4.0/docs/BLOCK_LOOKS.md).
+- **Newer sounds, nearly all of them**, and now on 1.8 too. Up to 1.21.5 some newer discs still play an old song, and a player's own steps and digging sound like the block their game shows.
 - **Windows as they are** from 1.9 on: crafter, smithing table, stonecutter, loom, grindstone and cartography table.
 - **Cushions, spears, copper armor and armor trims** look like themselves, in the hand and on the player.
 
 And without it:
 
 - **Dialogs are a book to click in**, and what has to be typed goes into an anvil. They were questions in the chat.
-- **Geysers** push players up on 26.1 and older.
+- **Geysers** throw players up on 26.1 and older too, but not a boat.
 - **On 1.8** players glide with elytra, by pressing jump twice in the air. Slow Falling and Levitation work, bubbles carry them, a shulker is solid, and a thin line under the crosshair shows how long a weapon still loads. `attack_cooldown_1_8 = false` turns that line off.
 - **The whole height of the world** for 1.16.5 and older, with `whole_height = true`. It is off until it has been played some more.
 - **Your own resource pack**: who comes first after a start gets the newer textures while they play, and the newer sounds work beside it on 1.20.2 and older too. A pack that another plugin sends works with Refract's as well.
@@ -52,6 +52,85 @@ And without it:
 - **1.20.4 and older**: a plugin that makes a player jump higher, dig faster or fall slower does so there too.
 - **Colors** of signs, books, dialogs and the line over the hotbar up to 1.15.2, which were black or white.
 - **Books, enchanted gear and shulker boxes** by the chest take much less time, so a slow server no longer loses a player over a chest of written books.
-- **A slow line** up to 1.20.1: chunks come as fast as it takes them, so the others a player hears and sees don't lag behind for as long.
+- **A slow line** up to 1.20.1: the land comes as fast as the line takes it and no faster, so what others do and say meanwhile arrives after a second or so, not two or three.
+
+<details>
+<summary>More that a player notices</summary>
+
+**Fighting and moving**
+- Riptide carries who throws the trident on 1.8 to 1.12.2, and Slow Falling works on 1.9 to 1.12.2 too.
+- Bubbles over soul sand and magma carry players on 1.9 to 1.12.2 as well.
+- A copper pickaxe digs gold, redstone, diamond and emerald ore as slowly as on 26.4.1 up to 1.21.8.
+- Where the dead come back at once (`immediate_respawn`), so do players on 1.8 to 1.14.4.
+- Who rides a nautilus on 1.20.5 to 1.21.10 opens its window with the inventory key, sees its hearts and dashes with the jump key.
+- A spear points forward while it is charged, one's own and other people's, and is as long as it should be.
+
+**Blocks**
+- Newer blocks that shine light the room when they are put down, on 1.8 to 1.16.5. On 1.17 to 1.20.2 copper bulbs, trial spawners and vaults do too, with a Calcite newer than 1.0.
+- A click on kelp, seagrass or a sea pickle picks it on 1.9 to 1.12.2, with the pack.
+- A comparator that is on looks like one on 1.12.2 and older, and levers on a floor or a ceiling lie as they were set.
+- Chains are iron bars on 1.9 to 1.15.2, and without the pack dripstone, icicles and sulfur spikes are walls of their color on 1.14 to 1.16.5.
+- Without the pack, what hurts no longer looks harmless: a cauldron of lava, powder snow, and magma up to 1.9.4. And poplars and cherry trees have their color.
+- With the pack, campfires smoke on 1.9 to 1.13.2, and the lid of a copper chest opens from 1.19.4 on.
+
+**Mobs**
+- They float and turn their head evenly on 1.9 to 1.21.1.
+- Up to 1.21.8 one sees what a copper golem carries, and on 1.9 to 1.13.2 what a fox has in its mouth.
+- Without the pack, a warden is an enderman up to 1.18.2, a phantom a vex on 1.11 to 1.12.2 and a copper golem a villager's child up to 1.20.4, so an enemy looks like one and a friend too.
+- A mob that a plugin made small is shown as a young one up to 1.20.4.
+- Endermen, shulkers and chorus fruit leave their line of purple sparks on 1.8 to 26.2 again.
+- Wind charges are white on 1.8 and don't burn, and a shulker's bullet flies straight.
+
+**Items and windows**
+- A shulker box says what is in it on 1.8 to 1.10.2, and a bundle on 1.8 to 1.16.5.
+- Items say more of what they say on 26.4.1, such as the title of a painting, the bees in a hive and the song of a data pack's disc.
+- Menus of plugins are clean up to 1.21.4: no damage of a sword that is a button, no "Gray Stained Glass Pane".
+- A page of a book ends its lines between words on 1.8 to 1.15.2.
+
+**Commands and particles**
+- From 1.13 on a newer item, block or mob is no longer red in a command while it is typed, and its name completes.
+- Tab fills in `~ ~ ~` for a place on 1.13 to 1.16.5, where the player stands.
+- Particles a game lacks look like what they are: lava and honey dripped as water, and a cloud of colored dust was a single speck on 1.8 to 1.12.2.
+
+</details>
 
 [Every change since 0.3.0](https://github.com/TrygveDev/refract/compare/v0.3.0...v0.4.0)
+
+### Lighter, and heavier
+
+Measured against 0.3.0 with bots, both in turn on the same machine of GitHub's.
+
+- **Joining**: twenty players on 1.8.9 who come at once are all in after 2.5 seconds. It was 3.1 to 4.3.
+- **The longest calls** take a third to a half of the time, so a slow server loses fewer players. The dearest on 1.8.9 went from 19 to 6 ms, and Calcite ends a connection at 20.
+- **Without the pack** twenty players on a mix of versions cost what they did.
+- **With the pack they cost your server more**: a call of Refract's takes 16 % longer on an ordinary evening, 21 % in a town of newer blocks and 24 % among many newer mobs. That is the price of the newer blocks and mobs. `newer_textures_displays` and `newer_mobs` in [the settings](https://github.com/TrygveDev/refract/blob/v0.4.0/plugin/README.md#settings) lower it, and 0 turns each off.
+
+### What doesn't work yet
+
+- **Many older players are heavy.** Twenty on a mix of versions with the pack, who build and fly all the time, cost 8 to 19 ms of each tick on GitHub's small machines. A tick has 50 ms in all. 50 and 100 at once play, but on a machine like that the server runs slowly.
+- **1.8 looks furthest from the real thing**: about a third of 26.4.1's blocks and items look like themselves there, and somewhat more blocks with the pack. On 1.9 to 1.13.2 a newer full block or food is an older one while the player holds it.
+- **On Calcite 1.0** a copper bulb, trial spawner or vault that changes gives no light on 1.17 to 1.20.2 until the player comes back. It takes a Calcite newer than 1.0.
+- **1.16.5 and older** see 256 of the world's 384 blocks of height, unless you turn `whole_height` on.
+- **A slow server** can take some minutes to make its packs. On a very slow one that nobody has joined yet it can stop halfway and goes on once somebody does. Players see the usual stand-ins until then.
+- **A chest full of full shulker boxes**, opened with an inventory full of them, can still cost a player on 1.11.2 or 1.12.2 the connection on a slow server.
+- **With Velocity** 1.8 to 1.12.2 can't join, and the textures need one setting.
+- **On Windows 10 and 11** the pack can stand still when two downloads of any program do. [The guide has a setting for it](https://github.com/TrygveDev/refract/blob/v0.4.0/plugin/README.md#what-doesnt-work-yet).
+
+[The whole list](https://github.com/TrygveDev/refract/blob/v0.4.0/plugin/README.md#what-doesnt-work-yet) · [What each version sees](https://github.com/TrygveDev/refract/blob/v0.4.0/docs/COMPATIBILITY.md) · [Report a problem](https://github.com/TrygveDev/refract/issues)
+
+### What we tested
+
+<!-- Read on main at 325b579dd, runs 52218972255, 52220535652, 52219476449, 52219479167, 52219396581 and 52220524552. Whoever makes the release plays the same with the final file, and takes this line away. -->
+On the newest stable Calcite, 1.0.2:
+
+- **Bots on all 52 versions, on Linux and on Windows**: a whole session each.
+- **Mojang's own game on 12 versions**, 21 checks each, and online login at a login service of our own.
+- **Dropped into an empty server** on Linux x64, Linux ARM64 and Windows, and put in the place of 0.3.0: settings stay, every pack is made anew, each player fetches it once, and a server that is killed in the middle makes them right at the next start.
+- **Without a network** at the first start: players get the usual stand-ins, and the packs come once it is back.
+- **On a Linux with glibc 2.34**, in a container of AlmaLinux 9.
+- **Behind Velocity**, beside a resource pack of the server's own and one of another plugin, and beside a Bedrock plugin with bots.
+
+Not tried: an ARM server of one's own (GitHub's were), a real Bedrock game, real accounts on more than four versions, and Windows on a processor without AVX2.
+
+SHA-256 of `refract.calcite`  
+`<the final file's>`
