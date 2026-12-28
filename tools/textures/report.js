@@ -36,7 +36,8 @@ const SHORT = {
   clear: 'None see-through',
   light: 'Gives light',
   quick: 'Break at a touch',
-  room: 'All taken'
+  room: 'All taken',
+  acts: 'Acts otherwise there'
 }
 
 // By the reason `coated` of coats.js gives, why a block has no display either.
@@ -44,6 +45,7 @@ const BARE = {
   shows: 'the stand-in would show beside it or through it',
   code: 'the game draws the stand-in by its code',
   unread: 'its model is turned in a way the game can\'t read',
+  writing: 'it would lie over what is written on the sign',
   color: 'its color goes by the biome',
   cube: 'a whole block, which is dark inside'
 }
@@ -133,8 +135,8 @@ game has no room for them all, one that lies on several sides is drawn on one or
 From 1.9 on a block no state is left for keeps its stand-in, and Refract [lays displays over it](dev/LEGACY_TEXTURES.md#displays-over-a-stand-in)
 that look like the newer block, if they cover the stand-in whole. Up to 1.19.3, which has no displays, armor stands nobody sees do the same.
 On 1.9 to 1.13.2 a newer block may be smaller than its stand-in, as [something else lies under the stand](dev/LEGACY_TEXTURES.md#something-else-under-a-coat) then.
-At most 1,024 displays or 512 stands are out at a time, for the nearest such blocks up to 32 blocks away, and up to 16 for a small one that nobody
-bumps into on 1.9 to 1.13.2. Farther off a player sees the stand-in. So up to 1.12.2 the spare states go to what looks most unlike its stand-in from afar, such as red leaves.
+At most 1,024 displays or 512 stands are out at a time, for the nearest such blocks: stands up to 32 blocks away, and up to 16 for a small one that nobody
+bumps into on 1.9 to 1.13.2, and displays up to 256. Beyond that it is the stand-in. So up to 1.12.2 the spare states go to what looks most unlike its stand-in from afar, such as red leaves.
 A server can allow fewer, or none (\`newer_textures_displays\` in [the settings](../plugin/README.md#settings)).
 
 On 1.8 armor stands do the same for [whole blocks of one picture on each side](dev/LEGACY_TEXTURES.md#whole-blocks-on-18), for as many as that game has items to carry

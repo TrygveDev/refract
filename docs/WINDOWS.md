@@ -14,7 +14,6 @@ A client opens those as themselves, but for these:
 
 | Window | Clients | Opens as |
 |---|---|---|
-| Jukebox | before 26.4 | A chest of three rows, as it looks in 26.4 too. The disc that comes next doesn't say so |
 | Smithing table | before 1.19.4 | A hopper: template, item, material, a gray pane, result |
 | Stonecutter, loom | before 1.14 | A chest of six rows: what goes in at the left of the first row, the result at its right end, and the choices from the second row down. A click on a choice picks it |
 | Lectern | before 1.14 | The book, to read. One page more at its end says which page others see, turns the lectern to any other, and takes the book out |
@@ -41,6 +40,7 @@ Such a window is a chest of three rows, and an item in one of its slots has a mo
 own picture. The slots are where the chest has them, so most lie some pixels from where 26.4.1 has them. A player without the pack, one on 1.8, and one whose server
 has a pack of its own that uses the same item get what the first list says ([how it works](dev/LEGACY_TEXTURES.md#windows)).
 
+A jukebox's window is a chest of three rows in 26.4 too, and the disc that comes next says "Playing Next" on every client.
 Barrels and copper chests are chests to every client, and a dropper is a dispenser. The [table of all versions](COMPATIBILITY.md) counts from
 the three lists above, so a new kind of window goes in them ([how](dev/TESTING.md#the-numbers-on-that-page)).
 
@@ -50,8 +50,10 @@ A dialog is a window with a text, things to fill in and buttons, which a server 
 a book: the title, the text, each choice and each button as a word to click. A click on a button closes the book, and the server hears the
 same as from a newer game.
 
-A book has no line to type in. So a click on `[write]` closes it, and the chat says where to click for a line that is ready to be filled in.
-After Enter the book opens again with what was written. A player who has closed the book gets it back with `[open again]` in the chat, as
+A book has no line to type in. So a click on `[write]` opens an anvil, and the text goes in its line, where an item gets its name. It costs nothing and needs no
+item. When the player takes the paper on the right, or closes the window, the book opens again with what was written. Up to 1.13.2 the line has to be
+clicked first, as on any anvil there. It has room for 50 letters, 35 up to 1.16.5, 31 on 1.11 and 30 up to 1.10.2. For a text that may be longer the chat says where to click for a line that is ready to
+be filled in, and the book opens again after Enter. The 32 letters a text may have if the dialog doesn't say don't count as longer: up to 1.11.2 the last one or two of them have no room. A player who has closed the book gets it back with `[open again]` in the chat, as
 long as nothing was answered and no other dialog came.
 
 A window that was open closes when the book comes. While the player joins, before they are in the world, a dialog doesn't show.

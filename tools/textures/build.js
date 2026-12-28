@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { aims } from './aims.js'
 import { CLIENTS } from './clients.js'
-import { entityHeight, entityId, entityKey, itemId, items, rarity } from './data.js'
+import { LYING, entityHeight, entityId, entityKey, itemId, items, rarity } from './data.js'
 import { factsOf } from './facts.js'
 import { FACTS, facts } from './facts/all.mjs'
 import { VERSION, clientFile, fetchJar, locate } from './jar.js'
@@ -69,11 +69,11 @@ function laid (one, coats) {
 export function table (packs, sizes) {
   const named = new Map()
   for (const { items: list, protocols } of packs) {
-    for (const { id, name, as, worn } of list) {
+    for (const { id, name, as, worn, key = name } of list) {
       const known = named.get(id) ?? { key: '', title: '', rare: 0 }
       if (worn && known.worn && worn[1] !== known.worn[1]) throw new Error(`${name} is worn as ${known.worn[1]} and as ${worn[1]}`)
       if (worn) known.worn = worn
-      if (how(protocols[0]) === 2) known.key = name
+      if (how(protocols[0]) === 2) known.key = key
       if (as) {
         known.title = items.get(name).displayName
         known.rare = Math.max(known.rare, rarity(name, as))
@@ -101,7 +101,7 @@ export function table (packs, sizes) {
     // The stand-ins of these items when the pack was made, as items of 26.4 where the protocols that share
     // it number them differently. A test compares them with the mappings.
     const [down, up] = [below(protocols[0], 'item'), above(protocols[0], 'item')]
-    one.u32(crc32(list.reduce((b, { id }) => b.varint(how(protocols[0]) === 3 ? up[down[id]] : down[id]), new Bytes()).done()))
+    one.u32(crc32(list.filter(({ id }) => id < LYING).reduce((b, { id }) => b.varint(how(protocols[0]) === 3 ? up[down[id]] : down[id]), new Bytes()).done()))
     one.varint(list.length)
     last = 0
     for (const { id, as, look, carried, rests, uses } of list) {
@@ -273,7 +273,7 @@ async function main () {
   const versions = there.map((p, i) => {
     const { sha1, cloudy, size, files } = done.sizes[i]
     if (`${said.get(p.protocols[0])}` !== `${[sha1, cloudy]}`) throw new Error(`the engine makes other packs for ${p.version}: ${said.get(p.protocols[0])}, not ${[sha1, cloudy]}`)
-    return { version: p.version, protocols: p.protocols, missingItems: p.lacks, items: p.items.length - p.swaps, states: p.states.reduce((n, r) => n + r[1], 0), files, size, sha1, ...(cloudy !== sha1 && { cloudy }), ...(p.chosen && { blocks: p.blocks }), ...shownBy(p.mobs ?? []) }
+    return { version: p.version, protocols: p.protocols, missingItems: p.lacks, items: p.items.filter(({ id }) => id < LYING).length - p.swaps, states: p.states.reduce((n, r) => n + r[1], 0), files, size, sha1, ...(cloudy !== sha1 && { cloudy }), ...(p.chosen && { blocks: p.blocks }), ...shownBy(p.mobs ?? []) }
   })
   // Read back as the game would, unless the same pack made from the same was.
   const wrong = (await Promise.all(there.map(async (p, i) => {

@@ -185,7 +185,7 @@ fn chunk_key(x: i32, z: i32) -> i64 {
 
 /// How far the game puts a block that leans from the middle of its place, along x and z, at most `most`
 /// (`BlockBehaviour.Properties.offsetType` and `Mth.getSeed`, 26.4.1 jar).
-fn lean(x: i32, z: i32, most: f64) -> (f64, f64) {
+pub fn lean(x: i32, z: i32, most: f64) -> (f64, f64) {
     let spread = i64(i32.wrap(i64(x) * 3129871)) ^ (i64(z) * 116129781)
     let seed = spread.wrapping_mul(spread).wrapping_mul(42317861).wrapping_add(spread.wrapping_mul(11)) >> 16
     return (leaning(seed, most), leaning(seed >> 8, most))

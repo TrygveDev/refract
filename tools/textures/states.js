@@ -66,12 +66,15 @@ function newDrawer (jar, loose) {
   return parts => {
     const key = JSON.stringify(parts)
     if (!known.has(key)) {
-      const all = parts.map(p => [p].flat().map(({ model: m, ...turned }) => [model(m), turned]))
+      const all = parts.map(p => [p].flat().map(({ model: m, ...turned }) => [model(m), halved(turned)]))
       known.set(key, !all.length || all.flat().some(([m]) => m === null) ? null : JSON.stringify(all))
     }
     return known.get(key)
   }
 }
+
+/** How a part is turned, with half a turn around z as half a turn around x and another around y: that is the same, and every game reads it. */
+export const halved = ({ z, ...turn }) => z === undefined ? turn : z === 180 && !turn.x && !turn.y ? { ...turn, x: 180, y: 180 } : { ...turn, z }
 
 const pictures = new WeakMap()
 /** What `alpha` gives for the picture `name`, or null if `jar` has none of that name. */
@@ -118,6 +121,24 @@ export function mean (png) {
     shown++
   }
   return shown ? sum.map(n => n / shown) : null
+}
+
+// The dots of a picture as [red, green, blue, how much of it shows], each to 255.
+function painted (png) {
+  const { width, depth, kind, colors, lines, dot } = unpacked(png)
+  const [{ at }, all, most] = [alpha(png), lines(), (1 << depth) - 1]
+  return Array.from(at, (shows, i) => {
+    const its = dot(all[Math.floor(i / width)], i % width)
+    return [...[0, 1, 2].map(c => kind === 3 ? colors[its[0] * 3 + c] : Math.round((kind === 2 || kind === 6 ? its[c] : its[0]) * 255 / most)), shows]
+  })
+}
+
+/** Which dots of picture `one` aren't those of `other`, by their place in the rows, or null if the two aren't as large or one lets more through there than the other does. Both are PNGs. */
+export function strange (one, other) {
+  const [a, b] = [one, other].map(painted)
+  if (one.readUInt32BE(16) !== other.readUInt32BE(16) || a.length !== b.length) return null
+  const out = [...a.keys()].filter(i => a[i].some((n, c) => n !== b[i][c]))
+  return out.some(i => a[i][3] < b[i][3]) ? null : out
 }
 
 const CHANNELS = [1, 0, 3, 1, 2, 0, 4]

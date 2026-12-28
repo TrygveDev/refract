@@ -1,8 +1,7 @@
 /// Serverbound play handlers of step s773_774, going down: a 1.21.10 (773) client's packets
 /// rewritten for a 1.21.11 (774) server. Names are minecraft-data's.
 ///
-/// Item stacks change: their item and component type IDs, and enchantment IDs (the step left
-/// `lunge` out of the client's registry). `enchant_item`'s button and `chat_command_signed`'s
+/// Item stacks change: their item and component type IDs. `enchant_item`'s button and `chat_command_signed`'s
 /// checksum changed their declared type in minecraft-data but are the same byte for every value
 /// they take (`docs/steps/notes/s773_774.md`), so they pass. What the client does with its hands is
 /// watched for spears (see `spears`).

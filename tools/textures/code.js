@@ -11,7 +11,7 @@ import { PLACES, facing, leaning, partsOf, turned } from './states.js'
 
 /** The first protocol (1.21.9) that has every block there are shapes for here. */
 export const DRAWN = 773
-const TURN = { south: 0, west: 90, north: 180, east: 270 }
+export const TURN = { south: 0, west: 90, north: 180, east: 270 }
 
 const round = n => Math.round(n * 1000) / 1000 + 0
 const same = (one, other) => one.every((n, i) => Math.abs(n - other[i]) < 1e-3)
@@ -148,8 +148,8 @@ const BLOCKS = new Map([
   }))
 ])
 
-// Where a chest's lid turns, before the chest is turned itself.
-const HINGE = [8, 9, 1]
+/** Where a chest's lid turns, before the chest is turned itself: that of one which looks south. */
+export const HINGE = [8, 9, 1]
 
 const BELL = 'refract:code/bell'
 const models = new Map()
