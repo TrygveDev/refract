@@ -181,6 +181,7 @@ export async function make (entry, world, minecraftData) {
     files.clearGhosts()
     if (protocol >= SHADERS) files.shade()
   }
+  if (protocol >= SHADERS && protocol < DISPLAYS) files.copperArmor()
   // On 1.8 an item gets no look of its own, only its block's, and up to 1.13.2 only some do. What an older one of
   // these games lacks besides, such as 1.11's iron nugget, stays its stand-in there. All that stack go as the same sword
   // whatever their stand-in is, which on 1.11 is a gold nugget for a copper one.

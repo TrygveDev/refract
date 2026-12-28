@@ -3,7 +3,7 @@
 // A pack holds the newest client's files under their own names, as they are, wherever the older
 // client has no file of that name. What an older game can't read is changed where the pack is made,
 // by the edits here: the repository has the edits, never the files.
-import { SHADED, SHADERS } from './shaders.js'
+import { FINER, MARKS, SHADED, SHADERS, WITHIN, armored } from './shaders.js'
 
 /** The patterns of trims that engine/textures/trims.calx knows on copper armor. */
 export const PATTERNS = ['coast', 'dune', 'eye', 'host', 'raiser', 'rib', 'sentry', 'shaper', 'silence', 'snout', 'spire', 'tide', 'vex', 'ward', 'wayfinder', 'wild', 'bolt', 'flow']
@@ -80,6 +80,12 @@ export const mobPart = (files, how, part) => ({ kind: part === 'sheet' ? 8 : 7, 
  * the picture, how large, and where it goes: [x, y, width, height, x, y]. Where it has nothing there is what the one before it has.
  */
 export const sheet = (width, parts, height = width) => ({ kind: 9, file: parts[0][0], more: parts.slice(1).map(p => p[0]), width, height, pieces: parts.map(p => p[1]) })
+
+/**
+ * The picture in `file` with every dot `times` as wide and high, `mark` as [red, green, blue, strength] in its corner, and pieces of others in it as they are, over what is there: `parts` as `sheet`
+ * has them. It gets a list of its colors.
+ */
+export const enlarged = (file, times, mark, parts = []) => ({ kind: 15, file, times, mark, more: parts.map(p => p[0]), pieces: parts.map(p => p[1]) })
 
 // In the order the engine has them.
 const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
@@ -598,6 +604,17 @@ export class Files {
   /** How a game from 1.17 to 1.19.3 draws what an armor stand wears, and its ghost. */
   shade () {
     for (const [path, how] of Object.entries(SHADED)) this.files.set(path, text(how))
+  }
+
+  /** Leather armor that is copper armor where it is dyed like that, from 1.17 to 1.19.3 (shaders.js). */
+  copperArmor () {
+    for (const [layer, old] of [['humanoid', 1], ['humanoid_leggings', 2]]) {
+      const [leather, straps, copper] = ['leather', 'leather_overlay', 'copper'].map(name => `textures/entity/equipment/${layer}/${name}.png`)
+      const at = `assets/minecraft/textures/models/armor/leather_layer_${old}`
+      this.files.set(`${at}.png`, enlarged(leather, FINER, MARKS.leather, [[copper, WITHIN.copper], [straps, WITHIN.straps]]))
+      this.files.set(`${at}_overlay.png`, enlarged(straps, 1, MARKS.straps))
+    }
+    for (const [path, how] of Object.entries(armored(this.protocol))) this.files.set(path, text(how))
   }
 
   /** A picture that code draws with, such as a chest's. */
