@@ -16,13 +16,18 @@ import { repoRoot } from './paths.js'
 /** What can differ, in the order the page has it. */
 export const ACTS = ['touch', 'open', 'closed', 'form', 'outline']
 
-/** The stones with a silverfish in them that some clients get as the plain stone, from the engine (`sent_as`). */
-function sentAs (protocol) {
+/** What some clients get as another block than the mappings say, from the engine (`sent_as`): pairs of states, the real one first. */
+export function sentAs (protocol) {
   const text = fs.readFileSync(path.join(repoRoot(), 'engine/textures/alike.calx'), 'utf8')
-  const [, first, last] = text.match(/if protocol < (\d+) or protocol > (\d+) \{/)?.map(Number) ?? []
+  const [stoned, chained] = [...text.matchAll(/if protocol >= (\d+) and protocol <= (\d+) \{/g)].map(([, first, last]) => protocol >= first && protocol <= last)
   const stones = [...text.matchAll(/^ {4}\((\d+), (\d+), (\d+)\),/gm)].map(m => m.slice(1).map(Number))
-  if (!last || !stones.length) throw new Error('engine/textures/alike.calx is no longer written the way this reads it')
-  return protocol < first || protocol > last ? [] : stones.flatMap(([from, to, count]) => Array.from({ length: count }, (_, i) => [from + i, to + i]))
+  const [chain, chains] = ['CHAIN', 'CHAINS'].map(name => Number(text.match(new RegExp(`^const ${name}: i32 = (\\d+)$`, 'm'))?.[1]))
+  const bars = text.match(/^const BARS: \[i32; 6\] = \[(.+)\]$/m)?.[1].split(', ').map(Number)
+  if (chained === undefined || !stones.length || !chain || !chains || !bars) throw new Error('engine/textures/alike.calx is no longer written the way this reads it')
+  return [
+    ...stoned ? stones.flatMap(([from, to, count]) => Array.from({ length: count }, (_, i) => [from + i, to + i])) : [],
+    ...chained ? Array.from({ length: chains * 6 }, (_, i) => [chain + i, bars[i % 6]]) : []
+  ]
 }
 
 const packs = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'tools/textures/made.json'), 'utf8')).packs

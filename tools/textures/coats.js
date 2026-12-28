@@ -13,6 +13,7 @@ import { gray, paint } from './blocks.js'
 import { itemId } from './data.js'
 import { bare, lastOf, resolve, shaped, text, turnedBy } from './files.js'
 import { DEFINED, NAMED } from './items.js'
+import { moved as shifted } from './shapes.js'
 import { PLACES, UV, alphaOf, facing, leaning, lock, locks, strange, texture, turned } from './states.js'
 import { COLORS, PAINTED, tintOf } from './tint.js'
 import { wornModel } from './worn.js'
@@ -251,7 +252,7 @@ const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
  * world it is, as flowers and grass are. A coat stands still, and such a stand-in would stick out beside it. But `along` gives for a state and its look how many eighths of a block the client
  * may put the one off that the other is too: there the coat goes along (`leaning`).
  *
- * `beneath` (under.js) finds what the client gets in place of a stand-in that would show, and `unders` has what it found for each look. Not for a sign: what is written on
+ * `beneath` (under.js) finds what the client gets in place of a stand-in that would show, and `unders` has what it found for each look. For a chest that is only while its lid is up. Not for a sign: what is written on
  * it is drawn by the block. `overs` has the picture of the stand-in for each look of which only the other dots are shown (`cracked`). With `most` no more than that part of any
  * stand-in may show.
  * Without `writes` what is written on a sign that hangs lies so near its board that a coat would be over it for who is ten blocks away.
@@ -287,6 +288,8 @@ export function coated ({ newest, client, left, under: now, code = () => null, m
       const goes = by.size === 1 && [...by][0]
       if (!byCode && (goes || !look.states.some(moved)) && below.every(b => covers(coat.form, b.form, most ?? mayShow(block)))) {
         if (goes) leaning.set(look, goes)
+        const one = !whole && look.parts.some(p => hingeOf(newest, first(p))) ? beneath(block, look, coat, true) : null
+        if (one) unders.set(look, one)
         continue
       }
       const one = coat.form.spots.length && !/_sign$/.test(block.name) ? beneath(block, look, coat) : null
@@ -338,7 +341,10 @@ function lidsOf ({ spots }) {
   return out
 }
 
-// The models that draw one part of a coat, as [name in the pack, the side it is shown from or 0]: those of `lids`, and what is left.
+// What stands in the place of a side for the lid of a chest, which a display can turn (`Model.lid` in engine/textures/looks.calx).
+const LID = 7
+
+// The models that draw one part of a coat, as [name in the pack, the side it is shown from or 0]: those of `lids`, and what is left. Or `LID` for a lid.
 const made = new WeakMap()
 function dressed (files, part) {
   if (!made.has(files)) made.set(files, new Map())
@@ -368,6 +374,9 @@ function picked (files, { model, paint: color }, picture) {
   return picture
 }
 
+// Where the lid of a chest that code.js made is joined, or nothing for all else.
+const hingeOf = (newest, part) => ours(part) ? newest.json(`models/${part.model}.json`).hinge : undefined
+
 function dress (files, part) {
   const out = []
   const { newest } = files
@@ -378,8 +387,12 @@ function dress (files, part) {
     const grown = elements.map(e => ({ ...e, from: e.from.map(n => round(n - by)), to: e.to.map(n => round(n + by)) }))
     const name = part.model.replace('refract:', 'coat/')
     for (const t of Object.values(textures)) files.onSheet(t)
-    files.put(`assets/refract/models/${name}.json`, text({ textures, elements: grown, ...onHead(files, 0, spun?.by) }))
-    return [[`refract:${name}`, 0]]
+    const hinge = files.protocol >= DISPLAYS && hingeOf(newest, part)
+    files.put(`assets/refract/models/${name}.json`, text({ textures, elements: hinge ? grown.slice(0, 1) : grown, ...onHead(files, 0, spun?.by) }))
+    if (!hinge) return [[`refract:${name}`, 0]]
+    // A display turns what it shows about its middle, so that is where the hinge is.
+    files.put(`assets/refract/models/${name}_lid.json`, text({ textures, elements: shifted(hinge.map(n => 8 - n), grown.slice(1)) }))
+    return [[`refract:${name}`, 0], [`refract:${name}_lid`, LID]]
   }
   const own = lids(newest, part)
   if (part.over) {
@@ -606,15 +619,20 @@ export function torn (files, newest, coats, { patterns, blocks, worn }, protocol
   // What is seen of the newest game's look but for the dots it has from the client's picture `under`.
   const only = (real, under) => under ? { ...real, form: { spots: real.form.spots.filter(({ of, dot }) => cracks(newest, real.pictures[of], files.client, under).includes((dot % 4096) * 16 + Math.floor(dot / 4096))) } } : real
   const same = new Map()
+  // The pack with each lid where its chest has it.
+  const hinges = new Map()
+  const shut = { has: file => files.has(file), json: file => hinges.has(file) ? { ...files.json(file), elements: shifted(hinges.get(file).map(n => n - 8), files.json(file).elements) } : files.json(file) }
   for (const [from, pattern, base, item] of blocks) {
     const { block, bare: none, overs } = coats.find(c => c.block.looks.some(l => l.states.includes(from)))
     for (const look of block.looks) {
       for (const id of look.states) {
-        const given = patterns[pattern][id - from].slice(1).map(n => model(item, COAT_NUMBERS + base + (n >> 3)))
+        const its = patterns[pattern][id - from].slice(1)
+        const given = its.map(n => model(item, COAT_NUMBERS + base + (n >> 3)))
+        for (const [i, n] of its.entries()) if ((n & 7) === LID) hinges.set(`models/${given[i]}.json`, newest.json(`models/${first(look.parts[0]).model}.json`).hinge)
         const key = JSON.stringify([given, none.includes(look) ? [] : look.parts])
         const spun = look.parts.map(p => spunOf(protocol, newest, first(p)))
         const turned = () => spun.every((s, i) => !s || files.json(`models/${given[i]}.json`).display.head.rotation[1] === 180 + s.by)
-        if (!same.has(key)) same.set(key, none.includes(look) ? !given.length : alike(seen(files, given.map(m => ({ model: m })), newest), only(seen(newest, look.parts.map((p, i) => spun[i] ?? p)), overs?.get(look))) && turned())
+        if (!same.has(key)) same.set(key, none.includes(look) ? !given.length : alike(seen(shut, given.map(m => ({ model: m })), newest), only(seen(newest, look.parts.map((p, i) => spun[i] ?? p)), overs?.get(look))) && turned())
         if (!same.get(key)) { out.push(`${block.name} ${JSON.stringify(look.props)} isn't shown by ${given}`); break }
       }
     }

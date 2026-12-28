@@ -638,10 +638,15 @@ fn a_stone_with_a_silverfish_takes_time_to_dig() ! Error {
         for (state, _) in sent_as(client) {
             // Deepslate with a silverfish takes as long as the plain stone these clients get for it.
             if state >= 37540 { continue }
-            count += 1
             var p = try Player.join(client)
             try p.dig(0)
             try p.answer(state, "minecraft:iron_pickaxe")
+            // So do chains as the bars they are up to 1.15.2.
+            if state > 9912 {
+                assert(p.plain(), "{client} digs {state} at {p.pace()}")
+                continue
+            }
+            count += 1
             assert(not p.plain(), "{client} gets no help with {state}")
         }
     }

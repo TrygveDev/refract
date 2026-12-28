@@ -6,6 +6,8 @@ const TABLE = new URL('../../engine/gen/looks.bin', import.meta.url)
 /** `How.Swap` and `How.Worn` of the engine. A table of the second says more of each item, and what the items go as. */
 const SWAP = 0
 const WORN = 3
+/** What stands in place of a side for the lid of a chest (coats.js). */
+export const LID = 7
 /** More than any item can be used. */
 export const MOST_USES = 2048
 
@@ -70,7 +72,8 @@ export function shownOn (protocol, table = fs.readFileSync(TABLE)) {
       const states = patterns[pattern]
       return {
         first: block, pattern, model: worn ? item * MOST_USES + model : model, states: states.map(s => s.models),
-        under: states.map(({ code }) => unders[(code >> 4) - 1] ?? 0), near: states.map(({ code }) => (code & 1) === 1)
+        // Under a chest there is its stand-in, and something else only while its lid is up.
+        under: states.map(({ code, models }) => models.some(n => (n & 7) === LID) ? 0 : unders[(code >> 4) - 1] ?? 0), near: states.map(({ code }) => (code & 1) === 1)
       }
     })
     const under = coats.flatMap(c => c.under.map((as, i) => [c.first + i, as])).filter(p => p[1])
