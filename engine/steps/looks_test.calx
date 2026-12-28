@@ -1585,8 +1585,8 @@ fn who_got_the_servers_alone_gets_the_joined_pack_once_it_is_made() ! Error {
         lost.t.set_state(State.Play)
         lost.login()
         _ = lost.server("custom_payload", made_of())
-        // The game still has that one, so nothing else would take its picture of the download away, which stays up to 1.16.5.
-        assert(lost.answer(FAILED) == (if client < 755 { ["close_window", "resource_pack_send"] } else { ["resource_pack_send"] }), "{client}: {lost.names()}")
+        // The game still has that one, so nothing else would take away what it shows of the download that failed.
+        assert(lost.answer(FAILED) == ["close_window", "resource_pack_send"], "{client}: {lost.names()}")
         assert(try offered_there(lost) == [String(plain)], "{client}")
         assert(lost.answer(LOADED).is_empty() and not lost.out.resend)
         _ = lost.server("custom_payload", made_of())
