@@ -288,12 +288,14 @@ export function pairs ({ names, meet }) {
         sees: async () => {
           await t.sleep(900)
           shot('in a boat with a chest')
+          // At its side, by the chest, as whoever sits in it would take the click.
+          await t.stand(place(), [x + 1, 0.35, first ? 1.9 : 3.1])
           t.display.keyDown('shift')
           await t.sleep(300)
           await t.client.rightClick()
           await t.sleep(200)
           t.display.keyUp('shift')
-          await t.seesWindow()
+          expect(await t.seesWindow(), 'no chest opened')
           await t.sleep(700)
           shot('what is in the chest')
           await t.click('chest', { chest: 0 }, 1, { held: 'shift' })
