@@ -131,7 +131,7 @@ gh api -X PUT repos/TrygveDev/refract/rulesets/30271547 -f enforcement=disabled 
 `COMPATIBILITY.md` and 31 in nothing but these pages. So **no pull request brings them along any more**:
 
 - **In a pull request** `ci` makes them from the sources. It fails when a record isn't valid, a sentence isn't what the tables say, a number can't be counted or a page can't be made. That the copies in the branch are old is no fault. The page of the run,
-  under "Harness unit tests (ubuntu-latest)", has the new table and what the change does to it, compared with what `main` makes of its own sources. When a branch does change one of them, there is a warning.
+  under "Harness unit tests (ubuntu-latest)", has the new table and what the change does to it, compared with what `main` makes of its own sources. Its log has the second too. When a branch does change one of them, there is a warning.
 - **On `main`** `pages.yml` writes them every night, so between two nights they can be a little behind the code. By hand: `gh workflow run pages.yml`. Its commit takes the way every other does: it goes to a branch `pages/…`, `ci` runs there for what it changes, and `main`
   moves on to that commit when it is green. A workflow can't open a pull request here, and `ci` wouldn't start for it, so it starts `ci` by name. When somebody merges meanwhile it begins again from there, five times at most.
 - **A release** needs them exact: `release-file.yml` checks that before anything else, and stops when they are old.

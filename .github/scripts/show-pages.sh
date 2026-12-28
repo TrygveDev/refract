@@ -24,12 +24,9 @@ changes() {
   done
   [ "$none" = no ] || echo "Nothing."
 }
-{
-  printf '## What this changes on the pages\n\n'
-  changes
-  printf '\n'
-  cat "$pages/now/docs/COMPATIBILITY.md"
-} >> "$GITHUB_STEP_SUMMARY"
+# In the log too, where `gh run view --log` finds it.
+{ printf '## What this changes on the pages\n\n'; changes; } | tee -a "$GITHUB_STEP_SUMMARY"
+{ echo; cat "$pages/now/docs/COMPATIBILITY.md"; } >> "$GITHUB_STEP_SUMMARY"
 
 if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
   brought="$(git diff --name-only HEAD^1 HEAD -- assets/compatibility.svg docs/BLOCKS.md docs/COMPATIBILITY.md | paste -sd ' ')"
