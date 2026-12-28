@@ -1,4 +1,9 @@
-/// What the player holds, for a client that tells items apart by how worn they are (`textures.worn`, 1.9 to
+/// What the player holds, for a client up to 1.21.3 with Refract's pack.
+///
+/// **A spear they charge with** points forward. The client isn't told that it uses one (`steps.s773_774.spears`), and up to 1.21.3 no model
+/// can ask for the button. So when the server says that the player uses what is in a hand, and when that is over, that stack is sent again, with the look for it (`textures.looks.OWN`).
+///
+/// **Other items** matter to a client that tells them apart by how worn they are (`textures.worn`, 1.9 to
 /// 1.13.2).
 ///
 /// Such a client gets a newer item as a tool that can't break, whose wear says what to draw. A tool does
@@ -17,11 +22,17 @@
 /// player put in (`steps.s767_768.choices`). So whatever lies there is its stand-in (`chooses`), and then once more what it looks like (`types.window.LOOK`).
 module steps.s777_778.hand
 
+import textures.looks.{OWN}
 import wire.{Reader, WireError, Writer}
 
-/// The first and the last protocol whose items are told apart that way.
+/// The first protocol with looks for its items beside those of the game, the last whose items are told apart by their wear, and the last whose spears can't ask for the button.
 const FROM: i32 = 107
-const TO: i32 = 404
+const WORN_TO: i32 = 404
+const TO: i32 = 768
+
+/// The player's own living flags: they use something, and it is in the other hand.
+const USES: u8 = 1
+const USES_OTHER: u8 = 2
 
 /// 26.4's menu types (`MenuType`). The crafter has a slot behind those of the player.
 const CRAFTER: i32 = 7
@@ -44,7 +55,11 @@ const MAX_LIST: usize = 65536
 pub struct Hand {
     /// Whether the client is one of those.
     pub wanted: bool = false
+    // Whether it tells its items apart by their wear.
+    worn: bool = false
     selected: usize = 0
+    // Which of the ten stacks the player uses.
+    used: usize? = none
     // Each stack as in `set_slot`, or no bytes if it isn't known.
     stacks: List<List<u8>> = []
     // The open window, whether it is a crafter, where its hotbar begins, or -1 while that isn't known, and how many
@@ -101,12 +116,14 @@ impl Hand {
     /// Learns which client there is at the end of the chain.
     pub fn serve(mut self, client: i32) {
         self.wanted = client >= FROM and client <= TO
+        self.worn = client >= FROM and client <= WORN_TO
         self.start()
     }
 
     /// The client is in a world, with nothing in its inventory and the first slot in its hand.
     pub fn start(mut self) {
         self.selected = 0
+        self.used = none
         self.stacks.clear()
         for _ in 0usize..PLACES { self.stacks.push([]) }
         self.window = 0
@@ -120,7 +137,7 @@ impl Hand {
         self.window = window
         self.crafter = menu == CRAFTER
         self.bar = -1
-        self.inputs = if menu == LOOM { 3 } else if menu == STONECUTTER { 1 } else { 0 }
+        self.inputs = if not self.worn { 0 } else if menu == LOOM { 3 } else if menu == STONECUTTER { 1 } else { 0 }
     }
 
     /// All `count` slots of window `window` come next.
@@ -151,6 +168,25 @@ impl Hand {
     pub fn uses(self, window: i32, slot: i32) -> bool {
         let at = self.place(window, slot) else return false
         return at == self.selected or at == OTHER
+    }
+
+    /// Which look a spear has in slot `slot` of window `window`, if it has one for that (`textures.looks`): `OWN` where the player uses it, and 0 anywhere else.
+    pub fn look(self, window: i32, slot: i32) -> i32 {
+        let at = self.used else return 0
+        return if self.place(window, slot) == some(at) { OWN } else { 0 }
+    }
+
+    /// The server says `flags` of the player's hands. Gives the slots of the inventory (`set_player_inventory`) that are used now or no longer, and what is in them.
+    pub fn uses_now(mut self, flags: u8) -> List<(i32, List<u8>)> {
+        let now: usize? = if flags & USES == 0 { none } else if flags & USES_OTHER != 0 { some(OTHER) } else { some(self.selected) }
+        let before = self.used
+        if now == before { return [] }
+        self.used = now
+        var out = List<(i32, List<u8>)>()
+        for one in [before, now] {
+            if let at = one { out.push((if at == OTHER { INVENTORY_OTHER } else { i32.wrap(at) }, self.stacks[at].copy())) }
+        }
+        return out
     }
 
     /// `stack` lies in slot `slot` of window `window` now.
@@ -227,9 +263,9 @@ fn the_hand_is_one_slot_of_the_hotbar_and_the_other_hand() {
     h.open(10, 18)
     h.fill(10, 1)
     assert(not h.uses(10, 0) and not h.uses(10, 32))
-    for client in [47, 477, 777] {
+    for (client, wanted) in [(47, false), (477, true), (768, true), (769, false), (777, false)] {
         h.serve(client)
-        assert(not h.wanted)
+        assert(h.wanted == wanted, "{client}")
     }
 }
 
@@ -247,6 +283,35 @@ fn what_goes_in_a_loom_and_a_stonecutter_is_what_it_was() {
     h.open(5, 2)
     h.fill(5, 63)
     assert(not h.chooses(5, 0))
+    // 1.14 has both itself.
+    h.serve(477)
+    h.open(3, LOOM)
+    h.fill(3, 40)
+    assert(not h.chooses(3, 0))
+}
+
+@test
+fn what_the_player_uses_is_sent_again_as_it_begins_and_as_it_ends() {
+    var h = Hand {}
+    h.serve(767)
+    h.keep(0, 36, [1, 20, 0, 0])
+    h.keep(0, 45, [1, 21, 0, 0])
+    assert(h.look(0, 36) == 0 and h.uses_now(0).is_empty())
+    assert(h.uses_now(USES) == [(0, [1u8, 20, 0, 0])] and h.look(0, 36) == OWN and h.look(0, 45) == 0 and h.look(0, 37) == 0)
+    // The server says so once more, and what it sends meanwhile is still used, in another window too.
+    assert(h.uses_now(USES).is_empty())
+    h.open(7, 2)
+    h.fill(7, 63)
+    assert(h.look(7, 54) == OWN and h.look(7, 55) == 0)
+    // From one hand to the other.
+    assert(h.uses_now(USES | USES_OTHER) == [(0, [1u8, 20, 0, 0]), (40, [1u8, 21, 0, 0])] and h.look(0, 45) == OWN)
+    // Another slot, and the server ends the use a moment later.
+    _ = h.uses_now(USES)
+    _ = h.take(3)
+    assert(h.look(0, 36) == OWN and h.uses_now(0) == [(0, [1u8, 20, 0, 0])] and h.look(0, 36) == 0)
+    _ = h.uses_now(USES)
+    h.start()
+    assert(h.look(0, 36) == 0)
 }
 
 @test
