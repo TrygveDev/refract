@@ -24,6 +24,7 @@ Players stand around a pen in which mobs walk about. Prints how long Refract wor
   --mob <type>      which, default copper_golem
   --wears <item>    what each has on its body, such as red_harness
   --mobs <n>        how many of them walk there, default 32
+  --water           the pen is full of water, for what dies on land, such as glow_squid
   --rows            the mob is a boat, such as poplar_boat: each player sits in one there and rows round and round, instead of --mobs
   --chests          with full copper chests on one side of the pen and empty chests on the other, for golems that carry
   --shown <a,b>     what newer_mobs is set to, in turn. Default 0,32,32,0
@@ -74,7 +75,7 @@ async function sitDown (server, client, boat, n) {
 run(async () => {
   const { values } = cli(USAGE, {
     task: { type: 'string' }, slot: { type: 'string' }, clients: { type: 'string', default: '1.19.4,1.20.1,1.21.1,1.21.4,1.21.8' }, players: { type: 'string', default: '10' },
-    mob: { type: 'string', default: 'copper_golem' }, wears: { type: 'string' }, mobs: { type: 'string', default: '32' }, rows: { type: 'boolean' }, chests: { type: 'boolean', default: false }, before: { type: 'string' }, shown: { type: 'string', default: '0,32,32,0' }, seconds: { type: 'string', default: '30' },
+    mob: { type: 'string', default: 'copper_golem' }, wears: { type: 'string' }, mobs: { type: 'string', default: '32' }, rows: { type: 'boolean' }, water: { type: 'boolean' }, chests: { type: 'boolean', default: false }, before: { type: 'string' }, shown: { type: 'string', default: '0,32,32,0' }, seconds: { type: 'string', default: '30' },
     plugin: { type: 'string' }, calcite: { type: 'string' }, out: { type: 'string' }, 'log-dir': { type: 'string' }
   })
   const [players, mobs, seconds] = [values.players, values.rows ? values.players : values.mobs, values.seconds].map(Number)
@@ -98,7 +99,7 @@ run(async () => {
       for (const order of ['time set midnight', 'difficulty normal']) await server.order(order)
       await server.order('forceload add -32 -32 32 32')
       await server.order(`fill ${-WIDE - 1} -60 ${-WIDE - 1} ${WIDE + 1} -58 ${WIDE + 1} minecraft:barrier outline`)
-      await server.order(`fill ${-WIDE} -60 ${-WIDE} ${WIDE} -58 ${WIDE} minecraft:air`)
+      await server.order(`fill ${-WIDE} -60 ${-WIDE} ${WIDE} -58 ${WIDE} minecraft:${values.water ? 'water' : 'air'}`)
       await server.order('kill @e[type=!player]')
       // Each golem takes 16 at a time, so 27 stacks in each last for the whole of it.
       const items = Array.from({ length: 27 }, (_, slot) => `{Slot:${slot}b,id:"minecraft:apple",count:64}`)

@@ -152,7 +152,7 @@ Without it, or on 1.8, they see the closest older mob. [Check a mob by version](
 - On 1.9 to 1.21.11, it shows the new shapes that nearly all baby mobs got in 26.1. These include calves, piglets, chicks,
   lambs in their wool color, kittens, foals, baby villagers and baby zombies.
 - On 1.9 to 1.19.3, it also covers most other missing mobs, including drowned, phantoms, foxes, pandas, bees, piglins, striders,
-  axolotls, wardens, frogs, camels and sniffers. Missing glow squids and cats look like older mobs of the same shape.
+  axolotls, glow squids, wardens, frogs, camels and sniffers. On 1.13.2 and older, a cat looks like an ocelot.
   On 1.9 to 1.12.2, one tropical fish in ten has the wrong pattern.
 
 #### Movement and equipment
@@ -178,7 +178,8 @@ Showing 32 golems costs the server 0.04 to 0.09 ms per tick for each player who 
 On **1.9 to 1.19.3**, invisible armor stands hold the models. These games draw them more slowly, so the limit is half as high, or 16 golems.
 That also leaves fewer stands for nearby blocks.
 
-- These models cast no shadows. Adult happy ghasts are too large, so only the young have their own model.
+- These models cast no shadows.
+- If you sit or stand on a happy ghast, you see a normal ghast. Other players still see the happy ghast.
 - An axolotl on land holds its legs as if swimming.
 - If your game lacks camels or llamas, you see a horse while riding one so your game can control it. Other players still see the camel or llama.
 

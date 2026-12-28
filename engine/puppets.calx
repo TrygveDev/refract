@@ -93,6 +93,8 @@ const BEGINS: i32 = 30
 const SIZES: i32 = 40
 /// Arms, the right ones and then the left ones.
 const REACHES: i32 = 23
+/// One that doesn't shine any more, and then one that does.
+const SHINES: i32 = 26
 pub const WEARS: i32 = 300
 
 /// What shows a part, by its ID in 26.4: the only item without a use for which every game mixes a color into a model.
@@ -385,6 +387,22 @@ impl Strings {
             w.u8(END)
             out.push(told(if s.known { 0 } else { SIZES + i32(bits) }, self.metadata, w, [stand(0usize), NONE, NONE]))
         }
+    }
+
+    /// Has stand `id` shine from now on, or not. One that doesn't may have no size (`thin`), which `size` tells of.
+    pub fn light(self, p: mut Puppet, id: i32, shines: bool, thin: bool, out: mut List<Drawn>) {
+        for s in mut p.stands {
+            if s.id != id { continue }
+            s.lit = shines
+            s.thin = thin or shines
+        }
+        var w = Writer.new()
+        w.varint(id)
+        w.u8(FLAGS)
+        w.varint(BYTE)
+        w.u8(INVISIBLE | (if shines { BURNS } else { 0 }))
+        w.u8(END)
+        out.push(told(SHINES + (if shines { 1 } else { 0 }), self.metadata, w, [stand(0usize), NONE, NONE]))
     }
 
     /// Has all stands go to `places` within three ticks, and turn to `yaw`. With `next` they are to be there after one, on a way that isn't straight: the client goes

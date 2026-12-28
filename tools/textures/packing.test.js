@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import test from 'node:test'
 import { deflateSync } from 'node:zlib'
 import { SINCE } from './files.js'
-import { apart, atlas, laidOut, shown } from './packing.js'
+import { apart, atlas, laidOut, lost, shown } from './packing.js'
 
 const { packs } = JSON.parse(fs.readFileSync(new URL('made.json', import.meta.url), 'utf8'))
 
@@ -79,4 +79,16 @@ test('every side is on the smallest square that has room for all of them, once, 
     }
   }
   assert.equal(laidOut([[0, 0, 16, 16], [16, 0, 32, 16], [0, 16, 16, 32], [16, 16, 32, 31]]).side, 32)
+})
+
+test('a model that has fewer sides than there is something on is found', () => {
+  const face = { texture: '#0', uv: [0, 0, 4, 4] }
+  const text = (...models) => Buffer.from(models.map(names => JSON.stringify({ elements: [{ from: [0, 0, 0], to: [8, 8, 8], faces: Object.fromEntries(names.map(n => [n, face])) }] }) + '\n').join(''))
+  const sides = new Map([['a', { path: 'its/0.json', counts: [2, 1] }], ['b', { path: 'its/1.json', counts: [0] }]])
+  const found = a => lost(sides, key => ({ a, b: text([]) })[key])
+  assert.equal(found(text(['up', 'down'], ['west'])), undefined)
+  // One more is no hole.
+  assert.equal(found(text(['up', 'down', 'east'], ['west'])), undefined)
+  assert.equal(found(text(['up', 'down'], [])), 'its/0.json has 0 of the 1 sides of model 1')
+  assert.equal(found(text(['up', 'down'])), 'its/0.json has 0 of the 1 sides of model 1')
 })
