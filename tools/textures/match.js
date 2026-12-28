@@ -116,7 +116,7 @@ export function way (look, carrier, protocol) {
   const can = draws(carrier)
   const cut = veil === 1 && (can === 0 || (can === 2 && protocol < LEAVES_OUT))
   if (cut ? !still && !look.settles : veil > can) return 'clear'
-  if (!is.solid && !only && opened(is, covers).length) return 'shape'
+  if (!is.solid && !only && !lies(look, carrier) && opened(is, covers).length) return 'shape'
   return cut ? 'pieces' : 'whole'
 }
 
@@ -166,6 +166,16 @@ const juts = (look, carrier) => {
   const [wall, ...more] = touches(look.is.collision)
   return !!wall && !more.length && !touches(carrier.is.collision).includes(SIDES[SIDES.indexOf(wall) ^ 1])
 }
+
+// How high such a thing may be, and how much higher or lower its carrier, in sixteenths.
+const [LIES, NEAR] = [[3, 6], 2]
+const flat = boxes => boxes.some(b => b[0] <= 0 && b[1] <= 0 && b[2] <= 0 && b[3] >= 16 && b[4] >= LIES[0] && b[5] >= 16) && boxes.every(b => b[4] <= LIES[1])
+/**
+ * Whether `look` fills its place from edge to edge and is about as low as `carrier`, a daylight detector, as a straw bed is. That one hides the ground under it and what is as low beside it, and nobody sees
+ * those through a bed. The game leaves a click on it to the server, as it does one on a bed.
+ */
+const lies = (look, carrier) => about(carrier.block, carrier.facts).type === 'DaylightDetectorBlock' && [look, carrier].every(({ is }) => flat(is.collision)) &&
+  apart(look.is.collision, carrier.is.collision).every(v => v <= NEAR / 16 + 1e-6)
 
 /**
  * Makes room for what juts out from a wall in `found`, which `match` gave: a newer trapdoor that goes as one of iron moves to another one with all of its looks, so that a click still shuts what it
