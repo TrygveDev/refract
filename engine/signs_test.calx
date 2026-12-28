@@ -366,7 +366,7 @@ fn left(client: i32, lent: i32, came: List<Got>) -> (i32, Got) {
     for p in came {
         if p.name == "block_change" or p.name == "multi_block_change" {
             let now = if p.name == "block_change" { p.state() } else { changed(client, p.body) }
-            if (now - lent + 1) >> 5 != 0 or (state - lent + 1) >> 5 != 0 { said = Got { name: "nothing", body: [] } }
+            if ((now - lent + 1) >> 5 != 0) != ((state - lent + 1) >> 5 != 0) { said = Got { name: "nothing", body: [] } }
             state = now
         }
         if p.name == "tile_entity_data" { said = Got { name: p.name, body: p.body.copy() } }
@@ -419,6 +419,17 @@ fn a_sign_that_hangs_is_a_coat_with_the_words_of_the_sign_under_it() {
             for p in rests(mut t, client) { gone.push(p.copy()) }
             let (there, plain) = left(client, lent, gone)
             assert(there == stand_in and plain.says("Baker") and not plain.says(LETTERS), "{client}, {state}: {there}, not {stand_in}, with {plain.name}")
+            // To its other side and near it, or far from it, in one move, such as a teleport: that turns it and gives or takes the coat.
+            _ = walks(mut t, client, -50.0)
+            _ = rests(mut t, client)
+            var near = walks(mut t, client, 8.0)
+            for p in rests(mut t, client) { near.push(p.copy()) }
+            let (front, baker) = left(client, lent, near)
+            assert(front == lent and baker.says(LETTERS) and baker.says("Baker"), "{client}, {state}: {front}, not {lent}, with {baker.name}")
+            var past = walks(mut t, client, -50.0)
+            for p in rests(mut t, client) { past.push(p.copy()) }
+            let (far, open) = left(client, lent, past)
+            assert(far != stand_in and (far - lent + 1) >> 5 != 0 and open.says("Open") and not open.says(LETTERS), "{client}, {state}: {far} with {open.name}")
         }
     }
 }
