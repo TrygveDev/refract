@@ -20,7 +20,7 @@
     {"shot": "they are well again"},
     {"film": "the two large ones die and small ones come", "part": [640, 240], "commands": ["execute as @e[tag=large] run damage @s 100 minecraft:generic", 2600]},
     {"shot": "what is left of them"},
-    {"film": "the rest dies", "part": [640, 240], "commands": ["execute as @e[type=sulfur_cube] run damage @s 100 minecraft:generic", 1800]},
+    {"film": "the rest dies", "part": [640, 240], "commands": ["execute as @e[type=sulfur_cube] run damage @s 100 minecraft:generic", 1800, "execute as @e[type=sulfur_cube] run damage @s 100 minecraft:generic", 1800]},
     {"shot": "none is left"},
     {"command": "summon sulfur_cube -2 -60 4.5 {Tags:[\"large\"],Size:1,NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"},
     {"command": "summon sulfur_cube 0.5 -60 4.5 {Tags:[\"large\"],Size:1,NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f],equipment:{body:{id:\"minecraft:tnt\"}}}"},
