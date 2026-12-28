@@ -7,7 +7,7 @@ claim from the release notes or [COMPATIBILITY.md](../COMPATIBILITY.md).
 
 What isn't clear from the titles of the pull requests. Take a line away once it has been said.
 
-0.4.0 is out, with everything on `main` up to a924ad779. [Its news](releases/0.4.0/github.md) say it. What came after that goes here, and from here into the files of the next version before its release. #901 and #911 came after it, and their news are not written here yet.
+0.4.0 is out, with everything on `main` up to a924ad779. [Its news](releases/0.4.0/github.md) say it. What came after that goes here, and from here into the files of the next version before its release.
 
 - **The pack loads faster on 1.9 to 1.12.2.** The game stands still for 2.7 to 3 seconds on Intel's processors where it was 5 to 5.5, and up to a tenth less on AMD's. In 0.3.0 it was 2. 1.13.2 is nearly a tenth faster too.
 - **All newer leaves, and most newer doors and gates, look like themselves at any distance on 1.9 to 1.12.2** with the pack. From 32 blocks away a cherry tree was one of pink wool. So do nine plants such as berry bushes and warped roots, and eight whole blocks such as cut copper and resin bricks.
@@ -21,6 +21,9 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - **A mannequin's name and the line below it stand where they do in the newest game** on 1.19.4 to 1.21.8. A name that is only for who aims at the figure shows then, on 1.8 to 1.21.8.
 - **A mannequin has the skin of the player it was named after**, on 1.8 to 1.21.8 too. When the server knows only a name or a UUID, Refract asks Mojang for the skin, as a newer game does by itself.
 - **Copper bulbs and exposed ones are themselves on 1.19.4 to 1.20.2**, with the pack, lit and dark. They were redstone lamps.
+- **A player whose download of the pack breaks off is offered it once more.** Before they played with stand-ins until they joined again. 1.21.3 now and then drops a download by itself.
+- **A block in a sulfur cube faces back on 1.9 to 1.19.3** too, and stays in the cube's middle when the cube falls over.
+- **A game's own blocks no longer flash as another when the pack comes while one plays, on 1.9 to 1.13.2.** That happened to the first players after a server start: for a moment an oak door was a warped one.
 
 ## Picture
 

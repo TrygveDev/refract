@@ -104,6 +104,9 @@ there, and a newer item would look like the owner's number 50. So the plugin rea
 | 1.20.3 and newer | As above, one question per pack | As above | Stays, with a word in the corner |
 
 - **Refract's offer never gets anyone kicked.** It is never required, and the server doesn't hear the answer.
+- **A download that fails is tried once more**, once a join, and the game doesn't ask again (`Answer` in `engine/steps/s777_778/packs.calx`). A line can break off, and 1.21.3 now and then drops a download by itself: the thread that fetches goes through the
+  game's notices while another one comes, and logs a `ConcurrentModificationException` (*seen* twice, runs 52287164771 and 52374057700). Who said no isn't asked again. A server's own pack goes out behind Refract's once more, so that it stays on top. The game has it
+  already, and the server hears nothing of it. On 1.17 to 1.20.2 the game still says over the whole screen that the pack couldn't be applied, also when the second try has worked. The pack with the newer sounds has one try only.
 - **A game up to 1.12.2 reads nothing while it loads a pack.** Its main thread loads it as one of its tasks and holds the lock of their list until it is done, and the thread that reads the
   connection needs that lock for nearly every packet (*read in the jars* of 1.8, 1.8.9, 1.9, 1.9.4, 1.11.2, 1.12 and 1.12.2, and *seen* in Mojang's own 1.9.2, 1.11 and 1.12.2, whose network thread was blocked in every
   thread dump until the pack was loaded, run 52264278827). The server asks every 15 seconds whether the player is there and removes one who hasn't answered when it is time to ask again. So a slow computer was thrown out for the pack: 1.11 on
