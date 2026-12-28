@@ -101,6 +101,7 @@ import skins.{Mannequins, Skins, skins}
 import spyglass.{Eye, Spyglass, flown, spyglass}
 import state.{Bound, Dir, Side, State, bound_name, client_side, state_name, states, table_index}
 import step.{Action, Hop, Names, Places, Step, Unhandled, listed, mistakes, resolve}
+import strides.{Said, Strides}
 import version.{CONFIGURATION_FROM, describe, index_in, path, step_name}
 import types.column.{Column}
 import types.parts.{Parts}
@@ -1368,6 +1369,9 @@ pub struct Translator {
     portions: Portions = Portions {}
     // Whether there is anything of either: every packet asks, and a flag costs none of them a call.
     portioned: bool = false
+    // What the player's game says at once after the world has moved, and whether it is looked at.
+    strides: Strides = Strides {}
+    strided: bool = false
     late_work: i64? = none
     // Whether the host was asked to come back for what is left of them.
     called: bool = false
@@ -1593,6 +1597,7 @@ impl Translator {
         if way == Bound.Serverbound and self.jets.any() { return none }
         // And the land that goes a portion a tick, which everything for the client is behind.
         if self.portioned { return none }
+        if self.strided and (way == Bound.Serverbound or self.strides.waits()) { return none }
         // So can it be about a mob that waits, or take one that is ready along.
         if way == Bound.Clientbound and self.arrivals.waits() {
             return none
@@ -1679,6 +1684,20 @@ impl Translator {
         self.go_on_digging(mut out)
         self.note_checksums(out)
         if self.portioned { self.portion(mut out) }
+        if self.strided { self.spread_moves(mut out) }
+    }
+
+    // Gives the server no more of the player's moves in a tick than it takes (`strides`).
+    fn spread_moves(mut self, out: mut Output) {
+        self.strides.clock(self.digger.now)
+        if not out.to_server.is_empty() or self.strides.waits() {
+            for p in out.to_server { self.strides.add(Said { id: p.id, body: out.body(p) }) }
+            out.to_server.clear()
+            if out.to_client.is_empty() { out.bytes.clear() }
+            while let one = self.strides.next() { out.push(Bound.Serverbound, one.id, one.body) }
+            if self.strides.asks() { out.wakes = true }
+        }
+        self.strided = not self.strides.over()
     }
 
     // Sends the client a tick's portion of what a step has fetched, once it has, and keeps whatever else there is for it behind that (`portions`).
@@ -2990,7 +3009,7 @@ impl Translator {
     /// player an effect again with the time it has left, a mob is near that is heard by the clock, some
     /// mobs are shown as they are, or the client gets something a portion a tick.
     pub fn times(self) -> bool {
-        return self.held != none or self.routes.value.dig_speeds != none or self.voiced.ticks() or not self.likeness.is_idle() or self.portioned
+        return self.held != none or self.routes.value.dig_speeds != none or self.voiced.ticks() or not self.likeness.is_idle() or self.portioned or self.strided
     }
 
     /// The host's clock, in server ticks. Call it before a packet while `times`.
@@ -3690,6 +3709,12 @@ impl Translator {
         self.late_work = left
         self.alike.forget()
         self.likeness.again()
+        let up = table_index(State.Play, Bound.Serverbound)
+        let last = self.session.nodes() - 1usize
+        var moves: List<i32> = []
+        for name in ["position", "position_look", "look", "flying"] { moves.push(id_of(self.routes.value, last, up, name)) }
+        self.strides.begin(moves, id_of(self.routes.value, last, up, "vehicle_move"), self.digger.now)
+        self.strided = true
     }
 
     // Takes out what a step has set aside, for `portion` to send in front of whatever comes from now on in this call.

@@ -89,6 +89,9 @@ const LONGEST: i32 = 100
 /// The most teleports it waits on an answer for; an older one is forgotten.
 const MAX_ASKED: usize = 64
 
+/// How far a server puts back a player whose move it doesn't take, to each side, and twice that up.
+const BACK: f64 = 32.0
+
 /// A client's answer to a teleport is this near to where it was sent, in blocks.
 const NEAR: f64 = 0.01
 
@@ -186,6 +189,8 @@ pub struct Window {
     pub went: (i64, i32)? = none
     /// Whether that was in a fall, and the player isn't down yet.
     falls: bool = false
+    /// Whether it last moved down with a player who fell.
+    fell: bool = false
     /// When it last moved, or the server last put the player somewhere.
     settled: i64 = 0
     /// Whether the client is one of those `BLIND_FROM` is for.
@@ -319,9 +324,22 @@ impl Window {
         return (y >= (if self.lately() { TALL_TO_LATELY } else { TALL_TO }) and self.built(over, FARTHER, x, z)) or (y >= TALL_FROM and (self.blind or self.built(over - 1, 2, x, z)))
     }
 
+    /// Whether it has just moved down with a player who fell. While they are still in the air it doesn't go up again, or each move would bring the next.
+    fn fell_lately(self) -> bool {
+        let (at, _) = self.went else { return false }
+        return self.fell and self.clock - at < SETTLES
+    }
+
+    /// Whether the server puts a player who falls back a little, to `x`, `y` and `z`, which the window of `first` shows.
+    fn sets_back(self, bottom: i32, first: i32, x: f64, y: f64, z: f64) -> bool {
+        let shown = first == bottom or y < f64((bottom - first + SEEN) * 16) - EDGE
+        return shown and self.fell_lately() and (x - self.x).abs() < BACK and (y - self.y).abs() < BACK * 2.0 and (z - self.z).abs() < BACK
+    }
+
     /// The window for a player whom the server puts at `x`, `y` and `z`.
     pub fn there(self, bottom: i32, sections: i32, first: i32, x: f64, y: f64, z: f64) -> i32 {
         let now: i32? = if self.fresh { none } else { some(self.wanted ?? first) }
+        if let there = now { if self.sets_back(bottom, there, x, y, z) { return there } }
         let (cx, cz) = chunk_at(x, z)
         let known = self.chunks.get(key(cx, cz)) != none
         return best(bottom, sections, y, now, if known { self.looks_up(bottom, now ?? first, x, y, z) } else { y >= BUILDS_FROM })
@@ -335,7 +353,7 @@ impl Window {
         let falls = if first < bottom { self.rise < -DROPS and ahead < DROPS_TO } else { self.rise < -FAST }
         let up = not falls and self.looks_up(bottom, first, self.x, ahead, self.z)
         let to = best(bottom, sections, ahead, some(first), up, if self.lately() and first >= bottom { GOOD } else { STILL })
-        if to == first { return none }
+        if to == first or (to < first and not ground and self.rise <= 0.0 and self.fell_lately()) { return none }
         let room = self.room(bottom, sections, first)
         if room <= EDGE { return some(to) }
         // Who dives as far as the land would only come back.
@@ -427,6 +445,7 @@ impl Window {
         self.went = some((self.clock, by))
         self.settled = self.clock
         self.falls = by > 0 and self.rise < -FAST
+        self.fell = self.falls
     }
 
     /// Whether the player has just come down from the fall in which the window moved: on the ground, or slowly from now on, as in water.
@@ -866,6 +885,29 @@ fn who_falls_as_it_moves_lands_once() {
         w.moved(8.0, y, 8.0)
         w.goes(by)
         assert(not w.lands(true), "{y}")
+    }
+}
+
+@test
+fn who_is_put_back_in_a_fall_keeps_the_window() {
+    // Off a tower, and down a shaft: from the window of `from` to that of `to` at `y`, and back to `back`, where nobody would have the second.
+    for (from, to, y, back) in [(-8, -4, 270.0, 280.0), (-4, 0, 55.0, 62.0)] {
+        var w = somebody(23)
+        goes_on(mut w, y, -3.9)
+        assert(w.move_to(-4, 24, from, false) == some(to), "{y}")
+        w.goes(to - from)
+        w.clock += 5
+        goes_on(mut w, y - 30.0, -3.9)
+        assert(w.there(-4, 24, to, 8.0, back, 8.0) == to, "{y}")
+        w.placed(8.0, back, 8.0)
+        // It begins to fall again, slowly.
+        w.moved(8.0, back - 0.1, 8.0, ground: false)
+        assert(w.move_to(-4, 24, to, false) == none, "{y}")
+        // Somebody whom a command puts elsewhere gets the one for there, and so does this one a while later.
+        assert(w.there(-4, 24, to, 8.0, back + 100.0, 8.0) == from and w.there(-4, 24, to, 80.0, back, 8.0) == from, "{y}")
+        w.clock += SETTLES
+        stands(mut w, back)
+        assert(w.move_to(-4, 24, to, true) == some(from), "{y}")
     }
 }
 

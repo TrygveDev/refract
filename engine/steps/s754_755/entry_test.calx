@@ -1016,6 +1016,33 @@ fn the_window_goes_down_with_the_player() {
 }
 
 @test
+fn moves_that_come_at_once_after_the_window_moved_go_up_a_few_a_tick() {
+    var t = whole_height()
+    let chunk = tall_chunk(24, [1, 1, 1, 1, 1], 70, [])
+    _ = down(mut t, "map_chunk", chunk.copy())
+    let falls = |y: f64| "{place(1.5, y, 1.5)}00"
+    // As many as come, before it moves.
+    for i in 0..10 { assert(up(mut t, "position", falls(41.0 - f64(i) * 0.1)).len() == 1) }
+    var y = 40.0
+    while not goes(mut t, y).1 { y -= 0.5 }
+    _ = down(mut t, "map_chunk", chunk.copy())
+    t.clock(1)
+    var came: List<usize> = []
+    for i in 0..10 { came.push(up(mut t, "position", falls(20.0 - f64(i) * 3.9)).len()) }
+    assert(came == [1usize, 1usize, 1usize, 1usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize], "{came}")
+    // What the player does meanwhile stays behind them, and anything takes them further.
+    assert(up(mut t, "held_item_slot", "0003") == [])
+    let want = [4usize, 3usize, 0usize]
+    for (i, n) in want.enumerate() {
+        t.clock(2 + i64.wrap(i))
+        var out = Output.new()
+        _ = t.clientbound(id_of(755, Bound.Clientbound, "held_item_slot"), from_hex("02"), mut out)
+        assert(sent(out, false).len() == n and sent(out, true).len() == 1, "{i}: {sent(out, false)}")
+        if i == 1 { assert(sent(out, false)[2] == "{sb("held_item_slot")}:0003") }
+    }
+}
+
+@test
 fn who_lands_after_a_fall_sees_the_land_there_drawn_again() {
     var t = whole_height()
     let chunk = tall_chunk(24, [1, 1, 1, 1, 1], 70, [])

@@ -9,6 +9,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 
 0.4.0 is out, with everything on `main` up to a924ad779. [Its news](releases/0.4.0/github.md) say it. What came after that goes here, and from here into the files of the next version before its release.
 
+- **Players on 1.16.5 and older see and reach the whole height of a world**, from y -64 to 319, without the owner setting anything. In a mine below y 32, and high up beside a tall building, F3 is 64 off, and everywhere else it is right: before, the sea was at y 127 for them. `whole_height = false` gives them the same 256 blocks as before.
 - **A player whose download of the pack breaks off is offered it once more.** Before they played with stand-ins until they joined again. 1.21.3 now and then drops a download by itself.
 - **A download that breaks off no longer hides the game on 1.13 to 1.16.5**, on a server with a resource pack of its own. "Downloading file" stayed over the whole screen until the player joined again. On 1.17 to 1.20.2 the game asked whether to go on without the server's pack, which was there. That question now goes away by itself.
 - **Players up to 1.20.1 are no longer thrown out with "Timed out" as they come into the world** of a server with a resource pack of its own. It could happen to anyone who took more than 15 seconds to say yes and load it, more often the slower their connection.

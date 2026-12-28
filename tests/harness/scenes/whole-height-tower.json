@@ -59,6 +59,8 @@
     { "wait": 4000 },
     { "shot": "rain in a pit" },
     { "command": "weather clear" },
+    { "command": "tp {player} 104.5 301 104.5 -90 10" },
+    { "wait": 5000 },
     { "command": "gamemode survival {player}" },
     { "command": "item replace entity {player} weapon.mainhand with minecraft:air" },
     { "command": "item replace entity {player} armor.chest with minecraft:elytra" },

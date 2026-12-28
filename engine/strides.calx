@@ -1,0 +1,109 @@
+/// What a player's game says when it goes on after it has stood still, as it does while it takes in all of the land again (`Ctx.moves_world`). It does up to ten of the ticks it
+/// has missed in one picture (`Timer.updateTimer`, 1.8.9 to 1.16.5 jars), so ten moves come at once. A server takes that for ten moves of one tick, and puts back a player who has come more
+/// than ten blocks with them (`ServerGamePacketListenerImpl.handleMovePlayer`: more than five in a tick count as one, "moved too quickly!"). Whoever falls has come 39 by then. So for some
+/// seconds after such a move the server gets no more in a tick than it takes, and whatever else the player says stays behind it, in the same order.
+module strides
+
+/// How many moves the server gets in a tick. One more may still come before its own tick ends.
+const MOST: i32 = 4
+
+/// What a move of a mount or a boat counts as: a server takes no more than ten blocks of it in a tick, however many moves they are.
+const STEERS: i32 = 2
+
+/// For how many ticks after the world has moved.
+const LASTS: i64 = 100
+
+/// So many packets never wait. A player who says more is let go at once.
+const FULL: usize = 400
+
+/// How many ticks the host takes to give the engine a turn it has asked for (`Output.wakes`).
+const TURN: i64 = 3
+
+pub struct Said {
+    pub id: i32
+    pub body: List<u8>
+}
+
+pub struct Strides {
+    // The server's packets that say where the player is, and where what they steer is.
+    moves: List<i32> = []
+    steers: i32 = -1
+    until: i64 = -1
+    tick: i64 = -1
+    left: i32 = MOST
+    waiting: Deque<Said> = Deque<Said>()
+    asked: i64? = none
+}
+
+impl Strides {
+    /// The world has moved in tick `now`.
+    pub fn begin(mut self, moves: own List<i32>, steers: i32, now: i64) {
+        self.moves = moves
+        self.steers = steers
+        self.until = now + LASTS
+    }
+
+    /// It is tick `now`.
+    pub fn clock(mut self, now: i64) {
+        if now == self.tick { return }
+        self.tick = now
+        self.left = MOST
+    }
+
+    pub fn waits(self) -> bool { return not self.waiting.is_empty() }
+
+    /// Whether there is nothing more to do.
+    pub fn over(self) -> bool { return self.waiting.is_empty() and self.tick > self.until }
+
+    pub fn add(mut self, one: own Said) { self.waiting.push_last(one) }
+
+    /// The next one, if this tick still has room for it.
+    pub fn next(mut self) -> Said? {
+        if self.waiting.is_empty() { return none }
+        let id = self.waiting[0usize].id
+        let weight = if id == self.steers { STEERS } else if self.moves.contains(id) { 1 } else { 0 }
+        if weight > self.left and self.tick <= self.until + LASTS and self.waiting.len() < FULL { return none }
+        self.left -= weight
+        return self.waiting.pop_first()
+    }
+
+    /// Whether to ask the host for a turn, as nothing may come or go by itself.
+    pub fn asks(mut self) -> bool {
+        if self.waiting.is_empty() {
+            self.asked = none
+            return false
+        }
+        if let at = self.asked { if self.tick >= at and self.tick < at + TURN { return false } }
+        self.asked = some(self.tick)
+        return true
+    }
+}
+
+// What goes to the server in tick `now`.
+fn said_in(all: mut Strides, now: i64) -> List<i32> {
+    var ids: List<i32> = []
+    all.clock(now)
+    while let one = all.next() { ids.push(one.id) }
+    return ids
+}
+
+@test
+fn ten_moves_at_once_take_three_ticks() {
+    var c = Strides {}
+    c.begin([1, 2], 3, 10)
+    // Moves with a click among them, which stays where it was.
+    for id in [1, 2, 1, 9, 1, 1, 9, 2, 1, 1, 1, 1] { c.add(Said { id: id, body: [] }) }
+    assert(said_in(mut c, 11) == [1, 2, 1, 9, 1] and c.waits() and c.asks() and not c.asks())
+    assert(said_in(mut c, 11) == [])
+    assert(said_in(mut c, 12) == [1, 9, 2, 1, 1] and said_in(mut c, 13) == [1, 1] and not c.waits() and not c.asks() and not c.over())
+    // One in each tick, as ever.
+    for tick in 14i64..30 {
+        c.add(Said { id: 1, body: [] })
+        assert(said_in(mut c, tick) == [1])
+    }
+    // Two of what the player steers, with the looks between them.
+    for id in [1, 3, 1, 3, 1, 3] { c.add(Said { id: id, body: [] }) }
+    assert(said_in(mut c, 31) == [1, 3, 1] and said_in(mut c, 32) == [3, 1] and said_in(mut c, 33) == [3])
+    _ = said_in(mut c, 111)
+    assert(c.over())
+}
