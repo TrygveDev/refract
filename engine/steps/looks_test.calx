@@ -3163,12 +3163,17 @@ fn turns_its_page(rig: mut Rig) -> bool {
 
 @test
 fn a_lectern_is_one_whatever_the_client_is_shown_there() ! Error {
-    for client in [110, 340, 404] {
-        for text in [ON, OFF] {
+    for client in [404, 340, 110] {
+        for text in [OFF, ON] {
             var rig = Rig.new(client, text)
             rig.login()
             _ = rig.server("chunk_batch_start", Writer.new())
             if text == ON { _ = rig.answer(LOADED) }
+            // Near enough for what the pack lays over the block.
+            var at = Writer.new()
+            for v in [2.5, 70.0, 1.5] { at.f64(v) }
+            at.u8(1)
+            _ = rig.does("position", at)
             _ = try laid_with(mut rig, LECTERN_FULL)
             reads_a_lectern(mut rig, 1)
             // The server says the block again after a click, and so it does when the lectern gives a signal.
