@@ -27,7 +27,7 @@ test('every protocol is counted, and the two that nothing is translated to have 
   }
   // Of the older ones only these have all of something, with what the pack brings.
   const all = what => [...numbers].filter(([id, n]) => id < 778 && n[what].count === n[what].of).map(([id]) => id)
-  assert.deepEqual({ blocks: all('blocks'), mobs: all('mobs'), sounds: all('sounds') }, { blocks: [773, 774, 775, 776, 777], mobs: [766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777], sounds: [771, 772, 773, 774, 775, 776, 777] })
+  assert.deepEqual({ blocks: all('blocks'), mobs: all('mobs'), sounds: all('sounds') }, { blocks: [763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777], mobs: [766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777], sounds: [771, 772, 773, 774, 775, 776, 777] })
 })
 
 test('1.8 is counted without the pack, and once more with it', () => {
@@ -196,6 +196,22 @@ test('what can\'t act as in 26.4.1 is told from the forms the older game has', (
   for (const id of [772, 773, 774, 775, 776]) assert.deepEqual([...only(id, 'red_shrub')], ['bush'])
   const text = blocksPage(acts, none)
   assert.match(text, /\| 1\.8 to 26\.3 \| `icicle` \|/)
+})
+
+test('what has its form in the older game and still acts otherwise has it on blocks that can\'t be lent, on 1.19.4 to 1.21.8', () => {
+  // Every state of these is one that players meet, so it would show the wrong block to them.
+  const met = ['dandelion', 'torchflower', 'poppy', 'blue_orchid', 'allium', 'azure_bluet', 'red_tulip', 'orange_tulip', 'white_tulip', 'pink_tulip', 'oxeye_daisy', 'cornflower', 'wither_rose', 'lily_of_the_valley',
+    'brown_mushroom', 'red_mushroom', 'bush', 'pink_petals', 'wheat', 'carrots', 'potatoes', 'sunflower', 'lilac', 'rose_bush', 'peony', 'tall_grass', 'large_fern', 'pitcher_plant', 'frogspawn', 'resin_clump', 'pale_hanging_moss', 'amethyst_cluster']
+  // The game draws these by code, so what lies over one shows no cracks.
+  const byCode = ['skeleton_skull', 'wither_skeleton_skull', 'zombie_head', 'player_head', 'creeper_head', 'dragon_head']
+  // And the older game does more with these by itself: it climbs them, is slowed or burnt by them, swims in them or draws a hole in the world.
+  const does = ['cave_vines', 'cave_vines_plant', 'weeping_vines_plant', 'sweet_berry_bush', 'fire', 'soul_fire', 'kelp_plant', 'end_gateway']
+  for (const id of PROTOCOLS.filter(id => id >= 762 && id <= 772)) {
+    for (const name of [...acts.get(id).keys()].filter(name => !none.get(id).has(name))) {
+      const lent = new Set(formsFor(id, name).flat().map(state => stateOf(above(id)[state])[0]).filter(its => its !== name && !(blocks.get(name).hardness === 0 && blocks.get(its).hardness > 0)))
+      assert.deepEqual([...lent].filter(its => ![...met, ...byCode, ...does].includes(its)), [], `${name} on ${id}`)
+    }
+  }
 })
 
 test('a solid mob, which can be of any size from 1.20.5 on, would give no block its form', () => {

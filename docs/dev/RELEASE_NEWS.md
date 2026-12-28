@@ -25,6 +25,8 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - **A download that breaks off no longer hides the game on 1.13 to 1.16.5**, on a server with a resource pack of its own. "Downloading file" stayed over the whole screen until the player joined again. On 1.17 to 1.20.2 the game asked whether to go on without the server's pack, which was there.
 - **A block in a sulfur cube faces back on 1.9 to 1.19.3** too, and stays in the cube's middle when the cube falls over.
 - **A game's own blocks no longer flash as another when the pack comes while one plays, on 1.9 to 1.13.2.** That happened to the first players after a server start: for a moment an oak door was a warped one.
+- **1.19 to 1.21.4**: with the pack, the frame around carrots, potatoes and nether wart fits how far they have grown. It was up to three pixels too low, so a click at the top of a plant went past it. Up to 1.21.1 one click no longer breaks a block of pale moss, which takes a moment to dig.
+- **Icicles look like icicles** on 1.19.4 to 1.21.8 too. They were dripstone there.
 
 ## Picture
 

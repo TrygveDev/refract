@@ -10,7 +10,7 @@ import { chatPoint, rowsOf } from '../lib/real-client/chat.js'
 import { LOADED, serverList } from '../lib/real-client/client.js'
 import { SPOT, off, place, targets } from '../lib/real-client/clicks.js'
 import { toolsReady } from '../lib/real-client/display.js'
-import { meeting, shared } from '../lib/real-client/several.js'
+import { meeting, partOf, sceneForAll, shared } from '../lib/real-client/several.js'
 import { PICTURE, galleryOf, pictures, spot } from '../lib/real-client/gallery.js'
 import { startFilm } from '../lib/real-client/film.js'
 import { lineOf, startGate } from '../lib/real-client/gate.js'
@@ -563,6 +563,37 @@ test('several players wait for each other, and not for one who has left', async 
   }
   await Promise.all([player('a', 3), player('b', 1), player('c', 3)])
   assert.deepEqual(seen.map(s => s.slice(1)), ['1', '1', '1', '2', '2', '3', '3'])
+})
+
+test('players who play a scene together have the same steps, and the console does each thing once', async () => {
+  const scene = {
+    commands: ['time set noon', 'clear {player}'],
+    steps: [{ stand: [0.5, 0, 0.5], look: [0.5, 1, 9] }, { command: 'say hello' }, { command: 'give {player} stone' }, { film: 'it goes', commands: ['say now', 500] }]
+  }
+  assert.deepEqual(partOf(scene, 0), scene)
+  assert.deepEqual(partOf(scene, 2), {
+    commands: ['list', 'clear {player}'],
+    steps: [scene.steps[0], { wait: 100 }, scene.steps[2], { film: 'it goes', commands: [500] }]
+  })
+  assert.throws(() => partOf({ ...scene, gallery: 'all' }, 0), /this one has gallery/)
+
+  // They stand beside each other and go on only when all are through with a step.
+  const stood = {}
+  const done = []
+  const names = ['a', 'b', 'c']
+  const meet = meeting(3)
+  const player = (name) => ({
+    name,
+    client: { lines: [] },
+    server: { command () {} },
+    sleep: async () => {},
+    film: async () => [],
+    stand: async (from) => { stood[name] = from },
+    check: async (label, act) => { await act({}); done.push(label.split(':')[0]) }
+  })
+  await Promise.all(names.map(name => sceneForAll({ steps: scene.steps })({ names, meet })(player(name)).finally(meet.leave)))
+  assert.deepEqual(stood, { a: [1.25, 0, 0.5], b: [0.5, 0, 0.5], c: [-0.25, 0, 0.5] })
+  assert.deepEqual(done, [1, 2, 3, 4].flatMap(n => Array(3).fill(`step ${n}`)))
 })
 
 test('players on one server ask its console one after the other', async () => {
