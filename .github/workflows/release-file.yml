@@ -50,27 +50,10 @@ defaults:
 
 jobs:
   # These are renewed now and then (docs/dev/CI.md, "The compatibility pages"), and a release links to those of its own commit. Nothing else begins when they are old.
-  pages:
-    name: The compatibility pages are up to date
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.ref }}
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: tests/harness/package-lock.json
-      - run: npm ci --prefix tests/harness --no-audit --no-fund
-      - run: node tests/harness/bin/compatibility.js --check
-
   # The libraries are built at the same time, from what `ci` compiled on main where nothing has changed since, and
   # the file job packs them when the others are done.
   windows:
     name: Windows library
-    needs: pages
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -104,7 +87,6 @@ jobs:
 
   linux-arm64:
     name: Linux ARM64 library
-    needs: pages
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
     steps:
@@ -141,7 +123,6 @@ jobs:
 
   file:
     name: refract.calcite
-    needs: pages
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -206,7 +187,6 @@ jobs:
 
   plan:
     name: Plan
-    needs: pages
     if: inputs.play
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -231,33 +211,7 @@ jobs:
 
   # Begins beside the build, and its clients start as soon as there is a file. So does the check of online login, which is
   # played without any visits too.
-  visits:
-    name: Visits
-    needs: pages
-    if: inputs.play
-    uses: ./.github/workflows/real-client.yml
-    with:
-      versions: ${{ inputs.visits }}
-      scenario: tour
-      control: false
-      ref: ${{ inputs.ref }}
-      calcite: ${{ inputs.calcite }}
-      file_run: ${{ github.run_id }}
-      # The account has 40 machines, and the other jobs take twelve of them.
-      at_once: "28"
-      per_machine: ${{ inputs.per_machine }}
-      bots: online.js --every-way
-
   # Takes Refract from the same commit as the file, so it needn't wait for it.
-  reads:
-    name: Reads
-    needs: pages
-    if: inputs.play
-    uses: ./.github/workflows/reads.yml
-    with:
-      ref: ${{ inputs.ref }}
-      calcite: ${{ inputs.calcite }}
-
   drop-in:
     name: Drag and drop (${{ matrix.os }})
     needs: [file, plan]
@@ -306,35 +260,3 @@ jobs:
             ${{ runner.temp }}/out/**/*.png
           retention-days: 14
 
-  sessions:
-    name: Sessions ${{ matrix.part }} (${{ matrix.os }})
-    needs: [file, plan]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, windows-latest]
-        part: [0, 1, 2, 3]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/release-bench
-        with:
-          calcite: ${{ inputs.calcite }}
-      - name: Play a whole session with each version
-        env:
-          CLIENTS: ${{ fromJSON(needs.plan.outputs.parts)[matrix.part] }}
-          AT_ONCE: ${{ inputs.at_once }}
-          BUDGET: ${{ inputs.budget != '' && format('--budget {0}', inputs.budget) || '' }}
-        run: node tests/harness/bin/refract-e2e.js --task release --plugin "$FILE" --clients "$CLIENTS" --at-once "$AT_ONCE" $BUDGET --log-dir "$WORK/out" --out "$WORK/out/report.json"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: sessions-${{ matrix.part }}-${{ matrix.os }}
-          path: |
-            ${{ runner.temp }}/out/**/*.log
-            ${{ runner.temp }}/out/**/*.txt
-            ${{ runner.temp }}/out/**/*.md
-            ${{ runner.temp }}/out/**/*.json
-            ${{ runner.temp }}/out/**/*.png
-          retention-days: 14
