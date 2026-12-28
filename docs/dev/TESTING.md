@@ -1254,6 +1254,12 @@ their packs, and the report says how many files were kept, made and deleted. A p
 what the owner allowed the older version written down in `capabilities.toml`, and that time it doesn't wait for the older version's packs.
 From 0.2.0 to `main` of 22 December, where #348 had changed every pack, 30 were made and the 30 old ones deleted. From a file to the same one all 30 were kept (both run 51075412340, on Linux).
 
+`--ended-from <refract.calcite>` ends servers by force, the way a host does that has waited long enough, while they make their packs. Each of its three servers begins with the older file. On the first the older one is done, and the new
+one is then ended three times: while it fetches, while it changes files, and when a third of the packs is written. On the other two the older one is ended itself, while it fetches and while it writes the packs, and the
+new file comes in its place. The start after that must make all that is missing and fetch no more than once. Every pack must have the SHA-1 it is named after, bots on 1.8.9, 1.16.5 and 1.21.4 must get theirs, and one
+more start must find everything there. The moments are told by the files the server has written since it started (`lib/textures-ended.js`). An older version with the same packs leaves none to
+write on the first server, only the pieces to fetch, and the report says so. The release workflow plays it with the version before.
+
 `--slow-answer 1.8.9,1.12.2,1.16.5,1.20.1` gives the server a resource pack of its own, and the bots take 35 seconds to say yes to
 it. The server waits for that before it lets them in, and a game leaves that hears nothing for 30 seconds, so the longest
 silence each bot met is measured.
@@ -1303,7 +1309,7 @@ to its memory and to somebody who joins meanwhile. Run it on GitHub's machines.
 `--empty`, `--busy` and `--tight` are the first start as an owner may meet it. With the first, nobody joins until the server
 has stood empty for a minute and paused, and then for 15 seconds more. With the second, the machine has eight times as many
 programs as cores running from before the start until the packs are ready, which is when Calcite may drop calls of the plugin that
-take too long. With the third, the plugin has 2 ms of a tick instead of 10, as if the server were five times as slow. With 1 ms it is never done: the armadillo's shape and walk are made in one step, and that alone takes 1.1 to 1.2. When that has stood empty for a minute and paused, somebody joins and stays until the packs are there, because a lost step waits for that. The report says how many calls Calcite dropped and how long the slowest took. Then the versions named join one after another, and each must be offered its pack and get it.
+take too long. With the third, the plugin has 1 ms of a tick instead of 10, as if the server were ten times as slow. When that has stood empty for a minute and paused, somebody joins and stays until the packs are there, because a lost step waits for that. The report says how many calls Calcite dropped and how long the slowest took. Then the versions named join one after another, and each must be offered its pack and get it.
 `--early` has the players named join all at once while the packs are made, with Mojang's file handed out late on purpose. Once half of the packs is written everyone must wait for
 their pack and get it, and nobody may wait where they can't be made. Where it takes a minute or more they must be let in with the usual stand-ins after ten seconds, be offered the pack in the world once it is there, and then
 see the block before them and the item in the hand change. The server gives the plugin 10 ms for a packet here, half the usual, so a slow one throws the player out and fails the run.

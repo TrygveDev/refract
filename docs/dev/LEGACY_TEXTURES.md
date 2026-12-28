@@ -624,10 +624,10 @@ install something, which is what Refract is there to avoid.
 | | |
 |---|---|
 | A pack | 7.0 to 7.6 MB with 13,700 to 14,800 files on 1.9 to 1.12.2, 5.7 MB on 1.13.2, 4.1 on 1.14.4, 3.7 on 1.16.5, 3.1 on 1.18.2, 2.8 on 1.20.1, 2.5 on 1.21.1, 1.5 on 1.21.11 and 0.1 on 26.3. 1.8.9 has 0.6. In 0.3.0, without the shapes of newer mobs, 1.9.4 had 4.1 MB and 1.16.5 2.3, most of it the models of displays. A game fetches it once and keeps it |
-| Fetched on the first start | 3 MB in 18 parts, out of a client of 42.6 MB |
+| Fetched on the first start | 3 MB in 29 parts, out of a client of 42.6 MB |
 | On the server's disk | 100 MB, every version's pack, and 6.6 MB in the pieces they are made of |
 | In the plugin | 7.5 MB before the file is packed: the recipe for the packs and the table of what to send as what |
-| From the server's start to finished packs | 38 to 39 s on GitHub's machines, Linux and Windows alike (run 52218972255): 757 steps, 519 of which change files, most of them the shapes of newer mobs. Before those it was 2.3 s, some fifty ticks, and 2.8 s with eight times as many programs running as the machine has cores (run 51060302527). Since 1.9 to 1.13.2 have the newer blocks and food too it is some seventy ticks, 3 to 4 s in run 51193965111. The models of displays over stand-ins made it 88, smaller steps 117, the models for armor stands 138, and those of 1.9 to 1.13.2 and of whole fences 185. With the recipe that has everything worked out it is 134, 6.7 s (counted in `making.calx`, not measured on a server). It was 18 s up to 0.2.0. Starting and joining don't wait |
+| From the server's start to finished packs | 27 to 31 s on GitHub's machines, Linux, Linux ARM64 and Windows (run 52280938025): 546 steps, 253 of which change files, most of them the shapes of newer mobs. For a while on 28 December 2026 it was 38 to 39 s and 757 steps (run 52218972255), when each mob took a step of its own. Before the shapes it was 2.3 s, some fifty ticks, and 2.8 s with eight times as many programs running as the machine has cores (run 51060302527). Since 1.9 to 1.13.2 have the newer blocks and food too it is some seventy ticks, 3 to 4 s in run 51193965111. The models of displays over stand-ins made it 88, smaller steps 117, the models for armor stands 138, and those of 1.9 to 1.13.2 and of whole fences 185. With the recipe that has everything worked out it is 134, 6.7 s (counted in `making.calx`, not measured on a server). It was 18 s up to 0.2.0. Starting and joining don't wait |
 | What a step of making them takes on the tick | 1.7 ms at most on twelve of GitHub's machines ([each kind of step](#in-small-steps)), of the 10 ms Calcite gives a plugin. After five faults in a minute Calcite turns a plugin off, and [a step that is lost](#how-it-works) is taken again in smaller ones |
 | Looking into a server's own pack, on 1.20.4 and 1.21.1 (`own-pack.js`, run 51072477745) | 0.7 seconds after the player joined for a pack with 100 to 2,000 files, 1 second with 10,000 and 2 with 40,000. The longest call took 4.4 ms. In one call, as it was before, it took 5.2 to 6.6 ms with up to 10,000 files, and with 40,000 it was dropped and the player waited 30 seconds for nothing (run 51068821391) |
 | Making one pack of the server's own and ours, on 1.8.9, 1.12.2, 1.13.2, 1.16.5 and 1.20.1 (`own-pack.js`, runs 51073023857, 51073682085, 51075857844 and 51081175096) | 0.9 to 1.3 seconds after the first player joined for a small pack, 5 to 6 seconds for 7.5 to 10 MB with 30,000 to 40,000 files. The longest call took 4.3 ms, and 5.3 on 1.13.2. Since 1.9 to 1.13.2 have nearly every newer item in its own look it is 6.2 to 6.9 ms there and as before on the others (run 51197459529), at a join on a server without a pack of its own too: when the client says it has the pack, the first of what was held for it goes out in the same call, the stonecutter's recipes with it. A player's packet may take 20 |
@@ -782,7 +782,7 @@ of asynchronous steps, one a call, because a call has 10 ms and keeps nothing in
    the server stops while they are made, the next start sees it by what is left beside them, and makes them all again.
 
 Calcite does what a call asks for one after the other, and hands over the answers at the next tick. So a step asks for everything at once, to add to the packs and to read
-what the next step needs, and each step takes one tick. All packs take 757 steps, 38 seconds. It was 185 in 0.3.0, before the shapes of newer mobs: 519 of the steps change files, and most of those are theirs.
+what the next step needs, and each step takes one tick. All packs take 546 steps, some 27 seconds. It was 185 in 0.3.0, before the shapes of newer mobs: 253 of the steps change files, and most of those are theirs.
 
 Whatever can't be mended ends the chain with one line in the log, and the next start begins again. That
 includes a server that ignores the `Range` and answers 200 with the whole file: it is not read. A fetch that gets no answer, or a 429 or 5xx, is tried
@@ -791,9 +791,10 @@ again after 1, 2, 4 and 8 seconds first.
 **A step that is lost.** Calcite drops a call that takes more than 10 ms of the processor or 50 ms by the clock, and skips one when the tick has no time left. The last two
 can happen on a busy machine, however little the call does. Nothing the call did has happened then: not what it asked for, and not what it remembered
 (`remember` in the plugin kit). So what is remembered always fits what is on the disk, and has the number of the answer that comes next. A task looks in every second. If nothing has moved
-for 3 looks, or 10 while something is fetched or served, it asks for that answer again, and the same step is taken again with a quarter of the work, and so are those after it. Everything
-made before stays. When none has been lost for 10 looks the steps grow again, and after 20, 40, 80 and 160 when it was the second, third, fourth or a later one. With some 750 steps one is easily lost by chance, and that
-made all the others small for good. Where steps are lost again and again they stay small for long. An answer that comes twice is used once, because its number is no longer the one that is waited for.
+for 3 looks, 5 while the packs are served or 10 while something is fetched, it asks for that answer again, and the same step is taken again with a quarter of the work, and so are those after it. Everything
+made before stays. When none has been lost for 10 looks the steps grow again, and after 20, 40, 80 and 160 when it was the second, third, fourth or a later one. With some 500 steps one is easily lost by chance, and that
+made all the others small for good. Where steps are lost again and again they stay at a quarter for long. A step that is lost while they are small makes them smaller still, down to a 64th, or further if the same one is lost again, but only for 10 looks at a time: such a
+step is little more than the call itself, so it isn't its size that loses it, and the more of them there are, the more are lost. Before that a server ten times as slow that lost ten steps wasn't done after nine minutes (run 52267551421). An answer that comes twice is used once, because its number is no longer the one that is waited for.
 
 **That can't switch Refract off** (`engine/textures/turns.calx`, `plugin/turns.calx`). Calcite does it after five faults within 60 seconds, and four tasks can be at work at once: these packs, the joined ones, the look into the server's own pack and the
 newer sounds. So they share three turns. A step takes one before it is asked for and gives it back in the call that brings its answer. If Calcite cuts that call off, the giving back hasn't happened either. A lost one keeps its turn for a minute more, a minute and a half if it was a fetch. As long as three are out nothing new is asked for, by any
@@ -801,7 +802,7 @@ of them, and each goes on by itself once one is free. So however slow the machin
 Counting only what was lost wouldn't do, since that shows seconds later, when the others have long lost theirs. A hot restart keeps the turns, and a plugin whose turns are gone begins as if three had just been lost.
 A wait for a turn is no failed try. A step that is lost six more times in a row
 ends the chain with a line in the log, and the next start of the server tries again. A slow server can take some minutes longer for its packs that way, and until they are there players see the stand-ins. A server nobody has joined stops its tasks after a minute (`pause-when-empty-seconds`), the one that looks
-too. Then a lost step waits until somebody joins.
+too. Then a lost step waits until somebody joins. That can happen to the last pack too: a server lost a step after 33 seconds and then, by the number of its calls, the answer to one of its last packs. It paused before that was asked for again, and stood there until the test gave up (run 52260740674).
 
 **Making a pack.** Most files are copied as they lie in Mojang's file, still packed. The rest need work:
 
@@ -960,7 +961,8 @@ What was looked at:
 | **The same on 1.21.4 and 1.21.11**, whose packs have blocks too now | Verified end to end. The block the server's pack changes stays its stand-in. A copper nugget on 1.21.4 stays itself although that pack changes the iron nugget it goes as: from 1.21.2 on it names a model of its own |
 | **Chunks of deepslate** through the engine: 1,000 of them, each with eight sections of deepslate, its ores, tuff and what else lies there (five runs each, the median) | Not slower. 1.8.9: 250 ms before the blocks, 251 with them. 1.16.5 with the pack: 133 and 127 |
 | A chain that loses a step | Seen once for real, on a busy machine: a call of 1.3 ms took 184 ms by the clock and was dropped, and the chain stood still for the two and a half minutes the test waited, because the empty server had stopped the task that looks in on it. Run since with a build that drops a fetch's result on purpose, the longest wait there is: it started over by itself, and the packs were ready 50 seconds after the start. On 22 December, with several test servers and builds on one machine, 6 of 24 starts had a step like that while the packs were made: 55 to 330 ms by the clock and under 4 ms of the processor, one or two a start. Since then only that step is taken again and not all of them, three seconds later. A test drops every single step in turn, and every two in a row, and the packs are finished each time (`making.calx`) |
-| A server five times as slow: the plugin has 2 ms of a tick instead of 10 (`textures.js --tight`, run 52227000111) | Verified end to end. One step was lost and taken again. The packs were ready after 47 seconds, and bots on 1.12.2, 1.16.5 and 1.21.4 got theirs. With 1 ms, which 0.3.0's packs came through in 8.4 seconds (run 51060297444), today's are never done: the armadillo's shape and walk are made in one step, and that alone takes 1.1 to 1.2 ms (run 52225314976). The server says so after six tries, and players see stand-ins |
+| A server five times as slow: the plugin has 2 ms of a tick instead of 10 (`textures.js --tight`, run 52227000111) | Verified end to end. One step was lost and taken again. The packs were ready after 47 seconds, and bots on 1.12.2, 1.16.5 and 1.21.4 got theirs. |
+| A server ten times as slow: 1 ms (`textures.js --tight` since 28 December 2026, ten servers on machines of their own, run 52280729772) | Verified end to end, all ten. Three to five steps were lost and taken again, the packs were ready after 95 to 156 seconds, and bots on 1.12.2, 1.16.5 and 1.21.4 got theirs. 0.3.0's much smaller packs took 8.4 seconds (run 51060297444). For some days in between they were never done: the armadillo's shape and walk were one step, and that alone took 1.1 to 1.2 ms (run 52225314976) |
 | A machine with eight times as many programs as cores, and players on 1.8.9, 1.12.2, 1.16.5 and 1.21.4 who come while the packs are made (`textures.js --busy --early`, run 52225314976) | Verified end to end. The busy machine had them ready after 39 seconds. Who came when they were half written was in the world with the pack after 0.5 to 5 seconds. With Mojang's file handed out slowly they were let in after 11 and got the pack after 86 |
 | What a lost step costs, counted in the unit tests' pretend server with all packs | One bad spell: 528 ticks instead of 934 now that the steps grow again. Two: 1,690 instead of 3,979. Three: 3,557 instead of 7,098 |
 | An empty server that pauses after 1 second | The chain went on, and the packs were ready after 10 seconds |
@@ -1109,13 +1111,23 @@ Known gaps:
 
 Calcite gives all calls of a plugin in one tick 10 ms together, and a slow server needs more time for the same work. So no step may take more than a third of that on the slowest of GitHub's machines, however large the packs get.
 
-**The recipe has everything worked out** (format 6, [the head of `recipe.calx`](../../engine/textures/recipe.calx) has each table). What the packs have in common are some 15,000 *entries*, a file with its path each. They are in 134 *batches* of at most
+**The recipe has everything worked out** (format 10, [the head of `recipe.calx`](../../engine/textures/recipe.calx) has each table). What the packs have in common are some 15,000 *entries*, a file with its path each. They are in 274 *batches* of at most
 128. For each pack and batch the recipe says how much the pack has before it: files, bytes, and bytes of the list at the end of the zip. So a step can begin and end at any of them, and knows beforehand how much work one is. Up to 0.3.0
 a step went through the recipe to find its place, and the more the packs had, the longer that took: up to 11 ms.
 
-**The pieces.** What the files come from, 6.6 MB, is in 82 pieces of at most 123 KB, each a file (`textures/piece-…`). In every pack the files lie in the order they have in the pieces, so a step reads one piece and adds what is in it to
+**The pieces.** What the files come from, 6.6 MB, is in 91 pieces of at most 86 KB, each a file (`textures/piece-…`). In every pack the files lie in the order they have in the pieces, so a step reads one piece and adds what is in it to
 as many packs as there is room for. They stay after the packs are made, because Calcite can only read a whole file: a pack of 4 MB took 4 ms to read alone. A pack with the server's own files, one with sounds and one that was lost are all made
 from the pieces, and no step of any of them opens a finished pack.
+
+**The lots.** What the changed files are made from is needed only until they are made: the classes of the mobs, and pictures and models. It lies in lots of 64 KB (`textures/originals-…`), each with all that some changed files after
+each other need, so a step reads one lot and not everything. What several lots need is in each of them. A lot is deleted as soon as its files are made, and a start that finds one knows that the last one was stopped before it was done.
+
+**The parts** that are fetched are at most 128 KB (`MOST` in `tools/textures/jar.js`), because this is the one kind of step that can't do less than it was asked to: a part has one SHA-256. With 256 KB it took up to 1.33 ms, and
+that alone is what a server ten times as slow has for a call.
+
+What it can do is leave the lots for later. Each lot is a file to write to, and to ask Calcite for that takes longer than the few KB that go in it, which the count below knows nothing of. The second part has files for 29 of the 31 lots. With all of them in the step that
+takes the part in, a server ten times as slow lost that step up to three times in a row, on some also seven of the nine others with files for more than eight, and four of ten such servers weren't done after nine minutes (run 52261406222). So a part with files for more than eight lots (`GIVES` in `making.calx`) is
+written to the disk as it came (`textures/originals-part.bin`), and the next steps give eight lots at a time theirs, or two or one after a loss.
 
 **What the looks stand on** is worked out beforehand too (`tools/textures/stands.js`): which file each newer item, block and display has its look from, and which others that one leads to. The search for what a server's own pack hides only follows these.
 
@@ -1125,12 +1137,13 @@ The kinds of step that take longest, each version's dearest timed twice on twelv
 
 | Step | Counted, ms | Middle | Most |
 |---|---|---|---|
-| Making the packs: change files (`CHANGING`), counted again with the wolves and the young of most mobs | 2.2 | 1.1 | 1.7 |
+| Making the packs: change files (`CHANGING`), counted again on 28 December 2026 with several mobs in one step | 2.5 | | |
 | Joining: go through the list of the server's own pack (`LIST_FETCHED`) | 1.9 | 0.4 | 1.0 |
 | Looking: the same (`FETCHED`) | 1.6 | 0.6 | 0.8 |
 | Joining: add Refract's files (`OURS`) | 1.3 | 0.2 | 0.7 |
 | Joining: the end of the list (`LAST`) | 1.3 | 0.2 | 0.7 |
 | Making the packs: add files (`PACKING`) | 1.6 | 0.4 | 0.5 |
+| Making the packs: take in a part (`FETCHED`) | 0.7 | | |
 | Making one with sounds, the dearest of its steps | 1.8 | 0.2 | 0.4 |
 
 With steps three times as large, one run of 24 took 6.5 ms for a step that took the others 2.2, on a machine with nothing else to do. Mojang's own game beside the server does the same. That is why a step has room for 1 ms (`ROOM` in `recipe.calx`) and not for five.
@@ -1138,7 +1151,8 @@ With steps three times as large, one run of 24 took 6.5 ms for a step that took 
 **For whoever puts more into the packs:**
 
 - More files, more versions and more looks need nothing but `build.js`. They become more batches and pieces, and so more steps and not longer ones. There is room for 2,047 batches, 15 times what there is.
-- A kind of file that has to be changed on the server (`change` in `recipe.calx`) needs a weight there, in turns, and one file may take 150,000 at most. A step takes as many as fit, and at least one. The heaviest now is a part of a mob, with up to 141,000, so none is begun with less than half a step left (`MOB_NEEDS`). Two of them in one step were 3 ms.
+- A kind of file that has to be changed on the server (`change` in `recipe.calx`) needs a weight there, in turns, and one file may take 150,000 at most. A step takes as many as fit, and at least one, with room for 150,000 (`CHANGES`): those turns are quicker than the others, 26 million for all 2,431 files there were then in 95 ms. The
+  heaviest is a part of a mob, up to 0.38 ms (run 52254330769). It is weighed by what comes out of it (`MOB`), which is right for all of them together but too little for the largest, so none is begun with less than a third of a step left (`MOB_NEEDS`).
 - A table that somebody searches needs its place in the recipe worked out by `recipe.js`. Nothing in `recipe.calx` goes through all entries, all paths or all of a pack.
 - What a call remembers is written and read each time, so it is part of the count, twice.
 - See what it costs: `calx build --release --fuel steps.calx -o steps` in `tools/textures`, then `steps <the client's jar> [protocol]`. `build.js` has put the jar in its shared folder, under `clients`.
