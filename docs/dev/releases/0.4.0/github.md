@@ -76,7 +76,8 @@ And without it:
 **Mobs**
 - They float and turn their head evenly on 1.9 to 1.21.1.
 - Up to 1.21.8 one sees what a copper golem carries, and on 1.9 to 1.13.2 what a fox has in its mouth.
-- Without the pack, a warden is an enderman up to 1.18.2, a phantom a vex on 1.11 to 1.12.2 and a copper golem a villager's child up to 1.20.4, so an enemy looks like one and a friend too.
+- Without the pack, a warden is an enderman up to 1.18.2, a phantom a vex on 1.11 to 1.12.2 and a copper golem a villager's child up to 1.20.4, so an enemy looks like one and a friend too. A fox is a red cat up to 1.13.2, and a strider a red sheep up to 1.15.2.
+- Newer mobs in sight change as soon as the pack comes in the world, for who joined while the server made its packs.
 - A mob that a plugin made small is shown as a young one up to 1.20.4.
 - Endermen, shulkers and chorus fruit leave their line of purple sparks on 1.8 to 26.2 again.
 - Wind charges are white on 1.8 and don't burn, and a shulker's bullet flies straight.
@@ -91,6 +92,14 @@ And without it:
 - From 1.13 on a newer item, block or mob is no longer red in a command while it is typed, and its name completes.
 - Tab fills in `~ ~ ~` for a place on 1.13 to 1.16.5, where the player stands.
 - Particles a game lacks look like what they are: lava and honey dripped as water, and a cloud of colored dust was a single speck on 1.8 to 1.12.2.
+
+**The world**
+- With `whole_height = true` or `true_heights = true`, players on 1.16.5 and older with the pack have their clouds again.
+- The statistics screen, a chunk with many signs or heads and joining a server with many biomes of its own take much less time.
+
+**Counted another way, and nothing new in play**
+- 1.8 has two rows in [the table](https://github.com/TrygveDev/refract/blob/v0.4.0/docs/COMPATIBILITY.md): as it is for everybody who joins, and with the pack turned on. Its sounds stood at 95 %, which is with the pack. Without it they are at 22 %.
+- Of what the column "Use: blocks" went up on 1.9 to 1.12.2, some 2 to 3 points are only counted more exactly.
 
 </details>
 
