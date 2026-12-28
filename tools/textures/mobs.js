@@ -4,7 +4,7 @@
 import { NUMBERED } from './coats.js'
 import { itemId, items } from './data.js'
 import { DEFINED, NAMED } from './items.js'
-import { SINCE, copy, faint, isSquare, misread, mobPart, repaint, square, text } from './files.js'
+import { SINCE, copy, faint, isSquare, misread, mobPart, repaint, sheet, square, text } from './files.js'
 import { WORN } from './version.js'
 import { wornModel } from './worn.js'
 
@@ -448,7 +448,8 @@ export const SHAPES = {
   boat: { ...HULL, classes: ['object/boat/BoatModel'], method: 'createBoatModel', afloat: { rows: PADDLES, dry: true } },
   raft: { ...HULL, classes: ['object/boat/RaftModel'], method: 'createRaftModel', afloat: { rows: PADDLES } },
   boat_chest: { ...ON_BOARD, classes: ['object/boat/BoatModel'], method: 'createChestBoatModel', without: ['bottom', 'back', 'front', 'right', 'left', ...HULL.bones] },
-  raft_chest: { ...ON_BOARD, classes: ['object/boat/RaftModel'], method: 'createChestRaftModel', without: ['bottom', ...HULL.bones] }
+  raft_chest: { ...ON_BOARD, classes: ['object/boat/RaftModel'], method: 'createChestRaftModel', without: ['bottom', ...HULL.bones] },
+  wind_charge: { classes: ['object/projectile/WindChargeModel'], method: 'createBodyLayer', bones: ['wind', 'wind_charge'] }
 }
 
 const CLIMATES = ['temperate', 'cold', 'warm']
@@ -595,7 +596,7 @@ const FISH = `kob white white, stripey orange gray, flopper gray gray, flopper g
 /**
  * What a mob looks like: its type, for which of what it `says` (0 if nothing, and a yes is 1), whether as a baby, the first protocol that has it, how far its shadow
  * reaches (what its renderer tells `MobRenderer`), how high it is where its type doesn't say it, and its layers, one over the other: each a picture on a shape, and
- * whether it shines in the dark. One with a `color` has that times its picture, and one that is `dyed` has that of its mob's `collar`, which stays as it is when the mob turns red, or of its `wool`. A layer without a picture is what the mob has inside, in the middle of that shape. A mob that older games have too has no look for 0,
+ * whether it shines in the dark. One that `runs` has its picture go so many dots to the side in each tick. One with a `color` has that times its picture, and one that is `dyed` has that of its mob's `collar`, which stays as it is when the mob turns red, or of its `wool`. A layer without a picture is what the mob has inside, in the middle of that shape. A mob that older games have too has no look for 0,
  * and is drawn by them.
  */
 // Since 26.1 the young have shapes of their own, and are no small grown ones any more. These had one from the start.
@@ -833,7 +834,17 @@ export const LOOKS = [
       ...since ? [{ type: `${wood}_${shape}`, kinds: [0], since, shadow: 0.8, high: 0.5625, layers: hull }] : [],
       { type: `${wood}_chest_${shape}`, kinds: [0], since: since ?? 759, shadow: 0.8, high: 0.5625, layers: [...hull, { shape: `${shape}_chest`, picture: 'chest_boat/oak' }] }
     ]
-  })
+  }),
+  // They fly by themselves (engine/charges.calx), and 1.20.3 and 1.20.4 draw them another way. Its picture runs by 0.03 of itself in a tick (`WindChargeRenderer.xOffset`).
+  ...['wind_charge', 'breeze_wind_charge'].map(type => ({
+    type,
+    kinds: [0],
+    since: 766,
+    displays: true,
+    shadow: 0,
+    high: 0.3125,
+    layers: [{ shape: 'wind_charge', picture: 'projectiles/wind_charge', runs: 2 }]
+  }))
 ].map(look => look.baby && !YOUNG_ALREADY.includes(look.type) ? { ...look, since: Math.max(look.since, YOUNG) } : look)
 
 const COLORS = Object.keys(DYES)
@@ -978,6 +989,15 @@ export function dressMobs (pack, client, newest) {
   const wears = protocol < NUMBERED && wearing(pack)
   const entries = []
   const own = pack.protocols.at(-1)
+  // A picture that runs is one of a block that moves: as many of it below each other as it takes until it is where it was, each a little further.
+  const running = (name, file, by) => {
+    const png = newest.read(file)
+    const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)]
+    const pieces = Array.from({ length: width / by }, (_, i) => [[i * by, 0, width - i * by, height, 0, i * height], ...i ? [[0, 0, i * by, height, width - i * by, i * height]] : []])
+    const path = `assets/refract/textures/${name.slice(8)}.png`
+    pack.files.set(path, sheet(width, [[file, pieces.flat()]], height * pieces.length))
+    pack.files.set(`${path}.mcmeta`, text({ animation: { width, height } }))
+  }
   const painted = (name, file, color, redder) => {
     const made = wears && !isSquare(newest.read(file)) ? square(file, color ?? 0xFFFFFF, redder) : color === undefined ? copy(file) : repaint(file, color, redder)
     pack.files.set(`assets/refract/textures/${name.slice(8)}.png`, made)
@@ -990,7 +1010,7 @@ export function dressMobs (pack, client, newest) {
   const firsts = new Map()
   const known = new Map()
   // Puts the models of a family into the pack, with its pictures times `color`, and in `red` if it is hurt.
-  const modelsOf = ({ models, layer: { shines } }, color, red) => models.map(({ shape, part, picture }) => {
+  const modelsOf = ({ models, layer: { shines, runs } }, color, red) => models.map(({ shape, part, picture }) => {
     const { bones, afloat } = SHAPES[shape]
     if (afloat && part - bones.length > wornBoats(bones, seatsOf(protocol))) return undefined
     const short = calledAs({ picture, color })
@@ -1001,7 +1021,8 @@ export function dressMobs (pack, client, newest) {
     const pictures = boxes.get(shape)
     if (!pictures.includes(called)) pictures.push(called)
     const name = `refract:item/mob/${called}`
-    if (red) painted(name, file, color === undefined ? HURT[0] : times(HURT[0], color), HURT[1])
+    if (runs) running(name, file, runs)
+    else if (red) painted(name, file, color === undefined ? HURT[0] : times(HURT[0], color), HURT[1])
     else painted(name, file, protocol < SINCE.plainPictures && misread(newest.read(file)) ? color ?? 0xFFFFFF : color)
     const n = pictures.indexOf(called)
     const model = `refract:item/mob/${shape}/${n ? `${n}_` : ''}${part}`
@@ -1029,8 +1050,8 @@ export function dressMobs (pack, client, newest) {
     }
     return { ...as, ...known.get(family) }
   })
-  for (const { type, kinds, baby = false, since, shadow, high, layers } of looks) {
-    if (own >= since || (stands && layers.some(l => LARGE.includes(l.shape)))) continue
+  for (const { type, kinds, baby = false, since, displays, shadow, high, layers } of looks) {
+    if (own >= since || (stands && (displays || layers.some(l => LARGE.includes(l.shape))))) continue
     const shown = drawn(layers)
     for (const kind of kinds) pack.mobs.push({ type, kind, baby, shadow, high, layers: shown, gear: [] })
   }
