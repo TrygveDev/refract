@@ -231,6 +231,10 @@ fn draw(ctx: mut Ctx<Store>, it: Cushion) {
         put(mut ctx, id, named(it, id), FALLING_BLOCK, if held { (at.0, BELOW, at.2) } else { at }, block_state)
         var w = Writer.new()
         w.varint(id)
+        // The game draws a falling block all the same, but not its shadow, which a cushion hasn't got.
+        w.u8(FLAGS)
+        w.varint(BYTE)
+        w.u8(INVISIBLE)
         w.u8(NO_GRAVITY)
         w.varint(BOOLEAN)
         w.bool(true)
