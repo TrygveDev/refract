@@ -20,6 +20,9 @@ const FAR = 32
 const HORIZON = 256
 /** The same for a block, where nothing else wants what there is. A small one is shown to nobody farther off than armor stands are, and beyond `CLOSE` only with what all others leave over. */
 export const farthest = (protocol, small) => small || protocol < DISPLAYS ? FAR : HORIZON
+/** What a vine that hangs has in its place up to 1.12.2: a vine on nothing, and the sapling that isn't drawn where none hangs above it, which is right under a ceiling (`below_a_ceiling` in laid.calx). */
+const HANGS = /^(weeping|cave)_vines(_plant)?$/
+const [LOOSE, SAPLING] = [10536, 31]
 /** The place beside a block that a model is shown from. */
 const BESIDE = [[0, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0]]
 export const EYES = 1.62
@@ -109,7 +112,7 @@ export default {
     // One of each kind, in the state with the most models, or one that stands: all stairs of a kind have the same.
     const ranks = ({ models }) => models.length * 2 + models.some(turnsOf)
     const kinds = [...Map.groupBy(coats, c => c.pattern).values()].map(([one]) => {
-      const dry = one.states.map((models, i) => ({ id: one.first + i, models, lies: one.under[i], small: one.near[i], leans: protocol < DISPLAYS ? 0 : leaning(one.first + i) })).filter(s => !/waterlogged=true/.test(stateText(s.id)))
+      const dry = one.states.map((models, i) => ({ id: one.first + i, models, lies: one.under[i] === LOOSE && HANGS.test(name(one.first + i)) ? SAPLING : one.under[i], small: one.near[i], leans: protocol < DISPLAYS ? 0 : leaning(one.first + i) })).filter(s => !/waterlogged=true/.test(stateText(s.id)))
       return dry.reduce((a, b) => ranks(b) > ranks(a) ? b : a)
     }).sort((a, b) => b.small - a.small)
     const rows = Math.ceil(kinds.length / WIDE)
