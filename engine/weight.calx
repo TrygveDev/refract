@@ -98,12 +98,12 @@ pub struct Body {
     /// How fast they jump, and the level less one they have.
     leap: f64 = 0.42
     shown: i32 = NONE
-    /// How many moves an answer needs, and when the server asked whether the client is still there.
+    /// How many moves an answer needs, by the answers so far, if there were any.
     late: i32 = LATE
+    took: f64? = none
+    /// When the server asked whether the client is still there, and when it put them somewhere.
     asked: i64? = none
-    /// When the server put them somewhere, and whether an answer has told yet how late they come.
     sent: i64? = none
-    timed: bool = false
     /// When the last move came, how high they were, whether they stood, and where they stood last.
     heard: i64 = 0
     at: f64? = none
@@ -150,16 +150,17 @@ impl Weights {
         if id == self.asks {
             b.asked = some(now)
         } else if id == self.puts {
-            b.sent = some(b.sent ?? now)
+            // A client that has said nothing yet still loads the world, and answers later than ever again.
+            if b.heard > 0 and b.sent == none { b.sent = some(now) }
         } else if id == self.abilities {
             b.flies = (try r.u8()) & FLIES != 0
         } else if id == self.login {
-            b = Body { me: try r.i32(), late: b.late, timed: b.timed }
+            b = Body { me: try r.i32(), late: b.late, took: b.took }
         } else if id == self.respawn {
             // The client makes a new player without effects, and keeps the attributes only if the last byte says so.
             let rest = r.left().saturating_sub(1)
             try r.skip(rest)
-            b = Body { me: b.me, late: b.late, timed: b.timed, gravity: if try r.u8() & 1 == 0 { NORMAL } else { b.gravity } }
+            b = Body { me: b.me, late: b.late, took: b.took, gravity: if try r.u8() & 1 == 0 { NORMAL } else { b.gravity } }
             let level = self.rest(b)
             out.after = self.tell(mut b, now, level)
         } else if id == self.attributes {
@@ -187,22 +188,12 @@ impl Weights {
     /// Looks at one, which `r` is at the start of. `leap` is how fast the client jumps, and `wings` whether it wears elytra. Returns what the client is to be told.
     pub fn follow(self, b: mut Body, now: i64, id: i32, r: mut Reader, leap: f64, wings: bool) -> List<Sent> ! WireError {
         if id == self.answers {
-            if let then = b.asked {
-                b.late = i32.wrap(now - then + 1).max(LATE).min(LATEST)
-                b.timed = true
-            }
+            if let then = b.asked { b.hears(now - then) }
             b.asked = none
             return []
         }
         if id == self.arrives {
-            // A client that still loads a world is later than ever again. The server asks every 15 seconds at most, and this comes with the first place.
-            if let then = b.sent {
-                let took = now - then + 1
-                if took <= i64(LATEST) and (not b.timed or took < i64(b.late)) {
-                    b.late = i32.wrap(took).max(LATE)
-                    b.timed = true
-                }
-            }
+            if let then = b.sent { b.hears(now - then) }
             b.sent = none
             return []
         }
@@ -336,6 +327,14 @@ impl Weights {
 }
 
 impl Body {
+    // An answer came after `ticks`. A single slow one counts for little, as in the game's own ping (`ServerCommonPacketListenerImpl.handleKeepAlive`).
+    fn hears(mut self, ticks: i64) {
+        let now = f64.nearest((ticks + 1).max(i64(LATE)).min(i64(LATEST)))
+        let took = if let before = self.took { (before * 3.0 + now) / 4.0 } else { now }
+        self.took = some(took)
+        self.late = i32.wrap(i64.round(took))
+    }
+
     // One tick of the client's: it made a move of `v` and goes by the oldest of the levels that are on their way. `level` is sent after it.
     fn pass(mut self, v: f64, level: i32) {
         let used = self.told.remove(0usize)
@@ -496,6 +495,31 @@ fn who_climbs_swims_flies_or_is_put_somewhere_has_no_level() {
     assert(b.shown != NONE)
     b.flies = true
     assert(goes(mut b, 101.2, false) == some(NONE) and goes(mut b, 101.4, false) == none)
+}
+
+// The server sends packet `sent` in tick `at`, and hears the client's answer to it, `heard`, `took` ticks later. Gives how late answers are taken to be.
+fn asks(b: mut Body, sent: i32, heard: i32, at: i64, took: i64) -> i32 ! Error {
+    let w = weights_of(340)
+    var r = Reader.new([])
+    _ = try w.watch(mut b, at, sent, mut r)
+    _ = try w.follow(mut b, at + took, heard, mut r, 0.42, false)
+    return b.late
+}
+
+@test
+fn how_late_answers_come_is_known_from_the_first_place_on() ! Error {
+    var b = Body {}
+    // One that still loads the world is slow.
+    assert(try asks(mut b, 13, 14, 100, 6) == LATE)
+    _ = goes(mut b, 64.0, true)
+    assert(try asks(mut b, 13, 14, 200, 3) == 4)
+    assert(try asks(mut b, 6, 12, 300, 4) == 4)
+    // One lag spike is no slow line, but one that stays is.
+    assert(try asks(mut b, 6, 12, 400, 90) == 6)
+    for n in 5..20 { _ = try asks(mut b, 6, 12, i64(n) * 100, 2) }
+    assert(b.late == 3)
+    for n in 20..40 { _ = try asks(mut b, 6, 12, i64(n) * 100, 90) }
+    assert(b.late == LATEST)
 }
 
 @test
