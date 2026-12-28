@@ -27,6 +27,7 @@ import missiles from './missiles.js'
 import swing from './swing.js'
 import mobNames from './mob-names.js'
 import mannequin from './mannequin.js'
+import joinsByMobs from './joins-by-mobs.js'
 import mobLooks from './mob-looks.js'
 import floatingText from './floating-text.js'
 import riders from './riders.js'
@@ -149,7 +150,7 @@ export const STAGES = [
   missiles,
   swing,
   mobNames,
-  mobLooks,
+  mobLooks, joinsByMobs,
   mannequin, hidden, lines,
   floatingText,
   riders,
