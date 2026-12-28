@@ -197,7 +197,7 @@ jobs:
 
   # Eleven programs, four at a time, as each uses one processor. Which they are and what each looks for: ci-plan.mjs.
   sweeps:
-    name: Every packet on every version
+    name: Every packet on every version (${{ matrix.programs }})
     needs: reach
     if: needs.reach.outputs.sweeps != '[]'
     strategy:

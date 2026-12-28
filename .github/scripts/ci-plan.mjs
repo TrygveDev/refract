@@ -89,6 +89,7 @@ export function dealt (names, some = [], whole = []) {
     return { name, seconds: every ? seconds : seconds * some.length / VERSIONS, command: every ? command : `${command} ${some.join(' ')}` }
   }).sort((a, b) => b.seconds - a.seconds)
   return !sweeps.length ? [] : [{
+    programs: `${sweeps.length} program${sweeps.length === 1 ? '' : 's'}`,
     names: sweeps.map(s => s.name).join(', '),
     commands: sweeps.map(s => s.command).join('\n'),
     // The others only need the translator, which is mostly built already.

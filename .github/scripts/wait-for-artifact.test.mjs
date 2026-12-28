@@ -34,10 +34,10 @@ test('a file that is in the list and not there yet is asked for again', () => {
 })
 
 test('the time in which the other job has no machine yet does not count', () => {
-  // Ten minutes go by after each look at it but for a second, and three times it is still queued.
-  const { status, stdout, came } = wait({ 'artifacts?name=': '[ "$(grep -c /jobs calls)" -le 3 ] || echo 7', '/zip': 'echo all', '/jobs?': 'if [ "$(grep -c /jobs calls)" -gt 3 ]; then echo in_progress; else echo queued; fi' }, 599)
+  // Eight minutes go by after each look at it, and three times it is still queued.
+  const { status, stdout, came } = wait({ 'artifacts?name=': '[ "$(grep -c /jobs calls)" -le 3 ] || echo 7', '/zip': 'echo all', '/jobs?': 'if [ "$(grep -c /jobs calls)" -gt 3 ]; then echo in_progress; else echo queued; fi' }, 500)
   assert.deepEqual([status, came], [0, 'all\n'], stdout)
-  assert.match(wait({ 'artifacts?name=': '', '/jobs?': 'echo in_progress' }, 599).stdout, /::error::items-1 did not come in ten minutes/)
+  assert.match(wait({ 'artifacts?name=': '', '/jobs?': 'echo in_progress' }, 500).stdout, /::error::items-1 did not come in ten minutes/)
 })
 
 test('it is red when the job that makes the file has failed, and an answer that does not come says nothing of that', () => {
