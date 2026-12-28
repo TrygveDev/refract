@@ -497,10 +497,12 @@ fn a_sign_that_hangs_is_a_coat_with_the_words_of_the_sign_under_it() {
 fn a_sign_of_a_newer_wood_that_hangs_has_the_words_of_another_that_does() {
     var atlas = Atlas.new(protocols(), packet_names, step_between)
     for client in [HAS, LAST] {
+        // Displays reach much farther than armor stands.
+        let far = if client < LAST { 90.0 } else { 400.0 }
         for (state, under, run) in [(POPLAR, JUNGLE, (1, 32)), (POPLAR_BY_A_WALL, JUNGLE_BY_A_WALL, (3, 8)), (JUNGLE, JUNGLE, (1, 32))] {
             let (lent, stand_in) = (plainly(mut atlas, client, under), plainly(mut atlas, client, if state == POPLAR_BY_A_WALL { BY_A_WALL } else { HANGS }))
             var t = joined(mut atlas, client, pack: true)
-            _ = walks(mut t, client, 90.0)
+            _ = walks(mut t, client, far)
             assert(down(mut t, client, State.Play, "map_chunk", chunk(state, "Baker", "Closed")).any(|p| p.says("Baker")), "{client}, {state}")
             assert(left(client, lent, rests(mut t, client), run).0 == -1, "{client}: it is too far for a coat")
             var came = walks(mut t, client, 8.0)
@@ -515,7 +517,7 @@ fn a_sign_of_a_newer_wood_that_hangs_has_the_words_of_another_that_does() {
             assert(still == -1 and stands(foreign, "開店"), "{client}, {state}: {still} with {foreign.name}")
             // Away from it, the stand-in with its words.
             _ = walks(mut t, client, 8.0)
-            var gone = walks(mut t, client, 90.0)
+            var gone = walks(mut t, client, far)
             for p in rests(mut t, client) { gone.push(p.copy()) }
             let (there, plain) = left(client, lent, gone, run)
             assert(there == stand_in and stands(plain, "Baker"), "{client}, {state}: {there}, not {stand_in}, with {plain.name}")

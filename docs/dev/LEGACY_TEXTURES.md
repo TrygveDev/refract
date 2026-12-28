@@ -314,7 +314,7 @@ they can be anything.
 
 - **The coat isn't moved toward the player**, as nothing is drawn under it, and its board is thinner by the three thousandths of a pixel a coat is larger on each side. So the words are as far before it as on the game's own signs, and lost no nearer.
 - **While a player writes on it, a sign of a newer wood is the stand-in**, as the editor has a picture for each wood the game knows. A jungle one keeps its coat, since the picture of the lent one is right there.
-- **A jungle sign that hangs is one of oak** where the pack's displays don't reach, 64 blocks away on 1.19.4 and 32 on 1.19.3. Who puts one down sees it once the server has answered, as their own game has the lent one until then.
+- **A jungle sign that hangs is one of oak** where the pack's displays don't reach: 32 blocks away on 1.19.3, and on 1.19.4 where hundreds of other blocks with displays are nearer. Who puts one down sees it once the server has answered, as their own game has the lent one until then.
 
 Not on 1.9 to 1.13.2: those games have one wood for signs. If that were lent, each real sign would be nothing but its words 33 blocks away. Up to 1.12.2 a pack can't add letters either, only change the picture of those there are.
 
