@@ -1141,6 +1141,36 @@
       "wait": 800
     },
     {
+      "record": "pale moss block is touched"
+    },
+    {
+      "left": 50
+    },
+    {
+      "wait": 600
+    },
+    {
+      "cut": 1
+    },
+    {
+      "expect": "block 27 -60 5 minecraft:pale_moss_block"
+    },
+    {
+      "stand": [
+        27.5,
+        0,
+        3.2
+      ],
+      "look": [
+        27.5,
+        0.6,
+        5
+      ]
+    },
+    {
+      "wait": 800
+    },
+    {
       "record": "pale moss block is dug",
       "marks": "C>S play block_dig"
     },

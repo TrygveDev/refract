@@ -10,6 +10,8 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 0.4.0 is out, with everything on `main` up to a924ad779. [Its news](releases/0.4.0/github.md) say it. What came after that goes here, and from here into the files of the next version before its release. #901, #911 and #915 came after it, and their news are not written here yet.
 
 - **The pack loads faster on 1.9 to 1.12.2.** The game stands still for 2.7 to 3 seconds on Intel's processors where it was 5 to 5.5, and up to a tenth less on AMD's. In 0.3.0 it was 2. 1.13.2 is nearly a tenth faster too.
+- **All newer leaves, and most newer doors and gates, look like themselves at any distance on 1.9 to 1.12.2** with the pack. From 32 blocks away a cherry tree was one of pink wool. So do nine plants such as berry bushes and warped roots, and eight whole blocks such as cut copper and resin bricks.
+- **1.19 to 1.21.4**: with the pack, the frame around carrots, potatoes and nether wart fits how far they have grown. It was up to three pixels too low, so a click at the top of a plant went past it. Up to 1.21.1 one click no longer breaks a block of pale moss, which takes a moment to dig.
 
 ## Picture
 

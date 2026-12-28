@@ -21,8 +21,8 @@ repository, the plugin file, a release, a CI cache or an artifact, screenshots w
   else the game itself does something with is [its stand-in while the player holds it](#in-the-hand), because being usable goes before looks.
 - **Blocks are harder.** A game has only so many states to spare. 1.13.2 shows 252 of the 713 blocks it lacks that way, 1.14.4 247 of 635, 1.16.5
   212 of 548, 1.18.2 164 of 413, 1.20.1 116 of 308, 1.21.1 72 of 251, 1.21.11 46 of 145 and 26.3 17 of 25: full cubes, leaves, plants, flat things, doors, trapdoors and fence gates.
-- **On 1.8 to 1.12.2 there is room for few.** 1.8.9 shows 60 of the 948 blocks it lacks that way and 1.12.2 63 of 863, those that
-  players meet most in the wild: deepslate and its ores, blackstone, basalt, mud, sculk, nylium. 101 more have it on 1.8 by [stands with a picture on the head](#whole-blocks-on-18), near the player: planks, concrete, bricks, logs.
+- **On 1.8 to 1.12.2 there is room for few.** 1.8.9 shows 63 of the 948 blocks it lacks that way and 1.12.2 97 of 863, those that
+  players meet most in the wild: deepslate and its ores, blackstone, basalt, mud, sculk, nylium, and from 1.9 on leaves and flowers. 101 more have it on 1.8 by [stands with a picture on the head](#whole-blocks-on-18), near the player: planks, concrete, bricks, logs.
 - **From 1.9 on many of the others are drawn over their stand-ins** ([how](#displays-over-a-stand-in)): stairs, slabs, walls, fences and more, and up to 1.19.3 whole blocks too. With
   them 1.9.4 shows 856 of 933, 1.12.2 787 of 863 and 1.13.2 649 of 713. That is for what is near the player. [BLOCK_LOOKS](../BLOCK_LOOKS.md) lists every block with the reason.
 - **1.8 has a setting of its own, off.** 1.8.7 to 1.8.9 crash when a player says yes to a server's pack and
@@ -318,10 +318,15 @@ Not on 1.9 to 1.13.2: those games have one wood for signs. If that were lent, ea
 
 ### 1.8 to 1.12.2
 
-These games have no spare states, only spare *lines*. The client's code says which line of a blockstates file draws a state, and leaves out what it
-finds doesn't show. So a pack can't give one state a look of its own, and all states of a line have to lend themselves together. `facts/OldLooks.java`
-asks each client for its lines and `old.js` finds the spare ones by the same measure as above: 106 on 1.8.9, 114 on 1.9 to 1.12.2. Fewer than 30 of them are
-full cubes:
+The client's code says which *line* of a blockstates file draws a state here, and leaves out what it finds doesn't show. So on 1.8 there are no spare states, only spare lines: a pack can't give one state a look
+of its own, and all states of a line have to lend themselves together. `facts/OldLooks.java` asks each client for its lines and `old.js` finds the spare ones by the same measure as above: 106 on 1.8.9, 114 on 1.9
+to 1.12.2. Fewer than 30 of them are full cubes.
+
+**From 1.9 on the states of a line can look unlike each other after all.** A blockstates file can have parts with conditions there (`multipart`), and a condition sees all of a state, also what its line leaves out: whether leaves fall, or how
+old a sugar cane is (*seen* in Mojang's own 1.9.4 and 1.12.2). That gives 33 more, and six doors and six gates. Such a file has to say what all states of the block look like, so it begins with the game's own look for those that aren't lent (`lineFile` in `blocks.js`). That one is
+first because the bits that fly off a block that breaks are always of the first part, whatever the state: cherry leaves on an oak's break into bits of oak leaves, as they did when they were a stand-in. In `old.js` such a state has a line of its own,
+`oak_leaves#normal?check_decay=false,decayable=true`, and `BESIDES` has the blocks it is done for.
+A server's pack lies above the player's own there. So the old leaves, cane, doors and gates keep the pictures and models a player's pack has for them, but lose a blockstates file of its own, such as one with several bushy leaves in turn (*read in code*).
 
 | Lines | The real block then goes as |
 |---|---|
@@ -332,6 +337,9 @@ full cubes:
 | Mushroom blocks with pores or stem on all sides, and the numbers that mean nothing | A mushroom block that looks the same |
 | Plates with a signal, farmland that is a little wet, saplings about to grow, crops between two pictures, the age of a chorus flower (1.9 and newer) | The same without |
 | Daylight detectors with a signal | One without. Only the straw bed lies as low |
+| Leaves by whether they fall and whether the server is about to look at them (1.9 and newer), 18 | Leaves that stay, which is what a player's own game puts down |
+| Sugar cane by its age (1.9 and newer), 15 | Young cane, which is what a player's own game puts down |
+| Doors and gates of wood with a signal (1.9 and newer), six of each | One without |
 
 They are full. What was free on 1.8 to 1.12.2 is 22 lines of a daylight detector, one of a plate or three of farmland, and nothing newer that
 players meet is as low as those, but for two. On 1.8, which has nothing to lay over a stand-in, a dirt path has one of farmland, and a campfire goes on a daylight
@@ -346,12 +354,23 @@ Because there are so few, some rules are other than on 1.13 and newer:
 - **On 1.9 to 1.12.2 what looks most unlike its stand-in goes first.** An armor stand shows any block near the player. Only a spare line does from afar, where one sees no more of a block than its color: a red poplar was a green tree
   from across a field, and turned red as one walked up to it. So after what the ground is made of comes what is farthest from its stand-in in color (`far.js`). What grows counts twice as much as what houses are built of,
   and that more than twice as much as the rest. Planks come right after the trees, however near they are to their stand-in: one house of them can take all the stands a game gets. What lies in stone comes last, as nobody sees it from afar (`fromAfar`).
-- **Leaves may go as a whole block there.** Next to no line is left for one that can be seen through. The holes at the edge of such a tree are black and not sky, as in those games' own leaves with the graphics set to fast.
+- **On 1.9 to 1.12.2 leaves go first, on leaves.** There are 18 states of those and eight newer kinds, and a forest has them by the hundreds, for which there are no stands. Until 28 December 2026 only pale oak and yellow poplar had a line on 1.12.2, as a
+  chorus flower. The others were stands: 32 blocks away a cherry tree was one of pink wool and two of the poplars one of orange and one of red wool (run 52273865326, on `main`), and nearer too, once the 512 stands were used.
+- **A newer door is an older one with a signal.** A signal shows nowhere, and the upper half of a door tells it to the lower (`BlockDoor.getActualState`), so that one state of the upper half makes both look like the newer door. It opens at a click, before the
+  server has answered. There are six for seven newer woods, so doors of copper stay stands, as do one door and one gate of wood. Those are the ones nearest to their stand-in in color (`openers` in `old.js`). The game's own never go that way.
+  But a wooden door or gate that is put down where a signal already is looks like a newer one until the server has answered, because the game itself gives it that signal. *Seen* at 250 ms each way (run 52289067742), doors on 1.9.4 and 1.12.2, gates on 1.12.2.
+  So a light one is lent to a light one and a dark one to a dark one, by the mean color of their pictures (`pairUp` in `blocks.js`), such as oak to bamboo and dark oak to crimson. The bits that fly off a door that breaks are the old one's too.
+- **Soul fire stays orange.** A fire has an age as well, but where something solid is below it these games draw it as a new one, whatever was sent (`BlockFire.getActualState`, 1.9.4 to 1.12.2 jars). *Tried* in Mojang's own (run 52269215419): it was blue on 1.9.4, where soul soil went as farmland that day, and orange on 1.12.2.
+- **Leaves carry whole blocks only.** With the graphics set to fast these games don't draw the side of a block that leaves lie on (`BlockLeaves.isOpaqueCube`, 1.9.4 and 1.12.2 jars). A bush there would leave a hole in the ground.
 - **Stone that lies on its side stands up.** Basalt, deepslate and their like take one line and not three. They are the same on every side but
   two, and hardly anyone lays them down. A trunk keeps all three or gets none, because its rings would be on the wrong side.
 - **What has a stand-in of its own kind waits**: a jungle button that shows as another button, a flower that shows as a flower. So does what fits badly.
 - **Then two change places where both together do better for it.** Who waits finds the lines that fit best taken. A cherry sapling lay on a row of
   carrots, aimed at like one, and an eyeblossom on a sapling. Cherry leaves lay on a stone brick, which takes many times as long to dig as leaves.
+
+*Seen* beside 26.4.1 in Mojang's own 1.9.4, 1.11.2 and 1.12.2 with 100 ms each way: the leaves, the plants on cane and what is put down among them (scene `leaves-and-cane.json`, run 52274095375), and doors and gates (`newer-doors-and-gates.json`, run 52274091114).
+From afar on 1.9.4 and 1.12.2 (`seen-from-afar.json`, run 52274099470), with fast graphics (`leaves-with-fast-graphics.json`, run 52269227626) and in a cherry grove and a wood of poplars on 1.12.2 (`natural.json`, run 52274147675). Every picture read.
+What an old world has of its own, on 1.9.4 and 1.12.2: sugar cane of all 16 ages, leaves about to fall, and doors and gates with a signal, as a chunk loads and as blocks change (run 52289067742). But for that door they look as they always did.
 
 **What grows in water stays water.** Before 1.13 a block can't be a plant and water at once. Seagrass and kelp on a spare line would be holes of
 air in the sea, so they go as the water they stand in. Corals are too much of a reef to be left out, and go as flowers in such a hole. A coral fan has its own look there.
@@ -444,7 +463,7 @@ its usual stand-in, and everywhere else itself: in the rest of the hotbar, the i
 - **Blocks that go as a block and can be stood on.** Who bridges a gap steps on the next block before the server has answered, and would fall if it
   weren't there yet. A torch, a flower, a sign, a button or a sapling can wait for the answer, so those have their look in the hand too, as has
   a block that goes as something else anyway, such as a lantern (glowstone dust) or a candle (a dye).
-- **Food and drink**, which the player's own game holds to the mouth, and suspicious stew.
+- **Food and drink**, which the player's own game holds to the mouth, and suspicious stew. It could be itself until the button is down and its stand-in from then on. But the game hears of that a round trip later, begins the bite again and dips the hand twice, at every bite.
 - **Wind charges**, which rest after each throw. The game shows that on every item of a kind, so on every stack that goes as that tool.
 
 What lies in a loom or a stonecutter goes twice, first as its stand-in and then as itself (`LOOK` in [`window.calx`](../../engine/types/window.calx)). These games have neither, so Refract shows them in a chest with

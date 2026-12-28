@@ -100,6 +100,21 @@ override s340_393 block down nether_brick_slab[type=double,waterlogged=true] -> 
 override s340_393 block down mushroom_stem[down=true,east=false,north=true,south=true,up=true,west=true] -> 100:15 -- the same stem as 99:15
 override s340_393 block down mushroom_stem[down=true,east=false,north=true,south=true,up=false,west=true] -> 100:10 -- the same stem as 99:10
 
+# The same for leaves, which have four numbers for each kind: whether they fall, and whether the server is about to look if they should. 1.13.2 makes those right beside a log of the second two when it opens an old
+# world (`BlockStateData`, 1.13.2 jar), and no game before it shows the difference.
+override s340_393 block down oak_leaves[distance=1,persistent=false] -> 18:8 -- the same leaves as 18:0
+override s340_393 block down oak_leaves[distance=1,persistent=true] -> 18:12 -- the same leaves as 18:4
+override s340_393 block down spruce_leaves[distance=1,persistent=false] -> 18:9 -- the same leaves as 18:1
+override s340_393 block down spruce_leaves[distance=1,persistent=true] -> 18:13 -- the same leaves as 18:5
+override s340_393 block down birch_leaves[distance=1,persistent=false] -> 18:10 -- the same leaves as 18:2
+override s340_393 block down birch_leaves[distance=1,persistent=true] -> 18:14 -- the same leaves as 18:6
+override s340_393 block down jungle_leaves[distance=1,persistent=false] -> 18:11 -- the same leaves as 18:3
+override s340_393 block down jungle_leaves[distance=1,persistent=true] -> 18:15 -- the same leaves as 18:7
+override s340_393 block down acacia_leaves[distance=1,persistent=false] -> 161:8 -- the same leaves as 161:0
+override s340_393 block down acacia_leaves[distance=1,persistent=true] -> 161:12 -- the same leaves as 161:4
+override s340_393 block down dark_oak_leaves[distance=1,persistent=false] -> 161:9 -- the same leaves as 161:1
+override s340_393 block down dark_oak_leaves[distance=1,persistent=true] -> 161:13 -- the same leaves as 161:5
+
 # A dropper has its front on any of the six sides. The crafter's front is the first of its two words.
 override s764_765 block down crafter[orientation=down_east] -> dropper[facing=down] -- its front
 override s764_765 block down crafter[orientation=down_north] -> dropper[facing=down] -- its front
