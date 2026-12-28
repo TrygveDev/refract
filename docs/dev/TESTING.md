@@ -1839,6 +1839,8 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
   (13.7 and 15.9 µs), and 21 to 24 % in a town and among 30 newer mobs (run 52219393596). In 0.3.0 having the pack cost nothing, and now it is a third more (run 52222167342). About half of that is the displays: with `newer_textures_displays = 0`
   a call takes 14 % less. What newer mobs cost can't be told from the noise. No single change did it (run 52222644800, 2 to 4 % of noise in each step): up to #707 it was 2 %, up to #751 4, up to #767 nothing, #767 itself 8 % and what came after it 9. In a profile it is the
   search for the nearest thousand displays at every block a player goes, which reach 256 blocks since #767 and reached 32 before.
+  Played again on `c2c22126f` (run 52240736284) a call is 20 % dearer with the pack, 7 without, 11 in the town and 31 among the newer mobs. There are more calls too, so of a tick Refract takes about a third more with the pack: 13.0 and 16.8 ms.
+  Don't lay the numbers of two runs beside each other: the same `325b579dd` took 7.4 µs a call on one machine and 12.9 on another.
 - **More than 20 ms in one call** costs a player the connection. It happened 13 times in 86 evenings with 268 million calls
   ([what is known](ROADMAP.md#remaining-work)), and in none of the 37 million calls of the evenings with 50 and 100.
 
