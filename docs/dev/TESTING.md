@@ -1194,7 +1194,8 @@ Several branches can add stages at once if each keeps to its own file:
   answered it) and for blocks dug by 1.19 and newer, which come back when the server acknowledges the
   dig without breaking the block. Everything else it might do on its own is not covered.
 - **Dig times** are mineflayer's, from the block *this client shows*. A substitute that is softer than the
-  real block is dug too fast, as a player would. For 776 to 779 the time comes from
+  real block is dug too fast, as a player would. From 1.17 on what a tool digs is what the server's tags
+  say, as in the game, and not mineflayer's own table. For 776 to 779 the time comes from
   vanilla's formula and the block data in `data/supplement`.
 - **Walking** is mineflayer's physics up to 775 and straight steps after that. Whether an item is picked up depends
   on it a little: the bot tries three times.
