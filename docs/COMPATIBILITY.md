@@ -23,12 +23,12 @@ This page is about the newest code. The last release, 0.3.0, is a little behind 
 | 26.2 | 776 | ✅ | ✅ 26.2 | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 100 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 26.1 to 26.1.2 | 775 | ✅ | ✅ 26.1.2 | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 100 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 1.21.11 | 774 | ✅ | ✅ 1.21.11 | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 100 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
-| 1.21.9 to 1.21.10 | 773 | ✅ | ✅ 1.21.10 | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 100 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | The player doesn't see their own spear being charged, only that of others (1.21.2 to 1.21.10); with the pack, a spear in somebody's hand points where their body faces, not where they look (1.9 to 1.21.10); a nautilus opens its window only with the sneak key held, and the inventory key in its saddle opens the player's own (1.12 to 1.21.10); an enchanting table gives no hint of an enchantment the game lacks |
+| 1.21.9 to 1.21.10 | 773 | ✅ | ✅ 1.21.10 | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 100 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | With the pack, a spear in somebody's hand points where their body faces, not where they look (1.9 to 1.21.10); without the pack, the player doesn't see their own spear being charged (1.21.4 to 1.21.10); a nautilus opens its window only with the sneak key held, and the inventory key in its saddle opens the player's own (1.12 to 1.21.10); an enchanting table gives no hint of an enchantment the game lacks |
 | 1.21.7 to 1.21.8 | 772 | ✅ | ✅ 1.21.8 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 100 % | 🟩 97 % | 🟩 98 % | 🟩 95 % ▸ | With the pack, a newer mob walks and looks around like the real one, but a golem opens a chest and an armadillo rolls up without a movement (1.9 to 1.21.8); a shelf flaps for a moment when clicked; with the pack, a newer block that is smaller than any older one shows no cracks while it is dug (1.9 to 1.21.8); with the pack, the lid of a copper chest stays shut while somebody looks into it (1.9 to 1.21.8) |
 | 1.21.6 | 771 | ✅ | ✅ 1.21.6 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 100 % | 🟩 97 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 1.21.5 | 770 | ✅ | ✅ 1.21.5 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 97 % | 🟩 98 % | 🟩 95 % ▸ | A dialog the server opens is a book with words to click, and what has to be typed is written in the chat |
 | 1.21.4 | 769 | ✅ | ✅ 1.21.4 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 97 % | 🟩 98 % | 🟩 95 % ▸ | |
-| 1.21.2 to 1.21.3 | 768 | ✅ | ✅ 1.21.3 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 96 % | 🟩 98 % | 🟩 95 % ▸ | In survival, a middle click on a newer block doesn't take it in hand |
+| 1.21.2 to 1.21.3 | 768 | ✅ | ✅ 1.21.3 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 96 % | 🟩 98 % | 🟩 95 % ▸ | The player doesn't see their own spear being charged, only that of others (1.21.2 to 1.21.3); in survival, a middle click on a newer block doesn't take it in hand |
 | 1.21 to 1.21.1 | 767 | ✅ | ✅ 1.21.1 | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 96 % | 🟩 98 % | 🟩 95 % ▸ | The game doesn't show a spear being charged (1.9 to 1.21.1); a horse's copper or netherite armor looks like leather armor in the color of it (1.14 to 1.21.1); copper armor with a trim of a data pack's looks like leather armor dyed like copper with it, and the player's own boots like iron ones (1.20 to 1.21.1) |
 | 1.20.5 to 1.20.6 | 766 | ✅ | ✅ 1.20.6 | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 96 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 1.20.3 to 1.20.4 | 765 | ✅ | ✅ 1.20.4 | 🟩 99 % | 🟩 100 % | 🟩 95 % | 🟩 99 % | 🟩 96 % | 🟩 97 % | 🟩 95 % ▸ | In adventure mode a tool that may break a block only in one state, or with something in it, cracks it in every other too, and it comes back; a restart that sends everyone on to another address (`restart-transfer-address`) tells them to join again instead; an item from a saved hotbar with an enchantment above level 255 has it at 255 (1.12 to 1.20.4); a mob or player whose size a plugin changed looks as large as any other, and is hit where the changed one is; a player's own weight, strength of a jump, height of a step and reach stay as they are, whatever a plugin sets them to; with the pack, a spear in a frame or on the ground is brighter than what is around it up to 1.14.4, and darker from 1.15 on (1.9 to 1.20.4); a few newer items stack higher or lower than they should |
@@ -100,8 +100,8 @@ has seen every one of them there. What was played is in the two columns behind t
 | With the pack, some newer blocks look like a similar older one from 32 blocks away, and from nearer where there are very many of them | 1.9 to 26.3 | measured |
 | In adventure mode a tool that may break a tag of blocks (`#minecraft:logs`) breaks only those of them the game has | 1.8 to 26.3 | read in code |
 | Particles newer than the game are missing from the biomes of the server's data packs, and the closest old sounds play there | 1.16.2 to 26.3 | measured |
-| The player doesn't see their own spear being charged, only that of others | 1.21.2 to 1.21.10 | measured |
 | With the pack, a spear in somebody's hand points where their body faces, not where they look | 1.9 to 1.21.10 | measured |
+| Without the pack, the player doesn't see their own spear being charged | 1.21.4 to 1.21.10 | read in code |
 | A nautilus opens its window only with the sneak key held, and the inventory key in its saddle opens the player's own | 1.12 to 1.21.10 | measured |
 | An enchanting table gives no hint of an enchantment the game lacks | 1.8 to 1.21.10 | read in code |
 | With the pack, a newer mob walks and looks around like the real one, but a golem opens a chest and an armadillo rolls up without a movement | 1.9 to 1.21.8 | read in code |
@@ -109,6 +109,7 @@ has seen every one of them there. What was played is in the two columns behind t
 | With the pack, a newer block that is smaller than any older one shows no cracks while it is dug | 1.9 to 1.21.8 | read in code |
 | With the pack, the lid of a copper chest stays shut while somebody looks into it | 1.9 to 1.21.8 | read in code |
 | A dialog the server opens is a book with words to click, and what has to be typed is written in the chat | 1.8 to 1.21.5 | measured |
+| The player doesn't see their own spear being charged, only that of others | 1.21.2 to 1.21.3 | measured |
 | In survival, a middle click on a newer block doesn't take it in hand | 1.8 to 1.21.3 | read in code |
 | The game doesn't show a spear being charged | 1.9 to 1.21.1 | read in code |
 | A horse's copper or netherite armor looks like leather armor in the color of it | 1.14 to 1.21.1 | measured |
