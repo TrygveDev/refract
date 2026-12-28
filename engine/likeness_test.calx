@@ -141,12 +141,14 @@ fn looks_of(protocol: i32) -> List<Mob> {
     return looks
 }
 
+fn sheets_with(walk: Walk, acts: List<Walk> = []) -> List<u8> { return sheets_message([a_sheet(walk, acts), an_armed_sheet(), a_cube(), a_harness()]) }
+
 pub fn walking(protocol: i32, most: usize, walk: Walk, acts: List<Walk> = []) -> Client {
     let back = packet_names(SERVER, State.Play, Bound.Serverbound)
     let l = likenesses(protocol, SERVER, packet_names(SERVER, State.Play, Bound.Clientbound), back, packet_names(SERVER, State.Configuration, Bound.Clientbound), packet_names(protocol, State.Play, Bound.Serverbound)) else panic("{protocol} has every mob")
     var m = Likeness.new()
     m.wear(looks_of(protocol), how_of(protocol), most)
-    m.hear(sheets_message([a_sheet(walk, acts), an_armed_sheet(), a_cube(), a_harness()]))!
+    m.hear(sheets_with(walk, acts))!
     // Its first tick finds nothing to show yet.
     assert(l.beat(mut m, 1).is_empty())
     return Client { protocol: protocol, l: l, m: m }
@@ -374,6 +376,46 @@ fn a_mob_that_is_there_before_the_pack_is_shown_once_it_comes() {
             assert(c.is_told(GOLEM, 0, "", 0).len() == 1usize, "{client}")
             c.m.wear(looks_of(client), how_of(client), 8usize)
             assert((count(c.waits(1), "spawn_entity") > 0) == later, "{client}")
+        }
+    }
+}
+
+@test
+fn a_mob_holds_something_before_the_server_has_read_the_sheets() {
+    for client in [107, 340, 754, 765, 769] {
+        var c = joined(client, 8usize)
+        c.m.hear(sheets_message([]))!
+        _ = c.waits(1)
+        _ = c.spawns(GOLEM, 0.0)
+        _ = c.is_told(GOLEM, 0, "", 3)
+        _ = c.spawns_a("fox", GOLEM + 1, 1.0)
+        _ = c.is_told(GOLEM + 1, 0, "", 0)
+        for mob in [GOLEM, GOLEM + 1] {
+            let it = held_by(mob, 1031).into_bytes()
+            assert(c.gets("entity_equipment", held_by(mob, 1031)) == [("entity_equipment", it)], "{client}: {mob}")
+        }
+        // Once they are there the golem comes with a hand that has it, and its stand-in holds nothing.
+        c.m.hear(sheets_with(Walk {}))!
+        let all = c.waits(1)
+        assert(count(all, "spawn_entity") > 0 and all.any(|p| p.0 == "entity_equipment" and first(p.1) == GOLEM), "{client}: {all.map(|p| p.0.copy())}")
+    }
+}
+
+@test
+fn a_mob_holds_something_beside_a_player_without_the_pack() {
+    for later in [true, false] {
+        for client in [107, 340, 754, 765, 769] {
+            var c = joined(client, 8usize)
+            c.m.wear([], How.Swap, 0usize, later: later)
+            _ = c.waits(1)
+            for (i, name) in ["copper_golem", "fox"].enumerate() {
+                let mob = GOLEM + i32.wrap(i)
+                _ = c.spawns_a(name, mob, 0.0)
+                _ = c.is_told(mob, 0, "", 0)
+                let it = held_by(mob, 1031).into_bytes()
+                assert(c.gets("entity_equipment", held_by(mob, 1031)) == [("entity_equipment", it)], "{client}: {name}")
+            }
+            assert(c.waits(20).is_empty(), "{client}")
         }
     }
 }
@@ -824,9 +866,11 @@ pub fn one_entry_of(id: i32, index: u8, kind: u8, value: u8) -> Writer {
 }
 
 // Its main hand holds `item`, or nothing.
-fn holds(item: i32) -> Writer {
+fn holds(item: i32) -> Writer { return held_by(GOLEM, item) }
+
+fn held_by(mob: i32, item: i32) -> Writer {
     var w = Writer.new()
-    w.varint(GOLEM)
+    w.varint(mob)
     w.u8(0)
     w.varint(if item == 0 { 0 } else { 1 })
     if item != 0 { for n in [item, 0, 0] { w.varint(n) } }
