@@ -1,0 +1,22 @@
+{
+  "view": 6,
+  "commands": ["gamerule spawn_mobs false", "gamerule advance_time false", "gamerule random_tick_speed 0", "time set 6000", "weather clear", "kill @e[type=!player]"],
+  "steps": [
+    {"command": "setblock 12 -60 5 minecraft:copper_chest[facing=north]{Items:[{Slot:0b,id:\"minecraft:apple\",count:1}]}"},
+    {"command": "setblock 14 -60 5 minecraft:chest[facing=north]{Items:[{Slot:0b,id:\"minecraft:dirt\",count:64}]}"},
+    {"command": "setblock 16 -60 5 minecraft:chest[facing=north]"},
+    {"stand": [14.5, 0, 0.5], "look": [14.5, 0.6, 4.5]},
+    {"wait": 1500},
+    {"record": "it gets an apple", "marks": "S>C play block_action"},
+    {"command": "summon minecraft:copper_golem 12.5 -60 3.5"},
+    {"wait": 9000},
+    {"cut": true},
+    {"record": "it carries that on", "marks": "S>C play block_action"},
+    {"wait": 9000},
+    {"cut": true},
+    {"record": "it comes back for more", "marks": "S>C play block_action"},
+    {"wait": 9000},
+    {"cut": true},
+    {"shot": "what it left"}
+  ]
+}
