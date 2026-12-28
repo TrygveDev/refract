@@ -1,6 +1,7 @@
 // What lies under a coat, on made-up blocks: none of the games is here.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { deflateSync } from 'node:zlib'
 import { dressBlocks } from './blocks.js'
 import { Files } from './files.js'
 import { beneath, emptied, setAside } from './under.js'
@@ -8,6 +9,11 @@ import { oldStrangers, strangers } from './verify.js'
 
 const SLAB = [[0, 0, 0, 16, 8, 16]]
 const POST = [[6, 0, 6, 10, 10, 10]]
+// A picture of one dot in a color.
+const picture = rgb => {
+  const part = (type, data) => { const size = Buffer.alloc(4); size.writeUInt32BE(data.length); return Buffer.concat([size, Buffer.from(type), data, Buffer.alloc(4)]) }
+  return Buffer.concat([Buffer.alloc(8), part('IHDR', Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0])), part('IDAT', deflateSync(Buffer.from([0, ...rgb]))), part('IEND', Buffer.alloc(0))])
+}
 const carrier = (id, name, props = {}, is = {}) => ({ id, props, facts: { class: name }, is: { solid: false, ...is } })
 
 test('one state of each kind is kept to lie under coats, and the rest is lent as before', () => {
@@ -69,18 +75,30 @@ test('a chest whose lid is up lies over what is nearest of all that is not drawn
 test('a shelf lies over a trapdoor that is lent, and so is what a click makes of it', () => {
   const door = (id, block, open, more = {}, sound = 'wood') => ({ id, block, props: { facing: 'north', half: 'bottom', waterlogged: 'false', powered: 'true', open, ...more }, facts: { class: 'TrapDoorBlock', sound }, is: {}, only: true })
   const usual = door(0, 'oak_trapdoor', 'true', { powered: 'false' })
-  const find = (free, names = ['oak_shelf']) => {
-    const lies = beneath({ client: {}, chosen: { states: [usual], empty: [], spare: [], free }, protocol: 772, down: [0, 0, 1, 2, 3, 4] })
-    return names.map(name => lies({ name, facts: { class: 'ShelfBlock' } }, { is: {}, states: [1] })).map(one => one && [one.carrier.id, one.shut.id, one.as, one.bits])
+  const outline = [[0, 0, 13, 16, 16, 16], [0, 0, 11, 16, 4, 13]]
+  const planks = { oak: [160, 130, 80], birch: [190, 175, 120], poplar: [200, 190, 130], spruce: [115, 85, 50] }
+  const newest = { has: () => true, read: name => picture(planks[name.match(/block\/(\w+)_planks/)[1]]) }
+  const lie = (free, names = ['oak_shelf'], protocol = 772) => {
+    const lies = beneath({ newest, client: {}, chosen: { states: [usual], empty: [], spare: [], free }, protocol, down: [0, 0, 1, 2, 3, 4] })
+    return names.map(name => lies({ name, facts: { class: 'ShelfBlock' } }, { is: { outline }, states: [1] }))
   }
+  const find = (...asked) => lie(...asked).map(one => one && [one.carrier.id, one.shut.id, one.as, one.bits])
   const [open, shut] = [door(3, 'birch_trapdoor', 'true'), door(4, 'birch_trapdoor', 'false')]
   assert.deepEqual(find([door(2, 'birch_trapdoor', 'true', { facing: 'south' }), open, shut]), [[3, 4, 4, 'block/oak_planks']])
   // Not one without the other, nor one that sounds like metal.
   assert.deepEqual([find([open]), find([shut]), find([door(3, 'waxed_copper_trapdoor', 'true', {}, 'copper'), door(4, 'waxed_copper_trapdoor', 'false', {}, 'copper')])], [[null], [null], [null]])
   // What hangs from above is another pair, and each shelf keeps its own, or what flies off it would be of another wood.
   const above = [door(1, 'birch_trapdoor', 'true', { half: 'top' }), door(2, 'birch_trapdoor', 'false', { half: 'top' })]
-  assert.deepEqual(find([open, shut, ...above], ['oak_shelf', 'poplar_shelf', 'spruce_shelf', 'poplar_shelf', 'oak_shelf']), [[3, 4, 4, 'block/oak_planks'], [1, 2, 2, 'block/poplar_planks'], null, [1, 2, 2, 'block/poplar_planks'], [3, 4, 4, 'block/oak_planks']])
+  const [oak, poplar] = [[3, 4, 4, 'block/oak_planks'], [1, 2, 2, 'block/poplar_planks']]
+  assert.deepEqual(find([open, shut, ...above], ['oak_shelf', 'poplar_shelf', 'poplar_shelf', 'oak_shelf']), [oak, poplar, poplar, oak])
+  // With none left one goes with the shelf whose planks are most like its own.
+  assert.deepEqual(find([open, shut, ...above], ['oak_shelf', 'poplar_shelf', 'spruce_shelf', 'birch_shelf', 'spruce_shelf']), [oak, poplar, oak, poplar, oak])
   assert.deepEqual(emptied([{ unders: new Map([[1, { carrier: open, shut }]]) }]).map(e => e.looks[0].carrier.id), [3, 4])
+  // The cracks of a dig are drawn on the shelf's own boxes, once for each wood and way it looks. Up to 1.14.4 they would show nothing.
+  const [first, again, other] = lie([open, shut, ...above], ['oak_shelf', 'oak_shelf', 'poplar_shelf']).map(one => one.cracks)
+  assert.deepEqual(first.map(b => JSON.parse(b)), [{ from: [0, 0, 13], to: [16, 16, 16] }, { from: [0, 0, 11], to: [16, 4, 13] }])
+  assert.ok(first === again && first !== other)
+  assert.equal(lie([open, shut], ['oak_shelf'], 498)[0].cracks, undefined)
 })
 
 test('each way a golem statue stands has its own state below, with the boxes its cracks are drawn on', () => {

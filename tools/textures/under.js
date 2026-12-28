@@ -3,6 +3,7 @@
 // so that farther off it has the stand-in as before. The player bumps into it, aims at it and digs it, so it is no worse at any of these than the stand-in is.
 import { covers, seen } from './coats.js'
 import { apart, atRest, missed } from './facts.js'
+import { apartBy, meanOf } from './far.js'
 import { resolve } from './files.js'
 import { opened } from './match.js'
 import { FLAT, partsOfLine } from './old.js'
@@ -115,18 +116,28 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
   }
   // A shelf goes as an open trapdoor of its wood. A click shuts that in the player's own game, until the server has said what is there, and it would lie at the shelf's feet for that moment. So the shelf
   // gets one that is lent, open and shut, and neither is drawn. An open one is the same whether it hangs from above or from below. It has to sound like the usual one, and each shelf has its own, for what
-  // flies off it.
+  // flies off it. With too few of them a shelf shares that of the shelf whose planks look most like its own. Both states have the shelf's boxes, for its cracks.
   const lentTo = new Map()
-  const swinging = (shelf, now) => {
+  const boxed = new Map()
+  const swinging = (shelf, now, real) => {
+    const planks = name => `block/${name.replace('_shelf', '_planks')}`
+    const colors = name => meanOf(newest, planks(name))
     const pairOf = ({ block, props }) => [block, props.half, props.powered].join()
-    const mine = c => lentTo.get(pairOf(c)) === shelf
-    const all = chosen.free.filter(c => c.facts.class === now.facts.class && c.facts.sound === now.facts.sound && reach.has(c.id) && (mine(c) || !lentTo.has(pairOf(c))) &&
-      c.props.facing === now.props.facing && c.props.waterlogged === now.props.waterlogged).sort((a, b) => mine(b) - mine(a))
-    const carrier = all.find(c => c.props.open === 'true')
-    const shut = carrier && all.find(c => c.props.open === 'false' && pairOf(c) === pairOf(carrier))
-    if (!shut) return null
-    lentTo.set(pairOf(carrier), shelf)
-    return { as: reach.get(carrier.id), carrier, shut, bits: `block/${shelf.replace('_shelf', '_planks')}` }
+    const fits = chosen.free.filter(c => c.facts.class === now.facts.class && c.facts.sound === now.facts.sound && reach.has(c.id) && c.props.facing === now.props.facing && c.props.waterlogged === now.props.waterlogged)
+    const pairs = fits.filter(c => c.props.open === 'true').flatMap(carrier => {
+      const shut = fits.find(c => c.props.open === 'false' && pairOf(c) === pairOf(carrier))
+      const its = lentTo.get(pairOf(carrier)) ?? []
+      return shut ? [{ carrier, shut, its, order: its.includes(shelf) ? -2 : !its.length ? -1 : apartBy(colors(its[0]), colors(shelf)) }] : []
+    })
+    if (!pairs.length) return null
+    const { carrier, shut, its } = pairs.reduce((a, b) => b.order < a.order ? b : a)
+    if (!its.includes(shelf)) lentTo.set(pairOf(carrier), [...its, shelf])
+    const bits = planks(its[0] ?? shelf)
+    if (protocol < DECALS) return { as: reach.get(carrier.id), carrier, shut, bits }
+    const cracks = real.outline.map(box => JSON.stringify({ from: box.slice(0, 3), to: box.slice(3) }))
+    const key = [bits, ...cracks].join()
+    if (!boxed.has(key)) boxed.set(key, cracks)
+    return { as: reach.get(carrier.id), carrier, shut, bits, cracks: boxed.get(key) }
   }
   // The game draws the cracks of a block that is dug on the sides of its model, and what is drawn as nothing has none. So a golem statue lies over one that has the statue's own boxes, which nobody sees. That takes a
   // state for each way it stands. Two that differ in no more than the nose share one, and the nose stays whole. What has too few states of a kind left goes on without cracks.
@@ -148,7 +159,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
   return (block, look, coat, open = false) => {
     const real = look.is
     const nows = [...new Set(look.states.map(id => states[down[id]]))]
-    if (block.facts.class === 'ShelfBlock' && nows.length === 1 && nows[0].props.open === 'true') return swinging(block.name, nows[0])
+    if (block.facts.class === 'ShelfBlock' && nows.length === 1 && nows[0].props.open === 'true') return swinging(block.name, nows[0], real)
     if (nows.every(s => s.block === 'water')) return look.wet ? {} : null
     const before = nows.map(s => ({ s, bump: apart(real.collision, s.is.collision), past: missed(atRest(real), atRest(s.is)) }))
     const than = pick => Math.min(...before.map(pick))
