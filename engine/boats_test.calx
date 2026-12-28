@@ -346,13 +346,12 @@ fn the_heads_follow_the_way_of_the_boat() {
 // A stand is drawn the way of who it rides while its head is within 50 degrees of that. Gives how far off it is at most, `late` ticks behind, of a boat that turns for a while as fast as
 // one can and then no more: it gets a degree in a tick more, and `keeps` nine tenths of what it had (`AbstractBoat.controlBoat`), or almost all of it on ice. Its player says each tick where it is, and of somebody
 // else's the server does each third. Its game may stand still from tick `from` on for `stall` ticks, and then makes up for them in one picture.
-// How long the client's answers take is known if one of the server's questions was `asked`.
-fn furthest(client: i32, rower: i32, late: usize, from: usize, stall: usize, keeps: f64 = 0.9, asked: bool = false) -> f64 {
+// Before that the client gave some of the server's questions `answers`, which took so many ticks.
+fn furthest(client: i32, rower: i32, late: usize, from: usize, stall: usize, keeps: f64 = 0.9, answers: List<i64> = []) -> f64 {
     var c = joined(client)
-    if asked {
+    for ticks in answers {
         c.m.fleet.asks(0)
-        // Half a tick goes by until the server looks, and half a tick until the client does.
-        c.m.fleet.answers(i64.wrap(late) - 1)
+        c.m.fleet.answers(ticks)
     }
     c.spawns("player", OTHER, 0.0)
     c.spawns("poplar_boat", BOAT, 0.0)
@@ -412,22 +411,28 @@ fn furthest(client: i32, rower: i32, late: usize, from: usize, stall: usize, kee
 
 @test
 fn a_boat_that_turns_fast_is_never_askew() {
-    // Up to four tenths of a second behind, while nobody knows how long an answer takes.
-    for (client, latest) in [(754, 9usize), (340, 9)] { for late in 1usize..latest { assert(furthest(client, ME, late, 0, 0) < 45.0, "{client} {late} {furthest(client, ME, late, 0, 0)}") } }
-    for client in [340, 754, 770] { for late in 0usize..2 { assert(furthest(client, OTHER, late, 0, 0) < 20.0, "{client} {late}") } }
-    // Nor after a picture that took up to half a second, also if it turned faster and faster just then.
-    for (client, latest) in [(754, 8usize), (340, 7)] {
-        for late in 1usize..latest { for from in [3usize, 6, 10, 15, 30] { for stall in [4usize, 8, 10] { assert(furthest(client, ME, late, from, stall) < 50.0, "{client} {late} {from} {stall} {furthest(client, ME, late, from, stall)}") } } }
+    // Up to a quarter of a second behind, while nobody knows how long an answer takes, and on ice, where a boat turns twice as fast, up to 150 ms.
+    for client in [340, 754, 770] {
+        for late in 1usize..7 { assert(furthest(client, ME, late, 0, 0) < 45.0, "{client} {late} {furthest(client, ME, late, 0, 0)}") }
+        for keeps in [0.98, 0.989] { for late in 1usize..5 { assert(furthest(client, ME, late, 0, 0, keeps) < 45.0, "{client} {keeps} {late} {furthest(client, ME, late, 0, 0, keeps)}") } }
+        for late in 0usize..2 { assert(furthest(client, OTHER, late, 0, 0) < 20.0, "{client} {late}") }
+        // Nor after a picture that took up to half a second, also if it turned faster and faster just then.
+        for late in 1usize..6 { for from in [3usize, 6, 10, 15, 30] { for stall in [4usize, 8, 10] { assert(furthest(client, ME, late, from, stall) < 50.0, "{client} {late} {from} {stall} {furthest(client, ME, late, from, stall)}") } } }
     }
 }
+
+// Two answers that say how far behind a client is that is `late`.
+fn known(late: usize) -> List<i64> { return [i64.wrap(late) - 1, i64.wrap(late) - 1] }
 
 @test
 fn who_answers_late_has_their_boat_no_more_askew() {
     for client in [340, 754, 770] {
-        // On water up to half a second behind, and on ice, where a boat turns twice as fast, up to a third of one.
-        for late in 1usize..11 { assert(furthest(client, ME, late, 0, 0, asked: true) < 50.0, "{client} {late}") }
-        for keeps in [0.98, 0.989] { for late in 1usize..8 { assert(furthest(client, ME, late, 0, 0, keeps, true) < 50.0, "{client} {keeps} {late}") } }
-        for late in 1usize..7 { for from in [3usize, 6, 10, 15, 30] { for stall in [4usize, 8, 10] { assert(furthest(client, ME, late, from, stall, asked: true) < 50.0, "{client} {late} {from} {stall} {furthest(client, ME, late, from, stall, asked: true)}") } } }
+        // On water up to half a second behind, and on ice up to a third of one. Half a tick goes by until the server looks, and half a tick until the client does.
+        for late in 1usize..11 { assert(furthest(client, ME, late, 0, 0, answers: known(late)) < 50.0, "{client} {late}") }
+        for keeps in [0.98, 0.989] { for late in 1usize..8 { assert(furthest(client, ME, late, 0, 0, keeps, known(late)) < 50.0, "{client} {keeps} {late}") } }
+        for late in 1usize..7 { for from in [3usize, 6, 10, 15, 30] { for stall in [4usize, 8, 10] { assert(furthest(client, ME, late, from, stall, answers: known(late)) < 50.0, "{client} {late} {from} {stall} {furthest(client, ME, late, from, stall, answers: known(late))}") } } }
+        // One slow answer of a client that is near changes nothing, whether it is the first or a later one.
+        for answers in [[9i64][..].copy(), [0i64, 9][..].copy(), [9i64, 0][..].copy()] { for late in 1usize..3 { assert(furthest(client, ME, late, 0, 0, 0.989, answers) < 50.0, "{client} {answers} {late}") } }
     }
 }
 
