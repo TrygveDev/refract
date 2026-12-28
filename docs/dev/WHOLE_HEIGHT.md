@@ -97,6 +97,9 @@ the same run):
 The portions cost nothing that can be measured. 20 such players were more than that machine could do, with a tick of 120 ms where a server has 50. There the longest call says how long the machine was busy with something else,
 as Calcite's limit goes by the processor's time and stopped none of them.
 
+On 28 December the two were played in turn again, on Calcite's `main` of the 27th (run 52195636538). Refract took 5.5 ms of a tick both ways with 5 players, and 55.2 ms all at once and 55.6 in portions with 20. The longest calls
+were 4.9 and 6.4 ms all at once and 4.7 and 3.1 in portions with 5, and 25.6 and 16.4 against 17.9 and 15.1 with 20.
+
 ## What was seen
 
 *Measured* on 24 December 2026 with `whole_height = true` in Mojang's own games on GitHub's machines, which have no graphics card. The slow line is 100 ms late each way and carries 10 Mbit/s to the game. 10 chunks of land around the player.
@@ -116,7 +119,7 @@ as Calcite's limit goes by the processor's time and stopped none of them.
 - **Bots.** The [survival suite](TESTING.md#survival-gameplay) with the window on: 829 stages passed on 1.8.9, 1.9.4, 1.10.2, 1.11.2, 1.12.2, 1.13.2, 1.14.4, 1.15.2 and 1.16.5, the worlds of a data pack with 1,024, 128 and 256 blocks, the Nether and the End among
   them (run 51582504752). One failed the first time, a camel that had sat down by itself, which the stage now keeps on its feet (run 51583960137).
 - **In portions.** `whole-height-far` in the five games before (run 51621138271) and after (run 51621133979) the land of a move went out 1 MiB a tick, and after it on the slow line (run 51621129598): the pictures are the same, with no gap in the land. A line in
-  the chat waited 0.10 to 0.62 s behind a move before, and 0.10 to 0.51 s after.
+  the chat waited 0.10 to 0.62 s behind a move before, and 0.10 to 0.51 s after. On 28 December the five games showed the same on the slow line (run 52193635994).
 - **How long everything else waits.** On the slow line, whatever the server said around a move came 0.2 to 1 s late at most, and usually 0.13 to 0.2 s. Before Refract waited for the line it was 2.4 s.
 - **Digs and placings under way.** Of up to 45 digs and 77 placings in each of the five versions, every block the game dug is gone from the world, and every one it placed is there, but for two that would have been inside the player.
   None was 64 blocks away.
