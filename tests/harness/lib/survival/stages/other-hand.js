@@ -14,6 +14,10 @@ const HAD = 5
 const COPPER = 755
 /** The first version (26.3) whose client leaves the swing of a use to the server. */
 const SERVER_SWINGS = 777
+/** A game starts no swing in the first three ticks of another (`LivingEntity.swing`), so one it is told of sooner is never seen. */
+const NEXT_SWING_MS = 150
+/** The west side of a block. */
+const WEST = 4
 
 // What a game does by itself on a block with an item that isn't one, read in 1.12.2 and 1.13.2.
 const works = (name, on, protocol) =>
@@ -28,6 +32,7 @@ const works = (name, on, protocol) =>
 /**
  * One right click with something in both hands: the item, what is clicked (`null`: nothing), what is there
  * afterwards, whether something is poured out or a boat put down, and whether the other hand gets its turn, as 26.4.1 has it.
+ * With `side` that side is clicked, and `above` is what is there.
  */
 const CLICKS = [
   { item: 'raw_copper', on: 'grass_block', other: true },
@@ -36,6 +41,8 @@ const CLICKS = [
   { item: 'lantern', on: 'grass_block', above: 'lantern' },
   { item: 'candle', on: 'grass_block', above: 'candle' },
   { item: 'stone', on: 'grass_block', above: 'stone' },
+  // No game up to 26.2 knows this one as a block.
+  { item: 'shelf_mushroom', on: 'stone', side: WEST, above: 'shelf_mushroom' },
   { item: 'copper_axe', on: 'oak_log', becomes: 'stripped_oak_log' },
   { item: 'copper_shovel', on: 'grass_block', becomes: 'dirt_path' },
   { item: 'bone_meal', on: 'grass_block', becomes: 'grass_block' },
@@ -59,30 +66,31 @@ export default {
     const list = load('sound').get(protocol)?.list ?? []
     const id = client.selfId()
     let [heard, swung] = [[], []]
+    // When the game last moved an arm by itself, and when it was first told to.
+    let [own, told] = [0, 0]
     const stop = listen(client, (name, p) => {
       const sound = played(list, name, p, protocol)
       if (sound?.endsWith('.place') || sound?.startsWith('item.bucket.empty')) heard.push(sound)
-      if (name === 'animation' && p.entityId === id && [0, 3].includes(p.animation)) { swung.push(p.animation && 1); swing(client, swung.at(-1)) }
+      if (name === 'animation' && p.entityId === id && [0, 3].includes(p.animation)) { told ||= Date.now(); swung.push(p.animation && 1); swing(client, swung.at(-1)) }
     })
     const eye = await watcher(ctx)
     const theirs = hear(eye.client)
     const clicked = at(2, -1, 0)
-    const above = at(2, 0, 0)
 
     // The click as the player's game plays it: each hand on the block and then in the air, until one did
     // something as far as that game knows.
-    const click = (on, pos) => {
+    const click = (on, pos, side) => {
       const sent = []
       for (const [hand, slot] of [MAIN, OFF].entries()) {
         const shown = clientStack(protocol, client.slots()[slot])
         const name = shown && itemName(shown.name, protocol)
         if (pos) {
-          client.press(hand, pos)
+          client.press(hand, pos, side)
           sent.push(`${name} on the block`)
           if (name && (places(name) || works(name, on, protocol))) {
             if (places(name)) client.takeOne(slot)
             // It moves the arm that did it, so with a torch in the other hand that one, also when the server uses the main one.
-            if (protocol < SERVER_SWINGS) swing(client, hand)
+            if (protocol < SERVER_SWINGS) { swing(client, hand); own = Date.now() }
             break
           }
         }
@@ -96,8 +104,9 @@ export default {
       return sent
     }
 
-    for (const { item, on, becomes = on, above: put = 'air', pours, boat = false, other = false } of CLICKS) {
+    for (const { item, on, becomes = on, above: put = 'air', side, pours, boat = false, other = false } of CLICKS) {
       const second = on ? 'torch' : 'snowball'
+      const above = side ? at(1, -1, 0) : at(2, 0, 0)
       await server.order(`clear ${ctx.username}`)
       await server.order(`setblock ${spot(above)} minecraft:air`)
       await server.order(`setblock ${spot(clicked)} minecraft:${on ?? 'grass_block'}`)
@@ -108,10 +117,11 @@ export default {
       await client.lookAtPoint({ x: clicked.x + 0.5, y: clicked.y + 1, z: clicked.z + 0.5 })
       await ctx.idle(300)
       heard = []
-      swung = []
+      swung = [];
+      [own, told] = [0, 0]
       const start = Date.now()
       const shown = itemName(clientStack(protocol, client.slots()[MAIN])?.name ?? 'air', protocol)
-      const sent = click(on ?? '', on && clicked)
+      const sent = click(on ?? '', on && clicked, side)
       client.letGo()
       await ctx.idle(700)
 
@@ -131,6 +141,7 @@ export default {
       // For bone meal the server tells the player of the swing as well (`InteractionResult.SUCCESS_SERVER`).
       if (heard.length !== sounds || (item !== 'bone_meal' && swung.length !== arm)) wrong.push(`${what}, shown as ${shown}: the player is told of ${heard.join(', ') || 'no sound'} and of ${swung.length} swings, not of ${sounds} and ${arm}`)
       if (swung.includes(1)) wrong.push(`${what}: the player is told that the arm with the ${second} swings`)
+      if (own && told && item !== 'bone_meal' && told - own < NEXT_SWING_MS) wrong.push(`${what}: the player is told of the swing ${told - own} ms after the arm with the ${second} moved, which is too soon for the game to show it`)
       const seen = moves(theirs.since(start, /^(animation|swing_animation)$/).filter(p => isSwing(p, id)).map(p => p.at))
       if ((put !== 'air' || boat) && seen !== 1) wrong.push(`${what}: another player sees the arm swing ${seen} times`)
       if (!await server.hasBlock(clicked, becomes)) wrong.push(`${what}: it isn't ${becomes} now`)
@@ -141,7 +152,8 @@ export default {
       // What grew around it would stand in the way of the next look at the ground.
       if (item === 'bone_meal') await server.order(`fill ${spot(at(-7, 0, -7))} ${spot(at(7, 1, 7))} minecraft:air`)
       const top = other ? 'torch' : put
-      if (item !== 'bone_meal' && !await server.hasBlock(above, top)) wrong.push(`${what}: there is no ${top} above it`)
+      if (item !== 'bone_meal' && !await server.hasBlock(above, top)) wrong.push(`${what}: there is no ${top} ${side ? 'beside' : 'above'} it`)
+      if (side) await server.order(`setblock ${spot(above)} minecraft:grass_block`)
     }
     stop()
     theirs.stop()

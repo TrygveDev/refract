@@ -7,9 +7,9 @@
 /// From 1.14 on that is a packet for some sections. The older games have light only with a chunk, so they get the chunks around it anew (`Ctx.resend_chunk`), at once
 /// for the first and then once a second, however many blocks there were. While it goes on, as with a lamp on a clock, the time between grows to five seconds.
 ///
-/// Up to 1.13.2 that is only for what the client takes for darker than it is (`DARK`), such as a campfire that goes as a slab. A chunk that comes in place of the one it has makes it go
-/// over all the light in there within some minutes (`Chunk.enqueueRelightChecks` in the 1.12.2 jar), and it starts from the air and from what it takes for a lamp. So a torch that should be a candle
-/// is as bright as a torch again, and the campfire's light stays.
+/// Up to 1.13.2 that is for what the client takes for darker than it is (`DARK`), such as a campfire that goes as a slab, and for what it takes for a lamp and hardly shines (`GLARES`), such as a
+/// lightning rod. A chunk that comes in place of the one it has makes it go over all the light in there within some minutes, and it starts from the air and from what it takes for a lamp. So the campfire's
+/// light stays, and the rod would be as bright as a torch again. The chunk comes once more before that (`relights`).
 ///
 /// With the pack a few candles are such a dark block too, as what lies under their model is a sapling (`coats`). Until the model is there the client has a torch in its place, and it works
 /// the light out again when that becomes a sapling. So it gets the chunk once more then (`OUT`), which brings the sapling with the light (`Laid.load_again`).
@@ -18,14 +18,20 @@
 /// jar, and only the server does that from 1.9 on). When that is the campfire, all its light goes out, some 66 seconds after the player came. So while such a block is
 /// that near (`Obstacles.fading`), the client gets the chunks around it every five seconds.
 ///
+/// **A glow that stays.** When berries or glow lichen go, such a game sees a dark plant become air, and has no reason to look at the light there. So `Obstacles` remembers where what is
+/// dark to the client and lets light through is (`STAYS`), and the chunks around it come anew when it goes too (`Glow.add`).
+///
+/// **Many at once.** A chunk in which 64 blocks change in one tick comes anew by itself (`s754_755.anew`), and those beside it don't: a new floor of lamps left the ground around its chunk dark. They
+/// wait to be sent now (`Lights.beside`). Lamps that go that way are not known, and what they lit beside their chunk stays lit until it comes again.
+///
 /// The client still takes such a block for what it is shown as. If a lamp next to it goes out, it works out the light of both again, and is off until the next change.
 module steps.s777_778.lights
 
-import gen.lights.{DARK, LIGHTS, MARKED, OUT}
+import gen.lights.{DARK, GLARES, LAMPS, LIGHTS, MARKED, OUT, STAYS}
 import wire.{Position}
 
 /// 1.13.2, the last that gets light only with a chunk.
-const WITH_CHUNKS: i32 = 404
+pub const WITH_CHUNKS: i32 = 404
 
 /// So many ticks lie between two times that such a game gets chunks for their light, and at most so many after some times in a row.
 const PAUSE: i64 = 20
@@ -36,6 +42,9 @@ pub const ALONE: i32 = 47
 pub const CHECKED: i32 = 5
 /// How far a light has to come to be sent again for that. That of magma and amethyst comes less far, and there can be hundreds of them.
 const WORTH: i32 = 5
+
+/// So many blocks of a chunk that change in one tick bring it anew (`s754_755.anew`).
+const MANY: i32 = 64
 
 /// What is around some blocks whose light the client doesn't know, all of them in one box.
 pub struct Glow {
@@ -63,16 +72,27 @@ pub struct Lights {
     /// The chunks that a client of 1.8 may have lost light in since it last got them for that, and when that was.
     faded: List<(i32, i32)> = []
     fresh: i64 = 0
+    /// How many blocks of each chunk have changed in the tick `at`, for a client up to 1.13.2.
+    changed: List<(i32, i32, i32)> = []
+    at: i64 = 0
 }
 
-enum Table { Dark, Light, Out }
+enum Table { Dark, Light, Out, Stays, Glares, Lamps }
 
 /// How many blocks away a client of protocol `client` has another light than the server for the block state `state` (26.4), or 0 if it has the same.
-fn reach_of(client: i32, state: i32) -> i32 { return reach_in(if client <= WITH_CHUNKS { Table.Dark } else { Table.Light }, client, state) }
+fn reach_of(client: i32, state: i32) -> i32 {
+    if client > WITH_CHUNKS { return reach_in(Table.Light, client, state) }
+    return reach_in(Table.Dark, client, state).max(glares_from(client, state))
+}
 
-/// How far the light of block state `state` comes that a client of protocol `client` loses when it is near, or 0 if it doesn't.
-pub fn fades_from(client: i32, state: i32) -> i32 {
-    if client > ALONE { return 0 }
+/// How far the light of block state `state` comes that a client of protocol `client` takes for a lamp, and that hardly shines, or 0 for any other.
+pub fn glares_from(client: i32, state: i32) -> i32 { return reach_in(Table.Glares, client, state) }
+
+/// How far the light of block state `state` comes, if where it is has to be remembered for a client of protocol `client`: because its glow would stay when it goes, or on 1.8 because
+/// the client loses it when it is near. Else 0.
+pub fn glows_from(client: i32, state: i32) -> i32 {
+    let stays = reach_in(Table.Stays, client, state)
+    if stays > 0 or client > ALONE { return stays }
     let reach = reach_in(Table.Dark, client, state)
     return if reach < WORTH { 0 } else { reach }
 }
@@ -83,6 +103,9 @@ fn reach_in(table: Table, client: i32, state: i32) -> i32 {
         Table.Dark => DARK.len(),
         Table.Light => LIGHTS.len(),
         Table.Out => OUT.len(),
+        Table.Stays => STAYS.len(),
+        Table.Glares => GLARES.len(),
+        Table.Lamps => LAMPS.len(),
     })
     while low < high {
         let middle = (low + high) / 2usize
@@ -99,11 +122,16 @@ fn run_at(table: Table, i: usize) -> (i32, i32, i32, i32, i32) {
         Table.Dark => DARK[i],
         Table.Light => LIGHTS[i],
         Table.Out => OUT[i],
+        Table.Stays => STAYS[i],
+        Table.Glares => GLARES[i],
+        Table.Lamps => LAMPS[i],
     }
 }
 
 impl Glow {
-    fn add(mut self, at: Position, reach: i32) {
+    /// The light of the block at `at` comes or came `reach` blocks far, or 0 for one that doesn't matter.
+    pub fn add(mut self, at: Position, reach: i32) {
+        if reach == 0 { return }
         if self.reach == 0 {
             self = Glow { low: at, high: at, reach: reach }
             return
@@ -114,7 +142,7 @@ impl Glow {
     }
 
     /// Adds the chunks the light comes to, if they aren't in `all`.
-    fn add_chunks(self, all: mut List<(i32, i32)>) {
+    pub fn add_chunks(self, all: mut List<(i32, i32)>) {
         for p in self.parts() { if not all.contains((p.x, p.z)) { all.push((p.x, p.z)) } }
     }
 
@@ -148,8 +176,31 @@ impl Lights {
 
     /// The block at `at` is `state` now, one of those that change together, for `glow`.
     pub fn set(self, glow: mut Glow, at: Position, state: i32) {
-        let reach = reach_of(self.client, state)
-        if reach > 0 { glow.add(at, reach) }
+        glow.add(at, reach_of(self.client, state))
+    }
+
+    /// `n` more blocks of the chunk `x`, `z` change in the tick `now`. Whether those are so many that the client gets it anew.
+    pub fn many(mut self, x: i32, z: i32, n: i32, now: i64) -> bool {
+        if self.client > WITH_CHUNKS { return false }
+        if now != self.at {
+            self.at = now
+            self.changed.clear()
+        }
+        let i = self.changed.position(|c| c.0 == x and c.1 == z) ?? self.changed.len()
+        if i == self.changed.len() { self.changed.push((x, z, 0)) }
+        self.changed[i].2 += n
+        return self.changed[i].2 >= MANY
+    }
+
+    /// The block at `at` is `state` now, one of those of a chunk that comes anew, for `lamps`.
+    pub fn shines(self, lamps: mut Glow, at: Position, state: i32) {
+        lamps.add(at, reach_in(Table.Lamps, self.client, state))
+    }
+
+    /// The chunk `x`, `z` comes anew with these `lamps` in it: those beside it that they light wait to be sent.
+    pub fn beside(mut self, x: i32, z: i32, lamps: Glow) {
+        lamps.add_chunks(mut self.waits)
+        if let i = self.waits.position(|c| c.0 == x and c.1 == z) { _ = self.waits.remove(i) }
     }
 
     /// The sections whose light the client gets now for the blocks in `glow`, and the chunks it gets instead, at the tick `now`.
@@ -164,7 +215,7 @@ impl Lights {
 
     /// The blocks `near` are so near the player of 1.8 that it can have lost their light (`Obstacles.fading`), with how far that comes. Every now and then the chunks around them wait to be sent.
     pub fn fade(mut self, near: List<(Position, i32)>, now: i64) {
-        for (at, reach) in near { Glow { low: at, high: at, reach: reach }.add_chunks(mut self.faded) }
+        for (at, reach) in near { if reach >= WORTH { Glow { low: at, high: at, reach: reach }.add_chunks(mut self.faded) } }
         if self.faded.is_empty() or now - self.fresh < LONGEST { return }
         self.fresh = now
         for chunk in self.faded { if not self.waits.contains(chunk) { self.waits.push(chunk) } }
@@ -208,9 +259,11 @@ fn a_block_whose_light_the_client_knows_is_nothing_to_it() {
     for state in [CANDLE, PICKED] {
         assert(reach_of(754, state) == 13 and reach_of(477, state) == 13 and reach_of(755, state) == 0, "{state}: {reach_of(754, state)}")
     }
-    // Up to 1.13.2 only what it takes for dark: vines on every version, a candle where the pack has it as a plant, and never a rod, which shines there.
-    assert(reach_of(47, BERRIES) == 13 and reach_of(47, PICKED) == 13 and reach_of(404, PICKED) == 13 and reach_of(47, CANDLE) == 0 and reach_of(107, CANDLE) > 0)
-    assert(reach_of(47, ROD) == 0 and reach_of(404, ROD) == 0 and reach_of(477, ROD) == 13)
+    // Up to 1.13.2 what it takes for dark, such as vines, and what it takes for a lamp that hardly shines: a candle and a rod.
+    for client in [47, 107, 404] {
+        for (state, glares) in [(BERRIES, 0), (PICKED, 0), (CANDLE, 13), (ROD, 13)] { assert(reach_of(client, state) == 13 and glares_from(client, state) == glares, "{client}: {state}") }
+    }
+    assert(reach_of(477, ROD) == 13 and glares_from(477, ROD) == 0)
     var l = Lights { client: 754 }
     var glow = Glow {}
     l.set(mut glow, spot(0, 0, 0), STONE)

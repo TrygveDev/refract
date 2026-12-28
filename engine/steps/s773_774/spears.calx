@@ -14,6 +14,11 @@
 /// - The client isn't told that it uses a spear. It then repeats the use every fourth tick for as
 ///   long as the button is down, as it does for anything that isn't held, and the step tells the
 ///   server when that stops.
+/// - From 1.21.2 on a client tells of each of its ticks. An older one that stands still says something once a
+///   second. So the host comes back in every tick while such a one charges (`Ctx.come_back`), and the client gets a `ping`
+///   then. It answers in order, so a use that is still on its way comes before the answers behind it, and however long the way is, a
+///   few answers in a row without a use say that the button is up. A game that hangs answers all of them at once, before it makes
+///   up for its ticks. Those count as one.
 ///
 /// 1.8 blocks with the sword by itself. It slows down for that, and says when the button is let go.
 module steps.s773_774.spears
@@ -30,6 +35,21 @@ const LET_GO: i32 = 6
 
 /// Client ticks to wait for the server's word that the use began, on a slow connection.
 const PATIENCE: i32 = 40
+
+/// The first protocol (1.9) that doesn't block with a sword, and the first (1.21.2) whose client tells of its ticks by itself.
+const GUARDS_UNTIL: i32 = 107
+const TICKS_FROM: i32 = 768
+
+/// Server ticks with an answer and without a use after which the button is up. That is one more than of the client's own, as an answer isn't quite a tick.
+const QUIET: i32 = 7
+
+/// Server ticks the host takes at least to come back for the last time, and after which it has forgotten to.
+const SOONEST: i64 = 2
+const FORGOTTEN: i64 = 8
+
+/// The IDs of the step's own pings: this and a counter. Up to 1.16.5 a client sees only the last 16 bits.
+const PING: i32 = 0x52530000
+const PINGS: i32 = 1023
 
 pub struct Spears {
     /// Which hotbar slots hold one.
@@ -48,6 +68,15 @@ pub struct Spears {
     /// Times the server told the time since then. A client before 1.21.2 that stands still sends
     /// something only once a second.
     seconds: i32 = 0
+    /// The client says nothing of its ticks, so it has to be asked (1.9 to 1.21.1).
+    pub silent: bool = false
+    /// When the host was asked to come back, by the server's ticks, when the client got the last ping, and the number of that.
+    asked_at: i64? = none
+    pinged_at: i64 = -1
+    ping: i32 = 0
+    /// In how many ticks an answer has come since the last use, and the last of them.
+    quiet: i32 = 0
+    heard_at: i64 = -1
     /// The swing that comes next belongs to a use or a drop.
     acted: bool = false
     /// The client digs, and whether its first swing for that has come.
@@ -71,6 +100,12 @@ pub fn is_spear(item: i32?) -> bool {
 impl Spears {
     pub fn new() -> Spears {
         return Spears { hotbar: [false; 9] }
+    }
+
+    /// The client at the end of the chain is of protocol `client`.
+    pub fn serve(mut self, client: i32) {
+        self.guards = client < GUARDS_UNTIL
+        self.silent = not self.guards and client < TICKS_FROM
     }
 
     pub fn main(self) -> bool {
@@ -117,7 +152,10 @@ impl Spears {
         let offhand = (flags & 2u8) != 0u8
         self.charging = (flags & 1u8) != 0u8 and (if offhand { self.offhand } else { self.main() })
         if not self.charging or self.guards { return flags }
-        if self.since < 0 { self.since = 0 }
+        if self.since < 0 {
+            self.since = 0
+            self.quiet = 0
+        }
         return flags & ~3u8
     }
 
@@ -127,7 +165,44 @@ impl Spears {
         if not self.guards and (if hand == 1 { self.offhand } else { self.main() }) {
             self.since = 0
             self.seconds = 0
+            self.quiet = 0
         }
+    }
+
+    /// Whether the host is to come back for the use of a spear, at tick `now`. It has been asked then.
+    pub fn asks(mut self, now: i64) -> bool {
+        if not self.silent or self.since < 0 { return false }
+        if let at = self.asked_at { if now - at < FORGOTTEN { return false } }
+        self.asked_at = some(now)
+        return true
+    }
+
+    /// The host has come back at tick `now`, for the `last` time or not. Gives the ping for the client, if it needs one, and whether the host is to go on.
+    pub fn turn(mut self, now: i64, last: bool) -> (i32?, bool) {
+        if not self.silent or self.since < 0 {
+            self.asked_at = none
+            return (none, false)
+        }
+        // It comes back for others too, and must not be asked once more for each of those.
+        let again = last and now - (self.asked_at ?? now) >= SOONEST
+        if again { self.asked_at = some(now) }
+        if self.pinged_at == now { return (none, again) }
+        self.pinged_at = now
+        self.ping = (self.ping + 1) & PINGS
+        return (some(PING | self.ping), again)
+    }
+
+    /// The client's answer to `ping` has come at tick `now`. Whether the server is to be told that the button was let go, or none if it isn't one of the step's.
+    pub fn answered(mut self, ping: i32, now: i64) -> bool? {
+        if ping & ~PINGS != PING { return none }
+        if self.since < 0 or self.heard_at == now { return some(false) }
+        self.heard_at = now
+        self.quiet += 1
+        if self.quiet < QUIET { return some(false) }
+        // The server may not have said yet that it charges. When it does, this begins anew (`flags`).
+        let charged = self.charging
+        self.let_go()
+        return some(charged)
     }
 
     /// It uses a block or an entity, or drops something.
@@ -284,6 +359,50 @@ fn a_charge_is_hidden_and_ends_when_the_uses_stop() {
     s.used(0)
     _ = s.flags(1u8)
     assert(not s.second() and not s.tick() and s.second())
+}
+
+@test
+fn a_client_that_says_nothing_is_asked_in_every_tick() {
+    var s = holding()
+    s.serve(767)
+    s.used(0)
+    // One chain of turns at a time, until the host seems to have forgotten.
+    assert(s.asks(100) and not s.asks(107) and s.asks(108))
+    _ = s.flags(1u8)
+    // A turn for another comes in between, and only the last of its own has it asked again.
+    let (first, once) = s.turn(109, true)
+    let (none_more, twice) = s.turn(109, false)
+    assert(first == some(PING + 1) and none_more == none and not once and not twice)
+    let (second, again) = s.turn(110, true)
+    let (third, more) = s.turn(111, true)
+    assert(second == some(PING + 2) and again and third == some(PING + 3) and not more)
+    // However many answers come in a tick, they are one.
+    for _ in 0..20 { assert(s.answered(PING + 1, 112) == some(false)) }
+    for now in 113i64..=117i64 { assert(s.answered(PING + 2, now) == some(false)) }
+    // A use that was on its way.
+    s.used(0)
+    for now in 118i64..=123i64 { assert(s.answered(PING + 3, now) == some(false)) }
+    assert(s.must_let_go() and s.answered(PING + 3, 124) == some(true) and s.answered(PING + 3, 125) == some(false) and not s.must_let_go())
+    // The server's own pings are none of these.
+    assert(s.answered(3, 126) == none)
+    let (idle, on) = s.turn(127, true)
+    assert(idle == none and not on and not s.asks(127))
+    // The button is up before the server says that the charge began.
+    s.used(0)
+    for now in 200i64..=206i64 { assert(s.answered(PING + 4, now) == some(false)) }
+    assert(not s.asks(207) and s.flags(1u8) == 0u8 and s.asks(207))
+    for now in 208i64..=213i64 { assert(s.answered(PING + 4, now) == some(false)) }
+    assert(s.answered(PING + 4, 214) == some(true))
+    // Another slot, a client that tells of its ticks, and 1.8.
+    s.used(0)
+    s.select(2)
+    assert(not s.asks(300))
+    for client in [768, 47] {
+        var other = holding()
+        other.serve(client)
+        other.used(0)
+        assert(not other.asks(0), "{client}")
+    }
 }
 
 @test

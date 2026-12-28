@@ -183,6 +183,17 @@ pub fn put(body: mut Writer, line: own Tag, maps: Maps) ! Error {
 
 /// Puts `lines` below the item's own, as many as a game reads, and says how many that were.
 pub fn put_below(patch: mut Patch, lines: List<Tag>, maps: Maps) -> i32 ! Error {
+    var made: List<List<u8>> = []
+    for line in lines {
+        var one = Writer.new()
+        try put(mut one, line.copy(), maps)
+        made.push(one.into_bytes())
+    }
+    return try put_made(mut patch, made)
+}
+
+/// `put_below` with lines that `put` has written.
+pub fn put_made(patch: mut Patch, lines: List<List<u8>>) -> i32 ! Error {
     var body = Writer.new()
     var before = 0usize
     if let lore = patch.body_of(LORE) {
@@ -192,7 +203,7 @@ pub fn put_below(patch: mut Patch, lines: List<Tag>, maps: Maps) -> i32 ! Error 
     }
     let n = lines.len().min(MAX_LINES - before)
     if n == 0usize { return 0 }
-    for i in 0usize..n { try put(mut body, lines[i].copy(), maps) }
+    for i in 0usize..n { body.raw(lines[i]) }
     try patch.take_out(LORE, LORE)
     var lore = Writer.new()
     lore.count(before + n)

@@ -3518,7 +3518,7 @@ fn a_stand_in_that_would_stick_out_from_under_a_display_goes_while_that_is_there
     for client in [110, 340, 404] {
         let coats = looks_for(client).coats
         let plain = below(client, Registry.BlockState)
-        // One that is only shown to who is near, and one that is shown as far as all others.
+        // One that comes after all others from 16 blocks on, and one that doesn't.
         var (close, far) = (-1, -1)
         for (first, count) in coats.runs() {
             for state in first..first + count {
@@ -3537,7 +3537,7 @@ fn a_stand_in_that_would_stick_out_from_under_a_display_goes_while_that_is_there
             _ = rig.answer(LOADED)
             // Where the player goes, and what is there then: beside it, 20 blocks away, 40, and back.
             var before = -1
-            for (x, wanted) in [(2.5, under), (21.5, if state == close { stand_in } else { under }), (41.5, stand_in), (2.5, under)] {
+            for (x, wanted) in [(2.5, under), (21.5, under), (41.5, stand_in), (2.5, under)] {
                 var at = Writer.new()
                 for v in [x, 70.0, 1.5] { at.f64(v) }
                 at.u8(1)
