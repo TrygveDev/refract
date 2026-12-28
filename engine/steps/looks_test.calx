@@ -3213,15 +3213,18 @@ fn crossed_planes_come_flat_and_are_stretched_and_turned_by_their_display() ! Er
         // A block that has such a model in some states and in others none, as a crystal on a wall.
         var (stands, lies) = (-1, -1)
         for (first, count) in coats.runs() {
-            for state in first..first + count {
-                let (_, models) = coats.of(state) else continue
-                if models[0].upright and models.len() == 1 {
-                    assert(models[0].side == 0 and coats.sides(state) == 1)
-                    stands = state
-                } else if stands >= first { lies = state }
-            }
             if stands != -1 and lies != -1 { break }
             stands = -1
+            lies = -1
+            for state in first..first + count {
+                let (_, models) = coats.of(state) else continue
+                if models[0].upright {
+                    assert(models.len() == 1 and models[0].side == 0 and coats.sides(state) == 1)
+                    stands = state
+                } else {
+                    lies = state
+                }
+            }
         }
         assert(stands != -1 and lies != -1, "{client}")
         var rig = Rig.new(client, ON)
