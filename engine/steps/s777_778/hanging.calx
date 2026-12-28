@@ -39,6 +39,10 @@ pub struct Boards {
     all: Map<i64, Tag> = Map<i64, Tag>()
     /// The one the player writes on.
     writes: i64? = none
+    /// The number of the player's last click on a block, until the server is through with it.
+    clicked: i32? = none
+    /// What the server opened for them to write on in the meantime: where, and whether it is the front.
+    late: (Position, bool)? = none
 }
 
 impl Boards {
@@ -52,6 +56,8 @@ impl Boards {
     pub fn leave(mut self) {
         self.all.clear()
         self.writes = none
+        self.clicked = none
+        self.late = none
     }
 
     /// The server says that `data` is on the sign at `at`. Gives whether it has to be without its coat.
@@ -84,6 +90,27 @@ impl Boards {
     /// The player is to write on the sign at `at`.
     pub fn opens(mut self, at: Position) { self.writes = some(at.pack_xzy()) }
 
+    /// The player of game `client` has clicked on a block, as their action number `sequence`.
+    pub fn clicks(mut self, client: i32, sequence: i32) { if self.wanted and client >= FORESEES { self.clicked = some(sequence) } }
+
+    /// The server opens a sign that stands at `at`, whose board is a coat. Whether that has to wait: a game from 1.19 on has the block its player put down, here the lent one, until the
+    /// server is through with the click, and its editor would draw that one, which has no board.
+    pub fn waits(mut self, at: Position, front: bool) -> bool {
+        if self.clicked == none { return false }
+        self.late = some((at, front))
+        return true
+    }
+
+    /// The server is through with the player's actions up to `sequence`. Gives what is to be opened now.
+    pub fn through(mut self, sequence: i32) -> (Position, bool)? {
+        let last = self.clicked else return none
+        if last > sequence { return none }
+        self.clicked = none
+        let late = self.late
+        self.late = none
+        return late
+    }
+
     /// Whether it is the one at `at` that the player writes on.
     pub fn is_written(self, at: Position) -> bool { return self.writes == some(at.pack_xzy()) }
 
@@ -113,6 +140,8 @@ fn entries(of: Tag) -> LinkedMap<String, Tag> { return if let Tag.Compound(m) = 
 
 /// The first client (1.16) that knows a font by its name.
 const NAMED: i32 = 735
+/// The first (1.19) that puts down a block before the server has, and keeps it until it hears of it (`BlockStatePredictionHandler`, 1.19.2 jar).
+const FORESEES: i32 = 759
 
 /// `data` of a sign with its words, on both of its sides, in the letters of one that hangs. None if they can't say it.
 pub fn lowered(data: Tag) -> Tag? {

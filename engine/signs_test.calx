@@ -471,3 +471,33 @@ fn who_writes_on_a_sign_that_hangs_sees_it_as_it_is_without_the_pack() {
         assert(rests(mut t, client).is_empty(), "{client}")
     }
 }
+
+/// `jungle_sign`, whose board is a coat up to 1.19.2, as it is the one lent to signs that hang. A game from 1.19 on that puts one down has the lent one until the server is through with
+/// the click, and the editor would have no board.
+@test
+fn the_editor_of_a_sign_whose_board_is_a_coat_waits_until_the_game_has_the_block() {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    for client in protocols() {
+        if client < 735 or client > 760 { continue }
+        var t = joined(mut atlas, client, pack: true)
+        _ = walks(mut t, client, 8.0)
+        _ = down(mut t, client, State.Play, "map_chunk", chunk(0, "", ""))
+        _ = rests(mut t, client)
+        var w = Writer.new()
+        w.varint(0)
+        w.position(Position { x: AT.x, y: at_of(client).y - 1, z: AT.z }, client)
+        w.varint(1)
+        for _ in 0..3 { w.f32(0.5) }
+        w.bool(false)
+        if client >= 759 { w.varint(7) }
+        _ = up(mut t, client, "block_place", w)
+        _ = down(mut t, client, State.Play, "block_change", placed(LENT))
+        let at_once = down(mut t, client, State.Play, "open_sign_entity", opened(false)).any(|p| p.name == "open_sign_entity")
+        assert(at_once == (client < 759), "{client}")
+        if client < 759 { continue }
+        let after = down(mut t, client, State.Play, "acknowledge_player_digging", answered(7)).map(|p| p.name)
+        assert(after == ["acknowledge_player_digging", "open_sign_entity"], "{client}: {after}")
+        // Later the block is there, and the editor opens at once.
+        assert(down(mut t, client, State.Play, "open_sign_entity", opened(false)).any(|p| p.name == "open_sign_entity"), "{client}")
+    }
+}

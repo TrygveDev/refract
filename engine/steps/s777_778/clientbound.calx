@@ -504,6 +504,12 @@ impl Handler<Store> for ActionsDone {
         for place in ctx.store.look.done(sequence) {
             ctx.ask_around(place)
         }
+        if let (at, front) = ctx.store.boards.through(sequence) {
+            var w = Writer.new()
+            w.position(at, ctx.to)
+            w.bool(front)
+            ctx.to_client("open_sign_entity", w)
+        }
     }
 }
 
@@ -799,16 +805,19 @@ impl Handler<Store> for BlockEntityData {
 }
 
 /// `open_sign_entity` (vanilla `open_sign_editor`), only watched: the game's editor draws the sign as it stands there, so one that hangs goes without its coat while the player writes on it
-/// (`hanging`).
+/// (`hanging`). The coat of one that stands stays, and is there before the editor is.
 pub struct OpenSign {}
 
 impl Handler<Store> for OpenSign {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let at = try ctx.r.position(ctx.from)
-        if ctx.store.boards.wanted and hangs(ctx.store.coats.state_at(at)) {
+        let state = ctx.store.coats.state_at(at)
+        if ctx.store.boards.wanted and hangs(state) {
             ctx.store.boards.opens(at)
             ctx.store.coats.bares(at, true)
             try lay(mut ctx)
+        } else if state >= 0 and ctx.store.boards.waits(at, try ctx.r.bool()) {
+            return
         }
         ctx.pass()
     }
