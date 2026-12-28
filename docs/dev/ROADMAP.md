@@ -169,7 +169,7 @@ packets. What is left:
     a click, or the game puts down the block in the hand, and has to be a whole block, or the server puts back who stands on it: a chest is lower.
   - Suspicious sand and gravel are plain sand and gravel up to 1.19.3, so nobody knows where to brush.
   - Dripstone, an icicle and a sulfur spike are a wall of cobblestone up to 1.13.2, whose only other one is mossy. From 1.14 to 1.16.5 they are walls of granite, diorite and sandstone (`sent_as` in `engine/textures/alike.calx`), posts as thick at the tip as at the foot. *Seen*, scene `spikes.json`. With the pack dripstone and
-    spikes there look as they are and are bamboo to who touches them: up to 4.5 pixels thinner than a thick one on each side, so a player can lean into it a little, with bamboo's sound, and gone at one hit of a sword until the server has shown them again. No bamboo stands in water, so what does is a wall still. *Seen*, scene `leaning-spikes.json`.
+    spikes there look as they are and are bamboo to who touches them: up to 4.5 pixels thinner than a thick one on each side, so a player can lean into it a little, and with bamboo's sound. No bamboo stands in water, so what does is a wall still. *Seen*, scene `leaning-spikes.json`.
   - Leaf litter is a dead bush up to 1.21.4. A brown carpet is as flat, but one steps up onto it.
 - **What has no look of its own with the pack yet**, what is met most first: chains up to 1.15.2, hanging signs up to 1.13.2, a grindstone up to 1.13.2, soul fire up to 1.12.2, pointed dripstone
   and sulfur spikes up to 1.13.2, and in water up to 1.16.5, icicles up to 1.21.8.

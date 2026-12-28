@@ -131,16 +131,13 @@ pub fn joined(atlas: mut Atlas, client: i32, pack: bool = false) -> Translator {
     _ = down(mut t, client, State.Play, "login", w)
     if pack {
         assert(down(mut t, client, State.Play, "chunk_batch_start", Writer.new()).any(|p| p.name == "resource_pack_send"), "{client}: no pack")
-        _ = up(mut t, client, "resource_pack_receive", answered(0))
+        var loaded = Writer.new()
+        // The oldest say first which pack they mean.
+        if client <= 110 { loaded.string(String(""), MAX_STRING) }
+        loaded.varint(0)
+        _ = up(mut t, client, "resource_pack_receive", loaded)
     }
     return t
-}
-
-/// What a client up to 1.20.2 says of a pack.
-fn answered(action: i32) -> Writer {
-    var w = Writer.new()
-    w.varint(action)
-    return w
 }
 
 fn side(first: str) -> Tag {
@@ -541,7 +538,9 @@ fn the_editor_of_a_sign_whose_board_is_a_coat_waits_until_the_game_has_the_block
         let at_once = down(mut t, client, State.Play, "open_sign_entity", opened(false)).any(|p| p.name == "open_sign_entity")
         assert(at_once == (client < 759), "{client}")
         if client < 759 { continue }
-        let after = down(mut t, client, State.Play, "acknowledge_player_digging", answered(7)).map(|p| p.name)
+        var seen = Writer.new()
+        seen.varint(7)
+        let after = down(mut t, client, State.Play, "acknowledge_player_digging", seen).map(|p| p.name)
         assert(after == ["acknowledge_player_digging", "open_sign_entity"], "{client}: {after}")
         // Later the block is there, and the editor opens at once.
         assert(down(mut t, client, State.Play, "open_sign_entity", opened(false)).any(|p| p.name == "open_sign_entity"), "{client}")

@@ -13,6 +13,8 @@ import wire.{Reader}
 /// In 26.4, dry and pointing up: the tip and the base of dripstone, and those of a sulfur spike.
 const DRIPSTONE: [i32; 2] = [35688, 35700]
 const SPIKE: [i32; 2] = [35708, 35720]
+/// A torchflower, a golden dandelion and an open eyeblossom.
+const FLOWERS: [i32; 3] = [3815, 3814, 37835]
 
 /// Where along x and z the stand that came is, from the middle of the place at `AT`.
 fn beside(all: List<Got>) -> (f64, f64)? {
@@ -38,6 +40,22 @@ fn a_stand_goes_as_far_off_its_place_as_the_spike_it_shows() {
             _ = walks(mut t, client, 9.5)
             let (x, z) = beside(down(mut t, client, State.Play, "block_change", placed(state))) else panic("{client} {state}: no stand")
             // It is up to a pixel nearer to the player than its block, so as not to lie in the same place as what is under it.
+            assert((x - dx).abs() < 0.07 and (z - dz).abs() < 0.07, "{client} {state}: {x} {z}, not {dx} {dz}")
+        }
+    }
+}
+
+@test
+fn a_flower_leans_as_far_as_in_its_own_game() {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    let (dx, dz) = lean(AT.x, AT.z, 0.25)
+    assert(dx.abs() > 0.05 and dz.abs() > 0.05)
+    // Later games have a state for each of them.
+    for client in [107, 110, 210, 316, 340] {
+        for state in FLOWERS {
+            var t = joined(mut atlas, client, pack: true)
+            _ = walks(mut t, client, 9.5)
+            let (x, z) = beside(down(mut t, client, State.Play, "block_change", placed(state))) else panic("{client} {state}: no stand")
             assert((x - dx).abs() < 0.07 and (z - dz).abs() < 0.07, "{client} {state}: {x} {z}, not {dx} {dz}")
         }
     }
