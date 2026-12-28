@@ -252,13 +252,13 @@ export function coated ({ newest, client, left, under: now, code = () => null, m
       const below = [...new Set(look.states.map(id => JSON.stringify([now(id), code(id)])))].map(s => drawn(JSON.parse(s)))
       if (!coat) { why = 'code'; continue }
       const byCode = below.some(b => !b?.form.spots.length)
-      if (!byCode && !look.states.some(moved) && below.every(b => covers(coat.form, b.form, mayShow(block)))) {
-        const one = !whole && look.parts.some(p => hingeOf(newest, first(p))) ? beneath(block, look, coat, true) : null
-        if (one) unders.set(look, one)
-        continue
-      }
-      const one = coat.form.spots.length && !/_sign$/.test(block.name) ? beneath(block, look, coat) : null
+      const hidden = !byCode && !look.states.some(moved) && below.every(b => covers(coat.form, b.form, mayShow(block)))
+      // What is hidden under a chest shows once its lid is up, and under a shelf once the player clicks it (under.js).
+      const lid = hidden && !whole && look.parts.some(p => hingeOf(newest, first(p)))
+      if (hidden && !lid && block.facts?.class !== 'ShelfBlock') continue
+      const one = coat.form.spots.length && !/_sign$/.test(block.name) ? beneath(block, look, coat, lid) : null
       if (one) unders.set(look, one)
+      else if (hidden) continue
       else if (byCode) why = 'code'
       else { bare.push(look); shows.push(look) }
     }

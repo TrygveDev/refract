@@ -1,0 +1,33 @@
+{
+  "view": 6,
+  "commands": ["gamerule spawn_mobs false", "gamerule advance_time false", "gamerule random_tick_speed 0", "time set 6000", "weather clear", "kill @e[type=!player]"],
+  "steps": [
+    {"command": "fill 10 -60 0 20 -57 0 minecraft:smooth_stone"},
+    {"command": "setblock 13 -59 1 minecraft:oak_shelf[facing=south]"},
+    {"command": "setblock 14 -59 1 minecraft:oak_shelf[facing=south]"},
+    {"command": "setblock 15 -59 1 minecraft:cherry_shelf[facing=south]"},
+    {"command": "setblock 17 -59 1 minecraft:oak_trapdoor[facing=south,open=true]"},
+    {"stand": [14.5, 0, 3.2], "look": [14.5, 1.6, 1.2]},
+    {"wait": 2500},
+    {"shot": "before a click"},
+    {"record": "a click with an empty hand", "marks": "S>C play block_change"},
+    {"right": 80},
+    {"wait": 900},
+    {"right": 80},
+    {"wait": 900},
+    {"cut": true},
+    {"command": "give @s minecraft:apple 3"},
+    {"wait": 700},
+    {"record": "an apple is put there", "marks": "S>C play block_change"},
+    {"right": 80},
+    {"wait": 900},
+    {"cut": true},
+    {"shot": "after it"},
+    {"stand": [15.5, 0, 3.2], "look": [15.5, 1.6, 1.2]},
+    {"wait": 500},
+    {"record": "one of another wood", "marks": "S>C play block_change"},
+    {"right": 80},
+    {"wait": 900},
+    {"cut": true}
+  ]
+}

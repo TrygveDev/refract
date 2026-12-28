@@ -119,7 +119,7 @@ export async function make (entry, world, minecraftData) {
   const moved = id => { const { is } = chosen.states[below(protocol)[id]]; return is.moved || (is.solid && shaped && hasShape(stateOf(id)[0])) }
   if (flat && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: drawnHere(one.block) }))
   if (shaped && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: reshaped(one.block, newest) }))
-  const lies = shaped && chosen ? beneath({ client, chosen, protocol, down: below(protocol) }) : undefined
+  const lies = shaped && chosen ? beneath({ newest, client, chosen, protocol, down: below(protocol) }) : undefined
   const { coats, not } = protocol >= COATS && chosen ? coated({ newest, client, left: chosen.left.filter(one => one.why !== 'same'), under: drawn, code, moved, whole: stands, beneath: lies }) : { coats: [], not: [] }
   const empty = emptied(coats)
   if (empty.length) {

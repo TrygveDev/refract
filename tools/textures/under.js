@@ -3,6 +3,7 @@
 // so that farther off it has the stand-in as before. The player bumps into it, aims at it and digs it, so it is no worse at any of these than the stand-in is.
 import { covers, seen } from './coats.js'
 import { apart, atRest, missed } from './facts.js'
+import { resolve } from './files.js'
 import { opened } from './match.js'
 import { FLAT, partsOfLine } from './old.js'
 import { partsOf } from './states.js'
@@ -65,13 +66,13 @@ const QUICK = 0.5
 
 /**
  * Finds what lies under the coat of a look: a function of the block, its look and what the coat shows (`seen` in coats.js) that gives { as }, the state of the newest game
- * that comes down to it, with { carrier, bits, floor } if it is drawn as nothing. Null if there is nothing fit, and {} where the stand-in is water, which hides nothing.
+ * that comes down to it, with { carrier, bits, floor, cracks } if it is drawn as nothing. Null if there is nothing fit, and {} where the stand-in is water, which hides nothing.
  * `chosen` is what blocks.js chose and `down` the mapping to the version.
  *
  * With `open` it is for a chest whose lid is up, as the stand-in's own would show beside that: one drawn as nothing, the nearest there is in form. That is there for a moment only, so it may be worse than
  * the stand-in to bump into, and needn't take a click for its own.
  */
-export function beneath ({ client, chosen, protocol, down }) {
+export function beneath ({ newest, client, chosen, protocol, down }) {
   const { states, empty } = chosen
   const reach = new Map(down.map((id, i) => [id, i]).reverse())
   const lent = new Set([...chosen.spare, ...empty.map(e => e.carrier)].map(c => c.line ?? c.id))
@@ -95,9 +96,41 @@ export function beneath ({ client, chosen, protocol, down }) {
     if (!drawn.has(s)) { const its = parts(s); drawn.set(s, its?.length ? seen(client, its)?.form : null) }
     return drawn.get(s)
   }
+  // A shelf goes as an open trapdoor of its wood. A click shuts that in the player's own game, until the server has said what is there, and it would lie at the shelf's feet for that moment. So the shelf
+  // gets one that is lent, open and shut, and neither is drawn. An open one is the same whether it hangs from above or from below. It has to sound like the usual one, and each shelf has its own, for what
+  // flies off it.
+  const lentTo = new Map()
+  const swinging = (shelf, now) => {
+    const pairOf = ({ block, props }) => [block, props.half, props.powered].join()
+    const mine = c => lentTo.get(pairOf(c)) === shelf
+    const all = chosen.free.filter(c => c.facts.class === now.facts.class && c.facts.sound === now.facts.sound && reach.has(c.id) && (mine(c) || !lentTo.has(pairOf(c))) &&
+      c.props.facing === now.props.facing && c.props.waterlogged === now.props.waterlogged).sort((a, b) => mine(b) - mine(a))
+    const carrier = all.find(c => c.props.open === 'true')
+    const shut = carrier && all.find(c => c.props.open === 'false' && pairOf(c) === pairOf(carrier))
+    if (!shut) return null
+    lentTo.set(pairOf(carrier), shelf)
+    return { as: reach.get(carrier.id), carrier, shut, bits: `block/${shelf.replace('_shelf', '_planks')}` }
+  }
+  // The game draws the cracks of a block that is dug on the sides of its model, and what is drawn as nothing has none. So a golem statue lies over one that has the statue's own boxes, which nobody sees. That takes a
+  // state for each way it stands. Two that differ in no more than the nose share one, and the nose stays whole. What has too few states of a kind left goes on without cracks.
+  const given = []
+  const cracking = (look, s, one) => {
+    const boxes = look.parts.flatMap(p => resolve(newest, p.model).elements).map(({ from, to, rotation }) => JSON.stringify({ from, to, rotation }))
+    const same = given.find(g => g.kind === s.block && boxes.filter(b => !g.under.cracks.includes(b)).length < 2)
+    if (same) {
+      same.under.cracks = same.under.cracks.filter(b => boxes.includes(b))
+      return same.under
+    }
+    const carrier = chosen.free.find(c => c !== s && c.block === s.block && !c.only && c.wet === s.wet && c.is.key === s.is.key && !given.some(g => g.under.carrier === c))
+    if (!carrier) return one
+    const under = { as: reach.get(carrier.id), carrier, bits: 'block/copper_block', cracks: boxes }
+    given.push({ kind: s.block, under })
+    return under
+  }
   return (block, look, coat, open = false) => {
     const real = look.is
     const nows = [...new Set(look.states.map(id => states[down[id]]))]
+    if (block.facts.class === 'ShelfBlock' && nows.length === 1 && nows[0].props.open === 'true') return swinging(block.name, nows[0])
     if (nows.every(s => s.block === 'water')) return look.wet ? {} : null
     const before = nows.map(s => ({ s, bump: apart(real.collision, s.is.collision), past: missed(atRest(real), atRest(s.is)) }))
     const than = pick => Math.min(...before.map(pick))
@@ -124,17 +157,18 @@ export function beneath ({ client, chosen, protocol, down }) {
       if (best && cost >= best.cost) continue
       // One that can be seen may not stick out either.
       if (!one.carrier && !(formOf(s)?.spots.length && covers(coat.form, formOf(s), SHOWS))) continue
-      best = { cost, one }
+      best = { cost, s, one }
     }
+    if (best?.one.carrier && look.parts?.some(p => /\/statue_/.test(p.model))) return cracking(look, best.s, best.one)
     return best?.one ?? null
   }
 }
 
-/** The empty states that lie under `coats`, as blocks.js has what it shows: each with a look that has no parts. */
+/** The empty states that lie under `coats`, and those a click makes of them, as blocks.js has what it shows: each with a look that has no parts. */
 export function emptied (coats) {
   const used = new Map(coats.flatMap(c => [...c.unders.values()]).filter(u => u.carrier).map(u => [u.carrier, u]))
-  return [...used.values()].map(({ carrier, bits, floor }) => ({
-    block: { name: 'air', facts: carrier.facts },
-    looks: [{ look: { parts: [], states: [], shape: {}, props: {}, bits, floor }, carrier, how: 'whole' }]
-  }))
+  return [...used.values()].flatMap(({ carrier, shut, bits, floor, cracks }) => [carrier, shut].filter(Boolean).map(one => ({
+    block: { name: 'air', facts: one.facts },
+    looks: [{ look: { parts: [], states: [], shape: {}, props: {}, bits, floor, cracks }, carrier: one, how: 'whole' }]
+  })))
 }

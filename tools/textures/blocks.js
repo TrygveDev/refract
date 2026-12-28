@@ -107,7 +107,7 @@ export function dressBlocks (files, shown) {
   const own = new Map()
   for (const { block, looks } of shown) {
     for (const { look, carrier, how } of looks) {
-      const parts = look.parts.length ? look.parts : [{ model: nothing(files, look.bits, look.floor) }]
+      const parts = look.parts.length ? look.parts : [{ model: nothing(files, look.bits, look.floor, look.cracks) }]
       const color = look.shape.tinted && tintOf(block.name, block.facts)
       const colored = color && !carrier.facts.tinted && color
       const bleached = look.shape.tinted && !color && carrier.facts.tinted
@@ -231,12 +231,19 @@ function inPieces (files, name, kind, plain, locked, more = []) {
 }
 
 // A model without anything, and `bits` for the picture of what flies about when it breaks. Up to 1.12.2 a game that finds no box in a model shows a cube of pink and
-// black for it (`ModelBakery`, 1.9.4 and 1.12.2 jars), so there it has one without size. With a picture for a `floor` it has that, where the game leaves the ground out.
-function nothing (files, bits, floor) {
-  const name = bits ? `block/nothing_${bare(bits).replace(/^block\//, '')}` : 'block/nothing'
-  for (const t of [bits, floor]) if (t) files.texture(t)
+// black for it (`ModelBakery`, 1.9.4 and 1.12.2 jars), so there it has one without size. With a picture for a `floor` it has that, where the game leaves the ground out. With `cracks` it has those
+// boxes, all in a dot of a sapling's picture where nothing is.
+const NO_DOT = { texture: '#clear', uv: [0, 0, 1, 1] }
+const cracked = new WeakMap()
+function nothing (files, bits, floor, cracks) {
+  if (!cracked.has(files)) cracked.set(files, [])
+  const all = cracked.get(files)
+  if (cracks && !all.includes(cracks)) all.push(cracks)
+  const name = cracks ? `block/cracks_${all.indexOf(cracks)}` : bits ? `block/nothing_${bare(bits).replace(/^block\//, '')}` : 'block/nothing'
+  const clear = cracks && 'block/oak_sapling'
+  for (const t of [bits, floor, clear]) if (t) files.texture(t)
   const flat = (from, to, side, texture) => [{ from, to, faces: { [side]: { texture } } }]
-  const elements = floor ? flat([0, 0, 0], [16, 0, 16], 'up', '#floor') : files.protocol < FLAT ? flat([8, 8, 8], [8, 8, 8], 'down', '#particle') : []
-  files.put(`assets/refract/models/${name}.json`, text({ ...bits && { textures: { particle: bits, ...floor && { floor } } }, elements }))
+  const elements = cracks ? cracks.map(b => ({ ...JSON.parse(b), faces: Object.fromEntries(['down', 'up', 'north', 'south', 'west', 'east'].map(side => [side, NO_DOT])) })) : floor ? flat([0, 0, 0], [16, 0, 16], 'up', '#floor') : files.protocol < FLAT ? flat([8, 8, 8], [8, 8, 8], 'down', '#particle') : []
+  files.put(`assets/refract/models/${name}.json`, text({ ...bits && { textures: { particle: bits, ...floor && { floor }, ...clear && { clear } } }, elements }))
   return `refract:${name}`
 }
