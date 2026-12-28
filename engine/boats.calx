@@ -65,6 +65,9 @@ const TURNS_FOR: i64 = 2
 const PACE: i32 = 3
 /// By how many degrees the boat may turn from the way the stands' heads were told.
 const LOOSE: f64 = 15.0
+/// For how many ticks ahead the heads are told where the boat will face: of one its own player steers, which turned before the server heard of it, and of any other. A client takes a few ticks
+/// to turn a head, and draws a stand whose head is more than 50 degrees from who it rides askew (`LivingEntityRenderer`). A boat turns by up to 10 degrees in a tick.
+const AHEAD: (f64, f64) = (6.0, 3.0)
 /// How often the nearest are looked for, in ticks, and how many blocks nearer another one has to be.
 const LOOKS_AROUND: i64 = 10
 const STAYS: f64 = 3.0
@@ -144,6 +147,8 @@ struct Boat {
     look: usize? = none
     plain: bool
     slide: Slide
+    /// By how many degrees the client has it turn in a tick.
+    turns: f64 = 0.0
     /// Where its next step is counted from (`Moves.after`).
     base: (f64, f64, f64)
     riders: List<i32> = []
@@ -206,7 +211,12 @@ impl Fleet {
     pub fn steered(mut self, r: mut Reader) -> Vec ! WireError {
         let (x, y, z, yaw) = (try r.f64(), try r.f64(), try r.f64(), f64((try r.f32())))
         let me = self.me
-        for b in mut self.boats.values() { if not b.riders.is_empty() and b.riders[0] == me { b.slide = Slide.at([x, y, z, yaw]) } }
+        for b in mut self.boats.values() {
+            if b.riders.is_empty() or b.riders[0] != me { continue }
+            // A game says so once in each of its ticks.
+            b.turns = way(yaw - b.slide.seen[3])
+            b.slide = Slide.at([x, y, z, yaw])
+        }
         return Vec { x: x, y: y, z: z }
     }
 
@@ -418,7 +428,11 @@ impl Boats {
         if now - f.chosen >= LOOKS_AROUND or f.chosen == 0 { f.choose(eye) }
         for id in f.ids() {
             var b = f.boats.remove(id) else continue
-            for _ in 0..ticks { b.slide.passes() }
+            for _ in 0..ticks {
+                let faced = b.slide.seen[3]
+                b.slide.passes()
+                if not f.steers(b) { b.turns = way(b.slide.seen[3] - faced) }
+            }
             for i in 0usize..2 { b.pulled[i] = if b.pulls[i] { b.pulled[i] + ticks } else { 0 } }
             self.settle(mut f, id, mut b, mut out)
             if self.act(f, mut b, mut out) { f.restless = true }
@@ -438,9 +452,10 @@ impl Boats {
         }
         let yaw = b.slide.seen[3]
         if crew.host != none {
-            if way(yaw - crew.head).abs() > LOOSE {
-                crew.head = yaw
-                for s in crew.puppet.stands { out.push(self.faces(s.id, yaw)) }
+            let soon = yaw + b.turns * (if f.steers(b) { AHEAD.0 } else { AHEAD.1 })
+            if way(soon - crew.head).abs() > LOOSE {
+                crew.head = soon
+                for s in crew.puppet.stands { out.push(self.faces(s.id, soon)) }
             }
             let poses = [pose(b.pulled[0]), pose(b.pulled[1])]
             if crew.bare == 0 and poses != crew.poses {

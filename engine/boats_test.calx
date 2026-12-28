@@ -303,16 +303,21 @@ fn the_heads_follow_the_way_of_the_boat() {
     c.sit(BOAT, [ME])
     c.waits(3)
     // Its own player steers it, so the client says where it is, and what the server says of it comes late.
-    for (yaw, told) in [(10.0f32, 0u8), (20.0, 14), (30.0, 14), (90.0, 64)] {
-        var w = Writer.new()
-        for v in [1.0f64, 64.0, 0.0] { w.f64(v) }
-        w.f32(yaw)
-        w.f32(0.0)
-        w.bool(false)
-        var r = Reader.new(w.into_bytes())
-        c.m.steers(mut r)!
-        c.waits(1)
-        for (id, _) in c.wears { assert(c.heads.get(id) == some(told), "{yaw}: {c.heads.get(id) ?? 0}") }
+    let way = |one: Client| f64(one.heads.get(one.wears.first()!) ?? 0) * 360.0 / 256.0
+    for yaw in [10.0f32, 20.0, 30.0, 90.0] {
+        // It turned, and then it did no more.
+        for _ in 0..2 {
+            var w = Writer.new()
+            for v in [1.0f64, 64.0, 0.0] { w.f64(v) }
+            w.f32(yaw)
+            w.f32(0.0)
+            w.bool(false)
+            var r = Reader.new(w.into_bytes())
+            c.m.steers(mut r)!
+            c.waits(1)
+        }
+        for (id, _) in c.wears { assert(c.heads.get(id) == c.heads.get(c.wears.first()!)) }
+        assert((way(c) - f64(yaw)).abs() < 16.5, "{yaw}: {way(c)}")
     }
     // Somebody else's comes to its way in ten ticks, and from 1.21.5 on in three.
     for (client, ticks) in [(754, 10), (769, 10), (770, 3)] {
@@ -329,11 +334,74 @@ fn the_heads_follow_the_way_of_the_boat() {
         turn.bool(false)
         other.gets("sync_entity_position", turn)
         other.waits(1)
-        let way = |one: Client| f64(one.heads.get(one.wears.first()!)!) * 360.0 / 256.0
-        assert((way(other) - (if ticks == 10 { 0.0 } else { 30.0 })).abs() < 1.5, "{client} {way(other)}")
+        // Where it will be in three ticks more.
+        assert((way(other) - (if ticks == 10 { 36.0 } else { 120.0 })).abs() < 1.5, "{client} {way(other)}")
         other.waits(i64(ticks))
         assert((way(other) - 90.0).abs() <= 15.0, "{client} {way(other)}")
     }
+}
+
+// A stand is drawn the way of who it rides while its head is within 50 degrees of that. Gives how far off it is at most, `late` ticks behind, of a boat that turns for a while as fast as
+// one can and then no more: it gets a degree in a tick more, and keeps nine tenths of what it had (`AbstractBoat.controlBoat`). Its player says each tick where it is, and of somebody
+// else's the server does each third.
+fn furthest(client: i32, rower: i32, late: usize) -> f64 {
+    var c = joined(client)
+    c.spawns("player", OTHER, 0.0)
+    c.spawns("poplar_boat", BOAT, 0.0)
+    c.sit(BOAT, [rower])
+    c.waits(3)
+    let turned = |n: f64| n - ((n + 180.0) / 360.0).floor() * 360.0
+    var (yaw, fast, most) = (0.0, 0.0, 0.0)
+    var told = List<f64>()
+    // How the client has the boat and the head, where each goes, and for how many ticks.
+    var (seen, to, left) = (0.0, 0.0, 0)
+    var (head, goal, nods) = (0.0, 0.0, 0)
+    for tick in 0usize..100 {
+        fast = fast * 0.9 + (if tick < 70 { 1.0 } else { 0.0 })
+        yaw = turned(yaw + fast)
+        if rower == ME or tick % 3 == 0 {
+            var w = Writer.new()
+            if rower != ME { for n in [BOAT, 0] { w.varint(n) } }
+            for v in [0.0f64, 64.0, 0.0] { w.f64(v) }
+            for angle in [f32.nearest(yaw), 0.0] { w.f32(angle) }
+            if rower == ME {
+                w.bool(false)
+                var r = Reader.new(w.into_bytes())
+                c.m.steers(mut r)!
+            } else {
+                w.f32(f32.nearest(yaw))
+                w.bool(false)
+                c.gets("sync_entity_position", w)
+            }
+            to = yaw
+            left = if client < 770 { 10 } else { 3 }
+        }
+        c.waits(1)
+        if rower == ME {
+            seen = yaw
+        } else if left > 0 {
+            seen += turned(to - seen) / f64(left)
+            left -= 1
+        }
+        told.push(f64(c.heads.get(c.wears.first()!) ?? 0) * 360.0 / 256.0)
+        if tick >= late and (tick == late or told[tick - late] != goal) {
+            goal = told[tick - late]
+            nods = 3
+        }
+        if nods > 0 {
+            head += turned(goal - head) / f64(nods)
+            nods -= 1
+        }
+        most = most.max(turned(head - seen).abs())
+    }
+    return most
+}
+
+@test
+fn a_boat_that_turns_fast_is_never_askew() {
+    // Up to a third of a second behind.
+    for late in 1usize..8 { assert(furthest(754, ME, late) < 40.0, "{late}") }
+    for client in [754, 770] { for late in 0usize..2 { assert(furthest(client, OTHER, late) < 20.0, "{client} {late}") } }
 }
 
 @test
