@@ -2,14 +2,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { deflateSync } from 'node:zlib'
-import { MIDDLE, WORN, coated, dressCoats, feet, onHead, seen } from './coats.js'
+import { MIDDLE, WORN, betterUnder, coated, dressCoats, feet, onHead, seen } from './coats.js'
 import { itemId } from './data.js'
 import { Files } from './files.js'
 import { beneath } from './under.js'
 
 const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
 
-/** A picture of 16 dots by 16, black where `shows(column, row)`. */
+/** A picture of 16 dots by 16, black where `shows(column, row)`, or as much of it as that says, to 255. */
 function png (shows) {
   const chunk = (type, body) => {
     const size = Buffer.alloc(4)
@@ -20,7 +20,7 @@ function png (shows) {
   head.writeUInt32BE(16, 0)
   head.writeUInt32BE(16, 4)
   head.set([8, 6], 8)
-  const rows = Array.from({ length: 16 }, (_, r) => [0, ...Array.from({ length: 16 }, (_, c) => [0, 0, 0, shows(c, r) ? 255 : 0]).flat()])
+  const rows = Array.from({ length: 16 }, (_, r) => [0, ...Array.from({ length: 16 }, (_, c) => [0, 0, 0, Number(shows(c, r)) > 1 ? shows(c, r) : shows(c, r) ? 255 : 0]).flat()])
   return Buffer.concat([Buffer.alloc(8), chunk('IHDR', head), chunk('IDAT', deflateSync(Buffer.from(rows.flat())))])
 }
 
@@ -83,6 +83,19 @@ test('no stand-in that the game draws off its place has a block over it', () => 
   assert.deepEqual(over({ a: POST, b: SLAB }, { old: POST, other: SLAB }, { moved: id => id === 0 }), [0])
 })
 
+test('a coat goes along with a stand-in that the game draws as far off its place as the block', () => {
+  const laid = along => {
+    const [newest, client] = [jarOf({ spike: POST, base: SLAB }), jarOf({ old: POST, other: SLAB })]
+    const looks = ['spike', 'base'].map((name, i) => ({ parts: parts(name), shape: shaped(), states: [i], is: { collision: [] } }))
+    const { coats, not } = coated({ newest, client, left: [{ block: { name: 'new_spike', looks, facts: {} } }], under: id => parts(['old', 'other'][id]), moved: () => true, along })
+    if (not.length) return not[0].why
+    return dressCoats(new Files(newest, client, 767), coats).patterns.flatMap(states => states.map(([code]) => code))
+  }
+  assert.equal(laid(() => 0), 'shows')
+  assert.deepEqual(laid(() => 1), [4, 4])
+  assert.deepEqual(laid(id => id + 1), [4, 8])
+})
+
 test('a stand-in that would show may have another state in its place, but not under a sign', () => {
   const lies = { as: 7, carrier: {} }
   const asked = []
@@ -97,6 +110,34 @@ test('a stand-in that would show may have another state in its place, but not un
   assert.deepEqual(over({ slab: SLAB }, { old: SLAB }, { beneath: beneath(lies) }), [])
   assert.equal(over({ low: LOW }, { old: SLAB }, { name: 'new_wall_sign', beneath: beneath(lies) }), 'shows')
   assert.deepEqual(asked, [])
+})
+
+test('a block that acts otherwise on a carrier gets a coat, if what lies under that acts as it should', () => {
+  const [low, high] = [2, 8].map(top => { const box = [[5, 0, 5, 11, top, 11]]; return { collision: [], outline: box } })
+  const block = { name: 'new_button', looks: [{ states: [3], is: low }] }
+  const better = ({ on = high, at = low, bare = [], under } = {}) => {
+    const asked = []
+    const lay = off => { asked.push(...off); return off.map(({ block }) => ({ block, bare, unders: new Map(under ? [[block.looks[0], under]] : []) })) }
+    const names = betterUnder([{ block, looks: [{ look: block.looks[0], carrier: { is: on } }] }], lay, id => ({ is: id === 3 ? at : low }))
+    return [asked.length, names]
+  }
+  assert.deepEqual(better(), [1, ['new_button']])
+  assert.deepEqual(better({ on: low }), [0, []])
+  // Half a pixel is nothing a player feels.
+  assert.deepEqual(better({ on: { collision: [], outline: [[5, 0, 5, 11, 2.5, 11]] } }), [0, []])
+  assert.deepEqual(better({ at: high }), [1, []])
+  assert.deepEqual(better({ at: high, under: { as: 7 } }), [1, ['new_button']])
+  assert.deepEqual(better({ at: high, under: { carrier: { is: low } } }), [1, ['new_button']])
+  assert.deepEqual(better({ under: { carrier: { is: high } } }), [1, []])
+  // It would lose its look.
+  assert.deepEqual(better({ bare: [block.looks[0]] }), [1, []])
+})
+
+test('a sign that hangs has none where the game writes too near its board', () => {
+  const sign = (name, writes) => over({ slab: SLAB }, { old: SLAB }, { name, writes })
+  assert.equal(sign('new_hanging_sign', false), 'writing')
+  assert.deepEqual(sign('new_hanging_sign', true), [])
+  for (const name of ['new_wall_hanging_sign', 'new_sign', 'new_wall_sign']) assert.deepEqual(sign(name, false), [])
 })
 
 test('what the game colors by the biome has its picture painted, and nothing else has', () => {
@@ -119,6 +160,22 @@ test('a coat that is see-through goes as an item the game draws so', () => {
   const look = (name, veil, id) => ({ block: { name, facts: {}, looks: [{ parts: parts(name), states: [id], shape: { veil }, is: { collision: [] } }] }, bare: [] })
   const itemsOf = coats => { const { items, blocks } = dressCoats(new Files(jarOf({ glass: POST, wall: POST }), jarOf({}), 736), coats); return blocks.map(b => items[b[3]]) }
   assert.deepEqual(itemsOf([look('wall', 1, 1), look('glass', 2, 2)]), ['stone', 'ice'].map(itemId))
+})
+
+test('a block one sees through that only has cracks its stand-in lacks gets those and no more', () => {
+  const [BLOCK, ice] = [[[0, 0, 0], [16, 16, 16]], () => 190]
+  const [newest, client] = [jarOf({ cracked: [...BLOCK, (c, r) => c > 2 && c < 5 && r < 3 ? 255 : 190] }), jarOf({ ice: [...BLOCK, ice], cloudy: [...BLOCK, () => 230], stone: BLOCK })]
+  const look = { parts: parts('cracked'), shape: shaped({ shape: 'clear cube', veil: 2 }), states: [0], is: { collision: [[0, 0, 0, 16, 16, 16]] } }
+  const on = name => coated({ newest, client, left: [{ block: { name: 'brittle_ice', facts: {}, looks: [look] } }], under: () => parts(name) })
+  assert.equal(on('stone').not[0].why, 'cube')
+  // That lets less through than the block does, and no coat takes something away.
+  assert.equal(on('cloudy').not[0].why, 'cube')
+  const { coats } = on('ice')
+  assert.deepEqual([...coats[0].overs], [[look, 'block/ice']])
+  const files = new Files(newest, client, 777)
+  const { patterns } = dressCoats(files, coats)
+  assert.deepEqual(patterns, [[[0, 1, 2, 3, 4, 5, 6].map((n, i) => i ? (n - 1) * 8 + n : 0)]])
+  assert.deepEqual(files.files.get('assets/refract/models/coat/north/cracks_cracked.json').json.elements, [{ from: [11, 13, -0.003], to: [13, 16, -0.003], faces: { north: { uv: [3, 0, 5, 3], texture: '#all' } } }])
 })
 
 test('a head lies in front of the skull under it, which the game draws nearer than it is from 1.15 on', () => {
@@ -145,6 +202,25 @@ test('up to 1.12.2 a potted plant lies over the empty pot, which a pot is until 
   const over = box => find({ facts }, { is, states: [0] }, seen(jarOf({ plant: box }), parts('plant')))
   assert.deepEqual(over(POST), { as: 0 })
   assert.equal(over([POST[0], [10, 5, 10]]), null)
+})
+
+test('one of the game\'s own that is as wide and a little shorter lies under a block, if the coat hides it', () => {
+  const client = jarOf({ bud: POST })
+  client.files.set('blockstates/bud.json', { variants: { '': parts('bud')[0] } })
+  const is = { key: 1, outline: [], hard: 0, light: 0, dims: 0, solid: false, moved: false, replaced: false }
+  const facts = { class: 'AmethystClusterBlock', sound: 'any' }
+  const crystal = { ...is, collision: [[3, 0, 3, 13, 7, 13]] }
+  const under = (collision, box = POST) => {
+    const states = [{ id: 0, block: 'cluster', props: {}, is: crystal, facts }, { id: 1, block: 'bud', props: {}, is: { ...is, key: 2, collision }, facts }]
+    const find = beneath({ client, chosen: { states, empty: [], spare: [], free: [] }, protocol: 777, down: [0, 0, 1] })
+    return find({ facts }, { is: crystal, states: [0], shape: {} }, seen(jarOf({ crystal: box }), parts('crystal')))
+  }
+  assert.deepEqual(under([[3, 0, 3, 13, 5, 13]]), { as: 2 })
+  assert.deepEqual(under([[3, 2, 3, 13, 7, 13]]), { as: 2 })
+  // Three pixels are too many, a thinner one isn't as wide, and this one would show.
+  assert.equal(under([[3, 0, 3, 13, 4, 13]]), null)
+  assert.equal(under([[4, 0, 4, 12, 7, 12]]), null)
+  assert.equal(under([[3, 0, 3, 13, 5, 13]], [POST[0], [10, 5, 10]]), null)
 })
 
 test('an armor stand that faces south has the block on its head in the place it is for', () => {
