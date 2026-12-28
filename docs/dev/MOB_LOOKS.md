@@ -278,7 +278,7 @@ the water out of it. Its box stays, so it is rowed, hit, clicked and stood on as
 
 | | Where the stands are | Which way they stand |
 |---|---|---|
-| A player sits in it | On that player's head. The client has them there itself, in each picture it draws, so they are where the boat is, also in the boat its own player rows ahead of the server | A stand on somebody's head stands as they sit, and who sits in a boat sits its way. That holds as long as the stand's own head is turned less than 50 degrees from it, so that one is told each 15, and where the boat will face in some ticks (`AHEAD`): one that turns as fast as it can does 10 in a tick, and a head comes behind by the ticks the client takes to turn it and by all of the way to the server and back |
+| A player sits in it | On that player's head. The client has them there itself, in each picture it draws, so they are where the boat is, also in the boat its own player rows ahead of the server | A stand on somebody's head stands as they sit, and who sits in a boat sits its way. That holds as long as the stand's own head is turned less than 50 degrees from it, so that one is told each 15, and where the boat will face in some ticks (`AHEAD`): one that turns as fast as it can does 10 in a tick, and a head comes behind by the ticks the client takes to turn it and by all of the way to the server and back. A game that stood still for a moment makes up for up to ten ticks at once, so while it says nothing the boat is taken to turn on (`MADE_UP`) |
 | Nobody, or only mobs | 0.6 above the boat. They are told where the client has it in three ticks: a game takes ten for a boat's move up to 1.21.4, and three later | They all stand to the south, and their heads are turned. A game shows that at once |
 
 - How far below the head the boat is lies in the model, and so does how far ahead: one who is alone sits in the middle, two sit before and behind it, and who has a chest behind them a little before it (`SEATS`). A head is lower up to 1.20.1 (`liftOf`). So a hull is there five times in a pack, and an oar 33 times, but as
@@ -319,7 +319,7 @@ A mob Mojang changes in a later version comes out right by itself, as long as it
 - **A name stays when the player hides the screen's displays** with F1. A server isn't told of that key.
 - **On armor stands** (1.9 to 1.19.3) a mob has no shadow on the ground, and a cube gets no higher or wider. A pillager and a piglin hold their crossbow up while they load it, and an allay's arms hang down while it holds something.
 - **A fox that carries a tool or a block** (1.9 to 1.13.2) has the tool upright before its nose, and the block half as large again. What is flat, such as food or an emerald, lies in its mouth as it should.
-- **Who rides a strider sits a third of a block too low up to 1.15.2**, with their legs in it: these games seat them on its stand-in, which is a cow.
+- **Who rides a strider sits a third of a block too low up to 1.15.2**, with their legs in it: these games seat them on its stand-in, which is a sheep.
 
 ## What it costs
 
@@ -354,6 +354,7 @@ On armor stands, where a player gets half as many as the setting says, with the 
 | 1.19.3 | 0.15 ms | 0.091 ms | 0.133 ms | 1100 instead of 190 |
 
 With 32 pillagers around, of which each player sees 16 with their crossbows (run 51663285854), the looks take 0.035 ms on 1.9.4 and 0.066 ms on 1.12.2. With 32 bees (run 51666726047) they take 0.032 ms, 0.051 ms, and 0.041 ms on 1.13.2.
+With ten boats of poplar that are all rowed at once (`--mob poplar_boat --rows`, run 52222906165, two rounds of 30 seconds) they take 0.019 ms on 1.12.2, 0.020 ms on 1.16.5 and 0.021 ms on 1.19.2, and with displays 0.017 ms on 1.21.1.
 
 So 16 is below the aim, and 32 isn't. The frames say the same. Mojang's own games on GitHub's machines, which have no graphics card, with golems that turn in sight of the player (`tests/harness/scenes/mobs-on-armor-stands-cost.json`), in frames a second. In
 brackets those with the stand-ins:

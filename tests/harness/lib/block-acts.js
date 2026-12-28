@@ -19,14 +19,16 @@ export const ACTS = ['touch', 'open', 'closed', 'form', 'outline']
 /** What some clients get as another block than the mappings say, from the engine (`sent_as`): pairs of states, the real one first. */
 export function sentAs (protocol) {
   const text = fs.readFileSync(path.join(repoRoot(), 'engine/textures/alike.calx'), 'utf8')
-  const [stoned, chained] = [...text.matchAll(/if protocol >= (\d+) and protocol <= (\d+) \{/g)].map(([, first, last]) => protocol >= first && protocol <= last)
+  const [stoned, chained, spiked] = [...text.matchAll(/if protocol >= (\d+) and protocol <= (\d+) \{/g)].map(([, first, last]) => protocol >= first && protocol <= last)
   const stones = [...text.matchAll(/^ {4}\((\d+), (\d+), (\d+)\),/gm)].map(m => m.slice(1).map(Number))
+  const spikes = [...text.matchAll(/^ {4}\((\d+), (\d+), (\d+), (\d+)\),/gm)].map(m => m.slice(1).map(Number))
   const [chain, chains] = ['CHAIN', 'CHAINS'].map(name => Number(text.match(new RegExp(`^const ${name}: i32 = (\\d+)$`, 'm'))?.[1]))
   const bars = text.match(/^const BARS: \[i32; 6\] = \[(.+)\]$/m)?.[1].split(', ').map(Number)
-  if (chained === undefined || !stones.length || !chain || !chains || !bars) throw new Error('engine/textures/alike.calx is no longer written the way this reads it')
+  if (spiked === undefined || !stones.length || !spikes.length || !chain || !chains || !bars) throw new Error('engine/textures/alike.calx is no longer written the way this reads it')
   return [
     ...stoned ? stones.flatMap(([from, to, count]) => Array.from({ length: count }, (_, i) => [from + i, to + i])) : [],
-    ...chained ? Array.from({ length: chains * 6 }, (_, i) => [chain + i, bars[i % 6]]) : []
+    ...chained ? Array.from({ length: chains * 6 }, (_, i) => [chain + i, bars[i % 6]]) : [],
+    ...spiked ? spikes.flatMap(([first, count, ...walls]) => Array.from({ length: count }, (_, i) => [first + i, walls[i % 2]])) : []
   ]
 }
 

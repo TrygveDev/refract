@@ -13,7 +13,7 @@ import std.bytes.{find}
 import std.nbt.{Tag}
 import session.{Seen}
 import step.{Ctx, Handler, Quick}
-import steps.s578_735.store.{ANGRY, FALLING_BLOCK, FIRE_FIRST, FIRE_LAST, FISHING_BOBBER, HOGLIN, Kind, LIGHTNING_BOLT, MENU_ENCHANTMENT, PIGLIN, SPECTRAL_ARROW, STRIDER, Store, TRIDENT, Temper, WOLF, WOLF_ANGER, WOLF_FLAGS, ARROW, BEE, PARROT, attribute, biome, custom_stat, enchantment, has_attribute, is_fire, jumps, menu}
+import steps.s578_735.store.{ANGRY, FALLING_BLOCK, FIRE_FIRST, FIRE_LAST, FISHING_BOBBER, HOGLIN, Kind, LIGHTNING_BOLT, MENU_ENCHANTMENT, PIGLIN, SPECTRAL_ARROW, STRIDER, STRIDER_COLD, Store, TRIDENT, Temper, WOLF, WOLF_ANGER, WOLF_FLAGS, WOOL, WARM, COLD, ARROW, BEE, PARROT, attribute, biome, custom_stat, enchantment, has_attribute, is_fire, jumps, menu}
 import steps.s578_735.text
 import types.commands.{StandIn, tree, word}
 import types.fires.{Burning}
@@ -22,7 +22,7 @@ import types.sound.{numbered}
 import types.stats
 import types.substitute.{note}
 import types.tags.{TAG_LISTS, pass_tags}
-import types.v1161.{MAX_LIST, S_BYTE, S_COMPONENT, S_INT, S_OPTIONAL_COMPONENT, entry_value, heightmaps_spanning, next, particle_data, recipes, sections_burning, skip_value, slot}
+import types.v1161.{MAX_LIST, S_BOOLEAN, S_BYTE, S_COMPONENT, S_INT, S_OPTIONAL_COMPONENT, entry_value, heightmaps_spanning, next, particle_data, recipes, sections_burning, skip_value, slot}
 import wire.{MAX_STRING, Position, Reader, Writer}
 
 /// `world_event` types whose data is a registry ID: 2001 (block broken) a block state, 1010
@@ -72,14 +72,15 @@ impl Handler<Store> for SpawnEntity {
 }
 
 /// `spawn_entity_living` (vanilla `add_mob`): the type; the mobs whose metadata changes are
-/// remembered.
+/// remembered. A strider's color comes right behind it, as nothing else may be told of one that isn't cold.
 pub struct SpawnLiving {}
 
 impl Handler<Store> for SpawnLiving {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let id = try ctx.r.varint()
-        ctx.w.varint(id)
-        try ctx.r.copy_to(mut ctx.w, 16usize)
+        var w = Writer.new()
+        w.varint(id)
+        try ctx.r.copy_to(mut w, 16usize)
         let kind = try ctx.r.varint()
         if kind == WOLF {
             ctx.store.kinds.insert(id, Kind.Wolf)
@@ -97,9 +98,23 @@ impl Handler<Store> for SpawnLiving {
         } else {
             _ = ctx.store.kinds.remove(id)
         }
-        ctx.w.varint(try ctx.store.down.entity(kind))
-        ctx.r.copy_rest_to(mut ctx.w)
+        w.varint(try ctx.store.down.entity(kind))
+        ctx.r.copy_rest_to(mut w)
+        ctx.to_client("spawn_entity_living", w)
+        if kind != STRIDER { return }
+        w.clear()
+        w.varint(id)
+        wool(mut w, false)
+        w.u8(0xFF)
+        ctx.to_client("entity_metadata", w)
     }
+}
+
+// The wool of the sheep that a strider is, which is `cold` or not.
+fn wool(w: mut Writer, cold: bool) {
+    w.u8(WOOL)
+    w.varint(S_BYTE)
+    w.u8(if cold { COLD } else { WARM })
 }
 
 /// `entity_destroy` (vanilla `remove_entities`): only watched, to forget the entities whose
@@ -176,6 +191,10 @@ impl Handler<Store> for EntityMetadata {
             if kind == 3 and entry.index == WOLF_ANGER and entry.serializer == S_INT {
                 temper.angry = (try ctx.r.varint()) > 0
                 changed = true
+                continue
+            }
+            if kind == 7 and entry.index == STRIDER_COLD and entry.serializer == S_BOOLEAN {
+                wool(mut ctx.w, try ctx.r.bool())
                 continue
             }
             let index = index_578(kind, entry.index) else {

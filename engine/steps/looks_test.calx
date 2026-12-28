@@ -1879,7 +1879,7 @@ fn pairs_of(client: i32) -> (List<(i32, i32)>, List<(i32, i32)>) {
 
 @test
 fn a_stone_with_a_silverfish_is_sent_as_the_plain_stone_where_one_click_breaks_it() ! Error {
-    let stones = sent_as(754)
+    let stones = sent_as(393).filter(|pair| pair.0 < 10000 or pair.0 >= 37540)
     for client in protocols() {
         // 26.4 gets every block as it is.
         if client >= 778 { continue }
@@ -1887,7 +1887,7 @@ fn a_stone_with_a_silverfish_is_sent_as_the_plain_stone_where_one_click_breaks_i
         var rig = Rig.new(client, "newer_textures = false\nnewer_textures_1_8 = false\nnewer_textures_1_8_message = false")
         rig.login()
         let instead = client >= 393 and client < 755
-        assert(sent_as(client).len() == (if instead { 9usize } else { 0usize }) + (if client >= 107 and client < 735 { 54usize } else { 0usize }))
+        assert(sent_as(client).len() == (if instead { 9usize } else { 0usize }) + (if client >= 107 and client < 735 { 54usize } else { 0usize }) + (if client >= 477 and client < 755 { 80usize } else { 0usize }))
         for (stone, same) in stones {
             assert(rig.block(stone) == ["block_change"] and (try rig.shown()) == plain[usize.wrap(if instead { same } else { stone })], "{client}: {stone}")
         }
@@ -1914,6 +1914,21 @@ fn a_chain_is_iron_bars_where_a_lone_one_is_as_thin() ! Error {
                 let shown = if client >= 107 and client < 735 { bars } else { state }
                 assert(rig.block(state) == ["block_change"] and (try rig.shown()) == plain[usize.wrap(shown)], "{client}: {state}")
             }
+        }
+    }
+}
+
+@test
+fn a_spike_is_a_wall_of_its_color_where_there_is_one() ! Error {
+    // An icicle, dripstone and a sulfur spike, dry and hanging, and walls of diorite, granite and sandstone.
+    for client in protocols() {
+        if client >= 778 { continue }
+        let plain = below(client, Registry.BlockState)
+        var rig = Rig.new(client, "newer_textures = false\nnewer_textures_1_8 = false\nnewer_textures_1_8_message = false")
+        rig.login()
+        for (spike, wall) in [(35650, 24571), (35690, 21979), (35710, 23923)] {
+            let shown = if client >= 477 and client < 755 { wall } else { spike }
+            assert(rig.block(spike) == ["block_change"] and (try rig.shown()) == plain[usize.wrap(shown)], "{client}: {spike}")
         }
     }
 }
@@ -3217,6 +3232,79 @@ fn displays_over_stand_ins(from: usize) ! Error {
             assert(turns > 5, "{client}: {turns} blocks turned")
         }
     }
+}
+
+@test
+fn a_side_a_lid_and_crossed_planes_are_told_apart() {
+    // Up to 1.21.8 there are eight kinds of copper chests to show, each with 24 states.
+    for (client, chests) in [(762, 192), (767, 192), (772, 192), (773, 0), (777, 0)] {
+        let coats = looks_for(client).coats
+        var (sides, lids, upright) = (0, 0, 0)
+        for (first, count) in coats.runs() {
+            for state in first..first + count {
+                let (_, models) = coats.of(state) else continue
+                for m in models {
+                    assert(m.side >= 0 and m.side <= 6 and m.lid >= 0 and m.lid <= 4, "{client}: {state}")
+                    if m.side != 0 { sides += 1 }
+                    if m.lid != 0 {
+                        assert(m.side == 0 and not m.upright and state >= COPPER_CHEST and state < COPPER_CHEST + chests, "{client}: {state}")
+                        lids += 1
+                    }
+                    if m.upright {
+                        assert(m.side == 0 and models.len() == 1, "{client}: {state}")
+                        upright += 1
+                    }
+                }
+            }
+        }
+        assert(lids == chests and sides > 0 and upright > 0, "{client}: {sides}, {lids}, {upright}")
+    }
+}
+
+@test
+fn crossed_planes_come_flat_and_are_stretched_and_turned_by_their_display() ! Error {
+    // Once as wide and 8192 times as high, as VECTOR3.
+    let high = "3f800000460000003f800000"
+    // Half of 45 degrees and of the half turn that a game gives every item on display. 1.19.4 gives none, so there it is 45 degrees alone, the other way around.
+    let (corners, before_1_20) = ("000000003f6c835e00000000bec3ef15", "80000000bec3ef1500000000bf6c835e")
+    var tried = 0
+    for client in [762, 763, 764, 767, 773, 777] {
+        let coats = looks_for(client).coats
+        // A block that has such a model in some states and in others none, as a crystal on a wall.
+        var (stands, lies) = (-1, -1)
+        for (first, count) in coats.runs() {
+            if stands != -1 and lies != -1 { break }
+            stands = -1
+            lies = -1
+            for state in first..first + count {
+                let (_, models) = coats.of(state) else continue
+                if models[0].upright {
+                    assert(models.len() == 1 and models[0].side == 0 and coats.sides(state) == 1)
+                    stands = state
+                } else {
+                    lies = state
+                }
+            }
+        }
+        assert(stands != -1 and lies != -1, "{client}")
+        var rig = Rig.new(client, ON)
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        _ = rig.answer(LOADED)
+        var at = Writer.new()
+        for v in [2.5, 70.0, 1.5] { at.f64(v) }
+        at.u8(1)
+        assert(rig.does("position", at).is_empty())
+        let said = |got: List<(String, List<u8>)>| got.filter(|p| p.0 == "entity_metadata").map(|p| to_hex(p.1)).join(" ")
+        let up = said(try laid_with(mut rig, stands))
+        assert(up.contains(high) and up.contains(if client == 762 { before_1_20 } else { corners }), "{client}: {up}")
+        // One that is as it is has a display of its own, as nothing would take the stretch back.
+        let got = try laid_with(mut rig, lies)
+        assert(got.any(|p| p.0.starts_with("spawn_entity")) and got.any(|p| p.0 == "entity_destroy"), "{client}")
+        assert(not said(got).contains(high), "{client}: {said(got)}")
+        tried += 1
+    }
+    assert(tried == 6)
 }
 
 // The client's state for the block at 1, 70, 1 by the last packet of `got` that says one, or -1. The versions up to 1.16.1.

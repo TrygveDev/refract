@@ -196,7 +196,7 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Drowned | 0.6 × 1.95 | 1.13 | Zombie (1.8 to 1.12.2) | yes |
 | Evoker | 0.6 × 1.95 | 1.11 | Witch (1.8 to 1.10.2) | yes |
 | Evoker Fangs | 0.5 × 0.8 | 1.11 | a skull that comes out of the ground, on the head of an invisible Armor Stand (1.8 to 1.10.2) |  |
-| Fox | 0.6 × 0.7 | 1.14 | Wolf (1.8 to 1.13.2) | yes |
+| Fox | 0.6 × 0.7 | 1.14 | Ocelot (1.8 to 1.13.2) | yes |
 | Frog | 0.5 × 0.5 | 1.19 | Rabbit, **0.6 × 0.7** (1.8 to 1.8.9); Rabbit (1.9 to 1.18.2) | yes |
 | Frostbite | 0.6 × 1.95 | 26.4 | Zombie (1.8 to 26.3) | yes |
 | Glow Item Frame | 0.5 × 0.5 | 1.17 | Item Frame (1.8 to 1.16.5) |  |
@@ -243,7 +243,7 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Spruce Boat | 1.38 × 0.56 | 1.9 | Oak Boat (1.8 to 1.8.9) |  |
 | Spruce Boat with Chest | 1.38 × 0.56 | 1.19 | Oak Boat with a smaller chest (1.8 to 1.18.2) | yes |
 | Stray | 0.6 × 1.99 | 1.10 | Skeleton (1.8 to 1.9.4) | yes |
-| Strider | 0.9 × 1.7 | 1.16 | Cow (1.8 to 1.15.2) | yes |
+| Strider | 0.9 × 1.7 | 1.16 | Sheep (1.8 to 1.15.2) | yes |
 | Sulfur Cube | 0.49 × 0.49 | 26.2 | Slime (1.8 to 26.1.2) | yes |
 | Tadpole | 0.4 × 0.3 | 1.19 | Silverfish (1.8 to 1.12.2); Cod (1.13 to 1.18.2) | yes |
 | Text Display | 0 × 0 | 1.19.4 | Name of an invisible Armor Stand for each line (1.8 to 1.19.3) |  |
@@ -342,7 +342,7 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Drowned | shaking before it is a drowned, shaking before it is a frostbite (1.8 to 1.12.2) |
 | Evoker | celebrating, casting (1.8 to 1.10.2) |
 | Evoker Fangs | closing, and half of their size (1.8 to 1.10.2) |
-| Fox | colour, what it holds (1.8 to 1.13.2) |
+| Fox | what it holds (1.8 to 1.13.2) |
 | Frog | baby, tongue (1.8 to 1.18.2) |
 | Frostbite | shaking before it is a drowned, shaking before it is a frostbite (1.8 to 1.12.2) |
 | Glow Squid | baby, going dark when hit (1.8 to 1.16.5) |
@@ -380,7 +380,7 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Sniffer | sniffing and digging (1.8 to 1.19.3) |
 | Spruce Boat | shaking over bubbles (1.8 to 1.8.9) |
 | Spruce Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
-| Strider | shivering, saddle (1.8 to 1.15.2) |
+| Strider | saddle (1.8 to 1.15.2) |
 | Text Display | size, turning, alignment, background, shadow and see-through letters (1.8 to 1.19.3) |
 | Trader Llama | colour (1.8 to 1.10.2) |
 | Trident | glint (1.8 to 1.12.2) |

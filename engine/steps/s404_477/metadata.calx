@@ -25,12 +25,15 @@ fn coat(id: i32) -> i32 {
     return if id >= 0 and id < 11 { COATS[usize.wrap(id)] } else { 1 }
 }
 
-/// The fox, which 1.13 has as a wolf. One that sits or sleeps is a wolf that sits (`Fox.setFlag`, 1.14.4 jar;
-/// `EntityTameable.setSitting`, 1.13.2).
+/// The fox, which 1.13 has as an ocelot with the coat of a red cat, or of a siamese one if it lives in the snow. One that sits or sleeps is one that sits
+/// (`Fox.setFlag`, 1.14.4 jar; `EntityTameable.setSitting`, 1.13.2).
 const FOX: i32 = 27
+const FOX_TYPE: u8 = 15
 const FOX_FLAGS: u8 = 16
 const RESTS: u8 = 1 | 32
-const WOLF_FLAGS: u8 = 13
+const OCELOT_FLAGS: u8 = 13
+const RED: i32 = 2
+const SIAMESE: i32 = 3
 
 // Registry IDs of the LivingEntity subclasses in 1.14.
 fn living(kind: i32) -> bool {
@@ -120,11 +123,11 @@ fn name_tag(ctx: mut Ctx<Store>, id: i32) ! Error {
 pub fn entries(ctx: mut Ctx<Store>, id: i32, kind: i32, name: str, w: mut Writer) ! Error {
     var bed = Writer.new()
     var wake = false
-    // A cat's coat only arrives if it isn't the default one, and an ocelot's default is the wild one.
-    if kind == CAT and name == "spawn_entity_living" {
+    // A cat's coat or a fox's only arrives if it isn't the default one, and an ocelot's default is the wild one.
+    if (kind == CAT or kind == FOX) and name == "spawn_entity_living" {
         w.u8(OCELOT_COAT)
         w.varint(S_INT)
-        w.varint(coat(1))
+        w.varint(if kind == CAT { coat(1) } else { RED })
     }
     while let e = try next(mut ctx.r) {
         if kind == PLAYER and e.index == 12 and e.serializer == S_OPTIONAL_BLOCK_POS {
@@ -139,9 +142,15 @@ pub fn entries(ctx: mut Ctx<Store>, id: i32, kind: i32, name: str, w: mut Writer
             continue
         }
         if kind == FOX and e.index == FOX_FLAGS and e.serializer == S_BYTE {
-            w.u8(WOLF_FLAGS)
+            w.u8(OCELOT_FLAGS)
             w.varint(S_BYTE)
             w.u8(if (try ctx.r.u8()) & RESTS != 0 { 1u8 } else { 0u8 })
+            continue
+        }
+        if kind == FOX and e.index == FOX_TYPE and e.serializer == S_INT {
+            w.u8(OCELOT_COAT)
+            w.varint(S_INT)
+            w.varint(if (try ctx.r.varint()) == 1 { SIAMESE } else { RED })
             continue
         }
         // 1.13.2 has no poses at all, in whichever field.
