@@ -6,8 +6,8 @@ const TABLE = new URL('../../engine/gen/looks.bin', import.meta.url)
 /** `How.Swap` and `How.Worn` of the engine. A table of the second says more of each item, and what the items go as. */
 const SWAP = 0
 const WORN = 3
-// What stands in place of a side for the lid of a chest (coats.js).
-const LID = 7
+/** What stands in place of a side for the lid of a chest (coats.js). */
+export const LID = 7
 /** More than any item can be used. */
 export const MOST_USES = 2048
 
