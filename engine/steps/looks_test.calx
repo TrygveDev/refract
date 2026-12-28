@@ -644,16 +644,19 @@ fn a_client_whose_download_broke_off_is_offered_the_pack_once_more() ! Error {
     for client in CLIENTS {
         let plain = below(client, Registry.BlockState)
         let offer = if client < 765 { "resource_pack_send" } else { "add_resource_pack" }
+        // What the game shows of the first download goes away up to 1.16.5.
+        let again: List<str> = if client < 755 { ["close_window", offer] } else { [offer] }
         for second in [LOADED, FAILED, DECLINED] {
             var rig = Rig.new(client, ON)
             rig.login()
             assert(rig.server("chunk_batch_start", Writer.new()).contains(String(offer)) and rig.block(LITTER).is_empty())
-            assert(rig.fails() == [String(offer)] and rig.t.holding(), "{client}")
-            var r = Reader.new(rig.out.body(rig.out.to_client[0]))
+            assert(rig.fails() == again.map(|n| String(n)) and rig.t.holding(), "{client}: {rig.names()}")
+            var r = Reader.new(rig.out.body(rig.out.to_client[rig.out.to_client.len() - 1]))
             if client >= 765 { assert((try r.uuid()) == PACK) }
             assert((try r.string(MAX_STRING)) == URL and (try r.string(40)) == pack_for(client)!.sha1)
             assert(rig.answer(ACCEPTED).is_empty() and rig.t.holding())
-            assert(rig.answer(second) == ["block_change"] and not rig.t.holding(), "{client}")
+            let last = rig.answer(second)
+            assert(last == (if second == FAILED and client < 755 { ["close_window", "block_change"] } else { ["block_change"] }) and not rig.t.holding(), "{client}: {last}")
             assert(((try rig.shown()) != plain[usize.wrap(LITTER)]) == (second == LOADED), "{client}")
         }
         // Also in the world, to one who was let in meanwhile. The blocks there come once more when it has the pack.
@@ -664,7 +667,7 @@ fn a_client_whose_download_broke_off_is_offered_the_pack_once_more() ! Error {
         _ = rig.block(LITTER)
         rig.t.clock(50 + HOLD_TICKS)
         assert(rig.block(LITTER) == ["block_change", "block_change"])
-        assert(rig.fails() == [String(offer)] and not rig.out.resend and not rig.t.holding())
+        assert(rig.fails() == again.map(|n| String(n)) and not rig.out.resend and not rig.t.holding())
         assert(rig.answer(LOADED).is_empty() and rig.out.resend, "{client}")
     }
     // Beside a server's own it lies beneath that again.
@@ -1157,11 +1160,11 @@ fn on_1_8_an_answer_is_remembered() ! Error {
     assert(declined.answer(DECLINED) == ["block_change"] and declined.out.remember == some(String("no")))
     var failed = rig_told()
     _ = failed.remembered(String("yes"))
-    assert(failed.answer(FAILED) == ["resource_pack_send"] and failed.out.remember == none and failed.t.holding())
-    assert(failed.answer(FAILED) == ["chat", "block_change"] and failed.out.remember == some(String("yes")))
+    assert(failed.answer(FAILED) == ["close_window", "resource_pack_send"] and failed.out.remember == none and failed.t.holding())
+    assert(failed.answer(FAILED) == ["close_window", "chat", "block_change"] and failed.out.remember == some(String("yes")))
     // Who clicks on it later gets both tries again.
     assert(failed.says(String("/refract textures on")) == 0usize and failed.names() == ["resource_pack_send"])
-    assert(failed.answer(FAILED) == ["resource_pack_send"] and failed.answer(FAILED) == ["chat"])
+    assert(failed.answer(FAILED) == ["close_window", "resource_pack_send"] and failed.answer(FAILED) == ["close_window", "chat"])
 }
 
 @test
@@ -1582,7 +1585,8 @@ fn who_got_the_servers_alone_gets_the_joined_pack_once_it_is_made() ! Error {
         lost.t.set_state(State.Play)
         lost.login()
         _ = lost.server("custom_payload", made_of())
-        _ = lost.answer(FAILED)
+        // The game still has that one, so nothing else would take its picture of the download away, which stays up to 1.16.5.
+        assert(lost.answer(FAILED) == (if client < 755 { ["close_window", "resource_pack_send"] } else { ["resource_pack_send"] }), "{client}: {lost.names()}")
         assert(try offered_there(lost) == [String(plain)], "{client}")
         assert(lost.answer(LOADED).is_empty() and not lost.out.resend)
         _ = lost.server("custom_payload", made_of())
@@ -1959,7 +1963,7 @@ fn a_plugins_pack_brings_the_newer_sounds_too() ! Error {
             if fails {
                 // The one without them is many times smaller.
                 assert(says_in_world(mut rig, FAILED) == 0usize)
-                r = Reader.new(rig.out.body(rig.out.to_client[0]))
+                r = Reader.new(rig.out.body(rig.out.to_client[rig.out.to_client.len() - 1]))
                 assert((try r.string(MAX_STRING)) == JOINED, "{client}")
             }
             assert(says_in_world(mut rig, LOADED) == 1usize)
