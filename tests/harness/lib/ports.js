@@ -2,7 +2,7 @@
 //
 // A task name (or a number) picks a slot; a slot is 10 consecutive ports from 30000 up. The range
 // ends below 49152, where Windows starts handing out ephemeral ports, and never includes 25565. Linux
-// hands them out from 32768 on, so where many servers run there, pass a slot below 270.
+// hands them out from 32768 on, so a name picks one of the first slots there, and a number should be below 270.
 
 import net from 'node:net'
 import { hash32 } from './synth.js'
@@ -10,6 +10,8 @@ import { hash32 } from './synth.js'
 export const BASE = 30000
 export const SIZE = 10
 export const SLOTS = 1900 // 30000 .. 48999
+/** How many of them a name picks from. On Linux those below its ephemeral ports, with room for the slots `--at-once` takes after it. */
+export const NAMED = process.platform === 'linux' ? 256 : SLOTS
 
 export class PortInUseError extends Error {}
 
@@ -23,7 +25,7 @@ export function slotFor (task) {
     if (n < 0 || n >= SLOTS) throw new Error(`slot ${n} is outside 0..${SLOTS - 1}`)
     return n
   }
-  return hash32(String(task)) % SLOTS
+  return hash32(String(task)) % NAMED
 }
 
 /**
