@@ -12,7 +12,7 @@ import { alike as same } from '../blocks/boxes.mjs'
 import { gray, paint } from './blocks.js'
 import { itemId } from './data.js'
 import { leans as offBy } from './facts.js'
-import { BRIGHT, FLAT_X, FLAT_Z, ONE_SIDE, bare, lastOf, resolve, shaped, text, turnedBy } from './files.js'
+import { BRIGHT, FLAT_X, LEANS_BACK, ONE_SIDE, bare, lastOf, resolve, shaped, text, turnedBy } from './files.js'
 import { DEFINED, NAMED } from './items.js'
 import { moved as shifted } from './shapes.js'
 import { LID, TURNS, UPRIGHT, modelOf, packed, turnsOf, wayOf } from './shown.js'
@@ -80,8 +80,9 @@ function leafy (jar, model) {
 }
 
 // Such a leaf looks as much to the north or south as to the east or west, and a game takes for its light the one that its rounding comes to (`FaceBakery.calculateFacing`). To the north
-// and south that is 0.74 and to the others 0.5. So here a leaf lies the way that comes to the north or south, as the games' own classes answer for a cross that is `GROW` larger: all do up to 1.12.2.
-const flat = protocol => protocol < 393 || protocol >= DISPLAYS ? 0 : protocol < 477 ? FLAT_Z : FLAT_X
+// and south that is 0.74 and to the others 0.5. So it lies the way that comes to the north or south, as the games' own classes say of all such planes of coats: from 1.15 on they all do then, on
+// 1.14.4 all but one side of a lantern's ring, on 1.13 all but one of a calibrated sculk sensor. Up to 1.12.2 they do as they are, but for one side of that ring.
+const flat = protocol => protocol < 393 || protocol >= DISPLAYS ? 0 : protocol < 477 ? LEANS_BACK : FLAT_X
 // What `turnedBy` leaves out of the model of `parts`, or does to it.
 const worn = (files, parts) => (parts.some(p => p.once) ? ONE_SIDE : 0) + (parts.some(p => resolve(files.newest, p.model).elements?.some(isLeaf)) ? flat(files.protocol) : 0)
 
