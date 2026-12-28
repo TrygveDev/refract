@@ -4,13 +4,13 @@ import fs from 'node:fs'
 import path from 'node:path'
 import net from 'node:net'
 import os from 'node:os'
-import { installPlugin, settingsText, unread } from '../lib/backend.js'
+import { installPlugin, settingsText, startCalcite, unread } from '../lib/backend.js'
 import { encodeVarInt, readVarInt, splitFrames, scanFrames, frame, framePacket } from '../lib/framing.js'
 import { loadVersion, toProtocol, gameVersionOf, clientLibrary, PROTOCOLS } from '../lib/versions.js'
 import { packetTable, serializePacket, withoutPings } from '../lib/protocol.js'
 import { validateStream } from '../lib/validate.js'
 import { synthAll, synthPacket } from '../lib/synth.js'
-import { portsFor, slotFor, assertFree, PortInUseError, BASE, SIZE, SLOTS } from '../lib/ports.js'
+import { portsFor, slotFor, assertFree, PortInUseError, BASE, SIZE, SLOTS, NAMED } from '../lib/ports.js'
 import { parseSessionRecord, convertRecord } from '../lib/capture.js'
 import { buildFixture } from '../lib/fixtures.js'
 import { fixturesRoot } from '../lib/paths.js'
@@ -140,6 +140,8 @@ test('ports: stable per task, never 25565, and a taken port is named', async () 
   assert.equal(portsFor(3).base, BASE + 3 * SIZE)
   for (let s = 0; s < SLOTS; s++) assert.ok(!portsFor(s).all.includes(25565))
   assert.ok(BASE + SLOTS * SIZE <= 49152)
+  assert.ok(slotFor('steps/s047-107') < NAMED)
+  if (process.platform === 'linux') assert.ok(BASE + NAMED * SIZE <= 32768)
   const srv = net.createServer()
   await new Promise(resolve => srv.listen(0, '127.0.0.1', resolve))
   const { port } = srv.address()
@@ -147,6 +149,20 @@ test('ports: stable per task, never 25565, and a taken port is named', async () 
     await assert.rejects(assertFree([port]), (e) => e instanceof PortInUseError && e.message.includes(String(port)))
   } finally {
     await new Promise(resolve => srv.close(resolve))
+  }
+})
+
+test('Calcite is found by a relative path too', async () => {
+  const { backend: port } = portsFor('harness-unit-relative')
+  const stands = `require('node:net').createServer().listen(${port}, '127.0.0.1', () => console.log('Done (0.1s)!')); process.stdin.on('data', () => process.exit())`
+  const from = process.cwd()
+  // Windows looks for a program from here either way.
+  process.chdir(path.dirname(process.execPath))
+  try {
+    const server = await startCalcite({ port, calcite: `./${path.basename(process.execPath)}`, args: ['-e', stands] })
+    await server.stop()
+  } finally {
+    process.chdir(from)
   }
 })
 

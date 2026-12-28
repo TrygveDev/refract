@@ -1,8 +1,8 @@
 // The whole newer blocks a player on 1.8 sees (docs/dev/LEGACY_TEXTURES.md, "Whole blocks on 1.8"): over each side of the stand-in an armor stand
-// holds up a picture. Nothing can touch one, so all there is to see is whether each is where it belongs, and gone when its block is.
+// holds up a picture, and one in the place of a lantern has that in its hand. Nothing can touch one, so all there is to see is whether each is where it belongs, and gone when its block is.
 import { modelOf, named, shownOn, stateText, wayOf } from '../../../../../tools/textures/shown.js'
 import { below } from '../../../../../tools/textures/mappings.js'
-import { standFor } from '../../../../../tools/textures/plates.js'
+import { LAMP_STAND, standFor } from '../../../../../tools/textures/plates.js'
 import { at, spot } from '../context.js'
 import { listen } from '../entities.js'
 
@@ -10,7 +10,7 @@ import { listen } from '../entities.js'
 const MOST = 256
 const EYES = 1.62
 /** Above all that is put up. */
-const HIGH = 9
+const HIGH = 12
 const STAND = 30
 const PACKETS = /^(spawn_entity_living|entity_destroy|entity_metadata|entity_equipment)$/
 const name = id => stateText(id).replace(/\[.*$/, '')
@@ -18,7 +18,10 @@ const name = id => stateText(id).replace(/\[.*$/, '')
 const itemOf = ({ item }) => item?.blockId > 0 ? item.blockId * 16 + (item.itemDamage & 15) : null
 const quarters = degrees => (Math.round(degrees / 90) + 4) % 4
 
-/** The stands the client has that nobody sees: ID => { key, item }. The key says where one stands and how it holds what is on its head. */
+/** The stand for a side, or for a lantern, which is on none. */
+const standOf = (side, turn) => side < 0 ? { ...LAMP_STAND, feet: LAMP_STAND.feet.map((n, i) => i === 1 ? n - LAMP_STAND.lower * turn : n), sneaks: false, pose: [0, 0, 0] } : standFor(side, turn)
+
+/** The stands the client has that nobody sees: ID => { key, item }. The key says where one stands and how it holds what is on its head or in its hand. */
 function stands (packets) {
   const all = new Map()
   for (const { name, data } of packets) {
@@ -26,12 +29,13 @@ function stands (packets) {
     if (name === 'entity_destroy') for (const id of data.entityIds) all.delete(id)
     const one = all.get(data.entityId)
     if (!one) continue
-    if (name === 'entity_equipment' && data.slot === 4) one.item = itemOf(data)
+    if (name === 'entity_equipment' && (data.slot === 0 || data.slot === 4)) one.item = itemOf(data)
     if (name !== 'entity_metadata') continue
     for (const { key, value } of data.metadata) {
       if (key === 0) one.flags = value
-      if (key === 10) one.marker = (value & 0x11) === 0x11
-      if (key === 11) one.pose = [value.pitch, value.yaw, value.roll]
+      if (key === 10) one.marker = (value & 0x10) !== 0
+      // How it holds its head, and its right arm.
+      if (key === 11 || key === 14) one.pose = [value.pitch, value.yaw, value.roll]
     }
   }
   return new Map([...all].filter(([, s]) => s.marker && s.pose).map(([id, s]) => [id, { ...s, key: [s.x, s.y, s.z, quarters(s.yaw * 360 / 256), (s.flags & 2) !== 0, quarters(s.pose[0]), quarters(s.pose[2])].join() }]))
@@ -56,9 +60,10 @@ export default {
     let placed = []
     /** Which stands `block` has for a player whose eye is at `eye`: those that must be there, and those that may. */
     const wanted = ({ pos, plates }, [ex, ey, ez]) => plates.map(({ side, turn, item }) => {
-      const { feet, yaw, sneaks, pose } = standFor(side, turn)
+      const { feet, yaw, sneaks, pose } = standOf(side, turn)
       const key = [...[pos.x, pos.y + lift, pos.z].map((n, i) => n * 32 + feet[i]), yaw / 90, sneaks, quarters(pose[0]), quarters(pose[2])].join()
       const { x, y, z } = pos
+      if (side < 0) return { key, item, must: true }
       const [nx, ny, nz] = [[x, y - 1, z], [x, y + 1, z], [x, y, z - 1], [x, y, z + 1], [x - 1, y, z], [x + 1, y, z]][side]
       const covered = placed.some(b => b.pos.x === nx && b.pos.y === ny && b.pos.z === nz)
       return { key, item, must: !covered && [ey < y, ey > y + 1, ez < z, ez > z + 1, ex < x, ex > x + 1][side] }
@@ -89,9 +94,9 @@ export default {
     const place = async (id, pos) => { await server.order(`setblock ${spot(pos)} minecraft:${stateText(id)} strict`) }
     try {
       let eye = await stand(0, 0)
-      // Each way a block can have its pictures: the same on all sides, others on two of them, lying, and facing somewhere.
+      // Each way a block can have its pictures: the same on all sides, others on two of them, lying, and facing somewhere. And a lantern that hangs and one that stands, neither in water.
       const kinds = [...Map.groupBy(coats, c => c.pattern).values()].flatMap(([one]) => {
-        const ways = new Map(one.states.map((models, i) => [models.join(), one.first + i]).reverse())
+        const ways = new Map(one.states.map((models, i) => [models.join(), one.first + i]).filter(([, id]) => !stateText(id).includes('waterlogged=true')).reverse())
         return [...ways.values()]
       })
       // Two places are free below each, or its lower side isn't shown.
