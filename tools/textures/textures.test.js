@@ -7,9 +7,9 @@ import test from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { embedded, stale } from './build.js'
 import { CLIENTS, meta } from './clients.js'
-import { blocks, items, states } from './data.js'
+import { GUARD, LYING, blocks, items, states } from './data.js'
 import { Files, SINCE } from './files.js'
-import { dressWorn, restsFor, staysFor } from './items.js'
+import { NUMBERS, dressItems, dressWorn, restsFor, staysFor } from './items.js'
 import { MAPPINGS, sources } from './kept.js'
 import { below } from './mappings.js'
 import { placed as places, SPEAR } from './shapes.js'
@@ -284,20 +284,67 @@ test('what is made of a model that has changed shape since gets the newer one', 
   assert.equal(files.files.get('assets/minecraft/models/block/b.json').kind, 1)
 })
 
-test('a spear is drawn charged for somebody the server says so of, and for the player while the button is down', () => {
-  const hand = { type: 'minecraft:model', model: 'minecraft:item/iron_spear_in_hand' }
+// A client that lacks the iron spear and has a sword and a shield, and the newest one's files for these.
+const spearIn = protocol => {
   const held = { rotation: [0, 0, 0], translation: [0, 0, 0], scale: [1, 1, 1] }
-  const files = new Files(jar({
+  const shared = { 'item/generated': {}, 'item/iron_sword': { parent: 'item/handheld' }, 'item/shield': { parent: 'builtin/entity' } }
+  const model = name => ({ type: 'minecraft:model', model: `minecraft:item/${name}` })
+  const newest = jar({
+    ...shared,
     'item/spear_in_hand': { parent: 'item/generated', display: Object.fromEntries(['first', 'third'].flatMap(p => ['right', 'left'].map(h => [`${p}person_${h}hand`, held]))) },
-    ...Object.fromEntries(['generated', 'iron_spear', 'iron_spear_in_hand'].map(name => [`item/${name}`, {}])),
-    'items/iron_spear': { model: { type: 'minecraft:select', property: 'minecraft:display_context', cases: [{ when: ['gui'], model: { type: 'minecraft:model', model: 'minecraft:item/iron_spear' } }], fallback: hand } }
-  }), jar({ 'item/generated': {} }), 769)
+    'item/iron_spear': { parent: 'item/generated', textures: { layer0: 'item/iron_spear' } },
+    'item/iron_spear_in_hand': { parent: 'item/spear_in_hand', textures: { layer0: 'item/iron_spear_in_hand' } },
+    'items/iron_spear': { model: { type: 'minecraft:select', property: 'minecraft:display_context', cases: [{ when: ['gui'], model: model('iron_spear') }], fallback: model('iron_spear_in_hand') } }
+  })
+  const client = jar({ ...shared, 'item/shield': { ...shared['item/shield'], overrides: [{ predicate: { blocking: 1 }, model: 'item/shield_blocking' }] } })
+  const pictures = f => f.endsWith('.png')
+  return new Files({ ...newest, has: f => newest.has(f) || pictures(f), read: f => pictures(f) ? Buffer.alloc(33) : newest.read(f) }, { ...client, version: 'test' }, protocol)
+}
+const SPEAR_ID = items.get('iron_spear').id
+
+test('a spear is drawn charged for somebody the server says so of, and for the player while the button is down', () => {
+  const files = spearIn(769)
   files.spearDefinition('iron_spear')
   const [[name, { edits: [[, , said]] }]] = [...files.files].filter(([name]) => name.includes('/items/'))
   assert.equal(name, 'assets/minecraft/items/iron_spear.json')
   const { property, on_true: others, on_false: { property: selected, on_true: mine, on_false: rests } } = JSON.parse(said)
+  const hand = { type: 'minecraft:model', model: 'minecraft:item/iron_spear_in_hand' }
   assert.deepEqual([property, others.model, selected, rests], ['minecraft:using_item', 'refract:item/iron_spear_charged', 'minecraft:selected', hand])
   assert.deepEqual([mine.property, mine.keybind, mine.on_true.model, mine.on_false], ['minecraft:keybind_down', 'key.use', 'refract:item/iron_spear_own', hand])
+})
+
+test('up to 1.21.3 a spear has another look where it lies, and one on a shield for somebody else, whose game holds that up', () => {
+  const [own, lying, guard] = [SPEAR_ID, SPEAR_ID + LYING, SPEAR_ID + GUARD]
+  const missing = [{ name: 'iron_spear', id: SPEAR_ID, base: 'iron_sword' }]
+  // As the game does it: the last whose every number is reached.
+  const shown = (files, base, has) => {
+    const { json, edits } = files.files.get(`assets/minecraft/models/item/${base}.json`)
+    const { overrides } = json ?? JSON.parse(`{${edits.at(-1)[2].slice(1)}}`)
+    return overrides.findLast(({ predicate }) => Object.entries(predicate).every(([key, n]) => (has[key] ?? 0) >= n))?.model
+  }
+  const [both, flat, charged] = ['refract:item/iron_spear', 'item/iron_spear', 'refract:item/iron_spear_charged']
+
+  const numbered = spearIn(767)
+  const list = dressItems(numbered, missing, name => name)
+  assert.deepEqual(list.map(i => [i.id, i.as]), [[own, undefined], [lying, undefined], [guard, 'shield']])
+  const at = (base, id, more) => shown(numbered, base, { custom_model_data: NUMBERS + id, ...more })
+  assert.deepEqual([at('iron_sword', own), at('iron_sword', lying), at('shield', guard), at('shield', guard, { blocking: 1 })], [both, flat, both, charged])
+  // A real shield is still held up like one.
+  assert.deepEqual([shown(numbered, 'shield', {}), shown(numbered, 'shield', { blocking: 1 })], [undefined, 'item/shield_blocking'])
+
+  // 1.21.3 has the right light, and asks for a model by its name.
+  const named = spearIn(768)
+  assert.deepEqual(dressItems(named, missing, name => name).map(i => [i.id, i.as]), [[own, undefined], [guard, 'shield']])
+  assert.deepEqual(named.files.get('assets/minecraft/models/item/iron_spear.json').json, { parent: both, overrides: [{ predicate: { blocking: 1 }, model: charged }] })
+
+  const uses = name => ({ iron_sword: 250, shield: 336 })[name]
+  const worn = spearIn(340)
+  const { looks, bases } = dressWorn(worn, missing, name => name, uses, items)
+  const looksOf = Object.fromEntries(looks.map(i => [i.id, i]))
+  assert.deepEqual([own, lying, guard].map(id => (({ as, look, uses, carried }) => [as, look, uses, carried])(looksOf[id])), [['iron_sword', 1, 250, false], ['iron_sword', 2, 0, false], ['shield', 1, 0, true]])
+  assert.deepEqual(bases.map(b => [b.name, b.looks, b.worn]), [['iron_sword', 2, 1], ['shield', 1, 0]])
+  const by = (base, look, more) => shown(worn, base, { damage: look / uses(base), ...more })
+  assert.deepEqual([by('iron_sword', 1), by('iron_sword', 2), by('shield', 1), by('shield', 1, { blocking: 1 }), by('shield', 2, { blocking: 1 })], [both, flat, both, charged, 'item/shield_blocking'])
 })
 
 // Where the display `held` of a model puts the point `p`, as games from 1.9 on turn it: around z first, then y, then x.

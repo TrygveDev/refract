@@ -47,6 +47,7 @@ import steps.s777_778.own_lines
 import steps.s777_778.quiet.{quiet}
 import steps.s777_778.told.{tell}
 import steps.s777_778.unseen.{ENCHANTMENTS, STORED_ENCHANTMENTS, Unseen, leave_out, put, unshow}
+import textures.looks.{GUARD, LYING}
 import textures.trims.{LACKS_PATTERNS, PICTURED}
 import types.hashed.{Hashed}
 import types.parts.{Parts}
@@ -169,9 +170,9 @@ impl Items {
         try self.slot_at(mut r, mut w, 0, named, held, usual)
     }
 
-    /// A stack that somebody has on or in their hand (`set_equipment`): as `slot`, but for armor that the client would see as
+    /// A stack that somebody has on or, if `held`, in their hand (`set_equipment`): as `slot`, but for armor that the client would see as
     /// another (`armor`).
-    pub fn on_somebody(self, r: mut Reader, w: mut Writer) ! Error {
+    pub fn on_somebody(self, r: mut Reader, w: mut Writer, held: bool) ! Error {
         let count = try r.varint()
         if count <= 0 {
             w.varint(0)
@@ -188,7 +189,7 @@ impl Items {
                 item = leather
             }
         }
-        w.varint(try self.stand_in(item, mut patch, 0, true, stays_usual(item, self.client)))
+        w.varint(try self.stand_in(item, mut patch, 0, true, stays_usual(item, self.client), if held { GUARD } else { LYING }))
         patch.write(mut w)
     }
 
@@ -231,7 +232,7 @@ impl Items {
         w.varint(count)
         let item = try r.varint()
         var patch = try self.patch(mut r, if named { depth } else { depth + 1 })
-        w.varint(try self.stand_in(item, mut patch, depth, named, usual or (held and self.rests(item))))
+        w.varint(try self.stand_in(item, mut patch, depth, named, usual or (held and self.rests(item)), if named { 0 } else { LYING }))
         if named { try tell(mut patch, self.maps) }
         patch.write(mut w)
     }
@@ -239,8 +240,8 @@ impl Items {
     // Item `item` in the destination, as `types.item` does it: a stand-in's patch gets its mark
     // and name going down, and loses them going up. A `usual` one gets nothing of the pack's. What lies in another stack, at a
     // `depth` above 0, gets no wear for its look: a game that goes by the wear shows no more of it than its name, and all the steps
-    // would carry it for each of the thousands of stacks in somebody's boxes.
-    fn stand_in(self, item: i32, patch: mut Patch, depth: i32, named: bool, usual: bool = false) -> i32 ! Error {
+    // would carry it for each of the thousands of stacks in somebody's boxes. `further` says which look it is to have there, if it has more than one (`textures.looks.LYING`).
+    fn stand_in(self, item: i32, patch: mut Patch, depth: i32, named: bool, usual: bool = false, further: i32 = 0) -> i32 ! Error {
         // A stack that says itself what it plays is another disc than the game's.
         let song = if named and depth == 0 and self.maps.down() and not patch.says(JUKEBOX_PLAYABLE_778) { own_lines.song_of(item, self.client) } else { none }
         if self.maps.down() {
@@ -267,8 +268,10 @@ impl Items {
                 return try patch.settle(self.maps.ids, item, mapped, named, kinds)
             }
             let bare = self.bare(item, patch)
+            var there = item
             if let looks = self.looks {
-                if let (c, body) = looks.model(item) {
+                there = looks.there(item, further)
+                if let (c, body) = looks.model(there) {
                     _ = patch.give(c, c, body)
                 }
                 if not bare {
@@ -279,7 +282,7 @@ impl Items {
                         _ = patch.give(c, c, sent)
                     }
                 }
-                if depth == 0 { try looks.wear(item, mut patch) }
+                if depth == 0 { try looks.wear(there, mut patch) }
             }
             // Behind the wear, whose item writes no line, but hides one of its own.
             if named and depth == 0 { try own_lines.show(mut patch, item, song, self.songs, self.maps, self.client) }
@@ -287,7 +290,7 @@ impl Items {
                 _ = patch.give(DYED_COLOR_778, try self.dye(), dye)
                 if self.client >= HIDES_DYE_FROM { _ = try patch.leave_out(try self.dye()) }
             }
-            if let (shown, name, rarity) = self.goes_as(item, bare) {
+            if let (shown, name, rarity) = self.goes_as(there, bare) {
                 try patch.stand_for(self.maps.ids, item, name, rarity, named, kinds)
                 return try self.maps.item(shown)
             }

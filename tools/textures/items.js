@@ -75,11 +75,13 @@ function spear (files, name, model) {
   return `refract:item/${name}`
 }
 
-// The further looks of the spear `name` whose model for all places is `model`, as [what to add to its ID, model or models].
+// The further looks of the spear `name` whose model for all places is `model`, as [what to add to its ID, model or models]. From 1.21.2 on the light is right in all of them.
 function further (files, name, model) {
+  const out = [[GUARD, [model, files.chargingSpear(name, 'charged')]]]
+  if (files.protocol >= NAMED) return out
   const lying = bare(mainModel(files.newest.json(`items/${name}.json`).model).model)
   files.model(lying)
-  return [[LYING, lying], [GUARD, [model, files.chargingSpear(name, 'charged')]]]
+  return [[LYING, lying], ...out]
 }
 
 /**
@@ -165,17 +167,16 @@ export function dressItems (files, missing, named, more = new Map()) {
     const other = leather ?? uncolored(base, definition, flat)
     const shownAs = other ? named(other) : base
     out.push({ id, name, ...(other && { as: other }), worn: worn(files, name) })
-    const more = long ? further(files, name, model) : []
+    const spares = long ? further(files, name, model) : []
     if (protocol >= NAMED) {
       const own = `models/item/${name}.json`
-      // The light is right there wherever it is.
-      const [, up] = more.find(([add]) => add === GUARD)?.[1] ?? []
+      const [[, [, up]] = [0, []]] = spares
       if (up) out.push({ id: id + GUARD, name, as: 'shield' })
       if (bare(model) !== `item/${name}`) files.put(`assets/minecraft/${own}`, text({ parent: model, ...up && { overrides: [{ predicate: { blocking: 1 }, model: up }] } }))
       continue
     }
     const shows = [[shownAs, model]]
-    for (const [add, look] of more) {
+    for (const [add, look] of spares) {
       const as = add === GUARD ? 'shield' : other
       out.push({ id: id + add, name, ...(as && { as }) })
       number(as ? named(as) : base, id + add, look)

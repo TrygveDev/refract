@@ -44,6 +44,12 @@ pub enum How {
 /// The model number of an item is this plus its ID.
 pub const MODEL_BASE: i32 = 14000000
 
+/// What is added to the ID of a spear for a further look of it, which the table has as an item of its own (tools/textures/items.js). The first is for
+/// a stack that lies somewhere, up to 1.21.1: its usual model is pressed flat there and has the wrong light. The other is for the hand of somebody else, up to 1.21.3.
+/// It goes as a shield, which is the one thing that game shows held up when somebody uses it, and has another model then, for a charge.
+pub const LYING: i32 = 10000
+pub const GUARD: i32 = 20000
+
 /// A resource pack.
 pub struct Pack {
     /// The clients it is for.

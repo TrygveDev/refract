@@ -1001,7 +1001,8 @@ impl Handler<Store> for SetEquipment {
             let slot = try ctx.r.u8()
             ctx.w.u8(slot)
             note(mut ctx)
-            try ctx.store.down.on_somebody(mut ctx.r, mut ctx.w)
+            // The two hands come first.
+            try ctx.store.down.on_somebody(mut ctx.r, mut ctx.w, slot & 0x7F < 2)
             if (slot & 0x80) == 0 {
                 break
             }
