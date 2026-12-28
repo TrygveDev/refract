@@ -670,6 +670,7 @@ impl Handler<Store> for Told {
         } else if channel == WAKE {
             // It has done what it is for, and the last says that there may be more.
             if try ctx.r.bool() { ctx.woke() }
+            if ctx.store.coats.signs_left { try coats.lay(mut ctx) }
             // Step s773_774 has something due too, and takes it.
             if ctx.words.client < SPEARS_FROM { ctx.pass() }
         } else if channel == HEARD {

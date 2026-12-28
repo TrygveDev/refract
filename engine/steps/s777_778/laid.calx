@@ -26,6 +26,7 @@ module steps.s777_778.laid
 import gen.solid.{ICY, SOLID}
 import in_the_way.{Aim}
 import picks.{along}
+import steps.s777_778.hanging.{FIRST, hangs}
 import steps.s777_778.plates.{STANDS_IN, Waiting}
 import steps.s777_778.smoke.{Smoke}
 import textures.looks.{COAT_IDS, Coats, How, Model, Under, looks_for}
@@ -83,6 +84,9 @@ const PUSHED: i32 = 12
 
 /// In `Coated.shut`: the block two below is solid. On 1.8 what shows the lower side is as bright as that place, so it would be black.
 const TWO_BELOW: i32 = 64
+
+/// How many signs that hang get their coat or lose it in one look, as the client is told the words of each again, which go through all of the steps. The others are next (`Laid.signs_left`).
+const SIGNS: i32 = 32
 
 /// What is in a section: each block's place in the order chunk data has them, `(y * 16 + z) * 16 + x`, over 16 bits of its state and 3 of
 /// how many models it has. They are in that order here too.
@@ -340,6 +344,8 @@ pub struct Laid {
     next: i32
     /// The blocks that go without their coat for now, as what is written on them can't be shown on it (`hanging`).
     bare: Set<i64> = Set<i64>()
+    /// Whether the last look left signs for the next one (`SIGNS`).
+    pub signs_left: bool = false
     // The chests whose lids are on their way down.
     falling: List<i64>
     // What `nearest` found last, and how many displays there are at each distance. Kept, so that
@@ -923,6 +929,8 @@ impl Laid {
         let at = self.at else return out
         out.reserve(2 * self.most)
         self.looked = some(at)
+        self.signs_left = false
+        var signs = 0
         let eye = (at.0, at.1 + EYES, at.2)
         for old in self.left { gone(old, mut out) }
         self.left.clear()
@@ -938,6 +946,13 @@ impl Laid {
             if not self.bare.is_empty() and self.bare.contains(key) { continue }
             let state = kinds[near.kind].state
             var under = kinds[near.kind].under.place
+            if under > 0 and hangs(state) and not self.swaps(near.at) {
+                signs += 1
+                if signs > SIGNS {
+                    if let old = mut self.shown.find(key) { old.turn = self.turn }
+                    continue
+                }
+            }
             let leans = kinds[near.kind].under.leans
             var way = if self.plates { (0, 0, 0, ring_of(near.away)) } else if kinds[near.kind].under.unseen { (0, 0, 0, 0) } else { moved(near.at, near.away, eye) }
             var (first, ids, was, moved_before, had) = (0, IN_ORDER, 0, way, 0)
@@ -1001,9 +1016,22 @@ impl Laid {
         for (key, old) in self.shown { if old.turn != self.turn { left.push(key) } }
         for key in left {
             let old = self.shown.remove(key) else continue
-            gone(old, mut out)
             // Of a block that is another now the client is told by the packet that says so.
-            if old.under > 0 and self.state_at(place_of(key)) == old.state { out.push(Said.Over(place_of(key), old.state)) }
+            let still = old.under > 0 and self.state_at(place_of(key)) == old.state
+            // The one the player is to write on can't wait.
+            if still and hangs(old.state) and not self.bare.contains(key) {
+                signs += 1
+                if signs > SIGNS {
+                    self.shown.insert(key, old)
+                    continue
+                }
+            }
+            gone(old, mut out)
+            if still { out.push(Said.Over(place_of(key), old.state)) }
+        }
+        if signs > SIGNS {
+            self.signs_left = true
+            self.looked = none
         }
         if self.smoke.wanted {
             self.smoke.clear()
@@ -1253,6 +1281,45 @@ fn what_lies_under_a_coat_is_told_when_it_comes_and_goes() {
     assert(laid.under(at, one) == none and told_of(mut laid, at) == lies and laid.under(at, one) == some(lies))
     laid.unload(0, -2)
     assert(told_of(mut laid, at) == 0 and laid.shown.is_empty())
+}
+
+// How many get something else under their coat now, and how many their stand-in again.
+fn swapped(said: List<Said>) -> (i32, i32) {
+    var (under, over) = (0, 0)
+    for one in said {
+        match one {
+            Said.Under(_, _) => under += 1,
+            Said.Over(_, _) => over += 1,
+            _ => {},
+        }
+    }
+    return (under, over)
+}
+
+@test
+fn a_street_of_signs_comes_and_goes_a_few_at_a_time() {
+    for client in [477, 573, 735, 760] {
+        let looks = looks_for(client)
+        var laid = Laid.new()
+        laid.serve(client)
+        laid.dress(looks.coats, looks.how, MOST, unders: looks.coats.unders.copy())
+        laid.went((0.5, 64.0, 0.5))
+        for i in 0..100 { laid.set(Position { x: i % 10, y: 65, z: i / 10 }, FIRST) }
+        for n in [32, 32, 32, 4] {
+            assert(laid.due() and swapped(laid.look()) == (n, 0), "{client}")
+            assert(laid.signs_left == (n == 32))
+        }
+        assert(not laid.due() and laid.shown.len() == 100usize)
+        // The player opens one, and is far away before the others are bare. That one doesn't wait for them.
+        laid.went((-60.5, 64.0, 0.5))
+        assert(swapped(laid.look()) == (0, 32) and laid.signs_left)
+        var next: Position? = none
+        for (key, _) in laid.shown { next = some(place_of(key)) }
+        laid.bares(next!, true)
+        assert(swapped(laid.look()) == (0, 33) and not laid.swaps(next!), "{client}")
+        for n in [32, 3] { assert(swapped(laid.look()) == (0, n), "{client}") }
+        assert(not laid.signs_left and not laid.due() and laid.shown.is_empty())
+    }
 }
 
 @test

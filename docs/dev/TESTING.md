@@ -1652,7 +1652,8 @@ with 100 pages, each in that version's own format (`lib/large-client.js`). First
 build the player's translator, on a server with compression and on one without. A player whose game takes the pack with the newer textures gets
 the whole join after their answer. A player up to 1.16.5 goes down a shaft, past the height at which the [window onto the world](WHOLE_HEIGHT.md)
 moves and the land around them is sent once more. Last, a player with the pack from 1.19.4 on sprints
-through a town in which one block in eight is a newer one with displays over it (`lib/town.js`). A tick of that has a limit too, 20,000 turns. It prints the slowest packet of each version and fails when one is over its limit.
+through a town in which one block in eight is a newer one with displays over it (`lib/town.js`). A tick of that has a limit too, 20,000 turns. From 1.13 on they also
+walk away from a street of 256 written signs that hang, and back. It prints the slowest packet of each version and fails when one is over its limit.
 
 ```sh
 calx build --release --fuel tools/xlate/xlate.calx -o build/xlate

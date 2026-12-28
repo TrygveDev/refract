@@ -294,6 +294,8 @@ Up to 1.19.2 a game has no sign that hangs, so it is one of oak that stands or l
   The editor of a jungle sign opens a tick later on 1.19 to 1.19.2: those games keep the block their player put down, here the lent one, until the server has said it is through with the click.
 - **Its two sides** are read and written as [those of any other](../steps/notes/s762_763.md), as the sign under the coat is turned for who stands behind it.
 - **The lines of cracks** a dig leaves are drawn on the sign that isn't there, so they float over the board.
+- **A street of shops comes 32 signs at a time** (`SIGNS` in `laid.calx`), because the words of each are sent anew when it gets its coat or loses it, and go through all of the steps. The host comes back for the others in the next ticks (`Ctx.come_back`). With 500 at once a call
+  took up to 3.6 million turns, and those past some 220 lost their words. Now it takes 0.3 million at most, and `slowest.js` walks past 256 of them.
 
 Not on 1.9 to 1.13.2: those games have one wood for signs. If that were lent, each real sign would be nothing but its words 33 blocks away. Up to 1.12.2 a pack can't add letters either, only change the picture of those there are.
 

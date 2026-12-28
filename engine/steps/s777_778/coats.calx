@@ -139,6 +139,7 @@ pub fn lay(ctx: mut Ctx<Store>) ! Error {
     if not ctx.store.coats.due() { return }
     let said = ctx.store.coats.look()
     try tell(mut ctx, said)
+    if ctx.store.coats.signs_left { ctx.come_back() }
 }
 
 /// The piston at `at` goes out toward `way` (`Laid.pushed`).

@@ -67,7 +67,7 @@ impl Boards {
     /// The server says that `data` is on the sign at `at`. Gives whether it has to be without its coat.
     pub fn told(mut self, at: Position, data: own Tag) -> bool {
         let key = at.pack_xzy()
-        let bare = self.writes == some(key) or lowered(data, self.client) == none
+        let bare = self.writes == some(key) or not can_lower(data, self.client)
         self.all.insert(key, data)
         return bare
     }
@@ -148,6 +148,21 @@ const NAMED: i32 = 735
 const FORESEES: i32 = 759
 /// The number the first letter has on the first line, for a game before `NAMED` (`FREE` in tools/textures/signs.js).
 const FREE: i32 = 0xE000
+
+// Whether `lowered` gives something.
+fn can_lower(data: Tag, client: i32) -> bool {
+    let Tag.Compound(m) = data else return false
+    for name in SIDES {
+        let words = m.find(name) else continue
+        let Tag.Compound(side) = words else return false
+        for (k, v) in side {
+            if k != "messages" and k != "filtered_messages" { continue }
+            let Tag.List(lines) = v else return false
+            if lines.any(|line| not is_plain(line, client)) { return false }
+        }
+    }
+    return true
+}
 
 /// `data` of a sign with its words, on both of its sides, in the letters of one that hangs, for a game of protocol `client`. None if they can't say it.
 pub fn lowered(data: Tag, client: i32) -> Tag? {
@@ -254,6 +269,9 @@ fn is_off(v: Tag) -> bool { return if let Tag.Byte(n) = v { n == 0 } else { fals
 
 // Which of the letters one is, or of those the games before 1.16 have too (`fewer`), if it is any.
 fn place_of(fewer: bool, letter: i32) -> i32? {
+    // Nearly all are in the first run.
+    let most = run_at(fewer, 0usize)
+    if letter >= most.0 and letter <= most.1 { return some(letter - most.0) }
     let count = if fewer { FEWER.len() } else { LETTERS.len() }
     var (low, high) = (0usize, count)
     while low < high {
