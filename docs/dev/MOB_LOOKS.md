@@ -248,13 +248,14 @@ times as large at most. A happy ghast's body is four blocks wide and stands on t
 |---|---|
 | 1.9 to 1.13.2 | An item's look goes by how worn it is (`tools/textures/worn.js`), and each part has a second model in red. Pictures have to be square, so they are filled up with nothing. No side says that the item colors it (`uncolored`): up to 1.10.2 a shield would, as its banner is, and black without one. The models are on the items with the most room, but never on a helmet, which a stand wears as armor whatever its model is, nor on armor of leather, which the game colors brown. What finds no room there goes on a pair of elytra (`SPARE` in `mobs.js`) |
 | 1.9 to 1.14.4 | What a stand wears is drawn from behind too. So a flat box has one side only (`from_behind`), or the two show in stripes |
+| 1.14 to 1.14.4 | The parts of a mob are drawn in no fixed order, and a dot one sees half through hides what is drawn behind it later. So the spots that shine on a warden have only the dots nobody sees through there (`OVER_IT` in `mobs.js`) |
 | 1.9 to 1.16.1 | What a stand wears is as bright as the place it looks from, which is its feet if it has no size |
 | 1.16.2 to 1.19.3 | It is as bright as the brightest place the stand would reach if it had a size |
 
 **A way and a turn aren't told alike.** The game takes three ticks for a stand's new place and way, and turns its head at once. So all parts of a mob get their places together, for three ticks later, and each part's turn goes out when it is
 due, for how the client has the mob in that moment (`Easing`). A stand always gets its way with its place: a move without one stops a turn that isn't done.
 
-**Time.** While a mob moves, its stands are told something in every tick, and a packet doesn't come in every tick. So the engine asks for a turn a tick later (`Output.wakes_each`), and stops as soon as all of a player's mobs are at rest. The parts of the nearest eight turn every tick within 16 blocks, those of the others every other tick, and farther off than 32 blocks every third (`every`). Of squids it is the nearest two, because all of one turns all the time.
+**Time.** While a mob moves, its stands are told something in every tick, and a packet doesn't come in every tick. So the engine asks for a turn a tick later (`Output.wakes_each`), and stops as soon as all of a player's mobs are at rest. The parts of the nearest eight turn every tick within 16 blocks, those of the others every other tick, and farther off than 32 blocks every third (`every`). Of squids it is the nearest two, because all of one turns all the time. Five glow squids, as many as the game lets live around a player, take 0.04 to 0.10 ms of a tick for each player, and a pen with 32 of them 0.10 to 0.14.
 
 **Hitting and clicking.** The mob's own box is that of its stand-in, which is there and not seen. A stand without a size lets the crosshair and arrows through, so a part is on one of those wherever it can be (`is_thin`):
 
