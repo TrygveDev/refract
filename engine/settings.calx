@@ -42,22 +42,22 @@ pub struct Setting {
 /// in `plugin/README.md`, and read it where it is needed.
 pub fn catalog() -> List<Setting> {
     return [
-        Setting { key: "debug", default: Value.Flag(false), about: "Debug mode. Warns of each packet Refract fails to translate, and logs a summary of what it\n# lost, dropped or substituted when the player leaves. See Debug mode in plugin/README.md." },
-        Setting { key: "trace", default: Value.Flag(false), about: "Also log each packet of a connection: direction, state, names, sizes and, for digging,\n# block, inventory and entity packets, their key fields. Needs debug = true." },
-        Setting { key: "trace_players", default: Value.Names([]), about: "Trace only these players, by name, such as [\"Steve\"]. Empty traces every player." },
-        Setting { key: "trace_skip", default: Value.Names(default_skip()), about: "Packets the trace leaves out, by their name on either side. The defaults are movement,\n# chunk and keep-alive traffic." },
-        Setting { key: "trace_lines_per_tick", default: Value.Number(40), min: 1, max: 1000, about: "The most trace lines one connection logs in one server tick. The rest are counted and\n# reported as skipped." },
-        Setting { key: "whole_height", default: Value.Flag(false), about: "Minecraft 1.16.5 and older has 256 blocks of height, and an overworld is 384 high. With true, players\n# on those versions see the 256 blocks around them, at their real heights between y 56 and 176, and can go\n# everywhere from y -64 to 319. With false they always see the same 256, and true_heights says which.\n# See The whole height in plugin/README.md." },
-        Setting { key: "true_heights", default: Value.Flag(false), about: "Only with whole_height = false: which 256 blocks of an overworld players on 1.16.5 and older see.\n# false: the lowest 256, moved up by 64. They can go everywhere up to y 191, but every height\n# they read is 64 too high (the sea is at 127) and clouds hang at ground level.\n# true: y 0 to 255 at the real heights. Below y 0 they see nothing and can't dig: y 0 is bedrock\n# to them. Also set allow-flight=true in server.properties, or they are kicked for flying where a\n# cave is open at y 0. Never use true for a world whose ground is below y 0, such as a flat world:\n# those players would be stuck under the bedrock. See True heights in plugin/README.md." },
-        Setting { key: "newer_textures", default: Value.Flag(true), about: "Show newer blocks and items to players on older versions as they really look, with a small\n# resource pack their game asks them about when they join. On its first start Refract fetches the\n# textures from Mojang and makes the packs in plugins/refract/files/textures. Players who say no,\n# or a server without them, get the closest old ones, as with false. Nearly every item has its\n# look, and from 1.9 on most blocks near the player. See Newer textures in plugin/README.md." },
-        Setting { key: "newer_sounds", default: Value.Flag(true), about: "Let players on 1.8 to 26.3 hear newer sounds as they really are, such as steps on deepslate, with\n# recordings in the same resource pack. Needs newer_textures. The first player of a version has Refract fetch\n# them from Mojang, once, and who joins after that gets them: up to 13 MB more for a player to\n# download, once. With false, or while they aren't there, players hear the closest old sound." },
-        Setting { key: "newer_textures_displays", default: Value.Number(1024), min: 0, max: 1024, about: "Many newer blocks, such as stairs and doors, have no free place in an older game. Players on 26.3\n# and older who took the pack see them because Refract lays displays over the nearest, up to this many\n# for each player. Up to 1.19.3 it is armor stands nobody sees, at most half as many, because those games\n# are slower with them, and on 1.8 a quarter. Fewer cost weak computers less. With 0 there are none, and these blocks look like\n# the closest old ones. Needs newer_textures." },
-        Setting { key: "newer_mobs", default: Value.Number(32), min: 0, max: 256, about: "Players on 1.9 and newer who took the pack see mobs that are newer than their game as they really look,\n# such as copper golems. Displays show each of a mob's parts, for the nearest so many mobs of each player.\n# Up to 1.19.3 it is armor stands nobody sees, for at most half as many mobs, and newer blocks get fewer of\n# them meanwhile. The others look like the closest older mob, and with 0 all of them do. Needs newer_textures." },
-        Setting { key: "newer_textures_1_8", default: Value.Flag(false), about: "The same for players on 1.8 to 1.8.9, by itself and off, because of a bug in Minecraft 1.8.7,\n# 1.8.8 and 1.8.9 that Mojang fixed in 1.9: the game crashes when a player accepts any server's\n# resource pack and the game folder has no folder named server-resource-packs. Making that empty\n# folder once prevents it. With true, everyone on 1.8 is offered the pack." },
-        Setting { key: "newer_textures_1_8_message", default: Value.Flag(true), about: "While newer_textures_1_8 is false: a message in the chat that tells players on 1.8 of the pack and\n# of that bug, and lets each of them turn it on once they have made the folder, or download it\n# themselves. It comes at every join until they have answered, and /refract textures brings it\n# back. With false they are told nothing and see the closest old blocks and items." },
-        Setting { key: "newer_textures_joined_mb", default: Value.Number(25), min: 0, max: 50, about: "Only for a server with a resource pack of its own (resource-pack in server.properties). Players on\n# 1.20.2 and older can have one server's pack at a time, so Refract makes one out of both, and this\n# server hands it out. That is done for a pack of up to this many MB. With 0, or a bigger pack, they\n# get the server's own as it is, and no newer textures." },
-        Setting { key: "attack_cooldown_1_8", default: Value.Flag(true), about: "Since Minecraft 1.9 a blow does less harm the sooner it follows the last one. The server holds players on\n# 1.8 to 1.8.9 to that too, and their game doesn't tell them. With true they see a thin line under the crosshair\n# while their weapon loads. It is a subtitle, and makes way for the titles of the server. A server where nothing\n# has to load, because players have a high attack speed there, never shows it." },
-        Setting { key: "newer_textures_source", default: Value.Text(String()), about: "Where to fetch Minecraft's client from, if this server can't reach Mojang's: the address of a\n# copy of 26.4.1's client.jar on a web server that answers range requests. What comes is checked\n# as if it came from Mojang." },
+        Setting { key: "debug", default: Value.Flag(false), about: "Log translation warnings and a summary when each player leaves. The summary counts lost,\n# dropped and replaced packets. See Debug mode in plugin/README.md." },
+        Setting { key: "trace", default: Value.Flag(false), about: "Log packets for each connection. Includes direction, state, names, sizes and key fields for\n# digging, blocks, inventories and entities. Requires debug = true." },
+        Setting { key: "trace_players", default: Value.Names([]), about: "Trace only the players listed here, for example [\"Steve\"]. An empty list traces everyone." },
+        Setting { key: "trace_skip", default: Value.Names(default_skip()), about: "Skip packets by name on either side of the connection. By default the trace skips movement,\n# chunks and keep-alives." },
+        Setting { key: "trace_lines_per_tick", default: Value.Number(40), min: 1, max: 1000, about: "Limit trace lines per connection per server tick. The log counts extra lines as skipped." },
+        Setting { key: "whole_height", default: Value.Flag(false), about: "Let players on 1.16.5 and older reach all 384 blocks of the overworld, from y -64 to 319.\n# Their game shows 256 blocks at a time. With true, the view moves with the player. F3 shows the\n# server height between y 56 and 176. With false, true_heights chooses a fixed view.\n# See The whole height in plugin/README.md." },
+        Setting { key: "true_heights", default: Value.Flag(false), about: "Choose a fixed view for players on 1.16.5 and older. Only applies with whole_height = false.\n# false shows y -64 to 191. F3 reads 64 too high. Sea level reads 127 and clouds sit near the ground.\n# true shows y 0 to 255 at the server heights. Players see bedrock at y 0 and cannot dig below it.\n# With true, set allow-flight=true in server.properties to prevent kicks over caves open at y 0.\n# This disables the flight check for everyone. Keep true_heights = false in flat worlds or anywhere\n# the ground is below y 0, or players get stuck under bedrock. See True heights in plugin/README.md." },
+        Setting { key: "newer_textures", default: Value.Flag(true), about: "Offer players a resource pack with newer block and item textures when they join. From 1.9 on,\n# it covers most nearby blocks and nearly every newer item. On first start Refract downloads textures\n# from Mojang and builds packs in plugins/refract/files/textures. If players decline or the pack is\n# unavailable or off, they see similar older blocks and items. See Newer textures in plugin/README.md." },
+        Setting { key: "newer_sounds", default: Value.Flag(true), about: "Include newer sounds, such as footsteps on deepslate, for players on 1.8 to 26.3. Requires\n# newer_textures. The first visit on each version starts a download from Mojang. Players who join\n# once it finishes download up to 13 MB extra once. Until then, or with false, they hear similar older sounds." },
+        Setting { key: "newer_textures_displays", default: Value.Number(1024), min: 0, max: 1024, about: "Limit how many nearby blocks, such as stairs and doors, get newer textures through displays per\n# player on 1.19.4 to 26.3. Players on 1.9 to 1.19.3 use half as many invisible armor stands. On 1.8\n# they use a quarter. Lower this if players get low frame rates. At 0 these blocks look like similar\n# older blocks. Requires newer_textures." },
+        Setting { key: "newer_mobs", default: Value.Number(32), min: 0, max: 256, about: "Limit how many nearby mobs, such as copper golems, get new models per player on 1.9 and newer.\n# On 1.9 to 1.19.3 the limit is half as high. Each mob uses armor stands that would otherwise show\n# blocks. Beyond the limit, or for all newer mobs at 0, players see similar older mobs.\n# Requires newer_textures." },
+        Setting { key: "newer_textures_1_8", default: Value.Flag(false), about: "Offer the pack to everyone on 1.8 to 1.8.9. Leave this off unless all these players have a folder\n# called server-resource-packs in their game folder. An empty folder is enough. Without it, accepting\n# any server pack crashes Minecraft 1.8.7 to 1.8.9. Mojang fixed this in 1.9." },
+        Setting { key: "newer_textures_1_8_message", default: Value.Flag(true), about: "When newer_textures_1_8 is false, show the crash warning in chat on 1.8. Players can create the\n# folder and enable the pack, download it themselves or decline. The message appears at each login\n# until they answer. Type /refract textures to see it again. With false, players see older textures\n# and no message." },
+        Setting { key: "newer_textures_joined_mb", default: Value.Number(25), min: 0, max: 50, about: "Set the maximum size of your own pack in MB (resource-pack in server.properties). Games on\n# 1.20.2 and older can load one server pack, so Refract combines both packs and serves the result.\n# If you set 0 or your pack exceeds the limit, players get your pack alone without newer textures." },
+        Setting { key: "attack_cooldown_1_8", default: Value.Flag(true), about: "Show a thin line under the crosshair on 1.8 to 1.8.9 while a weapon recharges. Since 1.9, hitting\n# again too soon deals less damage. The server applies that rule on 1.8 too. The line uses a subtitle\n# and gives way to server titles. It stays hidden when high attack speed removes the cooldown." },
+        Setting { key: "newer_textures_source", default: Value.Text(String()), about: "If the server cannot reach Mojang, enter the URL of a copy of Minecraft 26.4.1's client.jar.\n# The host must support range requests. Refract checks the file just as it checks downloads from Mojang." },
     ]
 }
 
@@ -108,7 +108,7 @@ impl Settings {
         let tree = match parse(text) {
             ok(t) => t,
             err(e) => {
-                out.problems.push("config.toml isn't TOML, so every setting has its default: {e}")
+                out.problems.push("Could not parse config.toml. Using all defaults. {e}")
                 return out
             },
         }
@@ -119,12 +119,12 @@ impl Settings {
         let all = catalog()
         for (key, value) in table {
             let at = out.position(key) else {
-                out.problems.push("config.toml has `{key}`, which isn't a setting; it is ignored")
+                out.problems.push("Ignoring unknown setting `{key}` in config.toml")
                 continue
             }
             match read_value(all[at], value) {
                 ok(v) => out.values[at] = v,
-                err(why) => out.problems.push("`{key}` in config.toml {why}; it keeps its default"),
+                err(why) => out.problems.push("`{key}` in config.toml {why}. Using the default"),
             }
         }
         return out
@@ -253,7 +253,7 @@ fn read_value(s: Setting, value: Toml) -> Value ! String {
 
 /// `config.toml` with every setting at its default, each under its comment.
 pub fn default_text() -> String {
-    var out = String("# Refract's settings. Changes apply to connections made after the server restarts.\n")
+    var out = String("# Refract settings. Restart the server to apply changes to new connections.\n")
     for s in catalog() {
         out.push_str("\n# {s.about}\n{s.key} = {toml_value(s.default)}\n")
     }

@@ -18,7 +18,7 @@ import { gameVersionOf } from './versions.js'
 import { read } from '../../../tools/textures/sounds.js'
 
 /** What the plugin says when it couldn't make a pack with sounds. */
-const NOT_MADE = /hear the closest old sounds for newer ones: (.*)/
+const NOT_MADE = /hear older sounds because (.*)/
 /** What it says after a start, when the packs from before are up again. */
 const UP = /Newer sounds are ready for players on/
 /** A call that took too long, so nothing it did has happened. Making a pack goes on after one, but late. */

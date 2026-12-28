@@ -63,7 +63,7 @@ pub fn done(g: GlobalCtx, target: u64) -> bool ! AbiError {
     let (_, players) = waiting(g)
     if not r.ok {
         wait(g, 0, [])
-        if let err(_) = g.log(LOG_LEVEL_WARN, "Newer mobs keep their stand-ins: a file of the newer textures can't be read ({r.error})") { return true }
+        if let err(_) = g.log(LOG_LEVEL_WARN, "Players see older mobs because Refract could not read a texture file ({r.error})") { return true }
         return true
     }
     var made = if let before = kept_as(g, String(SO_FAR)) { before } else { List<u8>() }

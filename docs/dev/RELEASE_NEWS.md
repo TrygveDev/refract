@@ -9,6 +9,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 
 0.4.0 is out, with everything on `main` up to a924ad779. [Its news](releases/0.4.0/github.md) say it. What came after that goes here, and from here into the files of the next version before its release.
 
+- **On 1.8, the pack warning now tells you to create the folder first.** On 1.19.2 and older, the chat warning tells you which version to use when the server requires signed chat.
 - **A player whose download of the pack breaks off is offered it once more.** Before they played with stand-ins until they joined again. 1.21.3 now and then drops a download by itself.
 - **A download that breaks off no longer hides the game on 1.13 to 1.16.5**, on a server with a resource pack of its own. "Downloading file" stayed over the whole screen until the player joined again. On 1.17 to 1.20.2 the game asked whether to go on without the server's pack, which was there. That question now goes away by itself.
 - **Players up to 1.20.1 are no longer thrown out with "Timed out" as they come into the world** of a server with a resource pack of its own. It could happen to anyone who took more than 15 seconds to say yes and load it, more often the slower their connection.
