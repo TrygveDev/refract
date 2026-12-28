@@ -298,6 +298,7 @@ to 1.12.2. Fewer than 30 of them are full cubes.
 old a sugar cane is (*seen* in Mojang's own 1.9.4 and 1.12.2). That gives 33 more, and six doors and six gates. Such a file has to say what all states of the block look like, so it begins with the game's own look for those that aren't lent (`lineFile` in `blocks.js`). That one is
 first because the bits that fly off a block that breaks are always of the first part, whatever the state: cherry leaves on an oak's break into bits of oak leaves, as they did when they were a stand-in. In `old.js` such a state has a line of its own,
 `oak_leaves#normal?check_decay=false,decayable=true`, and `BESIDES` has the blocks it is done for.
+A server's pack lies above the player's own there. So the old leaves, cane, doors and gates keep the pictures and models a player's pack has for them, but lose a blockstates file of its own, such as one with several bushy leaves in turn (*read in code*).
 
 | Lines | The real block then goes as |
 |---|---|
