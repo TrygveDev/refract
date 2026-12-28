@@ -366,12 +366,16 @@ export function leaning (r, turn) {
   return [turned(r.origin, turn), axis.map(n => Math.abs(n)), r.angle * sign, r.rescale ?? false]
 }
 
+// A moving picture's first frame (`first` in files.js).
+const STILL = /^refract:([a-z0-9_/]+)_still$/
+
 /**
  * Every dot that shows of a look, with its place in the world, as a text: the same for a model and for that model
  * cut in pieces. `jar` has the models, `newest` the pictures. `plain`: without what the biome colors.
  */
 export function dots (jar, newest, parts, plain = false) {
-  const own = name => bare(name).replace(new RegExp(`^${PAINTED}$`), '$1')
+  // Of one that stands still the original has its dots on top.
+  const own = name => bare(name).replace(new RegExp(`^${PAINTED}$`), '$1').replace(STILL, '$1')
   return JSON.stringify(parts.map(p => [p].flat().map(({ model, x: tilt = 0, y: spin = 0, uvlock, ...rest }) => {
     const { elements, textures, flat } = resolve(jar, model)
     const turn = { x: tilt, y: spin }

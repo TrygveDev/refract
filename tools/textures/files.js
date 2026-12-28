@@ -412,6 +412,13 @@ export class Files {
     this.put(`assets/refract/models/${as}.json`, edit(file, edits.sort((a, b) => a[0] - b[0])))
   }
 
+  /** The first frame of the moving picture `name`, as one that stands still. */
+  first (name) {
+    const picture = `${name}_still`
+    this.files.set(`assets/refract/textures/${picture}.png`, sheet(16, [[`textures/${name}.png`, [[0, 0, 16, 16, 0, 0]]]]))
+    return `refract:${picture}`
+  }
+
   /**
    * The model `name` cut along the holes in its pictures, for blocks the client draws without. `holed` says
    * of a picture whether it has any, `as` gives the name of another picture in place of one, for `mark`, and `plain`
