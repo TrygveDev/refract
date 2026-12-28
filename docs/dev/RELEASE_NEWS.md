@@ -15,6 +15,7 @@ Up to #849 it is said in [the news of 0.4.0](releases/0.4.0/github.md), which is
 - Who gets very many recipes at once and stands still has them in the book within a few seconds. Up to 1.18.2 that took 10 to 14 seconds, and up to 1.21.1 7 or 8.
 - Who takes the pack in the middle of a visit sees the newer items as themselves in the recipe book and the stonecutter at once, and not only after joining again.
 - **The stonecutter offers everything a newer block can be cut into**, on every version. It offered what the block it looks like can be cut into: deepslate had 11 of its 17 on 1.14 to 1.16.5, tuff 6 of 13, and polished calcite 2 of 7 on 26.3.
+- **What hangs over an ominous trial spawner before it falls grows, turns and shines on 1.19.4 to 1.20.4**, with its sparks, as on 26.4. It was an item that hung there without moving, and dark at night.
 
 ## Picture
 
