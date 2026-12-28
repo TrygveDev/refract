@@ -24,8 +24,9 @@ export function hasPack (protocol) {
  * Answers every offer the way the game does when the player says yes: accepted, the download, and
  * loaded or failed. Call it right after `connect`, before that has been waited for. Returns the
  * offers, each with its `url`, and once it is answered `done`, with `loaded` or an `error`.
+ * With `no` the player says no, and with `after` it takes them so many milliseconds to say anything.
  */
-export function takePacks (client) {
+export function takePacks (client, { no = false, after = 0 } = {}) {
   const offers = []
   const modern = client.protocol > 775
   const reply = (offer, result) => {
@@ -37,7 +38,12 @@ export function takePacks (client) {
     const row = { url: offer.url }
     offers.push(row)
     try {
-      reply(offer, 3)
+      if (after) await new Promise(resolve => setTimeout(resolve, after))
+      reply(offer, no ? 1 : 3)
+      if (no) {
+        row.done = true
+        return
+      }
       const response = await fetch(offer.url)
       const sha1 = crypto.createHash('sha1').update(Buffer.from(await response.arrayBuffer())).digest('hex')
       const good = response.status === 200 && sha1 === offer.hash

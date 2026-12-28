@@ -23,7 +23,7 @@ export function faultLines (lines, username) {
 export function pluginFaults (lines) {
   return lines.flatMap(l => {
     const own = LINE.exec(l)?.[1]
-    if (own) return /^(\w{1,16}: |Translation error)/.test(own) || /\/(WARN|ERROR)\]/.test(l) ? [own] : []
+    if (own) return /^Translation error/.test(own) || /\/(WARN|ERROR)\]/.test(l) ? [own] : []
     const said = /\/(?:WARN|ERROR)\]: (Plugin refract (?!runs native without a sandbox).*)$/.exec(l)?.[1]
     return said ? [said.replace(/ \(fault \d+ of \d+\).*$/, '')] : []
   })
