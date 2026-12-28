@@ -39,6 +39,9 @@ pub fn pair(at: usize) -> Place { return (8, u8.wrap(at)) }
 /// The same as `number`, for one that goes. The steps are shown another one going than the one they know, which kinds of packets that come later still tell of.
 pub fn leaver(at: usize) -> Place { return (9, u8.wrap(at)) }
 
+/// The same as `number`, for an armor stand. The steps remember of an entity whether it is a display, so to them the two can't be one.
+pub fn stand(at: usize) -> Place { return (10, u8.wrap(at)) }
+
 /// No place.
 pub const NONE: Place = (0, 0)
 
@@ -63,8 +66,9 @@ pub fn put(body: Writer, places: [Place; 3], bytes: mut List<u8>) {
 /// The number that stands for all others: of those over newer blocks (`textures.looks.COAT_IDS`), because `steps.s736_751` goes by it.
 pub const NUMBER: i32 = -540123457
 
-/// The one that goes (`leaver`).
+/// The one that goes (`leaver`), and the armor stand (`stand`).
 const LEAVER: i32 = -540123313
+const STAND: i32 = -540123169
 
 const WHERE: [f64; 3] = [20418.31726, 97.52819, -31207.64093]
 
@@ -74,6 +78,7 @@ fn mark(kind: u8) -> List<u8> {
     match kind {
         1 => w.varint(NUMBER),
         9 => w.varint(LEAVER),
+        10 => w.varint(STAND),
         2 => w.i64(0x6A91D3C75B2E48F7),
         3 => { for v in WHERE { w.f64(v) } },
         4 => { for v in [0.71828175f32, 0.3183099f32, -0.5772157f32] { w.f32(v) } },
@@ -91,7 +96,7 @@ fn mark(kind: u8) -> List<u8> {
 // How long the place at `at` is, or none if what is there can't be it.
 fn length(kind: u8, at: usize, bytes: List<u8>) -> usize? {
     let end = match kind {
-        1 | 9 => {
+        1 | 9 | 10 => {
             // Four bytes that go on and one that doesn't.
             if at + 5 > bytes.len() or bytes[at + 4] & 0x80 != 0 { return none }
             for i in at..at + 4 { if bytes[i] & 0x80 == 0 { return none } }
