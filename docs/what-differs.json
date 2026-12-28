@@ -81,6 +81,7 @@
   {"up_to": "1.15.2", "from": "1.9", "what": "a chain is iron bars, so one that lies is a grille as high as a block", "how": "its own game"},
   {"up_to": "1.15.2", "what": "cave vines can't be climbed", "how": "measured"},
   {"up_to": "1.15.2", "what": "netherite armor looks like dark leather armor when worn", "how": "measured"},
+  {"up_to": "1.14.4", "what": "where two biomes meet, the colors of grass, leaves and water change in steps of four blocks and not in a frayed line", "how": "read in code"},
   {"up_to": "1.13.2", "readme": "A lectern opens as the book on it."},
   {"up_to": "1.13.2", "from": "1.9", "readme": "Without the resource pack, some newer windows, such as the loom's, open as older ones."},
   {"up_to": "1.13.2", "what": "a horse's copper armor looks like iron armor, and its netherite armor like diamond armor", "how": "measured"},
