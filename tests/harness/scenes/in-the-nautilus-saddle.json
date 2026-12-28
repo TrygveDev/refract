@@ -65,6 +65,18 @@
     {"key": "e"},
     {"wait": 900},
     {"shot": "the own inventory again"},
+    {"key": "Escape"},
+    {"command": "gamerule immediate_respawn true"},
+    {"command": "summon nautilus 0.5 -57 5.5 {Tags:[\"n\"],Silent:1b,Owner:[I;1,2,3,4],Rotation:[0f,0f],equipment:{saddle:{id:\"minecraft:saddle\",count:1}}}"},
+    {"wait": 1000},
+    {"command": "ride {player} mount @e[tag=n,limit=1]"},
+    {"wait": 1000},
+    {"command": "damage {player} 100 minecraft:generic"},
+    {"wait": 3000},
+    {"shot": "back after dying in the saddle"},
+    {"key": "e"},
+    {"wait": 900},
+    {"shot": "the own inventory after dying"},
     {"key": "Escape"}
   ]
 }
