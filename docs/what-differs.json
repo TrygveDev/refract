@@ -21,7 +21,7 @@
   {"up_to": "1.20.4", "from": "1.9", "what": "with the pack, an armadillo walks and looks around like the real one, but rolls up without a movement", "how": "read in code"},
   {"up_to": "1.20.4", "what": "in adventure mode a tool that may break a block only in one state, or with something in it, cracks it in every other too, and it comes back", "how": "read in code"},
   {"up_to": "1.20.4", "what": "a restart that sends everyone on to another address (`restart-transfer-address`) tells them to join again instead", "how": "measured"},
-  {"up_to": "1.20.4", "from": "1.19.4", "what": "with the pack, a wind charge is a little darker from below than it should be", "how": "its own game"},
+  {"up_to": "1.20.4", "from": "1.19.4", "what": "with the pack, a wind charge is a little darker from below than it should be", "how": "measured"},
   {"up_to": "1.20.4", "from": "1.19.4", "what": "with the pack, a right click does nothing for a fifth of a second while a wind charge is right before the player", "how": "read in code"},
   {"up_to": "1.20.4", "from": "1.12", "what": "an item from a saved hotbar with an enchantment above level 255 has it at 255", "how": "measured"},
   {"up_to": "1.20.4", "what": "a player whose size a plugin changed, or a mob it made larger, looks as large as any other, and is hit where the changed one is", "how": "measured"},
