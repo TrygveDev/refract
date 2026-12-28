@@ -1,0 +1,38 @@
+{
+  "commands": [
+    "gamerule minecraft:spawn_mobs false",
+    "gamerule minecraft:advance_time false",
+    "gamerule minecraft:spawn_wardens false",
+    "time set 6000",
+    "weather clear",
+    "kill @e[type=!player]",
+    "fill -8 -61 -8 12 -61 12 smooth_stone",
+    "setblock 0 -60 4 sculk_sensor",
+    "setblock 2 -60 4 calibrated_sculk_sensor[facing=north]",
+    "setblock 4 -60 4 calibrated_sculk_sensor[facing=east]",
+    "setblock 6 -60 4 daylight_detector",
+    "fill 8 -60 3 10 -60 5 glass",
+    "setblock 9 -60 4 sculk_sensor[waterlogged=true]",
+    "fill -6 -60 6 -6 -60 9 sculk_sensor",
+    "setblock 0 -60 10 calibrated_sculk_sensor",
+    "item replace entity {player} hotbar.0 with minecraft:stone 16",
+    "item replace entity {player} hotbar.1 with minecraft:iron_hoe"
+  ],
+  "steps": [
+    { "key": "1" },
+    { "stand": [3.5, 1, 0.5], "look": [3.5, 0, 4.5] }, { "wait": 2500 }, { "shot": "sensors" },
+    { "stand": [9.5, 1, 1.5], "look": [9.5, 0, 4.5] }, { "wait": 1500 }, { "shot": "a sensor in water" },
+    { "stand": [0.5, 0, 2.2], "look": [0.5, 0.3, 4.5] }, { "wait": 1500 }, { "shot": "a sensor aimed at" },
+    { "stand": [0.5, 0, 2.2], "look": [0.5, 0.3, 4.5] }, { "wait": 500 }, { "hold": "w", "ms": 550 }, { "wait": 600 }, { "shot": "on a sensor" },
+    { "command": "data get entity {player} Pos" },
+    { "stand": [-5.5, 0, 4.2], "look": [-5.5, 0.5, 12.5] }, { "wait": 1000 }, { "hold": "w", "ms": 1700 }, { "wait": 600 }, { "shot": "over a row of sensors" },
+    { "command": "data get entity {player} Pos" },
+    { "stand": [0.5, 0, 2.2], "look": [0.5, 0.45, 4.5] }, { "wait": 800 }, { "right": 80 }, { "wait": 900 }, { "shot": "a stone put on a sensor" },
+    { "command": "execute if block 0 -60 3 stone run say the stone is in front" },
+    { "command": "execute if block 0 -59 4 stone run say the stone is on top" },
+    { "command": "fill 0 -60 3 0 -59 3 air" }, { "command": "setblock 0 -59 4 air" },
+    { "stand": [0.5, 0, 8.2], "look": [0.5, 0.3, 10.5] }, { "wait": 800 }, { "key": "2" }, { "wait": 300 },
+    { "press": "left" }, { "wait": 250 }, { "shot": "a sensor while it is dug" }, { "wait": 1500 }, { "release": "left" }, { "wait": 500 }, { "shot": "a sensor dug" },
+    { "expect": "block 0 -60 10 minecraft:air" }
+  ]
+}
