@@ -28,7 +28,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - **A block in a sulfur cube faces back on 1.9 to 1.19.3** too, and stays in the cube's middle when the cube falls over.
 - **A game's own blocks no longer flash as another when the pack comes while one plays, on 1.9 to 1.13.2.** That happened to the first players after a server start: for a moment an oak door was a warped one.
 - **1.19 to 1.21.4**: with the pack, the frame around carrots, potatoes and nether wart fits how far they have grown. It was up to three pixels too low, so a click at the top of a plant went past it. Up to 1.21.1 one click no longer breaks a block of pale moss, which takes a moment to dig.
-- **Icicles look like icicles** on 1.19.4 to 1.21.8 too. They were dripstone there.
+- **Icicles look like icicles** on 1.17 to 1.21.8 too. They were dripstone there.
 - **Icicles and sulfur spikes that fall look like themselves** on 1.19.4 to 1.21.8 with the pack, and sulfur spikes up to 26.1.2. They were dripstone on their way down.
 - **A shelf stands still when it is clicked on 1.19 to 1.20.2** with the pack. Most of them lay flat at their own foot for a moment. And it shows cracks while it is dug, up to 1.21.8.
 - **Wind charges are themselves on 1.19.4 to 1.20.4**, with the pack, both a player's and a breeze's: the wind blows and turns, they fly as they should, and one can be hit back as easily as on 26.4. Up to 1.20.2 they were bullets of a shulker.

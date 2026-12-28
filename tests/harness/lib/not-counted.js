@@ -26,18 +26,18 @@ export function notCounted (acts) {
 /** What of the block `name` isn't counted, and why: `[what, why]`. The rest is as `nearerOnes` has it: `both` of its states are in `body` and in `outline` too. */
 function said (name, { body, outline, both, of, nearer, other, unfit }) {
   const parts = [
-    [both, 'All of it', 'No block of that game has its form, neither to bump into nor to aim at.', both === of ? '' : 'Its other states count.'],
-    [outline - both, 'Its outline', 'No block of that game has that outline and is right to bump into as well.', 'What one bumps into counts.'],
-    [body - both, 'What one bumps into', 'No block of that game is right to bump into and has its outline as well.', 'Its outline counts.']
+    [both, 'All of it', 'No block in this version matches both the collision shape and the outline.', both === of ? '' : 'Its other states count.'],
+    [outline - both, 'Its outline', 'No block in this version matches the outline while keeping the right collision shape.', 'The collision shape counts.'],
+    [body - both, 'What one bumps into', 'No block in this version matches the collision shape while keeping the right outline.', 'Its outline counts.']
   ].filter(([many]) => many)
   const why = []
   if (nearer.size) {
     const [who, seen] = hiddenBest(name, [...nearer.keys()].sort())
-    why.push(nearer.size > 1 ? 'Nearer are only blocks that players meet as themselves.' : `Nearer is only \`${who}\`, which players meet as itself.`)
-    why.push(nearer.size > 1 ? `The one a display would hide best is \`${who}\`, and ${Math.floor(seen)} % of it would still be seen.` : `Under a display ${Math.floor(seen)} % of it would still be seen.`)
+    why.push(nearer.size > 1 ? 'All closer matches are blocks players already see in the world.' : `The only closer match is \`${who}\`. Players already see that block in the world.`)
+    why.push(nearer.size > 1 ? `A display hides \`${who}\` best, but ${Math.floor(seen)} % would still show through.` : `Even with a display, ${Math.floor(seen)} % would still show through.`)
   }
-  if (other.size) why.push(`What has the one is further off in the other than what the block goes as: ${grouped([...other].sort())}.`)
-  if (unfit.size) why.push(`What has it and ${[...new Set(unfit.values())].sort().join(' or ')} isn't nearer: ${grouped([...unfit.keys()].sort())}.`)
+  if (other.size) why.push(`For ${grouped([...other].sort())}, one shape matches but the other is further off than with the current stand-in.`)
+  if (unfit.size) why.push(`Using ${grouped([...unfit.keys()].sort())} would change how the block works. Each possible replacement ${[...new Set(unfit.values())].sort().join(' or ')}.`)
   if (!why.length) why.push(...parts.map(([, , none]) => none))
   return [parts.map(([many, what]) => many === of ? what : `${what}, in ${many} of its ${of} states`).join('. '), [...why, ...parts.map(([, , , rest]) => rest)].filter(Boolean).join(' ')]
 }
@@ -63,21 +63,25 @@ export function listOf (all) {
   const oldest = RELEASES.get(SINCE)[0]
   return [
     '## What isn\'t counted', '',
-    '**100 % is everything that version\'s game can do.** What a game can\'t have, whatever a server sends and whatever pack it takes, isn\'t counted there. It is taken out of the number of things and out of',
-    'those that are right, and is still told of under [what works differently](#what-works-differently) if a player notices it. Where a game can have a part of it, that part counts.', '',
-    'Nobody picks these by hand. They are blocks with another form than that game can show, to bump into or to aim at. The game takes the form from the block it is shown, a pack can\'t change it, and nothing else a',
-    'server sends can be dug. A program goes through every block of that game (`tests/harness/lib/not-counted.js`). A block is here when that finds nothing nearer than what the player gets, or only what players meet',
-    'as itself. A pack that lent that would make a real block wrong, and under a display it would still be seen.',
-    'So a block leaves this list by itself when more becomes possible. How near its stand-in comes isn\'t counted. That could be nearer for some, such as a copper golem statue, but never right.', '',
-    '**Still counted as missing** is all that could be done and isn\'t: what is hard, what would cost more than it gives, what is a choice of ours, what nobody has tried, and what is in doubt. For example:', '',
-    '- A block that one walks through and that is solid on 26.4.1, or the other way round, or that breaks too soon, whatever its form. That game has blocks for it. A pale moss carpet on 1.21.1 is one.',
-    '- Wildflowers on 1.21.4. A display of them would hide pink petals, which have their outline. But a field of them would be hundreds of displays, which are only there up close.',
-    '- A spear on 1.21.10. That game slows who walks and uses an item to a fifth of their speed, so on foot it can\'t be told that the spear is raised. On a horse it could.',
-    '- The music discs some versions lack. They would make the join longer.', '',
-    ...PROTOCOLS[0] < SINCE ? [`This is gone through from the newest version down. Before ${oldest} nothing has been taken out yet.`, ''] : [],
+    '**100 % means everything that version can do.** We exclude only what the game cannot do with any server or resource pack.',
+    'We remove it from both sides of the fraction. If part of a block can work, we still count that part.',
+    'You can still find the differences you might notice under [What works differently](#what-works-differently).', '',
+    'Your game uses two shapes for a block. The collision shape stops you when you walk into it. The outline tells you where to aim.',
+    'A resource pack cannot change either shape. Only a block can be mined.', '',
+    'We check every block in your version (`tests/harness/lib/not-counted.js`). The table lists cases where no other block comes closer,',
+    'or where players already see every closer match as itself. Giving one of those blocks a new texture would change it everywhere.',
+    'Covering it with a display would still leave part of it visible.', '',
+    'The list updates automatically when a better match becomes possible. We do not score how close a stand-in comes.',
+    'A copper golem statue, for example, could be closer without ever matching exactly.', '',
+    '**What still counts as missing?** Anything we could fix, even if it is hard, too costly, a deliberate choice or still untried. If in doubt, we count it as missing.', '',
+    '- A solid block you can walk through, a block that stops you when it should not, or one that breaks too soon. A pale moss carpet on 1.21.1 is one example. Other blocks could fix that part even if the shape still differs.',
+    '- Wildflowers on 1.21.4. Pink petals have the right outline. A display could hide them, but a field would need hundreds of displays and you would only see them up close.',
+    '- A spear on 1.21.10. Raising it on foot would slow you to a fifth of your walking speed, as using any item does in this version. The game could show a raised spear on horseback.',
+    '- Missing music discs. Adding them would make it take longer to join.', '',
+    ...PROTOCOLS[0] < SINCE ? [`We check versions from newest to oldest. We still count everything before ${oldest}.`, ''] : [],
     line(['Version', 'Blocks not counted', 'Blocks counted by a part']), '|---|---:|---:|',
     ...counts.map(({ ids, cells }) => line([versions(ids), ...cells])), '',
-    'All of these are under "Use: blocks". In the other columns nothing is taken out.', '',
+    'These exclusions apply only to "Use: blocks". Every other column still counts everything.', '',
     line(['Blocks', 'Versions', 'Not counted', 'Why']), '|---|---|---|---|',
     ...[...rows].map(([key, found]) => ({ key, names: found.map(([key]) => key.split('\n')[0]), newest: Math.max(...found[0][1]) })).sort((a, b) => b.newest - a.newest)
       .map(({ key, names }) => line([grouped(names), ...key.split('\n')])), ''
