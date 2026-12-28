@@ -15,7 +15,7 @@ import { PICTURE, galleryOf, pictures, spot } from '../lib/real-client/gallery.j
 import { startFilm } from '../lib/real-client/film.js'
 import { lineOf, startGate } from '../lib/real-client/gate.js'
 import { asksWhatIsHeard, byMark, hears, judgeOf, playedIn } from '../lib/real-client/heard.js'
-import { errors, inScene, newTroubles, rawKeys, shape, troubles, withoutUnread, inWords, withoutLateItems, withoutSoundEngine } from '../lib/real-client/logs.js'
+import { errors, inScene, newTroubles, rawKeys, shape, troubles, withoutBroken, withoutUnread, inWords, withoutLateItems, withoutSoundEngine } from '../lib/real-client/logs.js'
 import { outcome, table } from '../lib/real-client/table.js'
 import { ANSWERS, expected, itemsOf, kindOf, ownPack, putPlayersIn, readsTrace } from '../lib/real-client/packs.js'
 import { aim, fromMiddle, makePlayer, slotPoint } from '../lib/real-client/player.js'
@@ -265,6 +265,10 @@ test('a server with a pack of its own hands out one of both where the game holds
 test("who comes before Refract's pack is made gets it beneath the server's own without a second question", () => {
   assert.deepEqual(kindOf('own-early'), { answer: 'own', sounds: false, comes: 'early' })
   assert.deepEqual(kindOf('own-sounds'), { answer: 'own', sounds: true, comes: null })
+  assert.deepEqual(kindOf('own-once'), { answer: 'own', sounds: false, comes: null, breaks: 1 })
+  assert.deepEqual(kindOf('once'), { answer: 'once', sounds: false, comes: null, breaks: 1 })
+  const once = version => { const { fetched, own } = expected(version, 'own', { breaks: 1 }); return [fetched, own] }
+  assert.deepEqual(['1.16.5', '1.21.4', '26.4.1'].map(once), [[1, 1], [2, 1], [0, 1]])
   assert.deepEqual(['yes', 'sounds', 'late', 'by-hand'].map(answer => kindOf(answer).comes), [null, null, 'late', null])
   assert.deepEqual(expected('1.20.4', 'own', { comes: 'early' }), { early: 1, late: 0, unasked: 1, fetched: 1, own: 1 })
   // `late`: in the middle of the scene, which waits for it.
@@ -275,7 +279,7 @@ test("who comes before Refract's pack is made gets it beneath the server's own w
 })
 
 test('only who comes when the packs are ready can be played with without the trace', () => {
-  assert.deepEqual(ANSWERS.filter(answer => !readsTrace(kindOf(answer))), ['yes', 'no', 'broken'])
+  assert.deepEqual(ANSWERS.filter(answer => !readsTrace(kindOf(answer))), ['yes', 'no', 'broken', 'once'])
 })
 
 test('the newer sounds come in the one pack a game holds, or beside it with the same question', () => {
@@ -454,6 +458,36 @@ test('a gate that loses packs passes on all a client said before it opened', asy
   assert.equal(heard, 'handshake login more')
   assert.equal((await fetch(`http://127.0.0.1:${gate.port}/${'0a'.repeat(20)}.zip`)).status, 404)
   assert.equal(heard, 'handshake login more')
+})
+
+test('the first pack breaks off on the way, and the next comes whole', async (t) => {
+  const body = Buffer.alloc(300000, 7)
+  const server = net.createServer(socket => socket.on('error', () => {}).once('data', () => socket.end(Buffer.concat([Buffer.from(`HTTP/1.1 200 OK\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n`), body]))))
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  const gate = await startGate({ port: 0, to: server.address().port, breaks: 1 })
+  t.after(() => { server.close(); return gate.stop() })
+  const pack = async () => Buffer.from(await (await fetch(`http://127.0.0.1:${gate.port}/${'0a'.repeat(20)}.zip`)).arrayBuffer())
+  await assert.rejects(pack)
+  assert.ok((await pack()).equals(body))
+  assert.equal(gate.packs.length, 2)
+})
+
+test('a download that has to fail is no error, and one more is', () => {
+  const failed = (at) => [`[20:42:0${at}] [Download-1/ERROR]: Failed to download http://localhost:31011/${'0a'.repeat(20)}.zip`, 'java.lang.IllegalStateException: Failed to download file',
+    '\tat auf.a(SourceFile:137) ~[1.20.4.jar:?]', 'Caused by: java.util.ConcurrentModificationException', '\t... 11 more']
+  const lines = [...failed(1), '[20:42:02] [Render thread/INFO]: Connecting to 127.0.0.1, 31011', ...failed(3)]
+  const said = times => inScene(withoutBroken(lines, times), '1.20.4')
+  assert.match(said(0), /^2 times Failed/)
+  assert.match(said(1), /^Failed/)
+  assert.equal(said(2), null)
+  assert.equal(inScene(withoutBroken(['[20:42:12] [Downloader 0/ERROR]: Failed to download file', 'java.io.FileNotFoundException: http'], 1), '1.20.1'), null)
+  // As the process hands it on. The log file has [stderr] before it.
+  const reset = ['[21:30:44] [Client thread/INFO]: Created: 512x512 textures-atlas', 'java.net.SocketException: Connection reset', '\tat java.net.SocketInputStream.read(SocketInputStream.java:210)']
+  assert.match(inScene(reset, '1.8.9'), /Connection reset/)
+  assert.equal(inScene(withoutBroken(reset, 1), '1.8.9'), null)
+  assert.match(inScene(withoutBroken([...reset, ...reset], 1), '1.8.9'), /Connection reset/)
+  assert.equal(inScene(withoutBroken([...reset, ...reset], 2), '1.8.9'), null)
+  assert.match(inScene(withoutBroken(['[20:42:12] [Render thread/ERROR]: Failed to download the world'], 1), '1.20.1'), /the world/)
 })
 
 test('the gate lists the packs a client asks for', async (t) => {

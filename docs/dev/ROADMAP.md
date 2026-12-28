@@ -85,8 +85,6 @@ What somebody saw who looked at whole evenings in Mojang's own games, worst firs
   branch `textures/copy-while-playing`.
 - **Cauldrons of lava and powder snow don't match the others** up to 1.12.2: the pack gives them today's sides, and the empty one and the one with water have that game's own. *Seen* on 1.10.2 and 1.11.2 (run 52277201871). The
   recipe could take the sides from the game's own cauldron there.
-- **A download that the game drops by itself** leaves a player without the pack until they join again. *Seen* once on 1.21.3 (run 52287164771): a `ConcurrentModificationException`, as the thread that downloads goes through the game's
-  notices while another one comes, such as the one about chat messages at the join (*read* in the game's own log). The game says that it failed, so Refract could offer the pack once more. Start: `FAILED` in `engine/steps/s777_778/packs.calx`.
 - **Three items are lit a little differently in a slot** up to 1.16.5: `calibrated_sculk_sensor`, `shelf_mushroom` and `decorated_pot`.
   *Seen in Mojang's own client.* Those games can't light them from the front, see [LEGACY_TEXTURES](LEGACY_TEXTURES.md).
 
@@ -97,6 +95,8 @@ packets. What is left:
 
 - **A spear's charge on foot does nothing on 1.8**, because the game walks slowly while it blocks with the sword it is shown. On
   a mount it should work, which was not played. Up to 1.21.10 a shield in the off hand goes up with every use of a spear, and slows the player too. *Read in the jars.*
+- **The arm of who charges with a spear hangs down** in their own game up to 1.21.10 ([how it looks](LEGACY_TEXTURES.md)). That game isn't told that they use it, since it slows who walks and uses something to a fifth of their speed. Who rides isn't slowed (`LocalPlayer.modifyInput`, *read in the 1.21.10 jar*), so
+  on a horse it could be told, and the spear could be an item it holds up. Nobody has tried. Until then the seven spears count as missing under "Use: items".
 - **Both arms move when both hands hold something** from 1.9 to 26.2, if the main one has a block that game only knows as an item, such as a lantern up to 1.13.2, a candle up to 1.16.5 or a shelf mushroom up to 26.2, and the other a block like a torch.
   Up to 1.16.5 an axe or honeycomb on copper does it too. The game puts the torch down by itself and moves that arm before anybody hears of the click. The right one follows once the first is through, some 0.2 seconds later on a fast line.
   Nothing mends the first: *seen in Mojang's own games* from 1.9.4 to 26.2 (scene `arm-of-the-other-hand.json`).
@@ -182,8 +182,10 @@ packets. What is left:
   - Mud is as high as soul sand, which slows down, and as eight layers of snow, which sound like snow. A decorated pot is a dragon egg, which sparkles at each click. A heavy core is a skull, which the game draws by code.
     From 1.19.4 to 1.20.4 a display could lie over the skull, so that its frame and its body are right. But then it showed no cracks and no crumbs, and its sides were too light (*seen* in Mojang's own 1.19.4 and 1.20.1 beside 26.4.1, run 52369604706), so it stays a cactus with the core's look. A stonecutter is a bed, which one bounces on.
     Powder snow is a cobweb or a vine: one holds the player, the other is climbed. A chain that lies is an end rod, which shines and sparkles.
-- **"Use: blocks" can't be 100 % on any version before 26.4.** A game goes by the form of the block it is shown, and no block of 26.3 has the outline of an icicle, none of 26.2 that of a straw bed's pillow or a shelf mushroom, and so on down
-  ([which, by version](../BLOCKS.md), counted by `formless` in `tests/harness/lib/block-acts.js`, whose test goes red when one becomes possible). A solid mob nobody sees could only add a body, and none of these lacks just that; it can't be the outline either, as a game digs only while the crosshair is
+- **What a game can't have leaves its count**, so that 100 % is everything that game can do. From 1.19.4 on it has been gone through ([what left, and why](../COMPATIBILITY.md#what-isnt-counted), [the rule](TESTING.md#what-isnt-counted)). Next are 1.19.3
+  to 1.14, then 1.13.2 to 1.9, and 1.8 last. What is left to do is an icicle and an ice crystal on 26.3, a straw bed, a red shrub and a shelf mushroom as well from 26.2 down, and more from 1.21.4 down ([which](../BLOCKS.md#which-ones)).
+- **No block of 26.3 has the form of an icicle's tip**, none of 26.2 that of a straw bed's pillow or a shelf mushroom, and so on down. A game goes by the form of the block it is shown
+  ([which, by version](../BLOCKS.md#no-block-has-its-form), counted by `formless` in `tests/harness/lib/block-acts.js`, whose test goes red when one becomes possible). A solid mob nobody sees could only add a body, and none of these lacks just that; it can't be the outline either, as a game digs only while the crosshair is
   on a block and doesn't tell the server that the button is still down (`Minecraft.continueAttack`, *read in the 26.3 jar*).
   - Dripstone has an icicle's form, but the game moves it by up to two pixels by where it is, and is less than one off in 16 of 256 places (`OffsetType`, same jar).
   - An ice crystal has the form of an amethyst cluster and a red shrub that of a bush. All their states are in use, and 23 % of the cluster and 13 % of the bush would show beside the display. Displays over every real cluster would make room, but one a player puts down would be missing until the server has answered.

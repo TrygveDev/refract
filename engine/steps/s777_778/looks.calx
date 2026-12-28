@@ -81,6 +81,8 @@ pub struct Other {
     pub waits: bool = false
     /// Whether it has said that it has this one.
     pub loaded: bool = false
+    /// Whether the game couldn't fetch one with both and may ask about that until it has this one.
+    pub asks: bool = false
 }
 
 /// The pack of one connection.
@@ -107,6 +109,12 @@ pub struct Look {
     /// The pack with the largest music discs, and which one that is once it was offered.
     pub songs: Songs = Songs.Unsaid
     pub discs: Uuid? = none
+    /// Those the client gave up because it lost that one, until it is offered them anew.
+    pub given_up: List<Uuid> = []
+    /// Whether the client couldn't fetch it and is offered it once more, and how often the host still comes back before that (`packs.PAUSE`).
+    /// Up to 1.20.2 it is before the question about a pack it couldn't fetch is closed for the last time.
+    pub twice: bool = false
+    pub pause: i32 = 0
     /// The player decides in the chat (`invite`), and has just clicked, so they are waiting to hear.
     pub invited: bool = false
     pub clicked: bool = false

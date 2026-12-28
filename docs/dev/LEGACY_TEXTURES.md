@@ -104,6 +104,15 @@ there, and a newer item would look like the owner's number 50. So the plugin rea
 | 1.20.3 and newer | As above, one question per pack | As above | Stays, with a word in the corner |
 
 - **Refract's offer never gets anyone kicked.** It is never required, and the server doesn't hear the answer.
+- **A download that fails is tried once more**, once a join, and the game doesn't ask again (`Answer` in `engine/steps/s777_778/packs.calx`). Only up to 1.19.4 one that was told its server as it started asks anew, as it has forgotten the yes. A line can break off, and from 1.20.3 on
+  the game now and then drops a download by itself: the thread that fetches goes through the game's notices while another one comes, and logs a `ConcurrentModificationException` (*seen* on 1.21.3, runs 52287164771 and 52374057700). That a download failed is such a
+  notice, and a second offer right behind it was dropped for that on 1.20.4 (run 52380839803). So from 1.20.3 on it waits about a second. Up to 1.20.2 it goes out at once: from 1.17 on the game says over the whole screen that the pack couldn't be applied, and
+  that goes away when it fetches again. Who said no isn't asked again. A server's own pack goes out behind Refract's once more, so that it stays on top. The game has it already, and the server hears nothing of it. The pack with the newer sounds has one try
+  only, and 1.8.9 takes half a pack for a whole one if the sender hangs up politely.
+- **A download that breaks off in the world leaves something over the whole screen**, and only the next download takes it away. From 1.13.2 to 1.16.5 it is how far the download was, which no key closes, and from 1.17 to 1.20.2 the question *Proceed* or
+  *Disconnect*. On a server with a pack of its own, a game that can't fetch [the one of both](#one-pack-out-of-the-servers-and-ours) gets the server's own back from its cache, without a download. So the player stood behind it until they joined again, in 0.4.0 too (*seen* on
+  1.13.2, 1.14.4, 1.15.2 and 1.16.5, run 52385990138, and not on 1.8.9 and 1.12.2). Refract closes it now, as a server closes a window (`uncover` in `engine/steps/s777_778/packs.calx`). From 1.19.4 on the game
+  first puts away the packs it had and then asks, up to four seconds after it said that the download failed, so from 1.17 on the question is closed once more when the server's own pack is loaded, and a second after that. Until then it stood there for seven seconds on one of GitHub's machines (1.20.2, run 52394172671). Nothing is left there at the join, as the first `position` closes everything up to 1.16.5.
 - **A game up to 1.12.2 reads nothing while it loads a pack.** Its main thread loads it as one of its tasks and holds the lock of their list until it is done, and the thread that reads the
   connection needs that lock for nearly every packet (*read in the jars* of 1.8, 1.8.9, 1.9, 1.9.4, 1.11.2, 1.12 and 1.12.2, and *seen* in Mojang's own 1.9.2, 1.11 and 1.12.2, whose network thread was blocked in every
   thread dump until the pack was loaded, run 52264278827). The server asks every 15 seconds whether the player is there and removes one who hasn't answered when it is time to ask again. So a slow computer was thrown out for the pack: 1.11 on
@@ -1192,6 +1201,11 @@ in every run and stayed in, and the first chest, the mace's lines and the mace i
 | No (run 50947963794) | Plays on with the stand-ins | The same | The same | The same |
 | Yes, and the download fails (run 50964652772) | Says nothing and plays on with the stand-ins | The same | Asks "Server resource pack couldn't be applied": *Proceed* or *Disconnect*. After *Proceed* the player plays on with the stand-ins | Says "1 out of 1 pack(s) failed to download" in the corner and plays on with the stand-ins |
 
+With a second offer since, on Mojang's own games beside stable Calcite, pictures and items read. The first download breaks off after 100 kB, and the second brings the pack: 1.8.9, 1.12.2, 1.16.5, 1.17.1, 1.18.2, 1.19.4, 1.20.1 and 1.20.2 (run 52383737425), 1.20.4, 1.20.6, 1.21.3
+and 1.21.8 (run 52383742031), all asked once, with nothing left on the screen of the first try. Both fail: 1.16.5, 1.18.2, 1.20.1 and 1.21.4 (run 52383746525) as in the table, with the question of 1.17 to 1.20.2 once and two words in the corner on 1.21.4. Beside a server's own
+pack, 1.20.4, 1.21.4 and 1.21.11 (run 52383750728) have both, the server's on top. When the one of both breaks off, 1.8.9 and 1.16.5 (run 52394172671) and
+1.17.1, 1.18.2, 1.19.4, 1.20.1 and 1.20.2 (runs 52395495174 and 52395499684) have the server's own, and nothing over the screen.
+
 **A server with a pack of its own** (`resource-pack` in `server.properties`, here with a pink diamond) asks before the player is in the
 world. Before the two were [made into one](#one-pack-out-of-the-servers-and-ours) players up to 1.20.2 got the server's alone. In Mojang's own 1.8.9, 1.12.2, 1.16.5 and 1.20.1 (run 50968969409), 1.14.4 and
 1.18.2 (run 50969586583) and 1.20.2 (run 50970973162), the player took 35 seconds to say yes and then joined. The diamond was pink and the newer items
@@ -1399,8 +1413,8 @@ after the game has said that it accepts it, and before it is there, the download
 **Who has them** is remembered in `plugins/refract/discs` (`plugin/discs.calx`): a folder for each pack, with an empty file for each player whose game was told to fetch it. It is written before the game is told, and stays. Were a game that has the file
 to be offered it while its player plays, it would load it at once, behind the loading screen, for some seconds. The other mistake costs little: a game that is offered a pack it doesn't have.
 
-- For that the pack is offered from an address where nothing is, so the game has it at once or not at all, and nobody waits for a download. A game drops all packs it was offered along with one that fails, so they are offered once more, without a question.
-  The player has the textures and the sounds a moment later than usual, and their game fetches the discs again while they play. That is what happens to somebody who empties their game's folder, or plays on another computer.
+- For that the pack is offered from an address where nothing is, so the game has it at once or not at all, and nobody waits for a download. A game drops all packs it was offered along with one that fails, so they are offered once more a second later, without a question, as after any download that fails.
+  The player has the textures and the sounds that much later than usual, and their game fetches the discs again while they play. That is what happens to somebody who empties their game's folder, or plays on another computer.
 - A game keeps a file by its SHA-1 and the UUID it was offered under, and keeps the newest 20. The UUID is this server's own, or a game that had been on another server with Refract would have the file already.
 - After a restart in place Calcite can't tell in a connection's first frames whose it is. So the process before it hands that on together with the packs the game has (`kept_of` in `plugin/refract_plugin.calx`), and the discs go on as they are.
 - It needs `data_folder`, as a connection has to know at once whether its player's game has the file. Without that capability the discs' pack isn't made, and all is as it was.

@@ -17,9 +17,9 @@ import { galleryOf } from '../lib/real-client/gallery.js'
 import { lineOf, startGate } from '../lib/real-client/gate.js'
 import { asDrawn, compareLooks, looksOf, recordedLooks } from '../lib/real-client/looks.js'
 import { allTurnedUp, asksWhatIsHeard, earsFor, recordingsOf, soundLines } from '../lib/real-client/heard.js'
-import { connects, errors, inScene, inWords, newTroubles, rawKeys, troubles, withoutLateItems, withoutSoundEngine, withoutUnread } from '../lib/real-client/logs.js'
+import { connects, errors, inScene, inWords, newTroubles, rawKeys, troubles, withoutBroken, withoutLateItems, withoutSoundEngine, withoutUnread } from '../lib/real-client/logs.js'
 import { install } from '../lib/real-client/mojang.js'
-import { ANSWERS, BY_CHAT, COPIED, DISCS_MADE, DROPPED, JOINED, OFFERED_LATE, OWN_SENT, READY, SAYS_IT_FAILED, SOUNDS_MADE, SOUNDS_WITH_OWN, THINKS_MS, answerPack, expected, itemsOf, kindOf, largestDiscs, newerSounds, ownFiles, ownPack, putInByHand, putPlayersIn, readsTrace, serveOwn } from '../lib/real-client/packs.js'
+import { ANSWERS, BY_CHAT, COPIED, DISCS_MADE, DROPPED, JOINED, OFFERED_LATE, OWN_SENT, READY, SAID_OF_A_PACK, SAYS_IT_FAILED, SEVERAL_PACKS, SOUNDS_MADE, SOUNDS_WITH_OWN, THINKS_MS, answerPack, expected, itemsOf, kindOf, largestDiscs, newerSounds, ownFiles, ownPack, putInByHand, putPlayersIn, readsTrace, serveOwn } from '../lib/real-client/packs.js'
 import { another } from '../lib/real-client/other.js'
 import { Crowd, besideEachOther, waits } from '../lib/real-client/waits.js'
 import { onlineChat, startAccount, startKeys, takesAccount, takesChatKey } from '../lib/real-client/account.js'
@@ -67,7 +67,8 @@ scenarios. Linux only. Writes logs, screenshots, report.json and summary.md to -
   --budget <ms>         on a tour: count a call of Refract that takes longer than this as a fault
   --latency <ms>        how late each way is, default 0. 100/10: and the way to the game carries 10 Mbit/s
   --pack <what>         wait for Refract's resource packs, and when the game asks about one say yes or
-                        no. broken: say yes, and the download fails. own: say yes, on a server that
+                        no. broken: say yes, and the download fails. once: say yes, and the first download
+                        breaks off. own: say yes, on a server that
                         has a pack of its own, with pink diamonds, and where a player with a game that
                         holds only one pack has been before. plugin: the same with another plugin that has
                         files for the game, in a scene with "beside": ["pack"]. early: say yes, and join
@@ -75,7 +76,7 @@ scenarios. Linux only. Writes logs, screenshots, report.json and summary.md to -
                         the game asks in the middle of the scene, at its step 'question'. asked and by-hand: for scenes about the
                         message on 1.8. sounds: say yes, on a server where somebody with that version has been
                         before, so the pack with the newer sounds is there too. The settings have to turn the
-                        packs on for the version, and but for yes, no and broken trace what is sent
+                        packs on for the version, and but for yes, no, broken and once trace what is sent
   --against <file>      with --scenario waits: another refract.calcite. Both are played twice, in turns
   --others <n>          with --scenario waits: how many bots come in at the same moment, over the same line
   --slot <n>            picks the ports, default 100`
@@ -102,7 +103,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
   const recorded = recordedLooks()[version]
   // Where in the client's log its player went out of the game.
   const leaves = []
-  const want = pack ? expected(version, pack.answer, { untouched, sounds: pack.sounds, comes: pack.comes }) : null
+  const want = pack ? expected(version, pack.answer, { untouched, sounds: pack.sounds, comes: pack.comes, breaks: pack.breaks }) : null
   try {
     stage('the server and its packs')
     const dir = path.join(work, `server-${kind}`)
@@ -155,7 +156,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       starting = false
       await client.joinByMenu(() => within(30000, () => !covered())).catch(e => log(`it could not join by its menu: ${e.message}`))
     }
-    gate = await startGate({ port: port + 1, to, latencyMs, mbit, open, losePacks: pack?.answer === 'broken' })
+    gate = await startGate({ port: port + 1, to, latencyMs, mbit, open, losePacks: pack?.answer === 'broken', breaks: pack?.breaks })
     // 1.8.7 to 1.8.9 crash on their first server pack if this folder is missing (docs/dev/LEGACY_TEXTURES.md).
     const game = path.join(work, `client-${kind}`, 'game')
     if (others !== null) crowd = new Crowd({ count: others, port: port + 4, to, protocol: toProtocol(version), line: { latencyMs, mbit, road: gate.road }, log })
@@ -178,7 +179,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     }
     // A game up to 1.19.4 that is told its server at start forgets the yes to a pack, and asks again when another comes in the world.
     // One that joins by its menu keeps it, as a player's does.
-    start({ byMenu: Boolean(pack && (pack.answer === 'own' && pack.comes || pack.byMenu) && toProtocol(version) < 763) })
+    start({ byMenu: Boolean(pack && (pack.answer === 'own' && pack.comes || pack.answer === 'broken' || pack.breaks || pack.byMenu) && toProtocol(version) < 763) })
     await client.joinByMenu()
     const picture = (name) => { display.shot(path.join(out, 'shots', name)); report.shots.push(name) }
     let questions = 0
@@ -202,6 +203,12 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
         await within(10000, () => !covered())
       }
     }
+    // It has the pack by now, and must not say any longer that one couldn't be fetched: a game under that question does nothing the scene asks for.
+    const afterAll = async () => {
+      await within(10000, () => !covered())
+      await sleep(1500)
+      picture('00-fetched-after-all.png')
+    }
     const reply = async (thinksMs = 2000) => {
       // Nobody can answer under the screen the game loads its own things behind, which goes away slowly on a slow machine.
       await within(10000, () => !covered())
@@ -223,6 +230,8 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       picture(`00-question-${questions}-answered.png`)
       if (pack.answer === 'no') return
       if (pack.answer === 'broken') {
+        // Both tries. A game that says so asks then whether the player goes on: once, as the second fetch takes that away.
+        await within(10000, () => gate.packs.length >= want.fetched)
         await sleep(1500)
         picture('00-download-failed.png')
         if (SAYS_IT_FAILED(version)) await answerPack({ client, display, version, answer: 'yes' })
@@ -230,6 +239,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       }
       // What follows is about the game with the pack, so not before it has it.
       await loads(from, 'the client said yes and had not loaded the pack a minute later')
+      if (pack.breaks && pack.answer !== 'own') await afterAll()
       loadedMs.push(Date.now() - asked)
       await sleep(500)
     }
@@ -259,6 +269,17 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       for (let i = want.unasked; i > 0; i--) {
         const why = 'the client had not loaded the pack beside the server\'s own a minute after it joined'
         await (pack.comes ? loadsFetched(want.fetched - i + 1, why) : loads(loadedAt, why))
+      }
+      if (pack.breaks && pack.answer === 'own') {
+        // The one of both broke off. A game that holds one pack then loads the server's own again and says so: that it takes the one, that it
+        // couldn't fetch it, that it takes the other and that it has it. 1.20.1 and 1.20.2 ask in between whether to go on without it.
+        const said = () => {
+          const lines = server.lines.slice(before)
+          const at = lines.findIndex(l => OFFERED_LATE.test(l))
+          return at < 0 ? 0 : lines.slice(at).filter(l => SAID_OF_A_PACK.test(l)).length
+        }
+        if (toProtocol(version) < SEVERAL_PACKS && !await within(180000, () => said() >= 4)) throw new Error('the client did not say that it has the server\'s own pack again')
+        await afterAll()
       }
       if (!questions) {
         await sleep(3000)
@@ -481,16 +502,18 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     const lateMs = Math.max(...player.judged.map(s => s.lateMs))
     report.checks.push({ name: 'newer blocks and items look as they should', ok: !wrong.length, error: wrong.join('; ') || null, notes: { places, most, lateMs } })
   }
+  // The downloads this run has fail.
+  const broken = pack?.answer === 'broken' ? 2 : pack?.breaks ?? 0
   if (untouched) {
     const changes = player?.worldChanges ?? []
-    const { kept: told, late } = withoutLateItems(withoutUnread((client?.lines ?? []).slice(0, played), leaves), version)
+    const { kept: told, late } = withoutLateItems(withoutBroken(withoutUnread((client?.lines ?? []).slice(0, played), leaves), broken), version)
     const { kept, heard } = withoutSoundEngine(told, changes, version)
     const { error, onlySound } = inWords(errors(troubles(kept)), heard, version)
     report.soundEngine = { heard, changes: changes.length, only: onlySound }
     report.checks.push({ name: 'no error in the client\'s log', ok: !error, error, notes: { ...Object.fromEntries(Object.entries(heard).map(([said, n]) => [`the sound engine: ${said}`, n])), ...(late && { 'items drawn before the game knew what they are': late }) } })
   }
   if (scene) {
-    const error = inScene(withoutUnread((client?.lines ?? []).slice(0, played), leaves), version, belongs)
+    const error = inScene(withoutBroken(withoutUnread((client?.lines ?? []).slice(0, played), leaves), broken), version, belongs)
     report.checks.push({ name: 'no error in the client\'s log', ok: !error, error, notes: {} })
   }
   if (player?.sounds.length) report.sounds = player.sounds

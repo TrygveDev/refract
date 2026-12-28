@@ -10,7 +10,7 @@ import settings.{Settings}
 import state.{Bound, State}
 import std.nbt.{Tag}
 import steps.all.{step_between}
-import steps.s777_778.packs.{PACK, SOUNDS, discs_message}
+import steps.s777_778.packs.{PACK, PAUSE, SOUNDS, discs_message, wake_message}
 import textures.looks.{pack_for}
 import textures.sounds.{Discs, Served, has_discs, newer_for}
 import wire.{MAX_STRING, Position, Reader, Uuid, Writer, to_hex}
@@ -396,6 +396,47 @@ fn a_client_that_has_the_largest_discs_loads_them_with_the_others() ! Error {
     }
 }
 
+// The host has come back.
+fn wakes() -> Writer {
+    var w = Writer.new()
+    w.raw(wake_message(true))
+    return w
+}
+
+@test
+fn a_client_that_lost_the_largest_discs_on_the_way_in_has_the_others_at_once() ! Error {
+    let theirs = Uuid { most: 1, least: 2 }
+    let there = State.Configuration
+    for client in HAVE_THEM {
+        var one = rig(client, discs: true)
+        one.t.set_state(there)
+        var w = Writer.new()
+        w.uuid(theirs)
+        w.string(String("http://theirs/a.zip"), MAX_STRING)
+        w.string(String(), 40)
+        w.bool(false)
+        w.bool(false)
+        let push = packet_names(SERVER, there, Bound.Clientbound)[..].position(|n| n == "add_resource_pack")!
+        let answer = packet_names(client, there, Bound.Serverbound)[..].position(|n| n == "resource_pack_receive")!
+        let offer = packet_names(client, there, Bound.Clientbound)[..].position(|n| n == "add_resource_pack")!
+        _ = one.t.clientbound(i32.wrap(push), w.into_bytes(), mut one.out)
+        assert(one.out.to_client.len() == 4usize, "{client}: {one.out.to_client.len()}")
+        // The server waits for its own before it lets the player in, and the host can't come back to them yet.
+        for (at, id) in [DISCS, PACK, SOUNDS, theirs].enumerate() {
+            var says = Writer.new()
+            says.uuid(id)
+            says.varint(if at == 0 { FAILED } else { DISCARDED })
+            _ = one.t.serverbound(i32.wrap(answer), says.into_bytes(), mut one.out)
+            assert(one.out.problems.is_empty() and one.out.to_server.is_empty() and not one.out.wakes, "{client}: {at}")
+            assert(one.out.to_client.len() == (if at == 0 { 0usize } else { 1usize }), "{client}: {at}")
+            for sent in one.out.to_client {
+                var r = Reader.new(one.out.body(sent))
+                assert(sent.id == i32.wrap(offer) and (try r.uuid()) == id, "{client}: {at}")
+            }
+        }
+    }
+}
+
 @test
 fn a_client_that_lost_the_largest_discs_has_the_others_soon() ! Error {
     let theirs = Uuid { most: 1, least: 2 }
@@ -414,11 +455,16 @@ fn a_client_that_lost_the_largest_discs_has_the_others_soon() ! Error {
             }
             // What the client says once it couldn't fetch one of them. The server hears nothing of it.
             assert(one.says(DISCS, FAILED).is_empty())
-            for (id, url) in [(PACK, URL), (SOUNDS, WITH_SOUNDS), (theirs, "http://theirs/a.zip")] {
+            for (at, id) in [PACK, SOUNDS, theirs].enumerate() {
                 if id == theirs and not beside { continue }
-                assert((try told_of(one.says(id, DISCARDED))) == [String(url)] and one.t.holding(), "{client}: {url}")
+                assert(one.says(id, DISCARDED).is_empty() and one.out.to_server.is_empty() and one.out.wakes == (at == 0) and one.t.holding(), "{client}: {at}")
             }
-            // It comes for those again, and the host hears that the discs are gone.
+            // They come once more in the same order, when the game is done with that.
+            for _ in 1..PAUSE { assert(one.server("custom_payload", wakes()).is_empty() and one.out.wakes) }
+            var again: List<String> = [String(URL), String(WITH_SOUNDS)]
+            if beside { again.push(String("http://theirs/a.zip")) }
+            assert((try told_of(one.server("custom_payload", wakes()))) == again and not one.out.wakes and one.t.holding(), "{client}")
+            // It comes for those, and the host hears that the discs are gone.
             for id in [PACK, SOUNDS] { assert(one.says(id, ACCEPTED).is_empty()) }
             assert((try told_of(one.says(PACK, LOADED))).is_empty() and one.out.discs == some(true), "{client}")
             assert(one.says(SOUNDS, LOADED).is_empty() and one.out.discs == none and one.t.holding() == beside, "{client}")

@@ -8,8 +8,8 @@
 // connection waits.
 //
 // The game also fetches the server's resource packs here, on connections of their own: `packs` lists
-// them, or adds them to the list it is given. All of a slow line's connections share it, and those of another gate that is given its `road`. With `losePacks` they aren't there. Refract reads a pack in parts, and the
-// game asks for all of it, so a request for a part isn't the game's.
+// them, or adds them to the list it is given. All of a slow line's connections share it, and those of another gate that is given its `road`. With `losePacks` they aren't there, and the first
+// `breaks` of them break off on the way. Refract reads a pack in parts, and the game asks for all of it, so a request for a part isn't the game's.
 
 import net from 'node:net'
 
@@ -20,6 +20,25 @@ function carry (from, to, ms) {
   if (!ms) { from.pipe(to); return }
   from.on('data', (chunk) => setTimeout(() => { if (!to.destroyed) to.write(chunk) }, ms))
   from.on('end', () => setTimeout(() => to.end(), ms))
+}
+
+/** How much of a pack comes before its download breaks off, in bytes. */
+const BREAKS_AT = 100000
+
+/**
+ * What `from` says to `to`, until the line is gone in the middle of a pack. It breaks as a line does: if the sender hangs up politely, 1.8.9
+ * takes what it has for the whole pack and says so (run 52380839803).
+ */
+function breakOff (from, to) {
+  let passed = 0
+  from.on('data', (chunk) => {
+    if (passed >= BREAKS_AT) return
+    passed += chunk.length
+    to.write(chunk)
+    if (passed < BREAKS_AT) return
+    to.resetAndDestroy()
+    from.destroy()
+  })
 }
 
 /** How much a slow line takes before the sender has to wait, in bytes. */
@@ -58,7 +77,7 @@ export function lineOf (text) {
   return { latencyMs: Number(m[1]), mbit: Number(m[2] ?? 0) }
 }
 
-export async function startGate ({ port, to, latencyMs = 0, mbit = 0, open = async () => {}, losePacks = false, packs = [], road = { free: 0 } }) {
+export async function startGate ({ port, to, latencyMs = 0, mbit = 0, open = async () => {}, losePacks = false, breaks = 0, packs = [], road = { free: 0 } }) {
   const sockets = new Set()
   let opened
   const gate = net.createServer(async (client) => {
@@ -68,7 +87,8 @@ export async function startGate ({ port, to, latencyMs = 0, mbit = 0, open = asy
     client.pause()
     await (opened ??= open())
     if (client.destroyed) return
-    if (losePacks) {
+    let broken = false
+    if (losePacks || breaks) {
       // Paused in the event itself: what came while the door was shut follows in the same breath.
       const first = await new Promise((resolve) => {
         client.once('data', (bytes) => { client.pause(); resolve(bytes) })
@@ -77,10 +97,14 @@ export async function startGate ({ port, to, latencyMs = 0, mbit = 0, open = asy
       })
       if (!first) return
       const asked = PACK.exec(first.toString('latin1'))
-      if (asked) {
+      if (asked && losePacks) {
         packs.push(asked[1])
         client.end('HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n')
         return
+      }
+      if (asked) {
+        broken = true
+        breaks--
       }
       client.unshift(first)
     }
@@ -94,7 +118,7 @@ export async function startGate ({ port, to, latencyMs = 0, mbit = 0, open = asy
       if (asked) packs.push(asked[1])
     })
     carry(client, server, latencyMs)
-    const left = mbit ? trickle(server, client, latencyMs, mbit, road) : carry(server, client, latencyMs)
+    const left = broken ? breakOff(server, client) : mbit ? trickle(server, client, latencyMs, mbit, road) : carry(server, client, latencyMs)
     // A game that reads slowly hasn't had everything yet when the server hangs up.
     const over = () => !client.destroyed && (left?.() || client.writableLength) ? setTimeout(over, 20) : client.destroy()
     server.on('close', () => setTimeout(over, latencyMs))
