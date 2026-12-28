@@ -19,12 +19,12 @@ repository, the plugin file, a release, a CI cache or an artifact, screenshots w
   Minecraft's own models and textures.
 - **On 1.9 to 1.13.2 nearly every one has too**: 880 of 896 on 1.13.2 and all but 16 or 17 of about 1,050 on the older ones. A block, food or anything
   else the game itself does something with is [its stand-in while the player holds it](#in-the-hand), because being usable goes before looks.
-- **Blocks are harder.** A game has only so many states to spare. 1.13.2 shows 252 of the 713 blocks it lacks that way, 1.14.4 247 of 635, 1.16.5
-  212 of 548, 1.18.2 164 of 413, 1.20.1 116 of 308, 1.21.1 72 of 251, 1.21.11 46 of 145 and 26.3 17 of 25: full cubes, leaves, plants, flat things, doors, trapdoors and fence gates.
+- **Blocks are harder.** A game has only so many states to spare. 1.13.2 shows 251 of the 713 blocks it lacks that way, 1.14.4 246 of 635, 1.16.5
+  211 of 548, 1.18.2 164 of 413, 1.20.1 112 of 308, 1.21.1 69 of 251, 1.21.11 42 of 145 and 26.3 17 of 25: full cubes, leaves, plants, flat things, doors, trapdoors and fence gates.
 - **On 1.8 to 1.12.2 there is room for few.** 1.8.9 shows 63 of the 948 blocks it lacks that way and 1.12.2 97 of 863, those that
   players meet most in the wild: deepslate and its ores, blackstone, basalt, mud, sculk, nylium, and from 1.9 on leaves and flowers. 101 more have it on 1.8 by [stands with a picture on the head](#whole-blocks-on-18), near the player: planks, concrete, bricks, logs.
 - **From 1.9 on many of the others are drawn over their stand-ins** ([how](#displays-over-a-stand-in)): stairs, slabs, walls, fences and more, and up to 1.19.3 whole blocks too. With
-  them 1.9.4 shows 856 of 933, 1.12.2 787 of 863 and 1.13.2 649 of 713. That is for what is near the player. [BLOCK_LOOKS](../BLOCK_LOOKS.md) lists every block with the reason.
+  them 1.9.4 shows 873 of 933, 1.12.2 804 of 863 and 1.13.2 673 of 713. That is for what is near the player. [BLOCK_LOOKS](../BLOCK_LOOKS.md) lists every block with the reason.
 - **1.8 has a setting of its own, off.** 1.8.7 to 1.8.9 crash when a player says yes to a server's pack and
   their game folder has no `server-resource-packs`. That is a fault in Mojang's code. So each player on 1.8 chooses, in the chat.
 - **The operator sets nothing.** The plugin makes the packs and Calcite serves them on the game's own port.
