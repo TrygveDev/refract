@@ -47,10 +47,9 @@ function lentStalks (states, newest) {
 const ICE = 'block/icicle_side'
 
 // A rod that hangs down and was just struck, for what is as thin as an icicle. It is as one that wasn't but for the white it is drawn in for eight ticks (`LightningRodBlock.onLightningStrike`, 1.21.8 jar), and is
-// shown as that. From 1.21.9 on there are rods with wax to lend, and icicles go on those. An armor stand has enough to hide as it is.
-const DISPLAYS = 762
-function struckRod (states, newest, protocol) {
-  if (protocol < DISPLAYS || states.some(s => s?.block === 'waxed_lightning_rod')) return []
+// shown as that. There are rods from 1.17 on, and from 1.21.9 on some with wax to lend: icicles go on those.
+function struckRod (states, newest) {
+  if (states.some(s => s?.block === 'waxed_lightning_rod')) return []
   const rod = (powered, wet) => states.find(s => s?.block === 'lightning_rod' && s.props.facing === 'down' && s.props.powered === powered && s.wet === wet)
   return [false, true].flatMap(wet => {
     const [struck, idle] = [rod('true', wet), rod('false', wet)]
@@ -67,7 +66,7 @@ export function setAside (spare, states = [], newest = () => undefined, protocol
     const carrier = spare.find(c => c.facts.class === of && !!c.wet === wet && !c.is.solid && !c.only && (!type || c.props.type === type))
     return carrier ? [{ carrier, ...how }] : []
   }))
-  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest), ...lentStalks(states, newest), ...struckRod(states, newest, protocol)] }
+  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest), ...lentStalks(states, newest), ...struckRod(states, newest)] }
 }
 
 // A player steps onto what is this high without a jump. So where the block is no higher than that and stands on the ground, one that is wider stops nobody either. The server puts back who walks into
