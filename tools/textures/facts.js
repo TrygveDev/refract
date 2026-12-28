@@ -115,6 +115,9 @@ export function atRest ({ outline, moved }) {
   return rests.get(outline)
 }
 
+/** Up to how many eighths of a block a game puts such a state off its place, by where in the world it is: 2 for a flower and 1 for dripstone. 0 for none, and for one whose outline doesn't say. */
+export const leans = is => is.moved && is.outline.length ? Math.round((atRest(is)[0][0] - is.outline[0][0]) / 2) : 0
+
 // Every line a player looks along who aims at `real`, from all sides that are open and mostly at the middle of what they
 // see: [eye, way, how often].
 function sights (real) {

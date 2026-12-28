@@ -33,10 +33,12 @@ const TURTLE_EGG: i32 = 19276
 /// How many ticks the server needs for the second by hand.
 const CLUSTER_TICKS: i64 = 45
 
-/// What some clients with the pack have a plate or a button without any hardness for: the plates of cherry and of poplar and the button of poplar. By hand
-/// the server needs so many ticks for each.
-const PLATES: [(i32, i32); 9] = [(761, 8540), (762, 8548), (763, 8548), (765, 8548), (766, 8548), (767, 8548), (768, 8548), (769, 13070), (774, 13070)]
+/// The plate of cherry, which 1.19.3 with the pack has as something without any hardness. By hand the server needs so many ticks for it.
+const PLATE: i32 = 8540
 const PLATE_TICKS: i64 = 15
+
+/// The plate and the button of poplar, which newer ones have as those of oak with a display over it.
+const OVER_OAK: [(i32, i32); 8] = [(762, 8548), (763, 8548), (765, 8548), (766, 8548), (767, 8548), (768, 8548), (769, 13070), (774, 13070)]
 
 /// A copper chest, which a pickaxe digs, and a chest to clients before 1.21.9, which an axe digs.
 const CHEST: i32 = 35002
@@ -77,8 +79,9 @@ struct Player {
     /// How far the cracks of nobody's are, and how often it was told that a block breaks.
     cracks: i32 = -1
     broke: i32 = 0
-    /// The packets it got.
+    /// The packets it got, and how many of them were about effects.
     got: i32 = 0
+    told: i32 = 0
     /// What the engine has asked the host.
     asked: i32 = 0
     /// The finishes the server got, the blocks the client was shown, and how fast it dug when it saw the last of them.
@@ -178,6 +181,7 @@ impl Player {
         // Effects are numbered from 1 up to 1.20.1.
         let first = if self.client < 764 { 1 } else { 0 }
         let wide = self.client >= 758
+        if name == "entity_effect" or name == "remove_entity_effect" { self.told += 1 }
         if name == "entity_effect" {
             assert(try r.varint() == ME)
             let effect = (if wide { try r.varint() } else { i32(try r.u8()) }) - first
@@ -299,15 +303,19 @@ impl Player {
         try self.server("remove_entity_effect", body)
     }
 
-    // The server gives the player's attribute `id` one modifier that adds `amount`.
+    // The server gives the player's attribute `id` one modifier that adds `amount`: what an efficient tool adds, or a plugin's.
     fn attribute(mut self, id: i32, base: f64, amount: f64) ! Error {
+        try self.attribute_by(id, base, if id == MINING_EFFICIENCY { "minecraft:enchantment.efficiency/mainhand" } else { "minecraft:some" }, amount)
+    }
+
+    fn attribute_by(mut self, id: i32, base: f64, name: str, amount: f64) ! Error {
         var body = Writer.new()
         body.varint(ME)
         body.varint(1)
         body.varint(id)
         body.f64(base)
         body.varint(1)
-        body.string(String("minecraft:some"), 32767)
+        body.string(String(name), 32767)
         body.f64(amount)
         body.i8(0)
         try self.server("entity_update_attributes", body)
@@ -629,11 +637,17 @@ fn a_stone_with_a_silverfish_takes_time_to_dig() ! Error {
     for client in protocols() {
         for (state, _) in sent_as(client) {
             // Deepslate with a silverfish takes as long as the plain stone these clients get for it.
-            if state >= 37540 { continue }
-            count += 1
+            // The walls that spikes are take other times, and `engine/dig_speed.calx` goes through every block.
+            if state >= 37540 or (state >= 35643 and state < 35723) { continue }
             var p = try Player.join(client)
             try p.dig(0)
             try p.answer(state, "minecraft:iron_pickaxe")
+            // So do chains as the bars they are up to 1.15.2.
+            if state > 9912 {
+                assert(p.plain(), "{client} digs {state} at {p.pace()}")
+                continue
+            }
+            count += 1
             assert(not p.plain(), "{client} gets no help with {state}")
         }
     }
@@ -960,29 +974,38 @@ fn amethyst_is_dug_for_as_long_as_the_server_needs() ! Error {
 }
 
 @test
-fn with_the_pack_newer_games_take_their_time_too() ! Error {
-    for (client, plate) in PLATES {
-        // A single click.
+fn with_the_pack_a_plate_takes_its_time_too() ! Error {
+    let client = 761
+    // A single click.
+    var p = try Player.with_the_pack(client)
+    try p.dig(0)
+    try p.answer(PLATE, "minecraft:air")
+    assert(p.halted(), "{client}: {p.haste} {p.conduit} {p.modifiers}")
+    p.t.clock(20)
+    try p.gone(4)
+    assert(p.plain() and p.broke == 0 and since(p, 0) == [(BEGIN, 9), (LEAVE, 9)], "{client}: {since(p, 0)}")
+    // And the button held.
+    p = try Player.with_the_pack(client)
+    try p.dig(0)
+    try p.answer(PLATE, "minecraft:air")
+    p.t.clock(2)
+    try p.dig(0)
+    try p.answer(PLATE, "minecraft:air")
+    try p.dig_on(3, PLATE_TICKS - 1)
+    assert(p.finished == 0 and p.halted() and p.cracks > 5, "{client}: {p.cracks}")
+    try p.dig_on(PLATE_TICKS - 1, PLATE_TICKS + 1)
+    assert(p.finished == 1, "{client}: {since(p, 0)}")
+    try p.gone(9)
+    assert(p.plain() and p.cracks == -1 and p.broke == 1, "{client}: {p.haste} {p.conduit} {p.modifiers} {p.broke}")
+}
+
+@test
+fn what_has_a_display_over_it_is_dug_as_what_it_goes_as() ! Error {
+    for (client, block) in OVER_OAK {
         var p = try Player.with_the_pack(client)
         try p.dig(0)
-        try p.answer(plate, "minecraft:air")
-        assert(p.halted(), "{client}: {p.haste} {p.conduit} {p.modifiers}")
-        p.t.clock(20)
-        try p.gone(4)
-        assert(p.plain() and p.broke == 0 and since(p, 0) == [(BEGIN, 9), (LEAVE, 9)], "{client}: {since(p, 0)}")
-        // And the button held.
-        p = try Player.with_the_pack(client)
-        try p.dig(0)
-        try p.answer(plate, "minecraft:air")
-        p.t.clock(2)
-        try p.dig(0)
-        try p.answer(plate, "minecraft:air")
-        try p.dig_on(3, PLATE_TICKS - 1)
-        assert(p.finished == 0 and p.halted() and p.cracks > 5, "{client}: {p.cracks}")
-        try p.dig_on(PLATE_TICKS - 1, PLATE_TICKS + 1)
-        assert(p.finished == 1, "{client}: {since(p, 0)}")
-        try p.gone(9)
-        assert(p.plain() and p.cracks == -1 and p.broke == 1, "{client}: {p.haste} {p.conduit} {p.modifiers} {p.broke}")
+        try p.answer(block, "minecraft:air")
+        assert(p.plain() and not p.halted(), "{client}: {p.haste} {p.conduit} {p.modifiers}")
     }
 }
 
@@ -1243,4 +1266,134 @@ fn a_new_life_and_a_new_world_begin_with_the_speed() ! Error {
             assert(p.plain() and p.cracks == -1, "{client}: {p.cracks}")
         }
     }
+}
+
+// The games without a `block_break_speed`.
+fn without_the_attribute() -> List<i32> { return protocols().filter(|p| p < 766) }
+
+@test
+fn a_player_nobody_has_changed_gets_no_effects() ! Error {
+    for client in without_the_attribute() {
+        var p = try Player.join(client)
+        // What the server says of itself: the speed as it always is, and what an efficient tool in the hand adds.
+        try p.attribute(BREAK_SPEED, 1.0, 0.0)
+        try p.attribute(MINING_EFFICIENCY, 0.0, 26.0)
+        for state in [STONE, GOLD_ORE] {
+            try p.dig(0)
+            try p.answer(state, "minecraft:diamond_pickaxe")
+            try p.dig(2)
+        }
+        try p.attribute(MINING_EFFICIENCY, 0.0, 0.0)
+        try p.respawn(1)
+        assert(p.told == 0 and p.plain(), "{client} was told of {p.told} effects")
+    }
+}
+
+@test
+fn who_digs_faster_or_slower_does_so_from_the_first_tick_on() ! Error {
+    for client in without_the_attribute() {
+        for (speed, least, most) in [(6.0, 5.9, 6.1), (1.5, 1.35, 1.65), (0.5, 0.45, 0.55), (0.05, 0.045, 0.06)] {
+            var p = try Player.join(client)
+            try p.attribute(BREAK_SPEED, speed, 0.0)
+            assert(p.pace() > least and p.pace() < most, "{client} digs at {p.pace()} of {speed}")
+            assert(p.flags & 6 == 0 or client < 477, "{client} would see it")
+            // A block both dig alike changes nothing about that.
+            let told = p.told
+            try p.dig(0)
+            try p.answer(STONE, "minecraft:iron_pickaxe")
+            try p.dig(2)
+            assert(p.told == told, "{client} was told more of {speed}")
+            // One it has a stand-in for does, and then it is as before.
+            let pace = p.pace()
+            try p.dig_heart()
+            assert(p.pace() < pace, "{client}: {p.pace()}")
+            try p.dig(1)
+            assert(p.pace() == pace, "{client}: {p.pace()} and not {pace}")
+            try p.attribute(BREAK_SPEED, 1.0, 0.0)
+            assert(p.plain(), "{client} keeps {p.haste} {p.fatigue}")
+        }
+    }
+}
+
+@test
+fn who_may_not_dig_at_all_does_not() ! Error {
+    for client in without_the_attribute() {
+        var p = try Player.join(client)
+        try p.attribute(BREAK_SPEED, 0.0, 0.0)
+        assert(p.halted(), "{client}: {p.haste} {p.conduit}")
+        try p.dig(0)
+        try p.answer(STONE, "minecraft:iron_pickaxe")
+        try p.dig(1)
+        assert(p.halted() and p.finished == 0, "{client}: {p.haste} {p.conduit}")
+        try p.attribute(BREAK_SPEED, 1.0, 0.0)
+        assert(p.plain(), "{client} keeps {p.haste} {p.fatigue} {p.conduit}")
+    }
+}
+
+@test
+fn a_beacon_and_a_guardian_count_beside_it() ! Error {
+    for client in without_the_attribute() {
+        var p = try Player.join(client)
+        p.t.clock(1000)
+        try p.attribute(BREAK_SPEED, 3.0, 0.0)
+        // Haste 2 is 1.4 times as fast, and the player sees it with its time.
+        try p.effect(HASTE, 1, 340, 7)
+        assert(p.pace() > 4.0 and p.pace() < 4.4 and p.time == 340 and p.flags != 0, "{client}: {p.pace()} for {p.time}, {p.flags}")
+        try p.effect(FATIGUE, 0, 600, 6)
+        assert(p.fatigue >= 0 and p.pace() > 1.2 and p.pace() < 1.32, "{client}: {p.pace()}")
+        try p.no_effect(FATIGUE)
+        try p.no_effect(HASTE)
+        assert(p.fatigue == -1 and p.pace() > 2.9 and p.pace() < 3.1, "{client}: {p.pace()}")
+        // The speed goes and the beacon stays.
+        try p.effect(HASTE, 1, 340, 7)
+        try p.attribute(BREAK_SPEED, 1.0, 0.0)
+        assert(p.haste == 1 and p.fatigue == -1 and p.time == 340, "{client}: {p.haste} {p.fatigue}")
+    }
+}
+
+@test
+fn another_world_keeps_the_speed_and_a_new_life_does_not() ! Error {
+    for client in without_the_attribute() {
+        for keep in [0u8, 1u8] {
+            var p = try Player.join(client)
+            try p.attribute(BREAK_SPEED, 2.0, 0.0)
+            let (told, pace) = (p.told, p.pace())
+            // The game makes a new player, without effects.
+            p.haste = -1
+            try p.respawn(keep)
+            assert(p.told == told + i32(keep) and p.pace() == (if keep == 1 { pace } else { 1.0 }), "{client}: {p.told - told} more, {p.pace()}")
+            p.haste = -1
+            try p.attribute(BREAK_SPEED, 1.0, 0.0)
+            assert(p.plain(), "{client}: {p.haste}")
+        }
+    }
+}
+
+@test
+fn a_tool_made_efficient_by_a_plugin_is_so_for_what_it_digs() ! Error {
+    for client in without_the_attribute() {
+        var p = try Player.join(client)
+        // 6 of its own, and 12 more.
+        try p.attribute_by(MINING_EFFICIENCY, 0.0, "kit:quick", 12.0)
+        try p.dig(0)
+        try p.answer(STONE, "minecraft:iron_pickaxe")
+        assert(p.pace() > 2.5 and p.pace() < 3.5, "{client}: {p.pace()}")
+        // It stays for the next block, which it may be wrong for.
+        try p.dig(1)
+        assert(p.pace() > 2.5 and p.pace() < 3.5, "{client}: {p.pace()}")
+        try p.dig(0)
+        try p.answer(HEART, "minecraft:iron_pickaxe")
+        assert(p.pace() < 0.4, "{client}: {p.pace()}")
+        try p.dig(1)
+        try p.attribute(MINING_EFFICIENCY, 0.0, 10.0)
+        assert(p.plain(), "{client} keeps {p.haste} {p.fatigue}")
+    }
+    // 1.20.5 knows how fast a player digs, and not how efficient the tool is.
+    var p = try Player.join(766)
+    try p.attribute_by(MINING_EFFICIENCY, 0.0, "kit:quick", 12.0)
+    try p.dig(0)
+    try p.answer(STONE, "minecraft:iron_pickaxe")
+    assert(p.modifiers == 1)
+    try p.dig(1)
+    assert(p.plain())
 }

@@ -53,11 +53,29 @@ defaults:
     shell: bash
 
 jobs:
+  # These are renewed now and then (docs/dev/CI.md, "The compatibility pages"), and a release links to those of its own commit. Nothing else begins when they are old.
+  pages:
+    name: The compatibility pages are up to date
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tests/harness/package-lock.json
+      - run: npm ci --prefix tests/harness --no-audit --no-fund
+      - run: node tests/harness/bin/compatibility.js --check
+
   # Plays an evening with a copy of the plugin that counts which ways its code goes, for the compiler: docs/dev/BUILDING.md, "After a profile".
   # Only the counts leave this job. When it can't make them, the file is built without, and says so in BUILD.txt and on the run's page.
   # Windows has the one of Linux x64. ARM64 saves a quarter with its own, and a sixth with that one (docs/dev/TESTING.md, "What a profile gives").
   profile:
     name: Profile (${{ matrix.os }})
+    needs: pages
     if: inputs.profile
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -108,8 +126,8 @@ jobs:
   # and the file job packs them when the others are done.
   windows:
     name: Windows library
-    needs: profile
-    if: ${{ !cancelled() }}
+    needs: [pages, profile]
+    if: ${{ !cancelled() && needs.pages.result == 'success' }}
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -147,8 +165,8 @@ jobs:
 
   linux-arm64:
     name: Linux ARM64 library
-    needs: profile
-    if: ${{ !cancelled() }}
+    needs: [pages, profile]
+    if: ${{ !cancelled() && needs.pages.result == 'success' }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
     steps:
@@ -189,8 +207,8 @@ jobs:
 
   file:
     name: refract.calcite
-    needs: profile
-    if: ${{ !cancelled() }}
+    needs: [pages, profile]
+    if: ${{ !cancelled() && needs.pages.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -261,6 +279,7 @@ jobs:
 
   plan:
     name: Plan
+    needs: pages
     if: inputs.play
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -288,8 +307,8 @@ jobs:
   visits:
     name: Visits
     # What waits for the file does so for ten minutes, which the profile alone could take.
-    needs: profile
-    if: ${{ inputs.play && !cancelled() }}
+    needs: [pages, profile]
+    if: ${{ inputs.play && !cancelled() && needs.pages.result == 'success' }}
     uses: ./.github/workflows/real-client.yml
     with:
       versions: ${{ inputs.visits }}
@@ -306,6 +325,7 @@ jobs:
   # Takes Refract from the same commit as the file, so it needn't wait for it.
   reads:
     name: Reads
+    needs: pages
     if: inputs.play
     uses: ./.github/workflows/reads.yml
     with:

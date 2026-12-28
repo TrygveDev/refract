@@ -1,7 +1,9 @@
 /// Puts down the block that 1.8's own game wouldn't, because a stand that holds a picture is in its place.
 ///
 /// With the texture pack a newer whole block has its pictures from armor stands (`steps.s777_778.plates`), and each has its feet in the free place beside the block, where the
-/// light is right. That game puts no solid block where a living thing is, also one without a size (`World.checkNoEntityCollision`, 1.8.9 jar). It then says
+/// light is right. That game puts no solid block where a living thing is, also one without a size (`World.checkNoEntityCollision`, 1.8.9 jar). Most stand on the very ground of
+/// that place, which isn't in it. In the way are those for the underside and for a picture that lies on its side, as a log's, and every one for a fence or a wall put in the place
+/// below, which reaches up to it. The game then says
 /// nothing of the block that was clicked, only that the item was used in the air (`PlayerControllerMP.onPlayerRightClick` and `sendUseItem`). A newer game always says
 /// what was clicked, and leaves the rest to the server.
 ///

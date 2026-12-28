@@ -3,10 +3,10 @@ import { carriers, idle } from './carriers.js'
 import { stateOf } from './data.js'
 import { apartBy, colorOf } from './far.js'
 import { fewer, least } from './fewer.js'
-import { bare, lastOf, resolve, text, tint } from './files.js'
+import { bare, lastOf, lit, resolve, text, tint } from './files.js'
 import { OWN, match, prepare } from './match.js'
 import { FLAT, joined, oldCarriers, partsOfLine, toldOf, upright } from './old.js'
-import { applies, drawer, drawings, holed, locks } from './states.js'
+import { applies, drawer, drawings, halved, holed, locks, still, texture } from './states.js'
 import { COLORS, tintOf } from './tint.js'
 import { setAside } from './under.js'
 import { fromAfar, inOrder, wanted } from './wanted.js'
@@ -23,14 +23,15 @@ const SINCE = {
  * What `version` shows of the blocks it lacks. `newest` and `client` are { jar, facts }, `list` the
  * version's blocks as minecraft-data has them, `down` and `up` its mappings, and `often` what `met` gives. Before
  * 1.13 `old` are its states, as old.js gives them, in place of `list` and the client's facts.
- * Returns match.js's answer, the carriers that are kept to lie under coats (`empty`), if there can be `coats`, and the block states a client with the pack gets as others (`pairs`).
+ * Returns match.js's answer, the carriers that are kept to lie under coats (`empty`), if there can be `coats`, the block states a client with the pack gets as others (`pairs`), and
+ * `without`, which gives the same for when some blocks, by their names, are to have no carriers.
  */
 export function chooseBlocks ({ newest, client, list, old, protocol, down, up, often, coats = false }) {
   const { spare, states } = old ? { spare: oldCarriers(client.jar, old, down), states: old } : carriers(client.jar, client.facts, list)
   // A state the mappings never give, or give as another, is no use.
   const usable = old ? spare : spare.filter(s => down[up[s.id]] === s.id && down[up[s.to]] === s.to)
   const now = look => states[down[look.states[0]]]
-  const lacks = wanted(newest.jar, newest.facts, down, up, idle).map(prepare)
+  const lacks = wanted(newest.jar, newest.facts, down, up, idle, protocol < SINCE.z ? halved : undefined).map(prepare)
   const unlike = block => {
     const look = block.looks.find(l => l.usual) ?? block.looks[0]
     const state = now(look)
@@ -41,12 +42,20 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
   const right = alreadyRight(newest.jar, client.jar, now, up)
   for (const b of missing) {
     if (old && coats) fill(b)
+    if (old && !coats) settle(b)
     if (toldOf(b.name, protocol) || b.looks.every(l => right(b, l))) b.why = 'same'
     else if (!b.why && b.looks.some(l => !reads(newest.jar, l, protocol))) b.why = 'unread'
   }
   const { spare: lend, empty } = coats ? setAside(usable, states, id => up[id]) : { spare: usable, empty: [] }
-  const found = match(missing, lend, now, protocol)
-  return { ...found, spare: usable, empty, states, missing, pairs: pairs(found, down, up) }
+  const answer = () => {
+    const found = match(missing, lend, now, protocol)
+    return { ...found, spare: usable, empty, states, missing, pairs: pairs(found, down, up), without }
+  }
+  const without = names => {
+    for (const b of missing) if (names.includes(b.name)) b.why = 'acts'
+    return answer()
+  }
+  return answer()
 }
 
 /** The block states a client gets as others, by what match.js found and what is drawn as nothing (`emptied` in under.js). */
@@ -56,6 +65,14 @@ export const pairs = ({ shown, doubles }, down, up, empty = []) => pairsOf([...s
 // the color Mojang's picture has under them, which is black, as it does with its own leaves if the graphics are set to fast.
 function fill ({ facts, looks }) {
   if (/Leaves/.test(facts.class)) for (const look of looks) look.filled = look.shape.shape === 'clear cube'
+}
+
+// 1.8 has nothing to lay over a stand-in, and a campfire is where people live. So there it may go on a flat block that is hardly lower, and one that shows black where a picture has holes:
+// its flames are cut out as they are for a moment, and stand still.
+function settle (block) {
+  if (!/Campfire/.test(block.facts.class)) return
+  block.alike = true
+  for (const look of block.looks) look.settles = true
 }
 
 // Whether a look is what the client draws of the stand-in anyway: a cauldron of water where water has no
@@ -107,7 +124,7 @@ export function dressBlocks (files, shown) {
   const own = new Map()
   for (const { block, looks } of shown) {
     for (const { look, carrier, how } of looks) {
-      const parts = look.parts.length ? look.parts : [{ model: nothing(files, look.bits, look.floor) }]
+      const parts = look.parts.length ? look.parts : [{ model: nothing(files, look.bits, look.floor, look.cracks) }]
       const color = look.shape.tinted && tintOf(block.name, block.facts)
       const colored = color && !carrier.facts.tinted && color
       const bleached = look.shape.tinted && !color && carrier.facts.tinted
@@ -193,10 +210,10 @@ export function gray ({ elements = [], textures }) {
   return new Set(elements.flatMap(e => Object.values(e.faces)).filter(f => f.tintindex !== undefined).map(f => lastOf(textures, f.texture.slice(1))))
 }
 
-/** The picture `name` painted in one color. */
-export function paint (files, name, kind) {
-  const picture = `${name}_${kind}`
-  files.put(`assets/refract/textures/${picture}.png`, tint(`textures/${name}.png`, COLORS[kind]))
+/** The picture `name` painted in one color, or in none, and `bright` for a leaf that a stand wears. */
+export function paint (files, name, kind, bright) {
+  const picture = `${name}${bright ? '_bright' : ''}${kind ? `_${kind}` : ''}`
+  files.put(`assets/refract/textures/${picture}.png`, (bright ? lit : tint)(`textures/${name}.png`, COLORS[kind] ?? 0xFFFFFF))
   return `refract:${picture}`
 }
 
@@ -226,17 +243,28 @@ function inPieces (files, name, kind, plain, locked, more = []) {
   const model = resolve(files.newest, name)
   if (!model.elements) return files.named(name)
   const keys = new Set(kind ? [model, ...more.map(m => resolve(files.newest, m))].flatMap(m => [...gray(m)]) : [])
-  const as = keys.size ? { as: (t, key) => keys.has(key) ? paint(files, t, kind) : `minecraft:${t}`, mark: `_${kind}` } : {}
+  // One that moves has other holes in each of its frames, so of that there is the first alone.
+  const moves = t => holed(files.newest, t) && !still(files.newest, t)
+  const all = [model, ...more.map(m => resolve(files.newest, m))]
+  const stands = all.some(m => m.elements.some(e => Object.values(e.faces).some(f => moves(texture(m.textures, f.texture)))))
+  const as = keys.size || stands ? { as: (t, key) => keys.has(key) ? paint(files, t, kind) : moves(t) ? files.first(t) : `minecraft:${t}`, mark: `${keys.size ? `_${kind}` : ''}${stands ? '_still' : ''}` } : {}
   return files.pieces(name, t => holed(files.newest, t), { plain, lock: locked && locks(locked), more, ...as })
 }
 
 // A model without anything, and `bits` for the picture of what flies about when it breaks. Up to 1.12.2 a game that finds no box in a model shows a cube of pink and
-// black for it (`ModelBakery`, 1.9.4 and 1.12.2 jars), so there it has one without size. With a picture for a `floor` it has that, where the game leaves the ground out.
-function nothing (files, bits, floor) {
-  const name = bits ? `block/nothing_${bare(bits).replace(/^block\//, '')}` : 'block/nothing'
-  for (const t of [bits, floor]) if (t) files.texture(t)
+// black for it (`ModelBakery`, 1.9.4 and 1.12.2 jars), so there it has one without size. With a picture for a `floor` it has that, where the game leaves the ground out. With `cracks` it has those
+// boxes, all in a dot of a sapling's picture where nothing is.
+const NO_DOT = { texture: '#clear', uv: [0, 0, 1, 1] }
+const cracked = new WeakMap()
+function nothing (files, bits, floor, cracks) {
+  if (!cracked.has(files)) cracked.set(files, [])
+  const all = cracked.get(files)
+  if (cracks && !all.includes(cracks)) all.push(cracks)
+  const name = cracks ? `block/cracks_${all.indexOf(cracks)}` : bits ? `block/nothing_${bare(bits).replace(/^block\//, '')}` : 'block/nothing'
+  const clear = cracks && 'block/oak_sapling'
+  for (const t of [bits, floor, clear]) if (t) files.texture(t)
   const flat = (from, to, side, texture) => [{ from, to, faces: { [side]: { texture } } }]
-  const elements = floor ? flat([0, 0, 0], [16, 0, 16], 'up', '#floor') : files.protocol < FLAT ? flat([8, 8, 8], [8, 8, 8], 'down', '#particle') : []
-  files.put(`assets/refract/models/${name}.json`, text({ ...bits && { textures: { particle: bits, ...floor && { floor } } }, elements }))
+  const elements = cracks ? cracks.map(b => ({ ...JSON.parse(b), faces: Object.fromEntries(['down', 'up', 'north', 'south', 'west', 'east'].map(side => [side, NO_DOT])) })) : floor ? flat([0, 0, 0], [16, 0, 16], 'up', '#floor') : files.protocol < FLAT ? flat([8, 8, 8], [8, 8, 8], 'down', '#particle') : []
+  files.put(`assets/refract/models/${name}.json`, text({ ...bits && { textures: { particle: bits, ...floor && { floor }, ...clear && { clear } } }, elements }))
   return `refract:${name}`
 }

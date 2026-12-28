@@ -2,21 +2,42 @@
 /// the form a 1.20.1 (763) server reads. Item stacks take 1.20.1's item IDs.
 module steps.s762_763.serverbound
 
-import step.{Ctx, Handler}
+import session.{Seen}
+import step.{Ctx, Handler, Quick}
+import steps.s762_763.clientbound.{show}
 import steps.s762_763.store.{Store}
 import types.v120
+import wire.{Reader, Writer}
 
 const MAX_LIST: usize = 128
 
 /// `update_sign` (vanilla `sign_update`): 1.20.1 reads which side the lines are for after the
-/// position (`ServerboundSignUpdatePacket`, both jars). A 1.19.4 client only edits the front.
+/// position (`ServerboundSignUpdatePacket`, both jars). It is the one the server has opened.
 pub struct UpdateSign {}
 
 impl Handler<Store> for UpdateSign {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        try ctx.r.copy_to(mut ctx.w, 8usize)
-        ctx.w.bool(true)
+        let at = try ctx.r.i64()
+        ctx.w.i64(at)
+        ctx.w.bool(not ctx.store.signs.written(at))
         ctx.r.copy_rest_to(mut ctx.w)
+    }
+}
+
+/// `position`, `position_look` and `vehicle_move`, unchanged: a sign is turned for a player who comes to its other side (`signs`). Each has the place first.
+pub struct Moved {}
+
+impl Handler<Store> for Moved {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        if not ctx.store.signs.stirs((try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())) { return }
+        for sign in ctx.store.signs.turn() { try show(mut ctx, sign) }
+    }
+}
+
+impl Quick<Store> for Moved {
+    fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
+        return if store.signs.stirs((try r.f64(), try r.f64(), try r.f64())) { Seen.Full } else { Seen.Same }
     }
 }
 

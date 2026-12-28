@@ -116,7 +116,7 @@ gh workflow run real-client.yml -f versions=all -f scenario=tour -f control=fals
   no hole in the world, the cow and the golem's stand-in, the inventory, and the world and the hotbar still there after death, the portal and the second join.
 - **A red one**: its `summary.md` says which part, and `client.log` and `server.log` lie beside it. Play that version once more before you call it a fault, with `-f versions=<version>`.
   If it says the client never started or a download failed, it says nothing about Refract. A lost connection is a reason to hold the release back.
-- **Record it**: `node tests/harness/bin/compatibility.js out/client-*/*/refract/report.json` writes the column "Mojang's own game" of [COMPATIBILITY](../COMPATIBILITY.md), passed and failed.
+- **Record it**: `node tests/harness/bin/compatibility.js out/client-*/*/refract/report.json` writes it into `docs/compatibility.json`, passed and failed, for the column "Mojang's own game" of [COMPATIBILITY](../COMPATIBILITY.md).
   Record a version when its sheets have been read.
 
 The pack for 1.8 isn't in the visit, since a server offers it to nobody there by itself. `tests/harness/scenes/asked-on-1.8.json` with `pack=asked` plays that.
@@ -243,7 +243,7 @@ where that is `0 -60 0`. The world is flat unless the scene says otherwise, and 
 | Step | Does |
 |---|---|
 | `{"command": "summon cow 3 -60 3"}` | Types a server command. |
-| `{"stand": [0.5, 0, 0.5], "look": [2.5, 0.5, 0.5]}` | Puts the player there, looking at that point. |
+| `{"stand": [0.5, 0, 0.5], "look": [2.5, 0.5, 0.5]}` | Puts the player there, looking at that point. The first and last number of `stand` need a fraction: the game's `/tp` puts a whole number in the middle of the block, and then the player looks past what you mean. |
 | `{"left": 3000}`, `{"right": 80}`, `{"middle": 80}` | Holds a mouse button for so many milliseconds. `"held": "shift"` holds a key meanwhile. With `"shot": "name"` there is a picture just before the button is let go. |
 | `{"press": "left"}`, `{"release": "left"}` | Holds the left, middle or right mouse button, or a key, while the next steps run, and lets go of it. |
 | `{"key": "e"}`, `{"hold": "w", "ms": 800}` | Presses or holds a key, by its X name (`Escape`, `F5`, `space`). |

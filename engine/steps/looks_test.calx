@@ -5,6 +5,7 @@ module steps.looks_test
 import dig_speed.{CHANNEL}
 import gen.packets.{packet_names}
 import gen.versions.{protocols}
+import geysers.{DRY}
 import hold.{ANSWER_TICKS, HOLD_TICKS}
 import in_the_way
 import likeness_test.{a_sheet}
@@ -316,6 +317,25 @@ fn a_client_that_loads_the_pack_gets_what_was_kept_back_with_the_new_look() ! Er
         assert(litter != plain[usize.wrap(LITTER)])
         // From here on at once.
         assert(rig.block(LITTER) == ["block_change"] and (try rig.shown()) == litter)
+    }
+}
+
+// With its new look the block is another one to the steps below.
+@test
+fn potent_sulfur_is_found_by_a_client_that_sees_it_as_it_is() ! Error {
+    for client in [404, 763, 770, 775] {
+        var rig = Rig.new(client, ON)
+        assert(rig.block(DRY) == ["block_change"])
+        let plain = try rig.shown()
+        rig.login()
+        var center = Writer.new()
+        center.varint(0)
+        center.varint(0)
+        assert(rig.server("update_view_position", center).is_empty())
+        _ = rig.server("chunk_batch_start", Writer.new())
+        _ = rig.answer(LOADED)
+        assert(rig.block(DRY).contains(String("block_change")) and (try rig.shown()) != plain, "{client} has no look for it")
+        assert(rig.out.springs!.places == [Position { x: 1, y: 70, z: 1 }], "{client}")
     }
 }
 
@@ -724,14 +744,17 @@ fn rig_late(client: i32) -> Rig {
     return rig
 }
 
-// With a golem of copper beside the player since before the pack came, whose sheets are there too.
-fn rig_beside_a_golem(client: i32) -> Rig {
-    let golem = MOBS[..].position(|mob| mob.0 == "copper_golem")!
-    var rig = rig_late(client)
+// What a mob stands on, without which it waits.
+fn ground_comes(rig: mut Rig) {
     var chunk = Writer.new()
     chunk.i32(0)
     chunk.i32(0)
     _ = rig.server("map_chunk", chunk)
+}
+
+// A golem of copper comes to the player: what the client gets for it, and for its data behind it.
+fn golem_comes(rig: mut Rig) -> List<(String, List<u8>)> {
+    let golem = MOBS[..].position(|mob| mob.0 == "copper_golem")!
     var w = Writer.new()
     w.varint(5)
     w.raw([7; 16])
@@ -742,15 +765,43 @@ fn rig_beside_a_golem(client: i32) -> Rig {
     w = Writer.new()
     w.raw([5, 0, 0, 0, 0xFF])
     _ = rig.server("entity_metadata", w)
+    var got = List<(String, List<u8>)>()
+    for (i, name) in rig.names().enumerate() { got.push((name.copy(), rig.out.body(rig.out.to_client[i]))) }
+    return got
+}
+
+// The pack comes, and the sheets of its mobs.
+fn with_sheets(rig: mut Rig) {
     _ = rig.ready(URL)
     _ = rig.answer(LOADED)
-    assert(rig.out.sheets, "{client}")
+    assert(rig.out.sheets)
     var sheets = List<List<u8>>()
     for _ in recipe().sheets() { sheets.push(a_sheet(Walk {})) }
-    w = Writer.new()
+    var w = Writer.new()
     w.raw(sheets_answer(sheets))
     _ = rig.server("custom_payload", w)
+}
+
+// With a golem of copper beside the player since before the pack came, whose sheets are there too.
+fn rig_beside_a_golem(client: i32) -> Rig {
+    var rig = rig_late(client)
+    ground_comes(mut rig)
+    _ = golem_comes(mut rig)
+    with_sheets(mut rig)
     return rig
+}
+
+// Armor stands take some ticks to turn before they get their models, and nobody sees the stand-in until then.
+@test
+fn the_first_mob_in_a_while_is_not_its_stand_in_at_first() {
+    for client in [107, 340, 404, 477, 754, 758, 761, 762, 772] {
+        var rig = rig_late(client)
+        ground_comes(mut rig)
+        with_sheets(mut rig)
+        rig.t.clock(500)
+        let got = golem_comes(mut rig)
+        assert(got.any(|p| p.0 == "entity_metadata" and p.1[..4] == [5u8, 0, 0, 0x20][..]), "{client}: {got.map(|p| p.0.copy()).join(" ")}")
+    }
 }
 
 @test
@@ -1859,7 +1910,7 @@ fn pairs_of(client: i32) -> (List<(i32, i32)>, List<(i32, i32)>) {
 
 @test
 fn a_stone_with_a_silverfish_is_sent_as_the_plain_stone_where_one_click_breaks_it() ! Error {
-    let stones = sent_as(754)
+    let stones = sent_as(393).filter(|pair| pair.0 < 10000 or pair.0 >= 37540)
     for client in protocols() {
         // 26.4 gets every block as it is.
         if client >= 778 { continue }
@@ -1867,7 +1918,7 @@ fn a_stone_with_a_silverfish_is_sent_as_the_plain_stone_where_one_click_breaks_i
         var rig = Rig.new(client, "newer_textures = false\nnewer_textures_1_8 = false\nnewer_textures_1_8_message = false")
         rig.login()
         let instead = client >= 393 and client < 755
-        assert(sent_as(client).len() == (if instead { 9usize } else { 0usize }))
+        assert(sent_as(client).len() == (if instead { 9usize } else { 0usize }) + (if client >= 107 and client < 735 { 54usize } else { 0usize }) + (if client >= 477 and client < 755 { 80usize } else { 0usize }))
         for (stone, same) in stones {
             assert(rig.block(stone) == ["block_change"] and (try rig.shown()) == plain[usize.wrap(if instead { same } else { stone })], "{client}: {stone}")
         }
@@ -1876,6 +1927,39 @@ fn a_stone_with_a_silverfish_is_sent_as_the_plain_stone_where_one_click_breaks_i
             for i in 0..run.count {
                 for (stone, _) in sent_as(client) { assert(run.target + i * run.step != stone, "{client}: {stone}") }
             }
+        }
+    }
+}
+
+@test
+fn a_chain_is_iron_bars_where_a_lone_one_is_as_thin() ! Error {
+    // The iron chain and the last of copper, along x, y and z, and the bars with their arms that way.
+    for client in protocols() {
+        if client >= 778 { continue }
+        let plain = below(client, Registry.BlockState)
+        var rig = Rig.new(client, "newer_textures = false\nnewer_textures_1_8 = false\nnewer_textures_1_8_message = false")
+        rig.login()
+        for chain in [10394, 10442] {
+            for (i, bars) in [10119, 10136, 10124].enumerate() {
+                let state = chain + i32.wrap(i) * 2
+                let shown = if client >= 107 and client < 735 { bars } else { state }
+                assert(rig.block(state) == ["block_change"] and (try rig.shown()) == plain[usize.wrap(shown)], "{client}: {state}")
+            }
+        }
+    }
+}
+
+@test
+fn a_spike_is_a_wall_of_its_color_where_there_is_one() ! Error {
+    // An icicle, dripstone and a sulfur spike, dry and hanging, and walls of diorite, granite and sandstone.
+    for client in protocols() {
+        if client >= 778 { continue }
+        let plain = below(client, Registry.BlockState)
+        var rig = Rig.new(client, "newer_textures = false\nnewer_textures_1_8 = false\nnewer_textures_1_8_message = false")
+        rig.login()
+        for (spike, wall) in [(35650, 24571), (35690, 21979), (35710, 23923)] {
+            let shown = if client >= 477 and client < 755 { wall } else { spike }
+            assert(rig.block(spike) == ["block_change"] and (try rig.shown()) == plain[usize.wrap(shown)], "{client}: {spike}")
         }
     }
 }
@@ -2157,8 +2241,8 @@ fn every_item_there_and_back(client: i32) ! Error {
             name.string(asset, MAX_STRING)
             let told = sent.contains(to_hex(name.into_bytes()))
             assert(told == (looks.how == How.Model), "{client}: {item} is sent as {sent}")
-            // 1.20 to 1.21.1 draw it as a trim, which a horse's armor can't have.
-            assert(sent.contains(COPPER_TRIM) == (client >= 763 and client < 768 and slot < 5), "{client}: {item} is sent as {sent}")
+            // 1.19.4 to 1.21.1 draw it as a trim, which a horse's armor can't have.
+            assert(sent.contains(COPPER_TRIM) == (client >= 762 and client < 768 and slot < 5), "{client}: {item} is sent as {sent}")
         }
     }
     // Behind them are only further looks of some (`LYING`).
@@ -2188,11 +2272,11 @@ fn copper_armor_with_a_trim_of_its_own_keeps_that() ! Error {
     }
 }
 
-// A rig whose client has the pack, on a server with the trims of materials `quartz` and `iron` and of patterns `coast`, `bolt` and one of a data pack's.
+// A rig whose client has the pack, on a server with the trims of materials `quartz` and `iron` and of patterns `coast`, `bolt`, one of a data pack's and `host`.
 fn with_trims(client: i32) -> Rig {
     var rig = Rig.new(client, ON)
     rig.t.set_state(State.Configuration)
-    for (registry, entries) in [("trim_material", ["minecraft:quartz", "minecraft:iron"].to_list()), ("trim_pattern", ["minecraft:coast", "minecraft:bolt", "own:waves"].to_list())] {
+    for (registry, entries) in [("trim_material", ["minecraft:quartz", "minecraft:iron"].to_list()), ("trim_pattern", ["minecraft:coast", "minecraft:bolt", "own:waves", "minecraft:host"].to_list())] {
         var w = Writer.new()
         w.string("minecraft:{registry}", MAX_STRING)
         w.varint(i32.wrap(entries.len()))
@@ -2217,12 +2301,12 @@ fn with_trims(client: i32) -> Rig {
     return rig
 }
 
-// 1.20 to 1.21.1 have a picture of copper armor with each of the game's patterns, which the stack writes out. 3b is `trim`: the material and the pattern, each counted from one.
+// 1.19.4 to 1.21.1 have a picture of copper armor with each of the game's patterns, which the stack writes out. 3b is `trim`: the material and the pattern, each counted from one.
 @test
 fn copper_armor_shows_a_trim_the_pack_has_on_copper() ! Error {
-    for client in protocols().filter(|p| p >= 763 and p < 768) {
+    for client in protocols().filter(|p| p >= 762 and p < 768) {
         for (patch, sent, asset) in [
-            ("01003b0201", "01003b020201", "refract:worn_coast"), ("01003b0102", "01003b020102", "refract:worn_bolt"), ("01003b0103", "01003b020103", "")
+            ("01003b0201", "01003b020201", "refract:worn_coast"), ("01003b0102", "01003b020102", "refract:worn_bolt"), ("01003b0103", "01003b020103", ""), ("01003b0104", "01003b020104", "refract:worn_host")
         ] {
             var rig = with_trims(client)
             for item in [1095, COPPER_CHESTPLATE, 1097, 1098] {
@@ -2251,7 +2335,7 @@ fn copper_armor_shows_a_trim_the_pack_has_on_copper() ! Error {
 // Up to 1.20.4 the last step is told that the client's pack has pictures of newer trims (`textures.trims`).
 @test
 fn a_trim_says_that_the_pack_has_pictures_of_newer_ones() ! Error {
-    for client in [762, 763, 765, 766] {
+    for client in [761, 762, 763, 765, 766] {
         for answer in [LOADED, DECLINED] {
             var rig = Rig.new(client, ON)
             rig.login()
@@ -2259,7 +2343,7 @@ fn a_trim_says_that_the_pack_has_pictures_of_newer_ones() ! Error {
             assert(rig.answer(answer).is_empty())
             // An iron chestplate with a trim.
             let (stack, back) = try there_and_back(mut rig, IRON_CHESTPLATE, "01003b0201")
-            assert(to_hex(stack).contains(hex_text("Refract|trim")) == (answer == LOADED and client >= 763 and client <= 765), "{client}, {answer}: {to_hex(stack)}")
+            assert(to_hex(stack).contains(hex_text("Refract|trim")) == (answer == LOADED and client >= 762 and client <= 765), "{client}, {answer}: {to_hex(stack)}")
             assert(not back.contains(hex_text("Refract|trim")), "{client}, {answer}: {back}")
         }
     }
@@ -2269,7 +2353,7 @@ fn a_trim_says_that_the_pack_has_pictures_of_newer_ones() ! Error {
 // its own up to 1.21.1. From 1.21.2 on the stack names the picture of its armor beside any trim.
 @test
 fn copper_armor_on_somebody_goes_by_what_the_pack_shows() ! Error {
-    for client in [762, 763, 765, 767, 768, 772] {
+    for client in [761, 762, 763, 765, 767, 768, 772] {
         var rig = Rig.new(client, ON)
         rig.login()
         _ = rig.server("chunk_batch_start", Writer.new())
@@ -2285,7 +2369,7 @@ fn copper_armor_on_somebody_goes_by_what_the_pack_shows() ! Error {
             _ = rig.server("entity_equipment", w)
             assert(rig.out.problems.is_empty() and rig.out.to_client.len() == 1usize, "{client}")
             let sent = to_hex(rig.out.body(rig.out.to_client[0]))
-            let shown = client >= 768 or (client >= 763 and not trimmed)
+            let shown = client >= 768 or (client >= 762 and not trimmed)
             assert(sent.contains("ff875f") != shown, "{client}, {trimmed}: {sent}")
             assert(sent.contains(COPPER_TRIM) == (shown and client < 768) and sent.contains(hex_text("minecraft:copper")) == (client >= 768), "{client}, {trimmed}: {sent}")
         }
@@ -2451,7 +2535,7 @@ fn own_armor(client: i32) ! Error {
                     assert(told == none and not hex.contains("ff875f") and not hex.contains("5e4e57"), "{client}: {item} is {hex}")
                     continue
                 }
-                assert(client == 47 or client >= 763 or told == some(leather), "{client}: {item} has a look on {told ?? 0}")
+                assert(client == 47 or client >= 762 or told == some(leather), "{client}: {item} has a look on {told ?? 0}")
                 assert(hex.contains(to_hex(dye.into_bytes())) and hex.contains(hex_text(name)), "{client}, {settings}: {item} is {hex}")
                 assert(client < 751 or hex.contains("{hex_text("HideFlags")}00000040"), "{client}: {item} says that it is dyed: {hex}")
                 // Up to 1.16.1 the game says so for a color that is an int (03). Up to 1.12.2 it dyes the leather with nothing else.
@@ -2556,7 +2640,7 @@ fn a_horse_keeps_its_armor_where_that_is_a_number() ! Error {
 // One pack has one list of the pictures of trims, and where that is the server's nobody finds Refract's.
 @test
 fn copper_armor_is_iron_where_the_servers_pack_has_trims_of_its_own() ! Error {
-    for client in [763, 764] {
+    for client in [762, 763, 764] {
         for trims in [false, true] {
             var rig = offered(client, ON, true)
             assert(says_of_it(mut rig, LOADED) == 1usize)
@@ -2888,6 +2972,157 @@ fn an_item_gets_its_name_with_its_look() ! Error {
     assert(not to_hex(bush).contains(hex_text("Refract")))
 }
 
+const WHITE_CUSHION: i32 = 1194
+const ARMOR_STAND_ITEM: i32 = 1430
+
+@test
+fn a_cushion_goes_as_an_armor_stand_that_looks_like_one() ! Error {
+    for client in protocols() {
+        // Up to 1.13.2 it goes by its wear, as everything that has a look does there, and 26.3 has cushions.
+        if client < 477 or client >= 777 { continue }
+        let plain = below(client, Registry.Item)
+        let stand = plain[usize.wrap(ARMOR_STAND_ITEM)]
+        for says in [LOADED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(says).is_empty())
+            for color in 0..16 {
+                let item = WHITE_CUSHION + color
+                let (stack, back) = try there_and_back(mut rig, item)
+                let is = try item_in(stack, client)
+                assert(is != stand or says == LOADED, "{client}: without the pack {item} is {is}")
+                assert(is == stand or says == DECLINED, "{client}: with the pack {item} is {is}")
+                assert(to_hex(stack).contains(hex_text("Cushion")) and back == untouched(item), "{client}: {item} came back as {back}")
+            }
+            // One a player had before their game took the pack is a carpet, which is still that cushion.
+            var usual = Rig.new(client, ON)
+            let (carpet, _) = try there_and_back(mut usual, WHITE_CUSHION)
+            var w = Writer.new()
+            w.i16(i16.wrap(HELD))
+            w.raw(if client < 770 { carpet } else { try with_lengths(carpet, client) })
+            _ = rig.t.serverbound(id_of(client, Bound.Serverbound, "set_creative_slot"), w.into_bytes(), mut rig.out)
+            assert(to_hex(rig.out.body(rig.out.to_server[0])) == untouched(WHITE_CUSHION), "{client}: a carpet from before")
+            // A real armor stand and a real carpet are nothing else.
+            for item in [ARMOR_STAND_ITEM, 597] {
+                let (stack, back) = try there_and_back(mut rig, item)
+                assert((try item_in(stack, client)) == plain[usize.wrap(item)] and not to_hex(stack).contains(hex_text("Refract")) and back == untouched(item), "{client}: {item}")
+            }
+        }
+    }
+}
+
+// The host sends every stack once more then (`Ctx.resend`).
+@test
+fn a_cushion_changes_when_the_pack_comes_and_when_it_goes() ! Error {
+    for client in protocols() {
+        if client < 477 or client >= 777 { continue }
+        let stand = below(client, Registry.Item)[usize.wrap(ARMOR_STAND_ITEM)]
+        var rig = rig_late(client)
+        assert((try item_in((try there_and_back(mut rig, WHITE_CUSHION)).0, client)) != stand, "{client}: before the pack")
+        _ = rig.ready(URL)
+        assert(rig.answer(LOADED).is_empty() and rig.out.resend)
+        assert((try item_in((try there_and_back(mut rig, WHITE_CUSHION)).0, client)) == stand, "{client}: with the pack")
+        // From 1.20.3 on a game keeps it beside the others.
+        if client >= 765 { continue }
+        _ = rig.server("add_resource_pack", theirs(Uuid { most: 1, least: 2 }))
+        assert(rig.out.resend)
+        assert((try item_in((try there_and_back(mut rig, WHITE_CUSHION)).0, client)) != stand, "{client}: after the pack")
+    }
+}
+
+// A creative player's hotbar is saved by their game, with the looks the stacks had then.
+@test
+fn a_hotbar_saved_with_the_pack_is_the_same_without_it() ! Error {
+    var seen = 0
+    for client in protocols() {
+        let items = looks_for(client).items.filter(|look| look.id < LYING)
+        // On 1.8 the player decides in the chat.
+        if client < 107 or items.is_empty() { continue }
+        for says in [DECLINED, LOADED] {
+            var with = Rig.new(client, ON)
+            with.login()
+            _ = with.server("chunk_batch_start", Writer.new())
+            assert(with.answer(LOADED).is_empty())
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(says).is_empty())
+            for (i, look) in items.enumerate() {
+                // Some of each pack, and all cushions.
+                if i % 9 != 0 and (look.id < WHITE_CUSHION or look.id >= WHITE_CUSHION + 16) { continue }
+                let (stack, back) = try there_and_back(mut with, look.id, "0000", BESIDE)
+                var w = Writer.new()
+                w.i16(i16.wrap(BESIDE))
+                w.raw(if client < 770 { stack } else { try with_lengths(stack, client) })
+                _ = rig.t.serverbound(id_of(client, Bound.Serverbound, "set_creative_slot"), w.into_bytes(), mut rig.out)
+                let got = to_hex(rig.out.body(rig.out.to_server[0]))
+                assert(got == back, "{client}, {says}: {look.id} was saved, and comes back as {got} in place of {back}")
+                seen += 1
+            }
+        }
+    }
+    assert(seen > 1000, "{seen}")
+}
+
+const STICK_ITEM: i32 = 1083
+
+// What the recipe book shows for something made of one ingredient, whose `display` the server sends, and the item it says that takes, which is
+// `item`: a client from 1.21.2 on.
+fn in_the_book(rig: mut Rig, display: List<i32>, item: i32) -> (List<u8>, i32) ! Error {
+    var w = Writer.new()
+    // One recipe, number 0, without a shape, of one ingredient, with an `empty` result and table.
+    for v in [1, 0, 0, 1] { w.varint(v) }
+    for v in display { w.varint(v) }
+    for v in [0, 0] { w.varint(v) }
+    // No group, the first category, and what it takes: one set of one item.
+    for v in [0, 0] { w.varint(v) }
+    w.bool(true)
+    for v in [1, 2, item] { w.varint(v) }
+    // Whether the player is told, and whether these are all.
+    w.u8(0)
+    w.bool(false)
+    let got = rig.server("recipe_book_add", w)
+    assert(got.contains(String("recipe_book_add")) and rig.out.problems.is_empty(), "{rig.client}: {item} makes {got} {rig.out.problems}")
+    let at = rig.names().position(|n| n == "recipe_book_add")!
+    let body = rig.out.body(rig.out.to_client[at])
+    // The table, the group, the category, that it says what it takes, one set and its size, and at the end the two flags.
+    var from = body.len() - 3usize
+    while body[from - 1usize] & 0x80 != 0 { from -= 1usize }
+    var r = Reader.new(body[from..].copy())
+    return (body[..from - 7usize].copy(), try r.varint())
+}
+
+@test
+fn the_recipe_book_shows_an_ingredient_as_the_player_has_it() ! Error {
+    for client in protocols() {
+        if client < 768 or client >= 778 { continue }
+        for says in [LOADED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(says).is_empty())
+            var seen = 0
+            for look in looks_for(client).items {
+                if look.id >= LYING { break }
+                let (stack, _) = try there_and_back(mut rig, look.id, "0000", BESIDE)
+                let is = try item_in(stack, client)
+                var model = Writer.new()
+                model.string("minecraft:{look.key()}", MAX_STRING)
+                let named = to_hex(model.into_bytes())
+                // An `item`, and a set of that alone and of a stick and that, which is how the server sends what a recipe takes.
+                for display in [[4, look.id].to_list(), [6, 2, look.id].to_list(), [6, 3, STICK_ITEM, look.id].to_list()] {
+                    let (shown, takes) = try in_the_book(mut rig, display, look.id)
+                    assert(takes == is, "{client}, {says}: {look.id} is {is} in a slot, and the book wants {takes}")
+                    assert(says == DECLINED or to_hex(shown).contains(named), "{client}: the book shows {look.id} as {to_hex(shown)}")
+                }
+                seen += 1
+            }
+            assert(says == DECLINED or seen > 0, "{client}")
+        }
+    }
+}
+
 @test
 fn the_packs_were_made_for_these_stand_ins() {
     for pack in packs() {
@@ -3179,6 +3414,79 @@ fn displays_over_stand_ins(from: usize) ! Error {
             assert(turns > 5, "{client}: {turns} blocks turned")
         }
     }
+}
+
+@test
+fn a_side_a_lid_and_crossed_planes_are_told_apart() {
+    // Up to 1.21.8 there are eight kinds of copper chests to show, each with 24 states.
+    for (client, chests) in [(762, 192), (767, 192), (772, 192), (773, 0), (777, 0)] {
+        let coats = looks_for(client).coats
+        var (sides, lids, upright) = (0, 0, 0)
+        for (first, count) in coats.runs() {
+            for state in first..first + count {
+                let (_, models) = coats.of(state) else continue
+                for m in models {
+                    assert(m.side >= 0 and m.side <= 6 and m.lid >= 0 and m.lid <= 4, "{client}: {state}")
+                    if m.side != 0 { sides += 1 }
+                    if m.lid != 0 {
+                        assert(m.side == 0 and not m.upright and state >= COPPER_CHEST and state < COPPER_CHEST + chests, "{client}: {state}")
+                        lids += 1
+                    }
+                    if m.upright {
+                        assert(m.side == 0 and models.len() == 1, "{client}: {state}")
+                        upright += 1
+                    }
+                }
+            }
+        }
+        assert(lids == chests and sides > 0 and upright > 0, "{client}: {sides}, {lids}, {upright}")
+    }
+}
+
+@test
+fn crossed_planes_come_flat_and_are_stretched_and_turned_by_their_display() ! Error {
+    // Once as wide and 8192 times as high, as VECTOR3.
+    let high = "3f800000460000003f800000"
+    // Half of 45 degrees and of the half turn that a game gives every item on display. 1.19.4 gives none, so there it is 45 degrees alone, the other way around.
+    let (corners, before_1_20) = ("000000003f6c835e00000000bec3ef15", "80000000bec3ef1500000000bf6c835e")
+    var tried = 0
+    for client in [762, 763, 764, 767, 773, 777] {
+        let coats = looks_for(client).coats
+        // A block that has such a model in some states and in others none, as a crystal on a wall.
+        var (stands, lies) = (-1, -1)
+        for (first, count) in coats.runs() {
+            if stands != -1 and lies != -1 { break }
+            stands = -1
+            lies = -1
+            for state in first..first + count {
+                let (_, models) = coats.of(state) else continue
+                if models[0].upright {
+                    assert(models.len() == 1 and models[0].side == 0 and coats.sides(state) == 1)
+                    stands = state
+                } else {
+                    lies = state
+                }
+            }
+        }
+        assert(stands != -1 and lies != -1, "{client}")
+        var rig = Rig.new(client, ON)
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        _ = rig.answer(LOADED)
+        var at = Writer.new()
+        for v in [2.5, 70.0, 1.5] { at.f64(v) }
+        at.u8(1)
+        assert(rig.does("position", at).is_empty())
+        let said = |got: List<(String, List<u8>)>| got.filter(|p| p.0 == "entity_metadata").map(|p| to_hex(p.1)).join(" ")
+        let up = said(try laid_with(mut rig, stands))
+        assert(up.contains(high) and up.contains(if client == 762 { before_1_20 } else { corners }), "{client}: {up}")
+        // One that is as it is has a display of its own, as nothing would take the stretch back.
+        let got = try laid_with(mut rig, lies)
+        assert(got.any(|p| p.0.starts_with("spawn_entity")) and got.any(|p| p.0 == "entity_destroy"), "{client}")
+        assert(not said(got).contains(high), "{client}: {said(got)}")
+        tried += 1
+    }
+    assert(tried == 6)
 }
 
 // The client's state for the block at 1, 70, 1 by the last packet of `got` that says one, or -1. The versions up to 1.16.1.

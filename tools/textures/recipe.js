@@ -154,7 +154,7 @@ function madeTable (p) {
   const all = p.made.map(f => {
     const place = (to, { original, packed, size, method }) => to.varint(original).varint(packed).varint(size).raw([method])
     const body = place(new Bytes().raw([f.kind]), p.raw.get(filesOf(f)[0]))
-    if ([2, 10, 11].includes(f.kind)) body.raw([f.color >> 16, (f.color >> 8) & 255, f.color & 255, f.redder ?? 0])
+    if ([2, 10, 11, 12].includes(f.kind)) body.raw([f.color >> 16, (f.color >> 8) & 255, f.color & 255, f.redder ?? 0])
     if (f.kind === 3) body.raw([f.alpha])
     if (f.kind === 4) {
       // What the plugin reads at once is no longer than a text of the protocol may be, so a long one goes in as several.
@@ -181,7 +181,7 @@ function madeTable (p) {
       for (const [i, file] of f.more.entries()) { place(body, p.raw.get(file)); cut(f.pieces[i + 1]) }
     }
     if (f.kind === 7 || f.kind === 8) {
-      const { method, given, size, scale, lower, over, bones, without, turned = {}, picture, walk, waves, worn } = f.how
+      const { method, given, size, scale, lower, over, bones, without, turned = {}, picture, walk, waves, acts, worn } = f.how
       body.varint(f.files.length - 1)
       for (const file of f.files.slice(1)) place(body, p.raw.get(file))
       body.text(method).varint(size[0]).varint(size[1]).varint(Math.round(scale * 10000)).varint(Math.round(lower * 1000)).varint(Math.round(over * 1000)).text(picture)
@@ -204,6 +204,7 @@ function madeTable (p) {
             body.varint(bone).varint(axis).part(far).part(times).part(from).part(more)
           }
         }
+        body.text(acts)
       }
     }
     return body

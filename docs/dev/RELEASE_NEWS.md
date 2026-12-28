@@ -13,6 +13,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
   next title.
 - With the pack, players on 1.9 to 1.19.3 now see copper golems, bogged, armadillos, creakings, breezes, sulfur cubes, nautiluses and the cows, pigs and chickens of cold and warm places as they really
   look, as players from 1.19.4 on do. Up to 16 at a time; `newer_mobs` changes it (#624).
+- The first newer mob in a while is itself from the start on 1.9 to 1.19.3 with the pack. Its stand-in could show for up to 0.15 seconds.
 - Newer mobs that float or turn their head do so evenly on 1.9 to 1.21.1 while the player stands still. They stopped for up to 0.7 seconds now and then (#743).
 - And 37 more that only these games lack: piglins, hoglins, pillagers, ravagers, drowned, phantoms, foxes, bees, pandas, dolphins, turtles, fish, axolotls, goats, frogs, allays, wardens and others (#637).
   Piglins, pillagers and allays have what they hold in their hands, and aim, strike and look at gold as on 26.4.1 (#705).
@@ -26,16 +27,18 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - From 1.9 to 1.12.2 with the pack, a click on kelp, seagrass or a sea pickle picks it. It went through them to the ground behind (#668).
 - A rocket carries who glides on 1.9 to 1.11 too. It did nothing for them, as only 1.11.1 and newer work that out by themselves (#693).
 - A shulker is solid on 1.8 too. The player walked into it and couldn't stand on one, and the server put them back three or four times a second (#726).
+- Who walks into a small block their game lacks under a low ceiling, such as a lantern on 1.13.2 or a candle on 1.16.5, gets past it on a slow line too. At 200 ms the server put them back two or three times a second (#827).
 - An elevator of bubbles carries the player on 1.8 to 1.12.2, up over soul sand and down over magma, as fast and as high as on 26.4.1. For those games it was still water (#698).
 - Who gets off a happy ghast stands on its back on 1.8 to 1.21.5, and can walk and jump there. They sank into it, and the server pulled them back up three or four times a second (#719).
 - Slow Falling works on 1.8 to 1.12.2, and Levitation on 1.8: the player floats down as slowly and as far as on 26.4.1, and a shulker lifts them. Those games lack the effects, and they did nothing for them (#706, #712).
 - Elytra carry players on 1.8. Two quick presses of the jump key in the air open them, and they glide, dive, climb and use rockets as on 26.4.1, only a turn comes a little later. They fell like a stone and died (#732).
 - A chest full of written books takes a third of the time or less on every older version. On a slow server it could take so long that Calcite ended the player's connection (#640).
+- With the pack, sorting a chest on a slow line works on 1.9 to 1.13.2 with newer items too. A stack of raw iron or deepslate was back in its old place for up to a second after quick clicks.
 - A loom makes the pattern that was clicked on 1.14 to 1.18.2. It made the next one in the list (#718).
 - A chest and an inventory full of enchanted gear take less than half the time on every older version (#644).
 - The statistics screen of somebody who has played for a long time takes a seventh of the time on 1.8.9, and many blocks that change at once less than half (#646).
 - In adventure mode a tool breaks what it may, and a block goes where it may, on every version. Up to 1.20.4 a player could break or place nothing at all with a `can_break` or `can_place_on`
-  that names blocks, and with the pack no newer block on any version. The tooltip names the right blocks (#721).
+  that names blocks, and with the pack no newer block on any version. The tooltip names the right blocks (#721, and for a tag of blocks #787).
 - A chest and an inventory full of full shulker boxes take about a third less time on every older version, and on 1.10.2 and older a chest of anything does too (#654).
 - Signs have their colors on older games: a line in a color of its own was black up to 1.15.2, and every dyed sign up to 1.13.2. They get the nearest color those games have, and of a dye the dark one, since bright text can hardly be read on their signs (#747).
 - A chunk with many signs takes about half the time on every older version, and one with many heads a third less on 1.8.9 (#663).
@@ -46,6 +49,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - With the pack, players on 1.21.4 to 1.21.10 see their own spear point forward while they charge. It stayed upright, and only other people's moved (#784).
 - With the pack, copper armor with a trim is copper armor with that trim on it, on 1.20 to 1.21.1. It was dyed leather armor, and the player's own boots were iron ones (#782).
 - With the pack, players on 1.9 to 1.21.3 see a spear being charged, their own and other people's: it points forward, and somebody else's arm goes up. It stayed upright. A spear in a frame or on the ground also has the right light up to 1.20.4 (#794).
+- With the pack, 1.19.4 shows copper armor as itself, with its trim, and the patterns that came later, such as Silence and Bolt. It was dyed leather armor, and the newer patterns weren't there. Copper armor in a slot has its trim on it from 1.19.4 to 1.21.3 (#801).
 - A chest and an inventory of blocks, food and other plain things take a quarter of the time on 1.12.2 and older (#670).
 - A chest of full written books takes about half the time on every older version (#673).
 - A chest and an inventory of enchanted gear take about a fifth less time on 1.15.2 and older (#676).
@@ -59,8 +63,18 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - Mobs that stand still, item frames, paintings and armor stands stay in sight on 1.8 to 1.12.2 when a player takes the pack in the world. They were gone until they moved or the player
   came back, and nearly every player of 1.8 takes it there the first time (#662).
 - Who rides a nautilus on 1.20.5 to 1.21.10 opens its window with the inventory key, sees its hearts and the bar, dashes with the jump key and sits as high as on 26.4.1. The keys did nothing for it (#793).
+- With the pack, cushions look like cushions on 1.9 to 26.2, in all 16 colors and for who sits on them too. They were carpets (#792). From 1.14 on they also stack to 16 and go down without a carpet flashing up first.
+- A creative player's saved hotbar from a visit with the pack still has its newer items in a visit without it, on every version. They came back as their stand-ins.
+- Endermen, shulkers, dragon eggs and who eats a chorus fruit leave their line of purple sparks on 1.8 to 26.2 again. The newest server leaves that to the game, and an older one drew nothing (#786).
+- A cushion on a fence throws no shadow on the ground any more on 1.8 to 1.19.3, as on 26.4.1.
 - Cushions are as high as they are on 26.4.1 for players on 1.9 to 1.19.3, with or without the pack. They were flat as a carpet. And from 1.20.2 to 1.21.1 players sit on top of it, not a quarter of a block too low (#694).
 - From 1.13 on, a command that names a newer item, block or mob is no longer red while it is typed, and its name completes. The command always worked, it only looked wrong (#674).
+- A wandering trader wears purple up to 1.13.2 without the pack, and on 1.8 with it too. They looked like any farmer of a village (#840).
+- Wind charges are white and don't burn on 1.8 either. They were small fireballs with flames and smoke. And a shulker's bullet flies straight there, where it sank between two moves (#822).
+- Campfires, glow berries and glow lichen keep their light on 1.8 when a player is beside them. They went dark after a minute or two and stayed so until the player came back (#837).
+- With the pack, players on 1.8 see dirt paths and campfires as what they are. They were farmland and a wooden slab (#824).
+- With the pack, a block goes down at once on 1.8 on and beside the newer whole blocks. It came only when the server had answered, so who built along such a wall on a slow line had to wait for each (#824).
+- With the pack, bushes, saplings, flowers and other small plants are as light and as fine on 1.9 to 1.12.2 as on 26.4.1. They were darker and fuller (#824).
 - On a server where the dead come back at once (`immediate_respawn`), so do players on 1.8 to 1.14.4. They had to click the button on the death screen each time (#687).
 - An item frame, painting, end crystal, dropped item or arrow that a command or a plugin moves by a few blocks is where it belongs for players on 1.8 to 1.21.1. It went twice as far there, so it was
   seen and clicked in the wrong place (#699).

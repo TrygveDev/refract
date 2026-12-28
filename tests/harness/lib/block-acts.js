@@ -7,7 +7,8 @@ import path from 'node:path'
 import { blocks, states } from '../../../tools/textures/data.js'
 import { above, below } from '../../../tools/textures/mappings.js'
 import { shownOn } from '../../../tools/textures/shown.js'
-import { DERIVED, outside } from '../../../tools/blocks/table.mjs'
+import { alike } from '../../../tools/blocks/boxes.mjs'
+import { DERIVED } from '../../../tools/blocks/table.mjs'
 import { shapesOf } from '../../../tools/blocks/shapes.mjs'
 import { digTable } from './dig-table.js'
 import { repoRoot } from './paths.js'
@@ -15,28 +16,26 @@ import { repoRoot } from './paths.js'
 /** What can differ, in the order the page has it. */
 export const ACTS = ['touch', 'open', 'closed', 'form', 'outline']
 
-/** The stones with a silverfish in them that some clients get as the plain stone, from the engine (`sent_as`). */
-function sentAs (protocol) {
+/** What some clients get as another block than the mappings say, from the engine (`sent_as`): pairs of states, the real one first. */
+export function sentAs (protocol) {
   const text = fs.readFileSync(path.join(repoRoot(), 'engine/textures/alike.calx'), 'utf8')
-  const [, first, last] = text.match(/if protocol < (\d+) or protocol > (\d+) \{/)?.map(Number) ?? []
+  const [stoned, chained, spiked] = [...text.matchAll(/if protocol >= (\d+) and protocol <= (\d+) \{/g)].map(([, first, last]) => protocol >= first && protocol <= last)
   const stones = [...text.matchAll(/^ {4}\((\d+), (\d+), (\d+)\),/gm)].map(m => m.slice(1).map(Number))
-  if (!last || !stones.length) throw new Error('engine/textures/alike.calx is no longer written the way this reads it')
-  return protocol < first || protocol > last ? [] : stones.flatMap(([from, to, count]) => Array.from({ length: count }, (_, i) => [from + i, to + i]))
+  const spikes = [...text.matchAll(/^ {4}\((\d+), (\d+), (\d+), (\d+)\),/gm)].map(m => m.slice(1).map(Number))
+  const [chain, chains] = ['CHAIN', 'CHAINS'].map(name => Number(text.match(new RegExp(`^const ${name}: i32 = (\\d+)$`, 'm'))?.[1]))
+  const bars = text.match(/^const BARS: \[i32; 6\] = \[(.+)\]$/m)?.[1].split(', ').map(Number)
+  if (spiked === undefined || !stones.length || !spikes.length || !chain || !chains || !bars) throw new Error('engine/textures/alike.calx is no longer written the way this reads it')
+  return [
+    ...stoned ? stones.flatMap(([from, to, count]) => Array.from({ length: count }, (_, i) => [from + i, to + i])) : [],
+    ...chained ? Array.from({ length: chains * 6 }, (_, i) => [chain + i, bars[i % 6]]) : [],
+    ...spiked ? spikes.flatMap(([first, count, ...walls]) => Array.from({ length: count }, (_, i) => [first + i, walls[i % 2]])) : []
+  ]
 }
 
 const packs = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'tools/textures/made.json'), 'utf8')).packs
 /** Whether the pack for `protocol` shows blocks, and not items alone. */
 const hasBlocks = protocol => packs.some(p => p.blocks && p.protocols.includes(protocol))
 
-/** Whether a whole pixel of the boxes `a` lies in none of `b`: half a one is nothing a player hits or stands on. */
-function sticksOut (a, b) {
-  const parts = outside(a, b)
-  if (parts.some(p => p[3] - p[0] >= 1 && p[4] - p[1] >= 1 && p[5] - p[2] >= 1)) return true
-  // `outside` cuts along every edge, so a pixel can lie across several parts. The first that fits begins at a corner of theirs.
-  const [X, Y, Z] = [0, 1, 2].map(k => [...new Set(parts.map(p => p[k]))])
-  return X.some(x => Y.some(y => Z.some(z => !outside([[x, y, z, x + 1, y + 1, z + 1]], parts).length)))
-}
-const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b) || (!sticksOut(a, b) && !sticksOut(b, a))
 const known = new Map()
 /** What differs between the server's kind of state and the client's. Few pairs of kinds make up all states. */
 function differs (ours, theirs) {
@@ -45,8 +44,8 @@ function differs (ours, theirs) {
   const mine = known.get(ours)
   if (!mine.has(theirs)) {
     mine.set(theirs, [
-      !same(ours.hit, theirs.hit) && (!theirs.hit.length ? 'open' : !ours.hit.length ? 'closed' : 'form'),
-      !same(ours.aim, theirs.aim) && 'outline'
+      !alike(ours.hit, theirs.hit) && (!theirs.hit.length ? 'open' : !ours.hit.length ? 'closed' : 'form'),
+      !alike(ours.aim, theirs.aim) && 'outline'
     ].filter(Boolean))
   }
   return mine.get(theirs)
@@ -81,6 +80,8 @@ export function actsOtherwise (protocol, pack = protocol > 47) {
     const found = new Set()
     for (const [id, props] of states(block)) {
       if (protocol < 393 && DERIVED({ block, props })) continue
+      // From 1.9 to 1.12.2 the game sees for itself that a gate is between walls, and lowers it. 1.8 lowers none.
+      if (protocol >= 107 && protocol < 393 && props.in_wall === 'true') continue
       const kind = theirs[down[as.get(id) ?? id]]
       if (!kind || !server[id]) throw new Error(`Protocol ${protocol} has no shape for ${block.name}`)
       // Nobody can click what there is nothing of to aim at, such as air.

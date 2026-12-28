@@ -13,7 +13,8 @@
 ///
 /// The server still judges every one of these moves, by all the blocks it has. This knows only its own, so where a wall
 /// leaves no way around, the player is put back as before. If it put them back from the top of a low block, there is something above
-/// it, such as the ceiling of a passage or what the block hangs from. Then the way goes around it.
+/// it, such as the ceiling of a passage or what the block hangs from. Then the way goes around it. From a teleport on the server minds no move until
+/// the client has confirmed it. Those are on their way from where the player no longer is, so they don't count here either.
 ///
 /// What a player steers is led the same way, by its own size and step: a horse goes over a lantern, a boat around it. A client from
 /// 1.9 on moves its mount itself (`mounts` has the others). A pose is not looked at: a player is taken to stand. `types.fires` is
@@ -23,6 +24,7 @@ module steps.s777_778.obstacles
 import gen.obstacles.{BOXES, MARKED, OBSTACLES, SHAPES}
 import mappings.lookup.{Registry, load}
 import mappings.mobs.{MOBS, NEWEST}
+import steps.s777_778.lights.{fades_from}
 import wire.{Position}
 
 /// Where the middle of a player's feet is: x, y and z.
@@ -81,11 +83,14 @@ const MOST: usize = 24
 const WAY_COST: f64 = 0.1
 const HEIGHT_COST: f64 = 0.3
 
-/// The obstacles in one section.
+/// The number in the place of a shape, for a block that is only here for its light.
+const NO_SHAPE: i32 = 255
+
+/// The obstacles in one section, and for a client of 1.8 the blocks whose light it loses (`lights`).
 pub struct Found {
     /// The section's number: its lowest block's y over 16.
     pub section: i32
-    /// Each block's place in the order chunk data has them, `(y * 16 + z) * 16 + x`, over 8 bits of its shape's number.
+    /// Each block's place in the order chunk data has them, `(y * 16 + z) * 16 + x`, over 12 bits of what `kept_of` says of it.
     /// They are in that order here too.
     blocks: List<i32>
 }
@@ -93,8 +98,8 @@ pub struct Found {
 impl Found {
     pub fn new(section: i32) -> Found { return Found { section: section, blocks: [] } }
 
-    /// Adds the block at `index`, whose shape is `shape`, after all others.
-    pub fn add(mut self, index: usize, shape: i32) { self.blocks.push((i32.wrap(index) << 8) | shape) }
+    /// Adds the block at `index`, of which `kept_of` says `kept`, after all others.
+    pub fn add(mut self, index: usize, kept: i32) { self.blocks.push((i32.wrap(index) << 12) | kept) }
 
     pub fn is_empty(self) -> bool { return self.blocks.is_empty() }
 
@@ -103,28 +108,28 @@ impl Found {
         var (low, high) = (0usize, self.blocks.len())
         while low < high {
             let middle = (low + high) / 2usize
-            if self.blocks[middle] >> 8 < index { low = middle + 1usize } else { high = middle }
+            if self.blocks[middle] >> 12 < index { low = middle + 1usize } else { high = middle }
         }
         return low
     }
 
-    /// The block at `index` has this shape now, or none if it is -1.
-    fn set(mut self, index: i32, shape: i32) {
+    /// Of the block at `index` `kept_of` says `kept` now.
+    fn set(mut self, index: i32, kept: i32) {
         let i = self.from(index)
-        if i < self.blocks.len() and self.blocks[i] >> 8 == index { _ = self.blocks.remove(i) }
-        if shape >= 0 { self.blocks.insert(i, (index << 8) | shape) }
+        if i < self.blocks.len() and self.blocks[i] >> 12 == index { _ = self.blocks.remove(i) }
+        if kept >= 0 { self.blocks.insert(i, (index << 12) | kept) }
     }
 }
 
-/// The block at `within` of section `section`, packed as in a packet of many changes (x, z and y, 4 bits each from the top), has this shape
-/// now, or none if it is -1.
-pub fn set_in(found: mut List<Found>, section: i32, within: i32, shape: i32) {
+/// Of the block at `within` of section `section`, packed as in a packet of many changes (x, z and y, 4 bits each from the top), `kept_of` says
+/// `kept` now.
+pub fn set_in(found: mut List<Found>, section: i32, within: i32, kept: i32) {
     let i = found.position(|s| s.section == section) ?? found.len()
     if i == found.len() {
-        if shape < 0 { return }
+        if kept < 0 { return }
         found.push(Found.new(section))
     }
-    found[i].set(((within & 15) << 8) | (within & 0xF0) | (within >> 8), shape)
+    found[i].set(((within & 15) << 8) | (within & 0xF0) | (within >> 8), kept)
     if found[i].is_empty() { _ = found.remove(i) }
 }
 
@@ -148,16 +153,18 @@ struct Track {
 }
 
 impl Track {
-    /// The server has put it back, or anywhere else. `at` is where, if that is known.
-    fn put(self, at: Place?) -> Track {
+    /// The server has put it back, or anywhere else, to `at`.
+    fn put(self, at: Place) -> Track {
         let (last, there) = (self.last ?? (0.0, 0.0, 0.0), self.there ?? (0.0, 0.0, 0.0))
-        return Track { last: at, there: none, flat: self.flat or (self.last != none and self.there != none and last.1 > there.1 + SLACK) }
+        return Track { last: some(at), there: none, flat: self.flat or (self.last != none and self.there != none and last.1 > there.1 + SLACK) }
     }
 }
 
 pub struct Obstacles {
     chunks: Map<i64, List<Found>>
     foot: Track
+    /// The number of the last teleport, until the client has confirmed it.
+    sent: i32?
     /// What the player is on, if it is one that is led.
     mount: Body?
     ride: Track
@@ -178,6 +185,13 @@ pub fn shape_of(client: i32, state: i32) -> i32 {
     return if state < first + count and client <= until { shape } else { -1 }
 }
 
+/// What is remembered of block state `state` (26.4) for a client of protocol `client`: how far its light comes if the client loses it, over 8 bits of the number of
+/// its shape. -1 if there is nothing to remember.
+pub fn kept_of(client: i32, state: i32) -> i32 {
+    let (shape, reach) = (shape_of(client, state), fades_from(client, state))
+    return if reach == 0 { shape } else { (reach << 8) | (if shape < 0 { NO_SHAPE } else { shape }) }
+}
+
 /// A chunk's key.
 fn chunk_key(x: i32, z: i32) -> i64 {
     return (i64(x) << 32) | (i64(z) & 0xFFFFFFFF)
@@ -185,7 +199,7 @@ fn chunk_key(x: i32, z: i32) -> i64 {
 
 /// How far the game puts a block that leans from the middle of its place, along x and z, at most `most`
 /// (`BlockBehaviour.Properties.offsetType` and `Mth.getSeed`, 26.4.1 jar).
-fn lean(x: i32, z: i32, most: f64) -> (f64, f64) {
+pub fn lean(x: i32, z: i32, most: f64) -> (f64, f64) {
     let spread = i64(i32.wrap(i64(x) * 3129871)) ^ (i64(z) * 116129781)
     let seed = spread.wrapping_mul(spread).wrapping_mul(42317861).wrapping_add(spread.wrapping_mul(11)) >> 16
     return (leaning(seed, most), leaning(seed >> 8, most))
@@ -399,23 +413,23 @@ fn way_to(o: Body, rooms: List<Room>, from: Place, to: Place) -> List<Place>? {
 
 impl Obstacles {
     pub fn new() -> Obstacles {
-        return Obstacles { chunks: Map<i64, List<Found>>(), foot: Track {}, mount: none, ride: Track {}, client: 0 }
+        return Obstacles { chunks: Map<i64, List<Found>>(), foot: Track {}, sent: none, mount: none, ride: Track {}, client: 0 }
     }
 
     /// Says which client it is for.
     pub fn serve(mut self, client: i32) { self.client = client }
 
-    /// The number of the shape of block state `state`, or -1 if the client has all of it.
-    pub fn shape(self, state: i32) -> i32 { return shape_of(self.client, state) }
+    /// What is remembered of block state `state` (`kept_of`), or -1.
+    pub fn kept(self, state: i32) -> i32 { return kept_of(self.client, state) }
 
     /// The block at `at` is `state` now.
     pub fn set(mut self, at: Position, state: i32) {
         let key = chunk_key(at.x >> 4, at.z >> 4)
-        let shape = self.shape(state)
+        let kept = self.kept(state)
         // Nearly every change is of another block, in a chunk without any of these.
-        if shape < 0 and not self.chunks.contains(key) { return }
+        if kept < 0 and not self.chunks.contains(key) { return }
         var found = self.chunks.remove(key) ?? List<Found>()
-        set_in(mut found, at.y >> 4, ((at.x & 15) << 8) | ((at.z & 15) << 4) | (at.y & 15), shape)
+        set_in(mut found, at.y >> 4, ((at.x & 15) << 8) | ((at.z & 15) << 4) | (at.y & 15), kept)
         if not found.is_empty() { self.chunks.insert(key, found) }
     }
 
@@ -435,11 +449,18 @@ impl Obstacles {
     pub fn clear(mut self) {
         self.chunks.clear()
         self.foot = Track {}
+        self.sent = none
         self.board(none)
     }
 
-    /// The client is where the server put it, at `at` if it says where.
-    pub fn put(mut self, at: Place?) { self.foot = self.foot.put(at) }
+    /// The server puts the player somewhere, with the teleport `id`.
+    pub fn send(mut self, id: i32) { self.sent = some(id) }
+
+    /// The client is where the teleport `id` put it, at `at`.
+    pub fn arrive(mut self, id: i32, at: Place) {
+        self.foot = self.foot.put(at)
+        if self.sent == some(id) { self.sent = none }
+    }
 
     /// The player is on `mount` now, or on nothing that is led.
     pub fn board(mut self, mount: Body?) {
@@ -448,17 +469,18 @@ impl Obstacles {
     }
 
     /// The server has put the mount at `at`.
-    pub fn put_mount(mut self, at: Place) { self.ride = self.ride.put(some(at)) }
+    pub fn put_mount(mut self, at: Place) { self.ride = self.ride.put(at) }
 
     /// Where the server is to be told the player goes in a tick in which the client goes nowhere, if they aren't there yet.
     pub fn catch_up(mut self) -> Place? {
         let to = self.foot.there else return none
-        if self.foot.last == some(to) { return none }
+        if self.sent != none or self.foot.last == some(to) { return none }
         return some(self.lead(to))
     }
 
     /// The client is at `to`. Where the server is to be told the player is.
     pub fn lead(mut self, to: Place) -> Place {
+        if self.sent != none { return to }
         self.foot = self.next(PLAYER, self.foot, to)
         return self.foot.last ?? to
     }
@@ -495,6 +517,28 @@ impl Obstacles {
         return next
     }
 
+    /// The blocks whose light the client may lose at any time while its player is at `at`, no more than `far` blocks away along each axis, and how far the light of each comes.
+    pub fn fading(self, at: Place, far: i32) -> List<(Position, i32)> {
+        var out = List<(Position, i32)>()
+        if self.chunks.is_empty() { return out }
+        let block = |v: f64| i32.saturate(v.floor())
+        let (x, y, z) = (block(at.0), block(at.1), block(at.2))
+        for cx in ((x - far) >> 4)..=((x + far) >> 4) {
+            for cz in ((z - far) >> 4)..=((z + far) >> 4) {
+                let sections = self.chunks.find(chunk_key(cx, cz)) else continue
+                for s in sections {
+                    if s.section < (y - far) >> 4 or s.section > (y + far) >> 4 { continue }
+                    for b in s.blocks {
+                        let reach = (b >> 8) & 15
+                        let there = Position { x: cx * 16 + ((b >> 12) & 15), y: s.section * 16 + (b >> 20), z: cz * 16 + ((b >> 16) & 15) }
+                        if reach > 0 and (there.x - x).abs() <= far and (there.y - y).abs() <= far and (there.z - z).abs() <= far { out.push((there, reach)) }
+                    }
+                }
+            }
+        }
+        return out
+    }
+
     /// The rooms in and around a move.
     fn near(self, o: Body, a: Place, b: Place) -> List<Room> {
         var out = List<Room>()
@@ -514,9 +558,9 @@ impl Obstacles {
                         for z in (north - base.z).max(0)..=(south - base.z).min(15) {
                             let row = (y << 8) | (z << 4)
                             var i = s.from(row | first)
-                            while i < s.blocks.len() and s.blocks[i] >> 8 <= row | last {
-                                let at = Position { x: base.x + ((s.blocks[i] >> 8) & 15), y: base.y + y, z: base.z + z }
-                                rooms_of(o, at, s.blocks[i] & 255, low, high, mut out)
+                            while i < s.blocks.len() and s.blocks[i] >> 12 <= row | last {
+                                let at = Position { x: base.x + ((s.blocks[i] >> 12) & 15), y: base.y + y, z: base.z + z }
+                                if s.blocks[i] & 255 != NO_SHAPE { rooms_of(o, at, s.blocks[i] & 255, low, high, mut out) }
                                 i += 1usize
                             }
                         }
@@ -621,7 +665,7 @@ const CLUSTER: i32 = 27613
 // The server has a ceiling that this knows nothing of, `room` above the ground. It puts back whoever gets higher.
 @test
 fn who_is_put_back_from_the_top_of_a_block_goes_around_it() {
-    for (block, foot, room) in [(CLUSTER, false, 1.0), (LANTERN, false, 1.2), (LANTERN, true, 2.0)] {
+    for (block, foot, room, late) in [(CLUSTER, false, 1.0, 0), (LANTERN, false, 1.2, 0), (LANTERN, true, 2.0, 0), (LANTERN, true, 2.0, 4), (LANTERN, true, 2.0, 20)] {
         var o = world([(3, 64, 0, block)])
         let body = if foot { PLAYER } else { body_of(i32.wrap(MOBS.position(|m| m.0 == "pig")!))! }
         o.board(if foot { none } else { some(body) })
@@ -632,8 +676,14 @@ fn who_is_put_back_from_the_top_of_a_block_goes_around_it() {
             let p = if foot { o.lead(client) } else { o.steer(client) }
             if p.1 + body.height > 64.0 + room {
                 back += 1
+                if not foot { o.put_mount(at) } else {
+                    // The server minds none of the moves that are on their way, which go on behind the block.
+                    o.send(back)
+                    for i in 1..=late { assert(o.lead((client.0 + 0.2 * f64(i), client.1, client.2)).0 > client.0) }
+                    assert(o.catch_up() == none)
+                    o.arrive(back, at)
+                }
                 client = at
-                if foot { o.put(some(at)) } else { o.put_mount(at) }
                 continue
             }
             at = p
@@ -728,7 +778,7 @@ fn nothing_changes_away_from_them() {
     var o = world([(2, 64, 0, LANTERN)])
     for p in [(9.0, 64.0, 3.0), (9.2, 64.4, 3.1), (0.9, 65.0, 0.5), (2.5, 65.0, 0.5), (300.0, 80.0, -20.0)] { assert(o.lead(p) == p) }
     // And where the server put the player, it lets them be.
-    o.put(none)
+    o.arrive(1, (2.5, 64.0, 0.5))
     assert(o.lead((2.5, 64.0, 0.5)) == (2.5, 64.0, 0.5))
     assert(o.lead((2.6, 64.0, 0.5)) == (2.6, 64.0, 0.5))
 }
@@ -805,7 +855,28 @@ fn a_block_is_found_among_many() {
     assert(o.near(PLAYER, (4.5, 65.0, 4.5), (4.5, 65.0, 4.5)).len() > 4usize)
     var many = o.take(0, 0)
     assert(many.len() == 1usize and many[0].blocks.len() == 512usize)
-    for i in 1usize..512usize { assert(many[0].blocks[i - 1usize] >> 8 < many[0].blocks[i] >> 8) }
+    for i in 1usize..512usize { assert(many[0].blocks[i - 1usize] >> 12 < many[0].blocks[i] >> 12) }
     for n in 0..512 { set_in(mut many, 4, ((n & 7) << 9) | (((n >> 3) & 7) << 5) | (n >> 6), -1) }
     assert(many.is_empty())
+}
+
+@test
+fn a_block_that_is_only_here_for_its_light_is_in_nobodys_way() {
+    // Cave vines with berries, which 1.8 has as something as thin, and a campfire, which has a shape besides.
+    let (berries, fire) = (35723, 25066)
+    assert(kept_of(47, berries) == (13 << 8) | NO_SHAPE and kept_of(47, fire) == (14 << 8) | (if shape_of(47, fire) < 0 { NO_SHAPE } else { shape_of(47, fire) }))
+    // Magma.
+    assert(kept_of(47, 17655) == shape_of(47, 17655))
+    for client in [107, 404, 777] { for state in [berries, fire] { assert(kept_of(client, state) == shape_of(client, state), "{client}: {state}") } }
+    // No shape has that number.
+    assert(SHAPES.len() < 255usize)
+    var o = Obstacles.new()
+    o.serve(47)
+    o.set(Position { x: -3, y: 70, z: 17 }, berries)
+    assert(o.fading((2.5, 65.0, 12.0), 5) == [(Position { x: -3, y: 70, z: 17 }, 13)])
+    for off in [(3.5, 65.0, 12.0), (2.5, 64.9, 12.0), (2.5, 65.0, 11.9), (-9.0, 70.0, 17.0)] { assert(o.fading(off, 5).is_empty(), "{off}") }
+    // Right through it.
+    for x in [-1.5, -2.0, -2.5, -3.0, -3.5] { assert(o.lead((x, 70.0, 17.5)) == (x, 70.0, 17.5)) }
+    o.set(Position { x: -3, y: 70, z: 17 }, 0)
+    assert(o.fading((2.5, 65.0, 12.0), 5).is_empty())
 }

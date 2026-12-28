@@ -4,14 +4,19 @@
 /// - the jump key does nothing, so the nautilus never dashes (`LocalPlayer.jumpableVehicle`),
 /// - and the player sits a third of a block lower than the server has them.
 ///
-/// So the client's own player sits on a skeleton horse that sits on the squid. Nobody sees or hears it, and it is a quarter of its size, which puts the player where they belong.
-/// The server moves the squid (`mounts`), and what sits on it goes along. A skeleton horse is the one that breathes under water: any other would let out bubbles after a while.
+/// So the client's own player sits on a horse that sits on the squid. Nobody sees or hears it, and it is small, which puts the player where they belong.
+/// The server moves the squid (`mounts`), and what sits on it goes along.
 ///
+/// - **From 1.20.5 on** it is a skeleton horse a quarter of its size. That is the one that breathes under water: any other would let out bubbles after a while.
+/// - **From 1.9 to 1.20.4** no mob can be made smaller, but a young one is, and a young donkey has the lowest back of all horses. It gets Water Breathing. Up to 1.20.1 its rider sits
+///   0.03 blocks higher than on the nautilus, and 0.06 up to 1.10.2, where a donkey is as high as a horse.
+/// - **On 1.20.2 and 1.20.4** games seat everybody by the whole height of what they sit on, and that would be a third of a block too high. So there the donkey sits on an interaction
+///   (`LOWERED`), which nobody sees either and whose height is told: a third of a block less than nothing.
 /// - **The hearts** a rider sees are those of what they sit on, so it has the nautilus'.
 /// - **It wears a saddle while the nautilus does**, or its game shows no bar for the jump. A saddle is drawn on a horse nobody sees too, so it is a stone that is worn as one.
 /// - **The squid is told not to think.** To the client a mob steers what it rides, and the player steers the horse, so the client would move the squid itself.
 ///
-/// Up to 1.20.4 no mob can be made smaller, and a player on a whole horse would sit a block too high.
+/// 1.8 moves no mount by itself and has neither (`mounts`).
 module steps.s773_774.ridden
 
 import step.{Ctx}
@@ -19,15 +24,21 @@ import steps.s773_774.store.{Store}
 import types.metadata.{END}
 import wire.{MAX_STRING, Writer}
 
-/// 1.20.5, the first game with the attribute `scale`.
+/// 1.9, the first game in which something can sit on what sits on something, 1.20.2, which seats a rider by the whole height of the mount, and 1.20.5, the first with the attribute `scale`.
+const SITS: i32 = 107
+const LOWERED: i32 = 764
 const SCALES: i32 = 766
 
-/// The horse's entity ID. There is one at most. The steps below have theirs from -872415232 and from -537919488 on.
+/// The horse's entity ID, and that of the interaction below it. There is one of each at most. The steps below have theirs from -872415232 and from -537919488 on.
 const HORSE: i32 = -671088640
+const SEAT: i32 = -671088639
 
-/// 1.21.10's `skeleton_horse` and `stone` (registry report).
+/// 1.21.10's `donkey`, `interaction`, `skeleton_horse` and `stone` (registry report), and its effect Water Breathing.
+const DONKEY: i32 = 35
+const INTERACTION: i32 = 68
 const SKELETON_HORSE: i32 = 113
 const STONE: i32 = 1
+const WATER_BREATHING: i32 = 12
 
 /// The attributes `max_health` and `scale`, which are the same in both versions (registry reports).
 const MAX_HEALTH: i32 = 19
@@ -36,15 +47,22 @@ const SCALE: i32 = 25
 /// How large the horse is: a nautilus has its rider 1.1375 above its feet, a squid 0.8 and a skeleton horse 1.31875 (`EntityTypes`, 26.4.1 jar).
 const SIZE: f64 = (1.1375 - 0.8) / 1.31875
 
+/// How high the interaction is: a young donkey is 0.75 high and has its rider 0.078125 below that (`AbstractChestedHorse.getPassengersRidingOffsetY`, 1.20.4 jar).
+const LOWER: f32 = 1.1375 - 0.8 - (0.75 - 0.078125)
+
 /// The entity data that is used here, by its place, and its serializers (minecraft-data `metadataKeys`, 1.21.9).
 const FLAGS: u8 = 0
 const SILENT: u8 = 4
+const POSE: u8 = 6
 pub const HEALTH: u8 = 9
+const HEIGHT: u8 = 9
 pub const MOB_FLAGS: u8 = 15
+const BABY: u8 = 16
 const HORSE_FLAGS: u8 = 17
 pub const BYTE: i32 = 0
 pub const FLOAT: i32 = 3
 const BOOLEAN: i32 = 8
+const POSES: i32 = 20
 const INVISIBLE: u8 = 0x20
 pub const NO_AI: u8 = 1
 const TAME: u8 = 2
@@ -57,7 +75,10 @@ const EQUIPPABLE: i32 = 28
 const MAX_MODIFIERS: usize = 65536
 
 /// Whether client `client` gets the horse.
-pub fn sits_on_a_horse(client: i32) -> bool { return client >= SCALES }
+pub fn sits_on_a_horse(client: i32) -> bool { return client >= SITS }
+
+// Whether the horse of client `client` sits on an interaction, and not on the squid itself.
+fn is_lowered(client: i32) -> bool { return client >= LOWERED and client < SCALES }
 
 /// `riders` sit on `vehicle` from now on. Whether the client has been told, because it is the player on a nautilus.
 pub fn sit(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) -> bool {
@@ -67,7 +88,10 @@ pub fn sit(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) -> bool {
     if not mine or not sits_on_a_horse(ctx.words.client) or not ctx.store.nautiluses.contains(vehicle) { return false }
     ctx.store.ridden = some(vehicle)
     put(mut ctx, vehicle)
-    carries(mut ctx, vehicle, some(HORSE))
+    if is_lowered(ctx.words.client) {
+        carries(mut ctx, vehicle, some(SEAT))
+        carries(mut ctx, SEAT, some(HORSE))
+    } else { carries(mut ctx, vehicle, some(HORSE)) }
     let player = ctx.store.player
     carries(mut ctx, HORSE, some(player))
     return true
@@ -78,9 +102,11 @@ pub fn leave(ctx: mut Ctx<Store>) {
     if ctx.store.ridden == none { return }
     ctx.store.ridden = none
     carries(mut ctx, HORSE, none)
+    let gone = if is_lowered(ctx.words.client) { 2 } else { 1 }
     var w = Writer.new()
-    w.varint(1)
+    w.varint(gone)
     w.varint(HORSE)
+    if gone > 1 { w.varint(SEAT) }
     ctx.to_client("entity_destroy", w)
 }
 
@@ -130,32 +156,44 @@ pub fn grow(ctx: mut Ctx<Store>, id: i32) ! Error {
     if ctx.store.ridden == some(id) { measures(mut ctx, id) }
 }
 
-// The horse comes. It is in the player's chunk until it sits on the nautilus a tick later: a client moves only what is in a chunk it has.
+// The horse comes, and what it sits on.
 fn put(ctx: mut Ctx<Store>, vehicle: i32) {
-    let (x, z) = ctx.store.chunk
-    var w = Writer.new()
-    w.varint(HORSE)
-    w.i64(i64(vehicle))
-    w.i64(i64(HORSE))
-    w.varint(SKELETON_HORSE)
-    for at in [f64(x) * 16.0 + 8.0, 64.0, f64(z) * 16.0 + 8.0] { w.f64(at) }
-    // No motion, its three angles and no data.
-    w.raw([0; 5])
-    ctx.to_client("spawn_entity", w)
+    let is_young = ctx.words.client < SCALES
+    if is_lowered(ctx.words.client) {
+        comes(mut ctx, vehicle, SEAT, INTERACTION)
+        var low = Writer.new()
+        low.varint(SEAT)
+        low.u8(HEIGHT)
+        low.varint(FLOAT)
+        low.f32(LOWER)
+        // Those games look at the height anew only when they hear of a pose (`Entity.onSyncedDataUpdated`, 1.20.4 jar). So this comes second: it stands.
+        low.u8(POSE)
+        low.varint(POSES)
+        low.varint(0)
+        low.u8(END)
+        ctx.to_client("entity_metadata", low)
+    }
+    comes(mut ctx, vehicle, HORSE, if is_young { DONKEY } else { SKELETON_HORSE })
     var says = Writer.new()
     says.varint(HORSE)
     byte(mut says, FLAGS, INVISIBLE)
-    says.u8(SILENT)
-    says.varint(BOOLEAN)
-    says.bool(true)
+    yes(mut says, SILENT)
     var saddled = false
     if let it = ctx.store.nautiluses.find(vehicle) {
         if let health = it.health { hearts(mut says, health) }
         saddled = it.saddled
     }
+    if is_young { yes(mut says, BABY) }
     byte(mut says, HORSE_FLAGS, TAME)
     says.u8(END)
     ctx.to_client("entity_metadata", says)
+    if is_young {
+        var breathes = Writer.new()
+        // The first level of it, without end and without a sign of it.
+        for n in [HORSE, WATER_BREATHING, 0, -1] { breathes.varint(n) }
+        breathes.u8(0)
+        ctx.to_client("entity_effect", breathes)
+    }
     measures(mut ctx, vehicle)
     if saddled { wears(mut ctx, true) }
     var still = Writer.new()
@@ -165,15 +203,33 @@ fn put(ctx: mut Ctx<Store>, vehicle: i32) {
     ctx.to_client("entity_metadata", still)
 }
 
+// Entity `id` of type `kind` comes. It is in the player's chunk until it sits on the nautilus a tick later: a client moves only what is in a chunk it has.
+fn comes(ctx: mut Ctx<Store>, vehicle: i32, id: i32, kind: i32) {
+    let (x, z) = ctx.store.chunk
+    var w = Writer.new()
+    w.varint(id)
+    w.i64(i64(vehicle))
+    w.i64(i64(id))
+    w.varint(kind)
+    for at in [f64(x) * 16.0 + 8.0, 64.0, f64(z) * 16.0 + 8.0] { w.f64(at) }
+    // No motion, its three angles and no data.
+    w.raw([0; 5])
+    ctx.to_client("spawn_entity", w)
+}
+
 // How large the horse is, and how many hearts it can have.
 fn measures(ctx: mut Ctx<Store>, vehicle: i32) {
     var w = Writer.new()
     if let it = ctx.store.nautiluses.find(vehicle) {
+        let scales = ctx.words.client >= SCALES
+        if not scales and it.most == none { return }
         w.varint(HORSE)
-        w.varint(if it.most == none { 1 } else { 2 })
-        w.varint(SCALE)
-        w.f64(it.scale * SIZE)
-        w.varint(0)
+        w.varint(if scales and it.most != none { 2 } else { 1 })
+        if scales {
+            w.varint(SCALE)
+            w.f64(it.scale * SIZE)
+            w.varint(0)
+        }
         if let most = it.most {
             w.varint(MAX_HEALTH)
             w.raw(most.copy())
@@ -213,4 +269,10 @@ fn byte(w: mut Writer, index: u8, value: u8) {
     w.u8(index)
     w.varint(BYTE)
     w.u8(value)
+}
+
+fn yes(w: mut Writer, index: u8) {
+    w.u8(index)
+    w.varint(BOOLEAN)
+    w.bool(true)
 }

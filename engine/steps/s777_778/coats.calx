@@ -6,6 +6,7 @@ module steps.s777_778.coats
 import alike
 import step.{Ctx}
 import steps.s777_778.laid.{DISPLAYS, Place, RINGS, Said}
+import steps.s777_778.obstacles.{lean}
 import steps.s777_778.plates.{carrier, standing}
 import steps.s777_778.store.{Store}
 import steps.s777_778.values.{END}
@@ -20,11 +21,17 @@ const UUIDS: i64 = 0x5E7A0C1B6F2D4E84
 /// 26.3's type of a display that shows an item, its entity data that is used here by its place, and the serializers of it
 /// (registry reports, `Display` in the jar).
 const ITEM_DISPLAY: i32 = 73
+const WAIT: u8 = 8
+const TICKS: u8 = 9
 const TRANSLATION: u8 = 11
+const SCALE: u8 = 12
+const SWUNG: u8 = 13
 const TURNED: u8 = 14
+const VIEW: u8 = 17
 const WIDTH: u8 = 20
 const HEIGHT: u8 = 21
 const ITEM: u8 = 23
+const INT: i32 = 1
 const FLOAT: i32 = 3
 const STACK: i32 = 7
 const VECTOR: i32 = 39
@@ -69,13 +76,26 @@ const GONE_AT_ONCE: i32 = 477
 /// The last client (1.17) that is told of each entity by itself that it is gone.
 const ONE_GONE: i32 = 755
 
+/// How far a game draws a display, in 64 blocks (`Display.shouldRenderAtSqrDistance`, 26.4.1 jar). It is twice what is needed (`HORIZON` in `laid`), as a player can halve it by
+/// the setting "Entity Distance".
+const DRAWN: f32 = 8.0
+
 const SPECTATOR: i32 = 3
 
 /// The first client (1.17) for which no picture hides an armor stand from a spectator (`GHOSTS` in tools/textures/files.js).
 const GHOSTS: i32 = 755
 
+/// How many times as high as in its model crossed planes are drawn (`STRETCH` in tools/textures/coats.js), and half the turn that brings them from corner to corner: 45 degrees and the 180 that
+/// a game turns every item on display by, as a sine and a cosine. A game takes the light on a face from where it looks in the model, so that they are as bright as in a block.
+const STRETCH: f32 = 8192.0
+const CORNERS: (f32, f32) = (0.9238795, -0.38268343)
+
 // The place beside a block that a model is shown from.
 const BESIDE: [(i32, i32, i32); 7] = [(0, 0, 0), (0, -1, 0), (0, 1, 0), (0, 0, -1), (0, 0, 1), (-1, 0, 0), (1, 0, 0)]
+
+/// Where the front of a chest is, by `Model.lid`, along x and z, and how far its hinge is from the middle of the block: to the back, and up.
+const FRONT: [(i32, i32); 5] = [(0, 0), (0, -1), (0, 1), (-1, 0), (1, 0)]
+const HINGE: (f64, f64) = (0.4375, 0.0625)
 
 /// A quarter turn in the 256 steps of an angle.
 const QUARTER: i32 = 64
@@ -91,6 +111,7 @@ const GONE: i32 = 3
 const UNSEEN: i32 = 4
 const BARE: i32 = 5
 const HELD_AS: i32 = 6
+const LIFTED: i32 = 7
 const DRESSED: i32 = 16
 
 /// How long an ID of ours is, as a VarInt: they are all negative.
@@ -235,12 +256,14 @@ fn tell(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
             Said.Drops(_) => {},
             Said.Moves(id, model, way, _) => {
                 w.varint(id)
-                translation(mut w, model.side, way)
+                translation(mut w, model, way)
                 w.u8(END)
                 ctx.to_client_alike(MOVED, "entity_metadata", w, [alike.number(0usize), alike.floats(ID + 2), alike.NONE])
             },
-            Said.Shows(id, at, item, model, way) => {
-                arrives(mut ctx, mut w, id, ITEM_DISPLAY, beside(at, model.side), 0)
+            Said.Shows(id, at, item, model, way, leans) => {
+                let (x, y, z) = beside(at, model.side)
+                let (dx, dz) = lean(at.x, at.z, f64(leans) / 8.0)
+                arrives(mut ctx, mut w, id, ITEM_DISPLAY, (x + dx, y, z + dz), 0)
                 w.clear()
                 try shows(mut ctx, mut w, id, item, model, way)
             },
@@ -255,15 +278,22 @@ fn tell(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
 fn shows(ctx: mut Ctx<Store>, w: mut Writer, id: i32, item: usize, model: Model, way: (i32, i32, i32, i32)) ! Error {
     let stack = try ctx.store.down.maps.item(ctx.store.coats.coats.items[item])
     w.varint(id)
-    translation(mut w, model.side, way)
+    translation(mut w, model, way)
+    // Not for any other: a display keeps its item for good, or gets one that is shown the same way (`kept` in `laid`).
+    if model.upright {
+        w.u8(SCALE)
+        w.varint(VECTOR)
+        for n in [1.0f32, STRETCH, 1.0f32] { w.f32(n) }
+    }
     // A game turns an item on display by half around y, and a block has to stay as it is.
+    let (sine, cosine) = if model.upright { CORNERS } else { (1.0f32, 0.0f32) }
     w.u8(TURNED)
     w.varint(QUATERNION)
-    for n in [0.0f32, 1.0f32, 0.0f32, 0.0f32] { w.f32(n) }
-    for index in [WIDTH, HEIGHT] {
+    for n in [0.0f32, sine, 0.0f32, cosine] { w.f32(n) }
+    for (index, n) in [(VIEW, DRAWN), (WIDTH, 1.0f32), (HEIGHT, 1.0f32)] {
         w.u8(index)
         w.varint(FLOAT)
-        w.f32(1.0f32)
+        w.f32(n)
     }
     w.u8(ITEM)
     w.varint(STACK)
@@ -314,7 +344,7 @@ fn tell_of_stands(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
                 for by in [to.0 - from.0, to.1 - from.1, to.2 - from.2] { w.i16(i16.wrap(i32.saturate((by * STEPS + 0.5).floor()))) }
                 ctx.to_client_alike(MOVED, "rel_entity_move", w, [alike.number(0usize), alike.shorts(ID + 1), alike.NONE])
             },
-            Said.Shows(id, at, item, model, way) => {
+            Said.Shows(id, at, item, model, way, _) => {
                 let (place, by, up) = (beside(at, model.side), aside(way), feet(ctx.words.client, model.side))
                 arrives(mut ctx, mut w, id, ARMOR_STAND, (place.0 + by.0, place.1 + by.1 + up, place.2 + by.2), SOUTH)
                 w.clear()
@@ -346,7 +376,7 @@ fn tell_of_plates(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
             Said.Under(_, _) => {},
             Said.Over(_, _) => {},
             Said.Moves(id, model, way, _) => holds(mut ctx, mut w, id, model, way.3),
-            Said.Shows(id, at, _, model, way) => {
+            Said.Shows(id, at, _, model, way, _) => {
                 let stand = standing(model, way.3)
                 let (x, y, z) = stand.feet
                 let place = (f64(at.x) + f64(x) / 32.0, f64(at.y) + f64(y) / 32.0, f64(at.z) + f64(z) / 32.0)
@@ -428,15 +458,47 @@ fn aside(way: (i32, i32, i32, i32)) -> Place {
     return (f64(way.0) * by, f64(way.1) * by, f64(way.2) * by)
 }
 
-// From the lower side of the place it is shown from to the middle of its block, and a little toward the player.
-fn translation(w: mut Writer, side: i32, way: (i32, i32, i32, i32)) {
-    let (x, y, z) = BESIDE[usize.wrap(side)]
+// From the lower side of the place it is shown from to the middle of its block, and a little toward the player. A lid goes to its hinge, behind the middle and above.
+fn translation(w: mut Writer, model: Model, way: (i32, i32, i32, i32)) {
+    let (x, y, z) = BESIDE[usize.wrap(model.side)]
     let by = aside(way)
+    let front = FRONT[usize.wrap(model.lid)]
+    let up = if model.lid == 0 { 0.0 } else { HINGE.1 }
     w.u8(TRANSLATION)
     w.varint(VECTOR)
-    w.f32(f32.nearest(by.0 - f64(x)))
-    w.f32(f32.nearest(by.1 - f64(y) + 0.5))
-    w.f32(f32.nearest(by.2 - f64(z)))
+    w.f32(f32.nearest(by.0 - f64(x) - f64(front.0) * HINGE.0))
+    w.f32(f32.nearest(by.1 - f64(y) + 0.5 + up))
+    w.f32(f32.nearest(by.2 - f64(z) - f64(front.1) * HINGE.0))
+}
+
+/// Turns the lid of the chest at `at` if the client is shown one, now that somebody looks into it or nobody does any longer.
+pub fn lift(ctx: mut Ctx<Store>, at: Position, open: bool) ! Error {
+    let now = ctx.now()
+    let (under, turns) = ctx.store.coats.lifts(at, open, now)
+    if let said = under { try change(mut ctx, [said]) }
+    let how = turns else return
+    let front = FRONT[usize.wrap(how.lid)]
+    var w = Writer.new()
+    w.varint(how.id)
+    for (index, n) in [(WAIT, how.wait), (TICKS, how.ticks)] {
+        w.u8(index)
+        w.varint(INT)
+        w.varint(n)
+    }
+    w.u8(SWUNG)
+    w.varint(QUATERNION)
+    // Around what is to the right of one who looks the way the chest does.
+    for n in [-f64(front.1) * how.up.0, 0.0, f64(front.0) * how.up.0, how.up.1] { w.f32(f32.nearest(n)) }
+    w.u8(END)
+    ctx.to_client_alike(LIFTED + (how.wait << 8), "entity_metadata", w, [alike.number(0usize), alike.turn(ID + 8), alike.NONE])
+}
+
+/// Gives the client its own chests back whose lids are down again.
+pub fn shut(ctx: mut Ctx<Store>) ! Error {
+    if not ctx.store.coats.is_shutting() { return }
+    let now = ctx.now()
+    let said = ctx.store.coats.shut(now)
+    try change(mut ctx, said)
 }
 
 // One of the client's item `stack`, number `item` of those that carry coats, which looks like model `number`.

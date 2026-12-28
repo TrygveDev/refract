@@ -31,7 +31,7 @@ keeps, and with 1.8 bots that are asked in the chat. One server runs at a time.
                      (default "none")
   --busy <a,b>       also join one on a machine that had far too much to do while the packs were made.
                      It loads every core, so run it where nobody else works (default "none")
-  --tight <a,b>      also join one that gave the plugin a tenth of the usual time while the packs were made
+  --tight <a,b>      also join one that gave the plugin a fifth of the usual time while the packs were made
                      (default "none")
   --early <a,b>      also join one while it makes its packs, all at once (default "none")
   --sounds <a,b>     also join one that makes the packs with the newer sounds, before and after they are there, and with those up

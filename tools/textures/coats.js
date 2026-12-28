@@ -5,12 +5,17 @@
 // dark in a whole block. So this is for what has the form of its stand-in and lets light by. A side that fills one of the block's, such as the
 // lower one of stairs, keeps the light from getting through. The game draws it as bright as the block beside it, so it is a model of its own that is
 // shown from there: a ceiling of slabs would else be as bright from below as the roof is from above.
+//
+// A block one sees through that only differs from its stand-in by some dots, as brittle ice does from ice by its cracks, has a coat of those dots and nothing else.
 import { createHash } from 'node:crypto'
+import { alike as same } from '../blocks/boxes.mjs'
 import { gray, paint } from './blocks.js'
 import { itemId } from './data.js'
-import { bare, lastOf, resolve, shaped, text, turnedBy } from './files.js'
+import { ONE_SIDE, bare, lastOf, resolve, shaped, text, turnedBy } from './files.js'
 import { DEFINED, NAMED } from './items.js'
-import { PLACES, UV, alphaOf, facing, leaning, lock, locks, texture, turned } from './states.js'
+import { moved as shifted } from './shapes.js'
+import { LID, UPRIGHT, modelOf, packed, wayOf } from './shown.js'
+import { AXIS, PLACES, UV, alphaOf, facing, leaning, lock, locks, strange, texture, turned } from './states.js'
 import { COLORS, PAINTED, tintOf } from './tint.js'
 import { wornModel } from './worn.js'
 
@@ -49,9 +54,39 @@ const GROW = 3
 const OVER_SKULL = 70
 const NEARER = 573
 
+// Up to 1.14.4 a game draws what a stand wears from behind too (`LivingEntityRenderer` turns culling off, 1.12.2 and 1.14.4 jars). A leaf has a picture on both sides, one the other's mirror image, so each
+// filled the other's holes and a plant looked fuller than it is. There it has one of them, unless a stand-in lies under it, which that one alone wouldn't hide from the other side.
+// And as those of a plant lean to neither side, the game gives them 0.74 of their light, where a block of leaves has all of it. So their pictures are as much brighter (`lit`).
+const once = ({ protocol }, under) => protocol < NEARER && !!under?.carrier
+const BACKS = { down: 'up', south: 'north', east: 'west' }
+
+// The sides of an element that is turned by `turn` which it has only from behind, as `add_turned` in engine/textures/turned.calx has it.
+function backs ({ from, to, faces }, turn) {
+  return Object.keys(faces).filter(side => {
+    const now = facing(side, turn)
+    const front = Object.keys(faces).find(s => facing(s, turn) === BACKS[now])
+    return front && from[AXIS[side]] === to[AXIS[side]] && faces[front].texture === faces[side].texture
+  })
+}
+
+// Whether all of a model is leaves that stand upright, turned by 45 degrees.
+function leafy (jar, model) {
+  const { elements = [] } = resolve(jar, model)
+  return elements.length > 0 && elements.every(({ from, to, faces, shade, rotation: r }) => shade === false && r?.axis === 'y' && Math.abs(r.angle) === 45 && Object.keys(faces).every(s => AXIS[s] !== 1 && from[AXIS[s]] === to[AXIS[s]]))
+}
+
 // How far a dot of the stand-in may be from one of the coat and still lie under it, in sixteenths of a block. A dot is one wide.
 const NEAR = 0.75
 const HAIR = 0.01
+
+// Two upright planes from corner to corner (`models/block/cross.json`, and that of dripstone), such as a flower's, are as bright in a block as what looks up. On an item every face has the light of where it looks,
+// so that a crystal of ice was as dark as a wall in the shade. The game takes for that which side a face is nearest to in the model. So there they lie almost flat, `STRETCH` times as low as they are high, and look up,
+// and the display draws the model so many times as high (`STRETCH` in engine/steps/s777_778/coats.calx). They lean by 1/200 of a pixel then.
+export const STRETCH = 8192
+const TILT = 22.5
+const CROSS = [[[0.8, 0, 8], [15.2, 16, 8]], [[8, 0, 0.8], [8, 16, 15.2]]]
+/** Of so many dots of the stand-in that show beside such planes each has the nearest dot of the block itself before it. More would be too many faces for a cave full of them. */
+const FEW_DOTS = 4
 
 // Before 1.14 a model goes by how worn an item is (worn.js), so these are items that wear out, by their names in 26.4. Not a helmet, which would be worn and
 // not shown, nor the two swords that most newer items go as (items.js). The game looks through all of an item's models for each it draws here
@@ -63,6 +98,7 @@ const WORN_ITEMS = [
 ]
 
 const first = p => [p].flat()[0]
+const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
 // In the order the engine has them.
 const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
@@ -72,6 +108,8 @@ const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
 const leans = new Map([['0', 0]])
 // How an element is turned, by the number `leans` has for that. One that is stretched as well has none.
 const turns = []
+// The same with those that are stretched.
+const ways = []
 const masks = new Map()
 const numbered = (all, name) => all.get(name) ?? all.set(name, all.size).get(name)
 
@@ -93,9 +131,9 @@ const known = new WeakMap()
  * What a player sees of `parts`, with the models of `jar` and the pictures of `drawn`, as { form, pictures }, or null for what a game draws by itself. `form` has
  * the middle of each dot that shows, as { at, side, lean, of, dot }, and the boxes nothing is seen through, as [from, to]. `side` is where it faces, `lean` how its
  * element is turned, `of` which of `pictures` it is from and `dot` which column and row of that. Both are where they would be if their
- * element weren't turned, and a box has a third entry that says how it is.
+ * element weren't turned, and a box has a third entry that says how it is. With `once` a leaf has the picture on one of its sides only.
  */
-export function seen (jar, parts, drawn = jar) {
+export function seen (jar, parts, drawn = jar, once = false) {
   const list = parts.map(first).map(({ model, x = 0, y = 0, uvlock }) => {
     const { elements = [], textures } = resolve(jar, model)
     const names = [...new Set(elements.flatMap(e => Object.values(e.faces).map(f => lastOf(textures, f.texture.slice(1)))))]
@@ -105,8 +143,8 @@ export function seen (jar, parts, drawn = jar) {
   if (list.some(p => p.files.includes(null))) return null
   if (!known.has(jar)) known.set(jar, new Map())
   const all = known.get(jar)
-  const key = JSON.stringify(list.map(p => [p.file, p.turn, p.uvlock, p.names, p.files.map(maskOf)]))
-  if (!all.has(key)) all.set(key, formOf(list))
+  const key = JSON.stringify([once, ...list.map(p => [p.file, p.turn, p.uvlock, p.names, p.files.map(maskOf)])])
+  if (!all.has(key)) all.set(key, formOf(list, once))
   return { form: all.get(key), pictures: list.flatMap(p => p.pictures) }
 }
 
@@ -122,7 +160,7 @@ function turnOf ({ rotation: r }, by) {
   return [turn, Math.abs(angle) < 0.01 ? undefined : { ...r, angle }]
 }
 
-function formOf (list) {
+function formOf (list, once) {
   const spots = []
   const boxes = []
   let before = 0
@@ -133,7 +171,10 @@ function formOf (list) {
       const how = leaning(askew, turn)
       const lean = numbered(leans, JSON.stringify(how ?? 0))
       if (how && whole) turns[lean] = how
+      const gone = once ? backs(e, turn) : []
+      if (how) ways[lean] = how
       for (const [side, face] of Object.entries(e.faces)) {
+        if (gone.includes(side)) continue
         const which = names.indexOf(lastOf(textures, face.texture.slice(1)))
         const { width, height, at } = files[which]
         const uv = face.uv ?? UV[side](e)
@@ -166,8 +207,8 @@ function formOf (list) {
 // How much of a stand-in may show in the holes of its coat, of all its dots: a door's windows have some of the old one's wood in them, and leaves have leaves.
 const THROUGH = 1 / 3
 // Scaffolding goes as a ladder, and that lies wholly within its frame. All of it may show there: it is what one climbs in both. What creeps over a wall goes as a vine, whose green isn't theirs. Nor is
-// the green of another sapling that of a pale oak's. The top of a furnace would show where one looks down on the lava in a cauldron.
-const mayShow = ({ name }) => ({ scaffolding: 1, lava_cauldron: 0.05, pale_oak_sapling: 0.05, sculk_vein: 0.05, resin_clump: 0.05, glow_lichen: 0.05 })[name] ?? THROUGH
+// the green of another sapling that of a pale oak's, or an amethyst's pink that of a crystal of ice. The top of a furnace would show where one looks down on the lava in a cauldron.
+const mayShow = ({ name }) => ({ scaffolding: 1, lava_cauldron: 0.05, pale_oak_sapling: 0.05, sculk_vein: 0.05, resin_clump: 0.05, glow_lichen: 0.05, ice_crystal: 0.05 })[name] ?? THROUGH
 
 /** Whether `coat` hides `under`, which lies in the same place, but for `most` of its dots in the holes. Both are forms. */
 const covered = new Map()
@@ -188,6 +229,53 @@ function swung (point, [origin, axis, angle], back = false) {
   out[i] = origin[i] + a * cos - b * sin
   out[j] = origin[j] + a * sin + b * cos
   return out
+}
+
+// Where a dot of an element that is turned is, and stretched if it is.
+function placed (at, how) {
+  if (!how) return at
+  const [origin, axis, angle, rescale] = how
+  const by = rescale ? 1 / Math.cos(angle * Math.PI / 180) : 1
+  return swung(at.map((n, i) => axis[i] ? n : origin[i] + (n - origin[i]) * by), how)
+}
+
+// Whether an element is an upright plane from corner to corner, before its model is turned.
+const crosses = ({ from, to, rotation: r, faces }) => r?.axis === 'y' && r.angle === 45 && r.rescale && equal(r.origin, [8, 8, 8]) && [0, 2].some(i => from[i] === 8 && to[i] === 8) && Object.values(faces).every(f => f.uv && !f.rotation)
+// Those of a part, what else there is in it, and whether the game draws them without shade: { planes, others, bright }, or null if it has none.
+function crossOf (jar, { model, uvlock }) {
+  const { elements = [] } = resolve(jar, model)
+  const planes = elements.filter(crosses)
+  return uvlock || !planes.length ? null : { planes, others: elements.filter(e => !crosses(e)), bright: planes.every(e => e.shade === false) }
+}
+
+// Whether a part is nothing but such planes, as high and wide as a flower's, with a whole picture of 16 by 16 on each.
+function isCross (jar, part) {
+  const { planes = [], others = [] } = crossOf(jar, part) ?? {}
+  const { textures } = resolve(jar, part.model)
+  return planes.length === 2 && !others.length && planes.every(({ from, to, faces }, i) => equal([from, to], CROSS[i]) && Object.values(faces).every(f => equal(f.uv, [0, 0, 16, 16]) && alphaOf(jar, texture(textures, f.texture))?.at.length === 256))
+}
+
+// Whether what a part of `one` has beside such planes is all that the game itself draws of the part `its`, but for planes of its own: the pot of a plant, over another plant's or an empty one. Then that one shows, as bright as it should be.
+function sharesPot (newest, one, client, its) {
+  const [a, b] = [[newest, one], [client, its]].map(([jar, part]) => {
+    const { textures, elements = [] } = resolve(jar, part.model)
+    const all = elements.filter(e => !crosses(e))
+    return { turn: [part.x ?? 0, part.y ?? 0], pictures: all.flatMap(e => Object.values(e.faces).map(f => bare(texture(textures, f.texture)))), boxes: all.map(({ from, to, rotation, faces }) => [from, to, rotation, Object.entries(faces).map(([side, f]) => [side, f.uv ?? UV[side]({ from, to }), f.rotation])]) }
+  })
+  return !!crossOf(newest, one) && a.boxes.length > 0 && equal(a, b) && a.pictures.every(name => cracks(newest, name, client, name)?.length === 0)
+}
+
+// The few dots of a stand-in of crossed planes that show beside a block that has them too, as dots of the block: those nearest to them. Empty if there are none, or too many.
+function filled (coat, under) {
+  const place = s => `${s.side} ${s.lean} ${s.at.map(n => n.toFixed(2))}`
+  const there = new Set(coat.spots.map(place))
+  const out = under.spots.filter(s => !there.has(place(s)))
+  // Each is on both sides of both planes.
+  if (out.length > FEW_DOTS * 4) return []
+  return out.map(({ at, side, lean }) => {
+    const near = coat.spots.filter(s => s.side === side && s.lean === lean).map(s => [Math.hypot(...s.at.map((n, i) => n - at[i])), s.dot]).sort((a, b) => a[0] - b[0] || a[1] - b[1])
+    return near.length ? { at, side, lean, of: 0, dot: near[0][1] } : null
+  }).filter(Boolean)
 }
 
 // Which part of the dots of `under` shows through `coat`, and which beside it.
@@ -217,21 +305,48 @@ export function bared (coat, under) {
 // Whether the client can read the elements of a model, as blocks.js has it for looks: turned around one axis.
 const plain = (jar, parts) => parts.every(p => (resolve(jar, first(p).model).elements ?? []).every(({ rotation: r }) => !r || r.axis))
 
+// Which dots of picture `name` of the newest game aren't those of the client's `under`.
+const cracksKnown = new WeakMap()
+function cracks (newest, name, client, under) {
+  if (!cracksKnown.has(client)) cracksKnown.set(client, new Map())
+  const [known, key] = [cracksKnown.get(client), `${name} ${under}`]
+  if (!known.has(key)) known.set(key, strange(newest.read(`textures/${bare(name)}.png`), client.read(`textures/${bare(under)}.png`)))
+  return known.get(key)
+}
+
+// Of a look that is a whole block one sees through: the picture of its stand-in, if that is such a block too and most of its dots are those of the look, or null.
+function cracked (newest, client, parts, theirs) {
+  if (parts.length !== 1 || theirs?.length !== 1) return null
+  const [real, its] = [lids(newest, first(parts[0])), lids(client, first(theirs[0]))]
+  const pictures = [real, its].map(l => [...new Set(Object.values(l).map(([picture, turn]) => turn ? null : picture))])
+  if ([real, its].some(l => Object.keys(l).length !== 6) || pictures.some(p => p.length !== 1 || !p[0])) return null
+  const apart = cracks(newest, pictures[0][0], client, pictures[1][0])
+  return apart?.length && apart.length < 171 ? pictures[1][0] : null
+}
+
+// Whether a look acts on a state of the client's as in the newest game: the same to bump into and to aim at, but for less than a pixel.
+const acts = (look, is) => same(look.is.collision, is.collision) && same(look.is.outline, is.outline)
+
 // How many states some looks are for.
 const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
 
 /**
- * Which of the blocks `left` a coat can show, as [{ block, bare, some, unders }], and why the others can't. `under` gives what the client draws for a
+ * Which of the blocks `left` a coat can show, as [{ block, bare, some, unders, overs }], and why the others can't. `under` gives what the client draws for a
  * state of the newest game, as `partsOf` does, or null. `code` gives for one that goes as what an older game draws by code, such as a sign or a chest, what the newest game has for that, or
  * null: it has the same shape. `bare` are the looks that go without one: two slabs on each other, which are a whole block, and up to half of the states
  * where the stand-in lies another way than the block, as a button on the ground does up to 1.12.2 (`some`). With `whole` a whole block gets one too: up to 1.12.2 there is
  * hardly a state to lend, so that most whole blocks are left, and later those that shine, for which there never is one. `moved` says whether the client draws a state off its place, by where in the
- * world it is, as flowers and grass are. A coat stands still, and such a stand-in would stick out beside it.
+ * world it is, as flowers and grass are. A coat stands still, and such a stand-in would stick out beside it. But `along` gives for a state and its look how many eighths of a block the client
+ * may put the one off that the other is too: there the coat goes along (`leaning`).
  *
- * `beneath` (under.js) finds what the client gets in place of a stand-in that would show, and `unders` has what it found for each look. Not for a sign: what is written on
- * it is drawn by the block.
+ * `beneath` (under.js) finds what the client gets in place of a stand-in that would show, and `unders` has what it found for each look. For a chest that is only while its lid is up. Not for a sign: what is written on
+ * it is drawn by the block. It is asked too where the stand-in is hidden but acts otherwise than the block (`at` gives what the client has for a state), and what it finds is taken
+ * if it is drawn as nothing and acts just as the block does: a sensor lies on a slab, which is as high, and not on a daylight detector. `overs` has the picture of the stand-in for each look of which
+ * only the other dots are shown (`cracked`), `fills` the dots that are added to one (`filled`), and `pots` has the looks of which only the plant has to be shown (`sharesPot`). With `most` no more
+ * than that part of any stand-in may show.
+ * Without `writes` what is written on a sign that hangs lies so near its board that a coat would be over it for who is ten blocks away.
  */
-export function coated ({ newest, client, left, under: now, code = () => null, moved = () => false, whole = false, beneath = () => null }) {
+export function coated ({ newest, client, left, under: now, at, code = () => null, moved = () => false, along = () => 0, whole = false, beneath = () => null, writes = true, most }) {
   const drawn = ([parts, theirs]) => theirs ? seen(newest, theirs) : parts && seen(client, parts)
   const out = []
   const not = []
@@ -239,30 +354,77 @@ export function coated ({ newest, client, left, under: now, code = () => null, m
     const bare = []
     const shows = []
     const unders = new Map()
+    const overs = new Map()
+    const leaning = new Map()
+    const fills = new Map()
+    const pots = new Set()
     // Flames have other holes from one moment to the next, and only those of campfires the same as their stand-in's.
-    let why = /^(soul_)?fire$/.test(block.name) ? 'shows' : null
+    let why = /^(soul_)?fire$/.test(block.name) ? 'shows' : !writes && /(?<!_wall)_hanging_sign$/.test(block.name) ? 'writing' : null
     for (const look of block.looks) {
       if (why) break
       if (!look.parts.length) continue
-      if (!whole && (look.shape.shape === 'cube' || look.shape.shape === 'clear cube')) { bare.push(look); continue }
+      if (!whole && (look.shape.shape === 'cube' || look.shape.shape === 'clear cube')) {
+        const under = [...new Set(look.states.map(id => cracked(newest, client, look.parts, now(id))))]
+        if (under.length === 1 && under[0]) overs.set(look, under[0])
+        else bare.push(look)
+        continue
+      }
       if (look.shape.tinted && block.facts.tinted && !COLORS[tintOf(block.name, block.facts)]) { why = 'color'; continue }
       if (!plain(newest, look.parts)) { why = 'unread'; continue }
       const coat = seen(newest, look.parts)
       const below = [...new Set(look.states.map(id => JSON.stringify([now(id), code(id)])))].map(s => drawn(JSON.parse(s)))
       if (!coat) { why = 'code'; continue }
       const byCode = below.some(b => !b?.form.spots.length)
-      if (!byCode && !look.states.some(moved) && below.every(b => covers(coat.form, b.form, mayShow(block)))) continue
-      const one = coat.form.spots.length && !/_sign$/.test(block.name) ? beneath(block, look, coat) : null
-      if (one) unders.set(look, one)
+      const fill = theirs => {
+        const all = [look.parts, ...theirs]
+        if (all.some(t => t?.length !== 1)) return
+        const [one, ...its] = all.map(t => first(t[0]))
+        if (its.every(t => sharesPot(newest, one, client, t))) pots.add(look)
+        if (!isCross(newest, one) || !its.every(t => isCross(client, t))) return
+        const dots = new Map(theirs.flatMap(t => filled(coat.form, seen(client, t).form)).map(s => [JSON.stringify([s.at, s.side, s.lean]), s]))
+        if (dots.size) fills.set(look, [...dots.values()])
+      }
+      const by = new Set(look.states.map(id => along(id, look)))
+      const goes = by.size === 1 && [...by][0]
+      const hidden = !byCode && (goes || !look.states.some(moved)) && below.every(b => covers(coat.form, b.form, most ?? mayShow(block)))
+      if (hidden && goes) leaning.set(look, goes)
+      if (hidden) fill(look.states.map(now))
+      // What is hidden under a chest shows once its lid is up, and under a shelf once the player clicks it (under.js).
+      const hinged = look.parts.some(p => hingeOf(newest, first(p)))
+      const lid = hidden && !whole && hinged
+      if (hidden && !lid && block.facts?.class !== 'ShelfBlock') {
+        if (!hinged && !goes && at && !look.states.every(id => acts(look, at(id).is))) {
+          const one = beneath(block, look, coat)
+          if (one?.carrier && acts(look, one.carrier.is)) unders.set(look, one)
+        }
+        continue
+      }
+      const one = coat.form.spots.length && !/_sign$/.test(block.name) ? beneath(block, look, coat, lid) : null
+      if (one) {
+        unders.set(look, one)
+        if (one.as !== undefined && !one.carrier) fill([now(one.as)])
+      } else if (hidden) continue
       else if (byCode) why = 'code'
       else { bare.push(look); shows.push(look) }
     }
     if (!why && many(shows) > many(block.looks) / 2) why = 'shows'
     if (!why && bare.length === block.looks.length) why = 'cube'
     if (why) not.push({ block, why })
-    else out.push({ block, bare, some: shows.length > 0, unders })
+    else out.push({ block, bare, some: shows.length > 0, unders, overs, leaning, fills, pots })
   }
   return { coats: out, not }
+}
+
+/**
+ * Which of the blocks `shown` on carriers are better off with a coat, by name: they act otherwise than they should on a carrier, by a whole pixel, and not on what lies under the coat. A button of a
+ * newer wood is an oak button to who aims at it then, and no pressure plate. `lay` gives the coats for some blocks, and `at` the state the client has for one of the newest game's.
+ */
+export function betterUnder (shown, lay, at) {
+  const off = shown.filter(({ looks }) => looks.some(({ look, carrier }) => !acts(look, carrier.is)))
+  return lay(off).filter(({ block, bare, unders }) => !bare.length && block.looks.every(look => {
+    const one = unders.get(look)
+    return one?.carrier ? acts(look, one.carrier.is) : (one?.as === undefined ? look.states : [one.as]).every(id => acts(look, at(id).is))
+  })).map(c => c.block.name)
 }
 
 export const BLOCK = { from: [0, 0, 0], to: [16, 16, 16] }
@@ -288,7 +450,7 @@ function lidsOf ({ spots }) {
   return out
 }
 
-// The models that draw one part of a coat, as [name in the pack, the side it is shown from or 0]: those of `lids`, and what is left.
+// The models that draw one part of a coat, as [name in the pack, the side it is shown from or 0]: those of `lids`, and what is left. Or `LID` for a lid.
 const made = new WeakMap()
 function dressed (files, part) {
   if (!made.has(files)) made.set(files, new Map())
@@ -311,16 +473,88 @@ export function onHead ({ protocol }, side = 0, spin = 0) {
 }
 
 // A picture in the pack, painted if it is one the game colors by the biome: a display has no biome.
-function picked (files, { model, paint: color }, picture) {
+function picked (files, { model, paint: color, once }, picture) {
   const { textures, ...rest } = resolve(files.newest, model)
-  if (color && [...gray({ textures, ...rest })].some(key => texture(textures, `#${key}`) === picture)) return paint(files, bare(picture), color)
+  const bright = once && leafy(files.newest, model) && !files.newest.has(`textures/${bare(picture)}.png.mcmeta`)
+  const painted = color && [...gray({ textures, ...rest })].some(key => texture(textures, `#${key}`) === picture)
+  if (painted || bright) return paint(files, bare(picture), painted && color, bright)
   files.texture(picture)
   return picture
 }
 
+// The faces of its crossed planes, each where it would be if its element weren't turned, with how that is.
+function planes (newest, part) {
+  const turn = { x: part.x ?? 0, y: part.y ?? 0 }
+  const { textures } = resolve(newest, part.model)
+  const out = crossOf(newest, part).planes.flatMap(e => Object.entries(e.faces).map(([side, { uv, texture: name }]) => {
+    const ends = [turned(e.from, turn), turned(e.to, turn)]
+    const [from, to] = [Math.min, Math.max].map(end => [0, 1, 2].map(i => end(ends[0][i], ends[1][i])))
+    const now = facing(side, turn)
+    const by = [0, 1, 2, 3].find(n => [[0, 0], [1, 0]].every(([a, b]) => equal(PLACES[now]({ from, to }, ...quarter(n, a, b)).map(round), turned(PLACES[side](e, a, b), turn).map(round))))
+    return { side: now, from, to, uv, by, name: lastOf(textures, name.slice(1)), how: leaning(e.rotation, turn) }
+  }))
+  // A dot is as high as one of the picture, and as wide as 14.4 pixels in 16.
+  for (const { at, side, lean, dot } of part.fill ?? []) {
+    const how = ways[lean]
+    const half = [0, 1, 2].map(i => i === FACES[SIDES[side]][0] ? 0 : how[1][i] ? 0.5 : 0.45)
+    const [c, r] = [Math.floor(dot / 4096), dot % 4096]
+    out.push({ side: SIDES[side], from: at.map((n, i) => n - half[i]), to: at.map((n, i) => n + half[i]), uv: [c, r, c + 1, r + 1], by: 0, name: out[0].name, how })
+  }
+  return out
+}
+
+const fine = n => Math.round(n * 1e9) / 1e9
+// On which side each upright plane is seen, how it is tilted for that around which axis, and how many quarters its picture turns.
+const TILTS = { south: ['x', 1, 0], north: ['x', -1, 2], east: ['z', -1, 3], west: ['z', 1, 1] }
+
+// One of `planes` as it lies almost flat in a model that is stretched and then turned by 45 degrees around y.
+function laidDown ({ side: seenFrom, from, to, uv, by, name, how }) {
+  // One that is turned the other way is a quarter more.
+  const more = { y: how[2] > 0 ? 0 : 270 }
+  const side = facing(seenFrom, more)
+  const [axis, sign, quarters] = TILTS[side]
+  const wide = p => turned(p, more).map((n, i) => i === 1 ? n : 8 + (n - 8) * Math.SQRT2)
+  const ends = [wide(from), wide(to)]
+  const [low, high] = [Math.min, Math.max].map(end => [0, 1, 2].map(i => end(ends[0][i], ends[1][i])))
+  const [across, along] = axis === 'x' ? [2, 0] : [0, 2]
+  const g = GROW / 1000
+  const middle = fine(8 + ((low[1] + high[1]) / 2 - 8) / STRETCH)
+  const half = (high[1] - low[1] + 2 * g) / 2 / STRETCH / Math.sin(TILT * Math.PI / 180)
+  // All of it is in front of what it lies over.
+  const ahead = side === 'south' || side === 'east' ? 1 : -1
+  const at = fine(low[across] + ahead * (g + half * Math.cos(TILT * Math.PI / 180)))
+  const box = [-1, 1].map(end => [0, 1, 2].map(i => i === 1 ? middle : i === across ? fine(at + end * half) : fine((end < 0 ? low : high)[along] + end * g)))
+  const turn = (quarters + by) % 4
+  return {
+    from: box[0], to: box[1], rotation: { origin: [0, 1, 2].map(i => i === 1 ? middle : i === across ? at : 8), axis, angle: sign * TILT },
+    faces: { up: { uv, texture: `#${name}`, ...(turn && { rotation: turn * 90 }) } }
+  }
+}
+
+// Crossed planes as a model of their own: upright ones that are as bright as in a block, and others, which have to have some dots more.
+function crossed (files, part) {
+  const { model, x = 0, y = 0 } = part
+  const upright = x % 180 === 0
+  const { textures } = resolve(files.newest, model)
+  const g = GROW / 1000
+  const all = planes(files.newest, part)
+  const elements = all.map(p => upright ? laidDown(p) : {
+    from: p.from.map(n => round(n - g)), to: p.to.map(n => round(n + g)), rotation: { origin: p.how[0], axis: 'xyz'[p.how[1].indexOf(1)], angle: p.how[2], rescale: p.how[3] },
+    faces: { [p.side]: { uv: p.uv, texture: `#${p.name}`, ...(p.by && { rotation: p.by * 90 }) } }
+  })
+  const name = `coat/cross${x ? `_x${x}` : ''}${y ? `_y${y}` : ''}/${bare(model).replace(/^block\//, '')}`
+  files.put(`assets/refract/models/${name}.json`, text({ textures: { particle: `#${all[0].name}`, ...Object.fromEntries(all.map(p => [p.name, picked(files, part, textures[p.name])])) }, elements }))
+  return [[`refract:${name}`, upright ? UPRIGHT : 0]]
+}
+
+// Where the lid of a chest that code.js made is joined, or nothing for all else.
+const hingeOf = (newest, part) => ours(part) ? newest.json(`models/${part.model}.json`).hinge : undefined
+
 function dress (files, part) {
   const out = []
   const { newest } = files
+  const cross = files.protocol >= DISPLAYS && !ours(part) && crossOf(newest, part)
+  if (cross && (part.fill || cross.bright && (part.x ?? 0) % 180 === 0) && (!cross.others.length || part.pot)) return crossed(files, part)
   if (ours(part)) {
     const spun = spunOf(files.protocol, newest, part)
     const { elements, textures } = resolve(newest, spun?.model ?? part.model)
@@ -328,10 +562,22 @@ function dress (files, part) {
     const grown = elements.map(e => ({ ...e, from: e.from.map(n => round(n - by)), to: e.to.map(n => round(n + by)) }))
     const name = part.model.replace('refract:', 'coat/')
     for (const t of Object.values(textures)) files.onSheet(t)
-    files.put(`assets/refract/models/${name}.json`, text({ textures, elements: grown, ...onHead(files, 0, spun?.by) }))
-    return [[`refract:${name}`, 0]]
+    const hinge = files.protocol >= DISPLAYS && hingeOf(newest, part)
+    files.put(`assets/refract/models/${name}.json`, text({ textures, elements: hinge ? grown.slice(0, 1) : grown, ...onHead(files, 0, spun?.by) }))
+    if (!hinge) return [[`refract:${name}`, 0]]
+    // A display turns what it shows about its middle, so that is where the hinge is.
+    files.put(`assets/refract/models/${name}_lid.json`, text({ textures, elements: shifted(hinge.map(n => 8 - n), grown.slice(1)) }))
+    return [[`refract:${name}`, 0], [`refract:${name}_lid`, LID]]
   }
   const own = lids(newest, part)
+  if (part.over) {
+    return Object.entries(own).map(([side, [picture]]) => {
+      const name = `coat/${side}/cracks_${bare(picture).replace(/^block\//, '')}`
+      files.texture(picture)
+      files.put(`assets/refract/models/${name}.json`, text({ textures: { particle: picture, all: picture }, elements: pieces(cracks(newest, picture, files.client, part.over)).map(p => dotted(side, p)) }))
+      return [`refract:${name}`, SIDES.indexOf(side) + 1]
+    })
+  }
   for (const [side, [picture, turn]] of Object.entries(own)) {
     const shape = `coat/${side}${turn ? turn * 90 : ''}`
     const g = GROW / 1000
@@ -347,8 +593,34 @@ function dress (files, part) {
   // are the two sides of mud bricks that have their picture mirrored.
   if (files.protocol < DISPLAYS && left.every(onEdge)) {
     for (const side of SIDES.keys()) if (left.some(s => s.side === side)) out.push(rest(files, part, 63 & ~(1 << side), side + 1))
-  } else out.push(rest(files, part, SIDES.reduce((all, side, i) => all | (own[side] ? 1 << i : 0), 0), 0))
+  } else out.push(rest(files, part, SIDES.reduce((all, side, i) => all | (own[side] ? 1 << i : 0), part.once ? ONE_SIDE : 0), 0))
   return out
+}
+
+// Some dots of a picture of 16 by 16 as few boxes: [first column, first row, and the column and row after the last].
+function pieces (dots) {
+  const out = []
+  const open = new Map()
+  for (const at of dots) {
+    const [c, r] = [at % 16, at >> 4]
+    const last = out.at(-1)
+    if (last && last[1] === r && last[2] === c) last[2]++
+    else out.push([c, r, c + 1, r + 1])
+  }
+  return out.filter(p => {
+    const [key, above] = [`${p[0]} ${p[2]}`, open.get(`${p[0]} ${p[2]}`)]
+    if (above?.[3] === p[1]) { above[3]++; return false }
+    open.set(key, p)
+    return true
+  })
+}
+
+// The part [first column, first row, and those after the last] of the picture on `side` of a whole block, as an element of a model that is a little in front of it.
+function dotted (side, uv) {
+  const [axis, edge] = FACES[side]
+  const ends = [uv.slice(0, 2), uv.slice(2)].map(([c, r]) => PLACES[side](BLOCK, c / 16, r / 16))
+  const [from, to] = [Math.min, Math.max].map(end => [0, 1, 2].map(i => i === axis ? edge + (edge ? GROW : -GROW) / 1000 : round(end(ends[0][i], ends[1][i]))))
+  return { from, to, faces: { [side]: { uv, texture: '#all' } } }
 }
 
 // Whether a dot lies on the side of the block that it faces.
@@ -402,8 +674,9 @@ function together (files, parts) {
   // Two that call different pictures the same can't be one.
   if (all.some(d => Object.entries(d.pictures).some(([key, picture]) => pictures[key] !== picture))) return parts.flatMap(p => dressed(files, p))
   const [one, ...more] = all.map(({ file, how, x, y }) => ({ file, how, x, y }))
-  const mark = createHash('sha1').update(JSON.stringify([one, ...more])).digest('hex').slice(0, 7)
-  files.put(`assets/refract/models/coat/${mark}.json`, turnedBy(one.file, one.how, one.x, one.y, GROW, 0, more))
+  const without = parts.some(p => p.once) ? ONE_SIDE : 0
+  const mark = createHash('sha1').update(JSON.stringify([one, ...more, ...without ? [without] : []])).digest('hex').slice(0, 7)
+  files.put(`assets/refract/models/coat/${mark}.json`, turnedBy(one.file, one.how, one.x, one.y, GROW, without, more))
   const own = `coat/${bare(parts[0].model).replace(/^block\//, '')}_${mark}`
   files.put(`assets/refract/models/${own}.json`, text({ parent: `refract:coat/${mark}`, textures: pictures, ...onHead(files) }))
   return [[`refract:${own}`, 0]]
@@ -424,7 +697,7 @@ function rest (files, part, without, side) {
 /**
  * Puts the models of `coats` in the pack. Returns what the engine must know, { items, unders, patterns, blocks }: the items they go as, by their IDs, a block's always as
  * the same one; the states of the newest game that lie under some; a list for each state of a block, the same for all stairs, with what lies under it (`codeOf`) and then which
- * of the block's models it has, times 8 and what `dressed` says of it; and [first state, pattern, first model, item] for each block. `numbers` is for dressItems, and `models` has the name of each.
+ * of the block's models it has with what `dressed` says of it (`packed`); and [first state, pattern, first model, item] for each block. `numbers` is for dressItems, and `models` has the name of each.
  *
  * Before 1.14 `wears` is { named, uses, bases }: the client's name for an item of 26.4, how often it can be used, and what dressWorn returned, to which the
  * models of coats are added. There a block's first model is counted within its item, and `worn` has each item's name in the client and its uses.
@@ -439,15 +712,15 @@ export function dressCoats (files, coats, wears) {
   const unders = []
   const numbers = new Map()
   const all = [...coats].map(c => ({ ...c, from: Math.min(...c.block.looks.flatMap(l => l.states)) })).sort((a, b) => a.from - b.from)
-  for (const [i, { block, bare: none, from, unders: its = new Map() }] of all.entries()) {
+  for (const [i, { block, bare: none, from, unders: its = new Map(), overs = new Map(), leaning = new Map(), fills = new Map(), pots = new Set() }] of all.entries()) {
     const color = block.facts.tinted && tintOf(block.name, block.facts)
-    const parts = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? [] : look.parts.map(p => color ? { ...first(p), paint: color } : first(p))])))
+    const parts = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? [] : look.parts.map(p => ({ ...first(p), ...color && { paint: color }, ...overs.has(look) && { over: overs.get(look) }, ...fills.has(look) && { fill: fills.get(look) }, ...pots.has(look) && { pot: true }, ...once(files, its.get(look)) && { once: true } }))])))
     const local = []
     const whole = new Set([...parts.values()].filter(l => l.length > 1).map(l => JSON.stringify(l))).size <= FEW
-    const codes = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? 0 : codeOf(its.get(look), look, unders)])))
+    const codes = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? 0 : leaning.has(look) ? leaning.get(look) * 4 : codeOf(its.get(look), look, unders, files.protocol)])))
     const pattern = [...parts].sort((a, b) => a[0] - b[0]).map(([id, list]) => [codes.get(id), ...grouped(files.newest, list, whole).flatMap(those => together(files, those)).map(([name, from]) => {
       if (!local.includes(name)) local.push(name)
-      return local.indexOf(name) * 8 + from
+      return packed(local.indexOf(name), from)
     })])
     const key = JSON.stringify(pattern)
     if (!known.has(key)) known.set(key, known.size)
@@ -478,12 +751,12 @@ export function dressCoats (files, coats, wears) {
   return { items: on.map(itemId), unders, patterns: [...known.keys()].map(k => JSON.parse(k)), blocks, models, numbers, bases: [...bases.values()].sort((a, b) => a.id - b.id), worn: wears && on.map(name => [wears.named(name), wears.uses(name)]) }
 }
 
-// What lies under a look: 0 for the stand-in. Else its place in `unders` from 1 on, times 4, and 2 more if nothing of it is seen, so that its coat needn't be in front of it, and 1 more
+// What lies under a look: 0 for the stand-in, or if the game puts that off its place and the coat with it, by how many eighths of a block, times 4. Else its place in `unders` from 1 on, times 16, and 2 more if nothing of it is seen, so that its coat needn't be in front of it, and 1 more
 // if the block is only shown to who is near (`CLOSE` in engine/steps/s777_778/laid.calx): what nobody bumps into is small, and there can be hundreds of it in a meadow or a sea.
-function codeOf (one, look, unders) {
+function codeOf (one, look, unders, protocol) {
   if (!one) return 0
   if (one.as !== undefined && !unders.includes(one.as)) unders.push(one.as)
-  return (one.as === undefined ? 0 : unders.indexOf(one.as) + 1) * 4 + (one.as === undefined || one.carrier ? 2 : 0) + (look.is.collision.length ? 0 : 1)
+  return (one.as === undefined ? 0 : unders.indexOf(one.as) + 1) * 16 + (one.as === undefined || one.carrier ? 2 : 0) + (look.is.collision.length || protocol >= DISPLAYS ? 0 : 1)
 }
 
 // Which of `all`, as [how many models it has, how many fit], has the fewest and room for so many more.
@@ -519,19 +792,61 @@ export function torn (files, newest, coats, { patterns, blocks, worn }, protocol
     // The last one that isn't above the number.
     return tables.get(item).filter(([from]) => from <= n).at(-1)?.[1]
   }
+  // What is seen of the newest game's look but for the dots it has from the client's picture `under`.
+  const only = (real, under) => under ? { ...real, form: { spots: real.form.spots.filter(({ of, dot }) => cracks(newest, real.pictures[of], files.client, under).includes((dot % 4096) * 16 + Math.floor(dot / 4096))) } } : real
+  // Without the pot that the client has itself.
+  const plant = (real, part) => {
+    const { textures } = resolve(newest, part.model)
+    const its = new Set(crossOf(newest, part).planes.flatMap(e => Object.values(e.faces).map(f => bare(texture(textures, f.texture)))))
+    return { ...real, form: { spots: real.form.spots.filter(({ of }) => its.has(bare(real.pictures[of]))) } }
+  }
+  // And with the dots that are added to it.
+  const filledIn = (real, dots) => dots ? { ...real, form: { spots: [...real.form.spots, ...dots] } } : real
   const same = new Map()
+  // The pack with each lid where its chest has it.
+  const hinges = new Map()
+  const shut = { has: file => files.has(file), json: file => hinges.has(file) ? { ...files.json(file), elements: shifted(hinges.get(file).map(n => n - 8), files.json(file).elements) } : files.json(file) }
   for (const [from, pattern, base, item] of blocks) {
-    const { block, bare: none } = coats.find(c => c.block.looks.some(l => l.states.includes(from)))
+    const { block, bare: none, overs, unders, fills, pots } = coats.find(c => c.block.looks.some(l => l.states.includes(from)))
     for (const look of block.looks) {
       for (const id of look.states) {
-        const given = patterns[pattern][id - from].slice(1).map(n => model(item, COAT_NUMBERS + base + (n >> 3)))
-        const key = JSON.stringify([given, none.includes(look) ? [] : look.parts])
+        const its = patterns[pattern][id - from].slice(1)
+        const given = its.map(n => model(item, COAT_NUMBERS + base + modelOf(n)))
+        const upright = its.map(n => wayOf(n) === UPRIGHT)
+        for (const [i, n] of its.entries()) if (wayOf(n) === LID) hinges.set(`models/${given[i]}.json`, newest.json(`models/${first(look.parts[0]).model}.json`).hinge)
+        const one = once({ protocol }, unders?.get(look))
+        const key = JSON.stringify([given, upright, one, none.includes(look) ? [] : look.parts])
         const spun = look.parts.map(p => spunOf(protocol, newest, first(p)))
         const turned = () => spun.every((s, i) => !s || files.json(`models/${given[i]}.json`).display.head.rotation[1] === 180 + s.by)
-        if (!same.has(key)) same.set(key, none.includes(look) ? !given.length : alike(seen(files, given.map(m => ({ model: m })), newest), seen(newest, look.parts.map((p, i) => spun[i] ?? p))) && turned())
+        const shows = () => {
+          const all = only(seen(newest, look.parts.map((p, i) => spun[i] ?? p), newest, one), overs?.get(look))
+          const real = filledIn(upright.includes(true) && pots?.has(look) ? plant(all, first(look.parts[0])) : all, protocol >= DISPLAYS ? fills?.get(look) : undefined)
+          return upright.includes(true) ? alike(inWorld(files, given, newest, upright), inWorld(newest, look.parts, newest, [], real)) : alike(seen(shut, given.map(m => ({ model: m })), newest), real)
+        }
+        if (!same.has(key)) same.set(key, none.includes(look) ? !given.length : shows() && turned())
         if (!same.get(key)) { out.push(`${block.name} ${JSON.stringify(look.props)} isn't shown by ${given}`); break }
       }
     }
+  }
+  return out
+}
+
+// What a player sees of some models or of `all`, with each dot where it is in the world and where that faces in place of its side. `upright` says which models a display stretches and turns.
+const facings = new Map()
+function inWorld (jar, models, drawn, upright, all) {
+  const out = { form: { spots: [] }, pictures: [] }
+  for (const [i, { form, pictures }] of (all ? [all] : models.map(model => seen(jar, [{ model }], drawn))).entries()) {
+    const up = upright[i]
+    const stands = at => up ? swung(at.map((n, axis) => axis === 1 ? 8 + (n - 8) * STRETCH : n), [[8, 8, 8], [0, 1, 0], 45]) : at
+    for (const { at, side, lean, of, dot } of form.spots) {
+      const [axis, edge] = FACES[SIDES[side]]
+      const [here, ahead] = [at, at.map((n, i) => i === axis ? n + (edge ? 1 : -1) : n)].map(p => placed(p, ways[lean]))
+      // What a side looks away from is turned the other way than it when it is stretched.
+      const faces = stands(ahead.map((n, i) => 8 + (n - here[i]) / (up && i === 1 ? STRETCH ** 2 : 1))).map(n => n - 8)
+      const length = Math.hypot(...faces)
+      out.form.spots.push({ at: stands(here), side: 0, lean: numbered(facings, `${faces.map(n => Math.round(n / length * 10) + 0)}`), of: out.pictures.length + of, dot })
+    }
+    out.pictures.push(...pictures)
   }
   return out
 }

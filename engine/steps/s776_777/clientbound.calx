@@ -194,8 +194,8 @@ impl Handler<Store> for RemoveEntities {
 }
 
 /// `entity_metadata`: serializers and IDs in values mapped; `dye_color` entries, which only a
-/// cushion has, left out. Of a cushion's only the color is told (`cushions`): what else it has are the entries of
-/// every entity, and it burns, glows or has a name only by command.
+/// cushion has, left out. Of a cushion's only the color is told, and whether it is seen (`cushions`): what else it has are the
+/// entries of every entity, and it burns, glows or has a name only by command.
 pub struct EntityMetadata {}
 
 impl Handler<Store> for EntityMetadata {
@@ -209,6 +209,11 @@ impl Handler<Store> for EntityMetadata {
             if cushion and entry.index == cushions.COLOR and entry.serializer == cushions.DYE_COLOR {
                 let color = try ctx.r.varint()
                 cushions.dye(mut ctx, entity, color)
+                continue
+            }
+            if cushion and entry.index == cushions.FLAGS and entry.serializer == cushions.BYTE {
+                let flags = try ctx.r.u8()
+                cushions.hide(mut ctx, entity, flags & cushions.INVISIBLE != 0)
                 continue
             }
             let serializer = try metadata.serializer(777, 776, entry.serializer)
