@@ -39,14 +39,15 @@ pub type Place = (f64, f64, f64)
 /// The first client that has displays. An older one gets armor stands.
 pub const DISPLAYS: i32 = 762
 
-/// How far from the player's eyes the middle of a block may be that armor stands show on 1.8, where they carry whole blocks a side at a time.
+/// How far from the player's eyes the middle of a block may be that armor stands show up to 1.12.2. Each stand takes those games four to five times as long to draw as it does later ones
+/// (docs/dev/LEGACY_TEXTURES.md, "Displays over a stand-in").
 const FAR: i32 = 32
 
-/// The same from 1.9 on. Each stand costs a game several times what a display does, and there are no more of them for that: only the nearest have some either way.
+/// The same from 1.13 on. Each stand costs a game several times what a display does, and there are no more of them for that: only the nearest have some either way.
 const FARTHER: i32 = 64
 
-/// The first client (1.9) whose stands carry any model.
-const STANDS_FROM: i32 = 107
+/// The first client (1.13) for that.
+const FARTHER_FROM: i32 = 393
 
 /// The same for displays, 16 chunks. Only the nearest have some either way, so it is no more to draw than a house beside the player.
 const HORIZON: i32 = 256
@@ -771,7 +772,7 @@ impl Laid {
     /// Says which client this is for.
     pub fn serve(mut self, client: i32) {
         self.stands = client < DISPLAYS
-        self.far = if not self.stands { HORIZON } else if client < STANDS_FROM { FAR } else { FARTHER }
+        self.far = if not self.stands { HORIZON } else if client < FARTHER_FROM { FAR } else { FARTHER }
         self.smoke.serve(client)
     }
 
@@ -1806,26 +1807,22 @@ fn a_coat_farther_off_is_nearer_to_the_player() {
 
 @test
 fn an_armor_stand_is_only_shown_within_64_blocks() {
-    for client in [107, 340, 477, 761] {
+    for (client, far, ring) in [(107, 32.0, 8), (340, 32.0, 8), (404, 64.0, 12), (477, 64.0, 12), (761, 64.0, 12)] {
         let looks = looks_for(client)
         var laid = Laid.new()
         laid.serve(client)
         laid.dress(looks.coats, looks.how, MOST)
         let (state, _) = stairs(laid)
         laid.set(Position { x: 9, y: 64, z: 0 }, state)
-        laid.went((-52.5, 64.0, 0.5))
+        laid.went((11.5 - far, 64.0, 0.5))
         assert(told(laid.look()) == (1usize, 0usize, 0usize), "{client}")
         // And moved no more than one that far off has to be.
-        laid.went((-51.0, 64.0, 0.5))
+        laid.went((13.0 - far, 64.0, 0.5))
         assert(laid.look().is_empty(), "{client}")
-        for (_, there) in laid.shown { assert(there.moved.3 == 12, "{client}: {there.moved.3}") }
-        laid.went((-56.5, 64.0, 0.5))
+        for (_, there) in laid.shown { assert(there.moved.3 == ring, "{client}: {there.moved.3}") }
+        laid.went((7.5 - far, 64.0, 0.5))
         assert(told(laid.look()) == (0usize, 0usize, 1usize), "{client}")
     }
-    // On 1.8 a block takes several, and there are half as many of them.
-    var plates = Laid.new()
-    plates.serve(47)
-    assert(plates.far == FAR)
 }
 
 @test

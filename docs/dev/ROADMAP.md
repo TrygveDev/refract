@@ -34,7 +34,7 @@ What somebody saw who looked at whole evenings in Mojang's own games, worst firs
   On top of all of them and beside all others it is there at once. Against a brewing stand nothing goes down there, as that game gives it one of two boxes by what was asked for last. Start: `engine/in_the_way.calx`.
 - **From 1.9 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the blocks no state is left for**, up to 1.19.3 armor stands. With them 1.9.4 shows 873 of 933 newer blocks as
   themselves, 1.12.2 804 of 863, 1.13.2 673 of 713, 1.14.4 622 of 635, 1.16.5 544 of 548, 1.18.2 all 413 and 1.21.1 all 251. They are there for the nearest blocks: 1,024 displays at most, up to 256 blocks
-  away, and up to 1.19.3 512 stands, up to 64. Farther off, or in a city of newer stairs, a player sees the stand-ins. *Seen* in Mojang's own game. What still goes
+  away, and up to 1.19.3 512 stands, up to 64, or 32 up to 1.12.2. Farther off, or in a city of newer stairs, a player sees the stand-ins. *Seen* in Mojang's own game. What still goes
   as something else is hanging signs up to 1.13.2, chains up to 1.16.1 (the iron one up to 1.15.2), pointed dripstone, sulfur spikes and grindstones up to 1.13.2, dripstone and spikes that stand in water and most of an icicle up to 1.16.5. For the others that are smaller than their stand-in
   the client [gets something else under them](LEGACY_TEXTURES.md#something-else-under-a-coat). What keeps these from it: a chain and a grindstone need something as thin and as hard to walk into,
   and the words on a hanging sign belong to the sign under it, which takes a wood to lend, and up to 1.13.2 all signs are of one ([more](LEGACY_TEXTURES.md#signs-that-hang)). *Measured.*
