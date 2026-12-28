@@ -134,11 +134,11 @@ Measured against 0.3.0 with bots, both in turn on the same machine of GitHub's.
 - **Joining**: twenty players on 1.8.9 who come at once are all in after 2.5 seconds. It was 3.1 to 4.3.
 - **The longest calls** take a third to a half of the time, so a slow server loses fewer players. The dearest on 1.8.9 went from 19 to 6 ms, and Calcite ends a connection at 20.
 - **Without the pack** twenty players on a mix of versions cost about what they did.
-- **With the pack Refract takes about a third more of your server's time**: 17 to 19 ms of a tick where it was 13 or 14, with twenty players on a slow one of those machines. In a town of newer blocks it is 11 to 18 % more. That is the price of the newer blocks and mobs. `newer_textures_displays` and `newer_mobs` in [the settings](https://github.com/TrygveDev/refract/blob/v0.4.0/plugin/README.md#settings) lower it, and 0 turns each off.
+- **With the pack Refract takes about a sixth more of your server's time**: 11 ms of a tick where it was 9.5, with twenty players who build and fly all the time. In a town of newer blocks it is 15 % more, and among thirty newer mobs a fifth to a third. That is the price of the newer blocks and mobs. `newer_textures_displays` and `newer_mobs` in [the settings](https://github.com/TrygveDev/refract/blob/v0.4.0/plugin/README.md#settings) lower it, and 0 turns each off.
 
 ### What doesn't work yet
 
-- **Many older players are heavy.** Twenty on a mix of versions with the pack, who build and fly all the time, cost 7 to 19 ms of each tick on GitHub's small machines. A tick has 50 ms in all. 50 and 100 at once play, but on a machine like that the server runs slowly.
+- **Many older players are heavy.** Twenty on a mix of versions with the pack, who build and fly all the time, cost 7 to 16 ms of each tick on GitHub's small machines. A tick has 50 ms in all. 50 and 100 at once play, but on a machine like that the server runs slowly.
 - **1.8 looks furthest from the real thing**: about a third of 26.4.1's blocks and items look like themselves there, and somewhat more blocks with the pack. On 1.9 to 1.13.2 a newer full block or food is an older one while the player holds it.
 - **On Calcite 1.0** a copper bulb, trial spawner or vault that changes gives no light on 1.17 to 1.20.2 until the player comes back. It takes a Calcite newer than 1.0.
 - **1.16.5 and older** see 256 of the world's 384 blocks of height, unless you turn `whole_height` on.
