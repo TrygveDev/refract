@@ -322,6 +322,8 @@ Mobs of more parts, or that never hold still, for the looks alone:
 | 16 happy ghasts in harnesses (`--wears red_harness`) | 10 | 0.059 ms | not measured | 0.060 ms |
 | 32 zombie nautiluses in iron armor | 32 | 0.041 ms | not measured | not measured, 0.005 ms on 1.21.4 |
 
+With `--chests` the golems carry from one side of the pen to the other, and `--before <build>` plays with two builds of Refract in turn.
+
 The aim is less than 0.1 ms for the looks. That is why 32 is the most anyone sees unless the owner sets [`newer_mobs`](../../plugin/README.md#settings) higher, and the nearest come first.
 
 On armor stands, where a player gets half as many as the setting says, with the same 32 golems around and 10 players (run 51617804446, two rounds of 20 seconds each):
