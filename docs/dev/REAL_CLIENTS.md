@@ -87,7 +87,7 @@ A visit says what went wrong, not why: with nothing set up there is no trace. Pl
 Blocks and items look the same in every visit of a version, to the pixel. So 22 places in nine of the pictures are compared with what somebody has seen there before and found right: the blocks that are
 broken and placed, and the items in the hotbar, the chest and the crafting table. `tests/harness/looks.json` has them, nine colors a place, each the mean of a ninth of it. That is far too coarse to
 see a texture in. The ground there is two blocks thick, as on a thin floor [some blocks are dark at the foot](LEGACY_TEXTURES.md#how-it-works) up to 1.13.2 (scene `lit-to-the-foot.json`). The check fails when one of the nine is more than 7 of 255 away from what it was. Two visits of the same version were 5 apart at most in three runs of all 52, a copper axe and a copper pickaxe are 26 apart, and a block that wasn't placed more than 50.
-A picture that doesn't fit is taken again for eight seconds, because a game on a busy machine draws late. Where nothing is recorded yet, it is taken until two in a row are alike. `lateMs` in the notes says how long the last one took.
+A picture that doesn't fit is taken again for eight seconds, because a game on a busy machine draws late. Where nothing is recorded yet, it is taken until two in a row are alike. `lateMs` in the notes says how long the last one took. The tour sets the clock to noon at its start and again after joining again, so that a slow machine does not take the last one at dusk.
 
 **The rest a person has to look at**, because it moves or is never the same twice: mobs, the world, the Nether, the sky, chat, menus, and what the player holds. `summary.md` names those pictures, and `sheet-1.png` and `sheet-2.png`
 in `shots/` hold them, nine on each.
@@ -230,6 +230,7 @@ A scene is a JSON object. Every part is optional, and they are played in this or
 | `max_fps` | How many pictures a second the game may draw, which is 30 unless you say otherwise. `260` lifts the limit, to read on the debug screen what something costs it. |
 | `mipmaps` | How many smaller copies the game makes of each picture for what is far away, 0 to 4. It is the game's own setting, and 4 unless you say otherwise. |
 | `players_own` | With `pack`: `true` for a player who has a pack of their own turned on, with a diamond of 8 by 8 dots and stone, dirt and sand of 128 by 128, all of one color. Every other picture lies elsewhere on the game's large picture then. |
+| `players` | `true` for a scene with the skins of real players: the game gets Mojang's public keys to check them with, as from 1.20 on it shows no skin it can't check. It asks nobody else, as always. |
 | `commands` | Server commands, in 26.4.1's syntax and without the slash. `{player}` is the player's name. |
 | `gallery` | Versions, such as `["1.16.5", "1.21.1"]`: every block the pack for that version shows, 63 a picture, and then the real blocks that lent them a state. A game that is in the list shows its own pack's only, and any other shows them all, so with 26.4.1 beside them in `versions` you see what they should look like. `bin/compare-gallery.js` compares the two. |
 | `pages` | `"coats"` to have of `gallery` only the blocks with [displays over a stand-in](LEGACY_TEXTURES.md#displays-over-a-stand-in). |

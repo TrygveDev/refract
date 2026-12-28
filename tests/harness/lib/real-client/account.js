@@ -102,6 +102,26 @@ export async function startAccount (port, name, { chatKey = true } = {}) {
   }
 }
 
+/** Where the newer games ask for the keys that players' skins are signed with, which are the same for everyone. Older ones have the key in their files. */
+const KEYS = 'https://api.minecraftservices.com/publickeys'
+
+/**
+ * Mojang's own public keys on `port` for a game that asks nobody else, so that it can check the skin of a real player. It shows none it can't check.
+ * They are fetched from `from` once, and it answers nothing else.
+ */
+export async function startKeys (port, from = KEYS) {
+  const answer = await fetch(from, { signal: AbortSignal.timeout(20000) })
+  if (!answer.ok) throw new Error(`${from} answered ${answer.status}`)
+  const keys = await answer.json()
+  const server = http.createServer((req, res) => req.url === '/publickeys' ? json(res, keys) : res.writeHead(404).end())
+  server.listen(port, '127.0.0.1')
+  await once(server, 'listening')
+  return {
+    origin: `http://127.0.0.1:${server.address().port}`,
+    close: () => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)) }
+  }
+}
+
 /**
  * Whether the others see what the player writes. `enforced` is the server's `enforce-secure-profile`. Up to 1.19.2 the
  * answer is no while it is on, and the player and the server's log have to say so.

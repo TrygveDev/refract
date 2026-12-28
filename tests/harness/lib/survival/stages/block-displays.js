@@ -37,12 +37,14 @@ const AWAY = 160
 const WIDE = 13
 const name = id => stateText(id).replace(/\[.*$/, '')
 
-/** How far the game may put a state of 26.4 off the middle of its place, and its displays with it. The table has the box of such a one as far to the north and west as it can be. */
-function leaning (id) {
-  const { aim } = shapesOf(779)[id]
-  if (!aim.length) return 0
-  const [x, z] = [0, 2].map(i => 0.5 - (aim[0][i] + aim[0][i + 3]) / 32)
-  return aim.length === 1 && x === z && x > 0 ? x : 0
+/** How far the game may put a block of 26.4 off the middle of its place, and its displays with it: one that keeps its `many` states from `first` on.
+ *  The table has the box of such a one as far to the north and west as it can be, in every state. One petal or one egg lies in a corner too, but not in every state. */
+function leaning (first, many) {
+  const offs = new Set(shapesOf(779).slice(first, first + many).map(({ aim }) => {
+    const [x, z] = aim.length === 1 ? [0, 2].map(i => 0.5 - (aim[0][i] + aim[0][i + 3]) / 32) : [0, 0]
+    return x === z && x > 0 ? x : 0
+  }))
+  return offs.size === 1 ? [...offs][0] : 0
 }
 
 const PACKETS = /^(spawn_entity(_living)?|entity_destroy|entity_metadata|entity_equipment|rel_entity_move)$/
@@ -112,13 +114,13 @@ export default {
     // One of each kind, in the state with the most models, or one that stands: all stairs of a kind have the same.
     const ranks = ({ models }) => models.length * 2 + models.some(turnsOf)
     const kinds = [...Map.groupBy(coats, c => c.pattern).values()].map(([one]) => {
-      const dry = one.states.map((models, i) => ({ id: one.first + i, models, lies: one.under[i] === LOOSE && HANGS.test(name(one.first + i)) ? SAPLING : one.under[i], small: one.near[i], leans: protocol < DISPLAYS ? 0 : leaning(one.first + i) })).filter(s => !/waterlogged=true/.test(stateText(s.id)))
+      const dry = one.states.map((models, i) => ({ id: one.first + i, models, lies: one.under[i] === LOOSE && HANGS.test(name(one.first + i)) ? SAPLING : one.under[i], small: one.near[i], leans: leaning(one.first, one.states.length) })).filter(s => !/waterlogged=true/.test(stateText(s.id)))
       return dry.reduce((a, b) => ranks(b) > ranks(a) ? b : a)
     }).sort((a, b) => b.small - a.small)
     const rows = Math.ceil(kinds.length / WIDE)
     const placed = kinds.map((kind, i) => {
       const pos = at(2 * (i % WIDE) - Math.min(WIDE, kinds.length) + 1, 1 + 2 * Math.floor(i / WIDE), 5)
-      // What the game puts off the middle of its place has its displays there too. Stands are in the middle.
+      // What the game puts off the middle of its place has its displays and stands there too.
       const [dx, dz] = off(pos.x, pos.z).map(n => Math.max(-kind.leans, Math.min(kind.leans, n)))
       return { ...kind, pos, middle: [pos.x + 0.5 + dx, pos.y + 0.5, pos.z + 0.5 + dz] }
     })
