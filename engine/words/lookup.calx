@@ -10,6 +10,9 @@ const NEWLINE: u8 = 10
 const SPACE: u8 = 32
 const DASH: u8 = 45
 
+/// The first protocol that gets its enchantments from the server: it has all that are named to it, a data pack's and newer ones too.
+pub const NAMES_ENCHANTMENTS: i32 = 767
+
 // Twice as much as the longest line takes, with its end.
 const PIECE: usize = 320
 
