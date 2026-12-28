@@ -457,7 +457,7 @@ If your game lacks a pose, Refract sends the standing pose. Before 1.14, games u
 
 The server uses the newest combat rules for everyone. Refract translates what you send and see. The same hit deals the same damage on 1.8 and 26.4.
 
-- **Wait between hits, even on 1.8.** A quick second hit does little damage. A sword takes about 0.6 seconds to recharge and an axe takes a second or more. There is no meter on 1.8.
+- **Wait between hits, even on 1.8.** A quick second hit does little damage. A sword takes about 0.6 seconds to recharge and an axe takes a second or more. On 1.8, Refract shows a thin line under the crosshair while your weapon recharges. Server titles hide it. You can turn it off with [`attack_cooldown_1_8`](../plugin/README.md#settings).
 - **Use a shield to block.** A sword alone offers no protection. On 1.8 a shield looks like a sword. Hold the right mouse button to raise it. That also raises a shield in your off hand when you hold a sword in your main hand.
 - **On 1.21.10 and older, aim a spear from 2 to 3 blocks away.** Spears reach from 2 to 4.5 blocks, but those games only target within 3 blocks. See [how spears charge](ITEMS.md).
 - Critical hits, sweeps, falling hits with a mace, knockback, arrows, crossbows, tridents, wind charges, potions and fishing rods work as in the newest game. Other players see them too.

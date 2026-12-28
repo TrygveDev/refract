@@ -401,7 +401,7 @@ on the ground and in other players' hands.
 
 ## Used another way with the pack
 
-On 1.9 to 1.13.2 the pack shows newer items as tools. Your game stacks them one at a time and moves your hand late. The server still uses the item correctly.
+On 1.9 to 1.13.2 the pack shows newer items as tools. Those tools do not stack. Your hand moves late. The server still uses the item correctly.
 
 These items work like the original only without the pack.
 
