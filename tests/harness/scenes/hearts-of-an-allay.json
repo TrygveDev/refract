@@ -15,7 +15,7 @@
     { "wait": 1000 },
     { "shot": "an allay that dances" },
     { "record": "an amethyst shard" },
-    { "wait": 300 },
+    { "wait": 1000 },
     { "right": 80 },
     { "wait": 1500 },
     { "cut": 1 },
