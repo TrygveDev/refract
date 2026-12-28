@@ -301,6 +301,9 @@ function cracked (newest, client, parts, theirs) {
   return apart?.length && apart.length < 171 ? pictures[1][0] : null
 }
 
+// Whether a look acts on a state of the client's as in the newest game: the same to bump into and to aim at, but for less than a pixel.
+const acts = (look, is) => same(look.is.collision, is.collision) && same(look.is.outline, is.outline)
+
 // How many states some looks are for.
 const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
 
@@ -314,11 +317,13 @@ const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
  * may put the one off that the other is too: there the coat goes along (`leaning`).
  *
  * `beneath` (under.js) finds what the client gets in place of a stand-in that would show, and `unders` has what it found for each look. For a chest that is only while its lid is up. Not for a sign: what is written on
- * it is drawn by the block. `overs` has the picture of the stand-in for each look of which only the other dots are shown (`cracked`), `fills` the dots that are added to one (`filled`), and `pots` has the looks of which only the plant has to be shown (`sharesPot`). With `most` no more than that part of any
- * stand-in may show.
+ * it is drawn by the block. It is asked too where the stand-in is hidden but acts otherwise than the block (`at` gives what the client has for a state), and what it finds is taken
+ * if it is drawn as nothing and acts just as the block does: a sensor lies on a slab, which is as high, and not on a daylight detector. `overs` has the picture of the stand-in for each look of which
+ * only the other dots are shown (`cracked`), `fills` the dots that are added to one (`filled`), and `pots` has the looks of which only the plant has to be shown (`sharesPot`). With `most` no more
+ * than that part of any stand-in may show.
  * Without `writes` what is written on a sign that hangs lies so near its board that a coat would be over it for who is ten blocks away.
  */
-export function coated ({ newest, client, left, under: now, code = () => null, moved = () => false, along = () => 0, whole = false, beneath = () => null, writes = true, most }) {
+export function coated ({ newest, client, left, under: now, at, code = () => null, moved = () => false, along = () => 0, whole = false, beneath = () => null, writes = true, most }) {
   const drawn = ([parts, theirs]) => theirs ? seen(newest, theirs) : parts && seen(client, parts)
   const out = []
   const not = []
@@ -361,8 +366,13 @@ export function coated ({ newest, client, left, under: now, code = () => null, m
       if (!byCode && (goes || !look.states.some(moved)) && below.every(b => covers(coat.form, b.form, most ?? mayShow(block)))) {
         if (goes) leaning.set(look, goes)
         fill(look.states.map(now))
-        const one = !whole && look.parts.some(p => hingeOf(newest, first(p))) ? beneath(block, look, coat, true) : null
-        if (one) unders.set(look, one)
+        if (look.parts.some(p => hingeOf(newest, first(p)))) {
+          const one = whole ? null : beneath(block, look, coat, true)
+          if (one) unders.set(look, one)
+        } else if (!goes && at && !look.states.every(id => acts(look, at(id).is))) {
+          const one = beneath(block, look, coat)
+          if (one?.carrier && acts(look, one.carrier.is)) unders.set(look, one)
+        }
         continue
       }
       const one = coat.form.spots.length && !/_sign$/.test(block.name) ? beneath(block, look, coat) : null
@@ -385,7 +395,6 @@ export function coated ({ newest, client, left, under: now, code = () => null, m
  * newer wood is an oak button to who aims at it then, and no pressure plate. `lay` gives the coats for some blocks, and `at` the state the client has for one of the newest game's.
  */
 export function betterUnder (shown, lay, at) {
-  const acts = (look, is) => same(look.is.collision, is.collision) && same(look.is.outline, is.outline)
   const off = shown.filter(({ looks }) => looks.some(({ look, carrier }) => !acts(look, carrier.is)))
   return lay(off).filter(({ block, bare, unders }) => !bare.length && block.looks.every(look => {
     const one = unders.get(look)
