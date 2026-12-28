@@ -114,7 +114,9 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   likeness.calx         Newer mobs as they really look, with displays over their stand-ins (docs/dev/MOB_LOOKS.md).
   voices.calx           What a mob is heard doing that today's game plays by itself and an older one shows as another mob: a warden's heart, an evoker's fangs, a breeze.
   captions.calx         What is written over a mannequin before 1.21.9, by how near the player is and whether they aim at it.
-  whereabouts.calx      Where a mob or the player is after the server or they themselves have moved, for the four above and for sounds that go with a mob.
+  skins.calx            Whose skin a mannequin has before 1.21.9: puts in what the host found out, and shows the mannequin anew when it gets another.
+  lookups.calx          What the host asks Mojang for that, one question at a time, and how long it keeps an answer.
+  whereabouts.calx      Where a mob or the player is after the server or they themselves have moved, for those above and for sounds that go with a mob.
   steady.calx           Keeps back the answer to a click if a client up to 1.16.5 shows just that already.
   guess.calx            What such a client shows after a click, by the rules of its own game.
   checksums.calx        What a client from 1.21.5 on means by the checksum of a stand-in it clicks on.
@@ -320,6 +322,10 @@ ways, as the two ends are once the logins are over.
   jets in a `custom_payload` that goes no further. While a jet is near, the engine looks at each of the player's moves and
   pushes them for it.
 
+  `skins` are the names and UUIDs of players whose skin a mannequin has, if the server knows no more of it. The newest game asks Mojang by itself. For an older one the
+  plugin's global part does (`plugin/skins.calx`), with the same two requests, one at a time and no call waiting for them. The answer is a `custom_payload` that goes
+  no further than the engine, which then takes the mannequin away and puts it up again with the skin.
+
   The plugin asks the region in portions (`plugin/asking.calx`): up to eight questions of a player at a time, and
   the next when the region says that it is done with those. Meanwhile the same question again is one. Calcite lets a
   plugin's messages wait while a server is behind, and hands out all of them once it has time, so without this a slow
@@ -462,6 +468,9 @@ Up to 1.19.2 a game can follow a mob with a sound only by the sound's number, an
 
 A name can hang on who reads it: a mannequin's shows to who aims at it, and the line below it only up to ten blocks away. A game before 1.21.9 has a player in its place and knows neither rule.
 So `engine/captions.calx` follows where the player is and looks, and changes what the server says of the figure to what that player sees at that moment.
+
+Such a player's skin is another matter of the game's: it takes it from the list of players once, and keeps it. So `engine/skins.calx` remembers what the server has said of each mannequin nearby, and tells
+it all again when the skin is another.
 
 A handler that fails drops its packet and reports it. Nothing a client or a server sends makes
 the engine panic or loop: handlers that keep answering each other are cut off, and a packet from

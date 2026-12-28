@@ -7,15 +7,20 @@ claim from the release notes or [COMPATIBILITY.md](../COMPATIBILITY.md).
 
 What isn't clear from the titles of the pull requests. Take a line away once it has been said.
 
-0.4.0 is out, with everything on `main` up to a924ad779. [Its news](releases/0.4.0/github.md) say it. What came after that goes here, and from here into the files of the next version before its release. #901, #911 and #915 came after it, and their news are not written here yet.
+0.4.0 is out, with everything on `main` up to a924ad779. [Its news](releases/0.4.0/github.md) say it. What came after that goes here, and from here into the files of the next version before its release. #901 and #911 came after it, and their news are not written here yet.
 
 - **The pack loads faster on 1.9 to 1.12.2.** The game stands still for 2.7 to 3 seconds on Intel's processors where it was 5 to 5.5, and up to a tenth less on AMD's. In 0.3.0 it was 2. 1.13.2 is nearly a tenth faster too.
 - **All newer leaves, and most newer doors and gates, look like themselves at any distance on 1.9 to 1.12.2** with the pack. From 32 blocks away a cherry tree was one of pink wool. So do nine plants such as berry bushes and warped roots, and eight whole blocks such as cut copper and resin bricks.
 - **What hangs over an ominous trial spawner before it falls grows, turns and shines on 1.19.4 to 1.20.4**, with its sparks, as on 26.4. It was an item that hung there without moving, and dark at night.
 - **A trident is a real one in the hand on 1.9 to 1.12.2** with the pack, and everybody sees when somebody aims it. It was a flat picture, held the same way until it flew.
-- **Newer plants, such as a torchflower and a pitcher plant, are brighter on 1.9 to 1.12.2** with the pack, nearer to how they are in the ground. So is amethyst, on 1.14.4 too. What is light or strong in color is still up to a quarter darker there than on 26.4.1.
+- **Newer plants, such as a torchflower and a pitcher plant, are brighter on 1.9 to 1.12.2** with the pack, nearer to how they are in the ground. So is amethyst, up to 1.16.5, and a little what is in a pot on 1.15 to 1.19.3. What is light or strong in color is still up to a quarter darker there than on 26.4.1.
 - **Lit candles are candles on 1.9 to 1.16.5** with the pack, as many as were put down and in their color, with a flame on each wick and with as much light as on 26.4.1. Before they were torches.
+- **Weeping and twisting vines are themselves on 1.13 to 1.15.2** with the pack, and cave vines can be climbed there. Dry dripstone and sulfur spikes have their own shape on 1.14 to 1.16.5, where they were walls, and sulfur spikes on 1.17 to 1.18.2 as well.
+- **Newer plants, crystals and rings of lanterns are as bright from one side as from the other on 1.13 to 1.19.3** with the pack. One of their two planes was a third darker.
 - **On stable Calcite 1.0 newer lamps give the light they should on 1.14 to 1.20.2** as well, such as a candle, glow berries and an old copper bulb. Before they were as bright as a torch, or dark, until the player came back.
+- **A mannequin's name and the line below it stand where they do in the newest game** on 1.19.4 to 1.21.8. A name that is only for who aims at the figure shows then, on 1.8 to 1.21.8.
+- **A mannequin has the skin of the player it was named after**, on 1.8 to 1.21.8 too. When the server knows only a name or a UUID, Refract asks Mojang for the skin, as a newer game does by itself.
+- **Copper bulbs and exposed ones are themselves on 1.19.4 to 1.20.2**, with the pack, lit and dark. They were redstone lamps.
 - **1.19 to 1.21.4**: with the pack, the frame around carrots, potatoes and nether wart fits how far they have grown. It was up to three pixels too low, so a click at the top of a plant went past it. Up to 1.21.1 one click no longer breaks a block of pale moss, which takes a moment to dig.
 - **A shelf stands still when it is clicked on 1.19 to 1.20.2** with the pack. Most of them lay flat at their own foot for a moment. And it shows cracks while it is dug, up to 1.21.8.
 
