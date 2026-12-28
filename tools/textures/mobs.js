@@ -985,6 +985,8 @@ export function dressMobs (pack, client, newest) {
   // The first model of a part has its boxes, and the others are that one with another picture. A pack holds all names as they are, each four times, and there are
   // thousands of these. So the others go by a number, and say nothing that the first says for them.
   const boxes = new Map()
+  // Which pictures of the jar each shape is drawn with, for `packing.js`.
+  pack.drawn = new Map()
   const firsts = new Map()
   const known = new Map()
   // Puts the models of a family into the pack, with its pictures times `color`, and in `red` if it is hurt.
@@ -995,6 +997,7 @@ export function dressMobs (pack, client, newest) {
     const file = `textures/entity/${picture}.png`
     const called = red ? `${short}_red` : short
     if (!boxes.has(shape)) boxes.set(shape, [])
+    pack.drawn.set(shape, (pack.drawn.get(shape) ?? new Set()).add(file))
     const pictures = boxes.get(shape)
     if (!pictures.includes(called)) pictures.push(called)
     const name = `refract:item/mob/${called}`
