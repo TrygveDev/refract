@@ -75,7 +75,7 @@ fn by_wear(l: mut Layer) {
     if l.number == INSIDE { return }
     l.number = 2 * (l.number - MOB_BASE) + 1
     l.item = 1073
-    l.reddens = not l.shines and not l.stays
+    l.reddens = l.reddens or not (l.shines or l.stays)
 }
 
 // How a client tells the models apart.
@@ -135,7 +135,7 @@ fn looks_of(protocol: i32) -> List<Mob> {
     looks.push(Mob { kind: kind_of("fox"), look: 3, shadow: 0.4, high: 0.7, layers: [Layer { shape: 0, shines: false, family: 6, places: 0x2150, number: MOB_BASE + 210 }] })
     for (look, number) in [(0, 216), (65536, 220), (7 * 65536 + 14 * 16777216, 224)] { looks.push(Mob { kind: kind_of("tropical_fish"), look: look, shadow: 0.2, high: 0.4, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + number }] }) }
     // A squid that glows and is dark after a hit.
-    for look in 0..2 { looks.push(Mob { kind: kind_of("glow_squid"), look: look, shadow: 0.7, high: 0.8, layers: [Layer { shape: 4, shines: look == 0, number: MOB_BASE + 236 }] }) }
+    for look in 0..2 { looks.push(Mob { kind: kind_of("glow_squid"), look: look, shadow: 0.7, high: 0.8, layers: [Layer { shape: 4, shines: look == 0, reddens: true, number: MOB_BASE + 236 }] }) }
     // Up to 1.13.2 the models are looks of an item that wears out, and those in red come behind them.
     if protocol < 477 {
         for look in mut looks {
@@ -1327,55 +1327,36 @@ fn a_glow_squid_is_dark_for_a_while_after_a_hit() {
     }
 }
 
-// The server says of the hit first, and in its next tick that the squid is dark.
+// The server says of the hit first, and in its next tick that the squid is dark. It stays bright if nobody was behind the hit.
 @test
-fn one_that_changes_its_look_as_it_is_hurt_is_red() {
-    for (mob, says, then) in [("glow_squid", (0u8, 0u8, 0u8), (18u8, 1u8, 100u8)), ("fox", (18, 1, 1), (19, 0, 1))] {
+fn a_glow_squid_that_is_hurt_is_red_whether_it_shines_or_not() {
+    for (dark, anew) in [(false, false), (true, false), (true, true)] {
         var c = joined(767, 8usize)
-        _ = c.spawns_a(mob, 5, 0.0)
-        _ = c.gets("entity_metadata", one_entry_of(5, says.0, says.1, says.2))
+        _ = c.spawns_a("glow_squid", 5, 0.0)
+        assert(models(c.gets("entity_metadata", one_entry_of(5, 0, 0, 0))) == [237, 238])
         _ = c.waits(10)
-        var hurt = Writer.new()
-        for n in [5, 1, 0, 0] { hurt.varint(n) }
-        hurt.bool(false)
-        _ = c.gets("damage_event", hurt)
-        _ = c.waits(1)
-        let all = c.gets("entity_metadata", one_entry_of(5, then.0, then.1, then.2))
-        assert(count(all, "entity_destroy") == 0 and reds(all) == models(all).len() and reds(all) >= 2, "{mob}: {reds(all)}")
-        // And no longer than it would have been.
-        assert(models(c.waits(8)).is_empty(), "{mob}")
-        let after_that = c.waits(1)
-        assert(models(after_that).len() == models(all).len() and reds(after_that) == 0, "{mob}")
+        assert(models(c.gets("damage_event", a_hit(5))) == [240, 241])
+        assert(models(c.waits(1)).is_empty())
+        if dark {
+            let all = c.gets("entity_metadata", one_entry_of(5, 18, 1, 100))
+            assert(count(all, "entity_destroy") == 0usize and models(all) == [240, 241], "{models(all)}")
+        }
+        // All of it comes anew with a name.
+        if anew {
+            let all = c.is_told(5, 0, "Inky", 0)
+            assert(count(all, "entity_destroy") == 1usize and models(all) == [237, 238, 240, 241], "{models(all)}")
+        }
+        // And it isn't red for longer than it would have been.
+        assert(models(c.waits(8)).is_empty(), "{dark} {anew}")
+        assert(models(c.waits(1)) == [237, 238], "{dark} {anew}")
     }
 }
 
-// How many parts are told to be in the color that makes them red.
-fn reds(all: List<(String, List<u8>)>) -> usize {
-    return all.filter(|p| p.0 == "entity_metadata" and is_red(p.1)).len()
-}
-
-fn is_red(body: List<u8>) -> bool {
-    for at in 0usize..body.len().max(4) - 3 { if body[at..at + 4] == [0, 0xFF, 0x8C, 0x8C] { return true } }
-    return false
-}
-
-@test
-fn one_that_is_shown_while_it_is_hurt_is_red() {
-    var c = joined(766, 8usize)
-    _ = c.spawns_a("glow_squid", 5, 0.0)
-    _ = c.gets("entity_metadata", one_entry_of(5, 18, 1, 100))
-    _ = c.waits(10)
-    var hurt = Writer.new()
-    for n in [5, 1, 0, 0] { hurt.varint(n) }
-    hurt.bool(false)
-    _ = c.gets("damage_event", hurt)
-    // Its name comes with all of it anew.
-    let all = c.is_told(5, 0, "Inky", 0)
-    assert(count(all, "entity_destroy") == 1usize and reds(all) == 2usize, "{reds(all)}")
-    // And no longer than it would have been.
-    assert(models(c.waits(9)).is_empty())
-    let after_that = c.waits(1)
-    assert(models(after_that).len() == 2usize and reds(after_that) == 0usize)
+fn a_hit(on: i32) -> Writer {
+    var w = Writer.new()
+    for n in [on, 1, 0, 0] { w.varint(n) }
+    w.bool(false)
+    return w
 }
 
 // How high the displays of a cube are told to be: its packets have that behind the ID and two numbers.

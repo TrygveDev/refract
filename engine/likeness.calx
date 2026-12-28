@@ -1727,8 +1727,8 @@ impl Likenesses {
         if self.client < DISPLAYS and b.dressed != 0 { return }
         for p in m.parts(b) {
             if p.number == INSIDE or (p.worn and self.client >= DISPLAYS) { continue }
-            // What shines stays as it is, and so does what a mob wears.
-            let reddens = red and not p.shines and not p.worn
+            // Eyes that shine stay as they are, and so does what a mob wears. A glow squid shines all over, and has models in red.
+            let reddens = red and not p.worn and (not p.shines or p.red != 0)
             // One without models for that has its color mixed.
             let model = if reddens and p.red != 0 { p.red } else { p.number }
             let mixes = reddens and p.red == 0

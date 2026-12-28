@@ -21,13 +21,13 @@ export const MOB_NUMBERS = 14200000
 export const CARRIER = 'leather_horse_armor'
 
 // A hurt mob has seven tenths of its color and three of red (`OverlayTexture`). A game can only make a model darker by a color (`RED` in likeness.calx), so these have
-// pictures of their own for that: all in the games that can't even do that, and in the others those that are too dark for it to be seen.
+// pictures of their own for that: all in the games that can't even do that, and in the others those that are too dark for it to be seen. So have those that shine all over.
 const HURT = [0xB3B3B3, 77]
 const DARK = `warden/warden sniffer/sniffer sniffer/snifflet tadpole/tadpole illager/evoker illager/pillager illager/vindicator illager/illusioner illager/ravager
   strider/strider strider/strider_baby strider/strider_cold strider/strider_cold_baby wandering_trader/wandering_trader zombie/drowned zombie/drowned_outer_layer
   zombie/drowned_baby phantom/phantom cow/cow_warm_baby wolf/wolf_black wolf/wolf_black_baby camel/camel_husk cow/cow_temperate_baby cow/mooshroom_red_baby
   horse/horse_markings_blackdots_baby horse/horse_darkbrown_baby horse/horse_black_baby horse/horse_brown_baby horse/horse_chestnut_baby horse/horse_gray_baby
-  squid/squid_baby squid/glow_squid squid/glow_squid_baby
+  squid/squid_baby squid/glow_squid squid/glow_squid_baby illager/vex illager/vex_charging
   horse/horse_creamy_baby horse/mule_baby horse/horse_zombie_baby cat/cat_all_black_baby cat/cat_black_baby rabbit/rabbit_black_baby villager/baby/swamp villager/baby/plains
   villager/baby/savanna zombie_villager/baby/swamp zombie_villager/baby/plains zombie_villager/baby/jungle zombie_villager/baby/savanna zombie_villager/baby/taiga`.split(/\s+/)
 
@@ -765,7 +765,7 @@ export const LOOKS = [
   ...['red', 'brown'].map((color, kind) => ({ type: 'mooshroom', kinds: [kind], baby: true, since: YOUNG, shadow: 0.35, layers: [{ shape: 'cow_baby', picture: `cow/mooshroom_${color}_baby` }] })),
   ...[['brown', 0], ['white', 1], ['black', 2], ['white_splotched', 3], ['gold', 4], ['salt', 5], ['caerbannog', 99]].map(([color, kind]) =>
     ({ type: 'rabbit', kinds: [kind], baby: true, since: YOUNG, shadow: 0.15, layers: [{ shape: 'rabbit_baby', picture: `rabbit/rabbit_${color}_baby` }] })),
-  // Up to 1.16.5 the grown one is a squid. The dark one comes first, as only that is ever seen in red, and the two share their models.
+  // Up to 1.16.5 the grown one is a squid. The two share their models, also those in red: it is hurt while it still shines.
   ...['', '_baby'].flatMap(age => [1, 0].map(kind => ({ type: 'glow_squid', kinds: [kind], baby: !!age, since: 755, shadow: age ? 0.35 : 0.7, layers: [{ shape: `squid${age}`, picture: `squid/glow_squid${age}`, ...!kind && { shines: true } }] }))),
   { type: 'squid', kinds: [0], baby: true, since: YOUNG, shadow: 0.35, layers: [{ shape: 'squid_baby', picture: 'squid/squid_baby' }] },
   { type: 'ocelot', kinds: [0], baby: true, since: YOUNG, shadow: 0.2, layers: [{ shape: 'cat_baby', picture: 'cat/ocelot_baby' }] },
@@ -1011,11 +1011,11 @@ export function dressMobs (pack, client, newest) {
     }
     return model
   }).filter(Boolean)
-  // Puts those of some layers into it, and gives the layers as the engine has them. What a mob wears isn't red with it, and what shines stays as it is.
+  // Puts those of some layers into it, and gives the layers as the engine has them. What a mob wears isn't red with it, and eyes that shine stay as they are.
   const drawn = (layers, isWorn = false) => layers.map(layer => {
     const { shape, picture, color, shines, dyed, family, placed } = layer
     const stays = dyed === 'collar'
-    const reddens = (wears || DARK.includes(picture)) && !shines && !stays && !isWorn && !SHAPES[shape].afloat
+    const reddens = (DARK.includes(picture) || (wears && !shines)) && !stays && !isWorn && !SHAPES[shape].afloat
     const as = { shape: shapeNames.indexOf(shape), shines, dyed: !!dyed, reddens, stays, placed }
     if (!family) return as
     if (!known.has(family)) {

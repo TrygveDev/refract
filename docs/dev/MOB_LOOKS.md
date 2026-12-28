@@ -109,7 +109,7 @@ Its shape only says where the block is, and the display there gets the server's 
 
 **A squid** has no walk but strokes (`Swim` in `likeness.calx`, by `Squid.aiStep`). One takes 27 ticks: the tentacles spread and close, and then nothing of it moves until the server says that the next one begins (status 19).
 Its body leans to where it swims, by the steps the server sends, and it turns around itself. All of that goes around a point half a block above its feet, and a quarter for a young one (`afloat`, by `SquidRenderer.setupRotations`). It doesn't
-fall over when it dies. A glow squid shines, and is dark for five seconds after a hit: that is a look of its own, and the server counts the ticks. The game lets it grow bright again bit by bit in the last ten ticks, and here it does so at once, halfway.
+fall over when it dies. A glow squid shines, and is dark for five seconds after somebody hit it: that is a look of its own, and the server counts the ticks. The game lets it grow bright again bit by bit in the last ten ticks, and here it does so at once, halfway.
 How fast a stroke goes is a little different for each squid, by its number, and here all have the usual pace.
 
 **A walk of its own** is an animation in Mojang's code: a class with the angles and places of each part at some points in time, which the model lays over the way the mob stands. `shapes.animation` follows that code as it follows
@@ -172,7 +172,7 @@ size as the layer below it: where two faces are in one place, a game shows the o
 One that is `dyed` has the color of its mob's collar, and a model for each of the sixteen, one color behind the other. The same layer has the same models in every look.
 
 **Red.** A mob that is hurt has seven tenths of its color and three of red (`OverlayTexture`). A game can mix a color into a model, but that only makes it darker: enough for a light mob, and hardly seen on a warden. So those in `DARK`
-in `mobs.js` have models in that red behind their own, and so have all of them up to 1.13.2, whose games mix no color into them at all. A picture that is painted for this keeps its width and height (`repaint` in `picture.calx`), because the model goes by them.
+in `mobs.js` have models in that red behind their own, and so have all of them up to 1.13.2, whose games mix no color into them at all. Eyes that shine stay as they are, but a glow squid and a vex shine all over: these are in `DARK` too, and red while they shine. A picture that is painted for this keeps its width and height (`repaint` in `picture.calx`), because the model goes by them.
 
 **A cushion** is no mob, but it is shown the same way: one part, with a look for each of its sixteen colors. It has no head and lies one of four ways (`lies` in `likeness.calx`), and nobody steers it, so who sits on it sees
 it too. It counts as one of the mobs near the player, so of a hall full of them the farthest are carpets. The carpets that stand in for it stay where they are for the crosshair, and nobody sees them. A game draws a falling block even when it is told to be invisible, so before 1.19.4 they turn into barriers, which no game

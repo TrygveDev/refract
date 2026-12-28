@@ -413,6 +413,8 @@ fn a_glow_squid_turns_dark_and_red_with_the_stands_it_has() ! Error {
             for n in [GOLEM, 1, 0, 0] { hurt.varint(n) }
             hurt.bool(false)
             var all = c.gets("damage_event", hurt)
+            // It is red in the same tick, while it still shines.
+            assert(all.filter(|p| p.0 == "entity_equipment").len() == 2usize, "{client}")
             if dies {
                 var end = Writer.new()
                 end.i32(GOLEM)
