@@ -1879,7 +1879,7 @@ fn pairs_of(client: i32) -> (List<(i32, i32)>, List<(i32, i32)>) {
 
 @test
 fn a_stone_with_a_silverfish_is_sent_as_the_plain_stone_where_one_click_breaks_it() ! Error {
-    let stones = sent_as(754)
+    let stones = sent_as(393).filter(|pair| pair.0 < 10000 or pair.0 >= 37540)
     for client in protocols() {
         // 26.4 gets every block as it is.
         if client >= 778 { continue }
@@ -1887,7 +1887,7 @@ fn a_stone_with_a_silverfish_is_sent_as_the_plain_stone_where_one_click_breaks_i
         var rig = Rig.new(client, "newer_textures = false\nnewer_textures_1_8 = false\nnewer_textures_1_8_message = false")
         rig.login()
         let instead = client >= 393 and client < 755
-        assert(sent_as(client).len() == (if instead { 9usize } else { 0usize }) + (if client >= 107 and client < 735 { 54usize } else { 0usize }))
+        assert(sent_as(client).len() == (if instead { 9usize } else { 0usize }) + (if client >= 107 and client < 735 { 54usize } else { 0usize }) + (if client >= 477 and client < 755 { 80usize } else { 0usize }))
         for (stone, same) in stones {
             assert(rig.block(stone) == ["block_change"] and (try rig.shown()) == plain[usize.wrap(if instead { same } else { stone })], "{client}: {stone}")
         }
@@ -1914,6 +1914,21 @@ fn a_chain_is_iron_bars_where_a_lone_one_is_as_thin() ! Error {
                 let shown = if client >= 107 and client < 735 { bars } else { state }
                 assert(rig.block(state) == ["block_change"] and (try rig.shown()) == plain[usize.wrap(shown)], "{client}: {state}")
             }
+        }
+    }
+}
+
+@test
+fn a_spike_is_a_wall_of_its_color_where_there_is_one() ! Error {
+    // An icicle, dripstone and a sulfur spike, dry and hanging, and walls of diorite, granite and sandstone.
+    for client in protocols() {
+        if client >= 778 { continue }
+        let plain = below(client, Registry.BlockState)
+        var rig = Rig.new(client, "newer_textures = false\nnewer_textures_1_8 = false\nnewer_textures_1_8_message = false")
+        rig.login()
+        for (spike, wall) in [(35650, 24571), (35690, 21979), (35710, 23923)] {
+            let shown = if client >= 477 and client < 755 { wall } else { spike }
+            assert(rig.block(spike) == ["block_change"] and (try rig.shown()) == plain[usize.wrap(shown)], "{client}: {spike}")
         }
     }
 }

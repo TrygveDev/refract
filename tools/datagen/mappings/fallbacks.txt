@@ -628,8 +628,8 @@ fallback item @default -> stone
 fallback entity_type piglin | piglin_brute | zombified_piglin -> zombified_piglin | zombie_pigman | PigZombie
 fallback entity_type zombie_pigman -> PigZombie
 fallback entity_type hoglin | zoglin -> polar_bear -- as wide and as high
-fallback entity_type strider -> cow | Cow
-fallback entity_type fox -> wolf | Wolf
+fallback entity_type strider -> sheep | Sheep -- in red wool, or purple when it is cold: engine/steps/s578_735/clientbound.calx
+fallback entity_type fox -> ocelot | Ozelot -- a red cat, and nobody takes it for a wolf: engine/steps/s404_477/metadata.calx
 fallback entity_type cat -> ocelot | Ozelot -- before 1.14 a tamed ocelot is the cat
 fallback entity_type ocelot -> Ozelot
 fallback entity_type wolf -> Wolf
@@ -759,6 +759,7 @@ fallback sound entity.small_sulfur_cube.squish -> entity.slime.squish_small
 fallback sound entity.small_sulfur_cube.hurt -> entity.slime.hurt_small
 fallback sound entity.small_sulfur_cube.death -> entity.slime.death_small
 fallback sound entity.cat.stray_ambient | entity.cat.beg_for_food -> entity.cat.ambient
+fallback sound entity.fox.* -> entity.wolf.* -- it looks like a cat there, but it barks
 fallback sound entity.ocelot.* -> entity.cat.* -- up to 1.13.2 an ocelot has the voice of a cat
 fallback sound entity.slime.jump_small -> entity.small_slime.jump
 fallback sound entity.slime.squish_small -> entity.small_slime.squish
