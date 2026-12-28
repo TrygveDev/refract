@@ -28,8 +28,8 @@ const COMPONENTS = {
   775: 'dye'
 }
 const SINCE = Object.fromEntries(Object.entries(COMPONENTS).flatMap(([p, names]) => names.split(' ').map(n => [n, Number(p)])))
-/** Trims and potions are in no list of `data/registries`: those that came after 1.20.4. */
-const LATER = { trim_material: { resin: 769 }, trim_pattern: { flow: 766, bolt: 766 }, potion: { wind_charged: 766, weaving: 766, oozing: 766, infested: 766 }, enchantment: { lunge: 774 } }
+/** Trims and potions are in no list of `data/registries`: those that came after 1.20.4. From 1.21 on a game has the enchantments the server names. */
+const LATER = { trim_material: { resin: 769 }, trim_pattern: { flow: 766, bolt: 766 }, potion: { wind_charged: 766, weaving: 766, oozing: 766, infested: 766 }, enchantment: { lunge: 767 } }
 
 const lists = {}
 /** Whether the game of `protocol` has `id` in the registry `kind`. */

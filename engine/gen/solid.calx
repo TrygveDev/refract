@@ -80,3 +80,6 @@ pub const SOLID: [u64; 592] = [
     0, 0, 0, 0, 0x40, 0, 0, 0,
     0, 0, 0xbfe7fe00000000, 0xffffffffffff00, 0x4000000000, 0, 0, 0,
 ]
+
+/// Ice one sees through, as the first of its states and the last. Where two of these meet, neither side is drawn.
+pub const ICY: [(i32, i32); 3] = [(8597, 8597), (17647, 17650), (17651, 17654)]

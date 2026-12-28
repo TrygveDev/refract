@@ -6,6 +6,7 @@ import { shownOn, stateText } from '../../../../../tools/textures/shown.js'
 import { below } from '../../../../../tools/textures/mappings.js'
 import { loadVersion } from '../../versions.js'
 import { at, spot } from '../context.js'
+import { CLOSE, EYES, FAR } from './block-displays.js'
 import { held } from './one-click.js'
 
 const NEWEST = 779
@@ -44,7 +45,7 @@ export default {
   timeoutMs: 280000,
   async run (ctx) {
     const { server, client, protocol } = ctx
-    const { looks, real } = shownOn(protocol)
+    const { looks, real, coats } = shownOn(protocol)
     if (!ctx.options.packs || !looks.length) return 'skipped'
     // 26.4's states in the client's own numbers.
     const own = below(protocol)
@@ -59,12 +60,23 @@ export default {
     await ctx.idle(1500)
     await server.order(`fill ${x0} ${y - 1} ${z0} ${far} ${y} ${last} minecraft:glass strict`)
     for (const { state, pos } of all) server.backend.command(`setblock ${spot(pos)} minecraft:${stateText(state)} strict`)
-    await server.order(`tp ${ctx.username} ${x0 + wide}.5 ${y + 1} ${z0 + 2 * Math.floor((last - z0) / 4)}.5`)
+    const eye = [x0 + wide + 0.5, y + 1 + EYES, z0 + 2 * Math.floor((last - z0) / 4) + 0.5]
+    await server.order(`tp ${ctx.username} ${eye[0]} ${y + 1} ${eye[2]}`)
+    // Some have displays over them too, for who is near, and as long as those are there the client has another state under them.
+    const covered = new Map(coats.flatMap(c => c.states.map((models, i) => [c.first + i, { models, under: c.under[i], far: c.near[i] ? CLOSE : FAR }])).filter(([, c]) => c.models.length && c.under))
+    /** The states of 26.4 that are right for one of the field. At the edge of what is near there are two. */
+    const rightFor = ({ state, shown, pos }) => {
+      const over = covered.get(state)
+      if (!over) return [shown]
+      const away = Math.hypot(pos.x + 0.5 - eye[0], pos.y + 0.5 - eye[1], pos.z + 0.5 - eye[2]) - over.far
+      return [...away < 1 ? [over.under] : [], ...away > -1 ? [shown] : []]
+    }
+    const isRight = one => rightFor(one).some(id => shows(one.pos, id))
     await ctx.until(() => all.every(({ pos }) => client.block(pos) && !client.block(pos).air), 20000)
     let wrong = []
     let changed = 0
     for (const one of all) {
-      if (shows(one.pos, one.shown)) continue
+      if (isRight(one)) continue
       // Some don't stay as they are put: a creaking heart without its logs falls asleep.
       if (await server.hasBlock(one.pos, stateText(one.state))) wrong.push(one)
       else changed++
@@ -73,11 +85,11 @@ export default {
     // A sculk sensor hears the others being put down, and may be quiet again before the server was asked.
     if (wrong.length) {
       await ctx.idle(2000)
-      const still = wrong.filter(({ pos, shown }) => !shows(pos, shown))
+      const still = wrong.filter(one => !isRight(one))
       changed += wrong.length - still.length
       wrong = still
     }
-    for (const { state, shown, pos } of wrong.slice(0, 12)) ctx.problem(`${stateText(state)} in a chunk shows as ${readable(client, pos)}, not ${stateText(shown)}`)
+    for (const one of wrong.slice(0, 12)) ctx.problem(`${stateText(one.state)} in a chunk shows as ${readable(client, one.pos)}, not ${rightFor(one).map(stateText).join(' or ')}`)
     if (wrong.length > 12) ctx.problem(`and ${wrong.length - 12} more in chunks`)
     await server.order(`fill ${x0} ${y} ${z0} ${far} ${y} ${last} minecraft:air strict`)
     await server.order(`forceload remove ${x0} ${z0} ${far} ${last}`)

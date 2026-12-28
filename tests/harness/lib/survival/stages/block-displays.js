@@ -1,23 +1,26 @@
 // The newer blocks that keep their stand-in and have displays over it (docs/dev/LEGACY_TEXTURES.md, "Displays over a stand-in"). Nothing can
 // touch a display, so all there is to see is whether it is there: over that block, all of it, and no longer than the block is.
-import { MOST_USES, shownOn, stateText } from '../../../../../tools/textures/shown.js'
+import { HINGE, TURN } from '../../../../../tools/textures/code.js'
+import { COAT_NUMBERS as FIRST, DISPLAYS, feet } from '../../../../../tools/textures/coats.js'
+import { LID, MOST_USES, shownOn, stateText } from '../../../../../tools/textures/shown.js'
 import { below } from '../../../../../tools/textures/mappings.js'
+import { turned } from '../../../../../tools/textures/states.js'
 import { at, spot } from '../context.js'
 import { listen } from '../entities.js'
 import { held } from './one-click.js'
 
-/** The number of the first model (`COAT_NUMBERS` in tools/textures/coats.js). */
-const FIRST = 14100000
-/** The first version with items on display. Before it each is an armor stand, so far above the floor of its place (`FEET` in coats.calx of s777_778). */
-const DISPLAYS = 762
+/** The first client that would see invisible armor stands as a spectator with the pack (`GHOSTS` in coats.calx of s777_778). */
+const GHOSTS = 755
 /** How many there are at most: half as many armor stands as displays (`Laid.dress` in laid.calx). */
 const MOST = 1024
-/** How far from the eyes the middle of a small one may be, which is shown to nobody farther off (`CLOSE` in laid.calx). */
-const CLOSE = 16
-const FEET = 20 / 4096
+/** How far from the eyes the middle of a block with displays may be, and of a small one, which is shown to nobody farther off (`FAR` and `CLOSE` in laid.calx). */
+export const FAR = 32
+export const CLOSE = 16
 /** The place beside a block that a model is shown from. */
 const BESIDE = [[0, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0]]
-const EYES = 1.62
+export const EYES = 1.62
+/** How far the lid of a chest is shown from the middle of its block, as a display turns what it shows about its own middle: at the hinge. */
+const hinged = id => turned(HINGE, { y: TURN[/facing=(\w+)/.exec(stateText(id))[1]] }).map(n => n / 16 - 0.5)
 /** A coat is moved a little toward the player. */
 const NEAR = 0.01
 /** How many blocks stand beside each other, one apart, so that none is too far to have displays. The rest stand above them. */
@@ -36,8 +39,8 @@ function worn ({ item }, wears) {
 }
 
 /** The displays the client has of ours, by their ID: { number, at }, with the middle of what each draws. `sides` has the side each model is shown from,
- *  the client's world lies `lift` above the server's, and `wears` is for `worn`. */
-function shown (packets, protocol, sides, lift, wears) {
+ *  `hinges` how far those that are a lid are from there, the client's world lies `lift` above the server's, and `wears` is for `worn`. */
+function shown (packets, protocol, { sides, hinges }, lift, wears) {
   const [moved, item] = protocol >= 764 ? [11, 23] : [10, 22]
   const all = new Map()
   const place = ({ x, y, z }) => ({ x, y: y - lift, z })
@@ -55,9 +58,11 @@ function shown (packets, protocol, sides, lift, wears) {
     }
   }
   return [...all.values()].filter(d => d.number && (d.by || protocol < DISPLAYS)).map(d => {
-    // A stand is at the foot of the place its model is shown from, which the model itself knows.
-    const by = d.by ?? BESIDE[sides.get(d.number - FIRST)].map((n, i) => (i === 1 ? 0.5 - FEET : 0) - n)
-    return { number: d.number, at: [d.x + by[0], d.y + by[1], d.z + by[2]] }
+    // A stand is in the place its model is shown from, as far above the floor as the model itself knows.
+    const side = sides.get(d.number - FIRST)
+    const by = d.by ?? BESIDE[side].map((n, i) => (i === 1 ? 0.5 - feet(protocol, side) : 0) - n)
+    const off = hinges.get(d.number - FIRST) ?? [0, 0, 0]
+    return { number: d.number, at: [d.x, d.y, d.z].map((n, i) => n + by[i] - off[i]) }
   })
 }
 
@@ -70,15 +75,20 @@ export default {
     // On 1.8 it is whole-blocks.js.
     if (!ctx.options.packs || !coats.length || carriers.length) return 'skipped'
     const own = below(protocol)
+    // Up to 1.12.2 the number of a head says that it is on the floor, and nothing else of it. The tables don't have that (`state` in engine/steps/s340_393/chunk.calx).
+    const numberOf = id => protocol < 393 && /_(head|skull)\[(?!.*facing)/.test(stateText(id)) ? own[id] | 1 : own[id]
     // Before 1.13 the tables have an item's number and its damage as one.
     const goesAs = wears.map(id => below(protocol, 'item')[id]).map(id => protocol < 393 ? id >> 4 : id)
     // A stand-in that lends itself to another block is shown as a state just like it.
     const usual = new Map([...looks, ...real])
-    const sides = new Map(coats.flatMap(c => c.states.flat().map(m => [c.model + (m >> 3), m & 7])))
+    const places = {
+      sides: new Map(coats.flatMap(c => c.states.flat().map(m => [c.model + (m >> 3), m & 7]))),
+      hinges: new Map(coats.flatMap(c => c.states.flatMap((models, i) => models.filter(m => (m & 7) === LID).map(m => [c.model + (m >> 3), hinged(c.first + i)]))))
+    }
     const heard = listen(client)
     const start = Date.now()
     const lift = client.lift ?? 0
-    const now = () => shown(heard.since(start, PACKETS), protocol, sides, lift, goesAs)
+    const now = () => shown(heard.since(start, PACKETS), protocol, places, lift, goesAs)
     // One of each kind, in the state with the most models: all stairs of a kind have the same.
     const kinds = [...Map.groupBy(coats, c => c.pattern).values()].map(([one]) => {
       const dry = one.states.map((models, i) => ({ id: one.first + i, models, lies: one.under[i], small: one.near[i] })).filter(s => !/waterlogged=true/.test(stateText(s.id)))
@@ -88,7 +98,7 @@ export default {
     // `eye` as [x, y, z]: what is shown from a side has to be there for who can see that side, and may be for who nearly can.
     const wanted = ({ models, pos: { x, y, z } }, [ex, ey, ez]) => models.map(m => ({
       model: m >> 3,
-      must: [true, ey < y, ey > y + 1, ez < z, ez > z + 1, ex < x, ex > x + 1][m & 7]
+      must: [true, ey < y, ey > y + 1, ez < z, ez > z + 1, ex < x, ex > x + 1, true][m & 7]
     }))
     /** Those that are over nothing. */
     const stray = () => now().filter(d => !placed.some(({ pos }) => [pos.x, pos.y, pos.z].every((n, i) => Math.abs(d.at[i] - n - 0.5) < NEAR)))
@@ -100,7 +110,7 @@ export default {
       if (block.small && Math.abs(away) < 1) return null
       const none = block.small && away > 0
       // What the client has under them, which is the stand-in as long as there are none.
-      const state = own[(!none && block.lies) || (usual.get(block.id) ?? block.id)]
+      const state = numberOf((!none && block.lies) || (usual.get(block.id) ?? block.id))
       if (client.block(block.pos)?.state !== state) return `${client.block(block.pos)?.name} (${client.block(block.pos)?.state}) in its place, not ${state}`
       if (none) return there.length ? `${there.length} displays, and is too far off for any` : null
       const asked = wanted(block, eye)
@@ -150,17 +160,20 @@ export default {
       await ctx.idle(1500)
       const since = Date.now()
       await server.order(`execute in minecraft:overworld run tp ${ctx.username} 8.5 -60 8.5 0 0`)
-      const anew = () => shown(heard.since(since, PACKETS), protocol, sides, lift, goesAs)
+      const anew = () => shown(heard.since(since, PACKETS), protocol, places, lift, goesAs)
       if (!await ctx.until(() => placed.every(b => anew().some(d => Math.abs(d.at[0] - b.pos.x - 0.5) < NEAR && Math.abs(d.at[2] - b.pos.z - 0.5) < NEAR)), 8000)) ctx.problem('back from the Nether the client wasn\'t shown all of them again')
       await ctx.until(() => client.bot?.entity.onGround ?? true, 5000)
       await ctx.idle(500)
       await server.order(`gamemode survival ${ctx.username}`)
 
-      // Who watches as a spectator sees stands that are invisible, so there are none.
+      // Who watches as a spectator sees stands that are invisible. Up to 1.16.5 the pack hides them, and from 1.17 on there are none.
       if (protocol < DISPLAYS) {
         await server.order(`gamemode spectator ${ctx.username}`)
-        const bare = b => client.block(b.pos)?.state === own[usual.get(b.id) ?? b.id]
-        if (!await ctx.until(() => !now().length && placed.every(bare), 3000)) ctx.problem(`a spectator has ${now().length} stands, and ${placed.filter(b => !bare(b)).map(b => name(b.id)).join(', ') || 'nothing'} without its stand-in`)
+        const bare = b => client.block(b.pos)?.state === numberOf(usual.get(b.id) ?? b.id)
+        if (protocol < GHOSTS) {
+          await ctx.idle(1000)
+          await check('as a spectator', [8.5, -60 + EYES, 8.5])
+        } else if (!await ctx.until(() => !now().length && placed.every(bare), 3000)) ctx.problem(`a spectator has ${now().length} stands, and ${placed.filter(b => !bare(b)).map(b => name(b.id)).join(', ') || 'nothing'} without its stand-in`)
         await server.order(`gamemode survival ${ctx.username}`)
         await check('in survival again', await stand(0, 0))
       }

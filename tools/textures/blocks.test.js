@@ -10,9 +10,9 @@ import { aims } from './aims.js'
 import { partsLeft } from './blocks.js'
 import { carriers } from './carriers.js'
 import { CLIENTS } from './clients.js'
-import { atRest, besideMiddle, factsOf, held, missed } from './facts.js'
+import { atRest, besideMiddle, factsOf, held, leans, missed } from './facts.js'
 import { fewer, least } from './fewer.js'
-import { PAST, match, way } from './match.js'
+import { PAST, match, posts, way } from './match.js'
 import { shownOn } from './shown.js'
 import { dots, locks, partsOf, reach, shapeOf, still } from './states.js'
 import { strangers } from './verify.js'
@@ -137,6 +137,22 @@ test('a carpet may go on what the client has nothing of, and a slab may not', ()
   assert.deepEqual([why(1, 477), why(8, 477), why(1, 404)], [undefined, 'shape', 'shape'])
 })
 
+test('a post may go on one that is a little thinner, wider or lower, and on nothing that is higher or fills its place', () => {
+  const post = (side, low = 0, high = 16) => [[side, low, side, 16 - side, high, 16 - side]]
+  const icicle = post(2)
+  assert.deepEqual([post(6), post(1, 0, 15), post(0), post(7), post(2, 0, 14), post(2, 1)].map(its => posts(icicle, its) !== undefined), [true, true, true, false, false, false])
+  // What it has above and below is told, and that may not be much.
+  assert.equal(posts(post(5, 0, 11), post(6)), 5 * 16 / 4096)
+  assert.equal(posts(post(0), post(0)), undefined)
+  assert.equal(posts([...icicle, ...icicle], icicle), undefined)
+})
+
+test('no block that is dark goes on one that shines', () => {
+  const lamp = { ...TARGET, is: () => is({ light: 15 }) }
+  const why = (light, standIn) => match([block('new', [look({ is: is({ light }) })])], spareOf(game({ lamp })).spare, () => ({ ...now, is: is({ light: standIn }) }), 777).left[0]?.why
+  assert.deepEqual([why(0, 0), why(15, 0), why(0, 15)], ['light', undefined, undefined])
+})
+
 test('ice that no older game has goes on nothing that slides less than its stand-in', () => {
   const why = (friction, standIn) => match([block('blue_ice', [look()], { friction: 0.989 })], spareOf(game({ target: { ...TARGET, friction } })).spare, () => ({ ...now, facts: facts({ friction: standIn }) }), 340).left[0]?.why
   assert.deepEqual([why(0.6, 0.98), why(0.98, 0.98), why(0.6, 0.6), why(0.6, 0.989)], ['shape', undefined, undefined, 'shape'])
@@ -243,6 +259,8 @@ test('a plant is looked at in the middle of its block, wherever the game moves i
   assert.deepEqual(atRest(moved), OUTLINES.flower)
   assert.equal(atRest(moved), atRest(is({ outline: moved.outline, moved: true })))
   assert.equal(atRest(is({ outline: OUTLINES.bud })), OUTLINES.bud)
+  // A quarter of a block is two eighths. One that doesn't move has none.
+  assert.deepEqual([moved, is({ outline: [[3, 0, 3, 9, 11, 9]], moved: true }), is({ outline: moved.outline }), is({ outline: [], moved: true })].map(leans), [2, 1, 0, 0])
 })
 
 test('no block goes where a click on it hits what is behind', () => {

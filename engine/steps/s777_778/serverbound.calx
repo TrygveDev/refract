@@ -11,6 +11,8 @@ import steps.s777_778.obstacles.{Place}
 import steps.s777_778.store.{Store}
 import types.fires.{beside}
 import types.height.{MOVED}
+import types.lecterns.{HAS_ONE}
+import types.window.{NOWHERE}
 import wire.{MAX_STRING, Writer}
 
 /// Actions as 26.3 numbers them (`steps.player_action_test`): 1 is another side of the block and 2 a dig broken off.
@@ -69,9 +71,11 @@ pub struct UseItemOn {}
 
 impl Handler<Store> for UseItemOn {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.w.varint(try ctx.r.varint())
+        let hand = try ctx.r.varint()
+        ctx.w.varint(hand)
         let at = try ctx.r.position(ctx.from)
         ctx.w.position(at, ctx.to)
+        if hand == 0 and ctx.words.client < HAS_ONE { ctx.store.used = some(at) }
         let side = try ctx.r.varint()
         ctx.w.varint(side)
         // Where on the side, whether the player's head is in the block, and whether it is the world's border.
@@ -120,7 +124,7 @@ impl Handler<Store> for SetCarriedItem {
     }
 }
 
-/// `close_window` (vanilla `container_close`), only watched (`hand`).
+/// `close_window` (vanilla `container_close`), only watched (`hand`, `jukebox`).
 pub struct ContainerClose {}
 
 impl Handler<Store> for ContainerClose {
@@ -129,6 +133,19 @@ impl Handler<Store> for ContainerClose {
         if ctx.store.hand.wanted {
             let slots = ctx.store.hand.close()
             try show(mut ctx, slots)
+        }
+        // The answer to the last click comes too late, so a click that does nothing asks for the player's own window.
+        if ctx.store.jukebox.clicked {
+            ctx.store.jukebox.clicked = false
+            var out = Writer.new()
+            out.varint(0)
+            out.varint(NO_STATE)
+            out.i16(i16.wrap(NOWHERE))
+            out.u8(0)
+            out.varint(0)
+            out.varint(0)
+            out.present(false)
+            ctx.to_server("window_click", out)
         }
     }
 }
@@ -297,12 +314,18 @@ impl Handler<Store> for ContainerClick {
         let state = try ctx.r.varint()
         var click = Writer.new()
         // The slot and the button, and the mode.
-        try ctx.r.copy_to(mut click, 3usize)
+        let slot = try ctx.r.i16()
+        click.i16(slot)
+        try ctx.r.copy_to(mut click, 1usize)
         click.varint(try ctx.r.varint())
+        // What lies in a jukebox can have a line that is to stay there (`jukebox`).
+        var in_jukebox = ctx.store.jukebox.has(window, i32(slot))
         let n = try ctx.r.count(MAX_LIST)
         click.varint(i32.wrap(n))
         for _ in 0usize..n {
-            try ctx.r.copy_to(mut click, 2usize)
+            let changed = try ctx.r.i16()
+            click.i16(changed)
+            in_jukebox = in_jukebox or ctx.store.jukebox.has(window, i32(changed))
             let has = try ctx.r.present()
             click.present(has)
             if has {
@@ -313,7 +336,8 @@ impl Handler<Store> for ContainerClick {
         click.present(carried)
         let whole = if carried { try ctx.store.up.hashed(mut ctx.r, mut click) } else { true }
         ctx.w.varint(window)
-        ctx.w.varint(if whole and ctx.store.cursor_sent { NO_STATE } else { state })
+        ctx.w.varint(if in_jukebox or (whole and ctx.store.cursor_sent) { NO_STATE } else { state })
+        if in_jukebox { ctx.store.jukebox.clicked = true }
         ctx.w.raw(click.into_bytes())
         ctx.store.cursor_sent = not whole
     }
