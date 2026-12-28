@@ -66,7 +66,7 @@ Every single version, how each number is counted, and what was played in Mojang'
 - **1.16.5 and older see 256 blocks of height**, from the bottom of the world up, or [from y 0](#true-heights). With [`whole_height = true`](#the-whole-height), which is new, which ones goes with the player.
 - **1.8** opens elytra by pressing jump twice in the air, turns come a little late, and a wall hurts more on a slow line.
 - **On a server in online mode, players on 1.19.2 and older can't chat** until you [change one setting](#chat-on-a-server-in-online-mode).
-- **Many older players take a lot of the server's time.** On GitHub's small machines Refract took 8 to 19 ms of each tick for 20 bots on a mix of versions with the pack, who built and flew about all the time, and
+- **Many older players take a lot of the server's time.** On GitHub's small machines Refract took 7 to 19 ms of each tick for 20 bots on a mix of versions with the pack, who built and flew about all the time, and
   up to a quarter less without it. A tick has 50 ms in all. 50 and 100 bots could play too, but on such a machine the server ran slowly then. [The numbers](../docs/dev/TESTING.md#what-older-players-cost).
 - **A slow server can take some minutes longer to make its packs**, and players on older versions see the usual stand-ins until then. The log may say `Plugin refract ran over its time budget in async`.
   Refract takes that step again, and after three of them it waits for a minute, since Calcite turns a plugin off after five. `newer_sounds = false` in [the settings](#settings) takes the sounds' share of that work away.
@@ -139,7 +139,7 @@ an old mob of the same shape there, and on 1.9 to 1.12.2 one tropical fish in te
 - They turn, look around, turn red when they are hurt and fall when they die. Each walks or swims in its own way, and those with a bow aim. What else only their own models do is missing: a golem that opens a chest, or an
   armadillo rolling up. That one is a ball at once.
 - A happy ghast wears its harness, with the goggles down while somebody rides, and a nautilus its saddle and its armor. A wolf that is tame has its collar in the right color, sits when it is told to, and wears its armor. Foxes sit and sleep, grown pandas sit and lie on their backs, and camels sit down. A camel's saddle isn't seen up to 1.19.2, nor a camel husk's up to 1.21.4.
-- Boats of pale oak and poplar look like oak ones to games that lack them. Those games draw a boat even when they are told to hide it, so nothing can be shown in its place.
+- Boats and rafts of a wood the game lacks look real too, from mangrove to poplar, and so does the chest in a boat on 1.9 to 1.18.2. The oars go round when somebody rows. Such a boat doesn't rock when it is hit. Without the pack it is an older boat, with a small chest up to 1.18.2.
 - A hit or a click goes by the size of the old mob, which is still there although nobody sees it.
 - One that rides something is the old mob, and so are those beyond the nearest 32, or fewer where the mobs have many parts or never hold still: of bogged it is 21, and of happy ghasts 12. Change that number with `newer_mobs` in [the settings](#settings). 32 golems take 0.04 to 0.09 ms of
   a tick for each player who sees them.

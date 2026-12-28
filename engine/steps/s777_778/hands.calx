@@ -1,0 +1,129 @@
+/// How an armor stand that nobody sees holds a thing so that it is where a shelf has it, and doesn't move. A game before 1.19.4 has no
+/// displays, and what it can show of an item elsewhere turns and goes up and down.
+///
+/// From 1.9 to 1.19.3 a game draws what a stand holds from the stand's feet on: turned by its yaw and upside down, 1.501 down, at half
+/// the size if the stand is small, at the shoulder turned by the arm's pose, then in the hand (`ItemInHandLayer`), and there as the item's
+/// model says (`gen.shelved.HOLDS`). This works out the pose that turns the item the way it is on the shelf, and from that where the stand has to be.
+module steps.s777_778.hands
+
+import gen.shelved.{HELD, HOLDS, Hold}
+import std.math
+
+type Vec3 = (f64, f64, f64)
+/// x, y, z and w.
+type Quat = (f64, f64, f64, f64)
+
+/// The first client (1.11) that doesn't lean what a small stand holds (`LayerHeldItem`, 1.9.4 to 1.19.2 jars). It leans by 20 degrees before that.
+const UPRIGHT: i32 = 315
+const LEANS: f64 = 20.0
+/// How far a small stand's things are moved down, before that and since.
+const DOWN_LEANING: f64 = 0.625
+const DOWN: f64 = 0.75
+
+/// The way to a stand's feet from where its model begins, to its right shoulder from there, and into the hand from the shoulder. The left ones are on the other side.
+const FEET: f64 = 1.501
+const SHOULDER: (f64, f64) = (0.3125, 0.125)
+const HAND: Vec3 = (0.0625, 0.125, -0.625)
+
+/// How far from the middle of its block a stand may be, to the sides.
+const WITHIN: f64 = 0.499
+
+/// A stand that holds something.
+pub struct Held {
+    pub small: bool
+    pub left: bool
+    pub yaw: f64
+    /// How the arm is turned about x, y and z, in degrees.
+    pub pose: Vec3
+    /// How far from the middle of the shelf's lower side its feet are.
+    pub feet: Vec3
+}
+
+/// How 26.4's item `item` is held, and none if that isn't known.
+pub fn hold_of(item: i32) -> Hold? {
+    var letter = 48usize
+    for b in HELD[usize.wrap(item)..usize.wrap(item) + 1usize].to_bytes() { letter = usize(b) }
+    let at = letter - (if letter > 92usize { 49usize } else { 48usize })
+    return if at > 0usize { some(HOLDS[at - 1usize]) } else { none }
+}
+
+/// How a client of protocol `client` is shown a thing on a shelf that faces `way` degrees from south to east: `along` it from its middle, `behind` that, and with its middle `up`
+/// from the shelf's lower side, or on a board that is that high if `low`.
+pub fn hold(client: i32, thing: Hold, way: f64, along: f64, behind: f64, up: f64, low: bool) -> Held {
+    // The nearer of the two sizes. But a bed is held by a small stand and half as large, as the feet of the other would be more than a block below it: a game draws a stand only
+    // while the half block around its feet is on the screen (`EntityRenderer.shouldRender`, 1.16.5 jar).
+    let small = thing.leans != 0.0 or thing.size * thing.size > thing.wanted * thing.wanted * 2.0
+    let size = if small { thing.size / 2.0 } else { thing.size }
+    let turn = product(product(about_y(way), about_x(thing.leans)), about_y(thing.turned + (if client < UPRIGHT { thing.early } else { 0.0 })))
+    let to = (along + thing.aside * size, up - (if low { thing.low } else { thing.middle }) * size, thing.out * size - behind)
+    let middle = rotated(about_y(way), to)
+    var best: Held? = none
+    var least = 0.0
+    // A stand looks south until its first tick, whatever it is told, so one that does is best. But it has to be in the shelf's column, or it is as dark as the wall.
+    for yaw in [0.0, 180.0, 90.0, -90.0, 45.0, 135.0, -45.0, -135.0] {
+        for left in [false, true] {
+            let held = posed(client < UPRIGHT and small, small, left, yaw, turn, thing, middle)
+            let off = held.feet.0.abs().max(held.feet.2.abs())
+            if best == none or off < least {
+                best = some(held)
+                least = off
+            }
+        }
+        if least <= WITHIN { break }
+    }
+    return best!
+}
+
+// The stand that holds `thing` in this hand, turned by `turn`, with the middle of its model at `middle`.
+fn posed(leans: bool, small: bool, left: bool, yaw: f64, turn: Quat, thing: Hold, middle: Vec3) -> Held {
+    let (turned, place) = if left { thing.left } else { thing.right }
+    let side = if left { -1.0 } else { 1.0 }
+    let body = product(about_y(180.0 - yaw), about_z(180.0))
+    let shoulder = if leans { product(body, about_x(LEANS)) } else { body }
+    let hand = product(about_x(-90.0), about_y(180.0))
+    let model = product(product(about_x(turned.0), about_y(turned.1)), about_z(turned.2))
+    let arm = product(product(back(shoulder), turn), back(product(hand, model)))
+    // From the feet to the middle of the model.
+    var v = (place.0 / 16.0 + side * HAND.0, place.1 / 16.0 + HAND.1, place.2 / 16.0 + HAND.2)
+    v = add(rotated(arm, rotated(hand, v)), (0.0 - side * SHOULDER.0, SHOULDER.1, 0.0))
+    if small { v = (v.0 / 2.0, v.1 / 2.0, v.2 / 2.0) }
+    if leans { v = rotated(about_x(LEANS), v) }
+    v = rotated(body, add(v, (0.0, (if not small { 0.0 } else if leans { DOWN_LEANING } else { DOWN }) - FEET, 0.0)))
+    return Held { small: small, left: left, yaw: yaw, pose: angles(arm), feet: (middle.0 - v.0, middle.1 - v.1, middle.2 - v.2) }
+}
+
+fn radians(degrees: f64) -> f64 { return degrees * math.PI / 180.0 }
+
+fn about_x(degrees: f64) -> Quat { return (math.sin(radians(degrees) / 2.0), 0.0, 0.0, math.cos(radians(degrees) / 2.0)) }
+fn about_y(degrees: f64) -> Quat { return (0.0, math.sin(radians(degrees) / 2.0), 0.0, math.cos(radians(degrees) / 2.0)) }
+fn about_z(degrees: f64) -> Quat { return (0.0, 0.0, math.sin(radians(degrees) / 2.0), math.cos(radians(degrees) / 2.0)) }
+
+fn back(q: Quat) -> Quat { return (0.0 - q.0, 0.0 - q.1, 0.0 - q.2, q.3) }
+
+fn add(a: Vec3, b: Vec3) -> Vec3 { return (a.0 + b.0, a.1 + b.1, a.2 + b.2) }
+
+fn product(a: Quat, b: Quat) -> Quat {
+    let (ax, ay, az, aw) = a
+    let (bx, by, bz, bw) = b
+    return (
+        aw * bx + ax * bw + ay * bz - az * by,
+        aw * by - ax * bz + ay * bw + az * bx,
+        aw * bz + ax * by - ay * bx + az * bw,
+        aw * bw - ax * bx - ay * by - az * bz,
+    )
+}
+
+fn rotated(q: Quat, v: Vec3) -> Vec3 {
+    let (x, y, z, _) = product(product(q, (v.0, v.1, v.2, 0.0)), back(q))
+    return (x, y, z)
+}
+
+// The angles in degrees that turn as `q` does: about x first, then y, then z (`ModelPart.translateAndRotate`).
+fn angles(q: Quat) -> Vec3 {
+    let (x, y, z, w) = q
+    let upward = (2.0 * (w * y - z * x)).max(-1.0).min(1.0)
+    let degrees = 180.0 / math.PI
+    // Turned all the way to the side, x and z are one turn.
+    if upward.abs() > 0.9999999 { return (2.0 * math.atan2(x, w) * degrees, 90.0 * upward, 0.0) }
+    return (math.atan2(2.0 * (w * x + y * z), 1.0 - 2.0 * (x * x + y * y)) * degrees, math.asin(upward) * degrees, math.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z)) * degrees)
+}

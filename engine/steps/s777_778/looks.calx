@@ -216,6 +216,16 @@ impl ItemLooks {
         return found.rests
     }
 
+    /// Whether the client draws `item` by a model of the pack, and not as an item it has.
+    pub fn draws(self, item: i32) -> bool {
+        let found = self.find(item) else return false
+        return match self.how {
+            How.Swap => false,
+            How.Worn => found.look > 0,
+            How.Number | How.Model => true,
+        }
+    }
+
     /// Whether a stack of `item` names its model itself, as from 1.21.2 on.
     pub fn names(self, item: i32) -> bool { return self.how == How.Model and self.find(item) != none }
 

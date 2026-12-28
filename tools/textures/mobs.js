@@ -2,9 +2,9 @@
 // themselves. The repository has these names and nothing of what the classes say. The plugin reads that on the server (engine/textures/shapes.calx),
 // and makes an item model of each part (engine/textures/bones.calx), which item displays show, or in the games without them armor stands that nobody sees.
 import { NUMBERED } from './coats.js'
-import { itemId } from './data.js'
+import { itemId, items } from './data.js'
 import { DEFINED, NAMED } from './items.js'
-import { SINCE, copy, isSquare, misread, mobPart, repaint, square, text } from './files.js'
+import { SINCE, copy, faint, isSquare, misread, mobPart, repaint, square, text } from './files.js'
 import { WORN } from './version.js'
 import { wornModel } from './worn.js'
 
@@ -242,6 +242,13 @@ const CHILD = { classes: ['npc/BabyVillagerModel', 'npc/VillagerModel'], method:
 // What the clothes of a child show nothing on.
 const HATS = ['head', 'hat', 'hat_rim', 'nose']
 const SICK_CHILD = { classes: ['monster/zombie/BabyZombieVillagerModel', 'monster/zombie/ZombieVillagerModel', 'HumanoidModel'], method: 'createBodyLayer', bones: LIMBS }
+// `AbstractBoatModel.animatePaddle`, which goes round once in 16 ticks.
+const PULL = [0, Math.PI / 8, -1, -Math.PI / 2, -5 * Math.PI / 24]
+const PADDLES = { left_paddle: [PULL, [1, Math.PI / 4, -1, 1 - Math.PI / 2]], right_paddle: [PULL, [1, -Math.PI / 4, -1, 1 - Math.PI / 2, Math.PI]] }
+// How its renderer has a boat: above its place, and by a quarter to the side. And how armor stands wear it (`afloat`).
+const AFLOAT = { lower: 18, turned: { root: [0, Math.PI / 2, 0] } }
+const HULL = { ...AFLOAT, bones: Object.keys(PADDLES) }
+const ON_BOARD = { ...AFLOAT, bones: [], afloat: {} }
 const only = (part, shape) => ({ ...shape, bones: [], without: ['head', 'body', ...shape === WOLF ? ['upper_body'] : [], ...PAWS, 'tail'].filter(name => name !== part) })
 const COLLAR = { ...only('upper_body', WOLF), over: OVER }
 const SMALL_COLLAR = { ...only('body', SMALL_WOLF), over: OVER }
@@ -437,7 +444,11 @@ export const SHAPES = {
   wolf_collar_baby: SMALL_COLLAR,
   wolf_collar_sitting_baby: { ...SMALL_COLLAR, posed: 'wolf_collar_baby', own: [''], turned: { body: SITTING_PUP.body } },
   wolf_armor: { ...WOLF_ARMOR, bones: ['head'] },
-  wolf_armor_sitting: { ...WOLF_ARMOR, posed: 'wolf_armor', own: [''], bones: ['upper_body', 'head'], turned: { body: SITTING_WOLF.body, upper_body: SITTING_WOLF.upper_body } }
+  wolf_armor_sitting: { ...WOLF_ARMOR, posed: 'wolf_armor', own: [''], bones: ['upper_body', 'head'], turned: { body: SITTING_WOLF.body, upper_body: SITTING_WOLF.upper_body } },
+  boat: { ...HULL, classes: ['object/boat/BoatModel'], method: 'createBoatModel', afloat: { rows: PADDLES, dry: true } },
+  raft: { ...HULL, classes: ['object/boat/RaftModel'], method: 'createRaftModel', afloat: { rows: PADDLES } },
+  boat_chest: { ...ON_BOARD, classes: ['object/boat/BoatModel'], method: 'createChestBoatModel', without: ['bottom', 'back', 'front', 'right', 'left', ...HULL.bones] },
+  raft_chest: { ...ON_BOARD, classes: ['object/boat/RaftModel'], method: 'createChestRaftModel', without: ['bottom', ...HULL.bones] }
 }
 
 const CLIMATES = ['temperate', 'cold', 'warm']
@@ -813,7 +824,16 @@ export const LOOKS = [
       { shape: `wolf${how}${age}`, picture: `wolf/wolf_${coat}${age}`, face: `wolf/wolf_${coat}${collar ? '_tame' : how}${age}` },
       ...collar ? [{ shape: `${collar}${age}`, picture: `wolf/wolf_collar${age}`, dyed: 'collar' }] : []
     ]
-  }))))
+  })))),
+  // Every wood has the same chest. A game that has the boat but not its chest shows that boat itself.
+  ...[['mangrove', 759], ['cherry', 762], ['bamboo', 761], ['pale_oak', 768], ['poplar', 777], ...['oak', 'spruce', 'birch', 'jungle', 'acacia', 'dark_oak'].map(wood => [wood])].flatMap(([wood, since]) => {
+    const shape = wood === 'bamboo' ? 'raft' : 'boat'
+    const hull = since ? [{ shape, picture: `boat/${wood}` }] : []
+    return [
+      ...since ? [{ type: `${wood}_${shape}`, kinds: [0], since, shadow: 0.8, high: 0.5625, layers: hull }] : [],
+      { type: `${wood}_chest_${shape}`, kinds: [0], since: since ?? 759, shadow: 0.8, high: 0.5625, layers: [...hull, { shape: `${shape}_chest`, picture: 'chest_boat/oak' }] }
+    ]
+  })
 ].map(look => look.baby && !YOUNG_ALREADY.includes(look.type) ? { ...look, since: Math.max(look.since, YOUNG) } : look)
 
 const COLORS = Object.keys(DYES)
@@ -862,14 +882,34 @@ const calledAs = ({ picture, color }) => picture.replace(/^(\w+)\/(?=\1)/, '').r
  * sits is two models more, and not seven. That counts: the oldest games have room for some 3500 models of mobs, and look through them for each they draw.
  */
 const families = new Map()
+
+/**
+ * How far below the feet of the armor stand that wears it a boat is (`bones.afloat`), in blocks: of one on the head of who sits in it, and of one that stands. A player sits 0.45 deep in a boat and
+ * has it three quarters up, and from 1.20.2 on 0.4125 deep and on top of the head (`Boat.positionRider`, `ArmorStand.getMyRidingOffset`, `EntityAttachment.PASSENGER`). The other is above the water.
+ */
+const liftOf = protocol => protocol < 764 ? 0.9 : 1.3875
+const FREE = 0.6
+/** How far ahead of the middle one sits: alone, the first and the second of two, and before a chest (`Boat.getSinglePassengerXOffset`), which up to 1.18.2 no game has. As `SEATS` in boats.calx. */
+const SEATS = [0, 0.2, -0.6, 0.15]
+const seatsOf = protocol => protocol < 759 ? SEATS.slice(0, 3) : SEATS
+/** In how many poses a paddle is there, as `POSES` in boats.calx. */
+const POSES = 8
+const wornBoats = (bones, seats) => bones.length + 1 + seats.length * (1 + bones.length * POSES)
+const DRY = 'refract:item/mob/dry'
 const familiar = look => ({
   ...look,
   layers: look.layers.map(layer => {
     const { shape, picture, face = picture } = layer
     if (!picture) return layer
-    const { posed = shape, own = [], bones } = SHAPES[shape]
+    const { posed = shape, own = [], bones, afloat } = SHAPES[shape]
     const all = ['', ...SHAPES[posed].bones]
     const called = `${posed} ${calledAs(layer)}`
+    if (afloat) {
+      // Behind the models with its boxes come those that are worn.
+      const models = Array.from({ length: wornBoats(bones, SEATS) }, (_, i) => ({ shape, part: bones.length + 1 + i, picture }))
+      if (!families.has(called)) families.set(called, { layer, models })
+      return { ...layer, family: families.get(called), places: models.map((_, i) => i) }
+    }
     if (!families.has(called)) families.set(called, { layer, models: all.map((_, part) => ({ shape: posed, part, picture })) })
     const family = families.get(called)
     const places = ['', ...bones].map((bone, part) => {
@@ -896,8 +936,8 @@ export const PLACES = []
 for (const layer of [...looks, ...gear].flatMap(look => look.layers)) {
   if (!layer.family) continue
   const many = layer.family.models.length
-  if (many > 16) throw new Error(`a family of ${many} models of ${layer.picture}`)
   if (many === layer.places.length && layer.places.every((place, i) => place === i)) continue
+  if (many > 16) throw new Error(`a family of ${many} models of ${layer.picture}`)
   const is = `${many}, 0x${layer.places.reduceRight((all, place) => all * 16n + BigInt(place), 0n).toString(16).toUpperCase()}`
   if (!PLACES.includes(is)) PLACES.push(is)
   layer.placed = PLACES.indexOf(is)
@@ -909,13 +949,18 @@ const times = (a, b) => [16, 8, 0].reduce((all, by) => all * 256 + Math.round((a
 /**
  * What the plugin makes of a shape: the model of bone `part` with the picture `picture`, which is `file` in the jar, or the `sheet` that says where all of them are
  * joined. `worn` is 1 for the head of an armor stand, 2 more in a game that draws what it wears from behind too (up to 1.14.4, whose `LivingEntityRenderer` turns
- * culling off), 4 more in one that takes only square pictures (up to 1.13.2), 8 more in one that lights a stand without a size by the brightest place it would reach
- * (from 1.16.2 on, `ArmorStand.getLightProbePosition`), and 16 more for what shines, which lies on something of the same shape.
+ * culling off), 4 more in one that takes only square pictures and no color (up to 1.13.2), 8 more in one that lights a stand without a size by the brightest place it would reach
+ * (from 1.16.2 on, `ArmorStand.getLightProbePosition`), and 16 more for what shines, which lies on something of the same shape. 32 more is a boat for the game of `protocol`.
  */
-export function made (name, picture, part, file, worn = 0) {
-  const { classes, method, given = [], size = [0, 0], scale = 1, lower = 0, over = 0, bones, without = [], turned = {}, walk, acts = [], waves } = SHAPES[name]
+export function made (name, picture, part, file, worn = 0, protocol) {
+  const { classes, method, given = [], size = [0, 0], scale = 1, lower = 0, over = 0, bones, without = [], turned = {}, walk, acts = [], waves, afloat } = SHAPES[name]
   const files = classes.map(c => `/${MODELS}${c}.class`)
   const how = { method, given, size, scale, lower, over, bones, without, turned, picture }
+  if (part !== 'sheet' && afloat) {
+    const { rows = {}, dry } = afloat
+    const as = { free: FREE, lift: liftOf(protocol), poses: POSES, seats: seatsOf(protocol), rows, called: `refract:item/mob/${name}/`, dry: dry ? DRY : '' }
+    return mobPart([...files, file], { ...how, worn: worn + 32, afloat: as }, part)
+  }
   if (part !== 'sheet') return mobPart([...files, file], { ...how, ...worn && { worn } }, part)
   return mobPart(walk ? [...files, `/${WALKS}${walk[0]}.class`] : files, { ...how, walk: walk?.slice(1).join(' ') ?? '', waves, acts: acts.join(' ') }, part)
 }
@@ -944,6 +989,8 @@ export function dressMobs (pack, client, newest) {
   const known = new Map()
   // Puts the models of a family into the pack, with its pictures times `color`, and in `red` if it is hurt.
   const modelsOf = ({ models, layer: { shines } }, color, red) => models.map(({ shape, part, picture }) => {
+    const { bones, afloat } = SHAPES[shape]
+    if (afloat && part - bones.length > wornBoats(bones, seatsOf(protocol))) return undefined
     const short = calledAs({ picture, color })
     const file = `textures/entity/${picture}.png`
     const called = red ? `${short}_red` : short
@@ -957,14 +1004,18 @@ export function dressMobs (pack, client, newest) {
     const model = `refract:item/mob/${shape}/${n ? `${n}_` : ''}${part}`
     const first = firsts.get(`${shape}/${part}`) ?? model
     firsts.set(`${shape}/${part}`, first)
-    pack.files.set(`assets/refract/models/${model.slice(8)}.json`, first === model ? made(shape, name, part, file, stands && shines ? how + 16 : how) : text({ parent: first, textures: { 0: name } }))
+    pack.files.set(`assets/refract/models/${model.slice(8)}.json`, first === model ? made(shape, name, part, file, stands && shines ? how + 16 : how, protocol) : text({ parent: first, textures: { 0: name } }))
+    if (afloat && part === bones.length + 1 && first === model) {
+      for (let bone = 0; bone <= bones.length; bone++) pack.files.set(`assets/refract/models/item/mob/${shape}/${bone}.json`, made(shape, name, bone, file, how, protocol))
+      if (afloat.dry) pack.files.set(`assets/refract/textures/${DRY.slice(8)}.png`, faint('textures/block/spruce_planks.png', 28))
+    }
     return model
-  })
+  }).filter(Boolean)
   // Puts those of some layers into it, and gives the layers as the engine has them. What a mob wears isn't red with it, and what shines stays as it is.
   const drawn = (layers, isWorn = false) => layers.map(layer => {
     const { shape, picture, color, shines, dyed, family, placed } = layer
     const stays = dyed === 'collar'
-    const reddens = (wears || DARK.includes(picture)) && !shines && !stays && !isWorn
+    const reddens = (wears || DARK.includes(picture)) && !shines && !stays && !isWorn && !SHAPES[shape].afloat
     const as = { shape: shapeNames.indexOf(shape), shines, dyed: !!dyed, reddens, stays, placed }
     if (!family) return as
     if (!known.has(family)) {
@@ -1009,15 +1060,26 @@ export function dressMobs (pack, client, newest) {
   }
 }
 
+// Wears out in all games up to 1.13.2 that have models, and no item goes as it.
+const SPARE = 'elytra'
+
 // Where the games up to 1.13.2 have the models: as looks of an item that wears out, behind those it has already (worn.js). A model is as red as it is there,
 // so each part has two, but for what shines. `mobs` says of an item which of its looks is the first of these. Those of one layer are on one item, the plain ones first.
-// Not a helmet, which a stand would wear as one and not show the model of, nor armor of leather, which the game colors brown.
+// Not a helmet, which a stand would wear as one and not show the model of, nor armor of leather, which the game colors brown. What finds no room on these goes on
+// a pair of elytra, which nothing else goes as.
 export function wearing ({ bases }) {
   const shown = bases.filter(b => !/_helmet$|^leather_/.test(b.name))
+  const most = () => shown.reduce((most, b) => b.uses - b.looks > most.uses - most.looks ? b : most)
+  const holds = (base, many) => base.looks + many < base.uses
   return {
     add (models) {
-      const base = shown.reduce((most, b) => b.uses - b.looks > most.uses - most.looks ? b : most)
-      if (base.looks + models.length >= base.uses) throw new Error(`no item has room for ${models.length} more models of mobs`)
+      if (!holds(most(), models.length) && !shown.some(b => b.name === SPARE)) {
+        const spare = { id: itemId(SPARE), name: SPARE, named: SPARE, uses: items.get(SPARE).maxDurability, looks: 0, worn: 0, models: [] }
+        shown.push(spare)
+        bases.push(spare)
+      }
+      const base = most()
+      if (!holds(base, models.length)) throw new Error(`no item has room for ${models.length} more models of mobs`)
       base.mobs ??= base.looks + 1
       base.models.push(...models)
       base.looks += models.length
