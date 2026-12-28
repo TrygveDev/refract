@@ -1590,7 +1590,11 @@ fn who_got_the_servers_alone_gets_the_joined_pack_once_it_is_made() ! Error {
         // The game still has that one, so nothing else would take away what it shows of the download that failed.
         assert(lost.answer(FAILED) == ["close_window", "resource_pack_send"], "{client}: {lost.names()}")
         assert(try offered_there(lost) == [String(plain)], "{client}")
-        assert(lost.answer(LOADED).is_empty() and not lost.out.resend)
+        // From 1.17 on the game may have asked about it since.
+        let said = lost.answer(LOADED)
+        assert(if client < 755 { said.is_empty() } else { said == ["close_window"] }, "{client}: {said}")
+        assert(not lost.out.resend)
+        assert(lost.answer(LOADED).is_empty(), "{client}")
         _ = lost.server("custom_payload", made_of())
         assert((try offered_there(lost)).is_empty())
         // Another one came in its place meanwhile.

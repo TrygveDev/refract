@@ -474,9 +474,12 @@ test('a download that has to fail is no error, and one more is', () => {
   assert.match(said(1), /^Failed/)
   assert.equal(said(2), null)
   assert.equal(inScene(withoutBroken(['[20:42:12] [Downloader 0/ERROR]: Failed to download file', 'java.io.FileNotFoundException: http'], 1), '1.20.1'), null)
-  const reset = ['[stderr] java.net.SocketException: Connection reset', '[stderr] \tat java.net.SocketInputStream.read(SocketInputStream.java:210)']
+  // As the process hands it on. The log file has [stderr] before it.
+  const reset = ['java.net.SocketException: Connection reset', '\tat java.net.SocketInputStream.read(SocketInputStream.java:210)']
   assert.match(inScene(reset, '1.8.9'), /Connection reset/)
   assert.equal(inScene(withoutBroken(reset, 1), '1.8.9'), null)
+  assert.match(inScene(withoutBroken([...reset, ...reset], 1), '1.8.9'), /Connection reset/)
+  assert.equal(inScene(withoutBroken([...reset, ...reset], 2), '1.8.9'), null)
   assert.match(inScene(withoutBroken(['[20:42:12] [Render thread/ERROR]: Failed to download the world'], 1), '1.20.1'), /the world/)
 })
 

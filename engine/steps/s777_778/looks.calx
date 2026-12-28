@@ -65,6 +65,8 @@ pub struct Other {
     pub waits: bool = false
     /// Whether it has said that it has this one.
     pub loaded: bool = false
+    /// Whether the game couldn't fetch one with both and may ask about that until it has this one.
+    pub asks: bool = false
 }
 
 /// The pack of one connection.

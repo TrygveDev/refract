@@ -360,6 +360,14 @@ fn uncover(ctx: mut Ctx<Store>) {
     ctx.to_client("close_window", w)
 }
 
+// The game has a pack in the place of the one it couldn't fetch. From 1.19.4 on it first puts away the packs it had and then asks, seconds after its word that the
+// download failed (1.19.4, 1.20.1 and 1.20.2, run 52389041057), so the question goes now.
+fn asks_no_more(ctx: mut Ctx<Store>, at: usize) {
+    if not ctx.store.look.others[at].asks { return }
+    ctx.store.look.others[at].asks = false
+    uncover(mut ctx)
+}
+
 // The host has come back, and the second offer goes out if it was the last time.
 fn paused(ctx: mut Ctx<Store>) {
     if ctx.store.look.pause == 0 { return }
@@ -657,6 +665,7 @@ fn joined_answer(ctx: mut Ctx<Store>, id: Uuid, at: usize, action: i32) ! Error 
     if action == FAILED {
         // The player has the server's own and was never asked about this one, so the question would be wrong.
         uncover(mut ctx)
+        ctx.store.look.others[at].asks = ctx.words.client >= SAYS_IT_FAILED
         let other = ctx.store.look.others[at].copy()
         // One with the newer sounds is many times as large as the one without them.
         if ctx.store.look.sounds {
@@ -675,6 +684,7 @@ fn joined_answer(ctx: mut Ctx<Store>, id: Uuid, at: usize, action: i32) ! Error 
     if action == ACCEPTED or action == DOWNLOADED {
         return
     }
+    if action == LOADED { asks_no_more(mut ctx, at) }
     ctx.store.look.others[at].both = false
     if ctx.store.look.sounds {
         ctx.store.look.sounds = false
@@ -819,7 +829,12 @@ impl Handler<Store> for Answer {
                 return
             }
             if let at = ctx.store.look.others.position(|other| other.id == id) {
-                if action == LOADED { ctx.store.look.others[at].loaded = true } else { ctx.store.look.others[at].waits = false }
+                if action == LOADED {
+                    ctx.store.look.others[at].loaded = true
+                    asks_no_more(mut ctx, at)
+                } else {
+                    ctx.store.look.others[at].waits = false
+                }
             }
             change_over(mut ctx, none)
             return
