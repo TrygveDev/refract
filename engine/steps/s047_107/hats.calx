@@ -31,6 +31,8 @@ fn read() -> Map<i32, i32> {
     for i in 0usize..half {
         let carrier = maps.trace(down, Registry.Item, items[i]) else continue
         let hat = maps.trace(down, Registry.Item, items[half + i]) else continue
+        // What a lantern is on is no block, and the game shows none but those on a head.
+        if carrier >> 4 >= ROOF { continue }
         out.insert(carrier, hat)
     }
     return out
@@ -101,7 +103,7 @@ fn one_of(id: i32, damage: i32) -> List<u8> {
 @test
 fn each_item_with_a_picture_has_one_that_is_worn_for_it() {
     let instead = read()
-    assert(instead.len() == looks_for(47).coats.items.len() / 2 and not instead.is_empty())
+    assert(instead.len() == looks_for(47).coats.items.len() / 2 - 1 and not instead.is_empty())
     for (carrier, hat) in instead { assert(carrier >> 4 < ROOF and hat >> 4 > 0 and hat >> 4 < ROOF and not instead.contains(hat), "{carrier} {hat}") }
     // Spruce planks as oak planks.
     assert(instead.get(5 * 16 + 1) == some(5 * 16))

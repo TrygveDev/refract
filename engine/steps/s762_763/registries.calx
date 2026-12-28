@@ -32,7 +32,7 @@ impl LoginHandler<Store> for Login {
             ctx.w.string(try ctx.r.string(MAX_STRING), MAX_STRING)
         }
         let codec = try registry.read_root(mut ctx.r)
-        ctx.store.dimensions = Map<String, i32>()
+        ctx.store.dimensions = Map<String, (i32, i32)>()
         let old = match codec {
             some(t) => {
                 dimensions(t, mut ctx.store.dimensions)
@@ -232,8 +232,8 @@ fn music_of(value: Tag, i: usize) -> Tag? {
 }
 
 /// Adds the section count of each dimension type in `all` (the registries) to `out` (its `height` over
-/// 16), for the chunks (`clientbound.Chunk`).
-pub fn dimensions(all: Tag, out: mut Map<String, i32>) {
+/// 16) and which its lowest section is (its `min_y` over 16), for the chunks (`clientbound.Chunk`).
+pub fn dimensions(all: Tag, out: mut Map<String, (i32, i32)>) {
     let types = all.get(String("minecraft:dimension_type")) else return
     let value = types.get(String("value")) else return
     let Tag.List(items) = value else return
@@ -241,8 +241,9 @@ pub fn dimensions(all: Tag, out: mut Map<String, i32>) {
         let name = (e.get(String("name")) ?? Tag.Int(0)).as_str() else continue
         let element = e.get(String("element")) else continue
         let height = (element.get(String("height")) ?? Tag.Int(0)).as_int() ?? 0
+        let bottom = (element.get(String("min_y")) ?? Tag.Int(0)).as_int() ?? 0
         if height > 0 {
-            out.insert(name, i32.wrap(height / 16))
+            out.insert(name, (i32.wrap(height / 16), i32.wrap(bottom / 16)))
         }
     }
 }

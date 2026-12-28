@@ -33,6 +33,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - Slow Falling works on 1.8 to 1.12.2, and Levitation on 1.8: the player floats down as slowly and as far as on 26.4.1, and a shulker lifts them. Those games lack the effects, and they did nothing for them (#706, #712).
 - Elytra carry players on 1.8. Two quick presses of the jump key in the air open them, and they glide, dive, climb and use rockets as on 26.4.1, only a turn comes a little later. They fell like a stone and died (#732).
 - A chest full of written books takes a third of the time or less on every older version. On a slow server it could take so long that Calcite ended the player's connection (#640).
+- With the pack, sorting a chest on a slow line works on 1.9 to 1.13.2 with newer items too. A stack of raw iron or deepslate was back in its old place for up to a second after quick clicks.
 - A loom makes the pattern that was clicked on 1.14 to 1.18.2. It made the next one in the list (#718).
 - A chest and an inventory full of enchanted gear take less than half the time on every older version (#644).
 - The statistics screen of somebody who has played for a long time takes a seventh of the time on 1.8.9, and many blocks that change at once less than half (#646).
@@ -72,6 +73,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - Wind charges are white and don't burn on 1.8 either. They were small fireballs with flames and smoke. And a shulker's bullet flies straight there, where it sank between two moves (#822).
 - Campfires, glow berries and glow lichen keep their light on 1.8 when a player is beside them. They went dark after a minute or two and stayed so until the player came back (#837).
 - With the pack, players on 1.8 see dirt paths and campfires as what they are. They were farmland and a wooden slab (#824).
+- With the pack, players on 1.8 see lanterns. They were torches. All ten kinds are the iron one there, and the minecart with a command block looks like a plain minecart (#833).
 - With the pack, a block goes down at once on 1.8 on and beside the newer whole blocks. It came only when the server had answered, so who built along such a wall on a slow line had to wait for each (#824).
 - With the pack, bushes, saplings, flowers and other small plants are as light and as fine on 1.9 to 1.12.2 as on 26.4.1. They were darker and fuller (#824).
 - On a server where the dead come back at once (`immediate_respawn`), so do players on 1.8 to 1.14.4. They had to click the button on the death screen each time (#687).
@@ -103,6 +105,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - Items say more of what they say on 26.4.1: the title, painter and size of a painting up to 1.21.4, the bees and honey in a hive up to 1.21.1, what the netherite template is for up to 1.19.3, and the song
   of a data pack's disc up to 1.20.6. And a potion that somebody shows in the chat has its name, where all were just "Potion" up to 1.20.4 (#779).
 - With the pack, campfires smoke on 1.9 to 1.13.2, and high up over a bale of hay (#790). And pandas are brown or weak there, and foxes sleep with their eyes closed (#788).
+- With the pack, ice crystals, golden dandelions and newer plants in a pot are as bright as on 26.4.1 from 1.19.4 on, and so are the torches and chains of copper up to 1.21.8. They were gray, and a crystal on a wall half black.
 - More blocks are said to act as on 26.4.1 than before, by 0.1 to 0.8 points, and by 2 to 3.3 on 1.9 to 1.12.2 (1.12.2: 952, now 995). That is only **counted more exactly**, and nothing new in play:
   less than a pixel is no other shape, and a click on what a game shows nothing for is no click (#627). What is new in play is 0.6 to 0.7 points from 1.9 to 1.16.5, the blocks that no longer break
   at one click.

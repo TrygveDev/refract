@@ -181,7 +181,7 @@ function madeTable (p) {
       for (const [i, file] of f.more.entries()) { place(body, p.raw.get(file)); cut(f.pieces[i + 1]) }
     }
     if (f.kind === 7 || f.kind === 8) {
-      const { method, given, size, scale, lower, over, bones, without, turned = {}, picture, walk, waves, worn, afloat } = f.how
+      const { method, given, size, scale, lower, over, bones, without, turned = {}, picture, walk, waves, acts, worn, afloat } = f.how
       body.varint(f.files.length - 1)
       for (const file of f.files.slice(1)) place(body, p.raw.get(file))
       body.text(method).varint(size[0]).varint(size[1]).varint(Math.round(scale * 10000)).varint(Math.round(lower * 1000)).varint(Math.round(over * 1000)).text(picture)
@@ -214,6 +214,7 @@ function madeTable (p) {
           for (const n of [faster, gain, rest, legs, clock]) body.part(n)
           swing(moved)
         }
+        body.text(acts)
       }
     }
     return body

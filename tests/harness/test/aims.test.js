@@ -45,7 +45,9 @@ test('what is narrow has the box that game gives it, joined to what is beside it
 })
 
 test('every block that is shown by stands is one a player of 1.8 can aim at', () => {
+  // A lantern has the torch it goes as under it.
+  const TORCH = [6.4, 0, 6.4, 9.6, 9.6, 9.6]
   const { coats } = shownOn(47)
   const shown = new Set(coats.flatMap(c => c.states.map((_, i) => c.first + i)))
-  for (const [name, block] of blocks) for (const [id, props] of states(block)) if (shown.has(id)) assert.deepEqual(aimOf(name, id, props), { box: WHOLE, gives: false }, name)
+  for (const [name, block] of blocks) for (const [id, props] of states(block)) if (shown.has(id)) assert.deepEqual(aimOf(name, id, props), { box: name.endsWith('lantern') ? TORCH : WHOLE, gives: false }, name)
 })

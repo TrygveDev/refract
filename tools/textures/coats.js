@@ -11,10 +11,10 @@ import { createHash } from 'node:crypto'
 import { alike as same } from '../blocks/boxes.mjs'
 import { gray, paint } from './blocks.js'
 import { itemId } from './data.js'
-import { ONE_SIDE, bare, lastOf, resolve, shaped, text, turnedBy } from './files.js'
+import { BRIGHT, ONE_SIDE, bare, lastOf, resolve, shaped, text, turnedBy } from './files.js'
 import { DEFINED, NAMED } from './items.js'
 import { moved as shifted } from './shapes.js'
-import { LID, UPRIGHT, modelOf, packed, wayOf } from './shown.js'
+import { LID, TURNS, UPRIGHT, modelOf, packed, turnsOf, wayOf } from './shown.js'
 import { AXIS, PLACES, UV, alphaOf, facing, leaning, lock, locks, strange, texture, turned } from './states.js'
 import { COLORS, PAINTED, tintOf } from './tint.js'
 import { wornModel } from './worn.js'
@@ -79,12 +79,16 @@ function leafy (jar, model) {
 const NEAR = 0.75
 const HAIR = 0.01
 
-// Two upright planes from corner to corner (`models/block/cross.json`, and that of dripstone), such as a flower's, are as bright in a block as what looks up. On an item every face has the light of where it looks,
-// so that a crystal of ice was as dark as a wall in the shade. The game takes for that which side a face is nearest to in the model. So there they lie almost flat, `STRETCH` times as low as they are high, and look up,
-// and the display draws the model so many times as high (`STRETCH` in engine/steps/s777_778/coats.calx). They lean by 1/200 of a pixel then.
-export const STRETCH = 8192
+// Two upright planes from corner to corner (`models/block/cross.json`, and that of dripstone), such as a flower's, are as bright in a block as what looks up, and so are a torch and a chain. On an item every face has the light of where it
+// looks, so that a crystal of ice was as dark as a wall in the shade. The game takes for that which side a face is nearest to in the model. So there they lie almost flat, `STRETCH` times as low as they are high, and look up,
+// and the display draws the model so many times as high and then turns it (`STRETCH` in engine/steps/s777_778/coats.calx, `TURNS` in shown.js). They lean by 1/60 of a pixel then. With
+// 8,192 the game's single precision puts a plane on a wall up to 3.5 thousandths of a pixel beside its place, more than `GROW`, so that dots of the stand-in show. What looks up in the model may look up to 45 degrees
+// away from that in the world, and is as bright. So of two planes that lie each has a display of its own.
+export const STRETCH = 2048
 const TILT = 22.5
 const CROSS = [[[0.8, 0, 8], [15.2, 16, 8]], [[8, 0, 0.8], [8, 16, 15.2]]]
+// The most dots a face may have that stays dark because it looks down: the foot of a torch.
+const DARK = 4
 /** Of so many dots of the stand-in that show beside such planes each has the nearest dot of the block itself before it. More would be too many faces for a cave full of them. */
 const FEW_DOTS = 4
 
@@ -241,11 +245,11 @@ function placed (at, how) {
 
 // Whether an element is an upright plane from corner to corner, before its model is turned.
 const crosses = ({ from, to, rotation: r, faces }) => r?.axis === 'y' && r.angle === 45 && r.rescale && equal(r.origin, [8, 8, 8]) && [0, 2].some(i => from[i] === 8 && to[i] === 8) && Object.values(faces).every(f => f.uv && !f.rotation)
-// Those of a part, what else there is in it, and whether the game draws them without shade: { planes, others, bright }, or null if it has none.
+// Those of a part, and what else there is in it: { planes, others }, or null if it has none.
 function crossOf (jar, { model, uvlock }) {
   const { elements = [] } = resolve(jar, model)
   const planes = elements.filter(crosses)
-  return uvlock || !planes.length ? null : { planes, others: elements.filter(e => !crosses(e)), bright: planes.every(e => e.shade === false) }
+  return uvlock || !planes.length ? null : { planes, others: elements.filter(e => !crosses(e)) }
 }
 
 // Whether a part is nothing but such planes, as high and wide as a flower's, with a whole picture of 16 by 16 on each.
@@ -386,23 +390,25 @@ export function coated ({ newest, client, left, under: now, at, code = () => nul
       }
       const by = new Set(look.states.map(id => along(id, look)))
       const goes = by.size === 1 && [...by][0]
-      if (!byCode && (goes || !look.states.some(moved)) && below.every(b => covers(coat.form, b.form, most ?? mayShow(block)))) {
-        if (goes) leaning.set(look, goes)
-        fill(look.states.map(now))
-        if (look.parts.some(p => hingeOf(newest, first(p)))) {
-          const one = whole ? null : beneath(block, look, coat, true)
-          if (one) unders.set(look, one)
-        } else if (!goes && at && !look.states.every(id => acts(look, at(id).is))) {
+      const hidden = !byCode && (goes || !look.states.some(moved)) && below.every(b => covers(coat.form, b.form, most ?? mayShow(block)))
+      if (hidden && goes) leaning.set(look, goes)
+      if (hidden) fill(look.states.map(now))
+      // What is hidden under a chest shows once its lid is up, and under a shelf once the player clicks it (under.js).
+      const hinged = look.parts.some(p => hingeOf(newest, first(p)))
+      const lid = hidden && !whole && hinged
+      if (hidden && !lid && block.facts?.class !== 'ShelfBlock') {
+        if (!hinged && !goes && at && !look.states.every(id => acts(look, at(id).is))) {
           const one = beneath(block, look, coat)
           if (one?.carrier && acts(look, one.carrier.is)) unders.set(look, one)
         }
         continue
       }
-      const one = coat.form.spots.length && !/_sign$/.test(block.name) ? beneath(block, look, coat) : null
+      const one = coat.form.spots.length && !/_sign$/.test(block.name) ? beneath(block, look, coat, lid) : null
       if (one) {
         unders.set(look, one)
         if (one.as !== undefined && !one.carrier) fill([now(one.as)])
-      } else if (byCode) why = 'code'
+      } else if (hidden) continue
+      else if (byCode) why = 'code'
       else { bare.push(look); shows.push(look) }
     }
     if (!why && many(shows) > many(block.looks) / 2) why = 'shows'
@@ -426,6 +432,7 @@ export function betterUnder (shown, lay, at) {
 }
 
 export const BLOCK = { from: [0, 0, 0], to: [16, 16, 16] }
+const AXES = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }
 const FACES = { down: [1, 0], up: [1, 16], north: [2, 0], south: [2, 16], west: [0, 0], east: [0, 16] }
 /** Where on a side the place `a`, `b` of a picture is that is turned by `n` quarters, all from 0 to 1. */
 export const quarter = (n, a, b) => [[a, b], [1 - b, a], [1 - a, 1 - b], [b, 1 - a]][n]
@@ -480,48 +487,82 @@ function picked (files, { model, paint: color, once }, picture) {
   return picture
 }
 
-// The faces of its crossed planes, each where it would be if its element weren't turned, with how that is.
-function planes (newest, part) {
+// The faces that a display is to show as bright as what looks up, those of `elements`: where in the world the picture of each begins and how far it goes to the right and down.
+function facesOf (newest, part, elements) {
   const turn = { x: part.x ?? 0, y: part.y ?? 0 }
   const { textures } = resolve(newest, part.model)
-  const out = crossOf(newest, part).planes.flatMap(e => Object.entries(e.faces).map(([side, { uv, texture: name }]) => {
-    const ends = [turned(e.from, turn), turned(e.to, turn)]
-    const [from, to] = [Math.min, Math.max].map(end => [0, 1, 2].map(i => end(ends[0][i], ends[1][i])))
-    const now = facing(side, turn)
-    const by = [0, 1, 2, 3].find(n => [[0, 0], [1, 0]].every(([a, b]) => equal(PLACES[now]({ from, to }, ...quarter(n, a, b)).map(round), turned(PLACES[side](e, a, b), turn).map(round))))
-    return { side: now, from, to, uv, by, name: lastOf(textures, name.slice(1)), how: leaning(e.rotation, turn) }
+  const out = elements.flatMap(e => Object.entries(e.faces).map(([side, { uv = UV[side](e), texture: name }]) => {
+    const [at, right, down] = [[0, 0], [1, 0], [0, 1]].map(([a, b]) => placed(turned(PLACES[side](e, a, b), turn), leaning(e.rotation, turn)))
+    return { at, right: less(right, at), down: less(down, at), uv, name: lastOf(textures, name.slice(1)) }
   }))
   // A dot is as high as one of the picture, and as wide as 14.4 pixels in 16.
   for (const { at, side, lean, dot } of part.fill ?? []) {
     const how = ways[lean]
     const half = [0, 1, 2].map(i => i === FACES[SIDES[side]][0] ? 0 : how[1][i] ? 0.5 : 0.45)
+    const box = { from: at.map((n, i) => n - half[i]), to: at.map((n, i) => n + half[i]) }
+    const [from, right, down] = [[0, 0], [1, 0], [0, 1]].map(([a, b]) => placed(PLACES[SIDES[side]](box, a, b), how))
     const [c, r] = [Math.floor(dot / 4096), dot % 4096]
-    out.push({ side: SIDES[side], from: at.map((n, i) => n - half[i]), to: at.map((n, i) => n + half[i]), uv: [c, r, c + 1, r + 1], by: 0, name: out[0].name, how })
+    out.push({ at: from, right: less(right, from), down: less(down, from), uv: [c, r, c + 1, r + 1], name: out[0].name })
   }
   return out
 }
 
+const less = (a, b) => a.map((n, i) => n - b[i])
 const fine = n => Math.round(n * 1e9) / 1e9
+const middleOf = [8, 8, 8]
+const swings = (point, turns, middle = middleOf) => turns.reduce((p, [axis, angle]) => swung(p, [middle, AXES[axis], angle]), point)
+const back = turns => turns.map(([axis, angle]) => [axis, -angle]).reverse()
+
+// Where a face is before a display turns it by `turns`, as { side, from, to, by, uv, name }, with `by` how many quarters its picture is turned there. Null if it looks to no side then.
+function before ({ at, right, down, uv, name }, turns) {
+  const start = swings(at, back(turns)).map(fine)
+  const [a, b] = [right, down].map(p => swings(p, back(turns), [0, 0, 0]).map(round))
+  const ahead = [0, 1, 2].map(i => b[(i + 1) % 3] * a[(i + 2) % 3] - b[(i + 2) % 3] * a[(i + 1) % 3])
+  const axis = ahead.findIndex(n => Math.abs(n) > HAIR)
+  if (ahead.some((n, i) => i !== axis && Math.abs(n) > HAIR)) return null
+  const side = Object.keys(FACES).find(s => FACES[s][0] === axis && !FACES[s][1] === ahead[axis] < 0)
+  const end = start.map((n, i) => n + a[i] + b[i])
+  const [from, to] = [Math.min, Math.max].map(which => start.map((n, i) => fine(which(n, end[i]))))
+  const near = (p, q) => p.every((n, i) => Math.abs(n - q[i]) < HAIR)
+  const by = [0, 1, 2, 3].find(n => near(PLACES[side]({ from, to }, ...quarter(n, 0, 0)), start) && near(PLACES[side]({ from, to }, ...quarter(n, 1, 0)), start.map((p, i) => p + a[i])))
+  return by === undefined ? null : { side, from, to, by, uv, name }
+}
+
+// How few displays show all of `faces` so that none of them looks down but one as small as a torch's foot, as [[place in `TURNS`, faces before that turn]]. Null if two can't.
+function stretched (faces) {
+  const size = ({ right, down }) => Math.hypot(...right) * Math.hypot(...down)
+  const laid = TURNS.map(turns => faces.map(face => before(face, turns)))
+  const good = laid.map(all => all.map((f, i) => f && (f.side !== 'down' || size(faces[i]) <= DARK + HAIR)))
+  for (const [i, one] of good.entries()) if (one.every(Boolean)) return [[i, laid[i]]]
+  for (const [i, one] of good.entries()) {
+    const other = good.findIndex((two, j) => j > i && one.some(Boolean) && two.every((is, n) => is || one[n]))
+    if (other < 0) continue
+    const up = (at, n) => laid[at][n] && laid[at][n].side !== 'down'
+    const first = one.map((is, n) => is && (up(i, n) || !up(other, n)))
+    return [[i, laid[i].filter((f, n) => first[n])], [other, laid[other].filter((f, n) => !first[n])]]
+  }
+  return null
+}
+
 // On which side each upright plane is seen, how it is tilted for that around which axis, and how many quarters its picture turns.
 const TILTS = { south: ['x', 1, 0], north: ['x', -1, 2], east: ['z', -1, 3], west: ['z', 1, 1] }
 
-// One of `planes` as it lies almost flat in a model that is stretched and then turned by 45 degrees around y.
-function laidDown ({ side: seenFrom, from, to, uv, by, name, how }) {
-  // One that is turned the other way is a quarter more.
-  const more = { y: how[2] > 0 ? 0 : 270 }
-  const side = facing(seenFrom, more)
-  const [axis, sign, quarters] = TILTS[side]
-  const wide = p => turned(p, more).map((n, i) => i === 1 ? n : 8 + (n - 8) * Math.SQRT2)
-  const ends = [wide(from), wide(to)]
-  const [low, high] = [Math.min, Math.max].map(end => [0, 1, 2].map(i => end(ends[0][i], ends[1][i])))
-  const [across, along] = axis === 'x' ? [2, 0] : [0, 2]
+// A face as it lies almost flat in a model that is stretched and then turned.
+function laidDown ({ side, from, to, uv, by, name }) {
   const g = GROW / 1000
-  const middle = fine(8 + ((low[1] + high[1]) / 2 - 8) / STRETCH)
-  const half = (high[1] - low[1] + 2 * g) / 2 / STRETCH / Math.sin(TILT * Math.PI / 180)
+  const low = n => fine(8 + (n - 8) / STRETCH)
+  if (!TILTS[side]) {
+    const at = low(from[1] + (side === 'up' ? g : -g))
+    return { from: [round(from[0] - g), at, round(from[2] - g)], to: [round(to[0] + g), at, round(to[2] + g)], faces: { [side]: { uv, texture: `#${name}`, ...(by && { rotation: by * 90 }) } } }
+  }
+  const [axis, sign, quarters] = TILTS[side]
+  const [across, along] = axis === 'x' ? [2, 0] : [0, 2]
+  const middle = low((from[1] + to[1]) / 2)
+  const half = (to[1] - from[1] + 2 * g) / 2 / STRETCH / Math.sin(TILT * Math.PI / 180)
   // All of it is in front of what it lies over.
   const ahead = side === 'south' || side === 'east' ? 1 : -1
-  const at = fine(low[across] + ahead * (g + half * Math.cos(TILT * Math.PI / 180)))
-  const box = [-1, 1].map(end => [0, 1, 2].map(i => i === 1 ? middle : i === across ? fine(at + end * half) : fine((end < 0 ? low : high)[along] + end * g)))
+  const at = fine(from[across] + ahead * (g + half * Math.cos(TILT * Math.PI / 180)))
+  const box = [-1, 1].map(end => [0, 1, 2].map(i => i === 1 ? middle : i === across ? fine(at + end * half) : fine((end < 0 ? from : to)[along] + end * g)))
   const turn = (quarters + by) % 4
   return {
     from: box[0], to: box[1], rotation: { origin: [0, 1, 2].map(i => i === 1 ? middle : i === across ? at : 8), axis, angle: sign * TILT },
@@ -529,20 +570,23 @@ function laidDown ({ side: seenFrom, from, to, uv, by, name, how }) {
   }
 }
 
-// Crossed planes as a model of their own: upright ones that are as bright as in a block, and others, which have to have some dots more.
-function crossed (files, part) {
+// What a part has that a block draws without shade, as models that a display stretches: each as bright as in a block. Null if it has nothing of that kind. What else it has, such as
+// a lantern below its ring, is a model as any other, unless its stand-in shows it.
+function bright (files, part) {
   const { model, x = 0, y = 0 } = part
-  const upright = x % 180 === 0
-  const { textures } = resolve(files.newest, model)
-  const g = GROW / 1000
-  const all = planes(files.newest, part)
-  const elements = all.map(p => upright ? laidDown(p) : {
-    from: p.from.map(n => round(n - g)), to: p.to.map(n => round(n + g)), rotation: { origin: p.how[0], axis: 'xyz'[p.how[1].indexOf(1)], angle: p.how[2], rescale: p.how[3] },
-    faces: { [p.side]: { uv: p.uv, texture: `#${p.name}`, ...(p.by && { rotation: p.by * 90 }) } }
+  const { elements = [], textures } = resolve(files.newest, model)
+  const its = part.pot ? elements.filter(crosses) : part.fill ? elements : elements.filter(e => e.shade === false)
+  if (part.uvlock || !its.length || its.some(e => Object.values(e.faces).some(f => f.rotation))) return null
+  const shaded = !part.pot && its.length < elements.length
+  const all = facesOf(files.newest, part, its)
+  const shown = stretched(all)
+  if (!shown || shaded && (shown.length > 1 || Object.keys(lids(files.newest, part)).length)) return null
+  const lit = shown.map(([way, faces], i) => {
+    const name = `coat/bright${x ? `_x${x}` : ''}${y ? `_y${y}` : ''}${i ? '_2' : ''}/${bare(model).replace(/^block\//, '')}`
+    files.put(`assets/refract/models/${name}.json`, text({ textures: { particle: `#${all[0].name}`, ...Object.fromEntries(faces.map(f => [f.name, picked(files, part, textures[f.name])])) }, elements: faces.map(laidDown) }))
+    return [`refract:${name}`, UPRIGHT + way]
   })
-  const name = `coat/cross${x ? `_x${x}` : ''}${y ? `_y${y}` : ''}/${bare(model).replace(/^block\//, '')}`
-  files.put(`assets/refract/models/${name}.json`, text({ textures: { particle: `#${all[0].name}`, ...Object.fromEntries(all.map(p => [p.name, picked(files, part, textures[p.name])])) }, elements }))
-  return [[`refract:${name}`, upright ? UPRIGHT : 0]]
+  return shaded ? [rest(files, part, BRIGHT, 0), ...lit] : lit
 }
 
 // Where the lid of a chest that code.js made is joined, or nothing for all else.
@@ -551,8 +595,8 @@ const hingeOf = (newest, part) => ours(part) ? newest.json(`models/${part.model}
 function dress (files, part) {
   const out = []
   const { newest } = files
-  const cross = files.protocol >= DISPLAYS && !ours(part) && crossOf(newest, part)
-  if (cross && (part.fill || cross.bright && (part.x ?? 0) % 180 === 0) && (!cross.others.length || part.pot)) return crossed(files, part)
+  const all = files.protocol >= DISPLAYS && !ours(part) && bright(files, part)
+  if (all) return all
   if (ours(part)) {
     const spun = spunOf(files.protocol, newest, part)
     const { elements, textures } = resolve(newest, spun?.model ?? part.model)
@@ -810,7 +854,8 @@ export function torn (files, newest, coats, { patterns, blocks, worn }, protocol
       for (const id of look.states) {
         const its = patterns[pattern][id - from].slice(1)
         const given = its.map(n => model(item, COAT_NUMBERS + base + modelOf(n)))
-        const upright = its.map(n => wayOf(n) === UPRIGHT)
+        const upright = its.map(turnsOf)
+        const stands = upright.some(Boolean)
         for (const [i, n] of its.entries()) if (wayOf(n) === LID) hinges.set(`models/${given[i]}.json`, newest.json(`models/${first(look.parts[0]).model}.json`).hinge)
         const one = once({ protocol }, unders?.get(look))
         const key = JSON.stringify([given, upright, one, none.includes(look) ? [] : look.parts])
@@ -818,8 +863,8 @@ export function torn (files, newest, coats, { patterns, blocks, worn }, protocol
         const turned = () => spun.every((s, i) => !s || files.json(`models/${given[i]}.json`).display.head.rotation[1] === 180 + s.by)
         const shows = () => {
           const all = only(seen(newest, look.parts.map((p, i) => spun[i] ?? p), newest, one), overs?.get(look))
-          const real = filledIn(upright.includes(true) && pots?.has(look) ? plant(all, first(look.parts[0])) : all, protocol >= DISPLAYS ? fills?.get(look) : undefined)
-          return upright.includes(true) ? alike(inWorld(files, given, newest, upright), inWorld(newest, look.parts, newest, [], real)) : alike(seen(shut, given.map(m => ({ model: m })), newest), real)
+          const real = filledIn(stands && pots?.has(look) ? plant(all, first(look.parts[0])) : all, protocol >= DISPLAYS ? fills?.get(look) : undefined)
+          return stands ? alike(inWorld(files, given, newest, upright), inWorld(newest, look.parts, newest, [], real)) : alike(seen(shut, given.map(m => ({ model: m })), newest), real)
         }
         if (!same.has(key)) same.set(key, none.includes(look) ? !given.length : shows() && turned())
         if (!same.get(key)) { out.push(`${block.name} ${JSON.stringify(look.props)} isn't shown by ${given}`); break }
@@ -829,13 +874,13 @@ export function torn (files, newest, coats, { patterns, blocks, worn }, protocol
   return out
 }
 
-// What a player sees of some models or of `all`, with each dot where it is in the world and where that faces in place of its side. `upright` says which models a display stretches and turns.
+// What a player sees of some models or of `all`, with each dot where it is in the world and where that faces in place of its side. `upright` says how a display turns those models that it stretches.
 const facings = new Map()
 function inWorld (jar, models, drawn, upright, all) {
   const out = { form: { spots: [] }, pictures: [] }
   for (const [i, { form, pictures }] of (all ? [all] : models.map(model => seen(jar, [{ model }], drawn))).entries()) {
     const up = upright[i]
-    const stands = at => up ? swung(at.map((n, axis) => axis === 1 ? 8 + (n - 8) * STRETCH : n), [[8, 8, 8], [0, 1, 0], 45]) : at
+    const stands = at => up ? swings(at.map((n, axis) => axis === 1 ? 8 + (n - 8) * STRETCH : n), up) : at
     for (const { at, side, lean, of, dot } of form.spots) {
       const [axis, edge] = FACES[SIDES[side]]
       const [here, ahead] = [at, at.map((n, i) => i === axis ? n + (edge ? 1 : -1) : n)].map(p => placed(p, ways[lean]))
