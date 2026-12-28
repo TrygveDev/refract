@@ -22,7 +22,7 @@ const DUST: i32 = 21
 const TINTED_LEAVES: i32 = 47
 
 /// Nothing to say of the color: the particle has none, or its own.
-const OWN: i32 = -1
+pub const OWN: i32 = -1
 
 /// A particle by its number and its name, the first protocol that has it, the one in its place, and the color and the size of that. By number.
 const SHOWN: [(i32, str, i32, i32, i32, f32); 55] = [
@@ -83,6 +83,23 @@ const SHOWN: [(i32, str, i32, i32, i32, f32); 55] = [
     (127, "sulfur_cube_goo", 776, 63, OWN, 0.0),
 ]
 
+/// What those are called that stand in for one above and aren't above themselves.
+const CALLED: [(i32, str); 13] = [
+    (BLOCK, "block"),
+    (3, "bubble"),
+    (11, "cloud"),
+    (16, "dripping_lava"),
+    (19, "dripping_water"),
+    (DUST, "dust"),
+    (26, "enchant"),
+    (30, "explosion"),
+    (38, "firework"),
+    (40, "flame"),
+    (63, "item_slime"),
+    (65, "large_smoke"),
+    (104, "snowflake"),
+]
+
 /// The first protocol that has them all.
 const LAST: i32 = 778
 
@@ -112,6 +129,18 @@ fn look(client: i32, id: i32) -> Look? {
         now = Look { id: to, color: if now.color == OWN { color } else { now.color }, size: size }
     }
     return if now.id == id { none } else { some(now) }
+}
+
+/// What a client of protocol `client` is shown for the particle called `name`, for what names its particles (`types.entries`): the name of that one, its
+/// color and its size, `OWN` and 0 if it has none to be told. None if the game has it or the table doesn't know it.
+pub fn in_place_of(name: String, client: i32) -> (str, i32, f32)? {
+    for (id, called, _, _, _, _) in SHOWN {
+        if called != name { continue }
+        let now = look(client, id) else return none
+        if let at = row_of(now.id) { return some((SHOWN[at].1, now.color, now.size)) }
+        for (other, theirs) in CALLED { if other == now.id { return some((theirs, now.color, now.size)) } }
+    }
+    return none
 }
 
 /// Copies a particle of 26.4 for a client of protocol `client`, as one that its game has.

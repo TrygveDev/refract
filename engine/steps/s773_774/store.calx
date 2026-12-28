@@ -30,6 +30,15 @@ pub struct Anger {
     pub end: i64
 }
 
+/// What `ridden` has to know of a nautilus.
+pub struct Nautilus {
+    pub health: f32? = none
+    /// The base of its `scale`, and its `max_health` as the packet has it from the base on.
+    pub scale: f64 = 1.0
+    pub most: List<u8>? = none
+    pub saddled: bool = false
+}
+
 pub struct Store {
     /// Item stacks and particles from 1.21.11 to 1.21.10.
     pub down: Items
@@ -52,6 +61,10 @@ pub struct Store {
     pub names: Map<i32, List<u8>>
     /// The open window of a nautilus.
     pub mount: Mount
+    /// Every nautilus, the one the player sits on by a horse of its own (`ridden`), and the chunk they are in.
+    pub nautiluses: Map<i32, Nautilus>
+    pub ridden: i32? = none
+    pub chunk: (i32, i32) = (0, 0)
 }
 
 /// Whether an entity of 1.21.11 type `kind` is a mount with a window that isn't one to the client.
@@ -67,7 +80,7 @@ pub fn new_store() -> Store {
     down_ids.maps.value.effects = maps.table(774, 773, Registry.Effect)
     var up_ids = Ids.between(773, 774)!
     up_ids.maps.value.effects = maps.table(773, 774, Registry.Effect)
-    return Store { down: Items.new(down_ids)!, up: Items.new(up_ids)!, entities: Map<i32, i32>(), game_time: none, anger: Map<i32, Anger>(), underwater_music: [], closer_water_fog: [], names: Map<i32, List<u8>>(), mount: Mount.new(), spears: Spears.new() }
+    return Store { down: Items.new(down_ids)!, up: Items.new(up_ids)!, entities: Map<i32, i32>(), game_time: none, anger: Map<i32, Anger>(), underwater_music: [], closer_water_fog: [], names: Map<i32, List<u8>>(), mount: Mount.new(), spears: Spears.new(), nautiluses: Map<i32, Nautilus>() }
 }
 
 /// 1.8 holds a use of the sword it is shown for a spear by itself.
