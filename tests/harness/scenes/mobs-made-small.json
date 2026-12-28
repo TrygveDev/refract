@@ -1,0 +1,37 @@
+{
+  "commands": [
+    "difficulty easy",
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "gamerule random_tick_speed 0",
+    "time set 13500",
+    "weather clear",
+    "effect give {player} minecraft:night_vision infinite 0 true",
+    "kill @e[type=!player]"
+  ],
+  "steps": [
+    {"command":"summon cow -5.5 -60 7.5 {NoAI:1b,Tags:[\"small\"],Rotation:[180f,0f],attributes:[{id:\"minecraft:scale\",base:0.5d}]}"},
+    {"command":"summon cow -4 -60 7.5 {NoAI:1b,Rotation:[180f,0f]}"},
+    {"command":"summon zombie -2.5 -60 7.5 {NoAI:1b,Tags:[\"small\"],Rotation:[180f,0f],attributes:[{id:\"minecraft:scale\",base:0.4d}]}"},
+    {"command":"summon villager -1 -60 7.5 {NoAI:1b,Tags:[\"small\"],Rotation:[180f,0f],attributes:[{id:\"minecraft:scale\",base:0.6d}]}"},
+    {"command":"summon horse 0.5 -60 7.5 {NoAI:1b,Tags:[\"small\"],Rotation:[180f,0f],attributes:[{id:\"minecraft:scale\",base:0.5d}]}"},
+    {"command":"summon chicken 2 -60 7.5 {NoAI:1b,Tags:[\"small\"],Rotation:[180f,0f],attributes:[{id:\"minecraft:scale\",base:0.5d}]}"},
+    {"command":"summon armor_stand 3.5 -60 7.5 {Tags:[\"small\"],Rotation:[180f,0f],ShowArms:1b,attributes:[{id:\"minecraft:scale\",base:0.5d}]}"},
+    {"command":"summon slime 6 -60 7.5 {NoAI:1b,Tags:[\"slime\"],Size:0,Rotation:[180f,0f],attributes:[{id:\"minecraft:scale\",base:3d}]}"},
+    {"stand":[0.5,0,0],"look":[0.5,0.8,7.5]}, {"wait":1500}, {"shot":"small ones beside a cow"},
+    {"command":"execute as @e[tag=small] run attribute @s minecraft:scale base set 1"}, {"command":"attribute @e[tag=slime,limit=1] minecraft:scale base set 1"}, {"wait":800}, {"shot":"all as large as ever"},
+    {"command":"execute as @e[tag=small] run attribute @s minecraft:scale base set 0.5"}, {"wait":800}, {"shot":"and small again"},
+    {"command":"kill @e[type=!player]"}, {"wait":300},
+    {"command":"summon piglin -4.5 -60 6.5 {NoAI:1b,IsImmuneToZombification:1b,Rotation:[180f,0f],attributes:[{id:\"minecraft:scale\",base:0.5d}]}"},
+    {"command":"summon hoglin -2.5 -60 6.5 {NoAI:1b,IsImmuneToZombification:1b,Rotation:[180f,0f],attributes:[{id:\"minecraft:scale\",base:0.5d}]}"},
+    {"command":"summon strider -0.5 -60 6.5 {NoAI:1b,Rotation:[180f,0f],attributes:[{id:\"minecraft:scale\",base:0.5d}]}"},
+    {"command":"summon armadillo 1.5 -60 6.5 {NoAI:1b,Rotation:[180f,0f],attributes:[{id:\"minecraft:scale\",base:0.5d}]}"},
+    {"command":"summon fox 3 -60 6.5 {NoAI:1b,Rotation:[180f,0f],attributes:[{id:\"minecraft:scale\",base:0.5d}]}"},
+    {"command":"summon wolf 4.5 -60 6.5 {NoAI:1b,Rotation:[180f,0f],attributes:[{id:\"minecraft:scale\",base:0.5d}]}"},
+    {"command":"summon magma_cube 6.5 -60 6.5 {NoAI:1b,Size:3,Rotation:[180f,0f],attributes:[{id:\"minecraft:scale\",base:0.5d}]}"},
+    {"wait":1200}, {"shot":"small ones of newer kinds"},
+    {"command":"kill @e[type=!player]"}, {"command":"summon cow 0.5 -60 2.8 {NoAI:1b,Tags:[\"small\"],Rotation:[90f,0f],attributes:[{id:\"minecraft:scale\",base:0.5d}]}"},
+    {"stand":[0.5,0,0.5],"look":[0.5,0.35,2.8]}, {"wait":800}, {"shot":"a small cow close by"}, {"left":80}, {"wait":700},
+    {"expect":"entity @e[type=cow,tag=small,nbt=!{Health:10.0f}]"}, {"shot":"a small cow that was hit"}
+  ]
+}
