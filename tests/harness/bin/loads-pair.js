@@ -13,7 +13,7 @@ const USAGE = 'usage: node bin/loads-pair.js --slot <n> --version <v> [--before 
 const middle = l => { const s = [...l].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2 }
 
 run(async () => {
-  const { values } = cli(USAGE, { slot: { type: 'string' }, version: { type: 'string' }, before: { type: 'string' }, after: { type: 'string', default: path.join(repoRoot(), 'build/plugin/refract.calcite') }, rounds: { type: 'string', default: '3' }, 'log-dir': { type: 'string' }, out: { type: 'string' } })
+  const { values } = cli(USAGE, { slot: { type: 'string' }, version: { type: 'string' }, before: { type: 'string' }, after: { type: 'string', default: path.join(repoRoot(), 'build/plugin/refract.calcite') }, rounds: { type: 'string', default: '3' }, dumps: { type: 'boolean', default: false }, 'log-dir': { type: 'string' }, out: { type: 'string' } })
   need(values, ['slot', 'version', 'before', 'log-dir', 'out'], USAGE)
   const dir = path.resolve(values['log-dir'])
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'loads-'))
@@ -28,7 +28,7 @@ run(async () => {
     fs.mkdirSync(out, { recursive: true })
     const began = Date.now()
     const { status, stderr } = spawnSync(process.execPath, [fileURLToPath(new URL('./real-client.js', import.meta.url)), '--version', values.version, '--slot', values.slot, '--no-control', '--pack', 'yes', '--scenario', 'join', '--stay', '1000',
-      '--plugin', builds[name], '--calcite', process.env.REFRACT_CALCITE, '--downloads', path.join(temp, 'mojang'), '--tools', tools, '--out', out], { env: { ...process.env, TRIAL_LOADS: file }, encoding: 'utf8', maxBuffer: 1 << 28 })
+      '--plugin', builds[name], '--calcite', process.env.REFRACT_CALCITE, '--downloads', path.join(temp, 'mojang'), '--tools', tools, '--out', out], { env: { ...process.env, TRIAL_LOADS: file, ...values.dumps && { TRIAL_DUMPS: '1' } }, encoding: 'utf8', maxBuffer: 1 << 28 })
     const loads = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null
     visits.push({ name, status, seconds: Math.round((Date.now() - began) / 1000), loads })
     console.log(`${i + 1} ${name.padEnd(6)} exit ${status}, ${visits.at(-1).seconds} s, ${JSON.stringify(loads)}`)

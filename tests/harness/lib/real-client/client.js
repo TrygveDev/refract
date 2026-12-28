@@ -121,6 +121,20 @@ export function startClient (installed, { display, dir, logFile, name, server, a
     }
   })
 
+  // TRIAL, not for main: what the game's threads do while it loads a server's pack, ten times a second.
+  if (process.env.TRIAL_DUMPS) {
+    const watch = setInterval(() => {
+      if (!proc.alive()) return clearInterval(watch)
+      if (!proc.lines.some(l => /Reloading ResourceManager: .*,/.test(l))) return
+      clearInterval(watch)
+      let left = 250
+      const ask = setInterval(() => {
+        if (!proc.alive() || left-- <= 0) return clearInterval(ask)
+        try { process.kill(proc.child.pid, 'SIGQUIT') } catch {}
+      }, 100)
+    }, 20)
+  }
+
   /** `last` is called with the button still down. */
   const press = async (button, ms, last) => {
     display.buttonDown(button)
