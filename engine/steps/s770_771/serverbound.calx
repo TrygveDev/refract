@@ -5,6 +5,7 @@ module steps.s770_771.serverbound
 import session.{Seen}
 import step.{Ctx, Handler, Quick}
 import steps.s770_771.backs
+import steps.s770_771.dialogs.{clicked}
 import steps.s770_771.store.{Store}
 import wire.{Reader, Writer}
 
@@ -91,25 +92,32 @@ pub struct ContainerClick {}
 
 impl Handler<Store> for ContainerClick {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.w.varint(try ctx.r.varint())
-        ctx.w.varint(try ctx.r.varint())
-        // Slot, button.
-        try ctx.r.copy_to(mut ctx.w, 3usize)
-        ctx.w.varint(try ctx.r.varint())
+        let window = try ctx.r.varint()
+        let state = try ctx.r.varint()
+        let slot = try ctx.r.i16()
+        if clicked(mut ctx, window, slot) { return }
+        var w = Writer.new()
+        w.varint(window)
+        w.varint(state)
+        w.i16(slot)
+        // Button.
+        try ctx.r.copy_to(mut w, 1usize)
+        w.varint(try ctx.r.varint())
         let n = try ctx.r.count(MAX_LIST)
-        ctx.w.varint(i32.wrap(n))
+        w.varint(i32.wrap(n))
         for _ in 0usize..n {
-            try ctx.r.copy_to(mut ctx.w, 2usize)
+            try ctx.r.copy_to(mut w, 2usize)
             let has = try ctx.r.present()
-            ctx.w.present(has)
+            w.present(has)
             if has {
-                _ = try ctx.store.up.hashed(mut ctx.r, mut ctx.w)
+                _ = try ctx.store.up.hashed(mut ctx.r, mut w)
             }
         }
         let carried = try ctx.r.present()
-        ctx.w.present(carried)
+        w.present(carried)
         if carried {
-            _ = try ctx.store.up.hashed(mut ctx.r, mut ctx.w)
+            _ = try ctx.store.up.hashed(mut ctx.r, mut w)
         }
+        ctx.to_server("window_click", w)
     }
 }

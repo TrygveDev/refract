@@ -435,7 +435,8 @@ export class MineflayerDriver {
   /** What the game puts in the hotbar for a middle click on its block at `pos`, or null if that has no item of its name. */
   pick (pos) {
     const block = this.bot.blockAt(this.toClient(pos))
-    const item = block && this.bot.registry.itemsByName[block.name]
+    // Two slabs in one place are a block without an item, and give one of the slabs (`dropped` in engine/picks.calx).
+    const item = block && this.bot.registry.itemsByName[block.name.replace('double_', '')]
     if (!item) return null
     // Up to 1.12.2 an item has the block's data, but for how it lies (`Block.damageDropped`).
     const turns = /(?:log2?|slab\d?|leaves2?)$/.test(block.name)
