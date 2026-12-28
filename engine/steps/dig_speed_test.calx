@@ -900,6 +900,41 @@ fn what_goes_as_leaves_takes_shears_and_a_sword_as_long_as_the_server() ! Error 
     }
 }
 
+// With a sword a client digs leaves in four ticks, and 100 ms there and back are half of that.
+@test
+fn a_block_the_client_was_through_with_before_its_help_came_is_dug_again() ! Error {
+    for client in [404, 498, 578, 754] {
+        var p = try Player.with_the_pack(client)
+        p.t.clock(100)
+        try p.dig(0)
+        try p.answer(PACKED_ICE, "minecraft:diamond_sword")
+        p.t.clock(105)
+        try p.dig(2)
+        assert(p.finished == 1 and p.shown == 1, "{client}: {p.finished} finishes, shown {p.shown} times")
+        assert(p.then == p.pace() and not p.plain(), "{client} sees it before it has the speed")
+        // The button is still down.
+        p.t.clock(108)
+        try p.dig(0)
+        try p.answer(PACKED_ICE, "minecraft:diamond_sword")
+        let ticks = 6.0 / 1.5 / p.pace()
+        assert(ticks > ICE_TICKS * 0.7 and ticks < ICE_TICKS * 0.95, "{client}: {ticks}")
+        p.t.clock(150)
+        try p.gone(AT.x)
+        assert(p.finished == 1 and p.shown == 2 and p.plain(), "{client}: {p.finished} finishes, shown {p.shown} times, {p.haste} {p.fatigue}")
+
+        // One that was slowed in time, and one that lets go.
+        for (action, at) in [(2u8, 240i64), (1u8, 205i64)] {
+            p = try Player.with_the_pack(client)
+            p.t.clock(200)
+            try p.dig(0)
+            try p.answer(PACKED_ICE, "minecraft:diamond_sword")
+            p.t.clock(at)
+            try p.dig(action)
+            assert(p.shown == 0 and p.plain(), "{client}: shown {p.shown} times after {at}")
+        }
+    }
+}
+
 @test
 fn the_speed_stays_while_the_client_digs_what_is_behind() ! Error {
     for client in [47, 404, 759, 767] {
