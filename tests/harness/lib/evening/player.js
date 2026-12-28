@@ -6,6 +6,7 @@ import { frame } from '../framing.js'
 import { hit } from '../survival/entities.js'
 import { hasPack, takePacks } from '../survival/packs.js'
 import { driverFor } from '../survival/run.js'
+import { noteChunks } from './chunks.js'
 import { fly, roam } from './land.js'
 import { WALK, streetOf } from './town.js'
 
@@ -14,7 +15,7 @@ export const FLOOR = 140
 const WIDE = 11
 const APART = 8
 const EDGE = 40
-export const homeOf = n => ({ x: (n % WIDE - 5) * APART, y: FLOOR + 1, z: (Math.floor(n / WIDE) % WIDE - 5) * APART })
+export const homeOf = (n, apart = APART) => ({ x: (n % WIDE - 5) * apart, y: FLOOR + 1, z: (Math.floor(n / WIDE) % WIDE - 5) * apart })
 export const PORTAL = { x: 0, y: FLOOR + 1, z: EDGE + 4 }
 
 /** The same numbers in each run. */
@@ -38,11 +39,12 @@ const SELDOM = { ...PAST_THE_WINDOW, die: 1 }
 export class EveningPlayer {
   /**
    * `ask(command)` runs a console command and returns its feedback. With `record`, a folder, a 26.4.1 player keeps what the
-   * server sent on each visit there, for `xlate --state join --bound clientbound`, and what they were doing.
+   * server sent on each visit there, for `xlate --state join --bound clientbound`, and what they were doing. With `apart` the houses are
+   * so many blocks from each other, each with a street of its own. With `chunks` the report has each chunk the player's game got.
    */
-  constructor ({ n, protocol, port, ask, log, stay = 240, only = null, packs = false, record = null }) {
-    Object.assign(this, { n, protocol, port, ask, log, stay, packs, record, name: `Eve${n}`, home: homeOf(n), random: numbers(n + 1), flights: 0, glides: 12000 })
-    this.report = { name: this.name, protocol, joins: 0, joinMs: [], putMs: [], deaths: 0, did: {}, failed: {}, lost: [], far: 0, parseErrors: [], handlerErrors: [] }
+  constructor ({ n, protocol, port, ask, log, stay = 240, only = null, packs = false, record = null, apart, chunks = false }) {
+    Object.assign(this, { n, protocol, port, ask, log, stay, packs, record, name: `Eve${n}`, home: homeOf(n, apart), middle: apart ? homeOf(n, apart).x : 0, random: numbers(n + 1), flights: 0, glides: 12000 })
+    this.report = { name: this.name, protocol, joins: 0, joinMs: [], putMs: [], deaths: 0, did: {}, failed: {}, lost: [], far: 0, parseErrors: [], handlerErrors: [], ...chunks && { chunks: [] } }
     this.plan = only?.includes('town') ? ['town'] : [...Object.entries(EVENING).filter(([what]) => !only || only.includes(what)), ...Object.entries(SELDOM).filter(([what]) => only?.includes(what))].flatMap(([what, often]) => Array(often).fill(what))
   }
 
@@ -61,6 +63,7 @@ export class EveningPlayer {
     const start = Date.now()
     if (this.record && protocol === 779) this.keep(client, path.join(this.record, `${name}-${report.joins + 1}`))
     const connecting = client.connect(60000)
+    if (report.chunks) noteChunks(client, protocol, report.chunks)
     const offers = this.packs ? takePacks(client) : []
     await connecting
     if (this.packs && hasPack(protocol) && !await this.until(() => offers[0]?.done, 10000)) throw new Error('was offered no pack')
@@ -80,8 +83,8 @@ export class EveningPlayer {
   keep (client, file) {
     const out = fs.createWriteStream(file + '.bin')
     let sent = 0
-    this.doing = [[0, 'join']]
-    this.note = what => { this.doing.push([sent, what]) }
+    this.doing = [[0, 'join', Date.now()]]
+    this.note = what => { this.doing.push([sent, what, Date.now()]) }
     client.client.keep = (state, payload) => { if (state === 'configuration' || state === 'play') { out.write(frame(payload)); sent++ } }
     client.client.closed.then(() => { this.note('end'); out.end(); fs.writeFileSync(file + '.json', JSON.stringify(this.doing)) })
   }
@@ -180,10 +183,10 @@ export class EveningPlayer {
   }
 
   async stroll () {
-    const { client, home } = this
+    const { client, home, middle } = this
     // Along the street in front of the houses, where nothing stands.
     const street = home.z + 4.5
-    const far = Math.max(-EDGE, Math.min(EDGE, home.x + (this.random() < 0.5 ? -1 : 1) * (15 + this.random() * 20)))
+    const far = Math.max(middle - EDGE, Math.min(middle + EDGE, home.x + (this.random() < 0.5 ? -1 : 1) * (15 + this.random() * 20)))
     await client.walkTo(home.x + 3.5, home.z + 0.5, undefined, 4000)
     await client.walkTo(home.x + 3.5, street, undefined, 4000)
     await client.walkTo(far, street, undefined, 12000, { run: true })

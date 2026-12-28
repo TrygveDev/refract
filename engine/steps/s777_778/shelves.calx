@@ -1,10 +1,15 @@
 /// Shows a client without shelves what lies on them (`shelved`): each thing as an item on display in front of the shelf's stand-in, of
 /// the size and in the place the game draws it (`ShelfRenderer.submitItem`, 26.4.1 jar).
+///
+/// A client before 1.19.4 has no displays. From 1.9 on a stand holds the thing there (`hands`), a bit larger or smaller, as each kind of item has its size in a hand. One
+/// that can't be held right, or that would be black there, goes as a display, which the steps below make something dropped of.
 module steps.s777_778.shelves
 
 import gen.shelved.{ITEMS, KINDS}
+import mappings.lookup.{Registry, load}
 import step.{Ctx}
-import steps.s777_778.shelved.{Thing, Word}
+import steps.s777_778.hands.{Held, hold, hold_of}
+import steps.s777_778.shelved.{ABOVE, BELOW, Thing, Word}
 import steps.s777_778.store.{Store}
 import steps.s777_778.values.{END}
 import wire.{Position, Reader, Uuid, Writer}
@@ -28,6 +33,31 @@ const STACK: i32 = 7
 const VECTOR: i32 = 39
 const QUATERNION: i32 = 40
 
+/// 26.3's armor stand, and the same of it: nobody sees it, it may be small, it is a marker without a plate, and how its left arm and its right one are turned.
+const ARMOR_STAND: i32 = 5
+const FLAGS: u8 = 0
+const STAND_FLAGS: u8 = 15
+const LEFT_ARM: u8 = 18
+const RIGHT_ARM: u8 = 19
+const ROTATIONS: i32 = 9
+const INVISIBLE: u8 = 0x20
+const MARKER: u8 = 0x18
+const SMALL: u8 = 0x01
+
+/// The clients that get stands: from 1.9 on, which can hold something in either hand, to 1.19.3.
+const HANDS: i32 = 107
+const DISPLAYS: i32 = 762
+
+/// The first client (1.16) for which a stand is as bright as the brightest place it reaches into, and the first (1.14) for which one that isn't small is as bright as its feet
+/// before that. An older one takes the light this far above them (`EntityArmorStand.getEyeHeight`, 1.9.4 to 1.13.2 jars).
+const BRIGHTEST: i32 = 735
+const FLAT: i32 = 477
+const EYES: f64 = 1.7775
+
+/// The first client (1.12) whose bed isn't a flat item, and an item that is: a diamond.
+const BEDS: i32 = 335
+const DIAMOND: i32 = 1035
+
 /// How a display draws its item: as in an item frame (`ItemDisplayContext.FIXED`).
 const IN_A_FRAME: u8 = 8
 
@@ -37,7 +67,9 @@ const BEHIND: f64 = 0.25
 const BOARD: f64 = 0.25
 const SIZE: f64 = 0.25
 
-/// The turn around y of a shelf that faces north, south, west or east, as the second and last of a quaternion, and its sine and cosine.
+/// The turn around y of a shelf that faces north, south, west or east, in degrees.
+const TURNS: [f64; 4] = [180.0, 0.0, -90.0, 90.0]
+/// The same as the second and last of a quaternion, and its sine and cosine.
 const WAYS: [(f64, f64, f64, f64); 4] = [(1.0, 0.0, 0.0, -1.0), (0.0, 1.0, 0.0, 1.0), (-0.70710678, 0.70710678, -1.0, 0.0), (0.70710678, 0.70710678, 1.0, 0.0)]
 
 /// Shows the client what lies on the shelves around the player, if that is something else than before.
@@ -46,33 +78,120 @@ pub fn lay_out(ctx: mut Ctx<Store>) ! Error {
     if words.is_empty() { return }
     // All of this can wait, and stays in order among itself.
     var gone = List<i32>()
-    for one in words { if let Word.Goes(id) = one { gone.push(id) } }
+    var holds = List<Held?>()
+    for one in words {
+        match one {
+            Word.Goes(id) => {
+                gone.push(id)
+                _ = lets_go(mut ctx, id)
+                holds.push(none)
+            },
+            Word.Shows(id, _, facing, place, low, thing, shut, new) => {
+                let held = held_there(ctx, facing, place, low, thing, shut)
+                // A stand that holds something else has its feet somewhere else. So it is another one, and a display that a stand takes the place of goes too.
+                if lets_go(mut ctx, id) or (not new and held != none) { gone.push(id) }
+                if let there = held { ctx.store.shelves.held.insert(id, there.left) }
+                holds.push(held)
+            },
+        }
+    }
     if not gone.is_empty() {
         var w = Writer.new()
         w.varint(i32.wrap(gone.len()))
         for id in gone { w.varint(id) }
         ctx.to_client_later("entity_destroy", w, false)
     }
-    for one in words {
-        if let Word.Shows(id, at, facing, place, low, thing, new) = one {
-            if new { stand(mut ctx, id, at) }
+    for (i, one) in words.enumerate() {
+        if let Word.Shows(id, at, facing, place, low, thing, _, new) = one {
+            if let held = holds[i] {
+                try holding(mut ctx, id, at, held, thing)
+                continue
+            }
+            if new or gone.contains(id) { stand(mut ctx, id, ITEM_DISPLAY, (f64(at.x) + 0.5, f64(at.y), f64(at.z) + 0.5), 0.0) }
             try show(mut ctx, id, facing, place, low, thing)
         }
     }
 }
 
-// A display in the middle of the lower side of block `at`.
-fn stand(ctx: mut Ctx<Store>, id: i32, at: Position) {
+// How a stand holds `thing` in place `place` of a shelf, for a client that has no displays. None if it can't, or would be in a solid block, which is black.
+fn held_there(ctx: Ctx<Store>, facing: i32, place: i32, low: bool, thing: Thing, shut: i32) -> Held? {
+    let client = ctx.words.client
+    if client < HANDS or client >= DISPLAYS or thing.modelled { return none }
+    let (known, packed) = known_as(ctx, thing.item) else return none
+    var kind = hold_of(known) else return none
+    // Its model there is a bed that stands on its foot.
+    if kind.leans != 0.0 and client < BEDS {
+        if packed { return none }
+        let flat = hold_of(DIAMOND) else return none
+        kind = flat
+    }
+    let held = hold(client, kind, TURNS[usize.wrap(facing)], f64(place - 1) * APART, BEHIND, if low { 0.5 - BOARD } else { 0.5 }, low)
+    if client >= BRIGHTEST { return some(held) }
+    let lit = held.feet.1 + (if client < FLAT and not held.small { EYES } else { 0.0 })
+    let dark = (lit < 0.0 and shut & BELOW != 0) or (lit >= 1.0 and shut & ABOVE != 0)
+    return if dark { none } else { some(held) }
+}
+
+// The item of 26.4 whose model the client draws for `item`, and whether it has that from the pack: its own, or that of its stand-in.
+fn known_as(ctx: Ctx<Store>, item: i32) -> (i32, bool)? {
+    if let looks = ctx.store.down.looks { if looks.draws(item) { return some((item, true)) } }
+    let maps = load()
+    let down = maps.chain(ctx.from, ctx.words.client) else return none
+    let up = maps.chain(ctx.words.client, ctx.from) else return none
+    let there = maps.trace(down, Registry.Item, item) else return none
+    let known = maps.trace(up, Registry.Item, there) else return none
+    return some((known, false))
+}
+
+// Stand `id` with `thing` in its hand.
+fn holding(ctx: mut Ctx<Store>, id: i32, at: Position, held: Held, thing: Thing) ! Error {
+    stand(mut ctx, id, ARMOR_STAND, (f64(at.x) + 0.5 + held.feet.0, f64(at.y) + held.feet.1, f64(at.z) + 0.5 + held.feet.2), held.yaw)
+    var w = Writer.new()
+    w.varint(id)
+    for (index, flags) in [(FLAGS, INVISIBLE), (STAND_FLAGS, if held.small { MARKER | SMALL } else { MARKER })] {
+        w.u8(index)
+        w.varint(BYTE)
+        w.u8(flags)
+    }
+    w.u8(if held.left { LEFT_ARM } else { RIGHT_ARM })
+    w.varint(ROTATIONS)
+    for turned in [held.pose.0, held.pose.1, held.pose.2] { w.f32(f32.nearest(turned)) }
+    w.u8(END)
+    ctx.to_client_later("entity_metadata", w, false)
+    w = Writer.new()
+    w.varint(id)
+    w.u8(hand(held.left))
+    var stack = Reader.new(thing.stack.copy())
+    try ctx.store.down.slot(mut stack, mut w, false)
+    ctx.to_client_later("entity_equipment", w, false)
+}
+
+// Entity `id` is about to go. Whether it is a stand that holds something. Before 1.14 a game draws what is gone until its next tick, with what has come in its place, so the
+// stand's hand is empty first.
+fn lets_go(ctx: mut Ctx<Store>, id: i32) -> bool {
+    let left = ctx.store.shelves.held.remove(id) else return false
+    if ctx.words.client >= FLAT { return true }
+    var w = Writer.new()
+    w.varint(id)
+    w.u8(hand(left))
+    w.varint(0)
+    ctx.to_client_later("entity_equipment", w, false)
+    return true
+}
+
+fn hand(left: bool) -> u8 { return if left { 1 } else { 0 } }
+
+// Entity `id`, turned by `yaw` degrees.
+fn stand(ctx: mut Ctx<Store>, id: i32, kind: i32, at: (f64, f64, f64), yaw: f64) {
     var w = Writer.new()
     w.varint(id)
     w.uuid(Uuid { most: UUIDS, least: i64(id) })
-    w.varint(ITEM_DISPLAY)
-    w.f64(f64(at.x) + 0.5)
-    w.f64(f64(at.y))
-    w.f64(f64(at.z) + 0.5)
-    // It doesn't move, and isn't turned.
+    w.varint(kind)
+    for v in [at.0, at.1, at.2] { w.f64(v) }
+    // It doesn't move.
     w.u8(0)
-    for _ in 0..3 { w.u8(0) }
+    let turned = u8.wrap(i32.saturate(yaw / 360.0 * 256.0))
+    for by in [0u8, turned, turned] { w.u8(by) }
     w.varint(0)
     ctx.to_client_later("spawn_entity", w, false)
 }
