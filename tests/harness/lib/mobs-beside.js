@@ -60,10 +60,10 @@ const looks = (n, own) => [
 const TURNS = [
   [gets('weapon.mainhand', 'copper_ingot'), gets('weapon.offhand', 'torch'), gets('armor.head', 'copper_helmet')],
   ['execute as @e[tag=beside,sort=random,limit=5] at @s run ride @s mount @e[tag=beside,distance=0.1..,sort=nearest,limit=1]', gets('armor.body', 'copper_horse_armor'), gets('saddle', 'saddle')],
-  looks(1, { fox: 'Type:"red"', mooshroom: 'Type:"red"', cat: 'variant:"minecraft:red"', wolf: 'variant:"minecraft:ashen"', villager: 'VillagerData:{type:"minecraft:snow",profession:"minecraft:farmer",level:2}', enderman: 'carriedBlockState:{Name:"minecraft:copper_lantern"}', mannequin: 'pose:"crouching"' }),
+  looks(1, { fox: 'Type:"red"', mooshroom: 'Type:"red"', cat: 'variant:"minecraft:red"', wolf: 'variant:"minecraft:ashen"', villager: 'VillagerData:{type:"minecraft:snow",profession:"minecraft:farmer",level:2}', enderman: 'carriedBlockState:"minecraft:copper_lantern"', mannequin: 'pose:"crouching"' }),
   [gets('weapon.mainhand', 'bow'), gets('armor.head', 'carved_pumpkin'), each('damage @s 1 minecraft:generic')],
   [each('ride @s dismount'), gets('weapon.offhand', 'shield'), gets('armor.chest', 'air'), gets('armor.body', 'air'), gets('saddle', 'air')],
-  looks(2, { fox: 'Type:"snow"', mooshroom: 'Type:"brown"', cat: 'variant:"minecraft:tabby"', wolf: 'variant:"minecraft:snowy"', villager: 'VillagerData:{type:"minecraft:desert",profession:"minecraft:mason",level:5}', enderman: 'carriedBlockState:{Name:"minecraft:dirt"}', mannequin: 'pose:"swimming"' }),
+  looks(2, { fox: 'Type:"snow"', mooshroom: 'Type:"brown"', cat: 'variant:"minecraft:tabby"', wolf: 'variant:"minecraft:snowy"', villager: 'VillagerData:{type:"minecraft:desert",profession:"minecraft:mason",level:5}', enderman: 'carriedBlockState:"minecraft:dirt"', mannequin: 'pose:"swimming"' }),
   [gets('weapon.mainhand', 'air'), gets('armor.head', 'air'), each('summon minecraft:item ~ ~ ~ {Item:{id:"minecraft:iron_sword",count:1}}'), each('summon minecraft:item ~ ~ ~ {Item:{id:"minecraft:copper_helmet",count:1}}')],
   [each('tp @s ~0.3 ~ ~ 90 20'), `effect give ${ALL} minecraft:glowing 1`, each('data modify entity @s CustomName set value "Beside"')],
   [gets('weapon.mainhand', 'copper_spear'), gets('armor.chest', 'elytra'), `effect give ${ALL} minecraft:invisibility 1`, each('tp @s ~-0.3 ~ ~ 0 0')],
@@ -72,15 +72,17 @@ const TURNS = [
 
 /**
  * The functions for `batches`, by their names: for each batch, and for all of them as `all`, `<batch>/summon` puts them there, and `<batch>/turn0` begins what doesn't end by itself.
- * Each turn is two ticks after the one before, and a quarter of them goes and comes again once a round.
+ * Each turn is two ticks after the one before, ten for all of them, and a quarter of them goes and comes again once a round.
  */
 export function functionsOf (batches) {
   const out = {}
+  // One that is large dies into several, each with its tags.
+  const goes = ['execute as @e[tag=again] run data merge entity @s {Size:0}', 'kill @e[tag=again]']
   for (const [name, batch] of [...batches.map((b, n) => [`b${n}`, b.map((mob, i) => [mob, i])]), ['all', batches.flatMap(b => b.map((mob, i) => [mob, i]))]]) {
-    const again = ['kill @e[tag=again]', ...batch.filter(([, i]) => i % 4 === 0).map(([mob, i]) => summonOf(mob, i))]
+    const again = [...goes, ...batch.filter(([, i]) => i % 4 === 0).map(([mob, i]) => summonOf(mob, i))]
     out[`${name}/summon`] = batch.map(([mob, i]) => summonOf(mob, i))
     const turns = [...TURNS, again]
-    for (const [n, turn] of turns.entries()) out[`${name}/turn${n}`] = [...turn, `schedule function beside:${name}/turn${(n + 1) % turns.length} 2t`]
+    for (const [n, turn] of turns.entries()) out[`${name}/turn${n}`] = [...turn, `schedule function beside:${name}/turn${(n + 1) % turns.length} ${name === 'all' ? 10 : 2}t`]
     out[`${name}/end`] = turns.map((_, n) => `schedule clear beside:${name}/turn${n}`)
   }
   return out

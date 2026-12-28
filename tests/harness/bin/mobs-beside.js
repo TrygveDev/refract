@@ -54,6 +54,7 @@ run(async () => {
   })
   const { lines } = backend.proc
   const server = new ServerView(backend, 'Nobody')
+  server.patience = 60000
   const watch = new Watch()
   const { problems } = watch
   const look = (what, least) => watch.look(what, lines, guests, least)
@@ -127,6 +128,8 @@ run(async () => {
     await backend.stop()
   }
   look('the end')
+  const slow = lines.filter(l => /One tick took/.test(l))
+  if (slow.length) console.log(`${slow.length} ticks took long, such as: ${slow.at(-1)}`)
   const joined = come.reduce((sum, g) => sum + g.visits, 0)
   console.log(`${problems.length ? 'FAIL' : 'ok'}: ${kinds.length} kinds of mob in ${batches.length} groups, ${guests.length} players, ${joined} joins beside them, ${guests.reduce((sum, g) => sum + g.loaded, 0)} times with the pack: ${problems.length} problems`)
   if (values.out) writeJson(values.out, { ok: !problems.length, clients: values.clients, answers, kinds, joined, problems, profile: backend.profile })
