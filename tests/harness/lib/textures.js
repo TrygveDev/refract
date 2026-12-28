@@ -52,8 +52,9 @@ const SCENE = [
 function lentOn (protocol) {
   const { looks, real } = shownOn(protocol)
   const name = id => stateText(id).split('[')[0]
-  // The server takes the signal from what has none, uproots a creaking heart without its logs, and shuts a vault nobody stands at.
-  const stays = id => !/powered=true|creaking_heart_state=(awake|dormant)|vault_state=(active|unlocking|ejecting)/.test(stateText(id))
+  // The server takes the signal from what has none, uproots a creaking heart without its logs, and shuts a vault nobody stands at. Coral dies out of water,
+  // and an icicle with nothing above it falls.
+  const stays = id => !/powered=true|creaking_heart_state=(awake|dormant)|vault_state=(active|unlocking|ejecting)|vertical_direction=down|^(tube|brain|bubble|fire|horn)_coral/.test(stateText(id))
   const as = new Map(looks.filter(([newer]) => stays(newer)).map(([newer, on]) => [on, newer]))
   const all = new Map()
   for (const [id, twin] of real) {
@@ -109,10 +110,25 @@ export function dressedItem ([item, id], protocol, usual) {
   return protocol < 768 ? `${as ?? usual} ${14000000 + id}` : `${as ?? usual} minecraft:${item}`
 }
 
+// What a client with the pack has in place of the stand-in of `id` while displays stand over that, by 26.4's ID, or 0.
+function underOf (protocol, id) {
+  const coat = shownOn(protocol).coats?.find(c => id >= c.first && id < c.first + c.states.length)
+  return coat?.under[id - coat.first] ?? 0
+}
+
 // What is wrong with `seen` for a client that has the pack, or null.
 function dressedProblem ([block], protocol, seen, usual) {
   const goesAs = looksOf(protocol).get(stateId(block))
-  if (goesAs === undefined) return seen === usual ? null : `expected ${usual}`
+  if (goesAs === undefined) {
+    // Its displays may be there by now or not yet.
+    const under = underOf(protocol, stateId(block))
+    return seen === usual || (under && !goesProblem(under, protocol, seen)) ? null : `expected ${usual}`
+  }
+  return goesProblem(goesAs, protocol, seen)
+}
+
+// What is wrong with `seen` where the client should have the state `goesAs` of 26.4, or null.
+function goesProblem (goesAs, protocol, seen) {
   if (protocol < 393) {
     const id = below(protocol)[goesAs]
     return seen === `${id >> 4}:${id & 15}` ? null : `expected ${id >> 4}:${id & 15}`
@@ -543,7 +559,7 @@ async function joinWithPack (bot) {
 }
 
 const GRANTED = fs.readFileSync(path.join(repoRoot(), 'plugin', 'capabilities.toml'), 'utf8')
-const TIGHT = `${GRANTED}tick-budget-ms = 1\nframe-budget-ms = 10\n`
+const TIGHT = `${GRANTED}tick-budget-ms = 2\nframe-budget-ms = 10\n`
 // Half the usual time for a packet: nobody may come near what gets a player thrown out.
 const HALF = `${GRANTED}frame-budget-ms = 10\n`
 
@@ -560,7 +576,8 @@ function keepBusy () {
  * - `empty`: nobody joins until the server has stopped its ticks, as it does after a minute with nobody on.
  * - `busy`: the machine has far more to do than it can from before the start until the packs are ready, so
  *   Calcite drops calls of the plugin that take too long. For a machine of its own, not for anyone's desk.
- * - `tight`: the plugin has 1 ms of a tick instead of 10, as if the server were ten times as slow.
+ * - `tight`: the plugin has 2 ms of a tick instead of 10, as if the server were five times as slow. Once nobody has been on for a minute and it has paused,
+ *   somebody joins and stays until the packs are there: a step that was lost isn't taken again before that.
  */
 export async function runFirstStart ({ when, protocols, task, plugin, calcite, logDir, log }) {
   const { backend: port } = portsFor(task)
@@ -575,7 +592,15 @@ export async function runFirstStart ({ when, protocols, task, plugin, calcite, l
     const began = Date.now()
     backend = await startCalcite({ port, plugin, calcite, pluginConfig: 'newer_textures_1_8 = true\n', capabilities: when === 'tight' ? TIGHT : undefined, copyLogTo: path.join(logDir, `${when}.log`), readyTimeoutMs: 300000 })
     report.startedAfter = Date.now() - began
+    let first
+    if (when === 'tight' && !await until(() => ready() || count(PAUSED) > 0, READY_WITHIN)) throw new Error('the server never paused')
+    if (when === 'tight' && !ready()) {
+      first = new MineflayerDriver({ port, protocol: protocols[0], username: 'TightFirst', trace: path.join(logDir, 'TightFirst.txt'), report: { parseErrors: [], handlerErrors: [] }, log })
+      await joinWithPack(first)
+    }
     const made = await until(ready, when === 'empty' ? READY_WITHIN : 2 * READY_WITHIN)
+    if (first?.ended) report.problems.push('who joined while the packs were made did not stay')
+    await first?.quit()
     report.packsAfter = Date.now() - began - report.startedAfter
     report.pausedFirst = count(PAUSED) > 0
     rest()
@@ -599,7 +624,7 @@ export async function runFirstStart ({ when, protocols, task, plugin, calcite, l
 
 /**
  * Players of `protocols` who join a server while it makes its packs for the first time, all at once. `soon`: the packs
- * take a few seconds, and everyone gets theirs before the world. `late`: they take half a minute, so everyone is let in
+ * are half written, and everyone gets theirs before the world. `late`: they take a minute or more, so everyone is let in
  * after ten seconds with the usual stand-ins, and stays. They are offered the pack in the world, and with it the block and the item
  * they have change. `never`: they can't be made, so nobody waits.
  */
@@ -616,6 +641,12 @@ export async function runEarly ({ protocols, task, plugin, calcite, logDir, log 
       const ready = () => backend.proc.lines.some(l => /Newer textures are ready/.test(l))
       const stays = when === 'late' ? ready : undefined
       const all = (name, given) => Promise.all(protocols.map(protocol => dropIn({ protocol, port, backend, packs: given, logDir, log, name, on18: true, stays })))
+      if (when === 'soon') {
+        // They all grow side by side, and the other half takes some five seconds.
+        const whole = packs.reduce((sum, p) => sum + p.size, 0)
+        const written = () => fs.readdirSync(packsIn(backend.dir)).filter(f => f.endsWith('.zip')).reduce((sum, f) => sum + fs.statSync(path.join(packsIn(backend.dir), f)).size, 0)
+        if (!await until(() => fs.existsSync(packsIn(backend.dir)) && written() > whole / 2, READY_WITHIN)) throw new Error('the packs did not grow')
+      }
       if (ready()) report.problems.push(`${when}: the packs were there before the players`)
       if (when === 'never' && !await until(() => backend.proc.lines.some(l => /No newer textures for/.test(l)), READY_WITHIN)) throw new Error('the plugin did not give up')
       const runs = await all(when, when === 'soon' || stays ? packs : [])

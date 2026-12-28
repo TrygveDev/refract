@@ -80,6 +80,8 @@ export function actsOtherwise (protocol, pack = protocol > 47) {
     const found = new Set()
     for (const [id, props] of states(block)) {
       if (protocol < 393 && DERIVED({ block, props })) continue
+      // From 1.9 to 1.12.2 the game sees for itself that a gate is between walls, and lowers it. 1.8 lowers none.
+      if (protocol >= 107 && protocol < 393 && props.in_wall === 'true') continue
       const kind = theirs[down[as.get(id) ?? id]]
       if (!kind || !server[id]) throw new Error(`Protocol ${protocol} has no shape for ${block.name}`)
       // Nobody can click what there is nothing of to aim at, such as air.
