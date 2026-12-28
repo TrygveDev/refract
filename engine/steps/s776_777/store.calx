@@ -25,6 +25,8 @@ pub struct Cushion {
     pub at: Place
     /// `DyeColor`: 0 is white, which a new cushion has (`Cushion.DEFAULT_COLOR`).
     pub color: i32
+    /// Whether the client has something else to see there, the cushion itself with Refract's pack (`likeness`). What is there for it can still be clicked.
+    pub hidden: bool = false
     /// The first ID of what is seen of it (`cushions.parts`).
     pub seen: i32
 }

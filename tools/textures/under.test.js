@@ -33,7 +33,7 @@ test('a vine that hangs on nothing lies under what is climbed, up to 1.12.2', ()
 })
 
 /** What a block of a newer game is and what it goes as, and what a client has besides: `own` with [name, what it is], and `empty` ones. */
-function lying (real, standIn, { own = [], empty = [], block = {}, wet = false, spots = [] } = {}) {
+function lying (real, standIn, { own = [], empty = [], block = {}, wet = false, spots = [], open = false } = {}) {
   const is = ({ key = 0, collision = [], outline = POST, hard = 0, light = 0, ...rest }) => ({ key, collision, outline, hard, light, dims: 0, solid: false, moved: false, replaced: false, ...rest })
   const files = new Map()
   const all = [['old', standIn], ...own, ...empty.map((e, i) => [`empty_${i}`, e])].map(([name, { wet = false, kind = name, box = [[6, 0, 6], [10, 10, 10]], ...given }], id) => {
@@ -47,9 +47,21 @@ function lying (real, standIn, { own = [], empty = [], block = {}, wet = false, 
   // The newest game has the block itself first, which comes down as the stand-in.
   const down = [0, ...all.map((_, i) => i)]
   const find = beneath({ client, chosen, protocol: 404, down })
-  const found = find({ facts: { class: 'New', sound: 'any' }, ...block }, { is: is(real), states: [0], wet, shape: { covers: { north: 0n, south: 0n, west: 0n, east: 0n, up: 0n, down: 0n } } }, { form: { id: -1, spots, boxes: [] } })
+  const found = find({ facts: { class: 'New', sound: 'any' }, ...block }, { is: is(real), states: [0], wet, shape: { covers: { north: 0n, south: 0n, west: 0n, east: 0n, up: 0n, down: 0n } } }, { form: { id: -1, spots, boxes: [] } }, open)
   return found && (found.as === undefined ? found : all[down[found.as]].block)
 }
+
+test('a chest whose lid is up lies over what is nearest of all that is not drawn, dry or in water as it is', () => {
+  const [chest, cube, tall] = [[1, 14, 15], [0, 16, 16], [1, 15, 15]].map(([from, up, to]) => [[from, 0, from, to, up, to]])
+  const real = { collision: chest, outline: chest }
+  const empty = [cube, tall].map(box => ({ collision: box, outline: box }))
+  const facts = { class: 'CopperChestBlock', sound: 'any' }
+  assert.equal(lying(real, { ...real, kind: 'ChestBlock' }, { empty, block: { facts }, open: true }), 'empty_1')
+  // Neither would do for one that is always there: they are larger, and take no click.
+  assert.equal(lying(real, { ...real, kind: 'ChestBlock' }, { empty, block: { facts } }), null)
+  assert.equal(lying(real, { ...real, kind: 'ChestBlock' }, { empty: [{ ...empty[1], wet: true }, empty[0]], block: { facts }, open: true }), 'empty_1')
+  assert.equal(lying(real, { ...real, kind: 'ChestBlock' }, { own: [['other', real]], block: { facts }, open: true }), null)
+})
 
 test('a small block lies over one that the pack draws nothing for', () => {
   assert.equal(lying({}, {}, { empty: [{}] }), 'empty_0')

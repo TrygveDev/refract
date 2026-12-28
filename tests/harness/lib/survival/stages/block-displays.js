@@ -1,8 +1,10 @@
 // The newer blocks that keep their stand-in and have displays over it (docs/dev/LEGACY_TEXTURES.md, "Displays over a stand-in"). Nothing can
 // touch a display, so all there is to see is whether it is there: over that block, all of it, and no longer than the block is.
-import { COAT_NUMBERS as FIRST, DISPLAYS, STRETCH, UPRIGHT, feet } from '../../../../../tools/textures/coats.js'
-import { MOST_USES, shownOn, stateText } from '../../../../../tools/textures/shown.js'
+import { HINGE, TURN } from '../../../../../tools/textures/code.js'
+import { COAT_NUMBERS as FIRST, DISPLAYS, STRETCH, feet } from '../../../../../tools/textures/coats.js'
+import { LID, MOST_USES, UPRIGHT, modelOf, shownOn, sideOf, stateText, wayOf } from '../../../../../tools/textures/shown.js'
 import { below } from '../../../../../tools/textures/mappings.js'
+import { turned } from '../../../../../tools/textures/states.js'
 import { shapesOf } from '../../../../../tools/blocks/shapes.mjs'
 import { off } from '../../real-client/clicks.js'
 import { at, spot } from '../context.js'
@@ -20,6 +22,8 @@ export const CLOSE = 16
 /** The place beside a block that a model is shown from. */
 const BESIDE = [[0, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0]]
 export const EYES = 1.62
+/** How far the lid of a chest is shown from the middle of its block, as a display turns what it shows about its own middle: at the hinge. */
+const hinged = id => turned(HINGE, { y: TURN[/facing=(\w+)/.exec(stateText(id))[1]] }).map(n => n / 16 - 0.5)
 /** A coat is moved a little toward the player, and more the farther off it is: so much at most up to `FAR`, and up to 100 blocks (`RINGS` and `SLACK` in laid.calx). */
 const NEAR = 0.01
 const NEARER = 0.09
@@ -49,8 +53,8 @@ function worn ({ item }, wears) {
 }
 
 /** The displays the client has of ours, by their ID: { number, at }, with the middle of what each draws. `sides` has the side each model is shown from,
- *  the client's world lies `lift` above the server's, and `wears` is for `worn`. */
-function shown (packets, protocol, sides, lift, wears) {
+ *  `hinges` how far those that are a lid are from there, the client's world lies `lift` above the server's, and `wears` is for `worn`. */
+function shown (packets, protocol, { sides, hinges }, lift, wears) {
   const [moved, scale, item] = protocol >= 764 ? [11, 12, 23] : [10, 11, 22]
   const all = new Map()
   const place = ({ x, y, z }) => ({ x, y: y - lift, z })
@@ -72,7 +76,8 @@ function shown (packets, protocol, sides, lift, wears) {
     // A stand is in the place its model is shown from, as far above the floor as the model itself knows.
     const side = sides.get(d.number - FIRST)
     const by = d.by ?? BESIDE[side].map((n, i) => (i === 1 ? 0.5 - feet(protocol, side) : 0) - n)
-    return { number: d.number, high: d.high ?? 1, at: [d.x + by[0], d.y + by[1], d.z + by[2]] }
+    const hinge = hinges.get(d.number - FIRST) ?? [0, 0, 0]
+    return { number: d.number, high: d.high ?? 1, at: [d.x, d.y, d.z].map((n, i) => n + by[i] - hinge[i]) }
   })
 }
 
@@ -91,14 +96,17 @@ export default {
     const goesAs = wears.map(id => below(protocol, 'item')[id]).map(id => protocol < 393 ? id >> 4 : id)
     // A stand-in that lends itself to another block is shown as a state just like it.
     const usual = new Map([...looks, ...real])
-    const sides = new Map(coats.flatMap(c => c.states.flat().map(m => [c.model + (m >> 3), (m & 7) % UPRIGHT])))
-    const flat = new Set(coats.flatMap(c => c.states.flat().filter(m => (m & 7) === UPRIGHT).map(m => c.model + (m >> 3))))
+    const places = {
+      sides: new Map(coats.flatMap(c => c.states.flat().map(m => [c.model + modelOf(m), sideOf(m)]))),
+      hinges: new Map(coats.flatMap(c => c.states.flatMap((models, i) => models.filter(m => wayOf(m) === LID).map(m => [c.model + modelOf(m), hinged(c.first + i)]))))
+    }
+    const flat = new Set(coats.flatMap(c => c.states.flat().filter(m => wayOf(m) === UPRIGHT).map(m => c.model + modelOf(m))))
     const heard = listen(client)
     const start = Date.now()
     const lift = client.lift ?? 0
-    const now = () => shown(heard.since(start, PACKETS), protocol, sides, lift, goesAs)
+    const now = () => shown(heard.since(start, PACKETS), protocol, places, lift, goesAs)
     // One of each kind, in the state with the most models, or one that stands: all stairs of a kind have the same.
-    const ranks = ({ models }) => models.length * 2 + models.some(m => (m & 7) === UPRIGHT)
+    const ranks = ({ models }) => models.length * 2 + models.some(m => wayOf(m) === UPRIGHT)
     const kinds = [...Map.groupBy(coats, c => c.pattern).values()].map(([one]) => {
       const dry = one.states.map((models, i) => ({ id: one.first + i, models, lies: one.under[i], small: one.near[i], leans: protocol < DISPLAYS ? 0 : leaning(one.first + i) })).filter(s => !/waterlogged=true/.test(stateText(s.id)))
       return dry.reduce((a, b) => ranks(b) > ranks(a) ? b : a)
@@ -117,8 +125,8 @@ export default {
     }
     // `eye` as [x, y, z]: what is shown from a side has to be there for who can see that side, and may be for who nearly can.
     const wanted = ({ models, pos: { x, y, z } }, [ex, ey, ez]) => models.map(m => ({
-      model: m >> 3,
-      must: [true, ey < y, ey > y + 1, ez < z, ez > z + 1, ex < x, ex > x + 1][(m & 7) % UPRIGHT]
+      model: modelOf(m),
+      must: [true, ey < y, ey > y + 1, ez < z, ez > z + 1, ex < x, ex > x + 1][sideOf(m)]
     }))
     /** Those that are over nothing. */
     const stray = eye => now().filter(d => !placed.some(b => isOver(d, b, eye)))
@@ -185,7 +193,7 @@ export default {
       await ctx.idle(1500)
       const since = Date.now()
       await server.order(`execute in minecraft:overworld run tp ${ctx.username} 8.5 -60 8.5 0 0`)
-      const anew = () => shown(heard.since(since, PACKETS), protocol, sides, lift, goesAs)
+      const anew = () => shown(heard.since(since, PACKETS), protocol, places, lift, goesAs)
       if (!await ctx.until(() => placed.every(b => anew().some(d => isOver(d, b))), 8000)) ctx.problem('back from the Nether the client wasn\'t shown all of them again')
       await ctx.until(() => client.bot?.entity.onGround ?? true, 5000)
       await ctx.idle(500)

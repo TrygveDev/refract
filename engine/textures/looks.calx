@@ -13,7 +13,7 @@
 ///   bases:  only there: item, uses, items that go as it, and how many of them wear out
 ///   states: first since, count, target, step
 ///   coats:  items: the ones they go as; patterns: count of states, and for each of those its count of models and their
-///           numbers among the block's times 8, plus which side of the block it is shown from, or 7 (`Model`); blocks: first state since, pattern, first model, which of the items
+///           numbers among the block's times 16, plus which side of the block it is shown from, 7 for a lid or 8 for upright planes (`Model`); blocks: first state since, pattern, first model, which of the items
 ///   mobs:   type, which of the type's looks times 2, plus 1 if it is a baby's, how wide its shadow is and how high it stands in hundredths of a block, and its layers: which shape
 ///           times 32, plus 1 if it shines, 2 if it is dyed, 4 if it has models for when it is hurt, 8 if it never turns red and 16 if its models are at `MOB_PLACES`, and the number of its first model behind `MOB_BASE` and one more, or 0 for what the mob has inside.
 ///           Where items are told apart by wear, that number is the wear, and behind it the item that has it. Then which of `MOB_PLACES`, if any, and what it can
@@ -130,7 +130,12 @@ impl Coats {
         let (block, at) = self.find(state) else return none
         let (pattern, first, item) = (self.blocks[block].pattern, self.blocks[block].model, self.blocks[block].item)
         if self.patterns[pattern][at].is_empty() { return none }
-        return some((item, self.patterns[pattern][at].map(|n| Model { number: self.base + first + (n >> 3), side: side_of(n), upright: n & 7 == UPRIGHT })))
+        return some((item, self.patterns[pattern][at].map(|n| Model {
+            number: self.base + first + model_of(n),
+            side: side_of(n),
+            lid: if way_of(n) == LID { 1 + i32.wrap(at) / WAYS } else { 0 },
+            upright: way_of(n) == UPRIGHT,
+        })))
     }
 
     /// How many models lie over `state`, without looking at them: 0 for nearly every one.
@@ -139,12 +144,23 @@ impl Coats {
         return i32.wrap(self.patterns[self.blocks[block].pattern][at].len())
     }
 
-    /// What lies under the models of `state`.
+    /// What lies under the models of `state`. For a chest that is its stand-in (`raised`).
     pub fn under(self, state: i32) -> Under {
         let (block, at) = self.find(state) else return Under {}
-        let code = self.codes[self.blocks[block].pattern][at]
+        let pattern = self.blocks[block].pattern
+        if self.has_lid(pattern, at) { return Under {} }
+        let code = self.codes[pattern][at]
         return Under { place: code >> 4, leans: (code >> 2) & 3, unseen: code & UNSEEN != 0, close: code & CLOSE != 0 }
     }
+
+    /// What lies under a chest while its lid is up, as `Under.place`: something drawn as nothing, or the lid of the client's own chest would show. 0 if there is nothing for it, and for all else.
+    pub fn raised(self, state: i32) -> i32 {
+        let (block, at) = self.find(state) else return 0
+        let pattern = self.blocks[block].pattern
+        return if self.has_lid(pattern, at) { self.codes[pattern][at] >> 4 } else { 0 }
+    }
+
+    fn has_lid(self, pattern: usize, at: usize) -> bool { return self.patterns[pattern][at].any(|n| way_of(n) == LID) }
 
     /// The state of 26.4.1 the client has under the models of `state`, if that isn't the usual stand-in.
     pub fn lies(self, state: i32) -> i32? {
@@ -162,7 +178,7 @@ impl Coats {
                 if out & 7 < 7 { out += 1 }
                 continue
             }
-            var bit = 4 << (n & 7)
+            var bit = 4 << side_of(n)
             if out & (bit * 0o10101) == bit * 0o10101 { continue }
             while out & bit != 0 {
                 out = out ^ bit
@@ -203,7 +219,7 @@ impl Coats {
         for n in hidden { if n >= COAT_BASE - MODEL_BASE { past.insert(n) } }
         // An item's numbers are all in one file, so those of a block are there or are not. On 1.8 each of its pictures is in the file of another item.
         let left = self.blocks.filter(|b| if self.base == 0 {
-            not self.patterns[b.pattern].any(|models| models.any(|n| past.contains(self.key(b.item, b.model + (n >> 3)))))
+            not self.patterns[b.pattern].any(|models| models.any(|n| past.contains(self.key(b.item, b.model + model_of(n)))))
         } else {
             not past.contains(self.key(b.item, self.base + b.model))
         })
@@ -220,7 +236,8 @@ impl Coats {
                 for (at, code) in codes.enumerate() {
                     if code >> 4 != i32.wrap(i) + 1 or code & UNSEEN == 0 { continue }
                     out.codes[p][at] = 0
-                    out.patterns[p][at].clear()
+                    // A chest is as before, and its lid stays shut.
+                    if not self.has_lid(p, at) { out.patterns[p][at].clear() }
                 }
             }
         }
@@ -233,10 +250,11 @@ impl Coats {
         var out: List<(i32, i32)> = []
         if self.unders.is_empty() { return out }
         var places: List<List<i32>> = []
-        for codes in self.codes {
+        for (p, codes) in self.codes.enumerate() {
             var seen: List<i32> = []
-            for code in codes {
-                let place = code >> 4
+            for (at, code) in codes.enumerate() {
+                // What lies under a chest is there for a moment.
+                let place = if self.has_lid(p, at) { 0 } else { code >> 4 }
                 if place > 0 and not seen.contains(place) { seen.push(place) }
             }
             places.push(seen)
@@ -264,15 +282,25 @@ pub struct Model {
     /// 0 for one that is as bright as the block's own place. One that fills a side of the block is as bright as the place beside it:
     /// 1 to 6 for the one below, above, and to the north, south, west and east.
     pub side: i32
+    /// For the lid of a chest, whose hinge is in the middle of the model, where the chest looks: 1 to 4 for north, south, west and east. 0 for all else.
+    pub lid: i32 = 0
     /// It is made of upright planes that lie almost flat in it, and a display makes it as high as they are and turns it (`shows` in `steps.s777_778.coats`).
     pub upright: bool = false
 }
 
-// What one of those has in place of its side (`UPRIGHT` in tools/textures/coats.js). It is shown from the block's own place.
-const UPRIGHT: i32 = 7
+// What a lid and one of those have in place of a side, as they are shown from the block's own place (`LID` and `UPRIGHT` in tools/textures/shown.js).
+const LID: i32 = 7
+const UPRIGHT: i32 = 8
+// How many states of a chest look one way: three types, dry or in water.
+const WAYS: i32 = 6
 
-// Which side of its block model `n` of a pattern is shown from.
-fn side_of(n: i32) -> i32 { return if n & 7 == UPRIGHT { 0 } else { n & 7 } }
+// A number in a pattern is a model, by its place among its block's, and in the lowest bits the side it is shown from or one of the two above (`packed` in tools/textures/shown.js).
+const WAY_BITS: i32 = 4
+fn model_of(n: i32) -> i32 { return n >> WAY_BITS }
+fn way_of(n: i32) -> i32 { return n & ((1 << WAY_BITS) - 1) }
+
+// Which side of its block it is shown from.
+fn side_of(n: i32) -> i32 { return if way_of(n) < LID { way_of(n) } else { 0 } }
 
 /// The number of the model of a coat is this plus its place among those of its pack.
 pub const COAT_BASE: i32 = 14100000
@@ -543,6 +571,8 @@ fn lies_in(r: mut Reader, state: i32) -> i32? ! WireError {
     for _ in from..state { try skip_state(mut r) }
     let place = (try r.varint()) >> 4
     if place == 0 { return none }
+    // Under a chest it lies while the lid is up, and that is a moment (`Coats.raised`).
+    for _ in 0usize..(try r.count(MOST)) { if way_of(try r.varint()) == LID { return none } }
     r.seek(unders)
     _ = try r.count(MOST)
     try r.skip_varints(usize.wrap(place - 1))

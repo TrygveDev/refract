@@ -3202,6 +3202,33 @@ fn displays_over_stand_ins(from: usize) ! Error {
 }
 
 @test
+fn a_side_a_lid_and_crossed_planes_are_told_apart() {
+    // Up to 1.21.8 there are eight kinds of copper chests to show, each with 24 states.
+    for (client, chests) in [(762, 192), (767, 192), (772, 192), (773, 0), (777, 0)] {
+        let coats = looks_for(client).coats
+        var (sides, lids, upright) = (0, 0, 0)
+        for (first, count) in coats.runs() {
+            for state in first..first + count {
+                let (_, models) = coats.of(state) else continue
+                for m in models {
+                    assert(m.side >= 0 and m.side <= 6 and m.lid >= 0 and m.lid <= 4, "{client}: {state}")
+                    if m.side != 0 { sides += 1 }
+                    if m.lid != 0 {
+                        assert(m.side == 0 and not m.upright and state >= COPPER_CHEST and state < COPPER_CHEST + chests, "{client}: {state}")
+                        lids += 1
+                    }
+                    if m.upright {
+                        assert(m.side == 0 and models.len() == 1, "{client}: {state}")
+                        upright += 1
+                    }
+                }
+            }
+        }
+        assert(lids == chests and sides > 0 and upright > 0, "{client}: {sides}, {lids}, {upright}")
+    }
+}
+
+@test
 fn crossed_planes_come_flat_and_are_stretched_and_turned_by_their_display() ! Error {
     // Once as wide and 8192 times as high, as VECTOR3.
     let high = "3f800000460000003f800000"
