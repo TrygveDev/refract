@@ -223,10 +223,12 @@ export default {
     const deaf = listen(client, (name, p) => { if (name === 'abilities') walks.push(p.walkingSpeed) })
     // The way a game from 1.21.2 to 1.21.10 is told that others hold up what is in the player's main hand.
     let heldUp = null
+    let hands = []
     const blind = listen(eye.client, (name, p) => {
       if (name !== 'entity_equipment' || p.entityId !== client.selfId()) return
       const hand = p.equipments?.find(e => e.slot === 0)
       if (hand) heldUp = hand.item.components?.find(c => c.type === 'consumable')?.data.animation ?? null
+      if (hand) hands.push(`${hand.item.itemId ?? 'nothing'} ${heldUp}`)
     })
     try {
       // Begins with the button, and is over when it is let go.
@@ -234,6 +236,7 @@ export default {
         const what = item.replace(/\[.*/, '')
         await start(item)
         walks = []
+        const before = hands.splice(0)
         const during = await hold(ctx, 900, { during: usesIt })
         // Refract tells for a spear up to 1.21.10. A game before 1.21.2 that stands quite still says nothing by itself, so
         // it is asked in every tick (`engine/steps/s773_774/spears.calx`).
@@ -243,7 +246,7 @@ export default {
         if (after) ctx.problem(`${what}: still used a second after the button was let go`)
         // A spear is a sword there, which has no way to be used by itself.
         const up = what === 'iron_spear' && protocol >= 768 && protocol < 774
-        if ((heldUp === 'block') !== up) ctx.problem(`${what}: others are ${up ? 'not ' : ''}told to hold it up as a shield is`)
+        if ((heldUp === 'block') !== up) ctx.problem(`${what}: others are ${up ? 'not ' : ''}told to hold it up as a shield is (in the hand before the use: ${before.join(', ') || 'nothing told'}; since: ${hands.join(', ') || 'nothing told'})`)
         const zooms = walks.map(speed => speed < 0).join()
         const expected = what === 'spyglass' && protocol < 755 ? 'true,false' : ''
         if (zooms !== expected) ctx.problem(`${what}: walking speeds ${walks.join(', ') || 'none'} came for the view`)
