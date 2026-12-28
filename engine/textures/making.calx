@@ -87,8 +87,8 @@ pub interface Host {
 }
 
 pub const FOLDER: str = "textures"
-/// What the changed files are made from. As long as this is there, the pieces are not all there or not whole.
-const ORIGINALS: str = "textures/originals.bin"
+/// What the changed files are made from, a file for each lot (`recipe`). As long as one of these is there, the pieces are not all there or not whole.
+const ORIGINALS: str = "originals"
 /// As long as this is there, packs are being made, and any of them can be half of one.
 const HALFWAY: str = "textures/halfway.bin"
 const PIECE: str = "piece-"
@@ -242,6 +242,9 @@ fn piece_name(piece: usize) -> String {
     return "{PIECE}{piece}-{recipe().pieces[piece].crc}.bin"
 }
 
+// Where a lot of what the changed files are made from is, until they are made.
+fn lot_file(lot: usize) -> String { return "{FOLDER}/{ORIGINALS}-{lot}.bin" }
+
 /// Where a pack is in the plugin's files.
 pub fn path_of(hash: String) -> String {
     return "{FOLDER}/{hash}.zip"
@@ -268,7 +271,7 @@ fn go<H: Host>(h: mut H, now: mut Now, step: u32, place: usize) ! Error {
     if now.held != 0 { return }
     try h.step(match step {
         FETCHED => Ask.Fetch(place),
-        CHANGING => Ask.Read(String(ORIGINALS)),
+        CHANGING => Ask.Read(lot_file(recipe().lot_of(place))),
         PACKING if piece_at(Spot.of(place)) < recipe().ours() => Ask.Read(piece_file(piece_at(Spot.of(place)))),
         // Nothing is needed but an answer.
         _ => Ask.List,
@@ -325,7 +328,7 @@ fn clear<H: Host>(h: mut H, now: Now) {
     var left = List<String>()
     if now.whole == 0 {
         for i in 0usize..recipe().ours() { left.push(piece_file(i)) }
-        left.push(String(ORIGINALS))
+        for i in 0usize..recipe().lots() { left.push(lot_file(i)) }
     }
     if now.making != 0 {
         for i in 0usize..h.packs() { if now.making & ~now.made & bit(i) != 0 { left.push(path_of(h.sha1(i))) } }
@@ -430,7 +433,7 @@ fn listed<H: Host>(h: mut H, now: mut Now, finished: bool, answer: Answer) ! Err
         let text = if answer.ok { String.from_utf8(answer.data.copy()) ?? String() } else { String() }
         let there = text.split("\n")
         // What was under way when the server stopped can't be trusted.
-        let fetching = there.any(|name| "{FOLDER}/{name}" == ORIGINALS)
+        let fetching = there.any(|name| name.starts_with(ORIGINALS))
         let making = there.any(|name| "{FOLDER}/{name}" == HALFWAY or name.starts_with(PIECE_BEFORE))
         var wanted = List<String>()
         now.made = 0
@@ -502,7 +505,7 @@ fn fetched<H: Host>(h: mut H, now: mut Now, part: usize, answer: Answer) ! Error
     now.failed = 0
     now.retry = 0
     try add(mut h, now, piece_file(taken.piece), taken.first, taken.source)
-    try add(mut h, now, String(ORIGINALS), part == 0, taken.originals)
+    for (lot, begins, bytes) in taken.originals { try add(mut h, now, lot_file(lot), begins, bytes.copy()) }
     if part + 1 < h.parts() {
         try go(mut h, mut now, FETCHED, part + 1)
     } else {
@@ -524,6 +527,7 @@ fn changing<H: Host>(h: mut H, now: mut Now, start_at: usize, answer: Answer) ! 
     try went(answer, "read")
     var from = start_at
     var room = now.room()
+    let lot = recipe().lot_of(start_at)
     loop {
         let made = try h.change(from, room, answer.data)
         try add(mut h, now, piece_file(made.piece), made.first, made.source.copy())
@@ -531,12 +535,13 @@ fn changing<H: Host>(h: mut H, now: mut Now, start_at: usize, answer: Answer) ! 
         from = next
         room = made.room
         if room == 0 {
+            if recipe().lot_of(from) != lot { try h.ask(Ask.Delete(lot_file(lot)), now.number(GONE, 0)) }
             try go(mut h, mut now, CHANGING, from)
             return
         }
     }
     now.whole = FETCHED_NOW
-    try h.ask(Ask.Delete(String(ORIGINALS)), now.number(GONE, 0))
+    try h.ask(Ask.Delete(lot_file(lot)), now.number(GONE, 0))
     if not h.keeps() { now.made = 0 }
     try make(mut h, mut now)
 }
@@ -744,8 +749,8 @@ struct Pretend {
     with: i32 = 0
 }
 
-// How many bytes a part gives of what the changed files are made from.
-const ORIGINAL: usize = 1000
+// How many bytes a part gives a lot of what the changed files are made from.
+const ORIGINAL: usize = 100
 // How much room a changed file takes.
 const CHANGE: usize = 100
 
@@ -788,18 +793,23 @@ impl Host for Pretend {
     fn take(self, part: usize, body: List<u8>) -> Taken ! Error {
         assert(body == pretend_originals(part))
         let (piece, first, source) = self.share(part, recipe().pieces.map(|p| p.parts))
-        return Taken { piece: piece, first: first, source: source, originals: body.copy() }
+        let originals = recipe().fills(part).map(|f| (f.0, f.1, body.copy()))
+        return Taken { piece: piece, first: first, source: source, originals: originals }
     }
     fn change(self, from: usize, room: usize, originals: List<u8>) -> Changed ! Error {
-        // All of them are there, and none twice.
-        assert(originals.len() == self.parts() * ORIGINAL)
+        // All of its lot are there, and none twice.
+        let (r, lot) = (recipe(), recipe().lot_of(from))
+        var wanted = List<u8>()
+        for part in 0usize..self.parts() { if r.fills(part).any(|f| f.0 == lot) { wanted.extend(pretend_originals(part)) } }
+        assert(originals == wanted)
         let counts = recipe().pieces.map(|p| p.changed)
         let (piece, first, bytes) = self.share(from, counts)
         var out = Changed { piece: piece, first: first, source: bytes, next: none, room: room.saturating_sub(CHANGE) }
         for i in from + 1..counts.sum() {
             let (at, _, more) = self.share(i, counts)
-            if at != piece or out.room == 0 {
+            if at != piece or out.room == 0 or r.lot_of(i) != lot {
                 out.next = some(i)
+                if r.lot_of(i) != lot { out.room = 0 }
                 break
             }
             out.source.extend(more)
@@ -1145,7 +1155,7 @@ fn what_the_packs_are_made_of_is_fetched_again_while_they_are_served() {
     whole.starts()
     _ = whole.runs(1000)
     // One that is gone, one from another Refract, and a server that stopped while it fetched them. None of the packs is made again.
-    let cases: List<(str, str)> = [("textures/piece-3-", ""), ("textures/piece-0-", "textures/piece-0-17.bin"), ("", ORIGINALS)]
+    let cases: List<(str, str)> = [("textures/piece-3-", ""), ("textures/piece-0-", "textures/piece-0-17.bin"), ("", "textures/originals-3.bin"), ("", "textures/originals.bin")]
     for (gone, left) in cases {
         var h = whole.copy()
         for (path, _) in whole.files { if gone != "" and path.starts_with(gone) { _ = h.files.remove(path) } }
@@ -1160,7 +1170,7 @@ fn what_the_packs_are_made_of_is_fetched_again_while_they_are_served() {
         for (path, bytes) in whole.files { assert(h.files[path] == bytes, path) }
         // Without Mojang the packs are as good.
         h = whole.copy()
-        h.files.insert(String(ORIGINALS), [1])
+        h.files.insert(lot_file(0), [1])
         h.refuses = 1000
         h.log = []
         h.serves = []
