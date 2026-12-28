@@ -104,7 +104,7 @@ What that changes:
 ## Newer textures
 
 The pack shows newer blocks and items with Minecraft's own textures. They are not in Refract. On its first start your server
-fetches them from Mojang (2 MB), makes the packs and keeps them in `plugins/refract/files/textures`. That takes a few seconds.
+fetches them from Mojang (3 MB), makes the packs and keeps them in `plugins/refract/files/textures`. That takes about 40 seconds, and again after an update of Refract that changes them.
 Who joins before it is done waits up to ten seconds for theirs. If it takes longer, they are let in with the old blocks and items, and the game asks about the pack as soon as it is there. After a yes the blocks and items around them change. If it fails, the log says why in one line and the next start tries again.
 
 Players get the pack from your server, on the address and port they play on.
@@ -159,7 +159,7 @@ On 1.8 to 26.3 the pack has newer sounds too, with Minecraft's own recordings: d
 one. When the first player of a version comes, the server fetches from Mojang what that version lacks and makes a pack with it, in half a minute or less. **Players hear them from the next
 time they join**: nobody is asked about a pack twice in one visit, or waits for this one.
 
-A player downloads the sounds once, together with the textures (up to 4 MB), and the game keeps them:
+A player downloads the sounds once, together with the textures (up to 8 MB), and the game keeps them:
 
 | Version | Sounds |
 |---|---:|
@@ -218,7 +218,7 @@ Keep it as it is, with `resource-pack` in `calcite.properties`. It always wins.
   - [Newer sounds](#newer-sounds) go into a second file behind that, half a minute later. A player who got the first one downloads the second at the next join, with your pack in it once more.
     A game that can't download it is offered the first one again, and after that your pack alone.
   - Only for a pack of up to 25 MB. Your server hands the file out itself, on the port you play on, once to each player. `newer_textures_joined_mb` changes the limit, up to 50, and 0 turns this off.
-    1.14.4 and older take no file over 50 MB, Refract's textures included. So with a pack of 47 MB or more, some of those players get yours alone, and the log says which.
+    1.14.4 and older take no file over 50 MB, Refract's textures included. So with a pack of 43 MB or more, some of those players get yours alone, and the log says which.
     A server you made with an older Refract keeps the 10 it has in `plugins/refract/config.toml` until you change it.
   - Only up to 1 MB if the web server your pack is on can't hand out parts of a file. Most can. The log says so if yours can't.
   - If anything goes wrong, those players get your pack alone, from its own address, and the log says why. The same goes for a larger pack.

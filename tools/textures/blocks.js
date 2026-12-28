@@ -3,10 +3,10 @@ import { carriers, idle } from './carriers.js'
 import { stateOf } from './data.js'
 import { apartBy, colorOf } from './far.js'
 import { fewer, least } from './fewer.js'
-import { bare, lastOf, resolve, text, tint } from './files.js'
+import { bare, lastOf, lit, resolve, text, tint } from './files.js'
 import { OWN, match, prepare } from './match.js'
 import { FLAT, joined, oldCarriers, partsOfLine, toldOf, upright } from './old.js'
-import { applies, drawer, drawings, halved, holed, locks } from './states.js'
+import { applies, drawer, drawings, halved, holed, locks, still, texture } from './states.js'
 import { COLORS, tintOf } from './tint.js'
 import { setAside } from './under.js'
 import { fromAfar, inOrder, wanted } from './wanted.js'
@@ -42,6 +42,7 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
   const right = alreadyRight(newest.jar, client.jar, now, up)
   for (const b of missing) {
     if (old && coats) fill(b)
+    if (old && !coats) settle(b)
     if (toldOf(b.name, protocol) || b.looks.every(l => right(b, l))) b.why = 'same'
     else if (!b.why && b.looks.some(l => !reads(newest.jar, l, protocol))) b.why = 'unread'
   }
@@ -64,6 +65,14 @@ export const pairs = ({ shown, doubles }, down, up, empty = []) => pairsOf([...s
 // the color Mojang's picture has under them, which is black, as it does with its own leaves if the graphics are set to fast.
 function fill ({ facts, looks }) {
   if (/Leaves/.test(facts.class)) for (const look of looks) look.filled = look.shape.shape === 'clear cube'
+}
+
+// 1.8 has nothing to lay over a stand-in, and a campfire is where people live. So there it may go on a flat block that is hardly lower, and one that shows black where a picture has holes:
+// its flames are cut out as they are for a moment, and stand still.
+function settle (block) {
+  if (!/Campfire/.test(block.facts.class)) return
+  block.alike = true
+  for (const look of block.looks) look.settles = true
 }
 
 // Whether a look is what the client draws of the stand-in anyway: a cauldron of water where water has no
@@ -201,10 +210,10 @@ export function gray ({ elements = [], textures }) {
   return new Set(elements.flatMap(e => Object.values(e.faces)).filter(f => f.tintindex !== undefined).map(f => lastOf(textures, f.texture.slice(1))))
 }
 
-/** The picture `name` painted in one color. */
-export function paint (files, name, kind) {
-  const picture = `${name}_${kind}`
-  files.put(`assets/refract/textures/${picture}.png`, tint(`textures/${name}.png`, COLORS[kind]))
+/** The picture `name` painted in one color, or in none, and `bright` for a leaf that a stand wears. */
+export function paint (files, name, kind, bright) {
+  const picture = `${name}${bright ? '_bright' : ''}${kind ? `_${kind}` : ''}`
+  files.put(`assets/refract/textures/${picture}.png`, (bright ? lit : tint)(`textures/${name}.png`, COLORS[kind] ?? 0xFFFFFF))
   return `refract:${picture}`
 }
 
@@ -234,7 +243,11 @@ function inPieces (files, name, kind, plain, locked, more = []) {
   const model = resolve(files.newest, name)
   if (!model.elements) return files.named(name)
   const keys = new Set(kind ? [model, ...more.map(m => resolve(files.newest, m))].flatMap(m => [...gray(m)]) : [])
-  const as = keys.size ? { as: (t, key) => keys.has(key) ? paint(files, t, kind) : `minecraft:${t}`, mark: `_${kind}` } : {}
+  // One that moves has other holes in each of its frames, so of that there is the first alone.
+  const moves = t => holed(files.newest, t) && !still(files.newest, t)
+  const all = [model, ...more.map(m => resolve(files.newest, m))]
+  const stands = all.some(m => m.elements.some(e => Object.values(e.faces).some(f => moves(texture(m.textures, f.texture)))))
+  const as = keys.size || stands ? { as: (t, key) => keys.has(key) ? paint(files, t, kind) : moves(t) ? files.first(t) : `minecraft:${t}`, mark: `${keys.size ? `_${kind}` : ''}${stands ? '_still' : ''}` } : {}
   return files.pieces(name, t => holed(files.newest, t), { plain, lock: locked && locks(locked), more, ...as })
 }
 
