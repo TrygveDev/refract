@@ -48,6 +48,7 @@ if neither its width nor its height is more than 35 % off, so that aiming and hi
 A player who has said yes to [the resource pack](../plugin/README.md#newer-textures) sees some mobs their game lacks as they really look, in place of the stand-in. That one is still there, though nobody sees it, so
 its size below goes on deciding what a click or a blow hits. [MOB_LOOKS](dev/MOB_LOOKS.md) says how it works. An ice ball
 needs none of that: it goes as a snowball, or as an egg from 1.20.5 to 1.21.3, and those have the look of the item they carry.
+Neither does a mannequin: it goes as a player with the same skin, gear and pose, and from 1.19.4 on its name and the line below it stand over it as they should.
 
 | Entity | Shown as itself on |
 |---|---|
@@ -86,6 +87,7 @@ needs none of that: it goes as a snowball, or as an egg from 1.20.5 to 1.21.3, a
 | Llama | 1.9 to 1.10.2 |
 | Mangrove Boat | 1.9 to 1.18.2 |
 | Mangrove Boat with Chest | 1.9 to 1.18.2 |
+| Mannequin | 1.19.4 to 1.21.8 |
 | Nautilus | 1.9 to 1.21.10 |
 | Oak Boat with Chest | 1.9 to 1.18.2 |
 | Ominous Item Spawner | 1.19.4 to 1.20.4 |

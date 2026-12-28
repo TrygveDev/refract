@@ -29,7 +29,7 @@ import picks.{along}
 import steps.s777_778.hanging.{FIRST, hangs as is_sign}
 import steps.s777_778.plates.{STANDS_IN, Waiting}
 import std.random.{Random}
-import steps.s777_778.smoke.{Smoke}
+import steps.s777_778.smoke.{Puff, Smoke}
 import textures.looks.{COAT_IDS, Coats, How, Model, Under, looks_for}
 import wire.{Position}
 
@@ -1022,6 +1022,12 @@ impl Laid {
         if self.near(x, z) { self.looked = none }
     }
 
+    /// The smoke and the flames that are due at tick `now` (`smoke`).
+    pub fn puffs(mut self, now: i64) -> List<Puff> {
+        let at = self.at else return []
+        return self.smoke.puffs(now, (at.0, at.1 + EYES, at.2))
+    }
+
     /// Whether the nearest are to be looked for.
     pub fn due(self) -> bool {
         let at = self.at else return false
@@ -1290,7 +1296,7 @@ impl Laid {
             // Those that are left count as shown or not by `shown` alone.
             self.around.ready = false
         }
-        if self.smoke.wanted and (differs or not left.is_empty()) {
+        if self.smoke.is_wanted() and (differs or not left.is_empty()) {
             self.smoke.clear()
             for (key, now) in self.shown { self.smoke.sees(place_of(key), now.state) }
         }
@@ -1449,14 +1455,14 @@ fn a_campfire_that_is_drawn_smokes() {
         let at = Position { x: 3, y: 64, z: 0 }
         laid.set(at, lit)
         _ = laid.look()
-        assert(laid.smoke.puffs(100).is_empty() != smokes, "{client}")
+        assert(laid.puffs(100).is_empty() != smokes, "{client}")
         laid.set(at, out)
         _ = laid.look()
-        assert(laid.smoke.puffs(200).is_empty(), "{client}")
+        assert(laid.puffs(200).is_empty(), "{client}")
         laid.set(at, lit)
         _ = laid.look()
         laid.leave()
-        assert(laid.smoke.puffs(300).is_empty(), "{client}")
+        assert(laid.puffs(300).is_empty(), "{client}")
     }
 }
 
