@@ -46,7 +46,7 @@ const BARE = {
   code: 'the game draws the stand-in by its code',
   unread: 'its model is turned in a way the game can\'t read',
   color: 'its color goes by the biome',
-  cube: 'a whole block, which is dark inside'
+  cube: 'a whole block one sees through, which would be darker'
 }
 
 // By `by` of carriers.js, what a state says that shows nowhere.

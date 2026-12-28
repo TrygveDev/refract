@@ -1,0 +1,1221 @@
+{
+  "commands": [
+    "time set noon",
+    "gamerule advance_time false",
+    "gamerule spawn_mobs false",
+    "gamerule random_tick_speed 0",
+    "kill @e[type=!player]",
+    "gamemode survival {player}",
+    "clear {player}",
+    "fill 0 -60 6 24 -58 6 obsidian",
+    "fill 0 -61 5 15 -61 5 farmland[moisture=7]",
+    "fill 16 -61 5 19 -61 5 soul_sand",
+    "setblock 0 -60 5 carrots[age=0]",
+    "setblock 1 -60 5 carrots[age=1]",
+    "setblock 2 -60 5 carrots[age=2]",
+    "setblock 3 -60 5 carrots[age=3]",
+    "setblock 4 -60 5 carrots[age=4]",
+    "setblock 5 -60 5 carrots[age=5]",
+    "setblock 6 -60 5 carrots[age=6]",
+    "setblock 7 -60 5 carrots[age=7]",
+    "setblock 8 -60 5 potatoes[age=0]",
+    "setblock 9 -60 5 potatoes[age=1]",
+    "setblock 10 -60 5 potatoes[age=2]",
+    "setblock 11 -60 5 potatoes[age=3]",
+    "setblock 12 -60 5 potatoes[age=4]",
+    "setblock 13 -60 5 potatoes[age=5]",
+    "setblock 14 -60 5 potatoes[age=6]",
+    "setblock 15 -60 5 potatoes[age=7]",
+    "setblock 16 -60 5 nether_wart[age=0]",
+    "setblock 17 -60 5 nether_wart[age=1]",
+    "setblock 18 -60 5 nether_wart[age=2]",
+    "setblock 19 -60 5 nether_wart[age=3]",
+    "setblock 21 -60 5 pitcher_crop[half=upper,age=0] strict",
+    "setblock 22 -60 5 pitcher_crop[half=upper,age=2] strict",
+    "setblock 27 -60 5 pale_moss_block",
+    "setblock 29 -60 5 resin_block"
+  ],
+  "steps": [
+    {
+      "stand": [
+        4,
+        1,
+        1
+      ],
+      "look": [
+        4,
+        0,
+        6
+      ]
+    },
+    {
+      "wait": 2500
+    },
+    {
+      "shot": "carrots"
+    },
+    {
+      "stand": [
+        12,
+        1,
+        1
+      ],
+      "look": [
+        12,
+        0,
+        6
+      ]
+    },
+    {
+      "wait": 800
+    },
+    {
+      "shot": "potatoes"
+    },
+    {
+      "stand": [
+        18.2,
+        1,
+        1.5
+      ],
+      "look": [
+        18.2,
+        0,
+        6
+      ]
+    },
+    {
+      "wait": 800
+    },
+    {
+      "shot": "nether wart"
+    },
+    {
+      "stand": [
+        0.5,
+        0,
+        3.2
+      ],
+      "look": [
+        0.5,
+        0.1531,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 0 -60 5 minecraft:carrots[age=0]"
+    },
+    {
+      "stand": [
+        0.5,
+        0,
+        3.2
+      ],
+      "look": [
+        0.5,
+        0.0969,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 0 -60 5 minecraft:air"
+    },
+    {
+      "stand": [
+        1.5,
+        0,
+        3.2
+      ],
+      "look": [
+        1.5,
+        0.2156,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 1 -60 5 minecraft:carrots[age=1]"
+    },
+    {
+      "stand": [
+        1.5,
+        0,
+        3.2
+      ],
+      "look": [
+        1.5,
+        0.1594,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "shot": "aims at carrots 1"
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 1 -60 5 minecraft:air"
+    },
+    {
+      "stand": [
+        2.5,
+        0,
+        3.2
+      ],
+      "look": [
+        2.5,
+        0.2781,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 2 -60 5 minecraft:carrots[age=2]"
+    },
+    {
+      "stand": [
+        2.5,
+        0,
+        3.2
+      ],
+      "look": [
+        2.5,
+        0.2219,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 2 -60 5 minecraft:air"
+    },
+    {
+      "stand": [
+        3.5,
+        0,
+        3.2
+      ],
+      "look": [
+        3.5,
+        0.3406,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 3 -60 5 minecraft:carrots[age=3]"
+    },
+    {
+      "stand": [
+        3.5,
+        0,
+        3.2
+      ],
+      "look": [
+        3.5,
+        0.2844,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 3 -60 5 minecraft:air"
+    },
+    {
+      "stand": [
+        4.5,
+        0,
+        3.2
+      ],
+      "look": [
+        4.5,
+        0.4031,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 4 -60 5 minecraft:carrots[age=4]"
+    },
+    {
+      "stand": [
+        4.5,
+        0,
+        3.2
+      ],
+      "look": [
+        4.5,
+        0.3469,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "shot": "aims at carrots 4"
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 4 -60 5 minecraft:air"
+    },
+    {
+      "stand": [
+        5.5,
+        0,
+        3.2
+      ],
+      "look": [
+        5.5,
+        0.4656,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 5 -60 5 minecraft:carrots[age=5]"
+    },
+    {
+      "stand": [
+        5.5,
+        0,
+        3.2
+      ],
+      "look": [
+        5.5,
+        0.4094,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 5 -60 5 minecraft:air"
+    },
+    {
+      "stand": [
+        6.5,
+        0,
+        3.2
+      ],
+      "look": [
+        6.5,
+        0.5281,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 6 -60 5 minecraft:carrots[age=6]"
+    },
+    {
+      "stand": [
+        6.5,
+        0,
+        3.2
+      ],
+      "look": [
+        6.5,
+        0.4719,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 6 -60 5 minecraft:air"
+    },
+    {
+      "stand": [
+        7.5,
+        0,
+        3.2
+      ],
+      "look": [
+        7.5,
+        0.5906,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 7 -60 5 minecraft:carrots[age=7]"
+    },
+    {
+      "stand": [
+        7.5,
+        0,
+        3.2
+      ],
+      "look": [
+        7.5,
+        0.5344,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "shot": "aims at carrots 7"
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 7 -60 5 minecraft:air"
+    },
+    {
+      "stand": [
+        8.5,
+        0,
+        3.2
+      ],
+      "look": [
+        8.5,
+        0.1531,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 8 -60 5 minecraft:potatoes[age=0]"
+    },
+    {
+      "stand": [
+        8.5,
+        0,
+        3.2
+      ],
+      "look": [
+        8.5,
+        0.0969,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 8 -60 5 minecraft:air"
+    },
+    {
+      "stand": [
+        9.5,
+        0,
+        3.2
+      ],
+      "look": [
+        9.5,
+        0.2156,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 9 -60 5 minecraft:potatoes[age=1]"
+    },
+    {
+      "stand": [
+        9.5,
+        0,
+        3.2
+      ],
+      "look": [
+        9.5,
+        0.1594,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "shot": "aims at potatoes 1"
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 9 -60 5 minecraft:air"
+    },
+    {
+      "stand": [
+        10.5,
+        0,
+        3.2
+      ],
+      "look": [
+        10.5,
+        0.2781,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 10 -60 5 minecraft:potatoes[age=2]"
+    },
+    {
+      "stand": [
+        10.5,
+        0,
+        3.2
+      ],
+      "look": [
+        10.5,
+        0.2219,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 10 -60 5 minecraft:air"
+    },
+    {
+      "stand": [
+        11.5,
+        0,
+        3.2
+      ],
+      "look": [
+        11.5,
+        0.3406,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 11 -60 5 minecraft:potatoes[age=3]"
+    },
+    {
+      "stand": [
+        11.5,
+        0,
+        3.2
+      ],
+      "look": [
+        11.5,
+        0.2844,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 11 -60 5 minecraft:air"
+    },
+    {
+      "stand": [
+        12.5,
+        0,
+        3.2
+      ],
+      "look": [
+        12.5,
+        0.4031,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 12 -60 5 minecraft:potatoes[age=4]"
+    },
+    {
+      "stand": [
+        12.5,
+        0,
+        3.2
+      ],
+      "look": [
+        12.5,
+        0.3469,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "shot": "aims at potatoes 4"
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 12 -60 5 minecraft:air"
+    },
+    {
+      "stand": [
+        13.5,
+        0,
+        3.2
+      ],
+      "look": [
+        13.5,
+        0.4656,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 13 -60 5 minecraft:potatoes[age=5]"
+    },
+    {
+      "stand": [
+        13.5,
+        0,
+        3.2
+      ],
+      "look": [
+        13.5,
+        0.4094,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 13 -60 5 minecraft:air"
+    },
+    {
+      "stand": [
+        14.5,
+        0,
+        3.2
+      ],
+      "look": [
+        14.5,
+        0.5281,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 14 -60 5 minecraft:potatoes[age=6]"
+    },
+    {
+      "stand": [
+        14.5,
+        0,
+        3.2
+      ],
+      "look": [
+        14.5,
+        0.4719,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 14 -60 5 minecraft:air"
+    },
+    {
+      "stand": [
+        15.5,
+        0,
+        3.2
+      ],
+      "look": [
+        15.5,
+        0.5906,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 15 -60 5 minecraft:potatoes[age=7]"
+    },
+    {
+      "stand": [
+        15.5,
+        0,
+        3.2
+      ],
+      "look": [
+        15.5,
+        0.5344,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "shot": "aims at potatoes 7"
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 15 -60 5 minecraft:air"
+    },
+    {
+      "stand": [
+        16.5,
+        0,
+        3.2
+      ],
+      "look": [
+        16.5,
+        0.3406,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 16 -60 5 minecraft:nether_wart[age=0]"
+    },
+    {
+      "stand": [
+        16.5,
+        0,
+        3.2
+      ],
+      "look": [
+        16.5,
+        0.2844,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 16 -60 5 minecraft:air"
+    },
+    {
+      "stand": [
+        17.5,
+        0,
+        3.2
+      ],
+      "look": [
+        17.5,
+        0.5281,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 17 -60 5 minecraft:nether_wart[age=1]"
+    },
+    {
+      "stand": [
+        17.5,
+        0,
+        3.2
+      ],
+      "look": [
+        17.5,
+        0.4719,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "shot": "aims at nether_wart 1"
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 17 -60 5 minecraft:air"
+    },
+    {
+      "stand": [
+        18.5,
+        0,
+        3.2
+      ],
+      "look": [
+        18.5,
+        0.7156,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 18 -60 5 minecraft:nether_wart[age=2]"
+    },
+    {
+      "stand": [
+        18.5,
+        0,
+        3.2
+      ],
+      "look": [
+        18.5,
+        0.6594,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 18 -60 5 minecraft:air"
+    },
+    {
+      "stand": [
+        19.5,
+        0,
+        3.2
+      ],
+      "look": [
+        19.5,
+        0.9031,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 19 -60 5 minecraft:nether_wart[age=3]"
+    },
+    {
+      "stand": [
+        19.5,
+        0,
+        3.2
+      ],
+      "look": [
+        19.5,
+        0.8469,
+        5.998
+      ]
+    },
+    {
+      "wait": 450
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 19 -60 5 minecraft:air"
+    },
+    {
+      "stand": [
+        21.5,
+        0,
+        3.2
+      ],
+      "look": [
+        21.5,
+        0.3,
+        5.5
+      ]
+    },
+    {
+      "wait": 500
+    },
+    {
+      "shot": "nothing of a pitcher crop 0"
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 21 -60 5 minecraft:pitcher_crop[half=upper,age=0]"
+    },
+    {
+      "stand": [
+        22.5,
+        0,
+        3.2
+      ],
+      "look": [
+        22.5,
+        0.3,
+        5.5
+      ]
+    },
+    {
+      "wait": 500
+    },
+    {
+      "shot": "nothing of a pitcher crop 2"
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 350
+    },
+    {
+      "expect": "block 22 -60 5 minecraft:pitcher_crop[half=upper,age=2]"
+    },
+    {
+      "stand": [
+        27.5,
+        0,
+        3.2
+      ],
+      "look": [
+        27.5,
+        0.6,
+        5
+      ]
+    },
+    {
+      "wait": 800
+    },
+    {
+      "record": "pale moss block is touched"
+    },
+    {
+      "left": 50
+    },
+    {
+      "wait": 600
+    },
+    {
+      "cut": 1
+    },
+    {
+      "expect": "block 27 -60 5 minecraft:pale_moss_block"
+    },
+    {
+      "stand": [
+        27.5,
+        0,
+        3.2
+      ],
+      "look": [
+        27.5,
+        0.6,
+        5
+      ]
+    },
+    {
+      "wait": 800
+    },
+    {
+      "record": "pale moss block is dug",
+      "marks": "C>S play block_dig"
+    },
+    {
+      "left": 700
+    },
+    {
+      "wait": 500
+    },
+    {
+      "cut": 1
+    },
+    {
+      "expect": "block 27 -60 5 minecraft:air"
+    },
+    {
+      "stand": [
+        29.5,
+        0,
+        3.2
+      ],
+      "look": [
+        29.5,
+        0.6,
+        5
+      ]
+    },
+    {
+      "wait": 800
+    },
+    {
+      "record": "resin block is dug",
+      "marks": "C>S play block_dig"
+    },
+    {
+      "left": 700
+    },
+    {
+      "wait": 500
+    },
+    {
+      "cut": 1
+    },
+    {
+      "expect": "block 29 -60 5 minecraft:air"
+    }
+  ]
+}

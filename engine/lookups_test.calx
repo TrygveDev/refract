@@ -1,0 +1,180 @@
+/// Asking Mojang for skins, with a made-up host (`lookups`).
+module lookups_test
+
+import lookups.{Host, answered, look, wanted}
+import skins.{message}
+import wire.{from_hex, to_hex}
+
+const OWNER: str = "11112222333344445555666677778888"
+const HOUR: i64 = 3600000
+
+struct Made {
+    kept: Map<String, List<u8>> = Map<String, List<u8>>()
+    asked: List<String> = List<String>()
+    number: u32 = 0
+    told: List<(u64, List<u8>)> = List<(u64, List<u8>)>()
+    watched: bool = false
+    refuses: bool = false
+}
+
+impl Host for Made {
+    fn recall(self, name: String) -> List<u8> {
+        if let there = self.kept.find(name) { return there.copy() }
+        return []
+    }
+
+    fn remember(mut self, name: String, what: List<u8>) { self.kept.insert(name.copy(), what.copy()) }
+
+    fn fetch(mut self, url: String, number: u32) -> bool {
+        if self.refuses { return false }
+        self.asked.push(url.copy())
+        self.number = number
+        return true
+    }
+
+    fn tell(mut self, connection: u64, what: List<u8>) { self.told.push((connection, what.copy())) }
+
+    fn watch(mut self, on: bool) { self.watched = on }
+}
+
+impl Made {
+    // The answer to the last question.
+    fn hears(mut self, status: i32, says: str, time: i64) {
+        let number = self.number
+        answered(mut self, number, status, String(says).to_bytes(), time)
+    }
+
+    fn name_and_profile(mut self, time: i64) {
+        self.hears(200, #"{"id": "11112222333344445555666677778888", "name": "Bo"}"#, time)
+        self.hears(200, #"{"id": "11112222333344445555666677778888", "name": "Bo", "properties": [{"name": "textures", "value": "AB", "signature": "CD"}], "profileActions": []}"#, time)
+    }
+}
+
+fn whole() -> List<u8> {
+    return message(String("bo"), from_hex("{OWNER}02426f0108746578747572657302414201024344"))
+}
+
+@test
+fn a_name_takes_two_questions_and_all_who_wait_get_the_answer() {
+    var h = Made {}
+    wanted(mut h, String("bo"), 1, 1000)
+    wanted(mut h, String("bo"), 2, 1000)
+    assert(h.asked == [String("https://api.mojang.com/users/profiles/minecraft/bo")] and h.watched)
+    h.hears(200, #"{"id": "11112222333344445555666677778888", "name": "Bo"}"#, 1100)
+    assert(h.asked.len() == 2usize and h.asked[1] == "https://sessionserver.mojang.com/session/minecraft/profile/{OWNER}?unsigned=false")
+    assert(h.told.is_empty())
+    h.hears(200, #"{"id": "11112222333344445555666677778888", "name": "Bo", "properties": [{"name": "textures", "value": "AB", "signature": "CD"}]}"#, 1200)
+    assert(h.told == [(1, whole()), (2, whole())], "{h.told.map(|t| to_hex(t.1)).join(" ")}")
+    assert(not h.watched)
+    // Somebody who comes later gets it at once, and no one asks Mojang.
+    wanted(mut h, String("bo"), 3, 1300)
+    assert(h.told.len() == 3usize and h.asked.len() == 2usize)
+}
+
+@test
+fn a_uuid_takes_one() {
+    var h = Made {}
+    wanted(mut h, String(OWNER), 1, 0)
+    assert(h.asked == ["https://sessionserver.mojang.com/session/minecraft/profile/{OWNER}?unsigned=false"])
+    h.hears(204, "", 100)
+    assert(h.told == [(1, message(String(OWNER), []))])
+}
+
+@test
+fn one_question_at_a_time() {
+    var h = Made {}
+    wanted(mut h, String("bo"), 1, 0)
+    wanted(mut h, String("nobody"), 1, 0)
+    assert(h.asked.len() == 1usize)
+    h.name_and_profile(100)
+    assert(h.asked.len() == 3usize and h.asked[2].ends_with("/nobody"))
+    h.hears(404, #"{"errorMessage": "Couldn't find any profile with name nobody"}"#, 200)
+    assert(h.told[1] == (1, message(String("nobody"), [])) and not h.watched)
+}
+
+@test
+fn an_answer_is_kept_while_it_is_wanted_and_no_longer_than_an_hour() {
+    var h = Made {}
+    wanted(mut h, String("bo"), 1, 0)
+    h.name_and_profile(0)
+    var time: i64 = 0
+    while time + 500000 < HOUR {
+        time += 500000
+        wanted(mut h, String("bo"), 1, time)
+    }
+    assert(h.asked.len() == 2usize)
+    wanted(mut h, String("bo"), 1, HOUR)
+    assert(h.asked.len() == 3usize)
+    h.name_and_profile(HOUR)
+    // Nobody wanted it for ten minutes.
+    wanted(mut h, String("bo"), 1, HOUR + 600000)
+    assert(h.asked.len() == 5usize)
+}
+
+@test
+fn mojang_is_left_alone_when_it_says_so() {
+    var h = Made {}
+    wanted(mut h, String("bo"), 1, 0)
+    h.hears(429, "", 0)
+    wanted(mut h, String("other"), 1, 100)
+    look(mut h, 59000)
+    assert(h.asked.len() == 1usize and h.watched)
+    look(mut h, 60000)
+    assert(h.asked.len() == 2usize)
+    h.hears(429, "", 60000)
+    look(mut h, 120000)
+    // The third time is the last.
+    h.hears(429, "", 120000)
+    assert(h.told == [(1, message(String("bo"), []))] and h.asked[3].ends_with("/other"))
+}
+
+@test
+fn a_lost_answer_is_asked_for_again() {
+    var h = Made {}
+    wanted(mut h, String("bo"), 1, 1)
+    let first = h.number
+    look(mut h, 44000)
+    assert(h.asked.len() == 1usize)
+    look(mut h, 46000)
+    assert(h.asked.len() == 2usize)
+    // The old one comes after all.
+    answered(mut h, first, 200, [], 46100)
+    assert(h.told.is_empty())
+    look(mut h, 92000)
+    look(mut h, 138000)
+    assert(h.asked.len() == 3usize and h.told.len() == 1usize and not h.watched)
+}
+
+@test
+fn what_a_host_or_mojang_cannot_do_costs_nothing_else() {
+    var h = Made { refuses: true }
+    wanted(mut h, String("bo"), 1, 0)
+    // Who waits hears that there is none, as in a game that can't reach Mojang.
+    assert(h.told.len() == 1usize and h.told[0].1 == message(String("bo"), []) and not h.watched)
+    h.told.clear()
+    h.refuses = false
+    for (says, i) in [("", 0), ("no json", 1), (#"{"id": 5}"#, 2), (#"{"id": "../../else"}"#, 3)] {
+        wanted(mut h, "bo{i}", 1, 0)
+        h.hears(200, says, 0)
+        assert(h.told.len() == usize.wrap(i) + 1usize, "{says}")
+    }
+    // Only what can be a player is asked for.
+    let before = h.asked.len()
+    for whose in ["", "Bo", "a/b", "seventeen_letters", "a?b=c"] { wanted(mut h, String(whose), 1, 0) }
+    assert(h.asked.len() == before)
+}
+
+@test
+fn no_more_than_256_are_kept() {
+    var h = Made {}
+    for i in 0..300 {
+        wanted(mut h, "p{i}", 1, i64(i))
+        h.hears(404, "", i64(i))
+    }
+    assert(h.asked.len() == 300usize and h.kept.len() == 257usize)
+    // The oldest went.
+    wanted(mut h, String("p299"), 1, 300)
+    assert(h.asked.len() == 300usize)
+    wanted(mut h, String("p0"), 1, 300)
+    assert(h.asked.len() == 301usize)
+}

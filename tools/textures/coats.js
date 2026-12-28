@@ -1,17 +1,17 @@
 // Blocks no state is left for that a client still gets to see as themselves: the client has the usual stand-in, which it bumps into,
 // aims at and digs, and Refract lays a *coat* over it, items on display that draw the newer block (engine/steps/s777_778/coats.calx).
 //
-// A coat only hides a stand-in it covers whole: one stair another, a wall a wall. And it is as bright as the place it is in, which is
-// dark in a whole block. So this is for what has the form of its stand-in and lets light by. A side that fills one of the block's, such as the
-// lower one of stairs, keeps the light from getting through. The game draws it as bright as the block beside it, so it is a model of its own that is
-// shown from there: a ceiling of slabs would else be as bright from below as the roof is from above.
+// A coat only hides a stand-in it covers whole: one stair another, a wall a wall. And it is as bright as the place it is in. A side that fills one of the block's, such as the
+// lower one of stairs or any of a whole block, keeps the light from getting through. The game draws it as bright as the block beside it, so it is a model of its own that is
+// shown from there: a ceiling of slabs would else be as bright from below as the roof is from above, and a whole block black.
 //
 // A block one sees through that only differs from its stand-in by some dots, as brittle ice does from ice by its cracks, has a coat of those dots and nothing else.
 import { createHash } from 'node:crypto'
 import { alike as same } from '../blocks/boxes.mjs'
 import { gray, paint } from './blocks.js'
 import { itemId } from './data.js'
-import { BRIGHT, ONE_SIDE, bare, lastOf, resolve, shaped, text, turnedBy } from './files.js'
+import { leans as offBy } from './facts.js'
+import { BRIGHT, FLAT_X, LEANS_BACK, ONE_SIDE, bare, lastOf, resolve, shaped, text, turnedBy } from './files.js'
 import { DEFINED, NAMED } from './items.js'
 import { moved as shifted } from './shapes.js'
 import { LID, TURNS, UPRIGHT, modelOf, packed, turnsOf, wayOf } from './shown.js'
@@ -58,6 +58,8 @@ const NEARER = 573
 // filled the other's holes and a plant looked fuller than it is. There it has one of them, unless a stand-in lies under it, which that one alone wouldn't hide from the other side.
 // And as those of a plant lean to neither side, the game gives them 0.74 of their light, where a block of leaves has all of it. So their pictures are as much brighter (`lit`).
 const once = ({ protocol }, under) => protocol < NEARER && !!under?.carrier
+// So it is from 1.15 on (`minecraft_mix_light` in `light.glsl`, 1.17.1 jar, and seen in 1.16.5 to 1.19.3).
+const dims = protocol => protocol >= NEARER && protocol < DISPLAYS
 const BACKS = { down: 'up', south: 'north', east: 'west' }
 
 // The sides of an element that is turned by `turn` which it has only from behind, as `add_turned` in engine/textures/turned.calx has it.
@@ -69,11 +71,26 @@ function backs ({ from, to, faces }, turn) {
   })
 }
 
-// Whether all of a model is leaves that stand upright, turned by 45 degrees.
-function leafy (jar, model) {
-  const { elements = [] } = resolve(jar, model)
-  return elements.length > 0 && elements.every(({ from, to, faces, shade, rotation: r }) => shade === false && r?.axis === 'y' && Math.abs(r.angle) === 45 && Object.keys(faces).every(s => AXIS[s] !== 1 && from[AXIS[s]] === to[AXIS[s]]))
+// Whether an element is a leaf that stands upright, turned by 45 degrees.
+const isLeaf = ({ from, to, faces, shade, rotation: r }) => shade === false && r?.axis === 'y' && Math.abs(r.angle) === 45 && Object.keys(faces).every(s => AXIS[s] !== 1 && from[AXIS[s]] === to[AXIS[s]])
+
+// Whether `part` has `picture` on leaves alone that stand upright, turned by 45 degrees. A pitcher plant's have edges too, without a width.
+function leafy (jar, { model, x = 0 }, picture) {
+  const { textures, elements = [] } = resolve(jar, model)
+  const wide = ({ from, to }, side) => from.every((n, i) => i === AXIS[side] || n !== to[i])
+  const its = elements.flatMap(e => Object.keys(e.faces).filter(s => wide(e, s) && texture(textures, e.faces[s].texture) === picture).map(s => [e, s]))
+  return x % 180 === 0 && its.length > 0 && its.every(([{ from, to, shade, rotation: r }, s]) => shade === false && r?.axis === 'y' && Math.abs(r.angle) === 45 && AXIS[s] !== 1 && from[AXIS[s]] === to[AXIS[s]])
 }
+
+// Such a leaf looks as much to the north or south as to the east or west, and a game takes for its light the one that its rounding comes to (`FaceBakery.calculateFacing`). To the north
+// and south that is 0.74 and to the others 0.5. So it lies the way that comes to the north or south, as the games' own classes say of all such planes of coats: from 1.15 on they all do then, on
+// 1.14.4 all but one side of a lantern's ring, on 1.13 all but one of a calibrated sculk sensor. Up to 1.12.2 they do as they are, but for one side of that ring.
+const flat = protocol => protocol < 393 || protocol >= DISPLAYS ? 0 : protocol < 477 ? LEANS_BACK : FLAT_X
+// What `turnedBy` leaves out of the model of `parts`, or does to it.
+const worn = (files, parts) => (parts.some(p => p.once) ? ONE_SIDE : 0) + (parts.some(p => resolve(files.newest, p.model).elements?.some(isLeaf)) ? flat(files.protocol) : 0)
+
+// Whether the picture `name` moves. Beside one that doesn't may lie a file that says how it looks from afar.
+const moves = (jar, name) => jar.has(`textures/${name}.png.mcmeta`) && !!jar.json(`textures/${name}.png.mcmeta`).animation
 
 // How far a dot of the stand-in may be from one of the coat and still lie under it, in sixteenths of a block. A dot is one wide.
 const NEAR = 0.75
@@ -135,9 +152,9 @@ const known = new WeakMap()
  * What a player sees of `parts`, with the models of `jar` and the pictures of `drawn`, as { form, pictures }, or null for what a game draws by itself. `form` has
  * the middle of each dot that shows, as { at, side, lean, of, dot }, and the boxes nothing is seen through, as [from, to]. `side` is where it faces, `lean` how its
  * element is turned, `of` which of `pictures` it is from and `dot` which column and row of that. Both are where they would be if their
- * element weren't turned, and a box has a third entry that says how it is. With `once` a leaf has the picture on one of its sides only.
+ * element weren't turned, and a box has a third entry that says how it is. `how` is as `turnedBy` has it: whether a leaf has the picture on one of its sides only, and which way it lies.
  */
-export function seen (jar, parts, drawn = jar, once = false) {
+export function seen (jar, parts, drawn = jar, how = 0) {
   const list = parts.map(first).map(({ model, x = 0, y = 0, uvlock }) => {
     const { elements = [], textures } = resolve(jar, model)
     const names = [...new Set(elements.flatMap(e => Object.values(e.faces).map(f => lastOf(textures, f.texture.slice(1)))))]
@@ -147,36 +164,39 @@ export function seen (jar, parts, drawn = jar, once = false) {
   if (list.some(p => p.files.includes(null))) return null
   if (!known.has(jar)) known.set(jar, new Map())
   const all = known.get(jar)
-  const key = JSON.stringify([once, ...list.map(p => [p.file, p.turn, p.uvlock, p.names, p.files.map(maskOf)])])
-  if (!all.has(key)) all.set(key, formOf(list, once))
+  const key = JSON.stringify([how, ...list.map(p => [p.file, p.turn, p.uvlock, p.names, p.files.map(maskOf)])])
+  if (!all.has(key)) all.set(key, formOf(list, how))
   return { form: all.get(key), pictures: list.flatMap(p => p.pictures) }
 }
 
 // How an element is turned in a model that is turned `by`, with its model and by itself, as `turn_of` in engine/textures/turned.calx has it: more than 45 degrees are
-// a quarter and some back, and less than a hair is none.
-function turnOf ({ rotation: r }, by) {
+// a quarter and some back, and less than a hair is none. `how` says which way a leaf lies.
+function turnOf (e, by, how) {
+  const r = e.rotation
   let angle = r?.angle ?? 0
   let turn = by
-  if (Math.abs(angle) > 45 && !by.x && r.axis === 'y' && r.origin[0] === 8 && r.origin[2] === 8) {
-    turn = { ...by, y: (by.y + (angle < 0 ? 90 : 270)) % 360 }
+  const back = angle < 0 !== (by.x === 180)
+  const aside = () => by.x % 180 === 0 && isLeaf(e) && (how & LEANS_BACK ? !back : how & FLAT_X && (e.from[0] === e.to[0]) !== (by.y % 180 === 0))
+  if ((Math.abs(angle) === 45 ? aside() : Math.abs(angle) > 45 && !by.x) && r.axis === 'y' && r.origin[0] === 8 && r.origin[2] === 8) {
+    turn = { ...by, y: (by.y + (back ? 90 : 270)) % 360 }
     angle += angle < 0 ? 90 : -90
   }
   return [turn, Math.abs(angle) < 0.01 ? undefined : { ...r, angle }]
 }
 
-function formOf (list, once) {
+function formOf (list, how) {
   const spots = []
   const boxes = []
   let before = 0
   for (const { elements, textures, turn: by, uvlock, names, files } of list) {
     for (const e of elements) {
-      const [turn, askew] = turnOf(e, by)
+      const [turn, askew] = turnOf(e, by, how)
       let whole = !askew?.rescale
-      const how = leaning(askew, turn)
-      const lean = numbered(leans, JSON.stringify(how ?? 0))
-      if (how && whole) turns[lean] = how
-      const gone = once ? backs(e, turn) : []
-      if (how) ways[lean] = how
+      const way = leaning(askew, turn)
+      const lean = numbered(leans, JSON.stringify(way ?? 0))
+      if (way && whole) turns[lean] = way
+      const gone = how & ONE_SIDE ? backs(e, turn) : []
+      if (way) ways[lean] = way
       for (const [side, face] of Object.entries(e.faces)) {
         if (gone.includes(side)) continue
         const which = names.indexOf(lastOf(textures, face.texture.slice(1)))
@@ -199,7 +219,7 @@ function formOf (list, once) {
       }
       if (whole) {
         const ends = [turned(e.from, turn), turned(e.to, turn)]
-        boxes.push([...[Math.min, Math.max].map(end => [0, 1, 2].map(i => end(ends[0][i], ends[1][i]))), ...(how ? [how] : [])])
+        boxes.push([...[Math.min, Math.max].map(end => [0, 1, 2].map(i => end(ends[0][i], ends[1][i]))), ...(way ? [way] : [])])
       }
     }
     before += names.length
@@ -351,14 +371,14 @@ function cracks (newest, name, client, under) {
   return known.get(key)
 }
 
-// Of a look that is a whole block one sees through: the picture of its stand-in, if that is such a block too and most of its dots are those of the look, or null.
+// Of a look that is a whole block: the picture of its stand-in, if that is such a block too and most of its dots are those of the look, false if all are, or null.
 function cracked (newest, client, parts, theirs) {
   if (parts.length !== 1 || theirs?.length !== 1) return null
   const [real, its] = [lids(newest, first(parts[0])), lids(client, first(theirs[0]))]
   const pictures = [real, its].map(l => [...new Set(Object.values(l).map(([picture, turn]) => turn ? null : picture))])
   if ([real, its].some(l => Object.keys(l).length !== 6) || pictures.some(p => p.length !== 1 || !p[0])) return null
   const apart = cracks(newest, pictures[0][0], client, pictures[1][0])
-  return apart?.length && apart.length < 171 ? pictures[1][0] : null
+  return apart && !apart.length ? false : apart?.length < 171 ? pictures[1][0] : null
 }
 
 // Whether a look acts on a state of the client's as in the newest game: the same to bump into and to aim at, but for less than a pixel.
@@ -370,11 +390,12 @@ const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
 /**
  * Which of the blocks `left` a coat can show, as [{ block, bare, some, unders, overs }], and why the others can't. `under` gives what the client draws for a
  * state of the newest game, as `partsOf` does, or null. `code` gives for one that goes as what an older game draws by code, such as a sign or a chest, what the newest game has for that, or
- * null: it has the same shape. `bare` are the looks that go without one: two slabs on each other, which are a whole block, and up to half of the states
- * where the stand-in lies another way than the block, as a button on the ground does up to 1.12.2 (`some`). With `whole` a whole block gets one too: up to 1.12.2 there is
- * hardly a state to lend, so that most whole blocks are left, and later those that shine, for which there never is one. `moved` says whether the client draws a state off its place, by where in the
+ * null: it has the same shape. `bare` are the looks that go without one: up to half of the states where the stand-in lies another way than the block, as a button on the ground does up to
+ * 1.12.2 (`some`). A whole block gets one too: up to 1.12.2 there is hardly a state to lend, so that most whole blocks are left, and later those that shine, for which there never is one. But on a
+ * display one that is seen through has only the dots its stand-in lacks (`cracked`), and none has one if the client shows it right without: its stand-in has the same picture, or `right` says so of
+ * the state. `stands` says that armor stands show the coats. `moved` says whether the client draws a state off its place, by where in the
  * world it is, as flowers and grass are. A coat stands still, and such a stand-in would stick out beside it. But `along` gives for a state and its look how many eighths of a block the client
- * may put the one off that the other is too: there the coat goes along (`leaning`).
+ * may put the one off that the other is too: there the coat goes along (`leaning`). So it does over one drawn as nothing, which an armor stand gets there too if there is one: no dot of the poppy shows in the holes of a torchflower then.
  *
  * `beneath` (under.js) finds what the client gets in place of a stand-in that would show, and `unders` has what it found for each look. For a chest that is only while its lid is up. Not for a sign: what is written on
  * it is drawn by the block. It is asked too where the stand-in is hidden but acts otherwise than the block (`at` gives what the client has for a state), and what it finds is taken
@@ -383,7 +404,7 @@ const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
  * than that part of any stand-in may show.
  * `lent` gives what lies under a look whose stand-in needn't be asked about (signs.js).
  */
-export function coated ({ newest, client, left, under: now, at, code = () => null, moved = () => false, along = () => 0, whole = false, beneath = () => null, lent = () => null, most }) {
+export function coated ({ newest, client, left, under: now, at, code = () => null, moved = () => false, along = () => 0, right = () => false, stands = false, beneath = () => null, lent = () => null, most }) {
   const drawn = ([parts, theirs]) => theirs ? seen(newest, theirs) : parts && seen(client, parts)
   const out = []
   const not = []
@@ -405,11 +426,12 @@ export function coated ({ newest, client, left, under: now, at, code = () => nul
       }
       if (why) break
       if (!look.parts.length) continue
-      if (!whole && (look.shape.shape === 'cube' || look.shape.shape === 'clear cube')) {
-        const under = [...new Set(look.states.map(id => cracked(newest, client, look.parts, now(id))))]
-        if (under.length === 1 && under[0]) overs.set(look, under[0])
-        else bare.push(look)
-        continue
+      // Nothing, and the client has air there.
+      if (at && look.shape.shape === 'none' && look.states.every(id => at(id)?.block === 'air')) { bare.push(look); continue }
+      if (!stands && /cube$/.test(look.shape.shape)) {
+        const [under, ...others] = new Set(look.states.map(id => right(id) ? false : cracked(newest, client, look.parts, now(id))))
+        if (under && !others.length) { overs.set(look, under); continue }
+        if ((under === false && !others.length) || look.shape.shape === 'clear cube') { bare.push(look); continue }
       }
       if (look.shape.tinted && block.facts.tinted && !COLORS[tintOf(block.name, block.facts)]) { why = 'color'; continue }
       if (!plain(newest, look.parts)) { why = 'unread'; continue }
@@ -433,17 +455,18 @@ export function coated ({ newest, client, left, under: now, at, code = () => nul
       if (hidden) fill(look.states.map(now))
       // What is hidden under a chest shows once its lid is up, and under a shelf once the player clicks it (under.js).
       const hinged = look.parts.some(p => hingeOf(newest, first(p)))
-      const lid = hidden && !whole && hinged
+      const lid = hidden && !stands && hinged
       if (hidden && !lid && block.facts?.class !== 'ShelfBlock') {
-        if (!hinged && !goes && at && !look.states.every(id => acts(look, at(id).is))) {
+        if (goes ? stands : !hinged && at && !look.states.every(id => acts(look, at(id).is))) {
           const one = beneath(block, look, coat)
-          if (one?.carrier && acts(look, one.carrier.is)) unders.set(look, one)
+          if (one?.carrier && (goes || acts(look, one.carrier.is))) unders.set(look, one)
         }
         continue
       }
       const one = coat.form.spots.length && !/_sign$/.test(block.name) ? beneath(block, look, coat, lid) : null
       if (one) {
         unders.set(look, one)
+        if (one.carrier) leaning.set(look, offBy(look.is))
         if (one.as !== undefined && !one.carrier) fill([now(one.as)])
       } else if (hidden) continue
       else if (byCode) why = 'code'
@@ -516,9 +539,10 @@ export function onHead ({ protocol }, side = 0, spin = 0) {
 }
 
 // A picture in the pack, painted if it is one the game colors by the biome: a display has no biome.
-function picked (files, { model, paint: color, once }, picture) {
+function picked (files, part, picture) {
+  const { model, paint: color, once } = part
   const { textures, ...rest } = resolve(files.newest, model)
-  const bright = once && leafy(files.newest, model) && !files.newest.has(`textures/${bare(picture)}.png.mcmeta`)
+  const bright = (once || dims(files.protocol)) && leafy(files.newest, part, picture) && !moves(files.newest, bare(picture))
   const painted = color && [...gray({ textures, ...rest })].some(key => texture(textures, `#${key}`) === picture)
   if (painted || bright) return paint(files, bare(picture), painted && color, bright)
   files.texture(picture)
@@ -680,7 +704,7 @@ function dress (files, part) {
   // are the two sides of mud bricks that have their picture mirrored.
   if (files.protocol < DISPLAYS && left.every(onEdge)) {
     for (const side of SIDES.keys()) if (left.some(s => s.side === side)) out.push(rest(files, part, 63 & ~(1 << side), side + 1))
-  } else out.push(rest(files, part, SIDES.reduce((all, side, i) => all | (own[side] ? 1 << i : 0), part.once ? ONE_SIDE : 0), 0))
+  } else out.push(rest(files, part, SIDES.reduce((all, side, i) => all | (own[side] ? 1 << i : 0), worn(files, [part])), 0))
   return out
 }
 
@@ -763,7 +787,7 @@ function together (files, parts) {
   // Two that call different pictures the same can't be one.
   if (all.some(d => Object.entries(d.pictures).some(([key, picture]) => pictures[key] !== picture))) return parts.flatMap(p => dressed(files, p))
   const [one, ...more] = all.map(({ file, how, x, y }) => ({ file, how, x, y }))
-  const without = parts.some(p => p.once) ? ONE_SIDE : 0
+  const without = worn(files, parts)
   const mark = createHash('sha1').update(JSON.stringify([one, ...more, ...without ? [without] : []])).digest('hex').slice(0, 7)
   files.put(`assets/refract/models/coat/${mark}.json`, turnedBy(one.file, one.how, one.x, one.y, GROW, without, more))
   const own = `coat/${bare(parts[0].model).replace(/^block\//, '')}_${mark}`
@@ -806,7 +830,7 @@ export function dressCoats (files, coats, wears) {
     const parts = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? [] : look.parts.map(p => ({ ...first(p), ...color && { paint: color }, ...overs.has(look) && { over: overs.get(look) }, ...fills.has(look) && { fill: fills.get(look) }, ...pots.has(look) && { pot: true }, ...once(files, its.get(look)) && { once: true } }))])))
     const local = []
     const whole = new Set([...parts.values()].filter(l => l.length > 1).map(l => JSON.stringify(l))).size <= FEW
-    const codes = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? 0 : leaning.has(look) ? leaning.get(look) * 4 : codeOf(its.get(look), look, unders, files.protocol)])))
+    const codes = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? 0 : (leaning.get(look) ?? 0) * 4 + codeOf(its.get(look), look, unders, files.protocol)])))
     const pattern = [...parts].sort((a, b) => a[0] - b[0]).map(([id, list]) => [codes.get(id), ...grouped(files.newest, list, whole).flatMap(those => together(files, those)).map(([name, from]) => {
       if (!local.includes(name)) local.push(name)
       return packed(local.indexOf(name), from)
@@ -840,8 +864,9 @@ export function dressCoats (files, coats, wears) {
   return { items: on.map(itemId), unders, patterns: [...known.keys()].map(k => JSON.parse(k)), blocks, models, numbers, bases: [...bases.values()].sort((a, b) => a.id - b.id), worn: wears && on.map(name => [wears.named(name), wears.uses(name)]) }
 }
 
-// What lies under a look: 0 for the stand-in, or if the game puts that off its place and the coat with it, by how many eighths of a block, times 4. Else its place in `unders` from 1 on, times 16, and 2 more if nothing of it is seen, so that its coat needn't be in front of it, and 1 more
+// What lies under a look: 0 for the stand-in, or its place in `unders` from 1 on, times 16, and 2 more if nothing of it is seen, so that its coat needn't be in front of it, and 1 more
 // if the block is only shown to who is near (`CLOSE` in engine/steps/s777_778/laid.calx): what nobody bumps into is small, and there can be hundreds of it in a meadow or a sea. `far` is for what is shown farther off all the same.
+// Where the coat goes along with what the game puts off its place, that comes on top: by how many eighths of a block, times 4.
 function codeOf (one, look, unders, protocol) {
   if (!one) return 0
   if (one.as !== undefined && !unders.includes(one.as)) unders.push(one.as)
@@ -911,7 +936,7 @@ export function torn (files, newest, coats, { patterns, blocks, worn }, protocol
         const upright = its.map(turnsOf)
         const stands = upright.some(Boolean)
         for (const [i, n] of its.entries()) if (wayOf(n) === LID) hinges.set(`models/${given[i]}.json`, newest.json(`models/${first(look.parts[0]).model}.json`).hinge)
-        const one = once({ protocol }, unders?.get(look))
+        const one = (once({ protocol }, unders?.get(look)) ? ONE_SIDE : 0) + flat(protocol)
         const key = JSON.stringify([given, upright, one, none.includes(look) ? [] : look.parts])
         const spun = look.parts.map(p => spunOf(protocol, newest, first(p)))
         const turned = () => spun.every((s, i) => !s || files.json(`models/${given[i]}.json`).display.head.rotation[1] === 180 + s.by)
