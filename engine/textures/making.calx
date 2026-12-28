@@ -136,6 +136,9 @@ const PATIENCE: u64 = 3
 const PATIENCE_OUTSIDE: u64 = 10
 /// How many tries one step gets.
 const TRIES: u64 = 6
+/// After how many looks without a loss the steps grow again, twice as many for each step lost so far, up to five. A busy machine drops a call now and then however little that does, and
+/// there are some 750 of them, so one lost says little. Where they are lost again and again they stay small for long.
+const GROWS: u64 = 5
 /// How often a fetch is tried again that failed, after 1, 2, 4 and 8 looks.
 const FETCHES: u64 = 4
 /// How often a pack is made again that came out wrong.
@@ -165,9 +168,12 @@ struct Now {
     seen: u64 = 0
     looks: u64 = 0
     moved: u64 = 0
-    /// Steps lost: all, and in a row.
+    /// How many times over a step is asked to do a quarter of the work, and how often the one in `waits` was lost in a row.
     lost: u64 = 0
     row: u64 = 0
+    /// All the steps lost so far, and the look at which `lost` last changed.
+    losses: u64 = 0
+    since: u64 = 0
     /// Whether the step in `waits` isn't asked for yet, as no turn was free.
     held: u64 = 0
     /// Fetches that failed in a row, and the look at which to try again.
@@ -181,15 +187,15 @@ const FETCHED_NOW: u64 = 2
 
 fn read<H: Host>(h: H) -> Now {
     let n = h.recall()
-    if n.len() != 20usize {
+    if n.len() != 22usize {
         return Now {}
     }
-    return Now { run: n[0], waits: n[1], over: n[2], made: n[3], asked: n[4], served: n[5], ours: n[6], making: n[7], whole: n[8], wrong: n[9], beat: n[10], seen: n[11], looks: n[12], moved: n[13], lost: n[14], row: n[15], held: n[16], failed: n[17], retry: n[18], told: n[19] }
+    return Now { run: n[0], waits: n[1], over: n[2], made: n[3], asked: n[4], served: n[5], ours: n[6], making: n[7], whole: n[8], wrong: n[9], beat: n[10], seen: n[11], looks: n[12], moved: n[13], lost: n[14], row: n[15], held: n[16], failed: n[17], retry: n[18], told: n[19], losses: n[20], since: n[21] }
 }
 
 fn keep<H: Host>(h: mut H, now: Now) {
     if h.keeps() {
-        h.remember([now.run, now.waits, now.over, now.made, now.asked, now.served, now.ours, now.making, now.whole, now.wrong, now.beat, now.seen, now.looks, now.moved, now.lost, now.row, now.held, now.failed, now.retry, now.told])
+        h.remember([now.run, now.waits, now.over, now.made, now.asked, now.served, now.ours, now.making, now.whole, now.wrong, now.beat, now.seen, now.looks, now.moved, now.lost, now.row, now.held, now.failed, now.retry, now.told, now.losses, now.since])
     }
 }
 
@@ -660,6 +666,10 @@ fn look_at<H: Host>(h: mut H, now: mut Now) ! Error {
         // A fetch that failed is an answer, but no way forward.
         if now.retry == 0 {
             now.row = 0
+            if now.lost > 0 and now.looks - now.since >= GROWS << now.losses.min(5) {
+                now.lost -= 1
+                now.since = now.looks
+            }
         }
     }
     let number = u32.wrap(now.waits)
@@ -684,6 +694,8 @@ fn look_at<H: Host>(h: mut H, now: mut Now) ! Error {
         }
         now.row += 1
         now.lost += 1
+        now.losses += 1
+        now.since = now.looks
     }
     now.moved = now.looks
     if now.waits != 0 {
@@ -1037,6 +1049,28 @@ fn a_slow_server_gets_there_in_smaller_steps() {
     h.starts()
     _ = h.runs(20000)
     assert(h.finished() and h.faults.len() > 0usize, "{h.log}, lost at {h.faults}")
+}
+
+@test
+fn steps_grow_again_after_a_loss() {
+    // Lost so far, how small that has made them, and after how many looks without another they are as large as ever.
+    for (losses, times, looks) in [(1u64, 1u64, 10u64), (2, 1, 20), (3, 3, 120), (9, 1, 160)] {
+        var h = pretend(1)
+        h.starts()
+        var now = read(h)
+        now.lost = times
+        now.losses = losses
+        now.since = now.looks
+        let from = now.looks
+        while now.room() < ROOM and now.looks < 1000 {
+            // An answer has come since.
+            now.beat += 1
+            keep(mut h, now)
+            look(mut h)
+            now = read(h)
+        }
+        assert(now.looks - from == looks, "{losses} lost: {now.looks - from}")
+    }
 }
 
 @test
