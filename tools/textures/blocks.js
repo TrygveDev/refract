@@ -47,9 +47,14 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
     if (toldOf(b.name, protocol) || b.looks.every(l => right(b, l))) b.why = 'same'
     else if (!b.why && b.looks.some(l => !reads(newest.jar, l, protocol))) b.why = 'unread'
   }
-  const { spare: lend, empty } = coats ? setAside(usable, states, id => up[id]) : { spare: usable, empty: [] }
+  const { spare: lend, empty } = coats ? setAside(usable, states, id => up[id], protocol) : { spare: usable, empty: [] }
+  // The upper half of a small pitcher crop is nothing, and goes as air. Any other block would have a frame around it, with nothing in it.
+  const whole = new Map(missing.map(b => [b, b.looks]))
+  const seen = l => l.shape.shape !== 'none' || l.is.outline.length || now(l)?.block !== 'air'
   const answer = () => {
+    for (const [b, looks] of whole) if (looks.some(seen)) b.looks = looks.filter(seen)
     const found = match(missing, lend, now, protocol)
+    for (const [b, looks] of whole) b.looks = looks
     pairUp(found.shown, lend, newest.jar, client.jar)
     return { ...found, spare: usable, empty, states, missing, pairs: pairs(found, down, up), without }
   }
