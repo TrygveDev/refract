@@ -115,7 +115,9 @@ export function unread (asked, lines) {
  * first asks how long its calls took and leaves the answer in `profile`. `askProfile()` does so meanwhile.
  */
 export async function startCalcite (opts) {
-  const exe = opts.calcite || defaultCalcite()
+  const named = opts.calcite || defaultCalcite()
+  // It is started from the server's folder, where a relative path would lead somewhere else.
+  const exe = named && path.resolve(named)
   if (!exe || !fs.existsSync(exe)) {
     throw new Error(`no Calcite executable at ${exe ?? '(unset)'}: pass --calcite, or set REF or REFRACT_CALCITE`)
   }
