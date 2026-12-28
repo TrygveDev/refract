@@ -1294,6 +1294,24 @@ does, the server is started again, and they come back, and join a server that ha
 1.20.3 on and not at all up to 1.20.2. The server's changes a stand-in and a block there, and only what
 stands on those may lose its look. The same again with a pack that can't be read, which must leave every stand-in. [LEGACY_TEXTURES.md](LEGACY_TEXTURES.md) says what they showed.
 
+## Players who come right beside mobs
+
+A bot that joins an empty place never meets what Refract learns only once somebody is there. Up to 28 December the first player of a server that had just started was thrown out if they had the pack and a copper golem or a fox beside them held
+something ([#825](https://github.com/TrygveDev/refract/pull/825)), and none of the rounds had seen it. Two programs look for that kind of fault. They don't ask what a player sees, which is what the [stages](#what-each-stage-proves) are for: nobody may be thrown out or get
+something their game can't read, and Refract may have no fault in the server's log, whoever it hits.
+
+```sh
+gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f bots="mobs-beside.js --clients 1.9.4,1.16.5,1.21.8;first-player.js --clients 1.9.4;first-player.js --clients 1.21.8"
+```
+
+- **`mobs-beside.js`**: all 92 kinds of mob stand around the players, a dozen at a time, grown and young, and with them boats, displays and a minecart. A data pack changes all of them five times a second: they get things into their hands, put them on and drop
+  them, sit on each other, grow up, change their looks, get hurt, go and come again. Meanwhile four players of each version join, over and over: one takes the pack at once, one after half a second to four, one says no, and one has been there since before the server had made its packs.
+- **`first-player.js`**: the server starts in a world with all of those mobs, a wall of item frames, displays, signs, heads, 36 kinds of blocks with data of their own and a village, and one player joins, the first one, right in the middle. That is on the first start while the packs are made, once they are there,
+  and after a restart with the pack and without it, and then after one more restart for each dozen of the mobs.
+
+Both find that fault in the build before #825, every time (run 52230183204). `mobs-beside.js` then found another one: a warden that got angry gave games on 1.9 to 1.18.2 a number they don't expect (run 52234638223, [#844](https://github.com/TrygveDev/refract/pull/844)).
+The [nightly](../../.github/workflows/nightly.yml) plays both on a few versions.
+
 ## On a processor without AVX2
 
 Calcite's Legacy build is for these, and Refract has to run on it ([why it does](BUILDING.md#build)). On Linux, qemu takes the place of such a processor. This starts the harness's
