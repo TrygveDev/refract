@@ -95,6 +95,7 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   whole.calx            What an older game can't keep of a stack, given back when a creative player hands it back.
   dig_speed.calx        The server's digging speed for blocks a client only has a stand-in for, and what a plugin makes of it.
   jump_strength.calx    How high a player jumps when a plugin has changed the strength of their legs, by Jump Boost.
+  weight.calx           How a player falls and jumps when a plugin has changed their gravity, by a level of Levitation for each move.
   water_plants.calx     Kelp, seagrass and sea pickles, which the player sees and can't aim at up to 1.12.2.
   in_the_way.calx       The blocks 1.8 doesn't put down, because a stand that holds a picture is in their place (gen/aims.calx).
   spyglass.calx         The narrow view through a spyglass, for a client that has none.
@@ -373,7 +374,9 @@ again and gives the client no speed, for as long as it digs that block (`Slow`).
 tells the server to finish, and plays the block's end. Whether the button is still down it hears from the arm, which swings in every tick of a dig. The speed goes back when the block goes, when the player
 lets go or digs something else, 0.7 s after a click that nothing follows, and with a new life or world. Where a plugin or a command has a player dig faster or slower at every block
 (`block_break_speed`, `mining_efficiency`), a game up to 1.20.4 keeps the haste and mining fatigue that come closest for as long as that lasts, so that it is right from the first tick of a dig on:
-at most a tenth off for more speed and three tenths for less. The strength of their jump (`jump_strength`) is a level of Jump Boost in the same way (`engine/jump_strength.calx`). How hard every block of every version is comes from the games ([tools/blocks](../../tools/blocks/README.md)).
+at most a tenth off for more speed and three tenths for less. The strength of their jump (`jump_strength`) is a level of Jump Boost in the same way (`engine/jump_strength.calx`).
+Their weight (`gravity`) has no effect that stays right, since Levitation draws the speed towards one it has for each level. For a speed `v` it does the same as a weight `g` at the level `20 v - 100 g`. So
+`engine/weight.calx` follows the client's moves, reckons how fast the newest game would have the player go by the time an answer is there, and sends that level, which changes every few moves. It is gone on the ground. How hard every block of every version is comes from the games ([tools/blocks](../../tools/blocks/README.md)).
 
 A third is what a game does by itself when its player clicks a mob. It goes by the item it shows: an orange candle
 shown as a dye colors a sheep up to 1.15.2, and a bucket of powder snow becomes milk at a cow on every version that shows it as a

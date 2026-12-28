@@ -754,6 +754,8 @@ server after each dig whether the block is gone.
 
 `jump-strength-changed.json` does the same with the strength of a jump: up a wall of three blocks and down again, with the server's Jump Boost beside it, on slime and honey, in water, through a portal, after
 death and a new login, with weak legs and none. How high each jump went is in the trace, once `trace_skip` in the run's settings leaves out neither `position` nor `position_look`.
+`weight-changed.json` does it with a quarter of the weight, twice the weight and less than none: jumps, one after another too, up a wall, off a tower, on a ladder, on slime, in water, with the server's Levitation and Slow Falling
+beside it, in the Nether, after death and a new login, and once it is over.
 
 ### Clicks on mobs
 
@@ -767,6 +769,9 @@ why the engine does this, since no bot changes a mob by itself. Seen before and 
 | 1.8.9, 1.12.2 | 50976351040 | 50978713394 | Dyed the sheep, saddled and named the pig, took the item, made milk and stew, took the mooshroom away |
 | 1.15.2 | 50976351040 | 50978713394 | The same, but for the horn and the mooshroom, and took the ingot for the golem |
 | 1.16.5 | 50976351040 | 50978713394 | Took the item it fed, or the ingot for the golem, and made milk and stew |
+
+Mobs a plugin made small are in `tests/harness/scenes/mobs-made-small.json`: a row of them beside a grown cow, all as large as ever and small again, newer kinds, and a hit on a small cow. Run 52209013923 has them as large as
+26.4.1 does on 1.8.9, 1.12.2, 1.16.5 and 1.20.4, by the pictures.
 
 Newer mobs are in `tests/harness/scenes/husbandry.json`: twenty clicks on ones that an older game shows as another. Without this (run 51197815160) wheat
 went into a strider and a camel, cod into an armadillo and bones into a fox, a strider gave milk, and an orange dye colored a goat. With it (run 51199490102) all of that is gone on 1.8.9, 1.12.2, 1.15.2, 1.18.2 and 1.20.4, but for the
