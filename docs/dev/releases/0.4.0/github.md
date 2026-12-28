@@ -56,6 +56,8 @@ And without it:
 - **1.9 to 1.11**: a firework rocket did nothing for who glides.
 - **1.13 to 1.20.4**: a recipe that takes a newer item stayed red in the recipe book though the player had it all, and was left out where it shows what can be made.
 - **1.12 to 1.21.1**: who learned very many recipes at once and stood still waited 7 to 14 seconds for them. Now it is a few.
+- **1.14 to 26.3**: the stonecutter offered what the block a game shows can be cut into, and not what the newer block can. Deepslate had 11 of its 17 cuts and tuff 6 of 13 on 1.16.5, and polished calcite 2 of 7 up to 26.3. Now each has all of them.
+- **1.17 to 1.21.3**: with the pack, who joined again looked north, wherever they had looked when they left. In a boat they looked straight ahead of it, up to 1.21.8.
 - **1.14 to 1.18.2**: a loom made the pattern after the one that was clicked.
 - **1.19.3 and older**: what lies on a shelf floated in front of it and turned. From 1.9 on most of it lies still now, as it should.
 - **1.16.5 and older**: amethyst, lanterns and other small blocks broke at one click. Now they take as long as on 26.4.1.
@@ -86,6 +88,7 @@ And without it:
 - Without the pack, what hurts no longer looks harmless: a cauldron of lava, powder snow, and magma up to 1.9.4. And poplars and cherry trees have their color.
 - With the pack, bushes, saplings and flowers are as light and as fine on 1.9 to 1.12.2 as on 26.4.1. They were darker and fuller. From 1.19.4 on so are ice crystals, golden dandelions and newer plants in a pot.
 - One stands on a sculk sensor on 1.9 to 1.16.5, and no longer sinks into it.
+- Up to 1.18.2 a newer block that looks like leaves there was gone at one click of shears, though it still stood on the server. Now it is shown again and takes as long as on 26.4.1.
 - With the pack, campfires smoke on 1.9 to 1.13.2, and the lid of a copper chest opens from 1.19.4 on.
 
 **Mobs**
@@ -155,7 +158,7 @@ Measured against 0.3.0 with bots, both in turn on the same machine of GitHub's.
 
 ### What we tested
 
-<!-- Played on main at c2c22126f: runs 52239769005 (all versions, real games, dropped in, the update) and 52239825067 (an evening, beside mobs, first players, Velocity). On 6385a534f before that: 52231335400 (no network, glibc 2.34, the kill, packs of others) and 52231318467 (the hour). The Bedrock plugin and the pinned Calcite (52220535652) were on 325b579dd. Whoever makes the release plays the same with the final file, and takes this line away. -->
+<!-- The round on the commit with the version isn't in here yet. What stands here is from before it. Played on main at c2c22126f: runs 52239769005 (all versions, real games, dropped in, the update) and 52239825067 (an evening, beside mobs, first players, Velocity). On 6385a534f before that: 52231335400 (no network, glibc 2.34, the kill, packs of others) and 52231318467 (the hour). The Bedrock plugin and the pinned Calcite (52220535652) were on 325b579dd. Whoever makes the release plays the same with the final file, and takes this line away. -->
 On the newest stable Calcite, 1.0.2:
 
 - **Bots on all 52 versions, on Linux and on Windows**: a whole session each.

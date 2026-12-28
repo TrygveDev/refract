@@ -208,7 +208,7 @@ export function page (results, numbers, facts, none) {
     `**${TWICE}.**`,
     '1.8.7 to 1.8.9 crash on a server\'s resource pack until the player has made a folder for it. So Refract doesn\'t offer it to anybody on 1.8, and',
     '[players turn it on themselves](../plugin/README.md#newer-textures-on-18).', '',
-    'This page is about the newest code. The last release, 0.3.0, is a little behind it. Where a player notices that, the line says so.', '',
+    'This page is about the newest code. When the last release, 0.4.0, is behind it and a player notices, the line says so.', '',
     line(['Version', 'Protocol', 'Bots', 'Mojang\'s own game', 'Blocks', 'Items', 'Mobs', 'Sounds', 'Use: blocks', 'Use: items', 'Use: windows', 'What works differently, from here down']),
     '|---|---:|:---:|---|---:|---:|---:|---:|---:|---:|---:|---|',
     ...rows.map(line), '',
