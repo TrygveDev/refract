@@ -171,7 +171,7 @@ export function itemReport (reports, stacks, reasons) {
     '# Every item on every version', '',
     'When your game lacks an item, Refract shows a different item under the original name. We call it a *stand-in*.',
     'The server still sees the original item.', '',
-    `We send each of the ${items.toLocaleString('en')} items in 26.4.1 to every older version and back, as if you moved a stack in creative mode.`,
+    `Each of the ${items.toLocaleString('en')} items in 26.4.1 makes a round trip to every older version, as if you moved a stack in creative mode.`,
     `We try plain items and items with components that change what they are or do. That makes ${stacks.length.toLocaleString('en')} stacks.`, '',
     'The results are **schema-checked**. We read each packet with the rules and item list for that version. We compare what comes back with what the server sent.',
     'This tells us what reaches the game. It cannot tell us what happens on screen. See [how to run the check](dev/TESTING.md#every-item).', '',
