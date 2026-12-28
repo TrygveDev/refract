@@ -1,10 +1,10 @@
 # Real clients in CI
 
-The `real-client` workflow starts Mojang's own client on a hidden display, joins a disposable
-Calcite server with Refract and plays a scenario or a scene. You get its log and screenshots back.
-Use it to see what a player sees, which no bot can tell you.
+Use `real-client` to see what a player sees. The workflow starts Mojang's own game on a hidden display,
+joins a temporary Calcite server with Refract and plays a scenario or scene. You get the log and screenshots.
 
-It is not part of `ci`, and a red run does not block a merge. The [round before a release](#all-52-before-a-release) includes it.
+This workflow runs separately from `ci`. A failure does not block a merge.
+The [checks before a release](#all-52-before-a-release) include all 52 versions.
 
 ## Ask for a run
 
@@ -40,17 +40,21 @@ gh run download <run id> -D out        # one folder per version
 
 ### Only what a change reaches
 
-`versions=reached` plays the versions that the difference between `main` and the branch can reach, and no others:
+Set `versions=reached` to run only the versions that could be affected by the difference between your branch and `main`.
 
 ```sh
 gh workflow run real-client.yml -f versions=reached -f scenario=tour -f control=false -f ref=steps/my-branch
 node tests/harness/bin/reach.js --print versions      # which ones that would be
 ```
 
-What is in `engine/steps/s107_108` serves 1.9 and everything older. But steps use each other's code, so the script follows the imports, and a step that a newer one uses counts for that one too.
-A file that the plugin itself uses, a generated table, the packs' data and anything it can't judge reach every version. Docs and tests reach none. The same program says
-which tests and sweeps a change reaches ([TESTING](TESTING.md#what-a-change-reaches)).
-Most changes reach them all: of five branches that were open on 22 December four did, and one reached 40. All 52 play on `main` every night (`nightly.yml`), and before a release.
+For example, `engine/steps/s107_108` serves 1.9 and older versions. If a newer step imports that code, the script includes its versions too.
+The script follows imports and [selects tests and sweeps](TESTING.md#what-a-change-reaches) using the same information.
+
+- Files the plugin uses directly, generated tables, pack data and changes the script cannot classify select every version.
+- Documentation and test changes select no game versions.
+
+Most branches still reach every version. Of five open branches on 22 December, four reached all 52 versions and one reached 40.
+All 52 run on `main` every night (`nightly.yml`) and before a release.
 
 ## The tour
 
@@ -285,12 +289,13 @@ where that is `0 -60 0`. The world is flat unless the scene says otherwise, and 
 
 ## What comes back
 
-The run's page ends with a table, one line a version: joined and stayed, refused, dropped, crashed, or not run
-when the harness itself failed. The same table is the artifact `table`. A run with one machine writes it, and the `sheets`, on that machine. With more
-there is a job "Table" behind them, as only that one has them all.
+Start with the table at the end of the run summary or download the `table` artifact.
+Each row tells you whether that version joined and stayed, was refused, disconnected, crashed or never ran because the harness failed.
 
-Each version's folder has `summary.md`, which is also on the run's page, and one folder per session:
-`refract`, and `control` for Mojang's own server.
+With one machine, that machine writes the table and `sheets`. With several machines, the final "Table" job collects all results.
+
+Open `summary.md` in a version's folder for details. You can also read it on the run page.
+The session folders are `refract` and, for Mojang's own server, `control`.
 
 | File | What is in it |
 |---|---|
