@@ -160,6 +160,8 @@ pub struct Window {
     since: i64 = 0
     /// When it last moved, on that clock, and by how many sections.
     pub went: (i64, i32)? = none
+    /// Whether that was in a fall, and the player isn't down yet.
+    falls: bool = false
     /// The server's own teleport that waits with it.
     pub teleport: Teleport? = none
     /// The chunks the client has, and whether each is set aside for the window to come.
@@ -308,6 +310,14 @@ impl Window {
         self.aside = 0
         self.takes = self.clock - self.since
         self.went = some((self.clock, by))
+        self.falls = by > 0 and self.rise < -FAST
+    }
+
+    /// Whether the player has just come down from the fall in which the window moved: on the ground, or slowly from now on, as in water.
+    pub fn lands(mut self, ground: bool) -> bool {
+        if not self.falls or not (ground or self.rise >= -FAST) { return false }
+        self.falls = false
+        return true
     }
 
     /// The player comes into the same world anew, after a death, and the client still has the `chunks` it had, in the window of `first`.
@@ -599,6 +609,29 @@ fn who_comes_down_through_the_clouds_does_so_once() {
         assert(y - f64(base * 16) < 130.0, "{y}")
         let up = -127 - best(-127, 254, y, some(-127 - (62 - 14)))
         assert(y - f64(up * 16) > 132.0, "{y}")
+    }
+}
+
+@test
+fn who_falls_as_it_moves_lands_once() {
+    for (ground, last) in [(true, 71.0), (false, 74.5)] {
+        var w = Window { moves: true, fresh: false }
+        w.moved(0.0, 139.0, 0.0)
+        w.moved(0.0, 135.1, 0.0)
+        assert(not w.lands(true))
+        w.goes(4)
+        w.moved(0.0, 75.0, 0.0)
+        assert(not w.lands(false))
+        w.moved(0.0, last, 0.0)
+        assert(w.lands(ground) and not w.lands(true), "{last}")
+    }
+    // Who walks down a stair sees the land all the way, and who flies up leaves it.
+    for (y, by) in [(39.5, 4), (43.0, -4)] {
+        var w = Window { moves: true, fresh: false }
+        w.moved(0.0, 40.0, 0.0)
+        w.moved(0.0, y, 0.0)
+        w.goes(by)
+        assert(not w.lands(true), "{y}")
     }
 }
 

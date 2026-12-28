@@ -24,6 +24,8 @@ pub struct Team {
     /// Components.
     pub prefix: String = "\"\""
     pub suffix: String = "\"\""
+    /// Both in the client's letters, if they are too long for a client of 1.12.2 (`roster.around`).
+    pub around: (String, String)? = none
     pub members: Set<String> = Set<String>()
     /// What the client has of it.
     pub told: Row = Row { prefix: "" }

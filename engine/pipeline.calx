@@ -76,14 +76,15 @@ import halves.{Halves, Placing, Tried, halves}
 import refused.{Clicked, Refusals, refusals}
 import hold.{ANSWER_TICKS, Held, Kept}
 import kept_packs.{ANSWER, OFFERS, PackPackets, Packs, pack_packets}
+import in_the_way.{Aim, InTheWay, in_the_way}
 import later.{FORGET, Late, Later, WORK}
 import likeness.{Likeness, Likenesses, clicked, likenesses, stands_message}
 import mob_clicks.{FOLLOWED, Hands, MobClicks, mob_clicks}
 import mappings.mobs.{MOBS}
 import moods.{Moods, moods}
 import mounts.{Mounts, Ride, mounts}
-import own_hands.{Doings, HANDED, OwnHands, own_hands}
-import picks.{PICKED, Picker, Picks, Told, picks}
+import own_hands.{Doings, HANDED, OwnHands, own_hands, put_for}
+import picks.{PICKED, Picker, Picks, Told, is_block, picks}
 import played.{Horns, Lately, PLAYED, Played, played}
 import portions.{Aside, Portions}
 import pours.{Look, Poured, Pours, pours}
@@ -279,6 +280,8 @@ struct Routes {
     halves: Halves?
     // The plants under water a client sees and can't aim at, or none.
     water_plants: WaterPlants?
+    // The blocks 1.8 doesn't put down, as a stand of ours is there, or none.
+    in_the_way: InTheWay?
     // What the player clicked with a stack in the hand, for a server that does nothing with it.
     refusals: Refusals?
     // What a client without a spyglass needs to look through one.
@@ -773,6 +776,7 @@ impl Atlas {
                 if let at = nodes[0].value.names[back].position(|n| n == watched) { fast[back][at] = -1 }
             }
         }
+        let aimed = in_the_way(client, nodes[top].value.names[play], nodes[top].value.names[back])
         let denied = refusals(client, server, nodes[top].value.names[play], nodes[top].value.names[back], nodes[0].value.names[back])
         if let d = denied {
             for id in d.watched() { fast[play][usize.wrap(id)] = -1 }
@@ -873,6 +877,7 @@ impl Atlas {
             if let m = moody { if id == m.event { who |= FOR_MOODS } }
             if let p = picked { if p.watches(id) { who |= FOR_WATCHED } }
             if let p = poured { if p.watches(id) { who |= FOR_WATCHED } }
+            if let a = aimed { if a.watches(id) { who |= FOR_WATCHED } }
             if let d = denied { if d.watched().contains(id) { who |= FOR_WATCHED } }
             if let h = halved { if h.watches(id) { who |= FOR_WATCHED } }
             if let d = digs { if d.watches(id) { who |= FOR_WATCHED } }
@@ -895,6 +900,7 @@ impl Atlas {
             pours: poured,
             halves: halved,
             water_plants: sunk,
+            in_the_way: aimed,
             refusals: denied,
             spyglass: looked,
             riptide: carried,
@@ -1047,6 +1053,10 @@ pub struct Output {
     /// server's, with the place (as in `block_change`) of the first plant in the player's line of sight, if `water_plants.meets` one before the block they hit.
     /// A host without a world leaves them.
     pub plants: List<Click>
+    /// Clicks that the player's own game made nothing of, as a stand of ours was in the way (`in_the_way`): find the first block that a look from the player's eyes above
+    /// `feet` meets (`in_the_way.meets`), within their reach. If a block put on that side goes to one of `places`, send the client `in_the_way.message` of it, as a packet of
+    /// the server's. A host without a world leaves them.
+    pub aims: List<Aim>
     /// What the player placed and began to dig that the server is through with (`halves`): where it refused, send the client the blocks around,
     /// as for `halves`. It has refused what was placed if the block on the side clicked doesn't give that item. A dig counts in creative
     /// alone, where the first hit breaks the block: it is refused if the block is still there, and then the client is sent that one as well.
@@ -1074,6 +1084,9 @@ pub struct Output {
     /// The chunks, by x and z, that a handler wants the client to get once more by themselves (`Ctx.resend_chunk`): send each as a packet of the server's, soon. The client
     /// hasn't been told of everything that changed in it.
     pub chunks: List<(i32, i32)>
+    /// The chunks, by x and z, of which a handler wants the client to get the light once more, from one section to another (`Ctx.resend_light`): send it as a packet of the
+    /// server's, once light has been through what has changed.
+    pub lights: List<(i32, i32, i32, i32)>
     /// Whether the server takes only signed chat, which this client can't write (`Ctx.chat_refused`).
     pub chat_refused: bool
     /// If set, whether the server has to move what the player rides from now on, because the client
@@ -1086,7 +1099,7 @@ impl Output {
     pub fn new() -> Output {
         return Output {
             bytes: [], to_client: [], to_server: [], close: none, asks: [], recall: false, remember: none, around: [],
-            digs: [], picks: [], looks: [], halves: [], plants: [], tried: [], packs: [], awaits: false, sheets: false, wakes: false, wakes_each: false, resend: false, chunks: [], chat_refused: false, steers: none,
+            digs: [], picks: [], looks: [], halves: [], plants: [], aims: [], tried: [], packs: [], awaits: false, sheets: false, wakes: false, wakes_each: false, resend: false, chunks: [], lights: [], chat_refused: false, steers: none,
             problems: [],
         }
     }
@@ -1106,6 +1119,7 @@ impl Output {
         self.looks.clear()
         self.halves.clear()
         self.plants.clear()
+        self.aims.clear()
         self.tried.clear()
         self.packs.clear()
         self.awaits = false
@@ -1114,6 +1128,7 @@ impl Output {
         self.wakes_each = false
         self.resend = false
         self.chunks.clear()
+        self.lights.clear()
         self.chat_refused = false
         self.steers = none
         self.problems.clear()
@@ -1238,6 +1253,8 @@ pub struct Translator {
     // What of it a step has fetched in this call, and in front of which of the packets for the client it goes.
     fetched: List<(usize, List<Aside>)> = []
     portions: Portions = Portions {}
+    // Whether there is anything of either: every packet asks, and a flag costs none of them a call.
+    portioned: bool = false
     late_work: i64? = none
     // The bytes the steps of this call have handled of what can't wait.
     busy: i64 = 0
@@ -1443,7 +1460,7 @@ impl Translator {
         }
         if self.brush.waits(self.digger.now) or self.digger.waits() { return none }
         // And the land that goes a portion a tick, which everything for the client is behind.
-        if not self.portions.is_empty() { return none }
+        if self.portioned { return none }
         // So can it be about a mob that waits, or take one that is ready along.
         if way == Bound.Clientbound and self.arrivals.waits() {
             return none
@@ -1520,12 +1537,11 @@ impl Translator {
         self.go_on_brushing(mut out)
         self.go_on_digging(mut out)
         self.note_checksums(out)
-        self.portion(mut out)
+        if self.portioned { self.portion(mut out) }
     }
 
     // Sends the client a tick's portion of what a step has fetched, once it has, and keeps whatever else there is for it behind that (`portions`).
     fn portion(mut self, out: mut Output) {
-        if self.fetched.is_empty() and self.portions.is_empty() { return }
         let packets = out.to_client.copy()
         out.to_client.clear()
         let bye = id_of(self.routes.value, 0usize, table_index(State.Play, Bound.Clientbound), "kick_disconnect")
@@ -1534,6 +1550,7 @@ impl Translator {
             out.to_client.push(last)
             self.fetched.clear()
             self.portions.clear()
+            self.portioned = false
             return
         }
         self.portions.clock(self.digger.now)
@@ -1549,6 +1566,7 @@ impl Translator {
         for i in at..packets.len() { self.portions.behind(Aside { of: 0, id: packets[i].id, body: out.body(packets[i]) }) }
         if out.to_server.is_empty() { out.bytes.clear() }
         while let one = self.portions.next() { out.push(Bound.Clientbound, one.id, one.body) }
+        self.portioned = not self.portions.is_empty()
         if self.portions.asks() { out.wakes = true }
     }
 
@@ -1607,7 +1625,7 @@ impl Translator {
     fn hear(mut self, id: i32, body: List<u8>) -> Heard {
         let routes = self.routes.copy()
         if let hands = routes.value.own_hands {
-            if self.client_state(Bound.Serverbound) == State.Play and hands.stops(mut self.doings, id) { return Heard.Ours }
+            if self.client_state(Bound.Serverbound) == State.Play and hands.stops(mut self.doings, id, self.digger.now) { return Heard.Ours }
         }
         if let watch = routes.value.refusals {
             if self.client_state(Bound.Serverbound) == State.Play { watch.hears(mut self.clicked, id, body, self.digger.now) }
@@ -1962,7 +1980,10 @@ impl Translator {
                 known = goes
             }
             if moves { self.follow_mobs(id, known) }
-            if hears { for p in self.add_sounds(id, known) { self.enter(way, p.id, p.body.copy(), mut out) } }
+            if hears {
+                if self.moves_already(id, known) { return }
+                for p in self.add_sounds(id, known) { self.enter(way, p.id, p.body.copy(), mut out) }
+            }
             if who & FOR_PLAYED != 0 {
                 let (goes, more) = self.share_sounds(id, known)
                 for p in more { self.enter(way, p.id, p.body.copy(), mut out) }
@@ -2057,6 +2078,13 @@ impl Translator {
         }
     }
 
+    // Whether the server's packet `id` moves an arm that the client's game is moving by itself (`own_hands`).
+    fn moves_already(mut self, id: i32, body: List<u8>) -> bool {
+        let routes = self.routes.copy()
+        let hands = routes.value.own_hands else return false
+        return hands.again(mut self.doings, id, body, self.digger.now)
+    }
+
     // What the client hears ahead of the server's packet `id` that its game would wait for, and the push of a trident that is heard.
     fn add_sounds(mut self, id: i32, body: List<u8>) -> List<Sent> {
         let routes = self.routes.copy()
@@ -2143,7 +2171,7 @@ impl Translator {
         let work = routes.value.brushing else return
         let told = work.stroke(mut self.brush, self.digger.now, mut self.chance)
         if told.is_empty() { return }
-        self.doings.swings()
+        self.doings.swings(self.digger.now)
         self.send_all(told, mut out)
     }
 
@@ -2382,6 +2410,15 @@ impl Translator {
                 return
             }
         }
+        if let watch = routes.value.in_the_way {
+            if let (slot, click) = watch.answered(id, body) {
+                // Something else is in the hand by now.
+                if slot != self.hands.hand() { return }
+                if routes.value.own_hands != none { put_for(mut self.doings, self.hands, click) }
+                out.push(Bound.Serverbound, click.id, click.body)
+                return
+            }
+        }
         if let watch = routes.value.pours {
             if watch.watches(id) {
                 let answer = watch.answered(mut self.poured, self.hands, body)
@@ -2614,7 +2651,7 @@ impl Translator {
     /// player an effect again with the time it has left, a mob is near that is heard by the clock, some
     /// mobs are shown as they are, or the client gets something a portion a tick.
     pub fn times(self) -> bool {
-        return self.held != none or self.routes.value.dig_speeds != none or self.voiced.ticks() or not self.likeness.is_idle() or not self.portions.is_empty()
+        return self.held != none or self.routes.value.dig_speeds != none or self.voiced.ticks() or not self.likeness.is_idle() or self.portioned
     }
 
     /// The host's clock, in server ticks. Call it before a packet while `times`.
@@ -3201,6 +3238,11 @@ impl Translator {
                 Effect.HoldOn(ticks) => if let h = mut self.held { h.wait(ticks) },
                 Effect.Remember(what) => out.remember = some(what.copy()),
                 Effect.AskAround(place) => out.around.push(place),
+                Effect.AskAim(aim) => {
+                    // Any other item tells what it was used on, also there.
+                    let slot = self.hands.hand()
+                    if let held = self.hands.stack(slot) { if is_block(held.item) { out.aims.push(Aim { slot, feet: aim.feet, yaw: aim.yaw, pitch: aim.pitch, places: aim.places.copy() }) } }
+                },
                 Effect.AskPack(url) => out.packs.push(url.copy()),
                 Effect.Joined(made) => {
                     var settings = self.session.settings.value.copy()
@@ -3227,6 +3269,7 @@ impl Translator {
                     if not kept { out.resend = true }
                 },
                 Effect.ResendChunk(x, z) => if not out.chunks.contains((x, z)) { out.chunks.push((x, z)) },
+                Effect.ResendLight { x, z, low, high } => out.lights.push((x, z, low, high)),
                 Effect.ChatRefused => out.chat_refused = true,
                 Effect.Substituted(_) => {},
                 Effect.Untranslated(_) => {},
@@ -3309,7 +3352,9 @@ impl Translator {
         }
         self.aside = stay
         while let about = abouts.pop() { if let group = groups.remove(about) { all.extend(group) } }
-        if not all.is_empty() { self.fetched.push((out.to_client.len(), all)) }
+        if all.is_empty() { return }
+        self.fetched.push((out.to_client.len(), all))
+        self.portioned = true
     }
 
     fn forward_body(mut self, k: usize, node: usize, next: usize, way: Bound, state: State, id: i32, hop: Stop, body: own List<u8>, depth: i32, out: mut Output) {

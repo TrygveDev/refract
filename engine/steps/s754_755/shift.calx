@@ -369,7 +369,11 @@ fn moved(ctx: mut Ctx<Store>, name: str) ! Error {
     if ctx.store.window.teleport != none or not ctx.store.window.asked.is_empty() { return }
     ctx.store.window.moved(x, y, z)
     ctx.store.window.clock = ctx.now()
-    follow(mut ctx, not rest.is_empty() and rest[rest.len() - 1] != 0)
+    let ground = not rest.is_empty() and rest[rest.len() - 1] != 0
+    // 1.13.2 draws the land around the player at once, but only what has changed since it was last put in its queue, and there it stays behind all that was
+    // nearer to a player high up (`RenderGlobal.setupTerrain`, 1.13.2 jar). One chunk that comes again counts for the eight around it too.
+    if ctx.store.window.lands(ground) { ctx.resend_chunk(i32.saturate((x / 16.0).floor()), i32.saturate((z / 16.0).floor())) }
+    follow(mut ctx, ground)
 }
 
 /// `map_chunk`: see `world.chunk`. One that comes while the window is about to move is for the window to come.
@@ -382,11 +386,11 @@ impl Handler<Store> for Chunk {
         ctx.r.seek(start)
         var w = Writer.room(ctx.r.left())
         // What is set aside is for a client that no longer has the chunk.
-        let had = if ctx.store.window.wanted == none { ctx.store.anew.had(k) } else { none }
-        let blocks = try world.chunk(ctx.store, ctx.store.window.wanted ?? ctx.store.first, had, mut ctx.r, mut w)
+        let was = if ctx.store.window.wanted == none { some(k) } else { none }
+        let (blocks, biomes) = try world.chunk(ctx.store, ctx.store.window.wanted ?? ctx.store.first, was, mut ctx.r, mut w)
         if ctx.store.window.wanted == none {
             ctx.to_client("map_chunk", w)
-            ctx.store.anew.sent(k, blocks)
+            ctx.store.anew.sent(k, blocks, biomes)
             if ctx.store.window.moves { ctx.store.window.chunks.insert(k, false) }
             return
         }

@@ -175,7 +175,10 @@ fn a_chunk_in_one_piece_is_the_same_as_step_by_step() {
 }
 
 // The chunk at 0, 0 with a layer of stone sections in it, each one of `stone` from the bottom, and nothing else.
-fn sections_of(stone: List<i32>) -> Writer {
+fn sections_of(stone: List<i32>) -> Writer { return colored(stone, 0) }
+
+// The same, with one biome everywhere.
+fn colored(stone: List<i32>, biome: i32) -> Writer {
     var data = Writer.new()
     for s in 0..SECTIONS {
         let full = stone.contains(s)
@@ -184,7 +187,7 @@ fn sections_of(stone: List<i32>) -> Writer {
         data.u8(0)
         data.varint(if full { 1 } else { 0 })
         data.u8(0)
-        data.varint(0)
+        data.varint(biome)
     }
     var w = Writer.new()
     w.i32(0)
@@ -266,6 +269,44 @@ fn many_blocks_at_once_bring_the_chunk_anew_up_to_1_13_2() ! Error {
         gone.i32(0)
         _ = try told(mut t, client, "unload_chunk", gone)
         assert((try told(mut t, client, "map_chunk", sections_of([0]))).whole, "{client}")
+    }
+}
+
+// The biomes of the chunks at 0, 0 and 3, -2, as `/fillbiome` tells of them.
+fn other_biomes() -> Writer {
+    var w = Writer.new()
+    w.varint(2)
+    for (x, z) in [(0, 0), (3, -2)] {
+        w.i32(z)
+        w.i32(x)
+        w.varint(2 * SECTIONS)
+        for _ in 0..SECTIONS {
+            w.u8(0)
+            w.varint(1)
+        }
+    }
+    return w
+}
+
+@test
+fn other_biomes_bring_the_chunk_anew_up_to_1_19_3() ! Error {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    for client in protocols() {
+        if client > 762 { continue }
+        var t = joined(mut atlas, client, false)
+        _ = try told(mut t, client, "map_chunk", sections_of([0]))
+        let got = try told(mut t, client, "chunk_biomes", other_biomes())
+        if client == 762 {
+            assert(got.names == ["chunk_biomes"] and got.chunks.is_empty(), "{client}: {got.names}")
+            continue
+        }
+        // Up to 1.12.2 a whole chunk would take the entities in it away.
+        assert(got.names.is_empty() and got.chunks == if client <= 340 { List<(i32, i32)>() } else { [(0, 0), (3, -2)] }, "{client}: {got.chunks.len()}")
+        if client > 404 { continue }
+        let same = try told(mut t, client, "map_chunk", sections_of([0]))
+        let other = try told(mut t, client, "map_chunk", colored([0], 1))
+        assert(not same.whole and other.whole == (client >= 393), "{client}: {same.whole} {other.whole}")
+        assert(not (try told(mut t, client, "map_chunk", colored([0], 1))).whole, "{client}")
     }
 }
 

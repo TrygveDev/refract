@@ -3,10 +3,11 @@
 module steps.s765_766.store
 
 import mappings.lookup.{Registry, load}
-import wire.{MAX_STRING, Reader, WireError, Writer}
+import wire.{Writer}
 import steps.s765_766.names.{ATTRIBUTES_765, ATTRIBUTES_766, BANNER_CODES_765, BANNER_PATTERNS_765, EFFECTS_766, ENCHANTMENTS_766, INSTRUMENTS, ITEMS_765, POTIONS_766}
 import types.ids.{Ids, by_name}
 import types.inside.{FLAT, Held, Inside, called}
+import types.tags.{tagged}
 
 /// Entity types of 1.20.6 whose metadata indices moved (registry report): `area_effect_cloud`
 /// lost its colour, `llama` and `trader_llama` their carpet.
@@ -31,9 +32,6 @@ pub struct Synced {
     pub unmade: List<String>
     pub unmade_762: List<String>
 }
-
-/// More tags, or blocks in one, than this is no list.
-const MAX_TAGS: usize = 1048576
 
 pub struct Store {
     /// Registry IDs from 1.20.6 to 1.20.4.
@@ -121,22 +119,7 @@ impl Store {
     }
 
     /// The blocks of 1.20.4 that are in `tag`, for a client from before 1.13. Nothing if the server has no such tag.
-    pub fn tagged(self, tag: String) -> List<i32> ! WireError {
-        var out: List<i32> = []
-        if self.block_tags.is_empty() { return out }
-        var r = Reader.new(self.block_tags.copy())
-        for _ in 0usize..(try r.count(MAX_TAGS)) {
-            let found = (try r.string(MAX_STRING)) == tag
-            let members = try r.count(MAX_TAGS)
-            if not found {
-                try r.skip_varints(members)
-                continue
-            }
-            for _ in 0usize..members { out.push(try r.varint()) }
-            return out
-        }
-        return out
-    }
+    pub fn tagged(self, tag: String) -> List<i32> ! Error { return try tagged(self.block_tags, tag) }
 
     /// Whether the client is told of the trim pattern `pattern`. 1.19.4 and 1.20.1 log an error for one they don't know, for each piece
     /// of armor in every frame (seen in both games; 1.20.4 says nothing).

@@ -57,11 +57,13 @@ import blockLooks from './block-looks.js'
 import blockDisplays from './block-displays.js'
 import cages from './cages.js'
 import wholeBlocks from './whole-blocks.js'
+import buildOn from './build-on.js'
 import tripwire from './tripwire.js'
 import stand from './stand.js'
 import steerThrough from './steer-through.js'
 import walkThrough from './walk-through.js'
 import softGround from './soft-ground.js'
+import newerLights from './newer-lights.js'
 import oneClick from './one-click.js'
 import waterPlants from './water-plants.js'
 import storage from './storage.js'
@@ -113,9 +115,9 @@ import hoard from './hoard.js'
 export const STAGES = [
   dig,
   newBlocks,
-  blockLooks, blockDisplays, cages, wholeBlocks, tripwire,
+  blockLooks, blockDisplays, cages, wholeBlocks, buildOn, tripwire,
   stand,
-  walkThrough, softGround, steerThrough,
+  walkThrough, softGround, newerLights, steerThrough,
   oneClick, waterPlants,
   refused,
   pickup,

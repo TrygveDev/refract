@@ -35,6 +35,7 @@ module step
 
 import alike.{Place, put}
 import gen.packets.{packet_names}
+import in_the_way.{Aim}
 import mappings.lookup.{Registry}
 import session.{Call, Codec, Effect, Factory, Instance, Io, Nothing, Seen, Substitution, nothing}
 import settings.{Settings}
@@ -301,6 +302,11 @@ impl<S> Ctx<S> {
         self.effects.push(Effect.AskAround(at))
     }
 
+    /// Asks the host what the player aimed at with a click their own game made nothing of, as a stand of ours was in the way (`in_the_way`). The server gets that click then.
+    pub fn ask_aim(mut self, aim: Aim) {
+        self.effects.push(Effect.AskAim(aim.copy()))
+    }
+
     /// Asks the host which files the server's own resource pack at `url` has. What that means for
     /// Refract's comes back as a `custom_payload` of the server's on `textures.theirs.CHANNEL`, or never.
     pub fn ask_pack(mut self, url: String) {
@@ -349,6 +355,12 @@ impl<S> Ctx<S> {
     /// as a chunk. It comes through every step as it did the first time, with everything that has changed until then.
     pub fn resend_chunk(mut self, x: i32, z: i32) {
         self.effects.push(Effect.ResendChunk(x, z))
+    }
+
+    /// Has the host send the client the light of the chunk `x`, `z` once more, in its sections `low` to `high` (a block's y over 16): for a block the client takes
+    /// to give another light than it does. It comes as an `update_light` through every step, once the server's light has been through what has changed until then.
+    pub fn resend_light(mut self, x: i32, z: i32, low: i32, high: i32) {
+        self.effects.push(Effect.ResendLight { x: x, z: z, low: low, high: high })
     }
 
     /// Tells the host that the server takes only signed chat and that this client can't sign what it writes, so

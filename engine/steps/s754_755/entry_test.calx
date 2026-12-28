@@ -13,6 +13,7 @@ import state.{Bound, State}
 import std.nbt.{Tag}
 import step.{Step, expect_complete}
 import steps.s754_755.entry.{step}
+import types.commands.{hex_argument, hex_text}
 import wire.{MAX_STRING, Position, Writer, from_hex, to_hex}
 
 @test
@@ -778,6 +779,17 @@ fn true_heights_move_no_position() {
 }
 
 @test
+fn the_server_names_the_heights_of_a_command_but_with_true_heights() {
+    let block_pos = hex_text(String("minecraft:block_pos"))
+    let of_its_own = hex_argument("02", block_pos.copy())
+    let asked = hex_argument("12", "{block_pos} {hex_text(String("minecraft:ask_server"))}")
+    var t = lowest()
+    assert(down(mut t, "declare_commands", of_its_own.copy()) == ["{cb("declare_commands")}:{asked}"])
+    var same = true_heights(-64, 384)
+    assert(down(mut same, "declare_commands", of_its_own.copy()) == ["{cb("declare_commands")}:{of_its_own}"])
+}
+
+@test
 fn the_floor_stays_bedrock_and_what_is_below_goes() {
     var t = true_heights(-64, 384)
     let bedrock = v(33)
@@ -985,6 +997,22 @@ fn the_window_goes_down_with_the_player() {
     assert(goes(mut t, 102.0) == (["{sb("position")}:{place(1.5, 38.0, 1.5)}01"], false))
     // From now on everything is 64 higher.
     assert(down(mut t, "block_change", "{block_at(1, -7, 2)}{v(1)}") == ["{cb("block_change")}:{block_at(1, 57, 2)}{v(1)}"])
+}
+
+@test
+fn who_lands_after_a_fall_gets_the_chunk_there_again() {
+    var t = whole_height()
+    let chunk = tall_chunk(24, [1, 1, 1, 1, 1], 70, [])
+    _ = down(mut t, "map_chunk", chunk.copy())
+    _ = goes(mut t, 43.0)
+    assert(goes(mut t, 39.5).1 and down(mut t, "map_chunk", chunk.copy()).len() == 2)
+    assert(up(mut t, "teleport_confirm", OWN) == [] and up(mut t, "position_look", "{place(1.5, 103.5, 1.5)}{TURN}00") == [])
+    // Its 100 is the server's 36. Still falling, on the ground, and on from there.
+    for (y, ground, want) in [(100.0, "00", 0usize), (96.0, "01", 1usize), (96.0, "01", 0usize)] {
+        var out = Output.new()
+        _ = t.serverbound(id_of(754, Bound.Serverbound, "position"), from_hex("{place(1.5, y, 1.5)}{ground}"), mut out)
+        assert(out.chunks.len() == want and not out.resend, "{y} {ground}: {out.chunks.len()}")
+    }
 }
 
 @test

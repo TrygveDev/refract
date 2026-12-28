@@ -12,6 +12,7 @@ import { Files, SINCE } from './files.js'
 import { dressWorn, restsFor, staysFor } from './items.js'
 import { MAPPINGS, sources } from './kept.js'
 import { below } from './mappings.js'
+import { placed as places, SPEAR } from './shapes.js'
 import { shownOn } from './shown.js'
 import { clouds, faults } from './verify.js'
 import { lackedWorn, runs } from './version.js'
@@ -239,7 +240,7 @@ test('what a pack lacks is found', () => {
 })
 
 const jar = files => {
-  const texts = new Map(Object.entries(files).map(([f, json]) => [`models/${f}.json`, JSON.stringify(json)]))
+  const texts = new Map(Object.entries(files).map(([f, json]) => [`${f.startsWith('items/') ? '' : 'models/'}${f}.json`, JSON.stringify(json)]))
   return { has: f => texts.has(f), read: f => Buffer.from(texts.get(f)), json: f => JSON.parse(texts.get(f)) }
 }
 
@@ -281,6 +282,122 @@ test('what is made of a model that has changed shape since gets the newer one', 
   assert.deepEqual([...files.files.keys()].sort(), ['assets/minecraft/models/block/a.json', 'assets/minecraft/models/block/b.json', 'assets/refract/models/block/bed.json'])
   assert.match(JSON.stringify(files.files.get('assets/minecraft/models/block/a.json').edits), /refract:block\/bed/)
   assert.equal(files.files.get('assets/minecraft/models/block/b.json').kind, 1)
+})
+
+test('a spear is drawn charged for somebody the server says so of, and for the player while the button is down', () => {
+  const hand = { type: 'minecraft:model', model: 'minecraft:item/iron_spear_in_hand' }
+  const held = { rotation: [0, 0, 0], translation: [0, 0, 0], scale: [1, 1, 1] }
+  const files = new Files(jar({
+    'item/spear_in_hand': { parent: 'item/generated', display: Object.fromEntries(['first', 'third'].flatMap(p => ['right', 'left'].map(h => [`${p}person_${h}hand`, held]))) },
+    ...Object.fromEntries(['generated', 'iron_spear', 'iron_spear_in_hand'].map(name => [`item/${name}`, {}])),
+    'items/iron_spear': { model: { type: 'minecraft:select', property: 'minecraft:display_context', cases: [{ when: ['gui'], model: { type: 'minecraft:model', model: 'minecraft:item/iron_spear' } }], fallback: hand } }
+  }), jar({ 'item/generated': {} }), 769)
+  files.spearDefinition('iron_spear', 'minecraft:item/iron_spear_in_hand')
+  const [[name, { edits: [[, , said]] }]] = [...files.files].filter(([name]) => name.includes('/items/'))
+  assert.equal(name, 'assets/minecraft/items/iron_spear.json')
+  const { property, on_true: others, on_false: { property: selected, on_true: mine, on_false: rests } } = JSON.parse(said)
+  assert.deepEqual([property, others.model, selected, rests], ['minecraft:using_item', 'refract:item/iron_spear_charged', 'minecraft:selected', hand])
+  assert.deepEqual([mine.property, mine.keybind, mine.on_true.model, mine.on_false], ['minecraft:keybind_down', 'key.use', 'refract:item/iron_spear_own', hand])
+})
+
+// Where the display `held` of a model puts the point `p`, as games from 1.9 on turn it: around z first, then y, then x.
+const placed = ({ rotation, translation = [0, 0, 0], scale }, p) => {
+  const [a, b, c] = rotation.map(n => n * Math.PI / 180)
+  let [x, y, z] = p.map((n, i) => (n - 8) * scale[i])
+  ;[x, y] = [x * Math.cos(c) - y * Math.sin(c), x * Math.sin(c) + y * Math.cos(c)]
+  ;[x, z] = [x * Math.cos(b) + z * Math.sin(b), z * Math.cos(b) - x * Math.sin(b)]
+  ;[y, z] = [y * Math.cos(a) - z * Math.sin(a), y * Math.sin(a) + z * Math.cos(a)]
+  return [x, y, z].map((n, i) => Math.round((n + translation[i]) * 100) / 100 + 0)
+}
+const near = (a, b, how) => a.forEach((n, i) => assert.ok(Math.abs(n - b[i]) < 0.02, `${how}: ${a} and not ${b}`))
+
+test('a spear is held upright in a game that does not lift the arm for it, and has a picture for a slot and one for the hand', () => {
+  const held = (rotation, more = {}) => ({ rotation, translation: [0, 2, 2], scale: [1.7, 1.7, 0.85], ...more })
+  const model = { gui_light: 'front', parent: 'item/generated', display: { firstperson_righthand: held([-20, 90, -35], { translation: [3.13, 2, 0.13] }), firstperson_lefthand: held([-20, -90, 35], { translation: [3.13, 2, 0.13] }), thirdperson_righthand: held([5, 270, -40]), thirdperson_lefthand: held([5, -270, 40]) } }
+  const newest = jar({ 'item/spear_in_hand': model, 'item/generated': {} })
+  const turned = (protocol, how) => {
+    const files = new Files(newest, jar({ 'item/generated': {} }), protocol)
+    const name = files.spear(how)
+    const { edits } = files.files.get(`assets/${name.replace(':', '/models/')}.json`)
+    let s = newest.read('models/item/spear_in_hand.json').toString()
+    for (const [at, length, by] of [...edits].reverse()) s = s.slice(0, at) + by + s.slice(at + length)
+    return JSON.parse(s)
+  }
+  // From 1.21.4 on a game has a model for the hand, which gets the arm's 26 degrees.
+  const { gui_light: light, parent, display } = turned(769, 'held')
+  assert.deepEqual([light, parent, ...Object.values(display).map(d => d.rotation.join(' '))], ['front', 'item/generated', '-20 90 -35', '-20 -90 35', '31 270 -40', '31 -270 40'])
+  const older = turned(340, 'both')
+  assert.deepEqual([older.gui_light, older.parent], [undefined, 'refract:item/spear'])
+
+  // The corners of the picture for the hand are where the newest game has them. A game turns the left hand the other way around.
+  const copies = SPEAR.elements.slice(0, -1)
+  const [{ from }, { to }] = [copies[0], copies.at(-1)]
+  const upright = ([x, y, z]) => [8 + ((x - 8) + (y - 8)) * Math.SQRT1_2, 8 + ((y - 8) - (x - 8)) * Math.SQRT1_2, z]
+  const inLeft = ({ rotation: [x, y, z], translation: [a, ...rest], ...more }) => ({ ...more, rotation: [x, -y, -z], translation: [-a, ...rest] })
+  for (const [hand, how] of Object.entries(older.display)) {
+    const as = hand.includes('left') ? inLeft : d => d
+    for (const [ours, theirs] of [[[from[0], to[1], to[2]], [0, 16, 8.5]], [[to[0], from[1], from[2]], [16, 0, 7.5]], [[to[0], to[1], to[2]], [16, 16, 8.5]]]) {
+      near(placed(as(how), upright(ours)), placed(as(display[hand]), theirs), hand)
+    }
+  }
+  // Who charges points it where they look. The arm of somebody else is raised by 54 degrees and turned inward by 30, as with a shield, and the player's own by 18.
+  const [charged, own] = ['charged', 'own'].map(how => turned(769, how).display)
+  assert.deepEqual(charged.firstperson_righthand, display.firstperson_righthand)
+  const turn = ([a, b], angle) => [a * Math.cos(angle) - b * Math.sin(angle), a * Math.sin(angle) + b * Math.cos(angle)]
+  for (const [hand, as, out] of [['right', d => d, 1], ['left', inLeft, -1]]) {
+    for (const [how, raised, inward] of [[charged, 54, 30], [own, 18, 0]]) {
+      const { rotation } = as(how[`thirdperson_${hand}hand`])
+      // From the end to the tip. An item lies in a hand turned around, and by a quarter.
+      let [x, y, z] = placed({ rotation, scale: [1, 1, 1] }, [8 - 100 * Math.SQRT1_2, 8 + 100 * Math.SQRT1_2, 8])
+      ;[x, z] = [-x, -z]
+      ;[y, z] = turn([y, z], -Math.PI / 2 - raised * Math.PI / 180)
+      ;[z, x] = turn([z, x], -out * inward * Math.PI / 180)
+      near([x / 1000, y / 1000, z / 100], [0, 0, -1], `charging, ${hand}, ${raised}`)
+    }
+    // Before the player's eyes the newest game turns it by a quarter and then forward by 65 degrees, and has it a little farther out.
+    for (const corner of [[0, 16, 8], [16, 0, 8], [16, 16, 8]]) {
+      let [x, y, z] = placed(as(display[`firstperson_${hand}hand`]), corner)
+      ;[z, x] = turn([z, x - 2.4 * out], out * Math.PI / 2)
+      ;[y, z] = turn([y - 1.6, z], -65 * Math.PI / 180)
+      near(placed(as(own[`firstperson_${hand}hand`]), corner), [x + 4 * out, y + 1.6, z], `the player's own, ${hand}`)
+    }
+  }
+  // No game takes a model that reaches farther.
+  assert.ok(SPEAR.elements.every(e => [...e.from, ...e.to].every(n => n >= -16 && n <= 32)))
+  // In a slot that for the slot fills it.
+  const slot = SPEAR.elements.at(-1)
+  near(placed(SPEAR.display.gui, slot.from).slice(0, 2), [-8, 8], 'slot')
+  near(placed(SPEAR.display.gui, slot.to).slice(0, 2), [8, -8], 'slot')
+  assert.equal(slot.from[1], slot.to[1])
+  // In the hand it is thinner than the spear and as wide as the head at most, which is five dots to each side there.
+  assert.ok((slot.to[2] - slot.from[2]) < to[2] - from[2])
+  assert.ok(slot.to[0] - 8 < 5 * (to[0] - from[0]) / 32 * Math.SQRT1_2)
+  // The spear is as thick as the newest game's by copies of the whole picture, none of which has a side to be seen from the tip. From there they have no width.
+  for (const { from: a, to: b, faces } of copies) {
+    assert.deepEqual([a[0], a[1], b[0], b[1], Object.keys(faces)], [from[0], from[1], to[0], to[1], ['south', 'north']])
+    for (const place of ['gui', 'ground', 'fixed', 'head']) {
+      const corners = [a, [a[0], b[1], a[2]], [b[0], b[1], a[2]], [b[0], a[1], a[2]]].map(p => placed(SPEAR.display[place], upright(p)))
+      for (const [, y, z] of corners) near([y, z], corners[0].slice(1), place)
+    }
+  }
+  // Between two of them is less than a thirtieth of that, so that nobody looks through from the side.
+  const at = copies.flatMap(e => [e.from[2], e.to[2]])
+  assert.ok(at.every((z, n) => !n || z > at[n - 1] && z - at[n - 1] < (to[2] - from[2]) / 30))
+})
+
+test('up to 1.10.2 an item in a frame, which the game turns around by itself, shows its front', () => {
+  // The slot's side of a spear, by its corners, and a model that isn't in the middle.
+  const { from, to } = SPEAR.elements.at(-1)
+  for (const [display, points] of [[SPEAR.display, [from, to]], [{ fixed: { rotation: [270, 0, 0], translation: [1, 4, -3], scale: [0.5, 0.5, 0.5] } }, [[3, 0, 9], [16, 5, 0]]]]) {
+    assert.equal(places({ protocol: 315 }, display), display)
+    const { fixed, ...others } = places({ protocol: 210 }, display)
+    assert.deepEqual(others, (({ fixed, ...others }) => others)(display))
+    for (const p of points) {
+      const [x, y, z] = placed(fixed, p)
+      near([-x, y, -z], placed(display.fixed, p), 'in a frame')
+    }
+  }
+  assert.equal(places({ protocol: 210 }, undefined), undefined)
 })
 
 test('up to 1.12.2 an item whose model has the name of another one there gets the newer one', () => {

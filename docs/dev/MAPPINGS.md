@@ -274,8 +274,9 @@ a stack a step sends down as a stand-in:
   (`engine/steps/s777_778/numbers.calx`), for all versions at once, as `attribute_modifiers`. `tools/blocks/numbers.mjs` writes the table, from the
   newest version's `modifiers.json` in the supplement. A stack that has modifiers of its own keeps those. 1.20.5 and
   1.20.6 get them for their own mace too, which had other numbers then. From 1.21 on it reads like any
-  weapon, " 6 Attack Damage" in green. Up to 1.20.6 a game does that for its own items alone, so there it says "+6 Attack Damage" in blue. 1.8
-  has a line for the damage only.
+  weapon, " 6 Attack Damage" in green. From 1.9 to 1.20.6 a game does that for its own items alone, and would say "+5 Attack Damage" in blue. So
+  there the damage and the speed are lines at the end of the lore, where the game has them, in its own words and color, with Sharpness counted as
+  it does. Up to 1.13.2 lore is letters, so they are in English. 1.8 has the damage only, and says "+6" of its own weapons too.
 
 On the way up the same step reads the mark, restores the item and removes them all. The server never sees
 them: a creative client's stack is kept as it is sent, and a renamed brown dye would not stack with
@@ -291,7 +292,10 @@ is worked out once per connection, at the login, for clients of 1.11 to 1.20.2; 
 **The blocks a tool may break** and those a block may go on, in adventure mode, are a list the game asks itself: it looks up the
 block it *sees* there. A newer block is another one on an older game, and with the pack a borrowed one. So the newest step, where the
 server's own numbers still stand, adds to such a list every block the client shows for the ones in it (`engine/types/rules.calx`).
-Where the client's own list would then name the wrong blocks, the step hides it and writes the real names below the item.
+A tag of blocks, `#minecraft:logs`, stays a tag, as the client has it too, but without the newer blocks. So what the client shows for those comes
+behind it as a second entry with the same conditions. The server's own tags are kept for that, and what comes out of one is worked out once and
+kept until the tags or the pack change: `#minecraft:mineable/pickaxe` has a thousand blocks, and a chest can be full of pickaxes.
+Where the client's own list would then name the wrong blocks, the step hides it and writes the real names below the item, 20 at most.
 The step that writes NBT, `s765_766`, writes the names of the client at the end of the chain (`engine/gen/blocks.calx`), and numbers before 1.13.
 
 Each step marks for itself, so a stack may carry several. Only the first adds a name. Where no name or
@@ -332,7 +336,24 @@ bottles that are a potion, and the vault, which is a spawner. For a client that 
 
 A disc is called "Music Disc" like every other, so the line is replaced: by one above the lore, as for enchantments, and from 1.21 on by
 `jukebox_playable` on the stack, which makes the game write it. `Refract|line` in the item's own data says which it was, and `unshow` takes it off.
-A stack that has its own `tooltip_display` or `jukebox_playable` keeps it.
+A stack that has its own `tooltip_display` keeps it. One that says itself what it plays, as a data pack's disc does, gets that song's line, and the
+game's own is hidden.
+
+### Lines only a newer game writes
+
+The newest game says more below some names than an older one, even of an item both have. `steps/s777_778/newer_lines.calx` writes those lines the same way,
+above the lore and counted by `Refract|unseen`:
+
+| Below | Line | Written up to |
+|---|---|---|
+| a painting | the title, who painted it, and its size | 1.21.4 |
+| a beehive or bee nest, or whatever has bees or honey in it | how many bees, how much honey | 1.21.1 |
+| a smithing template the version lacks | what it is for and what it needs | 1.19.3, 1.20.4 for Flow and Bolt |
+| whatever says that it plays a song | the song | 1.20.6 |
+
+Titles and songs come from the server's registries (`painting_variant`, `jukebox_song`), so a data pack's are right too. A game that knows the title has it in the
+player's language, and the others get English. 1.19.4 to 1.21.4 could write a painting's lines themselves, but only from the data of the entity, which a stack has no more: a
+creative player would read "Random variant" there, and that is hidden.
 
 ### What a tooltip leaves out
 
