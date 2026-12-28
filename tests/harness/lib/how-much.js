@@ -9,6 +9,7 @@ import { RELEASES, PROTOCOLS } from './versions.js'
 import { blocks, items, states } from '../../../tools/textures/data.js'
 import { above, below } from '../../../tools/textures/mappings.js'
 import { FLAT, toldOf } from '../../../tools/textures/old.js'
+import { load } from '../../../tools/registries/lists.mjs'
 import { asAnother } from './entity-looks.js'
 import { notCounted } from './not-counted.js'
 
@@ -88,6 +89,9 @@ function windows () {
   return { of: all.length, other }
 }
 
+/** The mobs `pack` brings to a client that has none by that name. It also shows some as they look today, as a wind charge on 1.20.3 and 1.20.4, and those are counted already. */
+const broughtBy = (pack, protocol) => (pack.mobs ?? []).filter(type => !load('entity_type').get(protocol)?.list.includes(type))
+
 /** The releases on which bots played every check of windows. */
 function windowsPlayed () {
   const rows = rowsOf(read('docs/WINDOWS.md'), ['Time there and back', 'Versions that pass all of them'])
@@ -128,7 +132,7 @@ export function howMuch (acts, except = notCounted(acts)) {
     const row = {
       blocks: { count: blocks.size - lacks + right, of: blocks.size },
       items: { count: kinds - lacked + (pack?.items ?? 0), of: kinds },
-      mobs: { count: (own ? sums.mobs : itself.get(id)) + (pack ? (pack.mobs?.length ?? 0) + asAnother(id).length : 0), of: sums.mobs },
+      mobs: { count: (own ? sums.mobs : itself.get(id)) + (pack ? broughtBy(pack, id).length + asAnother(id).length : 0), of: sums.mobs },
       sounds: own ? { count: sums.sounds, of: sums.sounds } : { count: recordings.get(id) + (pack ? brought.get(id) : 0), of: sums.sounds },
       use: {
         blocks: { count: blocks.size - (own ? 0 : acts.get(id).size) + part.size - gone.length, of: blocks.size - gone.length },
