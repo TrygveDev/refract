@@ -2,7 +2,7 @@
 // themselves. The repository has these names and nothing of what the classes say. The plugin reads that on the server (engine/textures/shapes.calx),
 // and makes an item model of each part (engine/textures/bones.calx), which item displays show, or in the games without them armor stands that nobody sees.
 import { NUMBERED } from './coats.js'
-import { itemId } from './data.js'
+import { itemId, items } from './data.js'
 import { DEFINED, NAMED } from './items.js'
 import { SINCE, copy, faint, isSquare, misread, mobPart, repaint, square, text } from './files.js'
 import { WORN } from './version.js'
@@ -1054,15 +1054,26 @@ export function dressMobs (pack, client, newest) {
   }
 }
 
+// Wears out in all games up to 1.13.2 that have models, and no item goes as it.
+const SPARE = 'elytra'
+
 // Where the games up to 1.13.2 have the models: as looks of an item that wears out, behind those it has already (worn.js). A model is as red as it is there,
 // so each part has two, but for what shines. `mobs` says of an item which of its looks is the first of these. Those of one layer are on one item, the plain ones first.
-// Not a helmet, which a stand would wear as one and not show the model of, nor armor of leather, which the game colors brown.
+// Not a helmet, which a stand would wear as one and not show the model of, nor armor of leather, which the game colors brown. What finds no room on these goes on
+// a pair of elytra, which nothing else goes as.
 export function wearing ({ bases }) {
   const shown = bases.filter(b => !/_helmet$|^leather_/.test(b.name))
+  const most = () => shown.reduce((most, b) => b.uses - b.looks > most.uses - most.looks ? b : most)
+  const holds = (base, many) => base.looks + many < base.uses
   return {
     add (models) {
-      const base = shown.reduce((most, b) => b.uses - b.looks > most.uses - most.looks ? b : most)
-      if (base.looks + models.length >= base.uses) throw new Error(`no item has room for ${models.length} more models of mobs`)
+      if (!holds(most(), models.length) && !shown.some(b => b.name === SPARE)) {
+        const spare = { id: itemId(SPARE), name: SPARE, named: SPARE, uses: items.get(SPARE).maxDurability, looks: 0, worn: 0, models: [] }
+        shown.push(spare)
+        bases.push(spare)
+      }
+      const base = most()
+      if (!holds(base, models.length)) throw new Error(`no item has room for ${models.length} more models of mobs`)
       base.mobs ??= base.looks + 1
       base.models.push(...models)
       base.looks += models.length
