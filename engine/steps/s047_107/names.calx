@@ -1,6 +1,6 @@
 /// The names that always show over mobs. 1.8 shows a mob's name only to who aims at it, whatever the server says of it (`EntityLivingBase` always says no,
 /// 1.8.9 jar). Of a player and of an armor stand it does as it is told. So over a mob whose name always shows stands an armor stand nobody sees, with the same
-/// name. It has no size, and goes where the mob goes.
+/// name. It has no size, and goes where the mob goes. The mob has no name of its own then, or the player would see that one too when they aim at it.
 ///
 /// A mob that rides something is told no places, so its name shows as 1.8 does it by itself for as long. So does that of a mob that somebody rides, whose name
 /// newer games hide, and those of a team that hides them (`LivingEntityRenderer.shouldShowName`, 26.4.1 jar).
@@ -29,6 +29,11 @@ const CLEAR: f64 = 12.0
 const FAINT: f64 = 14.0
 /// Bits of an armor stand's own: it is small, doesn't fall, and has no size. 1.8.0 doesn't know the last one, which came with 1.8.1.
 const STAND: u8 = 0x01 | 0x02 | 0x10
+
+/// Names a mob does something by, which it keeps: the first two stand on their heads, a sheep is of all colors, and a rabbit has a look of its own (1.8.9 jar).
+const DOES: [str; 4] = ["Dinnerbone", "Grumm", "jeb_", "Toast"]
+/// The dragon and the wither. The game writes their name on the bar at the top of the screen.
+const BOSSES: [i32; 2] = [63, 64]
 
 /// How tall 1.8's mobs are, in blocks (`setSize`, 1.8.9 jar). Slimes and magma cubes as tall as those of size 1, and a shulker as its magma cube.
 const TALL: [(i32, f64); 34] = [
@@ -165,6 +170,9 @@ pub fn update(ctx: mut Ctx<Store>, id: i32, named: bool = false, flagged: bool =
     if shows == mob.titled and not (shows and (named or flagged)) { return }
     let clear = is_clear(ctx.store, mob)
     if shows and mob.flags & SNEAKS != 0 { ctx.store.faint.insert(id) } else { ctx.store.faint.remove(id) }
+    if (named or shows != mob.titled) and not name.is_empty() and not keeps(mob, name) {
+        call(mut ctx, id, if shows { String("") } else { name.copy() })
+    }
     var body = Writer.new()
     if not shows {
         body.varint(1)
@@ -192,6 +200,22 @@ pub fn update(ctx: mut Ctx<Store>, id: i32, named: bool = false, flagged: bool =
     }
     if shows != mob.titled { ctx.store.titled += if shows { 1 } else { -1 } }
     if full and not is_full(ctx.store) { update_all(mut ctx) }
+}
+
+// Whether `mob` keeps the name `name` also while a stand has it.
+fn keeps(mob: Entity, name: String) -> bool {
+    for does in DOES { if name.contains(does) { return true } }
+    return BOSSES.contains(mob.kind)
+}
+
+// Gives mob `id` itself the name `name`, or none.
+fn call(ctx: mut Ctx<Store>, id: i32, name: String) {
+    var body = Writer.new()
+    body.varint(id)
+    body.u8(0x82)
+    body.string(name, 32767)
+    body.u8(127)
+    ctx.to_client("entity_metadata", body)
 }
 
 // The entity data of the stand behind its flags: each entry is its type over 5 bits of its place.

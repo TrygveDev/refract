@@ -172,8 +172,11 @@ export function startProcess (cmd, args, { cwd, env, logFile, onLine, label = cm
     async stop (graceMs = 15000, gentle = null) {
       if (!alive()) return exited
       if (gentle) { try { gentle(child) } catch {} } else if (process.platform === 'win32') { killTree(child); return exited } else { try { child.kill('SIGTERM') } catch {} }
-      const timer = new Promise(resolve => setTimeout(() => resolve('timeout'), graceMs))
+      let late
+      const timer = new Promise(resolve => { late = setTimeout(() => resolve('timeout'), graceMs) })
       if (await Promise.race([exited, timer]) === 'timeout') killTree(child)
+      // Or it would hold up the end of whoever stopped this.
+      clearTimeout(late)
       return exited
     }
   }
