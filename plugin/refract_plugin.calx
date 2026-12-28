@@ -24,6 +24,7 @@ import textures
 import joined
 import lost
 import sheets
+import skins
 import sounds
 import springs
 import theirs
@@ -89,6 +90,7 @@ fn call(ctx: u64, kind: u32, target: u64, len: u32) -> i32 {
             return STATUS_OK
         }
         if let ok(true) = sheets.done(g, target) { return STATUS_OK }
+        if let ok(true) = skins.done(g, target) { return STATUS_OK }
         if u32.wrap(target) & 0xFF000000 == gathering.STEP {
             // One that fails here is asked for again.
             if let err(_) = sounds.done(g, target) { return STATUS_OK }
@@ -118,6 +120,10 @@ fn call(ctx: u64, kind: u32, target: u64, len: u32) -> i32 {
         theirs.watch(GlobalCtx { token: ctx })
         return STATUS_OK
     }
+    if kind == CALL_KIND_TASK and target == u64(skins.WATCH) {
+        if let err(_) = skins.watch(GlobalCtx { token: ctx }) { return STATUS_OK }
+        return STATUS_OK
+    }
     if kind == CALL_KIND_TASK and target == u64(wakes.WAKE) {
         wakes.wake(RegionCtx { token: ctx })
         return STATUS_OK
@@ -137,6 +143,8 @@ fn call(ctx: u64, kind: u32, target: u64, len: u32) -> i32 {
             if let err(_) = textures.asked(GlobalCtx { token: ctx }) { return STATUS_OK }
         } else if target == sheets.ASKED {
             if let err(_) = sheets.asked(GlobalCtx { token: ctx }) { return STATUS_OK }
+        } else if target == skins.ASKED {
+            if let err(_) = skins.asked(GlobalCtx { token: ctx }) { return STATUS_OK }
         } else if target == sounds.WANTED {
             if let err(_) = sounds.asked(GlobalCtx { token: ctx }) { return STATUS_OK }
         } else if target == discs.DISCS {
@@ -500,6 +508,7 @@ fn relay(net: NetCtx, t: mut Translator, out: mut Output, dbg: mut Debug, told: 
         }
     }
     if out.sheets { sheets.ask(net, CURRENT) }
+    skins.ask(net, CURRENT, out.skins)
     if out.wakes and not wakes.ask(net, CURRENT, out.wakes_each) { t.unwoken() }
     if unlit { _ = t.clientbound(i32.wrap(memory.custom_payload()), unlit_message(), mut out) }
     return problems
@@ -678,7 +687,7 @@ fn emit(net: NetCtx, protocol: i32, out: Output, asking: mut Asking, direction: 
 
 @test
 fn every_kind_of_message_has_a_channel_of_its_own() {
-    let channels = [BLOCKS, AROUND, DIGS, SIGHT, LOOKS, HALVES, TRIED, PLANTS, AIMS, springs.SPRINGS, memory.REMEMBERS, sounds.WANTED, discs.DISCS, theirs.ASKED, textures.WAITS, unsigned.REFUSED, lost.LOST, sheets.ASKED, wakes.WAKES]
+    let channels = [BLOCKS, AROUND, DIGS, SIGHT, LOOKS, HALVES, TRIED, PLANTS, AIMS, springs.SPRINGS, memory.REMEMBERS, sounds.WANTED, discs.DISCS, theirs.ASKED, textures.WAITS, unsigned.REFUSED, lost.LOST, sheets.ASKED, skins.ASKED, wakes.WAKES]
     for i in 0usize..channels.len() {
         for j in 0usize..i { assert(channels[i] != channels[j], "{channels[i]} is taken twice") }
     }

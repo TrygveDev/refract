@@ -22,7 +22,7 @@ import { install } from '../lib/real-client/mojang.js'
 import { ANSWERS, BY_CHAT, COPIED, DISCS_MADE, DROPPED, JOINED, OFFERED_LATE, OWN_SENT, READY, SAYS_IT_FAILED, SOUNDS_MADE, SOUNDS_WITH_OWN, THINKS_MS, answerPack, expected, itemsOf, kindOf, largestDiscs, newerSounds, ownFiles, ownPack, putInByHand, putPlayersIn, readsTrace, serveOwn } from '../lib/real-client/packs.js'
 import { another } from '../lib/real-client/other.js'
 import { Crowd, besideEachOther, waits } from '../lib/real-client/waits.js'
-import { onlineChat, startAccount, takesAccount, takesChatKey } from '../lib/real-client/account.js'
+import { onlineChat, startAccount, startKeys, takesAccount, takesChatKey } from '../lib/real-client/account.js'
 import { fromMiddle, loading, makePlayer, meanOf } from '../lib/real-client/player.js'
 import { SCENARIOS, sceneFrom } from '../lib/real-client/scenarios.js'
 import { calciteServer, freshServer, vanillaServer, worldOf } from '../lib/real-client/server.js'
@@ -91,7 +91,7 @@ const minorOf = (version) => {
  * One client on one server. Everything it finds goes in the report it returns. With others on the same server it has a
  * `name` of its own, `serverLog` is theirs too, and it is started in its `turn`: `begin` says when, and it calls `over`.
  */
-async function session ({ installed, version, kind, options = {}, scenarios, out, work, port, number, size, latencyMs, mbit, startServer, to = port, account, tools, baseline, pack = null, ears = null, untouched = false, scene = false, name = NAME, serverLog = path.join(out, 'server.log'), turn, others = null, discs = true, log }) {
+async function session ({ installed, version, kind, options = {}, scenarios, out, work, port, number, size, latencyMs, mbit, startServer, to = port, account, keys, tools, baseline, pack = null, ears = null, untouched = false, scene = false, name = NAME, serverLog = path.join(out, 'server.log'), turn, others = null, discs = true, log }) {
   const report = { version, server: kind, java: installed.java.name, ok: false, error: null, joinedMs: null, checks: [], shots: [], troubles: [], rawKeys: [], faults: [], crashes: [], cleanLeave: null, stages: [] }
   const stage = stopwatch(report.stages)
   fs.mkdirSync(out, { recursive: true })
@@ -174,7 +174,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     const byHand = pack?.answer === 'by-hand' ? await putInByHand({ version, port, game }) : pack?.playersOwn ? putPlayersIn({ version, game }) : {}
     const start = (more) => {
       report.starts = (report.starts ?? 0) + 1
-      client = startClient(installed, { display, dir: path.join(work, `client-${kind}`), logFile: clientLog, name, server: { host: '127.0.0.1', port: gate.port }, account: account?.client, options: { ...options, ...byHand }, sounds: Boolean(ears), ...more })
+      client = startClient(installed, { display, dir: path.join(work, `client-${kind}`), logFile: clientLog, name, server: { host: '127.0.0.1', port: gate.port }, account: account?.client, keys: keys?.origin, options: { ...options, ...byHand }, sounds: Boolean(ears), ...more })
     }
     // A game up to 1.19.4 that is told its server at start forgets the yes to a pack, and asks again when another comes in the world.
     // One that joins by its menu keeps it, as a player's does.
@@ -604,6 +604,7 @@ run(async () => {
   // The client's own settings, where a scene asks for others.
   const options = {}
   let listens = false
+  let players = false
   const enforced = { 'online-chat': true, 'online-chat-any': false }[values.scenario.trim()]
   if (enforced !== undefined && !(takesAccount(version) && takesChatKey(version))) throw new Error('only the games from 1.16.5 to 1.21.11 can be told of a login service of ours, and 1.19.3 and 1.19.4 take no chat key from it')
   // Behind Velocity the player logs in online where the game can be told of our login service.
@@ -632,8 +633,10 @@ run(async () => {
     }
     if (scene.own && pack) pack.changes = scene.own
     if (scene.menu && pack) pack.byMenu = true
+    if (scene.players) players = true
     return sceneFrom(scene)
   })
+  const keys = players && !account ? await startKeys(portsFor(values.slot).spare[1]) : null
   if (pack?.answer === 'plugin') {
     const at = beside.findIndex(file => path.basename(file) === 'pack.calcite')
     if (at < 0) throw new Error('--pack plugin needs a scene with "beside": ["pack"]')
@@ -684,7 +687,7 @@ run(async () => {
   }
   if (pack?.changes?.sounds) pack.changes.sounds = await recordingsOf(pack.changes.sounds)
   const ears = listens ? await earsFor(version, pack?.sounds ? newerSounds(version) : []) : null
-  const visit = (o) => session({ ...common, kind: 'calcite', options, ears, out: path.join(out, 'refract'), scenarios, baseline, pack, untouched, scene, account, ...(behindVelocity ? { to: velocityPort(port) } : {}), ...o })
+  const visit = (o) => session({ ...common, kind: 'calcite', options, ears, out: path.join(out, 'refract'), scenarios, baseline, pack, untouched, scene, account, keys, ...(behindVelocity ? { to: velocityPort(port) } : {}), ...o })
   let main = await visit({ startServer: (o) => ahead ?? (behindVelocity ? startBoth : startServer)(o) })
   // Red for nothing but a line of the game's sound engine that other versions say by themselves: once more, and that one counts.
   if (main.soundEngine?.only) {
@@ -705,6 +708,7 @@ run(async () => {
     log(`our login service was asked: ${[...new Set(account.asked)].join(', ')}`)
     await account.close()
   }
+  await keys?.close()
   reports.push(main)
   const text = summary(version, reports)
   fs.writeFileSync(path.join(out, 'summary.md'), text)

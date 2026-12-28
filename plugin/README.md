@@ -415,7 +415,8 @@ With Calcite's default settings Refract is granted what it asks for:
 | `raw_packets` | Translating, login included. Without it Refract can't translate anything |
 | `net_http` and `files` | [Newer textures](#newer-textures): fetching them from Mojang once, reading your own pack, and keeping what was made in `plugins/refract/files`. Denied, players see the old blocks and items and nothing else changes |
 | `data_folder` | Remembering in `plugins/refract/discs` whose game has fetched [the largest music discs](#newer-sounds). Denied, those discs play an old one |
-| `persistence` | Noticing when the fetching has come to a stop, to start it over, which is only kept until the server stops. And remembering what a player on 1.8 answered about the [textures](#newer-textures-on-18): one word, kept with the world |
+| `net_http` alone | The skin of a mannequin you gave only a player's name or UUID. A newer game asks Mojang for it by itself, and for players before 1.21.9 your server does: it sends Mojang that name or UUID and nothing else, and no more often than every ten minutes. Denied, the mannequin looks like Alex to them |
+| `persistence` | Remembering those skins until the server stops. Noticing when the fetching has come to a stop, to start it over, which is only kept until the server stops. And remembering what a player on 1.8 answered about the [textures](#newer-textures-on-18): one word, kept with the world |
 
 If you use `require-trusted-plugins=true`, review the library and add `refract` to `trusted-plugins` in `calcite.properties`. A grant in
 `plugins/capabilities.toml` alone can't authorize an untrusted native library there.

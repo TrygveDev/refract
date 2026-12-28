@@ -10,7 +10,7 @@ Players on Minecraft Java 1.8 to 26.3 join your Calcite 26.4.1 server, next to t
 
 There is nothing to set, and no proxy or extra port. The file is for Linux x64, Linux ARM64 and Windows x64.
 
-The plugin requests `raw_packets` to translate traffic, `net_http` and `files` to fetch Minecraft's newer textures from Mojang once and keep them, `persistence` to notice if that has stopped, and `data_folder` to remember whose game has fetched the largest music discs. Calcite's default settings grant these by themselves. A server with strict trust settings needs an explicit approval for native code.
+The plugin requests `raw_packets` to translate traffic, `net_http` and `files` to fetch Minecraft's newer textures from Mojang once and keep them, and the skin of a mannequin you named after a player, `persistence` to notice if that has stopped, and `data_folder` to remember whose game has fetched the largest music discs. Calcite's default settings grant these by themselves. A server with strict trust settings needs an explicit approval for native code.
 
 ## What players see
 

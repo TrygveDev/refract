@@ -97,6 +97,7 @@ import settings.{Settings}
 import stand_ins.{StandIns, stand_ins}
 import steady.{Heard, STEADIED, Shown, Steady, WATCHED, at_cursor, steady}
 import riptide.{MOVES, Riptide, Thrower, riptide}
+import skins.{Mannequins, Skins, skins}
 import spyglass.{Eye, Spyglass, flown, spyglass}
 import state.{Bound, Dir, Side, State, bound_name, client_side, state_name, states, table_index}
 import step.{Action, Hop, Names, Places, Step, Unhandled, listed, mistakes, resolve}
@@ -150,6 +151,8 @@ const FOR_WATCHED: u32 = 4096
 const FOR_NAMES: u32 = 8192
 // `caption`
 const FOR_CAPTIONS: u32 = 16384
+/// `skins`: whose skin a mannequin has.
+const FOR_SKINS: u32 = 32768
 
 /// What a translator does about packets its chain doesn't handle.
 pub enum Mode {
@@ -340,6 +343,8 @@ struct Routes {
     voices: Voices?
     // What the player sees written over a mannequin, or none if the client's game has them (`captions`).
     captions: Captions?
+    // Whose skin a mannequin has, or none if the client's game has them (`skins`).
+    skins: Skins?
     // The mobs whose place `moods` and `voices` ask for.
     follow: Follow?
     // The mobs that have to wait for their chunk, or none if the client takes them before it.
@@ -896,6 +901,11 @@ impl Atlas {
                 if let at = nodes[0].value.names[back].position(|n| n == name) { fast[back][at] = -1 }
             }
         }
+        let clothed = skins(client, server, nodes[top].value.names[play])
+        if let c = clothed {
+            for id in c.watched() { fast[play][usize.wrap(id)] = -1 }
+            for id in c.turning() { fast[play][usize.wrap(id)] = -1 }
+        }
         var followed: Follow? = none
         if moody != none or voiced != none or captioned != none {
             var kinds = List<bool>()
@@ -955,6 +965,7 @@ impl Atlas {
             if let b = brushed { if b.watched().contains(id) { who |= FOR_BRUSH } }
             if let m = moody { if id == m.event { who |= FOR_MOODS } }
             if let c = captioned { if c.watched().contains(id) { who |= FOR_CAPTIONS } }
+            if let c = clothed { if c.watched().contains(id) { who |= FOR_SKINS } }
             if let p = picked { if p.watches(id) { who |= FOR_WATCHED } }
             if let p = poured { if p.watches(id) { who |= FOR_WATCHED } }
             if let a = aimed { if a.watches(id) { who |= FOR_WATCHED } }
@@ -1010,6 +1021,7 @@ impl Atlas {
             likenesses: alike_mobs,
             voices: voiced,
             captions: captioned,
+            skins: clothed,
             follow: followed,
             early: first_chunks,
             in_stages: in_stages,
@@ -1170,6 +1182,9 @@ pub struct Output {
     /// Whether a handler asked for the sheets of the mobs in the packs (`Ctx.ask_sheets`): send the client what `likeness.sheets_message` makes of
     /// them, on the channel `steps.s777_778.packs.SHEETS` as a packet of the server's. A host that has none leaves it.
     pub sheets: bool
+    /// Whose skin a mannequin has that the server doesn't know (`skins`), each a name or a UUID as 32 digits. Find it out as `lookups` does, and send the client
+    /// `skins.message` of it as a packet of the server's. A host that can't leaves it, and the mannequin looks like Alex.
+    pub skins: List<String>
     /// Whether a mob that is shown as it is goes on by itself (`likeness`), or something else is due soon (`Ctx.come_back`), and the client may be silent meanwhile: send the client, two ticks from now, what
     /// `steps.s777_778.packs.wake_message` makes, as a packet of the server's. It only gives the engine a turn, and says when it was the last. Before that one
     /// has come the engine doesn't ask again. A host that can't says so (`Translator.unwoken`).
@@ -1197,7 +1212,7 @@ impl Output {
     pub fn new() -> Output {
         return Output {
             bytes: [], to_client: [], to_server: [], close: none, asks: [], recall: false, remember: none, around: [],
-            digs: [], picks: [], looks: [], halves: [], plants: [], springs: none, aims: [], tried: [], packs: [], awaits: false, discs: none, sheets: false, wakes: false, wakes_each: false, resend: false, chunks: [], lights: [], chat_refused: false, steers: none,
+            digs: [], picks: [], looks: [], halves: [], plants: [], springs: none, aims: [], tried: [], packs: [], awaits: false, discs: none, sheets: false, skins: [], wakes: false, wakes_each: false, resend: false, chunks: [], lights: [], chat_refused: false, steers: none,
             problems: [],
         }
     }
@@ -1224,6 +1239,7 @@ impl Output {
         self.awaits = false
         self.discs = none
         self.sheets = false
+        self.skins.clear()
         self.wakes = false
         self.wakes_each = false
         self.resend = false
@@ -1404,6 +1420,8 @@ pub struct Translator {
     voiced: Voiced = Voiced {}
     // The mannequins near the player, and where the player looks.
     sight: Sight = Sight {}
+    // The same mannequins, and what is known of their skins.
+    mannequins: Mannequins = Mannequins {}
     // Those that are shown as they are, for `likenesses`.
     likeness: Likeness
     doings: Doings = Doings {}
@@ -2162,9 +2180,9 @@ impl Translator {
         if way == Bound.Clientbound and self.session.state(entry, way) == State.Play {
             // Each looks at a few packets only, and most come many times a second. So whoever isn't asked for costs nothing.
             var who = self.looks_at(id)
-            let (moves, likens) = (self.follows(id), self.likens(id))
+            let (moves, likens, turns) = (self.follows(id), self.likens(id), self.turns(id))
             let hears = who & FOR_HEARING != 0 or self.ear.waits() or self.doings.waits()
-            if who == NOBODY and not moves and not likens and not hears and not self.arrivals.waits() {
+            if who == NOBODY and not moves and not likens and not turns and not hears and not self.arrivals.waits() {
                 self.deliver(entry, way, id, body, 0, mut out)
                 return
             }
@@ -2212,6 +2230,10 @@ impl Translator {
             }
             if who & FOR_BRUSH != 0 { known = self.see_brush(now, known) }
             let mood = if who & FOR_MOODS != 0 { self.feel(now, known) } else { none }
+            if who & FOR_SKINS != 0 or turns {
+                let goes = self.dress(now, known, mut out) else return
+                known = goes
+            }
             if who & FOR_CAPTIONS != 0 { known = self.caption(now, known) }
             var parts = List<Drawn>()
             if self.likens(now) {
@@ -2248,6 +2270,7 @@ impl Translator {
                 self.followed.clear()
                 self.voiced.clear()
                 self.sight.clear()
+                self.mannequins.clear()
                 self.likeness.clear()
                 self.jets.clear()
                 self.ear = Ear {}
@@ -2772,6 +2795,25 @@ impl Translator {
         let routes = self.routes.copy()
         let c = routes.value.captions else return body
         return c.hears(mut self.sight, self.followed, id, body)
+    }
+
+    // Whether packet `id` may turn a mannequin (`skins`).
+    fn turns(self, id: i32) -> bool {
+        let c = self.routes.value.skins else return false
+        return c.turns(self.mannequins, id)
+    }
+
+    // Looks at the server's packet `id` for the skins of the mannequins. Gives it back with those that are known, or none if the client got something in its place.
+    fn dress(mut self, id: i32, body: own List<u8>, out: mut Output) -> List<u8>? {
+        let routes = self.routes.copy()
+        let c = routes.value.skins else return some(body)
+        let heard = c.hears(mut self.mannequins, self.followed, self.digger.now, id, body)
+        if let whose = heard.asks { out.skins.push(whose.copy()) }
+        for p in heard.again {
+            let told = self.caption(p.id, p.body.copy())
+            self.send_all([Sent { id: p.id, body: told }], mut out)
+        }
+        return heard.body
     }
 
     // Looks for where the player goes and looks among the packets that go to the server.

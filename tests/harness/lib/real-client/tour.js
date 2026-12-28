@@ -72,6 +72,7 @@ export async function tour (t) {
   })
 
   await t.check('ground to play on', async () => {
+    server.command('time set 6000')
     server.command(`forceload add ${-HALF} ${-HALF} ${HALF} ${HALF}`)
     // Two blocks thick, as ground is: up to 1.13.2 a game lights the foot of two slabs, and of what a pack shows on them, by what is under a thin floor.
     const fill = `fill ${-HALF} ${y - 2} ${-HALF} ${HALF} ${y - 1} ${HALF} minecraft:grass_block`
@@ -297,6 +298,8 @@ export async function tour (t) {
   await t.check('leave, and join from the server list', () => t.leaveAndJoin())
 
   await t.check('play on after joining again', async () => {
+    // The clock has run since before the game was started, and on a slow machine it would be dusk in the picture.
+    server.command('time set 6000')
     server.command(`clear ${t.name}`)
     await t.give('hotbar.0', 'pale_oak_planks')
     display.key('1')

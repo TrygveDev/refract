@@ -8,7 +8,8 @@ protocol = [779]
 # Default Calcite policy grants these on request. See plugin/README.md for strict mode. Only
 # raw_packets is needed to translate. The others are for newer textures: `net_http` and `files` to
 # fetch them from Mojang once and keep them in plugins/refract/files, and `persistence` to notice
-# when that has come to a stop, and to remember what a player on 1.8 answered about them. `data_folder`
+# when that has come to a stop, and to remember what a player on 1.8 answered about them. `net_http` also
+# asks Mojang for the skin of a mannequin the server only knows by a player's name or UUID. `data_folder`
 # is to remember in plugins/refract/discs whose game has fetched the largest music discs.
 capabilities = ["raw_packets", "net_http", "files", "persistence", "data_folder"]
 data_folder = "refract"
