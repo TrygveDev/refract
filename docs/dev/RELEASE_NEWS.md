@@ -13,6 +13,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - **All newer leaves, and most newer doors and gates, look like themselves at any distance on 1.9 to 1.12.2** with the pack. From 32 blocks away a cherry tree was one of pink wool. So do nine plants such as berry bushes and warped roots, and eight whole blocks such as cut copper and resin bricks.
 - **What hangs over an ominous trial spawner before it falls grows, turns and shines on 1.19.4 to 1.20.4**, with its sparks, as on 26.4. It was an item that hung there without moving, and dark at night.
 - **A trident is a real one in the hand on 1.9 to 1.12.2** with the pack, and everybody sees when somebody aims it. It was a flat picture, held the same way until it flew.
+- **Newer plants, such as a torchflower and a pitcher plant, are brighter on 1.9 to 1.12.2** with the pack, nearer to how they are in the ground. So is amethyst, on 1.14.4 too. What is light or strong in color is still up to a quarter darker there than on 26.4.1.
 
 ## Picture
 
