@@ -747,6 +747,9 @@ struct Pretend {
     /// What the web server says to the first so many fetches instead of the part: 0 for no answer at all.
     refuses: usize = 0
     with: i32 = 0
+    /// What each lot has once all parts have come, and which one each changed file is in.
+    lots: List<List<u8>> = []
+    lot_of: List<usize> = []
 }
 
 // How many bytes a part gives a lot of what the changed files are made from.
@@ -798,18 +801,16 @@ impl Host for Pretend {
     }
     fn change(self, from: usize, room: usize, originals: List<u8>) -> Changed ! Error {
         // All of its lot are there, and none twice.
-        let (r, lot) = (recipe(), recipe().lot_of(from))
-        var wanted = List<u8>()
-        for part in 0usize..self.parts() { if r.fills(part).any(|f| f.0 == lot) { wanted.extend(pretend_originals(part)) } }
-        assert(originals == wanted)
+        let lot = self.lot_of[from]
+        assert(originals == self.lots[lot])
         let counts = recipe().pieces.map(|p| p.changed)
         let (piece, first, bytes) = self.share(from, counts)
         var out = Changed { piece: piece, first: first, source: bytes, next: none, room: room.saturating_sub(CHANGE) }
         for i in from + 1..counts.sum() {
             let (at, _, more) = self.share(i, counts)
-            if at != piece or out.room == 0 or r.lot_of(i) != lot {
+            if at != piece or out.room == 0 or self.lot_of[i] != lot {
                 out.next = some(i)
-                if r.lot_of(i) != lot { out.room = 0 }
+                if self.lot_of[i] != lot { out.room = 0 }
                 break
             }
             out.source.extend(more)
@@ -973,6 +974,9 @@ fn pretend(packs: usize, cloudy: bool = false) -> Pretend {
     let r = recipe(cloudy)
     var out = Pretend { count: packs, source: pretend_source(), cloudy: cloudy }
     for i in 0usize..packs { out.names.push(hex(sha1(r.whole(i, out.source)))) }
+    for _ in 0usize..r.lots() { out.lots.push([]) }
+    for i in 0usize..r.pieces.map(|p| p.changed).sum() { out.lot_of.push(r.lot_of(i)) }
+    for part in 0usize..r.parts.len() { for (lot, _, _) in r.fills(part) { out.lots[lot].extend(pretend_originals(part)) } }
     return out
 }
 
@@ -983,7 +987,8 @@ fn all_packs_are_made_in_few_steps() {
     let ticks = h.runs(1000)
     println("{h.count} packs in {ticks} ticks, {h.reads} reads, {h.bytes} bytes read, {h.largest} at most in a step")
     assert(h.finished() and h.fetches == h.parts() and h.log.len() == 2usize)
-    assert(ticks <= 250, "{ticks} ticks")
+    // One for each part, piece of a pack and lot of the changed files.
+    assert(ticks <= 290, "{ticks} ticks")
 }
 
 @test
