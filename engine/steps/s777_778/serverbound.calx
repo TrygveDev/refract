@@ -11,6 +11,7 @@ import steps.s777_778.obstacles.{Place}
 import steps.s777_778.store.{Store}
 import types.fires.{beside}
 import types.height.{MOVED}
+import types.lecterns.{HAS_ONE}
 import wire.{MAX_STRING, Writer}
 
 /// Actions as 26.3 numbers them (`steps.player_action_test`): 1 is another side of the block and 2 a dig broken off.
@@ -69,9 +70,11 @@ pub struct UseItemOn {}
 
 impl Handler<Store> for UseItemOn {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.w.varint(try ctx.r.varint())
+        let hand = try ctx.r.varint()
+        ctx.w.varint(hand)
         let at = try ctx.r.position(ctx.from)
         ctx.w.position(at, ctx.to)
+        if hand == 0 and ctx.words.client < HAS_ONE { ctx.store.used = some(at) }
         let side = try ctx.r.varint()
         ctx.w.varint(side)
         // Where on the side, whether the player's head is in the block, and whether it is the world's border.
