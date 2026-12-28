@@ -286,7 +286,7 @@ const BUTTONS = { left: 1, middle: 2, right: 3 }
  * Sends the player a line of chat every `every` milliseconds, and `end` gives how many milliseconds later each was in the game's log: how long what the
  * server says takes to arrive just then. -1 is one that never came.
  */
-function howLate ({ client, server, name }, every) {
+export function howLate ({ client, server, name }, every) {
   const [sent, came] = [[], []]
   let seen = client.lines.length
   const look = () => {

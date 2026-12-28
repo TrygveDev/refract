@@ -21,6 +21,7 @@ import { connects, errors, inScene, inWords, newTroubles, rawKeys, troubles, wit
 import { install } from '../lib/real-client/mojang.js'
 import { ANSWERS, BY_CHAT, COPIED, DISCS_MADE, DROPPED, JOINED, OFFERED_LATE, OWN_SENT, READY, SAYS_IT_FAILED, SOUNDS_MADE, SOUNDS_WITH_OWN, THINKS_MS, answerPack, expected, itemsOf, kindOf, largestDiscs, newerSounds, ownFiles, ownPack, putInByHand, putPlayersIn, readsTrace, serveOwn } from '../lib/real-client/packs.js'
 import { another } from '../lib/real-client/other.js'
+import { Crowd, besideEachOther, waits } from '../lib/real-client/waits.js'
 import { onlineChat, startAccount, takesAccount, takesChatKey } from '../lib/real-client/account.js'
 import { fromMiddle, loading, makePlayer, meanOf } from '../lib/real-client/player.js'
 import { SCENARIOS, sceneFrom } from '../lib/real-client/scenarios.js'
@@ -75,6 +76,8 @@ scenarios. Linux only. Writes logs, screenshots, report.json and summary.md to -
                         message on 1.8. sounds: say yes, on a server where somebody with that version has been
                         before, so the pack with the newer sounds is there too. The settings have to turn the
                         packs on for the version, and but for yes, no and broken trace what is sent
+  --against <file>      with --scenario waits: another refract.calcite. Both are played twice, in turns
+  --others <n>          with --scenario waits: how many bots come in at the same moment, over the same line
   --slot <n>            picks the ports, default 100`
 
 const NAME = 'RefractReal'
@@ -88,12 +91,12 @@ const minorOf = (version) => {
  * One client on one server. Everything it finds goes in the report it returns. With others on the same server it has a
  * `name` of its own, `serverLog` is theirs too, and it is started in its `turn`: `begin` says when, and it calls `over`.
  */
-async function session ({ installed, version, kind, options = {}, scenarios, out, work, port, number, size, latencyMs, mbit, startServer, to = port, account, tools, baseline, pack = null, ears = null, untouched = false, scene = false, name = NAME, serverLog = path.join(out, 'server.log'), turn, log }) {
+async function session ({ installed, version, kind, options = {}, scenarios, out, work, port, number, size, latencyMs, mbit, startServer, to = port, account, tools, baseline, pack = null, ears = null, untouched = false, scene = false, name = NAME, serverLog = path.join(out, 'server.log'), turn, others = null, discs = true, log }) {
   const report = { version, server: kind, java: installed.java.name, ok: false, error: null, joinedMs: null, checks: [], shots: [], troubles: [], rawKeys: [], faults: [], crashes: [], cleanLeave: null, stages: [] }
   const stage = stopwatch(report.stages)
   fs.mkdirSync(out, { recursive: true })
   const clientLog = path.join(out, 'client.log')
-  let display, server, client, gate, own, mojang
+  let display, server, client, gate, own, mojang, crowd
   let played = 0
   let player = null
   const recorded = recordedLooks()[version]
@@ -124,7 +127,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       if (want.own === 0) await server.waitFor(JOINED, 60000).catch(() => { throw new Error('no pack of both was made') })
       if (want.copy) await server.waitFor(COPIED, 60000).catch(() => { throw new Error('no copy of the other pack was made') })
       if (heard) await server.waitFor(want.own === 0 ? SOUNDS_WITH_OWN : SOUNDS_MADE, 120000).catch(() => { throw new Error('no pack with the newer sounds was made') })
-      if (heard && largestDiscs(version).length) await server.waitFor(DISCS_MADE, 120000).catch(() => { throw new Error('no pack with the largest music discs was made') })
+      if (heard && discs && largestDiscs(version).length) await server.waitFor(DISCS_MADE, 120000).catch(() => { throw new Error('no pack with the largest music discs was made') })
       await bot.quit()
     }
     stage('the display')
@@ -155,6 +158,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     gate = await startGate({ port: port + 1, to, latencyMs, mbit, open, losePacks: pack?.answer === 'broken' })
     // 1.8.7 to 1.8.9 crash on their first server pack if this folder is missing (docs/dev/LEGACY_TEXTURES.md).
     const game = path.join(work, `client-${kind}`, 'game')
+    if (others !== null) crowd = new Crowd({ count: others, port: port + 4, to, protocol: toProtocol(version), line: { latencyMs, mbit, road: gate.road }, log })
     // They come from the servers themselves then, and not through the proxy.
     if (server.packs) gate.packs = server.packs
     const makeFolder = () => fs.mkdirSync(path.join(game, 'server-resource-packs'), { recursive: true })
@@ -182,7 +186,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     // Where in the client's log the last pack was loaded.
     let loadedAt = 0
     const loads = async (from, why) => {
-      await client.waitFor(LOADED, 60000, from).catch(() => { throw new Error(why) })
+      await client.waitFor(LOADED, crowd ? 300000 : 60000, from).catch(() => { throw new Error(why) })
       loadedAt = client.lines.findIndex((l, i) => i >= from && LOADED.test(l)) + 1
     }
     // A game that holds one pack puts the old one away before it fetches the next, and says then too that it has loaded.
@@ -206,6 +210,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       questions++
       picture(`00-question-${questions}.png`)
       const [from, asked, fetched] = [client.lines.length, Date.now(), gate.packs.length]
+      crowd?.go()
       await answerPack({ client, display, version, answer: pack.answer })
       // On a busy machine the question can come after the answer, which then goes nowhere. One that arrived shows: the
       // client fetches the pack, or loads the one it has. The server's own pack doesn't come through the gate.
@@ -249,6 +254,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       if (early && !late && (want.late || want.unasked)) {
         await server.waitFor(OFFERED_LATE, 60000).catch(() => { throw new Error('the client was let in without a pack: they took too long to make') })
       }
+      await crowd?.come()
       for (let i = 0; i < want.late; i++) await reply()
       for (let i = want.unasked; i > 0; i--) {
         const why = 'the client had not loaded the pack beside the server\'s own a minute after it joined'
@@ -303,6 +309,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     // How many packs the game has asked for on the game's port, and how often it has loaded its things since line `from` of its log.
     player.packs = () => gate.packs.length
     player.loads = (from) => client.lines.slice(from).filter(l => /Reloading ResourceManager/.test(l)).length
+    player.loadedMs = loadedMs
     player.other = another(name => visit({ port, protocol: kind === 'calcite' ? NEWEST : toProtocol(version), name }))
     const seesList = async ({ byTitle } = {}) => {
       // The game takes the server's pack off first, and says when it has read its own things again. The loading screen goes
@@ -420,6 +427,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     }
     stage('the scenes')
     for (const scenario of scenarios) await scenario(player)
+    if (crowd) await waits({ version, crowd })(player)
     // A client that was put out of the game still draws, and most of a scene's steps ask nothing of it.
     await player.check('still in the game', async () => { if (gaveUp()) throw new Error(gaveUp().slice(0, 400)) })
   } catch (e) {
@@ -442,6 +450,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       await sleep(1000)
     }
     stage('the server, until it has stopped')
+    await crowd?.stop().catch(e => log(`the others: ${e.message}`))
     await gate?.stop()
     for (const file of server?.crashes() ?? []) {
       report.crashes.push(`server: ${path.basename(file)}`)
@@ -479,6 +488,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     report.checks.push({ name: 'no error in the client\'s log', ok: !error, error, notes: {} })
   }
   if (player?.sounds.length) report.sounds = player.sounds
+  if (player?.waits) report.waits = player.waits
   report.gaveUp = client?.lines.find(l => REFUSED.test(l)) ?? (/did not get in|left again/.test(report.error ?? '') ? report.error : null)
   // Others are still on a server they share, and its log is there when it has stopped.
   const said = (file) => fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
@@ -543,6 +553,8 @@ run(async () => {
     tools: { type: 'string' },
     latency: { type: 'string', default: '0' },
     pack: { type: 'string' },
+    against: { type: 'string' },
+    others: { type: 'string', default: '0' },
     budget: { type: 'string' },
     // Low, so its ports lie below the ones Linux hands out to outgoing connections.
     slot: { type: 'string', default: '100' }
@@ -559,6 +571,7 @@ run(async () => {
   const [width, height] = values.size.split('x').map(Number)
   const shares = { together, 'each-other': eachOther, pairs }[values.scenario.trim()]
   if (shares) return several({ values, versions, out, work, downloads, size: { width, height }, plays: shares })
+  if (values.scenario.trim() === 'waits') return inTurns({ values, version, out, work, downloads, size: { width, height }, log })
   if (versions.length !== 1) throw new Error('several versions at once are for the scenarios together, each-other and pairs')
   // The hidden display has the slot's number, so two games on one machine have one each.
   const { backend: port, slot: number } = portsFor(values.slot)
@@ -691,6 +704,45 @@ run(async () => {
   if (!values.downloads) fs.rmSync(work, { recursive: true, force: true })
   return main.ok ? 0 : 1
 })
+
+/** How long a player waits for the packs (waits.js), with this build and, in turns, another one. */
+async function inTurns ({ values, version, out, work, downloads, size, log }) {
+  const builds = { ours: values.plugin, ...(values.against ? { other: values.against } : {}) }
+  const { backend: port, slot: number } = portsFor(values.slot)
+  const installed = await install(version, downloads, { log })
+  const [rows, reports] = [[], []]
+  for (const name of values.against ? ['other', 'ours', 'ours', 'other'] : ['ours']) {
+    const at = `${rows.length + 1}-${name}`
+    log(`turn ${at}`)
+    const report = await session({
+      installed,
+      version,
+      kind: 'calcite',
+      out: path.join(out, at),
+      work: path.join(work, at),
+      port,
+      number,
+      size,
+      ...lineOf(values.latency),
+      tools: values.tools,
+      pack: kindOf('sounds'),
+      scenarios: [],
+      others: Number(values.others),
+      // The other build may be one without them.
+      discs: name === 'ours',
+      startServer: (o) => calciteServer({ ...o, calcite: values.calcite, plugin: path.resolve(builds[name]), settings: 'debug = true\nnewer_sounds = true\n' }),
+      log
+    })
+    reports.push(report)
+    rows.push({ name, waits: report.waits })
+  }
+  const text = `${besideEachOther(rows)}\n${summary(version, reports)}`
+  fs.writeFileSync(path.join(out, 'waits.json'), JSON.stringify(rows, null, 2) + '\n')
+  fs.writeFileSync(path.join(out, 'summary.md'), text)
+  process.stdout.write(text)
+  if (!values.downloads) fs.rmSync(work, { recursive: true, force: true })
+  return reports.every(r => r.ok) ? 0 : 1
+}
 
 /** Each of `versions` on one server, with a display, a door and a name of its own. */
 async function several ({ values, versions, out, work, downloads, size, plays }) {
