@@ -12,13 +12,19 @@ module steps.s777_778.unseen
 import nbt.tag.{Form, copy, write}
 import std.nbt.{Tag}
 import steps.s777_778.maps.{Maps}
-import types.patch.{ATTRIBUTE_MODIFIERS, CUSTOM_DATA, GLINT, JUKEBOX_PLAYABLE_778, LORE, OMEN_LEVEL_778, POTION_CONTENTS_778, Patch, TOOLTIP_DISPLAY, WITHIN}
+import types.patch.{ATTRIBUTE_MODIFIERS, BEES_778, BLOCK_STATE_778, CUSTOM_DATA, GLINT, JUKEBOX_PLAYABLE_778, LORE, OMEN_LEVEL_778, PAINTING_VARIANT_778, POTION_CONTENTS_778, Patch, TOOLTIP_DISPLAY, WITHIN}
 import wire.{Reader, Writer}
 import words.lookup.{Known, find}
 
 /// The components with enchantments, in 26.4's numbering.
 pub const ENCHANTMENTS: i32 = 13
 pub const STORED_ENCHANTMENTS: i32 = 46
+/// In the place of a component: a line that an item writes by itself, which only goes with the whole tooltip.
+pub const ITSELF: i32 = -1
+// What a line of ours can be about.
+const ABOUT: [i32; 9] = [
+    ENCHANTMENTS, STORED_ENCHANTMENTS, ATTRIBUTE_MODIFIERS, JUKEBOX_PLAYABLE_778, POTION_CONTENTS_778, OMEN_LEVEL_778, BLOCK_STATE_778, BEES_778, PAINTING_VARIANT_778,
+]
 
 /// The enchantment that a game up to 1.20.6 counts in a weapon's damage (`EnchantmentHelper.getDamageBonus`, for a mob of no kind).
 const SHARPNESS: str = "minecraft:sharpness"
@@ -205,11 +211,16 @@ pub fn leave_out(patch: mut Patch, kind: i32, maps: Maps) ! Error {
 pub fn hides(patch: Patch, maps: Maps) -> List<i32> ! Error {
     let body = patch.body_of(TOOLTIP_DISPLAY) else return []
     var r = Reader.new(body)
-    if try r.bool() { return [ENCHANTMENTS, STORED_ENCHANTMENTS, ATTRIBUTE_MODIFIERS, JUKEBOX_PLAYABLE_778, POTION_CONTENTS_778, OMEN_LEVEL_778] }
     var out = List<i32>()
+    if try r.bool() {
+        out.push(ITSELF)
+        for c in ABOUT { out.push(c) }
+        return out
+    }
     for _ in 0usize..(try r.count(MAX_LINES)) {
         let kind = try r.varint()
-        for c in [ENCHANTMENTS, STORED_ENCHANTMENTS, LORE, ATTRIBUTE_MODIFIERS, JUKEBOX_PLAYABLE_778, POTION_CONTENTS_778, OMEN_LEVEL_778] {
+        if kind == LORE { out.push(LORE) }
+        for c in ABOUT {
             if (try maps.component(c)) == some(kind) { out.push(c) }
         }
     }
