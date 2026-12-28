@@ -197,8 +197,10 @@ packets. What is left:
     sheet for a map, and the arrows with the hammer. What isn't wanted of a model lies behind covers. An item is drawn at most 120 dots wide, but a face turned by 45 degrees with `rescale` fills the diagonal of its model, which is 170.
 - **What the pictures of windows lack**: the bar of the stonecutter and the loom can't be dragged and takes no wheel up to 1.13.2, since a game tells nobody of either in a chest. The armor stand of the smithing table, the nautilus and
   the map on the cartography table's sheet are drawn by the newer game, not by a picture.
-- **The inventory key on a nautilus** opens the player's own inventory from 1.12 to 1.21.10, and in a boat with a chest up to 1.18.2. The game says nothing to the server then, unless the player sits on a horse. An invisible horse under
-  the player would do it, but it is higher than a nautilus and brings the hearts of a horse and a bar for jumping. *Read in code.*
+- **The inventory key on a nautilus** opens the player's own inventory from 1.12 to 1.20.4, and in a boat with a chest up to 1.18.2. The game says nothing to the server then, unless the player sits on a horse. From 1.20.5 on they do, on
+  a small one that nobody sees (`engine/steps/s773_774/ridden.calx`), and have the window, the hearts, the bar and the dash of a nautilus. No older game can make a mob smaller, and on a whole horse the player would sit a block too high. *Read in code.*
+- **A nautilus doesn't dash** up to 1.20.4, since the game sends a jump only from a horse. Those games tell the server of the jump key in every saddle, so the time between its press and its release could be sent on as the
+  jump, without a bar. Nobody has tried it. From 1.20.5 to 1.21.10 it dashes, but its bar doesn't turn dark for the two seconds until the next: only a camel's does, and that one waits longer. *Seen in Mojang's own games.*
 - **A dialog's text is typed in the chat** up to 1.21.5, because the book it is shown as has no line to type in. The window of an anvil has one, for a name of 30 to 50 letters. Nobody has tried it. A dialog while the
   player joins, before they are in the world, isn't shown: a game that old can show nothing there but a question about a pack. Start: `engine/steps/s770_771/dialogs.calx`.
 - **Some clicks with a bundle are answered with the whole window** from 1.17 to 1.20.4: one that finds no room though the bundle has fewer than 64 items, and one on a stand-in that fills a slot with another number of items.
