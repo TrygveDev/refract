@@ -3,6 +3,7 @@
 /// their sources; where a layout comes from somewhere else, the handler says so.
 module steps.s777_778.clientbound
 
+import geysers.{MYSELF}
 import mappings.mobs.{MOBS}
 import nbt.tag.{Form, read, write}
 import session.{Seen}
@@ -22,6 +23,7 @@ import steps.s777_778.packs.{joined}
 import steps.s777_778.particles.{particle_for}
 import steps.s777_778.shelved.{SHELF, states_at}
 import steps.s777_778.shelves.{lay_out}
+import steps.s777_778.springs.{SULFUR}
 import steps.s777_778.store.{Store}
 import steps.s777_778.values.{END, next, particle, recipe_display, slot_display, value}
 import textures.alike.{sent_as}
@@ -136,6 +138,7 @@ impl Handler<Store> for Respawn {
         // The steps forget what entities there were.
         ctx.forget_alike()
         try ctx.r.copy_to(mut ctx.w, 1usize)
+        if let near = ctx.store.springs.near(false) { ctx.ask_springs(near) }
     }
 }
 
@@ -284,7 +287,7 @@ pub struct AddEntityMotion {}
 impl Handler<Store> for AddEntityMotion {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let entity = try ctx.r.varint()
-        if entity != ctx.store.me {
+        if entity != ctx.store.me and entity != MYSELF {
             return
         }
         let (x, y, z) = try lpvec.read(mut ctx.r)
@@ -412,6 +415,7 @@ impl Handler<Store> for BlockChange {
         ctx.w.position(at, ctx.to)
         ctx.w.varint(ctx.store.coats.under(at, state) ?? (try ctx.store.down.maps.state(state)))
         try lay_out(mut ctx)
+        if ctx.store.springs.becomes(at, state) { if let near = ctx.store.springs.near(false) { ctx.ask_springs(near) } }
     }
 }
 
@@ -432,13 +436,14 @@ fn shine(ctx: mut Ctx<Store>, glow: Glow) {
     for (x, z) in chunks { ctx.resend_chunk(x, z) }
 }
 
-/// `update_time`, only watched, as it comes every second: chunks that wait to be sent for their light (`lights`).
+/// `update_time`, only watched, as it comes every second: chunks that wait to be sent for their light (`lights`), and the geysers near the player (`springs`).
 pub struct Second {}
 
 impl Handler<Store> for Second {
     fn run(ctx: mut Ctx<Store>) ! Error {
         for (x, z) in ctx.store.lights.rest(ctx.now()) { ctx.resend_chunk(x, z) }
         ctx.r.copy_rest_to(mut ctx.w)
+        if let near = ctx.store.springs.near(true) { ctx.ask_springs(near) }
     }
 }
 
@@ -494,6 +499,7 @@ impl Handler<Store> for MultiBlockChange {
         var trials = List<(Position, i32)>()
         changes.reserve(n)
         var glow = Glow {}
+        var sulfur = false
         for _ in 0usize..n {
             let record = try ctx.r.varlong()
             let state = i32.wrap(record >> 12)
@@ -505,6 +511,7 @@ impl Handler<Store> for MultiBlockChange {
             ctx.store.shelves.set(at, state)
             ctx.store.lights.set(mut glow, at, state)
             if is_trial(state) { trials.push((at, state)) }
+            if ctx.store.springs.becomes(at, state) { sulfur = true }
             book_gone(mut ctx, at, state)
             if ctx.store.changed(at, is_fire(state)) {
                 fire_out(mut ctx, at)
@@ -520,6 +527,7 @@ impl Handler<Store> for MultiBlockChange {
             ctx.w.varlong((i64(ctx.store.coats.under(at, state) ?? (try ctx.store.down.maps.state(state))) << 12) | (record & 0xFFF))
         }
         try lay_out(mut ctx)
+        if sulfur { if let near = ctx.store.springs.near(false) { ctx.ask_springs(near) } }
     }
 }
 
@@ -562,8 +570,9 @@ impl Handler<Store> for Chunk {
         if again.is_empty() { _ = load_again(mut ctx.store, x, z, coated) }
         let entities = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(entities))
-        let shelves = try copy_entities(ctx.store, entities, x, z, packet, mut ctx.r, mut ctx.w, mut ctx.words)
+        let (shelves, springs) = try copy_entities(ctx.store, entities, x, z, packet, mut ctx.r, mut ctx.w, mut ctx.words)
         try stock(mut ctx.store, x, z, shelves, packet, mut ctx.r)
+        ctx.store.springs.comes(x, z, springs)
         ctx.r.copy_rest_to(mut ctx.w)
     }
 }
@@ -596,9 +605,10 @@ fn load_again(store: mut Store, x: i32, z: i32, coated: own List<Coated>) -> Lis
 }
 
 // The `n` block entities of the chunk at `x` and `z`: packed x and z, y, type and data. Gives its shelves with what is on them, if the client needs them
-// shown. The packet begins at `packet`.
-fn copy_entities(store: Store, n: usize, x: i32, z: i32, packet: usize, r: mut Reader, w: mut Writer, words: mut Words) -> List<(Position, Tag)> ! Error {
+// shown, and where its potent sulfur is, if it needs that. The packet begins at `packet`.
+fn copy_entities(store: Store, n: usize, x: i32, z: i32, packet: usize, r: mut Reader, w: mut Writer, words: mut Words) -> (List<(Position, Tag)>, List<Position>) ! Error {
     var shelves = List<(Position, Tag)>()
+    var springs = List<Position>()
     for _ in 0usize..n {
         let within = i32(try r.u8())
         let y = try r.i16()
@@ -611,14 +621,16 @@ fn copy_entities(store: Store, n: usize, x: i32, z: i32, packet: usize, r: mut R
             continue
         }
         w.varint(kind)
+        let at = Position { x: x * 16 + (within >> 4), y: i32(y), z: z * 16 + (within & 15) }
         if kind == SHELF and store.shelves.wants() {
             let start = r.mark()
-            if let data = try read(mut r, Form.Nameless) { shelves.push((Position { x: x * 16 + (within >> 4), y: i32(y), z: z * 16 + (within & 15) }, data)) }
+            if let data = try read(mut r, Form.Nameless) { shelves.push((at, data)) }
             r.seek(start)
         }
+        if kind == SULFUR and store.springs.wants() { springs.push(at) }
         try copy_newest(mut r, mut w, mut words)
     }
-    return shelves
+    return (shelves, springs)
 }
 
 // The kind and the data of a block with something in a cage, `state` as in `caged`.
@@ -681,15 +693,19 @@ impl Through<Store> for Chunk {
         for (i, state) in under { column.states[i] = state }
         let entities = try column.r.count(MAX_LIST)
         var shelves = List<(Position, Tag)>()
+        var springs = List<Position>()
         if entities > 0 {
             var w = Writer.new()
-            shelves = try copy_entities(store, entities, column.x, column.z, packet, mut column.r, mut w, mut words)
+            let (stocked, sulfur) = try copy_entities(store, entities, column.x, column.z, packet, mut column.r, mut w, mut words)
+            shelves = stocked
+            springs = sulfur
             column.count = i32.wrap(entities)
             column.entities = Reader.new(w.into_bytes())
         }
         column.light = column.r.mark()
         remember(mut store, column.x, column.z, fires, obstacles)
         try stock(mut store, column.x, column.z, shelves, packet, mut column.r)
+        store.springs.comes(column.x, column.z, springs)
         return true
     }
 }
@@ -796,6 +812,7 @@ impl Handler<Store> for UnloadChunk {
         ctx.store.obstacles.unload(x, z)
         ctx.store.coats.unload(x, z)
         ctx.store.shelves.unload(x, z)
+        ctx.store.springs.gone(x, z)
         ctx.pass()
     }
 }
@@ -823,6 +840,7 @@ impl Handler<Store> for ViewCenter {
         ctx.w.varint(z)
         ctx.store.coats.went_with(x, z)
         ctx.store.shelves.went(x, z)
+        ctx.store.springs.goes(x, z)
         try lay(mut ctx)
         try lay_out(mut ctx)
     }
