@@ -15,9 +15,10 @@ const MANIFEST = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.jso
 const ADDRESS = /^https:\/\/(piston-data|launcher)\.mojang\.com\/v1\/objects\/([0-9a-f]{40})\/client\.jar$/
 
 // The plugin asks for one stretch of the jar at a time. A stretch may hold up to GAP bytes nobody
-// needs between two files, and is at most MOST long: the plugin has 10 ms a tick to take it in.
+// needs between two files, and is at most MOST long: the plugin has 10 ms a tick to take it in. Twice as
+// much took up to 1.3 ms of GitHub's machines, most of it for the SHA-256, which is too long on a server ten times as slow.
 const GAP = 48 * 1024
-const MOST = 256 * 1024
+const MOST = 128 * 1024
 
 const sha1 = bytes => createHash('sha1').update(bytes).digest('hex')
 

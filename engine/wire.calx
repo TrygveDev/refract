@@ -1207,6 +1207,17 @@ impl Reader {
         return out
     }
 
+    /// The next four bytes as a number, 0 if there are fewer. Reads nothing.
+    pub fn next_four(self) -> u32 { return if self.end - self.at < 4usize { 0 } else { u32_be(self.data, self.at) } }
+
+    /// Passes over `bytes` if they come next.
+    pub fn pass_same(mut self, bytes: List<u8>) -> bool {
+        let n = bytes.len()
+        if n > self.end - self.at or self.data[self.at..self.at + n] != bytes { return false }
+        self.at += n
+        return true
+    }
+
     /// Whether the next bytes are `text`. Reads nothing.
     pub fn next_is(self, text: str) -> bool {
         return text.len() <= self.end - self.at and is_at(self.data, self.at, text)
@@ -1525,6 +1536,12 @@ impl Reader {
         let end = self.end
         var at = self.at
         var left = n
+        // Eight bytes at a time as long as they can't hold more numbers than are left. A number ends in a byte below 128.
+        while left >= 8usize and at + 8usize <= end {
+            let ends = ((u64_le(self.data, at) & TOP) ^ TOP) >> 7
+            left -= usize.wrap(ends.wrapping_mul(0x0101010101010101) >> 56)
+            at += 8usize
+        }
         while left > 0usize {
             if at >= end {
                 fail bad("not enough bytes: {left} VarInts wanted, 0 left")
@@ -2636,6 +2653,24 @@ fn varints_are_passed_over_by_their_number() ! Error {
     assert(r.left() == 1usize)
     let err(e) = r.skip_varints(2usize) else panic("passed over more than there is")
     assert("{e}" == "not enough bytes: 1 VarInts wanted, 0 left" and r.left() == 1usize, "{e}")
+}
+
+@test
+fn many_varints_are_passed_over_as_they_are_read() ! Error {
+    // Numbers of every length, in an order that puts their ends everywhere in eight bytes.
+    var w = Writer.new()
+    for i in 0usize..90 { w.varint([5, 300, -1, 127, 128, 16384, 2097152, 0, 268435456][(i * i + i / 4usize) % 9usize]) }
+    let bytes = w.into_bytes()
+    for n in 0usize..91 {
+        var skipped = Reader.new(bytes.copy())
+        var walked = Reader.new(bytes.copy())
+        try skipped.skip_varints(n)
+        for _ in 0usize..n { _ = try walked.varint() }
+        assert(skipped.mark() == walked.mark(), "{n}")
+    }
+    var r = Reader.new(bytes)
+    let err(e) = r.skip_varints(92usize) else panic("passed over more than there is")
+    assert("{e}" == "not enough bytes: 2 VarInts wanted, 0 left", "{e}")
 }
 
 @test

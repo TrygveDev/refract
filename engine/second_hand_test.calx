@@ -1,0 +1,159 @@
+/// A block that a game from 1.9 to 1.12.2 won't put down, through the real steps (`second_hand`).
+module second_hand_test
+
+import gen.packets.{packet_names}
+import gen.versions.{protocols}
+import pipeline.{Atlas, Mode, Output, Translator}
+import state.{Bound, State}
+import steps.all.{step_between}
+import wire.{Position, Reader, Writer}
+
+const SERVER: i32 = 779
+const PLAYER: i32 = 7
+
+/// Stone, a chest and a torch as items of 26.4.1, and the state of a chest there.
+const STONE: i32 = 1
+const CHEST: i32 = 416
+const TORCH: i32 = 407
+const CHEST_STATE: i32 = 5544
+
+/// The slot of the other hand in the player's inventory.
+const OFF_HAND_SLOT: i32 = 40
+
+fn id_of(protocol: i32, bound: Bound, packet: str) -> i32 {
+    for (i, name) in packet_names(protocol, State.Play, bound).enumerate() {
+        if name == packet { return i32.wrap(i) }
+    }
+    panic("protocol {protocol} has no {packet}")
+}
+
+/// A click as the server gets it: the hand, the block, the side and where on it.
+struct Click {
+    hand: i32
+    at: Position
+    side: i32
+    spot: [f32; 3]
+}
+
+struct Player {
+    client: i32
+    t: Translator
+}
+
+impl Player {
+    fn new(client: i32) -> Player ! Error {
+        var atlas = Atlas.new(protocols(), packet_names, step_between)
+        var t = try Translator.new(mut atlas, client, SERVER, Mode.Strict)
+        t.set_state(State.Play)
+        // Only who the player is. The steps want more of it.
+        var login = Writer.new()
+        login.i32(PLAYER)
+        var out = Output.new()
+        _ = t.clientbound(id_of(SERVER, Bound.Clientbound, "login"), login.into_bytes(), mut out)
+        return Player { client: client, t: t }
+    }
+
+    // The names of what the client gets of the server's `packet`.
+    fn server(mut self, packet: str, body: own Writer) -> List<String> {
+        var out = Output.new()
+        _ = self.t.clientbound(id_of(SERVER, Bound.Clientbound, packet), body.into_bytes(), mut out)
+        for p in out.problems { panic("{self.client}, {p.step}: {p.message}") }
+        let names = packet_names(self.client, State.Play, Bound.Clientbound)
+        return out.to_client.map(|p| String(names[usize.wrap(p.id)]))
+    }
+
+    fn give(mut self, slot: i32, item: i32) {
+        var w = Writer.new()
+        for v in [slot, 5, item, 0, 0] { w.varint(v) }
+        _ = self.server("set_player_inventory", w)
+    }
+
+    // The clicks on a block the server gets of the client's `packet`.
+    fn send(mut self, packet: str, body: own Writer) -> List<Click> ! Error {
+        var out = Output.new()
+        _ = self.t.serverbound(id_of(self.client, Bound.Serverbound, packet), body.into_bytes(), mut out)
+        for p in out.problems { panic("{self.client}, {p.step}: {p.message}") }
+        var clicks = List<Click>()
+        for p in out.to_server {
+            if p.id != id_of(SERVER, Bound.Serverbound, "block_place") { continue }
+            var r = Reader.new(out.body(p))
+            clicks.push(Click { hand: try r.varint(), at: Position.unpack_xzy(try r.i64()), side: try r.varint(), spot: [try r.f32(), try r.f32(), try r.f32()] })
+        }
+        return clicks
+    }
+
+    fn uses(mut self, hand: i32) -> List<Click> ! Error {
+        var w = Writer.new()
+        w.varint(hand)
+        return try self.send("use_item", w)
+    }
+
+    fn swings(mut self, hand: i32) ! Error {
+        var w = Writer.new()
+        w.varint(hand)
+        _ = try self.send("arm_animation", w)
+    }
+
+    fn clicks(mut self, hand: i32, at: Position) -> List<Click> ! Error {
+        var w = Writer.new()
+        w.i64(at.pack_xyz())
+        w.varint(1)
+        w.varint(hand)
+        for n in [0.25f32, 1.0f32, 0.5f32] { if self.client < 315 { w.u8(u8.wrap(i32.saturate(n * 16.0))) } else { w.f32(n) } }
+        return try self.send("block_place", w)
+    }
+
+    // The server tells of the block at `at`, as it does twice for one that has changed.
+    fn told(mut self, at: Position, state: i32) -> List<String> {
+        var got = List<String>()
+        for _ in 0..2 {
+            var w = Writer.new()
+            w.i64(at.pack_xzy())
+            w.varint(state)
+            got.extend(self.server("block_change", w))
+        }
+        return got
+    }
+}
+
+@test
+fn a_chest_beside_a_double_one_is_put_down_by_the_server() ! Error {
+    let (at, on) = (Position { x: 5, y: 63, z: -7 }, Position { x: 5, y: 64, z: -7 })
+    for client in protocols().filter(|p| p >= 107 and p <= 340) {
+        var p = try Player.new(client)
+        p.give(0, CHEST)
+        // The game uses it in the air, and clicks with the empty other hand.
+        assert((try p.uses(0)).is_empty(), "{client}")
+        let got = try p.clicks(1, at)
+        assert(got.map(|c| c.hand) == [0, 1], "{client}: {got.len()}")
+        for c in got { assert(c.at == at and c.side == 1 and c.spot == [0.25f32, 1.0f32, 0.5f32], "{client}") }
+        // The player hears it and sees the arm move, which that game hasn't done.
+        let seen = p.told(on, CHEST_STATE)
+        assert(seen.contains(String("animation")) and seen.any(|n| n == "sound_effect" or n == "named_sound_effect"), "{client}: {seen.join(" ")}")
+        // One that the game does put down is told of once, and played by the game.
+        assert((try p.clicks(0, at)).map(|c| c.hand) == [0], "{client}")
+        try p.swings(0)
+        assert(not p.told(on, CHEST_STATE).contains(String("animation")), "{client}")
+        // The next one it won't, with a torch in the other hand, which it puts down there. The server gets both, the chest first.
+        p.give(OFF_HAND_SLOT, TORCH)
+        _ = try p.uses(0)
+        assert((try p.clicks(1, at)).map(|c| c.hand) == [0, 1], "{client}")
+        try p.swings(1)
+        // Something that does nothing on a block, and nothing in the air.
+        p.give(0, STONE)
+        assert((try p.clicks(0, at)).map(|c| c.hand) == [0], "{client}")
+        _ = try p.uses(0)
+        assert((try p.clicks(1, at)).map(|c| c.hand) == [1], "{client}")
+    }
+}
+
+@test
+fn other_games_say_themselves_what_was_clicked() ! Error {
+    // 1.13 to 1.13.2 write a click as 1.12.2 does.
+    for client in [393, 404] {
+        var p = try Player.new(client)
+        p.give(0, CHEST)
+        _ = try p.uses(0)
+        assert((try p.clicks(1, Position { x: 5, y: 63, z: -7 })).map(|c| c.hand) == [1], "{client}")
+    }
+}

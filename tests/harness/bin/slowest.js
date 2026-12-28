@@ -9,10 +9,10 @@ import { spawn } from 'node:child_process'
 import { largeClient } from '../lib/large-client.js'
 import { PACK, PACK_URL, both } from '../lib/item-sweep.js'
 import { encodeVarInt as varint, splitFrames } from '../lib/framing.js'
-import { largeServer } from '../lib/large-server.js'
+import { everyRecipe, largeServer } from '../lib/large-server.js'
 import { ownTemp } from '../lib/own-temp.js'
 import { packetTable, serializePacket } from '../lib/protocol.js'
-import { town } from '../lib/town.js'
+import { street, town } from '../lib/town.js'
 import { gameVersionOf, loadVersion, PROTOCOLS, toProtocol } from '../lib/versions.js'
 
 const USAGE = 'usage: slowest.js [path/to/xlate] [--ms] [--all] [clients ...]\n  xlate has to be built with calx build --release --fuel, and is $REFRACT_XLATE when none is named\n  --ms   go by the processor time instead of loop turns, the least of three runs\n  --all  print every case, not just the slowest'
@@ -60,7 +60,7 @@ function run (protocol, bound, sent, more) {
     child.on('error', reject)
     child.stdin.on('error', () => {})
     child.on('close', () => {
-      const failed = problems.split('\n').find(l => /"kind":"(handler_failed|bad_input|chain|usage)"/.test(l))
+      const failed = problems.split('\n').find(l => /"kind":"(handler_failed|bad_input|chain|usage|runaway)"/.test(l))
       if (failed) return reject(new Error(`${protocol}: ${failed.slice(0, 400)}`))
       resolve(fs.readFileSync(file, 'utf8').trim().split('\n').map(l => l.split(' ').map(Number)))
     })
@@ -114,10 +114,17 @@ async function dressed (protocol) {
   packets.push(down('chunk_batch_start', {}))
   const answer = packets.length
   for (const result of [3, 0]) packets.push([1, serializePacket(own, 'play', 'toServer', 'resource_pack_receive', { hash: '0'.repeat(40), uuid: PACK, result })])
-  for (let i = 0; i < 200; i++) packets.push(down('keep_alive', { keepAliveId: [0, i] }))
+  const calls = () => { for (let i = 0; i < 200; i++) packets.push(down('keep_alive', { keepAliveId: [0, i] })) }
+  calls()
+  const book = packets.length
+  packets.push(down(...everyRecipe()))
+  calls()
   const spent = await spentOn(protocol, 'both', Buffer.concat(packets.map(([way, p]) => both(way, p))), ['--pack', PACK_URL, ...ON])
-  if (!ms && Math.max(...spent.slice(answer)) < 50) throw new Error(`${protocol}: nothing waited for the answer about the pack`)
-  return [{ name: 'the join of a player who takes the pack', dressed: true, spent: Math.max(...spent.slice(answer)) }]
+  if (!ms && Math.max(...spent.slice(answer, book)) < 50) throw new Error(`${protocol}: nothing waited for the answer about the pack`)
+  return [
+    { name: 'the join of a player who takes the pack', dressed: true, spent: Math.max(...spent.slice(answer, book)) },
+    { name: 'every recipe of vanilla in the book, with the pack', often: false, spent: Math.max(...spent.slice(book)) }
+  ]
 }
 
 // The calls of a player up to 1.16.5 who goes down a shaft, past the height at which the window onto the world moves (`docs/dev/WHOLE_HEIGHT.md`):
@@ -144,7 +151,17 @@ async function visit (protocol) {
   const { from, to } = there.parts.find(p => p.name === 'a walk')
   const each = spent.slice(from, to).reduce((a, b) => a + b, 0) / there.ticks
   if (!ms && each < 2) throw new Error(`${protocol}: the town has no displays, a tick of the walk takes ${each}k turns`)
-  return { each, rows: there.parts.map(({ name, from, to }) => ({ name: `a town of newer blocks: ${name}`, often: name !== 'the town comes', spent: Math.max(...spent.slice(from, to)) })) }
+  return { each, rows: rowsOf('a town of newer blocks', there, spent) }
+}
+
+// The dearest call of each part of a session. Only the first part doesn't come often.
+const rowsOf = (what, { parts }, spent) => parts.map(({ name, from, to }, i) => ({ name: `${what}: ${name}`, often: i > 0, spent: Math.max(...spent.slice(from, to)) }))
+
+// The calls of a player who comes to a street of written signs that hang, and walks away and back. Up to 1.19.2 each is a coat over another sign, whose words are told anew with it.
+async function shop (protocol) {
+  if (protocol < 393) return []
+  const there = street(protocol)
+  return rowsOf('a street of signs', there, await spentOn(protocol, 'both', there.input, ['--pack', PACK_URL, ...ON]))
 }
 
 // How much more a player's heap has taken after 160 new chunks than after 40, how much it has then, and what the dearest of them took.
@@ -177,7 +194,7 @@ try {
     for (let next; (next = waiting.shift()) !== undefined;) {
       const seen = await visit(next)
       if (seen) visits.set(next, seen.each)
-      results.set(next, [...await measure(next), ...seen?.rows ?? []])
+      results.set(next, [...await measure(next), ...seen?.rows ?? [], ...await shop(next)])
       if (!ms) heaps.set(next, await heap(next))
     }
   }))

@@ -166,9 +166,10 @@ have their color, and still go away as fast as wood does. A stand-in that breaks
 An item in the hand is more than its picture. The player's game acts on it before the server has answered, so its
 stand-in is chosen by what that game does with it:
 
-1. **It can be used wherever the real one can.** Up to 1.12.2 the game says nothing to the server of a block it
-   thinks can't go there (read in 1.8.9 and 1.12.2). A lantern shown as a torch never hangs from a ceiling, and a
-   second candle never goes on the first. Torches, plants, ladders, vines, carpets and the like go few places, and
+1. **It can be used wherever the real one can.** Up to 1.12.2 the game doesn't tell the server of a block it
+   thinks can't go there (read in 1.8.9 and 1.12.2). On 1.8 a lantern shown as a torch never hangs from a ceiling, and a
+   second candle never goes on the first. From 1.9 on Refract hears of it by the click of the other hand
+   (`engine/second_hand.calx`), unless that hand's block is turned down too, and the block comes when the server has answered. Torches, plants, ladders, vines, carpets and the like go few places, and
    things that aren't blocks in the hand (dyes, dust, rods, seeds, sugar cane, signs, doors) are never held back.
    One choice goes for every version below the one that lacks the item, because each step passes on what the one
    above it made. From 1.13 the server is always told, and all that an item costs there is that the block shows up
@@ -295,6 +296,8 @@ server's own numbers still stand, adds to such a list every block the client sho
 A tag of blocks, `#minecraft:logs`, stays a tag, as the client has it too, but without the newer blocks. So what the client shows for those comes
 behind it as a second entry with the same conditions. The server's own tags are kept for that, and what comes out of one is worked out once and
 kept until the tags or the pack change: `#minecraft:mineable/pickaxe` has a thousand blocks, and a chest can be full of pickaxes.
+What the mappings make of each block is worked out beforehand, as a thousand blocks have ten thousand states and up to fifty tables are
+on the way (`SINCE` to `PARTS` in `engine/gen/blocks.calx`). Only the blocks a pack or the client's own look sends another way are looked up state by state.
 Where the client's own list would then name the wrong blocks, the step hides it and writes the real names below the item, 20 at most.
 The step that writes NBT, `s765_766`, writes the names of the client at the end of the chain (`engine/gen/blocks.calx`), and numbers before 1.13.
 
@@ -449,7 +452,7 @@ the boats 1.21.2 did the same with. `engine/stand_ins.calx` adds the name:
   hoglin as a cow and a ravager as an iron golem, and a happy ghast and an axolotl, which go as an enemy.
 - 1.8 draws no name over a mob that isn't aimed at, also when the server says that it always shows (`EntityLivingBase.getAlwaysRenderNameTagForRender` is
   always false, 1.8.9 jar). Over players and armor stands it does. So over each mob whose name always shows is an armor stand nobody sees, which has the name and
-  goes where the mob goes (`engine/steps/s047_107/names.calx`). This holds for names the server gives too, such as a shopkeeper's. While the mob rides something, or
+  goes where the mob goes (`engine/steps/s047_107/names.calx`). The mob has no name of its own for as long, or the player would see two when they aim at it. This holds for names the server gives too, such as a shopkeeper's. While the mob rides something, or
   the player rides it, there is none.
 - It is sent once, in an `entity_metadata` right after the spawn, before the first step. The server's
   own metadata comes later, so a name tag wins. Only when the server takes that name away is ours

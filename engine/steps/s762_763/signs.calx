@@ -29,6 +29,10 @@ const FAR: f64 = 64.0
 /// More signs than are ever around a player. Those past it have their front.
 const MAX_SIGNS: usize = 4096
 
+/// So many signs turn with one move of the player's at most, the nearest first. Each is two packets through all of the steps, and one move may cause so many visits
+/// (`pipeline.MAX_HOPS`): behind a street of 180 the others lost their words.
+const TURNS: usize = 32
+
 /// The server says what a sign says once the player has written on it. The sign stays as it is until then, for so many of the player's moves at most: two seconds.
 const ANSWER: i32 = 40
 
@@ -185,13 +189,26 @@ impl Signs {
             self.answer -= 1
             if self.answer == 0 { self.writes = none }
         }
-        var out = List<Shown>()
         var still = List<i64>()
-        for at in self.sided.copy() {
+        // How far off each is that turns, squared, and which side it shows then.
+        var due = List<(f64, i64, bool)>()
+        let from = self.stands ?? (0.0, 0.0, 0.0)
+        for at in self.sided {
             let (turn, so) = self.side(at) else continue
             if turn or not self.all[at].back.is_empty() { still.push(at) }
             if so { continue }
-            if let shown = self.set(at, turn) { out.push(shown) }
+            let p = Position.unpack_xzy(at)
+            let (x, y, z) = (f64(p.x) + 0.5 - from.0, f64(p.y) - from.1, f64(p.z) + 0.5 - from.2)
+            due.push((x * x + y * y + z * z, at, turn))
+        }
+        if due.len() > TURNS { due.sort_by(|a, b| a.0.total_cmp(b.0)) }
+        var out = List<Shown>()
+        for (i, (_, at, turn)) in due.enumerate() {
+            if i < TURNS {
+                if let shown = self.set(at, turn) { out.push(shown) }
+            } else if not still.contains(at) {
+                still.push(at)
+            }
         }
         for at in self.sided { if let sign = mut self.all.find(at) { sign.listed = false } }
         for at in still { if let sign = mut self.all.find(at) { sign.listed = true } }

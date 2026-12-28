@@ -24,7 +24,7 @@ module steps.s777_778.obstacles
 import gen.obstacles.{BOXES, MARKED, OBSTACLES, SHAPES}
 import mappings.lookup.{Registry, load}
 import mappings.mobs.{MOBS, NEWEST}
-import steps.s777_778.lights.{fades_from}
+import steps.s777_778.lights.{glares_from, glows_from}
 import wire.{Position}
 
 /// Where the middle of a player's feet is: x, y and z.
@@ -86,11 +86,20 @@ const HEIGHT_COST: f64 = 0.3
 /// The number in the place of a shape, for a block that is only here for its light.
 const NO_SHAPE: i32 = 255
 
-/// The obstacles in one section, and for a client of 1.8 the blocks whose light it loses (`lights`).
+/// Over the shape and how far the light comes, 8 bits and 4: whether the client takes the block for a lamp, and it hardly shines (`lights.glares_from`).
+const GLARES: i32 = 1 << 12
+/// Where the place of a block begins, over those.
+const PLACE: i32 = 13
+
+/// How far around the player, along each axis, such lamps are looked for, and how far their light comes at most.
+const LIT: i32 = 32
+const BRIGHT: i32 = 14
+
+/// The obstacles in one section, and for a client up to 1.13.2 the blocks whose glow would stay when they go, and those it takes for lamps (`lights`).
 pub struct Found {
     /// The section's number: its lowest block's y over 16.
     pub section: i32
-    /// Each block's place in the order chunk data has them, `(y * 16 + z) * 16 + x`, over 12 bits of what `kept_of` says of it.
+    /// Each block's place in the order chunk data has them, `(y * 16 + z) * 16 + x`, over 13 bits of what `kept_of` says of it.
     /// They are in that order here too.
     blocks: List<i32>
 }
@@ -99,7 +108,7 @@ impl Found {
     pub fn new(section: i32) -> Found { return Found { section: section, blocks: [] } }
 
     /// Adds the block at `index`, of which `kept_of` says `kept`, after all others.
-    pub fn add(mut self, index: usize, kept: i32) { self.blocks.push((i32.wrap(index) << 12) | kept) }
+    pub fn add(mut self, index: usize, kept: i32) { self.blocks.push((i32.wrap(index) << PLACE) | kept) }
 
     pub fn is_empty(self) -> bool { return self.blocks.is_empty() }
 
@@ -108,29 +117,41 @@ impl Found {
         var (low, high) = (0usize, self.blocks.len())
         while low < high {
             let middle = (low + high) / 2usize
-            if self.blocks[middle] >> 12 < index { low = middle + 1usize } else { high = middle }
+            if self.blocks[middle] >> PLACE < index { low = middle + 1usize } else { high = middle }
         }
         return low
     }
 
-    /// Of the block at `index` `kept_of` says `kept` now.
-    fn set(mut self, index: i32, kept: i32) {
+    /// Of the block at `index` `kept_of` says `kept` now. Gives how far the light came of what was there (`lights.glows_from`).
+    fn set(mut self, index: i32, kept: i32) -> i32 {
         let i = self.from(index)
-        if i < self.blocks.len() and self.blocks[i] >> 12 == index { _ = self.blocks.remove(i) }
-        if kept >= 0 { self.blocks.insert(i, (index << 12) | kept) }
+        var reach = 0
+        if i < self.blocks.len() and self.blocks[i] >> PLACE == index { reach = reach_of(self.blocks.remove(i)) }
+        if kept >= 0 { self.blocks.insert(i, (index << PLACE) | kept) }
+        return reach
     }
 }
 
 /// Of the block at `within` of section `section`, packed as in a packet of many changes (x, z and y, 4 bits each from the top), `kept_of` says
-/// `kept` now.
-pub fn set_in(found: mut List<Found>, section: i32, within: i32, kept: i32) {
+/// `kept` now. Gives how far the light came of what was there (`lights.glows_from`).
+pub fn set_in(found: mut List<Found>, section: i32, within: i32, kept: i32) -> i32 {
     let i = found.position(|s| s.section == section) ?? found.len()
     if i == found.len() {
-        if kept < 0 { return }
+        if kept < 0 { return 0 }
         found.push(Found.new(section))
     }
-    found[i].set(((within & 15) << 8) | (within & 0xF0) | (within >> 8), kept)
+    let reach = found[i].set(((within & 15) << 8) | (within & 0xF0) | (within >> 8), kept)
     if found[i].is_empty() { _ = found.remove(i) }
+    return reach
+}
+
+/// How far the light comes of one of `Found.blocks`.
+fn reach_of(block: i32) -> i32 { return (block >> 8) & 15 }
+
+/// Where one of them is, in the chunk `cx`, `cz`.
+fn place_of(cx: i32, section: i32, cz: i32, block: i32) -> Position {
+    let index = block >> PLACE
+    return Position { x: cx * 16 + (index & 15), y: section * 16 + (index >> 8), z: cz * 16 + ((index >> 4) & 15) }
 }
 
 /// Where the middle of a body's feet can't be because of one box: the box, made larger by half a body on each side and
@@ -185,11 +206,12 @@ pub fn shape_of(client: i32, state: i32) -> i32 {
     return if state < first + count and client <= until { shape } else { -1 }
 }
 
-/// What is remembered of block state `state` (26.4) for a client of protocol `client`: how far its light comes if the client loses it, over 8 bits of the number of
-/// its shape. -1 if there is nothing to remember.
+/// What is remembered of block state `state` (26.4) for a client of protocol `client`: how far its light comes if that is needed (`lights.glows_from`), over 8 bits of the number of
+/// its shape, and with `GLARES`. -1 if there is nothing to remember.
 pub fn kept_of(client: i32, state: i32) -> i32 {
-    let (shape, reach) = (shape_of(client, state), fades_from(client, state))
-    return if reach == 0 { shape } else { (reach << 8) | (if shape < 0 { NO_SHAPE } else { shape }) }
+    let (shape, glare) = (shape_of(client, state), glares_from(client, state))
+    let reach = glows_from(client, state)
+    return if reach == 0 and glare == 0 { shape } else { (if glare > 0 { GLARES } else { 0 }) | (reach << 8) | (if shape < 0 { NO_SHAPE } else { shape }) }
 }
 
 /// A chunk's key.
@@ -422,15 +444,16 @@ impl Obstacles {
     /// What is remembered of block state `state` (`kept_of`), or -1.
     pub fn kept(self, state: i32) -> i32 { return kept_of(self.client, state) }
 
-    /// The block at `at` is `state` now.
-    pub fn set(mut self, at: Position, state: i32) {
+    /// The block at `at` is `state` now. Gives how far the light came of what was there (`lights.glows_from`).
+    pub fn set(mut self, at: Position, state: i32) -> i32 {
         let key = chunk_key(at.x >> 4, at.z >> 4)
         let kept = self.kept(state)
         // Nearly every change is of another block, in a chunk without any of these.
-        if kept < 0 and not self.chunks.contains(key) { return }
+        if kept < 0 and not self.chunks.contains(key) { return 0 }
         var found = self.chunks.remove(key) ?? List<Found>()
-        set_in(mut found, at.y >> 4, ((at.x & 15) << 8) | ((at.z & 15) << 4) | (at.y & 15), kept)
+        let reach = set_in(mut found, at.y >> 4, ((at.x & 15) << 8) | ((at.z & 15) << 4) | (at.y & 15), kept)
         if not found.is_empty() { self.chunks.insert(key, found) }
+        return reach
     }
 
     /// Takes a chunk's out, for `load` to put back with many changes in them.
@@ -529,10 +552,28 @@ impl Obstacles {
                 for s in sections {
                     if s.section < (y - far) >> 4 or s.section > (y + far) >> 4 { continue }
                     for b in s.blocks {
-                        let reach = (b >> 8) & 15
-                        let there = Position { x: cx * 16 + ((b >> 12) & 15), y: s.section * 16 + (b >> 20), z: cz * 16 + ((b >> 16) & 15) }
+                        let reach = if b & GLARES != 0 { BRIGHT } else { reach_of(b) }
+                        let there = place_of(cx, s.section, cz, b)
                         if reach > 0 and (there.x - x).abs() <= far and (there.y - y).abs() <= far and (there.z - z).abs() <= far { out.push((there, reach)) }
                     }
+                }
+            }
+        }
+        return out
+    }
+
+    /// Where near a player at `at` something is that the client takes for a lamp, and that hardly shines.
+    pub fn glaring(self, at: Place) -> List<Position> {
+        var out = List<Position>()
+        if self.chunks.is_empty() { return out }
+        let block = |v: f64| i32.saturate(v.floor())
+        let (x, y, z) = (block(at.0), block(at.1), block(at.2))
+        for cx in ((x - LIT) >> 4)..=((x + LIT) >> 4) {
+            for cz in ((z - LIT) >> 4)..=((z + LIT) >> 4) {
+                let sections = self.chunks.find(chunk_key(cx, cz)) else continue
+                for s in sections {
+                    if s.section < (y - LIT) >> 4 or s.section > (y + LIT) >> 4 { continue }
+                    for b in s.blocks { if b & GLARES != 0 { out.push(place_of(cx, s.section, cz, b)) } }
                 }
             }
         }
@@ -558,8 +599,8 @@ impl Obstacles {
                         for z in (north - base.z).max(0)..=(south - base.z).min(15) {
                             let row = (y << 8) | (z << 4)
                             var i = s.from(row | first)
-                            while i < s.blocks.len() and s.blocks[i] >> 12 <= row | last {
-                                let at = Position { x: base.x + ((s.blocks[i] >> 12) & 15), y: base.y + y, z: base.z + z }
+                            while i < s.blocks.len() and s.blocks[i] >> PLACE <= row | last {
+                                let at = Position { x: base.x + ((s.blocks[i] >> PLACE) & 15), y: base.y + y, z: base.z + z }
                                 if s.blocks[i] & 255 != NO_SHAPE { rooms_of(o, at, s.blocks[i] & 255, low, high, mut out) }
                                 i += 1usize
                             }
@@ -586,7 +627,7 @@ const ROD: i32 = 17440
 fn world(blocks: List<(i32, i32, i32, i32)>) -> Obstacles {
     var o = Obstacles.new()
     o.serve(404)
-    for (x, y, z, state) in blocks { o.set(Position { x: x, y: y, z: z }, state) }
+    for (x, y, z, state) in blocks { _ = o.set(Position { x: x, y: y, z: z }, state) }
     return o
 }
 
@@ -691,7 +732,7 @@ fn who_is_put_back_from_the_top_of_a_block_goes_around_it() {
         assert(back == 1, "put back {back} times")
         assert(at.0 > 5.0 and at == client, "at {at.0} {at.1} {at.2}")
         // The next one is stepped on again.
-        o.set(Position { x: i32.saturate(at.0) + 3, y: 64, z: 0 }, LANTERN)
+        _ = o.set(Position { x: i32.saturate(at.0) + 3, y: 64, z: 0 }, LANTERN)
         var top = at.1
         for _ in 0..30 {
             client = (client.0 + 0.2, client.1, client.2)
@@ -787,11 +828,11 @@ fn nothing_changes_away_from_them() {
 fn a_client_that_has_the_block_is_left_alone() {
     var o = Obstacles.new()
     o.serve(498)
-    o.set(Position { x: 2, y: 64, z: 0 }, LANTERN)
+    _ = o.set(Position { x: 2, y: 64, z: 0 }, LANTERN)
     assert(o.chunks.is_empty())
-    o.set(Position { x: 2, y: 64, z: 0 }, CANDLE)
+    _ = o.set(Position { x: 2, y: 64, z: 0 }, CANDLE)
     assert(not o.chunks.is_empty())
-    o.set(Position { x: 2, y: 64, z: 0 }, 0)
+    _ = o.set(Position { x: 2, y: 64, z: 0 }, 0)
     assert(o.chunks.is_empty())
 }
 
@@ -801,7 +842,7 @@ fn a_thicket_is_no_trap() {
     o.serve(404)
     for x in 2..8 {
         for z in -4..5 {
-            for y in 64..67 { if (x * 7 + z * 5) % 3 == 0 { o.set(Position { x: x, y: y, z: z }, BAMBOO) } }
+            for y in 64..67 { if (x * 7 + z * 5) % 3 == 0 { _ = o.set(Position { x: x, y: y, z: z }, BAMBOO) } }
         }
     }
     let way = walk(mut o, (0.5, 64.0, 0.5), (0.2156, 0.03), 50)
@@ -826,7 +867,7 @@ fn every_shape_is_found() {
 fn a_client_against_a_wall_behind_one_is_led_beside_it() {
     var o = Obstacles.new()
     o.serve(47)
-    o.set(Position { x: 2, y: 64, z: 0 }, ROD)
+    _ = o.set(Position { x: 2, y: 64, z: 0 }, ROD)
     // The wall begins at 3.
     for x in [1.75, 1.97, 2.18, 2.4, 2.61, 2.7, 2.7, 2.7, 2.7] {
         let p = o.lead((x, 64.0, 0.5))
@@ -850,33 +891,51 @@ fn a_block_is_found_among_many() {
     // In no order, and some of them twice.
     for i in 0..600 {
         let n = (i * 389) % 512
-        o.set(Position { x: (n & 7) * 2, y: 64 + (n >> 6), z: ((n >> 3) & 7) * 2 }, if n % 3 == 0 { CANDLE } else { LANTERN })
+        _ = o.set(Position { x: (n & 7) * 2, y: 64 + (n >> 6), z: ((n >> 3) & 7) * 2 }, if n % 3 == 0 { CANDLE } else { LANTERN })
     }
     assert(o.near(PLAYER, (4.5, 65.0, 4.5), (4.5, 65.0, 4.5)).len() > 4usize)
     var many = o.take(0, 0)
     assert(many.len() == 1usize and many[0].blocks.len() == 512usize)
-    for i in 1usize..512usize { assert(many[0].blocks[i - 1usize] >> 12 < many[0].blocks[i] >> 12) }
-    for n in 0..512 { set_in(mut many, 4, ((n & 7) << 9) | (((n >> 3) & 7) << 5) | (n >> 6), -1) }
+    for i in 1usize..512usize { assert(many[0].blocks[i - 1usize] >> PLACE < many[0].blocks[i] >> PLACE) }
+    for n in 0..512 { _ = set_in(mut many, 4, ((n & 7) << 9) | (((n >> 3) & 7) << 5) | (n >> 6), -1) }
     assert(many.is_empty())
 }
 
 @test
 fn a_block_that_is_only_here_for_its_light_is_in_nobodys_way() {
-    // Cave vines with berries, which 1.8 has as something as thin, and a campfire, which has a shape besides.
+    // Cave vines with berries, which games without have as something as thin, and a campfire, which has a shape besides.
     let (berries, fire) = (35723, 25066)
-    assert(kept_of(47, berries) == (13 << 8) | NO_SHAPE and kept_of(47, fire) == (14 << 8) | (if shape_of(47, fire) < 0 { NO_SHAPE } else { shape_of(47, fire) }))
+    for client in [47, 107, 404] { assert(kept_of(client, berries) == (13 << 8) | NO_SHAPE and kept_of(client, fire) == (14 << 8) | (if shape_of(client, fire) < 0 { NO_SHAPE } else { shape_of(client, fire) }), "{client}") }
+    // A lightning rod, which goes as a torch, says besides that it isn't one.
+    for client in [47, 107, 404] { assert(kept_of(client, 35450) & GLARES != 0 and reach_of(kept_of(client, 35450)) == 0 and kept_of(client, berries) & GLARES == 0, "{client}") }
+    assert(kept_of(477, 35450) == shape_of(477, 35450))
     // Magma.
     assert(kept_of(47, 17655) == shape_of(47, 17655))
-    for client in [107, 404, 777] { for state in [berries, fire] { assert(kept_of(client, state) == shape_of(client, state), "{client}: {state}") } }
+    for client in [477, 754, 777] { for state in [berries, fire] { assert(kept_of(client, state) == shape_of(client, state), "{client}: {state}") } }
     // No shape has that number.
     assert(SHAPES.len() < 255usize)
     var o = Obstacles.new()
     o.serve(47)
-    o.set(Position { x: -3, y: 70, z: 17 }, berries)
+    _ = o.set(Position { x: -3, y: 70, z: 17 }, berries)
     assert(o.fading((2.5, 65.0, 12.0), 5) == [(Position { x: -3, y: 70, z: 17 }, 13)])
     for off in [(3.5, 65.0, 12.0), (2.5, 64.9, 12.0), (2.5, 65.0, 11.9), (-9.0, 70.0, 17.0)] { assert(o.fading(off, 5).is_empty(), "{off}") }
     // Right through it.
     for x in [-1.5, -2.0, -2.5, -3.0, -3.5] { assert(o.lead((x, 70.0, 17.5)) == (x, 70.0, 17.5)) }
-    o.set(Position { x: -3, y: 70, z: 17 }, 0)
+    assert(o.set(Position { x: -3, y: 70, z: 17 }, 0) == 13)
     assert(o.fading((2.5, 65.0, 12.0), 5).is_empty())
+}
+
+@test
+fn what_goes_says_how_far_it_shone() {
+    let at = Position { x: 5, y: 70, z: 5 }
+    // Glow lichen on the ground, a lantern and stone. A lantern goes as a torch, whose light the client takes away by itself.
+    let lichen = 10540
+    for (client, reach) in [(47, 6), (340, 6), (404, 6), (477, 0), (754, 0)] {
+        var o = Obstacles.new()
+        o.serve(client)
+        assert(o.set(at, 1) == 0 and o.set(at, lichen) == 0 and o.set(at, 1) == reach and o.set(at, 0) == 0, "{client}")
+        assert(o.set(at, LANTERN) == 0 and o.set(at, 0) == 0, "{client}")
+        var many = o.take(0, 0)
+        assert(set_in(mut many, 4, 0x556, o.kept(lichen)) == 0 and set_in(mut many, 4, 0x556, -1) == reach and many.is_empty(), "{client}")
+    }
 }

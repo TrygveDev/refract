@@ -335,6 +335,20 @@ impl Mappings {
         return some(IdMap.open(at))
     }
 
+    /// The tables from protocol `from` to protocol `to` in turn, but for those that leave every ID as it is, which are half of them. Where
+    /// a side has no data for `reg` it goes on with the next.
+    pub fn way(self, from: i32, to: i32, reg: Registry) -> List<IdMap> {
+        var out: List<IdMap> = []
+        let a = self.index_of(from) else return out
+        let b = self.index_of(to) else return out
+        for i in 0usize..a.max(b) - a.min(b) {
+            let at = usize(DIRECTORY[slot(if a < b { a + i } else { a - i - 1usize }, registry_index(reg), a > b)])
+            if at == 0usize or (WORDS[at + 2usize] == 1 and goes_at(at + HEAD) == 0) { continue }
+            out.push(IdMap.open(at))
+        }
+        return out
+    }
+
     /// Where `id` ends up through a whole chain: what `compose` gives for it, without making a table. For one ID
     /// now and then. None if the source side has no such ID or a step lacks the table.
     pub fn trace(self, chain: List<i32>, reg: Registry, id: i32) -> i32? {

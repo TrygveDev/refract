@@ -19,7 +19,7 @@ import { asDrawn, compareLooks, looksOf, recordedLooks } from '../lib/real-clien
 import { allTurnedUp, asksWhatIsHeard, earsFor, recordingsOf, soundLines } from '../lib/real-client/heard.js'
 import { connects, errors, inScene, inWords, newTroubles, rawKeys, troubles, withoutLateItems, withoutSoundEngine, withoutUnread } from '../lib/real-client/logs.js'
 import { install } from '../lib/real-client/mojang.js'
-import { ANSWERS, BY_CHAT, COPIED, DROPPED, JOINED, OFFERED_LATE, OWN_SENT, READY, SAYS_IT_FAILED, SOUNDS_MADE, SOUNDS_WITH_OWN, THINKS_MS, answerPack, expected, itemsOf, kindOf, newerSounds, ownFiles, ownPack, putInByHand, serveOwn } from '../lib/real-client/packs.js'
+import { ANSWERS, BY_CHAT, COPIED, DROPPED, JOINED, OFFERED_LATE, OWN_SENT, READY, SAYS_IT_FAILED, SOUNDS_MADE, SOUNDS_WITH_OWN, THINKS_MS, answerPack, expected, itemsOf, kindOf, newerSounds, ownFiles, ownPack, putInByHand, readsTrace, serveOwn } from '../lib/real-client/packs.js'
 import { another } from '../lib/real-client/other.js'
 import { onlineChat, startAccount, takesAccount, takesChatKey } from '../lib/real-client/account.js'
 import { fromMiddle, loading, makePlayer, meanOf } from '../lib/real-client/player.js'
@@ -50,7 +50,8 @@ scenarios. Linux only. Writes logs, screenshots, report.json and summary.md to -
                         Or together, alone: --version is then several, separated by commas, on one server, and
                         their players leave it and join it again in the same second. each-other is the same,
                         but they sneak, eat, ride, sleep and so on, and take pictures of each other. In pairs two and two
-                        of them fight, trade, write to each other and share a boat
+                        of them fight, trade, write to each other, use a shelf and share boats. With --pack yes
+                        they all take the packs
   --no-control          skip the first run, on Mojang's own server of that version without
                         Refract, whose log says which warnings are the client's own
   --plugin <path>       default build/plugin/refract.calcite
@@ -73,7 +74,7 @@ scenarios. Linux only. Writes logs, screenshots, report.json and summary.md to -
                         the game asks in the middle of the scene, at its step 'question'. asked and by-hand: for scenes about the
                         message on 1.8. sounds: say yes, on a server where somebody with that version has been
                         before, so the pack with the newer sounds is there too. The settings have to turn the
-                        packs on for the version, and trace what is sent
+                        packs on for the version, and but for yes, no and broken trace what is sent
   --slot <n>            picks the ports, default 100`
 
 const NAME = 'RefractReal'
@@ -615,7 +616,7 @@ run(async () => {
   // Without --pack nobody answers the game's question, and whether it comes would hang on how soon the packs are made.
   const packs = !values.pack ? 'newer_textures = false\n' : `${BY_CHAT.includes(values.pack) ? '' : 'newer_textures_1_8 = true\n'}newer_sounds = ${pack.sounds}\n`
   const settings = values.settings ? fs.readFileSync(values.settings, 'utf8') : `debug = true\ntrace = true\ntrace_lines_per_tick = 200\n${packs}`
-  if (values.pack && !/^trace = true\s*$/m.test(settings)) throw new Error('--pack reads the trace, so the settings need `trace = true`')
+  if (pack && readsTrace(pack) && !/^trace = true\s*$/m.test(settings)) throw new Error(`--pack ${values.pack} reads the trace, so the settings need \`trace = true\``)
 
   const startServer = (o) => untouched ? freshServer({ ...o, calcite: values.calcite, plugin: path.resolve(values.plugin), feet: FEET, budgetMs: values.budget }) : calciteServer({ ...o, calcite: values.calcite, plugin: path.resolve(values.plugin), beside, dataPacks, settings: o.source ? `${settings}\nnewer_textures_source = "${o.source}"\n` : settings, operator, args: account?.server.args, properties: { ...world, ...account?.server.properties, ...(account ? { 'enforce-secure-profile': enforced } : {}), ...o.properties } })
   const startBoth = (o) => serversBehindVelocity({ ...o, account, calcite: values.calcite, plugin: path.resolve(values.plugin), settings })
@@ -688,13 +689,14 @@ run(async () => {
 /** Each of `versions` on one server, with a display, a door and a name of its own. */
 async function several ({ values, versions, out, work, downloads, size, plays }) {
   if (versions.length < 2 || versions.length > MOST) throw new Error(`together is for 2 to ${MOST} versions`)
-  if (values.pack || values.budget) throw new Error('together takes no --pack and no --budget')
+  if (values.budget || (values.pack && values.pack !== 'yes')) throw new Error('together takes no --budget, and of --pack only yes')
   const say = (who) => (m) => process.stderr.write(`[real-client ${who}] ${m}\n`)
   // One after the other, as they share files.
   const installed = []
   for (const version of versions) installed.push(await install(version, downloads, { log: say(version) }))
   const serverLog = path.join(out, 'server.log')
-  const settings = values.settings ? fs.readFileSync(values.settings, 'utf8') : 'debug = true\nnewer_textures = false\n'
+  // With the pack a session reads the trace for when its player is asked.
+  const settings = values.settings ? fs.readFileSync(values.settings, 'utf8') : values.pack ? 'debug = true\ntrace = true\ntrace_lines_per_tick = 200\nnewer_textures_1_8 = true\nnewer_sounds = false\n' : 'debug = true\nnewer_textures = false\n'
   const first = Number(values.slot)
   const { backend: port } = portsFor(first)
   const server = shared(await calciteServer({ port, dir: path.join(work, 'server'), calcite: values.calcite, plugin: path.resolve(values.plugin), settings, logFile: serverLog }))
@@ -726,6 +728,7 @@ async function several ({ values, versions, out, work, downloads, size, plays })
         turn,
         // They all draw on the same processor.
         options: { maxFps: 10 },
+        pack: values.pack ? kindOf(values.pack) : null,
         scenarios: [plays({ names, meet })],
         startServer: () => server,
         log: say(`${version} ${names[i]}`)

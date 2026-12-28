@@ -11,6 +11,9 @@
 /// 1.12 has its recipes built in and is told only which it knows. For it the names say what a recipe makes
 /// and of what (`refract:r0/00012/oak_planks/oak_log`), and `steps.s340_393.book` finds its own by that.
 ///
+/// A client up to 1.20.4 is told twice of a recipe that takes newer items (`steps.s767_768.makeable`). Both have the same group, so the book
+/// has one place for them, and only one of them is unlocked.
+///
 /// The special recipes, such as dyeing armour, are in no book: the server doesn't tell of them.
 module steps.s767_768.book
 
@@ -31,6 +34,8 @@ struct Entry {
     end: usize
     // What the name for a 1.12 client ends in.
     hint: String
+    // Where the second one begins, which takes no newer items, or `end` if there is none.
+    second: usize
 }
 
 pub struct Book {
@@ -46,16 +51,19 @@ pub struct Book {
     /// many these are together.
     cuts: List<u8>
     cut_count: i32
-    /// The item tags, in 1.21.3's IDs, and as ingredients.
+    /// The item tags, in 1.21.3's IDs.
     pub tags: Map<String, List<i32>>
-    pub ready: Map<String, List<u8>>
     /// The recipe the client last asked for.
     pub asked: i32
+    // Those of which the client knows the second one.
+    swapped: List<i32> = []
+    /// Those the client marks as new.
+    pub lit: Set<i32> = Set<i32>()
 }
 
 impl Book {
     pub fn new() -> Book {
-        return Book { client: 767, round: 0, known: LinkedMap<i32, Entry>(), bytes: [], settings: [0; 8], cuts: [], cut_count: 0, tags: Map<String, List<i32>>(), ready: Map<String, List<u8>>(), asked: -1 }
+        return Book { client: 767, round: 0, known: LinkedMap<i32, Entry>(), bytes: [], settings: [0; 8], cuts: [], cut_count: 0, tags: Map<String, List<i32>>(), asked: -1 }
     }
 
     /// Learns which client there is at the end of the chain.
@@ -75,7 +83,6 @@ impl Book {
     /// The server is about to name all item tags.
     pub fn clear_tags(mut self) {
         self.tags.clear()
-        self.ready.clear()
     }
 
     pub fn tag(mut self, name: own String, items: own List<i32>) {
@@ -118,24 +125,58 @@ impl Book {
     /// `declare_recipes`: the stonecutter's recipes and those the player knows.
     pub fn declaration(self) -> Writer {
         var w = Writer.new()
-        w.varint(self.cut_count + i32.wrap(self.known.len()))
+        var count = self.cut_count
+        for (_, entry) in self.known { count += if entry.second < entry.end { 2 } else { 1 } }
+        w.varint(count)
         w.raw(self.cuts)
         for (id, entry) in self.known {
             w.string(self.name(id), MAX_STRING)
-            w.raw_range(self.bytes, entry.start, entry.end)
+            w.raw_range(self.bytes, entry.start, entry.second)
+            if entry.second == entry.end { continue }
+            w.string(self.second_name(id), MAX_STRING)
+            w.raw_range(self.bytes, entry.second, entry.end)
         }
         return w
     }
+
+    fn second_name(self, id: i32) -> String { return "{self.name(id)}/b" }
+
+    // The name the client knows a recipe by.
+    fn known_name(self, id: i32) -> String { return if self.swapped.contains(id) { self.second_name(id) } else { self.name(id) } }
+
+    /// Has the client know the second one of the recipes in `makeable`, which each have one, and the first one of all others. Gives the two packets for
+    /// that, or none where it does already.
+    pub fn swap(mut self, makeable: own List<i32>) -> (Writer, Writer)? {
+        var changed = List<i32>()
+        for id in makeable {
+            if not self.swapped.contains(id) { changed.push(id) }
+        }
+        for id in self.swapped {
+            if not makeable.contains(id) { changed.push(id) }
+        }
+        if changed.is_empty() { return none }
+        // The new names first, so that the book has every recipe all the while.
+        let forgotten = self.unlock(FORGOTTEN, changed, [])
+        self.swapped = makeable
+        var lit = List<i32>()
+        for id in changed {
+            if self.lit.contains(id) { lit.push(id) }
+        }
+        return some((self.unlock(KNOWN, changed, lit), forgotten))
+    }
+
+    /// Whether the book `book` is open.
+    pub fn open(self, book: usize) -> bool { return self.settings[book * 2usize] != 0 }
 
     pub fn unlock(self, action: i32, names: List<i32>, highlights: List<i32>) -> Writer {
         var w = Writer.new()
         w.varint(action)
         w.raw(self.settings)
         w.count(names.len())
-        for id in names { w.string(self.name(id), MAX_STRING) }
+        for id in names { w.string(self.known_name(id), MAX_STRING) }
         if action == KNOWN {
             w.count(highlights.len())
-            for id in highlights { w.string(self.name(id), MAX_STRING) }
+            for id in highlights { w.string(self.known_name(id), MAX_STRING) }
         }
         return w
     }
@@ -145,21 +186,27 @@ impl Book {
     }
 
     /// Keeps a recipe the player knows: what `declare_recipes` says of it after its name, and the end of
-    /// its name for a 1.12 client.
-    pub fn keep(mut self, id: i32, written: List<u8>, hint: own String) {
+    /// its name for a 1.12 client. `second` is the same without newer items, or empty.
+    pub fn keep(mut self, id: i32, written: List<u8>, second: List<u8>, hint: own String) {
         let start = self.bytes.len()
         self.bytes.extend(written)
-        self.known.insert(id, Entry { start: start, end: self.bytes.len(), hint: hint })
+        let middle = self.bytes.len()
+        self.bytes.extend(second)
+        self.known.insert(id, Entry { start: start, end: self.bytes.len(), hint: hint, second: middle })
     }
 
     pub fn forget(mut self, id: i32) {
         _ = self.known.remove(id)
+        self.lit.remove(id)
+        self.swapped = self.swapped.filter(|other| other != id)
     }
 
     /// The server is about to name all the player knows.
     pub fn start_over(mut self) {
         self.known.clear()
         self.bytes.clear()
+        self.swapped.clear()
+        self.lit.clear()
         self.round += 1
     }
 }

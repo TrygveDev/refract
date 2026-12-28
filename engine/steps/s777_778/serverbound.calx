@@ -85,6 +85,7 @@ impl Handler<Store> for UseItemOn {
         let sequence = try ctx.r.varint()
         ctx.w.varint(sequence)
         ctx.store.coats.clicked = true
+        ctx.store.boards.clicks(sequence)
         ctx.store.look.touched(at, sequence)
         if let built = beside(at, side) {
             ctx.store.look.touched(built, sequence)
@@ -182,6 +183,17 @@ impl Handler<Store> for Steer {
     }
 }
 
+/// `settings` (vanilla `client_information`), only watched: how far the player sees (`relights`).
+pub struct Settings {}
+
+impl Handler<Store> for Settings {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        _ = try ctx.r.string(16)
+        ctx.store.relights.sees(i32(try ctx.r.u8()))
+        ctx.pass()
+    }
+}
+
 /// `look` and `flying` (vanilla `move_player_rot` and `move_player_status_only`): the client is where it was. The player goes on if
 /// the server doesn't have them there yet.
 pub struct Stay {}
@@ -248,6 +260,22 @@ impl Handler<Store> for TickEnd {
         if not ctx.store.coats.plates { return }
         try hand_out(mut ctx)
         if let aim = ctx.store.coats.missed_one() { ctx.ask_aim(aim) }
+    }
+}
+
+/// `update_sign` (vanilla `sign_update`), only watched: the player is done writing on a sign that hangs, which has its coat again then (`hanging`).
+pub struct Written {}
+
+impl Handler<Store> for Written {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        let at = try ctx.r.position(ctx.from)
+        if not ctx.store.boards.is_written(at) { return }
+        var lines = List<String>()
+        for _ in 0..4 { lines.push(try ctx.r.string(MAX_STRING)) }
+        let bare = ctx.store.boards.written(at, usize.wrap(try ctx.r.varint()), lines)
+        ctx.store.coats.bares(at, bare)
+        try lay(mut ctx)
     }
 }
 

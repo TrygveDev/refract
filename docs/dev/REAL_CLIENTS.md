@@ -29,7 +29,7 @@ gh run download <run id> -D out        # one folder per version
 | `scenario` | `join`, `survival` or both, `tour` ([below](#the-tour)), `online-chat` or `online-chat-any` ([below](#on-a-server-in-online-mode)), `velocity` ([below](#between-two-servers-behind-velocity)), `restart` ([below](#through-a-restart)), or the path of a scene file on the workflow's branch, such as `tests/harness/scenes/textures.json`. |
 | `scene` | A scene as JSON, played instead of the scenario. |
 | `together` | `true` to have all of `versions`, two to five, on one server and one machine, in place of the scenario ([below](#several-at-once)). |
-| `settings` | Refract's `config.toml`, with `\n` between lines. Empty means debug mode with the packet trace, and without `pack` also `newer_textures = false`, since nobody would answer the game's question then. |
+| `settings` | Refract's `config.toml`, with `\n` between lines. Empty means debug mode with the packet trace, and without `pack` also `newer_textures = false`, since nobody would answer the game's question then. In debug mode a chunk goes through the steps one by one, and without it in one piece, as on a server somebody plays on: `newer_textures_1_8 = true` with `pack=yes`, or `newer_textures = false` without, plays a scene that way. |
 | `latency` | How many milliseconds late each way is. Real players are not on the server's own machine, and some faults only show then. `100/10`: and the way to the game carries 10 Mbit/s, so that what comes behind many chunks waits for them. |
 | `pack` | What the player does about resource packs. The run waits until Refract has made its packs, but not with `early`: there the client joins while they are made, waits for its pack, and says yes. With `late` that takes half a minute, so the client is let in without, and says yes in the world, at the step `question` of a scene such as `late-pack.json`. `yes` and `no` answer the game's question. `broken` says yes, and the download then fails with a 404. `own` gives the server a pack of its own, with pink diamonds, and says yes to it after 35 seconds, longer than a game stays that hears nothing. `plugin` puts the same files into the test plugin `pack`, which the scene has to ask for with `"beside": ["pack"]`, so that Calcite makes a pack of them and offers it in the world. The check fails when the game asks more or fewer times than it should, or doesn't fetch what it should, so on a version without a pack it checks that nothing is asked, and with `own` from 1.20.3 on that it fetches Refract's too, without a question of its own. There is a picture of each question. `sounds` says yes on a server where a bot of the same version has been before, so the pack with the newer sounds is there too, and `own-sounds` is that on a server that has a pack of its own; in all the others `newer_sounds` is off. `own-early` and `own-late` are `early` and `late` on a server that has a pack of its own: the game says yes to that one, and from 1.20.3 on gets Refract's beneath it later, without a question. With `own-first` the client is the first of its version to come to such a server, so up to 1.20.2 it gets the server's pack alone and in the world the one of both. With these three a game older than 1.20 joins by its menu: one that is told its server at start forgets the yes and asks again. With the scene `all-sounds.json` the game's own log then says which of the 2,049 sounds it plays right. The pack for 1.8 is turned on for this, unless you give `settings` of your own: those then need `newer_textures_1_8 = true`. `asked` and `by-hand` are for scenes about the message on 1.8, with the settings as they come: with `asked` the folder isn't there until the step `question`, and with `by-hand` the game starts with the pack already among its own. |
 | `control` | Also run the client on Mojang's own server of its version. Turn it off to save two minutes when you only want pictures. |
@@ -153,10 +153,12 @@ beside each other. It checks nothing but that everybody is still there: somebody
 gh workflow run real-client.yml -f versions=1.8.9,1.12.2,1.13.2,1.16.5,26.4.1 -f control=false -f together=true -f scenario=each-other -f sheets=true
 ```
 
+With `-f pack=yes` all of them say yes to the pack, here and in pairs, and otherwise there is none. It takes no other answer.
+
 ### In pairs
 
 `-f together=true -f scenario=pairs` has two and two of them, in the order of `versions`, hit and shoot each other, hold up a shield, throw something over, put something in a chest both look into,
-write a sign and a book the other one reads, die, and row in one boat. Then they change roles. Here the server is asked what came of it: whether the arrow hurt, and whether the spear is
+write a sign and a book the other one reads, die, put something on a shelf the other takes it from, sit in a boat whose chest the other opens, and row in one boat, all of newer woods. Then they change roles. Here the server is asked what came of it: whether the arrow hurt, and whether the spear is
 with the other one and no longer with the first. Put an old and a new version beside each other:
 
 ```sh
@@ -256,7 +258,7 @@ where that is `0 -60 0`. The world is flat unless the scene says otherwise, and 
 | `{"type": "Dear diary"}` | Types it into the screen that is open, such as a book or a sign. |
 | `{"chat": "[No thanks]"}` | Clicks on that text in the chat, with a picture before and after. The chat has to be open: `{"key": "t"}`. |
 | `{"question": 1}` | Makes the folder 1.8 needs, says yes to the game's question about a pack and waits until the pack is loaded. |
-| `{"other": {"stand": [0.5, 0, 4.5], "look": [0.5, 1.6, 0.5], "item": "iron_spear"}}` | A second player, a bot that plays the newest version, stands there, looks at that point and has that in the main hand. For what one player sees of another. `{"other": "press"}` and `{"other": "release"}` hold and let go of its use button. |
+| `{"other": {"stand": [0.5, 0, 4.5], "look": [0.5, 1.6, 0.5], "item": "iron_spear"}}` | A second player, a bot that plays the newest version, stands there, looks at that point and has that in the main hand. For what one player sees of another. `{"other": "press"}` and `{"other": "release"}` hold and let go of its use button, and `{"other": "press other hand"}` holds it for what is in the other hand. `{"other": "sneak"}` has them sneak until `{"other": "stand up"}`. `{"other": {"rows": [0.5, -60.4, 6.5], "yaw": [0, 180], "ms": 3000}}` has them row the boat they sit in from that place of the server's on, while its way turns from the one angle to the other. The next steps run meanwhile. |
 | `{"rejoin": 12}` | Leaves by the game's menu and joins again from the server list, so many times. |
 | `{"return": 3}` | After the game has thrown the player out: back to the server list and in again, at most so many times. The notes of the check say how each try ended. It fails if the player never gets in, or was not thrown out. For finding out what a fault does to a player. |
 | `{"wait": 1000}`, `{"shot": "name"}` | Waits; takes a picture. |
@@ -268,7 +270,8 @@ where that is `0 -60 0`. The world is flat unless the scene says otherwise, and 
 ## What comes back
 
 The run's page ends with a table, one line a version: joined and stayed, refused, dropped, crashed, or not run
-when the harness itself failed. The same table is the artifact `table`.
+when the harness itself failed. The same table is the artifact `table`. A run with one machine writes it, and the `sheets`, on that machine. With more
+there is a job "Table" behind them, as only that one has them all.
 
 Each version's folder has `summary.md`, which is also on the run's page, and one folder per session:
 `refract`, and `control` for Mojang's own server.

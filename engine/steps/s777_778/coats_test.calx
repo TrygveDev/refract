@@ -96,6 +96,22 @@ fn a_chunk_that_comes_again_has_what_lies_under_its_coats() ! Error {
     assert(new == [air, stone, usual] and all == [0x111, 0x333], "{new} {all}")
 }
 
+@test
+fn a_chunk_in_one_piece_counts_for_its_light_too() ! Error {
+    var store = new_store()
+    serve(mut store, 340)
+    store.min_ys.push(-64)
+    store.dimension = 0
+    let lamp = Position { x: 8, y: -63, z: 8 }
+    // The first time its light stays, and from the second on it doesn't.
+    for (n, now) in [(0usize, 1000i64), (5, 2000), (5, 200000)] {
+        store.relights.tick(now)
+        _ = try comes(mut store, [0x111])
+        store.relights.tick(now + 100000)
+        assert(store.relights.due([lamp]).len() == n, "{now}")
+    }
+}
+
 /// What the section of a chunk that is read step by step has, all candles but for the first block, which is stone: one number a block with `direct`, or else those of its palette.
 fn read_slowly(direct: bool, again: List<(i32, i32, i32)>) -> List<i32> ! Error {
     let store = new_store()

@@ -98,6 +98,7 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   weight.calx           How a player falls and jumps when a plugin has changed their gravity, by a level of Levitation for each move.
   water_plants.calx     Kelp, seagrass and sea pickles, which the player sees and can't aim at up to 1.12.2.
   in_the_way.calx       The blocks 1.8 doesn't put down, because a stand that holds a picture is in their place (gen/aims.calx).
+  second_hand.calx      The blocks 1.9 to 1.12.2 don't put down by their own rules, such as a chest beside a double one. The other hand's click behind it says where.
   spyglass.calx         The narrow view through a spyglass, for a client that has none.
   brushing.calx         The arm and the sound of the player's own brush at work, for a client that has none.
   riptide.calx          The push of a trident with Riptide, for a client that has no tridents.
@@ -253,9 +254,10 @@ list of handlers that are not `same` or `rename`. If that list is empty the pack
 with the new ID and its body untouched. Entries are built per `(C, S)` pair and shared between
 connections.
 
-A packet that does meet handlers jumps from one to the next (`Legs`), and all the pipeline asks about it at a node lies in one row
-there (`Stop`). A handler sends by name, and `Node.places` says where a name is. An entity's movement comes hundreds of times a second for
-each player, and with many of them on a server every table it reads beyond those has left the processor's cache.
+A packet that does meet handlers goes from one place where something happens to it to the next, and past all the others (`Legs`). Those
+places lie in the order a packet comes to them (`Legs.stops`), and all the pipeline asks at one is in a small row (`Stop`), with where the next one
+is while the whole chain is in one state. A handler sends by name, and `Node.places` says where a name is. An entity's movement comes hundreds of
+times a second for each player, and with many of them on a server every table it reads beyond those has left the processor's cache.
 
 What looks at a server's packet before the steps do (stand-ins' names, notes on stacks, what the player digs with, picks, mounts, sounds)
 has a bit in `Routes.looks`, which says for each ID who wants it. `Translator.enter` reads that number once and calls only those. A packet
@@ -333,7 +335,8 @@ takes it a few steps further in each call, up to `later.WORK` bytes, while other
 It leaves in the `Output` of a later packet, whichever way that one goes. What the server tells of
 the recipe book, of advancements and of its commands goes that way from where it enters the chain
 (`pipeline.IN_STAGES`). An operator's commands are 35 KB, and more with every plugin. The list of recipes goes that way
-too: it has only 4 KB, but each recipe makes a stack that every step reads and writes anew. A test keeps an eye on the slowest call of
+too: it has only 4 KB, but each recipe makes a stack that every step reads and writes anew. How much of a call one byte
+takes is beside each in that list. A test keeps an eye on the slowest call of
 each version ([TESTING.md](TESTING.md#the-slowest-call)).
 
 Some packets a step sends by the hundred, and they differ only in a few places: the displays over a town's newer blocks have an ID and a

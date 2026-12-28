@@ -17,7 +17,7 @@ import { lineOf, startGate } from '../lib/real-client/gate.js'
 import { asksWhatIsHeard, byMark, hears, judgeOf, playedIn } from '../lib/real-client/heard.js'
 import { errors, inScene, newTroubles, rawKeys, shape, troubles, withoutUnread, inWords, withoutLateItems, withoutSoundEngine } from '../lib/real-client/logs.js'
 import { outcome, table } from '../lib/real-client/table.js'
-import { expected, itemsOf, kindOf, ownPack } from '../lib/real-client/packs.js'
+import { ANSWERS, expected, itemsOf, kindOf, ownPack, readsTrace } from '../lib/real-client/packs.js'
 import { aim, fromMiddle, makePlayer, slotPoint } from '../lib/real-client/player.js'
 import { byLabel, shotsOf } from '../lib/real-client/side-by-side.js'
 import { sceneFrom } from '../lib/real-client/scenarios.js'
@@ -165,6 +165,8 @@ test('an item drawn a frame before the game knows what it is is let through, and
   const said = id => `[14:00:00] [Client thread/ERROR]: Item entity ${id} has no item?!`
   const other = '[14:00:01] [Client thread/ERROR]: Something else'
   assert.deepEqual(withoutLateItems([said(834), other, said(834)], '1.9.4'), { kept: [other], late: 1 })
+  // One that Refract shows by itself, such as what lies on a shelf.
+  assert.deepEqual(withoutLateItems([said(-536870859)], '1.9.4'), { kept: [], late: 1 })
   // A version that hasn't said it on Mojang's own server.
   assert.deepEqual(withoutLateItems([said(834)], '1.12.2'), { kept: [said(834)], late: 1 })
   // A slow frame, with two ticks in it.
@@ -237,6 +239,10 @@ test("who comes before Refract's pack is made gets it beneath the server's own w
   // A game that holds one gets one of both in the place of the server's, and so does the first with such a game at any other time.
   for (const comes of ['early', 'first']) assert.deepEqual(expected('1.16.5', 'own', { comes }), { early: 1, late: 0, unasked: 1, fetched: 1, own: 1 }, comes)
   assert.deepEqual(expected('1.20.4', 'own', { comes: 'first' }), expected('1.20.4', 'own'))
+})
+
+test('only who comes when the packs are ready can be played with without the trace', () => {
+  assert.deepEqual(ANSWERS.filter(answer => !readsTrace(kindOf(answer))), ['yes', 'no', 'broken'])
 })
 
 test('the newer sounds come in the one pack a game holds, or beside it with the same question', () => {

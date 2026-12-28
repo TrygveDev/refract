@@ -2,12 +2,14 @@
 module steps.s777_778.store
 
 import steps.s777_778.hand.{Hand}
+import steps.s777_778.hanging.{Boards}
 import steps.s777_778.items.{Items, Tools}
 import steps.s777_778.jukebox.{Jukebox}
 import steps.s777_778.laid.{Laid}
 import steps.s777_778.lights.{Lights}
 import steps.s777_778.looks.{Look}
 import steps.s777_778.obstacles.{Obstacles, body_of}
+import steps.s777_778.relights.{Relights}
 import steps.s777_778.shelved.{Shelves}
 import steps.s777_778.springs.{Springs}
 import steps.s777_778.maps.{DROWNED_778, FROSTBITE_778, HUSK_778, Maps, ZOMBIE_778, ZOMBIE_VILLAGER_778, ZOMBIFIED_PIGLIN_778}
@@ -60,12 +62,16 @@ pub struct Store {
     pub hand: Hand = Hand {}
     /// The newer blocks that look like themselves only with something laid over them.
     pub coats: Laid
+    /// What is written on signs that hang, for a game that has none.
+    pub boards: Boards = Boards {}
     /// What lies on the shelves, for a game that has none.
     pub shelves: Shelves
     /// Where there may be geysers, for a game that has none.
     pub springs: Springs = Springs {}
     /// The blocks that give the client another light than the server has.
     pub lights: Lights = Lights {}
+    /// When a game up to 1.13.2 lights up what is no lamp.
+    pub relights: Relights = Relights {}
     /// The trial spawners of the last change of blocks that had any, with their states. The server tells of what is in a block right behind the
     /// block (`ChunkHolder.broadcastChanges`, 26.4.1 jar), and only the state says whether a trial spawner shows its mob (`cages`).
     pub trials: List<(Position, i32)>
@@ -96,6 +102,7 @@ pub fn serve(store: mut Store, client: i32) {
     store.springs.serve(client)
     store.coats.serve(client)
     store.lights.serve(client)
+    store.relights.serve(client)
 }
 
 impl Store {
@@ -107,9 +114,11 @@ impl Store {
         self.hand.start()
         self.obstacles.clear()
         self.coats.leave()
+        self.boards.leave()
         self.shelves.leave()
         self.springs.leave()
         self.lights.leave()
+        self.relights.leave()
         self.mount = -1
     }
 
