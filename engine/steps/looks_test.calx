@@ -3488,12 +3488,13 @@ fn on_1_8_a_stand_for_each_side_holds_a_picture_of_a_whole_block() ! Error {
             var r = Reader.new(got[0].1.copy())
             let place = try r.position(47)
             assert(got[0].0 == "block_change" and (try r.varint()) == plain[usize.wrap(state)], "{state} isn't its stand-in")
-            // The player can see its upper side and three others, or come to.
+            // The player can see its upper side and three others, or come to. A lantern is one stand, on no side.
             let (_, models) = coats.of(state)!
             let seen = models.filter(|m| m.side != 1 and m.side != 5)
+            let stands = if models[0].side == 0 { 1usize } else { 4usize }
             let spawned = got.filter(|p| p.0 == "spawn_entity_living")
             let held = got.filter(|p| p.0 == "entity_metadata")
-            assert(spawned.len() == 4usize and held.len() == 4usize and not got.any(|p| p.0 == "entity_equipment"), "{state}: {got.map(|p| p.0.copy()).join(" ")}")
+            assert(spawned.len() == stands and held.len() == stands and not got.any(|p| p.0 == "entity_equipment"), "{state}: {got.map(|p| p.0.copy()).join(" ")}")
             var ids = Map<i32, i32>()
             for (i, model) in seen.enumerate() {
                 let stand = standing(model, 0)
@@ -3520,7 +3521,7 @@ fn on_1_8_a_stand_for_each_side_holds_a_picture_of_a_whole_block() ! Error {
             // It gets its picture some ticks later.
             assert(ticks(mut rig, 2).is_empty())
             let worn = ticks(mut rig, 1)
-            assert(worn.len() == 4usize)
+            assert(worn.len() == stands)
             for (name, body) in worn {
                 let (id, item) = try on_head(body)
                 assert(name == "entity_equipment" and ids.get(id) == some(item), "{state}: {id} wears {item}")
@@ -3534,7 +3535,7 @@ fn on_1_8_a_stand_for_each_side_holds_a_picture_of_a_whole_block() ! Error {
             assert(state == next or other.any(|p| p.0 == "spawn_entity_living") != same, "{state}")
             _ = ticks(mut rig, 3)
             let gone = (try laid_with(mut rig, 1)).filter(|p| p.0 == "entity_destroy")
-            assert(gone.len() == 4usize)
+            assert(gone.len() == stands)
         }
     }
 }
