@@ -142,28 +142,28 @@ impl Class {
         return (name, from, from + len)
     }
 
-    // Where constant `n` is, if it is one of those kinds.
-    fn constant_of(self, n: usize, kinds: List<u8>) -> usize ! String {
+    // Where constant `n` is, if it is one of those kinds, of which each is a bit.
+    fn constant_of(self, n: usize, kinds: u32) -> usize ! String {
         if n == 0 or n >= self.constants.len() or self.constants[n] == 0 { fail "{self.name} has no constant {n}" }
         let at = self.constants[n]
-        if not kinds.contains(self.bytes[at - 1]) { fail "{self.name}: constant {n} is of kind {self.bytes[at - 1]}" }
+        if kinds >> u32(self.bytes[at - 1]) & 1 == 0 { fail "{self.name}: constant {n} is of kind {self.bytes[at - 1]}" }
         return at
     }
 
     fn text(self, n: usize) -> String ! String {
-        let at = try self.constant_of(n, [UTF8])
+        let at = try self.constant_of(n, 1 << UTF8)
         let len = usize(u16_be(self.bytes, at))
         return String.from_utf8(self.bytes[at + 2..at + 2 + len]) ?? String()
     }
 
     // The name of a class.
     fn named(self, n: usize) -> String ! String {
-        return try self.text(usize(u16_be(self.bytes, try self.constant_of(n, [7]))))
+        return try self.text(usize(u16_be(self.bytes, try self.constant_of(n, 1 << 7))))
     }
 
     /// What constant `n` holds for `ldc`.
     pub fn constant(self, n: usize) -> Constant ! String {
-        let at = try self.constant_of(n, [INT, FLOAT, DOUBLE, STRING, LONG, 7, 15, 16, 17])
+        let at = try self.constant_of(n, 1 << INT | 1 << FLOAT | 1 << DOUBLE | 1 << STRING | 1 << LONG | 1 << 7 | 0b111 << 15)
         return match self.bytes[at - 1] {
             INT => Constant.Int(i32_be(self.bytes, at)),
             FLOAT => Constant.Float(f32.from_bits(u32_be(self.bytes, at))),
@@ -180,7 +180,7 @@ impl Class {
 
     /// The field or method constant `n` names.
     pub fn member(self, n: usize) -> Member ! String {
-        let at = try self.constant_of(n, [9, 10, 11])
+        let at = try self.constant_of(n, 0b111 << 9)
         let owner = try self.named(usize(u16_be(self.bytes, at)))
         let (name, descriptor) = try self.name_and_type(usize(u16_be(self.bytes, at + 2)))
         return Member { owner: owner, name: name, descriptor: descriptor }
@@ -188,25 +188,25 @@ impl Class {
 
     /// What the `invokedynamic` with constant `n` makes: what it takes and gives, and the method that is called later.
     pub fn lambda(self, n: usize) -> (String, Member) ! String {
-        let at = try self.constant_of(n, [18])
+        let at = try self.constant_of(n, 1 << 18)
         let (_, descriptor) = try self.name_and_type(usize(u16_be(self.bytes, at + 2)))
         let which = usize(u16_be(self.bytes, at))
         if which >= self.lambdas.len() or self.lambdas[which] == 0 { return (descriptor, Member { owner: String(), name: String(), descriptor: String() }) }
-        let handle = try self.constant_of(self.lambdas[which], [15])
+        let handle = try self.constant_of(self.lambdas[which], 1 << 15)
         return (descriptor, try self.member(usize(u16_be(self.bytes, handle + 1))))
     }
 
     /// The text that the `invokedynamic` with constant `n` puts together, with a 1 where each of what it takes goes, or none if it does something else.
     pub fn recipe(self, n: usize) -> String? ! String {
-        let at = try self.constant_of(n, [18])
+        let at = try self.constant_of(n, 1 << 18)
         let (name, _) = try self.name_and_type(usize(u16_be(self.bytes, at + 2)))
         let which = usize(u16_be(self.bytes, at))
         if name != "makeConcatWithConstants" or which >= self.joins.len() { return none }
-        return some(try self.text(usize(u16_be(self.bytes, try self.constant_of(self.joins[which], [STRING])))))
+        return some(try self.text(usize(u16_be(self.bytes, try self.constant_of(self.joins[which], 1 << STRING)))))
     }
 
     fn name_and_type(self, n: usize) -> (String, String) ! String {
-        let at = try self.constant_of(n, [12])
+        let at = try self.constant_of(n, 1 << 12)
         return (try self.text(usize(u16_be(self.bytes, at))), try self.text(usize(u16_be(self.bytes, at + 2))))
     }
 
@@ -221,6 +221,11 @@ impl Class {
 
     pub fn descriptor(self, method: usize) -> String {
         return self.methods[method].descriptor.copy()
+    }
+
+    /// A method's code, for whoever goes through all of it.
+    pub fn code(self, method: usize) -> List<u8> {
+        return self.bytes[self.methods[method].from..self.methods[method].to].copy()
     }
 
     /// How long a method's code is.

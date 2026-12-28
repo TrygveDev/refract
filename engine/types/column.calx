@@ -95,6 +95,17 @@ impl Column {
         return found
     }
 
+    /// The state of block `at` of section `i`, in the section's order (`(y * 16 + z) * 16 + x`), or -1 if the chunk has no such section.
+    pub fn state_at(mut self, i: usize, at: usize) -> i32 ! Error {
+        if i >= self.sections.len() or at >= BLOCKS { return -1 }
+        let s = self.sections[i]
+        if s.bits == 0 { return self.states[s.from] }
+        let per = 64usize / usize(s.bits)
+        self.r.seek(s.longs + at / per * 8usize)
+        let entry = s.from + usize.wrap(((try self.r.i64()) >> i64.wrap((at % per) * usize(s.bits))) & ((1i64 << i64(s.bits)) - 1))
+        return if entry < s.to { self.states[entry] } else { -1 }
+    }
+
     /// Puts the packet together in `w` as `protocol` has it: `level_chunk_with_light` of 26.3 (777) down to 1.18 (757).
     ///
     /// The forms of a section are those of `types.chunk`: 26.1 and newer count the fluids, and 1.21.4 (769) and older have the

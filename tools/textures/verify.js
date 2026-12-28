@@ -125,7 +125,7 @@ export function strangers (pack, client, newest, shown, list) {
   const both = drawer(files, true)
   const [older, newer] = [drawings(client, true), drawings(newest, true)]
   const looks = new Map()
-  for (const { block, looks: all } of shown) for (const { look, carrier, how } of all) looks.set(carrier.id, { look: [block.name, look.as ?? look.props], colored: block.facts?.tinted, colors: carrier.facts.tinted, cut: how === 'pieces' && look.parts, floor: look.floor })
+  for (const { block, looks: all } of shown) for (const { look, carrier, how } of all) looks.set(carrier.id, { look: [block.name, look.as ?? look.props], colored: block.facts?.tinted, colors: carrier.facts.tinted, cut: how === 'pieces' && look.parts, floor: look.floor, cracks: look.cracks })
   // What the game colors: faces with a number there. In the text of `drawings` it comes after the turn.
   const gray = drawn => drawn && drawn.replace(/,(\d+),\d+,(\\"[a-z0-9_/]+\\"\])/g, ',$1,null,$2')
   let found = 0
@@ -144,7 +144,7 @@ export function strangers (pack, client, newest, shown, list) {
       const said = file.variants ? partsOf({ variants: file.variants }, props) : []
       const parts = said.length || !file.multipart ? said : partsOf({ multipart: file.multipart }, props)
       const drawn = parts.length ? both(parts) : file.multipart ? null : older(name, props)
-      const { look, colored, colors, cut, floor } = looks.get(id) ?? {}
+      const { look, colored, colors, cut, floor, cracks } = looks.get(id) ?? {}
       if (look) found++
       // A model in pieces shows dot for dot what the whole one does.
       if (cut) {
@@ -153,6 +153,11 @@ export function strangers (pack, client, newest, shown, list) {
       }
       if (floor) {
         if (!floored(files, parts, floor)) out.push(`${path}: ${JSON.stringify(props)} isn't drawn as a floor of ${floor} and nothing else`)
+        continue
+      }
+      if (cracks) {
+        const boxes = parts.flat().flatMap(({ model }) => resolve(files, model).elements)
+        if (JSON.parse(dots(files, newest, parts)).flat().some(([, , seen]) => seen.length) || boxes.length !== cracks.length) out.push(`${path}: ${JSON.stringify(props)} hasn't the ${cracks.length} boxes for cracks, or shows them`)
         continue
       }
       // Nothing colors a block that has no color, whatever its model says.

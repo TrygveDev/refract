@@ -68,8 +68,12 @@ const LOOSE: f64 = 10.0
 /// For how many ticks ahead the heads are told where the boat will face: of one its own player steers, which turned before the server heard of it, and of any other. A client draws a stand whose
 /// head is more than 50 degrees from who it rides askew (`LivingEntityRenderer`), and a boat turns by up to 10 degrees in a tick. It takes three ticks to turn a head from 1.13 on (`NODS`), and
 /// before that it turns one at once (`ClientPacketListener.handleRotateMob`).
-const AHEAD: (i64, i64) = (7, 3)
-const AT_ONCE: (i64, i64) = (5, 1)
+const AHEAD: (i64, i64) = (3, 3)
+const AT_ONCE: (i64, i64) = (2, 1)
+/// For its own there are as many more as the way to the client and back takes (`Fleet.took`): this many while nobody knows, and never more than the last. On ice a boat turns twice as fast as
+/// on water, and is askew when that is off by three.
+const SOME: f64 = 3.0
+const LATEST: f64 = 10.0
 const NODS: i32 = 393
 /// How much is left after a tick of what a boat's turn has got faster or slower: on water it keeps as much of its turn, and who rows gives it one degree more (`AbstractBoat.floatBoat`).
 const KEPT: f64 = 0.9
@@ -188,6 +192,9 @@ pub struct Fleet {
     next: i32
     now: i64 = 0
     chosen: i64 = 0
+    /// When the server asked whether the client is still there, and how many ticks the answer takes, by those so far.
+    asked: i64? = none
+    took: f64? = none
     /// Whether one is at something that goes on by itself.
     pub restless: bool = false
 }
@@ -203,6 +210,16 @@ impl Fleet {
         self.players.clear()
         let me = self.me
         self.players.insert(me, [])
+    }
+
+    /// The server asks in tick `now` whether the client is still there (`keep_alive`), which it does each quarter of a minute.
+    pub fn asks(mut self, now: i64) { self.asked = some(now) }
+
+    /// And here is the answer. A single slow one counts for little, as in the game's own ping (`ServerCommonPacketListenerImpl.handleKeepAlive`).
+    pub fn answers(mut self, now: i64) {
+        let then = self.asked.take() else return
+        let ticks = f64.nearest((now - then).max(0)).min(LATEST)
+        self.took = some(if let before = self.took { (before * 3.0 + ticks) / 4.0 } else { ticks })
     }
 
     /// How many armor stands there are.
@@ -474,7 +491,7 @@ impl Boats {
             // What the client says in one tick is known in the next, and may come a tick late.
             let quiet = (f.now - b.heard - 2).max(0).min(MADE_UP)
             let (its_own, others) = if self.client < NODS { AT_ONCE } else { AHEAD }
-            let soon = yaw + goes_round(b, if f.steers(b) { its_own + quiet } else { others })
+            let soon = yaw + goes_round(b, if f.steers(b) { its_own + i64.round(f.took ?? SOME) + quiet } else { others })
             if way(soon - crew.head).abs() > LOOSE {
                 crew.head = soon
                 for s in crew.puppet.stands { out.push(self.faces(s.id, soon)) }

@@ -128,6 +128,10 @@ only grows, as a nautilus does a little when it swims, stays as large as it is.
 
 Some move **by the clock**, also while they stand: a nautilus swims, the rods of a breeze go round (its `setupAnim` calls `apply` and not `applyWalk`), and the tentacles of a happy ghast dangle. What moves of them is told anew every three ticks.
 
+**At a chest** a copper golem gets something, finds nothing, puts something in or can't, and the server says which (`CopperGolemState`). Each is an animation of three seconds that goes on as long as the server says so. They are `acts` in `SHAPES`,
+and `acts` in `TYPES` names where the mob's data has the number. `bones.act_of` reads one point for every three ticks, as the client is told no more often. It comes on top of how the golem stands and walks. While it is at nothing it turns its head around once in 210 to 250 ticks, which its own game does without a word from the server (`RESTING` in
+`engine/likeness.calx`). The sound of that isn't played.
+
 **In waves.** Many mobs have no animation, but code that turns a part by a sine: the wings of a bee and a phantom, the legs of a strider, the tail of a fish. `waves` in `SHAPES` says that in numbers: how long a round is, how strong the
 mob's speed makes it (`gain`) and how strong it is at least (`rest`), whether steps (`legs`) or ticks (`clock`) bring it on, and for each part around which axis, how far, how often in a round, from where in it, and what is always there.
 `walks.waving` makes the same 16 points of it as of an animation. The numbers are those of the model's `setupAnim`, with y going down and z to the back.
@@ -285,7 +289,7 @@ the water out of it. Its box stays, so it is rowed, hit, clicked and stood on as
 
 | | Where the stands are | Which way they stand |
 |---|---|---|
-| A player sits in it | On that player's head. The client has them there itself, in each picture it draws, so they are where the boat is, also in the boat its own player rows ahead of the server | A stand on somebody's head stands as they sit, and who sits in a boat sits its way. That holds as long as the stand's own head is turned less than 50 degrees from it, so that one is told each 10, and where the boat will face in some ticks (`AHEAD`): one that turns as fast as it can does 10 in a tick, and a head comes behind by the ticks the client takes to turn it (three from 1.13 on, and none before that) and by all of the way to the server and back. How a boat turns is known: each tick it loses a tenth and whoever rows adds one degree, so that is worked out ahead (`goes_round`). A game that stood still for a moment makes up for up to ten ticks at once, and while it says nothing the boat is taken to turn on (`MADE_UP`) |
+| A player sits in it | On that player's head. The client has them there itself, in each picture it draws, so they are where the boat is, also in the boat its own player rows ahead of the server | A stand on somebody's head stands as they sit, and who sits in a boat sits its way. That holds as long as the stand's own head is turned less than 50 degrees from it, so that one is told each 10, and where the boat will face in some ticks (`AHEAD`): one that turns as fast as it can does 10 in a tick, and a head comes behind by the ticks the client takes to turn it (three from 1.13 on, and none before that) and by all of the way to the server and back. How long that way is shows in the answers to the server's `keep_alive` (`Fleet.took`). How a boat turns is known: each tick it loses a tenth and whoever rows adds one degree, so that is worked out ahead (`goes_round`). On ice it loses next to nothing and turns twice as fast, and is straight up to some 350 ms there and back. A game that stood still for a moment makes up for up to ten ticks at once, and while it says nothing the boat is taken to turn on (`MADE_UP`) |
 | Nobody, or only mobs | 0.6 above the boat. They are told where the client has it in three ticks: a game takes ten for a boat's move up to 1.21.4, and three later | They all stand to the south, and their heads are turned. A game shows that at once |
 
 - How far below the head the boat is lies in the model, and so does how far ahead: one who is alone sits in the middle, two sit before and behind it, and who has a chest behind them a little before it (`SEATS`). A head is lower up to 1.20.1 (`liftOf`). So a hull is there five times in a pack, and an oar 33 times, but as
@@ -294,7 +298,8 @@ the water out of it. Its box stays, so it is rowed, hit, clicked and stood on as
 - When somebody gets in, the new stands wear nothing for two ticks, until they stand the boat's way, and the old ones stay until then.
 - What the server itself has on a player's head, such as a name a plugin shows there, stays with it (`Fleet.players`).
 - **Up to 1.18.2 no boat has a chest.** With the pack such a boat comes to the client as one without, so that the small chest isn't put into it that is there [without the pack](../steps/notes/s758_759.md), and a stand shows the real one. Of a wood the game knows, the boat itself is the game's own.
-- The nearest are shown, as many as mobs (`newer_mobs`) and counted for themselves.
+- The nearest are shown, as many as mobs (`newer_mobs`) and counted for themselves. A boat is three armor stands, and four with a chest.
+- `tests/harness/scenes/riding-a-newer-boat.json` has a player get in and out, row alone, with another one and with a cow, open the chest, break boats, stand at a pier of twelve and turn on blue ice.
 
 ## Adding a mob
 
@@ -312,7 +317,8 @@ A mob Mojang changes in a later version comes out right by itself, as long as it
 
 ## What differs from the real mob
 
-- **It doesn't do what only its own model does**: a golem that opens a chest, a creaking that strikes, a skeleton that waves. An armadillo is a ball at once, without rolling up. Each looks around and walks.
+- **It doesn't do what only its own model does**: a creaking that strikes, a skeleton that waves. An armadillo is a ball at once, without rolling up. Each looks around and walks, and a golem gets things out of a chest and puts them in
+  as the real one does (`acts` in `mobs.js`).
 - **What the stand-in's own game does with it is still seen.** Where a sulfur cube lands there are a slime's green drops. Two stand-ins do so all the time, a breeze's blaze that smokes and crackles and a warden's enderman in its purple cloud, so with the pack another mob of about that size is behind the parts
   (`HIDES` in `likeness.calx`). It is seen where the stand-in would be.
 - **A sulfur cube that is about to blow up** doesn't flash or swell.
@@ -349,6 +355,8 @@ Mobs of more parts, or that never hold still, for the looks alone:
 | 16 happy ghasts | 12 | 0.092 ms | not measured | 0.081 ms |
 | 16 happy ghasts in harnesses (`--wears red_harness`) | 10 | 0.059 ms | not measured | 0.060 ms |
 | 32 zombie nautiluses in iron armor | 32 | 0.041 ms | not measured | not measured, 0.005 ms on 1.21.4 |
+
+With `--chests` the golems carry from one side of the pen to the other, and `--before <build>` plays with two builds of Refract in turn.
 
 The aim is less than 0.1 ms for the looks. That is why 32 is the most anyone sees unless the owner sets [`newer_mobs`](../../plugin/README.md#settings) higher, and the nearest come first.
 
