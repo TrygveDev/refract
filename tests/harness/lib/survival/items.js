@@ -228,6 +228,10 @@ function unpacked (counts, lore) {
 
 export const describe = s => s ? `${s.count} ${s.name}${s.variant ? `:${s.variant}` : ''}${s.customName ?? s.itemName ? ` "${s.customName ?? s.itemName}"` : ''}` : 'nothing'
 
+// The mace of 1.20.5 and 1.20.6 hits otherwise than today's, so its stack says today's numbers itself, as lines (`numbers.calx`).
+const MACE_OF_ITS_OWN = 766
+const NUMBERS = ['', '<item.modifiers.mainhand>', ' <attribute.modifier.equals.0>', ' <attribute.modifier.equals.0>']
+
 /**
  * How the client's stack differs from the server's, as a list of sentences; empty when it is the
  * item, count, damage, name and lore this version should show. A substitute may carry a name of
@@ -259,6 +263,10 @@ export function stackProblems (protocol, server, raw) {
   const { lines: listed, problems } = inside ? unpacked(inside, client.lore) : { lines: 0, problems: [] }
   out.push(...problems)
   const above = client.lore.splice(0, lines.length).map(spoken)
+  if (server.name === 'mace' && protocol === MACE_OF_ITS_OWN) {
+    const numbers = client.lore.splice(-NUMBERS.length)
+    if (numbers.join('\n') !== NUMBERS.join('\n')) out.push(`a mace should say its damage and speed of today below everything else, and says ${JSON.stringify(numbers)}`)
+  }
   if ([...above].sort().join('\n') !== [...lines].sort().join('\n')) out.push(`the enchantments this version lacks should be the lines ${JSON.stringify(lines)}, and are ${JSON.stringify(above)}`)
   if (shines && !glints(protocol, raw)) out.push('the server\'s stack is enchanted, and this one has no glint')
   if (text.customName !== client.customName && (text.customName || (isNative(protocol, server.name) && !brew))) {
