@@ -28,7 +28,7 @@ import likeness_gear.{Worn}
 import mappings.mobs.{MOBS, NEWEST}
 import mounts.{STEERED}
 import nbt.tag.{Form, skip}
-import puppets.{BESIDE, BY_HASH, Hand, Puppet, RED, SORTED, Stand, Strings, WHITE, drawn_early, drawn_late, looks_like}
+import puppets.{BESIDE, BY_HASH, Hand, Puppet, RED, SMALL_WORN, SORTED, Stand, Strings, WHITE, WORN, drawn_early, drawn_late, looks_like}
 import std.java.math.{cos}
 import steps.s777_778.items.{Items}
 import steps.s777_778.maps.{Maps}
@@ -2064,9 +2064,17 @@ fn stood(m: Likeness, b: Body, at: Vec, whole: [f64; 4], s: Stance) -> (List<[f6
             if is_right_hand(bone.role, s.arms) { arms[0] = some(poses[i]) }
             if bone.role == Role.Arm { arms[1] = some(poses[i]) }
             if bone.is_empty() { continue }
-            // A stand shows the front of a block it wears before it, and in a cube that is behind (`SulfurCubeInnerLayer`).
-            turns.push(if l.number == INSIDE { after(poses[i].0, around(1, PI)) } else { poses[i].0 })
-            places.push(Vec { x: at.x + poses[i].1.x, y: at.y + poses[i].1.y, z: at.z + poses[i].1.z })
+            var there = Vec { x: at.x + poses[i].1.x, y: at.y + poses[i].1.y, z: at.z + poses[i].1.z }
+            if l.number == INSIDE {
+                // A stand shows the front of a block it wears before it, and in a cube that is behind (`SulfurCubeInnerLayer`). Its middle goes around the joint of the head as the cube falls over.
+                turns.push(after(poses[i].0, around(1, PI)))
+                let up = if b.baby { SMALL_WORN } else { WORN }
+                let off = turned(poses[i].0, Vec { x: 0.0, y: up, z: 0.0 })
+                there = Vec { x: there.x - off.x, y: there.y + up - off.y, z: there.z - off.z }
+            } else {
+                turns.push(poses[i].0)
+            }
+            places.push(there)
         }
     }
     // A stand that holds something has its shoulder beside its middle, the way it faces. The item is where a game puts it in that hand, and has to be where it is in the mob's.
