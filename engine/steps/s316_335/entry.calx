@@ -59,7 +59,7 @@ const OPEN_INVENTORY: i32 = 7
 
 /// `client_command`: up to 1.11.2 a player tells of opening their inventory, for an achievement. A newer game asks for the window
 /// of what they sit on instead, if that has one (`MultiPlayerGameMode.isServerControlledInventory`, 26.4 jar), and this one does so
-/// only for a horse. A nautilus is a squid here and a boat with a chest is a boat, so the server is asked, which knows better.
+/// only for a horse. A boat with a chest is a boat here, and to 1.8 a nautilus is a squid, so the server is asked, which knows better.
 struct ClientCommand {}
 impl Handler<Store> for ClientCommand {
     fn run(ctx: mut Ctx<Store>) ! Error {
