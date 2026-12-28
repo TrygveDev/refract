@@ -20,6 +20,9 @@
 /// `zombie` (it extends `Zombie`) and `ice_ball` a `snowball` (both a thrown ball with an item at
 /// metadata index 8), and their items follow (`ice_ball` → `snowball`, `frostbite_spawn_egg` →
 /// `zombie_spawn_egg`; the data gives `pig`, `stone` and `pig_spawn_egg`).
+///
+/// From 1.20.5 to 1.21.3 the `ice_ball` is an `egg` with that item. A snowball breaks there into white bits as soon as its item is a snowball, whatever that looks like
+/// (`Snowball.getParticle`), and an egg into bits of what it shows (`ThrownEgg.handleEntityEvent`, 1.20.6, 1.21.1 and 1.21.3 jars).
 module steps.s777_778.maps
 
 import mappings.lookup.{IdMap, Registry, load}
@@ -52,6 +55,9 @@ pub const ZOMBIE_VILLAGER_777: i32 = 157
 const ICE_BALL_778: i32 = 70
 const ZOMBIE_777: i32 = 154
 const SNOWBALL_777: i32 = 123
+const EGG_777: i32 = 40
+/// The first and the last protocol whose snowball only looks at its item: 1.20.5 and 1.21.3.
+const ONLY_SNOW: (i32, i32) = (766, 768)
 
 /// The block states of `fire` and `soul_fire` in 26.4, one after the other (26.1's 3375 to 3887,
 /// minecraft-data, taken up through the mapping data).
@@ -136,7 +142,8 @@ impl Maps {
                 return ZOMBIE_777
             }
             if id == ICE_BALL_778 {
-                return SNOWBALL_777
+                let client = self.ids.client
+                return if client >= ONLY_SNOW.0 and client <= ONLY_SNOW.1 { EGG_777 } else { SNOWBALL_777 }
             }
         }
         let v = self.entities.get(id) else {
@@ -269,6 +276,11 @@ fn component_types_skip_dispense_behavior() ! Error {
 fn new_entities_take_their_closest_old_form() ! Error {
     let d = down()
     assert((try d.entity(FROSTBITE_778)) == ZOMBIE_777 and (try d.entity(ICE_BALL_778)) == SNOWBALL_777)
+    for (client, shown) in [(765, SNOWBALL_777), (766, EGG_777), (768, EGG_777), (769, SNOWBALL_777)] {
+        var older = down()
+        older.ids.client = client
+        assert((try older.entity(ICE_BALL_778)) == shown, "{client}")
+    }
     assert((try d.entity(ZOMBIE_778)) == ZOMBIE_777 and (try d.entity(PLAYER_778)) == PLAYER_777)
     assert((try d.entity(FALLING_BLOCK)) == FALLING_BLOCK)
     assert((try up().entity(ZOMBIE_VILLAGER_777)) == ZOMBIE_VILLAGER_778)

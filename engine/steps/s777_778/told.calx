@@ -9,22 +9,68 @@ module steps.s777_778.told
 
 import std.nbt.{Tag}
 import steps.s777_778.maps.{Maps}
-import steps.s777_778.unseen.{compound, put_below, said}
+import steps.s777_778.unseen.{compound, put, put_made, said}
 import types.patch.{LORE, Patch, TOOLTIP_DISPLAY}
 import types.rules.{key_of}
 import wire.{Reader, Writer}
+import words.component.{FALLBACK_FROM, Words}
 
 /// More hidden components than this no stack has.
 const MAX_HIDDEN: usize = 256
 /// More blocks than this aren't named one by one. A window of the usual size has no room for more, and a tag can have a thousand.
 const NAMED: usize = 20
+/// Before 1.14 a line of the lore is letters, and the step to 1.21.4 writes out every key in one (`types.item`).
+const LORE_HAS_KEYS_FROM: i32 = 477
 /// `can_place_on` and `can_break`, and what stands above their blocks, in the order of the newest game.
 const HEADS: [(i32, str); 2] = [(15, "item.canBreak"), (14, "item.canPlace")]
 
 fn line(key: own String, color: str) -> Tag { return compound([("translate", Tag.String(key)), ("color", said(color)), ("italic", Tag.Byte(0))]) }
 
-/// Writes the blocks of `patch.rules` below the item's lore and hides the client's own list of them.
-pub fn tell(patch: mut Patch, maps: Maps) ! Error {
+/// The lines for some blocks, as they are written: each has a name to look up, and a chest can be full of tools for the same blocks.
+pub struct Listed {
+    of: i32
+    blocks: List<i32>
+    lines: List<List<u8>>
+}
+/// So many of them are kept. An adventure map has a few kinds of tools.
+const KEPT: usize = 16
+
+// Where in `known` the lines are that say `head` and then the names of `blocks`.
+fn listed(of: i32, head: str, blocks: List<i32>, maps: Maps, known: mut List<Listed>) -> usize ! Error {
+    if let at = known.position(|one| one.of == of and one.blocks == blocks) { return at }
+    var lines: List<Tag> = [compound([("text", said(""))]), line(String(head), "gray")]
+    var named: List<i32> = []
+    for block in blocks {
+        if named.contains(block) { continue }
+        if named.len() == NAMED {
+            lines.push(compound([("text", said("...")), ("color", said("dark_gray")), ("italic", Tag.Byte(0))]))
+            break
+        }
+        named.push(block)
+        if let key = key_of(block) { lines.push(line(key, "dark_gray")) }
+    }
+    // What the client gets as letters in the end is written so here, once, and passes all steps as it is. From 1.19.4 on a line keeps its key.
+    var words = Words.new(maps.ids.client)
+    words.letters = words.client < LORE_HAS_KEYS_FROM
+    var made: List<List<u8>> = []
+    for one in lines {
+        var body = Writer.new()
+        let as_letters = if words.client < FALLBACK_FROM { words.adapt(one) } else { one.copy() }
+        try put(mut body, if has_key(as_letters) { one.copy() } else { as_letters }, maps)
+        made.push(body.into_bytes())
+    }
+    if known.len() == KEPT { known.clear() }
+    known.push(Listed { of: of, blocks: blocks.copy(), lines: made })
+    return known.len() - 1usize
+}
+
+fn has_key(one: Tag) -> bool {
+    let Tag.Compound(parts) = one else return false
+    return parts.contains("translate")
+}
+
+/// Writes the blocks of `patch.rules` below the item's lore and hides the client's own list of them. `known` has the lines written so far.
+pub fn tell(patch: mut Patch, maps: Maps, known: mut List<Listed>) ! Error {
     if patch.rules.is_empty() { return }
     // What the stack hides already, as it is written for the client. Neither component has another number there.
     var hidden = List<i32>()
@@ -34,27 +80,16 @@ pub fn tell(patch: mut Patch, maps: Maps) ! Error {
         for _ in 0usize..(try r.count(MAX_HIDDEN)) { hidden.push(try r.varint()) }
     }
     if hidden.contains(LORE) { return }
-    var lines: List<Tag> = []
+    var lines: List<List<u8>> = []
     for (c, head) in HEADS {
         for (of, blocks) in patch.rules {
             if of != c or hidden.contains(c) { continue }
-            lines.push(compound([("text", said(""))]))
-            lines.push(line(String(head), "gray"))
-            var named: List<i32> = []
-            for block in blocks {
-                if named.contains(block) { continue }
-                if named.len() == NAMED {
-                    lines.push(compound([("text", said("...")), ("color", said("dark_gray")), ("italic", Tag.Byte(0))]))
-                    break
-                }
-                named.push(block)
-                if let key = key_of(block) { lines.push(line(key, "dark_gray")) }
-            }
+            lines.extend(known[try listed(c, head, blocks, maps, mut known)].lines)
             hidden.push(c)
         }
     }
     if lines.is_empty() { return }
-    _ = try put_below(mut patch, lines, maps)
+    _ = try put_made(mut patch, lines)
     try patch.take_out(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY)
     var display = Writer.new()
     display.bool(false)

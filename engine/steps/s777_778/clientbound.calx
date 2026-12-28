@@ -410,11 +410,12 @@ impl Handler<Store> for BlockChange {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let at = try ctx.r.position(ctx.from)
         let state = try ctx.r.varint()
-        ctx.store.obstacles.set(at, state)
+        let glowed = ctx.store.obstacles.set(at, state)
         ctx.store.coats.set(at, state)
         if ctx.store.boards.set(at, state) { ctx.store.coats.bares(at, false) }
         ctx.store.shelves.set(at, state)
         var glow = Glow {}
+        glow.add(at, glowed)
         ctx.store.lights.set(mut glow, at, state)
         if is_trial(state) { ctx.store.trials = [(at, state)] }
         book_gone(mut ctx, at, state)
@@ -512,6 +513,9 @@ impl Handler<Store> for MultiBlockChange {
         var trials = List<(Position, i32)>()
         changes.reserve(n)
         var glow = Glow {}
+        // In a chunk that comes anew by itself.
+        let many = ctx.store.lights.many(x, z, i32.wrap(n), ctx.now())
+        var lamps = Glow {}
         var sulfur = false
         for _ in 0usize..n {
             let record = try ctx.r.varlong()
@@ -519,11 +523,12 @@ impl Handler<Store> for MultiBlockChange {
             let within = i32.wrap(record & 0xFFF)
             let at = Position { x: x * 16 + (within >> 8), y: y * 16 + (within & 15), z: z * 16 + ((within >> 4) & 15) }
             let kept = ctx.store.obstacles.kept(state)
-            if kept >= 0 or not obstacles.is_empty() { set_in(mut obstacles, y, within, kept) }
+            if kept >= 0 or not obstacles.is_empty() { glow.add(at, set_in(mut obstacles, y, within, kept)) }
             ctx.store.coats.set(at, state)
             if ctx.store.boards.set(at, state) { ctx.store.coats.bares(at, false) }
             ctx.store.shelves.set(at, state)
             ctx.store.lights.set(mut glow, at, state)
+            if many { ctx.store.lights.shines(mut lamps, at, state) }
             if is_trial(state) { trials.push((at, state)) }
             if ctx.store.springs.becomes(at, state) { sulfur = true }
             book_gone(mut ctx, at, state)
@@ -533,6 +538,7 @@ impl Handler<Store> for MultiBlockChange {
             changes.push((at, record))
         }
         ctx.store.obstacles.load(x, z, obstacles)
+        if many { ctx.store.lights.beside(x, z, lamps) }
         if not trials.is_empty() { ctx.store.trials = trials }
         try lay(mut ctx)
         shine(mut ctx, glow)

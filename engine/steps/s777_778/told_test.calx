@@ -4,12 +4,13 @@ module steps.s777_778.told_test
 import gen.blocks.{NAMES}
 import nbt.tag.{Form, read, write}
 import std.nbt.{Tag}
-import steps.s777_778.items.{CAN_BREAK, CAN_PLACE_ON, Items}
+import steps.s777_778.items.{CAN_BREAK, CAN_PLACE_ON, Items, Tools}
 import steps.s777_778.looks.{Look}
 import steps.s777_778.maps.{Maps}
 import steps.s777_778.unseen.{said}
 import textures.looks.{looks_for}
 import types.patch.{LORE, TOOLTIP_DISPLAY}
+import types.rules.{Redrawn}
 import wire.{Reader, Writer}
 
 fn numbered(name: str) -> i32 { return i32.wrap(NAMES.to_list().position(|n| n == name)!) }
@@ -23,7 +24,7 @@ fn server_for(client: i32, pack: bool) -> Items {
         let looks = looks_for(client)
         var look = Look {}
         look.dress(mut items.maps.ids.maps.value.states, looks.states)
-        items.beneath = looks.coats.beneath()
+        items.redrawn = Redrawn.new(looks.states.map(|run| run.first), looks.coats.beneath())
     }
     return items
 }
@@ -123,7 +124,8 @@ fn the_lines_stand_below_the_items_own() ! Error {
     write(mut mine, Form.Nameless, some(said("Mine")))
     let both = [(LORE, mine), (CAN_PLACE_ON, rule(["stone"])), (CAN_BREAK, rule(["stone"]))].to_list()
     let there = try seen(server_for(340, false), tool(both))
-    assert(there.lines == ["Mine", "", "item.canBreak", "block.minecraft.stone", "", "item.canPlace", "block.minecraft.stone"], "{there.lines}")
+    // A game that has lore as letters gets the names written out.
+    assert(there.lines == ["Mine", "", "Can break", "Stone", "", "Can place", "Stone"], "{there.lines}")
     assert(there.hidden == [CAN_BREAK, CAN_PLACE_ON])
     // A stack that hides its rule, or everything, says nothing of it on an older game either.
     let displays: List<List<u8>> = [[0, 0, 1, u8.wrap(CAN_BREAK)], [0, 1, 0]]
@@ -194,4 +196,27 @@ fn what_stands_in_for_a_block_of_a_tag_comes_behind_the_tag() ! Error {
     assert(dressed.len() == 2usize and dressed[0] == ["minecraft:logs"] and not dressed[1].is_empty(), "{dressed}")
     // A tag nobody has is left alone.
     assert(try predicates(server_for(765, false), body) == [["minecraft:logs"]])
+}
+
+@test
+fn a_game_without_tags_gets_the_blocks_of_the_tag() ! Error {
+    let body = tool([(CAN_BREAK, rule([]))])
+    // One block for each number, and those that are one block with another number there only once: stone and granite are both 1.
+    for client in [47, 340] {
+        let there = with_logs(server_for(client, false), ["stone", "granite", "oak_log", "furnace"])
+        assert(try predicates(there, body) == [["stone", "oak_log", "furnace"]], "{client}: {try predicates(there, body)}")
+        let says = try seen(there, body)
+        assert(says.lines == ["", "Can break", "Stone", "Granite", "Oak Log", "Furnace"], "{says.lines}")
+        // They are written once, and the next tool with that rule has the same.
+        var tools = Tools {}
+        var r = Reader.new(body.copy())
+        var w = Writer.new()
+        try there.stack(mut tools, mut r, mut w)
+        var again = Writer.new()
+        r.seek(0)
+        try there.stack(mut tools, mut r, mut again)
+        assert(w.into_bytes() == again.into_bytes())
+    }
+    // A tag nobody has is left alone.
+    assert(try predicates(server_for(340, false), body) == [["minecraft:logs"]])
 }
