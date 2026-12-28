@@ -52,8 +52,9 @@ const SCENE = [
 function lentOn (protocol) {
   const { looks, real } = shownOn(protocol)
   const name = id => stateText(id).split('[')[0]
-  // The server takes the signal from what has none, uproots a creaking heart without its logs, and shuts a vault nobody stands at.
-  const stays = id => !/powered=true|creaking_heart_state=(awake|dormant)|vault_state=(active|unlocking|ejecting)/.test(stateText(id))
+  // The server takes the signal from what has none, uproots a creaking heart without its logs, and shuts a vault nobody stands at. Coral dies out of water,
+  // and an icicle with nothing above it falls.
+  const stays = id => !/powered=true|creaking_heart_state=(awake|dormant)|vault_state=(active|unlocking|ejecting)|vertical_direction=down|^(tube|brain|bubble|fire|horn)_coral/.test(stateText(id))
   const as = new Map(looks.filter(([newer]) => stays(newer)).map(([newer, on]) => [on, newer]))
   const all = new Map()
   for (const [id, twin] of real) {
@@ -109,10 +110,25 @@ export function dressedItem ([item, id], protocol, usual) {
   return protocol < 768 ? `${as ?? usual} ${14000000 + id}` : `${as ?? usual} minecraft:${item}`
 }
 
+// What a client with the pack has in place of the stand-in of `id` while displays stand over that, by 26.4's ID, or 0.
+function underOf (protocol, id) {
+  const coat = shownOn(protocol).coats?.find(c => id >= c.first && id < c.first + c.states.length)
+  return coat?.under[id - coat.first] ?? 0
+}
+
 // What is wrong with `seen` for a client that has the pack, or null.
 function dressedProblem ([block], protocol, seen, usual) {
   const goesAs = looksOf(protocol).get(stateId(block))
-  if (goesAs === undefined) return seen === usual ? null : `expected ${usual}`
+  if (goesAs === undefined) {
+    // Its displays may be there by now or not yet.
+    const under = underOf(protocol, stateId(block))
+    return seen === usual || (under && !goesProblem(under, protocol, seen)) ? null : `expected ${usual}`
+  }
+  return goesProblem(goesAs, protocol, seen)
+}
+
+// What is wrong with `seen` where the client should have the state `goesAs` of 26.4, or null.
+function goesProblem (goesAs, protocol, seen) {
   if (protocol < 393) {
     const id = below(protocol)[goesAs]
     return seen === `${id >> 4}:${id & 15}` ? null : `expected ${id >> 4}:${id & 15}`
