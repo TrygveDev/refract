@@ -380,7 +380,7 @@ Their weight (`gravity`) has no effect that stays right, since Levitation draws 
 
 A third is what a game does by itself when its player clicks a mob. It goes by the item it shows: an orange candle
 shown as a dye colors a sheep up to 1.15.2, and a bucket of powder snow becomes milk at a cow on every version that shows it as a
-bucket. It goes by the mob it shows too: a strider that is a cow gives milk, and a goat that is a sheep takes a dye.
+bucket. It goes by the mob it shows too: a strider that is a sheep eats wheat, and a goat that is one takes a dye.
 The server did none of it and says nothing. So `engine/mob_clicks.calx` follows what the server puts in the
 hotbar and the off hand, and after a click on a mob with a stand-in, or on a mob that is one, the client gets that stack again, and up to 1.15.2
 the sheep's color, the goat's white wool and the pig's saddle.
