@@ -92,9 +92,25 @@ const SHOWN: [(i32, i32, i32, str, i32, f64, f32, f32, f32); 6] = [
     (2009, 573, 11, "cloud", 8, 1.2, 0.3, 0.0, 0.0),
 ]
 
+/// The way something took that teleported: a dragon egg, a shulker, who ate a chorus fruit, and an enderman. The event, the first protocol that shows
+/// it, the particle's number in 26.4.1 and its name, how far the way can go to the sides and in height, as the event counts from there, and how wide
+/// and how high the line is. An enderman's begins at the corner of its block and stands on it, and the others go through the middle of the block's foot.
+const MOVED: [(i32, i32, i32, str, i32, i32, f64, f64); 4] = [
+    (2015, 777, 70, "portal", 16, 8, 1.0, 1.0),
+    (2016, 777, 70, "portal", 8, 8, 1.0, 1.0),
+    (2017, 777, 70, "portal", 127, 127, 1.0, 1.0),
+    (2018, 777, 70, "portal", 127, 127, 1.2, 2.9),
+]
+const ENDERMAN: i32 = 2018
+/// So many the game draws on the way, and at most so many clouds of them are sent for it, one for every two blocks.
+const ALONG: i32 = 128
+const CLOUDS: i32 = 16
+
 /// A block that breaks, with its state, and the particle `block`, a piece of one.
 const BROKEN: i32 = 2001
 const PIECE: i32 = 1
+/// The pieces of a block without its sound: brittle ice that cracks under somebody.
+const PIECES: (i32, i32, i32, str) = (2014, 777, 1, "block")
 
 /// What a client needs that lacks some of them.
 pub struct WorldEvents {
@@ -161,6 +177,10 @@ impl WorldEvents {
         for (it, since, particle, _, count, up, wide, high, speed) in SHOWN {
             if it == event and self.client < since { out.push(Sent { id: self.particles, body: particle_body(particle, at, count, up, wide, high, speed) }) }
         }
+        for (it, since, particle, _, wide, high, side, tall) in MOVED {
+            if it == event and self.client < since { self.way(particle, at, data, (wide, high), (side, tall), event == ENDERMAN, mut out) }
+        }
+        if event == PIECES.0 and self.client < PIECES.1 { self.pieces(at, data, mut out) }
         for (it, since, number, _, source, volume, pitch, by, both) in HEARD {
             if it != event or self.client >= since { continue }
             let sound = if event == COMPOSTER and data > 0 { HIGHER } else { number }
@@ -178,15 +198,36 @@ impl WorldEvents {
     // A block or a sound the game itself doesn't have. It would throw the pieces from all over the block, each its own way, and so does this.
     fn broken(self, at: Position, state: i32, newer: Newer?, chance: mut Chance) -> List<Sent>? {
         let has = newer else return none
-        let (_, since, sound, count, height) = run_of(state)
+        let (_, since, sound, _, _) = run_of(state)
         if sound == 0 or (self.client >= since and has.by_number(sound - 1) == none) { return none }
         var out = List<Sent>()
-        if count > 0 {
-            let high = f32.nearest(height) / 16.0
-            out.push(Sent { id: self.particles, body: particle_body(PIECE, at, count, f64(high) / 2.0, SPREAD, high * SPREAD, 0.0, state: some(state)) })
-        }
+        self.pieces(at, state, mut out)
         out.push(self.heard(sound - 1, BLOCKS, at, 1.0, 0.8, mut chance))
         return some(out)
+    }
+
+    // The pieces of the block `state`, if it has any.
+    fn pieces(self, at: Position, state: i32, out: mut List<Sent>) {
+        let (_, _, _, count, height) = run_of(state)
+        if count == 0 { return }
+        let high = f32.nearest(height) / 16.0
+        out.push(Sent { id: self.particles, body: particle_body(PIECE, at, count, f64(high) / 2.0, SPREAD, high * SPREAD, 0.0, state: some(state)) })
+    }
+
+    // The way from `at` to where `data` says, `reach` to the sides and in height at most: clouds of particles one behind the other, each as long as its part of it.
+    fn way(self, particle: i32, at: Position, data: i32, reach: (i32, i32), size: (f64, f64), stands: bool, out: mut List<Sent>) {
+        let gone = (((data >> 16) & 255) - reach.0, ((data >> 8) & 255) - reach.1, (data & 255) - reach.0)
+        let clouds = (gone.0.abs().max(gone.1.abs()).max(gone.2.abs()) / 2 + 1).min(CLOUDS)
+        let (side, up) = if stands { (0.0, size.1 / 2.0) } else { (0.5, 0.0) }
+        let apart = (spread(size.0, gone.0, clouds), spread(size.1, gone.1, clouds), spread(size.0, gone.2, clouds))
+        var kind = Writer.new()
+        kind.varint(particle)
+        let kinds = kind.into_bytes()
+        for i in 0..clouds {
+            let part = (f64(i) + 0.5) / f64(clouds)
+            let middle = (f64(at.x) + side + f64(gone.0) * part, f64(at.y) + up + f64(gone.1) * part, f64(at.z) + side + f64(gone.2) * part)
+            out.push(Sent { id: self.particles, body: cloud_body(kinds, false, middle, apart, 0.06, ALONG / clouds) })
+        }
     }
 
     // Sculk that spreads: a charge on its way is heard now and then, and always where it ends.
@@ -235,6 +276,12 @@ pub fn sound_from(who: i32, sound: i32, source: i32, volume: f32, pitch: f32, se
 
 /// How far apart what is spread evenly over a block lies, as the packet has it: one standard deviation.
 const SPREAD: f32 = 0.29
+
+// How far apart what fills one of `parts` of a way of `long` blocks lies, along one of the three directions, if the way is `wide` there.
+fn spread(wide: f64, long: i32, parts: i32) -> f32 {
+    let part = f64(long) / f64(parts)
+    return f32.nearest((wide * wide + part * part).sqrt()) * SPREAD
+}
 
 // The run `state` is in.
 fn run_of(state: i32) -> (i32, i32, i32, i32, i32) {
@@ -293,6 +340,8 @@ fn a_game_gets_what_it_lacks() ! Error {
         (758, 3007, 0, "0"), (759, 3007, 0, ""), (758, 3006, 0, "0"),
         // The end portal, which 1.12 was the first to hear.
         (316, 1038, 0, "0"), (777, 1055, 0, "0"), (777, 1053, 0, ""),
+        // A shulker that went four blocks up, and the pieces of brittle ice and of air.
+        (776, 2016, 0x080C08, "222"), (777, 2016, 0x080C08, ""), (776, 2014, 17651, "2"), (776, 2014, 0, ""), (777, 2014, 17651, ""),
     ] {
         let events = world_events(client, NEWEST, names) ?? panic("it lacks some")
         let out = events.instead(event_body(event, at, data), mut chance)
@@ -301,6 +350,31 @@ fn a_game_gets_what_it_lacks() ! Error {
         assert(got == packets, "{client} {event}: {got}")
     }
     assert(world_events(778, NEWEST, names) == none and world_events(340, 776, names) == none)
+}
+
+@test
+fn a_teleport_leaves_a_line_all_the_way() ! Error {
+    let events = world_events(47, NEWEST, ["sound_effect", "world_event", "world_particles"])!
+    var chance = Chance {}
+    // 20 blocks east and 10 down, within 127 each way.
+    let out = events.instead(event_body(ENDERMAN, Position { x: 100, y: 64, z: -3 }, ((127 + 20) << 16) | ((127 - 10) << 8) | 127), mut chance)!
+    assert(out.len() == 11usize)
+    for (i, one) in out.enumerate() {
+        var r = Reader.new(one.body.copy())
+        assert((try r.varint()) == 70)
+        _ = try r.bytes(2usize)
+        let (x, y, z) = (try r.f64(), try r.f64(), try r.f64())
+        let part = (f64(i32.wrap(i)) + 0.5) / 11.0
+        assert((x - 100.0 - 20.0 * part).abs() < 0.001 and (y - 65.45 + 10.0 * part).abs() < 0.001 and z == -3.0, "{i}: {x} {y} {z}")
+        let (wide, _, deep) = (try r.f32(), try r.f32(), try r.f32())
+        assert(wide > 0.5 and wide < 0.8 and deep > 0.3 and deep < 0.4, "{wide} {deep}")
+        _ = try r.bytes(12usize)
+        assert((try r.varint()) == 11)
+    }
+    // As far as it goes, and not at all.
+    let far = events.instead(event_body(2017, Position { x: 0, y: 64, z: 0 }, 0), mut chance)!
+    let near = events.instead(event_body(2017, Position { x: 0, y: 64, z: 0 }, 0x7F7F7F), mut chance)!
+    assert(far.len() == 16usize and near.len() == 1usize)
 }
 
 // A block new in `since` whose sound every game has.
