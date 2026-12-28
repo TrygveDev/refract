@@ -229,9 +229,9 @@ export default {
       if (name !== 'entity_equipment' || p.entityId !== client.selfId()) return
       const hand = p.equipments?.find(e => e.slot === 0)
       if (!hand) return
-      const name = clientStack(protocol, hand.item)?.name ?? 'nothing'
-      heldUp = name === 'shield' ? 'block' : hand.item.components?.find(c => c.type === 'consumable')?.data.animation ?? null
-      hands.push(`${name} ${heldUp}`)
+      const item = clientStack(protocol, hand.item)?.name ?? 'nothing'
+      heldUp = item === 'shield' ? 'block' : hand.item.components?.find(c => c.type === 'consumable')?.data.animation ?? null
+      hands.push(`${item} ${heldUp}`)
     })
     try {
       // Begins with the button, and is over when it is let go.
