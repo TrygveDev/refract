@@ -344,10 +344,11 @@ out. All *read in the client's files* unless it says otherwise.
 - **The Linux ARM64 library is only played in drag and drop**, on GitHub's machines: every version joins once, and a restart. The 52 whole sessions and Mojang's own client run on x64 alone, and how long
   a call takes on a small ARM machine isn't measured. Start: `sessions` in `.github/workflows/release-file.yml`.
 - **`evening-more` isn't played with the pack on ten versions between 1.10.2 and 1.21.1 yet**, and nobody has played an evening without the pack on 1.20.6 or from 1.21.5 on. [EVENINGS](EVENINGS.md#the-scenes) has the list.
-- **The audit of meanings** on the branch `audit/semantics` compares what a packet's values mean in each version. It needs its
-  coverage map, tests and a CI step. Every numbered block state and item of 1.12.2 is held against the game's own list since. Leads it has not followed: map colours, `craft_progress_bar`, types of command
-  arguments, the `MC|*` channels in `s340_393`, `edit_book` in `s753_754` and `s755_756`, spawns of paintings and orbs, fields
-  of the configuration and login, and biomes with a particle the client lacks.
+- **The audit of meanings** asks of every number in a packet whether it still says the same to an older game. [Every entity](TESTING.md#every-entity) does it in `ci` for the data of each mob and boat, with the pack and without, and
+  [`semantics.js`](TESTING.md#the-meaning-of-every-field) for one step at a time, when somebody runs it. Read against the jars in December 2026 and in order: map colors, `craft_progress_bar`, types of command arguments, the `MC|*` channels, `edit_book`,
+  paintings and orbs, what comes with the login, biomes with a particle the client lacks, world events, and the numbers in the engine's own tables. Not in a check yet: what a mob does with a number that is no mood, such as a ravager's roar.
+- **Where two biomes meet**, the colors of grass, leaves and water change in steps of four blocks up to 1.14.4, and not in a frayed line. 26.4 sends a biome for every block. The chain keeps one for every four, as 1.15 to 26.3 have it, and those games fray them
+  by themselves, a block or two beside the server's line (*read in code*). Start: `biomes` in `engine/steps/s498_573/world.calx`.
 - **A real account behind a Velocity** is not tried. Bots on every version from 1.13 are, and Mojang's own client on 20 of them, with a login service of ours
   ([Behind Velocity](TESTING.md#behind-velocity)).
 - **An error in the game's own log**, on 22 December. A visit goes red on such a line, and nothing leaves it out on most versions. The other parts of those visits passed.

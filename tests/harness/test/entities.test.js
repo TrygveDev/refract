@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import { DRAWN, KINDS, KNOWN, MADE, SEEN, SIZES, UNSEEN, WEARS } from '../lib/entity-looks.js'
 import { clients, counts, PAGE } from '../lib/entity-page.js'
 import { box, NEWEST, refusals, shownBox } from '../lib/entity-table.js'
-import { entityFields, entityTypes, enumNames, registry } from '../lib/semantics.js'
+import { entityEvents, entityFields, entityTypes, enumNames, registry } from '../lib/semantics.js'
 import { loadVersion, PROTOCOLS } from '../lib/versions.js'
 
 const minecraftData = createRequire(import.meta.url)('minecraft-data')
@@ -73,10 +73,20 @@ test('counting tells a stand-in that fits from one that does not', () => {
   assert.deepEqual(counts([row(true, true, [1, 1]), row(true, false, [1.3, 0.8]), row(true, false, [1, 1.4]), row(false, false, null)]), { itself: 1, fit: 1, other: 1, none: 1 })
 })
 
+test('what each game does by itself with a number of `entity_event` is known', () => {
+  for (const [type, from] of [['allay', 760], ['axolotl', 755], ['cat', 477], ['cow', 47], ['nautilus', 774], ['strider', 735]]) {
+    for (const p of PROTOCOLS.filter(p => entityTypes(p).includes(type))) assert.equal(entityEvents(type, p).includes(18), p >= from, `${type} in ${p}`)
+  }
+  assert.deepEqual(entityEvents('squid', 47), [19, 20])
+  assert.deepEqual(entityEvents('cod', 404), [20])
+})
+
 test('only data a client could refuse is reported, and what is known is told apart', () => {
   const row = { type: 'allay', problems: ['Allay.dancing value: 1 -> 0', 'index 16 (type 7) sent, but allay ends at 15, for Allay.dancing', 'index 3 of allay is x (byte, 0), sent type 7, for Entity.silent'] }
   assert.deepEqual(refusals(row, 759).map(r => [r.field, r.known >= 0]), [['Allay.dancing', true], ['Entity.silent', false]])
   assert.deepEqual(refusals(row, 760).map(r => r.known), [-1, -1])
+  const seen = { type: 'poplar_boat', problems: ['a player on it carries something of ours, so nobody sees their name', 'event 18: nobody sees the hearts, as its allay makes none'] }
+  assert.deepEqual(refusals(seen, 759).map(r => r.known), [-1, -1])
   for (const k of KNOWN) assert.ok(k.why && k.clients.every(c => PROTOCOLS.includes(c)))
 })
 

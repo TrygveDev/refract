@@ -471,7 +471,7 @@ and like the charged one while it is held up. The player's own stays what it was
 
 - Up to 1.10.2 the game colors a flat picture on a shield like a banner, by the number of the stack (`ItemColors`, 1.10.2 jar), and a charged spear was blue (run 52195184537). One with sides of its own isn't colored.
 - The shield's own model has to be in the pack for this, as the older game has it. The newest one holds it another way in some places (`asOlder` in `files.js`).
-- Up to 1.12.2 the arm goes down when the stack in the hand is another one, which it is after a hit that wears the spear. *Read in the jars.*
+- Up to 1.13.2 the arm goes down when the stack in the hand is another one, which it is after a hit that wears the spear. So the client hears again that it is in use (`steps/s404_477/hands.calx`).
 
 Seen beside 26.4.1 in Mojang's own 1.9.4, 1.10.2, 1.11.2, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.20.4, 1.21.1 and 1.21.3 (`charging-spear.json`, run 52196985870, every picture looked at).
 
