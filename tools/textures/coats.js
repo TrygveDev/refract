@@ -381,10 +381,9 @@ const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
  * if it is drawn as nothing and acts just as the block does: a sensor lies on a slab, which is as high, and not on a daylight detector. `overs` has the picture of the stand-in for each look of which
  * only the other dots are shown (`cracked`), `fills` the dots that are added to one (`filled`), and `pots` has the looks of which only the plant has to be shown (`sharesPot`). With `most` no more
  * than that part of any stand-in may show.
- * Without `writes` what is written on a sign that hangs lies so near its board that a coat would be over it for who is ten blocks away. `lent` gives what lies under a look whose stand-in needn't be asked
- * about (signs.js).
+ * `lent` gives what lies under a look whose stand-in needn't be asked about (signs.js).
  */
-export function coated ({ newest, client, left, under: now, at, code = () => null, moved = () => false, along = () => 0, whole = false, beneath = () => null, writes = true, lent = () => null, most }) {
+export function coated ({ newest, client, left, under: now, at, code = () => null, moved = () => false, along = () => 0, whole = false, beneath = () => null, lent = () => null, most }) {
   const drawn = ([parts, theirs]) => theirs ? seen(newest, theirs) : parts && seen(client, parts)
   const out = []
   const not = []
@@ -397,11 +396,10 @@ export function coated ({ newest, client, left, under: now, at, code = () => nul
     const fills = new Map()
     const pots = new Set()
     // Flames have other holes from one moment to the next, and only those of campfires the same as their stand-in's.
-    let why = /^(soul_)?fire$/.test(block.name) ? 'shows' : !writes && /(?<!_wall)_hanging_sign$/.test(block.name) ? 'writing' : null
+    let why = /^(soul_)?fire$/.test(block.name) ? 'shows' : null
     for (const look of block.looks) {
       const own = lent(block, look)
       if (own) {
-        why = null
         unders.set(look, own)
         continue
       }
@@ -738,7 +736,7 @@ const FEW = 16
 // Whether a part is a model of code.js, which is in none of Mojang's files.
 const ours = ({ model }) => model.startsWith('refract:')
 // A sign that hangs (signs.js), with its wood.
-const HANGING = /^(refract:|coat\/)code\/\w+?_(?=(wall_)?hanging_sign)/
+const HANGING = /^(refract:|coat\/)code\/(near\/)?\w+?_(?=(wall_)?hanging_sign)/
 const overSkull = ({ model }) => model.startsWith('refract:code/piglin_')
 // How an armor stand has such a model on that it turns itself (`spun` in code.js), or nothing.
 const spunOf = (protocol, newest, part) => protocol < DISPLAYS && ours(part) ? newest.json(`models/${part.model}.json`).spun : undefined

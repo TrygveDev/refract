@@ -20,9 +20,6 @@ import { SHOWS, beneath, emptied } from './under.js'
 // The first protocol (1.17) whose client learns from the server which tools dig a block.
 const TAGGED = 755
 
-// The first protocol (1.20) that writes a hundredth of a block off a hanging sign's board. The two before it write twenty times nearer (`HangingSignRenderer`, 1.19.4 jar).
-const WRITES = 763
-
 /** The first protocol whose models can go by how worn an item is. */
 export const WORN = 107
 
@@ -124,9 +121,9 @@ export async function make (entry, world, minecraftData) {
   const moved = id => { const { is } = at(id); return is.moved || (is.solid && shaped && hasShape(stateOf(id)[0])) }
   // What a display shows can be off its place as the game's own is. An older game has little under what stands so that a display would hide.
   const along = (id, look) => { const { is } = at(id); return !stands && leans(is) === leans(look.is) ? leans(is) : 0 }
-  // The signs that hang, where the game has none and can write on ours.
-  const hangs = chosen && protocol >= HANGS[0] && protocol <= HANGS[1] ? real(newest, world.facts) : null
-  const lay = (left, most) => coated({ newest, client, left, under: drawn, at, code, moved, along, whole: stands, beneath: beneath({ newest, client, chosen, protocol, down: below(protocol) }), writes: protocol >= WRITES, lent: hangs ? under : undefined, most })
+  // The signs that hang, where the game has none and can write on ours, or has them and writes too near their boards.
+  const hangs = chosen && protocol >= HANGS[0] && protocol <= HANGS[1] ? real(newest, world.facts, protocol) : null
+  const lay = (left, most) => coated({ newest, client, left, under: drawn, at, code, moved, along, whole: stands, beneath: beneath({ newest, client, chosen, protocol, down: below(protocol) }), lent: hangs ? (block, look) => under(protocol, block, look) : undefined, most })
   // Displays cost a game little, so there a block needn't be on a carrier that acts otherwise.
   if (chosen && !stands) {
     const better = betterUnder(chosen.shown, off => lay(off, SHOWS).coats, at)
@@ -134,8 +131,8 @@ export async function make (entry, world, minecraftData) {
   }
   if (flat && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: drawnHere(one.block) }))
   if (shaped && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: reshaped(one.block, newest) }))
-  if (hangs) chosen.left = chosen.left.map(one => ({ ...one, block: thinned(one.block) }))
-  const { coats, not } = protocol >= COATS && chosen ? lay([...chosen.left.filter(one => one.why !== 'same'), ...hangs?.signs ?? []]) : { coats: [], not: [] }
+  if (hangs) for (const all of [chosen, hangs]) all.left = all.left.map(one => ({ ...one, block: thinned(one.block, protocol) }))
+  const { coats, not } = protocol >= COATS && chosen ? lay([...chosen.left.filter(one => one.why !== 'same'), ...hangs?.left ?? []]) : { coats: [], not: [] }
   const empty = emptied(coats)
   if (empty.length) {
     chosen.pairs = pairsOf(chosen, below(protocol), up, empty)
