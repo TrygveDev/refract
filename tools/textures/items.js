@@ -63,21 +63,18 @@ const isSpear = ({ newest }, { type, fallback }) => bare(type) === 'select' && b
 // The model of a spear for a game that has one model for an item wherever it is, or null for any other item.
 function spear (files, name, model) {
   if (!isSpear(files, model)) return null
-  const [slot, hand] = [mainModel(model).model, model.fallback.model].map(m => {
+  for (const [m, wanted] of [[mainModel(model).model, name], [model.fallback.model, `${name}_in_hand`]]) {
     const { layer0, ...others } = resolve(files.newest, m).textures
-    if (Object.keys(others).length) throw new Error(`${name} is drawn another way now`)
+    if (bare(m) !== `item/${wanted}` || Object.keys(others).length) throw new Error(`${name} is drawn another way now`)
     files.texture(layer0)
-    return layer0
-  })
+  }
   files.put(`assets/${HELD.model.replace(':', '/models/')}.json`, text({ ...SPEAR, display: placed(files, SPEAR.display) }))
-  // In a slot it has the light of a flat item, as the side that shows there is turned to the front.
-  files.put(`assets/refract/models/item/${name}.json`, text({ parent: files.spear('both'), ...files.protocol >= SINCE.lit && { gui_light: 'front' }, textures: { slot, hand, particle: slot } }))
-  return `refract:item/${name}`
+  return files.spearModel(name, 'held')
 }
 
 // The further looks of the spear `name` whose model for all places is `model`, as [what to add to its ID, model or models]. From 1.21.2 on the light is right in all of them.
 function further (files, name, model) {
-  const out = [[GUARD, [model, files.chargingSpear(name, 'charged')]]]
+  const out = [[GUARD, [model, files.spearModel(name, 'charged')]]]
   if (files.protocol >= NAMED) return out
   const lying = bare(mainModel(files.newest.json(`items/${name}.json`).model).model)
   files.model(lying)

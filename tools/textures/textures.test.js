@@ -380,7 +380,7 @@ test('a spear is held upright in a game that does not lift the arm for it, and h
   // From 1.21.4 on a game has a model for the hand, which gets the arm's 26 degrees.
   const { gui_light: light, parent, display } = turned(769, 'held')
   assert.deepEqual([light, parent, ...Object.values(display).map(d => d.rotation.join(' '))], ['front', 'item/generated', '-20 90 -35', '-20 -90 35', '31 270 -40', '31 -270 40'])
-  const older = turned(340, 'both')
+  const older = turned(340, 'held')
   assert.deepEqual([older.gui_light, older.parent], [undefined, 'refract:item/spear'])
 
   // The corners of the picture for the hand are where the newest game has them. A game turns the left hand the other way around.

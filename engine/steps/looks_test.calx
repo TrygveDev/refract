@@ -2255,6 +2255,10 @@ fn a_spear_has_another_look_in_somebody_elses_hand_and_where_it_lies() ! Error {
         for v in [8.5, 64.0, 8.5] { spawn.f64(v) }
         spawn.raw([0; 5])
         _ = rig.server("spawn_entity", spawn)
+        // It waits for its chunk (`early`).
+        var chunk = Writer.new()
+        for _ in 0..2 { chunk.i32(0) }
+        _ = rig.server("map_chunk", chunk)
         // Which slot of somebody's, or none for the ground, and what more its look has there.
         let places: List<(u8?, i32)> = [(some(0u8), GUARD), (some(1u8), GUARD), (some(5u8), LYING), (none, LYING)]
         for (slot, further) in places {
@@ -2269,11 +2273,22 @@ fn a_spear_has_another_look_in_somebody_elses_hand_and_where_it_lies() ! Error {
             for v in [1, IRON_SPEAR, 0, 0] { w.varint(v) }
             if slot == none { w.u8(0xFF) }
             rig.out = Output.new()
-            _ = rig.server(if slot == none { "entity_metadata" } else { "entity_equipment" }, w)
-            assert(rig.out.problems.is_empty() and rig.out.to_client.len() == 1usize, "{client}")
-            let body = rig.out.body(rig.out.to_client[0])
-            let stack = body[(if slot == none { 3usize } else { 2usize })..]
+            let packet = if slot == none { "entity_metadata" } else { "entity_equipment" }
+            let got = rig.server(packet, w)
+            let at = got.position(|name| name == packet) else panic("{client}, {slot ?? 99u8}: {got} {rig.out.problems}")
+            assert(rig.out.problems.is_empty(), "{client}: {rig.out.problems}")
+            let body = rig.out.body(rig.out.to_client[at])
+            let stack = body[(if slot == none { 3usize } else { 2usize })..].copy()
             let hex = to_hex(stack)
+            if slot == some(5u8) and client < 768 {
+                // A creative player takes one out of a frame by a click, and the server gets a plain spear.
+                var back = Writer.new()
+                back.i16(i16.wrap(HELD))
+                back.raw(stack)
+                rig.out = Output.new()
+                _ = rig.t.serverbound(id_of(client, Bound.Serverbound, "set_creative_slot"), back.into_bytes(), mut rig.out)
+                assert(rig.out.problems.is_empty() and to_hex(rig.out.body(rig.out.to_server[0])) == untouched(IRON_SPEAR), "{client}: {hex}")
+            }
             // From 1.21.2 on it has the right light anywhere, and from 1.21.4 on the spear itself says what it looks like to somebody who sees it used.
             let has = if client >= 769 or (client == 768 and further == LYING) { 0 } else { further }
             let look = looks.items[looks.items.position(|i| i.id == IRON_SPEAR + has)!]

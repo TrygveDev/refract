@@ -318,8 +318,11 @@ impl Items {
             patch.take_back(TOOLTIP_DISPLAY, Writer.on([1, 0, 1, u8.wrap(DYED_COLOR_778)]))
         }
         if let looks = self.looks {
-            if let (c, body) = looks.model(back) {
-                patch.take_back(c, body)
+            // One that a creative player took out of a frame by a click has the look it had there.
+            for look in [back, looks.there(back, LYING)] {
+                if let (c, body) = looks.model(look) {
+                    patch.take_back(c, body)
+                }
             }
             if let (c, body) = looks.dressed(back) {
                 patch.take_back(c, body)

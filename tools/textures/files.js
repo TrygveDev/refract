@@ -92,6 +92,8 @@ export const SINCE = {
   // A picture of a model that is named through another one of the same file, such as "particle": "#side". Before 1.15 the
   // game finds nothing then, and what breaks off the block is purple and black.
   inner: 573,
+  // A model of an item for the hand alone, in its definition.
+  hands: 769,
   // What is worn is told in `equipment` and not in `models/equipment`.
   equipment: 769,
   // How an item looks on a shelf: before 1.21.9 the name fails the whole definition.
@@ -157,16 +159,18 @@ const round = n => Math.round(n * 1e4) / 1e4
 const HOLDS = {
   held: { name: `minecraft:${SPEAR}`, as: (held, person) => person === 'third' ? { ...held, rotation: held.rotation.map((n, i) => i ? n : n + LIFTED) } : held },
   charged: { name: 'refract:item/spear_charged', as: (held, person, hand) => person === 'third' ? { ...held, ...CHARGED[hand] } : held },
-  own: { name: 'refract:item/spear_own_charged', as: (held, person, hand) => ({ ...held, ...OWN_CHARGED[person][hand] }) },
-  both: {
-    name: `refract:${SPEAR}`,
-    parent: HELD.model,
-    as (held, person, hand) {
-      const { rotation: [x, y, z], ...more } = HOLDS.held.as(held, person)
-      return { ...more, rotation: [x, y, z + (hand === 'right' ? HELD.turn : -HELD.turn)], scale: held.scale.map((n, i) => round(n * HELD.scale[i])) }
-    }
-  }
+  own: { name: 'refract:item/spear_own_charged', as: (held, person, hand) => ({ ...held, ...OWN_CHARGED[person][hand] }) }
 }
+// One of them for a game that has a single model for an item wherever it is: that in shapes.js, turned and shrunk to the flat one for the hand. The game leaves its colors alone too: up to 1.10.2
+// it colors a flat picture on a shield like a banner (`ItemColors`, 1.10.2 jar), and somebody else has a spear as a shield.
+const forAll = ({ name, as }) => ({
+  name: name.replace('minecraft:', 'refract:'),
+  parent: HELD.model,
+  as (held, person, hand) {
+    const { rotation: [x, y, z], scale, ...more } = as(held, person, hand)
+    return { ...more, rotation: [x, y, z + (hand === 'right' ? HELD.turn : -HELD.turn)], scale: scale.map((n, i) => round(n * HELD.scale[i])) }
+  }
+})
 
 const wide = png => png.readUInt32BE(16) > png.readUInt32BE(20)
 
@@ -430,10 +434,10 @@ export class Files {
 
   /**
    * How a spear is held in a game that doesn't lift the arm for it, so that it is where it is in the newest. `how`: at rest (`held`), charged with by somebody else
-   * (`charged`) or by the player (`own`), or by the model `spear` in shapes.js puts in the pack, which has the picture for a slot in it too (`both`). Returns the model's name.
+   * (`charged`) or by the player (`own`). Returns the model's name.
    */
   spear (how) {
-    const { name, parent, as } = HOLDS[how]
+    const { name, parent, as } = this.protocol < SINCE.hands ? forAll(HOLDS[how]) : HOLDS[how]
     const file = `models/${SPEAR}.json`
     this.model(this.newest.json(file).parent)
     const s = source(this.newest, file)
@@ -444,11 +448,13 @@ export class Files {
     return name
   }
 
-  /** The model of the spear `name` in the hand of somebody who charges with it (`charged`), in a game that holds up a shield then, or of the player (`own`). */
-  chargingSpear (name, how) {
-    const { layer0 } = resolve(this.newest, `item/${name}_in_hand`).textures
-    const model = `refract:item/${name}_${how}`
-    this.put(`assets/${model.replace(':', '/models/')}.json`, text({ parent: this.spear(how), textures: { layer0 } }))
+  /** The model of the spear `name`, held as `how` says (`spear`). Where a game has a single one for all places it has the picture for a slot in it too. */
+  spearModel (name, how) {
+    const [slot, hand] = [name, `${name}_in_hand`].map(n => resolve(this.newest, `item/${n}`).textures.layer0)
+    const model = `refract:item/${name}${how === 'held' ? '' : `_${how}`}`
+    // In a slot it has the light of a flat item, as the side that shows there is turned to the front.
+    const both = { ...this.protocol >= SINCE.lit && { gui_light: 'front' }, textures: { slot, hand, particle: slot } }
+    this.put(`assets/${model.replace(':', '/models/')}.json`, text({ parent: this.spear(how), ...this.protocol < SINCE.hands ? both : { textures: { layer0: hand } } }))
     return model
   }
 
@@ -458,7 +464,7 @@ export class Files {
    */
   spearDefinition (name) {
     this.spear('held')
-    const model = how => ({ type: 'minecraft:model', model: this.chargingSpear(name, how) })
+    const model = how => ({ type: 'minecraft:model', model: this.spearModel(name, how) })
     const when = (property, yes, no, more) => ({ type: 'minecraft:condition', property: `minecraft:${property}`, ...more, on_true: yes, on_false: no })
     this.definition(name, s => {
       const out = changes(s, /(?<="fallback"\s*:\s*)\{[^{}]*\}/g, ([it]) => {
