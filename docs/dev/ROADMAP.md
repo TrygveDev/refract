@@ -120,7 +120,10 @@ packets. What is left:
     - Any speed above 0 is too much for a hardness of 0, so another stand-in is the only other way. That is why infested stone is plain stone from 1.13 to 1.16.5.
   - A stand-in that is only softer than the block is in sight again after 1.5 seconds, and a player who holds the button digs it as on 26.4.1 (*seen* in Mojang's own
     1.8.9, 1.12.2, 1.16.5, 1.19.2, 1.20.4 and 1.21.1, scene `button-held.json`).
-  - A block that takes the client four ticks or less by itself can be gone before the help is there. It comes back once. With the texture
+    Shears cut leaves at one click, so that goes for what is shown as leaves too, up to 1.18.2 (*seen* in 1.13.2 and 1.16.5, also with 100 ms there and back,
+    scene `shears-on-what-goes-as-leaves.json`).
+  - A block that takes the client four ticks or less by itself can be gone before the help is there. It comes back once, up to 1.18.2 only if the server needs another
+    1.5 seconds for it: with 100 ms there and back a sword on what goes as leaves is that quick (*seen* in 1.13.2 and 1.16.5). With the texture
     pack that is, on 1.19 to 1.19.4, what goes as a chorus flower or as cherry leaves: cherry and pale oak planks, pale oak wood, copper grates and
     trial spawners. `cost` in `tools/textures/match.js` could prefer a carrier that is slower than the block over one that is faster.
   - While a dig is hurried, the arm of a client before 1.20.5 swings too fast to be seen, from about twice the speed on. *Seen* in
