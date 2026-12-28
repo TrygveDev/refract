@@ -4,7 +4,7 @@ name: profile
 description: Compile after the profile of this run, if it has one
 inputs:
   made:
-    description: "`success` when the run has the artifact `profile`"
+    description: "`true` when the run has a profile for this processor"
     required: true
   asked:
     description: Whether the run was asked for one
@@ -12,18 +12,18 @@ inputs:
 runs:
   using: composite
   steps:
-    - if: inputs.made == 'success'
+    - if: inputs.made == 'true'
       uses: actions/download-artifact@v4
       with:
-        name: profile
+        name: profile-${{ runner.arch }}
         path: ${{ runner.temp }}/profile
     - shell: bash
       env:
         MADE: ${{ inputs.made }}
         ASKED: ${{ inputs.asked }}
       run: |
-        if [ "$MADE" != success ]; then
-          if [ "$ASKED" = true ]; then said="without a profile, as none could be made: it costs a server about a third more than one with it"; echo "::warning::This file is compiled $said"
+        if [ "$MADE" != true ]; then
+          if [ "$ASKED" = true ]; then said="without a profile, as none could be made: a call of it takes a server up to a third longer"; echo "::warning::This file is compiled $said"
           else said="without a profile, as asked"; fi
           echo "COMPILED=$said" >> "$GITHUB_ENV"
           exit 0
