@@ -315,7 +315,7 @@ they can be anything.
 - **The coat isn't moved toward the player**, as nothing is drawn under it, and its board is thinner by the three thousandths of a pixel a coat is larger on each side. So the words are as far before it as on the game's own signs, and lost no nearer.
 - **A line that is nearly full is whole on every sign that hangs**, of any wood. Those two games take 50 pixels for a line where newer ones take 60, and leave out the words behind that. So the pack has a letter without a picture which leads 10 back
   (`refract:back`), and the engine puts one before a line of 51 to 60 and one behind it: where the game looks for the end of the line it is narrow enough, and it is still in the middle, whatever its width (`fitting`). How wide each letter is, the build reads from
-  the pictures (`WIDTHS`). In the editor the words are without it, so whoever writes there still has 50.
+  the pictures (`WIDTHS`). In the editor the words are without it, so whoever writes there still has 50. Those games write a ninth larger than newer ones, so the widest lines go half a pixel past each edge of the board.
 - **While a player writes on it, a sign of a newer wood is the stand-in**, as the editor has a picture for each wood the game knows. A jungle one keeps its coat, since the picture of the lent one is right there.
 - **A jungle sign that hangs is one of oak** where the pack's displays don't reach: 32 blocks away on 1.19.3, and on 1.19.4 where hundreds of other blocks with displays are nearer. Who puts one down sees it once the server has answered, as their own game has the lent one until then.
 
