@@ -8,6 +8,7 @@
 module textures.shapes
 
 import textures.classes.{Class, Member, arguments}
+import textures.picture.{Layout}
 import textures.walks.{Animation, Frame, Track, What}
 
 /// Where a part sits in the one it hangs on, how it is turned there (around z, then y, then x) and how much larger it is.
@@ -44,6 +45,8 @@ pub struct Shape {
     /// How large its picture is.
     pub width: i32
     pub height: i32
+    /// Where on another picture a model has what it shows of that one, if not where it was.
+    pub laid: Layout? = none
 }
 
 /// Something the method was given.
