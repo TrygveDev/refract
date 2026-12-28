@@ -34,12 +34,12 @@ const LENT: i32 = 7052
 
 fn kind_of(state: i32) -> i32 { return if state >= 7503 { HANGING } else { SIGN } }
 
-const AT: Position = Position { x: 3, y: -60, z: 5 }
+pub const AT: Position = Position { x: 3, y: -60, z: 5 }
 
 /// A packet the client gets, by its name there.
-struct Got {
-    name: str
-    body: List<u8>
+pub struct Got {
+    pub name: str
+    pub body: List<u8>
 }
 
 impl Got {
@@ -52,7 +52,7 @@ impl Got {
     }
 }
 
-fn down(t: mut Translator, client: i32, state: State, name: str, body: own Writer) -> List<Got> {
+pub fn down(t: mut Translator, client: i32, state: State, name: str, body: own Writer) -> List<Got> {
     let id = packet_names(SERVER, state, Bound.Clientbound)[..].position(|n| n == name)!
     var out = Output.new()
     _ = t.clientbound(i32.wrap(id), body.into_bytes(), mut out)
@@ -78,7 +78,7 @@ fn up(t: mut Translator, client: i32, name: str, body: own Writer) -> (List<(str
 fn at_of(client: i32) -> Position { return Position { x: AT.x, y: if client < 755 { AT.y + 64 } else { AT.y }, z: AT.z } }
 
 /// The player is `z` blocks along z, beside the sign.
-fn walks(t: mut Translator, client: i32, z: f64) -> List<Got> {
+pub fn walks(t: mut Translator, client: i32, z: f64) -> List<Got> {
     var w = Writer.new()
     w.f64(3.5)
     w.f64(f64(at_of(client).y))
@@ -206,7 +206,7 @@ fn chunk(state: i32, front: str, back: str, many: i32 = 1) -> Writer {
     return w
 }
 
-fn placed(state: i32) -> Writer {
+pub fn placed(state: i32) -> Writer {
     var w = Writer.new()
     w.i64(AT.pack_xzy())
     w.varint(state)

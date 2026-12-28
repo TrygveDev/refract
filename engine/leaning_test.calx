@@ -1,0 +1,44 @@
+/// A post that a game puts off its place by where in the world it is, shown by an armor stand that goes as far (`leans` in `textures.looks`).
+module leaning_test
+
+import gen.packets.{packet_names}
+import gen.versions.{protocols}
+import pipeline.{Atlas}
+import signs_test.{AT, Got, down, joined, placed, walks}
+import state.{State}
+import steps.all.{step_between}
+import steps.s777_778.obstacles.{lean}
+import wire.{Reader}
+
+/// In 26.4, dry and pointing up: the tip and the base of dripstone, and those of a sulfur spike.
+const DRIPSTONE: [i32; 2] = [35688, 35700]
+const SPIKE: [i32; 2] = [35708, 35720]
+
+/// Where along x and z the stand that came is, from the middle of the place at `AT`.
+fn beside(all: List<Got>) -> (f64, f64)? {
+    let came = all.find(|p| p.name.starts_with("spawn_entity")) else return none
+    var r = Reader.new(came.body.copy())
+    _ = r.varint()!
+    r.skip(16usize)!
+    _ = r.varint()!
+    let (x, _, z) = (r.f64()!, r.f64()!, r.f64()!)
+    return some((x - f64(AT.x) - 0.5, z - f64(AT.z) - 0.5))
+}
+
+@test
+fn a_stand_goes_as_far_off_its_place_as_the_spike_it_shows() {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    let (dx, dz) = lean(AT.x, AT.z, 0.125)
+    assert(dx.abs() > 0.05 and dz.abs() > 0.05)
+    for client in protocols() {
+        if client < 477 or client > 761 { continue }
+        // 1.17 has dripstone itself.
+        for state in if client < 755 { DRIPSTONE } else { SPIKE } {
+            var t = joined(mut atlas, client, pack: true)
+            _ = walks(mut t, client, 9.5)
+            let (x, z) = beside(down(mut t, client, State.Play, "block_change", placed(state))) else panic("{client} {state}: no stand")
+            // It is up to a pixel nearer to the player than its block, so as not to lie in the same place as what is under it.
+            assert((x - dx).abs() < 0.07 and (z - dz).abs() < 0.07, "{client} {state}: {x} {z}, not {dx} {dz}")
+        }
+    }
+}

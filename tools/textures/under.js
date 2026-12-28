@@ -4,7 +4,7 @@
 import { covers, seen } from './coats.js'
 import { apart, atRest, missed } from './facts.js'
 import { resolve } from './files.js'
-import { opened } from './match.js'
+import { opened, posts } from './match.js'
 import { FLAT, partsOfLine } from './old.js'
 import { partsOf } from './states.js'
 
@@ -32,6 +32,16 @@ function lentVine (states, newest) {
   return full && open && full.line === undefined ? lent(full, { to: open.id }) : []
 }
 
+// A stalk of bamboo that has grown out looks as one that still grows, and a real one goes as that. It is a post that the game puts off its place by where in the world it is, as it does with dripstone, and
+// up to 1.16.5 that is what goes over one, and over the sulfur spike. With large leaves it is aimed at as something wider.
+function lentStalks (states, newest) {
+  if (states.some(s => s?.block === 'pointed_dripstone')) return []
+  return ['none', 'large'].flatMap(leaves => {
+    const [grows, grown] = ['0', '1'].map(stage => states.find(s => s?.block === 'bamboo' && s.props.age === '0' && s.props.leaves === leaves && s.props.stage === stage))
+    return grown ? [{ carrier: { ...grown, as: newest(grown.id), to: grows.id }, bits: 'block/dripstone_block' }] : []
+  })
+}
+
 /**
  * Takes one carrier of each kind in EMPTY out of `spare`: { spare, empty: [{ carrier, bits }] }. `states` are all of the client's, and `newest` gives the newest game's state that comes down to one. Up to 1.12.2 there are so few that otherwise none would be left. As
  * a carrier an empty sapling shows one block, and under coats it does so for a hundred. Of what can stand in water it takes a dry one and a wet one.
@@ -41,7 +51,7 @@ export function setAside (spare, states = [], newest = () => undefined) {
     const carrier = spare.find(c => c.facts.class === of && !!c.wet === wet && !c.is.solid && !c.only && (!type || c.props.type === type))
     return carrier ? [{ carrier, ...how }] : []
   }))
-  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest)] }
+  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest), ...lentStalks(states, newest)] }
 }
 
 // A player steps onto what is this high without a jump. So where the block is no higher than that and stands on the ground, one that is wider stops nobody either. The server puts back who walks into
@@ -165,9 +175,13 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
     for (const { s, one } of all) {
       const { is, facts } = s
       if (open && (!one.carrier || s.wet !== look.wet)) continue
+      // What the game puts off its place is for what it puts off too, and may be thinner than that: it is a post.
+      const off = one.carrier && is.moved
+      if (off && !real.moved) continue
+      const post = off ? posts(...[real, is].map(({ collision }) => atRest({ outline: collision, moved: true }))) : undefined
       const bump = apart(real.collision, is.collision)
       const lifts = [real, is].every(({ collision }) => collision.some(box => box[1] === 0) && collision.every(box => box[4] <= STEP))
-      if (!open && ((worse(bump[0], than(b => b.bump[0])) && (one.carrier || !shorter(real.collision, is.collision))) || (!lifts && worse(bump[1], Math.max(than(b => b.bump[1]), 0.05))))) continue
+      if (!open && ((worse(bump[0], than(b => b.bump[0])) && post === undefined && (one.carrier || !shorter(real.collision, is.collision))) || (!lifts && worse(post ?? bump[1], Math.max(than(b => b.bump[1]), 0.05))))) continue
       const past = missed(atRest(real), atRest(is))
       if (!open && past > Math.max(0.5, than(b => b.past))) continue
       if (s.wet !== look.wet && nows.some(n => s.wet !== n.wet)) continue
