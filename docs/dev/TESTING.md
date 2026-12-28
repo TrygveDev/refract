@@ -835,6 +835,10 @@ of how many of an item go in a slot.
 
 With 100 ms there and back it was at most 176 ms, and most kinds never did it.
 
+With the pack a newer item that stacks goes as a tool from 1.9 to 1.13.2, which that game would never stack. A slot takes 64 of it all the same (`Slot.getItemStackLimit`, read in the jars of 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4 and 1.16.5),
+but until 28 December 2026 `guess.calx` gave no answer for one. With `--packs` an older picture then stood for 1199 to 1250 ms on 1.9.4, 1.11.2, 1.12.2 and 1.13.2 in the kind "sorting stand-ins", with 200 ms there and back (run 52234720295),
+and for 379 to 506 ms on three of them with 100 (run 52234715216). Now none ever does, with 100 or 200 ms (runs 52235691968 and 52235696720). Mojang's own 1.12.2 showed the same in `quick-stand-ins.json` with 100 ms each way (run 52235708123): what had been put down lay in its old place again. Now every picture of 1.9.4, 1.12.2 and 1.13.2 shows what was clicked (run 52235705037).
+
 From 1.21.5 on only stand-ins did it, for which there is the kind "sorting stand-ins": six stacks of items these versions lack.
 With 200 ms there and back an older picture stood for 1450 ms on 1.21.8 and 1252 ms on 1.21.11 (run 51065827532). With `engine/checksums.calx` none ever does (run 51065081087).
 `calx test engine/checksums.calx` compares the checksums with 17 the 26.4.1 jar made, and `calx test engine/steps/stand_in_test.calx` clicks on every item a client

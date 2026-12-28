@@ -27,7 +27,7 @@ const PUMPKIN: i32 = 86
 const FACELESS_FROM: i32 = 393
 const OFF_HAND_FROM: i32 = 107
 
-/// How many of an item go in a slot at most.
+/// How many go in a slot at most, and of an item that has no number of its own.
 const FULL: i32 = 64
 
 /// The slot of a click outside the window.
@@ -211,12 +211,6 @@ impl Rules {
         return self.with(stack, p, if all { 0 } else { p.count - 1 })
     }
 
-    // Whether the game has more in a slot than it would put there itself.
-    fn over(self, pile: Pile?) -> bool {
-        let p = pile else return false
-        return p.count < 1 or p.count > self.size(p.item)
-    }
-
     // The cell of a slot that takes any stack and gives it back, in one the client can click.
     fn plain(self, s: Screen, window: i32, slot: i32) -> usize? {
         if window != 0 and window != s.open { return none }
@@ -257,7 +251,7 @@ impl Rules {
         if press.button != 0 and press.button != 1 { return none }
         let held = s.look(CURSOR) else return none
         let hand = self.pile(held)
-        if self.over(hand) { return none }
+        if over(hand) { return none }
         if press.slot == OUTSIDE {
             let h = hand else return some([])
             return some([Change { cell: CURSOR, stack: self.with(held, h, if press.button == 0 { 0 } else { h.count - 1 }) }])
@@ -265,7 +259,7 @@ impl Rules {
         let cell = self.plain(s, press.window, press.slot) else return none
         let there = s.look(cell) else return none
         let lies = self.pile(there)
-        if self.over(lies) { return none }
+        if over(lies) { return none }
         // The client says what it had there.
         if let l = lies {
             if press.item != l.item or press.count != l.count { return none }
@@ -295,7 +289,7 @@ impl Rules {
         // The slots it can go to, and whether the last comes first.
         let (first, after, back) = reach(s, press) else return none
         let l = self.pile(there) else return if press.item == -1 { some([]) } else { none }
-        if self.over(some(l)) { return none }
+        if over(some(l)) { return none }
         if press.window == 0 and l.item == PUMPKIN and self.client >= OFF_HAND_FROM and self.client < FACELESS_FROM { return none }
         let size = self.size(l.item)
         var left = l.count
@@ -309,10 +303,9 @@ impl Rules {
                 if free == none { free = some(at) }
                 continue
             }
-            if size == 1 or not same(there, l, found, p) { continue }
-            if p.count > size { return none }
+            if not same(there, l, found, p) { continue }
             let more = left.min(size - p.count)
-            if more == 0 { continue }
+            if more <= 0 { continue }
             left -= more
             changes.push(Change { cell: at, stack: self.with(found, p, p.count + more) })
         }
@@ -336,7 +329,7 @@ impl Rules {
         let there = s.look(cell) else return none
         let has = s.look(bar) else return none
         let (l, b) = (self.pile(there), self.pile(has))
-        if self.over(l) or self.over(b) { return none }
+        if over(l) or over(b) { return none }
         if cell == bar or (l == none and b == none) { return some([]) }
         // 1.8 puts what was in the hotbar where there is room among the player's things.
         if self.client < OFF_HAND_FROM and cell >= BOX and l != none and b != none { return none }
@@ -357,7 +350,7 @@ impl Rules {
         let h = self.pile(held) else return some([])
         let cell = self.plain(s, press.window, press.slot) else return none
         let there = s.look(cell) else return none
-        if self.over(some(h)) { return none }
+        if over(some(h)) { return none }
         if self.pile(there) != none { return some([]) }
         // The result of a recipe stays where it is.
         var first = 1usize
@@ -396,7 +389,7 @@ impl Rules {
     fn draw(self, s: Screen, drag: mut Drag?, drawn: Drag?, press: Press) -> List<Change>? {
         let held = s.look(CURSOR) else return none
         let h = self.pile(held) else return none
-        if self.over(some(h)) { return none }
+        if over(some(h)) { return none }
         let (part, kind) = (press.button & 3, press.button >> 2 & 3)
         if part == 0 {
             if kind > 1 or drawn != none { return none }
@@ -435,6 +428,13 @@ impl Rules {
         let p = self.pile(there) else return true
         return same(held, h, there, p) and p.count <= self.size(p.item)
     }
+}
+
+// Whether a stack is more than a slot takes. That is the same for every item: 64 of raw iron that go as a sword with a
+// picture are picked up and put down as 64 of anything (`Slot.getItemStackLimit`). An item's own size only counts for what is put on more of it.
+fn over(pile: Pile?) -> bool {
+    let p = pile else return false
+    return p.count < 1 or p.count > FULL
 }
 
 // Whether two stacks are of the same thing, but for how many there are.
