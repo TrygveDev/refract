@@ -38,7 +38,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
   that names blocks, and with the pack no newer block on any version. The tooltip names the right blocks (#721).
 - A chest and an inventory full of full shulker boxes take about a third less time on every older version, and on 1.10.2 and older a chest of anything does too (#654).
 - Signs have their colors on older games: a line in a color of its own was black up to 1.15.2, and every dyed sign up to 1.13.2. They get the nearest color those games have, and of a dye the dark one, since bright text can hardly be read on their signs (#747).
-- Players on 1.16.5 and older see and reach the whole height of a world, 256 blocks of it at a time (#581, on by default since <the pull request>). Near the ground they now read the server's heights, and the sea is at 63 again.
+- Players on 1.16.5 and older see and reach the whole height of a world, 256 blocks of it at a time (#581, on by default since #796). Near the ground they now read the server's heights, and the sea is at 63 again.
   In a deep mine and high up F3 is 64 off. A server that has `true_heights = true` gets this instead of it, unless it sets `whole_height = false`.
 - A chunk with many signs takes about half the time on every older version, and one with many heads a third less on 1.8.9 (#663).
 - Players on 1.16.5 and older with the pack have their clouds again, unless the server sets `whole_height = false`. The server makes those packs once more at its first start, and players download them
