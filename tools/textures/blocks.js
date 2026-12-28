@@ -32,6 +32,8 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
   const usable = old ? spare : spare.filter(s => down[up[s.id]] === s.id && down[up[s.to]] === s.to)
   const now = look => states[down[look.states[0]]]
   const lacks = wanted(newest.jar, newest.facts, down, up, idle, protocol < SINCE.z ? halved : undefined).map(prepare)
+  // The upper half of a small pitcher crop is nothing, and goes as air. Any other block would have a frame around it, with nothing in it.
+  for (const b of lacks) if (!b.why) b.looks = b.looks.filter(l => l.shape.shape !== 'none' || l.is.outline.length || now(l)?.block !== 'air')
   const unlike = block => {
     const look = block.looks.find(l => l.usual) ?? block.looks[0]
     const state = now(look)
