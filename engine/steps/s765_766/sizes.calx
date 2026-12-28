@@ -1,0 +1,158 @@
+/// Mobs a plugin or a command made smaller or larger, for the games before the attribute `scale`, which 1.20.5 brought.
+///
+/// Those games have one size for a grown mob and one for its young, about half as large. So a mob that is nearer to half its size than
+/// to the whole of it is shown as a young one, and an armor stand as a small one. A slime and a magma cube have sizes of their own, and
+/// get the nearest. Everything else stays as large as it is there, as does whoever is made larger.
+///
+/// The server says how old a mob is, or how large a slime, whenever that changes, and it says the scale by itself. So both are kept here
+/// (`Sized`), and the client is told when what they come to changes.
+module steps.s765_766.sizes
+
+import step.{Ctx}
+import steps.s765_766.store.{Sized, Store}
+import wire.{Reader, Writer}
+
+/// `generic.scale` in 1.20.6 (registry report).
+pub const SCALE: i32 = 19
+
+/// What of a mob says how large it is.
+enum By {
+    /// Whether it is young: a boolean.
+    Age
+    /// Whether an armor stand is small: the lowest bit of its flags.
+    Stand
+    /// The size of a slime.
+    Slime
+}
+
+/// Entity types of 1.20.6 (registry report) whose young are drawn smaller by 1.20.4, with where their metadata says so
+/// (`AgeableMob.DATA_BABY_ID`, `Zombie.DATA_BABY_ID` and `Zoglin.DATA_BABY_ID`, and `Piglin.DATA_BABY_ID`). A parrot, a frog and a wandering
+/// trader have no young there. A piglin's is one further on.
+const AGED: [i32; 36] = [
+    2, 5, 7, 14, 15, 19, 22, 25, 27, 42, 49, 51, 53, 54, 65, 70, 71, 72, 74, 77, 78, 81, 84, 87, 92, 95, 103, 108, 111, 113, 122, 123, 124, 125, 126, 127,
+]
+const PIGLIN: i32 = 78
+pub const ARMOR_STAND: i32 = 3
+const SLIME: i32 = 93
+const MAGMA_CUBE: i32 = 67
+
+/// The size as many times larger than half of a mob as it is smaller than the whole of it.
+const YOUNG_BELOW: f64 = 0.7071
+
+/// The largest slime (`Slime.MAX_SIZE`).
+const LARGEST: i32 = 127
+
+/// The metadata serializers of 1.20.4 for these: a byte, a number and a boolean.
+const BYTE: i32 = 0
+const INT: i32 = 1
+const BOOLEAN: i32 = 8
+const END: u8 = 0xFF
+
+/// What says how large an entity of type `kind` is, if something does.
+fn by_of(kind: i32) -> By? {
+    if kind == ARMOR_STAND { return some(By.Stand) }
+    if kind == SLIME or kind == MAGMA_CUBE { return some(By.Slime) }
+    return if AGED.contains(kind) { some(By.Age) } else { none }
+}
+
+/// Whether the step has to know the type of such an entity.
+pub fn changes(kind: i32) -> bool { return by_of(kind) != none }
+
+// What the server means where it says nothing: grown, a large stand, and the smallest slime (`Slime.ID_SIZE`).
+fn unsaid(by: By) -> i32 { return if by == By.Slime { 1 } else { 0 } }
+
+// What the client is told of one of which the server says `told` at `scale`.
+fn shown(by: By, told: i32, scale: f64) -> i32 {
+    return match by {
+        By.Slime => i32.wrap(i64.round(f64(told) * scale)).max(1).min(LARGEST),
+        By.Age | By.Stand => if scale < YOUNG_BELOW { told | 1 } else { told },
+    }
+}
+
+fn place_of(by: By, kind: i32) -> u8 { return if by == By.Stand { 15 } else if kind == PIGLIN { 17 } else { 16 } }
+
+fn write(by: By, kind: i32, value: i32, w: mut Writer) {
+    w.u8(place_of(by, kind))
+    match by {
+        By.Stand => {
+            w.varint(BYTE)
+            w.u8(u8.wrap(value))
+        },
+        By.Slime => {
+            w.varint(INT)
+            w.varint(value)
+        },
+        By.Age => {
+            w.varint(BOOLEAN)
+            w.bool(value != 0)
+        },
+    }
+}
+
+/// Metadata entry `index` of serializer `id` of entity `entity`, which is of type `kind`: writes it as the client is to have it, if it
+/// says how large the entity is. Otherwise gives false, and nothing is read.
+pub fn aged(store: mut Store, entity: i32, kind: i32, index: u8, id: i32, r: mut Reader, w: mut Writer) -> bool ! Error {
+    let by = by_of(kind) else return false
+    if index != place_of(by, kind) { return false }
+    let said = match (by, id) {
+        (By.Stand, BYTE) => i32(try r.u8()),
+        (By.Slime, INT) => try r.varint(),
+        (By.Age, BOOLEAN) => if try r.bool() { 1 } else { 0 },
+        _ => return false,
+    }
+    let scale = if let before = store.sizes.get(entity) { before.scale } else { 1.0 }
+    keep(mut store, entity, by, Sized { scale: scale, told: said })
+    write(by, kind, shown(by, said, scale), mut w)
+    return true
+}
+
+// Whoever is as everybody of their kind takes no room.
+fn keep(store: mut Store, entity: i32, by: By, now: Sized) {
+    if now.scale == 1.0 and now.told == unsaid(by) {
+        _ = store.sizes.remove(entity)
+    } else {
+        store.sizes.insert(entity, now)
+    }
+}
+
+/// The server says that entity `entity` is `scale` times as large as others.
+pub fn scaled(ctx: mut Ctx<Store>, entity: i32, scale: f64) {
+    let kind = ctx.store.entities.get(entity) else return
+    let by = by_of(kind) else return
+    let before = ctx.store.sizes.get(entity) ?? Sized { scale: 1.0, told: unsaid(by) }
+    if before.scale == scale { return }
+    keep(mut ctx.store, entity, by, Sized { scale: scale, told: before.told })
+    let now = shown(by, before.told, scale)
+    if now == shown(by, before.told, before.scale) { return }
+    var w = Writer.new()
+    w.varint(entity)
+    write(by, kind, now, mut w)
+    w.u8(END)
+    ctx.to_client("entity_metadata", w)
+}
+
+/// Reads what an attribute comes to with its `n` modifiers (`AttributeInstance.calculateValue`), which 1.20.6 names by a UUID.
+pub fn comes_to(base: f64, n: usize, r: mut Reader) -> f64 ! Error {
+    var plus = 0.0
+    var share = 0.0
+    var times = 1.0
+    for _ in 0usize..n {
+        _ = try r.bytes(16usize)
+        let amount = try r.f64()
+        match try r.u8() {
+            0 => plus += amount,
+            1 => share += amount,
+            _ => times *= 1.0 + amount,
+        }
+    }
+    return (base + plus) * (1.0 + share) * times
+}
+
+@test
+fn a_mob_is_young_when_it_is_nearer_to_that() {
+    assert(shown(By.Age, 0, 0.5) == 1 and shown(By.Age, 0, 0.7) == 1 and shown(By.Age, 0, 0.75) == 0 and shown(By.Age, 0, 3.0) == 0)
+    assert(shown(By.Age, 1, 1.0) == 1 and shown(By.Age, 1, 2.0) == 1)
+    // A stand keeps its arms (4) and its missing plate (8).
+    assert(shown(By.Stand, 12, 0.4) == 13 and shown(By.Stand, 12, 1.0) == 12 and shown(By.Stand, 1, 1.0) == 1)
+    assert(shown(By.Slime, 4, 0.5) == 2 and shown(By.Slime, 1, 0.1) == 1 and shown(By.Slime, 2, 2.6) == 5 and shown(By.Slime, 100, 16.0) == 127)
+}

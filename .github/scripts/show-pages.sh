@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # show-pages.sh
 # Makes the pages that say how much works on each version, and shows the table on the run's page with what the change does to them. It fails
-# when they can't be made. The copies in the repository may be old, as pages.yml writes them on main at night, so it compares with what the
+# when they can't be made. The copies in the repository may be old, as they are renewed after a round of work, so it compares with what the
 # commit before, which for a pull request is main, makes of its own sources.
 set -euo pipefail
 pages="$RUNNER_TEMP/pages" before="$RUNNER_TEMP/before"
@@ -30,5 +30,5 @@ changes() {
 
 if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
   brought="$(git diff --name-only HEAD^1 HEAD -- assets/compatibility.svg docs/BLOCKS.md docs/COMPATIBILITY.md | paste -sd ' ')"
-  [ -z "$brought" ] || echo "::warning::This changes $brought. GitHub writes those on main at night, and here they only bring conflicts: git checkout origin/main -- $brought"
+  [ -z "$brought" ] || echo "::warning::This changes $brought. Unless it is there to renew them, they only bring conflicts: git checkout origin/main -- $brought"
 fi

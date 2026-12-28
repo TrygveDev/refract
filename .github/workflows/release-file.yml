@@ -49,7 +49,7 @@ defaults:
     shell: bash
 
 jobs:
-  # GitHub writes these on main at night (pages.yml), and a release links to those of its own commit. Nothing else begins when they are old.
+  # These are renewed now and then (docs/dev/CI.md, "The compatibility pages"), and a release links to those of its own commit. Nothing else begins when they are old.
   pages:
     name: The compatibility pages are up to date
     runs-on: ubuntu-latest

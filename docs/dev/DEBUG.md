@@ -121,6 +121,7 @@ Read it as: player, direction, state, the packet as it arrived (name, ID, body s
 sent on in the same direction, `|`, and the decoded fields.
 
 - Fields after `client` are the client's version of the packet. The others are the server's.
+- `position` and `position_look` say where the player is, once `trace_skip` no longer names them.
 - `=> nothing` means no packet went on in that direction. The summary says which step stopped it.
 - A replaced item or block shows as different IDs on the two sides. Before 1.13 the client's are
   `id:meta`.

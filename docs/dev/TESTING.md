@@ -177,7 +177,7 @@ node tests/harness/bin/merge-main.js --github && node tests/harness/bin/check.js
 merges `origin/main` into your branch and makes again what programs make: the mapping tables, the packs, the pages in `docs/`. Don't take one side of those by hand and don't look up who makes them, as `lib/made.js` has that, with the order. With `--github` your machine makes only what takes a second or two, and [GitHub the rest](#on-github).
 
 - **A made file is made again only where both sides changed what it is made from**, by the ties of the next section. Otherwise the one there is right already. The pages that are measured with the translator (`ENTITIES.md`, `SOUNDS.md`, `ITEMS.md`) are made again when git can't merge them, and `check.js` says when one is out of date.
-- **The pages GitHub writes at night** (`COMPATIBILITY.md`, `BLOCKS.md`, `compatibility.svg` and the table in both READMEs) become those of `main`, whatever the branch had, so it no longer changes them ([why](CI.md#the-pages-github-writes)).
+- **The compatibility pages** (`COMPATIBILITY.md`, `BLOCKS.md`, `compatibility.svg` and the table in both READMEs) become those of `main`, whatever the branch had, so it no longer changes them ([why](CI.md#the-compatibility-pages)).
 - **Of two additions in the same place both are kept**, those of `main` first: facts in `docs/what-differs.json` in the order of their versions, rows of a table, names in one long line of code. It prints each one, so have a look. Two that are alike are left to you, as one may be an earlier state of the other, and so is everything else in code.
 - **What is left it names.** Mend that, run it again, and it goes on from there. `git merge --abort` takes all of it back at any time.
 
@@ -752,6 +752,11 @@ mining fatigue of the server's own, under water with and without Aqua Affinity, 
 ordinary block after a dig that was broken off, ended by a change of world, or by death. `digging-speed-changed.json` has a command change how fast the player digs, from not at all to at one click, and asks the
 server after each dig whether the block is gone.
 
+`jump-strength-changed.json` does the same with the strength of a jump: up a wall of three blocks and down again, with the server's Jump Boost beside it, on slime and honey, in water, through a portal, after
+death and a new login, with weak legs and none. How high each jump went is in the trace, once `trace_skip` in the run's settings leaves out neither `position` nor `position_look`.
+`weight-changed.json` does it with a quarter of the weight, twice the weight and less than none: jumps, one after another too, up a wall, off a tower, on a ladder, on slime, in water, with the server's Levitation and Slow Falling
+beside it, in the Nether, after death and a new login, and once it is over.
+
 ### Clicks on mobs
 
 `calx test engine/mob_clicks_test.calx` sends a click on a mob with a stand-in in the hand, and on a mob shown as another, through the real steps, from
@@ -764,6 +769,9 @@ why the engine does this, since no bot changes a mob by itself. Seen before and 
 | 1.8.9, 1.12.2 | 50976351040 | 50978713394 | Dyed the sheep, saddled and named the pig, took the item, made milk and stew, took the mooshroom away |
 | 1.15.2 | 50976351040 | 50978713394 | The same, but for the horn and the mooshroom, and took the ingot for the golem |
 | 1.16.5 | 50976351040 | 50978713394 | Took the item it fed, or the ingot for the golem, and made milk and stew |
+
+Mobs a plugin made small are in `tests/harness/scenes/mobs-made-small.json`: a row of them beside a grown cow, all as large as ever and small again, newer kinds, and a hit on a small cow. Run 52209013923 has them as large as
+26.4.1 does on 1.8.9, 1.12.2, 1.16.5 and 1.20.4, by the pictures.
 
 Newer mobs are in `tests/harness/scenes/husbandry.json`: twenty clicks on ones that an older game shows as another. Without this (run 51197815160) wheat
 went into a strider and a camel, cod into an armadillo and bones into a fox, a strider gave milk, and an orange dye colored a goat. With it (run 51199490102) all of that is gone on 1.8.9, 1.12.2, 1.15.2, 1.18.2 and 1.20.4, but for the
@@ -922,7 +930,7 @@ with the thirteen stages from `storage` on.
 | `one-click` | The player clicks once on eight small blocks, such as a lantern by hand and with a pickaxe, amethyst, a rod and bamboo, and digs the dirt beside it at once. The dirt goes, and the block is in sight again and stays, on both sides. Then the button is held: the block is gone when the server's own time for it is up, no more than 0.6 s later, and the client breaks it by itself once at most. Afterwards dirt takes the client as long as before. A candle, which the server needs three ticks for, goes with the click. Then three lanterns without letting go, and three candles a quarter of a second apart, of which none is in sight again. Last the button is held at a copper chest, with a golden axe and so much haste that a chest breaks at one click: the client may break it three times at most, and digs at its own speed afterwards. Mojang's own client plays `tests/harness/scenes/one-click.json`, and `button-held.json` for that chest. |
 | `water-plants` | From 1.9 to 1.12.2 with `--packs`: kelp, seagrass and one and four sea pickles go at a click on the sand behind them and at a swing that hits nothing, the sand stays, and what falls from them lies there. Not at a click beside them, and on 1.8 and without the pack, where the player doesn't see them, never. A dig at the sand goes on as before. From 1.13 on it is skipped, as the game aims at them itself. Mojang's own client plays `tests/harness/scenes/water-plants.json` |
 | `block-looks` | Only with `--packs`, and on versions whose pack has blocks. Every state that has its own look, and every real one that lends its own, reaches the client in a chunk as the pack expects. One with displays over it is what the client has under those, for who is near. One block for each kind of borrowed state is placed by the player, shows its look, and is gone on both sides within four seconds of the dig the client thinks it takes. Up to 1.18.2 a block the client changed by itself, beside one it placed, is put right. |
-| `block-displays` | Only with `--packs`, on 1.9 and newer. One block of each kind that is shown by displays: as many displays as can be seen from the front, from above and from behind, none once it is dug, none from 100 blocks away, and all again after the way back and after a visit to the Nether. A spectator keeps them up to 1.16.5, where the pack hides the stands, and has none from 1.17 to 1.19.3. A floor of 2,304 such blocks gets at most 1,024 displays or 512 armor stands, and at least nine tenths of them. |
+| `block-displays` | Only with `--packs`, on 1.9 and newer. One block of each kind that is shown by displays: as many displays as can be seen from the front, from above and from behind, none once it is dug, and all again after a way off and back and after a visit to the Nether. From 100 blocks away those in a chunk the client still has keep their displays, and armor stands are gone. From 160 there are none. What the game puts off the middle of its place, as it does with a flower, has them there too. A spectator keeps them up to 1.16.5, where the pack hides the stands, and has none from 1.17 to 1.19.3. A floor of 2,304 such blocks gets at most 1,024 displays or 512 armor stands, and at least nine tenths of them. |
 | `cages` | Seven spawners, each with a mob, among them ones an older game calls otherwise or lacks: the client is told of a mob its game has, and of the right one. A trial spawner is empty while it has no mob to send, has its zombie while it waits and while it fights the player, and is empty again after that. A vault has the item it shows while the player is near and nothing when they went away. The newer games get their own data. `tests/harness/scenes/cages.json` has Mojang's own games show it. |
 | `whole-blocks` | Only with `--packs`, on 1.8. One of each way a [whole newer block](LEGACY_TEXTURES.md#whole-blocks-on-18) has its pictures: a stand over each side that can be seen, from the front, from above and from behind, with the right item on its head and turned the right way, and none over anything else. None is left over a block that was dug, pushed by a piston or blown up, nor from 100 blocks away, and all are there again after the way back and after a visit to the Nether. Other armor stands wear something else than an item that carries a picture. A wall of 1,024 such blocks gets 256 stands at most, and the same ones while the player steps to and fro. |
 | `build-on` | Only with `--packs`, on 1.8, where a stand is in the place beside each side of a [whole newer block](LEGACY_TEXTURES.md#whole-blocks-on-18) and the game itself puts no solid block there. The player uses stone in the air, as that game does then, and looks at each of the six sides, at the ground before a wall, and on a floor of such blocks at a fence, a wall, a pane and a torch. One stone goes down each time, one is gone from the hand, the player sees it and hears it once. None goes down beside an older block, after a click on a pig, where a pig stands or with a stick in the hand. Mojang's own client plays `tests/harness/scenes/beside-newer-blocks.json`. |
@@ -1072,10 +1080,11 @@ printed as `STALE`, also when the stage still fails for another reason. Never wi
 the stages start once the pack is loaded: the blocks and items with a look of their own are then
 other ones to the game, so digging, placing and moving them is worth a second run. `block-looks` goes through the blocks.
 
-The nightly plays the ten stages that go another way with the packs, on seven versions from 1.8.9 to 1.20.1. That is one machine for
-six and a half minutes (run 52200525765). No other round does it by itself, so `block-displays` was red on `main` from 24 to 28 December 2026
+The nightly plays the ten stages that go another way with the packs, on nine versions from 1.8.9 to 26.2. That is one machine for
+six and a half minutes with seven of them (run 52200525765). No other round does it by itself, so `block-displays` was red on `main` from 24 to 28 December 2026
 and nobody saw it: the displays had been moved, and the stage still looked in the old place. It now asks what makes the packs (`feet` in
-`tools/textures/coats.js`), and it is red for one display that is missing (run 52200406945, with a plugin that left some out on purpose).
+`tools/textures/coats.js`), and it is red for one display that is missing (run 52200406945, with a plugin that left some out on purpose). It was red once more after #767, from 1.19.4 on: it knew neither of flowers that
+lean nor that displays are seen from as far as the client has chunks. All that was wrong was the stage (run 52210159318, and the packets of its replay).
 
 ### Playing with latency
 
@@ -2168,13 +2177,14 @@ A check mark comes from these records only, never from packet schema checks, a m
 the availability of a protocol number.
 
 Commit `docs/compatibility.json` together with the code, and none of the pages made from it.
-[GitHub writes those on `main` at night](CI.md#the-pages-github-writes). `ci` makes them from the sources of
+Those are [renewed in a pull request of their own](CI.md#the-compatibility-pages). `ci` makes them from the sources of
 each pull request, fails when a record is wrong or a page can't be made, and shows the table and what
 changes on it in the run summary. It does not launch a Minecraft server. To look at them yourself:
 
 ```sh
 node tests/harness/bin/compatibility.js                  # whether they can be made, and which would change
 node tests/harness/bin/compatibility.js --out <folder>   # puts them there
+node tests/harness/bin/compatibility.js --write          # renews them, for that pull request
 ```
 
 ### The numbers on that page

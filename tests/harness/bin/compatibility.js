@@ -9,11 +9,11 @@ import { repoRoot } from '../lib/paths.js'
 const USAGE = `usage: node tests/harness/bin/compatibility.js [<report.json>]... [options]
 
 Records the reports, of a direct server run or of a tour in Mojang's own client (client-<version>/<version>/refract/report.json), and only
-those. Then it makes COMPATIBILITY.md, BLOCKS.md, compatibility.svg and the table in both READMEs, to see that they can be made. GitHub writes
-them on main at night, so no pull request brings them along.
+those. Then it makes COMPATIBILITY.md, BLOCKS.md, compatibility.svg and the table in both READMEs, to see that they can be made. They are
+renewed in a pull request of their own, after a round of work and before a release, and no other brings them along.
 
   --out <folder>  puts them there, to look at. Records nothing
-  --write         writes them into the repository, for a release
+  --write         renews them in the repository
   --check         fails when the ones in the repository are old. Records nothing`
 
 run(async () => {
@@ -34,7 +34,7 @@ run(async () => {
   const pages = refresh(updates, looks)
   const stale = old(pages)
   if (values.check) {
-    if (stale.length) throw new Error(`Old: ${stale.join(', ')}. Run gh workflow run pages.yml for main, or node tests/harness/bin/compatibility.js --write for a branch that is released`)
+    if (stale.length) throw new Error(`Old: ${stale.join(', ')}. Renew them in a pull request: node tests/harness/bin/compatibility.js --write`)
     return
   }
   const into = values.write ? repoRoot() : values.out
@@ -43,5 +43,5 @@ run(async () => {
     fs.writeFileSync(path.join(into, name), text)
   }
   // `merge-main.js` takes a line like this for a program that had nothing to write.
-  if (into === undefined) console.log(`wrote 0 of ${pages.length} files, as GitHub writes them on main at night${stale.length ? `. Then these change: ${stale.join(', ')}` : ''}`)
+  if (into === undefined) console.log(`wrote 0 of ${pages.length} files${stale.length ? `. Old until they are renewed: ${stale.join(', ')}` : ', and none is old'}`)
 })
