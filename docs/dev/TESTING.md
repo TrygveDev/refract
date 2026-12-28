@@ -1488,7 +1488,8 @@ game fails on" when
 
 `item-table.js` sends every item of 26.4.1 to every older client and back, through the whole chain in both
 directions: as it is, and with each component that changes what it is or does (`lib/item-cases.js`), with the
-values the game itself gives them. It runs two processes at a time, four in CI (`--jobs`), and takes about a
+values the game itself gives them. The items as they are and worn go once more to a player who said yes to the
+pack, which is what "With the pack" counts. It runs two processes at a time, four in CI (`--jobs`), and takes about a
 minute there. While you work, name the versions you changed and leave the rest to CI.
 
 ```sh
@@ -2217,7 +2218,7 @@ pull request that changes one of these moves them, and needn't do more for that 
 | Items | "Not in that game" in [ITEMS](../ITEMS.md), and `items` in `made.json` |
 | Mobs, sounds | "Itself" in [ENTITIES](../ENTITIES.md), "The same recordings" in [SOUNDS](../SOUNDS.md) |
 | Use: blocks | [BLOCKS](../BLOCKS.md), which the same script writes: the shape and hardness of every version's blocks (`tools/blocks/shapes.bin`), what each block goes as (`mappings.bin` and `engine/textures/alike.calx`) and what the pack shows (`engine/gen/looks.bin`) |
-| Use: items | "Used alike" in ITEMS |
+| Use: items | "With the pack" in ITEMS |
 | Use: windows | The three lists at the top of [WINDOWS](../WINDOWS.md), which are written by hand. ▸ comes from its table of what bots have played |
 
 The same script writes the short table between its two marks in [README](../../README.md#compatibility) and [plugin/README](../../plugin/README.md#what-your-players-see).

@@ -40,7 +40,7 @@ export const protocolsOf = text => text.split(', ').flatMap(run => {
   return PROTOCOLS.slice(first, last + 1)
 })
 
-const table = (head, body) => [`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...body.map(r => `| ${r.join(' | ')} |`), '']
+const tableOf = (head, body) => [`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...body.map(r => `| ${r.join(' | ')} |`), '']
 
 // What the items that became usable look like now. Read in Mojang's 1.8.9, 1.10.2 and 1.12.2: which picture each
 // stand-in has. All of them, new and old, are flat pictures in the inventory and in the hand.
@@ -48,7 +48,7 @@ const TRADE = [
   '**What that costs in looks.** Being usable goes before looks. Up to 1.12.2 a lantern shown as a torch could never be hung from a ceiling,',
   'so it is dust now, which looks less like one. Each still has its own name, and once placed the block looks as it did. In the',
   'inventory, in the hand and on the ground the game draws the stand-in, a flat picture. These are the same on 1.8, 1.9 to 1.11.2 and 1.12.2:', '',
-  ...table(['Item', 'Looks like', 'Looked like', 'Better or worse'], [
+  ...tableOf(['Item', 'Looks like', 'Looked like', 'Better or worse'], [
     ['Lanterns, also soul and copper ones', 'A heap of glowstone dust', 'A torch', '**Worse.** All ten looked alike before too'],
     ['`candle`', 'A bone, held like a tool from 1.9 on', 'A torch', '**Worse**'],
     ['Colored candles', 'A dye of their color', 'A torch', 'The shape is worse. The color is right now, and tells the 16 apart'],
@@ -88,12 +88,15 @@ function kept (reports) {
     'From 1.14 on Refract\'s resource pack shows every item as itself. These games choose a picture only by how worn an item is, so there an item goes',
     `as a sword, a tool or a piece of armor whose wear stands for it. That gives ${per(i => !i.stays)} of the ${range(missing.map(m => m.length))} missing items their own look. The others keep the`,
     'stand-in they have without the pack, because the game shows more of that one than a picture:', '',
-    ...table(['Item', 'How many', 'Why'], rows(KEEPS, 'stays')),
+    ...tableOf(['Item', 'How many', 'Why'], rows(KEEPS, 'stays')),
     `Of those with a look ${per(i => i.rests)} are their stand-in in the player's own hands, in the slot of the hotbar that is chosen and in the other hand. It does`,
     'something there that a sword or a tool doesn\'t, and being usable goes before looks. They look like themselves in every other slot, in chests, on the ground, in frames and in', 'the hands of others:', '',
-    ...table(['Item', 'How many', 'Why'], rows(RESTS, 'rests'))
+    ...tableOf(['Item', 'How many', 'Why'], rows(RESTS, 'rests'))
   ]
 }
+
+/** Why the pack lets fewer items be used like the real ones there. */
+export const PACKED = 'On 1.9 to 1.13.2 a newer item is held as a tool with a picture, which stacks to one in that game and moves the hand late. The server does the thing all the same.'
 
 // The faults of a stand-in, each with its heading and what it means to a player.
 const OF_A_STAND_IN = {
@@ -112,6 +115,28 @@ const OF_A_STAND_IN = {
 const IN_USE = ['places', 'held back', 'use', 'stack', 'wear']
 const BROKEN = ['failed', 'unreadable', 'unknown', 'count', 'text', 'inside', 'unread']
 const BACK = ['lost', 'changed', 'added', 'other item', 'other count']
+
+const inUse = r => new Set(r.faults.filter(f => IN_USE.includes(f.class) && f.variant === 'plain').map(f => f.item))
+
+// Which items are used another way with the pack than without it, for better and for worse.
+function withThePack (reports) {
+  const some = reports.filter(r => r.pack).map(r => ({ ...r, was: inUse(r), is: inUse(r.pack) }))
+  const table = (from, wanted) => {
+    const changed = some.map(r => {
+      const why = Map.groupBy(from(r).faults.filter(f => IN_USE.includes(f.class) && f.variant === 'plain' && wanted(r, f.item)), f => f.item)
+      return { protocol: r.protocol, rows: r.pack.rows, faults: [...why].map(([item, all]) => ({ item, detail: all.map(f => f.detail).join(', ') })) }
+    })
+    return rows(changed, () => true, f => f.detail).map(r => [grouped(r.items), r.key, r.span])
+  }
+  const [worse, better] = [table(r => r.pack, (r, item) => !r.was.has(item)), table(r => r, (r, item) => !r.is.has(item))]
+  if (!worse.length && !better.length) return []
+  return [
+    '## Used another way with the pack', '',
+    PACKED, '',
+    ...worse.length ? ['Used like the real one only without the pack:', '', ...tableOf(['Items', 'What the pack changes it to', 'Versions'], worse)] : [],
+    ...better.length ? ['And only with it:', '', ...tableOf(['Items', 'What it is without the pack', 'Versions'], better)] : []
+  ]
+}
 
 // Rows of the same fault, items and versions together.
 function rows (reports, wanted, keyOf) {
@@ -138,7 +163,7 @@ function rows (reports, wanted, keyOf) {
 export function itemReport (reports, stacks, reasons) {
   const items = new Set(stacks.map(s => s.item)).size
   const plain = (r, c) => r.faults.filter(f => f.class === c && f.variant === 'plain').length
-  const usedAlike = r => items - new Set(r.faults.filter(f => IN_USE.includes(f.class) && f.variant === 'plain').map(f => f.item)).size
+  const usedAlike = r => items - inUse(r).size
   const wrongBack = r => new Set(r.faults.filter(f => BACK.includes(f.class)).map(f => `${f.item} ${f.variant} ${f.nr}`)).size
   const out = [
     '<!-- GENERATED by tests/harness/bin/item-table.js. Do not edit by hand. -->', '',
@@ -150,17 +175,18 @@ export function itemReport (reports, stacks, reasons) {
     'An item a game doesn\'t have is shown as another one, its *stand-in*, under its own name. The server never hears of that.', '',
     '## By version', '',
     `"Used alike" counts the items, of all ${items.toLocaleString('en')}, that have no mark under "Block or item", "Held back", "Used another way", "Stack size" or`,
-    '"Durability". The columns from "Another kind" on count stand-ins that differ from the real item in a way a player can notice. The last column counts',
-    'stacks that don\'t come back whole when a creative player moves them.', '',
-    ...table(['Version', 'Not in that game', 'Used alike', 'Broken', 'Another kind', 'Block or item', 'Held back', 'Used another way', 'Stack size', 'Durability', 'Material', 'Known word in English', 'Changed on the way back'],
+    '"Durability", and "With the pack" the same for a player who said yes to [the resource pack](../plugin/README.md#newer-textures). All other columns are without',
+    'it. Those from "Another kind" on count stand-ins that differ from the real item in a way a player can notice. The last column counts stacks that don\'t come back',
+    'whole when a creative player moves them.', '',
+    ...tableOf(['Version', 'Not in that game', 'Used alike', 'With the pack', 'Broken', 'Another kind', 'Block or item', 'Held back', 'Used another way', 'Stack size', 'Durability', 'Material', 'Known word in English', 'Changed on the way back'],
       reports.map(r => [
-        versions([r.protocol]), r.rows.filter(([, x]) => !x.native).length, usedAlike(r), r.faults.filter(f => BROKEN.includes(f.class)).length,
+        versions([r.protocol]), r.rows.filter(([, x]) => !x.native).length, usedAlike(r), usedAlike(r.pack ?? r), r.faults.filter(f => BROKEN.includes(f.class)).length,
         ...['kind', 'places', 'held back', 'use', 'stack', 'wear', 'made of', 'language'].map(c => plain(r, c)), `${wrongBack(r)} of ${r.sent}`
       ])),
     'Broken: a packet the game can\'t read, an item it doesn\'t have, a wrong count, or a stack Refract failed to translate.', ''
   ]
   const broken = rows(reports, f => BROKEN.includes(f.class), f => `${f.class}\t${f.variant}: ${f.detail}`)
-  if (broken.length) out.push('## Broken', '', ...table(['Items', 'What', 'Versions'], broken.map(r => [grouped(r.items), r.key.split('\t').join(', '), r.span])))
+  if (broken.length) out.push('## Broken', '', ...tableOf(['Items', 'What', 'Versions'], broken.map(r => [grouped(r.items), r.key.split('\t').join(', '), r.span])))
   out.push('## Stand-ins that aren\'t like the real thing', '')
   for (const [name, [title, text, note = []]] of Object.entries(OF_A_STAND_IN)) {
     const found = rows(reports, f => f.class === name && f.variant === 'plain', (f, shown) => `${f.detail}\t${FAMILY(shown)}`)
@@ -169,13 +195,13 @@ export function itemReport (reports, stacks, reasons) {
       const [detail, shown] = r.key.split('\t')
       return [grouped(r.items), detail, `\`${shown}\``, r.span, reasons(name, r.items, shown) ?? 'Open']
     })
-    out.push(`### ${title}`, '', ...(text ? [text, ''] : []), ...table(['Items', 'What', 'Shown as', 'Versions', 'Why'], body), ...note)
+    out.push(`### ${title}`, '', ...(text ? [text, ''] : []), ...tableOf(['Items', 'What', 'Shown as', 'Versions', 'Why'], body), ...note)
   }
-  out.push(...kept(reports))
+  out.push(...kept(reports), ...withThePack(reports))
   out.push('## What a creative player\'s stack loses', '',
     'In survival the server keeps every stack itself, and none of this happens. A server in creative mode keeps the stack the player\'s game sends.', '')
   const back = rows(reports, f => BACK.includes(f.class), f => `${f.variant}\t${f.class}\t${f.class === 'lost' ? f.detail : f.detail.split(':')[0]}`)
-  out.push(...table(['Stack', 'What', 'Component', 'Items', 'Versions'], back.map(r => {
+  out.push(...tableOf(['Stack', 'What', 'Component', 'Items', 'Versions'], back.map(r => {
     const [variant, what, detail] = r.key.split('\t')
     return [variant, what, detail, r.items.length > 20 ? r.items.length : grouped(r.items), r.span]
   })))
