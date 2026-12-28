@@ -336,7 +336,24 @@ bottles that are a potion, and the vault, which is a spawner. For a client that 
 
 A disc is called "Music Disc" like every other, so the line is replaced: by one above the lore, as for enchantments, and from 1.21 on by
 `jukebox_playable` on the stack, which makes the game write it. `Refract|line` in the item's own data says which it was, and `unshow` takes it off.
-A stack that has its own `tooltip_display` or `jukebox_playable` keeps it.
+A stack that has its own `tooltip_display` keeps it. One that says itself what it plays, as a data pack's disc does, gets that song's line, and the
+game's own is hidden.
+
+### Lines only a newer game writes
+
+The newest game says more below some names than an older one, even of an item both have. `steps/s777_778/newer_lines.calx` writes those lines the same way,
+above the lore and counted by `Refract|unseen`:
+
+| Below | Line | Written up to |
+|---|---|---|
+| a painting | the title, who painted it, and its size | 1.21.4 |
+| a beehive or bee nest, or whatever has bees or honey in it | how many bees, how much honey | 1.21.1 |
+| a smithing template the version lacks | what it is for and what it needs | 1.19.3, 1.20.4 for Flow and Bolt |
+| whatever says that it plays a song | the song | 1.20.6 |
+
+Titles and songs come from the server's registries (`painting_variant`, `jukebox_song`), so a data pack's are right too. A game that knows the title has it in the
+player's language, and the others get English. 1.19.4 to 1.21.4 could write a painting's lines themselves, but only from the data of the entity, which a stack has no more: a
+creative player would read "Random variant" there, and that is hidden.
 
 ### What a tooltip leaves out
 

@@ -42,6 +42,7 @@ import steps.s777_778.brews
 import steps.s777_778.armor.{HIDES_DYE_FROM, leather_for, own_leather, stays_usual}
 import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.maps.{DISPENSE_BEHAVIOR, Maps, SILENT_777}
+import steps.s777_778.newer_lines.{Newer}
 import steps.s777_778.numbers
 import steps.s777_778.own_lines
 import steps.s777_778.quiet.{quiet}
@@ -151,6 +152,8 @@ pub struct Items {
     pub unseen: Unseen = Unseen {}
     /// The server's songs, in its order.
     pub songs: List<String> = []
+    /// What the server says of its songs and pictures, for the lines an older game lacks.
+    pub newer: Newer = Newer {}
     /// The protocol of the client. Newer armor is shown to an older one as another kind (`armor`).
     pub client: i32 = i32.MAX
     // The components nearly every stack has, for `Reader.pass_components`.
@@ -265,7 +268,7 @@ impl Items {
         let song = if named and depth == 0 and self.maps.down() and not patch.says(JUKEBOX_PLAYABLE_778) { own_lines.song_of(item, self.client) } else { none }
         if self.maps.down() {
             if named and depth == 0 { try quiet(mut patch, item, self.songs, self.maps, self.client) }
-            var others = List<(i32, Tag)>()
+            var others = if named and depth == 0 { try self.newer.lines(patch, item, self.client) } else { List<(i32, Tag)>() }
             if let its = song {
                 if let line = own_lines.line_of(its, self.client) { others.push((JUKEBOX_PLAYABLE_778, line)) }
             }
@@ -439,7 +442,7 @@ impl Items {
         try self.template_at(mut r, mut w, 0, named)
     }
 
-    fn template_at(self, r: mut Reader, w: mut Writer, depth: i32, named: bool = true) ! Error {
+    fn template_at(self, r: mut Reader, w: mut Writer, depth: i32, named: bool = true, in_box: bool = false) ! Error {
         if depth > MAX_DEPTH {
             fail "item stacks nested more than {MAX_DEPTH} deep"
         }
@@ -447,6 +450,7 @@ impl Items {
         let count = try r.varint()
         var tools = Tools {}
         var patch = try self.patch(mut tools, mut r, depth)
+        patch.in_box = in_box
         w.varint(try self.stand_in(item, mut patch, depth, named))
         if named { try tell(mut patch, self.maps) }
         w.varint(count)
@@ -454,9 +458,9 @@ impl Items {
     }
 
     // An optional template: a bool, then the template if true.
-    fn optional_template(self, r: mut Reader, w: mut Writer, depth: i32) ! Error {
+    fn optional_template(self, r: mut Reader, w: mut Writer, depth: i32, in_box: bool = false) ! Error {
         if try present(mut r, mut w) {
-            try self.template_at(mut r, mut w, depth + 1)
+            try self.template_at(mut r, mut w, depth + 1, in_box: in_box)
         }
     }
 
@@ -1119,7 +1123,7 @@ impl Items {
             CONTAINER => {
                 let n = try list(mut r, mut w)
                 for _ in 0usize..n {
-                    try self.optional_template(mut r, mut w, depth)
+                    try self.optional_template(mut r, mut w, depth, in_box: true)
                 }
             },
             // block_state

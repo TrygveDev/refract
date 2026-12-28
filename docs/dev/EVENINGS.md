@@ -21,7 +21,7 @@ They are in `tests/harness/scenes/`, and [REAL_CLIENTS](REAL_CLIENTS.md) says ho
 | `evening-together.json` | What was new on 24 December, all at once: titles, a clear and a reset while a weapon loads, a sign, a lever, a chest and a stone by hand on newer blocks, a box in a chest, elytra out of it and on, a rocket into a wall of newer blocks and a chest opened there, the inventory in flight |
 | `changed-body.json` | A player and mobs whose size a plugin changed, and a player with little weight, strong legs, high steps, long arms and quick hands |
 | `typing-commands.json` | An operator who types the names of newer things |
-| `beside-newer-blocks.json` | A stone put beside, on and under a newer block, on a floor of them, on a wall and at its foot, a fence on that wall, one of its blocks dug, and the wall at night and beside a torch |
+| `beside-newer-blocks.json` | A stone put beside, on and under a newer block, on a floor of them, on a wall and at its foot, a fence on that wall, against a fence, a wall, a pane, a torch and a chest on a floor of them, one block dug, and the wall at night and beside a torch |
 
 Two more need several players at once: `each-other` and [`pairs`](REAL_CLIENTS.md#in-pairs).
 
@@ -31,7 +31,11 @@ and once more on 1.8.9, 1.9.4, 1.12.2 and 1.16.5 after a day of changes, which s
 `evening-together` and `evening-house` on 1.8.9, once everything of 24 December was in: nothing gets in the way of anything else, with the pack or without it. Only building beside newer blocks was still refused, which is mended since (#771).
 `evening-more` with the pack: 1.8.9, 1.12.2, 1.16.5, 1.18.2, 1.20.4, 1.21.4 and 1.21.11. `evening-works`: 1.8.9, 1.12.2 and 1.16.5.
 
-**Not played yet:** `evening-night`, `evening-nether` and `evening-words` on 1.20.6, 1.21.1 and 1.21.4, and any evening on 1.21.3, 1.21.5 to 1.21.10, 26.1.2, 26.2 and 26.3. Of 1.21.11 only `evening-more`.
+On 27 December 2026 all of them but `evening-together`, with the pack, on 1.21.3, 1.21.5, 1.21.6, 1.21.8, 1.21.10, 1.21.11, 26.1.2, 26.2 and 26.3 beside 26.4.1, and `night`, `nether` and `words` on 1.20.6, 1.21.1 and 1.21.4
+(runs 52182758092, 52182758093, 52182758178, 52182758193, 52182758199, 52182758207, 52182758217, 52182758301 and 52182758316). Every picture was looked at. Nobody was thrown out, frozen or stuck, and
+nothing was invisible or useless. What was new is small, and in the table below.
+
+**Not played yet:** `evening-mobs` and `evening-works` on most versions up to 1.21.4, and an evening without the pack on all but the first seven.
 
 The newer mobs in motion (`evening-mobs`, with the pack): 1.9.4, 1.12.2 and 1.16.5. None stands beside its place, lags behind, stays lying after it died or leaves something behind.
 
@@ -50,7 +54,7 @@ Nothing, on none of the seven versions, with the pack or without it.
 
 | What a player notices | Versions | How to see it | Where it stands |
 |---|---|---|---|
-| Nobody could build on from a newer whole block, with the pack: a solid block couldn't be put beside it, on it or on a floor of them. The game refused by itself, as the stands that carry the pictures are in that place. Torches, doors and signs went down | 1.8 to 1.8.9 since #642, *seen* on 1.8.9, and not on 1.9.4, 1.12.2 and 1.13.2 | `beside-newer-blocks`, `evening-house` | Mended (#771). The block comes a round trip later there, and none goes against a fence, a pane or a torch ([ROADMAP](ROADMAP.md#textures)) |
+| Nobody could build on from a newer whole block, with the pack: a solid block couldn't be put beside it, on it or on a floor of them. The game refused by itself, as the stands that carry the pictures are in that place. Torches, doors and signs went down | 1.8 to 1.8.9 since #642, *seen* on 1.8.9, and not on 1.9.4, 1.12.2 and 1.13.2 | `beside-newer-blocks`, `evening-house` | Mended (#771). The block comes a round trip later there ([ROADMAP](ROADMAP.md#textures)) |
 | In adventure mode nobody could break or place anything with a tool that says which blocks it is for (`can_break`, `can_place_on`), and its tooltip said nothing of them | 1.8 to 1.20.4, *seen* on 1.8.9, 1.12.2 and 1.16.5. With the pack, newer blocks on every version | `evening-more` | Mended (#721) |
 | It snowed in a meadow, and the grass was the color of a cold place | 1.8 to 1.16.1, *seen* on five | `evening-around` | Mended (#655) |
 | Everything below the horizon was white on the back of a happy ghast | 1.8 to 1.21.5, *seen* from 1.8.9 to 1.18.2 | `evening-farm` | Mended (#664) |
@@ -76,6 +80,9 @@ Nothing, on none of the seven versions, with the pack or without it.
 
 | What a player notices | Versions | How to see it | Where it stands |
 |---|---|---|---|
+| A decorated pot had four plain sides, whatever it was made of | up to 26.2, *seen* on 1.21.3 to 26.2 | `evening-more`, `pots` | Mended (#759) |
+| The flame of a copper torch is orange, not green | up to 1.21.8, *seen* on 1.21.3 to 1.21.8 and not on 1.21.10 | `evening-house` | Open, in [ROADMAP](ROADMAP.md): the game makes it by itself, for the torch it shows there |
+| A spear with a name of its own says "+2 Attack Damage" in blue, as if on top of the usual | up to 1.20.6, *seen* on 1.20.6 | `evening-words` | Being mended (#770) |
 | Levers on a floor or under a ceiling lay crosswise | 1.8 to 1.12.2, *seen* on 1.8.9 and 1.12.2 | `levers` | Mended (#736) |
 | A spear in the hand is a small flat picture, and from 1.21.4 on it lies across the player instead of standing upright, with the pack | 1.9 to 1.21.10, *seen* on seven | `charging-spear` | Being mended (branch `items/a-spear-in-the-hand`) |
 | Copper chests are gift boxes from 24 to 26 December, as every chest is there | 1.14.4 to 1.18.2, *seen* | `evening-house` on those days | Mended with the pack (#671). Without it, and on 1.8, the stand-in is a chest |
@@ -100,5 +107,6 @@ play with stand-ins: more of them the older the game is. What somebody sees who 
 ### Not ours
 
 What looks wrong in the pictures and is the same on Mojang's own server of that version: the dark fog right after a teleport and in a boat up to 1.12.2, the boat nobody sees from
-within on 1.8.9, no hunger bar in a boat up to 1.9.4, the horse's low head up to 1.12.2, the sheep without wool that has lost its color, the blue "+1.18 Attack Speed" under a weapon, and the
+within on 1.8.9, no hunger bar in a boat up to 1.9.4, a grown rabbit of another shape up to 1.21.11, the view from a bed a little higher up to 26.1.2, wider boxes for the effects in the corner of the inventory up to 1.21.10, an enderman's
+eyes in white on 1.20.6 and 1.21.1, the closer fog and the redder light of the Nether up to 1.21.10, the horse's low head up to 1.12.2, the sheep without wool that has lost its color, the blue "+1.18 Attack Speed" under a weapon, and the
 world that goes away around a lone player who lies dead.

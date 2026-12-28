@@ -1,0 +1,196 @@
+/// The lines the newest game writes below the name of an item, and an older one doesn't: which picture a painting is, how many bees and how
+/// much honey a hive has, what a smithing template is for, and the song of a stack that says itself what it plays.
+///
+/// Each is written like lore (`unseen`), in the newest game's words, colors and order (`HangingEntityItem`, `Bees`, `BlockItemStateProperties`,
+/// `SmithingTemplateItem` and `JukeboxPlayable` of the 26.4.1 jar), for the games that don't have it:
+///
+/// | Line | A game writes it itself from |
+/// |---|---|
+/// | the picture of a painting | 1.21.5. From 1.19.4 on it reads it from the data of the painting that hangs later, which a stack no longer has |
+/// | bees and honey | 1.21.2 |
+/// | what a template is for | the version that has it: 1.19.4, and 1.20.5 for Flow and Bolt |
+/// | the song a stack says it plays | 1.21. Before that a disc wrote its own, whatever the server said, and nothing else had one |
+///
+/// The names of the pictures and the songs come with the server's registries, a data pack's among them.
+module steps.s777_778.newer_lines
+
+import nbt.tag.{Form, read}
+import std.nbt.{Tag}
+import steps.s777_778.brews.{line, sentence, text, word}
+import steps.s777_778.own_lines.{NO_PICTURE, SAYS_ITSELF}
+import steps.s777_778.unseen.{ITSELF, compound, said}
+import types.patch.{BEES_778, BLOCK_STATE_778, JUKEBOX_PLAYABLE_778, PAINTING_VARIANT_778, Patch}
+import wire.{MAX_STRING, Reader}
+import words.lookup.{Known, find}
+
+/// 1.21.1, the last one that says nothing of a hive.
+const NO_HONEY: i32 = 767
+
+// 26.4's items (registry report). The trims follow the upgrade, in the order of `TRIMS`.
+const PAINTING: i32 = 1122
+const BEE_NEST: i32 = 1557
+const BEEHIVE: i32 = 1558
+const UPGRADE: i32 = 1607
+const TRIMS: [str; 18] = [
+    "sentry", "dune", "coast", "wild", "ward", "eye", "vex", "tide", "snout", "rib", "spire", "wayfinder", "shaper", "silence", "raiser", "host", "flow", "bolt",
+]
+
+/// What fits into a hive, bees and honey.
+const BEES: i32 = 3
+const HONEY: i32 = 5
+
+const MAX_LIST: usize = 256
+
+/// A picture as the server describes it. The lines of its title and its author have their own colors.
+struct Picture {
+    title: Tag?
+    author: Tag?
+    width: i32
+    height: i32
+}
+
+/// What the server's registries say that goes into a line, by number.
+pub struct Newer {
+    songs: List<Tag> = []
+    pictures: List<Picture?> = []
+}
+
+impl Newer {
+    /// Forgets the songs: the server names them anew.
+    pub fn clear_songs(mut self) { self.songs = [] }
+
+    /// Forgets the pictures.
+    pub fn clear_pictures(mut self) { self.pictures = [] }
+
+    /// The next song of the server is `name`, with what the server says of it.
+    pub fn learn_song(mut self, name: String, data: Tag?) {
+        let described = if let entry = data { entry.get(String("description")) } else { none }
+        self.songs.push(described ?? word("jukebox_song.{name.replace(":", ".")}"))
+    }
+
+    /// The next picture of the server, by what the server says of it.
+    pub fn learn_picture(mut self, data: Tag?) {
+        let entry = data else {
+            self.pictures.push(none)
+            return
+        }
+        self.pictures.push(some(Picture { title: entry.get(String("title")), author: entry.get(String("author")), width: size_of(entry, "width"), height: size_of(entry, "height") }))
+    }
+
+    /// The lines that a client of protocol `client` lacks below a stack of `item`, each with the component it is about.
+    pub fn lines(self, patch: Patch, item: i32, client: i32) -> List<(i32, Tag)> ! Error {
+        var out = List<(i32, Tag)>()
+        if client > NO_PICTURE { return out }
+        if item == PAINTING {
+            if let body = patch.body_of(PAINTING_VARIANT_778) {
+                if let it = try self.picture(body) {
+                    for part in [it.title, it.author] {
+                        if let its = part { out.push((PAINTING_VARIANT_778, line("white", its))) }
+                    }
+                    out.push((PAINTING_VARIANT_778, line("white", sentence(String("painting.dimensions"), [text("{it.width}"), text("{it.height}")]))))
+                }
+            }
+        }
+        if item >= UPGRADE and not has_template(item, client) {
+            for one in template(item) { out.push((ITSELF, one.copy())) }
+        }
+        if client <= NO_HONEY {
+            let hive = item == BEEHIVE or item == BEE_NEST
+            if let bees = try count_of(patch, hive) { out.push((BEES_778, filled("bees", bees, BEES))) }
+            if let honey = try honey_of(patch, hive) { out.push((BLOCK_STATE_778, filled("honey", honey, HONEY))) }
+        }
+        if client < SAYS_ITSELF {
+            if let body = patch.body_of(JUKEBOX_PLAYABLE_778) {
+                if let song = try self.song(body) { out.push((JUKEBOX_PLAYABLE_778, line("gray", song))) }
+            }
+        }
+        return out
+    }
+
+    // The picture in `body`: one of the server's, or one that the stack describes itself.
+    fn picture(self, body: own List<u8>) -> Picture? ! Error {
+        var r = Reader.new(body)
+        let which = try r.varint()
+        if which != 0 {
+            let at = usize.wrap(which - 1)
+            return if at < self.pictures.len() { self.pictures[at].copy() } else { none }
+        }
+        let width = try r.varint()
+        let height = try r.varint()
+        _ = try r.string(MAX_STRING)
+        let title = if try r.present() { try read(mut r, Form.Nameless) } else { none }
+        let author = if try r.present() { try read(mut r, Form.Nameless) } else { none }
+        return some(Picture { title: title, author: author, width: width, height: height })
+    }
+
+    // What the song in `body` is called.
+    fn song(self, body: own List<u8>) -> Tag? ! Error {
+        var r = Reader.new(body)
+        let which = try r.varint()
+        if which != 0 {
+            let at = usize.wrap(which - 1)
+            return if at < self.songs.len() { some(self.songs[at].copy()) } else { none }
+        }
+        // Its sound comes first, by number or with a name and maybe how far it is heard.
+        if (try r.varint()) == 0 {
+            _ = try r.string(MAX_STRING)
+            if try r.present() { _ = try r.f32() }
+        }
+        return try read(mut r, Form.Nameless)
+    }
+}
+
+// How many blocks a picture is wide or high (`key`).
+fn size_of(entry: Tag, key: str) -> i32 {
+    return i32.wrap((entry.get(String(key)) ?? Tag.End).as_int() ?? 1i64)
+}
+
+// `Bees: 1 / 3`, and the same of the honey.
+fn filled(what: str, n: i32, most: i32) -> Tag {
+    return line("gray", sentence("container.beehive.{what}", [text("{n}"), text("{most}")]))
+}
+
+// How many bees are in the stack, if it says so or is a `hive`, which has none by itself.
+fn count_of(patch: Patch, hive: bool) -> i32? ! Error {
+    if let body = patch.body_of(BEES_778) {
+        var r = Reader.new(body)
+        return some(try r.varint())
+    }
+    return if hive and not patch.says(BEES_778) { some(0) } else { none }
+}
+
+// How much honey is in it, the same way.
+fn honey_of(patch: Patch, hive: bool) -> i32? ! Error {
+    let body = patch.body_of(BLOCK_STATE_778) else return if hive and not patch.says(BLOCK_STATE_778) { some(0) } else { none }
+    var r = Reader.new(body)
+    var honey: i32? = none
+    for _ in 0usize..(try r.count(MAX_LIST)) {
+        let name = try r.string(MAX_STRING)
+        let value = try r.string(MAX_STRING)
+        if name != "honey_level" { continue }
+        for level in 0..=HONEY {
+            if value == "{level}" { honey = some(level) }
+        }
+    }
+    return honey
+}
+
+// Whether the game has template `item`. It is the pattern that has a name of its own on every version with templates.
+fn has_template(item: i32, client: i32) -> bool {
+    let at = usize.wrap(item - UPGRADE)
+    if at > TRIMS.len() { return true }
+    let key = if at == 0usize { String("item.minecraft.smithing_template") } else { "trim_pattern.minecraft.{TRIMS[at - 1usize]}" }
+    return find(key, client) == Known.Same
+}
+
+// What stands below template `item`.
+fn template(item: i32) -> List<Tag> {
+    let of = if item == UPGRADE { "netherite_upgrade" } else { "armor_trim" }
+    let key = "item.minecraft.smithing_template"
+    var out: List<Tag> = [line("gray", word(String(key))), compound([("text", said(""))])]
+    for what in ["applies_to", "ingredients"] {
+        out.push(line("gray", word("{key}.{what}")))
+        out.push(line("blue", compound([("text", said(" ")), ("extra", Tag.List([word("{key}.{of}.{what}")]))])))
+    }
+    return out
+}
