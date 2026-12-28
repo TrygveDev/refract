@@ -844,7 +844,7 @@ const SADDLE = 7
  * from how high up in blocks (`HappyGhastModel.setupAnim`).
  */
 const GEAR = [
-  ...COLORS.map(color => ({ types: ['happy_ghast'], slot: BODY, item: `${color}_harness`, fits: [0.9375, 2.004], layers: [{ shape: 'happy_ghast_harness', picture: `equipment/happy_ghast_body/${color}_harness` }] })),
+  ...COLORS.map(color => ({ types: ['happy_ghast'], slot: BODY, item: `${color}_harness`, fits: [0.9375, 2.004], layers: [{ shape: 'happy_ghast_harness', picture: `equipment/happy_ghast_body/${color}_harness`, around: true }] })),
   ...['copper', 'iron', 'gold', 'diamond', 'netherite'].map(of => ({
     types: NAUTILI,
     slot: BODY,
@@ -863,9 +863,6 @@ const GEAR = [
 ]
 
 const shapeNames = Object.keys(SHAPES)
-
-// Those with a part that would have to be larger than an armor stand can wear it.
-const LARGE = ['happy_ghast']
 
 // What a layer's picture is called in a pack.
 const calledAs = ({ picture, color }) => picture.replace(/^(\w+)\/(?=\1)/, '').replaceAll('/', '_') + (color === undefined ? '' : `_${color.toString(16)}`)
@@ -944,7 +941,7 @@ const times = (a, b) => [16, 8, 0].reduce((all, by) => all * 256 + Math.round((a
  * What the plugin makes of a shape: the model of bone `part` with the picture `picture`, which is `file` in the jar, or the `sheet` that says where all of them are
  * joined. `worn` is 1 for the head of an armor stand, 2 more in a game that draws what it wears from behind too (up to 1.14.4, whose `LivingEntityRenderer` turns
  * culling off), 4 more in one that takes only square pictures and no color (up to 1.13.2), 8 more in one that lights a stand without a size by the brightest place it would reach
- * (from 1.16.2 on, `ArmorStand.getLightProbePosition`), and 16 more for what shines, which lies on something of the same shape. 32 more is a boat for the game of `protocol`.
+ * (from 1.16.2 on, `ArmorStand.getLightProbePosition`), and 16 more for what shines, which lies on something of the same shape, and for what is `around` something that a display makes smaller for it (`fits`). 32 more is a boat for the game of `protocol`.
  */
 export function made (name, picture, part, file, worn = 0, protocol) {
   const { classes, method, given = [], size = [0, 0], scale = 1, lower = 0, over = 0, bones, without = [], turned = {}, walk, waves, afloat } = SHAPES[name]
@@ -982,7 +979,7 @@ export function dressMobs (pack, client, newest) {
   const firsts = new Map()
   const known = new Map()
   // Puts the models of a family into the pack, with its pictures times `color`, and in `red` if it is hurt.
-  const modelsOf = ({ models, layer: { shines } }, color, red) => models.map(({ shape, part, picture }) => {
+  const modelsOf = ({ models, layer: { shines, around } }, color, red) => models.map(({ shape, part, picture }) => {
     const { bones, afloat } = SHAPES[shape]
     if (afloat && part - bones.length > wornBoats(bones, seatsOf(protocol))) return undefined
     const short = calledAs({ picture, color })
@@ -998,7 +995,7 @@ export function dressMobs (pack, client, newest) {
     const model = `refract:item/mob/${shape}/${n ? `${n}_` : ''}${part}`
     const first = firsts.get(`${shape}/${part}`) ?? model
     firsts.set(`${shape}/${part}`, first)
-    pack.files.set(`assets/refract/models/${model.slice(8)}.json`, first === model ? made(shape, name, part, file, stands && shines ? how + 16 : how, protocol) : text({ parent: first, textures: { 0: name } }))
+    pack.files.set(`assets/refract/models/${model.slice(8)}.json`, first === model ? made(shape, name, part, file, stands && (shines || around) ? how + 16 : how, protocol) : text({ parent: first, textures: { 0: name } }))
     if (afloat && part === bones.length + 1 && first === model) {
       for (let bone = 0; bone <= bones.length; bone++) pack.files.set(`assets/refract/models/item/mob/${shape}/${bone}.json`, made(shape, name, bone, file, how, protocol))
       if (afloat.dry) pack.files.set(`assets/refract/textures/${DRY.slice(8)}.png`, faint('textures/block/spruce_planks.png', 28))
@@ -1021,7 +1018,7 @@ export function dressMobs (pack, client, newest) {
     return { ...as, ...known.get(family) }
   })
   for (const { type, kinds, baby = false, since, shadow, high, layers } of looks) {
-    if (own >= since || (stands && layers.some(l => LARGE.includes(l.shape)))) continue
+    if (own >= since) continue
     const shown = drawn(layers)
     for (const kind of kinds) pack.mobs.push({ type, kind, baby, shadow, high, layers: shown, gear: [] })
   }

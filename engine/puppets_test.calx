@@ -366,6 +366,25 @@ fn a_mount_keeps_what_it_wears_when_it_is_hurt_and_ridden() ! Error {
 }
 
 // What is in the mob's hands, or 0.
+// It is four blocks wide, and the stand with its body in the middle: a game draws none that is out of sight, as it is for who looks down past it.
+@test
+fn who_sits_on_a_happy_ghast_sees_its_stand_in() {
+    for client in [340, 754, 761] {
+        var c = joined(client, 8usize)
+        var login = Writer.new()
+        login.i32(9)
+        login.bool(false)
+        _ = c.gets("login", login)
+        _ = c.spawns_a("happy_ghast", 5, 0.0)
+        let count = |all: List<(String, List<u8>)>, name: str| all.count(|p| p.0 == name)
+        assert(count(c.gets("entity_metadata", one_entry_of(5, 0, 0, 0)), "spawn_entity") > 0, "{client}")
+        // Somebody else on it changes nothing, and the player does wherever they sit.
+        assert(count(c.gets("set_passengers", ridden_by(5, [8])), "entity_destroy") == 0usize, "{client}")
+        assert(count(c.gets("set_passengers", ridden_by(5, [8, 9])), "entity_destroy") == 1usize, "{client}")
+        assert(count(c.gets("set_passengers", ridden_by(5, [8])), "spawn_entity") > 0, "{client}")
+    }
+}
+
 fn in_hands(main: i32, other: i32) -> Writer {
     var w = Writer.new()
     w.varint(GOLEM)
