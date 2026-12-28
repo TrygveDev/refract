@@ -389,7 +389,8 @@ fn furthest(client: i32, rower: i32, late: usize, from: usize, stall: usize) -> 
         if ticks == 0 { continue }
         if tick >= late and told[tick - late] != goal {
             goal = told[tick - late]
-            nods = 3
+            // From 1.13 on it turns a head over three ticks.
+            nods = if client < 393 { 1 } else { 3 }
         }
         for _ in 0usize..ticks {
             if nods == 0 { break }
@@ -404,10 +405,12 @@ fn furthest(client: i32, rower: i32, late: usize, from: usize, stall: usize) -> 
 @test
 fn a_boat_that_turns_fast_is_never_askew() {
     // Up to almost half a second behind.
-    for late in 1usize..10 { assert(furthest(754, ME, late, 0, 0) < 45.0, "{late}") }
-    for client in [754, 770] { for late in 0usize..2 { assert(furthest(client, OTHER, late, 0, 0) < 20.0, "{client} {late}") } }
+    for (client, latest) in [(754, 10usize), (340, 9)] { for late in 1usize..latest { assert(furthest(client, ME, late, 0, 0) < 45.0, "{client} {late} {furthest(client, ME, late, 0, 0)}") } }
+    for client in [340, 754, 770] { for late in 0usize..2 { assert(furthest(client, OTHER, late, 0, 0) < 20.0, "{client} {late}") } }
     // Nor after a picture that took up to half a second, also if it turned faster and faster just then.
-    for late in 1usize..8 { for from in [3usize, 6, 10, 15, 30] { for stall in [4usize, 8, 10] { assert(furthest(754, ME, late, from, stall) < 50.0, "{late} {from} {stall}") } } }
+    for (client, latest) in [(754, 8usize), (340, 7)] {
+        for late in 1usize..latest { for from in [3usize, 6, 10, 15, 30] { for stall in [4usize, 8, 10] { assert(furthest(client, ME, late, from, stall) < 50.0, "{client} {late} {from} {stall} {furthest(client, ME, late, from, stall)}") } } }
+    }
 }
 
 @test
