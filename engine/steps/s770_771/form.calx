@@ -332,8 +332,8 @@ impl Form {
             parts.push(one.label.copy())
             parts.push(literal(": "))
         }
-        parts.push(one.written(if let Control.Range(from, to, _) = one.control { "Write a number from {digits(from)} to {digits(to)} behind the command, and press Enter." } else { String("Write your answer behind the command, and press Enter.") }))
-        return [joined(parts), quiet("Open the chat to click on that word.")]
+        parts.push(one.written(if let Control.Range(from, to, _) = one.control { "Enter a number from {digits(from)} to {digits(to)} after the command. Press Enter." } else { String("Type your answer after the command. Press Enter.") }))
+        return [joined(parts), quiet("Open chat and click the yellow word.")]
     }
 
     // The number of `word`.
@@ -390,7 +390,7 @@ impl Form {
 
     fn no_number(self, i: usize) -> Tag {
         let Control.Range(from, to, _) = self.inputs[i].control else return literal("")
-        return quiet("That has to be a number from {digits(from)} to {digits(to)}.")
+        return quiet("Enter a number from {digits(from)} to {digits(to)}.")
     }
 
     /// What the player is to write in the anvil.

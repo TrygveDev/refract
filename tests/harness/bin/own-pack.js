@@ -33,14 +33,14 @@ const WORN = ['stone_sword']
 /** Refract's pack has the first of these from 1.13 on, and the second, which lends more states than most, before. Without one it has no blocks are looked at. */
 const BLOCKS = ['tnt', 'light_weighted_pressure_plate']
 /** What it says of a pack that is over the limit, on 1.20.2 and older. */
-const LARGE = /larger than the \d+ MB of newer_textures_joined_mb/
+const LARGE = /exceeds the \d+ MB limit in newer_textures_joined_mb/
 /** What Refract says once it knows what the server's own pack leaves, or that it can't tell. */
-const SAID = /Beside the server's own resource pack|see stand-ins for newer items|without the newer textures/
+const SAID = /With the server's own resource pack|see older items because|without the newer textures/
 /** What it says when the machine lost the same step five times in a row. */
 const BUSY = /too busy to finish it/
 /** What it says once the pack with the newer sounds is up, or that it can't be made. */
-const SOUNDS = /hear newer sounds as they are/
-const NO_SOUNDS = /hear the closest old sounds for newer ones/
+const SOUNDS = /get newer sounds when they join/
+const NO_SOUNDS = /hear older sounds because/
 /** As many calls may be over their time in a minute (engine/textures/turns.calx). Calcite turns a plugin off after five. */
 const TURNS = 3
 
@@ -117,5 +117,5 @@ run(async () => {
   }
   writeJson(values.out, rows)
   const tooMany = r => values.sounds ? r.inAMinute > TURNS || !SOUNDS.test(r.sounds) : r.over.length
-  return rows.some(r => r.error || tooMany(r) || r.files !== 'none' && ![JOINED, LARGE, /Beside/].some(l => l.test(r.said))) ? 1 : 0
+  return rows.some(r => r.error || tooMany(r) || r.files !== 'none' && ![JOINED, LARGE, /With the server's own resource pack/].some(l => l.test(r.said))) ? 1 : 0
 })

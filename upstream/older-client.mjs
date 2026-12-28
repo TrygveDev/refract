@@ -117,7 +117,7 @@ export async function olderSessionClient (protocol, port, attempt, timeoutMs = 2
   bot.on('messagestr', (text, type, _, sender) => {
     // Where the server wants chat signed, it answers a game that can't with why. Whoever is told so has to stay in.
     // The same goes for a command with words of their own, and every other command works.
-    if (attempt.keys && sent && /only takes signed chat/.test(text)) {
+    if (attempt.keys && sent && /requires signed chat/.test(text)) {
       refusals++
       if (refusals === 1) bot.chat('/me waves')
       if (refusals === 2) bot.chat('/help')

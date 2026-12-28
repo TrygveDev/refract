@@ -354,7 +354,7 @@ pub fn want<H: Host>(h: mut H, url: String, protocol: i32, theirs: Own, last_tim
     var job = Job { url: url.copy(), protocol: first, theirs: theirs.copy(), sha1: sha1_of(last_time, first, theirs.list) }
     let limit = if theirs.parts { most } else { most.min(AT_ONCE) }
     if theirs.size > limit {
-        job.over = "it is larger than {if theirs.size > most { "the {most / 1000000} MB of newer_textures_joined_mb" } else { "the 1 MB there may be where its web server can't hand out parts of a file" }}"
+        job.over = "the pack exceeds {if theirs.size > most { "the {most / 1000000} MB limit in newer_textures_joined_mb" } else { "1 MB and the web server cannot send parts of a file" }}"
         // Whether a copy is needed isn't known yet, unless that is too much to ask.
         if not job.is_copy() {
             job.stage = Stage.Failed
@@ -365,7 +365,7 @@ pub fn want<H: Host>(h: mut H, url: String, protocol: i32, theirs: Own, last_tim
         }
     } else if not job.is_copy() and theirs.size + pack.size > most_for(first) {
         // The pack of both is no larger than the two, and only a file that both have makes it smaller.
-        job.over = "with them it would be over the {most_for(first) / 1048576} MB their game takes"
+        job.over = "the combined pack would exceed the {most_for(first) / 1048576} MB game limit"
         job.stage = Stage.Failed
         h.say("Players on {games(first)} get {whose(url)} without the newer textures: {job.over}")
     }
@@ -682,9 +682,9 @@ fn served<H: Host>(h: mut H, now: mut Now, at: usize, answer: Answer) ! String {
     _ = tell_some(mut h, mut now)
     let (what, size) = (whose(its.url), "{answer.size / 1000} KB")
     if its.is_copy() {
-        h.say("Players on 1.20.3 to 1.21.8 get a copy of {what}, {size}, because their games can't read what it says of its format")
+        h.say("Players on 1.20.3 to 1.21.8 get a copy of {what} ({size}). Their game cannot read the original format information")
     } else {
-        h.say("Players on {describe(its.protocol)} get {what} and the newer textures in one, {size}")
+        h.say("Players on {describe(its.protocol)} get {what} and the newer textures in one file ({size})")
     }
     try h.ask(Ask.Write(String(KNOWN), known_now(now).to_bytes()), number_of(GONE, at, 0))
     if not its.is_copy() { h.joined(its.url, its.protocol, its.theirs) }
@@ -729,7 +729,7 @@ fn failed<H: Host>(h: mut H, now: mut Now, at: usize, why: String) {
     now.jobs[at].waiting = []
     let what = whose(now.jobs[at].url)
     if now.jobs[at].needed {
-        h.warn("Players on 1.20.3 to 1.21.8 see neither {what} nor the newer textures. Their games can't read what it says of its format, and there is no copy they can read: {why}")
+        h.warn("Players on 1.20.3 to 1.21.8 see neither {what} nor the newer textures. Their game cannot read the original format information. Refract could not make a compatible copy because {why}")
     } else if not now.jobs[at].is_copy() {
         h.warn("Players on {describe(now.jobs[at].protocol)} get {what} without the newer textures: {why}")
     }
@@ -1251,7 +1251,7 @@ fn a_pack_that_changes_meanwhile_is_left_alone() {
 @test
 fn only_a_pack_that_isnt_too_large_is_taken() {
     let fresh = pretend(0)
-    for (most, parts, why) in [(0usize, true, ""), (500000, true, "the 0 MB of newer_textures_joined_mb"), (10000000, false, "")] {
+    for (most, parts, why) in [(0usize, true, ""), (500000, true, "the 0 MB limit in newer_textures_joined_mb"), (10000000, false, "")] {
         var h = fresh.copy()
         h.parts = parts
         h.comes(47, most)
@@ -1279,7 +1279,7 @@ fn the_pack_of_both_is_no_larger_than_the_game_takes() {
             var h = Pretend {}
             let theirs = Own { list: String("00"), size: most_for(first) - pack.size + over, start: 5, len: 5, count: 1, parts: true }
             for protocol in pack.protocols { want(mut h, String(URL), protocol, theirs, String(), 1 << 30) }
-            assert(h.log.len() == lines and h.log.all(|l| l.contains("on {games(first)} get") and l.contains("MB their game takes")), "{first}: {h.log}")
+            assert(h.log.len() == lines and h.log.all(|l| l.contains("on {games(first)} get") and l.contains("MB game limit")), "{first}: {h.log}")
             assert(recalled(h).jobs.len() == 1usize and (recalled(h).waits == 0) == (over > 0), "{first}")
         }
     }
@@ -1327,7 +1327,7 @@ fn a_pack_for_newer_games_alone_is_copied_for_those_that_cant_read_it() {
     h = fresh.copy()
     h.comes(765, 500000)
     _ = h.runs()
-    assert(h.serves.is_empty() and h.log.len() == 1usize and h.log[0].contains("no copy they can read: it is larger than the 0 MB"), "{h.log}")
+    assert(h.serves.is_empty() and h.log.len() == 1usize and h.log[0].contains("could not make a compatible copy because the pack exceeds the 0 MB"), "{h.log}")
 }
 
 @test

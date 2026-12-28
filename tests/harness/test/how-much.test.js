@@ -8,7 +8,7 @@ import { above } from '../../../tools/textures/mappings.js'
 import { alike, outside } from '../../../tools/blocks/boxes.mjs'
 import { known, mostMet } from '../../../tools/blocks/met.mjs'
 import { shapesOf } from '../../../tools/blocks/shapes.mjs'
-import { allItCan, formless, formsFor, goesAs, outOfReach, sentAs } from '../lib/block-acts.js'
+import { allItCan, formless, formsFor, goesAs, nearerOnes, outOfReach, sentAs } from '../lib/block-acts.js'
 import { blocksPage, everyBlock, withoutForm } from '../lib/block-acts-page.js'
 import { atMost, bots, familyRows, holds, inShort, page, sentencesFor, share, shortTable, whatDiffers, withTable, wordsFor } from '../lib/compatibility-page.js'
 import { asAnother } from '../lib/entity-looks.js'
@@ -232,18 +232,26 @@ test('only what a game can\'t have leaves its count, and what it can have a part
     return { gone: [...gone].sort(), part: [...blocks.keys()].filter(name => !gone.includes(name)).sort() }
   }
   // Red here is as in the test above: look what changed, and if one of these is nearer now, this list and the pages get shorter by it.
-  const plants = ['bush', 'cactus_flower', 'red_shrub', 'short_dry_grass']
-  const forms = [...SHELVES, ...STATUES]
-  for (const id of [773, 774, 775, 776, 777]) assert.deepEqual(on(id), { gone: [], part: [] }, `protocol ${id}`)
-  for (const id of [771, 772]) assert.deepEqual(on(id), { gone: forms.toSorted(), part: [] }, `protocol ${id}`)
-  assert.deepEqual(on(770), { gone: [...forms, 'dried_ghast'].sort(), part: [] })
-  for (const id of [764, 765, 766, 767, 768, 769]) assert.deepEqual(on(id), { gone: [...forms, 'dried_ghast'].sort(), part: plants }, `protocol ${id}`)
-  assert.deepEqual(on(763), { gone: [...forms, 'dried_ghast'].sort(), part: [...plants, 'pink_petals'].sort() })
-  assert.deepEqual(on(762), { gone: [...forms, 'dried_ghast', 'sniffer_egg'].sort(), part: [...plants, 'pink_petals'].sort() })
+  const same = (ids, gone, part) => { for (const id of ids) assert.deepEqual(on(id), { gone: gone.toSorted(), part: part.toSorted() }, `protocol ${id}`) }
+  const forms = ['icicle', 'ice_crystal', 'straw_bed', ...SHELVES, ...STATUES]
+  same([777], ['icicle', 'ice_crystal'], [])
+  same([773, 774, 775, 776], ['icicle', 'ice_crystal', 'straw_bed'], ['red_shrub'])
+  same([771, 772], forms, ['red_shrub'])
+  same([770], [...forms, 'dried_ghast'], ['red_shrub'])
+  const plants = ['red_shrub', 'bush', 'cactus_flower', 'short_dry_grass', 'tall_dry_grass', 'leaf_litter', 'firefly_bush']
+  same([769], [...forms, 'dried_ghast'], plants)
+  const pale = [...plants, 'resin_clump', 'open_eyeblossom', 'closed_eyeblossom']
+  same([768], [...forms, 'dried_ghast'], pale)
+  same([765, 766, 767], [...forms, 'dried_ghast'], [...pale, 'pale_hanging_moss'])
+  // Up to 1.20.2 a straw bed goes as a daylight detector, and snow would be nearer.
+  const older = [...forms.filter(name => name !== 'straw_bed'), 'dried_ghast']
+  same([764], older, [...pale, 'pale_hanging_moss'])
+  same([763], older, [...pale, 'pale_hanging_moss', 'pink_petals'])
+  same([762], [...older, 'sniffer_egg'], [...pale, 'pale_hanging_moss', 'pink_petals', 'pitcher_plant', 'torchflower_crop'])
   for (const [id, { blocks: some, gone }] of except) {
     if (id < SINCE) assert.equal(some.size, 0, `protocol ${id}`)
-    // No block of that game has the form of any of them, which another program says too.
-    for (const name of some.keys()) assert.ok(none.get(id).has(name), `${name} on ${id}`)
+    // No block of that game has the form of any of them, which another program says too, or it is said which.
+    for (const [name, { nearer, unfit }] of some) assert.ok(none.get(id).has(name) || nearer.size || unfit.size, `${name} on ${id}`)
     // What acts otherwise is out of the count, right in all that can be, or missing, and nothing is two of these.
     if (id >= 778) continue
     const { count, of } = numbers.get(id).use.blocks
@@ -252,22 +260,34 @@ test('only what a game can\'t have leaves its count, and what it can have a part
   }
 })
 
-test('a block stays missing as long as its game has one that is nearer', () => {
+test('a block stays missing as long as its game has one that is nearer and could be used', () => {
   const missing = (id, ...names) => assert.deepEqual([...allItCan(id, names).keys()], [], `protocol ${id}`)
-  missing(776, 'red_shrub', 'ice_crystal') // a bush and an amethyst cluster have their form, and players meet all of those
-  missing(777, 'icicle') // no block has the form of its tip, and one has that of its middle
-  missing(776, 'straw_bed') // as low as four layers of snow, at its foot
-  missing(765, 'heavy_core') // a skull has its form, and shows no cracks
+  missing(765, 'heavy_core') // a skull has its form, and a display would hide it, though it shows no cracks
+  missing(769, 'wildflowers') // and pink petals would lie under a display of them
+  missing(764, 'straw_bed') // four layers of snow are as low as its foot, and nothing has to be further off for that
   // Nobody bumps into what a shelf mushroom goes as, and they would into a real one. No block has its form, but one that stops a player would be nearer.
   assert.ok(none.get(776).has('shelf_mushroom'))
   missing(776, 'shelf_mushroom')
-  assert.deepEqual(allItCan(763, ['pink_petals']).get('pink_petals'), { body: 0, outline: 8, both: 0, of: 16 })
+  assert.deepEqual(['body', 'outline', 'both', 'of'].map(k => allItCan(763, ['pink_petals']).get('pink_petals')[k]), [0, 8, 0, 16])
+})
+
+test('what players meet as itself can\'t be lent, unless its game has it twice', () => {
+  const nearer = (id, name) => Object.fromEntries(nearerOnes(id, name).nearer)
+  assert.deepEqual(nearer(777, 'ice_crystal'), { amethyst_cluster: false })
+  assert.deepEqual(nearer(776, 'red_shrub'), { bush: false })
+  // A skull with a signal looks like one without, and there is none with it before 1.20.2.
+  assert.deepEqual([764, 763].map(id => nearer(id, 'heavy_core').skeleton_skull), [true, false])
+  // Snow is right in the one, and two pixels off in the other where a trapdoor is one off in both.
+  assert.deepEqual([...nearerOnes(776, 'straw_bed').other], ['snow'])
+  // A sugar cane is as thick as an icicle at its top, and there are sixteen of the same, but it breaks at one click.
+  assert.equal(nearerOnes(777, 'icicle').unfit.get('sugar_cane'), 'breaks at one click')
+  assert.equal(nearerOnes(769, 'tall_dry_grass').unfit.get('cave_vines'), 'is climbed')
 })
 
 test('the list says what left the count of each version, and why', () => {
   const text = listOf(except).join('\n')
   const row = rowsOf(text, ['Version', 'Blocks not counted']).find(r => r.Version === '1.19.4')
-  assert.deepEqual([row['Blocks not counted'], row['Blocks counted by a part']], ['23', '5'])
+  assert.deepEqual([row['Blocks not counted'], row['Blocks counted by a part']], ['25', '14'])
   // Each name is there with a reason, and for just the versions it goes for.
   const rows = rowsOf(text, ['Blocks', 'Versions', 'Not counted', 'Why'])
   assert.ok(rows.length >= 5)

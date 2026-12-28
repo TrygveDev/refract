@@ -25,11 +25,11 @@ export const COPIED = /get a copy of the .*resource pack/
 export const DROPPED = /Invalid pack metadata in .*ignoring all/
 
 /** What it logs when it has made a pack with the newer sounds, for the first player who could use one. */
-export const SOUNDS_MADE = /who join from now on hear newer sounds as they are: (\d+) recordings/
+export const SOUNDS_MADE = /get newer sounds when they join\. The pack includes (\d+) recordings/
 /** What it logs when it has made the pack with the largest music discs, which a game fetches while its player goes on. */
-export const DISCS_MADE = /fetch the largest music discs too, once while they play: (\d+) from Mojang/
+export const DISCS_MADE = /also download the largest music discs while their players play\. The pack includes (\d+) recordings/
 /** The same, if the server's own pack is in it too. */
-export const SOUNDS_WITH_OWN = /hear newer sounds as they are: .* with the (?:server's own resource pack|resource pack of a plugin)/
+export const SOUNDS_WITH_OWN = /get newer sounds when they join\. .* with the (?:server's own resource pack|resource pack of a plugin)/
 
 /** The server's own pack on its way to the game, in Refract's trace. */
 export const OWN_SENT = /S>C \w+ add_resource_pack/

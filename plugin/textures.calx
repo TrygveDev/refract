@@ -365,7 +365,7 @@ pub fn find(net: NetCtx, connection: Connection, protocol: i32, settings: mut Se
     }
     settings.pack_coming = e.code == STATUS_NOT_FOUND and wanted(settings)
     if e.code == STATUS_DENIED and settings.flag(setting_for(protocol)) {
-        if let err(_) = net.log(LOG_LEVEL_WARN, "A player gets no newer textures: Calcite can't tell at which address their game reached it. Behind a proxy, set plugin-resource-pack-url in calcite.properties") { return }
+        if let err(_) = net.log(LOG_LEVEL_WARN, "A player missed the pack because Calcite could not determine the server address. Behind a proxy, set plugin-resource-pack-url in calcite.properties") { return }
     }
 }
 

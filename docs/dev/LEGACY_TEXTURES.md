@@ -693,11 +693,11 @@ install something, which is what Refract is there to avoid.
 
 | | |
 |---|---|
-| A pack | 6.8 to 7.3 MB with 14,000 to 15,200 files on 1.9 to 1.12.2, 5.5 MB on 1.13.2, 4.4 on 1.14.4, 4.1 on 1.16.5, 3.4 on 1.18.2, 2.9 on 1.20.1, 2.6 on 1.21.1, 1.5 on 1.21.11 and 0.1 on 26.3. 1.8.9 has 0.6. In 0.3.0, without the shapes of newer mobs, 1.9.4 had 4.1 MB and 1.16.5 2.3, most of it the models of displays. A game fetches it once and keeps it |
+| A pack | 6.9 to 7.4 MB with 13,900 to 15,100 files on 1.9 to 1.12.2, 5.8 MB on 1.13.2, 4.5 on 1.14.4, 4.2 on 1.16.5, 3.5 on 1.18.2, 2.9 on 1.20.1, 2.6 on 1.21.1, 1.5 on 1.21.11 and 0.1 on 26.3. 1.8.9 has 0.6. In 0.3.0, without the shapes of newer mobs, 1.9.4 had 4.1 MB and 1.16.5 2.3, most of it the models of displays. A game fetches it once and keeps it |
 | Fetched on the first start | 3 MB in 29 parts, out of a client of 42.6 MB |
-| On the server's disk | 100 MB, every version's pack, and 6.6 MB in the pieces they are made of |
+| On the server's disk | 104 MB, every version's pack, and 7.1 MB in the pieces they are made of |
 | In the plugin | 7.5 MB before the file is packed: the recipe for the packs and the table of what to send as what |
-| From the server's start to finished packs | 27 to 31 s on GitHub's machines, Linux, Linux ARM64 and Windows (run 52280938025), with 546 steps. It is 591 now, two seconds more, 304 of which change files, most of them the shapes of newer mobs and since the last ones [their pictures](#how-long-a-game-loads). For a while on 28 December 2026 it was 38 to 39 s and 757 steps (run 52218972255), when each mob took a step of its own. Before the shapes it was 2.3 s, some fifty ticks, and 2.8 s with eight times as many programs running as the machine has cores (run 51060302527). Since 1.9 to 1.13.2 have the newer blocks and food too it is some seventy ticks, 3 to 4 s in run 51193965111. The models of displays over stand-ins made it 88, smaller steps 117, the models for armor stands 138, and those of 1.9 to 1.13.2 and of whole fences 185. With the recipe that has everything worked out it is 134, 6.7 s (counted in `making.calx`, not measured on a server). It was 18 s up to 0.2.0. Starting and joining don't wait |
+| From the server's start to finished packs | 27 to 31 s on GitHub's machines, Linux, Linux ARM64 and Windows (run 52280938025), with 546 steps. It is 591 now, two seconds more, 304 of which change files, most of them the shapes of newer mobs and since the last ones [their pictures](#how-long-a-game-loads). Happy ghasts and glow squids up to 1.19.3 add seven to that (counted in `making.calx`). For a while on 28 December 2026 it was 38 to 39 s and 757 steps (run 52218972255), when each mob took a step of its own. Before the shapes it was 2.3 s, some fifty ticks, and 2.8 s with eight times as many programs running as the machine has cores (run 51060302527). Since 1.9 to 1.13.2 have the newer blocks and food too it is some seventy ticks, 3 to 4 s in run 51193965111. The models of displays over stand-ins made it 88, smaller steps 117, the models for armor stands 138, and those of 1.9 to 1.13.2 and of whole fences 185. With the recipe that has everything worked out it is 134, 6.7 s (counted in `making.calx`, not measured on a server). It was 18 s up to 0.2.0. Starting and joining don't wait |
 | What a step of making them takes on the tick | 1.7 ms at most on twelve of GitHub's machines ([each kind of step](#in-small-steps)), of the 10 ms Calcite gives a plugin. After five faults in a minute Calcite turns a plugin off, and [a step that is lost](#how-it-works) is taken again in smaller ones |
 | Looking into a server's own pack, on 1.20.4 and 1.21.1 (`own-pack.js`, run 51072477745) | 0.7 seconds after the player joined for a pack with 100 to 2,000 files, 1 second with 10,000 and 2 with 40,000. The longest call took 4.4 ms. In one call, as it was before, it took 5.2 to 6.6 ms with up to 10,000 files, and with 40,000 it was dropped and the player waited 30 seconds for nothing (run 51068821391) |
 | Making one pack of the server's own and ours, on 1.8.9, 1.12.2, 1.13.2, 1.16.5 and 1.20.1 (`own-pack.js`, runs 51073023857, 51073682085, 51075857844 and 51081175096) | 0.9 to 1.3 seconds after the first player joined for a small pack, 5 to 6 seconds for 7.5 to 10 MB with 30,000 to 40,000 files. The longest call took 4.3 ms, and 5.3 on 1.13.2. Since 1.9 to 1.13.2 have nearly every newer item in its own look it is 6.2 to 6.9 ms there and as before on the others (run 51197459529), at a join on a server without a pack of its own too: when the client says it has the pack, the first of what was held for it goes out in the same call, the stonecutter's recipes with it. A player's packet may take 20 |
@@ -733,9 +733,10 @@ a time says nothing without the processor it is from. 1.13.2 makes the copies an
 |---|---|---|---|---|---|---|
 | The game alone | 0.21 million | 0.23 | 0.23 | 0.23 | 0.24 | 0.30 |
 | With the pack before, on 28 December 2026 | 0.26 | 4.18 | 4.12 | 3.96 | 3.92 | 3.76 |
-| With the pack now | 0.26 | 2.56 | 2.54 | 2.39 | 2.35 | 2.27 |
+| With the pictures laid out | 0.26 | 2.56 | 2.54 | 2.39 | 2.35 | 2.27 |
+| With happy ghasts and glow squids too, as it is now | 0.26 | 2.74 | 2.72 | 2.57 | 2.53 | 2.44 |
 | Empty ones in the first copy, which has a quarter as many, before | 0.02 | 0.66 | 0.65 | 0.63 | 0.62 | 0.59 |
-| and now | 0.02 | 0.09 | 0.09 | 0.07 | 0.07 | 0.07 |
+| and now | 0.02 | 0.10 | 0.10 | 0.08 | 0.08 | 0.08 |
 
 **What is done about it** (`tools/textures/packing.js`, `laid_out` in `engine/textures/picture.calx`). The models of a mob show about a quarter of its picture, and these games take only square ones, so most of what they made copies of was never seen. Now `build.js` finds out which sides the
 models of each shape show, lays them out next to each other on the smallest square that holds them, and the recipe says where each went (section 15). The server cuts the pictures, and the models it makes say the new places. Shapes that share a picture share the layout, and
@@ -748,6 +749,9 @@ What is left between the pieces has a color of the picture and isn't empty, for 
 (`setBlurMipmap(false, false)` around it, *read in the jars* of 1.9.4, 1.12.2 and 1.13.2). *Seen* as well, in Mojang's own 1.9.4, 1.12.2 and 1.13.2 (scene `thin-parts-in-snow.json`, runs 52292488059 and 52292492754, beside the packs before in 52290948348 and 52290952581): with the setting for smaller copies
 at 4 and at 0 a creaking and a bogged are the same to the dot, 4, 30 and 60 blocks away, while the snow around them changes. Beside the packs before, 200 of the 161,700 dots around them differ near by, all where one dot of the picture meets the next, and 4 of 2,232 at 30 blocks. The single dots that stood beside the edges of
 a mob's parts are gone, 4 around those two and none now, because what lies beside a piece in the picture is the piece's own edge. A pack of the player's own or of the server's changes nothing about it (runs 52292497397 and 52292501748). The seven windows are the same to the dot, but for the shine that moves over an enchanted sword (run 52297008438 beside 52296262358).
+
+**A side that is lost is a hole in the mob**, and a model just leaves out what has no place on its square. So `build.js` counts the sides of each model before and after, and stops when one is missing (`lost` in `packing.js`). That happened to the happy ghast, whose picture and harnesses have
+twice as many dots each way as its model counts (`finer` in `picture.calx`): three of its six sides were gone, *seen* on 1.9.4, 1.12.2 and 1.13.2 (run 52367870740), and nothing in `ci` said so. It is whole since (run 52381958426).
 
 **The limit.** `packing.test.js` fails in `ci` when a game up to 1.13.2 has more than 2.8 million dots on its large picture, or more than 110,000 empty ones in the first copy. `build.js` counts both and writes them to `made.json`. A new mob needs nothing by hand, as its picture is laid out like
 the others. If the test fails, look first for a picture that isn't laid out: an item of its own, with much around it that nobody sees. Fill that as the windows are (`solid_behind`), or cut it. Raise the limit only with times from Intel and AMD beside it.
@@ -1254,7 +1258,7 @@ Calcite gives all calls of a plugin in one tick 10 ms together, and a slow serve
 128. For each pack and batch the recipe says how much the pack has before it: files, bytes, and bytes of the list at the end of the zip. So a step can begin and end at any of them, and knows beforehand how much work one is. Up to 0.3.0
 a step went through the recipe to find its place, and the more the packs had, the longer that took: up to 11 ms.
 
-**The pieces.** What the files come from, 6.6 MB, is in 89 pieces of at most 86 KB, each a file (`textures/piece-…`). In every pack the files lie in the order they have in the pieces, so a step reads one piece and adds what is in it to
+**The pieces.** What the files come from, 7.1 MB, is in 92 pieces of at most 86 KB, each a file (`textures/piece-…`). In every pack the files lie in the order they have in the pieces, so a step reads one piece and adds what is in it to
 as many packs as there is room for. They stay after the packs are made, because Calcite can only read a whole file: a pack of 4 MB took 4 ms to read alone. A pack with the server's own files, one with sounds and one that was lost are all made
 from the pieces, and no step of any of them opens a finished pack.
 
@@ -1335,7 +1339,7 @@ A web server that can't hand out part of a file gives all of it to each piece, s
 - **The server's own port hands out the whole pack**, which is why there is a limit, `newer_textures_joined_mb`: 25 as it comes, 50 at most. A game keeps the file, so each player costs that once. A server in a data center doesn't
   notice, but at home with 20 Mbit/s up 25 MB takes ten seconds, in which everyone else's game may lag. Calcite publishes up to 250 MiB.
 - **A game takes a pack only up to a size**: 50 MB (52,428,800 bytes) in 1.8 to 1.14.4, 100 MB in 1.15 to 1.17.1 and 250 MB from 1.18 on (*read in code*, `most_for` in `engine/textures/joined.calx`).
-  The setting counts the server's pack alone, and Refract's comes on top, so with 50 a pack of more than 42.7 MB would be too much for 1.9 to 1.9.4 and one of more than 46.1 for 1.14.4. No pack is made for those games
+  The setting counts the server's pack alone, and Refract's comes on top, so with 50 a pack of more than 42.9 MB would be too much for 1.9 to 1.9.4 and one of more than 45.7 for 1.14.4. No pack is made for those games
   then. They get the server's own alone, and the log says so for each.
 - **Disk.** There are 18 packs of Refract's up to 1.20.2, and Calcite keeps a copy of each that is up. So with every version seen a pack of 10 MB takes 360 MB, one of 25 MB 900, and once more its own size for its pieces. Each is made only when its first
   player comes. A plugin may have 1 GiB up at a time, which 18 packs of 50 MB and Refract's own stay below. Those with [the newer sounds](#the-newer-sounds) in them come on top, as far as that goes.

@@ -82,6 +82,13 @@ recording over and over sounds wrong. The best for its size comes first, up to 5
 isn't fetched, and a sound only the game itself plays, such as those of its own digging, is worth nothing here. `engine/gen/sounds.bin` has names, sizes and SHA-1s, no
 recording.
 
+`beside.js` measures how much of an older block would still be seen under a display of a newer one, in the models of the newest client, and writes `beside.json`. The numbers on the versions need it: a block that would show
+can't lend its form ([what isn't counted](../../docs/dev/TESTING.md#what-isnt-counted)). Run it when a test names a block it doesn't know:
+
+```sh
+node tools/textures/beside.js
+```
+
 **For a new Minecraft version:** change `VERSION` in `jar.js` and the folder in `data.js`, give the version that
 is now the second newest its line in `clients.js`, run `build.js` and `sounds.js --write`, and commit `made.json` with what they
 wrote in `engine/gen`. A new kind of item model stops it with the item's name.

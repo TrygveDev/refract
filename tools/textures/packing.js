@@ -104,7 +104,7 @@ export const isSquare = f => f.kind === 7 && !!(f.how.worn & FILLED)
 
 /**
  * Lays out what the mobs of `packs` show in the games that `isSquare` is for. `made` gives the text that comes out of one of those changes, and `newest` is the jar the pictures are from. What a pack
- * has of them is another change then, and the layouts come back, for `plan`.
+ * has of them is another change then. The `layouts` come back, for `plan`, and `sides`, for `lost`: how many sides with something to see each model has, under the key of its new change.
  */
 export function layOut (packs, newest, made) {
   // Shapes that some picture is on have one layout: a camel sits as another shape than it stands.
@@ -135,6 +135,7 @@ export function layOut (packs, newest, made) {
     }
   }
   const layouts = []
+  const sides = new Map()
   const numbers = new Map()
   const seen = new Map()
   for (const [shape, { pictures, changes }] of shapes) {
@@ -148,7 +149,9 @@ export function layOut (packs, newest, made) {
       for (let y = b; y < d; y++) for (let x = a; x < c; x++) if (at[(y % height) * width + x % width] > UNSEEN) return true
       return false
     })
-    seen.set(shape, rects.filter(isSeen))
+    const its = rects.filter(isSeen)
+    seen.set(shape, its)
+    for (const [key, lines] of changes) changes.set(key, lines.map(line => shown(line, side).filter(r => its.some(s => within(r, s))).length))
   }
   for (const [shape] of shapes) {
     const group = groupOf(shape)
@@ -176,9 +179,20 @@ export function layOut (packs, newest, made) {
         const [, shape] = SHAPE.exec(path)
         const laid = numbers.get(groupOf(shape))
         const shows = layouts[laid].pieces.flatMap(([x, y, w, h], i) => seen.get(shape).some(r => within(r, [x, y, x + w, y + h])) ? [i] : [])
-        p.files.set(path, { ...f, how: { ...f.how, laid, shows } })
+        const now = { ...f, how: { ...f.how, laid, shows } }
+        sides.set(keyOf(now), { path, counts: shapes.get(shape).changes.get(keyOf(f)) })
+        p.files.set(path, now)
       }
     }
   }
-  return layouts
+  return { layouts, sides }
+}
+
+/** The first model that has lost a side with something to see now that its picture is laid out: a game shows such a mob with a hole. `sides` is from `layOut`, and `made` gives the text of a change by its key. */
+export function lost (sides, made) {
+  for (const [key, { path, counts }] of sides) {
+    const lines = made(key).toString('utf8').split('\n').filter(Boolean)
+    const at = counts.findIndex((n, i) => shown(lines[i] ?? '{}', 16).length < n)
+    if (at >= 0) return `${path} has ${shown(lines[at] ?? '{}', 16).length} of the ${counts[at]} sides of model ${at}`
+  }
 }

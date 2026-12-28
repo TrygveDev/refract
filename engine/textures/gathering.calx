@@ -465,7 +465,7 @@ pub fn want_with<H: Host>(h: mut H, protocol: i32, url: String, theirs: Own) {
     var size = theirs.size + pack.size + LINES_OF_SOUNDS
     for one in recordings_for(protocol) { size += one.size }
     if size > most_for(protocol) {
-        h.say("Players on {games(protocol)} hear the closest old sounds for newer ones: with {whose(url)}, the newer textures and the newer sounds, theirs would be over the {most_for(protocol) / 1048576} MB their game takes")
+        h.say("Players on {games(protocol)} hear older sounds because the pack with {whose(url)}, newer textures and newer sounds would go over the {most_for(protocol) / 1048576} MB game limit")
         return
     }
     while not has_room(now, some(theirs.copy()), size) {
@@ -476,7 +476,7 @@ pub fn want_with<H: Host>(h: mut H, protocol: i32, url: String, theirs: Own) {
             now.jobs[at].most = 0
             continue
         }
-        h.say("Players on {games(protocol)} hear the closest old sounds for newer ones: a pack for them with {whose(url)} in it would be more than Calcite hands out for one plugin")
+        h.say("Players on {games(protocol)} hear older sounds because adding {whose(url)} would exceed the space Calcite allows per plugin")
         return
     }
     let file = file_with(pack, theirs)
@@ -744,8 +744,8 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
             try h.ask(Ask.Write(String(KNOWN), known.join("").to_bytes()), number_of(GONE, 0, 0))
             let what = if job.onto == none { String("everything in that pack") } else { "{whose(job.url())} and the newer textures" }
             if job.discs {
-                h.say("The games of players on {games(job.protocol)} fetch the largest music discs too, once while they play: {files_for(job.protocol, discs: true)} from Mojang, {answer.size / 1000} KB")
-            } else { h.say("Players on {games(job.protocol)} who join from now on hear newer sounds as they are: {files_for(job.protocol)} recordings from Mojang, {answer.size / 1000} KB with {what}") }
+                h.say("Games on {games(job.protocol)} also download the largest music discs while their players play. The pack includes {files_for(job.protocol, discs: true)} recordings from Mojang, {answer.size / 1000} KB")
+            } else { h.say("Players on {games(job.protocol)} get newer sounds when they join. The pack includes {files_for(job.protocol)} recordings from Mojang, {answer.size / 1000} KB with {what}") }
             // The one of an older Refract isn't needed any more.
             try h.ask(Ask.List(String(FOLDER)), number_of(NAMES, 2, 0))
             next(mut h, mut now)
@@ -859,8 +859,8 @@ fn list_from(job: Job, now: mut Now, which: usize, clouds: bool) -> (List<u8>, u
 fn failed<H: Host>(h: mut H, now: mut Now, at: usize, why: String, tick: i64) {
     now.jobs[at].stage = Stage.Failed
     now.jobs[at].failed = tick
-    let what = if now.jobs[at].discs { "the closest old song for the largest music discs" } else { "the closest old sounds for newer ones" }
-    h.warn("Players on {games(now.jobs[at].protocol)} hear {what}: {why}. It is tried again for one who joins in ten minutes or later")
+    let what = if now.jobs[at].discs { "older songs from the largest music discs" } else { "older sounds" }
+    h.warn("Players on {games(now.jobs[at].protocol)} hear {what} because {why}. Refract will retry when a player joins in ten minutes or later")
     for file in [now.jobs[at].path(), String(HALFWAY)] {
         if let err(_) = h.ask(Ask.Delete(file.copy()), number_of(GONE, 0, 0)) { break }
     }
@@ -1245,7 +1245,7 @@ fn the_largest_discs_come_last_in_a_pack_of_their_own() {
     assert(h.has(765) and h.has(770) and not h.has(765, discs: true) and not h.has(770, discs: true))
     h.runs()
     assert(h.has(765, discs: true) and h.has(770, discs: true) and h.log.len() == 4usize and not h.looks, "{h.log}")
-    assert(h.log[2].starts_with("The games of players on 1.20.4 fetch the largest music discs too, once while they play: 6 from Mojang"), "{h.log}")
+    assert(h.log[2].starts_with("Games on 1.20.4 also download the largest music discs while their players play. The pack includes 6 recordings from Mojang"), "{h.log}")
     // The next start only serves them. A Refract with other textures or sounds makes the pack with the sounds anew, and finds the discs as they were.
     let fetches = h.fetches
     let known = String.from_utf8(h.files[KNOWN].copy())!
@@ -1320,7 +1320,7 @@ fn a_server_with_a_pack_of_its_own_has_the_sounds_behind_both() {
     h.starts()
     h.hears_of(there)
     h.runs()
-    assert(h.has_all(there) and h.log.len() == 1usize and h.log[0].contains("newer sounds as they are") and not h.looks, "{h.log}")
+    assert(h.has_all(there) and h.log.len() == 1usize and h.log[0].contains("get newer sounds when they join") and not h.looks, "{h.log}")
     let (fetches, calls) = (h.fetches, h.calls)
     // It is made once, and the next start only serves it. One with another pack of the server's goes.
     h.hears_of(there)
