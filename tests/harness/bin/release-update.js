@@ -21,6 +21,21 @@ const MADE = /who join from now on hear newer sounds as they are/
 const NOT_MADE = /hear the closest old sounds for newer ones/
 const UP = /Newer sounds are ready for players on/
 const WITHIN = 300000
+/** What stands in the world of 0.3.0 and has to stand there afterwards: put there, asked for. */
+const WORLD = [
+  ['forceload add 0 0 15 15'],
+  ['fill 0 -51 0 15 -51 15 minecraft:stone'],
+  ['setblock 2 -50 2 minecraft:copper_chest[facing=north]{Items:[{Slot:0b,id:"minecraft:mace",count:1,components:{"minecraft:enchantments":{"minecraft:density":3}}},{Slot:5b,id:"minecraft:resin_bricks",count:17}]}', 'data get block 2 -50 2'],
+  ['setblock 4 -50 2 minecraft:pale_oak_sign[rotation=4]{front_text:{messages:["one","two","three","four"]}}', 'data get block 4 -50 2'],
+  ['setblock 6 -50 2 minecraft:crafter{Items:[{Slot:4b,id:"minecraft:copper_ingot",count:9}]}', 'data get block 6 -50 2'],
+  ['setblock 8 -50 2 minecraft:chest[facing=west]{Items:[{Slot:0b,id:"minecraft:diamond_sword",count:1,components:{"minecraft:custom_name":"Old friend","minecraft:damage":100}}]}', 'data get block 8 -50 2'],
+  ['setblock 10 -50 2 minecraft:pale_oak_log[axis=x]', 'execute if block 10 -50 2 minecraft:pale_oak_log[axis=x]'],
+  ['setblock 12 -50 2 minecraft:creaking_heart[axis=z]', 'execute if block 12 -50 2 minecraft:creaking_heart[axis=z]'],
+  ['summon minecraft:copper_golem 4 -50 8 {NoAI:1b,PersistenceRequired:1b,CustomName:"Rusty",Tags:["mark"]}', 'data get entity @e[type=minecraft:copper_golem,tag=mark,limit=1] CustomName', 'data get entity @e[type=minecraft:copper_golem,tag=mark,limit=1] Pos'],
+  ['summon minecraft:armor_stand 8 -50 8 {Tags:["mark"],equipment:{head:{id:"minecraft:copper_helmet",count:1}}}', 'data get entity @e[type=minecraft:armor_stand,tag=mark,limit=1] equipment']
+]
+const THINGS = ['give NAME minecraft:mace[minecraft:enchantments={"minecraft:density":2}] 1', 'give NAME minecraft:copper_ingot 33', 'give NAME minecraft:pale_oak_planks 64', 'give NAME minecraft:diamond_pickaxe[minecraft:damage=77,minecraft:custom_name="Digger"] 1', 'item replace entity NAME armor.chest with minecraft:copper_chestplate', 'item replace entity NAME weapon.offhand with minecraft:shield', 'experience set NAME 12 levels', 'spawnpoint NAME 7 -50 7']
+const OF_PLAYER = ['Inventory', 'equipment', 'XpLevel', 'respawn', 'playerGameType']
 /** What an owner of 0.3.0 may have changed. */
 const OWNERS = { true_heights: 'true', newer_textures_displays: '300', newer_textures_1_8: 'true', newer_textures_1_8_message: 'false', newer_textures_joined_mb: '10', trace_lines_per_tick: '77', trace_skip: '["keep_alive", "map_chunk"]', trace_players: '["Steve"]' }
 
@@ -47,6 +62,7 @@ run(async () => {
     const backend = await startCalcite({ port, calcite, dir, keep: true, sounds: true, viewDistance: 4, calciteProperties: { 'crash-guard': false }, copyLogTo: path.join(logDir, `${name}.log`), ...options })
     backend.began = began
     backend.count = re => backend.proc.lines.filter(l => re.test(l)).length
+    if (backend.count(/refract didn't load/)) throw new Error(backend.proc.lines.find(l => /didn't load/.test(l)))
     say(`${name}: up after ${Date.now() - began} ms: ${backend.proc.lines.find(l => /Loaded plugin refract/.test(l))?.replace(/^.*?Loaded/, 'Loaded')}`)
     return backend
   }
@@ -59,7 +75,7 @@ run(async () => {
 
   /** Joins as a game that keeps packs by their hash, as Mojang's does, and fetches only those it hasn't. */
   const held = new Map(protocols.map(p => [p, new Set()]))
-  const visit = async (backend, protocol, name, { stay = 2500, wait = null } = {}) => {
+  const visit = async (backend, protocol, name, { stay = 2500, wait = null, inside = null } = {}) => {
     const offers = []
     const rep = { parseErrors: [], handlerErrors: [] }
     const username = `Up${protocol}`
@@ -89,6 +105,7 @@ run(async () => {
       got.spawn = Date.now() - began
       await sleep(stay)
       if (wait) await until(wait, WITHIN)
+      if (inside) await inside(username, protocol)
       await sleep(500)
       client.alive()
     } catch (e) { wrong(`${name}, ${gameVersionOf(protocol)}: ${e.message}`) }
@@ -102,6 +119,25 @@ run(async () => {
   const each = async (backend, name, options) => { for (const p of protocols) await visit(backend, p, name, options?.(p)) }
   const config = dir => path.join(dir, 'plugins', 'refract', 'config.toml')
   const readConfig = dir => Object.fromEntries(fs.readFileSync(config(dir), 'utf8').split('\n').map(l => /^(\w+)\s*=\s*(.*?)\s*$/.exec(l)).filter(Boolean).map(m => [m[1], m[2]]))
+
+  const ask = async (backend, line, re = /has the following (?:block|entity) data: (.*)$|(Test passed|Test failed.*|No entity was found|That position is not loaded|Found no elements.*)/) => {
+    const from = backend.proc.lines.length
+    backend.command(line)
+    let hit = null
+    await until(() => { for (const l of backend.proc.lines.slice(from)) { const m = re.exec(l.replace(/\x1b\[[\d;]*m/g, '')); if (m) { hit = m[1] ?? m[2]; return true } } return false }, 5000)
+    return hit ?? 'no answer'
+  }
+  const world = async backend => { const seen = {}; for (const [, ...asks] of WORLD) for (const a of asks) seen[a] = await ask(backend, a); return seen }
+  const things = async (backend, name) => { const seen = {}; for (const what of OF_PLAYER) seen[what] = await ask(backend, `data get entity ${name} ${what}`); return seen }
+  const same = (was, is, of) => {
+    let good = 0
+    for (const [k, v] of Object.entries(was)) {
+      if (/^(no answer|Test failed|No entity|That position|Found no)/.test(v)) wrong(`${of}: nothing to compare for "${k}" in 0.3.0: ${v}`)
+      else if (is[k] !== v) wrong(`${of}: "${k}" was ${v.slice(0, 500)} and is ${String(is[k]).slice(0, 500)}`)
+      else good++
+    }
+    say(`  ${of}: ${good} of ${Object.keys(was).length} the same as in 0.3.0`)
+  }
 
   const main = async () => {
     const dir = path.join(work, 'server')
@@ -119,7 +155,21 @@ run(async () => {
     fs.writeFileSync(config(dir), text)
     backend = await start(dir, 'old-2')
     await ready(backend, 'old-2')
-    await each(backend, 'old, with settings')
+    for (const [line] of WORLD) { backend.command(line); await sleep(300) }
+    const players = {}
+    await each(backend, 'old, with settings', () => ({
+      inside: async name => {
+        backend.command(`tp ${name} 7.5 -50 7.5`)
+        for (const line of THINGS) backend.command(line.replaceAll('NAME', name))
+        await sleep(1500)
+        players[name] = await things(backend, name)
+      }
+    }))
+    await sleep(1000)
+    const stood = await world(backend)
+    say(`  the world of 0.3.0: ${JSON.stringify(stood).slice(0, 3000)}`)
+    say(`  a player of 0.3.0: ${JSON.stringify(Object.values(players)[0]).slice(0, 2000)}`)
+    faults(backend, 'old-2')
     await backend.stop()
     const old = files(dir)
 
@@ -140,7 +190,8 @@ run(async () => {
     const [had, has] = [OWNERS, readConfig(dir)]
     for (const [k, v] of Object.entries(had)) if (has[k] !== v) wrong(`the owner's ${k} = ${v} is ${has[k]} after the update`)
     say(`  settings after the update: ${Object.entries(has).map(e => e.join('=')).join(', ')}`)
-    await each(backend, 'new, first visit')
+    same(stood, await world(backend), 'the world after the update')
+    await each(backend, 'new, first visit', () => ({ inside: async (name, p) => { if (players[name]) same(players[name], await things(backend, name), `${gameVersionOf(p)}'s player after the update`) } }))
     await each(backend, 'new, second visit')
     await each(backend, 'new, third visit')
     faults(backend, 'new-1')
@@ -148,7 +199,8 @@ run(async () => {
     backend = await start(dir, 'new-2')
     await ready(backend, 'new-2')
     await sleep(3000)
-    await each(backend, 'new, after a restart')
+    same(stood, await world(backend), 'the world after one more start')
+    await each(backend, 'new, after a restart', () => ({ inside: async (name, p) => { if (players[name]) same(players[name], await things(backend, name), `${gameVersionOf(p)}'s player after one more start`) } }))
     faults(backend, 'new-2')
     await backend.stop()
     for (const v of report.visits.filter(v => /second|third|restart/.test(v.name) && v.name.startsWith('new') && v.fetched)) say(`  NOTE ${v.name}, ${gameVersionOf(v.protocol)} fetched ${v.fetched} more`)
