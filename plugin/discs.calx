@@ -177,7 +177,7 @@ fn protocol_of(name: String) -> i32 {
 // Has the client of `one` fetch `pack`. False if its player has left, or it can't be remembered.
 fn offer(g: GlobalCtx, one: Waits, pack: PackInfo, there: List<PackInfo>) -> bool {
     let connection = Connection { raw: one.connection }
-    if let err(_) = (NetCtx { token: g.token }).connection_player(connection) { return false }
+    if let err(_) = g.connection_info(connection) { return false }
     let ok(url) = g.resource_pack_url(connection, pack.name) else return false
     let id = remembered(g, one.player, pack, there) else return false
     say(g, one.connection, discs_message(Discs { id: id, url: url, sha1: pack.sha1.copy() }))

@@ -132,8 +132,8 @@ export async function runDiscs ({ protocols, task, plugin, calcite, logDir, log 
     await each('after a stop and a start', { ...back, stays: async () => {} })
     if (count(DISCS_MADE)) report.problems.push('the discs were made again')
     await backend.stop()
-    // An owner who grants what Refract asked for before.
-    await start('without-notes', { capabilities: '[plugins.refract]\ngrant = ["raw_packets", "net_http", "files", "persistence"]\n' })
+    // An owner who doesn't let Refract have the folder.
+    await start('without-notes', { capabilities: '[plugins.refract]\ndeny = ["data_folder"]\n' })
     if (!await until(() => count(/Newer sounds are ready for players on/), READY_WITHIN)) report.problems.push('the packs were not put up without the capability')
     await each('without data_folder', { want: 'textures sounds', fetches: '', right: false, stays: staysOn })
   } catch (e) {
