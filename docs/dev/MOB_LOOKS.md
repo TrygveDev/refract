@@ -289,6 +289,8 @@ the water out of it. Its box stays, so it is rowed, hit, clicked and stood on as
 - **Nobody else has them on their head**, because that would take away their name: a game draws none over who carries something (`LivingEntityRenderer.shouldShowName`). Their own name nobody sees. So a name, its team's color and words, one that sneaks and
   one that a team hides are the game's own (scene `names-over-boats.json`).
 - When the player gets in, the new stands wear nothing for two ticks, until they stand the boat's way, and the old ones stay until then.
+- From 1.20.3 on a game shows the name of anything the player aims at, and before that only of mobs (`EntityRenderer.shouldShowName`). A stand-in has the real boat's name, for those without the pack. Where the boat is seen as it is,
+  that name is taken from it (`Boats.rocks`), as no boat has one in 26.4.1. One the server gives it stays.
 - What the server itself has on the player's head, such as a name a plugin shows there, stays with it (`Fleet.carries`).
 - **Up to 1.18.2 no boat has a chest.** With the pack such a boat comes to the client as one without, so that the small chest isn't put into it that is there [without the pack](../steps/notes/s758_759.md), and a stand shows the real one. Of a wood the game knows, the boat itself is the game's own.
 - The nearest are shown, as many as mobs (`newer_mobs`) and counted for themselves. A boat is three armor stands, and four with a chest.
@@ -362,7 +364,7 @@ On armor stands, where a player gets half as many as the setting says, with the 
 | 1.19.3 | 0.15 ms | 0.091 ms | 0.133 ms | 1100 instead of 190 |
 
 With 32 pillagers around, of which each player sees 16 with their crossbows (run 51663285854), the looks take 0.035 ms on 1.9.4 and 0.066 ms on 1.12.2. With 32 bees (run 51666726047) they take 0.032 ms, 0.051 ms, and 0.041 ms on 1.13.2.
-With ten boats of poplar that are all rowed at once (`--mob poplar_boat --rows`, run 52222906165, two rounds of 30 seconds) they take 0.019 ms on 1.12.2, 0.020 ms on 1.16.5 and 0.021 ms on 1.19.2, and with displays 0.017 ms on 1.21.1.
+With ten boats of poplar that are all rowed at once (`--mob poplar_boat --rows`, run 52260854064, two rounds of 30 seconds) they take 0.018 ms on 1.12.2 and 1.16.5, 0.028 ms on 1.19.2 and 0.026 ms on 1.21.1.
 
 So 16 is below the aim, and 32 isn't. The frames say the same. Mojang's own games on GitHub's machines, which have no graphics card, with golems that turn in sight of the player (`tests/harness/scenes/mobs-on-armor-stands-cost.json`), in frames a second. In
 brackets those with the stand-ins:
