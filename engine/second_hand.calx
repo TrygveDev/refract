@@ -1,0 +1,117 @@
+/// Puts down the block that a game from 1.9 to 1.12.2 wouldn't.
+///
+/// Up to 1.12.2 a game asks itself whether the block in the hand can stand in that place, and if it thinks not, the server never hears of the click (`PlayerControllerMP.processRightClickBlock`, 1.9.4 and
+/// 1.12.2 jars). It goes by the blocks it was shown and by its own rules: no chest beside a double one, no gate and no pumpkin over nothing, no sapling on what isn't dirt to it. A newer game
+/// always says what was clicked, and leaves the rest to the server.
+///
+/// But those games aren't through with the click then. They use the item in the air, and go on to the other hand, with the same place, side and spot (`Minecraft.rightClickMouse`). An empty
+/// hand is never turned down. So the first thing that is heard of such a click is an item used in the air with the main hand, and right behind it comes the other hand's click on a block. Else
+/// the main hand's click on a block is first. That the arm swings, or that the item is used in the air, ends what the main hand has to say.
+///
+/// So the server gets the same click for the main hand first, as from a 26.4.1 client. It decides as ever, so nobody builds into a mob or where they may not. The player sees the block when the server has
+/// answered, with the sound and the swing of the arm (`own_hands`). What the other hand does comes behind: with a torch in it, which such a game puts there instead, the place is taken by then, and the
+/// server says so.
+///
+/// If the game turns down the other hand's block too, nothing says where the click went. 1.8 has no other hand. From 1.13 on every click is sent.
+///
+/// The client's packets are read as it sends them, and the click is made at the server's end of the chain.
+module second_hand
+
+import mappings.mobs.{NEWEST}
+
+/// The games that go on to the other hand without a word: from 1.9 to 1.12.2.
+const FROM: i32 = 107
+const TO: i32 = 340
+
+/// Where the hand is in these games' `block_place`: behind the place, eight bytes, and the side, one.
+const HAND: usize = 9
+
+/// What a (client, server) pair needs: the client's `block_place`, `use_item` and `arm_animation`, and its `block_place` as the server gets it.
+pub struct SecondHand {
+    place: i32
+    air: i32
+    swing: i32
+    given: i32
+}
+
+/// What the main hand of one connection's player did last.
+pub struct FirstHand {
+    // It clicked on a block, and the server heard of it.
+    clicked: bool = false
+    // It used an item in the air, and the server heard of no click before that.
+    skipped: bool = false
+}
+
+/// What a client of protocol `client` needs on a server of protocol `server`, whose play packets are `serverbound`, where the client has `sent` ones. None if it tells of every click.
+pub fn second_hand(client: i32, server: i32, serverbound: List<str>, sent: List<str>) -> SecondHand? {
+    if client < FROM or client > TO or server != NEWEST { return none }
+    let given = serverbound.position(|n| n == "block_place") else return none
+    let place = sent.position(|n| n == "block_place") else return none
+    let air = sent.position(|n| n == "use_item") else return none
+    let swing = sent.position(|n| n == "arm_animation") else return none
+    return some(SecondHand { place: i32.wrap(place), air: i32.wrap(air), swing: i32.wrap(swing), given: i32.wrap(given) })
+}
+
+impl SecondHand {
+    /// Looks at the client's packet `id` with `body` as it comes. Returns whether it is the other hand's click on a block that the main hand's was kept from the server for.
+    pub fn hears(self, f: mut FirstHand, id: i32, body: List<u8>) -> bool {
+        if id != self.place and id != self.air and id != self.swing { return false }
+        let was = FirstHand { clicked: f.clicked, skipped: f.skipped }
+        f.clicked = false
+        f.skipped = false
+        let at = if id == self.place { HAND } else { 0usize }
+        // One that can't be read is the server's to refuse.
+        if id == self.swing or body.len() <= at { return false }
+        let main = body[at] == 0
+        if id == self.air {
+            f.skipped = main and not was.clicked
+            return false
+        }
+        f.clicked = main
+        return body[at] == 1 and was.skipped
+    }
+
+    /// The same click for the main hand, if the packet `id` to the server with `body` is one of the other.
+    pub fn first(self, id: i32, body: List<u8>) -> List<u8>? {
+        if id != self.given or body.is_empty() or body[0] != 1 { return none }
+        var out = body.copy()
+        out[0] = 0
+        return some(out)
+    }
+}
+
+@test
+fn only_a_click_the_main_hand_kept_to_itself_is_made_for_it() {
+    let names: List<str> = ["use_item", "arm_animation", "block_place", "flying"]
+    assert(second_hand(47, NEWEST, names, names) == none and second_hand(393, NEWEST, names, names) == none and second_hand(340, 340, names, names) == none)
+    for client in [107, 340] {
+        let watch = second_hand(client, NEWEST, names, names) else panic("{client} says nothing")
+        // What the player does, each with whether the main hand's click is missing before it: an item in the air, the arm, a click on a block, and a move, with 0 for the main hand and 1 for the other.
+        let clicks: List<(str, List<(i32, i32)>, bool)> = [
+            ("a chest it won't put down", [(0, 0), (2, 1)], true),
+            ("a stick on a block", [(2, 0), (0, 0), (2, 1)], false),
+            ("an empty hand on a block", [(2, 0), (2, 1)], false),
+            ("a block it puts down", [(2, 0), (1, 0)], false),
+            ("a chest it won't put down right after that", [(0, 0), (2, 1), (0, 1)], true),
+            ("bread eaten on a block", [(2, 0), (0, 0)], false),
+            ("and the chest again", [(0, 0), (2, 1), (1, 1)], true),
+            ("a stick in the air", [(0, 0), (0, 1)], false),
+            ("an empty hand on a block after that", [(2, 0), (2, 1)], false),
+            ("a stick in the air, and nothing in the other hand", [(0, 0)], false),
+            ("a move, and a stick on a block", [(3, 0), (2, 0), (0, 0), (2, 1)], false),
+        ]
+        var first = FirstHand {}
+        for (what, packets, missing) in clicks {
+            var found = false
+            for (id, hand) in packets {
+                var body: List<u8> = if id == 2 { [0, 0, 0, 0, 0, 0, 0, 0, 1] } else { [] }
+                body.push(u8.wrap(hand))
+                if watch.hears(mut first, id, body) { found = true }
+            }
+            assert(found == missing, "{client}: {what}")
+        }
+        // Nothing to read in it.
+        assert(not watch.hears(mut first, 0, [0]) and not watch.hears(mut first, 2, [1, 1]))
+        assert(watch.first(2, [1, 7, 8]) == some([0u8, 7u8, 8u8]) and watch.first(2, [0, 7]) == none and watch.first(0, [1, 7]) == none and watch.first(2, []) == none)
+    }
+}
