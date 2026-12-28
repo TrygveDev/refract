@@ -1949,6 +1949,9 @@ played four evenings of 20 players, without, with, with, without: Refract's mill
 Two evenings with the same build on one machine differed by up to 9 % a call. On all twelve, both evenings with the profile took less than both without. Without the pack, some hours and 40 pull requests before, it was 73 to 79 % on Linux x64, 74 and 75 % on ARM64, and 82 to 90 % on
 Windows (runs 52195807549, 52201305902 and 52202890258).
 
+Once more with the profiles that are kept in the repository, `3f9abbc32`, 14 players and a machine for each pair (run 52396330936), a call took with the pack and without it: 85 and 82 % on Linux x64, 74 and 75 % on ARM64, 87 and 83 % on Windows.
+
+- **The longest call of an evening is as long as before.** In 56 evenings with the profile and 56 without (runs 52241986923, 52381744424, 52385160152 and 52396330936) it took in the middle 9.1 and 9.4 ms on Linux x64, 5.2 and 8.5 on ARM64, and 31.6 and 31.4 on Windows. These have the machine's own pauses in them.
 - **The same bytes** come out for all 51 older versions, on all three systems (`same-bytes.js` with `tools/xlate` built both ways, the same run). With what the sweeps ask, 4.5 million packets, it was only done with the programs for Windows.
 - **The longest single calls get shorter.** Of the calls of `slowest.js` that take half a millisecond or more, the middle one takes 86 % of before on Linux x64, 89 % on ARM64 and 84 % on Windows, and the longest went from 6.6 to 5.5 ms, from 6.2 to 5.7 and from
   3.9 to 3.3. A few take longer: the join of seven versions on ARM64, by 0.1 to 0.3 ms of 3, and by 0.1 ms five or six others on each system, such as the statistics on Windows.

@@ -173,7 +173,7 @@ the ten minutes `wait-for-artifact.sh` waits.
 
 **Is a library still the same?** The same commit has the same profiles in it, so it gives the same library:
 
-- On Linux x64 and ARM64 everything a server loads is the same byte for byte, in builds of `f657f6d0b` after the same profile on two machines each (runs 52241986923 and 52243410719). Names and debug information differ, so the file does too.
+- On Linux x64 and ARM64 everything a server loads is the same byte for byte, in builds of `f657f6d0b` after the same profile on two machines each (runs 52241986923 and 52243410719), and in two release files of `3f9abbc32` (runs 52394415180 and 52394419338). Names and debug information differ, so the file does too.
 - On Windows the functions are the same, and the linker, which goes by the profile, puts some of them in another order: 243 of 8,454 between two builds on one machine, and 1,207 of 8,088 between two machines. Without that sorting (`-call-graph-profile-sort:no`) two builds were the same but for
   their ID and time, as they are without a profile. [A pull request to Calx](https://github.com/ellipog/calx/pull/295) turns it off.
 
