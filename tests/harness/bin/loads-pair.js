@@ -21,6 +21,7 @@ run(async () => {
   spawn('bash', [path.join(repoRoot(), '.github/scripts/install-display.sh'), 'install', path.join(temp, 'debs'), tools], { stdio: 'ignore', detached: true }).unref()
   const builds = { before: buildFrom(values.before, path.join(cacheRoot(), 'builds', 'before')), after: buildFrom(values.after, path.join(cacheRoot(), 'builds', 'after')) }
   const visits = []
+  console.log(`on ${os.cpus().length} x ${os.cpus()[0].model}`)
   const order = Array.from({ length: Number(values.rounds) }, () => ['before', 'after', 'after', 'before']).flat()
   for (const [i, name] of order.entries()) {
     const out = path.join(dir, `${i + 1}-${name}`)
@@ -33,7 +34,7 @@ run(async () => {
     visits.push({ name, status, seconds: Math.round((Date.now() - began) / 1000), loads })
     console.log(`${i + 1} ${name.padEnd(6)} exit ${status}, ${visits.at(-1).seconds} s, ${JSON.stringify(loads)}`)
     if (!loads) console.log(stderr.slice(-1500))
-    writeJson(values.out, { version: values.version, visits })
+    writeJson(values.out, { version: values.version, processor: os.cpus()[0].model, visits })
   }
   for (const what of ['picture', 'still']) {
     const of = name => visits.filter(v => v.name === name && v.loads?.[what]).map(v => v.loads[what] / 1000)
