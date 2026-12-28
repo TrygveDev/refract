@@ -221,6 +221,10 @@ fn a_sign_shows_the_side_the_player_is_at() {
         _ = walks(mut t, client, 8.0)
         _ = down(mut t, client, State.Play, "block_change", placed(0))
         assert(walks(mut t, client, 3.0).is_empty(), "{client}: no sign any more")
+        // A chunk that waits for its turn goes through the steps one by one, as it does while they are looked at.
+        t.diagnose()
+        _ = down(mut t, client, State.Play, "map_chunk", chunk(STANDS, "Baker", "Closed"))
+        assert(is_turned(client, walks(mut t, client, 3.0), "Closed"), "{client}: it came step by step")
     }
 }
 

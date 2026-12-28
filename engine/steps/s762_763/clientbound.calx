@@ -10,7 +10,7 @@ import steps.s762_763.blocks.{behind, block_entity_nbt}
 import steps.s762_763.signs.{Found, Shown}
 import steps.s762_763.store.{HANGING_SIGN, SIGN, Store, old_menu}
 import types.changed.{pass_records}
-import types.chunk.{sections_counted}
+import types.chunk.{sections_counted, states_at}
 import types.column.{Column}
 import types.features.{copy_features}
 import types.ids.{Ids}
@@ -103,7 +103,7 @@ impl Handler<Store> for DeathCombat {
 /// sections are read by the dimension's count (`Store.sections`, from `login` and `respawn`),
 /// and the padding left out.
 ///
-/// The signs in it can be turned (`signs`) only if it comes in one piece, as nearly all do, since that takes their block states.
+/// The signs in it are kept with their block states, so that they can be turned (`signs`).
 pub struct Chunk {}
 
 impl Handler<Store> for Chunk {
@@ -115,6 +115,7 @@ impl Handler<Store> for Chunk {
         ctx.w.i32(z)
         try copy(mut ctx.r, mut ctx.w, Form.Named, Form.Named)
         let size = try ctx.r.count(MAX_LIST * 8usize)
+        let blocks = ctx.r.mark()
         let after = try ctx.r.narrow(size)
         let part = ctx.w.measure(size)
         try sections_counted(ctx.store.down, mut ctx.r, mut ctx.w, ctx.store.sections)
@@ -122,10 +123,23 @@ impl Handler<Store> for Chunk {
         ctx.r.widen(after)
         let n = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(n))
-        _ = try entities(ctx.store.down, n, ctx.words.client, mut ctx.r, mut ctx.w)
+        let signs = try entities(ctx.store.down, n, ctx.words.client, mut ctx.r, mut ctx.w)
+        if not signs.is_empty() {
+            let there = ctx.r.mark()
+            ctx.r.seek(blocks)
+            let states = try states_at(mut ctx.r, signs.map(|s| place(s.at, ctx.store.lowest)))
+            ctx.r.seek(there)
+            for (i, sign) in signs.enumerate() { ctx.store.signs.comes(x, z, states[i], sign.copy()) }
+        }
         ctx.w.bool(true)
         ctx.r.copy_rest_to(mut ctx.w)
     }
+}
+
+// Where a block is in a chunk's data, as `types.chunk.states_at` has it. `at` goes from the chunk's corner, and `lowest` is its lowest section.
+fn place(at: Position, lowest: i32) -> i32 {
+    let section = (at.y >> 4) - lowest
+    return if section < 0 { -1 } else { section << 12 | ((at.y & 15) * 16 + at.z) * 16 + at.x }
 }
 
 // Copies the `n` block entities of a chunk, for a game of protocol `client`. Gives the signs, with their places from the chunk's corner.
@@ -162,9 +176,8 @@ impl Through<Store> for Chunk {
         if column.count > 0 {
             var w = Writer.new()
             for sign in try entities(store.down, usize.wrap(column.count), words.client, mut column.entities, mut w) {
-                let at = sign.at
-                let state = try column.state_at(usize.wrap((at.y >> 4) - store.lowest), usize.wrap(((at.y & 15) * 16 + at.z) * 16 + at.x))
-                store.signs.comes(Position { x: column.x * 16 + at.x, y: at.y, z: column.z * 16 + at.z }, state, sign.copy())
+                let at = place(sign.at, store.lowest)
+                store.signs.comes(column.x, column.z, if at < 0 { -1 } else { try column.state_at(usize.wrap(at >> 12), usize.wrap(at & 4095)) }, sign.copy())
             }
             column.entities = Reader.new(w.into_bytes())
         }

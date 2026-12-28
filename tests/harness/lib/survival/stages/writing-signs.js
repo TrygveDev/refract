@@ -28,8 +28,9 @@ export default {
       return hit ? parseSnbt(hit[1]) : null
     }
     const text = m => typeof m === 'string' ? m : m?.text ?? JSON.stringify(m)
+    const said = data => JSON.stringify(data, (_, v) => typeof v === 'bigint' ? `${v}` : v).toLowerCase()
     /** Waits until the client has been told of a sign with `word` in it since `from`. */
-    const told = (from, word) => ctx.until(() => heard.since(from, /^(tile_entity_data|update_sign|block_change|map_chunk)$/).some(({ data }) => JSON.stringify(data, (_, v) => typeof v === 'bigint' ? `${v}` : v).toLowerCase().includes(word.toLowerCase())), 2000)
+    const told = (from, word) => ctx.until(() => heard.since(from, /^(tile_entity_data|update_sign|block_change|map_chunk)$/).some(({ data }) => said(data).includes(word.toLowerCase())), 2000)
     /** Waits for the editor at `p` and leaves `said` there, as that version's own screen does. */
     const fill = async (what, p, from, said, side = 'front') => {
       if (!await ctx.until(() => heard.since(from, /^open_sign_entity$/).some(({ data }) => same(data.location, own(p))), 2500)) return ctx.problem(`${what}: the client's editor never opens`, lines())
@@ -88,6 +89,12 @@ export default {
         // The newer games have both sides, so there is nothing to tell them.
         if (protocol <= 762 && !await told(since, word)) ctx.problem(`the player comes to stand ${where} a sign, and doesn't see that side`, lines())
       }
+      // And once its chunk was gone and has come anew, with the sign in it.
+      await server.order(`tp ${username} ${HOME.x + 600}.5 ${HOME.y} ${HOME.z}.5 0 0`)
+      await ctx.idle(1500)
+      since = Date.now()
+      await server.order(`tp ${username} ${sided.x}.5 ${sided.y} ${sided.z + 2}.5 180 20`)
+      if (protocol <= 762 && !await ctx.until(() => heard.since(since, /^(tile_entity_data|update_sign)$/).some(({ data }) => said(data).includes('closed')), 6000)) ctx.problem("the player comes from far away to stand behind a sign, and doesn't see that side", lines())
       await server.order(`tp ${username} ${HOME.x}.5 ${HOME.y} ${HOME.z}.5 0 0`)
       await ctx.idle(500)
       await server.ask(`setblock ${spot(sided)} minecraft:air`)

@@ -249,10 +249,10 @@ impl Signs {
         }
     }
 
-    /// A sign has come with its chunk. It is at `place`, as a block of the state `state`.
-    pub fn comes(mut self, place: Position, state: i32, sign: own Found) {
+    /// A sign has come with the chunk `x`, `z`, as a block of the state `state`.
+    pub fn comes(mut self, x: i32, z: i32, state: i32, sign: own Found) {
         if not turns(state) or self.all.len() >= MAX_SIGNS { return }
-        let at = place.pack_xzy()
+        let at = Position { x: x * 16 + sign.at.x, y: sign.at.y, z: z * 16 + sign.at.z }.pack_xzy()
         self.all.insert(at, Sign { state: state })
         self.says(at, sign.kind, sign.front, sign.back)
     }
