@@ -1,0 +1,38 @@
+{
+  "commands": [
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "time set noon",
+    "weather clear",
+    "difficulty peaceful",
+    "kill @e[type=!player]"
+  ],
+  "steps": [
+    {"key": "1"},
+    {"stand": [0.5, 0, 0.5], "look": [0.5, 0.6, 4.5]},
+    {"command": "item replace entity {player} hotbar.0 with minecraft:honey_bottle 3"},
+    {"command": "item replace entity {player} hotbar.1 with minecraft:ominous_bottle"},
+    {"command": "item replace entity {player} hotbar.2 with minecraft:potion[potion_contents=\"minecraft:water\"]"},
+    {"command": "summon minecraft:item -0.8 -59.5 3.5 {Item:{id:\"minecraft:honey_bottle\",count:1},PickupDelay:32767,Age:-32768}"},
+    {"command": "summon minecraft:item 1.8 -59.5 3.5 {Item:{id:\"minecraft:ominous_bottle\",count:1},PickupDelay:32767,Age:-32768}"},
+    {"wait": 2000},
+    {"shot": "honey in the hand"},
+    {"key": "2"},
+    {"wait": 900},
+    {"shot": "an ominous bottle in the hand"},
+    {"key": "e"},
+    {"wait": 900},
+    {"shot": "both beside a bottle of water"},
+    {"key": "Escape"},
+    {"wait": 400},
+    {"key": "1"},
+    {"wait": 700},
+    {"press": "right"},
+    {"wait": 2600},
+    {"release": "right"},
+    {"wait": 800},
+    {"shot": "a bottle was drunk"},
+    {"expect": "items entity {player} hotbar.0 minecraft:honey_bottle[count=2]"},
+    {"expect": "items entity {player} container.* minecraft:glass_bottle"}
+  ]
+}
