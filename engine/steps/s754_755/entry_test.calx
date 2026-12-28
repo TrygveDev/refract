@@ -1030,16 +1030,18 @@ fn moves_that_come_at_once_after_the_window_moved_go_up_a_few_a_tick() {
     var came: List<usize> = []
     for i in 0..10 { came.push(up(mut t, "position", falls(20.0 - f64(i) * 3.9)).len()) }
     assert(came == [1usize, 1usize, 1usize, 1usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize], "{came}")
-    // What the player does meanwhile stays behind them, and anything takes them further.
+    // What the player does meanwhile stays behind them. What the server says takes them no further, as that is in the middle of its tick.
     assert(up(mut t, "held_item_slot", "0003") == [])
-    let want = [4usize, 3usize, 0usize]
-    for (i, n) in want.enumerate() {
-        t.clock(2 + i64.wrap(i))
-        var out = Output.new()
-        _ = t.clientbound(id_of(755, Bound.Clientbound, "held_item_slot"), from_hex("02"), mut out)
-        assert(sent(out, false).len() == n and sent(out, true).len() == 1, "{i}: {sent(out, false)}")
-        if i == 1 { assert(sent(out, false)[2] == "{sb("held_item_slot")}:0003") }
-    }
+    t.clock(2)
+    var out = Output.new()
+    _ = t.clientbound(id_of(755, Bound.Clientbound, "held_item_slot"), from_hex("02"), mut out)
+    assert(sent(out, false) == [] and sent(out, true).len() == 1)
+    assert(up(mut t, "position", falls(-20.0)).len() == 4)
+    t.clock(3)
+    let last = up(mut t, "position", falls(-23.9))
+    assert(last.len() == 5 and last[2] == "{sb("held_item_slot")}:0003", "{last}")
+    t.clock(4)
+    assert(up(mut t, "position", falls(-27.8)).len() == 1)
 }
 
 @test

@@ -2,16 +2,19 @@
 /// has missed in one picture (`Timer.updateTimer`, 1.8.9 to 1.16.5 jars), so ten moves come at once. A server takes that for ten moves of one tick, and puts back a player who has come more
 /// than ten blocks with them (`ServerGamePacketListenerImpl.handleMovePlayer`: more than five in a tick count as one, "moved too quickly!"). Whoever falls has come 39 by then. So for some
 /// seconds after such a move the server gets no more in a tick than it takes, and whatever else the player says stays behind it, in the same order.
+///
+/// The host's clock goes on in the middle of the server's tick, after what the players have said is taken in. What goes up in front of that and behind it would come
+/// into the same next tick, as much twice. So a move only goes up as the player says something, which is between two ticks, or in the turn the host gives (`turn`).
 module strides
 
-/// How many moves the server gets in a tick. One more may still come before its own tick ends.
+/// How many moves the server gets in a tick. It takes five.
 const MOST: i32 = 4
 
 /// What a move of a mount or a boat counts as: a server takes no more than ten blocks of it in a tick, however many moves they are.
 const STEERS: i32 = 2
 
-/// For how many ticks after the world has moved.
-const LASTS: i64 = 100
+/// For how many ticks after the world has moved, and after the last time that moves came at once: a slow computer stands still again and again.
+const LASTS: i64 = 200
 
 /// So many packets never wait. A player who says more is let go at once.
 const FULL: usize = 400
@@ -32,6 +35,7 @@ pub struct Strides {
     tick: i64 = -1
     left: i32 = MOST
     waiting: Deque<Said> = Deque<Said>()
+    open: bool = false
     asked: i64? = none
 }
 
@@ -50,6 +54,9 @@ impl Strides {
         self.left = MOST
     }
 
+    /// Moves may go up in this call.
+    pub fn turn(mut self) { self.open = true }
+
     pub fn waits(self) -> bool { return not self.waiting.is_empty() }
 
     /// Whether there is nothing more to do.
@@ -62,13 +69,15 @@ impl Strides {
         if self.waiting.is_empty() { return none }
         let id = self.waiting[0usize].id
         let weight = if id == self.steers { STEERS } else if self.moves.contains(id) { 1 } else { 0 }
-        if weight > self.left and self.tick <= self.until + LASTS and self.waiting.len() < FULL { return none }
+        if weight > (if self.open { self.left } else { 0 }) and self.waiting.len() < FULL { return none }
         self.left -= weight
         return self.waiting.pop_first()
     }
 
-    /// Whether to ask the host for a turn, as nothing may come or go by itself.
+    /// Nothing more goes up in this call. Whether to ask the host for a turn, as the player may say nothing by themselves.
     pub fn asks(mut self) -> bool {
+        self.open = false
+        if not self.waiting.is_empty() { self.until = self.until.max(self.tick + LASTS) }
         if self.waiting.is_empty() {
             self.asked = none
             return false
@@ -83,6 +92,7 @@ impl Strides {
 fn said_in(all: mut Strides, now: i64) -> List<i32> {
     var ids: List<i32> = []
     all.clock(now)
+    all.turn()
     while let one = all.next() { ids.push(one.id) }
     return ids
 }
@@ -104,6 +114,38 @@ fn ten_moves_at_once_take_three_ticks() {
     // Two of what the player steers, with the looks between them.
     for id in [1, 3, 1, 3, 1, 3] { c.add(Said { id: id, body: [] }) }
     assert(said_in(mut c, 31) == [1, 3, 1] and said_in(mut c, 32) == [3, 1] and said_in(mut c, 33) == [3])
-    _ = said_in(mut c, 111)
+    _ = said_in(mut c, 240)
+    assert(c.over())
+}
+
+@test
+fn moves_wait_for_the_player_or_the_host_and_nothing_else_does() {
+    var c = Strides {}
+    c.begin([1, 2], 3, 10)
+    c.clock(11)
+    c.add(Said { id: 9, body: [] })
+    c.add(Said { id: 1, body: [] })
+    c.add(Said { id: 9, body: [] })
+    // The server has said something, in the middle of its tick.
+    assert(c.next()!.id == 9 and c.next() == none and c.asks())
+    c.turn()
+    assert(c.next()!.id == 1 and c.next()!.id == 9 and c.next() == none and not c.asks())
+}
+
+@test
+fn it_goes_on_for_as_long_as_moves_come_at_once() {
+    var c = Strides {}
+    c.begin([1, 2], 3, 0)
+    for i in 1i64..=5 {
+        for _ in 0..10 { c.add(Said { id: 1, body: [] }) }
+        for wait in 0i64..3 {
+            _ = said_in(mut c, i * 60 + wait)
+            _ = c.asks()
+        }
+        assert(not c.waits())
+    }
+    c.clock(500)
+    assert(not c.over())
+    c.clock(502)
     assert(c.over())
 }

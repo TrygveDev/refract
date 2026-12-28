@@ -1597,7 +1597,7 @@ impl Translator {
         if way == Bound.Serverbound and self.jets.any() { return none }
         // And the land that goes a portion a tick, which everything for the client is behind.
         if self.portioned { return none }
-        if self.strided and (way == Bound.Serverbound or self.strides.waits()) { return none }
+        if self.strided and way == Bound.Serverbound { return none }
         // So can it be about a mob that waits, or take one that is ready along.
         if way == Bound.Clientbound and self.arrivals.waits() {
             return none
@@ -1684,19 +1684,20 @@ impl Translator {
         self.go_on_digging(mut out)
         self.note_checksums(out)
         if self.portioned { self.portion(mut out) }
-        if self.strided { self.spread_moves(mut out) }
+        if self.strided { self.spread_moves(way, mut out) }
     }
 
     // Gives the server no more of the player's moves in a tick than it takes (`strides`).
-    fn spread_moves(mut self, out: mut Output) {
+    fn spread_moves(mut self, way: Bound, out: mut Output) {
         self.strides.clock(self.digger.now)
+        if way == Bound.Serverbound { self.strides.turn() }
         if not out.to_server.is_empty() or self.strides.waits() {
             for p in out.to_server { self.strides.add(Said { id: p.id, body: out.body(p) }) }
             out.to_server.clear()
             if out.to_client.is_empty() { out.bytes.clear() }
             while let one = self.strides.next() { out.push(Bound.Serverbound, one.id, one.body) }
-            if self.strides.asks() { out.wakes = true }
         }
+        if self.strides.asks() { out.wakes = true }
         self.strided = not self.strides.over()
     }
 
@@ -3636,6 +3637,7 @@ impl Translator {
                 Effect.Haunts(on) => self.likeness.haunt(on),
                 Effect.Woke => {
                     self.called = false
+                    self.strides.turn()
                     self.likeness.woke(self.digger.now)
                     if self.doings.woken(self.digger.now) { self.moves_at = self.digger.now }
                     // A beat asks by itself, but there may have been one in this tick.

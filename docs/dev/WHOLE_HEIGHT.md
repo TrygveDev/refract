@@ -69,11 +69,16 @@ else steers would glide to a new place for three ticks, so they are taken away a
 game has more to draw than it can.
 
 - *A teleport of the server's* from one window to another waits for the land there anyway. Meanwhile the client's player stands 2,048 blocks further off (`shift.waits_away`), where the client has no chunk: it shows the sky, its player neither moves nor falls, and
-  the game throws away everything it had drawn, since all of that is further off than it draws (`ViewFrustum.updateChunkPositions`, 1.8.9 to 1.13.2 jars, and `ViewArea.repositionCamera`, 1.14.4 jar). So it looks like any other teleport: the sky for a moment, and then
-  the land from the nearest on. The server never hears of it. Not so for who rides, and for who is already further off than the client has land.
+  the game throws away everything it had drawn, since all of that is further off than it draws (`ViewFrustum.updateChunkPositions`, 1.8.9 to 1.13.2 jars, and `ViewArea.repositionCamera`, 1.14.4 jar). It does so as it draws a picture there, so the window waits until it has:
+  two `transaction`s, the second sent behind the answer to the first, and two ticks (`Window.looks_on`). So it looks like any other teleport: the sky for a moment, and then the land from the nearest on. The server never hears of it. Not so for who rides, and for who is
+  already further off than the client has land.
 - *From 1.14 on* the game shows a piece of land only if it has the four chunks around that one. So of the chunks that lie wrong only every fifth is taken away, in a pattern that leaves each of the others with one of those beside it, and nothing of them is shown
   until theirs come. Taking all of them away made the picture stand still: the game's engine for light goes over all 4,096 blocks of every piece it loses light from (`LayerLightSectionStorage.markNewInconsistencies`, 1.14.4 jar), and did
   that for nearly 400 chunks in one picture. A chunk that lies wrong goes as soon as the player is next to it (`Window.met`), so nobody stands on it.
+
+**In a fall.** The game stands still while it takes the land in, and then does up to ten of the ticks it has missed at once. Ten moves come in one tick then, and a server takes more than five of them for one, so somebody who falls fast was put back where they had been
+("moved too quickly!"). From there the window went up again, they fell again, and so on. So for ten seconds after a move, and after the last time that moves came at once, the server gets no more than four of the player's moves in a tick, and all else they say stays behind those (`engine/strides.calx`). Nobody notices:
+the ten are through after three ticks. And somebody whom the server puts back a little all the same keeps the window they have, for ten seconds or until they stand (`Window.sets_back`, `fell_lately`).
 
 **A death.** Who dies in a mine and wakes up over it comes into another window. From 1.14 on the game keeps its chunks then (`ClientPacketListener.handleRespawn`), and the server takes none away from
 a dead player but sends them all again. So the ones from before are taken away with the player's first place, or they would stand inside of what lay around them down there. The game holds still until
