@@ -69,11 +69,11 @@ function laid (one, coats) {
 export function table (packs, sizes) {
   const named = new Map()
   for (const { items: list, protocols } of packs) {
-    for (const { id, name, as, worn } of list) {
+    for (const { id, name, as, worn, key = name } of list) {
       const known = named.get(id) ?? { key: '', title: '', rare: 0 }
       if (worn && known.worn && worn[1] !== known.worn[1]) throw new Error(`${name} is worn as ${known.worn[1]} and as ${worn[1]}`)
       if (worn) known.worn = worn
-      if (how(protocols[0]) === 2) known.key = name
+      if (how(protocols[0]) === 2) known.key = key
       if (as) {
         known.title = items.get(name).displayName
         known.rare = Math.max(known.rare, rarity(name, as))

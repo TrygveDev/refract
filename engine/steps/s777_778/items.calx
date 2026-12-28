@@ -47,7 +47,7 @@ import steps.s777_778.own_lines
 import steps.s777_778.quiet.{quiet}
 import steps.s777_778.told.{tell}
 import steps.s777_778.unseen.{ENCHANTMENTS, STORED_ENCHANTMENTS, Unseen, leave_out, put, unshow}
-import textures.looks.{GUARD, LYING}
+import textures.looks.{GUARD, LYING, OWN}
 import textures.trims.{LACKS_PATTERNS, PICTURED}
 import types.hashed.{Hashed}
 import types.parts.{Parts}
@@ -166,8 +166,8 @@ impl Items {
     /// A `Slot`: an item stack that may be empty. An item 26.3 has only a stand-in for is marked and
     /// named (`types.substitute`); not named in entity metadata, where `named` is false. `held` says that the player has it in
     /// a hand (`hand`), and `usual` that it is its stand-in there whatever it is.
-    pub fn slot(self, r: mut Reader, w: mut Writer, named: bool = true, held: bool = false, usual: bool = false) ! Error {
-        try self.slot_at(mut r, mut w, 0, named, held, usual)
+    pub fn slot(self, r: mut Reader, w: mut Writer, named: bool = true, held: bool = false, usual: bool = false, further: i32 = 0) ! Error {
+        try self.slot_at(mut r, mut w, 0, named, held, usual, further)
     }
 
     /// A stack that somebody has on or, if `held`, in their hand (`set_equipment`): as `slot`, but for armor that the client would see as
@@ -223,7 +223,13 @@ impl Items {
         return looks.rests(item)
     }
 
-    fn slot_at(self, r: mut Reader, w: mut Writer, depth: i32, named: bool = true, held: bool = false, usual: bool = false) ! Error {
+    /// Whether item `item` is a spear that looks another way while the player charges with it.
+    pub fn points(self, item: i32) -> bool {
+        let looks = self.looks else return false
+        return looks.there(item, OWN) != item
+    }
+
+    fn slot_at(self, r: mut Reader, w: mut Writer, depth: i32, named: bool = true, held: bool = false, usual: bool = false, further: i32 = 0) ! Error {
         let count = try r.varint()
         if count <= 0 {
             w.varint(0)
@@ -232,7 +238,7 @@ impl Items {
         w.varint(count)
         let item = try r.varint()
         var patch = try self.patch(mut r, if named { depth } else { depth + 1 })
-        w.varint(try self.stand_in(item, mut patch, depth, named, usual or (held and self.rests(item)), if named { 0 } else { LYING }))
+        w.varint(try self.stand_in(item, mut patch, depth, named, usual or (held and self.rests(item)), if named { further } else { LYING }))
         if named { try tell(mut patch, self.maps) }
         patch.write(mut w)
     }
@@ -318,8 +324,8 @@ impl Items {
             patch.take_back(TOOLTIP_DISPLAY, Writer.on([1, 0, 1, u8.wrap(DYED_COLOR_778)]))
         }
         if let looks = self.looks {
-            // One that a creative player took out of a frame by a click has the look it had there.
-            for look in [back, looks.there(back, LYING)] {
+            // One that a creative player took out of a frame by a click has the look it had there, and one from their hand may have that of a charge.
+            for look in [back, looks.there(back, LYING), looks.there(back, OWN)] {
                 if let (c, body) = looks.model(look) {
                     patch.take_back(c, body)
                 }

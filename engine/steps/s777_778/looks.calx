@@ -193,7 +193,7 @@ impl ItemLooks {
         return none
     }
 
-    /// `item`, or what stands for its look where `further` asks for (`LYING`, `GUARD`), if it has one there.
+    /// `item`, or what stands for its look where `further` asks for (`LYING`, `GUARD`, `OWN`), if it has one there.
     pub fn there(self, item: i32, further: i32) -> i32 {
         return if further != 0 and self.find(item + further) != none { item + further } else { item }
     }

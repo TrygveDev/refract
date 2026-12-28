@@ -223,12 +223,22 @@ impl Handler<Store> for VehiclePut {
 /// mapped.
 pub struct EntityMetadata {}
 
+/// What a living entity does with its hands, a byte (`LivingEntity.DATA_LIVING_ENTITY_FLAGS`).
+const LIVING_FLAGS: u8 = 8
+const BYTE: i32 = 0
+
 impl Handler<Store> for EntityMetadata {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let entity = try ctx.r.varint()
         ctx.w.varint(entity)
+        var hands: u8? = none
         loop {
             let entry = try next(mut ctx.r) else break
+            if entity == ctx.store.me and entry.index == LIVING_FLAGS and entry.serializer == BYTE {
+                let at = ctx.r.mark()
+                hands = some(try ctx.r.u8())
+                ctx.r.seek(at)
+            }
             let index = ctx.store.metadata_index(entity, entry.index)
             if index < 0 {
                 var scrap = Writer.new()
@@ -240,6 +250,25 @@ impl Handler<Store> for EntityMetadata {
             try value(ctx.store.down, entry.serializer, mut ctx.r, mut ctx.w)
         }
         ctx.w.u8(END)
+        if let flags = hands {
+            if ctx.store.hand.wanted {
+                let slots = ctx.store.hand.uses_now(flags)
+                try point(mut ctx, slots)
+            }
+        }
+    }
+}
+
+// Sends the client the slots of its inventory that `Hand.uses_now` names, if there is a spear in them that looks another way while the player charges.
+fn point(ctx: mut Ctx<Store>, slots: List<(i32, List<u8>)>) ! Error {
+    for (slot, stack) in slots {
+        let item = item_of(stack) else continue
+        if not ctx.store.down.points(item) { continue }
+        var w = Writer.new()
+        w.varint(slot)
+        var r = Reader.new(stack.copy())
+        try ctx.store.down.slot(mut r, mut w, further: ctx.store.hand.look(0, in_own(slot)))
+        ctx.to_client("set_player_inventory", w)
     }
 }
 
@@ -901,7 +930,7 @@ fn stack_in(ctx: mut Ctx<Store>, window: i32, slot: i32) ! Error {
         ctx.to_client("set_slot", w)
         return
     }
-    try ctx.store.down.slot(mut ctx.r, mut ctx.w, true, ctx.store.hand.uses(window, slot))
+    try ctx.store.down.slot(mut ctx.r, mut ctx.w, true, ctx.store.hand.uses(window, slot), further: ctx.store.hand.look(window, slot))
     if ctx.store.hand.follows(window, slot) {
         var stack = Writer.new()
         ctx.r.copy_since(start, mut stack)

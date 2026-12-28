@@ -5,7 +5,7 @@
 // name is that of an item definition, which the pack can take from the newest client as it is. From 1.9
 // to 1.13.2 there is only how worn an item is (worn.js).
 import { places, use } from '../../tests/harness/lib/item-kinds.js'
-import { GUARD, LYING, blocks } from './data.js'
+import { GUARD, LYING, OWN, blocks } from './data.js'
 import { HELD, SINCE, SPEARS, asOlder, bare, edit, resolve, text, tint } from './files.js'
 import { placed, shape, SPEAR } from './shapes.js'
 import { held, wornModel } from './worn.js'
@@ -74,7 +74,7 @@ function spear (files, name, model) {
 
 // The further looks of the spear `name` whose model for all places is `model`, as [what to add to its ID, model or models]. From 1.21.2 on the light is right in all of them.
 function further (files, name, model) {
-  const out = [[GUARD, [model, files.spearModel(name, 'charged')]]]
+  const out = [[GUARD, [model, files.spearModel(name, 'charged')]], [OWN, files.spearModel(name, 'own')]]
   if (files.protocol >= NAMED) return out
   const lying = bare(mainModel(files.newest.json(`items/${name}.json`).model).model)
   files.model(lying)
@@ -139,8 +139,8 @@ function shown (select) {
 
 /**
  * Gives the items `missing` ([{ name, id, base }]) their look, puts what that takes in `files`, and
- * returns what the engine must know: [{ id, name, as, worn }], the items with a look, the item of 26.4 one
- * goes as where that isn't its usual stand-in, and what `worn` says. `named` gives the client's name for an
+ * returns what the engine must know: [{ id, name, as, worn, key }], the items with a look, the item of 26.4 one
+ * goes as where that isn't its usual stand-in, what `worn` says, and what the pack calls the look if not by the item's name. `named` gives the client's name for an
  * item of 26.4. `more` has further numbers for some of the client's items: name to [[number, model]].
  */
 export function dressItems (files, missing, named, more = new Map()) {
@@ -167,8 +167,12 @@ export function dressItems (files, missing, named, more = new Map()) {
     const spares = long ? further(files, name, model) : []
     if (protocol >= NAMED) {
       const own = `models/item/${name}.json`
-      const [[, [, up]] = [0, []]] = spares
-      if (up) out.push({ id: id + GUARD, name, as: 'shield' })
+      const [[, [, up]] = [0, []], [, pointed] = []] = spares
+      if (up) {
+        const key = `${name}_own`
+        out.push({ id: id + GUARD, name, as: 'shield' }, { id: id + OWN, name, key })
+        files.put(`assets/minecraft/models/item/${key}.json`, text({ parent: pointed }))
+      }
       if (bare(model) !== `item/${name}`) files.put(`assets/minecraft/${own}`, text({ parent: model, ...up && { overrides: [{ predicate: { blocking: 1 }, model: up }] } }))
       continue
     }

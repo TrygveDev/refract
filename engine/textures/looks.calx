@@ -50,6 +50,9 @@ pub const MODEL_BASE: i32 = 14000000
 pub const LYING: i32 = 10000
 pub const GUARD: i32 = 20000
 
+/// And for the player's own hand while they charge, up to 1.21.3 (`steps.s777_778.hand`). From 1.21.4 on the spear's own definition asks for the button.
+pub const OWN: i32 = 30000
+
 /// A resource pack.
 pub struct Pack {
     /// The clients it is for.

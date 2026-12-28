@@ -7,7 +7,7 @@ import test from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { embedded, stale } from './build.js'
 import { CLIENTS, meta } from './clients.js'
-import { GUARD, LYING, blocks, items, states } from './data.js'
+import { GUARD, LYING, OWN, blocks, items, states } from './data.js'
 import { Files, SINCE } from './files.js'
 import { NUMBERS, dressItems, dressWorn, restsFor, staysFor } from './items.js'
 import { MAPPINGS, sources } from './kept.js'
@@ -315,8 +315,8 @@ test('a spear is drawn charged for somebody the server says so of, and for the p
   assert.deepEqual([mine.property, mine.keybind, mine.on_true.model, mine.on_false], ['minecraft:keybind_down', 'key.use', 'refract:item/iron_spear_own', hand])
 })
 
-test('up to 1.21.3 a spear has another look where it lies, and one on a shield for somebody else, whose game holds that up', () => {
-  const [own, lying, guard] = [SPEAR_ID, SPEAR_ID + LYING, SPEAR_ID + GUARD]
+test('up to 1.21.3 a spear has another look where it lies and while the player charges, and one on a shield for somebody else, whose game holds that up', () => {
+  const [own, lying, guard, using] = [SPEAR_ID, SPEAR_ID + LYING, SPEAR_ID + GUARD, SPEAR_ID + OWN]
   const missing = [{ name: 'iron_spear', id: SPEAR_ID, base: 'iron_sword' }]
   // As the game does it: the last whose every number is reached.
   const shown = (files, base, has) => {
@@ -324,13 +324,13 @@ test('up to 1.21.3 a spear has another look where it lies, and one on a shield f
     const { overrides } = json ?? JSON.parse(`{${edits.at(-1)[2].slice(1)}}`)
     return overrides.findLast(({ predicate }) => Object.entries(predicate).every(([key, n]) => (has[key] ?? 0) >= n))?.model
   }
-  const [both, flat, charged] = ['refract:item/iron_spear', 'item/iron_spear', 'refract:item/iron_spear_charged']
+  const [both, flat, charged, pointed] = ['refract:item/iron_spear', 'item/iron_spear', 'refract:item/iron_spear_charged', 'refract:item/iron_spear_own']
 
   const numbered = spearIn(767)
   const list = dressItems(numbered, missing, name => name)
-  assert.deepEqual(list.map(i => [i.id, i.as]), [[own, undefined], [lying, undefined], [guard, 'shield']])
+  assert.deepEqual(list.map(i => [i.id, i.as]), [[own, undefined], [lying, undefined], [guard, 'shield'], [using, undefined]])
   const at = (base, id, more) => shown(numbered, base, { custom_model_data: NUMBERS + id, ...more })
-  assert.deepEqual([at('iron_sword', own), at('iron_sword', lying), at('shield', guard), at('shield', guard, { blocking: 1 })], [both, flat, both, charged])
+  assert.deepEqual([at('iron_sword', own), at('iron_sword', lying), at('iron_sword', using), at('shield', guard), at('shield', guard, { blocking: 1 })], [both, flat, pointed, both, charged])
   // A real shield is still held up like one, and held as that game holds it.
   assert.deepEqual([shown(numbered, 'shield', {}), shown(numbered, 'shield', { blocking: 1 })], [undefined, 'item/shield_blocking'])
   const { file, edits } = numbered.files.get('assets/minecraft/models/item/shield.json')
@@ -341,17 +341,18 @@ test('up to 1.21.3 a spear has another look where it lies, and one on a shield f
 
   // 1.21.3 has the right light, and asks for a model by its name.
   const named = spearIn(768)
-  assert.deepEqual(dressItems(named, missing, name => name).map(i => [i.id, i.as]), [[own, undefined], [guard, 'shield']])
+  assert.deepEqual(dressItems(named, missing, name => name).map(i => [i.id, i.as, i.key]), [[own, undefined, undefined], [guard, 'shield', undefined], [using, undefined, 'iron_spear_own']])
+  assert.deepEqual(named.files.get('assets/minecraft/models/item/iron_spear_own.json').json, { parent: pointed })
   assert.deepEqual(named.files.get('assets/minecraft/models/item/iron_spear.json').json, { parent: both, overrides: [{ predicate: { blocking: 1 }, model: charged }] })
 
   const uses = name => ({ iron_sword: 250, shield: 336 })[name]
   const worn = spearIn(340)
   const { looks, bases } = dressWorn(worn, missing, name => name, uses, items)
   const looksOf = Object.fromEntries(looks.map(i => [i.id, i]))
-  assert.deepEqual([own, lying, guard].map(id => (({ as, look, uses, carried }) => [as, look, uses, carried])(looksOf[id])), [['iron_sword', 1, 250, false], ['iron_sword', 2, 0, false], ['shield', 1, 0, true]])
-  assert.deepEqual(bases.map(b => [b.name, b.looks, b.worn]), [['iron_sword', 2, 1], ['shield', 1, 0]])
+  assert.deepEqual([own, lying, using, guard].map(id => (({ as, look, uses, carried }) => [as, look, uses, carried])(looksOf[id])), [['iron_sword', 1, 250, false], ['iron_sword', 2, 0, false], ['iron_sword', 3, 0, false], ['shield', 1, 0, true]])
+  assert.deepEqual(bases.map(b => [b.name, b.looks, b.worn]), [['iron_sword', 3, 1], ['shield', 1, 0]])
   const by = (base, look, more) => shown(worn, base, { damage: look / uses(base), ...more })
-  assert.deepEqual([by('iron_sword', 1), by('iron_sword', 2), by('shield', 1), by('shield', 1, { blocking: 1 }), by('shield', 2, { blocking: 1 })], [both, flat, both, charged, 'item/shield_blocking'])
+  assert.deepEqual([by('iron_sword', 1), by('iron_sword', 2), by('iron_sword', 3), by('shield', 1), by('shield', 1, { blocking: 1 }), by('shield', 2, { blocking: 1 })], [both, flat, pointed, both, charged, 'item/shield_blocking'])
 })
 
 // Where the display `held` of a model puts the point `p`, as games from 1.9 on turn it: around z first, then y, then x.

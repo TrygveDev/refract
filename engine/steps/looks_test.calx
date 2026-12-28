@@ -25,7 +25,7 @@ import std.nbt.{Tag}
 import std.zlib.{crc32}
 import textures.alike.{sent_as}
 import textures.joined.{Joined, mark_of}
-import textures.looks.{GUARD, How, Item, LYING, MODEL_BASE, looks_for, pack_for, packs}
+import textures.looks.{GUARD, How, Item, LYING, MODEL_BASE, OWN, looks_for, pack_for, packs}
 import textures.recipe.{recipe}
 import textures.theirs.{Hidden, left_message}
 import types.patch.{MAX_STACK_SIZE}
@@ -2310,6 +2310,53 @@ fn a_spear_has_another_look_in_somebody_elses_hand_and_where_it_lies() ! Error {
             }
             assert(hex.contains(to_hex(mark.into_bytes())), "{client}, {further}: {hex}")
         }
+    }
+}
+
+// The player's own spear points forward from when the server says that they use it until it says that they don't. From 1.21.4 on the game does that by itself.
+@test
+fn the_players_own_spear_points_forward_while_they_charge() ! Error {
+    for client in [107, 210, 340, 404, 477, 754, 765, 766, 767, 768, 769, 773] {
+        let looks = looks_for(client)
+        for answer in [LOADED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(answer).is_empty())
+            for (item, points) in [(IRON_SPEAR, answer == LOADED and client < 769), (SHIELD, false)] {
+                let (rests, _) = try there_and_back(mut rig, item)
+                for (flags, further) in [(1u8, OWN), (0u8, 0)] {
+                    var w = Writer.new()
+                    w.varint(1)
+                    w.raw([8, 0, flags, 0xFF])
+                    rig.out = Output.new()
+                    let packet = if client < 768 { "set_slot" } else { "set_player_inventory" }
+                    let got = rig.server("entity_metadata", w)
+                    assert(rig.out.problems.is_empty() and got.contains(packet) == points, "{client}, {answer}, {item}, {flags}: {got} {rig.out.problems}")
+                    let at = got.position(|name| name == packet) else continue
+                    let body = rig.out.body(rig.out.to_client[at])
+                    // The hotbar's first slot, in the inventory itself: behind the window and its state from 1.17.1 on.
+                    let start = if client < 756 { 3usize } else if client < 768 { 4usize } else { 1usize }
+                    assert(body[start - 1usize] == 0u8 and (client >= 768 or body[0] == 0xFE), "{client}: {to_hex(body)}")
+                    let stack = body[start..].copy()
+                    assert((stack == rests) == (further == 0), "{client}: {to_hex(stack)}")
+                    if further != 0 and client >= 477 and client < 768 {
+                        var number = Writer.new()
+                        if client < 766 { number.i32(MODEL_BASE + item + further) } else { number.varint(MODEL_BASE + item + further) }
+                        assert(to_hex(stack).contains(to_hex(number.into_bytes())), "{client}: {to_hex(stack)}")
+                    }
+                    if further != 0 and client == 768 { assert(to_hex(stack).contains(hex_text("minecraft:iron_spear_own")), to_hex(stack)) }
+                    // What a creative player does with it leaves the server a plain spear.
+                    var back = Writer.new()
+                    back.i16(i16.wrap(HELD))
+                    back.raw(stack)
+                    rig.out = Output.new()
+                    _ = rig.t.serverbound(id_of(client, Bound.Serverbound, "set_creative_slot"), back.into_bytes(), mut rig.out)
+                    assert(rig.out.problems.is_empty() and to_hex(rig.out.body(rig.out.to_server[0])) == untouched(item), "{client}, {flags}: {to_hex(stack)}")
+                }
+            }
+        }
+        assert(looks.items.any(|i| i.id == IRON_SPEAR + OWN) == (client < 769), "{client}")
     }
 }
 
