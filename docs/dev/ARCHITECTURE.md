@@ -98,6 +98,7 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   weight.calx           How a player falls and jumps when a plugin has changed their gravity, by a level of Levitation for each move.
   water_plants.calx     Kelp, seagrass and sea pickles, which the player sees and can't aim at up to 1.12.2.
   in_the_way.calx       The blocks 1.8 doesn't put down, because a stand that holds a picture is in their place (gen/aims.calx).
+  second_hand.calx      The blocks 1.9 to 1.12.2 don't put down by their own rules, such as a chest beside a double one. The other hand's click behind it says where.
   spyglass.calx         The narrow view through a spyglass, for a client that has none.
   brushing.calx         The arm and the sound of the player's own brush at work, for a client that has none.
   riptide.calx          The push of a trident with Riptide, for a client that has no tridents.

@@ -90,6 +90,7 @@ import picks.{PICKED, Picker, Picks, Told, is_block, picks}
 import played.{Horns, Lately, PLAYED, Played, played}
 import portions.{Aside, Portions}
 import pours.{Look, Poured, Pours, pours}
+import second_hand.{FirstHand, SecondHand, second_hand}
 import session.{Call, Effect, Instance, Io, Seen, Session}
 import settings.{Settings}
 import stand_ins.{StandIns, stand_ins}
@@ -294,6 +295,8 @@ struct Routes {
     geysers: Geysers?
     // The blocks 1.8 doesn't put down, as a stand of ours is there, or none.
     in_the_way: InTheWay?
+    // The clicks its game keeps to itself, or none if it tells of all.
+    second_hand: SecondHand?
     // What the player clicked with a stack in the hand, for a server that does nothing with it.
     refusals: Refusals?
     // What a client without a spyglass needs to look through one.
@@ -837,6 +840,12 @@ impl Atlas {
         let thrown = geysers(client, server, nodes[top].value.names[play], nodes[top].value.names[back])
         if thrown != none { if let at = nodes[top].value.names[play].position(|n| n == "custom_payload") { fast[play][at] = -1 } }
         let aimed = in_the_way(client, nodes[top].value.names[play], nodes[top].value.names[back])
+        let skipped = second_hand(client, server, nodes[top].value.names[back], nodes[0].value.names[back])
+        if skipped != none {
+            for name in HANDED {
+                if let at = nodes[0].value.names[back].position(|n| n == name) { fast[back][at] = -1 }
+            }
+        }
         let denied = refusals(client, server, nodes[top].value.names[play], nodes[top].value.names[back], nodes[0].value.names[back])
         if let d = denied {
             for id in d.watched() { fast[play][usize.wrap(id)] = -1 }
@@ -970,6 +979,7 @@ impl Atlas {
             water_plants: sunk,
             geysers: thrown,
             in_the_way: aimed,
+            second_hand: skipped,
             refusals: denied,
             spyglass: looked,
             riptide: carried,
@@ -1357,6 +1367,8 @@ pub struct Translator {
     poured: Poured = Poured {}
     // What the player has clicked, for `refused`.
     clicked: Clicked = Clicked {}
+    // What their main hand did, for `second_hand`.
+    first_hand: FirstHand = FirstHand {}
     // What the player has placed and dug, for `halves`.
     placing: Placing = Placing {}
     // What they do with the left button, for `water_plants`.
@@ -1582,6 +1594,7 @@ impl Translator {
         self.work_left = CLIENT_WORK
         self.busy = 0
         let heard = if way == Bound.Serverbound { self.hear(id, body) } else { Heard.Other }
+        let skipped = way == Bound.Serverbound and self.skips(id, body)
         if way == Bound.Serverbound and self.session.state(0usize, way) == State.Handshake {
             self.handshake(id, body, mut out)
         } else if way == Bound.Clientbound and self.keeps(id) {
@@ -1595,6 +1608,7 @@ impl Translator {
             let told = if way == Bound.Serverbound { self.read_checksums(id, body) } else { body }
             self.enter(way, id, told, mut out)
             if way == Bound.Serverbound {
+                if skipped { self.click_first(mut out) }
                 self.follow_plants(mut out)
                 self.follow_digs(id, mut out)
                 self.follow_picks(mut out)
@@ -1916,6 +1930,28 @@ impl Translator {
             if let one = told { pushes.push(one) }
         }
         self.send_all(pushes, mut out)
+    }
+
+    // Whether the client's packet `id` is the other hand's click on a block where its game kept the main hand's to itself (`second_hand`).
+    fn skips(mut self, id: i32, body: List<u8>) -> bool {
+        let routes = self.routes.copy()
+        let watch = routes.value.second_hand else return false
+        return self.client_state(Bound.Serverbound) == State.Play and watch.hears(mut self.first_hand, id, body)
+    }
+
+    // Puts the main hand's click before the other hand's among the packets that go to the server.
+    fn click_first(mut self, out: mut Output) {
+        let routes = self.routes.copy()
+        let watch = routes.value.second_hand else return
+        if self.server_state(Bound.Serverbound) != State.Play { return }
+        for i in 0usize..out.to_server.len() {
+            let click = watch.first(out.to_server[i].id, out.body(out.to_server[i])) else continue
+            let start = out.bytes.len()
+            out.bytes.extend(click)
+            out.to_server.insert(i, Packet { id: out.to_server[i].id, start: start, end: out.bytes.len() })
+            self.doings.skipped = routes.value.own_hands != none
+            return
+        }
     }
 
     // Looks for clicks on blocks among the packets that go to the server (`refused`).
