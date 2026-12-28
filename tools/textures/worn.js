@@ -11,7 +11,7 @@
 //
 // A real base that would land among those is moved to the nearest use that is free, a few at most.
 // The engine does the counting (engine/textures/worn.calx, which has the same numbers).
-import { bare, edit, text } from './files.js'
+import { asOlder, text } from './files.js'
 
 /** How many uses a look has in a stretch. The game itself wears a sword by up to two before the server says so. */
 const WIDE = 3
@@ -48,10 +48,5 @@ export function wornModel ({ newest, client }, base, uses, looks, worn) {
   }
   const { parent, textures, overrides: _, ...more } = own
   if (!Object.keys(more).length) return text({ parent, textures, overrides })
-  // The newest client has the same file but for the pictures' names and the overrides.
-  const s = newest.read(file).toString('utf8')
-  const same = ({ parent, textures, overrides, ...rest }) => JSON.stringify([bare(parent), rest])
-  if (same(newest.json(file)) !== same(own)) throw new Error(`${client.version}: the model of ${base} is held another way now`)
-  const at = /"textures"\s*:\s*\{[^}]*\}/.exec(s)
-  return edit(file, [[at.index, at[0].length, `"textures":${JSON.stringify(textures)}`], [s.lastIndexOf('}'), 0, `,"overrides":${JSON.stringify(overrides)}`]])
+  return asOlder(newest, file, own, overrides)
 }

@@ -287,16 +287,18 @@ test('what is made of a model that has changed shape since gets the newer one', 
 // A client that lacks the iron spear and has a sword and a shield, and the newest one's files for these.
 const spearIn = protocol => {
   const held = { rotation: [0, 0, 0], translation: [0, 0, 0], scale: [1, 1, 1] }
-  const shared = { 'item/generated': {}, 'item/iron_sword': { parent: 'item/handheld' }, 'item/shield': { parent: 'builtin/entity' } }
+  const shared = { 'item/generated': {}, 'item/iron_sword': { parent: 'item/handheld' } }
+  const higher = { ...held, translation: [0, 1, 0] }
   const model = name => ({ type: 'minecraft:model', model: `minecraft:item/${name}` })
   const newest = jar({
     ...shared,
+    'item/shield': { gui_light: 'front', textures: { particle: 'block/dark_oak_planks' }, display: { gui: higher, on_shelf: held, ground: held } },
     'item/spear_in_hand': { parent: 'item/generated', display: Object.fromEntries(['first', 'third'].flatMap(p => ['right', 'left'].map(h => [`${p}person_${h}hand`, held]))) },
     'item/iron_spear': { parent: 'item/generated', textures: { layer0: 'item/iron_spear' } },
     'item/iron_spear_in_hand': { parent: 'item/spear_in_hand', textures: { layer0: 'item/iron_spear_in_hand' } },
     'items/iron_spear': { model: { type: 'minecraft:select', property: 'minecraft:display_context', cases: [{ when: ['gui'], model: model('iron_spear') }], fallback: model('iron_spear_in_hand') } }
   })
-  const client = jar({ ...shared, 'item/shield': { ...shared['item/shield'], overrides: [{ predicate: { blocking: 1 }, model: 'item/shield_blocking' }] } })
+  const client = jar({ ...shared, 'item/shield': { parent: 'builtin/entity', display: { gui: held, ground: held }, overrides: [{ predicate: { blocking: 1 }, model: 'item/shield_blocking' }] } })
   const pictures = f => f.endsWith('.png')
   return new Files({ ...newest, has: f => newest.has(f) || pictures(f), read: f => pictures(f) ? Buffer.alloc(33) : newest.read(f) }, { ...client, version: 'test' }, protocol)
 }
@@ -329,8 +331,13 @@ test('up to 1.21.3 a spear has another look where it lies, and one on a shield f
   assert.deepEqual(list.map(i => [i.id, i.as]), [[own, undefined], [lying, undefined], [guard, 'shield']])
   const at = (base, id, more) => shown(numbered, base, { custom_model_data: NUMBERS + id, ...more })
   assert.deepEqual([at('iron_sword', own), at('iron_sword', lying), at('shield', guard), at('shield', guard, { blocking: 1 })], [both, flat, both, charged])
-  // A real shield is still held up like one.
+  // A real shield is still held up like one, and held as that game holds it.
   assert.deepEqual([shown(numbered, 'shield', {}), shown(numbered, 'shield', { blocking: 1 })], [undefined, 'item/shield_blocking'])
+  const { file, edits } = numbered.files.get('assets/minecraft/models/item/shield.json')
+  const whole = numbered.newest.read(file).toString()
+  const { overrides, ...rest } = JSON.parse(edits.reduceRight((all, [at, length, by]) => all.slice(0, at) + by + all.slice(at + length), whole))
+  const { overrides: _, ...theirs } = numbered.client.json(file)
+  assert.deepEqual(rest, { ...theirs, gui_light: 'front', textures: {} })
 
   // 1.21.3 has the right light, and asks for a model by its name.
   const named = spearIn(768)

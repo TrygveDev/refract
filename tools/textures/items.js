@@ -6,7 +6,7 @@
 // to 1.13.2 there is only how worn an item is (worn.js).
 import { places, use } from '../../tests/harness/lib/item-kinds.js'
 import { GUARD, LYING, blocks } from './data.js'
-import { HELD, SINCE, SPEARS, bare, edit, resolve, text, tint } from './files.js'
+import { HELD, SINCE, SPEARS, asOlder, bare, edit, resolve, text, tint } from './files.js'
 import { placed, shape, SPEAR } from './shapes.js'
 import { held, wornModel } from './worn.js'
 
@@ -342,7 +342,7 @@ function withNumbers ({ newest, client }, base, list) {
     const head = { parent, textures, overrides }
     return edit(kept, [[s.indexOf('{'), 1, `${JSON.stringify(head).slice(0, -1)},`]])
   }
-  if (Object.keys(more).length) throw new Error(`${client.version}: the model of ${base} has ${Object.keys(more)} the newest has no file for`)
+  if (Object.keys(more).length) return asOlder(newest, file, own, overrides)
   return text({ parent, textures, overrides })
 }
 

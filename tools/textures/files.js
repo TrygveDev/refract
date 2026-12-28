@@ -20,6 +20,29 @@ export const faint = (file, alpha) => ({ kind: 3, file, alpha })
 export const edit = (file, edits) => edits.length ? { kind: 4, file, edits } : copy(file)
 
 /**
+ * The newest client's `file` of a model as an older one has it, which is `own`: with the parent and the pictures from there, held as there wherever that is another way now, and with
+ * these `overrides`.
+ */
+export function asOlder (newest, file, own, overrides) {
+  const s = newest.read(file).toString('utf8')
+  const { parent, display = {} } = newest.json(file)
+  const edits = parent ? [] : [[s.indexOf('{') + 1, 0, `"parent":${JSON.stringify(own.parent)},`]]
+  const pictures = /"textures"\s*:\s*\{[^}]*\}/.exec(s)
+  edits.push([pictures.index, pictures[0].length, `"textures":${JSON.stringify(own.textures ?? {})}`])
+  for (const [place, how] of Object.entries(display)) {
+    const before = own.display[place]
+    if (JSON.stringify(how) === JSON.stringify(before)) continue
+    const { index, 0: whole } = new RegExp(`"${place}"\\s*:\\s*\\{[^}]*\\}${before ? '' : '\\s*,'}`).exec(s)
+    edits.push([index, whole.length, before ? `"${place}":${JSON.stringify(before)}` : ''])
+  }
+  edits.sort((a, b) => a[0] - b[0]).push([s.lastIndexOf('}'), 0, `,"overrides":${JSON.stringify(overrides)}`])
+  const made = JSON.parse(edits.reduceRight((all, [at, length, by]) => all.slice(0, at) + by + all.slice(at + length), s))
+  const rest = ({ parent, textures, overrides, gui_light: _, ...more }) => JSON.stringify([bare(parent), more])
+  if (rest(made) !== rest(own)) throw new Error(`${file} is another model now`)
+  return edit(file, edits)
+}
+
+/**
  * The model in `file` cut along the holes in `pictures`: [{ key, name, file }], where a picture without holes
  * has no `file`. `how` as engine/textures/cutout.calx reads it. The models in the files `more` become part of it.
  */
