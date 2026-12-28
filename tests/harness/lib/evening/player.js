@@ -32,6 +32,8 @@ export function numbers (seed) {
 const EVENING = { build: 4, chest: 3, fight: 3, stroll: 3, fly: 3, land: 1, nether: 1 }
 // What nobody does unless they are asked to: past the heights at which the window of a game up to 1.16.5 moves (`docs/dev/WHOLE_HEIGHT.md`).
 const PAST_THE_WINDOW = { shaft: 1, sky: 1 }
+// Nor this, as it takes the player's effects along.
+const SELDOM = { ...PAST_THE_WINDOW, die: 1 }
 
 export class EveningPlayer {
   /**
@@ -41,7 +43,7 @@ export class EveningPlayer {
   constructor ({ n, protocol, port, ask, log, stay = 240, only = null, packs = false, record = null }) {
     Object.assign(this, { n, protocol, port, ask, log, stay, packs, record, name: `Eve${n}`, home: homeOf(n), random: numbers(n + 1), flights: 0, glides: 12000 })
     this.report = { name: this.name, protocol, joins: 0, joinMs: [], putMs: [], deaths: 0, did: {}, failed: {}, lost: [], far: 0, parseErrors: [], handlerErrors: [] }
-    this.plan = only?.includes('town') ? ['town'] : [...Object.entries(EVENING).filter(([what]) => !only || only.includes(what)), ...Object.entries(PAST_THE_WINDOW).filter(([what]) => only?.includes(what))].flatMap(([what, often]) => Array(often).fill(what))
+    this.plan = only?.includes('town') ? ['town'] : [...Object.entries(EVENING).filter(([what]) => !only || only.includes(what)), ...Object.entries(SELDOM).filter(([what]) => only?.includes(what))].flatMap(([what, often]) => Array(often).fill(what))
   }
 
   async join () {
@@ -254,6 +256,23 @@ export class EveningPlayer {
       up = false
       await flight
     }
+  }
+
+  /** Dies far from home, keeps what they have as the village's rule says, and comes back. */
+  async die () {
+    const { client, report, home } = this
+    await this.put(home.x + 0.5, FLOOR + 1, home.z + 2.5)
+    const [{ deaths }, before] = [report, this.worlds]
+    await this.ask(`kill ${this.name}`)
+    if (!await this.until(() => report.deaths > deaths, 5000)) throw new Error('never heard of their death')
+    // It was meant to be.
+    report.deaths = deaths
+    if (!await this.until(() => this.worlds > before, 15000)) throw new Error('never came back from death')
+    await sleep(1000)
+    await this.ask(`effect give ${this.name} minecraft:resistance infinite 2 true`)
+    await this.ask(`effect give ${this.name} minecraft:saturation infinite 0 true`)
+    if (!await this.until(() => !client.ended, 1000)) throw new Error('left as they came back')
+    await this.goHome()
   }
 
   /** On foot over land of its own. */
