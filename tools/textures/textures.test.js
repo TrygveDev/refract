@@ -292,7 +292,7 @@ test('a spear is drawn charged for somebody the server says so of, and for the p
     ...Object.fromEntries(['generated', 'iron_spear', 'iron_spear_in_hand'].map(name => [`item/${name}`, {}])),
     'items/iron_spear': { model: { type: 'minecraft:select', property: 'minecraft:display_context', cases: [{ when: ['gui'], model: { type: 'minecraft:model', model: 'minecraft:item/iron_spear' } }], fallback: hand } }
   }), jar({ 'item/generated': {} }), 769)
-  files.spearDefinition('iron_spear', 'minecraft:item/iron_spear_in_hand')
+  files.spearDefinition('iron_spear')
   const [[name, { edits: [[, , said]] }]] = [...files.files].filter(([name]) => name.includes('/items/'))
   assert.equal(name, 'assets/minecraft/items/iron_spear.json')
   const { property, on_true: others, on_false: { property: selected, on_true: mine, on_false: rests } } = JSON.parse(said)

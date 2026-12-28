@@ -22,6 +22,13 @@ export function itemId (name) {
   return items.get(name).id
 }
 
+/**
+ * What is added to the ID of a spear for its further looks, which the table has as items of their own (`LYING` and `GUARD` in engine/textures/looks.calx). Up to 1.21.1 there
+ * is one for a frame and the ground, where the model for all places has the wrong light. Up to 1.21.3 there is one for somebody else's hand, on a shield, which their game holds up when they charge.
+ */
+export const LYING = 10000
+export const GUARD = 20000
+
 const entities = new Map(load(path.join(NEWEST, 'entities.json')).map(e => [e.name, e]))
 
 function entity (name) {

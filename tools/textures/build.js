@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { aims } from './aims.js'
 import { CLIENTS } from './clients.js'
-import { entityHeight, entityId, entityKey, itemId, items, rarity } from './data.js'
+import { LYING, entityHeight, entityId, entityKey, itemId, items, rarity } from './data.js'
 import { factsOf } from './facts.js'
 import { FACTS, facts } from './facts/all.mjs'
 import { VERSION, clientFile, fetchJar, locate } from './jar.js'
@@ -101,7 +101,7 @@ export function table (packs, sizes) {
     // The stand-ins of these items when the pack was made, as items of 26.4 where the protocols that share
     // it number them differently. A test compares them with the mappings.
     const [down, up] = [below(protocols[0], 'item'), above(protocols[0], 'item')]
-    one.u32(crc32(list.reduce((b, { id }) => b.varint(how(protocols[0]) === 3 ? up[down[id]] : down[id]), new Bytes()).done()))
+    one.u32(crc32(list.filter(({ id }) => id < LYING).reduce((b, { id }) => b.varint(how(protocols[0]) === 3 ? up[down[id]] : down[id]), new Bytes()).done()))
     one.varint(list.length)
     last = 0
     for (const { id, as, look, carried, rests, uses } of list) {

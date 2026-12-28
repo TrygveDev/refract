@@ -421,17 +421,21 @@ export class Files {
     return name
   }
 
+  /** The model of the spear `name` in the hand of somebody who charges with it (`charged`), in a game that holds up a shield then, or of the player (`own`). */
+  chargingSpear (name, how) {
+    const { layer0 } = resolve(this.newest, `item/${name}_in_hand`).textures
+    const model = `refract:item/${name}_${how}`
+    this.put(`assets/${model.replace(':', '/models/')}.json`, text({ parent: this.spear(how), textures: { layer0 } }))
+    return model
+  }
+
   /**
-   * The definition of the spear `name`, whose picture for the hand is `layer0`, for a game that has definitions and doesn't lift the arm for it. Somebody else charges
+   * The definition of the spear `name` for a game that has definitions and doesn't lift the arm for it. Somebody else charges
    * when the server says so. The player does as long as the button is down, if the spear is what they hold: a spear in the other hand may not be what they use.
    */
-  spearDefinition (name, layer0) {
+  spearDefinition (name) {
     this.spear('held')
-    const model = how => {
-      const it = `refract:item/${name}_${how}`
-      this.put(`assets/${it.replace(':', '/models/')}.json`, text({ parent: this.spear(how), textures: { layer0 } }))
-      return { type: 'minecraft:model', model: it }
-    }
+    const model = how => ({ type: 'minecraft:model', model: this.chargingSpear(name, how) })
     const when = (property, yes, no, more) => ({ type: 'minecraft:condition', property: `minecraft:${property}`, ...more, on_true: yes, on_false: no })
     this.definition(name, s => {
       const out = changes(s, /(?<="fallback"\s*:\s*)\{[^{}]*\}/g, ([it]) => {

@@ -25,9 +25,12 @@ export function stretches (uses, looks) {
   return { count, long: Math.floor(uses / count) }
 }
 
+/** `look` as [model, what else it takes], or both of them where there is another for one that is held up like a shield. */
+export const held = look => [look].flat().map((model, i) => [model, i ? { blocking: 1 } : {}])
+
 /**
  * The model of `base`, which lasts `uses`, with `looks`, a model for each number from 1 on, of which the
- * first `worn` are of items that wear out themselves.
+ * first `worn` are of items that wear out themselves. One with two is drawn by the second while it is held up like a shield.
  */
 export function wornModel ({ newest, client }, base, uses, looks, worn) {
   const file = `models/item/${base}.json`
@@ -35,7 +38,7 @@ export function wornModel ({ newest, client }, base, uses, looks, worn) {
   // The first match from the end counts, and "damaged" at 0 holds for a worn stack too.
   const from = (n, damaged) => ({ ...(damaged && { damaged: 1 }), ...(n && { damage: Number(((n - 0.5) / uses).toFixed(6)) }) })
   const itself = predicate => [{ predicate, model: `item/${base}` }, ...(own.overrides ?? []).map(o => ({ predicate: { ...predicate, ...o.predicate }, model: o.model }))]
-  const overrides = [...(own.overrides ?? []), ...looks.map((model, i) => ({ predicate: from(i + 1), model })), ...itself(from(looks.length + 1)), ...itself(from(0, true))]
+  const overrides = [...(own.overrides ?? []), ...looks.flatMap((look, i) => held(look).map(([model, more]) => ({ predicate: { ...from(i + 1), ...more }, model }))), ...itself(from(looks.length + 1)), ...itself(from(0, true))]
   if (worn) {
     const { count, long } = stretches(uses, worn)
     for (let i = 0; i < count; i++) {
