@@ -5,7 +5,6 @@
 | `ci.yml` | Every pull request, every push to `main`, by `nightly.yml`, and by hand | Checks, formatting, unit tests on Linux and Windows, and the sweeps over every version ([TESTING](TESTING.md)) |
 | `real-client.yml` | By hand | Mojang's own client ([REAL_CLIENTS](REAL_CLIENTS.md)) |
 | `nightly.yml` | Every night at 01:23 UTC, at 03:47 if GitHub has dropped that one ([`nightly-due.mjs`](../../.github/scripts/nightly-due.mjs)), and by hand | Mojang's own client in all 52 versions on what is on `main`, [five of them on one server](REAL_CLIENTS.md#several-at-once), the code of 51 of them on [every value a server can send](TESTING.md#what-the-games-themselves-read), [online login](TESTING.md#online-login), [a bot's whole session](TESTING.md#direct-plugin-sessions) on each version, two [evenings with many players](TESTING.md#an-evening-with-many-players) that fail if the server's memory keeps growing, an evening and the survival suite with [`whole_height = true`](WHOLE_HEIGHT.md), what bots do [with the resource packs](TESTING.md#playing-with-the-resource-packs), the bot's session with one version of each kind on the newest Calcite that isn't a nightly (`stable`), and all of `ci`. A red one is somebody's to look at the next morning: a branch only plays what [its change reaches](REAL_CLIENTS.md#only-what-a-change-reaches) |
-| `pages.yml` | By `nightly.yml`, and by hand before a release | Writes [the compatibility pages](#the-pages-github-writes) on `main` anew |
 | `reads.yml` | By `nightly.yml` and `release-file.yml`, and by hand for a branch | The games' own code on [every value a server can send](TESTING.md#what-the-games-themselves-read), and the server's on every value a player can |
 | `made.yml` | By `merge-main.js --github` and `made.js --github` | [Makes the files again that programs make](TESTING.md#on-github), such as the packs' recipe, and gives them back |
 | `release-file.yml` | By hand | The round before a release: builds its one file and plays it in every way there is, on both systems ([below](#the-round-before-a-release)) |
@@ -41,7 +40,7 @@ The first job, "What the change reaches", takes some seconds and says which of t
 | Plugin | `calx doctor` and the native plugin, which on Linux may ask for no newer glibc than 2.34 (`oldest-linux.sh`) | Linux, Windows |
 | Every packet on every version (1 to 2) | The sweeps over blocks, slots, texts, tags, statistics, commands, entities, sounds and the slowest call, and the generated tables, four programs at a time on a machine (`together.sh`) | Linux |
 | Every item (1 to 3) | Every item to a third of the versions and back. The last also puts the three together, fails if a version is missing, and compares `docs/ITEMS.md` | Linux |
-| Harness unit tests | The Node tests, all files side by side, and [the compatibility pages](#the-pages-github-writes) made from the sources | Linux, Windows |
+| Harness unit tests | The Node tests, all files side by side, and [the compatibility pages](#the-compatibility-pages) made from the sources | Linux, Windows |
 | ci | Red when one of the others is, green when each passed or wasn't reached. The one name that is there in every run | Linux |
 
 A new check goes where it fits, and into a job of its own when that job would take longer than the others. Take a program that uses one processor
@@ -74,7 +73,6 @@ A pull request runs what its change can turn red and nothing else, and so does `
 | A pull request | `main` | Those the change reaches |
 | `main` | The last commit of `main` where every check was green. After a red run that stays the commit before it, so what was red runs until it is green | All |
 | The nightly, and `gh workflow run ci.yml --ref <branch>` | Nothing: everything runs | All |
-| `gh workflow run ci.yml --ref <branch> -f base=<commit of main>` | That commit | Those the change reaches |
 
 `tests/harness/bin/reach.js` compares the two and follows who uses whom ([how](TESTING.md#what-a-change-reaches)). `.github/scripts/ci-plan.mjs` makes the
 jobs of it, and the run's page says what runs, what doesn't, and why. Everything runs when the change touches `ci.yml`, a script or an action that it uses, a `package.json` or a kind of file nobody has told
@@ -124,17 +122,25 @@ gh pr merge <number> --auto --squash
 gh api -X PUT repos/TrygveDev/refract/rulesets/30271547 -f enforcement=disabled      # active turns it on again
 ```
 
-## The pages GitHub writes
+## The compatibility pages
 
 `docs/COMPATIBILITY.md`, `docs/BLOCKS.md`, `assets/compatibility.svg` and the table of versions in both READMEs are made by one program from the tables, `docs/what-differs.json` and `docs/compatibility.json`
 ([how](TESTING.md#the-numbers-on-that-page)). Nearly every change moves a row, and until 28 December each pull request brought them along. Of 161 merges of `main` into a branch since the 25th, 104 had conflicts, 70 of them in
-`COMPATIBILITY.md` and 31 in nothing but these pages. So **no pull request brings them along any more**:
+`COMPATIBILITY.md` and 31 in nothing but these pages. So they are renewed by themselves, and **no other pull request brings them along any more**:
 
 - **In a pull request** `ci` makes them from the sources. It fails when a record isn't valid, a sentence isn't what the tables say, a number can't be counted or a page can't be made. That the copies in the branch are old is no fault. The page of the run,
   under "Harness unit tests (ubuntu-latest)", has the new table and what the change does to it, compared with what `main` makes of its own sources. Its log has the second too. When a branch does change one of them, there is a warning.
-- **On `main`** `pages.yml` writes them every night, so between two nights they can be a little behind the code. By hand: `gh workflow run pages.yml`. Its commit takes the way every other does: it goes to a branch `pages/…`, `ci` runs there for what it changes, and `main`
-  moves on to that commit when it is green. A workflow can't open a pull request here, and `ci` wouldn't start for it, so it starts `ci` by name. When somebody merges meanwhile it begins again from there, five times at most.
+- **On `main`** they are renewed by an ordinary pull request that has nothing else, after a round of work and before a release. Between two of those they are a little behind the code. This is all it takes:
+
+  ```sh
+  git fetch origin && git switch -c docs/pages origin/main && node tests/harness/bin/compatibility.js --write
+  git commit -am "Renew the compatibility pages" && git push -u origin docs/pages && gh pr create --fill && gh pr merge --auto --squash
+  ```
+
+  When somebody merges meanwhile, that is no reason to make them again, unless a release is next.
 - **A release** needs them exact: `release-file.yml` checks that before anything else, and stops when they are old.
+
+No workflow does that. One can only start `ci` with `workflow_dispatch`, and [the rule for `main`](#the-rule-for-main) doesn't count such a run: GitHub refused the commit on 28 December (run 52210950944). The rule stays without an exception.
 
 **Is a branch in conflict in one of them?** `node tests/harness/bin/merge-main.js --github` takes those of `main`.
 
@@ -147,7 +153,7 @@ One run of `release-file.yml` ([BUILDING](BUILDING.md#a-release) has the command
 
 | Job | What | Machines |
 |---|---|---|
-| The compatibility pages are up to date | Stops the round when [they aren't](#the-pages-github-writes). The others begin after it | 1 |
+| The compatibility pages are up to date | Stops the round when [they aren't](#the-compatibility-pages). The others begin after it | 1 |
 | Windows library, Linux ARM64 library, refract.calcite | All three libraries at the same time, the x64 ones starting from what `ci` compiled on `main`. The third job packs the file once the other two are done (`wait-for-artifact.sh`) | 3 |
 | Drag and drop | A server nobody has set up, a restart, and an update from the version before, at the same time, on Linux x64, Linux ARM64 and Windows. On ARM64 the update is left out while the version before has no library for it, as 0.2.0 hasn't | 3 |
 | Sessions 0 to 3 | A whole session of a bot on each of the 52 versions, four at a time | 8 |

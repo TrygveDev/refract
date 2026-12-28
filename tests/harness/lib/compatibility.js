@@ -69,7 +69,7 @@ export function realClientResult (report) {
 
 /**
  * Writes `updates` into docs/compatibility.json, and gives the pages that are made from that and the tables, each as `[file, text]`. It writes none
- * of those: GitHub does at night ("Who writes these pages" in docs/dev/TESTING.md). Stops at a record that can't be, a sentence the tables no
+ * of those: they are renewed by themselves (docs/dev/CI.md, "The compatibility pages"). Stops at a record that can't be, a sentence the tables no
  * longer say and a number it can't count. With `check` the records have to be as this writes them already.
  */
 export function refresh (updates = {}, check = false) {

@@ -66,11 +66,10 @@ Without that call a translator has the defaults.
 
 1. **The version** goes in `plugin/plugin.toml`, `plugin/calx.toml`, `engine/calx.toml` and `engine/refract.calx`, and `cd tools/brand && node build.js --release <version>`
    draws the picture. The texts go in `docs/dev/releases/<version>/`: `github.md`, `directory.txt` (2,000 characters at most) and `discord.md`. [RELEASE_NEWS](RELEASE_NEWS.md) has the form.
-2. **The file, and everything that plays it**, is one run of GitHub's workflow, from one commit of `main` on which `ci` is green. The [compatibility pages](CI.md#the-pages-github-writes) have to be
-   up to date in it, and the run stops at once when they aren't, so have GitHub write them first and take the commit that makes:
+2. **The file, and everything that plays it**, is one run of GitHub's workflow, from one commit of `main` on which `ci` is green. The [compatibility pages](CI.md#the-compatibility-pages) have to be
+   up to date in it, and the run stops at once when they aren't. So [renew them](CI.md#the-compatibility-pages) first, and take the commit of `main` that brings:
 
    ```sh
-   gh workflow run pages.yml
    gh workflow run release-file.yml -f ref=$(git rev-parse origin/main) -f calcite=stable -f before=v<the last version>
    ```
 
