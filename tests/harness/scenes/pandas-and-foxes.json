@@ -24,15 +24,18 @@
     {"wait": 2000},
     {"shot": "the same as cubs"},
     {"command": "kill @e[type=!player]"},
-    {"command": "summon fox -1.6 -60 2.8 {Silent:1b,PersistenceRequired:1b,NoAI:1b,Sleeping:1b,Rotation:[60f,0f]}"},
-    {"command": "summon fox 0.0 -60 2.8 {Silent:1b,PersistenceRequired:1b,NoAI:1b,Sleeping:1b,Rotation:[60f,0f],Type:\"snow\"}"},
-    {"command": "summon fox 1.4 -60 2.8 {Silent:1b,PersistenceRequired:1b,NoAI:1b,Sleeping:1b,Rotation:[60f,0f],Age:-24000}"},
-    {"command": "summon fox 2.6 -60 2.8 {Silent:1b,PersistenceRequired:1b,NoAI:1b,Sleeping:1b,Rotation:[60f,0f],Age:-24000,Type:\"snow\"}"},
-    {"stand": [0.5, 0, 0.5], "look": [0.5, 0.1, 2.8]},
+    {"command": "summon fox -1.1 -60 2.6 {Silent:1b,PersistenceRequired:1b,NoAI:1b,Sleeping:1b,Rotation:[180f,0f]}"},
+    {"command": "summon fox 0.0 -60 2.6 {Silent:1b,PersistenceRequired:1b,NoAI:1b,Sleeping:1b,Rotation:[180f,0f],Type:\"snow\"}"},
+    {"command": "summon fox 1.0 -60 2.6 {Silent:1b,PersistenceRequired:1b,NoAI:1b,Sleeping:1b,Rotation:[180f,0f],Age:-24000}"},
+    {"command": "summon fox 1.9 -60 2.6 {Silent:1b,PersistenceRequired:1b,NoAI:1b,Sleeping:1b,Rotation:[180f,0f],Age:-24000,Type:\"snow\"}"},
+    {"stand": [0.5, 0, 0.9], "look": [0.5, 0.1, 2.6]},
     {"wait": 2000},
     {"shot": "foxes asleep"},
-    {"stand": [0.5, 0, 1.4], "look": [-0.6, 0.0, 2.8]},
+    {"command": "execute as @e[type=fox] at @s run rotate @s 250 0"},
     {"wait": 900},
-    {"shot": "their closed eyes"}
+    {"shot": "from the side"},
+    {"command": "execute as @e[type=fox] at @s run rotate @s 110 0"},
+    {"wait": 900},
+    {"shot": "from the other side"}
   ]
 }
