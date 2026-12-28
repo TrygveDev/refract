@@ -233,7 +233,7 @@ What a Calx test reads at run time isn't written down. Only two do, and `READS` 
 Many tasks run tests on one machine at once, so each gets its own ports. A task name (any
 string, such as `steps/s047-107`) or a slot number picks a slot; a slot is 10 consecutive
 ports, from 30000 up to 48999. That stays below 49152, where Windows starts to hand
-out ephemeral ports, and never touches 25565. Linux hands them out from 32768 on, so where many servers run there, pass a slot below 270, as the workflows do.
+out ephemeral ports, and never touches 25565. Linux hands them out from 32768 on, so there a name picks one of the first 256 slots. A number you pass there should be below 270.
 
 | Port | Role |
 |---|---|

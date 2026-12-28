@@ -51,6 +51,18 @@ fn a_shulker_is_a_magma_cube_a_block_wide() ! Error {
     client(out, 15, "073e00000020000000400000006000000000000000000010027f")
 }
 
+@test
+fn a_wolfs_collar_is_red_until_it_is_dyed() ! Error {
+    var t = try translator(110)
+    var out = Output.new()
+    // The server says no color of a wolf (95) whose collar nobody dyed. A blue one is 4 in entry 16, a varint.
+    let (uuid, place) = ("0".repeat(32), "0".repeat(66))
+    _ = t.clientbound(3, from_hex("07{uuid}5f{place}ff"), mut out)
+    client(out, 15, "075f00000000000000000000000000000000000000000014017f")
+    _ = t.clientbound(3, from_hex("08{uuid}5f{place}100104ff"), mut out)
+    client(out, 15, "085f000000000000000000000000000000000000000000140114047f")
+}
+
 // Of what the client got, each block it was told of.
 fn blocks(out: Output) -> List<String> ! Error {
     assert(out.problems.is_empty())
