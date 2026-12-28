@@ -2941,12 +2941,16 @@ fn an_item_gets_its_name_with_its_look() ! Error {
     assert(not to_hex(bush).contains(hex_text("Refract")))
 }
 
-// What the recipe book shows for something made of item `item` alone, and the items it says that takes: a client from 1.21.2 on. An ingredient
-// comes from the server as nothing but its number.
-fn in_the_book(rig: mut Rig, item: i32) -> (List<u8>, i32) ! Error {
+const STICK_ITEM: i32 = 1083
+
+// What the recipe book shows for something made of one ingredient, whose `display` the server sends, and the item it says that takes, which is
+// `item`: a client from 1.21.2 on.
+fn in_the_book(rig: mut Rig, display: List<i32>, item: i32) -> (List<u8>, i32) ! Error {
     var w = Writer.new()
-    // One recipe, number 0, without a shape, of one ingredient that is an `item`, with an `empty` result and table.
-    for v in [1, 0, 0, 1, 4, item, 0, 0] { w.varint(v) }
+    // One recipe, number 0, without a shape, of one ingredient, with an `empty` result and table.
+    for v in [1, 0, 0, 1] { w.varint(v) }
+    for v in display { w.varint(v) }
+    for v in [0, 0] { w.varint(v) }
     // No group, the first category, and what it takes: one set of one item.
     for v in [0, 0] { w.varint(v) }
     w.bool(true)
@@ -2978,13 +2982,16 @@ fn the_recipe_book_shows_an_ingredient_as_the_player_has_it() ! Error {
             for look in looks_for(client).items {
                 if look.id >= LYING { break }
                 let (stack, _) = try there_and_back(mut rig, look.id, "0000", BESIDE)
-                let (shown, takes) = try in_the_book(mut rig, look.id)
                 let is = try item_in(stack, client)
-                assert(takes == is, "{client}, {says}: {look.id} is {is} in a slot, and the book wants {takes}")
-                if says == DECLINED { continue }
                 var model = Writer.new()
                 model.string("minecraft:{look.key()}", MAX_STRING)
-                assert(to_hex(shown).contains(to_hex(model.into_bytes())), "{client}: the book shows {look.id} as {to_hex(shown)}")
+                let named = to_hex(model.into_bytes())
+                // An `item`, and a set of that alone and of a stick and that, which is how the server sends what a recipe takes.
+                for display in [[4, look.id].to_list(), [6, 2, look.id].to_list(), [6, 3, STICK_ITEM, look.id].to_list()] {
+                    let (shown, takes) = try in_the_book(mut rig, display, look.id)
+                    assert(takes == is, "{client}, {says}: {look.id} is {is} in a slot, and the book wants {takes}")
+                    assert(says == DECLINED or to_hex(shown).contains(named), "{client}: the book shows {look.id} as {to_hex(shown)}")
+                }
                 seen += 1
             }
             assert(says == DECLINED or seen > 0, "{client}")
