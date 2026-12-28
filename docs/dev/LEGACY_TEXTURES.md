@@ -306,7 +306,8 @@ A block that falls is an entity with a state, and a state that has a coat looked
 the models of its coat ride it as item displays (`falls` in `coats.calx`). A game moves what rides together with what it rides, so they fall as smoothly as the block and nothing has to follow them. Up to 1.20.1 a rider sits at three quarters of the
 height of what it rides, and from 1.20.2 on at its top (`Entity.getPassengersRidingOffset` and `getPassengerAttachmentPoint`), so the models are moved down by as much. They go when the block lands or breaks. At most 64 fall like that at
 once (`FALLING` in `laid.calx`), and the rest as their stand-in, because a cave that comes down has thousands. Up to 1.19.3 an armor stand would have to ride, and what falls there still is its stand-in.
-*Seen* in Mojang's own 1.19.4, 1.20.1, 1.20.4, 1.21.4, 1.21.8 and 26.1.2 beside 26.4.1, filmed on the way down (scene `falling-spikes.json`, run 52376324360).
+*Seen* in Mojang's own 1.19.4, 1.20.1, 1.20.4, 1.21.1, 1.21.3, 1.21.4, 1.21.5, 1.21.6, 1.21.8, 1.21.11 and 26.1.2 beside 26.4.1, all shapes in the air and filmed on the way down (scene `falling-spikes.json`, run 52380140065), and at 100 ms in 1.19.4, 1.21.4
+and 1.21.8 (run 52380144722). A copper chest that a command lets fall is seen up to 1.21.8, where later games draw nothing. No chest falls by itself.
 
 #### Signs that hang
 
