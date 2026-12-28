@@ -61,11 +61,11 @@ fn up(t: mut Translator, client: i32, name: str, body: own Writer) -> (List<(str
     return (there, got(client, name, out))
 }
 
-/// The player is `z` blocks along z, beside the sign.
+/// The player is `z` blocks along z, beside the sign. Up to 1.16.5 what is this low is 64 blocks higher for them.
 fn walks(t: mut Translator, client: i32, z: f64) -> List<Got> {
     var w = Writer.new()
     w.f64(3.5)
-    w.f64(-60.0)
+    w.f64(if client < 755 { 4.0 } else { -60.0 })
     w.f64(z)
     w.u8(1)
     let (_, back) = up(mut t, client, "position", w)
@@ -107,6 +107,14 @@ fn joined(atlas: mut Atlas, client: i32) -> Translator {
     w.varint(63)
     for _ in 0..2 { w.bool(false) }
     _ = down(mut t, client, State.Play, "login", w)
+    // Where the player stands, which says what of the world's height they see up to 1.16.5.
+    var stands = Writer.new()
+    stands.varint(1)
+    for at in [3.5, -60.0, 8.0, 0.0, 0.0, 0.0] { stands.f64(at) }
+    stands.f32(0.0)
+    stands.f32(0.0)
+    stands.i32(0)
+    _ = down(mut t, client, State.Play, "position", stands)
     return t
 }
 
