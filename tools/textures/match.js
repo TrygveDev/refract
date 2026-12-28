@@ -154,6 +154,29 @@ export function opened (is, covers, blocks = false) {
   })
 }
 
+// Which sides of its place a body reaches.
+const touches = boxes => SIDES.filter((_, i) => boxes.some(b => i === 0 ? b[1] <= 0 : i === 1 ? b[4] >= 16 : i === 2 ? b[2] <= 0 : i === 3 ? b[5] >= 16 : i === 4 ? b[0] <= 0 : b[3] >= 16))
+
+/**
+ * Whether `look` juts out from the wall that `carrier` lies flat on, as a shelf mushroom does. Such a carrier takes room where that has none, but only right at the wall, where nobody walks.
+ * One that sticks out as far as the look, such as a rod, would be in the way where there is nothing to see.
+ */
+const juts = (look, carrier) => {
+  if (!carrier.hangs) return false
+  const [wall, ...more] = touches(look.is.collision)
+  return !!wall && !more.length && !touches(carrier.is.collision).includes(SIDES[SIDES.indexOf(wall) ^ 1])
+}
+
+/** What `match` gives with those that hang on a wall kept for what juts out from one, if no block has to do without its look for that. Else what it gives without, as `found`. */
+export function hung (found, blocks, spare, now, protocol) {
+  const last = found.shown.find(s => s.block.name === LAST)
+  if (!last || last.looks.every(l => l.carrier.hangs) || !spare.some(c => c.hangs)) return found
+  const other = match(blocks, spare.map(c => c.hangs ? { ...c, reserved: true } : c), now, protocol)
+  const its = new Map(other.shown.map(s => [s.block, s]))
+  const well = its.get(last.block)?.looks.every(l => l.carrier.hangs) && found.shown.every(s => its.has(s.block) && !its.get(s.block).fewer >= !s.fewer)
+  return well ? other : found
+}
+
 /** How often a click on a look may go past its carrier. */
 export const PAST = 0.5
 // A button is there to be clicked, and the wall beside it opens no door.
@@ -162,7 +185,7 @@ export const PRESSED = 0.15
 const MIDDLE = 0.45
 
 // Why `look` can't go on `carrier` by the space the two take, or nothing. It is the same for all carriers of one likeness.
-const likeness = c => [c.is.key, draws(c), !!c.only, !!c.whole, about(c.block, c.facts).type === 'FireBlock'].join()
+const likeness = c => [c.is.key, draws(c), !!c.only, !!c.hangs, !!c.whole, about(c.block, c.facts).type === 'FireBlock'].join()
 function unlike (block, look, carrier, now, protocol) {
   const how = way(look, carrier, protocol)
   if (how !== 'whole' && how !== 'pieces') return how
@@ -171,7 +194,7 @@ function unlike (block, look, carrier, now, protocol) {
   // the server is told that the player walks on top of it (engine/steps/s777_778/obstacles.calx). Nor on a post that is a little thinner.
   const [bump, before] = [apart(real.collision, is.collision), apart(real.collision, now.is.collision)]
   const post = protocol >= OWN ? posts(real.collision, is.collision) : undefined
-  if ((bump[0] > before[0] + 1e-6 && post === undefined && !(protocol >= OWN && low(real.collision)) && !(look.settles && bump[0] <= LOWER / 16 + 1e-6)) || (post ?? bump[1]) > Math.max(before[1], 0.05) + 1e-6) return 'shape'
+  if ((bump[0] > before[0] + 1e-6 && post === undefined && !(protocol >= OWN && low(real.collision)) && !(look.settles && bump[0] <= LOWER / 16 + 1e-6)) || (!juts(look, carrier) && (post ?? bump[1]) > Math.max(before[1], 0.05) + 1e-6)) return 'shape'
   // A player clicks what they see. What goes past the carrier hits the block behind it, and digs that. How the stand-in
   // does is no excuse, because that one looks like what it is. But for fire: up to 1.15.2 no game aims at one.
   const past = missed(atRest(real), atRest(is))
@@ -191,7 +214,9 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   const [mine, its] = [about(block.name, block.facts), about(carrier.block, facts)]
   const no = unlike(block, look, carrier, now, protocol)
   if (no) return no
-  if (carrier.only && !(mine.type === its.type && Object.entries(carrier.props).every(([k, v]) => carrier.free?.includes(k) || (look.props[k] ?? v) === v))) return 'shape'
+  const out = juts(look, carrier)
+  if (carrier.reserved && !out) return 'shape'
+  if (carrier.only && !out && !(mine.type === its.type && Object.entries(carrier.props).every(([k, v]) => carrier.free?.includes(k) || (look.props[k] ?? v) === v))) return 'shape'
   if (carrier.alone && mine.sound !== its.sound) return 'acts'
   if (carrier.wet !== look.wet && carrier.wet !== now.wet) return 'shape'
   // What the biome colors can't go on what is colored by something else.
@@ -207,7 +232,8 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   if (is.light > 9 && is.light - real.light > Math.abs(real.light - now.is.light)) return 'light'
 
   let sum = 0
-  const digs = pace(real, block.facts, is, facts, protocol, slowly)
+  // The server breaks what is as soft as a mushroom at the first hit, whatever the client makes of it, and Refract plays its end (`dig_speed`). So it is only a moment late.
+  const digs = out && real.hard === 0 ? 1 : pace(real, block.facts, is, facts, protocol, slowly)
   if (typeof digs === 'string') return digs
   sum += digs
   // Gone at the click, back when the server has answered, and gone again when it is through.
@@ -220,7 +246,7 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   if (carrier.turns) sum += 0.1
   if (is.moved) sum += real.moved ? 0 : 3
   const bump = apart(real.collision, is.collision)
-  sum += 4 * Math.min(1, missed(atRest(real), atRest(is)) + apart(real.outline, is.outline)[1]) + 8 * (protocol >= OWN && posts(real.collision, is.collision) !== undefined ? bump[0] + bump[1] : volume(bump))
+  sum += 4 * Math.min(1, missed(atRest(real), atRest(is)) + apart(real.outline, is.outline)[1]) + 8 * (out ? bump[0] * 4 : protocol >= OWN && posts(real.collision, is.collision) !== undefined ? bump[0] + bump[1] : volume(bump))
   // A crop that lends an age is aimed at like a younger one from then on.
   if (carrier.goes && protocol >= KEEPS) sum += 1.5 + 4 * Math.min(1, missed(atRest(is), atRest(carrier.goes)) + apart(is.outline, carrier.goes.outline)[1])
   // One color in every biome.

@@ -31,6 +31,7 @@ const LANTERN: i32 = 25026
 const CLUSTER: i32 = 27611
 const CANDLE: i32 = 27285
 const TURTLE_EGG: i32 = 19276
+const POT: i32 = 37560
 /// Chiseled packed ice, which goes as leaves from 1.13.2 to 1.16.5 with the pack, and leaves. By hand and with all but a pickaxe the server needs so many ticks for the first.
 const PACKED_ICE: i32 = 15586
 const ICE_TICKS: f64 = 50.0
@@ -690,6 +691,37 @@ fn the_server_is_told_at_once_to_finish_what_breaks_at_one_click() ! Error {
             assert(p.halted() == (one_click and not soon), "{client}: {state} at {p.haste} {p.conduit}")
         }
     }
+}
+
+@test
+fn what_the_server_breaks_at_the_first_hit_ends_for_a_client_that_is_slower() ! Error {
+    var slower = 0usize
+    for client in protocols() {
+        if not helped(client) { continue }
+        // A decorated pot, which older clients have as a dragon egg. A pickaxe breaks it as soon as a hand does.
+        for item in ["minecraft:air", "minecraft:iron_pickaxe"] {
+            var p = try Player.join(client)
+            try p.dig(0)
+            try p.answer(POT, item)
+            // It is on its way out, so the client gets no speed to break it with as well.
+            assert(p.plain() and p.finished == 0 and p.shown == 0, "{client}: a pot at {p.pace()}")
+            try p.gone(AT.x)
+            let late = client < 762
+            assert(p.broke == (if late { 1 } else { 0 }), "{client}: the pot broke {p.broke} times with {item}")
+            slower += if late { 1 } else { 0 }
+            // What is put there next isn't it.
+            try p.there(AT.x, STONE)
+            try p.gone(AT.x)
+            assert(p.broke == (if late { 1 } else { 0 }))
+        }
+    }
+    assert(slower > 0)
+    // Another player is quicker with a block that the server needs a while for: everybody hears of that one.
+    var p = try Player.join(340)
+    try p.dig(0)
+    try p.answer(CHEST, "minecraft:iron_pickaxe")
+    try p.gone(AT.x)
+    assert(p.broke == 0)
 }
 
 // What the server is told of digs from here on.

@@ -54,7 +54,7 @@ const OF = {
   NoteBlock: 'A note block\'s instrument and signal, for each of its 25 notes',
   DoorBlock: 'A door with a signal, for doors',
   WeatheringCopperDoorBlock: 'A copper door with a signal, for doors',
-  TrapDoorBlock: 'A trapdoor with a signal, for trapdoors',
+  TrapDoorBlock: 'A trapdoor with a signal, for trapdoors, and one of iron for what juts out from a wall',
   WeatheringCopperTrapDoorBlock: 'A copper trapdoor with a signal, for trapdoors',
   FenceGateBlock: 'A fence gate with a signal, for fence gates',
   TripWireBlock: 'What is on a tripwire, what it is tied to, and that it is cut',
