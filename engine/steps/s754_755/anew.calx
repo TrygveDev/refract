@@ -4,10 +4,16 @@
 /// stand still meanwhile: 7 to 11 seconds for a floor of 32 by 32 blocks, 200 above the land (docs/dev/TESTING.md). A chunk brings its light. Mojang's servers of that
 /// time sent it from 64 changed blocks in a tick on, with those sections that had changed and not as a new one (`ChunkHolder.broadcastChanges` in the 1.14.4 jar, and the same
 /// in 1.13.2's), so that what stands in it stays.
+///
+/// Such a chunk has no biomes, so one whose biomes have changed goes to 1.13 and newer as a new one. They fill the chunk they have with that too, and what stands in it stays.
+/// Up to 1.12.2 it wouldn't, so there it keeps the biomes it had.
 module steps.s754_755.anew
 
 /// 1.13.2, the last that works the light out by itself.
 pub const LIGHTS_ITSELF: i32 = 404
+
+/// 1.13, the first that keeps a chunk's entities when a new one comes in its place.
+const KEEPS_ENTITIES: i32 = 393
 
 /// So many changed blocks of a chunk in one tick are too many for a list.
 const MANY: i32 = 64
@@ -16,8 +22,12 @@ const ALL_SECTIONS: i32 = 0xFFFF
 
 pub struct Anew {
     on: bool = false
+    /// Whether the client gets a chunk with other biomes than it has as a new one.
+    recolors: bool = false
     /// The chunks the client has, by `window.key`, and in which of its sections there may be a block, a bit each.
     blocks: Map<i64, i32> = Map<i64, i32>()
+    /// What the biomes of those chunks come to (`sum`), for a client that `recolors`.
+    biomes: Map<i64, i64> = Map<i64, i64>()
     /// How many blocks of each chunk have changed in the tick `at`.
     changed: Map<i64, i32> = Map<i64, i32>()
     at: i64 = 0
@@ -25,20 +35,30 @@ pub struct Anew {
 
 impl Anew {
     /// The player comes into a world, where the client has no chunks.
-    pub fn enter(mut self, client: i32) { self = Anew { on: client <= LIGHTS_ITSELF } }
+    pub fn enter(mut self, client: i32) { self = Anew { on: client <= LIGHTS_ITSELF, recolors: client >= KEEPS_ENTITIES and client <= LIGHTS_ITSELF } }
 
     /// The sections of chunk `k` in which the client may have a block, or none if it doesn't have the chunk, or is one that gets every chunk as a new one.
     pub fn had(self, k: i64) -> i32? { return self.blocks.get(k) }
 
-    /// The client gets chunk `k`, with blocks in `sections`.
-    pub fn sent(mut self, k: i64, sections: i32) { if self.on { self.blocks.insert(k, sections) } }
+    /// Whether the client has to get chunk `k` with these biomes as a new one, because it has it with others or nobody knows with which.
+    pub fn other_biomes(self, k: i64, biomes: List<i32>) -> bool { return self.recolors and self.biomes.get(k) != some(sum(biomes)) }
 
-    pub fn lost(mut self, k: i64) { _ = self.blocks.remove(k) }
+    /// The client gets chunk `k`, with blocks in `sections`.
+    pub fn sent(mut self, k: i64, sections: i32, biomes: List<i32>) {
+        if self.on { self.blocks.insert(k, sections) }
+        if self.recolors { self.biomes.insert(k, sum(biomes)) }
+    }
+
+    pub fn lost(mut self, k: i64) {
+        _ = self.blocks.remove(k)
+        _ = self.biomes.remove(k)
+    }
 
     /// The client has other chunks from now on: these.
     pub fn goes(mut self, chunks: Map<i64, bool>) {
         if not self.on { return }
         self.blocks.clear()
+        self.biomes.clear()
         for (k, _) in chunks { self.blocks.insert(k, ALL_SECTIONS) }
     }
 
@@ -56,14 +76,35 @@ impl Anew {
     }
 }
 
+// A number that is another one for other biomes, or in another order.
+fn sum(biomes: List<i32>) -> i64 {
+    var s = 7i64
+    for b in biomes { s = s.wrapping_mul(1000003).wrapping_add(i64(b)) }
+    return s
+}
+
+@test
+fn a_chunk_with_other_biomes_is_a_new_one_on_1_13() {
+    for (client, tells) in [(340, false), (KEEPS_ENTITIES, true), (LIGHTS_ITSELF, true), (LIGHTS_ITSELF + 1, false)] {
+        var a = Anew {}
+        a.enter(client)
+        a.sent(1, 1, [1, 1, 2])
+        assert(not a.other_biomes(1, [1, 1, 2]) and a.other_biomes(1, [1, 2, 1]) == tells, "{client}")
+        var there = Map<i64, bool>()
+        there.insert(1, false)
+        a.goes(there)
+        assert(a.other_biomes(1, [1, 1, 2]) == tells, "{client}")
+    }
+}
+
 @test
 fn the_blocks_of_a_chunk_count_together_for_one_tick() {
     var a = Anew {}
     a.enter(LIGHTS_ITSELF)
     // A chunk it doesn't have is still to come.
     assert(not a.changes(1, 3, 500, 0) and a.had(1) == none)
-    a.sent(1, 0b11)
-    a.sent(2, 0)
+    a.sent(1, 0b11, [])
+    a.sent(2, 0, [])
     assert(not a.changes(1, 3, 40, 7) and not a.changes(2, 0, 40, 7) and not a.changes(1, 4, 23, 7) and a.changes(1, 4, 1, 7))
     assert(not a.changes(1, 5, 63, 8) and a.changes(2, 0, 64, 8))
     assert(a.had(1) == some(0b111011) and a.had(2) == some(1))
@@ -79,7 +120,7 @@ fn the_blocks_of_a_chunk_count_together_for_one_tick() {
 fn a_newer_game_gets_its_lists() {
     var a = Anew {}
     a.enter(LIGHTS_ITSELF + 1)
-    a.sent(1, 1)
+    a.sent(1, 1, [])
     a.goes(Map<i64, bool>())
     assert(a.had(1) == none and not a.changes(1, 3, 500, 0))
 }

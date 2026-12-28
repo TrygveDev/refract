@@ -459,7 +459,7 @@ impl Items {
         try self.slot_at(mut r, mut w, 0, named)
     }
 
-    fn slot_at(self, r: mut Reader, w: mut Writer, depth: i32, named: bool = true) ! Error {
+    fn slot_at(self, r: mut Reader, w: mut Writer, depth: i32, named: bool = true, in_box: bool = false) ! Error {
         let count = try r.varint()
         if count <= 0 {
             w.varint(0)
@@ -475,6 +475,7 @@ impl Items {
             return
         }
         var patch = try self.patch(mut r, depth)
+        patch.in_box = in_box
         w.varint(try self.stand_in(item, mut patch, named))
         patch.write(mut w)
     }
@@ -543,7 +544,7 @@ impl Items {
         return try self.stack_at(mut r, mut w, 0, named)
     }
 
-    fn stack_at(self, r: mut Reader, w: mut Writer, depth: i32, named: bool = true) -> bool ! Error {
+    fn stack_at(self, r: mut Reader, w: mut Writer, depth: i32, named: bool = true, in_box: bool = false) -> bool ! Error {
         if depth > MAX_DEPTH {
             fail "item stacks nested more than {MAX_DEPTH} deep"
         }
@@ -574,6 +575,7 @@ impl Items {
             return true
         }
         var patch = try self.patch(mut r, depth)
+        patch.in_box = in_box
         let mapped = try self.stand_in(item, mut patch, named)
         if count <= 0 {
             // A template's count must be positive (`ItemStackTemplate`); one that isn't is no
@@ -610,12 +612,12 @@ impl Items {
             if Items.templates(self.ids.to) {
                 w.present(true)
             }
-            _ = try self.stack_at(mut r, mut w, depth + 1)
+            _ = try self.stack_at(mut r, mut w, depth + 1, in_box: true)
             return
         }
         if Items.templates(self.ids.to) {
             var one = Writer.new()
-            if try self.stack_at(mut r, mut one, depth + 1) {
+            if try self.stack_at(mut r, mut one, depth + 1, in_box: true) {
                 w.present(true)
                 w.raw(one.into_bytes())
             } else {
@@ -623,7 +625,7 @@ impl Items {
             }
             return
         }
-        try self.slot_at(mut r, mut w, depth + 1)
+        try self.slot_at(mut r, mut w, depth + 1, in_box: true)
     }
 
     /// `HashedSlot` from `container_click`: item, count, then component types with the hash of
