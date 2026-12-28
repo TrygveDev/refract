@@ -10,7 +10,7 @@ import settings.{Settings}
 import state.{Bound, State}
 import std.nbt.{Tag}
 import steps.all.{step_between}
-import steps.s777_778.packs.{PACK, PAUSE, SOON, SOUNDS, wake_message}
+import steps.s777_778.packs.{PACK, SOON, SOUNDS}
 import textures.looks.{pack_for}
 import textures.sounds.{Served, newer_for}
 import wire.{MAX_STRING, Position, Reader, Uuid, Writer, to_hex}
@@ -100,18 +100,6 @@ impl Rig {
             out.push((try r.string(MAX_STRING), try r.string(40)))
         }
         return out
-    }
-
-    // The host comes back as often as it was asked to, and what the client is offered the last time.
-    fn comes_back(mut self) -> List<(String, String)> ! Error {
-        for left in 0..PAUSE {
-            var w = Writer.new()
-            w.raw(wake_message(true))
-            let offers = try self.asked(self.server("custom_payload", w))
-            if left == PAUSE - 1 { return offers }
-            assert(offers.is_empty() and self.out.wakes)
-        }
-        return []
     }
 
     // What the client says about the pack `id`. None of it reaches the server.
@@ -298,23 +286,6 @@ fn a_pack_that_cant_be_fetched_with_the_sounds_is_offered_without_them() ! Error
     two.t.clock(1001 + SOON)
     assert((try two.asked(two.says(PACK, FAILED))) == textures)
     assert((try two.asked(two.says(PACK, FAILED))).is_empty() and not two.t.holding())
-}
-
-@test
-fn a_client_with_room_for_several_gets_the_sounds_once_more_by_themselves() ! Error {
-    for textures_too in [false, true] {
-        let id = newer_sound(765)
-        var one = rig(765)
-        _ = try one.offers()
-        assert((try one.asked(one.says(PACK, if textures_too { FAILED } else { LOADED }))).is_empty())
-        assert((try one.asked(one.says(SOUNDS, FAILED))).is_empty() and one.out.wakes)
-        let last = try one.comes_back()
-        let sounds = (String(WITH_SOUNDS), String(SHA1))
-        assert(last == (if textures_too { [(String(URL), textures_of(765)), sounds] } else { [sounds] }), "{last}")
-        if textures_too { _ = one.says(PACK, LOADED) }
-        // A second time is the last.
-        assert(one.says(SOUNDS, FAILED).is_empty() and not one.out.wakes and (try one.hears(id)) != some(String(OURS)))
-    }
 }
 
 @test

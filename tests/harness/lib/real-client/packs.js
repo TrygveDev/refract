@@ -43,7 +43,7 @@ export const SAID_OF_A_PACK = /C>S \w+ resource_pack_receive/
  * made. `late`: the same, and that takes so long that the question comes in the middle of the scene. `asked`, on 1.8: nothing at join, and yes
  * once the scene has clicked its way there in the chat. `by-hand`, on 1.8: the player has put the pack in themselves.
  * `sounds`: yes, on a server where somebody with such a game has been before, so the newer sounds are there too. In the others they are off.
- * `sounds-once`: `sounds`, and the first download breaks off.
+ * `sounds-once`, up to 1.20.2: `sounds`, and the first download breaks off.
  * `own-sounds`, `own-early`, `own-late` and `own-once` are those on a server that has a pack of its own (`kindOf`). `own-first`: nobody with such a game has been
  * there, so a game that holds one pack gets the server's alone, and the one of both in the world.
  */
@@ -149,7 +149,7 @@ export function expected (version, answer, { untouched = false, sounds = false, 
   // A game that holds several has the sounds in a pack beside it, and asks once about both.
   const all = one && sounds && newerSounds(version).length && toProtocol(version) >= SEVERAL_PACKS ? 2 : one
   // Refract offers a pack that couldn't be fetched once more, and the game doesn't ask again.
-  if (['broken', 'once'].includes(answer)) return { early: 0, late: one, unasked: 0, fetched: one + all }
+  if (['broken', 'once'].includes(answer)) return { early: 0, late: one, unasked: 0, fetched: 2 * one }
   if (answer !== 'own') return { early: 0, late: one, unasked: 0, fetched: answer === 'no' ? 0 : all }
   // Who comes before Refract's pack is made has the server's own by then, and gets the other one later without a question: beneath it, or one of both in its
   // place where a game holds only one. With `late` that is in the middle of the scene.

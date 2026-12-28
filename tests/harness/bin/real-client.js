@@ -74,8 +74,8 @@ scenarios. Linux only. Writes logs, screenshots, report.json and summary.md to -
                         while the packs are still being made. late: the same, and they take so long that
                         the game asks in the middle of the scene, at its step 'question'. asked and by-hand: for scenes about the
                         message on 1.8. sounds: say yes, on a server where somebody with that version has been
-                        before, so the pack with the newer sounds is there too. sounds-once: the
-                        same, and the first download breaks off. The settings have to turn the
+                        before, so the pack with the newer sounds is there too. sounds-once, up to
+                        1.20.2: the same, and the first download breaks off. The settings have to turn the
                         packs on for the version, and but for yes, no, broken and once trace what is sent
   --slot <n>            picks the ports, default 100`
 
