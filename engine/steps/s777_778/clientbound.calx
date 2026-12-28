@@ -11,7 +11,7 @@ import std.nbt.{Tag}
 import step.{Ctx, Handler, Quick, Through}
 import steps.s777_778.cages.{TRIAL_SPAWNER, caged, has_cage, is_trial}
 import steps.s777_778.chunk.{biome_sections, open, sections}
-import steps.s777_778.coats.{lay, lift, plays, pull, push}
+import steps.s777_778.coats.{BARRIER, falls, lay, lift, plays, pull, push}
 import steps.s777_778.hand.{in_own, item_of}
 import steps.s777_778.hanging.{HANGING, hangs}
 import steps.s777_778.items.{SetOf}
@@ -174,7 +174,7 @@ impl Handler<Store> for Transfer {
     }
 }
 
-/// `spawn_entity`: the entity type, remembered, and a falling block's state.
+/// `spawn_entity`: the entity type, remembered, and a falling block's state, or a barrier's if the block has a coat (`coats.falls`).
 pub struct SpawnEntity {}
 
 impl Handler<Store> for SpawnEntity {
@@ -185,24 +185,38 @@ impl Handler<Store> for SpawnEntity {
         let kind = try ctx.r.varint()
         ctx.w.varint(try ctx.store.down.maps.entity(kind))
         ctx.store.entities.insert(id, kind)
-        try ctx.r.copy_to(mut ctx.w, 24usize)
+        let at = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
+        for v in [at.0, at.1, at.2] { ctx.w.f64(v) }
         try lpvec.copy(mut ctx.r, mut ctx.w)
         try ctx.r.copy_to(mut ctx.w, 3usize)
         let data = try ctx.r.varint()
-        ctx.w.varint(if kind == FALLING_BLOCK { try ctx.store.down.maps.state(data) } else { data })
+        if kind != FALLING_BLOCK {
+            ctx.w.varint(data)
+            return
+        }
+        let shown = if try falls(mut ctx, id, at, data) { BARRIER } else { data }
+        ctx.w.varint(try ctx.store.down.maps.state(shown))
     }
 }
 
-/// `entity_destroy` (vanilla `remove_entities`): only watched, to forget the entities.
+/// `entity_destroy` (vanilla `remove_entities`): watched, to forget the entities. With a block that fell go the displays that rode it.
 pub struct RemoveEntities {}
 
 impl Handler<Store> for RemoveEntities {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let n = try ctx.r.count(MAX_LIST)
+        var riders = List<i32>()
         for _ in 0usize..n {
-            _ = ctx.store.entities.remove(try ctx.r.varint())
+            let id = try ctx.r.varint()
+            _ = ctx.store.entities.remove(id)
+            riders.extend(ctx.store.coats.lands(id))
         }
         ctx.pass()
+        if riders.is_empty() { return }
+        var w = Writer.new()
+        w.varint(i32.wrap(riders.len()))
+        for id in riders { w.varint(id) }
+        ctx.to_client("entity_destroy", w)
     }
 }
 

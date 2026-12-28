@@ -246,6 +246,9 @@ impl Coated {
 
 /// How many IDs a block has for its displays, and more than any has models.
 const PLACES: i32 = 16
+
+/// How many blocks may fall at once with their coats. A cave that comes down is seen for a second, and has thousands of displays otherwise.
+const FALLING: usize = 64
 const IN_ORDER: u64 = 0xFEDCBA9876543210
 
 // The ID of model `i`, less the first of its block.
@@ -402,6 +405,8 @@ pub struct Laid {
     pub signs_left: bool = false
     // The chests whose lids are on their way down.
     falling: List<i64>
+    // The blocks that fall with their coats, by their entity: the first of the IDs of their displays, and how many those are.
+    fallen: Map<i32, (i32, i32)> = Map<i32, (i32, i32)>()
     // The blocks around the player, and how many displays there are at each distance, 0 at each between two looks. Kept, so that
     // they don't grow anew at each step the player takes.
     around: Around = Around {}
@@ -1298,6 +1303,24 @@ impl Laid {
         return out
     }
 
+    /// Block state `state` falls as entity `entity`: the first ID of the displays that go with it, which of the items they show, and its models. None if nothing lies over that state,
+    /// for a client that has armor stands, and when enough of them fall already.
+    pub fn falls(mut self, entity: i32, state: i32) -> (i32, usize, List<Model>)? {
+        if self.stands or self.fallen.len() >= FALLING { return none }
+        let (item, models) = self.coats.of(state) else return none
+        let first = self.numbers()
+        self.fallen.insert(entity, (first, i32.wrap(models.len())))
+        return some((first, item, models))
+    }
+
+    /// The displays that went with entity `entity`, which is gone.
+    pub fn lands(mut self, entity: i32) -> List<i32> {
+        let (first, count) = self.fallen.remove(entity) else return []
+        var out = List<i32>()
+        for i in 0..count { out.push(first + i) }
+        return out
+    }
+
     fn numbers(mut self) -> i32 {
         if self.next > COAT_IDS.1 - PLACES { self.next = COAT_IDS.0 }
         let first = self.next
@@ -1315,6 +1338,7 @@ impl Laid {
         self.waiting.clear()
         self.chunks.clear()
         self.bare.clear()
+        self.fallen.clear()
         self.at = none
         self.looked = none
         self.missed = none
@@ -1331,6 +1355,7 @@ impl Laid {
     /// The client hasn't the pack any longer.
     pub fn undress(mut self) -> List<Said> {
         var out = List<Said>()
+        for (_, one) in self.fallen { for i in 0..one.1 { out.push(Said.Goes(one.0 + i)) } }
         self.leave()
         for old in self.left { gone(old, mut out) }
         self.left.clear()
