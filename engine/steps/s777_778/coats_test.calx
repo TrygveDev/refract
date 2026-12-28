@@ -4,6 +4,7 @@ module steps.s777_778.coats_test
 import steps.s777_778.chunk.{sections}
 import steps.s777_778.clientbound.{Chunk}
 import steps.s777_778.laid.{Said}
+import steps.s777_778.particles.{piece_for, piece_of}
 import steps.s777_778.store.{Store, new_store, serve}
 import textures.looks.{Coats, looks_for}
 import types.column.{Column}
@@ -13,6 +14,9 @@ import words.component.{Words}
 /// A lit candle and stone, in 26.4 (minecraft-data).
 const CANDLE: i32 = 27283
 const STONE: i32 = 1
+/// The first and the last icicle, and a copper chest.
+const ICICLES: (i32, i32) = (35643, 35682)
+const CHEST: i32 = 35002
 
 /// The chunk 0, 0 with two sections: air, and stone with a candle at each of `at`, numbers within the section.
 fn chunk(at: List<i32>) -> List<u8> {
@@ -162,4 +166,38 @@ fn a_chunk_that_is_read_step_by_step_has_it_too() ! Error {
         let other = try read_slowly(direct, [(0, CANDLE, 77)])
         assert(other[0] == usual[0] and other[1..].all(|n| n == 77) and usual[1] != 77, "{other}")
     }
+}
+
+// What flies off a block that a neighbor breaks, or off one that falls, is sent as a particle or an event with the block's state.
+@test
+fn the_pieces_of_an_icicle_are_of_what_lies_under_it() ! Error {
+    for client in [762, 765, 767, 772] {
+        let looks = looks_for(client)
+        var store = new_store()
+        serve(mut store, client)
+        // Without the pack they are the stand-in's.
+        assert(store.coats.pieces(ICICLES.0) == none, "{client}")
+        let lying = store.look.plainly(store.down.maps.ids.maps.value.states, looks.coats.unders)
+        store.coats.dress(looks.coats, looks.how, 64, unders: lying)
+        for state in ICICLES.0..ICICLES.1 + 1 {
+            let its = store.coats.pieces(state) ?? panic("{client}: {state} breaks as its stand-in")
+            assert(its != (try store.down.maps.state(state)), "{client}: {state}")
+            for id in [1, 121, 125] {
+                var w = Writer.new()
+                w.varint(id)
+                w.varint(state)
+                var r = Reader.new(w.into_bytes())
+                assert((try piece_of(mut r)) == some(state))
+                var sent = Writer.new()
+                try piece_for(client, store.down, its, mut r, mut sent)
+                var told = Reader.new(sent.into_bytes())
+                _ = try told.varint()
+                assert((try told.varint()) == its and r.left() == 0 and told.left() == 0, "{client}: {state} as {id}")
+            }
+        }
+        // A copper chest lies over what breaks as planks, and stone over nothing.
+        for state in [CHEST, STONE] { assert(store.coats.pieces(state) == none, "{client}: {state}") }
+    }
+    var smoke = Reader.new([72, 0])
+    assert((try piece_of(mut smoke)) == none)
 }

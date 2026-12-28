@@ -22,7 +22,7 @@ import steps.s777_778.learned.{Learned}
 import steps.s777_778.lights.{ALONE, CHECKED, Glow, WITH_CHUNKS}
 import steps.s777_778.obstacles.{Found, set_in}
 import steps.s777_778.packs.{joined, keeps_recipes}
-import steps.s777_778.particles.{particle_for}
+import steps.s777_778.particles.{particle_for, piece_for, piece_of}
 import steps.s777_778.shelved.{SHELF, states_at}
 import steps.s777_778.shelves.{lay_out}
 import steps.s777_778.springs.{SULFUR}
@@ -981,7 +981,7 @@ impl Handler<Store> for LevelEvent {
         ctx.w.i32(event)
         ctx.w.position(at, ctx.to)
         ctx.w.i32(match event {
-            EVENT_BREAK | EVENT_BRUSHED => try ctx.store.down.maps.state(data),
+            EVENT_BREAK | EVENT_BRUSHED => ctx.store.coats.pieces(data) ?? (try ctx.store.down.maps.state(data)),
             // The song with the pack's own recording, if the client has the pack and its game not the song.
             EVENT_JUKEBOX => if ctx.store.sounding { ctx.store.recorded.get(data) ?? data } else { data },
             _ => data,
@@ -1018,12 +1018,18 @@ impl Handler<Store> for BlockAction {
 }
 
 /// `world_particles` (vanilla `level_particles`): the particle, which comes first in 26.3 and
-/// 26.4. One the client's game doesn't have is another one here (`particles`).
+/// 26.4. One the client's game doesn't have is another one here (`particles`), and a piece of a block that lies over something of its own is of that (`Laid.pieces`).
 pub struct LevelParticles {}
 
 impl Handler<Store> for LevelParticles {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        try particle_for(ctx.words.client, ctx.store.down, mut ctx.r, mut ctx.w)
+        let client = ctx.words.client
+        let piece = if let of = try piece_of(mut ctx.r) { ctx.store.coats.pieces(of) } else { none }
+        if let state = piece {
+            try piece_for(client, ctx.store.down, state, mut ctx.r, mut ctx.w)
+        } else {
+            try particle_for(client, ctx.store.down, mut ctx.r, mut ctx.w)
+        }
         ctx.r.copy_rest_to(mut ctx.w)
     }
 }

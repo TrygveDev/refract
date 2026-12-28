@@ -22,6 +22,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - **A mannequin has the skin of the player it was named after**, on 1.8 to 1.21.8 too. When the server knows only a name or a UUID, Refract asks Mojang for the skin, as a newer game does by itself.
 - **Copper bulbs and exposed ones are themselves on 1.19.4 to 1.20.2**, with the pack, lit and dark. They were redstone lamps.
 - **1.19 to 1.21.4**: with the pack, the frame around carrots, potatoes and nether wart fits how far they have grown. It was up to three pixels too low, so a click at the top of a plant went past it. Up to 1.21.1 one click no longer breaks a block of pale moss, which takes a moment to dig.
+- **Icicles look like icicles** on 1.19.4 to 1.21.8 too. They were dripstone there.
 - **A shelf stands still when it is clicked on 1.19 to 1.20.2** with the pack. Most of them lay flat at their own foot for a moment. And it shows cracks while it is dug, up to 1.21.8.
 
 ## Picture
