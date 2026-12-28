@@ -292,9 +292,17 @@ out. All *read in the client's files* unless it says otherwise.
   - *What a rider sees*: who rides a camel up to 1.19.2, or a llama up to 1.10.2, sees the horse that stands in for it, because their own game moves it before the server knows. Everybody else sees the real one.
   - *A happy ghast*: a head can wear nothing larger than four times its size, and its body would have to be larger.
   - *A bow or food at a mob's left leg, left arm or low head* waits for half a second up to 1.16.1, as those parts are on stands with a size.
+  - *A block in a sulfur cube* is smaller than the real one: a head wears it at 0.625 of its size, and the server's own item can't have another. And up to 1.13.2, a cube that jumps with one over the border between two parts of the world,
+    16 blocks each way, may hide it until it comes down again, as its outside gets there first (*read in code*, not tried).
+  - *What isn't a mob and has no look of its own there*, what is met most first: a glow item frame is a plain one up to 1.16.5, and an evoker's fangs and a llama's spit are something else up to 1.10.2. A stand could wear all three. Displays, which only commands and plugins make,
+    are items and names on armor stands ([what of them is lost](../ENTITIES.md)).
   Start: `engine/puppets.calx`.
 - **The boats of newer woods, and the chest in a boat up to 1.18.2**, are the real ones with the pack, on 1.9 and newer ([how](MOB_LOOKS.md#boats)). They don't rock when they are hit, because the game's own boat is hidden by that. A stand could lean over with them, if its
   head were turned for the half second it takes. Who sits on a bamboo raft up to 1.19.2 sits a third of a block too low, as those games only know boats. *Seen in Mojang's own game.* Start: `engine/boats.calx`.
+  - *The nearest 16 are the real ones* up to 1.19.3, and the nearest 32 from 1.19.4 (`newer_mobs`). One farther off is the game's own boat of another wood, so the one after those changes its wood as the player comes nearer.
+  - *The player's own boat can stand a little askew* for a moment while their line or their game stalls, for a quarter of a second at the fastest turn, and on ice in the first half minute if the line is slower than about 150 ms, until the engine knows how slow it is.
+  - *Another player's boat* can have its hull up to a quarter of a block off for some ticks up to 1.21.4, when a packet comes a tick early or late (*worked out*, not seen).
+  - *Not tried*: two other players in one boat, which only the engine's tests have, and the lean without an end that hides the game's own boat, on a graphics card from AMD or Intel.
   Without the pack the chest is the game's own on the head of an unseen armor stand in the back seat, three fifths as wide as the real one. When another player steers, it leads the boat a little in a fast turn, because these games ease a boat's turn longer than
   a stand's. Start: `engine/steps/s758_759/chests.calx`.
 - **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. The line below its name is a text display, a quarter of a block lower than in the newest game, and up to 1.19.3 it is left out:

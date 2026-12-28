@@ -104,7 +104,7 @@ A `fox` has it in its mouth, on armor stands only, as each game with displays ha
 
 The third is a `cube`, which is a sulfur cube. It gets higher and narrower when it jumps, and lower and wider when it lands (`leaps`, `spring` and `taller` in `likeness.calx`, by `AbstractCubeMob.tick`). The server says with every step
 whether a mob is on the ground. And it shows **what it has inside**: the block it has swallowed comes as what it wears on its body, and with one there it has the look 1. The inner layer of that look has no models and the number 0 (`INSIDE`).
-Its shape only says where the block is, and the display there gets the server's own stack, which goes through all steps as any other item does. So a block the player's game doesn't have looks as it does everywhere else.
+Its shape only says where the block is, and the display there gets the server's own stack, which goes through all steps as any other item does. So a block the player's game doesn't have looks as it does everywhere else. Its front is behind (`SulfurCubeInnerLayer`), as a face carved in a pumpkin shows.
 
 **A walk of its own** is an animation in Mojang's code: a class with the angles and places of each part at some points in time, which the model lays over the way the mob stands. `shapes.animation` follows that code as it follows
 the boxes, and `bones.walk_of` reads the animation at 16 points of a round, so a server has nothing to work out but a place between two of them:
@@ -325,6 +325,8 @@ A mob Mojang changes in a later version comes out right by itself, as long as it
 - **What the stand-in's own game does with it is still seen.** Where a sulfur cube lands there are a slime's green drops. Two stand-ins do so all the time, a breeze's blaze that smokes and crackles and a warden's enderman in its purple cloud, so with the pack another mob of about that size is behind the parts
   (`HIDES` in `likeness.calx`). It is seen where the stand-in would be.
 - **A sulfur cube that is about to blow up** doesn't flash or swell.
+- **A young sulfur cube with a block inside** shows it black up to 1.19.3, seen on 1.12.2, 1.14.4 and 1.18.2. Its stand is so small that its game takes the light for it from below the ground. Only a command makes one: a young cube takes no block from
+  a player, a dispenser or the ground (`SulfurCube.canUseSlot`, `SulfurCube.canHoldItem`).
 - **A wolf holds its tail as high as one in full health**, doesn't tilt its head for a bone and doesn't shake itself. Its armor has no color and no cracks, and none on the legs, which would be four more parts for a few dots.
   A pale one is the game's own wolf, so its armor isn't seen.
 - **What a nautilus or a happy ghast wears has no glint** if it is enchanted, and the ropes of a ghast that holds others on leashes aren't on its harness.
