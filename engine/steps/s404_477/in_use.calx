@@ -17,9 +17,18 @@ const LET_GO: i32 = 5
 pub fn go_on(ctx: mut Ctx<Store>) {
     let player = ctx.store.player else return
     let told = ctx.store.hands.told
+    say_again(mut ctx, player, told)
+}
+
+/// The client has just got another stack for slot `slot` of somebody else's equipment: if they use it, they go on with that one.
+pub fn goes_on(ctx: mut Ctx<Store>, entity: i32, slot: i32) {
+    if let told = ctx.store.hands.used_by(entity, slot) { say_again(mut ctx, entity, told) }
+}
+
+fn say_again(ctx: mut Ctx<Store>, entity: i32, told: u8) {
     for flags in [told & ~IN_USE, told] {
         var w = Writer.new()
-        w.varint(player)
+        w.varint(entity)
         w.u8(OLD_FLAGS)
         w.varint(S_BYTE)
         w.u8(flags)
