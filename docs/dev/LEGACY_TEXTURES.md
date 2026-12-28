@@ -193,6 +193,8 @@ it doesn't cover that, no display or armor stand can be laid over it either.
 **An icicle goes on a lightning rod** from 1.21.9 on, its thicker parts on a cactus and the root of a wet one on wet leaves. No older block has its body: a rod is up to a quarter of a block thinner on each side. The rod stands
 in the middle of the icicle and is as high, so the server is told that the player is beside it or on top of it, as with a carpet below. Its stand-in, dripstone, is moved a little by where it is, and an icicle isn't.
 The rule is for posts alone (`posts` in `match.js`): room on each side, at most 4.5 pixels thinner and two thicker there, and at most one lower.
+From 1.19.4 to 1.21.8 there is no rod with wax to lend, so displays show the icicle, over a rod that hangs down and was just struck (`struckRod` in `under.js`). A real one of those is shown as one that wasn't, so it hangs there without the white it is drawn in for eight ticks.
+The thick parts have a cactus, a chorus flower or leaves under them. What flies off an icicle is ice there too, so where such a block is lent to others it gets one of its own (`freezing`).
 
 **What is dark doesn't go on what shines.** The game works out light by itself when a block changes, so two potted plants on copper lanterns lit up the room they were put in.
 
