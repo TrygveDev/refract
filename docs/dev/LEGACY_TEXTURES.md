@@ -253,7 +253,7 @@ stand-in's place as long as the coat is there, and the stand-in again when the c
 - **A vine that hangs on nothing**, up to 1.12.2, for weeping, twisting and cave vines: it draws nothing in the open, and can be climbed. Right under a ceiling the game hangs it there by itself: it
   adds a tuft of green at the top, and only that can be aimed at, so nobody could pick the berries there. No player has their feet in that place, so the vine there has the sapling that isn't drawn, as flowers do
   (`below_a_ceiling` in `laid.calx`). Glow lichen lies flat against the ceiling and keeps the vine. 1.13 can't aim at one, so there only cave vines show as themselves.
-  `tests/harness/scenes/berries-under-a-ceiling.json` picks and breaks them with the pack.
+  *Seen* in Mojang's own 1.9.4, 1.11.2 and 1.12.2 at 100 ms (scene `berries-under-a-ceiling.json`, run 52250381885), where the server says that the berries are picked and the vines gone. On `main` it said no (run 52248274100).
 - **An empty pot**, up to 1.12.2, under a potted plant. What is in a pot isn't in its state there: the game shows an empty one until it is told of a plant, and of one it doesn't have it is told nothing.
 
 Scaffolding keeps its ladder, though that shows: the ladder lies within the frame, and is what one climbs in both (`mayShow` in `coats.js`).

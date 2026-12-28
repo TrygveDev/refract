@@ -48,7 +48,7 @@
     {"wait": 1200},
     {"expect": "block 10 -58 2 minecraft:cave_vines[berries=false]"},
     {"shot": "and the lower"},
-    {"stand": [20.5, 2, 0.5], "look": [20.5, 3.5, 2.5]},
+    {"stand": [20.5, 2, 0.5], "look": [20.5, 3.7, 2.5]},
     {"wait": 1500},
     {"shot": "a weeping vine right under a ceiling"},
     {"left": 80},
