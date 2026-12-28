@@ -1,0 +1,384 @@
+/// Wind charges as they really look, in the games with displays that lack them (1.19.4 to 1.20.2) or draw them another way (1.20.3 and 1.20.4). `docs/dev/MOB_LOOKS.md` has more
+/// of it.
+///
+/// The server's charge becomes an *interaction*, which is nothing but a box, and as large as the charge's own: whoever hits it hits the charge. Two displays show the models of
+/// Refract's pack, the core and the wind around it, which turn against each other. All three ride a snowball, as a display can't fly by itself. The snowball has a model without
+/// anything in it, and no weight. It would lose a little of its speed in each tick, and much of it in water, where a charge loses none. So it is told its speed in every tick.
+///
+/// `likeness` has all of it done in its own passes.
+module charges
+
+import drawn.{Drawn}
+import mappings.mobs.{MOBS}
+import puppets.{WHITE, looks_like}
+import textures.bones.{Vec}
+import textures.looks.{How}
+import turning.{PI, after, around}
+import types.lpvec
+import whereabouts.{Moves, moves, place}
+import wire.{Reader, Uuid, WireError, Writer}
+
+/// The first client with displays, the first that has its riders all of its height above a mount and not three quarters of it (1.20.2, `Entity.getPassengerAttachmentPoint`), and the
+/// first whose own wind charges look as the newest one's.
+const DISPLAYS: i32 = 762
+const ON_TOP: i32 = 764
+const HAS_THEM: i32 = 766
+
+/// Numbers no boat and no mob gets, four in a row for each charge but for the one the server has given it.
+pub const CHARGE_IDS: (i32, i32) = (-1074807361, -1074741825)
+const EACH: i32 = 3
+/// The most significant half of their UUIDs. The other is the ID.
+const UUIDS: i64 = 0x5E7A0C1B6F2D4E85
+
+/// How large a charge is, and how far its box goes below its place (`AbstractWindCharge.makeBoundingBox`, 26.4.1 jar). And how high a snowball is.
+const SIZE: f64 = 0.3125
+const BELOW: f64 = 0.15
+const SNOWBALL: f64 = 0.25
+/// How far it is seen, as a part of the 64 blocks of a display: 64 times its size, as any entity.
+const SEEN: f32 = 0.3125
+
+/// By how many degrees the wind turns in a tick, and the core the other way (`WindChargeModel.setupAnim`). A display goes the shorter way, so it is told less than half a turn at a time.
+/// And how often it is told, for how many ticks, and how many ticks it must have been there before a game can turn it.
+const TURNS: f64 = 16.0
+const EVERY: i64 = 4
+const GOES: i64 = 8
+const RESTS: i64 = 2
+/// More of them than this at a time are shown as their stand-ins.
+const MOST: usize = 32
+const MAX_LIST: usize = 65536
+
+/// The parts of the pack's model: an empty one, the wind and the core (`wind_charge` in tools/textures/mobs.js).
+const NOTHING: i32 = 0
+const WIND: i32 = 1
+const CORE: i32 = 2
+
+/// The entity data that is used here, by its place, and its serializers (`Entity`, `ThrowableItemProjectile`, `Interaction` and `Display` in the 26.4.1 jar).
+const WEIGHTLESS: u8 = 5
+const THROWN: u8 = 8
+const WIDTH: u8 = 8
+const HEIGHT: u8 = 9
+const STARTS: u8 = 8
+const TAKES: u8 = 9
+const TRANSLATION: u8 = 11
+const TURNED: u8 = 13
+const REACHES: u8 = 17
+const ITEM: u8 = 23
+const END: u8 = 0xFF
+const INT: i32 = 1
+const FLOAT: i32 = 3
+const STACK: i32 = 7
+const YES: i32 = 8
+const VECTOR: i32 = 39
+const QUATERNION: i32 = 40
+
+/// What a (client, server) pair needs. Made once and shared by its connections.
+pub struct Charges {
+    /// The server's entity types.
+    kinds: List<i32>
+    interaction: i32
+    snowball: i32
+    display: i32
+    /// How high above the snowball its riders are.
+    above: f64
+    moves: Moves
+    teleport: i32
+    spawn: i32
+    removed: i32
+    metadata: i32
+    riders: i32
+    speed: i32
+    login: i32
+    respawn: i32
+}
+
+struct Charge {
+    /// The number of its snowball. Behind that come those of the wind and the core.
+    first: i32
+    came: i64
+    /// How it flies, as the server has written it.
+    speed: List<u8>
+    /// Since when it turns, and when the client was last told.
+    from: i64? = none
+    told: i64 = 0
+}
+
+/// The wind charges of one connection.
+pub struct Flights {
+    charges: SortedMap<i32, Charge>
+    /// The number of its first model, if the client has a pack with them, and how it is told which.
+    model: i32? = none
+    how: How = How.Swap
+    next: i32
+    /// The tick the server's next packet comes in.
+    pub tick: i64 = 0
+}
+
+impl Flights {
+    pub fn new() -> Flights { return Flights { charges: SortedMap<i32, Charge>(), next: CHARGE_IDS.0 } }
+
+    pub fn is_empty(self) -> bool { return self.charges.is_empty() }
+
+    /// The server sends everything anew.
+    pub fn clear(mut self) { self.charges.clear() }
+
+    // The number of the first of three.
+    fn next_ones(mut self) -> i32 {
+        if self.next + EACH > CHARGE_IDS.1 { self.next = CHARGE_IDS.0 }
+        self.next += EACH
+        return self.next - EACH
+    }
+}
+
+/// What a client of protocol `client` needs, whose server has the play packets `packets`. None if its game can't show them or has them.
+pub fn charges(client: i32, packets: List<str>) -> Charges? {
+    if client < DISPLAYS or client >= HAS_THEM { return none }
+    let kind = |name: str| MOBS.to_list().position(|m| m.0 == name).map(|n| i32.wrap(n))
+    let (some(thrown), some(of_a_breeze), some(interaction), some(snowball), some(display)) = (kind("wind_charge"), kind("breeze_wind_charge"), kind("interaction"), kind("snowball"), kind("item_display")) else return none
+    return some(Charges {
+        kinds: [thrown, of_a_breeze],
+        interaction: interaction,
+        snowball: snowball,
+        display: display,
+        above: if client < ON_TOP { SNOWBALL * 0.75 } else { SNOWBALL },
+        moves: moves(packets),
+        teleport: place(packets, "entity_teleport"),
+        spawn: place(packets, "spawn_entity"),
+        removed: place(packets, "entity_destroy"),
+        metadata: place(packets, "entity_metadata"),
+        riders: place(packets, "set_passengers"),
+        speed: place(packets, "entity_velocity"),
+        login: place(packets, "login"),
+        respawn: place(packets, "respawn"),
+    })
+}
+
+impl Charges {
+    /// Whether one of `kind` is a wind charge.
+    pub fn has(self, kind: i32) -> bool { return self.kinds.contains(kind) }
+
+    /// Whether `follow` has to see packet `id` now.
+    pub fn watches(self, f: Flights, id: i32) -> bool {
+        if id == self.spawn { return f.model != none or not f.is_empty() }
+        return not f.is_empty() and (id == self.speed or id == self.removed or id == self.login or id == self.respawn or self.moves.has_or_turns(id))
+    }
+
+    /// Looks at the server's packet `id`, and puts what the client gets behind it into `behind`. Gives what it gets in its place, if that is another one. One that can't be read is
+    /// reported by the step that reads it.
+    pub fn follow(self, f: mut Flights, id: i32, body: List<u8>, behind: mut List<Drawn>) -> List<u8>? {
+        var r = Reader.new(body.copy())
+        return match self.read(mut f, id, mut r, mut behind) { ok(instead) => instead, err(_) => none }
+    }
+
+    fn read(self, f: mut Flights, id: i32, r: mut Reader, out: mut List<Drawn>) -> List<u8>? ! Error {
+        if id == self.login or id == self.respawn {
+            f.clear()
+            return none
+        }
+        if id == self.spawn { return try self.arrives(mut f, mut r, mut out) }
+        if id == self.removed {
+            var gone = List<i32>()
+            for _ in 0usize..(try r.count(MAX_LIST)) { gone.push(try r.varint()) }
+            let before = gone.len()
+            for i in 0usize..before { if let c = f.charges.remove(gone[i]) { gone.extend(parts_of(c)) } }
+            return if gone.len() == before { none } else { some(listed(gone).into_bytes()) }
+        }
+        let charge = try r.varint()
+        let c = mut f.charges.find(charge) else return none
+        if id == self.speed {
+            c.speed = r.rest()
+            return some(flies(c.first, c.speed))
+        }
+        return some(try self.moved(id, mut r, c.first))
+    }
+
+    // The spawn of a charge as that of its box, with all the rest behind it.
+    fn arrives(self, f: mut Flights, r: mut Reader, out: mut List<Drawn>) -> List<u8>? ! Error {
+        let id = try r.varint()
+        // The server has given its number to something else.
+        if let before = f.charges.remove(id) { out.push(Drawn { id: self.removed, body: listed(parts_of(before)).into_bytes() }) }
+        let uuid = try r.bytes(16usize)
+        let kind = try r.varint()
+        let model = f.model else return none
+        if not self.has(kind) or f.charges.len() >= MOST { return none }
+        let at = Vec { x: try r.f64(), y: (try r.f64()) - BELOW, z: try r.f64() }
+        let from = r.mark()
+        _ = try lpvec.read(mut r)
+        let to = r.mark()
+        r.seek(from)
+        let c = Charge { first: f.next_ones(), came: f.tick, speed: try r.bytes(to - from) }
+        out.push(self.sized(id))
+        out.push(self.spawned(c.first, self.snowball, Vec { x: at.x, y: at.y - self.above, z: at.z }))
+        out.push(self.emptied(c.first, f.how, model + NOTHING))
+        for part in [WIND, CORE] {
+            out.push(self.spawned(c.first + part, self.display, at))
+            out.push(self.shows(c.first + part, f.how, model + part))
+        }
+        var seats = Writer.new()
+        seats.varint(c.first)
+        seats.raw(listed([id, c.first + WIND, c.first + CORE]).into_bytes())
+        out.push(Drawn { id: self.riders, body: seats.into_bytes() })
+        out.push(Drawn { id: self.speed, body: flies(c.first, c.speed) })
+        f.charges.insert(id, c)
+        var w = Writer.new()
+        w.varint(id)
+        w.raw(uuid)
+        arrival(mut w, self.interaction, at)
+        return some(w.into_bytes())
+    }
+
+    fn spawned(self, id: i32, kind: i32, at: Vec) -> Drawn {
+        var w = Writer.new()
+        w.varint(id)
+        w.uuid(Uuid { most: UUIDS, least: i64(id) })
+        arrival(mut w, kind, at)
+        return Drawn { id: self.spawn, body: w.into_bytes() }
+    }
+
+    fn data(self, w: own Writer) -> Drawn {
+        w.u8(END)
+        return Drawn { id: self.metadata, body: w.into_bytes() }
+    }
+
+    fn sized(self, id: i32) -> Drawn {
+        var w = Writer.new()
+        w.varint(id)
+        for index in [WIDTH, HEIGHT] {
+            w.u8(index)
+            w.varint(FLOAT)
+            w.f32(f32.nearest(SIZE))
+        }
+        return self.data(w)
+    }
+
+    fn emptied(self, id: i32, how: How, model: i32) -> Drawn {
+        var w = Writer.new()
+        w.varint(id)
+        w.u8(WEIGHTLESS)
+        w.varint(YES)
+        w.bool(true)
+        holds(mut w, THROWN, how, model)
+        return self.data(w)
+    }
+
+    fn shows(self, id: i32, how: How, model: i32) -> Drawn {
+        var w = Writer.new()
+        w.varint(id)
+        w.u8(TRANSLATION)
+        w.varint(VECTOR)
+        for n in [0.0, BELOW, 0.0] { w.f32(f32.nearest(n)) }
+        turns(mut w, 0.0)
+        w.u8(REACHES)
+        w.varint(FLOAT)
+        w.f32(SEEN)
+        holds(mut w, ITEM, how, model)
+        return self.data(w)
+    }
+
+    // The server's packet `id` for the snowball, behind the number of the charge. A place is as much lower as that is.
+    fn moved(self, id: i32, r: mut Reader, snowball: i32) -> List<u8> ! WireError {
+        let lower = BELOW + self.above
+        var w = Writer.new()
+        w.varint(snowball)
+        if id == self.moves.path {
+            // One place, or those on the way with the time of each.
+            let way = try r.varint()
+            w.varint(way)
+            let stops = if way == 1 { try r.count(MAX_LIST) } else { 1usize }
+            if way == 1 { w.varint(i32.wrap(stops)) }
+            for _ in 0usize..stops {
+                let (x, y, z) = (try r.f64(), try r.f64(), try r.f64())
+                for n in [x, y - lower, z] { w.f64(n) }
+                if way == 1 { w.varint(try r.varint()) }
+            }
+        } else if id == self.teleport {
+            let (x, y, z) = (try r.f64(), try r.f64(), try r.f64())
+            // The speed and the angles, then which parts are added to what was.
+            let more = try r.bytes(32usize)
+            let added = try r.i32()
+            for n in [x, if added & 2 != 0 { y } else { y - lower }, z] { w.f64(n) }
+            w.raw(more)
+            w.i32(added)
+        }
+        w.raw(r.rest())
+        return w.into_bytes()
+    }
+
+    /// The pack has a model for them now that begins at number `model`, or none. Those that fly as their stand-ins go on so, as they are gone in a moment.
+    pub fn renews(self, f: mut Flights, model: i32?, how: How, out: mut List<Drawn>) {
+        f.model = model
+        f.how = how
+        var gone = List<i32>()
+        for c in f.charges.values() {
+            if let number = model {
+                out.push(self.emptied(c.first, how, number + NOTHING))
+                for part in [WIND, CORE] { out.push(self.shows(c.first + part, how, number + part)) }
+            } else {
+                gone.extend([c.first + WIND, c.first + CORE])
+            }
+        }
+        if not gone.is_empty() { out.push(Drawn { id: self.removed, body: listed(gone).into_bytes() }) }
+    }
+
+    /// Tick `now` has come: what the client gets for the time that has passed.
+    pub fn beat(self, f: mut Flights, now: i64, out: mut List<Drawn>) {
+        f.tick = now
+        for c in mut f.charges.values() {
+            out.push(Drawn { id: self.speed, body: flies(c.first, c.speed) })
+            if f.model == none or now - c.came < RESTS or now - c.told < EVERY { continue }
+            let from = c.from ?? now
+            c.from = some(from)
+            c.told = now
+            for part in [WIND, CORE] {
+                var w = Writer.new()
+                w.varint(c.first + part)
+                for (index, n) in [(STARTS, 0), (TAKES, i32.wrap(GOES))] {
+                    w.u8(index)
+                    w.varint(INT)
+                    w.varint(n)
+                }
+                let by = TURNS * f64.nearest(now - from + GOES)
+                turns(mut w, if part == WIND { by } else { -by })
+                out.push(self.data(w))
+            }
+        }
+    }
+}
+
+// What comes behind a UUID.
+fn arrival(w: mut Writer, kind: i32, at: Vec) {
+    w.varint(kind)
+    for n in [at.x, at.y, at.z] { w.f64(n) }
+    lpvec.write(mut w, 0.0, 0.0, 0.0)
+    // Three angles, and the data.
+    for _ in 0..4 { w.u8(0) }
+}
+
+fn parts_of(c: Charge) -> List<i32> { return [c.first, c.first + WIND, c.first + CORE] }
+
+fn listed(all: List<i32>) -> Writer {
+    var w = Writer.new()
+    w.varint(i32.wrap(all.len()))
+    for id in all { w.varint(id) }
+    return w
+}
+
+fn flies(id: i32, speed: List<u8>) -> List<u8> {
+    var w = Writer.new()
+    w.varint(id)
+    w.raw(speed)
+    return w.into_bytes()
+}
+
+fn holds(w: mut Writer, index: u8, how: How, model: i32) {
+    w.u8(index)
+    w.varint(STACK)
+    looks_like(mut w, how, 0, model, WHITE)
+}
+
+// The turn of a part by `degrees` around what is up. The pack has its models the way a mob's are, which are written upside down, and a charge isn't.
+fn turns(w: mut Writer, degrees: f64) {
+    let round = degrees - (degrees / 360.0).floor() * 360.0
+    w.u8(TURNED)
+    w.varint(QUATERNION)
+    for n in after(around(1, round * PI / 180.0), around(0, PI)) { w.f32(f32.nearest(n)) }
+}

@@ -1,0 +1,476 @@
+/// Wind charges as they really look: what a client gets for one, how it flies there, and that every step takes it (`charges`).
+module charges_test
+
+import charges.{CHARGE_IDS}
+import drawn.{Drawn}
+import gen.packets.{packet_names}
+import likeness.{Likeness, Likenesses, likenesses}
+import likeness_test.{id_of, kind_of}
+import pipeline.{Mode, Output, Translator}
+import refract.{atlas}
+import state.{Bound, State}
+import std.java.math.{atan2}
+import textures.looks.{How, Layer, MOB_BASE, Mob}
+import turning.{PI, way}
+import types.lpvec
+import wire.{Reader, Writer}
+
+const SERVER: i32 = 779
+const CHARGE: i32 = 5
+/// Where the models begin.
+const MODELS: i32 = MOB_BASE + 700
+/// The games that show them so.
+const GAMES: [i32; 4] = [762, 763, 764, 765]
+
+/// An entity as such a game has it, and a turn on its way: from what it shows to what it was told, in the ticks that are left.
+struct Thing {
+    kind: i32
+    at: [f64; 3]
+    base: [f64; 3]
+    speed: [f64; 3] = [0.0, 0.0, 0.0]
+    model: i32 = 0
+    up: f64 = 0.0
+    size: List<f32> = []
+    weightless: bool = false
+    turn: f64 = 0.0
+    turned: f64 = 0.0
+    to: f64 = 0.0
+    left: i32 = 0
+}
+
+struct Client {
+    l: Likenesses
+    m: Likeness
+    now: i64 = 100
+    protocol: i32
+    things: SortedMap<i32, Thing>
+    // Who rides on what.
+    on: SortedMap<i32, i32>
+    wet: bool = false
+    all: List<Drawn> = []
+}
+
+fn looks(from: i32) -> List<Mob> {
+    var out = List<Mob>()
+    for name in ["wind_charge", "breeze_wind_charge"] { out.push(Mob { kind: kind_of(name), look: 0, shadow: 0.0, high: 0.3125, layers: [Layer { shape: 0, shines: false, number: from }] }) }
+    return out
+}
+
+fn waiting(protocol: i32) -> Client {
+    let l = likenesses(protocol, SERVER, packet_names(SERVER, State.Play, Bound.Clientbound), packet_names(SERVER, State.Play, Bound.Serverbound), packet_names(SERVER, State.Configuration, Bound.Clientbound), packet_names(protocol, State.Play, Bound.Serverbound))!
+    return Client { l: l, m: Likeness.new(), protocol: protocol, things: SortedMap<i32, Thing>(), on: SortedMap<i32, i32>() }
+}
+
+fn joined(protocol: i32) -> Client {
+    var c = waiting(protocol)
+    c.has_pack(looks(MODELS))
+    return c
+}
+
+// The server's packet of one of type `name` that flies so fast.
+fn thrown(name: str, id: i32, speed: [f64; 3]) -> Writer {
+    var w = Writer.new()
+    w.varint(id)
+    w.i64(1)
+    w.i64(i64(id))
+    w.varint(kind_of(name))
+    for at in [8.5, 64.0, -2.5] { w.f64(at) }
+    lpvec.write(mut w, speed[0], speed[1], speed[2])
+    for _ in 0..3 { w.u8(0) }
+    // Who threw it.
+    w.varint(77)
+    return w
+}
+
+impl Client {
+    fn has_pack(mut self, all: own List<Mob>) {
+        self.m.wear(all, How.Number, 8)
+        self.m.hear([0])!
+        self.beats()
+    }
+
+    fn gets(mut self, name: str, body: own Writer) {
+        let bytes = body.into_bytes()
+        if not self.l.watches(self.m, id_of(name)) {
+            self.sees(Drawn { id: id_of(name), body: bytes })
+            return
+        }
+        self.m.starts(self.now)
+        let (instead, behind) = self.l.follow(mut self.m, id_of(name), bytes)
+        self.sees(Drawn { id: id_of(name), body: instead })
+        for one in behind { self.sees(one.copy()) }
+    }
+
+    fn beats(mut self) { for one in self.l.beat(mut self.m, self.now) { self.sees(one.copy()) } }
+
+    fn throws(mut self, name: str = "wind_charge", id: i32 = CHARGE, speed: [f64; 3] = [1.5, 0.0, 0.0]) { self.gets("spawn_entity", thrown(name, id, speed)) }
+
+    fn thing(self, id: i32) -> Thing {
+        let one = self.things.find(id) else panic("{id} isn't there")
+        return one.copy()
+    }
+
+    // The snowball a charge rides, or 0.
+    fn mount(self, id: i32 = CHARGE) -> i32 { return self.on.get(id) ?? 0 }
+
+    // Does what a client does with it.
+    fn sees(mut self, p: own Drawn) {
+        let name = packet_names(SERVER, State.Play, Bound.Clientbound)[usize.wrap(p.id)]
+        assert(p.kind == 0)
+        var r = Reader.new(p.body.copy())
+        self.all.push(p)
+        if name == "spawn_entity" {
+            let id = r.varint()!
+            assert(not self.things.contains(id), "{id} comes twice")
+            _ = r.bytes(16usize)!
+            let kind = r.varint()!
+            let at = [r.f64()!, r.f64()!, r.f64()!]
+            self.things.insert(id, Thing { kind: kind, at: at, base: at })
+        } else if name == "entity_destroy" {
+            for _ in 0..r.varint()! {
+                let id = r.varint()!
+                assert(self.things.remove(id) != none, "{id} goes and isn't there")
+                _ = self.on.remove(id)
+            }
+        } else if name == "set_passengers" {
+            let mount = r.varint()!
+            for _ in 0..r.varint()! {
+                let id = r.varint()!
+                assert(self.things.contains(id), "{id} rides and isn't there")
+                self.on.insert(id, mount)
+            }
+        } else if name == "entity_velocity" {
+            let id = r.varint()!
+            let (x, y, z) = lpvec.read(mut r)!
+            if let one = mut self.things.find(id) { one.speed = [x, y, z] }
+        } else if name == "rel_entity_move" {
+            let id = r.varint()!
+            assert(r.varint()! == 0)
+            if let one = mut self.things.find(id) {
+                for i in 0usize..3 { one.base[i] += f64(r.i16()!) / 4096.0 }
+                one.at = one.base
+            }
+        } else if name == "sync_entity_position" or name == "entity_teleport" {
+            let id = r.varint()!
+            if name == "sync_entity_position" { assert(r.varint()! == 0) }
+            let there = [r.f64()!, r.f64()!, r.f64()!]
+            if let one = mut self.things.find(id) {
+                if name == "sync_entity_position" {
+                    one.at = there
+                    one.base = there
+                } else {
+                    _ = r.bytes(32usize)!
+                    let added = r.i32()!
+                    for i in 0usize..3 { one.at[i] = if added >> i32.wrap(i) & 1 != 0 { one.at[i] + there[i] } else { there[i] } }
+                }
+            }
+        } else if name == "entity_metadata" {
+            let id = r.varint()!
+            var takes = 0
+            let one = mut self.things.find(id) else panic("{id} is told and isn't there")
+            loop {
+                let index = r.u8()!
+                if index == 0xFF { break }
+                match r.varint()! {
+                    1 => {
+                        let n = r.varint()!
+                        if index == 9 { takes = n }
+                    },
+                    3 => one.size.push(r.f32()!),
+                    7 => {
+                        // How many, what, how many components of which kind come before the model's number, and its color behind that.
+                        for _ in 0..6 { _ = r.varint()! }
+                        one.model = i32.saturate(r.f32()!)
+                        for _ in 0..4 { _ = r.varint()! }
+                        _ = r.i32()!
+                    },
+                    8 => one.weightless = r.bool()!,
+                    39 => {
+                        _ = r.f32()!
+                        one.up = f64(r.f32()!)
+                        _ = r.f32()!
+                    },
+                    40 => {
+                        let (x, _, z, _) = (f64(r.f32()!), r.f32()!, f64(r.f32()!), r.f32()!)
+                        // Around y, and before that upside down.
+                        one.to = 2.0 * atan2(0.0 - z, x) * 180.0 / PI
+                        one.left = takes
+                        if takes == 0 { one.turn = one.to }
+                    },
+                    other => panic("{other} in the data of {id}"),
+                }
+            }
+        }
+    }
+
+    // A tick of the older game: what flies goes on and gets slower, what rides goes along, and what turns goes the shorter way.
+    fn ticks(mut self) {
+        let above = if self.protocol < 764 { 0.1875 } else { 0.25 }
+        for one in mut self.things.values() {
+            if one.kind == kind_of("snowball") {
+                for i in 0usize..3 {
+                    one.at[i] += one.speed[i]
+                    one.speed[i] *= if self.wet { 0.8 } else { 0.99 }
+                }
+            }
+            one.turned = 0.0
+            if one.left > 0 {
+                one.turned = way(one.to - one.turn) / f64(one.left)
+                one.turn += one.turned
+                one.left -= 1
+            }
+        }
+        for (id, mount) in self.on.copy() {
+            let its = self.thing(mount).at
+            if let one = mut self.things.find(id) { one.at = [its[0], its[1] + above, its[2]] }
+        }
+    }
+
+    // A tick of the server, whose host comes back, and one of the client.
+    fn passes(mut self) {
+        self.now += 1
+        self.beats()
+        self.ticks()
+    }
+
+    // Where the models are, which is the place the server has the charge at.
+    fn drawn(self, id: i32 = CHARGE) -> [f64; 3] {
+        let core = self.thing(self.mount(id) + 2)
+        return [core.at[0], core.at[1] + core.up, core.at[2]]
+    }
+}
+
+fn is_near(a: [f64; 3], b: [f64; 3], by: f64 = 0.002) -> bool { return (a[0] - b[0]).abs() < by and (a[1] - b[1]).abs() < by and (a[2] - b[2]).abs() < by }
+
+@test
+fn a_charge_is_a_box_and_two_models_on_a_snowball_nobody_sees() {
+    for protocol in GAMES {
+        for name in ["wind_charge", "breeze_wind_charge"] {
+            var c = joined(protocol)
+            c.throws(name)
+            let mount = c.mount()
+            assert(c.things.len() == 4 and mount >= CHARGE_IDS.0 and mount + 2 < CHARGE_IDS.1, "{protocol}")
+            // Whoever hits its box hits the charge, which is as large as the real one and begins as far below its place.
+            let box = c.thing(CHARGE)
+            assert(box.kind == kind_of("interaction") and box.size == [0.3125, 0.3125] and is_near(box.at, [8.5, 63.85, -2.5]), "{protocol}: {box.at}")
+            let snowball = c.thing(mount)
+            assert(snowball.kind == kind_of("snowball") and snowball.weightless and snowball.model == MODELS)
+            for part in [1, 2] {
+                let its = c.thing(mount + part)
+                assert(its.kind == kind_of("item_display") and its.model == MODELS + part and its.size == [0.3125] and c.on.get(mount + part) == some(mount))
+            }
+            // Nothing jumps when its riders are put where they belong.
+            let before = c.drawn()
+            snowball_stands(mut c, mount)
+            c.ticks()
+            assert(is_near(c.drawn(), before) and is_near(before, [8.5, 64.0, -2.5]) and is_near(c.thing(CHARGE).at, box.at), "{protocol}: {c.drawn()}")
+        }
+    }
+}
+
+fn snowball_stands(c: mut Client, mount: i32) { if let one = mut c.things.find(mount) { one.speed = [0.0, 0.0, 0.0] } }
+
+@test
+fn it_flies_as_fast_as_the_real_one_in_water_too() {
+    for protocol in GAMES {
+        for wet in [false, true] {
+            var c = joined(protocol)
+            c.wet = wet
+            c.throws("wind_charge", CHARGE, [0.9, 0.6, -1.2])
+            c.ticks()
+            for tick in 2i64..60 {
+                c.passes()
+                let far = f64.nearest(tick)
+                assert(is_near(c.drawn(), [8.5 + 0.9 * far, 64.0 + 0.6 * far, -2.5 - 1.2 * far], 0.01), "{protocol} after {tick}: {c.drawn()}")
+            }
+        }
+    }
+}
+
+@test
+fn a_late_word_holds_nothing_up() {
+    var c = joined(765)
+    c.throws()
+    c.ticks()
+    for tick in 2i64..60 {
+        c.now += 1
+        // Every third word comes with the next one.
+        if tick % 3 != 0 { c.beats() }
+        let before = c.drawn()[0]
+        c.ticks()
+        let by = c.drawn()[0] - before
+        assert(by > 1.48 and by < 1.501, "{by} blocks in tick {tick}")
+    }
+}
+
+@test
+fn the_wind_and_the_core_turn_evenly_against_each_other() {
+    // The host comes back in every tick, or only in every third, or it is up to five ticks late now and then.
+    for late in [0i64, 1, 2] {
+        var c = joined(762)
+        c.throws()
+        let mount = c.mount()
+        c.ticks()
+        for tick in 2i64..120 {
+            c.now += 1
+            let comes = match late { 0 => true, 1 => tick % 3 == 0, _ => tick % 16 < 11 }
+            if comes { c.beats() }
+            c.ticks()
+            let (wind, core) = (c.thing(mount + 1), c.thing(mount + 2))
+            assert((wind.turned + core.turned).abs() < 0.001, "{wind.turned} and {core.turned}")
+            // Once it has begun it goes on as the real one does. After a long wait it has a little to make up for, but it never turns back.
+            if tick > 12 and late != 2 { assert((wind.turned - 16.0).abs() < 0.01, "{late}: {wind.turned} degrees in tick {tick}") }
+            assert(wind.turned >= 0.0 and wind.turned < 21.0, "{late}: {wind.turned} degrees in tick {tick}")
+        }
+    }
+}
+
+@test
+fn it_goes_where_the_server_says() {
+    for protocol in GAMES {
+        var c = joined(protocol)
+        c.throws()
+        // A step, half a block along x and a quarter up.
+        var w = Writer.new()
+        w.varint(CHARGE)
+        w.varint(0)
+        for n in [2048i16, 1024, 0] { w.i16(n) }
+        w.bool(false)
+        c.gets("rel_entity_move", w)
+        let mount = c.mount()
+        snowball_stands(mut c, mount)
+        c.ticks()
+        assert(is_near(c.drawn(), [9.0, 64.25, -2.5]), "{protocol}: {c.drawn()}")
+        // A place.
+        w = Writer.new()
+        w.varint(CHARGE)
+        w.varint(0)
+        for n in [10.0, 70.0, 3.0] { w.f64(n) }
+        for _ in 0..3 { w.f32(0.0) }
+        w.bool(false)
+        c.gets("sync_entity_position", w)
+        c.ticks()
+        assert(is_near(c.drawn(), [10.0, 70.0, 3.0]), "{protocol}: {c.drawn()}")
+        // One that is two blocks higher than where it was, and then one that is as it says.
+        for (added, y, high) in [(2, 2.0, 72.0), (0, 80.0, 80.0)] {
+            w = Writer.new()
+            w.varint(CHARGE)
+            for n in [10.0, y, 3.0, 0.0, 0.0, 0.0] { w.f64(n) }
+            for _ in 0..2 { w.f32(0.0) }
+            w.i32(added)
+            w.bool(false)
+            c.gets("entity_teleport", w)
+            c.ticks()
+            assert(is_near(c.drawn(), [10.0, high, 3.0]), "{protocol}: {c.drawn()}")
+        }
+        // Somebody hit it back.
+        w = Writer.new()
+        w.varint(CHARGE)
+        lpvec.write(mut w, -1.0, 0.0, 0.0)
+        c.gets("entity_velocity", w)
+        for _ in 0..10 { c.passes() }
+        assert(is_near(c.drawn(), [0.0, 80.0, 3.0], 0.01), "{protocol}: {c.drawn()}")
+    }
+}
+
+@test
+fn all_of_it_goes_with_the_charge() {
+    var c = joined(765)
+    c.throws()
+    c.throws("breeze_wind_charge", 6)
+    assert(c.things.len() == 8 and c.mount(6) == c.mount() + 3)
+    let left = c.mount(6)
+    var w = Writer.new()
+    for n in [1, CHARGE] { w.varint(n) }
+    c.gets("entity_destroy", w)
+    assert(c.things.len() == 4 and c.things.contains(6) and c.things.contains(left) and c.m.due(c.now + 1))
+    // The server gives the number to a new one before it has said that the other is gone.
+    let kept = c.things.remove(6)
+    assert(kept != none)
+    c.throws("wind_charge", 6)
+    assert(c.things.len() == 4 and not c.things.contains(left))
+    w = Writer.new()
+    for n in [1, 6] { w.varint(n) }
+    c.gets("entity_destroy", w)
+    assert(c.things.is_empty() and not c.m.due(c.now + 1))
+    // In another world there is nothing of it, and nobody is told that it goes.
+    c.throws()
+    let many = c.all.len()
+    c.gets("respawn", Writer.new())
+    assert(not c.m.due(c.now + 1) and c.all.len() == many + 1)
+}
+
+@test
+fn a_client_without_the_pack_has_the_stand_in() {
+    var c = waiting(765)
+    c.throws()
+    assert(c.things.len() == 1 and c.thing(CHARGE).kind == kind_of("wind_charge"))
+    // One that flies when the pack comes goes on so, and the next one is as it should be.
+    c.has_pack(looks(MODELS))
+    c.passes()
+    assert(c.things.len() == 1)
+    c.throws("wind_charge", 6)
+    assert(c.things.len() == 5)
+    // Another pack has them elsewhere.
+    c.m.wear(looks(MODELS + 40), How.Number, 8)
+    c.passes()
+    assert(c.thing(c.mount(6)).model == MODELS + 40 and c.thing(c.mount(6) + 2).model == MODELS + 42)
+    // And without one there is nothing to show.
+    c.m.wear([], How.Number, 8)
+    c.passes()
+    assert(c.things.len() == 3 and c.things.contains(6))
+}
+
+@test
+fn many_at_once_are_not_all_shown() {
+    var c = joined(764)
+    for id in 100..200 { c.throws("wind_charge", id) }
+    assert(c.things.len() == 100usize + 3usize * 32usize)
+    // As many places are free again as there were.
+    for id in 100..200 {
+        var w = Writer.new()
+        for n in [1, id] { w.varint(n) }
+        c.gets("entity_destroy", w)
+    }
+    assert(c.things.is_empty())
+    c.throws()
+    assert(c.things.len() == 4)
+}
+
+@test
+fn the_games_that_have_them_or_no_displays_get_nothing_new() {
+    for protocol in [107, 340, 404, 578, 754, 761, 766, 767] {
+        var c = waiting(protocol)
+        c.m.wear(looks(MODELS), How.Number, 8)
+        c.throws()
+        assert(c.things.len() == 1 and c.thing(CHARGE).kind == kind_of("wind_charge"), "{protocol}")
+    }
+}
+
+@test
+fn every_step_takes_it() ! Error {
+    var all = atlas()
+    for client in GAMES {
+        var c = joined(client)
+        c.throws()
+        var w = Writer.new()
+        w.varint(CHARGE)
+        w.varint(0)
+        for n in [2048i16, 1024, 0] { w.i16(n) }
+        w.bool(false)
+        c.gets("rel_entity_move", w)
+        for _ in 0..12 { c.passes() }
+        w = Writer.new()
+        for n in [1, CHARGE] { w.varint(n) }
+        c.gets("entity_destroy", w)
+        var t = try Translator.new(mut all, client, SERVER, Mode.Strict)
+        t.set_state(State.Play)
+        for p in c.all {
+            var out = Output.new()
+            let name = packet_names(SERVER, State.Play, Bound.Clientbound)[usize.wrap(p.id)]
+            _ = t.clientbound(p.id, p.body.copy(), mut out)
+            for problem in out.problems { fail "{client} {name} {problem.step}: {problem.message}" }
+            assert(not out.to_client.is_empty(), "{client} gets no {name}")
+        }
+    }
+}
