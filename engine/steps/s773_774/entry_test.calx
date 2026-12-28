@@ -87,32 +87,6 @@ fn hex(w: own Writer) -> String {
     return to_hex(w.into_bytes())
 }
 
-// registry_data of three enchantments without data: knockback, lunge, looting.
-fn enchantments(lunge: bool) -> Writer {
-    var w = Writer.new()
-    w.string("minecraft:enchantment", MAX_STRING)
-    w.varint(if lunge { 3 } else { 2 })
-    w.string("minecraft:knockback", MAX_STRING)
-    w.bool(false)
-    if lunge {
-        w.string("minecraft:lunge", MAX_STRING)
-        w.bool(false)
-    }
-    w.string("minecraft:looting", MAX_STRING)
-    w.bool(false)
-    return w
-}
-
-// A translator that has seen the enchantments above, now in play.
-fn with_enchantments() -> Translator {
-    var t = translator(State.Configuration)
-    let sent = down(mut t, State.Configuration, "registry_data", enchantments(true))
-    let config = id_of(773, State.Configuration, Bound.Clientbound, "registry_data")
-    assert(sent == ["{config}:{hex(enchantments(false))}"], "{sent}")
-    t.set_state(State.Play)
-    return t
-}
-
 @test
 fn the_new_registries_are_not_sent() {
     var t = translator(State.Configuration)
@@ -124,92 +98,53 @@ fn the_new_registries_are_not_sent() {
     assert(down(mut t, State.Configuration, "registry_data", w).len() == 0usize)
 }
 
+// A game from 1.21 on has the enchantments the server names to it. This one is given Lunge, which none of its own version has.
 @test
-fn enchantments_after_lunge_move_down_in_items() {
-    var t = with_enchantments()
-    // set_slot: window 0, state 1, slot 36, a diamond sword (936) with enchantments (13) looting
-    // (2) I and lunge (1) III.
-    var w = Writer.new()
-    w.varint(0)
-    w.varint(1)
-    w.i16(36)
-    w.varint(1)
-    w.varint(936)
-    w.varint(1)
-    w.varint(0)
-    w.varint(13)
-    w.varint(2)
-    w.varint(2)
-    w.varint(1)
-    w.varint(1)
-    w.varint(3)
-    // 1.21.10: enchantments is 10, looting 1, lunge left out. The stack loses that, so it gets a note (`whole`)
-    // for a creative player to bring it back by.
+fn enchantments_are_as_the_server_names_them() {
+    var t = translator(State.Configuration)
+    var names = Writer.new()
+    names.string("minecraft:enchantment", MAX_STRING)
+    names.varint(3)
+    for name in ["knockback", "lunge", "looting"] {
+        names.string("minecraft:{name}", MAX_STRING)
+        names.bool(false)
+    }
+    let config = id_of(773, State.Configuration, Bound.Clientbound, "registry_data")
+    let same = hex(names.copy())
+    let sent = down(mut t, State.Configuration, "registry_data", names)
+    assert(sent == ["{config}:{same}"], "{sent}")
+    t.set_state(State.Play)
+    // An enchanting table's second hint is Lunge I.
+    var hint = Writer.new()
+    hint.varint(1)
+    hint.i16(5)
+    hint.i16(1)
+    assert(down(mut t, State.Play, "craft_progress_bar", hint) == ["{cb("craft_progress_bar")}:0100050001"])
+    // Slot 36 has a diamond sword (936) with looting (2) I and lunge (1) III, in component 13 of 1.21.11 and 10 of 1.21.10.
+    let levels = [2, 2, 1, 1, 3]
+    var stack = Writer.new()
+    for n in [0, 1] { stack.varint(n) }
+    stack.i16(36)
+    for n in [1, 936, 1, 0, 13] { stack.varint(n) }
+    for n in levels { stack.varint(n) }
     var want = Writer.new()
-    want.varint(0)
-    want.varint(1)
+    for n in [0, 1] { want.varint(n) }
     want.i16(36)
-    want.varint(1)
-    want.varint(936)
-    want.varint(2)
-    want.varint(0)
-    want.varint(10)
-    want.varint(1)
-    want.varint(1)
-    want.varint(1)
-    let sent = down(mut t, State.Play, "set_slot", w)
-    assert(sent.len() == 1usize and sent[0].starts_with("{cb("set_slot")}:{hex(want)}") and sent[0].contains(to_hex(String("Refract|whole").to_bytes())), "{sent}")
-}
-
-@test
-fn a_creative_stack_goes_up_with_its_enchantments() {
-    var t = with_enchantments()
-    // Slot 36; a diamond sword with enchantments (10 in 1.21.10) looting (1) II, each component
-    // with its length in front.
-    var w = Writer.new()
-    w.i16(36)
-    w.varint(1)
-    w.varint(936)
-    w.varint(1)
-    w.varint(0)
-    w.varint(10)
-    w.varint(3)
-    w.varint(1)
-    w.varint(1)
-    w.varint(2)
-    var want = Writer.new()
-    want.i16(36)
-    want.varint(1)
-    want.varint(936)
-    want.varint(1)
-    want.varint(0)
-    want.varint(13)
-    want.varint(3)
-    want.varint(1)
-    want.varint(2)
-    want.varint(2)
-    let sent = up(mut t, "set_creative_slot", w)
-    assert(sent == ["{id_of(774, State.Play, Bound.Serverbound, "set_creative_slot")}:{hex(want)}"], "{sent}")
-}
-
-@test
-fn enchanting_clues_follow_the_enchantments() {
-    var t = with_enchantments()
-    var looting = Writer.new()
-    looting.varint(1)
-    looting.i16(4)
-    looting.i16(2)
-    assert(down(mut t, State.Play, "craft_progress_bar", looting) == ["{cb("craft_progress_bar")}:0100040001"])
-    var lunge = Writer.new()
-    lunge.varint(1)
-    lunge.i16(5)
-    lunge.i16(1)
-    assert(down(mut t, State.Play, "craft_progress_bar", lunge) == ["{cb("craft_progress_bar")}:010005ffff"])
-    var level = Writer.new()
-    level.varint(1)
-    level.i16(0)
-    level.i16(2)
-    assert(down(mut t, State.Play, "craft_progress_bar", level) == ["{cb("craft_progress_bar")}:0100000002"])
+    for n in [1, 936, 1, 0, 10] { want.varint(n) }
+    for n in levels { want.varint(n) }
+    let got = down(mut t, State.Play, "set_slot", stack)
+    assert(got == ["{cb("set_slot")}:{hex(want)}"], "{got}")
+    // A creative player hands it back, each component with its length in front.
+    var back = Writer.new()
+    back.i16(36)
+    for n in [1, 936, 1, 0, 10, 5] { back.varint(n) }
+    for n in levels { back.varint(n) }
+    var there = Writer.new()
+    there.i16(36)
+    for n in [1, 936, 1, 0, 13, 5] { there.varint(n) }
+    for n in levels { there.varint(n) }
+    let up_again = up(mut t, "set_creative_slot", back)
+    assert(up_again == ["{id_of(774, State.Play, Bound.Serverbound, "set_creative_slot")}:{hex(there)}"], "{up_again}")
 }
 
 // spawn_entity of entity `id`, 1.21.11 type `kind`, at the origin with no velocity.

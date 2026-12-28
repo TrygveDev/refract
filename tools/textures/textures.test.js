@@ -7,9 +7,9 @@ import test from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { embedded, stale } from './build.js'
 import { CLIENTS, meta } from './clients.js'
-import { blocks, items, states } from './data.js'
-import { Files, PATTERNS, SINCE } from './files.js'
-import { dressWorn, restsFor, staysFor } from './items.js'
+import { GUARD, LYING, OWN, blocks, items, states } from './data.js'
+import { Files, PATTERNS, SINCE, bare, resolve } from './files.js'
+import { NUMBERS, dressItems, dressWorn, restsFor, staysFor } from './items.js'
 import { MAPPINGS, sources } from './kept.js'
 import { below } from './mappings.js'
 import { placed as places, SPEAR } from './shapes.js'
@@ -212,7 +212,47 @@ test('a game without some patterns of trims gets their pictures beside copper ar
   assert.throws(() => packed('zigzag.png'), /no pattern zigzag/)
   // The engine has the same ones.
   const list = fs.readFileSync(new URL('../../engine/textures/trims.calx', import.meta.url), 'utf8').match(/ON_COPPER: [^=]*= \[([^\]]*)\]/)[1]
-  assert.deepEqual([...list.matchAll(/\("(\w+)", /g)].map(m => m[1]), PATTERNS)
+  assert.deepEqual([...list.matchAll(/"(\w+)"/g)].map(m => m[1]), PATTERNS)
+})
+
+test('copper armor shows its trim in a slot from 1.19.4 on, as the game numbers the materials', () => {
+  const materials = ['quartz', 'iron', 'netherite', 'redstone', 'copper', 'gold', 'emerald', 'diamond', 'lapis', 'amethyst']
+  const looks = Object.fromEntries(materials.map(m => [m, `item/copper_chestplate_${m}${m === 'copper' ? '_darker' : ''}_trim`]))
+  const model = name => ({ type: 'minecraft:model', model: `minecraft:${name}` })
+  const flat = (...layers) => ({ parent: 'minecraft:item/generated', textures: Object.fromEntries(layers.map((l, i) => [`layer${i}`, l])) })
+  const jar = models => ({
+    list: () => [],
+    has: f => f in models || f.endsWith('.png'),
+    json: f => models[f],
+    read: f => f.endsWith('.png') ? Buffer.alloc(33) : Buffer.from(JSON.stringify(models[f]))
+  })
+  const shared = Object.fromEntries([['generated', {}], ...['iron', 'leather'].map(m => [`${m}_chestplate`, flat(`item/${m}_chestplate`)])].map(([name, own]) => [`models/item/${name}.json`, own]))
+  const newest = jar({
+    ...shared,
+    'models/item/copper_chestplate.json': flat('item/copper_chestplate'),
+    ...Object.fromEntries(materials.map(m => [`models/${looks[m]}.json`, flat('item/copper_chestplate', `trims/items/chestplate_trim_${m}`)])),
+    'equipment/copper.json': { layers: { humanoid: [] } },
+    // In another order than the numbers.
+    'items/copper_chestplate.json': { model: { type: 'minecraft:select', property: 'minecraft:trim_material', cases: materials.toSorted().map(m => ({ when: `minecraft:${m}`, model: model(looks[m]) })), fallback: model('item/copper_chestplate') } }
+  })
+  const client = jar({ ...shared, 'atlases/armor_trims.json': { sources: [{ type: 'paletted_permutations', textures: [], permutations: { iron: 'iron' } }] } })
+  const id = items.get('copper_chestplate').id
+  // As the game does it: the last whose every number is reached.
+  const seen = (protocol, file, has) => {
+    const files = new Files(newest, client, protocol)
+    dressItems(files, [{ name: 'copper_chestplate', id, base: 'iron_chestplate' }], name => name)
+    const { edits = [] } = files.files.get(`assets/minecraft/models/item/${file}.json`)
+    if (!edits.length) return
+    return JSON.parse(`{${edits.at(-1)[2].slice(1)}}`).overrides.findLast(({ predicate }) => Object.entries(predicate).every(([key, n]) => (has[key] ?? 0) >= n))?.model
+  }
+  const numbered = { custom_model_data: NUMBERS + id }
+  for (const protocol of [762, 763, 767]) {
+    assert.equal(bare(seen(protocol, 'iron_chestplate', numbered)), 'item/copper_chestplate')
+    materials.forEach((m, i) => assert.equal(bare(seen(protocol, 'iron_chestplate', { ...numbered, trim_type: (i + 1) / 10 })), looks[m]))
+  }
+  // 1.21.3 asks for the armor's own model.
+  assert.equal(seen(768, 'copper_chestplate', {}), undefined)
+  materials.forEach((m, i) => assert.equal(bare(seen(768, 'copper_chestplate', { trim_type: (i + 1) / 10 })), looks[m]))
 })
 
 test('up to 1.16.5 a pack takes the clouds away, and later none does', () => {
@@ -266,6 +306,14 @@ test('a model that reaches far out of its block has no soft shadow', () => {
   assert.equal(edits('block/said'), undefined)
 })
 
+test('half a turn around x and another around z are read as one around y', () => {
+  const element = rotation => ({ from: [10, 11, 4], to: [13, 15, 4], faces: {}, rotation: { ...rotation, origin: [8, 0, 8] } })
+  const read = rotation => resolve(jar({ 'block/chain': { elements: [element(rotation)] } }), 'block/chain').elements[0]
+  assert.deepEqual(read({ x: 180, y: -67.5, z: -180 }), element({ axis: 'y', angle: -112.5 }))
+  assert.deepEqual(read({ x: -180, y: 30, z: 180 }), element({ axis: 'y', angle: 150 }))
+  for (const other of [{ axis: 'x', angle: 22.5 }, { x: 180, y: 10, z: 0 }]) assert.deepEqual(read(other), element(other))
+})
+
 test('before 1.15 a picture has its own name, and not that of another one', () => {
   const elements = [{ from: [0, 0, 0], to: [16, 16, 16], faces: { up: { texture: '#side' } } }]
   const textures = { particle: '#side', side: '#wall', wall: { sprite: 'block/wall' }, waits: '#waits', given: '#child' }
@@ -296,20 +344,75 @@ test('what is made of a model that has changed shape since gets the newer one', 
   assert.equal(files.files.get('assets/minecraft/models/block/b.json').kind, 1)
 })
 
-test('a spear is drawn charged for somebody the server says so of, and for the player while the button is down', () => {
-  const hand = { type: 'minecraft:model', model: 'minecraft:item/iron_spear_in_hand' }
+// A client that lacks the iron spear and has a sword and a shield, and the newest one's files for these.
+const spearIn = protocol => {
   const held = { rotation: [0, 0, 0], translation: [0, 0, 0], scale: [1, 1, 1] }
-  const files = new Files(jar({
+  const shared = { 'item/generated': {}, 'item/iron_sword': { parent: 'item/handheld' } }
+  const higher = { ...held, translation: [0, 1, 0] }
+  const model = name => ({ type: 'minecraft:model', model: `minecraft:item/${name}` })
+  const newest = jar({
+    ...shared,
+    'item/shield': { gui_light: 'front', textures: { particle: 'block/dark_oak_planks' }, display: { gui: higher, on_shelf: held, ground: held } },
     'item/spear_in_hand': { parent: 'item/generated', display: Object.fromEntries(['first', 'third'].flatMap(p => ['right', 'left'].map(h => [`${p}person_${h}hand`, held]))) },
-    ...Object.fromEntries(['generated', 'iron_spear', 'iron_spear_in_hand'].map(name => [`item/${name}`, {}])),
-    'items/iron_spear': { model: { type: 'minecraft:select', property: 'minecraft:display_context', cases: [{ when: ['gui'], model: { type: 'minecraft:model', model: 'minecraft:item/iron_spear' } }], fallback: hand } }
-  }), jar({ 'item/generated': {} }), 769)
-  files.spearDefinition('iron_spear', 'minecraft:item/iron_spear_in_hand')
+    'item/iron_spear': { parent: 'item/generated', textures: { layer0: 'item/iron_spear' } },
+    'item/iron_spear_in_hand': { parent: 'item/spear_in_hand', textures: { layer0: 'item/iron_spear_in_hand' } },
+    'items/iron_spear': { model: { type: 'minecraft:select', property: 'minecraft:display_context', cases: [{ when: ['gui'], model: model('iron_spear') }], fallback: model('iron_spear_in_hand') } }
+  })
+  const client = jar({ ...shared, 'item/shield': { parent: 'builtin/entity', display: { gui: held, ground: held }, overrides: [{ predicate: { blocking: 1 }, model: 'item/shield_blocking' }] } })
+  const pictures = f => f.endsWith('.png')
+  return new Files({ ...newest, has: f => newest.has(f) || pictures(f), read: f => pictures(f) ? Buffer.alloc(33) : newest.read(f) }, { ...client, version: 'test' }, protocol)
+}
+const SPEAR_ID = items.get('iron_spear').id
+
+test('a spear is drawn charged for somebody the server says so of, and for the player while the button is down', () => {
+  const files = spearIn(769)
+  files.spearDefinition('iron_spear')
   const [[name, { edits: [[, , said]] }]] = [...files.files].filter(([name]) => name.includes('/items/'))
   assert.equal(name, 'assets/minecraft/items/iron_spear.json')
   const { property, on_true: others, on_false: { property: selected, on_true: mine, on_false: rests } } = JSON.parse(said)
+  const hand = { type: 'minecraft:model', model: 'minecraft:item/iron_spear_in_hand' }
   assert.deepEqual([property, others.model, selected, rests], ['minecraft:using_item', 'refract:item/iron_spear_charged', 'minecraft:selected', hand])
   assert.deepEqual([mine.property, mine.keybind, mine.on_true.model, mine.on_false], ['minecraft:keybind_down', 'key.use', 'refract:item/iron_spear_own', hand])
+})
+
+test('up to 1.21.3 a spear has another look where it lies and while the player charges, and one on a shield for somebody else, whose game holds that up', () => {
+  const [own, lying, guard, using] = [SPEAR_ID, SPEAR_ID + LYING, SPEAR_ID + GUARD, SPEAR_ID + OWN]
+  const missing = [{ name: 'iron_spear', id: SPEAR_ID, base: 'iron_sword' }]
+  // As the game does it: the last whose every number is reached.
+  const shown = (files, base, has) => {
+    const { json, edits } = files.files.get(`assets/minecraft/models/item/${base}.json`)
+    const { overrides } = json ?? JSON.parse(`{${edits.at(-1)[2].slice(1)}}`)
+    return overrides.findLast(({ predicate }) => Object.entries(predicate).every(([key, n]) => (has[key] ?? 0) >= n))?.model
+  }
+  const [both, flat, charged, pointed] = ['refract:item/iron_spear', 'item/iron_spear', 'refract:item/iron_spear_charged', 'refract:item/iron_spear_own']
+
+  const numbered = spearIn(767)
+  const list = dressItems(numbered, missing, name => name)
+  assert.deepEqual(list.map(i => [i.id, i.as]), [[own, undefined], [lying, undefined], [guard, 'shield'], [using, undefined]])
+  const at = (base, id, more) => shown(numbered, base, { custom_model_data: NUMBERS + id, ...more })
+  assert.deepEqual([at('iron_sword', own), at('iron_sword', lying), at('iron_sword', using), at('shield', guard), at('shield', guard, { blocking: 1 })], [both, flat, pointed, both, charged])
+  // A real shield is still held up like one, and held as that game holds it.
+  assert.deepEqual([shown(numbered, 'shield', {}), shown(numbered, 'shield', { blocking: 1 })], [undefined, 'item/shield_blocking'])
+  const { file, edits } = numbered.files.get('assets/minecraft/models/item/shield.json')
+  const whole = numbered.newest.read(file).toString()
+  const { overrides, ...rest } = JSON.parse(edits.reduceRight((all, [at, length, by]) => all.slice(0, at) + by + all.slice(at + length), whole))
+  const { overrides: _, ...theirs } = numbered.client.json(file)
+  assert.deepEqual(rest, { ...theirs, gui_light: 'front', textures: {} })
+
+  // 1.21.3 has the right light, and asks for a model by its name.
+  const named = spearIn(768)
+  assert.deepEqual(dressItems(named, missing, name => name).map(i => [i.id, i.as, i.key]), [[own, undefined, undefined], [guard, 'shield', undefined], [using, undefined, 'iron_spear_own']])
+  assert.deepEqual(named.files.get('assets/minecraft/models/item/iron_spear_own.json').json, { parent: pointed })
+  assert.deepEqual(named.files.get('assets/minecraft/models/item/iron_spear.json').json, { parent: both, overrides: [{ predicate: { blocking: 1 }, model: charged }] })
+
+  const uses = name => ({ iron_sword: 250, shield: 336 })[name]
+  const worn = spearIn(340)
+  const { looks, bases } = dressWorn(worn, missing, name => name, uses, items)
+  const looksOf = Object.fromEntries(looks.map(i => [i.id, i]))
+  assert.deepEqual([own, lying, using, guard].map(id => (({ as, look, uses, carried }) => [as, look, uses, carried])(looksOf[id])), [['iron_sword', 1, 250, false], ['iron_sword', 2, 0, false], ['iron_sword', 3, 0, false], ['shield', 1, 0, true]])
+  assert.deepEqual(bases.map(b => [b.name, b.looks, b.worn]), [['iron_sword', 3, 1], ['shield', 1, 0]])
+  const by = (base, look, more) => shown(worn, base, { damage: look / uses(base), ...more })
+  assert.deepEqual([by('iron_sword', 1), by('iron_sword', 2), by('iron_sword', 3), by('shield', 1), by('shield', 1, { blocking: 1 }), by('shield', 2, { blocking: 1 })], [both, flat, pointed, both, charged, 'item/shield_blocking'])
 })
 
 // Where the display `held` of a model puts the point `p`, as games from 1.9 on turn it: around z first, then y, then x.
@@ -338,7 +441,7 @@ test('a spear is held upright in a game that does not lift the arm for it, and h
   // From 1.21.4 on a game has a model for the hand, which gets the arm's 26 degrees.
   const { gui_light: light, parent, display } = turned(769, 'held')
   assert.deepEqual([light, parent, ...Object.values(display).map(d => d.rotation.join(' '))], ['front', 'item/generated', '-20 90 -35', '-20 -90 35', '31 270 -40', '31 -270 40'])
-  const older = turned(340, 'both')
+  const older = turned(340, 'held')
   assert.deepEqual([older.gui_light, older.parent], [undefined, 'refract:item/spear'])
 
   // The corners of the picture for the hand are where the newest game has them. A game turns the left hand the other way around.

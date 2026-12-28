@@ -1,6 +1,9 @@
 /// Dialogs for a game without them, down: the question is a book that opens (`form`), and what the player clicks in it or
 /// writes in the chat comes back as a command, which ends here. The server hears what a newer game would have said.
 ///
+/// A text is written in an anvil, whose line for an item's name is the only one every game has. The server knows nothing of
+/// that window, and hears nothing of what is done in it. The book is there again when the player takes the result or closes it.
+///
 /// `open_book` opens the book in the player's hand, and the game keeps the pages (`ClientPacketListener.handleOpenBook` and
 /// `BookViewScreen`, 1.21.5 jar). So the client holds one for as long as that takes, and then the server is asked for the
 /// player's own stacks again, by a click on nothing in the inventory. The game never says that a book was closed.
@@ -11,7 +14,7 @@ module steps.s770_771.dialogs
 import nbt.tag.{Form as Layout, read, write}
 import std.nbt.{Tag}
 import step.{Ctx, Handler}
-import steps.s770_771.form.{COMMAND, Link, Named, Outcome, closed, form, found, is_address, known_link}
+import steps.s770_771.form.{COMMAND, Link, Named, Outcome, closed, form, found, is_address, known_link, quiet}
 import steps.s770_771.pages.{pages}
 import steps.s770_771.store.{Store}
 import types.commands.{messages_seen}
@@ -23,6 +26,16 @@ const MAX_LIST: usize = 1048576
 /// 1.21.5's written book and its `written_book_content` (registry reports).
 const WRITTEN_BOOK: i32 = 1153
 const WRITTEN_CONTENT: i32 = 46
+/// The number of the window to write in. The server's own are 1 to 100 (`ServerPlayer.nextContainerCounter`, 26.4.1 jar).
+const LINE: i32 = 101
+/// 1.21.5's anvil, paper, `custom_name` and `lore` (registry reports), and where an anvil shows what comes out.
+const ANVIL: i32 = 8
+const PAPER: i32 = 966
+const CUSTOM_NAME: i32 = 5
+const LORE: i32 = 8
+const RESULT: i16 = 2
+/// The first game that writes the server's title above the line of an anvil.
+const TITLED: i32 = 477
 /// A slot that is none, and a state no window has, on which the server sends all of it.
 const NOWHERE: i16 = -1
 const NO_STATE: i32 = -1
@@ -46,6 +59,7 @@ impl Handler<Store> for ShowDialog {
 }
 
 fn ask(ctx: mut Ctx<Store>, dialog: Tag) {
+    if is_writing(ctx.store) { close(mut ctx, LINE) }
     ctx.store.asked += 1
     let made = form(dialog, ctx.store.asked, ctx.store.known)
     tell(mut ctx, [made.reminder()])
@@ -97,6 +111,11 @@ fn show(ctx: mut Ctx<Store>) {
     var hand = Writer.new()
     hand.varint(0)
     ctx.to_client("open_book", hand)
+    ask_for_stacks(mut ctx)
+}
+
+// Has the server send all the player has again.
+fn ask_for_stacks(ctx: mut Ctx<Store>) {
     var click = Writer.new()
     click.varint(0)
     click.varint(NO_STATE)
@@ -106,6 +125,115 @@ fn show(ctx: mut Ctx<Store>) {
     click.varint(0)
     click.present(false)
     ctx.to_server("window_click", click)
+}
+
+fn close(ctx: mut Ctx<Store>, window: i32) {
+    var w = Writer.new()
+    w.varint(window)
+    ctx.to_client("close_window", w)
+}
+
+fn is_writing(store: Store) -> bool { return if let made = store.form { made.line != none } else { false } }
+
+/// How long a name an anvil takes (`setMaxLength` in `AnvilScreen`, jars of 1.8.9 to 1.21.5).
+fn room(client: i32) -> usize {
+    return if client < 315 { 30usize } else if client < 335 { 31usize } else if client < 755 { 35usize } else { 50usize }
+}
+
+// Lays a paper called `text` into `slot` of the window to write in. The game writes its name in the line when it lies in the first.
+fn lay(ctx: mut Ctx<Store>, slot: i16, text: String) {
+    var w = Writer.new()
+    w.varint(LINE)
+    w.varint(0)
+    w.i16(slot)
+    w.varint(1)
+    w.varint(PAPER)
+    w.varint(2)
+    w.varint(0)
+    w.varint(CUSTOM_NAME)
+    write(mut w, Layout.Nameless, some(newest(Tag.String(text.copy()), mut ctx.words)))
+    var says: List<Tag> = [quiet(String("Take the paper on the right when you are done."))]
+    // These games write a title of their own above the line, and nothing in it before it is clicked (*seen* on 1.12.2 and 1.13.2).
+    if ctx.words.client < TITLED {
+        says.insert(0usize, quiet(String("Click the line and write.")))
+        if let made = ctx.store.form { says.insert(0usize, made.above_line()) }
+    }
+    w.varint(LORE)
+    w.varint(i32.wrap(says.len()))
+    for line in says { write(mut w, Layout.Nameless, some(newest(line, mut ctx.words))) }
+    ctx.to_client("set_slot", w)
+}
+
+// What comes out of the anvil, for nothing. The game asks a level for it by itself after each letter.
+fn lay_result(ctx: mut Ctx<Store>, text: String) {
+    lay(mut ctx, RESULT, text)
+    var w = Writer.new()
+    w.varint(LINE)
+    w.i16(0i16)
+    w.i16(0i16)
+    ctx.to_client("craft_progress_bar", w)
+}
+
+// The player is done writing, and the book is there again.
+fn done(ctx: mut Ctx<Store>) {
+    var said = List<Tag>()
+    if let made = mut ctx.store.form { said = made.written_down() }
+    tell(mut ctx, said)
+    show(mut ctx)
+}
+
+/// `name_item`: what is in the line after another letter.
+pub struct Written {}
+
+impl Handler<Store> for Written {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let text = try ctx.r.string(MAX_STRING)
+        if not is_writing(ctx.store) {
+            ctx.pass()
+            return
+        }
+        if let made = mut ctx.store.form {
+            if let (i, _) = made.line { made.line = some((i, text.copy())) }
+        }
+        lay_result(mut ctx, text)
+    }
+}
+
+/// A click of the player in `window` at `slot`. Whether it was in the one to write in, of which the server knows nothing.
+pub fn clicked(ctx: mut Ctx<Store>, window: i32, slot: i16) -> bool {
+    if window != LINE { return false }
+    if not is_writing(ctx.store) { return true }
+    if slot == RESULT {
+        close(mut ctx, LINE)
+        done(mut ctx)
+        return true
+    }
+    // The game has moved what was clicked by itself.
+    var text = String()
+    if let made = ctx.store.form {
+        if let (_, now) = made.line { text = now.copy() }
+    }
+    var none_held = Writer.new()
+    none_held.varint(0)
+    ctx.to_client("set_cursor_item", none_held)
+    lay(mut ctx, 0i16, text)
+    lay_result(mut ctx, text)
+    ask_for_stacks(mut ctx)
+    return true
+}
+
+/// `close_window` from the client.
+pub struct ClosedByClient {}
+
+impl Handler<Store> for ClosedByClient {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        if (try ctx.r.varint()) != LINE {
+            ctx.store.window = 0
+            ctx.pass()
+            return
+        }
+        if is_writing(ctx.store) { done(mut ctx) }
+    }
 }
 
 fn tell(ctx: mut Ctx<Store>, lines: List<Tag>) {
@@ -139,16 +267,19 @@ pub struct Opened {}
 impl Handler<Store> for Opened {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.store.window = try ctx.r.varint()
+        // It takes the place of the one to write in.
+        if let made = mut ctx.store.form { _ = made.written_down() }
         ctx.pass()
     }
 }
 
-/// `close_window` from either side, and `respawn`: only watched.
+/// `close_window` from the server, and `respawn`: only watched.
 pub struct Closed {}
 
 impl Handler<Store> for Closed {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.store.window = 0
+        if let made = mut ctx.store.form { _ = made.written_down() }
         ctx.pass()
     }
 }
@@ -235,7 +366,7 @@ impl Handler<Store> for Answer {
             answered(mut ctx, closed())
             return
         }
-        let (outcome, pressed) = asked.answer(said)
+        let (outcome, pressed) = asked.answer(said, room(ctx.words.client))
         let number = ctx.store.asked
         let stays = pressed and asked.stays
         if stays or not pressed { ctx.store.form = some(asked) }
@@ -273,6 +404,19 @@ fn answered(ctx: mut Ctx<Store>, outcome: Outcome) {
             if let dialog = found(given, ctx.store.known) { ask(mut ctx, dialog) }
         },
         Outcome.Again => show(mut ctx),
+        Outcome.Line(about) => {
+            var w = Writer.new()
+            w.varint(LINE)
+            w.varint(ANVIL)
+            write(mut w, Layout.Nameless, some(newest(about, mut ctx.words)))
+            ctx.to_client("open_window", w)
+            var text = String()
+            if let made = ctx.store.form {
+                if let (_, now) = made.line { text = now.copy() }
+            }
+            lay(mut ctx, 0i16, text)
+            lay_result(mut ctx, text)
+        },
         Outcome.Closed => {},
     }
 }

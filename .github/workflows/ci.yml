@@ -19,6 +19,10 @@ on:
   # Everything, whatever has changed: the nightly, and the round before a release.
   workflow_call:
   workflow_dispatch:
+    inputs:
+      base:
+        description: A commit of main, whole. Runs what has changed since, as for a pull request (empty for everything)
+        default: ""
 
 # A new push to a pull request replaces the run in progress. On main a run that has begun always finishes, and of those that wait only
 # the newest stays: it runs what has changed since all was green, so it sees what the others would have.
@@ -68,6 +72,7 @@ jobs:
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
+          BASE: ${{ inputs.base }}
         run: |
           base="" since=()
           case "$GITHUB_EVENT_NAME" in
@@ -76,6 +81,13 @@ jobs:
               # Whoever is green there has seen everything, itself or by the green commit before it. No answer, and everything runs.
               green="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" -q '.workflow_runs[0].head_sha')" || green=""
               if [[ "$green" =~ ^[0-9a-f]{40}$ ]] && git fetch -q --depth=1 origin "$green"; then base="$green" since=(--since "$green"); fi ;;
+            workflow_dispatch)
+              # Only one that main has, as `ci` lets a commit into main and a pull request is compared with main too.
+              if [ -n "$BASE" ]; then
+                [ "$(gh api "repos/$GITHUB_REPOSITORY/compare/$BASE...main" -q .merge_base_commit.sha)" = "$BASE" ] || { echo "::error::$BASE is no commit of main"; exit 1; }
+                git fetch -q --depth=1 origin "$BASE"
+                base="$BASE"
+              fi ;;
           esac
           reached=()
           if [ -n "$base" ]; then
@@ -179,6 +191,10 @@ jobs:
           bash plugin/get-sdk.sh
           cd plugin
           calx build --plugin --plugin-interrupt --release --cpu x86-64-v2 refract_plugin.calx
+
+      - name: It runs on every Linux that Calcite does
+        if: runner.os == 'Linux'
+        run: bash .github/scripts/oldest-linux.sh plugin/*refract_plugin.so
 
       - name: Leave out what Calx hasn't used for longest
         if: github.event_name == 'push' && steps.calx.outputs.hit != 'true'
@@ -323,7 +339,10 @@ jobs:
       run:
         shell: bash
     steps:
+      # And the commit before, to compare the compatibility pages with.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - uses: actions/setup-node@v4
         with:
@@ -351,12 +370,11 @@ jobs:
           # Without that, a file whose test fails before it has closed its server never ends.
           node --import ./tests/harness/lib/ends.js --test "${files[@]}"
 
-      - name: Check the compatibility chart and publish the protocol table
+      # From the sources. The copies in the repository may be old: pages.yml writes them on main at night.
+      - name: Make the compatibility pages and show what changes on them
         if: ${{ !cancelled() && needs.reach.outputs.docs == 'true' }}
         env: { NODE_OPTIONS: "${{ env.NOTE_READS }}" }
-        run: |
-          node tests/harness/bin/compatibility.js --check
-          cat docs/COMPATIBILITY.md >> "$GITHUB_STEP_SUMMARY"
+        run: bash .github/scripts/show-pages.sh
 
       - name: Compare what they opened with what reach.js says
         run: node tests/harness/bin/reach.js --verify "$REFRACT_READS"

@@ -49,10 +49,28 @@ defaults:
     shell: bash
 
 jobs:
+  # GitHub writes these on main at night (pages.yml), and a release links to those of its own commit. Nothing else begins when they are old.
+  pages:
+    name: The compatibility pages are up to date
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tests/harness/package-lock.json
+      - run: npm ci --prefix tests/harness --no-audit --no-fund
+      - run: node tests/harness/bin/compatibility.js --check
+
   # The libraries are built at the same time, from what `ci` compiled on main where nothing has changed since, and
   # the file job packs them when the others are done.
   windows:
     name: Windows library
+    needs: pages
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -86,6 +104,7 @@ jobs:
 
   linux-arm64:
     name: Linux ARM64 library
+    needs: pages
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
     steps:
@@ -122,6 +141,7 @@ jobs:
 
   file:
     name: refract.calcite
+    needs: pages
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -164,12 +184,7 @@ jobs:
           test -f native/linux-x64.so && test -f native/linux-arm64.so && test -f native/windows-x64.dll
           # A library says where its sources lay as it was built. That may be a runner's folder and nobody's own.
           if strings -a native/* | grep -oiE '(/home/|[/\\]Users[/\\])[[:alnum:]._-]+' | sort -u | grep -vxE '/home/runner|[/\\]Users[/\\]runneradmin'; then echo "::error::a library names somebody's own folder"; exit 1; fi
-          # The oldest Linux each runs on. Calcite's own nightlies ask for 2.34, and a plugin that asks for more shuts servers out.
-          for lib in native/linux-x64.so native/linux-arm64.so; do
-            glibc="$(readelf --version-info "$lib" | grep -o 'GLIBC_2\.[0-9.]*' | sort -Vu | tail -1)"
-            echo "newest glibc symbol of $lib: $glibc"
-            [ "$(printf '%s\nGLIBC_2.34\n' "$glibc" | sort -V | tail -1)" = GLIBC_2.34 ] || { echo "::error::$lib needs $glibc"; exit 1; }
-          done
+          bash "$GITHUB_WORKSPACE/workflow/.github/scripts/oldest-linux.sh" native/linux-x64.so native/linux-arm64.so
           # Calcite's Legacy build is for processors without AVX2. Calx's own hashes ask the processor first and have some 200 such
           # instructions. A library built for newer processors has 26,000 and ends that server as it starts.
           for library in native/*-x64.*; do
@@ -191,6 +206,7 @@ jobs:
 
   plan:
     name: Plan
+    needs: pages
     if: inputs.play
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -217,6 +233,7 @@ jobs:
   # played without any visits too.
   visits:
     name: Visits
+    needs: pages
     if: inputs.play
     uses: ./.github/workflows/real-client.yml
     with:
@@ -234,6 +251,7 @@ jobs:
   # Takes Refract from the same commit as the file, so it needn't wait for it.
   reads:
     name: Reads
+    needs: pages
     if: inputs.play
     uses: ./.github/workflows/reads.yml
     with:

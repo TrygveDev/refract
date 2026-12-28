@@ -1,0 +1,41 @@
+{
+  "data_packs": ["lunge"],
+  "names": true,
+  "items": [
+    "netherite_spear[enchantments={lunge:3,sharpness:5}]",
+    "enchanted_book[stored_enchantments={lunge:2}]"
+  ],
+  "commands": [
+    "difficulty peaceful",
+    "time set noon",
+    "gamerule minecraft:advance_weather false",
+    "weather clear",
+    "experience set @a 50 levels",
+    "fill 0 -60 4 4 -59 4 bookshelf",
+    "fill 4 -60 0 4 -59 3 bookshelf",
+    "fill 0 -60 1 0 -59 3 bookshelf",
+    "setblock 2 -60 2 enchanting_table"
+  ],
+  "steps": [
+    {"command": "clear @a"},
+    {"stand": [2.5, 0, 0.5], "look": [2.5, 0.6, 2.5]},
+    {"command": "item replace entity {player} hotbar.0 with iron_spear"},
+    {"command": "item replace entity {player} hotbar.1 with lapis_lazuli 10"},
+    {"wait": 1000},
+    {"right": 80},
+    {"wait": 1500},
+    {"click": "enchanting", "slot": {"hotbar": 0}, "held": "shift"},
+    {"wait": 1200},
+    {"point": [26, -22]},
+    {"wait": 900},
+    {"shot": "the hint of an enchanting table"},
+    {"click": "enchanting", "slot": {"hotbar": 1}, "held": "shift"},
+    {"wait": 900},
+    {"point": [26, -22]},
+    {"wait": 1200},
+    {"shot": "enchanted"},
+    {"key": "Escape"},
+    {"wait": 700},
+    {"expect": "items entity @p container.* minecraft:iron_spear[enchantments~[{enchantments:\"minecraft:lunge\"}]]"}
+  ]
+}
