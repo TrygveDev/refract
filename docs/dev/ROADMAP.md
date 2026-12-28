@@ -194,7 +194,7 @@ packets. What is left:
   the map on the cartography table's sheet are drawn by the newer game, not by a picture.
 - **The inventory key on a nautilus** opens the player's own inventory from 1.12 to 1.21.10, and in a boat with a chest up to 1.18.2. The game says nothing to the server then, unless the player sits on a horse. An invisible horse under
   the player would do it, but it is higher than a nautilus and brings the hearts of a horse and a bar for jumping. *Read in code.*
-- **A dialog's text is typed in the chat** up to 1.21.5, because the book it is shown as has no line to type in. The window of an anvil has one, for a name of 30 to 50 letters. Nobody has tried it. A dialog while the
+- **A dialog's long text is typed in the chat** up to 1.21.5, because the line of the anvil that shorter ones are written in has room for 30 to 50 letters. A dialog while the
   player joins, before they are in the world, isn't shown: a game that old can show nothing there but a question about a pack. Start: `engine/steps/s770_771/dialogs.calx`.
 - **Some clicks with a bundle are answered with the whole window** from 1.17 to 1.20.4: one that finds no room though the bundle has fewer than 64 items, and one on a stand-in that fills a slot with another number of items.
   The game may think of another number than the server, and then something else fits. On a slow connection the player sees an older picture for a moment. *Read in the code* (`engine/steps/s765_766/bundles.calx`).

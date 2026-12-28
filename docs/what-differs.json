@@ -12,7 +12,7 @@
   {"up_to": "1.21.8", "what": "a shelf flaps for a moment when clicked", "how": "read in code"},
   {"up_to": "1.21.8", "from": "1.9", "what": "with the pack, a newer block that is smaller than any older one shows no cracks while it is dug", "how": "read in code"},
   {"up_to": "1.21.8", "from": "1.9", "what": "with the pack, the lid of a copper chest stays shut while somebody looks into it", "how": "read in code"},
-  {"up_to": "1.21.5", "what": "a dialog the server opens is a book with words to click, and what has to be typed is written in the chat", "how": "measured"},
+  {"up_to": "1.21.5", "what": "a dialog the server opens is a book with words to click, and what has to be typed is written in an anvil, or in the chat if it may be long", "how": "measured"},
   {"up_to": "1.21.3", "from": "1.21.2", "readme": "Players don't see their own spear being charged."},
   {"up_to": "1.21.3", "from": "1.21.2", "what": "the player doesn't see their own spear being charged, only that of others", "how": "measured"},
   {"up_to": "1.21.3", "what": "in survival, a middle click on a newer block doesn't take it in hand", "how": "read in code"},

@@ -4,7 +4,7 @@
 /// | In a dialog | In the book |
 /// |---|---|
 /// | title, body | the same texts, a line each. An item is its name, enchantments and lore |
-/// | an input to write in, a slider | what is in it now, and a word to change it. A book can't be written in, so there is a line in the chat then, with a word that puts `/refract answer <key> ` in front of what the player writes |
+/// | an input to write in, a slider | what is in it now, and a word to change it. A book can't be written in, so an anvil opens then, and what goes in is written there in place of an item's name. For a text that may be longer than that line there is one in the chat, with a word that puts `/refract answer <key> ` in front of what the player writes |
 /// | a checkbox, a choice of several | every option as a word to click, the picked one marked |
 /// | a button | a word to click, with its tooltip |
 ///
@@ -111,7 +111,7 @@ enum Word {
     Press(usize)
     /// Puts this in the input with that place.
     Pick(usize, String)
-    /// Asks in the chat for what goes in that input.
+    /// Asks for what goes in that input.
     Write(usize)
 }
 
@@ -130,6 +130,8 @@ pub enum Outcome {
     Next(Tag)
     /// The same dialog, as it is now.
     Again
+    /// An anvil to write in, with this above its line (`Form.line`).
+    Line(Tag)
     /// A button that only closes.
     Closed
 }
@@ -143,6 +145,8 @@ pub struct Form {
     words: List<Word>
     /// Whether it is there still after a button (`after_action`: `none`).
     pub stays: bool
+    /// The input the player writes in an anvil, and what is there now.
+    pub line: (usize, String)? = none
 }
 
 /// The form for `dialog`, the connection's dialog `number`.
@@ -365,25 +369,58 @@ impl Form {
         return map([("action", words("run_command")), ("command", words("/{COMMAND} {self.number}.{word}"))])
     }
 
-    /// What `said`, the rest of the command, does, and whether it was a button.
-    pub fn answer(mut self, said: String) -> (Outcome, bool) {
+    /// Puts what the player has written in the anvil where it belongs. Gives what there is to say of it.
+    pub fn written_down(mut self) -> List<Tag> {
+        let (i, text) = self.line.take() else return []
+        return if self.put(i, text) { [] } else { [self.no_number(i)] }
+    }
+
+    // Puts `given` in input `i`, unless that takes a number and this is none it takes.
+    fn put(mut self, i: usize, given: String) -> bool {
+        match self.inputs[i].control.copy() {
+            Control.Words(most) => self.inputs[i].value = shortened(given, most),
+            Control.Range(from, to, step) => {
+                let value = in_range(given, from, to, step) else return false
+                self.inputs[i].value = digits(value)
+            },
+            _ => {},
+        }
+        return true
+    }
+
+    fn no_number(self, i: usize) -> Tag {
+        let Control.Range(from, to, _) = self.inputs[i].control else return literal("")
+        return quiet("That has to be a number from {digits(from)} to {digits(to)}.")
+    }
+
+    // What stands above the line that is for input `i`.
+    fn above_line(self, i: usize) -> Tag {
+        let one = self.inputs[i].copy()
+        let label = if one.named { one.label.copy() } else { self.title.copy() }
+        return if let Control.Range(from, to, _) = one.control { joined([label, literal(": {digits(from)} to {digits(to)}")]) } else { label }
+    }
+
+    // Whether a line of `room` letters takes everything input `i` may have.
+    fn fits(self, i: usize, room: usize) -> bool {
+        let one = self.inputs[i].copy()
+        let most = if let Control.Words(most) = one.control { most } else { 0usize }
+        return most <= room and shortened(one.value, room) == one.value and not one.value.contains("\n")
+    }
+
+    /// What `said`, the rest of the command, does, and whether it was a button. The line of the client's anvil has room for so many letters.
+    pub fn answer(mut self, said: String, room: usize) -> (Outcome, bool) {
         for i in 0usize..self.inputs.len() {
             let one = self.inputs[i].copy()
             if said != one.key and not said.starts_with("{one.key} ") { continue }
             let given = said[one.key.len()..].copy().trim()
             match one.control {
-                Control.Words(most) => self.inputs[i].value = shortened(given, most),
-                Control.Range(from, to, step) => {
-                    let value = in_range(given, from, to, step) else {
-                        var again: List<Tag> = [quiet("That has to be a number from {digits(from)} to {digits(to)}.")]
-                        again.extend(self.asked_in_chat(i))
-                        return (Outcome.Said(again), false)
-                    }
-                    self.inputs[i].value = digits(value)
-                },
+                Control.Words(_) | Control.Range(_, _, _) => {},
                 _ => continue,
             }
-            return (Outcome.Again, false)
+            if self.put(i, given) { return (Outcome.Again, false) }
+            var again: List<Tag> = [self.no_number(i)]
+            again.extend(self.asked_in_chat(i))
+            return (Outcome.Said(again), false)
         }
         let at = said.find(".") else { return (closed(), false) }
         if said[..at] != "{self.number}" { return (closed(), false) }
@@ -399,7 +436,11 @@ impl Form {
                     self.inputs[i].value = value.copy()
                     return (Outcome.Again, false)
                 },
-                Word.Write(i) => return (Outcome.Said(self.asked_in_chat(i)), false),
+                Word.Write(i) => {
+                    if not self.fits(i, room) { return (Outcome.Said(self.asked_in_chat(i)), false) }
+                    self.line = some((i, self.inputs[i].value.copy()))
+                    return (Outcome.Line(self.above_line(i)), false)
+                },
             }
         }
         return (closed(), false)

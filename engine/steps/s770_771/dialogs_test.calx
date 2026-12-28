@@ -105,6 +105,20 @@ fn read_book(body: own List<u8>, held: i32) -> List<String> ! Error {
     return all
 }
 
+// A paper in the window to write in: where it lies and what it is called.
+fn read_paper(body: own List<u8>) -> String ! Error {
+    var r = Reader.new(body)
+    assert((try r.varint()) == 101 and (try r.varint()) == 0)
+    let slot = try r.i16()
+    assert((try r.varint()) == 1 and (try r.varint()) == 966 and (try r.varint()) == 2 and (try r.varint()) == 0)
+    assert((try r.varint()) == 5)
+    let name = read_out((try read(mut r, Form.Nameless))!)
+    assert((try r.varint()) == 8 and (try r.varint()) == 1)
+    assert(read_out((try read(mut r, Form.Nameless))!) == "Take the paper on the right when you are done.")
+    assert(r.left() == 0usize)
+    return "{slot}: {name}"
+}
+
 // The lines the player gets, the pages of a book, and what the server gets as "name hex". A book is opened, and the server is asked
 // for all of the player's stacks again.
 fn heard(out: Output) -> List<String> { return heard_in(out, 0) }
@@ -122,6 +136,18 @@ fn heard_in(out: Output, held: i32) -> List<String> {
             opened += 10
         } else if name == "close_window" {
             said.push(String("closed"))
+        } else if name == "open_window" {
+            var r = Reader.new(out.body(p))
+            assert(r.varint()! == 101 and r.varint()! == 8)
+            said.push("writes in {read_out(((read(mut r, Form.Nameless))!)!)}")
+        } else if name == "set_slot" {
+            said.push((read_paper(out.body(p)))!)
+        } else if name == "craft_progress_bar" {
+            assert(to_hex(out.body(p)) == "6500000000")
+            said.push(String("free"))
+        } else if name == "set_cursor_item" {
+            assert(to_hex(out.body(p)) == "00")
+            said.push(String("nothing held"))
         } else {
             assert(name == "system_chat", name)
             var r = Reader.new(out.body(p))
@@ -130,8 +156,7 @@ fn heard_in(out: Output, held: i32) -> List<String> {
     }
     for p in out.to_server {
         let name = packet_names(771, State.Play, Bound.Serverbound)[usize.wrap(p.id)]
-        if name == "window_click" {
-            assert(to_hex(out.body(p)) == "00ffffffff0fffff00000000", to_hex(out.body(p)))
+        if name == "window_click" and to_hex(out.body(p)) == "00ffffffff0fffff00000000" {
             opened += 100
             continue
         }
@@ -207,10 +232,105 @@ fn a_plugins_question_is_a_book_to_answer_in() {
     assert(asks(mut t, SHOP) == ["The shop [open again]</refract answer 1.open>", page.copy()], "{asks(mut t, SHOP)}")
 }
 
+// What the player's game sends besides commands.
+fn does(t: mut Translator, name: str, body: own Writer) -> List<String> {
+    var out = Output.new()
+    _ = t.serverbound(id_of(770, Bound.Serverbound, name), body.into_bytes(), mut out)
+    return heard(out)
+}
+
+fn types(t: mut Translator, text: str) -> List<String> {
+    var w = Writer.new()
+    w.string(String(text), MAX_STRING)
+    return does(mut t, "name_item", w)
+}
+
+fn clicks(window: i32, slot: i16) -> Writer {
+    var w = Writer.new()
+    w.varint(window)
+    w.varint(0)
+    w.i16(slot)
+    w.u8(0)
+    w.varint(0)
+    w.varint(0)
+    w.present(false)
+    return w
+}
+
+fn number(n: i32) -> Writer {
+    var w = Writer.new()
+    w.varint(n)
+    return w
+}
+
 @test
-fn what_is_written_in_the_chat_is_in_the_next_book() {
+fn a_text_is_written_in_an_anvil_the_server_knows_nothing_of() {
     var t = translator()
     _ = asks(mut t, SHOP)
+    assert(says(mut t, "refract answer 1.0") == ["writes in How many", "0: ", "2: ", "free"])
+    assert(types(mut t, "1") == ["2: 1", "free"] and types(mut t, "12") == ["2: 12", "free"])
+    // The paper on the right.
+    let book = does(mut t, "window_click", clicks(101, 2i16))
+    assert(book.len() == 2usize and book[0] == "closed" and book[1].contains("How many: 12 [change]</refract answer 1.0>"), "{book}")
+    // Closing the window does the same, and what isn't changed stays.
+    assert(says(mut t, "refract answer 1.0") == ["writes in How many", "0: 12", "2: 12", "free"])
+    assert(does(mut t, "close_window", number(101)) == [book[1].copy()])
+    _ = says(mut t, "refract answer 1.0")
+    _ = types(mut t, "")
+    assert(does(mut t, "close_window", number(101))[0].contains("How many: [write]"))
+    assert(says(mut t, "refract answer 1.1") == [custom("calcite:dialog/25/1/0", #"{amount:""}"#)])
+    // The window is long gone.
+    assert(does(mut t, "close_window", number(101)).is_empty() and does(mut t, "window_click", clicks(101, 2i16)).is_empty())
+}
+
+@test
+fn other_names_clicks_and_windows_are_the_servers() {
+    var t = translator()
+    _ = asks(mut t, SHOP)
+    var name = Writer.new()
+    name.string(String("Blade"), MAX_STRING)
+    assert(types(mut t, "Blade") == ["name_item {to_hex(name.into_bytes())}"])
+    assert(does(mut t, "window_click", clicks(3, 2i16)) == ["window_click 0300000200000000"])
+    assert(does(mut t, "close_window", number(3)) == ["close_window 03"])
+}
+
+@test
+fn what_a_click_moves_in_the_window_to_write_in_goes_back() {
+    var t = translator()
+    _ = asks(mut t, SHOP)
+    _ = says(mut t, "refract answer 1.0")
+    _ = types(mut t, "12")
+    var out = Output.new()
+    _ = t.serverbound(id_of(770, Bound.Serverbound, "window_click"), clicks(101, 0i16).into_bytes(), mut out)
+    let names = packet_names(770, State.Play, Bound.Clientbound)
+    var got = List<String>()
+    for p in out.to_client { got.push(String(names[usize.wrap(p.id)])) }
+    assert(got == ["set_cursor_item", "set_slot", "set_slot", "craft_progress_bar"], "{got}")
+    // The player's own come from the server.
+    assert(out.to_server.len() == 1usize and to_hex(out.body(out.to_server[0])) == "00ffffffff0fffff00000000")
+}
+
+@test
+fn a_window_of_the_servers_takes_the_place_of_the_one_to_write_in() {
+    var t = translator()
+    _ = asks(mut t, SHOP)
+    _ = says(mut t, "refract answer 1.0")
+    _ = types(mut t, "12")
+    var out = Output.new()
+    _ = t.clientbound(id_of(771, Bound.Clientbound, "open_window"), menu(), mut out)
+    assert(out.to_client.len() == 1usize)
+    assert(does(mut t, "close_window", number(3)) == ["close_window 03"])
+    // What was written is still there.
+    assert(says(mut t, "refract answer 1.open")[0].contains("How many: 12 [change]"))
+    // And so does another question.
+    _ = says(mut t, "refract answer 1.0")
+    assert(asks(mut t, SHOP)[0] == "closed")
+}
+
+@test
+fn what_is_too_long_for_an_anvil_is_written_in_the_chat() {
+    var t = translator()
+    _ = asks(mut t, String(SHOP).replace(#"label:"How many""#, #"label:"How many",max_length:51"#))
     assert(says(mut t, "refract answer 1.0") == ["How many: [write]</refract answer amount >", "Open the chat to click on that word."])
     let page = says(mut t, "refract answer amount 12 or so")
     assert(page.len() == 1usize and page[0].contains("How many: 12 or so [change]</refract answer 1.0>"), "{page}")
@@ -273,6 +393,14 @@ fn every_input_goes_into_a_command() {
     assert(lines[4] == "Speed: 2 [change]</refract answer 1.4>", lines[4])
     assert(lines[5] == "[write]</refract answer 1.5>", lines[5])
     assert(lines[7] == "[Go]</refract answer 1.6> [Stay]</refract answer 1.7> ", lines[7])
+    // A slider's line says from where to where it goes.
+    assert(says(mut t, "refract answer 1.4") == ["writes in Speed: 1 to 10", "0: 2", "2: 2", "free"])
+    _ = types(mut t, "11")
+    let back = does(mut t, "close_window", number(101))
+    assert(back.len() == 2usize and back[0] == "That has to be a number from 1 to 10." and back[1] == shown[1], "{back}")
+    // One without a label has the dialog's title.
+    assert(says(mut t, "refract answer 1.5")[0] == "writes in Join")
+    _ = does(mut t, "close_window", number(101))
     // It stays open after a button.
     let gone = says(mut t, "refract answer 1.6")
     assert(gone.len() == 2usize and gone[0] == shown[1] and gone[1] == command("join war 2 down '' ."), "{gone}")
