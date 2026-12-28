@@ -7,6 +7,7 @@ import { cacheRoot, repoRoot } from '../lib/paths.js'
 import { slotFor, taskFrom } from '../lib/ports.js'
 import { runFetching } from '../lib/texture-fetch.js'
 import { runAsked } from '../lib/textures-asked.js'
+import { runEnded } from '../lib/textures-ended.js'
 import { runSounds, runSoundsWithOwn } from '../lib/textures-sounds.js'
 import { runEarly, runFirstStart, runFresh, runRestarts, runSlowAnswer, runStandstill, runTextures, runUpdate } from '../lib/textures.js'
 import { SEVERAL_PACKS } from '../lib/real-client/packs.js'
@@ -25,6 +26,8 @@ keeps, and with 1.8 bots that are asked in the chat. One server runs at a time.
   --restarts <a,b>   also join a server that is restarted, hot where the system can, and then stopped
                      and started (default "none")
   --update-from <file>  also put this older refract.calcite on a server, play on it, and put the new one in its place
+  --ended-from <file>  also end servers by force while they make their packs, with this older refract.calcite or after it,
+                     and see that the next start makes the rest, whole and once
   --slow-answer <a,b>  also join a server with a resource pack of its own and take 35 seconds to answer,
                      all at once (default "none")
   --standstill <a,b>  also join with games that stand still for 10 and 25 seconds to load the pack they are offered,
@@ -36,7 +39,7 @@ keeps, and with 1.8 bots that are asked in the chat. One server runs at a time.
                      (default "none")
   --busy <a,b>       also join one on a machine that had far too much to do while the packs were made.
                      It loads every core, so run it where nobody else works (default "none")
-  --tight <a,b>      also join one that gave the plugin a fifth of the usual time while the packs were made
+  --tight <a,b>      also join one that gave the plugin a tenth of the usual time while the packs were made
                      (default "none")
   --early <a,b>      also join one while it makes its packs, all at once (default "none")
   --sounds <a,b>     also join one that makes the packs with the newer sounds, before and after they are there, and with those up
@@ -59,6 +62,7 @@ run(async () => {
     fresh: { type: 'string', default: 'all' },
     restarts: { type: 'string', default: 'none' },
     'update-from': { type: 'string' },
+    'ended-from': { type: 'string' },
     'slow-answer': { type: 'string', default: 'none' },
     standstill: { type: 'string', default: 'none' },
     velocity: { type: 'boolean', default: false },
@@ -101,6 +105,13 @@ run(async () => {
     updates.push(update)
     log(`an update${grant ? ' with a grant in capabilities.toml' : ''}: ${update.ok ? 'PASS' : 'FAIL'} ${update.problems.join(' | ')} ${update.before} -> ${update.after}, packs ${JSON.stringify(update.packs)}`)
     for (const r of update.runs) log(`  ${r.answer}: ${r.problems.length ? r.problems.slice(0, 6).join(' | ') : 'ok'}`)
+  }
+  const ended = []
+  for (const [name, how] of values['ended-from'] ? Object.entries({ 'older-done': { ends: ['fetching', 'changing', 'packing'] }, 'older-fetching': { older: 'fetching' }, 'older-packing': { older: 'packing' } }) : []) {
+    const one = await runEnded({ ...how, protocols: ['1.8.9', '1.16.5', '1.21.4'].map(toProtocol), before: path.resolve(values['ended-from']), plugin, task: slot, calcite: values.calcite, logDir: path.join(logDir, `ended-${name}`), log })
+    ended.push(one)
+    log(`a server ended by force, ${name}: ${one.ok ? 'PASS' : 'FAIL'} ${one.problems.join(' | ')} ${one.ended.join('; ')}, packs ${JSON.stringify(one.packs)}, ms until they were ready ${JSON.stringify(one.took)}`)
+    for (const r of one.runs) log(`  ${r.answer}: ${r.problems.length ? r.problems.slice(0, 6).join(' | ') : 'ok'}`)
   }
   let slow = { ok: true, runs: [] }
   if (values['slow-answer'] !== 'none') {
@@ -155,7 +166,7 @@ run(async () => {
     log(`${c.protocol}: ${c.ok ? 'PASS' : 'FAIL'}${c.error ? ` ${c.error}` : ''}`)
     for (const r of c.runs) log(`  ${r.answer}: ${r.problems.length ? r.problems.slice(0, 6).join(' | ') : 'ok'} ${JSON.stringify(r.times)}`)
   }
-  const summary = { ok: fresh.ok && restarts.ok && updates.every(u => u.ok) && slow.ok && still.ok && firstStarts.every(f => f.ok) && sounds.ok && soundsWithOwn.ok && fetching.ok && clients.every(c => c.ok), logDir, fresh, restarts, updates, slow, still, firstStarts, sounds, soundsWithOwn, fetching, clients }
+  const summary = { ok: fresh.ok && restarts.ok && updates.every(u => u.ok) && ended.every(e => e.ok) && slow.ok && still.ok && firstStarts.every(f => f.ok) && sounds.ok && soundsWithOwn.ok && fetching.ok && clients.every(c => c.ok), logDir, fresh, restarts, updates, ended, slow, still, firstStarts, sounds, soundsWithOwn, fetching, clients }
   writeJson(values.out, summary)
   return summary.ok ? 0 : 1
 })

@@ -19,6 +19,6 @@ Fixed
 - Up to 1.16.5 titles stopped after a server cleared one, and small blocks broke at one click.
 - Up to 1.20.4 a player in adventure mode could break or place nothing.
 
-To update, stop the server, replace refract.calcite and start again. World and settings stay. The first start makes the packs anew, about 40 seconds, and older players download theirs once more: 2 to 8 MB, and up to 13 MB of sounds at the next join.
+To update, stop the server, replace refract.calcite and start again. World and settings stay. The first start makes the packs anew, about half a minute, and older players download theirs once more: 2 to 8 MB, and up to 13 MB of sounds at the next join.
 
 Good to know: with the pack, Refract takes about a sixth more of your server's time than 0.3.0 did, and more beside many newer mobs. newer_mobs and newer_textures_displays lower that. 1.8 looks furthest from the real thing. 1.16.5 and older see 256 of 384 blocks of height unless you turn whole_height on. On Windows everyone has to join again after a restart.

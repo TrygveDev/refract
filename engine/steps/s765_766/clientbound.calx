@@ -16,6 +16,7 @@ import steps.s765_766.names.{DYES, RECIPE_SERIALIZERS}
 import types.changed.{pass_records}
 import types.chunk.{sections}
 import types.column.{Column}
+import types.ingredients.{Ingredients}
 import types.map_marks.{older_mark}
 import types.sound.{sound_held}
 import types.stats
@@ -956,6 +957,7 @@ pub struct UpdateRecipes {}
 
 impl Handler<Store> for UpdateRecipes {
     fn run(ctx: mut Ctx<Store>) ! Error {
+        var seen = Ingredients {}
         let kinds = RECIPE_SERIALIZERS.split(" ")
         let n = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(n))
@@ -967,12 +969,12 @@ impl Handler<Store> for UpdateRecipes {
             }
             ctx.w.string(kind, MAX_STRING)
             ctx.w.string(id, MAX_STRING)
-            try recipe(ctx.store, plain(kind), mut ctx.r, mut ctx.w)
+            try recipe(ctx.store, mut seen, plain(kind), mut ctx.r, mut ctx.w)
         }
     }
 }
 
-fn recipe(s: Store, kind: String, r: mut Reader, w: mut Writer) ! Error {
+fn recipe(s: Store, seen: mut Ingredients, kind: String, r: mut Reader, w: mut Writer) ! Error {
     if kind == "crafting_shaped" {
         w.string(try r.string(MAX_STRING), MAX_STRING)
         w.varint(try r.varint())
@@ -984,7 +986,7 @@ fn recipe(s: Store, kind: String, r: mut Reader, w: mut Writer) ! Error {
         w.varint(width)
         w.varint(height)
         for _ in 0..(width * height) {
-            try ingredient(s, mut r, mut w)
+            try seen.carry(s, mut r, mut w, accepted)
         }
         try slot_down(s, mut r, mut w)
         try r.copy_to(mut w, 1usize)
@@ -994,28 +996,28 @@ fn recipe(s: Store, kind: String, r: mut Reader, w: mut Writer) ! Error {
         let n = try r.count(MAX_LIST)
         w.varint(i32.wrap(n))
         for _ in 0usize..n {
-            try ingredient(s, mut r, mut w)
+            try seen.carry(s, mut r, mut w, accepted)
         }
         try slot_down(s, mut r, mut w)
     } else if kind == "smelting" or kind == "blasting" or kind == "smoking" or kind == "campfire_cooking" {
         w.string(try r.string(MAX_STRING), MAX_STRING)
         w.varint(try r.varint())
-        try ingredient(s, mut r, mut w)
+        try seen.carry(s, mut r, mut w, accepted)
         try slot_down(s, mut r, mut w)
         try r.copy_to(mut w, 4usize)
         w.varint(try r.varint())
     } else if kind == "stonecutting" {
         w.string(try r.string(MAX_STRING), MAX_STRING)
-        try ingredient(s, mut r, mut w)
+        try seen.carry(s, mut r, mut w, accepted)
         try slot_down(s, mut r, mut w)
     } else if kind == "smithing_transform" {
         for _ in 0..3 {
-            try ingredient(s, mut r, mut w)
+            try seen.carry(s, mut r, mut w, accepted)
         }
         try slot_down(s, mut r, mut w)
     } else if kind == "smithing_trim" {
         for _ in 0..3 {
-            try ingredient(s, mut r, mut w)
+            try seen.carry(s, mut r, mut w, accepted)
         }
     } else {
         // The special recipes and the decorated pot: a crafting category.
@@ -1023,14 +1025,8 @@ fn recipe(s: Store, kind: String, r: mut Reader, w: mut Writer) ! Error {
     }
 }
 
-// An ingredient: the stacks it accepts.
-fn ingredient(s: Store, r: mut Reader, w: mut Writer) ! Error {
-    let n = try r.count(MAX_LIST)
-    w.varint(i32.wrap(n))
-    for _ in 0usize..n {
-        try slot_down(s, mut r, mut w)
-    }
-}
+// A stack of a recipe, as one in a slot.
+fn accepted(s: Store, r: mut Reader, w: mut Writer) ! Error { try slot_down(s, mut r, mut w) }
 
 /// `map` (vanilla `map_item_data`): the mark 1.20.4 lacks (`trial_chambers`) becomes a red cross.
 pub struct MapData {}
