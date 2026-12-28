@@ -22,7 +22,7 @@ New here? [The guide](https://github.com/TrygveDev/refract/blob/v0.4.0/plugin/RE
 With the pack that your server makes and offers by itself (a player on 1.8 [turns it on](https://github.com/TrygveDev/refract/blob/v0.4.0/plugin/README.md#newer-textures-on-18)):
 
 - **Newer mobs as themselves** on 1.9 to 26.3, from the copper golem, the breeze, the creaking and the armadillo to piglins, foxes, bees, axolotls and the warden on the oldest of them. Calves, piglets, chicks and other young have their new shapes too. Up to 32 near a player, 16 on 1.9 to 1.19.3, and `newer_mobs` changes that. They were the closest old mob before.
-- **More newer blocks as themselves**: 856 of the 933 that 1.9.4 lacks (717 in 0.3.0), 787 of 863 on 1.12.2 (664), 649 of 713 on 1.13.2 (605), 501 of 548 on 1.16.5 (461) and 250 of 251 on 1.21.1 (229). On 1.21.9 to 26.3 it is all of them. From 1.19.4 on they show up to 256 blocks away instead of 32, for the nearest thousand or so. 1.8 has 101 whole blocks more, such as concrete and cherry planks, and dirt paths and campfires. [Every block](https://github.com/TrygveDev/refract/blob/v0.4.0/docs/BLOCK_LOOKS.md).
+- **More newer blocks as themselves**: 856 of the 933 that 1.9.4 lacks (717 in 0.3.0), 787 of 863 on 1.12.2 (664), 649 of 713 on 1.13.2 (605), 501 of 548 on 1.16.5 (461) and 250 of 251 on 1.21.1 (229). On 1.21.9 to 26.3 it is all of them. From 1.19.4 on they show up to 256 blocks away instead of 32, for the nearest thousand or so. 1.8 has 101 whole blocks more, such as concrete and cherry planks, and dirt paths, campfires and lanterns. [Every block](https://github.com/TrygveDev/refract/blob/v0.4.0/docs/BLOCK_LOOKS.md).
 - **Newer sounds, nearly all of them**, and now on 1.8 too. Up to 1.21.5 some newer discs still play an old song, and a player's own steps and digging sound like the block their game shows.
 - **Windows as they are** from 1.9 on: crafter, smithing table, stonecutter, loom, grindstone and cartography table.
 - **Cushions, spears, copper armor and armor trims** look like themselves, in the hand and on the player.
@@ -73,7 +73,7 @@ And without it:
 - Chains are iron bars on 1.9 to 1.15.2, and without the pack dripstone, icicles and sulfur spikes are walls of their color on 1.14 to 1.16.5.
 - Up to 1.19.4 players see what is on the back of a sign and can write there. One flat on a wall still shows its front only.
 - Without the pack, what hurts no longer looks harmless: a cauldron of lava, powder snow, and magma up to 1.9.4. And poplars and cherry trees have their color.
-- With the pack, bushes, saplings and flowers are as light and as fine on 1.9 to 1.12.2 as on 26.4.1. They were darker and fuller.
+- With the pack, bushes, saplings and flowers are as light and as fine on 1.9 to 1.12.2 as on 26.4.1. They were darker and fuller. From 1.19.4 on so are ice crystals, golden dandelions and newer plants in a pot.
 - One stands on a sculk sensor on 1.9 to 1.16.5, and no longer sinks into it.
 - With the pack, campfires smoke on 1.9 to 1.13.2, and the lid of a copper chest opens from 1.19.4 on.
 
@@ -120,12 +120,12 @@ Measured against 0.3.0 with bots, both in turn on the same machine of GitHub's.
 
 - **Joining**: twenty players on 1.8.9 who come at once are all in after 2.5 seconds. It was 3.1 to 4.3.
 - **The longest calls** take a third to a half of the time, so a slow server loses fewer players. The dearest on 1.8.9 went from 19 to 6 ms, and Calcite ends a connection at 20.
-- **Without the pack** twenty players on a mix of versions cost what they did.
-- **With the pack they cost your server more**: a call of Refract's takes 16 % longer on an ordinary evening, 21 % in a town of newer blocks and 24 % among many newer mobs. That is the price of the newer blocks and mobs. `newer_textures_displays` and `newer_mobs` in [the settings](https://github.com/TrygveDev/refract/blob/v0.4.0/plugin/README.md#settings) lower it, and 0 turns each off.
+- **Without the pack** twenty players on a mix of versions cost about what they did.
+- **With the pack Refract takes about a third more of your server's time**: 17 to 19 ms of a tick where it was 13 or 14, with twenty players on a slow one of those machines. In a town of newer blocks it is 11 to 18 % more. That is the price of the newer blocks and mobs. `newer_textures_displays` and `newer_mobs` in [the settings](https://github.com/TrygveDev/refract/blob/v0.4.0/plugin/README.md#settings) lower it, and 0 turns each off.
 
 ### What doesn't work yet
 
-- **Many older players are heavy.** Twenty on a mix of versions with the pack, who build and fly all the time, cost 8 to 19 ms of each tick on GitHub's small machines. A tick has 50 ms in all. 50 and 100 at once play, but on a machine like that the server runs slowly.
+- **Many older players are heavy.** Twenty on a mix of versions with the pack, who build and fly all the time, cost 7 to 19 ms of each tick on GitHub's small machines. A tick has 50 ms in all. 50 and 100 at once play, but on a machine like that the server runs slowly.
 - **1.8 looks furthest from the real thing**: about a third of 26.4.1's blocks and items look like themselves there, and somewhat more blocks with the pack. On 1.9 to 1.13.2 a newer full block or food is an older one while the player holds it.
 - **On Calcite 1.0** a copper bulb, trial spawner or vault that changes gives no light on 1.17 to 1.20.2 until the player comes back. It takes a Calcite newer than 1.0.
 - **1.16.5 and older** see 256 of the world's 384 blocks of height, unless you turn `whole_height` on.
