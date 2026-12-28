@@ -2,13 +2,13 @@
 module boats_test
 
 import alike.{HEAD}
-import boats.{hashed}
 import drawn.{Drawn}
 import gen.packets.{packet_names}
 import likeness.{Likeness, Likenesses, likenesses, sheets_message}
 import likeness_test.{OLDER, id_of, kind_of}
 import mappings.mobs.{MOBS}
 import pipeline.{Mode, Output, Translator}
+import puppets.{hashed}
 import refract.{atlas}
 import state.{Bound, State}
 import std.java.math.{cos, sin}

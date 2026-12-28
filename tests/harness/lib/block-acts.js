@@ -67,6 +67,23 @@ function shownInstead (protocol, pack) {
   return new Map([...sentAs(protocol), ...shown.looks, ...shown.real, ...shown.under])
 }
 
+/** The states of `block` that count on `protocol`. What a game works out by itself from the blocks around is left out. */
+function * counted (block, protocol) {
+  for (const [id, props] of states(block)) {
+    if (protocol < 393 && DERIVED({ block, props })) continue
+    // From 1.9 to 1.12.2 the game sees for itself that a gate is between walls, and lowers it. 1.8 lowers none.
+    if (protocol >= 107 && protocol < 393 && props.in_wall === 'true') continue
+    yield id
+  }
+}
+
+/** What of `differs` counts for `block`. */
+function unlike (block, protocol, ours, theirs) {
+  // Before 1.13 the one state of a wall that isn't left out has no post and no sides, which nobody can build. That a wall
+  // has another outline is so on 1.13 too, where every state is compared.
+  return differs(ours, theirs).filter(what => what === 'outline' || protocol >= 393 || !block.name.endsWith('_wall'))
+}
+
 /**
  * The blocks that act otherwise on `protocol`, by name, each with what differs in any of its states: `touch` (breaks at one click,
  * and the server needs a moment), `open` (solid, and the client walks in), `closed` (the other way round), `form` (another shape to bump into) and `outline`
@@ -78,23 +95,75 @@ export function actsOtherwise (protocol, pack = protocol > 47) {
   const out = new Map()
   for (const block of blocks.values()) {
     const found = new Set()
-    for (const [id, props] of states(block)) {
-      if (protocol < 393 && DERIVED({ block, props })) continue
-      // From 1.9 to 1.12.2 the game sees for itself that a gate is between walls, and lowers it. 1.8 lowers none.
-      if (protocol >= 107 && protocol < 393 && props.in_wall === 'true') continue
+    for (const id of counted(block, protocol)) {
       const kind = theirs[down[as.get(id) ?? id]]
       if (!kind || !server[id]) throw new Error(`Protocol ${protocol} has no shape for ${block.name}`)
       // Nobody can click what there is nothing of to aim at, such as air.
       if (kind.touch && kind.aim.length && brief().has(id)) found.add('touch')
-      for (const what of differs(server[id], kind)) {
-        // Before 1.13 the one state of a wall that isn't left out has no post and no sides, which nobody can build. That a wall
-        // has another outline is so on 1.13 too, where every state is compared.
-        if (what === 'outline' || protocol >= 393 || !block.name.endsWith('_wall')) found.add(what)
-      }
+      for (const what of unlike(block, protocol, server[id], kind)) found.add(what)
     }
     if (found.size) out.set(block.name, ACTS.filter(a => found.has(a)))
   }
   return out
+}
+
+/** Each of the shapes the states of the block `name` have in 26.4.1. */
+function shapesTo (name, protocol) {
+  const server = shapesOf(779)
+  return [...new Set([...counted(blocks.get(name), protocol)].map(id => server[id]))]
+}
+
+const grids = new WeakMap()
+/** For the 4,096 pixels of a block, as bits: which of them one of `boxes` fills whole, and which any of them touches. */
+function grid (boxes) {
+  if (grids.has(boxes)) return grids.get(boxes)
+  const [whole, touched] = [new Uint32Array(128), new Uint32Array(128)]
+  const mark = (bits, from, to) => {
+    const [[x0, y0, z0], [x1, y1, z1]] = [from.map(n => Math.max(n, 0)), to.map(n => Math.min(n, 16))]
+    for (let x = x0; x < x1; x++) for (let y = y0; y < y1; y++) for (let z = z0; z < z1; z++) bits[x * 8 + (y >> 1)] |= 1 << ((y & 1) * 16 + z)
+  }
+  for (const box of boxes) {
+    const [from, to] = [box.slice(0, 3), box.slice(3)]
+    mark(whole, from.map(Math.ceil), to.map(Math.floor))
+    mark(touched, from.map(Math.floor), to.map(Math.ceil))
+  }
+  const made = { whole, touched }
+  grids.set(boxes, made)
+  return made
+}
+
+/** Whether a pixel is all of the one and nothing of the other, so that they aren't `alike`. That is seen at once, and settles nearly every pair that isn't. */
+function apart (a, b) {
+  const [one, other] = [grid(a), grid(b)]
+  return one.whole.some((bits, i) => bits & ~other.touched[i] || other.whole[i] & ~one.touched[i])
+}
+
+/** Whether a state of the older game with the form `theirs` acts as one of the block `name` that has the form `ours`, but for breaking at a click. */
+const fits = (name, protocol, ours, theirs) => !apart(ours.aim, theirs.aim) && !unlike(blocks.get(name), protocol, ours, theirs).length
+
+/**
+ * What the blocks of `protocol` have in the way of the form the block `name` of 26.4.1 has: for each of its shapes, in the order of its states, the older
+ * game's states that are the same to bump into and to aim at, whatever they look like or are used for.
+ */
+export function formsFor (protocol, name) {
+  const theirs = shapesOf(protocol)
+  const kinds = [...new Set(theirs)].filter(Boolean) // the states share them
+  return shapesTo(name, protocol).map(ours => {
+    const same = new Set(kinds.filter(kind => fits(name, protocol, ours, kind)))
+    return [...theirs.keys()].filter(id => same.has(theirs[id]))
+  })
+}
+
+/**
+ * Those of `names` that can't act as they do in 26.4.1 on `protocol`, because its game has no block of the form of one of their states. A game works out
+ * what is bumped into and aimed at by the block it is shown, and nothing else the server sends can be dug: digging goes on only while the crosshair is
+ * on a block (`Minecraft.continueAttack`), so an entity of the right size would take the click and stay.
+ */
+export function formless (protocol, names = [...blocks.keys()]) {
+  const kinds = [...new Set(shapesOf(protocol))].filter(Boolean)
+  const form = ({ hit, aim }) => JSON.stringify([hit, aim])
+  const same = new Set(kinds.map(form)) // nearly every block has its very own shape there
+  return names.filter(name => shapesTo(name, protocol).some(ours => !same.has(form(ours)) && !kinds.some(kind => fits(name, protocol, ours, kind))))
 }
 
 /**

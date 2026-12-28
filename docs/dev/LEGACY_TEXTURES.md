@@ -554,7 +554,7 @@ Seven windows that older games lack look like themselves with the pack ([which, 
 can't be told to draw another. But an item in a slot is a model, and a model may be larger than its slot. So such a window opens as a chest of three rows, whose player's slots are where
 they always are, and one item in it has a model that is the whole window ([`windows.js`](../../tools/textures/windows.js), [`pictures.calx`](../../engine/types/pictures.calx)):
 
-- **It is cut from Mojang's picture**, copied into the pack as it is. A window's own slots are seldom where a chest has them, so the picture is laid in parts: each of its slots over the nearest of
+- **It is cut from Mojang's picture**, copied into the pack as it is. Up to 1.13.2 the part of the picture that has no window in it is gray instead of empty, which nobody sees, but [a game loads it faster](#how-long-a-game-loads). A window's own slots are seldom where a chest has them, so the picture is laid in parts: each of its slots over the nearest of
   the chest's, and what is between them moved along. Most of all in the loom: what goes in stands 5 to 15 pixels farther left and 10 lower, and its choices have 18 pixels each, not 14.
 - **It lies in the first slot that the window has no use for.** A game draws the slots one after another, and a picture that came later would hide the items before it. So it is pushed back as well, and
   what lies on it, such as the red cross over an arrow, less so.
@@ -646,7 +646,7 @@ install something, which is what Refract is there to avoid.
 | Fetched on the first start | 3 MB in 29 parts, out of a client of 42.6 MB |
 | On the server's disk | 100 MB, every version's pack, and 6.6 MB in the pieces they are made of |
 | In the plugin | 7.5 MB before the file is packed: the recipe for the packs and the table of what to send as what |
-| From the server's start to finished packs | 27 to 31 s on GitHub's machines, Linux, Linux ARM64 and Windows (run 52280938025), with 546 steps. It is 564 now, a second more, 277 of which change files, most of them the shapes of newer mobs and since the last ones [their pictures](#how-long-a-game-loads). For a while on 28 December 2026 it was 38 to 39 s and 757 steps (run 52218972255), when each mob took a step of its own. Before the shapes it was 2.3 s, some fifty ticks, and 2.8 s with eight times as many programs running as the machine has cores (run 51060302527). Since 1.9 to 1.13.2 have the newer blocks and food too it is some seventy ticks, 3 to 4 s in run 51193965111. The models of displays over stand-ins made it 88, smaller steps 117, the models for armor stands 138, and those of 1.9 to 1.13.2 and of whole fences 185. With the recipe that has everything worked out it is 134, 6.7 s (counted in `making.calx`, not measured on a server). It was 18 s up to 0.2.0. Starting and joining don't wait |
+| From the server's start to finished packs | 27 to 31 s on GitHub's machines, Linux, Linux ARM64 and Windows (run 52280938025), with 546 steps. It is 591 now, two seconds more, 304 of which change files, most of them the shapes of newer mobs and since the last ones [their pictures](#how-long-a-game-loads). For a while on 28 December 2026 it was 38 to 39 s and 757 steps (run 52218972255), when each mob took a step of its own. Before the shapes it was 2.3 s, some fifty ticks, and 2.8 s with eight times as many programs running as the machine has cores (run 51060302527). Since 1.9 to 1.13.2 have the newer blocks and food too it is some seventy ticks, 3 to 4 s in run 51193965111. The models of displays over stand-ins made it 88, smaller steps 117, the models for armor stands 138, and those of 1.9 to 1.13.2 and of whole fences 185. With the recipe that has everything worked out it is 134, 6.7 s (counted in `making.calx`, not measured on a server). It was 18 s up to 0.2.0. Starting and joining don't wait |
 | What a step of making them takes on the tick | 1.7 ms at most on twelve of GitHub's machines ([each kind of step](#in-small-steps)), of the 10 ms Calcite gives a plugin. After five faults in a minute Calcite turns a plugin off, and [a step that is lost](#how-it-works) is taken again in smaller ones |
 | Looking into a server's own pack, on 1.20.4 and 1.21.1 (`own-pack.js`, run 51072477745) | 0.7 seconds after the player joined for a pack with 100 to 2,000 files, 1 second with 10,000 and 2 with 40,000. The longest call took 4.4 ms. In one call, as it was before, it took 5.2 to 6.6 ms with up to 10,000 files, and with 40,000 it was dropped and the player waited 30 seconds for nothing (run 51068821391) |
 | Making one pack of the server's own and ours, on 1.8.9, 1.12.2, 1.13.2, 1.16.5 and 1.20.1 (`own-pack.js`, runs 51073023857, 51073682085, 51075857844 and 51081175096) | 0.9 to 1.3 seconds after the first player joined for a small pack, 5 to 6 seconds for 7.5 to 10 MB with 30,000 to 40,000 files. The longest call took 4.3 ms, and 5.3 on 1.13.2. Since 1.9 to 1.13.2 have nearly every newer item in its own look it is 6.2 to 6.9 ms there and as before on the others (run 51197459529), at a join on a server without a pack of its own too: when the client says it has the pack, the first of what was held for it goes out in the same call, the stonecutter's recipes with it. A player's packet may take 20 |
@@ -684,21 +684,22 @@ a time says nothing without the processor it is from. 1.13.2 makes the copies an
 | With the pack before, on 28 December 2026 | 0.26 | 4.18 | 4.12 | 3.96 | 3.92 | 3.76 |
 | With the pack now | 0.26 | 2.56 | 2.54 | 2.39 | 2.35 | 2.27 |
 | Empty ones in the first copy, which has a quarter as many, before | 0.02 | 0.66 | 0.65 | 0.63 | 0.62 | 0.59 |
-| and now | 0.02 | 0.15 | 0.15 | 0.14 | 0.13 | 0.13 |
+| and now | 0.02 | 0.09 | 0.09 | 0.07 | 0.07 | 0.07 |
 
 **What is done about it** (`tools/textures/packing.js`, `laid_out` in `engine/textures/picture.calx`). The models of a mob show about a quarter of its picture, and these games take only square ones, so most of what they made copies of was never seen. Now `build.js` finds out which sides the
 models of each shape show, lays them out next to each other on the smallest square that holds them, and the recipe says where each went (section 15). The server cuts the pictures, and the models it makes say the new places. Shapes that share a picture share the layout, and
 so do the colors of one picture, a hurt mob's red among them. Each piece begins at an even dot, because the first copy takes two by two. The pictures themselves are as they were: the same dots in the same faces.
-That is 18 steps more than before for all packs, and no longer ones. Of 14 servers with a tenth of the time all got their packs, twelve in 95 to 189 s and two in 226 and 283 (runs 52292506049 and 52294459533), and eight with the packs before in 105 to 146 (run 52294454707). Each loses its first full step and the first one after
-the steps have grown back, as before.
+The windows are filled too: a window takes less than half of its picture, and the rest was empty (`windows.js`, `solid_behind`). On an Intel Xeon 6973P-C that alone made 1.9.4 stand still for 2.7 s instead of 3.1, and on AMD's processors it made next to no difference (run 52295411845).
+That is 45 steps more than before for all packs, and no longer ones. Eight servers with a tenth of the time got their packs in 30 to 136 s, half of them in 68 or less (run 52298860796). Sixteen with the packs before took 94 to 199 (runs 52294454707 and 52297003928). Two things made that slower at first, up to 283 s,
+and both are mended: pictures that are laid out were weighed too light ([weights](#in-small-steps)), and a whole step takes about 1.0 ms there, so one was lost each time the steps had grown back. Now they only grow back to half.
 
 What is left between the pieces has a color of the picture and isn't empty, for the powers' sake. Nobody sees it. A face ends a hair inside its piece, and what is worn or held is drawn from the large picture itself, never from a smaller copy
 (`setBlurMipmap(false, false)` around it, *read in the jars* of 1.9.4, 1.12.2 and 1.13.2). *Seen* as well, in Mojang's own 1.9.4, 1.12.2 and 1.13.2 (scene `thin-parts-in-snow.json`, runs 52292488059 and 52292492754, beside the packs before in 52290948348 and 52290952581): with the setting for smaller copies
 at 4 and at 0 a creaking and a bogged are the same to the dot, 4, 30 and 60 blocks away, while the snow around them changes. Beside the packs before, 200 of the 161,700 dots around them differ near by, all where one dot of the picture meets the next, and 4 of 2,232 at 30 blocks. The single dots that stood beside the edges of
-a mob's parts are gone, 4 around those two and none now, because what lies beside a piece in the picture is the piece's own edge. A pack of the player's own or of the server's changes nothing about it (runs 52292497397 and 52292501748).
+a mob's parts are gone, 4 around those two and none now, because what lies beside a piece in the picture is the piece's own edge. A pack of the player's own or of the server's changes nothing about it (runs 52292497397 and 52292501748). The seven windows are the same to the dot, but for the shine that moves over an enchanted sword (run 52297008438 beside 52296262358).
 
-**The limit.** `packing.test.js` fails in `ci` when a game up to 1.13.2 has more than 2.8 million dots on its large picture, or more than 180,000 empty ones in the first copy. `build.js` counts both and writes them to `made.json`. A new mob needs nothing by hand, as its picture is laid out like
-the others. If the test fails, look first for a picture that isn't laid out: a window or an item of its own, with much around it that nobody sees. Fill or cut that. Raise the limit only with times from Intel and AMD beside it.
+**The limit.** `packing.test.js` fails in `ci` when a game up to 1.13.2 has more than 2.8 million dots on its large picture, or more than 110,000 empty ones in the first copy. `build.js` counts both and writes them to `made.json`. A new mob needs nothing by hand, as its picture is laid out like
+the others. If the test fails, look first for a picture that isn't laid out: an item of its own, with much around it that nobody sees. Fill that as the windows are (`solid_behind`), or cut it. Raise the limit only with times from Intel and AMD beside it.
 
 **What is left** over 0.3.0 is the number of models and of pictures, 12,000 and 1,800 on 1.12.2: [ROADMAP](ROADMAP.md).
 
@@ -841,7 +842,7 @@ of asynchronous steps, one a call, because a call has 10 ms and keeps nothing in
    the server stops while they are made, the next start sees it by what is left beside them, and makes them all again.
 
 Calcite does what a call asks for one after the other, and hands over the answers at the next tick. So a step asks for everything at once, to add to the packs and to read
-what the next step needs, and each step takes one tick. All packs take 564 steps, some 28 seconds. It was 185 in 0.3.0, before the shapes of newer mobs: 277 of the steps change files, and most of those are theirs.
+what the next step needs, and each step takes one tick. All packs take 591 steps, some 30 seconds. It was 185 in 0.3.0, before the shapes of newer mobs: 304 of the steps change files, and most of those are theirs.
 
 Whatever can't be mended ends the chain with one line in the log, and the next start begins again. That
 includes a server that ignores the `Range` and answers 200 with the whole file: it is not read. A fetch that gets no answer, or a 429 or 5xx, is tried
@@ -851,7 +852,7 @@ again after 1, 2, 4 and 8 seconds first.
 can happen on a busy machine, however little the call does. Nothing the call did has happened then: not what it asked for, and not what it remembered
 (`remember` in the plugin kit). So what is remembered always fits what is on the disk, and has the number of the answer that comes next. A task looks in every second. If nothing has moved
 for 3 looks, 5 while the packs are served or 10 while something is fetched, it asks for that answer again, and the same step is taken again with a quarter of the work, and so are those after it. Everything
-made before stays. When none has been lost for 10 looks the steps grow again, and after 20, 40, 80 and 160 when it was the second, third, fourth or a later one. With some 500 steps one is easily lost by chance, and that
+made before stays. When none has been lost for 10 looks the steps grow again, and after 20, 40, 80 and 160 when it was the second, third, fourth or a later one. From the second on they only grow back to half, because where a whole step takes a little too long one would be lost each time. With some 500 steps one is easily lost by chance, and that
 made all the others small for good. Where steps are lost again and again they stay at a quarter for long. A step that is lost while they are small makes them smaller still, down to a 64th, or further if the same one is lost again, but only for 10 looks at a time: such a
 step is little more than the call itself, so it isn't its size that loses it, and the more of them there are, the more are lost. Before that a server ten times as slow that lost ten steps wasn't done after nine minutes (run 52267551421). An answer that comes twice is used once, because its number is no longer the one that is waited for.
 
@@ -907,6 +908,10 @@ an empty one, and they are let in with the usual stand-ins. Who was let in for t
 the pace the game takes them. They go through every step as they did the first time (`ctx.resend()`). The recipes Calcite says only once, so the top step keeps what it said of them
 ([`learned.calx`](../../engine/steps/s777_778/learned.calx)), up to 86 KB for who knows every one, and tells it again (`ctx.again`). The same happens after a yes in 1.8's chat, and when another plugin's pack takes the place of Refract's.
 Up to 1.12.2 such a chunk goes as a partial one, so that the mobs in it stay ([why](../steps/notes/s340_393.md#a-chunk-the-client-has-already)).
+
+Until those chunks are there the game draws what it has with the pack's models. On some of the game's own states lies a newer block then, and the game's own go another way beside the pack, as another state of the same block that looks no different.
+*Seen* on 1.9.4 and 1.12.2 at 250 ms each way (run 52290128843): for one frame their doors, leaves and sugar cane were newer ones. From 1.14 on the game's logo hides that moment. So as long as a pack may still come, a client's own blocks go from the login on as they do beside the pack (`foresee` in `packs.calx`).
+Who says no to it gets them as they are from then on.
 
 **The message on 1.8** (`engine/steps/s777_778/invite.calx`). With `newer_textures_1_8` off, which is the default, the
 offer waits for the player's own word:
@@ -1221,8 +1226,9 @@ With steps three times as large, one run of 24 took 6.5 ms for a step that took 
 
 - More files, more versions and more looks need nothing but `build.js`. They become more batches and pieces, and so more steps and not longer ones. There is room for 2,047 batches, 15 times what there is.
 - A new mob for the games up to 1.13.2 is laid out by `build.js` itself. A picture of another kind isn't, and those games stand still for longer with every dot of it ([the limit](#how-long-a-game-loads)).
-- A kind of file that has to be changed on the server (`change` in `recipe.calx`) needs a weight there, in turns, and one file may take 150,000 at most. A step takes as many as fit, and at least one, with room for 150,000 (`CHANGES`): those turns are quicker than the others, 26 million for all 2,431 files there were then in 95 ms. The
-  heaviest is a part of a mob, up to 0.38 ms (run 52254330769). It is weighed by what comes out of it (`MOB`), which is right for all of them together but too little for the largest, so none is begun with less than a third of a step left (`MOB_NEEDS`). It is the same with a mob's picture that is laid out (`LAID_BYTE`), which comes out once for each of its colors, all from one reading.
+- A kind of file that has to be changed on the server (`change` in `recipe.calx`) needs a weight there, in turns, and one file may take 150,000 at most. A step takes as many as fit, and at least one, with room for 150,000 (`CHANGES`). Weigh it by the time it takes beside a part of a mob (`MOB`), and not by what
+  comes out of it: a picture that is laid out is read whole, however little is kept (`LAID_DOTS`). While that was weighed too light, one step took twice as long as any other, and ten of 14 slow servers lost just that one. The largest part of a mob still takes twice as much as it has there, so none is begun with
+  less than a third of a step left (`MOB_NEEDS`).
 - A table that somebody searches needs its place in the recipe worked out by `recipe.js`. Nothing in `recipe.calx` goes through all entries, all paths or all of a pack.
 - What a call remembers is written and read each time, so it is part of the count, twice.
 - See what it costs: `calx build --release --fuel steps.calx -o steps` in `tools/textures`, then `steps <the client's jar> [protocol]`. `build.js` has put the jar in its shared folder, under `clients`.

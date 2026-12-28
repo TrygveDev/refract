@@ -1,17 +1,17 @@
 /// Mobs on armor stands (`puppets`), as a game shows them that moves a stand over three ticks and turns its head at once.
 module puppets_test
 
-import likeness_test.{ARMOR, Client, GOLEM, OLDER, SADDLE, id_of, joined, one_entry_of, posed, ridden_by, walking, wearing}
-import puppets.{BESIDE, SHOULDER}
+import likeness_test.{ARMOR, Client, GOLEM, OLDER, SADDLE, first, id_of, ids_gone, joined, one_entry_of, posed, ridden_by, swallowed, walking, wearing}
+import puppets.{BESIDE, SHOULDER, WORN, drawn_early, drawn_late}
 import std.java.math.{cos, sin}
-import textures.bones.{SMALL_JOINT, Vec}
+import textures.bones.{JOINT, SMALL_JOINT, Vec}
 import textures.walks.{Walk}
 import turning.{PI, after, around, turned, way}
 import types.lpvec
 import wire.{Reader, Writer, angle_to_degrees}
 
 // Something the client moves: where it is, where it goes to and how long still, its way likewise, what a stand has on and how its head stands,
-// and what is in its right hand and its left one and how those arms are turned.
+// and what is in its right hand and its left one and how those arms are turned. `stands` is whether it is one of ours.
 struct Thing {
     at: [f64; 3]
     to: [f64; 3]
@@ -26,6 +26,7 @@ struct Thing {
     glows: bool = false
     small: bool = false
     has_size: bool = true
+    stands: bool = false
 }
 
 // A game: what it has been told of, in the server's format.
@@ -47,7 +48,7 @@ impl Game {
                     let at = [try r.f64(), try r.f64(), try r.f64()]
                     _ = try lpvec.read(mut r)
                     // A new one faces to the south until it is told a way with a move.
-                    self.things.insert(id, Thing { at: at, to: at, yaw: 0.0, yaw_to: 0.0 })
+                    self.things.insert(id, Thing { at: at, to: at, yaw: 0.0, yaw_to: 0.0, stands: id < 0 })
                 },
                 "entity_move_look" | "rel_entity_move" => {
                     let id = try r.varint()
@@ -105,7 +106,7 @@ impl Game {
                         let slot = usize(which & 0x7F)
                         if slot > 1 {
                             // What the mob itself wears is for its stand-in.
-                            if id == GOLEM { break }
+                            if not thing.stands { break }
                             assert(which == 5)
                             thing.wears = r.rest()
                             break
@@ -645,6 +646,53 @@ fn a_name_that_is_not_always_shown_is_seen_from_near() ! Error {
     assert(shown(c.waits(1)) == [0u8])
 }
 
+// Those `packets` named `name` are of, without `mob` itself.
+fn whose(packets: List<(String, List<u8>)>, name: str, mob: i32) -> List<i32> {
+    return packets.filter(|p| p.0 == name).map(|p| first(p.1)).filter(|id| id != mob)
+}
+
+// Up to 1.14.4 a game leaves out what is behind a dot one sees half through and drawn later. 1.14 draws by a hash of the number, and those before it what came first.
+@test
+fn what_one_sees_half_through_is_drawn_last() ! Error {
+    for client in [107, 340, 404, 477, 480, 498, 573, 754] {
+        let hashes = client >= 477 and client < 573
+        var c = joined(client, 8usize)
+        // Four layers of three parts, of which the second is its wind, and its name.
+        _ = c.spawns_a("breeze", 5, 0.0)
+        var all = c.is_told(5, 0, "Gale", 0)
+        all.extend(c.waits(3))
+        let (came, dressed) = (whose(all, "spawn_entity", 5), whose(all, "entity_equipment", 5))
+        assert(came.len() == 13 and dressed.len() == 12, "{client}")
+        let wind = dressed[3..6]
+        assert(came[10..] == wind, "{client} {came} {dressed}")
+        if hashes { for id in came { assert(drawn_late(id) == wind.contains(id) and drawn_early(id) != wind.contains(id), "{client} {id}") } }
+        var row = came.copy()
+        row.sort()
+        assert((row[12] - row[0] < 18) != hashes, "{client} {row}")
+        // They are the mob's as any others: it is clicked on them, and with a new name they all go and others come, of which the tenth is that name.
+        for id in came {
+            var r = Reader.new(c.clicks(id, [0, 1]))
+            assert((try r.varint()) == 5 and r.rest() == [0, 1], "{client}")
+        }
+        let again = c.is_told(5, 0, "Gust", 0)
+        assert(ids_gone(again).filter(|id| came.contains(id)).len() == 13, "{client}")
+        assert(first(again[again.len() - 1].1) == whose(again, "spawn_entity", 5)[9], "{client}")
+        _ = c.waits(3)
+        // A cube has its outside first in its look. Each time it comes it has other numbers.
+        for _ in 0..50 {
+            all = c.spawns_a("sulfur_cube", 6, 0.0)
+            all.extend(c.gets("entity_metadata", one_entry_of(6, 0, 0, 0)))
+            all.extend(c.waits(3))
+            let (parts, worn) = (whose(all, "spawn_entity", 6), whose(all, "entity_equipment", 6))
+            assert(parts.len() == 2 and parts == [worn[1], worn[0]], "{client} {parts} {worn}")
+            assert(not hashes or (drawn_early(parts[0]) and drawn_late(parts[1])), "{client} {parts}")
+            var w = Writer.new()
+            for n in [1, 6] { w.varint(n) }
+            assert(c.gets("entity_destroy", w).len() == 1, "{client}")
+        }
+    }
+}
+
 @test
 fn a_mob_at_rest_costs_nothing() ! Error {
     let (c, _) = try a_golem(754, Walk {})
@@ -694,4 +742,85 @@ fn of_many_mobs_only_the_nearest_turn_their_parts_every_tick() ! Error {
     for _ in 0..4 { told.push(turns(c.waits(1))) }
     assert(told.all(|n| n >= 8 and n <= 15), "{told}")
     assert(told[0] + told[1] == 28 and told[2] + told[3] == 28, "{told}")
+}
+
+// The way `there` from the joint of its head is turned with that.
+fn on_head(s: Thing, there: Vec) -> Vec {
+    let turn = s.head.map(|n| n * PI / 180.0)
+    return turned(after(around(2, -turn[2]), after(around(1, -turn[1]), around(0, turn[0]))), there)
+}
+
+// The front of a block that a cube has inside is behind, and it is in the middle of the cube, also while that falls over.
+@test
+fn a_block_in_a_cube_faces_back_and_stays_in_its_middle() ! Error {
+    for client in [107, 340, 498, 754] {
+        var c = joined(client, 8usize)
+        var g = Game.new()
+        try g.takes(c.spawns_a("sulfur_cube", 5, 0.0))
+        try g.takes(c.gets("entity_metadata", one_entry_of(5, 0, 0, 0)))
+        try g.takes(c.gets("entity_equipment", swallowed(5, 1)))
+        for _ in 0..8 {
+            g.ticks()
+            try g.takes(c.waits(1))
+        }
+        for i in 0..18 {
+            var (block, outside): (Thing?, Thing?) = (none, none)
+            for one in g.things.values() {
+                if not one.stands { continue }
+                // The stack is as the server has it, and what the pack shows is not.
+                if one.wears == [1u8, 1, 0, 0] { block = some(one.copy()) } else { outside = some(one.copy()) }
+            }
+            let (some(its), some(other)) = (block, outside) else panic("{client}: no block")
+            let (a, b) = (on_head(its, Vec { x: 0.0, y: 0.0, z: 1.0 }), on_head(other, Vec { x: 0.0, y: 0.0, z: 1.0 }))
+            assert((a.x + b.x).abs() < 0.03 and (a.y + b.y).abs() < 0.03 and (a.z + b.z).abs() < 0.03 and its.yaw_to == other.yaw_to, "{client} {i} {its.head} {other.head}")
+            let up = on_head(its, Vec { x: 0.0, y: WORN, z: 0.0 })
+            let (from, to) = ([its.at[0] + up.x, its.at[1] + JOINT + up.y, its.at[2] + up.z], [other.at[0], other.at[1] + (if other.small { SMALL_JOINT } else { JOINT }), other.at[2]])
+            assert(is_at(from, to, 0.05), "{client} {i} {from} {to}")
+            if i == 0 {
+                var w = Writer.new()
+                w.i32(5)
+                w.u8(3)
+                try g.takes(c.gets("entity_status", w))
+            }
+            g.ticks()
+            try g.takes(c.waits(1))
+        }
+    }
+}
+
+// Where there are more mobs than the client gets stands for, each has all of its parts or none: no inside without its outside, and none that stays behind.
+@test
+fn a_mob_has_all_its_stands_or_none() ! Error {
+    for client in [107, 340, 404, 477, 498, 754] {
+        var c = joined(client, 6usize)
+        var g = Game.new()
+        var most = 0usize
+        c.looks_from(0.0)
+        for n in 0..24 {
+            let kind = if n % 4 == 0 { "breeze" } else { "sulfur_cube" }
+            try g.takes(c.spawns_a(kind, 10 + n, f64(n) * 4.0))
+            try g.takes(c.gets("entity_metadata", one_entry_of(10 + n, 0, 0, 0)))
+        }
+        for round in 0..60 {
+            c.looks_from(f64(round) * 1.6)
+            try g.takes(c.waits(5))
+            // They are four blocks from each other, so a stand's place says whose it is.
+            var shown = 0usize
+            for n in 0..24 {
+                var there = 0usize
+                for one in g.things.values() { if one.stands and (one.at[0] - f64(n) * 4.0).abs() < 2.0 { there += 1 } }
+                assert(there == 0 or there == (if n % 4 == 0 { 12usize } else { 2 }), "{client} {round} {n}: {there}")
+                shown += there
+            }
+            assert(g.things.len() == 24 + shown, "{client} {round}: {g.things.len()} and {shown}")
+            most = most.max(shown)
+        }
+        assert(most > 10, "{client} {most}")
+        for n in 0..24 {
+            var w = Writer.new()
+            for k in [1, 10 + n] { w.varint(k) }
+            try g.takes(c.gets("entity_destroy", w))
+        }
+        assert(g.things.is_empty(), "{client}")
+    }
 }
