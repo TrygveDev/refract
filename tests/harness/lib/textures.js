@@ -931,6 +931,73 @@ export async function runSlowAnswer ({ protocols, task, plugin, calcite, logDir,
   return report
 }
 
+/** How long the game of `runStandstill` stands still, longer than the server waits for an answer, and how long it plays on after that. */
+const STANDS = 45000
+const PLAYS_ON = 35000
+/** For how long Refract answers for such a game, and how long it takes the server after that to miss an answer and let the player go. */
+const VOUCHED = 60000
+const LETS_GO = 32000
+
+/**
+ * A server with a resource pack, which a game up to 1.12.2 stands still for while it loads it: it says that it has the pack as soon as that is
+ * fetched, and then reads nothing until it is loaded (engine/steps/s340_393/standstill.calx). Two players of each of `protocols` at once: one whose
+ * game takes 45 seconds, who must stay, and one who is never heard of again, whom the server must let go in time.
+ */
+export async function runStandstill ({ protocols, task, plugin, calcite, logDir, log }) {
+  const { backend: port } = portsFor(task)
+  fs.mkdirSync(logDir, { recursive: true })
+  const report = { ok: false, runs: [] }
+  const backend = await startCalcite({ port, plugin, calcite, copyLogTo: path.join(logDir, 'server.log'), pluginConfig: 'newer_textures = false\n', properties: { 'resource-pack': OWN, 'resource-pack-sha1': '0'.repeat(40) } })
+  const visit = async (protocol, wakes) => {
+    const run = { protocol, answer: `${gameVersionOf(protocol)}, ${wakes ? 'stands still for 45 s' : 'is never heard of again'}`, problems: [], parseErrors: [], handlerErrors: [], questions: 0 }
+    const username = `${wakes ? 'Slow' : 'Gone'}${protocol}`
+    const client = new MineflayerDriver({ port, protocol, username, trace: path.join(logDir, `${username}.txt`), report: run, log })
+    const joined = client.connect(30000)
+    const { wire } = client
+    const answer = ({ keepAliveId }) => wire.write('keep_alive', { keepAliveId })
+    const unread = []
+    let [still, loaded] = [false, null]
+    wire.removeAllListeners('keep_alive')
+    wire.on('keep_alive', question => { if (still) { run.questions++; unread.push(question) } else answer(question) })
+    wire.on('resource_pack_send', offer => {
+      for (const result of [3, 0]) wire.write('resource_pack_receive', { hash: offer.hash, result })
+      still = true
+      loaded = Date.now()
+    })
+    const passes = ms => Promise.race([sleep(ms), new Promise(resolve => client.bot.once('end', resolve))])
+    try {
+      await joined
+      if (!loaded) throw new Error('was not asked about the pack')
+      await passes(loaded + (wakes ? STANDS : VOUCHED + LETS_GO) - Date.now())
+      const [after, ended] = [Date.now() - loaded, client.ended]
+      if (!run.questions) run.problems.push('the server never asked whether it was there')
+      if (wakes) {
+        if (ended) throw new Error(`gone after ${after} ms: ${ended}`)
+        still = false
+        unread.splice(0).forEach(answer)
+        await passes(PLAYS_ON)
+        client.alive()
+      } else {
+        run.letGoAfter = after
+        if (!ended) run.problems.push(`still there after ${after} ms`)
+        else if (after < VOUCHED) run.problems.push(`gone after ${after} ms: ${ended}`)
+      }
+      run.problems.push(...faultLines(backend.proc.lines, username), ...run.parseErrors.map(e => `parse error: ${JSON.stringify(e)}`), ...run.handlerErrors.map(e => `handler: ${JSON.stringify(e)}`))
+    } catch (e) {
+      run.problems.push(e.message)
+    }
+    await client.quit()
+    return run
+  }
+  try {
+    report.runs = await Promise.all(protocols.flatMap(protocol => [visit(protocol, true), visit(protocol, false)]))
+  } finally {
+    await backend.stop()
+  }
+  report.ok = report.runs.every(r => r.problems.length === 0)
+  return report
+}
+
 /**
  * Runs one protocol: the usual look first, then every answer, then a server with its own pack. With `packPlugin`, the test plugin
  * tests/harness/plugins/pack, also one with a plugin that brings files for the game.

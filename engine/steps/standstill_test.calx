@@ -1,0 +1,137 @@
+/// The server's `keep_alive` while a client loads a resource pack (`steps.s340_393.standstill`), through the whole chain.
+module steps.standstill_test
+
+import gen.packets.{packet_names}
+import gen.versions.{protocols}
+import pipeline.{Atlas, Mode, Output, Routed, Translator}
+import state.{Bound, State}
+import steps.all.{step_between}
+import steps.s340_393.standstill.{ANSWERED}
+import wire.{Writer}
+
+const SERVER: i32 = 779
+
+/// Every protocol whose game reads nothing while it loads a pack, and the next ones, whose game does.
+const STANDS_STILL: [i32; 11] = [47, 107, 108, 109, 110, 210, 315, 316, 335, 338, 340]
+const GOES_ON: [i32; 4] = [393, 401, 404, 477]
+
+const LOADED: i32 = 0
+const DECLINED: i32 = 1
+const FAILED: i32 = 2
+const ACCEPTED: i32 = 3
+
+fn id_of(protocol: i32, bound: Bound, packet: str) -> i32 {
+    let names = packet_names(protocol, State.Play, bound)
+    return i32.wrap(names.position(|n| n == packet) ?? panic("protocol {protocol} has no {packet}"))
+}
+
+struct Player {
+    t: Translator
+    client: i32
+    out: Output
+}
+
+impl Player {
+    fn join(client: i32) -> Player ! Error {
+        var atlas = Atlas.new(protocols(), packet_names, step_between)
+        var t = try Translator.new(mut atlas, client, SERVER, Mode.Strict)
+        t.set_state(State.Play)
+        return Player { t: t, client: client, out: Output.new() }
+    }
+
+    // What the client says about a pack in tick `now`.
+    fn says(mut self, now: i64, what: i32) {
+        var w = Writer.new()
+        // The hash of the pack.
+        if self.client < 210 { w.string(String("0123456789012345678901234567890123456789"), 40) }
+        // Its UUID, which 26.4.1 and the games before it name, is put in on the way.
+        w.varint(what)
+        if self.t.times() { self.t.clock(now) }
+        _ = self.t.serverbound(id_of(self.client, Bound.Serverbound, "resource_pack_receive"), w.into_bytes(), mut self.out)
+        assert(self.out.problems.is_empty(), "{self.client}: {self.out.problems.map(|p| p.message.copy()).join(" ")}")
+    }
+
+    // The server asks whether the client is there, in tick `now`. Gives what the client got, and whether the server has its answer already.
+    fn asked(mut self, now: i64, question: i64) -> (List<u8>, bool) {
+        var w = Writer.new()
+        w.i64(question)
+        let body = w.into_bytes()
+        if self.t.times() { self.t.clock(now) }
+        match self.t.clientbound(id_of(SERVER, Bound.Clientbound, "keep_alive"), body, mut self.out) {
+            Routed.Forward(id) => {
+                assert(id == id_of(self.client, Bound.Clientbound, "keep_alive"), "{self.client}")
+                return (body, false)
+            },
+            Routed.Translated => {},
+        }
+        assert(self.out.problems.is_empty() and self.out.to_client.len() == 1usize, "{self.client}")
+        assert(self.out.to_client[0].id == id_of(self.client, Bound.Clientbound, "keep_alive"), "{self.client}")
+        let got = self.out.body(self.out.to_client[0])
+        return (got, self.heard(body))
+    }
+
+    // Whether the server got `body` as an answer just now, and nothing else.
+    fn heard(self, body: List<u8>) -> bool {
+        if self.out.to_server.is_empty() { return false }
+        assert(self.out.to_server.len() == 1usize and self.out.to_server[0].id == id_of(SERVER, Bound.Serverbound, "keep_alive"), "{self.client}")
+        assert(self.out.body(self.out.to_server[0]) == body, "{self.client}")
+        return true
+    }
+
+    // The client gives back `got`. Whether the server hears of it.
+    fn answers(mut self, got: List<u8>, question: i64) -> bool {
+        match self.t.serverbound(id_of(self.client, Bound.Serverbound, "keep_alive"), got, mut self.out) {
+            Routed.Forward(id) => return id == id_of(SERVER, Bound.Serverbound, "keep_alive"),
+            Routed.Translated => {},
+        }
+        assert(self.out.problems.is_empty(), "{self.client}: {self.out.problems.map(|p| p.message.copy()).join(" ")}")
+        var w = Writer.new()
+        w.i64(question)
+        return self.heard(w.into_bytes())
+    }
+}
+
+@test
+fn the_server_has_its_answer_while_the_client_loads_a_pack() ! Error {
+    for client in STANDS_STILL {
+        var p = try Player.join(client)
+        let (first, too_soon) = p.asked(90, 1000)
+        assert(not too_soon and p.answers(first, 1000), "{client}: no pack yet")
+        // It fetches the pack, and answers by itself too.
+        p.says(100, ACCEPTED)
+        let (second, fetching) = p.asked(100 + ANSWERED - 1, -2000)
+        assert(fetching and not p.answers(second, -2000), "{client}: the server is to hear of an answer once")
+        // It has it, and stands still until long after the server's next questions.
+        p.says(5000, LOADED)
+        let (third, loading) = p.asked(5000, 3000)
+        let (fourth, still) = p.asked(5000 + ANSWERED - 1, 4000)
+        let (fifth, on_its_own) = p.asked(5000 + ANSWERED, 5000)
+        assert(loading and still, "{client}: it loads the pack")
+        assert(not on_its_own, "{client}: a minute is over, and nobody knows whether it is still there")
+        // It wakes up and answers all it finds.
+        assert(not p.answers(third, 3000) and not p.answers(fourth, 4000) and p.answers(fifth, 5000), "{client}: late answers")
+        let (last, again) = p.asked(9000, 6000)
+        assert(not again and p.answers(last, 6000), "{client}: from here on as ever")
+    }
+}
+
+@test
+fn a_client_without_a_pack_to_load_answers_for_itself() ! Error {
+    for client in STANDS_STILL {
+        for word in [DECLINED, FAILED] {
+            var p = try Player.join(client)
+            p.says(100, ACCEPTED)
+            p.says(120, word)
+            let (got, answered) = p.asked(130, 7)
+            assert(not answered and p.answers(got, 7), "{client}: {word}")
+        }
+    }
+    // The first game that reads its packets meanwhile, and those after it.
+    for client in GOES_ON {
+        var p = try Player.join(client)
+        p.says(100, ACCEPTED)
+        p.says(120, LOADED)
+        let (got, answered) = p.asked(130, 7)
+        assert(not answered and p.answers(got, 7), "{client}")
+    }
+}

@@ -11,6 +11,7 @@ import steps.s340_393.falls.{Falls}
 import steps.s340_393.recipes.{Recipes}
 import steps.s340_393.roster.{Roster}
 import steps.s340_393.sidebar.{Board}
+import steps.s340_393.standstill.{Standstill}
 import types.ids.{Ids}
 
 /// Maps and the information needed after the join and spawn packets.
@@ -45,6 +46,8 @@ pub struct Store {
     pub falls: Falls = Falls {}
     /// The fish it has, from 1.9 on.
     pub fish: Fish
+    /// Whether it may be loading a resource pack.
+    pub standstill: Standstill = Standstill {}
     /// What flies without falling, and how fast, on 1.8 (`afloat`).
     pub afloat: Map<i32, [i16; 3]> = Map<i32, [i16; 3]>()
 }
