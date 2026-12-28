@@ -9,10 +9,10 @@
 /// the 1.21.11 server sent comes out equal to what the 1.21.10 server sent, key order aside.
 module steps.s773_774.registries
 
-import nbt.tag.{Form, copy, read, write}
+import nbt.tag.{Form, read, write}
 import std.nbt.{Tag}
 import step.{Ctx, Handler}
-import steps.s773_774.store.{Store, sent_down}
+import steps.s773_774.store.{Store}
 import types.tags.{pass_tags}
 import wire.{MAX_STRING, Reader, Writer}
 
@@ -58,9 +58,9 @@ fn is_end(name: String) -> bool {
     return false
 }
 
-/// `registry_data`: the two new registries are dropped, `lunge` leaves the enchantments (whose
-/// order the step keeps for the item codec), and dimension types and biomes get their 1.21.10
-/// form.
+/// `registry_data`: the two new registries are dropped, and dimension types and biomes get their
+/// 1.21.10 form. The enchantments go as they are, Lunge among them: a client from 1.21 on knows only
+/// those the server names. The effects that 1.21.10 can't read are gone already (`types.entries`).
 pub struct RegistryData {}
 
 impl Handler<Store> for RegistryData {
@@ -72,8 +72,7 @@ impl Handler<Store> for RegistryData {
         }
         let dimensions = registry == "minecraft:dimension_type"
         let biomes = registry == "minecraft:worldgen/biome"
-        let enchantments = registry == "minecraft:enchantment"
-        if not dimensions and not biomes and not enchantments {
+        if not dimensions and not biomes {
             ctx.pass()
             return
         }
@@ -81,49 +80,30 @@ impl Handler<Store> for RegistryData {
             ctx.store.underwater_music.clear()
             ctx.store.closer_water_fog.clear()
         }
-        var names = List<String>()
-        var body = Writer.new()
-        var kept = 0
-        for _ in 0usize..n {
-            let name = try ctx.r.string(MAX_STRING)
-            names.push(name.copy())
-            let has = try ctx.r.present()
-            var one = Writer.new()
-            one.string(name.copy(), MAX_STRING)
-            one.present(has)
-            if has {
-                if enchantments {
-                    try copy(mut ctx.r, mut one, Form.Nameless, Form.Nameless)
-                } else {
-                    let tag = try read(mut ctx.r, Form.Nameless)
-                    let entry = tag else {
-                        fail "registry entry {name} has no data"
-                    }
-                    if biomes {
-                        let (music, fog) = biome_flags(entry)
-                        let at = i32.wrap(names.len() - 1usize)
-                        if music {
-                            ctx.store.underwater_music.push(at)
-                        }
-                        if fog {
-                            ctx.store.closer_water_fog.push(at)
-                        }
-                    }
-                    write(mut one, Form.Nameless, some(if dimensions { dimension(entry) } else { biome(name.copy(), entry) }))
-                }
-            }
-            if not enchantments or sent_down(name) {
-                body.raw(one.into_bytes())
-                kept += 1
-            }
-        }
-        if enchantments {
-            ctx.store.enchantments(names)
-        }
         var out = Writer.new()
         out.string(registry, MAX_STRING)
-        out.varint(kept)
-        out.raw(body.into_bytes())
+        out.count(n)
+        for i in 0usize..n {
+            let name = try ctx.r.string(MAX_STRING)
+            let has = try ctx.r.present()
+            out.string(name.copy(), MAX_STRING)
+            out.present(has)
+            if not has { continue }
+            let tag = try read(mut ctx.r, Form.Nameless)
+            let entry = tag else {
+                fail "registry entry {name} has no data"
+            }
+            if biomes {
+                let (music, fog) = biome_flags(entry)
+                if music {
+                    ctx.store.underwater_music.push(i32.wrap(i))
+                }
+                if fog {
+                    ctx.store.closer_water_fog.push(i32.wrap(i))
+                }
+            }
+            write(mut out, Form.Nameless, some(if dimensions { dimension(entry) } else { biome(name, entry) }))
+        }
         ctx.to_client("registry_data", out)
     }
 }
@@ -386,9 +366,9 @@ fn tag_of(w: mut Writer, name: str, ids: List<i32>) {
     }
 }
 
-/// `tags` (configuration and play, vanilla `update_tags`): block, item, entity type and
-/// enchantment IDs mapped, leaving out entries 1.21.10 has no counterpart for; the tags of the
-/// new registries dropped; the two biome tags above added when the server doesn't send them.
+/// `tags` (configuration and play, vanilla `update_tags`): block, item and entity type IDs mapped,
+/// leaving out entries 1.21.10 has no counterpart for; the tags of the new registries dropped; the
+/// two biome tags above added when the server doesn't send them.
 pub struct UpdateTags {}
 
 impl Handler<Store> for UpdateTags {
@@ -398,8 +378,7 @@ impl Handler<Store> for UpdateTags {
         var kept = 0
         for _ in 0usize..n {
             let registry = try ctx.r.string(MAX_STRING)
-            let biomes = registry == "minecraft:worldgen/biome"
-            if not biomes and registry != "minecraft:enchantment" {
+            if registry != "minecraft:worldgen/biome" {
                 var one = Writer.new()
                 try pass_tags(registry, ctx.store.down.ids, ctx.store.up.ids, mut ctx.r, mut one)
                 if not is_new(registry.copy()) {
@@ -414,7 +393,6 @@ impl Handler<Store> for UpdateTags {
             var written = 0
             var music = false
             var fog = false
-            var entries = Writer.new()
             for _ in 0usize..tags {
                 let name = try ctx.r.string(MAX_STRING)
                 music = music or name == UNDERWATER_MUSIC
@@ -422,36 +400,21 @@ impl Handler<Store> for UpdateTags {
                 list.string(name, MAX_STRING)
                 written += 1
                 let count = try ctx.r.count(MAX_LIST)
-                if biomes {
-                    list.count(count)
-                    try ctx.r.copy_varints(mut list, count)
-                    continue
-                }
-                entries.clear()
-                var left = 0
-                for _ in 0usize..count {
-                    if let t = try ctx.store.down.ids.enchantment(try ctx.r.varint()) {
-                        entries.varint(t)
-                        left += 1
-                    }
-                }
-                list.varint(left)
-                list.append(entries)
+                list.count(count)
+                try ctx.r.copy_varints(mut list, count)
             }
-            if biomes and not music {
+            if not music {
                 tag_of(mut list, UNDERWATER_MUSIC, ctx.store.underwater_music.copy())
                 written += 1
             }
-            if biomes and not fog {
+            if not fog {
                 tag_of(mut list, CLOSER_WATER_FOG, ctx.store.closer_water_fog.copy())
                 written += 1
             }
-            if not is_new(registry.copy()) {
-                body.string(registry, MAX_STRING)
-                body.varint(written)
-                body.raw(list.into_bytes())
-                kept += 1
-            }
+            body.string(registry, MAX_STRING)
+            body.varint(written)
+            body.raw(list.into_bytes())
+            kept += 1
         }
         ctx.w.varint(kept)
         ctx.w.raw(body.into_bytes())
