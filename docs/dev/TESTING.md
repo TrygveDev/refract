@@ -753,6 +753,8 @@ server after each dig whether the block is gone.
 
 `jump-strength-changed.json` does the same with the strength of a jump: up a wall of three blocks and down again, with the server's Jump Boost beside it, on slime and honey, in water, through a portal, after
 death and a new login, with weak legs and none. How high each jump went is in the trace, once `trace_skip` in the run's settings leaves out neither `position` nor `position_look`.
+`weight-changed.json` does it with a quarter of the weight, twice the weight and less than none: jumps, one after another too, up a wall, off a tower, on a ladder, on slime, in water, with the server's Levitation and Slow Falling
+beside it, in the Nether, after death and a new login, and once it is over.
 
 ### Clicks on mobs
 

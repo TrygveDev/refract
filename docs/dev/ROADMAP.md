@@ -162,11 +162,15 @@ packets. What is left:
 - **Who is made larger is put back at a door too low for them** up to 1.20.4, seven to eight times while they walk against it (*measured* in Mojang's games). The attribute `scale` came with 1.20.5, and an older
   game takes its own player to be 1.8 blocks high, so it walks in where the server doesn't let them. Only a command or a plugin makes a player larger. A step could stop them at the door as it does before small blocks
   (`obstacles`), if it knew every block around them.
-- **What a plugin or a command changes about a player's body does nothing for the player** up to 1.20.4: gravity, step height, reach and size
-  (`changed-body.json`, seen on 1.8.9, 1.16.5 and 1.20.4; 1.20.6 has all of it). Kits and small games use the first, and those games can follow. It is not begun. How fast they dig (`engine/dig_speed.calx`) and how high they jump
-  (`engine/jump_strength.calx`) does change.
-  - *Gravity*: no effect of those games is a smaller weight on the way up, so it takes a speed with each move, as Levitation has it on 1.8 (`engine/steps/s340_393/falls.calx`).
-  - *Step height, reach and size*: the older games have fixed numbers for these and no packet that changes them. The server would let the player do more than their game tries. A mob a plugin made small could go as its young.
+- **A step height, a reach or a size of their own does nothing for the player** up to 1.20.4 (`changed-body.json`, seen on 1.8.9, 1.16.5 and 1.20.4; 1.20.6 has all of it). Those games have fixed numbers for them and no packet that
+  changes one. How fast the player digs, how high they jump and how they fall do change (`dig_speed`, `jump_strength` and `weight` in `engine/`).
+  - *Step height*: the game stops at a whole block, and the player has to jump. To lift them from here would take a teleport at each block, a round trip after they bumped into it. With a height of less than half a block their game goes up a
+    slab and the server puts them back. *Read in code.*
+  - *Reach*: the game looks for a block or a mob 4.5 and 3 blocks away and says nothing of one further off, only that the arm swings. So the server can't tell a hit from any other swing, nor when a dig ends. With a shorter reach the
+    server turns down what is too far away.
+  - *Size*: the player's own box, eyes and pace stay. A mob a plugin made small could go as its young.
+- **A player whose weight a plugin changed** climbs ladders and swims as with an ordinary one up to 1.20.4, and so does who wears elytra (`engine/weight.calx`). Up to 1.8.9 a heavier one jumps nearly as high as ever on a slow line, and only comes down
+  faster. A level comes a round trip after the move it goes by, so the start of each jump is as ever.
 - **1.8 has no off hand.** What is there can't be seen or used, but for a shield, which goes up when the player blocks with a sword (`steps/s047_107/off_hand.calx`). Its inventory has no slot for it, and the game holds one
   thing at a time.
 - **Geysers don't throw a player up** up to 26.1, which have no such block. 26.2 and 26.3 do it by themselves, as 26.4.1 does (`PotentSulfurBlockEntity`). By their code each tick in one adds 0.2 blocks a tick to the
