@@ -35,7 +35,7 @@ test('only a whole tour in Mojang\'s own client counts as one', () => {
 
 test('every page can be made from what is recorded, and none has to be up to date for that', () => {
   const pages = refresh({}, true)
-  assert.deepEqual(pages.map(([name]) => name), ['assets/compatibility.svg', 'docs/BLOCKS.md', 'docs/COMPATIBILITY.md', 'README.md', 'plugin/README.md'])
+  assert.deepEqual(pages.map(([name]) => name), ['assets/compatibility.svg', 'docs/BLOCKS.md', 'docs/COMPATIBILITY.md', 'README.md'])
   assert.deepEqual(old(pages.map(([name, text]) => [name, name === 'docs/BLOCKS.md' ? `${text}more` : fs.readFileSync(path.join(repoRoot(), name), 'utf8')])), ['docs/BLOCKS.md'])
 })
 
