@@ -7,7 +7,7 @@ import { apart, atlas, laidOut, shown } from './packing.js'
 
 const { packs } = JSON.parse(fs.readFileSync(new URL('made.json', import.meta.url), 'utf8'))
 
-const MOST = { dots: 2_800_000, empty: 180_000 }
+const MOST = { dots: 2_800_000, empty: 110_000 }
 
 test('a game up to 1.13.2 has no more to make smaller copies of than it had', () => {
   const old = packs.filter(p => p.protocols[0] < SINCE.widePictures)
