@@ -928,6 +928,7 @@ with the thirteen stages from `storage` on.
 | `stand` | The player walks over fifteen blocks in the floor and into twenty-one in the way, each one a kind the client may have another shape for, with that client's own boxes, and climbs a ladder. The server never puts them back. |
 | `walk-through` | The player walks, runs and jumps through what an older game has nothing small and solid for: a lantern, candles, amethyst, a rod, bamboo and a sign on a wall, alone, hanging, in a row, in a narrow passage and under a low ceiling. The server doesn't put them back, but for once under the ceiling, and has them where the client does afterwards. 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.15.2, 1.16.5, 1.18.2, 1.19.4, 1.20.1 and 1.21.11 pass it and `stand` (run 51186063751), and six of them with 100 ms there and back (51186069182). The bot for 26.1 and newer knows no walls and skips both. Mojang's own 1.8.9, 1.12.2, 1.14.4 and 1.16.5 play `tests/harness/scenes/small-blocks.json`. |
 | `soft-ground` | What a block does to who stands on it can depend on the player, and then no table of shapes says what comes of it. The player walks onto powder snow, falls seven blocks into it and jumps in it, without and with leather boots. They climb scaffolding where it is a ladder and stand on it, stand on a dripleaf until it tips, on 1.8 walk against a shulker, fall and jump on it and stand there as it goes, walk over honey, slime, soul sand, blue ice, mud and copper trapdoors and fall four blocks on them, go through a copper door, and stand in bubbles. The server never puts them back and has them where the client does afterwards. Up to 1.12.2 the bot takes the upper half of every open door for closed, an oak door's too, so it tries none there. It knows neither the scaffolding nor the hanging vines of 1.14 and newer. The one for 26.1 and newer doesn't fall and skips all of it. |
+| `newer-lights` | Newer blocks that shine are put down on 1.8 to 1.13.2: a campfire, vines with berries that are then picked, and with the pack one and two candles. The client gets the chunk with the server's light at the block and one and two blocks beside it, within eight seconds, and the chunk brings the block just as it stays, or the game would work its light out again. The bot works out no light by itself, so what a game makes of it only the [scenes](#the-light-of-newer-blocks) show. From 1.14 on it is skipped, since Calcite can't send the light alone yet. |
 | `steer-through` | The same on what the player steers, from 1.9 on: a horse, a camel and a pig go over a lantern, candles and amethyst and around what hangs or stands higher, and a boat goes around a lantern over the water. The server doesn't put them back, but for once where there is no room on top of the block, and has them where the client does afterwards. A game that has the block itself is left out, because the bot rides through everything. |
 | `refused` | A dig outside the world border leaves the block where it was on both sides. |
 | `pickup` | The drop reaches the client as the item the server dropped. The bot walks to it, the pickup animation names the bot, and the stack lands in the server's slot with the right count. A second log joins the first. |
@@ -966,7 +967,7 @@ with the thirteen stages from `storage` on.
 | `displays` | Before 1.19.4 a block display is a stand that wears the block, with the middle where the display has it, also at half the size, moved and turned, and one display carries another. An item display is a dropped item that hovers there. From 1.19.4 on the client has them itself. |
 | `click-areas` | An `interaction` takes both mouse buttons wherever the player aims at it: one block, around a barrier (which would take the click if nothing stood out from it), three by three, as big as a player, and the upper one of two flat buttons. Nothing of it is beside it or above it. An ender pearl in the hand stays there. On a display it goes along, and who sits on it is as high as for the server. Before 1.19.4 the bot aims as that game does, at the entities it has. |
 | `cushion` | A right click on a cushion sits the player down, for the server and the client, the sneak key gets them up, and a hit breaks it. The bot aims at what its version has there: the cushion, an `interaction`, or before 1.19.4 a falling carpet. Sixteen versions from 1.8.9 to 26.3 pass it with 100 ms there and back too (run 51077940422). |
-| `swing` | A second client sees the player's arm move once for a click into the air, a hit, a placed block and a dropped item, and again and again while the player digs. |
+| `swing` | A second client sees the player's arm move once for a click into the air, a hit, a placed block and a dropped item, and again and again while the player digs. Once too for bone meal and for an animal that is fed, with bots that answer a swing as their games do, and up to 26.2 the player's own game isn't told of the first, which it does by itself on all but 26.1. Play it with `--latency 300` as well |
 | `mob-names` | 21 mobs, from a cow to a frostbite. One the client lacks comes with its real name, and not as a name that always shows, but for four that 1.8 shows as something harmless or as an enemy, where a stand over the mob has the name too. That one is gone while the mob is ridden, invisible, or in a team that hides names, comes back, and goes with the mob. One it has comes without. A name tag wins, before and after the client meets the mob, and the real name returns when it is taken away. A cow named after a zombie is called that on every version. |
 | `riders` | A chicken on a pig, a cow in a boat, two in a boat and two on a camel sit where they should as they come into view, go along when what they sit on moves, and sit there again when they have been away. |
 | `vitals` | Health, max health, extra hearts, food, experience, air, armor points and speed are the same on both sides when the player is hurt, fed, given levels, dressed or put under water. |
@@ -1875,6 +1876,23 @@ gh workflow run real-client.yml --ref <branch> -f versions=1.8.9,1.12.2,1.13.2,1
 | 32 by 32, 200 blocks up | 9.2 s, now 0.19 | 10.9 s, now 0.20 | 7.4 s, now 0.20 | 0.34 and 0.58 s |
 
 With the pit, the tree, the village and the rest no line waited longer than 0.29 s on 1.8.9, 1.12.2 and 1.13.2, and 0.75 s on 1.16.5 (run 51613988671). The things in the chunk look as in 1.16.5 (run 51613988653).
+
+### The light of newer blocks
+
+What a game makes of the light it is sent ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)) only its pictures show. Three scenes, all at night:
+
+| Scene | What it does |
+|---|---|
+| `newer-lights.json` | A candle, a stone beside it, a lightning rod, a torch beside that and gone again, glow berries, the same picked, a campfire, 81 candles, and all of it gone, each where four chunks meet. The later pictures wait six seconds, since up to 1.13.2 a chunk that comes again for its light can be five seconds late |
+| `newer-lights-number.json` | The light the game itself shows (F3) one block beside a candle, two candles, the same after the player was away, a campfire and glow lichen: 2, 5, 5, 14 and 6. With `-f pack=yes` for 1.9.4 to 1.13.2 |
+| `newer-lights-last.json` | A campfire and a candle for three minutes, in which the games up to 1.13.2 go over the light of a chunk that came again |
+
+```sh
+gh workflow run real-client.yml --ref <branch> -f versions=1.8.9,1.12.2,1.13.2 -f control=false -f scenario=tests/harness/scenes/newer-lights.json
+```
+
+*Measured* on 24 December 2026 with bots and 100 ms of latency each way: the light is there 0.15 to 0.2 s after the first block, and 2 to 4 s after the next ones, which wait for each
+other (run 51621594609, with the pack 51622426361).
 
 ## The meaning of every field
 

@@ -999,6 +999,22 @@ fn the_window_goes_down_with_the_player() {
 }
 
 @test
+fn who_lands_after_a_fall_gets_the_chunk_there_again() {
+    var t = whole_height()
+    let chunk = tall_chunk(24, [1, 1, 1, 1, 1], 70, [])
+    _ = down(mut t, "map_chunk", chunk.copy())
+    _ = goes(mut t, 43.0)
+    assert(goes(mut t, 39.5).1 and down(mut t, "map_chunk", chunk.copy()).len() == 2)
+    assert(up(mut t, "teleport_confirm", OWN) == [] and up(mut t, "position_look", "{place(1.5, 103.5, 1.5)}{TURN}00") == [])
+    // Its 100 is the server's 36. Still falling, on the ground, and on from there.
+    for (y, ground, want) in [(100.0, "00", 0usize), (96.0, "01", 1usize), (96.0, "01", 0usize)] {
+        var out = Output.new()
+        _ = t.serverbound(id_of(754, Bound.Serverbound, "position"), from_hex("{place(1.5, y, 1.5)}{ground}"), mut out)
+        assert(out.chunks.len() == want and not out.resend, "{y} {ground}: {out.chunks.len()}")
+    }
+}
+
+@test
 fn a_block_that_changes_while_the_window_waits_is_in_both() {
     var t = whole_height()
     let chunk = tall_chunk(24, [1, 1, 1, 1, 1], 70, [])

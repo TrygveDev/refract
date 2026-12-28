@@ -103,13 +103,17 @@ packets. What is left:
   - Conduit power doesn't hurry a client before 1.13, which has no such effect. *Read in code.*
 - **The colors of `/fillbiome` come late** up to 1.12.2, with the next time the player comes near: those games would lose the mobs in a chunk that comes with them
   ([why](../steps/notes/s340_393.md#a-chunk-the-client-has-already)). *Read in code*.
-- **The light of a stand-in, once a block is put down.** A chunk comes with the server's light, so what stands there when a player comes is lit right. After
-  a change the game works the light out by itself, from the block it is shown, until the chunk is sent again: a lightning rod shines up to 1.16.5, since an
-  end rod does, a magma block on 1.9 is as bright as the lamp it goes as, and glow berries and a charged respawn anchor give none. With the pack lava in a cauldron gives none either. Up to 1.12.2 the light of a light block goes too, since that is air there: within a minute around
-  the player, and within 4 to 20 minutes everywhere once the chunks have come a second time, such as when the pack is taken in the world. From 1.17 to 1.20.2 it is only weathered and oxidized copper bulbs, trial
-  spawners and vaults, which stay dark. The server sends light only to who has the chunk at the edge of their view, as Mojang's does, and a plugin
-  can't ask for it. *Read in code*, and counted from the games' own light of each block. It takes a call in Calcite that sends one player a chunk's light. Up to 1.13.2 light comes only with the
-  blocks.
+- **What a stand-in still lights wrongly.** A chunk comes with the server's light, so what stands there when a player comes is lit right. After a change a game works the light out by itself, from the block it is shown. Up to
+  1.13.2 it gets the chunks around a block it takes for a dark one anew ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)). What is left:
+  - From 1.14 on nothing is sent yet. A candle that was just put down shines like a torch and a lightning rod like an end rod up to 1.16.5, and glow berries stay dark. From 1.17 to 1.20.2 it is only weathered and oxidized
+    copper bulbs, trial spawners and vaults, which stay dark. Those games can be sent the light alone, and Refract is ready for it (#647). It waits for [Calcite #1799](https://github.com/ellipog/calcite/pull/1799), the call for it.
+  - Up to 1.13.2 a candle without the pack, a soul torch, a soul lantern, a copper bulb that has weathered and a lightning rod are as bright as the torch, the lamp or the end rod they are shown as. Those games turn
+    them up again by themselves, whatever light they are sent. Only another stand-in would mend it, one that gives no light. *Read in the 1.12.2 jar*, and *seen* for a candle and a rod.
+  - Up to 1.13.2 a glow stays where berries, glow lichen or, with the pack, one or two candles were, until the chunk comes again. The game sees a dark plant become air and has no reason to look at the light
+    (*seen* six seconds after 81 candles went, run 51630467973), and Refract doesn't know what stood there. A campfire's goes, *read in the 1.12.2 jar*: it is a slab, which lets no light through. Start: remember where such
+    blocks are when a chunk comes, as `Laid` does for what has a model.
+  - Up to 1.12.2 the light of a light block goes, since that is air there: within a minute around the player, and within 4 to 20 minutes everywhere once the chunks have come a second time, such as when the pack is
+    taken in the world.
 - **A new floor of 64 lamps or more leaves the ground beside its chunk dark** up to 1.13.2, until something changes there or the chunk comes again. *Seen* in Mojang's games, with 256 blocks of glowstone
   that came in one tick. The chunk they are in comes anew with its light ([how](../steps/notes/s754_755.md#many-changed-blocks-at-once-the-chunk-itself-up-to-1132)), and those beside it don't. Under a roof and beside it all is right. Asking for the eight around it
   too, once nothing has changed for a second, would do it, at eight chunks for each such change.
@@ -260,7 +264,6 @@ out. All *read in the client's files* unless it says otherwise.
   - Darkness makes the screen all black up to 1.16.5.
   - Up to 1.20.4 a stack without a tooltip leaves a small empty box. *Those games always draw the name.*
   - The scene of deaths and advancements was red on 1.8.9 to 1.20.4 (run 51632480429), by a fault of its own that is mended. Effects and hearts after a death are not judged before it has run again.
-- **What else shows on the way.** *Read in code*: a swing after bone meal or feeding shows twice when the connection is slower than about 150 ms.
 
 ### Joining and tags
 

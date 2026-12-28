@@ -1,0 +1,23 @@
+{
+  "operator": true,
+  "max_fps": 60,
+  "commands": [
+    "difficulty normal",
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "gamerule advance_weather false",
+    "time set 18000",
+    "weather clear",
+    "kill @e[type=!player]",
+    "fill -9 -61 -9 25 -61 25 white_concrete"
+  ],
+  "steps": [
+    {"command":"gamemode creative {player}"}, {"command":"clear {player}"},
+    {"command":"setblock 0 -60 3 dragon_egg"}, {"stand":[0.5,0,0.5],"look":[0.5,0.5,3.5]}, {"wait":900}, {"shot":"a dragon egg"},
+    {"right":80}, {"wait":250}, {"shot":"where the egg went"}, {"wait":1200},
+    {"command":"fill -16 -60 -16 20 -50 20 air replace dragon_egg"},
+    {"stand":[0.5,8,-7.5],"look":[0.5,0,9.5]}, {"command":"summon enderman 0.5 -60 9.5 {Silent:1b}"}, {"wait":900}, {"shot":"an enderman"},
+    {"command":"damage @e[type=enderman,limit=1] 1 minecraft:arrow"}, {"wait":250}, {"shot":"where the enderman went"}, {"wait":300},
+    {"command":"damage @e[type=enderman,limit=1] 1 minecraft:arrow"}, {"wait":250}, {"shot":"and once more"}
+  ]
+}
