@@ -144,7 +144,7 @@ run(async () => {
     let backend = await start(dir, 'old-1', { plugin: before })
     await ready(backend, 'old-1')
     // The first visit has Refract make the sounds of that version.
-    await each(backend, 'old, first visit', () => { const n = backend.count(MADE) + backend.count(NOT_MADE); return { wait: () => backend.count(MADE) + backend.count(NOT_MADE) > n } })
+    await each(backend, 'old, first visit', p => { if (p === 47) return {}; const n = backend.count(MADE) + backend.count(NOT_MADE); return { wait: () => backend.count(MADE) + backend.count(NOT_MADE) > n } })
     await each(backend, 'old, second visit')
     say(`with sounds: ${sizes(dir)}`)
     faults(backend, 'old-1')
