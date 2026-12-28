@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { deflateSync } from 'node:zlib'
 import { alpha, mean } from './states.js'
-import { CUBES, LOWS, amiss, cheapest, choose, fileOf, headOf, quadsOf, standFor, uncovered } from './plates.js'
+import { CUBES, LAMP, LAMP_STAND, LOWS, amiss, cheapest, choose, fileOf, headOf, lampHead, quadsOf, standFor, uncovered, worn } from './plates.js'
 
 const turns = side => side < 2 ? [0, 1, 2, 3] : [0, 1]
 
@@ -57,6 +57,20 @@ test('the engine has the same stands', () => {
       assert.deepEqual([feet[at], yaw[at] * 90, side !== 0], [stand.feet.map(n => n + 0), stand.yaw, stand.sneaks], `side ${side}, turned by ${turn}`)
     }
   }
+})
+
+test('a lantern is as large as a block and in its own place, and the engine puts its stand there', () => {
+  const head = lampHead()
+  // What the game cuts off beyond these (`ItemTransformVec3f.Deserializer`, 1.8.9 jar).
+  assert.ok(head.translation.every(n => Math.abs(n) <= 24) && head.scale.every(n => n <= 4))
+  for (const corner of [[0, 0, 0], [16, 0, 16], [5, 1, 11], [16, 16, 0]]) {
+    const at = worn(corner, LAMP_STAND, head).map((n, i) => n * 16 + LAMP_STAND.feet[i] / 2)
+    assert.ok(at.every((n, i) => Math.abs(n - corner[i]) < 1e-3), `${corner}: ${at}`)
+  }
+  const source = fs.readFileSync(new URL('../../engine/steps/s777_778/plates.calx', import.meta.url), 'utf8')
+  const [feet, lower, yaw] = [/const LAMP: .* = \((.*)\)/, /const LOWER: i32 = (\d+)/, /const LAMP_YAW: i32 = (\d+)/].map(r => r.exec(source)[1])
+  assert.deepEqual([feet, Number(lower), yaw * 90], [LAMP_STAND.feet.join(', '), LAMP_STAND.lower, LAMP_STAND.yaw])
+  assert.ok(![...CUBES, ...LOWS].some(({ name }) => name === LAMP.name || name === LAMP.hat))
 })
 
 test('no item carries two pictures, and none is worn in the place of one that carries one', () => {
