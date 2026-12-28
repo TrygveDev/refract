@@ -1388,6 +1388,28 @@ to be offered it while its player plays, it would load it at once, behind the lo
 **When a game has its turn** (`engine/textures/discs.calx`). One at a time, half a minute after it has loaded the others, and only while nobody is on the way in, since it is the server's line that they share. Each has two seconds and what its pack takes at a megabyte a second
 before the next one begins. On a server where people never stop coming in, a game has its turn after ten minutes anyway.
 
+**What it costs**, *measured* in Mojang's own games on GitHub's machines, in turns with `main` (57687619b) on the same one: `main` / now. "Ten" are the player and nine bots who come in the same moment over the same line, and 10 Mbit/s has 20 ms each way.
+The first visit counts from the player's yes, and coming back from the click on the server and from the yes.
+
+| | First visit, all loaded | Back, in the world | Back, all loaded | One line of chat in a hundred is later than |
+|---|---:|---:|---:|---:|
+| 1.20.4, alone | 3.21 / 3.17 s | 0.75 / 0.75 s | 4.16 / 4.12 s | 83 / 80 ms |
+| 1.20.4, alone, 10 Mbit/s | 10.83 / 10.76 s | 0.73 / 0.72 s | 4.16 / 4.11 s | 101 / 160 ms |
+| 1.20.4, ten | 2.98 / 3.01 s | 0.72 / 0.72 s | 3.19 / 3.22 s | 83 / 82 ms |
+| 1.20.4, ten, 10 Mbit/s | 79.9 / 79.9 s | 0.75 / 0.75 s | 3.67 / 3.66 s | 102 / 168 ms |
+| 1.21.1, alone, 10 Mbit/s | 11.71 / 11.63 s | 1.56 / 1.54 s | 3.92 / 4.01 s | 100 / 148 ms |
+| 1.21.4, alone | 1.94 / 1.95 s | 0.73 / 0.73 s | 2.92 / 2.98 s | 74 / 75 ms |
+| 1.21.4, alone, 10 Mbit/s | 10.74 / 10.67 s | 0.94 / 0.97 s | 3.47 / 3.54 s | 98 / 154 ms |
+| 1.21.4, ten | 3.55 / 3.38 s | 0.78 / 0.80 s | 3.87 / 3.83 s | 76 / 86 ms |
+| 1.21.4, ten, 10 Mbit/s | 71.1 / 71.2 s | 0.80 / 0.81 s | 3.00 / 3.04 s | 101 / 171 ms |
+
+The chat is what the server says every 200 ms while the discs are fetched, which is how to see whether the game stands still. The latest line of all came after 0.3 s, and with `main` too. The games use as much memory as before, within 2 MB, and the server 20 MB with both
+(runs 52377250541, 52377264401, 52377277180, 52377291464, 52381998086 and 52382003700). On 1.21.1 and 1.21.4 what a game loads when it comes back takes up to a tenth of a second more, as it is one pack more.
+
+**Seen** in Mojang's own 1.20.4, 1.20.6, 1.21.1, 1.21.3, 1.21.4 and 1.21.5 (`largest-discs.json`, run 52377380625): fetched while the player plays, with nothing loaded, and each disc in its own recording from the next visit on, after a restart in place too. On
+1.20.4 and 1.21.4 on a server with a pack of its own (run 52377032001), on 1.20.4 and 1.21.5 for a player who says no (run 52374075514), and for one whose game has lost its files (run RUN_LOST). That one sees for a moment that a pack failed. Bots have done
+the same on all six, on a server without a network at its first start too (run 52377009990).
+
 **Up to 1.20.2 there is no good way.** Such a game holds one pack, and the next one takes its place. It loads each as soon as it is there, and shows a screen over the whole game while it fetches. So the discs would have to be in the one pack, and everybody would wait for them on the way in:
 11.2 MB more on 1.20 to 1.20.2 and 13.2 MB on 1.19.4, which is 9 to 11 seconds with 10 Mbit/s, for six or seven discs. They stay as they were.
 
