@@ -79,7 +79,7 @@ import textures.classes.{Class}
 import textures.cutout.{Cloth, cut_out}
 import textures.looks.{packs, place_of}
 import textures.picture.{Piece, Seen, dots_of, faint, repaint, sheet, squared, tinted}
-import textures.shapes.{Given, animation, shape}
+import textures.shapes.{Given, animations, shape}
 import textures.turned.{turn_models}
 import textures.walks.{Pace, Walk, Wave, looks, pace, waving}
 import textures.zip.{end, list_in, short, unpack}
@@ -888,10 +888,13 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
             let named = try r.string(MAX_STRING)
             if let class = moves {
                 let words = field.split(" ")
-                var steps = try animation(class.copy(), words[0].copy())
+                var fields = named.split(" ").filter(|name| name != "").map(|name| name.copy())
+                fields.push(words[0].copy())
+                var all = try animations(class, fields)
+                var steps = all.pop()!
                 steps.tracks.retain(|t| not words[1..].contains(t.part))
                 if let its = goes { own_walk = try walk_of(made_of, names[0], names[1], steps, its) }
-                for name in named.split(" ") { if name != "" { acts.push(try act_of(made_of, names[0], names[1], try animation(class.copy(), name.copy()))) } }
+                for act in all { acts.push(try act_of(made_of, names[0], names[1], act)) }
             }
             return sheet_of(made, own_walk, acts)
         }

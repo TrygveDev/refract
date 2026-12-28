@@ -121,8 +121,8 @@ struct Work {
     piles: List<Pile>
     rows: List<List<Value>>
     animations: List<Animation>
-    // The field that is all of its class that is wanted.
-    wanted: String
+    // The fields that are all of its class that is wanted, and not filled yet.
+    wanted: List<String>
     steps: usize
     fresh: usize
 }
@@ -131,7 +131,7 @@ struct Work {
 /// its caller needs `size`. `scale` is what that one makes it larger by, with its feet where they are.
 pub fn shape(classes: own List<Class>, name: String, given: List<Given>, size: (i32, i32), scale: f32) -> Shape ! String {
     let ready = classes.map(|_| false)
-    var w = Work { classes: classes, ready: ready, fields: [], nodes: [], piles: [], rows: [], animations: [], wanted: String(), steps: 0, fresh: 0 }
+    var w = Work { classes: classes, ready: ready, fields: [], nodes: [], piles: [], rows: [], animations: [], wanted: [], steps: 0, fresh: 0 }
     if w.classes.is_empty() { fail String("a shape needs a class") }
     let first = w.classes[0].name.copy()
     let (class, method) = try w.find(first, name, String())
@@ -153,14 +153,18 @@ pub fn shape(classes: own List<Class>, name: String, given: List<Given>, size: (
     return out
 }
 
-/// The animation that `class` keeps in `field`.
-pub fn animation(class: own Class, field: String) -> Animation ! String {
-    var w = Work { classes: [class], ready: [true], fields: [], nodes: [], piles: [], rows: [], animations: [], wanted: field.copy(), steps: 0, fresh: 0 }
+/// The animations that `class` keeps in `fields`, in that order. They all come out of one run through the class, which is most of the work.
+pub fn animations(class: own Class, fields: List<String>) -> List<Animation> ! String {
+    var w = Work { classes: [class], ready: [true], fields: [], nodes: [], piles: [], rows: [], animations: [], wanted: fields.copy(), steps: 0, fresh: 0 }
     let method = w.classes[0].method(String("<clinit>"), String()) else fail "{w.classes[0].name} has nothing"
     _ = try w.run(0, method, [], 0)
-    let last = w.fields.len()
-    if last > 0 { if let Whole(which) = w.fields[last - 1].1 { if w.fields[last - 1].0 == "{w.classes[0].name}.{field}" { return w.animations[which].copy() } } }
-    fail "{w.classes[0].name} has no animation {field}"
+    var out = List<Animation>()
+    for field in fields {
+        let at = w.fields.position(|f| f.0 == "{w.classes[0].name}.{field}") else fail "{w.classes[0].name} has no animation {field}"
+        let Whole(which) = w.fields[at].1 else fail "{w.classes[0].name}.{field} is no animation"
+        out.push(w.animations[which].copy())
+    }
+    return out
 }
 
 // What `MeshTransformer.scaling` does: larger, and down again to where the feet were.
@@ -433,7 +437,10 @@ impl Work {
                     let what = try self.classes[class].member(short)
                     let v = try pop(mut stack)
                     self.fields.push(("{what.owner}.{what.name}", v))
-                    if deep == 0 and what.name == self.wanted { return Value.Nothing }
+                    if deep == 0 and self.wanted.contains(what.name) {
+                        self.wanted.retain(|name| name != what.name)
+                        if self.wanted.is_empty() { return Value.Nothing }
+                    }
                     len = 3
                 },
                 182..=185 => {
