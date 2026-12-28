@@ -157,23 +157,25 @@ pub struct Piece {
     pub top: usize
 }
 
-/// A picture `side` wide and high with pieces of others on it, PNGs all. Between them one sees through it.
-pub fn sheet(side: usize, parts: List<(List<u8>, List<Piece>)>) -> List<u8> ! String {
-    let line = side * 4 + 1
+/// A picture `width` wide and `height` high with pieces of others on it, PNGs all. Between them one sees through it, and where a piece has nothing there
+/// is what the one before it has.
+pub fn sheet(width: usize, height: usize, parts: List<(List<u8>, List<Piece>)>) -> List<u8> ! String {
+    let line = width * 4 + 1
     var blank = List<u8>()
     for _ in 0usize..line { blank.push(0) }
     var rows = List<u8>()
-    for _ in 0usize..side { rows.extend(blank) }
+    for _ in 0usize..height { rows.extend(blank) }
     for (png, pieces) in parts {
         let p = try decode(png, MOST_PIXELS)
         for piece in pieces {
-            if piece.x + piece.width > p.width or piece.y + piece.height > p.height or piece.left + piece.width > side or piece.top + piece.height > side {
+            if piece.x + piece.width > p.width or piece.y + piece.height > p.height or piece.left + piece.width > width or piece.top + piece.height > height {
                 fail "a piece of a picture of {p.width} by {p.height} is over an edge"
             }
             for y in 0usize..piece.height {
                 for x in 0usize..piece.width {
                     let (r, g, b, a) = pixel(p, piece.x + x, piece.y + y)
                     let at = (piece.top + y) * line + 1 + (piece.left + x) * 4
+                    if a == 0 and rows[at + 3] != 0 { continue }
                     rows[at] = r
                     rows[at + 1] = g
                     rows[at + 2] = b
@@ -182,7 +184,7 @@ pub fn sheet(side: usize, parts: List<(List<u8>, List<Piece>)>) -> List<u8> ! St
             }
         }
     }
-    return try encode(side, side, rows)
+    return try encode(width, height, rows)
 }
 
 fn pixel(p: Decoded, x: usize, y: usize) -> (u8, u8, u8, u8) {
@@ -298,11 +300,17 @@ fn pictures_are_laid_on_one() ! String {
     let whole = Piece { x: 0, y: 0, width: 16, height: 16, left: 0, top: 0 }
     // The whole of it, and its last row twice farther down.
     let again = Piece { x: 0, y: 15, width: 16, height: 1, left: 20, top: 48 }
-    let p = try decode(try sheet(64, [(one.copy(), [whole, again]), (one.copy(), [Piece { x: 0, y: 15, width: 1, height: 1, left: 63, top: 63 }])]))
+    let p = try decode(try sheet(64, 64, [(one.copy(), [whole, again]), (one.copy(), [Piece { x: 0, y: 15, width: 1, height: 1, left: 63, top: 63 }])]))
     assert(p.width == 64 and p.height == 64 and p.channels == 4)
     for (x, y) in [(0usize, 15usize), (20usize, 48usize), (63usize, 63usize)] { assert(pixel(p, x, y) == (200, 100, 50, 255)) }
     for (x, y) in [(0usize, 0usize), (21usize, 48usize), (20usize, 63usize), (63usize, 0usize)] { assert(pixel(p, x, y).3 == 0) }
-    if let ok(_) = sheet(32, [(one, [Piece { x: 0, y: 0, width: 16, height: 16, left: 17, top: 0 }])]) { panic("it reaches over the edge") }
+    if let ok(_) = sheet(32, 32, [(one, [Piece { x: 0, y: 0, width: 16, height: 16, left: 17, top: 0 }])]) { panic("it reaches over the edge") }
+    // One over the other, on a picture that is wider than high.
+    let both = try decode(try sheet(32, 16, [(drawing(|_, y| y > 7), [whole]), (drawing(|x, _| x == 3), [whole])]))
+    assert(both.width == 32 and both.height == 16)
+    for (x, y, seen) in [(3usize, 2usize, true), (4usize, 2usize, false), (3usize, 9usize, true), (4usize, 9usize, true), (17usize, 9usize, false)] {
+        assert((pixel(both, x, y).3 == 255) == seen, "{x}, {y}")
+    }
 }
 
 @test
