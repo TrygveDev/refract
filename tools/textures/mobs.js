@@ -304,7 +304,7 @@ export const SHAPES = {
   fox: { ...FOUR_LEGS, classes: ['animal/fox/AdultFoxModel', 'animal/fox/FoxModel'] },
   fox_baby: { ...FOUR_LEGS, classes: ['animal/fox/BabyFoxModel', 'animal/fox/FoxModel'] },
   fox_sitting: { ...FOUR_LEGS, posed: 'fox', own: ['right_hind_leg', 'left_hind_leg'], classes: ['animal/fox/AdultFoxModel', 'animal/fox/FoxModel'], bones: ['body', 'head', ...PAWS], turned: SITTING_FOX },
-  fox_sleeping: { ...FOUR_LEGS, posed: 'fox', own: ['', 'head'], classes: ['animal/fox/AdultFoxModel', 'animal/fox/FoxModel'], bones: ['head'], without: PAWS, turned: SLEEPING_FOX },
+  fox_sleeping: { ...FOUR_LEGS, posed: 'fox', own: ['', 'head'], classes: ['animal/fox/AdultFoxModel', 'animal/fox/FoxModel'], bones: ['head', 'tail'], without: PAWS, turned: SLEEPING_FOX },
   fox_sitting_baby: { ...FOUR_LEGS, posed: 'fox_baby', classes: ['animal/fox/BabyFoxModel', 'animal/fox/FoxModel'], bones: ['body', 'head', ...PAWS], turned: SITTING_CUB },
   fox_sleeping_baby: { ...FOUR_LEGS, posed: 'fox_baby', own: ['', 'head'], classes: ['animal/fox/BabyFoxModel', 'animal/fox/FoxModel'], bones: ['head'], without: PAWS, turned: SLEEPING_CUB },
   bee: { ...BEE, classes: ['animal/bee/AdultBeeModel', 'animal/bee/BeeModel'], waves: beating(-0.2618) },
@@ -451,6 +451,15 @@ const FOX_SITS = 2
 const FOX_SLEEPS = 4
 const PANDA_SITS = 8
 const PANDA_LIES = 16
+// Two of a panda's genes only show if it has them twice (`Panda.Gene.getVariantFromGenes`): brown, 4, and weak, 5. What it has as its other gene.
+const BROWN_TOO = 32
+const WEAK_TOO = 64
+const GENES = [
+  { kinds: [...[0, BROWN_TOO, WEAK_TOO], 4, 4 + WEAK_TOO, 5, 5 + BROWN_TOO] },
+  { kinds: [4 + BROWN_TOO], gene: 'brown', whole: true },
+  { kinds: [5 + WEAK_TOO], gene: 'weak' },
+  ...[[1, 'lazy'], [2, 'worried'], [3, 'playful'], [6, 'aggressive']].map(([kind, gene]) => ({ kinds: [kind, kind + BROWN_TOO, kind + WEAK_TOO], gene }))
+]
 const BIOMES = ['desert', 'jungle', 'plains', 'savanna', 'snow', 'swamp', 'taiga']
 
 /**
@@ -494,8 +503,7 @@ export const TYPES = {
   hoglin: { baby: true },
   zoglin: { baby: true },
   ravager: {},
-  // The gene that shows, for most of them: a brown or a weak one has it twice, and only that is said here.
-  panda: { says: 'main_gene', baby: true, also: [['flags', 'bit', 8, PANDA_SITS], ['flags', 'bit', 16, PANDA_LIES]] },
+  panda: { says: 'main_gene', baby: true, also: [['flags', 'bit', 8, PANDA_SITS], ['flags', 'bit', 16, PANDA_LIES], ['hidden_gene', 'is', 4, BROWN_TOO], ['hidden_gene', 'is', 5, WEAK_TOO]] },
   dolphin: { baby: true },
   turtle: { baby: true },
   cod: {},
@@ -656,7 +664,7 @@ export const LOOKS = [
   { type: 'piglin', kinds: [0], baby: true, since: 735, shadow: 0.25, layers: [{ shape: 'piglin_baby', picture: 'piglin/piglin_baby' }] },
   { type: 'piglin_brute', kinds: [0], since: 751, shadow: 0.5, layers: [{ shape: 'piglin', picture: 'piglin/piglin_brute' }] },
   ...['fox', 'fox_snow'].flatMap((picture, kind) => ['', '_baby'].flatMap(age => [['', 0], ['_sitting', FOX_SITS], ['_sleeping', FOX_SLEEPS, FOX_SITS + FOX_SLEEPS]].map(([how, ...adds]) =>
-    ({ type: 'fox', kinds: adds.map(n => kind + n), baby: !!age, since: 477, shadow: age ? 0.2 : 0.4, layers: [{ shape: `fox${how}${age}`, picture: `fox/${picture}${age}` }] })))),
+    ({ type: 'fox', kinds: adds.map(n => kind + n), baby: !!age, since: 477, shadow: age ? 0.2 : 0.4, layers: [{ shape: `fox${how}${age}`, picture: `fox/${picture}${age}`, ...how === '_sleeping' && { face: `fox/${picture}_sleep${age}` } }] })))),
   // A bee's bits: 2 rolls, 4 has stung, 8 carries nectar.
   ...['bee', 'bee_nectar'].flatMap((picture, nectar) => ['', '_baby'].map(age => ({
     type: 'bee',
@@ -685,13 +693,14 @@ export const LOOKS = [
   { type: 'wandering_trader', kinds: [0], since: 477, shadow: 0.5, layers: [{ shape: 'wandering_trader', picture: 'wandering_trader/wandering_trader' }] },
   ...['hoglin', 'zoglin'].flatMap(type => ['', '_baby'].map(age => ({ type, kinds: [0], baby: !!age, since: 735, shadow: age ? 0.35 : 0.7, layers: [{ shape: `hoglin${age}`, picture: `hoglin/${type}${age}` }] }))),
   { type: 'ravager', kinds: [0], since: 477, shadow: 1.1, layers: [{ shape: 'ravager', picture: 'illager/ravager' }] },
-  ...[[[0, 4, 5]], [[1], 'lazy'], [[2], 'worried'], [[3], 'playful'], [[6], 'aggressive']].flatMap(([kinds, gene]) => ['', '_baby'].flatMap(age => (age ? [['', 0, PANDA_SITS, PANDA_LIES, PANDA_LIES + PANDA_SITS]] : [['', 0], ['_sitting', PANDA_SITS], ['_lying', PANDA_LIES, PANDA_LIES + PANDA_SITS]]).map(([how, ...adds]) => ({
+  ...GENES.flatMap(({ kinds, gene, whole }) => ['', '_baby'].flatMap(age => (age ? [['', 0, PANDA_SITS, PANDA_LIES, PANDA_LIES + PANDA_SITS]] : [['', 0], ['_sitting', PANDA_SITS], ['_lying', PANDA_LIES, PANDA_LIES + PANDA_SITS]]).map(([how, ...adds]) => ({
     type: 'panda',
     kinds: kinds.flatMap(kind => adds.map(n => kind + n)),
     baby: !!age,
     since: 477,
     shadow: age ? 0.45 : 0.9,
-    layers: [{ shape: `panda${how}${age}`, picture: `panda/panda${age}`, ...gene && { face: `panda/${age ? `${gene}_panda_baby` : `panda_${gene}`}` } }]
+    // A brown one is brown all over.
+    layers: [{ shape: `panda${how}${age}`, picture: `panda/panda${age}`, ...gene && { [whole ? 'picture' : 'face']: `panda/${age ? `${gene}_panda_baby` : `panda_${gene}`}` } }]
   })))),
   ...['dolphin', 'turtle'].flatMap(type => ['', '_baby'].map(age => ({ type, kinds: [0], baby: !!age, since: 393, shadow: age ? 0.35 : 0.7, layers: [{ shape: `${type}${age}`, picture: `${type}/${type}${age}` }] }))),
   { type: 'cod', kinds: [0], since: 393, shadow: 0.3, layers: [{ shape: 'cod', picture: 'fish/cod' }] },
@@ -921,9 +930,10 @@ export function dressMobs (pack, client, newest) {
     const made = wears && !isSquare(newest.read(file)) ? square(file, color ?? 0xFFFFFF, redder) : color === undefined ? copy(file) : repaint(file, color, redder)
     pack.files.set(`assets/refract/textures/${name.slice(8)}.png`, made)
   }
-  // The first model of a shape has its boxes, and the others are that one with another picture. A pack holds all names as they are, each four times, and there are
+  // The first model of a part has its boxes, and the others are that one with another picture. A pack holds all names as they are, each four times, and there are
   // thousands of these. So the others go by a number, and say nothing that the first says for them.
   const boxes = new Map()
+  const firsts = new Map()
   const known = new Map()
   // Puts the models of a family into the pack, with its pictures times `color`, and in `red` if it is hurt.
   const modelsOf = ({ models, layer: { shines } }, color, red) => models.map(({ shape, part, picture }) => {
@@ -936,10 +946,11 @@ export function dressMobs (pack, client, newest) {
     const name = `refract:item/mob/${called}`
     if (red) painted(name, file, color === undefined ? HURT[0] : times(HURT[0], color), HURT[1])
     else painted(name, file, protocol < SINCE.plainPictures && misread(newest.read(file)) ? color ?? 0xFFFFFF : color)
-    const first = `refract:item/mob/${shape}/${part}`
     const n = pictures.indexOf(called)
-    const model = n ? `refract:item/mob/${shape}/${n}_${part}` : first
-    pack.files.set(`assets/refract/models/${model.slice(8)}.json`, n ? text({ parent: first, textures: { 0: name } }) : made(shape, name, part, file, stands && shines ? how + 16 : how))
+    const model = `refract:item/mob/${shape}/${n ? `${n}_` : ''}${part}`
+    const first = firsts.get(`${shape}/${part}`) ?? model
+    firsts.set(`${shape}/${part}`, first)
+    pack.files.set(`assets/refract/models/${model.slice(8)}.json`, first === model ? made(shape, name, part, file, stands && shines ? how + 16 : how) : text({ parent: first, textures: { 0: name } }))
     return model
   })
   // Puts those of some layers into it, and gives the layers as the engine has them. What a mob wears isn't red with it, and what shines stays as it is.

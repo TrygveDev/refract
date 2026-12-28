@@ -46,7 +46,6 @@
 ///                                    and for each which bone, around which axis, how far, how often, from where and what more (`Wave`), in
 ///                                    ten-thousandths but for the first two. And text more fields of the same class, for what it does once in a while, with
 ///                                    spaces between. Out comes where its parts are joined and how they move (`bones.calx`)
-///               9 pictures on one:   how wide and high that is, how many pieces of the first go there, and for each: where it is from the left and from the
 ///               9 pictures on one:   how wide that is, how high, how many pieces of the first go there, and for each: where it is from the left and from the
 ///                                    top, how wide and high, and where it goes. Then how many more pictures there are, each as where in the
 ///                                    originals and so on, and its pieces
