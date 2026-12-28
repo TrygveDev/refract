@@ -351,8 +351,8 @@ impl<S> Ctx<S> {
     /// Tells the engine that the host has come back for the last time it was asked to (`Output.wakes`).
     pub fn woke(mut self) { self.effects.push(Effect.Woke) }
 
-    /// Has the host come back in some ticks, for a client that may say nothing until then. Step s773_774 hears of it as a `custom_payload`
-    /// on the channel `WAKE`, and has to take that. Others ask too, so it can come sooner.
+    /// Has the host come back in each of the next three ticks, for a client that may say nothing until then. Step s773_774 hears of it as a `custom_payload`
+    /// on the channel `WAKE`, and has to take that. Others ask too, so it can come more often.
     pub fn come_back(mut self) { self.effects.push(Effect.ComeBack) }
 
     /// Tells the engine whether the player is a spectator who would see the armor stands that show mobs before 1.19.4 (`likeness`).

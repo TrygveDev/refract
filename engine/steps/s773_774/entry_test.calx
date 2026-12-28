@@ -464,7 +464,7 @@ fn a_1_8_client_is_told_that_it_charges() {
     var s = new_store()
     serve(mut s, 47)
     s.spears.put(0, 36, true)
-    s.spears.used(0, 0)
+    s.spears.used(0)
     assert(s.spears.flags(1u8) == 1u8)
     serve(mut s, 107)
     assert(s.spears.flags(1u8) == 0u8)

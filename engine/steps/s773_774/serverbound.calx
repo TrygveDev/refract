@@ -8,7 +8,7 @@
 module steps.s773_774.serverbound
 
 import step.{Ctx, Handler}
-import steps.s773_774.clientbound.{action, goes_on, let_go}
+import steps.s773_774.clientbound.{action, let_go}
 import steps.s773_774.spears.{Click, is_spear}
 import steps.s773_774.store.{Store}
 import types.substitute.{peek}
@@ -125,9 +125,8 @@ pub struct UseItem {}
 
 impl Handler<Store> for UseItem {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let now = ctx.now()
-        ctx.store.spears.used(try ctx.r.varint(), now)
-        if ctx.store.spears.asks(now) { ctx.come_back() }
+        ctx.store.spears.used(try ctx.r.varint())
+        if ctx.store.spears.asks(ctx.now()) { ctx.come_back() }
         ctx.pass()
     }
 }
@@ -137,8 +136,9 @@ pub struct Pong {}
 
 impl Handler<Store> for Pong {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        match ctx.store.spears.answered(try ctx.r.i32()) {
-            some(next) => goes_on(mut ctx, next),
+        let ping = try ctx.r.i32()
+        match ctx.store.spears.answered(ping, ctx.now()) {
+            some(up) => if up { let_go(mut ctx) },
             none => ctx.pass(),
         }
     }

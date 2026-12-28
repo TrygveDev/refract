@@ -81,12 +81,12 @@ impl Player {
         return self.out.to_server.map(|p| (String(names[usize.wrap(p.id)]), if self.out.body(p).is_empty() { 0u8 } else { self.out.body(p)[0] }))
     }
 
-    // `ticks` go by, and the host comes back. What the client gets.
-    fn turn(mut self, ticks: i64) -> List<(String, List<u8>)> {
+    // `ticks` go by, and the host comes back, for the `last` time or not. What the client gets.
+    fn turn(mut self, ticks: i64, last: bool = true) -> List<(String, List<u8>)> {
         self.now += ticks
         self.t.clock(self.now)
         var w = Writer.new()
-        w.raw(wake_message(true))
+        w.raw(wake_message(last))
         return self.server("custom_payload", w)
     }
 }
@@ -108,8 +108,10 @@ fn the_arm_with_the_block_moves_after_the_one_with_the_torch() ! Error {
         var w = Writer.new()
         for n in [ME, 0, 1, 6] { w.varint(n) }
         assert(moves(p.server("swing_animation", w)) == 0 and p.out.wakes and p.out.wakes_each, "{client}")
-        for _ in 0..3 { assert(moves(p.turn(1)) == 0, "{client}") }
-        assert(p.out.wakes and moves(p.turn(1)) == 1 and not p.out.wakes and moves(p.turn(1)) == 0, "{client}")
+        // The host comes back in this tick and the next two, and is asked again as the last of them is too early.
+        assert(moves(p.turn(0, last: false)) == 0 and moves(p.turn(1, last: false)) == 0 and not p.out.wakes, "{client}")
+        assert(moves(p.turn(1)) == 0 and p.out.wakes and moves(p.turn(1, last: false)) == 0, "{client}")
+        assert(not p.out.wakes and moves(p.turn(1, last: false)) == 1 and not p.out.wakes and moves(p.turn(1)) == 0, "{client}")
         // The client tells of it, which is no punch.
         arm = Writer.new()
         arm.varint(0)
@@ -158,25 +160,24 @@ fn a_charge_ends_soon_after_the_button_is_up_on_a_client_that_stands_still() ! E
         w.raw([8, 0, 1, 255])
         _ = p.server("entity_metadata", w)
         if client >= 768 {
-            assert(p.turn(3).is_empty(), "{client}")
+            assert(p.turn(1).is_empty(), "{client}")
             continue
         }
-        // Twelve ticks with the button down.
-        for _ in 0..3 {
-            assert(p.turn(3).is_empty() and p.out.wakes, "{client}")
-            p.now += 1
-            p.t.clock(p.now)
-            _ = uses(mut p)
-            assert(not p.out.wakes, "{client}")
+        // Twelve ticks with the button down, in each of which the host comes back and the client answers. Every third is the last the host was asked for.
+        for tick in 1..=12 {
+            let told = p.turn(1, last: tick % 3 == 0)
+            assert(p.out.wakes == (tick % 3 == 0) and p.out.wakes_each == p.out.wakes, "{client}")
+            let got = answers(mut p, told)!
+            assert(got.is_empty(), "{client}")
+            if tick % 4 == 0 { assert(uses(mut p).any(|s| s.0 == "use_item") and not p.out.wakes, "{client}") }
         }
-        assert(p.turn(3).is_empty() and p.out.wakes, "{client}")
-        // And up. It is asked twice, and the server hears of it.
-        var told = p.turn(3)
-        let first = answers(mut p, told)!
-        assert(first.is_empty(), "{client}")
-        told = p.shown()
-        let last = answers(mut p, told)!
-        assert(last == [(String("block_dig"), RELEASE)], "{client}: {last.map(|s| "{s.0} {s.1}").join(", ")}")
-        assert(p.turn(3).is_empty() and not p.out.wakes, "{client}")
+        // And up: the server hears of it with the seventh answer.
+        for tick in 1..=7 {
+            let told = p.turn(1, last: tick % 3 == 0)
+            let got = answers(mut p, told)!
+            assert(got.len() == (if tick < 7 { 0 } else { 1 }), "{client}: {got.len()} at {tick}")
+            if tick == 7 { assert(got[0] == (String("block_dig"), RELEASE), "{client}: {got[0].0} {got[0].1}") }
+        }
+        assert(p.turn(1).is_empty() and not p.out.wakes, "{client}")
     }
 }

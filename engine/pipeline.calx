@@ -2707,7 +2707,7 @@ impl Translator {
     fn wakes(mut self, l: Likenesses, out: mut Output) {
         if not l.wakes(mut self.likeness) { return }
         out.wakes = true
-        out.wakes_each = l.wakes_each()
+        if l.wakes_each() { out.wakes_each = true }
     }
 
     // Sends the client what `likeness` has for it.
@@ -3395,10 +3395,14 @@ impl Translator {
                 Effect.Haunts(on) => self.likeness.haunt(on),
                 Effect.Woke => {
                     self.likeness.woke(self.digger.now)
+                    if self.doings.woken(self.digger.now) { self.moves_at = self.digger.now }
                     // A beat asks by itself, but there may have been one in this tick.
                     if let l = self.routes.value.likenesses.copy() { if not self.likeness.due(self.digger.now) { self.wakes(l, mut out) } }
                 },
-                Effect.ComeBack => out.wakes = true,
+                Effect.ComeBack => {
+                    out.wakes = true
+                    out.wakes_each = true
+                },
                 Effect.Resend => {
                     // What is kept back is translated as it is let go.
                     let kept = if let h = self.held { not h.is_open() } else { false }

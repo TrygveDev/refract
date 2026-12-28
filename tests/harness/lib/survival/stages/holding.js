@@ -235,13 +235,12 @@ export default {
         await start(item)
         walks = []
         const during = await hold(ctx, 900, { during: usesIt })
-        // Refract tells for a spear up to 1.21.10. A game before 1.21.2 that stands quite still says nothing, so it is
-        // asked twice when the next use is overdue.
-        const patience = 1000 + (what === 'iron_spear' && protocol >= 107 && protocol < 768 ? 4 * (ctx.options.latency ?? 0) : 0)
-        const after = !await ctx.until(() => !usesIt(), patience)
+        // Refract tells for a spear up to 1.21.10. A game before 1.21.2 that stands quite still says nothing by itself, so
+        // it is asked in every tick (`engine/steps/s773_774/spears.calx`).
+        const after = !await ctx.until(() => !usesIt(), 1000)
         seen[what] = during && !after
         if (!during) ctx.problem(`${what}: held for 0.9 s, and nobody sees it used`)
-        if (after) ctx.problem(`${what}: still used ${patience / 1000} s after the button was let go`)
+        if (after) ctx.problem(`${what}: still used a second after the button was let go`)
         // A spear is a sword there, which has no way to be used by itself.
         const up = what === 'iron_spear' && protocol >= 768 && protocol < 774
         if ((heldUp === 'block') !== up) ctx.problem(`${what}: others are ${up ? 'not ' : ''}told to hold it up as a shield is`)

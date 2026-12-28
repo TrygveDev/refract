@@ -73,7 +73,8 @@ const SWING_TICKS: i32 = 6
 const HALF_A_SWING: i64 = 2
 /// How many ticks behind it the game surely takes one of the other arm: the third tick must be over, and the client's own word may have come up to a tick late.
 const NEXT_SWING: i64 = 4
-/// How long the host needs to come back three times (`Output.wakes_each`).
+/// How many ticks the host needs at least to come back three times (`Output.wakes_each`), and at most.
+const SOONEST: i64 = 2
 const TURNS: i64 = 3
 const UNANSWERED: i64 = 100
 
@@ -196,6 +197,13 @@ impl Doings {
     /// The tick by which it goes or the host has to be asked again, or `never`.
     pub fn next(self, never: i64) -> i64 {
         return if self.holds() { (self.moved_at + NEXT_SWING).min(self.asked_at + TURNS) } else { never }
+    }
+
+    /// The host has come back at tick `now` for the last time it was asked to, maybe by another. Whether the swing still waits, and the host is to be asked again.
+    pub fn woken(mut self, now: i64) -> bool {
+        if not self.holds() or now - self.asked_at < SOONEST { return false }
+        self.asked_at = now - TURNS
+        return true
     }
 
     /// Whether the host is to come back for it, at tick `now`. It has been asked then.
@@ -622,9 +630,15 @@ fn an_arm_waits_until_the_other_is_through() ! Error {
         assert(d.asks(41) and not d.asks(42) and not d.asks(43) and not goes(old, mut d, 43) and d.asks(44))
         let told = old.swings_now(mut d, 44)!
         assert(told.id == 2 and told.body == swing(then) and not d.holds() and not goes(old, mut d, 45))
+        // Nobody waits for the host any longer.
+        assert(not d.woken(45))
         // The client answers for it.
         assert(old.stops(mut d, 0, [u8.wrap(then)], 46) and not old.stops(mut d, 0, [u8.wrap(then)], 47))
     }
+    // The host was quicker than it can be slow, and its last turn comes before the swing can go. One for another counts for nothing.
+    var quick = Doings { player: 9 }
+    _ = old.stops(mut quick, 0, [1], 40)
+    assert(old.again(mut quick, 2, swing(0), 40) and quick.asks(40) and not quick.woken(41) and quick.woken(42) and quick.asks(42) and not quick.woken(43) and goes(old, mut quick, 44))
     // The player's own game moves the first arm again meanwhile, or the one that waits, or goes elsewhere.
     var d = Doings { player: 9 }
     _ = old.stops(mut d, 0, [1], 40)

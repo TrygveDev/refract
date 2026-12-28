@@ -14,7 +14,7 @@ import std.nbt.{Tag}
 import step.{Ctx, Handler, WAKE}
 import steps.s773_774.ridden
 import steps.s773_774.ridden.{BYTE, FLOAT, HEALTH, MOB_FLAGS, NO_AI, SADDLE, sits_on_a_horse}
-import steps.s773_774.spears.{Next, is_spear}
+import steps.s773_774.spears.{is_spear}
 import steps.s773_774.store.{Anger, Nautilus, PLAYER, Store, ZOMBIE_NAUTILUS, is_anger, keeps, new_mount}
 import types.item.{SetOf}
 import types.metadata
@@ -68,20 +68,6 @@ pub fn let_go(ctx: mut Ctx<Store>) {
     action(mut ctx, 5)
 }
 
-/// Does what is `next` for a spear that is used.
-pub fn goes_on(ctx: mut Ctx<Store>, next: Next) {
-    match next {
-        Next.Nothing => {},
-        Next.Wait => ctx.come_back(),
-        Next.Ask(ping) => {
-            var w = Writer.new()
-            w.i32(ping)
-            ctx.to_client("ping", w)
-        },
-        Next.LetGo => let_go(mut ctx),
-    }
-}
-
 /// `custom_payload`: only watched, for the host that has come back (`Ctx.come_back`).
 pub struct Payload {}
 
@@ -91,8 +77,13 @@ impl Handler<Store> for Payload {
             ctx.pass()
             return
         }
-        let next = ctx.store.spears.turn(ctx.now())
-        goes_on(mut ctx, next)
+        let (ping, again) = ctx.store.spears.turn(ctx.now(), try ctx.r.bool())
+        if again { ctx.come_back() }
+        if let id = ping {
+            var w = Writer.new()
+            w.i32(id)
+            ctx.to_client("ping", w)
+        }
     }
 }
 
@@ -134,6 +125,7 @@ impl Handler<Store> for SetTime {
         if ctx.store.spears.second() {
             let_go(mut ctx)
         }
+        if ctx.store.spears.asks(ctx.now()) { ctx.come_back() }
     }
 }
 
