@@ -57,6 +57,8 @@ const POLISHED_DEEPSLATE: i32 = 36304
 const RESIN_BRICKS: i32 = 11069
 const DEAD_BUSH_ITEM: i32 = 256
 const LITTER_ITEM: i32 = 343
+/// The first and the last icicle.
+const ICICLES: (i32, i32) = (35643, 35682)
 const MOSS_ITEM: i32 = 345
 
 const LOADED: i32 = 0
@@ -3896,7 +3898,7 @@ fn a_side_a_lid_and_crossed_planes_are_told_apart() {
         // How many models are stretched and turned each way, and in how many states there are two.
         var turned = List<i32>()
         for _ in 0..11 { turned.push(0) }
-        var (twos, rings) = (0, 0)
+        var (twos, rings, rimed) = (0, 0, 0)
         for (first, count) in coats.runs() {
             for state in first..first + count {
                 let (_, models) = coats.of(state) else continue
@@ -3907,8 +3909,13 @@ fn a_side_a_lid_and_crossed_planes_are_told_apart() {
                         assert(m.side == 0 and m.stretched == 0 and state >= COPPER_CHEST and state < COPPER_CHEST + chests, "{client}: {state}")
                         lids += 1
                     }
-                    if m.stretched > 0 { assert(m.side == 0 and models.len() <= 2, "{client}: {state}") }
+                    if m.stretched > 0 { assert(m.side == 0 and models.len() <= 3, "{client}: {state}") }
                     turned[usize.wrap(m.stretched)] += 1
+                }
+                if models.len() == 3 and models.any(|m| m.stretched > 0) {
+                    // An icicle under or on a block it has frozen to: its end, the rime around it, and its middle.
+                    assert(state >= ICICLES.0 and state <= ICICLES.1 and models[0].stretched == 0 and models[1].stretched == 0 and models[2].stretched == 1, "{client}: {state}")
+                    rimed += 1
                 }
                 if models.len() == 2 and models[0].stretched > 0 {
                     // The two planes of a crystal on a wall, or of a chain that lies.
@@ -3922,6 +3929,8 @@ fn a_side_a_lid_and_crossed_planes_are_told_apart() {
             }
         }
         assert(lids == chests and sides > 0 and turned[1] > 0 and twos > 0, "{client}: {sides}, {lids}, {turned}, {twos}")
+        // From 1.21.9 on an icicle is a block.
+        assert((rimed > 0) == (client < 773), "{client}: {rimed}")
         // A copper torch, on a floor and on a wall, is newer than 1.21.8, and so is a copper lantern. A crystal on a wall is newer than all.
         assert((rings > 0) == (client <= 772), "{client}: {rings} lanterns")
         for way in 2..11 { assert((turned[usize.wrap(way)] > 0) == (way >= 7 or client <= 772), "{client}: {turned}") }
