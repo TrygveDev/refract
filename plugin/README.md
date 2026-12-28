@@ -36,11 +36,11 @@ The numbers say how much of 26.4.1 they see, hear and use as it really is, once 
 | Version | Joins and plays | Blocks | Items | Mobs | Sounds | Use | What works differently |
 |---|:---:|---:|---:|---:|---:|---:|---|
 | 26.4 to 26.4.1 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | Nothing |
-| 26.1 to 26.3 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 99 % | 🟩 99 % | From more than 32 blocks away, some newer blocks look like a similar older one. |
-| 1.21.9 to 1.21.11 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 99 % | 🟩 98 % | From more than 32 blocks away, some newer blocks look like a similar older one. |
-| 1.21.2 to 1.21.8 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 98 % | 🟩 97 % | Players don't see their own spear being charged (1.21.3 and older). From more than 32 blocks away, some newer blocks look like a similar older one. |
-| 1.19.4 to 1.21.1 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 94 % | 🟩 98 % | 🟩 97 % | Players don't see a spear being charged. From more than 32 blocks away, some newer blocks look like a similar older one. |
-| 1.19 to 1.19.3 | ✅ | 🟩 97 % | 🟩 100 % | 🟨 88 % | 🟩 98 % | 🟩 96 % | These players can't chat on a server in online mode until the owner changes one setting (1.19.2 and older). Without the resource pack, the smithing table opens as a hopper. Players don't see a spear being charged. From more than 32 blocks away, some newer blocks look like a similar older one. |
+| 26.1 to 26.3 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 100 % | 🟩 99 % | From more than 32 blocks away, some newer blocks look like a similar older one. |
+| 1.21.9 to 1.21.11 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 100 % | 🟩 98 % | From more than 32 blocks away, some newer blocks look like a similar older one. |
+| 1.21.2 to 1.21.8 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 97 % | Players don't see their own spear being charged (1.21.3 and older). From more than 32 blocks away, some newer blocks look like a similar older one. |
+| 1.19.4 to 1.21.1 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 94 % | 🟩 99 % | 🟩 97 % | Players don't see a spear being charged. From more than 32 blocks away, some newer blocks look like a similar older one. |
+| 1.19 to 1.19.3 | ✅ | 🟩 97 % | 🟩 100 % | 🟨 88 % | 🟩 99 % | 🟩 96 % | These players can't chat on a server in online mode until the owner changes one setting (1.19.2 and older). Without the resource pack, the smithing table opens as a hopper. Players don't see a spear being charged. From more than 32 blocks away, some newer blocks look like a similar older one. |
 | 1.17 to 1.18.2 | ✅ | 🟩 97 % | 🟩 100 % | 🟨 84 % | 🟩 97 % | 🟩 95 % | These players can't chat on a server in online mode until the owner changes one setting. Without the resource pack, the smithing table opens as a hopper. Players don't see a spear being charged. From more than 32 blocks away, some newer blocks look like a similar older one. |
 | 1.14 to 1.16.5 | ✅ | 🟩 95 % | 🟩 100 % | 🟨 82 % | 🟩 96 % | 🟩 90 % | Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. Without the resource pack, the smithing table opens as a hopper. Players don't see a spear being charged. From more than 32 blocks away, some newer blocks look like a similar older one. |
 | 1.13 to 1.13.2 | ✅ | 🟩 95 % | 🟩 99 % | 🟨 81 % | 🟩 96 % | 🟨 87 % | A lectern opens as the book on it. Without the resource pack, some newer windows, such as the loom's, open as older ones. Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. Players don't see a spear being charged. From more than 32 blocks away, some newer blocks look like a similar older one. |
@@ -170,19 +170,19 @@ A player downloads the sounds once, together with the textures (up to 4 MB), and
 | 1.8 to 1.12.2 | 12 to 13 MB |
 | 1.13 to 1.15.2 | 10 to 11 MB |
 | 1.16 to 1.18.2 | 9 MB |
-| 1.19 to 1.20.2 | 6 to 7 MB |
-| 1.20.3 to 1.21.4 | 4 to 5 MB |
-| 1.21.5 to 26.1.2 | 1 to 4 MB |
-| 26.2 and 26.3 | less than 1 MB |
+| 1.19 to 1.20.2 | 8 MB |
+| 1.20.3 to 1.21.10 | 6 to 8 MB |
+| 1.21.11 to 26.1.2 | 5 to 6 MB |
+| 26.2 and 26.3 | 2 MB |
 
-With 10 Mbit/s, 13 MB takes ten seconds. Every newer sound is in there but one kind: new music discs play an old one, since they alone would be up to 19 MB more.
+With 10 Mbit/s, 13 MB takes ten seconds. From 1.21.6 on every newer sound is in there. Before that some newer music discs play an old one, and up to 1.18.2 all of them, since they would be up to 19 MB more.
 
 The server hands them out itself, and fetches as much from Mojang once for each version that comes by. They stay in `plugins/refract/files/textures/sounds`, a file of
-0.6 to 17 MB for each version that has been there, some 240 MB if it was every one. While it runs, Calcite keeps a copy of each beside them. When an update of Refract changes them, the server makes those files again as it starts, and nobody has to come first.
+2 to 17 MB for each version that has been there, some 280 MB if it was every one. While it runs, Calcite keeps a copy of each beside them. When an update of Refract changes them, the server makes those files again as it starts, and nobody has to come first.
 
 - **Your own steps, and the blocks you dig, break and place yourself,** still sound like the block an older game shows. A game plays these by itself. When somebody else walks, builds or breaks a block, you hear the real sound.
 - **On [1.8](#newer-textures-on-18)** they come with the pack a player turns on there. The file for those who put it in themselves has none.
-- **On a server with [a pack of its own](#a-resource-pack-of-your-own)** or of another plugin players on 1.20.2 and older get them in one file with that pack. There is room for that in most versions if yours has up to 23 MB, in half of them with 25, and in none if it has 45 or more.
+- **On a server with [a pack of its own](#a-resource-pack-of-your-own)** or of another plugin players on 1.20.2 and older get them in one file with that pack. There is room for that in every version if yours has up to 14 MB, in 8 of the 18 downloads with 25, and in none if it has 43 or more.
 - `newer_sounds = false` in [the settings](#settings) turns them off, for a server that pays for what it sends. The textures stay.
 
 Which sounds each version has, from its own game and from the pack: [every sound](../docs/SOUNDS.md).
