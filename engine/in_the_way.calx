@@ -25,6 +25,9 @@ import wire.{Position, Reader, Writer}
 pub const CHANNEL: str = "refract:aim"
 const MAX_STRING: i32 = 32767
 
+// From here on a run of `AIMS` names an earlier block.
+const LIKE: u32 = 0x8000
+
 /// What `BOXES` counts in.
 const GRID: f64 = 160.0
 
@@ -57,7 +60,10 @@ fn says(state: i32) -> i32 {
         let middle = (low + high) / 2usize
         if i32.wrap(AIMS[middle] >> 16) <= state { low = middle } else { high = middle }
     }
-    return i32.wrap(AIMS[low] & 0xFFFF)
+    let kind = AIMS[low] & 0xFFFF
+    if kind < LIKE { return i32.wrap(kind) }
+    // As that state of an earlier block, which has runs of its own.
+    return says(i32.wrap(AIMS[usize(kind - LIKE)] >> 16) + state - i32.wrap(AIMS[low] >> 16))
 }
 
 /// What a look from `eye` along `yaw` and `pitch`, in degrees, meets of the server's block `state` at `at`, as 1.8 shows it.
@@ -158,7 +164,14 @@ impl InTheWay {
 const STONE: i32 = 1
 const WATER: i32 = 89
 const SHORT_GRASS: i32 = 2363
-const FENCE: i32 = 9048
+// Cherry fences, one alone and one with others to the west and the east, a wall of polished calcite with one to the north, a glass pane from west to east, a torch on a wall to the west, and a
+// brewing stand.
+const FENCE: i32 = 16618
+const ALONE: i32 = 16635
+const WALL: i32 = 31898
+const PANE: i32 = 10461
+const TORCH: i32 = 4930
+const BREWING_STAND: i32 = 11599
 
 // The side met, or -1 past it and -2 where that isn't known, and how far off.
 fn side_of(met: Met) -> (i32, f64) {
@@ -183,14 +196,27 @@ fn a_look_meets_the_near_side_of_a_block() {
     // Beside it, behind the player, and from inside.
     assert(side_of(meets((1.5, 64.5, 0.5), 0.0, 0.0, at, STONE)).0 == -1 and side_of(meets(eye, 180.0, 0.0, at, STONE)).0 == -1)
     assert(side_of(meets((0.5, 64.5, 3.5), 0.0, 0.0, at, STONE)).0 == -2)
-    // Water is looked through, and nobody knows where a fence is met.
-    assert(side_of(meets(eye, 0.0, 0.0, at, WATER)).0 == -1 and side_of(meets(eye, 0.0, 0.0, at, FENCE)).0 == -2)
+    // Water is looked through, and nobody knows where a brewing stand is met.
+    assert(side_of(meets(eye, 0.0, 0.0, at, WATER)).0 == -1 and side_of(meets(eye, 0.0, 0.0, at, BREWING_STAND)).0 == -2)
     let Met.Side(_, _, place, gives) = meets((0.25, 64.75, 0.5), 0.0, 0.0, at, STONE) else panic("nothing is there")
     assert(place == [0.25f32, 0.75f32, 0.0f32] and not gives)
     // Grass gives way, and the look goes over its top.
     let Met.Side(_, _, _, away) = meets(eye, 0.0, 0.0, at, SHORT_GRASS) else panic("no grass is there")
     assert(away and side_of(meets((0.5, 64.9, 0.5), 0.0, 0.0, at, SHORT_GRASS)).0 == -1)
     assert(goes(at, 2, false) == some(Position { x: 0, y: 64, z: 2 }) and goes(at, 2, true) == some(Position { x: 0, y: 64, z: 3 }))
+}
+
+@test
+fn a_look_goes_past_what_is_narrow() {
+    let south = |x: f64, y: f64, state: i32| side_of(meets((x, y, 0.0), 0.0, 0.0, Position { x: 0, y: 64, z: 3 }, state))
+    // A post is four sixteenths wide, and reaches to its neighbors.
+    assert(south(0.5, 64.5, ALONE) == (2, 3.375) and south(0.1, 64.5, ALONE).0 == -1)
+    assert(south(0.1, 64.5, FENCE) == (2, 3.375))
+    // A wall is wider, and this one reaches toward the player.
+    assert(south(0.3, 64.5, WALL) == (2, 3.0) and south(0.2, 64.5, WALL).0 == -1)
+    assert(south(0.1, 64.5, PANE) == (2, 3.4375))
+    // A torch that leans from the wall in the west.
+    assert(south(0.1, 64.5, TORCH) == (2, 3.35) and south(0.5, 64.5, TORCH).0 == -1 and south(0.1, 64.1, TORCH).0 == -1)
 }
 
 @test
