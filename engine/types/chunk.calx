@@ -140,6 +140,14 @@ fn walk(ids: Ids, r: mut Reader, w: mut Writer, marked: List<bool>, count: i32) 
     return found
 }
 
+/// Copies the biomes `/fillbiome` changed in a chunk (`chunk_biomes`): the biomes of each of its sections, back to back, with the count of
+/// longs 1.21.4 and older read in front of them. The source is 1.21.5, which has none.
+pub fn biomes_counted(r: mut Reader, w: mut Writer) ! Error {
+    while r.left() > 0usize {
+        _ = try container(mut r, mut w, BIOMES, BIOME_INDIRECT_MAX, false, true)
+    }
+}
+
 /// Copies the `n` block entities of a chunk whose type `ids` has an ID for, with that one, and gives how many those are. Their data
 /// has a root in form `form`.
 pub fn map_kinds(ids: Ids, form: Form, n: i32, r: mut Reader, w: mut Writer) -> i32 ! Error {
