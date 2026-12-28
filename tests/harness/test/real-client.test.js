@@ -170,6 +170,13 @@ test('what the sound engine says by itself at a change of world is let through, 
     assert.equal(errors(troubles([said])).length, 1)
   }
 
+  // 1.21.6 says it as it goes to a server too, however long ago it left the last one. Another version, three seconds later or before it goes, is an error.
+  const goes = (s) => `[13:59:${s}] [Render thread/INFO]: Connecting to 127.0.0.1, 25570`
+  assert.deepEqual(withoutSoundEngine([goes(47), line], [], '1.21.6'), { kept: [goes(47)], heard: { [words]: 1 } })
+  for (const [s, version] of [[46, '1.21.6'], [50, '1.21.6'], [48, '1.21.8'], [48, '1.21.4']]) {
+    assert.deepEqual(withoutSoundEngine([goes(s), line], [], version), { kept: [goes(s), line], heard: {} })
+  }
+
   // 1.13 gives its sound engine a thread without a name, a new one each time the sound starts.
   const start = (n) => `[13:07:3${n % 10}] [Thread-${n}/INFO]: OpenAL initialized.`
   const pair = (n) => [`[13:07:59] [Thread-${n}/ERROR]: Error in class 'Source'`, `[13:07:59] [Thread-${n}/ERROR]: Channel null in method 'stop'`]
