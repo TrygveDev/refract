@@ -200,12 +200,17 @@ export function brewed (protocol, server) {
 // The first protocols whose game looks into a box and into a bundle. Refract writes above the lore of an older one what is in it.
 const LOOKS_INTO = { 'minecraft:container': 315, 'minecraft:bundle_contents': 755 }
 
+/** Whether a server stack has its tooltip say nothing of `part`, or nothing at all. */
+function hides (server, part) {
+  const { hide_tooltip: all, hidden_components: parts = [] } = server.components['minecraft:tooltip_display'] ?? {}
+  return Boolean(all) || parts.includes(part)
+}
+
 /** The numbers that the lines about what is in a server stack have to say, one for each stack in it, or null where the game needs none. */
 export function packed (protocol, server) {
   const c = server.components
-  const { hide_tooltip: all, hidden_components: parts = [] } = c['minecraft:tooltip_display'] ?? {}
   const key = Object.keys(LOOKS_INTO).find(k => protocol < LOOKS_INTO[k] && c[k]?.length)
-  if (!key || all || parts.includes(key)) return null
+  if (!key || hides(server, key)) return null
   return c[key].map(entry => Number((entry.item ?? entry).count ?? 1))
 }
 
@@ -228,7 +233,8 @@ function unpacked (counts, lore) {
 
 export const describe = s => s ? `${s.count} ${s.name}${s.variant ? `:${s.variant}` : ''}${s.customName ?? s.itemName ? ` "${s.customName ?? s.itemName}"` : ''}` : 'nothing'
 
-// The mace of 1.20.5 and 1.20.6 hits otherwise than today's, so its stack says today's numbers itself, as lines (`numbers.calx`).
+// The mace of 1.20.5 and 1.20.6 hits otherwise than today's, so its stack says today's numbers itself, as lines (`numbers.calx`), unless
+// its tooltip says nothing of them.
 const MACE_OF_ITS_OWN = 766
 const NUMBERS = ['', '<item.modifiers.mainhand>', ' <attribute.modifier.equals.0>', ' <attribute.modifier.equals.0>']
 
@@ -263,7 +269,7 @@ export function stackProblems (protocol, server, raw) {
   const { lines: listed, problems } = inside ? unpacked(inside, client.lore) : { lines: 0, problems: [] }
   out.push(...problems)
   const above = client.lore.splice(0, lines.length).map(spoken)
-  if (server.name === 'mace' && protocol === MACE_OF_ITS_OWN) {
+  if (server.name === 'mace' && protocol === MACE_OF_ITS_OWN && !hides(server, 'minecraft:attribute_modifiers')) {
     const numbers = client.lore.splice(-NUMBERS.length)
     if (numbers.join('\n') !== NUMBERS.join('\n')) out.push(`a mace should say its damage and speed of today below everything else, and says ${JSON.stringify(numbers)}`)
   }

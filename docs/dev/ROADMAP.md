@@ -59,6 +59,9 @@ What somebody saw who looked at whole evenings in Mojang's own games, worst firs
   stand-in's item by itself, and tells the server only when it finds one (`Minecraft.pickBlock`, 1.21.3 jar). *Read in code.* So nobody hears of the click, and there is nothing to put right. In creative it says what it took, and there `engine/picks.calx` puts it
   right. Still a stand-in there: a block picked with the control key held, which comes with what is in it, and one picked while swimming or gliding, when
   the eyes are lower than the plugin takes them to be.
+- **A game from 1.9 to 1.13.2 stands still about twice as long as with 0.3.0 while it loads the pack**, the first time for 5 to 18 seconds on a slow computer ([numbers](LEGACY_TEXTURES.md#6-size-and-time)). A game up to 1.12.2 that needs more than 30 seconds loses the connection, as Calcite waits no longer for a sign of life. *Measured.* Most of what
+  came is the sheets of newer mobs, of which a model uses a quarter. Cut down to the corner that is used they and the windows would take 2.0 times 2048x1024 to 1.5, and with only the parts that are used, laid side by side, to less than 1. Every model of a mob then has to know where its part went.
+  Start: `painted` in `tools/textures/mobs.js`, `squared` in `engine/textures/picture.calx`.
 - **A pack of the server's own over 25 MB**, or over what the owner has set, 50 at most, goes to players on 1.20.2 and older without the newer textures. Why, and how smaller ones are joined, is in
   [LEGACY_TEXTURES](LEGACY_TEXTURES.md#one-pack-out-of-the-servers-and-ours).
 - **The first player on 1.20.3 to 1.21.8 beside a server's own pack of an old format** plays that visit without the newer textures. Those games hold both packs, but
@@ -238,7 +241,7 @@ packets. What is left:
 - **What the pictures of windows lack**: the bar of the stonecutter and the loom can't be dragged and takes no wheel up to 1.13.2, since a game tells nobody of either in a chest. The armor stand of the smithing table, the nautilus and
   the map on the cartography table's sheet are drawn by the newer game, not by a picture.
 - **The inventory key in a boat with a chest** opens the player's own inventory from 1.12 to 1.18.2. The game says nothing to the server then, unless the player sits on a horse. Who rides a nautilus does, on one that nobody sees
-  (`engine/steps/s773_774/ridden.calx`). In a boat that isn't possible, since the player's own game steers it. *Read in code.*
+  (`engine/steps/s773_774/ridden.calx`). In a boat that isn't possible, since the player's own game steers it. *Seen in Mojang's own game* on 1.16.5 and 1.18.2.
 - **The bar in the saddle of a nautilus** doesn't turn dark for the two seconds until it can dash again, from 1.9 to 1.21.10: only a camel's does, and that one waits longer. *Seen in Mojang's own games.* On 1.8 a nautilus doesn't dash and shows no hearts, as nothing is done there yet.
 - **A dialog's long text is typed in the chat** up to 1.21.5, because the line of the anvil that shorter ones are written in has room for 30 to 50 letters. A dialog while the
   player joins, before they are in the world, isn't shown: a game that old can show nothing there but a question about a pack. Start: `engine/steps/s770_771/dialogs.calx`.

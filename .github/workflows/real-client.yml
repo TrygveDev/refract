@@ -366,6 +366,12 @@ jobs:
           retention-days: 14
           compression-level: 1
 
+      - uses: ./.github/actions/table
+        if: always() && strategy.job-total == 1
+        with:
+          runs: ${{ runner.temp }}/out
+          sheets: ${{ inputs.sheets }}
+
   # Not the game but the harness's bots, for what only Linux shows, such as a hot restart.
   bots:
     name: Bots ${{ matrix.number }} (${{ matrix.program }})
@@ -469,51 +475,20 @@ jobs:
             ${{ runner.temp }}/bots/**/*.png
           retention-days: 14
 
+  # Behind several machines. One alone has said it all itself, so nobody waits for another machine.
   table:
     name: Table
-    needs: client
-    if: always() && needs.client.result != 'skipped'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: '{client-*,together}'
-          path: ${{ runner.temp }}/runs
-      - name: One line a version
-        run: node tests/harness/bin/real-client-table.js "$RUNNER_TEMP/runs" | tee table.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: table
-          path: table.md
-          retention-days: 14
-
-  # For a person who looks at how a scene is on many versions: one file to fetch, and one picture to open for each moment.
-  sheets:
-    name: The versions beside each other
-    needs: client
-    if: always() && inputs.sheets && needs.client.result != 'skipped'
+    needs: [build, client]
+    if: always() && needs.client.result != 'skipped' && fromJSON(needs.build.outputs.machines || '[]')[1]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/display
       - uses: actions/download-artifact@v4
         with:
           pattern: '{client-*,together}'
           path: ${{ runner.temp }}/runs
-      - name: Put them together
-        run: |
-          command -v montage > /dev/null || bash .github/scripts/install-display.sh install "$RUNNER_TEMP/display-debs" "$RUNNER_TEMP/display"
-          # One artifact alone is laid down without a folder of its own.
-          node tests/harness/bin/side-by-side.js --out "$RUNNER_TEMP/sheets" "$RUNNER_TEMP/runs" | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        if: always()
+      - uses: ./.github/actions/table
         with:
-          name: sheets
-          path: |
-            ${{ runner.temp }}/sheets/*.jpg
-            ${{ runner.temp }}/sheets/index.txt
-          retention-days: 14
-          compression-level: 1
+          runs: ${{ runner.temp }}/runs
+          sheets: ${{ inputs.sheets }}

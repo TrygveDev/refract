@@ -111,7 +111,8 @@ export function converse (xlate, protocol, packets) {
  * the same session. Returns what came of each, `[first, second]`. `first` has its `problems` only at the end, as standard error may lag behind.
  */
 export async function converseTwice (xlate, protocol, packets, answer, pack = false) {
-  // Every game gets a keep-alive, so when this one is through, so is all before it.
+  // Every game gets a keep-alive, so when this one is through, so is all before it. For a game that has just said yes to a pack the server has its answer
+  // right behind it.
   const last = Buffer.concat([encodeVarInt(packetTable(server, 'play', 'toClient').byName.get('keep_alive')), Buffer.alloc(8, 1)])
   const asked = [...packets, [0, last]]
   const child = spawn(xlate, session(protocol, pack), { stdio: 'pipe' })
@@ -157,11 +158,11 @@ export async function converseTwice (xlate, protocol, packets, answer, pack = fa
     child.kill()
   }
 }
-/** Whether `tail`, the last bytes there are, ends with a whole frame, of less than 64 bytes, that came of packet `number`. */
+/** Whether `tail`, the last bytes there are, ends with a whole frame, of less than 64 bytes and to either side, that came of packet `number`. */
 function ends (tail, number) {
-  const label = Buffer.concat([Buffer.from([0]), encodeVarInt(number)])
+  const label = encodeVarInt(number)
   for (let at = 1; at < tail.length; at++) {
-    if (tail[at - 1] === tail.length - at && tail.subarray(at, at + label.length).equals(label)) return true
+    if (tail[at - 1] === tail.length - at && tail[at] <= 1 && tail.subarray(at + 1, at + 1 + label.length).equals(label)) return true
   }
   return false
 }

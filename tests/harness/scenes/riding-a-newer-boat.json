@@ -55,6 +55,7 @@
     {"shot": "out of it for the fourth time"},
     {"stand": [0.5, 0, -7.2], "look": [0.5, 0, -5]},
     {"wait": 500},
+    {"command": "execute as @e[tag=ours] at @s run tp @s ~ ~ ~0.1"},
     {"right": 80},
     {"wait": 900},
     {"command": "ride Other mount @e[tag=ours,limit=1]"},
