@@ -75,7 +75,7 @@ import gen.looks.{RECIPE}
 import std.hash.{sha256}
 import std.zip.{Zip as Reading}
 import std.zlib.{crc32}
-import textures.bones.{FILLED, FROM_BEHIND, Role, act_of, bones, from_behind, sheet_of, walk_of, worn}
+import textures.bones.{AFLOAT, Afloat, FILLED, FROM_BEHIND, Role, act_of, afloat, bones, from_behind, sheet_of, uncolored, walk_of, worn}
 import textures.classes.{Class}
 import textures.cutout.{Cloth, cut_out}
 import textures.looks.{packs, place_of}
@@ -858,6 +858,14 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         }
         // Whether the head of an armor stand wears it, and how (`FROM_BEHIND` and what follows it).
         let worn_as = if kind == 7 { u32.wrap(try r.varint()) } else { 0 }
+        var boat: Afloat? = none
+        if worn_as & AFLOAT != 0 {
+            let (free, lift) = (try part_of(mut r), try part_of(mut r))
+            var how = Afloat { free: free, lift: lift, seats: [], frames: try number(mut r), waves: [], called: try r.string(MAX_STRING), dry: try r.string(MAX_STRING) }
+            for _ in 0usize..(try r.count(MOST)) { how.seats.push(try part_of(mut r)) }
+            how.waves = try waves_of(mut r)
+            boat = some(how)
+        }
         if worn_as & FROM_BEHIND != 0 {
             made_of = from_behind(made_of, dots)
             dots = none
@@ -867,6 +875,11 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
             made_of.width = side
             made_of.height = side
             if let seen = dots { dots = some(Seen { picture: seen.picture, square: true }) }
+        }
+        if let how = boat {
+            var out = List<u8>()
+            for model in try afloat(made_of, names[0], names[1], picture, dots, how) { out.extend(model) }
+            return if worn_as & FILLED != 0 { try uncolored(out) } else { out }
         }
         var made = try bones(made_of, names[0], names[1], picture, dots)
         if kind == 8 {
@@ -886,11 +899,7 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
             var own_walk = Walk {}
             if round != 0.0 {
                 let how = Pace { faster: try part_of(mut r), gain: try part_of(mut r), rest: try part_of(mut r), legs: try part_of(mut r), clock: try part_of(mut r) }
-                var waves = List<Wave>()
-                for _ in 0usize..(try r.count(MOST)) {
-                    waves.push(Wave { bone: try number(mut r), axis: try number(mut r), far: try part_of(mut r), times: try part_of(mut r), from: try part_of(mut r), more: try part_of(mut r) })
-                }
-                own_walk = waving(names[0].len(), round, how, waves)
+                own_walk = waving(names[0].len(), round, how, try waves_of(mut r))
             }
             var acts = List<Walk>()
             let named = try r.string(MAX_STRING)
@@ -909,7 +918,7 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         if worn_as != 0 { made = worn(made, worn_as) }
         var out = List<u8>()
         for (_, model) in made { out.extend(model) }
-        return out
+        return if worn_as & FILLED != 0 { try uncolored(out) } else { out }
     }
     if kind != 4 {
         fail "nothing is done by {kind}"
@@ -927,6 +936,15 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         at = to
     }
     out.extend(plain[at..])
+    return out
+}
+
+// How the parts of something move that no class says.
+fn waves_of(r: mut Reader) -> List<Wave> ! Error {
+    var out = List<Wave>()
+    for _ in 0usize..(try r.count(MOST)) {
+        out.push(Wave { bone: try number(mut r), axis: try number(mut r), far: try part_of(mut r), times: try part_of(mut r), from: try part_of(mut r), more: try part_of(mut r) })
+    }
     return out
 }
 

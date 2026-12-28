@@ -11,5 +11,9 @@ test('models of mobs go on the item with the most room, but never on a helmet or
   assert.deepEqual([hoe, sword, helmet, boots].map(b => b.looks), [240, 202, 2, 2])
   assert.equal(sword.mobs, 201)
   // One of these games draws a stand's helmet as armor, whatever its model is, and colors what is of leather.
-  assert.throws(() => wears.add(Array(60).fill('c')), /no item has room for 60/)
+  const bases = [hoe, helmet, boots, sword]
+  const more = wearing({ bases })
+  assert.equal(more.add(Array(60).fill('c')).number, 1)
+  assert.deepEqual(bases.slice(4).map(({ name, uses, looks, worn }) => ({ name, uses, looks, worn })), [{ name: 'elytra', uses: 432, looks: 60, worn: 0 }])
+  assert.throws(() => more.add(Array(400).fill('c')), /no item has room for 400/)
 })

@@ -326,7 +326,7 @@ async function play (t, steps) {
         case 'press': (BUTTONS[step.press] ? display.buttonDown(BUTTONS[step.press]) : display.keyDown(step.press)); break
         case 'release': (BUTTONS[step.release] ? display.buttonUp(BUTTONS[step.release]) : display.keyUp(step.release)); break
         case 'turn': await turn(t, step.turn, step.ms ?? 0); break
-        case 'other': await (typeof step.other === 'string' ? t.other.does(step.other) : t.other.stands(t, step.other)); break
+        case 'other': await (typeof step.other === 'string' ? t.other.does(step.other) : step.other.rows ? t.other.row(step.other) : t.other.stands(t, step.other)); break
         case 'left':
         case 'middle':
         case 'right':
