@@ -5,11 +5,12 @@ import { choose, entriesOf, groupOf, read, rulesFrom, table } from './sounds.js'
 
 const recording = (hash, kb) => ({ hash: hash.repeat(20), size: kb * 1024 })
 const newest = {
-  files: new Map([['stone1', recording('01', 5)], ['tuff1', recording('02', 5)], ['tuff2', recording('03', 5)], ['song', recording('04', 6000)], ['horn', recording('05', 40)]]),
+  files: new Map([['stone1', recording('01', 5)], ['tuff1', recording('02', 5)], ['tuff2', recording('03', 5)], ['song', recording('04', 6000)], ['horn', recording('05', 40)], ['opera', recording('06', 3000)]]),
   sounds: {
     'block.stone.step': { sounds: ['stone1'], subtitle: 'subtitles.block.generic.footsteps' },
     'block.tuff.step': { sounds: [{ name: 'minecraft:tuff1', volume: 0.5 }, 'tuff2'], subtitle: 'subtitles.block.generic.footsteps' },
     'music.new': { sounds: [{ name: 'song', stream: true }] },
+    'ambient.old': { sounds: [{ name: 'opera', stream: true }] },
     'item.horn': { sounds: [{ name: 'horn', weight: 3 }] },
     'entity.parrot.imitate.tuff': { sounds: [{ name: 'block.tuff.step', type: 'event', pitch: 1.8 }] }
   }
@@ -27,12 +28,14 @@ test('a sound that plays another has its recordings, as loud and as high as both
 })
 
 test('a recording comes along for what it is worth, a second one for less, and none the game has', () => {
-  const lacked = ['block.tuff.step', 'music.new', 'item.horn']
+  const lacked = ['block.tuff.step', 'music.new', 'ambient.old', 'item.horn']
   const worthOf = rulesFrom('10 0.5 block.*\n1000000 0 music.*\n1 0 item.*')
-  // The song doesn't fit, and the horn isn't worth its 40 KB, but it is the only one of its sound.
-  assert.deepEqual([...choose(newest, new Map(), lacked, worthOf)], ['tuff1', 'tuff2', 'horn'])
-  assert.deepEqual([...choose(newest, new Map(), lacked, rulesFrom('10 0.2 block.*'))], ['tuff1'])
-  assert.deepEqual([...choose(newest, new Map([[newest.files.get('tuff1').hash, 'old/tuff']]), lacked, worthOf)], ['tuff2', 'horn'])
+  // The horn isn't worth its 40 KB, but it is the only one of its sound. The opera is worth nothing and comes last, as there is room, and with it there is none for the song.
+  assert.deepEqual([...choose(newest, new Map(), lacked, worthOf)], ['tuff1', 'tuff2', 'horn', 'opera'])
+  assert.deepEqual([...choose(newest, new Map(), ['block.tuff.step', 'music.new'], worthOf)], ['tuff1', 'tuff2', 'song'])
+  // What is worth nothing comes only there.
+  assert.deepEqual([...choose(newest, new Map(), lacked, rulesFrom('10 0.2 block.*'))], ['tuff1', 'horn', 'opera'])
+  assert.deepEqual([...choose(newest, new Map([[newest.files.get('tuff1').hash, 'old/tuff']]), lacked, worthOf)], ['tuff2', 'horn', 'opera'])
 })
 
 test('1.8 has a newer sound with those of its own kind', () => {
@@ -42,9 +45,11 @@ test('1.8 has a newer sound with those of its own kind', () => {
 
 test('the table reads back', () => {
   const own = new Map([[newest.files.get('stone1').hash, 'older/stone']])
-  const sounds = ['block.tuff.step', 'item.horn']
-  const [pack] = read(table({ newest, packs: [{ protocols: [340, 393], own, there: new Set(['tuff1', 'horn']), sounds }, { protocols: [47], own, there: new Set(), sounds: [] }] }))
-  assert.deepEqual([pack.protocols, pack.sounds, pack.files.map(f => f.file), pack.bytes], [[340, 393], sounds, ['horn', 'tuff1'], 45 * 1024])
+  const sounds = ['ambient.old', 'block.tuff.step', 'item.horn']
+  // A long recording, in parts, is behind the others.
+  const parts = new Map([['opera', { crc: 7, sums: ['06'.repeat(20), '07'.repeat(20)] }]])
+  const [pack] = read(table({ newest, packs: [{ protocols: [340, 393], own, there: new Set(['tuff1', 'horn', 'opera']), sounds }, { protocols: [47], own, there: new Set(), sounds: [] }], parts }))
+  assert.deepEqual([pack.protocols, pack.sounds, pack.files.map(f => f.file), pack.bytes], [[340, 393], sounds, ['horn', 'tuff1', 'opera'], 3045 * 1024])
 })
 
 test('no client has more to download than was said, and nobody takes the recordings along', () => {
