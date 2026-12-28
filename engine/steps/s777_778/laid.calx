@@ -754,15 +754,16 @@ impl Laid {
         if self.near(x, z) { self.looked = none }
     }
 
-    /// Whether each block `state` of the section `at` is in has a coat for the client, with something else under it, so that its chunk can bring that (`load_again`).
+    /// Whether each block `state` of the section `at` is in has a coat for the client, with the same thing under it that isn't the usual stand-in, so that its chunk can bring that (`load_again`).
     pub fn lie_all(self, at: Position, state: i32) -> bool {
         let found = self.chunks.find(chunk_key(at.x >> 4, at.z >> 4)) else return false
         let i = found.position(|s| s.section == at.y >> 4) else return false
+        let lies = self.under(at, state) else return false
         for block in found[i].blocks {
             if state_of(block) != state { continue }
             let index = block >> 19
             let there = Position { x: (at.x & ~15) + (index & 15), y: (at.y & ~15) + (index >> 8), z: (at.z & ~15) + ((index >> 4) & 15) }
-            if self.under(there, state) == none { return false }
+            if self.under(there, state) != some(lies) { return false }
         }
         return true
     }
@@ -788,7 +789,8 @@ impl Laid {
                 let (n, there) = found[s].find(index_of(at))
                 if not there or state_of(found[s].blocks[n]) != old.state { continue }
                 those.push((key, old.under))
-                if let i = all.position(|a| a.0 == at.y >> 4 and a.1 == old.state) { all[i].3 += 1 } else { all.push((at.y >> 4, old.state, old.under, 1)) }
+                // Where one of a state has something else under it than another, neither is all of them, so the chunk brings neither.
+                if let i = all.position(|a| a.0 == at.y >> 4 and a.1 == old.state and a.2 == old.under) { all[i].3 += 1 } else { all.push((at.y >> 4, old.state, old.under, 1)) }
             }
         }
         all = all.filter(|a| found.any(|s| s.section == a.0 and i32.wrap(s.blocks.filter(|b| state_of(b) == a.1).len()) == a.3))
@@ -1297,6 +1299,22 @@ fn vines_right_under_a_ceiling_can_be_aimed_at() {
         // The packet that says so brings what lies under it.
         _ = laid.look()
         assert(laid.under(at, flat) == some(LOOSE), "{client}: {flat}")
+        // The chunk comes again, as berries light it up. It can bring one thing for a state in a section, and these two have not the same, so it brings the usual stand-in and the client is told of both.
+        laid.set(at, vines)
+        laid.set(over, 1)
+        _ = laid.look()
+        assert(laid.under(at, vines) == some(SAPLING) and laid.under(below, vines) == some(LOOSE) and not laid.lie_all(at, vines), "{client}: {vines}")
+        let two = laid.chunks[0].copy()
+        let brings = laid.load_again(0, 0, two)
+        assert(brings.is_empty() and laid.under(at, vines) == none and laid.under(below, vines) == none, "{client}: {vines}")
+        _ = laid.look()
+        assert(laid.under(at, vines) == some(SAPLING) and laid.under(below, vines) == some(LOOSE), "{client}: {vines}")
+        // With one of them it brings that.
+        laid.set(below, 0)
+        _ = laid.look()
+        let left = laid.chunks[0].copy()
+        let one = laid.load_again(0, 0, left)
+        assert(laid.lie_all(at, vines) and one == [(4, vines, SAPLING)] and laid.under(at, vines) == some(SAPLING), "{client}: {vines}")
         // The one above is in the section above this one.
         let (low, high) = (Position { x: 5, y: 63, z: 2 }, Position { x: 5, y: 64, z: 2 })
         laid.set(high, vines)
