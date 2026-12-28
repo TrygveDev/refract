@@ -239,6 +239,9 @@ fn server_serverbound(name: String, r: mut Reader) -> String ! WireError {
     if name == "close_window" {
         return "window {try r.varint()}"
     }
+    if name == "position" or name == "position_look" {
+        return "at {try r.f64()} {try r.f64()} {try r.f64()}"
+    }
     return ""
 }
 

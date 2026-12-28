@@ -16,6 +16,9 @@
 /// 1.12.2 all carpets are of one kind. Up to 1.9.4 it always falls too. So from 1.9 to 1.12.2 each carpet comes far below the
 /// world, where there is no block, and rides a marker stand, which has it where it belongs a tick later. 1.8 gets the
 /// lowest one alone.
+///
+/// With Refract's pack from 1.9 on the client sees the cushion itself, which `likeness` shows it, and what is here is only for the
+/// crosshair: the block display is of air then, and the carpets are barriers, which no game draws.
 module steps.s776_777.cushions
 
 import step.{Ctx}
@@ -40,10 +43,12 @@ const BLOCK_DISPLAY: i32 = 15
 const FALLING_BLOCK: i32 = 51
 const INTERACTION: i32 = 69
 const WHITE_CARPET: i32 = 12896
+const AIR: i32 = 0
+const BARRIER: i32 = 12534
 const COLORS: i32 = 16
 
 /// 26.2's entity data that is used here, by its place, and the serializers of it.
-const FLAGS: u8 = 0
+pub const FLAGS: u8 = 0
 const NO_GRAVITY: u8 = 5
 const POSE: u8 = 6
 const INTERACTION_HEIGHT: u8 = 9
@@ -51,13 +56,13 @@ const DISPLAY_TRANSLATION: u8 = 11
 const DISPLAY_SCALE: u8 = 12
 const STAND_FLAGS: u8 = 15
 const DISPLAY_STATE: u8 = 23
-const BYTE: i32 = 0
+pub const BYTE: i32 = 0
 const FLOAT: i32 = 3
 const BOOLEAN: i32 = 8
 const BLOCK_STATE: i32 = 14
 const POSES: i32 = 20
 const VECTOR: i32 = 39
-const INVISIBLE: u8 = 0x20
+pub const INVISIBLE: u8 = 0x20
 const MARKER: u8 = 0x10
 
 const HEIGHT: f32 = 0.25f32
@@ -102,14 +107,30 @@ pub fn spawn(ctx: mut Ctx<Store>, entity: i32, uuid: Uuid, at: Place) {
 
 /// Gives cushion `entity` another color.
 pub fn dye(ctx: mut Ctx<Store>, entity: i32, color: i32) {
+    let it = ctx.store.cushions.find(entity) else return
+    if color < 0 or color >= COLORS { return }
+    let hidden = it.hidden
+    looks(mut ctx, entity, color, hidden)
+}
+
+/// Has nobody see what there is for cushion `entity`, or has it seen again.
+pub fn hide(ctx: mut Ctx<Store>, entity: i32, hidden: bool) {
+    let it = ctx.store.cushions.find(entity) else return
+    let color = it.color
+    looks(mut ctx, entity, color, hidden)
+}
+
+fn looks(ctx: mut Ctx<Store>, entity: i32, color: i32, hidden: bool) {
     let old = ctx.store.cushions.remove(entity) else return
     var it = old
-    if color != it.color and color >= 0 and color < COLORS {
-        it.color = color
+    let before = shown_as(ctx.words.client, it)
+    it.color = color
+    it.hidden = hidden
+    if shown_as(ctx.words.client, it) != before {
         if ctx.words.client >= DISPLAYS {
             var w = Writer.new()
             w.varint(it.seen)
-            carpet(mut w, color)
+            block(mut w, shown_as(ctx.words.client, it))
             w.u8(END)
             ctx.to_client("entity_metadata", w)
         } else {
@@ -197,16 +218,17 @@ fn draw(ctx: mut Ctx<Store>, it: Cushion) {
         // A display has the corner of its block where it is.
         vector(mut w, DISPLAY_TRANSLATION, (-0.5f32, 0.0f32, -0.5f32))
         vector(mut w, DISPLAY_SCALE, (1.0f32, f32.nearest(CARPETS), 1.0f32))
-        carpet(mut w, it.color)
+        block(mut w, shown_as(ctx.words.client, it))
         w.u8(END)
         ctx.to_client("entity_metadata", w)
         return
     }
+    let block_state = shown_as(ctx.words.client, it)
     for layer in 0..layers(ctx.words.client) {
         let id = it.seen + layer
         let at = raised(it.at, layer)
         let held = rides(ctx.words.client)
-        put(mut ctx, id, named(it, id), FALLING_BLOCK, if held { (at.0, BELOW, at.2) } else { at }, WHITE_CARPET + it.color)
+        put(mut ctx, id, named(it, id), FALLING_BLOCK, if held { (at.0, BELOW, at.2) } else { at }, block_state)
         var w = Writer.new()
         w.varint(id)
         w.u8(NO_GRAVITY)
@@ -244,10 +266,16 @@ fn marker(w: mut Writer) {
     w.u8(MARKER)
 }
 
-fn carpet(w: mut Writer, color: i32) {
+/// The block there is for `it`.
+fn shown_as(client: i32, it: Cushion) -> i32 {
+    if not it.hidden { return WHITE_CARPET + it.color }
+    return if client >= DISPLAYS { AIR } else { BARRIER }
+}
+
+fn block(w: mut Writer, state: i32) {
     w.u8(DISPLAY_STATE)
     w.varint(BLOCK_STATE)
-    w.varint(WHITE_CARPET + color)
+    w.varint(state)
 }
 
 fn vector(w: mut Writer, index: u8, v: (f32, f32, f32)) {

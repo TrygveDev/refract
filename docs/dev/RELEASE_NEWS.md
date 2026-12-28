@@ -35,7 +35,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - A chest and an inventory full of enchanted gear take less than half the time on every older version (#644).
 - The statistics screen of somebody who has played for a long time takes a seventh of the time on 1.8.9, and many blocks that change at once less than half (#646).
 - In adventure mode a tool breaks what it may, and a block goes where it may, on every version. Up to 1.20.4 a player could break or place nothing at all with a `can_break` or `can_place_on`
-  that names blocks, and with the pack no newer block on any version. The tooltip names the right blocks (#721).
+  that names blocks, and with the pack no newer block on any version. The tooltip names the right blocks (#721, and for a tag of blocks #787).
 - A chest and an inventory full of full shulker boxes take about a third less time on every older version, and on 1.10.2 and older a chest of anything does too (#654).
 - Signs have their colors on older games: a line in a color of its own was black up to 1.15.2, and every dyed sign up to 1.13.2. They get the nearest color those games have, and of a dye the dark one, since bright text can hardly be read on their signs (#747).
 - A chunk with many signs takes about half the time on every older version, and one with many heads a third less on 1.8.9 (#663).
@@ -46,6 +46,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - With the pack, players on 1.21.4 to 1.21.10 see their own spear point forward while they charge. It stayed upright, and only other people's moved (#784).
 - With the pack, copper armor with a trim is copper armor with that trim on it, on 1.20 to 1.21.1. It was dyed leather armor, and the player's own boots were iron ones (#782).
 - With the pack, players on 1.9 to 1.21.3 see a spear being charged, their own and other people's: it points forward, and somebody else's arm goes up. It stayed upright. A spear in a frame or on the ground also has the right light up to 1.20.4 (#794).
+- With the pack, 1.19.4 shows copper armor as itself, with its trim, and the patterns that came later, such as Silence and Bolt. It was dyed leather armor, and the newer patterns weren't there. Copper armor in a slot has its trim on it from 1.19.4 to 1.21.3 (#801).
 - A chest and an inventory of blocks, food and other plain things take a quarter of the time on 1.12.2 and older (#670).
 - A chest of full written books takes about half the time on every older version (#673).
 - A chest and an inventory of enchanted gear take about a fifth less time on 1.15.2 and older (#676).
@@ -59,6 +60,8 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - Mobs that stand still, item frames, paintings and armor stands stay in sight on 1.8 to 1.12.2 when a player takes the pack in the world. They were gone until they moved or the player
   came back, and nearly every player of 1.8 takes it there the first time (#662).
 - Who rides a nautilus on 1.20.5 to 1.21.10 opens its window with the inventory key, sees its hearts and the bar, dashes with the jump key and sits as high as on 26.4.1. The keys did nothing for it (#793).
+- With the pack, cushions look like cushions on 1.9 to 26.2, in all 16 colors and for who sits on them too. They were carpets (#792).
+- Endermen, shulkers, dragon eggs and who eats a chorus fruit leave their line of purple sparks on 1.8 to 26.2 again. The newest server leaves that to the game, and an older one drew nothing (#786).
 - Cushions are as high as they are on 26.4.1 for players on 1.9 to 1.19.3, with or without the pack. They were flat as a carpet. And from 1.20.2 to 1.21.1 players sit on top of it, not a quarter of a block too low (#694).
 - From 1.13 on, a command that names a newer item, block or mob is no longer red while it is typed, and its name completes. The command always worked, it only looked wrong (#674).
 - On a server where the dead come back at once (`immediate_respawn`), so do players on 1.8 to 1.14.4. They had to click the button on the death screen each time (#687).

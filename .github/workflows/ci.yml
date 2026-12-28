@@ -327,7 +327,10 @@ jobs:
       run:
         shell: bash
     steps:
+      # And the commit before, to compare the compatibility pages with.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - uses: actions/setup-node@v4
         with:
@@ -355,12 +358,11 @@ jobs:
           # Without that, a file whose test fails before it has closed its server never ends.
           node --import ./tests/harness/lib/ends.js --test "${files[@]}"
 
-      - name: Check the compatibility chart and publish the protocol table
+      # From the sources. The copies in the repository may be old: they are renewed after a round of work (docs/dev/CI.md, "The compatibility pages").
+      - name: Make the compatibility pages and show what changes on them
         if: ${{ !cancelled() && needs.reach.outputs.docs == 'true' }}
         env: { NODE_OPTIONS: "${{ env.NOTE_READS }}" }
-        run: |
-          node tests/harness/bin/compatibility.js --check
-          cat docs/COMPATIBILITY.md >> "$GITHUB_STEP_SUMMARY"
+        run: bash .github/scripts/show-pages.sh
 
       - name: Compare what they opened with what reach.js says
         run: node tests/harness/bin/reach.js --verify "$REFRACT_READS"
