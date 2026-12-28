@@ -1,0 +1,36 @@
+{
+  "operator": true,
+  "commands": [
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "gamerule random_tick_speed 0",
+    "gamerule advance_weather false",
+    "time set 6000",
+    "weather clear",
+    "kill @e[type=!player]",
+    "setblock 0 -60 2 oak_log",
+    "setblock 2 -60 2 pale_oak_log",
+    "setblock 4 -60 2 poplar_log",
+    "setblock 6 -60 2 polished_calcite",
+    "setblock 8 -60 2 brittle_ice",
+    "setblock 10 -60 2 calcite_wall",
+    "setblock 12 -60 2 note_block"
+  ],
+  "steps": [
+    {"command":"gamemode adventure {player}"}, {"command":"clear {player}"},
+    {"command":"item replace entity {player} hotbar.0 with diamond_axe[can_break=[{blocks:\"#minecraft:logs\"}]]"},
+    {"command":"item replace entity {player} hotbar.1 with diamond_pickaxe[can_break=[{blocks:\"#minecraft:mineable/pickaxe\"}]]"},
+    {"stand":[6.5,0,-3.5],"look":[6.5,0.5,2.5]}, {"wait":900}, {"shot":"six blocks of two tags, and one of neither"},
+    {"key":"1"}, {"stand":[0.5,0,0.5],"look":[0.5,0.5,2.1]}, {"wait":500}, {"key":"e"}, {"wait":800}, {"click":"inventory","slot":{"hotbar":0}},
+    {"click":"inventory","slot":{"hotbar":0}}, {"wait":500}, {"shot":"what the axe may break"},
+    {"key":"Escape"}, {"wait":300}, {"left":1500}, {"wait":300}, {"expect":"block 0 -60 2 air"},
+    {"stand":[2.5,0,0.5],"look":[2.5,0.5,2.1]}, {"wait":300}, {"left":1500}, {"wait":300}, {"expect":"block 2 -60 2 air"},
+    {"stand":[4.5,0,0.5],"look":[4.5,0.5,2.1]}, {"wait":300}, {"left":1500}, {"wait":300}, {"expect":"block 4 -60 2 air"},
+    {"stand":[6.5,0,0.5],"look":[6.5,0.5,2.1]}, {"wait":300}, {"left":1500}, {"wait":300}, {"expect":"block 6 -60 2 polished_calcite"},
+    {"key":"2"}, {"wait":300}, {"left":1500}, {"wait":300}, {"expect":"block 6 -60 2 air"},
+    {"stand":[8.5,0,0.5],"look":[8.5,0.5,2.1]}, {"wait":300}, {"left":1500}, {"wait":300}, {"expect":"block 8 -60 2 air"},
+    {"stand":[10.5,0,0.5],"look":[10.5,0.5,2.3]}, {"wait":300}, {"left":1500}, {"wait":300}, {"expect":"block 10 -60 2 air"},
+    {"stand":[12.5,0,0.5],"look":[12.5,0.5,2.1]}, {"wait":300}, {"left":2000}, {"wait":300}, {"expect":"block 12 -60 2 note_block"},
+    {"stand":[6.5,0,-3.5],"look":[6.5,0.5,2.5]}, {"wait":600}, {"shot":"only the note block is left"}
+  ]
+}

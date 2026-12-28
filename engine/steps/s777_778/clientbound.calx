@@ -933,16 +933,16 @@ impl Handler<Store> for SoundEntity {
 fn stack_in(ctx: mut Ctx<Store>, window: i32, slot: i32) ! Error {
     note(mut ctx)
     if not ctx.store.hand.wanted {
-        try ctx.store.down.slot(mut ctx.r, mut ctx.w)
+        try ctx.store.down.stack(mut ctx.store.tools, mut ctx.r, mut ctx.w)
         return
     }
     let start = ctx.r.mark()
     if ctx.store.hand.chooses(window, slot) {
         var usual = Writer.new()
-        try ctx.store.down.slot(mut ctx.r, mut usual, true, false, true)
+        try ctx.store.down.stack(mut ctx.store.tools, mut ctx.r, mut usual, true, false, true)
         ctx.r.seek(start)
         var itself = Writer.new()
-        try ctx.store.down.slot(mut ctx.r, mut itself)
+        try ctx.store.down.stack(mut ctx.store.tools, mut ctx.r, mut itself)
         let (first, then) = (usual.into_bytes(), itself.into_bytes())
         ctx.w.raw(first)
         if then == first { return }
@@ -954,7 +954,7 @@ fn stack_in(ctx: mut Ctx<Store>, window: i32, slot: i32) ! Error {
         ctx.to_client("set_slot", w)
         return
     }
-    try ctx.store.down.slot(mut ctx.r, mut ctx.w, true, ctx.store.hand.uses(window, slot))
+    try ctx.store.down.stack(mut ctx.store.tools, mut ctx.r, mut ctx.w, true, ctx.store.hand.uses(window, slot))
     if ctx.store.hand.follows(window, slot) {
         var stack = Writer.new()
         ctx.r.copy_since(start, mut stack)
@@ -973,7 +973,7 @@ pub fn show(ctx: mut Ctx<Store>, slots: List<(i32, List<u8>)>) ! Error {
         w.varint(0)
         w.i16(i16.wrap(slot))
         var r = Reader.new(stack.copy())
-        try ctx.store.down.slot(mut r, mut w, true, ctx.store.hand.uses(0, slot))
+        try ctx.store.down.stack(mut ctx.store.tools, mut r, mut w, true, ctx.store.hand.uses(0, slot))
         ctx.to_client("set_slot", w)
     }
 }
@@ -1004,7 +1004,7 @@ impl Handler<Store> for ContainerContent {
         ctx.store.hand.fill(window, n)
         for i in 0usize..n { try stack_in(mut ctx, window, i32.wrap(i)) }
         note(mut ctx)
-        try ctx.store.down.slot(mut ctx.r, mut ctx.w)
+        try ctx.store.down.stack(mut ctx.store.tools, mut ctx.r, mut ctx.w)
     }
 }
 
@@ -1028,7 +1028,7 @@ pub struct SetCursorItem {}
 impl Handler<Store> for SetCursorItem {
     fn run(ctx: mut Ctx<Store>) ! Error {
         note(mut ctx)
-        try ctx.store.down.slot(mut ctx.r, mut ctx.w)
+        try ctx.store.down.stack(mut ctx.store.tools, mut ctx.r, mut ctx.w)
     }
 }
 
@@ -1080,7 +1080,7 @@ impl Handler<Store> for MerchantOffers {
         for _ in 0usize..n {
             try item_cost(ctx.store, mut ctx.r, mut ctx.w)
             note(mut ctx)
-            try ctx.store.down.slot(mut ctx.r, mut ctx.w)
+            try ctx.store.down.stack(mut ctx.store.tools, mut ctx.r, mut ctx.w)
             let second = try ctx.r.present()
             ctx.w.present(second)
             if second {
