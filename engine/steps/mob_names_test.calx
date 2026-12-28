@@ -65,8 +65,8 @@ fn down(t: mut Translator, client: i32, packet: str, body: String) -> List<(Stri
     return got
 }
 
-// Whether a packet is about a stand that shows a mob's name or a fish, and not about the mob (`steps.s047_107`, `fish`): its ID is a varint of five bytes.
-fn is_stand(body: List<u8>) -> bool { return to_hex(body).contains("8080800a") or to_hex(body).contains("80808009") }
+// Whether a packet is about a stand that shows a mob's name or a fish (`steps.s047_107`, `fish`), whose ID is a varint of five bytes, or takes the name from the mob that is under one.
+fn is_stand(body: List<u8>) -> bool { return to_hex(body).contains("8080800a") or to_hex(body).contains("80808009") or to_hex(body).ends_with("82007f") }
 
 @test
 fn a_fish_is_its_item_up_to_1_12_2() {
