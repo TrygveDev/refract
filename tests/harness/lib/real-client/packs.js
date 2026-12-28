@@ -47,21 +47,21 @@ export const SAID_OF_A_PACK = /C>S \w+ resource_pack_receive/
  * there, so a game that holds one pack gets the server's alone, and the one of both in the world. `own-dead`: the server's own isn't where it
  * says, and the newer sounds are there.
  *
- * Behind a slash, which downloads break off, in the order the game fetches Refract's packs: with `sounds/2` the one of the newer sounds from 1.20.3 on,
- * with `own-sounds/1+2` both. `once` is `yes/1`.
+ * Behind a slash stand the packs whose download breaks off, each as often as it does: with `sounds/sounds` the one of the newer sounds does once, with
+ * `own-sounds/textures+sounds+sounds` that one twice and the textures once. `once` is `yes/first`: whichever comes first.
  */
 export const ANSWERS = ['yes', 'no', 'broken', 'once', 'own', 'plugin', 'early', 'late', 'asked', 'by-hand', 'sounds', 'own-sounds', 'own-early', 'own-late', 'own-first', 'own-once', 'own-dead']
 
 /** Whether a run can be about `text`: one of `ANSWERS`, and for a player who says yes to what is there which downloads break off. */
 export function isAnswer (text) {
   const [answer, downloads] = text.split('/')
-  return ANSWERS.includes(answer) && (!text.includes('/') || (['yes', 'sounds', 'own', 'own-sounds'].includes(answer) && /^\d+(\+\d+)*$/.test(downloads)))
+  return ANSWERS.includes(answer) && (!text.includes('/') || (['yes', 'sounds', 'own', 'own-sounds'].includes(answer) && downloads.split('+').every(pack => ['textures', 'sounds'].includes(pack))))
 }
 
 /** What one of `ANSWERS` comes down to: what the player does, whether the newer sounds are there, and when the player comes if that is before the packs are ready. */
 export function kindOf (answer) {
-  const [, own, when, downloads] = /^(?:(own)-(?=.))?(.+?)(?:\/(\d+(?:\+\d+)*))?$/.exec(answer)
-  const breaks = when === 'once' ? [1] : downloads?.split('+').map(Number)
+  const [, own, when, downloads] = /^(?:(own)-(?=.))?(.+?)(?:\/(.+))?$/.exec(answer)
+  const breaks = when === 'once' ? ['first'] : downloads?.split('+')
   return { answer: own ?? when, sounds: ['sounds', 'dead'].includes(when), comes: ['early', 'late', 'first'].includes(when) ? when : null, ...(breaks && { breaks }), ...(when === 'dead' && { dead: true }) }
 }
 /** Whether what a visit with this answer waits for (`OWN_SENT`, `OFFERED_LATE`) stands only in Refract's trace. One who comes when the packs are ready, and says yes or no to them, waits for none of it. */
@@ -142,19 +142,29 @@ export const needsCopy = (pack) => besideOwn(pack) && pack.protocols[0] <= 772
 /** Whether Refract looks into the server's own pack for what the two have in common. */
 export const looksIntoOwn = (pack) => besideOwn(pack) && (pack.protocols[0] < 768 || pack.states > 0)
 
+/** Says of each download, by the name of its pack, whether it breaks off. `breaks` are those that do, and `textures` is the SHA-1 of the pack without sounds. */
+export function breaker (breaks, textures) {
+  const left = [...breaks]
+  return (name) => {
+    const at = left.findIndex(pack => pack === 'first' || pack === (name.startsWith(textures) ? 'textures' : 'sounds'))
+    if (at >= 0) left.splice(at, 1)
+    return at >= 0
+  }
+}
+
 /**
  * What a game that holds several packs does when it is offered `packs` and the downloads `breaks` break off: how many it fetches, and which it has in the end.
  * One that fails takes the others offered with it along, so what is left comes again. What the game has fetched it doesn't fetch again, and what
  * failed twice isn't offered any more.
  */
 export function afterFailures (packs, breaks) {
-  const [has, failed] = [new Set(), []]
+  const [has, failed, broken] = [new Set(), [], breaker(breaks, 'textures')]
   let [fetched, offered] = [0, packs]
   for (;;) {
     let whole = true
     for (const pack of offered.filter(p => !has.has(p))) {
       fetched++
-      if (!breaks.includes(fetched)) has.add(pack)
+      if (!broken(pack)) has.add(pack)
       else { failed.push(pack); whole = false }
     }
     if (whole) return { fetched, has: offered }

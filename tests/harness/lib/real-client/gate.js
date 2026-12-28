@@ -8,8 +8,8 @@
 // connection waits.
 //
 // The game also fetches the server's resource packs here, on connections of their own: `packs` lists
-// them, or adds them to the list it is given. With `losePacks` they aren't there, and those of the numbers `breaks`, from 1 on, break off
-// on the way. Refract reads a pack in parts, and the game asks for all of it, so a request for a part isn't the game's.
+// them, or adds them to the list it is given. With `losePacks` they aren't there, and those of which
+// `breaks` says so by their name break off on the way. Refract reads a pack in parts, and the game asks for all of it, so a request for a part isn't the game's.
 
 import net from 'node:net'
 
@@ -77,7 +77,7 @@ export function lineOf (text) {
   return { latencyMs: Number(m[1]), mbit: Number(m[2] ?? 0) }
 }
 
-export async function startGate ({ port, to, latencyMs = 0, mbit = 0, open = async () => {}, losePacks = false, breaks = [], packs = [] }) {
+export async function startGate ({ port, to, latencyMs = 0, mbit = 0, open = async () => {}, losePacks = false, breaks = null, packs = [] }) {
   const sockets = new Set()
   let opened
   const gate = net.createServer(async (client) => {
@@ -88,7 +88,7 @@ export async function startGate ({ port, to, latencyMs = 0, mbit = 0, open = asy
     await (opened ??= open())
     if (client.destroyed) return
     let broken = false
-    if (losePacks || breaks.length) {
+    if (losePacks || breaks) {
       // Paused in the event itself: what came while the door was shut follows in the same breath.
       const first = await new Promise((resolve) => {
         client.once('data', (bytes) => { client.pause(); resolve(bytes) })
@@ -102,7 +102,7 @@ export async function startGate ({ port, to, latencyMs = 0, mbit = 0, open = asy
         client.end('HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n')
         return
       }
-      broken = Boolean(asked) && breaks.includes(packs.length + 1)
+      broken = Boolean(asked && breaks(asked[1]))
       client.unshift(first)
     }
     const server = net.connect({ host: '127.0.0.1', port: to })
