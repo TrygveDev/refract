@@ -9,7 +9,7 @@
 /// 1. The beginning is written, out of the pieces the packs with the textures are made of (`textures.making`). If those aren't there yet, as on a server's
 ///    first start, it is tried again.
 /// 2. The recordings are fetched from Mojang, two at a time, each a file of its own there. Each goes behind the ones before as it comes, if it has its
-///    SHA-1, and what is remembered is where it went.
+///    SHA-1, and what is remembered is where it went. A music disc is the last and comes in parts, one after the other.
 /// 3. The file that says which sound plays which of them is written, a piece at a time, and goes behind them.
 /// 4. The list of the zip's files is the last, a part at a time. Then the pack is served.
 ///
@@ -36,7 +36,7 @@ import textures.listing.{Listing}
 import textures.looks.{Pack, pack_for, packs, place_of}
 import textures.making.{piece_file as ours_file}
 import textures.recipe.{ROOM, all_pretended, is_pretended, pretended, recipe}
-import textures.sounds.{LIST as SOUNDS_FILE, Recording, count_for, list_for, newer_for, recordings_for, whole_list}
+import textures.sounds.{LIST as SOUNDS_FILE, PART, Recording, count_for, files_for, list_for, newer_for, recordings_for, whole_list}
 import textures.turns.{TURNS, Turns, most_in_a_minute}
 import textures.zip.{File, central, end, local}
 import wire.{MAX_STRING, Reader, WireError, Writer}
@@ -376,7 +376,7 @@ pub fn want_again<H: Host>(h: mut H, protocol: i32, tick: i64) {
 /// What Calcite has up for a plugin, all its packs together (its docs, "Resource packs").
 const TOGETHER: usize = 1073741824
 /// More than the packs with nothing but sounds have together.
-const ALONE_TOGETHER: usize = 60000000
+const ALONE_TOGETHER: usize = 92000000
 // What the lines of the files and the file of the sounds take in one of them is no more than this.
 const LINES_OF_SOUNDS: usize = 1000000
 
@@ -618,8 +618,8 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
                 }
                 return
             }
-            let file = file_of(one, crc32(answer.data))
-            var bytes = local(file)
+            let file = file_of(one, one.crc ?? crc32(answer.data))
+            var bytes = if one.from == 0 { local(file) } else { List<u8>() }
             bytes.extend(answer.data)
             try h.ask(Ask.Append(job.path(), bytes.copy()), number_of(WRITTEN, at, 0))
             now.placed[which] = Placed { at: u32.wrap(now.size), crc: file.crc }
@@ -675,7 +675,7 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
             }
             try h.ask(Ask.Write(String(KNOWN), known.join("").to_bytes()), number_of(GONE, 0, 0))
             let what = if job.onto == none { String("everything in that pack") } else { "{whose(job.url())} and the newer textures" }
-            h.say("Players on {games(job.protocol)} who join from now on hear newer sounds as they are: {now.placed.len() - 1} recordings from Mojang, {answer.size / 1000} KB with {what}")
+            h.say("Players on {games(job.protocol)} who join from now on hear newer sounds as they are: {files_for(job.protocol)} recordings from Mojang, {answer.size / 1000} KB with {what}")
             // The one of an older Refract isn't needed any more.
             try h.ask(Ask.List(String(FOLDER)), number_of(NAMES, 2, 0))
             next(mut h, mut now)
@@ -690,7 +690,10 @@ fn fetch<H: Host>(h: mut H, now: mut Now, at: usize) ! String {
         let missed = now.flying.position(|f| f.1 == 0)
         let which = if let i = missed { now.flying[i].0 } else { now.next }
         if which == now.placed.len() { return }
-        try h.step(asked_for(recording(now.jobs[at].protocol, which)), number_of(FETCHED, at, which))
+        let one = recording(now.jobs[at].protocol, which)
+        // Nothing may get between the parts of one.
+        if one.crc != none and now.flying.any(|f| f.0 != which) { return }
+        try h.step(asked_for(one), number_of(FETCHED, at, which))
         // 0 is one to ask for again.
         let since = now.looks.max(1)
         if let i = missed {
@@ -707,19 +710,19 @@ fn recording(protocol: i32, which: usize) -> Recording {
 }
 
 fn asked_for(one: Recording) -> Ask {
-    return Ask.Fetch("{SOURCE}/{one.sha1[..2]}/{one.sha1}", 0, one.size)
+    return Ask.Fetch("{SOURCE}/{one.file[..2]}/{one.file}", one.from, one.from + one.size)
 }
 
 // What is wrong with what came for `one`, if anything.
 fn wrong(one: Recording, answer: Answer) -> String? {
     if not answer.ok { return some("Mojang can't be reached: {answer.error}") }
-    if answer.status != 200 and answer.status != 206 { return some("Mojang answered {answer.status} for {one.sha1}") }
-    if answer.data.len() != one.size or answer.sha1 != one.sha1 { return some("what came from Mojang isn't {one.sha1}") }
+    if answer.status != 200 and answer.status != 206 { return some("Mojang answered {answer.status} for {one.file}") }
+    if answer.data.len() != one.size or answer.sha1 != one.sha1 { return some("what came from Mojang isn't {one.file}") }
     return none
 }
 
 fn file_of(one: Recording, crc: u32) -> File {
-    return File { path: one.path.copy(), method: 0, packed: u32.wrap(one.size), size: u32.wrap(one.size), crc: crc }
+    return File { path: one.path.copy(), method: 0, packed: u32.wrap(one.whole), size: u32.wrap(one.whole), crc: crc }
 }
 
 fn sounds_file(text: List<u8>) -> File {
@@ -766,6 +769,7 @@ fn list_from(job: Job, now: mut Now, which: usize, clouds: bool) -> (List<u8>, u
     let recordings = now.placed.len() - 1
     if job.alone() and first == 0 { _ = r.line(try about(job), 0, mut out) }
     for (i, one) in recordings_for(job.protocol, from: first, most: LINES).enumerate() {
+        if one.from > 0 { continue }
         let placed = now.placed[first + i]
         out.extend(central(file_of(one, placed.crc), usize(placed.at)))
     }
@@ -776,7 +780,7 @@ fn list_from(job: Job, now: mut Now, which: usize, clouds: bool) -> (List<u8>, u
     let (last, len) = (now.placed[recordings], u32.wrap(now.next))
     out.extend(central(File { path: String(SOUNDS_FILE), method: 0, packed: len, size: len, crc: last.crc }, usize(last.at)))
     let begins = if job.alone() { 1usize } else { now.listing.files_with(job.theirs().count) }
-    let last_of_all = end(begins + recordings + 1, now.list, now.size + out.len() - now.list)
+    let last_of_all = end(begins + files_for(job.protocol) + 1, now.list, now.size + out.len() - now.list)
     out.extend(last_of_all)
     now.size += out.len()
     return (out, none)
@@ -958,16 +962,16 @@ impl Pretend {
                 if let there = mut self.files.find(path) { there.extend(bytes) } else { return Answer { error: "it isn't there" } }
             },
             Delete(path) => _ = self.files.remove(path),
-            Fetch(url, _, to) => {
+            Fetch(url, from, to) => {
                 self.fetches += 1
                 let sum = url[url.len() - 40..].copy()
                 assert(url == "{SOURCE}/{sum[..2]}/{sum}")
                 if self.fetches <= self.refuses {
                     if self.with == 0 { return Answer { error: "nobody answers" } }
                     if self.with > 1 { return Answer { ok: true, status: self.with } }
-                    return Answer { ok: true, status: 206, data: said(sum, to), sha1: "0011" }
+                    return Answer { ok: true, status: 206, data: said(sum, to - from), sha1: "0011" }
                 }
-                return Answer { ok: true, status: 206, data: said(sum, to), sha1: sum }
+                return Answer { ok: true, status: 206, data: said(sum, to - from), sha1: if from == 0 and to < PART { sum.copy() } else { sum_of_part(sum, from) } }
             },
             Serve(name, path) => {
                 let bytes = self.files.find(path)?.copy() else return Answer { error: "it isn't there" }
@@ -1050,12 +1054,10 @@ impl Pretend {
         let first = ours.protocols[0]
         let path = self.serves.find(name_for(first)) else return false
         let zip = Reading.open(self.files[path].copy())!
-        let recordings = recordings_for(protocol)
         let r = recipe(self.cloudy)
         let begins = if first < ALONE_FROM { r.files_in(place_of(first)!) } else { 1 }
-        assert(zip.len() == recordings.len() + 1 + begins, "{protocol}: {zip.len()} files")
-        for one in recordings { assert(zip.read_named(one.path)! == said(one.sha1, one.size), one.path) }
-        assert(String.from_utf8(zip.read_named(String(SOUNDS_FILE))!)! == whole_list(protocol))
+        assert(zip.len() == files_for(protocol) + 1 + begins, "{protocol}: {zip.len()} files")
+        self.has_sounds(path, protocol)
         assert(String.from_utf8(zip.read_named(String(ABOUT))!)!.contains("_format"))
         if first < ALONE_FROM {
             // It begins with all of the pack with the textures.
@@ -1065,6 +1067,41 @@ impl Pretend {
         }
         return true
     }
+}
+
+impl Pretend {
+    // Whether the pack in `path` has all recordings for `protocol`, and the file that names them.
+    fn has_sounds(self, path: String, protocol: i32) {
+        let all = self.files[path].copy()
+        let zip = Reading.open(all.copy())!
+        var at = 0usize
+        for one in recordings_for(protocol) {
+            let is = said(one.file, one.size)
+            let crc = one.crc else {
+                assert(zip.read_named(one.path)! == is, one.path)
+                continue
+            }
+            // That is the CRC-32 of the real one, which this isn't, so its bytes are looked at where they lie: behind its name.
+            if one.from == 0 {
+                let head = local(file_of(one, crc))
+                at = all.len() - head.len()
+                while all[at] != head[0] or all[at..at + head.len()] != head { at -= 1 }
+                at += head.len()
+            }
+            assert(all[at + one.from..at + one.from + one.size] == is, "{one.path} from {one.from}")
+        }
+        assert(String.from_utf8(zip.read_named(String(SOUNDS_FILE))!)! == whole_list(protocol))
+    }
+}
+
+// The SHA-1 of the part of `file` that begins at `from`.
+fn sum_of_part(file: String, from: usize) -> String {
+    for protocol in [777, 775, 773, 764] {
+        for one in recordings_for(protocol) {
+            if one.file == file and one.from == from { return one.sha1.copy() }
+        }
+    }
+    panic("no part of {file} begins at {from}")
 }
 
 // What Mojang has under a SHA-1, in a world where that is anything.
@@ -1136,14 +1173,11 @@ impl Pretend {
         let url = there.done[0].0.copy()
         let path = self.serves.find("sounds.764.{mark_of(url)}") else return false
         let (all, both) = (self.files[path].copy(), there.served(764, url))
-        let zip = Reading.open(all.copy())!
-        let recordings = recordings_for(764)
         // Its files and its list both begin like those of the one without the sounds.
         let (first, second) = (own_of(both)!, own_of(all)!)
-        assert(second.count == first.count + recordings.len() + 1, "{second.count} files")
+        assert(second.count == first.count + files_for(764) + 1, "{second.count} files")
         assert(all[..first.start] == both[..first.start] and all[second.start..second.start + first.len] == both[first.start..first.start + first.len])
-        for one in recordings { assert(zip.read_named(one.path)! == said(one.sha1, one.size), one.path) }
-        assert(String.from_utf8(zip.read_named(String(SOUNDS_FILE))!)! == whole_list(764))
+        self.has_sounds(path, 764)
         return true
     }
 }
@@ -1269,7 +1303,7 @@ fn the_packs_with_the_servers_own_leave_room_for_those_without_the_sounds() {
         fit.push(recalled(h).jobs.len())
     }
     let all = packs().filter(|p| holds_one(p.protocols[0]) and newer_for(p.protocols[0]) != none).len()
-    assert(fit[0] == all and fit[1] == all and fit[2] >= all / 2 and fit[2] < all and fit[3] == 0usize, "{fit} of {all}")
+    assert(fit[0] == all and fit[1] == all and fit[2] == 8usize and fit[3] == 0usize, "{fit} of {all}")
 }
 
 @test

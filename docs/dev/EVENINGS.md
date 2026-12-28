@@ -21,7 +21,7 @@ They are in `tests/harness/scenes/`, and [REAL_CLIENTS](REAL_CLIENTS.md) says ho
 | `evening-together.json` | What was new on 24 December, all at once: titles, a clear and a reset while a weapon loads, a sign, a lever, a chest and a stone by hand on newer blocks, a box in a chest, elytra out of it and on, a rocket into a wall of newer blocks and a chest opened there, the inventory in flight |
 | `changed-body.json` | A player and mobs whose size a plugin changed, and a player with little weight, strong legs, high steps, long arms and quick hands |
 | `typing-commands.json` | An operator who types the names of newer things |
-| `beside-newer-blocks.json` | A stone put beside, on and under a newer block, on a floor of them, on a wall and at its foot, a fence on that wall, one of its blocks dug, and the wall at night and beside a torch |
+| `beside-newer-blocks.json` | A stone put beside, on and under a newer block, on a floor of them, on a wall and at its foot, a fence on that wall, against a fence, a wall, a pane, a torch and a chest on a floor of them, one block dug, and the wall at night and beside a torch |
 
 Two more need several players at once: `each-other` and [`pairs`](REAL_CLIENTS.md#in-pairs).
 
@@ -54,7 +54,7 @@ Nothing, on none of the seven versions, with the pack or without it.
 
 | What a player notices | Versions | How to see it | Where it stands |
 |---|---|---|---|
-| Nobody could build on from a newer whole block, with the pack: a solid block couldn't be put beside it, on it or on a floor of them. The game refused by itself, as the stands that carry the pictures are in that place. Torches, doors and signs went down | 1.8 to 1.8.9 since #642, *seen* on 1.8.9, and not on 1.9.4, 1.12.2 and 1.13.2 | `beside-newer-blocks`, `evening-house` | Mended (#771). The block comes a round trip later there, and none goes against a fence, a pane or a torch ([ROADMAP](ROADMAP.md#textures)) |
+| Nobody could build on from a newer whole block, with the pack: a solid block couldn't be put beside it, on it or on a floor of them. The game refused by itself, as the stands that carry the pictures are in that place. Torches, doors and signs went down | 1.8 to 1.8.9 since #642, *seen* on 1.8.9, and not on 1.9.4, 1.12.2 and 1.13.2 | `beside-newer-blocks`, `evening-house` | Mended (#771). The block comes a round trip later there ([ROADMAP](ROADMAP.md#textures)) |
 | In adventure mode nobody could break or place anything with a tool that says which blocks it is for (`can_break`, `can_place_on`), and its tooltip said nothing of them | 1.8 to 1.20.4, *seen* on 1.8.9, 1.12.2 and 1.16.5. With the pack, newer blocks on every version | `evening-more` | Mended (#721) |
 | It snowed in a meadow, and the grass was the color of a cold place | 1.8 to 1.16.1, *seen* on five | `evening-around` | Mended (#655) |
 | Everything below the horizon was white on the back of a happy ghast | 1.8 to 1.21.5, *seen* from 1.8.9 to 1.18.2 | `evening-farm` | Mended (#664) |
