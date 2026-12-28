@@ -9,6 +9,9 @@
 // shelf, or the lower side of it on the board (`ShelfRenderer.submitItem`, 26.4.1 jar). A display draws it as in a frame (`fixed`), turned
 // by half. This works out what lies between the two, from the models in Mojang's client, which jar.js fetches. Run it again for a new
 // version of the game.
+//
+// A game before 1.19.4 has no displays. There an armor stand that nobody sees holds the item (`engine/steps/s777_778/hands.calx`), so this
+// also says how the model is held in each hand. That is the same in all games from 1.9 on, but for what `OTHERWISE` has.
 import fs from 'node:fs'
 import { dataFile, items } from '../textures/data.js'
 import { VERSION, fetchJar } from '../textures/jar.js'
@@ -24,16 +27,20 @@ const DRAWN = {
 }
 const WHOLE = [0, 16]
 
-/** The models an item has on a shelf most of the time, each with what the game draws in its place, if anything. */
-function modelsOf (m) {
+/** What an older game holds in another way than 26.4.1, or draws in another way than the pack does. */
+const OTHERWISE = /_bed$|^(shield|dragon_head|piglin_head|decorated_pot)$|copper_golem_statue$/
+
+/** The models an item has on a shelf, or in another `place`, most of the time, each with what the game draws in its place, if anything. */
+function modelsOf (m, place = 'on_shelf') {
   const type = plain(m.type)
+  const next = other => modelsOf(other, place)
   if (type === 'model') return [{ model: m.model, moved: m.transformation }]
   if (type === 'special') return [{ model: m.base, drawn: plain(m.model.type) }]
-  if (type === 'composite') return m.models.flatMap(modelsOf)
-  if (type === 'condition') return modelsOf(m.on_false)
-  const here = plain(m.property ?? '') === 'display_context' && m.cases.find(c => [c.when].flat().includes('on_shelf'))?.model
+  if (type === 'composite') return m.models.flatMap(next)
+  if (type === 'condition') return next(m.on_false)
+  const here = plain(m.property ?? '') === 'display_context' && m.cases.find(c => [c.when].flat().includes(place))?.model
   const other = here || (m.fallback ?? (m.cases ?? m.entries)?.[0].model)
-  return other ? modelsOf(other) : []
+  return other ? next(other) : []
 }
 
 /** What `name` and the models it builds on say of where it is shown and what it is made of. */
@@ -66,10 +73,11 @@ function put (at, moved) {
 }
 const placed = (t = {}) => ({ rotation: t.rotation ?? [0, 0, 0], translation: (t.translation ?? [0, 0, 0]).map(v => v / 16), scale: (t.scale ?? [1, 1, 1])[0] })
 
-/** How many times as large as in a frame the item is on a shelf, and how far up and out it goes there: with its middle in the middle, and on the board. */
+/** How many times as large as in a frame the item is on a shelf, and how far up and out it goes there: with its middle in the middle, and on the board. And how it is held. */
 function lies (name) {
-  const parts = modelsOf(jar.json(`items/${name}.json`).model).map(({ model, drawn, moved }) => ({ drawn, moved, ...whole(model) }))
-  if (!parts.length) return [1, 0, 0, 0]
+  const { model } = jar.json(`items/${name}.json`)
+  const parts = modelsOf(model).map(({ model, drawn, moved }) => ({ drawn, moved, ...whole(model) }))
+  if (!parts.length) return { lies: [1, 0, 0, 0] }
   const heights = parts.flatMap(({ display, elements, drawn, moved }) => {
     if (drawn && !DRAWN[drawn]) throw new Error(`${name}: ${drawn} has no height here`)
     const shelf = placed(display.on_shelf)
@@ -84,18 +92,39 @@ function lies (name) {
   // In blocks: a quarter of what the models say. Where the frame has the item is made up for.
   const near = v => Math.round(v * 64) / 64
   const up = shelf.translation[1] - larger * frame.translation[1]
-  return [near(larger), near((up - (low + high) / 2) / 4), near((up - low) / 4), near((shelf.translation[2] + larger * frame.translation[2]) / 4)]
+  const same = JSON.stringify(modelsOf(model)) === JSON.stringify(modelsOf(model, 'thirdperson_righthand'))
+  return {
+    lies: [near(larger), near((up - (low + high) / 2) / 4), near((up - low) / 4), near((shelf.translation[2] + larger * frame.translation[2]) / 4)],
+    held: same && !OTHERWISE.test(name) ? held(name, parts[0].display, shelf, [(low + high) / 2, low].map(v => (v - shelf.translation[1]) / shelf.scale)) : undefined
+  }
 }
 
-const kinds = []
-const which = [...items.values()].sort((a, b) => a.id - b.id).map(({ name }) => {
-  const one = (name === 'air' ? [1, 0, 0, 0] : lies(name)).map(v => (v + 0).toFixed(6)).join(', ')
-  if (!kinds.includes(one)) kinds.push(one)
-  return kinds.indexOf(one)
-})
+/**
+ * How an item is held in the right hand and in the left one, each as its turns in degrees and its place in sixteenths of a block, and how large. Then for the shelf: how large it is there,
+ * how far it is turned, and from its middle how far up the middle of its box is and the lower side of that, and how far out it goes, all three as large as in the model.
+ */
+function held (name, { thirdperson_righthand: right, thirdperson_lefthand: left }, shelf, [middle, low]) {
+  if (shelf.rotation[0] || shelf.rotation[2]) throw new Error(`${name} doesn't stand upright on a shelf`)
+  // A game turns what is in the left hand the other way, also where the model has a place for that hand.
+  const [x, y, z] = (left ?? right).rotation ?? [0, 0, 0]
+  const [a, b, c] = (left ?? right).translation ?? [0, 0, 0]
+  const size = (right.scale ?? [1, 1, 1])[0]
+  return [...right.rotation ?? [0, 0, 0], ...right.translation ?? [0, 0, 0], x, -y, -z, -a, b, c, size, shelf.scale / 4, shelf.rotation[1], middle, low, shelf.translation[2] / shelf.scale]
+}
+
+const [kinds, holds] = [[], ['']]
+const number = (all, one) => {
+  const text = one.map(v => (v + 0).toFixed(6)).join(', ')
+  if (!all.includes(text)) all.push(text)
+  return all.indexOf(text)
+}
+const each = [...items.values()].sort((a, b) => a.id - b.id).map(({ name }) => name === 'air' ? { lies: [1, 0, 0, 0] } : lies(name))
+const which = each.map(one => number(kinds, one.lies))
+const hold = each.map(one => one.held ? number(holds, one.held) : 0)
 // One letter an item, from `0` on in ASCII's order but for the backslash.
 const letter = n => String.fromCharCode(48 + n + (48 + n >= 92 ? 1 : 0))
-if (kinds.length > 75) throw new Error(`${kinds.length} kinds don't have a letter each`)
+for (const all of [kinds, holds]) if (all.length > 75) throw new Error(`${all.length} kinds don't have a letter each`)
+const short = k => k.replaceAll(/(\.\d+?)0+(?=,|$)/g, '$1')
 /** The games from the first with shelves to the one before the newest. An item is known by its name there, and shows if it has the same. */
 const GAMES = [[773, '1.21.9'], [774, '1.21.11'], [775, '26.1'], [776, '26.2'], [777, '26.3']]
 const known = GAMES.map(([, version]) => new Set(dataFile('tests/harness/node_modules/minecraft-data/minecraft-data', version, 'items').map(i => i.name)))
@@ -117,11 +146,21 @@ module gen.shelved
 /// How many times as large as in an item frame, and how far up from the middle of the shelf, in blocks: with its own middle there, and on
 /// the board. And how far out.
 pub const KINDS: [(f64, f64, f64, f64); ${kinds.length}] = [
-${kinds.map(k => `    (${k.replaceAll(/(\.\d+?)0+(?=,|$)/g, '$1')}),`).join('\n')}
+${kinds.map(k => `    (${short(k)}),`).join('\n')}
 ]
 
 /// Which of them each item of 26.4 is, a letter for each from \`0\` on, without the backslash.
 pub const ITEMS: str = "${which.map(letter).join('')}"
+
+/// How an item is in the hand of somebody else, from 1.9 on: in the right one, its turns about x, y and z in degrees and its place in sixteenths of a block,
+/// the same for the left one, and how large. Then on a shelf: how large, how far it is turned about y, and, as large as in its model, how far above its middle
+/// the middle of its box is and the lower side of that, and how far out it goes.
+pub const HOLDS: [[f64; 18]; ${holds.length - 1}] = [
+${holds.slice(1).map(k => `    [${short(k)}],`).join('\n')}
+]
+
+/// Which of them each item of 26.4 is, as in \`ITEMS\`, from \`1\` on. \`0\` is one that an older game holds in another way or draws in another way there.
+pub const HELD: str = "${hold.map(letter).join('')}"
 
 /// The first game with shelves that has each item of 26.4 under its name, a digit for each: 0 is 1.21.9 (773).
 pub const SINCE: str = "${since.join('')}"

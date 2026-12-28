@@ -1,0 +1,180 @@
+/// What lies on a shelf, as the games before 1.19.4 get it, which have no displays (`steps.s777_778.shelves`).
+module shelves_test
+
+import gen.packets.{packet_names}
+import gen.versions.{protocols}
+import nbt.tag.{Form, write}
+import pipeline.{Atlas, Mode, Output, Translator}
+import state.{Bound, State}
+import std.nbt.{Tag}
+import steps.all.{step_between}
+import wire.{MAX_STRING, Position, Writer}
+
+const SERVER: i32 = 779
+const SECTIONS: i32 = 24
+
+/// 26.4's `oak_shelf` facing south, stone (block report) and the block entity type of a shelf.
+const SHELF: i32 = 4620
+const STONE: i32 = 1
+const SHELF_DATA: i32 = 39
+
+const AT: Position = Position { x: 3, y: -60, z: 5 }
+
+/// A packet the client gets, by its name there.
+struct Got {
+    name: str
+    body: List<u8>
+}
+
+fn down(t: mut Translator, client: i32, state: State, name: str, body: own Writer) -> List<Got> {
+    let id = packet_names(SERVER, state, Bound.Clientbound)[..].position(|n| n == name)!
+    var out = Output.new()
+    _ = t.clientbound(i32.wrap(id), body.into_bytes(), mut out)
+    for p in out.problems { panic("{client}, {name}: {p.message}") }
+    return out.to_client.map(|p| Got { name: packet_names(client, State.Play, Bound.Clientbound)[usize.wrap(p.id)], body: out.body(p) })
+}
+
+/// The time of day, once more and again: what can wait comes with the packets after it.
+fn waits(t: mut Translator, client: i32, got: mut List<Got>) {
+    for _ in 0..20 { got.extend(down(mut t, client, State.Play, "bundle_delimiter", Writer.new())) }
+    got.retain(|g| g.name != "bundle_delimiter")
+}
+
+fn joined(atlas: mut Atlas, client: i32) -> Translator {
+    var t = match Translator.new(mut atlas, client, SERVER, Mode.Strict) {
+        ok(made) => made,
+        err(e) => panic(e.message),
+    }
+    t.set_state(State.Configuration)
+    for (node, protocol) in t.chain().enumerate() {
+        if protocol >= 764 { continue }
+        t.set_node_state(node, Bound.Serverbound, State.Play)
+        t.set_node_state(node, Bound.Clientbound, State.Play)
+    }
+    var world = LinkedMap<String, Tag>()
+    for (name, n) in [("min_y", -64), ("height", SECTIONS * 16), ("logical_height", SECTIONS * 16)] { world.insert(String(name), Tag.Int(n)) }
+    var worlds = Writer.new()
+    worlds.string(String("minecraft:dimension_type"), MAX_STRING)
+    worlds.varint(1)
+    worlds.string(String("minecraft:overworld"), MAX_STRING)
+    worlds.bool(true)
+    write(mut worlds, Form.Nameless, some(Tag.Compound(world)))
+    _ = down(mut t, client, State.Configuration, "registry_data", worlds)
+    _ = down(mut t, client, State.Configuration, "finish_configuration", Writer.new())
+    t.set_state(State.Play)
+    var w = Writer.new()
+    w.i32(1)
+    w.bool(false)
+    for _ in 0..4 { w.varint(0) }
+    for _ in 0..3 { w.bool(false) }
+    w.varint(0)
+    w.string(String("minecraft:overworld"), MAX_STRING)
+    for _ in 0..2 { w.varint(0) }
+    for _ in 0..2 { w.bool(false) }
+    w.varint(0)
+    w.varint(63)
+    for _ in 0..2 { w.bool(false) }
+    _ = down(mut t, client, State.Play, "login", w)
+    return t
+}
+
+/// A shelf with nothing on it but `item` in its first place.
+fn data(item: str) -> Tag {
+    var on = LinkedMap<String, Tag>()
+    on.insert(String("Slot"), Tag.Byte(0i8))
+    on.insert(String("id"), Tag.String(String(item)))
+    on.insert(String("count"), Tag.Int(1))
+    var m = LinkedMap<String, Tag>()
+    m.insert(String("Items"), Tag.List([Tag.Compound(on)]))
+    return Tag.Compound(m)
+}
+
+/// The chunk at 0, 0 with nothing but a shelf at `AT` with `item` on it, and block state `under` below it.
+fn chunk(item: str, under: i32) -> Writer {
+    var bytes = Writer.new()
+    for s in 0..SECTIONS {
+        bytes.i16(if s == 0 { 2i16 } else { 0i16 })
+        bytes.i16(0)
+        if s == 0 {
+            // Three kinds of blocks, 4 bits each, 16 to a long.
+            bytes.u8(4)
+            bytes.varint(3)
+            for state in [0, SHELF, under] { bytes.varint(state) }
+            let at = ((AT.y & 15) * 16 + AT.z) * 16 + AT.x
+            for l in 0..256 { bytes.i64((if l == at / 16 { 1i64 << i64(at % 16 * 4) } else { 0i64 }) | (if l == at / 16 - 16 { 2i64 << i64(at % 16 * 4) } else { 0i64 })) }
+        } else {
+            bytes.u8(0)
+            bytes.varint(0)
+        }
+        bytes.u8(0)
+        bytes.varint(0)
+    }
+    var w = Writer.new()
+    w.i32(0)
+    w.i32(0)
+    w.varint(0)
+    let all = bytes.into_bytes()
+    w.varint(i32.wrap(all.len()))
+    w.raw(all)
+    w.varint(1)
+    w.u8(u8.wrap(AT.x * 16 + AT.z))
+    w.i16(i16.wrap(AT.y))
+    w.varint(SHELF_DATA)
+    write(mut w, Form.Nameless, some(data(item)))
+    for _ in 0..6 { w.varint(0) }
+    return w
+}
+
+fn count(got: List<Got>, name: str) -> usize { return got.filter(|g| g.name == name).len() }
+
+/// What comes and goes, and what somebody is said to hold: a stand that holds the thing, or something dropped that rides one.
+fn told(got: List<Got>) -> String {
+    let come = count(got, "spawn_entity") + count(got, "spawn_entity_living")
+    let gone = got.filter(|g| g.name == "entity_destroy" or g.name == "destroy_entity").len()
+    return "{come} come, {count(got, "entity_equipment")} hold, {if gone > 0usize { "some go" } else { "none goes" }}"
+}
+
+fn shown(t: mut Translator, client: i32, item: str, under: i32) -> List<Got> {
+    var w = Writer.new()
+    w.varint(0)
+    w.varint(0)
+    var got = down(mut t, client, State.Play, "update_view_position", w)
+    got.extend(down(mut t, client, State.Play, "map_chunk", chunk(item, under)))
+    w = Writer.new()
+    w.varint(1)
+    got.extend(down(mut t, client, State.Play, "chunk_batch_finished", w))
+    waits(mut t, client, mut got)
+    return got
+}
+
+@test
+fn a_stand_holds_what_lies_on_a_shelf() {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    for client in protocols() {
+        if client >= 762 { continue }
+        for (item, under) in [("minecraft:diamond", 0), ("minecraft:diamond", STONE), ("minecraft:shield", 0)] {
+            var t = joined(mut atlas, client)
+            // 1.8 has no second hand, and a shield is held in another way than it lies there. Up to 1.15.2 a stand in the stone would be black.
+            let held = client >= 107 and item == "minecraft:diamond" and (under == 0 or client >= 735)
+            let got = shown(mut t, client, item, under)
+            assert(told(got) == (if held { "1 come, 1 hold, none goes" } else { "2 come, 0 hold, none goes" }), "{client}, {item} on {under}: {told(got)}, {got.map(|g| g.name)}")
+            if item != "minecraft:diamond" { continue }
+            // Another thing in its place is another stand.
+            var w = Writer.new()
+            w.i64(AT.pack_xzy())
+            w.varint(SHELF_DATA)
+            write(mut w, Form.Nameless, some(data("minecraft:diamond_sword")))
+            var next = down(mut t, client, State.Play, "tile_entity_data", w)
+            waits(mut t, client, mut next)
+            assert(told(next) == (if not held { "0 come, 0 hold, none goes" } else if client < 477 { "1 come, 2 hold, some go" } else { "1 come, 1 hold, some go" }), "{client} on {under}: {told(next)}")
+            // The stone goes or comes, and what was dropped is held, or the other way round.
+            w = Writer.new()
+            w.i64(Position { x: AT.x, y: AT.y - 1, z: AT.z }.pack_xzy())
+            w.varint(if under == 0 { STONE } else { 0 })
+            var then = down(mut t, client, State.Play, "block_change", w)
+            waits(mut t, client, mut then)
+            let wanted = if client < 107 or client >= 735 { "0 come, 0 hold, none goes" } else if under == STONE { "1 come, 1 hold, some go" } else if client < 477 { "2 come, 1 hold, some go" } else { "2 come, 0 hold, some go" }
+            assert(told(then) == wanted, "{client} on {under}: {told(then)}")
+        }
+    }
+}
