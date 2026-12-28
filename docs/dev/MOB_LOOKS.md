@@ -206,7 +206,7 @@ Things the stand-in has a layer of its own for need nothing here: a game draws t
    thousand waiting after some seconds (run 51665388592), which then came all at once.
 6. **It is hurt or dies.** The parts are red for half a second. A dead mob falls over in 12 ticks, and is gone when the server says so.
 7. **It looks another way**, such as a wolf that is angry now. If that look has the same parts in the same places, they get its models and stay where they are (`alters`). A glow squid turns dark right after it was hit, and has to be red then, or to die. For any other look all of it is shown anew.
-7. **It goes away**, or the player does. The parts go too.
+8. **It goes away**, or the player does. The parts go too.
 
 Everything else stays with the stand-in, which is there but not seen: hits, clicks, leashes, riding, sounds and particles.
 
