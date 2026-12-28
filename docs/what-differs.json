@@ -52,6 +52,7 @@
   {"up_to": "1.19.3", "from": "1.9", "what": "tools and shields on a shelf are larger than they should be, blocks a little smaller and beds half as large, and at the lower edge of the screen things on a shelf are gone a little early", "how": "measured"},
   {"up_to": "1.19.3", "what": "without the pack the smithing table opens as a hopper", "how": "measured"},
   {"up_to": "1.19.3", "what": "a brush at work goes up and down like a tool and raises no dust, and others only hear it", "how": "measured"},
+  {"up_to": "1.19.3", "from": "1.9", "what": "with the pack, some newer plants and crystals are a quarter darker than they should be, such as ice crystals and what is in a pot", "how": "its own game"},
   {"up_to": "1.19.3", "from": "1.9", "what": "with the pack, a decorated pot shows plain sides, whatever sherds it is made of", "how": "read in code"},
   {"up_to": "1.19.3", "from": "1.9", "what": "with the pack, the lid of a copper chest stays shut while somebody looks into it", "how": "read in code"},
   {"up_to": "1.19.2", "readme": "These players can't chat on a server in online mode until the owner changes one setting."},
