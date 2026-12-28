@@ -1,11 +1,11 @@
 # What an evening looks like
 
-The tables say what a game shows and how a block acts. This page is about the rest: Mojang's own game of a version plays what a player does on a first
-evening, and somebody looks at the pictures beside those of 26.4.1. Everything here was found that way, worst first.
+We played a first evening in Mojang's own game on each version we checked and compared screenshots with 26.4.1.
+These comparisons catch differences the block and appearance tables miss. The most serious findings come first.
 
 ## The scenes
 
-They are in `tests/harness/scenes/`, and [REAL_CLIENTS](REAL_CLIENTS.md) says how to play one. Ask for `sheets`, and put 26.4.1 among the versions.
+Choose a scene in `tests/harness/scenes/` and [run it in Mojang's own game](REAL_CLIENTS.md). Request `sheets` and include 26.4.1 for comparison.
 
 | Scene | What happens |
 |---|---|
@@ -23,13 +23,21 @@ They are in `tests/harness/scenes/`, and [REAL_CLIENTS](REAL_CLIENTS.md) says ho
 | `typing-commands.json` | An operator who types the names of newer things |
 | `beside-newer-blocks.json` | A stone put beside, on and under a newer block, on a floor of them, on a wall and at its foot, a fence on that wall, against a fence, a wall, a pane, a torch and a chest on a floor of them, one block dug, and the wall at night and beside a torch |
 
-Two more need several players at once: `each-other` and [`pairs`](REAL_CLIENTS.md#in-pairs).
+Two more scenes need several players at once, `each-other` and [`pairs`](REAL_CLIENTS.md#in-pairs).
 
-Played so far with the pack and without it: 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5 and 1.18.2, on 24 December 2026. With the pack, all six
-evenings: 1.10.2, 1.11.2, 1.15.2, 1.17.1, 1.19.2, 1.19.4, 1.20.1 and 1.20.4 too, and nothing was new there. The first three (`around`, `house`, `farm`) with the pack: 1.20.6, 1.21.1 and 1.21.4, and nothing was new,
-and once more on 1.8.9, 1.9.4, 1.12.2 and 1.16.5 after a day of changes, which showed what 1.8 refuses beside a newer block.
-`evening-together` and `evening-house` on 1.8.9, once everything of 24 December was in: nothing gets in the way of anything else, with the pack or without it. Only building beside newer blocks was still refused, which is mended since (#771).
-`evening-more` with the pack: 1.8.9, 1.12.2, 1.16.5, 1.18.2, 1.20.4, 1.21.4 and 1.21.11. `evening-works`: 1.8.9, 1.12.2 and 1.16.5.
+**What we played**
+
+On 24 December 2026 we played with and without the pack on 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5 and 1.18.2.
+
+| Scenes | Versions | What we saw |
+|---|---|---|
+| All six evenings with the pack | 1.10.2, 1.11.2, 1.15.2, 1.17.1, 1.19.2, 1.19.4, 1.20.1 and 1.20.4 | No new problems |
+| `around`, `house` and `farm` with the pack | 1.20.6, 1.21.1 and 1.21.4 | No new problems |
+| The same three after a day of changes | 1.8.9, 1.9.4, 1.12.2 and 1.16.5 | We saw which placements 1.8 refused beside newer blocks |
+| `evening-together` and `evening-house` with and without the pack after the changes on 24 December | 1.8.9 | The features worked together. Building beside newer blocks was the only remaining problem. We fixed it in #771 |
+
+We also played `evening-more` with the pack on 1.8.9, 1.12.2, 1.16.5, 1.18.2, 1.20.4, 1.21.4 and 1.21.11.
+We played `evening-works` on 1.8.9, 1.12.2 and 1.16.5.
 
 On 27 December 2026 all of them but `evening-together`, with the pack, on 1.21.3, 1.21.5, 1.21.6, 1.21.8, 1.21.10, 1.21.11, 26.1.2, 26.2 and 26.3 beside 26.4.1, and `night`, `nether` and `words` on 1.20.6, 1.21.1 and 1.21.4
 (runs 52182758092, 52182758093, 52182758178, 52182758193, 52182758199, 52182758207, 52182758217, 52182758301 and 52182758316). Every picture was looked at. Nobody was thrown out, frozen or stuck, and

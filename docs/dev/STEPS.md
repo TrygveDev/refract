@@ -1,14 +1,18 @@
 # Writing a step
 
-A step translates between two adjacent release protocols, `lo` and `hi`. There are 51 of them,
-each in its own folder, `engine/steps/sLLL_HHH/`, and each starts as a stub. This guide says how
-to turn a stub into a step. It assumes you know Minecraft's protocol, and nothing about Calx or
-this codebase.
+A step translates packets between two adjacent release protocols, `lo` and `hi`.
+Each of the 51 steps starts as a stub in its own `engine/steps/sLLL_HHH/` folder.
+This guide assumes you know the Minecraft protocol. You can start without knowing Calx or Refract.
 
-Read [ARCHITECTURE.md](ARCHITECTURE.md) first for the vocabulary (protocol, step, chain, down,
-up, state, bound, packet name, host). The reference for everything below is the source:
-`engine/step.calx` (the contract), `engine/wire.calx` (reading and writing), `engine/nbt/tag.calx`
-(NBT) and `engine/pipeline.calx` (what the engine does around a step).
+Read the [architecture and vocabulary](ARCHITECTURE.md) first. Then follow the [worked example](#a-worked-example),
+[test your step](#testing-a-step) and [check it before opening a pull request](#before-you-open-the-pull-request).
+
+| What you need | Source |
+|---|---|
+| The step contract | `engine/step.calx` |
+| Reading and writing packets | `engine/wire.calx` |
+| NBT | `engine/nbt/tag.calx` |
+| What happens before and after your step | `engine/pipeline.calx` |
 
 ## What you own, and what you never touch
 
@@ -404,9 +408,8 @@ pub fn step() -> Step {
 
 ### 1. Completeness
 
-Every written step has this test. It fails, and lists what is wrong, if a row names a packet
-that doesn't exist, if two rows name the same packet, or if a packet that exists on one side
-only has no action:
+Include this test in every step. It lists missing actions for packets that exist on only one side.
+It also catches duplicate rows and rows that name a packet the version does not have.
 
 ```calx
 @test

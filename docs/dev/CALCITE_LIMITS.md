@@ -1,20 +1,21 @@
 # Compatibility boundaries
 
-Refract is an in-process plugin for Calcite 26.4.1 (779). The release SDK and test host
-are pinned to [bd5fdfe1](https://github.com/ellipog/calcite/commit/bd5fdfe1bb2bf31b344ecb5d0e022de4b952d4bc), its `main` of 27 December 2026. What is said here holds for stable Calcite 1.0 as well, unless it says otherwise. The original login wait bug
-was fixed in [Calcite #1296](https://github.com/ellipog/calcite/pull/1296).
-[Calcite #1329](https://github.com/ellipog/calcite/pull/1329) adds the per-connection heap
-used here and has merged. See [Building Refract](BUILDING.md) for the builds.
+Refract runs inside Calcite 26.4.1 (protocol 779). Unless noted, these limits also apply to stable Calcite 1.0.
+We pin the release SDK and test server to [bd5fdfe1](https://github.com/ellipog/calcite/commit/bd5fdfe1bb2bf31b344ecb5d0e022de4b952d4bc), Calcite's `main` on 27 December 2026.
+See [Building Refract](BUILDING.md) for the builds.
+
+[Calcite #1296](https://github.com/ellipog/calcite/pull/1296) fixed the original login wait.
+[Calcite #1329](https://github.com/ellipog/calcite/pull/1329) added the per-connection heap Refract uses.
 
 ## What the host controls
 
 - With [Calcite #1368](https://github.com/ellipog/calcite/pull/1368), the default policy
   grants the bundle in `plugins/` its requested `raw_packets` access unless denied.
   See [the guide](../../plugin/README.md#servers-with-strict-trust) for strict mode.
-- A native instance is created lazily for each claimed connection. Its memory is bounded by
-  the plugin heap limit per connection, and there are at most 256 of them (`MAX_CONNECTION_HEAPS`): whoever comes on
-  another version than 26.4.1 after that is closed out, and the log says why. [How much memory one takes](TESTING.md#what-older-players-cost).
-  The heap is released on close, failure or disable. This feature is native only.
+- Calcite allows **256 connection heaps** at once (`MAX_CONNECTION_HEAPS`). At that limit it refuses further connections from versions other than 26.4.1 and logs the reason.
+  Calcite creates a native instance on demand for each claimed connection. The plugin heap limit bounds memory per connection.
+  Calcite releases the heap on close, failure or disable. Only native plugins have this feature.
+  See [how much memory an older player uses](TESTING.md#what-older-players-cost).
 - Calcite owns authentication and access checks. Refract translates legacy hello and success
   packets, starts compression at the older protocol's boundary and acknowledges login on
   behalf of clients predating configuration. With [Calcite #1350](https://github.com/ellipog/calcite/pull/1350),
@@ -36,13 +37,15 @@ used here and has merged. See [Building Refract](BUILDING.md) for the builds.
   far ones, and a torch placed in the tick its chunk goes again can come with the light from before.
 - **Calcite sends a client one chunk once more** when Refract calls `connection_resend_chunk` ([Calcite #1796](https://github.com/ellipog/calcite/pull/1796), plugin API 1.26): up to 1.13.2 in place of a list of 64
   changed blocks or more, for which those games would work out the light one by one and stand still for seconds ([how](../steps/notes/s754_755.md#many-changed-blocks-at-once-the-chunk-itself-up-to-1132)).
-- **Calcite sends a client the light of some sections once more** when Refract calls `connection_resend_light` ([Calcite #1799](https://github.com/ellipog/calcite/pull/1799), plugin API 1.38): from 1.14 on, when a block changes
-  whose light the game takes from its stand-in ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)). Up to 1.13.2 the chunk comes again for it.
-  Stable Calcite 1.0 doesn't have it. There the call says so (`unsupported`), and Refract has the chunk sent once more in its place, as up to 1.13.2 (`only_chunks` in `lights.calx`). *Seen* on 1.0 in Mojang's own 1.14.4, 1.16.5 and 1.18.2 with candles, berries, lichen and a campfire (runs 52270721480, 52270725680, 52274093751 and 52281235532), and in 1.17.1, 1.20.1 and 1.20.2 with an old copper bulb (run 52281559604), by the number the game shows. Trial spawners and vaults go the same way (*read in code*).
-- **Calcite compares a stack of an older client by its item and count.** A click says since 1.21.5 what the client has in each slot, with
-  a checksum for each component, and Refract can't make the server's checksums for an older client's stack. It gives none and calls
-  `connection_clicks_by_item` ([Calcite #1452](https://github.com/ellipog/calcite/pull/1452)). Without it Calcite sends an
-  enchanted or named stack again after every click, and with latency it jumps back onto the cursor for a moment.
+- **Updating light.** From 1.14, Refract calls `connection_resend_light` ([Calcite #1799](https://github.com/ellipog/calcite/pull/1799), plugin API 1.38) when a block changes and the game [uses its stand-in for lighting](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know).
+  Calcite resends the light for the affected sections. Through 1.13.2 it resends the chunk.
+  Stable Calcite 1.0 returns `unsupported`, so Refract also requests the whole chunk there (`only_chunks` in `lights.calx`).
+  - *Seen* on 1.0. We read the light level in Mojang's own 1.14.4, 1.16.5 and 1.18.2 with candles, berries, lichen and a campfire (runs 52270721480, 52270725680, 52274093751 and 52281235532).
+    We also checked an old copper bulb on 1.17.1, 1.20.1 and 1.20.2 (run 52281559604).
+  - *Read in code.* Trial spawners and vaults follow the same path.
+- **Checking stacks.** Since 1.21.5, a click reports the contents of each slot with a checksum per component.
+  Refract cannot reproduce the server's checksums for older clients. It sends none and calls `connection_clicks_by_item` ([Calcite #1452](https://github.com/ellipog/calcite/pull/1452)).
+  Calcite then compares the item and count. Otherwise it resends named or enchanted stacks after every click. With latency, the stack briefly jumps back onto the cursor.
 - **Behind a [Velocity proxy](TESTING.md#behind-velocity)**, clients from 1.13 on are let in on the same proof as
   26.4.1: Calcite asks the proxy who the player is and checks its signature with the shared secret. Refract
   passes the question and the answer through ([Calcite #1436](https://github.com/ellipog/calcite/pull/1436)).
@@ -53,10 +56,12 @@ used here and has merged. See [Building Refract](BUILDING.md) for the builds.
   ([through a restart](TESTING.md#through-a-restart), [how the packs are tested](TESTING.md#drag-and-drop-and-the-resource-packs)). On macOS Calcite does the same, but Refract has no library for it.
   Windows has no hot restart: the server tells everyone to join again, 26.4.1 too, stops, and starts again by itself. With
   `restart-transfer-address` in `calcite.properties` and `accepts-transfers` in `server.properties` it sends its players to that address instead. Games before 1.20.5 can't be sent on, so Calcite tells those to join again.
-- **What a plugin sends to a region, or to its own global part, arrives late on a busy server.** Calcite hands such messages over in a tick whose budget for the plugin isn't spent, and the rest wait for the next. With many
-  older players on, translating their packets spends it, tick after tick. In a tick that begins late stable Calcite 1.0 hands over none at all, and a newer one goes on for a tenth of a tick ([Calcite #1949](https://github.com/ellipog/calcite/pull/1949)). With
-  twenty players on one of GitHub's machines an answer took over 20 seconds. So nothing a player waits for may hang on one: what Refract remembers about a player
-  (`ctx.recall`) and whether their texture pack is coming (`ctx.await_pack`) keep their world back for a second at most, and count also when they come later.
+- **Messages to a region or the plugin's global instance can arrive late.** Calcite delivers them while the plugin has time left in the tick.
+  With many older clients, translating packets can use that time every tick. When a tick starts late, stable Calcite 1.0 delivers no messages.
+  Newer builds allow a tenth of a tick ([Calcite #1949](https://github.com/ellipog/calcite/pull/1949)).
+  With twenty players on one GitHub machine, a reply took over 20 seconds.
+  Keep player actions independent of these messages. Refract waits at most one second before showing the world while it checks saved player data (`ctx.recall`)
+  and whether a pack is coming (`ctx.await_pack`). It still uses later replies.
 - The native client is left alone. The plugin claims implemented older release protocols,
   using the announced version for status. Other versions follow Calcite's built-in refusal.
 
