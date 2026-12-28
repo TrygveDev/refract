@@ -1,0 +1,276 @@
+{
+  "commands": [
+    "time set noon",
+    "gamerule advance_time false",
+    "gamerule random_tick_speed 0",
+    "gamerule spawn_mobs false",
+    "kill @e[type=!player]",
+    "gamemode creative {player}",
+    "fill -2 -61 2 34 -61 14 smooth_stone",
+    "fill 0 -54 5 26 -54 9 smooth_stone",
+    "setblock 0 -55 6 sulfur_spike[vertical_direction=down]",
+    "setblock 0 -60 8 sulfur_spike[vertical_direction=up]",
+    "setblock 1 -55 6 sulfur_spike[vertical_direction=down]",
+    "setblock 1 -56 6 sulfur_spike[vertical_direction=down]",
+    "setblock 1 -60 8 sulfur_spike[vertical_direction=up]",
+    "setblock 1 -59 8 sulfur_spike[vertical_direction=up]",
+    "setblock 2 -55 6 sulfur_spike[vertical_direction=down]",
+    "setblock 2 -56 6 sulfur_spike[vertical_direction=down]",
+    "setblock 2 -57 6 sulfur_spike[vertical_direction=down]",
+    "setblock 2 -60 8 sulfur_spike[vertical_direction=up]",
+    "setblock 2 -59 8 sulfur_spike[vertical_direction=up]",
+    "setblock 2 -58 8 sulfur_spike[vertical_direction=up]",
+    "setblock 3 -55 6 sulfur_spike[vertical_direction=down]",
+    "setblock 3 -56 6 sulfur_spike[vertical_direction=down]",
+    "setblock 3 -57 6 sulfur_spike[vertical_direction=down]",
+    "setblock 3 -58 6 sulfur_spike[vertical_direction=down]",
+    "setblock 3 -60 8 sulfur_spike[vertical_direction=up]",
+    "setblock 4 -55 6 sulfur_spike[vertical_direction=down]",
+    "setblock 4 -60 8 sulfur_spike[vertical_direction=up]",
+    "setblock 4 -59 8 sulfur_spike[vertical_direction=up]",
+    "setblock 5 -55 6 sulfur_spike[vertical_direction=down]",
+    "setblock 5 -56 6 sulfur_spike[vertical_direction=down]",
+    "setblock 5 -60 8 sulfur_spike[vertical_direction=up]",
+    "setblock 5 -59 8 sulfur_spike[vertical_direction=up]",
+    "setblock 5 -58 8 sulfur_spike[vertical_direction=up]",
+    "setblock 6 -55 6 sulfur_spike[vertical_direction=down]",
+    "setblock 6 -56 6 sulfur_spike[vertical_direction=down]",
+    "setblock 6 -57 6 sulfur_spike[vertical_direction=down]",
+    "setblock 6 -60 8 sulfur_spike[vertical_direction=up]",
+    "setblock 7 -55 6 sulfur_spike[vertical_direction=down]",
+    "setblock 7 -56 6 sulfur_spike[vertical_direction=down]",
+    "setblock 7 -57 6 sulfur_spike[vertical_direction=down]",
+    "setblock 7 -58 6 sulfur_spike[vertical_direction=down]",
+    "setblock 7 -60 8 sulfur_spike[vertical_direction=up]",
+    "setblock 7 -59 8 sulfur_spike[vertical_direction=up]",
+    "setblock 8 -55 6 sulfur_spike[vertical_direction=down]",
+    "setblock 8 -60 8 sulfur_spike[vertical_direction=up]",
+    "setblock 8 -59 8 sulfur_spike[vertical_direction=up]",
+    "setblock 8 -58 8 sulfur_spike[vertical_direction=up]",
+    "setblock 10 -55 6 pointed_dripstone[vertical_direction=down]",
+    "setblock 10 -60 8 pointed_dripstone[vertical_direction=up]",
+    "setblock 10 -59 8 pointed_dripstone[vertical_direction=up]",
+    "setblock 11 -55 6 pointed_dripstone[vertical_direction=down]",
+    "setblock 11 -56 6 pointed_dripstone[vertical_direction=down]",
+    "setblock 11 -60 8 pointed_dripstone[vertical_direction=up]",
+    "setblock 11 -59 8 pointed_dripstone[vertical_direction=up]",
+    "setblock 11 -58 8 pointed_dripstone[vertical_direction=up]",
+    "setblock 12 -55 6 pointed_dripstone[vertical_direction=down]",
+    "setblock 12 -56 6 pointed_dripstone[vertical_direction=down]",
+    "setblock 12 -57 6 pointed_dripstone[vertical_direction=down]",
+    "setblock 12 -60 8 pointed_dripstone[vertical_direction=up]",
+    "setblock 13 -55 6 pointed_dripstone[vertical_direction=down]",
+    "setblock 13 -56 6 pointed_dripstone[vertical_direction=down]",
+    "setblock 13 -57 6 pointed_dripstone[vertical_direction=down]",
+    "setblock 13 -58 6 pointed_dripstone[vertical_direction=down]",
+    "setblock 13 -60 8 pointed_dripstone[vertical_direction=up]",
+    "setblock 13 -59 8 pointed_dripstone[vertical_direction=up]",
+    "setblock 16 -55 7 sulfur_spike[vertical_direction=down]",
+    "setblock 16 -56 7 sulfur_spike[vertical_direction=down]",
+    "setblock 16 -57 7 sulfur_spike[vertical_direction=down]",
+    "setblock 16 -60 7 sulfur_spike[vertical_direction=up]",
+    "setblock 16 -59 7 sulfur_spike[vertical_direction=up]",
+    "setblock 16 -58 7 sulfur_spike[vertical_direction=up]",
+    "setblock 18 -55 7 sulfur_spike[vertical_direction=down]",
+    "setblock 18 -56 7 sulfur_spike[vertical_direction=down]",
+    "setblock 18 -57 7 sulfur_spike[vertical_direction=down]",
+    "setblock 18 -58 7 sulfur_spike[vertical_direction=down]",
+    "setblock 18 -59 7 sulfur_spike[vertical_direction=down]",
+    "setblock 18 -60 7 sulfur_spike[vertical_direction=up]",
+    "fill 21 -60 6 25 -57 8 glass",
+    "fill 22 -60 7 24 -57 7 water",
+    "setblock 22 -60 7 sulfur_spike[vertical_direction=up,waterlogged=true]",
+    "setblock 22 -59 7 sulfur_spike[vertical_direction=up,waterlogged=true]",
+    "setblock 22 -58 7 sulfur_spike[vertical_direction=up,waterlogged=true]",
+    "setblock 24 -60 7 sulfur_spike[vertical_direction=up,waterlogged=true]",
+    "setblock 24 -59 7 sulfur_spike[vertical_direction=up,waterlogged=true]",
+    "setblock 28 -60 6 sulfur_spike[vertical_direction=up]",
+    "setblock 29 -60 8 sulfur_spike[vertical_direction=up]",
+    "setblock 30 -60 10 sulfur_spike[vertical_direction=up]",
+    "setblock 31 -60 6 sulfur_spike[vertical_direction=up]",
+    "setblock 32 -60 8 sulfur_spike[vertical_direction=up]",
+    "setblock 33 -60 10 sulfur_spike[vertical_direction=up]"
+  ],
+  "steps": [
+    {
+      "key": "F1"
+    },
+    {
+      "stand": [
+        4.5,
+        0,
+        14.5
+      ],
+      "look": [
+        4.5,
+        3,
+        7
+      ]
+    },
+    {
+      "wait": 2500
+    },
+    {
+      "shot": "sulfur spikes that hang and stand"
+    },
+    {
+      "stand": [
+        2.5,
+        0,
+        10.6
+      ],
+      "look": [
+        2.5,
+        1,
+        8.5
+      ]
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "three from near by"
+    },
+    {
+      "stand": [
+        11.5,
+        0,
+        14.5
+      ],
+      "look": [
+        11.5,
+        3,
+        7
+      ]
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "beside dripstone"
+    },
+    {
+      "stand": [
+        17.5,
+        0,
+        12.5
+      ],
+      "look": [
+        17.5,
+        2.8,
+        7.5
+      ]
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "grown together"
+    },
+    {
+      "stand": [
+        23.5,
+        0,
+        12.5
+      ],
+      "look": [
+        23.5,
+        1.5,
+        7.5
+      ]
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "in water"
+    },
+    {
+      "stand": [
+        30.5,
+        2,
+        12.5
+      ],
+      "look": [
+        30.5,
+        0,
+        8
+      ]
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "alone on the floor"
+    },
+    {
+      "stand": [
+        3.5,
+        0,
+        6.5
+      ],
+      "look": [
+        3.5,
+        6,
+        6.6
+      ]
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "from below"
+    },
+    {
+      "stand": [
+        8.5,
+        0,
+        28.5
+      ],
+      "look": [
+        8.5,
+        2,
+        7
+      ]
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "from twenty blocks away"
+    },
+    {
+      "key": "F1"
+    },
+    {
+      "stand": [
+        4.5,
+        0,
+        10.8
+      ],
+      "look": [
+        4.5,
+        0.5,
+        8.5
+      ]
+    },
+    {
+      "wait": 800
+    },
+    {
+      "shot": "aims at one"
+    },
+    {
+      "left": 80
+    },
+    {
+      "wait": 800
+    },
+    {
+      "shot": "it is gone"
+    },
+    {
+      "expect": "block 4 -60 8 minecraft:air"
+    }
+  ]
+}

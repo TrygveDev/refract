@@ -177,6 +177,7 @@ node tests/harness/bin/merge-main.js --github && node tests/harness/bin/check.js
 merges `origin/main` into your branch and makes again what programs make: the mapping tables, the packs, the pages in `docs/`. Don't take one side of those by hand and don't look up who makes them, as `lib/made.js` has that, with the order. With `--github` your machine makes only what takes a second or two, and [GitHub the rest](#on-github).
 
 - **A made file is made again only where both sides changed what it is made from**, by the ties of the next section. Otherwise the one there is right already. The pages that are measured with the translator (`ENTITIES.md`, `SOUNDS.md`, `ITEMS.md`) are made again when git can't merge them, and `check.js` says when one is out of date.
+- **The pages GitHub writes at night** (`COMPATIBILITY.md`, `BLOCKS.md`, `compatibility.svg` and the table in both READMEs) become those of `main`, whatever the branch had, so it no longer changes them ([why](CI.md#the-pages-github-writes)).
 - **Of two additions in the same place both are kept**, those of `main` first: facts in `docs/what-differs.json` in the order of their versions, rows of a table, names in one long line of code. It prints each one, so have a look. Two that are alike are left to you, as one may be an earlier state of the other, and so is everything else in code.
 - **What is left it names.** Mend that, run it again, and it goes on from there. `git merge --abort` takes all of it back at any time.
 
@@ -215,7 +216,7 @@ node tests/harness/bin/reach.js --print tests                         # one fiel
 | `sweeps`, `itemTable`, `sweepVersions` | The programs of `ci`'s "Every packet on every version", whether `item-table.js` is one, and the versions they have to look at |
 | `sweepSome`, `sweepWhole` | The versions a pull request's sweeps look at, none when it is all of them, and the sweeps that see all of them anyhow ([CI.md](CI.md#only-what-a-change-reaches)) |
 | `node`, `harness` | The files with Node tests, and whether there is one |
-| `plugin`, `docs` | Whether the native plugin changes, and whether `compatibility.js --check` has to run |
+| `plugin`, `docs` | Whether the native plugin changes, and whether the compatibility pages have to be made |
 | `versions` | The versions of Mojang's client that can notice |
 
 It follows the imports and embeds of Calx, the imports of Node and the files a program names in its text (`lib/reach.js`). A name without a folder is the file beside the program, or any that is called so when there is none there, and a link in a page the program writes counts for nothing. A folder that is read by a pattern is in its table `READS`. A step reaches the versions at or below it,
@@ -739,7 +740,7 @@ order after login and respawn. Only full runs can update the chart.
 `node tests/harness/bin/dig-speed.js --task dig-speed` lets one bot of each of eleven versions dig at the speed its own game would, by
 the block it is shown and what it has been told: a copper chest, which its game digs five times too slowly, a creaking heart, which it digs
 five times too fast, stone, and gold ore with a copper pickaxe, which older games have an iron one for and dig four times too fast. The server's console says whether each block is gone when the bot's game says so. `--players 60`
-puts more of them on the server, `--latency 100` makes them late. It prints the ticks with and without the help, how
+puts more of them on the server, `--latency 100` makes them late, and `--break-speed 3` has a command make all of them dig three times as fast at every block. It prints the ticks with and without the help, how
 many packets the help took, how long it took to come, and whether the bot has its own speed back.
 
 On a server with 60 players who all start in the same tick the help came after 55 to 80 ms. It costs two packets a dig, or four with two
@@ -748,7 +749,13 @@ block takes up to 90,000 loop turns more, to look the block up through the whole
 
 What a player sees is in `tests/harness/scenes/dig-speed.json`, for [Mojang's own client](REAL_CLIENTS.md): the same digs with haste and
 mining fatigue of the server's own, under water with and without Aqua Affinity, on a ladder, with another tool halfway, the first hit on a cow after a dig, and an
-ordinary block after a dig that was broken off, ended by a change of world, or by death.
+ordinary block after a dig that was broken off, ended by a change of world, or by death. `digging-speed-changed.json` has a command change how fast the player digs, from not at all to at one click, and asks the
+server after each dig whether the block is gone.
+
+`jump-strength-changed.json` does the same with the strength of a jump: up a wall of three blocks and down again, with the server's Jump Boost beside it, on slime and honey, in water, through a portal, after
+death and a new login, with weak legs and none. How high each jump went is in the trace, once `trace_skip` in the run's settings leaves out neither `position` nor `position_look`.
+`weight-changed.json` does it with a quarter of the weight, twice the weight and less than none: jumps, one after another too, up a wall, off a tower, on a ladder, on slime, in water, with the server's Levitation and Slow Falling
+beside it, in the Nether, after death and a new login, and once it is over.
 
 ### Clicks on mobs
 
@@ -2168,16 +2175,20 @@ failed is written down as failed, so wait with a fault that is being mended.
 A check mark comes from these records only, never from packet schema checks, a merged step or
 the availability of a protocol number.
 
-Commit `docs/compatibility.json`, `assets/compatibility.svg` and `docs/COMPATIBILITY.md`
-together with the code. Running `node tests/harness/bin/compatibility.js` without
-arguments rebuilds them all. PR and main CI check them against the recorded results
-and publish the table in the run summary. CI does not launch a Minecraft server.
+Commit `docs/compatibility.json` together with the code, and none of the pages made from it.
+[GitHub writes those on `main` at night](CI.md#the-pages-github-writes). `ci` makes them from the sources of
+each pull request, fails when a record is wrong or a page can't be made, and shows the table and what
+changes on it in the run summary. It does not launch a Minecraft server. To look at them yourself:
+
+```sh
+node tests/harness/bin/compatibility.js                  # whether they can be made, and which would change
+node tests/harness/bin/compatibility.js --out <folder>   # puts them there
+```
 
 ### The numbers on that page
 
 Nobody types them. `tests/harness/lib/how-much.js` counts them from what Refract sends by, and reads the rest from the other generated pages. So a
-pull request that changes one of these has to run `node tests/harness/bin/compatibility.js` as well, after its own generator, and `ci` says so if it
-didn't:
+pull request that changes one of these moves them, and needn't do more for that than run its own generator:
 
 | Column | Counted from |
 |---|---|
@@ -2199,5 +2210,5 @@ A line with `readme` instead of `what` is for the short table, which has room fo
 that goes for it. `pack` is for 1.8, which has two rows: `off` for who has no pack, `on` for who turned it on.
 A sentence about blocks can name one and what it does, such as `"while": "touch candle"` (the words are in
 `tests/harness/lib/block-acts.js`). The script then stops when the tables no longer say so for just those versions.
-Who mends something changes or takes out its line in the same pull request and runs the script again. While the last release still has the fault, the line says so:
+Who mends something changes or takes out its line in the same pull request. While the last release still has the fault, the line says so:
 "with Refract 0.3.0 ...". It goes when the next one is out.

@@ -17,6 +17,7 @@ const USAGE = `usage: node tests/harness/bin/merge-main.js [options]
 
 Merges origin/main into this branch. It makes the files again that programs make, where both sides changed what they are made from,
 keeps both of two additions in the same place, and leaves the rest to you. Then mend those, and run it again: it goes on from there.
+The pages that GitHub makes on main at night become those of main, so that the branch no longer changes them.
 
   --github       has GitHub make them, when one of them takes more than some seconds
   --from <ref>   merges that instead of origin/main`
@@ -28,6 +29,16 @@ const open = () => lines(git('-c', 'core.quotepath=off', 'diff', '--name-only', 
 const says = (name) => { const { status, stdout } = spawnSync('git', ['rev-parse', '-q', '--verify', name], { cwd: root, encoding: 'utf8' }); return status === 0 ? stdout.trim() : null }
 const text = (file) => fs.readFileSync(path.join(root, file), 'utf8')
 const hasMarks = (file) => /^(<{7}|>{7}) /m.test(text(file))
+
+/** Gives the branch the pages of main that GitHub makes there at night, and main's table in a README. */
+function asOnMain () {
+  const main = (file) => git('show', `MERGE_HEAD:${file}`)
+  for (const { makes, partly = [] } of MAKERS.filter(m => m.atNight)) {
+    const files = lines(git('ls-tree', '-r', '--name-only', 'MERGE_HEAD')).filter(file => makes.test(file))
+    git('checkout', '-q', 'MERGE_HEAD', '--', ...files)
+    for (const file of partly) fs.writeFileSync(path.join(root, file), withTableOf(text(file).replaceAll('\r\n', '\n'), main(file)))
+  }
+}
 
 /** Settles what it can of `file`, and says whether nothing is left. */
 function mend (file) {
@@ -71,6 +82,7 @@ run(async () => {
   const marked = lines(git('-c', 'core.quotepath=off', 'diff', '--name-only', 'HEAD')).filter(f => fs.existsSync(path.join(root, f)) && !/\.(bin|png|gif|webm)$/.test(f) && hasMarks(f))
   if (marked.length) throw new Error(`git's marks are still in ${marked.join(', ')}`)
 
+  asOnMain()
   const kept = git('rev-parse', '--git-path', 'refract-merge').trim()
   const base = git('merge-base', 'HEAD', 'MERGE_HEAD').trim()
   const [ours, theirs] = ['HEAD', 'MERGE_HEAD'].map(side => changedFiles(root, base, side))

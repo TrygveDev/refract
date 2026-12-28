@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
 import test from 'node:test'
-import { directClients, directResult, directResults, minimum, realClientResult, refresh } from '../lib/compatibility.js'
+import { directClients, directResult, directResults, minimum, old, realClientResult, refresh } from '../lib/compatibility.js'
+import { repoRoot } from '../lib/paths.js'
 import { PROTOCOLS, toProtocol } from '../lib/versions.js'
 
 test('joining alone never certifies gameplay', () => {
@@ -30,7 +33,11 @@ test('only a whole tour in Mojang\'s own client counts as one', () => {
   assert.throws(() => realClientResult({ ...report, version: '1.7.10' }), /on Calcite/)
 })
 
-test('the README chart and release table match recorded results', () => refresh({}, true))
+test('every page can be made from what is recorded, and none has to be up to date for that', () => {
+  const pages = refresh({}, true)
+  assert.deepEqual(pages.map(([name]) => name), ['assets/compatibility.svg', 'docs/BLOCKS.md', 'docs/COMPATIBILITY.md', 'README.md', 'plugin/README.md'])
+  assert.deepEqual(old(pages.map(([name, text]) => [name, name === 'docs/BLOCKS.md' ? `${text}more` : fs.readFileSync(path.join(repoRoot(), name), 'utf8')])), ['docs/BLOCKS.md'])
+})
 
 test('the direct matrix covers every enabled protocol including native', () => {
   const protocols = directClients().map(toProtocol)

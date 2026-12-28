@@ -70,7 +70,7 @@ export function shownOn (protocol, table = fs.readFileSync(TABLE)) {
       const states = patterns[pattern]
       return {
         first: block, pattern, model: worn ? item * MOST_USES + model : model, states: states.map(s => s.models),
-        under: states.map(({ code }) => unders[(code >> 2) - 1] ?? 0), near: states.map(({ code }) => (code & 1) === 1)
+        under: states.map(({ code }) => unders[(code >> 4) - 1] ?? 0), near: states.map(({ code }) => (code & 1) === 1)
       }
     })
     const under = coats.flatMap(c => c.under.map((as, i) => [c.first + i, as])).filter(p => p[1])

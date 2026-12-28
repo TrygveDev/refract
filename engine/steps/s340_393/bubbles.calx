@@ -51,6 +51,8 @@ const FAR: f64 = 8.0
 /// How many moves an answer is taken to need before the first came, and at most.
 const LATE: i64 = 2
 const LATEST: i64 = 20
+/// It goes by so many of the last answers, which is about a jump.
+const HEARS: usize = 32
 /// How many may be on their way. A client that answers none any more gets none.
 const WAITING: usize = 64
 
@@ -98,6 +100,8 @@ pub struct Lift {
     // How many moves there were, and how many an answer needs.
     moves: i64 = 0
     late: i64 = LATE
+    // What the last answers needed.
+    lately: List<i64> = []
     // The answers on their way, and the last one that is there since the last move.
     waits: List<Push> = []
     // The speeds the server gave the player, as by a hit, with the move after which each was sent.
@@ -275,7 +279,12 @@ impl Lift {
         let at = self.waits.position(|p| p.number == number) else return false
         let push = self.waits[at]
         self.there = some(push.speed)
-        self.late = (self.moves - push.on).min(LATEST)
+        // After a hitch the game makes up to ten moves before it reads on, and all that was on its way seems late. So it goes by one of the lower of these.
+        if self.lately.len() == HEARS { _ = self.lately.remove(0usize) }
+        self.lately.push((self.moves - push.on).min(LATEST))
+        var by_time = self.lately.copy()
+        by_time.sort()
+        self.late = by_time[by_time.len() / 4]
         for _ in 0usize..at + 1usize { _ = self.waits.remove(0usize) }
         return true
     }
