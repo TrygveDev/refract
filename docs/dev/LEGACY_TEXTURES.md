@@ -479,8 +479,8 @@ and so don't stack themselves. What these games do with such a stack was tried i
 
 | | What the player sees |
 |---|---|
-| The count, picking up all or half, putting in an empty slot, number keys, throwing one | As with cobblestone |
-| Putting on more of the same, one or all, shift click onto the same | Wrong until the server has answered, such as 9 for 10, then right. Refract has the server answer every click there with the whole window |
+| The count, picking up all or half, putting in an empty slot, number keys, throwing one | As with cobblestone, on a slow line too: `guess.calx` knows these clicks, so an answer that says nothing new is kept back ([measured](TESTING.md#clicks-on-a-slow-connection)) |
+| Putting on more of the same, one or all, shift click onto the same | Wrong until the server has answered, such as 9 for 10, then right |
 | Spreading by dragging | The same: one in each slot until the answer, then the right numbers |
 | Use on a block, with an empty other hand | Nothing by itself, and the server hears of it |
 | Use on a block, with a torch in the other hand | The game goes on to the other hand, because the first one's item did nothing. Calcite leaves that out where the real item took the click ([CALCITE_LIMITS](CALCITE_LIMITS.md)) |

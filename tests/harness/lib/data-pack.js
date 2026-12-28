@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 /** The number of the newest game's data packs. */
-const FORMAT = 129
+export const FORMAT = 129
 
 /** A sound only a resource pack has. */
 const sound = name => ({ sound_id: `my:${name}` })
