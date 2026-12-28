@@ -1,37 +1,43 @@
-![Refract. Many versions. One server. A beam of light enters a prism and leaves as four bands: 1.8, 1.12.2, 1.16.5 and 1.21.4.](assets/brand/banner.svg)
+![Refract. Many versions. One server. A beam of light enters a prism and leaves as four bands labelled 1.8, 1.12.2, 1.16.5 and 1.21.4.](assets/brand/banner.svg)
 
 # Refract
 
-Players on **Minecraft Java 1.8 to 26.4.1** on one [Calcite](https://calcitemc.com) 26.4.1 server. Refract is a plugin in one file. Your players
-install nothing and join on the address they always use.
+Refract is a [Calcite](https://calcitemc.com) plugin that lets players on **Minecraft Java 1.8 to 26.4.1** play together on one 26.4.1 server.
+You install one file. Players use your usual server address and install nothing. You need no proxy, extra port or configuration.
 
 ## Install
 
-1. Use **Calcite 1.0.0** or newer, for Minecraft 26.4.1.
-2. Stop the server and put [**refract.calcite**](https://github.com/TrygveDev/refract/releases/latest/download/refract.calcite) in `plugins/`.
-3. Start the server.
+1. Use **Calcite 1.0.0 or newer** for Minecraft 26.4.1 on Linux x64, Linux ARM64 or Windows x64.
+2. Stop the server. Download [**refract.calcite**](https://github.com/TrygveDev/refract/releases/latest/download/refract.calcite) and put it in `plugins/`.
+3. Start the server. Look for `Loaded plugin refract` in the log.
 
-That's it. No proxy, no extra port, nothing to set. **[The guide](plugin/README.md)** says what your players see, what doesn't work yet, and what to do with a resource pack of
-your own, a Velocity proxy or a slow server.
+**In online mode, players on 1.19.2 and older can join but cannot chat** until you [allow unsigned chat](plugin/README.md#chat-on-a-server-in-online-mode).
 
-The file is for Linux x64, Linux ARM64 and Windows x64. [What is new](https://github.com/TrygveDev/refract/releases/latest), and [how to tell if your Calcite is too old](plugin/README.md#is-calcite-too-old).
+[Server guide](plugin/README.md) · [Is Calcite too old?](plugin/README.md#is-calcite-too-old) · [Latest release](https://github.com/TrygveDev/refract/releases/latest)
 
 ## What players see
 
-Everyone plays in the same world. What a game doesn't know is shown as the closest thing it has, under its real name: leaf litter is a dead bush on 1.8.
+Everyone plays in the same world. If a block is newer than your game, you see a similar block with the real name.
+For example, on 1.8 leaf litter looks like a dead bush.
 
-With a small resource pack that your server makes and hands out by itself, players see many newer things as they are: **every newer item on 1.14 and newer**, nearly all on 1.9 to
-1.13.2, and from 1.9 on most [newer blocks](docs/BLOCK_LOOKS.md) near them. The game asks each player once, and who says no plays on without. On 1.8
-[each player turns it on themselves](plugin/README.md#newer-textures-on-18), because of a bug in that game.
+Your server builds an optional resource pack. The game normally asks once. You can decline and keep playing.
+With the pack, players on **1.9 and newer** see most [newer blocks](docs/BLOCK_LOOKS.md) with their own textures up close.
+Every newer item has its own texture on **1.14 and newer**. On **1.9 to 1.13.2**, nearly every newer item does.
 
-[By version](plugin/README.md#what-your-players-see) · [Every item](docs/ITEMS.md) · [Every block with its own look](docs/BLOCK_LOOKS.md) · [How each block acts](docs/BLOCKS.md) · [Every mob](docs/ENTITIES.md) · [Every sound](docs/SOUNDS.md) · [Every window](docs/WINDOWS.md) · [What doesn't work yet](plugin/README.md#what-doesnt-work-yet)
+On **1.8**, [turn the pack on yourself](plugin/README.md#newer-textures-on-18). A bug in 1.8.7 to 1.8.9 can crash the game if a folder is missing.
+
+[How older games show newer blocks](plugin/README.md#what-your-players-see) · [Known limits](plugin/README.md#what-doesnt-work-yet) · [Items](docs/ITEMS.md) · [Block behavior](docs/BLOCKS.md) · [Mobs](docs/ENTITIES.md) · [Sounds](docs/SOUNDS.md) · [Windows](docs/WINDOWS.md)
+
+The [server guide](plugin/README.md) also covers [your own resource pack](plugin/README.md#a-resource-pack-of-your-own),
+[Velocity](plugin/README.md#a-velocity-proxy) and [slow servers](plugin/README.md#a-slow-server).
 
 ## Compatibility
 
-[![How much of Minecraft 26.4.1's blocks, items, mobs and sounds each version gets as itself, and how much works alike. The table below has the same numbers.](assets/compatibility.svg)](docs/COMPATIBILITY.md)
+Every version in the table can join and play. The percentages show how much looks, sounds or works the same as on 26.4.1 with the pack.
+A red score can mean that a block looks different even though you can still use it.
+These figures come from the tables in the latest code, which can be ahead of the last release.
 
-Every version from 1.8 to 26.4.1 joins and plays. The numbers say how much of 26.4.1 a player on it sees, hears and uses as it really is, once they said yes to
-the resource pack that your server offers them:
+[![Compatibility by Minecraft version. The table below gives the same figures for blocks, items, mobs, sounds and use.](assets/compatibility.svg)](docs/COMPATIBILITY.md)
 
 <!-- The table of versions is made by tests/harness/bin/compatibility.js. Do not edit it by hand. -->
 
@@ -40,47 +46,45 @@ the resource pack that your server offers them:
 | 26.4 to 26.4.1 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | Nothing |
 | 26.1 to 26.3 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | Nothing |
 | 1.21.9 to 1.21.11 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | Nothing |
-| 1.21.2 to 1.21.8 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | Nothing |
-| 1.19.4 to 1.21.1 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 97 % | Nothing |
+| 1.21.2 to 1.21.8 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | 🟩 99 % | Nothing |
+| 1.19.4 to 1.21.1 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | 🟩 99 % | Nothing |
 | 1.19 to 1.19.3 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 94 % | 🟩 99 % | 🟩 96 % | These players can't chat on a server in online mode until the owner changes one setting (1.19.2 and older). From more than 32 blocks away, some newer blocks look like a similar older one. Without the resource pack, the smithing table opens as a hopper. |
 | 1.17 to 1.18.2 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 94 % | 🟩 97 % | 🟩 96 % | These players can't chat on a server in online mode until the owner changes one setting. From more than 32 blocks away, some newer blocks look like a similar older one. Without the resource pack, the smithing table opens as a hopper. |
-| 1.14 to 1.16.5 | ✅ | 🟩 97 % | 🟩 100 % | 🟩 92 % | 🟩 96 % | 🟩 90 % | Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. From more than 32 blocks away, some newer blocks look like a similar older one. Without the resource pack, the smithing table opens as a hopper. |
-| 1.13 to 1.13.2 | ✅ | 🟩 95 % | 🟩 99 % | 🟩 92 % | 🟩 96 % | 🟨 81 % | A lectern opens as the book on it. Without the resource pack, some newer windows, such as the loom's, open as older ones. Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. From more than 32 blocks away, some newer blocks look like a similar older one. |
-| 1.9 to 1.12.2 | ✅ | 🟩 94 % | 🟩 98 % | 🟩 90 % | 🟩 95 % | 🟨 76 % | A lectern opens as the book on it. Without the resource pack, some newer windows, such as the loom's, open as older ones. Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. From more than 32 blocks away, some newer blocks look like a similar older one. |
+| 1.14 to 1.16.5 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 92 % | 🟩 96 % | 🟩 90 % | Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. From more than 32 blocks away, some newer blocks look like a similar older one. Without the resource pack, the smithing table opens as a hopper. |
+| 1.13 to 1.13.2 | ✅ | 🟩 96 % | 🟩 99 % | 🟩 92 % | 🟩 96 % | 🟨 81 % | A lectern opens as the book on it. Without the resource pack, some newer windows, such as the loom's, open as older ones. Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. From more than 32 blocks away, some newer blocks look like a similar older one. |
+| 1.9 to 1.12.2 | ✅ | 🟩 95 % | 🟩 98 % | 🟩 90 % | 🟩 95 % | 🟨 76 % | A lectern opens as the book on it. Without the resource pack, some newer windows, such as the loom's, open as older ones. Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. From more than 32 blocks away, some newer blocks look like a similar older one. |
 | 1.8 to 1.8.9 | ✅ | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟥 22 % | 🟨 81 % | Most newer blocks, items and mobs look like a similar one from 1.8. Players can turn on a resource pack, which plays the newer sounds and shows some of the blocks as they really look, many of those only up close. There is no off hand. Elytra open with two quick presses of the jump key in the air. Some newer windows, such as the loom's, open as older ones. A lectern opens as the book on it. Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. |
 | 1.8 to 1.8.9 with the pack turned on | ✅ | 🟥 43 % | 🟥 32 % | 🟥 43 % | 🟩 95 % | 🟨 81 % | Most newer blocks, items and mobs look like a similar one from 1.8. Some blocks look as they really do, many of those only up close. There is no off hand. Elytra open with two quick presses of the jump key in the air. Some newer windows, such as the loom's, open as older ones. A lectern opens as the book on it. Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. |
 
 🟩 90 % or more · 🟨 75 % or more · 🟧 50 % or more · 🟥 less, rounded down. A row for several versions has the lowest number of them. **Use** is how many blocks, items and windows work just like on 26.4.1.
 On 1.9 to 1.13.2 the pack makes a newer item a tool with its picture, which that game stacks to one. The server still does with it what it should, but it doesn't count under Use.
-**Use can't be 100 % on an older version.** A game works out what a player aims at by the block it is shown, and it has no block with the outline of some newer ones, such as an icicle. At most it could be 99 % from 1.21.2 to 26.3, 98 % from 1.19.4 to 1.21.1, 97 % from 1.17 to 1.19.3, 94 % from 1.14 to 1.16.5, 93 % from 1.13 to 1.13.2, 91 % from 1.9 to 1.12.2, 89 % from 1.8 to 1.8.9.
+**100 % is everything that version's game can do.** What a game can't have, whatever a server sends and whatever pack it takes, isn't counted: [how much that is, and why](docs/COMPATIBILITY.md#what-isnt-counted).
+That has not been gone through on 1.19.3 and older yet, so everything new counts there. Use could be at most 97 % from 1.17 to 1.19.3, 94 % from 1.14 to 1.16.5, 93 % from 1.13 to 1.13.2, 91 % from 1.9 to 1.12.2, 89 % from 1.8 to 1.8.9.
 On 1.8 the resource pack is off until the player turns it on, so 1.8 has two rows: one without it and one with it.
 
 <!-- End of the table of versions. -->
 
-**Red means that much looks different, not that it doesn't work.** What an older game lacks is shown as the nearest thing it has. The numbers are counted from the
-tables Refract works by, and are about the newest code, which can be a little ahead of the last release.
+We tested **Joins and plays** on all 52 protocols with bots and Mojang's own game, without an account.
+We also tested real accounts on 26.3, 26.2, 1.21.10 and 1.21.1.
 
-*Joins and plays* is tried on each of the 52 protocols, by bots and in Mojang's own game, without an account. With a real account it was 26.3, 26.2, 1.21.10 and 1.21.1.
-On a server in online mode players on 1.19.2 and older can't chat until you [change one setting](plugin/README.md#what-doesnt-work-yet).
-**[The table of every version](docs/COMPATIBILITY.md)** says what each number counts, what was played, and all that works differently.
+[See the results for each version](docs/COMPATIBILITY.md), including what we tested, how we counted and what works differently.
 
 ## How it works
 
 ![A player on 1.8 says hi. The message goes through the prism to the 26.4.1 server and out to players on 1.12.2, 1.16.5 and 1.21.4.](assets/brand/refract.gif)
 
-Refract runs inside Calcite. It has one small translator, called a step, between each protocol and the next. Packets from
-a client pass the steps between its version and the server's. Packets to the client take them in
-reverse. A packet that needs no change goes through untouched.
+Refract runs inside Calcite. Each step translates packets between two consecutive Minecraft protocols.
+A packet from a player goes through the steps from their version to the server's. Replies follow the same steps in reverse.
+Refract passes packets through unchanged whenever it can.
 
 ![A 1.8 client passes 51 steps to reach Calcite 26.4.1, a 1.12.2 client 41, a 1.16.5 client 25 and a 1.21.4 client 10.](assets/brand/how-it-works.svg)
 
-Refract is an independent MIT implementation. It shares no code or mapping data with
-ViaVersion, ViaBackwards or ViaRewind.
+Refract is an independent MIT implementation. It shares no code or mapping data with ViaVersion, ViaBackwards or ViaRewind.
 
 ## Contributing
 
-Read [ARCHITECTURE](docs/dev/ARCHITECTURE.md) and [AGENT_GUIDE](docs/dev/AGENT_GUIDE.md) first, then [how to build it](docs/dev/BUILDING.md). What is left to do is in the
-[roadmap](docs/dev/ROADMAP.md).
+Start with the [architecture](docs/dev/ARCHITECTURE.md) and [contributor guide](docs/dev/AGENT_GUIDE.md).
+Then [build Refract](docs/dev/BUILDING.md) and check the [roadmap](docs/dev/ROADMAP.md) for open work.
 
 ## License
 

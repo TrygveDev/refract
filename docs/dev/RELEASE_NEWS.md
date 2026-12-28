@@ -7,8 +7,11 @@ claim from the release notes or [COMPATIBILITY.md](../COMPATIBILITY.md).
 
 What isn't clear from the titles of the pull requests. Take a line away once it has been said.
 
-0.4.0 is out, with everything on `main` up to a924ad779. [Its news](releases/0.4.0/github.md) say it. What came after that goes here, and from here into the files of the next version before its release. #901 and #911 came after it, and their news are not written here yet.
+0.4.0 is out, with everything on `main` up to a924ad779. [Its news](releases/0.4.0/github.md) say it. What came after that goes here, and from here into the files of the next version before its release.
 
+- **A player whose download of the pack breaks off is offered it once more.** Before they played with stand-ins until they joined again. 1.21.3 now and then drops a download by itself.
+- **A download that breaks off no longer hides the game on 1.13 to 1.16.5**, on a server with a resource pack of its own. "Downloading file" stayed over the whole screen until the player joined again. On 1.17 to 1.20.2 the game asked whether to go on without the server's pack, which was there. That question now goes away by itself.
+- **Players up to 1.20.1 are no longer thrown out with "Timed out" as they come into the world** of a server with a resource pack of its own. It could happen to anyone who took more than 15 seconds to say yes and load it, more often the slower their connection.
 - **The pack loads faster on 1.9 to 1.12.2.** The game stands still for 2.7 to 3 seconds on Intel's processors where it was 5 to 5.5, and up to a tenth less on AMD's. In 0.3.0 it was 2. 1.13.2 is nearly a tenth faster too.
 - **All newer leaves, and most newer doors and gates, look like themselves at any distance on 1.9 to 1.12.2** with the pack. From 32 blocks away a cherry tree was one of pink wool. So do nine plants such as berry bushes and warped roots, and eight whole blocks such as cut copper and resin bricks.
 - **What hangs over an ominous trial spawner before it falls grows, turns and shines on 1.19.4 to 1.20.4**, with its sparks, as on 26.4. It was an item that hung there without moving, and dark at night.
@@ -21,9 +24,16 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - **A mannequin's name and the line below it stand where they do in the newest game** on 1.19.4 to 1.21.8. A name that is only for who aims at the figure shows then, on 1.8 to 1.21.8.
 - **A mannequin has the skin of the player it was named after**, on 1.8 to 1.21.8 too. When the server knows only a name or a UUID, Refract asks Mojang for the skin, as a newer game does by itself.
 - **Copper bulbs and exposed ones are themselves on 1.19.4 to 1.20.2**, with the pack, lit and dark. They were redstone lamps.
+- **A block in a sulfur cube faces back on 1.9 to 1.19.3** too, and stays in the cube's middle when the cube falls over.
+- **A game's own blocks no longer flash as another when the pack comes while one plays, on 1.9 to 1.13.2.** That happened to the first players after a server start: for a moment an oak door was a warped one.
 - **1.19 to 1.21.4**: with the pack, the frame around carrots, potatoes and nether wart fits how far they have grown. It was up to three pixels too low, so a click at the top of a plant went past it. Up to 1.21.1 one click no longer breaks a block of pale moss, which takes a moment to dig.
 - **Icicles look like icicles** on 1.19.4 to 1.21.8 too. They were dripstone there.
 - **Icicles and sulfur spikes that fall look like themselves** on 1.19.4 to 1.21.8 with the pack, and sulfur spikes up to 26.1.2. They were dripstone on their way down.
+- **A shelf stands still when it is clicked on 1.19 to 1.20.2** with the pack. Most of them lay flat at their own foot for a moment. And it shows cracks while it is dug, up to 1.21.8.
+- **Wind charges are themselves on 1.19.4 to 1.20.4**, with the pack, both a player's and a breeze's: the wind blows and turns, they fly as they should, and one can be hit back as easily as on 26.4. Up to 1.20.2 they were bullets of a shulker.
+- **Signs of pale oak and poplar that hang are of their own wood on 1.19.4**, with the pack, and so are those of cherry on 1.19.3. Those that hang on a wall no longer lose their words from ten blocks away.
+- **A hanging sign shows its whole lines on 1.19.3 and 1.19.4**, with the pack. Those games left out the last word of a line that was nearly full.
+- **The numbers on how much works count something else now.** 100 % is everything that version's game can do. What a game can't have, such as a shelf's form on 1.21.8 or a crystal of ice as one bumps into it on 26.3, isn't counted on 1.19.4 and newer, and [the page](../COMPATIBILITY.md#what-isnt-counted) says what that is. "Use" went from 98 to 99 % on 1.21.2 to 1.21.8, and from 97 to 99 % on 1.19.4 to 1.21.1. Nothing plays differently because of it.
 
 ## Picture
 

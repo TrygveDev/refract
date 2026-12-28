@@ -1,4 +1,8 @@
-/// The words of signs that hang, for a game from 1.14 to 1.19.2, which has no such sign and is shown one by a coat (`laid`).
+/// The words of signs that hang, for a game from 1.14 to 1.19.2, which has no such sign and is shown one by a coat (`laid`), and for 1.19.3 and 1.19.4, which lack some woods.
+///
+/// 1.19.3 and 1.19.4 have a sign of another wood under the coat that hangs the same way, and whose picture is empty in the pack. What is written on it is right as it is, and only has to be sent again when the
+/// client gets that sign in place of its stand-in or the other way round, as a game forgets the words then. But on any sign that hangs those games leave out the last word of a line that is nearly full, as they take
+/// shorter ones than the newest does. The pack has a letter that leads back for these (`fitting`). The rest is about the older ones.
 ///
 /// Under that coat the client has a sign that stands, whose picture is empty in the pack, so that only what is written on it shows. Those words are 4.5 pixels too high for
 /// a sign that hangs, and too small. So the pack has a font for each of the four lines, whose letters are larger and lie lower (tools/textures/signs.js), and the words go
@@ -9,7 +13,7 @@
 /// has a font for, and lines through or under letters, which the game draws where letters usually are. And so does the one the player writes on, as the game's editor draws the sign as it is.
 module steps.s777_778.hanging
 
-import gen.looks.{FEWER, LETTERS}
+import gen.looks.{FEWER, LETTERS, WIDTHS}
 import std.nbt.{Tag}
 import wire.{Position}
 
@@ -20,6 +24,9 @@ pub const STANDING: i32 = 7
 /// The states of signs that hang in 26.4, below blocks and on walls (minecraft-data).
 pub const FIRST: i32 = 7503
 const LAST: i32 = 8438
+/// Those of the wood whose signs are lent (`LENT` in tools/textures/signs.js), below blocks and on walls. Each game that is shown signs so has a coat for them.
+pub const LENDS: i32 = 7823
+const LEND: [(i32, i32); 2] = [(LENDS, 7886), (8375, 8382)]
 
 /// The sides of a sign in its data, by `SignTextSlot` (26.4.1 jar).
 const SIDES: [str; 2] = ["back_text", "front_text"]
@@ -40,8 +47,9 @@ pub struct Boards {
     client: i32 = 0
     /// What is written on each, by its place, as in the packets.
     all: Map<i64, Tag> = Map<i64, Tag>()
-    /// The one the player writes on.
+    /// The one the player writes on, and whether it has to be without its coat for that.
     writes: i64? = none
+    bare: bool = false
     /// The number of the player's last click on a block, until the server is through with it.
     clicked: i32? = none
     /// What the server opened for them to write on in the meantime: where, and whether it is the front.
@@ -49,7 +57,7 @@ pub struct Boards {
 }
 
 impl Boards {
-    /// The client has the pack, and `under` a coat on the first of these signs what `textures.looks.Under.place` says.
+    /// The client has the pack, and `under` a coat on `LENDS` what `textures.looks.Under.place` says.
     pub fn dress(mut self, client: i32, under: i32) {
         self.leave()
         self.wanted = under > 0
@@ -67,7 +75,7 @@ impl Boards {
     /// The server says that `data` is on the sign at `at`. Gives whether it has to be without its coat.
     pub fn told(mut self, at: Position, data: own Tag) -> bool {
         let key = at.pack_xzy()
-        let bare = self.writes == some(key) or not can_lower(data, self.client)
+        let bare = (self.bare and self.writes == some(key)) or not can_lower(data, self.client)
         self.all.insert(key, data)
         return bare
     }
@@ -91,11 +99,16 @@ impl Boards {
         for key in gone { _ = self.all.remove(key) }
     }
 
-    /// The player is to write on the sign at `at`.
-    pub fn opens(mut self, at: Position) { self.writes = some(at.pack_xzy()) }
+    /// The player is to write on the sign at `at`, which is `state`, or -1 if it has no coat. Whether it has to be without its coat for that. Not one of the wood that is lent on a game which has such signs: its editor draws the
+    /// board from another picture (`HangingSignEditScreen`, 1.19.4 jar), and that of the sign under the coat is right.
+    pub fn opens(mut self, at: Position, state: i32) -> bool {
+        self.writes = some(at.pack_xzy())
+        self.bare = hangs(state) and (self.client < HAS or not LEND.any(|run| state >= run.0 and state <= run.1))
+        return self.bare
+    }
 
     /// The player has clicked on a block, as their action number `sequence`.
-    pub fn clicks(mut self, sequence: i32) { if self.wanted and self.client >= FORESEES { self.clicked = some(sequence) } }
+    pub fn clicks(mut self, sequence: i32) { if self.wanted and self.client >= FORESEES and self.client < HAS { self.clicked = some(sequence) } }
 
     /// The server opens a sign that stands at `at`, whose board is a coat. Whether that has to wait: a game from 1.19 on has the block its player put down, here the lent one, until the
     /// server is through with the click, and its editor would draw that one, which has no board.
@@ -114,6 +127,9 @@ impl Boards {
         self.late = none
         return late
     }
+
+    /// Whether anything is known of what is written on the block at `at`.
+    pub fn knows(self, at: Position) -> bool { return self.all.contains(at.pack_xzy()) }
 
     /// Whether it is the one at `at` that the player writes on.
     pub fn is_written(self, at: Position) -> bool { return self.writes == some(at.pack_xzy()) }
@@ -134,8 +150,15 @@ impl Boards {
     /// What the client is to have at `at`, as its type and its data, with a coat there if `covered`. None if nothing is known of it.
     pub fn shown(self, at: Position, covered: bool) -> (i32, Tag)? {
         let data = self.all.find(at.pack_xzy()) else return none
-        if covered { return some((STANDING, lowered(data, self.client) ?? Tag.Compound(LinkedMap<String, Tag>()))) }
-        return some((HANGING, data.copy()))
+        if covered and self.client < HAS { return some((STANDING, lowered(data, self.client) ?? Tag.Compound(LinkedMap<String, Tag>()))) }
+        return some((HANGING, if self.client >= HAS and not self.is_written(at) { fitting(data) ?? data.copy() } else { data.copy() }))
+    }
+
+    /// Whether the words of the one at `at` aren't as they are unless the player writes on it, whose editor shows them letter by letter.
+    pub fn is_fitted(self, at: Position) -> bool {
+        if self.client < HAS { return false }
+        let data = self.all.find(at.pack_xzy()) else return false
+        return fitting(data) != none
     }
 }
 
@@ -146,11 +169,14 @@ fn entries(of: Tag) -> LinkedMap<String, Tag> { return if let Tag.Compound(m) = 
 const NAMED: i32 = 735
 /// The first (1.19) that puts down a block before the server has, and keeps it until it hears of it (`BlockStatePredictionHandler`, 1.19.2 jar).
 const FORESEES: i32 = 759
+/// The first (1.19.3) that has signs which hang.
+const HAS: i32 = 761
 /// The number the first letter has on the first line, for a game before `NAMED` (`FREE` in tools/textures/signs.js).
 const FREE: i32 = 0xE000
 
-// Whether `lowered` gives something.
+// Whether the words can be under a coat: whether `lowered` gives something, or they are right as they are.
 fn can_lower(data: Tag, client: i32) -> bool {
+    if client >= HAS { return true }
     let Tag.Compound(m) = data else return false
     for name in SIDES {
         let words = m.find(name) else continue
@@ -285,3 +311,104 @@ fn place_of(fewer: bool, letter: i32) -> i32? {
 
 // One run of a table. A slice of one would be a copy of all of it.
 fn run_at(fewer: bool, i: usize) -> (i32, i32, i32) { return if fewer { FEWER[i] } else { LETTERS[i] } }
+
+/// How wide a line of a sign that hangs may be on 1.19.3 and 1.19.4, and from 1.20 on (`ROOM` in tools/textures/signs.js).
+const ROOM: (i32, i32) = (50, 60)
+
+/// `data` of a sign with a letter before and behind each line that is too wide for 1.19.3 and 1.19.4 and not for newer games, which leads back as far as it is too wide at most. So the line is
+/// narrow enough where the game looks for its end, and is still written in the middle. None if there is no such line.
+fn fitting(data: Tag) -> Tag? {
+    let Tag.Compound(m) = data else return none
+    var out = LinkedMap<String, Tag>()
+    var fits = false
+    for (k, v) in m {
+        let side = if k == SIDES[0] or k == SIDES[1] { fitted(v) } else { none }
+        fits = fits or side != none
+        out.insert(k.copy(), side ?? v.copy())
+    }
+    return if fits { some(Tag.Compound(out)) } else { none }
+}
+
+fn fitted(words: Tag) -> Tag? {
+    let Tag.Compound(m) = words else return none
+    var out = LinkedMap<String, Tag>()
+    var fits = false
+    for (k, v) in m {
+        if let Tag.List(lines) = v {
+            if (k == "messages" or k == "filtered_messages") and lines.any(is_too_wide) {
+                fits = true
+                // All as compounds, for a list holds tags of one type.
+                out.insert(k.copy(), Tag.List(lines.map(|line| if is_too_wide(line) { between(line) } else { in_compound(line) })))
+                continue
+            }
+        }
+        out.insert(k.copy(), v.copy())
+    }
+    return if fits { some(Tag.Compound(out)) } else { none }
+}
+
+fn is_too_wide(line: Tag) -> bool {
+    let wide = width(line, false) else return false
+    return wide > ROOM.0 and wide <= ROOM.1
+}
+
+fn between(line: Tag) -> Tag {
+    var back = LinkedMap<String, Tag>()
+    back.insert(String("text"), Tag.String(String("\u{E000}")))
+    back.insert(String("font"), Tag.String(String("refract:back")))
+    var out = LinkedMap<String, Tag>()
+    out.insert(String("text"), Tag.String(String()))
+    out.insert(String("extra"), Tag.List([Tag.Compound(back.copy()), in_compound(line), Tag.Compound(back)]))
+    return Tag.Compound(out)
+}
+
+fn in_compound(line: Tag) -> Tag {
+    if let Tag.Compound(_) = line { return line.copy() }
+    var out = LinkedMap<String, Tag>()
+    if let Tag.List(parts) = line {
+        out.insert(String("text"), Tag.String(String()))
+        out.insert(String("extra"), Tag.List(parts.copy()))
+    } else { out.insert(String("text"), line.copy()) }
+    return Tag.Compound(out)
+}
+
+// How wide the game writes a text, `bold` or not, if it is all in letters whose width is known.
+fn width(text: Tag, bold: bool) -> i32? {
+    match text {
+        Tag.String(words) => {
+            var (all, thick, styled) = (0, bold, false)
+            for c in words.runes() {
+                if styled {
+                    // A color or §r ends what is bold (`Style.applyLegacyFormat`, 1.19.4 jar).
+                    thick = if c == 'l' or c == 'L' { true } else if c == 'r' or c == 'R' { bold } else if STYLES.contains(c) { thick } else { false }
+                    styled = false
+                } else if c == '§' { styled = true } else {
+                    let nth = place_of(false, i32.wrap(u32(c))) else return none
+                    all += i32(WIDTHS[usize.wrap(nth)]) + (if thick { 1 } else { 0 })
+                }
+            }
+            return some(all)
+        },
+        Tag.List(parts) => {
+            var all = 0
+            for p in parts {
+                let its = width(p, bold) else return none
+                all += its
+            }
+            return some(all)
+        },
+        Tag.Compound(m) => {
+            var thick = bold
+            if let own_way = m.find("bold") { thick = not is_off(own_way) }
+            var all = 0
+            for (k, v) in m {
+                if k == "text" or k == "extra" or k.is_empty() {
+                    let its = width(v, thick) else return none
+                    all += its
+                } else if not PLAIN.split(" ").any(|l| l == k) and not LINES.split(" ").any(|l| l == k) { return none }
+            }
+            return some(all)
+        },
+        _ => return none,
+    }
+}

@@ -8,15 +8,18 @@ import { above } from '../../../tools/textures/mappings.js'
 import { alike, outside } from '../../../tools/blocks/boxes.mjs'
 import { known, mostMet } from '../../../tools/blocks/met.mjs'
 import { shapesOf } from '../../../tools/blocks/shapes.mjs'
-import { formless, formsFor, goesAs, outOfReach, sentAs } from '../lib/block-acts.js'
+import { allItCan, formless, formsFor, goesAs, nearerOnes, outOfReach, sentAs } from '../lib/block-acts.js'
 import { blocksPage, everyBlock, withoutForm } from '../lib/block-acts-page.js'
 import { atMost, bots, familyRows, holds, inShort, page, sentencesFor, share, shortTable, whatDiffers, withTable, wordsFor } from '../lib/compatibility-page.js'
+import { asAnother } from '../lib/entity-looks.js'
 import { chart } from '../lib/compatibility-chart.js'
+import { listOf, notCounted, SINCE } from '../lib/not-counted.js'
 import { repoRoot } from '../lib/paths.js'
 import { PROTOCOLS } from '../lib/versions.js'
 
 const acts = everyBlock()
-const numbers = howMuch(acts)
+const except = notCounted(acts)
+const numbers = howMuch(acts, except)
 const none = withoutForm(acts)
 
 test('every protocol is counted, and the two that nothing is translated to have everything', () => {
@@ -27,7 +30,14 @@ test('every protocol is counted, and the two that nothing is translated to have 
   }
   // Of the older ones only these have all of something, with what the pack brings.
   const all = what => [...numbers].filter(([id, n]) => id < 778 && n[what].count === n[what].of).map(([id]) => id)
-  assert.deepEqual({ blocks: all('blocks'), mobs: all('mobs'), sounds: all('sounds') }, { blocks: [763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777], mobs: [766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777], sounds: [771, 772, 773, 774, 775, 776, 777] })
+  assert.deepEqual({ blocks: all('blocks'), mobs: all('mobs'), sounds: all('sounds') }, { blocks: [762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777], mobs: [762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777], sounds: [771, 772, 773, 774, 775, 776, 777] })
+})
+
+test('a mob a game has by its name counts once, though the pack shows it as it looks today', () => {
+  const pack = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'tools/textures/made.json'), 'utf8')).packs.find(p => p.protocols.includes(765))
+  const itself = Number(rowsOf(fs.readFileSync(path.join(repoRoot(), 'docs/ENTITIES.md'), 'utf8'), ['Client', 'Itself']).find(r => r.Client === '1.20.3 to 1.20.4').Itself)
+  assert.ok(pack.mobs.includes('wind_charge'))
+  assert.equal(numbers.get(765).mobs.count, itself + pack.mobs.length - 1 + asAnother(765).length)
 })
 
 test('1.8 is counted without the pack, and once more with it', () => {
@@ -106,8 +116,8 @@ test('a row says what the bots did, and nothing passes that did not', () => {
   assert.equal(bots({ join: true, play: true, online: true }), '✅')
   assert.equal(bots({ join: true, play: false }), 'play failed, online login not tried')
   assert.equal(bots(), 'join not tried, play not tried, online login not tried')
-  const text = page({ 47: { join: true, play: true, online: true, client: false } }, numbers, whatDiffers(), none)
-  assert.equal(text.split('\n').filter(l => /^\| [\d.]+( to [\d.]+)? \| \d+ \|/.test(l)).length, PROTOCOLS.length)
+  const text = page({ 47: { join: true, play: true, online: true, client: false } }, numbers, whatDiffers(), none, except)
+  assert.equal(text.split('## What the columns say')[0].split('\n').filter(l => /^\| [\d.]+( to [\d.]+)? \| \d+ \|/.test(l)).length, PROTOCOLS.length)
   assert.match(text, /\| 1\.8 to 1\.8\.9 \| 47 \| ✅ \| failed \|/)
   assert.match(text, /\| 1\.8 to 1\.8\.9 with the pack turned on \| 47 \| ✅ \| failed \|/)
   assert.match(text, /\| 1\.12\.2 \| 340 \| join not tried, play not tried, online login not tried \| not played \|/)
@@ -189,7 +199,6 @@ test('what can\'t act as in 26.4.1 is told from the forms the older game has', (
   for (const id of [773, 774, 775, 776]) assert.deepEqual(formless(id).sort(), ['icicle', 'shelf_mushroom', 'straw_bed'], `protocol ${id}`)
   // Nothing in the list acts the same, or the count or the list is wrong.
   for (const id of [772, 754, 340]) for (const name of formless(id)) assert.ok(acts.get(id).has(name), `${name} on ${id}`)
-  for (const [id, found] of none) assert.ok(numbers.get(id).use.blocks.count + found.size <= blocks.size, `protocol ${id}`)
   // Two more have their form on one block alone, each state of which a world is full of, and which would show under theirs.
   const only = (id, name) => new Set(formsFor(id, name).flat().map(state => stateOf(above(id)[state])[0]))
   for (const id of [772, 773, 774, 775, 776, 777]) assert.deepEqual([...only(id, 'ice_crystal')], ['amethyst_cluster'])
@@ -214,6 +223,80 @@ test('what has its form in the older game and still acts otherwise has it on blo
   }
 })
 
+const SHELVES = [...blocks.keys()].filter(name => name.endsWith('_shelf'))
+const STATUES = [...blocks.keys()].filter(name => name.endsWith('copper_golem_statue'))
+
+test('only what a game can\'t have leaves its count, and what it can have a part of counts by that', () => {
+  const on = id => {
+    const { blocks, gone } = except.get(id)
+    return { gone: [...gone].sort(), part: [...blocks.keys()].filter(name => !gone.includes(name)).sort() }
+  }
+  // Red here is as in the test above: look what changed, and if one of these is nearer now, this list and the pages get shorter by it.
+  const same = (ids, gone, part) => { for (const id of ids) assert.deepEqual(on(id), { gone: gone.toSorted(), part: part.toSorted() }, `protocol ${id}`) }
+  const forms = ['icicle', 'ice_crystal', 'straw_bed', ...SHELVES, ...STATUES]
+  same([777], ['icicle', 'ice_crystal'], [])
+  same([773, 774, 775, 776], ['icicle', 'ice_crystal', 'straw_bed'], ['red_shrub'])
+  same([771, 772], forms, ['red_shrub'])
+  same([770], [...forms, 'dried_ghast'], ['red_shrub'])
+  const plants = ['red_shrub', 'bush', 'cactus_flower', 'short_dry_grass', 'tall_dry_grass', 'leaf_litter', 'firefly_bush']
+  same([769], [...forms, 'dried_ghast'], plants)
+  const pale = [...plants, 'resin_clump', 'open_eyeblossom', 'closed_eyeblossom']
+  same([768], [...forms, 'dried_ghast'], pale)
+  same([765, 766, 767], [...forms, 'dried_ghast'], [...pale, 'pale_hanging_moss'])
+  // Up to 1.20.2 a straw bed goes as a daylight detector, and snow would be nearer.
+  const older = [...forms.filter(name => name !== 'straw_bed'), 'dried_ghast']
+  same([764], older, [...pale, 'pale_hanging_moss'])
+  same([763], older, [...pale, 'pale_hanging_moss', 'pink_petals'])
+  same([762], [...older, 'sniffer_egg'], [...pale, 'pale_hanging_moss', 'pink_petals', 'pitcher_plant', 'torchflower_crop'])
+  for (const [id, { blocks: some, gone }] of except) {
+    if (id < SINCE) assert.equal(some.size, 0, `protocol ${id}`)
+    // No block of that game has the form of any of them, which another program says too, or it is said which.
+    for (const [name, { nearer, unfit }] of some) assert.ok(none.get(id).has(name) || nearer.size || unfit.size, `${name} on ${id}`)
+    // What acts otherwise is out of the count, right in all that can be, or missing, and nothing is two of these.
+    if (id >= 778) continue
+    const { count, of } = numbers.get(id).use.blocks
+    assert.equal(of, blocks.size - gone.length)
+    assert.equal(of - count, acts.get(id).size - some.size, `protocol ${id}`)
+  }
+})
+
+test('a block stays missing as long as its game has one that is nearer and could be used', () => {
+  const missing = (id, ...names) => assert.deepEqual([...allItCan(id, names).keys()], [], `protocol ${id}`)
+  missing(765, 'heavy_core') // a skull has its form, and a display would hide it, though it shows no cracks
+  missing(769, 'wildflowers') // and pink petals would lie under a display of them
+  missing(764, 'straw_bed') // four layers of snow are as low as its foot, and nothing has to be further off for that
+  // Nobody bumps into what a shelf mushroom goes as, and they would into a real one. No block has its form, but one that stops a player would be nearer.
+  assert.ok(none.get(776).has('shelf_mushroom'))
+  missing(776, 'shelf_mushroom')
+  assert.deepEqual(['body', 'outline', 'both', 'of'].map(k => allItCan(763, ['pink_petals']).get('pink_petals')[k]), [0, 8, 0, 16])
+})
+
+test('what players meet as itself can\'t be lent, unless its game has it twice', () => {
+  const nearer = (id, name) => Object.fromEntries(nearerOnes(id, name).nearer)
+  assert.deepEqual(nearer(777, 'ice_crystal'), { amethyst_cluster: false })
+  assert.deepEqual(nearer(776, 'red_shrub'), { bush: false })
+  // A skull with a signal looks like one without, and there is none with it before 1.20.2.
+  assert.deepEqual([764, 763].map(id => nearer(id, 'heavy_core').skeleton_skull), [true, false])
+  // Snow is right in the one, and two pixels off in the other where a trapdoor is one off in both.
+  assert.deepEqual([...nearerOnes(776, 'straw_bed').other], ['snow'])
+  // A sugar cane is as thick as an icicle at its top, and there are sixteen of the same, but it breaks at one click.
+  assert.equal(nearerOnes(777, 'icicle').unfit.get('sugar_cane'), 'breaks at one click')
+  assert.equal(nearerOnes(769, 'tall_dry_grass').unfit.get('cave_vines'), 'is climbed')
+})
+
+test('the list says what left the count of each version, and why', () => {
+  const text = listOf(except).join('\n')
+  const row = rowsOf(text, ['Version', 'Blocks not counted']).find(r => r.Version === '1.19.4')
+  assert.deepEqual([row['Blocks not counted'], row['Blocks counted by a part']], ['25', '14'])
+  // Each name is there with a reason, and for just the versions it goes for.
+  const rows = rowsOf(text, ['Blocks', 'Versions', 'Not counted', 'Why'])
+  assert.ok(rows.length >= 5)
+  for (const r of rows) assert.equal(/ counts?\.$/.test(r.Why), r['Not counted'] !== 'All of it', r.Blocks) // what is left of a block is said too
+  assert.deepEqual(rows.filter(r => /shelf` \(13\)/.test(r.Blocks)).map(r => [r.Versions, r['Not counted']]), [['1.19.4 to 1.21.8', 'All of it']])
+  assert.deepEqual(rows.filter(r => /pink_petals/.test(r.Blocks)).map(r => [r.Versions, r['Not counted']]), [['1.19.4 to 1.20.1', 'Its outline, in 8 of its 16 states']])
+  assert.doesNotMatch(text, /undefined|NaN/)
+})
+
 test('a solid mob, which can be of any size from 1.20.5 on, would give no block its form', () => {
   // It stops a player but can't be dug, so the block under it would need the right outline and a body that is too small.
   const server = shapesOf(779)
@@ -231,8 +314,8 @@ test('a solid mob, which can be of any size from 1.20.5 on, would give no block 
 test('how far a version can go is told for neighbours together', () => {
   assert.equal(atMost([{ names: ['1.21.9', '1.21.10'], most: 99 }, { names: ['1.21.8'], most: 99 }, { names: ['1.21.5'], most: 98 }]), '99 % from 1.21.8 to 1.21.10, 98 % on 1.21.5')
   const rows = familyRows({}, numbers, inShort())
-  assert.match(shortTable(rows, none), /At most it could be 99 % from [\d.]+ to 26\.3, /)
-  assert.match(page({}, numbers, whatDiffers(), none), /At most it could be 99 % from [\d.]+ to 26\.3, /)
+  // Those that have been gone through for what their game can't have can be 100 %.
+  for (const text of [shortTable(rows, none), page({}, numbers, whatDiffers(), none, except)]) assert.match(text, /1\.19\.3 and older .* at most \d+ % (on|from) [\d.]+/)
 })
 
 test('a chain goes as bars with their arms along it, as wet as it is', () => {

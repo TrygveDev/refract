@@ -1,8 +1,14 @@
-// Signs that hang, for the games from 1.14 to 1.19.2, which have none. An armor stand shows the sign (coats.js), and the words are those of a sign under it, as nothing else such a game
-// draws can be read from both near and far, turned any way and lit as the block is.
+// Signs that hang, for the games from 1.14 to 1.19.2, which have none, and those of newer woods for 1.19.3 and 1.19.4. An armor stand or a display shows the sign (coats.js), and the words are
+// those of a sign under it, as nothing else such a game draws can be read from both near and far, turned any way and lit as the block is.
 //
 // That sign must not be seen itself. A game draws a sign by the picture of its wood, whatever its state says, so one wood is *lent*: the pack has nothing on its picture, and the real signs
-// of that wood go as those of oak, which look most like it, with a coat of their own over them. The words stand 4.5 pixels too high for a sign that hangs, are three quarters as large and lie nearer to the middle.
+// of that wood go as those of oak, which look most like it, with a coat of their own over them.
+//
+// 1.19.3 and 1.19.4 have signs that hang, so there it is one of those that is lent, and its words are right as they are. Those games write so near the board that a coat over a sign which is drawn would
+// have to be moved toward the player from ten blocks away on, and over the words. But they take shorter lines than the newest game does, so the pack has a letter without a picture that
+// leads back, for the ones that are too wide.
+//
+// On the older ones it is a sign that stands. Its words stand 4.5 pixels too high for a sign that hangs, are three quarters as large and lie nearer to the middle.
 // So they have a font of their own for each of the four lines, whose letters are larger and lie lower, and the board is as thin as that of a sign that stands. Before 1.16 a text can't name
 // a font, so the letters of all four are in the game's one, under numbers that no language has.
 //
@@ -11,49 +17,56 @@ import { idle } from './carriers.js'
 import { quarters, swung } from './code.js'
 import { blocks, states } from './data.js'
 import { edit, resolve, text } from './files.js'
+import { alpha } from './states.js'
 import { looked } from './wanted.js'
 
-/** The first and the last protocol this is for: 1.14 is the first with a sign for each wood, and 1.19.3 has signs that hang. */
-export const HANGS = [477, 760]
+/** The first and the last protocol this is for: 1.14 is the first with a sign for each wood, and 1.20 writes a hundredth of a block off the board of a sign that hangs, which is enough for a coat (coats.js). */
+export const HANGS = [477, 762]
+/** The first (1.19.3) that has signs which hang. It and the next write twenty times nearer (`HangingSignRenderer`, 1.19.4 jar). */
+const OWN = 761
 /** The first (1.16) that knows a font by its name. */
 const NAMED = 735
 
 /** The wood whose signs are lent, and the one its real signs go as. */
 const LENT = 'jungle'
 const AS = 'oak'
-/** Whether block `name` is one of those. */
-export const isLent = name => name === `${LENT}_sign` || name === `${LENT}_wall_sign`
-/** The picture they all have, as these games call it. */
-export const BOARD = `assets/minecraft/textures/entity/signs/${LENT}.png`
+const kindOf = protocol => protocol < OWN ? 'sign' : 'hanging_sign'
+const boardOf = kind => `assets/minecraft/textures/entity/signs/${kind === 'sign' ? '' : 'hanging/'}${LENT}.png`
+/** The picture of block `name`, as these games call it, if its signs are lent on some. */
+export const lentBy = name => { const kind = name.match(new RegExp(`^${LENT}_(?:wall_)?((?:hanging_)?sign)$`))?.[1]; return kind && boardOf(kind) }
 
 const HANGING = /_hanging_sign$/
-/** How far from the middle the face of the board is in 26.4's model, and here: the words of a sign that stands are 0.7467 from it. */
+/**
+ * How far from the middle the face of the board is in 26.4's model, and here. The words of a sign that stands are 0.7467 from it, and those of one that hangs 1.008 on 1.19.3 and 1.19.4. There the board is
+ * thinner by what a coat is larger on each side (`GROW` in coats.js), so that they are as far from it as on the game's own.
+ */
 const FACE = 1
-const THIN = 2 / 3
+const THIN = { code: 2 / 3, near: FACE - 0.003 }
+const thinOf = protocol => protocol < OWN ? 'code' : 'near'
 
-const nameOf = (model, y) => `refract:code/${model.replace(/^(minecraft:)?block\//, '')}${y ? `_${y}` : ''}`
+const nameOf = (model, y, thin) => `refract:code/${thin === 'code' ? '' : `${thin}/`}${model.replace(/^(minecraft:)?block\//, '')}${y ? `_${y}` : ''}`
 
 /** The models that signs which hang have here, for `jar`, the newest game's: [name, model]. */
 export function hangingModels (jar) {
   const out = new Map()
-  for (const name of blocks.keys()) {
+  for (const [thin, face] of Object.entries(THIN)) for (const name of blocks.keys()) {
     if (!HANGING.test(name) || !jar.has(`blockstates/${name}.json`)) continue
     for (const { model, y = 0 } of Object.values(jar.json(`blockstates/${name}.json`).variants)) {
       const { elements, textures } = resolve(jar, model)
       const all = elements.map(({ rotation: r, ...e }) => {
-        const thin = e.from[2] === 8 - FACE && e.to[2] === 8 + FACE ? { ...e, from: [...e.from.slice(0, 2), 8 - THIN], to: [...e.to.slice(0, 2), 8 + THIN] } : e
+        const thin = e.from[2] === 8 - FACE && e.to[2] === 8 + FACE ? { ...e, from: [...e.from.slice(0, 2), 8 - face], to: [...e.to.slice(0, 2), 8 + face] } : e
         return quarters(r?.angle ? swung(thin, r.axis, r.angle, r.origin) : thin, { x: 0, y })
       })
-      out.set(nameOf(model, y), { textures: { all: textures.all }, elements: all })
+      out.set(nameOf(model, y, thin), { textures: { all: textures.all }, elements: all })
     }
   }
   return out
 }
 
-/** `block` of blocks.js with those models, if it is a sign that hangs. */
-export function thinned (block) {
+/** `block` of blocks.js with those models for a game of `protocol`, if it is a sign that hangs. */
+export function thinned (block, protocol) {
   if (!HANGING.test(block.name)) return block
-  return { ...block, looks: block.looks.map(look => { const parts = look.parts.map(({ model, y }) => ({ model: nameOf(model, y) })); return { ...look, parts, drawn: JSON.stringify(parts) } }) }
+  return { ...block, looks: block.looks.map(look => { const parts = look.parts.map(({ model, y }) => ({ model: nameOf(model, y, thinOf(protocol)) })); return { ...look, parts, drawn: JSON.stringify(parts) } }) }
 }
 
 const byProps = name => new Map([...states(blocks.get(name))].map(([id, props]) => [JSON.stringify(Object.entries(props).sort()), id]))
@@ -61,22 +74,25 @@ const find = (all, props) => all.get(JSON.stringify(Object.entries(props).sort()
 
 // Which way a sign that stands is turned that looks as one on a wall does.
 const TURNED = { south: '0', west: '4', north: '8', east: '12' }
-let lent
-/** The state of the lent sign under a look of a sign that hangs, for coats.js, or null for any other block. */
-export function under (block, { props }) {
+const known = new Map()
+/** The state of the lent sign under a look of a sign that hangs, for coats.js and a game of `protocol`, or null for any other block. */
+export function under (protocol, block, { props }) {
   if (!HANGING.test(block.name)) return null
-  lent ??= byProps(`${LENT}_sign`)
-  const as = find(lent, { rotation: props.rotation ?? TURNED[props.facing], waterlogged: props.waterlogged })
-  if (as === undefined) throw new Error(`no ${LENT} sign is turned as ${block.name} ${JSON.stringify(props)}`)
+  const [name, wanted] = protocol < OWN
+    ? [`${LENT}_sign`, { rotation: props.rotation ?? TURNED[props.facing], waterlogged: props.waterlogged }]
+    : [`${LENT}_${props.facing ? 'wall_' : ''}hanging_sign`, props]
+  if (!known.has(name)) known.set(name, byProps(name))
+  const as = find(known.get(name), wanted)
+  if (as === undefined) throw new Error(`no ${name} is turned as ${block.name} ${JSON.stringify(props)}`)
   // Hundreds of candles can be in a room, and signs one reads from farther off.
   return { as, unseen: true, far: true }
 }
 
-/** The real signs of the lent wood, which have a coat too, and what their states go as: [[state, state]]. */
-export function real (jar, facts) {
-  const names = ['sign', 'wall_sign']
+/** The real signs of the lent wood, which have a coat too, for a game of `protocol`, and what their states go as: [[state, state]]. */
+export function real (jar, facts, protocol) {
+  const names = [kindOf(protocol), `wall_${kindOf(protocol)}`]
   return {
-    signs: names.map(kind => ({ block: looked(jar, blocks.get(`${LENT}_${kind}`), facts, idle) })),
+    left: names.map(kind => ({ block: looked(jar, blocks.get(`${LENT}_${kind}`), facts, idle) })),
     pairs: names.flatMap(kind => { const as = byProps(`${AS}_${kind}`); return [...states(blocks.get(`${LENT}_${kind}`))].map(([id, props]) => [id, find(as, props)]) })
   }
 }
@@ -104,19 +120,26 @@ const FONT = 'font/include/default.json'
 const ONE = 'font/default.json'
 /** The numbers no language has, which are free for anybody's letters: the first and how many. */
 const FREE = [0xE000, 0x1900]
+/**
+ * How wide a line of a sign that hangs may be on 1.19.3 and 1.19.4, and from 1.20 on (`HangingSignBlockEntity.getMaxTextLineWidth`, 1.19.4 and 1.20.1 jars). The first two leave out the last word of a line
+ * between the two. So the pack has a letter that is as much less than nothing wide, and the engine puts one before such a line and one behind it: it is narrow enough then, and still in the middle.
+ */
+const ROOM = [50, 60]
+const BACK = 'assets/refract/font/back.json'
 /** The first protocol that is told by the font how wide a space is, and can be told so. Before it a space is 4 wide in any. */
 const SPACED = 759
 
-/** Puts the font for each line in the pack, and takes the picture of the lent sign away. */
+/** Takes the picture of the lent sign away, and puts the font for each line in the pack where it stands. */
 export function dressSigns (files) {
   const { newest, client, protocol } = files
+  files.files.set(boardOf(kindOf(protocol)), files.readable('textures/block/redstone_dust_overlay.png'))
+  if (protocol >= OWN) return files.put(BACK, text({ providers: [{ type: 'space', advances: { [String.fromCodePoint(FREE[0])]: ROOM[0] - ROOM[1] } }] }))
   const fonts = newest.json(FONT).providers
   for (const { type, file } of fonts) {
     if (type !== 'bitmap') throw new Error(`${FONT} has a font of the kind ${type}`)
     const picture = file.replace('minecraft:', 'textures/')
     files.put(`assets/refract/${picture}`, files.readable(picture))
   }
-  files.files.set(BOARD, files.readable('textures/block/redstone_dust_overlay.png'))
   if (protocol < NAMED) return files.put(`assets/minecraft/${ONE}`, text({ providers: numbered(fonts, own(client, newest)) }))
   const s = newest.read(FONT).toString('utf8')
   for (let n = 0; n < LINES; n++) {
@@ -164,3 +187,23 @@ function runs (all) {
 export const letters = jar => runs(sorted(lettersIn(jar, FONT)))
 /** The same for `client` of `protocol`, if it is one that has them under free numbers. */
 export const fewer = (client, newest, protocol) => protocol >= HANGS[0] && protocol < NAMED ? runs(own(client, newest)) : undefined
+
+/** How wide each of these letters is, in their order, with the dot behind it, as the game works it out from the picture (`BitmapProvider`, 1.19.4 jar). A space is 4 wide. */
+export function widths (jar) {
+  const out = new Map([[32, 4]])
+  for (const { file, height = USUAL, chars } of jar.json(FONT).providers) {
+    const picture = alpha(jar.read(file.replace('minecraft:', 'textures/')))
+    const high = picture.height / chars.length
+    chars.forEach((row, y) => {
+      const letters = [...row]
+      const wide = picture.width / letters.length
+      letters.forEach((c, x) => {
+        if (c === '\0' || out.has(c.codePointAt(0))) return
+        const shows = i => Array.from({ length: high }, (_, j) => picture.at[(y * high + j) * picture.width + x * wide + i]).some(Boolean)
+        const last = Array.from({ length: wide }, (_, i) => i).findLastIndex(shows)
+        out.set(c.codePointAt(0), Math.floor(0.5 + (last + 1) * height / high) + 1)
+      })
+    })
+  }
+  return sorted(lettersIn(jar, FONT)).map(c => out.get(c))
+}

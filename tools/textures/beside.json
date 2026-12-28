@@ -1,0 +1,15 @@
+{
+  "closed_eyeblossom": {"allium":31.6,"azure_bluet":37.2,"blue_orchid":43.2,"cornflower":11.4,"dandelion":18.8,"lily_of_the_valley":53.8,"orange_tulip":31.7,"oxeye_daisy":31.4,"pink_tulip":34.1,"poppy":14.3,"red_tulip":42.9,"torchflower":59.8,"white_tulip":33.3,"wither_rose":18.9},
+  "firefly_bush": {"glow_lichen":100,"kelp_plant":27.7,"large_fern":12.5,"lilac":13.3,"pale_moss_carpet":100,"peony":10,"pitcher_plant":100,"resin_clump":100,"rose_bush":26.3,"sculk_vein":100,"sunflower":21.1,"tall_grass":17.8,"wheat":100},
+  "ice_crystal": {"amethyst_cluster":27.1},
+  "icicle": {"acacia_hanging_sign":93.5,"acacia_sign":95.2,"andesite_wall":90,"bamboo_hanging_sign":93.5,"bamboo_sign":95.2,"birch_hanging_sign":93.5,"birch_sign":95.2,"blackstone_wall":90,"brick_wall":90,"cherry_hanging_sign":93.5,"cherry_sign":95.2,"chorus_plant":93,"cinnabar_brick_wall":90,"cinnabar_wall":90,"cobbled_deepslate_wall":90,"cobblestone_wall":90,"crimson_hanging_sign":93.5,"crimson_sign":95.2,"dark_oak_hanging_sign":93.5,"dark_oak_sign":95.2,"deepslate_brick_wall":90,"deepslate_tile_wall":90,"diorite_wall":90,"end_stone_brick_wall":90,"granite_wall":90,"jungle_hanging_sign":93.5,"jungle_sign":95.2,"mangrove_hanging_sign":93.5,"mangrove_sign":95.2,"mossy_cobblestone_wall":90,"mossy_stone_brick_wall":90,"mud_brick_wall":90,"nether_brick_wall":90,"oak_hanging_sign":93.5,"oak_sign":95.2,"pale_oak_hanging_sign":93.5,"pale_oak_sign":95.2,"polished_blackstone_brick_wall":90,"polished_blackstone_wall":90,"polished_cinnabar_wall":90,"polished_deepslate_wall":90,"polished_sulfur_wall":90,"polished_tuff_wall":90,"poplar_hanging_sign":93.5,"poplar_sign":95.2,"prismarine_wall":90,"red_nether_brick_wall":90,"red_sandstone_wall":90,"resin_brick_wall":90,"sandstone_wall":90,"spruce_hanging_sign":93.5,"spruce_sign":95.2,"stone_brick_wall":90,"sulfur_brick_wall":90,"sulfur_wall":90,"tuff_brick_wall":90,"tuff_wall":90,"warped_hanging_sign":93.5,"warped_sign":95.2},
+  "leaf_litter": {"frogspawn":53.1,"glow_lichen":46.2,"resin_clump":46.4,"sculk_vein":55.4},
+  "open_eyeblossom": {"allium":55.3,"azure_bluet":25.6,"blue_orchid":45.5,"cornflower":37.1,"dandelion":6.3,"lily_of_the_valley":40.4,"orange_tulip":31.7,"oxeye_daisy":49,"pink_tulip":31.7,"poppy":17.1,"red_tulip":32.7,"torchflower":59.8,"white_tulip":35.6,"wither_rose":27},
+  "pitcher_plant": {"glow_lichen":100,"kelp_plant":100,"large_fern":100,"lilac":100,"peony":100,"rose_bush":100,"sculk_vein":100,"sunflower":100,"tall_grass":100,"wheat":100},
+  "red_shrub": {"bush":19.7},
+  "resin_clump": {"frogspawn":95.1,"glow_lichen":87.6,"kelp_plant":100,"large_fern":100,"lilac":100,"pale_moss_carpet":88.1,"peony":100,"pitcher_plant":100,"rose_bush":100,"sculk_vein":88.7,"sunflower":100,"tall_grass":100,"wheat":100},
+  "straw_bed": {"snow":0},
+  "tall_dry_grass": {"pale_hanging_moss":50.8},
+  "torchflower_crop": {"brown_mushroom":67.6,"red_mushroom":56.3},
+  "wildflowers": {"carrots":100,"pink_petals":0,"potatoes":100}
+}

@@ -1,27 +1,48 @@
-## Play together across Minecraft versions
+## Refract for Calcite
 
-Players on Minecraft Java 1.8 to 26.3 join your Calcite 26.4.1 server, next to those on 26.4 and 26.4.1, in the same world. They use the game as Mojang made it and the address they always use. Calcite's login and access checks work as before.
+Refract lets players on Minecraft Java 1.8 to 26.3 join players on 26.4 and 26.4.1 in the same world on your Calcite 26.4.1 server.
+Players use your usual address and install nothing. Calcite still handles login and access checks.
 
 ## Install
 
-1. Use Calcite 1.0.0 or newer, for Minecraft 26.4.1. On an older one only players on 26.4 and 26.4.1 can join. Calcite's Legacy build, for processors without AVX2, is fine too.
-2. Stop the server and put one copy of `refract.calcite` in `plugins/`.
-3. Start the server. The log says `Loaded plugin refract`.
+1. Use Calcite 1.0.0 or newer for Minecraft 26.4.1. The Legacy build works on processors without AVX2.
+2. Stop the server. Put one copy of `refract.calcite` in `plugins/`.
+3. Start the server. Look for `Loaded plugin refract` in the log.
 
-There is nothing to set, and no proxy or extra port. The file is for Linux x64, Linux ARM64 and Windows x64.
-
-The plugin requests `raw_packets` to translate traffic, `net_http` and `files` to fetch Minecraft's newer textures from Mojang once and keep them, and the skin of a mannequin you named after a player, and `persistence` to notice if that has stopped. Calcite's default settings grant these by themselves. A server with strict trust settings needs an explicit approval for native code.
+The same file works on Linux x64, Linux ARM64 and Windows x64. You need no proxy, extra port or configuration.
+If Refract fails to load, only players on 26.4 and 26.4.1 can join. Check your Calcite version first.
 
 ## What players see
 
-What an older game doesn't know is shown as the closest thing it has, under its real name. Players on 1.16.5 and older see 256 of the world's 384 blocks of height at a time, those around them. [What players on each version see, and what doesn't work yet](https://github.com/TrygveDev/refract/blob/main/plugin/README.md#what-your-players-see). Try your world before you open it to everyone.
+If a block is newer than a player's game, Refract shows a similar block with the real name.
+For example, leaf litter looks like a dead bush on 1.8 without the pack.
 
 ## Newer textures on older clients
 
-With a small resource pack, players on 1.9 and newer see most newer blocks near them as themselves. On 1.14 and newer they see every newer item as itself too. On 1.9 to 1.13.2 it is nearly every newer item, but a block or food is an older one while the player holds it. From 1.9 on they hear many newer sounds as they are, too, from the second time they join. The server gets the textures from Mojang on its first start and hands the packs out itself, with nothing for you to set up. [More about it](https://github.com/TrygveDev/refract/blob/main/plugin/README.md#newer-textures).
+Your server downloads textures from Mojang on its first start and offers players an optional resource pack.
 
-**Players on 1.8 turn it on themselves**, because of a bug in Minecraft 1.8's own client (1.8.7 to 1.8.9, fixed by Mojang in 1.9). The game crashes when a player accepts any server's resource pack and has no folder named `server-resource-packs` in the game folder. A message in the chat explains how to make that folder and lets each player choose. You can turn the message off.
+- On 1.9 and newer, players see most newer blocks up close with their own textures. They hear many newer sounds from their next visit.
+- On 1.14 and newer, every newer item has its own texture.
+- On 1.9 to 1.13.2, nearly every newer item has its own texture. Blocks and food can still look like older items in your hand.
 
-[Every version and how it was tested](https://github.com/TrygveDev/refract/blob/main/docs/COMPATIBILITY.md) · [Known limits](https://github.com/TrygveDev/refract/blob/main/docs/dev/CALCITE_LIMITS.md) · [Report a problem](https://github.com/TrygveDev/refract/issues)
+**Players on 1.8 turn the pack on themselves.** Minecraft 1.8.7 to 1.8.9 crashes if you accept any server pack without a `server-resource-packs` folder in your game folder.
+Mojang fixed this in 1.9. On 1.8 a chat message explains how to create the folder and lets players choose. You can turn the message off.
 
-Refract is an independent, open-source Calx plugin under the MIT license.
+[How the resource pack works](https://github.com/TrygveDev/refract/blob/main/plugin/README.md#newer-textures)
+
+## Before you open your server
+
+Try your world on the versions your players use. Players on 1.16.5 and older can go to every height, but see only 256 of the overworld's 384 blocks at a time, those around them.
+In online mode, players on 1.19.2 and older can join but cannot chat unless you [allow unsigned chat](https://github.com/TrygveDev/refract/blob/main/plugin/README.md#chat-on-a-server-in-online-mode).
+
+[What players see by version](https://github.com/TrygveDev/refract#compatibility) · [Test results](https://github.com/TrygveDev/refract/blob/main/docs/COMPATIBILITY.md) · [Known limits](https://github.com/TrygveDev/refract/blob/main/docs/dev/CALCITE_LIMITS.md) · [Report a problem](https://github.com/TrygveDev/refract/issues)
+
+## Permissions
+
+Calcite grants these by default. If you use [strict trust](https://github.com/TrygveDev/refract/blob/main/plugin/README.md#servers-with-strict-trust), you must approve Refract as a native plugin.
+
+- `raw_packets` lets Refract translate traffic between Minecraft versions.
+- `net_http` and `files` let it fetch and store textures and sounds. It also uses `net_http` to look up skins for mannequins identified by a player name or UUID.
+- `persistence` lets it detect stalled downloads, cache skins and remember each 1.8 player's choice about the pack.
+
+Refract is an independent Calx plugin. Its source code is available under the MIT license.

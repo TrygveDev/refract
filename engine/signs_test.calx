@@ -1,5 +1,5 @@
 /// Signs with words on the back, as the games up to 1.19.4 get them, whose signs have one side (`steps.s762_763.signs`), and signs that hang, which up to 1.19.2 are
-/// coats with the words of a sign that stands (`steps.s777_778.hanging`).
+/// coats with the words of a sign that stands, and on 1.19.3 and 1.19.4 those of newer woods coats with the words of another that hangs (`steps.s777_778.hanging`).
 module signs_test
 
 import gen.looks.{FEWER}
@@ -31,6 +31,16 @@ const BY_A_WALL: i32 = 8338
 const HANGING: i32 = 8
 /// `jungle_sign[rotation=0,waterlogged=false]`, which is under the coat of both.
 const LENT: i32 = 7052
+
+/// The first game that has signs which hang, and what goes for `HANGS`, `BY_A_WALL` and `LENT` there: the same of poplar, and `jungle_hanging_sign` and `jungle_wall_hanging_sign` that hang as they do.
+const HAS: i32 = 761
+const POPLAR: i32 = 8240
+const POPLAR_BY_A_WALL: i32 = 8410
+const JUNGLE: i32 = 7856
+const JUNGLE_BY_A_WALL: i32 = 8378
+
+/// A sign of a wood the client hasn't, that hangs, and what is under its coat.
+fn hanging_on(client: i32) -> (i32, i32) { return if client < HAS { (HANGS, LENT) } else { (POPLAR, JUNGLE) } }
 
 fn kind_of(state: i32) -> i32 { return if state >= 7503 { HANGING } else { SIGN } }
 
@@ -404,15 +414,18 @@ fn changed(client: i32, body: List<u8>) -> i32 {
     return r.varint()!
 }
 
+/// Whether `state` is of the block whose state `one` is, which has `run.0` before that and `run.1` in all.
+fn is_in(state: i32, one: i32, run: (i32, i32)) -> bool { return state >= one - run.0 and state < one - run.0 + run.1 }
+
 /// What the client has at the sign once it has all of `came`: the state, and the last words. Those go when the block becomes another, but not when it is only turned. `lent` is the first
-/// that isn't in water of those that are lent.
-fn left(client: i32, lent: i32, came: List<Got>) -> (i32, Got) {
+/// that isn't in water of those that are lent, and `run` as for `is_in`.
+fn left(client: i32, lent: i32, came: List<Got>, run: (i32, i32) = (1, 32)) -> (i32, Got) {
     var state = -1
     var said = Got { name: "nothing", body: [] }
     for p in came {
         if p.name == "block_change" or p.name == "multi_block_change" {
             let now = if p.name == "block_change" { p.state() } else { changed(client, p.body) }
-            if ((now - lent + 1) >> 5 != 0) != ((state - lent + 1) >> 5 != 0) { said = Got { name: "nothing", body: [] } }
+            if is_in(now, lent, run) != is_in(state, lent, run) { said = Got { name: "nothing", body: [] } }
             state = now
         }
         if p.name == "tile_entity_data" { said = Got { name: p.name, body: p.body.copy() } }
@@ -440,7 +453,7 @@ fn numbered(word: str, line: i32) -> String {
 }
 
 /// Whether what the client is told of the sign is `word` in the letters of one that hangs.
-fn hangs(said: Got, client: i32, word: str) -> bool { return if client < 735 { said.says(numbered(word, 0)) and not said.says(word) } else { said.says("refract:hanging_0") and said.says(word) } }
+fn hangs(said: Got, client: i32, word: str) -> bool { return if client >= HAS { stands(said, word) } else if client < 735 { said.says(numbered(word, 0)) and not said.says(word) } else { said.says("refract:hanging_0") and said.says(word) } }
 
 /// Whether it is `word` in the usual ones.
 fn stands(said: Got, word: str) -> bool { return said.says(word) and not said.says("refract:") }
@@ -497,18 +510,89 @@ fn a_sign_that_hangs_is_a_coat_with_the_words_of_the_sign_under_it() {
     }
 }
 
+/// 1.19.3 and 1.19.4 have signs that hang, but not of all woods. Those have the words of the one that is lent, as they are, and so have its own.
+@test
+fn a_sign_of_a_newer_wood_that_hangs_has_the_words_of_another_that_does() {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    for client in [HAS, LAST] {
+        // Displays reach much farther than armor stands.
+        let far = if client < LAST { 90.0 } else { 400.0 }
+        for (state, under, run) in [(POPLAR, JUNGLE, (1, 32)), (POPLAR_BY_A_WALL, JUNGLE_BY_A_WALL, (3, 8)), (JUNGLE, JUNGLE, (1, 32))] {
+            let (lent, stand_in) = (plainly(mut atlas, client, under), plainly(mut atlas, client, if state == POPLAR_BY_A_WALL { BY_A_WALL } else { HANGS }))
+            var t = joined(mut atlas, client, pack: true)
+            _ = walks(mut t, client, far)
+            assert(down(mut t, client, State.Play, "map_chunk", chunk(state, "Baker", "Closed")).any(|p| p.says("Baker")), "{client}, {state}")
+            assert(left(client, lent, rests(mut t, client), run).0 == -1, "{client}: it is too far for a coat")
+            var came = walks(mut t, client, 8.0)
+            for p in rests(mut t, client) { came.push(p.copy()) }
+            let (now, said) = left(client, lent, came, run)
+            assert(now == lent and stands(said, "Baker") and i32(said.body[8usize]) == HANGING, "{client}, {state}: {now}, not {lent}, with {said.name}")
+            assert(came.any(|p| p.name.starts_with("spawn_entity")), "{client}: nothing hangs there")
+            // Behind it, where the other side is, and any letters.
+            let (behind, back) = left(client, lent, walks(mut t, client, 3.0), run)
+            assert(behind != now and is_in(behind, lent, run) and stands(back, "Closed"), "{client}, {state}: {behind} with {back.name}")
+            let (still, foreign) = left(client, lent, down(mut t, client, State.Play, "tile_entity_data", told("Baker", "開店", HANGING)), run)
+            assert(still == -1 and stands(foreign, "開店"), "{client}, {state}: {still} with {foreign.name}")
+            // Away from it, the stand-in with its words.
+            _ = walks(mut t, client, 8.0)
+            var gone = walks(mut t, client, far)
+            for p in rests(mut t, client) { gone.push(p.copy()) }
+            let (there, plain) = left(client, lent, gone, run)
+            assert(there == stand_in and stands(plain, "Baker"), "{client}, {state}: {there}, not {stand_in}, with {plain.name}")
+        }
+    }
+}
+
+/// 1.19.3 and 1.19.4 take shorter lines on a sign that hangs than the newest game, and leave out the last word of one that is wider. With the pack such a line has a letter on each side that leads back.
+@test
+fn a_line_that_is_nearly_full_is_whole_on_a_sign_that_hangs() {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    // 58 wide, of 50 and 60.
+    let long = "Open 9 to 5"
+    for client in protocols() {
+        if client < HAS or client > LAST + 1 { continue }
+        for (state, pack) in [(HANGS, true), (JUNGLE, true), (POPLAR, true), (HANGS, false)] {
+            let fits = pack and client <= LAST
+            var t = joined(mut atlas, client, pack: pack)
+            _ = walks(mut t, client, 8.0)
+            var came = down(mut t, client, State.Play, "map_chunk", chunk(state, "Baker", ""))
+            for p in rests(mut t, client) { came.push(p.copy()) }
+            assert(not came.any(|p| p.says("refract:back")), "{client}, {state}: a short line is as it is")
+            // One of 63 is too wide on the newest game too.
+            assert(not down(mut t, client, State.Play, "tile_entity_data", told("Stone bricks", "", HANGING)).any(|p| p.says("refract:back")), "{client}, {state}")
+            let said = down(mut t, client, State.Play, "tile_entity_data", told(long, "", HANGING))
+            assert(said.any(|p| p.says(long)) and said.any(|p| p.says("refract:back")) == fits, "{client}, {state}: {said.map(|p| p.name)}")
+            // The editor has the words alone, and has them before it opens.
+            let opens = down(mut t, client, State.Play, "open_sign_entity", opened(false))
+            let names = opens.map(|p| p.name)
+            assert(not opens.any(|p| p.says("refract:back")), "{client}, {state}: {names}")
+            if not fits { continue }
+            let editor = opens.position(|p| p.name == "open_sign_entity")!
+            assert(opens[..editor].any(|p| p.name == "tile_entity_data" and p.says(long)), "{client}, {state}: {names}")
+            assert(not down(mut t, client, State.Play, "tile_entity_data", told(long, "", HANGING)).any(|p| p.says("refract:back")), "{client}, {state}: while they write")
+            var w = Writer.new()
+            w.position(at_of(client), client)
+            for line in ["Baker", long, "", ""] { w.string(String(line), MAX_STRING) }
+            let (there, back) = up(mut t, client, "update_sign", w)
+            assert(there.len() == 1usize and not there.any(|p| find(p.1, "refract".to_bytes()) != none), "{client}, {state}")
+            assert(back.any(|p| p.says(long) and p.says("refract:back")), "{client}, {state}: {back.map(|p| p.name)}")
+        }
+    }
+}
+
 @test
 fn who_writes_on_a_sign_that_hangs_sees_it_as_it_is_without_the_pack() {
     var atlas = Atlas.new(protocols(), packet_names, step_between)
     for client in protocols() {
-        if client < 477 or client > 760 { continue }
-        let (lent, stand_in) = (plainly(mut atlas, client, LENT), plainly(mut atlas, client, HANGS))
+        if client < 477 or client > LAST { continue }
+        let (sign, under) = hanging_on(client)
+        let (lent, stand_in) = (plainly(mut atlas, client, under), plainly(mut atlas, client, sign))
         var t = joined(mut atlas, client, pack: true)
         _ = walks(mut t, client, 8.0)
         _ = down(mut t, client, State.Play, "map_chunk", chunk(0, "", ""))
         _ = rests(mut t, client)
         // It is put down: the block, the editor, and then what is on it, which is nothing yet.
-        var put = down(mut t, client, State.Play, "block_change", placed(HANGS))
+        var put = down(mut t, client, State.Play, "block_change", placed(sign))
         for p in down(mut t, client, State.Play, "open_sign_entity", opened(false)) { put.push(p.copy()) }
         let opens = put.position(|p| p.name == "open_sign_entity")!
         assert(left(client, lent, put).0 == stand_in and not put[opens..].any(|p| p.name.contains("block")), "{client}: {put.map(|p| p.name)}, {left(client, lent, put).0}")
@@ -525,7 +609,7 @@ fn who_writes_on_a_sign_that_hangs_sees_it_as_it_is_without_the_pack() {
         for p in rests(mut t, client) { came.push(p.copy()) }
         assert(left(client, lent, came).0 == lent and hangs(left(client, lent, came).1, client, "Closed"), "{client}: {left(client, lent, came).0}")
         // The server's answer: the block once more, and what it says.
-        var answer = down(mut t, client, State.Play, "block_change", placed(HANGS))
+        var answer = down(mut t, client, State.Play, "block_change", placed(sign))
         for p in down(mut t, client, State.Play, "tile_entity_data", told("Closed", "", HANGING)) { answer.push(p.copy()) }
         for p in rests(mut t, client) { answer.push(p.copy()) }
         assert(left(client, lent, answer).0 == lent and hangs(left(client, lent, answer).1, client, "Closed"), "{client}: {left(client, lent, answer).0}")
@@ -536,12 +620,12 @@ fn who_writes_on_a_sign_that_hangs_sees_it_as_it_is_without_the_pack() {
 }
 
 /// `jungle_sign`, whose board is a coat up to 1.19.2, as it is the one lent to signs that hang. A game from 1.19 on that puts one down has the lent one until the server is through with
-/// the click, and the editor would have no board.
+/// the click, and the editor would have no board. On 1.19.3 and 1.19.4 it is the one that hangs, and the editor has a picture of its own for that.
 @test
 fn the_editor_of_a_sign_whose_board_is_a_coat_waits_until_the_game_has_the_block() {
     var atlas = Atlas.new(protocols(), packet_names, step_between)
     for client in protocols() {
-        if client < 477 or client > 760 { continue }
+        if client < 477 or client > LAST { continue }
         var t = joined(mut atlas, client, pack: true)
         _ = walks(mut t, client, 8.0)
         _ = down(mut t, client, State.Play, "map_chunk", chunk(0, "", ""))
@@ -554,10 +638,11 @@ fn the_editor_of_a_sign_whose_board_is_a_coat_waits_until_the_game_has_the_block
         w.bool(false)
         if client >= 759 { w.varint(7) }
         _ = up(mut t, client, "block_place", w)
-        _ = down(mut t, client, State.Play, "block_change", placed(LENT))
-        let at_once = down(mut t, client, State.Play, "open_sign_entity", opened(false)).any(|p| p.name == "open_sign_entity")
-        assert(at_once == (client < 759), "{client}")
-        if client < 759 { continue }
+        _ = down(mut t, client, State.Play, "block_change", placed(if client < HAS { LENT } else { JUNGLE }))
+        let came = down(mut t, client, State.Play, "open_sign_entity", opened(false)).map(|p| p.name)
+        if client >= HAS { assert(came == ["open_sign_entity"], "{client}: {came}") }
+        assert(came.contains("open_sign_entity") == (client < 759 or client >= HAS), "{client}")
+        if client < 759 or client >= HAS { continue }
         var seen = Writer.new()
         seen.varint(7)
         let after = down(mut t, client, State.Play, "acknowledge_player_digging", seen).map(|p| p.name)
