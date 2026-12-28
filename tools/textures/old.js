@@ -1,8 +1,11 @@
 // The carriers of 1.8 to 1.12.2, where a state is a block's number and its damage.
 //
 // There the client's code says which *line* of which blockstates file draws a state, and leaves out what it finds
-// doesn't show. So a pack can't give one state a look of its own, only a line: all states of a line have to lend
+// doesn't show. So on 1.8 a pack can't give one state a look of its own, only a line: all states of a line have to lend
 // themselves, and each needs another that looks and acts the same. facts/OldLooks.java asked the client for the lines.
+//
+// From 1.9 on a file can have parts with conditions instead, and those see all of a state, also what its line leaves out. So there the states
+// of a line can look unlike each other, and here each has a line of its own: `oak_leaves#normal?check_decay=false,decayable=true`.
 import fs from 'node:fs'
 import path from 'node:path'
 import { FREE } from './carriers.js'
@@ -16,6 +19,8 @@ export const FLAT = 393
 /**
  * The classes, by the names they have since, whose states lend themselves. The game does nothing with these on its own:
  * up to 1.12.2 a client doesn't tell a block that the one beside it has changed. `clicks` as in carriers.js.
+ * `whole`: only for whole blocks. With the graphics set to fast the block next to leaves isn't drawn on that side (`BlockLeaves.isOpaqueCube`, 1.9.4 and
+ *   1.12.2 jars), and a bush there would leave a hole in the ground.
  */
 const LEND = {
   SlabBlock: {},
@@ -28,7 +33,26 @@ const LEND = {
   PotatoBlock: {},
   NetherWartBlock: {},
   ChorusFlowerBlock: {},
-  DaylightDetectorBlock: { clicks: true }
+  DaylightDetectorBlock: { clicks: true },
+  LeavesBlock: { whole: true },
+  SugarCaneBlock: {}
+}
+
+/** The first protocol whose blockstates files have parts with conditions. */
+const PARTS = 107
+
+// What a state has that its line leaves out, by the block's name in these games and by its damage, with the names a condition has for it (`BlockLeaves`, `BlockReed` and their
+// `StateMapperBase`, 1.9.4 and 1.12.2 jars).
+const LEAVES = n => ({ check_decay: n > 7, decayable: n % 8 < 4 })
+const BESIDES = { leaves: LEAVES, leaves2: LEAVES, reeds: n => ({ age: n }) }
+
+const propsOf = text => Object.fromEntries(text.split(',').map(p => p.split('=')))
+export const said = props => Object.entries(props).map(p => p.join('=')).join()
+
+/** A line in its parts: which blockstates `file`, which `variant` of it, with its properties as `props`, and as `besides` what else a condition has to ask for. */
+export function readLine (line) {
+  const [, file, variant, more] = /^(\w+)#([^?]*)(?:\?(.+))?$/.exec(line)
+  return { file, variant, props: variant.includes('=') ? propsOf(variant) : {}, besides: more && propsOf(more) }
 }
 
 /**
@@ -75,11 +99,11 @@ export function upright (block) {
 
 /** What draws `line`, such as `stone_slab#half=top`, in the form `partsOf` of states.js gives. */
 export function partsOfLine (jar, line) {
-  const [file, variant] = line.split('#')
-  const { variants } = jar.json(`blockstates/${file}.json`)
-  const found = variants?.[variant]
-  if (!found) return []
-  return [Array.isArray(found) ? found.map(whole) : whole(found)]
+  const { file, variant, props, besides } = readLine(line)
+  const { variants, multipart } = jar.json(`blockstates/${file}.json`)
+  // A variant is asked for first, and the parts are for what has none.
+  const found = variants?.[variant] ? [variants[variant]] : besides && multipart ? partsOf({ multipart }, { ...props, ...besides }) : []
+  return found.map(p => Array.isArray(p) ? p.map(whole) : whole(p))
 }
 
 // Up to 1.12.2 a model is named without its folder there.
@@ -127,15 +151,18 @@ const SHAPING = ['shape', 'north', 'east', 'south', 'west', 'up', 'in_wall', 'hi
 /**
  * The states of `version` by their number: { id, block, props, line, is, facts, ... } as `carriers` of carriers.js has
  * them. What the old game doesn't tell, a block's sound, its light and its name since, is that of the state it became
- * in 1.13.2: `next` is { facts, list, down } of that version, and `up` the mapping from the old one.
+ * in 1.13.2: `next` is { facts, list, down } of that version, and `up` the mapping from the old one. `every` has what all states of the block can have besides their line,
+ * if a condition can ask for that.
  */
-export function oldStates (folder, version, { up, next }) {
+export function oldStates (folder, version, { up, next, protocol }) {
   const { blocks, shapes } = JSON.parse(fs.readFileSync(path.join(folder, `${version}.json`), 'utf8'))
   const named = []
   for (const b of next.list) for (const [id, props] of states(b)) named[id] = [b.name, props]
   const all = []
   const known = new Map()
   for (const [old, b] of Object.entries(blocks)) {
+    const besides = protocol >= PARTS && BESIDES[old]
+    const every = besides && [...new Set(Array.from({ length: 16 }, (_, n) => said(besides(n))))]
     for (const [n, [collision, outline, hard, line]] of Object.entries(b.states)) {
       const id = Number(n)
       const since = next.down[up[id]]
@@ -147,7 +174,7 @@ export function oldStates (folder, version, { up, next }) {
       if (!known.has(key)) known.set(key, { ...its, layer: b.layer, tool: b.tool, dug: b.dug ? b.dug.split(' ') : [] })
       // Before 1.13 only a whole block keeps the side of the next from being drawn.
       const is = { ...now, collision: shapes[collision], outline: shapes[outline], hard, moved: b.moved, hides: now.solid, key: [collision, outline, hard, now.key].join() }
-      all[id] = { id, block, props, line, placed: b.placed, is: Object.freeze(is), facts: known.get(key), wet: block === 'water' }
+      all[id] = { id, block, props, line: besides ? `${line}?${said(besides(id % 16))}` : line, ...(every && { every }), placed: b.placed, is: Object.freeze(is), facts: known.get(key), wet: block === 'water' }
     }
   }
   return all
@@ -158,7 +185,8 @@ const PETRIFIED = 'petrified_oak_slab'
 
 const alike = (a, b) => a === b || (a > 0 && b > 0 && a / b >= 0.75 && a / b <= 1.34)
 const felt = ({ is }) => JSON.stringify([is.collision, is.outline, is.light, is.dims, is.solid])
-const busy = s => Number(s.props.power ?? s.props.age ?? s.props.moisture ?? s.props.stage ?? 0)
+// A player's own game puts down leaves that stay, and shows them before the server has said anything.
+const busy = s => Number(s.props.power ?? s.props.age ?? s.props.moisture ?? s.props.stage ?? s.props.persistent === 'false')
 
 /**
  * Every spare line of the client: { id, ids, twins, as, block, props, line, is, facts, by, ... }. `ids` are all of its

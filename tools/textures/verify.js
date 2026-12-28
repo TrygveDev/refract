@@ -169,24 +169,35 @@ export function strangers (pack, client, newest, shown, list) {
   return out
 }
 
-/** The same for 1.8 to 1.12.2, where a file has lines and no states: the pack may say something of a carrier's line only. */
+/** The same for 1.8 to 1.12.2, where a file has lines and no states: the pack may say something of a carrier's line only. A file with parts says what the client does of all others. */
 export function oldStrangers (pack, client, newest, shown) {
   const out = []
   const files = new Layers(pack, client)
-  const [both, newer] = [drawer(files, true), drawer(newest, true)]
+  const [both, newer, older] = [drawer(files, true), drawer(newest, true), drawer(client, true)]
   const looks = new Map(shown.flatMap(({ block, looks }) => looks.map(l => [l.carrier.line, { ...l, name: block.name, colored: block.facts.tinted }])))
+  // What the states of a line can have besides it, for each line whose states don't all look alike.
+  const every = new Map([...looks.values()].filter(l => l.carrier.every).map(({ carrier: { line, every } }) => [line.split('?')[0], every]))
   let found = 0
   for (const path of pack.files.keys()) {
     const [, name] = /^assets\/minecraft\/blockstates\/(\w+)\.json$/.exec(path) ?? []
     if (!name) continue
-    const { variants, ...more } = JSON.parse(pack.readPath(path))
+    const { variants = {}, multipart, ...more } = JSON.parse(pack.readPath(path))
     if (Object.keys(more).length) out.push(`${path} says more than its lines`)
-    for (const variant of Object.keys(variants)) {
+    const its = client.json(`blockstates/${name}.json`).variants
+    const lines = Object.keys(multipart ? { ...its, ...variants } : variants).flatMap(variant => {
       const line = `${name}#${variant}`
+      return multipart && !variants[variant] ? every.get(line)?.map(all => `${line}?${all}`) ?? line : line
+    })
+    for (const line of lines) {
+      const variant = line.slice(name.length + 1)
       const said = looks.get(line)
-      if (!said || !client.json(`blockstates/${name}.json`).variants[variant]) { out.push(`${path}: nothing goes on ${variant}`); continue }
-      found++
       const parts = partsOfLine(files, line)
+      if (!said && multipart && its[variant.split('?')[0]]) {
+        if (both(parts) !== older(partsOfLine(client, line))) out.push(`${path}: ${variant} isn't drawn as the client does`)
+        continue
+      }
+      if (!said || !its[variant.split('?')[0]]) { out.push(`${path}: nothing goes on ${variant}`); continue }
+      found++
       const { look, how, colored } = said
       const cut = how === 'pieces' || look.parts.length > 1
       const same = !look.parts.length ? pointed(files, parts) : cut

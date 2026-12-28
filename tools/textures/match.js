@@ -111,8 +111,8 @@ const LEAVES_OUT = 755
 export function way (look, carrier, protocol) {
   const { is, only } = carrier
   const { shape, veil, still, covers } = look.shape
-  if (is.solid && look.filled) return 'whole'
   if (is.solid && !look.opaque) return shape === 'cube' ? 'clear' : 'shape'
+  if (carrier.whole && !/cube$/.test(shape)) return 'shape'
   const can = draws(carrier)
   const cut = veil === 1 && (can === 0 || (can === 2 && protocol < LEAVES_OUT))
   if (cut ? !still && !look.settles : veil > can) return 'clear'
@@ -162,7 +162,7 @@ export const PRESSED = 0.15
 const MIDDLE = 0.45
 
 // Why `look` can't go on `carrier` by the space the two take, or nothing. It is the same for all carriers of one likeness.
-const likeness = c => [c.is.key, draws(c), !!c.only, about(c.block, c.facts).type === 'FireBlock'].join()
+const likeness = c => [c.is.key, draws(c), !!c.only, !!c.whole, about(c.block, c.facts).type === 'FireBlock'].join()
 function unlike (block, look, carrier, now, protocol) {
   const how = way(look, carrier, protocol)
   if (how !== 'whole' && how !== 'pieces') return how
@@ -225,7 +225,6 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   if (way(look, carrier, protocol) === 'pieces') sum += 0.3
   // Leaves and the like are few, and the only ones for what light gets through.
   if (!is.solid && look.opaque) sum += 2.5
-  if (is.solid && look.filled) sum += 1
   return sum > MOST ? 'shape' : sum
 }
 

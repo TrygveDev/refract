@@ -1,12 +1,14 @@
 // The rules of their own that 1.8 to 1.12.2 have, on made-up blocks: none of the games is here.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { stateFile } from './blocks.js'
 import { wetness } from './carriers.js'
 import { CLIENTS } from './clients.js'
 import { blocks, stateOf, states, statesOf } from './data.js'
 import { match } from './match.js'
-import { drawnHere, joined, oldCarriers, partsOfLine, upright } from './old.js'
+import { drawnHere, joined, oldCarriers, partsOfLine, readLine, upright } from './old.js'
 import { shownOn } from './shown.js'
+import { oldStrangers } from './verify.js'
 import { inOrder } from './wanted.js'
 
 const CUBE = [[0, 0, 0, 16, 16, 16]]
@@ -53,6 +55,55 @@ test('the oak slab only a command gives lends its line to the other, though its 
   const jar = jarOf({ 'blockstates/old': { variants: { top: { model: 'top' } } }, 'blockstates/oak': { variants: { top: { model: 'top' } } }, 'models/block/top': cube('blocks/oak') })
   const spare = oldCarriers(jar, [slab(0, 'petrified_oak_slab', 'old#top', 'stone'), slab(8, 'oak_slab', 'oak#top', 'wood')], [0, 8])
   assert.deepEqual(spare.map(s => [s.line, [...s.twins], s.by]), [['old#top', [[0, 8]], 'petrified']])
+})
+
+// Oak leaves by their numbers from 1.9 on: 4 for those that stay, 8 for those the server is about to look at.
+const every = [[false, true], [false, false], [true, true], [true, false]].map(([check, decays]) => `check_decay=${check},decayable=${decays}`)
+const leaves = every.map((more, i) => ({ id: 288 + 4 * i, block: 'oak_leaves', props: { persistent: `${i % 2 === 1}` }, line: `oak_leaves#normal?${more}`, every, placed: false, is: is({ solid: false }), facts: facts({ class: 'LeavesBlock', sound: 'grass' }), wet: false }))
+const tree = jarOf({ 'blockstates/oak_leaves': { variants: { normal: { model: 'oak_leaves' } } }, 'models/block/oak_leaves': cube('blocks/leaves_oak') })
+
+test('from 1.9 on each state of a line lends itself, and leaves go as those a player puts down', () => {
+  const spare = oldCarriers(tree, leaves, [288, 292, 296, 300])
+  assert.deepEqual(spare.map(s => [s.id, s.ids, [...s.twins], s.as, s.whole]), [[300, [300], [[300, 292]], 3, true], [288, [288], [[288, 292]], 0, true], [296, [296], [[296, 292]], 2, true]])
+  // On 1.8 they are one line, and the one kind of leaves there is.
+  assert.deepEqual(oldCarriers(tree, leaves.map(({ every, ...s }) => ({ ...s, line: 'oak_leaves#normal' })), [288, 292, 296, 300]), [])
+})
+
+test('a line says which file and variant draws a state, and what a condition has to ask for besides', () => {
+  assert.deepEqual(readLine('oak_leaves#normal'), { file: 'oak_leaves', variant: 'normal', props: {}, besides: undefined })
+  assert.deepEqual(readLine('oak_door#half=lower,open=true?powered=true'), { file: 'oak_door', variant: 'half=lower,open=true', props: { half: 'lower', open: 'true' }, besides: { powered: 'true' } })
+})
+
+test('a file with parts says what each state of a line looks like, and the game\'s own look for the rest', () => {
+  const newest = jarOf({ 'models/block/cherry_leaves': cube('block/cherry_leaves'), 'models/block/pale_oak_leaves': cube('block/pale_oak_leaves') })
+  const path = 'assets/minecraft/blockstates/oak_leaves.json'
+  // `Layers` looks for a client's file by its path.
+  const files = new Map([['blockstates/oak_leaves', tree], ['models/block/oak_leaves', tree]].map(([name, jar]) => [`assets/minecraft/${name}.json`, jar.json(`${name}.json`)]))
+  const client = { ...tree, files, readPath: name => JSON.stringify(files.get(name)) }
+  const [cherry, pale] = ['cherry_leaves', 'pale_oak_leaves'].map(name => ({ name, facts: facts({ class: 'LeavesBlock' }) }))
+  const spare = new Map(oldCarriers(tree, leaves, [288, 292, 296, 300]).map(s => [s.id, s]))
+  const on = (block, carrier) => ({ block, looks: [{ look: { ...look({}), parts: [{ model: `block/${block.name}` }] }, carrier, how: 'whole' }] })
+  const packed = shown => {
+    const said = new Map(shown.map(({ block, looks: [{ carrier }] }) => [carrier, [{ model: `minecraft:block/${block.name}` }]]))
+    return new Map([[path, stateFile({ client: tree }, 'oak_leaves', said)], ...['cherry_leaves', 'pale_oak_leaves'].map(name => [`assets/minecraft/models/block/${name}.json`, cube(`block/${name}`)])])
+  }
+  const faults = (own, shown) => oldStrangers({ files: own, readPath: path => own.has(path) ? JSON.stringify(own.get(path)) : undefined }, client, newest, shown)
+  const one = [on(cherry, spare.get(288))]
+  const own = packed(one)
+  // What the player's own leaves look like comes first: the bits that fly off are always of the first part.
+  assert.deepEqual(own.get(path).multipart.map(p => p.when), [{ OR: every.slice(1).map(all => readLine(`x#y?${all}`).besides) }, { check_decay: 'false', decayable: 'true' }])
+  assert.equal(own.get(path).multipart[0].apply.model, 'oak_leaves')
+  assert.equal(own.get(path).variants, undefined)
+  assert.deepEqual(faults(own, one), [])
+  // Where the rest differ in a single property, one condition has them all.
+  const two = [...one, on(pale, spare.get(296))]
+  assert.deepEqual(packed(two).get(path).multipart[0].when, { check_decay: 'false|true', decayable: 'false' })
+  assert.deepEqual(faults(packed(two), two), [])
+  // A state that is left out, or gets the look of another, is found.
+  own.get(path).multipart[0].when.OR.pop()
+  assert.match(faults(own, one).join(), /^assets\/minecraft\/blockstates\/oak_leaves\.json: normal\?check_decay=true,decayable=false isn't drawn as the client does$/)
+  own.get(path).multipart[1].apply = { model: 'oak_leaves' }
+  assert.match(faults(own, one).join(), /decayable=true isn't drawn as cherry_leaves/)
 })
 
 test('a line names its models without their folder', () => {
