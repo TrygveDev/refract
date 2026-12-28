@@ -3206,7 +3206,7 @@ fn crossed_planes_come_flat_and_are_stretched_and_turned_by_their_display() ! Er
     // Once as wide and 8192 times as high, as VECTOR3.
     let high = "3f800000460000003f800000"
     // Half of 45 degrees and of the half turn that a game gives every item on display. 1.19.4 gives none, so there it is 45 degrees alone, the other way around.
-    let (corners, own) = ("000000003f6c835e00000000bec3ef15", "80000000bec3ef1500000000bf6c835e")
+    let (corners, before_1_20) = ("000000003f6c835e00000000bec3ef15", "80000000bec3ef1500000000bf6c835e")
     var tried = 0
     for client in [762, 763, 764, 767, 773, 777] {
         let coats = looks_for(client).coats
@@ -3234,7 +3234,7 @@ fn crossed_planes_come_flat_and_are_stretched_and_turned_by_their_display() ! Er
         assert(rig.does("position", at).is_empty())
         let said = |got: List<(String, List<u8>)>| got.filter(|p| p.0 == "entity_metadata").map(|p| to_hex(p.1)).join(" ")
         let up = said(try laid_with(mut rig, stands))
-        assert(up.contains(high) and up.contains(if client == 762 { own } else { corners }), "{client}: {up}")
+        assert(up.contains(high) and up.contains(if client == 762 { before_1_20 } else { corners }), "{client}: {up}")
         // One that is as it is has a display of its own, as nothing would take the stretch back.
         let got = try laid_with(mut rig, lies)
         assert(got.any(|p| p.0.starts_with("spawn_entity")) and got.any(|p| p.0 == "entity_destroy"), "{client}")

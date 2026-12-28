@@ -248,6 +248,29 @@ test('a dot or two of a bud that show beside a crystal have the nearest dot of t
   assert.equal(crystals((c, r) => c === 13 && r > 8 && r < 14, 777, 'sulfur_spike').coats[0].fills.size, 0)
 })
 
+test('a plant in the pot that its stand-in has too is shown without that, and one in another pot with it', () => {
+  const pot = { from: [5, 0, 5], to: [11, 6, 11], faces: { north: { uv: [5, 10, 11, 16], texture: '#pot' } } }
+  const potted = (name, clay) => {
+    const jar = crosses({ [name]: crystal })
+    const model = jar.files.get(`models/block/${name}.json`)
+    jar.files.set('textures/block/pot.png', png(clay))
+    jar.files.set(`models/block/${name}.json`, { textures: { ...model.textures, pot: 'block/pot' }, elements: [pot, ...model.elements] })
+    return jar
+  }
+  const shows = clay => {
+    const [newest, client] = [potted('new_plant', () => true), potted('old_plant', clay)]
+    const looks = [{ parts: parts('new_plant'), shape: shaped(), states: [0], is: { collision: [] } }]
+    const { coats } = coated({ newest, client, left: [{ block: { name: 'potted_new_plant', facts: {}, looks } }], under: () => parts('old_plant') })
+    const files = new Files(newest, client, 777)
+    const laid = dressCoats(files, coats)
+    const json = file => files.files.get(file.replace(/^(\w+)\/refract:/, 'assets/refract/$1/'))?.json
+    return [laid.patterns[0][0][1] & 7, laid.models[0].includes('coat/cross/') ? json(`models/${laid.models[0]}.json`).elements.length : 0, () => torn({ client, has: file => !!json(file), json }, newest, coats, laid, 777)]
+  }
+  const [side, count, faults] = shows(() => true)
+  assert.deepEqual([side, count, faults()], [UPRIGHT, 4, []])
+  assert.deepEqual(shows((c, r) => (c + r) % 2 ? 255 : 254).slice(0, 2), [0, 0])
+})
+
 test('an armor stand has crossed planes as they are, as nothing stretches what it wears', () => {
   const { laid } = crystals(undefined, 761)
   assert.ok(laid.patterns[0].every(([, n]) => (n & 7) === 0))

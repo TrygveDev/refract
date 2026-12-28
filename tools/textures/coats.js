@@ -216,12 +216,29 @@ function placed (at, how) {
   return swung(at.map((n, i) => axis[i] ? n : origin[i] + (n - origin[i]) * by), how)
 }
 
-// Whether a part is two upright planes from corner to corner, however it is turned, that the game draws without shade, each with a whole picture of 16 by 16.
-function isCross (jar, { model, uvlock }) {
-  const { elements = [], textures } = resolve(jar, model)
-  if (uvlock || elements.length !== 2) return false
-  return elements.every(({ from, to, rotation: r, faces, shade }, i) => shade === false && equal([from, to], CROSS[i]) && r?.axis === 'y' && r.angle === 45 && r.rescale && equal(r.origin, [8, 8, 8]) &&
-    Object.values(faces).length === 2 && Object.values(faces).every(f => equal(f.uv, [0, 0, 16, 16]) && !f.rotation && alphaOf(jar, texture(textures, f.texture))?.at.length === 256))
+// The upright planes from corner to corner in a part, however it is turned, that the game draws without shade, and what else there is in it: { planes, others }, or null if it has none.
+function crossOf (jar, { model, uvlock }) {
+  const { elements = [] } = resolve(jar, model)
+  const crosses = ({ from, to, rotation: r, faces }) => r?.axis === 'y' && r.angle === 45 && r.rescale && equal(r.origin, [8, 8, 8]) && [0, 2].some(i => from[i] === 8 && to[i] === 8) && Object.values(faces).every(f => f.uv && !f.rotation)
+  const planes = elements.filter(crosses)
+  return uvlock || !planes.length ? null : { planes, others: elements.filter(e => !crosses(e)), bright: planes.every(e => e.shade === false) }
+}
+
+// Whether a part is nothing but such planes, as high and wide as a flower's, with a whole picture of 16 by 16 on each.
+function isCross (jar, part) {
+  const { planes = [], others = [] } = crossOf(jar, part) ?? {}
+  const { textures } = resolve(jar, part.model)
+  return planes.length === 2 && !others.length && planes.every(({ from, to, faces }, i) => equal([from, to], CROSS[i]) && Object.values(faces).every(f => equal(f.uv, [0, 0, 16, 16]) && alphaOf(jar, texture(textures, f.texture))?.at.length === 256))
+}
+
+// Whether what a part of `one` has beside such planes is just as the game itself draws the part `its`: the pot of a plant. Then that one shows, as bright as it should be.
+function sharesPot (newest, one, client, its) {
+  const [a, b] = [[newest, one], [client, its]].map(([jar, part]) => {
+    const { textures } = resolve(jar, part.model)
+    const all = crossOf(jar, part)?.others ?? []
+    return { turn: [part.x ?? 0, part.y ?? 0], pictures: all.flatMap(e => Object.values(e.faces).map(f => bare(texture(textures, f.texture)))), boxes: all.map(({ from, to, rotation, faces }) => [from, to, rotation, Object.entries(faces).map(([side, f]) => [side, f.uv ?? UV[side]({ from, to }), f.rotation])]) }
+  })
+  return a.boxes.length > 0 && equal(a, b) && a.pictures.every(name => cracks(newest, name, client, name)?.length === 0)
 }
 
 // The few dots of a stand-in of crossed planes that show beside a block that has them too, as dots of the block: those nearest to them. Empty if there are none, or too many.
@@ -296,7 +313,7 @@ const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
  * may put the one off that the other is too: there the coat goes along (`leaning`).
  *
  * `beneath` (under.js) finds what the client gets in place of a stand-in that would show, and `unders` has what it found for each look. Not for a sign: what is written on
- * it is drawn by the block. `overs` has the picture of the stand-in for each look of which only the other dots are shown (`cracked`), and `fills` the dots that are added to one (`filled`). With `most` no more than that part of any
+ * it is drawn by the block. `overs` has the picture of the stand-in for each look of which only the other dots are shown (`cracked`), `fills` the dots that are added to one (`filled`), and `pots` has the looks of which only the plant has to be shown (`sharesPot`). With `most` no more than that part of any
  * stand-in may show.
  * Without `writes` what is written on a sign that hangs lies so near its board that a coat would be over it for who is ten blocks away.
  */
@@ -311,6 +328,7 @@ export function coated ({ newest, client, left, under: now, code = () => null, m
     const overs = new Map()
     const leaning = new Map()
     const fills = new Map()
+    const pots = new Set()
     // Flames have other holes from one moment to the next, and only those of campfires the same as their stand-in's.
     let why = /^(soul_)?fire$/.test(block.name) ? 'shows' : !writes && /(?<!_wall)_hanging_sign$/.test(block.name) ? 'writing' : null
     for (const look of block.looks) {
@@ -329,7 +347,11 @@ export function coated ({ newest, client, left, under: now, code = () => null, m
       if (!coat) { why = 'code'; continue }
       const byCode = below.some(b => !b?.form.spots.length)
       const fill = theirs => {
-        if (look.parts.length !== 1 || theirs.some(t => t?.length !== 1 || !isCross(client, first(t[0]))) || !isCross(newest, first(look.parts[0]))) return
+        const all = [look.parts, ...theirs]
+        if (all.some(t => t?.length !== 1)) return
+        const [one, ...its] = all.map(t => first(t[0]))
+        if (its.every(t => sharesPot(newest, one, client, t))) pots.add(look)
+        if (!isCross(newest, one) || !its.every(t => isCross(client, t))) return
         const dots = new Map(theirs.flatMap(t => filled(coat.form, seen(client, t).form)).map(s => [JSON.stringify([s.at, s.side, s.lean]), s]))
         if (dots.size) fills.set(look, [...dots.values()])
       }
@@ -350,7 +372,7 @@ export function coated ({ newest, client, left, under: now, code = () => null, m
     if (!why && many(shows) > many(block.looks) / 2) why = 'shows'
     if (!why && bare.length === block.looks.length) why = 'cube'
     if (why) not.push({ block, why })
-    else out.push({ block, bare, some: shows.length > 0, unders, overs, leaning, fills })
+    else out.push({ block, bare, some: shows.length > 0, unders, overs, leaning, fills, pots })
   }
   return { coats: out, not }
 }
@@ -421,23 +443,23 @@ function picked (files, { model, paint: color }, picture) {
   return picture
 }
 
-// The faces of crossed planes as [side, from, to, picture's part, how many quarters that is turned], each where it would be if its element weren't turned, with how that is.
+// The faces of its crossed planes, each where it would be if its element weren't turned, with how that is.
 function planes (newest, part) {
   const turn = { x: part.x ?? 0, y: part.y ?? 0 }
-  const { elements } = resolve(newest, part.model)
-  const out = elements.flatMap(e => Object.keys(e.faces).map(side => {
+  const { textures } = resolve(newest, part.model)
+  const out = crossOf(newest, part).planes.flatMap(e => Object.entries(e.faces).map(([side, { uv, texture: name }]) => {
     const ends = [turned(e.from, turn), turned(e.to, turn)]
     const [from, to] = [Math.min, Math.max].map(end => [0, 1, 2].map(i => end(ends[0][i], ends[1][i])))
     const now = facing(side, turn)
     const by = [0, 1, 2, 3].find(n => [[0, 0], [1, 0]].every(([a, b]) => equal(PLACES[now]({ from, to }, ...quarter(n, a, b)).map(round), turned(PLACES[side](e, a, b), turn).map(round))))
-    return { side: now, from, to, uv: [0, 0, 16, 16], by, how: leaning(e.rotation, turn) }
+    return { side: now, from, to, uv, by, name: lastOf(textures, name.slice(1)), how: leaning(e.rotation, turn) }
   }))
   // A dot is as high as one of the picture, and as wide as 14.4 pixels in 16.
   for (const { at, side, lean, dot } of part.fill ?? []) {
     const how = ways[lean]
     const half = [0, 1, 2].map(i => i === FACES[SIDES[side]][0] ? 0 : how[1][i] ? 0.5 : 0.45)
     const [c, r] = [Math.floor(dot / 4096), dot % 4096]
-    out.push({ side: SIDES[side], from: at.map((n, i) => n - half[i]), to: at.map((n, i) => n + half[i]), uv: [c, r, c + 1, r + 1], by: 0, how })
+    out.push({ side: SIDES[side], from: at.map((n, i) => n - half[i]), to: at.map((n, i) => n + half[i]), uv: [c, r, c + 1, r + 1], by: 0, name: out[0].name, how })
   }
   return out
 }
@@ -447,7 +469,7 @@ const fine = n => Math.round(n * 1e9) / 1e9
 const TILTS = { south: ['x', 1, 0], north: ['x', -1, 2], east: ['z', -1, 3], west: ['z', 1, 1] }
 
 // One of `planes` as it lies almost flat in a model that is stretched and then turned by 45 degrees around y.
-function laidDown ({ side: seenFrom, from, to, uv, by, how }) {
+function laidDown ({ side: seenFrom, from, to, uv, by, name, how }) {
   // One that is turned the other way is a quarter more.
   const more = { y: how[2] > 0 ? 0 : 270 }
   const side = facing(seenFrom, more)
@@ -466,7 +488,7 @@ function laidDown ({ side: seenFrom, from, to, uv, by, how }) {
   const turn = (quarters + by) % 4
   return {
     from: box[0], to: box[1], rotation: { origin: [0, 1, 2].map(i => i === 1 ? middle : i === across ? at : 8), axis, angle: sign * TILT },
-    faces: { up: { uv, texture: '#all', ...(turn && { rotation: turn * 90 }) } }
+    faces: { up: { uv, texture: `#${name}`, ...(turn && { rotation: turn * 90 }) } }
   }
 }
 
@@ -474,21 +496,23 @@ function laidDown ({ side: seenFrom, from, to, uv, by, how }) {
 function crossed (files, part) {
   const { model, x = 0, y = 0 } = part
   const upright = x % 180 === 0
-  const all = picked(files, part, texture(resolve(files.newest, model).textures, '#cross'))
+  const { textures } = resolve(files.newest, model)
   const g = GROW / 1000
-  const elements = planes(files.newest, part).map(p => upright ? laidDown(p) : {
+  const all = planes(files.newest, part)
+  const elements = all.map(p => upright ? laidDown(p) : {
     from: p.from.map(n => round(n - g)), to: p.to.map(n => round(n + g)), rotation: { origin: p.how[0], axis: 'xyz'[p.how[1].indexOf(1)], angle: p.how[2], rescale: p.how[3] },
-    faces: { [p.side]: { uv: p.uv, texture: '#all', ...(p.by && { rotation: p.by * 90 }) } }
+    faces: { [p.side]: { uv: p.uv, texture: `#${p.name}`, ...(p.by && { rotation: p.by * 90 }) } }
   })
   const name = `coat/cross${x ? `_x${x}` : ''}${y ? `_y${y}` : ''}/${bare(model).replace(/^block\//, '')}`
-  files.put(`assets/refract/models/${name}.json`, text({ textures: { particle: '#all', all }, elements }))
+  files.put(`assets/refract/models/${name}.json`, text({ textures: { particle: `#${all[0].name}`, ...Object.fromEntries(all.map(p => [p.name, picked(files, part, textures[p.name])])) }, elements }))
   return [[`refract:${name}`, upright ? UPRIGHT : 0]]
 }
 
 function dress (files, part) {
   const out = []
   const { newest } = files
-  if (files.protocol >= DISPLAYS && !ours(part) && isCross(newest, part) && (part.fill || (part.x ?? 0) % 180 === 0)) return crossed(files, part)
+  const cross = files.protocol >= DISPLAYS && !ours(part) && crossOf(newest, part)
+  if (cross && (part.fill || cross.bright && (part.x ?? 0) % 180 === 0) && (!cross.others.length || part.pot)) return crossed(files, part)
   if (ours(part)) {
     const spun = spunOf(files.protocol, newest, part)
     const { elements, textures } = resolve(newest, spun?.model ?? part.model)
@@ -641,9 +665,9 @@ export function dressCoats (files, coats, wears) {
   const unders = []
   const numbers = new Map()
   const all = [...coats].map(c => ({ ...c, from: Math.min(...c.block.looks.flatMap(l => l.states)) })).sort((a, b) => a.from - b.from)
-  for (const [i, { block, bare: none, from, unders: its = new Map(), overs = new Map(), leaning = new Map(), fills = new Map() }] of all.entries()) {
+  for (const [i, { block, bare: none, from, unders: its = new Map(), overs = new Map(), leaning = new Map(), fills = new Map(), pots = new Set() }] of all.entries()) {
     const color = block.facts.tinted && tintOf(block.name, block.facts)
-    const parts = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? [] : look.parts.map(p => ({ ...first(p), ...color && { paint: color }, ...overs.has(look) && { over: overs.get(look) }, ...fills.has(look) && { fill: fills.get(look) } }))])))
+    const parts = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? [] : look.parts.map(p => ({ ...first(p), ...color && { paint: color }, ...overs.has(look) && { over: overs.get(look) }, ...fills.has(look) && { fill: fills.get(look) }, ...pots.has(look) && { pot: true } }))])))
     const local = []
     const whole = new Set([...parts.values()].filter(l => l.length > 1).map(l => JSON.stringify(l))).size <= FEW
     const codes = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? 0 : leaning.has(look) ? leaning.get(look) * 4 : codeOf(its.get(look), look, unders, files.protocol)])))
@@ -723,11 +747,17 @@ export function torn (files, newest, coats, { patterns, blocks, worn }, protocol
   }
   // What is seen of the newest game's look but for the dots it has from the client's picture `under`.
   const only = (real, under) => under ? { ...real, form: { spots: real.form.spots.filter(({ of, dot }) => cracks(newest, real.pictures[of], files.client, under).includes((dot % 4096) * 16 + Math.floor(dot / 4096))) } } : real
+  // Without the pot that the client has itself.
+  const plant = (real, part) => {
+    const { textures } = resolve(newest, part.model)
+    const its = new Set(crossOf(newest, part).planes.flatMap(e => Object.values(e.faces).map(f => bare(texture(textures, f.texture)))))
+    return { ...real, form: { spots: real.form.spots.filter(({ of }) => its.has(bare(real.pictures[of]))) } }
+  }
   // And with the dots that are added to it.
   const filledIn = (real, dots) => dots ? { ...real, form: { spots: [...real.form.spots, ...dots] } } : real
   const same = new Map()
   for (const [from, pattern, base, item] of blocks) {
-    const { block, bare: none, overs, fills } = coats.find(c => c.block.looks.some(l => l.states.includes(from)))
+    const { block, bare: none, overs, fills, pots } = coats.find(c => c.block.looks.some(l => l.states.includes(from)))
     for (const look of block.looks) {
       for (const id of look.states) {
         const all = patterns[pattern][id - from].slice(1)
@@ -737,7 +767,8 @@ export function torn (files, newest, coats, { patterns, blocks, worn }, protocol
         const spun = look.parts.map(p => spunOf(protocol, newest, first(p)))
         const turned = () => spun.every((s, i) => !s || files.json(`models/${given[i]}.json`).display.head.rotation[1] === 180 + s.by)
         const shows = () => {
-          const real = filledIn(only(seen(newest, look.parts.map((p, i) => spun[i] ?? p)), overs?.get(look)), fills?.get(look))
+          const all = only(seen(newest, look.parts.map((p, i) => spun[i] ?? p)), overs?.get(look))
+          const real = filledIn(upright.includes(true) && pots?.has(look) ? plant(all, first(look.parts[0])) : all, protocol >= DISPLAYS ? fills?.get(look) : undefined)
           return upright.includes(true) ? alike(inWorld(files, given, newest, upright), inWorld(newest, look.parts, newest, [], real)) : alike(seen(files, given.map(m => ({ model: m })), newest), real)
         }
         if (!same.has(key)) same.set(key, none.includes(look) ? !given.length : shows() && turned())
