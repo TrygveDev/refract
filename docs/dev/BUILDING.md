@@ -30,14 +30,15 @@ The lower level costs 0.1% of the translator's processor time on an EPYC 9V45 an
 (run 51193835073). Calx's own hashes still use AVX2 where the processor has it. Calx takes no such level on ARM. [How to try it](TESTING.md#on-a-processor-without-avx2).
 
 **After a profile.** The libraries of a release are compiled after an evening of play. The compiler sees which ways the code went, makes those fast and what never happened small. Players get the same bytes
-from both builds, and a call of Refract takes 21 to 27 % less time on Linux and 10 to 18 % less on Windows ([numbers](TESTING.md#what-a-profile-gives)). The run of a release does it by itself:
+from both builds, and a call of Refract takes 14 to 28 % less time on Linux and 8 to 18 % less on Windows ([numbers](TESTING.md#what-a-profile-gives)). The run of a release does it by itself:
 
 - Its first job builds a plugin that counts (`CALX_PGO=generate`) and plays with it (`.github/scripts/profile.sh`): an evening of 14 players on seven versions with the pack and newer mobs about, a town of newer blocks, full chests, and a large server's join and longest packets on
   every version. What is rare but long has to be in it: with the evening alone the statistics took up to 29 % longer on Linux x64. Linux x64 and ARM64 each make one at the same time, and Windows has that of
   Linux x64.
 - `-f profile=false` builds without one. When one can't be made, its libraries are built without too, with a warning on the run's page, and `BUILD.txt` says which it was. That is so when LLVM's packages can't be fetched and when anything of what is played goes wrong:
   a player who never comes in, a fault of the plugin, a chest that isn't as it should be. Half a profile counts as none.
-- **The same file again** takes the same profile, as two evenings are never alike. The run keeps both for 30 days, as the artifacts `profile-X64` and `profile-ARM64`: `CALX_PGO=/absolute/path/to/refract.profdata CALCITE=/absolute/path/to/calcite bash plugin/build.sh`.
+- **The same library again** takes the same profile, as two evenings are never alike. The run keeps both for 30 days, as the artifacts `profile-X64` and `profile-ARM64`: `CALX_PGO=/absolute/path/to/refract.profdata CALCITE=/absolute/path/to/calcite bash plugin/build.sh`.
+  What a server loads is then the same byte for byte on Linux, and the file isn't. On Windows not even that: it has the same functions, some in another order ([CI](CI.md#the-round-before-a-release)).
 - `ci`, the nightly and a build by hand have none, so what they play is compiled another way than what goes out. The round before a release plays the file itself.
 
 A file for Linux x64, Linux ARM64 and Windows x64 is built by the workflow of [a release](#a-release). By hand: build the other libraries with the pinned compiler and

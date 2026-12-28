@@ -162,8 +162,11 @@ One run of `release-file.yml` ([BUILDING](BUILDING.md#a-release) has the command
 | Visits | Mojang's own client on each of the 52 versions ([REAL_CLIENTS](REAL_CLIENTS.md#all-52-before-a-release)) | 26, with two visits on each |
 | Online login | A session that is valid and one that isn't, on each of the 50 versions up to 26.3, and then what a player says where the server asks for signed chat and where it doesn't, on the 48 below 26.2 ([TESTING](TESTING.md#online-login)). It is the job `Bots` of the visits, and runs without any visits too | 1 |
 
-**The profile takes nine to ten minutes**, and nothing but the reads is played before it is there. The build itself starts from nothing then, as `ci` compiles without one, and takes two and a half minutes instead of one. A round without visits took
-17 minutes, and the file was there after 13 (run 52205553226). When the job fails, the round goes on: the file is built without a profile, and the run's page and `BUILD.txt` say so (runs 52201060000 and 52205560758). The job itself shows red then, and the run is green. `-f profile=false` leaves it out, and the x64 libraries start from what `ci` compiled on `main`.
+**The profile takes ten to eleven minutes**, and nothing but the reads is played before it is there. The build itself starts from nothing then, as `ci` compiles without one, and takes two minutes instead of one. The file was there after 13 and a half minutes, and a round with 12 visits
+took 19 (run 52240074255). Without a profile the file was there after two (run 52240078029).
+
+**When the profile fails**, the round goes on: the file is built without one, with a warning on the run's page and a line in `BUILD.txt`. Tried with an evening that a player never came to (run 52242038690), without LLVM's packages (run 52201060000), and on ARM64 alone (run 52205560758).
+The job itself shows red then, and the run is green, so [read `BUILD.txt`](BUILDING.md#a-release). `-f profile=false` leaves the profile out, and the x64 libraries start from what `ci` compiled on `main`.
 
 After the build that is three more than the 40 machines there are, so the last three jobs start when the first are through. What else waits in line makes the round longer, so tell the others first. For a round that leaves them room:
 `-f visits=eras` plays 12 versions of Mojang's client instead of all, and `-f visits=none` none of them.
@@ -171,8 +174,12 @@ After the build that is three more than the 40 machines there are, so the last t
 **Linux ARM64** is only played in drag and drop, not in the 52 sessions and not with Mojang's own client. `ci` doesn't build that library, so it always starts from nothing: a minute for the whole job (run 52205553226), of
 the ten minutes `wait-for-artifact.sh` waits.
 
-**Is a library still the same?** Only with the same profile, or with none, as two evenings are never alike. Two such builds of one commit differ in what no server loads: debug information on Linux, the build's ID and time on Windows. In four builds of `bfd5940f`, two of them from nothing, everything a server loads
-was the same byte for byte on Linux x64, and on Windows all but those.
+**Is a library still the same?** Only with the same profile, or with none, as two evenings are never alike. Two builds of `f657f6d0b` after the same profile, on two machines each (runs 52241986923 and 52243410719):
+
+- On Linux x64 and ARM64 everything a server loads is the same byte for byte. Names and debug information differ, so the file does too.
+- On Windows there are the same 8,088 functions by size, but the linker, which goes by the profile, puts some of them in another order: 1,207 between two machines, and 94 between two builds on one.
+
+Without a profile, in four builds of `bfd5940f`, two of them from nothing, everything a server loads was the same byte for byte on Linux x64, and on Windows all but the build's ID and time.
 
 **The last whole round** is run 51356695852 of 23 December, on `62ab9b55`, for 0.3.0. It took nine minutes. 103 of 104 sessions, drag and drop, restarts, the update from 0.2.0 and online login passed, and 42 of 52 visits were whole. Red were:
 

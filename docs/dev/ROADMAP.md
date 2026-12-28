@@ -316,7 +316,7 @@ out. All *read in the client's files* unless it says otherwise.
   Which step takes most of it wasn't looked at. Start: `slowest.js --all 1.8.9`.
 - **A step's storage is moved for every packet one of its handlers gets**, and back after it. *Measured*: where it stays, a call takes 2 to 4 % less (run 51664751135, 20 and 50 players, branch `try/stores-stay`). It takes `unsafe` in our
   code, or a way in Calx to swap a field with a value. Start: `Live.run` in `engine/step.calx`.
-- **Windows gains less from the profile** a release is compiled after, 10 to 18 % of a call against 21 to 27 on Linux ([numbers](TESTING.md#what-a-profile-gives)). It has the one of Linux x64. ARM64 went from 17 to 25 % with one of its own, so Windows might gain too.
+- **Windows gains less from the profile** a release is compiled after, 8 to 18 % of a call against 14 to 28 on Linux ([numbers](TESTING.md#what-a-profile-gives)). It has the one of Linux x64. ARM64 went from 17 to 25 % with one of its own, so Windows might gain too.
   It takes LLVM's library for counting in the form that goes with mingw-w64, and where to get that wasn't looked into. Start: `.github/scripts/profile.sh`.
 - **A chunk is translated once for each player**, also for two of the same version who stand beside each other. One translation for all of them could save much where many play. What differs between them (light, windows onto the whole
   height, blocks shown by displays) has to stay their own. Not looked into.

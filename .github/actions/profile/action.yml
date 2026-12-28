@@ -23,7 +23,7 @@ runs:
         ASKED: ${{ inputs.asked }}
       run: |
         if [ "$MADE" != true ]; then
-          if [ "$ASKED" = true ]; then said="without a profile, as none could be made: a call of it takes a server up to a third longer"; echo "::warning::This file is compiled $said"
+          if [ "$ASKED" = true ]; then said="without a profile, as none could be made: a call of it takes a server up to 40 % longer"; echo "::warning::This file is compiled $said"
           else said="without a profile, as asked"; fi
           echo "COMPILED=$said" >> "$GITHUB_ENV"
           exit 0
