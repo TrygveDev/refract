@@ -14,6 +14,7 @@ import { ASKS } from './match.js'
 import { FLAT, dressStones, drawnHere, oldStates, partsBeside } from './old.js'
 import { LAMP, dressPlates } from './plates.js'
 import { SHADERS } from './shaders.js'
+import { dressArmor } from './armor.js'
 import { HANGS, dressSigns, fewer, real, thinned, under } from './signs.js'
 import { partsOf } from './states.js'
 import { SHOWS, beneath, emptied } from './under.js'
@@ -181,7 +182,7 @@ export async function make (entry, world, minecraftData) {
     files.clearGhosts()
     if (protocol >= SHADERS) files.shade()
   }
-  if (protocol >= SHADERS && protocol < DISPLAYS) files.copperArmor()
+  if (protocol >= SHADERS && protocol < DISPLAYS) dressArmor(files)
   // On 1.8 an item gets no look of its own, only its block's, and up to 1.13.2 only some do. What an older one of
   // these games lacks besides, such as 1.11's iron nugget, stays its stand-in there. All that stack go as the same sword
   // whatever their stand-in is, which on 1.11 is a gold nugget for a copper one.
