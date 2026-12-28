@@ -3201,6 +3201,49 @@ fn displays_over_stand_ins(from: usize) ! Error {
     }
 }
 
+@test
+fn crossed_planes_come_flat_and_are_stretched_and_turned_by_their_display() ! Error {
+    // Once as wide and 8192 times as high, as VECTOR3.
+    let high = "3f800000460000003f800000"
+    // Half of 45 degrees and of the half turn that a game gives every item on display. 1.19.4 gives none, so there it is 45 degrees alone, the other way around.
+    let (corners, own) = ("000000003f6c835e00000000bec3ef15", "80000000bec3ef1500000000bf6c835e")
+    var tried = 0
+    for client in [762, 763, 764, 767, 773, 777] {
+        let coats = looks_for(client).coats
+        // A block that has such a model in some states and in others none, as a crystal on a wall.
+        var (stands, lies) = (-1, -1)
+        for (first, count) in coats.runs() {
+            for state in first..first + count {
+                let (_, models) = coats.of(state) else continue
+                if models[0].upright and models.len() == 1 {
+                    assert(models[0].side == 0 and coats.sides(state) == 1)
+                    stands = state
+                } else if stands >= first { lies = state }
+            }
+            if stands != -1 and lies != -1 { break }
+            stands = -1
+        }
+        assert(stands != -1 and lies != -1, "{client}")
+        var rig = Rig.new(client, ON)
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        _ = rig.answer(LOADED)
+        var at = Writer.new()
+        for v in [2.5, 70.0, 1.5] { at.f64(v) }
+        at.u8(1)
+        assert(rig.does("position", at).is_empty())
+        let said = |got: List<(String, List<u8>)>| got.filter(|p| p.0 == "entity_metadata").map(|p| to_hex(p.1)).join(" ")
+        let up = said(try laid_with(mut rig, stands))
+        assert(up.contains(high) and up.contains(if client == 762 { own } else { corners }), "{client}: {up}")
+        // One that is as it is has a display of its own, as nothing would take the stretch back.
+        let got = try laid_with(mut rig, lies)
+        assert(got.any(|p| p.0.starts_with("spawn_entity")) and got.any(|p| p.0 == "entity_destroy"), "{client}")
+        assert(not said(got).contains(high), "{client}: {said(got)}")
+        tried += 1
+    }
+    assert(tried == 6)
+}
+
 // The client's state for the block at 1, 70, 1 by the last packet of `got` that says one, or -1. The versions up to 1.16.1.
 fn last_there(got: List<(String, List<u8>)>, client: i32) -> i32 ! Error {
     var last = -1

@@ -13,7 +13,7 @@
 ///   bases:  only there: item, uses, items that go as it, and how many of them wear out
 ///   states: first since, count, target, step
 ///   coats:  items: the ones they go as; patterns: count of states, and for each of those its count of models and their
-///           numbers among the block's times 8, plus which side of the block it is shown from (`Model`); blocks: first state since, pattern, first model, which of the items
+///           numbers among the block's times 8, plus which side of the block it is shown from, or 7 (`Model`); blocks: first state since, pattern, first model, which of the items
 ///   mobs:   type, which of the type's looks times 2, plus 1 if it is a baby's, how wide its shadow is and how high it stands in hundredths of a block, and its layers: which shape
 ///           times 32, plus 1 if it shines, 2 if it is dyed, 4 if it has models for when it is hurt, 8 if it never turns red and 16 if its models are at `MOB_PLACES`, and the number of its first model behind `MOB_BASE` and one more, or 0 for what the mob has inside.
 ///           Where items are told apart by wear, that number is the wear, and behind it the item that has it. Then which of `MOB_PLACES`, if any, and what it can
@@ -130,7 +130,7 @@ impl Coats {
         let (block, at) = self.find(state) else return none
         let (pattern, first, item) = (self.blocks[block].pattern, self.blocks[block].model, self.blocks[block].item)
         if self.patterns[pattern][at].is_empty() { return none }
-        return some((item, self.patterns[pattern][at].map(|n| Model { number: self.base + first + (n >> 3), side: n & 7 })))
+        return some((item, self.patterns[pattern][at].map(|n| Model { number: self.base + first + (n >> 3), side: side_of(n), upright: n & 7 == UPRIGHT })))
     }
 
     /// How many models lie over `state`, without looking at them: 0 for nearly every one.
@@ -158,7 +158,7 @@ impl Coats {
         let (block, at) = self.find(state) else return 0
         var out = 0
         for n in self.patterns[self.blocks[block].pattern][at] {
-            if n & 7 == 0 {
+            if side_of(n) == 0 {
                 if out & 7 < 7 { out += 1 }
                 continue
             }
@@ -264,7 +264,15 @@ pub struct Model {
     /// 0 for one that is as bright as the block's own place. One that fills a side of the block is as bright as the place beside it:
     /// 1 to 6 for the one below, above, and to the north, south, west and east.
     pub side: i32
+    /// It is made of upright planes that lie almost flat in it, and a display makes it as high as they are and turns it (`shows` in `steps.s777_778.coats`).
+    pub upright: bool = false
 }
+
+// What one of those has in place of its side (`UPRIGHT` in tools/textures/coats.js). It is shown from the block's own place.
+const UPRIGHT: i32 = 7
+
+// Which side of its block model `n` of a pattern is shown from.
+fn side_of(n: i32) -> i32 { return if n & 7 == UPRIGHT { 0 } else { n & 7 } }
 
 /// The number of the model of a coat is this plus its place among those of its pack.
 pub const COAT_BASE: i32 = 14100000

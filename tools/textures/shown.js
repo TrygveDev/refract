@@ -17,7 +17,7 @@ export const named = id => (names ??= new Map([...newest].map(([name, i]) => [i.
  * The block states of the pack for `protocol`, as pairs of 26.4's IDs: `looks` are newer blocks, each with
  * the state it borrows, and `real` are states that lent theirs, each with the one that looks the same. `items` are the
  * names of the items that go as another one because of the pack, name => name. `coats` are the newer blocks that stay their stand-in and
- * have displays over it (coats.js): for each block which models each of its states has, { first, model, states: [[model * 8 + side]], pattern }, where blocks
+ * have displays over it (coats.js): for each block which models each of its states has, { first, model, states: [[model * 8 + side, or `UPRIGHT`]], pattern }, where blocks
  * with the same `pattern` have the same. `under` has for each state the one the client gets in place of its stand-in while the displays are there, as a state of 26.4, or 0, and `near` whether
  * they are only shown to who is near (under.js). From 1.9 to 1.13.2 a model is an item and how worn it is. There `wears` are those items, by 26.4's IDs, and the
  * `model` of a block is `MOST_USES` times the place of its item among them, plus the wear less 1. On 1.8 a model is a picture that an item carries, times 4, plus how

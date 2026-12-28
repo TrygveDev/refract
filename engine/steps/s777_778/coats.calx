@@ -22,6 +22,7 @@ const UUIDS: i64 = 0x5E7A0C1B6F2D4E84
 /// (registry reports, `Display` in the jar).
 const ITEM_DISPLAY: i32 = 73
 const TRANSLATION: u8 = 11
+const SCALE: u8 = 12
 const TURNED: u8 = 14
 const VIEW: u8 = 17
 const WIDTH: u8 = 20
@@ -79,6 +80,11 @@ const SPECTATOR: i32 = 3
 
 /// The first client (1.17) for which no picture hides an armor stand from a spectator (`GHOSTS` in tools/textures/files.js).
 const GHOSTS: i32 = 755
+
+/// How many times as high as in its model crossed planes are drawn (`STRETCH` in tools/textures/coats.js), and half the turn that brings them from corner to corner: 45 degrees and the 180 that
+/// a game turns every item on display by, as a sine and a cosine. A game takes the light on a face from where it looks in the model, so that they are as bright as in a block.
+const STRETCH: f32 = 8192.0
+const CORNERS: (f32, f32) = (0.9238795, -0.38268343)
 
 // The place beside a block that a model is shown from.
 const BESIDE: [(i32, i32, i32); 7] = [(0, 0, 0), (0, -1, 0), (0, 1, 0), (0, 0, -1), (0, 0, 1), (-1, 0, 0), (1, 0, 0)]
@@ -264,10 +270,17 @@ fn shows(ctx: mut Ctx<Store>, w: mut Writer, id: i32, item: usize, model: Model,
     let stack = try ctx.store.down.maps.item(ctx.store.coats.coats.items[item])
     w.varint(id)
     translation(mut w, model.side, way)
+    // Not for any other: a display keeps its item for good, or gets one that is shown the same way (`kept` in `laid`).
+    if model.upright {
+        w.u8(SCALE)
+        w.varint(VECTOR)
+        for n in [1.0f32, STRETCH, 1.0f32] { w.f32(n) }
+    }
     // A game turns an item on display by half around y, and a block has to stay as it is.
+    let (sine, cosine) = if model.upright { CORNERS } else { (1.0f32, 0.0f32) }
     w.u8(TURNED)
     w.varint(QUATERNION)
-    for n in [0.0f32, 1.0f32, 0.0f32, 0.0f32] { w.f32(n) }
+    for n in [0.0f32, sine, 0.0f32, cosine] { w.f32(n) }
     for (index, n) in [(VIEW, DRAWN), (WIDTH, 1.0f32), (HEIGHT, 1.0f32)] {
         w.u8(index)
         w.varint(FLOAT)
