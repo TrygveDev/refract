@@ -1,0 +1,22 @@
+{
+  "commands": ["difficulty easy", "gamerule spawn_mobs false", "gamerule advance_time false", "time set noon", "kill @e[type=!player]"],
+  "steps": [
+    { "command": "clear {player}" },
+    { "command": "item replace entity {player} hotbar.0 with minecraft:music_disc_13" },
+    { "command": "setblock 2 -60 2 minecraft:jukebox" },
+    { "command": "summon allay 0.5 -59.2 2.5 {NoAI:1b,NoGravity:1b,Silent:1b,Tags:[\"one\"]}" },
+    { "stand": [0.5, 0, 0.5], "look": [2.5, 0.5, 2.5] },
+    { "wait": 1000 },
+    { "right": 80 },
+    { "wait": 1500 },
+    { "expect": "block 2 -60 2 minecraft:jukebox[has_record=true]" },
+    { "command": "item replace entity {player} hotbar.0 with minecraft:amethyst_shard 5" },
+    { "stand": [0.5, 0, 0.5], "look": [0.5, 1.1, 2.5] },
+    { "wait": 1000 },
+    { "shot": "an allay that dances" },
+    { "right": 80 },
+    { "wait": 700 },
+    { "shot": "the same one with an amethyst shard" },
+    { "expect": "items entity {player} hotbar.0 minecraft:amethyst_shard[count=4]" }
+  ]
+}
