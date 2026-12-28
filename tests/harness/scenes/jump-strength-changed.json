@@ -18,7 +18,7 @@
     {"stand":[0.5,0,2.5],"look":[0.5,1.6,9.5]}, {"wait":300}, {"press":"w"}, {"hold":"space","ms":120}, {"wait":800}, {"release":"w"}, {"wait":1200},
     {"expect":"entity @a[name={player},y=-57,dy=1,z=3,dz=7]"}, {"shot":"on a wall of three blocks"},
     {"command":"say and down with a leap"}, {"turn":[180,0],"ms":200}, {"press":"w"}, {"wait":400}, {"hold":"space","ms":120}, {"wait":1400}, {"release":"w"}, {"wait":600},
-    {"expect":"entity @a[name={player},y=-60,dy=1]"},
+    {"expect":"entity @a[name={player},x=-20,dx=40,y=-60,dy=1,z=-20,dz=40]"},
     {"command":"effect give {player} minecraft:jump_boost 60 1"}, {"stand":[0.5,0,0.5],"look":[0.5,1.6,9.5]}, {"wait":400}, {"command":"say with a jump boost of the server"},
     {"hold":"space","ms":120}, {"wait":2600}, {"key":"e"}, {"wait":400}, {"shot":"with a jump boost of the server"}, {"key":"e"}, {"wait":200},
     {"command":"effect clear {player}"}, {"wait":300}, {"command":"say without it"}, {"hold":"space","ms":120}, {"wait":2600},
@@ -39,6 +39,6 @@
     {"command":"attribute {player} minecraft:jump_strength base reset"}, {"wait":400}, {"command":"say ordinary legs"}, {"hold":"space","ms":120}, {"wait":1200},
     {"key":"e"}, {"wait":400}, {"shot":"the inventory of ordinary legs"}, {"key":"e"}, {"wait":200},
     {"stand":[0.5,0,2.5],"look":[0.5,1.6,9.5]}, {"wait":300}, {"press":"w"}, {"hold":"space","ms":120}, {"wait":800}, {"release":"w"}, {"wait":800},
-    {"expect":"entity @a[name={player},y=-60,dy=1]"}
+    {"expect":"entity @a[name={player},x=-20,dx=40,y=-60,dy=1,z=-20,dz=40]"}
   ]
 }

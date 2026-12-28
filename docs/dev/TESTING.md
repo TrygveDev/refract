@@ -751,6 +751,9 @@ mining fatigue of the server's own, under water with and without Aqua Affinity, 
 ordinary block after a dig that was broken off, ended by a change of world, or by death. `digging-speed-changed.json` has a command change how fast the player digs, from not at all to at one click, and asks the
 server after each dig whether the block is gone.
 
+`jump-strength-changed.json` does the same with the strength of a jump: up a wall of three blocks and down again, with the server's Jump Boost beside it, on slime and honey, in water, through a portal, after
+death and a new login, with weak legs and none. How high each jump went is in the trace, once `trace_skip` in the run's settings leaves out neither `position` nor `position_look`.
+
 ### Clicks on mobs
 
 `calx test engine/mob_clicks_test.calx` sends a click on a mob with a stand-in in the hand, and on a mob shown as another, through the real steps, from
