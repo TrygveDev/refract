@@ -267,7 +267,7 @@ fn a_charge_is_a_box_and_two_models_on_a_snowball_nobody_sees() {
             assert(snowball.kind == kind_of("snowball") and snowball.weightless and snowball.model == MODELS)
             for part in [1, 2] {
                 let its = c.thing(mount + part)
-                assert(its.kind == kind_of("item_display") and its.model == MODELS + part and its.size == [0.3125] and its.larger == [1.0, 2048.0, 1.0] and c.on.get(mount + part) == some(mount + 3))
+                assert(its.kind == kind_of("item_display") and its.model == MODELS + part and its.size == [1.25] and its.larger == [1.0, 2048.0, 1.0] and c.on.get(mount + part) == some(mount + 3))
             }
             // Nothing jumps when its riders are put where they belong.
             let before = c.drawn()

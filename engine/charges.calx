@@ -41,8 +41,8 @@ const SIZE: f64 = 0.3125
 const BELOW: f64 = 0.15
 const AROUND: f64 = 1.0
 const SNOWBALL: f64 = 0.25
-/// How far it is seen, as a part of the 64 blocks of a display: 64 times its size, as any entity.
-const SEEN: f32 = 0.3125
+/// How far it is seen, as a part of the 64 blocks of a display: 256 times its size, four times as far as most entities are (`AbstractHurtingProjectile.shouldRenderAtSqrDistance`, 26.4.1 jar).
+const SEEN: f32 = 1.25
 
 /// By how many degrees the wind turns in a tick, and the core the other way (`WindChargeModel.setupAnim`). A display goes the shorter way, so it is told less than half a turn at a time.
 /// And how often it is told, for how many ticks, and how many ticks it must have been there before a game can turn it.

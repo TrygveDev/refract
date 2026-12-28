@@ -319,7 +319,7 @@ A wind charge is no mob either. It is told once how fast it flies, and the game 
   from 1.20.2 on top of it.
 - **The wind blows in the picture**: 32 pictures one after the other, in each of which it is two dots further. The game moves it by 1.92 dots in a tick.
 - 32 at a time are shown so for each player. More of them are their stand-ins, and so are those that fly already when the pack comes.
-- `tests/harness/scenes/wind-charges-near.json` has them near, from above and below, at night, beside a light, afar, in water, hit away, hit and missed by who aims beside them, and thrown, beside `wind-charges.json` and `wind-charges-thrown.json`.
+- `tests/harness/scenes/wind-charges-near.json` has them near, from above and below, at night, beside a light, up to 55 blocks away, in water, hit away, hit and missed by who aims beside them, and thrown, beside `wind-charges.json` and `wind-charges-thrown.json`.
 
 ## Adding a mob
 
