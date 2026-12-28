@@ -11,7 +11,8 @@ client would. This is **schema-checked**. [TESTING.md](dev/TESTING.md#every-soun
 **The same recordings** also counts a sound that an older game has under another name, and one the client has among its files
 without a number for it, which is then played by its name. **From the pack** are those a player hears as they are who said yes to
 [the resource pack](../plugin/README.md#newer-sounds) and comes for the second time: the server fetches the recordings from Mojang, and the pack has them. The last
-column is what they weigh, which a player downloads once. A **stand-in** is another sound, as near as there is one, and played
+column is what they weigh, which a player downloads once. From 1.20.3 to 1.21.5 the largest music discs come in a pack of their own, which the game fetches while its player
+goes on playing, and has from the next visit on. A **stand-in** is another sound, as near as there is one, and played
 about as loud as the real one, which was measured in Mojang's recordings. The rest is
 silence: no sound is better than a wrong one. Without the pack those it has are stand-ins or silence too.
 
@@ -22,23 +23,23 @@ silence: no sound is better than a wrong one. Without the pack those it has are 
 | 1.10 to 1.10.2 | 551 | 1400 | 40 | 58 | 12.7 MB |
 | 1.11 to 1.11.2 | 583 | 1368 | 40 | 58 | 12.4 MB |
 | 1.12 to 1.12.2 | 612 | 1343 | 40 | 54 | 12.1 MB |
-| 1.13 to 1.13.2 | 733 | 1243 | 35 | 40 | 11.1 MB |
-| 1.14 to 1.14.4 | 868 | 1110 | 35 | 38 | 10.1 MB |
-| 1.15 to 1.15.2 | 888 | 1093 | 34 | 36 | 10.0 MB |
-| 1.16 to 1.16.5 | 1061 | 941 | 25 | 25 | 9.4 MB |
-| 1.17 to 1.17.1 | 1260 | 746 | 25 | 21 | 8.6 MB |
-| 1.18 to 1.18.2 | 1271 | 743 | 17 | 21 | 8.6 MB |
-| 1.19 to 1.19.2 | 1370 | 672 | 9 | 1 | 7.9 MB |
+| 1.13 to 1.13.2 | 731 | 1243 | 35 | 40 | 11.1 MB |
+| 1.14 to 1.14.4 | 866 | 1110 | 35 | 38 | 10.1 MB |
+| 1.15 to 1.15.2 | 886 | 1093 | 34 | 36 | 10.0 MB |
+| 1.16 to 1.16.5 | 1058 | 941 | 25 | 25 | 9.4 MB |
+| 1.17 to 1.17.1 | 1257 | 746 | 25 | 21 | 8.6 MB |
+| 1.18 to 1.18.2 | 1268 | 743 | 17 | 21 | 8.6 MB |
+| 1.19 to 1.19.2 | 1367 | 672 | 9 | 1 | 7.9 MB |
 | 1.19.3 | 1487 | 554 | 8 | 0 | 7.8 MB |
 | 1.19.4 | 1499 | 543 | 7 | 0 | 7.7 MB |
 | 1.20 to 1.20.1 | 1500 | 543 | 6 | 0 | 7.7 MB |
 | 1.20.2 | 1515 | 528 | 6 | 0 | 7.6 MB |
-| 1.20.3 to 1.20.4 | 1590 | 453 | 6 | 0 | 6.8 MB |
-| 1.20.5 to 1.20.6 | 1623 | 421 | 5 | 0 | 7.7 MB |
-| 1.21 to 1.21.1 | 1633 | 413 | 3 | 0 | 7.0 MB |
-| 1.21.2 to 1.21.3 | 1654 | 393 | 3 | 0 | 6.7 MB |
-| 1.21.4 | 1669 | 377 | 3 | 0 | 6.4 MB |
-| 1.21.5 | 1725 | 322 | 2 | 0 | 7.2 MB |
+| 1.20.3 to 1.20.4 | 1590 | 459 | 0 | 0 | 6.8 MB, and 11.2 MB while you play |
+| 1.20.5 to 1.20.6 | 1623 | 426 | 0 | 0 | 7.7 MB, and 9.8 MB while you play |
+| 1.21 to 1.21.1 | 1633 | 416 | 0 | 0 | 7.0 MB, and 5.2 MB while you play |
+| 1.21.2 to 1.21.3 | 1653 | 396 | 0 | 0 | 6.7 MB, and 5.2 MB while you play |
+| 1.21.4 | 1669 | 380 | 0 | 0 | 6.4 MB, and 5.2 MB while you play |
+| 1.21.5 | 1725 | 324 | 0 | 0 | 7.2 MB, and 3.6 MB while you play |
 | 1.21.6 to 1.21.8 | 1754 | 295 | 0 | 0 | 7.2 MB |
 | 1.21.9 to 1.21.10 | 1791 | 258 | 0 | 0 | 6.7 MB |
 | 1.21.11 | 1854 | 195 | 0 | 0 | 5.7 MB |
