@@ -91,6 +91,17 @@
     {"hears": "music_disc.flurry"},
     {"command": "setblock 2 -60 0 air"},
     {"command": "kill @e[type=item]"},
-    {"wait": 500}
+    {"wait": 500},
+    {"restart": 1},
+    {"stand": [0.5, 0, 0.5], "look": [2.5, 0.6, 0.5]},
+    {"wait": 1000},
+    {"command": "setblock 2 -60 0 jukebox"},
+    {"command": "item replace entity {player} weapon.mainhand with minecraft:music_disc_bounce"},
+    {"wait": 800},
+    {"right": 80},
+    {"hears": "music_disc.bounce"},
+    {"command": "setblock 2 -60 0 air"},
+    {"command": "kill @e[type=item]"},
+    {"packs": 3, "within": 1000, "then": 40000}
   ]
 }
