@@ -6,7 +6,6 @@ import nbt.tag.{Form, skip}
 import state.{Bound, Dir, State}
 import std.json.{Json}
 import step.{Ctx, Handler, Table}
-import steps.s047_107.afloat
 import steps.s047_107.clouds
 import steps.s047_107.fish.{clicked}
 import steps.s047_107.inventory
@@ -29,7 +28,6 @@ fn world(store: mut Store, dimension: i32) {
     store.seats.clear()
     store.shells.clear()
     store.clouds.clear()
-    store.afloat.clear()
     store.hats.clear()
     store.names.clear()
     store.faint.clear()
@@ -123,7 +121,6 @@ impl Handler<Store> for Moved {
         let_go(mut ctx)
         inventory.wear_anew(mut ctx)
         clouds.puff(mut ctx)
-        afloat.carry(mut ctx)
     }
 }
 
@@ -142,7 +139,6 @@ fn placed(ctx: mut Ctx<Store>, name: str) ! Error {
     loads(mut ctx)
     inventory.wear_anew(mut ctx)
     clouds.puff(mut ctx)
-    afloat.carry(mut ctx)
     walked(mut ctx, (x, y, z))
 }
 

@@ -89,8 +89,6 @@ pub struct Store {
     /// The clouds that are in sight, and how many of their particles there were.
     pub clouds: Map<i32, Cloud>
     pub puffs: i32 = 0
-    /// What flies without falling, and how fast (`afloat`).
-    pub afloat: Map<i32, [i16; 3]>
     /// The names of mobs that have one.
     pub names: Map<i32, String>
     /// Those of them that sneak and have a stand, and where the player is.
@@ -145,7 +143,6 @@ pub fn create() -> Store {
         seats: Map<i32, List<Seat>>(),
         shells: Map<i32, Position>(),
         clouds: Map<i32, Cloud>(),
-        afloat: Map<i32, [i16; 3]>(),
         names: Map<i32, String>(),
         faint: Set<i32>(),
         teams: Map<String, String>(),

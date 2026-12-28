@@ -39,7 +39,7 @@ const LEVEL_CHUNKS_LOAD_START: u8 = 13
 ///
 /// A wind charge is a shulker's bullet: white, of its size, never on fire, flying on as it was thrown, and
 /// to be hit away as a wind charge is (`ShulkerBullet.isPickable` and `isOnFire`, 1.20.1 jar; the same in
-/// 1.9.4's). 1.8 has no shulkers, and shows both as a snowball (`steps.s047_107.afloat`).
+/// 1.9.4's). 1.8 has no shulkers, and shows both as a snowball (`steps.s340_393.afloat`).
 pub struct SpawnEntity {}
 
 impl Handler<Store> for SpawnEntity {
