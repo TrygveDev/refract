@@ -35,19 +35,19 @@ This page says what Refract sends. What was seen in Mojang's own game is in
 | 1.10 to 1.10.2 | 928 | **62** | **742** | 48 | 27 | 4 | 2 | 25 | 0 | 17 | 1 | 89 of 114 |
 | 1.11 to 1.11.2 | 911 | **62** | **725** | 48 | 27 | 4 | 2 | 25 | 0 | 17 | 1 | 89 of 114 |
 | 1.12 to 1.12.2 | 863 | **62** | **662** | 63 | 27 | 4 | 2 | 25 | 0 | 17 | 1 | 89 of 114 |
-| 1.13 | 718 | **255** | **397** | 2 | 26 | 1 | 1 | 16 | 0 | 17 | 3 | 1082 of 1386 |
-| 1.13.1 to 1.13.2 | 713 | **251** | **396** | 2 | 26 | 1 | 1 | 16 | 0 | 17 | 3 | 1080 of 1387 |
+| 1.13 | 718 | **255** | **397** | 2 | 26 | 1 | 1 | 16 | 0 | 17 | 3 | 1070 of 1386 |
+| 1.13.1 to 1.13.2 | 713 | **251** | **396** | 2 | 26 | 1 | 1 | 16 | 0 | 17 | 3 | 1068 of 1387 |
 | 1.14 to 1.14.4 | 635 | **246** | **326** | 1 | 26 | 1 | 1 | 15 | 0 | 17 | 2 | 1345 of 1708 |
 | 1.15 to 1.15.2 | 631 | **243** | **325** | 1 | 26 | 1 | 1 | 15 | 0 | 17 | 2 | 1326 of 1740 |
 | 1.16 to 1.16.1 | 548 | **211** | **281** | 1 | 26 | 1 | 1 | 10 | 0 | 17 | 0 | 1382 of 1970 |
 | 1.16.2 to 1.16.5 | 548 | **211** | **289** | 1 | 26 | 1 | 1 | 2 | 0 | 17 | 0 | 1382 of 1970 |
 | 1.17 to 1.17.1 | 413 | **164** | **220** | 1 | 26 | 0 | 1 | 1 | 0 | 0 | 0 | 1520 of 2464 |
 | 1.18 to 1.18.2 | 413 | **164** | **220** | 1 | 26 | 0 | 1 | 1 | 0 | 0 | 0 | 1520 of 2464 |
-| 1.19 to 1.19.2 | 378 | **144** | **206** | 1 | 26 | 0 | 1 | 0 | 0 | 0 | 0 | 1539 of 2703 |
-| 1.19.3 | 339 | **135** | **199** | 1 | 3 | 0 | 1 | 0 | 0 | 0 | 0 | 1289 of 3135 |
-| 1.19.4 | 313 | **120** | **183** | 1 | 2 | 0 | 1 | 1 | 1 | 4 | 0 | 1184 of 3243 |
-| 1.20 to 1.20.1 | 308 | **115** | **183** | 1 | 2 | 0 | 1 | 1 | 1 | 4 | 0 | 1157 of 3481 |
-| 1.20.2 | 308 | **115** | **183** | 1 | 2 | 0 | 1 | 1 | 1 | 4 | 0 | 1157 of 3481 |
+| 1.19 to 1.19.2 | 378 | **144** | **206** | 1 | 26 | 0 | 1 | 0 | 0 | 0 | 0 | 1550 of 2703 |
+| 1.19.3 | 339 | **135** | **199** | 1 | 3 | 0 | 1 | 0 | 0 | 0 | 0 | 1300 of 3135 |
+| 1.19.4 | 313 | **120** | **183** | 1 | 2 | 0 | 1 | 1 | 1 | 4 | 0 | 1195 of 3243 |
+| 1.20 to 1.20.1 | 308 | **115** | **183** | 1 | 2 | 0 | 1 | 1 | 1 | 4 | 0 | 1168 of 3481 |
+| 1.20.2 | 308 | **115** | **183** | 1 | 2 | 0 | 1 | 1 | 1 | 4 | 0 | 1168 of 3481 |
 | 1.20.3 to 1.20.4 | 253 | **74** | **173** | 1 | 2 | 0 | 1 | 1 | 1 | 0 | 0 | 802 of 4292 |
 | 1.20.5 to 1.20.6 | 251 | **72** | **173** | 1 | 2 | 0 | 1 | 1 | 1 | 0 | 0 | 770 of 4292 |
 | 1.21 to 1.21.1 | 251 | **72** | **173** | 1 | 2 | 0 | 1 | 1 | 1 | 0 | 0 | 770 of 4292 |
@@ -73,7 +73,7 @@ What tells the states of a row apart shows nowhere in the game. Each cell is how
 | A door with a signal, for doors |  |  |  |  |  | 224 of 224 | 224 of 224 | 224 of 224 | 224 of 224 | 288 of 288 | 288 of 288 | 288 of 288 | 288 of 288 | 320 of 320 | 320 of 352 | 288 of 384 | 288 of 384 | 288 of 384 | 64 of 512 | 64 of 512 | 64 of 512 | 32 of 544 | 32 of 544 | 32 of 544 | 32 of 544 | 32 of 544 | 32 of 544 | 32 of 544 | 32 of 544 | 32 of 544 | 0 of 576 |
 | A trapdoor with a signal, for trapdoors |  |  |  |  |  | 224 of 224 | 224 of 224 | 224 of 224 | 224 of 224 | 288 of 288 | 288 of 288 | 288 of 288 | 288 of 288 | 320 of 320 | 352 of 352 | 336 of 384 | 336 of 384 | 336 of 384 | 272 of 512 | 272 of 512 | 272 of 512 | 240 of 544 | 240 of 544 | 240 of 544 | 240 of 544 | 240 of 544 | 32 of 544 | 32 of 544 | 32 of 544 | 32 of 544 | 0 of 576 |
 | A fence gate with a signal, for fence gates |  |  |  |  |  | 96 of 96 | 96 of 96 | 96 of 96 | 96 of 96 | 80 of 128 | 80 of 128 | 80 of 128 | 80 of 128 | 64 of 144 | 48 of 160 | 32 of 176 | 32 of 176 | 32 of 176 | 32 of 176 | 32 of 176 | 32 of 176 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 0 of 208 |
-| How far leaves are from a log, and that a player placed them |  |  |  |  |  | 78 of 78 | 78 of 78 | 78 of 78 | 78 of 78 | 78 of 78 | 78 of 78 | 52 of 104 | 52 of 104 | 52 of 208 | 52 of 208 | 50 of 208 | 47 of 208 | 47 of 208 | 32 of 208 | 6 of 208 | 6 of 208 | 4 of 234 | 4 of 208 | 4 of 156 | 3 of 156 | 3 of 156 | 3 of 156 | 3 of 156 | 3 of 156 | 3 of 156 | 0 of 156 |
+| How far leaves are from a log, and that a player placed them |  |  |  |  |  | 78 of 78 | 78 of 78 | 78 of 78 | 78 of 78 | 78 of 78 | 78 of 78 | 52 of 104 | 52 of 104 | 63 of 208 | 63 of 208 | 61 of 208 | 58 of 208 | 58 of 208 | 32 of 208 | 6 of 208 | 6 of 208 | 4 of 234 | 4 of 208 | 4 of 156 | 3 of 156 | 3 of 156 | 3 of 156 | 3 of 156 | 3 of 156 | 3 of 156 | 0 of 156 |
 | How strong a calibrated sculk sensor's signal is, and that it rests |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 |
 | What is on a tripwire, what it is tied to, and that it is cut |  |  |  |  |  | 92 of 97 | 95 of 97 | 97 of 97 | 97 of 97 | 97 of 97 | 97 of 97 | 87 of 97 | 87 of 97 | 85 of 97 | 87 of 97 | 69 of 97 | 59 of 97 | 59 of 97 | 59 of 97 | 59 of 97 | 59 of 97 | 84 of 97 | 34 of 97 | 4 of 97 | 4 of 97 | 4 of 97 | 3 of 97 | 3 of 97 | 2 of 97 | 2 of 97 | 0 of 97 |
 | A copper door with a signal, for doors |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 |
@@ -91,7 +91,7 @@ What tells the states of a row apart shows nowhere in the game. Each cell is how
 | That a planted propagule is about to grow, and its age |  |  |  |  |  |  |  |  |  |  |  |  |  | 3 of 28 | 3 of 28 | 2 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 |
 | How far mangrove leaves are from a log, and that a player placed them |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 |
 | The age of a fire on the ground, for soul fire |  |  |  |  |  | 1 of 15 | 1 of 15 | 1 of 15 | 1 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 |
-| The age of a cactus |  |  |  |  |  | 14 of 15 | 14 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 13 of 15 | 13 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 |
+| The age of a cactus |  |  |  |  |  | 2 of 15 | 2 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 13 of 15 | 13 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 |
 | The age of sugar cane |  |  |  |  |  | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 0 of 15 |
 | How strong a target's signal is |  |  |  |  |  |  |  |  |  | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 14 of 15 | 14 of 15 | 14 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 |
 | That a sapling is about to grow | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 7 of 7 | 7 of 7 | 7 of 7 | 7 of 7 | 7 of 7 | 7 of 7 | 8 of 8 | 8 of 8 | 8 of 8 | 8 of 8 | 8 of 8 | 8 of 8 | 8 of 8 | 8 of 8 | 8 of 8 | 0 of 9 |
