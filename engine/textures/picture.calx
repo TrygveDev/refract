@@ -121,9 +121,11 @@ fn listed(p: Decoded, width: usize, height: usize, paint: List<u8>) -> List<u8> 
 
 fn is_wide(png: List<u8>) -> bool { return png.len() > 24usize and u32_be(png, 16usize) > u32_be(png, 20usize) }
 
+// With a fifth number that is what a color is counted in, and not 255: with a lower one the picture gets brighter.
 fn painted(v: u8, paint: List<u8>, channel: usize) -> u8 {
-    let times = (u32(v) * u32(paint[channel]) + 127) / 255
-    return u8.wrap(if channel == 0 { (times + u32(paint[3])).min(255) } else { times })
+    let full = if paint.len() > 4usize { u32(paint[4]) } else { 255 }
+    let times = (u32(v) * u32(paint[channel]) + full / 2) / full
+    return u8.wrap((if channel == 0 { times + u32(paint[3]) } else { times }).min(255))
 }
 
 // The same for a picture that has a list of its colors: only that list is another. So a mob's picture, which can have 192 by 192, is no work.
@@ -254,6 +256,9 @@ fn a_tint_multiplies_and_keeps_what_is_see_through() ! String {
     let p = try decode(made)
     assert(p.width == 16 and p.height == 16 and p.channels == 4)
     assert(pixel(p, 3, 5) == (200, 50, 0, 255) and pixel(p, 4, 5).3 == 0)
+    // Counted in less than 255 it gets brighter, up to white.
+    let lit = try decode(try tinted(drawing(|x, _| x == 3), [255, 128, 0, 0, 189]))
+    assert(pixel(lit, 3, 5) == (255, 68, 0, 255), "{pixel(lit, 3, 5)}")
 }
 
 @test
