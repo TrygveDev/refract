@@ -63,9 +63,8 @@ packets. What is left:
 
 - **A spear's charge on foot does nothing on 1.8**, because the game walks slowly while it blocks with the sword it is shown. On
   a mount it should work, which was not played. Up to 1.21.10 a shield in the off hand goes up with every use of a spear, and slows the player too. *Read in the jars.*
-- **A spear in a frame or on the ground has the wrong light** with the pack: it is too bright from 1.9 to 1.14.4 and too dark from 1.15 to 1.20.4, because its model is pressed flat there
-  ([LEGACY_TEXTURES](LEGACY_TEXTURES.md)). In a slot and in the hand it is right. *Seen in Mojang's own games* (run 52189551989). What would help is another look for a stack that lies there, which entity metadata could ask for: `looks.model` in
-  `engine/steps/s777_778/looks.calx`.
+- **A charge with a spear ends one to two seconds late for who stands still** from 1.9 to 1.21.1, because the game doesn't say that the button is up, and says nothing else either then. Who moves or looks around is through after 0.3 seconds.
+  *Seen in Mojang's own games* (run 52197252571). What would help is a turn for the step every other tick, as `Output.wakes` gives one for newer mobs.
 - **Stand-ins stack higher or lower than the real item** up to 1.20.4, where a stack can't say its limit itself.
 - **A piglin head on someone's head is a skeleton skull** up to 1.19.2. It is right in a slot and in the hand, but the game draws a worn
   skull with code of its own, which no pack changes. *Measured* in the packets.
@@ -212,9 +211,7 @@ out. All *read in the client's files* unless it says otherwise.
 - **Up to 1.19.3 those mobs are [on armor stands](MOB_LOOKS.md#on-armor-stands)**, 16 for a player, and 37 more that only these games lack, such as a drowned on 1.12.2 or a warden on 1.18.2. What is missing there:
   - *The rarer tropical fish on 1.9 to 1.12.2* go as the usual one most like them, so the pattern of one in ten isn't its own.
   - *Some ways to sit and lie*: a cat that lies down beside its owner, a fox that crouches and pounces, a panda that rolls or sneezes, and a young panda that sits or lies stand there.
-  - *A fox that sleeps* on 1.9 to 1.13.2 has no closed eyes (Mojang's `fox_sleep` and its three sisters aren't used in `LOOKS` of `tools/textures/mobs.js`), and a grown one its tail too close, *seen in Mojang's own game* beside 26.4.1.
   - *A camel's saddle* up to 1.19.2, and a camel husk's up to 1.21.4. Start: `GEAR` in `tools/textures/mobs.js`, with `like: 'mount'` for both in `TYPES`.
-  - *A brown or weak panda* looks like the usual one on 1.9 to 1.13.2: its look goes by `hidden_gene` too, which nothing reads yet.
   - *Room for more models on 1.9 to 1.13.2*: helmets and armor of leather can't carry any. An elytra, a shield, a fishing rod and flint and steel aren't used yet.
   - *How some things are held*, *seen in Mojang's own game*: a crossbow is held up while it is loaded, an allay's arms hang down while it holds something (to raise them, its parts in the pack have to change), a drowned has its trident over its shoulder up to 1.12.2,
     and a fox a tool upright and a block too large up to 1.13.2. What a panda or a wandering trader holds isn't seen where their stand-in draws nothing in its hand (*read in code*).

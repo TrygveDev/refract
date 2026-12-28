@@ -520,7 +520,8 @@ can't read, but not a field it needs.
 
 - `engine/types/entries.calx` goes through each entry once, in `s777_778`, **for the client that reads it**. The steps below change the
   form of the entries and never look for names. An entry is never taken out for what it names, as chunks and items know them by number.
-- Particles the client lacks are taken out. A sound becomes the one the client has that is most like it (`types.sound`), and a sound
+- A particle the client lacks becomes the nearest it has, or dust of its color, from the same table as the particles a plugin shows
+  (`steps/s777_778/particles.calx`). Crumbs of an item or a block it lacks are taken out. A sound becomes the one the client has that is most like it (`types.sound`), and a sound
   only a resource pack has keeps its name. Items, blocks and enchantments it lacks are taken out of the lists of an enchantment.
 - Of an enchantment's effects only those a client works out by itself are sent: attributes, how a crossbow and a trident sound and move,
   and what can't be taken off. The server carries out the rest, and they can name anything the newest game has.

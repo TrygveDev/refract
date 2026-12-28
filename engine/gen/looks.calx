@@ -6,8 +6,8 @@
 /// (`textures/looks.calx`).
 module gen.looks
 
-pub const RECIPE: [u8; 6522721] = embed("textures.bin")
-pub const LOOKS: [u8; 675466] = embed("looks.bin")
+pub const RECIPE: [u8; 6617065] = embed("textures.bin")
+pub const LOOKS: [u8; 699962] = embed("looks.bin")
 
 /// The mobs some packs show as themselves: where in its data one says which look it has, or 0, and which one that is while the server says nothing of it. Then where
 /// it says whether it is a baby, or 0, and what it is like if it does more than walk: 1 a skeleton, which aims, 2 a zombie, which stretches out its arms, 3 a cube,
@@ -87,11 +87,13 @@ pub const MOB_DATA: [(str, u8, i32, u8, u8, (u8, u8), i32, i32, str); 67] = [
 
 /// What else in a mob's data says which look it has: the mob, where that is, how it says so, a number, and how much it adds to the number of its look. It says so if it
 /// 1 has that bit, 2 is that number, or 3 is a time that is still to come. With 4 it is the color of its collar, which is that number while the server says nothing of it.
-pub const MOB_STATES: [(str, u8, u8, i32, i32); 15] = [
+pub const MOB_STATES: [(str, u8, u8, i32, i32); 17] = [
     ("fox", 19, 1, 1, 2),
     ("fox", 19, 1, 32, 4),
     ("panda", 23, 1, 8, 8),
     ("panda", 23, 1, 16, 16),
+    ("panda", 22, 2, 4, 32),
+    ("panda", 22, 2, 5, 64),
     ("camel", 6, 2, 10, 1),
     ("camel_husk", 6, 2, 10, 1),
     ("sheep", 18, 1, 16, 1),
@@ -107,38 +109,43 @@ pub const MOB_STATES: [(str, u8, u8, i32, i32); 15] = [
 
 /// Where the models of a layer are if they don't just follow each other, because others have some of them too: how many there are of its family, and which of them each of
 /// its bones has, four bits for one, the first in the lowest.
-pub const MOB_PLACES: [(i32, u64); 36] = [
-    (11, 0x543210),
-    (11, 0x5487160),
-    (11, 0xA9),
+pub const MOB_PLACES: [(i32, u64); 41] = [
+    (12, 0x543210),
+    (12, 0x5487160),
+    (12, 0xBA9),
     (9, 0x543210),
     (9, 0x5432160),
     (9, 0x87),
+    (13, 0x6543210),
+    (13, 0x6547210),
     (12, 0x6543210),
-    (12, 0x6547210),
-    (11, 0x6543210),
+    (8, 0x6543210),
+    (8, 0x6547210),
+    (13, 0x6543810),
+    (13, 0x6547810),
+    (12, 0x6543710),
+    (13, 0x6543910),
+    (13, 0x6547910),
     (12, 0x6543810),
-    (12, 0x6547810),
-    (11, 0x6543710),
+    (13, 0x6543A10),
+    (13, 0x6547A10),
     (12, 0x6543910),
-    (12, 0x6547910),
-    (11, 0x6543810),
+    (13, 0x6543B10),
+    (13, 0x6547B10),
     (12, 0x6543A10),
-    (12, 0x6547A10),
-    (11, 0x6543910),
+    (13, 0x6543C10),
+    (13, 0x6547C10),
     (12, 0x6543B10),
-    (12, 0x6547B10),
-    (11, 0x6543A10),
     (10, 0x543210),
     (10, 0x593876),
     (7, 0x543210),
     (2, 0x0),
     (7, 0x543216),
     (2, 0x1),
+    (11, 0x6543210),
     (11, 0x6543270),
     (11, 0x6543280),
     (11, 0xA543289),
-    (13, 0x6543210),
     (13, 0x6543270),
     (13, 0x6543280),
     (13, 0xC543B8A9),
