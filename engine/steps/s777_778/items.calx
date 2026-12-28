@@ -47,7 +47,7 @@ import steps.s777_778.newer_lines.{Newer}
 import steps.s777_778.numbers
 import steps.s777_778.own_lines
 import steps.s777_778.quiet.{quiet}
-import steps.s777_778.told.{tell}
+import steps.s777_778.told.{Listed, tell}
 import steps.s777_778.unseen.{ENCHANTMENTS, STORED_ENCHANTMENTS, Unseen, leave_out, put, unshow}
 import textures.looks.{GUARD, LYING, OWN}
 import textures.trims.{LACKS_PATTERNS, PICTURED, off_copper, on_copper}
@@ -134,6 +134,7 @@ enum Inline {
 /// What is known of the tags that the player's tools say, until the server's tags change or what the client's pack shows.
 pub struct Tools {
     tags: List<Tagged> = []
+    lines: List<Listed> = []
 }
 
 struct Tagged {
@@ -321,7 +322,7 @@ impl Items {
         let item = try r.varint()
         var patch = try self.patch(mut tools, mut r, if named { depth } else { depth + 1 })
         w.varint(try self.stand_in(item, mut patch, depth, named, usual or (held and self.rests(item)), if named { further } else { LYING }))
-        if named { try tell(mut patch, self.maps) }
+        if named { try tell(mut patch, self.maps, mut tools.lines) }
         if next { try jukebox.say(mut patch, self.maps) }
         patch.write(mut w)
     }
@@ -541,7 +542,7 @@ impl Items {
         var patch = try self.patch(mut tools, mut r, depth)
         patch.in_box = in_box
         w.varint(try self.stand_in(item, mut patch, depth, named))
-        if named { try tell(mut patch, self.maps) }
+        if named { try tell(mut patch, self.maps, mut tools.lines) }
         w.varint(count)
         patch.write(mut w)
     }

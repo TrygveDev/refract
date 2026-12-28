@@ -28,7 +28,7 @@ import words.lookup.{Known, all_keys, find}
 import words.readable.{readable}
 
 /// The first protocol (1.19.4) whose `translate` contents have a `fallback`.
-const FALLBACK_FROM: i32 = 762
+pub const FALLBACK_FROM: i32 = 762
 
 /// How much a packet may grow by arguments that a text uses more than once, in `measured` units.
 /// Low enough for a grown name to fit in NBT, whose longest string is 65,535 bytes.
