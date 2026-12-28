@@ -42,6 +42,7 @@ import types.chunk.{bits_for}
 import types.fires.{Burning}
 import types.heads.{stack_down, stack_up}
 import types.ids.{Ids}
+import types.ingredients.{Ingredients}
 import types.modifiers.{modifiers_down, modifiers_up}
 import types.substitute.{Shape, copy_stack, stood_in}
 import wire.{MAX_STRING, Reader, Writer, from_hex}
@@ -272,14 +273,8 @@ pub fn skip_value(ids: Ids, serializer: i32, r: mut Reader) ! Error {
     try value(ids, serializer, mut r, mut gone)
 }
 
-// An ingredient: the stacks it accepts.
-fn ingredient(ids: Ids, r: mut Reader, w: mut Writer) ! Error {
-    let n = try r.count(MAX_LIST)
-    w.varint(i32.wrap(n))
-    for _ in 0usize..n {
-        try slot(ids, mut r, mut w)
-    }
-}
+// A stack of a recipe, as one in a slot.
+fn accepted(ids: Ids, r: mut Reader, w: mut Writer) ! Error { try slot(ids, mut r, mut w) }
 
 /// Copies the body of `declare_recipes` (vanilla `update_recipes`): each recipe's serializer, ID
 /// and data, with every stack mapped.
@@ -287,6 +282,7 @@ fn ingredient(ids: Ids, r: mut Reader, w: mut Writer) ! Error {
 pub fn recipes(ids: Ids, r: mut Reader, w: mut Writer) ! Error {
     try check_from_116(ids)
     let n = try r.count(MAX_LIST)
+    var seen = Ingredients {}
     var out = Writer.new()
     var kept = 0
     for _ in 0usize..n {
@@ -294,19 +290,19 @@ pub fn recipes(ids: Ids, r: mut Reader, w: mut Writer) ! Error {
         let name = try r.string(MAX_STRING)
         if ids.to == 578 and kind == "minecraft:smithing" {
             var gone = Writer.new()
-            try recipe(ids, kind, mut r, mut gone)
+            try recipe(ids, mut seen, kind, mut r, mut gone)
             continue
         }
         out.string(kind.copy(), MAX_STRING)
         out.string(name, MAX_STRING)
-        try recipe(ids, kind, mut r, mut out)
+        try recipe(ids, mut seen, kind, mut r, mut out)
         kept += 1
     }
     w.varint(kept)
     w.raw(out.into_bytes())
 }
 
-fn recipe(ids: Ids, kind: String, r: mut Reader, w: mut Writer) ! Error {
+fn recipe(ids: Ids, seen: mut Ingredients, kind: String, r: mut Reader, w: mut Writer) ! Error {
     if kind == "minecraft:crafting_shaped" {
         let width = try r.varint()
         let height = try r.varint()
@@ -317,7 +313,7 @@ fn recipe(ids: Ids, kind: String, r: mut Reader, w: mut Writer) ! Error {
         w.varint(height)
         w.string(try r.string(MAX_STRING), MAX_STRING)
         for _ in 0..(width * height) {
-            try ingredient(ids, mut r, mut w)
+            try seen.carry(ids, mut r, mut w, accepted)
         }
         try slot(ids, mut r, mut w)
     } else if kind == "minecraft:crafting_shapeless" {
@@ -325,24 +321,24 @@ fn recipe(ids: Ids, kind: String, r: mut Reader, w: mut Writer) ! Error {
         let n = try r.count(MAX_LIST)
         w.varint(i32.wrap(n))
         for _ in 0usize..n {
-            try ingredient(ids, mut r, mut w)
+            try seen.carry(ids, mut r, mut w, accepted)
         }
         try slot(ids, mut r, mut w)
     } else if kind == "minecraft:smelting" or kind == "minecraft:blasting" or kind == "minecraft:smoking" or kind == "minecraft:campfire_cooking" {
         w.string(try r.string(MAX_STRING), MAX_STRING)
-        try ingredient(ids, mut r, mut w)
+        try seen.carry(ids, mut r, mut w, accepted)
         try slot(ids, mut r, mut w)
         // Experience, cooking time.
         try r.copy_to(mut w, 4usize)
         w.varint(try r.varint())
     } else if kind == "minecraft:stonecutting" {
         w.string(try r.string(MAX_STRING), MAX_STRING)
-        try ingredient(ids, mut r, mut w)
+        try seen.carry(ids, mut r, mut w, accepted)
         try slot(ids, mut r, mut w)
     } else if kind == "minecraft:smithing" {
         // Base, addition, result.
-        try ingredient(ids, mut r, mut w)
-        try ingredient(ids, mut r, mut w)
+        try seen.carry(ids, mut r, mut w, accepted)
+        try seen.carry(ids, mut r, mut w, accepted)
         try slot(ids, mut r, mut w)
     } else if kind.starts_with("minecraft:crafting_special_") {
         // No data.

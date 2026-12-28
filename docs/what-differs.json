@@ -37,6 +37,7 @@
   {"up_to": "1.20.4", "from": "1.15", "what": "a player a plugin gives stronger legs jumps higher from honey than they should", "how": "measured"},
   {"up_to": "1.20.4", "what": "a few newer items stack higher or lower than they should", "how": "measured"},
   {"up_to": "1.20.4", "from": "1.19.4", "what": "without the pack, an armor trim newer than the game, such as Bolt, isn't on the armor", "how": "read in code"},
+  {"up_to": "1.20.4", "from": "1.13", "what": "a recipe that takes an item the game lacks is red in the recipe book though the player has it all, but a click on it works", "how": "measured"},
   {"up_to": "1.20.2", "what": "without the pack a crafter opens as a crafting table", "how": "measured"},
   {"up_to": "1.20.2", "what": "a shelf flaps for a moment when clicked", "how": "measured"},
   {"up_to": "1.20.2", "from": "1.17", "what": "on Calcite 1.0 weathered and oxidized copper bulbs, trial spawners and vaults that change give no light until the player comes back", "how": "read in code"},

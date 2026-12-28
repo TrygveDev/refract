@@ -1207,6 +1207,17 @@ impl Reader {
         return out
     }
 
+    /// The next four bytes as a number, 0 if there are fewer. Reads nothing.
+    pub fn next_four(self) -> u32 { return if self.end - self.at < 4usize { 0 } else { u32_be(self.data, self.at) } }
+
+    /// Passes over `bytes` if they come next.
+    pub fn pass_same(mut self, bytes: List<u8>) -> bool {
+        let n = bytes.len()
+        if n > self.end - self.at or self.data[self.at..self.at + n] != bytes { return false }
+        self.at += n
+        return true
+    }
+
     /// Whether the next bytes are `text`. Reads nothing.
     pub fn next_is(self, text: str) -> bool {
         return text.len() <= self.end - self.at and is_at(self.data, self.at, text)

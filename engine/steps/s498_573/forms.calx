@@ -5,6 +5,7 @@ module steps.s498_573.forms
 
 import nbt.tag.{Form, copy}
 import types.ids.{Ids}
+import types.ingredients.{Ingredients}
 import types.substitute.{Shape, copy_stack}
 import types.v1161.{MAX_COMPONENT, MAX_LIST, S_BLOCK_POS, S_BLOCK_STATE, S_BOOLEAN, S_BYTE, S_COMPONENT, S_COMPOUND, S_DIRECTION, S_FLOAT, S_INT, S_ITEM, S_OPTIONAL_BLOCK_POS, S_OPTIONAL_COMPONENT, S_OPTIONAL_UNSIGNED_INT, S_OPTIONAL_UUID, S_PARTICLE, S_POSE, S_ROTATIONS, S_STRING, S_VILLAGER_DATA}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
@@ -21,17 +22,14 @@ pub fn slot(ids: Ids, r: mut Reader, w: mut Writer, named: bool = true) ! Error 
     try copy_stack(ids, item, Shape { hi: ids.from.max(ids.to), named: named }, mut r, mut w)
 }
 
-// An ingredient: the stacks it accepts.
-fn ingredient(ids: Ids, r: mut Reader, w: mut Writer) ! Error {
-    let n = try r.count(MAX_LIST)
-    w.varint(i32.wrap(n))
-    for _ in 0usize..n {
-        try slot(ids, mut r, mut w)
-    }
-}
+/// How a step copies a stack.
+pub type CopyStack = fn(Ids, mut Reader, mut Writer) ! Error
 
-/// Copy the payload following a recipe serializer and key.
-pub fn recipe(ids: Ids, kind: String, r: mut Reader, w: mut Writer) ! Error {
+/// `slot` as a `CopyStack`: with the name of a stand-in.
+pub fn named_slot(ids: Ids, r: mut Reader, w: mut Writer) ! Error { try slot(ids, mut r, mut w) }
+
+/// Copy the payload following a recipe serializer and key, its stacks as `stack` copies one.
+pub fn recipe(ids: Ids, seen: mut Ingredients, kind: String, r: mut Reader, w: mut Writer, stack: CopyStack) ! Error {
     if kind == "minecraft:crafting_shaped" {
         let width = try r.varint()
         let height = try r.varint()
@@ -42,28 +40,28 @@ pub fn recipe(ids: Ids, kind: String, r: mut Reader, w: mut Writer) ! Error {
         w.varint(height)
         w.string(try r.string(MAX_STRING), MAX_STRING)
         for _ in 0..(width * height) {
-            try ingredient(ids, mut r, mut w)
+            try seen.carry(ids, mut r, mut w, stack)
         }
-        try slot(ids, mut r, mut w)
+        try stack(ids, mut r, mut w)
     } else if kind == "minecraft:crafting_shapeless" {
         w.string(try r.string(MAX_STRING), MAX_STRING)
         let n = try r.count(MAX_LIST)
         w.varint(i32.wrap(n))
         for _ in 0usize..n {
-            try ingredient(ids, mut r, mut w)
+            try seen.carry(ids, mut r, mut w, stack)
         }
-        try slot(ids, mut r, mut w)
+        try stack(ids, mut r, mut w)
     } else if kind == "minecraft:smelting" or kind == "minecraft:blasting" or kind == "minecraft:smoking" or kind == "minecraft:campfire_cooking" {
         w.string(try r.string(MAX_STRING), MAX_STRING)
-        try ingredient(ids, mut r, mut w)
-        try slot(ids, mut r, mut w)
+        try seen.carry(ids, mut r, mut w, stack)
+        try stack(ids, mut r, mut w)
         // Experience, cooking time.
         try r.copy_to(mut w, 4usize)
         w.varint(try r.varint())
     } else if kind == "minecraft:stonecutting" {
         w.string(try r.string(MAX_STRING), MAX_STRING)
-        try ingredient(ids, mut r, mut w)
-        try slot(ids, mut r, mut w)
+        try seen.carry(ids, mut r, mut w, stack)
+        try stack(ids, mut r, mut w)
     } else if kind.starts_with("minecraft:crafting_special_") {
         // No data.
     } else {
