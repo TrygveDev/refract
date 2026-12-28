@@ -205,6 +205,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       questions++
       picture(`00-question-${questions}.png`)
       const [from, asked, fetched] = [client.lines.length, Date.now(), gate.packs.length]
+      if (process.env.TRIAL_LOADS && questions === 1) timesLoad(client, server, from)
       await answerPack({ client, display, version, answer: pack.answer })
       // On a busy machine the question can come after the answer, which then goes nowhere. One that arrived shows: the
       // client fetches the pack, or loads the one it has. The server's own pack doesn't come through the gate.
@@ -746,4 +747,27 @@ async function several ({ values, versions, out, work, downloads, size, plays })
   }
   if (!values.downloads) fs.rmSync(work, { recursive: true, force: true })
   return reports.every(r => r.ok) ? 0 : 1
+}
+
+/** TRIAL: the server says something five times a second, and the game shows it again once it reads. */
+function timesLoad (client, server, from) {
+  const seen = {}
+  let n = 0
+  const began = Date.now()
+  const says = setInterval(() => server.command(`say tick ${++n}`), 200)
+  const looks = setInterval(() => {
+    const now = Date.now()
+    if (now - began > 90000) return end()
+    for (let i = from; i < client.lines.length; i++) {
+      const line = client.lines[i]
+      if (!seen.reloading && /Reloading ResourceManager/.test(line)) Object.assign(seen, { reloading: now, at: i })
+      else if (seen.reloading && !seen.picture && i > seen.at && LOADED.test(line)) Object.assign(seen, { picture: now, atlas: line, made: i })
+      else if (seen.picture && i > seen.made && /\[CHAT\].*tick \d+/.test(line)) { seen.reads = now; return end() }
+    }
+  }, 20)
+  const end = () => {
+    clearInterval(says)
+    clearInterval(looks)
+    fs.writeFileSync(process.env.TRIAL_LOADS, JSON.stringify({ picture: seen.picture && seen.picture - seen.reloading, still: seen.reads && seen.reads - seen.reloading, atlas: seen.atlas, ticks: n }))
+  }
 }
