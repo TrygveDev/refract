@@ -1,6 +1,6 @@
 # Makes the profiles in plugin/profiles anew, which every build of the plugin is compiled after: docs/dev/BUILDING.md, "After a profile".
-# Each system plays an evening with a copy of the plugin that counts which ways its code goes, and only the counts leave the machine. Started by hand, before a
-# release. It changes nothing: the artifact `profiles` goes in with a pull request, and until then everything is compiled after the old ones.
+# An x64 and an ARM64 machine each play an evening with a copy of the plugin that counts which ways its code goes, and only the counts leave them. Windows has the one
+# for x64. Started by hand, before a release. It changes nothing: the artifact `profiles` goes in with a pull request, and until then everything is compiled after the old ones.
 name: profile
 run-name: Profiles of ${{ inputs.ref || github.ref_name }}
 
@@ -33,9 +33,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: linux-x64, os: ubuntu-24.04 }
-          - { name: linux-arm64, os: ubuntu-24.04-arm }
-          - { name: windows-x64, os: windows-latest }
+          - { name: x64, os: ubuntu-24.04 }
+          - { name: arm64, os: ubuntu-24.04-arm }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -59,9 +58,7 @@ jobs:
       - run: npm ci --prefix workflow/tests/harness --no-audit --no-fund
       - name: Play and count
         run: |
-          here="$GITHUB_WORKSPACE" exe=
-          if [ "$RUNNER_OS" = Windows ]; then here="$(cygpath -m "$here")" exe=.exe; fi
-          export REFRACT_CALCITE="$here/calcite-bin/calcite$exe" REFRACT_HARNESS_CACHE="$here/harness-cache"
+          export REFRACT_CALCITE="$GITHUB_WORKSPACE/calcite-bin/calcite" REFRACT_HARNESS_CACHE="$RUNNER_TEMP/harness-cache"
           bash workflow/.github/scripts/profile.sh refract profile/${{ matrix.name }}.profdata refract/plugin/profiles/${{ matrix.name }}.profdata | tee said
           sed -n '/^FITS /s///p' said >> "$GITHUB_STEP_SUMMARY"
           git -C refract rev-parse HEAD > profile/commit
@@ -72,9 +69,9 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  # Only all three together: one that failed is played again by itself (Re-run failed jobs).
+  # Only both together: one that failed is played again by itself (Re-run failed jobs).
   profiles:
-    name: All three
+    name: Both
     needs: play
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -84,7 +81,7 @@ jobs:
           path: each
       - run: |
           [ "$(cat each/*/commit | sort -u | wc -l)" = 1 ] || { echo "::error::they are of several commits, as the branch has moved between the jobs: start the run again"; exit 1; }
-          mkdir profiles && cp each/*/*.profdata each/linux-x64/commit profiles/
+          mkdir profiles && cp each/*/*.profdata each/x64/commit profiles/
           ls -l profiles
       - uses: actions/upload-artifact@v4
         with:

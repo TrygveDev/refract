@@ -1937,7 +1937,7 @@ Refract translates nothing for a player on 26.4.1, so that wasn't its doing. Tha
 
 ### What a profile gives
 
-The libraries of a release are compiled after an evening of play ([BUILDING](BUILDING.md#build)). *Measured* on 28 December 2026 with the files of two release builds of one commit, `main` at `c2c22126f` (run 52241986923). Each cell is a machine of its own that
+The plugin is compiled after an evening of play ([BUILDING](BUILDING.md#build)). *Measured* on 28 December 2026 with the files of two release builds of one commit, `main` at `c2c22126f` (run 52241986923). Each cell is a machine of its own that
 played four evenings of 20 players, without, with, with, without: Refract's milliseconds of a tick, and what a call takes of what it took.
 
 | | With the pack, among 20 newer mobs | The same on another machine | Without the pack | In a town, with the pack |
@@ -1956,6 +1956,16 @@ Windows (runs 52195807549, 52201305902 and 52202890258).
   Linux x64, 11 % less on ARM64 and 7 % less on Windows. The longest call stayed at 1.2 to 2.5 ms on Linux, but for one of 4.3 in a join, and at 3.5 to 4 on Windows, where it is the start of the server. None came near the limit.
 - **The long calls have to be in the profile.** After the evening alone the statistics took up to 29 % longer on Linux x64 (run 52195807549), and it saved an evening no more (101 and 102 %, run 52198775018).
 - **ARM64 needs a profile of its own.** With the one from Linux x64 a call took 82 and 84 % (run 52195807549), as the compiler can't use it for 512 functions, and some of those run all the time.
+- **Windows doesn't.** After a profile made on Windows a call took 99 % of what it does after the one from Linux x64 with the pack, and 98 % without, one machine each. The slowest calls took 82 and 83 % of what they do without a profile, and the longest 6.3 and 6.6 ms (run 52389789533).
+  That is within the noise, so Windows gains less than Linux for another reason.
+- **The server holds no more memory.** Ten pairs of evenings on machines of their own, six with 20 players and four with 8 (runs 52381744424 and 52385160152): with the profile the whole server had 5 MiB less on average, from 28 less to 28 more, of 660 to 1,030. What is Refract's of it, its heaps,
+  stacks and library, was the same within 1 MiB in each pair. With nobody there it is 73.3 and 73.4 MiB. Two evenings with the same build differ by up to 48 MiB, all in Calcite's own blocks, so one pair says nothing.
+- **What does stay is a block of 24 to 32 MiB** in most starts, with either build: Calcite reads the plugin's file, and a list that grows later takes that block over and keeps all of it. That is Calx's, and [a pull request there](https://github.com/ellipog/calx/pull/293) gives it back. With it a server
+  with Refract and nobody there held 44.6 MiB and not 72.2, and one with 20 players 37 and 42 less, with calls as fast as before (run 52385160152).
+- **The file is a tenth larger**, 37.2 MB and not 33.9 (`e08d14b1b`). Memory for code is the system's to take back.
+- **An older profile loses some of it.** `e08d14b1b` after a profile of 82 commits before took 108 % of what a call takes after its own without the pack, and 110 % on two machines with the pack and newer mobs (run 52389789652, Linux x64, 14 players). 225 functions with 20.9 % of all counts no longer
+  fitted. The slowest calls took as long as after its own in the middle, on all three systems, and so they did with one of 131 commits before (run 52385344498).
+- **Two evenings give nearly the same profile**: 98.8 and 99.1 % alike on Linux x64 and ARM64, and 28 and 7 of 8,745 functions ran in only one of the two (runs 52383068207 and 52383857262).
 
 ### Players at every height
 

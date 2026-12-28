@@ -32,17 +32,17 @@ The lower level costs 0.1% of the translator's processor time on an EPYC 9V45 an
 **After a profile.** The plugin is compiled after an evening of play. The compiler sees which ways the code went, makes those fast and what never happened small. Players get the same bytes
 from both builds, and a call of Refract takes 14 to 28 % less time on Linux and 8 to 18 % less on Windows ([numbers](TESTING.md#what-a-profile-gives)).
 
-- **The profiles are files**, `plugin/profiles/<system>.profdata`, one each for Linux x64, Linux ARM64 and Windows x64. Every build of the plugin goes through `plugin/library.sh`, which takes the one of its system: `ci`, the nightly, a build by hand and a release. So what the tests
+- **The profiles are files**, `plugin/profiles/x64.profdata` for Linux and Windows and `arm64.profdata` for ARM64. Every build of the plugin goes through `plugin/library.sh`, which takes the one for its processor: `ci`, the nightly, a build by hand and a release. So what the tests
   play is compiled the way the released file is, and the same commit gives the same library ([CI](CI.md#the-round-before-a-release)). `CALX_PGO= bash plugin/build.sh` builds without one.
-- **They are made again before each release**, by a workflow that plays on all three systems for some twelve minutes. They go in with a pull request, so `ci` compiles and plays with the new ones first:
+- **They are made again before each release**, by a workflow that plays on both processors for some twelve minutes. They go in with a pull request, so `ci` compiles and plays with the new ones first:
 
   ```sh
   gh workflow run profile.yml --ref main
   gh run download <the run> -n profiles -D plugin/profiles
   ```
 
-  Not after every change, as each time adds 1.7 MB to the repository for good, and an older one does nearly as well: what has changed since is compiled as without one, and the rest still fits. After 82 commits 225 of 10,548 functions no longer did, and the longest calls took as long as with a new
-  one ([numbers](TESTING.md#what-a-profile-gives)). The page of the run says how many it is by now.
+  What has changed since is compiled as without a profile, and the rest still fits. After 82 commits 225 of 10,548 functions no longer did, and as they had a fifth of the counts, a call took 8 to 10 % longer than with a new one ([numbers](TESTING.md#what-a-profile-gives)). So a release
+  gets new ones. Not every change does, as each time adds 1.1 MB to the repository for good. The page of the run says how many functions it is by now.
 - **What is played** (`.github/scripts/profile.sh`): an evening of 14 players on seven versions with the pack and newer mobs about, a town of newer blocks, full chests, and a large server's join and longest packets on every version. What is rare but long has to be in it: with the
   evening alone the statistics took up to 29 % longer on Linux x64.
 - **An evening that goes wrong changes nothing.** There is no new profile when anything of what is played fails: a player who never comes in, a fault of the plugin, a chest that isn't as it should be. The same goes when LLVM's tools can't be fetched, or when fewer than 95 % as many functions ran

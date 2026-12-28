@@ -7,7 +7,7 @@
 | `nightly.yml` | Every night at 01:23 UTC, at 03:47 if GitHub has dropped that one ([`nightly-due.mjs`](../../.github/scripts/nightly-due.mjs)), and by hand | Mojang's own client in all 52 versions on what is on `main`, [five of them on one server](REAL_CLIENTS.md#several-at-once), the code of 51 of them on [every value a server can send](TESTING.md#what-the-games-themselves-read), [online login](TESTING.md#online-login), [a bot's whole session](TESTING.md#direct-plugin-sessions) on each version, two [evenings with many players](TESTING.md#an-evening-with-many-players) that fail if the server's memory keeps growing, an evening and the survival suite with [`whole_height = true`](WHOLE_HEIGHT.md), what bots do [with the resource packs](TESTING.md#playing-with-the-resource-packs), the bot's session with one version of each kind on the newest Calcite that isn't a nightly (`stable`), and all of `ci`. A red one is somebody's to look at the next morning: a branch only plays what [its change reaches](REAL_CLIENTS.md#only-what-a-change-reaches) |
 | `reads.yml` | By `nightly.yml` and `release-file.yml`, and by hand for a branch | The games' own code on [every value a server can send](TESTING.md#what-the-games-themselves-read), and the server's on every value a player can |
 | `made.yml` | By `merge-main.js --github` and `made.js --github` | [Makes the files again that programs make](TESTING.md#on-github), such as the packs' recipe, and gives them back |
-| `profile.yml` | By hand, before a release | Plays on all three systems with a plugin that counts which ways its code goes, and makes the profiles in `plugin/profiles` anew ([BUILDING](BUILDING.md#build)) |
+| `profile.yml` | By hand, before a release | Plays on Linux x64 and ARM64 with a plugin that counts which ways its code goes, and makes the profiles in `plugin/profiles` anew ([BUILDING](BUILDING.md#build)) |
 | `release-file.yml` | By hand | The round before a release: builds its one file and plays it in every way there is, on both systems ([below](#the-round-before-a-release)) |
 
 The account runs 40 jobs at once, all workflows and branches together. More than that wait in line. Look at what is
@@ -175,7 +175,7 @@ the ten minutes `wait-for-artifact.sh` waits.
 
 - On Linux x64 and ARM64 everything a server loads is the same byte for byte, in builds of `f657f6d0b` after the same profile on two machines each (runs 52241986923 and 52243410719). Names and debug information differ, so the file does too.
 - On Windows the functions are the same, and the linker, which goes by the profile, puts some of them in another order: 243 of 8,454 between two builds on one machine, and 1,207 of 8,088 between two machines. Without that sorting (`-call-graph-profile-sort:no`) two builds were the same but for
-  their ID and time, as they are without a profile. Calx has no switch for it yet.
+  their ID and time, as they are without a profile. [A pull request to Calx](https://github.com/ellipog/calx/pull/295) turns it off.
 
 So a release needn't be played anew because it was built anew on Linux. It is played whole anyway, as it is another commit than the last.
 
