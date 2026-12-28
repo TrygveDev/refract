@@ -5,10 +5,11 @@
 /// whose damage has no end is drawn nowhere. In its place are armor stands nobody sees, which wear the models of Refract's pack (`textures.bones.afloat`): one for the hull, one
 /// for each oar and one for the chest.
 ///
-/// - **With a player in it** they ride on that player's head. So the client itself has them where the boat is, in each picture it draws, also in the boat its own player steers
+/// - **With the client's own player in it** they ride on that player's head. So the client itself has them where the boat is, in each picture it draws, also in the boat they steer
 ///   ahead of the server. A stand on somebody's head stands the way they sit, and that is the way of the boat, as long as its own head is turned no farther than
 ///   50 degrees from it.
-/// - **With nobody in it**, or only mobs, they stand there, and go where the client has the boat. They all face south, and their heads have the boat's way, which a game shows at once.
+/// - **Any other** has them stand there, and they go where the client has the boat. On the head of somebody else they would take away their name: a game draws none over who carries
+///   something (`LivingEntityRenderer.shouldShowName`).
 ///
 /// Where the boat is below the head it is worn on is in the model, so there is one for each place one can sit at. The oars have eight poses.
 ///
@@ -35,7 +36,8 @@ const SEATS: [f64; 4] = [0.0, 0.2, -0.6, 0.15]
 const BEFORE_A_CHEST: usize = 3
 const POSES: usize = 8
 const POSE_LASTS: i64 = 2
-/// How high above its boat a stand is that stands, and one on a player's head, up to 1.20.1 and from 1.20.2 on (`liftOf` there).
+/// How high above its boat a stand is where nobody rows, and on a player's head, up to 1.20.1 and from 1.20.2 on (`liftOf` there). In a boat somebody else sits in it stands as high as
+/// that, because only those models have oars that go round.
 const FREE: f64 = 0.6
 const LIFTS: (f64, f64) = (0.9, 1.3875)
 const ON_TOP: i32 = 764
@@ -62,7 +64,7 @@ const FOREVER: i32 = 1 << 30
 
 /// How many ticks new stands are given to come to the boat's way before they wear anything.
 const TURNS_FOR: i64 = 2
-const PACE: i32 = 3
+const PACE: i64 = 3
 /// By how many degrees the boat may turn from the way the stands' heads were told.
 const LOOSE: f64 = 10.0
 /// For how many ticks ahead the heads are told where the boat will face: of one its own player steers, which turned before the server heard of it, and of any other. A client draws a stand whose
@@ -118,22 +120,44 @@ struct Slide {
     seen: [f64; 4]
     to: [f64; 4]
     left: i64 = 0
+    /// The last tick that has passed on it, and how the client had it before that one.
+    now: i64
+    was: [f64; 4]
 }
 
 impl Slide {
-    fn at(to: [f64; 4]) -> Slide { return Slide { seen: to, to: to } }
+    fn at(to: [f64; 4], now: i64) -> Slide { return Slide { seen: to, to: to, now: now, was: to } }
 
-    fn passes(mut self) {
-        if self.left == 0 { return }
-        for i in 0usize..3 { self.seen[i] += (self.to[i] - self.seen[i]) / f64.nearest(self.left) }
-        self.seen[3] += way(self.to[3] - self.seen[3]) / f64.nearest(self.left)
-        self.left -= 1
+    // The server says in tick `now` that it goes to `to`, for `ticks`. The client hears of it before that tick passes there, so if it has passed here it does so again.
+    fn goes(mut self, to: [f64; 4], ticks: i64, now: i64) {
+        self.passes(now - 1)
+        let again = self.now == now
+        if again {
+            self.seen = self.was
+            self.now -= 1
+        }
+        self.to = to
+        self.left = ticks
+        if again { self.passes(now) }
     }
 
-    // Where the client has it in some ticks.
-    fn soon(self) -> [f64; 4] {
+    // The ticks up to `now` pass. A clock that stood still is made up for a second at most.
+    fn passes(mut self, now: i64) {
+        self.now = self.now.max(now - 20)
+        while self.now < now {
+            self.now += 1
+            self.was = self.seen
+            if self.left == 0 { continue }
+            for i in 0usize..3 { self.seen[i] += (self.to[i] - self.seen[i]) / f64.nearest(self.left) }
+            self.seen[3] += way(self.to[3] - self.seen[3]) / f64.nearest(self.left)
+            self.left -= 1
+        }
+    }
+
+    // Where the client has it when `now` has passed.
+    fn after(self, now: i64) -> [f64; 4] {
         var it = self
-        for _ in 0..PACE { it.passes() }
+        it.passes(now)
         return it.seen
     }
 }
@@ -141,14 +165,14 @@ impl Slide {
 /// The stands that show a boat.
 struct Crew {
     puppet: Puppet
-    /// The player they are on, or none, and the place that one sits at.
-    host: i32?
-    seat: usize
+    /// Whether they are on the client's own player, and the place that one sits at. Somebody else has the first, and a boat with no player in it none.
+    worn: bool
+    seat: usize?
     /// Whether they show all of it, or only its chest.
     whole: bool
     /// When they get what they wear, or 0 once they have it.
     bare: i64 = 0
-    /// The way their heads were told, and the poses of the oars they show.
+    /// The way their heads were told to face, and the poses of the oars they show.
     head: f64
     poses: [usize; 2] = [0, 0]
 }
@@ -186,11 +210,14 @@ pub struct Fleet {
     /// How many are shown at most, and whether the player sees armor stands nobody else sees, and so none of these.
     most: usize = 0
     haunted: bool = false
-    /// The players the client sees, with what the server has on their heads. The first is the client's own.
-    players: SortedMap<i32, List<i32>>
+    /// The players the client sees, its own among them, and what the server has on the head of that one.
+    players: Set<i32>
     me: i32 = 0
+    carries: List<i32> = []
     next: i32
+    /// The tick of the last pass, and the one the server's next packet comes in.
     now: i64 = 0
+    pub tick: i64 = 0
     chosen: i64 = 0
     /// When the server asked whether the client is still there, how many ticks the last answer took, and how many one takes.
     asked: i64? = none
@@ -201,7 +228,7 @@ pub struct Fleet {
 }
 
 impl Fleet {
-    pub fn new() -> Fleet { return Fleet { boats: SortedMap<i32, Boat>(), players: SortedMap<i32, List<i32>>(), next: BOAT_IDS.0 } }
+    pub fn new() -> Fleet { return Fleet { boats: SortedMap<i32, Boat>(), players: Set<i32>(), next: BOAT_IDS.0 } }
 
     pub fn is_empty(self) -> bool { return self.boats.is_empty() }
 
@@ -209,8 +236,9 @@ impl Fleet {
     pub fn clear(mut self) {
         self.boats.clear()
         self.players.clear()
+        self.carries.clear()
         let me = self.me
-        self.players.insert(me, [])
+        self.players.insert(me)
     }
 
     /// The server asks in tick `now` whether the client is still there (`keep_alive`), which it does each quarter of a minute.
@@ -250,7 +278,7 @@ impl Fleet {
             let turns = way(yaw - b.slide.seen[3])
             b.gains = (turns - b.turns).max(-GAINED).min(GAINED)
             b.turns = turns
-            b.slide = Slide.at([x, y, z, yaw])
+            b.slide = Slide.at([x, y, z, yaw], now)
         }
         return Vec { x: x, y: y, z: z }
     }
@@ -342,7 +370,7 @@ impl Boats {
         if id == self.metadata {
             if let err(_) = self.learns(items, boat, mut b, mut r, mut out) {}
         } else {
-            if let err(_) = self.goes(f, mut b, id, mut r) {}
+            if let err(_) = self.goes(f, mut b, id, mut r, mut out) {}
         }
         f.boats.insert(boat, b)
         f.restless = true
@@ -354,7 +382,7 @@ impl Boats {
         let uuid = try r.bytes(16usize)
         let kind = try r.varint()
         self.leaves(mut f, id, mut out)
-        if kind == self.player { f.players.insert(id, []) }
+        if kind == self.player { f.players.insert(id) }
         if not self.has(kind) { return }
         if f.boats.len() >= MAX_KNOWN { f.boats.clear() }
         let at = (try r.f64(), try r.f64(), try r.f64())
@@ -362,7 +390,7 @@ impl Boats {
         _ = try r.u8()
         let yaw = f64(angle_to_degrees(try r.u8()))
         let look = f.look_of(kind)
-        var b = Boat { kind: kind, uuid: uuid, look: look, plain: look != none and self.plain.any(|p| p.0 == kind), slide: Slide.at([at.0, at.1, at.2, yaw]), base: at, near: f.boats.len() < f.most }
+        var b = Boat { kind: kind, uuid: uuid, look: look, plain: look != none and self.plain.any(|p| p.0 == kind), slide: Slide.at([at.0, at.1, at.2, yaw], f.tick), base: at, near: f.boats.len() < f.most }
         self.settle(mut f, id, mut b, mut out)
         f.boats.insert(id, b)
     }
@@ -370,7 +398,10 @@ impl Boats {
     // The boat or player `id` is gone, and with a boat go the stands that show it.
     fn leaves(self, f: mut Fleet, id: i32, out: mut List<Drawn>) {
         if let b = f.boats.remove(id) { self.gone(all_of(b), mut out) }
-        if f.players.remove(id) != none { self.off(mut f, [id], id, mut out) }
+        if f.players.contains(id) {
+            f.players.remove(id)
+            self.off(mut f, [id], id, mut out)
+        }
     }
 
     // Those of `gone` sit in no boat any more but in `to`.
@@ -385,11 +416,12 @@ impl Boats {
         }
     }
 
-    // `set_passengers`: `riders` sit in the boat or on the player `mount`. Those of a player come with the stands that are on them.
+    // `set_passengers`: `riders` sit in the boat or on the player `mount`. Those of the client's own come with the stands that are on them.
     fn seats(self, f: mut Fleet, mount: i32, riders: List<i32>, out: mut List<Drawn>) -> List<u8>? {
         if f.players.contains(mount) {
-            f.players.insert(mount, riders.copy())
-            for b in f.boats.values() { if let c = b.crew { if c.host == some(mount) { return some(self.seated(f, mount, c).body) } } }
+            if mount != f.me { return none }
+            f.carries = riders.copy()
+            for b in f.boats.values() { if let c = b.crew { if c.worn { return some(self.seated(f, c).body) } } }
             return none
         }
         if not f.boats.contains(mount) { return none }
@@ -418,15 +450,30 @@ impl Boats {
         if rocks and is_hidden(b) { out.push(self.rocks(id, true)) }
     }
 
-    // A packet that moves the boat. The client moves the one its own player steers by itself (`steered`).
-    fn goes(self, f: Fleet, b: mut Boat, id: i32, r: mut Reader) ! WireError {
+    // A packet that moves the boat. The client moves the one its own player steers by itself (`steered`). What stands there is told of it at once, or it would come behind who sits in it.
+    fn goes(self, f: Fleet, b: mut Boat, id: i32, r: mut Reader, out: mut List<Drawn>) ! WireError {
         let to = try self.moves.after(id, mut r, (b.slide.to[0], b.slide.to[1], b.slide.to[2]), mut b.base)
         if f.steers(b) { return }
         r.seek(0usize)
         let yaw = if let (turned, _) = try self.moves.turned(id, r.rest()) { f64(angle_to_degrees(turned)) } else { b.slide.to[3] }
-        b.slide.to = [to.0, to.1, to.2, yaw]
-        b.slide.left = if self.client < QUICK { 10 } else { 3 }
+        b.slide.goes([to.0, to.1, to.2, yaw], if self.client < QUICK { 10 } else { PACE }, f.tick)
+        if let c = mut b.crew {
+            if c.worn { return }
+            self.leads(mut c, b.slide, f.tick, mut out)
+            // The next packet of a boat on its way comes in three ticks, and maybe a little after the pass of that one.
+            c.puppet.placed = f.tick + 1
+        }
     }
+
+    // Has stands that are on nobody go to where the client has the boat three ticks from now, and turn with it. Their heads keep the way they came with.
+    fn leads(self, c: mut Crew, boat: Slide, now: i64, out: mut List<Drawn>) {
+        let to = boat.after(now + PACE - 1)
+        let many = c.puppet.stands.len()
+        self.strings.place(mut c.puppet, stood(to, self.lift(c.seat), 0.0, many), degrees_to_angle(f32.nearest(way(to[3] - c.head))), false, now, mut out)
+    }
+
+    // How high above the boat a stand is that shows it to whoever sits at `seat`.
+    fn lift(self, seat: usize?) -> f64 { return if seat == none { FREE } else if self.client < ON_TOP { LIFTS.0 } else { LIFTS.1 } }
 
     /// The pack has the models `looks` now, or none, or the client has lost what it had: all stands come anew.
     pub fn renews(self, f: mut Fleet, looks: own List<(i32, List<Model>)>, how: How, most: usize, haunted: bool, out: mut List<Drawn>) {
@@ -455,21 +502,18 @@ impl Boats {
 
     /// Tick `now` has come, with the player at `eye`: what the client gets for the time that has passed.
     pub fn beat(self, f: mut Fleet, now: i64, eye: Vec?, out: mut List<Drawn>) {
-        // A clock that stood still is made up for a second at most.
         let ticks = (now - f.now).max(0).min(20)
         f.now = now
+        f.tick = now
         f.restless = false
         if f.boats.is_empty() { return }
         if now - f.chosen >= LOOKS_AROUND or f.chosen == 0 { f.choose(eye) }
         for id in f.ids() {
             var b = f.boats.remove(id) else continue
-            for _ in 0..ticks {
-                let faced = b.slide.seen[3]
-                b.slide.passes()
-                if not f.steers(b) {
-                    b.turns = way(b.slide.seen[3] - faced)
-                    b.gains = 0.0
-                }
+            b.slide.passes(now)
+            if not f.steers(b) {
+                b.turns = way(b.slide.seen[3] - b.slide.was[3])
+                b.gains = 0.0
             }
             for i in 0usize..2 { b.pulled[i] = if b.pulls[i] { b.pulled[i] + ticks } else { 0 } }
             self.settle(mut f, id, mut b, mut out)
@@ -489,7 +533,7 @@ impl Boats {
             b.leaving = []
         }
         let yaw = b.slide.seen[3]
-        if crew.host != none {
+        if crew.worn {
             // What the client says in one tick is known in the next, and may come a tick late.
             let quiet = (f.now - b.heard - 2).max(0).min(MADE_UP)
             let (its_own, others) = if self.client < NODS { AT_ONCE } else { AHEAD }
@@ -498,31 +542,29 @@ impl Boats {
                 crew.head = soon
                 for s in crew.puppet.stands { out.push(self.faces(s.id, soon)) }
             }
-            let poses = [pose(b.pulled[0]), pose(b.pulled[1])]
-            if crew.bare == 0 and poses != crew.poses {
-                crew.poses = poses
-                self.dress(f, look, crew, false, mut out)
-            }
-        } else {
-            let many = crew.puppet.stands.len()
-            if f.now - crew.puppet.placed >= i64(PACE) { self.strings.place(mut crew.puppet, stood(b.slide.soon(), FREE, 0.0, many), 0, false, f.now, mut out) }
-            self.strings.turn(mut crew.puppet, facing(yaw, many), mut out)
+        } else if f.now - crew.puppet.placed >= PACE {
+            self.leads(mut crew, b.slide, f.now, mut out)
         }
-        let goes_on = crew.bare != 0 or b.slide.left > 0 or (crew.host != none and (b.pulls[0] or b.pulls[1]))
+        let poses = [pose(b.pulled[0]), pose(b.pulled[1])]
+        if crew.seat != none and crew.bare == 0 and poses != crew.poses {
+            crew.poses = poses
+            self.dress(f, look, crew, false, mut out)
+        }
+        let goes_on = crew.bare != 0 or b.slide.left > 0 or (not crew.worn and f.now - crew.puppet.placed < PACE) or (crew.seat != none and (b.pulls[0] or b.pulls[1]))
         b.crew = some(crew)
         return goes_on
     }
 
-    // Shows a boat as it is, or as its stand-in, if it is the other now, and has the stands where they belong: on a player who sits in it, or in the boat's own place.
+    // Shows a boat as it is, or as its stand-in, if it is the other now, and has the stands where they belong: on the client's own player who sits in it, or in the boat's own place.
     fn settle(self, f: mut Fleet, id: i32, b: mut Boat, out: mut List<Drawn>) {
         let models = if let look = b.look { f.looks[look].1.copy() } else { List<Model>() }
         let whole = b.near and not f.haunted and models.any(|m| m.bones > 1)
         // A chest the client knows nothing of is shown also where the boat isn't.
         let shows = whole or (b.plain and not f.haunted)
-        let (host, seat) = self.host_of(f, b, models)
+        let (worn, seat) = self.seat_of(f, b, models)
         let hidden = is_hidden(b)
         if let c = mut b.crew {
-            if shows and c.whole == whole and c.host == host {
+            if shows and c.whole == whole and c.worn == worn and (worn or c.seat == seat) {
                 if c.seat != seat {
                     c.seat = seat
                     if c.bare == 0 { if let look = b.look { self.dress(f, look, c, true, mut out) } }
@@ -533,14 +575,14 @@ impl Boats {
             return
         }
         if whole != hidden { out.push(self.rocks(id, whole)) }
-        // Those that stand there stay until those on a player have come to the way of the boat.
-        let waits = if let c = b.crew { shows and host != none and c.host == none and c.whole == whole and c.bare == 0 } else { false }
+        // Those that stand there stay until those on the player have come to the way of the boat.
+        let waits = if let c = b.crew { shows and worn and not c.worn and c.whole == whole and c.bare == 0 } else { false }
         let old = all_of(b)
         b.crew = none
         b.leaving = if waits { old.copy() } else { [] }
         if let look = b.look {
             if shows {
-                var crew = self.raise(mut f, b, look, host, seat, whole, mut out)
+                var crew = self.raise(mut f, b, look, worn, seat, whole, mut out)
                 if waits { crew.bare = f.now + TURNS_FOR } else { self.dress(f, look, crew, true, mut out) }
                 b.crew = some(crew)
             }
@@ -548,32 +590,31 @@ impl Boats {
         if not waits { self.gone(old, mut out) }
     }
 
-    // Whom the stands are on: the client's own player, or the first other one it knows. And at which of the places that one sits.
-    fn host_of(self, f: Fleet, b: Boat, models: List<Model>) -> (i32?, usize) {
-        let found = b.riders.position(|one| one == f.me) ?? b.riders.position(|one| f.players.contains(one))
-        let at = found else return (none, 0)
+    // Whether the stands are on the client's own player, and at which of the places that one sits. With somebody else in the boat it is the first, which is the boat's middle.
+    fn seat_of(self, f: Fleet, b: Boat, models: List<Model>) -> (bool, usize?) {
+        let at = b.riders.position(|one| one == f.me) else return (false, if b.riders.any(|one| f.players.contains(one)) { some(0) } else { none })
         let alone = if self.client >= CHESTS and models.any(|m| m.bones == 1) { BEFORE_A_CHEST } else { 0 }
-        return (some(b.riders[at]), if b.riders.len() == 1 { alone } else { at.min(1) + 1 })
+        return (true, some(if b.riders.len() == 1 { alone } else { at.min(1) + 1 }))
     }
 
     // Puts stands with nothing on where they belong.
-    fn raise(self, f: mut Fleet, b: Boat, look: usize, host: i32?, seat: usize, whole: bool, out: mut List<Drawn>) -> Crew {
+    fn raise(self, f: mut Fleet, b: Boat, look: usize, worn: bool, seat: usize?, whole: bool, out: mut List<Drawn>) -> Crew {
         var many = 0usize
         for m in f.looks[look].1 { if whole or m.bones == 1 { many += m.bones } }
         let yaw = b.slide.seen[3]
-        var crew = Crew { puppet: Puppet {}, host: host, seat: seat, whole: whole, head: yaw }
+        var crew = Crew { puppet: Puppet {}, worn: worn, seat: seat, whole: whole, head: yaw }
         for _ in 0usize..many {
             if f.next >= BOAT_IDS.1 { f.next = BOAT_IDS.0 }
             crew.puppet.stands.push(Stand.new(f.next, false, true, false))
             f.next += 1
         }
-        if let player = host {
-            let lift = if self.client < ON_TOP { LIFTS.0 } else { LIFTS.1 }
-            self.strings.arrive(mut crew.puppet, stood(b.slide.seen, lift, SEATS[seat], many), facing(0.0, many), 0, f.now, mut out)
+        let ahead = if worn { SEATS[seat ?? 0] } else { 0.0 }
+        self.strings.arrive(mut crew.puppet, stood(b.slide.seen, self.lift(seat), ahead, many), facing(if worn { 0.0 } else { yaw }, many), 0, f.now, mut out)
+        if worn {
             for s in crew.puppet.stands { out.push(self.faces(s.id, yaw)) }
-            out.push(self.seated(f, player, crew))
+            out.push(self.seated(f, crew))
         } else {
-            self.strings.arrive(mut crew.puppet, stood(b.slide.seen, FREE, 0.0, many), facing(yaw, many), 0, f.now, mut out)
+            self.leads(mut crew, b.slide, f.tick, mut out)
         }
         return crew
     }
@@ -588,18 +629,17 @@ impl Boats {
                 i += 1
                 if bone == 0 and not all { continue }
                 let its = if bone == 0 { 0usize } else { crew.poses[bone - 1] }
-                self.strings.show(id, f.how, m.item, m.number + i32.wrap(line(m.bones, bone, if crew.host == none { none } else { some(crew.seat) }, its)), false, mut out)
+                self.strings.show(id, f.how, m.item, m.number + i32.wrap(line(m.bones, bone, crew.seat, its)), false, mut out)
             }
         }
     }
 
-    // `set_passengers` of a player: what the server has on them, and the stands.
-    fn seated(self, f: Fleet, player: i32, crew: Crew) -> Drawn {
-        var all = List<i32>()
-        if let on = f.players.find(player) { all = on.copy() }
+    // `set_passengers` of the client's own player: what the server has on them, and the stands.
+    fn seated(self, f: Fleet, crew: Crew) -> Drawn {
+        var all = f.carries.copy()
         for s in crew.puppet.stands { all.push(s.id) }
         var w = Writer.new()
-        w.varint(player)
+        w.varint(f.me)
         counted(mut w, all)
         return Drawn { id: self.riders, body: w.into_bytes() }
     }
