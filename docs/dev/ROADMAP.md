@@ -123,8 +123,9 @@ packets. What is left:
 - **The colors of `/fillbiome` come late** up to 1.12.2, with the next time the player comes near: those games would lose the mobs in a chunk that comes with them
   ([why](../steps/notes/s340_393.md#a-chunk-the-client-has-already)). *Read in code*.
 - **What a stand-in still lights wrongly.** After a change near a newer block the client gets the server's light ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)). Four things are left:
-  - Up to 1.13.2 a candle without the pack, a soul torch, a soul lantern, a copper bulb that has weathered and a lightning rod are as bright as the torch, the lamp or the end rod they are shown as. Those games turn
-    them up again by themselves, whatever light they are sent. Only another stand-in would mend it, one that gives no light. *Read in the 1.12.2 jar*, and *seen* for a candle and a rod.
+  - Up to 1.13.2 a soul torch and a soul lantern are as bright as what they are shown as, a torch and a lamp, where they should be 10. Those games turn them up again by themselves, whatever light they are sent. For a
+    rod, a candle and an old bulb Refract sends the light once more each time just before ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)). For four steps of light, and with as many of them as
+    a base in the Nether has, that is a lot of chunks. *Read in the 1.12.2 jar.*
   - From 1.14 to 1.16.5, when a real lamp goes out next to such a block, the block shines as its stand-in does until something changes there. *Seen* with a torch beside a lightning rod. The server's light would have to
     go out for every lamp that goes, wherever one of those blocks is near, and Refract doesn't know what is near.
   - On 1.8 a campfire, glow berries or glow lichen beside the player go dark about once a minute, for five seconds at most. That game puts their light out by itself, and Refract can't see when ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)).
@@ -287,8 +288,7 @@ out. All *read in the client's files* unless it says otherwise.
 
 - **Some sounds have a poor stand-in**: [SOUNDS](../SOUNDS.md) has them all. Since [the pack has newer sounds](LEGACY_TEXTURES.md#the-newer-sounds) this is about
   players who say no to it, about their first visit, about those on 1.8 who put the pack in themselves, and about newer music discs up to 1.21.5: two of them there, seven on 1.19.3 and all up to 1.18.2, which would be up to 19 MB more.
-- **What an older game still doesn't see of the world**: the purple line from where an enderman, a shulker, a dragon egg or a player who ate a chorus fruit was to where they went, up to 26.2: 26.3 draws it for an event of its
-  own. The cloud at the place an enderman or a player left is there, because the server still sends the older word for that too; copper that is scraped or waxed up to 1.16.5, dust under a mace up to 1.20.4, and flames of a trial spawner. Their sounds are there.
+- **What an older game still doesn't see of the world**: the bits of copper that is scraped or waxed up to 1.16.5, dust under a mace up to 1.20.4, and flames of a trial spawner. Their sounds are there.
   *Read in code.* Start: `LEFT` in `tests/harness/lib/world-events.js`, and `engine/world_events.calx`.
 - **What the pack's sounds don't reach**: what a player digs and steps on, and from 1.9 on what they place, which a game plays by itself.
   *Read in code*, with [the ways around it that don't work](LEGACY_TEXTURES.md#the-newer-sounds). What could help is a stand-in that sounds alike for more blocks. Start: `tools/textures/match.js`.
@@ -298,8 +298,6 @@ out. All *read in the client's files* unless it says otherwise.
 - **What a player reads and sees, played but not mended.** *Seen in Mojang's own games* on 24 December 2026, with the `read-*` and `see-*` scenes in `tests/harness/scenes`:
   - Honey and ominous bottles are a blue or a pink bottle in the hand up to 1.13.2.
   - A copper torch burns orange up to 1.21.8, and green in 26.4 and from 1.21.9 on. The game makes the flame by itself, for the torch it shows there. *Seen* on 1.21.3 to 1.21.8 (run 52182758217). The torch of the soul burns blue, so it is no nearer.
-  - An ice ball breaks into splinters of a snowball from 1.21 to 1.21.3: those games look only at whether it is a snowball, and not at its picture. *Seen* on 1.21.1 and 1.21.3 with `ice-ball.json` on 28 December 2026, and right from 1.21.5 on.
-    The splinters could be sent as particles of the item instead, where the ball was.
   - Darkness makes the screen all black up to 1.16.5.
   - Up to 1.20.4 a stack without a tooltip leaves a small empty box. *Those games always draw the name.*
   - The scene of deaths and advancements was red on 1.8.9 to 1.20.4 (run 51632480429), by a fault of its own that is mended. Effects and hearts after a death are not judged before it has run again.

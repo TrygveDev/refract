@@ -663,6 +663,9 @@ impl Laid {
     /// Whether the client is shown a coat over the block at `at`. Ask after `look`.
     pub fn covers(self, at: Position) -> bool { return self.shown.contains(key_of(at)) }
 
+    /// Whether the client has something else than the usual stand-in at `at`.
+    pub fn swaps(self, at: Position) -> bool { return if let old = self.shown.find(key_of(at)) { old.under > 0 } else { false } }
+
     /// The server says of the chest at `at` at `now` whether somebody looks into it, which it does again every five ticks while somebody does (`ContainerOpenersCounter`, 26.4.1 jar). How its lid
     /// turns, if the client is shown one there, and what is to be under it from now on.
     ///
@@ -1243,8 +1246,9 @@ fn what_lies_under_a_coat_is_told_when_it_comes_and_goes() {
     assert(told_of(mut laid, at) == 0)
     laid.set(at, other)
     assert(told_of(mut laid, at) == others and laid.under(at, other) == some(others))
+    assert(laid.swaps(at))
     laid.set(at, usual)
-    assert(told_of(mut laid, at) == usual and laid.under(at, usual) == none)
+    assert(told_of(mut laid, at) == usual and laid.under(at, usual) == none and laid.covers(at) and not laid.swaps(at))
     laid.set(at, one)
     _ = laid.look()
     // A block without a coat is told of by its own packet.

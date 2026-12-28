@@ -104,9 +104,62 @@ fn up_to_1_13_2_the_chunks_come_anew_once_a_second() {
         assert(late.chunks.contains((0, 0)) and late.chunks.contains((0, -1)) and late.lights.is_empty(), "{client}: {late.chunks.len()}")
         t.clock(161)
         assert(second(mut t, client).chunks.is_empty(), "{client}")
-        // A rod shines for them whatever they are told.
-        t.clock(500)
-        assert(put(mut t, client, 12, 12, ROD).chunks.is_empty(), "{client}")
+    }
+}
+
+// The chunk `x`, 0 comes, with nothing in it. Only the steps that go by the newest games' blocks take one so bare.
+fn comes(t: mut Translator, x: i32) {
+    var w = Writer.new()
+    w.i32(x)
+    w.i32(0)
+    w.raw([0; 3])
+    let id = packet_names(SERVER, State.Play, Bound.Clientbound).position(|p| p == "map_chunk")!
+    var out = Output.new()
+    _ = t.clientbound(i32.wrap(id), w.into_bytes(), mut out)
+}
+
+// The player says that they see `chunks` far.
+fn sees(t: mut Translator, client: i32, chunks: u8) {
+    let id = packet_names(client, State.Play, Bound.Serverbound).position(|p| p == "settings")!
+    var w = Writer.new()
+    w.string("en_us", 16)
+    w.u8(chunks)
+    w.raw([0, 1, 127])
+    if client > 47 { w.varint(1) }
+    var out = Output.new()
+    _ = t.serverbound(i32.wrap(id), w.into_bytes(), mut out)
+    for p in out.problems { panic("{client}: {p.message}") }
+}
+
+@test
+fn a_rod_that_goes_as_a_torch_is_told_dark_before_it_shines() {
+    for client in [47, 110, 340, 404, 477, 754] {
+        let old = client <= 404
+        // With twelve chunks in sight, as long as nobody says otherwise, and with six.
+        for (chunks, every) in [(0u8, 13580i64), (6, 3660)] {
+            var t = translator(client)
+            if chunks > 0 { sees(mut t, client, chunks) }
+            t.clock(100)
+            _ = second(mut t, client)
+            for x in [-1, 0, 1] { comes(mut t, x) }
+            assert(put(mut t, client, 8, 8, ROD).chunks.contains((0, 0)) == old, "{client}")
+            // Near it, but not so near that a game of 1.8 lights it up by itself.
+            stands(mut t, client, 20.5)
+            var sent = List<i64>()
+            for i in 1..((every * 5 / 2) / 20) {
+                let now = 100 + i * 20
+                t.clock(now)
+                let all = second(mut t, client).chunks
+                if all.is_empty() { continue }
+                sent.push(now)
+                assert(all.len() == 5usize and all.contains((0, 0)), "{client}: {all}")
+            }
+            assert(sent == (if old { [100 + every, 100 + every * 2] } else { [] }), "{client} {chunks}: {sent}")
+            // Without it there is nothing to do, and its light goes by itself.
+            assert(put(mut t, client, 8, 8, STONE).chunks.is_empty(), "{client}")
+            t.clock(1000000)
+            assert(second(mut t, client).chunks.is_empty(), "{client}")
+        }
     }
 }
 
