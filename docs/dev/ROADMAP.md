@@ -57,6 +57,9 @@ What somebody saw who looked at whole evenings in Mojang's own games, worst firs
   stand-in's item by itself, and tells the server only when it finds one (`Minecraft.pickBlock`, 1.21.3 jar). *Read in code.* So nobody hears of the click, and there is nothing to put right. In creative it says what it took, and there `engine/picks.calx` puts it
   right. Still a stand-in there: a block picked with the control key held, which comes with what is in it, and one picked while swimming or gliding, when
   the eyes are lower than the plugin takes them to be.
+- **A game from 1.9 to 1.13.2 stands still about twice as long as with 0.3.0 while it loads the pack**, the first time for 5 to 18 seconds on a slow computer ([numbers](LEGACY_TEXTURES.md#6-size-and-time)). A game up to 1.12.2 that needs more than 30 seconds loses the connection, as Calcite waits no longer for a sign of life. *Measured.* Most of what
+  came is the sheets of newer mobs, of which a model uses a quarter. Cut down to the corner that is used they and the windows would take 2.0 times 2048x1024 to 1.5, and with only the parts that are used, laid side by side, to less than 1. Every model of a mob then has to know where its part went.
+  Start: `painted` in `tools/textures/mobs.js`, `squared` in `engine/textures/picture.calx`.
 - **A pack of the server's own over 25 MB**, or over what the owner has set, 50 at most, goes to players on 1.20.2 and older without the newer textures. Why, and how smaller ones are joined, is in
   [LEGACY_TEXTURES](LEGACY_TEXTURES.md#one-pack-out-of-the-servers-and-ours).
 - **The first player on 1.20.3 to 1.21.8 beside a server's own pack of an old format** plays that visit without the newer textures. Those games hold both packs, but
@@ -344,10 +347,11 @@ out. All *read in the client's files* unless it says otherwise.
 - **The Linux ARM64 library is only played in drag and drop**, on GitHub's machines: every version joins once, and a restart. The 52 whole sessions and Mojang's own client run on x64 alone, and how long
   a call takes on a small ARM machine isn't measured. Start: `sessions` in `.github/workflows/release-file.yml`.
 - **`evening-more` isn't played with the pack on ten versions between 1.10.2 and 1.21.1 yet**, and nobody has played an evening without the pack on 1.20.6 or from 1.21.5 on. [EVENINGS](EVENINGS.md#the-scenes) has the list.
-- **The audit of meanings** on the branch `audit/semantics` compares what a packet's values mean in each version. It needs its
-  coverage map, tests and a CI step. Every numbered block state and item of 1.12.2 is held against the game's own list since. Leads it has not followed: map colours, `craft_progress_bar`, types of command
-  arguments, the `MC|*` channels in `s340_393`, `edit_book` in `s753_754` and `s755_756`, spawns of paintings and orbs, fields
-  of the configuration and login, and biomes with a particle the client lacks.
+- **The audit of meanings** asks of every number in a packet whether it still says the same to an older game. [Every entity](TESTING.md#every-entity) does it in `ci` for the data of each mob and boat, with the pack and without, and
+  [`semantics.js`](TESTING.md#the-meaning-of-every-field) for one step at a time, when somebody runs it. Read against the jars in December 2026 and in order: map colors, `craft_progress_bar`, types of command arguments, the `MC|*` channels, `edit_book`,
+  paintings and orbs, what comes with the login, biomes with a particle the client lacks, world events, and the numbers in the engine's own tables. Not in a check yet: what a mob does with a number that is no mood, such as a ravager's roar.
+- **Where two biomes meet**, the colors of grass, leaves and water change in steps of four blocks up to 1.14.4, and not in a frayed line. 26.4 sends a biome for every block. The chain keeps one for every four, as 1.15 to 26.3 have it, and those games fray them
+  by themselves, a block or two beside the server's line (*read in code*). Start: `biomes` in `engine/steps/s498_573/world.calx`.
 - **A real account behind a Velocity** is not tried. Bots on every version from 1.13 are, and Mojang's own client on 20 of them, with a login service of ours
   ([Behind Velocity](TESTING.md#behind-velocity)).
 - **An error in the game's own log**, on 22 December. A visit goes red on such a line, and nothing leaves it out on most versions. The other parts of those visits passed.

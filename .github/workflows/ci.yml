@@ -195,9 +195,9 @@ jobs:
           path: ${{ runner.temp }}/calx-cache
           key: ${{ steps.calx.outputs.key }}
 
-  # Ten programs, four on a machine, as each uses one processor. Which they are and what each looks for: ci-plan.mjs.
+  # Eleven programs, four at a time, as each uses one processor. Which they are and what each looks for: ci-plan.mjs.
   sweeps:
-    name: Every packet on every version (${{ matrix.number }})
+    name: Every packet on every version (${{ matrix.programs }})
     needs: reach
     if: needs.reach.outputs.sweeps != '[]'
     strategy:
@@ -247,18 +247,13 @@ jobs:
           path: ${{ runner.temp }}/calx-cache
           key: ${{ steps.calx.outputs.key }}
 
-  # Sends every item with its components to every client and back. It keeps four processors busy for two minutes, so three
-  # machines share the versions. The last one puts the three reports together. It fails when docs/ITEMS.md no longer says what
-  # the engine does, and when a version is missing. "Every item" in docs/dev/TESTING.md. When a pull request reaches only some
-  # versions, one machine takes them and holds what the page says of those to what it found.
+  # Sends every item with its components to every client and back. It fails when docs/ITEMS.md no longer says what the engine does.
+  # "Every item" in docs/dev/TESTING.md. When a pull request reaches only some versions, it holds what the page says of those to
+  # what it found. One machine does it all: three used to share the versions, and the last was red when another one came late.
   items:
-    name: Every item (${{ matrix.part }})
+    name: Every item (${{ matrix.to }})
     needs: reach
     if: needs.reach.outputs.items != '[]'
-    permissions:
-      contents: read
-      # To see whether the other two are done.
-      actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -287,31 +282,12 @@ jobs:
       - name: Send every item to these versions and back
         env:
           NODE_OPTIONS: ${{ env.NOTE_READS }}
-          PART: ${{ matrix.part }}
           VERSIONS: ${{ matrix.versions }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/items"
-          if [ -n "$VERSIONS" ]; then what=($VERSIONS --check)
-          else what=(--part "$PART" --out "$RUNNER_TEMP/items/items-${{ matrix.number }}.json"); fi
-          node tests/harness/bin/item-table.js "$RUNNER_TEMP/xlate" "${what[@]}"
+        # Every version when it names none.
+        run: node tests/harness/bin/item-table.js "$RUNNER_TEMP/xlate" $VERSIONS --check
       - name: Compare what they opened with what reach.js says
         shell: bash
         run: node tests/harness/bin/reach.js --verify "$REFRACT_READS"
-      - uses: actions/upload-artifact@v4
-        if: "!matrix.versions"
-        with:
-          name: items-${{ matrix.number }}
-          path: ${{ runner.temp }}/items/items-${{ matrix.number }}.json
-          if-no-files-found: error
-          retention-days: 1
-      - name: Compare docs/ITEMS.md with all three parts
-        if: matrix.last && !matrix.versions
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for n in 1 2; do bash .github/scripts/wait-for-artifact.sh "items-$n" "$RUNNER_TEMP/items" "Every item ($n/3)"; done
-          node tests/harness/bin/item-table.js --from "$RUNNER_TEMP/items" --check
 
   harness:
     name: Harness unit tests (${{ matrix.os }})
