@@ -28,7 +28,8 @@ const SMOKE: i32 = 72
 
 /// A mob, the first client protocol whose game shows these by itself, for this mob or the one in its place, and how wide and high it is.
 const MOODY: [(str, i32, f64, f64); 8] = [
-    ("allay", 759, 0.35, 0.6),
+    // 1.19's own allay has none of them (`Allay.handleEntityEvent`, 1.19 and 1.19.2 jars).
+    ("allay", 760, 0.35, 0.6),
     ("axolotl", 755, 0.75, 0.42),
     ("bee", 335, 0.55, 0.5),
     ("dolphin", 393, 0.9, 0.6),

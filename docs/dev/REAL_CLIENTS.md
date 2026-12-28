@@ -153,10 +153,12 @@ beside each other. It checks nothing but that everybody is still there: somebody
 gh workflow run real-client.yml -f versions=1.8.9,1.12.2,1.13.2,1.16.5,26.4.1 -f control=false -f together=true -f scenario=each-other -f sheets=true
 ```
 
+With `-f pack=yes` all of them say yes to the pack, here and in pairs, and otherwise there is none. It takes no other answer.
+
 ### In pairs
 
 `-f together=true -f scenario=pairs` has two and two of them, in the order of `versions`, hit and shoot each other, hold up a shield, throw something over, put something in a chest both look into,
-write a sign and a book the other one reads, die, and row in one boat. Then they change roles. Here the server is asked what came of it: whether the arrow hurt, and whether the spear is
+write a sign and a book the other one reads, die, put something on a shelf the other takes it from, sit in a boat whose chest the other opens, and row in one boat, all of newer woods. Then they change roles. Here the server is asked what came of it: whether the arrow hurt, and whether the spear is
 with the other one and no longer with the first. Put an old and a new version beside each other:
 
 ```sh

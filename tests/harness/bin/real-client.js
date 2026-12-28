@@ -50,7 +50,8 @@ scenarios. Linux only. Writes logs, screenshots, report.json and summary.md to -
                         Or together, alone: --version is then several, separated by commas, on one server, and
                         their players leave it and join it again in the same second. each-other is the same,
                         but they sneak, eat, ride, sleep and so on, and take pictures of each other. In pairs two and two
-                        of them fight, trade, write to each other and share a boat
+                        of them fight, trade, write to each other, use a shelf and share boats. With --pack yes
+                        they all take the packs
   --no-control          skip the first run, on Mojang's own server of that version without
                         Refract, whose log says which warnings are the client's own
   --plugin <path>       default build/plugin/refract.calcite
@@ -690,13 +691,14 @@ run(async () => {
 /** Each of `versions` on one server, with a display, a door and a name of its own. */
 async function several ({ values, versions, out, work, downloads, size, plays }) {
   if (versions.length < 2 || versions.length > MOST) throw new Error(`together is for 2 to ${MOST} versions`)
-  if (values.pack || values.budget) throw new Error('together takes no --pack and no --budget')
+  if (values.budget || (values.pack && values.pack !== 'yes')) throw new Error('together takes no --budget, and of --pack only yes')
   const say = (who) => (m) => process.stderr.write(`[real-client ${who}] ${m}\n`)
   // One after the other, as they share files.
   const installed = []
   for (const version of versions) installed.push(await install(version, downloads, { log: say(version) }))
   const serverLog = path.join(out, 'server.log')
-  const settings = values.settings ? fs.readFileSync(values.settings, 'utf8') : 'debug = true\nnewer_textures = false\n'
+  // With the pack a session reads the trace for when its player is asked.
+  const settings = values.settings ? fs.readFileSync(values.settings, 'utf8') : values.pack ? 'debug = true\ntrace = true\ntrace_lines_per_tick = 200\nnewer_textures_1_8 = true\nnewer_sounds = false\n' : 'debug = true\nnewer_textures = false\n'
   const first = Number(values.slot)
   const { backend: port } = portsFor(first)
   const server = shared(await calciteServer({ port, dir: path.join(work, 'server'), calcite: values.calcite, plugin: path.resolve(values.plugin), settings, logFile: serverLog }))
@@ -728,6 +730,7 @@ async function several ({ values, versions, out, work, downloads, size, plays })
         turn,
         // They all draw on the same processor.
         options: { maxFps: 10 },
+        pack: values.pack ? kindOf(values.pack) : null,
         scenarios: [plays({ names, meet })],
         startServer: () => server,
         log: say(`${version} ${names[i]}`)
