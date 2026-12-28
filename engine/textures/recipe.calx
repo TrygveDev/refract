@@ -30,7 +30,7 @@
 ///                                    file itself where in the originals, packed length, length and method,
 ///                                    with a length of 0 for one without holes; and how many models more
 ///                                    go into it, each as where in the originals and so on
-///               6 a turned model:    how, turn, thousandths of a sixteenth to grow, and the sides that go (`turned.calx`); and how many
+///               6 a turned model:    how, turn, thousandths of a sixteenth to grow, and what goes (`without` in `turned.calx`); and how many
 ///                                    models more go into it, each as where in the originals and so on, how and turn
 ///               7 a mob's parts:     how many classes more, each as where in the originals and so on; text method, the width and height of its
 ///                                    picture, ten-thousandths of its size, how much lower it is and how much further each box reaches on every side, in

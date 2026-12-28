@@ -269,6 +269,7 @@ test('a dot or two of a bud that show beside a crystal have the nearest dot of t
     // Column 11 of row 12 is as near as any, and row 11 ends with column 10.
     const dots = elements.filter(e => Object.values(e.faces)[0].uv[2] < 16).map(e => Object.values(e.faces)[0].uv.slice(0, 2).join(' '))
     assert.ok(dots.length === 4 && dots.every(d => d === '11 12'), `${turn}: ${dots}`)
+    assert.ok(elements.every(e => !e.faces.down), `${turn} has one that looks down`)
   }
   assert.equal(crystals((c, r) => c === 13 && r > 8 && r < 14, 777, 'sulfur_spike').coats[0].fills.size, 0)
 })
@@ -285,7 +286,7 @@ function lit (elements, turns, protocol = 772) {
   const files = new Files(...jars, protocol)
   const laid = dressCoats(files, coats)
   const json = file => files.files.get(file.replace(/^(\w+)\/refract:/, 'assets/refract/$1/'))?.json
-  return { ways: laid.patterns[0].map(([, ...all]) => all.map(n => wayOf(n))), models: laid.models.map(name => json(`models/${name}.json`)), faults: torn({ client: jars[1], has: file => !!json(file), json }, jars[0], coats, laid, protocol) }
+  return { files: files.files, ways: laid.patterns[0].map(([, ...all]) => all.map(n => wayOf(n))), models: laid.models.map(name => json(`models/${name}.json`)), faults: torn({ client: jars[1], has: file => !!json(file), json }, jars[0], coats, laid, protocol) }
 }
 
 test('a torch and a chain are as bright as in a block, with one display, and a chain that lies with two', () => {
@@ -307,8 +308,14 @@ test('a torch and a chain are as bright as in a block, with one display, and a c
     const down = models.flatMap(m => m.elements.filter(e => e.faces.down))
     assert.equal(down.length, name === 'chain' ? 0 : turns.length, name)
   }
-  // What a game shades by its sides stays as it is.
-  assert.deepEqual(lit([{ from: [5, 0, 5], to: [11, 7, 11], faces: stick }], [{}]).ways, [[0]])
+  // What a game shades by its sides stays as it is, also below a ring, which has a display of its own.
+  const lamp = { from: [5, 0, 5], to: [11, 7, 11], faces: stick }
+  assert.deepEqual(lit([lamp], [{}]).ways, [[0]])
+  const { ways, models, files } = lit([lamp, ...all.chain[0]], [{}])
+  assert.deepEqual([ways, models[1].elements.length], [[[0, 8]], 4])
+  assert.deepEqual([...files.values()].flatMap(f => f.without ?? []), [64])
+  // But for one that would take two more.
+  assert.deepEqual(lit([lamp, ...all.chain[0]], [{ x: 90 }]).ways, [[0]])
 })
 
 test('the engine turns what it stretches as the pack is made for', () => {

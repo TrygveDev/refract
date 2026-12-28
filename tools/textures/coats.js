@@ -500,7 +500,7 @@ function before ({ at, right, down, uv, name }, turns) {
   return by === undefined ? null : { side, from, to, by, uv, name }
 }
 
-// How few displays show all of `faces` so that none of them looks down, as [[place in `TURNS`, faces before that turn]]. Null if two can't.
+// How few displays show all of `faces` so that none of them looks down but one as small as a torch's foot, as [[place in `TURNS`, faces before that turn]]. Null if two can't.
 function stretched (faces) {
   const size = ({ right, down }) => Math.hypot(...right) * Math.hypot(...down)
   const laid = TURNS.map(turns => faces.map(face => before(face, turns)))
@@ -508,13 +508,19 @@ function stretched (faces) {
   for (const [i, one] of good.entries()) if (one.every(Boolean)) return [[i, laid[i]]]
   for (const [i, one] of good.entries()) {
     const other = good.findIndex((two, j) => j > i && one.some(Boolean) && two.every((is, n) => is || one[n]))
-    if (other >= 0) return [[i, laid[i].filter((f, n) => one[n])], [other, laid[other].filter((f, n) => !one[n])]]
+    if (other < 0) continue
+    const up = (at, n) => laid[at][n] && laid[at][n].side !== 'down'
+    const first = one.map((is, n) => is && (up(i, n) || !up(other, n)))
+    return [[i, laid[i].filter((f, n) => first[n])], [other, laid[other].filter((f, n) => !first[n])]]
   }
   return null
 }
 
 // On which side each upright plane is seen, how it is tilted for that around which axis, and how many quarters its picture turns.
 const TILTS = { south: ['x', 1, 0], north: ['x', -1, 2], east: ['z', -1, 3], west: ['z', 1, 1] }
+
+// Said of a part as if it were a side that goes (`BRIGHT` in engine/textures/turned.calx): what a block draws without shade.
+const LIT = 64
 
 // A face as it lies almost flat in a model that is stretched and then turned.
 function laidDown ({ side, from, to, uv, by, name }) {
@@ -539,18 +545,23 @@ function laidDown ({ side, from, to, uv, by, name }) {
   }
 }
 
-// What a part has that a block draws without shade, as models that a display stretches: each as bright as in a block. Null if it has nothing of that kind, or something else as well that its stand-in doesn't show.
+// What a part has that a block draws without shade, as models that a display stretches: each as bright as in a block. Null if it has nothing of that kind. What else it has, such as
+// a lantern below its ring, is a model as any other, unless its stand-in shows it.
 function bright (files, part) {
   const { model, x = 0, y = 0 } = part
   const { elements = [], textures } = resolve(files.newest, model)
-  const its = part.pot ? elements.filter(crosses) : elements
-  if (part.uvlock || !its.length || !part.fill && !its.every(e => e.shade === false) || its.some(e => Object.values(e.faces).some(f => f.rotation))) return null
+  const its = part.pot ? elements.filter(crosses) : part.fill ? elements : elements.filter(e => e.shade === false)
+  if (part.uvlock || !its.length || its.some(e => Object.values(e.faces).some(f => f.rotation))) return null
+  const shaded = !part.pot && its.length < elements.length
   const all = facesOf(files.newest, part, its)
-  return stretched(all)?.map(([way, faces], i) => {
+  const shown = stretched(all)
+  if (!shown || shaded && (shown.length > 1 || Object.keys(lids(files.newest, part)).length)) return null
+  const lit = shown.map(([way, faces], i) => {
     const name = `coat/bright${x ? `_x${x}` : ''}${y ? `_y${y}` : ''}${i ? '_2' : ''}/${bare(model).replace(/^block\//, '')}`
     files.put(`assets/refract/models/${name}.json`, text({ textures: { particle: `#${all[0].name}`, ...Object.fromEntries(faces.map(f => [f.name, picked(files, part, textures[f.name])])) }, elements: faces.map(laidDown) }))
     return [`refract:${name}`, UPRIGHT + way]
   })
+  return shaded ? [rest(files, part, LIT, 0), ...lit] : lit
 }
 
 // Where the lid of a chest that code.js made is joined, or nothing for all else.

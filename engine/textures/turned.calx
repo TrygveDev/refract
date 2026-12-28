@@ -8,10 +8,13 @@ import textures.cutout.{SIDES, along, corner, elements_of, list, locked, numbers
 /// The model `source`, which has elements, turned by a quarter `turn % 4` times around x and then `turn / 4` times around y, as a blockstates file has it. Each
 /// element is larger by `grow` sixteenths of a block on every side. `how` has two bits for each side of `SIDES`, before it is turned: how many
 /// quarters its picture turns clockwise first, which is what "uvlock" does. What lies on a side of the block that `without` has a bit for, in the
-/// same order but once it is turned, is left out.
+/// same order but once it is turned, is left out, and with `BRIGHT` what a block draws without shade.
 pub fn turn_model(source: List<u8>, how: u32, turn: usize, grow: f64, without: u32) -> List<u8> ! String {
     return try turn_models([(source.copy(), how, turn)], grow, without)
 }
+
+// What `without` has for the elements that a block draws without shade.
+const BRIGHT: u32 = 64
 
 /// Several models as one, such as a fence's post and its arms, each a source with its `how` and `turn`.
 pub fn turn_models(all: List<(List<u8>, u32, usize)>, grow: f64, without: u32) -> List<u8> ! String {
@@ -23,6 +26,7 @@ pub fn turn_models(all: List<(List<u8>, u32, usize)>, grow: f64, without: u32) -
 
 fn add_turned(source: List<u8>, how: u32, by: usize, grow: f64, without: u32, out: mut String, particle: mut String) ! String {
     for e in try elements_of(source) {
+        if without & BRIGHT != 0 and (e.get("shade_direction_override") != none or not ((e.get("shade") ?? Json.Null).as_bool() ?? true)) { continue }
         let (from, to) = (try corner(e, "from"), try corner(e, "to"))
         let (turn, angle) = try turn_of(e, by)
         let (one, other) = (turned(from, turn, 8.0), turned(to, turn, 8.0))
@@ -227,4 +231,14 @@ fn a_side_of_the_block_can_be_left_out() {
     // The upper side of a slab isn't one of the block's, and its lower one comes to the top when it is turned over.
     assert(slab_without(0, 3).contains("\"up\"") and not slab_without(0, 3).contains("\"down\""), slab_without(0, 3))
     assert(slab_without(2, 2).contains("\"down\"") and not slab_without(2, 2).contains("\"up\""), slab_without(2, 2))
+}
+
+@test
+fn what_a_block_draws_without_shade_can_be_left_out() {
+    let box = |name: String, more: String| "\{\"from\":[5,1,5],\"to\":[11,8,11]{more},\"faces\":\{\"up\":\{\"uv\":[0,9,6,15],\"texture\":\"#{name}\"\}\}\}"
+    // As 26.4 has it, and as the games before it.
+    let source = "\{\"elements\":[{box("a", "")},{box("b", ",\"shade_direction_override\":\"up\"")},{box("c", ",\"shade\":false")}]\}".to_bytes()
+    let out = String.from_utf8(turn_model(source, 0, 0, 0.0, 64)!)!
+    assert(out.contains("\"#a\"") and not out.contains("\"#b\"") and not out.contains("\"#c\""), out)
+    assert(String.from_utf8(turn_model(source, 0, 0, 0.0, 0)!)!.contains("\"#c\""))
 }
