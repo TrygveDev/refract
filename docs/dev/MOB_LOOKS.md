@@ -170,7 +170,7 @@ size as the layer below it: where two faces are in one place, a game shows the o
 One that is `dyed` has the color of its mob's collar, and a model for each of the sixteen, one color behind the other. The same layer has the same models in every look.
 
 **Red.** A mob that is hurt has seven tenths of its color and three of red (`OverlayTexture`). A game can mix a color into a model, but that only makes it darker: enough for a light mob, and hardly seen on a warden. So those in `DARK`
-in `mobs.js` have models in that red behind their own, and so have all of them up to 1.13.2, whose games mix no color into them at all. A picture that is painted for this keeps its width and height (`repaint` in `picture.calx`), because the model goes by them.
+in `mobs.js` have models in that red behind their own, and so have all of them up to 1.13.2, whose games mix no color into them at all. From 1.14 on a picture that is painted for this keeps its width and height (`repaint` in `picture.calx`), because the model goes by them.
 
 **A cushion** is no mob, but it is shown the same way: one part, with a look for each of its sixteen colors. It has no head and lies one of four ways (`lies` in `likeness.calx`), and nobody steers it, so who sits on it sees
 it too. It counts as one of the mobs near the player, so of a hall full of them the farthest are carpets. The carpets that stand in for it stay where they are for the crosshair, and nobody sees them. A game draws a falling block even when it is told to be invisible, so before 1.19.4 they turn into barriers, which no game
@@ -237,7 +237,7 @@ times as large at most, so a mob with a part that would have to be larger can't 
 
 | Games | What is different in their packs |
 |---|---|
-| 1.9 to 1.13.2 | An item's look goes by how worn it is (`tools/textures/worn.js`), and each part has a second model in red. Pictures have to be square, so they are filled up with nothing. No side says that the item colors it (`uncolored`): up to 1.10.2 a shield would, as its banner is, and black without one. The models are on the items with the most room, but never on a helmet, which a stand wears as armor whatever its model is, nor on armor of leather, which the game colors brown. What finds no room there goes on a pair of elytra (`SPARE` in `mobs.js`) |
+| 1.9 to 1.13.2 | An item's look goes by how worn it is (`tools/textures/worn.js`), and each part has a second model in red. The picture of a shape has only the sides that some model shows, close together on a square ([why and how](LEGACY_TEXTURES.md#how-long-a-game-loads)). No side says that the item colors it (`uncolored`): up to 1.10.2 a shield would, as its banner is, and black without one. The models are on the items with the most room, but never on a helmet, which a stand wears as armor whatever its model is, nor on armor of leather, which the game colors brown. What finds no room there goes on a pair of elytra (`SPARE` in `mobs.js`) |
 | 1.9 to 1.14.4 | What a stand wears is drawn from behind too. So a flat box has one side only (`from_behind`), or the two show in stripes |
 | 1.9 to 1.14.4 | A dot one sees half through hides what is behind it and drawn later. So a layer of such dots comes after the others (`HALF_SEEN` in `engine/likeness.calx`). Up to 1.13.2 its stands arrive last. 1.14 draws in the order of a hash of the ID, so there they have IDs that come last (`drawn_late` in `engine/puppets.calx`). `half-see-through-mobs.json` shows them all |
 | 1.9 to 1.16.1 | What a stand wears is as bright as the place it looks from, which is its feet if it has no size |
@@ -309,9 +309,11 @@ the water out of it. Its box stays, so it is rowed, hit, clicked and stood on as
    `setupAnim` calls `applyWalk`, or `apply` for how it hovers, name the class and the field of that animation in `walk`.
 3. Add the type to `TYPES` there: what of its data says which look it has, by its name in minecraft-data, whether it can be a baby, and what it is `like` if it does more than walk.
 4. What it wears goes into `GEAR`, if its stand-in doesn't draw that by itself. Add its looks to `LOOKS` there: the type, for which values of that, the first protocol that has it, its shadow and its layers. If its renderer has a `scale` of its own, the shape needs `scale` and `lower`.
-5. `node tools/textures/build.js`. If `shapes.calx` doesn't know a call the class makes, it says which.
+5. `node tools/textures/build.js`. If `shapes.calx` doesn't know a call the class makes, it says which. For the games up to 1.13.2 it also finds out what the models show of each picture and lays that out by itself, so there is nothing to do for a new picture or shape.
+   If `packing.test.js` says that a game has more on its large picture than it may, see [how long a game loads](LEGACY_TEXTURES.md#how-long-a-game-loads).
 6. Look at it beside the real one in Mojang's own game: `tests/harness/scenes/mobs-as-themselves.json`, `newer-mobs.json`, `mobs-that-hover.json`, `cold-and-warm-animals.json`, `sulfur-cubes.json`, `what-mobs-wear.json` and `cushions.json`, and on armor stands
    with `mobs-on-armor-stands.json` and `mobs-on-armor-stands-touched.json` ([REAL_CLIENTS](REAL_CLIENTS.md)).
+   One with rods, wings, hairs or a skin one sees through: `thin-parts-in-snow.json`, near and at 30 and 60 blocks, bright and in the dark, for up to 1.13.2 with `mipmaps` at 4 and at 0.
    Then play several of a kind together: `older-mobs-by-the-dozen.json`, `older-mobs-in-play.json`, `fish-and-a-warden.json` and, for what they hold, `hands-of-newer-mobs.json`.
 
 A mob Mojang changes in a later version comes out right by itself, as long as its class and parts keep their names.

@@ -17,7 +17,7 @@ import { lineOf, startGate } from '../lib/real-client/gate.js'
 import { asksWhatIsHeard, byMark, hears, judgeOf, playedIn } from '../lib/real-client/heard.js'
 import { errors, inScene, newTroubles, rawKeys, shape, troubles, withoutUnread, inWords, withoutLateItems, withoutSoundEngine } from '../lib/real-client/logs.js'
 import { outcome, table } from '../lib/real-client/table.js'
-import { ANSWERS, expected, itemsOf, kindOf, ownPack, readsTrace } from '../lib/real-client/packs.js'
+import { ANSWERS, expected, itemsOf, kindOf, ownPack, putPlayersIn, readsTrace } from '../lib/real-client/packs.js'
 import { aim, fromMiddle, makePlayer, slotPoint } from '../lib/real-client/player.js'
 import { byLabel, shotsOf } from '../lib/real-client/side-by-side.js'
 import { sceneFrom } from '../lib/real-client/scenarios.js'
@@ -283,6 +283,18 @@ test("the server's own pack is written as each game reads it", () => {
   assert.ok(newer.includes('"layer0":"minecraft:item/diamond"') && newer.includes('textures/block/own.png') && newer.includes('{"variants":{"":{"model":"minecraft:block/own"}}}'))
   const sounding = ownPack('1.16.5', { sounds: new Map([['block.new.step', { file: 'block/new/step1', bytes: Buffer.from('OggS') }]]) }).toString('latin1')
   assert.ok(sounding.includes('assets/own/sounds.json{"block.new.step":{"sounds":["own:block/new/step1"]}}') && sounding.includes('assets/own/sounds/block/new/step1.oggOggS'))
+})
+
+test('a pack of the player\'s own is in the game\'s folder, under the names of the pictures there', () => {
+  const game = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-own-'))
+  try {
+    for (const [version, option, stone] of [['1.12.2', '["mine.zip"]', 'textures/blocks/stone.png'], ['1.13.2', '["file/mine.zip"]', 'textures/block/stone.png']]) {
+      assert.deepEqual(putPlayersIn({ version, game }), { resourcePacks: option })
+      assert.ok(fs.readFileSync(path.join(game, 'resourcepacks', 'mine.zip')).includes(stone))
+    }
+  } finally {
+    fs.rmSync(game, { recursive: true, force: true })
+  }
 })
 
 test('the server list is written as the game reads it', () => {
