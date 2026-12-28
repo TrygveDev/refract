@@ -95,6 +95,9 @@ export function faults (pack, client, protocol) {
   return out
 }
 
+// What the game colors: faces with a number there. In the text of `drawings` it comes after the turn.
+const gray = drawn => drawn && drawn.replace(/,(\d+),\d+,(\\"[a-z0-9_/]+\\"\])/g, ',$1,null,$2')
+
 // A picture painted in one color stands for the gray one.
 const plain = drawn => drawn && drawn.replace(new RegExp(`${PAINTED}\\b`, 'g'), '$1')
 
@@ -126,8 +129,6 @@ export function strangers (pack, client, newest, shown, list) {
   const [older, newer] = [drawings(client, true), drawings(newest, true)]
   const looks = new Map()
   for (const { block, looks: all } of shown) for (const { look, carrier, how } of all) looks.set(carrier.id, { look: [block.name, look.as ?? look.props], colored: block.facts?.tinted, colors: carrier.facts.tinted, cut: how === 'pieces' && look.parts, floor: look.floor, cracks: look.cracks })
-  // What the game colors: faces with a number there. In the text of `drawings` it comes after the turn.
-  const gray = drawn => drawn && drawn.replace(/,(\d+),\d+,(\\"[a-z0-9_/]+\\"\])/g, ',$1,null,$2')
   let found = 0
   for (const path of pack.files.keys()) {
     const [, name] = /^assets\/minecraft\/blockstates\/(\w+)\.json$/.exec(path) ?? []
@@ -174,7 +175,7 @@ export function oldStrangers (pack, client, newest, shown) {
   const out = []
   const files = new Layers(pack, client)
   const [both, newer, older] = [drawer(files, true), drawer(newest, true), drawer(client, true)]
-  const looks = new Map(shown.flatMap(({ block, looks }) => looks.map(l => [l.carrier.line, { ...l, name: block.name, colored: block.facts.tinted }])))
+  const looks = new Map(shown.flatMap(({ block, looks }) => looks.map(l => [l.carrier.line, { ...l, name: block.name, colored: block.facts.tinted, colors: l.carrier.facts.tinted }])))
   // What the states of a line can have besides it, for each line whose states don't all look alike.
   const every = new Map([...looks.values()].filter(l => l.carrier.every).map(({ carrier: { line, every } }) => [line.split('?')[0], every]))
   let found = 0
@@ -183,31 +184,42 @@ export function oldStrangers (pack, client, newest, shown) {
     if (!name) continue
     const { variants = {}, multipart, ...more } = JSON.parse(pack.readPath(path))
     if (Object.keys(more).length) out.push(`${path} says more than its lines`)
-    const its = client.json(`blockstates/${name}.json`).variants
+    const own = client.json(`blockstates/${name}.json`)
+    // Of a block that is made of parts already, such as a fire, every state is a line.
+    const its = own.variants ?? Object.fromEntries(asked(own.multipart).map(variant => [variant, true]))
     const lines = Object.keys(multipart ? { ...its, ...variants } : variants).flatMap(variant => {
       const line = `${name}#${variant}`
-      return multipart && !variants[variant] ? every.get(line)?.map(all => `${line}?${all}`) ?? line : line
+      return multipart && !variants[variant] ? (every.get(line) ?? every.get(`${name}#`))?.map(all => `${line}?${all}`) ?? line : line
     })
+    const met = new Set()
     for (const line of lines) {
       const variant = line.slice(name.length + 1)
-      const said = looks.get(line)
+      const known = [line, `${name}#?${variant.split('?')[1]}`].find(l => looks.has(l))
+      const said = looks.get(known)
       const parts = partsOfLine(files, line)
       if (!said && multipart && its[variant.split('?')[0]]) {
         if (both(parts) !== older(partsOfLine(client, line))) out.push(`${path}: ${variant} isn't drawn as the client does`)
         continue
       }
       if (!said || !its[variant.split('?')[0]]) { out.push(`${path}: nothing goes on ${variant}`); continue }
-      found++
-      const { look, how, colored } = said
+      if (!met.has(known)) found++
+      met.add(known)
+      const { look, how, colored, colors } = said
       const cut = how === 'pieces' || look.parts.length > 1
       const same = !look.parts.length ? pointed(files, parts) : cut
         ? together(dots(files, newest, parts, !colored)) === together(dots(newest, newest, look.parts, !colored))
-        : plain(both(parts)) === newer(look.parts)
+        : plain(both(parts)) === (colors && !colored ? gray(newer(look.parts)) : newer(look.parts))
       if (!same) out.push(`${path}: ${variant} isn't drawn as ${said.name} ${JSON.stringify(look.props)}`)
     }
   }
   if (found !== looks.size) out.push(`${looks.size - found} carriers have no line in a file`)
   return out
+}
+
+// All that the conditions of `parts` tell apart, as variants: `east=true,north=false`...
+function asked (parts) {
+  const keys = [...new Set(parts.flatMap(({ when = {} }) => (when.OR ?? [when]).flatMap(leg => Object.keys(leg))))]
+  return keys.reduce((all, key) => all.flatMap(rest => ['true', 'false'].map(value => [...rest, `${key}=${value}`])), [[]]).map(all => all.join())
 }
 
 // Whether a state shows the picture `floor` flat on the ground and nothing else (nothing() in blocks.js).

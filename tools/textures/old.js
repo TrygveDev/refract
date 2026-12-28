@@ -39,12 +39,16 @@ const LEND = {
 }
 
 /** The first protocol whose blockstates files have parts with conditions. */
-const PARTS = 107
+export const PARTS = 107
 
-// What a state has that its line leaves out, by the block's name in these games and by its damage, with the names a condition has for it (`BlockLeaves`, `BlockReed` and their
-// `StateMapperBase`, 1.9.4 and 1.12.2 jars).
+// The blocks that lend what a signal does to a state, which shows nowhere, each to a newer one of its own class: a door opens.
+const OPENS = /^(Door|FenceGate)Block$/
+
+// What a state has that its line leaves out, by the block's name in these games and by its damage, with the names a condition has for it (`BlockLeaves`, `BlockReed`, `BlockFire` and
+// their `StateMapperBase`, 1.9.4 and 1.12.2 jars).
 const LEAVES = n => ({ check_decay: n > 7, decayable: n % 8 < 4 })
-const BESIDES = { leaves: LEAVES, leaves2: LEAVES, reeds: n => ({ age: n }) }
+const AGE = n => ({ age: n })
+const BESIDES = { leaves: LEAVES, leaves2: LEAVES, reeds: AGE, fire: AGE }
 
 const propsOf = text => Object.fromEntries(text.split(',').map(p => p.split('=')))
 export const said = props => Object.entries(props).map(p => p.join('=')).join()
@@ -116,11 +120,10 @@ const whole = ({ model, ...turned }) => ({ model: model.replace(/^(\w+:)?/, '$1b
 export function partsBeside (jar, { line, placed, props: own }, id) {
   if (!line || !placed) return line ? partsOfLine(jar, line) : null
   const props = { ...own, ...stateOf(posted(id))[1] }
-  const [file, variant] = line.split('#')
-  const is = Object.fromEntries(variant.split(',').map(p => p.split('=')))
+  const { file, props: is, besides } = readLine(line)
   // A wall's side is low or tall by now.
   for (const key of Object.keys(is)) if ((SHAPING.includes(key) || /_door$/.test(file)) && key in props) is[key] = { none: 'false', low: 'true', tall: 'true' }[props[key]] ?? props[key]
-  return partsOf(jar.json(`blockstates/${file}.json`), is).map(p => [p].flat().map(whole)).map(p => p.length > 1 ? p : p[0])
+  return partsOf(jar.json(`blockstates/${file}.json`), { ...is, ...besides }).map(p => [p].flat().map(whole)).map(p => p.length > 1 ? p : p[0])
 }
 
 // The state these games draw a wall as that has no post in the newest game but has one there: a straight one that something lies on, which has high sides
@@ -152,7 +155,7 @@ const SHAPING = ['shape', 'north', 'east', 'south', 'west', 'up', 'in_wall', 'hi
  * The states of `version` by their number: { id, block, props, line, is, facts, ... } as `carriers` of carriers.js has
  * them. What the old game doesn't tell, a block's sound, its light and its name since, is that of the state it became
  * in 1.13.2: `next` is { facts, list, down } of that version, and `up` the mapping from the old one. `every` has what all states of the block can have besides their line,
- * if a condition can ask for that.
+ * if a condition can ask for that. `kin` has the states of a door or a gate as 1.13.2 knows them, { props, is }: the older games find out what one is only from what is beside it.
  */
 export function oldStates (folder, version, { up, next, protocol }) {
   const { blocks, shapes } = JSON.parse(fs.readFileSync(path.join(folder, `${version}.json`), 'utf8'))
@@ -163,6 +166,7 @@ export function oldStates (folder, version, { up, next, protocol }) {
   for (const [old, b] of Object.entries(blocks)) {
     const besides = protocol >= PARTS && BESIDES[old]
     const every = besides && [...new Set(Array.from({ length: 16 }, (_, n) => said(besides(n))))]
+    let kin
     for (const [n, [collision, outline, hard, line]] of Object.entries(b.states)) {
       const id = Number(n)
       const since = next.down[up[id]]
@@ -172,9 +176,10 @@ export function oldStates (folder, version, { up, next, protocol }) {
       const now = its.at(since - its.first)
       const key = `${old} ${block}`
       if (!known.has(key)) known.set(key, { ...its, layer: b.layer, tool: b.tool, dug: b.dug ? b.dug.split(' ') : [] })
+      if (protocol >= PARTS && OPENS.test(its.class)) kin ??= named.flatMap(([name, props], i) => name === block ? [{ props, is: its.at(i - its.first) }] : [])
       // Before 1.13 only a whole block keeps the side of the next from being drawn.
       const is = { ...now, collision: shapes[collision], outline: shapes[outline], hard, moved: b.moved, hides: now.solid, key: [collision, outline, hard, now.key].join() }
-      all[id] = { id, block, props, line: besides ? `${line}?${said(besides(id % 16))}` : line, ...(every && { every }), placed: b.placed, is: Object.freeze(is), facts: known.get(key), wet: block === 'water' }
+      all[id] = { id, block, props, line: besides ? `${line}?${said(besides(id % 16))}` : line, ...(every && { every }), ...(kin && { kin }), placed: b.placed, is: Object.freeze(is), facts: known.get(key), wet: block === 'water' }
     }
   }
   return all
@@ -232,7 +237,42 @@ export function oldCarriers (jar, all, down) {
       spare.push({ ...one, ids: those.map(s => s.id), twins, as, by: byOf(one), ...rule })
     }
   }
-  return spare
+  return [...spare, ...openers(jar, all, reach), ...embers(all, reach)]
+}
+
+const SIGNAL = ['powered=false', 'powered=true']
+// What a state of a door or a gate has by itself. The two halves of a door tell each other the rest (`BlockDoor.getActualState`), and a gate looks for walls beside it.
+const OWN = ({ half }) => half === 'lower' ? ['half', 'facing', 'open'] : half === 'upper' ? ['half', 'hinge', 'powered'] : ['facing', 'open', 'powered']
+
+/**
+ * A door or a gate with a signal looks like one without, so all lines of such a kind can look like a newer kind's where it has one. Each line is a carrier here, and `ids` is empty for the lower half of a door:
+ * that is sent as ever, and learns from the upper half which door it is. No door of iron, as the game doesn't open one at a click. There are six doors and six gates, all of wood, and seven newer woods, so nothing of copper goes
+ * there (`alone` in match.js): it would sound and break like wood.
+ */
+function openers (jar, all, reach) {
+  const kinds = Map.groupBy(all.filter(s => s?.kin && s.block !== 'iron_door'), s => s.block)
+  return [...kinds].flatMap(([block, those]) => {
+    const { file } = readLine(those[0].line)
+    return Object.keys(jar.json(`blockstates/${file}.json`).variants).map(variant => {
+      const line = `${file}#${variant}?powered=true`
+      const props = { ...readLine(line).props, powered: 'true' }
+      const [lent, twin] = ['true', 'false'].map(powered => those.find(s => OWN(props).every(key => s.props[key] === { ...props, powered }[key])))
+      const { is } = those[0].kin.find(k => Object.entries(props).every(([key, v]) => k.props[key] === v))
+      const { hard } = lent.is
+      return {
+        ...lent, props, line, every: SIGNAL, ids: lent === twin ? [] : [lent.id], twins: new Map(lent === twin ? [] : [[lent.id, twin.id]]), as: reach.get(lent.id),
+        is: Object.freeze({ ...is, hard, hides: false, key: [hard, is.key].join() }), by: lent.facts.class, only: true, alone: true, free: ['powered']
+      }
+    })
+  })
+}
+
+// A fire counts up to its end without showing it, and which sides it has it finds out from what is beside it. So all of one that is a step older can be soul fire.
+function embers (all, reach) {
+  const [twin, lent] = ['0', '1'].map(age => all.find(s => s?.facts.class === 'FireBlock' && s.props.age === age))
+  if (!lent?.every) return []
+  const { age } = lent.props
+  return [{ ...lent, props: { age }, line: `fire#?age=${age}`, ids: [lent.id], twins: new Map([[lent.id, twin.id]]), as: reach.get(lent.id), by: 'FireBlock', only: true, free: ['age'] }]
 }
 
 // A silverfish makes a stone quick to dig. Few of those are met, and one that is sent as plain stone is dug as the

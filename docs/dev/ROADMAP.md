@@ -169,7 +169,7 @@ packets. What is left:
   - Suspicious sand and gravel are plain sand and gravel up to 1.19.3, so nobody knows where to brush.
   - Dripstone, an icicle and a sulfur spike are a wall of cobblestone up to 1.13.2, whose only other one is mossy. From 1.14 to 1.16.5 they are walls of granite, diorite and sandstone (`sent_as` in `engine/textures/alike.calx`), with the pack too, but still posts as thick at the tip as at the foot. *Seen*, scene `spikes.json`.
   - Leaf litter is a dead bush up to 1.21.4. A brown carpet is as flat, but one steps up onto it.
-- **What has no look of its own with the pack yet**, what is met most first: chains up to 1.15.2, hanging signs up to 1.19.2, a grindstone up to 1.13.2, soul fire up to 1.12.2, twisting and weeping vines on 1.13.2 to 1.15.2,
+- **What has no look of its own with the pack yet**, what is met most first: chains up to 1.15.2, hanging signs up to 1.19.2, a grindstone up to 1.13.2, soul fire on 1.8, twisting and weeping vines on 1.13.2 to 1.15.2,
   pointed dripstone up to 1.16.5, icicles up to 1.21.8, sulfur spikes up to 1.18.2, lit candles up to 1.16.5.
 - **A chain is iron bars** from 1.9 to 1.15.2, with the pack and without (`sent_as` in `engine/textures/alike.calx`). One that hangs is as thin as it should be, and a player stops at it, jumps onto it and digs it as in 26.4.1. But bars are lighter,
   a copper chain is gray, and a chain that lies is a grille as high as a block. Up to 1.12.2 chains beside each other or beside a wall grow together, which that game works out by itself. The item is still a nether brick fence, so that is what a player who puts down

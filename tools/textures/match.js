@@ -192,6 +192,7 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   const no = unlike(block, look, carrier, now, protocol)
   if (no) return no
   if (carrier.only && !(mine.type === its.type && Object.entries(carrier.props).every(([k, v]) => carrier.free?.includes(k) || (look.props[k] ?? v) === v))) return 'shape'
+  if (carrier.alone && mine.sound !== its.sound) return 'acts'
   if (carrier.wet !== look.wet && carrier.wet !== now.wet) return 'shape'
   // What the biome colors can't go on what is colored by something else.
   const tint = look.shape.tinted ? mine.tint : null
@@ -482,7 +483,8 @@ function choose (block, free, shared, offers, slowly) {
   const bare = none.find(o => !o.known.size) ?? none[0]
   if (bare) return bare.known.size ? { why: 'room', lacks: bare } : { why: ['light', 'quick', 'clear', 'shape'].find(w => bare.said.has(w)) }
   // One kind of block for all of them if there is one, so that every side of a log digs alike.
-  const families = new Set(options.flatMap(o => [...o.fits.map(f => f.one), ...o.both]).map(familyOf))
+  // Where all have to be of one, one that shows the same already goes first.
+  const families = new Set(options.flatMap(o => [...block.alike ? o.both : [], ...o.fits.map(f => f.one), ...o.both]).map(familyOf))
   let [best, lacks] = [null, null]
   for (const family of block.alike ? families : [...families, null]) {
     const found = assign(options, free, family, block.fewer)

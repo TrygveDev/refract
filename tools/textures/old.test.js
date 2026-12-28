@@ -91,7 +91,7 @@ test('a file with parts says what each state of a line looks like, and the game\
   const one = [on(cherry, spare.get(288))]
   const own = packed(one)
   // What the player's own leaves look like comes first: the bits that fly off are always of the first part.
-  assert.deepEqual(own.get(path).multipart.map(p => p.when), [{ OR: every.slice(1).map(all => readLine(`x#y?${all}`).besides) }, { check_decay: 'false', decayable: 'true' }])
+  assert.deepEqual(own.get(path).multipart.map(p => p.when), [{ OR: [{ check_decay: 'false|true', decayable: 'false' }, { check_decay: 'true', decayable: 'true' }] }, { check_decay: 'false', decayable: 'true' }])
   assert.equal(own.get(path).multipart[0].apply.model, 'oak_leaves')
   assert.equal(own.get(path).variants, undefined)
   assert.deepEqual(faults(own, one), [])
@@ -101,9 +101,65 @@ test('a file with parts says what each state of a line looks like, and the game\
   assert.deepEqual(faults(packed(two), two), [])
   // A state that is left out, or gets the look of another, is found.
   own.get(path).multipart[0].when.OR.pop()
-  assert.match(faults(own, one).join(), /^assets\/minecraft\/blockstates\/oak_leaves\.json: normal\?check_decay=true,decayable=false isn't drawn as the client does$/)
+  assert.match(faults(own, one).join(), /^assets\/minecraft\/blockstates\/oak_leaves\.json: normal\?check_decay=true,decayable=true isn't drawn as the client does$/)
   own.get(path).multipart[1].apply = { model: 'oak_leaves' }
-  assert.match(faults(own, one).join(), /decayable=true isn't drawn as cherry_leaves/)
+  assert.match(faults(own, one).join(), /check_decay=false,decayable=true isn't drawn as cherry_leaves/)
+})
+
+// A door that opens to one side: its lower half by 0 to 3 for where it looks and 4 if it is open, its upper one by 8, 1 for the hinge and 2 for a signal.
+const SIDES = ['east', 'south', 'west', 'north']
+const signs = props => Object.entries(props).map(p => p.join('=')).join()
+const every4 = ['false', 'true']
+const doorOf = (block, file, at) => {
+  const kin = SIDES.flatMap(facing => ['lower', 'upper'].flatMap(half => ['left', 'right'].flatMap(hinge => every4.flatMap(open => every4.map(powered => ({ props: { facing, half, hinge, open, powered }, is: is({ solid: false }) }))))))
+  const state = (n, props) => ({ id: at + n, block, props, line: `${file}#facing=east,half=${props.half},hinge=right,open=false`, kin, placed: true, is: is({ solid: false, hard: 3 }), facts: facts({ class: 'DoorBlock', sound: 'wood', layer: 'cutout' }), wet: false })
+  return [
+    ...Array.from({ length: 8 }, (_, n) => state(n, { facing: SIDES[n % 4], half: 'lower', hinge: 'left', open: `${n > 3}`, powered: 'false' })),
+    ...Array.from({ length: 4 }, (_, n) => state(8 + n, { facing: 'north', half: 'upper', hinge: n % 2 ? 'right' : 'left', open: 'false', powered: `${n > 1}` }))
+  ]
+}
+const variants = (file, keys) => ({ [`blockstates/${file}`]: { variants: Object.fromEntries(keys.map((key, i) => [key, { model: file, y: i }])) } })
+const doorKeys = SIDES.flatMap(facing => ['lower', 'upper'].flatMap(half => ['left', 'right'].flatMap(hinge => every4.map(open => signs({ facing, half, hinge, open })))))
+
+test('from 1.9 on a door with a signal lends all its looks to a newer one, and only the upper half is another state', () => {
+  const all = [...doorOf('oak_door', 'wooden_door', 1024), ...doorOf('iron_door', 'iron_door', 1136)]
+  const jar = jarOf({ ...variants('wooden_door', doorKeys), ...variants('iron_door', doorKeys) })
+  const spare = oldCarriers(jar, all, all.map(s => s.id))
+  // None of iron: those games don't open it at a click.
+  assert.deepEqual([spare.length, new Set(spare.map(s => s.block)).size, spare[0].only, spare[0].free], [32, 1, true, ['powered']])
+  const on = (facing, half, hinge, open) => { const { id, ids, twins } = spare.find(s => s.line === `wooden_door#${signs({ facing, half, hinge, open })}?powered=true`); return [id, ids, [...twins]] }
+  assert.deepEqual(on('south', 'lower', 'right', 'true'), [1029, [], []])
+  assert.deepEqual(on('south', 'upper', 'right', 'true'), [1035, [1035], [[1035, 1033]]])
+  assert.deepEqual(on('west', 'upper', 'left', 'false'), [1034, [1034], [[1034, 1032]]])
+})
+
+test('a gate with a signal lends itself, wall beside it or not', () => {
+  const kin = SIDES.flatMap(facing => every4.flatMap(in_wall => every4.flatMap(open => every4.map(powered => ({ props: { facing, in_wall, open, powered }, is: is({ solid: false }) })))))
+  const gates = Array.from({ length: 16 }, (_, n) => ({
+    id: n, block: 'oak_fence_gate', props: { facing: SIDES[n % 4], in_wall: 'false', open: `${n % 8 > 3}`, powered: `${n > 7}` }, line: 'fence_gate#facing=east,in_wall=false,open=false', kin, placed: true, is: is({ solid: false }), facts: facts({ class: 'FenceGateBlock' }), wet: false
+  }))
+  const keys = SIDES.flatMap(facing => every4.flatMap(in_wall => every4.map(open => signs({ facing, in_wall, open }))))
+  const spare = oldCarriers(jarOf(variants('fence_gate', keys)), gates, gates.map(s => s.id))
+  assert.equal(spare.length, 16)
+  assert.deepEqual(spare.filter(s => s.id === 13).map(s => [s.props.in_wall, [...s.twins]]), [['false', [[13, 5]]], ['true', [[13, 5]]]])
+})
+
+test('a fire that is a step older is soul fire on every side, and the game\'s own look goes for all other ages', () => {
+  const ages = Array.from({ length: 16 }, (_, age) => `age=${age}`)
+  const fire = ages.map((more, n) => ({ id: 816 + n, block: 'fire', props: { age: `${n}`, up: 'false' }, line: `fire#up=false?${more}`, every: ages, placed: true, is: is({ solid: false }), facts: facts({ class: 'FireBlock', sound: 'wool' }), wet: false }))
+  const own = { multipart: [{ when: { up: false }, apply: { model: 'fire_floor' } }, { when: { OR: [{ up: true }, { up: false }] }, apply: [{ model: 'fire_side' }] }] }
+  const jar = jarOf({ 'blockstates/fire': own })
+  const [spare, ...more] = oldCarriers(jar, fire, fire.map(s => s.id))
+  assert.deepEqual([more.length, spare.line, [...spare.twins], spare.as], [0, 'fire#?age=1', [[817, 816]], 1])
+  const rest = '0|2|3|4|5|6|7|8|9|10|11|12|13|14|15'
+  assert.deepEqual(stateFile({ client: jar }, 'fire', new Map([[spare, [{ model: 'minecraft:block/soul_floor' }, { model: 'minecraft:block/soul_side' }]]])), {
+    multipart: [
+      { when: { up: false, age: rest }, apply: { model: 'fire_floor' } },
+      { when: { OR: [{ up: true, age: rest }, { up: false, age: rest }] }, apply: [{ model: 'fire_side' }] },
+      { when: { age: '1' }, apply: { model: 'minecraft:soul_floor' } },
+      { when: { age: '1' }, apply: { model: 'minecraft:soul_side' } }
+    ]
+  })
 })
 
 test('a line names its models without their folder', () => {
