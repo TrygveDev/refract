@@ -20,6 +20,7 @@ import alike.{NONE}
 import drawn.{Drawn, told}
 import mappings.mobs.{MOBS}
 import puppets.{Puppet, Stand, Strings}
+import stand_ins.{called}
 import std.java.math.{cos, sin}
 import textures.bones.{JOINT, Vec}
 import steps.s777_778.items.{Items}
@@ -45,11 +46,15 @@ const ON_TOP: i32 = 764
 /// The first client with boats that have a chest (1.19), and the first that takes three ticks for a boat's move, and not ten (1.21.5).
 const CHESTS: i32 = 759
 const QUICK: i32 = 770
+/// The first that shows the name of anything the player aims at, and not of mobs alone (1.20.3, `EntityRenderer.shouldShowName`). A boat that is seen as it is has no use for the one its
+/// stand-in gets (`stand_ins`).
+const NAMES_ALL: i32 = 765
 
 /// The last of the numbers there are for what shows mobs.
 pub const BOAT_IDS: (i32, i32) = (-1074741825, -1073741825)
 
 /// The entity data of a boat that is used here, by its place, and its serializers (`VehicleEntity` and `AbstractBoat` in the 26.4.1 jar).
+const NAME: u8 = 2
 const HURT: u8 = 8
 const LEANS_TO: u8 = 9
 const DAMAGE: u8 = 10
@@ -57,6 +62,7 @@ const LEFT: u8 = 11
 const RIGHT: u8 = 12
 const INT: i32 = 1
 const FLOAT: i32 = 3
+const OPTIONAL_COMPONENT: i32 = 6
 const YES: i32 = 8
 const END: u8 = 0xFF
 /// Ticks for as long as anyone plays.
@@ -197,6 +203,8 @@ struct Boat {
     pulls: [bool; 2] = [false, false]
     pulled: [i64; 2] = [0, 0]
     near: bool
+    /// Whether the server has given it a name of its own.
+    named: bool = false
     crew: Crew? = none
     /// The stands that go once the others wear something.
     leaving: List<i32> = []
@@ -435,7 +443,7 @@ impl Boats {
         return none
     }
 
-    // `entity_metadata`. The server's word of how the boat rocks takes the place of ours, so that comes again.
+    // `entity_metadata`. The server's word of how the boat rocks takes the place of ours, so that comes again. So it does when the boat loses a name, for which it gets the stand-in's again.
     fn learns(self, items: Items, id: i32, b: mut Boat, r: mut Reader, out: mut List<Drawn>) ! Error {
         var rocks = false
         while let entry = try next(mut r) {
@@ -446,8 +454,12 @@ impl Boats {
             if entry.index >= HURT and entry.index <= DAMAGE { rocks = true }
             var gone_by = Writer.new()
             try value(items, entry.serializer, mut r, mut gone_by)
+            if entry.index == NAME and entry.serializer == OPTIONAL_COMPONENT {
+                b.named = gone_by.into_bytes()[0] != 0
+                rocks = rocks or not b.named
+            }
         }
-        if rocks and is_hidden(b) { out.push(self.rocks(id, true)) }
+        if rocks and is_hidden(b) { out.push(self.rocks(id, b, true)) }
     }
 
     // A packet that moves the boat. The client moves the one its own player steers by itself (`steered`). What stands there is told of it at once, or it would come behind who sits in it.
@@ -493,7 +505,7 @@ impl Boats {
                 b.plain = plain
                 self.comes_again(id, b, mut out)
             } else if hidden {
-                out.push(self.rocks(id, false))
+                out.push(self.rocks(id, b, false))
             }
             f.boats.insert(id, b)
         }
@@ -574,7 +586,7 @@ impl Boats {
         } else if not shows {
             return
         }
-        if whole != hidden { out.push(self.rocks(id, whole)) }
+        if whole != hidden { out.push(self.rocks(id, b, whole)) }
         // Those that stand there stay until those on the player have come to the way of the boat.
         let waits = if let c = b.crew { shows and worn and not c.worn and c.whole == whole and c.bare == 0 } else { false }
         let old = all_of(b)
@@ -659,7 +671,8 @@ impl Boats {
     }
 
     // Has the stand-in lean over without an end, so that it is drawn nowhere, or stand still. NaN would do for the games from 1.15 on alone, as the graphics card has the older ones' turns.
-    fn rocks(self, id: i32, on: bool) -> Drawn {
+    // The name of the stand-in goes with it.
+    fn rocks(self, id: i32, b: Boat, on: bool) -> Drawn {
         var w = Writer.new()
         w.varint(id)
         for (index, n) in [(HURT, if on { FOREVER } else { 0 }), (LEANS_TO, 1)] {
@@ -670,6 +683,7 @@ impl Boats {
         w.u8(DAMAGE)
         w.varint(FLOAT)
         w.f32(if on { f32.INFINITY } else { 0.0 })
+        if self.client >= NAMES_ALL and not b.named { called(mut w, if on { none } else { some(usize.wrap(b.kind)) }, true) }
         w.u8(END)
         return Drawn { id: self.metadata, body: w.into_bytes() }
     }

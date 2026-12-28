@@ -122,6 +122,16 @@ fn the_hearts_are_where_the_mob_has_gone() {
 }
 
 @test
+fn an_allay_has_hearts_on_1_19_too() {
+    // That game has the mob, and does nothing with the number. 1.19.1 does.
+    for (protocol, clouds) in [(758, 1usize), (759, 1usize), (760, 0usize)] {
+        var c = joined(protocol)
+        c.meets(20, "allay")
+        assert(c.told(20, 18i8).len() == clouds, "{protocol}")
+    }
+}
+
+@test
 fn a_game_that_shows_them_itself_gets_no_more() {
     // A cow anywhere, an axolotl since 1.17, a bee as a parrot, and a nautilus in its own game.
     for (protocol, kind) in [(47, "cow"), (340, "cow"), (755, "axolotl"), (340, "bee"), (498, "turtle"), (774, "nautilus")] {
