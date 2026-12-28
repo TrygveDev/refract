@@ -46,6 +46,8 @@ fn a_sheet(parts: usize) -> List<u8> {
         for n in [0.0f32, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0] { w.f32(n) }
     }
     Walk {}.write(mut w)
+    // It does nothing besides.
+    w.u8(0)
     return w.into_bytes()
 }
 

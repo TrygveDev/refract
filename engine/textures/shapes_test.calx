@@ -3,7 +3,7 @@ module textures.shapes_test
 
 import std.java.math.{cos}
 import textures.classes.{Class}
-import textures.shapes.{Shape, animation, shape}
+import textures.shapes.{Shape, animations, shape}
 import textures.walks.{POINTS, Pace, Wave, What, looks, pace, waving}
 import wire.{Writer}
 
@@ -222,7 +222,7 @@ fn half_a_class_is_refused() {
     }
 }
 
-// Two walks, of which the second is wanted.
+// Two walks, of which the second is wanted first.
 fn walks() -> List<u8> {
     var c = Written { constants: Writer.new(), code: Writer.new() }
     for (field, length) in [("RUN", 0.5f32), ("WALK", 2.0)] {
@@ -245,14 +245,16 @@ fn are(got: [f32; 3], wanted: [f32; 3]) -> bool {
 
 @test
 fn a_walk_is_as_its_class_says() ! String {
-    let walk = try animation(try Class.read(walks()), "WALK")
+    let both = try animations(try Class.read(walks()), [String("WALK"), String("RUN")])
+    let walk = both[0].copy()
     assert(walk.length == 2.0 and walk.tracks.len() == 2usize)
+    assert(both.len() == 2usize and both[1].length == 0.5 and both[1].tracks.len() == 2usize)
     let (leg, body) = (walk.tracks[0].copy(), walk.tracks[1].copy())
     assert(leg.part == "leg" and leg.what == What.Turn and leg.frames.len() == 3usize and body.part == "body" and body.what == What.Shift)
     assert(are(leg.value(0.5), [0.7853982, 0.0, -1.5707963]) and are(leg.value(1.5), [0.7853982, 0.0, -1.5707963]), "{leg.value(0.5)}")
     // Up is down in a model. Halfway in the curve from 0 to 4 with 0 before and 4 behind, and from 4 to 4 with 0 on both sides.
     assert(are(body.value(0.25), [0.0, -2.0, 0.0]) and are(body.value(0.75), [0.0, -4.5, 0.0]) and are(body.value(2.0), [0.0, 0.0, 0.0]), "{body.value(0.75)}")
-    let err(why) = animation(try Class.read(walks()), "SWIM") else panic("it can't swim")
+    let err(why) = animations(try Class.read(walks()), [String("WALK"), String("SWIM")]) else panic("it can't swim")
     assert(why.contains("SWIM"), why)
 }
 
@@ -267,7 +269,7 @@ fn what_is_left_over_is_as_java_has_it() ! String {
         c.member(182, 10, "{MOVES}AnimationDefinition$Builder", "build", "()L;")
         c.member(179, 9, "test/Model", "WALK", "L;")
         c.code.u8(177)
-        let walk = try animation(try Class.read(c.into_method("<clinit>")), "WALK")
+        let walk = (try animations(try Class.read(c.into_method("<clinit>")), [String("WALK")]))[0].copy()
         assert(walk.length == wanted, "{all}: {walk.length}")
     }
 }

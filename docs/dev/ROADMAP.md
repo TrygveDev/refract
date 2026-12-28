@@ -24,9 +24,11 @@ What somebody saw who looked at whole evenings in Mojang's own games, worst firs
 
 - **1.8 shows 209 of the 948 newer blocks as themselves**: 63 on states to spare, 45 such as banners and heads by the data beside them, and 101 whole blocks, near the player, by
   [armor stands that hold up a picture for each side](LEGACY_TEXTURES.md#whole-blocks-on-18). None of those states is left that anything newer could use ([why](LEGACY_TEXTURES.md#18-to-1122)), and
-  the stands carry whole blocks only: no stairs, slabs, plants or doors. *Measured.* Which blocks, and why not the others, is in [BLOCK_LOOKS](../BLOCK_LOOKS.md).
+  the stands carry whole blocks and one lantern only: no stairs, slabs, plants or doors. *Measured.* Which blocks, and why not the others, is in [BLOCK_LOOKS](../BLOCK_LOOKS.md).
   - A falling block would show any state and needs no item, but no state is left for it. And one that is hidden in the block below or behind what it shows would take that block's clicks: the game makes the box of
     every entity 0.1 larger when it looks for what one points at (`Entity.getCollisionBorderSize`, *read in the 1.8.9 jar*), so it stands out by 0.09 at the sides and 0.08 on top.
+- **On 1.8 every lantern is an iron one that hangs**, near the player and with the pack. One that stands has its chain on too, as there is one item for a picture that is no whole block, and nearly all lanterns that the
+  game itself builds with hang (308 of 360 in its structures). The torch under it still has its flame, which shows on top, as up to 1.13.2. *Seen* in Mojang's own 1.8.9 and 1.8.3 beside 26.4.1 (runs 52229230484 and 52229233759).
 - **On 1.8 a campfire's flames stand still** with the pack, and it doesn't smoke: that game moves a picture only if all of it has the same holes.
 - **On 1.8 a solid block comes a round trip late right under a block with such a stand, and beside a log that lies.** The game puts nothing there by itself and doesn't say what was clicked, so [Refract works it out](LEGACY_TEXTURES.md#whole-blocks-on-18).
   On top of all of them and beside all others it is there at once. Against a brewing stand nothing goes down there, as that game gives it one of two boxes by what was asked for last. Start: `engine/in_the_way.calx`.
@@ -47,6 +49,8 @@ What somebody saw who looked at whole evenings in Mojang's own games, worst firs
 - **On 1.19.3 and 1.19.4 a sign of cherry, pale oak or poplar that hangs from a block shows another wood**, and one that hangs on a wall has its own but can lose its words from about ten blocks away on. Those games write so near the board that a display moved toward
   the player lies over it ([why](LEGACY_TEXTURES.md#displays-over-a-stand-in)). One that is never moved and only there up to eight blocks would do for both, and the wood would change as one walks up. *Seen*, and for the wall *read in code*. Start: `WRITES` in `tools/textures/version.js`.
 - **On 1.14 to 1.16.5 a shelf mushroom is a brown mushroom.** It takes eight states, and fewer are left there of any kind it could go on ([why](LEGACY_TEXTURES.md#which-look-goes-where)). *Measured.*
+- **A shelf and a copper golem statue have another form than on 26.4.1**, up to 1.21.8, so the frame around them and where a player stops are a little off. No block of those games has the form of either. Nearest to a shelf is
+  the open trapdoor it goes as, which lacks the two ledges, 2/16 of a block deep. Nearest to a statue is a chorus plant 1/16 lower, which draws itself, so a statue lies over a cactus with the pack and is a block of copper without it. *Measured.*
 - **Two changes within a twentieth of a second can leave a string slack on the player's screen**, up to 1.18.2. What the plugin reads of the blocks around a placed one (`Ctx.ask_around`) goes out a tick later, behind
   what the server has said since. *Seen* once with a bot on 1.13.2 that put down three pieces within 0.1 s. A held button takes 0.2 s for each. Start: `answer` in `plugin/blocks.calx`, the channel `AROUND`.
 - **In survival a middle click on a newer block takes nothing in hand** on 1.21.3 and older, even if the player has that block. The game looks for the
@@ -221,7 +225,7 @@ packets. What is left:
   - The llama, up to 1.10.2, is a donkey with gray panes. The game draws the donkey into the window by itself, so a picture could only cover what is around it.
   - On 1.8 none of them has a picture, which leaves 11 of 24 there. That game picks a model by item and damage only, so a picture needs an item that nobody ever sees as itself. The slab of old wood
     (`stone_slab` with damage 2) isn't one, though it looks free: the game has a name for its model, but that model isn't among those it loads (`ModelBakery.registerVariantNames`, *read in the 1.8.9 jar*). So it is a
-    magenta cube there, also with a pack that has the file (*seen* in Mojang's own 1.8.9 and 1.8.3 with a lantern on it, runs 52225901820 and 52225904828). The command block and its minecart might do, as only operators get those, but a command block is an icon in the menus of plugins too. *Read in the 1.8.9 code*, not tried. Not free are:
+    magenta cube there, also with a pack that has the file (*seen* in Mojang's own 1.8.9 and 1.8.3 with a lantern on it, runs 52225901820 and 52225904828). The minecart with a command block, which only operators get, carries the lantern, which a player sees far more often than any of these windows. The command block itself might do, but it is an icon in the menus of plugins too. *Read in the 1.8.9 code*, not tried. Not free are:
     - the stones with a silverfish in them: they carry the looks of six newer items ([LEGACY_TEXTURES](LEGACY_TEXTURES.md)), and they are in the creative menu, where a picture as large as a window would cover the page;
     - the drawn bow and the cast rod, which are models of their own (`bow` with damage 1 to 3, `fishing_rod` with 1): the game shows the same models in the hand of who shoots or fishes, and a model can't have a part that only a window shows;
     - the barrier and the monster spawner: servers use them as buttons and icons in menus and sell them in shops.

@@ -2,7 +2,7 @@
 // touch a display, so all there is to see is whether it is there: over that block, all of it, and no longer than the block is.
 import { HINGE, TURN } from '../../../../../tools/textures/code.js'
 import { COAT_NUMBERS as FIRST, DISPLAYS, STRETCH, feet } from '../../../../../tools/textures/coats.js'
-import { LID, MOST_USES, UPRIGHT, modelOf, shownOn, sideOf, stateText, wayOf } from '../../../../../tools/textures/shown.js'
+import { LID, MOST_USES, modelOf, shownOn, sideOf, stateText, turnsOf, wayOf } from '../../../../../tools/textures/shown.js'
 import { below } from '../../../../../tools/textures/mappings.js'
 import { turned } from '../../../../../tools/textures/states.js'
 import { shapesOf } from '../../../../../tools/blocks/shapes.mjs'
@@ -16,9 +16,10 @@ const GHOSTS = 755
 /** How many there are at most: half as many armor stands as displays (`Laid.dress` in laid.calx). */
 const MOST = 1024
 /** How far from the eyes the middle of a block with armor stands may be, of one with displays, and of a small one, which is shown to nobody farther off (`FAR`, `HORIZON` and `CLOSE` in laid.calx). */
-export const FAR = 32
+const FAR = 32
 const HORIZON = 256
 export const CLOSE = 16
+export const farthest = protocol => protocol < DISPLAYS ? FAR : HORIZON
 /** The place beside a block that a model is shown from. */
 const BESIDE = [[0, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0]]
 export const EYES = 1.62
@@ -100,13 +101,13 @@ export default {
       sides: new Map(coats.flatMap(c => c.states.flat().map(m => [c.model + modelOf(m), sideOf(m)]))),
       hinges: new Map(coats.flatMap(c => c.states.flatMap((models, i) => models.filter(m => wayOf(m) === LID).map(m => [c.model + modelOf(m), hinged(c.first + i)]))))
     }
-    const flat = new Set(coats.flatMap(c => c.states.flat().filter(m => wayOf(m) === UPRIGHT).map(m => c.model + modelOf(m))))
+    const flat = new Set(coats.flatMap(c => c.states.flat().filter(turnsOf).map(m => c.model + modelOf(m))))
     const heard = listen(client)
     const start = Date.now()
     const lift = client.lift ?? 0
     const now = () => shown(heard.since(start, PACKETS), protocol, places, lift, goesAs)
     // One of each kind, in the state with the most models, or one that stands: all stairs of a kind have the same.
-    const ranks = ({ models }) => models.length * 2 + models.some(m => wayOf(m) === UPRIGHT)
+    const ranks = ({ models }) => models.length * 2 + models.some(turnsOf)
     const kinds = [...Map.groupBy(coats, c => c.pattern).values()].map(([one]) => {
       const dry = one.states.map((models, i) => ({ id: one.first + i, models, lies: one.under[i], small: one.near[i], leans: protocol < DISPLAYS ? 0 : leaning(one.first + i) })).filter(s => !/waterlogged=true/.test(stateText(s.id)))
       return dry.reduce((a, b) => ranks(b) > ranks(a) ? b : a)
@@ -118,7 +119,6 @@ export default {
       const [dx, dz] = off(pos.x, pos.z).map(n => Math.max(-kind.leans, Math.min(kind.leans, n)))
       return { ...kind, pos, middle: [pos.x + 0.5 + dx, pos.y + 0.5, pos.z + 0.5 + dz] }
     })
-    const farthest = protocol < DISPLAYS ? FAR : HORIZON
     const isOver = (d, { middle }, eye) => {
       const within = eye && Math.hypot(...middle.map((n, i) => n - eye[i])) > FAR ? NEARER : NEAR
       return middle.every((n, i) => Math.abs(d.at[i] - n) < within)
@@ -131,14 +131,14 @@ export default {
     /** Those that are over nothing. */
     const stray = eye => now().filter(d => !placed.some(b => isOver(d, b, eye)))
     const over = (block, eye) => now().filter(d => isOver(d, block, eye))
-    // Crossed planes lie flat in their model, and nothing else does.
+    // What is as bright as what looks up lies flat in its model, and nothing else does.
     const pressed = d => d.high !== (flat.has(d.number - FIRST) ? STRETCH : 1)
     /** What is wrong with the displays over `block` for a player whose eye is at `eye`, or null. */
     const wrong = (block, eye) => {
       const there = over(block, eye).map(d => d.number - FIRST)
       if (over(block, eye).some(pressed)) return 'a display that is as high as another kind should be'
       if (!client.block(block.pos)) return there.length ? `${there.length} displays, and the client has forgotten its chunk` : null
-      const away = Math.hypot(...[block.pos.x, block.pos.y, block.pos.z].map((n, i) => n + 0.5 - eye[i])) - (block.small ? CLOSE : farthest)
+      const away = Math.hypot(...[block.pos.x, block.pos.y, block.pos.z].map((n, i) => n + 0.5 - eye[i])) - (block.small ? CLOSE : farthest(protocol))
       if (Math.abs(away) < 1) return null
       const none = away > 0
       // What the client has under them, which is the stand-in as long as there are none.
