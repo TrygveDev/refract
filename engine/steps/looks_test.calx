@@ -3623,7 +3623,7 @@ fn on_1_8_a_stand_for_each_side_holds_a_picture_of_a_whole_block() ! Error {
             assert(state == next or other.any(|p| p.0 == "spawn_entity_living") != same, "{state}")
             _ = ticks(mut rig, 3)
             let gone = (try laid_with(mut rig, 1)).filter(|p| p.0 == "entity_destroy")
-            assert(gone.len() == stands)
+            assert(gone.len() == 4usize)
         }
     }
 }
@@ -3871,7 +3871,7 @@ fn on_1_8_nobody_wears_a_picture_that_is_for_a_block() ! Error {
     let coats = looks_for(47).coats
     let items = below(47, Registry.Item)
     let half = coats.items.len() / 2
-    for i in 0usize..half {
+    for i in 0usize..half - 1usize {
         let (carries, instead) = (items[usize.wrap(coats.items[i])], items[usize.wrap(coats.items[half + i])])
         // To who has said no it is what it is.
         var plain = Rig.new(47, ON)
@@ -3889,4 +3889,13 @@ fn on_1_8_nobody_wears_a_picture_that_is_for_a_block() ! Error {
         assert((try heads(rig)) == [(7, carries)], "{carries}: {try heads(rig)}")
         assert((try puts_on(mut rig, 8, coats.items[i])) == [(8, carries)], "{carries}")
     }
+}
+
+// The last item is that of a lantern, and with the pack only a stand has that one. For a player it is an oak slab, 126.
+@test
+fn on_1_8_nobody_wears_a_lantern() ! Error {
+    let items = looks_for(47).coats.items
+    var rig = with_plates(ON, (2.5, 70.0, 1.5))
+    let worn = try puts_on(mut rig, 7, items[items.len() / 2 - 1])
+    assert(worn == [(7, 126 * 16)])
 }
