@@ -29,13 +29,13 @@ import std.hash.{sha1}
 import theirs.{handle_of}
 
 /// The message of a connection, and what it says: somebody is on the way in, they are in, or their game would take the discs.
-pub const DISCS: u64 = 19
+pub const DISCS: u64 = 20
 const COMES: u8 = 0
 const IS_IN: u8 = 1
 const WANTS: u8 = 2
 
 /// The callback number of `watch`, and how many ticks lie between two looks.
-pub const WATCH: u32 = 0x60000000
+pub const WATCH: u32 = 0x62000000
 const LOOK_EVERY: u32 = 20
 
 // Where the queue is remembered, and the task that looks.

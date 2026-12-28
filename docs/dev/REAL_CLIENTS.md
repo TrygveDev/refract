@@ -232,6 +232,7 @@ A scene is a JSON object. Every part is optional, and they are played in this or
 | `mipmaps` | How many smaller copies the game makes of each picture for what is far away, 0 to 4. It is the game's own setting, and 4 unless you say otherwise. |
 | `players_own` | With `pack`: `true` for a player who has a pack of their own turned on, with a diamond of 8 by 8 dots and stone, dirt and sand of 128 by 128, all of one color. Every other picture lies elsewhere on the game's large picture then. |
 | `players` | `true` for a scene with the skins of real players: the game gets Mojang's public keys to check them with, as from 1.20 on it shows no skin it can't check. It asks nobody else, as always. |
+| `errors` | Parts of errors the game is to log in this scene, such as the address of a file it can't download. They count as no fault, and the check of its log fails if one of them isn't there. |
 | `commands` | Server commands, in 26.4.1's syntax and without the slash. `{player}` is the player's name. |
 | `gallery` | Versions, such as `["1.16.5", "1.21.1"]`: every block the pack for that version shows, 63 a picture, and then the real blocks that lent them a state. A game that is in the list shows its own pack's only, and any other shows them all, so with 26.4.1 beside them in `versions` you see what they should look like. `bin/compare-gallery.js` compares the two. |
 | `pages` | `"coats"` to have of `gallery` only the blocks with [displays over a stand-in](LEGACY_TEXTURES.md#displays-over-a-stand-in). |

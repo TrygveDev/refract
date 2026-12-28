@@ -153,6 +153,13 @@ test('a scene hears every error of the game but what it says of its sounds and a
   assert.equal(inScene(['[12:00:09] [Render thread/ERROR]: Item entity 7 has no item?!'], '1.9.4'), null)
 })
 
+test('an error that belongs to a scene is no fault, and one that didn\'t come is', () => {
+  const lost = '[12:00:09] [Download-2/ERROR]: Failed to download http://localhost:31001/0000.zip'
+  assert.equal(inScene([lost], '1.20.4', ['/0000.zip']), null)
+  assert.equal(inScene([lost, '[12:00:10] [Render thread/ERROR]: Could not read packet'], '1.20.4', ['/0000.zip']), 'Could not read packet')
+  assert.equal(inScene([], '1.20.4', ['/0000.zip']), 'not said, as the scene expects: /0000.zip')
+})
+
 test('what the sound engine says by itself at a change of world is let through, on the versions known for it', () => {
   const at = (h, m, s) => h * 3600 + m * 60 + s
   const line = '[13:59:49] [Sound engine/ERROR]: Stop: Invalid name parameter.'

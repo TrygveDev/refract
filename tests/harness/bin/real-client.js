@@ -91,7 +91,7 @@ const minorOf = (version) => {
  * One client on one server. Everything it finds goes in the report it returns. With others on the same server it has a
  * `name` of its own, `serverLog` is theirs too, and it is started in its `turn`: `begin` says when, and it calls `over`.
  */
-async function session ({ installed, version, kind, options = {}, scenarios, out, work, port, number, size, latencyMs, mbit, startServer, to = port, account, keys, tools, baseline, pack = null, ears = null, untouched = false, scene = false, name = NAME, serverLog = path.join(out, 'server.log'), turn, others = null, discs = true, log }) {
+async function session ({ installed, version, kind, options = {}, scenarios, out, work, port, number, size, latencyMs, mbit, startServer, to = port, account, keys, tools, baseline, pack = null, ears = null, untouched = false, scene = false, expected = [], name = NAME, serverLog = path.join(out, 'server.log'), turn, others = null, discs = true, log }) {
   const report = { version, server: kind, java: installed.java.name, ok: false, error: null, joinedMs: null, checks: [], shots: [], troubles: [], rawKeys: [], faults: [], crashes: [], cleanLeave: null, stages: [] }
   const stage = stopwatch(report.stages)
   fs.mkdirSync(out, { recursive: true })
@@ -490,7 +490,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     report.checks.push({ name: 'no error in the client\'s log', ok: !error, error, notes: { ...Object.fromEntries(Object.entries(heard).map(([said, n]) => [`the sound engine: ${said}`, n])), ...(late && { 'items drawn before the game knew what they are': late }) } })
   }
   if (scene) {
-    const error = inScene(withoutUnread((client?.lines ?? []).slice(0, played), leaves), version)
+    const error = inScene(withoutUnread((client?.lines ?? []).slice(0, played), leaves), version, expected)
     report.checks.push({ name: 'no error in the client\'s log', ok: !error, error, notes: {} })
   }
   if (player?.sounds.length) report.sounds = player.sounds
@@ -605,6 +605,8 @@ run(async () => {
   const options = {}
   let listens = false
   let players = false
+  // Parts of the errors its game is to log.
+  const expected = []
   const enforced = { 'online-chat': true, 'online-chat-any': false }[values.scenario.trim()]
   if (enforced !== undefined && !(takesAccount(version) && takesChatKey(version))) throw new Error('only the games from 1.16.5 to 1.21.11 can be told of a login service of ours, and 1.19.3 and 1.19.4 take no chat key from it')
   // Behind Velocity the player logs in online where the game can be told of our login service.
@@ -634,6 +636,7 @@ run(async () => {
     if (scene.own && pack) pack.changes = scene.own
     if (scene.menu && pack) pack.byMenu = true
     if (scene.players) players = true
+    expected.push(...scene.errors ?? [])
     return sceneFrom(scene)
   })
   const keys = players && !account ? await startKeys(portsFor(values.slot).spare[1]) : null
@@ -687,7 +690,7 @@ run(async () => {
   }
   if (pack?.changes?.sounds) pack.changes.sounds = await recordingsOf(pack.changes.sounds)
   const ears = listens ? await earsFor(version, pack?.sounds ? newerSounds(version) : []) : null
-  const visit = (o) => session({ ...common, kind: 'calcite', options, ears, out: path.join(out, 'refract'), scenarios, baseline, pack, untouched, scene, account, keys, ...(behindVelocity ? { to: velocityPort(port) } : {}), ...o })
+  const visit = (o) => session({ ...common, kind: 'calcite', options, ears, out: path.join(out, 'refract'), scenarios, baseline, pack, untouched, scene, expected, account, keys, ...(behindVelocity ? { to: velocityPort(port) } : {}), ...o })
   let main = await visit({ startServer: (o) => ahead ?? (behindVelocity ? startBoth : startServer)(o) })
   // Red for nothing but a line of the game's sound engine that other versions say by themselves: once more, and that one counts.
   if (main.soundEngine?.only) {

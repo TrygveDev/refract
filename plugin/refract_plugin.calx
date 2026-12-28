@@ -692,3 +692,11 @@ fn every_kind_of_message_has_a_channel_of_its_own() {
         for j in 0usize..i { assert(channels[i] != channels[j], "{channels[i]} is taken twice") }
     }
 }
+
+@test
+fn every_call_back_has_a_number_of_its_own() {
+    let numbers = [textures.WATCH, joined.WATCH, sounds.WATCH, discs.WATCH, theirs.WATCH, skins.WATCH, skins.TOLD, sheets.READ, springs.SHOW, wakes.WAKE]
+    for i in 0usize..numbers.len() {
+        for j in 0usize..i { assert(numbers[i] != numbers[j], "{numbers[i]} is taken twice") }
+    }
+}
