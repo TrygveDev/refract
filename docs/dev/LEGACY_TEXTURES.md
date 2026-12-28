@@ -153,7 +153,7 @@ light. What the code was read for besides is what the client does by itself:
 | | What it means for a carrier |
 |---|---|
 | **A click** on a note block, dispenser, dropper, crafter, hopper, lectern or daylight detector is the client's own | It sends the click and does nothing more: what the other hand holds isn't used. A block costs more on such a carrier |
-| **Doors, trapdoors and gates open** before the server has answered | They carry only doors, trapdoors and gates, where that is right |
+| **Doors, trapdoors and gates open** before the server has answered | They carry only doors, trapdoors and gates, where that is right. No hand opens a trapdoor of iron, so an open one also carries what juts out from a wall |
 | **A change beside it**, up to 1.18.2: a note block takes its instrument from the block below, a tripwire ties itself to the next, vines and kelp grow a body, a sapling on stone is gone. The client does so when the player digs or builds, and keeps it | The server is asked what is there once it has done the action, and the client told again (`Ctx.ask_around`). For one round trip such a block can look wrong. Those that players meet most sit on the notes of the harp, which digging below doesn't change |
 | **A dig**: from 1.19 on the client puts back what the server didn't grant, and says only once that it hit a block that breaks at a touch | The engine tells the server that such a dig is done, and the server goes on until its own time is up. Until then the block comes back, and a player who holds the button digs it with cracks from the second try on. None goes there that would come back for over a second by hand or with a tool meant for it. With another tool it may: a crafter on a note block, hit with the best axe |
 | **Which tool digs it**: from 1.17 on the server's tags say so, not the client's own | The rules go by 26.4's tags there. To 1.19.4 by itself a cherry log is no block an axe is for |
@@ -200,8 +200,10 @@ then what is crafted, then the rest. Within each, the more of those files name a
 that need one.
 
 **The shelf mushroom comes last of all**, whatever those files say of it: six poplar trees name it and all of them are in one forest, and it takes eight states. It gets what is left over when everything else has been
-served: states of a tripwire on 1.13 to 1.13.2 and 1.17 to 1.21.1, mostly of sugar cane on 1.21.2 to 1.21.4, and mostly of saplings on 1.21.5 to 26.2. **On 1.14 to 1.16.5 there aren't eight left**, so there an armor stand
-shows it, over [a sapling nobody sees](#something-else-under-a-coat).
+served. **From 1.19.3 to 26.2 that is an iron trapdoor**, open and held by a signal: a plate on the same wall, 3 pixels thick, that one bumps into and no hand shuts (`juts` in `match.js`). A click finds it more often than any
+other, and only what sticks out farther is still walked through. An iron trapdoor takes time to dig and the mushroom none, so the server is through at the first hit and the game is told that it broke (`ends` in `dig_speed.calx`).
+Up to 1.20.2 a trapdoor of oxidized copper went as one of iron. It is one of warped wood now, which leaves the iron ones to the mushroom and opens as soon as it is clicked (`hung`). On 1.13 to 1.13.2 and 1.17 to 1.19.2 the mushroom has states of a tripwire.
+**On 1.14 to 1.16.5 there aren't eight left**, so there an armor stand shows it, over [a sapling nobody sees](#something-else-under-a-coat).
 
 **An icicle goes on a lightning rod** from 1.21.9 on, its thicker parts on a cactus and the root of a wet one on wet leaves. No older block has its body: a rod is up to a quarter of a block thinner on each side. The rod stands
 in the middle of the icicle and is as high, so the server is told that the player is beside it or on top of it, as with a carpet below. Its stand-in, dripstone, is moved a little by where it is, and an icicle isn't.
@@ -646,7 +648,7 @@ The game takes everything but the picture from the carrier: what you bump into, 
 takes to dig, the sound, and what a click does before the server has answered. This rules out:
 
 - **another shape:** a stair on a note block would look like a stair and stop you like a cube;
-- **a carrier that opens or does something** in the game's own prediction, such as a trapdoor for a flat thing;
+- **a carrier that opens or does something** in the game's own prediction, such as a wooden trapdoor for a flat thing;
 - **see-through blocks on solid carriers**, above.
 
 A plant can stand anywhere, though: the game leaves it to the server to break one on the wrong ground.

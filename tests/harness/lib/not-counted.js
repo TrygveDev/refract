@@ -70,7 +70,7 @@ export function listOf (all) {
     'as itself. A pack that lent that would make a real block wrong, and under a display it would still be seen.',
     'So a block leaves this list by itself when more becomes possible. How near its stand-in comes isn\'t counted. That could be nearer for some, such as a copper golem statue, but never right.', '',
     '**Still counted as missing** is all that could be done and isn\'t: what is hard, what would cost more than it gives, what is a choice of ours, what nobody has tried, and what is in doubt. For example:', '',
-    '- A block that one walks through and that is solid on 26.4.1, or the other way round, or that breaks too soon, whatever its form. That game has blocks for it. A shelf mushroom on 26.2 is one.',
+    '- A block that one walks through and that is solid on 26.4.1, or the other way round, or that breaks too soon, whatever its form. That game has blocks for it. A pale moss carpet on 1.21.1 is one.',
     '- Wildflowers on 1.21.4. A display of them would hide pink petals, which have their outline. But a field of them would be hundreds of displays, which are only there up close.',
     '- A spear on 1.21.10. That game slows who walks and uses an item to a fifth of their speed, so on foot it can\'t be told that the spear is raised. On a horse it could.',
     '- The music discs some versions lack. They would make the join longer.', '',
