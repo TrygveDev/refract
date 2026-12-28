@@ -2162,7 +2162,7 @@ fn every_item_there_and_back(client: i32) ! Error {
         }
     }
     // Behind them are only further looks of some (`LYING`).
-    assert(looks.items.skip(next).all(|i| i.id >= LYING))
+    assert(looks.items[next..].all(|i| i.id >= LYING))
 }
 
 // `refract:worn`, the pattern of the trim that looks like copper armor.
