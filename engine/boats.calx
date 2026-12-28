@@ -308,7 +308,6 @@ impl Fleet {
         return Vec { x: x, y: y, z: z }
     }
 
-    // The boat the client's own player steers.
     // The number of the next stand. If the client goes by hashes, one that isn't for a hull.
     fn next_one(mut self, hashes: bool) -> i32 {
         loop {
@@ -333,6 +332,7 @@ impl Fleet {
         return false
     }
 
+    // The boat the client's own player steers.
     fn steers(self, b: Boat) -> bool { return not b.riders.is_empty() and b.riders[0] == self.me }
 
     // Finds out which boats are the nearest to `eye`.
