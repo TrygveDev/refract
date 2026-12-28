@@ -1412,7 +1412,7 @@ The chat is what the server says every 200 ms while the discs are fetched, which
 (runs 52377250541, 52377264401, 52377277180, 52377291464, 52381998086 and 52382003700). On 1.21.1 and 1.21.4 what a game loads when it comes back takes up to a tenth of a second more, as it is one pack more.
 
 **Seen** in Mojang's own 1.20.4, 1.20.6, 1.21.1, 1.21.3, 1.21.4 and 1.21.5 (`largest-discs.json`, run 52377380625): fetched while the player plays, with nothing loaded, and each disc in its own recording from the next visit on, after a restart in place too. On
-1.20.4 and 1.21.4 on a server with a pack of its own (run 52377032001), on 1.20.4 and 1.21.5 for a player who says no (run 52374075514), and for one whose game has lost its files (run RUN_LOST). That one sees for a moment that a pack failed. Bots have done
+1.20.4 and 1.21.4 on a server with a pack of its own (run 52377032001), on 1.20.4 and 1.21.5 for a player who says no (run 52374075514), and for one whose game has lost its files (run 52385055217). That one sees for a moment that a pack failed. Bots have done
 the same on all six, on a server without a network at its first start too (run 52377009990).
 
 **Up to 1.20.2 there is no good way.** Such a game holds one pack, and the next one takes its place. It loads each as soon as it is there, and shows a screen over the whole game while it fetches. So the discs would have to be in the one pack, and everybody would wait for them on the way in:
