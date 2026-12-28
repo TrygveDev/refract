@@ -828,15 +828,15 @@ fn a_skeleton_aims_with_its_bow_and_a_zombie_stretches_its_arms() {
 }
 
 // Which mob the first step is told of when the server has `name` come.
-fn comes_as(c: Client, name: str) -> i32 {
+fn comes_as(c: mut Client, name: str) -> i32 {
     var w = Writer.new()
     w.varint(GOLEM)
     w.raw([7; 16])
     w.varint(kind_of(name))
     w.raw([1, 2, 3])
     let body = w.into_bytes()
-    assert(c.l.disguise(c.m, id_of("entity_velocity"), body.copy()) == body)
-    var r = Reader.new(c.l.disguise(c.m, id_of("spawn_entity"), body))
+    assert(c.l.disguise(mut c.m, id_of("entity_velocity"), body.copy()) == body)
+    var r = Reader.new(c.l.disguise(mut c.m, id_of("spawn_entity"), body))
     assert(r.varint()! == GOLEM and r.bytes(16usize)! == [7; 16])
     let kind = r.varint()!
     assert(r.rest() == [1, 2, 3])
@@ -848,12 +848,41 @@ fn comes_as(c: Client, name: str) -> i32 {
 fn behind_a_breeze_is_a_mob_that_does_not_smoke() {
     for (client, breeze) in [(107, "skeleton"), (754, "skeleton"), (764, "skeleton"), (765, "breeze"), (774, "breeze")] {
         var c = joined(client, 8usize)
-        assert(comes_as(c, "breeze") == kind_of(breeze) and comes_as(c, "parched") == kind_of("parched"), "{client}")
+        assert(comes_as(mut c, "breeze") == kind_of(breeze) and comes_as(mut c, "parched") == kind_of("parched"), "{client}")
         // The pack here has no look for a warden, so that is its stand-in as before. And so is every mob for who has no pack.
-        assert(comes_as(c, "warden") == kind_of("warden"), "{client}")
+        assert(comes_as(mut c, "warden") == kind_of("warden"), "{client}")
         c.m.wear([], how_of(client), 0usize)
-        assert(comes_as(c, "breeze") == kind_of("breeze"), "{client}")
+        assert(comes_as(mut c, "breeze") == kind_of("breeze"), "{client}")
     }
+}
+
+// A warden says how angry it is where a golem has its flags, and a game ends the connection over a number there.
+@test
+fn a_mob_that_is_another_one_says_nothing_of_its_own() {
+    for (client, other) in [(107, "iron_golem"), (340, "iron_golem"), (404, "iron_golem"), (754, "iron_golem"), (758, "iron_golem"), (759, "warden")] {
+        var c = joined(client, 8usize)
+        let warden = Mob { kind: kind_of("warden"), look: 0, shadow: 0.9, high: 2.9, layers: [Layer { shape: 0, shines: false, number: MOB_BASE }] }
+        c.m.wear([warden], how_of(client), 8usize)
+        assert(comes_as(mut c, "warden") == kind_of(other), "{client}")
+        // On fire, 80 angry and without a will of its own, in the order of nobody's.
+        let (burns, angry, idle) = ([0u8, 0, 1], [16u8, 1, 80], [15u8, 0, 1])
+        let all = said_of(GOLEM, [burns, angry, idle])
+        let told = c.l.disguise(mut c.m, id_of("entity_metadata"), all.copy())
+        assert(told == (if other == "warden" { all } else { said_of(GOLEM, [burns, idle]) }), "{client}: {to_hex(told)}")
+        // Another mob's is its own, and so is that of the next one with this number.
+        let of_another = said_of(GOLEM + 1, [angry])
+        assert(c.l.disguise(mut c.m, id_of("entity_metadata"), of_another.copy()) == of_another, "{client}")
+        assert(comes_as(mut c, "parched") == kind_of("parched"))
+        assert(c.l.disguise(mut c.m, id_of("entity_metadata"), said_of(GOLEM, [angry])) == said_of(GOLEM, [angry]), "{client}")
+    }
+}
+
+fn said_of(id: i32, entries: List<[u8; 3]>) -> List<u8> {
+    var w = Writer.new()
+    w.varint(id)
+    for e in entries { w.raw([e[0], e[1], e[2]]) }
+    w.u8(0xFF)
+    return w.into_bytes()
 }
 
 @test
