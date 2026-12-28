@@ -216,6 +216,7 @@ The **name** of a mob would hang on the stand-in at its height, and an invisible
 - while the mob rides something or is ridden into place by it, because a carrier can't sit there too,
 - by who steers it, the first of its riders: their game moves the mob before the server knows, and its parts would come behind. A nautilus and a happy ghast are seen by them too, because the server moves these for a client that has
   another mob in their place (`mounts.STEERED`),
+- by everybody who sits on a happy ghast up to 1.19.3: they look down past the stand in its middle, and a game draws none that is out of sight,
 - when there are more mobs near the player than `newer_mobs` in the settings (32 if not changed). The nearest get their looks, looked for twice in a second. Together they have eight displays for each at most, so of 32 bogged, which have
   twelve, 21 are shown (`Likeness.takes`). A display of a mob that moves by the clock counts as two, because it is told anew all the time: of happy ghasts it is 12,
 - for a player who hasn't taken the pack, and until the pack is loaded,
@@ -229,7 +230,8 @@ Games before 1.19.4 have no displays. There each part is an item on the head of 
 `puppets.calx` tells the stands.
 
 **The model** (`bones.worn`) has its joint where a stand's head turns, 1.4385 blocks above its feet, or 0.72575 on a small one. A game makes what a head wears smaller, so the model's `head` transform makes it as much larger. It can be four
-times as large at most, so a mob with a part that would have to be larger can't be shown (`LARGE` in `mobs.js`: the happy ghast).
+times as large at most. A happy ghast's body is four blocks wide and stands on the ground, and would have to be more than six times as large. So what stays with a mob that reaches that far is counted from its middle and not from its feet
+(`middle_of` in `bones.calx`), and 3.2 times is enough. Its harness lies around the body, which a display makes a little smaller for it (`fits`). A stand can't do that, so there the harness is a hundredth larger (`around` in `mobs.js`).
 
 | Games | What is different in their packs |
 |---|---|
