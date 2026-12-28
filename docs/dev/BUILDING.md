@@ -66,9 +66,11 @@ Without that call a translator has the defaults.
 
 1. **The version** goes in `plugin/plugin.toml`, `plugin/calx.toml`, `engine/calx.toml` and `engine/refract.calx`, and `cd tools/brand && node build.js --release <version>`
    draws the picture. The texts go in `docs/dev/releases/<version>/`: `github.md`, `directory.txt` (2,000 characters at most) and `discord.md`. [RELEASE_NEWS](RELEASE_NEWS.md) has the form.
-2. **The file, and everything that plays it**, is one run of GitHub's workflow, from one commit of `main` on which `ci` is green:
+2. **The file, and everything that plays it**, is one run of GitHub's workflow, from one commit of `main` on which `ci` is green. The [compatibility pages](CI.md#the-pages-github-writes) have to be
+   up to date in it, and the run stops at once when they aren't, so have GitHub write them first and take the commit that makes:
 
    ```sh
+   gh workflow run pages.yml
    gh workflow run release-file.yml -f ref=$(git rev-parse origin/main) -f calcite=stable -f before=v<the last version>
    ```
 
@@ -88,7 +90,7 @@ Without that call a translator has the defaults.
 5. **Calcite's plugin directory** takes the same file, see [below](#the-plugin-directory).
 
 **Only a few fixes on top of a release**, while `main` has moved on: `release/<version>` begins at the last commit of `main` that holds nothing else, and takes the rest with `git cherry-pick -x`.
-Version, picture and texts go on it. `ci` runs for pull requests only, so open a draft one to a branch at that first commit (`release/<version>-base`). It is never merged: close it when the version is out.
+Version, picture and texts go on it, and what `node tests/harness/bin/compatibility.js --write` writes. `ci` runs for pull requests only, so open a draft one to a branch at that first commit (`release/<version>-base`). It is never merged: close it when the version is out.
 The round's `ref` is then the branch's commit, and its `--ref` a branch of `main` whose harness still fits the older plugin. What was tested goes to `main` in a pull request of its own.
 
 ### The plugin directory
