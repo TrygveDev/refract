@@ -25,7 +25,7 @@ export function pluginFaults (lines) {
     const own = LINE.exec(l)?.[1]
     if (own) return /^Translation error/.test(own) || /\/(WARN|ERROR)\]/.test(l) ? [own] : []
     const said = /\/(?:WARN|ERROR)\]: (Plugin refract (?!runs native without a sandbox).*)$/.exec(l)?.[1]
-    return said ? [said.replace(/ \(fault \d+ of \d+\).*$/, '')] : []
+    return said ? [said.replace(/ \(fault \d+ (?:of|in) \d+.*$/, '')] : []
   })
 }
 
