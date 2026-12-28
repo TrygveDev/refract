@@ -193,6 +193,28 @@ fn halved(rows: List<u8>, line: usize) -> List<u8> {
     return out
 }
 
+/// `png`, which has a list of its colors and nothing in the first of them alone, with a gray there: for a picture whose models show no such dot. Only the list is another, so a window's
+/// picture, which has 256 by 256, is no work.
+pub fn solid_behind(png: List<u8>) -> List<u8> ! String {
+    if png.len() < 33usize or png[25] != 3 { fail "a picture without a list of its colors" }
+    var out = png[..8].copy()
+    var at = 8usize
+    while at + 12 <= png.len() {
+        let to = at + 12 + usize(u32_be(png, at))
+        if to > png.len() { fail "a picture that ends too soon" }
+        let name = png[at + 4..at + 8]
+        if name == [80, 76, 84, 69] {
+            var colors: List<u8> = [198, 198, 198]
+            colors.extend(png[at + 11..to - 4])
+            chunk(mut out, "PLTE", colors)
+        } else if name != [116, 82, 78, 83] {
+            out.extend(png[at..to])
+        }
+        at = to
+    }
+    return out
+}
+
 fn is_wide(png: List<u8>) -> bool { return png.len() > 24usize and u32_be(png, 16usize) > u32_be(png, 20usize) }
 
 // With a fifth number that is what a color is counted in, and not 255: with a lower one the picture gets brighter.
@@ -369,6 +391,8 @@ fn a_picture_with_a_list_of_colors_gets_another_list() ! String {
     let p = try decode(made)
     assert(made.len() == png.len())
     assert(pixel(p, 0, 0) == (200, 50, 0, 0) and pixel(p, 0, 1) == (255, 128, 0, 255))
+    let full = try decode(try solid_behind(png))
+    assert(pixel(full, 0, 0) == (198, 198, 198, 255) and pixel(full, 0, 1) == (255, 255, 255, 255))
 }
 
 @test

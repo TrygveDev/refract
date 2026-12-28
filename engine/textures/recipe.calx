@@ -56,6 +56,7 @@
 ///              12 a lit picture:     as 2, and brighter (`LIT`)
 ///              13 what is shown:     the layout, and how many times it comes out and for each as 2: only the pieces that some model shows, on a square, and with
 ///                                    a list of its colors. One behind another, all of one length
+///              14 a full picture:    a gray where there is nothing (`solid_behind`)
 /// 3 entries:  1 byte zip method, plus 1 if the bytes are in section 6 and not in the source, 3 bytes path, u32 where the bytes are, u32 the next
 ///             entry with the same path plus 1, u32 where in section 10 the files are that it leads to, or 0, and as a zip has it from the
 ///             CRC-32 to the length of the extra field: 16 bytes
@@ -88,7 +89,7 @@ import textures.bones.{AFLOAT, Afloat, FILLED, FROM_BEHIND, Role, act_of, afloat
 import textures.classes.{Class}
 import textures.cutout.{Cloth, cut_out}
 import textures.looks.{packs, place_of}
-import textures.picture.{Layout, Piece, Seen, dots_of, faint, laid_out, repaint, sheet, squared, tinted}
+import textures.picture.{Layout, Piece, Seen, dots_of, faint, laid_out, repaint, sheet, solid_behind, squared, tinted}
 import textures.shapes.{Given, animations, shape}
 import textures.turned.{turn_models}
 import textures.walks.{Pace, Walk, Wave, looks, pace, waving}
@@ -883,6 +884,9 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>, layout
     }
     if kind == 3 {
         return try faint(plain, try r.u8())
+    }
+    if kind == 14 {
+        return try solid_behind(plain)
     }
     if kind == 5 {
         let how = u32.wrap(try r.varint())
