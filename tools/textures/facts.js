@@ -85,6 +85,26 @@ function enters (box, eye, way) {
   return first <= last && last > 0 ? [first, by] : null
 }
 
+// Whether that line hits one of `boxes`. It is asked for every line, box and state there is, so it makes no lists.
+function hits (boxes, eye, way) {
+  for (const box of boxes) {
+    let first = -Infinity
+    let last = Infinity
+    for (let i = 0; i < 3 && first <= last; i++) {
+      if (Math.abs(way[i]) < 1e-9) {
+        if (eye[i] < box[i] || eye[i] > box[i + 3]) last = -Infinity
+        continue
+      }
+      const one = (box[i] - eye[i]) / way[i]
+      const other = (box[i + 3] - eye[i]) / way[i]
+      first = Math.max(first, Math.min(one, other))
+      last = Math.min(last, Math.max(one, other))
+    }
+    if (first <= last && last > 0) return true
+  }
+  return false
+}
+
 // Eyes one and a half and two and a half blocks away on all sides, for a block at the player's feet, at their
 // head and up to two above it.
 const EYES = [24, 40].flatMap(far => Array.from({ length: 8 }, (_, i) => (i + 0.5) * Math.PI / 4).flatMap(a => [26, 10, -6, -22].map(y => [8 + far * Math.cos(a), y, 8 + far * Math.sin(a)])))
@@ -137,7 +157,7 @@ function sights (real) {
         const [u, v] = [(i + 0.5) / ACROSS, (j + 0.5) / ACROSS]
         const [turn, up] = [ahead + left + u * (right - left), low + v * (high - low)]
         const way = [Math.cos(turn) * Math.cos(up), Math.sin(up), Math.sin(turn) * Math.cos(up)]
-        if (!real.some(b => enters(b, eye, way))) continue
+        if (!hits(real, eye, way)) continue
         // What reaches out of its space, such as a fence, may be hit out there.
         const by = enters(SPACE, eye, way)?.[1]
         if (shut.includes(by * 2 + (way[by] < 0 ? 1 : 0))) continue
@@ -156,7 +176,7 @@ export function missed (real, shown) {
   const { lines, past } = seen.get(real)
   if (!past.has(shown)) {
     const all = lines.reduce((n, l) => n + l[2], 0)
-    past.set(shown, all && lines.filter(([eye, way]) => !shown.some(b => enters(b, eye, way))).reduce((n, l) => n + l[2], 0) / all)
+    past.set(shown, all && lines.filter(([eye, way]) => !hits(shown, eye, way)).reduce((n, l) => n + l[2], 0) / all)
   }
   return past.get(shown)
 }
@@ -181,5 +201,5 @@ export function besideMiddle (real, shown) {
     }))
   }
   const lines = straight.get(real)
-  return lines.length && lines.filter(([eye, way]) => !shown.some(b => enters(b, eye, way))).length / lines.length
+  return lines.length && lines.filter(([eye, way]) => !hits(shown, eye, way)).length / lines.length
 }
