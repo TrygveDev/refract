@@ -272,7 +272,7 @@ async function main () {
   const versions = there.map((p, i) => {
     const { sha1, cloudy, size, files } = done.sizes[i]
     if (`${said.get(p.protocols[0])}` !== `${[sha1, cloudy]}`) throw new Error(`the engine makes other packs for ${p.version}: ${said.get(p.protocols[0])}, not ${[sha1, cloudy]}`)
-    return { version: p.version, protocols: p.protocols, missingItems: p.lacks, items: p.items.length - p.swaps, states: p.states.reduce((n, r) => n + r[1], 0), files, size, sha1, ...(cloudy !== sha1 && { cloudy }), ...(p.chosen && { blocks: p.blocks }), ...shownBy(p.mobs ?? []) }
+    return { version: p.version, protocols: p.protocols, missingItems: p.lacks, items: p.items.filter(({ id }) => id < LYING).length - p.swaps, states: p.states.reduce((n, r) => n + r[1], 0), files, size, sha1, ...(cloudy !== sha1 && { cloudy }), ...(p.chosen && { blocks: p.blocks }), ...shownBy(p.mobs ?? []) }
   })
   // Read back as the game would, unless the same pack made from the same was.
   const wrong = (await Promise.all(there.map(async (p, i) => {
