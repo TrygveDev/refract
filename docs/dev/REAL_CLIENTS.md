@@ -243,7 +243,7 @@ where that is `0 -60 0`. The world is flat unless the scene says otherwise, and 
 | Step | Does |
 |---|---|
 | `{"command": "summon cow 3 -60 3"}` | Types a server command. |
-| `{"stand": [0.5, 0, 0.5], "look": [2.5, 0.5, 0.5]}` | Puts the player there, looking at that point. |
+| `{"stand": [0.5, 0, 0.5], "look": [2.5, 0.5, 0.5]}` | Puts the player there, looking at that point. The first and last number of `stand` need a fraction: the game's `/tp` puts a whole number in the middle of the block, and then the player looks past what you mean. |
 | `{"left": 3000}`, `{"right": 80}`, `{"middle": 80}` | Holds a mouse button for so many milliseconds. `"held": "shift"` holds a key meanwhile. With `"shot": "name"` there is a picture just before the button is let go. |
 | `{"press": "left"}`, `{"release": "left"}` | Holds the left, middle or right mouse button, or a key, while the next steps run, and lets go of it. |
 | `{"key": "e"}`, `{"hold": "w", "ms": 800}` | Presses or holds a key, by its X name (`Escape`, `F5`, `space`). |
