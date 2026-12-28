@@ -4,6 +4,7 @@ module steps.s340_393.moves
 import session.{Seen}
 import state.{Bound, Dir, State}
 import step.{Ctx, Handler, Quick, Table}
+import steps.s340_393.afloat.{carry}
 import steps.s340_393.bubbles.{Way}
 import steps.s340_393.falls.{FLOATS_FROM, LEVITATION, Level}
 import steps.s340_393.store.{Store}
@@ -25,6 +26,7 @@ fn moves(ctx: mut Ctx<Store>, places: bool, turns: bool) ! Error {
     if turns { try ctx.r.skip(8usize) }
     let stands = (try ctx.r.u8()) != 0
     ctx.pass()
+    carry(mut ctx)
     if ctx.words.client >= FLOATS_FROM {
         let flies = ctx.store.lift.flies
         if let level = ctx.store.falls.moved(to?.y, stands, flies) { sink(mut ctx, level) }
@@ -100,12 +102,15 @@ impl Handler<Store> for Flies {
     }
 }
 
-/// `entity_velocity`: a speed the server gives the client's player goes on from what carries them. Mobs get far more of them.
+/// `entity_velocity`: a speed the server gives the client's player goes on from what carries them, and one that floats has that speed from now on. Mobs get far more of them.
 struct Struck {}
 impl Quick<Store> for Struck {
     fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
-        if try r.varint() == store.player {
+        let id = try r.varint()
+        if id == store.player {
             store.lift.strikes(Way { x: f64(try r.i16()) / UNIT, y: f64(try r.i16()) / UNIT, z: f64(try r.i16()) / UNIT })
+        } else if not store.afloat.is_empty() {
+            if let speed = mut store.afloat.find(id) { speed = [try r.i16(), try r.i16(), try r.i16()] }
         }
         return Seen.Same
     }

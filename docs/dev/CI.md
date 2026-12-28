@@ -214,6 +214,8 @@ not from the commit. So a branch that changes a test or a page takes the files o
 down to 1 to 2, all ten sweeps together took 5 to 8 seconds longer, and every sweep said the same. So the sweeps no longer see the engine as the optimized link leaves it. The plugin still goes through it, and the bots,
 the visits and the round before a release play that one.
 
+**No build here is incremental** (`CALX_NO_INCR=1`), though the builds of `main` are there: Calx goes over all of the source and takes from the cache what is the same ([why](TESTING.md#one-test-again-and-again)).
+
 **Windows links on all processors already.** One thread took 262 seconds against 217 (run 51208240954), and leaving out the line numbers 171 against 138 (run 51208705376), so neither was kept.
 
 After each push to `main` the job `tidy` runs `.github/scripts/tidy-caches.mjs`. It deletes all of Calx's builds but the

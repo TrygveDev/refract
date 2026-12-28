@@ -52,16 +52,13 @@ const PARTIALLY_FILTERED: i32 = 2
 const PARAM_SENDER: i32 = 0
 const PARAM_TARGET: i32 = 1
 
-/// The oldest client that shows a wind charge as something without a thrust of its own (`s764_765`).
-const COASTS: i32 = 107
-
 /// `spawn_entity` (vanilla `add_entity`): watched for the velocity of hurting projectiles
 /// (`set_projectile_power`) and for paintings (`BundleDelimiter`). Entity types, block states and the rest are the same in both.
 ///
 /// For a hurting projectile 1.20.6 takes the speed in here for its thrust, 0.1 a tick that way
 /// (`AbstractHurtingProjectile.recreateFromPacket`, 1.20.6 jar), and its server sends a wind charge's,
 /// which is none. 1.21 sends the speed itself. So a wind charge is spawned at rest, and gets its speed
-/// from the `entity_velocity` behind it (`s769_770`). The small fireball that 1.8 is shown can't do without.
+/// from the `entity_velocity` behind it (`s769_770`).
 pub struct SpawnEntity {}
 
 impl Handler<Store> for SpawnEntity {
@@ -79,7 +76,7 @@ impl Handler<Store> for SpawnEntity {
         if kind == PAINTING {
             ctx.store.bare = id
         }
-        let sent = if WIND_CHARGES.contains(kind) and ctx.words.client >= COASTS { Motion { x: 0, y: 0, z: 0 } } else { motion }
+        let sent = if WIND_CHARGES.contains(kind) { Motion { x: 0, y: 0, z: 0 } } else { motion }
         ctx.w.i16(sent.x)
         ctx.w.i16(sent.y)
         ctx.w.i16(sent.z)

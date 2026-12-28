@@ -114,6 +114,23 @@ test('a stand-in that would show may have another state in its place, but not un
   assert.deepEqual(asked, [])
 })
 
+test('a stand-in that is hidden gives way to what is drawn as nothing and acts just as the block does', () => {
+  const [high, low] = [[0, 0, 0, 16, 8, 16], [0, 0, 0, 16, 6, 16]].map(box => ({ collision: [box], outline: [box] }))
+  const under = (stands, found) => {
+    const look = { parts: parts('slab'), shape: shaped(), states: [0], is: high }
+    const { coats } = coated({ newest: jarOf({ slab: SLAB }), client: jarOf({ old: LOW }), left: [{ block: { name: 'new_sensor', looks: [look] } }], under: () => parts('old'), at: id => ({ is: id ? high : stands }), beneath: () => found })
+    return coats[0].unders.get(look)
+  }
+  const empty = { as: 5, carrier: { is: high } }
+  assert.equal(under(low, empty), empty)
+  // One of the client's own is seen through honey, and of a door the older games work out the rest by themselves.
+  assert.equal(under(low, { as: 1 }), undefined)
+  // What is nearer but not the same isn't worth it, and neither is another of the same.
+  assert.equal(under(low, { as: 5, carrier: { is: low } }), undefined)
+  assert.equal(under(low, null), undefined)
+  assert.equal(under(high, empty), undefined)
+})
+
 test('a block that acts otherwise on a carrier gets a coat, if what lies under that acts as it should', () => {
   const [low, high] = [2, 8].map(top => { const box = [[5, 0, 5, 11, top, 11]]; return { collision: [], outline: box } })
   const block = { name: 'new_button', looks: [{ states: [3], is: low }] }
@@ -156,6 +173,24 @@ test('what the game colors by the biome has its picture painted, and nothing els
   assert.deepEqual(shown, [{ gray: 'refract:block/petals_grass', plain: 'block/stem' }, { all: 'block/petals' }])
   assert.deepEqual(files.files.get('assets/refract/textures/block/petals_grass.png'), { kind: 2, file: 'textures/block/petals.png', color: 0x91BD59 })
   assert.ok(!files.files.has('assets/refract/textures/block/stem_grass.png'))
+})
+
+test('a leaf that a stand wears up to 1.14.4 has its picture on one side, as much brighter as the game makes it darker', () => {
+  const leaf = angle => ({ from: [0, 0, 8], to: [16, 16, 8], rotation: { origin: [8, 8, 8], axis: 'y', angle }, shade: false, faces: { north: { uv: [0, 0, 16, 16], texture: '#all' }, south: { uv: [0, 0, 16, 16], texture: '#all' } } })
+  const newest = jarOf({ dripleaf_stem: POST })
+  newest.files.get('models/block/dripleaf_stem.json').elements = [leaf(45), leaf(-45)]
+  const look = { parts: parts('dripleaf_stem'), states: [0], is: { collision: [] } }
+  const made = (protocol, under) => {
+    const files = new Files(newest, jarOf({}), protocol)
+    dressCoats(files, [{ block: { name: 'dripleaf_stem', facts: {}, looks: [look] }, bare: [], unders: new Map([[look, under]]) }])
+    const turned = [...files.files.values()].find(f => f.kind === 6)
+    return [turned.without, [...files.files].filter(([path]) => path.endsWith('.png')).map(([path, f]) => [path, f.kind])]
+  }
+  const [bright, plain] = [[64, [['assets/refract/textures/block/dripleaf_stem_bright.png', 12]]], [0, [['assets/minecraft/textures/block/dripleaf_stem.png', 1]]]]
+  assert.deepEqual([made(498, { as: 5, carrier: true }), made(573, { as: 5, carrier: true }), made(498, { as: 5 })], [bright, plain, plain])
+  // One dot of it, from the front alone, is what the pack's check looks for then.
+  const [both, one] = [false, true].map(once => seen(newest, parts('dripleaf_stem'), newest, once).form.spots)
+  assert.ok(one.length * 2 === both.length && both.length > 0)
 })
 
 test('a coat that is see-through goes as an item the game draws so', () => {

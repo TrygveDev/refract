@@ -484,7 +484,7 @@ what is said of 1.9 (`engine/steps/s047_107/sounds.calx`). A `*` is the same end
 | `entity.snow_golem` | ambient | `entity.snowman.*` (1.9 to 1.12.2) |
 | `entity.squid` | squirt | nothing (1.9 to 1.12.2) |
 | `entity.stray` | ambient, death, hurt, step | `entity.skeleton.*` (1.9 to 1.9.4) |
-| `entity.strider` | ambient, death, hurt, step | `entity.cow.*` (1.9 to 1.15.2) |
+| `entity.strider` | ambient, death, hurt, step | `entity.sheep.*` (1.9 to 1.15.2) |
 | `entity.strider` | happy, retreat, step_lava | nothing (1.9 to 1.15.2) |
 | `entity.strider` | eat | `entity.generic.*` (1.9 to 1.15.2) |
 | `entity.sulfur_cube` | absorb, bounce, bouncy.push, eject, explosive.push, fast_flat.push, fast_sliding.push, high_resistance.push, hot.push, light.push, regular.push, slow_bouncy.push, slow_flat.push, slow_sliding.push, squish, sticky.push | nothing (1.9 to 26.1.2) |

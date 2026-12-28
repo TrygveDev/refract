@@ -103,9 +103,10 @@ export async function make (entry, world, minecraftData) {
     up,
     coats: protocol >= COATS && shaped
   })
-  // What the client draws for a state of the newest game that goes as its stand-in.
+  // What the client has for a state of the newest game that goes as its stand-in, and what it draws for it.
+  const at = id => chosen.states[below(protocol)[id]]
   const drawn = id => {
-    const state = chosen.states[below(protocol)[id]]
+    const state = at(id)
     if (flat) return partsBeside(client, state, id)
     const file = `blockstates/${state.block}.json`
     return client.has(file) ? partsOf(client.json(file), state.props) : null
@@ -119,13 +120,13 @@ export async function make (entry, world, minecraftData) {
     return partsOf(newest.json(`blockstates/${name}.json`), { ...props, ...Object.fromEntries(own) })
   }
   // It is dark in a whole block, and a model of ours is one piece in the middle of it.
-  const moved = id => { const { is } = chosen.states[below(protocol)[id]]; return is.moved || (is.solid && shaped && hasShape(stateOf(id)[0])) }
+  const moved = id => { const { is } = at(id); return is.moved || (is.solid && shaped && hasShape(stateOf(id)[0])) }
   // What a display shows can be off its place as the game's own is. An older game has little under what stands so that a display would hide.
-  const along = (id, look) => { const { is } = chosen.states[below(protocol)[id]]; return !stands && leans(is) === leans(look.is) ? leans(is) : 0 }
-  const lay = (left, most) => coated({ newest, client, left, under: drawn, code, moved, along, whole: stands, beneath: beneath({ newest, client, chosen, protocol, down: below(protocol) }), writes: protocol >= WRITES, most })
+  const along = (id, look) => { const { is } = at(id); return !stands && leans(is) === leans(look.is) ? leans(is) : 0 }
+  const lay = (left, most) => coated({ newest, client, left, under: drawn, at, code, moved, along, whole: stands, beneath: beneath({ newest, client, chosen, protocol, down: below(protocol) }), writes: protocol >= WRITES, most })
   // Displays cost a game little, so there a block needn't be on a carrier that acts otherwise.
   if (chosen && !stands) {
-    const better = betterUnder(chosen.shown, off => lay(off, SHOWS).coats, id => chosen.states[below(protocol)[id]])
+    const better = betterUnder(chosen.shown, off => lay(off, SHOWS).coats, at)
     if (better.length) chosen = chosen.without(better)
   }
   if (flat && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: drawnHere(one.block) }))
