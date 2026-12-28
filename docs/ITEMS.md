@@ -17,17 +17,17 @@ stacks that don't come back whole when a creative player moves them.
 
 | Version | Not in that game | Used alike | Broken | Another kind | Block or item | Held back | Used another way | Stack size | Durability | Material | Known word in English | Changed on the way back |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1.8 to 1.8.9 | 1135 | 1515 | 0 | 161 | 106 | 0 | 29 | 51 | 1 | 183 | 2 | 0 of 31102 |
-| 1.9 | 1105 | 1525 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 189 | 3 | 0 of 31102 |
-| 1.9.1 | 1105 | 1525 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 189 | 3 | 0 of 31102 |
-| 1.9.2 | 1105 | 1525 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 189 | 3 | 0 of 31102 |
-| 1.9.3 to 1.9.4 | 1105 | 1525 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 189 | 3 | 0 of 31102 |
-| 1.10 to 1.10.2 | 1098 | 1525 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 188 | 2 | 0 of 31102 |
-| 1.11 | 1066 | 1542 | 0 | 131 | 97 | 0 | 28 | 34 | 1 | 188 | 3 | 0 of 31102 |
-| 1.11.1 to 1.11.2 | 1065 | 1542 | 0 | 131 | 97 | 0 | 28 | 34 | 1 | 188 | 3 | 0 of 31102 |
-| 1.12 | 1000 | 1543 | 0 | 131 | 97 | 0 | 27 | 34 | 1 | 137 | 3 | 0 of 31102 |
-| 1.12.1 | 1000 | 1543 | 0 | 131 | 97 | 0 | 27 | 34 | 1 | 137 | 3 | 0 of 31102 |
-| 1.12.2 | 1000 | 1543 | 0 | 131 | 97 | 0 | 27 | 34 | 1 | 137 | 3 | 0 of 31102 |
+| 1.8 to 1.8.9 | 1135 | 1515 | 0 | 161 | 106 | 0 | 29 | 51 | 1 | 182 | 2 | 0 of 31102 |
+| 1.9 | 1105 | 1525 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 188 | 3 | 0 of 31102 |
+| 1.9.1 | 1105 | 1525 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 188 | 3 | 0 of 31102 |
+| 1.9.2 | 1105 | 1525 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 188 | 3 | 0 of 31102 |
+| 1.9.3 to 1.9.4 | 1105 | 1525 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 188 | 3 | 0 of 31102 |
+| 1.10 to 1.10.2 | 1098 | 1525 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 187 | 2 | 0 of 31102 |
+| 1.11 | 1066 | 1542 | 0 | 131 | 97 | 0 | 28 | 34 | 1 | 187 | 3 | 0 of 31102 |
+| 1.11.1 to 1.11.2 | 1065 | 1542 | 0 | 131 | 97 | 0 | 28 | 34 | 1 | 187 | 3 | 0 of 31102 |
+| 1.12 | 1000 | 1543 | 0 | 131 | 97 | 0 | 27 | 34 | 1 | 136 | 3 | 0 of 31102 |
+| 1.12.1 | 1000 | 1543 | 0 | 131 | 97 | 0 | 27 | 34 | 1 | 136 | 3 | 0 of 31102 |
+| 1.12.2 | 1000 | 1543 | 0 | 131 | 97 | 0 | 27 | 34 | 1 | 136 | 3 | 0 of 31102 |
 | 1.13 | 901 | 1565 | 0 | 111 | 77 | 0 | 26 | 33 | 1 | 134 | 0 | 0 of 31102 |
 | 1.13.1 | 896 | 1565 | 0 | 111 | 77 | 0 | 26 | 33 | 1 | 134 | 0 | 0 of 31102 |
 | 1.13.2 | 896 | 1565 | 0 | 111 | 77 | 0 | 26 | 33 | 1 | 134 | 0 | 0 of 31102 |
@@ -349,7 +349,6 @@ Told by the tool that digs it best. The game hears from Refract how fast the ser
 | `dried_kelp_block` | hoe as pickaxe | `*_terracotta` | 1.8 to 1.12.2 | Dug at the server's speed. |
 | `cyan_wool_slab` | nothing special as pickaxe | `smooth_stone_slab` | 1.8 to 1.12.2 | Wool has none then, and wood has them in the most colors. |
 | `light_blue_wool_slab` | nothing special as pickaxe | `stone_brick_slab` | 1.8 to 1.12.2 | Wool has none then, and wood has them in the most colors. |
-| `petrified_oak_slab` | pickaxe as axe | `oak_slab` | 1.8 to 1.12.2 | Dug at the server's speed. |
 | `conduit` | pickaxe as nothing special | `beacon` | 1.8 to 1.12.2 | Dug at the server's speed. |
 | `nether_wart_block` | hoe as nothing special | `*_wool` | 1.8 to 1.9.4 | Dug at the server's speed. |
 | `gray_wool_slab` | nothing special as pickaxe | `polished_blackstone_brick_slab` | 1.16 to 1.16.5 | Wool has none then, and wood has them in the most colors. |
