@@ -13,6 +13,7 @@ Up to #849 it is said in [the news of 0.4.0](releases/0.4.0/github.md), which is
 - **The recipe book of 1.13 to 1.21.1 shows what a newer recipe takes as itself** for who has the pack, in the book and on the grid when something is missing. And a player who knows every recipe costs a server less on every version.
 - **A recipe turns white in the recipe book of 1.13 to 1.20.4 when the player has the newer items it takes**, and the book shows it among what can be made. It stayed red, though a click on it worked.
 - Who gets very many recipes at once and stands still has them in the book within a few seconds. Up to 1.18.2 that took 10 to 14 seconds, and up to 1.21.1 7 or 8.
+- Who takes the pack in the middle of a visit sees the newer items as themselves in the recipe book and the stonecutter at once, and not only after joining again.
 
 ## Picture
 

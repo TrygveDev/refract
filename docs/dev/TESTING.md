@@ -1879,6 +1879,8 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
   Played again on `c2c22126f` (run 52240736284) a call is 20 % dearer with the pack, 7 without, 11 in the town and 31 among the newer mobs. There are more calls too, so of a tick Refract takes about a third more with the pack: 13.0 and 16.8 ms.
   Since then the search goes through the chunks only at every fourth block or so, and through what it found there in between (`Around` in `laid.calx`). It takes 36 to 46 % less in five pairs with a profile, and Refract's own code 7 to 14 % less
   (run 52262936818, `b1b3e28a9` and `b8a9ba76d`). Of a tick with the pack that is 11.8 and 11.4 ms, the mean of seven pairs with that run and 52258731396, and nothing in the town.
+  On `82bfacdbc`, which has that and #882, 24 pairs on 24 machines (runs 52277136083 and 52277187642), the middle and in brackets the lowest and the highest. Against 0.3.0 Refract takes 17 % more of a tick with the pack (14 to 19, five pairs,
+  9.5 and 11.1 ms in the middle one), 6 % less without it (11 less to 2 more, five), 15 % more in the town (two) and 19 and 32 % more among 30 newer mobs (two). Against `c2c22126f` it is 6 % less with the pack (4 to 11, five) and 3 % less without (five).
   Don't lay the numbers of two runs beside each other: the same `325b579dd` took 7.4 µs a call on one machine and 12.9 on another.
 - **More than 20 ms in one call** costs a player the connection. It happened 13 times in 86 evenings with 268 million calls
   ([what is known](ROADMAP.md#remaining-work)), and in none of the 37 million calls of the evenings with 50 and 100.

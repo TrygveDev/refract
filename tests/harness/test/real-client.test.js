@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { allowed, fill, librariesOf, offlineUuid, startLine } from '../lib/real-client/mojang.js'
+import { allowed, fill, librariesOf, link, offlineUuid, put, startLine } from '../lib/real-client/mojang.js'
 import { chatPoint, rowsOf } from '../lib/real-client/chat.js'
 import { LOADED, serverList } from '../lib/real-client/client.js'
 import { SPOT, off, place, targets } from '../lib/real-client/clicks.js'
@@ -24,6 +24,25 @@ import { sceneFrom } from '../lib/real-client/scenarios.js'
 import { stopwatch, timesInWords } from '../lib/real-client/times.js'
 import { pixels, readPng } from '../lib/real-client/picture.js'
 import { statesOf } from '../../../tools/textures/data.js'
+
+test('two versions put the same Java in one folder at once', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-java-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const file = path.join(dir, 'bin', 'java')
+  for (let i = 0; i < 2; i++) put(file, 'java', 0o755)
+  assert.equal(fs.readFileSync(file, 'utf8'), 'java')
+  assert.deepEqual(fs.readdirSync(path.dirname(file)), ['java'])
+  const license = path.join(dir, 'legal', 'java.net.http', 'LICENSE')
+  try { link('../java.base/LICENSE', license) } catch (e) {
+    // Windows lets only some users make links, and no game is started there.
+    if (e.code === 'EPERM') return t.skip('no links here')
+    throw e
+  }
+  // Its target isn't there yet, so to `existsSync` neither is the link.
+  assert.equal(fs.existsSync(license), false)
+  link('../java.base/LICENSE', license)
+  assert.equal(fs.readlinkSync(license).replaceAll('\\', '/'), '../java.base/LICENSE')
+})
 
 test('library rules are read as the launcher reads them', () => {
   assert.equal(allowed(undefined), true)

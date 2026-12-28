@@ -67,7 +67,7 @@ Every single version, how each number is counted, and what was played in Mojang'
 - **1.16.5 and older see 256 blocks of height**, from the bottom of the world up, or [from y 0](#true-heights). With [`whole_height = true`](#the-whole-height), which is new, which ones goes with the player.
 - **1.8** opens elytra by pressing jump twice in the air, turns come a little late, and a wall hurts more on a slow line.
 - **On a server in online mode, players on 1.19.2 and older can't chat** until you [change one setting](#chat-on-a-server-in-online-mode).
-- **Many older players take a lot of the server's time.** On GitHub's small machines Refract took 7 to 19 ms of each tick for 20 bots on a mix of versions with the pack, who built and flew about all the time, and
+- **Many older players take a lot of the server's time.** On GitHub's small machines Refract took 7 to 16 ms of each tick for 20 bots on a mix of versions with the pack, who built and flew about all the time, and
   up to a quarter less without it. A tick has 50 ms in all. 50 and 100 bots could play too, but on such a machine the server ran slowly then. [The numbers](../docs/dev/TESTING.md#what-older-players-cost).
 - **A slow server can take some minutes longer to make its packs**, and players on older versions see the usual stand-ins until then. The log may say `Plugin refract ran over its time budget in async`.
   Refract takes that step again, and after three of them it waits for a minute, since Calcite turns a plugin off after five. `newer_sounds = false` in [the settings](#settings) takes the sounds' share of that work away.

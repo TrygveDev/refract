@@ -33,7 +33,7 @@ What somebody saw who looked at whole evenings in Mojang's own games, worst firs
 - **On 1.8 a solid block comes a round trip late right under a block with such a stand, and beside a log that lies.** The game puts nothing there by itself and doesn't say what was clicked, so [Refract works it out](LEGACY_TEXTURES.md#whole-blocks-on-18).
   On top of all of them and beside all others it is there at once. Against a brewing stand nothing goes down there, as that game gives it one of two boxes by what was asked for last. Start: `engine/in_the_way.calx`.
 - **From 1.9 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the blocks no state is left for**, up to 1.19.3 armor stands. With them 1.9.4 shows 856 of 933 newer blocks as
-  themselves, 1.12.2 787 of 863, 1.13.2 649 of 713, 1.14.4 599 of 635, 1.16.5 527 of 548, 1.18.2 411 of 413 and 1.21.1 229 of 251. They are there for the nearest blocks: 1,024 displays at most, up to 256 blocks
+  themselves, 1.12.2 787 of 863, 1.13.2 649 of 713, 1.14.4 599 of 635, 1.16.5 527 of 548, 1.18.2 411 of 413 and 1.21.1 250 of 251. They are there for the nearest blocks: 1,024 displays at most, up to 256 blocks
   away, and up to 1.19.3 512 stands, up to 32. Farther off, or in a city of newer stairs, a player sees the stand-ins. *Seen* in Mojang's own game. What still goes
   as something else is hanging signs up to 1.13.2 and three kinds of them on 1.19.3 and 1.19.4, the lit candles of 1.16.5 and older, pointed dripstone up to 1.16.5, chains up to 1.16.1 (the iron one up to 1.15.2), the vines of the Nether up to 1.15.2 and grindstones up to 1.13.2. For the others that are smaller than their stand-in
   the client [gets something else under them](LEGACY_TEXTURES.md#something-else-under-a-coat). What keeps these from it: a lit candle needs something that can be aimed at and gives light, or the room is dark once the display is there, a chain and a grindstone something as thin and as hard to walk into,
@@ -68,6 +68,10 @@ What somebody saw who looked at whole evenings in Mojang's own games, worst firs
 - **The first player on 1.20.3 to 1.21.8 beside a server's own pack of an old format** plays that visit without the newer textures. Those games hold both packs, but
   need a copy of the server's with a format they can read, and it is made when the first of them comes. Up to 1.20.2 they get it while they play. Begun on the
   branch `textures/copy-while-playing`.
+- **Cauldrons of lava and powder snow don't match the others** up to 1.12.2: the pack gives them today's sides, and the empty one and the one with water have that game's own. *Seen* on 1.10.2 and 1.11.2 (run 52277201871). The
+  recipe could take the sides from the game's own cauldron there.
+- **A download that the game drops by itself** leaves a player without the pack until they join again. *Seen* once on 1.21.3 (run 52287164771): a `ConcurrentModificationException`, as the thread that downloads goes through the game's
+  notices while another one comes, such as the one about chat messages at the join (*read* in the game's own log). The game says that it failed, so Refract could offer the pack once more. Start: `FAILED` in `engine/steps/s777_778/packs.calx`.
 - **Three items are lit a little differently in a slot** up to 1.16.5: `calibrated_sculk_sensor`, `shelf_mushroom` and `decorated_pot`.
   *Seen in Mojang's own client.* Those games can't light them from the front, see [LEGACY_TEXTURES](LEGACY_TEXTURES.md).
 
@@ -95,7 +99,6 @@ packets. What is left:
 - **What a furnace, a blast furnace or a smoker makes of a newer item is red in the recipe book** from 1.17 to 1.20.4 though the player has it, such as charcoal for who has logs of pale oak. A click on it works. Up to 1.20.4 the game
   counts no stack with a name, so it is told of a recipe that takes newer items a second time without those (`engine/steps/s767_768/makeable.calx`). From 1.17 on it hides a recipe to cook that takes nothing (`Recipe.isIncomplete`, 1.17.1 jar). *Read in the jars.*
 - **A recipe is white in the recipe book for who has what stands in for a newer item it takes**, such as bricks for copper ingots, on every version older than the item. A click shows what is missing. The game compares the item alone. *Read in the jars.*
-- **Who takes the pack in the middle of a visit keeps the recipe book as it was** until they join again, on every version. *Read in code.*
 - **A hotbar saved in creative mode forgets enchantments in full boxes** if it was saved while many boxes were in sight and is loaded
   on another day. *Read in code.* Why is in [MAPPINGS](MAPPINGS.md), "Creative stacks".
 - **A creative player who picks an item off a frame** on 1.21.3 or older gets it without what the version doesn't know. The game
@@ -118,7 +121,10 @@ packets. What is left:
     - Any speed above 0 is too much for a hardness of 0, so another stand-in is the only other way. That is why infested stone is plain stone from 1.13 to 1.16.5.
   - A stand-in that is only softer than the block is in sight again after 1.5 seconds, and a player who holds the button digs it as on 26.4.1 (*seen* in Mojang's own
     1.8.9, 1.12.2, 1.16.5, 1.19.2, 1.20.4 and 1.21.1, scene `button-held.json`).
-  - A block that takes the client four ticks or less by itself can be gone before the help is there. It comes back once. With the texture
+    Shears cut leaves at one click, so that goes for what is shown as leaves too, up to 1.18.2 (*seen* in 1.13.2 and 1.16.5, also with 100 ms there and back,
+    scene `shears-on-what-goes-as-leaves.json`).
+  - A block that takes the client four ticks or less by itself can be gone before the help is there. It comes back once, up to 1.18.2 only if the server needs another
+    1.5 seconds for it: with 100 ms there and back a sword on what goes as leaves is that quick (*seen* in 1.13.2 and 1.16.5). With the texture
     pack that is, on 1.19 to 1.19.4, what goes as a chorus flower or as cherry leaves: cherry and pale oak planks, pale oak wood, copper grates and
     trial spawners. `cost` in `tools/textures/match.js` could prefer a carrier that is slower than the block over one that is faster.
   - While a dig is hurried, the arm of a client before 1.20.5 swings too fast to be seen, from about twice the speed on. *Seen* in
@@ -217,6 +223,8 @@ packets. What is left:
 - **A player whose weight a plugin changed** climbs ladders and swims as with an ordinary one up to 1.20.4, and so does who wears elytra (`engine/weight.calx`). A level comes a round trip after the move it goes by, so the start of each
   jump is as ever: a quarter of the weight gives 3.2 to 3.5 blocks of 3.7 at 0 ms, and mostly 2.8 to 3.5 at 100 ms. 1.8 has to be told each speed. There a line that comes unevenly makes such a jump jerk, and a heavier player jumps
   nearly as high as ever on a slow one and only comes down faster.
+- **Who rides and is turned by the server looks straight ahead again** on 1.16 to 1.16.5. *Seen* on 1.16.5 (run 52279217681). Those games get off with every `position`, so the step seats them again right behind it
+  (*read in code*, `send_player` in `engine/steps/s754_755/shift.calx`), and after that they look ahead. Only a command or a plugin turns somebody who rides.
 - **1.8 has no off hand.** What is there can't be seen or used, but for a shield, which goes up when the player blocks with a sword (`steps/s047_107/off_hand.calx`). Its inventory has no slot for it, and the game holds one
   thing at a time.
 - **A geyser doesn't throw up a boat or a mount** the player steers, up to 26.1. The server leaves that to the game of who steers, and those have no geysers. The player alone is pushed by an explosion that is nothing else (`engine/geysers.calx`),
@@ -350,7 +358,7 @@ out. All *read in the client's files* unless it says otherwise.
   runs Linux programs only, so it takes such a computer, or a whole Windows inside qemu.
 - **The Linux ARM64 library is only played in drag and drop**, on GitHub's machines: every version joins once, and a restart. The 52 whole sessions and Mojang's own client run on x64 alone, and how long
   a call takes on a small ARM machine isn't measured. Start: `sessions` in `.github/workflows/release-file.yml`.
-- **`evening-more` isn't played with the pack on ten versions between 1.10.2 and 1.21.1 yet**, and nobody has played an evening without the pack on 1.20.6 or from 1.21.5 on. [EVENINGS](EVENINGS.md#the-scenes) has the list.
+- **Five of the nine evenings aren't played without the pack** on 1.20.6 and from 1.21.5 on, and none on 1.21.3, 1.21.6, 1.21.10, 26.1.2 and 26.3. The four that were showed nothing new. [EVENINGS](EVENINGS.md#the-scenes) has the list.
 - **The audit of meanings** asks of every number in a packet whether it still says the same to an older game. [Every entity](TESTING.md#every-entity) does it in `ci` for the data of each mob and boat, with the pack and without, and
   [`semantics.js`](TESTING.md#the-meaning-of-every-field) for one step at a time, when somebody runs it. Read against the jars in December 2026 and in order: map colors, `craft_progress_bar`, types of command arguments, the `MC|*` channels, `edit_book`,
   paintings and orbs, what comes with the login, biomes with a particle the client lacks, world events, and the numbers in the engine's own tables. Not in a check yet: what a mob does with a number that is no mood, such as a ravager's roar.

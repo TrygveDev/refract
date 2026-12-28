@@ -66,6 +66,16 @@ impl Handler<Store> for PlayerAction {
     }
 }
 
+/// `displayed_recipe` (vanilla `recipe_book_seen_recipe`): the player has looked at a new recipe.
+pub struct SeenRecipe {}
+
+impl Handler<Store> for SeenRecipe {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.store.learned.seen(try ctx.r.varint())
+        ctx.pass()
+    }
+}
+
 /// `block_place` (vanilla `use_item_on`), unchanged: the hand, the block and the side of it. The
 /// client may have opened a door, or built on that side, and changed the blocks around either
 /// (`Look.turns`).
