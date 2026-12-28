@@ -18,8 +18,13 @@
 /// The newest game shows the line up to ten blocks away, and some names only to who aims at the figure. Where the player is and looks isn't known here, so
 /// `captions` changes the figure's data to what the player sees now, before the first step.
 ///
-/// What an older game can't show: a skin that isn't signed by Mojang, and one the server only knows by the name of its owner, which a newer game looks up by itself. A skin
-/// that changes while the player is there stays the old one.
+/// A skin the server only knows by the name or the UUID of its owner a newer game looks up by itself, and it changes a skin at any time. An older one does neither. So `skins`
+/// puts what the host found into the profile, before the first step, and has a mannequin go and come again when its skin is another.
+///
+/// Without a skin of its own a mannequin has one of the game's eighteen, by the UUID in its profile, and Alex while a skin loads or if there is no UUID (`ClientMannequin` and
+/// `DefaultPlayerSkin`, 26.4.1 jar). An older game goes by the UUID of the player, so the figure gets one that comes to the same.
+///
+/// What an older game can't show: a skin that isn't signed by Mojang, and one from a resource pack.
 module steps.s772_773.figures
 
 import nbt.tag.{Form, write}
@@ -27,7 +32,7 @@ import std.nbt.{Tag}
 import step.{Ctx}
 import steps.s772_773.store.{ARMOR_STAND_772, Coming, Figure, INTERACTION_772, MANNEQUIN, Plate, Store, metadata_index}
 import types.metadata
-import wire.{MAX_STRING, Reader, Uuid, Writer}
+import wire.{MAX_STRING, Reader, Uuid, Writer, from_hex}
 
 /// 1.21.8's type for a player (registry report).
 const PLAYER_772: i32 = 149
@@ -58,6 +63,16 @@ const ON_TOP: i32 = 764
 
 /// The first client (1.19.3) with eighteen skins for who has none. One before it has two.
 const EIGHTEEN: i32 = 761
+
+/// Those eighteen: nine with slim arms, which are 3 dots wide, and the same with wide ones (`DefaultPlayerSkin.DEFAULT_SKINS`, the same in 1.19.3, 1.21.8 and 26.4.1). A profile
+/// can name one by its texture.
+const NINE: [str; 9] = ["alex", "ari", "efe", "kai", "makena", "noor", "steve", "sunny", "zuri"]
+const OF_SLIM: str = "minecraft:entity/player/slim/"
+const OF_WIDE: str = "minecraft:entity/player/wide/"
+const ALEX: i32 = 0
+const STEVE: i32 = 6
+const WIDE: i32 = 9
+const ALL: i32 = 18
 
 /// The most significant half of the UUID of what shows a name. The other is its ID.
 const PLATES: i64 = 0x3C1A7E5D90B24F68
@@ -105,10 +120,15 @@ struct Said {
     pose: i32? = none
     /// The line below the name, a component, or nothing.
     line: List<u8>? = none
-    /// The properties of the profile, as an entry has them.
-    properties: List<u8>? = none
+    skin: Skin? = none
     /// The rest, for the player it is shown as.
     rest: List<u8> = []
+}
+
+/// The skin of a mannequin: the properties of its profile, as an entry has them, and which of the eighteen it has without them.
+struct Skin {
+    properties: List<u8> = [0]
+    usual: i32 = ALEX
 }
 
 /// The name of figure `id` in the list of players and in its team: 16 characters that draw nothing.
@@ -377,13 +397,12 @@ fn forget(ctx: mut Ctx<Store>, ids: List<i32>, teams: bool) {
 fn appear(ctx: mut Ctx<Store>, it: own Coming, said: Said) {
     // One the server puts up again without taking it away.
     forget(mut ctx, [it.id], true)
-    // An older game picks a skin for who has none by their UUID, and the newest one shows every mannequin without as Alex.
-    let bare = if let its = said.properties { its[0usize] == 0 } else { true }
-    let uuid = if bare { as_alex(it.uuid, ctx.words.client) } else { it.uuid.copy() }
+    let skin = if let its = said.skin { its.copy() } else { Skin {} }
+    let uuid = looks_like(it.uuid, skin.usual, ctx.words.client)
     var entry = Writer.new()
     entry.raw(uuid)
     entry.string(label(it.id), 16)
-    if let its = said.properties { entry.raw(its) } else { entry.varint(0) }
+    entry.raw(skin.properties)
     // Survival, not in the list, no latency.
     entry.varint(0)
     entry.bool(false)
@@ -400,13 +419,16 @@ fn appear(ctx: mut Ctx<Store>, it: own Coming, said: Said) {
     ctx.to_client("spawn_entity", w)
 }
 
-/// `uuid` with other last four bytes, so that a client of protocol `client` picks Alex by it: the first of eighteen, or up to 1.19.2 the second of two
-/// (`DefaultPlayerSkin`, 1.19.2 and 1.21.8 jars). It goes by all four parts, one over the other (`UUID.hashCode`).
-fn as_alex(uuid: List<u8>, client: i32) -> List<u8> {
+/// `uuid` with other last four bytes, so that a client of protocol `client` picks skin `usual` of the eighteen by it. It goes by all four parts, one over the other
+/// (`UUID.hashCode`). Up to 1.19.2 there is Steve for an even one and Alex for an odd one (`DefaultPlayerSkin`, 1.19.2 and 1.21.8 jars).
+fn looks_like(uuid: List<u8>, usual: i32, client: i32) -> List<u8> {
+    let which = usual % WIDE
+    let alex = which == ALEX or (which != STEVE and usual < WIDE)
+    let wanted = if client >= EIGHTEEN { usual } else if alex { 1 } else { 0 }
     var out = uuid[0usize..12usize]
     for i in 0usize..4 {
-        let first = if i == 3 and client < EIGHTEEN { 1u8 } else { 0u8 }
-        out.push(first ^ uuid[i] ^ uuid[i + 4] ^ uuid[i + 8])
+        let last = if i == 3 { u8.wrap(wanted) } else { 0u8 }
+        out.push(last ^ uuid[i] ^ uuid[i + 4] ^ uuid[i + 8])
     }
     return out
 }
@@ -509,7 +531,7 @@ fn read_said(ctx: mut Ctx<Store>) -> Said ! Error {
                 continue
             },
             PROFILE => {
-                said.properties = some(try properties(bytes))
+                said.skin = some(try skin_of(bytes))
                 continue
             },
             _ => {},
@@ -525,16 +547,23 @@ fn read_said(ctx: mut Ctx<Store>) -> Said ! Error {
     return said
 }
 
-// The properties of a `ResolvableProfile` (`types.item.profile`): of a whole profile, a UUID, a name and them, or of a
-// partial one, where the name and the UUID can be missing. A player's entry has them in the same form.
-fn properties(profile: own List<u8>) -> List<u8> ! Error {
+// The skin in a `ResolvableProfile` (`types.item.profile`): of a whole profile, a UUID, a name and the properties, or of a
+// partial one, where the name and the UUID can be missing. A player's entry has the properties in the same form. Behind them comes what takes the place of the skin's
+// parts (`PlayerSkin.Patch`, 26.4.1 jar): textures for the body, the cape and the elytra, and whether the arms are slim.
+fn skin_of(profile: own List<u8>) -> Skin ! Error {
     var r = Reader.new(profile)
+    var uuid: Uuid? = none
     if try r.present() {
-        try r.skip(16usize)
+        uuid = some(try r.uuid())
         _ = try r.string(MAX_STRING)
     } else {
-        if try r.present() { _ = try r.string(MAX_STRING) }
-        if try r.present() { try r.skip(16usize) }
+        // One with a UUID alone is still looked for (`skins`).
+        let named = try r.present()
+        if named { _ = try r.string(MAX_STRING) }
+        if try r.present() {
+            let its = try r.uuid()
+            if named { uuid = some(its) }
+        }
     }
     var w = Writer.new()
     let n = try r.count(MAX_LIST)
@@ -546,11 +575,67 @@ fn properties(profile: own List<u8>) -> List<u8> ! Error {
         w.present(signed)
         if signed { w.string(try r.string(MAX_STRING), MAX_STRING) }
     }
-    return w.into_bytes()
+    // While it loads, the figure is Alex.
+    var skin = Skin { properties: w.into_bytes(), usual: if n > 0usize { ALEX } else { by_uuid(uuid) } }
+    let body: String? = if try r.present() { some(try r.string(MAX_STRING)) } else { none }
+    for _ in 0..2 { if try r.present() { _ = try r.string(MAX_STRING) } }
+    let slim: bool? = if try r.present() { some(try r.bool()) } else { none }
+    if let texture = body {
+        let wide = texture.starts_with(OF_WIDE)
+        if wide or texture.starts_with(OF_SLIM) {
+            let named = texture[OF_SLIM.len()..texture.len()]
+            if let which = NINE.position(|one| named == one) {
+                // The arms stay as they would be without this texture.
+                let thin = slim ?? (if n == 0usize { skin.usual < WIDE } else { not wide })
+                skin = Skin { usual: i32.wrap(which) + (if thin { 0 } else { WIDE }) }
+            }
+        }
+    } else if n == 0usize {
+        if let arms = slim { skin.usual = skin.usual % WIDE + (if arms { 0 } else { WIDE }) }
+    }
+    return skin
+}
+
+// Which of the eighteen the newest game picks for a UUID.
+fn by_uuid(uuid: Uuid?) -> i32 {
+    let id = uuid else return ALEX
+    let both = id.most ^ id.least
+    let hash = i32.wrap(both >> 32) ^ i32.wrap(both)
+    return ((hash % ALL) + ALL) % ALL
 }
 
 @test
 fn every_figure_has_a_name_of_its_own_that_draws_nothing() {
     assert(label(0x3E8) == "§0§0§0§0§0§3§e§8" and label(0x3E8).utf16_len() == 16usize)
     assert(label(1) != label(16) and team(2147483647).len() <= 16usize)
+}
+
+@test
+fn a_figure_without_a_skin_has_the_one_the_newest_game_picks() ! Error {
+    let mine: List<u8> = [7, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    for usual in 0..ALL {
+        var r = Reader.new(looks_like(mine, usual, 772))
+        assert(by_uuid(some(try r.uuid())) == usual)
+    }
+    // Up to 1.19.2 the last bit of the same says it, which is 1 for Alex.
+    for (usual, odd) in [(ALEX, 1), (3, 1), (STEVE, 0), (WIDE, 1), (WIDE + 2, 0), (WIDE + STEVE, 0)] {
+        var r = Reader.new(looks_like(mine, usual, 760))
+        let id = try r.uuid()
+        let both = id.most ^ id.least
+        assert((i32.wrap(both >> 32) ^ i32.wrap(both)) & 1 == odd, "{usual}")
+    }
+}
+
+@test
+fn a_profile_can_name_one_of_the_games_own_skins() ! Error {
+    // Nothing known of the player, then a texture, no cape, no elytra, and maybe the arms.
+    for (texture, arms, usual) in [("minecraft:entity/player/wide/steve", "00", STEVE), ("minecraft:entity/player/wide/steve", "0100", WIDE + STEVE), ("minecraft:entity/player/slim/kai", "00", 3), ("minecraft:entity/player/wide/zuri", "0101", 8), ("other:mine", "00", ALEX)] {
+        var w = Writer.new()
+        w.raw([0, 0, 0, 0, 1])
+        w.string(String(texture), MAX_STRING)
+        w.raw([0, 0])
+        w.raw(from_hex(String(arms)))
+        let skin = try skin_of(w.into_bytes())
+        assert(skin.usual == usual and skin.properties == [0], "{texture}")
+    }
 }

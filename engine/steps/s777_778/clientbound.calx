@@ -415,12 +415,16 @@ impl Handler<Store> for BlockChange {
         let at = try ctx.r.position(ctx.from)
         let state = try ctx.r.varint()
         let glowed = ctx.store.obstacles.set(at, state)
+        // The server answers a click with the block twice. A second chunk for it would only have the next one wait.
+        let again = ctx.store.lights.with_chunks() and ctx.store.coats.worn(at) == state
         ctx.store.coats.set(at, state)
         if ctx.store.boards.set(at, state) { ctx.store.coats.bares(at, false) }
         ctx.store.shelves.set(at, state)
         var glow = Glow {}
-        glow.add(at, glowed)
-        ctx.store.lights.set(mut glow, at, state)
+        if not again {
+            glow.add(at, glowed)
+            ctx.store.lights.set(mut glow, at, state)
+        }
         if is_trial(state) { ctx.store.trials = [(at, state)] }
         book_gone(mut ctx, at, state)
         if ctx.store.changed(at, is_fire(state)) {

@@ -41,7 +41,7 @@ const shaped = shape => ({ shape: 'model', tinted: false, ...shape })
 /** What comes of a block that is drawn as `real` and goes as `standIn`, one look for each of its states. */
 function over (real, standIn, { name = 'new_block', ...own } = {}) {
   const [newest, client] = [jarOf(real), jarOf(standIn)]
-  const looks = Object.keys(real).map((name, i) => ({ parts: parts(name), shape: shaped(), states: [i] }))
+  const looks = Object.keys(real).map((name, i) => ({ parts: parts(name), shape: shaped(), states: [i], is: {} }))
   const { coats, not } = coated({ newest, client, left: [{ block: { name, looks } }], under: id => parts(Object.keys(standIn)[id]), ...own })
   return coats.length ? coats[0].bare.map(look => look.states[0]) : not[0].why
 }
@@ -96,10 +96,21 @@ test('a coat goes along with a stand-in that the game draws as far off its place
   assert.equal(laid(() => 0), 'shows')
   assert.deepEqual(laid(() => 1), [4, 4])
   assert.deepEqual(laid(id => id + 1), [4, 8])
+  // So it does over one drawn as nothing, which a stand gets in place of one that hides as well.
+  const over = (moved, old, more) => {
+    const looks = [{ parts: parts('spike'), shape: shaped(), states: [0], is: { collision: [[0, 0, 0, 12, 16, 12]], moved, outline: [[0, 0, 0, 12, 16, 12]] } }]
+    const [newest, client] = [jarOf({ spike: POST }), jarOf({ old })]
+    const { coats } = coated({ newest, client, left: [{ block: { name: 'new_spike', looks, facts: {} } }], under: () => parts('old'), beneath: () => ({ as: 7, carrier: { is: {} } }), ...more })
+    const { patterns, unders } = dressCoats(new Files(newest, client, 767), coats)
+    return [...unders, ...patterns.flatMap(states => states.map(([code]) => code))]
+  }
+  assert.deepEqual([over(true, SLAB), over(false, SLAB)], [[7, 16 + 4 + 2], [7, 16 + 2]])
+  const goes = { moved: () => true, along: () => 1 }
+  assert.deepEqual([over(true, POST, { ...goes, stands: true }), over(true, POST, goes)], [[7, 16 + 4 + 2], [4]])
 })
 
 test('a stand-in that would show may have another state in its place, but not under a sign', () => {
-  const lies = { as: 7, carrier: {} }
+  const lies = { as: 7, carrier: { is: {} } }
   const asked = []
   const beneath = given => (block, look, coat) => { asked.push([block.name, look.states, coat.form.spots.length > 0]); return given }
   assert.deepEqual(over({ low: LOW }, { old: SLAB }, { beneath: beneath(lies) }), [])
@@ -168,7 +179,7 @@ test('what the game colors by the biome has its picture painted, and nothing els
   assert.ok(!files.files.has('assets/refract/textures/block/stem_grass.png'))
 })
 
-test('a leaf that a stand wears up to 1.14.4 has its picture on one side, as much brighter as the game makes it darker', () => {
+test('a leaf that a stand wears is as much brighter as the game makes it darker, and has its picture on one side up to 1.14.4', () => {
   const leaf = angle => ({ from: [0, 0, 8], to: [16, 16, 8], rotation: { origin: [8, 8, 8], axis: 'y', angle }, shade: false, faces: { north: { uv: [0, 0, 16, 16], texture: '#all' }, south: { uv: [0, 0, 16, 16], texture: '#all' } } })
   const newest = jarOf({ dripleaf_stem: POST })
   newest.files.get('models/block/dripleaf_stem.json').elements = [leaf(45), leaf(-45)]
@@ -179,11 +190,38 @@ test('a leaf that a stand wears up to 1.14.4 has its picture on one side, as muc
     const turned = [...files.files.values()].find(f => f.kind === 6)
     return [turned.without, [...files.files].filter(([path]) => path.endsWith('.png')).map(([path, f]) => [path, f.kind])]
   }
-  const [bright, plain] = [[64, [['assets/refract/textures/block/dripleaf_stem_bright.png', 12]]], [0, [['assets/minecraft/textures/block/dripleaf_stem.png', 1]]]]
-  assert.deepEqual([made(498, { as: 5, carrier: true }), made(573, { as: 5, carrier: true }), made(498, { as: 5 })], [bright, plain, plain])
+  const [bright, plain] = [[['assets/refract/textures/block/dripleaf_stem_bright.png', 12]], [['assets/minecraft/textures/block/dripleaf_stem.png', 1]]]
+  assert.deepEqual([made(498, { as: 5, carrier: true }), made(498, { as: 5 })], [[64 + 256, bright], [256, plain]])
+  assert.deepEqual([made(573, { as: 5, carrier: true }), made(761, { as: 5 })], [[256, bright], [256, bright]])
+  // It lies so that the game takes it to look north or south, flat in x from 1.14 on and leaning back on 1.13. Before that it looks there anyway.
+  assert.deepEqual([made(404, { as: 5, carrier: true }), made(340, { as: 5, carrier: true })].map(([without]) => without), [64 + 512, 64])
   // One dot of it, from the front alone, is what the pack's check looks for then.
-  const [both, one] = [false, true].map(once => seen(newest, parts('dripleaf_stem'), newest, once).form.spots)
+  const [both, one] = [0, 64].map(how => seen(newest, parts('dripleaf_stem'), newest, how).form.spots)
   assert.ok(one.length * 2 === both.length && both.length > 0)
+})
+
+test('what else a plant has, and how it looks from afar, leaves its leaves as bright', () => {
+  const plane = (angle, faces) => ({ from: [0, 0, 8], to: [16, 16, 8], rotation: { origin: [8, 8, 8], axis: 'y', angle }, shade: false, faces: Object.fromEntries(faces.map(side => [side, { uv: [0, 0, 16, 16], texture: '#leaf' }])) })
+  const bright = ({ faces = ['north', 'south'], beside = [], about, x }) => {
+    const newest = jarOf({ pitcher: POST, pod: POST })
+    newest.files.set('models/block/pitcher.json', { textures: { leaf: 'block/pitcher', pod: 'block/pod' }, elements: [plane(45, faces), plane(-45, faces), ...beside] })
+    if (about) newest.files.set('textures/block/pitcher.png.mcmeta', about)
+    const look = { parts: [{ model: 'block/pitcher', ...x && { x } }], states: [0], is: { collision: [] } }
+    const files = new Files(newest, jarOf({}), 340)
+    dressCoats(files, [{ block: { name: 'pitcher', facts: {}, looks: [look] }, bare: [], unders: new Map([[look, { as: 5, carrier: true }]]) }])
+    return [...files.files.keys()].filter(f => f.endsWith('_bright.png')).map(f => f.split('/').at(-1))
+  }
+  const its = ['pitcher_bright.png']
+  const box = texture => ({ from: [3, 0, 3], to: [13, 5, 13], faces: Object.fromEntries(SIDES.map(side => [side, { texture }])) })
+  assert.deepEqual(bright({}), its)
+  assert.deepEqual(bright({ about: { texture: { mipmap_strategy: 'strict_cutout' } } }), its)
+  assert.deepEqual(bright({ about: { animation: {} } }), [])
+  // Mojang's pitcher plant has the edges of its leaves too, which have no width, and its crop a pod with pictures of its own.
+  assert.deepEqual(bright({ faces: SIDES }), its)
+  assert.deepEqual(bright({ beside: [box('#pod')] }), its)
+  assert.deepEqual(bright({ beside: [box('#leaf')] }), [])
+  // On a wall one of the two planes looks up, and has its light without that.
+  assert.deepEqual([90, 180, 270].map(x => bright({ x })), [[], its, []])
 })
 
 test('a coat that is see-through goes as an item the game draws so', () => {
@@ -206,6 +244,21 @@ test('a block one sees through that only has cracks its stand-in lacks gets thos
   const { patterns } = dressCoats(files, coats)
   assert.deepEqual(patterns, [[[0, 1, 2, 3, 4, 5, 6].map((n, i) => i ? packed(n - 1, n) : 0)]])
   assert.deepEqual(files.files.get('assets/refract/models/coat/north/cracks_cracked.json').json.elements, [{ from: [11, 13, -0.003], to: [13, 16, -0.003], faces: { north: { uv: [3, 0, 5, 3], texture: '#all' } } }])
+})
+
+test('a whole block is shown side by side on displays too, but not where the client has it right', () => {
+  const BLOCK = [[0, 0, 0], [16, 16, 16]]
+  const [newest, client] = [jarOf({ bulb: BLOCK, slate: BLOCK }), jarOf({ lamp: [...BLOCK, () => 254], slate: BLOCK })]
+  const on = (name, under, own) => {
+    const look = { parts: parts(name), shape: shaped({ shape: 'cube', veil: 0 }), states: [0], is: { collision: [[0, 0, 0, 16, 16, 16]] } }
+    return coated({ newest, client, left: [{ block: { name, facts: {}, looks: [look] } }], under: () => parts(under), ...own })
+  }
+  const files = new Files(newest, client, 763)
+  assert.deepEqual(dressCoats(files, on('bulb', 'lamp').coats).patterns, [[[0, 1, 2, 3, 4, 5, 6].map((n, i) => i ? packed(n - 1, n) : 0)]])
+  assert.equal(on('slate', 'slate').not[0].why, 'cube')
+  assert.equal(on('bulb', 'lamp', { right: id => id === 0 }).not[0].why, 'cube')
+  // An armor stand shows it either way.
+  assert.equal(on('slate', 'slate', { stands: true }).coats.length, 1)
 })
 
 /** A jar with two upright planes from corner to corner under each name, and what of the picture on them shows. */
@@ -411,11 +464,11 @@ test('what lies under the lid of a chest is asked for where a display can turn i
   const model = 'refract:code/chest_single_copper'
   const newest = jarOf({ chest: SLAB })
   newest.files.set(`models/${model}.json`, { ...newest.json('models/block/chest.json'), hinge: [8, 9, 1] })
-  const lies = (parts, whole) => {
+  const lies = (parts, stands) => {
     const asked = []
     const look = { parts, shape: shaped(), states: [0] }
     const { coats: [{ unders, bare }] } = coated({
-      newest, client: jarOf({}), left: [{ block: { name: 'copper_chest', looks: [look] } }], under: () => null, code: () => [{ model }], whole, beneath: (...given) => { asked.push(given[3]); return { as: 7 } }
+      newest, client: jarOf({}), left: [{ block: { name: 'copper_chest', looks: [look] } }], under: () => null, code: () => [{ model }], stands, beneath: (...given) => { asked.push(given[3]); return { as: 7 } }
     })
     return [asked, unders.get(look)?.as, bare.length]
   }

@@ -22,10 +22,10 @@ import turning.{PI}
 import whereabouts.{Followed, place}
 import wire.{Reader, Writer}
 
-const MANNEQUIN: str = "mannequin"
+pub const MANNEQUIN: str = "mannequin"
 
 /// The first protocol (1.21.9) whose game has mannequins.
-const KNOWN_FROM: i32 = 773
+pub const KNOWN_FROM: i32 = 773
 
 /// Entries of its data in 26.4.1: the name, whether it always shows, the pose and the line, and the end. The types of two of them.
 const NAME: u8 = 2

@@ -44,12 +44,12 @@ fn hanging_on(client: i32) -> (i32, i32) { return if client < HAS { (HANGS, LENT
 
 fn kind_of(state: i32) -> i32 { return if state >= 7503 { HANGING } else { SIGN } }
 
-const AT: Position = Position { x: 3, y: -60, z: 5 }
+pub const AT: Position = Position { x: 3, y: -60, z: 5 }
 
 /// A packet the client gets, by its name there.
-struct Got {
-    name: str
-    body: List<u8>
+pub struct Got {
+    pub name: str
+    pub body: List<u8>
 }
 
 impl Got {
@@ -62,7 +62,7 @@ impl Got {
     }
 }
 
-fn down(t: mut Translator, client: i32, state: State, name: str, body: own Writer) -> List<Got> {
+pub fn down(t: mut Translator, client: i32, state: State, name: str, body: own Writer) -> List<Got> {
     let id = packet_names(SERVER, state, Bound.Clientbound)[..].position(|n| n == name)!
     var out = Output.new()
     _ = t.clientbound(i32.wrap(id), body.into_bytes(), mut out)
@@ -88,7 +88,7 @@ fn up(t: mut Translator, client: i32, name: str, body: own Writer) -> (List<(str
 fn at_of(client: i32) -> Position { return Position { x: AT.x, y: if client < 755 { AT.y + 64 } else { AT.y }, z: AT.z } }
 
 /// The player is `z` blocks along z, beside the sign.
-fn walks(t: mut Translator, client: i32, z: f64) -> List<Got> {
+pub fn walks(t: mut Translator, client: i32, z: f64) -> List<Got> {
     var w = Writer.new()
     w.f64(3.5)
     w.f64(f64(at_of(client).y))
@@ -98,7 +98,8 @@ fn walks(t: mut Translator, client: i32, z: f64) -> List<Got> {
     return back
 }
 
-fn joined(atlas: mut Atlas, client: i32, pack: bool = false) -> Translator {
+/// A client in the world, with the pack if it is to have it.
+pub fn joined(atlas: mut Atlas, client: i32, pack: bool = false) -> Translator {
     var t = match Translator.new(mut atlas, client, SERVER, Mode.Strict) {
         ok(made) => made,
         err(e) => panic(e.message),
@@ -140,16 +141,13 @@ fn joined(atlas: mut Atlas, client: i32, pack: bool = false) -> Translator {
     _ = down(mut t, client, State.Play, "login", w)
     if pack {
         assert(down(mut t, client, State.Play, "chunk_batch_start", Writer.new()).any(|p| p.name == "resource_pack_send"), "{client}: no pack")
-        _ = up(mut t, client, "resource_pack_receive", answered(0))
+        var loaded = Writer.new()
+        // The oldest say first which pack they mean.
+        if client <= 110 { loaded.string(String(""), MAX_STRING) }
+        loaded.varint(0)
+        _ = up(mut t, client, "resource_pack_receive", loaded)
     }
     return t
-}
-
-/// What a client up to 1.20.2 says of a pack.
-fn answered(action: i32) -> Writer {
-    var w = Writer.new()
-    w.varint(action)
-    return w
 }
 
 fn side(first: str) -> Tag {
@@ -215,7 +213,7 @@ fn chunk(state: i32, front: str, back: str, many: i32 = 1) -> Writer {
     return w
 }
 
-fn placed(state: i32) -> Writer {
+pub fn placed(state: i32) -> Writer {
     var w = Writer.new()
     w.i64(AT.pack_xzy())
     w.varint(state)
@@ -625,7 +623,9 @@ fn the_editor_of_a_sign_whose_board_is_a_coat_waits_until_the_game_has_the_block
         if client >= HAS { assert(came == ["open_sign_entity"], "{client}: {came}") }
         assert(came.contains("open_sign_entity") == (client < 759 or client >= HAS), "{client}")
         if client < 759 or client >= HAS { continue }
-        let after = down(mut t, client, State.Play, "acknowledge_player_digging", answered(7)).map(|p| p.name)
+        var seen = Writer.new()
+        seen.varint(7)
+        let after = down(mut t, client, State.Play, "acknowledge_player_digging", seen).map(|p| p.name)
         assert(after == ["acknowledge_player_digging", "open_sign_entity"], "{client}: {after}")
         // Later the block is there, and the editor opens at once.
         assert(down(mut t, client, State.Play, "open_sign_entity", opened(false)).any(|p| p.name == "open_sign_entity"), "{client}")

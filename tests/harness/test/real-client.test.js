@@ -170,6 +170,13 @@ test('what the sound engine says by itself at a change of world is let through, 
     assert.equal(errors(troubles([said])).length, 1)
   }
 
+  // 1.21.6 says it as it goes to a server too, however long ago it left the last one. Another version, three seconds later or before it goes, is an error.
+  const goes = (s) => `[13:59:${s}] [Render thread/INFO]: Connecting to 127.0.0.1, 25570`
+  assert.deepEqual(withoutSoundEngine([goes(47), line], [], '1.21.6'), { kept: [goes(47)], heard: { [words]: 1 } })
+  for (const [s, version] of [[46, '1.21.6'], [50, '1.21.6'], [48, '1.21.8'], [48, '1.21.4']]) {
+    assert.deepEqual(withoutSoundEngine([goes(s), line], [], version), { kept: [goes(s), line], heard: {} })
+  }
+
   // 1.13 gives its sound engine a thread without a name, a new one each time the sound starts.
   const start = (n) => `[13:07:3${n % 10}] [Thread-${n}/INFO]: OpenAL initialized.`
   const pair = (n) => [`[13:07:59] [Thread-${n}/ERROR]: Error in class 'Source'`, `[13:07:59] [Thread-${n}/ERROR]: Channel null in method 'stop'`]
@@ -350,6 +357,23 @@ test('the gate holds the client until it opens, then passes bytes both ways', as
   const answer = new Promise(resolve => second.once('data', d => resolve(String(d))))
   second.write('again')
   assert.equal(await answer, '>again')
+})
+
+test('a game that reads slowly gets a pack to its last byte, though the server has hung up', async (t) => {
+  const pack = Buffer.alloc(8 << 20, 7)
+  const server = net.createServer(socket => socket.once('data', () => socket.end(pack)))
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  const gate = await startGate({ port: 0, to: server.address().port, latencyMs: 20 })
+  t.after(() => { server.close(); return gate.stop() })
+  const game = net.connect({ host: '127.0.0.1', port: gate.port })
+  let got = 0
+  game.on('data', (bytes) => { got += bytes.length })
+  game.write('go')
+  game.pause()
+  await new Promise(resolve => setTimeout(resolve, 400))
+  game.resume()
+  await new Promise(resolve => game.once('close', resolve))
+  assert.equal(got, pack.length)
 })
 
 test('a slow line takes as long as its bytes do, and loses none', async (t) => {
