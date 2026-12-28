@@ -1,0 +1,252 @@
+/// What a block that the client lacks can be cut into.
+///
+/// The client looks for the recipes that take the item in the stonecutter, and knows it by its stand-in alone (`types.cutting`). So it can be
+/// told what one of the items it sees as the same one can be cut into, and not what each can. That is the one the client has itself, as long
+/// as nothing else lies there: 1.16.5 has andesite's six rows for tuff, which has thirteen.
+///
+/// So when another one is put in, the client is told of the recipes once more (`Ctx.again`), with those of that item and without those of the
+/// others that look like it. The client lists what a stack can be cut into only when another item comes into the slot, so the slot is emptied
+/// then and filled again. When the first one is put in later, it goes back the same way.
+///
+/// **What the player does meanwhile.** The recipes go through the steps a few at a time, and with a full recipe book that takes a second. So the
+/// slot is filled again only once they are there (`Turn`), and only with what the server said last. If the player has clicked on it since, the click
+/// asks the server for the whole window (`asks`), and so does the first click after it, which may have been made before the client had the slot back.
+module steps.s777_778.stonecutter
+
+import mappings.lookup.{Registry, load}
+
+/// 26.4's menu type (`MenuType`), and the slot for what is cut.
+pub const MENU: i32 = 25
+pub const INPUT: i32 = 0
+
+/// The first version with a stonecutter. For an older one the step to 1.21.1 lists the recipes, by the items that 1.21.3 has (`steps.s767_768.choices`).
+const STONECUTTER_FROM: i32 = 477
+const LISTED_BY: i32 = 768
+
+/// What is to be done now.
+pub enum Turn {
+    Nothing
+    /// The client is told of the recipes again, without the `hidden` ones, and then a word goes to `turn`.
+    Tell
+    /// Only the word.
+    Wait
+    /// The slot is emptied and gets this stack.
+    Fill(List<u8>)
+}
+
+pub struct Stonecutter {
+    // The protocol by whose items the recipes are listed.
+    level: i32
+    // The items the recipes take, and each once with the one that `level` has for it, once somebody has opened a stonecutter.
+    takes: List<i32> = []
+    inputs: List<(i32, i32)> = []
+    /// The items whose recipes the client isn't told, as they look like the one in the slot.
+    pub hidden: List<i32> = []
+    // The item they are hidden for, or -1 for none.
+    alone: i32 = -1
+    /// The open window, or -1 if it is no stonecutter, and the last state the server gave it.
+    pub window: i32 = -1
+    pub state: i32 = 0
+    // The item in the slot, -1 for none, and the stack as in `set_slot`, or no bytes if the player has changed it since.
+    item: i32 = -1
+    stack: List<u8> = []
+    // How many more words have to come before the recipes are there.
+    words: i32 = 0
+    // Whether the rows the client shows may be older than its recipes.
+    due: bool = false
+    // Whether the slot has been filled again and the player hasn't clicked since.
+    filled: bool = false
+}
+
+impl Stonecutter {
+    pub fn new(client: i32) -> Stonecutter {
+        return Stonecutter { level: if client < STONECUTTER_FROM { LISTED_BY } else { client } }
+    }
+
+    /// The server has recipes that take these.
+    pub fn learn(mut self, takes: own List<i32>) {
+        self.takes = takes
+        self.inputs.clear()
+        if self.window >= 0 { self.look() }
+    }
+
+    fn look(mut self) {
+        if not self.inputs.is_empty() { return }
+        var known = List<i32>()
+        for item in self.takes {
+            if known.contains(item) { continue }
+            known.push(item)
+            self.inputs.push((item, self.seen(item)))
+        }
+    }
+
+    /// Window `window` has opened, and it is a stonecutter's or not.
+    pub fn open(mut self, window: i32, is_one: bool) {
+        self.window = if is_one { window } else { -1 }
+        self.item = -1
+        self.stack = []
+        self.due = self.words > 0
+        self.filled = false
+        if is_one { self.look() }
+    }
+
+    pub fn is(self, window: i32) -> bool { return self.window >= 0 and window == self.window }
+
+    // What `level` has for an item.
+    fn seen(self, item: i32) -> i32 {
+        let maps = load()
+        let chain = maps.chain(778, self.level) else return -1
+        return maps.trace(chain, Registry.Item, item) ?? -1
+    }
+
+    // Whether that is the item itself.
+    fn has(self, item: i32, seen: i32) -> bool {
+        let maps = load()
+        let chain = maps.chain(self.level, 778) else return false
+        return maps.trace(chain, Registry.Item, seen) == some(item)
+    }
+
+    // The item whose recipes have to be alone, or -1, and the ones to hide for that. None if what the client was told is right for `item`.
+    fn wants(self, item: i32) -> (i32, List<i32>)? {
+        let seen = self.seen(item)
+        var others = List<i32>()
+        var cut = false
+        for (one, there) in self.inputs {
+            if one == item { cut = true } else if there == seen { others.push(one) }
+        }
+        // Of those that look the same, the client is told what its own can be cut into.
+        if others.is_empty() or (cut and self.has(item, seen)) {
+            if self.alone < 0 or self.seen(self.alone) != seen { return none }
+            return some((-1, List<i32>()))
+        }
+        return if self.alone == item { none } else { some((item, others)) }
+    }
+
+    /// The server says what is in the slot: `item`, or -1, and the stack.
+    pub fn put(mut self, item: i32, stack: own List<u8>) -> Turn {
+        self.item = item
+        self.stack = stack
+        return self.next()
+    }
+
+    /// The player has put `item` there, or taken it, for -1, or changed how many there are.
+    pub fn touch(mut self, item: i32) {
+        self.item = item
+        self.stack = []
+    }
+
+    /// Whether the server has to answer the player's click with the whole window.
+    pub fn asks(mut self) -> bool {
+        let filled = self.filled
+        self.filled = false
+        if filled { return true }
+        return self.item >= 0 and self.stack.is_empty() and (self.due or self.wants(self.item) != none)
+    }
+
+    /// The word that went behind the recipes is here.
+    pub fn turn(mut self) -> Turn {
+        if self.words <= 0 { return Turn.Nothing }
+        self.words -= 1
+        // The step to 1.21.1 sends what it makes of the recipes in the same way, and the second word goes behind that.
+        return if self.words > 0 { Turn.Wait } else { self.next() }
+    }
+
+    fn next(mut self) -> Turn {
+        if self.words > 0 { return Turn.Nothing }
+        if self.item < 0 {
+            // The rows of whatever comes next are new.
+            self.due = false
+            return Turn.Nothing
+        }
+        if self.stack.is_empty() { return Turn.Nothing }
+        if let (alone, hidden) = self.wants(self.item) {
+            self.alone = alone
+            self.hidden = hidden
+            self.words = 2
+            self.due = true
+            return Turn.Tell
+        }
+        if not self.due { return Turn.Nothing }
+        self.due = false
+        self.filled = true
+        return Turn.Fill(self.stack.copy())
+    }
+}
+
+// Items of 26.4.1. Tuff and polished tuff are andesite to 1.16.5.
+const ANDESITE: i32 = 6
+const TUFF: i32 = 24
+const POLISHED_TUFF: i32 = 29
+const STONE: i32 = 1
+
+fn opened(client: i32) -> Stonecutter {
+    var it = Stonecutter.new(client)
+    it.learn([STONE, ANDESITE, ANDESITE, TUFF, POLISHED_TUFF, TUFF])
+    it.open(3, true)
+    return it
+}
+
+fn told(turn: Turn) -> str {
+    return match turn {
+        Turn.Nothing => "nothing",
+        Turn.Tell => "tell",
+        Turn.Wait => "wait",
+        Turn.Fill(_) => "fill"
+    }
+}
+
+@test
+fn a_block_that_looks_like_another_gets_its_own_rows() {
+    var it = opened(754)
+    assert(told(it.put(ANDESITE, [1])) == "nothing" and not it.asks())
+    // The client's own click, which the server has to answer.
+    it.touch(TUFF)
+    assert(it.asks())
+    assert(told(it.put(TUFF, [2])) == "tell" and it.hidden == [ANDESITE, POLISHED_TUFF])
+    assert(told(it.turn()) == "wait" and told(it.turn()) == "fill")
+    // The slot goes empty and gets its stack again.
+    assert(told(it.put(-1, [0])) == "nothing" and told(it.put(TUFF, [2])) == "nothing")
+    // The first click after that may be older than what the client has in the slot now.
+    it.touch(-1)
+    assert(it.asks() and not it.asks())
+    // Stone has no part in that, and tuff is still right.
+    it.touch(STONE)
+    assert(not it.asks() and told(it.put(STONE, [3])) == "nothing")
+    it.touch(TUFF)
+    assert(not it.asks())
+    // Back to the block that the client has.
+    it.touch(ANDESITE)
+    assert(it.asks() and told(it.put(ANDESITE, [1])) == "tell" and it.hidden.is_empty())
+}
+
+@test
+fn what_the_player_takes_meanwhile_is_not_put_back() {
+    var it = opened(754)
+    assert(told(it.put(TUFF, [2])) == "tell")
+    it.touch(-1)
+    assert(not it.asks() and told(it.turn()) == "wait" and told(it.turn()) == "nothing")
+    // Put in again when the recipes are there, it is right at once.
+    it.touch(TUFF)
+    assert(not it.asks())
+    // Another stack of it, while they are on their way: the server says what is there now.
+    assert(told(it.put(ANDESITE, [1])) == "tell")
+    it.touch(ANDESITE)
+    assert(it.asks() and told(it.turn()) == "wait" and told(it.turn()) == "nothing")
+    assert(told(it.put(ANDESITE, [4])) == "fill")
+    // One that was shut and opened meanwhile, and a word nobody waits for.
+    assert(told(it.put(TUFF, [2])) == "tell")
+    it.open(4, true)
+    assert(told(it.put(TUFF, [2])) == "nothing" and told(it.turn()) == "wait" and told(it.turn()) == "fill")
+    assert(told(it.turn()) == "nothing" and it.is(4) and not it.is(3))
+}
+
+@test
+fn a_client_that_has_the_blocks_is_told_nothing_more() {
+    for client in [404, 757, 765, 777] {
+        var it = opened(client)
+        for item in [STONE, ANDESITE, TUFF] {
+            it.touch(item)
+            assert(not it.asks() and told(it.put(item, [1])) == "nothing", "{client}: {item}")
+        }
+    }
+}

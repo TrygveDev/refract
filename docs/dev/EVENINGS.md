@@ -46,9 +46,21 @@ On 28 December 2026, on `0f11561ac`, beside 26.4.1, and every picture was looked
 What had come in after that was played by itself on `cf14ce3be`, with the pack, on 1.8.9, 1.12.2, 1.16.5, 1.20.4 and 1.21.8: a boat for two, boats with chests and a golem at its chests (run 52260545990), and shelves in use, signs with a back,
 lanterns and cushions (run 52260549535).
 
+What was left was played on `72a986d43`, beside 26.4.1, and every picture was looked at:
+
+- `evening-more` with the pack, on 1.10.2, 1.11.2, 1.14.4, 1.15.2, 1.17.1, 1.19.2, 1.19.4, 1.20.1, 1.20.6 and 1.21.1 (run 52277201871).
+- `evening-around`, `evening-mobs`, `evening-works` and `evening-more` without the pack, on 1.20.6, 1.21.5, 1.21.8, 1.21.11 and 26.2 (runs 52277206632, 52282824547, 52282829808 and 52284333306). Nothing was new, so no other version was played.
+- `evening-around` and `riding-a-newer-boat` with the pack, on 1.8.9, 1.12.2, 1.16.5, 1.19.4 and 1.21.8 (runs 52281911234 and 52279217681), as the boats, the packs and the join had changed that day.
+- Two who change seats twelve times in a boat of a newer wood, on 1.9.4, 1.12.2, 1.13.2 and 1.14.4: the hull lay straight after each (run 52279213369).
+- `shields-and-spears-stay-up`, on 1.9.4, 1.10.2, 1.11.2, 1.12.2 and 1.13.2: they do, also when a hit wears them (run 52281915554).
+
 Nobody was thrown out, frozen or stuck. What was wrong with boats of newer woods had come in with #850, which no release has. The rest of what was new is small, and all of it is in the tables below.
 
-**Not played yet:** `evening-more` with the pack on 1.10.2, 1.11.2, 1.14.4, 1.15.2, 1.17.1, 1.19.2, 1.19.4, 1.20.1, 1.20.6 and 1.21.1, and an evening without the pack on 1.20.6 and from 1.21.5 on.
+What changed the packs after 0.4.0 (#891, #904, #912, #897 and #916) was played all together on `ae12a54a3`, with the pack and beside 26.4.1, and every picture was looked at: `evening-around` on 1.9.4, 1.12.2, 1.14.4, 1.16.5 and 1.20.1 (run 52375497606), and
+`evening-house` on 1.12.2, 1.13.2, 1.16.5, 1.18.2 and 1.21.8 (run 52375502588). Nothing gets in the way of anything else, and nothing was new. The bots' survival suite with the pack was green on 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.18.2, 1.20.1 and 1.21.8 (run 52375492985).
+1.21.8 writes 80 lines in its log, as it did before, about models of copper chests and golem statues that name no picture for their crumbs (`particle`). Nothing of that is seen.
+
+**Not played yet:** without the pack `house`, `farm`, `night`, `nether` and `words` on 1.20.6 and from 1.21.5 on, and any evening on 1.21.3, 1.21.6, 1.21.10, 26.1.2 and 26.3.
 
 The newer mobs in motion (`evening-mobs`, with the pack): 1.9.4, 1.12.2 and 1.16.5. None stands beside its place, lags behind, stays lying after it died or leaves something behind.
 
@@ -93,7 +105,8 @@ Nothing, on none of the versions above, with the pack or without it.
 | `/summon`, `/playsound`, `/particle`, `/clear` and `/execute if block` complete no newer names | from 1.13, and 1.8 to 1.12.2 nothing at all. *Read in code* | `typing-commands` | Mended in Calcite ([calcite#1808](https://github.com/ellipog/calcite/pull/1808)), so with the next Calcite. Not seen with it yet |
 | Who sits in a boat of a newer wood has no name over them, with the pack: the boat's parts rode on their head, and a game draws no name over who carries something | 1.9 to 26.2 since #850, *seen* on 1.9.4, 1.12.2, 1.13.2, 1.16.5, 1.18.2, 1.20.4 and 1.21.8. Not in 0.3.0 | `each-other`, `pairs` | Mended (#872) |
 | After a newer mob, a boat of a newer wood was only its shadow, with the pack, and so was the next mob: the game couldn't read what it was told of the boat's armor stands | 1.19.4 to 1.20.1 since #850, *seen* on 1.19.4 and 1.20.1 (run 52261165263). Not in 0.3.0 | A copper golem, then a boat | Mended (#873) |
-| Two in a boat of a newer wood: the hull sometimes lies across under them once they have changed seats, with the pack. The game goes back to where the boat lay when the player got in | Up to 1.14.4 since #850, *seen* on 1.12.2 and 1.14.4 (runs 52260545990 and 52274381212) and not on 1.16.5, 1.20.4 and 1.21.8. Not in 0.3.0 | `riding-a-newer-boat` | #887 mends it. *Seen* on 1.9.4, 1.12.2, 1.13.2 and 1.14.4 (run 52274372766) |
+| Two in a boat of a newer wood: the hull sometimes lies across under them once they have changed seats, with the pack. The game goes back to where the boat lay when the player got in | Up to 1.14.4 since #850, *seen* on 1.12.2 and 1.14.4 (runs 52260545990 and 52274381212) and not on 1.16.5, 1.20.4 and 1.21.8. Not in 0.3.0 | `riding-a-newer-boat` | Mended (#887). *Seen* on 1.9.4, 1.12.2, 1.13.2 and 1.14.4 (runs 52274372766 and 52279213369) |
+| Who joined again looked north and straight ahead, wherever they had looked when they left, with the pack. In a boat they looked straight ahead of it. The game moves in an empty world while it loads the pack, and the server took the direction from that | On foot 1.17 to 1.21.3, *seen* on 1.17.1, 1.19.4 and 1.21.3, in a boat up to 1.21.8, *seen* on these and 1.21.8 (run 52285311610). Without the pack on none of ten (run 52284328633) | `looking-where-you-left` | Mended (#902). *Seen* on thirteen versions from 1.8.9 to 26.2 (runs 52287164771 and 52289760087) |
 
 ### Ugly or small
 
@@ -110,8 +123,10 @@ Nothing, on none of the versions above, with the pack or without it.
 | The snow on a mountain begins lower than on 26.4.1, at y 94 instead of 120 | up to 1.17.1, *read in code* | | Open: the game works it out by itself |
 | A wolf that was just tamed had an orange collar | 1.8 to 1.8.9, *seen* on 1.8.9 | `evening-farm` | Mended (#869) |
 | Who aimed at a mob whose name always shows there, such as a ravager or a goat, saw the name twice, the second one faint and a line lower | 1.8 to 1.8.9, *seen* on 1.8.9 | `evening-mobs`, `names-of-enemies` | Mended (#874) |
-| The chest in a boat of a newer wood is cut off at the height of the rim, with the pack, and the floor shows where its lower half should be. Who sits at the back loses what is below the rim too, once the boat was rowed a while. Up to 1.14.4 games draw one after the other, and the hull keeps the water out with a plane that can hardly be seen and hides what is drawn after it | Up to 1.14.4 since #850. *Seen* on 1.12.2, who sits there on 1.9.4 and 1.13.2 too, and neither on 1.16.5, 1.20.4 and 1.21.8. Not in 0.3.0 | `boats-with-chests` from the front, `riding-a-newer-boat` | #887 mends it, *seen* on 1.9.4, 1.12.2, 1.13.2 and 1.14.4 (run 52268729672). What is left for a moment is in [MOB_LOOKS](MOB_LOOKS.md#boats) |
+| The chest in a boat of a newer wood is cut off at the height of the rim, with the pack, and the floor shows where its lower half should be. Who sits at the back loses what is below the rim too, once the boat was rowed a while. Up to 1.14.4 games draw one after the other, and the hull keeps the water out with a plane that can hardly be seen and hides what is drawn after it | Up to 1.14.4 since #850. *Seen* on 1.12.2, who sits there on 1.9.4 and 1.13.2 too, and neither on 1.16.5, 1.20.4 and 1.21.8. Not in 0.3.0 | `boats-with-chests` from the front, `riding-a-newer-boat` | Mended (#887), *seen* on 1.9.4, 1.12.2, 1.13.2 and 1.14.4 (run 52268729672). What is left for a moment is in [MOB_LOOKS](MOB_LOOKS.md#boats) |
 | Honey was water up to 1.10.2 and pink from 1.11 on, without the pack | 1.8 to 1.14.4, *seen* on 1.10.2 and 1.11.2 | `evening-farm` | Mended (#870), but on 1.9 to 1.10.2 it still looks like water |
+| Cauldrons of lava and of powder snow look like today's, and the empty one and the one with water beside them like that game's own, with the pack | up to 1.12.2, *seen* on 1.10.2 and 1.11.2 (run 52277201871) | `evening-more` | Open, in [ROADMAP](ROADMAP.md#textures) |
+| Who rides and is turned by the server looks straight ahead again | 1.16 to 1.16.5, *seen* on 1.16.5 (run 52279217681) | `riding-a-newer-boat` | Open, in [ROADMAP](ROADMAP.md#movement). Only a command or a plugin does that |
 | Who said no to the pack hears nothing of how to get it after all | 1.9 to 26.3, and 1.8 where the owner has turned the pack on | the first minute of any scene, `pack=no` | On purpose so far, [below](#after-a-no) |
 
 ### After a no
@@ -133,6 +148,5 @@ What looks wrong in the pictures and is the same on Mojang's own server of that 
 within on 1.8.9, no hunger bar in a boat up to 1.9.4, a grown rabbit of another shape up to 1.21.11, the view from a bed a little higher up to 26.1.2, wider boxes for the effects in the corner of the inventory up to 1.21.10, an enderman's
 eyes in white on 1.20.6 and 1.21.1, the closer fog and the redder light of the Nether up to 1.21.10, the horse's low head up to 1.12.2, the sheep without wool that has lost its color, the blue "+1.18 Attack Speed" under a weapon, and the
 world that goes away around a lone player who lies dead. Also a fishing line that is hardly seen before water on 1.15.2, a rocket without white sparks farther than 16 blocks away on 1.8 and with the trail in the color it fades to, a strider that shivers though
-its AI is off on 1.16.5 and 1.18.2, who sits in a boat on water a little darker on 1.8.9 with their name, and a shield that another player holds up and that sinks once something hit it, on 1.9.4 and 1.12.2: that game wants the very same item in the hand
-(`EntityLivingBase.updateActiveHand`, 1.12.2 jar), and the server sends the one with the scratch. Without the pack a warden is an enderman, and up to 1.12.2 the game sends one of those off by itself once it is hit
+its AI is off on 1.16.5 and 1.18.2, who sits in a boat on water a little darker on 1.8.9 with their name, and a full moon under the horizon by day, on every version played but 26.4.1. Without the pack a warden is an enderman, and up to 1.12.2 the game sends one of those off by itself once it is hit
 (`EntityEnderman.attackEntityFrom`, 1.12.2 jar), so one with no AI falls somewhere else.

@@ -1,0 +1,286 @@
+/// Finds out for a server what the skin of a player looks like that is known by a name or a UUID (`skins`). It asks Mojang the same two things as the newest game
+/// does for a mannequin and its server for `/fetchprofile`: which UUID a name has, and the profile that goes with it, signed
+/// (`YggdrasilGameProfileRepository` and `YggdrasilMinecraftSessionService`, authlib 13.0.85).
+///
+/// There is one question under way at any time, however many players and mannequins there are. As in the newest game an answer is kept until nobody has wanted
+/// it for ten minutes, also that there is no such player, and no more than 256 of them (`ProfileResolver.Cached`, 26.4.1 jar). A server runs longer than a game, so
+/// after an hour it asks again. If Mojang couldn't be asked at all, it does so after ten minutes.
+///
+/// Nothing waits for an answer. Until it comes, the mannequin is Alex. If there is none, it has the skin the newest game gives who isn't found.
+module lookups
+
+import skins.{is_somebody, message}
+import std.json.{Json, parse}
+import wire.{MAX_STRING, Reader, Uuid, WireError, Writer}
+
+const NAMES: str = "https://api.mojang.com/users/profiles/minecraft/"
+const PROFILES: str = "https://sessionserver.mojang.com/session/minecraft/profile/"
+/// With the signature, which an older game wants to see before it shows a skin.
+const SIGNED: str = "?unsigned=false"
+
+pub interface Host {
+    /// What it was told to remember under a name by the calls before.
+    fn recall(self, name: String) -> List<u8>
+    fn remember(mut self, name: String, what: List<u8>)
+    /// Asks for what is at `url`. The answer comes to `answered` with `number`. False if it can't.
+    fn fetch(mut self, url: String, number: u32) -> bool
+    /// Sends a connection the message `what`.
+    fn tell(mut self, connection: u64, what: List<u8>)
+    /// Has `look` called about once a second, or no more.
+    fn watch(mut self, on: bool)
+}
+
+/// Whose answers are kept, each with a place of its own, and who is asked for.
+const NOW: str = "skins"
+const KEPT: usize = 256
+/// How many digits a UUID has.
+const DIGITS: usize = 32
+/// How long an answer is kept that nobody wants, in milliseconds.
+const UNWANTED: i64 = 600000
+/// How long it is kept at the most, and how long if there was none.
+const AN_HOUR: i64 = 3600000
+const FAILED: i64 = 600000
+/// No request takes longer than half a minute. One without an answer by then has been lost.
+const LOST: i64 = 45000
+/// How long to leave Mojang alone once it says that it was asked too often, and how many times in a row to ask for the same.
+const REST: i64 = 60000
+const TRIES: u32 = 3
+
+/// More than are ever asked for at a time. One past it stays Alex until somebody comes near it again.
+const MOST: usize = 1024
+
+const FOUND: i32 = 200
+/// What Mojang says of a name or a UUID nobody has.
+const NOBODY: [i32; 2] = [204, 404]
+const TOO_OFTEN: i32 = 429
+
+/// The limits of a property in a profile (`ByteBufCodecs.GAME_PROFILE_PROPERTIES`, 26.4.1 jar).
+const MAX_VALUE: usize = 32767
+const MAX_SIGNATURE: usize = 1024
+
+// An answer that is kept, when it was last wanted and until when it is good.
+struct Known {
+    whose: String
+    wanted: i64
+    until: i64
+}
+
+// Somebody to be asked for, and the connections that wait for it.
+struct Asked {
+    whose: String
+    waiting: List<u64>
+}
+
+struct Now {
+    known: List<Known> = List<Known>()
+    asked: List<Asked> = List<Asked>()
+    /// The UUID of the first of them, once it is known, and how many times it was asked for.
+    id: String = String()
+    tries: u32 = 0
+    /// The number of the last question, when it was asked, and whether its answer is still to come.
+    number: u32 = 0
+    since: i64 = 0
+    waits: bool = false
+    /// Until when nothing is asked.
+    rests: i64 = 0
+}
+
+impl Now {
+    fn write(self) -> List<u8> {
+        var w = Writer.new()
+        w.varint(i32.wrap(self.known.len()))
+        for one in self.known {
+            w.string(one.whose, MAX_STRING)
+            w.i64(one.wanted)
+            w.i64(one.until)
+        }
+        w.varint(i32.wrap(self.asked.len()))
+        for one in self.asked {
+            w.string(one.whose, MAX_STRING)
+            w.varint(i32.wrap(one.waiting.len()))
+            for c in one.waiting { w.u64(c) }
+        }
+        w.string(self.id, MAX_STRING)
+        w.u32(self.tries)
+        w.u32(self.number)
+        w.i64(self.since)
+        w.bool(self.waits)
+        w.i64(self.rests)
+        return w.into_bytes()
+    }
+
+    fn read(bytes: own List<u8>) -> Now ! WireError {
+        var r = Reader.new(bytes)
+        var now = Now {}
+        for _ in 0usize..(try r.count(KEPT)) { now.known.push(Known { whose: try r.string(MAX_STRING), wanted: try r.i64(), until: try r.i64() }) }
+        for _ in 0usize..(try r.count(MOST)) {
+            var one = Asked { whose: try r.string(MAX_STRING), waiting: [] }
+            for _ in 0usize..(try r.count(65536)) { one.waiting.push(try r.u64()) }
+            now.asked.push(one)
+        }
+        now.id = try r.string(MAX_STRING)
+        now.tries = try r.u32()
+        now.number = try r.u32()
+        now.since = try r.i64()
+        now.waits = try r.bool()
+        now.rests = try r.i64()
+        return now
+    }
+}
+
+fn recalled<H: Host>(h: H) -> Now {
+    let ok(now) = Now.read(h.recall(String(NOW))) else return Now {}
+    return now
+}
+
+fn place_of(at: usize) -> String { return "{NOW} {at}" }
+
+/// The connection wants to know whose skin that is, at `time` in milliseconds.
+pub fn wanted<H: Host>(h: mut H, whose: String, connection: u64, time: i64) {
+    if not is_somebody(whose) { return }
+    var now = recalled(h)
+    if let at = now.known.position(|k| k.whose == whose) {
+        if time - now.known[at].wanted < UNWANTED and time < now.known[at].until {
+            now.known[at].wanted = time
+            let profile = h.recall(place_of(at))
+            h.tell(connection, message(whose, profile))
+            h.remember(String(NOW), now.write())
+            return
+        }
+    }
+    if let at = now.asked.position(|a| a.whose == whose) {
+        if not now.asked[at].waiting.contains(connection) { now.asked[at].waiting.push(connection) }
+    } else if now.asked.len() < MOST {
+        now.asked.push(Asked { whose: whose.copy(), waiting: [connection] })
+    }
+    ask(mut h, mut now, time)
+    h.remember(String(NOW), now.write())
+}
+
+/// What came of question `number`: the status of the web server's answer, or 0 if there was none, and what it says.
+pub fn answered<H: Host>(h: mut H, number: u32, status: i32, says: List<u8>, time: i64) {
+    var now = recalled(h)
+    if not now.waits or number != now.number or now.asked.is_empty() { return }
+    now.waits = false
+    if status == TOO_OFTEN and now.tries < TRIES {
+        now.rests = time + REST
+    } else if status != FOUND {
+        close(mut h, mut now, [], time, if NOBODY.contains(status) { AN_HOUR } else { FAILED })
+    } else if now.id.is_empty() and now.asked[0].whose.len() < DIGITS {
+        if let id = id_in(says) {
+            now.id = id
+            now.tries = 0
+        } else {
+            close(mut h, mut now, [], time, FAILED)
+        }
+    } else {
+        close(mut h, mut now, profile_in(says), time, AN_HOUR)
+    }
+    ask(mut h, mut now, time)
+    h.remember(String(NOW), now.write())
+}
+
+/// About once a second while something is asked for: goes on after a rest, and asks again for what was lost.
+pub fn look<H: Host>(h: mut H, time: i64) {
+    var now = recalled(h)
+    if now.waits {
+        if time - now.since < LOST { return }
+        now.waits = false
+        if now.tries >= TRIES { close(mut h, mut now, [], time, FAILED) }
+    } else if time < now.rests {
+        return
+    }
+    ask(mut h, mut now, time)
+    h.remember(String(NOW), now.write())
+}
+
+// Asks for the first there is, unless something is under way.
+fn ask<H: Host>(h: mut H, now: mut Now, time: i64) {
+    if now.asked.is_empty() {
+        h.watch(false)
+        return
+    }
+    h.watch(true)
+    if now.waits or time < now.rests { return }
+    let whose = now.asked[0].whose.copy()
+    let id = if whose.len() == DIGITS { whose.copy() } else { now.id.copy() }
+    let url = if id.is_empty() { "{NAMES}{whose}" } else { "{PROFILES}{id}{SIGNED}" }
+    now.number = (now.number + 1) & 0xFFFFFF
+    now.tries += 1
+    if h.fetch(url, now.number) {
+        now.since = time
+        now.waits = true
+    } else {
+        // It isn't granted, or too much is under way. To those who wait it is as if Mojang couldn't be reached.
+        for one in now.asked { for c in one.waiting { h.tell(c, message(one.whose, [])) } }
+        now.asked.clear()
+        now.id = String()
+        now.tries = 0
+        h.watch(false)
+    }
+}
+
+// The first is through: tells those who wait for it, and keeps it for so long.
+fn close<H: Host>(h: mut H, now: mut Now, profile: List<u8>, time: i64, good_for: i64) {
+    let it = now.asked.remove(0)
+    now.id = String()
+    now.tries = 0
+    var at = now.known.position(|k| k.whose == it.whose) ?? now.known.len()
+    if at == KEPT {
+        at = 0
+        for (i, k) in now.known.enumerate() { if k.wanted < now.known[at].wanted { at = i } }
+    }
+    let new = Known { whose: it.whose.copy(), wanted: time, until: time + good_for }
+    if at == now.known.len() { now.known.push(new) } else { now.known[at] = new }
+    h.remember(place_of(at), profile)
+    for c in it.waiting { h.tell(c, message(it.whose, profile)) }
+}
+
+fn json(says: List<u8>) -> Json? {
+    let text = String.from_utf8(says.copy()) else return none
+    let ok(tree) = parse(text) else return none
+    return some(tree)
+}
+
+fn text_in(tree: Json, name: str) -> String? {
+    let there = tree.get(String(name)) else return none
+    return there.as_str()
+}
+
+// The UUID in Mojang's answer to a name, as 32 digits.
+fn id_in(says: List<u8>) -> String? {
+    let tree = json(says) else return none
+    let id = text_in(tree, "id") else return none
+    let plain = id.to_lower_root()
+    return if plain.len() == DIGITS and Uuid.parse(plain) != none { some(plain) } else { none }
+}
+
+// Mojang's answer to a UUID as a profile in a packet: the UUID, the name and the textures. Nothing if it isn't one.
+fn profile_in(says: List<u8>) -> List<u8> {
+    let tree = json(says) else return []
+    let id = Uuid.parse(text_in(tree, "id") ?? String()) else return []
+    let name = text_in(tree, "name") else return []
+    if name.is_empty() or name.len() > 16usize { return [] }
+    var textures = Writer.new()
+    var n = 0
+    let properties = tree.get(String("properties")) ?? Json.Array([])
+    for i in 0usize..16 {
+        let one = properties.at(i) else break
+        if text_in(one, "name") != some(String("textures")) { continue }
+        let value = text_in(one, "value") else continue
+        let signature = text_in(one, "signature") else continue
+        if value.len() > MAX_VALUE or signature.len() > MAX_SIGNATURE { continue }
+        textures.string(String("textures"), MAX_STRING)
+        textures.string(value, MAX_STRING)
+        textures.present(true)
+        textures.string(signature, MAX_STRING)
+        n += 1
+        break
+    }
+    var w = Writer.new()
+    w.uuid(id)
+    w.string(name, 16)
+    w.varint(n)
+    w.raw(textures.into_bytes())
+    return w.into_bytes()
+}

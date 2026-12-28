@@ -531,6 +531,20 @@ pub fn in_pack(protocol: i32, state: i32, coats: bool = false) -> i32 {
 fn in_pack_as(protocol: i32, state: i32, coats: bool) -> i32 ! WireError {
     let part = try part_of(protocol) else return state
     var r = part.reader()
+    try to_states(mut r)
+    var (first, to) = (0, state)
+    for _ in 0usize..(try r.count(MOST)) {
+        first += try r.varint()
+        let (count, target, step) = (try r.varint(), try r.varint(), try r.varint())
+        if state >= first and state < first + count { to = target + (state - first) * step }
+        // They are in order, so there is no other for it.
+        if state < first + count and not coats { return to }
+    }
+    return if coats { (try lies_in(mut r, state)) ?? to } else { to }
+}
+
+// Past all that lies before the states.
+fn to_states(r: mut Reader) ! WireError {
     let turning = try r.count(MOST)
     try r.skip_varints(turning * 2)
     let worn = (try r.u8()) == WORN
@@ -541,15 +555,31 @@ fn in_pack_as(protocol: i32, state: i32, coats: bool) -> i32 ! WireError {
         let bases = try r.count(MOST)
         try r.skip_varints(bases * 4)
     }
-    var (first, to) = (0, state)
+}
+
+/// `Looks.states` for a client of `protocol`, without the rest of `looks_for`.
+pub fn states_for(protocol: i32) -> List<Run> {
+    match states_of(protocol) {
+        ok(runs) => return runs,
+        err(e) => panic("gen/looks.bin: {e.message}. Run node tools/textures/build.js"),
+    }
+}
+
+fn states_of(protocol: i32) -> List<Run> ! WireError {
+    let part = try part_of(protocol) else return List<Run>()
+    var r = part.reader()
+    try to_states(mut r)
+    return try runs_in(mut r)
+}
+
+fn runs_in(r: mut Reader) -> List<Run> ! WireError {
+    var states = List<Run>()
+    var first = 0
     for _ in 0usize..(try r.count(MOST)) {
         first += try r.varint()
-        let (count, target, step) = (try r.varint(), try r.varint(), try r.varint())
-        if state >= first and state < first + count { to = target + (state - first) * step }
-        // They are in order, so there is no other for it.
-        if state < first + count and not coats { return to }
+        states.push(Run { first: first, count: try r.varint(), target: try r.varint(), step: try r.varint() })
     }
-    return if coats { (try lies_in(mut r, state)) ?? to } else { to }
+    return states
 }
 
 // `Coats.lies` for one block, from where the coats start (`coats_in`).
@@ -731,12 +761,7 @@ fn body(r: mut Reader, names: usize) -> Looks ! WireError {
             worn.push(Base { id: try r.varint(), uses: try r.varint(), looks: try r.varint(), worn: try r.varint() })
         }
     }
-    var states = List<Run>()
-    var first = 0
-    for _ in 0usize..(try r.count(MOST)) {
-        first += try r.varint()
-        states.push(Run { first: first, count: try r.varint(), target: try r.varint(), step: try r.varint() })
-    }
+    let states = try runs_in(mut r)
     var coats = try coats_in(mut r)
     if how == How.Worn { coats.base = 1 }
     if how == How.Swap { coats.base = 0 }

@@ -10,21 +10,29 @@
 /// colour codes alone, which draw nothing, and the figure is in a team of its own that has the custom name as its prefix,
 /// or shows no name.
 ///
-/// The line below the name is a text display that rides the figure, from 1.19.4 on. An older game has only a stand's name for it,
-/// which would be before the figure's face, as a stand that rides can't be lifted. The newest game lifts the name for that
-/// line, and an older one has no way to. So the line begins right below the name, and hides the uppermost of the figure's hair.
+/// The line below the name comes where the name would be, and the name a line higher (`EntityRenderer.submitNameDisplay`, 26.4.1 jar). An older game lifts no
+/// name. So from 1.19.4 on the figure's own never shows, and both are those of armor stands nobody sees (`Plate`): the game draws them just as it draws
+/// a player's (`EntityRenderer.renderNameTag`, 1.19.4 and 1.21.8 jars). A stand that rides a figure can't be lifted, but what it rides may be a click area, which has the
+/// height the server says, and with no width the crosshair can't meet it. Before 1.19.4 there is none, and the line is left out.
 ///
-/// What an older game can't show: a name that only shows when the player aims at the figure, a skin
-/// that isn't signed by Mojang, and one the server only knows by the name of its owner, which a newer game looks up by itself. A skin
-/// that changes while the player is there stays the old one.
+/// The newest game shows the line up to ten blocks away, and some names only to who aims at the figure. Where the player is and looks isn't known here, so
+/// `captions` changes the figure's data to what the player sees now, before the first step.
+///
+/// A skin the server only knows by the name or the UUID of its owner a newer game looks up by itself, and it changes a skin at any time. An older one does neither. So `skins`
+/// puts what the host found into the profile, before the first step, and has a mannequin go and come again when its skin is another.
+///
+/// Without a skin of its own a mannequin has one of the game's eighteen, by the UUID in its profile, and Alex while a skin loads or if there is no UUID (`ClientMannequin` and
+/// `DefaultPlayerSkin`, 26.4.1 jar). An older game goes by the UUID of the player, so the figure gets one that comes to the same.
+///
+/// What an older game can't show: a skin that isn't signed by Mojang, and one from a resource pack.
 module steps.s772_773.figures
 
 import nbt.tag.{Form, write}
 import std.nbt.{Tag}
 import step.{Ctx}
-import steps.s772_773.store.{Coming, Figure, MANNEQUIN, Store, TEXT_DISPLAY_772, metadata_index}
+import steps.s772_773.store.{ARMOR_STAND_772, Coming, Figure, INTERACTION_772, MANNEQUIN, Plate, Store, metadata_index}
 import types.metadata
-import wire.{MAX_STRING, Reader, Uuid, Writer}
+import wire.{MAX_STRING, Reader, Uuid, Writer, from_hex}
 
 /// 1.21.8's type for a player (registry report).
 const PLAYER_772: i32 = 149
@@ -40,45 +48,48 @@ const POSE: u8 = 6
 const PROFILE: u8 = 17
 const DESCRIPTION: u8 = 19
 
-/// The bit of the flags for one nobody sees, whose name doesn't show either.
+/// The bit of the flags for one nobody sees, whose name doesn't show either, and the one for who sneaks, whose name is dim and shows through no wall.
 const UNSEEN: u8 = 0x20
+const SNEAKS: u8 = 0x02
 
-/// The line of a mannequin that was given none (`Mannequin.DEFAULT_DESCRIPTION`, 26.4.1 jar). A server doesn't say it then.
+/// The line of a mannequin that was given none (`Mannequin.DEFAULT_DESCRIPTION`, 26.4.1 jar), and the name of one without a name. A server doesn't say them.
 const NPC: str = "NPC"
+const NAMELESS: str = "Mannequin"
 
-/// The first client (1.19.4) with text displays, and the first (1.20.2) on which what rides a player is as high as the player and not
-/// at three quarters of that (`Entity.getPassengersRidingOffset`, 1.20.1 jar).
-const DISPLAYS: i32 = 762
+/// The first client (1.19.4) with click areas, and the first (1.20.2) on which what rides a player or an area is as high as that is and not
+/// at three quarters of it (`Entity.getPassengersRidingOffset`, 1.20.1 jar).
+const AREAS: i32 = 762
 const ON_TOP: i32 = 764
 
 /// The first client (1.19.3) with eighteen skins for who has none. One before it has two.
 const EIGHTEEN: i32 = 761
 
-/// The most significant half of the UUID of a line. The other is its ID.
-const LINES: i64 = 0x3C1A7E5D90B24F68
+/// Those eighteen: nine with slim arms, which are 3 dots wide, and the same with wide ones (`DefaultPlayerSkin.DEFAULT_SKINS`, the same in 1.19.3, 1.21.8 and 26.4.1). A profile
+/// can name one by its texture.
+const NINE: [str; 9] = ["alex", "ari", "efe", "kai", "makena", "noor", "steve", "sunny", "zuri"]
+const OF_SLIM: str = "minecraft:entity/player/slim/"
+const OF_WIDE: str = "minecraft:entity/player/wide/"
+const ALEX: i32 = 0
+const STEVE: i32 = 6
+const WIDE: i32 = 9
+const ALL: i32 = 18
 
-/// 1.21.8's data of a text display that is used here (`Display` and `Display.TextDisplay`, jar), and its types.
-const TRANSLATION: u8 = 11
-const BILLBOARD: u8 = 15
-const VIEW_RANGE: u8 = 17
-const TEXT: u8 = 23
-const WIDTH: u8 = 24
+/// The most significant half of the UUID of what shows a name. The other is its ID.
+const PLATES: i64 = 0x3C1A7E5D90B24F68
+
+/// 1.21.8's data of an armor stand and a click area that is used here (`ArmorStand` and `Interaction`, jar), its types, and the bit of a stand without a size.
+const WIDTH: u8 = 8
+const HEIGHT: u8 = 9
+const STAND_FLAGS: u8 = 15
+const NO_SIZE: u8 = 0x10
 const BYTE: i32 = 0
-const INT: i32 = 1
 const FLOAT: i32 = 3
-const COMPONENT: i32 = 5
-const VECTOR: i32 = 33
+const NO_OR_COMPONENT: i32 = 6
+const YES: i32 = 8
+const POSES_TYPE: i32 = 21
 
-/// It faces the player from everywhere (`BillboardConstraints.CENTER`), is seen from up to 10 blocks (`EntityRenderer.extractNameTags`,
-/// 26.4.1 jar), which is a part of 64 here, and isn't broken into two for its length.
-const FACES: u8 = 3
-const NEAR: f32 = 0.15625f32
-const UNBROKEN: i32 = 10000
-
-/// How far the lower side of the line is above the top of a figure, and how far before its middle, so that no hair hides it. A name's upper
-/// side is half a block above the figure, a line is 9 * 1.15 dots high, a dot 0.025 blocks, and a display's text 10 dots.
-const ABOVE: f32 = -0.00875f32
-const BEFORE: f32 = 0.3f32
+/// How far the newest game lifts a name for the line below it: 9 dots and a bit, each a fortieth of a block.
+const A_LINE: f32 = 9.0f32 * 1.15f32 * 0.025f32
 /// How much lower a player who crouches is drawn, name and all (`PlayerRenderer.getRenderOffset`, 1.20.1 and 1.21.8 jars).
 const LOWER: f32 = 0.125f32
 
@@ -109,10 +120,15 @@ struct Said {
     pose: i32? = none
     /// The line below the name, a component, or nothing.
     line: List<u8>? = none
-    /// The properties of the profile, as an entry has them.
-    properties: List<u8>? = none
+    skin: Skin? = none
     /// The rest, for the player it is shown as.
     rest: List<u8> = []
+}
+
+/// The skin of a mannequin: the properties of its profile, as an entry has them, and which of the eighteen it has without them.
+struct Skin {
+    properties: List<u8> = [0]
+    usual: i32 = ALEX
 }
 
 /// The name of figure `id` in the list of players and in its team: 16 characters that draw nothing.
@@ -155,7 +171,7 @@ pub fn tell(ctx: mut Ctx<Store>, id: i32) ! Error {
         rename(mut ctx, id, said)
     }
     let flags = flagged(mut ctx, id, given, pose)
-    lined(mut ctx, id)
+    plates(mut ctx, id)
     if rest.is_empty() and flags == none { return }
     var w = Writer.new()
     w.varint(id)
@@ -183,22 +199,25 @@ fn flagged(ctx: mut Ctx<Store>, id: i32, given: u8?, pose: i32?) -> u8? {
 /// `set_passengers` of `vehicle`, if that is a figure: whether the client was told. While somebody rides it, its name doesn't show (`LivingEntityRenderer.shouldShowName`,
 /// 26.4.1 jar).
 pub fn board(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) -> bool {
-    var name: List<u8> = []
-    var shows = false
-    if let figure = mut ctx.store.figures.known.find(vehicle) {
-        figure.ridden = not riders.is_empty()
-        name = figure.name.copy()
-        shows = figure.shows and riders.is_empty()
-    } else {
-        return false
-    }
-    tell_team(mut ctx, vehicle, UPDATE, name, shows)
-    lined(mut ctx, vehicle)
-    if not riders.is_empty() { seat(mut ctx, vehicle, riders) }
+    if let figure = mut ctx.store.figures.known.find(vehicle) { figure.riders = riders.copy() } else { return false }
+    tell_team(mut ctx, vehicle, UPDATE)
+    seat(mut ctx, vehicle)
+    plates(mut ctx, vehicle)
     return true
 }
 
-fn seat(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) {
+// Who and what rides figure `id`.
+fn seat(ctx: mut Ctx<Store>, id: i32) {
+    var on: List<i32> = []
+    if let figure = ctx.store.figures.known.find(id) {
+        on = figure.riders.copy()
+        if let plate = figure.lower { on.push(plate.area) }
+        if let plate = figure.upper { on.push(plate.area) }
+    }
+    ride(mut ctx, id, on)
+}
+
+fn ride(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) {
     var w = Writer.new()
     w.varint(vehicle)
     w.varint(i32.wrap(riders.len()))
@@ -206,82 +225,143 @@ fn seat(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) {
     ctx.to_client("set_passengers", w)
 }
 
-// What becomes of the line below a figure's name: which display it is, whether that is new, where the figure came, and what it says, or nothing.
-struct Line {
-    display: i32
-    new: bool
-    at: (f64, f64, f64)
-    says: List<u8>
-    lift: f32
-}
-
 /// How high a player is in this pose (`Avatar.POSES`, 26.4.1 jar).
 fn height(pose: i32) -> f32 { return match pose { CROUCHING => 1.5f32, 1 | 3 | 4 => 0.6f32, 2 => 0.2f32, _ => 1.8f32 } }
 
-// None if the line is as it should be. `next` is the ID of a new display.
-fn change(figure: mut Figure, client: i32, next: i32) -> Line? {
-    let wanted: List<u8> = if figure.shows and not figure.ridden and figure.flags & UNSEEN == 0 { figure.line.copy() } else { [] }
-    let lift = ABOVE + (if client < ON_TOP { height(figure.pose) / 4.0f32 } else { 0.0f32 }) - (if figure.pose == CROUCHING { LOWER } else { 0.0f32 })
-    if wanted == figure.lined and (wanted.is_empty() or lift == figure.lift) { return none }
-    let new = figure.lined.is_empty()
-    if new { figure.display = next }
-    figure.lined = wanted.copy()
-    figure.lift = lift
-    return some(Line { display: figure.display, new: new, at: figure.at, says: wanted, lift: lift })
+/// How high the area has to be under a stand whose name is to be `up` above the place of a figure's own.
+fn area_for(client: i32, pose: i32, up: f32) -> f32 {
+    let lift = up - (if pose == CROUCHING { LOWER } else { 0.0f32 })
+    return if client < ON_TOP { (lift + height(pose) / 4.0f32) / 0.75f32 } else { lift }
 }
 
-// Puts up the line below the name of figure `id`, changes it or takes it away, if that isn't as it should be.
-fn lined(ctx: mut Ctx<Store>, id: i32) {
-    if ctx.words.client < DISPLAYS { return }
-    let (client, next) = (ctx.words.client, ctx.store.figures.next)
-    var changed: Line? = none
-    if let figure = mut ctx.store.figures.known.find(id) { changed = change(mut figure, client, next) }
-    let it = changed else return
-    let (display, new, at) = (it.display, it.new, it.at)
-    if it.says.is_empty() {
-        gone(mut ctx, display)
-        return
-    }
-    if new {
-        ctx.store.figures.next += 1
+// What a figure says over its head, the lower one and the one above it, each a component or nothing.
+fn over(figure: Figure) -> (List<u8>, List<u8>) {
+    if not figure.shows or not figure.riders.is_empty() or figure.flags & UNSEEN != 0 { return ([], []) }
+    let name = if figure.name.is_empty() { words_of(NAMELESS) } else { figure.name.copy() }
+    return if figure.line.is_empty() { (name, []) } else { (figure.line.copy(), name) }
+}
+
+// Has the names over figure `id` say what they should, and be where they should. One that doesn't show stays there, as it is soon needed again.
+fn plates(ctx: mut Ctx<Store>, id: i32) {
+    let client = ctx.words.client
+    if client < AREAS { return }
+    var its = if let figure = ctx.store.figures.known.find(id) { figure.copy() } else { return }
+    let (low, high) = over(its)
+    let sneaks = its.flags & SNEAKS
+    let new = (its.lower == none and not low.is_empty()) or (its.upper == none and not high.is_empty())
+    its.lower = plated(mut ctx, its.lower.copy(), low, area_for(client, its.pose, 0.0f32), sneaks, its.at)
+    its.upper = plated(mut ctx, its.upper.copy(), high, area_for(client, its.pose, A_LINE), sneaks, its.at)
+    ctx.store.figures.known.insert(id, its)
+    if new { seat(mut ctx, id) }
+}
+
+// One name as it is behind this.
+fn plated(ctx: mut Ctx<Store>, now: own Plate?, says: own List<u8>, high: f32, sneaks: u8, at: (f64, f64, f64)) -> Plate? {
+    let shows = not says.is_empty()
+    var plate = now else {
+        if not shows { return none }
+        let area = ctx.store.figures.next
+        let made = Plate { stand: area + 1, area: area, says: says, shows: true, high: high, flags: sneaks }
+        ctx.store.figures.next += 2
+        put_up(mut ctx, made.area, INTERACTION_772, at)
+        put_up(mut ctx, made.stand, ARMOR_STAND_772, at)
+        raise(mut ctx, made.area, high, true)
         var w = Writer.new()
-        w.varint(display)
-        w.uuid(Uuid { most: LINES, least: i64(display) })
-        w.varint(TEXT_DISPLAY_772)
-        for n in [at.0, at.1, at.2] { w.f64(n) }
-        w.raw([0, 0, 0])
-        w.varint(0)
-        for _ in 0..3 { w.i16(0) }
-        ctx.to_client("spawn_entity", w)
+        w.varint(made.stand)
+        put_flags(mut w, sneaks)
+        put_name(mut w, made.says)
+        put_showing(mut w, true)
+        w.u8(STAND_FLAGS)
+        w.varint(BYTE)
+        w.u8(NO_SIZE)
+        w.u8(metadata.END)
+        ctx.to_client("entity_metadata", w)
+        ride(mut ctx, made.area, [made.stand])
+        return some(made)
+    }
+    if shows and plate.high != high {
+        plate.high = high
+        raise(mut ctx, plate.area, high, false)
     }
     var w = Writer.new()
-    w.varint(display)
-    w.u8(TRANSLATION)
-    w.varint(VECTOR)
-    for n in [0.0f32, it.lift, BEFORE] { w.f32(n) }
-    if new {
-        w.u8(BILLBOARD)
-        w.varint(BYTE)
-        w.u8(FACES)
-        w.u8(VIEW_RANGE)
-        w.varint(FLOAT)
-        w.f32(NEAR)
-        w.u8(WIDTH)
-        w.varint(INT)
-        w.varint(UNBROKEN)
+    w.varint(plate.stand)
+    let empty = w.len()
+    if shows and plate.flags != sneaks {
+        plate.flags = sneaks
+        put_flags(mut w, sneaks)
     }
-    w.u8(TEXT)
-    w.varint(COMPONENT)
-    w.raw(it.says)
+    if shows and plate.says != says {
+        plate.says = says
+        put_name(mut w, plate.says)
+    }
+    if plate.shows != shows {
+        plate.shows = shows
+        put_showing(mut w, shows)
+    }
+    if w.len() > empty {
+        w.u8(metadata.END)
+        ctx.to_client("entity_metadata", w)
+    }
+    return some(plate)
+}
+
+fn put_flags(w: mut Writer, sneaks: u8) {
+    w.u8(FLAGS)
+    w.varint(BYTE)
+    w.u8(UNSEEN | sneaks)
+}
+
+fn put_name(w: mut Writer, says: List<u8>) {
+    w.u8(NAME)
+    w.varint(NO_OR_COMPONENT)
+    w.bool(true)
+    w.raw(says)
+}
+
+fn put_showing(w: mut Writer, shows: bool) {
+    w.u8(NAME_SHOWS)
+    w.varint(YES)
+    w.bool(shows)
+}
+
+fn put_up(ctx: mut Ctx<Store>, id: i32, kind: i32, at: (f64, f64, f64)) {
+    var w = Writer.new()
+    w.varint(id)
+    w.uuid(Uuid { most: PLATES, least: i64(id) })
+    w.varint(kind)
+    for n in [at.0, at.1, at.2] { w.f64(n) }
+    // No angles, no data and no speed.
+    w.raw([0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+    ctx.to_client("spawn_entity", w)
+}
+
+fn raise(ctx: mut Ctx<Store>, area: i32, high: f32, new: bool) {
+    var w = Writer.new()
+    w.varint(area)
+    if new {
+        w.u8(WIDTH)
+        w.varint(FLOAT)
+        w.f32(0.0f32)
+    }
+    w.u8(HEIGHT)
+    w.varint(FLOAT)
+    w.f32(high)
+    // Up to 1.20.1 the game goes by the new height for what rides it only once it hears of the pose (`Interaction.onSyncedDataUpdated`, 1.19.4 jar).
+    w.u8(POSE)
+    w.varint(POSES_TYPE)
+    w.varint(0)
     w.u8(metadata.END)
     ctx.to_client("entity_metadata", w)
-    if new { seat(mut ctx, id, [display]) }
 }
 
-fn gone(ctx: mut Ctx<Store>, display: i32) {
+fn gone(ctx: mut Ctx<Store>, figure: Figure) {
+    var ids: List<i32> = []
+    if let plate = figure.lower { ids.extend([plate.area, plate.stand]) }
+    if let plate = figure.upper { ids.extend([plate.area, plate.stand]) }
+    if ids.is_empty() { return }
     var w = Writer.new()
-    w.varint(1)
-    w.varint(display)
+    w.varint(i32.wrap(ids.len()))
+    for id in ids { w.varint(id) }
     ctx.to_client("entity_destroy", w)
 }
 
@@ -303,8 +383,8 @@ pub fn clear(ctx: mut Ctx<Store>, teams: bool) {
 fn forget(ctx: mut Ctx<Store>, ids: List<i32>, teams: bool) {
     for id in ids {
         let figure = ctx.store.figures.known.remove(id) else continue
-        if teams and not figure.lined.is_empty() { gone(mut ctx, figure.display) }
         if teams {
+            gone(mut ctx, figure)
             var w = Writer.new()
             w.string(team(id), MAX_STRING)
             w.u8(REMOVE)
@@ -317,57 +397,49 @@ fn forget(ctx: mut Ctx<Store>, ids: List<i32>, teams: bool) {
 fn appear(ctx: mut Ctx<Store>, it: own Coming, said: Said) {
     // One the server puts up again without taking it away.
     forget(mut ctx, [it.id], true)
-    // An older game picks a skin for who has none by their UUID, and the newest one shows every mannequin without as Alex.
-    let bare = if let its = said.properties { its[0usize] == 0 } else { true }
-    let uuid = if bare { as_alex(it.uuid, ctx.words.client) } else { it.uuid.copy() }
+    let skin = if let its = said.skin { its.copy() } else { Skin {} }
+    let uuid = looks_like(it.uuid, skin.usual, ctx.words.client)
     var entry = Writer.new()
     entry.raw(uuid)
     entry.string(label(it.id), 16)
-    if let its = said.properties { entry.raw(its) } else { entry.varint(0) }
+    entry.raw(skin.properties)
     // Survival, not in the list, no latency.
     entry.varint(0)
     entry.bool(false)
     entry.varint(0)
     list(mut ctx, entry.into_bytes())
     let name: List<u8> = if let its = said.name { its.copy() } else { [] }
-    let shows = said.shows ?? false
-    tell_team(mut ctx, it.id, CREATE, name, shows)
+    let line = if let its = said.line { its.copy() } else { words_of(NPC) }
+    ctx.store.figures.known.insert(it.id, Figure { uuid: uuid.copy(), at: it.at, name: name, shows: said.shows ?? false, line: line })
+    tell_team(mut ctx, it.id, CREATE)
     var w = Writer.new()
     w.varint(it.id)
     w.raw(uuid)
     w.raw(it.spawn)
     ctx.to_client("spawn_entity", w)
-    let line = if let its = said.line { its.copy() } else { words_of(NPC) }
-    ctx.store.figures.known.insert(it.id, Figure { uuid: uuid, at: it.at, name: name, shows: shows, line: line })
 }
 
-/// `uuid` with other last four bytes, so that a client of protocol `client` picks Alex by it: the first of eighteen, or up to 1.19.2 the second of two
-/// (`DefaultPlayerSkin`, 1.19.2 and 1.21.8 jars). It goes by all four parts, one over the other (`UUID.hashCode`).
-fn as_alex(uuid: List<u8>, client: i32) -> List<u8> {
+/// `uuid` with other last four bytes, so that a client of protocol `client` picks skin `usual` of the eighteen by it. It goes by all four parts, one over the other
+/// (`UUID.hashCode`). Up to 1.19.2 there is Steve for an even one and Alex for an odd one (`DefaultPlayerSkin`, 1.19.2 and 1.21.8 jars).
+fn looks_like(uuid: List<u8>, usual: i32, client: i32) -> List<u8> {
+    let which = usual % WIDE
+    let alex = which == ALEX or (which != STEVE and usual < WIDE)
+    let wanted = if client >= EIGHTEEN { usual } else if alex { 1 } else { 0 }
     var out = uuid[0usize..12usize]
     for i in 0usize..4 {
-        let first = if i == 3 and client < EIGHTEEN { 1u8 } else { 0u8 }
-        out.push(first ^ uuid[i] ^ uuid[i + 4] ^ uuid[i + 8])
+        let last = if i == 3 { u8.wrap(wanted) } else { 0u8 }
+        out.push(last ^ uuid[i] ^ uuid[i + 4] ^ uuid[i + 8])
     }
     return out
 }
 
 fn rename(ctx: mut Ctx<Store>, id: i32, said: Said) {
-    if let new = said.line {
-        if let figure = mut ctx.store.figures.known.find(id) { figure.line = new.copy() }
-    }
-    if said.name == none and said.shows == none { return }
-    var name: List<u8> = []
-    var shows = false
     if let figure = mut ctx.store.figures.known.find(id) {
+        if let new = said.line { figure.line = new.copy() }
         if let new = said.name { figure.name = new.copy() }
         if let new = said.shows { figure.shows = new }
-        name = figure.name.copy()
-        shows = figure.shows and not figure.ridden
-    } else {
-        return
     }
-    tell_team(mut ctx, id, UPDATE, name, shows)
+    if said.name != none or said.shows != none { tell_team(mut ctx, id, UPDATE) }
 }
 
 // The entry of one player.
@@ -386,21 +458,28 @@ fn unlist(ctx: mut Ctx<Store>, uuid: List<u8>) {
     ctx.to_client("player_remove", w)
 }
 
-fn tell_team(ctx: mut Ctx<Store>, id: i32, mode: u8, name: List<u8>, shows: bool) {
+// The team of figure `id`, which has its name. Where `plates` shows that, the team only keeps the figure's own away.
+fn tell_team(ctx: mut Ctx<Store>, id: i32, mode: u8) {
+    let elsewhere = ctx.words.client >= AREAS
+    if elsewhere and mode != CREATE { return }
+    var called: List<u8>? = none
+    if let figure = ctx.store.figures.known.find(id) {
+        if figure.shows and figure.riders.is_empty() and not elsewhere { called = some(figure.name.copy()) }
+    } else {
+        return
+    }
     var w = Writer.new()
     w.string(team(id), MAX_STRING)
     w.u8(mode)
     text(mut w, "")
     w.u8(0)
-    w.varint(if shows { ALWAYS } else { NEVER })
+    w.varint(if called != none { ALWAYS } else { NEVER })
     w.varint(ALWAYS)
     w.varint(NO_COLOUR)
-    if not shows {
-        text(mut w, "")
-    } else if name.is_empty() {
-        text(mut w, "Mannequin")
+    if let name = called {
+        if name.is_empty() { text(mut w, NAMELESS) } else { w.raw(name) }
     } else {
-        w.raw(name)
+        text(mut w, "")
     }
     text(mut w, "")
     if mode == CREATE {
@@ -452,7 +531,7 @@ fn read_said(ctx: mut Ctx<Store>) -> Said ! Error {
                 continue
             },
             PROFILE => {
-                said.properties = some(try properties(bytes))
+                said.skin = some(try skin_of(bytes))
                 continue
             },
             _ => {},
@@ -468,16 +547,23 @@ fn read_said(ctx: mut Ctx<Store>) -> Said ! Error {
     return said
 }
 
-// The properties of a `ResolvableProfile` (`types.item.profile`): of a whole profile, a UUID, a name and them, or of a
-// partial one, where the name and the UUID can be missing. A player's entry has them in the same form.
-fn properties(profile: own List<u8>) -> List<u8> ! Error {
+// The skin in a `ResolvableProfile` (`types.item.profile`): of a whole profile, a UUID, a name and the properties, or of a
+// partial one, where the name and the UUID can be missing. A player's entry has the properties in the same form. Behind them comes what takes the place of the skin's
+// parts (`PlayerSkin.Patch`, 26.4.1 jar): textures for the body, the cape and the elytra, and whether the arms are slim.
+fn skin_of(profile: own List<u8>) -> Skin ! Error {
     var r = Reader.new(profile)
+    var uuid: Uuid? = none
     if try r.present() {
-        try r.skip(16usize)
+        uuid = some(try r.uuid())
         _ = try r.string(MAX_STRING)
     } else {
-        if try r.present() { _ = try r.string(MAX_STRING) }
-        if try r.present() { try r.skip(16usize) }
+        // One with a UUID alone is still looked for (`skins`).
+        let named = try r.present()
+        if named { _ = try r.string(MAX_STRING) }
+        if try r.present() {
+            let its = try r.uuid()
+            if named { uuid = some(its) }
+        }
     }
     var w = Writer.new()
     let n = try r.count(MAX_LIST)
@@ -489,11 +575,67 @@ fn properties(profile: own List<u8>) -> List<u8> ! Error {
         w.present(signed)
         if signed { w.string(try r.string(MAX_STRING), MAX_STRING) }
     }
-    return w.into_bytes()
+    // While it loads, the figure is Alex.
+    var skin = Skin { properties: w.into_bytes(), usual: if n > 0usize { ALEX } else { by_uuid(uuid) } }
+    let body: String? = if try r.present() { some(try r.string(MAX_STRING)) } else { none }
+    for _ in 0..2 { if try r.present() { _ = try r.string(MAX_STRING) } }
+    let slim: bool? = if try r.present() { some(try r.bool()) } else { none }
+    if let texture = body {
+        let wide = texture.starts_with(OF_WIDE)
+        if wide or texture.starts_with(OF_SLIM) {
+            let named = texture[OF_SLIM.len()..texture.len()]
+            if let which = NINE.position(|one| named == one) {
+                // The arms stay as they would be without this texture.
+                let thin = slim ?? (if n == 0usize { skin.usual < WIDE } else { not wide })
+                skin = Skin { usual: i32.wrap(which) + (if thin { 0 } else { WIDE }) }
+            }
+        }
+    } else if n == 0usize {
+        if let arms = slim { skin.usual = skin.usual % WIDE + (if arms { 0 } else { WIDE }) }
+    }
+    return skin
+}
+
+// Which of the eighteen the newest game picks for a UUID.
+fn by_uuid(uuid: Uuid?) -> i32 {
+    let id = uuid else return ALEX
+    let both = id.most ^ id.least
+    let hash = i32.wrap(both >> 32) ^ i32.wrap(both)
+    return ((hash % ALL) + ALL) % ALL
 }
 
 @test
 fn every_figure_has_a_name_of_its_own_that_draws_nothing() {
     assert(label(0x3E8) == "§0§0§0§0§0§3§e§8" and label(0x3E8).utf16_len() == 16usize)
     assert(label(1) != label(16) and team(2147483647).len() <= 16usize)
+}
+
+@test
+fn a_figure_without_a_skin_has_the_one_the_newest_game_picks() ! Error {
+    let mine: List<u8> = [7, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    for usual in 0..ALL {
+        var r = Reader.new(looks_like(mine, usual, 772))
+        assert(by_uuid(some(try r.uuid())) == usual)
+    }
+    // Up to 1.19.2 the last bit of the same says it, which is 1 for Alex.
+    for (usual, odd) in [(ALEX, 1), (3, 1), (STEVE, 0), (WIDE, 1), (WIDE + 2, 0), (WIDE + STEVE, 0)] {
+        var r = Reader.new(looks_like(mine, usual, 760))
+        let id = try r.uuid()
+        let both = id.most ^ id.least
+        assert((i32.wrap(both >> 32) ^ i32.wrap(both)) & 1 == odd, "{usual}")
+    }
+}
+
+@test
+fn a_profile_can_name_one_of_the_games_own_skins() ! Error {
+    // Nothing known of the player, then a texture, no cape, no elytra, and maybe the arms.
+    for (texture, arms, usual) in [("minecraft:entity/player/wide/steve", "00", STEVE), ("minecraft:entity/player/wide/steve", "0100", WIDE + STEVE), ("minecraft:entity/player/slim/kai", "00", 3), ("minecraft:entity/player/wide/zuri", "0101", 8), ("other:mine", "00", ALEX)] {
+        var w = Writer.new()
+        w.raw([0, 0, 0, 0, 1])
+        w.string(String(texture), MAX_STRING)
+        w.raw([0, 0])
+        w.raw(from_hex(String(arms)))
+        let skin = try skin_of(w.into_bytes())
+        assert(skin.usual == usual and skin.properties == [0], "{texture}")
+    }
 }

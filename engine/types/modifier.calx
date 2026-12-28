@@ -100,8 +100,8 @@ pub fn id_for(uuid: List<u8>, name: String) -> String {
     return "minecraft:{dashed(text)}"
 }
 
-// `UUID.nameUUIDFromBytes` of the text's UTF-8 bytes: MD5, version 3, IETF variant.
-fn name_uuid(text: String) -> List<u8> {
+/// `UUID.nameUUIDFromBytes` of the text's UTF-8 bytes: MD5, version 3, IETF variant.
+pub fn name_uuid(text: String) -> List<u8> {
     var out = md5(text.to_bytes())
     out[6usize] = (out[6usize] & 0x0F) | 0x30
     out[8usize] = (out[8usize] & 0x3F) | 0x80

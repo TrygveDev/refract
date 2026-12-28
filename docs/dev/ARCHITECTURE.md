@@ -113,7 +113,10 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   moods.calx            Hearts and smoke over a mob whose stand-in can't have them.
   likeness.calx         Newer mobs as they really look, with displays over their stand-ins (docs/dev/MOB_LOOKS.md).
   voices.calx           What a mob is heard doing that today's game plays by itself and an older one shows as another mob: a warden's heart, an evoker's fangs, a breeze.
-  whereabouts.calx      Where a mob or the player is after the server or they themselves have moved, for the three above and for sounds that go with a mob.
+  captions.calx         What is written over a mannequin before 1.21.9, by how near the player is and whether they aim at it.
+  skins.calx            Whose skin a mannequin has before 1.21.9: puts in what the host found out, and shows the mannequin anew when it gets another.
+  lookups.calx          What the host asks Mojang for that, one question at a time, and how long it keeps an answer.
+  whereabouts.calx      Where a mob or the player is after the server or they themselves have moved, for those above and for sounds that go with a mob.
   steady.calx           Keeps back the answer to a click if a client up to 1.16.5 shows just that already.
   guess.calx            What such a client shows after a click, by the rules of its own game.
   checksums.calx        What a client from 1.21.5 on means by the checksum of a stand-in it clicks on.
@@ -319,6 +322,10 @@ ways, as the two ends are once the logins are over.
   jets in a `custom_payload` that goes no further. While a jet is near, the engine looks at each of the player's moves and
   pushes them for it.
 
+  `skins` are the names and UUIDs of players whose skin a mannequin has, if the server knows no more of it. The newest game asks Mojang by itself. For an older one the
+  plugin's global part does (`plugin/skins.calx`), with the same two requests, one at a time and no call waiting for them. The answer is a `custom_payload` that goes
+  no further than the engine, which then takes the mannequin away and puts it up again with the skin.
+
   The plugin asks the region in portions (`plugin/asking.calx`): up to eight questions of a player at a time, and
   the next when the region says that it is done with those. Meanwhile the same question again is one. Calcite lets a
   plugin's messages wait while a server is behind, and hands out all of them once it has time, so without this a slow
@@ -332,7 +339,8 @@ A step can also say that a packet may wait (`Ctx.to_client_later`). Calcite give
 a player's whole recipe book is written anew by up to 40 steps. So are the advancements. Those of the recipes, which
 the game never shows, end in step s772_773, but a data pack can have a thousand of its own. So `engine/later.calx` keeps it and
 takes it a few steps further in each call, up to `later.WORK` bytes, while other packets pass it.
-It leaves in the `Output` of a later packet, whichever way that one goes. What the server tells of
+It leaves in the `Output` of a later packet, whichever way that one goes. A player who stands still says one thing a second, and every recipe there is
+takes some thirty calls, so while something is left the engine asks for a turn of its own in every tick (`Output.wakes_each`). What the server tells of
 the recipe book, of advancements and of its commands goes that way from where it enters the chain
 (`pipeline.IN_STAGES`). An operator's commands are 35 KB, and more with every plugin. The list of recipes goes that way
 too: it has only 4 KB, but each recipe makes a stack that every step reads and writes anew. How much of a call one byte
@@ -457,6 +465,12 @@ cloud of the same particles behind such a number.
 What a mob is heard doing is partly the game's as well. For some the server says a number: fangs that snap, a sniffer that digs. A warden's heart, a phantom's wings and a breeze go by the game's own clock.
 `engine/voices.calx` plays these where the mob is, to a client whose game has no such mob but whose pack has the recordings (`textures.sounds`). A stand-in would be wrong for a sound that comes again and again.
 Up to 1.19.2 a game can follow a mob with a sound only by the sound's number, and what the pack brings has a name. So such a sound is put where the mob is at that moment (`Names.put` in `types/sound.calx`). It doesn't move on with it.
+
+A name can hang on who reads it: a mannequin's shows to who aims at it, and the line below it only up to ten blocks away. A game before 1.21.9 has a player in its place and knows neither rule.
+So `engine/captions.calx` follows where the player is and looks, and changes what the server says of the figure to what that player sees at that moment.
+
+Such a player's skin is another matter of the game's: it takes it from the list of players once, and keeps it. So `engine/skins.calx` remembers what the server has said of each mannequin nearby, and tells
+it all again when the skin is another.
 
 A handler that fails drops its packet and reports it. Nothing a client or a server sends makes
 the engine panic or loop: handlers that keep answering each other are cut off, and a packet from

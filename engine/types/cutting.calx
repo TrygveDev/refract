@@ -6,9 +6,9 @@
 /// An item the client lacks is a stand-in there. If its recipes came along, they would be among the
 /// stand-in's own, and every row after them would be another recipe to the server: 26.2's polished
 /// sulfur would be among 1.21.4's smooth sandstone. So a step leaves them out where the stand-in has
-/// recipes itself. A stand-in without any keeps them, and its rows are right. What is left is the item
-/// the client lacks whose stand-in has its own: its rows make what the server has at that place, which
-/// the client then sees in the result slot.
+/// recipes itself. A stand-in without any keeps them, and its rows are right. When an item whose recipes were left
+/// out lies in the stonecutter, the top step has all of this once more without the others that look like it
+/// (`steps.s777_778.stonecutter`).
 module types.cutting
 
 import types.substitute.{stand_in}

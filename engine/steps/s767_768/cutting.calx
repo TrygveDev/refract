@@ -8,8 +8,9 @@
 /// copper. This is the only step where the order changes, so it asks for the client at the end of the
 /// chain and what that one has for each item.
 ///
-/// A client that lacks the item in the window shows the rows of its stand-in, andesite's for tuff. A row
-/// then makes what looks the same, or has the same shape: andesite stairs make tuff stairs. The other rows
+/// A client that lacks the item in the window shows the rows of its stand-in at first, andesite's for tuff, until
+/// it has been told of the item's own (`steps.s777_778.stonecutter`). A row pressed before that
+/// makes what looks the same, or has the same shape: andesite stairs make tuff stairs. The other rows
 /// make the rest, in the server's order, and the result slot shows what came out.
 module steps.s767_768.cutting
 
