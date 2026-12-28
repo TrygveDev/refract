@@ -3554,10 +3554,13 @@ fn ticks(rig: mut Rig, n: i32) -> List<(String, List<u8>)> {
 }
 
 // The entity and the item, as `id * 16 + variant`, of what is worn on a head on 1.8.
-fn on_head(body: List<u8>) -> (i32, i32) ! Error {
+fn on_head(body: List<u8>) -> (i32, i32) ! Error { return try held_in(4, body) }
+
+// The same for `slot`, where 0 is the hand.
+fn held_in(slot: i32, body: List<u8>) -> (i32, i32) ! Error {
     var r = Reader.new(body.copy())
     let who = try r.varint()
-    assert((try r.i16()) == 4)
+    assert(i32(try r.i16()) == slot)
     let id = i32(try r.i16())
     if id == -1 { return (who, -1) }
     _ = try r.u8()
@@ -3576,12 +3579,13 @@ fn on_1_8_a_stand_for_each_side_holds_a_picture_of_a_whole_block() ! Error {
             var r = Reader.new(got[0].1.copy())
             let place = try r.position(47)
             assert(got[0].0 == "block_change" and (try r.varint()) == plain[usize.wrap(state)], "{state} isn't its stand-in")
-            // The player can see its upper side and three others, or come to.
+            // The player can see its upper side and three others, or come to. A lantern is one stand, on no side.
             let (_, models) = coats.of(state)!
             let seen = models.filter(|m| m.side != 1 and m.side != 5)
+            let stands = if models[0].side == 0 { 1usize } else { 4usize }
             let spawned = got.filter(|p| p.0 == "spawn_entity_living")
             let held = got.filter(|p| p.0 == "entity_metadata")
-            assert(spawned.len() == 4usize and held.len() == 4usize and not got.any(|p| p.0 == "entity_equipment"), "{state}: {got.map(|p| p.0.copy()).join(" ")}")
+            assert(spawned.len() == stands and held.len() == stands and not got.any(|p| p.0 == "entity_equipment"), "{state}: {got.map(|p| p.0.copy()).join(" ")}")
             var ids = Map<i32, i32>()
             for (i, model) in seen.enumerate() {
                 let stand = standing(model, 0)
@@ -3592,12 +3596,12 @@ fn on_1_8_a_stand_for_each_side_holds_a_picture_of_a_whole_block() ! Error {
                 assert(there == (place.x * 32 + stand.feet.0, place.y * 32 + stand.feet.1, place.z * 32 + stand.feet.2), "{state}: {there}")
                 // Its body, up and down, and its head.
                 assert((i32(try body.u8()), try body.u8(), i32(try body.u8())) == (stand.yaw * 64, 0u8, stand.yaw * 64))
-                // Invisible, small and a marker, with the pose of its head.
+                // Invisible, small and a marker, with the pose of its head. One with a lantern is large, and it is its arm.
                 var wants = Writer.new()
                 wants.varint(id)
                 wants.u8(0x0A)
-                wants.u8(0x19)
-                wants.u8(0xEB)
+                wants.u8(if model.side == 0 { 0x18 } else { 0x19 })
+                wants.u8(if model.side == 0 { 0xEE } else { 0xEB })
                 for n in [stand.pose.0, stand.pose.1, stand.pose.2] { wants.f32(n) }
                 wants.u8(0)
                 wants.u8(if stand.sneaks { 0x22 } else { 0x20 })
@@ -3608,10 +3612,10 @@ fn on_1_8_a_stand_for_each_side_holds_a_picture_of_a_whole_block() ! Error {
             // It gets its picture some ticks later.
             assert(ticks(mut rig, 2).is_empty())
             let worn = ticks(mut rig, 1)
-            assert(worn.len() == 4usize)
+            assert(worn.len() == stands)
             for (name, body) in worn {
-                let (id, item) = try on_head(body)
-                assert(name == "entity_equipment" and ids.get(id) == some(item), "{state}: {id} wears {item}")
+                let (id, item) = try held_in(if models[0].side == 0 { 0 } else { 4 }, body)
+                assert(name == "entity_equipment" and ids.get(id) == some(item), "{state}: {id} has {item}")
             }
             assert(ticks(mut rig, 3).is_empty())
             // Another block with the same turns takes them over, and stone has none.
@@ -3870,7 +3874,7 @@ fn on_1_8_nobody_wears_a_picture_that_is_for_a_block() ! Error {
     let coats = looks_for(47).coats
     let items = below(47, Registry.Item)
     let half = coats.items.len() / 2
-    for i in 0usize..half {
+    for i in 0usize..half - 1usize {
         let (carries, instead) = (items[usize.wrap(coats.items[i])], items[usize.wrap(coats.items[half + i])])
         // To who has said no it is what it is.
         var plain = Rig.new(47, ON)
@@ -3888,4 +3892,18 @@ fn on_1_8_nobody_wears_a_picture_that_is_for_a_block() ! Error {
         assert((try heads(rig)) == [(7, carries)], "{carries}: {try heads(rig)}")
         assert((try puts_on(mut rig, 8, coats.items[i])) == [(8, carries)], "{carries}")
     }
+}
+
+// The last item is that of a lantern, the minecart with a command block, and with the pack only a stand has that one. For a player it is a plain minecart, 328.
+@test
+fn on_1_8_nobody_holds_a_lantern() ! Error {
+    let items = looks_for(47).coats.items
+    let lamp = items[items.len() / 2 - 1]
+    var plain = Rig.new(47, ON)
+    plain.login()
+    _ = plain.server("chunk_batch_start", Writer.new())
+    _ = plain.answer(DECLINED)
+    assert((try puts_on(mut plain, 7, lamp)) == [(7, 422 * 16)])
+    var rig = with_plates(ON, (2.5, 70.0, 1.5))
+    assert((try puts_on(mut rig, 7, lamp)) == [(7, 328 * 16)])
 }

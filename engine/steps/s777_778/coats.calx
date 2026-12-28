@@ -42,13 +42,16 @@ const ARMOR_STAND: i32 = 5
 const FLAGS: u8 = 0
 const STAND_FLAGS: u8 = 15
 const HEAD_POSE: u8 = 16
+const ARM_POSE: u8 = 19
 const BYTE: i32 = 0
 const ROTATIONS: i32 = 9
 const INVISIBLE: u8 = 0x20
 const SNEAKING: u8 = 0x02
 /// Small, without a plate under it, which a spectator would see up to 1.14.4, and a marker.
 const SMALL_MARKER: u8 = 0x19
+const LARGE_MARKER: u8 = 0x18
 const HEAD: u8 = 5
+const HAND: u8 = 0
 
 /// 26.3's particles that are a pale puff and a dark one, and how far to the side the smoke of a campfire goes.
 const POOF: i32 = 69
@@ -375,7 +378,7 @@ fn tell_of_plates(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
             Said.Drops(_) => {},
             Said.Under(_, _) => {},
             Said.Over(_, _) => {},
-            Said.Moves(id, model, way, _) => holds(mut ctx, mut w, id, model, way.3),
+            Said.Moves(id, model, way, _) => { if model.side > 0 { holds(mut ctx, mut w, id, model, way.3) } },
             Said.Shows(id, at, _, model, way, _) => {
                 let stand = standing(model, way.3)
                 let (x, y, z) = stand.feet
@@ -392,16 +395,16 @@ fn tell_of_plates(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
     }
 }
 
-// How stand `id` holds the plate `model` for a block in ring `ring`, written to `w`.
+// How stand `id` holds the plate or lantern `model` for a block in ring `ring`, written to `w`.
 fn holds(ctx: mut Ctx<Store>, w: mut Writer, id: i32, model: Model, ring: i32) {
     let stand = standing(model, ring)
     w.varint(id)
-    for (index, flags) in [(FLAGS, if stand.sneaks { INVISIBLE | SNEAKING } else { INVISIBLE }), (STAND_FLAGS, SMALL_MARKER)] {
+    for (index, flags) in [(FLAGS, if stand.sneaks { INVISIBLE | SNEAKING } else { INVISIBLE }), (STAND_FLAGS, if model.side == 0 { LARGE_MARKER } else { SMALL_MARKER })] {
         w.u8(index)
         w.varint(BYTE)
         w.u8(flags)
     }
-    w.u8(HEAD_POSE)
+    w.u8(if model.side == 0 { ARM_POSE } else { HEAD_POSE })
     w.varint(ROTATIONS)
     for turned in [stand.pose.0, stand.pose.1, stand.pose.2] { w.f32(turned) }
     w.u8(END)
@@ -443,11 +446,11 @@ pub fn touches(ctx: mut Ctx<Store>, id: i32) -> bool {
     return true
 }
 
-// What stand `id` has on its head, written to `w`.
+// What stand `id` has on its head, or on 1.8 in its hand if it is a lantern, written to `w`.
 fn wears(ctx: mut Ctx<Store>, w: mut Writer, id: i32, item: usize, model: Model) ! Error {
     let stack = try ctx.store.down.maps.item(ctx.store.coats.coats.items[item])
     w.varint(id)
-    w.u8(HEAD)
+    w.u8(if ctx.store.coats.coats.is_lamp(item) { HAND } else { HEAD })
     worn(mut w, stack, item, model.number, ctx.store.coats.how)
     ctx.to_client_alike(dressed(model.number, item), "entity_equipment", w, [alike.number(0usize), alike.NONE, alike.NONE])
 }
