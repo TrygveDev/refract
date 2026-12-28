@@ -15,7 +15,7 @@ const WORDS = {
 
 const WOOD = /^(dark_oak|pale_oak|oak|spruce|birch|jungle|acacia|cherry|mangrove|poplar|bamboo|crimson|warped)_/
 /** Names in one line: all of one kind together when there are many, and the rest as in the other pages. */
-function grouped (names) {
+export function grouped (names) {
   const [kinds, rest] = [new Map(), []]
   for (const name of names) {
     const kind = name.endsWith('_wall') ? '*_wall' : WOOD.test(name) ? name.replace(WOOD, '*_') : null
@@ -96,7 +96,8 @@ export function blocksPage (all, none = withoutForm(all)) {
     '[some of them](dev/ROADMAP.md#blocks). [What each block looks like](BLOCK_LOOKS.md) is another page.', '',
     '**Act the same** is a block with none of the marks to its right in any of its states. One pixel off is enough for a mark, and less than one is not. Before 1.13 the game itself works out how fences join, stairs',
     'turn and doors open, and from 1.9 on that a gate between walls is lower, so those states are left out. How long a block takes to dig isn\'t here, since the player\'s game gets the server\'s speed for that.', '',
-    '**No block has its form** is how many of the others can\'t be mended. Those are the blocks with a state that no block of that game is like, both to bump into and to aim at, whatever it looks like.', '',
+    '**No block has its form** is how many of the others can\'t be mended. Those are the blocks with a state that no block of that game is like, both to bump into and to aim at, whatever it looks like.',
+    'Most of them [aren\'t counted](COMPATIBILITY.md#what-isnt-counted) in how much works, or only by the part that can be right. Those that could be nearer than they are still count as missing.', '',
     line(['Version', 'Act the same', 'No block has its form', ...ACTS.map(a => WORDS[a][0])]), `|---|${'---:|'.repeat(ACTS.length + 2)}`,
     ...rows.map(({ ids, cells }) => line([versions(ids), ...cells])), '',
     '26.4 and 26.4.1 have all of them right. A block can have more than one mark.', '',

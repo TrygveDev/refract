@@ -183,7 +183,7 @@ node tests/harness/bin/merge-main.js --github && node tests/harness/bin/check.js
 merges `origin/main` into your branch and makes again what programs make: the mapping tables, the packs, the pages in `docs/`. Don't take one side of those by hand and don't look up who makes them, as `lib/made.js` has that, with the order. With `--github` your machine makes only what takes a second or two, and [GitHub the rest](#on-github).
 
 - **A made file is made again only where both sides changed what it is made from**, by the ties of the next section. Otherwise the one there is right already. The pages that are measured with the translator (`ENTITIES.md`, `SOUNDS.md`, `ITEMS.md`) are made again when git can't merge them, and `check.js` says when one is out of date.
-- **The compatibility pages** (`COMPATIBILITY.md`, `BLOCKS.md`, `compatibility.svg` and the table in both READMEs) become those of `main`, whatever the branch had, so it no longer changes them ([why](CI.md#the-compatibility-pages)).
+- **The compatibility pages** (`COMPATIBILITY.md`, `BLOCKS.md`, `compatibility.svg` and the table in `README.md`) become those of `main`, whatever the branch had, so it no longer changes them ([why](CI.md#the-compatibility-pages)).
 - **Of two additions in the same place both are kept**, those of `main` first: facts in `docs/what-differs.json` in the order of their versions, rows of a table, names in one long line of code. It prints each one, so have a look. Two that are alike are left to you, as one may be an earlier state of the other, and so is everything else in code.
 - **What is left it names.** Mend that, run it again, and it goes on from there. `git merge --abort` takes all of it back at any time.
 
@@ -2379,10 +2379,23 @@ pull request that changes one of these moves them, and needn't do more for that 
 | Use: items | "With the pack" in ITEMS |
 | Use: windows | The three lists at the top of [WINDOWS](../WINDOWS.md), which are written by hand. ▸ comes from its table of what bots have played |
 
-How far "Use: blocks" can go at most on a version is counted too. `formless` in `tests/harness/lib/block-acts.js` finds the blocks of 26.4.1 whose form no block of that version has, and `formsFor` says for one block
-which states there have it. The pages say it in a sentence, and [BLOCKS](../BLOCKS.md#no-block-has-its-form) by name. `how-much.test.js` holds the names for 26.3 down to 1.21.9: when it goes red because one is gone, that block can be mended.
+`formless` in `tests/harness/lib/block-acts.js` finds the blocks of 26.4.1 whose form no block of an older version has, and `formsFor` says for one block which states there have it.
+[BLOCKS](../BLOCKS.md#no-block-has-its-form) has them by name. `how-much.test.js` holds the names for 26.3 down to 1.21.9: when it goes red because one is gone, that block can be mended.
 
-The same script writes the short table between its two marks in [README](../../README.md#compatibility) and [plugin/README](../../plugin/README.md#what-your-players-see).
+#### What isn't counted
+
+100 % is everything that version's game can do. What a game can't have, whatever a server sends and whatever pack it takes, leaves the count of that version, above the line and below it.
+The numbers are public, so the line is drawn hard, in one place (`tests/harness/lib/not-counted.js`), and [the page](../COMPATIBILITY.md#what-isnt-counted) names all that left, with how many and why:
+
+- "Can't" takes a proof: read in that game's jar, or tried in that game. Where it can be, a program finds it and a test holds it, so that it doesn't go stale. Never write a name into the list by hand.
+- What is hard, costs too much, isn't done yet, has not been tried or is a choice of ours is missing. So is what is in doubt.
+- Where a game can have a part of something, that part counts, and the page says which.
+
+For blocks `allItCan` in `block-acts.js` is that program. It goes state by state through what a block goes as, and looks in all blocks of that game for one that is right to bump into or to aim at where this one is wrong. If there is one, the block is missing,
+even if nothing can be done with that other block, because players meet it everywhere or the pack can't draw over it. A block that is solid where it shouldn't be, or not solid where it should, can't be aimed at or breaks too soon is missing too, whatever its form. The test
+`only what a game can't have leaves its count` holds the names for each version. No version older than `SINCE` has been gone through, and everything counts there.
+
+The same script writes the short table between its two marks in [README.md](../../README.md#compatibility). The [server guide](../../plugin/README.md#what-your-players-see) links to it.
 A row there stands for a family of versions and has the number of the lowest of them. "Joins and plays" is a check mark only when the bots did all of it and Mojang's own
 game was played on every protocol of the family. "Use" is blocks, items and windows together. The picture above it, `assets/compatibility.svg`, is drawn from
 the same rows (`lib/compatibility-chart.js`). Look at it about 850 and 340 pixels wide after changing how it is drawn: that is GitHub on a computer and on a phone.

@@ -128,7 +128,7 @@ gh api -X PUT repos/TrygveDev/refract/rulesets/30271547 -f enforcement=disabled 
 
 ## The compatibility pages
 
-`docs/COMPATIBILITY.md`, `docs/BLOCKS.md`, `assets/compatibility.svg` and the table of versions in both READMEs are made by one program from the tables, `docs/what-differs.json` and `docs/compatibility.json`
+`docs/COMPATIBILITY.md`, `docs/BLOCKS.md`, `assets/compatibility.svg` and the table of versions in `README.md` are made by one program from the tables, `docs/what-differs.json` and `docs/compatibility.json`
 ([how](TESTING.md#the-numbers-on-that-page)). Nearly every change moves a row, and until 28 December each pull request brought them along. Of 161 merges of `main` into a branch since the 25th, 104 had conflicts, 70 of them in
 `COMPATIBILITY.md` and 31 in nothing but these pages. So they are renewed by themselves, and **no other pull request brings them along any more**:
 
