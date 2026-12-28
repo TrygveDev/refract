@@ -138,7 +138,7 @@ Measured against 0.3.0 with bots, both in turn on the same machine of GitHub's.
 
 ### What we tested
 
-<!-- Read on main at 325b579dd, runs 52218972255, 52220535652, 52219476449, 52219479167, 52219396581 and 52220524552. Whoever makes the release plays the same with the final file, and takes this line away. -->
+<!-- Played on main at c2c22126f: runs 52239769005 (all versions, real games, dropped in, the update) and 52239825067 (an evening, beside mobs, first players, Velocity). On 6385a534f before that: 52231335400 (no network, glibc 2.34, the kill, packs of others) and 52231318467 (the hour). The Bedrock plugin and the pinned Calcite (52220535652) were on 325b579dd. Whoever makes the release plays the same with the final file, and takes this line away. -->
 On the newest stable Calcite, 1.0.2:
 
 - **Bots on all 52 versions, on Linux and on Windows**: a whole session each.
@@ -147,6 +147,8 @@ On the newest stable Calcite, 1.0.2:
 - **Without a network** at the first start: players get the usual stand-ins, and the packs come once it is back.
 - **On a Linux with glibc 2.34**, in a container of AlmaLinux 9.
 - **Behind Velocity**, beside a resource pack of the server's own and one of another plugin, and beside a Bedrock plugin with bots.
+- **An hour with 21 players of 21 versions** who build, fight, travel between worlds, die, leave and come back: nobody was thrown out, and the memory stayed where it was.
+- **Joining right beside all 92 kinds of mobs**, and as the first player of a server that has just started.
 
 Not tried: an ARM server of one's own (GitHub's were), a real Bedrock game, real accounts on more than four versions, and Windows on a processor without AVX2.
 
