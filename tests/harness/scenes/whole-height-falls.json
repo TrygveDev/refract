@@ -37,7 +37,7 @@
     { "wait": 6000 },
     { "record": "down the shaft", "marks": "(C>S play teleport_confirm 0x00|S>C play window_items)" },
     { "command": "fill 128 98 111 133 98 116 minecraft:air" },
-    { "wait": 8000 },
+    { "wait": 14000 },
     { "cut": 1 },
     { "shot": "at the bottom of the shaft" },
     { "expect": "entity @a[name={player},x=127,y=-60,z=110,dx=8,dy=4,dz=8]" },

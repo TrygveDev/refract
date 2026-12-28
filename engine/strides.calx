@@ -3,17 +3,18 @@
 /// than ten blocks with them (`ServerGamePacketListenerImpl.handleMovePlayer`: more than five in a tick count as one, "moved too quickly!"). Whoever falls has come 39 by then. So for some
 /// seconds after such a move the server gets no more in a tick than it takes, and whatever else the player says stays behind it, in the same order.
 ///
-/// The host's clock goes on in the middle of the server's tick, after what the players have said is taken in. What goes up in front of that and behind it would come
-/// into the same next tick, as much twice. So a move only goes up as the player says something, which is between two ticks, or in the turn the host gives (`turn`).
+/// The host's clock doesn't go on in the same moment as the server's count of moves begins anew, so one of the server's ticks may have what went up in two of the host's.
+/// So what it takes goes for any two ticks in a row, and moves only go up as the player says something or in the turn the host gives (`turn`), not in the middle of a tick.
 module strides
 
 import wire.{Reader, Writer}
 
-/// How many moves the server gets in a tick. It takes five.
-const MOST: i32 = 4
+/// How many moves the server gets in two ticks in a row.
+const MOST: i32 = 5
 
-/// How far a mount or a boat goes in a tick, in blocks. A server takes ten, however many moves they are, and what goes further than that in one can't be helped.
-const REACH: f64 = 9.0
+/// How far a mount or a boat goes in two ticks in a row, in blocks, however many moves that is. A server takes ten. The first move of a tick always goes, so there is room for one more
+/// in front of it.
+const REACH: f64 = 9.5
 
 /// For how many ticks after the world has moved, and after the last time that moves came at once: a slow computer stands still again and again.
 const LASTS: i64 = 200
@@ -35,13 +36,15 @@ pub struct Strides {
     steers: i32 = -1
     // The server's packet that sets what they steer back.
     pub corrects: i32 = -1
-    // Where that was as this tick began, the last place the server was told of, and whether it was told of one in this tick.
+    // Where that was as the tick before this one began and as this one did, the last place the server was told of, and whether it was told of one in this tick.
     from: (f64, f64, f64)? = none
+    start: (f64, f64, f64)? = none
     last: (f64, f64, f64)? = none
     steered: bool = false
     until: i64 = -1
     tick: i64 = -1
     left: i32 = MOST
+    went: i32 = 0
     waiting: Deque<Said> = Deque<Said>()
     open: bool = false
     asked: i64? = none
@@ -59,9 +62,12 @@ impl Strides {
     /// It is tick `now`.
     pub fn clock(mut self, now: i64) {
         if now == self.tick { return }
+        let follows = now == self.tick + 1
         self.tick = now
-        self.left = MOST
-        self.from = self.last
+        self.left = if follows { MOST - self.went } else { MOST }
+        self.went = 0
+        self.from = if follows { self.start } else { self.last }
+        self.start = self.last
         self.steered = false
     }
 
@@ -71,6 +77,7 @@ impl Strides {
         while let one = self.waiting.pop_first() { if one.id != self.steers { kept.push_last(one) } }
         self.waiting = kept
         self.from = none
+        self.start = none
         self.last = none
     }
 
@@ -91,12 +98,13 @@ impl Strides {
         let full = self.waiting.len() >= FULL
         if id == self.steers {
             let to = place(self.waiting[0usize].body)
-            if not full and (not self.open or (self.steered and not near(self.from, to))) { return none }
+            if not full and (not self.open or (self.steered and far(self.from, to) + far(self.last, to) > REACH)) { return none }
             self.steered = true
             self.last = to
         } else if self.moves.contains(id) {
             if not full and (not self.open or self.left == 0) { return none }
             self.left -= 1
+            self.went += 1
         }
         return self.waiting.pop_first()
     }
@@ -124,10 +132,11 @@ fn place(body: List<u8>) -> (f64, f64, f64)? {
     return some((x, y, z))
 }
 
-fn near(from: (f64, f64, f64)?, to: (f64, f64, f64)?) -> bool {
-    let (x, y, z) = from else return false
-    let (a, b, c) = to else return false
-    return (a - x) * (a - x) + (b - y) * (b - y) + (c - z) * (c - z) <= REACH * REACH
+// How far it is from one to the other, and too far if one isn't known.
+fn far(from: (f64, f64, f64)?, to: (f64, f64, f64)?) -> f64 {
+    let (x, y, z) = from else return REACH * 2.0
+    let (a, b, c) = to else return REACH * 2.0
+    return ((a - x) * (a - x) + (b - y) * (b - y) + (c - z) * (c - z)).sqrt()
 }
 
 // What goes to the server in tick `now`.
@@ -145,11 +154,11 @@ fn ten_moves_at_once_take_three_ticks() {
     c.begin([1, 2], 3, 4, 10)
     // Moves with a click among them, which stays where it was.
     for id in [1, 2, 1, 9, 1, 1, 9, 2, 1, 1, 1, 1] { c.add(Said { id: id, body: [] }) }
-    assert(said_in(mut c, 11) == [1, 2, 1, 9, 1] and c.waits() and c.asks() and not c.asks())
-    assert(said_in(mut c, 11) == [])
-    assert(said_in(mut c, 12) == [1, 9, 2, 1, 1] and said_in(mut c, 13) == [1, 1] and not c.waits() and not c.asks() and not c.over())
+    assert(said_in(mut c, 11) == [1, 2, 1, 9, 1, 1, 9] and c.waits() and c.asks() and not c.asks())
+    assert(said_in(mut c, 11) == [] and said_in(mut c, 12) == [])
+    assert(said_in(mut c, 13) == [2, 1, 1, 1, 1] and not c.waits() and not c.asks() and not c.over())
     // One in each tick, as ever.
-    for tick in 14i64..30 {
+    for tick in 15i64..30 {
         c.add(Said { id: 1, body: [] })
         assert(said_in(mut c, tick) == [1])
     }
@@ -168,17 +177,31 @@ fn steers_to(all: mut Strides, y: f64) {
 }
 
 @test
-fn a_boat_that_falls_goes_nine_blocks_a_tick() {
-    var c = Strides {}
-    c.begin([1, 2], 3, 4, 10)
-    steers_to(mut c, 100.0)
-    assert(said_in(mut c, 11) == [1, 3])
-    for i in 1..=7 { steers_to(mut c, 100.0 - 4.0 * f64(i)) }
-    assert(said_in(mut c, 12) == [1, 3, 1, 3, 1] and said_in(mut c, 13) == [3, 1, 3, 1])
-    // One that goes further than that in a tick still goes.
-    steers_to(mut c, 50.0)
-    steers_to(mut c, 38.0)
-    assert(said_in(mut c, 14) == [3, 1, 3, 1] and said_in(mut c, 15) == [3, 1] and said_in(mut c, 16) == [3, 1] and said_in(mut c, 17) == [3])
+fn a_boat_that_falls_goes_no_further_than_the_server_takes() {
+    for step in [1.0, 2.0, 3.0, 4.0] {
+        var c = Strides {}
+        c.begin([1, 2], 3, 4, 10)
+        steers_to(mut c, 100.0)
+        assert(said_in(mut c, 11) == [1, 3])
+        // It stood still for ten ticks, and goes on.
+        var y = 100.0
+        for _ in 0..9 {
+            y -= step
+            steers_to(mut c, y)
+        }
+        var way: List<f64> = []
+        for tick in 20i64..70 {
+            if tick < 50 {
+                y -= step
+                steers_to(mut c, y)
+            }
+            let before = c.last
+            _ = said_in(mut c, tick)
+            way.push(far(before, c.last))
+        }
+        assert(not c.waits(), "{step}: {way}")
+        for i in 1..way.len() { assert(way[i - 1] + way[i] < 10.0, "{step}: {way}") }
+    }
 }
 
 @test
@@ -189,8 +212,9 @@ fn nothing_from_before_a_boat_was_set_back_goes_up() {
     assert(said_in(mut c, 11) == [1, 3, 1])
     c.set_back()
     steers_to(mut c, 100.0)
-    steers_to(mut c, 95.0)
-    assert(said_in(mut c, 12) == [1, 1, 1, 1] and said_in(mut c, 13) == [1, 3, 1] and said_in(mut c, 14) == [3])
+    // The looks that went with them do no harm.
+    assert(said_in(mut c, 20) == [1, 1, 1, 1, 1, 3])
+    assert(c.last == some((0.5, 100.0, 0.5)))
 }
 
 @test
