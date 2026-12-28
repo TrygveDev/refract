@@ -56,6 +56,7 @@
 /// so those go out once more behind Refract's, to lie on top of it (`arrived`). The client fetches none of them again.
 ///
 /// A client that takes a pack in the world has chunks and items with the look from before. The host sends them once more (`Ctx.resend`).
+/// Until those are there the game draws what it has with the pack's models. So its own blocks go from the start as they do beside the pack (`foresee`).
 module steps.s777_778.packs
 
 import hold.{ANSWER_TICKS, HOLD_TICKS}
@@ -72,7 +73,7 @@ import steps.s777_778.items.{Tools}
 import steps.s777_778.looks.{ItemLooks, Other, Phase}
 import steps.s777_778.store.{Store}
 import textures.joined.{Joined, mark_of}
-import textures.looks.{How, MODEL_BASE, looks_for, pack_at, pack_for}
+import textures.looks.{How, MODEL_BASE, looks_for, pack_at, pack_for, states_for}
 import textures.theirs.{CHANNEL, Hidden, hear}
 import types.pictures
 import types.rules.{Redrawn}
@@ -142,12 +143,14 @@ pub fn joined(ctx: mut Ctx<Store>) {
             if waits(ctx) {
                 ctx.store.look.phase = Phase.Waiting
                 ctx.store.look.asked = false
+                foresee(mut ctx)
                 ctx.hold(THROUGH)
                 return
             }
             let invited = invites(ctx)
             ctx.store.look.invited = invited
             if (not invited and (ctx.store.look.refused or not has_one(ctx))) or not ctx.store.look.others.is_empty() {
+                foresee(mut ctx)
                 return
             }
             ctx.store.look.phase = if invited { Phase.Unasked } else { Phase.Due }
@@ -159,7 +162,15 @@ pub fn joined(ctx: mut Ctx<Store>) {
             wonder(mut ctx, false)
         },
     }
+    foresee(mut ctx)
     ctx.hold(THROUGH)
+}
+
+// Has the world come as it can stay should the client get the pack while the player is in it.
+fn foresee(ctx: mut Ctx<Store>) {
+    let comes = ctx.store.look.phase != Phase.Off or ctx.store.look.late or ctx.store.look.invited or ctx.store.look.others.any(|other| other.waits)
+    if not comes { return }
+    ctx.store.look.keep(mut ctx.store.down.maps.ids.maps.value.states, states_for(ctx.words.client))
 }
 
 // Asks what the other packs leave of Refract's, as far as nobody has said. The plugin can't answer a client before it is in
@@ -540,8 +551,8 @@ fn instead(ctx: mut Ctx<Store>, id: Uuid, url: String) -> bool ! Error {
         return false
     }
     let made = ctx.joined_pack(url, sha1) else {
-        finish(mut ctx, false)
         ctx.store.look.others[0].waits = true
+        finish(mut ctx, false)
         wonder(mut ctx, false)
         return false
     }
@@ -799,6 +810,7 @@ fn finish(ctx: mut Ctx<Store>, loaded: bool) {
         ctx.store.look.phase = Phase.Off
         ctx.store.look.turns = false
         ctx.store.look.undress(mut ctx.store.down.maps.ids.maps.value.states)
+        foresee(mut ctx)
         ctx.store.down.looks = none
         ctx.store.down.redrawn = Redrawn {}
         ctx.store.tools = Tools {}

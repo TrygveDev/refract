@@ -3,6 +3,7 @@
 module steps.looks_test
 
 import dig_speed.{CHANNEL}
+import gen.blocks.{FIRSTS}
 import gen.packets.{packet_names}
 import gen.versions.{protocols}
 import geysers.{DRY}
@@ -26,7 +27,7 @@ import std.nbt.{Tag}
 import std.zlib.{crc32}
 import textures.alike.{sent_as}
 import textures.joined.{Joined, mark_of}
-import textures.looks.{GUARD, How, Item, LYING, MODEL_BASE, OWN, looks_for, pack_for, packs}
+import textures.looks.{GUARD, How, Item, LYING, MODEL_BASE, OWN, looks_for, pack_for, packs, states_for}
 import textures.recipe.{recipe}
 import textures.theirs.{Hidden, left_message}
 import types.patch.{MAX_STACK_SIZE}
@@ -886,6 +887,74 @@ fn a_pack_that_takes_long_is_offered_in_the_world() ! Error {
         let sent = told.remembered(String(said)).join(" ")
         assert(sent == names, "{said}: {sent}")
     }
+}
+
+// Whether both are states of one block of 26.4.
+fn same_block(a: i32, b: i32) -> bool {
+    let at = FIRSTS.to_list().position(|first| i32(first) > a)!
+    return b >= i32(FIRSTS[at - 1usize]) and b < i32(FIRSTS[at])
+}
+
+// The states of `client`'s own blocks that go another way beside its pack.
+fn moved_within(client: i32) -> List<i32> {
+    var found = List<i32>()
+    for run in states_for(client) {
+        for i in 0..run.count { if same_block(run.first + i, run.target + i * run.step) { found.push(run.first + i) } }
+    }
+    return found
+}
+
+// What the client is shown for each of `states`.
+fn shown_for(rig: mut Rig, states: List<i32>) -> List<i32> ! Error {
+    var all = List<i32>()
+    for state in states {
+        _ = rig.block(state)
+        all.push(try rig.shown())
+    }
+    return all
+}
+
+// A game has the pack's models the moment it has loaded them, and gets everything again only when the server has heard of it.
+@test
+fn a_clients_own_blocks_go_the_same_way_before_the_pack_comes_in_the_world() ! Error {
+    var changed = 0
+    for client in [47, 109, 340, 404, 498, 754, 763, 765, 772] {
+        let states = moved_within(client)
+        let below_it = below(client, Registry.BlockState)
+        let plain = states.map(|state| below_it[usize.wrap(state)])
+        // It takes long to make.
+        var rig = rig_late(client)
+        let before = try shown_for(mut rig, states)
+        for (i, id) in before.enumerate() { if id != plain[i] { changed += 1 } }
+        _ = rig.ready(URL)
+        assert(rig.answer(LOADED).is_empty() and rig.out.resend)
+        assert((try shown_for(mut rig, states)) == before, "{client}")
+        // One that says no gets them as the mappings say.
+        var no = rig_late(client)
+        _ = no.ready(URL)
+        _ = no.answer(DECLINED)
+        assert((try shown_for(mut no, states)) == plain, "{client}")
+        // The server has one of its own, and the one made of both comes later.
+        if client >= 764 { continue }
+        var both = offered(client, EITHER, false)
+        assert(says_of_it(mut both, LOADED) == 1usize)
+        both.t.set_state(State.Play)
+        both.login()
+        assert(not both.t.holding() and (try shown_for(mut both, states)) == before, "{client}")
+        _ = both.server("custom_payload", left_of(some(Hidden { items: [], runs: [] })))
+        _ = both.server("custom_payload", made_of())
+        assert(both.answer(LOADED).is_empty() and both.out.resend)
+        assert((try shown_for(mut both, states)) == before, "{client}")
+    }
+    assert(changed > 1000, "{changed}")
+    // And a player of 1.8 can take it at any time.
+    let states = moved_within(47)
+    var asked = rig_told()
+    _ = asked.remembered(String())
+    let before = try shown_for(mut asked, states)
+    _ = asked.says(String("/refract textures on"))
+    _ = asked.answer(LOADED)
+    assert(asked.out.resend and (try shown_for(mut asked, states)) == before)
 }
 
 @test
