@@ -52,8 +52,9 @@ const SCENE = [
 function lentOn (protocol) {
   const { looks, real } = shownOn(protocol)
   const name = id => stateText(id).split('[')[0]
-  // The server takes the signal from what has none, uproots a creaking heart without its logs, and shuts a vault nobody stands at. Coral dies out of water.
-  const stays = id => !/powered=true|creaking_heart_state=(awake|dormant)|vault_state=(active|unlocking|ejecting)|^(tube|brain|bubble|fire|horn)_coral/.test(stateText(id))
+  // The server takes the signal from what has none, uproots a creaking heart without its logs, and shuts a vault nobody stands at. Coral dies out of water,
+  // and an icicle with nothing above it falls.
+  const stays = id => !/powered=true|creaking_heart_state=(awake|dormant)|vault_state=(active|unlocking|ejecting)|vertical_direction=down|^(tube|brain|bubble|fire|horn)_coral/.test(stateText(id))
   const as = new Map(looks.filter(([newer]) => stays(newer)).map(([newer, on]) => [on, newer]))
   const all = new Map()
   for (const [id, twin] of real) {
