@@ -2981,6 +2981,40 @@ fn a_cushion_goes_as_an_armor_stand_that_looks_like_one() ! Error {
     }
 }
 
+// A creative player's hotbar is saved by their game, with the looks the stacks had then.
+@test
+fn a_hotbar_saved_with_the_pack_is_the_same_without_it() ! Error {
+    var seen = 0
+    for client in protocols() {
+        let items = looks_for(client).items.filter(|look| look.id < LYING)
+        // On 1.8 the player decides in the chat.
+        if client < 107 or items.is_empty() { continue }
+        for says in [DECLINED, LOADED] {
+            var with = Rig.new(client, ON)
+            with.login()
+            _ = with.server("chunk_batch_start", Writer.new())
+            assert(with.answer(LOADED).is_empty())
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(says).is_empty())
+            for (i, look) in items.enumerate() {
+                // Some of each pack, and all cushions.
+                if i % 9 != 0 and (look.id < WHITE_CUSHION or look.id >= WHITE_CUSHION + 16) { continue }
+                let (stack, back) = try there_and_back(mut with, look.id, "0000", BESIDE)
+                var w = Writer.new()
+                w.i16(i16.wrap(BESIDE))
+                w.raw(if client < 770 { stack } else { try with_lengths(stack, client) })
+                _ = rig.t.serverbound(id_of(client, Bound.Serverbound, "set_creative_slot"), w.into_bytes(), mut rig.out)
+                let got = to_hex(rig.out.body(rig.out.to_server[0]))
+                assert(got == back, "{client}, {says}: {look.id} was saved, and comes back as {got} in place of {back}")
+                seen += 1
+            }
+        }
+    }
+    assert(seen > 1000, "{seen}")
+}
+
 const STICK_ITEM: i32 = 1083
 
 // What the recipe book shows for something made of one ingredient, whose `display` the server sends, and the item it says that takes, which is
