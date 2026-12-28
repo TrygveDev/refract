@@ -75,7 +75,7 @@ import gen.packets.{packet_names}
 import geysers.{Geysers, Jets, Near, geysers}
 import halves.{Halves, Placing, Tried, halves}
 import refused.{Clicked, Refusals, refusals}
-import hold.{ANSWER_TICKS, Held, Kept}
+import hold.{ANSWER_TICKS, Held, Kept, Moves, Placed, moves_of}
 import jump_strength.{Jumper, Jumps, jumps}
 import kept_packs.{ANSWER, OFFERS, PackPackets, Packs, pack_packets}
 import in_the_way.{Aim, InTheWay, in_the_way}
@@ -306,6 +306,8 @@ struct Routes {
     steady: Steady?
     // The packets about resource packs, or none if the client doesn't keep them (`kept_packs`).
     packs: PackPackets?
+    // Those that say where the player is, for a client whose `position` is kept back (`hold`).
+    moves: Moves
     // What a click says of a stack's data, or none if the client makes no checksums (`checksums`).
     checksums: Checksums?
     // The packets that carry a sound by its name.
@@ -900,6 +902,7 @@ impl Atlas {
             followed = some(f)
         }
         let (set_up, setting_up) = (table_index(State.Configuration, Bound.Clientbound), table_index(State.Configuration, Bound.Serverbound))
+        let placing = moves_of(nodes[top].value.names[play], nodes[0].value.names[back])
         let packed = pack_packets(client, nodes[0].value.names[play], nodes[0].value.names[back], nodes[0].value.names[set_up], nodes[0].value.names[setting_up], nodes[top].value.names[play], nodes[top].value.names[set_up])
         if packed != none {
             for name in OFFERS {
@@ -980,6 +983,7 @@ impl Atlas {
             riptide: carried,
             steady: steadied,
             packs: packed,
+            moves: placing,
             checksums: summed,
             sounds: sounds,
             events: events,
@@ -1323,6 +1327,7 @@ pub struct Translator {
     known: Map<i32, i32>
     ride: Ride = Ride {}
     held: Held? = none
+    placed: Placed = Placed.Yes
     // Large packets on their way to the client, and the work left for them while one is in hand.
     later: Later
     alike: Alike
@@ -1334,6 +1339,8 @@ pub struct Translator {
     // Whether there is anything of either: every packet asks, and a flag costs none of them a call.
     portioned: bool = false
     late_work: i64? = none
+    // Whether the host was asked to come back for what is left of them.
+    called: bool = false
     // The bytes the steps of this call have handled of what can't wait.
     busy: i64 = 0
     // `Late.weight` of the one in hand.
@@ -1560,6 +1567,7 @@ impl Translator {
         if self.likeness.due(self.digger.now) or (way == Bound.Clientbound and self.likens(id)) {
             return none
         }
+        if way == Bound.Serverbound and self.placed != Placed.Yes { return none }
         if let h = self.held {
             // A kept packet waits for `translate_body`, and so does one that can let others go.
             if way == Bound.Clientbound or h.is_open() {
@@ -1592,9 +1600,12 @@ impl Translator {
         if way == Bound.Serverbound and self.session.state(0usize, way) == State.Handshake {
             self.handshake(id, body, mut out)
         } else if way == Bound.Clientbound and self.keeps(id) {
+            self.routes.value.moves.kept(id, mut self.placed)
             if let h = mut self.held {
                 h.keep(id, body)
             }
+        } else if way == Bound.Serverbound and self.strays(id) {
+            self.recycle(body)
         } else if let Heard.Ours = heard {
             self.recycle(body)
         } else {
@@ -2059,6 +2070,12 @@ impl Translator {
             self.later.settle()
         }
         self.late_work = none
+        // A game whose player stands still says nothing for up to a second, and every recipe there is takes some thirty calls.
+        if not self.later.is_empty() and not self.called {
+            self.called = true
+            out.wakes = true
+            out.wakes_each = true
+        }
     }
 
     // Sends the client one of the many packets that are alike (`alike.calx`).
@@ -2790,7 +2807,10 @@ impl Translator {
     }
 
     /// The host can't come back for what `Output.wakes` asked, so it may be asked again.
-    pub fn unwoken(mut self) { self.likeness.unwoken() }
+    pub fn unwoken(mut self) {
+        self.called = false
+        self.likeness.unwoken()
+    }
 
     // Has the host come back if a mob that is shown as it is goes on by itself.
     fn wakes(mut self, l: Likenesses, out: mut Output) {
@@ -2894,6 +2914,11 @@ impl Translator {
         return self.server_state(Bound.Clientbound) == State.Play and not h.lets_through(id)
     }
 
+    // Whether packet `id` of the client's is a move from before it knows where its player is.
+    fn strays(mut self, id: i32) -> bool {
+        return self.placed != Placed.Yes and self.client_state(Bound.Serverbound) == State.Play and self.routes.value.moves.stays(id, mut self.placed)
+    }
+
     fn hold(mut self, through: String) {
         if self.held != none {
             return
@@ -2918,6 +2943,7 @@ impl Translator {
         next.reverse()
         while let kept = next.pop() {
             self.hops_left = MAX_HOPS
+            self.routes.value.moves.let_go(kept.id, mut self.placed)
             self.enter(Bound.Clientbound, kept.id, kept.body, mut out)
         }
         let empty = if let h = self.held { h.done() } else { false }
@@ -3413,6 +3439,12 @@ impl Translator {
                         self.later.add(Late { node: k, state: there, id: far, body: bytes[start..end], fresh: true }, replaces)
                     }
                 },
+                Effect.Again { name, start, end } => {
+                    let there = self.session.state(k + 1usize, Bound.Clientbound)
+                    let near = id_of(self.routes.value, k + 1usize, table_index(there, Bound.Clientbound), name)
+                    let first = id_of(self.routes.value, self.session.nodes() - 1usize, table_index(State.Play, Bound.Clientbound), name)
+                    if near >= 0 { self.later.add(Late { node: k + 1usize, state: there, id: near, body: bytes[start..end], fresh: false, weight: self.weight_of(first) }, false) }
+                },
                 Effect.ToClientAlike { name, start, end, kind } => {
                     let there = self.session.state(k, Bound.Clientbound)
                     let far = id_of(self.routes.value, k, table_index(there, Bound.Clientbound), name)
@@ -3491,6 +3523,7 @@ impl Translator {
                 Effect.Sheets(sheets) => if let err(_) = self.likeness.hear(sheets.copy()) { self.likeness.clear() },
                 Effect.Haunts(on) => self.likeness.haunt(on),
                 Effect.Woke => {
+                    self.called = false
                     self.likeness.woke(self.digger.now)
                     if self.doings.woken(self.digger.now) { self.moves_at = self.digger.now }
                     // A beat asks by itself, but there may have been one in this tick.

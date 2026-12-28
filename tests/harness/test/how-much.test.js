@@ -4,16 +4,20 @@ import path from 'node:path'
 import test from 'node:test'
 import { colourOf, howMuch, lowest, percent, protocolsOf, rowsOf } from '../lib/how-much.js'
 import { blocks, stateOf } from '../../../tools/textures/data.js'
+import { above } from '../../../tools/textures/mappings.js'
+import { alike, outside } from '../../../tools/blocks/boxes.mjs'
 import { known, mostMet } from '../../../tools/blocks/met.mjs'
-import { goesAs, outOfReach, sentAs } from '../lib/block-acts.js'
-import { blocksPage, everyBlock } from '../lib/block-acts-page.js'
-import { bots, familyRows, holds, inShort, page, sentencesFor, share, shortTable, whatDiffers, withTable, wordsFor } from '../lib/compatibility-page.js'
+import { shapesOf } from '../../../tools/blocks/shapes.mjs'
+import { formless, formsFor, goesAs, outOfReach, sentAs } from '../lib/block-acts.js'
+import { blocksPage, everyBlock, withoutForm } from '../lib/block-acts-page.js'
+import { atMost, bots, familyRows, holds, inShort, page, sentencesFor, share, shortTable, whatDiffers, withTable, wordsFor } from '../lib/compatibility-page.js'
 import { chart } from '../lib/compatibility-chart.js'
 import { repoRoot } from '../lib/paths.js'
 import { PROTOCOLS } from '../lib/versions.js'
 
 const acts = everyBlock()
 const numbers = howMuch(acts)
+const none = withoutForm(acts)
 
 test('every protocol is counted, and the two that nothing is translated to have everything', () => {
   assert.deepEqual([...numbers.keys()], PROTOCOLS)
@@ -102,7 +106,7 @@ test('a row says what the bots did, and nothing passes that did not', () => {
   assert.equal(bots({ join: true, play: true, online: true }), '✅')
   assert.equal(bots({ join: true, play: false }), 'play failed, online login not tried')
   assert.equal(bots(), 'join not tried, play not tried, online login not tried')
-  const text = page({ 47: { join: true, play: true, online: true, client: false } }, numbers, whatDiffers())
+  const text = page({ 47: { join: true, play: true, online: true, client: false } }, numbers, whatDiffers(), none)
   assert.equal(text.split('\n').filter(l => /^\| [\d.]+( to [\d.]+)? \| \d+ \|/.test(l)).length, PROTOCOLS.length)
   assert.match(text, /\| 1\.8 to 1\.8\.9 \| 47 \| ✅ \| failed \|/)
   assert.match(text, /\| 1\.8 to 1\.8\.9 with the pack turned on \| 47 \| ✅ \| failed \|/)
@@ -127,7 +131,7 @@ test('a family has the numbers of its lowest version, and passes only when every
   assert.equal(joins.sounds, numbers.get(47).sounds)
   assert.equal(turnedOn.sounds, numbers.get(47).withPack.sounds)
   assert.equal(row('26.4 to 26.4.1').use.count, row('26.4 to 26.4.1').use.of)
-  const line = name => shortTable(rows).split('\n').find(l => l.startsWith(`| ${name} |`))
+  const line = name => shortTable(rows, none).split('\n').find(l => l.startsWith(`| ${name} |`))
   assert.match(line('26.4 to 26.4.1'), /\| Nothing \|$/)
   assert.match(line('26.1 to 26.3'), /\| A is so\. \|$/)
   assert.match(line('1.14 to 1.16.5'), /\| C is so\. A is so\. \|$/)
@@ -174,9 +178,45 @@ test('how blocks act is told from the shapes of both games', () => {
   for (const [id, found] of acts) for (const name of ['stone', 'oak_planks', 'air']) assert.ok(!found.has(name), `${name} on ${id}`)
   assert.equal(on(754, 'dragon_head'), undefined) // half a pixel off
   assert.ok(!on(754, 'light')?.includes('touch')) // it goes as air, which nobody can click
-  const text = blocksPage(acts)
+  const text = blocksPage(acts, none)
   assert.match(text, /\| 1\.8 to 1\.13\.2 \| .*`lantern`/)
   assert.doesNotMatch(text, /undefined|NaN/)
+})
+
+test('what can\'t act as in 26.4.1 is told from the forms the older game has', () => {
+  // Red here is good news: a new version of the game, or another way to give a block its form, makes one of these possible. Then mend the block, and the list.
+  assert.deepEqual(formless(777), ['icicle'])
+  for (const id of [773, 774, 775, 776]) assert.deepEqual(formless(id).sort(), ['icicle', 'shelf_mushroom', 'straw_bed'], `protocol ${id}`)
+  // Nothing in the list acts the same, or the count or the list is wrong.
+  for (const id of [772, 754, 340]) for (const name of formless(id)) assert.ok(acts.get(id).has(name), `${name} on ${id}`)
+  for (const [id, found] of none) assert.ok(numbers.get(id).use.blocks.count + found.size <= blocks.size, `protocol ${id}`)
+  // Two more have their form on one block alone, each state of which a world is full of, and which would show under theirs.
+  const only = (id, name) => new Set(formsFor(id, name).flat().map(state => stateOf(above(id)[state])[0]))
+  for (const id of [772, 773, 774, 775, 776, 777]) assert.deepEqual([...only(id, 'ice_crystal')], ['amethyst_cluster'])
+  for (const id of [772, 773, 774, 775, 776]) assert.deepEqual([...only(id, 'red_shrub')], ['bush'])
+  const text = blocksPage(acts, none)
+  assert.match(text, /\| 1\.8 to 26\.3 \| `icicle` \|/)
+})
+
+test('a solid mob, which can be of any size from 1.20.5 on, would give no block its form', () => {
+  // It stops a player but can't be dug, so the block under it would need the right outline and a body that is too small.
+  const server = shapesOf(779)
+  for (const [id, found] of none) {
+    if (id < 766) continue
+    const theirs = new Set(shapesOf(id).filter(Boolean))
+    for (const name of found) {
+      const [first, last] = [blocks.get(name).minStateId, blocks.get(name).maxStateId]
+      const shapes = [...new Set(server.slice(first, last + 1))]
+      assert.ok(shapes.some(ours => ![...theirs].some(its => alike(ours.aim, its.aim) && !outside(its.hit, ours.hit).length)), `${name} on ${id}`)
+    }
+  }
+})
+
+test('how far a version can go is told for neighbours together', () => {
+  assert.equal(atMost([{ names: ['1.21.9', '1.21.10'], most: 99 }, { names: ['1.21.8'], most: 99 }, { names: ['1.21.5'], most: 98 }]), '99 % from 1.21.8 to 1.21.10, 98 % on 1.21.5')
+  const rows = familyRows({}, numbers, inShort())
+  assert.match(shortTable(rows, none), /At most it could be 99 % from [\d.]+ to 26\.3, /)
+  assert.match(page({}, numbers, whatDiffers(), none), /At most it could be 99 % from [\d.]+ to 26\.3, /)
 })
 
 test('a chain goes as bars with their arms along it, as wet as it is', () => {

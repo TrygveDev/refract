@@ -39,12 +39,26 @@ async function fetchChecked (url, hash) {
   throw new Error(`could not download ${url}: ${last.message}`)
 }
 
+// Two versions that play side by side on one machine download into the same folder at once, and many of them share a Java.
+
+/** Writes a file so that nobody reads or runs half of it: under a name of its own first, and then moved. */
+export function put (file, data, mode = 0o644) {
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  const mine = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}`
+  fs.writeFileSync(mine, data, { mode })
+  fs.renameSync(mine, file)
+}
+
+/** Links `file` to `target`, unless somebody has already. What it leads to need not be there yet. */
+export function link (target, file) {
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  try { fs.symlinkSync(target, file) } catch (e) { if (e.code !== 'EEXIST') throw e }
+}
+
 async function download ({ url, sha1: hash, file, executable }) {
   if (!hash) throw new Error(`${url} has no SHA-1 to check it by`)
   if (fs.existsSync(file) && sha1(fs.readFileSync(file)) === hash) return
-  const data = await fetchChecked(url, hash)
-  fs.mkdirSync(path.dirname(file), { recursive: true })
-  fs.writeFileSync(file, data, { mode: executable ? 0o755 : 0o644 })
+  put(file, await fetchChecked(url, hash), executable ? 0o755 : 0o644)
 }
 
 /** Downloads a list of files, `lanes` at a time. */
@@ -198,10 +212,7 @@ async function installJava (root, component) {
     ...f.downloads.raw, file: inside(name), executable: f.executable
   })))
   for (const [name, f] of entries) {
-    if (f.type !== 'link') continue
-    const file = inside(name)
-    fs.mkdirSync(path.dirname(file), { recursive: true })
-    if (!fs.existsSync(file)) fs.symlinkSync(f.target, file)
+    if (f.type === 'link') link(f.target, inside(name))
   }
   return { java: path.join(home, 'bin', 'java'), name: runtime.version.name }
 }
@@ -209,9 +220,7 @@ async function installJava (root, component) {
 async function installAssets (root, index) {
   const assets = path.join(root, 'assets')
   const text = await fetchChecked(index.url, index.sha1)
-  const file = path.join(assets, 'indexes', `${index.id}.json`)
-  fs.mkdirSync(path.dirname(file), { recursive: true })
-  fs.writeFileSync(file, text)
+  put(path.join(assets, 'indexes', `${index.id}.json`), text)
   const hashes = new Set(Object.values(JSON.parse(text).objects).map(o => o.hash))
   await downloadAll([...hashes].map(hash => ({
     url: `${ASSETS}/${hash.slice(0, 2)}/${hash}`, sha1: hash, file: path.join(assets, 'objects', hash.slice(0, 2), hash)

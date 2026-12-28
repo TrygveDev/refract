@@ -4,7 +4,7 @@ import path from 'node:path'
 import { repoRoot } from './paths.js'
 import { RELEASES, PROTOCOLS, gameVersionOf } from './versions.js'
 import { howMuch } from './how-much.js'
-import { blocksPage, everyBlock } from './block-acts-page.js'
+import { blocksPage, everyBlock, withoutForm } from './block-acts-page.js'
 import { bots, familyRows, holds, inShort, page, shortTable, whatDiffers, withTable } from './compatibility-page.js'
 import { chart } from './compatibility-chart.js'
 
@@ -89,11 +89,12 @@ export function refresh (updates = {}, check = false) {
   const numbers = howMuch(acts)
   const facts = holds(whatDiffers(), acts)
   const families = familyRows(results, numbers, inShort())
-  const table = shortTable(families)
+  const none = withoutForm(acts)
+  const table = shortTable(families, none)
   const pages = [
     ['assets/compatibility.svg', chart(families, PROTOCOLS.filter(id => bots(results[id]) === '✅').length, PROTOCOLS.length)],
-    ['docs/BLOCKS.md', blocksPage(acts)],
-    ['docs/COMPATIBILITY.md', page(results, numbers, facts)],
+    ['docs/BLOCKS.md', blocksPage(acts, none)],
+    ['docs/COMPATIBILITY.md', page(results, numbers, facts, none)],
     ...['README.md', 'plugin/README.md'].map(name => [name, withTable(unix(fs.readFileSync(file(name), 'utf8')), table)])
   ]
   const records = '{\n' + rows.join(',\n') + '\n}\n'

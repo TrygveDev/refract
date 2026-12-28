@@ -24,6 +24,66 @@ pub const HOLD_TICKS: i64 = 600
 /// plugin's messages over in a tick that has time left for plugins.
 pub const ANSWER_TICKS: i64 = 20
 
+/// Whether the client knows where its player is. From 1.17 on a game moves in the world of its `login` at once: until the server's `position`
+/// is there it falls from where every player begins, and looks north. The server, which waits for an answer, takes the direction from
+/// each of those moves and sends it along when it repeats the `position`. So while that one is kept here, the moves stay here too.
+pub enum Placed {
+    Yes
+    /// A `position` is kept back.
+    Kept
+    /// It went out, and the client hasn't answered it yet.
+    Told
+}
+
+/// The packets in play that say where the player is, by ID: `sent` on the server's side, the others on the client's.
+pub struct Moves {
+    sent: i32
+    position: i32
+    position_look: i32
+    look: i32
+    flying: i32
+    confirm: i32
+}
+
+fn place(names: List<str>, name: str) -> i32 {
+    return if let i = names.position(|n| n == name) { i32.wrap(i) } else { -1 }
+}
+
+/// `clientbound` are the server's names of what goes to the client, `serverbound` the client's of what it sends.
+pub fn moves_of(clientbound: List<str>, serverbound: List<str>) -> Moves {
+    return Moves {
+        sent: place(clientbound, "position"), position: place(serverbound, "position"), position_look: place(serverbound, "position_look"),
+        look: place(serverbound, "look"), flying: place(serverbound, "flying"), confirm: place(serverbound, "teleport_confirm"),
+    }
+}
+
+impl Moves {
+    /// The server's packet `id` is kept back.
+    pub fn kept(self, id: i32, placed: mut Placed) {
+        if id == self.sent { placed = Placed.Kept }
+    }
+
+    /// And goes out.
+    pub fn let_go(self, id: i32, placed: mut Placed) {
+        if id == self.sent { placed = Placed.Told }
+    }
+
+    /// Whether the client's packet `id` stays here. An answer begins with `teleport_confirm`, or with `position_look` on 1.8, 1.21.2 and 1.21.3.
+    pub fn stays(self, id: i32, placed: mut Placed) -> bool {
+        match placed {
+            Placed.Yes => return false,
+            Placed.Kept => return id == self.position or id == self.position_look or id == self.look or id == self.flying,
+            Placed.Told => {
+                if id == self.confirm or id == self.position_look {
+                    placed = Placed.Yes
+                    return false
+                }
+                return id == self.position or id == self.look or id == self.flying
+            },
+        }
+    }
+}
+
 /// A packet kept back: its ID and body.
 pub struct Kept {
     pub id: i32
@@ -120,6 +180,25 @@ fn packets_leave_in_order_a_few_at_a_time() {
     assert(second.len() == 4usize and second[3].id == 19)
     assert(h.take().len() == 1usize and not h.done())
     assert(h.take().len() == 1usize and h.done() and h.bytes == 0usize)
+}
+
+@test
+fn moves_stay_until_the_client_has_answered_where_it_is() {
+    let m = moves_of(["position"], ["position", "position_look", "look", "flying", "teleport_confirm", "chat"])
+    for answer in [1, 4] {
+        var placed = Placed.Yes
+        assert(not m.stays(0, mut placed))
+        m.kept(5, mut placed)
+        assert(placed == Placed.Yes)
+        m.kept(0, mut placed)
+        for id in 0..4 { assert(m.stays(id, mut placed)) }
+        assert(not m.stays(5, mut placed) and placed == Placed.Kept)
+        m.let_go(0, mut placed)
+        for id in [0, 2, 3] { assert(m.stays(id, mut placed)) }
+        assert(not m.stays(5, mut placed) and placed == Placed.Told)
+        assert(not m.stays(answer, mut placed) and placed == Placed.Yes)
+        for id in 0..4 { assert(not m.stays(id, mut placed)) }
+    }
 }
 
 @test
