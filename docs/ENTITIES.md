@@ -62,6 +62,7 @@ needs none of that: it goes as a snowball, and that has the look of the item it 
 | Cod | 1.9 to 1.12.2 |
 | Copper Golem | 1.9 to 1.21.8 |
 | Creaking | 1.9 to 1.21.1 |
+| Cushion | 1.9 to 26.2 |
 | Dolphin | 1.9 to 1.12.2 |
 | Drowned | 1.9 to 1.12.2 |
 | Evoker | 1.9 to 1.10.2 |
