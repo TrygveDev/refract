@@ -47,7 +47,7 @@
     {"expect":"block 35 -60 2 stone"},
     {"stand":[38.5,0,0.5],"look":[38.5,0.3,3.4]}, {"wait":1000}, {"right":80}, {"wait":600}, {"shot":"a stone against a torch"},
     {"expect":"block 38 -60 2 stone"},
-    {"stand":[40.5,0,0.5],"look":[40.5,0.5,3.0625]}, {"wait":1000}, {"held":"shift","right":80}, {"wait":600}, {"shot":"a stone against a chest"},
+    {"stand":[40.5,0,0.5],"look":[40.5,0.5,3.0625]}, {"wait":1000}, {"right":80,"held":"shift"}, {"wait":600}, {"shot":"a stone against a chest"},
     {"expect":"block 40 -60 2 stone"},
     {"expect":"items entity {player} hotbar.0 *[count=50]"},
     {"key":"2"}, {"stand":[24.5,0,1.2],"look":[24.5,1.5,4]}, {"wait":1200}, {"right":80}, {"wait":600}, {"shot":"a fence on the wall"},
