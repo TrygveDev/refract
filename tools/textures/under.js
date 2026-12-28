@@ -3,6 +3,7 @@
 // so that farther off it has the stand-in as before. The player bumps into it, aims at it and digs it, so it is no worse at any of these than the stand-in is.
 import { covers, seen } from './coats.js'
 import { apart, atRest, missed } from './facts.js'
+import { apartBy, meanOf } from './far.js'
 import { resolve } from './files.js'
 import { opened, posts } from './match.js'
 import { FLAT, partsOfLine } from './old.js'
@@ -114,6 +115,17 @@ const MAY_DIM = /^lava_cauldron$|(^|_)candle$/
 /** Up to this hard, a block may lie under its coat as one that breaks at a touch. The server digs on at such a one by itself (engine/dig_speed.calx), which takes a hand 0.75 s for this. */
 const QUICK = 0.5
 
+/** Which of `names` each goes with, at most `most` of them in all, so that their colors differ as little as can be: name to name. Nothing if there is none. */
+export function sharing (names, most, colorOf) {
+  const apart = names.map(a => names.map(b => apartBy(colorOf(a), colorOf(b))))
+  const some = (n, from) => n ? names.slice(from).flatMap((_, i) => some(n - 1, from + i + 1).map(rest => [from + i, ...rest])) : [[]]
+  const near = (i, those) => those.reduce((a, b) => apart[i][b] < apart[i][a] ? b : a)
+  const off = those => names.reduce((sum, _, i) => sum + apart[i][near(i, those)], 0)
+  if (!most || !names.length) return new Map()
+  const best = some(Math.min(most, names.length), 0).map(those => [off(those), those]).reduce((a, b) => b[0] < a[0] ? b : a)[1]
+  return new Map(names.map((name, i) => [name, names[near(i, best)]]))
+}
+
 /**
  * Finds what lies under the coat of a look: a function of the block, its look and what the coat shows (`seen` in coats.js) that gives { as }, the state of the newest game
  * that comes down to it, with { carrier, bits, floor, cracks } if it is drawn as nothing, and `own` if what flies off it is the block's. Null if there is nothing fit, and {} where the stand-in is water, which hides nothing.
@@ -148,18 +160,30 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
   }
   // A shelf goes as an open trapdoor of its wood. A click shuts that in the player's own game, until the server has said what is there, and it would lie at the shelf's feet for that moment. So the shelf
   // gets one that is lent, open and shut, and neither is drawn. An open one is the same whether it hangs from above or from below. It has to sound like the usual one, and each shelf has its own, for what
-  // flies off it.
+  // flies off it. With too few of them the shelves share, each with one whose planks look like its own (`sharing`). Both states have the shelf's boxes, for its cracks.
+  const planks = shelf => `block/${shelf.replace('_shelf', '_planks')}`
   const lentTo = new Map()
-  const swinging = (shelf, now) => {
-    const pairOf = ({ block, props }) => [block, props.half, props.powered].join()
-    const mine = c => lentTo.get(pairOf(c)) === shelf
-    const all = chosen.free.filter(c => c.facts.class === now.facts.class && c.facts.sound === now.facts.sound && reach.has(c.id) && (mine(c) || !lentTo.has(pairOf(c))) &&
-      c.props.facing === now.props.facing && c.props.waterlogged === now.props.waterlogged).sort((a, b) => mine(b) - mine(a))
-    const carrier = all.find(c => c.props.open === 'true')
-    const shut = carrier && all.find(c => c.props.open === 'false' && pairOf(c) === pairOf(carrier))
-    if (!shut) return null
-    lentTo.set(pairOf(carrier), shelf)
-    return { as: reach.get(carrier.id), carrier, shut, bits: `block/${shelf.replace('_shelf', '_planks')}`, own: true }
+  const lending = ({ class: kind, sound }) => {
+    if (lentTo.has(sound)) return lentTo.get(sound)
+    const pairs = Map.groupBy(chosen.free.filter(c => c.facts.class === kind && c.facts.sound === sound && reach.has(c.id)), ({ block, props }) => [block, props.half, props.powered].join())
+    const names = chosen.left.filter(({ block }) => block.facts.class === 'ShelfBlock' && states[down[block.looks[0].states[0]]].facts.sound === sound).map(({ block }) => block.name)
+    // Four sides, dry and wet, open and shut.
+    const all = [...pairs.values()].filter(those => those.length === 16)
+    const its = sharing(names, all.length, name => meanOf(newest, planks(name)))
+    const own = [...new Set(its.values())]
+    lentTo.set(sound, new Map([...its].map(([name, like]) => [name, { those: all[own.indexOf(like)], bits: planks(like), own: like === name }])))
+    return lentTo.get(sound)
+  }
+  const boxed = new Map()
+  const swinging = (shelf, now, real) => {
+    const { those, bits, own } = lending(now.facts).get(shelf) ?? {}
+    if (!those) return null
+    const [carrier, shut] = ['true', 'false'].map(open => those.find(({ props }) => props.open === open && props.facing === now.props.facing && props.waterlogged === now.props.waterlogged))
+    if (protocol < DECALS) return { as: reach.get(carrier.id), carrier, shut, bits, own }
+    const cracks = real.outline.map(box => JSON.stringify({ from: box.slice(0, 3), to: box.slice(3) }))
+    const key = [bits, ...cracks].join()
+    if (!boxed.has(key)) boxed.set(key, cracks)
+    return { as: reach.get(carrier.id), carrier, shut, bits, own, cracks: boxed.get(key) }
   }
   const lineOf = c => c.line ?? c.id
   // Another of the client's own that is as `s` is and `fits`, for what has to be drawn or to break in a way of its own.
@@ -196,7 +220,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
   return (block, look, coat, open = false) => {
     const real = look.is
     const nows = [...new Set(look.states.map(id => states[down[id]]))]
-    if (block.facts.class === 'ShelfBlock' && nows.length === 1 && nows[0].props.open === 'true') return swinging(block.name, nows[0])
+    if (block.facts.class === 'ShelfBlock' && nows.length === 1 && nows[0].props.open === 'true') return swinging(block.name, nows[0], real)
     if (nows.every(s => s.block === 'water')) return look.wet ? {} : null
     const before = nows.map(s => ({ s, bump: apart(real.collision, s.is.collision), past: missed(atRest(real), atRest(s.is)) }))
     const than = pick => Math.min(...before.map(pick))

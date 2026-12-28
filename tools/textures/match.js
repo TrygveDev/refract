@@ -487,8 +487,8 @@ function choose (block, free, shared, offers, slowly) {
   const bare = none.find(o => !o.known.size) ?? none[0]
   if (bare) return bare.known.size ? { why: 'room', lacks: bare } : { why: ['light', 'quick', 'clear', 'shape'].find(w => bare.said.has(w)) }
   // One kind of block for all of them if there is one, so that every side of a log digs alike.
-  // Where all have to be of one, one that shows the same already goes first.
-  const families = new Set(options.flatMap(o => [...block.alike ? o.both : [], ...o.fits.map(f => f.one), ...o.both]).map(familyOf))
+  // What is lent already and shows the same comes first, so that copper with wax and without take one between them.
+  const families = new Set([...options.flatMap(o => o.both), ...options.flatMap(o => o.fits.map(f => f.one))].map(familyOf))
   let [best, lacks] = [null, null]
   for (const family of block.alike ? families : [...families, null]) {
     const found = assign(options, free, family, block.fewer)

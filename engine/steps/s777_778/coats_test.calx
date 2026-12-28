@@ -101,6 +101,21 @@ fn a_chunk_that_comes_again_has_what_lies_under_its_coats() ! Error {
 }
 
 @test
+fn what_lies_under_coats_goes_as_it_did_before_the_pack() {
+    for client in [47, 340, 754, 760, 767] {
+        let looks = looks_for(client)
+        var store = new_store()
+        serve(mut store, client)
+        let before = looks.coats.unders.map(|state| store.down.maps.ids.maps.value.states.get(state) ?? 0)
+        store.look.dress(mut store.down.maps.ids.maps.value.states, looks.states)
+        let since = looks.coats.unders.map(|state| store.down.maps.ids.maps.value.states.get(state) ?? 0)
+        // On 1.8 the pack leaves all of them as they are.
+        assert((before == since) == (client == 47), "{client}")
+        assert(store.look.plainly(store.down.maps.ids.maps.value.states, looks.coats.unders) == before, "{client}")
+    }
+}
+
+@test
 fn a_chunk_in_one_piece_counts_for_its_light_too() ! Error {
     var store = new_store()
     serve(mut store, 340)
