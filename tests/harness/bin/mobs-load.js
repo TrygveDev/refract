@@ -55,7 +55,7 @@ async function join (n, protocol, port) {
 }
 
 /** Has player `n` sit in a boat of their own and row round and round, once in five seconds. */
-async function row (server, client, boat, n) {
+async function sitDown (server, client, boat, n) {
   const [x, z] = [(n % 4) * 5 - 7.5, Math.floor(n / 4) * 5 - 7.5]
   await server.order(`summon minecraft:${boat} ${x + 1} -60 ${z} {Tags:["of${n}"]}`)
   await server.order(`ride Sees${n} mount @e[tag=of${n},limit=1]`)
@@ -108,7 +108,7 @@ run(async () => {
           }
           if (values.rows) {
             await server.order('kill @e[type=!player]')
-            for (const [n, { client }] of all.entries()) rowing.push(await row(server, client, values.mob, n))
+            for (const [n, { client }] of all.entries()) rowing.push(await sitDown(server, client, values.mob, n))
           }
           // What a join takes isn't what is asked here.
           await sleep(5000)
