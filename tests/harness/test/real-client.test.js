@@ -251,6 +251,10 @@ test('a server with a pack of its own hands out one of both where the game holds
 test("who comes before Refract's pack is made gets it beneath the server's own without a second question", () => {
   assert.deepEqual(kindOf('own-early'), { answer: 'own', sounds: false, comes: 'early' })
   assert.deepEqual(kindOf('own-sounds'), { answer: 'own', sounds: true, comes: null })
+  assert.deepEqual(kindOf('own-once'), { answer: 'own', sounds: false, comes: null, breaks: 1 })
+  assert.deepEqual(kindOf('once'), { answer: 'once', sounds: false, comes: null, breaks: 1 })
+  const once = version => { const { fetched, own } = expected(version, 'own', { breaks: 1 }); return [fetched, own] }
+  assert.deepEqual(['1.16.5', '1.21.4', '26.4.1'].map(once), [[1, 1], [2, 1], [0, 1]])
   assert.deepEqual(['yes', 'sounds', 'late', 'by-hand'].map(answer => kindOf(answer).comes), [null, null, 'late', null])
   assert.deepEqual(expected('1.20.4', 'own', { comes: 'early' }), { early: 1, late: 0, unasked: 1, fetched: 1, own: 1 })
   // `late`: in the middle of the scene, which waits for it.
