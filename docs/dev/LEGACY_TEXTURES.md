@@ -111,7 +111,8 @@ there, and a newer item would look like the owner's number 50. So the plugin rea
   (`engine/steps/s340_393/standstill.calx`). A game that fetches the pack for the first time says so when the download is done, which is when it begins to load it. **More than 30 seconds are still too many:**
   Calcite also lets go whoever it has read nothing from for that long, whatever a plugin answers (`READ_TIMEOUT_NS` in its `src/server/network.calx`, 1.0.0 to 1.0.2 and the newest). So a game has 30 seconds, where it had 15 to 30
   by when the last question came. The server's own pack comes before the player is in, so there the first question that goes unanswered comes 15 seconds into the load, and it was 30 before. A player whose connection is gone without a word
-  is let go after those 30 seconds (`textures.js --standstill`, on Calcite 1.0.2). From 1.13 on the list has no lock, and the game answers while it loads.
+  is let go after those 30 seconds (`textures.js --standstill`, on Calcite 1.0.2). A Velocity in front, which lets these versions in only if it forwards nothing, has the same 30 seconds of its own: `read-timeout` under `[advanced]` in its `velocity.toml`, 30000 as it comes.
+  An owner who has set it lower loses players whose game loads for longer than that, and a higher one changes nothing, as Calcite waits no longer ([tried](TESTING.md#drag-and-drop-and-the-resource-packs)). From 1.13 on the list has no lock, and the game answers while it loads.
 - **It can cost the server's own pack later.** Up to 1.16.5 a remembered no is given to every later pack of
   that server without asking. With `require-resource-pack=true` Calcite then removes the player. This
   can only happen if the operator adds a pack after players have said no to Refract's.
