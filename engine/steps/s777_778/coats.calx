@@ -6,7 +6,7 @@ module steps.s777_778.coats
 import alike
 import nbt.tag.{Form, write}
 import step.{Ctx}
-import steps.s777_778.laid.{DISPLAYS, Place, RINGS, Said}
+import steps.s777_778.laid.{DISPLAYS, Laid, Place, RINGS, Said}
 import steps.s777_778.obstacles.{lean}
 import steps.s777_778.plates.{carrier, standing}
 import steps.s777_778.store.{Store}
@@ -222,17 +222,32 @@ fn destroy(ctx: mut Ctx<Store>, said: List<Said>) {
     ctx.to_client_alike(GONE, "entity_destroy", w, [alike.ids(0usize), alike.NONE, alike.NONE])
 }
 
+// `Laid.lie_all`, asked once for each section and block state.
+fn lie_all(coats: Laid, brings: mut List<(i64, i32, bool)>, at: Position, state: i32) -> bool {
+    let section = section_of(at)
+    for (there, other, lies) in brings { if there == section and other == state { return lies } }
+    let lies = coats.lie_all(at, state)
+    brings.push((section, state, lies))
+    return lies
+}
+
+fn section_of(at: Position) -> i64 {
+    return ((i64(at.x >> 4) & 0x3FFFFF) << 42) | ((i64(at.z >> 4) & 0x3FFFFF) << 20) | (i64(at.y >> 4) & 0xFFFFF)
+}
+
 // The blocks that get another state under their coat, or the usual stand-in again: a packet for each section. At once and in one with the changes the server sends,
 // as nothing of this may come after a later one.
 fn change(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
     var all = List<(i64, i64)>()
+    // Whether the chunk can bring what lies under a block state in a section. It goes through all of the section for that, so once for all of them.
+    var brings = List<(i64, i32, bool)>()
     for one in said {
         let (at, state) = match one {
             Said.Under(at, n) => {
                 let state = ctx.store.coats.worn(at)
                 let reach = ctx.store.lights.lost(state)
                 // A chunk that can't bring it would only have the client told of it again.
-                if reach > 0 and (not ctx.store.lights.with_chunks() or ctx.store.coats.lie_all(at, state)) { ctx.store.lights.covered(at, reach) }
+                if reach > 0 and (not ctx.store.lights.with_chunks() or lie_all(ctx.store.coats, mut brings, at, state)) { ctx.store.lights.covered(at, reach) }
                 (at, ctx.store.coats.unders[usize.wrap(n - 1)])
             },
             Said.Over(at, state) => {
@@ -241,8 +256,7 @@ fn change(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
             },
             _ => continue,
         }
-        let section = ((i64(at.x >> 4) & 0x3FFFFF) << 42) | ((i64(at.z >> 4) & 0x3FFFFF) << 20) | (i64(at.y >> 4) & 0xFFFFF)
-        all.push((section, (i64(state) << 12) | i64(((at.x & 15) << 8) | ((at.z & 15) << 4) | (at.y & 15))))
+        all.push((section_of(at), (i64(state) << 12) | i64(((at.x & 15) << 8) | ((at.z & 15) << 4) | (at.y & 15))))
     }
     all.sort_by(|a, b| a.0.cmp(b.0))
     var from = 0usize
