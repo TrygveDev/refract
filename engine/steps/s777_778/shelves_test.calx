@@ -45,7 +45,7 @@ fn told(words: List<Word>) -> List<String> {
     var out = List<String>()
     for one in words {
         out.push(match one {
-            Word.Shows(id, at, facing, place, low, thing, new) => "{id} at {at.x} {at.y} {at.z} to {facing}, {place} {low}: {thing.item} {new}",
+            Word.Shows(id, at, facing, place, low, thing, _, new) => "{id} at {at.x} {at.y} {at.z} to {facing}, {place} {low}: {thing.item} {new}",
             Word.Goes(id) => "{id} goes",
         })
     }
@@ -111,7 +111,7 @@ fn a_game_with_shelves_is_shown_what_it_does_not_know() ! Error {
         shelves.fill(at, holding([on_it(0, "minecraft:diamond"), on_it(1, "minecraft:iron_spear"), on_it(2, "minecraft:snow_bricks")]))
         var places = List<String>()
         for word in shelves.look() {
-            if let Word.Shows(_, _, _, place, _, _, _) = word { places.push("{place}") }
+            if let Word.Shows(_, _, _, place, _, _, _, _) = word { places.push("{place}") }
         }
         assert(places.join(" ") == shown, "{client}: {places}")
     }
@@ -176,7 +176,7 @@ fn stack(id: str, components: own List<(str, Tag)>) -> String ! Error {
     shelves.set(at, SOUTH)
     shelves.fill(at, holding([compound([("Slot", Tag.Byte(0)), ("id", Tag.String(String(id))), ("components", compound(components))])]))
     let words = shelves.look()
-    let Word.Shows(_, _, _, _, _, thing, _) = words[0] else return String("nothing")
+    let Word.Shows(_, _, _, _, _, thing, _, _) = words[0] else return String("nothing")
     // The step reads it to its end.
     var r = Reader.new(thing.stack.copy())
     var w = Writer.new()

@@ -1,0 +1,87 @@
+/// How a stand holds what lies on a shelf (`hands`), held against what a game draws.
+module steps.s777_778.hands_test
+
+import gen.shelved.{HOLDS, Hold}
+import std.math
+import steps.s777_778.hands.{Held, hold, hold_of}
+
+type Vec3 = (f64, f64, f64)
+
+fn radians(degrees: f64) -> f64 { return degrees * math.PI / 180.0 }
+
+// By the angles alone and one after the other, as a game goes: where `point` of the model ends up, from the middle of the shelf's lower side. Items reach from
+// 0 to 1 in their models.
+fn drawn(client: i32, held: Held, it: Hold, point: Vec3) -> Vec3 {
+    let (turned, place) = if held.left { it.left } else { it.right }
+    let side = if held.left { -1.0 } else { 1.0 }
+    var v = ((point.0 - 0.5) * it.size, (point.1 - 0.5) * it.size, (point.2 - 0.5) * it.size)
+    v = turn_x(turn_y(turn_z(v, turned.2), turned.1), turned.0)
+    v = (v.0 + place.0 / 16.0 + side / 16.0, v.1 + place.1 / 16.0 + 0.125, v.2 + place.2 / 16.0 - 0.625)
+    v = turn_x(turn_y(v, 180.0), -90.0)
+    v = turn_z(turn_y(turn_x(v, held.pose.0), held.pose.1), held.pose.2)
+    v = (v.0 - side * 5.0 / 16.0, v.1 + 2.0 / 16.0, v.2)
+    if held.small {
+        v = (v.0 * 0.5, v.1 * 0.5, v.2 * 0.5)
+        if client < 315 { v = turn_x(v, 20.0) }
+        v = (v.0, v.1 + (if client < 315 { 0.625 } else { 0.75 }), v.2)
+    }
+    v = turn_y((0.0 - v.0, 1.501 - v.1, v.2), 180.0 - held.yaw)
+    return (v.0 + held.feet.0, v.1 + held.feet.1, v.2 + held.feet.2)
+}
+
+fn turn_x(v: Vec3, degrees: f64) -> Vec3 {
+    let (s, c) = (math.sin(radians(degrees)), math.cos(radians(degrees)))
+    return (v.0, v.1 * c - v.2 * s, v.1 * s + v.2 * c)
+}
+fn turn_y(v: Vec3, degrees: f64) -> Vec3 {
+    let (s, c) = (math.sin(radians(degrees)), math.cos(radians(degrees)))
+    return (v.0 * c + v.2 * s, v.1, v.2 * c - v.0 * s)
+}
+fn turn_z(v: Vec3, degrees: f64) -> Vec3 {
+    let (s, c) = (math.sin(radians(degrees)), math.cos(radians(degrees)))
+    return (v.0 * c - v.1 * s, v.0 * s + v.1 * c, v.2)
+}
+
+@test
+fn a_thing_is_held_where_the_shelf_has_it() {
+    for (at, it) in HOLDS.enumerate() {
+        for client in [107, 315] {
+            // A bed that has its real model, which is held from 1.12 on.
+            if it.leans != 0.0 and client < 315 { continue }
+            for way in [180.0, 0.0, -90.0, 90.0] {
+                for place in [-1.0, 0.0, 1.0] {
+                    for low in [false, true] {
+                        let along = place * 0.3125
+                        let held = hold(client, it, way, along, 0.25, if low { 0.25 } else { 0.5 }, low)
+                        let size = if held.small { it.size / 2.0 } else { it.size }
+                        // A corner of the model, which has a head look the other way up to 1.10.2, turned as on the shelf, and moved out and along it.
+                        for corner in [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)] {
+                            let turned = it.turned + (if client < 315 { it.early } else { 0.0 })
+                            let (x, y, z) = turn_x(turn_y(((corner.0 - 0.5) * size, (corner.1 - 0.5) * size, (corner.2 - 0.5) * size), turned), it.leans)
+                            let up = if low { 0.25 - it.low * size } else { 0.5 - it.middle * size }
+                            let wanted = turn_y((x + along + it.aside * size, y + up, z + it.out * size - 0.25), way)
+                            let got = drawn(client, held, it, corner)
+                            assert((got.0 - wanted.0).abs() < 0.0001 and (got.1 - wanted.1).abs() < 0.0001 and (got.2 - wanted.2).abs() < 0.0001, "{at} {client} {way} {place} {low}: {got}, not {wanted}")
+                        }
+                        // In the shelf's column and near the thing, which a game draws only while the half block around the feet is on the screen.
+                        assert(held.feet.0.abs() < 0.5 and held.feet.2.abs() < 0.5 and held.feet.1 > -0.75 and held.feet.1 < 0.75, "{at} {client} {way} {place} {low}: {held.feet}")
+                        let lower = if low { 0.25 } else { 0.5 - (it.middle - it.low) * size }
+                        assert(lower - held.feet.1 - 0.5 < 0.5, "{at} {client} {way} {place} {low}: {held.feet} is far below {lower}")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@test
+fn a_thing_is_as_large_as_a_stand_can_have_it() {
+    // A stone, a diamond, a sword of diamond, a skeleton's skull and a bed. On the shelf a skull is half a block large, and all else a quarter.
+    for (item, small, size) in [(1, true, 0.1875), (1035, true, 0.275), (1073, true, 0.425), (1409, false, 0.5), (1243, true, 0.115)] {
+        let thing = hold_of(item)!
+        let held = hold(340, thing, 0.0, 0.0, 0.25, 0.5, false)
+        assert(held.small == small and (thing.size * (if small { 0.5 } else { 1.0 }) - size).abs() < 0.0001, "{item}")
+    }
+    // A spyglass, a trident, a spear and a dragon's head look another way in a hand, or did.
+    for item in [1212, 1509, 1478, 1414] { assert(hold_of(item) == none, "{item}") }
+}
