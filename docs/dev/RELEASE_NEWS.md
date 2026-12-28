@@ -61,7 +61,8 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - Mobs that stand still, item frames, paintings and armor stands stay in sight on 1.8 to 1.12.2 when a player takes the pack in the world. They were gone until they moved or the player
   came back, and nearly every player of 1.8 takes it there the first time (#662).
 - Who rides a nautilus on 1.20.5 to 1.21.10 opens its window with the inventory key, sees its hearts and the bar, dashes with the jump key and sits as high as on 26.4.1. The keys did nothing for it (#793).
-- With the pack, cushions look like cushions on 1.9 to 26.2, in all 16 colors and for who sits on them too. They were carpets (#792).
+- With the pack, cushions look like cushions on 1.9 to 26.2, in all 16 colors and for who sits on them too. They were carpets (#792). From 1.14 on they also stack to 16 and go down without a carpet flashing up first.
+- A creative player's saved hotbar from a visit with the pack still has its newer items in a visit without it, on every version. They came back as their stand-ins.
 - Endermen, shulkers, dragon eggs and who eats a chorus fruit leave their line of purple sparks on 1.8 to 26.2 again. The newest server leaves that to the game, and an older one drew nothing (#786).
 - A cushion on a fence throws no shadow on the ground any more on 1.8 to 1.19.3, as on 26.4.1.
 - Cushions are as high as they are on 26.4.1 for players on 1.9 to 1.19.3, with or without the pack. They were flat as a carpet. And from 1.20.2 to 1.21.1 players sit on top of it, not a quarter of a block too low (#694).
