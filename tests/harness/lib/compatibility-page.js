@@ -157,8 +157,8 @@ const without = ({ count: _, of }, n) => percent({ count: of - n, of })
 /** The version before the oldest that has been gone through for what its game can't have, or undefined when all have been. */
 const notYet = RELEASES.get(PROTOCOLS[PROTOCOLS.indexOf(SINCE) - 1])?.at(-1)
 
-/** The table for the two READMEs. `none` has for each protocol the blocks no block of its game has the form of (`withoutForm`), and `docs` is the way from there to the docs. */
-export function shortTable (rows, none, docs = 'docs/') {
+/** The front page table. `none` lists the block shapes each protocol lacks (`withoutForm`). */
+export function shortTable (rows, none) {
   // Of a row the version that can go least far, as the numbers above are of the lowest too.
   const older = rows.filter(r => !r.withPack && r.ids.every(id => none.has(id) && id < SINCE))
   const far = older.map(r => ({ names: r.ids.flatMap(id => RELEASES.get(id)), most: Math.min(...r.ids.map(id => without(r.use, none.get(id).size))) }))
@@ -168,7 +168,7 @@ export function shortTable (rows, none, docs = 'docs/') {
     ...rows.map(r => line([r.name, r.plays ? '✅' : '⚠️ not all of it', ...[r.blocks, r.items, r.mobs, r.sounds, r.use].map(share), r.words || 'Nothing'])), '',
     `${colours}, rounded down. A row for several versions has the lowest number of them. **Use** is how many blocks, items and windows work just like on 26.4.1.`,
     'On 1.9 to 1.13.2 the pack makes a newer item a tool with its picture, which that game stacks to one. The server still does with it what it should, but it doesn\'t count under Use.',
-    `**100 % is everything that version's game can do.** What a game can't have, whatever a server sends and whatever pack it takes, isn't counted: [how much that is, and why](${docs}COMPATIBILITY.md#what-isnt-counted).`,
+    `**100 % is everything that version's game can do.** What a game can't have, whatever a server sends and whatever pack it takes, isn't counted: [how much that is, and why](docs/COMPATIBILITY.md#what-isnt-counted).`,
     ...notYet ? [`That has not been gone through on ${notYet} and older yet, so everything new counts there. Use could be at most ${atMost(far)}.`] : [],
     `${TWICE}.`
   ].join('\n')
@@ -178,7 +178,7 @@ const MARKS = ['<!-- The table of versions is made by tests/harness/bin/compatib
 /** `text` with the short table between its two marks. */
 export function withTable (text, table) {
   const [start, end] = MARKS.map(m => text.indexOf(m))
-  if (start < 0 || end < start) throw new Error('A README no longer has the two marks around the table of versions')
+  if (start < 0 || end < start) throw new Error('README.md no longer has the two marks around the table of versions')
   return `${text.slice(0, start + MARKS[0].length)}\n\n${table}\n\n${text.slice(end)}`
 }
 

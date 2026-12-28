@@ -282,15 +282,15 @@ fn change(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
     if not ctx.store.boards.wanted { return }
     for one in said {
         match one {
-            Said.Under(at, _) => says(mut ctx, at, true),
-            Said.Over(at, _) => says(mut ctx, at, false),
+            Said.Under(at, _) => writes_again(mut ctx, at, true),
+            Said.Over(at, _) => writes_again(mut ctx, at, false),
             _ => {},
         }
     }
 }
 
 // What is written on the sign that hangs at `at`, if there is one, for a client that has a coat there now, or has none any longer (`hanging`).
-fn says(ctx: mut Ctx<Store>, at: Position, covered: bool) {
+pub fn writes_again(ctx: mut Ctx<Store>, at: Position, covered: bool) {
     let (kind, data) = ctx.store.boards.shown(at, covered) else return
     var w = Writer.new()
     w.position(at, ctx.to)

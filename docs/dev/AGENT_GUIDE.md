@@ -134,7 +134,7 @@ not establish that a client can join Calcite.
 **Did you mend something a player notices, or find something new?** Change its line in `docs/what-differs.json` in the same pull request.
 `node tests/harness/bin/compatibility.js` says whether the tables bear it out ([how](TESTING.md#the-numbers-on-that-page)).
 
-**Don't commit the pages made from those**: `docs/COMPATIBILITY.md`, `docs/BLOCKS.md`, `assets/compatibility.svg` and the table of versions in both READMEs.
+**Don't commit the pages made from those**: `docs/COMPATIBILITY.md`, `docs/BLOCKS.md`, `assets/compatibility.svg` and the table of versions in `README.md`.
 They are [renewed in a pull request of their own](CI.md#the-compatibility-pages), with `node tests/harness/bin/compatibility.js --write`, and in any other they only bring conflicts. `ci` shows on its page what yours changes on them.
 
 ## A new Minecraft version

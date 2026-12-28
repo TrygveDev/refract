@@ -26,7 +26,7 @@ Every newer item has its own texture on **1.14 and newer**. On **1.9 to 1.13.2**
 
 On **1.8**, [turn the pack on yourself](plugin/README.md#newer-textures-on-18). A bug in 1.8.7 to 1.8.9 can crash the game if a folder is missing.
 
-[What players see by version](plugin/README.md#what-your-players-see) · [Known limits](plugin/README.md#what-doesnt-work-yet) · [Items](docs/ITEMS.md) · [Block behavior](docs/BLOCKS.md) · [Mobs](docs/ENTITIES.md) · [Sounds](docs/SOUNDS.md) · [Windows](docs/WINDOWS.md)
+[How older games show newer blocks](plugin/README.md#what-your-players-see) · [Known limits](plugin/README.md#what-doesnt-work-yet) · [Items](docs/ITEMS.md) · [Block behavior](docs/BLOCKS.md) · [Mobs](docs/ENTITIES.md) · [Sounds](docs/SOUNDS.md) · [Windows](docs/WINDOWS.md)
 
 The [server guide](plugin/README.md) also covers [your own resource pack](plugin/README.md#a-resource-pack-of-your-own),
 [Velocity](plugin/README.md#a-velocity-proxy) and [slow servers](plugin/README.md#a-slow-server).
@@ -47,7 +47,7 @@ These figures come from the tables in the latest code, which can be ahead of the
 | 26.1 to 26.3 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | Nothing |
 | 1.21.9 to 1.21.11 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | Nothing |
 | 1.21.2 to 1.21.8 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | 🟩 99 % | Nothing |
-| 1.19.4 to 1.21.1 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | 🟩 99 % | Nothing |
+| 1.19.4 to 1.21.1 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | 🟩 98 % | Nothing |
 | 1.19 to 1.19.3 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 94 % | 🟩 99 % | 🟩 96 % | These players can't chat on a server in online mode until the owner changes one setting (1.19.2 and older). From more than 32 blocks away, some newer blocks look like a similar older one. Without the resource pack, the smithing table opens as a hopper. |
 | 1.17 to 1.18.2 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 94 % | 🟩 97 % | 🟩 96 % | These players can't chat on a server in online mode until the owner changes one setting. From more than 32 blocks away, some newer blocks look like a similar older one. Without the resource pack, the smithing table opens as a hopper. |
 | 1.14 to 1.16.5 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 92 % | 🟩 96 % | 🟩 90 % | Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. From more than 32 blocks away, some newer blocks look like a similar older one. Without the resource pack, the smithing table opens as a hopper. |

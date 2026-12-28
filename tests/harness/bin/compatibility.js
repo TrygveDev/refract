@@ -9,7 +9,7 @@ import { repoRoot } from '../lib/paths.js'
 const USAGE = `usage: node tests/harness/bin/compatibility.js [<report.json>]... [options]
 
 Records the reports, of a direct server run or of a tour in Mojang's own client (client-<version>/<version>/refract/report.json), and only
-those. Then it makes COMPATIBILITY.md, BLOCKS.md, compatibility.svg and the table in both READMEs, to see that they can be made. They are
+those. Then it makes COMPATIBILITY.md, BLOCKS.md, compatibility.svg and the table in README.md, to see that they can be made. They are
 renewed in a pull request of their own, after a round of work and before a release, and no other brings them along.
 
   --out <folder>  puts them there, to look at. Records nothing
