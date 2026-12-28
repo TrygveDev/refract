@@ -905,6 +905,11 @@ impl Atlas {
             looks.push(who)
         }
         let alike_mobs = likenesses(client, server, nodes[top].value.names[play], nodes[top].value.names[table_index(State.Play, Bound.Serverbound)], nodes[top].value.names[table_index(State.Configuration, Bound.Clientbound)], nodes[0].value.names[table_index(State.Play, Bound.Serverbound)])
+        if let l = alike_mobs {
+            for name in l.hears() {
+                if let at = nodes[0].value.names[back].position(|n| n == name) { fast[back][at] = -1 }
+            }
+        }
         // One to a line, so that two branches that each add one don't get in each other's way.
         let routes = Shared(Routes {
             dir: dir,
@@ -2631,6 +2636,10 @@ impl Translator {
         let routes = self.routes.copy()
         let l = routes.value.likenesses else return (body, [])
         if not l.watches(self.likeness, id) { return (body, []) }
+        if id == l.asks {
+            self.likeness.fleet.asks(self.digger.now)
+            return (body, [])
+        }
         self.likeness.starts(self.digger.now)
         let told = l.follow(mut self.likeness, id, body)
         // One that is hurt now goes on in the next tick, and not when something else comes.
@@ -2699,6 +2708,7 @@ impl Translator {
         let l = routes.value.likenesses else return
         if self.server_state(Bound.Serverbound) != State.Play { return }
         for packet in out.to_server {
+            if packet.id == l.answers { self.likeness.fleet.answers(self.digger.now) }
             let rides = packet.id == l.steers
             if packet.id != l.stands and packet.id != l.stands_and_looks and not rides { continue }
             var r = Reader.new(out.body(packet))

@@ -45,7 +45,7 @@ async function join (n, protocol, port) {
   const { observe } = client
   client.observe = (packet, data) => {
     seen.packets++
-    if (packet === 'spawn_entity') seen.spawned++
+    if (packet.startsWith('spawn_entity')) seen.spawned++
     for (const list of [client.packets, client.texts, client.collects, client.read]) if (list.length > 200) list.splice(0, 150)
     return observe.call(client, packet, data)
   }
