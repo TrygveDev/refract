@@ -148,8 +148,8 @@ impl Chance {
         return self.state >> 8
     }
 
-    // From 0 to 1.
-    fn roll(mut self) -> f32 {
+    /// From 0 to 1.
+    pub fn roll(mut self) -> f32 {
         return f32.nearest(self.next()) / 16777216.0
     }
 

@@ -16,6 +16,8 @@ import wire.{Reader, Writer}
 
 /// More hidden components than this no stack has.
 const MAX_HIDDEN: usize = 256
+/// More blocks than this aren't named one by one. A window of the usual size has no room for more, and a tag can have a thousand.
+const NAMED: usize = 20
 /// `can_place_on` and `can_break`, and what stands above their blocks, in the order of the newest game.
 const HEADS: [(i32, str); 2] = [(15, "item.canBreak"), (14, "item.canPlace")]
 
@@ -38,7 +40,14 @@ pub fn tell(patch: mut Patch, maps: Maps) ! Error {
             if of != c or hidden.contains(c) { continue }
             lines.push(compound([("text", said(""))]))
             lines.push(line(String(head), "gray"))
+            var named: List<i32> = []
             for block in blocks {
+                if named.contains(block) { continue }
+                if named.len() == NAMED {
+                    lines.push(compound([("text", said("...")), ("color", said("dark_gray")), ("italic", Tag.Byte(0))]))
+                    break
+                }
+                named.push(block)
                 if let key = key_of(block) { lines.push(line(key, "dark_gray")) }
             }
             hidden.push(c)

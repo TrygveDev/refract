@@ -238,6 +238,14 @@ fn trim_patterns_get_their_template() {
 }
 
 @test
+fn changed_biomes_get_their_counts_of_longs() {
+    var t = translator(State.Play)
+    // The chunk at 3, -2 with two sections: one all biome 5, and one of biomes 5 and 6 with a bit for each of its 64 places.
+    let sent = down(mut t, State.Play, "chunk_biomes", String("01 fffffffe00000003 0e 0005 01020506 00000000000000ff").replace(" ", ""))
+    assert(sent == ["{cb("chunk_biomes")}:{String("01 fffffffe00000003 10 000500 0102050601 00000000000000ff").replace(" ", "")}"], "{sent}")
+}
+
+@test
 fn chunks_get_a_heightmap_compound_and_lose_test_block_entities() {
     var t = translator(State.Play)
     // Heightmaps WORLD_SURFACE (1), MOTION_BLOCKING (4) and MOTION_BLOCKING_NO_LEAVES (5), one
