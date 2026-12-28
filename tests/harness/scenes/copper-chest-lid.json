@@ -1,6 +1,6 @@
 {
   "view": 6,
-  "commands": ["gamerule spawn_mobs false", "gamerule advance_time false", "time set 6000", "weather clear", "kill @e[type=!player]"],
+  "commands": ["gamerule spawn_mobs false", "gamerule advance_time false", "gamerule random_tick_speed 0", "time set 6000", "weather clear", "kill @e[type=!player]"],
   "steps": [
     {"command": "fill 10 -60 0 20 -57 0 minecraft:smooth_stone"},
     {"command": "setblock 12 -60 1 minecraft:chest[facing=south]"},
