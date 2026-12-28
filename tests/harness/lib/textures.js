@@ -559,7 +559,7 @@ async function joinWithPack (bot) {
 }
 
 const GRANTED = fs.readFileSync(path.join(repoRoot(), 'plugin', 'capabilities.toml'), 'utf8')
-const TIGHT = `${GRANTED}tick-budget-ms = 2\nframe-budget-ms = 10\n`
+const TIGHT = `${GRANTED}tick-budget-ms = 1\nframe-budget-ms = 10\n`
 // Half the usual time for a packet: nobody may come near what gets a player thrown out.
 const HALF = `${GRANTED}frame-budget-ms = 10\n`
 
