@@ -91,9 +91,6 @@ pub const BARRIER: i32 = 14794
 const RIDES: (f64, f64) = (0.735, 0.98)
 const AT_ITS_TOP: i32 = 764
 
-/// The first client (1.17) for which no picture hides an armor stand from a spectator (`GHOSTS` in tools/textures/files.js).
-const GHOSTS: i32 = 755
-
 /// How many times as high as in its model crossed planes, a torch or a chain is drawn (`STRETCH` in tools/textures/coats.js). A game takes the light on a face from where it looks in the model, so that they are as bright as in a block.
 const STRETCH: f32 = 2048.0
 /// How it is turned then, by `Model.stretched` less 1 (`TURNS` in tools/textures/shown.js): crossed planes, a torch, a torch on a wall to the east, south, west and north, and one plane of two that lie along x or z.
@@ -158,15 +155,15 @@ pub fn pull(ctx: mut Ctx<Store>, at: Position, way: usize) {
 }
 
 /// The player is in game mode `mode` now. A spectator sees armor stands that are invisible too, like ghosts (`Entity.isInvisibleTo`, 1.14.4 and
-/// 1.19.3 jars). Up to 1.16.5 the pack has a picture for them that is as good as nothing then (`clearGhosts` in tools/textures/files.js). Where the server's own pack has another, and
-/// from 1.17 on, a spectator gets the stand-ins alone.
+/// 1.19.3 jars). The pack has a picture for them that is as good as nothing then (`clearGhosts` in tools/textures/files.js), and from 1.17 on it says to draw none of it. Where the server's own pack
+/// has another, a spectator gets the stand-ins alone.
 pub fn plays(ctx: mut Ctx<Store>, mode: i32) {
     ctx.store.coats.spectate(mode == SPECTATOR and ctx.words.client < DISPLAYS)
     haunt(mut ctx)
 }
 
 /// Whether an armor stand that is invisible would be a ghost to a spectator with this pack.
-pub fn ghosts(ctx: Ctx<Store>) -> bool { return ctx.words.client >= GHOSTS or ctx.store.look.hidden.stands }
+pub fn ghosts(ctx: Ctx<Store>) -> bool { return ctx.store.look.hidden.stands }
 
 /// Has the engine show no mobs with armor stands to a player who would see those.
 pub fn haunt(ctx: mut Ctx<Store>) {

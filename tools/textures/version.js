@@ -6,13 +6,14 @@ import { COATS, DISPLAYS, NUMBERED, betterUnder, coated, dressCoats } from './co
 import { dataFile, itemId, items, stateOf } from './data.js'
 import { FACTS } from './facts/all.mjs'
 import { factsOf, leans } from './facts.js'
-import { Files, GHOSTS, SINCE, text } from './files.js'
+import { Files, SINCE, text } from './files.js'
 import { dressItems, dressWorn, restsFor } from './items.js'
 import { fetchJar } from './jar.js'
 import { above, below } from './mappings.js'
 import { ASKS } from './match.js'
 import { FLAT, dressStones, drawnHere, oldStates, partsBeside } from './old.js'
 import { LAMP, dressPlates } from './plates.js'
+import { SHADERS } from './shaders.js'
 import { HANGS, dressSigns, fewer, real, thinned, under } from './signs.js'
 import { partsOf } from './states.js'
 import { SHOWS, beneath, emptied } from './under.js'
@@ -176,7 +177,10 @@ export async function make (entry, world, minecraftData) {
   if (plates) looks.push({ id: itemId(LAMP.name), name: LAMP.name, as: LAMP.as, look: 0, uses: 0 })
   if (!looks.length && !chosen?.shown.length) return null
   if (protocol < SINCE.sky) files.clearSky()
-  if (laid && protocol < GHOSTS) files.clearGhosts()
+  if (laid && stands) {
+    files.clearGhosts()
+    if (protocol >= SHADERS) files.shade()
+  }
   // On 1.8 an item gets no look of its own, only its block's, and up to 1.13.2 only some do. What an older one of
   // these games lacks besides, such as 1.11's iron nugget, stays its stand-in there. All that stack go as the same sword
   // whatever their stand-in is, which on 1.11 is a gold nugget for a copper one.

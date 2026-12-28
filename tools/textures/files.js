@@ -3,6 +3,7 @@
 // A pack holds the newest client's files under their own names, as they are, wherever the older
 // client has no file of that name. What an older game can't read is changed where the pack is made,
 // by the edits here: the repository has the edits, never the files.
+import { SHADED, SHADERS } from './shaders.js'
 
 /** The patterns of trims that engine/textures/trims.calx knows on copper armor. */
 export const PATTERNS = ['coast', 'dune', 'eye', 'host', 'raiser', 'rib', 'sentry', 'shaper', 'silence', 'snout', 'spire', 'tide', 'vex', 'ward', 'wayfinder', 'wild', 'bolt', 'flow']
@@ -128,18 +129,15 @@ export const SINCE = {
 export const misread = png => png[25] === 0 || png[25] === 4 || (png[25] === 2 && png.includes('tRNS'))
 
 // The picture of an armor stand up to 26.4, and how much of 255 its dots have in the pack: the least that is more than a tenth, and some. From 1.15 on a
-// game draws all that has more than one of 255, of a stand that can be seen too (`RenderType.entityCutoutNoCull`, 1.15.2 and 1.16.5 jars).
+// game draws all that has more than one of 255, of a stand that can be seen too (`RenderType.entityCutoutNoCull`, 1.15.2 and 1.16.5 jars). From 1.17 on that is a tenth again, and the pack says what is left out of a ghost (shaders.js).
 const GHOST = 'assets/minecraft/textures/entity/armorstand/wood.png'
-const ghostly = protocol => protocol >= 573 ? 5 : 28
+const ghostly = protocol => protocol >= 573 && protocol < SHADERS ? 5 : 28
 
 /** The first protocol (1.19.3) that has lists of the pictures it puts together on one sheet, by what they are for, and the one for the models of blocks and items. */
 export const LISTED = 761
 const BLOCKS_LIST = 'assets/minecraft/atlases/blocks.json'
 /** Whether the game has the picture `name` for a model without a list. */
 export const inFolder = name => /^(\w+:)?(block|item)\//.test(name)
-
-/** The first protocol (1.17) that goes by the picture alone and draws the ghost of a stand wherever it draws one that can be seen (`rendertype_entity_translucent.fsh`). */
-export const GHOSTS = 755
 
 /**
  * The first protocol (1.21.11) whose players lift the arm with a spear in it, by how many degrees more than with any other item, and the model that says how
@@ -595,6 +593,11 @@ export class Files {
    */
   clearGhosts () {
     this.files.set(GHOST, faint('textures/entity/armorstand/armorstand.png', ghostly(this.protocol)))
+  }
+
+  /** How a game from 1.17 to 1.19.3 draws what an armor stand wears, and its ghost. */
+  shade () {
+    for (const [path, how] of Object.entries(SHADED)) this.files.set(path, text(how))
   }
 
   /** A picture that code draws with, such as a chest's. */

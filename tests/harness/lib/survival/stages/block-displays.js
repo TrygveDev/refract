@@ -11,8 +11,6 @@ import { at, spot } from '../context.js'
 import { listen } from '../entities.js'
 import { held } from './one-click.js'
 
-/** The first client that would see invisible armor stands as a spectator with the pack (`GHOSTS` in coats.calx of s777_778). */
-const GHOSTS = 755
 /** How many there are at most: half as many armor stands as displays (`Laid.dress` in laid.calx). */
 const MOST = 1024
 /** How far from the eyes the middle of a block with armor stands may be, and of one with displays (`FAR` and `HORIZON` in laid.calx). */
@@ -204,14 +202,11 @@ export default {
       await ctx.idle(500)
       await server.order(`gamemode survival ${ctx.username}`)
 
-      // Who watches as a spectator sees stands that are invisible. Up to 1.16.5 the pack hides them, and from 1.17 on there are none.
+      // Who watches as a spectator sees stands that are invisible, but for the pack, which hides them.
       if (protocol < DISPLAYS) {
         await server.order(`gamemode spectator ${ctx.username}`)
-        const bare = b => client.block(b.pos)?.state === numberOf(usual.get(b.id) ?? b.id)
-        if (protocol < GHOSTS) {
-          await ctx.idle(1000)
-          await check('as a spectator', [8.5, -60 + EYES, 8.5])
-        } else if (!await ctx.until(() => !now().length && placed.every(bare), 3000)) ctx.problem(`a spectator has ${now().length} stands, and ${placed.filter(b => !bare(b)).map(b => name(b.id)).join(', ') || 'nothing'} without its stand-in`)
+        await ctx.idle(1000)
+        await check('as a spectator', [8.5, -60 + EYES, 8.5])
         await server.order(`gamemode survival ${ctx.username}`)
         await check('in survival again', await stand(0, 0))
       }
