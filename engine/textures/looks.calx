@@ -89,7 +89,7 @@ pub struct Coats {
     /// For each state of a block its models, by their place among those of the block. All stairs have the same.
     patterns: List<List<List<i32>>>
     /// And what lies under them (`codeOf` in tools/textures/coats.js): the place in `unders` from 1 on, as many bits up as `PLACE` says, or 0 for the stand-in, how many eighths of a block the
-    /// game may put that off its place, times 4, and `OWN`, `UNSEEN` and `CLOSE`.
+    /// game may put that off its place, times 4, and `ITSELF`, `UNSEEN` and `CLOSE`.
     codes: List<List<i32>>
     blocks: List<Coat>
     /// What makes the place of a model its number: `COAT_BASE`, or 1 for a client that goes by wear, where they start anew with each item. 0 for 1.8, where a
@@ -99,7 +99,7 @@ pub struct Coats {
 
 // What flies off what lies under these is their own, what lies under these can't be seen, and these are only shown to who is near.
 const PLACE: i32 = 5
-const OWN: i32 = 16
+const ITSELF: i32 = 16
 const UNSEEN: i32 = 2
 const CLOSE: i32 = 1
 
@@ -114,7 +114,7 @@ pub struct Under {
     /// The block is small, and there can be hundreds of it: it is only shown to who is near.
     pub close: bool = false
     /// What flies off it is what flies off the block itself, and not off the stand-in.
-    pub own: bool = false
+    pub itself: bool = false
 }
 
 struct Coat {
@@ -157,7 +157,7 @@ impl Coats {
         let pattern = self.blocks[block].pattern
         if self.has_lid(pattern, at) { return Under {} }
         let code = self.codes[pattern][at]
-        return Under { place: code >> PLACE, leans: (code >> 2) & 3, unseen: code & UNSEEN != 0, close: code & CLOSE != 0, own: code & OWN != 0 }
+        return Under { place: code >> PLACE, leans: (code >> 2) & 3, unseen: code & UNSEEN != 0, close: code & CLOSE != 0, itself: code & ITSELF != 0 }
     }
 
     /// What lies under a chest while its lid is up, as `Under.place`: something drawn as nothing, or the lid of the client's own chest would show. 0 if there is nothing for it, and for all else.

@@ -793,7 +793,7 @@ impl Laid {
     pub fn pieces(self, state: i32) -> i32? {
         if self.unders.is_empty() { return none }
         let under = self.coats.under(state)
-        return if under.own { some(self.unders[usize.wrap(under.place - 1)]) } else { none }
+        return if under.itself { some(self.unders[usize.wrap(under.place - 1)]) } else { none }
     }
 
     // The places in the line of `aim` where 1.8 puts no block, as a stand has its feet there. Also those with one in the place above, as a fence or a wall reaches into it, and in the one below: on 1.8.0
