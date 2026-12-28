@@ -38,3 +38,15 @@ export function apartBy (one, other) {
   const [a, b] = [lab(one), lab(other)]
   return Math.hypot(...a.map((n, i) => n - b[i]))
 }
+
+/** For each row of `apart`, which has as many columns or more, a column of its own so that they are as near to each other as can be, all in all. */
+export function nearest (apart) {
+  let best = { sum: Infinity }
+  const go = (taken, sum) => {
+    if (sum >= best.sum) return
+    if (taken.length === apart.length) best = { taken, sum }
+    else for (const [column, by] of apart[taken.length].entries()) if (!taken.includes(column)) go([...taken, column], sum + by)
+  }
+  go([], 0)
+  return best.taken
+}

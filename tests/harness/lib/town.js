@@ -53,11 +53,17 @@ function arrival (protocol, place) {
   server('position', { teleportId: 1, ...place, dx: 0, dy: 0, dz: 0, yaw: 0, pitch: 0, flags: 0 })
   // Up to 1.16.5 the lowest block of a world, here 64 below 0, is at 0.
   const lift = protocol < 755 ? 64 : 0
-  const step = () => player('position', { ...place, y: place.y + lift, onGround: true, flags: { onGround: true, hasHorizontalCollision: false } })
-  step()
+  const here = () => ({ ...place, y: place.y + lift, onGround: true, flags: { onGround: true, hasHorizontalCollision: false } })
+  const step = () => player('position', here())
   // The world is held back from here until the player has said what became of the pack.
   server('chunk_batch_start', {})
   for (const result of [ACCEPTED, LOADED]) player('resource_pack_receive', { hash: '0'.repeat(40), uuid: PACK, result })
+  // And with the world comes where they stand, which a game answers before it moves (`engine/hold.calx`). 1.8 has no word for it but the move and the
+  // `transaction` behind it (`engine/steps/s047_107/teleports.calx`), and from 26.3 on the place is in the answer.
+  const there = { ...here(), yaw: 0, pitch: 0 }
+  if (protocol >= 107) player('teleport_confirm', { teleportId: 1, ...there })
+  if (protocol < 777) player('position_look', there)
+  if (protocol < 107) player('transaction', { windowId: 0, action: -1, accepted: true })
   return { parts, server, part, quiet, step, chunk, input: () => Buffer.concat(packets.map(([way, payload]) => both(way, payload))) }
 }
 

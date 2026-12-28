@@ -7,9 +7,11 @@ claim from the release notes or [COMPATIBILITY.md](../COMPATIBILITY.md).
 
 What isn't clear from the titles of the pull requests. Take a line away once it has been said.
 
-Up to #849 it is said in [the news of 0.4.0](releases/0.4.0/github.md), which isn't out yet. What came after that goes here, and from here into those files before the release.
+0.4.0 is out, with everything on `main` up to a924ad779. [Its news](releases/0.4.0/github.md) say it. What came after that goes here, and from here into the files of the next version before its release. #901, #911 and #915 came after it, and their news are not written here yet.
 
-- Signs that hang do so on 1.14 to 1.19.2 too with the pack, in every wood, with their chains and with the words on both sides. Before they were signs of oak that stood under the block or lay on the wall.
+- **The pack loads faster on 1.9 to 1.12.2.** The game stands still for 2.7 to 3 seconds on Intel's processors where it was 5 to 5.5, and up to a tenth less on AMD's. In 0.3.0 it was 2. 1.13.2 is nearly a tenth faster too.
+- **All newer leaves, and most newer doors and gates, look like themselves at any distance on 1.9 to 1.12.2** with the pack. From 32 blocks away a cherry tree was one of pink wool. So do nine plants such as berry bushes and warped roots, and eight whole blocks such as cut copper and resin bricks.
+- **A trident is a real one in the hand on 1.9 to 1.12.2** with the pack, and everybody sees when somebody aims it. It was a flat picture, held the same way until it flew.
 
 ## Picture
 

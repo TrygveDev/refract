@@ -21,6 +21,8 @@ export const repaint = (file, color, redder) => ({ kind: 11, file, color, ...red
 export const isSquare = png => png.readUInt32BE(16) === png.readUInt32BE(20)
 /** The picture `file`, whose dots that show let all but `alpha` of 255 through. */
 export const faint = (file, alpha) => ({ kind: 3, file, alpha })
+/** The picture in `file`, which has a list of its colors, with a gray where there is nothing: none of its models may show such a dot. */
+export const filled = file => ({ kind: 14, file })
 /** `file` with each [from, length, replacement] of `edits` done to its text, in order. */
 export const edit = (file, edits) => edits.length ? { kind: 4, file, edits } : copy(file)
 

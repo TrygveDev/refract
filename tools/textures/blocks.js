@@ -1,7 +1,7 @@
 // The blocks of one version's pack: which states they go on, and the files that give those their looks.
 import { carriers, idle } from './carriers.js'
 import { stateOf } from './data.js'
-import { apartBy, colorOf } from './far.js'
+import { apartBy, colorOf, nearest } from './far.js'
 import { fewer, least } from './fewer.js'
 import { bare, lastOf, lit, resolve, text, tint } from './files.js'
 import { OWN, match, prepare } from './match.js'
@@ -50,6 +50,7 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
   const { spare: lend, empty } = coats ? setAside(usable, states, id => up[id]) : { spare: usable, empty: [] }
   const answer = () => {
     const found = match(missing, lend, now, protocol)
+    pairUp(found.shown, lend, newest.jar, client.jar)
     return { ...found, spare: usable, empty, states, missing, pairs: pairs(found, down, up), without }
   }
   const without = names => {
@@ -57,6 +58,25 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
     return answer()
   }
   return answer()
+}
+
+// Every door of wood does for every newer one, so they go by color: a light one on a light one. What flies off a door that breaks is of the old one, and one that is put down by a signal
+// is the newer one until the server has answered. The gates the same.
+export function pairUp (shown, spare, newest, client) {
+  const lent = Map.groupBy(spare.filter(c => c.alone), c => c.facts.class)
+  for (const [type, carriers] of lent) {
+    const kinds = [...Map.groupBy(carriers, c => c.block).values()]
+    const newer = shown.filter(({ looks }) => looks[0].carrier.alone && looks[0].carrier.facts.class === type)
+    const plain = c => { const { file, variant } = readLine(c.line); return partsOfLine(client, `${file}#${variant}`) }
+    const theirs = kinds.map(all => colorOf(client, all.flatMap(plain), all[0].block, all[0].facts))
+    const taken = nearest(newer.map(({ block }) => {
+      const mine = colorOf(newest, block.looks.flatMap(l => l.parts), block.name, block.facts)
+      return theirs.map(color => apartBy(mine, color))
+    }))
+    for (const [i, { looks }] of newer.entries()) {
+      for (const l of looks) l.carrier = kinds[taken[i]].find(c => readLine(c.line).variant === readLine(l.carrier.line).variant)
+    }
+  }
 }
 
 /** The block states a client gets as others, by what match.js found and what is drawn as nothing (`emptied` in under.js). */

@@ -292,6 +292,7 @@ jobs:
             echo 'node tests/harness/bin/textures.js --task fresh --plugin "$FILE" --clients none --fetch none --no-asked --log-dir "$WORK/out/drop-in" --out "$WORK/out/drop-in.json"'
             echo 'node tests/harness/bin/textures.js --task restarts --plugin "$FILE" --fresh none --restarts 1.8.9,1.12.2,1.16.5,1.21.4 --clients none --fetch none --no-asked --log-dir "$WORK/out/restarts" --out "$WORK/out/restarts.json"'
             if [ -f "$WORK/before/refract.calcite" ]; then echo 'node tests/harness/bin/textures.js --task update --plugin "$FILE" --fresh none --update-from "$WORK/before/refract.calcite" --clients none --fetch none --no-asked --log-dir "$WORK/out/update" --out "$WORK/out/update.json"'; fi
+            if [ -f "$WORK/before/refract.calcite" ]; then echo 'node tests/harness/bin/textures.js --task ended --plugin "$FILE" --fresh none --ended-from "$WORK/before/refract.calcite" --clients none --fetch none --no-asked --log-dir "$WORK/out/ended" --out "$WORK/out/ended.json"'; fi
           } | bash .github/scripts/together.sh
       - uses: actions/upload-artifact@v4
         if: always()

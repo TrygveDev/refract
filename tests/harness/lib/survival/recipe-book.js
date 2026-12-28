@@ -6,6 +6,11 @@ export const BOOK_FROM = 335
 const DECLARED_FROM = 393
 /** From here a recipe is a number with what the book shows of it, not a name. */
 const NUMBERED_FROM = 768
+/** From here a stand-in has its name in `item_name`, which the book passes over. */
+const NAMED_FROM = 766
+
+/** The recipe a name stands for: a client up to 1.20.4 is told twice of one that takes newer items, the second time without those. */
+export const recipeOf = id => typeof id === 'string' ? id.replace(/\/b$/, '') : id
 
 // 1.12 has its recipes built in, by number: 11 special ones, then the files of `assets/minecraft/recipes` in
 // the 1.12, 1.12.1 and 1.12.2 jars from last to first. These are the ones the stages click.
@@ -105,12 +110,13 @@ export class RecipeBook {
 
   /**
    * Whether the book's filter leaves the recipe in for a player with these wire stacks: each ingredient
-   * has an item of its own. A named, enchanted or damaged stack does not count (`StackedContents`).
+   * has an item of its own. A named, enchanted or damaged stack does not count (`StackedContents`). A recipe that takes nothing can always be made.
    */
   craftable (id, stacks) {
     const have = new Map()
     for (const raw of stacks) {
-      if (isEmpty(raw) || raw.nbtData || raw.components?.length) continue
+      if (isEmpty(raw) || raw.nbtData) continue
+      if (raw.components?.some(({ type }) => this.protocol < NAMED_FROM || /^(?:custom_name|damage|enchantments)$/.test(type))) continue
       have.set(idOf(raw), (have.get(idOf(raw)) ?? 0) + countOf(raw))
     }
     const wants = this.takes(id)
@@ -122,7 +128,7 @@ export class RecipeBook {
       have.set(item, have.get(item) + 1)
       return fits
     })
-    return wants.length > 0 && place(0)
+    return place(0)
   }
 
   /** The packet a click on the recipe sends, with shift for as many as there are ingredients for. */

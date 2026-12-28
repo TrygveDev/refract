@@ -1,0 +1,354 @@
+/// Which recipes of the book the player can make with newer items, for clients from 1.13 to 1.20.4.
+///
+/// Those leave every stack with a name out when they count for the book (`StackedContents.accountSimpleStack`, 1.13.2 to 1.20.4 jars), and a newer
+/// item has one, as it is another item to them. So a recipe that takes one is red for a player who has all of it, and the book's filter hides it.
+/// Nothing on the stack changes that. From 1.20.5 on it has its name in `item_name`, which doesn't count as one a player gave.
+///
+/// So such a client is told each of these recipes twice (`book.Book`): as it is, and without what may be a newer item. It knows the second
+/// one where the player has everything with newer items and hasn't without them, and the first one everywhere else. This counts what the player has as
+/// 26.4's own client does: the inventory and what is in the grid, but no stack that is worn or enchanted or has a name of its own. It goes by the
+/// server's slots, and by what the client says a click has changed.
+module steps.s767_768.makeable
+
+import mappings.lookup.{IdMap, Registry, load}
+import nbt.tag.{Form, read}
+import steps.s767_768.slots.{FIRST_SHARED, Slots, own_slot}
+import types.substitute.{fields_of, marks}
+import wire.{Reader}
+
+/// The clients that leave a stack with a name out, and the last ones that take a recipe to cook without what it takes
+/// (`Recipe.isIncomplete`, 1.17.1 jar).
+const FROM: i32 = 393
+pub const COUNTS_TO: i32 = 765
+const COOKED_TO: i32 = 754
+
+/// The version whose number an item goes by here, as every newer item has one there.
+const NEWEST: i32 = 778
+
+/// 1.21.3's menus with a recipe book (registry report), which of the four books each has, and its slots that count.
+const BOOKS: [(i32, i32, usize, usize); 4] = [(12, 0, 1, 10), (14, 1, 0, 3), (10, 2, 0, 3), (22, 3, 0, 3)]
+/// The grid in the player's own window, and the end of the inventory there.
+const GRID: (usize, usize) = (1, 5)
+const INVENTORY_END: usize = 45
+
+/// 1.21.3's component types (registry report): the first has the marks of stand-ins, and the others keep a stack from being counted. A look for a newer
+/// item may be worn, but then it is unbreakable too.
+const CUSTOM_DATA: i32 = 0
+const DAMAGE: i32 = 3
+const UNBREAKABLE: i32 = 4
+const CUSTOM_NAME: i32 = 5
+const ENCHANTMENTS: i32 = 10
+
+/// An item, by its number in `NEWEST`, and how many of it. -1 is nothing, or a stack that doesn't count.
+struct Held {
+    item: i32 = -1
+    count: i32 = 0
+}
+
+fn nothing() -> Held { return Held {} }
+
+// The items that do for a cell, and the recipes with such a one.
+struct Cell {
+    items: List<i32>
+    recipes: List<i32>
+}
+
+pub struct Makeable {
+    client: i32 = 0
+    // 1.21.3's items in `NEWEST`, for a client that is told of recipes twice.
+    newest: IdMap? = none
+    // What does for a cell of a recipe, and of each recipe which of these it takes and how often. Only of recipes that take newer items.
+    cells: List<Cell> = []
+    recipes: Map<i32, List<(i32, i32)>> = Map<i32, List<(i32, i32)>>()
+    // The items the client lacks, each with the cells it does for.
+    newer: Map<i32, List<i32>> = Map<i32, List<i32>>()
+    slots: Slots<Held>
+    // The place in `BOOKS` of the window that is open, -1 for none.
+    at: i32 = -1
+    /// Something has changed since the client was last told.
+    pub changed: bool = false
+    /// The host was asked to come back for it.
+    pub asked: bool = false
+}
+
+impl Makeable {
+    pub fn new() -> Makeable { return Makeable { slots: Slots.new(nothing) } }
+
+    pub fn serve(mut self, client: i32) {
+        self.client = client
+        if client < FROM or client > COUNTS_TO { return }
+        let maps = load()
+        let chain = maps.chain(768, NEWEST) else return
+        self.newest = maps.compose(chain, Registry.Item)
+    }
+
+    /// Whether the client leaves newer items out of what it counts.
+    pub fn wanted(self) -> bool { return self.newest != none }
+
+    /// Whether a recipe to cook can be told without what it takes.
+    pub fn cooks(self) -> bool { return self.client <= COOKED_TO }
+
+    /// The item a stack really is, whatever the steps before this one show it as: 1.21.3's `item`, with what the stack has besides. -1 if nobody knows.
+    pub fn real(self, item: i32, added: List<(i32, List<u8>)>) -> i32 ! Error {
+        for (kind, body) in added {
+            if kind != CUSTOM_DATA { continue }
+            var r = Reader.new(body.copy())
+            var first = (0, item)
+            for (hi, held) in marks(try fields_of(try read(mut r, Form.Nameless))) {
+                if hi > first.0 { first = (hi, held) }
+            }
+            if first.0 > 0 { return since(first.0, first.1) }
+        }
+        let map = self.newest else return -1
+        return map.get(item) ?? -1
+    }
+
+    /// The server is about to name all the player knows.
+    pub fn start_over(mut self) {
+        self.cells.clear()
+        self.recipes.clear()
+        self.newer.clear()
+    }
+
+    /// Learns what does for a cell, each item with whether the client lacks it, and gives it a number.
+    pub fn cell(mut self, all: List<(i32, bool)>) -> i32 {
+        let number = i32.wrap(self.cells.len())
+        for (item, lacks) in all {
+            if not lacks { continue }
+            if let by = mut self.newer.find(item) { by.push(number) } else { self.newer.insert(item, [number]) }
+        }
+        self.cells.push(Cell { items: all.map(|one| one.0), recipes: [] })
+        return number
+    }
+
+    /// Learns a recipe that takes these cells.
+    pub fn keep(mut self, id: i32, cells: List<i32>) {
+        var each = List<(i32, i32)>()
+        for cell in cells {
+            if let at = each.position(|one| one.0 == cell) {
+                each[at].1 += 1
+                continue
+            }
+            each.push((cell, 1))
+            self.cells[usize.wrap(cell)].recipes.push(id)
+        }
+        self.recipes.insert(id, each)
+    }
+
+    pub fn forget(mut self, id: i32) { _ = self.recipes.remove(id) }
+
+    /// A window opens.
+    pub fn open(mut self, menu: i32) {
+        self.close()
+        for (i, book) in BOOKS.enumerate() {
+            if book.0 == menu { self.at = i32.wrap(i) }
+        }
+    }
+
+    pub fn close(mut self) {
+        self.slots.close()
+        self.at = -1
+        self.changed = true
+    }
+
+    /// The server sends all `n` slots of `window`.
+    pub fn fill(mut self, window: i32, n: usize) {
+        if self.wanted() { self.slots.open(window, n, nothing) }
+    }
+
+    /// Whether what is in a slot may count: not in a window without a book.
+    pub fn counts(self, window: i32, slot: i32) -> bool {
+        if not self.wanted() { return false }
+        let (above, _) = self.slots.place(window, slot) else return false
+        return not above or self.at >= 0
+    }
+
+    /// `count` of `item` with the components `added` are in a slot. The client may say of a newer one that it has a name. If a stack that the client tells of isn't a plain
+    /// one, the server sends it too, so all of those count until then.
+    pub fn put(mut self, window: i32, slot: i32, count: i32, item: i32, added: List<(i32, List<u8>)>, by_client: bool) ! Error {
+        var held = nothing()
+        if count > 0 and (by_client or plain(added)) { held = Held { item: try self.real(item, added), count: count } }
+        self.slots.put(window, slot, held)
+        self.changed = true
+    }
+
+    /// The player throws away what is in slot `slot` of the hotbar, or one of it. The server says nothing of that.
+    pub fn throws(mut self, slot: i32, all: bool) {
+        if not self.wanted() or slot < 0 or slot > 8 { return }
+        let at = usize.wrap(own_slot(slot))
+        self.slots.player[at].count = if all { 0 } else { (self.slots.player[at].count - 1).max(0) }
+        self.changed = true
+    }
+
+    /// Which of the four books is on the screen, if any is.
+    pub fn book(self) -> usize { return if self.at < 0 { 0 } else { usize.wrap(BOOKS[usize.wrap(self.at)].1) } }
+
+    /// The recipes the player can make only with newer items, in the order of their numbers.
+    pub fn can(mut self) -> List<i32> {
+        self.changed = false
+        var have = LinkedMap<i32, i32>()
+        for i in FIRST_SHARED..INVENTORY_END { count_in(self.slots.player[i], mut have) }
+        if self.at < 0 {
+            for i in GRID.0..GRID.1 { count_in(self.slots.player[i], mut have) }
+        } else {
+            let (_, _, from, to) = BOOKS[usize.wrap(self.at)]
+            for i in from..to {
+                if i < self.slots.top.len() { count_in(self.slots.top[i], mut have) }
+            }
+        }
+        var seen = Set<i32>()
+        var found = List<i32>()
+        for (item, _) in have {
+            let by = self.newer.find(item) else continue
+            for cell in by {
+                for id in self.cells[usize.wrap(cell)].recipes {
+                    if seen.contains(id) { continue }
+                    seen.insert(id)
+                    let takes = self.recipes.find(id) else continue
+                    if self.does(takes, have, true) and not self.does(takes, have, false) { found.push(id) }
+                }
+            }
+        }
+        found.sort()
+        return found
+    }
+
+    // Whether `have` is enough for every cell of a recipe, with newer items or without them: whichever of its cells one looks at, there are as many items
+    // that do for one of them as there are cells.
+    fn does(self, takes: List<(i32, i32)>, have: LinkedMap<i32, i32>, all: bool) -> bool {
+        var pools = List<(usize, i32)>()
+        var done = List<i32>()
+        for (i, (cell, _)) in takes.enumerate() {
+            for item in self.cells[usize.wrap(cell)].items {
+                let count = have.get(item) else continue
+                if (not all and self.newer.contains(item)) or done.contains(item) { continue }
+                done.push(item)
+                var does = 1usize << i
+                for k in i + 1usize..takes.len() {
+                    if self.cells[usize.wrap(takes[k].0)].items.contains(item) { does |= 1usize << k }
+                }
+                pools.push((does, count))
+            }
+        }
+        for some_cells in 1usize..1usize << takes.len() {
+            var left = 0
+            for (i, (_, times)) in takes.enumerate() {
+                if some_cells >> i & 1usize == 1usize { left += times }
+            }
+            for (does, count) in pools {
+                if does & some_cells != 0usize { left -= count }
+            }
+            if left > 0 { return false }
+        }
+        return true
+    }
+}
+
+fn count_in(held: Held, have: mut LinkedMap<i32, i32>) {
+    if held.item < 0 or held.count <= 0 { return }
+    have.insert(held.item, (have.get(held.item) ?? 0) + held.count)
+}
+
+// The number in `NEWEST` of item `item` of protocol `from`.
+fn since(from: i32, item: i32) -> i32 {
+    let maps = load()
+    let chain = maps.chain(from, NEWEST) else return -1
+    var id = item
+    for i in 1usize..chain.len() {
+        let table = maps.table(chain[i - 1usize], chain[i], Registry.Item) else return -1
+        id = table.get(id) ?? -1
+    }
+    return id
+}
+
+// Whether 26.4's client counts a stack with these components for its book (`Inventory.isUsableForCrafting`, 26.4.1 jar).
+fn plain(added: List<(i32, List<u8>)>) -> bool {
+    var (worn, unbreakable) = (false, false)
+    for (kind, body) in added {
+        match kind {
+            CUSTOM_NAME => return false,
+            // How many there are.
+            ENCHANTMENTS => {
+                if body[0] != 0 { return false }
+            },
+            DAMAGE => worn = body[0] != 0,
+            UNBREAKABLE => unbreakable = true,
+            _ => {},
+        }
+    }
+    return not worn or unbreakable
+}
+
+// Puts `n` of 1.21.3's `item` in a slot.
+fn give(m: mut Makeable, window: i32, slot: i32, n: i32, item: i32) ! Error { try m.put(window, slot, n, item, [], false) }
+
+@test
+fn a_recipe_can_be_made_only_with_newer_items() ! Error {
+    var m = Makeable.new()
+    m.serve(754)
+    // Two that the client lacks and two that it has. A cell takes the first of either, one the second newer one alone, and one the last.
+    let (new, newer, old, other) = (try m.real(2, []), try m.real(3, []), try m.real(4, []), try m.real(5, []))
+    let any = m.cell([(new, true), (old, false)])
+    let one = m.cell([(newer, true)])
+    let last = m.cell([(other, false)])
+    m.keep(7, [any, any, one])
+    m.keep(3, [any, last])
+    assert(m.can().is_empty())
+    // The old one alone makes the second recipe: the client sees that itself.
+    try give(mut m, 0, 9, 1, 4)
+    try give(mut m, 0, 44, 1, 5)
+    assert(m.changed and m.can().is_empty() and not m.changed)
+    try give(mut m, 0, 9, 1, 2)
+    assert(m.can() == [3])
+    // Three of one kind don't do for two and the other.
+    try give(mut m, 0, 9, 3, 2)
+    assert(m.can() == [3])
+    // One of each: two of the first two kinds, and the second newer one.
+    try give(mut m, 0, 9, 1, 2)
+    try give(mut m, 0, 10, 1, 4)
+    try give(mut m, 0, 11, 1, 3)
+    // The old one makes the second recipe without help.
+    assert(m.can() == [7])
+    // Neither what the player wears nor what is in the other hand counts, but what is in the grid does.
+    try give(mut m, 0, 11, 0, -1)
+    for slot in [0, 5, 45] {
+        try give(mut m, 0, slot, 1, 3)
+        assert(m.can().is_empty())
+        try give(mut m, 0, slot, 0, -1)
+    }
+    try give(mut m, 0, 4, 1, 3)
+    assert(m.can() == [7])
+    // At a table its own grid counts, and not the result. The inventory is behind that.
+    try give(mut m, 0, 4, 0, -1)
+    m.open(12)
+    m.fill(5, 46)
+    assert(m.book() == 0usize and m.can().is_empty())
+    try give(mut m, 5, 0, 1, 3)
+    assert(m.can().is_empty())
+    try give(mut m, 5, 9, 1, 3)
+    assert(m.can() == [7])
+    try give(mut m, 5, 9, 0, -1)
+    try give(mut m, 5, 45, 1, 3)
+    assert(m.can() == [7])
+    // Thrown away with the button for it, from the last place of the hotbar.
+    m.throws(8, false)
+    assert(m.changed and m.can().is_empty())
+    // A chest has no book, and what is in it is not the player's.
+    m.open(2)
+    m.fill(6, 63)
+    try give(mut m, 6, 3, 1, 3)
+    assert(m.can().is_empty())
+    try give(mut m, 6, 62, 1, 3)
+    m.close()
+    assert(m.can() == [7])
+    m.forget(7)
+    assert(m.can().is_empty())
+}
+
+@test
+fn a_stack_counts_as_26_4_counts_it() {
+    assert(plain([]) and plain([(ENCHANTMENTS, [0, 1]), (DAMAGE, [0]), (6, [8, 0, 1, 65])]))
+    assert(not plain([(DAMAGE, [3])]) and not plain([(CUSTOM_NAME, [8, 0, 1, 65])]) and not plain([(ENCHANTMENTS, [1, 2, 1, 1])]))
+    // What a newer item is shown as.
+    assert(plain([(DAMAGE, [67]), (UNBREAKABLE, [0])]))
+}
