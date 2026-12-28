@@ -53,7 +53,7 @@
     { "wait": 1500 },
     { "record": "minecart from 300", "marks": "(C>S play (teleport_confirm 0x00 5B|vehicle_move .*=> nothing)|S>C play window_items)" },
     { "command": "fill -2 299 -2 2 299 2 minecraft:air" },
-    { "wait": 14000 },
+    { "wait": 27000 },
     { "cut": 1 },
     { "shot": "minecart on the ground" },
     { "expect": "entity {player} as {player} on vehicle if entity @s[type=minecart,y=-64,dy=12]" },

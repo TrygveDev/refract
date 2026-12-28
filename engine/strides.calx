@@ -7,11 +7,13 @@
 /// into the same next tick, as much twice. So a move only goes up as the player says something, which is between two ticks, or in the turn the host gives (`turn`).
 module strides
 
+import wire.{Reader, Writer}
+
 /// How many moves the server gets in a tick. It takes five.
 const MOST: i32 = 4
 
-/// What a move of a mount or a boat counts as: a server takes no more than ten blocks of it in a tick, however many moves they are.
-const STEERS: i32 = 2
+/// How far a mount or a boat goes in a tick, in blocks. A server takes ten, however many moves they are, and what goes further than that in one can't be helped.
+const REACH: f64 = 9.0
 
 /// For how many ticks after the world has moved, and after the last time that moves came at once: a slow computer stands still again and again.
 const LASTS: i64 = 200
@@ -31,6 +33,12 @@ pub struct Strides {
     // The server's packets that say where the player is, and where what they steer is.
     moves: List<i32> = []
     steers: i32 = -1
+    // The server's packet that sets what they steer back.
+    pub corrects: i32 = -1
+    // Where that was as this tick began, the last place the server was told of, and whether it was told of one in this tick.
+    from: (f64, f64, f64)? = none
+    last: (f64, f64, f64)? = none
+    steered: bool = false
     until: i64 = -1
     tick: i64 = -1
     left: i32 = MOST
@@ -41,9 +49,10 @@ pub struct Strides {
 
 impl Strides {
     /// The world has moved in tick `now`.
-    pub fn begin(mut self, moves: own List<i32>, steers: i32, now: i64) {
+    pub fn begin(mut self, moves: own List<i32>, steers: i32, corrects: i32, now: i64) {
         self.moves = moves
         self.steers = steers
+        self.corrects = corrects
         self.until = now + LASTS
     }
 
@@ -52,6 +61,17 @@ impl Strides {
         if now == self.tick { return }
         self.tick = now
         self.left = MOST
+        self.from = self.last
+        self.steered = false
+    }
+
+    /// The server has set back what the player steers. Where it was before that is of no use any more, and each such move would set it back once more.
+    pub fn set_back(mut self) {
+        var kept = Deque<Said>()
+        while let one = self.waiting.pop_first() { if one.id != self.steers { kept.push_last(one) } }
+        self.waiting = kept
+        self.from = none
+        self.last = none
     }
 
     /// Moves may go up in this call.
@@ -68,9 +88,16 @@ impl Strides {
     pub fn next(mut self) -> Said? {
         if self.waiting.is_empty() { return none }
         let id = self.waiting[0usize].id
-        let weight = if id == self.steers { STEERS } else if self.moves.contains(id) { 1 } else { 0 }
-        if weight > (if self.open { self.left } else { 0 }) and self.waiting.len() < FULL { return none }
-        self.left -= weight
+        let full = self.waiting.len() >= FULL
+        if id == self.steers {
+            let to = place(self.waiting[0usize].body)
+            if not full and (not self.open or (self.steered and not near(self.from, to))) { return none }
+            self.steered = true
+            self.last = to
+        } else if self.moves.contains(id) {
+            if not full and (not self.open or self.left == 0) { return none }
+            self.left -= 1
+        }
         return self.waiting.pop_first()
     }
 
@@ -88,6 +115,21 @@ impl Strides {
     }
 }
 
+// Where a move says that what the player steers is.
+fn place(body: List<u8>) -> (f64, f64, f64)? {
+    var r = Reader.new(body.copy())
+    let ok(x) = r.f64() else return none
+    let ok(y) = r.f64() else return none
+    let ok(z) = r.f64() else return none
+    return some((x, y, z))
+}
+
+fn near(from: (f64, f64, f64)?, to: (f64, f64, f64)?) -> bool {
+    let (x, y, z) = from else return false
+    let (a, b, c) = to else return false
+    return (a - x) * (a - x) + (b - y) * (b - y) + (c - z) * (c - z) <= REACH * REACH
+}
+
 // What goes to the server in tick `now`.
 fn said_in(all: mut Strides, now: i64) -> List<i32> {
     var ids: List<i32> = []
@@ -100,7 +142,7 @@ fn said_in(all: mut Strides, now: i64) -> List<i32> {
 @test
 fn ten_moves_at_once_take_three_ticks() {
     var c = Strides {}
-    c.begin([1, 2], 3, 10)
+    c.begin([1, 2], 3, 4, 10)
     // Moves with a click among them, which stays where it was.
     for id in [1, 2, 1, 9, 1, 1, 9, 2, 1, 1, 1, 1] { c.add(Said { id: id, body: [] }) }
     assert(said_in(mut c, 11) == [1, 2, 1, 9, 1] and c.waits() and c.asks() and not c.asks())
@@ -111,17 +153,50 @@ fn ten_moves_at_once_take_three_ticks() {
         c.add(Said { id: 1, body: [] })
         assert(said_in(mut c, tick) == [1])
     }
-    // Two of what the player steers, with the looks between them.
-    for id in [1, 3, 1, 3, 1, 3] { c.add(Said { id: id, body: [] }) }
-    assert(said_in(mut c, 31) == [1, 3, 1] and said_in(mut c, 32) == [3, 1] and said_in(mut c, 33) == [3])
     _ = said_in(mut c, 240)
     assert(c.over())
+}
+
+// What the player steers is at `y`.
+fn steers_to(all: mut Strides, y: f64) {
+    var w = Writer.new()
+    w.f64(0.5)
+    w.f64(y)
+    w.f64(0.5)
+    all.add(Said { id: 1, body: [] })
+    all.add(Said { id: 3, body: w.into_bytes() })
+}
+
+@test
+fn a_boat_that_falls_goes_nine_blocks_a_tick() {
+    var c = Strides {}
+    c.begin([1, 2], 3, 4, 10)
+    steers_to(mut c, 100.0)
+    assert(said_in(mut c, 11) == [1, 3])
+    for i in 1..=7 { steers_to(mut c, 100.0 - 4.0 * f64(i)) }
+    assert(said_in(mut c, 12) == [1, 3, 1, 3, 1] and said_in(mut c, 13) == [3, 1, 3, 1])
+    // One that goes further than that in a tick still goes.
+    steers_to(mut c, 50.0)
+    steers_to(mut c, 38.0)
+    assert(said_in(mut c, 14) == [3, 1, 3, 1] and said_in(mut c, 15) == [3, 1] and said_in(mut c, 16) == [3, 1] and said_in(mut c, 17) == [3])
+}
+
+@test
+fn nothing_from_before_a_boat_was_set_back_goes_up() {
+    var c = Strides {}
+    c.begin([1, 2], 3, 4, 10)
+    for i in 0..6 { steers_to(mut c, 100.0 - 5.0 * f64(i)) }
+    assert(said_in(mut c, 11) == [1, 3, 1])
+    c.set_back()
+    steers_to(mut c, 100.0)
+    steers_to(mut c, 95.0)
+    assert(said_in(mut c, 12) == [1, 1, 1, 1] and said_in(mut c, 13) == [1, 3, 1] and said_in(mut c, 14) == [3])
 }
 
 @test
 fn moves_wait_for_the_player_or_the_host_and_nothing_else_does() {
     var c = Strides {}
-    c.begin([1, 2], 3, 10)
+    c.begin([1, 2], 3, 4, 10)
     c.clock(11)
     c.add(Said { id: 9, body: [] })
     c.add(Said { id: 1, body: [] })
@@ -135,7 +210,7 @@ fn moves_wait_for_the_player_or_the_host_and_nothing_else_does() {
 @test
 fn it_goes_on_for_as_long_as_moves_come_at_once() {
     var c = Strides {}
-    c.begin([1, 2], 3, 0)
+    c.begin([1, 2], 3, 4, 0)
     for i in 1i64..=5 {
         for _ in 0..10 { c.add(Said { id: 1, body: [] }) }
         for wait in 0i64..3 {

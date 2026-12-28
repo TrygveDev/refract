@@ -1597,7 +1597,7 @@ impl Translator {
         if way == Bound.Serverbound and self.jets.any() { return none }
         // And the land that goes a portion a tick, which everything for the client is behind.
         if self.portioned { return none }
-        if self.strided and way == Bound.Serverbound { return none }
+        if self.strided and (way == Bound.Serverbound or id == self.strides.corrects) { return none }
         // So can it be about a mob that waits, or take one that is ready along.
         if way == Bound.Clientbound and self.arrivals.waits() {
             return none
@@ -1635,6 +1635,7 @@ impl Translator {
         self.work_left = CLIENT_WORK
         self.busy = 0
         let heard = if way == Bound.Serverbound { self.hear(id, body) } else { Heard.Other }
+        if self.strided and way == Bound.Clientbound and id == self.strides.corrects { self.strides.set_back() }
         let skipped = way == Bound.Serverbound and self.skips(id, body)
         if way == Bound.Serverbound and self.session.state(0usize, way) == State.Handshake {
             self.handshake(id, body, mut out)
@@ -3715,7 +3716,7 @@ impl Translator {
         let last = self.session.nodes() - 1usize
         var moves: List<i32> = []
         for name in ["position", "position_look", "look", "flying"] { moves.push(id_of(self.routes.value, last, up, name)) }
-        self.strides.begin(moves, id_of(self.routes.value, last, up, "vehicle_move"), self.digger.now)
+        self.strides.begin(moves, id_of(self.routes.value, last, up, "vehicle_move"), id_of(self.routes.value, last, t, "vehicle_move"), self.digger.now)
         self.strided = true
     }
 
