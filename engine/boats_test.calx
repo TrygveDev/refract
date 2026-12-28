@@ -38,6 +38,8 @@ struct Client {
     hidden: List<i32> = []
     heads: SortedMap<i32, u8>
     places: SortedMap<i32, (f64, f64, f64)>
+    // Whether the engine gave a boat a name or took it, by its number.
+    names: SortedMap<i32, bool>
 }
 
 // A hull with two oars, or a chest alone, as far as the engine wants to know.
@@ -70,7 +72,7 @@ fn looks(protocol: i32) -> List<Mob> {
 
 fn waiting(protocol: i32) -> Client {
     let l = likenesses(protocol, SERVER, packet_names(SERVER, State.Play, Bound.Clientbound), packet_names(SERVER, State.Play, Bound.Serverbound), packet_names(SERVER, State.Configuration, Bound.Clientbound), packet_names(protocol, State.Play, Bound.Serverbound)) else panic("{protocol} has every mob")
-    var c = Client { l: l, m: Likeness.new(), wears: SortedMap<i32, i32>(), on: SortedMap<i32, i32>(), heads: SortedMap<i32, u8>(), places: SortedMap<i32, (f64, f64, f64)>() }
+    var c = Client { l: l, m: Likeness.new(), wears: SortedMap<i32, i32>(), on: SortedMap<i32, i32>(), heads: SortedMap<i32, u8>(), places: SortedMap<i32, (f64, f64, f64)>(), names: SortedMap<i32, bool>() }
     var login = Writer.new()
     login.i32(ME)
     c.gets("login", login)
@@ -159,6 +161,10 @@ impl Client {
             let leans = r.f32()!
             self.hidden = self.hidden.filter(|one| one != id)
             if leans == f32.INFINITY { self.hidden.push(id) }
+            if r.u8()! == 2 {
+                assert(r.varint()! == 6)
+                self.names.insert(id, r.bool()!)
+            }
         }
     }
 
@@ -233,6 +239,33 @@ fn a_boat_nobody_is_in_stands_there_and_its_stand_in_is_not_seen() {
         assert(c.hidden == [BOAT], "{client}")
         c.goes(BOAT)
         assert(c.wears.is_empty() and c.hidden.is_empty(), "{client}")
+    }
+}
+
+// From 1.20.3 on a game shows the name of whatever the player aims at, and a boat that is seen as it is has none.
+@test
+fn the_name_of_its_stand_in_goes_while_a_boat_is_seen_as_it_is() {
+    for client in [758, 763, 764, 765, 767, 769, 774, 776] {
+        let tells = client >= 765
+        var c = joined(client)
+        c.spawns("poplar_boat", BOAT, 4.0)
+        assert(c.names.get(BOAT) == (if tells { some(false) } else { none }), "{client}")
+        // One the server gives it stays, and once it is gone the stand-in's doesn't come back.
+        for name in [true, false] {
+            c.names.clear()
+            var w = Writer.new()
+            w.varint(BOAT)
+            w.raw([2, 6])
+            w.bool(name)
+            if name { w.raw([8, 0, 1, 79]) }
+            w.u8(0xFF)
+            c.gets("entity_metadata", w)
+            assert(c.names.get(BOAT) == (if tells and not name { some(false) } else { none }), "{client} {name}")
+        }
+        // Without the pack it is the stand-in again, with its name.
+        c.m.wear([], How.Number, 8)
+        c.waits(1)
+        assert(c.hidden.is_empty() and c.names.get(BOAT) == (if tells { some(true) } else { none }), "{client} {c.hidden} {c.names.get(BOAT)}")
     }
 }
 
