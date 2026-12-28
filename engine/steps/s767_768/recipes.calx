@@ -4,7 +4,7 @@ module steps.s767_768.recipes
 import step.{Ctx, Handler}
 import steps.s767_768.book.{FORGOTTEN, KNOWN, LEARNED}
 import steps.s767_768.store.{Store}
-import types.recipe.{again}
+import types.recipe.{told_as}
 import wire.{MAX_STRING, Reader, Writer}
 
 const MAX_LIST: usize = 65536
@@ -209,8 +209,14 @@ struct Recipe {
     whole: bool = true
 }
 
+// What the packet in hand has told that recipes take, by its number (`types.recipe.again`).
+struct Told {
+    written: List<u8> = []
+    first: i32 = -1
+}
+
 // Reads an ingredient of a recipe. An empty cell of a shaped one takes nothing.
-fn ingredient(s: mut Store, r: mut Reader, into: mut Recipe) ! Error {
+fn ingredient(s: Store, told: mut List<Told>, r: mut Reader, into: mut Recipe) ! Error {
     into.cells += 1
     let start = r.mark()
     let kind = try r.varint()
@@ -218,29 +224,29 @@ fn ingredient(s: mut Store, r: mut Reader, into: mut Recipe) ! Error {
         into.ingredients.varint(0)
         return
     }
-    var key = again(s.book.told)
+    var at = told.len()
     if kind == TAG {
-        key = try r.string(MAX_STRING)
-        if let (written, first) = s.book.ready.find(key) {
-            into.ingredients.raw(written)
-            into.first(first)
-            return
-        }
-    } else {
-        s.book.told += 1
+        if let before = told_as(try r.string(MAX_STRING)) { at = before }
     }
-    r.seek(start)
-    var items = List<Shown>()
-    try items_of(s, mut r, 0, mut items)
-    if items.is_empty() {
+    if at == told.len() {
+        r.seek(start)
+        var items = List<Shown>()
+        try items_of(s, mut r, 0, mut items)
+        var one = Told {}
+        if not items.is_empty() {
+            var written = Writer.new()
+            try write_ingredient(s, items, mut written)
+            one = Told { written: written.into_bytes(), first: items[0].item }
+        }
+        told.push(one)
+    }
+    if at >= told.len() { fail "ingredient {at} of {told.len()} that were told" }
+    if told[at].written.is_empty() {
         into.whole = false
         return
     }
-    var written = Writer.new()
-    try write_ingredient(s, items, mut written)
-    into.ingredients.append(written)
-    into.first(items[0].item)
-    s.book.ready.insert(key, (written.into_bytes(), items[0].item))
+    into.ingredients.raw(told[at].written)
+    into.first(told[at].first)
 }
 
 impl Recipe {
@@ -279,27 +285,27 @@ fn result(s: Store, r: mut Reader, into: mut Recipe) ! Error {
 }
 
 // Reads a recipe display.
-fn display(s: mut Store, r: mut Reader) -> Recipe ! Error {
+fn display(s: Store, told: mut List<Told>, r: mut Reader) -> Recipe ! Error {
     var made = Recipe { ingredients: Writer.new(), result: Writer.new() }
     let kind = try r.varint()
     match kind {
         SHAPELESS => {
             made.kind = SHAPELESS_767
-            for _ in 0usize..try r.count(MAX_LIST) { try ingredient(mut s, mut r, mut made) }
+            for _ in 0usize..try r.count(MAX_LIST) { try ingredient(s, mut told, mut r, mut made) }
             try result(s, mut r, mut made)
         },
         SHAPED => {
             made.kind = SHAPED_767
             made.width = try r.varint()
             made.height = try r.varint()
-            for _ in 0usize..try r.count(MAX_LIST) { try ingredient(mut s, mut r, mut made) }
+            for _ in 0usize..try r.count(MAX_LIST) { try ingredient(s, mut told, mut r, mut made) }
             if i64(made.width) * i64(made.height) != i64(made.cells) { made.whole = false }
             try result(s, mut r, mut made)
         },
         FURNACE => {
             // Which of the four cooking serializers it is, its category says.
             made.kind = COOKING[0].0
-            try ingredient(mut s, mut r, mut made)
+            try ingredient(s, mut told, mut r, mut made)
             try skip(s, mut r)
             try result(s, mut r, mut made)
         },
@@ -380,14 +386,14 @@ impl Handler<Store> for RecipeBookAdd {
         if replace {
             ctx.store.book.start_over()
         }
-        ctx.store.book.told = 0
+        var told = List<Told>()
         // Those the client shows a note for when they are learned, and the others.
         var noted = List<i32>()
         var quiet = List<i32>()
         var marked = List<i32>()
         for _ in 0usize..try ctx.r.count(MAX_LIST) {
             let id = try ctx.r.varint()
-            let made = try display(mut ctx.store, mut ctx.r)
+            let made = try display(ctx.store, mut told, mut ctx.r)
             // None is 0, a group its number and one.
             let group = try ctx.r.varint()
             let category = try ctx.r.varint()

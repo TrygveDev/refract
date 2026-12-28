@@ -658,12 +658,14 @@ fn recipes_the_book_has_no_place_for_are_left_out() {
 @test
 fn what_a_recipe_takes_that_was_told_before_goes_by_its_number() {
     var t = translator(State.Play)
-    // Granite (2) in the first cell and in two after the empty one, with diorite (4) between them, and then in another recipe.
-    let first = "04 00 05 0202 00 0204 04{text("refract:0")} 04{text("refract:1")} 0202 0202 00 00 00 00"
-    let second = "05 00 01 04{text("refract:0")} 0202 0202 00 00 00 00"
+    _ = down(mut t, State.Play, "tags", "01{text("minecraft:item")}01{text("minecraft:planks")}022425")
+    // Granite (2) in the first cell and in two after the empty one, with a tag and diorite (4) between them, and then in another recipe.
+    let first = "04 00 06 0202 00 04{text("minecraft:planks")} 0204 04{text("refract:0")} 04{text("refract:2")} 0202 0202 00 00 00 00"
+    let second = "05 00 02 04{text("refract:1")} 04{text("refract:0")} 0202 0202 00 00 00 00"
     let sent = down(mut t, State.Play, "recipe_book_add", plain("02 {first} {second} 01"))
-    let one = "{text("refract:r1/00004")} 01 00 00 05 01 01020000 00 01 01040000 01 01020000 01 01040000 01020000"
-    let other = "{text("refract:r1/00005")} 01 00 00 01 01 01020000 01020000"
+    let planks = "02 01240000 01250000"
+    let one = "{text("refract:r1/00004")} 01 00 00 06 01 01020000 00 {planks} 01 01040000 01 01020000 01 01040000 01020000"
+    let other = "{text("refract:r1/00005")} 01 00 00 02 {planks} 01 01020000 01020000"
     assert(body_of(sent, "declare_recipes") == plain("02 {one} {other}"), body_of(sent, "declare_recipes"))
     // The next packet counts anew.
     let more = down(mut t, State.Play, "recipe_book_add", plain("01 06 00 02 0204 04{text("refract:0")} 0202 0202 00 00 00 00 00"))

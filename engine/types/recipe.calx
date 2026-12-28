@@ -43,7 +43,16 @@ pub const NUMBERED_TO: i32 = 767
 
 /// What stands in `recipe_book_add` for a display that told what a recipe takes earlier in the same packet, the `n`th that did so from 0, on
 /// the way to those: a tag of this name. A full book takes most things many times over, and each step would translate them all anew.
-pub fn again(n: i32) -> String { return "refract:{n}" }
+pub fn again(n: i32) -> String { return "{AGAIN}{n}" }
+
+const AGAIN: str = "refract:"
+
+/// The number in such a name, none for the name of a tag of the server's.
+pub fn told_as(name: String) -> usize? {
+    if not name.starts_with(AGAIN) { return none }
+    let n = i32.parse(name[AGAIN.len()..]) ?? -1
+    return if n < 0 { none } else { some(usize.wrap(n)) }
+}
 
 const MAX_DEPTH: i32 = 64
 const MAX_LIST: usize = 65536
