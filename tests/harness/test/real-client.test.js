@@ -488,6 +488,10 @@ test('a download that has to fail is no error, and one more is', () => {
   assert.match(said(1), /^Failed/)
   assert.equal(said(2), null)
   assert.equal(inScene(withoutBroken(['[20:42:12] [Downloader 0/ERROR]: Failed to download file', 'java.io.FileNotFoundException: http'], 1), '1.20.1'), null)
+  // A link of the server's that leads nowhere.
+  const dead = ['[23:34:49] [Download-2/ERROR]: HTTP response error: ', '[23:34:49] [Download-2/ERROR]: Failed to download http://127.0.0.1:31002/own.zip', 'java.lang.IllegalStateException: Failed to download file http://127.0.0.1:31002/own.zip']
+  assert.equal(inScene(withoutBroken(dead, 1), '1.21.4'), null)
+  assert.match(inScene(withoutBroken([...dead, ...dead], 1), '1.21.4'), /HTTP response error/)
   // As the process hands it on. The log file has [stderr] before it.
   const reset = ['[21:30:44] [Client thread/INFO]: Created: 512x512 textures-atlas', 'java.net.SocketException: Connection reset', '\tat java.net.SocketInputStream.read(SocketInputStream.java:210)']
   assert.match(inScene(reset, '1.8.9'), /Connection reset/)

@@ -45,6 +45,10 @@
 /// comes, and that a download failed is such a notice. So there the second offer waits about a second (`PAUSE`). Up to 1.20.2 it goes out at once, as
 /// from 1.17 on the game says over the whole screen that it failed, until it fetches again.
 ///
+/// A game from 1.20.3 on loads the packs it was offered only when it has all of them. If one can't be fetched, it gives up all others it hasn't loaded yet: the textures go with
+/// the sounds, and the server's own pack with either. So it is offered all it lacks then in one go (`comes_again`, `offer_again`), which is one loading screen, and most of it
+/// comes from its own files. A pack that failed twice is left out, and the others come without it.
+///
 /// From `login` until the client has answered, the engine keeps back what the server sends
 /// (`Ctx.hold`): a chunk that left before the answer would show the old stand-ins until the client
 /// loads it again, and one sent for the pack would show a client without it the wrong blocks.

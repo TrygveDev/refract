@@ -92,6 +92,9 @@ export function withoutUnread (lines, left) {
 // What it says of a pack it couldn't fetch. 1.8.9 only prints that the line broke off.
 const NOT_FETCHED = /\/ERROR\](?: \[[^\]]*\])?: Failed to download (?:file|http:\/\/(?:localhost|127\.0\.0\.1):\d+\/(?:[0-9a-f]{40}|own)\.zip)$|^(?:\[stderr\] )?java\.net\.SocketException: Connection reset$/
 
+// And before that, from 1.20.3 on, when the server says that there is none.
+const NOT_THERE = /\/ERROR\](?: \[[^\]]*\])?: HTTP response error: ?$/
+
 /** `lines` without the first `times` errors a game logs for a pack it couldn't fetch, in a run that has that many downloads fail. One more is an error. */
 export function withoutBroken (lines, times) {
   let left = times
@@ -100,7 +103,7 @@ export function withoutBroken (lines, times) {
   let headed = false
   return lines.filter(line => {
     const itsException = headed && /^[\w.$]+Exception\b/.test(line)
-    if (!more(line) && !itsException) failed = left > 0 && NOT_FETCHED.test(line) && left-- > 0
+    if (!more(line) && !itsException) failed = left > 0 && (NOT_THERE.test(line) || (NOT_FETCHED.test(line) && left-- > 0))
     headed = ['WARN', 'ERROR', 'FATAL'].includes(HEAD.exec(line)?.[2])
     return !failed
   })
