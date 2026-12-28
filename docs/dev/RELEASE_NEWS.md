@@ -9,6 +9,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 
 0.4.0 is out, with everything on `main` up to a924ad779. [Its news](releases/0.4.0/github.md) say it. What came after that goes here, and from here into the files of the next version before its release. #901 and #911 came after it, and their news are not written here yet.
 
+- **Players up to 1.20.1 are no longer thrown out with "Timed out" as they come into the world** of a server with a resource pack of its own. It could happen to anyone who took more than 15 seconds to say yes and load it, more often the slower their connection.
 - **The pack loads faster on 1.9 to 1.12.2.** The game stands still for 2.7 to 3 seconds on Intel's processors where it was 5 to 5.5, and up to a tenth less on AMD's. In 0.3.0 it was 2. 1.13.2 is nearly a tenth faster too.
 - **All newer leaves, and most newer doors and gates, look like themselves at any distance on 1.9 to 1.12.2** with the pack. From 32 blocks away a cherry tree was one of pink wool. So do nine plants such as berry bushes and warped roots, and eight whole blocks such as cut copper and resin bricks.
 - **What hangs over an ominous trial spawner before it falls grows, turns and shines on 1.19.4 to 1.20.4**, with its sparks, as on 26.4. It was an item that hung there without moving, and dark at night.
@@ -26,6 +27,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - **Icicles look like icicles** on 1.19.4 to 1.21.8 too. They were dripstone there.
 - **Icicles and sulfur spikes that fall look like themselves** on 1.19.4 to 1.21.8 with the pack, and sulfur spikes up to 26.1.2. They were dripstone on their way down.
 - **A shelf stands still when it is clicked on 1.19 to 1.20.2** with the pack. Most of them lay flat at their own foot for a moment. And it shows cracks while it is dug, up to 1.21.8.
+- **Wind charges are themselves on 1.19.4 to 1.20.4**, with the pack, both a player's and a breeze's: the wind blows and turns, they fly as they should, and one can be hit back as easily as on 26.4. Up to 1.20.2 they were bullets of a shulker.
 
 ## Picture
 

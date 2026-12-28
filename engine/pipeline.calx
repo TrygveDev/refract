@@ -2917,7 +2917,7 @@ impl Translator {
     fn wakes(mut self, l: Likenesses, out: mut Output) {
         if not l.wakes(mut self.likeness) { return }
         out.wakes = true
-        if l.wakes_each() { out.wakes_each = true }
+        if l.wakes_each(self.likeness) { out.wakes_each = true }
     }
 
     // Sends the client what `likeness` has for it.

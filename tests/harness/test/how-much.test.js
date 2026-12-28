@@ -11,6 +11,7 @@ import { shapesOf } from '../../../tools/blocks/shapes.mjs'
 import { formless, formsFor, goesAs, outOfReach, sentAs } from '../lib/block-acts.js'
 import { blocksPage, everyBlock, withoutForm } from '../lib/block-acts-page.js'
 import { atMost, bots, familyRows, holds, inShort, page, sentencesFor, share, shortTable, whatDiffers, withTable, wordsFor } from '../lib/compatibility-page.js'
+import { asAnother } from '../lib/entity-looks.js'
 import { chart } from '../lib/compatibility-chart.js'
 import { repoRoot } from '../lib/paths.js'
 import { PROTOCOLS } from '../lib/versions.js'
@@ -27,7 +28,14 @@ test('every protocol is counted, and the two that nothing is translated to have 
   }
   // Of the older ones only these have all of something, with what the pack brings.
   const all = what => [...numbers].filter(([id, n]) => id < 778 && n[what].count === n[what].of).map(([id]) => id)
-  assert.deepEqual({ blocks: all('blocks'), mobs: all('mobs'), sounds: all('sounds') }, { blocks: [763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777], mobs: [766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777], sounds: [765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777] })
+  assert.deepEqual({ blocks: all('blocks'), mobs: all('mobs'), sounds: all('sounds') }, { blocks: [763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777], mobs: [762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777], sounds: [765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777] })
+})
+
+test('a mob a game has by its name counts once, though the pack shows it as it looks today', () => {
+  const pack = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'tools/textures/made.json'), 'utf8')).packs.find(p => p.protocols.includes(765))
+  const itself = Number(rowsOf(fs.readFileSync(path.join(repoRoot(), 'docs/ENTITIES.md'), 'utf8'), ['Client', 'Itself']).find(r => r.Client === '1.20.3 to 1.20.4').Itself)
+  assert.ok(pack.mobs.includes('wind_charge'))
+  assert.equal(numbers.get(765).mobs.count, itself + pack.mobs.length - 1 + asAnother(765).length)
 })
 
 test('1.8 is counted without the pack, and once more with it', () => {
