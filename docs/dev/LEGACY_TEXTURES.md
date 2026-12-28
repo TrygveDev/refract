@@ -201,7 +201,7 @@ that need one.
 
 **The shelf mushroom comes last of all**, whatever those files say of it: six poplar trees name it and all of them are in one forest, and it takes eight states. It gets what is left over when everything else has been
 served. **From 1.19.3 to 26.2 that is an iron trapdoor**, open and held by a signal: a plate on the same wall, 3 pixels thick, that one bumps into and no hand shuts (`juts` in `match.js`). A click finds it more often than any
-other, and only what sticks out farther is still walked through. An iron trapdoor takes time to dig and the mushroom none, so the server is through at the first hit and the game is told that it broke (`ends` in `dig_speed.calx`).
+other, and only what sticks out farther is still walked through. An iron trapdoor takes time to dig and the mushroom none, so the server is through at the first hit and the game is told that it broke (`ends` in `dig_speed.calx`, by what `obstacles.calx` remembers of where they are).
 Up to 1.20.2 a trapdoor of oxidized copper went as one of iron. It is one of warped wood now, which leaves the iron ones to the mushroom and opens as soon as it is clicked (`hung`). On 1.13 to 1.13.2 and 1.17 to 1.19.2 the mushroom has states of a tripwire.
 **On 1.14 to 1.16.5 there aren't eight left**, so there an armor stand shows it, over [a sapling nobody sees](#something-else-under-a-coat).
 

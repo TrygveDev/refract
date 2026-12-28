@@ -39,7 +39,8 @@
 /// no speed only while it digs such a block, and for less than a second after a click on one, while it is on its way back into sight.
 ///
 /// The other way around the server is through at the first hit, and the client isn't: a decorated pot shown as a dragon egg, or a shelf mushroom on a trapdoor of the pack's. The server tells
-/// everybody but the digger that it breaks, as their own game shows that. This one only sees it go, so it gets the block's end from here (`ends`).
+/// everybody but the digger that it breaks, as their own game shows that. This one only sees it go, so it gets the block's end from here (`ends`). The host can't say in time what it was, as the block is gone
+/// before anybody asks. So step s777_778 remembers where such blocks are (`obstacles`).
 ///
 /// A sword cuts bamboo at one click, whatever the speed (`BambooBlock.getDestroyProgress`, 1.14.4, 1.15.2 and 1.16.5 jars), and that lies under dripstone with the pack there. So it is such a
 /// block to who holds a sword: hit once in a fight it stays, and with the button down it breaks as soon as on the server. No speed keeps the client from cutting it again meanwhile.
@@ -405,6 +406,8 @@ pub struct Digger {
     freed: i64 = -1000
     /// The last block the server said is gone.
     gone: i64? = none
+    /// A block the server breaks with the hit that begins now, packed as on the wire, and what it is.
+    pub soft: (i64, i32)? = none
     /// Bodies of digs that wait for what the host says of the block before, since when, and those that go to the server now.
     kept: List<List<u8>> = []
     kept_since: i64 = 0
@@ -970,6 +973,8 @@ impl DigSpeeds {
             } else {
                 d.since += 1
             }
+            if let (there, state) = d.soft { if there == at and self.ends(mut d, state) { out.after.push(self.broken(at, state)) } }
+            d.soft = none
         } else if action == ABORT or action == STOP {
             if let a = d.again {
                 if a.at == at { d.again = none }
@@ -1065,14 +1070,8 @@ impl DigSpeeds {
     fn becomes(self, d: mut Digger, state: i32) -> List<Sent> {
         // Air: the server is through with it, and what is put there next is not being dug. A client that has broken it at one click says nothing more.
         if state == 0 { d.through = true }
-        var out = List<Sent>()
-        if let at = d.at {
-            let before = d.state
-            if state == 0 and self.ends(mut d, before) { out.push(self.broken(at, before)) }
-        }
         d.state = if state == 0 or self.pair(mut d, state) == none { -1 } else { state }
-        out.extend(self.help(mut d, false))
-        return out
+        return self.help(mut d, false)
     }
 
     // How much an efficient tool adds by the client's own count.
@@ -1109,8 +1108,6 @@ impl DigSpeeds {
         let (state, held) = if let a = d.again { (a.state, a.held) } else { (d.state, d.held) }
         if state < 0 { return self.off(mut d) }
         let pair = self.pair(mut d, state) else return self.off(mut d)
-        // The block is on its way out by now. With a speed for it the client would break it as well.
-        if d.again == none and self.ends(mut d, state) { return self.off(mut d) }
         let alone = self.alone(d)
         let times = pair.factor(held, (d.efficiency, self.counts(d)), (d.alike(), alone), d.again != none) else return self.off(mut d)
         // A client without the attribute gets all of its speed anew.

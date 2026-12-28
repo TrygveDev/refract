@@ -16,7 +16,7 @@
   "steps": [
     { "stand": [2.5, 0, 2.65], "look": [6.5, 1.0, 2.65] }, { "wait": 1500 },
     { "hold": "w", "ms": 1500 }, { "wait": 600 }, { "shot": "along the wall, against a shelf mushroom" },
-    { "expect": "entity {player}[x=3,y=-61,z=2,dx=0,dy=2,dz=0]" },
+    { "expect": "entity {player} at {player} if entity @s[x=3,y=-61,z=2,dx=0,dy=2,dz=0]" },
     { "stand": [6.5, 1.3, 2.65], "look": [6.5, 0.6, 0.5] }, { "wait": 1500 }, { "shot": "standing on a shelf mushroom" },
     { "expect": "entity {player} at {player} unless entity @s[x=0,y=-61,z=-5,dx=20,dy=1.01,dz=10]" },
     { "stand": [8.5, 0, 0.5], "look": [8.5, 1.0, 3.0] }, { "wait": 1200 },

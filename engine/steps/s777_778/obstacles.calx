@@ -19,9 +19,12 @@
 /// What a player steers is led the same way, by its own size and step: a horse goes over a lantern, a boat around it. A client from
 /// 1.9 on moves its mount itself (`mounts` has the others). A pose is not looked at: a player is taken to stand. `types.fires` is
 /// alike, for fire.
+///
+/// It also remembers the blocks that the server breaks at the first hit and the client doesn't (`SOFT`), such as a shelf mushroom on an open trapdoor of iron. The server tells everybody but the digger that one breaks, as
+/// a 26.4.1 player's game shows that by itself. By the time the host can say what stood there it is gone, so what it was has to be known here (`soft`).
 module steps.s777_778.obstacles
 
-import gen.obstacles.{BOXES, MARKED, OBSTACLES, SHAPES}
+import gen.obstacles.{BOXES, MARKED, OBSTACLES, SHAPES, SOFT}
 import mappings.lookup.{Registry, load}
 import mappings.mobs.{MOBS, NEWEST}
 import steps.s777_778.lights.{glares_from, glows_from}
@@ -88,18 +91,20 @@ const NO_SHAPE: i32 = 255
 
 /// Over the shape and how far the light comes, 8 bits and 4: whether the client takes the block for a lamp, and it hardly shines (`lights.glares_from`).
 const GLARES: i32 = 1 << 12
-/// Where the place of a block begins, over those.
-const PLACE: i32 = 13
+/// Over those, in 3 bits, which of `SOFT` it is, from 1 on.
+const SOFT_AT: i32 = 13
+/// Where the place of a block begins, over all of that.
+const PLACE: i32 = 16
 
 /// How far around the player, along each axis, such lamps are looked for, and how far their light comes at most.
 const LIT: i32 = 32
 const BRIGHT: i32 = 14
 
-/// The obstacles in one section, the blocks whose glow would stay when they go, and for a client up to 1.13.2 those it takes for lamps (`lights`).
+/// The obstacles in one section, those that break sooner than the client thinks, the blocks whose glow would stay when they go, and for a client up to 1.13.2 those it takes for lamps (`lights`).
 pub struct Found {
     /// The section's number: its lowest block's y over 16.
     pub section: i32
-    /// Each block's place in the order chunk data has them, `(y * 16 + z) * 16 + x`, over 13 bits of what `kept_of` says of it.
+    /// Each block's place in the order chunk data has them, `(y * 16 + z) * 16 + x`, over 16 bits of what `kept_of` says of it.
     /// They are in that order here too.
     blocks: List<i32>
 }
@@ -207,11 +212,20 @@ pub fn shape_of(client: i32, state: i32) -> i32 {
 }
 
 /// What is remembered of block state `state` (26.4) for a client of protocol `client`: how far its light comes if that is needed (`lights.glows_from`), over 8 bits of the number of
-/// its shape, and with `GLARES`. -1 if there is nothing to remember.
+/// its shape, with `GLARES` and with which of `SOFT` it is. -1 if there is nothing to remember.
 pub fn kept_of(client: i32, state: i32) -> i32 {
     let (shape, glare) = (shape_of(client, state), glares_from(client, state))
-    let reach = glows_from(client, state)
-    return if reach == 0 and glare == 0 { shape } else { (if glare > 0 { GLARES } else { 0 }) | (reach << 8) | (if shape < 0 { NO_SHAPE } else { shape }) }
+    let (reach, soft) = (glows_from(client, state), soft_of(client, state))
+    return if reach == 0 and glare == 0 and soft == 0 { shape } else { (soft << SOFT_AT) | (if glare > 0 { GLARES } else { 0 }) | (reach << 8) | (if shape < 0 { NO_SHAPE } else { shape }) }
+}
+
+// Which of `SOFT` block state `state` (26.4) is, from 1 on, or 0 if a client of protocol `client` breaks it as soon as the server.
+fn soft_of(client: i32, state: i32) -> i32 {
+    for i in 0usize..SOFT.len() {
+        let (first, count, until) = SOFT[i]
+        if state >= first and state < first + count and client <= until { return i32.wrap(i) + 1 }
+    }
+    return 0
 }
 
 /// A chunk's key.
@@ -454,6 +468,17 @@ impl Obstacles {
         let reach = set_in(mut found, at.y >> 4, ((at.x & 15) << 8) | ((at.z & 15) << 4) | (at.y & 15), kept)
         if not found.is_empty() { self.chunks.insert(key, found) }
         return reach
+    }
+
+    /// If the server breaks the block at `at` at the first hit and the client needs longer, a state (26.4) of that block.
+    pub fn soft(self, at: Position) -> i32? {
+        let found = self.chunks.find(chunk_key(at.x >> 4, at.z >> 4)) else return none
+        let s = found.position(|s| s.section == at.y >> 4) else return none
+        let index = ((at.y & 15) << 8) | ((at.z & 15) << 4) | (at.x & 15)
+        let i = found[s].from(index)
+        if i == found[s].blocks.len() or found[s].blocks[i] >> PLACE != index { return none }
+        let which = (found[s].blocks[i] >> SOFT_AT) & 7
+        return if which == 0 { none } else { some(SOFT[usize.wrap(which - 1)].0) }
     }
 
     /// Takes a chunk's out, for `load` to put back with many changes in them.
@@ -739,6 +764,33 @@ fn who_is_put_back_from_the_top_of_a_block_goes_around_it() {
             top = top.max((if foot { o.lead(client) } else { o.steer(client) }).1)
         }
         assert(top == 64.5625, "{top}")
+    }
+}
+
+// The first and the last state of a shelf mushroom and of a decorated pot.
+const SOFTS: [(i32, i32); 2] = [(11640, 11647), (37560, 37575)]
+
+@test
+fn what_breaks_sooner_than_the_client_thinks_is_known_where_it_is() {
+    let at = Position { x: -3, y: -60, z: 17 }
+    for (i, (first, last)) in SOFTS.enumerate() {
+        for state in [first, last] {
+            var o = Obstacles.new()
+            o.serve(761)
+            for x in -20..20 { _ = o.set(Position { x: x, y: -60, z: 17 }, LANTERN) }
+            assert(o.soft(at) == none)
+            _ = o.set(at, state)
+            assert(o.soft(at) == some(first))
+            // Whatever is beside it, and what comes in its place.
+            for beside in [Position { x: -2, y: -60, z: 17 }, Position { x: -3, y: -59, z: 17 }, Position { x: -3, y: -60, z: 33 }] { assert(o.soft(beside) == none) }
+            _ = o.set(at, 0)
+            assert(o.soft(at) == none)
+        }
+        // 1.19.4 has a pot of its own.
+        var o = Obstacles.new()
+        o.serve(762)
+        _ = o.set(at, first)
+        assert(o.soft(at) == (if i == 0 { some(first) } else { none }))
     }
 }
 
