@@ -849,6 +849,10 @@ the pace the game takes them. They go through every step as they did the first t
 ([`learned.calx`](../../engine/steps/s777_778/learned.calx)), up to 86 KB for who knows every one, and tells it again (`ctx.again`). The same happens after a yes in 1.8's chat, and when another plugin's pack takes the place of Refract's.
 Up to 1.12.2 such a chunk goes as a partial one, so that the mobs in it stay ([why](../steps/notes/s340_393.md#a-chunk-the-client-has-already)).
 
+Until those chunks are there the game draws what it has with the pack's models. On some of the game's own states lies a newer block then, and the game's own go another way beside the pack, as another state of the same block that looks no different.
+*Seen* on 1.9.4 and 1.12.2 at 250 ms each way (run 52290128843): for one frame their doors, leaves and sugar cane were newer ones. From 1.14 on the game's logo hides that moment. So as long as a pack may still come, a client's own blocks go from the login on as they do beside the pack (`foresee` in `packs.calx`).
+Who says no to it gets them as they are from then on.
+
 **The message on 1.8** (`engine/steps/s777_778/invite.calx`). With `newer_textures_1_8` off, which is the default, the
 offer waits for the player's own word:
 
