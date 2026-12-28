@@ -3,7 +3,7 @@
 // Those put each picture that a model has on one large picture, make four smaller copies of it dot by dot, whether there is something in a dot or not, and stand still until that is done. A mob's
 // models show a quarter of its picture, which is also filled up to a square there. So such a game gets a picture with only the sides that some model shows, and models that say where those are now.
 import { keyOf } from './recipe.js'
-import { alphaOf } from './states.js'
+import { alpha, alphaOf } from './states.js'
 
 /** The first number of `mobPart`'s `worn` that says a game takes only square pictures (`FILLED` in engine/textures/bones.calx). */
 const FILLED = 4
@@ -73,16 +73,27 @@ export function laidOut (rects) {
   }
 }
 
-/** How many dots the pictures have that the models of `pack` and of its `client` name, each step of a moving one too: what a game puts on its large picture and makes smaller copies of. */
+// How many of the squares of 2 by 2 dots of `png` have nothing in them. Each is one dot of the first smaller copy, and the slowest kind for a game up to 1.12.2 on some processors.
+function emptyOf (png) {
+  const { width, height, at } = alpha(png)
+  let n = 0
+  for (let y = 0; y + 1 < height; y += 2) for (let x = 0; x + 1 < width; x += 2) if (!(at[y * width + x] | at[y * width + x + 1] | at[(y + 1) * width + x] | at[(y + 1) * width + x + 1])) n++
+  return n
+}
+
+/**
+ * What a game puts on its large picture and makes smaller copies of: how many `dots` the pictures have that the models of `pack` and of its `client` name, each step of a moving one too, and how
+ * many of the dots of the first smaller copy are `empty`.
+ */
 export function atlas (pack, client) {
   const paths = new Set([client, pack].flatMap(jar => [...jar.files.keys()].filter(path => /^assets\/\w+\/models\/.*\.json$/.test(path))))
   const lies = path => [pack, client].find(jar => jar.files.has(path))
   const pictures = new Set([...paths].flatMap(path => Object.values(JSON.parse(lies(path).readPath(path)).textures ?? {})).map(name => name.replace(/^minecraft:/, '')))
   return [...pictures].map(name => name.includes(':') ? `assets/${name.replace(':', '/textures/')}.png` : `assets/minecraft/textures/${name}.png`).filter(lies)
-    .reduce((dots, path) => {
+    .reduce(({ dots, empty }, path) => {
       const png = lies(path).readPath(path)
-      return dots + png.readUInt32BE(16) * png.readUInt32BE(20)
-    }, 0)
+      return { dots: dots + png.readUInt32BE(16) * png.readUInt32BE(20), empty: empty + emptyOf(png) }
+    }, { dots: 0, empty: 0 })
 }
 
 const SHAPE = /^assets\/refract\/models\/item\/mob\/(\w+)\/[\w/]+\.json$/

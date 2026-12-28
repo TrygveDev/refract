@@ -1,22 +1,33 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
+import { deflateSync } from 'node:zlib'
 import { SINCE } from './files.js'
 import { apart, atlas, laidOut, shown } from './packing.js'
 
 const { packs } = JSON.parse(fs.readFileSync(new URL('made.json', import.meta.url), 'utf8'))
 
-const MOST = 2_800_000
+const MOST = { dots: 2_800_000, empty: 180_000 }
 
 test('a game up to 1.13.2 has no more to make smaller copies of than it had', () => {
   const old = packs.filter(p => p.protocols[0] < SINCE.widePictures)
   assert.deepEqual(old.map(p => p.version), ['1.8.9', '1.9.4', '1.10.2', '1.11.2', '1.12.2', '1.13', '1.13.2'])
-  for (const p of old) assert.ok(p.atlas <= MOST, `the pictures of ${p.version} have ${p.atlas} dots, and more than ${MOST} make the game stand still for longer when somebody joins: docs/dev/LEGACY_TEXTURES.md, "How long a game loads"`)
+  for (const p of old) {
+    for (const [what, most] of Object.entries(MOST)) {
+      assert.ok(p.atlas[what] <= most, `${p.version} has ${p.atlas[what]} ${what} on its large picture, and more than ${most} make the game stand still for longer when somebody joins: docs/dev/LEGACY_TEXTURES.md, "How long a game loads"`)
+    }
+  }
   assert.ok(packs.every(p => p.atlas === undefined || old.includes(p)))
 })
 
 test('what a game has on its large picture is what some model names, the pack before the game', () => {
-  const png = (w, h) => { const b = Buffer.alloc(24); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); return b }
+  // Four bytes a dot, of which those in `shown` show.
+  const png = (w, h, shown = () => true) => {
+    const part = (name, body) => { const b = Buffer.alloc(12 + body.length); b.writeUInt32BE(body.length); b.write(name, 4); body.copy(b, 8); return b }
+    const head = Buffer.from([0, 0, 0, w, 0, 0, 0, h, 8, 6, 0, 0, 0])
+    const lines = Array.from({ length: h }, (_, y) => Buffer.from([0, ...Array.from({ length: w }, (_, x) => [9, 9, 9, shown(x, y) ? 255 : 0]).flat()]))
+    return Buffer.concat([Buffer.alloc(8), part('IHDR', head), part('IDAT', deflateSync(Buffer.concat(lines))), part('IEND', Buffer.alloc(0))])
+  }
   const jar = files => ({ files: new Map(Object.entries(files)), readPath: path => Buffer.isBuffer(files[path]) ? files[path] : Buffer.from(JSON.stringify(files[path])) })
   const model = textures => ({ textures })
   const client = jar({
@@ -26,16 +37,17 @@ test('what a game has on its large picture is what some model names, the pack be
     'assets/minecraft/textures/blocks/stone.png': png(16, 16),
     'assets/minecraft/textures/entity/zombie.png': png(64, 64)
   })
-  assert.equal(atlas(jar({}), client), 512)
+  assert.deepEqual(atlas(jar({}), client), { dots: 512, empty: 0 })
   const pack = jar({
     'assets/minecraft/models/block/stone.json': model({ all: 'refract:item/moves', side: 'blocks/nowhere' }),
     'assets/refract/models/item/mob/x/0.json': model({ 0: 'refract:item/mob/x' }),
     'assets/refract/models/item/mob/x/1.json': {},
-    'assets/refract/textures/item/moves.png': png(16, 64),
-    'assets/refract/textures/item/mob/x.png': png(48, 48),
+    // One dot that shows is enough for the four it is one of.
+    'assets/refract/textures/item/moves.png': png(16, 64, (x, y) => y >= 32 || x === 5 && y === 5),
+    'assets/refract/textures/item/mob/x.png': png(48, 48, x => x < 47),
     'assets/refract/textures/item/mob/unused.png': png(64, 64)
   })
-  assert.equal(atlas(pack, client), 256 + 16 * 64 + 48 * 48)
+  assert.deepEqual(atlas(pack, client), { dots: 256 + 16 * 64 + 48 * 48, empty: 8 * 16 - 1 })
 })
 
 test('what a model shows of a picture is in whole dots, and what nobody sees is nothing', () => {
