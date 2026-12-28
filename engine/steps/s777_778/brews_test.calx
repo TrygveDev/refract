@@ -12,8 +12,10 @@ import wire.{Reader, Writer}
 const POTION: i32 = 1295
 const LINGERING: i32 = 1470
 const ARROW: i32 = 1469
+const HONEY_BOTTLE: i32 = 1559
 const OMINOUS_BOTTLE: i32 = 1685
 // Potions by 26.4's numbers.
+const FIRE_RESISTANCE: i32 = 11
 const SWIFTNESS: i32 = 13
 const STRONG_SLOWNESS: i32 = 18
 const TURTLE_MASTER: i32 = 19
@@ -204,4 +206,24 @@ fn an_ominous_bottle_says_its_omen() ! Error {
     assert(old.lines == ["potion.withDuration(effect.minecraft.bad_omen,100:00)"], "{old.lines}")
     let has = try shown(766, stack(OMINOUS_BOTTLE, [(66, [2])]))
     assert(has.lines.is_empty())
+}
+
+@test
+fn a_bottle_that_is_a_potion_there_has_the_color_of_what_is_in_it() ! Error {
+    let oldest = try shown(47, stack(HONEY_BOTTLE, []))
+    assert(oldest.potion == FIRE_RESISTANCE and oldest.color == 0xFF9116, "{oldest.potion} {oldest.color}")
+    // Up to 1.10.2 it would shine, which turns honey pink, so that looks like water.
+    for client in [107, 210] {
+        let honey = try shown(client, stack(HONEY_BOTTLE, []))
+        let omen = try shown(client, stack(OMINOUS_BOTTLE, []))
+        assert(honey.potion == -1 and honey.color == -1 and omen.potion >= 0 and omen.color == 0x493348, "{client}: {honey.color} {omen.potion}")
+    }
+    for client in [315, 498] {
+        let honey = try shown(client, stack(HONEY_BOTTLE, []))
+        let omen = try shown(client, stack(OMINOUS_BOTTLE, [(66, [2])]))
+        assert(honey.potion == -1 and honey.color == 0xFF9116 and omen.color == 0x493348, "{client}: {honey.color} {omen.color}")
+    }
+    // 1.15 has honey, and shows an ominous bottle as that.
+    let has = try shown(573, stack(OMINOUS_BOTTLE, []))
+    assert(has.color == -1 and has.potion == -1)
 }

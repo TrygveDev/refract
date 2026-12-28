@@ -959,7 +959,7 @@ with the thirteen stages from `storage` on.
 | `teleport-kinds` | Moved by a distance, three times at once, to where the player already stands, off a minecart and right after a respawn, on foot at the time where that can be. The server refuses no move, both sides have the player in the same place, and the next two blocks on foot arrive. |
 | `newer-texts` | Texts with what came after 1.20.4 in them arrive and leave the player in the game: hovers with a spear and a mace, buttons for a dialog and a plugin, a picture, a head and a key, in chat, in a title, on a sign, as a name and in a dialog. So do four deaths, by a bogged, a parched, a breeze and a creaking, after which the player respawns. |
 | `hotbar-line` | A line of a plugin over the hotbar has its three colors where the client draws it: in the letters of a chat message up to 1.10.2, which is all that game draws of it, and as a text from then on. A line without anything in it arrives and leaves the player in the game, and a click on a locked chest says so there. |
-| `newer-potions` | Five potions and an ominous bottle that some game or other lacks: wind charging, an arrow of infestation, a freezing one to throw, a cloud of the turtle master, and one a plugin put together that never ends. The name, the color of the bottle and each line are what they should be, each word read out of the language the client's own game has. In creative mode the player moves them, and the server has the same potions afterwards. |
+| `newer-potions` | Five potions, an ominous bottle and honey that some game or other lacks: wind charging, an arrow of infestation, a freezing one to throw, a cloud of the turtle master, and one a plugin put together that never ends. The two bottles are potions up to 1.14.4, with the color of what is in them, but honey on 1.9 to 1.10.2 (`honey-and-omens-in-bottles.json` in Mojang's own game). The name, the color of the bottle and each line are what they should be, each word read out of the language the client's own game has. In creative mode the player moves them, and the server has the same potions afterwards. |
 | `menu-items` | A chest like a plugin's menu: a pane and a mace without a tooltip, a sword with a name, two lines and nothing of a sword's, a disc without what is on it, and a stick without its lore. The client's stack leaves out what the server hides, in the way its game has for that. In creative mode the player moves them, and the server has the same stacks afterwards. `read-a-menu.json` is such a menu for [Mojang's own client](REAL_CLIENTS.md). |
 | `text` | An advancement and seven deaths, alone, by a mob and on the run from one, show no translation key the client's own language file lacks, and no key as plain text. |
 | `question` | Up to 1.21.5 a dialog with two texts to write, a choice and two buttons opens as a book. The bot clicks in it, writes one text in an anvil and the longer one in the chat as a player would, the book opens again with each answer, the hand is as it was, the server hears both in the command the button runs, and words of an older question do nothing. Then one comes while a chest is open, and the server still takes clicks in the inventory. Mojang's own client plays `tests/harness/scenes/question.json`. |
@@ -1558,7 +1558,7 @@ way: clicks, drops and books are the survival suite's.
 ## Every entity
 
 `entities.js` sends the spawn of every entity type of 26.4.1, every value of all its data and what it can wear to every
-older client, and reads what arrives as that client's own entity. It takes about 25 seconds.
+older client, and reads what arrives as that client's own entity. Then it does the same for players who have the pack. It takes about 30 seconds in `ci`.
 
 ```sh
 node tests/harness/bin/entities.js build/xlate            # writes docs/ENTITIES.md
@@ -1570,6 +1570,14 @@ node tests/harness/bin/entities.js build/xlate --json build/entities.json
 the real name, and which looks and behaviour are lost. The check fails when the page no longer fits what the engine does, and
 when a client would get data at an index or of a type its own entity doesn't have. The game fails on both, and from 1.21.2 on
 that ends the connection ([why](#what-a-game-takes-for-granted)). The few such cases that are right are in `KNOWN` in `lib/entity-looks.js`, each with its reason.
+
+With the pack there is another mob behind some, such as an iron golem behind a warden, and there are parts in front of them. So all of that is read as
+what the client was sent there. Each entity comes twice, the second time in the other order, so that a number that was one thing is another one next: that is how a boat's armor
+stands got the data of a display on 1.19.4 to 1.20.1. The check fails for these too:
+
+- Another player sits on each entity, and nothing of ours may hang on them, nor on a mob by itself. A game draws no name over whoever carries something, which is why nobody saw who sat in a newer boat for a while.
+- A mob refuses to be tamed, is tamed or falls in love, and a dolphin is glad. The server only sends a number for that. Either the game does it by itself for what it was sent (`data/semantics/entity_events.json`, from the jars), or a cloud of
+  particles comes with it (`engine/moods.calx`), and never both.
 
 `lib/entity-looks.js` also says what each field shows a player. A new version's field in neither of its lists stops the
 script until it gets a place. A change that is meant to change a stand-in runs the script and commits the page.

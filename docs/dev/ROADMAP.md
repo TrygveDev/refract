@@ -272,7 +272,7 @@ out. All *read in the client's files* unless it says otherwise.
 - **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. The line below its name is a text display, a quarter of a block lower than in the newest game, and up to 1.19.3 it is left out:
   a stand that rides the figure would write it over the face. Also left out are a name that only shows when the player aims at the figure, and a skin the server knows by its owner's name alone, which a newer game
   looks up at Mojang. Start: `engine/steps/s772_773/figures.calx`.
-- **A cushion before 1.19.4** is found by a click a whole block high. With the pack it looks like itself from 1.9 on, and without it is falling carpets, one on the other. 1.8 has one of them, a quarter as high as it should be, and on a fence it floats half a block above it (*seen* in 1.8.9, run 52230575360). Laid on a
+- **A cushion before 1.19.4** is found by a click a whole block high. With the pack it looks like itself from 1.9 on, and without it is falling carpets, one on the other. 1.8 has one of them, a quarter as high as it should be, and on a fence it floats half a block above it (*seen* in 1.8.9, run 52230575360). One that a command lifts into the air sinks again there (*seen*, run 52260549535). Laid on a
   carpet, it takes that one out of the client's view until its block is told again, on 1.8, and from 1.13 to 1.17.1 if it has the same color (*read in the 1.9.4 and 1.12.2 jars*). Under a whole
   block it is dark, since these games light a falling block from the block its top is in.
 - **A thrown potion can lose its colour** on 1.9 to 1.9.4. Vanilla has the same fault.
@@ -298,7 +298,7 @@ out. All *read in the client's files* unless it says otherwise.
   change and could tell, but it would call the plugin for every click of every player. *Read in code.* Start: `rubs` in `engine/own_hands.calx`.
 - **A few mobs are still silent where today's game makes the sound itself**: a bee's hum up to 1.14.4, the wind on the back of a happy ghast, an illusioner's mirror images. *Read in code.* Start: `engine/voices.calx`.
 - **What a player reads and sees, played but not mended.** *Seen in Mojang's own games* on 24 December 2026, with the `read-*` and `see-*` scenes in `tests/harness/scenes`:
-  - Honey and ominous bottles are a blue or a pink bottle in the hand up to 1.13.2.
+  - Honey looks like a bottle of water on 1.9 to 1.10.2, in the player's own hand, and everywhere without the pack. *Seen* on 1.9.4 and 1.10.2 (runs 52259143587 and 52259147057). A stack there only has a color by an effect, and with one it shines purple, which turns honey pink (run 52255794195).
   - A copper torch burns orange up to 1.21.8, and green in 26.4 and from 1.21.9 on. The game makes the flame by itself, for the torch it shows there. *Seen* on 1.21.3 to 1.21.8 (run 52182758217). The torch of the soul burns blue, so it is no nearer.
   - Darkness makes the screen all black up to 1.16.5.
   - Up to 1.20.4 a stack without a tooltip leaves a small empty box. *Those games always draw the name.*
@@ -343,11 +343,12 @@ out. All *read in the client's files* unless it says otherwise.
   runs Linux programs only, so it takes such a computer, or a whole Windows inside qemu.
 - **The Linux ARM64 library is only played in drag and drop**, on GitHub's machines: every version joins once, and a restart. The 52 whole sessions and Mojang's own client run on x64 alone, and how long
   a call takes on a small ARM machine isn't measured. Start: `sessions` in `.github/workflows/release-file.yml`.
-- **The evenings with mobs in motion and with work aren't played on most versions up to 1.21.4 yet**, and without the pack only seven versions have one. [EVENINGS](EVENINGS.md#the-scenes) has the list.
-- **The audit of meanings** on the branch `audit/semantics` compares what a packet's values mean in each version. It needs its
-  coverage map, tests and a CI step. Every numbered block state and item of 1.12.2 is held against the game's own list since. Leads it has not followed: map colours, `craft_progress_bar`, types of command
-  arguments, the `MC|*` channels in `s340_393`, `edit_book` in `s753_754` and `s755_756`, spawns of paintings and orbs, fields
-  of the configuration and login, and biomes with a particle the client lacks.
+- **`evening-more` isn't played with the pack on ten versions between 1.10.2 and 1.21.1 yet**, and nobody has played an evening without the pack on 1.20.6 or from 1.21.5 on. [EVENINGS](EVENINGS.md#the-scenes) has the list.
+- **The audit of meanings** asks of every number in a packet whether it still says the same to an older game. [Every entity](TESTING.md#every-entity) does it in `ci` for the data of each mob and boat, with the pack and without, and
+  [`semantics.js`](TESTING.md#the-meaning-of-every-field) for one step at a time, when somebody runs it. Read against the jars in December 2026 and in order: map colors, `craft_progress_bar`, types of command arguments, the `MC|*` channels, `edit_book`,
+  paintings and orbs, what comes with the login, biomes with a particle the client lacks, world events, and the numbers in the engine's own tables. Not in a check yet: what a mob does with a number that is no mood, such as a ravager's roar.
+- **Where two biomes meet**, the colors of grass, leaves and water change in steps of four blocks up to 1.14.4, and not in a frayed line. 26.4 sends a biome for every block. The chain keeps one for every four, as 1.15 to 26.3 have it, and those games fray them
+  by themselves, a block or two beside the server's line (*read in code*). Start: `biomes` in `engine/steps/s498_573/world.calx`.
 - **A real account behind a Velocity** is not tried. Bots on every version from 1.13 are, and Mojang's own client on 20 of them, with a login service of ours
   ([Behind Velocity](TESTING.md#behind-velocity)).
 - **An error in the game's own log**, on 22 December. A visit goes red on such a line, and nothing leaves it out on most versions. The other parts of those visits passed.

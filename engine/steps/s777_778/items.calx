@@ -92,8 +92,7 @@ const STONE: i32 = 1
 const MAX_STACK: i32 = 64
 const MORE: [u8; 6] = [0x08, 0x00, 0x03, 0xe2, 0x80, 0xa6]
 
-/// What `brews` gave a stack, in its note: the potion it was, and whether it has a color, a name and a hidden line from us.
-const BREW: str = "Refract|brew"
+/// What `brews` gave a stack, in its note: the potion it was, and whether it has a color, a name and a hidden line from us. Or it is a bottle that was no potion (`brews.POURED`).
 const WAS: i32 = 255
 const COLORED: i32 = 256
 const CALLED: i32 = 512
@@ -339,7 +338,7 @@ impl Items {
             if let its = song {
                 if let line = own_lines.line_of(its, self.client) { others.push((JUKEBOX_PLAYABLE_778, line)) }
             }
-            let hides = try self.brewed(mut patch, item, named, depth == 0, mut others)
+            let hides = try self.brewed(mut patch, item, named, depth == 0, usual, mut others)
             try self.unseen.show(mut patch, self.maps, named, others)
             if hides { try self.cover(mut patch) }
         } else {
@@ -424,7 +423,7 @@ impl Items {
 
     // Gives a potion that the client's game lacks something of its name and its color, and adds what it does to `lines`, which only somebody
     // who can look at the stack reads. Whether the game's own lines are to be hidden then.
-    fn brewed(self, patch: mut Patch, item: i32, named: bool, looked_at: bool, lines: mut List<(i32, Tag)>) -> bool ! Error {
+    fn brewed(self, patch: mut Patch, item: i32, named: bool, looked_at: bool, usual: bool, lines: mut List<(i32, Tag)>) -> bool ! Error {
         if named and looked_at {
             var level = 0
             if let body = patch.body_of(OMEN_LEVEL_778) {
@@ -433,19 +432,23 @@ impl Items {
             }
             if let line = brews.omen(item, level, self.client) { lines.push((OMEN_LEVEL_778, line)) }
         }
-        let sent = patch.potion.take() else return false
+        let sent = patch.potion.take() else {
+            let color = brews.bottled(item, self.client) else return false
+            // The pack has a picture of its own for it, but not in the player's own hand, where it is a potion that can be drunk.
+            let drawn = if let looks = self.looks { looks.draws(item) and not usual } else { false }
+            if looked_at and not drawn {
+                try self.pour(mut patch, color)
+                try patch.note(brews.NOTE, brews.POURED, CUSTOM_DATA)
+            }
+            return false
+        }
         var scale: f32? = none
         if let body = patch.body_of(POTION_SCALE_778) {
             var r = Reader.new(body)
             scale = some(try r.f32())
         }
         let it = (try brews.brew(sent, item, scale, self.client)) else return false
-        var from = Reader.new(it.body.copy().into_bytes())
-        var body = Writer.new()
-        try self.component(POTION_CONTENTS_778, mut from, mut body, 0)
-        let to = (try self.maps.component(POTION_CONTENTS_778)) ?? POTION_CONTENTS_778
-        try patch.take_out(POTION_CONTENTS_778, to)
-        patch.add(POTION_CONTENTS_778, to, body)
+        try self.pour(mut patch, it.body.copy().into_bytes())
         var note = it.was
         if it.colored { note |= COLORED }
         if let name = it.name {
@@ -456,20 +459,31 @@ impl Items {
                 if patch.call(kind, kind, one) { note |= CALLED }
             }
         }
-        try patch.note(BREW, note, CUSTOM_DATA)
+        try patch.note(brews.NOTE, note, CUSTOM_DATA)
         let told = it.lines else return false
         if not (named and looked_at) { return false }
         for line in told { lines.push((POTION_CONTENTS_778, line.copy())) }
         return true
     }
 
+    // Gives a stack the `potion_contents` in `sent`, in 26.4's form, in place of its own.
+    fn pour(self, patch: mut Patch, sent: own List<u8>) ! Error {
+        var from = Reader.new(sent)
+        var body = Writer.new()
+        try self.component(POTION_CONTENTS_778, mut from, mut body, 0)
+        let to = (try self.maps.component(POTION_CONTENTS_778)) ?? POTION_CONTENTS_778
+        try patch.take_out(POTION_CONTENTS_778, to)
+        patch.add(POTION_CONTENTS_778, to, body)
+    }
+
     // Makes the stack the potion again that the server sent.
     fn unbrewed(patch: mut Patch) ! Error {
-        let note = (try patch.noted(BREW, CUSTOM_DATA)) else return
+        let note = (try patch.noted(brews.NOTE, CUSTOM_DATA)) else return
         if note & CALLED != 0 { patch.uncall() }
         if note & COVERED != 0 { try Items.uncover(mut patch) }
         let body = patch.body_of(POTION_CONTENTS_778) else return
         try patch.take_out(POTION_CONTENTS_778, POTION_CONTENTS_778)
+        if note & brews.POURED != 0 { return }
         patch.add(POTION_CONTENTS_778, POTION_CONTENTS_778, try brews.unbrewed(body, note & WAS, note & COLORED != 0))
     }
 
@@ -478,8 +492,8 @@ impl Items {
         let before = patch.body_of(TOOLTIP_DISPLAY)
         try leave_out(mut patch, POTION_CONTENTS_778, self.maps)
         if patch.body_of(TOOLTIP_DISPLAY) == before { return }
-        let note = (try patch.noted(BREW, CUSTOM_DATA)) ?? 0
-        try patch.note(BREW, note | COVERED, CUSTOM_DATA)
+        let note = (try patch.noted(brews.NOTE, CUSTOM_DATA)) ?? 0
+        try patch.note(brews.NOTE, note | COVERED, CUSTOM_DATA)
     }
 
     // The other way. 26.4's component begins with `split_lines`.
