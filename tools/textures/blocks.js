@@ -6,7 +6,7 @@ import { fewer, least } from './fewer.js'
 import { bare, lastOf, resolve, text, tint } from './files.js'
 import { OWN, match, prepare } from './match.js'
 import { FLAT, joined, oldCarriers, partsOfLine, toldOf, upright } from './old.js'
-import { applies, drawer, drawings, holed, locks } from './states.js'
+import { applies, drawer, drawings, halved, holed, locks } from './states.js'
 import { COLORS, tintOf } from './tint.js'
 import { setAside } from './under.js'
 import { fromAfar, inOrder, wanted } from './wanted.js'
@@ -23,14 +23,15 @@ const SINCE = {
  * What `version` shows of the blocks it lacks. `newest` and `client` are { jar, facts }, `list` the
  * version's blocks as minecraft-data has them, `down` and `up` its mappings, and `often` what `met` gives. Before
  * 1.13 `old` are its states, as old.js gives them, in place of `list` and the client's facts.
- * Returns match.js's answer, the carriers that are kept to lie under coats (`empty`), if there can be `coats`, and the block states a client with the pack gets as others (`pairs`).
+ * Returns match.js's answer, the carriers that are kept to lie under coats (`empty`), if there can be `coats`, the block states a client with the pack gets as others (`pairs`), and
+ * `without`, which gives the same for when some blocks, by their names, are to have no carriers.
  */
 export function chooseBlocks ({ newest, client, list, old, protocol, down, up, often, coats = false }) {
   const { spare, states } = old ? { spare: oldCarriers(client.jar, old, down), states: old } : carriers(client.jar, client.facts, list)
   // A state the mappings never give, or give as another, is no use.
   const usable = old ? spare : spare.filter(s => down[up[s.id]] === s.id && down[up[s.to]] === s.to)
   const now = look => states[down[look.states[0]]]
-  const lacks = wanted(newest.jar, newest.facts, down, up, idle).map(prepare)
+  const lacks = wanted(newest.jar, newest.facts, down, up, idle, protocol < SINCE.z ? halved : undefined).map(prepare)
   const unlike = block => {
     const look = block.looks.find(l => l.usual) ?? block.looks[0]
     const state = now(look)
@@ -45,8 +46,15 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
     else if (!b.why && b.looks.some(l => !reads(newest.jar, l, protocol))) b.why = 'unread'
   }
   const { spare: lend, empty } = coats ? setAside(usable, states, id => up[id]) : { spare: usable, empty: [] }
-  const found = match(missing, lend, now, protocol)
-  return { ...found, spare: usable, empty, states, missing, pairs: pairs(found, down, up) }
+  const answer = () => {
+    const found = match(missing, lend, now, protocol)
+    return { ...found, spare: usable, empty, states, missing, pairs: pairs(found, down, up), without }
+  }
+  const without = names => {
+    for (const b of missing) if (names.includes(b.name)) b.why = 'acts'
+    return answer()
+  }
+  return answer()
 }
 
 /** The block states a client gets as others, by what match.js found and what is drawn as nothing (`emptied` in under.js). */

@@ -1,7 +1,7 @@
 [
-  {"up_to": "26.3", "from": "1.9", "readme": "From more than 32 blocks away, some newer blocks look like a similar older one."},
   {"up_to": "26.3", "what": "with Refract 0.3.0 newer items and blocks are older ones where another plugin has a resource pack", "how": "read in code"},
-  {"up_to": "26.3", "from": "1.9", "what": "with the pack, some newer blocks look like a similar older one from 32 blocks away, and from nearer where there are very many of them", "how": "measured"},
+  {"up_to": "26.3", "from": "1.19.4", "what": "with the pack, some newer blocks look like a similar older one where there are nearer ones by the hundreds", "how": "measured"},
+  {"up_to": "26.3", "from": "1.19.4", "what": "with the pack, ice crystals and a few newer plants, such as a poplar sapling in a pot, are darker than in 26.4", "how": "measured"},
   {"up_to": "26.3", "what": "in adventure mode a tool that may break a newer block cracks the older one that stands in for it too, and it comes back", "how": "read in code"},
   {"up_to": "26.3", "from": "1.16.2", "what": "in the biomes of the server's data packs, particles and sounds newer than the game are the closest old ones, and crumbs of a newer block or item are missing", "how": "measured"},
   {"up_to": "26.2", "from": "1.9", "what": "with a block such as a torch in the other hand, that arm moves when a newer small block is put down from the main hand, and on a fast line the right arm stays still", "how": "read in code"},
@@ -34,6 +34,8 @@
   {"up_to": "1.19.4", "what": "a sign shows nothing on its back, whatever is written there", "how": "its own game"},
   {"up_to": "1.19.3", "what": "copper armor looks like leather armor dyed like copper when worn", "how": "measured"},
   {"up_to": "1.19.3", "from": "1.17", "what": "the player's own copper boots look like iron boots", "how": "measured"},
+  {"up_to": "1.19.3", "from": "1.9", "readme": "From more than 32 blocks away, some newer blocks look like a similar older one."},
+  {"up_to": "1.19.3", "from": "1.9", "what": "with the pack, some newer blocks look like a similar older one from 32 blocks away, and from nearer where there are very many of them", "how": "measured"},
   {"up_to": "1.19.3", "what": "the line below a mannequin's name doesn't show", "how": "its own game"},
   {"up_to": "1.19.3", "from": "1.14", "readme": "Without the resource pack, the smithing table opens as a hopper."},
   {"up_to": "1.19.3", "from": "1.9", "what": "with the pack, a newer mob that looks like the real one has no shadow on the ground, and a happy ghast still looks like an older mob", "how": "its own game"},
