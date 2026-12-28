@@ -10,6 +10,7 @@ import steps.s777_778.maps.{Maps}
 import steps.s777_778.unseen.{said}
 import textures.looks.{looks_for}
 import types.patch.{LORE, TOOLTIP_DISPLAY}
+import types.rules.{Redrawn}
 import wire.{Reader, Writer}
 
 fn numbered(name: str) -> i32 { return i32.wrap(NAMES.to_list().position(|n| n == name)!) }
@@ -23,7 +24,7 @@ fn server_for(client: i32, pack: bool) -> Items {
         let looks = looks_for(client)
         var look = Look {}
         look.dress(mut items.maps.ids.maps.value.states, looks.states)
-        items.beneath = looks.coats.beneath()
+        items.redrawn = Redrawn.new(looks.states.map(|run| run.first), looks.coats.beneath())
     }
     return items
 }
@@ -194,4 +195,18 @@ fn what_stands_in_for_a_block_of_a_tag_comes_behind_the_tag() ! Error {
     assert(dressed.len() == 2usize and dressed[0] == ["minecraft:logs"] and not dressed[1].is_empty(), "{dressed}")
     // A tag nobody has is left alone.
     assert(try predicates(server_for(765, false), body) == [["minecraft:logs"]])
+}
+
+@test
+fn a_game_without_tags_gets_the_blocks_of_the_tag() ! Error {
+    let body = tool([(CAN_BREAK, rule([]))])
+    // One block for each number, and those that are one block with another number there only once: stone and granite are both 1.
+    for client in [47, 340] {
+        let there = with_logs(server_for(client, false), ["stone", "granite", "oak_log", "furnace"])
+        assert(try predicates(there, body) == [["stone", "oak_log", "furnace"]], "{client}: {try predicates(there, body)}")
+        let says = try seen(there, body)
+        assert(says.lines == ["", "item.canBreak", "block.minecraft.stone", "block.minecraft.granite", "block.minecraft.oak_log", "block.minecraft.furnace"], "{says.lines}")
+    }
+    // A tag nobody has is left alone.
+    assert(try predicates(server_for(340, false), body) == [["minecraft:logs"]])
 }

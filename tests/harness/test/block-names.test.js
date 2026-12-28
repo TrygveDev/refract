@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
-import { FILE, RENAMED, SOURCE } from '../../../tools/blocks/names.mjs'
+import { FILE, PLACED, RENAMED, ROWS, SOURCE, VERSIONS } from '../../../tools/blocks/names.mjs'
 import { load } from '../../../tools/registries/lists.mjs'
+import { blocks } from '../../../tools/textures/data.js'
 import { above } from '../../../tools/textures/mappings.js'
 
 test('engine/gen/blocks.calx is up to date', () => {
@@ -24,4 +25,17 @@ test('every block from 1.13 to 1.20.4 is called by its own name there', () => {
     })
   }
   assert.ok(blocks > 15000, `${blocks} looked at`)
+})
+
+test('the rows say what every older game has for each block of 26.4', () => {
+  let pairs = 0
+  VERSIONS.forEach((version, v) => {
+    const there = at => ROWS[at].since <= version ? [ROWS[at].block] : ROWS[at].to.flatMap(there)
+    for (const { id, name, minStateId, maxStateId } of blocks.values()) {
+      const placed = new Set(PLACED[v].slice(minStateId, maxStateId + 1))
+      assert.deepEqual([...new Set(there(id))].sort((a, b) => a - b), [...placed].sort((a, b) => a - b), `${name} on ${version}`)
+      pairs++
+    }
+  })
+  assert.ok(pairs > 65000, `${pairs} looked at`)
 })
