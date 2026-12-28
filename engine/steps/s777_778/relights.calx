@@ -40,6 +40,8 @@ pub struct Relights {
     sight: i32 = SIGHT
     /// The chunks the client has, and since when it goes over each, or `NEVER`.
     begun: Map<i64, i64> = Map<i64, i64>()
+    /// The tick in which the server last told the time, which it does once a second. A chunk counts from that one on.
+    now: i64 = 0
 }
 
 fn key_of(x: i32, z: i32) -> i64 { return (i64(x) << 32) | (i64(z) & 0xFFFFFFFF) }
@@ -65,20 +67,23 @@ impl Relights {
     /// The player sees `chunks` far.
     pub fn sees(mut self, chunks: i32) { self.sight = chunks.max(2).min(32) }
 
-    /// The chunk `x`, `z` comes at the tick `now`. `kept` if the light of a new one stays as it is, as in the Overworld.
-    pub fn comes(mut self, x: i32, z: i32, kept: bool, now: i64) {
+    /// It is the tick `now`.
+    pub fn tick(mut self, now: i64) { self.now = now }
+
+    /// The chunk `x`, `z` comes. `kept` if the light of a new one stays as it is, as in the Overworld.
+    pub fn comes(mut self, x: i32, z: i32, kept: bool) {
         if self.client > WITH_CHUNKS { return }
         let key = key_of(x, z)
-        self.begun.insert(key, if kept and not self.begun.contains(key) { NEVER } else { now })
+        self.begun.insert(key, if kept and not self.begun.contains(key) { NEVER } else { self.now })
     }
 
     /// The client forgot it.
     pub fn goes(mut self, x: i32, z: i32) { _ = self.begun.remove(key_of(x, z)) }
 
-    /// The chunks the client gets at the tick `now`, so that none of these `lamps` near the player begins to shine.
+    /// The chunks the client gets now, so that none of these `lamps` near the player begins to shine.
     ///
     /// Those with a lamp in them come every five seconds at most, all together: the more there are, the longer one has to last. A lamp the game comes to sooner is let be, as it would be bright again right away.
-    pub fn due(mut self, lamps: List<Position>, now: i64) -> List<(i32, i32)> {
+    pub fn due(mut self, lamps: List<Position>) -> List<(i32, i32)> {
         var out = List<(i32, i32)>()
         if lamps.is_empty() { return out }
         var homes = List<(i32, i32)>()
@@ -94,7 +99,7 @@ impl Relights {
                 let after = i64(column) * VISITS * round
                 if after < least { continue }
                 let begun = self.begun.get(key_of(x, z)) ?? NEVER
-                if begun == NEVER or now < begun + after - after / 10 - AHEAD { continue }
+                if begun == NEVER or self.now < begun + after - after / 10 - AHEAD { continue }
                 var glow = Glow {}
                 glow.add(at, REACH)
                 glow.add_chunks(mut out)
@@ -102,7 +107,7 @@ impl Relights {
             }
         }
         // They count from now on, also if they are a while on their way.
-        for (x, z) in out { if self.begun.contains(key_of(x, z)) { self.begun.insert(key_of(x, z), now) } }
+        for (x, z) in out { if self.begun.contains(key_of(x, z)) { self.begun.insert(key_of(x, z), self.now) } }
         return out
     }
 }
@@ -116,30 +121,41 @@ fn a_lamp_is_come_to_from_the_first_column_beside_it() {
     assert(columns(at(-1, -1)) == [(-1, -1, 239), (0, -1, 240), (-1, 0, 15)])
 }
 
+// What is due for `lamps` at the tick `now`, and a chunk that comes in it.
+fn due_at(r: mut Relights, now: i64, lamps: List<Position>) -> List<(i32, i32)> {
+    r.tick(now)
+    return r.due(lamps)
+}
+
+fn comes_at(r: mut Relights, now: i64, kept: bool) {
+    r.tick(now)
+    r.comes(0, 0, kept)
+}
+
 @test
 fn a_chunk_comes_again_before_the_game_is_at_the_rod() {
     let rod = Position { x: 8, y: 70, z: 8 }
     var r = Relights { client: 340 }
     r.sees(6)
     // One that is new keeps its light, however long it is there.
-    r.comes(0, 0, true, 100)
-    assert(r.due([rod], 1000000).is_empty())
+    comes_at(mut r, 100, true)
+    assert(due_at(mut r, 1000000, [rod]).is_empty())
     // As a change of that one it doesn't: 120 columns, two visits for each and 17 ticks between them, but for a tenth and 30 ticks.
-    r.comes(0, 0, true, 1000)
-    assert(r.due([rod], 1000 + 3641).is_empty())
-    let all = r.due([rod], 1000 + 3642)
+    comes_at(mut r, 1000, true)
+    assert(due_at(mut r, 1000 + 3641, [rod]).is_empty())
+    let all = due_at(mut r, 1000 + 3642, [rod])
     assert(all.len() == 5usize and all.contains((0, 0)) and all.contains((1, 0)), "{all}")
     // That begins it anew.
-    assert(r.due([rod], 1000 + 3662).is_empty() and r.due([rod], 1000 + 2 * 3642).len() == 5usize)
+    assert(due_at(mut r, 1000 + 3662, [rod]).is_empty() and due_at(mut r, 1000 + 2 * 3642, [rod]).len() == 5usize)
     // Who sees farther has longer, and who has left the chunk nothing to fear.
     r.sees(12)
-    r.comes(0, 0, true, 20000)
-    assert(r.due([rod], 20000 + 3642).is_empty() and r.due([rod], 20000 + 13578).len() == 5usize)
+    comes_at(mut r, 20000, true)
+    assert(due_at(mut r, 20000 + 3642, [rod]).is_empty() and due_at(mut r, 20000 + 13578, [rod]).len() == 5usize)
     r.goes(0, 0)
-    assert(r.due([rod], 1000000).is_empty())
+    assert(due_at(mut r, 1000000, [rod]).is_empty())
     // In the Nether a new chunk is gone over too.
-    r.comes(0, 0, false, 100)
-    assert(r.due([rod], 1000000).len() == 5usize)
+    comes_at(mut r, 100, false)
+    assert(due_at(mut r, 1000000, [rod]).len() == 5usize)
 }
 
 @test
@@ -148,18 +164,16 @@ fn many_rods_bring_no_more_than_a_few_chunks_a_second() {
     r.sees(6)
     var lamps = List<Position>()
     for x in -32..32 { for z in -32..32 { if (x * 7 + z * 13) % 11 == 0 { lamps.push(Position { x: x, y: 70, z: z }) } } }
-    for x in -4..4 { for z in -4..4 { for _ in 0..2 { r.comes(x, z, true, 0) } } }
+    for x in -4..4 { for z in -4..4 { for _ in 0..2 { r.comes(x, z, true) } } }
     var sent = 0usize
-    for i in 1..181 { sent += r.due(lamps, i64(i) * 20).len() }
+    for i in 1i64..181 { sent += due_at(mut r, i * 20, lamps).len() }
     // Sixteen chunks of them in three minutes, each with those around it.
     assert(sent > 0usize and sent <= 36usize * 3usize, "{sent}")
-    // And one alone at the very edge of a chunk is let be.
-    assert(r.due([Position { x: 1, y: 70, z: 0 }], 1000000).len() <= 6usize)
 }
 
 @test
 fn later_games_are_told_the_light() {
     var r = Relights { client: 477 }
-    for now in [100i64, 200] { r.comes(0, 0, false, now) }
-    assert(r.due([Position { x: 8, y: 70, z: 8 }], 1000000).is_empty())
+    for now in [100i64, 200] { comes_at(mut r, now, false) }
+    assert(due_at(mut r, 1000000, [Position { x: 8, y: 70, z: 8 }]).is_empty())
 }

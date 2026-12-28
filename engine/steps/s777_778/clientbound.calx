@@ -457,11 +457,12 @@ impl Handler<Store> for Second {
     fn run(ctx: mut Ctx<Store>) ! Error {
         if ctx.words.client <= ALONE { if let at = ctx.store.coats.place() { ctx.store.lights.fade(ctx.store.obstacles.fading(at, CHECKED), ctx.now()) } }
         if ctx.words.client <= WITH_CHUNKS {
+            ctx.store.relights.tick(ctx.now())
             if let at = ctx.store.coats.place() {
-                // Under a model is something dark.
+                // A candle has something dark under its model. A rod and a bulb have the lamp there.
                 var lamps = ctx.store.obstacles.glaring(at)
-                lamps.retain(|l| not ctx.store.coats.covers(l))
-                for (x, z) in ctx.store.relights.due(lamps, ctx.now()) { ctx.resend_chunk(x, z) }
+                lamps.retain(|l| not ctx.store.coats.swaps(l))
+                for (x, z) in ctx.store.relights.due(lamps) { ctx.resend_chunk(x, z) }
             }
         }
         for (x, z) in ctx.store.lights.rest(ctx.now()) { ctx.resend_chunk(x, z) }
@@ -595,7 +596,6 @@ impl Handler<Store> for Chunk {
         ctx.w.measured(part)
         ctx.r.widen(after)
         remember(mut ctx.store, x, z, fires, obstacles)
-        ctx.store.relights.comes(x, z, ctx.store.min_y() == some(OVERWORLD_Y), ctx.now())
         if again.is_empty() { _ = load_again(mut ctx.store, x, z, coated) }
         let entities = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(entities))
@@ -608,6 +608,7 @@ impl Handler<Store> for Chunk {
 
 // Remembers what is in the chunk at `x` and `z`, whose sections are numbered from the bottom one, which is 0.
 fn remember(store: mut Store, x: i32, z: i32, fires: own List<Burning>, obstacles: own List<Found>) {
+    store.relights.comes(x, z, store.min_y() == some(OVERWORLD_Y))
     let bottom = store.min_y() else {
         store.fires.unload(x, z)
         store.obstacles.unload(x, z)

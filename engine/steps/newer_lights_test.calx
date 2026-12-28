@@ -140,6 +140,7 @@ fn a_rod_that_goes_as_a_torch_is_told_dark_before_it_shines() {
             var t = translator(client)
             if chunks > 0 { sees(mut t, client, chunks) }
             t.clock(100)
+            _ = second(mut t, client)
             for x in [-1, 0, 1] { comes(mut t, x) }
             assert(put(mut t, client, 8, 8, ROD).chunks.contains((0, 0)) == old, "{client}")
             // Near it, but not so near that a game of 1.8 lights it up by itself.
