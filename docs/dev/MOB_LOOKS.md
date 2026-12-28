@@ -330,7 +330,7 @@ A mob Mojang changes in a later version comes out right by itself, as long as it
 
 ## What it costs
 
-`node bin/mobs-load.js` puts players around a pen in which golems walk about, or another mob with `--mob`, and shows them those as themselves and as their stand-ins in turn. On GitHub's machines, with 32 golems and 10 players
+`node bin/mobs-load.js` puts players around a pen in which golems walk about, or another mob with `--mob` (with `--water` for one that dies on land), and shows them those as themselves and as their stand-ins in turn. On GitHub's machines, with 32 golems and 10 players
 (2026-12-24):
 
 | Game | Refract's work in a tick for each player | Of that for the looks | Packets a second for each player |
