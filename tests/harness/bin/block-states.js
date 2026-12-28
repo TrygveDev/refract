@@ -27,8 +27,9 @@ for (const block of registry) {
 const stream = Buffer.concat(input)
 const air = new Set(['air', 'void_air', 'cave_air'])
 // 1.17 (755) brought the block that gives light and can't be seen. A game without it gets nothing at all, or the water it is in.
+// The upper half of a small pitcher crop has no look, no body and no outline on 26.4.1. It has one of its own on 1.20 to 1.21.4 (763 to 769), so there it is air.
 const isAir = (protocol, { name, props }) =>
-  air.has(name) || (name === 'light' && protocol < 755 && props.waterlogged !== 'true')
+  air.has(name) || (name === 'light' && protocol < 755 && props.waterlogged !== 'true') || (name === 'pitcher_crop' && protocol < 770 && props.half === 'upper' && props.age < 3)
 const protocols = clients.length ? clients.map(toProtocol) : PROTOCOLS
 for (const protocol of protocols) {
   const version = loadVersion(protocol)

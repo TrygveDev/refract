@@ -1194,7 +1194,8 @@ Several branches can add stages at once if each keeps to its own file:
   answered it) and for blocks dug by 1.19 and newer, which come back when the server acknowledges the
   dig without breaking the block. Everything else it might do on its own is not covered.
 - **Dig times** are mineflayer's, from the block *this client shows*. A substitute that is softer than the
-  real block is dug too fast, as a player would. For 776 to 779 the time comes from
+  real block is dug too fast, as a player would. From 1.17 on what a tool digs is what the server's tags
+  say, as in the game, and not mineflayer's own table. For 776 to 779 the time comes from
   vanilla's formula and the block data in `data/supplement`.
 - **Walking** is mineflayer's physics up to 775 and straight steps after that. Whether an item is picked up depends
   on it a little: the bot tries three times.
@@ -2047,6 +2048,7 @@ What a game makes of the light it is sent ([how](../steps/notes/s777_778.md#bloc
 | `planes-on-a-stand.json` | What has two crossed planes on an armor stand, from the front, from near by and from behind: amethyst, lanterns, chains, a campfire, plants in a pot, hanging roots, cave vines and a calibrated sculk sensor. Both planes have to be as bright. With `-f pack=yes` for 1.12.2 to 1.19.3 |
 | `newer-lights-last.json` | A campfire and a candle for three minutes, in which the games up to 1.13.2 go over the light of a chunk that came again |
 | `glow-that-goes.json` | Glow lichen, a campfire, an enchanting table, two candles and glow berries, each put down and dug up by the player, berries that came with their chunk, and a new floor of 256 blocks of glowstone from the chunk beside. The names of the pictures say the number the game has to show (F3) |
+| `copper-bulbs.json` | Copper bulbs near, afar, at night and in a room. A signal turns them off and on, one becomes another kind, a wall of them goes on at once, and one is put down, scraped, dug and pushed |
 | `lamps-that-are-none.json` | A lightning rod, an oxidized bulb and a candle, two chunks apart, five times in four and a half minutes. With 81 chunks in sight the games up to 1.13.2 have gone over all the light once by then. 0, 3 and 2 on F3 |
 
 ```sh

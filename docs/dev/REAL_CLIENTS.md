@@ -167,6 +167,15 @@ with the other one and no longer with the first. Put an old and a new version be
 gh workflow run real-client.yml -f versions=1.8.9,26.4.1,1.12.2,1.16.5 -f control=false -f together=true -f scenario=pairs -f sheets=true
 ```
 
+### The same scene
+
+`-f together=true` with one scene file has them all play that scene, 0.75 blocks from each other and each step at the same time. It shows whether what Refract keeps for one player gets in the way of another who looks
+at the same thing with another game. The console does each command once, but for those with `{player}`. Such a scene has only commands, steps and shots.
+
+```sh
+gh workflow run real-client.yml -f versions=1.19.4,1.20.4,1.21.1,26.4.1 -f control=false -f together=true -f pack=yes -f scenario=tests/harness/scenes/wind-charges.json -f sheets=true
+```
+
 ## On a server in online mode
 
 `online-chat` plays on a server with `online-mode=true` and the settings Calcite comes with, so that it takes only signed chat. `online-chat-any` is the same with
