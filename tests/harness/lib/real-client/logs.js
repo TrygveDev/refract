@@ -96,12 +96,12 @@ const NOT_FETCHED = /\/ERROR\](?: \[[^\]]*\])?: Failed to download (?:file|http:
 export function withoutBroken (lines, times) {
   let left = times
   let failed = false
-  // Whether the line before is a logged one, whose exception this can be.
+  // Whether the line before is a logged error, whose exception this can be.
   let headed = false
   return lines.filter(line => {
     const itsException = headed && /^[\w.$]+Exception\b/.test(line)
     if (!more(line) && !itsException) failed = left > 0 && NOT_FETCHED.test(line) && left-- > 0
-    headed = HEAD.test(line)
+    headed = ['WARN', 'ERROR', 'FATAL'].includes(HEAD.exec(line)?.[2])
     return !failed
   })
 }

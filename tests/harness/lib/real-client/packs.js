@@ -34,6 +34,9 @@ export const OWN_SENT = /S>C \w+ add_resource_pack/
 /** What the server logs when Refract offers its pack to a player who waited for it, or came to the server before it. */
 export const OFFERED_LATE = /S>C play custom_payload .*=> .*(?:resource_pack_send|add_resource_pack)/
 
+/** What a game says of a pack it was offered, in Refract's trace. */
+export const SAID_OF_A_PACK = /C>S \w+ resource_pack_receive/
+
 /**
  * What a run can be about. `yes` and `no`: what the player says. `broken`: yes, and the download is
  * not there. `once`: yes, and the first download breaks off. `own`: yes, on a server that has a pack of its own. `plugin`: yes, on one where another plugin has files for the game. `early`: yes, and the player comes while the packs are

@@ -19,7 +19,7 @@ import { asDrawn, compareLooks, looksOf, recordedLooks } from '../lib/real-clien
 import { allTurnedUp, asksWhatIsHeard, earsFor, recordingsOf, soundLines } from '../lib/real-client/heard.js'
 import { connects, errors, inScene, inWords, newTroubles, rawKeys, troubles, withoutBroken, withoutLateItems, withoutSoundEngine, withoutUnread } from '../lib/real-client/logs.js'
 import { install } from '../lib/real-client/mojang.js'
-import { ANSWERS, BY_CHAT, COPIED, DROPPED, JOINED, OFFERED_LATE, OWN_SENT, READY, SAYS_IT_FAILED, SOUNDS_MADE, SOUNDS_WITH_OWN, THINKS_MS, answerPack, expected, itemsOf, kindOf, newerSounds, ownFiles, ownPack, putInByHand, putPlayersIn, readsTrace, serveOwn } from '../lib/real-client/packs.js'
+import { ANSWERS, BY_CHAT, COPIED, DROPPED, JOINED, OFFERED_LATE, OWN_SENT, READY, SAID_OF_A_PACK, SAYS_IT_FAILED, SEVERAL_PACKS, SOUNDS_MADE, SOUNDS_WITH_OWN, THINKS_MS, answerPack, expected, itemsOf, kindOf, newerSounds, ownFiles, ownPack, putInByHand, putPlayersIn, readsTrace, serveOwn } from '../lib/real-client/packs.js'
 import { another } from '../lib/real-client/other.js'
 import { onlineChat, startAccount, startKeys, takesAccount, takesChatKey } from '../lib/real-client/account.js'
 import { fromMiddle, loading, makePlayer, meanOf } from '../lib/real-client/player.js'
@@ -198,6 +198,12 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
         await within(10000, () => !covered())
       }
     }
+    // It has the pack by now, and must not say any longer that one couldn't be fetched: a game under that question does nothing the scene asks for.
+    const afterAll = async () => {
+      await within(10000, () => !covered())
+      await sleep(1500)
+      picture('00-fetched-after-all.png')
+    }
     const reply = async (thinksMs = 2000) => {
       // Nobody can answer under the screen the game loads its own things behind, which goes away slowly on a slow machine.
       await within(10000, () => !covered())
@@ -227,12 +233,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       }
       // What follows is about the game with the pack, so not before it has it.
       await loads(from, 'the client said yes and had not loaded the pack a minute later')
-      if (pack.breaks) {
-        // It has the pack by now, and must not say any longer that it couldn't be fetched: a game under that question does nothing the scene asks for.
-        await within(10000, () => !covered())
-        await sleep(1500)
-        picture('00-fetched-after-all.png')
-      }
+      if (pack.breaks && pack.answer !== 'own') await afterAll()
       loadedMs.push(Date.now() - asked)
       await sleep(500)
     }
@@ -261,6 +262,17 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       for (let i = want.unasked; i > 0; i--) {
         const why = 'the client had not loaded the pack beside the server\'s own a minute after it joined'
         await (pack.comes ? loadsFetched(want.fetched - i + 1, why) : loads(loadedAt, why))
+      }
+      if (pack.breaks && pack.answer === 'own') {
+        // The one of both broke off. A game that holds one pack then loads the server's own again and says so: that it takes the one, that it
+        // couldn't fetch it, that it takes the other and that it has it. 1.20.1 and 1.20.2 ask in between whether to go on without it.
+        const said = () => {
+          const lines = server.lines.slice(before)
+          const at = lines.findIndex(l => OFFERED_LATE.test(l))
+          return at < 0 ? 0 : lines.slice(at).filter(l => SAID_OF_A_PACK.test(l)).length
+        }
+        if (toProtocol(version) < SEVERAL_PACKS && !await within(60000, () => said() >= 4)) throw new Error('the client did not say that it has the server\'s own pack again')
+        await afterAll()
       }
       if (!questions) {
         await sleep(3000)
