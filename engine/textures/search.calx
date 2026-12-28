@@ -299,7 +299,14 @@ fn a_server_with_a_jungle_sign_or_letters_of_its_own_shows_those_and_nothing_han
         }
         assert(left.coats.count(stairs) == looks.coats.count(stairs), "{protocol}")
         // All 26 that hang are gone, and those two, and nothing else.
-        let gone = looks.coats.runs().filter(|r| not left.coats.runs().any(|l| l.0 == r.0 and left.coats.count(l.0) > 0)).map(|r| r.0)
+        var gone: List<i32> = []
+        for (first, count) in looks.coats.runs() {
+            for n in first..first + count {
+                if looks.coats.count(n) == 0 or left.coats.count(n) > 0 { continue }
+                gone.push(first)
+                break
+            }
+        }
         assert(gone.len() == 28 and hidden.items.is_empty(), "{protocol}, {file}: {gone}")
     }
     // From 1.16 on the letters are in fonts of their own, whatever is in the game's.

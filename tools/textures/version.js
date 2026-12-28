@@ -122,8 +122,8 @@ export async function make (entry, world, minecraftData) {
   }
   // It is dark in a whole block, and a model of ours is one piece in the middle of it.
   const moved = id => { const { is } = at(id); return is.moved || (is.solid && shaped && hasShape(stateOf(id)[0])) }
-  // What a display shows can be off its place as the game's own is. An older game has little under what stands so that a display would hide.
-  const along = (id, look) => { const { is } = at(id); return !stands && leans(is) === leans(look.is) ? leans(is) : 0 }
+  // What a display or a stand shows can be off its place as the game's own is.
+  const along = (id, look) => { const { is } = at(id); return leans(is) === leans(look.is) ? leans(is) : 0 }
   // The signs that hang, where the game has none and can write on ours.
   const hangs = chosen && protocol >= HANGS[0] && protocol <= HANGS[1] ? real(newest, world.facts) : null
   // Two slabs on each other go as the whole block of their material where the client is shown that, and no water is in them.

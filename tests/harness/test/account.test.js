@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createPublicKey, createVerify } from 'node:crypto'
 import test from 'node:test'
-import { startAccount, takesAccount, takesChatKey } from '../lib/real-client/account.js'
+import { startAccount, startKeys, takesAccount, takesChatKey } from '../lib/real-client/account.js'
 
 test('our login service knows one player, lets them in once for each join and certifies their chat key', async () => {
   const account = await startAccount(0, 'Somebody')
@@ -27,6 +27,16 @@ test('our login service knows one player, lets them in once for each join and ce
     assert.ok(signed.verify({ key: Buffer.from(service.publicKey, 'base64'), format: 'der', type: 'spki' }, publicKeySignatureV2, 'base64'))
     assert.ok(account.asked.every(a => !a.includes(id) && !a.includes(token)))
   } finally { await account.close() }
+})
+
+test('a game gets the public keys and nothing else', async () => {
+  const from = await startAccount(0, 'Somebody')
+  const keys = await startKeys(0, `${from.client.origin}/publickeys`)
+  try {
+    assert.equal((await (await fetch(`${keys.origin}/publickeys`)).json()).playerCertificateKeys.length, 1)
+    assert.equal((await fetch(`${keys.origin}/player/attributes`)).status, 404)
+    await assert.rejects(startKeys(0, `${from.client.origin}/nowhere`), /answered 404/)
+  } finally { await Promise.all([keys.close(), from.close()]) }
 })
 
 test('only games that can be told of a service of ours are played with one', () => {
