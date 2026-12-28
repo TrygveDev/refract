@@ -697,14 +697,17 @@ fn is_near(a: f32, b: f32) -> bool { return (a - b).abs() < 0.001 }
 @test
 fn a_golem_that_is_at_nothing_moves_by_itself_now_and_then() {
     let still = Walk { round: 60.0, gain: 1.0, rest: 1.0, legs: 0.0, clock: 1.0, bones: [[], [], [], []] }
-    for client in [340, 763, 772] {
+    for (client, at_a_chest) in [(340, false), (763, false), (772, false), (763, true)] {
         var c = walking(client, 8usize, Walk {}, [still.copy(), still.copy(), still.copy(), still.copy(), hovering()])
+        // It counts from when the player sees it or it is done at a chest, not from when the player joined.
+        _ = c.waits(150)
         _ = c.spawns(GOLEM, 0.0)
         _ = c.is_told(GOLEM, 0, "", 0)
-        // It is at a chest first, so what comes is counted from its end.
-        _ = c.gets("entity_metadata", does(1))
-        _ = c.waits(6)
-        _ = c.gets("entity_metadata", does(0))
+        if at_a_chest {
+            _ = c.gets("entity_metadata", does(1))
+            _ = c.waits(100)
+            _ = c.gets("entity_metadata", does(0))
+        }
         var moved = List<i32>()
         for tick in 0..700 {
             if count(c.waits(1), "entity_metadata") > 0 { moved.push(tick) }
