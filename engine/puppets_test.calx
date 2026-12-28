@@ -1,8 +1,8 @@
 /// Mobs on armor stands (`puppets`), as a game shows them that moves a stand over three ticks and turns its head at once.
 module puppets_test
 
-import likeness_test.{ARMOR, Client, GOLEM, OLDER, SADDLE, id_of, joined, one_entry_of, posed, ridden_by, walking, wearing}
-import puppets.{BESIDE, SHOULDER}
+import likeness_test.{ARMOR, Client, GOLEM, OLDER, SADDLE, first, id_of, ids_gone, joined, one_entry_of, posed, ridden_by, walking, wearing}
+import puppets.{BESIDE, SHOULDER, drawn_early, drawn_late}
 import std.java.math.{cos, sin}
 import textures.bones.{SMALL_JOINT, Vec}
 import textures.walks.{Walk}
@@ -643,6 +643,53 @@ fn a_name_that_is_not_always_shown_is_seen_from_near() ! Error {
     assert(shown(c.waits(1)) == [1u8])
     c.looks_from(5.0)
     assert(shown(c.waits(1)) == [0u8])
+}
+
+// Those `packets` named `name` are of, without `mob` itself.
+fn whose(packets: List<(String, List<u8>)>, name: str, mob: i32) -> List<i32> {
+    return packets.filter(|p| p.0 == name).map(|p| first(p.1)).filter(|id| id != mob)
+}
+
+// Up to 1.14.4 a game leaves out what is behind a dot one sees half through and drawn later. 1.14 draws by a hash of the number, and those before it what came first.
+@test
+fn what_one_sees_half_through_is_drawn_last() ! Error {
+    for client in [107, 340, 404, 477, 480, 498, 573, 754] {
+        let hashes = client >= 477 and client < 573
+        var c = joined(client, 8usize)
+        // Four layers of three parts, of which the second is its wind, and its name.
+        _ = c.spawns_a("breeze", 5, 0.0)
+        var all = c.is_told(5, 0, "Gale", 0)
+        all.extend(c.waits(3))
+        let (came, dressed) = (whose(all, "spawn_entity", 5), whose(all, "entity_equipment", 5))
+        assert(came.len() == 13 and dressed.len() == 12, "{client}")
+        let wind = dressed[3..6]
+        assert(came[10..] == wind, "{client} {came} {dressed}")
+        if hashes { for id in came { assert(drawn_late(id) == wind.contains(id) and drawn_early(id) != wind.contains(id), "{client} {id}") } }
+        var row = came.copy()
+        row.sort()
+        assert((row[12] - row[0] < 18) != hashes, "{client} {row}")
+        // They are the mob's as any others: it is clicked on them, and with a new name they all go and others come, of which the tenth is that name.
+        for id in came {
+            var r = Reader.new(c.clicks(id, [0, 1]))
+            assert((try r.varint()) == 5 and r.rest() == [0, 1], "{client}")
+        }
+        let again = c.is_told(5, 0, "Gust", 0)
+        assert(ids_gone(again).filter(|id| came.contains(id)).len() == 13, "{client}")
+        assert(first(again[again.len() - 1].1) == whose(again, "spawn_entity", 5)[9], "{client}")
+        _ = c.waits(3)
+        // A cube has its outside first in its look. Each time it comes it has other numbers.
+        for _ in 0..50 {
+            all = c.spawns_a("sulfur_cube", 6, 0.0)
+            all.extend(c.gets("entity_metadata", one_entry_of(6, 0, 0, 0)))
+            all.extend(c.waits(3))
+            let (parts, worn) = (whose(all, "spawn_entity", 6), whose(all, "entity_equipment", 6))
+            assert(parts.len() == 2 and parts == [worn[1], worn[0]], "{client} {parts} {worn}")
+            assert(not hashes or (drawn_early(parts[0]) and drawn_late(parts[1])), "{client} {parts}")
+            var w = Writer.new()
+            for n in [1, 6] { w.varint(n) }
+            assert(c.gets("entity_destroy", w).len() == 1, "{client}")
+        }
+    }
 }
 
 @test

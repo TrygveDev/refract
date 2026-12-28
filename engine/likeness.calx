@@ -28,7 +28,7 @@ import likeness_gear.{Worn}
 import mappings.mobs.{MOBS, NEWEST}
 import mounts.{STEERED}
 import nbt.tag.{Form, skip}
-import puppets.{BESIDE, Hand, Puppet, RED, Stand, Strings, WHITE, looks_like}
+import puppets.{BESIDE, BY_HASH, Hand, Puppet, RED, SORTED, Stand, Strings, WHITE, drawn_early, drawn_late, looks_like}
 import std.java.math.{cos}
 import steps.s777_778.items.{Items}
 import steps.s777_778.maps.{Maps}
@@ -236,6 +236,11 @@ const OTHER_HAND: u8 = 1
 /// What a client that lacks these mobs has behind their parts, where nobody sees it. Their stand-ins make something by themselves that is seen all the same: a blaze smokes and
 /// crackles (`Blaze.aiStep`), and an enderman is in a purple cloud (`EnderMan.aiStep`). These are of about the size and make nothing.
 const HIDES: [(str, str); 2] = [("breeze", "skeleton"), ("warden", "iron_golem")]
+/// The layer of a mob that one sees half through, by its place in the pack's look: the wind of a breeze, the outside of a cube and the spots that shine on a warden. Up to 1.14.4 a game
+/// leaves out what is behind such a dot and drawn later, so all else of the mob comes before it: up to 1.13.2 it arrives first, and from 1.14 on its number says so (`BY_HASH`).
+const HALF_SEEN: [(str, usize); 3] = [("breeze", 1), ("sulfur_cube", 0), ("warden", 1)]
+/// More numbers than there are between two that are `drawn_late`.
+const APART: i32 = 8192
 /// Where the data begins that not every mob has (`Mob`). From there on each kind has its own: a warden how angry it is, a number, where a golem has its flags.
 const OWN_DATA: u8 = 16
 /// And the slot of what a mob wears on its body, which with a cube is what it has inside.
@@ -271,6 +276,8 @@ pub struct Likenesses {
     says: List<Says?>
     /// Which mob is another one behind its parts, and which one (`HIDES`).
     hides: List<(i32, i32)>
+    /// And of which mob one sees half through which layer (`HALF_SEEN`).
+    halves: List<(i32, usize)>
     moves: Moves
     display: i32
     stand: i32
@@ -378,6 +385,8 @@ struct Body {
     /// The first of its IDs, or 0 while its parts aren't shown, and that of its carrier. The second is its name's, and the displays have the others.
     first: i32 = 0
     carrier: i32 = 0
+    /// Its IDs in the same order if they aren't one after the other (`Likeness.numbered`).
+    numbers: List<i32> = []
     red: i64 = 0
     dead: bool = false
     said: Said = Said {}
@@ -469,10 +478,11 @@ pub struct Likeness {
     trusted: i64 = 0
 }
 
-/// A display of a mob: its ID, its shape and which of that one's bones it is, its model, which item has that if that goes by wear, its model in red or 0, how much
+/// A display of a mob: its ID, which of the mob's layers it is of, its shape and which of that one's bones it is, its model, which item has that if that goes by wear, its model in red or 0, how much
 /// larger the mob is than its shape, whether it shines, and whether it is of something the mob wears.
 struct Shown {
     id: i32
+    layer: usize
     shape: usize
     bone: usize
     number: i32
@@ -671,14 +681,14 @@ impl Likeness {
     // The displays of a mob.
     fn parts(self, b: Body) -> List<Shown> {
         var out = List<Shown>()
-        var id = b.first + 2
-        for (l, fit) in self.layers(b) {
+        var k = 2
+        for (n, (l, fit)) in self.layers(b).enumerate() {
             let many = if l.family != 0 { l.family } else { i32.wrap(self.sheets[l.shape].bones.len()) }
             for (i, bone) in self.sheets[l.shape].bones.enumerate() {
                 let model = if l.number == INSIDE { INSIDE } else { l.number + l.place(i) }
                 let colored = if l.dyed { model + b.dye * many } else { model }
-                if not bone.is_empty() { out.push(Shown { id: id, shape: l.shape, bone: i, number: colored, item: l.item, red: if l.reddens { colored + many * (if l.dyed { DYES } else { 1 }) } else { 0 }, by: (fit ?? Fit {}).by, shines: l.shines, worn: fit == none or l.stays }) }
-                id += 1
+                if not bone.is_empty() { out.push(Shown { id: number_of(b, k), layer: n, shape: l.shape, bone: i, number: colored, item: l.item, red: if l.reddens { colored + many * (if l.dyed { DYES } else { 1 }) } else { 0 }, by: (fit ?? Fit {}).by, shines: l.shines, worn: fit == none or l.stays }) }
+                k += 1
             }
         }
         return out
@@ -688,7 +698,7 @@ impl Likeness {
     fn shown_by(self, b: Body) -> List<i32> {
         var out = self.drawn(b)
         if b.carrier == b.first { out.push(b.first) }
-        if not b.name.is_empty() { out.push(b.first + 1) }
+        if not b.name.is_empty() { out.push(number_of(b, 1)) }
         return out
     }
 
@@ -700,13 +710,27 @@ impl Likeness {
     }
 
     // The stand of the hand that is number `k` of those there are stands for. They have the last IDs.
-    fn hand_of(self, b: Body, k: usize) -> i32 { return b.first + self.count(b) - i32.wrap(b.hands.len()) + i32.wrap(k) }
+    fn hand_of(self, b: Body, k: usize) -> i32 { return number_of(b, self.count(b) - i32.wrap(b.hands.len()) + i32.wrap(k)) }
 
     // How many IDs a mob takes: its carrier, its name and a display for each bone.
     fn count(self, b: Body) -> i32 {
         var n = 2
         for (l, _) in self.layers(b) { n += i32.wrap(self.sheets[l.shape].bones.len()) }
         return n + i32.wrap(b.hands.len())
+    }
+
+    // Takes the IDs of a mob that a client draws by their hashes, so that what one sees half through, its layer `veil`, comes after all else of it. Each is larger than the one before.
+    fn numbered(mut self, b: Body, veil: usize) -> List<i32> {
+        var late = [false, false].to_list()
+        for (n, (l, _)) in self.layers(b).enumerate() { for _ in 0usize..self.sheets[l.shape].bones.len() { late.push(n == veil) } }
+        for _ in 0usize..b.hands.len() { late.push(false) }
+        var out = List<i32>()
+        for one in late {
+            while not (if one { drawn_late(self.next) } else { drawn_early(self.next) }) { self.next += 1 }
+            out.push(self.next)
+            self.next += 1
+        }
+        return out
     }
 
     // How many displays a mob has, or would have. One that moves by the clock is told of all the time, so each of its displays costs as much as two.
@@ -807,6 +831,7 @@ pub fn likenesses(client: i32, server: i32, packets: List<str>, back: List<str>,
         items: Items.new(names),
         says: MOBS.to_list().map(|m| says(m.0, client)),
         hides: hides,
+        halves: HALF_SEEN.to_list().map(|h| (i32.wrap(kind(h.0) ?? MOBS.len()), h.1)),
         moves: moves(packets),
         display: i32.wrap(display),
         stand: i32.wrap(armor_stand),
@@ -1512,9 +1537,16 @@ impl Likenesses {
         let look = b.look else return
         b.gear = b.wears.of(m.looks[look].gear)
         b.hands = self.hands(m, b)
-        if m.next > BOAT_IDS.0 - m.count(b) { m.next = MOB_IDS.0 }
+        let veil = if self.client >= BY_HASH and self.client < SORTED { self.half_of(b.kind) } else { none }
+        if m.next > BOAT_IDS.0 - m.count(b) * (if veil != none { APART } else { 1 }) { m.next = MOB_IDS.0 }
         b.first = m.next
-        m.next += m.count(b)
+        b.numbers = []
+        if let layer = veil {
+            b.numbers = m.numbered(b, layer)
+            b.first = b.numbers[0]
+        } else {
+            m.next += m.count(b)
+        }
         let parts = m.parts(b)
         if parts.is_empty() {
             b.first = 0
@@ -1593,16 +1625,25 @@ impl Likenesses {
         if b.flags & GLOWS != 0 { self.glow(m, b, mut out) }
     }
 
+    // Which layer of a mob one sees half through, if there is one.
+    fn half_of(self, kind: i32) -> usize? {
+        for (its, layer) in self.halves { if its == kind { return some(layer) } }
+        return none
+    }
+
     // Puts armor stands where the parts are.
     fn raise(self, m: Likeness, id: i32, b: mut Body, parts: List<Shown>, out: mut List<Drawn>) {
         b.puppet = Puppet.of(b.at, b.head, b.pitch)
+        let veil = self.half_of(b.kind)
         for p in parts {
             let (bones, by_box) = (m.sheets[p.shape].bones.copy(), self.client >= LIT_BY_BOX)
             let at = joints(bones)[p.bone]
-            b.puppet.stands.push(if p.number == INSIDE { Stand.of_block(p.id, b.baby) } else { Stand.new(p.id, is_small(bones[p.bone], at, by_box), is_thin(bones[p.bone], at, by_box), p.shines) })
+            var stand = if p.number == INSIDE { Stand.of_block(p.id, b.baby) } else { Stand.new(p.id, is_small(bones[p.bone], at, by_box), is_thin(bones[p.bone], at, by_box), p.shines) }
+            stand.last = veil == some(p.layer)
+            b.puppet.stands.push(stand)
         }
         for (n, k) in b.hands.enumerate() { b.puppet.stands.push(Stand.holding(m.hand_of(b, n), self.is_like(b, LIKE_AN_ALLAY), which_hand(k))) }
-        if not b.name.is_empty() { b.puppet.stands.push(Stand.bare(b.first + 1)) }
+        if not b.name.is_empty() { b.puppet.stands.push(Stand.bare(number_of(b, 1))) }
         let yaw = degrees_to_angle(f32.nearest(b.body))
         b.placed = self.stance(m, b, TICKS)
         b.posed = b.placed
@@ -1611,7 +1652,7 @@ impl Likenesses {
         let (turns, _) = stood(m, b, b.at, around(1, 0.0), b.placed)
         self.strings.arrive(mut b.puppet, places, turns, yaw, m.now, mut out)
         b.called = m.calls(b)
-        if not b.name.is_empty() { self.strings.name(b.first + 1, b.name, b.called, mut out) }
+        if not b.name.is_empty() { self.strings.name(number_of(b, 1), b.name, b.called, mut out) }
         b.dressed = m.now + PACE
         // One that has just come has nothing to be seen of until then, so that it doesn't change before the player's eyes.
         if m.now - b.came < PACE {
@@ -1670,7 +1711,7 @@ impl Likenesses {
         self.walk(m, mut b, mut out)
         if m.calls(b) != b.called {
             b.called = not b.called
-            self.strings.name(b.first + 1, [], b.called, mut out)
+            self.strings.name(number_of(b, 1), [], b.called, mut out)
         }
         let falls = b.dead and m.now - b.died <= i64(FALLS) + 1
         self.strings.size(mut b.puppet, b.dead, self.client >= LIT_BY_BOX, m.now, mut out)
@@ -2050,6 +2091,9 @@ fn fallen(m: Likeness, b: Body, more: f64) -> [f64; 4] {
     if not b.dead { return around(2, 0.0) }
     return around(2, -((f64.nearest(m.now - b.died) + more) / 20.0 * 1.6).max(0.0).min(1.0).sqrt() * PI / 2.0)
 }
+
+// ID `k` of those a mob has: that of its carrier, that of its name, and then one for each bone and each hand.
+fn number_of(b: Body, k: i32) -> i32 { return if b.numbers.is_empty() { b.first + k } else { b.numbers[usize.wrap(k)] } }
 
 // How long a golem at nothing takes from one tenth tick of what it does by itself to the next. Each has a time of its own, or all of them would do it at once.
 fn rests_of(b: Body) -> i64 { return RESTS + i64(b.first & 31) + RESTS_TENTH }
