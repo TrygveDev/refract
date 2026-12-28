@@ -113,12 +113,18 @@ An anvil shows the real item name even when you see a stand-in. You can rename t
 
 ## Blocks that take items without a window
 
-You can put items in these blocks and take them out even when you see a plain block.
+You can put items in these blocks and take them out even if your game lacks the block. You can use all six slots of a chiseled bookshelf.
 
-- Decorated pots look like a plain block before 1.19.4.
-- Chiselled bookshelves look like a plain block before 1.20. You can use all six slots. With the pack you can see the books on 1.14 to 1.18.2.
-- Shelves look like a plain block before 1.21.9. You can see what is on them. Items sit in place from 1.19.4 and hover in front on older versions.
-  On 1.21.9 to 26.3 you also see items your game lacks.
+**Without the pack**
+
+- Before 1.19.4, decorated pots look like plain blocks.
+- Before 1.20, chiseled bookshelves look like plain blocks.
+- Before 1.21.9, shelves look like open trapdoors made of the same wood.
+
+**With the pack**, you can see all three blocks with their own textures up close from 1.9 on. Chiseled bookshelves also show their books.
+
+With or without the pack, you can see the items on shelves. They sit in place from 1.19.4 and hover in front on older versions.
+On 1.21.9 to 26.3 you also see items your game lacks.
 
 Your game may try to use the item in your hand or off hand after the block has already taken the click.
 Refract asks Calcite to ignore the rest of that click. Otherwise you could put an ender pearl in a pot and throw another one,

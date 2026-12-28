@@ -97,7 +97,7 @@ function kept (reports) {
 }
 
 /** Why the pack lets fewer items be used like the real ones there. */
-export const PACKED = 'On 1.9 to 1.13.2 the pack shows newer items as tools. Your game stacks them one at a time and moves your hand late. The server still uses the item correctly.'
+export const PACKED = 'On 1.9 to 1.13.2 the pack shows newer items as tools. Those tools do not stack. Your hand moves late. The server still uses the item correctly.'
 
 // The faults of a stand-in, each with its heading and what it means to a player.
 const OF_A_STAND_IN = {

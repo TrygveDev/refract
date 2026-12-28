@@ -97,7 +97,7 @@ export function blocksPage (all, none = withoutForm(all)) {
     '- **Act the same** counts blocks that match in every state we check. A difference of one pixel counts. A smaller one does not.',
     '- **No block has its form** counts blocks with at least one state where no block in your version matches both the collision shape and the outline.',
     '  We [exclude most of these](COMPATIBILITY.md#what-isnt-counted) in whole or in part. If we could get closer, we still count the difference as missing.', '',
-    'Before 1.13, the game works out how fences connect, stairs turn and doors open. From 1.9 it also lowers gates between walls.',
+    'Before 1.13, the game works out how fences connect, stairs turn and doors open. On 1.9 to 1.12.2 it also lowers gates between walls.',
     'We skip the states the game works out itself. We leave out digging time because your game gets the speed from the server.', '',
     line(['Version', 'Act the same', 'No block has its form', ...ACTS.map(a => WORDS[a][0])]), `|---|${'---:|'.repeat(ACTS.length + 2)}`,
     ...rows.map(({ ids, cells }) => line([versions(ids), ...cells])), '',
@@ -114,7 +114,7 @@ export function blocksPage (all, none = withoutForm(all)) {
     'Refract shows underwater plants as water because no older block would keep the water around them. In older games your crosshair also passes through fire.',
     'You cannot aim at these blocks. We count them under **Another outline** too.', '',
     'We leave out light blocks. Refract shows them as air or water. Even on 26.4.1 you need a light block in your hand to aim at one.', '',
-    'With the pack you can see underwater plants from 1.9 on. Through 1.12.2 you can still click to pick them up.',
+    'With the pack you can see underwater plants from 1.9 on. Through 1.12.2 you can still click to break them.',
     '[Refract checks what you saw](dev/LEGACY_TEXTURES.md#18-to-1122).', '',
     ...table((id, name) => reach.get(id).has(name))
   ].join('\n').trimEnd() + '\n'
