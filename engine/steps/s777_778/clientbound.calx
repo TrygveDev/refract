@@ -219,8 +219,8 @@ impl Handler<Store> for VehiclePut {
     }
 }
 
-/// `entity_metadata`: the zombie family's `frostbite_conversion` left out, IDs in values
-/// mapped.
+/// `entity_metadata`: a zombie that turns into a frostbite as one that turns into a drowned
+/// (`Store.metadata_index`), IDs in values mapped.
 pub struct EntityMetadata {}
 
 impl Handler<Store> for EntityMetadata {
@@ -229,13 +229,7 @@ impl Handler<Store> for EntityMetadata {
         ctx.w.varint(entity)
         loop {
             let entry = try next(mut ctx.r) else break
-            let index = ctx.store.metadata_index(entity, entry.index)
-            if index < 0 {
-                var scrap = Writer.new()
-                try value(ctx.store.down, entry.serializer, mut ctx.r, mut scrap)
-                continue
-            }
-            ctx.w.u8(u8.wrap(index))
+            ctx.w.u8(u8.wrap(ctx.store.metadata_index(entity, entry.index)))
             ctx.w.varint(entry.serializer)
             try value(ctx.store.down, entry.serializer, mut ctx.r, mut ctx.w)
         }
