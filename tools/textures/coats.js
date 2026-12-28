@@ -12,7 +12,7 @@ import { alike as same } from '../blocks/boxes.mjs'
 import { gray, paint } from './blocks.js'
 import { itemId } from './data.js'
 import { leans as offBy } from './facts.js'
-import { BRIGHT, ONE_SIDE, bare, lastOf, resolve, shaped, text, turnedBy } from './files.js'
+import { BRIGHT, FLAT_X, FLAT_Z, ONE_SIDE, bare, lastOf, resolve, shaped, text, turnedBy } from './files.js'
 import { DEFINED, NAMED } from './items.js'
 import { moved as shifted } from './shapes.js'
 import { LID, TURNS, UPRIGHT, modelOf, packed, turnsOf, wayOf } from './shown.js'
@@ -59,7 +59,7 @@ const NEARER = 573
 // filled the other's holes and a plant looked fuller than it is. There it has one of them, unless a stand-in lies under it, which that one alone wouldn't hide from the other side.
 // And as those of a plant lean to neither side, the game gives them 0.74 of their light, where a block of leaves has all of it. So their pictures are as much brighter (`lit`).
 const once = ({ protocol }, under) => protocol < NEARER && !!under?.carrier
-// From 1.15 on it has some two thirds, one of two crossed planes less than the other (`minecraft_mix_light` in `light.glsl`, 1.17.1 jar, and seen in 1.16.5 to 1.19.3).
+// So it is from 1.15 on (`minecraft_mix_light` in `light.glsl`, 1.17.1 jar, and seen in 1.16.5 to 1.19.3).
 const dims = protocol => protocol >= NEARER && protocol < DISPLAYS
 const BACKS = { down: 'up', south: 'north', east: 'west' }
 
@@ -72,11 +72,18 @@ function backs ({ from, to, faces }, turn) {
   })
 }
 
-// Whether all of a model is leaves that stand upright, turned by 45 degrees.
+// Whether an element is a leaf that stands upright, turned by 45 degrees, and whether all of a model is.
+const isLeaf = ({ from, to, faces, shade, rotation: r }) => shade === false && r?.axis === 'y' && Math.abs(r.angle) === 45 && Object.keys(faces).every(s => AXIS[s] !== 1 && from[AXIS[s]] === to[AXIS[s]])
 function leafy (jar, model) {
   const { elements = [] } = resolve(jar, model)
-  return elements.length > 0 && elements.every(({ from, to, faces, shade, rotation: r }) => shade === false && r?.axis === 'y' && Math.abs(r.angle) === 45 && Object.keys(faces).every(s => AXIS[s] !== 1 && from[AXIS[s]] === to[AXIS[s]]))
+  return elements.length > 0 && elements.every(isLeaf)
 }
+
+// Such a leaf looks as much to the north or south as to the east or west, and a game takes for its light the one that its rounding comes to (`FaceBakery.calculateFacing`). To the north
+// and south that is 0.74 and to the others 0.5. So here a leaf lies the way that comes to the north or south, as the games' own classes answer for a cross that is `GROW` larger: all do up to 1.12.2.
+const flat = protocol => protocol < 393 || protocol >= DISPLAYS ? 0 : protocol < 477 ? FLAT_Z : FLAT_X
+// What `turnedBy` leaves out of the model of `parts`, or does to it.
+const worn = (files, parts) => (parts.some(p => p.once) ? ONE_SIDE : 0) + (parts.some(p => resolve(files.newest, p.model).elements?.some(isLeaf)) ? flat(files.protocol) : 0)
 
 // How far a dot of the stand-in may be from one of the coat and still lie under it, in sixteenths of a block. A dot is one wide.
 const NEAR = 0.75
@@ -686,7 +693,7 @@ function dress (files, part) {
   // are the two sides of mud bricks that have their picture mirrored.
   if (files.protocol < DISPLAYS && left.every(onEdge)) {
     for (const side of SIDES.keys()) if (left.some(s => s.side === side)) out.push(rest(files, part, 63 & ~(1 << side), side + 1))
-  } else out.push(rest(files, part, SIDES.reduce((all, side, i) => all | (own[side] ? 1 << i : 0), part.once ? ONE_SIDE : 0), 0))
+  } else out.push(rest(files, part, SIDES.reduce((all, side, i) => all | (own[side] ? 1 << i : 0), worn(files, [part])), 0))
   return out
 }
 
@@ -769,7 +776,7 @@ function together (files, parts) {
   // Two that call different pictures the same can't be one.
   if (all.some(d => Object.entries(d.pictures).some(([key, picture]) => pictures[key] !== picture))) return parts.flatMap(p => dressed(files, p))
   const [one, ...more] = all.map(({ file, how, x, y }) => ({ file, how, x, y }))
-  const without = parts.some(p => p.once) ? ONE_SIDE : 0
+  const without = worn(files, parts)
   const mark = createHash('sha1').update(JSON.stringify([one, ...more, ...without ? [without] : []])).digest('hex').slice(0, 7)
   files.put(`assets/refract/models/coat/${mark}.json`, turnedBy(one.file, one.how, one.x, one.y, GROW, without, more))
   const own = `coat/${bare(parts[0].model).replace(/^block\//, '')}_${mark}`

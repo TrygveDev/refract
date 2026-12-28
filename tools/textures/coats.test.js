@@ -198,8 +198,10 @@ test('a leaf that a stand wears is as much brighter as the game makes it darker,
     return [turned.without, [...files.files].filter(([path]) => path.endsWith('.png')).map(([path, f]) => [path, f.kind])]
   }
   const [bright, plain] = [[['assets/refract/textures/block/dripleaf_stem_bright.png', 12]], [['assets/minecraft/textures/block/dripleaf_stem.png', 1]]]
-  assert.deepEqual([made(498, { as: 5, carrier: true }), made(498, { as: 5 })], [[64, bright], [0, plain]])
-  assert.deepEqual([made(573, { as: 5, carrier: true }), made(761, { as: 5 })], [[0, bright], [0, bright]])
+  assert.deepEqual([made(498, { as: 5, carrier: true }), made(498, { as: 5 })], [[64 + 256, bright], [256, plain]])
+  assert.deepEqual([made(573, { as: 5, carrier: true }), made(761, { as: 5 })], [[256, bright], [256, bright]])
+  // It lies so that the game takes it to look north or south, which is in x from 1.14 on and in z on 1.13. Before that it looks there either way.
+  assert.deepEqual([made(404, { as: 5, carrier: true }), made(340, { as: 5, carrier: true })].map(([without]) => without), [64 + 512, 64])
   // One dot of it, from the front alone, is what the pack's check looks for then.
   const [both, one] = [false, true].map(once => seen(newest, parts('dripleaf_stem'), newest, once).form.spots)
   assert.ok(one.length * 2 === both.length && both.length > 0)

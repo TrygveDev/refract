@@ -56,11 +56,14 @@ export const pieces = (file, how, pictures, more = []) => ({ kind: 5, file, how,
 /**
  * The model in `file` turned by `x` and `y` as a blockstates file does, with every element larger by `grow` thousandths of a sixteenth on each side and
  * without what only a block has. `how` says as engine/textures/turned.calx reads it how the pictures are turned first, and `without` which sides of the
- * block go, a bit for each, `ONE_SIDE` in it that a leaf has a picture on one side only, and `BRIGHT` that what it draws without shade goes. The models `more`, [{ file, how, x, y }],
+ * block go, a bit for each, `ONE_SIDE` in it that a leaf has a picture on one side only, and `BRIGHT` that what it draws without shade goes. With `FLAT_X` or
+ * `FLAT_Z` in it an upright plane from corner to corner is flat in that direction before it leans. The models `more`, [{ file, how, x, y }],
  * become part of it.
  */
 export const ONE_SIDE = 64
 export const BRIGHT = 128
+export const FLAT_X = 256
+export const FLAT_Z = 512
 export const turnedBy = (file, how, x, y, grow, without, more = []) => ({ kind: 6, file, how, turn: x / 90 + y / 90 * 4, grow, without, ...more.length && { more: more.map(m => m.file), turns: more.map(m => [m.how, m.x / 90 + m.y / 90 * 4]) } })
 
 /**
