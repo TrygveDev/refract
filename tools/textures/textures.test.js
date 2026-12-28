@@ -623,6 +623,15 @@ test('what a player waits for looks another way once it is there, on every versi
   }
 })
 
+test('the upper half of a small pitcher crop is nothing, up to 1.21.4', () => {
+  // As in 26.4.1. On anything else a player would see a frame with nothing in it, and could break it.
+  for (const protocol of CLIENTS.flatMap(c => c.protocols).filter(p => p < 770)) {
+    const [down, { looks, under }] = [below(protocol), shownOn(protocol)]
+    const on = new Map([...looks, ...under])
+    for (const [id, { half, age }] of states(blocks.get('pitcher_crop'))) if (half === 'upper' && age < 3) assert.equal(down[on.get(id) ?? id], 0, `protocol ${protocol}`)
+  }
+})
+
 test('before 1.13 a sapling is aimed at like a sapling', () => {
   for (const protocol of [110, 210, 315, 340]) {
     const [down, on] = [below(protocol), new Map(shownOn(protocol).looks)]
