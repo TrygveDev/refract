@@ -1557,6 +1557,13 @@ fn a_street_of_signs_comes_and_goes_a_few_at_a_time() {
             assert(laid.signs_left == (n == 16))
         }
         assert(not laid.due() and laid.shown.len() == 52usize)
+        // The player opens one beside them and is done with it, and walks a little between. The others stay as they are.
+        let one = Position { x: 3, y: 65, z: 2 }
+        for (x, on) in [(0.5, true), (0.5, false), (1.5, true), (1.5, false)] {
+            laid.bares(one, on)
+            laid.went((x, 64.0, 0.5))
+            assert(swapped(laid.look()) == (if on { 0 } else { 1 }, if on { 1 } else { 0 }) and laid.swaps(one) != on, "{client}: {on}")
+        }
         // The player opens one, and is far away before the others are bare. That one doesn't wait for them.
         laid.went((-60.5, 64.0, 0.5))
         assert(swapped(laid.look()) == (0, 16) and laid.signs_left)
