@@ -216,6 +216,8 @@ export default {
     Object.assign(detail, { known: book.known.length, ms: book.changed - from, declared: book.declared - declared })
     const least = protocol < 393 ? 400 : 1200
     if (detail.known < least) ctx.problem(`the client knows ${detail.known} of the server's ${detail.server} recipes`)
+    // This player stands still, so for a second at a time the client has nothing to say.
+    if (detail.ms > 6000) ctx.problem(`all recipes together took ${detail.ms} ms to come`)
     if (protocol < 768) for (const f of new Set(book.faults.splice(0))) ctx.problem(f)
     // The filter over the whole book, for a player with cobblestone only.
     if (protocol >= 393 && protocol < 768) {

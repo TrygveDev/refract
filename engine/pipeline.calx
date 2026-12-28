@@ -1339,6 +1339,8 @@ pub struct Translator {
     // Whether there is anything of either: every packet asks, and a flag costs none of them a call.
     portioned: bool = false
     late_work: i64? = none
+    // Whether the host was asked to come back for what is left of them.
+    called: bool = false
     // The bytes the steps of this call have handled of what can't wait.
     busy: i64 = 0
     // `Late.weight` of the one in hand.
@@ -2068,6 +2070,12 @@ impl Translator {
             self.later.settle()
         }
         self.late_work = none
+        // A game whose player stands still says nothing for up to a second, and every recipe there is takes some thirty calls.
+        if not self.later.is_empty() and not self.called {
+            self.called = true
+            out.wakes = true
+            out.wakes_each = true
+        }
     }
 
     // Sends the client one of the many packets that are alike (`alike.calx`).
@@ -2799,7 +2807,10 @@ impl Translator {
     }
 
     /// The host can't come back for what `Output.wakes` asked, so it may be asked again.
-    pub fn unwoken(mut self) { self.likeness.unwoken() }
+    pub fn unwoken(mut self) {
+        self.called = false
+        self.likeness.unwoken()
+    }
 
     // Has the host come back if a mob that is shown as it is goes on by itself.
     fn wakes(mut self, l: Likenesses, out: mut Output) {
@@ -3506,6 +3517,7 @@ impl Translator {
                 Effect.Sheets(sheets) => if let err(_) = self.likeness.hear(sheets.copy()) { self.likeness.clear() },
                 Effect.Haunts(on) => self.likeness.haunt(on),
                 Effect.Woke => {
+                    self.called = false
                     self.likeness.woke(self.digger.now)
                     if self.doings.woken(self.digger.now) { self.moves_at = self.digger.now }
                     // A beat asks by itself, but there may have been one in this tick.

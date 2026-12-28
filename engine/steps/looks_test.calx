@@ -3338,6 +3338,35 @@ fn an_older_recipe_book_shows_what_can_be_made_with_newer_items() ! Error {
 }
 
 @test
+fn a_long_recipe_book_comes_to_a_player_who_stands_still() {
+    for client in [404, 767] {
+        var rig = Rig.new(client, "newer_textures = false")
+        rig.login()
+        var w = Writer.new()
+        w.varint(1500)
+        for id in 0..1500 {
+            // Without a shape, of a stick, and it makes one.
+            for v in [id, 0, 1, 4, STICK_ITEM, 4, STICK_ITEM, 0, 0, 0, 0, 0] { w.varint(v) }
+        }
+        w.bool(true)
+        var got = rig.server("recipe_book_add", w)
+        var asks = 0
+        // Nobody but the host says anything, and it comes back three times for each time it is asked.
+        while not got.contains(String("unlock_recipes")) {
+            assert(rig.out.problems.is_empty() and rig.out.wakes and asks < 20, "{client}: {asks} {rig.out.problems}")
+            asks += 1
+            for last in [false, false, true] {
+                w = Writer.new()
+                w.raw(wake_message(last))
+                got.extend(rig.server("custom_payload", w))
+                if not last and not got.contains(String("unlock_recipes")) { assert(not rig.out.wakes) }
+            }
+        }
+        assert(got.contains(String("declare_recipes")) and asks > 0, "{client}: {got}")
+    }
+}
+
+@test
 fn the_packs_were_made_for_these_stand_ins() {
     for pack in packs() {
         let first = below(pack.protocols[0], Registry.Item)
