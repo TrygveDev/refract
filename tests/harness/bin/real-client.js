@@ -74,7 +74,8 @@ scenarios. Linux only. Writes logs, screenshots, report.json and summary.md to -
                         while the packs are still being made. late: the same, and they take so long that
                         the game asks in the middle of the scene, at its step 'question'. asked and by-hand: for scenes about the
                         message on 1.8. sounds: say yes, on a server where somebody with that version has been
-                        before, so the pack with the newer sounds is there too. The settings have to turn the
+                        before, so the pack with the newer sounds is there too. sounds-once: the
+                        same, and the first download breaks off. The settings have to turn the
                         packs on for the version, and but for yes, no, broken and once trace what is sent
   --slot <n>            picks the ports, default 100`
 
@@ -295,6 +296,8 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     if (pack) {
       const wrong = []
       if (gate.packs.length !== want.fetched) wrong.push(`the client fetched ${gate.packs.length} of Refract's packs, not ${want.fetched}`)
+      // Refract offers the one that broke off once more, and not the textures alone.
+      if (pack.breaks && pack.sounds && new Set(gate.packs).size !== want.fetched - pack.breaks) wrong.push(`the client fetched ${gate.packs.join(', ')}: another one after the one that broke off`)
       const at = (line) => server.lines.findIndex(l => line.test(l))
       if (early && at(READY) >= 0 && at(READY) < at(joined)) wrong.push('the packs were ready before the client joined')
       if (client.lines.some(l => DROPPED.test(l))) wrong.push('the client dropped all packs, as it could not read one')

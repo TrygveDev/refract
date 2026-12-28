@@ -272,13 +272,16 @@ test("who comes before Refract's pack is made gets it beneath the server's own w
 })
 
 test('only who comes when the packs are ready can be played with without the trace', () => {
-  assert.deepEqual(ANSWERS.filter(answer => !readsTrace(kindOf(answer))), ['yes', 'no', 'broken', 'once'])
+  assert.deepEqual(ANSWERS.filter(answer => !readsTrace(kindOf(answer))), ['yes', 'no', 'broken', 'once', 'sounds-once'])
 })
 
 test('the newer sounds come in the one pack a game holds, or beside it with the same question', () => {
   const sounds = true
   for (const version of ['1.9.4', '1.16.5', '1.20.2']) assert.deepEqual(expected(version, 'sounds', { sounds }), { early: 0, late: 1, unasked: 0, fetched: 1 }, version)
   for (const version of ['1.20.4', '26.2']) assert.deepEqual(expected(version, 'sounds', { sounds }), { early: 0, late: 1, unasked: 0, fetched: 2 }, version)
+  // The one that breaks off comes once more.
+  assert.deepEqual(kindOf('sounds-once'), { answer: 'once', sounds: true, comes: null, breaks: 1 })
+  assert.deepEqual(['1.16.5', '1.20.2', '1.20.4', '26.2'].map(version => expected(version, 'once', { sounds, breaks: 1 }).fetched), [2, 2, 3, 3])
   // Beside a server's own pack too.
   assert.deepEqual(expected('1.16.5', 'own', { sounds }), { early: 1, late: 0, unasked: 0, fetched: 1, own: 0 })
   assert.deepEqual(expected('1.20.4', 'own', { sounds }), { early: 1, late: 0, unasked: 0, fetched: 2, own: 1 })
