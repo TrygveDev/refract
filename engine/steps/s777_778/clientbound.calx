@@ -17,7 +17,7 @@ import steps.s777_778.items.{SetOf}
 import steps.s777_778.looks.{send_alike}
 import steps.s777_778.maps.{FALLING_BLOCK, MENU_JUKEBOX, Maps, PLAYER_778, SILENT_777, is_fire, poi}
 import steps.s777_778.laid.{Coated}
-import steps.s777_778.lights.{ALONE, CHECKED, Glow}
+import steps.s777_778.lights.{ALONE, CHECKED, Glow, WITH_CHUNKS}
 import steps.s777_778.obstacles.{Found, set_in}
 import steps.s777_778.packs.{joined}
 import steps.s777_778.particles.{particle_for}
@@ -453,6 +453,9 @@ pub struct Second {}
 impl Handler<Store> for Second {
     fn run(ctx: mut Ctx<Store>) ! Error {
         if ctx.words.client <= ALONE { if let at = ctx.store.coats.place() { ctx.store.lights.fade(ctx.store.obstacles.fading(at, CHECKED), ctx.now()) } }
+        if ctx.words.client <= WITH_CHUNKS {
+            if let at = ctx.store.coats.place() { for (x, z) in ctx.store.lights.dim(ctx.store.obstacles.glaring(at, ctx.now()), ctx.now()) { ctx.resend_chunk(x, z) } }
+        }
         for (x, z) in ctx.store.lights.rest(ctx.now()) { ctx.resend_chunk(x, z) }
         ctx.r.copy_rest_to(mut ctx.w)
         if let near = ctx.store.springs.near(true) { ctx.ask_springs(near) }

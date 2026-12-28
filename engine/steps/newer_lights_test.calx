@@ -104,9 +104,37 @@ fn up_to_1_13_2_the_chunks_come_anew_once_a_second() {
         assert(late.chunks.contains((0, 0)) and late.chunks.contains((0, -1)) and late.lights.is_empty(), "{client}: {late.chunks.len()}")
         t.clock(161)
         assert(second(mut t, client).chunks.is_empty(), "{client}")
-        // A rod shines for them whatever they are told.
-        t.clock(500)
-        assert(put(mut t, client, 12, 12, ROD).chunks.is_empty(), "{client}")
+    }
+}
+
+@test
+fn a_rod_that_goes_as_a_torch_is_told_dark_once_a_minute() {
+    for client in [47, 110, 340, 404, 477, 754] {
+        let old = client <= 404
+        var t = translator(client)
+        t.clock(100)
+        assert(put(mut t, client, 8, 8, ROD).chunks.contains((0, 0)) == old, "{client}")
+        // Nobody knows yet where the player is.
+        for i in 0..60 {
+            t.clock(200 + i64(i) * 20)
+            assert(second(mut t, client).chunks.is_empty(), "{client}")
+        }
+        // Near it the chunks come together, sixty seconds apart. Far away none do, nor when the rod is gone.
+        for (x, there, times) in [(20.5, ROD, 3usize), (200.5, ROD, 0), (20.5, STONE, 0)] {
+            stands(mut t, client, x)
+            _ = put(mut t, client, 8, 8, there)
+            var sent = List<i64>()
+            for i in 0..180 {
+                let now = 4000 + i64(i) * 20
+                t.clock(now)
+                let chunks = second(mut t, client).chunks
+                if chunks.is_empty() { continue }
+                sent.push(now)
+                assert(chunks.len() == 5usize and chunks.contains((0, 0)), "{client}: {chunks}")
+            }
+            assert(sent.len() == (if old { times } else { 0usize }), "{client} at {x}: {sent}")
+            for i in 1usize..sent.len() { assert(sent[i] - sent[i - 1usize] == 1200, "{client}: {sent}") }
+        }
     }
 }
 
