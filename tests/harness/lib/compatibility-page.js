@@ -147,7 +147,7 @@ export function shortTable (rows) {
     line(['Version', 'Joins and plays', 'Blocks', 'Items', 'Mobs', 'Sounds', 'Use', 'What works differently']),
     '|---|:---:|---:|---:|---:|---:|---:|---|',
     ...rows.map(r => line([r.name, r.plays ? '✅' : '⚠️ not all of it', ...[r.blocks, r.items, r.mobs, r.sounds, r.use].map(share), r.words || 'Nothing'])), '',
-    `${colours}, rounded down. A row for several versions has the lowest number of them. **Use** is how many blocks, items and windows work just like on 26.4.1, the items without the pack.`,
+    `${colours}, rounded down. A row for several versions has the lowest number of them. **Use** is how many blocks, items and windows work just like on 26.4.1.`,
     `${TWICE}.`
   ].join('\n')
 }
@@ -185,7 +185,7 @@ export function page (results, numbers, facts) {
     'that is new in 26.4.1. It shows the most similar thing it has instead, and most of that works like the real thing.', '',
     '**Red means "looks or sounds different", not "doesn\'t work".** The columns from Blocks to Sounds say how much of 26.4.1 a player sees or hears as it really is.',
     'The three columns called "Use" say how much works just like on 26.4.1. The numbers are for players who said yes to',
-    '[the resource pack](../plugin/README.md#newer-textures) that the server offers them. Only "Use: items" is counted without the pack.',
+    '[the resource pack](../plugin/README.md#newer-textures) that the server offers them.',
     `They are rounded down: ${colours}.`, '',
     `**${TWICE}.**`,
     '1.8.7 to 1.8.9 crash on a server\'s resource pack until the player has made a folder for it. So Refract doesn\'t offer it to anybody on 1.8, and',
@@ -206,7 +206,8 @@ export function page (results, numbers, facts) {
     `- **Mobs**: of the ${count(of.mobs.of)} kinds of mobs, boats, arrows and everything else that moves, those that are themselves, or that [the pack shows](ENTITIES.md#with-the-pack) as they are. [Every one](ENTITIES.md).`,
     `- **Sounds**: of the ${count(of.sounds.of)} sounds, those a player hears with the same recordings, from their game or from the pack, which has them from a player's second visit on. A game plays the steps and the digging of its own player by itself, and there the block it shows decides. [Every sound](SOUNDS.md).`,
     `- **Use: blocks**: of the ${count(of.use.blocks.of)} blocks, those a player bumps into, aims at and breaks just as the server does, to the pixel. [What the others do](BLOCKS.md).`,
-    `- **Use: items**: of the ${count(of.use.items.of)} items, those that place, stack, wear out and are used like the real one for a player without the pack. [What the others do](ITEMS.md#stand-ins-that-arent-like-the-real-thing).`,
+    `- **Use: items**: of the ${count(of.use.items.of)} items, those that place, stack, wear out and are used like the real one. With the pack on 1.9 to 1.13.2 a newer item is held as a tool with a picture,`,
+    '  which stacks to one in that game and moves the hand late, so fewer count there, though the server does the thing all the same. [ITEMS](ITEMS.md#by-version) has the numbers without the pack beside these, and [what the others do](ITEMS.md#stand-ins-that-arent-like-the-real-thing).',
     `- **Use: windows**: of the ${of.use.windows.of} kinds of window, such as a chest or an anvil, those that open as themselves. The others open as another one and work. ▸ means that bots also played`,
     '  [every check of windows](WINDOWS.md#what-has-been-tried) on a release of that row.', '',
     'Blocks, items, mobs and sounds are counted in the tables Refract sends by, and read back as each version reads them. That is **schema-checked**: it says what reaches the game, not that somebody',
