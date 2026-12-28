@@ -103,7 +103,7 @@ And without it:
 - A shulker box says what is in it on 1.8 to 1.10.2, and a bundle on 1.8 to 1.16.5.
 - Items say more of what they say on 26.4.1, such as the title of a painting, the bees in a hive and the song of a data pack's disc.
 - Honey looks like honey on 1.8 and on 1.11 to 1.14.4, and an ominous bottle is dark up to 1.14.4. They looked like water or a pink potion in the hand.
-- With the pack, the recipe book shows newer ingredients as themselves on 1.13 to 26.2.
+- With the pack, the recipe book shows newer ingredients as themselves on 1.13 to 26.2, also for who takes the pack in the middle of a visit.
 - With the pack, cushions stack to 16 and go down at once on 1.14 to 26.2. The game laid down a carpet first.
 - What a creative player saved in their hotbar with the pack is still the right items in a visit without it, on 1.9 to 26.2.
 - With the pack, a chest stays in order while newer items are sorted fast on a slow line, on 1.9 to 1.13.2. They were back in their old place for up to a second.
