@@ -47,7 +47,7 @@ if neither its width nor its height is more than 35 % off, so that aiming and hi
 
 A player who has said yes to [the resource pack](../plugin/README.md#newer-textures) sees some mobs their game lacks as they really look, in place of the stand-in. That one is still there, though nobody sees it, so
 its size below goes on deciding what a click or a blow hits. [MOB_LOOKS](dev/MOB_LOOKS.md) says how it works. An ice ball
-needs none of that: it goes as a snowball, and that has the look of the item it carries.
+needs none of that: it goes as a snowball, or as an egg from 1.20.5 to 1.21.3, and those have the look of the item they carry.
 
 | Entity | Shown as itself on |
 |---|---|
@@ -207,7 +207,7 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Happy Ghast | 4 × 4 | 1.21.6 | Ghast (1.8 to 1.21.5) | yes |
 | Hoglin | 1.4 × 1.4 | 1.16 | Cow, **0.9 × 1.3** (1.8 to 1.8.9); Cow, **0.9 × 1.4** (1.9 to 1.9.4); Polar Bear (1.10 to 1.15.2) | yes |
 | Husk | 0.6 × 1.95 | 1.10 | Zombie (1.8 to 1.9.4) | yes |
-| Ice Ball | 0.25 × 0.25 | 26.4 | Snowball (1.8 to 26.3) |  |
+| Ice Ball | 0.25 × 0.25 | 26.4 | Snowball (1.8 to 1.20.4, 1.21.4 to 26.3); Thrown Egg (1.20.5 to 1.21.3) |  |
 | Illusioner | 0.6 × 1.95 | 1.12 | Witch (1.8 to 1.10.2); Evoker (1.11 to 1.11.2) | yes |
 | Interaction | 0 × 0 | 1.19.4 | nothing to see, but invisible entities to click all over its area (1.8 to 1.19.3) |  |
 | Item Display | 0 × 0 | 1.19.4 | a dropped item on an invisible Armor Stand, or worn by it (1.8 to 1.19.3) |  |
