@@ -27,6 +27,7 @@ const DARK = `warden/warden sniffer/sniffer sniffer/snifflet tadpole/tadpole ill
   strider/strider strider/strider_baby strider/strider_cold strider/strider_cold_baby wandering_trader/wandering_trader zombie/drowned zombie/drowned_outer_layer
   zombie/drowned_baby phantom/phantom cow/cow_warm_baby wolf/wolf_black wolf/wolf_black_baby camel/camel_husk cow/cow_temperate_baby cow/mooshroom_red_baby
   horse/horse_markings_blackdots_baby horse/horse_darkbrown_baby horse/horse_black_baby horse/horse_brown_baby horse/horse_chestnut_baby horse/horse_gray_baby
+  squid/squid_baby squid/glow_squid squid/glow_squid_baby
   horse/horse_creamy_baby horse/mule_baby horse/horse_zombie_baby cat/cat_all_black_baby cat/cat_black_baby rabbit/rabbit_black_baby villager/baby/swamp villager/baby/plains
   villager/baby/savanna zombie_villager/baby/swamp zombie_villager/baby/plains zombie_villager/baby/jungle zombie_villager/baby/savanna zombie_villager/baby/taiga`.split(/\s+/)
 
@@ -282,6 +283,8 @@ export const SHAPES = {
   nautilus_armor: { ...ON_A_SHELL, classes: ['animal/nautilus/NautilusArmorModel', ...NAUTILUS.classes], method: 'createBodyLayer' },
   nautilus_saddle: { ...ON_A_SHELL, classes: ['animal/nautilus/NautilusSaddleModel', ...NAUTILUS.classes], method: 'createSaddleLayer' },
   happy_ghast_baby: { ...GHAST, given: [true, { grow: 0 }] },
+  squid: { classes: ['animal/squid/SquidModel'], method: 'createBodyLayer', bones: ['body', ...TENTACLES.slice(0, 8)] },
+  squid_baby: { classes: ['animal/squid/BabySquidModel', 'animal/squid/SquidModel'], method: 'createBodyLayer', bones: ['body', ...TENTACLES.slice(0, 8)] },
   happy_ghast_harness: { classes: ['animal/ghast/HappyGhastHarnessModel'], method: 'createHarnessLayer', given: [false], bones: ['goggles'] },
   cow_cold: { ...FOUR_LEGS, classes: ['animal/cow/ColdCowModel', ...COW] },
   cow_warm: { ...FOUR_LEGS, classes: ['animal/cow/WarmCowModel', ...COW] },
@@ -496,6 +499,9 @@ export const TYPES = {
   chicken: { says: 'variant', baby: true, among: ['chicken_variant', ...CLIMATES] },
   sulfur_cube: { baby: true, like: 'cube' },
   cushion: { says: 'color', like: 'cushion' },
+  squid: { baby: true, like: 'squid' },
+  // It is dark for some seconds after it was hit.
+  glow_squid: { baby: true, like: 'squid', also: [['dark_ticks_remaining', 'over', 5, 1]] },
   drowned: { baby: true, like: 'zombie' },
   piglin: { baby: true, like: 'piglin' },
   piglin_brute: { like: 'piglin' },
@@ -759,6 +765,9 @@ export const LOOKS = [
   ...['red', 'brown'].map((color, kind) => ({ type: 'mooshroom', kinds: [kind], baby: true, since: YOUNG, shadow: 0.35, layers: [{ shape: 'cow_baby', picture: `cow/mooshroom_${color}_baby` }] })),
   ...[['brown', 0], ['white', 1], ['black', 2], ['white_splotched', 3], ['gold', 4], ['salt', 5], ['caerbannog', 99]].map(([color, kind]) =>
     ({ type: 'rabbit', kinds: [kind], baby: true, since: YOUNG, shadow: 0.15, layers: [{ shape: 'rabbit_baby', picture: `rabbit/rabbit_${color}_baby` }] })),
+  // Up to 1.16.5 the grown one is a squid. The dark one comes first, as only that is ever seen in red, and the two share their models.
+  ...['', '_baby'].flatMap(age => [1, 0].map(kind => ({ type: 'glow_squid', kinds: [kind], baby: !!age, since: 755, shadow: age ? 0.35 : 0.7, layers: [{ shape: `squid${age}`, picture: `squid/glow_squid${age}`, ...!kind && { shines: true } }] }))),
+  { type: 'squid', kinds: [0], baby: true, since: YOUNG, shadow: 0.35, layers: [{ shape: 'squid_baby', picture: 'squid/squid_baby' }] },
   { type: 'ocelot', kinds: [0], baby: true, since: YOUNG, shadow: 0.2, layers: [{ shape: 'cat_baby', picture: 'cat/ocelot_baby' }] },
   ...CATS.flatMap((cat, kind) => [[0, 'cat_baby'], [CAT_TAME, 'cat_baby', 'cat_collar_baby'], [CAT_TAME + CAT_SITS, 'cat_sitting_baby', 'cat_collar_sitting_baby']].map(([adds, shape, collar]) => ({
     type: 'cat',

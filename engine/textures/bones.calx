@@ -47,9 +47,10 @@ pub enum Role {
     OtherArm
     Goggles
     Turns
+    Tentacle
 }
 
-fn roles() -> [Role; 8] { return [Role.Still, Role.Looks, Role.Leg, Role.OtherLeg, Role.Arm, Role.OtherArm, Role.Goggles, Role.Turns] }
+fn roles() -> [Role; 9] { return [Role.Still, Role.Looks, Role.Leg, Role.OtherLeg, Role.Arm, Role.OtherArm, Role.Goggles, Role.Turns, Role.Tentacle] }
 
 fn role_of(name: String) -> Role {
     return match name[..] {
@@ -59,7 +60,7 @@ fn role_of(name: String) -> Role {
         "left_arm" => Role.Arm,
         "right_arm" => Role.OtherArm,
         "goggles" => Role.Goggles,
-        _ => Role.Still,
+        _ => if name.starts_with("tentacle") { Role.Tentacle } else { Role.Still },
     }
 }
 
