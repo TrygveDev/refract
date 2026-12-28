@@ -1,62 +1,75 @@
 # Windows on older clients
 
-What a player on an older client gets when they open a block, a mount or a table on the 26.4.1 server, and which versions
-that has been tried on.
+You can use windows on a 26.4.1 server even if your game has no matching window. Find your version below to see what opens instead.
+[See which versions we tested](#what-has-been-tried).
 
 ## Windows the client doesn't have
 
-The server's window opens as the nearest one the client knows. The slots are counted over both ways, so what goes in and
-what comes out is the server's.
+Refract opens the closest window your game knows. It matches the slots in both directions so the server gets the items you put in and you get the result it sends.
 
 Every kind of window: chest, dispenser, furnace, blast furnace, smoker, brewing stand, crafting table, crafter, enchanting table, anvil, grindstone, smithing table, stonecutter, loom, cartography table, lectern, beacon, hopper, shulker box, jukebox, villager, horse, llama, nautilus.
 
-A client opens those as themselves, but for these:
+Most windows look the same. These are the exceptions.
 
 | Window | Clients | Opens as |
 |---|---|---|
-| Smithing table | before 1.19.4 | A hopper: template, item, material, a gray pane, result |
-| Stonecutter, loom | before 1.14 | A chest of six rows: what goes in at the left of the first row, the result at its right end, and the choices from the second row down. A click on a choice picks it |
-| Lectern | before 1.14 | The book, to read. One page more at its end says which page others see, turns the lectern to any other, and takes the book out |
-| Grindstone, cartography table | before 1.14 | A hopper: the two that go in, two gray panes, result |
-| Blast furnace, smoker | before 1.14 | A furnace with their own title, which is how 26.4.1 draws them too |
-| Crafter | before 1.20.3 | A crafting table that shows what the crafter would make, which nobody can take out. A click on an empty slot switches it off and on, with a gray pane in one that is off. Up to 1.13.2 the title says Crafting, as the game writes that itself |
-| Shulker box | before 1.11 | A chest with its own title, which is how 26.4.1 draws it too |
-| Llama | before 1.11 | A donkey's window, with gray panes where the llama has no slot |
-| Nautilus | before 1.21.11 | A hopper: saddle, armor, three gray panes. From the saddle the inventory key opens it. Beside it the player holds the sneak key, because their client shows a squid |
+| Smithing table | before 1.19.4 | A hopper with slots for the template, item and material, then a gray pane and the result |
+| Stonecutter, loom | before 1.14 | A six-row chest. Put the input at the left of the first row and take the result from the right. Click a choice in the rows below |
+| Lectern | before 1.14 | The book itself. An extra page at the end shows which page others see. Use it to change that page or take the book |
+| Grindstone, cartography table | before 1.14 | A hopper with two input slots, two gray panes and the result |
+| Blast furnace, smoker | before 1.14 | A furnace with the right title, as on 26.4.1 |
+| Crafter | before 1.20.3 | A crafting table. You can see the result but cannot take it. Click an empty slot to turn it off or on. A gray pane marks each slot that is off. Through 1.13.2 the game sets the title to Crafting |
+| Shulker box | before 1.11 | A chest with the right title, as on 26.4.1 |
+| Llama | before 1.11 | A donkey window with gray panes where the llama has no slot |
+| Nautilus | before 1.21.11 | A hopper with a saddle slot, an armor slot and three gray panes. Press the inventory key while riding. When beside the nautilus, hold sneak to open the window because your game shows a squid |
 
-A player who said yes to [the resource pack](../plugin/README.md#newer-textures) has seven of them as they are:
+If you accept [the resource pack](../plugin/README.md#newer-textures), these seven windows get their own look.
 
 | Window | Versions with the pack | What is still another than on 26.4.1 |
 |---|---|---|
 | Crafter | 1.9 to 1.20.2 | Nothing |
-| Smithing table | 1.9 to 1.19.3 | No armor stand wears what is made |
-| Stonecutter | 1.9 to 1.13.2 | A click on the upper or the lower end of the bar shows other choices. It can't be dragged, and the wheel does nothing |
-| Loom | 1.9 to 1.13.2 | The same, and it shows three rows of patterns at a time and not four. The banner beside them is as large as an item |
+| Smithing table | 1.9 to 1.19.3 | No armor stand previews the result |
+| Stonecutter | 1.9 to 1.13.2 | Click the top or bottom of the bar to scroll. You cannot drag it or use the mouse wheel |
+| Loom | 1.9 to 1.13.2 | Scroll as for the stonecutter. You see three rows of patterns at a time instead of four. The banner preview is the size of an item |
 | Grindstone | 1.9 to 1.13.2 | Nothing |
-| Cartography table | 1.9 to 1.13.2 | The sheet stays empty. What is on the map shows on the map in the slot |
-| Nautilus | 1.9 to 1.21.10 | The nautilus doesn't swim in it |
+| Cartography table | 1.9 to 1.13.2 | The sheet stays blank. Look at the map in its slot to see the preview |
+| Nautilus | 1.9 to 1.21.10 | You do not see the nautilus swimming in the window |
 
-Such a window is a chest of three rows, and an item in one of its slots has a model that is the whole window, cut out of the newest game's
-own picture. The slots are where the chest has them, so most lie some pixels from where 26.4.1 has them. A player without the pack, one on 1.8, and one whose server
-has a pack of its own that uses the same item get what the first list says ([how it works](dev/LEGACY_TEXTURES.md#windows)).
+Each of these windows uses a three-row chest. An item in one slot draws the whole window using artwork from the newest game.
+The slots follow the chest layout, so most sit a few pixels away from their positions on 26.4.1.
 
-A jukebox's window is a chest of three rows in 26.4 too, and the disc that comes next says "Playing Next" on every client.
-Barrels and copper chests are chests to every client, and a dropper is a dispenser. The [table of all versions](COMPATIBILITY.md) counts from
-the three lists above, so a new kind of window goes in them ([how](dev/TESTING.md#the-numbers-on-that-page)).
+You get the first table's layout on 1.8, without the pack, or if your server has its own pack that uses the same item.
+See [how the pack draws windows](dev/LEGACY_TEXTURES.md#windows).
+
+Even on 26.4, a jukebox opens as a three-row chest. Every version labels the next disc "Playing Next".
+Barrels and copper chests open as chests. Droppers open as dispensers.
+
+The [compatibility table](COMPATIBILITY.md) counts windows from the three lists above. If you add a window, [update the lists](dev/TESTING.md#the-numbers-on-that-page).
 
 ## Dialogs
 
-A dialog is a window with a text, things to fill in and buttons, which a server or a plugin can open since 1.21.6. Up to 1.21.5 it opens as
-a book: the title, the text, each choice and each button as a word to click. A click on a button closes the book, and the server hears the
-same as from a newer game.
+From 1.21.6, servers and plugins can open a dialog with text, fields and buttons.
+On 1.21.5 and older, you see the title and text in a book. Click the choices and buttons in the book.
+A button closes the book and sends the server the same answer as a newer game.
 
-A book has no line to type in. So a click on `[write]` opens an anvil, and the text goes in its line, where an item gets its name. It costs nothing and needs no
-item. When the player takes the paper on the right, or closes the window, the book opens again with what was written. Up to 1.13.2 the line has to be
-clicked first, as on any anvil there. It has room for 50 letters, 35 up to 1.16.5, 31 on 1.11 and 30 up to 1.10.2. For a text that may be longer the chat says where to click for a line that is ready to
-be filled in, and the book opens again after Enter. The 32 letters a text may have if the dialog doesn't say don't count as longer: up to 1.11.2 the last one or two of them have no room. A player who has closed the book gets it back with `[open again]` in the chat, as
-long as nothing was answered and no other dialog came.
+**To enter text**
 
-A window that was open closes when the book comes. While the player joins, before they are in the world, a dialog doesn't show.
+1. Click `[write]`. An anvil opens. You need no item and pay nothing.
+2. Type in the name field. Through 1.13.2, click the field first.
+3. Take the paper on the right or close the anvil. The book reopens with your text.
+
+| Version | Letters that fit in the anvil |
+|---|---:|
+| 1.8 to 1.10.2 | 30 |
+| 1.11 to 1.11.2 | 31 |
+| 1.12 to 1.16.5 | 35 |
+| 1.17 to 1.21.5 | 50 |
+
+For longer answers, click the prompt in chat, type your answer and press Enter to reopen the book.
+The default limit of 32 letters still uses the anvil. Through 1.11.2 the last one or two letters will not fit.
+
+**If you close the book**, click `[open again]` in chat. This works until you answer or another dialog arrives.
+Opening the book closes any other window. Dialogs do not appear while you join, before you enter the world.
 
 ## The recipe book
 
@@ -67,17 +80,20 @@ A window that was open closes when the book comes. While the player joins, befor
 | 1.13 to 1.13.2 | 1343 |
 | 1.14 to 1.21.1 | 1386 |
 
-That is every recipe these books have a place for. The server knows 1798. 382 of them are the stonecutter's and 30 the smithing table's, which had
-no book. 1.13 also lacks the 43 for blast furnaces, smokers and campfires, blocks that came with 1.14. 1.12 has its recipes built in, so
-a newer one can't be added: it is made by hand. Of the 443 it was made with, 11 are never in its book, such as dyeing armor and copying a map.
+The server knows 1798 recipes. Your book shows every recipe it has room for.
 
-1.12.0 moves the items into the grid itself, and Refract makes the same moves on the server with clicks. From 1.21.2 on the client gets the
-server's own packets.
+- Stonecutters have 382 recipes and smithing tables have 30. Neither had a recipe book.
+- On 1.13 you also miss the 43 recipes for blast furnaces, smokers and campfires. Those blocks arrived in 1.14.
+- On 1.12 recipes are built in. Craft newer recipes by hand. Of the 443 built-in recipes, 11 never appear in the book, including dyeing armor and copying a map.
+
+On 1.12.0 your game moves items into the grid. Refract repeats those moves on the server with clicks.
+From 1.21.2 your game gets the original packets from the server.
 
 ## What has been tried
 
-Bots play 17 checks in survival against Calcite 26.4.1: `storage`, `crafting`, `furnaces`, `brewing`, `anvil`, `enchanting`, `beacon`, `trading`, `riding`,
-`lectern`, `workshop`, `closing`, `pockets`, `smithing`, `stonecutter`, `bundle` and `recipe-book`. [TESTING](dev/TESTING.md#the-stages) says what each does.
+Bots run [17 survival checks](dev/TESTING.md#what-each-stage-proves) on Calcite 26.4.1.
+They cover `storage`, `crafting`, `furnaces`, `brewing`, `anvil`, `enchanting`, `beacon`, `trading`, `riding`,
+`lectern`, `workshop`, `closing`, `pockets`, `smithing`, `stonecutter`, `bundle` and `recipe-book`.
 
 | Time there and back | Versions that pass all of them |
 |---|---|
@@ -85,27 +101,38 @@ Bots play 17 checks in survival against Calcite 26.4.1: `storage`, `crafting`, `
 | 200 ms | 1.8.9, 1.12.2, 1.13.2, 1.14.4, 1.15.2 and 1.16.5 |
 | none | 1.8.9, 1.11.2, 1.12.2, 1.13.2, 1.14.4, 1.15.2, 1.16.5, 1.17.1, 1.18.2, 1.19.3, 1.20.1, 1.20.4, 1.20.6, 1.21.1, 1.21.4, 1.21.8, 1.21.11, 26.3 and 26.4.1 |
 
-Up to 1.11.2 it is 16 of them, as those games have no recipe book.
+On 1.11.2 and older, bots run 16 checks because those versions have no recipe book.
 
-Stacks keep all they carry. A check of its own moves fifteen of them about in a chest and in the player's own window: enchanted and worn
-tools, a filled shulker box and bundle, potions, tipped arrows, books, trimmed armor, rockets, a loaded crossbow, and items an older client only
-has a stand-in for. On 1.8.9, 1.12.2, 1.13.2, 1.14.4, 1.15.2, 1.16.5, 1.17, 1.17.1, 1.18.2, 1.20.1, 1.20.6, 1.21.1, 1.21.4, 1.21.11 and 26.3 the server has every one as
-it was, to the last component.
+We also checked whether moving a stack changes it. Bots moved 15 stacks in a chest and in their inventory.
+These included enchanted and worn tools, a filled shulker box and bundle, potions, tipped arrows, books, trimmed armor, rockets,
+a loaded crossbow and items that need stand-ins.
 
-The anvil shows the real name of an item the client has a stand-in for, and gives it a new one. A name the player leaves alone is kept.
+The server kept every component on 1.8.9, 1.12.2, 1.13.2, 1.14.4, 1.15.2, 1.16.5, 1.17, 1.17.1, 1.18.2, 1.20.1, 1.20.6, 1.21.1, 1.21.4, 1.21.11 and 26.3.
+
+An anvil shows the real item name even when you see a stand-in. You can rename the item or leave its name as it is.
 
 ## Blocks that take items without a window
 
-Decorated pots before 1.19.4, chiselled bookshelves before 1.20 and shelves before 1.21.9 are shown as a plain block. Putting items in and taking them out works,
-also in the right one of a bookshelf's six spots. With the texture pack, a chiselled bookshelf shows its books on 1.14 to 1.18.2.
-What lies on a shelf shows on all of them: in its place from 1.19.4 on, and hovering before the shelf on older ones. 1.21.9 to 26.3, which have shelves, are shown the
-things on them that they don't know.
+You can put items in these blocks and take them out even if your game lacks the block. You can use all six slots of a chiseled bookshelf.
 
-The player's own game doesn't know that the block took the click, and goes on: it uses the held item as well, or the one in the other hand.
-Only the server knows better, so Refract has Calcite leave the rest of such a click out. That goes for every block and mob that takes a click
-in 26.4 and that an older game has as another one, such as a lectern, copper that is waxed or a loom. Without it a pearl put in a pot is
-followed by one that is thrown, and a lava bucket taken off a shelf is poured out.
+**Without the pack**
 
-Bots have put items in and taken them out on 1.8.9, 1.12.2, 1.13.2, 1.16.5, 1.20.1, 1.21.1 and 1.21.4, and clicked 28 such blocks and five mobs
-with a pearl, a bucket, food or a bow in the hand: one click does one thing. *Seen* in Mojang's own 1.8.9, 1.12.2, 1.13.2, 1.16.5, 1.18.2 and
-1.21.4: a pearl goes into a pot and none is thrown, and lava stays in its bucket at a shelf or a lectern.
+- Before 1.19.4, decorated pots look like plain blocks.
+- Before 1.20, chiseled bookshelves look like plain blocks.
+- Before 1.21.9, shelves look like open trapdoors made of the same wood.
+
+**With the pack**, you can see all three blocks with their own textures up close from 1.9 on. Chiseled bookshelves also show their books.
+
+With or without the pack, you can see the items on shelves. They sit in place from 1.19.4 and hover in front on older versions.
+On 1.21.9 to 26.3 you also see items your game lacks.
+
+Your game may try to use the item in your hand or off hand after the block has already taken the click.
+Refract asks Calcite to ignore the rest of that click. Otherwise you could put an ender pearl in a pot and throw another one,
+or take a bucket of lava off a shelf and pour it out. This applies to every block or mob that accepts a click in 26.4
+and appears as something else in your game. Examples include lecterns, waxed copper and looms.
+
+Bots put items in and took them out on 1.8.9, 1.12.2, 1.13.2, 1.16.5, 1.20.1, 1.21.1 and 1.21.4.
+They clicked 28 blocks and five mobs while holding a pearl, bucket, food or bow. Each click did one thing.
+
+We also checked in Mojang's own game on 1.8.9, 1.12.2, 1.13.2, 1.16.5, 1.18.2 and 1.21.4.
+The pearl went into the pot without a throw. Lava stayed in the bucket at a shelf or lectern.

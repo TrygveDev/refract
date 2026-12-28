@@ -64,8 +64,8 @@ test('what the pack changes in how an item is used is said beside what it is wit
   assert.match(page, /\| Used alike \| With the pack \|/)
   assert.match(page, /\| 1\.12\.2 \| 2 \| 2 \| 2 \|/)
   assert.match(page, /\| 26\.4 \| 2 \| 3 \| 3 \|/, 'where there is no pack both are the same')
-  assert.match(page, /only without the pack:\n\n.*\n.*\n\| `raw_iron` \| 64 as 1, nothing as guard \| 1\.12\.2 \|/)
-  assert.match(page, /only with it:\n\n.*\n.*\n\| `spyglass` \| 1 as 64 \| 1\.12\.2 \|/)
+  assert.match(page, /only without the pack\.\n\n.*\n.*\n\| `raw_iron` \| 64 as 1, nothing as guard \| 1\.12\.2 \|/)
+  assert.match(page, /only with the pack\.\n\n.*\n.*\n\| `spyglass` \| 1 as 64 \| 1\.12\.2 \|/)
 })
 
 test('the sweep has every item once as it is, and no air', () => {
