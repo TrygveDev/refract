@@ -27,8 +27,8 @@ test('the packs are made from what is here now', () => {
   const [recipe, looks] = ['textures.bin', 'looks.bin'].map(f => fs.readFileSync(engine(f)))
   const written = fs.readFileSync(engine('looks.calx'), 'utf8').replaceAll('\r\n', '\n')
   // Which letters there are only a client's files say.
-  const letters = [...written.split('LETTERS')[1].matchAll(/^ {4}\((\d+), (\d+)\),$/gm)].map(([, first, last]) => [Number(first), Number(last)])
-  assert.equal(written, embedded(recipe.length, looks.length, letters))
+  const letters = ['LETTERS', 'FEWER'].map(name => [...written.split(`pub const ${name}:`)[1].split('\n]\n')[0].matchAll(/^ {4}\((\d+), (\d+), (\d+)\),$/gm)].map(run => run.slice(1).map(Number)))
+  assert.equal(written, embedded(recipe.length, looks.length, ...letters))
   // The engine's table names the packs by the SHA-1s written down here.
   for (const { sha1, cloudy = sha1, protocols } of made.packs) {
     assert.ok(looks.includes(Buffer.from(sha1 + cloudy, 'hex')), sha1)

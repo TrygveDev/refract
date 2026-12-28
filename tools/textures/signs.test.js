@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { blocks, states } from './data.js'
-import { isLent, letters, lowered, thinned, under } from './signs.js'
+import { dressSigns, fewer, isLent, letters, lowered, thinned, under } from './signs.js'
 
 const propsOf = (name, id) => new Map(states(blocks.get(name))).get(id)
 
@@ -48,7 +48,24 @@ test('letters of another height stand on the same line as the others', () => {
 
 test('the engine is told which letters there are, and that a space is one', () => {
   const jar = { json: () => ({ providers: [{ chars: ['AB\u0000', 'é'] }, { chars: ['CB', '\u{1F600}'] }] }) }
-  assert.deepEqual(letters(jar), [[32, 32], [65, 67], [233, 233], [0x1F600, 0x1F600]])
+  assert.deepEqual(letters(jar), [[32, 32, 0], [65, 67, 1], [233, 233, 4], [0x1F600, 0x1F600, 5]])
+})
+
+test('before 1.16 the letters both games have are in the one font, once for each line', () => {
+  const newest = { json: () => ({ providers: [{ type: 'bitmap', file: 'minecraft:font/a.png', ascent: 7, chars: ['AB\u0000', ' éx'] }] }) }
+  const client = { json: () => ({ providers: [{ type: 'bitmap', chars: ['xBA', 'zzz'] }, { type: 'legacy_unicode' }] }) }
+  assert.equal(fewer(client, newest, 735), undefined)
+  // A space, A, B and x.
+  assert.deepEqual(fewer(client, newest, 498), [[32, 32, 0], [65, 66, 1], [120, 120, 3]])
+  const put = new Map()
+  dressSigns({ newest, client, protocol: 498, files: put, readable: file => file, put: (path, made) => put.set(path, made) })
+  const { providers } = put.get('assets/minecraft/font/default.json').json
+  assert.equal(providers.length, 4)
+  providers.forEach(({ file, height, ascent, chars }, n) => {
+    assert.deepEqual({ file, height, ascent }, { file: 'refract:font/a.png', ...lowered(n, 8, 7) })
+    assert.deepEqual(chars.map(row => [...row].map(c => c.codePointAt(0))), [[0xE001 + 4 * n, 0xE002 + 4 * n, 0], [0xE000 + 4 * n, 0, 0xE003 + 4 * n]])
+  })
+  assert.ok(put.has('assets/refract/textures/font/a.png') && put.has('assets/minecraft/textures/entity/signs/jungle.png'))
 })
 
 test('no other block has another model for this', () => {

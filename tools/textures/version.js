@@ -13,7 +13,7 @@ import { above, below } from './mappings.js'
 import { ASKS } from './match.js'
 import { FLAT, dressStones, drawnHere, oldStates, partsBeside } from './old.js'
 import { LAMP, dressPlates } from './plates.js'
-import { HANGS, dressSigns, real, thinned, under } from './signs.js'
+import { HANGS, dressSigns, fewer, real, thinned, under } from './signs.js'
 import { partsOf } from './states.js'
 import { SHOWS, beneath, emptied } from './under.js'
 
@@ -203,6 +203,7 @@ export async function make (entry, world, minecraftData) {
     swaps: stones.length / 2 + (plates ? 1 : 0),
     list,
     chosen,
+    letters: hangs ? fewer(client, newest, protocol) : undefined,
     empty,
     not,
     newest,

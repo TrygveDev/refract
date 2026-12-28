@@ -85,7 +85,7 @@ impl Handler<Store> for UseItemOn {
         let sequence = try ctx.r.varint()
         ctx.w.varint(sequence)
         ctx.store.coats.clicked = true
-        ctx.store.boards.clicks(ctx.words.client, sequence)
+        ctx.store.boards.clicks(sequence)
         ctx.store.look.touched(at, sequence)
         if let built = beside(at, side) {
             ctx.store.look.touched(built, sequence)

@@ -2,6 +2,7 @@
 /// coats with the words of a sign that stands (`steps.s777_778.hanging`).
 module signs_test
 
+import gen.looks.{FEWER}
 import gen.packets.{packet_names}
 import gen.versions.{protocols}
 import nbt.tag.{Form, write}
@@ -11,6 +12,7 @@ import state.{Bound, State}
 import std.bytes.{find}
 import std.nbt.{Tag}
 import steps.all.{step_between}
+import steps.s777_778.hanging.{lowered}
 import wire.{MAX_STRING, Position, Reader, Writer}
 
 const SERVER: i32 = 779
@@ -41,7 +43,7 @@ struct Got {
 }
 
 impl Got {
-    fn says(self, word: str) -> bool { return find(self.body, word.to_bytes()) != none }
+    fn says(self, word: String) -> bool { return find(self.body, word.to_bytes()) != none }
 
     /// The state in a `block_change`: the last number, behind the eight bytes of the place.
     fn state(self) -> i32 {
@@ -347,7 +349,7 @@ fn rests(t: mut Translator, client: i32) -> List<Got> {
     return all
 }
 
-/// The state in a `multi_block_change` of one block, for a client from 1.16 to 1.19.4.
+/// The state in a `multi_block_change` of one block, for a client from 1.14 to 1.19.4.
 fn changed(client: i32, body: List<u8>) -> i32 {
     var r = Reader.new(body.copy())
     _ = r.i64()!
@@ -380,56 +382,73 @@ fn plainly(atlas: mut Atlas, client: i32, state: i32) -> i32 {
     return down(mut t, client, State.Play, "block_change", placed(state))[0].state()
 }
 
-const LETTERS: str = "refract:hanging_0"
+/// `word` in the letters of line `line` of a sign that hangs, as a game before 1.16 has them.
+fn numbered(word: str, line: i32) -> String {
+    let (first, last, before) = FEWER[FEWER.len() - 1]
+    let all = before + last - first + 1
+    var out = String()
+    for c in word.runes() {
+        let n = i32.wrap(u32(c))
+        let i = FEWER[..].position(|run| n >= run.0 and n <= run.1)!
+        out.push(rune.try_from(0xE000 + line * all + FEWER[i].2 + n - FEWER[i].0)!)
+    }
+    return out
+}
+
+/// Whether what the client is told of the sign is `word` in the letters of one that hangs.
+fn hangs(said: Got, client: i32, word: str) -> bool { return if client < 735 { said.says(numbered(word, 0)) and not said.says(word) } else { said.says("refract:hanging_0") and said.says(word) } }
+
+/// Whether it is `word` in the usual ones.
+fn stands(said: Got, word: str) -> bool { return said.says(word) and not said.says("refract:") }
 
 @test
 fn a_sign_that_hangs_is_a_coat_with_the_words_of_the_sign_under_it() {
     var atlas = Atlas.new(protocols(), packet_names, step_between)
     for client in protocols() {
-        if client < 735 or client > 760 { continue }
+        if client < 477 or client > 760 { continue }
         let lent = plainly(mut atlas, client, LENT)
         for state in [HANGS, BY_A_WALL] {
             let stand_in = plainly(mut atlas, client, state)
             var t = joined(mut atlas, client, pack: true)
             _ = walks(mut t, client, 60.0)
             let whole = down(mut t, client, State.Play, "map_chunk", chunk(state, "Baker", "Closed"))
-            assert(not whole.any(|p| p.says(LETTERS)) and whole.any(|p| p.says("Baker")), "{client}: far away it is as without the pack")
+            assert(whole.any(|p| stands(p, "Baker")), "{client}: far away it is as without the pack")
             assert(left(client, lent, rests(mut t, client)).0 == -1, "{client}: it is too far for a coat")
             // Near it.
             var came = walks(mut t, client, 8.0)
             for p in rests(mut t, client) { came.push(p.copy()) }
             let (now, said) = left(client, lent, came)
-            assert(now == lent and said.says(LETTERS) and said.says("Baker"), "{client}, {state}: {now}, not {lent}, with {said.name}")
+            assert(now == lent and hangs(said, client, "Baker"), "{client}, {state}: {now}, not {lent}, with {said.name}")
             assert(came.any(|p| p.name.starts_with("spawn_entity")), "{client}: nothing hangs there")
             // Behind it, where the other side is.
             let (behind, back) = left(client, lent, walks(mut t, client, 3.0))
-            assert(behind != now and behind != -1 and back.says(LETTERS) and back.says("Closed"), "{client}, {state}: {behind} with {back.name}")
+            assert(behind != now and behind != -1 and hangs(back, client, "Closed"), "{client}, {state}: {behind} with {back.name}")
             // Somebody writes on it.
             let (_, anew) = left(client, lent, down(mut t, client, State.Play, "tile_entity_data", told("Baker", "Open", HANGING)))
-            assert(anew.says(LETTERS) and anew.says("Open"), "{client}: {anew.name}")
+            assert(hangs(anew, client, "Open"), "{client}: {anew.name}")
             // Letters the pack hasn't, and those it has again.
             let (bare, foreign) = left(client, lent, down(mut t, client, State.Play, "tile_entity_data", told("Baker", "開店", HANGING)))
-            assert(bare != -1 and bare != behind and not foreign.says(LETTERS), "{client}: {bare} with {foreign.name}")
+            assert(bare != -1 and bare != behind and stands(foreign, "開店"), "{client}: {bare} with {foreign.name}")
             var again = down(mut t, client, State.Play, "tile_entity_data", told("Baker", "Open", HANGING))
             for p in rests(mut t, client) { again.push(p.copy()) }
-            assert(left(client, lent, again).0 == behind and left(client, lent, again).1.says(LETTERS), "{client}: {left(client, lent, again).0}")
+            assert(left(client, lent, again).0 == behind and hangs(left(client, lent, again).1, client, "Open"), "{client}: {left(client, lent, again).0}")
             // Away from it, the stand-in with its words.
             _ = walks(mut t, client, 8.0)
             var gone = walks(mut t, client, 60.0)
             for p in rests(mut t, client) { gone.push(p.copy()) }
             let (there, plain) = left(client, lent, gone)
-            assert(there == stand_in and plain.says("Baker") and not plain.says(LETTERS), "{client}, {state}: {there}, not {stand_in}, with {plain.name}")
+            assert(there == stand_in and stands(plain, "Baker"), "{client}, {state}: {there}, not {stand_in}, with {plain.name}")
             // To its other side and near it, or far from it, in one move, such as a teleport: that turns it and gives or takes the coat.
             _ = walks(mut t, client, -50.0)
             _ = rests(mut t, client)
             var near = walks(mut t, client, 8.0)
             for p in rests(mut t, client) { near.push(p.copy()) }
             let (front, baker) = left(client, lent, near)
-            assert(front == lent and baker.says(LETTERS) and baker.says("Baker"), "{client}, {state}: {front}, not {lent}, with {baker.name}")
+            assert(front == lent and hangs(baker, client, "Baker"), "{client}, {state}: {front}, not {lent}, with {baker.name}")
             var past = walks(mut t, client, -50.0)
             for p in rests(mut t, client) { past.push(p.copy()) }
             let (far, open) = left(client, lent, past)
-            assert(far != stand_in and (far - lent + 1) >> 5 != 0 and open.says("Open") and not open.says(LETTERS), "{client}, {state}: {far} with {open.name}")
+            assert(far != stand_in and (far - lent + 1) >> 5 != 0 and stands(open, "Open"), "{client}, {state}: {far} with {open.name}")
         }
     }
 }
@@ -438,7 +457,7 @@ fn a_sign_that_hangs_is_a_coat_with_the_words_of_the_sign_under_it() {
 fn who_writes_on_a_sign_that_hangs_sees_it_as_it_is_without_the_pack() {
     var atlas = Atlas.new(protocols(), packet_names, step_between)
     for client in protocols() {
-        if client < 735 or client > 760 { continue }
+        if client < 477 or client > 760 { continue }
         let (lent, stand_in) = (plainly(mut atlas, client, LENT), plainly(mut atlas, client, HANGS))
         var t = joined(mut atlas, client, pack: true)
         _ = walks(mut t, client, 8.0)
@@ -460,12 +479,12 @@ fn who_writes_on_a_sign_that_hangs_sees_it_as_it_is_without_the_pack() {
         var came = List<Got>()
         for p in back { came.push(p.copy()) }
         for p in rests(mut t, client) { came.push(p.copy()) }
-        assert(left(client, lent, came).0 == lent and left(client, lent, came).1.says(LETTERS) and left(client, lent, came).1.says("Closed"), "{client}: {left(client, lent, came).0}")
+        assert(left(client, lent, came).0 == lent and hangs(left(client, lent, came).1, client, "Closed"), "{client}: {left(client, lent, came).0}")
         // The server's answer: the block once more, and what it says.
         var answer = down(mut t, client, State.Play, "block_change", placed(HANGS))
         for p in down(mut t, client, State.Play, "tile_entity_data", told("Closed", "", HANGING)) { answer.push(p.copy()) }
         for p in rests(mut t, client) { answer.push(p.copy()) }
-        assert(left(client, lent, answer).0 == lent and left(client, lent, answer).1.says(LETTERS) and left(client, lent, answer).1.says("Closed"), "{client}: {left(client, lent, answer).0}")
+        assert(left(client, lent, answer).0 == lent and hangs(left(client, lent, answer).1, client, "Closed"), "{client}: {left(client, lent, answer).0}")
         // It is dug away, and nothing is left of it.
         assert(left(client, lent, down(mut t, client, State.Play, "block_change", placed(0))).0 == 0, "{client}")
         assert(rests(mut t, client).is_empty(), "{client}")
@@ -478,7 +497,7 @@ fn who_writes_on_a_sign_that_hangs_sees_it_as_it_is_without_the_pack() {
 fn the_editor_of_a_sign_whose_board_is_a_coat_waits_until_the_game_has_the_block() {
     var atlas = Atlas.new(protocols(), packet_names, step_between)
     for client in protocols() {
-        if client < 735 or client > 760 { continue }
+        if client < 477 or client > 760 { continue }
         var t = joined(mut atlas, client, pack: true)
         _ = walks(mut t, client, 8.0)
         _ = down(mut t, client, State.Play, "map_chunk", chunk(0, "", ""))
@@ -500,4 +519,19 @@ fn the_editor_of_a_sign_whose_board_is_a_coat_waits_until_the_game_has_the_block
         // Later the block is there, and the editor opens at once.
         assert(down(mut t, client, State.Play, "open_sign_entity", opened(false)).any(|p| p.name == "open_sign_entity"), "{client}")
     }
+}
+
+/// What is on a sign can be said in many ways, and each letter has to become the one of its line. A § and a space stay.
+@test
+fn a_game_that_cant_name_a_font_gets_each_letter_under_the_number_of_its_line() {
+    var more = LinkedMap<String, Tag>()
+    more.insert(String("text"), Tag.String(String("A")))
+    more.insert(String("color"), Tag.String(String("red")))
+    more.insert(String("extra"), Tag.List([Tag.String(String("b"))]))
+    var front = LinkedMap<String, Tag>()
+    front.insert(String("messages"), Tag.List([Tag.String(String()), Tag.String(String("§aA b")), Tag.Compound(more), Tag.String(String())]))
+    var data = LinkedMap<String, Tag>()
+    data.insert(String("front_text"), Tag.Compound(front))
+    let said = "{lowered(Tag.Compound(data), 498)}"
+    assert(said.contains("§a{numbered("A", 1)} {numbered("b", 1)}") and said.contains(numbered("A", 2)) and said.contains(numbered("b", 2)) and said.contains("red"), said)
 }

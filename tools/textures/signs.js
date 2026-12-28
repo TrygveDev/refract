@@ -1,19 +1,22 @@
-// Signs that hang, for the games from 1.16 to 1.19.2, which have none. An armor stand shows the sign (coats.js), and the words are those of a sign under it, as nothing else such a game
+// Signs that hang, for the games from 1.14 to 1.19.2, which have none. An armor stand shows the sign (coats.js), and the words are those of a sign under it, as nothing else such a game
 // draws can be read from both near and far, turned any way and lit as the block is.
 //
 // That sign must not be seen itself. A game draws a sign by the picture of its wood, whatever its state says, so one wood is *lent*: the pack has nothing on its picture, and the real signs
 // of that wood go as those of oak, which look most like it, with a coat of their own over them. The words stand 4.5 pixels too high for a sign that hangs, are three quarters as large and lie nearer to the middle.
-// So they have a font of their own for each of the four lines, whose letters are larger and lie lower, and the board is as thin as that of a sign that stands.
+// So they have a font of their own for each of the four lines, whose letters are larger and lie lower, and the board is as thin as that of a sign that stands. Before 1.16 a text can't name
+// a font, so the letters of all four are in the game's one, under numbers that no language has.
 //
 // engine/steps/s777_778/hanging.calx has the engine's part: it puts the words in these fonts, and leaves the stand-in where that can't be done.
 import { idle } from './carriers.js'
 import { quarters, swung } from './code.js'
 import { blocks, states } from './data.js'
-import { edit, resolve } from './files.js'
+import { edit, resolve, text } from './files.js'
 import { looked } from './wanted.js'
 
-/** The first and the last protocol this is for. 1.16 is the first that knows a font by its name, and 1.19.3 has signs that hang. */
-export const HANGS = [735, 760]
+/** The first and the last protocol this is for: 1.14 is the first with a sign for each wood, and 1.19.3 has signs that hang. */
+export const HANGS = [477, 760]
+/** The first (1.16) that knows a font by its name. */
+const NAMED = 735
 
 /** The wood whose signs are lent, and the one its real signs go as. */
 const LENT = 'jungle'
@@ -97,19 +100,25 @@ export function lowered (n, height, ascent) {
 }
 
 const FONT = 'font/include/default.json'
+/** The font of the games before 1.16, to which a pack's of that name is added. */
+const ONE = 'font/default.json'
+/** The numbers no language has, which are free for anybody's letters: the first and how many. */
+const FREE = [0xE000, 0x1900]
 /** The first protocol that is told by the font how wide a space is, and can be told so. Before it a space is 4 wide in any. */
 const SPACED = 759
 
 /** Puts the font for each line in the pack, and takes the picture of the lent sign away. */
 export function dressSigns (files) {
-  const { newest, protocol } = files
-  const s = newest.read(FONT).toString('utf8')
+  const { newest, client, protocol } = files
   const fonts = newest.json(FONT).providers
   for (const { type, file } of fonts) {
     if (type !== 'bitmap') throw new Error(`${FONT} has a font of the kind ${type}`)
     const picture = file.replace('minecraft:', 'textures/')
     files.put(`assets/refract/${picture}`, files.readable(picture))
   }
+  files.files.set(BOARD, files.readable('textures/block/redstone_dust_overlay.png'))
+  if (protocol < NAMED) return files.put(`assets/minecraft/${ONE}`, text({ providers: numbered(fonts, own(client, newest)) }))
+  const s = newest.read(FONT).toString('utf8')
   for (let n = 0; n < LINES; n++) {
     let which = -1
     const edits = []
@@ -125,13 +134,33 @@ export function dressSigns (files) {
     }
     files.put(`assets/refract/font/hanging_${n}.json`, edit(FONT, edits))
   }
-  files.files.set(BOARD, files.readable('textures/block/redstone_dust_overlay.png'))
 }
 
-/** The letters these fonts have, as [first, last], for the engine. */
-export function letters (jar) {
-  const all = [...new Set([32, ...jar.json(FONT).providers.flatMap(p => p.chars.flatMap(row => [...row].map(c => c.codePointAt(0))))])].filter(c => c !== 0).sort((a, b) => a - b)
+// The letters `all` of `fonts`, once for each line: the n-th of them on line m has the number n + m * all.length of the free ones.
+function numbered (fonts, all) {
+  if (LINES * all.length > FREE[1]) throw new Error(`${LINES} times ${all.length} letters are more than there are free numbers`)
+  const nth = new Map(all.map((c, i) => [c, i]))
+  return Array.from({ length: LINES }, (_, n) => fonts.map(({ file, height = USUAL, ascent, chars }) => ({
+    type: 'bitmap',
+    file: file.replace('minecraft:', 'refract:'),
+    ...lowered(n, height, ascent),
+    chars: chars.map(row => [...row].map(c => String.fromCodePoint(nth.has(c.codePointAt(0)) ? FREE[0] + n * all.length + nth.get(c.codePointAt(0)) : 0)).join(''))
+  }))).flat()
+}
+
+const lettersIn = (jar, file) => new Set([32, ...jar.json(file).providers.flatMap(p => (p.chars ?? []).flatMap(row => [...row].map(c => c.codePointAt(0))))].filter(c => c !== 0))
+const sorted = all => [...all].sort((a, b) => a - b)
+/** What the newest game and `client`, one before 1.16, both have a picture of. There aren't free numbers enough for the rest, which that game draws in another way than most letters. */
+const own = (client, newest) => { const there = lettersIn(newest, FONT); return sorted([...lettersIn(client, ONE)].filter(c => there.has(c))) }
+
+// As [first, last, how many are before them].
+function runs (all) {
   const out = []
-  for (const c of all) if (out.at(-1)?.[1] === c - 1) out.at(-1)[1] = c; else out.push([c, c])
+  all.forEach((c, i) => { if (out.at(-1)?.[1] === c - 1) out.at(-1)[1] = c; else out.push([c, c, i]) })
   return out
 }
+
+/** The letters these fonts have, as [first, last, how many are before them], for the engine. */
+export const letters = jar => runs(sorted(lettersIn(jar, FONT)))
+/** The same for `client` of `protocol`, if it is one that has them under free numbers. */
+export const fewer = (client, newest, protocol) => protocol >= HANGS[0] && protocol < NAMED ? runs(own(client, newest)) : undefined
