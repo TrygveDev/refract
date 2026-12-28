@@ -104,6 +104,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - Items say more of what they say on 26.4.1: the title, painter and size of a painting up to 1.21.4, the bees and honey in a hive up to 1.21.1, what the netherite template is for up to 1.19.3, and the song
   of a data pack's disc up to 1.20.6. And a potion that somebody shows in the chat has its name, where all were just "Potion" up to 1.20.4 (#779).
 - With the pack, campfires smoke on 1.9 to 1.13.2, and high up over a bale of hay (#790). And pandas are brown or weak there, and foxes sleep with their eyes closed (#788).
+- With the pack, ice crystals, golden dandelions and newer plants in a pot are as bright as on 26.4.1 from 1.19.4 on, and so are the torches and chains of copper up to 1.21.8. They were gray, and a crystal on a wall half black.
 - More blocks are said to act as on 26.4.1 than before, by 0.1 to 0.8 points, and by 2 to 3.3 on 1.9 to 1.12.2 (1.12.2: 952, now 995). That is only **counted more exactly**, and nothing new in play:
   less than a pixel is no other shape, and a click on what a game shows nothing for is no click (#627). What is new in play is 0.6 to 0.7 points from 1.9 to 1.16.5, the blocks that no longer break
   at one click.
