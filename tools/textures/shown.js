@@ -6,12 +6,19 @@ const TABLE = new URL('../../engine/gen/looks.bin', import.meta.url)
 /** `How.Swap` and `How.Worn` of the engine. A table of the second says more of each item, and what the items go as. */
 const SWAP = 0
 const WORN = 3
-/** What stands in place of a side for the lid of a chest, which a display turns, and for crossed planes, which one stretches (coats.js, and `Model` in engine/textures/looks.calx). */
+/** What stands in place of a side for the lid of a chest, which a display turns, and from the second on for what one stretches and then turns (coats.js, and `Model` in engine/textures/looks.calx). */
 export const LID = 7
 export const UPRIGHT = 8
 /** How many bits of a number say that. The engine has all three too. */
-export const WAY_BITS = 4
-/** One number for a model, by its place among those of its block, and the side of the block it is shown from: 0 for the block's own place and 1 to 6 for those beside it, or one of the two above. */
+export const WAY_BITS = 5
+/** How it turns that, each as [axis, degrees], one after the other: crossed planes, a torch, a torch on a wall to the east, south, west and north, and one plane of two that lie along x or z. */
+export const TURNS = [
+  [['y', 45]], [], ...[0, 270, 180, 90].map(y => [['z', -22.5], ['y', y]]),
+  ...[0, 90].flatMap(y => [45, -45].map(x => [['x', x], ['y', y]]))
+]
+/** The turns of what is stretched, or nothing for all else. */
+export const turnsOf = n => TURNS[wayOf(n) - UPRIGHT]
+/** One number for a model, by its place among those of its block, and the side of the block it is shown from: 0 for the block's own place and 1 to 6 for those beside it, or one of those above. */
 export const packed = (model, way) => (model << WAY_BITS) + way
 export const modelOf = n => n >> WAY_BITS
 export const wayOf = n => n & ((1 << WAY_BITS) - 1)

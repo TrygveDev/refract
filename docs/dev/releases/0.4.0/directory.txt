@@ -1,0 +1,24 @@
+Older players now see newer mobs as they really look, nine of ten newer blocks as themselves from 1.9 on, and hear nearly every newer sound.
+
+Needs Calcite 1.0.0 or newer.
+
+New, with the resource pack your server makes
+- Newer mobs as themselves on 1.9 to 26.3, up to 32 near a player.
+- More newer blocks: 787 of 863 on 1.12.2, 501 of 548 on 1.16.5, 250 of 251 on 1.21.1, and all on 1.21.9 and newer.
+- Newer sounds on 1.8 too, and newer windows, cushions, spears and copper armor as they are.
+
+New, also without it
+- 1.8 glides with elytra. Slow Falling, Levitation and bubbles work there.
+- Dialogs are a book to click in, and geysers throw players up.
+- On Linux everyone stays on through a restart.
+
+Fixed
+- 1.21.4: /fillbiome threw players out.
+- Up to 1.12.2 only the first of a row of chests was there.
+- Up to 1.13.2 crossbows loaded too fast.
+- Up to 1.16.5 titles stopped after a server cleared one, and small blocks broke at one click.
+- Up to 1.20.4 a player in adventure mode could break or place nothing.
+
+To update, stop the server, replace refract.calcite and start again. World and settings stay. The first start makes the packs anew, about 40 seconds, and older players download theirs once more: 2 to 8 MB, and up to 13 MB of sounds at the next join.
+
+Good to know: with the pack, Refract takes about a third more of your server's time than 0.3.0 did. newer_mobs and newer_textures_displays lower that. 1.8 looks furthest from the real thing. 1.16.5 and older see 256 of 384 blocks of height unless you turn whole_height on. On Windows everyone has to join again after a restart.
