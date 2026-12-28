@@ -254,7 +254,7 @@ times as large at most. A happy ghast's body is four blocks wide and stands on t
 **A way and a turn aren't told alike.** The game takes three ticks for a stand's new place and way, and turns its head at once. So all parts of a mob get their places together, for three ticks later, and each part's turn goes out when it is
 due, for how the client has the mob in that moment (`Easing`). A stand always gets its way with its place: a move without one stops a turn that isn't done.
 
-**Time.** While a mob moves, its stands are told something in every tick, and a packet doesn't come in every tick. So the engine asks for a turn a tick later (`Output.wakes_each`), and stops as soon as all of a player's mobs are at rest.
+**Time.** While a mob moves, its stands are told something in every tick, and a packet doesn't come in every tick. So the engine asks for a turn a tick later (`Output.wakes_each`), and stops as soon as all of a player's mobs are at rest. The parts of the nearest eight turn every tick within 16 blocks, those of the others every other tick, and farther off than 32 blocks every third (`every`). Of squids it is the nearest two, because all of one turns all the time.
 
 **Hitting and clicking.** The mob's own box is that of its stand-in, which is there and not seen. A stand without a size lets the crosshair and arrows through, so a part is on one of those wherever it can be (`is_thin`):
 
