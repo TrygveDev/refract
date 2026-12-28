@@ -97,7 +97,7 @@ export default {
     await opens('How many: 12 [change]')
     if (client.screen) ctx.problem(`a ${client.screen.kind} window is open behind the book`)
     click('[write]')
-    await arrives('Open the chat to click on that word')
+    await arrives('Open chat and click the yellow word')
     const write = linked(lines()).get('[write]')
     if (write !== '/refract answer note ') ctx.problem(`[write] puts ${write} in the chat's line`)
     run(`${write ?? ''}ripe ones`)

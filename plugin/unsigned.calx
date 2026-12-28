@@ -12,8 +12,8 @@ pub const REFUSED: u64 = 6
 const SAID: str = "unsigned chat"
 
 const LINES: [str; 2] = [
-    "Players on 1.19.2 and older can't chat on this server: it takes only signed chat, and those versions can't sign it the way 26.4 asks",
-    "To let them, set enforce-secure-profile=false in server.properties and restart. Accounts are still checked, and players on 1.19.3 and newer go on signing",
+    "Players on 1.19.2 and older can't chat on this server. They cannot sign messages in the format 26.4 requires",
+    "To allow unsigned chat, set enforce-secure-profile=false in server.properties and restart. Account checks stay the same. Players on 1.19.3 and newer still sign messages",
 ]
 
 /// Has the global part say it. Nothing depends on it, so a host that can't take the message is no fault.
