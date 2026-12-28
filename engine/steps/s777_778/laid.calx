@@ -885,6 +885,9 @@ impl Laid {
     /// The player is at `to`.
     pub fn went(mut self, to: Place) { self.at = some(to) }
 
+    /// Where the player is, as far as the client has said.
+    pub fn place(self) -> Place? { return self.at }
+
     /// The player is in chunk `x`, `z`, as the server says. It says so too of one who rides, whose own game says nothing.
     pub fn went_with(mut self, x: i32, z: i32) {
         let at = self.at ?? (0.0, 64.0, 0.0)

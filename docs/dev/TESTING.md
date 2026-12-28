@@ -982,7 +982,7 @@ with the thirteen stages from `storage` on.
 | `floating-text` | A text display of two lines reaches 1.19.4 and newer as itself. An older client has an invisible stand for each line, with the line as a name that always shows, at the height 1.19.4 draws it. Other text, text that is too wide, a move, a transformation, a ride and the end of it follow. |
 | `displays` | Before 1.19.4 a block display is a stand that wears the block, with the middle where the display has it, also at half the size, moved and turned, and one display carries another. An item display is a dropped item that hovers there. From 1.19.4 on the client has them itself. |
 | `click-areas` | An `interaction` takes both mouse buttons wherever the player aims at it: one block, around a barrier (which would take the click if nothing stood out from it), three by three, as big as a player, and the upper one of two flat buttons. Nothing of it is beside it or above it. An ender pearl in the hand stays there. On a display it goes along, and who sits on it is as high as for the server. Before 1.19.4 the bot aims as that game does, at the entities it has. |
-| `cushion` | A right click on a cushion sits the player down, for the server and the client, the sneak key gets them up, and a hit breaks it. The bot aims at what its version has there: the cushion, an `interaction`, or before 1.19.4 a falling carpet. Sixteen versions from 1.8.9 to 26.3 pass it with 100 ms there and back too (run 51077940422). |
+| `cushion` | A right click on a cushion sits the player down, for the server and the client, the sneak key gets them up, and a hit breaks it. The bot aims at what its version has there: the cushion, an `interaction`, or before 1.19.4 a falling carpet. Then it puts one of sixteen down by hand, an armor stand with the pack from 1.14 on and a carpet without, and is refused at the side of a block. Sixteen versions from 1.8.9 to 26.3 pass it with 100 ms there and back too (run 51077940422). |
 | `swing` | A second client sees the player's arm move once for a click into the air, a hit, a placed block and a dropped item, and again and again while the player digs. Once too for bone meal and for an animal that is fed, with bots that answer a swing as their games do, and up to 26.2 the player's own game isn't told of the first, which it does by itself on all but 26.1. Play it with `--latency 300` as well |
 | `mob-names` | 21 mobs, from a cow to a frostbite. One the client lacks comes with its real name, and not as a name that always shows, but for four that 1.8 shows as something harmless or as an enemy, where a stand over the mob has the name too. That one is gone while the mob is ridden, invisible, or in a team that hides names, comes back, and goes with the mob. One it has comes without. A name tag wins, before and after the client meets the mob, and the real name returns when it is taken away. A cow named after a zombie is called that on every version. |
 | `riders` | A chicken on a pig, a cow in a boat, two in a boat and two on a camel sit where they should as they come into view, go along when what they sit on moves, and sit there again when they have been away. |
@@ -1008,7 +1008,7 @@ with the thirteen stages from `storage` on.
 | `enchanting` | With fifteen shelves the table makes three offers, the hint of the third is what the sword gets, and it costs three levels. |
 | `beacon` | One iron pays for speed, and on four levels for regeneration or a stronger speed too, on the server and in the window when it is opened again. |
 | `trading` | A villager's four offers show with the right items. Choosing one puts the payment in, and a click and a shift click on the result pay the right price. |
-| `riding` | From the saddle, a horse's window takes its armor, and a donkey's, a mule's and a llama's chest give their stone. A camel's opens. A nautilus's opens with the sneak key held, and its saddle comes off and goes on again. Up to 1.11.2 and from 1.20.5 on the inventory key opens it from the saddle too, and up to 1.11.2 and from 1.19 on the chest of a boat, as in the newest game (`tests/harness/scenes/inventory-key-in-the-saddle.json` in Mojang's own). Up to 1.13.2 the title is the mount's name. |
+| `riding` | From the saddle, a horse's window takes its armor, and a donkey's, a mule's and a llama's chest give their stone. A camel's opens. A nautilus's opens with the sneak key held, and its saddle comes off and goes on again. The inventory key opens it from the saddle too, and up to 1.11.2 and from 1.19 on the chest of a boat, as in the newest game (`tests/harness/scenes/inventory-key-in-the-saddle.json` in Mojang's own). Up to 1.13.2 the title is the mount's name. |
 | `lectern` | The page turns and the book can be taken. A client before 1.14 gets the book to read, turns the lectern and takes the book by the links on the last page, puts nothing there by one that is out of date, and can open a chest right after. |
 | `workshop` | A grindstone, loom and cartography table do their work in the client's own window or a stand-in, or keep nothing. The loom makes the pattern that was pressed. A crafter shows what it would make, keeps it when it is clicked in any way, and switches a slot off, and a stand-in switches it by the same clicks. A chest on a jukebox opens. |
 | `smithing` | A sword becomes netherite by clicks, an iron chestplate gets a trim by shift clicks, number keys put things in and take them out, and what does not belong in the table comes back. Before 1.19.4 it is a hopper with a pane, and clicks on the pane do nothing. |
@@ -1488,7 +1488,8 @@ game fails on" when
 
 `item-table.js` sends every item of 26.4.1 to every older client and back, through the whole chain in both
 directions: as it is, and with each component that changes what it is or does (`lib/item-cases.js`), with the
-values the game itself gives them. It runs two processes at a time, four in CI (`--jobs`), and takes about a
+values the game itself gives them. The items as they are and worn go once more to a player who said yes to the
+pack, which is what "With the pack" counts. It runs two processes at a time, four in CI (`--jobs`), and takes about a
 minute there. While you work, name the versions you changed and leave the rest to CI.
 
 ```sh
@@ -2217,7 +2218,7 @@ pull request that changes one of these moves them, and needn't do more for that 
 | Items | "Not in that game" in [ITEMS](../ITEMS.md), and `items` in `made.json` |
 | Mobs, sounds | "Itself" in [ENTITIES](../ENTITIES.md), "The same recordings" in [SOUNDS](../SOUNDS.md) |
 | Use: blocks | [BLOCKS](../BLOCKS.md), which the same script writes: the shape and hardness of every version's blocks (`tools/blocks/shapes.bin`), what each block goes as (`mappings.bin` and `engine/textures/alike.calx`) and what the pack shows (`engine/gen/looks.bin`) |
-| Use: items | "Used alike" in ITEMS |
+| Use: items | "With the pack" in ITEMS |
 | Use: windows | The three lists at the top of [WINDOWS](../WINDOWS.md), which are written by hand. ▸ comes from its table of what bots have played |
 
 The same script writes the short table between its two marks in [README](../../README.md#compatibility) and [plugin/README](../../plugin/README.md#what-your-players-see).

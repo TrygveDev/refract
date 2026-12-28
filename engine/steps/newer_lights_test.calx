@@ -16,6 +16,8 @@ const BULB: i32 = 34975
 const BERRIES: i32 = 35723
 const ROD: i32 = 35450
 const STONE: i32 = 1
+// One that burns.
+const CAMPFIRE: i32 = 25066
 
 /// What the host is asked for after a packet.
 struct Asked {
@@ -102,5 +104,48 @@ fn up_to_1_13_2_the_chunks_come_anew_once_a_second() {
         // A rod shines for them whatever they are told.
         t.clock(500)
         assert(put(mut t, client, 8, 8, ROD).chunks.is_empty(), "{client}")
+    }
+}
+
+// The player of 1.8 stands in the middle of a chunk, 70 blocks up, `x` blocks from its west side.
+fn stands(t: mut Translator, client: i32, x: f64) {
+    let id = packet_names(client, State.Play, Bound.Serverbound).position(|p| p == "position")!
+    var w = Writer.new()
+    for v in [x, 70.0, 8.5] { w.f64(v) }
+    w.u8(1)
+    var out = Output.new()
+    _ = t.serverbound(i32.wrap(id), w.into_bytes(), mut out)
+    for p in out.problems { panic("{client}: {p.message}") }
+}
+
+@test
+fn on_1_8_what_is_near_the_player_keeps_its_light() {
+    for client in [47, 107, 340] {
+        var t = translator(client)
+        t.clock(100)
+        assert(put(mut t, client, 8, 8, CAMPFIRE).chunks.len() == 5usize, "{client}")
+        // Six blocks away the game leaves it alone.
+        stands(mut t, client, 14.5)
+        for now in [200i64, 300, 400] {
+            t.clock(now)
+            assert(second(mut t, client).chunks.is_empty(), "{client} at {now}")
+        }
+        // At five it comes again every five seconds, and once more after the player has gone.
+        stands(mut t, client, 13.5)
+        var sent = List<i64>()
+        for i in 0..16 {
+            let now = 500 + i64(i) * 20
+            if i == 12 { stands(mut t, client, 30.5) }
+            t.clock(now)
+            let chunks = second(mut t, client).chunks
+            if not chunks.is_empty() { sent.push(now) }
+            assert(chunks.is_empty() or (chunks.len() == 5usize and chunks.contains((0, 0)) and chunks.contains((1, 0))), "{client}: {chunks}")
+        }
+        assert(sent == (if client == 47 { [500i64, 600, 700, 800].to_list() } else { [] }), "{client}: {sent}")
+        // Without the campfire there is nothing to lose.
+        stands(mut t, client, 8.5)
+        _ = put(mut t, client, 8, 8, STONE)
+        t.clock(2000)
+        assert(second(mut t, client).chunks.is_empty(), "{client}")
     }
 }
