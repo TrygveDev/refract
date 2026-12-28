@@ -7,8 +7,8 @@ import { listen as hear, watcher } from '../player.js'
 
 /** The first version whose client swings when it drops something (`Minecraft.handleKeybinds`), and the last. */
 const DROPS = [573, 776]
-/** The last version whose game swings for bone meal by itself (`BoneMealItem.useOn`), and the last that answers each swing it is told of (`LocalPlayer.swing`). */
-const GROWS = 767
+/** The only version whose game leaves the swing for bone meal to the server (26.1, `BoneMealItem.useOn`), and the last that answers each swing it is told of (`LocalPlayer.swing`). */
+const LEAVES = 775
 const ANSWERS = 776
 const DIG_MS = 1500
 const MAIN_HAND = 0
@@ -80,8 +80,9 @@ export default {
       await client.select(0)
       if (await ctx.put(field, 'farmland') && await ctx.put(wheat, 'wheat')) {
         const start = Date.now()
-        await look('bone meal', () => client.protocol <= GROWS ? client.use(wheat) : still(() => client.use(wheat)), once)
-        told('bone meal', start, client.protocol <= GROWS ? 0 : 1)
+        await look('bone meal', () => client.protocol === LEAVES ? still(() => client.use(wheat)) : client.use(wheat), once)
+        // From 26.3 on the server tells the game all the same, as on Mojang's own server.
+        told('bone meal', start, client.protocol > ANSWERS || client.protocol === LEAVES ? 1 : 0)
       }
       await server.setBlock(wheat, 'air')
       await server.setBlock(field, 'air')

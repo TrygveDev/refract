@@ -22,7 +22,7 @@
 /// and the arm to the player's own game (`BlockTransformer.transformBlock`), so the client is told of both.
 ///
 /// For many uses the server moves the player's arm: bone meal on a plant, an animal that is fed, an item that is dropped
-/// (`InteractionResult.SUCCESS_SERVER`). Many older games have moved it already. A game starts no swing before the last one is half over
+/// (`InteractionResult.SUCCESS_SERVER`). Many games have moved it already, for bone meal all but 26.1. A game starts no swing before the last one is half over
 /// (`LivingEntity.swing`), so on a fast line nobody sees that it is told twice, and on a slow one the arm moves twice. So a swing of the
 /// server's right behind one of the client's own stays here. Any other one the client answers, and that goes no further either: the server would
 /// take it for a punch, show others the arm once more, and empty the charge of the next hit (`ServerGamePacketListenerImpl.handlePunch`).
@@ -530,7 +530,7 @@ fn an_arm_that_moves_already_is_not_moved_again() ! Error {
         assert(old.stops(mut d, 0, 50) == (who == 9 and not stops), "{ticks} {who}")
         assert(not old.stops(mut d, 0, 51))
     }
-    // A game that leaves the swing to the server, as it does from 1.21.2 on, however slow the line is. Two of them in a row have two answers.
+    // A swing that the game leaves to the server, however slow the line is. Two of them in a row have two answers.
     var d = Doings { player: 9 }
     assert(not old.again(mut d, 2, arm(9), 10) and not old.again(mut d, 2, arm(9), 14))
     assert(old.stops(mut d, 0, 20) and old.stops(mut d, 0, 24) and not old.stops(mut d, 0, 25))
