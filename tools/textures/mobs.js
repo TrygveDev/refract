@@ -57,6 +57,8 @@ const BIRD = { method: 'createBodyLayer', bones: ['head', 'right_leg', 'left_leg
 // One cube in another, with nothing in it that moves by itself but what it has swallowed. `SulfurCubeRenderer.scale` draws both small and moves them down to the ground.
 const SULFUR_CUBE = { scale: 0.999, lower: 14.681, bones: ['cube'] }
 const SMALL_SULFUR_CUBE = { scale: 0.999, lower: 18.837, bones: ['cube'] }
+// `CushionRenderer.submit` has it a quarter of a block above where it lies, and other mobs are one and a half.
+const CUSHION = { classes: ['object/cushion/CushionModel'], method: 'createBodyLayer', lower: 20.016, bones: [] }
 const DROWNED = { classes: ['monster/zombie/DrownedModel', ...ZOMBIE], method: 'createBodyLayerWithCustomLeftArmsAndLegs', bones: LIMBS }
 const SMALL_DROWNED = { classes: ['monster/zombie/BabyDrownedModel', 'monster/zombie/BabyZombieModel', ...ZOMBIE], method: 'createBodyLayer', bones: LIMBS }
 const PIGLIN = ['monster/piglin/PiglinModel', 'monster/piglin/AbstractPiglinModel', 'player/PlayerModel', 'HumanoidModel']
@@ -288,6 +290,7 @@ export const SHAPES = {
   sulfur_cube_inner: { ...SULFUR_CUBE, classes: ['monster/slime/SulfurCubeModel'], method: 'createInnerBodyLayer' },
   sulfur_cube_small: { ...SMALL_SULFUR_CUBE, classes: ['monster/slime/SmallSulfurCubeModel'], method: 'createOuterBodyLayer' },
   sulfur_cube_small_inner: { ...SMALL_SULFUR_CUBE, classes: ['monster/slime/SmallSulfurCubeModel'], method: 'createInnerBodyLayer' },
+  cushion: CUSHION,
   // What only games without displays lack, for armor stands. Each part is one of those, so what hardly moves by itself, such as a piglin's ears, belongs to the part it is on.
   drowned: { ...DROWNED, given: [{ grow: 0 }] },
   drowned_clothes: { ...DROWNED, given: [{ grow: 0.25 }] },
@@ -451,6 +454,7 @@ const BIOMES = ['desert', 'jungle', 'plains', 'savanna', 'snow', 'swamp', 'taiga
  * What the engine has to know of a mob besides its looks: what of its data says which look it has (`says`) and whether it is a baby, both by minecraft-data's names,
  * and what it is `like` if it does more than walk: the arms of a `skeleton` aim, those of a `zombie` are stretched out, and a `cube` is squeezed when it jumps and lands,
  * and has 1 as its look with something inside it. A `mount` wears what is in `GEAR`.
+ * A `cushion` lies the way it was put down, one of four, and nobody steers it.
  * A `piglin`, a `shooter` and an `allay` hold something, a `carrier` has a golem's hands for it, and a `fox` its mouth. A variant is the number of an entry in one of the
  * server's registries, which a data pack can change. `among` names that registry and its entries as `LOOKS` counts them. The first is what a mob is if nothing is said, or
  * if it is one of a data pack. What else its data says can make it another look (`also`): by which key, whether that has a `bit`, `is` a number or is a time `until` which it is
@@ -471,6 +475,7 @@ export const TYPES = {
   pig: { says: 'variant', baby: true, among: ['pig_variant', ...CLIMATES] },
   chicken: { says: 'variant', baby: true, among: ['chicken_variant', ...CLIMATES] },
   sulfur_cube: { baby: true, like: 'cube' },
+  cushion: { says: 'color', like: 'cushion' },
   drowned: { baby: true, like: 'zombie' },
   piglin: { baby: true, like: 'piglin' },
   piglin_brute: { like: 'piglin' },
@@ -638,6 +643,8 @@ export const LOOKS = [
       { shape: `sulfur_cube${baby ? '_small' : ''}_inner`, ...kind === 0 && { picture: `sulfur_cube/sulfur_cube_inner${baby ? '_small' : ''}` } }
     ]
   }))),
+  // By the numbers of `DyeColor`.
+  ...Object.keys(DYES).map((color, kind) => ({ type: 'cushion', kinds: [kind], since: 777, shadow: 0, layers: [{ shape: 'cushion', picture: `cushion/${color}_cushion` }] })),
   ...['', '_baby'].map(age => ({
     type: 'drowned',
     kinds: [0],

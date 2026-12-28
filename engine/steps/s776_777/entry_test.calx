@@ -275,6 +275,20 @@ fn a_cushion_moves_with_what_is_seen_of_it() {
 }
 
 @test
+fn a_cushion_that_is_drawn_by_something_else_is_there_to_click() {
+    let (made, _) = cushion()
+    var t = made
+    let data = cb("entity_metadata")
+    // Invisible: the display is of air, whatever color the cushion has. Then it is seen again, in light blue.
+    let gone = down(mut t, State.Play, "entity_metadata", String("09000020ff"))
+    assert(gone == ["{data}:{SEEN}170e00ff"], "{gone}")
+    assert(down(mut t, State.Play, "entity_metadata", String("09082b03ff")).is_empty())
+    assert(up(mut t, "attack", String(SEEN)) == ["{sb("attack")}:09"])
+    let back = down(mut t, State.Play, "entity_metadata", String("09000000ff"))
+    assert(back == ["{data}:{SEEN}170ee364ff"], "{back}")
+}
+
+@test
 fn a_dye_color_of_anything_else_goes() {
     var t = translator(State.Play)
     // A dye color entry (serializer 43) goes, the rest stays.

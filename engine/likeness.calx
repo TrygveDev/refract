@@ -191,6 +191,8 @@ const LIKE_AN_ALLAY: u8 = 7
 const LIKE_A_CARRIER: u8 = 8
 /// This one has a thing in its mouth.
 const LIKE_A_FOX: u8 = 9
+/// It lies the way it was put down, and nobody steers it.
+const LIKE_A_CUSHION: u8 = 10
 /// And how they are held now (`Said.arms`). Only these swing.
 const SWINGING: u8 = 0
 /// With a bow, to where the mob looks (`HumanoidModel.ArmPose.BOW_AND_ARROW`).
@@ -962,6 +964,7 @@ impl Likenesses {
             if let head = try self.moves.head(id, body) { b.head = f64(angle_to_degrees(head)) }
             r.seek(0usize)
         }
+        if self.is_like(b, LIKE_A_CUSHION) { lies(mut b) }
         if self.client < DISPLAYS {
             if b.head != b.puppet.head.to { b.puppet.head.aims(b.head) }
             if b.pitch != b.puppet.pitch.to { b.puppet.pitch.aims(b.pitch) }
@@ -1141,7 +1144,9 @@ impl Likenesses {
         let pitch = f64(angle_to_degrees(try r.u8()))
         let yaw = f64(angle_to_degrees(try r.u8()))
         let head = f64(angle_to_degrees(try r.u8()))
-        m.mobs.insert(mob, Body { kind: kind, outgrown: its.outgrown, variant: its.usual, coat: its.usual, dye: its.dye.1, look: m.look_of(kind, its.usual, false), at: at, yaw: yaw, head: head, pitch: pitch, body: yaw, held: head, since: m.now, came: m.now, near: m.mobs.len() < m.most })
+        var b = Body { kind: kind, outgrown: its.outgrown, variant: its.usual, coat: its.usual, dye: its.dye.1, look: m.look_of(kind, its.usual, false), at: at, yaw: yaw, head: head, pitch: pitch, body: yaw, held: head, since: m.now, came: m.now, near: m.mobs.len() < m.most }
+        if its.like == LIKE_A_CUSHION { lies(mut b) }
+        m.mobs.insert(mob, b)
     }
 
     // `set_passengers`. What rides something goes where that goes, and the server says nothing of it until it has got off.
@@ -1152,7 +1157,7 @@ impl Likenesses {
         if let its_own = m.mobs.remove(mount) {
             var its = its_own
             // The first of them steers, and the others go where the server says. So does the first where the server moves the mob for this client.
-            its.ridden = not riders.is_empty() and riders[0] == m.me and not STEERED.contains(MOBS[usize.wrap(its.kind)].0)
+            its.ridden = not riders.is_empty() and riders[0] == m.me and not STEERED.contains(MOBS[usize.wrap(its.kind)].0) and not self.is_like(its, LIKE_A_CUSHION)
             let (before, first) = (its.mounted, its.first)
             its.mounted = not riders.is_empty()
             self.settle(mut m, mount, mut its, mut behind)
@@ -1987,6 +1992,15 @@ fn listed(all: List<i32>) -> Writer {
     w.varint(i32.wrap(all.len()))
     for id in all { w.varint(id) }
     return w
+}
+
+// A cushion lies one of four ways (`CushionRenderer.extractRenderState`), and has no head: the server's packet says 0 of that.
+fn lies(b: mut Body) {
+    b.yaw = (b.yaw / 90.0 + 0.5).floor() * 90.0
+    b.body = b.yaw
+    b.head = b.yaw
+    b.held = b.yaw
+    b.pitch = 0.0
 }
 
 // How a mob's body stands while it looks around: `BodyRotationControl` in the jar, once a tick.
