@@ -490,7 +490,8 @@ and so don't stack themselves. What these games do with such a stack was tried i
 
 In creative nothing is lost and nothing comes out of nowhere. The server had the right count after each of these in Mojang's own 1.9.4, 1.12.2 and 1.13.2 on 28 December 2026
 (`stacks-in-creative.json` with raw iron, runs 52237607372 and 52237611329 with 100 ms each way, the pictures of 1.12.2 and 1.13.2 read). A stack that the server puts in the bag while the
-creative inventory is open can be there twice after it was moved. That is the game's own: these three do the same with cobblestone and without the pack (run 52237614451).
+creative inventory is open can be there twice after it was moved. That is the game's own: with cobblestone
+these three do the same on Mojang's own servers of their versions, without Refract (run 52238718791: 128 for 64 twice and 84 for 52), and on Calcite without the pack (run 52237614451).
 
 ### Windows
 
