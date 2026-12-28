@@ -287,7 +287,7 @@ of its own, and all states of a line have to lend themselves together. `facts/Ol
 to 1.12.2. Fewer than 30 of them are full cubes.
 
 **From 1.9 on the states of a line can look unlike each other after all.** A blockstates file can have parts with conditions there (`multipart`), and a condition sees all of a state, also what its line leaves out: whether leaves fall, or how
-old a sugar cane is (read in the 1.9.4 and 1.12.2 jars). That gives 33 more, and six doors and six gates. Such a file has to say what all states of the block look like, so it begins with the game's own look for those that aren't lent (`lineFile` in `blocks.js`). That one is
+old a sugar cane is (*seen* in Mojang's own 1.9.4 and 1.12.2). That gives 33 more, and six doors and six gates. Such a file has to say what all states of the block look like, so it begins with the game's own look for those that aren't lent (`lineFile` in `blocks.js`). That one is
 first because the bits that fly off a block that breaks are always of the first part, whatever the state: cherry leaves on an oak's break into bits of oak leaves, as they did when they were a stand-in. In `old.js` such a state has a line of its own,
 `oak_leaves#normal?check_decay=false,decayable=true`, and `BESIDES` has the blocks it is done for.
 
@@ -420,7 +420,7 @@ its usual stand-in, and everywhere else itself: in the rest of the hotbar, the i
 - **Blocks that go as a block and can be stood on.** Who bridges a gap steps on the next block before the server has answered, and would fall if it
   weren't there yet. A torch, a flower, a sign, a button or a sapling can wait for the answer, so those have their look in the hand too, as has
   a block that goes as something else anyway, such as a lantern (glowstone dust) or a candle (a dye).
-- **Food and drink**, which the player's own game holds to the mouth, and suspicious stew.
+- **Food and drink**, which the player's own game holds to the mouth, and suspicious stew. It could be itself until the button is down and its stand-in from then on. But the game hears of that a round trip later, begins the bite again and dips the hand twice, at every bite.
 - **Wind charges**, which rest after each throw. The game shows that on every item of a kind, so on every stack that goes as that tool.
 
 What lies in a loom or a stonecutter goes twice, first as its stand-in and then as itself (`LOOK` in [`window.calx`](../../engine/types/window.calx)). These games have neither, so Refract shows them in a chest with
