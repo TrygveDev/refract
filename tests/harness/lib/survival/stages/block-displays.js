@@ -15,14 +15,14 @@ import { held } from './one-click.js'
 const GHOSTS = 755
 /** How many there are at most: half as many armor stands as displays (`Laid.dress` in laid.calx). */
 const MOST = 1024
-/** How far from the eyes the middle of a block with armor stands may be, of one with displays, and of a small one, which is shown to nobody farther off (`FAR`, `HORIZON` and `CLOSE` in laid.calx). */
+/** How far from the eyes the middle of a block with armor stands may be, and of one with displays (`FAR` and `HORIZON` in laid.calx). */
 const FAR = 32
 const HORIZON = 256
-export const CLOSE = 16
-export const farthest = protocol => protocol < DISPLAYS ? FAR : HORIZON
 /** What a vine that hangs has in its place up to 1.12.2: a vine on nothing, and the sapling that isn't drawn where none hangs above it, which is right under a ceiling (`below_a_ceiling` in laid.calx). */
 const HANGS = /^(weeping|cave)_vines(_plant)?$/
 const [LOOSE, SAPLING] = [10536, 31]
+/** The same for a block, where nothing else wants what there is. A small one is shown to nobody farther off than armor stands are, and beyond `CLOSE` only with what all others leave over. */
+export const farthest = (protocol, small) => small || protocol < DISPLAYS ? FAR : HORIZON
 /** The place beside a block that a model is shown from. */
 const BESIDE = [[0, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0]]
 export const EYES = 1.62
@@ -141,7 +141,7 @@ export default {
       const there = over(block, eye).map(d => d.number - FIRST)
       if (over(block, eye).some(pressed)) return 'a display that is as high as another kind should be'
       if (!client.block(block.pos)) return there.length ? `${there.length} displays, and the client has forgotten its chunk` : null
-      const away = Math.hypot(...[block.pos.x, block.pos.y, block.pos.z].map((n, i) => n + 0.5 - eye[i])) - (block.small ? CLOSE : farthest(protocol))
+      const away = Math.hypot(...[block.pos.x, block.pos.y, block.pos.z].map((n, i) => n + 0.5 - eye[i])) - farthest(protocol, block.small)
       if (Math.abs(away) < 1) return null
       const none = away > 0
       // What the client has under them, which is the stand-in as long as there are none.

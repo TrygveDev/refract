@@ -264,7 +264,9 @@ It is taken only if it is no worse than the stand-in in what a player bumps into
 sea pickle on land, as a player steps onto either without a jump (`STEP`). The server puts back who walks into what the client has nothing for. One that breaks at a touch lies under nothing that takes a hand longer than 0.75 s
 (`QUICK`), because the server then digs on by itself, as it does for such a stand-in (`engine/dig_speed.calx`). How fast a block is dug and what a middle click takes go by what lies there.
 
-- **What nobody bumps into is shown up to 16 blocks away** and not 32 (`CLOSE` in `laid.calx`). There can be hundreds of it in a meadow or a sea, which would take the stands from the houses beside.
+- **What nobody bumps into comes after all others from 16 blocks on** (`CLOSE` in `laid.calx`). There can be hundreds of it in a meadow or a sea, which would take the stands from the houses beside. So it gets those that are left, up to 32 blocks away.
+  Until then it wasn't shown there at all. *Seen* in Mojang's own 1.9.4, 1.12.2 and 1.13.2 beside 26.4.1 (scene `a-meadow-from-afar.json`, runs 52245199849, 52246413953 with 100 ms, and 52246417036 with the player there before the packs, on stable Calcite; every picture
+  read): newer flowers and bushes are themselves up to 32 blocks away, and older ones behind that. A wall of 294 stairs before them is whole.
 - **What a game up to 1.18.2 is told after a dig** is what it was last told of that block (`digs.calx` in `engine/steps/s758_759`), so it hears of the state under the coat, and later games keep that by themselves.
 - **From 1.19.4 to 1.21.8 it is there for golem statues**, whose stand-in is a whole block of copper, for copper chests whose lid is up, and for shelves. Newer games have all that `code.js` draws.
 - **A shelf goes as an open trapdoor of its wood, and a click shuts that** in the player's own game until the server has said what is there. The shut one lay at the shelf's feet for that moment. So under its coat there is
@@ -469,8 +471,8 @@ Seen beside 26.4.1 in Mojang's own 1.21.4, 1.21.5, 1.21.8 and 1.21.10 (`charging
 Up to 1.21.3 no model can ask for a key. There the stack in the player's hand gets another look from when the server says that they use it until it says that they don't (`uses_now` in `engine/steps/s777_778/hand.calx`),
 and in that look the spear is held as from 1.21.4 on (`OWN` in `data.js`). It comes a trip to the server and back after the button. The hand goes down and up again for some 0.3 seconds both times, as it does for any other
 stack (`ItemInHandRenderer.tick`, 1.16.5 and 1.21.1). Up to 1.13.2 the slot doesn't show meanwhile how worn the spear is, because the look is in the wear. Up to 1.12.2
-the spear's name comes up over the hotbar too, as for an item just taken in hand. Up to 1.21.1 it can end late: the server hears that the button is up from the client's next moves, and one that stands still says something only once
-a second (`second` in `engine/steps/s773_774/spears.calx`). So the spear points forward for one to two seconds more then, for everybody.
+the spear's name comes up over the hotbar too, as for an item just taken in hand. Up to 1.21.1 the server hears that the button is up from the client's next moves, and one that stands still has none, so it is asked in every tick
+([how](../steps/notes/s773_774.md#spears)).
 Seen beside 26.4.1 in Mojang's own 1.9.4, 1.10.2, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.20.4, 1.20.6, 1.21.1 and 1.21.3 (`charging-spear.json`, run 52197252571, every picture looked at).
 
 The newest game's arm also follows the head (`SpearAnimations.thirdPersonHandUse`, 26.4.1) and an older one's the body, so there a spear leans to the side while somebody looks over their shoulder. A model can't know of that.
