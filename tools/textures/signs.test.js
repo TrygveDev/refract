@@ -1,8 +1,8 @@
-// Signs that hang on the games that have none: what lies under them and how low their words are.
+// Signs that hang on the games that have none, or not of all woods: what lies under them and how low their words are.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { blocks, states } from './data.js'
-import { dressSigns, fewer, isLent, letters, lowered, thinned, under } from './signs.js'
+import { dressSigns, fewer, hangingModels, lentBy, letters, lowered, thinned, under } from './signs.js'
 
 const propsOf = (name, id) => new Map(states(blocks.get(name))).get(id)
 
@@ -10,7 +10,7 @@ test('under a sign that hangs lies one that stands and is turned the same way', 
   let tried = 0
   for (const name of ['oak_hanging_sign', 'poplar_hanging_sign', 'cherry_wall_hanging_sign']) {
     for (const [, props] of states(blocks.get(name))) {
-      const { as, unseen } = under({ name }, { props })
+      const { as, unseen } = under(760, { name }, { props })
       const { rotation, waterlogged } = propsOf('jungle_sign', as)
       assert.equal(waterlogged, props.waterlogged)
       assert.equal(rotation, props.rotation ?? { south: '0', west: '4', north: '8', east: '12' }[props.facing])
@@ -19,8 +19,33 @@ test('under a sign that hangs lies one that stands and is turned the same way', 
     }
   }
   assert.equal(tried, 64 + 64 + 8)
-  assert.equal(under({ name: 'jungle_sign' }, { props: {} }), null)
-  assert.ok(isLent('jungle_sign') && isLent('jungle_wall_sign') && !isLent('jungle_hanging_sign') && !isLent('oak_sign'))
+  assert.equal(under(760, { name: 'jungle_sign' }, { props: {} }), null)
+})
+
+test('a game that has signs which hang lends one of those, turned the same way and on the same chains', () => {
+  for (const [name, as] of [['poplar_hanging_sign', 'jungle_hanging_sign'], ['pale_oak_wall_hanging_sign', 'jungle_wall_hanging_sign'], ['jungle_hanging_sign', 'jungle_hanging_sign']]) {
+    const [its, lent] = [name, as].map(n => [...states(blocks.get(n))])
+    assert.deepEqual(its.map(([, props]) => under(762, { name }, { props }).as), lent.map(([id]) => id))
+  }
+  assert.equal(under(762, { name: 'poplar_sign' }, { props: {} }), null)
+})
+
+test('the pack has nothing on the picture of the signs that are lent, and those go as signs of oak', () => {
+  const [stands, hangs] = ['jungle', 'hanging/jungle'].map(n => `assets/minecraft/textures/entity/signs/${n}.png`)
+  assert.deepEqual(['jungle_sign', 'jungle_wall_sign', 'jungle_hanging_sign', 'jungle_wall_hanging_sign'].map(lentBy), [stands, stands, hangs, hangs])
+  for (const name of ['oak_sign', 'oak_hanging_sign', 'jungle_planks']) assert.equal(lentBy(name), undefined)
+  // The words are right as they are on a game that has such signs.
+  const files = new Map()
+  dressSigns({ protocol: 762, files, readable: file => file })
+  assert.deepEqual([...files], [[hangs, 'textures/block/redstone_dust_overlay.png']])
+})
+
+test('the board of a sign that hangs is as much thinner as a coat is larger where the game writes right in front of it', () => {
+  const model = { elements: [{ from: [1, 0, 7], to: [15, 10, 9], faces: {} }, { from: [0, 14, 6], to: [16, 16, 10], faces: {} }], textures: { all: 'block/x' } }
+  const jar = { has: file => /blockstates\/oak_hanging_sign|models\/block\/sign/.test(file), json: file => file.startsWith('blockstates') ? { variants: { '': { model: 'minecraft:block/sign' } } } : model }
+  const all = hangingModels(jar)
+  assert.deepEqual([...all.keys()], ['refract:code/sign', 'refract:code/near/sign'])
+  assert.deepEqual([...all.values()].map(({ elements }) => elements.map(e => [e.from[2], e.to[2]])), [[[7.333, 8.667], [6, 10]], [[7.003, 8.997], [6, 10]]])
 })
 
 test('the words of a sign that hangs are where the newest game has them', () => {
@@ -70,7 +95,8 @@ test('before 1.16 the letters both games have are in the one font, once for each
 
 test('no other block has another model for this', () => {
   const block = { name: 'oak_sign', looks: [{ parts: [{ model: 'minecraft:block/oak_sign' }] }] }
-  assert.equal(thinned(block), block)
-  const [{ parts }] = thinned({ name: 'oak_wall_hanging_sign', looks: [{ parts: [{ model: 'minecraft:block/oak_wall_hanging_sign', y: 90, uvlock: true }] }] }).looks
-  assert.deepEqual(parts, [{ model: 'refract:code/oak_wall_hanging_sign_90' }])
+  assert.equal(thinned(block, 760), block)
+  const partsOn = protocol => thinned({ name: 'oak_wall_hanging_sign', looks: [{ parts: [{ model: 'minecraft:block/oak_wall_hanging_sign', y: 90, uvlock: true }] }] }, protocol).looks[0].parts
+  assert.deepEqual(partsOn(760), [{ model: 'refract:code/oak_wall_hanging_sign_90' }])
+  assert.deepEqual(partsOn(761), [{ model: 'refract:code/near/oak_wall_hanging_sign_90' }])
 })

@@ -1,4 +1,7 @@
-/// The words of signs that hang, for a game from 1.14 to 1.19.2, which has no such sign and is shown one by a coat (`laid`).
+/// The words of signs that hang, for a game from 1.14 to 1.19.2, which has no such sign and is shown one by a coat (`laid`), and for 1.19.3 and 1.19.4, which lack some woods.
+///
+/// 1.19.3 and 1.19.4 have a sign of another wood under the coat that hangs the same way, and whose picture is empty in the pack. What is written on it is right as it is, and only has to be sent again when the
+/// client gets that sign in place of its stand-in or the other way round, as a game forgets the words then. The rest is about the older ones.
 ///
 /// Under that coat the client has a sign that stands, whose picture is empty in the pack, so that only what is written on it shows. Those words are 4.5 pixels too high for
 /// a sign that hangs, and too small. So the pack has a font for each of the four lines, whose letters are larger and lie lower (tools/textures/signs.js), and the words go
@@ -20,6 +23,9 @@ pub const STANDING: i32 = 7
 /// The states of signs that hang in 26.4, below blocks and on walls (minecraft-data).
 pub const FIRST: i32 = 7503
 const LAST: i32 = 8438
+/// Those of the wood whose signs are lent (`LENT` in tools/textures/signs.js), below blocks and on walls. Each game that is shown signs so has a coat for them.
+pub const LENDS: i32 = 7823
+const LEND: [(i32, i32); 2] = [(LENDS, 7886), (8375, 8382)]
 
 /// The sides of a sign in its data, by `SignTextSlot` (26.4.1 jar).
 const SIDES: [str; 2] = ["back_text", "front_text"]
@@ -49,7 +55,7 @@ pub struct Boards {
 }
 
 impl Boards {
-    /// The client has the pack, and `under` a coat on the first of these signs what `textures.looks.Under.place` says.
+    /// The client has the pack, and `under` a coat on `LENDS` what `textures.looks.Under.place` says.
     pub fn dress(mut self, client: i32, under: i32) {
         self.leave()
         self.wanted = under > 0
@@ -91,11 +97,16 @@ impl Boards {
         for key in gone { _ = self.all.remove(key) }
     }
 
-    /// The player is to write on the sign at `at`.
-    pub fn opens(mut self, at: Position) { self.writes = some(at.pack_xzy()) }
+    /// The player is to write on the sign at `at`, which is `state`. Whether it has to be without its coat for that. Not one of the wood that is lent on a game which has such signs: its editor draws the
+    /// board from another picture (`HangingSignEditScreen`, 1.19.4 jar), and that of the sign under the coat is right.
+    pub fn opens(mut self, at: Position, state: i32) -> bool {
+        if self.client >= HAS and LEND.any(|run| state >= run.0 and state <= run.1) { return false }
+        self.writes = some(at.pack_xzy())
+        return true
+    }
 
     /// The player has clicked on a block, as their action number `sequence`.
-    pub fn clicks(mut self, sequence: i32) { if self.wanted and self.client >= FORESEES { self.clicked = some(sequence) } }
+    pub fn clicks(mut self, sequence: i32) { if self.wanted and self.client >= FORESEES and self.client < HAS { self.clicked = some(sequence) } }
 
     /// The server opens a sign that stands at `at`, whose board is a coat. Whether that has to wait: a game from 1.19 on has the block its player put down, here the lent one, until the
     /// server is through with the click, and its editor would draw that one, which has no board.
@@ -134,7 +145,7 @@ impl Boards {
     /// What the client is to have at `at`, as its type and its data, with a coat there if `covered`. None if nothing is known of it.
     pub fn shown(self, at: Position, covered: bool) -> (i32, Tag)? {
         let data = self.all.find(at.pack_xzy()) else return none
-        if covered { return some((STANDING, lowered(data, self.client) ?? Tag.Compound(LinkedMap<String, Tag>()))) }
+        if covered and self.client < HAS { return some((STANDING, lowered(data, self.client) ?? Tag.Compound(LinkedMap<String, Tag>()))) }
         return some((HANGING, data.copy()))
     }
 }
@@ -146,11 +157,14 @@ fn entries(of: Tag) -> LinkedMap<String, Tag> { return if let Tag.Compound(m) = 
 const NAMED: i32 = 735
 /// The first (1.19) that puts down a block before the server has, and keeps it until it hears of it (`BlockStatePredictionHandler`, 1.19.2 jar).
 const FORESEES: i32 = 759
+/// The first (1.19.3) that has signs which hang.
+const HAS: i32 = 761
 /// The number the first letter has on the first line, for a game before `NAMED` (`FREE` in tools/textures/signs.js).
 const FREE: i32 = 0xE000
 
-// Whether `lowered` gives something.
+// Whether the words can be under a coat: whether `lowered` gives something, or they are right as they are.
 fn can_lower(data: Tag, client: i32) -> bool {
+    if client >= HAS { return true }
     let Tag.Compound(m) = data else return false
     for name in SIDES {
         let words = m.find(name) else continue

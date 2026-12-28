@@ -835,9 +835,10 @@ impl Handler<Store> for OpenSign {
         let at = try ctx.r.position(ctx.from)
         let state = ctx.store.coats.state_at(at)
         if ctx.store.boards.wanted and hangs(state) {
-            ctx.store.boards.opens(at)
-            ctx.store.coats.bares(at, true)
-            try lay(mut ctx)
+            if ctx.store.boards.opens(at, state) {
+                ctx.store.coats.bares(at, true)
+                try lay(mut ctx)
+            }
         } else if state >= 0 and ctx.store.boards.waits(at, try ctx.r.bool()) {
             return
         }
