@@ -73,7 +73,7 @@ import gen.looks.{RECIPE}
 import std.hash.{sha256}
 import std.zip.{Zip as Reading}
 import std.zlib.{crc32}
-import textures.bones.{AFLOAT, Afloat, FILLED, FROM_BEHIND, Role, afloat, bones, from_behind, sheet_of, walk_of, worn}
+import textures.bones.{AFLOAT, Afloat, FILLED, FROM_BEHIND, Role, afloat, bones, from_behind, sheet_of, uncolored, walk_of, worn}
 import textures.classes.{Class}
 import textures.cutout.{Cloth, cut_out}
 import textures.looks.{packs, place_of}
@@ -870,7 +870,7 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         if let how = boat {
             var out = List<u8>()
             for model in try afloat(made_of, names[0], names[1], picture, dots, how) { out.extend(model) }
-            return out
+            return if worn_as & FILLED != 0 { try uncolored(out) } else { out }
         }
         var made = try bones(made_of, names[0], names[1], picture, dots)
         if kind == 8 {
@@ -903,7 +903,7 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         if worn_as != 0 { made = worn(made, worn_as) }
         var out = List<u8>()
         for (_, model) in made { out.extend(model) }
-        return out
+        return if worn_as & FILLED != 0 { try uncolored(out) } else { out }
     }
     if kind != 4 {
         fail "nothing is done by {kind}"

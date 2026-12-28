@@ -943,7 +943,7 @@ const times = (a, b) => [16, 8, 0].reduce((all, by) => all * 256 + Math.round((a
 /**
  * What the plugin makes of a shape: the model of bone `part` with the picture `picture`, which is `file` in the jar, or the `sheet` that says where all of them are
  * joined. `worn` is 1 for the head of an armor stand, 2 more in a game that draws what it wears from behind too (up to 1.14.4, whose `LivingEntityRenderer` turns
- * culling off), 4 more in one that takes only square pictures (up to 1.13.2), 8 more in one that lights a stand without a size by the brightest place it would reach
+ * culling off), 4 more in one that takes only square pictures and no color (up to 1.13.2), 8 more in one that lights a stand without a size by the brightest place it would reach
  * (from 1.16.2 on, `ArmorStand.getLightProbePosition`), and 16 more for what shines, which lies on something of the same shape. 32 more is a boat for the game of `protocol`.
  */
 export function made (name, picture, part, file, worn = 0, protocol) {

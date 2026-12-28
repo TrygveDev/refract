@@ -139,6 +139,12 @@
     { "wait": 300 },
     { "stand": [0.5,1,0.5], "look": [0.5,-0.6,5.5] },
     { "wait": 900 },
-    { "shot": "with a chest after joining" }
+    { "shot": "with a chest after joining" },
+    { "command": "kill @e[type=!player]" },
+    { "command": "summon oak_boat 0.5 -60 -1 {Rotation:[0f,0f],Tags:[\"ours\"]}" },
+    { "command": "ride {player} mount @e[tag=ours,limit=1]" },
+    { "command": "execute at @e[tag=ours] run rotate {player} ~ 15" },
+    { "wait": 1500 },
+    { "shot": "in an oak boat, looking ahead" }
   ]
 }

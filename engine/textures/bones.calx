@@ -242,8 +242,8 @@ pub fn joints(all: List<Bone>) -> List<Vec> {
     return out
 }
 
-/// How the head of an armor stand wears a model: in a game that draws it from behind too (up to 1.14.4), in one that takes only square pictures for a model, and none
-/// without a box (up to 1.13.2), and in one that lights a stand without a size by the brightest place it would reach if it had one (from 1.16.2 on). What shines lies on
+/// How the head of an armor stand wears a model: in a game that draws it from behind too (up to 1.14.4), in one that takes only square pictures for a model, none
+/// without a box and no color (up to 1.13.2, `uncolored`), and in one that lights a stand without a size by the brightest place it would reach if it had one (from 1.16.2 on). What shines lies on
 /// something that has the same shape.
 pub const FROM_BEHIND: u32 = 2
 pub const FILLED: u32 = 4
@@ -251,6 +251,8 @@ pub const BY_BOX: u32 = 8
 pub const SHINES: u32 = 16
 /// It is a boat, which more is said of (`Afloat`).
 pub const AFLOAT: u32 = 32
+// What has a game color a side by what the item says of its color.
+const TINTED: str = ",\"tintindex\":0"
 /// How much larger what shines is, so that it isn't in the very place of what it lies on. 1.16.5 draws what is farther away first, and shows either of two in one place.
 const OVER: f64 = 1.01
 
@@ -285,6 +287,13 @@ pub fn worn(made: List<(Bone, List<u8>)>, how: u32) -> List<(Bone, List<u8>)> {
         out.push((one.0, text))
     }
     return out
+}
+
+/// `models` without a color of the item's own on them, as the games up to 1.13.2 get them, where a hurt mob has a picture of its own. Up to 1.10.2 such a color on a shield is that of its banner
+/// (`ItemColors`), and black without one.
+pub fn uncolored(models: own List<u8>) -> List<u8> ! String {
+    let text = String.from_utf8(models) else fail "the model is no text"
+    return text.replace(TINTED, "").to_bytes()
 }
 
 /// How the heads of armor stands wear a boat (`boats`). They are over it, on the head of who sits in it, and a model says how far below them it is: `lift` for one who rides, and `free`
@@ -667,7 +676,7 @@ fn faces_of(b: Cube, corners: List<Vec>, low: Vec, high: Vec, turn: Turn, size: 
         let straight = at[0].0 == at[1].0
         let uv = if straight { [at[0].0, at[0].1, at[2].0, at[2].1] } else { [at[3].0, at[3].1, at[1].0, at[1].1] }
         let more = if straight { "" } else { ",\"rotation\":90" }
-        out.push((now, "\"{SIDES[seen_as]}\":\{\"uv\":{list([uv[0], uv[1], uv[2], uv[3]])},\"texture\":\"#0\"{more},\"tintindex\":0\}"))
+        out.push((now, "\"{SIDES[seen_as]}\":\{\"uv\":{list([uv[0], uv[1], uv[2], uv[3]])},\"texture\":\"#0\"{more}{TINTED}\}"))
     }
     return out
 }
@@ -746,6 +755,13 @@ fn what_shines_is_a_little_larger_than_what_it_lies_on() ! String {
     let made = try bones(a_mob(), ["body", "head", "right_leg"], ["head"], "it", none)
     let sizes = [1u32, 1 | SHINES].to_list().map(|how| String.from_utf8(worn(made, how)[1].1.copy())!.split("\"scale\":")[1].copy())
     assert(sizes[0].starts_with("[2.2857,") and sizes[1].starts_with("[2.3086,"), sizes[1])
+}
+
+@test
+fn a_game_that_takes_no_color_of_an_item_gets_none() ! String {
+    let made = try bones(a_mob(), ["body"], [], "it", none)
+    let (tinted, plain) = (String.from_utf8(made[1].1.copy())!, String.from_utf8(try uncolored(made[1].1.copy()))!)
+    assert(tinted.contains("\"texture\":\"#0\",\"tintindex\":0\}") and plain.contains("\"texture\":\"#0\"\}") and not plain.contains("tint"), plain)
 }
 
 @test
