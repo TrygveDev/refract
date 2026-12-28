@@ -481,7 +481,7 @@ and so don't stack themselves. What these games do with such a stack was tried i
 | The count, picking up all or half, putting in an empty slot, number keys, throwing one | As with cobblestone, on a slow line too: `guess.calx` knows these clicks, so an answer that says nothing new is kept back ([measured](TESTING.md#clicks-on-a-slow-connection)) |
 | Putting on more of the same, one or all, shift click onto the same | Wrong until the server has answered, such as 9 for 10, then right |
 | Spreading by dragging | The same: one in each slot until the answer, then the right numbers |
-| Picking up from the ground, with some of the same in the bag | As with cobblestone: 40 and 12 are 52 in one slot, 40 and 30 are 64 and 6 |
+| Picking up from the ground, with some of the same in the bag | As with cobblestone: 32 and 20 are 52 in one slot, 40 and 30 are 64 and 6 |
 | Creative, putting on more of the same | One is left in the slot and the pointer has all the others, 1 and 63 for two halves of 32, and it stays so: there the game itself says what is in each slot |
 | Creative, spreading by dragging | One in each slot, and the rest stays on the pointer |
 | Creative, shift click with some of the same in the hotbar | It goes in a free slot |
