@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process'
 import { largeClient } from '../lib/large-client.js'
 import { PACK, PACK_URL, both } from '../lib/item-sweep.js'
 import { encodeVarInt as varint, splitFrames } from '../lib/framing.js'
-import { everyRecipe, largeServer } from '../lib/large-server.js'
+import { everyRecipe, largeServer, tuffToCut } from '../lib/large-server.js'
 import { ownTemp } from '../lib/own-temp.js'
 import { packetTable, serializePacket } from '../lib/protocol.js'
 import { street, town } from '../lib/town.js'
@@ -119,11 +119,15 @@ async function dressed (protocol) {
   const book = packets.length
   packets.push(down(...everyRecipe()))
   calls()
+  const cuts = packets.length
+  for (const packet of tuffToCut()) packets.push(down(...packet))
+  calls()
   const spent = await spentOn(protocol, 'both', Buffer.concat(packets.map(([way, p]) => both(way, p))), ['--pack', PACK_URL, ...ON])
   if (!ms && Math.max(...spent.slice(answer, book)) < 50) throw new Error(`${protocol}: nothing waited for the answer about the pack`)
   return [
     { name: 'the join of a player who takes the pack', dressed: true, spent: Math.max(...spent.slice(answer, book)) },
-    { name: 'every recipe of vanilla in the book, with the pack', often: false, spent: Math.max(...spent.slice(book)) }
+    { name: 'every recipe of vanilla in the book, with the pack', often: false, spent: Math.max(...spent.slice(book, cuts)) },
+    { name: 'a newer block in a stonecutter, with that book', often: false, spent: Math.max(...spent.slice(cuts)) }
   ]
 }
 

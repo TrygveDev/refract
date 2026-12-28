@@ -9,13 +9,14 @@ import steps.s777_778.coats.{hand_out, lay, shut, smoke, touches}
 import steps.s777_778.hand.{as_sent, item_of}
 import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.obstacles.{Place}
+import steps.s777_778.stonecutter.{INPUT}
 import steps.s777_778.store.{Store}
 import textures.looks.{looks_for}
 import types.fires.{beside}
 import types.height.{MOVED}
 import types.lecterns.{HAS_ONE}
 import types.window.{NOWHERE}
-import wire.{MAX_STRING, Writer}
+import wire.{MAX_STRING, Reader, Writer}
 
 /// Actions as 26.3 numbers them (`steps.player_action_test`): 1 is another side of the block and 2 a dig broken off.
 const START_DESTROY_BLOCK: i32 = 0
@@ -143,6 +144,7 @@ pub struct ContainerClose {}
 impl Handler<Store> for ContainerClose {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.pass()
+        ctx.store.stonecutter.open(-1, false)
         if ctx.store.hand.wanted {
             let slots = ctx.store.hand.close()
             try show(mut ctx, slots)
@@ -360,6 +362,7 @@ impl Handler<Store> for ContainerClick {
         click.i16(slot)
         try ctx.r.copy_to(mut click, 1usize)
         click.varint(try ctx.r.varint())
+        let cuts = ctx.store.stonecutter.is(window)
         // What lies in a jukebox can have a line that is to stay there (`jukebox`).
         var in_jukebox = ctx.store.jukebox.has(window, i32(slot))
         let n = try ctx.r.count(MAX_LIST)
@@ -370,15 +373,23 @@ impl Handler<Store> for ContainerClick {
             in_jukebox = in_jukebox or ctx.store.jukebox.has(window, i32(changed))
             let has = try ctx.r.present()
             click.present(has)
+            var item = -1
             if has {
-                _ = try ctx.store.up.hashed(mut ctx.r, mut click)
+                var stack = Writer.new()
+                _ = try ctx.store.up.hashed(mut ctx.r, mut stack)
+                let hashed = stack.into_bytes()
+                var r = Reader.new(hashed[..hashed.len().min(5usize)])
+                item = try r.varint()
+                click.raw(hashed)
             }
+            if cuts and i32(changed) == INPUT { ctx.store.stonecutter.touch(item) }
         }
         let carried = try ctx.r.present()
         click.present(carried)
         let whole = if carried { try ctx.store.up.hashed(mut ctx.r, mut click) } else { true }
         ctx.w.varint(window)
-        ctx.w.varint(if in_jukebox or (whole and ctx.store.cursor_sent) { NO_STATE } else { state })
+        let asks = cuts and ctx.store.stonecutter.asks()
+        ctx.w.varint(if in_jukebox or asks or (whole and ctx.store.cursor_sent) { NO_STATE } else { state })
         if in_jukebox { ctx.store.jukebox.clicked = true }
         ctx.w.raw(click.into_bytes())
         ctx.store.cursor_sent = not whole
