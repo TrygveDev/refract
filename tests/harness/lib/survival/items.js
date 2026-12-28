@@ -139,9 +139,9 @@ const NUMERALS = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X
 const bare = name => name.replace(/^minecraft:/, '')
 const title = name => bare(name).split('_').map(w => w[0].toUpperCase() + w.slice(1)).join(' ').replace(/^(Binding|Vanishing) Curse$/, 'Curse of $1')
 
-// Whether a game has an enchantment. From 1.21 on the server says which there are, and Refract leaves out what is too new.
+// Whether a game has an enchantment. From 1.21 on it has those the server names.
 function knows (protocol, name) {
-  if (protocol >= 767) return name !== 'minecraft:lunge' || protocol >= 774
+  if (protocol >= 767) return true
   const { list } = ENCHANTMENTS.get(protocol)
   return name.startsWith('minecraft:') && (list.includes(bare(name)) || (name === 'minecraft:sweeping_edge' && list.includes('sweeping')))
 }
