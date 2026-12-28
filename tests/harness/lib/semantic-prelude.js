@@ -9,7 +9,8 @@ import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { loadVersion } from './versions.js'
 import { packetTable, parsePacket, serializePacket } from './protocol.js'
-import { frame, readVarInt, splitFrames } from './framing.js'
+import { encodeVarInt, frame, readVarInt, splitFrames } from './framing.js'
+import { PACK, WITH_PACK } from './item-sweep.js'
 import { repoRoot } from './paths.js'
 
 export const TO_CLIENT = 0
@@ -36,10 +37,10 @@ const VALUES = {
   })
 }
 
-/** Runs `xlate --bound both` on `[{ way, payload }]`; gives what came out for each of them. */
-export function runBoth (xlate, server, client, state, packets) {
+/** Runs `xlate --bound both` on `[{ way, payload }]`; gives what came out for each of them. `more` are further arguments. */
+export function runBoth (xlate, server, client, state, packets, more = []) {
   return new Promise((resolve, reject) => {
-    const child = spawn(xlate, ['--server', String(server), '--client', String(client), '--state', state, '--bound', 'both'])
+    const child = spawn(xlate, ['--server', String(server), '--client', String(client), '--state', state, '--bound', 'both', ...more])
     const out = []; const err = []
     child.stdout.on('data', d => out.push(d))
     child.stderr.on('data', d => err.push(d))
@@ -129,8 +130,8 @@ async function make (xlate, server, client) {
  * client is 1.20.2 to its steps, so what a step decides by the client at the end is wrong that way. From
  * 26.4.1 the chain can be whole.
  */
-export async function runInGame (xlate, server, client, packets) {
-  if (server === 779 && client < 764) return runWhole(xlate, client, packets)
+export async function runInGame (xlate, server, client, packets, pack = false) {
+  if (pack || server === 779 && client < 764) return runWhole(xlate, client, packets, pack)
   if (client >= 764 || server <= 764) {
     const start = await prelude(xlate, server, client)
     const results = await runBoth(xlate, server, client, start.start, [...start.packets, ...packets])
@@ -157,11 +158,39 @@ export async function runInGame (xlate, server, client, packets) {
 
 /**
  * `runInGame` for a server of 26.4.1 through the whole chain at once, as the plugin runs it for any client. What a step
- * writes for the client at the end of the chain, such as a text, is only right that way.
+ * writes for the client at the end of the chain, such as a text, is only right that way. With `dressed` the player has the pack.
  */
-export async function runWhole (xlate, client, packets) {
+export async function runWhole (xlate, client, packets, dressed = false) {
   const { packets: start } = await prelude(xlate, 779, 779)
   // The answer that starts the game is the client's own, and one without a configuration state has none.
   const before = start.flatMap(p => p.way === TO_CLIENT ? [p] : client < 764 ? [] : [{ way: TO_SERVER, payload: pack(loadVersion(client), 'configuration', 'finish_configuration') }])
-  return (await runBoth(xlate, 779, client, 'join', [...before, ...packets])).slice(before.length)
+  if (dressed) before.push(...putOn(client))
+  return (await runBoth(xlate, 779, client, 'join', [...before, ...packets], dressed ? WITH_PACK : [])).slice(before.length)
+}
+
+// The game says that it takes the pack and then that it has it, and the host says where the parts of the mobs in it are joined, which here is one
+// answer for all. What the engine kept back meanwhile goes a few packets at a time.
+function putOn (client) {
+  const [own, newest] = [loadVersion(client), loadVersion(779)]
+  const send = (name, fields) => ({ way: TO_CLIENT, payload: serializePacket(newest, 'play', 'toClient', name, fields) })
+  const says = [3, 0].map(result => ({ way: TO_SERVER, payload: pack(own, 'play', 'resource_pack_receive', { hash: '0'.repeat(40), uuid: PACK, result }) }))
+  const after = Array.from({ length: 200 }, (_, i) => send('keep_alive', { keepAliveId: [0, i] }))
+  return [...says, send('custom_payload', { channel: 'refract:sheets', data: sheets(MANY) }), ...after]
+}
+
+// More than there are.
+const MANY = 1000
+
+/** The host's answer to `Ctx.ask_sheets` (`likeness.sheets_message`): `n` mobs with a body that doesn't move and a head on it. */
+function sheets (n) {
+  const bone = (on, role, up) => {
+    const b = Buffer.alloc(2 + 9 * 4)
+    b[0] = on
+    b[1] = role
+    ;[0, up, 0, 0, 0, 0, 1, 0, 0.5].forEach((v, i) => b.writeFloatBE(v, 2 + i * 4))
+    return b
+  }
+  // Neither a walk of its own nor anything it is at.
+  const one = Buffer.concat([Buffer.from([2]), bone(0, 0, 0), bone(0, 1, 0.5), Buffer.alloc(5)])
+  return Buffer.concat([encodeVarInt(n), ...Array.from({ length: n }, () => Buffer.concat([encodeVarInt(one.length), one]))])
 }
