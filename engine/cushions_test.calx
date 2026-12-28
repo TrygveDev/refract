@@ -110,6 +110,14 @@ fn every_older_client_sees_a_cushion_and_can_hit_it() ! Error {
         // A falling block has to come again for it.
         assert((dyed[0].0 == "entity_destroy") == (client < 762), "{client}: {dyed}")
 
+        // With the pack the cushion itself is there. What it was shown as is hidden, and can still be hit.
+        var hide = Writer.new()
+        hide.varint(CUSHION)
+        for n in [0u8, 0, 0x20, 0xff] { hide.u8(n) }
+        let hidden = try down(mut t, client, "entity_metadata", hide)
+        assert(not hidden.is_empty() and (hidden[0].0 == "entity_destroy") == (client < 762), "{client}: {hidden}")
+        for id in ids { assert((try hit(mut t, client, id)) == CUSHION, "{client}: {id} once it is hidden") }
+
         var gone = Writer.new()
         gone.varint(1)
         gone.varint(CUSHION)
