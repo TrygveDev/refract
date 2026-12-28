@@ -65,7 +65,7 @@ export function stacks (variants) {
 
 export const both = (way, payload) => frame(Buffer.concat([Buffer.from([way]), payload]))
 
-const session = protocol => ['--server', String(SERVER), '--client', String(protocol), '--state', 'join', '--bound', 'both']
+const session = (protocol, pack) => ['--server', String(SERVER), '--client', String(protocol), '--state', 'join', '--bound', 'both', ...pack ? ['--pack', 'http://127.0.0.1:1/newer.zip', '--settings', 'newer_textures_1_8 = true'] : []]
 const input = packets => Buffer.concat(packets.map(([way, payload]) => both(way, payload)))
 
 /** Puts what xlate wrote on standard output with the packets it came of, each `{ client, server, problems }`. */
@@ -99,11 +99,11 @@ export function converse (xlate, protocol, packets) {
  * The same for a conversation: sends `packets`, gives what came of them to `answer`, and sends the packets that returns in
  * the same session. Returns what came of each, `[first, second]`. `first` has its `problems` only at the end, as standard error may lag behind.
  */
-export async function converseTwice (xlate, protocol, packets, answer) {
+export async function converseTwice (xlate, protocol, packets, answer, pack = false) {
   // Every game gets a keep-alive, so when this one is through, so is all before it.
   const last = Buffer.concat([encodeVarInt(packetTable(server, 'play', 'toClient').byName.get('keep_alive')), Buffer.alloc(8, 1)])
   const asked = [...packets, [0, last]]
-  const child = spawn(xlate, session(protocol), { stdio: 'pipe' })
+  const child = spawn(xlate, session(protocol, pack), { stdio: 'pipe' })
   const [out, err] = [[], []]
   const ended = once(child, 'close')
   ended.catch(() => {})
@@ -165,6 +165,21 @@ export function joined (protocol) {
   const login = packetTable(server, 'play', 'toClient').byName.get('login')
   packets.push(...out.slice(configuration).filter(p => readVarInt(p).value === login).map(p => [0, p]))
   return packets
+}
+
+/** What follows `joined` for a player who says yes to the pack: they stand in the world, are asked, and have it. */
+export function taken (protocol) {
+  const own = loadVersion(protocol)
+  const down = (name, fields) => [0, serializePacket(server, 'play', 'toClient', name, fields)]
+  const up = (name, fields) => [1, serializePacket(own, 'play', 'toServer', name, fields)]
+  const at = { x: 8.5, y: 72, z: 8.5 }
+  return [
+    down('position', { teleportId: 1, ...at, dx: 0, dy: 0, dz: 0, yaw: 0, pitch: 0, flags: 0 }),
+    up('position', { ...at, onGround: true, flags: { onGround: true, hasHorizontalCollision: false } }),
+    down('chunk_batch_start', {}),
+    ...[3, 0].map(result => up('resource_pack_receive', { hash: '0'.repeat(40), uuid: '5e7a0c1b-6f2d-4e83-a4d3-82e1b0c59467', result })),
+    down('chunk_batch_finished', { batchSize: 0 })
+  ]
 }
 
 const plainNbt = value => {
@@ -331,9 +346,9 @@ const looksThrough = (item, protocol) => item === 'spyglass' && protocol < 755
 
 /**
  * Why `shown` isn't the same sort of thing as `item` to the player's own game: a list of `[class, detail]`.
- * `limit` is how many go in a slot if the stack says so itself.
+ * `limit` is how many go in a slot if the stack says so itself, and `lasts` whether it says that it never wears out: then a bar is looked for on a worn one.
  */
-export function differences (item, shown, protocol, limit) {
+export function differences (item, shown, protocol, limit, lasts = false) {
   const out = []
   const [real, fake] = [kind(item), kind(shown)]
   if (real !== fake && !NEAR[real]?.includes(fake)) out.push(['kind', `${real} as ${fake}`])
@@ -349,9 +364,11 @@ export function differences (item, shown, protocol, limit) {
   }
   const [most, allowed] = [FACTS[item].stack ?? 64, limit ?? FACTS[shown].stack ?? 64]
   if (most !== allowed) out.push(['stack', `${most} as ${allowed}`])
-  if (Boolean(FACTS[item].wears) !== Boolean(FACTS[shown].wears)) out.push(['wear', FACTS[item].wears ? 'no durability bar' : 'wears for nothing'])
+  if (!lasts && Boolean(FACTS[item].wears) !== Boolean(FACTS[shown].wears)) out.push(['wear', FACTS[item].wears ? 'no durability bar' : 'wears for nothing'])
   return out
 }
+
+const neverWears = (protocol, stack) => protocol >= 766 ? stack.components.some(c => c.type === 'unbreakable') : Boolean(stack.nbtData?.value && nbt.simplify(stack.nbtData).Unbreakable)
 
 const WORDS = [...KEYS].filter(([key]) => key.startsWith('attribute.name.')).flatMap(([, ranges]) => ranges)
 // Only horses jumped by an attribute then, so today's key has none of these before it.
@@ -407,7 +424,7 @@ function look (protocol, version, cases, came, { rows, back, faults: of }) {
     const today = todays(protocol, stack, shown)
     const native = (today === c.item && !strangeEgg(protocol, stack, shown)) || (names.names.has(c.item) && !notYet(c.item, protocol))
     if (c.variant === 'worn' && !native && !stack.components?.some(x => x.type === 'max_damage')) {
-      const wrong = wrongBar(c.item, c.components[0].data, today, shown.damage)
+      const wrong = neverWears(protocol, stack) ? 'no durability bar' : wrongBar(c.item, c.components[0].data, today, shown.damage)
       if (wrong && !wear.has(c.item)) {
         faults.push({ item: c.item, variant: 'plain', nr: 0, class: 'wear', detail: wrong })
         wear.add(c.item)
@@ -423,7 +440,7 @@ function look (protocol, version, cases, came, { rows, back, faults: of }) {
       if (native && today !== c.item) fault('replaced', `has it, but gets ${today}`)
       if (!native) {
         const limit = stack.components?.find(x => x.type === 'max_stack_size')?.data
-        for (const [kind, detail] of differences(c.item, today, protocol, limit)) fault(kind, detail)
+        for (const [kind, detail] of differences(c.item, today, protocol, limit, neverWears(protocol, stack))) fault(kind, detail)
         const english = ids.get(c.item).displayName
         const name = shown.customName ?? shown.itemName
         const key = knownKey(c.item, protocol)
@@ -443,14 +460,14 @@ function look (protocol, version, cases, came, { rows, back, faults: of }) {
  * Sends `cases` to `protocol` and back. Returns `{ protocol, sent, rows, faults }`: `rows` has per item
  * what the client gets for the plain stack, `faults` every difference as `{ item, variant, class, detail }`.
  */
-export async function sweep (xlate, protocol, cases) {
+export async function sweep (xlate, protocol, cases, pack = false) {
   const version = loadVersion(protocol)
   const packet = packetTable(server, 'play', 'toClient').byName.get('set_slot')
   const down = cases.map(({ item, count, components }) => {
     const stack = { itemCount: count, itemId: ids.get(item).id, addedComponentCount: components.length, removedComponentCount: 0, components, removeComponents: [] }
     return [0, Buffer.concat([encodeVarInt(packet), Buffer.from([0, 0, 0, SLOT]), written(codec(server, 'toClient'), 'Slot', stack)])]
   })
-  const before = joined(protocol)
+  const before = [...joined(protocol), ...pack ? taken(protocol) : []]
   const rows = new Map()
   const back = []
   // What is wrong on the way down, with each case, and on the way up.
@@ -458,7 +475,7 @@ export async function sweep (xlate, protocol, cases) {
   const [first, second] = await converseTwice(xlate, protocol, [...before, ...down], came => {
     look(protocol, version, cases, came.slice(before.length), { rows, back, faults: shown })
     return back.map(([, payload]) => [1, payload])
-  })
+  }, pack)
   const failed = first.slice(0, before.length).flatMap(p => p.problems).find(p => p.kind === 'handler_failed')
   if (failed) throw new Error(`the player doesn't get in: ${failed.step}: ${failed.message}`)
   const faults = cases.flatMap(({ item, variant, nr }, i) => [

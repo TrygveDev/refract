@@ -12,9 +12,9 @@ import { joined, partOf } from '../lib/parts.js'
 
 const DOCUMENT = new URL('../../../docs/ITEMS.md', import.meta.url)
 
-async function reportOf ({ xlate, protocol, variants }) {
+async function reportOf ({ xlate, protocol, variants, pack }) {
   try {
-    const { rows, ...more } = await sweep(xlate, protocol, stacks(variants))
+    const { rows, ...more } = await sweep(xlate, protocol, stacks(variants), pack)
     return { ...more, rows: [...rows] }
   } catch (error) {
     return { protocol, error: error.stack }
@@ -28,7 +28,7 @@ if (process.send) {
   const option = name => { const i = args.indexOf(name); return i < 0 ? null : args.splice(i, 2)[1] }
   const [variants, jobs, out] = [option('--variants')?.split(','), Number(option('--jobs') ?? (process.env.CI ? Math.min(4, os.availableParallelism()) : 2)), option('--out')]
   const flag = name => { const i = args.indexOf(name); return i >= 0 && Boolean(args.splice(i, 1)) }
-  const [write, check] = [flag('--write'), flag('--check')]
+  const [write, check, pack] = [flag('--write'), flag('--check'), flag('--pack')]
   // One machine's share of the versions, and a folder with what all of them reported by --out.
   const [part, from] = [option('--part'), option('--from')]
   const [xlate, ...clients] = args
@@ -43,10 +43,10 @@ if (process.send) {
     reports.push(...joined(files.flatMap(f => JSON.parse(fs.readFileSync(path.join(from, f), 'utf8'))), every))
   }
   // A single one needs no process beside this one. What comes from another has been JSON on the way.
-  if (waiting.length === 1) reports.push(JSON.parse(JSON.stringify(await reportOf({ xlate, protocol: waiting.shift(), variants }))))
+  if (waiting.length === 1) reports.push(JSON.parse(JSON.stringify(await reportOf({ xlate, protocol: waiting.shift(), variants, pack }))))
   await Promise.all(Array.from({ length: Math.min(jobs, waiting.length) }, () => new Promise((resolve, reject) => {
     const child = fork(fileURLToPath(import.meta.url))
-    const next = () => waiting.length ? child.send({ xlate, protocol: waiting.shift(), variants }) : (child.disconnect(), resolve())
+    const next = () => waiting.length ? child.send({ xlate, protocol: waiting.shift(), variants, pack }) : (child.disconnect(), resolve())
     child.on('message', report => { reports.push(report); next() })
     child.on('exit', code => { if (code) reject(new Error('a worker stopped: ' + code)) })
     next()
