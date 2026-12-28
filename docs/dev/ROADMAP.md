@@ -170,10 +170,9 @@ packets. What is left:
 - **Who is made larger is put back at a door too low for them** up to 1.20.4, seven to eight times while they walk against it (*measured* in Mojang's games). The attribute `scale` came with 1.20.5, and an older
   game takes its own player to be 1.8 blocks high, so it walks in where the server doesn't let them. Only a command or a plugin makes a player larger. A step could stop them at the door as it does before small blocks
   (`obstacles`), if it knew every block around them.
-- **What a plugin or a command changes about a player's body does nothing for the player** up to 1.20.4: gravity, jump strength, step height, reach and size
-  (`changed-body.json`, seen on 1.8.9, 1.16.5 and 1.20.4; 1.20.6 has all of it). Kits and small games use the first two, and those games can follow. None of this is begun. How fast they dig does change
-  (`engine/dig_speed.calx`).
-  - *Jump strength*: the effect Jump Boost adds 0.1 a level to a jump of 0.42, and a level below 0 takes away, so the closest level is at most 0.05 off.
+- **What a plugin or a command changes about a player's body does nothing for the player** up to 1.20.4: gravity, step height, reach and size
+  (`changed-body.json`, seen on 1.8.9, 1.16.5 and 1.20.4; 1.20.6 has all of it). Kits and small games use the first, and those games can follow. It is not begun. How fast they dig (`engine/dig_speed.calx`) and how high they jump
+  (`engine/jump_strength.calx`) does change.
   - *Gravity*: no effect of those games is a smaller weight on the way up, so it takes a speed with each move, as Levitation has it on 1.8 (`engine/steps/s340_393/falls.calx`).
   - *Step height, reach and size*: the older games have fixed numbers for these and no packet that changes them. The server would let the player do more than their game tries. A mob a plugin made small could go as its young.
 - **1.8 has no off hand.** What is there can't be seen or used, but for a shield, which goes up when the player blocks with a sword (`steps/s047_107/off_hand.calx`). Its inventory has no slot for it, and the game holds one
