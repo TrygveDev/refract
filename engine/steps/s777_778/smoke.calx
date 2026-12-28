@@ -1,0 +1,109 @@
+/// The smoke of a campfire, for the games that have none and are shown one (`steps.s777_778.laid`): 1.9 to 1.13.2 with the pack.
+///
+/// The server says nothing of it. Each game makes it by itself for the campfires it has (`CampfireBlockEntity.particleTick`, 26.4.1 jar): in a tick in nine two or
+/// three puffs, which go up by 0.07 blocks a tick for some five seconds, and over a bale of hay for fifteen (`CampfireSmokeParticle`). So there are some thirty of them
+/// in a column of 7 blocks, or eighty in one of 21. The puffs of the older games (`poof`) are as pale and as large, but go out after a second or two and hardly rise.
+/// So they don't start at the fire: they are put along the whole column, as many as it takes to have it as full.
+///
+/// It is told when the client's tick ends, so with each step the player takes, and once a second while they stand still. It makes up for the ticks between.
+module steps.s777_778.smoke
+
+import wire.{Position}
+import world_events.{Chance}
+
+/// The first protocol that has campfires.
+const SMOKES_FROM: i32 = 477
+
+/// The first states of a campfire and of one with soul fire in 26.4, and how many each has: four ways, and for each of them whether it is lit, whether its smoke goes
+/// up high and whether water is in it, with yes first.
+const CAMPFIRE: i32 = 25063
+const SOUL_CAMPFIRE: i32 = 25095
+const STATES: i32 = 32
+const OUT: i32 = 4
+const LOW: i32 = 2
+
+/// How often a puff is told of, in ticks, and the longest time that is made up for.
+const EVERY: i64 = 5
+const LONGEST: i64 = 20
+
+/// How high the smoke goes, and how many puffs are told of together.
+const USUAL: (f64, i32) = (7.0, 3)
+const SIGNAL: (f64, i32) = (21.0, 8)
+
+/// The most campfires that smoke at once.
+const MOST: usize = 24
+
+/// A campfire that burns: where it is, and whether its smoke goes up high.
+struct Fire {
+    at: Position
+    signal: bool
+}
+
+/// Some puffs around a place: how many, and how far they lie from it up and down.
+pub struct Puff {
+    pub at: (f64, f64, f64)
+    pub spread: f32
+    pub count: i32
+}
+
+/// The campfires that the client is shown.
+pub struct Smoke {
+    /// Whether this client's game makes none.
+    pub wanted: bool = false
+    fires: List<Fire> = []
+    // When their smoke was told of last.
+    last: i64 = 0
+    chance: Chance = Chance {}
+}
+
+impl Smoke {
+    /// Says which client this is for.
+    pub fn serve(mut self, client: i32) { self.wanted = client < SMOKES_FROM }
+
+    pub fn clear(mut self) { self.fires.clear() }
+
+    /// The client is shown the block `state` at `at`.
+    pub fn sees(mut self, at: Position, state: i32) {
+        if state < CAMPFIRE or state >= SOUL_CAMPFIRE + STATES or (state - CAMPFIRE) & OUT != 0 or self.fires.len() >= MOST { return }
+        self.fires.push(Fire { at: at, signal: (state - CAMPFIRE) & LOW == 0 })
+    }
+
+    /// The puffs that are due at tick `now`.
+    pub fn puffs(mut self, now: i64) -> List<Puff> {
+        var out = List<Puff>()
+        if self.fires.is_empty() or now - self.last < EVERY { return out }
+        let times = (now - self.last).min(LONGEST) / EVERY
+        self.last = now
+        for fire in self.fires {
+            let (high, count) = if fire.signal { SIGNAL } else { USUAL }
+            for _ in 0..times {
+                let up = 0.5 + f64(self.chance.roll()) * high
+                out.push(Puff { at: (f64(fire.at.x) + 0.5, f64(fire.at.y) + up, f64(fire.at.z) + 0.5), spread: f32.nearest(high / f64(count) / 2.0), count: count })
+            }
+        }
+        return out
+    }
+}
+
+@test
+fn a_campfire_smokes_while_it_burns_and_its_game_has_none() {
+    let at = Position { x: 3, y: -60, z: -7 }
+    // The state, and how many puffs come together and how high at most, or none.
+    for (state, count, high) in [(CAMPFIRE + 3, 3, 7.0), (CAMPFIRE + 11, 3, 7.0), (SOUL_CAMPFIRE + 3, 3, 7.0), (CAMPFIRE + 1, 8, 21.0), (CAMPFIRE + 7, 0, 0.0), (CAMPFIRE - 1, 0, 0.0), (SOUL_CAMPFIRE + STATES, 0, 0.0)] {
+        var smoke = Smoke {}
+        smoke.serve(404)
+        smoke.sees(at, state)
+        let puffs = smoke.puffs(100)
+        // What it has waited for is made up for, and no more than a second of it.
+        assert(puffs.len() == (if count == 0 { 0usize } else { 4 }), "{state}: {puffs.len()}")
+        for puff in puffs {
+            assert(puff.count == count and puff.at.0 == 3.5 and puff.at.2 == -6.5 and puff.at.1 >= -59.5 and puff.at.1 <= -59.5 + high, "{state}: {puff.at.1}")
+        }
+        assert(smoke.puffs(104).is_empty() and smoke.puffs(105).len() == (if count == 0 { 0usize } else { 1 }))
+        smoke.clear()
+        assert(smoke.puffs(200).is_empty())
+    }
+    var newer = Smoke {}
+    newer.serve(SMOKES_FROM)
+    assert(not newer.wanted)
+}
