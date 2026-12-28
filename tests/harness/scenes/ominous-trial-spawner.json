@@ -12,7 +12,7 @@
   ],
   "steps": [
     {"stand": [0.5, 0, 0.5], "look": [0.5, 2.4, 6.5]},
-    {"command": "setblock 0 -60 6 trial_spawner{ominous_config:{spawn_potentials:[{weight:1,data:{entity:{id:\"minecraft:zombie\",NoAI:1b,Silent:1b,Health:20.0f}}}],simultaneous_mobs:3.0f,total_mobs:3.0f,ticks_between_spawn:20,spawn_range:3}}"},
+    {"command": "setblock 0 -60 6 trial_spawner{normal_config:{spawn_potentials:[{weight:1,data:{entity:{id:\"minecraft:zombie\",NoAI:1b,Silent:1b,Health:20.0f}}}],simultaneous_mobs:3.0f,total_mobs:3.0f,ticks_between_spawn:20,spawn_range:3},ominous_config:{spawn_potentials:[{weight:1,data:{entity:{id:\"minecraft:zombie\",NoAI:1b,Silent:1b,Health:20.0f}}}],simultaneous_mobs:3.0f,total_mobs:3.0f,ticks_between_spawn:20,spawn_range:3}}"},
     {"command": "effect give {player} trial_omen 300"},
     {"wait": 5000},
     {"shot": "the ominous trial begins"},
