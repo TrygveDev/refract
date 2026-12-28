@@ -35,6 +35,22 @@ test('a vine that hangs on nothing lies under what is climbed, up to 1.12.2', ()
   assert.deepEqual(setAside([], [vine(3, {}, null)]).empty, [])
 })
 
+test('a vine on all four sides and the ceiling is lent while a game has none of the Nether, and a real one goes without the ceiling', () => {
+  const vine = (id, up, sides = 'true') => ({ ...carrier(id, 'VineBlock', { north: sides, east: 'true', south: 'true', west: 'true', up }), block: 'vine' })
+  const all = [undefined, vine(1, 'false'), vine(2, 'true', 'false'), vine(3, 'true')]
+  const [{ carrier: lent }, ...more] = setAside([], all, id => id + 100).empty
+  assert.deepEqual([lent.id, lent.as, lent.to, more], [3, 103, 1, []])
+  assert.deepEqual(setAside([], [...all, { ...carrier(4, 'WeepingVinesBlock'), block: 'weeping_vines' }]).empty, [])
+})
+
+test('bamboo that has grown out is lent while a game has no dripstone, and a real one goes as one that grows', () => {
+  const bamboo = (id, leaves, stage, age = '0') => ({ ...carrier(id, 'BambooBlock', { age, leaves, stage }), block: 'bamboo' })
+  const all = [undefined, bamboo(1, 'none', '0'), bamboo(2, 'none', '1'), bamboo(3, 'small', '1'), bamboo(4, 'large', '0'), bamboo(5, 'large', '1', '1'), bamboo(6, 'large', '1')]
+  const lent = setAside([], all, id => id + 100).empty.map(({ carrier: c }) => [c.id, c.as, c.to])
+  assert.deepEqual(lent, [[2, 102, 1], [6, 106, 4]])
+  assert.deepEqual(setAside([], [...all, { ...carrier(7, 'PointedDripstoneBlock'), block: 'pointed_dripstone' }]).empty, [])
+})
+
 /** What a block of a newer game is and what it goes as, and what a client has besides: `own` with [name, what it is], and `empty` ones. */
 function lying (real, standIn, { own = [], empty = [], block = {}, wet = false, spots = [], open = false } = {}) {
   const is = ({ key = 0, collision = [], outline = POST, hard = 0, light = 0, ...rest }) => ({ key, collision, outline, hard, light, dims: 0, solid: false, moved: false, replaced: false, ...rest })
@@ -112,6 +128,19 @@ test('a small block lies over one that the pack draws nothing for', () => {
   assert.equal(lying({}, {}), null)
   // The one that is most like the block.
   assert.equal(lying({ collision: SLAB, outline: SLAB }, {}, { empty: [{}, { collision: SLAB, outline: SLAB }] }), 'empty_1')
+})
+
+test('a post that the game puts off its place lies over a thinner one that it puts off too', () => {
+  // As both stand at 0 0, where each is as far to the north and west as it goes.
+  const post = (half, off, top = 16) => [[8 - half - off, 0, 8 - half - off, 8 + half - off, top, 8 + half - off]]
+  const spike = (half, more) => ({ collision: post(half, 2), outline: post(half, 2), moved: true, ...more })
+  const stalk = { collision: post(1.5, 4), outline: post(5, 4), moved: true }
+  const wall = { collision: [[4, 0, 4, 12, 24, 12]], outline: [[4, 0, 4, 12, 16, 12]] }
+  assert.equal(lying(spike(6), wall, { empty: [stalk] }), 'empty_0')
+  assert.equal(lying(spike(3, { collision: post(3, 2, 11) }), wall, { empty: [stalk] }), 'empty_0')
+  // Not one that stands still, nor one that is wider still.
+  assert.equal(lying(spike(6, { moved: false }), wall, { empty: [stalk] }), null)
+  assert.equal(lying(spike(7), wall, { empty: [stalk] }), null)
 })
 
 test('what lies under a block is no worse to bump into, to dig and to see by than its stand-in', () => {
