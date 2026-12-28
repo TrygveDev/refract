@@ -524,7 +524,7 @@ fn lies_in(r: mut Reader, state: i32) -> i32? ! WireError {
     for _ in 0..pattern { try skip_pattern(mut r) }
     if usize.wrap(state - from) >= (try r.count(MOST)) { return none }
     for _ in from..state { try skip_state(mut r) }
-    let place = (try r.varint()) >> 2
+    let place = (try r.varint()) >> 4
     if place == 0 { return none }
     r.seek(unders)
     _ = try r.count(MOST)
