@@ -57,8 +57,8 @@ const BATCH_BYTES = 110_000
 const MOST_BATCHES = 2047
 
 const textOf = json => JSON.stringify(json) + '\n'
-// All models of a mob's parts come out of one change, a line each.
-const keyOf = f => JSON.stringify(f.kind === 7 ? { ...f, part: undefined } : f)
+/** What is the same for two files that one change makes: all models of a mob's parts come out of one, a line each. */
+export const keyOf = f => JSON.stringify(f.kind === 7 ? { ...f, part: undefined } : f)
 
 /** The files of the client that `f` of files.js is made from. */
 export const filesOf = ({ file, files = [], pictures = [], more = [] }) => [file, ...files, ...pictures.map(p => p.file), ...more].filter(Boolean)
@@ -80,9 +80,9 @@ function edited (jar, { file, edits }) {
 
 /**
  * Lays out what all packs are made of. `packs` are [{ files: Map of path to what files.js makes }];
- * `where` is what `locate` gives for the files they need. `sheets` are changed files no pack has, [{ name, file }], which the plugin reads itself.
+ * `where` is what `locate` gives for the files they need. `sheets` are changed files no pack has, [{ name, file }], which the plugin reads itself, and `layouts` those of packing.js.
  */
-export function plan (jar, where, packs, sheets = []) {
+export function plan (jar, where, packs, sheets = [], layouts = []) {
   const texts = new Map()
   const made = new Map()
   const entries = new Map()
@@ -121,7 +121,7 @@ export function plan (jar, where, packs, sheets = []) {
     if (last && at - last.from <= PIECE) Object.assign(last, { to: at, parts: last.parts + 1 })
     else pieces.push({ from: last?.to ?? 0, to: at, parts: 1, changed: 0 })
   }
-  return { jar, where, raw, pieces, lots, texts: [...texts.keys()], made: [...made.values()], entries, packs, sheets }
+  return { jar, where, raw, pieces, lots, texts: [...texts.keys()], made: [...made.values()], entries, packs, sheets, layouts }
 }
 
 // The files some changed files after each other need: `to` is the number behind the last of those, and `at` will say where in the lot each file is.
@@ -193,7 +193,8 @@ function madeTable (p) {
       return to.varint(file ? lot.at.get(file) : 0).varint(packed).varint(size).raw([method])
     }
     const body = place(new Bytes().raw([f.kind]), filesOf(f)[0])
-    if ([2, 10, 11, 12].includes(f.kind)) body.raw([f.color >> 16, (f.color >> 8) & 255, f.color & 255, f.redder ?? 0])
+    if ([2, 10, 11, 12, 13].includes(f.kind)) body.raw([f.color >> 16, (f.color >> 8) & 255, f.color & 255, f.redder ?? 0])
+    if (f.kind === 13) body.varint(f.laid)
     if (f.kind === 3) body.raw([f.alpha])
     if (f.kind === 4) {
       // What the plugin reads at once is no longer than a text of the protocol may be, so a long one goes in as several.
@@ -220,7 +221,7 @@ function madeTable (p) {
       for (const [i, file] of f.more.entries()) { place(body, file); cut(f.pieces[i + 1]) }
     }
     if (f.kind === 7 || f.kind === 8) {
-      const { method, given, size, scale, lower, over, bones, without, turned = {}, picture, walk, waves, acts, worn, afloat } = f.how
+      const { method, given, size, scale, lower, over, bones, without, turned = {}, picture, walk, waves, acts, worn, afloat, laid, shows } = f.how
       body.varint(f.files.length - 1)
       for (const file of f.files.slice(1)) place(body, file)
       body.text(method).varint(size[0]).varint(size[1]).varint(Math.round(scale * 10000)).varint(Math.round(lower * 1000)).varint(Math.round(over * 1000)).text(picture)
@@ -246,6 +247,9 @@ function madeTable (p) {
           for (const n of seats) body.part(n)
           swing(rows)
         }
+        // For a game that takes only square pictures: how that is laid out, and which pieces of it these models show.
+        if (worn & 4) body.varint(laid === undefined ? 0 : laid + 1)
+        if (laid !== undefined) { body.varint(shows.length); for (const n of shows) body.varint(n) }
       } else {
         body.text(walk).part(waves?.round ?? 0)
         if (waves) {
@@ -260,6 +264,12 @@ function madeTable (p) {
   })
   return indexed(all)
 }
+
+// How the pictures of mobs are laid out for the games that take only square ones (packing.js).
+const layoutTable = p => indexed(p.layouts.map(({ side, pieces }) => {
+  if (pieces.flat().some(n => n > 255)) throw new Error('a piece of a picture is too far from its corner')
+  return new Bytes().raw([side / 16]).raw(pieces.flat())
+}))
 
 // Things of any length one after another: how many, where each ends, and then they.
 function indexed (all) {
@@ -457,8 +467,8 @@ export function recipe (p) {
   for (const { first, piece } of batches) rows.u32(first).u32(piece)
   const lots = new Bytes().u32(p.lots.length)
   for (const { to } of p.lots) lots.u32(to)
-  const sections = [rawTable(p), madeTable(p), table, paths, find, packed, rows, lists, pieces, on, indexed(stands), sheetTable(p), lots, lotTable(p)]
-  const head = new Bytes().raw('RFTX').raw([10]).text(p.where.version).text(p.where.url)
+  const sections = [rawTable(p), madeTable(p), table, paths, find, packed, rows, lists, pieces, on, indexed(stands), sheetTable(p), lots, lotTable(p), layoutTable(p)]
+  const head = new Bytes().raw('RFTX').raw([11]).text(p.where.version).text(p.where.url)
   // Where each section starts, counted from the start of the recipe.
   let at = head.length + 4 * sections.length
   for (const s of sections) { head.u32(at); at += s.length }
