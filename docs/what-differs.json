@@ -1,7 +1,6 @@
 [
   {"up_to": "26.3", "what": "with Refract 0.3.0 newer items and blocks are older ones where another plugin has a resource pack", "how": "read in code"},
   {"up_to": "26.3", "from": "1.19.4", "what": "with the pack, some newer blocks look like a similar older one where there are nearer ones by the hundreds", "how": "measured"},
-  {"up_to": "26.3", "from": "1.19.4", "what": "with the pack, an ice crystal on a wall is darker than in 26.4", "how": "measured"},
   {"up_to": "26.3", "what": "in adventure mode a tool that may break a newer block cracks the older one that stands in for it too, and it comes back", "how": "read in code"},
   {"up_to": "26.3", "from": "1.16.2", "what": "in the biomes of the server's data packs, particles and sounds newer than the game are the closest old ones, and crumbs of a newer block or item are missing", "how": "measured"},
   {"up_to": "26.2", "from": "1.9", "what": "with a block such as a torch in the other hand, that arm moves when a newer small block is put down from the main hand, and on a fast line the right arm stays still", "how": "read in code"},
@@ -114,6 +113,7 @@
   {"up_to": "1.8.9", "what": "with the pack, some newer blocks look as they really do, most of those only up to some nine blocks away, and the others look like a similar 1.8 block", "how": "measured"},
   {"up_to": "1.8.9", "what": "with the pack, a solid block put right under some newer whole blocks, or beside a log that lies, comes only once the server has answered", "how": "measured"},
   {"up_to": "1.8.9", "what": "a campfire, glow berries or glow lichen beside the player go dark about once a minute, for five seconds at most", "how": "measured"},
+  {"up_to": "1.8.9", "what": "with the pack, every lantern near the player is an iron one with a chain and the flame of a torch on top, and farther off a torch", "how": "measured"},
   {"up_to": "1.8.9", "what": "with the pack, a campfire's flames stand still and it has no smoke", "how": "measured"},
   {"up_to": "1.8.9", "what": "with the pack, who wears one of 100 older blocks on the head sees a flat picture beside themselves from outside", "how": "measured"},
   {"up_to": "1.8.9", "what": "there is no off hand", "how": "its own game"},
