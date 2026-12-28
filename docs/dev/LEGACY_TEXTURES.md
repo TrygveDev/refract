@@ -640,7 +640,7 @@ A trim with a pattern of a data pack's isn't in the pack. A piece with one goes 
 **Newer patterns.** Host, Raiser, Shaper, Silence and Wayfinder came with 1.20, and Bolt and Flow with 1.20.5. A game that lacks one isn't told of it, because it logs an error for a pattern it doesn't know, in every frame. The pack has their pictures, and
 adds them to that list of the game's with the game's own colors for each material. The pattern is then written out in the stack too, as `refract:bolt` and so on, so that
 nobody without the pack is sent to a picture that isn't there. Only the first step knows whether there is a pack, and only the last one which pattern it is, so the first leaves a
-note on every stack with a trim (`Refract|trim`). Without the pack the armor has no trim, as before.
+note on every stack with a trim (`Refract|trim`). Without the pack the armor has no trim, as before. Silence, Bolt and Flow were seen beside 26.4.1 in the same games (`newer-trims.json`, run 52198209313).
 
 Others are easier, because `set_equipment` is for their picture alone. Wherever the pack doesn't show copper armor on them, or there is no pack, they wear leather armor dyed
 like copper ([`armor.calx`](../../engine/steps/s777_778/armor.calx)): it has the same shape, and only its straps stay brown. That is so on every version up to 1.19.3, for the
@@ -652,6 +652,7 @@ item: copper and leather are iron, netherite is diamond.
 
 In a slot a trim is one more picture on the armor's own. 1.19.4 to 1.21.3 pick the model for that by a number for the material (`trim_type`), whatever armor it is, so the pack has the newest game's ten models of each piece of
 copper armor beside its number (`withTrims` in `items.js`). From 1.21.4 on the item definition does it.
+Seen beside 26.4.1 in Mojang's own 1.19.4, 1.20.1, 1.20.4, 1.21.1 and 1.21.3 (`trimmed-copper.json`, run 52198199649, every picture looked at).
 
 What the player has on is in their inventory, where the game goes by the stack. So up to 1.19.3 a stack of copper armor is a stack of that dyed leather armor, wherever it lies, with
 the pack or without it (`own_leather`). From 1.19.4 to 1.21.8 it is for who doesn't have the pack, which shows the copper there. Netherite armor is from 1.9 to 1.15.2. The leather has the armor's name and a mark, is as worn as the armor, and comes back as itself. With
