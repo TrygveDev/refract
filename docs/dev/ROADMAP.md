@@ -174,8 +174,8 @@ packets. What is left:
   latency, but for the clicks with something in the hand.
 - **What lies on a shelf turns** up to 1.19.3, because it is shown as something dropped. The hand of an armor stand nobody sees would hold it still, but each kind of
   item sits differently in it, so it needs a table for each. Start: `tools/blocks/shelved.mjs`, which has one for item displays.
-- **The back of a sign** is blank up to 1.19.4, whose signs have one side. A sign that hangs or stands could be shown turned round, with the other text, to a player
-  who is behind it. Nobody has tried it. *Read in code.* Start: `block_entity_nbt` in `engine/steps/s762_763/clientbound.calx`.
+- **The back of a sign flat on a wall** is blank up to 1.19.4, whose signs have one side, and can't be written on there. It is seen through what the sign hangs on, such as a fence or glass. One that stands or hangs is turned round for a player
+  behind it, but the board of this one would then be at the other side of its block. And who rides in a minecart, or behind somebody else, sees each sign as it was when they got in: their game doesn't say where they are, and only what the server tells of the vehicle does. *Read in code.* Start: `engine/steps/s762_763/signs.calx`.
 - A hole dug from more than 5.5 blocks away stays open on the client up to 1.18.2, because the plugin tells of no block that far away: it
   could be one Calcite hides from the player. *Read in code.*
 
