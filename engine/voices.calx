@@ -88,12 +88,14 @@ const HOSTILE: i32 = 5
 const NEUTRAL: i32 = 6
 const PLAYERS: i32 = 7
 
-/// `Entity.DATA_SILENT`, `Warden.CLIENT_ANGER_LEVEL`, `Sniffer.DATA_STATE` and the two of a copper golem in 26.4.1.
+/// `Entity.DATA_SILENT`, `Mob.DATA_MOB_FLAGS_ID` with the bit of `isNoAi`, `Warden.CLIENT_ANGER_LEVEL`, `Sniffer.DATA_STATE` and the two of a copper golem in 26.4.1.
 const SILENT: u8 = 4
+const MANNER: u8 = 15
 const ANGER: u8 = 16
 const STATE: u8 = 18
 const WEATHER: u8 = 16
 const DOES: u8 = 17
+const NO_WILL: u8 = 1
 
 /// The state of a sniffer that searches, and how angry a warden is that attacks.
 const SEARCHES: i32 = 4
@@ -126,6 +128,8 @@ struct Voice {
     /// Its place in `SPEAKS`.
     kind: usize
     silent: bool = false
+    /// Whether it has no will of its own. A golem turns no head then (`CopperGolem.tick`).
+    still: bool = false
     /// How angry a warden is, what a sniffer or a copper golem does, and how far the golem's copper has turned.
     state: i32 = 0
     weather: i32 = 0
@@ -236,6 +240,9 @@ impl Voices {
             let entry = try next(mut r) else return
             if entry.index == SILENT {
                 v.silent = try r.bool()
+            } else if kind == GOLEM and entry.index == MANNER {
+                v.still = (try r.u8()) & NO_WILL != 0
+                v.next = 0
             } else if kind == WARDEN and entry.index == ANGER {
                 v.state = try r.varint()
             } else if kind == SNIFFER and entry.index == STATE {
@@ -300,7 +307,7 @@ fn due(v: mut Voice, near: Followed, now: i64, chance: mut Chance) -> List<Sound
     } else if kind == SNIFFER {
         if v.state == SEARCHES { 20i64 } else { 0 }
     } else if kind == GOLEM {
-        if v.state == 0 { between(210, 249, mut chance) } else { 0 }
+        if v.state == 0 and not v.still { between(210, 249, mut chance) } else { 0 }
     } else if kind == BREEZE {
         between(1, 80, mut chance)
     } else {
@@ -366,6 +373,13 @@ fn each_is_heard_by_its_own_clock() {
     let all = heard(BREEZE, 0, 0, 4000)
     let (whirls, mutters) = (all.filter(|s| s.1 == WHIRL).len(), all.filter(|s| s.1 == IDLE_AIR).len())
     assert(whirls > 70usize and whirls < 130usize and mutters >= 24usize and mutters <= 50usize, "{whirls} and {mutters} of {all.len()}")
+}
+
+@test
+fn a_golem_without_a_will_of_its_own_is_silent() {
+    var v = Voice { mob: 1, kind: SPEAKS.to_list().position(|s| s.0 == GOLEM)!, still: true }
+    var chance = Chance {}
+    for now in 0i64..1000 { assert(due(mut v, Followed.new(), now, mut chance).is_empty()) }
 }
 
 @test

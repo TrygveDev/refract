@@ -242,6 +242,14 @@ fn does(what: i32) -> Writer {
     return w
 }
 
+// Whether the golem has a will of its own.
+fn wills(has: bool) -> Writer {
+    var w = Writer.new()
+    w.varint(GOLEM)
+    w.raw([15, 0, if has { 0 } else { 1 }, 0xFF])
+    return w
+}
+
 fn named(all: List<Drawn>) -> List<(String, List<u8>)> {
     let names = packet_names(SERVER, State.Play, Bound.Clientbound)
     return all.map(|p| (String(names[usize.wrap(p.id)]), if p.kind > 0 { p.body[HEAD..] } else { p.body.copy() }))
@@ -771,6 +779,15 @@ fn a_golem_that_is_at_nothing_moves_by_itself_now_and_then() {
         // At a chest its head does something else.
         _ = c.gets("entity_metadata", does(1))
         assert(c.m.turns_its_head(GOLEM) == none, "{client}")
+        _ = c.gets("entity_metadata", does(0))
+        // Nor does one without a will of its own, until it gets one.
+        _ = c.gets("entity_metadata", wills(false))
+        _ = c.waits(20)
+        var stirs = 0usize
+        for _ in 0..500 { stirs += count(c.waits(1), "entity_metadata") }
+        assert(stirs == 0usize and c.m.turns_its_head(GOLEM) == none, "{client} {stirs}")
+        _ = c.gets("entity_metadata", wills(true))
+        assert(c.m.turns_its_head(GOLEM)!.0 == c.now, "{client}")
     }
 }
 
