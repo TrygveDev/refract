@@ -6,7 +6,7 @@
 /// model says (`gen.shelved.HOLDS`). This works out the pose that turns the item the way it is on the shelf, and from that where the stand has to be.
 module steps.s777_778.hands
 
-import gen.shelved.{HELD, HOLDS}
+import gen.shelved.{HELD, HOLDS, Hold}
 import std.math
 
 type Vec3 = (f64, f64, f64)
@@ -39,36 +39,29 @@ pub struct Held {
     pub feet: Vec3
 }
 
-/// How one thing is held: what `HOLDS` has of it.
-pub struct Hold {
-    pub at: usize
-}
-
 /// How 26.4's item `item` is held, and none if that isn't known.
 pub fn hold_of(item: i32) -> Hold? {
     var letter = 48usize
     for b in HELD[usize.wrap(item)..usize.wrap(item) + 1usize].to_bytes() { letter = usize(b) }
     let at = letter - (if letter > 92usize { 49usize } else { 48usize })
-    return if at > 0usize { some(Hold { at: at - 1usize }) } else { none }
+    return if at > 0usize { some(HOLDS[at - 1usize]) } else { none }
 }
 
 /// How a client of protocol `client` is shown a thing on a shelf that faces `way` degrees from south to east: `along` it from its middle, `behind` that, and with its middle `up`
 /// from the shelf's lower side, or on a board that is that high if `low`.
 pub fn hold(client: i32, thing: Hold, way: f64, along: f64, behind: f64, up: f64, low: bool) -> Held {
-    let it = HOLDS[thing.at]
-    let (whole, wanted) = (it[12], it[13])
     // The nearer of the two sizes.
-    let small = whole * whole > wanted * wanted * 2.0
-    let size = if small { whole / 2.0 } else { whole }
-    let (sine, cosine) = (math.sin(radians(way)), math.cos(radians(way)))
-    let away = it[17] * size - behind
-    let middle = (along * cosine + away * sine, up - (if low { it[16] } else { it[15] }) * size, away * cosine - along * sine)
+    let small = thing.size * thing.size > thing.wanted * thing.wanted * 2.0
+    let size = if small { thing.size / 2.0 } else { thing.size }
+    let turn = product(product(about_y(way), about_x(thing.leans)), about_y(thing.turned + (if client < UPRIGHT { thing.early } else { 0.0 })))
+    let to = (along + thing.aside * size, up - (if low { thing.low } else { thing.middle }) * size, thing.out * size - behind)
+    let middle = rotated(about_y(way), to)
     var best: Held? = none
     var least = 0.0
     // A stand looks south until its first tick, whatever it is told, so one that does is best. But it has to be in the shelf's column, or it is as dark as the wall.
-    for yaw in [0.0, 180.0, 90.0, -90.0] {
+    for yaw in [0.0, 180.0, 90.0, -90.0, 45.0, 135.0, -45.0, -135.0] {
         for left in [false, true] {
-            let held = posed(client < UPRIGHT and small, small, left, yaw, way + it[14], thing.at, middle)
+            let held = posed(client < UPRIGHT and small, small, left, yaw, turn, thing, middle)
             let off = held.feet.0.abs().max(held.feet.2.abs())
             if best == none or off < least {
                 best = some(held)
@@ -80,18 +73,17 @@ pub fn hold(client: i32, thing: Hold, way: f64, along: f64, behind: f64, up: f64
     return best!
 }
 
-// The stand that holds the thing at `at` in `HOLDS` in this hand, turned `turned` degrees about the vertical, with the middle of its model at `middle`.
-fn posed(leans: bool, small: bool, left: bool, yaw: f64, turned: f64, at: usize, middle: Vec3) -> Held {
-    let it = HOLDS[at]
-    let from = if left { 6usize } else { 0usize }
+// The stand that holds `thing` in this hand, turned by `turn`, with the middle of its model at `middle`.
+fn posed(leans: bool, small: bool, left: bool, yaw: f64, turn: Quat, thing: Hold, middle: Vec3) -> Held {
+    let (turned, place) = if left { thing.left } else { thing.right }
     let side = if left { -1.0 } else { 1.0 }
     let body = product(about_y(180.0 - yaw), about_z(180.0))
     let shoulder = if leans { product(body, about_x(LEANS)) } else { body }
     let hand = product(about_x(-90.0), about_y(180.0))
-    let model = product(product(about_x(it[from]), about_y(it[from + 1usize])), about_z(it[from + 2usize]))
-    let arm = product(product(back(shoulder), about_y(turned)), back(product(hand, model)))
+    let model = product(product(about_x(turned.0), about_y(turned.1)), about_z(turned.2))
+    let arm = product(product(back(shoulder), turn), back(product(hand, model)))
     // From the feet to the middle of the model.
-    var v = (it[from + 3usize] / 16.0 + side * HAND.0, it[from + 4usize] / 16.0 + HAND.1, it[from + 5usize] / 16.0 + HAND.2)
+    var v = (place.0 / 16.0 + side * HAND.0, place.1 / 16.0 + HAND.1, place.2 / 16.0 + HAND.2)
     v = add(rotated(arm, rotated(hand, v)), (0.0 - side * SHOULDER.0, SHOULDER.1, 0.0))
     if small { v = (v.0 / 2.0, v.1 / 2.0, v.2 / 2.0) }
     if leans { v = rotated(about_x(LEANS), v) }

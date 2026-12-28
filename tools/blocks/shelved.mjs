@@ -11,13 +11,16 @@
 // version of the game.
 //
 // A game before 1.19.4 has no displays. There an armor stand that nobody sees holds the item (`engine/steps/s777_778/hands.calx`), so this
-// also says how the model is held in each hand. That is the same in all games from 1.9 on, but for what `OTHERWISE` has.
+// also says how the model is held in each hand. That is the same in all games from 1.9 on, but for what `OTHERWISE`, `SHAPED` and `BED` have.
 import fs from 'node:fs'
 import { dataFile, items } from '../textures/data.js'
 import { VERSION, fetchJar } from '../textures/jar.js'
+import { BUILD } from '../textures/shapes.js'
 
 const FILE = new URL('../../engine/gen/shelved.calx', import.meta.url)
 const jar = await fetchJar(VERSION)
+/** A number as Calx has it. */
+const number = v => (v + 0).toFixed(6).replace(/(\.\d+?)0+$/, '$1')
 const plain = name => name.replace(/^minecraft:/, '')
 
 /** From where to where what the game draws by code reaches, in sixteenths of a block above the lower side of its place. */
@@ -27,8 +30,12 @@ const DRAWN = {
 }
 const WHOLE = [0, 16]
 
-/** What an older game holds in another way than 26.4.1, or draws in another way than the pack does. */
-const OTHERWISE = /_bed$|^(shield|dragon_head|piglin_head|decorated_pot)$|copper_golem_statue$/
+/** What an older game holds in another way than 26.4.1. It isn't held on a shelf there. */
+const OTHERWISE = /^(dragon_head|straw_bed)$/
+/** What only the pack draws in a game before 1.19.4, by a shape of its own with its front to the south. */
+const SHAPED = [[/^decorated_pot$/, BUILD.decorated_pot, {}], [/copper_golem_statue$/, BUILD.copper_golem_statue, {}], [/^piglin_head$/, BUILD.head, { kind: 'piglin' }]]
+/** How a bed is held from 1.12 to 1.19.3. Its model is the other way round there. */
+const BED = { thirdperson_righthand: { rotation: [30, 160, 0], translation: [0, 3, -2], scale: [0.23, 0.23, 0.23] } }
 
 /** The models an item has on a shelf, or in another `place`, most of the time, each with what the game draws in its place, if anything. */
 function modelsOf (m, place = 'on_shelf') {
@@ -95,36 +102,41 @@ function lies (name) {
   const same = JSON.stringify(modelsOf(model)) === JSON.stringify(modelsOf(model, 'thirdperson_righthand'))
   return {
     lies: [near(larger), near((up - (low + high) / 2) / 4), near((up - low) / 4), near((shelf.translation[2] + larger * frame.translation[2]) / 4)],
-    held: same && !OTHERWISE.test(name) ? held(name, parts[0].display, shelf, [(low + high) / 2, low].map(v => (v - shelf.translation[1]) / shelf.scale)) : undefined
+    held: same && !OTHERWISE.test(name) ? held(name, parts[0].display, shelf, [(low + high) / 2, low].map(v => (v - shelf.translation[1]) / shelf.scale), parts[0].drawn) : undefined
   }
 }
 
-/**
- * How an item is held in the right hand and in the left one, each as its turns in degrees and its place in sixteenths of a block, and how large. Then for the shelf: how large it is there,
- * how far it is turned, and from its middle how far up the middle of its box is and the lower side of that, and how far out it goes, all three as large as in the model.
- */
-function held (name, { thirdperson_righthand: right, thirdperson_lefthand: left }, shelf, [middle, low]) {
-  if (shelf.rotation[0] || shelf.rotation[2]) throw new Error(`${name} doesn't stand upright on a shelf`)
+/** How an item is held, as `Hold` in what this writes has it: what its model says of the hands, and of the shelf, where the `middle` of its box and the lower side of that are. */
+function held (name, display, shelf, [middle, low], drawn) {
+  const [, shape, model] = SHAPED.find(([names]) => names.test(name)) ?? []
+  if (shape) {
+    const heights = shape.elements(model).flatMap(e => [e.from[1], e.to[1]]).map(v => v / 16 - 0.5)
+    ;[low, middle] = [Math.min(...heights), (Math.min(...heights) + Math.max(...heights)) / 2]
+  }
+  const bed = name.endsWith('_bed')
+  const { thirdperson_righthand: right, thirdperson_lefthand: left } = shape?.display ?? (bed ? BED : display)
+  const [leans, turned, rolls] = shape ? [0, 0, 0] : bed ? [shelf.rotation[0], shelf.rotation[1] + 180, shelf.rotation[2]] : shelf.rotation
+  if (rolls || (leans && !bed)) throw new Error(`${name} doesn't stand upright on a shelf`)
+  const [aside, , out] = shape ? [0, 0, 0] : shelf.translation.map(v => v / shelf.scale)
   // A game turns what is in the left hand the other way, also where the model has a place for that hand.
-  const [x, y, z] = (left ?? right).rotation ?? [0, 0, 0]
-  const [a, b, c] = (left ?? right).translation ?? [0, 0, 0]
-  const size = (right.scale ?? [1, 1, 1])[0]
-  return [...right.rotation ?? [0, 0, 0], ...right.translation ?? [0, 0, 0], x, -y, -z, -a, b, c, size, shelf.scale / 4, shelf.rotation[1], middle, low, shelf.translation[2] / shelf.scale]
+  const hand = ({ rotation: [x, y, z] = [0, 0, 0], translation: [a, b, c] = [0, 0, 0] }, side) => [[x, y * side, z * side], [a * side, b, c]]
+  const three = v => `(${v.map(number).join(', ')})`
+  const both = [['right', right, 1], ['left', left ?? right, -1]].map(([which, how, side]) => `${which}: (${hand(how, side).map(three).join(', ')})`)
+  const rest = { size: (right.scale ?? [1])[0], wanted: shelf.scale / 4, turned, leans, early: /head$/.test(drawn) && !shape ? 180 : 0, middle, low, aside, out }
+  return `Hold { ${[...both, ...Object.entries(rest).map(([key, v]) => `${key}: ${number(v)}`)].join(', ')} }`
 }
 
 const [kinds, holds] = [[], ['']]
-const number = (all, one) => {
-  const text = one.map(v => (v + 0).toFixed(6)).join(', ')
-  if (!all.includes(text)) all.push(text)
-  return all.indexOf(text)
+const place = (all, one) => {
+  if (!all.includes(one)) all.push(one)
+  return all.indexOf(one)
 }
 const each = [...items.values()].sort((a, b) => a.id - b.id).map(({ name }) => name === 'air' ? { lies: [1, 0, 0, 0] } : lies(name))
-const which = each.map(one => number(kinds, one.lies))
-const hold = each.map(one => one.held ? number(holds, one.held) : 0)
+const which = each.map(one => place(kinds, one.lies.map(number).join(', ')))
+const hold = each.map(one => one.held ? place(holds, one.held) : 0)
 // One letter an item, from `0` on in ASCII's order but for the backslash.
 const letter = n => String.fromCharCode(48 + n + (48 + n >= 92 ? 1 : 0))
 for (const all of [kinds, holds]) if (all.length > 75) throw new Error(`${all.length} kinds don't have a letter each`)
-const short = k => k.replaceAll(/(\.\d+?)0+(?=,|$)/g, '$1')
 /** The games from the first with shelves to the one before the newest. An item is known by its name there, and shows if it has the same. */
 const GAMES = [[773, '1.21.9'], [774, '1.21.11'], [775, '26.1'], [776, '26.2'], [777, '26.3']]
 const known = GAMES.map(([, version]) => new Set(dataFile('tests/harness/node_modules/minecraft-data/minecraft-data', version, 'items').map(i => i.name)))
@@ -146,17 +158,33 @@ module gen.shelved
 /// How many times as large as in an item frame, and how far up from the middle of the shelf, in blocks: with its own middle there, and on
 /// the board. And how far out.
 pub const KINDS: [(f64, f64, f64, f64); ${kinds.length}] = [
-${kinds.map(k => `    (${short(k)}),`).join('\n')}
+${kinds.map(k => `    (${k}),`).join('\n')}
 ]
 
 /// Which of them each item of 26.4 is, a letter for each from \`0\` on, without the backslash.
 pub const ITEMS: str = "${which.map(letter).join('')}"
 
-/// How an item is in the hand of somebody else, from 1.9 on: in the right one, its turns about x, y and z in degrees and its place in sixteenths of a block,
-/// the same for the left one, and how large. Then on a shelf: how large, how far it is turned about y, and, as large as in its model, how far above its middle
-/// the middle of its box is and the lower side of that, and how far out it goes.
-pub const HOLDS: [[f64; 18]; ${holds.length - 1}] = [
-${holds.slice(1).map(k => `    [${short(k)}],`).join('\n')}
+/// How an item is in the hand of somebody else, from 1.9 on, and how on a shelf.
+pub struct Hold {
+    /// In the right hand: its turns about x, y and z in degrees, and its place in sixteenths of a block. And in the left one.
+    pub right: ((f64, f64, f64), (f64, f64, f64))
+    pub left: ((f64, f64, f64), (f64, f64, f64))
+    /// How large it is there, and how large on a shelf.
+    pub size: f64
+    pub wanted: f64
+    /// How far it is turned about y on a shelf, and then about x. And how far its model is turned about y up to 1.10.2, as it is a head.
+    pub turned: f64
+    pub leans: f64
+    pub early: f64
+    /// On a shelf, as large as in its model: how far above its middle the middle of its box is, and the lower side of that, and how far to the side and out it goes.
+    pub middle: f64
+    pub low: f64
+    pub aside: f64
+    pub out: f64
+}
+
+pub const HOLDS: [Hold; ${holds.length - 1}] = [
+${holds.slice(1).map(k => `    ${k},`).join('\n')}
 ]
 
 /// Which of them each item of 26.4 is, as in \`ITEMS\`, from \`1\` on. \`0\` is one that an older game holds in another way or draws in another way there.

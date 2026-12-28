@@ -18,6 +18,7 @@ import wire.{Passed, Reader, Writer}
 
 /// A sign line with no text, as JSON.
 const EMPTY_LINE: str = "\"\""
+const EMPTY_TEXT: str = "\{\"text\":\"\"\}"
 
 /// What an unpatterned side of a pot holds, and what a sherd 1.19.4 lacks becomes.
 const BRICK: str = "minecraft:brick"
@@ -46,9 +47,13 @@ const DYES: [(str, str); 14] = [
     ("red", "dark_red"),
 ]
 
+/// The two sides of a sign in its data.
+pub const FRONT: str = "front_text"
+pub const BACK: str = "back_text"
+
 /// Copies the data of a block entity of type `kind` (a 1.20.1 type ID), converting the signs'
-/// and the decorated pot's for a game of protocol `client`.
-pub fn block_entity_nbt(kind: i32, client: i32, r: mut Reader, w: mut Writer) ! Error {
+/// and the decorated pot's for a game of protocol `client`. Of a sign it is what `side` says, as those games know only one.
+pub fn block_entity_nbt(kind: i32, client: i32, r: mut Reader, w: mut Writer, side: str = FRONT) ! Error {
     if kind != SIGN and kind != HANGING_SIGN and kind != DECORATED_POT {
         try copy(mut r, mut w, Form.Named, Form.Named)
         return
@@ -56,7 +61,7 @@ pub fn block_entity_nbt(kind: i32, client: i32, r: mut Reader, w: mut Writer) ! 
     if kind != DECORATED_POT {
         let start = r.mark()
         var old = Writer.new()
-        if try copy_old_sign(client, mut r, mut old) {
+        if try copy_old_sign(client, side, mut r, mut old) {
             w.append(old)
             return
         }
@@ -64,7 +69,7 @@ pub fn block_entity_nbt(kind: i32, client: i32, r: mut Reader, w: mut Writer) ! 
     }
     let tag = try read(mut r, Form.Named)
     let changed = match tag {
-        some(t) => some(if kind == DECORATED_POT { old_pot(t) } else { old_sign(t, client) }),
+        some(t) => some(if kind == DECORATED_POT { old_pot(t) } else { old_sign(t, client, side) }),
         none => none,
     }
     write(mut w, Form.Named, changed)
@@ -73,16 +78,16 @@ pub fn block_entity_nbt(kind: i32, client: i32, r: mut Reader, w: mut Writer) ! 
 /// A sign's data as 1.19.4 has it. 1.20.1 writes `front_text` and `back_text`, each
 /// `{messages, filtered_messages?, color, has_glowing_text}`, and `is_waxed`
 /// (`SignBlockEntity.saveAdditional` and `SignText.DIRECT_CODEC`, 1.20.1 jar); 1.19.4 reads the
-/// front's lines as `Text1` to `Text4`, a filtered line that differs as `FilteredText1` to
-/// `FilteredText4`, `Color` and `GlowingText` (`SignBlockEntity.load`, 1.19.4 jar). The back
-/// and the wax have nowhere to go. The lines are for a game of protocol `client`.
-pub fn old_sign(tag: Tag, client: i32) -> Tag {
+/// lines of its one side as `Text1` to `Text4`, a filtered line that differs as `FilteredText1` to
+/// `FilteredText4`, `Color` and `GlowingText` (`SignBlockEntity.load`, 1.19.4 jar). That is `side` of the two
+/// (`signs`). The wax has nowhere to go. The lines are for a game of protocol `client`.
+pub fn old_sign(tag: Tag, client: i32, side: str = FRONT) -> Tag {
     let Tag.Compound(m) = tag else return tag.copy()
     var out = LinkedMap<String, Tag>()
     for (k, v) in m {
-        if k == "front_text" {
-            front_lines(v, client, mut out)
-        } else if k != "back_text" and k != "is_waxed" {
+        if k == side {
+            lines_of(v, client, mut out)
+        } else if k != FRONT and k != BACK and k != "is_waxed" {
             out.insert(k.copy(), v.copy())
         }
     }
@@ -93,14 +98,14 @@ const TEXTS: [str; 4] = ["Text1", "Text2", "Text3", "Text4"]
 
 // `old_sign` without a tree. False, and nothing of it matters, for a sign with a filtered line or without its four, and for one of which a
 // colour has to change.
-fn copy_old_sign(client: i32, r: mut Reader, w: mut Writer) -> bool ! Error {
+fn copy_old_sign(client: i32, side: str, r: mut Reader, w: mut Writer) -> bool ! Error {
     if not r.next_is("\u{a}\0\0") { return false }
     try r.copy_to(mut w, 3usize)
     loop {
         let (kind, name) = try r.field()
         if kind == 0 { break }
         let start = r.mark()
-        if name == "front_text" {
+        if name == side {
             if kind != 10 or r.field_at("filtered_messages") != none { return false }
             let (list, lines) = r.field_at("messages") else return false
             let color = r.field_at("color")
@@ -142,7 +147,7 @@ fn copy_old_sign(client: i32, r: mut Reader, w: mut Writer) -> bool ! Error {
             w.field(1, "GlowingText")
             w.u8(shines)
             r.seek(start)
-        } else if name != "back_text" and name != "is_waxed" {
+        } else if name != FRONT and name != BACK and name != "is_waxed" {
             w.field(kind, name)
             if r.pass_tag(kind, []) != Passed.All { return false }
             r.copy_since(start, mut w)
@@ -154,7 +159,7 @@ fn copy_old_sign(client: i32, r: mut Reader, w: mut Writer) -> bool ! Error {
     return true
 }
 
-fn front_lines(text: Tag, client: i32, out: mut LinkedMap<String, Tag>) {
+fn lines_of(text: Tag, client: i32, out: mut LinkedMap<String, Tag>) {
     let messages = text.get(String("messages"))
     let filtered = text.get(String("filtered_messages"))
     let dye = text.get(String("color")) ?? Tag.String(String("black"))
@@ -195,6 +200,34 @@ fn line_of(lines: Tag?, i: usize) -> String {
     let all = lines else return String(EMPTY_LINE)
     let one = all.at(i) else return String(EMPTY_LINE)
     return one.as_str() ?? String(EMPTY_LINE)
+}
+
+/// What the back of a sign of type `kind`, whose data `r` is at, says for a game of protocol `client`. Empty if there are no words. The reader stays where it is.
+pub fn behind(kind: i32, client: i32, r: mut Reader) -> List<u8> ! Error {
+    let start = r.mark()
+    let says = try says_behind(mut r)
+    r.seek(start)
+    if not says { return [] }
+    var w = Writer.new()
+    try block_entity_nbt(kind, client, mut r, mut w, BACK)
+    r.seek(start)
+    return w.into_bytes()
+}
+
+fn says_behind(r: mut Reader) -> bool ! Error {
+    if not r.next_is("\u{a}\0\0") { return false }
+    try r.skip(3usize)
+    let (compound, back) = r.field_at(BACK) else return false
+    r.seek(back)
+    if compound != 10 { return false }
+    let (list, lines) = r.field_at("messages") else return false
+    r.seek(lines)
+    if list != 9 or (try r.u8()) != 8 { return false }
+    for _ in 0..(try r.i32()) {
+        let line = try r.java_string()
+        if line != EMPTY_LINE and line != EMPTY_TEXT { return true }
+    }
+    return false
 }
 
 /// A decorated pot's data as 1.19.4 has it: 1.20.1's `sherds` is 1.19.4's `shards`

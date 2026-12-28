@@ -386,23 +386,25 @@ export function coated ({ newest, client, left, under: now, at, code = () => nul
       }
       const by = new Set(look.states.map(id => along(id, look)))
       const goes = by.size === 1 && [...by][0]
-      if (!byCode && (goes || !look.states.some(moved)) && below.every(b => covers(coat.form, b.form, most ?? mayShow(block)))) {
-        if (goes) leaning.set(look, goes)
-        fill(look.states.map(now))
-        if (look.parts.some(p => hingeOf(newest, first(p)))) {
-          const one = whole ? null : beneath(block, look, coat, true)
-          if (one) unders.set(look, one)
-        } else if (!goes && at && !look.states.every(id => acts(look, at(id).is))) {
+      const hidden = !byCode && (goes || !look.states.some(moved)) && below.every(b => covers(coat.form, b.form, most ?? mayShow(block)))
+      if (hidden && goes) leaning.set(look, goes)
+      if (hidden) fill(look.states.map(now))
+      // What is hidden under a chest shows once its lid is up, and under a shelf once the player clicks it (under.js).
+      const hinged = look.parts.some(p => hingeOf(newest, first(p)))
+      const lid = hidden && !whole && hinged
+      if (hidden && !lid && block.facts?.class !== 'ShelfBlock') {
+        if (!hinged && !goes && at && !look.states.every(id => acts(look, at(id).is))) {
           const one = beneath(block, look, coat)
           if (one?.carrier && acts(look, one.carrier.is)) unders.set(look, one)
         }
         continue
       }
-      const one = coat.form.spots.length && !/_sign$/.test(block.name) ? beneath(block, look, coat) : null
+      const one = coat.form.spots.length && !/_sign$/.test(block.name) ? beneath(block, look, coat, lid) : null
       if (one) {
         unders.set(look, one)
         if (one.as !== undefined && !one.carrier) fill([now(one.as)])
-      } else if (byCode) why = 'code'
+      } else if (hidden) continue
+      else if (byCode) why = 'code'
       else { bare.push(look); shows.push(look) }
     }
     if (!why && many(shows) > many(block.looks) / 2) why = 'shows'

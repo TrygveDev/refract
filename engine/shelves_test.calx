@@ -152,9 +152,9 @@ fn a_stand_holds_what_lies_on_a_shelf() {
     var atlas = Atlas.new(protocols(), packet_names, step_between)
     for client in protocols() {
         if client >= 762 { continue }
-        for (item, under) in [("minecraft:diamond", 0), ("minecraft:diamond", STONE), ("minecraft:shield", 0)] {
+        for (item, under) in [("minecraft:diamond", 0), ("minecraft:diamond", STONE), ("minecraft:dragon_head", 0)] {
             var t = joined(mut atlas, client)
-            // 1.8 has no second hand, and a shield is held in another way than it lies there. Up to 1.15.2 a stand in the stone would be black.
+            // 1.8 has no second hand, and a dragon's head is held in another way on some. Up to 1.15.2 a stand in the stone would be black.
             let held = client >= 107 and item == "minecraft:diamond" and (under == 0 or client >= 735)
             let got = shown(mut t, client, item, under)
             assert(told(got) == (if held { "1 come, 1 hold, none goes" } else { "2 come, 0 hold, none goes" }), "{client}, {item} on {under}: {told(got)}, {got.map(|g| g.name)}")

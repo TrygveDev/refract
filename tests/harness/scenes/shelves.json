@@ -34,9 +34,13 @@
     {"stand": [0.5, 0, 1.0], "look": [0.5, 1.5, 3.5]},
     {"wait": 2500},
     {"shot": "seventeen shelves with three things each, but one with a conduit alone, newer things on top"},
+    {"command": "tp {player} 600.5 -60 0.5"},
+    {"wait": 3000},
+    {"command": "tp {player} 0.5 -60 1.0 0 0"},
+    {"wait": 4000},
     {"stand": [-0.9, 0, 1.6], "look": [-0.9, 1.2, 3.5]},
     {"wait": 1500},
-    {"shot": "the left half from near by"},
+    {"shot": "the left half from near by, after a journey"},
     {"stand": [1.9, 0, 1.6], "look": [1.9, 1.2, 3.5]},
     {"wait": 1500},
     {"shot": "the right half from near by"},
@@ -55,12 +59,8 @@
     {"stand": [0.5, 0, -2.5], "look": [0.5, 1.5, -4.5]},
     {"wait": 1500},
     {"shot": "the same on one that faces south"},
-    {"command": "tp {player} 600.5 -60 0.5"},
-    {"wait": 3000},
-    {"command": "tp {player} 0.5 -60 1.0 0 0"},
-    {"wait": 4000},
     {"stand": [0.5, 0, 1.0], "look": [0.5, 1.5, 3.5]},
     {"wait": 1500},
-    {"shot": "the seventeen shelves again after a journey"}
+    {"shot": "the seventeen shelves once more"}
   ]
 }
