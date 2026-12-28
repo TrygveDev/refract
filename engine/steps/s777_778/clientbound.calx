@@ -17,7 +17,7 @@ import steps.s777_778.items.{SetOf}
 import steps.s777_778.looks.{send_alike}
 import steps.s777_778.maps.{FALLING_BLOCK, MENU_JUKEBOX, Maps, PLAYER_778, SILENT_777, is_fire, poi}
 import steps.s777_778.laid.{Coated}
-import steps.s777_778.lights.{ALONE, CHECKED, Glow}
+import steps.s777_778.lights.{ALONE, CHECKED, Glow, WITH_CHUNKS}
 import steps.s777_778.obstacles.{Found, set_in}
 import steps.s777_778.packs.{joined}
 import steps.s777_778.particles.{particle_for}
@@ -447,12 +447,24 @@ fn shine(ctx: mut Ctx<Store>, glow: Glow) {
     for (x, z) in chunks { ctx.resend_chunk(x, z) }
 }
 
+/// The lowest block of the Overworld. The Nether and the End begin at 0.
+const OVERWORLD_Y: i32 = -64
+
 /// `update_time`, only watched, as it comes every second: chunks that wait to be sent for their light (`lights`), and the geysers near the player (`springs`).
 pub struct Second {}
 
 impl Handler<Store> for Second {
     fn run(ctx: mut Ctx<Store>) ! Error {
         if ctx.words.client <= ALONE { if let at = ctx.store.coats.place() { ctx.store.lights.fade(ctx.store.obstacles.fading(at, CHECKED), ctx.now()) } }
+        if ctx.words.client <= WITH_CHUNKS {
+            ctx.store.relights.tick(ctx.now())
+            if let at = ctx.store.coats.place() {
+                // A candle has something dark under its model. A rod and a bulb have the lamp there.
+                var lamps = ctx.store.obstacles.glaring(at)
+                lamps.retain(|l| not ctx.store.coats.swaps(l))
+                for (x, z) in ctx.store.relights.due(lamps) { ctx.resend_chunk(x, z) }
+            }
+        }
         for (x, z) in ctx.store.lights.rest(ctx.now()) { ctx.resend_chunk(x, z) }
         ctx.r.copy_rest_to(mut ctx.w)
         if let near = ctx.store.springs.near(true) { ctx.ask_springs(near) }
@@ -596,6 +608,7 @@ impl Handler<Store> for Chunk {
 
 // Remembers what is in the chunk at `x` and `z`, whose sections are numbered from the bottom one, which is 0.
 fn remember(store: mut Store, x: i32, z: i32, fires: own List<Burning>, obstacles: own List<Found>) {
+    store.relights.comes(x, z, store.min_y() == some(OVERWORLD_Y))
     let bottom = store.min_y() else {
         store.fires.unload(x, z)
         store.obstacles.unload(x, z)
@@ -828,6 +841,7 @@ impl Handler<Store> for UnloadChunk {
         ctx.store.fires.unload(x, z)
         ctx.store.obstacles.unload(x, z)
         ctx.store.coats.unload(x, z)
+        ctx.store.relights.goes(x, z)
         ctx.store.shelves.unload(x, z)
         ctx.store.springs.gone(x, z)
         ctx.pass()

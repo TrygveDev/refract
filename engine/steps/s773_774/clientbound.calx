@@ -11,7 +11,7 @@ module steps.s773_774.clientbound
 
 import nbt.tag.{Form, copy, write}
 import std.nbt.{Tag}
-import step.{Ctx, Handler}
+import step.{Ctx, Handler, WAKE}
 import steps.s773_774.ridden
 import steps.s773_774.ridden.{BYTE, FLOAT, HEALTH, MOB_FLAGS, NO_AI, SADDLE, sits_on_a_horse}
 import steps.s773_774.spears.{is_spear}
@@ -68,6 +68,25 @@ pub fn let_go(ctx: mut Ctx<Store>) {
     action(mut ctx, 5)
 }
 
+/// `custom_payload`: only watched, for the host that has come back (`Ctx.come_back`).
+pub struct Payload {}
+
+impl Handler<Store> for Payload {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        if (try ctx.r.string(MAX_STRING)) != WAKE {
+            ctx.pass()
+            return
+        }
+        let (ping, again) = ctx.store.spears.turn(ctx.now(), try ctx.r.bool())
+        if again { ctx.come_back() }
+        if let id = ping {
+            var w = Writer.new()
+            w.i32(id)
+            ctx.to_client("ping", w)
+        }
+    }
+}
+
 /// Sends the server the `player_action` `kind`, for one that has no block.
 pub fn action(ctx: mut Ctx<Store>, kind: i32) {
     var body = Writer.new()
@@ -106,6 +125,7 @@ impl Handler<Store> for SetTime {
         if ctx.store.spears.second() {
             let_go(mut ctx)
         }
+        if ctx.store.spears.asks(ctx.now()) { ctx.come_back() }
     }
 }
 
@@ -263,6 +283,7 @@ impl Handler<Store> for EntityMetadata {
                 ctx.w.u8(entry.index)
                 ctx.w.varint(SER_BYTE)
                 ctx.w.u8(ctx.store.spears.flags(try ctx.r.u8()))
+                if ctx.store.spears.asks(ctx.now()) { ctx.come_back() }
                 continue
             }
             let serializer = try metadata.serializer(774, 773, entry.serializer) else {

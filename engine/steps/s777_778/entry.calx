@@ -21,7 +21,7 @@ import steps.s777_778.commands.{Commands}
 import steps.s777_778.login.{LoginFinished, ProxyLogin}
 import steps.s777_778.packs.{Answer, Click, Offer, OtherPack, PackGone, Told}
 import steps.s777_778.registries.{RegistryData, UpdateTags}
-import steps.s777_778.serverbound.{Arrived, ContainerClick, ContainerClose, Move, Payload, PlayerAction, SetCarriedItem, SetCreativeModeSlot, Stay, Steer, TickEnd, Touch, UseItem, UseItemOn}
+import steps.s777_778.serverbound.{Arrived, ContainerClick, ContainerClose, Move, Payload, PlayerAction, SetCarriedItem, SetCreativeModeSlot, Settings, Stay, Steer, TickEnd, Touch, UseItem, UseItemOn}
 import steps.s777_778.store.{Store, new_store, serve}
 import types.text.{NEW_FORM_FROM}
 import types.text_packets.{OneText, ShowDialog, texts}
@@ -48,6 +48,7 @@ pub fn step() -> Step {
     t.custom<OtherPack>(down, config, cb, "add_resource_pack")
     t.custom<PackGone>(down, config, cb, "remove_resource_pack")
     t.custom<Answer>(down, config, sb, "resource_pack_receive")
+    t.custom<Settings>(down, config, sb, "settings")
     // 26.3 takes the command tree only in play.
     t.discard(down, config, cb, "declare_commands")
 
@@ -147,6 +148,7 @@ pub fn step() -> Step {
     t.custom<Stay>(down, play, sb, "flying")
     t.custom<Arrived>(down, play, sb, "teleport_confirm")
     t.custom<TickEnd>(down, play, sb, "tick_end")
+    t.custom<Settings>(down, play, sb, "settings")
     t.custom<Touch>(down, play, sb, "use_entity")
     t.custom<Touch>(down, play, sb, "attack")
     t.custom<Payload>(down, play, sb, "custom_payload")
