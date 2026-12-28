@@ -124,9 +124,10 @@ const EJECTS: [i32; 2] = [3014, 3017]
 const SEES: [i32; 2] = [3013, 3019]
 const MORE: i32 = 5
 
-/// Particles on each side of a block: wax that is put on or comes off, copper that is scraped, and an egg that cracks. The event, the first protocol that
+/// Particles on each side of a block: copper near a rod that lightning strikes, wax that is put on or comes off, copper that is scraped, and an egg that cracks. The event, the first protocol that
 /// shows them, the particle's number in 26.4.1 and its name, and how many there are on a side.
-const SIDES: [(i32, i32, i32, str, i32); 4] = [
+const SIDES: [(i32, i32, i32, str, i32); 5] = [
+    (3002, 755, 113, "electric_spark", 4),
     (3003, 755, 111, "wax_on", 4),
     (3004, 755, 112, "wax_off", 4),
     (3005, 755, 114, "scrape", 4),
@@ -138,7 +139,7 @@ pub const SCRAPED: i32 = 3005
 /// How far from the middle of the block those are.
 const OFF: f64 = 0.55
 
-/// Sparks on a lightning rod, all along it: what the event says is the axis.
+/// Sparks on a lightning rod, all along it: what the event says is the axis. If it says none, they are on all sides.
 const SPARKS: (i32, i32, i32, str) = (3002, 755, 113, "electric_spark")
 
 /// The way something took that teleported: a dragon egg, a shulker, who ate a chorus fruit, and an enderman. The event, the first protocol that shows
@@ -236,10 +237,11 @@ impl WorldEvents {
             let burns = if data != 0 and not EJECTS.to_list().contains(event) { BLUE } else { flame }
             out.push(Sent { id: self.particles, body: particle_body(burns, at, count, up, wide, high, speed) })
         }
+        let along = event == SPARKS.0 and data >= 0 and data < 3
         for (it, since, _, _, _) in SIDES {
-            if it == event and self.client < since { out.extend(on_each_side(self.particles, event, at)) }
+            if it == event and self.client < since and not along { out.extend(on_each_side(self.particles, event, at)) }
         }
-        if event == SPARKS.0 and self.client < SPARKS.1 { out.push(self.sparks(at, data)) }
+        if along and self.client < SPARKS.1 { out.push(self.sparks(at, data)) }
         for (it, since, particle, _, wide, high, side, tall) in MOVED {
             if it == event and self.client < since { self.way(particle, at, data, (wide, high), (side, tall), event == ENDERMAN, mut out) }
         }
@@ -428,8 +430,8 @@ fn a_game_gets_what_it_lacks() ! Error {
         (758, 3007, 0, "0"), (759, 3007, 0, ""), (758, 3006, 0, "0"),
         // The end portal, which 1.12 was the first to hear.
         (316, 1038, 0, "0"), (777, 1055, 0, "0"), (777, 1053, 0, ""),
-        // Wax on all sides, a scrape for who has copper, an egg that cracks, and a rod.
-        (754, 3003, 0, "222222"), (755, 3005, 0, ""), (762, 3009, 0, "222222"), (763, 3009, 0, ""), (754, 3002, 1, "2"),
+        // Wax on all sides, a scrape for who has copper, an egg that cracks, a rod, and the copper it stands on.
+        (754, 3003, 0, "222222"), (755, 3005, 0, ""), (762, 3009, 0, "222222"), (763, 3009, 0, ""), (754, 3002, 1, "2"), (754, 3002, -1, "222222"), (755, 3002, -1, ""),
         // A spawner's smoke and flames, one that has seen somebody, one that becomes ominous, and a vault that closes.
         (764, 3011, 0, "22"), (765, 3011, 0, ""), (764, 3012, 1, "220"), (764, 3013, 1, "20"), (765, 3020, 1, "2220"), (765, 3016, 1, "20"), (765, 3017, 0, "22"),
         // A shulker that went four blocks up, and the pieces of brittle ice and of air.

@@ -1,6 +1,6 @@
 {
   "commands": [
-    "gamerule spawn_mobs false", "gamerule advance_time false", "gamerule random_tick_speed 0", "time set 13000", "weather clear", "difficulty normal", "kill @e[type=!player]",
+    "gamerule spawn_mobs false", "gamerule advance_time false", "gamerule random_tick_speed 0", "time set 6000", "weather clear", "difficulty normal", "kill @e[type=!player]",
     "effect give {player} minecraft:resistance infinite 4 true",
     "fill -8 -60 2 8 -57 9 air",
     "setblock 0 -59 3 minecraft:copper_block", "setblock 2 -59 3 minecraft:weathered_copper",
@@ -27,6 +27,7 @@
     {"wait": 900},
     {"cut": true},
     {"command": "fill -8 -60 2 8 -57 9 air"},
+    {"command": "time set 13000"},
     {"command": "setblock 0 -60 5 minecraft:lightning_rod"},
     {"stand": [0.5, 0, 0.5], "look": [0.5, 0.8, 5.5]},
     {"wait": 700},
