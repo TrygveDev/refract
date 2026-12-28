@@ -27,9 +27,11 @@ const LOW: i32 = 2
 const EVERY: i64 = 5
 const LONGEST: i64 = 20
 
-/// How high the smoke goes, and how many puffs are told of together.
-const USUAL: (f64, i32) = (7.0, 3)
-const SIGNAL: (f64, i32) = (21.0, 8)
+/// How high the smoke goes, how many puffs are told of together for that much, and how far they lie from each other. Over hay it goes up so far three times.
+const HIGH: f64 = 7.0
+const PUFFS: i32 = 3
+const SPREAD: f32 = 1.2
+const SIGNAL: i32 = 3
 
 /// How many of the puffs are dark.
 const DARK: f32 = 0.33
@@ -80,10 +82,11 @@ impl Smoke {
         let times = (now - self.last).min(LONGEST) / EVERY
         self.last = now
         for fire in self.fires {
-            let (high, count) = if fire.signal { SIGNAL } else { USUAL }
             for _ in 0..times {
-                let up = 0.5 + f64(self.chance.roll()) * high
-                out.push(Puff { at: (f64(fire.at.x) + 0.5, f64(fire.at.y) + up, f64(fire.at.z) + 0.5), spread: f32.nearest(high / f64(count) / 2.0), count: count, dark: self.chance.roll() < DARK })
+                for n in 0..(if fire.signal { SIGNAL } else { 1 }) {
+                    let up = 0.5 + (f64(n) + f64(self.chance.roll())) * HIGH
+                    out.push(Puff { at: (f64(fire.at.x) + 0.5, f64(fire.at.y) + up, f64(fire.at.z) + 0.5), spread: SPREAD, count: PUFFS, dark: self.chance.roll() < DARK })
+                }
             }
         }
         return out
@@ -93,18 +96,21 @@ impl Smoke {
 @test
 fn a_campfire_smokes_while_it_burns_and_its_game_has_none() {
     let at = Position { x: 3, y: -60, z: -7 }
-    // The state, and how many puffs come together and how high at most, or none.
-    for (state, count, high) in [(CAMPFIRE + 3, 3, 7.0), (CAMPFIRE + 11, 3, 7.0), (SOUL_CAMPFIRE + 3, 3, 7.0), (CAMPFIRE + 1, 8, 21.0), (CAMPFIRE + 7, 0, 0.0), (CAMPFIRE - 1, 0, 0.0), (SOUL_CAMPFIRE + STATES, 0, 0.0)] {
+    // The state, and how many times seven blocks its smoke goes up.
+    for (state, times) in [(CAMPFIRE + 3, 1usize), (CAMPFIRE + 11, 1), (SOUL_CAMPFIRE + 3, 1), (CAMPFIRE + 1, 3), (CAMPFIRE + 7, 0), (CAMPFIRE - 1, 0), (SOUL_CAMPFIRE + STATES, 0)] {
         var smoke = Smoke {}
         smoke.serve(404)
         smoke.sees(at, state)
         let puffs = smoke.puffs(100)
         // What it has waited for is made up for, and no more than a second of it.
-        assert(puffs.len() == (if count == 0 { 0usize } else { 4 }), "{state}: {puffs.len()}")
-        for puff in puffs {
-            assert(puff.count == count and puff.at.0 == 3.5 and puff.at.2 == -6.5 and puff.at.1 >= -59.5 and puff.at.1 <= -59.5 + high, "{state}: {puff.at.1}")
+        assert(puffs.len() == 4 * times, "{state}: {puffs.len()}")
+        for i in 0..puffs.len() {
+            let puff = puffs[i]
+            // Each part of the column gets its own.
+            let from = -59.5 + f64.nearest(i % times) * HIGH
+            assert(puff.at.0 == 3.5 and puff.at.2 == -6.5 and puff.at.1 >= from and puff.at.1 <= from + HIGH, "{state}: {puff.at.1}")
         }
-        assert(smoke.puffs(104).is_empty() and smoke.puffs(105).len() == (if count == 0 { 0usize } else { 1 }))
+        assert(smoke.puffs(104).is_empty() and smoke.puffs(105).len() == times)
         smoke.clear()
         assert(smoke.puffs(200).is_empty())
     }
