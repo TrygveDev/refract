@@ -135,6 +135,8 @@ fn listed(p: Decoded, width: usize, height: usize, paint: List<u8>) -> List<u8> 
 pub struct Layout {
     pub side: usize
     pub pieces: List<Piece>
+    /// How many dots of that picture lie across one that the mob's own model counts: a happy ghast's has two, as it is drawn twice as fine.
+    pub finer: f64 = 1.0
 }
 
 /// Each piece begins at a multiple of this, and one that isn't as wide or as high as one goes on as it ends. So the smaller copies a game makes of a picture for what is far away

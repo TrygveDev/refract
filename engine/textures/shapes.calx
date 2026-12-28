@@ -7,6 +7,7 @@
 /// Everything is as Mojang has it: in sixteenths of a block, y going down, 24 at the mob's feet, and its face to the north. Angles are radians.
 module textures.shapes
 
+import std.java.math.{cos, sin}
 import textures.classes.{Class, Member, arguments}
 import textures.picture.{Layout}
 import textures.walks.{Animation, Frame, Track, What}
@@ -573,7 +574,11 @@ impl Work {
                     let (its, _) = try arguments(descriptor)
                     var given = List<Value>()
                     for _ in its { given.insert(0, try pop(mut stack)) }
-                    stack.push(if what.name == "" { Value.Nothing } else { Value.Later(Box(Later { what: what, before: given })) })
+                    if let recipe = try self.classes[class].recipe(short) {
+                        stack.push(Value.Text(try filled(recipe, given)))
+                    } else {
+                        stack.push(if what.name == "" { Value.Nothing } else { Value.Later(Box(Later { what: what, before: given })) })
+                    }
                     len = 5
                 },
                 187 => {
@@ -647,6 +652,13 @@ impl Work {
                 var names = List<String>()
                 for v in given { if let Text(name) = v { names.push(name.copy()) } }
                 return Value.Names(names)
+            }
+            if what.owner == "java/lang/Math" {
+                match what.name {
+                    "cos" => return Value.Double(cos(try double(given[0].copy()))),
+                    "sin" => return Value.Double(sin(try double(given[0].copy()))),
+                    _ => {},
+                }
             }
             return Value.Nothing
         }
@@ -889,6 +901,24 @@ fn single(v: own Value) -> f32 ! String {
         Double(n) => f32.nearest(n),
         _ => fail String("a number is missing"),
     }
+}
+
+// A text with `given` in its open places, each of which is a 1.
+fn filled(recipe: String, given: List<Value>) -> String ! String {
+    var out = String()
+    for (i, piece) in recipe.split("\u{1}").enumerate() {
+        if i > 0 {
+            if i > given.len() { fail String("a text is given too little") }
+            let there = match given[i - 1] {
+                Int(n) => "{n}",
+                Text(t) => t.copy(),
+                _ => fail String("only a text and a whole number go into a text"),
+            }
+            out = "{out}{there}"
+        }
+        out = "{out}{piece}"
+    }
+    return out
 }
 
 fn nth(given: List<Value>, at: usize) -> f32 ! String {
