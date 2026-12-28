@@ -22,11 +22,14 @@ What somebody saw who looked at whole evenings in Mojang's own games, worst firs
 
 ### Textures
 
-- **1.8 shows 206 of the 948 newer blocks as themselves**: 60 on states to spare, 45 such as banners and heads by the data beside them, and 101 whole blocks, near the player, by
+- **1.8 shows 209 of the 948 newer blocks as themselves**: 63 on states to spare, 45 such as banners and heads by the data beside them, and 101 whole blocks, near the player, by
   [armor stands that hold up a picture for each side](LEGACY_TEXTURES.md#whole-blocks-on-18). None of those states is left that anything newer could use ([why](LEGACY_TEXTURES.md#18-to-1122)), and
   the stands carry whole blocks only: no stairs, slabs, plants or doors. *Measured.* Which blocks, and why not the others, is in [BLOCK_LOOKS](../BLOCK_LOOKS.md).
-- **On 1.8 a solid block put down where such a stand has its feet comes a round trip late.** The game puts nothing there by itself and doesn't say what was clicked, so [Refract works it out](LEGACY_TEXTURES.md#whole-blocks-on-18). Who bridges a gap
-  along a wall of these blocks on a slow line has to wait for each block. *Seen* in Mojang's own 1.8.9. Against a brewing stand nothing goes down there, as that game gives it one of two boxes by what was asked for last. Start: `engine/in_the_way.calx`.
+  - A falling block would show any state and needs no item, but no state is left for it. And one that is hidden in the block below or behind what it shows would take that block's clicks: the game makes the box of
+    every entity 0.1 larger when it looks for what one points at (`Entity.getCollisionBorderSize`, *read in the 1.8.9 jar*), so it stands out by 0.09 at the sides and 0.08 on top.
+- **On 1.8 a campfire's flames stand still** with the pack, and it doesn't smoke: that game moves a picture only if all of it has the same holes.
+- **On 1.8 a solid block comes a round trip late right under a block with such a stand, and beside a log that lies.** The game puts nothing there by itself and doesn't say what was clicked, so [Refract works it out](LEGACY_TEXTURES.md#whole-blocks-on-18).
+  On top of all of them and beside all others it is there at once. Against a brewing stand nothing goes down there, as that game gives it one of two boxes by what was asked for last. Start: `engine/in_the_way.calx`.
 - **From 1.9 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the blocks no state is left for**, up to 1.19.3 armor stands. With them 1.9.4 shows 856 of 933 newer blocks as
   themselves, 1.12.2 787 of 863, 1.13.2 649 of 713, 1.14.4 573 of 635, 1.16.5 501 of 548, 1.18.2 385 of 413 and 1.21.1 229 of 251. They are there for the nearest blocks: 1,024 displays at most, up to 256 blocks
   away, and up to 1.19.3 512 stands, up to 32. Farther off, or in a city of newer stairs, a player sees the stand-ins. *Seen* in Mojang's own game. What still goes
@@ -137,6 +140,10 @@ packets. What is left:
 - **The shapes an older game has of its own blocks** stay as they are: 69 on 1.8, 30 from 1.9 to 1.12.2, 26 on 1.13, 21 on 1.14 and 1.15 and 5 on 1.16 ([counted](../BLOCKS.md#why-the-rest-acts-otherwise)). More than half
   differ by their outline alone, such as flowers, crops, stems, fire and a cactus. What a player aims at and bumps into is part of the game, which goes by the block it is shown, so only another block in its place would have
   another shape, and it would look like that other block.
+- **Most newer blocks that act otherwise have a shape no older game has.** On 1.13.2 241 blocks act otherwise with the pack, and for only 35 of them that game has a state of the very same shape for each of theirs. None of those can be lent (*measured* by `tools/blocks/shapes.bin`):
+  - Flowers, mushrooms, grass, crops and vines would have to be real ones, as there is no state of them to spare, and a real one is seen.
+  - Mud is as high as soul sand, which slows down, and as eight layers of snow, which sound like snow. A decorated pot is a dragon egg, which sparkles at each click. A heavy core is a skull, which the game draws by code. A stonecutter is a bed, which one bounces on.
+    Powder snow is a cobweb or a vine: one holds the player, the other is climbed. A chain that lies is an end rod, which shines and sparkles.
 - **Five newer blocks act a little otherwise on every older version**, also on the newest of them, because no block there has their shape ([counted](../BLOCKS.md)). A straw bed is 4 and 5 pixels high, and the player lies and stands on a trapdoor of 3.
   A shelf mushroom has a small body on the wall, and one walks through it. An icicle is thicker than the lightning rod most of it goes on, by up to a quarter of a block on each side, and thinner than a cactus. The server is told that who walks against one stands beside it, so nobody is put back. An ice crystal is two pixels higher than the bud under it. A red shrub is aimed at like a
   sapling, two pixels narrower on each side: only a bush has its outline, and a fifth of that would show between the twigs. *Measured.* It would take blocks of our own in the player's game.
@@ -144,7 +151,7 @@ packets. What is left:
     there (*read* in the 26.2 and 26.3 jars). And who lands on a shelf mushroom bounces from 26.3 on, which is that game's own to do (*read in code*).
 - **A poplar boat is one of oak on every older version**, with a chest or without. The game draws a boat by its kind and has no other picture to lend, and who sits in it steers it themselves, so what a display would lay over it would trail behind. *Read in code.*
 - **Stand-ins that are solid where the block is not.** Powder snow can be stood on up to 1.16.5 by who has no pack, on 1.8 by who has not turned it on (*measured* with bots), and who stands on it freezes all the same. So it is white glass there and not
-  snow, which nobody would step off. A cauldron of lava is a burning furnace there, and who stands on it burns as in the lava (*measured*, scene `what-hides-a-danger.json`). [BLOCKS](../BLOCKS.md) has them all, on every version. Start: the block tables ([MAPPINGS](MAPPINGS.md)).
+  snow, which nobody would step off. A cauldron of lava is a burning furnace there, and who stands on it burns as in the lava (*measured*, scene `what-hides-a-danger.json`). A cobweb is the one block 1.8 has that lets a player in as slowly, but it holds them at a quarter of their speed, which the snow doesn't, and nobody would take it for snow. [BLOCKS](../BLOCKS.md) has them all, on every version. Start: the block tables ([MAPPINGS](MAPPINGS.md)).
 - **Stand-ins that still mislead who has no pack** (candidates *seen* beside each other in Mojang's own 1.12.2, 1.16.5 and 26.4.1, run 51669812897):
   - Copper ore is iron ore up to 1.16.5, so one digs it for iron. No older ore has its color, and the only green one is emerald's.
   - A barrel is a crafting table up to 1.13.2. A brown shulker box (1.11 and newer) is as brown and holds things too, but that game draws it only with its block entity. What stands in has to answer
@@ -201,8 +208,9 @@ packets. What is left:
   - The lectern, up to 1.13.2, is the book itself with a page of buttons. That says more than a picture would.
   - The shulker box, up to 1.10.2, is a chest with its own title. In 26.4.1 it is the picture of a chest too, with the player's own slots one pixel higher.
   - The llama, up to 1.10.2, is a donkey with gray panes. The game draws the donkey into the window by itself, so a picture could only cover what is around it.
-  - On 1.8 none of them has a picture, which leaves 11 of 24 there. That game picks a model by item and damage only, so a picture needs an item that nobody ever sees as itself. There is one: the slab of old wood
-    (`stone_slab` with damage 2), enough for one window. The command block and its minecart might do as well, as only operators get those, but a command block is an icon in the menus of plugins too. *Read in the 1.8.9 code*, not tried. Not free are:
+  - On 1.8 none of them has a picture, which leaves 11 of 24 there. That game picks a model by item and damage only, so a picture needs an item that nobody ever sees as itself. The slab of old wood
+    (`stone_slab` with damage 2) isn't one, though it looks free: the game has a name for its model, but that model isn't among those it loads (`ModelBakery.registerVariantNames`, *read in the 1.8.9 jar*). So it is a
+    magenta cube there, also with a pack that has the file (*seen* in Mojang's own 1.8.9 and 1.8.3 with a lantern on it, runs 52225901820 and 52225904828). The command block and its minecart might do, as only operators get those, but a command block is an icon in the menus of plugins too. *Read in the 1.8.9 code*, not tried. Not free are:
     - the stones with a silverfish in them: they carry the looks of six newer items ([LEGACY_TEXTURES](LEGACY_TEXTURES.md)), and they are in the creative menu, where a picture as large as a window would cover the page;
     - the drawn bow and the cast rod, which are models of their own (`bow` with damage 1 to 3, `fishing_rod` with 1): the game shows the same models in the hand of who shoots or fishes, and a model can't have a part that only a window shows;
     - the barrier and the monster spawner: servers use them as buttons and icons in menus and sell them in shops.
