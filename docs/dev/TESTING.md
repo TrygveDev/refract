@@ -1929,6 +1929,7 @@ Runs 52240275665 (the village), 52240279768 (the usual evening, and the village 
 
 It holds, but not at full speed: every tick was over 50 ms, as this machine is too small for the server and 100 players together. What each player costs in Refract, 0.7 to 0.8 ms of a tick, is as in the evenings of four minutes.
 Refract translates nothing for a player on 26.4.1, so that wasn't its doing. That the slow server took a player who glided for one who floats is *suspected*, not shown.
+
 ### What a profile gives
 
 The libraries of a release are compiled after an evening of play ([BUILDING](BUILDING.md#build)). *Measured* on 28 December 2026 with the files of two release builds of one commit, `main` at `c2c22126f` (run 52241986923). Each cell is a machine of its own that
