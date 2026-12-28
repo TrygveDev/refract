@@ -12,7 +12,7 @@ import { fetchJar } from './jar.js'
 import { above, below } from './mappings.js'
 import { ASKS } from './match.js'
 import { FLAT, dressStones, drawnHere, oldStates, partsBeside } from './old.js'
-import { dressPlates } from './plates.js'
+import { LAMP, dressPlates } from './plates.js'
 import { partsOf } from './states.js'
 import { SHOWS, beneath, emptied } from './under.js'
 
@@ -123,7 +123,7 @@ export async function make (entry, world, minecraftData) {
   const moved = id => { const { is } = at(id); return is.moved || (is.solid && shaped && hasShape(stateOf(id)[0])) }
   // What a display shows can be off its place as the game's own is. An older game has little under what stands so that a display would hide.
   const along = (id, look) => { const { is } = at(id); return !stands && leans(is) === leans(look.is) ? leans(is) : 0 }
-  const lay = (left, most) => coated({ newest, client, left, under: drawn, at, code, moved, along, whole: stands, beneath: beneath({ client, chosen, protocol, down: below(protocol) }), writes: protocol >= WRITES, most })
+  const lay = (left, most) => coated({ newest, client, left, under: drawn, at, code, moved, along, whole: stands, beneath: beneath({ newest, client, chosen, protocol, down: below(protocol) }), writes: protocol >= WRITES, most })
   // Displays cost a game little, so there a block needn't be on a carrier that acts otherwise.
   if (chosen && !stands) {
     const better = betterUnder(chosen.shown, off => lay(off, SHOWS).coats, at)
@@ -166,6 +166,7 @@ export async function make (entry, world, minecraftData) {
   // Among those told apart by their wear these have no number: they go as another item, and that is all.
   const stones = chosen && flat ? dressStones(files, chosen.shown, new Set(looks.map(i => i.name))) : []
   looks.push(...stones.map(({ name, as }) => ({ id: itemId(name), name, as, look: 0, uses: 0 })))
+  if (plates) looks.push({ id: itemId(LAMP.name), name: LAMP.name, as: LAMP.as, look: 0, uses: 0 })
   if (!looks.length && !chosen?.shown.length) return null
   if (protocol < SINCE.sky) files.clearSky()
   if (laid && protocol < GHOSTS) files.clearGhosts()
@@ -190,8 +191,8 @@ export async function make (entry, world, minecraftData) {
     // With what the client calls them, because the mobs come behind their other looks (mobs.js).
     bases: bases.map(base => ({ ...base, named: named(base.name) })),
     lacks,
-    // The client's own stones, which go as others to make room and so are in `items` too.
-    swaps: stones.length / 2,
+    // The client's own stones and its minecart with a command block, which go as others to make room and so are in `items` too.
+    swaps: stones.length / 2 + (plates ? 1 : 0),
     list,
     chosen,
     empty,

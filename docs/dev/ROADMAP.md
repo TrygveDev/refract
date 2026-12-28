@@ -24,9 +24,11 @@ What somebody saw who looked at whole evenings in Mojang's own games, worst firs
 
 - **1.8 shows 209 of the 948 newer blocks as themselves**: 63 on states to spare, 45 such as banners and heads by the data beside them, and 101 whole blocks, near the player, by
   [armor stands that hold up a picture for each side](LEGACY_TEXTURES.md#whole-blocks-on-18). None of those states is left that anything newer could use ([why](LEGACY_TEXTURES.md#18-to-1122)), and
-  the stands carry whole blocks only: no stairs, slabs, plants or doors. *Measured.* Which blocks, and why not the others, is in [BLOCK_LOOKS](../BLOCK_LOOKS.md).
+  the stands carry whole blocks and one lantern only: no stairs, slabs, plants or doors. *Measured.* Which blocks, and why not the others, is in [BLOCK_LOOKS](../BLOCK_LOOKS.md).
   - A falling block would show any state and needs no item, but no state is left for it. And one that is hidden in the block below or behind what it shows would take that block's clicks: the game makes the box of
     every entity 0.1 larger when it looks for what one points at (`Entity.getCollisionBorderSize`, *read in the 1.8.9 jar*), so it stands out by 0.09 at the sides and 0.08 on top.
+- **On 1.8 every lantern is an iron one that hangs**, near the player and with the pack. One that stands has its chain on too, as there is one item for a picture that is no whole block, and nearly all lanterns that the
+  game itself builds with hang (308 of 360 in its structures). The torch under it still has its flame, which shows on top, as up to 1.13.2. *Seen* in Mojang's own 1.8.9 and 1.8.3 beside 26.4.1 (runs 52229230484 and 52229233759).
 - **On 1.8 a campfire's flames stand still** with the pack, and it doesn't smoke: that game moves a picture only if all of it has the same holes.
 - **On 1.8 a solid block comes a round trip late right under a block with such a stand, and beside a log that lies.** The game puts nothing there by itself and doesn't say what was clicked, so [Refract works it out](LEGACY_TEXTURES.md#whole-blocks-on-18).
   On top of all of them and beside all others it is there at once. Against a brewing stand nothing goes down there, as that game gives it one of two boxes by what was asked for last. Start: `engine/in_the_way.calx`.
@@ -47,6 +49,8 @@ What somebody saw who looked at whole evenings in Mojang's own games, worst firs
 - **On 1.19.3 and 1.19.4 a sign of cherry, pale oak or poplar that hangs from a block shows another wood**, and one that hangs on a wall has its own but can lose its words from about ten blocks away on. Those games write so near the board that a display moved toward
   the player lies over it ([why](LEGACY_TEXTURES.md#displays-over-a-stand-in)). One that is never moved and only there up to eight blocks would do for both, and the wood would change as one walks up. *Seen*, and for the wall *read in code*. Start: `WRITES` in `tools/textures/version.js`.
 - **On 1.14 to 1.16.5 a shelf mushroom is a brown mushroom.** It takes eight states, and fewer are left there of any kind it could go on ([why](LEGACY_TEXTURES.md#which-look-goes-where)). *Measured.*
+- **A shelf and a copper golem statue have another form than on 26.4.1**, up to 1.21.8, so the frame around them and where a player stops are a little off. No block of those games has the form of either. Nearest to a shelf is
+  the open trapdoor it goes as, which lacks the two ledges, 2/16 of a block deep. Nearest to a statue is a chorus plant 1/16 lower, which draws itself, so a statue lies over a cactus with the pack and is a block of copper without it. *Measured.*
 - **Two changes within a twentieth of a second can leave a string slack on the player's screen**, up to 1.18.2. What the plugin reads of the blocks around a placed one (`Ctx.ask_around`) goes out a tick later, behind
   what the server has said since. *Seen* once with a bot on 1.13.2 that put down three pieces within 0.1 s. A held button takes 0.2 s for each. Start: `answer` in `plugin/blocks.calx`, the channel `AROUND`.
 - **In survival a middle click on a newer block takes nothing in hand** on 1.21.3 and older, even if the player has that block. The game looks for the
@@ -118,7 +122,7 @@ packets. What is left:
   - Conduit power doesn't hurry a client before 1.13, which has no such effect. *Read in code.*
 - **The colors of `/fillbiome` come late** up to 1.12.2, with the next time the player comes near: those games would lose the mobs in a chunk that comes with them
   ([why](../steps/notes/s340_393.md#a-chunk-the-client-has-already)). *Read in code*.
-- **What a stand-in still lights wrongly.** After a change near a newer block the client gets the server's light ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)). Four things are left:
+- **What a stand-in still lights wrongly.** After a change near a newer block the client gets the server's light ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)). Five things are left:
   - Up to 1.13.2 a candle without the pack, a soul torch, a soul lantern, a copper bulb that has weathered and a lightning rod are as bright as the torch, the lamp or the end rod they are shown as. Those games turn
     them up again by themselves, whatever light they are sent. Only another stand-in would mend it, one that gives no light. *Read in the 1.12.2 jar*, and *seen* for a candle and a rod.
   - From 1.14 to 1.16.5, when a real lamp goes out next to such a block, the block shines as its stand-in does until something changes there. *Seen* with a torch beside a lightning rod. The server's light would have to
@@ -126,7 +130,10 @@ packets. What is left:
   - Up to 1.13.2 a glow stays where berries, glow lichen or, with the pack, one or two candles were, until the chunk comes again. The game sees a dark plant become air and has no reason to look at the light
     (*seen* six seconds after 81 candles went, run 51630467973), and Refract doesn't know what stood there. A campfire's goes, *read in the 1.12.2 jar*: it is a slab, which lets no light through. Start: remember where such
     blocks are when a chunk comes, as `Laid` does for what has a model.
-  - Up to 1.12.2 the light of a light block goes, since that is air there: within a minute around the player, and within 4 to 20 minutes everywhere once the chunks have come a second time, such as when the pack is
+  - On 1.8 a campfire, glow berries or glow lichen beside the player go dark about once a minute, for five seconds at most. That game puts their light out by itself, and Refract can't see when ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)).
+    Sending the chunks more often than every five seconds would make it shorter, at half a millisecond for each. Magma, a cake with a candle, amethyst and
+    ice crystals stay dark until their chunk comes again: they shine less, and there can be hundreds of them.
+  - Up to 1.12.2 the light of a light block goes, since that is air there: within 4 to 20 minutes once the chunks have come a second time, such as when the pack is
     taken in the world.
 - **A new floor of 64 lamps or more leaves the ground beside its chunk dark** up to 1.13.2, until something changes there or the chunk comes again. *Seen* in Mojang's games, with 256 blocks of glowstone
   that came in one tick. The chunk they are in comes anew with its light ([how](../steps/notes/s754_755.md#many-changed-blocks-at-once-the-chunk-itself-up-to-1132)), and those beside it don't. Under a roof and beside it all is right. Asking for the eight around it
@@ -218,7 +225,7 @@ packets. What is left:
   - The llama, up to 1.10.2, is a donkey with gray panes. The game draws the donkey into the window by itself, so a picture could only cover what is around it.
   - On 1.8 none of them has a picture, which leaves 11 of 24 there. That game picks a model by item and damage only, so a picture needs an item that nobody ever sees as itself. The slab of old wood
     (`stone_slab` with damage 2) isn't one, though it looks free: the game has a name for its model, but that model isn't among those it loads (`ModelBakery.registerVariantNames`, *read in the 1.8.9 jar*). So it is a
-    magenta cube there, also with a pack that has the file (*seen* in Mojang's own 1.8.9 and 1.8.3 with a lantern on it, runs 52225901820 and 52225904828). The command block and its minecart might do, as only operators get those, but a command block is an icon in the menus of plugins too. *Read in the 1.8.9 code*, not tried. Not free are:
+    magenta cube there, also with a pack that has the file (*seen* in Mojang's own 1.8.9 and 1.8.3 with a lantern on it, runs 52225901820 and 52225904828). The minecart with a command block, which only operators get, carries the lantern, which a player sees far more often than any of these windows. The command block itself might do, but it is an icon in the menus of plugins too. *Read in the 1.8.9 code*, not tried. Not free are:
     - the stones with a silverfish in them: they carry the looks of six newer items ([LEGACY_TEXTURES](LEGACY_TEXTURES.md)), and they are in the creative menu, where a picture as large as a window would cover the page;
     - the drawn bow and the cast rod, which are models of their own (`bow` with damage 1 to 3, `fishing_rod` with 1): the game shows the same models in the hand of who shoots or fishes, and a model can't have a part that only a window shows;
     - the barrier and the monster spawner: servers use them as buttons and icons in menus and sell them in shops.
@@ -227,10 +234,9 @@ packets. What is left:
     sheet for a map, and the arrows with the hammer. What isn't wanted of a model lies behind covers. An item is drawn at most 120 dots wide, but a face turned by 45 degrees with `rescale` fills the diagonal of its model, which is 170.
 - **What the pictures of windows lack**: the bar of the stonecutter and the loom can't be dragged and takes no wheel up to 1.13.2, since a game tells nobody of either in a chest. The armor stand of the smithing table, the nautilus and
   the map on the cartography table's sheet are drawn by the newer game, not by a picture.
-- **The inventory key on a nautilus** opens the player's own inventory from 1.12 to 1.20.4, and in a boat with a chest up to 1.18.2. The game says nothing to the server then, unless the player sits on a horse. From 1.20.5 on they do, on
-  a small one that nobody sees (`engine/steps/s773_774/ridden.calx`), and have the window, the hearts, the bar and the dash of a nautilus. No older game can make a mob smaller, and on a whole horse the player would sit a block too high. *Read in code.*
-- **A nautilus doesn't dash** up to 1.20.4, since the game sends a jump only from a horse. Those games tell the server of the jump key in every saddle, so the time between its press and its release could be sent on as the
-  jump, without a bar. Nobody has tried it. From 1.20.5 to 1.21.10 it dashes, but its bar doesn't turn dark for the two seconds until the next: only a camel's does, and that one waits longer. *Seen in Mojang's own games.*
+- **The inventory key in a boat with a chest** opens the player's own inventory from 1.12 to 1.18.2. The game says nothing to the server then, unless the player sits on a horse. Who rides a nautilus does, on one that nobody sees
+  (`engine/steps/s773_774/ridden.calx`). In a boat that isn't possible, since the player's own game steers it. *Read in code.*
+- **The bar in the saddle of a nautilus** doesn't turn dark for the two seconds until it can dash again, from 1.9 to 1.21.10: only a camel's does, and that one waits longer. *Seen in Mojang's own games.* On 1.8 a nautilus doesn't dash and shows no hearts, as nothing is done there yet.
 - **A dialog's long text is typed in the chat** up to 1.21.5, because the line of the anvil that shorter ones are written in has room for 30 to 50 letters. A dialog while the
   player joins, before they are in the world, isn't shown: a game that old can show nothing there but a question about a pack. Start: `engine/steps/s770_771/dialogs.calx`.
 - **Some clicks with a bundle are answered with the whole window** from 1.17 to 1.20.4: one that finds no room though the bundle has fewer than 64 items, and one on a stand-in that fills a slot with another number of items.
@@ -243,7 +249,7 @@ out. All *read in the client's files* unless it says otherwise.
 
 - **Stand-ins of another size**, *measured* with the table, where the old game has nothing closer that also moves and answers as the entity does: a turtle is a squid up to 1.12.2 and a phantom a bat up to 1.10.2, a bee a
   parrot or a bat up to 1.14.4, a copper golem a villager's child up to 1.20.4, a ravager an iron golem up to 1.13.2, a hoglin a cow up to 1.9.4, a camel a horse up to 1.19.2 so that it can be ridden, a llama a horse up to 1.10.2. Start: `tools/datagen/mappings/fallbacks.txt`.
-- **On 1.8 a newer mob is always another one**, with the pack too: an armor stand there wears whole blocks and nothing that moves. Some have a color that helps, such as a fox (a red cat, or a siamese one in the snow) and a strider (a sheep in red, and in purple when it is cold). The others stay what they are, as each
+- **On 1.8 a newer mob is always another one**, with the pack too: an armor stand there wears whole blocks and nothing that moves. Some have a color that helps, such as a fox (a red cat, or a siamese one in the snow), a strider (a sheep in red, and in purple when it is cold) and a wandering trader (a villager in purple). The others stay what they are, as each
   that would look closer does something the real one doesn't: a polar bear as a white wolf or a sheep would be tamed or sheared, and a llama can't be told its color, as a donkey has one skin. *Read in the 1.8.9 jar.*
 - **Newer mobs as they really look**: with the pack, the copper golem, bogged, armadillo, creaking, parched, frostbite, happy ghast, breeze, sulfur cube, cushion and both nautiluses on 1.9 and newer, and the cows, pigs and chickens of cold and warm places ([MOB_LOOKS](MOB_LOOKS.md)). So are the wolves of all coats before 1.20.5, wild, angry, tame with a collar, sitting and in armor. They walk and swim as the client's own animations say, and wear their harnesses, saddles and armor. The camel husk is one before 1.21.11, and before 26.1 the young of nearly all mobs have the shapes they got there. A young squid is still a small grown one. One that is scaled (`minecraft:scale`) has its usual size, and boats of pale oak and poplar stay oak ones: a boat is drawn although it is told to be invisible, and the player has to be able to row what is there. A hull laid over the oak one would leave its oars oak ([why](MOB_LOOKS.md#what-differs-from-the-real-mob)). *Seen in Mojang's own game* on 1.20.1, 1.21.4 and 1.21.10.
 - **Up to 1.19.3 those mobs are [on armor stands](MOB_LOOKS.md#on-armor-stands)**, 16 for a player, and 37 more that only these games lack, such as a drowned on 1.12.2 or a warden on 1.18.2. What is missing there:
@@ -264,7 +270,7 @@ out. All *read in the client's files* unless it says otherwise.
 - **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. The line below its name is a text display, a quarter of a block lower than in the newest game, and up to 1.19.3 it is left out:
   a stand that rides the figure would write it over the face. Also left out are a name that only shows when the player aims at the figure, and a skin the server knows by its owner's name alone, which a newer game
   looks up at Mojang. Start: `engine/steps/s772_773/figures.calx`.
-- **A cushion before 1.19.4** is found by a click a whole block high. With the pack it looks like itself from 1.9 on, and without it is falling carpets, one on the other. 1.8 has one of them, a quarter as high as it should be. Laid on a
+- **A cushion before 1.19.4** is found by a click a whole block high. With the pack it looks like itself from 1.9 on, and without it is falling carpets, one on the other. 1.8 has one of them, a quarter as high as it should be, and on a fence it floats half a block above it (*seen* in 1.8.9, run 52230575360). Laid on a
   carpet, it takes that one out of the client's view until its block is told again, on 1.8, and from 1.13 to 1.17.1 if it has the same color (*read in the 1.9.4 and 1.12.2 jars*). Under a whole
   block it is dark, since these games light a falling block from the block its top is in.
 - **A thrown potion can lose its colour** on 1.9 to 1.9.4. Vanilla has the same fault.

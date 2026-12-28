@@ -125,6 +125,9 @@ impl Coats {
 
     pub fn is_empty(self) -> bool { return self.blocks.is_empty() }
 
+    /// Whether `item` is the one that a lantern is on: on 1.8 the last of those that carry something, and a stand has it in its hand (`LAMP` in tools/textures/plates.js).
+    pub fn is_lamp(self, item: usize) -> bool { return self.base == 0 and item + 1usize == self.items.len() / 2 }
+
     /// What lies over block state `state`: which of `items`, and the models. None if nothing does.
     pub fn of(self, state: i32) -> (usize, List<Model>)? {
         let (block, at) = self.find(state) else return none

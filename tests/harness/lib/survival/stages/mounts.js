@@ -64,9 +64,9 @@ export default {
         const apartFrom = seated === row.as
         // 1.8 has one seat in a boat, so the player and the chest get one each (`engine/steps/s047_107/seats.calx`).
         const besideChest = what === 'oak_chest_boat' && ctx.protocol < 107
-        // Who rides a nautilus sits on a small horse on the squid, from 1.20.5 on (`engine/steps/s773_774/ridden.calx`).
-        const onHorse = what === 'nautilus' && ctx.protocol >= 766 && ctx.protocol < 774
-        const between = besideChest ? /slime/i : onHorse ? /skeleton_?horse/i : apartFrom ? /armor_?stand/i : null
+        // Who rides a nautilus sits on a small horse on the squid, a young donkey up to 1.20.4 (`engine/steps/s773_774/ridden.calx`). 1.8 has neither.
+        const onHorse = what === 'nautilus' && ctx.protocol >= 107 && ctx.protocol < 774
+        const between = besideChest ? /slime/i : onHorse ? (ctx.protocol < 315 ? /horse/i : ctx.protocol < 766 ? /donkey/i : /skeleton_?horse/i) : apartFrom ? /armor_?stand/i : null
         const on = () => between ? between.test(mounts.known.get(mounts.riding)?.type) : mounts.riding === id
         if (!await ctx.until(on, 2000)) { ctx.problem(`${what}, shown as ${row.as}: a right click doesn't get the player on it`); await this.away(ctx, selector); continue }
         await ctx.idle(200)

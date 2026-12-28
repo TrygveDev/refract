@@ -885,6 +885,9 @@ impl Laid {
     /// The player is at `to`.
     pub fn went(mut self, to: Place) { self.at = some(to) }
 
+    /// Where the player is, as far as the client has said.
+    pub fn place(self) -> Place? { return self.at }
+
     /// The player is in chunk `x`, `z`, as the server says. It says so too of one who rides, whose own game says nothing.
     pub fn went_with(mut self, x: i32, z: i32) {
         let at = self.at ?? (0.0, 64.0, 0.0)
@@ -1664,6 +1667,33 @@ fn on_1_8_the_stands_at_the_edge_dont_come_and_go() {
         for (_, one) in laid.shown { for i in 0..16 { if (one.there >> i) & 1 == 1 { there += 1 } } }
         assert(there <= MOST / 4 and there > MOST / 4 - 40usize, "{x}: {there}")
     }
+}
+
+@test
+fn on_1_8_a_lantern_is_one_stand_wherever_a_player_is() {
+    let (made, _) = on_1_8((0.5, 64.0, 0.5))
+    var laid = made
+    var lanterns = List<i32>()
+    for (first, count) in laid.coats.runs() {
+        for state in first..first + count {
+            if let (_, models) = laid.coats.of(state) { if models.any(|m| m.side == 0) { lanterns.push(state) } }
+        }
+    }
+    // Ten kinds, that hang or stand, in water or not.
+    assert(lanterns.len() == 40usize, "{lanterns}")
+    let at = Position { x: 0, y: 70, z: 0 }
+    laid.set(at, lanterns[0])
+    // Between a beam and a block below it, where a whole block has none.
+    for y in [71, 69] { laid.set(Position { x: 0, y: y, z: 0 }, 1) }
+    let (shows, moves, goes) = told(laid.look())
+    assert((shows, moves, goes) == (1usize, 0usize, 0usize), "{shows} {moves} {goes}")
+    for from in [(0.5, 66.0, 5.5), (-6.5, 72.0, 0.5)] {
+        laid.went(from)
+        let (new, pushed, old) = told(laid.look())
+        assert(new == 0usize and old == 0usize, "{from}: {new} {pushed} {old}")
+    }
+    laid.set(at, 0)
+    assert(told(laid.look()) == (0usize, 0usize, 1usize))
 }
 
 @test

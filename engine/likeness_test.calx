@@ -29,8 +29,8 @@ pub fn kind_of(name: str) -> i32 { return i32.wrap(MOBS.to_list().position(|m| m
 
 pub fn id_of(name: str) -> i32 { return i32.wrap(packet_names(SERVER, State.Play, Bound.Clientbound).position(|n| n == name)!) }
 
-// A sheet with a body, a head on it and a leg, and without anything for the mob itself. `walk` is the walk of its own.
-pub fn a_sheet(walk: Walk) -> List<u8> { return a_sheet_of([(0, 0, 0.0, 0.0, 0.0), (0, 0, 0.5, 0.0, 0.4), (1, 1, 0.4, 0.0, 0.2), (0, 2, 0.5, -0.5, 0.0)], walk) }
+// A sheet with a body, a head on it and a leg, and without anything for the mob itself. `walk` is the walk of its own, and `acts` what it does besides.
+pub fn a_sheet(walk: Walk, acts: List<Walk> = []) -> List<u8> { return a_sheet_of([(0, 0, 0.0, 0.0, 0.0), (0, 0, 0.5, 0.0, 0.4), (1, 1, 0.4, 0.0, 0.2), (0, 2, 0.5, -0.5, 0.0)], walk, acts) }
 
 // One with a head and two arms, the left one first.
 fn an_armed_sheet() -> List<u8> { return a_sheet_of([(0, 0, 0.0, 0.0, 0.0), (0, 1, 1.5, 0.0, 0.5), (0, 4, 1.4, -0.7, 0.0), (0, 5, 1.4, -0.7, 0.0)], Walk {}) }
@@ -42,7 +42,7 @@ fn a_cube() -> List<u8> { return a_sheet_of([(0, 0, 0.0, 0.0, 0.0), (0, 0, 0.5, 
 fn a_harness() -> List<u8> { return a_sheet_of([(0, 0, 0.0, 0.0, 4.0), (0, 6, 2.5, -0.25, 0.25)], Walk {}) }
 
 // By its bones: which it hangs on, what it does, how high up it is joined, and from where to where it goes from there.
-fn a_sheet_of(bones: List<(u8, u8, f32, f32, f32)>, walk: Walk) -> List<u8> {
+fn a_sheet_of(bones: List<(u8, u8, f32, f32, f32)>, walk: Walk, acts: List<Walk> = []) -> List<u8> {
     var w = Writer.new()
     w.u8(u8.wrap(bones.len()))
     for (on, role, up, low, high) in bones {
@@ -51,6 +51,8 @@ fn a_sheet_of(bones: List<(u8, u8, f32, f32, f32)>, walk: Walk) -> List<u8> {
         for n in [0.0f32, up, 0.0, 0.0, 0.0, 0.0, 1.0, low, high] { w.f32(n) }
     }
     walk.write(mut w)
+    w.u8(u8.wrap(acts.len()))
+    for act in acts { act.write(mut w) }
     return w.into_bytes()
 }
 
@@ -139,14 +141,14 @@ fn looks_of(protocol: i32) -> List<Mob> {
     return looks
 }
 
-fn sheets_with(walk: Walk) -> List<u8> { return sheets_message([a_sheet(walk), an_armed_sheet(), a_cube(), a_harness()]) }
+fn sheets_with(walk: Walk, acts: List<Walk> = []) -> List<u8> { return sheets_message([a_sheet(walk, acts), an_armed_sheet(), a_cube(), a_harness()]) }
 
-pub fn walking(protocol: i32, most: usize, walk: Walk) -> Client {
+pub fn walking(protocol: i32, most: usize, walk: Walk, acts: List<Walk> = []) -> Client {
     let back = packet_names(SERVER, State.Play, Bound.Serverbound)
     let l = likenesses(protocol, SERVER, packet_names(SERVER, State.Play, Bound.Clientbound), back, packet_names(SERVER, State.Configuration, Bound.Clientbound), packet_names(protocol, State.Play, Bound.Serverbound)) else panic("{protocol} has every mob")
     var m = Likeness.new()
     m.wear(looks_of(protocol), how_of(protocol), most)
-    m.hear(sheets_with(walk))!
+    m.hear(sheets_with(walk, acts))!
     // Its first tick finds nothing to show yet.
     assert(l.beat(mut m, 1).is_empty())
     return Client { protocol: protocol, l: l, m: m }
@@ -228,6 +230,16 @@ impl Client {
         w.u8(0xFF)
         return self.gets("entity_metadata", w)
     }
+}
+
+// What a golem says that it does at a chest.
+fn does(what: i32) -> Writer {
+    var w = Writer.new()
+    w.varint(GOLEM)
+    w.raw([17, 37])
+    w.varint(what)
+    w.u8(0xFF)
+    return w
 }
 
 fn named(all: List<Drawn>) -> List<(String, List<u8>)> {
@@ -725,6 +737,78 @@ fn a_mob_may_move_by_the_clock() {
 }
 
 fn is_near(a: f32, b: f32) -> bool { return (a - b).abs() < 0.001 }
+
+@test
+fn a_golem_that_is_at_nothing_moves_by_itself_now_and_then() {
+    let still = Walk { round: 60.0, gain: 1.0, rest: 1.0, legs: 0.0, clock: 1.0, bones: [[], [], [], []] }
+    for (client, at_a_chest) in [(340, false), (763, false), (772, false), (763, true)] {
+        var c = walking(client, 8usize, Walk {}, [still.copy(), still.copy(), still.copy(), still.copy(), hovering()])
+        // It counts from when the player sees it or it is done at a chest, not from when the player joined.
+        _ = c.waits(150)
+        _ = c.spawns(GOLEM, 0.0)
+        _ = c.is_told(GOLEM, 0, "", 0)
+        if at_a_chest {
+            _ = c.gets("entity_metadata", does(1))
+            _ = c.waits(100)
+            _ = c.gets("entity_metadata", does(0))
+        }
+        var moved = List<i32>()
+        for tick in 0..700 {
+            if count(c.waits(1), "entity_metadata") > 0 { moved.push(tick) }
+        }
+        let late = moved.filter(|t| t > 20)
+        // One round of its movement, and then none until it is time again.
+        let ends = late[0] + i32.saturate(hovering().round) + 6
+        let next = late.filter(|t| t > ends)
+        assert(late[0] >= 195 and late[0] <= 235, "{client} {late}")
+        assert(next[0] - late[0] >= 205 and next[0] - late[0] <= 245, "{client} {late}")
+    }
+}
+
+@test
+fn a_golem_does_at_a_chest_what_the_server_says() {
+    // The first it could do moves nothing here, and the second its leg.
+    let still = Walk { round: 60.0, gain: 1.0, rest: 1.0, legs: 0.0, clock: 1.0, bones: [[], [], [], []] }
+    for client in [763, 765, 772] {
+        var c = walking(client, 8usize, Walk {}, [still.copy(), hovering()])
+        _ = c.spawns(GOLEM, 0.0)
+        _ = c.is_told(GOLEM, 0, "", 0)
+        assert(count(c.waits(6), "entity_metadata") == 0, "{client}")
+        _ = c.gets("entity_metadata", does(2))
+        var turns = List<f32>()
+        for _ in 0..8 {
+            var told = List<f32>()
+            for _ in 0..3 { for p in c.waits(1).filter(|p| p.0 == "entity_metadata") { told.push(posed(p.1)[3]) } }
+            // All its parts, every third tick.
+            assert(told.len() == 3, "{client} {told}")
+            turns.push(told[2])
+        }
+        assert(is_near(turns[0], turns[4]) and is_near(turns[3], turns[7]) and not is_near(turns[0], turns[1]) and not is_near(turns[1], turns[2]), "{client} {turns}")
+        // It goes on by itself, so the host comes back for it.
+        assert(client >= 768 or woken(mut c, 30) == 10, "{client}")
+        // Then it stands as before.
+        _ = c.gets("entity_metadata", does(0))
+        let last = c.waits(3).filter(|p| p.0 == "entity_metadata")
+        assert(last.len() == 3 and is_near(posed(last[2].1)[3], 0.0), "{client}")
+        assert(count(c.waits(6), "entity_metadata") == 0, "{client}")
+        // One its sheet lacks moves nothing.
+        _ = c.gets("entity_metadata", does(4))
+        assert(count(c.waits(6), "entity_metadata") == 0, "{client}")
+    }
+    // On armor stands too.
+    for client in [340, 754] {
+        var c = walking(client, 8usize, Walk {}, [still.copy(), hovering()])
+        _ = c.spawns(GOLEM, 0.0)
+        _ = c.is_told(GOLEM, 0, "", 0)
+        for _ in 0..20 { _ = c.waits(1) }
+        _ = c.gets("entity_metadata", does(2))
+        var told = 0usize
+        for _ in 0..12 { told += count(c.waits(1), "entity_metadata") }
+        _ = c.gets("entity_metadata", does(0))
+        for _ in 0..20 { _ = c.waits(1) }
+        assert(told > 4 and count(c.waits(3), "entity_metadata") == 0, "{client} {told}")
+    }
+}
 
 // How often the host is asked to come back in so many ticks, when it has done so for the last time `late` ticks after each time.
 fn woken(c: mut Client, ticks: i32, late: i32 = 3) -> i32 {
