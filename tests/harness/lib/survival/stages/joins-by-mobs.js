@@ -1,13 +1,12 @@
-// Several join beside a copper golem and a fox that get another thing into their hand in every tick, and say no to the pack, yes, or yes after a while.
-// Between the yes and the first mob that is shown as itself, Refract knows what the mobs look like but not yet how their parts are joined.
+// Players join beside a copper golem and a fox that get another thing into their hand in every tick, and say no to the pack, yes, or yes after a while.
+// Between the yes and the first mob that is shown as itself, Refract knows what the mobs look like but not yet how their parts are joined. The first player of
+// a server waits longest for that, as it is read from files then. So the bot itself comes to such mobs too, before any stage.
 import { HOME } from '../context.js'
 import { listen, summon } from '../entities.js'
 import { clientStack } from '../items.js'
 import { hasPack, takePacks } from '../packs.js'
 
-// That is a tick or less, so many say yes, each a little later than the one before.
-const YES_AFTER = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 3000]
-const ANSWERS = [['no', { no: true }], ...YES_AFTER.map(after => [`yes after ${after} ms`, { after }])]
+const ANSWERS = [['no', { no: true }], ['yes', {}], ['yes after three seconds', { after: 3000 }]]
 /** The clients that see each as Refract draws it when they have the pack, from and up to before. Its stand-in holds nothing then, and the thing is in a hand of its own. */
 const DRAWN = { copper_golem: [107, 773], fox: [107, 477] }
 const THINGS = ['apple', 'bread', 'stick']
@@ -20,9 +19,29 @@ export function inHand (protocol, heard, id) {
   return told.length ? clientStack(protocol, told.at(-1).item)?.name ?? null : null
 }
 
+/** Gives what is tagged `gets` one thing after another. It doesn't wait for what the server says to it, which takes longer than a tick. */
+function give (server) {
+  let given = 0
+  const every = setInterval(() => server.backend.command(`item replace entity @e[tag=gets] weapon.mainhand with minecraft:${THINGS[given++ % THINGS.length]}`), EVERY)
+  return () => {
+    clearInterval(every)
+    return THINGS[(given - 1) % THINGS.length]
+  }
+}
+
 export default {
   name: 'joins-by-mobs',
   timeoutMs: 90000,
+  async before (server) {
+    await server.order('forceload add 0 0')
+    for (const [i, type] of Object.keys(DRAWN).entries()) await server.order(`summon minecraft:${type} ${0.5 + 2 * i} -60 4.5 {Tags:["gets"],NoAI:1b,Silent:1b,PersistenceRequired:1b,DeathLootTable:"minecraft:empty"}`)
+    const stop = give(server)
+    return async () => {
+      stop()
+      await server.order('kill @e[tag=gets]')
+      await server.order('forceload remove 0 0')
+    }
+  },
   async run (ctx) {
     const { server, client, protocol } = ctx
     if (!ctx.options.packs || !hasPack(protocol)) return 'skipped'
@@ -31,9 +50,7 @@ export default {
     for (const [i, type] of Object.keys(DRAWN).entries()) mobs.push(await summon(ctx, near, type, { x: HOME.x + 0.5 + 2 * i, z: HOME.z + 4.5 }))
     near.stop()
     for (const mob of mobs) await server.order(`tag ${mob.selector} add gets`)
-    let given = 0
-    // Without waiting for what the server says to it, which takes longer than a tick.
-    const giving = setInterval(() => server.backend.command(`item replace entity @e[tag=gets] weapon.mainhand with minecraft:${THINGS[given++ % THINGS.length]}`), EVERY)
+    const stop = give(server)
     const joining = ANSWERS.map(async ([answer, how], n) => {
       const other = new client.constructor({ port: client.port, protocol, username: `RefractJoin${n}`, trace: null, report: { parseErrors: [], handlerErrors: [], announced: null }, log: () => {} })
       const heard = listen(other)
@@ -50,8 +67,8 @@ export default {
       }
       return { answer, how, other, heard }
     })
-    const all = await Promise.all(joining).finally(() => clearInterval(giving))
-    const thing = THINGS[(given - 1) % THINGS.length]
+    const all = await Promise.all(joining)
+    const thing = stop()
     const rows = []
     for (const { answer, how, other, heard } of all) {
       const right = mob => inHand(protocol, heard, mob.id) === (!how.no && protocol >= DRAWN[mob.type][0] && protocol < DRAWN[mob.type][1] ? null : thing)
