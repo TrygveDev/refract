@@ -177,6 +177,7 @@ node tests/harness/bin/merge-main.js --github && node tests/harness/bin/check.js
 merges `origin/main` into your branch and makes again what programs make: the mapping tables, the packs, the pages in `docs/`. Don't take one side of those by hand and don't look up who makes them, as `lib/made.js` has that, with the order. With `--github` your machine makes only what takes a second or two, and [GitHub the rest](#on-github).
 
 - **A made file is made again only where both sides changed what it is made from**, by the ties of the next section. Otherwise the one there is right already. The pages that are measured with the translator (`ENTITIES.md`, `SOUNDS.md`, `ITEMS.md`) are made again when git can't merge them, and `check.js` says when one is out of date.
+- **The pages GitHub writes at night** (`COMPATIBILITY.md`, `BLOCKS.md`, `compatibility.svg` and the table in both READMEs) become those of `main`, whatever the branch had, so it no longer changes them ([why](CI.md#the-pages-github-writes)).
 - **Of two additions in the same place both are kept**, those of `main` first: facts in `docs/what-differs.json` in the order of their versions, rows of a table, names in one long line of code. It prints each one, so have a look. Two that are alike are left to you, as one may be an earlier state of the other, and so is everything else in code.
 - **What is left it names.** Mend that, run it again, and it goes on from there. `git merge --abort` takes all of it back at any time.
 
@@ -215,7 +216,7 @@ node tests/harness/bin/reach.js --print tests                         # one fiel
 | `sweeps`, `itemTable`, `sweepVersions` | The programs of `ci`'s "Every packet on every version", whether `item-table.js` is one, and the versions they have to look at |
 | `sweepSome`, `sweepWhole` | The versions a pull request's sweeps look at, none when it is all of them, and the sweeps that see all of them anyhow ([CI.md](CI.md#only-what-a-change-reaches)) |
 | `node`, `harness` | The files with Node tests, and whether there is one |
-| `plugin`, `docs` | Whether the native plugin changes, and whether `compatibility.js --check` has to run |
+| `plugin`, `docs` | Whether the native plugin changes, and whether the compatibility pages have to be made |
 | `versions` | The versions of Mojang's client that can notice |
 
 It follows the imports and embeds of Calx, the imports of Node and the files a program names in its text (`lib/reach.js`). A name without a folder is the file beside the program, or any that is called so when there is none there, and a link in a page the program writes counts for nothing. A folder that is read by a pattern is in its table `READS`. A step reaches the versions at or below it,
@@ -2165,16 +2166,20 @@ failed is written down as failed, so wait with a fault that is being mended.
 A check mark comes from these records only, never from packet schema checks, a merged step or
 the availability of a protocol number.
 
-Commit `docs/compatibility.json`, `assets/compatibility.svg` and `docs/COMPATIBILITY.md`
-together with the code. Running `node tests/harness/bin/compatibility.js` without
-arguments rebuilds them all. PR and main CI check them against the recorded results
-and publish the table in the run summary. CI does not launch a Minecraft server.
+Commit `docs/compatibility.json` together with the code, and none of the pages made from it.
+[GitHub writes those on `main` at night](CI.md#the-pages-github-writes). `ci` makes them from the sources of
+each pull request, fails when a record is wrong or a page can't be made, and shows the table and what
+changes on it in the run summary. It does not launch a Minecraft server. To look at them yourself:
+
+```sh
+node tests/harness/bin/compatibility.js                  # whether they can be made, and which would change
+node tests/harness/bin/compatibility.js --out <folder>   # puts them there
+```
 
 ### The numbers on that page
 
 Nobody types them. `tests/harness/lib/how-much.js` counts them from what Refract sends by, and reads the rest from the other generated pages. So a
-pull request that changes one of these has to run `node tests/harness/bin/compatibility.js` as well, after its own generator, and `ci` says so if it
-didn't:
+pull request that changes one of these moves them, and needn't do more for that than run its own generator:
 
 | Column | Counted from |
 |---|---|
@@ -2196,5 +2201,5 @@ A line with `readme` instead of `what` is for the short table, which has room fo
 that goes for it. `pack` is for 1.8, which has two rows: `off` for who has no pack, `on` for who turned it on.
 A sentence about blocks can name one and what it does, such as `"while": "touch candle"` (the words are in
 `tests/harness/lib/block-acts.js`). The script then stops when the tables no longer say so for just those versions.
-Who mends something changes or takes out its line in the same pull request and runs the script again. While the last release still has the fault, the line says so:
+Who mends something changes or takes out its line in the same pull request. While the last release still has the fault, the line says so:
 "with Refract 0.3.0 ...". It goes when the next one is out.
