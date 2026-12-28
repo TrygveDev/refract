@@ -1309,7 +1309,8 @@ gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false
 - **`first-player.js`**: the server starts in a world with all of those mobs, a wall of item frames, displays, signs, heads, 36 kinds of blocks with data of their own and a village, and one player joins, the first one, right in the middle. That is on the first start while the packs are made, once they are there,
   and after a restart with the pack and without it, and then after one more restart for each dozen of the mobs.
 
-Both find that fault in the build before #825, every time (run 52230183204).
+Both find that fault in the build before #825, every time (run 52230183204). `mobs-beside.js` then found another one: a warden that got angry gave games on 1.9 to 1.18.2 a number they don't expect (run 52234638223, [#844](https://github.com/TrygveDev/refract/pull/844)).
+The [nightly](../../.github/workflows/nightly.yml) plays both on a few versions.
 
 ## On a processor without AVX2
 
