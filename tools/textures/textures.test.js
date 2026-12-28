@@ -478,8 +478,10 @@ test('a trident is boxes in the hand and a picture in a slot up to 1.12.2, held 
   near(placed(TRIDENT.display.gui, slot.from).slice(0, 2), [-8, 8], 'slot')
   near(placed(TRIDENT.display.gui, slot.to).slice(0, 2), [8, -8], 'slot')
   assert.equal(slot.from[1], slot.to[1])
-  // From the tip nobody sees a side of a box, and in the hand the picture for the slot is inside of the widest one.
-  assert.ok(boxes.every(e => Object.keys(e.faces).join() === 'north,south,west,east'))
+  // From the tip nobody sees a side of a box, and in the hand the picture for the slot is inside of the widest one. Somebody else's is in no slot, and has all sides.
+  const [open, closed] = ['down,north,south,west,east', 'down,up,north,south,west,east']
+  assert.deepEqual(boxes.toReversed(), TRIDENT.held.map(e => { const { up, ...faces } = e.faces; return { ...e, faces } }))
+  assert.ok(boxes.every(e => Object.keys(e.faces).join() === open) && TRIDENT.held.every(e => Object.keys(e.faces).join() === closed))
   assert.ok(boxes.some(({ from, to }) => [0, 1, 2].every(i => from[i] < slot.from[i] && slot.to[i] < to[i])))
 })
 

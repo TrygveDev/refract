@@ -95,15 +95,16 @@ function trident (files, name, { type, fallback }) {
   files.texture(slot)
   const put = (model, what) => files.put(`assets/${model.replace(':', '/models/')}.json`, text(what))
   const model = `refract:item/${name}`
-  put(model, { textures: { all: 'refract:item/trident_in_hand', slot, particle: slot }, elements: TRIDENT.elements, display: placed(files, TRIDENT.display) })
-  for (const how of ['charged', 'own']) put(`${model}_${how}`, { parent: model, display: TRIDENT[how] })
+  const as = { textures: { all: 'refract:item/trident_in_hand', slot, particle: slot }, display: placed(files, TRIDENT.display) }
+  for (const [end, elements] of [['', TRIDENT.elements], ['_held', TRIDENT.held]]) put(model + end, { ...as, elements })
+  for (const [end, like] of [['_charged', '_held'], ['_own', '']]) put(model + end, { parent: model + like, display: TRIDENT[end.slice(1)] })
   return model
 }
 
 // The further looks of the trident `name`, as `further` has those of a spear.
 function aimed (files, name, model) {
   files.model(`item/${name}`)
-  return [[LYING, `item/${name}`], [GUARD, [model, `${model}_charged`]], [OWN, `${model}_own`]]
+  return [[LYING, `item/${name}`], [GUARD, [`${model}_held`, `${model}_charged`]], [OWN, `${model}_own`]]
 }
 
 /**

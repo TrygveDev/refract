@@ -275,7 +275,7 @@ export const SPEAR = (() => {
 /**
  * A trident for 1.9 to 1.12.2, which has it as boxes in the hand and as a picture in a slot, like `SPEAR`. The boxes are those of `TridentModel` (26.4.1 jar), `THICK` times
  * as wide and as deep, and the hand makes them as thin as they are. The picture for the slot becomes as thin there, less than half a dot, and lies inside of the base. In a slot
- * the boxes are looked at from the tip and have no side there: neither the tips nor the end of the pole are closed.
+ * the boxes are looked at from the tip and would hide it, so the tips are open. `held` is for a hand that has no slot, that of somebody else, and has them closed.
  *
  * The places in the hands do to it what `trident_in_hand` and, for the two others, `trident_throwing` do to those boxes in the newest game. Where a game doesn't lift the arm over the head, the trident
  * points where it does there, and its pole goes through the fist where it goes through the raised one. `charged` is for an arm that holds up a shield, and `own` for one at rest. Before the player's
@@ -284,8 +284,8 @@ export const SPEAR = (() => {
 export const TRIDENT = (() => {
   const [THICK, TOP] = [9, 20]
   const wide = n => 8 + n * THICK
-  const part = (uv, at, size, mirrored = false) => {
-    const { from, to, faces } = box('all', 32, uv, at, size, { turned: true, sides: SIDES.slice(2) })
+  const part = sides => (uv, at, size, mirrored = false) => {
+    const { from, to, faces } = box('all', 32, uv, at, size, { turned: true, sides })
     const over = { west: 'east', east: 'west' }
     const turnedOver = side => { const { uv: [l, t, r, b], texture } = faces[over[side] ?? side]; return { uv: [r, t, l, b], texture } }
     return {
@@ -294,6 +294,13 @@ export const TRIDENT = (() => {
       faces: mirrored ? Object.fromEntries(Object.keys(faces).map(side => [side, turnedOver(side)])) : faces
     }
   }
+  const boxes = part => [
+    part([0, 6], [-0.5, 2, -0.5], [1, 25, 1]),
+    part([4, 0], [-1.5, 0, -0.5], [3, 2, 1]),
+    part([4, 3], [-2.5, -3, -0.5], [1, 4, 1]),
+    part([0, 0], [-0.5, -4, -0.5], [1, 4, 1]),
+    part([4, 3], [1.5, -3, -0.5], [1, 4, 1], true)
+  ]
   const held = (rotation, translation, thin = [1 / THICK, 1, 1 / THICK]) => ({ rotation, translation, scale: thin.map(n => Math.round(n * 1e4) / 1e4) })
   const hands = (first, third) => ({ firstperson_righthand: first[0], firstperson_lefthand: first[1], thirdperson_righthand: third[0], thirdperson_lefthand: third[1] })
   const eyes = [held([0, -90, 25], [5, -4.507, 2.202]), held([0, 90, -25], [5, -4.507, 2.202])]
@@ -301,13 +308,10 @@ export const TRIDENT = (() => {
   return {
     textures: { all: 'entity/trident/trident', slot: 'item/trident' },
     elements: [
-      part([0, 6], [-0.5, 2, -0.5], [1, 25, 1]),
-      part([4, 0], [-1.5, 0, -0.5], [3, 2, 1]),
-      part([4, 3], [-2.5, -3, -0.5], [1, 4, 1]),
-      part([0, 0], [-0.5, -4, -0.5], [1, 4, 1]),
-      part([4, 3], [1.5, -3, -0.5], [1, 4, 1], true),
+      ...boxes(part(SIDES.filter(side => side !== 'up'))),
       { from: [6, TOP - 1, 6], to: [10, TOP - 1, 10], faces: { up: { uv: [0, 0, 16, 16], texture: '#slot' }, down: { uv: [0, 16, 16, 0], texture: '#slot' } } }
     ],
+    held: boxes(part(SIDES)),
     display: { ...SPEAR.display, ...hands(eyes, [held([0, 60, 0], [0.072, -3, 0.928]), held([0, 60, 0], [0.072, -3, 1.072])]) },
     charged: hands(eyes, [held([36, 60, -90], [-2.5, -4.545, 4.503]), held([36, 60, -90], [-2.5, -4.545, 4.503])]),
     own: hands(
