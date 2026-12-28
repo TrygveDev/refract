@@ -21,7 +21,7 @@ const require = createRequire(import.meta.url)
 const mineflayer = require('mineflayer')
 const { Vec3 } = require('vec3')
 const usage = `usage: node bin/dig-speed.js (--task <name> | --slot <n>) [--clients <a,b,...>] [--players <n>] [--rounds 3]
-  [--latency <ms round trip>] [--break-speed <the players' block_break_speed>] [--plugin <file>] [--calcite <exe>] [--log-dir <dir>]`
+  [--latency <ms round trip>] [--break-speed <the players' block_break_speed>] [--plugin <file>] [--calcite <exe>] [--log-dir <dir>] [--out <report.json>]`
 
 // What is dug, with what, and how many ticks the server needs. The creaking heart is a log to clients
 // before 1.21.4 and the chest an oak one before 1.21.9. Without wax it would turn green now and then. A copper pickaxe gets
@@ -59,7 +59,7 @@ run(async () => {
   const { values } = cli(usage, {
     task: { type: 'string' }, slot: { type: 'string' }, plugin: { type: 'string' }, calcite: { type: 'string' },
     clients: { type: 'string', default: '47,110,340,393,498,754,763,765,766,770,775' }, players: { type: 'string' },
-    rounds: { type: 'string', default: '3' }, latency: { type: 'string', default: '0' }, 'break-speed': { type: 'string' }, 'log-dir': { type: 'string' }
+    rounds: { type: 'string', default: '3' }, latency: { type: 'string', default: '0' }, 'break-speed': { type: 'string' }, 'log-dir': { type: 'string' }, out: { type: 'string' }
   })
   const protocols = values.clients.split(',').map(s => toProtocol(s.trim()))
   const count = Number(values.players ?? protocols.length)
@@ -145,7 +145,7 @@ run(async () => {
   console.log(lines.join('\n'))
   for (const f of faults.slice(0, 10)) console.log(f)
   const ok = rows.length > 0 && !faults.length && rows.every(r => r.gone && r.plain)
-  writeJson(path.join(dir, 'report.json'), { ok, count, latency, faults, rows })
+  writeJson(values.out || path.join(dir, 'report.json'), { ok, count, latency, faults, rows })
   console.log(ok ? 'PASS' : 'FAIL', dir)
   return ok ? 0 : 1
 })

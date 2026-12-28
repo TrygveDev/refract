@@ -189,7 +189,8 @@ fn exact_and_lossy_conversions() {
 `i64(buf.len())` is refused (`` `usize` to `i64` can lose information ``, the message of e01 with
 other types), which bites in byte code: `i64.wrap(buf.len())`. Indexes must be `usize` (e28): `xs[usize.wrap(i)]`.
 
-- **Floats** follow IEEE. `x == f64.NAN` is a compile error (e03): use `.is_nan()`. Floats have no
+- **Floats** follow IEEE. `x == f64.NAN` is a compile error (e03): use `.is_nan()`. `%` on them is C's `fmod`, which
+  asks for glibc 2.38 when it is built on a newer Linux, so `ci` refuses it: take the whole part away yourself (`left_over` in `engine/textures/shapes.calx`). Floats have no
   `Order`, so no `sort()` and no map key: `sort_by(|a, b| a.total_cmp(b))`.
 - **`str` and `String`.** `str` is a read-only view of UTF-8 (literals); `String` owns. A literal
   becomes a `String` where one is wanted. `String(x)` takes a `str`, not a `String`: copy with
