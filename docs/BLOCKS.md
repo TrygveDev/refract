@@ -15,16 +15,15 @@ turn and doors open, so those states are left out. How long a block takes to dig
 | Version | Act the same | Breaks at one click | Not solid | Solid only there | Another form | Another outline |
 |---|---:|---:|---:|---:|---:|---:|
 | 26.3 | 1309 | 0 | 0 | 0 | 2 | 2 |
-| 26.1 to 26.2 | 1303 | 0 | 1 | 0 | 4 | 8 |
-| 1.21.9 to 1.21.11 | 1301 | 0 | 1 | 0 | 5 | 10 |
-| 1.21.6 to 1.21.8 | 1282 | 0 | 1 | 0 | 24 | 29 |
-| 1.21.5 | 1281 | 0 | 1 | 0 | 25 | 30 |
-| 1.21.4 | 1271 | 0 | 1 | 1 | 25 | 40 |
-| 1.21.2 to 1.21.3 | 1268 | 0 | 1 | 1 | 25 | 43 |
-| 1.20.5 to 1.21.1 | 1264 | 2 | 2 | 1 | 25 | 46 |
-| 1.20.2 to 1.20.4 | 1263 | 2 | 2 | 1 | 26 | 47 |
-| 1.20 to 1.20.1 | 1262 | 2 | 2 | 1 | 26 | 48 |
-| 1.19.4 | 1259 | 2 | 3 | 0 | 27 | 51 |
+| 1.21.9 to 26.2 | 1306 | 0 | 1 | 0 | 3 | 5 |
+| 1.21.6 to 1.21.8 | 1285 | 0 | 1 | 0 | 24 | 26 |
+| 1.21.5 | 1284 | 0 | 1 | 0 | 25 | 27 |
+| 1.21.4 | 1274 | 0 | 1 | 1 | 25 | 37 |
+| 1.21.2 to 1.21.3 | 1270 | 0 | 1 | 1 | 25 | 41 |
+| 1.20.5 to 1.21.1 | 1267 | 2 | 2 | 1 | 25 | 43 |
+| 1.20.2 to 1.20.4 | 1266 | 2 | 2 | 1 | 26 | 44 |
+| 1.20 to 1.20.1 | 1265 | 2 | 2 | 1 | 26 | 45 |
+| 1.19.4 | 1262 | 2 | 3 | 0 | 27 | 48 |
 | 1.19.3 | 1258 | 2 | 3 | 0 | 28 | 52 |
 | 1.19 to 1.19.2 | 1231 | 2 | 16 | 0 | 30 | 79 |
 | 1.18 to 1.18.2 | 1226 | 3 | 16 | 0 | 31 | 84 |
@@ -183,8 +182,6 @@ The player stands or stops a little beside where the server has it. Where the se
 | 1.9 to 1.12.2, 1.17 to 26.3 | `ice_crystal` |
 | 1.8 to 26.3 | `icicle` |
 | 1.8 to 26.2 | `straw_bed` |
-| 1.21.9 to 26.2 | `potted_poplar_sapling` |
-| 1.21.9 to 1.21.11 | `potted_golden_dandelion` |
 | 1.8 to 1.21.8 | `*_shelf` (13), `copper_golem_statue` (8) |
 | 1.8 to 1.21.5 | `dried_ghast` |
 | 1.8 to 1.20.4 | `heavy_core` |
@@ -209,24 +206,18 @@ The player has another box to aim at, so a click near its edge can meet somethin
 | Versions | Blocks |
 |---|---|
 | 1.8 to 26.3 | `ice_crystal`, `icicle` |
-| 1.8 to 26.2 | `straw_bed`, `red_shrub`, `nether_wart`, `shelf_mushroom` |
-| 1.21.9 to 26.2 | `potted_poplar_sapling` |
-| 1.8 to 1.12.2, 1.21.4 to 26.2 | `poplar_button` |
-| 1.8 to 1.21.11 | `golden_dandelion` |
-| 1.21.9 to 1.21.11 | `potted_golden_dandelion` |
+| 1.8 to 26.2 | `straw_bed`, `red_shrub`, `shelf_mushroom` |
 | 1.8 to 1.21.8 | `*_shelf` (13), `copper_golem_statue` (8) |
 | 1.8 to 1.21.5 | `dried_ghast` |
 | 1.8 to 1.21.4 | `bush`, `short_dry_grass`, `tall_dry_grass`, `carrots`, `potatoes`, `pitcher_crop`, `wildflowers`, `leaf_litter`, `firefly_bush` |
 | 1.13 to 1.21.4 | `cactus_flower` |
-| 1.8 to 1.21.3 | `resin_clump`, `open_eyeblossom`, `closed_eyeblossom` |
-| 1.19.4 to 1.21.3 | `poplar_pressure_plate` |
+| 1.8 to 1.21.3 | `resin_clump`, `nether_wart`, `open_eyeblossom`, `closed_eyeblossom` |
 | 1.8 to 1.21.1 | `pale_moss_carpet`, `pale_hanging_moss` |
-| 1.19.4 to 1.21.1 | `pale_oak_pressure_plate` |
 | 1.8 to 1.20.4 | `heavy_core` |
 | 1.8 to 1.20.1 | `pink_petals` |
 | 1.8 to 1.19.4 | `torchflower_crop`, `sniffer_egg` |
 | 1.9 to 1.19.4 | `pitcher_plant` |
-| 1.8 to 1.19.3 | `torchflower`, `decorated_pot` |
+| 1.8 to 1.19.3 | `golden_dandelion`, `torchflower`, `decorated_pot` |
 | 1.19.3 | `cherry_pressure_plate` |
 | 1.8 to 1.19.2 | `*_hanging_sign` (13), `*_wall_hanging_sign` (13), `piglin_head`, `piglin_wall_head` |
 | 1.8 to 1.18.2 | `sculk_vein`, `sculk_shrieker`, `frogspawn`, `mangrove_propagule` |
@@ -243,7 +234,7 @@ The player has another box to aim at, so a click near its edge can meet somethin
 | 1.13 to 1.15.2 | `pale_oak_sapling` |
 | 1.8 to 1.13.2 | `*_bed` (16), `cornflower`, `wither_rose`, `lily_of_the_valley`, `cauldron`, `water_cauldron`, `lava_cauldron`, `powder_snow_cauldron`, `bamboo`, `scaffolding`, `grindstone`, `lectern`, `stonecutter`, `bell`, `lantern`, `soul_lantern`, `copper_lantern` (8), `campfire`, `soul_campfire`, `sweet_berry_bush`, `composter`, `bamboo_sapling` |
 | 1.8 to 1.13 | `dead_tube_coral`, `dead_brain_coral`, `dead_bubble_coral`, `dead_fire_coral`, `dead_horn_coral` |
-| 1.8 to 1.12.2 | `*_fence_gate` (13), `*_button` (12), `seagrass`, `tall_seagrass`, `piston_head`, `moving_piston`, `lever`, `stone_button`, `cactus`, `attached_pumpkin_stem`, `attached_melon_stem`, `pumpkin_stem`, `melon_stem`, `brewing_stand`, `end_portal_frame`, `anvil`, `chipped_anvil`, `damaged_anvil`, `hopper`, `chorus_plant`, `kelp`, `kelp_plant`, `turtle_egg`, `tube_coral`, `brain_coral`, `bubble_coral`, `fire_coral`, `horn_coral`, `dead_tube_coral_fan`, `dead_brain_coral_fan`, `dead_bubble_coral_fan`, `dead_fire_coral_fan`, `dead_horn_coral_fan`, `tube_coral_fan`, `brain_coral_fan`, `bubble_coral_fan`, `fire_coral_fan`, `horn_coral_fan`, `dead_tube_coral_wall_fan`, `dead_brain_coral_wall_fan`, `dead_bubble_coral_wall_fan`, `dead_fire_coral_wall_fan`, `dead_horn_coral_wall_fan`, `tube_coral_wall_fan`, `brain_coral_wall_fan`, `bubble_coral_wall_fan`, `fire_coral_wall_fan`, `horn_coral_wall_fan`, `sea_pickle`, `conduit`, `polished_blackstone_button` |
+| 1.8 to 1.12.2 | `*_fence_gate` (13), `*_button` (13), `seagrass`, `tall_seagrass`, `piston_head`, `moving_piston`, `lever`, `stone_button`, `cactus`, `attached_pumpkin_stem`, `attached_melon_stem`, `pumpkin_stem`, `melon_stem`, `brewing_stand`, `end_portal_frame`, `anvil`, `chipped_anvil`, `damaged_anvil`, `hopper`, `chorus_plant`, `kelp`, `kelp_plant`, `turtle_egg`, `tube_coral`, `brain_coral`, `bubble_coral`, `fire_coral`, `horn_coral`, `dead_tube_coral_fan`, `dead_brain_coral_fan`, `dead_bubble_coral_fan`, `dead_fire_coral_fan`, `dead_horn_coral_fan`, `tube_coral_fan`, `brain_coral_fan`, `bubble_coral_fan`, `fire_coral_fan`, `horn_coral_fan`, `dead_tube_coral_wall_fan`, `dead_brain_coral_wall_fan`, `dead_bubble_coral_wall_fan`, `dead_fire_coral_wall_fan`, `dead_horn_coral_wall_fan`, `tube_coral_wall_fan`, `brain_coral_wall_fan`, `bubble_coral_wall_fan`, `fire_coral_wall_fan`, `horn_coral_wall_fan`, `sea_pickle`, `conduit`, `polished_blackstone_button` |
 | 1.8 to 1.10.2 | `dandelion`, `poppy`, `blue_orchid`, `allium`, `azure_bluet`, `*_tulip` (4), `oxeye_daisy` |
 | 1.9 to 1.10.2 | `cocoa` |
 | 1.9 to 1.9.4 | `muddy_mangrove_roots`, `soul_soil`, `warped_nylium`, `warped_planks`, `warped_slab` |

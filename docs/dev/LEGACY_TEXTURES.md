@@ -381,6 +381,8 @@ need (`plates.js`, `WORTH`): first what whole walls and floors are built of, the
 | **A stand that goes is drawn until the next tick**, like on every version up to 1.13.2 | It takes its hat off before it goes |
 | **Light.** A stand is as bright as the place its feet are in | They are in the place beside that side. Under a ceiling they are two places down, so a ceiling with only one free block below it shows the stand-in from below (`TWO_BELOW`) |
 | **Pictures that can't be turned as they should.** A log on its side, a pillar and a barrel turn their picture by a half on two sides | It is upside down there. On these pictures that shows only up close (`EITHER_WAY`) |
+| **1.8 puts no solid block where a stand has its feet**, not even one without a size, and that is the free place beside each side. It then says only that the item was used in the air | Refract makes that click itself (`engine/in_the_way.calx`). If nothing was clicked in that tick and the player looks through such a place, the host looks for the first block in their line of sight, with the boxes that 1.8 has for it (`tools/blocks/aims.mjs`), and the server gets a click on that side, as from a 26.4.1 client. It decides as ever, so nobody builds into a mob or into themselves. The block is there after a round trip, with its sound and the swing of the arm |
+| **Another place for the stands was no way out.** On the very edge of a place one isn't in the way | One item has one way to lie on a head. If the sides and the top were on such an edge, the pictures couldn't lean any more and would flicker from afar, and the stand for the underside would still be in the middle of a place |
 | **1.8.0 can click on such a stand.** Markers came in 1.8.1, and all of 1.8 speaks one protocol | The first click on one tells. Then that player gets the stand-ins alone, as before, and the server never hears of the click (`Laid.unwanted`) |
 
 ### In the hand
@@ -425,6 +427,18 @@ sword (`STACKS`), some 120 to 150 as each.
 Up to 1.21.3 a stand-in has one look, whatever state the item is in: a recovery compass points one way, and a
 bundle doesn't show whether there is something in it. From 1.21.4 the pack has the newest game's own item
 definitions, which say what changes the look.
+
+**A spear has two pictures**, a thick one for a slot and a long, thin one for the hand, and those games have one model for both. So ours has both in it, across from each other (`SPEAR` in `shapes.js`), and what a game
+does to a model in each place hides one of them. In a slot, in a frame and on the ground the spear is looked at from its tip and pressed next to flat, and the picture for the slot is made four times as large. In
+the hand that one is pressed together instead, and lies inside the head. The spear is as thick there as 26.4.1's by 24 copies of its picture, one behind another. With sides of its own, as the game gives a picture, it
+was a dark block over every slot, frame and spear on the ground, because one looks at those from the tip (run 52187087893). A copy has no width from there, and in the hand the light on a side is that on the front.
+Seen beside 26.4.1 in Mojang's own 1.9.4, 1.12.2, 1.16.5, 1.21.3, 1.21.4 and 1.21.10 (scene `charging-spear.json`, run 52189551989, every picture looked at). What is pressed that flat has the wrong light in a frame and on
+the ground up to 1.20.4: 1.9.4 and 1.12.2 draw it as bright as its picture is, and 1.16.5 at some 60 % of what it should be.
+
+The newest game also lifts the arm that holds a spear, by 26 degrees more than with a sword, and older ones don't: there the
+spear is turned by as much, up to 1.21.10. While somebody charges with one, the arm of 1.21.2 to 1.21.10 is that of a raised shield, and from 1.21.4 on the spear has a model for that too, which points along
+the look (`HOLDS` in `files.js`). On 1.21.2 and 1.21.3 it stands upright then.
+The newest game's arm also follows the head (`SpearAnimations.thirdPersonHandUse`, 26.4.1) and an older one's the body, so there a spear leans to the side while somebody looks over their shoulder. A model can't know of that.
 
 **A stack of an item that wears out.** Most missing items stack, and 1.9 to 1.13.2 only tell items apart that wear out
 and so don't stack themselves. What these games do with such a stack was tried in Mojang's own 1.12.2 and 1.13.2 on 22 December 2026
@@ -787,6 +801,7 @@ What was looked at:
 | **The same on 1.21.3 to 26.3** (ten clients, on Calcite `40bfc3f8`) | Verified end to end, with 1,377 states in the chunks on 1.21.3, 1,146 on 1.21.4, 1,060 on 1.21.5, 1,012 on 1.21.6 and 1.21.8, 1,020 on 1.21.10 and 1.21.11, 1,016 on 26.1.2, 990 on 26.2 and 578 on 26.3. On 1.21.3 and 1.21.10 one step of making the packs was held up while the machine was busy, which the harness counts as a fault. All seven stages passed there too |
 | **Shelf mushrooms, and a real tripwire beside them**, in Mojang's own 1.13.2, 1.17.1, 1.19.2, 1.20.1, 1.21.3, 1.21.8 and 26.2 beside 26.4.1 (scene `shelf-mushrooms.json`, run 51319044043, all nine pictures of each read) | The mushrooms look the same on all: small and large, one above the other, from below, from above and around a trunk. The string hangs between its hooks, pulls them when the player stands in it, and lets go of them when it is cut |
 | **Icicles and brittle ice**, in Mojang's own 26.3, 26.2, 26.1.2, 1.21.11 and 1.21.10 beside 26.4.1 (scene `ice-and-calcite.json`, runs 52186818420 and 52186853278), brittle ice in 1.21.8 and 1.19.4 too, and 26.3 and 26.2 without the pack (run 52186821322), all pictures of the ice read | The same as in 26.4.1: icicles that hang, stand and meet, their roots from below, in water and at night, and brittle ice of all four ages, beside ice, around a block one sees through it, and with a hole in it. The outline of an icicle is larger or smaller than itself. A player who walks against one stops at it, and one whose middle is dug away falls and leaves its tip. Without the pack they are dripstone and ice, as before |
+| **Ice crystals**, in Mojang's own 26.3, 1.21.11, 1.21.8 and 1.19.4 beside 26.4.1 (the same scene, run 52190145207, the picture of all six ways read) | Themselves on every side of a block, where they had the pink tips of an amethyst cluster in run 52186818420. A dot or two of the bud under each still shows. A display is lit by the way a plane faces, and 26.4.1 draws these planes all equally bright. So those of a crystal on a wall that face down are much darker, and the others a little |
 | **Farther than 32 blocks**, in Mojang's own 26.3, 1.21.11 and 1.19.4 beside 26.4.1 (scene `ice-and-calcite.json`, run 52187197675, its pictures from 45 and 80 blocks read) | Walls, stairs and the cracks of brittle ice have their own look there too, a little grainier than in 26.4.1, which smooths the pictures of blocks far away and not those of displays. Near by nothing changed |
 | **Poplar signs that hang**, in Mojang's own 26.2, 26.1.2, 1.21.11, 1.21.4, 1.20.1, 1.19.4 and 1.19.3 beside 26.4.1 (scene `signs-of-every-wood.json`, run 52192905375, the pictures of hanging signs of each read) | The same as in 26.4.1 from 1.20.1 on: turned all 16 ways, from a whole block and from a narrow one, with the words on both sides. On 1.19.3 and 1.19.4 two lost their words from ten blocks away, so there such a sign keeps its stand-in |
 | **Sulfur spikes**, in Mojang's own 26.1.2, 1.21.11, 1.21.10, 1.21.8, 1.20.1 and 1.19.4 beside 26.4.1 (scene `sulfur-spikes.json`, run 52192909241, all pictures of each read) | Each has its own form and stands where it does in 26.4.1, standing, hanging, grown together, in water and from 20 blocks away, beside real dripstone. The frame around one is the same. Two things differ: a few dots of the dripstone under a tall one show at its edges from near by, and a display is lit evenly, so it is darker than the block, and up to 1.20.1 one of its two planes much darker |
@@ -1080,10 +1095,10 @@ beside the looks: `engine/gen/sounds.bin`, written by `tools/textures/sounds.js`
 they lack, which recordings those need, and under which SHA-1 Mojang hands each one out. Names, sizes and sums are all that is in Refract.
 
 **Which ones.** First the 5 MB that are worth most. What a recording is worth is how often its sound is heard (`tools/textures/sounds.txt`: steps, digging and a mob's own
-noise first), and a second recording of the same sound is worth less than the first. Then one recording for every other sound that a server or Refract can play, unless it is larger than 100 KB, as only discs are. What a game has itself is named in the list and not brought. Nothing else of
+noise first), and a second recording of the same sound is worth less than the first. Then one recording for every other sound that a server or Refract can play, unless it is larger than 100 KB, as only discs are. And if there are less than 8 MB by then, one for each sound that is left, the smallest first, discs and what a game plays by itself too, until there are 8 MB. So a game from 1.21.6 on has them all, and an older one from 1.19.3 on lacks two to seven discs. What a game has itself is named in the list and not brought. Nothing else of
 `sounds.json` is changed: the pack has a namespace of its own, `refract`, so it stands in the way of no game's sound and no other pack's.
 
-How much that should be was weighed on 24 December 2026. The time is that of the sounds alone on a line of 10 Mbit/s, which a player waits for once:
+How much that should be was weighed on 24 December 2026, without the 8 MB, which came on the 28th. They change nothing up to 1.18.2, where there is more already. The time is that of the sounds alone on a line of 10 Mbit/s, which a player waits for once:
 
 | What comes along | 1.9.4 | 1.16.5 | 1.20.4 | 26.3 | What is still wrong |
 |---|---:|---:|---:|---:|---|
@@ -1104,7 +1119,8 @@ publishes up to 250 MiB. All recordings would be over the limit of 1.9 to 1.12.2
 **Making one** (`engine/textures/gathering.calx`, and `plugin/sounds.calx` for what it needs of Calcite). The first player who could use a pack has it made. Up to 1.20.2 it begins with the textures, out of [the pieces](#in-small-steps). Then come 40 to 1,050
 recordings, each a file of its own at `resources.download.minecraft.net`, two at a time at most, so one of the three turns is left for a pack somebody waits for. Each is checked against its SHA-1 and goes behind the ones before in the
 file, then the list of sounds, then the zip's own list. Calcite gives all calls of a plugin in one tick 10 ms together, and what a call over that did has not happened, so what is remembered
-says which answers are still to come, and one that stays away is asked for again. On GitHub's machines a pack is there 4 (26.1.2) to 30 seconds (1.9.4) after the player (run 51581309596). With 8 at a time it was three, but then a slow server could lose more than three calls in a minute. It stays in `textures/sounds`, and the next start only checks and serves it.
+says which answers are still to come, and one that stays away is asked for again. A recording over 256 KB, as every disc is, comes in parts of so many bytes, one after the other and after all the others, because one answer
+of a megabyte would take the time of a whole tick. The table has the SHA-1 of each part and the CRC-32 of the whole, which the zip wants in front of it. On GitHub's machines a pack is there 4 (26.1.2) to 30 seconds (1.9.4) after the player (run 51581309596). With 8 at a time it was three, but then a slow server could lose more than three calls in a minute. It stays in `textures/sounds`, and the next start only checks and serves it.
 
 **After an update** of Refract with other sounds or textures, the server makes the packs anew as it starts, one after the other, for each version that had one. So players hear newer sounds at their first visit
 after it too. The old file's name says which version it was for, and it stays until the new one is served, so a server that is stopped in between goes on with it at the next start. A version somebody joins with in the meantime goes first.
@@ -1118,11 +1134,15 @@ server's address in it, and its file the SHA-1 of the server's list, so the one 
 A player who comes before it is there gets what there is by then, so the first ones on a new server download the server's files up to three times: alone, with the textures, and with the sounds.
 
 It isn't made where it would be larger than the game takes: 50 MB (52,428,800 bytes) up to 1.14.4, 100 MB up to 1.17.1 and 250 MB from 1.18 on (*read in code*). Nor is it where it would take the room of a pack that matters more. Calcite hands out 1 GiB
-for one plugin, and Refract's own packs and one with the textures for each version come first (`has_room`). With a pack of 10 MB every version gets its sounds, with one of 25 MB half of them do, those that come first,
-and from 47 MB on none. The log says which don't. On the disk they take as much again as the joined ones without the sounds, and the sounds.
+for one plugin, and Refract's own packs and one with the textures for each version come first (`has_room`). With a pack of up to 14 MB every version gets its sounds, with one of 25 MB eight of the 18 downloads do, those that come first,
+and from 43 MB on none. The log says which don't. On the disk they take as much again as the joined ones without the sounds, and the sounds.
 
 **What a player is told.** Once the game says it has the pack, a sound the pack has goes out as `refract:block.deepslate.step` instead of its stand-in (`textures.sounds`, `types/sound.calx`), at
 once after the answer and never before. A no, a failed download or another plugin's pack in its place leaves everything as it was.
+
+**A jukebox** (`with_recordings` in `steps/s777_778/registries.calx`). Up to 1.20.6 the song of a disc the game lacks is played by the name of its sound, so it goes the same way. From 1.21 on the game takes what it plays from
+the list of songs, which it gets before anybody knows whether it says yes to the pack. So each song the pack can have a recording of is in that list twice: as the server has it, and behind all of the server's with the pack's sound. A
+jukebox begins the second one for who has the pack.
 
 **What it doesn't reach.** Steps, digging, and from 1.9 on placing are played by the player's own game, by the sound group of the block it shows them. So the player's own steps on deepslate sound like its stand-in, with the pack too, while
 everybody else's sound right. Three ways around it were looked at on 24 December 2026, *read in the code* of 1.14.4, 1.16.5, 1.20.1 and 26.3, and none works:

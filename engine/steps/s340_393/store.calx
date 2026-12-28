@@ -9,6 +9,7 @@ import steps.s340_393.counted.{Counted}
 import steps.s340_393.dust.{Dice}
 import steps.s340_393.falls.{Falls}
 import steps.s340_393.recipes.{Recipes}
+import steps.s340_393.roster.{Roster}
 import steps.s340_393.sidebar.{Board}
 import types.ids.{Ids}
 
@@ -26,6 +27,7 @@ pub struct Store {
     pub enchanting: i32
     pub recipes: Recipes
     pub board: Board
+    pub roster: Roster
     /// The heads, banners and beds the client has, by chunk (`chunk_key`) and place in it: their 1.13
     /// state. Their type or colour is in the block entity up to 1.12.2, and the server's own data for
     /// it, which takes the place of what is there, doesn't say.
@@ -83,6 +85,6 @@ pub fn new_store() -> Store {
         biomes: maps.table(393, 340, Registry.Biome)!,
         effects: maps.table(393, 340, Registry.Effect)!,
         objects: maps.table(393, 340, Registry.ObjectType)!,
-        skylight: true, kinds: Map<i32, i32>(), completion: 0, slash: false, enchanting: -1, recipes: Recipes.new(), board: Board.new(), counted: Counted.new(), fish: Fish.new(),
+        skylight: true, kinds: Map<i32, i32>(), completion: 0, slash: false, enchanting: -1, recipes: Recipes.new(), board: Board.new(), roster: Roster.new(), counted: Counted.new(), fish: Fish.new(),
     }
 }

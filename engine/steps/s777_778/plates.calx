@@ -47,6 +47,9 @@ fn place_of(model: Model) -> (i32, i32) { return (model.side - 1, model.number &
 /// Which of the items that carry pictures has it.
 pub fn carrier(number: i32) -> usize { return usize.wrap(number >> 2) }
 
+/// Where the feet of the stand for each side are, by the block they are over: in the place beside it, and for the lower side in the one below that.
+pub const STANDS_IN: [(i32, i32, i32); 6] = [(0, -2, 0), (0, 1, 0), (0, 0, -1), (0, 0, 1), (-1, 0, 0), (1, 0, 0)]
+
 /// The stand for `model`, for a block that is in ring `ring`.
 pub fn standing(model: Model, ring: i32) -> Standing {
     let (side, turn) = place_of(model)
@@ -127,9 +130,7 @@ fn a_stand_is_in_the_place_beside_its_block() {
         for turn in 0..4 {
             let s = standing(plate(side, 8 + turn), 0)
             let (x, y, z) = s.feet
-            // Two places below for a lower side, and else the next one.
-            let beside = [(0, -2, 0), (0, 1, 0), (0, 0, -1), (0, 0, 1), (-1, 0, 0), (1, 0, 0)][usize.wrap(side - 1)]
-            assert((x >> 5, y >> 5, z >> 5) == beside, "{side}")
+            assert((x >> 5, y >> 5, z >> 5) == STANDS_IN[usize.wrap(side - 1)], "{side}")
             assert(s.sneaks == (side != 1))
         }
     }
