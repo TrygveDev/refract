@@ -146,3 +146,12 @@ eyes in white on 1.20.6 and 1.21.1, the closer fog and the redder light of the N
 world that goes away around a lone player who lies dead. Also a fishing line that is hardly seen before water on 1.15.2, a rocket without white sparks farther than 16 blocks away on 1.8 and with the trail in the color it fades to, a strider that shivers though
 its AI is off on 1.16.5 and 1.18.2, who sits in a boat on water a little darker on 1.8.9 with their name, and a full moon under the horizon by day, on every version played but 26.4.1. Without the pack a warden is an enderman, and up to 1.12.2 the game sends one of those off by itself once it is hit
 (`EntityEnderman.attackEntityFrom`, 1.12.2 jar), so one with no AI falls somewhere else.
+
+**1.21.4 and 1.21.8 from room to room**, beside 26.4.1 with the pack (scenes `evening-around`, `evening-house`, `evening-farm`, `evening-night` and `evening-nether`, runs 52369956165, 52369962967, 52369968429, 52369973793 and 52369979715),
+and every block, item, mob, vehicle and thing without it (runs 52366913325 and 52367764382). All that was otherwise is Mojang's:
+
+- *Drawn anew since 1.21.8* (the pictures of both games compared, and seen): all sixteen dyes, a map, pink petals and leather horse armor as items, a zombie horse and its egg, the black dots of a horse, a jukebox, the side of a hay bale, the top of a
+  stripped spruce log, frogspawn, crimson roots in a pot, the top of a respawn anchor and two markers on a map. Every baby is a small grown one up to 1.21.11. On 1.21.4 horses, donkeys, mules, camels, the ghast, the snowy wolf and the clouds are older too.
+  The pack could bring today's. It doesn't, as it would lie over the pack a player has chosen for these.
+- *Made by the game itself*: a shield that is held up is a little higher, the brim of a farmer's hat is bright from below, and a spectral arrow has puffs behind it and no swirls (`SpectralArrow.tick`, 1.21.8 and 26.4.1 jars). On 1.21.4 a lead is thinner, and what is held isn't
+  in the fog inside powder snow.
