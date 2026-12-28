@@ -3364,6 +3364,8 @@ fn displays_over_stand_ins(from: usize) ! Error {
                     if found >= run.first and found < run.first + run.count { under = run.target + (found - run.first) * run.step }
                 }
                 if let lies = looks.coats.lies(found) { under = lies }
+                // A vine that hangs, with none above it here, is taken to be right under a ceiling, and has a sapling there and not the vine that hangs on nothing (`Laid.below_a_ceiling`).
+                if under == 10536 and ((found >= 25163 and found <= 25189) or (found >= 35723 and found <= 35776)) { under = 31 }
                 // Up to 1.12.2 the data beside a pot or a head says what is in it and how it is turned, and not its number.
                 let (sent, meant) = (try r.varint(), plain[usize.wrap(under)])
                 let beside = client < 393 and (sent == POT or sent == HEAD) and meant >> 4 == sent >> 4
