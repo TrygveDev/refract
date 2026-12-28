@@ -41,6 +41,8 @@ the chunks and the line take, and comes as the player gets through the clouds.
 3. When the 25 around the player are there, everything goes in one row: the old chunks away, the new ones, the player, the entities. After five seconds it goes with what it has.
    It is a few MiB, and leaves in portions of 1 MiB a tick (`engine/portions.calx`). Whatever else the server says meanwhile waits behind it, so the game gets everything in the same order as if it came at once.
 4. The chunks further away follow as they come, no faster than the player's line takes them (`steps/s763_764/pace.calx`).
+5. If the player fell as it moved, the chunk under them comes once more when they are down (`Window.lands`). 1.13.2 draws what is near at once, but only if it has changed since it was last
+   put in the game's queue (`RenderGlobal.setupTerrain`, 1.13.2 jar). What was put there during the fall waits behind all that was nearer then, and a slow computer needs seconds for that.
 
 At most 5 MiB are set aside, and the 25 around the player always are. Who joins and is teleported at once has the whole land on its way still, and it would be ten times as much. The chunks
 that were too many for that are asked for one by one behind the move (`Ctx.resend_chunk`).
@@ -120,4 +122,8 @@ as Calcite's limit goes by the processor's time and stopped none of them.
   None was 64 blocks away.
 - **What stays.** On a slow line, who falls from the sky doesn't see the land for up to about a second as the window moves. After a `/tp` past one of the heights with the old land still in sight, the game shows it at its old height for a few pictures: it draws a chunk
   anew only when it gets to it.
+- **The land after a fall.** On 1.13.2 it was missing, or lay 64 blocks too low, about 4 seconds after the player had landed from y 300: in 10 of 18 falls on 28 December 2026, on the slow line and at 8 to 20
+  pictures a second (runs 52190212840, 52190218658 and 52192406012). F3 showed up to 1,645 pieces of land that were ready and waited (run 52191360171). Since the chunk under the player comes once more
+  it was there in 24 of 24 (runs 52192392582, 52192395800, 52192399415 and 52192402686). 1.8.9 lacked a strip of it in 1 of 6, and 1.12.2, 1.14.4 and 1.16.5 had it before too. Who lands on a horse gets no
+  such chunk. How it is on a computer with a graphics card wasn't tried.
 - **Tab after `/tp`** fills in the game's own height, so there it is off by 64 as F3 is.

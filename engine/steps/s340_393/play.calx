@@ -5,6 +5,7 @@ import step.{Ctx, Handler}
 import steps.s340_393.chunk.{effect_state, state}
 import steps.s340_393.counted.{Counted}
 import steps.s340_393.falls.{Carried, Falls}
+import steps.s340_393.roster.{Roster}
 import steps.s340_393.sidebar.{Board}
 import steps.s340_393.store.{Fish, Store}
 import types.sound.{numbered}
@@ -28,6 +29,7 @@ impl Handler<Store> for Join {
         ctx.store.lift.carried = Carried {}
         ctx.store.has.clear()
         ctx.store.board = Board.new()
+        ctx.store.roster = Roster.new()
         ctx.store.counted = Counted.new()
         ctx.pass()
     }

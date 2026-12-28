@@ -250,17 +250,22 @@ fn bit(words: List<i64>, i: i32) -> bool {
 
 /// `map_chunk` (vanilla `level_chunk`): `groundUp` back in (1.17 sends whole
 /// chunks only), the bit set of sections as a VarInt, the biomes always 1,024, the sections'
-/// block states mapped (`types.v116`). `first` is `Store.first`, or what it will be. Gives the client's sections with blocks in them.
+/// block states mapped (`types.v116`). `first` is `Store.first`, or what it will be. Gives the client's sections with blocks in them, and the
+/// biomes.
 ///
-/// With `had` the client has the chunk already, with blocks in those sections, and gets it as a change of that one, so without biomes: up to 1.13.2 it
+/// `was` is the chunk as `Store.anew` knows it, if the client may have it already. It gets that as a change of the one it has, so without biomes: up to 1.12.2 it
 /// would make a new one out of a whole one, without the entities that are in it (`Chunk.entityLists`).
-pub fn chunk(store: Store, first: i32, had: i32?, r: mut Reader, w: mut Writer) -> i32 ! Error {
+pub fn chunk(store: Store, first: i32, was: i64?, r: mut Reader, w: mut Writer) -> (i32, List<i32>) ! Error {
     try r.copy_to(mut w, 8usize)
-    w.bool(had == none)
     let mask = try r.bitset(MAX_LIST)
     let heightmaps = try read(mut r, Form.Named)
     let cells = try r.count(MAX_LIST)
     let biomes = try r.varints(cells)
+    var had: i32? = none
+    if let k = was {
+        if not store.anew.other_biomes(k, biomes) { had = store.anew.had(k) }
+    }
+    w.bool(had == none)
     let size = try r.count(MAX_LIST * 8usize)
     let after = try r.narrow(size)
     var out = Writer.room(size)
@@ -315,7 +320,7 @@ pub fn chunk(store: Store, first: i32, had: i32?, r: mut Reader, w: mut Writer) 
         for _ in 0usize..entities {
             try copy(mut r, mut w, Form.Named, Form.Named)
         }
-        return blocks
+        return (blocks, biomes)
     }
     let by = lift_in(store, first)
     var shown_entities = Writer.new()
@@ -331,7 +336,7 @@ pub fn chunk(store: Store, first: i32, had: i32?, r: mut Reader, w: mut Writer) 
     }
     w.varint(count)
     w.raw(shown_entities.into_bytes())
-    return blocks
+    return (blocks, biomes)
 }
 
 // A chunk without blocks gets one empty section, as its lowest: 1.16.5 reads a chunk with no
