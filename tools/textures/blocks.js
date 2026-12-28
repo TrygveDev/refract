@@ -53,7 +53,7 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
   const seen = l => l.shape.shape !== 'none' || l.is.outline.length || now(l)?.block !== 'air'
   const answer = () => {
     for (const [b, looks] of whole) if (looks.some(seen)) b.looks = looks.filter(seen)
-    const found = hung(match(missing, lend, now, protocol), missing, lend, now, protocol)
+    const found = hung(match(missing, lend, now, protocol), lend, now, protocol)
     for (const [b, looks] of whole) b.looks = looks
     pairUp(found.shown, lend, newest.jar, client.jar)
     return { ...found, spare: usable, empty, states, missing, pairs: pairs(found, down, up), without }

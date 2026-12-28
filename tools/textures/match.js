@@ -167,14 +167,40 @@ const juts = (look, carrier) => {
   return !!wall && !more.length && !touches(carrier.is.collision).includes(SIDES[SIDES.indexOf(wall) ^ 1])
 }
 
-/** What `match` gives with those that hang on a wall kept for what juts out from one, if no block has to do without its look for that. Else what it gives without, as `found`. */
-export function hung (found, blocks, spare, now, protocol) {
-  const last = found.shown.find(s => s.block.name === LAST)
-  if (!last || last.looks.every(l => l.carrier.hangs) || !spare.some(c => c.hangs)) return found
-  const other = match(blocks, spare.map(c => c.hangs ? { ...c, reserved: true } : c), now, protocol)
-  const its = new Map(other.shown.map(s => [s.block, s]))
-  const well = its.get(last.block)?.looks.every(l => l.carrier.hangs) && found.shown.every(s => its.has(s.block) && !its.get(s.block).fewer >= !s.fewer)
-  return well ? other : found
+/**
+ * Makes room for what juts out from a wall in `found`, which `match` gave: a newer trapdoor that goes as one of iron moves to another one with all of its looks, so that a click still shuts what it
+ * opens. Not to one that a shelf needs (`lending` in under.js), which has to sound like the shelf's own and takes half of one.
+ */
+export function hung (found, spare, now, protocol) {
+  const { shown, left, free } = found
+  const last = shown.find(s => s.block.name === LAST)
+  if (!last || last.looks.every(l => l.carrier.hangs)) return found
+  const on = shown.filter(s => s !== last && s.looks.some(l => l.carrier.hangs))
+  const taken = [...new Set(on.flatMap(s => s.looks.map(l => l.carrier)))]
+  const sort = c => JSON.stringify([c.props.facing, c.props.half, c.props.open, c.wet])
+  // Those with all it needs, by what they sound like, and how many shelves want one that does. Two shelves share a kind.
+  const kinds = [...Map.groupBy(free.filter(c => c.only && c.facts.class === taken[0]?.facts.class), c => c.block).values()].filter(its => taken.every(c => its.some(o => sort(o) === sort(c))))
+  const shelves = sound => left.filter(({ block }) => block.facts.class === 'ShelfBlock' && now(block.looks[0]).facts.sound === sound).length
+  const to = kinds.findLast(([{ facts: { sound } }]) => (kinds.filter(([c]) => c.facts.sound === sound).length - 1) * 2 >= shelves(sound))
+  if (taken.length && !to) return found
+  const moved = new Map(taken.map(c => [c, to.find(o => sort(o) === sort(c))]))
+  const costs = new Map(on.flatMap(({ block, looks }) => looks.map(l => [l, cost(block, l.look, moved.get(l.carrier), now(l.look), protocol, true)])))
+  if ([...costs.values()].some(c => typeof c !== 'number')) return found
+  // Those of the mushroom, one for each of its looks, as they are free now.
+  const open = spare.filter(c => c.hangs && (taken.includes(c) || free.includes(c)))
+  const its = []
+  for (const { look } of last.looks) {
+    const at = open.findIndex(c => typeof cost(last.block, look, c, now(look), protocol) === 'number')
+    if (at < 0) return found
+    its.push({ look, carrier: open[at], cost: cost(last.block, look, open[at], now(look), protocol), how: way(look, open[at], protocol) })
+    open.splice(at, 1)
+  }
+  const back = last.looks.map(l => l.carrier)
+  for (const [l, sum] of costs) Object.assign(l, { carrier: moved.get(l.carrier), cost: sum, how: way(l.look, moved.get(l.carrier), protocol) })
+  Object.assign(last, { looks: its, cost: its.reduce((n, l) => n + l.cost, 0) / its.length })
+  const gone = new Set([...moved.values(), ...its.map(l => l.carrier)])
+  const others = new Set(shown.flatMap(s => s.looks.map(l => l.carrier)))
+  return { ...found, free: [...new Set([...free, ...taken, ...back])].filter(c => !gone.has(c) && !others.has(c)) }
 }
 
 /** How often a click on a look may go past its carrier. */
@@ -215,7 +241,6 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   const no = unlike(block, look, carrier, now, protocol)
   if (no) return no
   const out = juts(look, carrier)
-  if (carrier.reserved && !out) return 'shape'
   if (carrier.only && !out && !(mine.type === its.type && Object.entries(carrier.props).every(([k, v]) => carrier.free?.includes(k) || (look.props[k] ?? v) === v))) return 'shape'
   if (carrier.alone && mine.sound !== its.sound) return 'acts'
   if (carrier.wet !== look.wet && carrier.wet !== now.wet) return 'shape'

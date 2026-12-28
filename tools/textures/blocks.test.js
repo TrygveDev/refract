@@ -189,11 +189,22 @@ test('what juts out from a wall goes on an iron trapdoor that is open there, and
   const first = [newer, mushroom]
   const found = match(first, spare, stand, 763)
   assert.deepEqual(on(found), { copper_trapdoor: 'iron_trapdoor', shelf_mushroom: 'sugar_cane' })
-  assert.deepEqual(on(hung(found, first, spare, stand, 763)), { copper_trapdoor: 'oak_trapdoor', shelf_mushroom: 'iron_trapdoor' })
-  // With none it keeps that one, as nothing is to lose its look for the mushroom.
+  const cane = found.shown[1].looks[0].carrier
+  const all = hung(match(first, spare, stand, 763), spare, stand, 763)
+  assert.deepEqual(on(all), { copper_trapdoor: 'oak_trapdoor', shelf_mushroom: 'iron_trapdoor' })
+  // Each of its looks is where one like it was, and what nobody has any longer is free again.
+  assert.ok(all.shown[0].looks.every(l => ['facing', 'open', 'waterlogged'].every(k => l.look.props[k] === l.carrier.props[k])))
+  const used = all.shown.flatMap(s => s.looks.map(l => l.carrier))
+  assert.deepEqual([new Set(used).size, all.free.length, all.free.includes(cane)], [used.length, spare.length - used.length, true])
+  assert.ok(!all.free.some(c => used.includes(c)))
+  // With none, or with one that a shelf needs, it keeps that one: nothing is to lose its look for the mushroom.
   const few = spare.filter(c => c.block !== 'oak_trapdoor')
   const tight = match(first, few, stand, 763)
-  assert.equal(hung(tight, first, few, stand, 763), tight)
+  assert.equal(hung(tight, few, stand, 763), tight)
+  const shelf = block('oak_shelf', [{ ...ledge('west', [13, 0, 0, 16, 16, 16]), props: { open: 'true' } }], { class: 'ShelfBlock' })
+  shelf.why = 'code'
+  const beside = match([...first, shelf], spare, stand, 763)
+  assert.equal(hung(beside, spare, stand, 763), beside)
   // What stands on the ground has no use for it, whatever it takes.
   const lamp = block('shelf_mushroom', [ledge('up', [1, 0, 1, 15, 8, 15])])
   assert.notEqual(on(match([lamp], spare, stand, 763)).shelf_mushroom, 'iron_trapdoor')
