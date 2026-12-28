@@ -65,6 +65,8 @@ pub struct Store {
     /// The trial spawners of the last change of blocks that had any, with their states. The server tells of what is in a block right behind the
     /// block (`ChunkHolder.broadcastChanges`, 26.4.1 jar), and only the state says whether a trial spawner shows its mob (`cages`).
     pub trials: List<(Position, i32)>
+    /// The block the player clicked last with the main hand, for a client that has no lectern (`types.lecterns`). None once it is known to be none with a book.
+    pub used: Position? = none
     /// Whether the client has the pack's recordings of newer sounds, and for the number of each song that has one there the number of the song
     /// that plays it (`registries`).
     pub sounding: bool = false

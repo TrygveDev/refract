@@ -61,9 +61,9 @@ export function moodShown (ctx, heard, mob, { x, z }, at, numbers = [18]) {
 }
 
 /** One swing of the main arm, as the client tells of it. From 26.3 on that is a punch. */
-export function swing (client) {
-  if (client.wire) client.wire.write('arm_animation', { hand: 0 })
-  else client.wave()
+export function swing (client, hand = 0) {
+  if (client.wire) client.wire.write('arm_animation', { hand })
+  else client.wave(hand)
 }
 
 /**

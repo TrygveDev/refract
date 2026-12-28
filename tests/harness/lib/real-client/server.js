@@ -51,13 +51,13 @@ export function worldOf (name) {
 }
 
 /** `beside` are other plugins on the server, as .calcite files. With a `forwardingSecret` only Velocity gets in. */
-export async function calciteServer ({ port, dir, calcite, plugin, beside, settings, operator, logFile, properties, args, forwardingSecret, calciteProperties }) {
+export async function calciteServer ({ port, dir, calcite, plugin, beside, dataPacks, settings, operator, logFile, properties, args, forwardingSecret, calciteProperties }) {
   // Not with `op`: a server that has never seen the name takes it for another player's, in lower case.
   if (operator) {
     fs.mkdirSync(dir, { recursive: true })
     fs.writeFileSync(path.join(dir, 'ops.json'), JSON.stringify([{ uuid: offlineUuid(operator), name: operator, level: 4, bypassesPlayerLimit: false }]))
   }
-  const backend = await startCalcite({ port, calcite, plugin, pluginConfig: settings, beside, dir, gamemode: 'survival', copyLogTo: logFile, properties, args, forwardingSecret, calciteProperties })
+  const backend = await startCalcite({ port, calcite, plugin, pluginConfig: settings, beside, dataPacks, dir, gamemode: 'survival', copyLogTo: logFile, properties, args, forwardingSecret, calciteProperties })
   return translating(backend, { port, dir, feet: -60 })
 }
 

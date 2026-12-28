@@ -67,6 +67,33 @@ export function woodOf (protocol, { type, data }) {
 const FISH = ['cod', 'salmon', 'tropical_fish', 'pufferfish']
 const SWIMS = -1879048192
 
+/** The IDs of the stands that draw a newer mob with the pack from 1.9 on (`MOB_IDS` in engine/textures/looks.calx). Each wears a part of it on its head. */
+const DRAWN = [-1342177280, -1073741825]
+const HEAD = 5
+
+const unseen = (client, id) => Boolean(client.bot.entities[id]?.metadata?.[0] & 0x20)
+
+/** With the pack those stands draw the fish, so its item isn't there. They go where it goes, and each kind has models of its own. */
+async function drawnFish (ctx, heard, at) {
+  const { server, client } = ctx
+  const models = new Map()
+  for (const type of FISH) {
+    const { id, selector } = await summon(ctx, heard, type, { ...at, nbt: ',NoGravity:1b' })
+    const parts = () => Object.values(client.bot.entities).filter(e => e.id >= DRAWN[0] && e.id <= DRAWN[1])
+    const near = e => Math.hypot(e.position.x - client.bot.entities[id].position.x, e.position.z - client.bot.entities[id].position.z) < 1.5
+    const wears = () => parts().map(e => e.equipment[HEAD]).map(i => i ? `${i.name} ${i.metadata}` : 'nothing').sort().join(', ')
+    const right = () => client.bot.entities[id] && parts().length && parts().every(e => near(e) && e.equipment[HEAD] && unseen(client, e.id)) && unseen(client, id) && !client.bot.entities[SWIMS + id]
+    if (!await ctx.until(right, 1500)) ctx.problem(`${type}: the client has ${JSON.stringify({ stands: parts().length, near: parts().filter(near).length, wear: wears(), unseen: unseen(client, id), item: Boolean(client.bot.entities[SWIMS + id]) })}`)
+    if (models.has(wears())) ctx.problem(`${type} looks like ${models.get(wears())}: both wear ${wears()}`)
+    models.set(wears(), type)
+    const before = Math.min(...parts().map(e => e.position.x))
+    await server.ask(`tp ${selector} ${at.x + 2} -59 ${at.z} 90 0`)
+    if (!await ctx.until(() => right() && Math.min(...parts().map(e => e.position.x)) > before + 1, 1500)) ctx.problem(`${type}: its stands stay behind when it goes`)
+    await server.ask(`kill ${selector}`)
+    if (!await ctx.until(() => !client.bot.entities[id] && !parts().length, 3000)) ctx.problem(`${type}: its stands stay when it has died`)
+  }
+}
+
 /** Up to 1.12.2 no mob is a fish, but the items are there. Each is in the hand of a stand that goes where the fish goes, and nobody sees either's body. */
 async function fish (ctx, heard, at) {
   const { server, client } = ctx
@@ -76,9 +103,8 @@ async function fish (ctx, heard, at) {
     // In the right hand on 1.8, and in the left one after it.
     const held = () => stand()?.equipment[ctx.protocol < 107 ? 0 : 1]
     const near = () => stand() && Math.hypot(stand().position.x - client.bot.entities[id].position.x, stand().position.z - client.bot.entities[id].position.z) < 0.4
-    const unseen = of => Boolean(client.bot.entities[of]?.metadata?.[0] & 0x20)
-    const right = () => near() && held()?.name === 'fish' && held().metadata === damage && unseen(id) && unseen(SWIMS + id)
-    if (!await ctx.until(right, 1500)) ctx.problem(`${type}: the client has ${JSON.stringify({ item: held()?.name, damage: held()?.metadata, near: near(), unseen: [unseen(id), unseen(SWIMS + id)] })}`)
+    const right = () => near() && held()?.name === 'fish' && held().metadata === damage && unseen(client, id) && unseen(client, SWIMS + id)
+    if (!await ctx.until(right, 1500)) ctx.problem(`${type}: the client has ${JSON.stringify({ item: held()?.name, damage: held()?.metadata, near: near(), unseen: [unseen(client, id), unseen(client, SWIMS + id)] })}`)
     const before = stand()?.position.clone()
     await server.ask(`tp ${selector} ${at.x + 2} -59 ${at.z} 90 0`)
     if (!await ctx.until(() => right() && stand().position.x > before.x + 1, 1500)) ctx.problem(`${type}: its item stays behind when it goes`)
@@ -139,7 +165,7 @@ export default {
         if (!await ctx.until(() => Math.abs(seen() - right) < 1e-6, 1000)) ctx.problem(`${type}${nbt}: the client's ${look(client, id).type} has ${seen()}, and should have ${right}`)
         await server.ask(`kill ${selector}`)
       }
-      if (ctx.protocol < 393) await fish(ctx, heard, at)
+      if (ctx.protocol < 393) await (ctx.options.packs && ctx.protocol >= 107 ? drawnFish : fish)(ctx, heard, at)
       // The next stage would take a dying one for its own.
       await ctx.until(() => !client.bot || !Object.values(client.bot.entities).some(e => e !== client.bot.entity && e.name && e.type !== 'player'), 2000)
     } finally {
