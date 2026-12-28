@@ -63,6 +63,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - Who rides a nautilus on 1.20.5 to 1.21.10 opens its window with the inventory key, sees its hearts and the bar, dashes with the jump key and sits as high as on 26.4.1. The keys did nothing for it (#793).
 - With the pack, cushions look like cushions on 1.9 to 26.2, in all 16 colors and for who sits on them too. They were carpets (#792).
 - Endermen, shulkers, dragon eggs and who eats a chorus fruit leave their line of purple sparks on 1.8 to 26.2 again. The newest server leaves that to the game, and an older one drew nothing (#786).
+- A cushion on a fence throws no shadow on the ground any more on 1.8 to 1.19.3, as on 26.4.1.
 - Cushions are as high as they are on 26.4.1 for players on 1.9 to 1.19.3, with or without the pack. They were flat as a carpet. And from 1.20.2 to 1.21.1 players sit on top of it, not a quarter of a block too low (#694).
 - From 1.13 on, a command that names a newer item, block or mob is no longer red while it is typed, and its name completes. The command always worked, it only looked wrong (#674).
 - Wind charges are white and don't burn on 1.8 either. They were small fireballs with flames and smoke. And a shulker's bullet flies straight there, where it sank between two moves.
