@@ -123,6 +123,9 @@ test('what lies on any side shows fewer of them where there is no room for all',
   assert.deepEqual([64, 63, 22, 21, 7, 6].map(n => drawn(n)), [[64, false, 0], [22, true, 0], [22, true, 0], [7, true, 0], [7, true, 0], [0, undefined, 1]])
   // A block that comes later goes before the sides nobody needs.
   assert.deepEqual(drawn(64, [block('late', [look({ name: 'late' })])]), [22, true, 0])
+  // Nor does a crop give up an age for those, from 1.19 on.
+  const aged = protocol => match([vein], free(64).map((c, i) => i ? c : { ...c, block: 'carrots', goes: c.is }), () => now, protocol).shown[0].fewer
+  assert.deepEqual([758, 759].map(aged), [false, true])
 })
 
 test('crops lend the ages that look like another, though they are aimed at a little higher', () => {
