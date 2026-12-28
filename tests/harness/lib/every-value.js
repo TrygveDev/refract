@@ -131,7 +131,9 @@ const NEVER = [
   // A painting is one of the server's list. 26.4 reads no other, and no server sends one.
   [/^set_creative_slot$/, /<painting\/variant>(@|\.~)/, pick => pick !== 'id'],
   // A chest that only opens for an item with a component 26.4 has under another name.
-  [/^set_creative_slot$/, /<lock>$/, pick => /swing_animation/.test(JSON.stringify(pick))]
+  [/^set_creative_slot$/, /<lock>$/, pick => /swing_animation/.test(JSON.stringify(pick))],
+  // 26.4.1 has 25 songs. Behind them a player's game has the pack's recordings of newer ones (`with_recordings`), which only a jukebox plays and no disc has.
+  [/^set_creative_slot$/, /<jukebox_playable>.*songId$/, pick => pick >= 25]
 ]
 /** Whether a player's game could send this case. */
 export const isSent = ({ packet, at, pick }) => !NEVER.some(([name, where, which]) => name.test(packet) && where.test(at) && (!which || which(pick)))
