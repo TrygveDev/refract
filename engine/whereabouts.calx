@@ -43,6 +43,9 @@ impl Moves {
         return id == self.step or id == self.step_and_look or id == self.path or id == self.cart or id == self.teleport
     }
 
+    /// Whether packet `id` moves a mob or only turns it.
+    pub fn has_or_turns(self, id: i32) -> bool { return id == self.look or self.has(id) }
+
     /// Where a mob that was at `from` is after packet `id`, which `r` has read the mob's number of. The same place if the packet moves nobody.
     /// A step is counted from `base`: where the mob came, or where the last of these packets but a teleport left it. The game keeps that place by itself
     /// (`ClientPacketListener.handleTeleportEntity`, 26.4.1 jar), and the server sends a teleport and then a step to the same place for some entities, such as a cushion.

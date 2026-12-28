@@ -15,10 +15,12 @@
 module steps.s777_778.brews
 
 import std.nbt.{Tag}
-import steps.s777_778.shelved.{POTIONS as NAMES}
 import steps.s777_778.unseen.{compound, said}
 import wire.{MAX_STRING, Reader, Writer}
 import words.lookup.{Known, find}
+
+/// The `potion` registry of 26.4 (registry report).
+pub const NAMES: str = "water mundane thick awkward night_vision long_night_vision invisibility long_invisibility leaping long_leaping strong_leaping fire_resistance long_fire_resistance swiftness long_swiftness strong_swiftness slowness long_slowness strong_slowness turtle_master long_turtle_master strong_turtle_master water_breathing long_water_breathing healing strong_healing harming strong_harming poison long_poison strong_poison regeneration long_regeneration strong_regeneration strength long_strength strong_strength weakness long_weakness luck slow_falling long_slow_falling wind_charged weaving oozing infested freezing long_freezing"
 
 /// 26.4's items with a potion in them (registry report), and how much of its time each gives (`potion_duration_scale` of the item).
 const SPLASH: i32 = 1467

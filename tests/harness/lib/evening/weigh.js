@@ -27,7 +27,7 @@ function weigh (xlate, protocol, stream, beside = []) {
     child.stderr.on('data', d => { err += d })
     child.stdin.on('error', () => {})
     child.on('error', reject)
-    child.on('close', code => resolve({ code, err: err.slice(0, 500), rows: Buffer.concat(out).toString().trim().split('\n').map(l => l.split(' ').map(Number)) }))
+    child.on('close', code => resolve({ code, err: err.slice(0, 500), rows: Buffer.concat(out).toString().trim().split('\n').map(l => l.split(' ').map((n, i) => i === 2 ? n / 1000 : Number(n))) }))
     child.stdin.end(stream)
   })
 }
@@ -75,6 +75,9 @@ export async function weighAll ({ xlate, record, clients, times = 1, steps = 6, 
   const frameAt = i => frames[i < frames.length ? i : begins + (i - frames.length) % (frames.length - begins)]
   const nameOf = i => { const { id } = frameAt(i); return names[i < begins ? 'configuration' : 'play']['0x' + id.toString(16).padStart(2, '0')] ?? String(id) }
   const said = i => `${nameOf(i)} of ${frameAt(i).payload.length} bytes, ${during(i)}`
+  // Once they are in, until they leave: from the first thing they do on. Old recordings don't say when that was.
+  const [first, last] = [doing[1], doing.at(-1)]
+  const stay = first?.[2] ? { from: first[0], to: last[0], ticks: (last[2] - first[2]) / 50 } : null
   log(`${frames.length} packets, ${mb(once.length)} MiB, ${doing.length} activities`)
   const all = {}
   for (const protocol of clients) {
@@ -101,15 +104,23 @@ export async function weighAll ({ xlate, record, clients, times = 1, steps = 6, 
     all[protocol] = w
     if (crowd) {
       const others = Array.from({ length: crowd - 1 }, (_, i) => clients[(clients.indexOf(protocol) + 1 + i) % clients.length])
-      const there = (await weigh(path.resolve(xlate), protocol, stream, others)).rows.slice(1).map(r => r[2])
+      const among = (await weigh(path.resolve(xlate), protocol, stream, others)).rows.slice(1)
+      const there = among.map(r => r[2])
       w.crowd = { players: crowd, ...spread(there), all: sum(there) }
+      if (stay) w.stay = { packets: stay.to - stay.from, ticks: Math.round(stay.ticks), kinds: byName(among.slice(stay.from, stay.to), i => nameOf(i + stay.from)).sort((a, b) => b.micros - a.micros) }
     }
     log(`${gameVersionOf(protocol)}: ${mb(w.start)} MiB before the first packet, with ${mb(w.takenAtStart)} taken; held ${w.held.map(mb).join(', ')} at each quarter, ${mb(w.most)} at most; taken ${w.taken.map(mb).join(', ')}${w.fault ? `; ${w.fault}` : ''}`)
-    log(`    a packet took ${w.micros.middle} µs in the middle, ${w.micros.p99} at the 99th of 100, ${w.micros.p999} at the 999th of 1,000, ${w.micros.longest} at most, ${(w.micros.all / 1000).toFixed(0)} ms in all`)
-    if (w.crowd) log(`    among ${crowd} players ${w.crowd.middle} µs, ${w.crowd.p99}, ${w.crowd.p999} and ${w.crowd.longest}, ${(w.crowd.all / 1000).toFixed(0)} ms in all: ${(w.crowd.all / w.micros.all).toFixed(1)} times as long as alone`)
+    const us = n => n < 10 ? n.toFixed(1) : n.toFixed(0)
+    log(`    a packet took ${us(w.micros.middle)} µs in the middle, ${us(w.micros.p99)} at the 99th of 100, ${us(w.micros.p999)} at the 999th of 1,000, ${us(w.micros.longest)} at most, ${us(w.micros.all / 1000)} ms in all`)
+    if (w.crowd) log(`    among ${crowd} players ${us(w.crowd.middle)} µs, ${us(w.crowd.p99)}, ${us(w.crowd.p999)} and ${us(w.crowd.longest)}, ${us(w.crowd.all / 1000)} ms in all: ${(w.crowd.all / w.micros.all).toFixed(1)} times as long as alone`)
+    if (w.stay) {
+      const [n, whole] = [w.stay.ticks, sum(w.stay.kinds.map(k => k.micros))]
+      log(`    once in, for ${(n / 20).toFixed(0)} s: ${(w.stay.packets / n).toFixed(1)} packets and ${us(whole / n)} µs of each tick, of which`)
+      for (const k of w.stay.kinds.slice(0, kinds)) log(`    ${us(k.micros / n).padStart(7)} µs ${(100 * k.micros / whole).toFixed(1).padStart(5)} %  ${k.name}: ${(k.count / n).toFixed(2)} a tick of ${us(k.micros / k.count)} µs`)
+    }
     if (w.turns.all) log(`    in loop turns ${w.turns.middle}, ${w.turns.p99}, ${w.turns.p999} and ${w.turns.longest}, ${(w.turns.all / 1e6).toFixed(1)} million in all`)
     for (const [d, what] of w.grew) log(`    +${mb(d)} MiB: ${what}`)
-    for (const [d, what] of w.dearest) log(`    ${d} µs: ${what}`)
+    for (const [d, what] of w.dearest) log(`    ${us(d)} µs: ${what}`)
     const whole = w.kinds.reduce((a, k) => a + k.whole, 0)
     log(`    ${whole} of ${packets.length} packets went on as they were. By kind, the dearest first: how many, their share of the turns and of the time`)
     for (const k of w.kinds.slice(0, kinds)) log(`    ${String(k.count).padStart(7)} ${(100 * k.turns / (w.turns.all || 1)).toFixed(1).padStart(5)} % ${(100 * k.micros / w.micros.all).toFixed(1).padStart(5)} %  ${k.name}${k.whole ? `, ${k.whole} as they were` : ''}`)

@@ -1032,7 +1032,7 @@ with the thirteen stages from `storage` on.
 | `stacks` | Sixteen stacks with all they carry: an enchanted, named and worn sword, a filled shulker box and bundle, potions, tipped arrows, books, trimmed armor, rockets, a loaded crossbow, netherite, a mace, wind charges and a goat horn. Each is taken, put down, shift-clicked, swapped with number keys and the off hand, split, dragged, collected with a double click, thrown out and picked up. The server's stack is the same afterwards to the last component. The report counts the clicks the server had to correct. |
 | `wearing` | Copper and netherite armor, a turtle helmet, elytra, trimmed and dyed armor, heads and a shield go on with the use button, by hand and with a shift click, and come off again. A helmet used with another one on changes places with it. A second client sees each of them on the player as it should, and sees them gone. |
 | `bundle` | A bundle in the player's own window takes in stone and logs with the button the client's version has for it, gives them back on a right click, also from the cursor, changes round with a stack from 1.17 on, and keeps what it holds as it is moved. Up to 1.16.5 its lines say after each step what is in it, as every stage asks of a bundle and, up to 1.10.2, of a box. `read-boxes.json` has six of them for [Mojang's own client](REAL_CLIENTS.md). |
-| `shelves` | Books go into all six spots of a chiselled bookshelf and out again, six kinds of item into a decorated pot that is then broken, and stacks are swapped on the three spots of a shelf, one at a time and all at once with power. On a version without the block the bot uses the item in hand as well, as that game does. Nothing is lost, doubled, thrown or eaten. After each swap a client without shelves is shown what lies there now (`engine/steps/s777_778/shelves.calx`): each thing in its place from 1.19.4 on, as many as there are before, and none once the shelf is gone. With `--packs` the display that shows the shelf itself isn't one of them. 1.21.9 to 26.3, which have shelves, are shown a spear and snow bricks there if they don't know them. |
+| `shelves` | Books go into all six spots of a chiselled bookshelf and out again, six kinds of item into a decorated pot that is then broken, and stacks are swapped on the three spots of a shelf, one at a time and all at once with power. On a version without the block the bot uses the item in hand as well, as that game does. Nothing is lost, doubled, thrown or eaten. After each swap a client without shelves is shown what lies there now (`engine/steps/s777_778/shelves.calx`): each thing in its place from 1.19.4 on, as many as there are before (held by a stand from 1.9 on, or dropped), and none once the shelf is gone. With `--packs` the display that shows the shelf itself isn't one of them. 1.21.9 to 26.3, which have shelves, are shown a spear and snow bricks there if they don't know them. |
 | `used-once` | 28 blocks that an older client has as another one are clicked with a pearl, a lava or water bucket, a snowball, a bow or food in the hand: once as a click that ends there, and once as the older game does it, which goes on and uses the item too. The player and the block are the same afterwards. Where a block takes no click, the item works. The same with a pearl in the other hand, and with mobs that take an item: an allay, an axolotl, a tadpole, a goat and a happy ghast. |
 | `creative` | A creative player moves stacks with a model, a stack size, colors, data of a plugin's own, things inside and more, and splits one. The server has them afterwards exactly as they were. Up to 1.20.4 the player also takes a sword with sharpness 1000 from a saved hotbar, and stays. |
 | `pick-block` | Up to 1.21.3: a creative player middle clicks on eight newer blocks, among them a slab, a wall and a chest, which the game answers by putting the stand-in in the hotbar. The server has the real block there, and the client shows it as it shows any other of that kind. A second click on the same block takes the first one in hand and leaves the other slot empty. The stand-in itself, taken out of the creative window, stays what it is. Mojang's own client plays `tests/harness/scenes/pick-block.json`. |
@@ -1779,15 +1779,17 @@ It takes `--at-once` and `--only` as `evening.js` does, and then says when the f
 
 | Option | What it is for |
 |---|---|
-| `--perf 60` | Looks for so many seconds at what the server spends its time on, with Linux's `perf`: `perf.txt` in the run's file has the share of every function, and `perf-lines.txt` where in the plugin's six dearest functions the time goes, instruction by instruction. Then for half as long at who called whom on the server's thread: `perf-callers.txt` has how long each function ran together with what it called, and for whom libc and the system copied, cleared and read clocks. |
+| `--perf 60` | Looks for so many seconds at what the server spends its time on, with Linux's `perf`: `perf.txt` in the run's file has the share of every function, and `perf-lines.txt` where in the plugin's six dearest functions the time goes, instruction by instruction. Then for half as long at who called whom on the server's thread: `perf-callers.txt` has how long each function of the plugin ran together with what it called, and for whom libc, the system and what Calx puts in every program copied, cleared, allocated, gave back and read clocks. |
 | `--steady 8` | Fails with `KEEPS GROWING`, the limit and by how much it was passed, if the server has over 8 MiB more for each player in the last quarter than in the second. [Every night does it](#the-two-evenings-of-every-night). |
 | `--town` | Not the usual evening: everybody takes the pack with the newer textures and runs through a town of newer blocks. From 1.9 on the nearest of them have displays or armor stands over their stand-ins. |
 | `--packs` | Everybody takes the pack with the newer textures, which an owner has on from the start. The usual evening has it off. `evening-pair.js --packs after` says what it costs. |
 | `--among 30` | So many peaceful newer mobs, of ten kinds, walk about the village, and everybody takes the pack. `evening-pair.js --among 30 --settings-before newer_mobs=0` says what their looks cost. |
 | `--at-once` | Everybody joins in the same second, as after a restart. |
+| `--apart 320` | The houses are so many blocks from each other that nobody sees another player, and each has a street of its own. |
+| `--chunks` | Says how many of the chunks somebody of the same version had got before with the same bytes, how long ago, and how many of them a store of 4, 16 or 64 MiB would still have had. |
 | `--record` | Keeps what the server sent the first 26.4.1 player, for `weigh.js` and `xlate`. Such a file has the game's world, registries and recipes in it: never put it in the repository or in an artifact. |
 | `--weigh` | Sends that through the translator for each older version, in a heap like the one Calcite gives a player: what the heap holds, how long a packet takes, and which were the largest and the dearest, and which kinds of packet the time goes to. `weigh.js` does the same with a file you kept. Without `--record`, and always on GitHub, the recording lies in a temporary folder outside the one that is uploaded, and goes when the program ends. |
-| `--crowd 18` | With `--weigh`: among so many players who get each packet in turn, so that little is still in the processor's cache. With `--perf` also function by function. |
+| `--crowd 18` | With `--weigh`: among so many players who get each packet in turn, so that little is still in the processor's cache. It says too which kinds of packet a player costs the most for in a tick. With `--perf` also function by function. |
 | `--count 1.8.9` | With `--weigh`: the instructions of each function, counted by valgrind, which are the same every time. A large copy counts as it costs, and not as an instruction for each byte (`LOOPS` in `lib/evening/weigh.js`). |
 | `--against main` | With `--weigh`: whether each version gets the same bytes from the engine of that branch or commit for this evening, and with `--count` how many instructions each of the two takes. For a change that only makes something cheaper. |
 
@@ -1844,6 +1846,34 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
   Don't lay the numbers of two runs beside each other: the same `325b579dd` took 7.4 µs a call on one machine and 12.9 on another.
 - **More than 20 ms in one call** costs a player the connection. It happened 13 times in 86 evenings with 268 million calls
   ([what is known](ROADMAP.md#remaining-work)), and in none of the 37 million calls of the evenings with 50 and 100.
+
+### Many older players, near each other and far apart
+
+*Measured* on 28 December 2026 on `936aaa0b4`, four minutes for each row and each on a machine of its own with 4 processors, the players on the same machine. In a village they build, fight, stroll and open chests around
+each other (`--only build,chest,fight,stroll`). Far apart they do the same with 320 blocks between their houses (`--apart 320`). The usual evening also flies over new land and goes to the Nether.
+No call was over its time, nobody on a server with Refract was thrown out, and the log had no errors.
+
+| Who plays | A tick | Refract in it | Calls in a tick, and each | The server's memory, first and last quarter | The same on 26.4.1 without Refract |
+|---|---|---|---|---|---|
+| 20 in a village | 18 ms | 7.8 ms | 827 of 10.1 µs | 267 and 299 MiB | 4.2 ms |
+| 50 in a village | 44 ms | 20.9 ms | 3,411 of 6.2 µs | 393 and 436 MiB | 8.2 ms |
+| 100 in a village | 131 ms | 58.8 ms | 8,309 of 6.2 µs | 659 and 689 MiB | 61 ms, with the machine 95 % busy |
+| 20, the usual evening | 45 ms | 7.3 ms | 948 of 7.9 µs | 890 and 959 MiB | |
+| 50, the usual evening | 119 ms | 28.3 ms | 3,253 of 8.6 µs | 1,225 and 1,216 MiB | |
+| 100, the usual evening | 298 ms | 85.2 ms | 6,578 of 9.8 µs | 1,397 and 1,550 MiB | |
+| 20 far apart | 54 ms | 3.3 ms | 394 of 8.3 µs | 1,057 and 1,091 MiB | 45 ms |
+| 50 far apart | 131 ms | 7.7 ms | 1,008 of 7.5 µs | 2,196 and 2,084 MiB | 125 ms |
+| 100 far apart | 646 ms | 62.2 ms | 1,884 of 21.7 µs | 2.6 and 3.9 GiB | not played: twice the console was too slow while the houses were built |
+
+Runs 52240275665 (the village), 52240279768 (the usual evening, and the village without Refract) and 52242912728 (far apart).
+
+- **Far apart nearly all of it is the server's own work** for the land and the mobs around each player. In a village most of what is dear is what the others do, since everybody is told about everybody.
+- **Where the server's thread spends a tick with 50 in a village** (39 ms, `--perf` in the first run): 15 ms in Refract, of which 3 only to find the next step that wants a packet, up to 11 in Calcite's own game and network,
+  5 in what Calcite does around each call of a plugin, 5 in libc, which copies and clears for all of them, and 2 in giving out memory and taking it back.
+- **What is dear for one older player there**, among 18 others (`--weigh --crowd 18`, mean of six versions): 171 µs of a tick, of which velocities take 14 %, entity data 13, small moves 11, world events 9 and equipment 9. Chunks take 2 to 5 %
+  in a village and 30 to 42 % in a usual evening.
+- **With 100 this machine is too small** for the server and its players together, in all three. After two minutes 95 of them were in the village, 42 in the usual evening and 39 far apart. There the longest call took 90 ms by the
+  clock on the wall. Calcite counts only the time a call ran, and none was over its 20 ms, so something else had the processor meanwhile.
 
 ### Players at every height
 
@@ -1941,13 +1971,14 @@ With the pit, the tree, the village and the rest no line waited longer than 0.29
 
 ### The light of newer blocks
 
-What a game makes of the light it is sent ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)) only its pictures show. Three scenes, all at night:
+What a game makes of the light it is sent ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)) only its pictures show. Four scenes, all at night:
 
 | Scene | What it does |
 |---|---|
 | `newer-lights.json` | A candle, a stone beside it, a lightning rod, a torch beside that and gone again, glow berries, the same picked, a campfire, 81 candles, and all of it gone, each where four chunks meet. The later pictures wait six seconds, since up to 1.13.2 a chunk that comes again for its light can be five seconds late |
 | `newer-lights-number.json` | The light the game itself shows (F3) one block beside a candle, two candles, the same after the player was away, a campfire and glow lichen: 2, 5, 5, 14 and 6. With `-f pack=yes` for 1.9.4 to 1.13.2 |
 | `newer-lights-last.json` | A campfire and a candle for three minutes, in which the games up to 1.13.2 go over the light of a chunk that came again |
+| `glow-that-goes.json` | Glow lichen, a campfire, an enchanting table, two candles and glow berries, each put down and dug up by the player, berries that came with their chunk, and a new floor of 256 blocks of glowstone from the chunk beside. The names of the pictures say the number the game has to show (F3). Without the pack a candle is a torch up to 1.13.2, and as bright |
 
 ```sh
 gh workflow run real-client.yml --ref <branch> -f versions=1.8.9,1.12.2,1.13.2,1.14.4,1.16.5,1.20.1 -f control=false -f scenario=tests/harness/scenes/newer-lights.json
