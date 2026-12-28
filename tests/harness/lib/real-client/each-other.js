@@ -55,6 +55,7 @@ const POSES = [
   { name: 'invisible, with a helmet', commands: (who, x) => [`setblock ${block(x, 0)} minecraft:air`, ...wears(who, { head: 'copper_helmet' }), `effect give ${who} invisibility 20 0 true`], after: (who) => [`effect clear ${who}`, `clear ${who}`] },
   { name: 'glowing', commands: (who) => [`effect give ${who} glowing 20 0 true`], after: (who) => [`effect clear ${who}`] },
   rides('in a cherry boat', 'cherry_boat', ',Rotation:[0f,0f]'),
+  rides('in a poplar boat with a chest', 'poplar_chest_boat', ',Rotation:[0f,0f]'),
   rides('on a horse', 'horse', SADDLE),
   rides('on a camel', 'camel', SADDLE),
   rides('on a happy ghast', 'happy_ghast', ',equipment:{body:{id:"minecraft:blue_harness",count:1}}'),
