@@ -97,7 +97,7 @@
     {"wait": 900},
     {"cut": 1},
     {"expect": "block 16 -60 6 minecraft:icicle"},
-    {"look": [16.5, 1, 6.3], "stand": [16.5, 0, 4]},
+    {"stand": [16.5, 0, 4], "look": [16.5, 1, 6.3]},
     {"wait": 700},
     {"shot": "one put down"},
     {"stand": [19.5, 0, 4.7], "look": [19.5, 4, 6.4]},
