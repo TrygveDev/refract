@@ -158,13 +158,17 @@ Measured against 0.3.0 with bots, both in turn on the same machine of GitHub's.
 
 ### What we tested
 
-<!-- The round on the commit with the version isn't in here yet. What stands here is from before it. Played on main at c2c22126f: runs 52239769005 (all versions, real games, dropped in, the update) and 52239825067 (an evening, beside mobs, first players, Velocity). On 6385a534f before that: 52231335400 (no network, glibc 2.34, the kill, packs of others) and 52231318467 (the hour). The Bedrock plugin and the pinned Calcite (52220535652) were on 325b579dd. Whoever makes the release plays the same with the final file, and takes this line away. -->
-On the newest stable Calcite, 1.0.2:
+This very file, on the newest stable Calcite, 1.0.2:
 
+- **Mojang's own game on all 52 versions**: a visit each to a server with nothing set up. The one on 1.21.6 was played twice. Both times all of it worked, but the game's sound engine wrote `Stop: Invalid name parameter.` in its own log around leaving and joining again. That version has done so on Mojang's own server too.
 - **Bots on all 52 versions, on Linux and on Windows**: a whole session each.
-- **Mojang's own game on 12 versions**, 21 checks each, and online login at a login service of our own.
-- **Dropped into an empty server** on Linux x64, Linux ARM64 and Windows, and put in the place of 0.3.0: settings stay, every pack is made anew, each player fetches it once, and a server that is killed in the middle makes them right at the next start.
+- **Online login** at a login service of our own and not Mojang's.
+- **Dropped into an empty server** on Linux x64, Linux ARM64 and Windows, restarted, and put in the place of 0.3.0.
+
+Earlier builds of this version, from the same day, and not this file:
+
 - **Without a network** at the first start: players get the usual stand-ins, and the packs come once it is back.
+- **A server that is killed** while it makes its packs makes them right at the next start.
 - **On a Linux with glibc 2.34**, in a container of AlmaLinux 9.
 - **Behind Velocity**, beside a resource pack of the server's own and one of another plugin, and beside a Bedrock plugin with bots.
 - **An hour with 21 players of 21 versions** who build, fight, travel between worlds, die, leave and come back: nobody was thrown out, and the memory stayed where it was.
@@ -173,4 +177,4 @@ On the newest stable Calcite, 1.0.2:
 Not tried: an ARM server of one's own (GitHub's were), a real Bedrock game, real accounts on more than four versions, and Windows on a processor without AVX2.
 
 SHA-256 of `refract.calcite`  
-`<the final file's>`
+`74c0ea21a5123b795eec3532a7247cca2de4026670fd96b7544b66fb7922fade`
