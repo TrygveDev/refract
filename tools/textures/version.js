@@ -123,7 +123,7 @@ export async function make (entry, world, minecraftData) {
   const moved = id => { const { is } = at(id); return is.moved || (is.solid && shaped && hasShape(stateOf(id)[0])) }
   // What a display shows can be off its place as the game's own is. An older game has little under what stands so that a display would hide.
   const along = (id, look) => { const { is } = at(id); return !stands && leans(is) === leans(look.is) ? leans(is) : 0 }
-  const lay = (left, most) => coated({ newest, client, left, under: drawn, at, code, moved, along, whole: stands, beneath: beneath({ client, chosen, protocol, down: below(protocol) }), writes: protocol >= WRITES, most })
+  const lay = (left, most) => coated({ newest, client, left, under: drawn, at, code, moved, along, whole: stands, beneath: beneath({ newest, client, chosen, protocol, down: below(protocol) }), writes: protocol >= WRITES, most })
   // Displays cost a game little, so there a block needn't be on a carrier that acts otherwise.
   if (chosen && !stands) {
     const better = betterUnder(chosen.shown, off => lay(off, SHOWS).coats, at)
