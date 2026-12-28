@@ -24,8 +24,10 @@
 /// For many uses the server moves the player's arm: bone meal on a plant, an animal that is fed, an item that is dropped
 /// (`InteractionResult.SUCCESS_SERVER`). Many games have moved it already, for bone meal all but 26.1. A game starts no swing before the last one is half over
 /// (`LivingEntity.swing`), so on a fast line nobody sees that it is told twice, and on a slow one the arm moves twice. So a swing of the
-/// server's right behind one of the client's own stays here. Any other one the client answers, and that goes no further either: the server would
-/// take it for a punch, show others the arm once more, and empty the charge of the next hit (`ServerGamePacketListenerImpl.handlePunch`).
+/// server's right behind one of the client's own stays here, if it is of the same arm. With a lantern in the main hand and a torch in the other, a
+/// game that doesn't know the lantern as a block puts the torch down and moves that arm. The one with the lantern hasn't moved yet, so it is told.
+/// Any swing it is told of the client answers, and that goes no further either: the server would take it for a punch, show others the arm once
+/// more, and empty the charge of the next hit (`ServerGamePacketListenerImpl.handlePunch`).
 ///
 /// All this is at the server's end of the chain and in the server's format.
 module own_hands
@@ -162,8 +164,9 @@ pub struct Doings {
     // How many swings of the arm the client will tell of that it was told of, and when it was told of the last.
     echoes: i32 = 0
     told_at: i64 = 0
-    // When its game last moved the arm by itself.
+    // When its game last moved an arm by itself, and which, 0 for the main one and 1 for the other.
     moved_at: i64 = 0 - UNANSWERED
+    moved: i32 = 0
     // Whether the player holds the sneak key.
     sneaking: bool = false
 }
@@ -248,14 +251,16 @@ impl OwnHands {
         }
     }
 
-    /// Looks at the client's packet `id` as it comes at tick `now`. Returns whether it stops here.
-    pub fn stops(self, d: mut Doings, id: i32, now: i64) -> bool {
+    /// Looks at the client's packet `id` with `body` as it comes at tick `now`. Returns whether it stops here.
+    pub fn stops(self, d: mut Doings, id: i32, body: List<u8>, now: i64) -> bool {
         if id != self.swung { return false }
         // Of a use on a block, or of one in the air behind it, the client has told before.
         d.fresh = false
         if now - d.told_at > UNANSWERED { d.echoes = 0 }
         if d.echoes == 0 {
             d.moved_at = now
+            var r = Reader.new(body.copy())
+            d.moved = arm(mut r)
             return false
         }
         d.echoes -= 1
@@ -269,7 +274,7 @@ impl OwnHands {
         // One that can't be read is reported by the step that reads it.
         let ok(who) = r.varint() else return false
         if who != d.player { return false }
-        if now - d.moved_at <= HALF_A_SWING { return true }
+        if now - d.moved_at <= HALF_A_SWING and arm(mut r) == d.moved { return true }
         d.swings(now)
         return false
     }
@@ -373,6 +378,11 @@ impl OwnHands {
         }
         return none
     }
+}
+
+// The arm that `r` says next, 0 for the main one and 1 for the other. 1.8 has one, and says nothing of it.
+fn arm(r: mut Reader) -> i32 {
+    return if let ok(hand) = r.varint() { hand } else { 0 }
 }
 
 // The number of the sound of `item` poured out, plus one, if it is a bucket with a creature in it.
@@ -495,7 +505,7 @@ fn a_block_the_game_does_nothing_with_is_heard_and_swings_the_arm() ! Error {
         assert(old.hears(mut d, 2, login.copy().into_bytes(), mut chance).is_empty() and d.player == 9)
         d.uses.push(Use { at: Position { x: 20, y: -61, z: -5 }, beside: on, item: if hand == 0 { given(PLANKS) } else { -1 }, other: if hand == 1 { given(PLANKS) } else { -1 }, sequence: 1 })
         d.fresh = true
-        if swings { assert(not old.stops(mut d, 0, 0)) }
+        if swings { assert(not old.stops(mut d, 0, [0], 0)) }
         if airs {
             var r = Reader.new([u8.wrap(hand), 1])
             try old.follow(mut d, Hands.new(), 1, mut r)
@@ -504,41 +514,48 @@ fn a_block_the_game_does_nothing_with_is_heard_and_swings_the_arm() ! Error {
         let got = old.hears(mut d, 0, block.copy(), mut chance)
         assert(got.len() == gets, "{hand} {swings} {airs}: {got.len()}")
         if gets == 0 {
-            assert(not old.stops(mut d, 0, 0))
+            assert(not old.stops(mut d, 0, [0], 0))
             continue
         }
         assert(got[0].id == 1 and got[1].id == 4 and got[1].body == [9, u8.wrap(hand), 1, 6])
         // The client says that its arm swung, once, and after that means it.
-        assert(not old.again(mut d, got[1].id, got[1].body, 0) and not old.stops(mut d, 1, 0) and old.stops(mut d, 0, 0) and not old.stops(mut d, 0, 0))
+        assert(not old.again(mut d, got[1].id, got[1].body, 0) and not old.stops(mut d, 1, [], 0) and old.stops(mut d, 0, [u8.wrap(hand)], 0) and not old.stops(mut d, 0, [u8.wrap(hand)], 0))
     }
 }
 
 @test
 fn an_arm_that_moves_already_is_not_moved_again() ! Error {
     let old = own_hands(767, NEWEST, ["login", "respawn", "swing_animation"], ["block_place", "use_item"], ["arm_animation"])!
-    let arm = |who: i32| {
+    let swing = |who: i32, hand: i32| {
         var w = Writer.new()
-        for n in [who, 0, WHACK, SWING_TICKS] { w.varint(n) }
+        for n in [who, hand, WHACK, SWING_TICKS] { w.varint(n) }
         w.into_bytes()
     }
-    // How many ticks after the client's own swing the server's comes, whose arm it moves, and whether it stops here.
-    for (ticks, who, stops) in [(0i64, 9, true), (1, 9, true), (2, 9, true), (3, 9, false), (1, 8, false)] {
+    // What the client says of its own swing, how many ticks after it the server's comes, whose arm that moves and which, and whether it stops here.
+    let cases: List<(List<u8>, i64, i32, i32, bool)> = [
+        ([0u8], 0i64, 9, 0, true), ([0u8], 1, 9, 0, true), ([0u8], 2, 9, 0, true), ([0u8], 3, 9, 0, false), ([0u8], 1, 8, 0, false),
+        // 1.8 doesn't say which arm.
+        ([], 1, 9, 0, true),
+        // The torch in the other hand went down first, and then the lantern in the main one. The other way round is no different.
+        ([1u8], 1, 9, 0, false), ([0u8], 1, 9, 1, false), ([1u8], 1, 9, 1, true),
+    ]
+    for (said, ticks, who, hand, stops) in cases {
         var d = Doings { player: 9 }
-        assert(not old.stops(mut d, 0, 40))
-        assert(old.again(mut d, 2, arm(who), 40 + ticks) == stops, "{ticks} {who}")
+        assert(not old.stops(mut d, 0, said, 40))
+        assert(old.again(mut d, 2, swing(who, hand), 40 + ticks) == stops, "{ticks} {who} {hand}")
         // The client answers for its own arm alone, and only what it was told of.
-        assert(old.stops(mut d, 0, 50) == (who == 9 and not stops), "{ticks} {who}")
-        assert(not old.stops(mut d, 0, 51))
+        assert(old.stops(mut d, 0, [u8.wrap(hand)], 50) == (who == 9 and not stops), "{ticks} {who} {hand}")
+        assert(not old.stops(mut d, 0, [u8.wrap(hand)], 51))
     }
     // A swing that the game leaves to the server, however slow the line is. Two of them in a row have two answers.
     var d = Doings { player: 9 }
-    assert(not old.again(mut d, 2, arm(9), 10) and not old.again(mut d, 2, arm(9), 14))
-    assert(old.stops(mut d, 0, 20) and old.stops(mut d, 0, 24) and not old.stops(mut d, 0, 25))
+    assert(not old.again(mut d, 2, swing(9, 0), 10) and not old.again(mut d, 2, swing(9, 0), 14))
+    assert(old.stops(mut d, 0, [0], 20) and old.stops(mut d, 0, [0], 24) and not old.stops(mut d, 0, [0], 25))
     // An answer that never comes isn't waited for.
-    assert(not old.again(mut d, 2, arm(9), 30) and not old.stops(mut d, 0, 131))
+    assert(not old.again(mut d, 2, swing(9, 0), 30) and not old.stops(mut d, 0, [0], 131))
     // The arm of the last world is no longer the player's.
     d.clear()
-    assert(not old.again(mut d, 2, arm(9), 132))
+    assert(not old.again(mut d, 2, swing(9, 0), 132))
 }
 
 @test

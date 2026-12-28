@@ -259,7 +259,7 @@ export class ModernDriver {
     this.send('block_dig', packet)
   }
 
-  wave () { this.send(this.swing, { hand: 'main_hand' }) }
+  wave (hand = 0) { this.send(this.swing, { hand: ['main_hand', 'off_hand'][hand] }) }
 
   /** Start, a swing each tick, the finish, and the client's own removal. */
   async dig (pos, { face = 1, ms }) {
