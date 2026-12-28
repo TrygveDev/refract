@@ -1,0 +1,29 @@
+/// A shulker's bullet, and a wind charge, which comes as one (`steps.s764_765`), for 1.8. Both fly straight on at the speed they have, and 1.8 has nothing that does without burning.
+/// They are its snowball there, which is as white and as small, but falls by 0.03 more each tick (`EntityThrowable.onUpdate`, 1.8.9 jar): a block and a half before the server says where a
+/// wind charge is, every tenth tick. So it gets its speed again with each tick of the client's, before it has fallen at all.
+module steps.s340_393.afloat
+
+import step.{Ctx}
+import steps.s340_393.store.{Store}
+import wire.{Writer}
+
+/// The object ID of a bullet, and the oldest client that has one.
+pub const BULLET: i32 = 67
+pub const HAS_BULLETS: i32 = 107
+
+/// The most of them that are kept from falling.
+const MOST: usize = 16
+
+/// Once per client tick: all of them go on as they do.
+pub fn carry(ctx: mut Ctx<Store>) {
+    if ctx.store.afloat.is_empty() { return }
+    var all = List<Writer>()
+    for (id, speed) in ctx.store.afloat {
+        if all.len() == MOST { break }
+        var w = Writer.new()
+        w.varint(id)
+        for part in speed { w.i16(part) }
+        all.push(w)
+    }
+    for w in all { ctx.to_client("entity_velocity", w) }
+}

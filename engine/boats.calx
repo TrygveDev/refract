@@ -65,9 +65,12 @@ const TURNS_FOR: i64 = 2
 const PACE: i32 = 3
 /// By how many degrees the boat may turn from the way the stands' heads were told.
 const LOOSE: f64 = 10.0
-/// For how many ticks ahead the heads are told where the boat will face: of one its own player steers, which turned before the server heard of it, and of any other. A client takes a few ticks
-/// to turn a head, and draws a stand whose head is more than 50 degrees from who it rides askew (`LivingEntityRenderer`). A boat turns by up to 10 degrees in a tick.
+/// For how many ticks ahead the heads are told where the boat will face: of one its own player steers, which turned before the server heard of it, and of any other. A client draws a stand whose
+/// head is more than 50 degrees from who it rides askew (`LivingEntityRenderer`), and a boat turns by up to 10 degrees in a tick. It takes three ticks to turn a head from 1.13 on (`NODS`), and
+/// before that it turns one at once (`ClientPacketListener.handleRotateMob`).
 const AHEAD: (i64, i64) = (7, 3)
+const AT_ONCE: (i64, i64) = (5, 1)
+const NODS: i32 = 393
 /// How much is left after a tick of what a boat's turn has got faster or slower: on water it keeps as much of its turn, and who rows gives it one degree more (`AbstractBoat.floatBoat`).
 const KEPT: f64 = 0.9
 /// By how many degrees that can be in a tick: one who rowed the other way before loses two.
@@ -470,7 +473,8 @@ impl Boats {
         if crew.host != none {
             // What the client says in one tick is known in the next, and may come a tick late.
             let quiet = (f.now - b.heard - 2).max(0).min(MADE_UP)
-            let soon = yaw + goes_round(b, if f.steers(b) { AHEAD.0 + quiet } else { AHEAD.1 })
+            let (its_own, others) = if self.client < NODS { AT_ONCE } else { AHEAD }
+            let soon = yaw + goes_round(b, if f.steers(b) { its_own + quiet } else { others })
             if way(soon - crew.head).abs() > LOOSE {
                 crew.head = soon
                 for s in crew.puppet.stands { out.push(self.faces(s.id, soon)) }
