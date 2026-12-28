@@ -75,6 +75,8 @@ const NOT_WITH_COPPER: [(i32, i32); 7] = [(132, 133), (3830, 3830), (6863, 6865)
 /// The first and the last state of bamboo in 26.4.1.
 const BAMBOO: (i32, i32) = (19464, 19476)
 
+fn is_bamboo(state: i32) -> bool { return state >= BAMBOO.0 and state <= BAMBOO.1 }
+
 /// The channel of the host's answer.
 pub const CHANNEL: str = "refract:dig"
 
@@ -983,7 +985,7 @@ impl DigSpeeds {
         let shown = maps.trace(self.chain, Registry.BlockState, sent) ?? 0
         let (ours, theirs) = numbers(self.server, self.client, state, shown) else return none
         let past = self.past_copper(state)
-        let cut = sent != state and sent >= BAMBOO.0 and sent <= BAMBOO.1
+        let cut = is_bamboo(sent) and not is_bamboo(state)
         if ours == theirs and not past and not cut { return none }
         var server = profile(ours)
         server.past_copper = past
