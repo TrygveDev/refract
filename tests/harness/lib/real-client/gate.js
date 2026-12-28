@@ -25,7 +25,10 @@ function carry (from, to, ms) {
 /** How much of a pack comes before its download breaks off, in bytes. */
 const BREAKS_AT = 100000
 
-/** What `from` says to `to`, until the line is gone in the middle of a pack. */
+/**
+ * What `from` says to `to`, until the line is gone in the middle of a pack. It breaks as a line does: if the sender hangs up politely, 1.8.9
+ * takes what it has for the whole pack and says so (run 52380839803).
+ */
 function breakOff (from, to) {
   let passed = 0
   from.on('data', (chunk) => {
@@ -33,7 +36,7 @@ function breakOff (from, to) {
     passed += chunk.length
     to.write(chunk)
     if (passed < BREAKS_AT) return
-    to.end()
+    to.resetAndDestroy()
     from.destroy()
   })
 }

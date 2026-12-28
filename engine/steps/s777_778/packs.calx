@@ -40,8 +40,10 @@
 /// first. A client that can't fetch that one pack is offered the textures alone. The client is only told to play
 /// newer sounds once it says it has them (`Ctx.sounding`).
 ///
-/// A client that couldn't fetch the textures is offered them once more, as a line can break off, and 1.21.3 now and then drops a download by
-/// itself: the thread that fetches goes through the game's notices while another one comes. The player isn't asked again, as they said yes.
+/// A client that couldn't fetch the textures is offered them once more, as a line can break off. The player isn't asked again, as they said yes.
+/// From 1.20.3 on the game now and then drops a download by itself: the thread that fetches goes through the game's notices while another one
+/// comes, and that a download failed is such a notice. So there the second offer waits about a second (`PAUSE`). Up to 1.20.2 it goes out at once, as
+/// from 1.17 on the game says over the whole screen that it failed, until it fetches again.
 ///
 /// From `login` until the client has answered, the engine keeps back what the server sends
 /// (`Ctx.hold`): a chunk that left before the answer would show the old stand-ins until the client
@@ -109,6 +111,9 @@ pub const BEING_MADE: str = "being made"
 
 /// How many ticks after that the host says at the latest that it takes too long: 10 seconds.
 pub const MADE_WITHIN: i64 = 200
+
+/// How often the host comes back (`step.Ctx.come_back`) before a client from 1.20.3 on is offered the pack once more. Each time takes three ticks.
+pub const PAUSE: i32 = 7
 
 /// Refract's pack, in the packets that name it.
 pub const PACK: Uuid = Uuid { most: 0x5E7A0C1B6F2D4E83, least: -0x5B2C7D1E4F3A6B99 }
@@ -322,6 +327,7 @@ fn others_on_top(ctx: mut Ctx<Store>) {
 
 fn offer(ctx: mut Ctx<Store>) {
     ctx.store.look.twice = false
+    ctx.store.look.pause = 0
     let sounds = ctx.sound_pack()
     let several = ctx.words.client >= SEVERAL_PACKS
     if several or sounds == none { offer_textures(mut ctx) }
@@ -332,6 +338,23 @@ fn offer(ctx: mut Ctx<Store>) {
     ctx.store.look.phase = Phase.Offered
     if ctx.store.look.invited {
         ctx.remember(String(TRYING))
+    }
+}
+
+// Offers a client that couldn't fetch it the pack once more.
+fn offer_again(ctx: mut Ctx<Store>) {
+    offer_textures(mut ctx)
+    others_on_top(mut ctx)
+}
+
+// The host has come back, and the second offer goes out if it was the last time.
+fn paused(ctx: mut Ctx<Store>) {
+    if ctx.store.look.pause == 0 { return }
+    ctx.store.look.pause -= 1
+    if ctx.store.look.pause > 0 {
+        ctx.come_back()
+    } else if ctx.store.look.phase == Phase.Offered {
+        offer_again(mut ctx)
     }
 }
 
@@ -370,6 +393,8 @@ impl Handler<Store> for Offer {
             ctx.store.look.asked = true
             ctx.await_pack()
         }
+        // The host can't come back to who isn't in the world yet.
+        if ctx.store.look.pause == PAUSE { ctx.come_back() }
         wonder(mut ctx, true)
     }
 }
@@ -699,7 +724,10 @@ impl Handler<Store> for Told {
             ctx.store.coats.lend(usize.wrap(try ctx.r.varint()))
         } else if channel == WAKE {
             // It has done what it is for, and the last says that there may be more.
-            if try ctx.r.bool() { ctx.woke() }
+            if try ctx.r.bool() {
+                ctx.woke()
+                paused(mut ctx)
+            }
             if ctx.store.coats.signs_left { try coats.lay(mut ctx) }
             // Step s773_774 has something due too, and takes it.
             if ctx.words.client < SPEARS_FROM { ctx.pass() }
@@ -798,8 +826,12 @@ impl Handler<Store> for Answer {
         }
         if action == FAILED and ctx.store.look.phase == Phase.Offered and not ctx.store.look.twice {
             ctx.store.look.twice = true
-            offer_textures(mut ctx)
-            others_on_top(mut ctx)
+            if ctx.words.client < SEVERAL_PACKS {
+                offer_again(mut ctx)
+            } else {
+                ctx.store.look.pause = PAUSE
+                if ctx.state == State.Play { ctx.come_back() }
+            }
             return
         }
         ctx.store.look.refused = action == DECLINED

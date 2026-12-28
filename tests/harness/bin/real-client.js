@@ -17,7 +17,7 @@ import { galleryOf } from '../lib/real-client/gallery.js'
 import { lineOf, startGate } from '../lib/real-client/gate.js'
 import { asDrawn, compareLooks, looksOf, recordedLooks } from '../lib/real-client/looks.js'
 import { allTurnedUp, asksWhatIsHeard, earsFor, recordingsOf, soundLines } from '../lib/real-client/heard.js'
-import { connects, errors, inScene, inWords, newTroubles, rawKeys, troubles, withoutLateItems, withoutSoundEngine, withoutUnread } from '../lib/real-client/logs.js'
+import { connects, errors, inScene, inWords, newTroubles, rawKeys, troubles, withoutBroken, withoutLateItems, withoutSoundEngine, withoutUnread } from '../lib/real-client/logs.js'
 import { install } from '../lib/real-client/mojang.js'
 import { ANSWERS, BY_CHAT, COPIED, DROPPED, JOINED, OFFERED_LATE, OWN_SENT, READY, SAYS_IT_FAILED, SOUNDS_MADE, SOUNDS_WITH_OWN, THINKS_MS, answerPack, expected, itemsOf, kindOf, newerSounds, ownFiles, ownPack, putInByHand, putPlayersIn, readsTrace, serveOwn } from '../lib/real-client/packs.js'
 import { another } from '../lib/real-client/other.js'
@@ -174,7 +174,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     }
     // A game up to 1.19.4 that is told its server at start forgets the yes to a pack, and asks again when another comes in the world.
     // One that joins by its menu keeps it, as a player's does.
-    start({ byMenu: Boolean(pack && (pack.answer === 'own' && pack.comes || pack.byMenu) && toProtocol(version) < 763) })
+    start({ byMenu: Boolean(pack && (pack.answer === 'own' && pack.comes || pack.answer === 'broken' || pack.breaks || pack.byMenu) && toProtocol(version) < 763) })
     await client.joinByMenu()
     const picture = (name) => { display.shot(path.join(out, 'shots', name)); report.shots.push(name) }
     let questions = 0
@@ -218,21 +218,20 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       picture(`00-question-${questions}-answered.png`)
       if (pack.answer === 'no') return
       if (pack.answer === 'broken') {
-        // The first try and the second. A game that says so asks after each whether the player goes on.
-        for (const n of [1, 2]) {
-          await sleep(1500)
-          picture(`00-download-failed-${n}.png`)
-          if (SAYS_IT_FAILED(version)) await answerPack({ client, display, version, answer: 'yes' })
-        }
+        // Both tries. A game that says so asks then whether the player goes on: once, as the second fetch takes that away.
+        await within(10000, () => gate.packs.length >= want.fetched)
+        await sleep(1500)
+        picture('00-download-failed.png')
+        if (SAYS_IT_FAILED(version)) await answerPack({ client, display, version, answer: 'yes' })
         return
       }
       // What follows is about the game with the pack, so not before it has it.
       await loads(from, 'the client said yes and had not loaded the pack a minute later')
-      if (pack.answer === 'once' && SAYS_IT_FAILED(version)) {
-        // It has the pack by now, and still says that it couldn't be fetched.
+      if (pack.breaks) {
+        // It has the pack by now, and must not say any longer that it couldn't be fetched: a game under that question does nothing the scene asks for.
         await within(10000, () => !covered())
-        picture('00-download-failed-1.png')
-        await answerPack({ client, display, version, answer: 'yes' })
+        await sleep(1500)
+        picture('00-fetched-after-all.png')
       }
       loadedMs.push(Date.now() - asked)
       await sleep(500)
@@ -472,16 +471,18 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     const lateMs = Math.max(...player.judged.map(s => s.lateMs))
     report.checks.push({ name: 'newer blocks and items look as they should', ok: !wrong.length, error: wrong.join('; ') || null, notes: { places, most, lateMs } })
   }
+  // The downloads this run has fail.
+  const broken = pack?.answer === 'broken' ? 2 : pack?.breaks ?? 0
   if (untouched) {
     const changes = player?.worldChanges ?? []
-    const { kept: told, late } = withoutLateItems(withoutUnread((client?.lines ?? []).slice(0, played), leaves), version)
+    const { kept: told, late } = withoutLateItems(withoutBroken(withoutUnread((client?.lines ?? []).slice(0, played), leaves), broken), version)
     const { kept, heard } = withoutSoundEngine(told, changes, version)
     const { error, onlySound } = inWords(errors(troubles(kept)), heard, version)
     report.soundEngine = { heard, changes: changes.length, only: onlySound }
     report.checks.push({ name: 'no error in the client\'s log', ok: !error, error, notes: { ...Object.fromEntries(Object.entries(heard).map(([said, n]) => [`the sound engine: ${said}`, n])), ...(late && { 'items drawn before the game knew what they are': late }) } })
   }
   if (scene) {
-    const error = inScene(withoutUnread((client?.lines ?? []).slice(0, played), leaves), version)
+    const error = inScene(withoutBroken(withoutUnread((client?.lines ?? []).slice(0, played), leaves), broken), version)
     report.checks.push({ name: 'no error in the client\'s log', ok: !error, error, notes: {} })
   }
   if (player?.sounds.length) report.sounds = player.sounds

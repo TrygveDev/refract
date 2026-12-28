@@ -89,6 +89,16 @@ export function withoutUnread (lines, left) {
   return kept
 }
 
+/** `lines` without the first `times` errors a game logs for a pack it couldn't fetch, in a run that has that many downloads fail. One more is an error. */
+export function withoutBroken (lines, times) {
+  let left = times
+  let failed = false
+  return lines.filter(line => {
+    if (!more(line) && !/^[\w.$]+Exception\b/.test(line)) failed = left > 0 && /\/ERROR\](?: \[[^\]]*\])?: Failed to download (?:file|http:\/\/localhost:\d+\/[0-9a-f]{40}\.zip)$/.test(line) && left-- > 0
+    return !failed
+  })
+}
+
 /**
  * What the game's sound engine now and then logs as the player changes worlds, word for word, and the versions that did so on
  * Mojang's own server, with no Refract near. From 1.14 on it came 34 times in 8,600 changes there, and on 1.13.2 the two lines once

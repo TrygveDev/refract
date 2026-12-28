@@ -21,7 +21,7 @@ import steps.all.{step_between}
 import steps.s316_335.store.{make}
 import steps.s777_778.armor.{own_leather}
 import steps.s777_778.numbers.{go_past_numbers, numbers_of}
-import steps.s777_778.packs.{BEING_MADE, MADE_WITHIN, PACK, joined_message, ready_message, sheets_answer, wake_message}
+import steps.s777_778.packs.{BEING_MADE, MADE_WITHIN, PACK, PAUSE, joined_message, ready_message, sheets_answer, wake_message}
 import steps.s777_778.plates.{carrier, standing}
 import std.nbt.{Tag}
 import std.zlib.{crc32}
@@ -130,6 +130,29 @@ impl Rig {
         _ = self.t.serverbound(id_of(self.client, Bound.Serverbound, "resource_pack_receive"), w.into_bytes(), mut self.out)
         assert(self.out.to_server.is_empty() and self.out.problems.is_empty())
         return self.names()
+    }
+
+    // The host has come back, for the last time it was asked to or for one before that.
+    fn wake(mut self, last: bool) -> List<String> {
+        var w = Writer.new()
+        w.raw(wake_message(last))
+        return self.server("custom_payload", w)
+    }
+
+    // The client couldn't fetch the pack, and what it gets then. From 1.20.3 on that takes the host's coming back.
+    fn fails(mut self) -> List<String> {
+        let at_once = self.answer(FAILED)
+        if self.client < 765 { return at_once }
+        assert(at_once.is_empty() and self.out.wakes and self.out.wakes_each)
+        return self.waits()
+    }
+
+    fn waits(mut self) -> List<String> {
+        for _ in 1..PAUSE {
+            for last in [false, false] { assert(self.wake(last).is_empty() and not self.out.wakes) }
+            assert(self.wake(true).is_empty() and self.out.wakes and self.out.wakes_each)
+        }
+        return self.wake(true)
     }
 
     // The host's answer about what it remembers.
@@ -625,7 +648,7 @@ fn a_client_whose_download_broke_off_is_offered_the_pack_once_more() ! Error {
             var rig = Rig.new(client, ON)
             rig.login()
             assert(rig.server("chunk_batch_start", Writer.new()).contains(String(offer)) and rig.block(LITTER).is_empty())
-            assert(rig.answer(FAILED) == [String(offer)] and rig.t.holding(), "{client}")
+            assert(rig.fails() == [String(offer)] and rig.t.holding(), "{client}")
             var r = Reader.new(rig.out.body(rig.out.to_client[0]))
             if client >= 765 { assert((try r.uuid()) == PACK) }
             assert((try r.string(MAX_STRING)) == URL and (try r.string(40)) == pack_for(client)!.sha1)
@@ -641,7 +664,7 @@ fn a_client_whose_download_broke_off_is_offered_the_pack_once_more() ! Error {
         _ = rig.block(LITTER)
         rig.t.clock(50 + HOLD_TICKS)
         assert(rig.block(LITTER) == ["block_change", "block_change"])
-        assert(rig.answer(FAILED) == [String(offer)] and not rig.out.resend and not rig.t.holding())
+        assert(rig.fails() == [String(offer)] and not rig.out.resend and not rig.t.holding())
         assert(rig.answer(LOADED).is_empty() and rig.out.resend, "{client}")
     }
     // Beside a server's own it lies beneath that again.
@@ -651,11 +674,35 @@ fn a_client_whose_download_broke_off_is_offered_the_pack_once_more() ! Error {
         rig.t.set_state(State.Play)
         rig.login()
         _ = rig.server("custom_payload", left_of(some(Hidden {})))
-        assert(rig.answer(FAILED) == ["add_resource_pack", "add_resource_pack"], "{client}: {rig.names()}")
+        assert(rig.fails() == ["add_resource_pack", "add_resource_pack"], "{client}: {rig.names()}")
         let (sent, rest) = try offers_in(rig)
         assert(sent == [(PACK, String(URL)), (its, String(THEIRS))] and rest == [1, 0], "{client}")
         assert(answers_about(mut rig, its, DISCARDED) == 0usize and rig.t.holding())
         assert(rig.answer(LOADED).is_empty() and not rig.t.holding() and try has_look(mut rig, looks_for(client).items[0]), "{client}")
+    }
+}
+
+@test
+fn a_client_whose_download_broke_off_before_the_world_is_offered_the_pack_there() ! Error {
+    for client in holding_several() {
+        for taken_away in [false, true] {
+            var rig = try beneath(client, false)
+            let id = packet_names(client, State.Configuration, Bound.Serverbound)[..].position(|n| n == "resource_pack_receive")!
+            var w = Writer.new()
+            w.uuid(PACK)
+            w.varint(FAILED)
+            _ = rig.t.serverbound(i32.wrap(id), w.into_bytes(), mut rig.out)
+            // The host can't come back to it yet.
+            assert(rig.out.to_server.is_empty() and rig.out.to_client.is_empty() and not rig.out.wakes, "{client}")
+            rig.t.set_state(State.Play)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.out.wakes and rig.t.holding(), "{client}")
+            // One of the others may change anything: Refract takes its look back, and doesn't offer it any more.
+            if taken_away { _ = rig.server("custom_payload", left_of(none)) }
+            let sent = rig.waits()
+            assert(sent.contains(String("add_resource_pack")) != taken_away and rig.t.holding() != taken_away, "{client}: {sent}")
+        }
     }
 }
 

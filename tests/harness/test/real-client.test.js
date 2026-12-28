@@ -15,7 +15,7 @@ import { PICTURE, galleryOf, pictures, spot } from '../lib/real-client/gallery.j
 import { startFilm } from '../lib/real-client/film.js'
 import { lineOf, startGate } from '../lib/real-client/gate.js'
 import { asksWhatIsHeard, byMark, hears, judgeOf, playedIn } from '../lib/real-client/heard.js'
-import { errors, inScene, newTroubles, rawKeys, shape, troubles, withoutUnread, inWords, withoutLateItems, withoutSoundEngine } from '../lib/real-client/logs.js'
+import { errors, inScene, newTroubles, rawKeys, shape, troubles, withoutBroken, withoutUnread, inWords, withoutLateItems, withoutSoundEngine } from '../lib/real-client/logs.js'
 import { outcome, table } from '../lib/real-client/table.js'
 import { ANSWERS, expected, itemsOf, kindOf, ownPack, putPlayersIn, readsTrace } from '../lib/real-client/packs.js'
 import { aim, fromMiddle, makePlayer, slotPoint } from '../lib/real-client/player.js'
@@ -463,6 +463,18 @@ test('the first pack breaks off on the way, and the next comes whole', async (t)
   await assert.rejects(pack)
   assert.ok((await pack()).equals(body))
   assert.equal(gate.packs.length, 2)
+})
+
+test('a download that has to fail is no error, and one more is', () => {
+  const failed = (at) => [`[20:42:0${at}] [Download-1/ERROR]: Failed to download http://localhost:31011/${'0a'.repeat(20)}.zip`, 'java.lang.IllegalStateException: Failed to download file',
+    '\tat auf.a(SourceFile:137) ~[1.20.4.jar:?]', 'Caused by: java.util.ConcurrentModificationException', '\t... 11 more']
+  const lines = [...failed(1), '[20:42:02] [Render thread/INFO]: Connecting to 127.0.0.1, 31011', ...failed(3)]
+  const said = times => inScene(withoutBroken(lines, times), '1.20.4')
+  assert.match(said(0), /^2 times Failed/)
+  assert.match(said(1), /^Failed/)
+  assert.equal(said(2), null)
+  assert.equal(inScene(withoutBroken(['[20:42:12] [Downloader 0/ERROR]: Failed to download file', 'java.io.FileNotFoundException: http'], 1), '1.20.1'), null)
+  assert.match(inScene(withoutBroken(['[20:42:12] [Render thread/ERROR]: Failed to download the world'], 1), '1.20.1'), /the world/)
 })
 
 test('the gate lists the packs a client asks for', async (t) => {
