@@ -57,8 +57,8 @@ const BATCH_BYTES = 110_000
 const MOST_BATCHES = 2047
 
 const textOf = json => JSON.stringify(json) + '\n'
-/** What is the same for two files that one change makes: all models of a mob's parts come out of one, a line each. */
-export const keyOf = f => JSON.stringify(f.kind === 7 ? { ...f, part: undefined } : f)
+/** What is the same for two files that one change makes: all models of a mob's parts come out of one, a line each, and all colors of a picture that is laid out closer. */
+export const keyOf = f => JSON.stringify(f.kind === 7 || f.kind === 13 ? { ...f, part: undefined } : f)
 
 /** The files of the client that `f` of files.js is made from. */
 export const filesOf = ({ file, files = [], pictures = [], more = [] }) => [file, ...files, ...pictures.map(p => p.file), ...more].filter(Boolean)
@@ -193,8 +193,11 @@ function madeTable (p) {
       return to.varint(file ? lot.at.get(file) : 0).varint(packed).varint(size).raw([method])
     }
     const body = place(new Bytes().raw([f.kind]), filesOf(f)[0])
-    if ([2, 10, 11, 12, 13].includes(f.kind)) body.raw([f.color >> 16, (f.color >> 8) & 255, f.color & 255, f.redder ?? 0])
-    if (f.kind === 13) body.varint(f.laid)
+    if ([2, 10, 11, 12].includes(f.kind)) body.raw([f.color >> 16, (f.color >> 8) & 255, f.color & 255, f.redder ?? 0])
+    if (f.kind === 13) {
+      body.varint(f.laid).varint(f.paints.length)
+      for (const { color, redder = 0 } of f.paints) body.raw([color >> 16, (color >> 8) & 255, color & 255, redder])
+    }
     if (f.kind === 3) body.raw([f.alpha])
     if (f.kind === 4) {
       // What the plugin reads at once is no longer than a text of the protocol may be, so a long one goes in as several.
@@ -280,9 +283,13 @@ function indexed (all) {
   return out
 }
 
-// Line `n` of a changed file, or all of it.
-function part ({ at, bytes }, n) {
-  if (n === null) return { at, bytes }
+// What `f` has of the changed file it comes out of: all of it, a line, or as many bytes as each of the others.
+function part ({ at, bytes }, { kind, part: n, paints }) {
+  if (kind === 13) {
+    const size = bytes.length / paints.length
+    return { at: at + n * size, bytes: bytes.subarray(n * size, (n + 1) * size) }
+  }
+  if (kind !== 7) return { at, bytes }
   let from = 0
   for (let i = 0; i < n; i++) from = bytes.indexOf(10, from) + 1
   return { at: at + from, bytes: bytes.subarray(from, bytes.indexOf(10, from) + 1) }
@@ -307,7 +314,7 @@ function zipped (p, { path, f }, texts) {
     const r = p.raw.get(f.file)
     return { path, in: FETCHED, method: r.method, at: r.at, packed: r.packed, size: r.size, crc: r.crc, bytes: p.jar.bytes.subarray(r.from, r.from + r.packed) }
   }
-  const { at, bytes } = part(p.done.get(keyOf(f)), f.kind === 7 ? f.part : null)
+  const { at, bytes } = part(p.done.get(keyOf(f)), f)
   return { path, in: FETCHED, method: STORED, at, packed: bytes.length, size: bytes.length, crc: crc32(bytes), bytes }
 }
 

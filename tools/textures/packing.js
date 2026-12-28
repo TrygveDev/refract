@@ -133,15 +133,27 @@ export function layOut (packs, newest, made) {
     numbers.set(group, layouts.length)
     layouts.push(laidOut(apart([...shapes.keys()].filter(s => groupOf(s) === group).flatMap(s => seen.get(s)))))
   }
+  // A picture is read once for all the colors that some pack has it in.
+  const paints = new Map()
+  const paintOf = ({ color = 0xFFFFFF, redder }) => ({ color, ...redder && { redder } })
+  const alike = (a, b) => a.color === b.color && a.redder === b.redder
+  const pictures = p => [...p.files].filter(([path, f]) => PICTURE.test(path) && groups.has(f.file))
+  for (const [, f] of mine.flatMap(pictures)) {
+    const its = paints.get(f.file) ?? []
+    paints.set(f.file, its)
+    if (!its.some(paint => alike(paint, paintOf(f)))) its.push(paintOf(f))
+  }
   for (const p of mine) {
+    for (const [path, f] of pictures(p)) {
+      const all = paints.get(f.file)
+      p.files.set(path, { kind: 13, file: f.file, laid: numbers.get(groupOf(f.file)), paints: all, part: all.findIndex(paint => alike(paint, paintOf(f))) })
+    }
     for (const [path, f] of p.files) {
       if (isSquare(f)) {
         const [, shape] = SHAPE.exec(path)
         const laid = numbers.get(groupOf(shape))
         const shows = layouts[laid].pieces.flatMap(([x, y, w, h], i) => seen.get(shape).some(r => within(r, [x, y, x + w, y + h])) ? [i] : [])
         p.files.set(path, { ...f, how: { ...f.how, laid, shows } })
-      } else if (PICTURE.test(path) && groups.has(f.file)) {
-        p.files.set(path, { kind: 13, file: f.file, color: f.color ?? 0xFFFFFF, ...f.redder && { redder: f.redder }, laid: numbers.get(groupOf(f.file)) })
       }
     }
   }

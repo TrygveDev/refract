@@ -89,7 +89,7 @@ pub fn squared(png: List<u8>, paint: List<u8>) -> List<u8> ! String {
     return try listed(p, side, side, paint)
 }
 
-// The colors of a picture that gets a list of them, each painted, and the number each has there. The first is nothing.
+// The colors of a picture that gets a list of them, and the number each has there. The first is nothing.
 struct Colors {
     known: Map<u32, u8> = Map<u32, u8>()
     list: List<u8> = [0, 0, 0]
@@ -97,7 +97,7 @@ struct Colors {
 }
 
 impl Colors {
-    fn number(mut self, dot: (u8, u8, u8, u8), paint: List<u8>) -> u8 ! String {
+    fn number(mut self, dot: (u8, u8, u8, u8)) -> u8 ! String {
         let (r, g, b, a) = dot
         let color = u32(r) << 24 | u32(g) << 16 | u32(b) << 8 | u32(a)
         if color == 0 { return 0 }
@@ -105,9 +105,16 @@ impl Colors {
         if self.clear.len() == 256 { fail "a picture of more than 256 colors" }
         let n = u8.wrap(self.clear.len())
         self.known.insert(color, n)
-        for (channel, v) in [r, g, b].enumerate() { self.list.push(painted(v, paint, channel)) }
+        self.list.extend([r, g, b])
         self.clear.push(a)
         return n
+    }
+
+    // A picture with these colors, painted, whose `rows` have their numbers, with `depth` bits for each.
+    fn picture(self, width: usize, height: usize, depth: u8, rows: List<u8>, paint: List<u8>) -> List<u8> ! String {
+        var list: List<u8> = [0, 0, 0]
+        for i in 3usize..self.list.len() { list.push(painted(self.list[i], paint, i % 3)) }
+        return try written(width, height, (depth, 3), [("PLTE", list), ("tRNS", self.clear.copy())], rows)
     }
 }
 
@@ -117,9 +124,9 @@ fn listed(p: Decoded, width: usize, height: usize, paint: List<u8>) -> List<u8> 
     var rows = List<u8>()
     for y in 0usize..height {
         rows.push(0)
-        for x in 0usize..width { rows.push(if x < p.width and y < p.height { try colors.number(pixel(p, x, y), paint) } else { 0 }) }
+        for x in 0usize..width { rows.push(if x < p.width and y < p.height { try colors.number(pixel(p, x, y)) } else { 0 }) }
     }
-    return try written(width, height, 3, [("PLTE", colors.list), ("tRNS", colors.clear)], rows)
+    return try colors.picture(width, height, 8, rows, paint)
 }
 
 /// What some models show of a picture, and nothing else of it: `pieces` of it on a square with sides of `side`, each at a place of its own.
@@ -134,12 +141,14 @@ const GRID: usize = 2
 
 fn even(n: usize) -> usize { return (n + GRID - 1) / GRID * GRID }
 
-/// `tinted`, laid out like that. A picture begins again where it ends, as for a mob's own model, whose fish have a tail that is there in part. The games up to 1.13.2 make those copies of every picture a model has dot by dot, whether there is something in it or not, and all of them wait for that.
-pub fn laid_out(png: List<u8>, paint: List<u8>, layout: Layout) -> List<u8> ! String {
+/// `tinted`, laid out like that, once for each of `paints`: these come one behind another, and each is as long as the first. A picture begins again where it ends, as for a mob's own model, whose fish have a tail that is there in part. The games up to 1.13.2 make those copies of every picture a model has dot by dot, whether there is something in it or not, and all of them wait for that.
+pub fn laid_out(png: List<u8>, paints: List<List<u8>>, layout: Layout) -> List<u8> ! String {
     let p = try decode(png, MOST_OF_A_MOB)
     let line = layout.side + 1
+    var blank = List<u8>()
+    for _ in 0usize..line { blank.push(0) }
     var rows = List<u8>()
-    for _ in 0usize..line * layout.side { rows.push(0) }
+    for _ in 0usize..layout.side { rows.extend(blank) }
     var colors = Colors {}
     for piece in layout.pieces {
         let (width, height) = (even(piece.width), even(piece.height))
@@ -147,10 +156,25 @@ pub fn laid_out(png: List<u8>, paint: List<u8>, layout: Layout) -> List<u8> ! St
         for y in 0usize..height {
             let from = (piece.y + y.min(piece.height - 1)) % p.height
             let to = (piece.top + y) * line + 1 + piece.left
-            for x in 0usize..width { rows[to + x] = try colors.number(pixel(p, (piece.x + x.min(piece.width - 1)) % p.width, from), paint) }
+            for x in 0usize..width { rows[to + x] = try colors.number(pixel(p, (piece.x + x.min(piece.width - 1)) % p.width, from)) }
         }
     }
-    return try written(layout.side, layout.side, 3, [("PLTE", colors.list), ("tRNS", colors.clear)], rows)
+    // Up to 16 colors need half a byte for a dot.
+    let depth: u8 = if colors.clear.len() > 16 { 8 } else { 4 }
+    if depth == 4 { rows = halved(rows, line) }
+    var out = List<u8>()
+    for paint in paints { out.extend(try colors.picture(layout.side, layout.side, depth, rows, paint)) }
+    return out
+}
+
+// `rows` of `line` bytes with two dots in each, but for the first of a row. So many as there are dots in a row, which are even.
+fn halved(rows: List<u8>, line: usize) -> List<u8> {
+    var out = List<u8>()
+    for y in 0usize..rows.len() / line {
+        out.push(0)
+        for x in 0usize..line / 2 { out.push(rows[y * line + 1 + x * 2] * 16 + rows[y * line + 2 + x * 2]) }
+    }
+    return out
 }
 
 fn is_wide(png: List<u8>) -> bool { return png.len() > 24usize and u32_be(png, 16usize) > u32_be(png, 20usize) }
@@ -193,15 +217,19 @@ pub struct Piece {
     pub top: usize
 }
 
+/// How far within its piece a side begins, in dots. A game that draws a point on the very edge of a side may take the dot beyond it, which is one of another side there.
+const IN: f64 = 0.01
+
 impl Layout {
-    /// Where what goes from one u and v of the picture to another is on the square, or nothing if it isn't there.
+    /// Where what goes from one u and v of the picture to another is on the square, or nothing if it isn't there. It begins and ends a little farther in (`IN`).
     pub fn place(self, of: (f64, f64, f64, f64)) -> (f64, f64, f64, f64)? {
         let (u, v, to_u, to_v) = of
         let (left, right, top, bottom) = (u.min(to_u) + 0.01, u.max(to_u) - 0.01, v.min(to_v) + 0.01, v.max(to_v) - 0.01)
         for p in self.pieces {
             if left < f64.nearest(p.x) or top < f64.nearest(p.y) or right > f64.nearest(p.x + p.width) or bottom > f64.nearest(p.y + p.height) { continue }
             let (right_by, down_by) = (f64.nearest(p.left) - f64.nearest(p.x), f64.nearest(p.top) - f64.nearest(p.y))
-            return some((u + right_by, v + down_by, to_u + right_by, to_v + down_by))
+            let (u_in, v_in) = (if u < to_u { IN } else { -IN }, if v < to_v { IN } else { -IN })
+            return some((u + right_by + u_in, v + down_by + v_in, to_u + right_by - u_in, to_v + down_by - v_in))
         }
         return none
     }
@@ -246,10 +274,10 @@ fn pixel(p: Decoded, x: usize, y: usize) -> (u8, u8, u8, u8) {
     return (v, p.pixels[at + 1], p.pixels[at + 2], if p.channels == 4 { p.pixels[at + 3] } else { 255 })
 }
 
-fn encode(width: usize, height: usize, rows: List<u8>) -> List<u8> ! String { return try written(width, height, 6, [], rows) }
+fn encode(width: usize, height: usize, rows: List<u8>) -> List<u8> ! String { return try written(width, height, (8, 6), [], rows) }
 
-// A PNG with eight bits for each number, whose data isn't packed: packing isn't the same in every build of zlib. `kind` is 6 for RGBA, and 3 for one with a list of colors.
-fn written(width: usize, height: usize, kind: u8, before: List<(str, List<u8>)>, rows: List<u8>) -> List<u8> ! String {
+// A PNG whose data isn't packed: packing isn't the same in every build of zlib. `kind` says how many bits each number has, and then 6 for RGBA, and 3 for one with a list of colors.
+fn written(width: usize, height: usize, kind: (u8, u8), before: List<(str, List<u8>)>, rows: List<u8>) -> List<u8> ! String {
     if rows.len() > 65535usize {
         fail "a picture of {width} by {height} is too large"
     }
@@ -257,7 +285,7 @@ fn written(width: usize, height: usize, kind: u8, before: List<(str, List<u8>)>,
     var head = List<u8>()
     put_u32_be(mut head, u32.wrap(width))
     put_u32_be(mut head, u32.wrap(height))
-    head.extend([8, kind, 0, 0, 0])
+    head.extend([kind.0, kind.1, 0, 0, 0])
     chunk(mut out, "IHDR", head)
     for (name, body) in before { chunk(mut out, name, body) }
     var data: List<u8> = [0x78, 0x01, 1]
@@ -288,7 +316,7 @@ fn drawing(at: fn(usize, usize) -> bool) -> List<u8> {
             rows.extend([200, 100, 50, v])
         }
     }
-    return written(16, 16, 6, [], rows)!
+    return written(16, 16, (8, 6), [], rows)!
 }
 
 @test
@@ -334,7 +362,7 @@ fn a_picture_is_filled_up_to_a_square() ! String {
         rows.push(0)
         for x in 0usize..64 { rows.extend([u8.wrap(x / 8 * 20), 100, u8.wrap(y / 8 * 20), if x < 8 { 0 } else { 255 }]) }
     }
-    let png = try written(64, 32, 6, [], rows)
+    let png = try written(64, 32, (8, 6), [], rows)
     let p = try decode(try squared(png, [255, 128, 255, 0]))
     assert(p.width == 64 and p.height == 64)
     assert(pixel(p, 63, 31) == (140, 50, 60, 255) and pixel(p, 0, 0).3 == 0 and pixel(p, 63, 32).3 == 0)
@@ -386,16 +414,24 @@ fn only_what_a_model_shows_of_a_picture_is_on_the_square() ! String {
         rows.push(0)
         for x in 0usize..64 { rows.extend([u8.wrap(x * 2), 100, u8.wrap(y * 4), if x < 8 { 0 } else { 255 }]) }
     }
-    let png = try written(64, 32, 6, [], rows)
+    let png = try written(64, 32, (8, 6), [], rows)
     // One of 8 by 4 dots, and one of 3 by 1.
     let layout = Layout { side: 16, pieces: [Piece { x: 40, y: 8, width: 8, height: 4, left: 0, top: 6 }, Piece { x: 6, y: 31, width: 3, height: 1, left: 10, top: 0 }] }
-    let p = try decode(try laid_out(png, [255, 128, 255, 77], layout))
+    let both = try laid_out(png, [[255, 255, 255, 0], [255, 128, 255, 77]], layout)
+    let plain = try decode(both[..both.len() / 2].copy())
+    let p = try decode(both[both.len() / 2..].copy())
+    assert(pixel(plain, 0, 6) == (80, 100, 32, 255) and pixel(plain, 8, 9).3 == 0 and both[24] == 8)
+    // One with few colors takes half as much for its dots.
+    let few = try laid_out(png, [[255, 255, 255, 0]], Layout { side: 16, pieces: [Piece { x: 40, y: 8, width: 3, height: 4, left: 2, top: 6 }] })
+    let small = try decode(few.copy())
+    assert(few[24] == 4 and few.len() < 300 and pixel(small, 2, 6) == (80, 100, 32, 255) and pixel(small, 4, 9) == (84, 100, 44, 255) and pixel(small, 5, 9) == pixel(small, 4, 9) and pixel(small, 6, 9).3 == 0)
     assert(p.width == 16 and p.height == 16)
     assert(pixel(p, 0, 6) == (157, 50, 32, 255) and pixel(p, 7, 9) == (171, 50, 44, 255) and pixel(p, 8, 9).3 == 0 and pixel(p, 0, 5).3 == 0)
     // What is see-through stays so. The other goes on as it ends to where a half of the picture has no other piece in its dot.
     assert(pixel(p, 11, 0).3 == 0 and pixel(p, 12, 0) == (93, 50, 124, 255) and pixel(p, 13, 0) == pixel(p, 12, 0) and pixel(p, 13, 1) == pixel(p, 12, 0) and pixel(p, 14, 0).3 == 0 and pixel(p, 12, 2).3 == 0)
     // A face has its place by where it was, in whichever direction it goes, and what is on no piece has none.
-    assert(layout.place((48.0, 8.0, 40.0, 12.0))! == (8.0, 6.0, 0.0, 10.0) and layout.place((41.5, 9.0, 42.0, 10.0))! == (1.5, 7.0, 2.0, 8.0))
+    let near = |a: (f64, f64, f64, f64), b: (f64, f64, f64, f64)| (a.0 - b.0).abs() + (a.1 - b.1).abs() + (a.2 - b.2).abs() + (a.3 - b.3).abs() < 0.0001
+    assert(near(layout.place((48.0, 8.0, 40.0, 12.0))!, (7.99, 6.01, 0.01, 9.99)) and near(layout.place((41.5, 9.0, 42.0, 10.0))!, (1.51, 7.01, 1.99, 7.99)))
     assert(layout.place((38.0, 8.0, 44.0, 12.0)) == none and layout.place((0.0, 0.0, 8.0, 8.0)) == none)
-    if let ok(_) = laid_out(png, [255, 255, 255, 0], Layout { side: 16, pieces: [Piece { x: 0, y: 0, width: 8, height: 7, left: 0, top: 10 }] }) { panic("it reaches over the edge") }
+    if let ok(_) = laid_out(png, [[255, 255, 255, 0]], Layout { side: 16, pieces: [Piece { x: 0, y: 0, width: 8, height: 7, left: 0, top: 10 }] }) { panic("it reaches over the edge") }
 }

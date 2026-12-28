@@ -708,7 +708,7 @@ fn faces_of(b: Cube, corners: List<Vec>, low: Vec, high: Vec, turn: Turn, size: 
                 4 => (south, not up),
                 _ => (not south, not up),
             }
-            at[match (right, below) { (false, false) => 0usize, (false, true) => 1, (true, true) => 2, _ => 3 }] = (pu * 16.0 / whole.0, pv * 16.0 / whole.1)
+            at[match (right, below) { (false, false) => 0usize, (false, true) => 1, (true, true) => 2, _ => 3 }] = (short(pu * 16.0 / whole.0, layout), short(pv * 16.0 / whole.1, layout))
         }
         let straight = at[0].0 == at[1].0
         let uv = if straight { [at[0].0, at[0].1, at[2].0, at[2].1] } else { [at[3].0, at[3].1, at[1].0, at[1].1] }
@@ -717,6 +717,9 @@ fn faces_of(b: Cube, corners: List<Vec>, low: Vec, high: Vec, turn: Turn, size: 
     }
     return out
 }
+
+// A place on a picture in as few digits as show it: to a thousandth where a side begins farther in than that (`Layout.place`).
+fn short(n: f64, layout: Layout?) -> f64 { return if layout == none { n } else { (n * 1000.0 + 0.5).floor() / 1000.0 } }
 
 fn is_far(n: f64, low: f64, high: f64) -> bool { return (n - low).abs() > (n - high).abs() }
 
