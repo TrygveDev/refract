@@ -92,7 +92,7 @@ export function blocksPage (all) {
     'This is **counted from tables**: the shapes come from Mojang\'s own games, the rest is what Refract sends by. How it feels in play was tried on',
     '[some of them](dev/ROADMAP.md#blocks). [What each block looks like](BLOCK_LOOKS.md) is another page.', '',
     '**Act the same** is a block with none of the marks to its right in any of its states. One pixel off is enough for a mark, and less than one is not. Before 1.13 the game itself works out how fences join, stairs',
-    'turn and doors open, so those states are left out. How long a block takes to dig isn\'t here, since the player\'s game gets the server\'s speed for that.', '',
+    'turn and doors open, and from 1.9 on that a gate between walls is lower, so those states are left out. How long a block takes to dig isn\'t here, since the player\'s game gets the server\'s speed for that.', '',
     line(['Version', 'Act the same', ...ACTS.map(a => WORDS[a][0])]), `|---|${'---:|'.repeat(ACTS.length + 1)}`,
     ...rows.map(({ ids, cells }) => line([versions(ids), ...cells])), '',
     '26.4 and 26.4.1 have all of them right. A block can have more than one mark.', '',
