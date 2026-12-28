@@ -27,6 +27,8 @@ const MOST = 5e6
 const ONE = 1e5
 /** Up to how much a pack is filled with what is left, discs too, so that a game that lacks little hears everything: 8 MB. Older ones have more than that without. */
 const FILLED = 8e6
+/** A game that would have everything with no more than this gets the rest too: 12.5 MB, which is less than 1.8 to 1.10.2 get. */
+const WHOLE = 12.5e6
 /** A longer recording is fetched in parts of so many bytes, as engine/textures/sounds.calx has it. */
 const PART = 262144
 
@@ -92,7 +94,8 @@ export function groupOf (sound) {
 /**
  * The recordings a game gets that has `own`, their names there by SHA-1, and lacks the sounds `lacked`: a set of files of
  * the newest game. The best for its size comes first, and what it is worth depends on what is there already. Then each sound that is worth
- * anything and has none yet gets its smallest one. Those that still have none get theirs as long as there is room, the smallest first.
+ * anything and has none yet gets its smallest one. Those that still have none get theirs as long as there is room, the smallest first, which is
+ * more where that is enough for all of them.
  */
 export function choose (newest, own, lacked, worthOf) {
   const sizeOf = file => newest.files.get(file).size / 1024
@@ -124,8 +127,10 @@ export function choose (newest, own, lacked, worthOf) {
   const bytes = file => newest.files.get(file).size
   const smallest = s => s.files.reduce((a, b) => bytes(b) < bytes(a) || (bytes(b) === bytes(a) && b < a) ? b : a)
   let size = [...there].reduce((sum, file) => sum + bytes(file), 0)
+  const rest = [...new Set(sounds.filter(s => !s.has).map(smallest))].reduce((sum, file) => sum + bytes(file), 0)
+  const most = size + rest <= WHOLE ? WHOLE : FILLED
   for (const [s, file] of sounds.map(s => [s, smallest(s)]).sort(([, a], [, b]) => bytes(a) - bytes(b) || (a < b ? -1 : 1))) {
-    if (s.has || size + bytes(file) > FILLED) continue
+    if (s.has || size + bytes(file) > most) continue
     size += bytes(file)
     take(file)
   }

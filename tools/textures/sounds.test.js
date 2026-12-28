@@ -5,7 +5,7 @@ import { choose, entriesOf, groupOf, read, rulesFrom, table } from './sounds.js'
 
 const recording = (hash, kb) => ({ hash: hash.repeat(20), size: kb * 1024 })
 const newest = {
-  files: new Map([['stone1', recording('01', 5)], ['tuff1', recording('02', 5)], ['tuff2', recording('03', 5)], ['song', recording('04', 6000)], ['horn', recording('05', 40)], ['opera', recording('06', 3000)]]),
+  files: new Map([['stone1', recording('01', 5)], ['tuff1', recording('02', 5)], ['tuff2', recording('03', 5)], ['song', recording('04', 9500)], ['horn', recording('05', 40)], ['opera', recording('06', 3000)]]),
   sounds: {
     'block.stone.step': { sounds: ['stone1'], subtitle: 'subtitles.block.generic.footsteps' },
     'block.tuff.step': { sounds: [{ name: 'minecraft:tuff1', volume: 0.5 }, 'tuff2'], subtitle: 'subtitles.block.generic.footsteps' },
@@ -32,6 +32,7 @@ test('a recording comes along for what it is worth, a second one for less, and n
   const worthOf = rulesFrom('10 0.5 block.*\n1000000 0 music.*\n1 0 item.*')
   // The horn isn't worth its 40 KB, but it is the only one of its sound. The opera is worth nothing and comes last, as there is room, and with it there is none for the song.
   assert.deepEqual([...choose(newest, new Map(), lacked, worthOf)], ['tuff1', 'tuff2', 'horn', 'opera'])
+  // Without the opera everything fits in what a game may get to be whole, which is more.
   assert.deepEqual([...choose(newest, new Map(), ['block.tuff.step', 'music.new'], worthOf)], ['tuff1', 'tuff2', 'song'])
   // What is worth nothing comes only there.
   assert.deepEqual([...choose(newest, new Map(), lacked, rulesFrom('10 0.2 block.*'))], ['tuff1', 'horn', 'opera'])

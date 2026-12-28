@@ -294,7 +294,7 @@ out. All *read in the client's files* unless it says otherwise.
 ### Interface
 
 - **Some sounds have a poor stand-in**: [SOUNDS](../SOUNDS.md) has them all. Since [the pack has newer sounds](LEGACY_TEXTURES.md#the-newer-sounds) this is about
-  players who say no to it, about their first visit, about those on 1.8 who put the pack in themselves, and about newer music discs up to 1.21.5: two of them there, seven on 1.19.3 and all up to 1.18.2, which would be up to 19 MB more.
+  players who say no to it, about their first visit, about those on 1.8 who put the pack in themselves, and about newer music discs up to 1.20.6: five of them there, seven on 1.19.3 and all up to 1.18.2, which would be up to 19 MB more.
 - **What an older game still doesn't see of the world**: drops from dripstone up to 1.16.5, which are of what is above it, and the server only says where they fall. And up to 1.20.4 the dust under a mace farther away than the player
   could reach: the host names no block out there, since that could tell what is hidden.
   *Read in code.* Start: `LEFT` in `tests/harness/lib/world-events.js`, and `engine/world_events.calx`.

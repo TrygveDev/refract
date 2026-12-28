@@ -376,7 +376,7 @@ pub fn want_again<H: Host>(h: mut H, protocol: i32, tick: i64) {
 /// What Calcite has up for a plugin, all its packs together (its docs, "Resource packs").
 const TOGETHER: usize = 1073741824
 /// More than the packs with nothing but sounds have together.
-const ALONE_TOGETHER: usize = 92000000
+const ALONE_TOGETHER: usize = 112000000
 // What the lines of the files and the file of the sounds take in one of them is no more than this.
 const LINES_OF_SOUNDS: usize = 1000000
 
@@ -1303,7 +1303,7 @@ fn the_packs_with_the_servers_own_leave_room_for_those_without_the_sounds() {
         fit.push(recalled(h).jobs.len())
     }
     let all = packs().filter(|p| holds_one(p.protocols[0]) and newer_for(p.protocols[0]) != none).len()
-    assert(fit[0] == all and fit[1] == all and fit[2] == 8usize and fit[3] == 0usize, "{fit} of {all}")
+    assert(fit[0] == all and fit[1] == all and fit[2] == 7usize and fit[3] == 0usize, "{fit} of {all}")
 }
 
 @test
