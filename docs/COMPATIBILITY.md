@@ -19,7 +19,7 @@ This page is about the newest code. The last release, 0.3.0, is a little behind 
 |---|---:|:---:|---|---:|---:|---:|---:|---:|---:|---:|---|
 | 26.4.1 | 779 | ✅ | ✅ 26.4.1 | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % ▸ | |
 | 26.4 | 778 | ✅ | ✅ 26.4 | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % ▸ | |
-| 26.3 | 777 | ✅ | ✅ 26.3 | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | 🟩 100 % | 🟩 95 % ▸ | With Refract 0.3.0 newer items and blocks are older ones where another plugin has a resource pack; with the pack, some newer blocks look like a similar older one where there are nearer ones by the hundreds (1.19.4 to 26.3); with the pack, ice crystals and a few newer plants, such as a poplar sapling in a pot, are darker than in 26.4 (1.19.4 to 26.3); in adventure mode a tool that may break a newer block cracks the older one that stands in for it too, and it comes back; particles newer than the game are missing from the biomes of the server's data packs, and the closest old sounds play there (1.16.2 to 26.3) |
+| 26.3 | 777 | ✅ | ✅ 26.3 | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | 🟩 100 % | 🟩 95 % ▸ | With Refract 0.3.0 newer items and blocks are older ones where another plugin has a resource pack; with the pack, some newer blocks look like a similar older one where there are nearer ones by the hundreds (1.19.4 to 26.3); with the pack, ice crystals and a few newer plants, such as a poplar sapling in a pot, are darker than in 26.4 (1.19.4 to 26.3); in adventure mode a tool that may break a newer block cracks the older one that stands in for it too, and it comes back; in the biomes of the server's data packs, particles and sounds newer than the game are the closest old ones, and crumbs of a newer block or item are missing (1.16.2 to 26.3) |
 | 26.2 | 776 | ✅ | ✅ 26.2 | 🟩 100 % | 🟩 100 % | 🟩 98 % | 🟩 100 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 26.1 to 26.1.2 | 775 | ✅ | ✅ 26.1.2 | 🟩 100 % | 🟩 100 % | 🟩 98 % | 🟩 100 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 1.21.11 | 774 | ✅ | ✅ 1.21.11 | 🟩 100 % | 🟩 100 % | 🟩 98 % | 🟩 100 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
@@ -100,7 +100,7 @@ has seen every one of them there. What was played is in the two columns behind t
 | With the pack, some newer blocks look like a similar older one where there are nearer ones by the hundreds | 1.19.4 to 26.3 | measured |
 | With the pack, ice crystals and a few newer plants, such as a poplar sapling in a pot, are darker than in 26.4 | 1.19.4 to 26.3 | measured |
 | In adventure mode a tool that may break a newer block cracks the older one that stands in for it too, and it comes back | 1.8 to 26.3 | read in code |
-| Particles newer than the game are missing from the biomes of the server's data packs, and the closest old sounds play there | 1.16.2 to 26.3 | measured |
+| In the biomes of the server's data packs, particles and sounds newer than the game are the closest old ones, and crumbs of a newer block or item are missing | 1.16.2 to 26.3 | measured |
 | With the pack, a spear in somebody's hand points where their body faces, not where they look | 1.9 to 1.21.10 | measured |
 | Without the pack, the player doesn't see their own spear being charged | 1.21.4 to 1.21.10 | read in code |
 | The bar in the saddle of a nautilus doesn't show the two seconds until it can dash again | 1.20.5 to 1.21.10 | its own game |
