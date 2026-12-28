@@ -127,7 +127,7 @@
     {"command": "kill @e[type=!player]"},
     {"command": "fill -20 -61 2 20 -61 40 grass_block"},
     {"command": "summon poplar_chest_boat 0.5 -60 -5 {Rotation:[0f,0f],Tags:[\"ours\"],Items:[{Slot:0b,id:\"minecraft:apple\",count:5}]}"},
-    {"stand": [0.5, 0, -7.4], "look": [0.5, 0, -5]},
+    {"stand": [0.5, 0, -7.4], "look": [0.5, 0.4, -5]},
     {"wait": 1500},
     {"right": 80, "held": "shift"},
     {"wait": 1200},
