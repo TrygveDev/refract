@@ -261,7 +261,7 @@ test("who comes before Refract's pack is made gets it beneath the server's own w
 })
 
 test('only who comes when the packs are ready can be played with without the trace', () => {
-  assert.deepEqual(ANSWERS.filter(answer => !readsTrace(kindOf(answer))), ['yes', 'no', 'broken'])
+  assert.deepEqual(ANSWERS.filter(answer => !readsTrace(kindOf(answer))), ['yes', 'no', 'broken', 'once'])
 })
 
 test('the newer sounds come in the one pack a game holds, or beside it with the same question', () => {
@@ -440,6 +440,18 @@ test('a gate that loses packs passes on all a client said before it opened', asy
   assert.equal(heard, 'handshake login more')
   assert.equal((await fetch(`http://127.0.0.1:${gate.port}/${'0a'.repeat(20)}.zip`)).status, 404)
   assert.equal(heard, 'handshake login more')
+})
+
+test('the first pack breaks off on the way, and the next comes whole', async (t) => {
+  const body = Buffer.alloc(300000, 7)
+  const server = net.createServer(socket => socket.on('error', () => {}).once('data', () => socket.end(Buffer.concat([Buffer.from(`HTTP/1.1 200 OK\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n`), body]))))
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  const gate = await startGate({ port: 0, to: server.address().port, breaks: 1 })
+  t.after(() => { server.close(); return gate.stop() })
+  const pack = async () => Buffer.from(await (await fetch(`http://127.0.0.1:${gate.port}/${'0a'.repeat(20)}.zip`)).arrayBuffer())
+  await assert.rejects(pack)
+  assert.ok((await pack()).equals(body))
+  assert.equal(gate.packs.length, 2)
 })
 
 test('the gate lists the packs a client asks for', async (t) => {

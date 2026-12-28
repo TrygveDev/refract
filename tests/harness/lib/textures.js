@@ -148,7 +148,9 @@ const ANSWERS = {
   yes: { sends: async (reply, fetchPack) => { reply(3); await fetchPack(); reply(0) }, look: true },
   slow: { sends: async (reply, fetchPack) => { await sleep(1500); reply(3); await fetchPack(); await sleep(1500); reply(0) }, look: true },
   no: { sends: async reply => reply(1), look: false },
-  failed: { sends: async reply => { reply(3); await sleep(300); reply(2) }, look: false },
+  // Refract offers the pack once more after that.
+  failed: { sends: async reply => { reply(3); await sleep(300); reply(2) }, look: false, offers: 2 },
+  brokenOff: { sends: async (reply, fetchPack, first) => { reply(3); if (first) await sleep(300); else await fetchPack(); reply(first ? 2 : 0) }, look: true, offers: 2 },
   silent: { sends: async () => {}, look: false }
 }
 
@@ -231,7 +233,7 @@ async function visit ({ server, port, protocol, answer, hides, theirs = isOwn, l
         const sha1 = crypto.createHash('sha1').update(bytes).digest('hex')
         report.pack = { url: offer.url, status: response.status, bytes: bytes.length, sha1 }
         if (response.status !== 200 || sha1 !== offer.hash) report.problems.push(`the pack at ${offer.url} is not the one offered`)
-      })
+      }, report.offers === 1)
       report.answered = true
     } catch (e) {
       report.problems.push(`answering the offer: ${e.message}`)
@@ -246,7 +248,9 @@ async function visit ({ server, port, protocol, answer, hides, theirs = isOwn, l
       // What they have is sent once more.
       await sleep(1500)
     }
-    if (report.offers !== (answer ? 1 : 0)) report.problems.push(`${report.offers} offers of Refract's, expected ${answer ? 'one' : 'none'}`)
+    // A game that couldn't fetch the one of both packs gets the server's own after it.
+    const offers = !answer ? 0 : report.own ? 1 : ANSWERS[answer].offers ?? 1
+    if (report.offers !== offers) report.problems.push(`${report.offers} offers of Refract's, expected ${offers}`)
     await sleep(500)
     report.blocks = Object.fromEntries(SCENE.map(([block], i) => [block, shown(client, place(i))]))
     report.lent = lentOn(protocol).map((_, pair) => [0, 1].map(i => shown(client, placeLent(pair, i))))

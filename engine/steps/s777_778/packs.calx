@@ -40,6 +40,9 @@
 /// first. A client that can't fetch that one pack is offered the textures alone. The client is only told to play
 /// newer sounds once it says it has them (`Ctx.sounding`).
 ///
+/// A client that couldn't fetch the textures is offered them once more, as a line can break off, and 1.21.3 now and then drops a download by
+/// itself: the thread that fetches goes through the game's notices while another one comes. The player isn't asked again, as they said yes.
+///
 /// From `login` until the client has answered, the engine keeps back what the server sends
 /// (`Ctx.hold`): a chunk that left before the answer would show the old stand-ins until the client
 /// loads it again, and one sent for the pack would show a client without it the wrong blocks.
@@ -305,15 +308,20 @@ fn arrived(ctx: mut Ctx<Store>) ! Error {
         return
     }
     offer(mut ctx)
-    // The last to come lies on top, so the others come once more.
+    others_on_top(mut ctx)
+    wonder(mut ctx, true)
+}
+
+// The last to come lies on top, so the others come once more after Refract's.
+fn others_on_top(ctx: mut Ctx<Store>) {
     for at in 0usize..ctx.store.look.others.len() {
         ctx.store.look.others[at].again = true
         push_other(mut ctx, at)
     }
-    wonder(mut ctx, true)
 }
 
 fn offer(ctx: mut Ctx<Store>) {
+    ctx.store.look.twice = false
     let sounds = ctx.sound_pack()
     let several = ctx.words.client >= SEVERAL_PACKS
     if several or sounds == none { offer_textures(mut ctx) }
@@ -782,10 +790,17 @@ impl Handler<Store> for Answer {
             ctx.store.look.sounds = false
             if action == FAILED {
                 // It is many times as large as the one without them.
+                ctx.store.look.twice = true
                 offer_textures(mut ctx)
                 return
             }
             sounding(mut ctx, action == LOADED)
+        }
+        if action == FAILED and ctx.store.look.phase == Phase.Offered and not ctx.store.look.twice {
+            ctx.store.look.twice = true
+            offer_textures(mut ctx)
+            others_on_top(mut ctx)
+            return
         }
         ctx.store.look.refused = action == DECLINED
         if action == LOADED { took_it(mut ctx) } else { finish(mut ctx, false) }

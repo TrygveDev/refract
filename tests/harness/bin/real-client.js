@@ -66,7 +66,8 @@ scenarios. Linux only. Writes logs, screenshots, report.json and summary.md to -
   --budget <ms>         on a tour: count a call of Refract that takes longer than this as a fault
   --latency <ms>        how late each way is, default 0. 100/10: and the way to the game carries 10 Mbit/s
   --pack <what>         wait for Refract's resource packs, and when the game asks about one say yes or
-                        no. broken: say yes, and the download fails. own: say yes, on a server that
+                        no. broken: say yes, and the download fails. once: say yes, and the first download
+                        breaks off. own: say yes, on a server that
                         has a pack of its own, with pink diamonds, and where a player with a game that
                         holds only one pack has been before. plugin: the same with another plugin that has
                         files for the game, in a scene with "beside": ["pack"]. early: say yes, and join
@@ -74,7 +75,7 @@ scenarios. Linux only. Writes logs, screenshots, report.json and summary.md to -
                         the game asks in the middle of the scene, at its step 'question'. asked and by-hand: for scenes about the
                         message on 1.8. sounds: say yes, on a server where somebody with that version has been
                         before, so the pack with the newer sounds is there too. The settings have to turn the
-                        packs on for the version, and but for yes, no and broken trace what is sent
+                        packs on for the version, and but for yes, no, broken and once trace what is sent
   --slot <n>            picks the ports, default 100`
 
 const NAME = 'RefractReal'
@@ -151,7 +152,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       starting = false
       await client.joinByMenu(() => within(30000, () => !covered())).catch(e => log(`it could not join by its menu: ${e.message}`))
     }
-    gate = await startGate({ port: port + 1, to, latencyMs, mbit, open, losePacks: pack?.answer === 'broken' })
+    gate = await startGate({ port: port + 1, to, latencyMs, mbit, open, losePacks: pack?.answer === 'broken', breaks: pack?.answer === 'once' ? 1 : 0 })
     // 1.8.7 to 1.8.9 crash on their first server pack if this folder is missing (docs/dev/LEGACY_TEXTURES.md).
     const game = path.join(work, `client-${kind}`, 'game')
     // They come from the servers themselves then, and not through the proxy.
@@ -217,13 +218,22 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       picture(`00-question-${questions}-answered.png`)
       if (pack.answer === 'no') return
       if (pack.answer === 'broken') {
-        await sleep(1500)
-        picture('00-download-failed.png')
-        if (SAYS_IT_FAILED(version)) await answerPack({ client, display, version, answer: 'yes' })
+        // The first try and the second. A game that says so asks after each whether the player goes on.
+        for (const n of [1, 2]) {
+          await sleep(1500)
+          picture(`00-download-failed-${n}.png`)
+          if (SAYS_IT_FAILED(version)) await answerPack({ client, display, version, answer: 'yes' })
+        }
         return
       }
       // What follows is about the game with the pack, so not before it has it.
       await loads(from, 'the client said yes and had not loaded the pack a minute later')
+      if (pack.answer === 'once' && SAYS_IT_FAILED(version)) {
+        // It has the pack by now, and still says that it couldn't be fetched.
+        await within(10000, () => !covered())
+        picture('00-download-failed-1.png')
+        await answerPack({ client, display, version, answer: 'yes' })
+      }
       loadedMs.push(Date.now() - asked)
       await sleep(500)
     }

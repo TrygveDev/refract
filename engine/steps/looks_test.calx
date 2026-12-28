@@ -479,14 +479,12 @@ fn a_mob_that_was_kept_back_still_gets_its_name() {
 fn a_client_that_says_no_gets_the_usual_stand_ins() ! Error {
     for client in CLIENTS {
         let plain = below(client, Registry.BlockState)
-        for action in [DECLINED, 2] {
-            var rig = Rig.new(client, ON)
-            rig.login()
-            _ = rig.block(LITTER)
-            _ = rig.server("chunk_batch_start", Writer.new())
-            assert(rig.answer(action) == ["block_change"])
-            assert((try rig.shown()) == plain[usize.wrap(LITTER)] and not rig.t.holding())
-        }
+        var rig = Rig.new(client, ON)
+        rig.login()
+        _ = rig.block(LITTER)
+        _ = rig.server("chunk_batch_start", Writer.new())
+        assert(rig.answer(DECLINED) == ["block_change"])
+        assert((try rig.shown()) == plain[usize.wrap(LITTER)] and not rig.t.holding())
     }
 }
 
@@ -615,6 +613,49 @@ fn a_client_that_never_answers_is_let_in_after_a_while() ! Error {
         assert(rig.answer(LOADED).is_empty() and rig.out.resend)
         _ = rig.block(LITTER)
         assert((try rig.shown()) != plain[usize.wrap(LITTER)])
+    }
+}
+
+@test
+fn a_client_whose_download_broke_off_is_offered_the_pack_once_more() ! Error {
+    for client in CLIENTS {
+        let plain = below(client, Registry.BlockState)
+        let offer = if client < 765 { "resource_pack_send" } else { "add_resource_pack" }
+        for second in [LOADED, FAILED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            assert(rig.server("chunk_batch_start", Writer.new()).contains(String(offer)) and rig.block(LITTER).is_empty())
+            assert(rig.answer(FAILED) == [String(offer)] and rig.t.holding(), "{client}")
+            var r = Reader.new(rig.out.body(rig.out.to_client[0]))
+            if client >= 765 { assert((try r.uuid()) == PACK) }
+            assert((try r.string(MAX_STRING)) == URL and (try r.string(40)) == pack_for(client)!.sha1)
+            assert(rig.answer(ACCEPTED).is_empty() and rig.t.holding())
+            assert(rig.answer(second) == ["block_change"] and not rig.t.holding(), "{client}")
+            assert(((try rig.shown()) != plain[usize.wrap(LITTER)]) == (second == LOADED), "{client}")
+        }
+        // Also in the world, to one who was let in meanwhile. The blocks there come once more when it has the pack.
+        var rig = Rig.new(client, ON)
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        rig.t.clock(50)
+        _ = rig.block(LITTER)
+        rig.t.clock(50 + HOLD_TICKS)
+        assert(rig.block(LITTER) == ["block_change", "block_change"])
+        assert(rig.answer(FAILED) == [String(offer)] and not rig.out.resend and not rig.t.holding())
+        assert(rig.answer(LOADED).is_empty() and rig.out.resend, "{client}")
+    }
+    // Beside a server's own it lies beneath that again.
+    let its = Uuid { most: 1, least: 2 }
+    for client in holding_several() {
+        var rig = try beneath(client, false)
+        rig.t.set_state(State.Play)
+        rig.login()
+        _ = rig.server("custom_payload", left_of(some(Hidden {})))
+        assert(rig.answer(FAILED) == ["add_resource_pack", "add_resource_pack"], "{client}: {rig.names()}")
+        let (sent, rest) = try offers_in(rig)
+        assert(sent == [(PACK, String(URL)), (its, String(THEIRS))] and rest == [1, 0], "{client}")
+        assert(answers_about(mut rig, its, DISCARDED) == 0usize and rig.t.holding())
+        assert(rig.answer(LOADED).is_empty() and not rig.t.holding() and try has_look(mut rig, looks_for(client).items[0]), "{client}")
     }
 }
 
@@ -1069,7 +1110,11 @@ fn on_1_8_an_answer_is_remembered() ! Error {
     assert(declined.answer(DECLINED) == ["block_change"] and declined.out.remember == some(String("no")))
     var failed = rig_told()
     _ = failed.remembered(String("yes"))
-    assert(failed.answer(2) == ["chat", "block_change"] and failed.out.remember == some(String("yes")))
+    assert(failed.answer(FAILED) == ["resource_pack_send"] and failed.out.remember == none and failed.t.holding())
+    assert(failed.answer(FAILED) == ["chat", "block_change"] and failed.out.remember == some(String("yes")))
+    // Who clicks on it later gets both tries again.
+    assert(failed.says(String("/refract textures on")) == 0usize and failed.names() == ["resource_pack_send"])
+    assert(failed.answer(FAILED) == ["resource_pack_send"] and failed.answer(FAILED) == ["chat"])
 }
 
 @test
