@@ -33,6 +33,7 @@ Each client goes through each of them and straight to the server.
   --online-mode        online-mode=true on the server, which it ignores behind Velocity
   --plugin <path>      default build/plugin/refract.calcite
   --calcite <exe>      default $REF/calcite-server/calcite/calcite[.exe]
+  --log-dir <dir>      the logs of the server and of each Velocity
   --out <file>         where the report goes (default standard output)
 
 Velocity needs Java 25: \`java\`, or REFRACT_JAVA.`
@@ -46,6 +47,7 @@ run(async () => {
     'online-mode': { type: 'boolean' },
     plugin: { type: 'string' },
     calcite: { type: 'string' },
+    'log-dir': { type: 'string' },
     out: { type: 'string' }
   })
   const log = m => process.stderr.write(`[velocity] ${m}\n`)
@@ -53,7 +55,7 @@ run(async () => {
   const { backend: port, all } = portsFor(task)
   const [, signed, other, legacy, player] = all
   const plugin = values.plugin || path.join(repoRoot(), 'build', 'plugin', 'refract.calcite')
-  const logDir = path.join(cacheRoot(), 'velocity-runs', String(Date.now()))
+  const logDir = path.resolve(values['log-dir'] ?? path.join(cacheRoot(), 'velocity-runs', String(Date.now())))
   fs.mkdirSync(logDir, { recursive: true })
   const clients = values.clients.split(',').map(s => toProtocol(s.trim()))
   const report = { ok: false, velocity: `${VELOCITY.version} build ${VELOCITY.build}`, logDir, results: [], problems: [] }
