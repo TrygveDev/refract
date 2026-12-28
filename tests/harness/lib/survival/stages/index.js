@@ -63,6 +63,7 @@ import stand from './stand.js'
 import steerThrough from './steer-through.js'
 import walkThrough from './walk-through.js'
 import softGround from './soft-ground.js'
+import newerLights from './newer-lights.js'
 import oneClick from './one-click.js'
 import waterPlants from './water-plants.js'
 import storage from './storage.js'
@@ -116,7 +117,7 @@ export const STAGES = [
   newBlocks,
   blockLooks, blockDisplays, cages, wholeBlocks, buildOn, tripwire,
   stand,
-  walkThrough, softGround, steerThrough,
+  walkThrough, softGround, newerLights, steerThrough,
   oneClick, waterPlants,
   refused,
   pickup,

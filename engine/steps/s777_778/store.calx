@@ -4,6 +4,7 @@ module steps.s777_778.store
 import steps.s777_778.hand.{Hand}
 import steps.s777_778.items.{Items}
 import steps.s777_778.laid.{Laid}
+import steps.s777_778.lights.{Lights}
 import steps.s777_778.looks.{Look}
 import steps.s777_778.obstacles.{Obstacles, body_of}
 import steps.s777_778.shelved.{Shelves}
@@ -55,9 +56,15 @@ pub struct Store {
     pub coats: Laid
     /// What lies on the shelves, for a game that has none.
     pub shelves: Shelves
+    /// The blocks that give the client another light than the server has.
+    pub lights: Lights = Lights {}
     /// The trial spawners of the last change of blocks that had any, with their states. The server tells of what is in a block right behind the
     /// block (`ChunkHolder.broadcastChanges`, 26.4.1 jar), and only the state says whether a trial spawner shows its mob (`cages`).
     pub trials: List<(Position, i32)>
+    /// Whether the client has the pack's recordings of newer sounds, and for the number of each song that has one there the number of the song
+    /// that plays it (`registries`).
+    pub sounding: bool = false
+    pub recorded: Map<i32, i32> = Map<i32, i32>()
 }
 
 pub fn new_store() -> Store {
@@ -77,6 +84,7 @@ pub fn serve(store: mut Store, client: i32) {
     store.obstacles.serve(client)
     store.shelves.serve(client)
     store.coats.serve(client)
+    store.lights.serve(client)
 }
 
 impl Store {
@@ -89,6 +97,7 @@ impl Store {
         self.obstacles.clear()
         self.coats.leave()
         self.shelves.leave()
+        self.lights.leave()
         self.mount = -1
     }
 
