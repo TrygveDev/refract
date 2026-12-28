@@ -155,8 +155,15 @@ test('ports: stable per task, never 25565, and a taken port is named', async () 
 test('Calcite is found by a relative path too', async () => {
   const { backend: port } = portsFor('harness-unit-relative')
   const stands = `require('node:net').createServer().listen(${port}, '127.0.0.1', () => console.log('Done (0.1s)!')); process.stdin.on('data', () => process.exit())`
-  const server = await startCalcite({ port, calcite: path.relative(process.cwd(), process.execPath), args: ['-e', stands] })
-  await server.stop()
+  const from = process.cwd()
+  // Windows looks for a program from here either way.
+  process.chdir(path.dirname(process.execPath))
+  try {
+    const server = await startCalcite({ port, calcite: `./${path.basename(process.execPath)}`, args: ['-e', stands] })
+    await server.stop()
+  } finally {
+    process.chdir(from)
+  }
 })
 
 test('session records convert to per-state streams', () => {
