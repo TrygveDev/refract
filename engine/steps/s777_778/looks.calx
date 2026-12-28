@@ -173,7 +173,17 @@ impl Look {
 
     /// What 26.3 calls these states, whatever the pack has made of them in `map`.
     pub fn plainly(self, map: IdMap, states: List<i32>) -> List<i32> {
-        return states.map(|state| if let at = self.plain.position(|p| p.0 == state) { self.plain[at].1 } else { map.get(state) ?? 0 })
+        return states.map(|state| self.before(state) ?? map.get(state) ?? 0)
+    }
+
+    // What the pack took from `state`, if it did. They are in order, as the runs are, and there are thousands.
+    fn before(self, state: i32) -> i32? {
+        var (low, high) = (0usize, self.plain.len())
+        while low < high {
+            let mid = (low + high) / 2
+            if self.plain[mid].0 < state { low = mid + 1 } else { high = mid }
+        }
+        return if low < self.plain.len() and self.plain[low].0 == state { some(self.plain[low].1) } else { none }
     }
 
     /// Makes `map` what it was.
