@@ -27,7 +27,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - **Icicles and sulfur spikes that fall look like themselves** on 1.19.4 to 1.21.8 with the pack, and sulfur spikes up to 26.1.2. They were dripstone on their way down.
 - **A shelf stands still when it is clicked on 1.19 to 1.20.2** with the pack. Most of them lay flat at their own foot for a moment. And it shows cracks while it is dug, up to 1.21.8.
 - **Wind charges are themselves on 1.19.4 to 1.20.4**, with the pack, both a player's and a breeze's: the wind blows and turns, they fly as they should, and one can be hit back as easily as on 26.4. Up to 1.20.2 they were bullets of a shulker.
-- **The numbers on how much works count something else now.** 100 % is everything that version's game can do. What a game can't have, such as a shelf's form on 1.21.8, isn't counted on 1.19.4 and newer, and [the page](../COMPATIBILITY.md#what-isnt-counted) says what that is. "Use" went from 98 to 99 % on 1.21.2 to 1.21.8, and from 97 to 98 % on 1.19.4 to 1.21.1. Nothing plays differently because of it.
+- **The numbers on how much works count something else now.** 100 % is everything that version's game can do. What a game can't have, such as a shelf's form on 1.21.8 or a crystal of ice as one bumps into it on 26.3, isn't counted on 1.19.4 and newer, and [the page](../COMPATIBILITY.md#what-isnt-counted) says what that is. "Use" went from 98 to 99 % on 1.21.2 to 1.21.8, and from 97 to 99 % on 1.19.4 to 1.21.1. Nothing plays differently because of it.
 
 ## Picture
 

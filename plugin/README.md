@@ -39,7 +39,7 @@ The numbers say how much of 26.4.1 they see, hear and use as it really is, once 
 | 26.1 to 26.3 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | Nothing |
 | 1.21.9 to 1.21.11 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | Nothing |
 | 1.21.2 to 1.21.8 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | 🟩 99 % | Nothing |
-| 1.19.4 to 1.21.1 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | 🟩 98 % | Nothing |
+| 1.19.4 to 1.21.1 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | 🟩 99 % | Nothing |
 | 1.19 to 1.19.3 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 94 % | 🟩 99 % | 🟩 96 % | These players can't chat on a server in online mode until the owner changes one setting (1.19.2 and older). From more than 32 blocks away, some newer blocks look like a similar older one. Without the resource pack, the smithing table opens as a hopper. |
 | 1.17 to 1.18.2 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 94 % | 🟩 97 % | 🟩 96 % | These players can't chat on a server in online mode until the owner changes one setting. From more than 32 blocks away, some newer blocks look like a similar older one. Without the resource pack, the smithing table opens as a hopper. |
 | 1.14 to 1.16.5 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 92 % | 🟩 96 % | 🟩 90 % | Players see 256 of the world's 384 blocks of height. These players can't chat on a server in online mode until the owner changes one setting. From more than 32 blocks away, some newer blocks look like a similar older one. Without the resource pack, the smithing table opens as a hopper. |

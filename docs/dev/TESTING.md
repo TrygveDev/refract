@@ -2356,9 +2356,15 @@ The numbers are public, so the line is drawn hard, in one place (`tests/harness/
 - What is hard, costs too much, isn't done yet, has not been tried or is a choice of ours is missing. So is what is in doubt.
 - Where a game can have a part of something, that part counts, and the page says which.
 
-For blocks `allItCan` in `block-acts.js` is that program. It goes state by state through what a block goes as, and looks in all blocks of that game for one that is right to bump into or to aim at where this one is wrong. If there is one, the block is missing,
-even if nothing can be done with that other block, because players meet it everywhere or the pack can't draw over it. A block that is solid where it shouldn't be, or not solid where it should, can't be aimed at or breaks too soon is missing too, whatever its form. The test
-`only what a game can't have leaves its count` holds the names for each version. No version older than `SINCE` has been gone through, and everything counts there.
+For blocks `allItCan` in `block-acts.js` is that program. It goes state by state through what a block goes as, and looks in all blocks of that game for one that is nearer: right to bump into or to aim at where this one is wrong, and no further off in the rest. If there is
+one, the block is missing, unless that one can't be used:
+
+- A pack can only lend a state the game has twice. A state that is the only one of its block with its form is one players meet as what it is, and lending it would make that wrong. Which of the others really look the same takes the game's own files, so all of them count as such that could be lent.
+- A real one could also lie under a display that hides it. `node tools/textures/beside.js` measures in Mojang's models how much of it would still be seen, and writes `beside.json`. Up to 3 % is hidden, and so is what isn't measured. Run it again when the program names a block it doesn't know.
+- One that breaks at one click, is climbed, holds who is in it or burns is no nearer, if the real one doesn't.
+
+A block that is solid where it shouldn't be, or not solid where it should, can't be aimed at or breaks too soon is missing too, whatever its form. The test `only what a game can't have leaves its count` holds the names for each version. No version older than `SINCE` has been gone
+through, and everything counts there.
 
 The same script writes the short table between its two marks in [README](../../README.md#compatibility) and [plugin/README](../../plugin/README.md#what-your-players-see).
 A row there stands for a family of versions and has the number of the lowest of them. "Joins and plays" is a check mark only when the bots did all of it and Mojang's own
