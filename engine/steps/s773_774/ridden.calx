@@ -1,0 +1,216 @@
+/// What a player sits on who rides a nautilus. A client up to 1.21.10 has a squid in its place, and that is nothing its game would ask about:
+///
+/// - the inventory key opens the player's own inventory, and says nothing to the server (`MultiPlayerGameMode.isServerControlledInventory`, 1.21.10 jar),
+/// - the jump key does nothing, so the nautilus never dashes (`LocalPlayer.jumpableVehicle`),
+/// - and the player sits a third of a block lower than the server has them.
+///
+/// So the client's own player sits on a skeleton horse that sits on the squid. Nobody sees or hears it, and it is a quarter of its size, which puts the player where they belong.
+/// The server moves the squid (`mounts`), and what sits on it goes along. A skeleton horse is the one that breathes under water: any other would let out bubbles after a while.
+///
+/// - **The hearts** a rider sees are those of what they sit on, so it has the nautilus'.
+/// - **It wears a saddle while the nautilus does**, or its game shows no bar for the jump. A saddle is drawn on a horse nobody sees too, so it is a stone that is worn as one.
+/// - **The squid is told not to think.** To the client a mob steers what it rides, and the player steers the horse, so the client would move the squid itself.
+///
+/// Up to 1.20.4 no mob can be made smaller, and a player on a whole horse would sit a block too high.
+module steps.s773_774.ridden
+
+import step.{Ctx}
+import steps.s773_774.store.{Store}
+import types.metadata.{END}
+import wire.{MAX_STRING, Writer}
+
+/// 1.20.5, the first game with the attribute `scale`.
+const SCALES: i32 = 766
+
+/// The horse's entity ID. There is one at most. The steps below have theirs from -872415232 and from -537919488 on.
+const HORSE: i32 = -671088640
+
+/// 1.21.10's `skeleton_horse` and `stone` (registry report).
+const SKELETON_HORSE: i32 = 113
+const STONE: i32 = 1
+
+/// The attributes `max_health` and `scale`, which are the same in both versions (registry reports).
+const MAX_HEALTH: i32 = 19
+const SCALE: i32 = 25
+
+/// How large the horse is: a nautilus has its rider 1.1375 above its feet, a squid 0.8 and a skeleton horse 1.31875 (`EntityTypes`, 26.4.1 jar).
+const SIZE: f64 = (1.1375 - 0.8) / 1.31875
+
+/// The entity data that is used here, by its place, and its serializers (minecraft-data `metadataKeys`, 1.21.9).
+const FLAGS: u8 = 0
+const SILENT: u8 = 4
+pub const HEALTH: u8 = 9
+pub const MOB_FLAGS: u8 = 15
+const HORSE_FLAGS: u8 = 17
+pub const BYTE: i32 = 0
+pub const FLOAT: i32 = 3
+const BOOLEAN: i32 = 8
+const INVISIBLE: u8 = 0x20
+pub const NO_AI: u8 = 1
+const TAME: u8 = 2
+
+/// The slot of a saddle, and 1.21.10's component `equippable`.
+pub const SADDLE: u8 = 7
+const EQUIPPABLE: i32 = 28
+
+/// More modifiers than any attribute has.
+const MAX_MODIFIERS: usize = 65536
+
+/// Whether client `client` gets the horse.
+pub fn sits_on_a_horse(client: i32) -> bool { return client >= SCALES }
+
+/// `riders` sit on `vehicle` from now on. Whether the client has been told, because it is the player on a nautilus.
+pub fn sit(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) -> bool {
+    let mine = riders.contains(ctx.store.player)
+    if ctx.store.ridden == some(vehicle) and mine { return true }
+    if ctx.store.ridden == some(vehicle) or (mine and ctx.store.ridden != none) { leave(mut ctx) }
+    if not mine or not sits_on_a_horse(ctx.words.client) or not ctx.store.nautiluses.contains(vehicle) { return false }
+    ctx.store.ridden = some(vehicle)
+    put(mut ctx, vehicle)
+    carries(mut ctx, vehicle, some(HORSE))
+    let player = ctx.store.player
+    carries(mut ctx, HORSE, some(player))
+    return true
+}
+
+/// The player is off it, or it is gone.
+pub fn leave(ctx: mut Ctx<Store>) {
+    if ctx.store.ridden == none { return }
+    ctx.store.ridden = none
+    carries(mut ctx, HORSE, none)
+    var w = Writer.new()
+    w.varint(1)
+    w.varint(HORSE)
+    ctx.to_client("entity_destroy", w)
+}
+
+/// Nautilus `id` has `health` now.
+pub fn heal(ctx: mut Ctx<Store>, id: i32, health: f32) {
+    let old = ctx.store.nautiluses.remove(id) else return
+    var it = old
+    it.health = some(health)
+    ctx.store.nautiluses.insert(id, it)
+    if ctx.store.ridden != some(id) { return }
+    var w = Writer.new()
+    w.varint(HORSE)
+    hearts(mut w, health)
+    w.u8(END)
+    ctx.to_client("entity_metadata", w)
+}
+
+/// Nautilus `id` has a saddle or none.
+pub fn saddle(ctx: mut Ctx<Store>, id: i32, on: bool) {
+    let old = ctx.store.nautiluses.remove(id) else return
+    var it = old
+    it.saddled = on
+    ctx.store.nautiluses.insert(id, it)
+    if ctx.store.ridden == some(id) { wears(mut ctx, on) }
+}
+
+/// The attributes of nautilus `id`, where the packet is at.
+pub fn grow(ctx: mut Ctx<Store>, id: i32) ! Error {
+    let old = ctx.store.nautiluses.remove(id) else return
+    var it = old
+    for _ in 0usize..(try ctx.r.count(MAX_MODIFIERS)) {
+        let key = try ctx.r.varint()
+        let base = try ctx.r.f64()
+        var w = Writer.new()
+        w.f64(base)
+        let count = try ctx.r.count(MAX_MODIFIERS)
+        w.count(count)
+        for _ in 0usize..count {
+            w.string(try ctx.r.string(MAX_STRING), MAX_STRING)
+            w.f64(try ctx.r.f64())
+            w.varint(try ctx.r.varint())
+        }
+        if key == SCALE { it.scale = base }
+        if key == MAX_HEALTH { it.most = some(w.into_bytes()) }
+    }
+    ctx.store.nautiluses.insert(id, it)
+    if ctx.store.ridden == some(id) { measures(mut ctx, id) }
+}
+
+// The horse comes. It is in the player's chunk until it sits on the nautilus a tick later: a client moves only what is in a chunk it has.
+fn put(ctx: mut Ctx<Store>, vehicle: i32) {
+    let (x, z) = ctx.store.chunk
+    var w = Writer.new()
+    w.varint(HORSE)
+    w.i64(i64(vehicle))
+    w.i64(i64(HORSE))
+    w.varint(SKELETON_HORSE)
+    for at in [f64(x) * 16.0 + 8.0, 64.0, f64(z) * 16.0 + 8.0] { w.f64(at) }
+    // No motion, its three angles and no data.
+    w.raw([0; 5])
+    ctx.to_client("spawn_entity", w)
+    var says = Writer.new()
+    says.varint(HORSE)
+    byte(mut says, FLAGS, INVISIBLE)
+    says.u8(SILENT)
+    says.varint(BOOLEAN)
+    says.bool(true)
+    var saddled = false
+    if let it = ctx.store.nautiluses.find(vehicle) {
+        if let health = it.health { hearts(mut says, health) }
+        saddled = it.saddled
+    }
+    byte(mut says, HORSE_FLAGS, TAME)
+    says.u8(END)
+    ctx.to_client("entity_metadata", says)
+    measures(mut ctx, vehicle)
+    if saddled { wears(mut ctx, true) }
+    var still = Writer.new()
+    still.varint(vehicle)
+    byte(mut still, MOB_FLAGS, NO_AI)
+    still.u8(END)
+    ctx.to_client("entity_metadata", still)
+}
+
+// How large the horse is, and how many hearts it can have.
+fn measures(ctx: mut Ctx<Store>, vehicle: i32) {
+    var w = Writer.new()
+    if let it = ctx.store.nautiluses.find(vehicle) {
+        w.varint(HORSE)
+        w.varint(if it.most == none { 1 } else { 2 })
+        w.varint(SCALE)
+        w.f64(it.scale * SIZE)
+        w.varint(0)
+        if let most = it.most {
+            w.varint(MAX_HEALTH)
+            w.raw(most.copy())
+        }
+    } else { return }
+    ctx.to_client("entity_update_attributes", w)
+}
+
+fn wears(ctx: mut Ctx<Store>, on: bool) {
+    var w = Writer.new()
+    w.varint(HORSE)
+    w.u8(SADDLE)
+    if on {
+        // A stone with one component more, which says its slot and the first of all sounds. It has no picture, so nothing is drawn.
+        for n in [1, STONE, 1, 0, EQUIPPABLE, i32(SADDLE), 1] { w.varint(n) }
+        w.raw([0; 8])
+        w.varint(1)
+    } else { w.varint(0) }
+    ctx.to_client("entity_equipment", w)
+}
+
+fn carries(ctx: mut Ctx<Store>, vehicle: i32, rider: i32?) {
+    var w = Writer.new()
+    w.varint(vehicle)
+    w.present(rider != none)
+    if let id = rider { w.varint(id) }
+    ctx.to_client("set_passengers", w)
+}
+
+fn hearts(w: mut Writer, health: f32) {
+    w.u8(HEALTH)
+    w.varint(FLOAT)
+    w.f32(health)
+}
+
+fn byte(w: mut Writer, index: u8, value: u8) {
+    w.u8(index)
+    w.varint(BYTE)
+    w.u8(value)
+}

@@ -404,6 +404,8 @@ On 1.8:
 
 From 1.9 to 1.19.2 a camel is a horse to the player's own game, so the jump key makes it hop as a horse does, and not dash.
 
+Who rides a nautilus sees its hearts and the bar for its dash from 1.20.5 on, and opens its window with the inventory key. Before that it doesn't dash, and its window takes the sneak key.
+
 ## Poses
 
 A pose the client doesn't have is sent as standing. Clients before 1.14 have no poses, but flags for sneaking, swimming (1.13 on)
