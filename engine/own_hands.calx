@@ -169,6 +169,8 @@ pub struct Doings {
     moved: i32 = 0
     // Whether the player holds the sneak key.
     sneaking: bool = false
+    /// The next use on a block is one the client's own game made nothing of (`second_hand`).
+    pub skipped: bool = false
 }
 
 impl Doings {
@@ -242,6 +244,8 @@ impl OwnHands {
             d.sneaking = (try r.u8()) & SNEAK != 0
         } else if id == self.use {
             try used(mut d, hands, mut r)
+            if d.skipped and d.waits() { d.uses[d.uses.len() - 1].idle = true }
+            d.skipped = false
             d.fresh = true
         } else if id == self.air and d.fresh and d.waits() {
             let last = d.uses.len() - 1
