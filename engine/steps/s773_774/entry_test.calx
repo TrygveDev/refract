@@ -671,3 +671,56 @@ fn who_hits_with_a_charging_spear_is_not_hurt() {
     dies.i8(3)
     assert(down(mut t, State.Play, "entity_status", dies) == ["{cb("entity_status")}:0000000503"])
 }
+
+// What the client gets for the server's packet `name`, by the packets' names.
+fn told(t: mut Translator, name: str, text: str) -> List<String> {
+    let names = packet_names(773, State.Play, Bound.Clientbound)
+    var out = List<String>()
+    for p in down(mut t, State.Play, name, bytes(text)) {
+        let at = p.find(":")!
+        out.push("{names[usize.wrap(i32.parse(p[..at])!)]} {p[at + 1..]}")
+    }
+    return out
+}
+
+@test
+fn who_rides_a_nautilus_sits_on_a_small_horse() {
+    var t = translator(State.Play)
+    var login = Writer.new()
+    login.i32(9)
+    login.raw([0; 40])
+    _ = down(mut t, State.Play, "login", login)
+    _ = told(mut t, "update_view_position", "0203")
+    _ = down(mut t, State.Play, "spawn_entity", spawn(30, 88))
+    // It has 12 of health and a saddle, and it thinks as little as before.
+    assert(told(mut t, "entity_metadata", "1e0903414000000f0002ff") == ["entity_metadata 1e0903414000000f0003ff"])
+    assert(told(mut t, "entity_equipment", "1e0701ca060000").len() == 1usize)
+    // It is twice as large as others.
+    assert(told(mut t, "entity_update_attributes", "1e0119400000000000000000") == ["entity_update_attributes 1e0119400000000000000000"])
+    // Another player on it changes nothing.
+    assert(told(mut t, "set_passengers", "1e0108") == ["set_passengers 1e0108"])
+    let on = told(mut t, "set_passengers", "1e0109")
+    let horse = "808080c00d"
+    assert(on.len() == 7usize and on[0].starts_with("spawn_entity "), "{on}")
+    // In the middle of the player's chunk: 40, 64 and 56.
+    let (x, y, z) = ("4044000000000000", "4050000000000000", "404c000000000000")
+    assert(on[0].contains("71{x}{y}{z}"), "{on[0]}")
+    assert(on[1] == "entity_metadata {horse}000020040801090341400000110002ff", "{on[1]}")
+    // Twice a quarter of its size, or 0.3375 above the squid, and with 15 of health at most.
+    var size = Writer.new()
+    size.f64(2.0 * (1.1375 - 0.8) / 1.31875)
+    assert(on[2] == "entity_update_attributes {horse}0219{hex(size)}0013402e00000000000000", "{on[2]}")
+    assert(on[3] == "entity_equipment {horse}07010101001c0701000000000000000001", "{on[3]}")
+    assert(on[4..] == ["entity_metadata 1e0f0001ff", "set_passengers 1e01{horse}", "set_passengers {horse}0109"], "{on}")
+    assert(told(mut t, "set_passengers", "1e0109").is_empty())
+    // It is hurt, and loses its saddle.
+    assert(told(mut t, "entity_metadata", "1e090340000000ff") == ["entity_metadata 1e090340000000ff", "entity_metadata {horse}090340000000ff"])
+    assert(told(mut t, "entity_equipment", "1e0700") == ["entity_equipment 1e0700", "entity_equipment {horse}0700"])
+    // The player gets off, and on again, and the nautilus is gone.
+    assert(told(mut t, "set_passengers", "1e00") == ["set_passengers {horse}00", "entity_destroy 01{horse}", "set_passengers 1e00"])
+    assert(told(mut t, "set_passengers", "1e0109").len() == 6usize)
+    assert(told(mut t, "entity_destroy", "011e") == ["entity_destroy 011e", "set_passengers {horse}00", "entity_destroy 01{horse}"])
+    // What isn't a nautilus is ridden as it is.
+    _ = down(mut t, State.Play, "spawn_entity", spawn(31, 20))
+    assert(told(mut t, "set_passengers", "1f0109") == ["set_passengers 1f0109"])
+}
