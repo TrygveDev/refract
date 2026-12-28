@@ -2,7 +2,7 @@
 
 # Every sound on every version
 
-Find your version to see how many sounds match 26.4.1. We check all 2,049 sounds through the same steps as a player connection.
+Find your version to see how many sounds match 26.4.1. Each of the 2,049 sounds goes through the same steps as a player connection.
 The results are **schema-checked**. We read the data the way your game does. We have not listened to every sound.
 See [how to run the check](dev/TESTING.md#every-sound) and [how Refract picks a stand-in](dev/MAPPINGS.md#sounds).
 

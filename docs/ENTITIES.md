@@ -2,7 +2,7 @@
 
 # Every entity on every version
 
-Find your version to see which mobs, boats and other entities your game can show. We check all 163 entity types from 26.4.1.
+Find your version to see which mobs, boats and other entities your game can show. We check each of the 163 entity types from 26.4.1.
 For each one we send the spawn, every data value and the equipment it can wear through the same steps as a player connection.
 
 These results are **schema-checked**. We read the data the way your game does. That cannot tell us how an entity looks, moves or sounds,

@@ -5,7 +5,7 @@
 When your game lacks an item, Refract shows a different item under the original name. We call it a *stand-in*.
 The server still sees the original item.
 
-We send each of the 1,685 items in 26.4.1 to every older version and back, as if you moved a stack in creative mode.
+Each of the 1,685 items in 26.4.1 makes a round trip to every older version, as if you moved a stack in creative mode.
 We try plain items and items with components that change what they are or do. That makes 31,102 stacks.
 
 The results are **schema-checked**. We read each packet with the rules and item list for that version. We compare what comes back with what the server sent.
