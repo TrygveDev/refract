@@ -121,7 +121,8 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
       same.under.cracks = same.under.cracks.filter(b => boxes.includes(b))
       return same.under
     }
-    const carrier = chosen.free.find(c => c !== s && c.block === s.block && !c.only && c.wet === s.wet && c.is.key === s.is.key && !given.some(g => g.under.carrier === c))
+    const lineOf = c => c.line ?? c.id
+    const carrier = chosen.free.find(c => c.block === s.block && !c.only && c.wet === s.wet && c.is.key === s.is.key && lineOf(c) !== lineOf(s) && !given.some(g => lineOf(g.under.carrier) === lineOf(c)))
     if (!carrier) return one
     const under = { as: reach.get(carrier.id), carrier, bits: 'block/copper_block', cracks: boxes }
     given.push({ kind: s.block, under })
@@ -159,7 +160,8 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
       if (!one.carrier && !(formOf(s)?.spots.length && covers(coat.form, formOf(s), SHOWS))) continue
       best = { cost, s, one }
     }
-    if (best?.one.carrier && look.parts?.some(p => /\/statue_/.test(p.model))) return cracking(look, best.s, best.one)
+    // Up to 1.12.2 what is left is farmland, which is drawn without holes: its boxes would be black.
+    if (protocol >= FLAT && best?.one.carrier && look.parts?.some(p => /\/statue_/.test(p.model))) return cracking(look, best.s, best.one)
     return best?.one ?? null
   }
 }
