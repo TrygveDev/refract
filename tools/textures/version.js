@@ -82,7 +82,7 @@ export async function make (entry, world, minecraftData) {
   const { version, protocols, format } = entry
   const protocol = protocols.at(-1)
   const wearing = protocol < NUMBERED
-  // Where armor stands show the looks. Only they show whole blocks.
+  // Where armor stands show the looks.
   const stands = protocol < DISPLAYS
   // Where the game lacks something of what code.js draws.
   const shaped = protocol < DRAWN
@@ -126,7 +126,9 @@ export async function make (entry, world, minecraftData) {
   const along = (id, look) => { const { is } = at(id); return leans(is) === leans(look.is) ? leans(is) : 0 }
   // The signs that hang, where the game has none and can write on ours.
   const hangs = chosen && protocol >= HANGS[0] && protocol <= HANGS[1] ? real(newest, world.facts) : null
-  const lay = (left, most) => coated({ newest, client, left, under: drawn, at, code, moved, along, whole: stands, beneath: beneath({ newest, client, chosen, protocol, down: below(protocol) }), writes: protocol >= WRITES, lent: hangs ? under : undefined, most })
+  // Two slabs on each other go as the whole block of their material where the client is shown that, and no water is in them.
+  const right = id => { const { type, waterlogged } = stateOf(id)[1]; return type === 'double' && (waterlogged === 'true' || chosen.doubles.some(({ look }) => look.states.includes(id))) }
+  const lay = (left, most) => coated({ newest, client, left, under: drawn, at, code, moved, along, right, stands, beneath: beneath({ newest, client, chosen, protocol, down: below(protocol) }), writes: protocol >= WRITES, lent: hangs ? under : undefined, most })
   // Displays cost a game little, so there a block needn't be on a carrier that acts otherwise.
   if (chosen && !stands) {
     const better = betterUnder(chosen.shown, off => lay(off, SHOWS).coats, at)
