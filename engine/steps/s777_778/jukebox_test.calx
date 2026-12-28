@@ -1,0 +1,246 @@
+/// The line "Playing Next" in the window of a jukebox, and that it stays there.
+module steps.s777_778.jukebox_test
+
+import gen.packets.{packet_names}
+import nbt.tag.{Form, read, write}
+import pipeline.{Atlas, Mode, Output, Translator}
+import state.{Bound, State}
+import std.nbt.{Tag}
+import step.{Step}
+import steps.s777_778.entry.{step}
+import steps.s777_778.items.{Items}
+import steps.s777_778.maps.{MENU_JUKEBOX, Maps}
+import steps.s777_778.unseen.{said}
+import types.patch.{JUKEBOX_PLAYABLE_778, LORE}
+import wire.{Reader, Writer}
+
+const CAT: i32 = 1486
+const PIGSTEP: i32 = 1505
+const STONE: i32 = 1
+
+// One of `item`, with a line of lore that says "Mine" if it has one.
+fn stack(item: i32, lore: bool = false) -> List<u8> {
+    var w = Writer.new()
+    for n in [1, item, if lore { 1 } else { 0 }, 0] { w.varint(n) }
+    if lore {
+        w.varint(LORE)
+        w.varint(1)
+        write(mut w, Form.Nameless, some(said("Mine")))
+    }
+    return w.into_bytes()
+}
+
+// The lines of a stack as a 26.3 client gets it: their words or their keys.
+fn lines_of(r: mut Reader) -> List<String> ! Error {
+    var lines: List<String> = []
+    let (its, _) = (try Items.new(Maps.between(777, 778)!).split(mut r)) else return lines
+    for (c, one) in its.added {
+        if c != LORE { continue }
+        var at = Reader.new(one.copy())
+        for _ in 0..(try at.varint()) {
+            let text = (try read(mut at, Form.Nameless)) ?? Tag.End
+            lines.push(text.as_str() ?? (text.get(String("translate")) ?? text.get(String("text")) ?? Tag.End).as_str() ?? String())
+        }
+    }
+    return lines
+}
+
+@test
+fn the_line_is_the_last_one_and_comes_off_again() ! Error {
+    let up = Items.new(Maps.between(777, 778)!)
+    for client in [47, 340, 404, 578, 765, 766, 769, 777] {
+        var down = Items.new(Maps.between(778, 777)!)
+        down.maps.ids.client = client
+        down.client = client
+        for item in [CAT, PIGSTEP, STONE] {
+            for lore in [false, true] {
+                let body = stack(item, lore)
+                var r = Reader.new(body.copy())
+                var w = Writer.new()
+                try down.slot(mut r, mut w, next: true)
+                let sent = w.into_bytes()
+                var seen = Reader.new(sent.copy())
+                let lines = try lines_of(mut seen)
+                let last = lines[lines.len() - 1usize].copy()
+                // A client that has no such word gets it written out.
+                assert(last == "record.playingNext" or last == "Playing Next", "{client}: {lines}")
+                assert(not lore or lines[lines.len() - 2usize] == "Mine", "{client}: {lines}")
+                var back = Reader.new(sent)
+                var home = Writer.new()
+                try up.slot(mut back, mut home)
+                assert(home.into_bytes() == body, "{client}: {item}")
+            }
+        }
+    }
+}
+
+@test
+fn a_disc_is_what_says_that_it_plays() ! Error {
+    let down = Items.new(Maps.between(778, 777)!)
+    assert((try down.plays(stack(CAT))) and not (try down.plays(stack(STONE))) and not (try down.plays([0])))
+    // A stone that plays the first song, and a disc that plays none.
+    var stone = Writer.new()
+    for n in [1, STONE, 1, 0, JUKEBOX_PLAYABLE_778, 1] { stone.varint(n) }
+    assert(try down.plays(stone.into_bytes()))
+    var blank = Writer.new()
+    for n in [1, CAT, 0, 1, JUKEBOX_PLAYABLE_778] { blank.varint(n) }
+    assert(not (try down.plays(blank.into_bytes())))
+}
+
+fn only_this_step(lo: i32, hi: i32) -> Step? { return if lo == 777 and hi == 778 { some(step()) } else { none } }
+
+fn id_of(protocol: i32, bound: Bound, name: str) -> i32 {
+    return i32.wrap(packet_names(protocol, State.Play, bound).position(|n| n == name)!)
+}
+
+struct Game {
+    t: Translator
+}
+
+impl Game {
+    fn new() -> Game {
+        var atlas = Atlas.new([777, 778], packet_names, only_this_step)
+        var t = Translator.new(mut atlas, 777, 778, Mode.Strict)!
+        t.set_state(State.Play)
+        return Game { t: t }
+    }
+
+    // What the client is told of its slots by the server's packet `name`: each with the last line of the stack that `set_slot` brings.
+    fn told(mut self, name: str, body: Writer) -> List<(i32, String)> ! Error {
+        var out = Output.new()
+        var bytes = List<u8>()
+        body.append_to(mut bytes)
+        _ = self.t.clientbound(id_of(778, Bound.Clientbound, name), bytes, mut out)
+        for p in out.problems { panic("{name}: {p.message}") }
+        var all: List<(i32, String)> = []
+        for p in out.to_client {
+            if p.id != id_of(777, Bound.Clientbound, "set_slot") { continue }
+            var r = Reader.new(out.body(p))
+            assert((try r.varint()) == 3 and (try r.varint()) == 7)
+            let slot = i32(try r.i16())
+            let lines = try lines_of(mut r)
+            all.push((slot, if lines.is_empty() { String() } else { lines[lines.len() - 1usize].copy() }))
+        }
+        return all
+    }
+
+    // The states of the clicks that the server hears of, by window, when the client sends `name`.
+    fn heard(mut self, name: str, body: Writer) -> List<(i32, i32)> ! Error {
+        var out = Output.new()
+        var bytes = List<u8>()
+        body.append_to(mut bytes)
+        _ = self.t.serverbound(id_of(777, Bound.Serverbound, name), bytes, mut out)
+        for p in out.problems { panic("{name}: {p.message}") }
+        var all: List<(i32, i32)> = []
+        for p in out.to_server {
+            if p.id != id_of(778, Bound.Serverbound, "window_click") { continue }
+            var r = Reader.new(out.body(p))
+            all.push((try r.varint(), try r.varint()))
+        }
+        return all
+    }
+}
+
+fn opened(menu: i32) -> Writer {
+    var w = Writer.new()
+    w.varint(3)
+    w.varint(menu)
+    write(mut w, Form.Nameless, some(said("Jukebox")))
+    return w
+}
+
+// The whole of window 3 in state 7, with a disc in each of `discs`.
+fn content(discs: List<i32>) -> Writer {
+    var w = Writer.new()
+    w.varint(3)
+    w.varint(7)
+    w.varint(63)
+    for slot in 0..63 { w.raw(if discs.contains(slot) { stack(CAT) } else { [0u8] }) }
+    w.varint(0)
+    return w
+}
+
+fn plays(slot: i32) -> Writer {
+    var w = Writer.new()
+    w.varint(3)
+    w.i16(0)
+    w.i16(i16.wrap(slot))
+    return w
+}
+
+fn one_slot(slot: i32, body: List<u8>) -> Writer {
+    var w = Writer.new()
+    w.varint(3)
+    w.varint(7)
+    w.i16(i16.wrap(slot))
+    w.raw(body)
+    return w
+}
+
+// A click with the left button on slot `slot` of window 3, which changes the slots of `changed`.
+fn click(slot: i32, changed: List<i32>) -> Writer {
+    var w = Writer.new()
+    w.varint(3)
+    w.varint(7)
+    w.i16(i16.wrap(slot))
+    w.u8(0)
+    w.varint(0)
+    w.count(changed.len())
+    for at in changed {
+        w.i16(i16.wrap(at))
+        w.present(false)
+    }
+    w.present(false)
+    return w
+}
+
+@test
+fn the_next_disc_says_so_and_no_other() ! Error {
+    let line = String("record.playingNext")
+    var game = Game.new()
+    _ = try game.told("open_window", opened(MENU_JUKEBOX))
+    // Nothing plays yet, and the player's own discs, from slot 27 on, are none of the jukebox's.
+    assert((try game.told("window_items", content([4, 9, 30]))) == [(4, line.copy())])
+    assert((try game.told("craft_progress_bar", plays(4))) == [(4, String()), (9, line.copy())])
+    assert((try game.told("craft_progress_bar", plays(9))) == [(9, String()), (4, line.copy())])
+    // The server's own packet goes to the client first, and then the one with the line.
+    assert((try game.told("set_slot", one_slot(4, stack(CAT)))) == [(4, String()), (4, line.copy())])
+    assert((try game.told("set_slot", one_slot(4, [0]))) == [(4, String()), (9, line.copy())])
+    assert((try game.told("window_items", content([]))).is_empty())
+}
+
+@test
+fn a_chest_has_no_such_line() ! Error {
+    var game = Game.new()
+    _ = try game.told("open_window", opened(2))
+    assert((try game.told("window_items", content([4, 9]))).is_empty())
+    assert((try game.heard("window_click", click(4, [4]))) == [(3, 7)])
+}
+
+@test
+fn a_click_in_the_jukebox_is_answered_with_the_whole_window() ! Error {
+    var game = Game.new()
+    _ = try game.told("open_window", opened(MENU_JUKEBOX))
+    _ = try game.told("window_items", content([4, 9]))
+    assert((try game.heard("window_click", click(4, [4]))) == [(3, -1)])
+    // Shifted into it from below.
+    assert((try game.heard("window_click", click(40, [40, 5]))) == [(3, -1)])
+    assert((try game.heard("window_click", click(40, [40, 41]))) == [(3, 7)])
+}
+
+@test
+fn one_who_shuts_it_before_the_answer_gets_their_own_window() ! Error {
+    var game = Game.new()
+    var shut = Writer.new()
+    shut.varint(3)
+    _ = try game.told("open_window", opened(MENU_JUKEBOX))
+    _ = try game.told("window_items", content([4, 9]))
+    assert((try game.heard("close_window", shut)).is_empty())
+    _ = try game.heard("window_click", click(4, [4]))
+    assert((try game.heard("close_window", shut)) == [(0, -1)])
+    assert((try game.heard("close_window", shut)).is_empty())
+    // The answer came in time.
+    _ = try game.heard("window_click", click(4, [4]))
+    _ = try game.told("window_items", content([9]))
+    assert((try game.heard("close_window", shut)).is_empty())
+}

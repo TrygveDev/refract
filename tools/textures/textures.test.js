@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { embedded, stale } from './build.js'
 import { CLIENTS, meta } from './clients.js'
 import { GUARD, LYING, OWN, blocks, items, states } from './data.js'
-import { Files, PATTERNS, SINCE } from './files.js'
+import { Files, PATTERNS, SINCE, resolve } from './files.js'
 import { NUMBERS, dressItems, dressWorn, restsFor, staysFor } from './items.js'
 import { MAPPINGS, sources } from './kept.js'
 import { below } from './mappings.js'
@@ -264,6 +264,14 @@ test('a model that reaches far out of its block has no soft shadow', () => {
   assert.deepEqual(edits('block/far'), [[1, 0, '"ambientocclusion": false,']])
   assert.equal(edits('block/up'), undefined)
   assert.equal(edits('block/said'), undefined)
+})
+
+test('half a turn around x and another around z are read as one around y', () => {
+  const element = rotation => ({ from: [10, 11, 4], to: [13, 15, 4], faces: {}, rotation: { ...rotation, origin: [8, 0, 8] } })
+  const read = rotation => resolve(jar({ 'block/chain': { elements: [element(rotation)] } }), 'block/chain').elements[0]
+  assert.deepEqual(read({ x: 180, y: -67.5, z: -180 }), element({ axis: 'y', angle: -112.5 }))
+  assert.deepEqual(read({ x: -180, y: 30, z: 180 }), element({ axis: 'y', angle: 150 }))
+  for (const other of [{ axis: 'x', angle: 22.5 }, { x: 180, y: 10, z: 0 }]) assert.deepEqual(read(other), element(other))
 })
 
 test('before 1.15 a picture has its own name, and not that of another one', () => {

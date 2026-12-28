@@ -13,7 +13,8 @@ import { blocks, stateOf, states } from '../textures/data.js'
 import { below } from '../textures/mappings.js'
 import { shownOn } from '../textures/shown.js'
 import { shapesOf } from './shapes.mjs'
-import { DERIVED, outside } from './table.mjs'
+import { outside } from './boxes.mjs'
+import { DERIVED } from './table.mjs'
 
 /** The server's protocol, and the newest that the step isn't for. */
 const [SERVER, ALIKE] = [779, 778]
