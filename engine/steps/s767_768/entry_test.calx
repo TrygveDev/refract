@@ -655,6 +655,88 @@ fn recipes_the_book_has_no_place_for_are_left_out() {
     assert(body_of(sent, "declare_recipes") == plain("01 {one}"), body_of(sent, "declare_recipes"))
 }
 
+@test
+fn what_a_recipe_takes_that_was_told_before_goes_by_its_number() {
+    var t = translator(State.Play)
+    _ = down(mut t, State.Play, "tags", "01{text("minecraft:item")}01{text("minecraft:planks")}022425")
+    // Granite (2) in the first cell and in two after the empty one, with a tag and diorite (4) between them, and then in another recipe.
+    let first = "04 00 06 0202 00 04{text("minecraft:planks")} 0204 04{text("refract:0")} 04{text("refract:2")} 0202 0202 00 00 00 00"
+    let second = "05 00 02 04{text("refract:1")} 04{text("refract:0")} 0202 0202 00 00 00 00"
+    let sent = down(mut t, State.Play, "recipe_book_add", plain("02 {first} {second} 01"))
+    let planks = "02 01240000 01250000"
+    let one = "{text("refract:r1/00004")} 01 00 00 06 01 01020000 00 {planks} 01 01040000 01 01020000 01 01040000 01020000"
+    let other = "{text("refract:r1/00005")} 01 00 00 02 {planks} 01 01020000 01020000"
+    assert(body_of(sent, "declare_recipes") == plain("02 {one} {other}"), body_of(sent, "declare_recipes"))
+    // The next packet counts anew.
+    let more = down(mut t, State.Play, "recipe_book_add", plain("01 06 00 02 0204 04{text("refract:0")} 0202 0202 00 00 00 00 00"))
+    assert(body_of(more, "declare_recipes").contains(plain("{text("refract:r1/00006")} 01 00 00 02 01 01040000 01 01040000 01020000")), body_of(more, "declare_recipes"))
+}
+
+// What the client hears of its recipes when the host comes back: of the first packet and of the second.
+fn swapped(t: mut Translator) -> List<String> {
+    let back = down(mut t, State.Play, "custom_payload", "{text("refract:wake")}01")
+    let id = id_of(767, State.Play, Bound.Clientbound, "unlock_recipes")
+    return back.map(|one| one.replace("{id}:", ""))
+}
+
+@test
+fn a_client_that_leaves_newer_items_out_is_told_twice_of_a_recipe_that_takes_them() {
+    var t = translator(State.Play, true)
+    // The books of the crafting table and the furnace are open. The client has no copper ingot (835, 813 in 1.21.1), but stone (1).
+    let settings = "0100010000000000"
+    _ = down(mut t, State.Play, "recipe_book_settings", String(settings))
+    // Ingots over stone, with a note and lit up. Three ingots and two stones without a shape. An ingot in a furnace. And a stone alone.
+    let shaped = "04 01 01 02 02 02c306 0201 03 02010000 0202 00 03 00 03"
+    let loose = "05 00 05 02c306 02c306 02c306 0201 0201 0201 0202 05 03 00 00"
+    let cooked = "06 02 02c306 01 0201 0202 64 3f000000 00 04 00 00"
+    let old = "07 00 01 0201 0202 0202 00 03 00 00"
+    let sent = down(mut t, State.Play, "recipe_book_add", plain("04 {shaped} {loose} {cooked} {old} 01"))
+    let (ingot, stone) = ("01 01ad060000", "01 01010000")
+    let first = "{text("refract:r1/00004")} 00 {text("~4")} 03 01 02 {ingot} {stone} 02010000 01 "
+    let other = "{text("refract:r1/00004/b")} 00 {text("~4")} 03 01 02 00 {stone} 02010000 00"
+    // It keeps the group it has.
+    let free = "{text("refract:r1/00005")} 01 {text("g5")} 03 05 {ingot} {ingot} {ingot} {stone} {stone} 01010000"
+    let square = "{text("refract:r1/00005/b")} 00 {text("g5")} 03 03 03 00 00 00 {stone} {stone} 00 00 00 00 01010000 00"
+    let hot = "{text("refract:r1/00006")} 0f {text("~6")} 00 {ingot} 01010000 3f000000 64 {text("refract:r1/00006/b")} 0f {text("~6")} 00 00 01010000 3f000000 64"
+    let plain_one = "{text("refract:r1/00007")} 01 00 03 01 {stone} 01020000"
+    assert(body_of(sent, "declare_recipes") == plain("07 {first} {other} {free} {square} {hot} {plain_one}"), body_of(sent, "declare_recipes"))
+    assert(body_of(sent, "unlock_recipes") == plain("00 {settings} 04 {text("refract:r1/00004")} {text("refract:r1/00005")} {text("refract:r1/00006")} {text("refract:r1/00007")} 01 {text("refract:r1/00004")}"))
+    // An ingot and a stone in the inventory: the first, which is still marked as new, and what a furnace makes of the ingot.
+    _ = down(mut t, State.Play, "set_slot", String("00000024 01c3060000").replace(" ", ""))
+    _ = down(mut t, State.Play, "set_slot", String("00000025 0201 0000").replace(" ", ""))
+    let (whole, second) = (text("refract:r1/00004"), text("refract:r1/00004/b"))
+    let (raw, melted) = (text("refract:r1/00006"), text("refract:r1/00006/b"))
+    let lit = swapped(mut t)
+    assert(lit == [plain("00 {settings} 02 {second} {melted} 01 {second}"), plain("02 {settings} 02 {whole} {raw}")], "{lit}")
+    assert(swapped(mut t).is_empty())
+    // The server hears of the recipe by its number, and what is missing is shown with all it takes.
+    assert(up(mut t, State.Play, "craft_recipe_request", "00{second}00") == ["{id_of(768, State.Play, Bound.Serverbound, "craft_recipe_request")}:000400"])
+    assert(body_of(down(mut t, State.Play, "craft_recipe_response", plain("00 00 01 0201 0201 0202")), "craft_recipe_response") == "00{text("refract:r1/00004")}")
+    _ = up(mut t, State.Play, "displayed_recipe", second)
+    // A click takes the ingot to the cursor. The client says so, and the server nothing.
+    _ = up(mut t, State.Play, "window_click", plain("00 00 0024 00 00 01 0024 00 01 ad06 0000"))
+    let taken = swapped(mut t)
+    assert(taken == [plain("00 {settings} 02 {whole} {raw} 00"), plain("02 {settings} 02 {second} {melted}")], "{taken}")
+    // Then into the grid.
+    _ = up(mut t, State.Play, "window_click", plain("00 00 0001 00 00 01 0001 01 ad06 0000 00"))
+    assert(swapped(mut t)[0] == plain("00 {settings} 02 {second} {melted} 00"))
+    // Nothing is said while the book is closed, and all at once when it opens.
+    _ = up(mut t, State.Play, "recipe_book", String("000000"))
+    _ = down(mut t, State.Play, "set_slot", String("00000001 00").replace(" ", ""))
+    assert(swapped(mut t).is_empty())
+    let opened = exchange(mut t, Bound.Serverbound, "recipe_book", String("000100"))
+    assert(opened.len() == 3usize and opened.any(|one| one.contains(plain("00 {settings} 02 {whole} {raw} 00"))), "{opened}")
+    // At a furnace the ingot in its first slot counts. The table's recipe takes a stone too, which is in the inventory.
+    _ = down(mut t, State.Play, "open_window", String("030e080000"))
+    _ = down(mut t, State.Play, "window_items", plain("03 00 27 01c3060000 {"00".repeat(38usize)} 00"))
+    _ = down(mut t, State.Play, "set_slot", String("0300001e 0201 0000").replace(" ", ""))
+    let both = swapped(mut t)
+    assert(both[0] == plain("00 {settings} 02 {second} {melted} 00"), "{both}")
+    // The player forgets one: by the name the client knows it by.
+    let gone = down(mut t, State.Play, "recipe_book_remove", String("0106"))
+    assert(body_of(gone, "unlock_recipes") == plain("02 {settings} 01 {melted}"))
+}
+
 // Every packet that came of a packet, both ways.
 fn exchange(t: mut Translator, bound: Bound, name: str, hex: String) -> List<String> {
     var out = Output.new()

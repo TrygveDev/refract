@@ -16,12 +16,12 @@ module steps.s777_778.entry
 
 import state.{Bound, Dir, State}
 import step.{Step, Table}
-import steps.s777_778.clientbound.{ActionsDone, AddEntityMotion, AddTransientBlock, Advancements, AwardStats, BlockAction, BlockChange, BlockEntityData, Chunk, ChunkBiomes, ChunksDone, ContainerContent, ContainerSetSlot, DebugBlockValue, DebugChunkValue, DebugEntityValue, DebugEvent, EntityMetadata, Explode, GameEvent, LevelEvent, LevelParticles, Login, MerchantOffers, MultiBlockChange, OpenScreen, PlaceGhostRecipe, PlayerChat, Put, RecipeBookAdd, RemoveEntities, RemoveMobEffect, Respawn, Second, SetCursorItem, SetData, SetEquipment, SetHeldSlot, SetPassengers, SetPlayerInventory, Sound, SoundEntity, SpawnEntity, StepBy, SyncEntityPosition, Teams, Transfer, UnloadChunk, UpdateMobEffect, UpdateRecipes, VehiclePut, ViewCenter}
+import steps.s777_778.clientbound.{ActionsDone, AddEntityMotion, AddTransientBlock, Advancements, AwardStats, BlockAction, BlockChange, BlockEntityData, Chunk, ChunkBiomes, ChunksDone, ContainerContent, ContainerSetSlot, DebugBlockValue, DebugChunkValue, DebugEntityValue, DebugEvent, EntityMetadata, Explode, GameEvent, LevelEvent, LevelParticles, Login, MerchantOffers, MultiBlockChange, OpenScreen, OpenSign, PlaceGhostRecipe, PlayerChat, Put, RecipeBookAdd, RecipeBookRemove, RemoveEntities, RemoveMobEffect, Respawn, Second, SetCursorItem, SetData, SetEquipment, SetHeldSlot, SetPassengers, SetPlayerInventory, Sound, SoundEntity, SpawnEntity, StepBy, SyncEntityPosition, Teams, Transfer, UnloadChunk, UpdateMobEffect, UpdateRecipes, VehiclePut, ViewCenter}
 import steps.s777_778.commands.{Commands}
 import steps.s777_778.login.{LoginFinished, ProxyLogin}
 import steps.s777_778.packs.{Answer, Click, Offer, OtherPack, PackGone, Told}
 import steps.s777_778.registries.{RegistryData, UpdateTags}
-import steps.s777_778.serverbound.{Arrived, ContainerClick, ContainerClose, Move, Payload, PlayerAction, SetCarriedItem, SetCreativeModeSlot, Settings, Stay, Steer, TickEnd, Touch, UseItem, UseItemOn}
+import steps.s777_778.serverbound.{Arrived, ContainerClick, ContainerClose, Move, Payload, PlayerAction, SeenRecipe, SetCarriedItem, SetCreativeModeSlot, Settings, Stay, Steer, TickEnd, Touch, UseItem, UseItemOn, Written}
 import steps.s777_778.store.{Store, new_store, serve}
 import types.text.{NEW_FORM_FROM}
 import types.text_packets.{OneText, ShowDialog, texts}
@@ -96,6 +96,7 @@ pub fn step() -> Step {
     t.rewrite<Advancements>(down, play, cb, "advancements")
     t.rewrite<UpdateRecipes>(down, play, cb, "declare_recipes")
     t.rewrite<RecipeBookAdd>(down, play, cb, "recipe_book_add")
+    t.custom<RecipeBookRemove>(down, play, cb, "recipe_book_remove")
     t.rewrite<PlaceGhostRecipe>(down, play, cb, "craft_recipe_response")
     t.rewrite<OpenScreen>(down, play, cb, "open_window")
     t.custom<SetData>(down, play, cb, "craft_progress_bar")
@@ -132,6 +133,7 @@ pub fn step() -> Step {
     t.rewrite<Teams>(down, play, cb, "teams")
     t.rewrite<PlayerChat>(down, play, cb, "player_chat")
     t.rewrite<BlockEntityData>(down, play, cb, "tile_entity_data")
+    t.custom<OpenSign>(down, play, cb, "open_sign_entity")
 
     // Serverbound play.
     t.rewrite<PlayerAction>(down, play, sb, "block_dig")
@@ -140,6 +142,7 @@ pub fn step() -> Step {
     t.rewrite<SetCreativeModeSlot>(down, play, sb, "set_creative_slot")
     t.rewrite<ContainerClick>(down, play, sb, "window_click")
     t.custom<SetCarriedItem>(down, play, sb, "held_item_slot")
+    t.custom<SeenRecipe>(down, play, sb, "displayed_recipe")
     t.custom<ContainerClose>(down, play, sb, "close_window")
     t.rewrite<Move>(down, play, sb, "position")
     t.rewrite<Move>(down, play, sb, "position_look")
@@ -152,5 +155,6 @@ pub fn step() -> Step {
     t.custom<Touch>(down, play, sb, "use_entity")
     t.custom<Touch>(down, play, sb, "attack")
     t.custom<Payload>(down, play, sb, "custom_payload")
+    t.custom<Written>(down, play, sb, "update_sign")
     return t.build_serving(new_store, serve)
 }

@@ -146,6 +146,14 @@ impl<S> Ctx<S> {
         self.effects.push(Effect.ToClientLater { name: name, start: start, end: self.bytes.len(), replaces: replaces })
     }
 
+    /// Has a packet of the server's come once more, as this step and those behind it got it then: for a client that is shown it otherwise from now on. The step
+    /// handles it in a later call, in one queue with those of `to_client_later`. `name` is the packet's name in protocol `hi`.
+    pub fn again(mut self, name: str, body: List<u8>) {
+        let start = self.bytes.len()
+        self.bytes.extend(body)
+        self.effects.push(Effect.Again { name: name, start: start, end: self.bytes.len() })
+    }
+
     /// Sends a packet toward the client that is like every other of its `kind` but for what is at `places` (`alike.calx`), for what a
     /// step sends hundreds of. The first of a kind goes through the steps between, and the others are made from what became of it. It is
     /// in one queue with those of `to_client_later`. `kind` is a number of the step's own, above 0.

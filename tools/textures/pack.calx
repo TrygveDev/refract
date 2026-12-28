@@ -24,11 +24,12 @@ fn main() ! Error {
     }
     let r = recipe()
     var source = List<u8>()
-    var originals = List<u8>()
+    var originals = List<List<u8>>()
+    for _ in 0usize..r.lots() { originals.push([]) }
     for (i, part) in r.parts.enumerate() {
-        let taken = try r.take(i, jar[part.from..part.from + part.len])
-        source.extend(taken.source)
-        originals.extend(taken.originals)
+        let body = jar[part.from..part.from + part.len]
+        source.extend((try r.take(i, body)).source)
+        for (lot, _, bytes) in r.gives(i, body, 0, r.lots()) { originals[lot].extend(bytes) }
     }
     let files = try r.changed_files(originals)
     if given[0] == "changed" {

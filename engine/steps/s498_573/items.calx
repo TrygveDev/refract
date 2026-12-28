@@ -3,9 +3,10 @@
 module steps.s498_573.items
 
 import step.{Ctx, Handler}
-import steps.s498_573.forms.{recipe, slot}
+import steps.s498_573.forms.{named_slot, recipe, slot}
 import steps.s498_573.store.{Store}
 import types.ids.{Ids}
+import types.ingredients.{Ingredients}
 import types.substitute.{note}
 import types.v1161.{MAX_COMPONENT, MAX_LIST}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
@@ -174,13 +175,14 @@ pub struct DeclareRecipes {}
 
 impl Handler<Store> for DeclareRecipes {
     fn run(ctx: mut Ctx<Store>) ! Error {
+        var seen = Ingredients {}
         let n = try ctx.r.count(MAX_LIST)
         ctx.w.count(n)
         for _ in 0usize..n {
             let kind = try ctx.r.string(MAX_STRING)
             ctx.w.string(kind.copy(), MAX_STRING)
             ctx.w.string(try ctx.r.string(MAX_STRING), MAX_STRING)
-            try recipe(ctx.store.down, kind, mut ctx.r, mut ctx.w)
+            try recipe(ctx.store.down, mut seen, kind, mut ctx.r, mut ctx.w, named_slot)
         }
     }
 }
@@ -190,6 +192,7 @@ fn shapeless_recipes_map_each_alternative_and_result() ! Error {
     let ids = Ids.between(573, 498)!
     var r = Reader.new(from_hex("000102 01bb050100 00 01bb050200"))
     var w = Writer.new()
-    try recipe(ids, "minecraft:crafting_shapeless", mut r, mut w)
+    var seen = Ingredients {}
+    try recipe(ids, mut seen, "minecraft:crafting_shapeless", mut r, mut w, named_slot)
     assert(to_hex(w.into_bytes()) == "00010201ba0501000001ba050200")
 }

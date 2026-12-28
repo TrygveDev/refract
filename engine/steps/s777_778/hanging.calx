@@ -1,0 +1,287 @@
+/// The words of signs that hang, for a game from 1.14 to 1.19.2, which has no such sign and is shown one by a coat (`laid`).
+///
+/// Under that coat the client has a sign that stands, whose picture is empty in the pack, so that only what is written on it shows. Those words are 4.5 pixels too high for
+/// a sign that hangs, and too small. So the pack has a font for each of the four lines, whose letters are larger and lie lower (tools/textures/signs.js), and the words go
+/// in these for as long as the coat is there. Without it the client has the usual stand-in, with its words as they are. Before 1.16 a text can't name a font, so the same letters are in the
+/// game's one, those of each line under numbers of their own that no language has.
+///
+/// A sign keeps the stand-in where these letters can't say what is on it: other letters than the fonts have, words the game finds by itself, such as a key's name, what a server's own pack
+/// has a font for, and lines through or under letters, which the game draws where letters usually are. And so does the one the player writes on, as the game's editor draws the sign as it is.
+module steps.s777_778.hanging
+
+import gen.looks.{FEWER, LETTERS}
+import std.nbt.{Tag}
+import wire.{Position}
+
+/// A sign that hangs and one that stands in 26.4's `block_entity_type` (registry report).
+pub const HANGING: i32 = 8
+pub const STANDING: i32 = 7
+
+/// The states of signs that hang in 26.4, below blocks and on walls (minecraft-data).
+pub const FIRST: i32 = 7503
+const LAST: i32 = 8438
+
+/// The sides of a sign in its data, by `SignTextSlot` (26.4.1 jar).
+const SIDES: [str; 2] = ["back_text", "front_text"]
+
+/// What a text may have beside its words. Anything else is one of the things above.
+const PLAIN: str = "text type color bold shadow_color insertion click_event hover_event extra"
+/// What it may have if it is off.
+const LINES: str = "italic underlined strikethrough obfuscated"
+
+/// Whether block `state` is a sign that hangs.
+pub fn hangs(state: i32) -> bool { return state >= FIRST and state <= LAST }
+
+/// The signs that hang around a client.
+pub struct Boards {
+    /// Whether it is shown them so.
+    pub wanted: bool = false
+    /// Its protocol.
+    client: i32 = 0
+    /// What is written on each, by its place, as in the packets.
+    all: Map<i64, Tag> = Map<i64, Tag>()
+    /// The one the player writes on.
+    writes: i64? = none
+    /// The number of the player's last click on a block, until the server is through with it.
+    clicked: i32? = none
+    /// What the server opened for them to write on in the meantime: where, and whether it is the front.
+    late: (Position, bool)? = none
+}
+
+impl Boards {
+    /// The client has the pack, and `under` a coat on the first of these signs what `textures.looks.Under.place` says.
+    pub fn dress(mut self, client: i32, under: i32) {
+        self.leave()
+        self.wanted = under > 0
+        self.client = client
+    }
+
+    /// The client is in another world.
+    pub fn leave(mut self) {
+        self.all.clear()
+        self.writes = none
+        self.clicked = none
+        self.late = none
+    }
+
+    /// The server says that `data` is on the sign at `at`. Gives whether it has to be without its coat.
+    pub fn told(mut self, at: Position, data: own Tag) -> bool {
+        let key = at.pack_xzy()
+        let bare = self.writes == some(key) or not can_lower(data, self.client)
+        self.all.insert(key, data)
+        return bare
+    }
+
+    /// The block at `at` is `state` now. Whether that was one of these and isn't any longer.
+    pub fn set(mut self, at: Position, state: i32) -> bool {
+        if not self.wanted or hangs(state) { return false }
+        let key = at.pack_xzy()
+        if self.writes == some(key) { self.writes = none }
+        return self.all.remove(key) != none
+    }
+
+    /// The chunk is gone, or comes anew.
+    pub fn unload(mut self, x: i32, z: i32) {
+        if self.all.is_empty() { return }
+        var gone = List<i64>()
+        for (key, _) in self.all {
+            let at = Position.unpack_xzy(key)
+            if at.x >> 4 == x and at.z >> 4 == z { gone.push(key) }
+        }
+        for key in gone { _ = self.all.remove(key) }
+    }
+
+    /// The player is to write on the sign at `at`.
+    pub fn opens(mut self, at: Position) { self.writes = some(at.pack_xzy()) }
+
+    /// The player has clicked on a block, as their action number `sequence`.
+    pub fn clicks(mut self, sequence: i32) { if self.wanted and self.client >= FORESEES { self.clicked = some(sequence) } }
+
+    /// The server opens a sign that stands at `at`, whose board is a coat. Whether that has to wait: a game from 1.19 on has the block its player put down, here the lent one, until the
+    /// server is through with the click, and its editor would draw that one, which has no board.
+    pub fn waits(mut self, at: Position, front: bool) -> bool {
+        if self.clicked == none { return false }
+        self.late = some((at, front))
+        return true
+    }
+
+    /// The server is through with the player's actions up to `sequence`. Gives what is to be opened now.
+    pub fn through(mut self, sequence: i32) -> (Position, bool)? {
+        let last = self.clicked else return none
+        if last > sequence { return none }
+        self.clicked = none
+        let late = self.late
+        self.late = none
+        return late
+    }
+
+    /// Whether it is the one at `at` that the player writes on.
+    pub fn is_written(self, at: Position) -> bool { return self.writes == some(at.pack_xzy()) }
+
+    /// The player has written `lines` on that side of the sign at `at`, which it says until the server has answered. Whether it still has to be without its coat.
+    pub fn written(mut self, at: Position, side: usize, lines: List<String>) -> bool {
+        self.writes = none
+        let key = at.pack_xzy()
+        let name = SIDES[side.min(1)]
+        var data = if let known = self.all.find(key) { entries(known) } else { LinkedMap<String, Tag>() }
+        var words = if let known = data.find(name) { entries(known) } else { LinkedMap<String, Tag>() }
+        words.insert(String("messages"), Tag.List(lines.map(|l| Tag.String(l.copy()))))
+        _ = words.remove("filtered_messages")
+        data.insert(String(name), Tag.Compound(words))
+        return self.told(at, Tag.Compound(data))
+    }
+
+    /// What the client is to have at `at`, as its type and its data, with a coat there if `covered`. None if nothing is known of it.
+    pub fn shown(self, at: Position, covered: bool) -> (i32, Tag)? {
+        let data = self.all.find(at.pack_xzy()) else return none
+        if covered { return some((STANDING, lowered(data, self.client) ?? Tag.Compound(LinkedMap<String, Tag>()))) }
+        return some((HANGING, data.copy()))
+    }
+}
+
+// What is in a compound, or nothing.
+fn entries(of: Tag) -> LinkedMap<String, Tag> { return if let Tag.Compound(m) = of { m.copy() } else { LinkedMap<String, Tag>() } }
+
+/// The first client (1.16) that knows a font by its name.
+const NAMED: i32 = 735
+/// The first (1.19) that puts down a block before the server has, and keeps it until it hears of it (`BlockStatePredictionHandler`, 1.19.2 jar).
+const FORESEES: i32 = 759
+/// The number the first letter has on the first line, for a game before `NAMED` (`FREE` in tools/textures/signs.js).
+const FREE: i32 = 0xE000
+
+// Whether `lowered` gives something.
+fn can_lower(data: Tag, client: i32) -> bool {
+    let Tag.Compound(m) = data else return false
+    for name in SIDES {
+        let words = m.find(name) else continue
+        let Tag.Compound(side) = words else return false
+        for (k, v) in side {
+            if k != "messages" and k != "filtered_messages" { continue }
+            let Tag.List(lines) = v else return false
+            if lines.any(|line| not is_plain(line, client)) { return false }
+        }
+    }
+    return true
+}
+
+/// `data` of a sign with its words, on both of its sides, in the letters of one that hangs, for a game of protocol `client`. None if they can't say it.
+pub fn lowered(data: Tag, client: i32) -> Tag? {
+    let Tag.Compound(m) = data else return none
+    var out = LinkedMap<String, Tag>()
+    for (k, v) in m {
+        let words = (if k == SIDES[0] or k == SIDES[1] { low_side(v, client) } else { some(v.copy()) }) else return none
+        out.insert(k.copy(), words)
+    }
+    return some(Tag.Compound(out))
+}
+
+fn low_side(words: Tag, client: i32) -> Tag? {
+    let Tag.Compound(m) = words else return none
+    var out = LinkedMap<String, Tag>()
+    for (k, v) in m {
+        if k != "messages" and k != "filtered_messages" {
+            out.insert(k.copy(), v.copy())
+            continue
+        }
+        let Tag.List(lines) = v else return none
+        var low = List<Tag>()
+        for (n, line) in lines.enumerate() {
+            if not is_plain(line, client) { return none }
+            low.push(if client < NAMED { in_numbers(line, i32.wrap(n)) } else { in_font(line, n) })
+        }
+        out.insert(k.copy(), Tag.List(low))
+    }
+    return some(Tag.Compound(out))
+}
+
+// Also a line without words, which is a string alone: a list holds tags of one type.
+fn in_font(line: Tag, n: usize) -> Tag {
+    var out = LinkedMap<String, Tag>()
+    out.insert(String("text"), Tag.String(String()))
+    if is_blank(line) { return Tag.Compound(out) }
+    out.insert(String("font"), Tag.String("refract:hanging_{n}"))
+    out.insert(String("extra"), Tag.List([line.copy()]))
+    return Tag.Compound(out)
+}
+
+// Also as a compound, for the same reason, and its parts too.
+fn in_numbers(text: Tag, n: i32) -> Tag {
+    if let Tag.String(words) = text {
+        var out = LinkedMap<String, Tag>()
+        out.insert(String("text"), Tag.String(numbered(words, n)))
+        return Tag.Compound(out)
+    }
+    if let Tag.List(parts) = text { return Tag.List(parts.map(|p| in_numbers(p, n))) }
+    let Tag.Compound(m) = text else return text.copy()
+    var out = LinkedMap<String, Tag>()
+    for (k, v) in m {
+        let words: String? = if k != "text" and not k.is_empty() { none } else if let Tag.String(said) = v { some(numbered(said, n)) } else { none }
+        out.insert(k.copy(), if let said = words { Tag.String(said) } else if k == "extra" { in_numbers(v, n) } else { v.copy() })
+    }
+    return Tag.Compound(out)
+}
+
+// `words` in the letters of line `n`. A space is the game's own, and so is a § with the letter behind it.
+fn numbered(words: String, n: i32) -> String {
+    let (first, last, before) = FEWER[FEWER.len() - 1]
+    let all = before + last - first + 1
+    var out = String()
+    var styled = false
+    for c in words.runes() {
+        let nth: i32? = if styled or c == ' ' or c == '§' { none } else { place_of(true, i32.wrap(u32(c))) }
+        out.push(if let at = nth { rune.try_from(FREE + n * all + at) ?? c } else { c })
+        styled = c == '§'
+    }
+    return out
+}
+
+fn is_blank(line: Tag) -> bool { return if let Tag.String(text) = line { text.is_empty() } else { false } }
+
+// Whether the letters have all of a text, and the game draws it with nothing else.
+fn is_plain(text: Tag, client: i32) -> bool {
+    return match text {
+        Tag.String(words) => can_say(words, client),
+        Tag.List(parts) => not parts.any(|p| not is_plain(p, client)),
+        Tag.Compound(m) => {
+            for (k, v) in m {
+                let fine = if k == "text" or k == "extra" { is_plain(v, client) } else if LINES.split(" ").any(|l| l == k) { is_off(v) } else { (k.is_empty() and is_plain(v, client)) or PLAIN.split(" ").any(|l| l == k) }
+                if not fine { return false }
+            }
+            true
+        },
+        _ => false,
+    }
+}
+
+const STYLES: [rune; 8] = ['k', 'm', 'n', 'o', 'K', 'M', 'N', 'O']
+
+// A letter behind a § is a style, and four of those are what these letters can't have. The § is never drawn, and up to 1.15.2 it has no picture.
+fn can_say(words: String, client: i32) -> bool {
+    var styled = false
+    for c in words.runes() {
+        if (c != '§' and place_of(client < NAMED, i32.wrap(u32(c))) == none) or (styled and STYLES.contains(c)) { return false }
+        styled = c == '§'
+    }
+    return true
+}
+
+fn is_off(v: Tag) -> bool { return if let Tag.Byte(n) = v { n == 0 } else { false } }
+
+// Which of the letters one is, or of those the games before 1.16 have too (`fewer`), if it is any.
+fn place_of(fewer: bool, letter: i32) -> i32? {
+    // Nearly all are in the first run.
+    let most = run_at(fewer, 0usize)
+    if letter >= most.0 and letter <= most.1 { return some(letter - most.0) }
+    let count = if fewer { FEWER.len() } else { LETTERS.len() }
+    var (low, high) = (0usize, count)
+    while low < high {
+        let middle = (low + high) / 2usize
+        if run_at(fewer, middle).1 < letter { low = middle + 1usize } else { high = middle }
+    }
+    if low == count { return none }
+    let (first, _, before) = run_at(fewer, low)
+    return if letter < first { none } else { some(before + letter - first) }
+}
+
+// One run of a table. A slice of one would be a copy of all of it.
+fn run_at(fewer: bool, i: usize) -> (i32, i32, i32) { return if fewer { FEWER[i] } else { LETTERS[i] } }

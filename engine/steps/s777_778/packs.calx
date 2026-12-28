@@ -55,7 +55,8 @@
 /// being made (`BEING_MADE`): it may have too much to do, and there may be none coming. A client that holds several has the other packs by then,
 /// so those go out once more behind Refract's, to lie on top of it (`arrived`). The client fetches none of them again.
 ///
-/// A client that takes a pack in the world has chunks and items with the look from before. The host sends them once more (`Ctx.resend`).
+/// A client that takes a pack in the world has chunks and items with the look from before. The host sends them once more (`Ctx.resend`), and the
+/// step what it has kept of the recipes (`learned`).
 module steps.s777_778.packs
 
 import hold.{ANSWER_TICKS, HOLD_TICKS}
@@ -65,6 +66,7 @@ import state.{State}
 import std.nbt.{Tag}
 import step.{Ctx, Handler, MEMORY, SPEARS_FROM, WAKE}
 import steps.s777_778.coats
+import steps.s777_778.hanging.{FIRST}
 import steps.s777_778.laid.{DISPLAYS}
 import steps.s777_778.invite
 import steps.s777_778.items.{Tools}
@@ -669,6 +671,7 @@ impl Handler<Store> for Told {
         } else if channel == WAKE {
             // It has done what it is for, and the last says that there may be more.
             if try ctx.r.bool() { ctx.woke() }
+            if ctx.store.coats.signs_left { try coats.lay(mut ctx) }
             // Step s773_774 has something due too, and takes it.
             if ctx.words.client < SPEARS_FROM { ctx.pass() }
         } else if channel == HEARD {
@@ -811,8 +814,26 @@ fn finish(ctx: mut Ctx<Store>, loaded: bool) {
     let windows = loaded and shows_windows(ctx)
     ctx.pictured(windows)
     let now = ctx.store.look.hidden.copy()
-    if loaded != had or (loaded and (now.items != before.items or now.runs != before.runs or now.trims != before.trims)) { ctx.resend() }
+    if loaded != had or (loaded and (now.items != before.items or now.runs != before.runs or now.trims != before.trims)) {
+        ctx.resend()
+        tell_recipes(mut ctx)
+    }
     ctx.release()
+}
+
+// The first version that is told what its recipes are.
+const RECIPES_FROM: i32 = 393
+
+/// Whether what the client is told of recipes has to be kept, as it may get its pack or lose it in the world.
+pub fn keeps_recipes(ctx: Ctx<Store>) -> bool {
+    return ctx.words.client >= RECIPES_FROM and ctx.flag(setting_for(ctx.words.client)) and pack_for(ctx.words.client) != none
+}
+
+// Tells the client of the recipes it knows once more. What hasn't come this far yet isn't among them.
+fn tell_recipes(ctx: mut Ctx<Store>) {
+    let (declared, book) = (ctx.store.learned.declared.copy(), ctx.store.learned.book())
+    if not declared.is_empty() { ctx.again("declare_recipes", declared) }
+    if not book.is_empty() { ctx.again("recipe_book_add", book) }
 }
 
 // Whether the pack's pictures of windows show: a server's own pack may have its own model for what carries them.
@@ -832,6 +853,7 @@ fn wear(ctx: mut Ctx<Store>) {
     ctx.store.look.turns = looks.turns
     let ghosts = coats.ghosts(ctx)
     ctx.store.coats.dress(looks.coats, looks.how, usize.wrap(ctx.number("newer_textures_displays")), ghosts, ctx.store.look.plainly(ctx.store.down.maps.ids.maps.value.states, looks.coats.unders))
+    ctx.store.boards.dress(ctx.words.client, ctx.store.coats.coats.under(FIRST).place)
     ctx.store.down.looks = some(ItemLooks.of(looks))
     ctx.store.down.redrawn = Redrawn.new(looks.states.map(|run| run.first), looks.coats.beneath())
     ctx.store.tools = Tools {}

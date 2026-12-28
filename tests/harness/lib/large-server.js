@@ -56,6 +56,42 @@ export const LARGE = [
   ['an enchanted sword', gear(7000)]
 ]
 
+/**
+ * A recipe book with everything in it: `recipe_book_add` with 1,330 recipes. 26.4.1's own that are made in a grid or a furnace take 5,530 stacks, of which 162
+ * may be any planks, 112 any wool or another of 15, and 83 any stone for tools (counted in its data).
+ */
+export function everyRecipe () {
+  const ending = (...ends) => NAMES.filter(n => ends.some(end => n.endsWith(end))).map(n => items.get(n))
+  const anyOf = [ending('_planks'), ending('_wool').slice(0, 15), ['cobblestone', 'blackstone', 'cobbled_deepslate'].map(n => items.get(n))]
+  const any = i => i % 34 === 0 ? anyOf[0] : i % 49 === 0 ? anyOf[1] : i % 66 === 0 ? anyOf[2] : [items.get(NAMES[i * 7 % NAMES.length])]
+  const cooked = i => i >= 1220
+  const set = ids => ({ ids })
+  const station = name => ({ type: 'item', data: items.get(name) })
+  return ['recipe_book_add', {
+    entries: many(1330, i => {
+      const takes = many(cooked(i) ? 1 : 1 + i % 9, k => any(i * 9 + k))
+      const ingredients = takes.map(ids => ({ type: 'tag', data: set(ids) }))
+      const result = { type: 'item_stack', data: { itemId: items.get(NAMES[i]), itemCount: 1, addedComponentCount: 0, removedComponentCount: 0, components: [], removeComponents: [] } }
+      const display = cooked(i)
+        ? { type: 'furnace', data: { ingredient: ingredients[0], fuel: { type: 'any_fuel' }, result, craftingStation: station('furnace'), duration: 200, experience: 0.5 } }
+        : { type: 'crafting_shapeless', data: { ingredients, result, craftingStation: station('crafting_table') } }
+      return { recipe: { displayId: i, display, group: 0, category: cooked(i) ? 'furnace_misc' : 'crafting_misc', craftingRequirements: takes.map(set) }, flags: { notification: false, highlight: false } }
+    }),
+    replace: true
+  }]
+}
+
+/** As many recipes for the stonecutter as 26.4.1 has, for 80 blocks, and then tuff in an open one. Up to 1.16.5 a game knows tuff as andesite. */
+export function tuffToCut () {
+  const blocks = ['tuff', 'andesite', 'polished_tuff', ...NAMES.filter(n => /stone$|bricks$|copper$|deepslate$/.test(n))].slice(0, 80).map(n => items.get(n))
+  const stack = (item, count) => ({ itemId: item, itemCount: count, addedComponentCount: 0, removedComponentCount: 0, components: [], removeComponents: [] })
+  return [
+    ['declare_recipes', { recipes: [], stoneCutterRecipes: many(382, i => ({ input: { ids: [blocks[i % blocks.length]] }, slotDisplay: { type: 'item_stack', data: stack(items.get(NAMES[i * 3 % NAMES.length]), 1 + i % 2) } })) }],
+    ['open_window', { windowId: 3, inventoryType: 25, windowTitle: { type: 'string', value: 'Stonecutter' } }],
+    ['set_slot', { windowId: 3, stateId: 1, slot: 0, item: stack(items.get('tuff'), 8) }]
+  ]
+}
+
 /** 24 sections of a hilly world: stone with ores below, a few dozen states in each up to the ground, air above. */
 function hills () {
   const states = [...blocks.values()].filter(b => /stone$|_ore$|dirt|grass_block|gravel|_log$|_leaves$|water|andesite|granite|diorite|tuff|short_grass/.test(b.name)).map(b => b.defaultState)
@@ -180,6 +216,9 @@ export function largeServer () {
   const all = [...shown, ...recipes]
   // The client hears of them in pieces, which leave with the packets after it.
   add('every advancement and recipe of vanilla', false, ['advancements', { reset: true, advancementMapping: all, identifiers: [], progressMapping: all.map(a => ({ key: a.key, value: a.value.requirements[0].map(criterionIdentifier => ({ criterionIdentifier, criterionProgress: [418, 5] })) })), showAdvancements: false }], ...many(200, i => ['keep_alive', { keepAliveId: [0, i] }]))
+
+  // It goes a few steps in each call too.
+  add('every recipe of vanilla in the book', false, everyRecipe(), ...many(200, i => ['keep_alive', { keepAliveId: [0, i] }]))
 
   const send = (packet, fields) => frame(serializePacket(V, 'play', 'toClient', packet, fields))
   const stay = rounds => many(rounds, i => [

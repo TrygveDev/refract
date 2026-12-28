@@ -20,6 +20,7 @@ import { MineflayerDriver } from './survival/driver-mineflayer.js'
 import { ModernDriver } from './survival/driver-modern.js'
 import { ServerView } from './survival/server.js'
 import { packsIn, slowMojang } from './texture-fetch.js'
+import { startVelocity } from './velocity.js'
 import { gameVersionOf } from './versions.js'
 import { itemId } from '../../../tools/textures/data.js'
 import { Jar } from '../../../tools/textures/jar.js'
@@ -469,7 +470,7 @@ export async function runFresh ({ protocols, task, plugin, calcite, logDir, log 
 const GRANT_OF_0_1_0 = '[plugins.refract]\ngrant = ["raw_packets"]\n'
 
 /** When each pack in the server's folder was written, by the SHA-1 it is named after. */
-function packFiles (dir) {
+export function packFiles (dir) {
   const folder = packsIn(dir)
   if (!fs.existsSync(folder)) return new Map()
   return new Map(fs.readdirSync(folder).filter(f => f.endsWith('.zip')).map(f => [f.slice(0, -4), fs.statSync(path.join(folder, f)).mtimeMs]))
@@ -559,7 +560,7 @@ async function joinWithPack (bot) {
 }
 
 const GRANTED = fs.readFileSync(path.join(repoRoot(), 'plugin', 'capabilities.toml'), 'utf8')
-const TIGHT = `${GRANTED}tick-budget-ms = 2\nframe-budget-ms = 10\n`
+const TIGHT = `${GRANTED}tick-budget-ms = 1\nframe-budget-ms = 10\n`
 // Half the usual time for a packet: nobody may come near what gets a player thrown out.
 const HALF = `${GRANTED}frame-budget-ms = 10\n`
 
@@ -576,7 +577,7 @@ function keepBusy () {
  * - `empty`: nobody joins until the server has stopped its ticks, as it does after a minute with nobody on.
  * - `busy`: the machine has far more to do than it can from before the start until the packs are ready, so
  *   Calcite drops calls of the plugin that take too long. For a machine of its own, not for anyone's desk.
- * - `tight`: the plugin has 2 ms of a tick instead of 10, as if the server were five times as slow. Once nobody has been on for a minute and it has paused,
+ * - `tight`: the plugin has 1 ms of a tick instead of 10, as if the server were ten times as slow. Once nobody has been on for a minute and it has paused,
  *   somebody joins and stays until the packs are there: a step that was lost isn't taken again before that.
  */
 export async function runFirstStart ({ when, protocols, task, plugin, calcite, logDir, log }) {
@@ -795,7 +796,7 @@ async function offerFaults ({ got, pack, protocol, port, backend }) {
   return packFaults(bytes, soundPacks().find(p => p.protocols.includes(protocol)), textures).slice(0, 5)
 }
 
-async function dropIn ({ protocol, port, backend, packs, logDir, log, name = 'Fresh', on18 = false, stays }) {
+export async function dropIn ({ protocol, port, backend, packs, logDir, log, name = 'Fresh', on18 = false, stays }) {
   const username = `${name}${protocol}`
   // The textures on 1.8 are off until the server's owner turns them on (docs/dev/LEGACY_TEXTURES.md).
   const pack = protocol === 47 && !on18 ? undefined : packs.find(p => p.protocols.includes(protocol))
@@ -932,11 +933,18 @@ export async function runSlowAnswer ({ protocols, task, plugin, calcite, logDir,
 }
 
 /**
- * How long the game of `runStandstill` stands still: longer than the server waits for an answer, and not as long as it waits for a sign of life.
- * It starts that long after a question of the server's, so the next one comes 3 seconds later. And how long it plays on after that.
+ * What a game does in `runStandstill`: it stands still from its yes on, as one that has the pack already and only loads it, or from the word
+ * that it has fetched it, and for so many milliseconds or for good. 25 seconds are longer than the server waits for an answer, and not as
+ * long as it waits for a sign of life. It begins `AFTER_QUESTION` after a question of the server's, so the next one comes 3 seconds later.
  */
-const STANDS = 25000
+const GAMES = [
+  { name: 'Slow', from: 'loaded', stands: 25000 },
+  { name: 'Quick', from: 'loaded', stands: 10000 },
+  { name: 'Had', from: 'yes', stands: 25000 },
+  { name: 'Gone', from: 'loaded', stands: null }
+]
 const AFTER_QUESTION = 12000
+/** How long a game plays on after that. */
 const PLAYS_ON = 35000
 /** Within which time the server must have let go a player it hears nothing from: Calcite waits 30 seconds, whatever Refract answers. */
 const LETS_GO = 33000
@@ -944,20 +952,33 @@ const LETS_GO = 33000
 /**
  * A game up to 1.12.2 stands still while it loads the pack it is offered: it says that it has it as soon as that is fetched, and then reads and
  * sends nothing until it is loaded (engine/steps/s340_393/standstill.calx). The world, which Refract keeps back until
- * that word, comes in the middle of it. Two players of each of `protocols` at once: one whose game takes 25 seconds, who must stay, and one who is
- * never heard of again, whom the server must let go in time.
+ * that word, comes in the middle of it. A player of each of `protocols` and `GAMES` at once: whose game wakes up must stay, and who is
+ * never heard of again the server must let go in time.
+ *
+ * With `velocity` they come through a Velocity that forwards nothing, the only kind that lets these versions in. It has a clock of its own
+ * for who sends nothing (`read-timeout`), and `letGo` in the report has what it and the server said about each, with the time since the
+ * game stood still.
  */
-export async function runStandstill ({ protocols, task, plugin, calcite, logDir, log }) {
-  const { backend: port } = portsFor(task)
+export async function runStandstill ({ protocols, velocity = false, task, plugin, calcite, logDir, log }) {
+  const { backend, proxy } = portsFor(task)
+  const port = velocity ? proxy : backend
   fs.mkdirSync(logDir, { recursive: true })
   const report = { ok: false, runs: [] }
-  const backend = await startCalcite({ port, plugin, calcite, copyLogTo: path.join(logDir, 'server.log'), pluginConfig: 'newer_textures_1_8 = true\n' })
-  const visit = async (protocol, wakes) => {
-    const run = { protocol, answer: `${gameVersionOf(protocol)}, ${wakes ? 'stands still for 25 s' : 'is never heard of again'}`, problems: [], parseErrors: [], handlerErrors: [] }
-    const username = `${wakes ? 'Slow' : 'Gone'}${protocol}`
+  const server = await startCalcite({ port: backend, plugin, calcite, copyLogTo: path.join(logDir, 'server.log'), pluginConfig: 'newer_textures_1_8 = true\n', properties: { 'max-players': protocols.length * GAMES.length } })
+  const front = velocity && await startVelocity({ port, backendPort: backend, secret: 'none', forwarding: 'none', copyLogTo: path.join(logDir, 'velocity.log') }).catch(async e => { await server.stop(); throw e })
+  const visit = async (protocol, { name, from, stands }) => {
+    const run = { protocol, answer: `${gameVersionOf(protocol)}, ${stands ? `stands still for ${stands / 1000} s` : 'is never heard of again'}${from === 'yes' ? ' from its yes on' : ''}`, letGo: [], problems: [], parseErrors: [], handlerErrors: [] }
+    const username = `${name}${protocol}`
     const client = new MineflayerDriver({ port, protocol, username, trace: path.join(logDir, `${username}.txt`), report: run, log })
-    const lost = () => backend.proc.lines.find(l => l.includes(`${username} lost connection: `))
-    let [offer, questions] = [null, 0]
+    const lost = () => server.proc.lines.find(l => l.includes(`${username} lost connection: `))
+    let [offer, questions, stood] = [null, 0, 0]
+    const clocks = [['server', server], ...front ? [['Velocity', front]] : []].map(([who, { proc }]) => ({ who, lines: proc.lines, read: 0 }))
+    const listen = setInterval(() => {
+      for (const clock of clocks) {
+        for (const line of clock.lines.slice(clock.read)) if (stood && line.includes(username) && /lost connection|has disconnected|timed out/.test(line)) run.letGo.push(`${clock.who} after ${Date.now() - stood} ms: ${line}`)
+        clock.read = clock.lines.length
+      }
+    }, 50)
     const joined = client.connect(75000)
     joined.catch(() => {})
     const { wire } = client
@@ -966,39 +987,45 @@ export async function runStandstill ({ protocols, task, plugin, calcite, logDir,
     const says = result => wire.write('resource_pack_receive', { hash: offer.hash, result })
     try {
       if (!await until(() => offer, 10000)) throw new Error('was not asked about the pack')
-      says(3)
+      if (from === 'loaded') says(3)
       if (!await until(() => questions, 20000)) throw new Error('the server never asked whether it was there')
       await sleep(AFTER_QUESTION)
-      says(0)
+      says(from === 'loaded' ? 0 : 3)
       const { write } = wire
       wire.write = () => {}
       wire.socket.pause()
-      const [stood, before] = [Date.now(), questions]
-      const gone = await until(lost, wakes ? STANDS : LETS_GO)
+      stood = Date.now()
+      const before = questions
+      const gone = await until(lost, stands ?? LETS_GO)
       run.stoodFor = Date.now() - stood
-      if (!wakes) {
+      if (!stands) {
         if (!gone) run.problems.push(`still there after ${run.stoodFor} ms`)
+        // The proxy and the server each write their line, one after the other.
+        await sleep(1000)
       } else {
         if (gone) throw new Error(`gone after ${run.stoodFor} ms: ${gone}`)
         wire.write = write
         wire.socket.resume()
+        if (from === 'yes') says(0)
         if (!await until(() => questions > before, 2000)) run.problems.push('the server did not ask meanwhile')
         await joined
         await sleep(PLAYS_ON)
         client.alive()
       }
-      run.problems.push(...faultLines(backend.proc.lines, username), ...run.parseErrors.map(e => `parse error: ${JSON.stringify(e)}`), ...run.handlerErrors.map(e => `handler: ${JSON.stringify(e)}`))
+      run.problems.push(...faultLines(server.proc.lines, username), ...run.parseErrors.map(e => `parse error: ${JSON.stringify(e)}`), ...run.handlerErrors.map(e => `handler: ${JSON.stringify(e)}`))
     } catch (e) {
       run.problems.push(e.message)
     }
+    clearInterval(listen)
     await client.quit()
     return run
   }
   try {
-    if (!await until(() => backend.proc.lines.some(l => /Newer textures are ready/.test(l)), READY_WITHIN)) throw new Error('the plugin made no packs')
-    report.runs = await Promise.all(protocols.flatMap(protocol => [visit(protocol, true), visit(protocol, false)]))
+    if (!await until(() => server.proc.lines.some(l => /Newer textures are ready/.test(l)), READY_WITHIN)) throw new Error('the plugin made no packs')
+    report.runs = await Promise.all(protocols.flatMap(protocol => GAMES.map(game => visit(protocol, game))))
   } finally {
-    await backend.stop()
+    if (front) await front.stop()
+    await server.stop()
   }
   report.ok = report.runs.every(r => r.problems.length === 0)
   return report

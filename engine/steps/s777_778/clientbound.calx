@@ -13,19 +13,22 @@ import steps.s777_778.cages.{TRIAL_SPAWNER, caged, has_cage, is_trial}
 import steps.s777_778.chunk.{biome_sections, open, sections}
 import steps.s777_778.coats.{lay, lift, plays, pull, push}
 import steps.s777_778.hand.{in_own, item_of}
+import steps.s777_778.hanging.{HANGING, hangs}
 import steps.s777_778.items.{SetOf}
 import steps.s777_778.looks.{send_alike}
 import steps.s777_778.maps.{FALLING_BLOCK, MENU_JUKEBOX, Maps, PLAYER_778, SILENT_777, is_fire, poi}
 import steps.s777_778.laid.{Coated}
+import steps.s777_778.learned.{Learned}
 import steps.s777_778.lights.{ALONE, CHECKED, Glow, WITH_CHUNKS}
 import steps.s777_778.obstacles.{Found, set_in}
-import steps.s777_778.packs.{joined}
+import steps.s777_778.packs.{joined, keeps_recipes}
 import steps.s777_778.particles.{particle_for}
 import steps.s777_778.shelved.{SHELF, states_at}
 import steps.s777_778.shelves.{lay_out}
 import steps.s777_778.springs.{SULFUR}
+import steps.s777_778.stonecutter.{INPUT, MENU as MENU_STONECUTTER, Stonecutter, Turn}
 import steps.s777_778.store.{Store}
-import steps.s777_778.values.{END, next, particle, recipe_display, slot_display, value}
+import steps.s777_778.values.{END, Made, next, particle, recipe_display, slot_display, value}
 import textures.alike.{sent_as}
 import textures.looks.{MOB_IDS}
 import types.column.{Column}
@@ -103,6 +106,8 @@ impl Handler<Store> for Login {
         let me = try ctx.r.i32()
         ctx.w.i32(me)
         ctx.store.me = me
+        ctx.store.learned = Learned.new()
+        ctx.store.stonecutter = Stonecutter.new(ctx.words.client)
         ctx.store.entities.clear()
         ctx.store.entities.insert(me, PLAYER_778)
         try ctx.r.copy_to(mut ctx.w, 1usize)
@@ -411,6 +416,7 @@ impl Handler<Store> for BlockChange {
         let state = try ctx.r.varint()
         let glowed = ctx.store.obstacles.set(at, state)
         ctx.store.coats.set(at, state)
+        if ctx.store.boards.set(at, state) { ctx.store.coats.bares(at, false) }
         ctx.store.shelves.set(at, state)
         var glow = Glow {}
         glow.add(at, glowed)
@@ -502,6 +508,12 @@ impl Handler<Store> for ActionsDone {
         for place in ctx.store.look.done(sequence) {
             ctx.ask_around(place)
         }
+        if let (at, front) = ctx.store.boards.through(sequence) {
+            var w = Writer.new()
+            w.position(at, ctx.to)
+            w.bool(front)
+            ctx.to_client("open_sign_entity", w)
+        }
     }
 }
 
@@ -535,6 +547,7 @@ impl Handler<Store> for MultiBlockChange {
             let kept = ctx.store.obstacles.kept(state)
             if kept >= 0 or not obstacles.is_empty() { glow.add(at, set_in(mut obstacles, y, within, kept)) }
             ctx.store.coats.set(at, state)
+            if ctx.store.boards.set(at, state) { ctx.store.coats.bares(at, false) }
             ctx.store.shelves.set(at, state)
             ctx.store.lights.set(mut glow, at, state)
             if many { ctx.store.lights.shines(mut lamps, at, state) }
@@ -599,7 +612,7 @@ impl Handler<Store> for Chunk {
         if again.is_empty() { _ = load_again(mut ctx.store, x, z, coated) }
         let entities = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(entities))
-        let (shelves, springs) = try copy_entities(ctx.store, entities, x, z, packet, mut ctx.r, mut ctx.w, mut ctx.words)
+        let (shelves, springs) = try copy_entities(mut ctx.store, entities, x, z, packet, mut ctx.r, mut ctx.w, mut ctx.words)
         try stock(mut ctx.store, x, z, shelves, packet, mut ctx.r)
         ctx.store.springs.comes(x, z, springs)
         ctx.r.copy_rest_to(mut ctx.w)
@@ -635,10 +648,11 @@ fn load_again(store: mut Store, x: i32, z: i32, coated: own List<Coated>) -> Lis
 }
 
 // The `n` block entities of the chunk at `x` and `z`: packed x and z, y, type and data. Gives its shelves with what is on them, if the client needs them
-// shown, and where its potent sulfur is, if it needs that. The packet begins at `packet`.
-fn copy_entities(store: Store, n: usize, x: i32, z: i32, packet: usize, r: mut Reader, w: mut Writer, words: mut Words) -> (List<(Position, Tag)>, List<Position>) ! Error {
+// shown, and where its potent sulfur is, if it needs that. What its signs that hang say is remembered. The packet begins at `packet`.
+fn copy_entities(store: mut Store, n: usize, x: i32, z: i32, packet: usize, r: mut Reader, w: mut Writer, words: mut Words) -> (List<(Position, Tag)>, List<Position>) ! Error {
     var shelves = List<(Position, Tag)>()
     var springs = List<Position>()
+    store.boards.unload(x, z)
     for _ in 0usize..n {
         let within = i32(try r.u8())
         let y = try r.i16()
@@ -650,8 +664,13 @@ fn copy_entities(store: Store, n: usize, x: i32, z: i32, packet: usize, r: mut R
             try cage_down(kind, state, mut r, mut w, mut words)
             continue
         }
-        w.varint(kind)
         let at = Position { x: x * 16 + (within >> 4), y: i32(y), z: z * 16 + (within & 15) }
+        if kind == HANGING and store.boards.wanted {
+            try hears(mut store, at, mut r)
+            repeats(store, at, mut w, mut words)
+            continue
+        }
+        w.varint(kind)
         if kind == SHELF and store.shelves.wants() {
             let start = r.mark()
             if let data = try read(mut r, Form.Nameless) { shelves.push((at, data)) }
@@ -661,6 +680,19 @@ fn copy_entities(store: Store, n: usize, x: i32, z: i32, packet: usize, r: mut R
         try copy_newest(mut r, mut w, mut words)
     }
     return (shelves, springs)
+}
+
+// Remembers what the sign that hangs at `at` says.
+fn hears(store: mut Store, at: Position, r: mut Reader) ! Error {
+    let bare = store.boards.told(at, (try read(mut r, Form.Nameless)) ?? Tag.Compound(LinkedMap<String, Tag>()))
+    store.coats.bares(at, bare)
+}
+
+// Its type and that, as the client is to have it: it may be under its coat already.
+fn repeats(store: Store, at: Position, w: mut Writer, words: mut Words) {
+    let (kind, data) = store.boards.shown(at, store.coats.under(at, store.coats.worn(at)) != none) else return
+    w.varint(kind)
+    write(mut w, Form.Nameless, some(newest(data, mut words)))
 }
 
 // The kind and the data of a block with something in a cage, `state` as in `caged`.
@@ -726,11 +758,13 @@ impl Through<Store> for Chunk {
         var springs = List<Position>()
         if entities > 0 {
             var w = Writer.new()
-            let (stocked, sulfur) = try copy_entities(store, entities, column.x, column.z, packet, mut column.r, mut w, mut words)
+            let (stocked, sulfur) = try copy_entities(mut store, entities, column.x, column.z, packet, mut column.r, mut w, mut words)
             shelves = stocked
             springs = sulfur
             column.count = i32.wrap(entities)
             column.entities = Reader.new(w.into_bytes())
+        } else {
+            store.boards.unload(column.x, column.z)
         }
         column.light = column.r.mark()
         remember(mut store, column.x, column.z, fires, obstacles)
@@ -756,6 +790,13 @@ impl Handler<Store> for BlockEntityData {
             try cage_down(kind, state, mut ctx.r, mut ctx.w, mut ctx.words)
             return
         }
+        if kind == HANGING and ctx.store.boards.wanted {
+            try hears(mut ctx.store, at, mut ctx.r)
+            // They may be such that it can have its coat now, or can't any longer.
+            try lay(mut ctx)
+            repeats(ctx.store, at, mut ctx.w, mut ctx.words)
+            return
+        }
         ctx.w.varint(kind)
         if kind == SHELF and ctx.store.shelves.wants() {
             let start = ctx.r.mark()
@@ -764,6 +805,25 @@ impl Handler<Store> for BlockEntityData {
         }
         try copy_newest(mut ctx.r, mut ctx.w, mut ctx.words)
         try lay_out(mut ctx)
+    }
+}
+
+/// `open_sign_entity` (vanilla `open_sign_editor`), only watched: the game's editor draws the sign as it stands there, so one that hangs goes without its coat while the player writes on it
+/// (`hanging`). The coat of one that stands stays, and is there before the editor is.
+pub struct OpenSign {}
+
+impl Handler<Store> for OpenSign {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let at = try ctx.r.position(ctx.from)
+        let state = ctx.store.coats.state_at(at)
+        if ctx.store.boards.wanted and hangs(state) {
+            ctx.store.boards.opens(at)
+            ctx.store.coats.bares(at, true)
+            try lay(mut ctx)
+        } else if state >= 0 and ctx.store.boards.waits(at, try ctx.r.bool()) {
+            return
+        }
+        ctx.pass()
     }
 }
 
@@ -841,6 +901,7 @@ impl Handler<Store> for UnloadChunk {
         ctx.store.fires.unload(x, z)
         ctx.store.obstacles.unload(x, z)
         ctx.store.coats.unload(x, z)
+        ctx.store.boards.unload(x, z)
         ctx.store.relights.goes(x, z)
         ctx.store.shelves.unload(x, z)
         ctx.store.springs.gone(x, z)
@@ -1019,14 +1080,59 @@ impl Handler<Store> for SoundEntity {
 // The stack that comes next, which lies in slot `slot` of the open window `window`, whose state is `state`.
 fn stack_of(ctx: mut Ctx<Store>, window: i32, state: i32, slot: i32) ! Error {
     let start = ctx.r.mark()
+    let item = try next_item(mut ctx.r)
     try stack_in(mut ctx, window, slot)
     if ctx.store.jukebox.is(window) { ctx.store.jukebox.state = state }
-    if not ctx.store.jukebox.has(window, slot) { return }
+    let cuts = ctx.store.stonecutter.is(window)
+    if cuts { ctx.store.stonecutter.state = state }
+    if not ctx.store.jukebox.has(window, slot) and not (cuts and slot == INPUT) { return }
     var stack = Writer.new()
     ctx.r.copy_since(start, mut stack)
     let bytes = stack.into_bytes()
+    if cuts {
+        let turn = ctx.store.stonecutter.put(item, bytes)
+        recut(mut ctx, turn)
+        return
+    }
     let is_disc = try ctx.store.down.plays(bytes)
     ctx.store.jukebox.keep(slot, bytes, is_disc)
+}
+
+// The item of the stack that comes next, -1 for none. Reads nothing.
+fn next_item(r: mut Reader) -> i32 ! Error {
+    let start = r.mark()
+    let item = if (try r.varint()) > 0 { try r.varint() } else { -1 }
+    r.seek(start)
+    return item
+}
+
+// Does what the window of a stonecutter needs now (`stonecutter`).
+fn recut(ctx: mut Ctx<Store>, turn: Turn) {
+    match turn {
+        Turn.Nothing => { return },
+        Turn.Tell => {
+            let declared = ctx.store.learned.declared.copy()
+            ctx.again("declare_recipes", declared)
+        },
+        Turn.Wait => {},
+        Turn.Fill(stack) => {
+            let none_there: List<u8> = [0]
+            for one in [none_there, stack.copy()] {
+                var w = Writer.new()
+                w.varint(ctx.store.stonecutter.window)
+                w.varint(ctx.store.stonecutter.state)
+                w.i16(i16.wrap(INPUT))
+                w.raw(one)
+                ctx.again("set_slot", w.into_bytes())
+            }
+            return
+        }
+    }
+    var word = Writer.new()
+    word.varint(0)
+    word.i16(WORD)
+    word.i16(0)
+    ctx.again("craft_progress_bar", word.into_bytes())
 }
 
 // Has the window of a jukebox say which disc is next, if that is another one now (`jukebox`).
@@ -1266,6 +1372,13 @@ pub struct UpdateRecipes {}
 
 impl Handler<Store> for UpdateRecipes {
     fn run(ctx: mut Ctx<Store>) ! Error {
+        let begin = ctx.r.mark()
+        var whole = Writer.new()
+        ctx.r.copy_rest_to(mut whole)
+        ctx.r.seek(begin)
+        let declared = whole.into_bytes()
+        let fresh = declared != ctx.store.learned.declared
+        if fresh { ctx.store.learned.declared = declared }
         let sets = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(sets))
         for _ in 0usize..sets {
@@ -1277,18 +1390,34 @@ impl Handler<Store> for UpdateRecipes {
             }
         }
         var cuts = Cuts.new(ctx.hi)
+        var made = Made.new(ctx.store.down.client)
+        var all = List<i32>()
         for _ in 0usize..try ctx.r.count(MAX_LIST) {
             let start = ctx.r.mark()
             let takes = try item_set(mut ctx.r)
-            ctx.r.seek(start)
+            all.extend(takes)
+            var told = List<i32>()
             var shown = List<i32>()
-            for item in takes { shown.push(try ctx.store.down.maps.item(item)) }
+            for item in takes {
+                if ctx.store.stonecutter.hidden.contains(item) { continue }
+                told.push(item)
+                shown.push(try ctx.store.down.maps.item(item))
+            }
             var cut = Writer.new()
-            try ctx.store.down.id_set(mut ctx.r, mut cut, SetOf.Items)
-            try slot_display(ctx.store.down, mut ctx.r, mut cut)
-            cuts.add(takes, shown, cut)
+            if told.len() == takes.len() {
+                ctx.r.seek(start)
+                try ctx.store.down.id_set(mut ctx.r, mut cut, SetOf.Items)
+            } else {
+                cut.count(told.len() + 1usize)
+                for item in shown { cut.varint(item) }
+            }
+            try slot_display(ctx.store.down, mut made, mut ctx.r, mut cut)
+            // One that takes nothing but what is hidden.
+            if told.is_empty() and not takes.is_empty() { continue }
+            cuts.add(told, shown, cut)
         }
         cuts.write(mut ctx.w)
+        if fresh { ctx.store.stonecutter.learn(all) }
     }
 }
 
@@ -1297,26 +1426,40 @@ pub struct RecipeBookAdd {}
 
 impl Handler<Store> for RecipeBookAdd {
     fn run(ctx: mut Ctx<Store>) ! Error {
+        let begin = ctx.r.mark()
         let n = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(n))
+        var made = Made.new(ctx.store.down.client)
+        var each = List<(i32, usize, usize)>()
         for _ in 0usize..n {
-            ctx.w.varint(try ctx.r.varint())
-            try recipe_display(ctx.store.down, mut ctx.r, mut ctx.w)
+            let start = ctx.r.mark()
+            let id = try ctx.r.varint()
+            ctx.w.varint(id)
+            try recipe_display(ctx.store.down, mut made, mut ctx.r, mut ctx.w)
             // Group (optional VarInt: 0 for none, else the group plus one), category.
             ctx.w.varint(try ctx.r.varint())
             ctx.w.varint(try ctx.r.varint())
-            let needs = try ctx.r.present()
-            ctx.w.present(needs)
-            if needs {
-                let sets = try ctx.r.count(MAX_LIST)
-                ctx.w.varint(i32.wrap(sets))
-                for _ in 0usize..sets {
-                    try ctx.store.down.id_set(mut ctx.r, mut ctx.w, SetOf.Taken)
-                }
-            }
+            try made.needs(ctx.store.down, mut ctx.r, mut ctx.w)
             try ctx.r.copy_to(mut ctx.w, 1usize)
+            each.push((id, start - begin, ctx.r.mark() - begin))
         }
-        try ctx.r.copy_to(mut ctx.w, 1usize)
+        let all = try ctx.r.bool()
+        ctx.w.bool(all)
+        if keeps_recipes(ctx) {
+            var whole = Writer.new()
+            ctx.r.copy_since(begin, mut whole)
+            ctx.store.learned.add(whole.into_bytes(), each, all)
+        }
+    }
+}
+
+/// `recipe_book_remove`: recipes the player no longer knows.
+pub struct RecipeBookRemove {}
+
+impl Handler<Store> for RecipeBookRemove {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        for _ in 0usize..try ctx.r.count(MAX_LIST) { ctx.store.learned.forget(try ctx.r.varint()) }
+        ctx.pass()
     }
 }
 
@@ -1326,7 +1469,8 @@ pub struct PlaceGhostRecipe {}
 impl Handler<Store> for PlaceGhostRecipe {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.w.varint(try ctx.r.varint())
-        try recipe_display(ctx.store.down, mut ctx.r, mut ctx.w)
+        var made = Made.new(ctx.store.down.client)
+        try recipe_display(ctx.store.down, mut made, mut ctx.r, mut ctx.w)
     }
 }
 
@@ -1340,6 +1484,7 @@ impl Handler<Store> for OpenScreen {
         let menu = try ctx.r.varint()
         ctx.store.jukebox.open(window, menu == MENU_JUKEBOX)
         ctx.store.hand.open(window, menu)
+        ctx.store.stonecutter.open(window, menu == MENU_STONECUTTER)
         ctx.w.varint(window)
         ctx.w.varint(try ctx.store.down.maps.menu(menu))
         try copy_newest(mut ctx.r, mut ctx.w, mut ctx.words)
@@ -1348,15 +1493,23 @@ impl Handler<Store> for OpenScreen {
 
 /// `craft_progress_bar` (vanilla `container_set_data`): a chest has no numbers, and a client that is
 /// told one for it fails (`AbstractContainerMenu.setData`). The one of a jukebox is the slot of the disc that plays.
+/// The number `WORD` is none of the server's, but the step's own word to itself (`recut`).
 pub struct SetData {}
+
+const WORD: i16 = -1
 
 impl Handler<Store> for SetData {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        if not ctx.store.jukebox.is(try ctx.r.varint()) {
+        let window = try ctx.r.varint()
+        if (try ctx.r.i16()) == WORD {
+            let turn = ctx.store.stonecutter.turn()
+            recut(mut ctx, turn)
+            return
+        }
+        if not ctx.store.jukebox.is(window) {
             ctx.pass()
             return
         }
-        _ = try ctx.r.i16()
         ctx.store.jukebox.plays(i32(try ctx.r.i16()))
         try say_next(mut ctx)
     }
