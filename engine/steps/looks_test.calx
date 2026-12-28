@@ -25,7 +25,7 @@ import std.nbt.{Tag}
 import std.zlib.{crc32}
 import textures.alike.{sent_as}
 import textures.joined.{Joined, mark_of}
-import textures.looks.{How, Item, MODEL_BASE, looks_for, pack_for, packs}
+import textures.looks.{GUARD, How, Item, LYING, MODEL_BASE, OWN, looks_for, pack_for, packs}
 import textures.recipe.{recipe}
 import textures.theirs.{Hidden, left_message}
 import types.patch.{MAX_STACK_SIZE}
@@ -2161,7 +2161,8 @@ fn every_item_there_and_back(client: i32) ! Error {
             assert(sent.contains(COPPER_TRIM) == (client >= 763 and client < 768 and slot < 5), "{client}: {item} is sent as {sent}")
         }
     }
-    assert(next == looks.items.len())
+    // Behind them are only further looks of some (`LYING`).
+    assert(looks.items[next..].all(|i| i.id >= LYING))
 }
 
 // `refract:worn`, the pattern of the trim that looks like copper armor.
@@ -2288,6 +2289,134 @@ fn copper_armor_on_somebody_goes_by_what_the_pack_shows() ! Error {
             assert(sent.contains("ff875f") != shown, "{client}, {trimmed}: {sent}")
             assert(sent.contains(COPPER_TRIM) == (shown and client < 768) and sent.contains(hex_text("minecraft:copper")) == (client >= 768), "{client}, {trimmed}: {sent}")
         }
+    }
+}
+
+/// 26.4's iron spear, shield, and dropped item among the types of entities (registry report).
+const IRON_SPEAR: i32 = 1475
+const SHIELD: i32 = 1471
+const DROPPED: i32 = 74
+
+// What stands for an iron spear in the hand of somebody else, in their other hand, on their head and on the ground: the item the client
+// gets, and which look of the spear it has there.
+@test
+fn a_spear_has_another_look_in_somebody_elses_hand_and_where_it_lies() ! Error {
+    for client in [110, 210, 340, 404, 477, 754, 765, 766, 767, 768, 769, 773] {
+        let looks = looks_for(client)
+        let plain = below(client, Registry.Item)
+        var rig = Rig.new(client, ON)
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        assert(rig.answer(LOADED).is_empty())
+        var spawn = Writer.new()
+        spawn.varint(5)
+        spawn.raw([7; 16])
+        spawn.varint(DROPPED)
+        for v in [8.5, 64.0, 8.5] { spawn.f64(v) }
+        spawn.raw([0; 5])
+        _ = rig.server("spawn_entity", spawn)
+        // It waits for its chunk (`early`).
+        var chunk = Writer.new()
+        for _ in 0..2 { chunk.i32(0) }
+        _ = rig.server("map_chunk", chunk)
+        // Which slot of somebody's, or none for the ground, and what more its look has there.
+        let places: List<(u8?, i32)> = [(some(0u8), GUARD), (some(1u8), GUARD), (some(5u8), LYING), (none, LYING)]
+        for (slot, further) in places {
+            var w = Writer.new()
+            if let on = slot {
+                w.varint(78)
+                w.u8(on)
+            } else {
+                // Its stack, where an item has it, as a serializer 7.
+                w.raw([5, 8, 7])
+            }
+            for v in [1, IRON_SPEAR, 0, 0] { w.varint(v) }
+            if slot == none { w.u8(0xFF) }
+            rig.out = Output.new()
+            let packet = if slot == none { "entity_metadata" } else { "entity_equipment" }
+            let got = rig.server(packet, w)
+            let at = got.position(|name| name == packet) else panic("{client}, {slot ?? 99u8}: {got} {rig.out.problems}")
+            assert(rig.out.problems.is_empty(), "{client}: {rig.out.problems}")
+            let body = rig.out.body(rig.out.to_client[at])
+            let stack = body[(if slot == none { 3usize } else { 2usize })..].copy()
+            let hex = to_hex(stack)
+            if slot == some(5u8) and client < 768 {
+                // A creative player takes one out of a frame by a click, and the server gets a plain spear.
+                var back = Writer.new()
+                back.i16(i16.wrap(HELD))
+                back.raw(stack)
+                rig.out = Output.new()
+                _ = rig.t.serverbound(id_of(client, Bound.Serverbound, "set_creative_slot"), back.into_bytes(), mut rig.out)
+                assert(rig.out.problems.is_empty() and to_hex(rig.out.body(rig.out.to_server[0])) == untouched(IRON_SPEAR), "{client}: {hex}")
+            }
+            // From 1.21.2 on it has the right light anywhere, and from 1.21.4 on the spear itself says what it looks like to somebody who sees it used.
+            let has = if client >= 769 or (client == 768 and further == LYING) { 0 } else { further }
+            let look = looks.items[looks.items.position(|i| i.id == IRON_SPEAR + has)!]
+            assert((look.goes_as == some(SHIELD)) == (has == GUARD), "{client}, {further}: {look.goes_as ?? 0}")
+            let number = if looks.how == How.Worn { look.look } else { 0 }
+            assert((try item_in(stack, client)) == plain[usize.wrap(look.goes_as ?? IRON_SPEAR)] + (if client < 393 { number } else { 0 }), "{client}, {further}: {hex}")
+            var mark = Writer.new()
+            if client < 393 { continue }
+            if client < 477 {
+                mark.raw(String("Damage").to_bytes())
+                mark.i32(number)
+            } else if client < 766 {
+                mark.raw(String("CustomModelData").to_bytes())
+                mark.i32(MODEL_BASE + IRON_SPEAR + has)
+            } else if client < 768 {
+                mark.varint(MODEL_BASE + IRON_SPEAR + has)
+            } else {
+                mark.string("minecraft:iron_spear", MAX_STRING)
+            }
+            assert(hex.contains(to_hex(mark.into_bytes())), "{client}, {further}: {hex}")
+        }
+    }
+}
+
+// The player's own spear points forward from when the server says that they use it until it says that they don't. From 1.21.4 on the game does that by itself.
+@test
+fn the_players_own_spear_points_forward_while_they_charge() ! Error {
+    for client in [107, 210, 340, 404, 477, 754, 765, 766, 767, 768, 769, 773] {
+        let looks = looks_for(client)
+        for answer in [LOADED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(answer).is_empty())
+            for (item, points) in [(IRON_SPEAR, answer == LOADED and client < 769), (SHIELD, false)] {
+                let (rests, _) = try there_and_back(mut rig, item)
+                for (flags, further) in [(1u8, OWN), (0u8, 0)] {
+                    var w = Writer.new()
+                    w.varint(1)
+                    w.raw([8, 0, flags, 0xFF])
+                    rig.out = Output.new()
+                    let packet = if client < 768 { "set_slot" } else { "set_player_inventory" }
+                    let got = rig.server("entity_metadata", w)
+                    assert(rig.out.problems.is_empty() and got.contains(packet) == points, "{client}, {answer}, {item}, {flags}: {got} {rig.out.problems}")
+                    let at = got.position(|name| name == packet) else continue
+                    let body = rig.out.body(rig.out.to_client[at])
+                    // The hotbar's first slot, in the inventory itself: behind the window and its state from 1.17.1 on.
+                    let start = if client < 756 { 3usize } else if client < 768 { 4usize } else { 1usize }
+                    assert(body[start - 1usize] == 0u8 and (client >= 768 or body[0] == 0xFE), "{client}: {to_hex(body)}")
+                    let stack = body[start..].copy()
+                    assert((stack == rests) == (further == 0), "{client}: {to_hex(stack)}")
+                    if further != 0 and client >= 477 and client < 768 {
+                        var number = Writer.new()
+                        if client < 766 { number.i32(MODEL_BASE + item + further) } else { number.varint(MODEL_BASE + item + further) }
+                        assert(to_hex(stack).contains(to_hex(number.into_bytes())), "{client}: {to_hex(stack)}")
+                    }
+                    if further != 0 and client == 768 { assert(to_hex(stack).contains(hex_text("minecraft:iron_spear_own")), to_hex(stack)) }
+                    // What a creative player does with it leaves the server a plain spear.
+                    var back = Writer.new()
+                    back.i16(i16.wrap(HELD))
+                    back.raw(stack)
+                    rig.out = Output.new()
+                    _ = rig.t.serverbound(id_of(client, Bound.Serverbound, "set_creative_slot"), back.into_bytes(), mut rig.out)
+                    assert(rig.out.problems.is_empty() and to_hex(rig.out.body(rig.out.to_server[0])) == untouched(item), "{client}, {flags}: {to_hex(stack)}")
+                }
+            }
+        }
+        assert(looks.items.any(|i| i.id == IRON_SPEAR + OWN) == (client < 769), "{client}")
     }
 }
 
@@ -2770,6 +2899,7 @@ fn the_packs_were_made_for_these_stand_ins() {
             let back = above(client, Registry.Item)
             var w = Writer.new()
             for item in looks.items {
+                if item.id >= LYING { break }
                 let id = usize.wrap(item.id)
                 // What is only carried by a sword may have another stand-in in each: 1.11 has no iron nugget.
                 w.varint(if looks.how != How.Worn { plain[id] } else if item.carried { first_back[usize.wrap(first[id])] } else { back[usize.wrap(plain[id])] })
