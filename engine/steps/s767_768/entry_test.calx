@@ -764,12 +764,17 @@ fn a_client_without_a_lectern_turns_its_page_by_a_command() {
     assert(exchange(mut t, Bound.Serverbound, "chat_command", link_to("take")) == [clicked.copy()])
     _ = exchange(mut t, Bound.Serverbound, "block_place", plain("{click} 07"))
     assert(exchange(mut t, Bound.Clientbound, "open_window", String("0a11080000")).is_empty())
-    // The lectern gives a signal and still has its book. Then it has none, and what the player holds stays in the hand.
-    for (state, there) in [("e79301", true), ("ea9301", false)] {
-        _ = down(mut t, State.Play, "block_change", "{place}{state}")
+    // The step at the server's end says that a block has no book on it, first another one. What the player holds stays in the hand then.
+    for (at, there) in [("0000014000005041", true), (place, false)] {
+        assert(down(mut t, State.Play, "custom_payload", "0f{hex_of("refract:lectern")}{at}").is_empty())
         let answer = exchange(mut t, Bound.Serverbound, "chat_command", link_to("2"))
         assert(answer.len() == 1usize and answer[0].starts_with(if there { clicked.copy() } else { "<{cb("system_chat")}:" }), "{answer}")
     }
+    // A click on something else is the end of it too.
+    _ = exchange(mut t, Bound.Serverbound, "block_place", plain("{click} 07"))
+    assert(exchange(mut t, Bound.Clientbound, "open_window", String("0b11080000")).is_empty())
+    _ = exchange(mut t, Bound.Serverbound, "block_place", plain("00 0000014000005041 01 3f000000 3f000000 3f000000 00 08"))
+    assert(exchange(mut t, Bound.Serverbound, "chat_command", link_to("2"))[0].starts_with("<"))
     // Any other word is no command of this, nor is it one for a client that has the window.
     assert(up(mut t, State.Play, "chat_command", String("0473617920")).len() == 1usize)
     var newer = translator(State.Play)

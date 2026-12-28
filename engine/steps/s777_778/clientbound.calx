@@ -29,6 +29,7 @@ import textures.looks.{MOB_IDS}
 import types.column.{Column}
 import types.cutting.{Cuts, item_set}
 import types.fires.{Burning}
+import types.lecterns.{CHANNEL, has_book}
 import types.lpvec
 import types.sound.{sound_held}
 import types.stats.{Passing}
@@ -226,17 +227,46 @@ impl Handler<Store> for VehiclePut {
 /// (`Store.metadata_index`), IDs in values mapped.
 pub struct EntityMetadata {}
 
+/// What a living entity does with its hands, a byte (`LivingEntity.DATA_LIVING_ENTITY_FLAGS`).
+const LIVING_FLAGS: u8 = 8
+const BYTE: i32 = 0
+
 impl Handler<Store> for EntityMetadata {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let entity = try ctx.r.varint()
         ctx.w.varint(entity)
+        var hands: u8? = none
         loop {
             let entry = try next(mut ctx.r) else break
+            if entity == ctx.store.me and entry.index == LIVING_FLAGS and entry.serializer == BYTE {
+                let at = ctx.r.mark()
+                hands = some(try ctx.r.u8())
+                ctx.r.seek(at)
+            }
             ctx.w.u8(u8.wrap(ctx.store.metadata_index(entity, entry.index)))
             ctx.w.varint(entry.serializer)
             try value(ctx.store.down, entry.serializer, mut ctx.r, mut ctx.w)
         }
         ctx.w.u8(END)
+        if let flags = hands {
+            if ctx.store.hand.wanted {
+                let slots = ctx.store.hand.uses_now(flags)
+                try point(mut ctx, slots)
+            }
+        }
+    }
+}
+
+// Sends the client the slots of its inventory that `Hand.uses_now` names, if there is a spear in them that looks another way while the player charges.
+fn point(ctx: mut Ctx<Store>, slots: List<(i32, List<u8>)>) ! Error {
+    for (slot, stack) in slots {
+        let item = item_of(stack) else continue
+        if not ctx.store.down.points(item) { continue }
+        var w = Writer.new()
+        w.varint(slot)
+        var r = Reader.new(stack.copy())
+        try ctx.store.down.slot(mut r, mut w, further: ctx.store.hand.look(0, in_own(slot)))
+        ctx.to_client("set_player_inventory", w)
     }
 }
 
@@ -372,6 +402,7 @@ impl Handler<Store> for BlockChange {
         var glow = Glow {}
         ctx.store.lights.set(mut glow, at, state)
         if is_trial(state) { ctx.store.trials = [(at, state)] }
+        book_gone(mut ctx, at, state)
         if ctx.store.changed(at, is_fire(state)) {
             fire_out(mut ctx, at)
         }
@@ -382,6 +413,16 @@ impl Handler<Store> for BlockChange {
         ctx.w.varint(ctx.store.coats.under(at, state) ?? (try ctx.store.down.maps.state(state)))
         try lay_out(mut ctx)
     }
+}
+
+// The block at `at` is `state` now. If it is the one the player clicked last and no lectern with a book, the step that lends them the lectern has to know (`types.lecterns`).
+fn book_gone(ctx: mut Ctx<Store>, at: Position, state: i32) {
+    if ctx.store.used != some(at) or has_book(state) { return }
+    ctx.store.used = none
+    var w = Writer.new()
+    w.string(CHANNEL, MAX_STRING)
+    w.position(at, ctx.to)
+    ctx.to_client("custom_payload", w)
 }
 
 // Gives the client the server's light around the blocks in `glow`.
@@ -464,6 +505,7 @@ impl Handler<Store> for MultiBlockChange {
             ctx.store.shelves.set(at, state)
             ctx.store.lights.set(mut glow, at, state)
             if is_trial(state) { trials.push((at, state)) }
+            book_gone(mut ctx, at, state)
             if ctx.store.changed(at, is_fire(state)) {
                 fire_out(mut ctx, at)
             }
@@ -974,7 +1016,7 @@ fn stack_in(ctx: mut Ctx<Store>, window: i32, slot: i32) ! Error {
         ctx.to_client("set_slot", w)
         return
     }
-    try ctx.store.down.stack(mut ctx.store.tools, mut ctx.r, mut ctx.w, true, ctx.store.hand.uses(window, slot))
+    try ctx.store.down.stack(mut ctx.store.tools, mut ctx.r, mut ctx.w, true, ctx.store.hand.uses(window, slot), further: ctx.store.hand.look(window, slot))
     if ctx.store.hand.follows(window, slot) {
         var stack = Writer.new()
         ctx.r.copy_since(start, mut stack)
@@ -1081,7 +1123,8 @@ impl Handler<Store> for SetEquipment {
             let slot = try ctx.r.u8()
             ctx.w.u8(slot)
             note(mut ctx)
-            try ctx.store.down.on_somebody(mut ctx.r, mut ctx.w)
+            // The two hands come first.
+            try ctx.store.down.on_somebody(mut ctx.r, mut ctx.w, slot & 0x7F < 2)
             if (slot & 0x80) == 0 {
                 break
             }
