@@ -8,6 +8,7 @@
 //
 // A block one sees through that only differs from its stand-in by some dots, as brittle ice does from ice by its cracks, has a coat of those dots and nothing else.
 import { createHash } from 'node:crypto'
+import { alike as same } from '../blocks/boxes.mjs'
 import { gray, paint } from './blocks.js'
 import { itemId } from './data.js'
 import { bare, lastOf, resolve, shaped, text, turnedBy } from './files.js'
@@ -251,9 +252,10 @@ const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
  * may put the one off that the other is too: there the coat goes along (`leaning`).
  *
  * `beneath` (under.js) finds what the client gets in place of a stand-in that would show, and `unders` has what it found for each look. Not for a sign: what is written on
- * it is drawn by the block. `overs` has the picture of the stand-in for each look of which only the other dots are shown (`cracked`).
+ * it is drawn by the block. `overs` has the picture of the stand-in for each look of which only the other dots are shown (`cracked`). With `most` no more than that part of any
+ * stand-in may show.
  */
-export function coated ({ newest, client, left, under: now, code = () => null, moved = () => false, along = () => 0, whole = false, beneath = () => null }) {
+export function coated ({ newest, client, left, under: now, code = () => null, moved = () => false, along = () => 0, whole = false, beneath = () => null, most }) {
   const drawn = ([parts, theirs]) => theirs ? seen(newest, theirs) : parts && seen(client, parts)
   const out = []
   const not = []
@@ -282,7 +284,7 @@ export function coated ({ newest, client, left, under: now, code = () => null, m
       const byCode = below.some(b => !b?.form.spots.length)
       const by = new Set(look.states.map(id => along(id, look)))
       const goes = by.size === 1 && [...by][0]
-      if (!byCode && (goes || !look.states.some(moved)) && below.every(b => covers(coat.form, b.form, mayShow(block)))) {
+      if (!byCode && (goes || !look.states.some(moved)) && below.every(b => covers(coat.form, b.form, most ?? mayShow(block)))) {
         if (goes) leaning.set(look, goes)
         continue
       }
@@ -297,6 +299,19 @@ export function coated ({ newest, client, left, under: now, code = () => null, m
     else out.push({ block, bare, some: shows.length > 0, unders, overs, leaning })
   }
   return { coats: out, not }
+}
+
+/**
+ * Which of the blocks `shown` on carriers are better off with a coat, by name: they act otherwise than they should on a carrier, by a whole pixel, and not on what lies under the coat. A button of a
+ * newer wood is an oak button to who aims at it then, and no pressure plate. `lay` gives the coats for some blocks, and `at` the state the client has for one of the newest game's.
+ */
+export function betterUnder (shown, lay, at) {
+  const acts = (look, is) => same(look.is.collision, is.collision) && same(look.is.outline, is.outline)
+  const off = shown.filter(({ looks }) => looks.some(({ look, carrier }) => !acts(look, carrier.is)))
+  return lay(off).filter(({ block, bare, unders }) => !bare.length && block.looks.every(look => {
+    const one = unders.get(look)
+    return one?.carrier ? acts(look, one.carrier.is) : (one?.as === undefined ? look.states : [one.as]).every(id => acts(look, at(id).is))
+  })).map(c => c.block.name)
 }
 
 export const BLOCK = { from: [0, 0, 0], to: [16, 16, 16] }

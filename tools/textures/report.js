@@ -36,7 +36,8 @@ const SHORT = {
   clear: 'None see-through',
   light: 'Gives light',
   quick: 'Break at a touch',
-  room: 'All taken'
+  room: 'All taken',
+  acts: 'Acts otherwise there'
 }
 
 // By the reason `coated` of coats.js gives, why a block has no display either.

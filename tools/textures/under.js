@@ -63,7 +63,7 @@ const CLICKED = new RegExp(['Button', 'Door', 'Gate', 'Lever', 'Chest', 'Craftin
 const clicks = ({ class: name }) => CLICKED.test(name)
 
 // How much of what lies under a coat, of all its dots, may show in the holes of that. The stand-in may more (`covers`), as it is what the block was before.
-const SHOWS = 0.03
+export const SHOWS = 0.03
 
 /** How much of the ground may show beside a coat, of 256 dots, over a state that has a floor drawn. */
 const STRIP = 48

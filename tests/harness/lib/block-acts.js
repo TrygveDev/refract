@@ -7,7 +7,8 @@ import path from 'node:path'
 import { blocks, states } from '../../../tools/textures/data.js'
 import { above, below } from '../../../tools/textures/mappings.js'
 import { shownOn } from '../../../tools/textures/shown.js'
-import { DERIVED, outside } from '../../../tools/blocks/table.mjs'
+import { alike } from '../../../tools/blocks/boxes.mjs'
+import { DERIVED } from '../../../tools/blocks/table.mjs'
 import { shapesOf } from '../../../tools/blocks/shapes.mjs'
 import { digTable } from './dig-table.js'
 import { repoRoot } from './paths.js'
@@ -28,15 +29,6 @@ const packs = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'tools/textures/m
 /** Whether the pack for `protocol` shows blocks, and not items alone. */
 const hasBlocks = protocol => packs.some(p => p.blocks && p.protocols.includes(protocol))
 
-/** Whether a whole pixel of the boxes `a` lies in none of `b`: half a one is nothing a player hits or stands on. */
-function sticksOut (a, b) {
-  const parts = outside(a, b)
-  if (parts.some(p => p[3] - p[0] >= 1 && p[4] - p[1] >= 1 && p[5] - p[2] >= 1)) return true
-  // `outside` cuts along every edge, so a pixel can lie across several parts. The first that fits begins at a corner of theirs.
-  const [X, Y, Z] = [0, 1, 2].map(k => [...new Set(parts.map(p => p[k]))])
-  return X.some(x => Y.some(y => Z.some(z => !outside([[x, y, z, x + 1, y + 1, z + 1]], parts).length)))
-}
-const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b) || (!sticksOut(a, b) && !sticksOut(b, a))
 const known = new Map()
 /** What differs between the server's kind of state and the client's. Few pairs of kinds make up all states. */
 function differs (ours, theirs) {
@@ -45,8 +37,8 @@ function differs (ours, theirs) {
   const mine = known.get(ours)
   if (!mine.has(theirs)) {
     mine.set(theirs, [
-      !same(ours.hit, theirs.hit) && (!theirs.hit.length ? 'open' : !ours.hit.length ? 'closed' : 'form'),
-      !same(ours.aim, theirs.aim) && 'outline'
+      !alike(ours.hit, theirs.hit) && (!theirs.hit.length ? 'open' : !ours.hit.length ? 'closed' : 'form'),
+      !alike(ours.aim, theirs.aim) && 'outline'
     ].filter(Boolean))
   }
   return mine.get(theirs)

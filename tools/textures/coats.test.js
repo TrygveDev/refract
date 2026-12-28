@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { deflateSync } from 'node:zlib'
-import { MIDDLE, WORN, coated, dressCoats, feet, onHead, seen } from './coats.js'
+import { MIDDLE, WORN, betterUnder, coated, dressCoats, feet, onHead, seen } from './coats.js'
 import { itemId } from './data.js'
 import { Files } from './files.js'
 import { beneath } from './under.js'
@@ -110,6 +110,27 @@ test('a stand-in that would show may have another state in its place, but not un
   assert.deepEqual(over({ slab: SLAB }, { old: SLAB }, { beneath: beneath(lies) }), [])
   assert.equal(over({ low: LOW }, { old: SLAB }, { name: 'new_wall_sign', beneath: beneath(lies) }), 'shows')
   assert.deepEqual(asked, [])
+})
+
+test('a block that acts otherwise on a carrier gets a coat, if what lies under that acts as it should', () => {
+  const [low, high] = [2, 8].map(top => { const box = [[5, 0, 5, 11, top, 11]]; return { collision: [], outline: box } })
+  const block = { name: 'new_button', looks: [{ states: [3], is: low }] }
+  const better = ({ on = high, at = low, bare = [], under } = {}) => {
+    const asked = []
+    const lay = off => { asked.push(...off); return off.map(({ block }) => ({ block, bare, unders: new Map(under ? [[block.looks[0], under]] : []) })) }
+    const names = betterUnder([{ block, looks: [{ look: block.looks[0], carrier: { is: on } }] }], lay, id => ({ is: id === 3 ? at : low }))
+    return [asked.length, names]
+  }
+  assert.deepEqual(better(), [1, ['new_button']])
+  assert.deepEqual(better({ on: low }), [0, []])
+  // Half a pixel is nothing a player feels.
+  assert.deepEqual(better({ on: { collision: [], outline: [[5, 0, 5, 11, 2.5, 11]] } }), [0, []])
+  assert.deepEqual(better({ at: high }), [1, []])
+  assert.deepEqual(better({ at: high, under: { as: 7 } }), [1, ['new_button']])
+  assert.deepEqual(better({ at: high, under: { carrier: { is: low } } }), [1, ['new_button']])
+  assert.deepEqual(better({ under: { carrier: { is: high } } }), [1, []])
+  // It would lose its look.
+  assert.deepEqual(better({ bare: [block.looks[0]] }), [1, []])
 })
 
 test('what the game colors by the biome has its picture painted, and nothing else has', () => {

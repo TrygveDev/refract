@@ -2,7 +2,7 @@
 import { chooseBlocks, dressBlocks, pairs as pairsOf } from './blocks.js'
 import { meta } from './clients.js'
 import { DRAWN, hasShape, reshaped, withShapes } from './code.js'
-import { COATS, DISPLAYS, NUMBERED, coated, dressCoats } from './coats.js'
+import { COATS, DISPLAYS, NUMBERED, betterUnder, coated, dressCoats } from './coats.js'
 import { dataFile, itemId, items, stateOf } from './data.js'
 import { FACTS } from './facts/all.mjs'
 import { factsOf, leans } from './facts.js'
@@ -14,7 +14,7 @@ import { ASKS } from './match.js'
 import { FLAT, dressStones, drawnHere, oldStates, partsBeside } from './old.js'
 import { dressPlates } from './plates.js'
 import { partsOf } from './states.js'
-import { beneath, emptied } from './under.js'
+import { SHOWS, beneath, emptied } from './under.js'
 
 // The first protocol (1.17) whose client learns from the server which tools dig a block.
 const TAGGED = 755
@@ -89,7 +89,7 @@ export async function make (entry, world, minecraftData) {
   const flat = protocol < FLAT
   const list = entry.blocks && !flat && dataFile(minecraftData, version, 'blocks')
   const up = above(protocol)
-  const chosen = entry.blocks && chooseBlocks({
+  let chosen = entry.blocks && chooseBlocks({
     ...world,
     newest: world,
     client: { jar: client, facts: !flat && factsOf(FACTS, version, client, protocol >= TAGGED ? world.facts : null) },
@@ -119,10 +119,15 @@ export async function make (entry, world, minecraftData) {
   const moved = id => { const { is } = chosen.states[below(protocol)[id]]; return is.moved || (is.solid && shaped && hasShape(stateOf(id)[0])) }
   // What a display shows can be off its place as the game's own is. An older game has little under what stands so that a display would hide.
   const along = (id, look) => { const { is } = chosen.states[below(protocol)[id]]; return !stands && leans(is) === leans(look.is) ? leans(is) : 0 }
+  const lay = (left, most) => coated({ newest, client, left, under: drawn, code, moved, along, whole: stands, beneath: beneath({ client, chosen, protocol, down: below(protocol) }), most })
+  // Displays cost a game little, so there a block needn't be on a carrier that acts otherwise.
+  if (chosen && !stands) {
+    const better = betterUnder(chosen.shown, off => lay(off, SHOWS).coats, id => chosen.states[below(protocol)[id]])
+    if (better.length) chosen = chosen.without(better)
+  }
   if (flat && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: drawnHere(one.block) }))
   if (shaped && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: reshaped(one.block, newest) }))
-  const lies = chosen ? beneath({ client, chosen, protocol, down: below(protocol) }) : undefined
-  const { coats, not } = protocol >= COATS && chosen ? coated({ newest, client, left: chosen.left.filter(one => one.why !== 'same'), under: drawn, code, moved, along, whole: stands, beneath: lies }) : { coats: [], not: [] }
+  const { coats, not } = protocol >= COATS && chosen ? lay(chosen.left.filter(one => one.why !== 'same')) : { coats: [], not: [] }
   const empty = emptied(coats)
   if (empty.length) {
     chosen.pairs = pairsOf(chosen, below(protocol), up, empty)
