@@ -2037,6 +2037,7 @@ What a game makes of the light it is sent ([how](../steps/notes/s777_778.md#bloc
 | `newer-lights-number.json` | The light the game itself shows (F3) one block beside a candle, two candles, the same after the player was away, a campfire and glow lichen: 2, 5, 5, 14 and 6. With `-f pack=yes` for 1.9.4 to 1.13.2 |
 | `newer-lights-last.json` | A campfire and a candle for three minutes, in which the games up to 1.13.2 go over the light of a chunk that came again |
 | `glow-that-goes.json` | Glow lichen, a campfire, an enchanting table, two candles and glow berries, each put down and dug up by the player, berries that came with their chunk, and a new floor of 256 blocks of glowstone from the chunk beside. The names of the pictures say the number the game has to show (F3) |
+| `copper-bulbs.json` | Copper bulbs near, afar, at night and in a room. A signal turns them off and on, one becomes another kind, a wall of them goes on at once, and one is put down, scraped, dug and pushed |
 | `lamps-that-are-none.json` | A lightning rod, an oxidized bulb and a candle, two chunks apart, five times in four and a half minutes. With 81 chunks in sight the games up to 1.13.2 have gone over all the light once by then. 0, 3 and 2 on F3 |
 
 ```sh

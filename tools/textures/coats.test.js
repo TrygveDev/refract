@@ -215,6 +215,21 @@ test('a block one sees through that only has cracks its stand-in lacks gets thos
   assert.deepEqual(files.files.get('assets/refract/models/coat/north/cracks_cracked.json').json.elements, [{ from: [11, 13, -0.003], to: [13, 16, -0.003], faces: { north: { uv: [3, 0, 5, 3], texture: '#all' } } }])
 })
 
+test('a whole block is shown side by side on displays too, but not where the client has it right', () => {
+  const BLOCK = [[0, 0, 0], [16, 16, 16]]
+  const [newest, client] = [jarOf({ bulb: BLOCK, slate: BLOCK }), jarOf({ lamp: [...BLOCK, () => 254], slate: BLOCK })]
+  const on = (name, under, own) => {
+    const look = { parts: parts(name), shape: shaped({ shape: 'cube', veil: 0 }), states: [0], is: { collision: [[0, 0, 0, 16, 16, 16]] } }
+    return coated({ newest, client, left: [{ block: { name, facts: {}, looks: [look] } }], under: () => parts(under), ...own })
+  }
+  const files = new Files(newest, client, 763)
+  assert.deepEqual(dressCoats(files, on('bulb', 'lamp').coats).patterns, [[[0, 1, 2, 3, 4, 5, 6].map((n, i) => i ? packed(n - 1, n) : 0)]])
+  assert.equal(on('slate', 'slate').not[0].why, 'cube')
+  assert.equal(on('bulb', 'lamp', { right: id => id === 0 }).not[0].why, 'cube')
+  // An armor stand shows it either way.
+  assert.equal(on('slate', 'slate', { stands: true }).coats.length, 1)
+})
+
 /** A jar with two upright planes from corner to corner under each name, and what of the picture on them shows. */
 function crosses (all) {
   const jar = jarOf(Object.fromEntries(Object.entries(all).map(([name, shows]) => [name, [[0, 0, 0], [16, 16, 16], shows]])))
@@ -418,11 +433,11 @@ test('what lies under the lid of a chest is asked for where a display can turn i
   const model = 'refract:code/chest_single_copper'
   const newest = jarOf({ chest: SLAB })
   newest.files.set(`models/${model}.json`, { ...newest.json('models/block/chest.json'), hinge: [8, 9, 1] })
-  const lies = (parts, whole) => {
+  const lies = (parts, stands) => {
     const asked = []
     const look = { parts, shape: shaped(), states: [0] }
     const { coats: [{ unders, bare }] } = coated({
-      newest, client: jarOf({}), left: [{ block: { name: 'copper_chest', looks: [look] } }], under: () => null, code: () => [{ model }], whole, beneath: (...given) => { asked.push(given[3]); return { as: 7 } }
+      newest, client: jarOf({}), left: [{ block: { name: 'copper_chest', looks: [look] } }], under: () => null, code: () => [{ model }], stands, beneath: (...given) => { asked.push(given[3]); return { as: 7 } }
     })
     return [asked, unders.get(look)?.as, bare.length]
   }

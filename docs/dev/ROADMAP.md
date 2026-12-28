@@ -50,7 +50,6 @@ What somebody saw who looked at whole evenings in Mojang's own games, worst firs
   - *Tripwire* has 13 and *a flower pot* 15. Whether those games keep them as they were sent isn't read yet: a fire forgets its age, since the game works it out anew from what is below (`getActualState`).
 
   *Counted* from the lines each game says it draws a state by (`tools/textures/facts/old.mjs`), on 1.9.4 and 1.12.2 alike. Start: `BESIDES` and `LEND` in `tools/textures/old.js`, on the branch of #891.
-- **From 1.19.4 to 1.20.2 copper bulbs are stand-ins.** Up to 1.19.3 a whole block's sides are shown from the places beside it, which isn't there for item displays. They could have a light of their own instead. *Measured.* Start: `stands` in `tools/textures/version.js`.
 - **Who looks up at a wall of newer blocks sees a strip of stand-ins at the lower edge of the picture** on 1.16 to 1.19.3, and up to 1.19.3 who looks up at a ceiling of them, at the edges. The game draws an armor stand like ours only while the lower half of its place is in
   the picture, and there it can't be higher, or it would have the light of another place ([why](LEGACY_TEXTURES.md#displays-over-a-stand-in)). *Seen* in Mojang's own games (run 51573282376). Start: `feet` in `engine/steps/s777_778/coats.calx`.
 - **A spectator on 1.17 to 1.19.3 sees stand-ins where armor stands show the newer block**, because a spectator sees what is invisible as a ghost, and a ghost hides the block behind it. Up to 1.16.5 the pack hides the ghosts.
