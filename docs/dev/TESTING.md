@@ -1791,6 +1791,7 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
 | 20 and 50 of seven versions, 24 December in the evening | | | 6.4 and 49 ms | 51657425217, with #701 |
 | 20 of seven versions without the pack, and with it | | | 5.6 and 6.3 ms | 51665388592 |
 | 20 of seven versions, and the same with newer mobs shown as they are | | | 6.9 and 7.4 ms | 51661701890 |
+| 21 of 21 versions with the pack for an hour, 0.3.0 and `main` of 28 December | 1.1 GB at most, level, with both | 42 and 44 ms | 6.9 and 9.3 ms | 52219473579 and 52219470829, on two machines of one kind |
 
 - **Memory**: a player's heap takes 6 MiB on 1.8.9, 1.12.2 and 1.16.5, 5 on 1.20.1, 4 on 1.21.1 and 3 on 1.21.8 (`--weigh`, run 51321493328). It was 14 to 6 before
   [#560](https://github.com/TrygveDev/refract/pull/560). All of it is given back when they leave.
@@ -1802,6 +1803,10 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
 - **What the many small costs came to** on 24 December 2026, each with both builds in turn on one machine. The day's new blocks, mobs and sounds made an evening of 20 dearer, from 6.7 to 7.8 ms of a tick, and one of 50 from 46 to 51
   (run 51652227060). Asking only who looks at a packet ([#701](https://github.com/TrygveDev/refract/pull/701)) took 5 % off again (6.8 to 6.4 ms, and 51.5 to 49.0). Three more ideas gained nothing that could be told from the noise of 1 to 3 %,
   so they are not in: tables nearer in memory (#723), each followed mob in a box (#727), and following no mobs for who doesn't get to see them as they look (#728).
+- **What the pack costs since 0.3.0**, on 28 December 2026 (`325b579dd`), each with both builds or settings in turn on one machine. Without the pack an evening of 20 is as it was, 9.3 and 9.1 µs a call. With it a call is 16 % dearer
+  (13.7 and 15.9 µs), and 21 to 24 % in a town and among 30 newer mobs (run 52219393596). In 0.3.0 having the pack cost nothing, and now it is a third more (run 52222167342). About half of that is the displays: with `newer_textures_displays = 0`
+  a call takes 14 % less. What newer mobs cost can't be told from the noise. No single change did it (run 52222644800, 2 to 4 % of noise in each step): up to #707 it was 2 %, up to #751 4, up to #767 nothing, #767 itself 8 % and what came after it 9. In a profile it is the
+  search for the nearest thousand displays at every block a player goes, which reach 256 blocks since #767 and reached 32 before.
 - **More than 20 ms in one call** costs a player the connection. It happened 13 times in 86 evenings with 268 million calls
   ([what is known](ROADMAP.md#remaining-work)), and in none of the 37 million calls of the evenings with 50 and 100.
 
