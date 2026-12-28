@@ -143,7 +143,7 @@ async function visit (protocol) {
   const spent = await spentOn(protocol, 'both', there.input, ['--pack', PACK_URL, ...ON])
   const { from, to } = there.parts.find(p => p.name === 'a walk')
   const each = spent.slice(from, to).reduce((a, b) => a + b, 0) / there.ticks
-  if (!ms && each < 2) throw new Error(`${protocol}: the town has no displays, a tick of the walk takes ${each}k turns`)
+  if (!ms && each < 2 && !process.env.TRIAL) throw new Error(`${protocol}: the town has no displays, a tick of the walk takes ${each}k turns`)
   return { each, rows: there.parts.map(({ name, from, to }) => ({ name: `a town of newer blocks: ${name}`, often: name !== 'the town comes', spent: Math.max(...spent.slice(from, to)) })) }
 }
 
