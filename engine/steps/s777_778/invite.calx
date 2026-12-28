@@ -37,7 +37,7 @@ pub fn invitation() -> List<Tag> {
 /// In place of the first line, when the game got as far as the pack last time and never said it had it.
 pub fn cut_short() -> List<Tag> {
     return [
-        line([gold("Check that you have a folder named "), white(FOLDER_NAME), gold(". Your game closed last time before the pack loaded.")]),
+        line([gold("Your game closed last time before the pack loaded. If it crashed, check for "), white(FOLDER_NAME), gold(". The folder may be missing or have a different name.")]),
         choices(),
     ]
 }

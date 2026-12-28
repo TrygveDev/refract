@@ -47,7 +47,7 @@ fn load(ctx: u64) -> i32 {
     if let err(e) = g.log(LOG_LEVEL_INFO, "Refract native translator for protocol {NEW}") { return e.code }
     // Settings are a convenience: a host that can't keep them still gets a working translator.
     if let err(_) = g.config_write_default(default_text()) {
-        say_global(g, LOG_LEVEL_WARN, "Could not write plugins/refract/config.toml. Using default settings")
+        say_global(g, LOG_LEVEL_WARN, "Could not write plugins/refract/config.toml. Missing settings use their defaults")
     }
     let settings = Settings.read(match g.config_read() { ok(text) => text, err(_) => String() })
     for problem in settings.problems {
@@ -494,7 +494,7 @@ fn say(net: NetCtx, level: u32, line: String) {
 fn say_if_old(g: GlobalCtx) {
     let has = match g.abi_version() { ok(v) => v, err(_) => return }
     if has >= (ABI_MAJOR << 16 | NEEDS_MINOR) { return }
-    say_global(g, LOG_LEVEL_WARN, "This Calcite is too old for Refract {VERSION}. Use Calcite {NEEDS} or newer. Type update in the console, then start the server again. Until then, older games may fail to join or work incorrectly")
+    say_global(g, LOG_LEVEL_WARN, "This Calcite is too old for Refract {VERSION}. Use Calcite {NEEDS} or newer. Type update in the console, then start the server again. Until then, players on older versions may have trouble joining or playing")
 }
 
 fn say_global(g: GlobalCtx, level: u32, line: String) {

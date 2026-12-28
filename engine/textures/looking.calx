@@ -509,7 +509,7 @@ fn done<H: Host>(h: mut H, now: mut Now, at: usize, work: Work) {
     let (url, protocol) = (now.jobs[at].url.copy(), now.jobs[at].protocol)
     if protocol >= SEVERAL_PACKS {
         let looks = looks_for(protocol)
-        h.say("With {whose(url)}, players on {describe(protocol)} see updated textures for {work.search.hidden.from(looks.copy()).items.len()} of {looks.items.len()} newer items")
+        h.say("With {whose(url)}, players on {describe(protocol)} see {work.search.hidden.from(looks.copy()).items.len()} of {looks.items.len()} newer items with their own textures")
     }
     // Where the game holds several packs it reads the lists of all.
     let trims = protocol < SEVERAL_PACKS and work.theirs.trims
