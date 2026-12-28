@@ -7,7 +7,7 @@ import path from 'node:path'
 import { PROTOCOLS, toProtocol } from '../lib/versions.js'
 import { itemReport, saidOf } from '../lib/item-report.js'
 import { reasonFor } from '../lib/item-reasons.js'
-import { stacks, sweep } from '../lib/item-sweep.js'
+import { IN_USE_OF, hasPack, stacks, sweep } from '../lib/item-sweep.js'
 import { joined, partOf } from '../lib/parts.js'
 
 const DOCUMENT = new URL('../../../docs/ITEMS.md', import.meta.url)
@@ -15,7 +15,9 @@ const DOCUMENT = new URL('../../../docs/ITEMS.md', import.meta.url)
 async function reportOf ({ xlate, protocol, variants }) {
   try {
     const { rows, ...more } = await sweep(xlate, protocol, stacks(variants))
-    return { ...more, rows: [...rows] }
+    // Only what says how an item is used is asked again for a player who has the pack.
+    const pack = !variants && hasPack(protocol) ? await sweep(xlate, protocol, stacks(IN_USE_OF), true) : undefined
+    return { ...more, rows: [...rows], ...pack && { pack: { faults: pack.faults, rows: [...pack.rows] } } }
   } catch (error) {
     return { protocol, error: error.stack }
   }

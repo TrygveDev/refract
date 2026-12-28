@@ -230,6 +230,8 @@ fn villager_professions_and_horse_equipment() {
     let body = zeros(33usize)
     check(mut t, "spawn_entity_living", "01{head}54{body}0f10010304ff", "01{head}4f{body}0d0101ff")
     check(mut t, "entity_metadata", "010f10000401ff", "010d0102ff")
+    // A wandering trader is a priest.
+    check(mut t, "spawn_entity_living", "03{head}58{body}ff", "03{head}4f{body}0d0102ff")
     check(mut t, "spawn_entity_living", "02{head}1f{body}ff", "02{head}1d{body}ff")
     var armor = Output.new()
     _ = t.clientbound(id_of(477, Bound.Clientbound, "entity_equipment"), from_hex("0204019a060100"), mut armor)

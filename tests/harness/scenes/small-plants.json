@@ -1,0 +1,3 @@
+{"commands":["time set noon","gamerule advance_time false","gamerule spawn_mobs false","gamerule random_tick_speed 0","kill @e[type=!player]","clear {player}",
+"setblock -4 -60 4 bush","setblock -2 -60 4 short_grass","setblock 0 -60 4 warped_roots strict","setblock 2 -60 4 cherry_sapling","setblock 4 -60 4 firefly_bush","setblock 6 -60 4 fern"],
+"steps":[{"stand":[1.5,0,0.5],"look":[1.5,0.4,4.5]},{"wait":2500},{"shot":"in a row"},{"stand":[-3.5,0,2.4],"look":[-3.5,0.4,4.5]},{"wait":900},{"shot":"bush from the south"},{"stand":[-6,0,2.5],"look":[-3.5,0.4,4.5]},{"wait":900},{"shot":"bush from the corner"},{"stand":[-3.5,2,4.4],"look":[-3.5,0,4.5]},{"wait":900},{"shot":"bush from above"}]}

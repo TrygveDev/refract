@@ -115,7 +115,7 @@ export function way (look, carrier, protocol) {
   if (is.solid && !look.opaque) return shape === 'cube' ? 'clear' : 'shape'
   const can = draws(carrier)
   const cut = veil === 1 && (can === 0 || (can === 2 && protocol < LEAVES_OUT))
-  if (cut ? !still : veil > can) return 'clear'
+  if (cut ? !still && !look.settles : veil > can) return 'clear'
   if (!is.solid && !only && opened(is, covers).length) return 'shape'
   return cut ? 'pieces' : 'whole'
 }
@@ -171,7 +171,7 @@ function unlike (block, look, carrier, now, protocol) {
   // the server is told that the player walks on top of it (engine/steps/s777_778/obstacles.calx). Nor on a post that is a little thinner.
   const [bump, before] = [apart(real.collision, is.collision), apart(real.collision, now.is.collision)]
   const post = protocol >= OWN ? posts(real.collision, is.collision) : undefined
-  if ((bump[0] > before[0] + 1e-6 && post === undefined && !(protocol >= OWN && low(real.collision))) || (post ?? bump[1]) > Math.max(before[1], 0.05) + 1e-6) return 'shape'
+  if ((bump[0] > before[0] + 1e-6 && post === undefined && !(protocol >= OWN && low(real.collision)) && !(look.settles && bump[0] <= LOWER / 16 + 1e-6)) || (post ?? bump[1]) > Math.max(before[1], 0.05) + 1e-6) return 'shape'
   // A player clicks what they see. What goes past the carrier hits the block behind it, and digs that. How the stand-in
   // does is no excuse, because that one looks like what it is. But for fire: up to 1.15.2 no game aims at one.
   const past = missed(atRest(real), atRest(is))
@@ -485,7 +485,7 @@ function choose (block, free, shared, offers, slowly) {
   // One kind of block for all of them if there is one, so that every side of a log digs alike.
   const families = new Set(options.flatMap(o => [...o.fits.map(f => f.one), ...o.both]).map(familyOf))
   let [best, lacks] = [null, null]
-  for (const family of [...families, null]) {
+  for (const family of block.alike ? families : [...families, null]) {
     const found = assign(options, free, family, block.fewer)
     if (found.lacks) { lacks = found.lacks; continue }
     // How the block mostly stands, a log upright, counts as much as all its other looks.
