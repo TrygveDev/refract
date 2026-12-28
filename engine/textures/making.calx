@@ -137,15 +137,19 @@ impl Spot {
     }
 }
 
-/// How many looks in a row may find everything where it was before the answer is asked for again. A fetch and the serving go through
+/// How many looks in a row may find everything where it was before the answer is asked for again. A pack that is served and a fetch go through
 /// other hands and can take longer. If the first answer comes after all, it is as good.
 const PATIENCE: u64 = 3
+const PATIENCE_SERVED: u64 = 5
 const PATIENCE_OUTSIDE: u64 = 10
 /// How many tries one step gets.
 const TRIES: u64 = 6
 /// After how many looks without a loss the steps grow again, twice as many for each step lost so far, up to five. A busy machine drops a call now and then however little that does, and
-/// there are some 500 of them, so one lost says little. Where they are lost again and again they stay small for long.
+/// there are some 500 of them, so one lost says little. Where they are lost again and again they stay at a quarter for long. Smaller than that they only stay for 10 looks: such a step is little more than the call itself,
+/// so it isn't its size that loses it, and the more of them there are, the more are lost.
 const GROWS: u64 = 5
+/// How many times over a step is asked to do a quarter of the work at most, unless the same one is lost again: then it may well be too large still.
+const SMALLEST: u64 = 3
 /// How often a fetch is tried again that failed, after 1, 2, 4 and 8 looks.
 const FETCHES: u64 = 4
 /// How often a pack is made again that came out wrong.
@@ -701,7 +705,7 @@ fn look_at<H: Host>(h: mut H, now: mut Now) ! Error {
         // A fetch that failed is an answer, but no way forward.
         if now.retry == 0 {
             now.row = 0
-            if now.lost > 0 and now.looks - now.since >= GROWS << now.losses.min(5) {
+            if now.lost > 0 and now.looks - now.since >= GROWS << (if now.lost > 1 { 1u64 } else { now.losses.min(5) }) {
                 now.lost -= 1
                 now.since = now.looks
             }
@@ -719,7 +723,7 @@ fn look_at<H: Host>(h: mut H, now: mut Now) ! Error {
         return
     }
     if now.held == 0 {
-        let patience = if now.waits == 0 or (what == FETCHED and place < PARTS) { PATIENCE_OUTSIDE } else { PATIENCE }
+        let patience = if now.waits == 0 { PATIENCE_SERVED } else if what == FETCHED and place < PARTS { PATIENCE_OUTSIDE } else { PATIENCE }
         if now.looks - now.moved < patience {
             return
         }
@@ -728,7 +732,7 @@ fn look_at<H: Host>(h: mut H, now: mut Now) ! Error {
             fail "the server was too busy to finish them"
         }
         now.row += 1
-        now.lost += 1
+        if now.row > 1 or now.lost < SMALLEST { now.lost += 1 }
         now.losses += 1
         now.since = now.looks
     }
@@ -1121,7 +1125,7 @@ fn a_server_that_writes_slowly_gets_there_a_few_files_at_a_time() {
 @test
 fn steps_grow_again_after_a_loss() {
     // Lost so far, how small that has made them, and after how many looks without another they are as large as ever.
-    for (losses, times, looks) in [(1u64, 1u64, 10u64), (2, 1, 20), (3, 3, 120), (9, 1, 160)] {
+    for (losses, times, looks) in [(1u64, 1u64, 10u64), (2, 1, 20), (3, 3, 60), (9, 1, 160), (9, 2, 170)] {
         var h = pretend(1)
         h.starts()
         var now = read(h)
