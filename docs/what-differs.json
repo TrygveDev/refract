@@ -24,6 +24,8 @@
   {"up_to": "1.20.4", "what": "a restart that sends everyone on to another address (`restart-transfer-address`) tells them to join again instead", "how": "measured"},
   {"up_to": "1.20.4", "from": "1.19.4", "what": "with the pack, a wind charge is a little darker from below than it should be", "how": "measured"},
   {"up_to": "1.20.4", "from": "1.19.4", "what": "with the pack, a right click does nothing for a fifth of a second while a wind charge is right before the player", "how": "read in code"},
+  {"up_to": "1.20.4", "what": "a wind charge in the hand or in a slot shines purple, as if it were enchanted", "how": "measured"},
+  {"up_to": "1.20.4", "from": "1.13", "what": "every salmon is of the same size, though nearly half of them should be smaller or larger", "how": "read in code"},
   {"up_to": "1.20.4", "from": "1.12", "what": "an item from a saved hotbar with an enchantment above level 255 has it at 255", "how": "measured"},
   {"up_to": "1.20.4", "what": "a player whose size a plugin changed, or a mob it made larger, looks as large as any other, and is hit where the changed one is", "how": "measured"},
   {"up_to": "1.20.4", "what": "a mob a plugin made small looks like a young one, and as large as ever if its kind has no young or it is nearer to that size", "how": "measured"},
