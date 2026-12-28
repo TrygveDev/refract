@@ -7,6 +7,7 @@ import { items, stateOf } from './data.js'
 import { MOB_NUMBERS } from './mobs.js'
 import { NAMED, NUMBERS } from './items.js'
 import { fileOf } from './plates.js'
+import { BOARD, isLent } from './signs.js'
 import { MOST_USES } from './shown.js'
 import { WORN } from './version.js'
 import { HELMET, WINDOW_NUMBERS } from './windows.js'
@@ -110,10 +111,10 @@ export function itemsOn ({ protocols, items: list, bases = [], coats, windows = 
 /**
  * What each run of states stands on: paths, or NOWHERE where the pack has no file for the block. A real block that lends a state goes as its twin,
  * and the newer one as the state that is free then. Both go by the file of the block that lends it: if only the real one kept its own, it would look
- * like the newer. The pack has a file for each block that lends something, and never one for a newer block.
+ * like the newer. The pack has a file for each block that lends something, and never one for a newer block. A sign is lent by its picture (signs.js).
  */
 export function statesOn ({ states }, { has }, nameOf = id => stateOf(id)[0]) {
-  const fileOf = name => [name, nameBefore(name) ?? ''].map(n => `${ASSETS}blockstates/${n}.json`).find(has)
+  const fileOf = name => isLent(name) ? BOARD : [name, nameBefore(name) ?? ''].map(n => `${ASSETS}blockstates/${n}.json`).find(has)
   const of = (first, count, step) => [...new Set(Array.from({ length: count }, (_, i) => nameOf(first + i * step)))]
   return states.map(([first, count, target, step]) => {
     const own = of(first, count, 1)

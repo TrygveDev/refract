@@ -15,23 +15,28 @@ export function wanted (jar, facts, down, up, idle, turn = part => part) {
   for (const block of blocks.values()) {
     const all = [...states(block)]
     if (all.some(([id]) => up[down[id]] === id)) continue
-    const definition = jar.json(`blockstates/${block.name}.json`)
-    const own = facts.get(block.name)
-    const still = idle(own.class)
-    const looks = new Map()
-    for (const [id, props] of all) {
-      const parts = partsOf(definition, props).map(p => Array.isArray(p) ? p.map(turn) : turn(p))
-      const is = own.at(id - block.minStateId)
-      const wet = wetness(block, props)
-      const drawn = JSON.stringify(parts)
-      const key = [drawn, wet, is.key, still && JSON.stringify({ ...props, ...Object.fromEntries(still.map(k => [k, 0])) })].join('|')
-      if (!looks.has(key)) looks.set(key, { drawn, parts, wet, is, props, shape: shapeOf(jar, parts), states: [], usual: false })
-      looks.get(key).states.push(id)
-      if (id === block.defaultState) looks.get(key).usual = true
-    }
-    out.push({ name: block.name, facts: own, looks: [...looks.values()] })
+    out.push(looked(jar, block, facts, idle, turn))
   }
   return out
+}
+
+/** What `wanted` gives for one block, whatever the version has of it. */
+export function looked (jar, block, facts, idle, turn = part => part) {
+  const definition = jar.json(`blockstates/${block.name}.json`)
+  const own = facts.get(block.name)
+  const still = idle(own.class)
+  const looks = new Map()
+  for (const [id, props] of states(block)) {
+    const parts = partsOf(definition, props).map(p => Array.isArray(p) ? p.map(turn) : turn(p))
+    const is = own.at(id - block.minStateId)
+    const wet = wetness(block, props)
+    const drawn = JSON.stringify(parts)
+    const key = [drawn, wet, is.key, still && JSON.stringify({ ...props, ...Object.fromEntries(still.map(k => [k, 0])) })].join('|')
+    if (!looks.has(key)) looks.set(key, { drawn, parts, wet, is, props, shape: shapeOf(jar, parts), states: [], usual: false })
+    looks.get(key).states.push(id)
+    if (id === block.defaultState) looks.get(key).usual = true
+  }
+  return { name: block.name, facts: own, looks: [...looks.values()] }
 }
 
 // Where the newest game's data names a block, from what players see most of to what they see least of.
