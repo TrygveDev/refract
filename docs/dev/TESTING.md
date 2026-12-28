@@ -773,6 +773,9 @@ why the engine does this, since no bot changes a mob by itself. Seen before and 
 Mobs a plugin made small are in `tests/harness/scenes/mobs-made-small.json`: a row of them beside a grown cow, all as large as ever and small again, newer kinds, and a hit on a small cow. Run 52209013923 has them as large as
 26.4.1 does on 1.8.9, 1.12.2, 1.16.5 and 1.20.4, by the pictures.
 
+A fox and a strider are in `tests/harness/scenes/foxes-and-striders.json`, sitting, asleep, small, warm and cold, and with what a cat or a sheep would take from a click: up to 1.13.2 and 1.15.2 they are a red cat and a red sheep (runs 52218216345
+and 52218219982, the second with the pack, at 100 ms).
+
 Newer mobs are in `tests/harness/scenes/husbandry.json`: twenty clicks on ones that an older game shows as another. Without this (run 51197815160) wheat
 went into a strider and a camel, cod into an armadillo and bones into a fox, a strider gave milk, and an orange dye colored a goat. With it (run 51199490102) all of that is gone on 1.8.9, 1.12.2, 1.15.2, 1.18.2 and 1.20.4, but for the
 hearts over the strider on 1.8.9. Those go since the engine tells 1.8 that nothing was fed (`tests/harness/scenes/hearts-over-the-fed.json`).
