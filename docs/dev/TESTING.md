@@ -975,6 +975,7 @@ with the thirteen stages from `storage` on.
 | `missiles` | An arrow from a drawn bow, one picked up again, a snowball, an egg, an ender pearl, a bottle of experience, a wind charge, a splash and a lingering potion fly for the client and a second player, do what they should and leave the hand. A fishing line hangs on the player, takes hold of a cow and pulls it. |
 | `effects` | Every lasting effect, one at a time, shows under its own name with its strength and time and goes when it is cleared. An effect the client lacks doesn't become one that changes how it moves, sees or digs; Darkness as Blindness is meant. An effect without an end doesn't run out. |
 | `mob-looks` | Thirteen boats and rafts have their own wood, and one of a wood the client lacks has the wood its boat item gets. 1.8 has only the oak boat. Each points the way it does on the server. On 1.20.6 and 1.21.1 a young dolphin, squid and glow squid and a small and a large salmon have their size, and the young ones grow up. What stands in for a copper golem (1.20.5 to 1.21.8), a shulker (1.8), a resting fox (up to 1.13.2) and a frog of each kind (up to 1.18.2) has its size, seat or colour. Up to 1.12.2 cod, salmon, tropical fish and pufferfish are their items, which go where the fish go and are gone with them. With `--packs` 1.9 to 1.12.2 have models of them instead, on armor stands nobody sees, others for each kind, which do the same. |
+| `joins-by-mobs` | With `--packs`: three players join at once beside a copper golem and a fox that get another thing into their hand in every tick. One says no to the pack, one yes, and one yes after three seconds. Nobody is thrown out, and in the end each mob has in its hand what the server says, or its stand-in has nothing where Refract draws the mob itself. Such mobs also stand where the bot comes in as the first player of the server, for whom Refract still has to read how their parts are joined. |
 | `mannequin` | A mannequin with a name, a skin, a sword and a helmet is a player for a client before 1.21.9: with the skin, both things and the name, and a new name when it gets one. It crouches when it is told to. It is hit and loses health. It isn't in the list of players: from 1.19.3 on never, and before that not once the player has looked at it for some seconds. Nothing is left of it when it is gone, and one without a name shows none. What it looks like is in `tests/harness/scenes/mannequins.json`, for [Mojang's own client](REAL_CLIENTS.md). |
 | `hidden` | Only when asked for, as it needs the test plugin `shown` on the server: `bash tests/harness/plugins/build.sh shown`, then `--stages hidden --beside build/plugin/shown.calcite`. The plugin leaves another player out of the player's list. They are gone from it, stay in the world, and are seen again after they were far away. Before 1.19.3 that takes an entry in the list for a moment, and the player's own never goes. |
 | `lines` | Only when asked for, with the same plugin. It adds two lines to the player's list, each with a place, and then moves the first below the second. The client's own rules put them in that order, above all players. |
@@ -1147,6 +1148,7 @@ npm run survival -- --task <name> --beside ../../build/plugin/shop.calcite --cli
    rest of the stage makes no sense. `ctx.advise(text)` records without failing.
    Wait with `ctx.until`. It returns in a later millisecond than what it waited for, so a `Date.now()` after it leaves that out.
    A stage that names `dataPacks` finds those on its server. Put it in `ALONE` in `lib/survival/parts.js` as well, so that no other stage plays there.
+   One that wants something there when the first player of a server comes has a `before (server)`, which gives what takes it away again.
 4. `ctx.server` ([server.js](../../tests/harness/lib/survival/server.js)) reads and changes the server
    through its console and never looks at the client. `ctx.client` is what the client has, in server
    coordinates. Both drivers have the same methods, so add a new one to both.
@@ -1280,9 +1282,9 @@ to its memory and to somebody who joins meanwhile. Run it on GitHub's machines.
 `--empty`, `--busy` and `--tight` are the first start as an owner may meet it. With the first, nobody joins until the server
 has stood empty for a minute and paused, and then for 15 seconds more. With the second, the machine has eight times as many
 programs as cores running from before the start until the packs are ready, which is when Calcite may drop calls of the plugin that
-take too long. With the third, the plugin has 1 ms of a tick instead of 10, as if the server were ten times as slow. The report says how many calls Calcite dropped and how long the slowest took. Then the versions named join one after another, and each must be offered its pack and get it.
-`--early` has the players named join at once while the packs are made, with Mojang's file handed out late on purpose: everyone must wait for
-their pack and get it, and not wait where they can't be made. Where it takes half a minute they must be let in with the usual stand-ins after ten seconds, be offered the pack in the world once it is there, and then
+take too long. With the third, the plugin has 2 ms of a tick instead of 10, as if the server were five times as slow. With 1 ms it is never done: the armadillo's shape and walk are made in one step, and that alone takes 1.1 to 1.2. When that has stood empty for a minute and paused, somebody joins and stays until the packs are there, because a lost step waits for that. The report says how many calls Calcite dropped and how long the slowest took. Then the versions named join one after another, and each must be offered its pack and get it.
+`--early` has the players named join all at once while the packs are made, with Mojang's file handed out late on purpose. Once half of the packs is written everyone must wait for
+their pack and get it, and nobody may wait where they can't be made. Where it takes a minute or more they must be let in with the usual stand-ins after ten seconds, be offered the pack in the world once it is there, and then
 see the block before them and the item in the hand change. The server gives the plugin 10 ms for a packet here, half the usual, so a slow one throws the player out and fails the run.
 `--busy` loads every core, so run it in the workflow and never on a machine someone is using.
 
@@ -1791,6 +1793,7 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
 | 20 and 50 of seven versions, 24 December in the evening | | | 6.4 and 49 ms | 51657425217, with #701 |
 | 20 of seven versions without the pack, and with it | | | 5.6 and 6.3 ms | 51665388592 |
 | 20 of seven versions, and the same with newer mobs shown as they are | | | 6.9 and 7.4 ms | 51661701890 |
+| 21 of 21 versions with the pack for an hour, 0.3.0 and `main` of 28 December | 1.1 GB at most, level, with both | 42 and 44 ms | 6.9 and 9.3 ms | 52219473579 and 52219470829, on two machines of one kind |
 
 - **Memory**: a player's heap takes 6 MiB on 1.8.9, 1.12.2 and 1.16.5, 5 on 1.20.1, 4 on 1.21.1 and 3 on 1.21.8 (`--weigh`, run 51321493328). It was 14 to 6 before
   [#560](https://github.com/TrygveDev/refract/pull/560). All of it is given back when they leave.
@@ -1802,6 +1805,10 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
 - **What the many small costs came to** on 24 December 2026, each with both builds in turn on one machine. The day's new blocks, mobs and sounds made an evening of 20 dearer, from 6.7 to 7.8 ms of a tick, and one of 50 from 46 to 51
   (run 51652227060). Asking only who looks at a packet ([#701](https://github.com/TrygveDev/refract/pull/701)) took 5 % off again (6.8 to 6.4 ms, and 51.5 to 49.0). Three more ideas gained nothing that could be told from the noise of 1 to 3 %,
   so they are not in: tables nearer in memory (#723), each followed mob in a box (#727), and following no mobs for who doesn't get to see them as they look (#728).
+- **What the pack costs since 0.3.0**, on 28 December 2026 (`325b579dd`), each with both builds or settings in turn on one machine. Without the pack an evening of 20 is as it was, 9.3 and 9.1 µs a call. With it a call is 16 % dearer
+  (13.7 and 15.9 µs), and 21 to 24 % in a town and among 30 newer mobs (run 52219393596). In 0.3.0 having the pack cost nothing, and now it is a third more (run 52222167342). About half of that is the displays: with `newer_textures_displays = 0`
+  a call takes 14 % less. What newer mobs cost can't be told from the noise. No single change did it (run 52222644800, 2 to 4 % of noise in each step): up to #707 it was 2 %, up to #751 4, up to #767 nothing, #767 itself 8 % and what came after it 9. In a profile it is the
+  search for the nearest thousand displays at every block a player goes, which reach 256 blocks since #767 and reached 32 before.
 - **More than 20 ms in one call** costs a player the connection. It happened 13 times in 86 evenings with 268 million calls
   ([what is known](ROADMAP.md#remaining-work)), and in none of the 37 million calls of the evenings with 50 and 100.
 

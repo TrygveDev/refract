@@ -71,6 +71,8 @@ export default {
         creativePut(ctx, 40, taken)
         await ctx.idle(50)
         await client.lookAt(HERE, dy)
+        // The slot is empty until the click is there, so that says nothing yet.
+        await ctx.until(() => client.held() === 0, 1500)
         const again = await becomes(40, 'nothing')
         const held = await server.data('SelectedItemSlot')
         if (again !== 'nothing' || held !== 0 || client.held() !== 0 || !isEmpty(client.slots()[40])) {
