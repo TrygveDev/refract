@@ -92,13 +92,11 @@ const STONE: i32 = 1
 const MAX_STACK: i32 = 64
 const MORE: [u8; 6] = [0x08, 0x00, 0x03, 0xe2, 0x80, 0xa6]
 
-/// What `brews` gave a stack, in its note: the potion it was, and whether it has a color, a name and a hidden line from us, or is a bottle that was no potion.
-const BREW: str = "Refract|brew"
+/// What `brews` gave a stack, in its note: the potion it was, and whether it has a color, a name and a hidden line from us. Or it is a bottle that was no potion (`brews.POURED`).
 const WAS: i32 = 255
 const COLORED: i32 = 256
 const CALLED: i32 = 512
 const COVERED: i32 = 1024
-const BOTTLED: i32 = 2048
 
 /// What a game shows of a closed box, as the `container` component of the box.
 pub struct Closed {
@@ -440,7 +438,7 @@ impl Items {
             let drawn = if let looks = self.looks { looks.draws(item) and not usual } else { false }
             if looked_at and not drawn {
                 try self.pour(mut patch, color)
-                try patch.note(BREW, BOTTLED, CUSTOM_DATA)
+                try patch.note(brews.NOTE, brews.POURED, CUSTOM_DATA)
             }
             return false
         }
@@ -461,7 +459,7 @@ impl Items {
                 if patch.call(kind, kind, one) { note |= CALLED }
             }
         }
-        try patch.note(BREW, note, CUSTOM_DATA)
+        try patch.note(brews.NOTE, note, CUSTOM_DATA)
         let told = it.lines else return false
         if not (named and looked_at) { return false }
         for line in told { lines.push((POTION_CONTENTS_778, line.copy())) }
@@ -480,12 +478,12 @@ impl Items {
 
     // Makes the stack the potion again that the server sent.
     fn unbrewed(patch: mut Patch) ! Error {
-        let note = (try patch.noted(BREW, CUSTOM_DATA)) else return
+        let note = (try patch.noted(brews.NOTE, CUSTOM_DATA)) else return
         if note & CALLED != 0 { patch.uncall() }
         if note & COVERED != 0 { try Items.uncover(mut patch) }
         let body = patch.body_of(POTION_CONTENTS_778) else return
         try patch.take_out(POTION_CONTENTS_778, POTION_CONTENTS_778)
-        if note & BOTTLED != 0 { return }
+        if note & brews.POURED != 0 { return }
         patch.add(POTION_CONTENTS_778, POTION_CONTENTS_778, try brews.unbrewed(body, note & WAS, note & COLORED != 0))
     }
 
@@ -494,8 +492,8 @@ impl Items {
         let before = patch.body_of(TOOLTIP_DISPLAY)
         try leave_out(mut patch, POTION_CONTENTS_778, self.maps)
         if patch.body_of(TOOLTIP_DISPLAY) == before { return }
-        let note = (try patch.noted(BREW, CUSTOM_DATA)) ?? 0
-        try patch.note(BREW, note | COVERED, CUSTOM_DATA)
+        let note = (try patch.noted(brews.NOTE, CUSTOM_DATA)) ?? 0
+        try patch.note(brews.NOTE, note | COVERED, CUSTOM_DATA)
     }
 
     // The other way. 26.4's component begins with `split_lines`.

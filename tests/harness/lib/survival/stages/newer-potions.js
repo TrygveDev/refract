@@ -11,7 +11,7 @@ import { moveInCreative } from './creative.js'
 
 const nbt = createRequire(import.meta.url)('prismarine-nbt')
 
-/** What stands on each, by the clock of its time in seconds, and its color. `since` is the first protocol whose game has all of it, and `potion` the first that shows it as something else than a potion. */
+/** What stands on each, by the clock of its time in seconds, and its color. `since` is the first protocol whose game has all of it, `potion` the first that shows it as something else than a potion, and `shines` those where a color would only make it shine. */
 const POTIONS = [
   { item: 'potion[potion_contents="minecraft:wind_charged"]', since: 766, name: 'Potion of Wind Charging', lines: [['red', 'Wind Charged', 180]], color: 0xbdc9ff },
   { item: 'tipped_arrow[potion_contents="minecraft:infested"]', since: 766, name: 'Arrow of Infestation', lines: [['red', 'Infested', 22]], color: 0x8c9b8c },
@@ -25,7 +25,7 @@ const POTIONS = [
   },
   { item: 'potion[potion_contents={custom_color:16711680,custom_effects:[{id:"minecraft:oozing",duration:-1}]},custom_name={text:"Slime",italic:false}]', since: 766, name: 'Slime', lines: [['red', 'Oozing', Infinity]], color: 0xff0000 },
   { item: 'ominous_bottle[ominous_bottle_amplifier=2]', since: 766, name: 'Ominous Bottle', lines: [['blue', 'Bad Omen III', 6000]], color: 0x493348, potion: 573 },
-  { item: 'honey_bottle', since: 573, name: 'Honey Bottle', lines: [], color: 0xff9116, potion: 573 }
+  { item: 'honey_bottle', since: 573, name: 'Honey Bottle', lines: [], color: 0xff9116, potion: 573, shines: [107, 210] }
 ]
 
 // Before 1.14 a line is letters, and the words in it Refract's own.
@@ -58,7 +58,7 @@ function bottle (protocol, raw) {
     const hidden = patch.get('tooltip_display')?.hiddenComponents ?? []
     return { color: patch.get('potion_contents')?.customColor, quiet: patch.has('hide_additional_tooltip') || hidden.length > 0 }
   }
-  const tag = nbt.simplify(raw.nbtData)
+  const tag = raw.nbtData ? nbt.simplify(raw.nbtData) : {}
   // 1.8 has the potion in the number beside the item's.
   return { color: tag.CustomPotionColor, quiet: (tag.HideFlags & 32) !== 0, kind: protocol === 47 ? raw.itemDamage : tag.Potion }
 }
@@ -71,9 +71,10 @@ export default {
     // The bots' library has none for the newest.
     const language = protocol < 477 ? {} : (minecraftData(loadVersion(protocol).gameVersion)?.language ?? minecraftData('26.1').language)
     const shown = {}
-    for (const [i, { item, since, name, lines, potion, ...its }] of POTIONS.entries()) {
+    for (const [i, { item, since, name, lines, potion, shines = [], ...its }] of POTIONS.entries()) {
       // The pack has a picture of its own for a bottle.
-      const color = potion && (protocol >= potion || (ctx.options.packs && hasPack(protocol))) ? undefined : its.color
+      const plain = potion && (protocol >= potion || (protocol >= shines[0] && protocol <= shines[1]) || (ctx.options.packs && hasPack(protocol)))
+      const color = plain ? undefined : its.color
       const slot = 9 + i
       if (!await ctx.give(slot, item)) continue
       const raw = client.slots()[slot]

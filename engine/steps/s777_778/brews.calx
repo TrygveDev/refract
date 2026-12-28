@@ -10,7 +10,7 @@
 ///   All of them, also of what the game knows: it gets some newer effects as a likeness, freezing as slowness.
 ///
 /// The bad omen of an ominous bottle is a line of the same kind, for a game that lacks the bottle. It and honey are a potion up to 1.14.4. Where
-/// the pack has no picture for that potion, it has the color of what is in the bottle (`bottled`). It was a bottle of water on 1.8 and a pink one after that.
+/// the pack has no picture for that potion, it has the color of what is in the bottle (`bottled`). Without one it is a bottle of water on 1.8 and a pink one after that.
 ///
 /// A note in the item's own data, `Refract|brew`, says which potion it was and what was added. A stack that comes back loses it by that.
 module steps.s777_778.brews
@@ -34,6 +34,9 @@ const OMINOUS_BOTTLE: i32 = 1685
 const BOTTLED: [(i32, i32); 2] = [(HONEY_BOTTLE, 0xFF9116), (OMINOUS_BOTTLE, 0x493348)]
 /// 1.15, the first one with honey in a bottle, which an ominous one goes as from there on.
 const HAS_HONEY: i32 = 573
+/// Where the note is, and what it says of a bottle that was no potion.
+pub const NOTE: str = "Refract|brew"
+pub const POURED: i32 = 2048
 
 /// An effect of 26.4 in the order of its numbers: its ID, the first protocol that has it, its color, and whether its line is red
 /// (`MobEffects`, 26.4.1 jar; `data/registries/effect.txt`).
@@ -91,8 +94,9 @@ const WATER: i32 = 0x385DC6
 
 /// The first protocol where nothing but a potion's effects makes its color, as in the newest.
 const MIXES: i32 = 766
-/// 1.10.2, the last one whose stacks can't say their color.
+/// 1.10.2, the last one whose stacks can't say their color, and 1.9, the first one where such a potion always shines (`ItemPotion.hasEffect`, 1.10.2 jar).
 const COLORLESS: i32 = 210
+const SHINES: i32 = 107
 /// The first one that has two digits for the minutes (`StringUtil`, 1.19.4 jar).
 const TWO_DIGITS: i32 = 762
 /// The first one where a potion's own name goes before the `item_name` of the stack (`PotionItem.getName`, 1.21.3 jar).
@@ -237,9 +241,9 @@ pub fn brew(body: own List<u8>, item: i32, scale: f32?, client: i32) -> Brew? ! 
 }
 
 /// The `potion_contents`, in 26.4's form, that give `item` the color of what is in it, or none if it isn't one that a client of protocol `client`
-/// is shown as a potion. Before 1.11 it is a potion that looks alike.
+/// is shown as a potion. Before 1.11 it is a potion that looks alike. Honey has none on 1.9 to 1.10.2, where the purple shine of a potion makes it as pink as before.
 pub fn bottled(item: i32, client: i32) -> List<u8>? {
-    if client >= HAS_HONEY { return none }
+    if client >= HAS_HONEY or (item == HONEY_BOTTLE and client >= SHINES and client <= COLORLESS) { return none }
     let at = BOTTLED.position(|b| b.0 == item) else return none
     let color = BOTTLED[at].1
     var out = Writer.new()
