@@ -12,7 +12,7 @@ const QUESTION = {
   title: 'The shop',
   body: { type: 'minecraft:plain_message', contents: 'What do you want?' },
   inputs: [
-    { type: 'minecraft:text', key: 'amount', label: 'How many', max_length: 8 },
+    { type: 'minecraft:text', key: 'amount', label: 'How many' },
     // Longer than the line of any anvil.
     { type: 'minecraft:text', key: 'note', label: 'Note', max_length: 100 },
     { type: 'minecraft:single_option', key: 'kind', label: 'Of what', options: ['apples', 'pears'] }

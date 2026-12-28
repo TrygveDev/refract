@@ -34,6 +34,8 @@ const PAPER: i32 = 966
 const CUSTOM_NAME: i32 = 5
 const LORE: i32 = 8
 const RESULT: i16 = 2
+/// The first game that writes the server's title above the line of an anvil.
+const TITLED: i32 = 477
 /// A slot that is none, and a state no window has, on which the server sends all of it.
 const NOWHERE: i16 = -1
 const NO_STATE: i32 = -1
@@ -150,9 +152,15 @@ fn lay(ctx: mut Ctx<Store>, slot: i16, text: String) {
     w.varint(0)
     w.varint(CUSTOM_NAME)
     write(mut w, Layout.Nameless, some(newest(Tag.String(text.copy()), mut ctx.words)))
+    var says: List<Tag> = [quiet(String("Take the paper on the right when you are done."))]
+    // These games write a title of their own above the line, and nothing in it before it is clicked (*seen* on 1.12.2 and 1.13.2).
+    if ctx.words.client < TITLED {
+        says.insert(0usize, quiet(String("Click the line and write.")))
+        if let made = ctx.store.form { says.insert(0usize, made.above_line()) }
+    }
     w.varint(LORE)
-    w.varint(1)
-    write(mut w, Layout.Nameless, some(newest(quiet(String("Take the paper on the right when you are done.")), mut ctx.words)))
+    w.varint(i32.wrap(says.len()))
+    for line in says { write(mut w, Layout.Nameless, some(newest(line, mut ctx.words))) }
     ctx.to_client("set_slot", w)
 }
 

@@ -8,6 +8,7 @@ import state.{Bound, State}
 import std.nbt.{Tag, parse_snbt}
 import step.{Step}
 import steps.s770_771.entry.{step}
+import steps.s770_771.form.{Known, Outcome, form}
 import wire.{MAX_STRING, Reader, Writer, to_hex}
 
 /// What Calcite 26.4.1 sends for a plugin's dialog with a field.
@@ -325,6 +326,16 @@ fn a_window_of_the_servers_takes_the_place_of_the_one_to_write_in() {
     // And so does another question.
     _ = says(mut t, "refract answer 1.0")
     assert(asks(mut t, SHOP)[0] == "closed")
+}
+
+@test
+fn the_line_of_an_old_anvil_is_long_enough_for_what_has_no_length_of_its_own() {
+    for (more, room, fits) in [("max_length:32", 30usize, true), ("max_length:33", 30, false), ("max_length:33", 35, true), ("max_length:36", 35, false), (#"initial:"twenty and eleven letters or so""#, 30, false), (#"initial:"twenty and ten letters or more""#, 30, true)] {
+        let text = String(#"{type:"notice",title:"A",inputs:[{type:"text",key:"a",label:"A",MORE}]}"#).replace("MORE", more)
+        var made = form(snbt(text), 1, Known { dialogs: [], links: [] })
+        let (outcome, _) = made.answer(String("1.0"), room)
+        assert((if let Outcome.Line(_) = outcome { true } else { false }) == fits, "{more} {room}")
+    }
 }
 
 @test

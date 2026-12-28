@@ -393,18 +393,19 @@ impl Form {
         return quiet("That has to be a number from {digits(from)} to {digits(to)}.")
     }
 
-    // What stands above the line that is for input `i`.
-    fn above_line(self, i: usize) -> Tag {
+    /// What the player is to write in the anvil.
+    pub fn above_line(self) -> Tag {
+        let (i, _) = self.line else return literal("")
         let one = self.inputs[i].copy()
         let label = if one.named { one.label.copy() } else { self.title.copy() }
         return if let Control.Range(from, to, _) = one.control { joined([label, literal(": {digits(from)} to {digits(to)}")]) } else { label }
     }
 
-    // Whether a line of `room` letters takes everything input `i` may have.
+    // Whether a line of `room` letters takes everything input `i` may have. Up to 1.11.2 it is one or two short of what a text may have if the dialog doesn't say, which hardly any needs.
     fn fits(self, i: usize, room: usize) -> bool {
         let one = self.inputs[i].copy()
         let most = if let Control.Words(most) = one.control { most } else { 0usize }
-        return most <= room and shortened(one.value, room) == one.value and not one.value.contains("\n")
+        return most <= room.max(usize.wrap(LONGEST)) and shortened(one.value, room) == one.value and not one.value.contains("\n")
     }
 
     /// What `said`, the rest of the command, does, and whether it was a button. The line of the client's anvil has room for so many letters.
@@ -439,7 +440,7 @@ impl Form {
                 Word.Write(i) => {
                     if not self.fits(i, room) { return (Outcome.Said(self.asked_in_chat(i)), false) }
                     self.line = some((i, self.inputs[i].value.copy()))
-                    return (Outcome.Line(self.above_line(i)), false)
+                    return (Outcome.Line(self.above_line()), false)
                 },
             }
         }
