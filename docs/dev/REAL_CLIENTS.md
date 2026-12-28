@@ -227,6 +227,7 @@ A scene is a JSON object. Every part is optional, and they are played in this or
 | `protected` | How many blocks around the world's spawn only operators may change, `spawn-protection` in `server.properties`. It holds as soon as the server has an operator, such as after the command `op Somebody`, and until the last is gone. |
 | `subtitles` | `true` to have the client write the sounds it plays in the corner, as its own setting does (1.9 and newer). That is how to see on a picture what a player hears. `sounds` below reads it from the game's own log. |
 | `view` | How many chunks far the server and the game show the world, which is 4 unless you say otherwise. Most servers run 10. |
+| `fast_graphics` | `true` starts the game with its graphics set to fast (`fancyGraphics` in its options, and `graphicsMode` from 1.16 on). Up to 1.12.2 leaves are whole blocks to it then, and what is behind them isn't drawn. |
 | `max_fps` | How many pictures a second the game may draw, which is 30 unless you say otherwise. `260` lifts the limit, to read on the debug screen what something costs it. |
 | `mipmaps` | How many smaller copies the game makes of each picture for what is far away, 0 to 4. It is the game's own setting, and 4 unless you say otherwise. |
 | `players_own` | With `pack`: `true` for a player who has a pack of their own turned on, with a diamond of 8 by 8 dots and stone, dirt and sand of 128 by 128, all of one color. Every other picture lies elsewhere on the game's large picture then. |

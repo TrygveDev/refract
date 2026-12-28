@@ -1,0 +1,593 @@
+/// The item over an ominous trial spawner, for the games from 1.19.4 to 1.20.4, which lack what holds it: an `ominous_item_spawner`.
+///
+/// 1.20.5's game draws that item by itself (`OminousItemSpawnerRenderer` and `OminousItemSpawner.tickClient`, 26.4.1 jar): like one on the ground, as bright as can be, growing for
+/// 50 ticks and turning 40 degrees a tick, with small squares that fly into it. An older game gets an item display, which knows none of that. So the display is told of a
+/// little more of the turn every other tick, and goes there by itself in three. That way it always has some of the turn left when the next word comes a tick late, and yet never
+/// half a turn, where it would go back.
+///
+/// Two or three of an item are drawn as two. The second is a display of its own.
+///
+/// A square is a text display with nothing but its background, which a game can move, and color, by itself. It has to look at the player. A display could do that by itself, but
+/// then it would also move by where the player looks. So it is told how to stand as it comes, from where the player is.
+///
+/// The host comes back in every tick while any of this is there (`Ctx.come_back`).
+module steps.s765_766.spawners
+
+import std.java.math.{asin, atan2, cos, log}
+import textures.bones.{Vec}
+import turning.{PI, after, around, turned, way}
+import wire.{Reader, Uuid, Writer}
+import world_events.{Chance}
+
+/// The first client with displays (1.19.4).
+pub const DISPLAYS: i32 = 762
+
+/// Entity types of 1.20.4 (registry report).
+const ITEM_DISPLAY: i32 = 56
+const TEXT_DISPLAY: i32 = 101
+
+/// The data of a display in 1.20.4 (minecraft-data `metadataKeys`): when a move starts and how long it takes, where to, how large, how turned, how bright and from how far it is seen.
+const STARTS: u8 = 8
+const TAKES: u8 = 9
+const TRANSLATION: u8 = 11
+const SCALE: u8 = 12
+const TURNED: u8 = 13
+const BRIGHTNESS: u8 = 16
+const VIEW_RANGE: u8 = 17
+/// An item display's item and how it is held, and a text display's text and background.
+const ITEM: u8 = 23
+const HELD_AS: u8 = 24
+const TEXT: u8 = 23
+const BACKGROUND: u8 = 25
+const END: u8 = 0xFF
+
+/// Serializers of 1.20.4.
+const BYTE: i32 = 0
+const INT: i32 = 1
+const FLOAT: i32 = 3
+const COMPONENT: i32 = 5
+const SLOT: i32 = 7
+const VECTOR: i32 = 26
+const QUATERNION: i32 = 27
+
+/// As one on the ground, and as bright as light can be.
+const GROUND: u8 = 7
+const BRIGHT: i32 = 15 << 4 | 15 << 20
+
+/// How far one is seen, as a part of the 64 blocks of a display: 16 blocks, which is 64 times its size in the newer game, and 32 for its squares.
+const ITEM_SEEN: f32 = 0.25
+const SPARK_SEEN: f32 = 0.5
+
+/// In how many ticks an item is as large as it gets, how far it turns in each, how often the client is told, how long that takes there, and the most it may be told at once.
+const GROWS: f64 = 50.0
+const TURNS: f64 = 40.0
+const EVERY: i64 = 2
+const GOES: i32 = 3
+const MOST_AT_ONCE: i64 = 3
+
+/// Where the first and the second of two are, seen from the middle.
+const FIRST: Vec = Vec { z: -0.0234 }
+const SECOND: Vec = Vec { x: 0.0233, y: -0.0101, z: 0.0234 }
+
+/// The squares: how often some come, how far around, how long the shortest flight is and how much longer some are, and the colors they begin and end with.
+const SPARKS_EVERY: i64 = 5
+const AROUND: f64 = 0.4
+const FLIGHT: i32 = 25
+const LONGER: f64 = 5.0
+const BLUE: i32 = -12210434
+const WHITE: i32 = -1
+/// A game must have drawn a square before it can move it. A tick isn't enough for that on a connection that isn't even.
+const RESTS: i64 = 2
+/// The most there are, for a server where a plugin makes many spawners.
+const MOST_SPARKS: usize = 96
+
+/// The background behind a single space: five by eleven dots of a fortieth of a block, half a dot to the side of the middle (`DisplayRenderer.TextDisplayRenderer.renderInner`, 1.19.4 jar).
+const WIDE: f64 = 0.125
+const HIGH: f64 = 0.275
+const ASIDE: f64 = 0.0125
+
+/// How high the player's eyes are.
+const EYES: f64 = 1.62
+
+/// The IDs of the displays that are the step's own, below those of `steps.s772_773`.
+const FIRST_ID: i32 = -939524096
+const LAST_ID: i32 = -872415233
+/// The upper half of their UUIDs.
+const OURS: i64 = 0x5265667261630766
+
+/// Server ticks the host takes at least to come back for the last time, and after which it has forgotten to.
+const SOONEST: i64 = 2
+const FORGOTTEN: i64 = 8
+
+struct Spawner {
+    id: i32
+    at: Vec
+    came: i64
+    told: i64
+    /// How far the client is to have turned it, in degrees.
+    turn: f64 = 0.0
+    /// When the next squares come.
+    sparks: i64
+    /// Whether the client knows its item, and the display of the second one, or 0.
+    dressed: bool = false
+    second: i32 = 0
+}
+
+struct Spark {
+    id: i32
+    /// Where it begins, from where it goes to, how it stands and how large it is.
+    at: Vec
+    from: Vec
+    stands: [f64; 4]
+    size: f64
+    came: i64
+    takes: i32
+    flies: bool = false
+}
+
+pub struct Spawners {
+    eye: Vec = Vec {}
+    known: SortedMap<i32, Spawner>
+    sparks: List<Spark> = []
+    next: i32 = FIRST_ID
+    chance: Chance = Chance {}
+    /// When the host was asked to come back.
+    asked_at: i64? = none
+}
+
+/// A packet for the client.
+pub struct Told {
+    pub name: str
+    pub body: Writer
+}
+
+impl Spawners {
+    pub fn new() -> Spawners { return Spawners { known: SortedMap<i32, Spawner>() } }
+
+    pub fn is_empty(self) -> bool { return self.known.is_empty() and self.sparks.is_empty() }
+
+    /// The client is in another world, where nothing of this is.
+    pub fn clear(mut self) {
+        self.known.clear()
+        self.sparks.clear()
+    }
+
+    /// The player's feet are at the place `r` is at.
+    pub fn stands(mut self, r: mut Reader) ! Error { self.eye = Vec { x: try r.f64(), y: (try r.f64()) + EYES, z: try r.f64() } }
+
+    /// Spawner `id` has come at `at`, at tick `now`.
+    pub fn comes(mut self, id: i32, at: Vec, now: i64) { self.known.insert(id, Spawner { id: id, at: at, came: now, told: now, sparks: now }) }
+
+    fn new_id(mut self) -> i32 {
+        let id = self.next
+        self.next = if id >= LAST_ID { FIRST_ID } else { id + 1 }
+        return id
+    }
+
+    /// Writes the item of spawner `id`, `stack` in 1.20.4's form, into the entity's data for a client of protocol `client`. Gives what the client is told behind that. An older
+    /// game has the item on an armor stand, and is told nothing more (`steps.s761_762.displays`).
+    pub fn dress(mut self, client: i32, id: i32, stack: List<u8>, w: mut Writer) -> List<Told> {
+        holds(mut w, stack)
+        if client < DISPLAYS { return [] }
+        let several = count(stack) > 1
+        let (before, new) = if let one = self.known.find(id) { (one.second, not one.dressed) } else { return [] }
+        let second = if several and before == 0 { self.new_id() } else { before }
+        var out = List<Told>()
+        let one = mut self.known.find(id) else return []
+        one.dressed = true
+        if new { shines(mut w, ITEM_SEEN) }
+        if before != 0 and not several {
+            one.second = 0
+            out.push(gone([before]))
+        } else if several {
+            one.second = second
+            if before == 0 { out.push(display(second, ITEM_DISPLAY, one.at)) }
+            var its = Writer.new()
+            its.varint(second)
+            holds(mut its, stack)
+            if before == 0 {
+                shines(mut its, ITEM_SEEN)
+                size(mut its, small())
+            }
+            its.u8(END)
+            out.push(Told { name: "entity_metadata", body: its })
+        }
+        if new { size(mut w, small()) }
+        return out
+    }
+
+    /// These entities are gone. Gives what the client is told of what goes with them.
+    pub fn leave(mut self, ids: List<i32>) -> Told? {
+        if self.known.is_empty() { return none }
+        var out = List<i32>()
+        for id in ids {
+            let one = self.known.remove(id) else continue
+            if one.second != 0 { out.push(one.second) }
+        }
+        return if out.is_empty() { none } else { some(gone(out)) }
+    }
+
+    /// What the client is told at tick `now`.
+    pub fn goes_on(mut self, now: i64) -> List<Told> {
+        var out = List<Told>()
+        var coming = List<Vec>()
+        for one in mut self.known.values() {
+            if now >= one.sparks {
+                one.sparks = now + SPARKS_EVERY
+                coming.push(one.at)
+            }
+            if not one.dressed or now - one.told < EVERY { continue }
+            // One tick more at first, which then stays left of the turn.
+            one.turn = whole(one.turn + TURNS * f64.nearest((now - one.told).min(MOST_AT_ONCE) + (if one.told == one.came { 1 } else { 0 })))
+            one.told = now
+            let large = (f64.nearest(now - one.came + i64(GOES)) / GROWS).min(1.0)
+            out.push(turns(one.id, one.turn, large, if one.second != 0 { some(FIRST) } else { none }))
+            if one.second != 0 { out.push(turns(one.second, one.turn, large, some(SECOND))) }
+        }
+        var over = List<i32>()
+        for s in self.sparks { if now - s.came >= RESTS + i64(s.takes) { over.push(s.id) } }
+        if not over.is_empty() {
+            self.sparks = self.sparks.filter(|s| not over.contains(s.id))
+            out.push(gone(over))
+        }
+        for s in mut self.sparks {
+            if s.flies or now - s.came < RESTS { continue }
+            s.flies = true
+            out.push(s.flight())
+        }
+        for at in coming {
+            for _ in 0u32..1 + self.chance.next() % 3 {
+                if self.sparks.len() >= MOST_SPARKS { break }
+                let s = self.spark(at, now)
+                out.push(display(s.id, TEXT_DISPLAY, at))
+                out.push(s.start())
+                self.sparks.push(s)
+            }
+        }
+        return out
+    }
+
+    // A new square around `at`.
+    fn spark(mut self, at: Vec, now: i64) -> Spark {
+        let from = Vec { x: self.away(), y: self.away(), z: self.away() }
+        let (x, y, z) = (self.eye.x - at.x - from.x, self.eye.y - at.y - from.y, self.eye.z - at.z - from.z)
+        let far = (x * x + y * y + z * z).sqrt().max(0.001)
+        // Its front looks ahead (z) when it isn't turned.
+        let stands = after(around(1, atan2(x, z)), around(0, 0.0 - asin(y / far)))
+        // The picture is 16 dots wide, of which the square in the middle has 2 (`FlyStraightTowardsParticle`, 26.4.1 jar).
+        let half = 0.1 * (f64(self.chance.roll()) * 0.5 + 0.2) * (3.0 + 2.0 * f64(self.chance.roll()))
+        let takes = FLIGHT + i32.saturate((f64(self.chance.roll()) * LONGER).floor())
+        return Spark { id: self.new_id(), at: at, from: from, stands: stands, size: half * 2.0 * 2.0 / 16.0, came: now, takes: takes }
+    }
+
+    // How far away one begins along an axis: the difference of two rolls that are mostly near the middle, which is one that is so by the root of two more.
+    fn away(mut self) -> f64 {
+        let (one, other) = (f64(self.chance.roll()), f64(self.chance.roll()))
+        return AROUND * (0.0 - 4.0 * log(1.0 - one)).sqrt() * cos(2.0 * PI * other)
+    }
+
+    /// Whether the host is to come back, at tick `now`. If it has just come, `last` is whether that was the last time. It has been asked then.
+    pub fn asks(mut self, now: i64, last: bool) -> bool {
+        if self.is_empty() {
+            self.asked_at = none
+            return false
+        }
+        if let at = self.asked_at {
+            // It comes back for others too, and must not be asked once more for each of those.
+            if now - at < (if last { SOONEST } else { FORGOTTEN }) { return false }
+        }
+        self.asked_at = some(now)
+        return true
+    }
+}
+
+impl Spark {
+    // Where its background has its middle when the square is at `at`.
+    fn middle(self, at: Vec) -> Vec {
+        let off = turned(self.stands, Vec { x: ASIDE * self.size / WIDE, y: self.size / 2.0 })
+        return Vec { x: at.x - off.x, y: at.y - off.y, z: at.z - off.z }
+    }
+
+    fn start(self) -> Told {
+        var w = Writer.new()
+        w.varint(self.id)
+        shines(mut w, SPARK_SEEN)
+        w.u8(TEXT)
+        w.varint(COMPONENT)
+        // A single space, as a tag with no name.
+        w.raw([8, 0, 1, 32])
+        colored(mut w, BLUE)
+        placed(mut w, self.middle(self.from))
+        turn(mut w, self.stands)
+        sized(mut w, Vec { x: self.size / WIDE, y: self.size / HIGH, z: 1.0 })
+        w.u8(END)
+        return Told { name: "entity_metadata", body: w }
+    }
+
+    fn flight(self) -> Told {
+        var w = Writer.new()
+        w.varint(self.id)
+        moves(mut w, self.takes)
+        colored(mut w, WHITE)
+        placed(mut w, self.middle(Vec {}))
+        w.u8(END)
+        return Told { name: "entity_metadata", body: w }
+    }
+}
+
+// An item display's item, held as one on the ground.
+fn holds(w: mut Writer, stack: List<u8>) {
+    w.u8(HELD_AS)
+    w.varint(BYTE)
+    w.u8(GROUND)
+    w.u8(ITEM)
+    w.varint(SLOT)
+    w.raw(stack)
+}
+
+// How many there are in a stack of 1.20.4.
+fn count(stack: List<u8>) -> i32 {
+    var r = Reader.new(stack.copy())
+    let ok(present) = r.present() else return 0
+    if not present { return 0 }
+    if let err(_) = r.varint() { return 0 }
+    let ok(n) = r.i8() else return 0
+    return i32(n)
+}
+
+// The angle within one round.
+fn whole(degrees: f64) -> f64 { return degrees - (degrees / 360.0).floor() * 360.0 }
+
+// How large an item is as it comes.
+fn small() -> f64 { return 1.0 / GROWS }
+
+fn gone(ids: List<i32>) -> Told {
+    var w = Writer.new()
+    w.varint(i32.wrap(ids.len()))
+    for id in ids { w.varint(id) }
+    return Told { name: "entity_destroy", body: w }
+}
+
+fn display(id: i32, kind: i32, at: Vec) -> Told {
+    var w = Writer.new()
+    w.varint(id)
+    w.uuid(Uuid { most: OURS, least: i64(id) })
+    w.varint(kind)
+    for n in [at.x, at.y, at.z] { w.f64(n) }
+    // Pitch, yaw and head, the data, and the speed.
+    w.raw([0, 0, 0])
+    w.varint(0)
+    for _ in 0..3 { w.i16(0) }
+    return Told { name: "spawn_entity", body: w }
+}
+
+// The item of display `id` turned and as large as it is to be, `off` its place.
+fn turns(id: i32, degrees: f64, large: f64, off: Vec?) -> Told {
+    let q = around(1, degrees * PI / 180.0)
+    var w = Writer.new()
+    w.varint(id)
+    moves(mut w, GOES)
+    if let by = off {
+        let to = turned(q, by)
+        placed(mut w, Vec { x: to.x * large, y: to.y * large, z: to.z * large })
+    }
+    turn(mut w, q)
+    size(mut w, large)
+    w.u8(END)
+    return Told { name: "entity_metadata", body: w }
+}
+
+fn moves(w: mut Writer, takes: i32) {
+    for (index, n) in [(STARTS, 0), (TAKES, takes)] {
+        w.u8(index)
+        w.varint(INT)
+        w.varint(n)
+    }
+}
+
+fn shines(w: mut Writer, seen: f32) {
+    w.u8(BRIGHTNESS)
+    w.varint(INT)
+    w.varint(BRIGHT)
+    w.u8(VIEW_RANGE)
+    w.varint(FLOAT)
+    w.f32(seen)
+}
+
+fn colored(w: mut Writer, color: i32) {
+    w.u8(BACKGROUND)
+    w.varint(INT)
+    w.varint(color)
+}
+
+fn vector(w: mut Writer, index: u8, v: Vec) {
+    w.u8(index)
+    w.varint(VECTOR)
+    for n in [v.x, v.y, v.z] { w.f32(f32.nearest(n)) }
+}
+
+fn placed(w: mut Writer, at: Vec) { vector(mut w, TRANSLATION, at) }
+
+fn sized(w: mut Writer, by: Vec) { vector(mut w, SCALE, by) }
+
+fn size(w: mut Writer, by: f64) { sized(mut w, Vec { x: by, y: by, z: by }) }
+
+fn turn(w: mut Writer, q: [f64; 4]) {
+    w.u8(TURNED)
+    w.varint(QUATERNION)
+    for n in q { w.f32(f32.nearest(n)) }
+}
+
+// What a display in the older game does with what it is told: it goes the shortest way there, evenly.
+struct Seen {
+    turn: f64 = 0.0
+    left: f64 = 0.0
+    ticks: i32 = 0
+}
+
+impl Seen {
+    fn hears(mut self, to: f64) {
+        self.left = way(to - self.turn)
+        self.ticks = GOES
+    }
+
+    // A tick. Gives how far it turned.
+    fn passes(mut self) -> f64 {
+        if self.ticks == 0 { return 0.0 }
+        let by = self.left / f64(self.ticks)
+        self.turn = whole(self.turn + by)
+        self.left -= by
+        self.ticks -= 1
+        return by
+    }
+}
+
+// One item of a stack in 1.20.4's form: stone, so many, no tag.
+fn stones(n: i8) -> List<u8> { return [1, 1, u8.wrap(n), 0] }
+
+// Spawner 5 as it is, or another.
+fn known(s: Spawners, id: i32 = 5) -> Spawner {
+    if let one = s.known.find(id) { return one }
+    panic("no spawner")
+}
+
+fn hung(n: i8) -> Spawners {
+    var s = Spawners.new()
+    s.eye = Vec { x: 3.0, y: 1.62, z: 4.0 }
+    s.comes(5, Vec { y: 4.0 }, 100)
+    var w = Writer.new()
+    _ = s.dress(765, 5, stones(n), mut w)
+    return s
+}
+
+@test
+fn an_item_turns_evenly_however_late_the_host_is() {
+    // In every tick, a tick late now and then, and two ticks late.
+    for late in [0i64, 7, 5] {
+        var s = hung(1)
+        var seen = Seen {}
+        for tick in 101i64..200 {
+            // The host comes back in each tick, but its word may come a tick or two later.
+            let comes = late == 0 or (tick % late != 0 and (late != 5 or tick % late != 1))
+            if comes {
+                let before = known(s).told
+                _ = s.goes_on(tick)
+                let one = known(s)
+                if one.told != before {
+                    seen.hears(one.turn)
+                    assert(seen.left > 0.0 and seen.left < 180.0, "{late}: {seen.left} degrees at {tick}")
+                }
+            }
+            let by = seen.passes()
+            if tick > 102 { assert(by >= 0.0 and by < 60.0, "{late}: {by} degrees in tick {tick}") }
+            // An even host and an even turn.
+            if tick > 102 and late < 7 and late != 5 { assert((by - TURNS).abs() < 0.001, "{by} degrees in tick {tick}") }
+        }
+    }
+}
+
+@test
+fn an_item_grows_as_the_newer_game_has_it() {
+    var s = hung(1)
+    for tick in 101i64..160 {
+        for t in s.goes_on(tick) {
+            if t.name != "entity_metadata" { continue }
+            var r = Reader.new(t.body.copy().into_bytes())
+            if r.varint()! != 5 { continue }
+            // Start and time, the turn, and then the size.
+            _ = r.bytes(6usize)!
+            assert(r.u8()! == TURNED and r.varint()! == QUATERNION)
+            _ = r.bytes(16usize)!
+            assert(r.u8()! == SCALE and r.varint()! == VECTOR)
+            let large = f64(r.f32()!)
+            let real = (f64.nearest(tick + 3 - 100) / 50.0).min(1.0)
+            assert((large - real).abs() < 0.0001, "{large} at {tick}")
+        }
+    }
+}
+
+@test
+fn two_of_an_item_are_two_displays() {
+    var s = Spawners.new()
+    s.comes(5, Vec { y: 4.0 }, 100)
+    var w = Writer.new()
+    let told = s.dress(765, 5, stones(3), mut w)
+    assert(told.map(|t| t.name) == ["spawn_entity", "entity_metadata"])
+    let second = known(s).second
+    assert(second == FIRST_ID)
+    // Both turn, and nothing is said of the second one twice.
+    assert(s.goes_on(102).filter(|t| t.name == "entity_metadata").len() >= 2usize)
+    var again = Writer.new()
+    assert(s.dress(765, 5, stones(2), mut again).map(|t| t.name) == ["entity_metadata"])
+    // It has dropped them: an empty stack, and then it goes.
+    var empty = Writer.new()
+    let dropped = s.dress(765, 5, [0], mut empty)
+    assert(dropped.map(|t| t.name) == ["entity_destroy"] and known(s).second == 0)
+    assert(s.leave([5]) == none)
+    // One that goes with both still there takes the second along.
+    s.comes(6, Vec {}, 200)
+    var w2 = Writer.new()
+    _ = s.dress(765, 6, stones(2), mut w2)
+    let its = known(s, 6).second
+    assert(its > FIRST_ID and s.leave([4, 6])!.body.into_bytes() == gone([its]).body.into_bytes())
+}
+
+@test
+fn squares_come_fly_in_and_go() {
+    var s = hung(1)
+    var there = List<i32>()
+    var most = 0usize
+    var all = 0
+    for tick in 101i64..400 {
+        if tick == 300 { assert(s.leave([5]) == none) }
+        for t in s.goes_on(tick) {
+            var r = Reader.new(t.body.copy().into_bytes())
+            if t.name == "spawn_entity" {
+                there.push(r.varint()!)
+                all += 1
+            } else if t.name == "entity_destroy" {
+                for _ in 0..r.varint()! {
+                    let id = r.varint()!
+                    assert(there.contains(id))
+                    there = there.filter(|one| one != id)
+                }
+            } else {
+                let id = r.varint()!
+                assert(id == 5 or there.contains(id))
+            }
+        }
+        most = most.max(there.len())
+        // Those that are on their way still arrive once the item has dropped.
+        assert(s.is_empty() == (tick >= 300 and there.is_empty()))
+    }
+    // One to three every five ticks, each there for 27 to 31.
+    assert(there.is_empty() and all > 60 and all < 110, "{all}")
+    assert(most >= 8usize and most <= 21usize, "{most}")
+}
+
+@test
+fn a_square_looks_at_the_player() {
+    var s = hung(1)
+    for _ in 0..50 {
+        let one = s.spark(Vec { y: 4.0 }, 100)
+        let ahead = turned(one.stands, Vec { z: 1.0 })
+        let to = Vec { x: s.eye.x - one.from.x, y: s.eye.y - 4.0 - one.from.y, z: s.eye.z - one.from.z }
+        let far = (to.x * to.x + to.y * to.y + to.z * to.z).sqrt()
+        assert(((ahead.x * to.x + ahead.y * to.y + ahead.z * to.z) / far - 1.0).abs() < 0.0001)
+        // Up stays up, so its sides don't lean.
+        assert(turned(one.stands, Vec { x: 1.0 }).y.abs() < 0.0001)
+        assert(one.size >= 0.015 and one.size <= 0.0876 and one.takes >= 25 and one.takes <= 29)
+    }
+}
+
+@test
+fn the_host_is_asked_once_for_all() {
+    var s = hung(1)
+    assert(s.asks(100, false) and not s.asks(101, false) and not s.asks(101, true))
+    // It has come for the last time, and once more for somebody else.
+    assert(s.asks(103, true) and not s.asks(103, true))
+    // One that forgot is asked again when the server tells the time.
+    assert(s.asks(120, false))
+    s.clear()
+    assert(not s.asks(130, true))
+}

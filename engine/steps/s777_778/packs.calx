@@ -111,6 +111,9 @@ pub const HEARD: str = "refract:heard"
 /// The channel on which the host says that the client is to fetch the largest music discs now.
 pub const DISCS: str = "refract:discs"
 
+/// The channel on which the host says that it can't send light by itself (`Ctx.resend_light`).
+pub const UNLIT: str = "refract:unlit"
+
 /// Its first answer, in place of an address, while the pack is being made.
 pub const BEING_MADE: str = "being made"
 
@@ -275,6 +278,13 @@ pub fn wake_message(last: bool) -> List<u8> {
     var w = Writer.new()
     w.string(String(WAKE), MAX_STRING)
     w.bool(last)
+    return w.into_bytes()
+}
+
+/// What the host says when it was asked for light and has none but that of a chunk (`lights`).
+pub fn unlit_message() -> List<u8> {
+    var w = Writer.new()
+    w.string(String(UNLIT), MAX_STRING)
     return w.into_bytes()
 }
 
@@ -771,6 +781,8 @@ impl Handler<Store> for Told {
             if ctx.store.coats.signs_left { try coats.lay(mut ctx) }
             // Step s773_774 has something due too, and takes it.
             if ctx.words.client < SPEARS_FROM { ctx.pass() }
+        } else if channel == UNLIT {
+            ctx.store.lights.only_chunks()
         } else if channel == HEARD {
             // One that came too late for the host's part.
         } else {

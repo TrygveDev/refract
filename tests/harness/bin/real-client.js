@@ -615,6 +615,8 @@ run(async () => {
     dataPacks.push(...scene.data_packs ?? [])
     if (scene.subtitles) options.showSubtitles = true
     if (scene.max_fps) options.maxFps = scene.max_fps
+    // Under the name it has up to 1.15.2 and the one it has since.
+    if (scene.fast_graphics) Object.assign(options, { fancyGraphics: false, graphicsMode: 0 })
     if (scene.mipmaps !== undefined) options.mipmapLevels = scene.mipmaps
     if (scene.players_own && pack) pack.playersOwn = true
     if (scene.view) { options.renderDistance = scene.view; world['view-distance'] = scene.view }

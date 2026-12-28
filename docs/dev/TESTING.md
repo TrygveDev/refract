@@ -1636,7 +1636,8 @@ and how loud a stand-in is beside the real sound, measured in Mojang's recording
 For much of what happens in the world the server only names an event, and the game does the rest. `engine/world_events.calx` tells an older game what it
 doesn't know. Each such event goes to every client too, and the check fails unless it hears the same as for the sound by itself, and gets the particles or the older event that belong to it.
 `tests/harness/lib/world-events.js` has the first version of every event, read in the games' own code, and why some are left out. `tests/harness/scenes/world-events.json` with `pack=sounds`
-plays six of them in Mojang's own game, and `sparks-of-events.json` films wax and an axe on copper, lightning in a rod, a trial spawner and a vault. The dust under a mace
+plays six of them in Mojang's own game, and `sparks-of-events.json` films wax and an axe on copper, lightning in a rod, a trial spawner and a vault.
+`ominous-items.json` films what hangs over an ominous trial spawner as it comes, grows, turns and goes, from near, afar and in the dark, and `ominous-trial-spawner.json` has a real one with its zombies. The dust under a mace
 needs the host, which says what block is there: `mace-hits-the-ground.json` films it.
 
 A block that breaks is such an event too. The check breaks the first and the last state of each kind of block in `engine/gen/breaks.calx` for every client. Who has the pack must get the
@@ -2039,6 +2040,7 @@ What a game makes of the light it is sent ([how](../steps/notes/s777_778.md#bloc
 |---|---|
 | `newer-lights.json` | A candle, a stone beside it, a lightning rod, a torch beside that and gone again, glow berries, the same picked, a campfire, 81 candles, and all of it gone, each where four chunks meet. The later pictures wait six seconds, since up to 1.13.2 a chunk that comes again for its light can be five seconds late |
 | `newer-lights-number.json` | The light the game itself shows (F3) one block beside a candle, two candles, the same after the player was away, a campfire and glow lichen: 2, 5, 5, 14 and 6. With `-f pack=yes` for 1.9.4 to 1.13.2 |
+| `lit-candles.json` | Candles with the pack: three and four beside the number the game shows for the light, a room by the light of four of them, two rows from 48 and 28 blocks and over the border of their models, and three put down, lit and put out by hand. With `-f pack=yes` for 1.9.4 to 1.16.5 |
 | `newer-lights-last.json` | A campfire and a candle for three minutes, in which the games up to 1.13.2 go over the light of a chunk that came again |
 | `glow-that-goes.json` | Glow lichen, a campfire, an enchanting table, two candles and glow berries, each put down and dug up by the player, berries that came with their chunk, and a new floor of 256 blocks of glowstone from the chunk beside. The names of the pictures say the number the game has to show (F3) |
 | `lamps-that-are-none.json` | A lightning rod, an oxidized bulb and a candle, two chunks apart, five times in four and a half minutes. With 81 chunks in sight the games up to 1.13.2 have gone over all the light once by then. 0, 3 and 2 on F3 |

@@ -352,6 +352,23 @@ test('the gate holds the client until it opens, then passes bytes both ways', as
   assert.equal(await answer, '>again')
 })
 
+test('a game that reads slowly gets a pack to its last byte, though the server has hung up', async (t) => {
+  const pack = Buffer.alloc(8 << 20, 7)
+  const server = net.createServer(socket => socket.once('data', () => socket.end(pack)))
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  const gate = await startGate({ port: 0, to: server.address().port, latencyMs: 20 })
+  t.after(() => { server.close(); return gate.stop() })
+  const game = net.connect({ host: '127.0.0.1', port: gate.port })
+  let got = 0
+  game.on('data', (bytes) => { got += bytes.length })
+  game.write('go')
+  game.pause()
+  await new Promise(resolve => setTimeout(resolve, 400))
+  game.resume()
+  await new Promise(resolve => game.once('close', resolve))
+  assert.equal(got, pack.length)
+})
+
 test('a slow line takes as long as its bytes do, and loses none', async (t) => {
   assert.deepEqual([lineOf('0'), lineOf('100/10')], [{ latencyMs: 0, mbit: 0 }, { latencyMs: 100, mbit: 10 }])
   assert.throws(() => lineOf('10 Mbit'), /milliseconds/)
