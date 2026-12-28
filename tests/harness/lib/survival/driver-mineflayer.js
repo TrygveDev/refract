@@ -6,6 +6,7 @@ import { createRequire } from 'node:module'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { correctPackets, droppedItem, emptiesSections, entityName, onePerTick, prepareRegistry, signChat, traceClient, watchParser } from '../bot.js'
 import { serializePacket } from '../protocol.js'
+import { tagGroups } from '../required-tags.js'
 import { clientLibrary, loadVersion } from '../versions.js'
 import { consoleLiftFor, windowMoves } from '../lift.js'
 import { predictClick } from './clicks.js'
@@ -40,6 +41,27 @@ const SLOWEST = 0.00081
 export function pastOneClick (speed, slowest) {
   const perTick = 50 / slowest() / SLOWEST * speed
   return perTick >= 1 ? 0 : Math.ceil(1 / perTick - 0.01) * 50
+}
+
+/** From 1.17 on the server's tags say what a tool digs. */
+const TAGS_SAY_FROM = 755
+
+/** The blocks each kind of tool digs, by the names of those tags in a `tags` packet, or null if it has none for blocks. */
+export function dugByTool (data) {
+  const blocks = tagGroups(data).get('minecraft:block')
+  return blocks ? new Map(['pickaxe', 'axe', 'shovel', 'hoe'].map(kind => [kind, new Set(blocks.get(`minecraft:mineable/${kind}`))])) : null
+}
+
+/**
+ * What mineflayer is to count a block as while the player holds `item`. It has a table of its own for what a tool digs, and the game asks
+ * the tags. Refract's are not those of a server of that version: a newer block can be shown as an older one that another tool digs.
+ */
+export function materialBy (tags, { type, material }, item) {
+  const kind = /_(pickaxe|axe|shovel|hoe)$/.exec(item ?? '')?.[1]
+  if (!tags || !kind) return material
+  const digs = tags.get(kind).has(type)
+  if (digs === material.split(';').includes(`mineable/${kind}`)) return material
+  return digs ? `mineable/${kind}` : 'default'
 }
 
 /** The window slot of a player inventory index, as window -2 uses it. */
@@ -130,6 +152,8 @@ export class MineflayerDriver {
     this.putAt = null
     /** Whether the server has put the player somewhere and mineflayer, which waits for its next tick with that, hasn't answered yet. */
     this.unanswered = false
+    /** What each kind of tool digs (`dugByTool`), once the server has said so. */
+    this.tags = null
     this.ended = null
   }
 
@@ -209,6 +233,7 @@ export class MineflayerDriver {
     if (name === 'set_slot' && data.windowId > 127) data = { ...data, windowId: data.windowId - 256 }
     for (const t of shownText(name, data)) this.texts.push(t)
     if (name === 'declare_recipes') this.recipes = data
+    if (name === 'tags' && this.protocol >= TAGS_SAY_FROM) this.tags = dugByTool(data) ?? this.tags
     this.book.observe(name, data)
     if (name === 'open_book' || (name === 'custom_payload' && /^(?:MC\|BOpen|minecraft:book_open)$/.test(data.channel))) this.read.push(this.slots()[36 + this.held()])
     if (name === 'position') {
@@ -281,6 +306,7 @@ export class MineflayerDriver {
   digMs (pos) {
     const { bot } = this
     const block = bot.blockAt(this.toClient(pos))
+    block.material = materialBy(this.tags, block, bot.heldItem?.name)
     const [ms, speed] = [bot.digTime(block), this.breakSpeed()]
     if (speed === 0 || !this.hasted()) return Infinity
     if (ms > 0 || speed >= 1 || !block.hardness) return ms / speed

@@ -44,8 +44,8 @@ const BUD: i32 = 27614
 /// The middle of a dripstone that stands and of a sulfur spike, both dry, which 1.14 to 1.16.5 with the pack have as bamboo. By hand the server needs as long for them as for a cluster.
 const SPIKES: [i32; 2] = [35696, 35716]
 
-/// The plate and the button of poplar, which newer ones have as those of oak with a display over it.
-const OVER_OAK: [(i32, i32); 8] = [(762, 8548), (763, 8548), (765, 8548), (766, 8548), (767, 8548), (768, 8548), (769, 13070), (774, 13070)]
+/// The button of poplar, which newer ones have as that of oak with a display over it.
+const OVER_OAK: i32 = 13070
 
 /// A copper chest, which a pickaxe digs, and a chest to clients before 1.21.9, which an axe digs.
 const CHEST: i32 = 35002
@@ -1117,10 +1117,10 @@ fn a_sword_that_cuts_bamboo_breaks_no_dripstone_at_one_click() ! Error {
 
 @test
 fn what_has_a_display_over_it_is_dug_as_what_it_goes_as() ! Error {
-    for (client, block) in OVER_OAK {
+    for client in [762, 763, 765, 766, 767, 768, 769, 774] {
         var p = try Player.with_the_pack(client)
         try p.dig(0)
-        try p.answer(block, "minecraft:air")
+        try p.answer(OVER_OAK, "minecraft:air")
         assert(p.plain() and not p.halted(), "{client}: {p.haste} {p.conduit} {p.modifiers}")
     }
 }

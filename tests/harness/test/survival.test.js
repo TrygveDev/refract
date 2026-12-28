@@ -9,7 +9,7 @@ import { clientStack, isEmpty, isNative, itemRegistry, packed, stackProblems } f
 import { blockProblem, compareState, inventoryDiff } from '../lib/survival/compare.js'
 import { KNOWN, judge } from '../lib/survival/known.js'
 import { faultLines, largestPackets, overBudget, pluginConfig, pluginFaults, summaries, traceLines } from '../lib/survival/diagnostics.js'
-import { confirmsLast, inventoryIndexToWindow, pastOneClick, predictsDrop, readsWindowMinusTwo } from '../lib/survival/driver-mineflayer.js'
+import { confirmsLast, dugByTool, inventoryIndexToWindow, materialBy, pastOneClick, predictsDrop, readsWindowMinusTwo } from '../lib/survival/driver-mineflayer.js'
 import { ModernDriver, breakMs, digStatus } from '../lib/survival/driver-modern.js'
 import { predictClick } from '../lib/survival/clicks.js'
 import { hold } from '../lib/survival/held-button.js'
@@ -666,6 +666,20 @@ test('a block that breaks at one click takes as long as the attribute makes it',
   const slowest = () => Math.ceil(1 / (1.458 * 0.00081)) * 50
   assert.equal(pastOneClick(0.9, slowest), 0)
   assert.equal(pastOneClick(0.019, slowest), 1850)
+})
+
+test('what a tool digs is what the tags of the server say', () => {
+  const entries = { pickaxe: [1, 7], axe: [5], shovel: [], hoe: [] }
+  const tags = dugByTool({ tags: [{ tagType: 'minecraft:block', tags: Object.entries(entries).map(([kind, ids]) => ({ tagName: `minecraft:mineable/${kind}`, entries: ids })) }] })
+  // A warped trapdoor, which copper trapdoors are shown as where there are none.
+  const trapdoor = { type: 7, material: 'mineable/axe' }
+  assert.equal(materialBy(tags, trapdoor, 'iron_pickaxe'), 'mineable/pickaxe')
+  assert.equal(materialBy(tags, trapdoor, 'iron_axe'), 'default')
+  assert.equal(materialBy(tags, trapdoor, 'shears'), 'mineable/axe')
+  assert.equal(materialBy(tags, trapdoor, undefined), 'mineable/axe')
+  assert.equal(materialBy(tags, { type: 5, material: 'plant;mineable/axe' }, 'stone_axe'), 'plant;mineable/axe')
+  assert.equal(materialBy(null, trapdoor, 'iron_pickaxe'), 'mineable/axe', 'before the tags are here, and up to 1.16.5')
+  assert.equal(dugByTool({ tags: [{ tagType: 'minecraft:item', tags: [] }] }), null)
 })
 
 /** A player at one block, which is back `after` ticks once it is broken, and takes `times[n]` to dig the nth time. */
