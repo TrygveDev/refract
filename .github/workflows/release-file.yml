@@ -49,10 +49,28 @@ defaults:
     shell: bash
 
 jobs:
+  # GitHub writes these on main at night (pages.yml), and a release links to those of its own commit. Nothing else begins when they are old.
+  pages:
+    name: The compatibility pages are up to date
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tests/harness/package-lock.json
+      - run: npm ci --prefix tests/harness --no-audit --no-fund
+      - run: node tests/harness/bin/compatibility.js --check
+
   # The libraries are built at the same time, from what `ci` compiled on main where nothing has changed since, and
   # the file job packs them when the others are done.
   windows:
     name: Windows library
+    needs: pages
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -86,6 +104,7 @@ jobs:
 
   linux-arm64:
     name: Linux ARM64 library
+    needs: pages
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
     steps:
@@ -122,6 +141,7 @@ jobs:
 
   file:
     name: refract.calcite
+    needs: pages
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -186,6 +206,7 @@ jobs:
 
   plan:
     name: Plan
+    needs: pages
     if: inputs.play
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -212,6 +233,7 @@ jobs:
   # played without any visits too.
   visits:
     name: Visits
+    needs: pages
     if: inputs.play
     uses: ./.github/workflows/real-client.yml
     with:
@@ -229,6 +251,7 @@ jobs:
   # Takes Refract from the same commit as the file, so it needn't wait for it.
   reads:
     name: Reads
+    needs: pages
     if: inputs.play
     uses: ./.github/workflows/reads.yml
     with:
