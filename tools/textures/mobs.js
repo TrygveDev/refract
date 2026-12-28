@@ -21,12 +21,13 @@ export const MOB_NUMBERS = 14200000
 export const CARRIER = 'leather_horse_armor'
 
 // A hurt mob has seven tenths of its color and three of red (`OverlayTexture`). A game can only make a model darker by a color (`RED` in likeness.calx), so these have
-// pictures of their own for that: all in the games that can't even do that, and in the others those that are too dark for it to be seen.
+// pictures of their own for that: all in the games that can't even do that, and in the others those that are too dark for it to be seen. So have those that shine all over.
 const HURT = [0xB3B3B3, 77]
 const DARK = `warden/warden sniffer/sniffer sniffer/snifflet tadpole/tadpole illager/evoker illager/pillager illager/vindicator illager/illusioner illager/ravager
   strider/strider strider/strider_baby strider/strider_cold strider/strider_cold_baby wandering_trader/wandering_trader zombie/drowned zombie/drowned_outer_layer
   zombie/drowned_baby phantom/phantom cow/cow_warm_baby wolf/wolf_black wolf/wolf_black_baby camel/camel_husk cow/cow_temperate_baby cow/mooshroom_red_baby
   horse/horse_markings_blackdots_baby horse/horse_darkbrown_baby horse/horse_black_baby horse/horse_brown_baby horse/horse_chestnut_baby horse/horse_gray_baby
+  squid/squid_baby squid/glow_squid squid/glow_squid_baby illager/vex illager/vex_charging allay/allay
   horse/horse_creamy_baby horse/mule_baby horse/horse_zombie_baby cat/cat_all_black_baby cat/cat_black_baby rabbit/rabbit_black_baby villager/baby/swamp villager/baby/plains
   villager/baby/savanna zombie_villager/baby/swamp zombie_villager/baby/plains zombie_villager/baby/jungle zombie_villager/baby/savanna zombie_villager/baby/taiga`.split(/\s+/)
 
@@ -288,6 +289,8 @@ export const SHAPES = {
   nautilus_armor: { ...ON_A_SHELL, classes: ['animal/nautilus/NautilusArmorModel', ...NAUTILUS.classes], method: 'createBodyLayer' },
   nautilus_saddle: { ...ON_A_SHELL, classes: ['animal/nautilus/NautilusSaddleModel', ...NAUTILUS.classes], method: 'createSaddleLayer' },
   happy_ghast_baby: { ...GHAST, given: [true, { grow: 0 }] },
+  squid: { classes: ['animal/squid/SquidModel'], method: 'createBodyLayer', bones: ['body', ...TENTACLES.slice(0, 8)] },
+  squid_baby: { classes: ['animal/squid/BabySquidModel', 'animal/squid/SquidModel'], method: 'createBodyLayer', bones: ['body', ...TENTACLES.slice(0, 8)] },
   happy_ghast_harness: { classes: ['animal/ghast/HappyGhastHarnessModel'], method: 'createHarnessLayer', given: [false], bones: ['goggles'] },
   cow_cold: { ...FOUR_LEGS, classes: ['animal/cow/ColdCowModel', ...COW] },
   cow_warm: { ...FOUR_LEGS, classes: ['animal/cow/WarmCowModel', ...COW] },
@@ -503,6 +506,9 @@ export const TYPES = {
   chicken: { says: 'variant', baby: true, among: ['chicken_variant', ...CLIMATES] },
   sulfur_cube: { baby: true, like: 'cube' },
   cushion: { says: 'color', like: 'cushion' },
+  squid: { baby: true, like: 'squid' },
+  // It is dark for some seconds after it was hit.
+  glow_squid: { baby: true, like: 'squid', also: [['dark_ticks_remaining', 'over', 5, 1]] },
   drowned: { baby: true, like: 'zombie' },
   piglin: { baby: true, like: 'piglin' },
   piglin_brute: { like: 'piglin' },
@@ -706,7 +712,7 @@ export const LOOKS = [
   // One out of lava is cold.
   ...['strider', 'strider_cold'].flatMap((picture, kind) => ['', '_baby'].map(age => ({ type: 'strider', kinds: [kind], baby: !!age, since: 735, shadow: age ? 0.25 : 0.5, layers: [{ shape: `strider${age}`, picture: `strider/${picture}${age}` }] }))),
   { type: 'warden', kinds: [0], since: 759, shadow: 0.9, layers: [{ shape: 'warden', picture: 'warden/warden' }, { shape: 'warden_glow', picture: 'warden/warden_bioluminescent_layer', shines: true }] },
-  { type: 'allay', kinds: [0], since: 759, shadow: 0.4, layers: [{ shape: 'allay', picture: 'allay/allay' }] },
+  { type: 'allay', kinds: [0], since: 759, shadow: 0.4, layers: [{ shape: 'allay', picture: 'allay/allay', shines: true }] },
   ...['temperate', 'warm', 'cold'].map((climate, kind) => ({ type: 'frog', kinds: [kind], since: 759, shadow: 0.3, layers: [{ shape: 'frog', picture: `frog/frog_${climate}` }] })),
   { type: 'pillager', kinds: [0], since: 477, shadow: 0.5, layers: [{ shape: 'pillager', picture: 'illager/pillager' }] },
   { type: 'wandering_trader', kinds: [0], since: 477, shadow: 0.5, layers: [{ shape: 'wandering_trader', picture: 'wandering_trader/wandering_trader' }] },
@@ -766,6 +772,9 @@ export const LOOKS = [
   ...['red', 'brown'].map((color, kind) => ({ type: 'mooshroom', kinds: [kind], baby: true, since: YOUNG, shadow: 0.35, layers: [{ shape: 'cow_baby', picture: `cow/mooshroom_${color}_baby` }] })),
   ...[['brown', 0], ['white', 1], ['black', 2], ['white_splotched', 3], ['gold', 4], ['salt', 5], ['caerbannog', 99]].map(([color, kind]) =>
     ({ type: 'rabbit', kinds: [kind], baby: true, since: YOUNG, shadow: 0.15, layers: [{ shape: 'rabbit_baby', picture: `rabbit/rabbit_${color}_baby` }] })),
+  // Up to 1.16.5 the grown one is a squid. The two share their models, also those in red: it is hurt while it still shines.
+  ...['', '_baby'].flatMap(age => [1, 0].map(kind => ({ type: 'glow_squid', kinds: [kind], baby: !!age, since: 755, shadow: age ? 0.35 : 0.7, layers: [{ shape: `squid${age}`, picture: `squid/glow_squid${age}`, ...!kind && { shines: true } }] }))),
+  { type: 'squid', kinds: [0], baby: true, since: YOUNG, shadow: 0.35, layers: [{ shape: 'squid_baby', picture: 'squid/squid_baby' }] },
   { type: 'ocelot', kinds: [0], baby: true, since: YOUNG, shadow: 0.2, layers: [{ shape: 'cat_baby', picture: 'cat/ocelot_baby' }] },
   ...CATS.flatMap((cat, kind) => [[0, 'cat_baby'], [CAT_TAME, 'cat_baby', 'cat_collar_baby'], [CAT_TAME + CAT_SITS, 'cat_sitting_baby', 'cat_collar_sitting_baby']].map(([adds, shape, collar]) => ({
     type: 'cat',
@@ -861,7 +870,7 @@ const SADDLE = 7
  * from how high up in blocks (`HappyGhastModel.setupAnim`).
  */
 const GEAR = [
-  ...COLORS.map(color => ({ types: ['happy_ghast'], slot: BODY, item: `${color}_harness`, fits: [0.9375, 2.004], layers: [{ shape: 'happy_ghast_harness', picture: `equipment/happy_ghast_body/${color}_harness` }] })),
+  ...COLORS.map(color => ({ types: ['happy_ghast'], slot: BODY, item: `${color}_harness`, fits: [0.9375, 2.004], layers: [{ shape: 'happy_ghast_harness', picture: `equipment/happy_ghast_body/${color}_harness`, around: true }] })),
   ...['copper', 'iron', 'gold', 'diamond', 'netherite'].map(of => ({
     types: NAUTILI,
     slot: BODY,
@@ -880,9 +889,6 @@ const GEAR = [
 ]
 
 const shapeNames = Object.keys(SHAPES)
-
-// Those with a part that would have to be larger than an armor stand can wear it.
-const LARGE = ['happy_ghast']
 
 // What a layer's picture is called in a pack.
 const calledAs = ({ picture, color }) => picture.replace(/^(\w+)\/(?=\1)/, '').replaceAll('/', '_') + (color === undefined ? '' : `_${color.toString(16)}`)
@@ -961,7 +967,7 @@ const times = (a, b) => [16, 8, 0].reduce((all, by) => all * 256 + Math.round((a
  * What the plugin makes of a shape: the model of bone `part` with the picture `picture`, which is `file` in the jar, or the `sheet` that says where all of them are
  * joined. `worn` is 1 for the head of an armor stand, 2 more in a game that draws what it wears from behind too (up to 1.14.4, whose `LivingEntityRenderer` turns
  * culling off), 4 more in one that takes only square pictures and no color (up to 1.13.2), 8 more in one that lights a stand without a size by the brightest place it would reach
- * (from 1.16.2 on, `ArmorStand.getLightProbePosition`), and 16 more for what shines, which lies on something of the same shape. 32 more is a boat for the game of `protocol`. And 64 alone is what a
+ * (from 1.16.2 on, `ArmorStand.getLightProbePosition`), and 16 more for what shines, which lies on something of the same shape, and for what is `around` something that a display makes smaller for it (`fits`). 32 more is a boat for the game of `protocol`. And 64 alone is what a
  * display shows without shade on its sides (`UNSHADED` in engine/textures/bones.calx).
  */
 export function made (name, picture, part, file, worn = 0, protocol) {
@@ -1011,7 +1017,7 @@ export function dressMobs (pack, client, newest) {
   const firsts = new Map()
   const known = new Map()
   // Puts the models of a family into the pack, with its pictures times `color`, and in `red` if it is hurt.
-  const modelsOf = ({ models, layer: { shines, runs, unshaded } }, color, red) => models.map(({ shape, part, picture }) => {
+  const modelsOf = ({ models, layer: { shines, around, runs, unshaded } }, color, red) => models.map(({ shape, part, picture }) => {
     const { bones, afloat } = SHAPES[shape]
     if (afloat && part - bones.length > wornBoats(bones, seatsOf(protocol))) return undefined
     const short = calledAs({ picture, color })
@@ -1029,18 +1035,18 @@ export function dressMobs (pack, client, newest) {
     const model = `refract:item/mob/${shape}/${n ? `${n}_` : ''}${part}`
     const first = firsts.get(`${shape}/${part}`) ?? model
     firsts.set(`${shape}/${part}`, first)
-    pack.files.set(`assets/refract/models/${model.slice(8)}.json`, first === model ? made(shape, name, part, file, unshaded ? 64 : stands && shines ? how + 16 : how, protocol) : text({ parent: first, textures: { 0: name } }))
+    pack.files.set(`assets/refract/models/${model.slice(8)}.json`, first === model ? made(shape, name, part, file, unshaded ? 64 : stands && (shines || around) ? how + 16 : how, protocol) : text({ parent: first, textures: { 0: name } }))
     if (afloat && part === bones.length + 1 && first === model) {
       for (let bone = 0; bone <= bones.length; bone++) pack.files.set(`assets/refract/models/item/mob/${shape}/${bone}.json`, made(shape, name, bone, file, how, protocol))
       if (afloat.dry) pack.files.set(`assets/refract/textures/${DRY.slice(8)}.png`, faint('textures/block/spruce_planks.png', 28))
     }
     return model
   }).filter(Boolean)
-  // Puts those of some layers into it, and gives the layers as the engine has them. What a mob wears isn't red with it, and what shines stays as it is.
+  // Puts those of some layers into it, and gives the layers as the engine has them. What a mob wears isn't red with it, and eyes that shine stay as they are.
   const drawn = (layers, isWorn = false) => layers.map(layer => {
     const { shape, picture, color, shines, dyed, family, placed } = layer
     const stays = dyed === 'collar'
-    const reddens = (wears || DARK.includes(picture)) && !shines && !stays && !isWorn && !SHAPES[shape].afloat
+    const reddens = (DARK.includes(picture) || (wears && !shines)) && !stays && !isWorn && !SHAPES[shape].afloat
     const as = { shape: shapeNames.indexOf(shape), shines, dyed: !!dyed, reddens, stays, placed }
     if (!family) return as
     if (!known.has(family)) {
@@ -1052,7 +1058,7 @@ export function dressMobs (pack, client, newest) {
     return { ...as, ...known.get(family) }
   })
   for (const { type, kinds, baby = false, since, displays, shadow, high, layers } of looks) {
-    if (own >= since || (stands && (displays || layers.some(l => LARGE.includes(l.shape))))) continue
+    if (own >= since || (stands && displays)) continue
     const shown = drawn(layers)
     for (const kind of kinds) pack.mobs.push({ type, kind, baby, shadow, high, layers: shown, gear: [] })
   }

@@ -10,8 +10,10 @@ import pipeline.{Atlas, Mode, Output, Translator}
 import refract.{atlas}
 import state.{Bound, State}
 import std.java.math.{acos, sin}
+import textures.bones.{Vec}
 import textures.looks.{Fit, Gear, How, INSIDE, Layer, MOB_BASE, Mob}
 import textures.walks.{Walk}
+import turning.{PI, turned}
 import wire.{Reader, Writer, to_hex}
 
 const SERVER: i32 = 779
@@ -40,6 +42,9 @@ fn a_cube() -> List<u8> { return a_sheet_of([(0, 0, 0.0, 0.0, 0.0), (0, 0, 0.5, 
 
 // A harness, whose goggles are half a block high around their joint.
 fn a_harness() -> List<u8> { return a_sheet_of([(0, 0, 0.0, 0.0, 4.0), (0, 6, 2.5, -0.25, 0.25)], Walk {}) }
+
+// A squid: a body, and a tentacle that is joined half a block below its middle.
+fn a_squid() -> List<u8> { return a_sheet_of([(0, 0, 0.0, 0.0, 0.0), (0, 0, 1.0, -0.5, 0.5), (0, 8, 0.5, -1.1, 0.0)], Walk {}) }
 
 // By its bones: which it hangs on, what it does, how high up it is joined, and from where to where it goes from there.
 fn a_sheet_of(bones: List<(u8, u8, f32, f32, f32)>, walk: Walk, acts: List<Walk> = []) -> List<u8> {
@@ -72,7 +77,7 @@ fn by_wear(l: mut Layer) {
     if l.number == INSIDE { return }
     l.number = 2 * (l.number - MOB_BASE) + 1
     l.item = 1073
-    l.reddens = not l.shines and not l.stays
+    l.reddens = l.reddens or not (l.shines or l.stays)
 }
 
 // How a client tells the models apart.
@@ -131,6 +136,8 @@ fn looks_of(protocol: i32) -> List<Mob> {
     looks.push(Mob { kind: kind_of("fox"), look: 1, shadow: 0.4, high: 0.7, layers: [Layer { shape: 0, shines: false, family: 6, places: 0x3210, number: MOB_BASE + 210 }] })
     looks.push(Mob { kind: kind_of("fox"), look: 3, shadow: 0.4, high: 0.7, layers: [Layer { shape: 0, shines: false, family: 6, places: 0x2150, number: MOB_BASE + 210 }] })
     for (look, number) in [(0, 216), (65536, 220), (7 * 65536 + 14 * 16777216, 224)] { looks.push(Mob { kind: kind_of("tropical_fish"), look: look, shadow: 0.2, high: 0.4, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + number }] }) }
+    // A squid that glows and is dark after a hit.
+    for look in 0..2 { looks.push(Mob { kind: kind_of("glow_squid"), look: look, shadow: 0.7, high: 0.8, layers: [Layer { shape: 4, shines: look == 0, reddens: true, number: MOB_BASE + 236 }] }) }
     // A boat with one oar, which armor stands show on every version (`boats`).
     looks.push(Mob { kind: kind_of("poplar_boat"), look: 0, shadow: 0.8, high: 0.5625, layers: [Layer { shape: 2, shines: false, number: MOB_BASE + 240 }] })
     // Up to 1.13.2 the models are looks of an item that wears out, and those in red come behind them.
@@ -143,7 +150,7 @@ fn looks_of(protocol: i32) -> List<Mob> {
     return looks
 }
 
-fn sheets_with(walk: Walk, acts: List<Walk> = []) -> List<u8> { return sheets_message([a_sheet(walk, acts), an_armed_sheet(), a_cube(), a_harness()]) }
+fn sheets_with(walk: Walk, acts: List<Walk> = []) -> List<u8> { return sheets_message([a_sheet(walk, acts), an_armed_sheet(), a_cube(), a_harness(), a_squid()]) }
 
 pub fn walking(protocol: i32, most: usize, walk: Walk, acts: List<Walk> = []) -> Client {
     let back = packet_names(SERVER, State.Play, Bound.Serverbound)
@@ -176,6 +183,13 @@ impl Client {
     pub fn looks_from(mut self, x: f64) {
         var w = Writer.new()
         for v in [x, 64.0, 0.0] { w.f64(v) }
+        var r = Reader.new(w.into_bytes())
+        self.m.stands(mut r)!
+    }
+
+    pub fn stands_at(mut self, x: f64, y: f64) {
+        var w = Writer.new()
+        for v in [x, y, 0.0] { w.f64(v) }
         var r = Reader.new(w.into_bytes())
         self.m.stands(mut r)!
     }
@@ -601,13 +615,13 @@ fn a_step_moves_the_carrier_alone_and_swings_the_legs() {
         for by in [1200, 0, 0] { w.i16(i16.wrap(by)) }
         w.u8(192)
         w.u8(0)
-        let turned = c.gets("entity_move_look", w)
-        assert(count(turned, "entity_look") == (if all_turn { 0usize } else if halts { 2 } else { 3 }), "{client}")
+        let around = c.gets("entity_move_look", w)
+        assert(count(around, "entity_look") == (if all_turn { 0usize } else if halts { 2 } else { 3 }), "{client}")
         // The mob's own is the first.
-        let steps = turned.filter(|p| p.0 == "entity_move_look")
+        let steps = around.filter(|p| p.0 == "entity_move_look")
         assert(steps.len() == (if halts { 2usize } else { 1 }), "{client}")
         if halts { assert(steps[1].1[5..] == [0u8, 0, 0, 0, 0, 0, 0, 192, 0], "{steps[1].1}") }
-        assert(count(turned, "entity_metadata") >= (if all_turn { 3usize } else { 1 }), "{client}")
+        assert(count(around, "entity_metadata") >= (if all_turn { 3usize } else { 1 }), "{client}")
     }
 }
 
@@ -1200,7 +1214,8 @@ fn one_that_sits_has_most_models_of_one_that_stands() {
     _ = c.spawns_a("fox", 1, 0.0)
     assert(models(c.gets("entity_metadata", one_entry_of(1, 18, 1, 1))) == [211, 212, 213])
     let sits = c.gets("entity_metadata", one_entry_of(1, 19, 0, 1))
-    assert(count(sits, "entity_destroy") == 1usize and models(sits) == [215, 211, 212], "{models(sits)}")
+    // Its parts are in the same places, so they only look another way.
+    assert(count(sits, "entity_destroy") == 0usize and models(sits) == [215, 211, 212], "{models(sits)}")
 }
 
 // The pack has 22 of 3072 kinds. Another looks like the one of them that is most like it.
@@ -1414,6 +1429,119 @@ fn a_harness_fits_and_its_goggles_come_down_for_a_rider() {
         let now = where(c.gets("set_passengers", ridden_by(5, if steers == 0 { [] } else { [steers, 17 - steers] })))
         assert(now.len() == 5usize and is_near(now[4][1], up) and is_near(now[4][3], turn), "{steers} {now}")
     }
+}
+
+// How the body and the tentacle of squid 5 are turned, each time they are told in so many ticks.
+fn swims(c: mut Client, ticks: i32) -> List<([f64; 4], [f64; 4])> {
+    var out = List<([f64; 4], [f64; 4])>()
+    for _ in 0..ticks {
+        let told = c.waits(1).filter(|p| p.0 == "entity_metadata").map(|p| posed(p.1))
+        if told.is_empty() { continue }
+        assert(told.len() == 2usize, "{told}")
+        var both: [[f64; 4]; 2] = [[0.0; 4], [0.0; 4]]
+        for i in 0usize..2 { for k in 0usize..4 { both[i][k] = f64(told[i][3 + k]) } }
+        out.push((both[0], both[1]))
+    }
+    return out
+}
+
+// How far the tentacle is spread, in degrees.
+fn spread(both: ([f64; 4], [f64; 4])) -> f64 {
+    var alike = 0.0f64
+    for k in 0usize..4 { alike += both.0[k] * both.1[k] }
+    return 2.0 * acos(alike.abs().min(1.0)) * 180.0 / PI
+}
+
+fn a_step(id: i32, by: [f64; 3]) -> Writer {
+    var w = Writer.new()
+    for n in [id, 0] { w.varint(n) }
+    for n in by { w.i16(i16.wrap(i32.saturate(n * 4096.0))) }
+    return w
+}
+
+@test
+fn a_squid_swims_with_strokes() {
+    var c = joined(766, 8usize)
+    _ = c.spawns_a("glow_squid", 5, 0.0)
+    _ = c.gets("entity_metadata", one_entry_of(5, 0, 0, 0))
+    for stroke in 0..2 {
+        // One takes 27 ticks, and as long as that nothing of it moves then.
+        let spreads = swims(mut c, 54).map(|both| spread(both))
+        assert(spreads.len() == 18usize, "{spreads}")
+        for i in 0usize..6 { assert(i == 0usize or spreads[i] > spreads[i - 1], "{stroke}: {spreads}") }
+        assert(spreads[5] > 40.0 and spreads[5] <= 45.01, "{stroke}: {spreads}")
+        for i in 9usize..18 { assert(spreads[i] < 0.5, "{stroke}: {spreads}") }
+        // The server says when it begins the next one, and nothing before that.
+        assert(swims(mut c, 9).all(|both| spread(both) < 0.5))
+        var w = Writer.new()
+        w.i32(5)
+        w.i8(19)
+        _ = c.gets("entity_status", w)
+    }
+}
+
+@test
+fn a_squid_is_tilted_to_where_it_swims() {
+    for (by, way) in [([0.0f64, 0.0, 0.3], [0.0f64, 0.0, 1.0]), ([0.0, 0.3, 0.0], [0.0, 1.0, 0.0]), ([0.0, -0.3, 0.0], [0.0, -1.0, 0.0]), ([0.0, 0.3, 0.3], [0.0, 0.707, 0.707])] {
+        var c = joined(766, 8usize)
+        _ = c.spawns_a("glow_squid", 5, 0.0)
+        _ = c.gets("entity_metadata", one_entry_of(5, 0, 0, 0))
+        var last = List<([f64; 4], [f64; 4])>()
+        for _ in 0..30 {
+            _ = c.gets("rel_entity_move", a_step(5, by))
+            last = swims(mut c, 3)
+        }
+        let top = turned(last[0].0, Vec { x: 0.0, y: 1.0, z: 0.0 })
+        assert((top.x - way[0]).abs() < 0.03 and (top.y - way[1]).abs() < 0.03 and (top.z - way[2]).abs() < 0.03, "{by}: {top.x} {top.y} {top.z}")
+    }
+}
+
+@test
+fn a_glow_squid_is_dark_for_a_while_after_a_hit() {
+    for client in [340, 754, 766] {
+        var c = joined(client, 8usize)
+        _ = c.spawns_a("glow_squid", 5, 0.0)
+        _ = c.gets("entity_metadata", one_entry_of(5, 0, 0, 0))
+        _ = c.waits(10)
+        // It says how many ticks are left, and shines again in the last ones. Both of its parts are told how bright they are and what they look like.
+        for (left, changes) in [(100u8, true), (60, false), (6, false), (5, true), (0, false)] {
+            let all = c.gets("entity_metadata", one_entry_of(5, 18, 1, left))
+            assert(count(all, "spawn_entity") == 0 and count(all, "entity_destroy") == 0, "{client}: {left}")
+            assert(count(all, "entity_metadata") + count(all, "entity_equipment") == (if changes { 5usize } else { 1 }), "{client}: {left}")
+        }
+    }
+}
+
+// The server says of the hit first, and in its next tick that the squid is dark. It stays bright if nobody was behind the hit.
+@test
+fn a_glow_squid_that_is_hurt_is_red_whether_it_shines_or_not() {
+    for (dark, anew) in [(false, false), (true, false), (true, true)] {
+        var c = joined(767, 8usize)
+        _ = c.spawns_a("glow_squid", 5, 0.0)
+        assert(models(c.gets("entity_metadata", one_entry_of(5, 0, 0, 0))) == [237, 238])
+        _ = c.waits(10)
+        assert(models(c.gets("damage_event", a_hit(5))) == [240, 241])
+        assert(models(c.waits(1)).is_empty())
+        if dark {
+            let all = c.gets("entity_metadata", one_entry_of(5, 18, 1, 100))
+            assert(count(all, "entity_destroy") == 0usize and models(all) == [240, 241], "{models(all)}")
+        }
+        // All of it comes anew with a name.
+        if anew {
+            let all = c.is_told(5, 0, "Inky", 0)
+            assert(count(all, "entity_destroy") == 1usize and models(all) == [237, 238, 240, 241], "{models(all)}")
+        }
+        // And it isn't red for longer than it would have been.
+        assert(models(c.waits(8)).is_empty(), "{dark} {anew}")
+        assert(models(c.waits(1)) == [237, 238], "{dark} {anew}")
+    }
+}
+
+fn a_hit(on: i32) -> Writer {
+    var w = Writer.new()
+    for n in [on, 1, 0, 0] { w.varint(n) }
+    w.bool(false)
+    return w
 }
 
 // How high the displays of a cube are told to be: its packets have that behind the ID and two numbers.

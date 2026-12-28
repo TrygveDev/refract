@@ -342,7 +342,7 @@ fn the_line_of_an_old_anvil_is_long_enough_for_what_has_no_length_of_its_own() {
 fn what_is_too_long_for_an_anvil_is_written_in_the_chat() {
     var t = translator()
     _ = asks(mut t, String(SHOP).replace(#"label:"How many""#, #"label:"How many",max_length:51"#))
-    assert(says(mut t, "refract answer 1.0") == ["How many: [write]</refract answer amount >", "Open the chat to click on that word."])
+    assert(says(mut t, "refract answer 1.0") == ["How many: [write]</refract answer amount >", "Open chat and click the yellow word."])
     let page = says(mut t, "refract answer amount 12 or so")
     assert(page.len() == 1usize and page[0].contains("How many: 12 or so [change]</refract answer 1.0>"), "{page}")
     assert(says(mut t, "refract answer 1.open") == page)
@@ -408,7 +408,7 @@ fn every_input_goes_into_a_command() {
     assert(says(mut t, "refract answer 1.4") == ["writes in Speed: 1 to 10", "0: 2", "2: 2", "free"])
     _ = types(mut t, "11")
     let back = does(mut t, "close_window", number(101))
-    assert(back.len() == 2usize and back[0] == "That has to be a number from 1 to 10." and back[1] == shown[1], "{back}")
+    assert(back.len() == 2usize and back[0] == "Enter a number from 1 to 10." and back[1] == shown[1], "{back}")
     // One without a label has the dialog's title.
     assert(says(mut t, "refract answer 1.5")[0] == "writes in Join")
     _ = does(mut t, "close_window", number(101))
@@ -418,7 +418,7 @@ fn every_input_goes_into_a_command() {
     _ = says(mut t, "refract answer 1.0")
     _ = says(mut t, "refract answer 1.2")
     for wrong in ["refract answer speed 11", "refract answer speed fast"] {
-        assert(says(mut t, wrong) == ["That has to be a number from 1 to 10.", "Speed: 2 [change]</refract answer speed 2>", "Open the chat to click on that word."])
+        assert(says(mut t, wrong) == ["Enter a number from 1 to 10.", "Speed: 2 [change]</refract answer speed 2>", "Open chat and click the yellow word."])
     }
     assert(says(mut t, "refract answer speed 3,6")[0].contains("Speed: 3.5 [change]"))
     assert(says(mut t, "refract answer why it's fun")[0].contains("it's [change]"))

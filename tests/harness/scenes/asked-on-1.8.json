@@ -6,7 +6,7 @@
     { "shot": "the message with the chat open" },
     { "chat": "[Make the folder]" },
     { "chat": "server-resource-packs" },
-    { "chat": "turn the textures on" },
+    { "chat": "[Turn on the pack]" },
     { "question": 1 },
     { "shot": "the pack is on" },
     { "command": "clear {player}" },

@@ -1171,7 +1171,7 @@ fn on_1_8_a_player_is_asked_in_the_chat() ! Error {
     assert(rig.remembered(String()) == ["chat", "chat", "chat", "block_change"] and not rig.t.holding())
     assert((try rig.shown()) == plain[usize.wrap(LITTER)] and rig.out.remember == none)
     let message = rig.chat()
-    assert(message.contains("crashes") and message.contains("\"/refract textures folder\"") and message.contains("\"/refract textures no\""), "{message}")
+    assert(message.contains("crashes if you accept a server pack") and message.contains("\"/refract textures folder\"") and message.contains("\"/refract textures no\""), "{message}")
     // The way with the folder. Nothing of it reaches the server.
     assert(rig.says(String("/refract textures folder")) == 0usize and rig.names().len() == 4usize)
     assert(rig.chat().contains("server-resource-packs") and rig.chat().contains("\"/refract textures on\""))
@@ -1305,7 +1305,7 @@ fn on_1_8_a_servers_own_pack_comes_first() {
     var rig = rig_told()
     _ = rig.remembered(String())
     assert(rig.server("add_resource_pack", theirs(Uuid { most: 1, least: 2 })) == ["resource_pack_send"])
-    assert(rig.says(String("/refract textures on")) == 0usize and rig.names() == ["chat"] and rig.chat().contains("of its own"))
+    assert(rig.says(String("/refract textures on")) == 0usize and rig.names() == ["chat"] and rig.chat().contains("only load one server pack"))
 }
 
 // A client with a pack of Refract's beneath the server's own, up to its answer: the answer comes before

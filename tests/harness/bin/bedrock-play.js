@@ -173,7 +173,7 @@ run(async () => {
       const line = `hello ${randomBytes(4).toString('hex')}`
       says(speaker, line)
       if (secure && speaker.protocol <= UNSIGNED) {
-        await check(`${speaker.name} isn't told why nobody hears them`, () => hears(speaker, 'only takes signed chat'))
+        await check(`${speaker.name} isn't told why nobody hears them`, () => hears(speaker, 'requires signed chat'))
         await check(`${speaker.name} was heard without a signature`, () => !everyone.some(p => p !== speaker && hears(p, line)), 0)
         continue
       }

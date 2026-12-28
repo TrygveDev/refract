@@ -332,10 +332,10 @@ fn end<H: Host>(h: mut H, now: mut Now, why: String) {
     h.rest()
     clear(mut h, now)
     if now.told != 0 {
-        h.warn("Players on older versions see the newer textures. What these are made of is missing, so beside a pack of the server's own and with the newer sounds some don't: {why}. Refract tries again when the server starts")
+        h.warn("Players on older versions see the newer textures, but some may miss them with a server pack or newer sounds. Missing source files ({why}). Refract will retry at startup")
         return
     }
-    h.warn("No newer textures for {if now.served != 0 { "some " } else { "" }}players on older versions, who see stand-ins: {why}. Refract tries again when the server starts")
+    h.warn("No newer textures for {if now.served != 0 { "some " } else { "" }}players on older versions. They see older blocks and items ({why}). Refract will retry at startup")
 }
 
 // Deletes what is only half there. A file that isn't there at all is as good.
@@ -474,7 +474,7 @@ fn listed<H: Host>(h: mut H, now: mut Now, finished: bool, answer: Answer) ! Err
 fn make<H: Host>(h: mut H, now: mut Now) ! Error {
     now.making = all(h.packs()) & ~now.made
     if now.whole == 0 and (now.making != 0 or h.keeps()) {
-        h.say("Fetching the textures of newer blocks and items from {recipe().version}'s client")
+        h.say("Fetching the textures for newer blocks and items from the Minecraft {recipe().version} client")
         try go(mut h, mut now, FETCHED, 0)
     } else if now.making == 0 {
         now.waits = 0
@@ -508,15 +508,15 @@ fn fetched<H: Host>(h: mut H, now: mut Now, part: usize, answer: Answer) ! Error
             return
         }
         if not answer.ok {
-            fail "fetching them failed: {answer.error}"
+            fail "the texture fetch failed: {answer.error}"
         }
     }
     // 206 is a part. A server that doesn't know ranges answers 200 with the whole file.
     if answer.status == 200 {
-        fail "the server they are fetched from gave the whole file and not the part asked for"
+        fail "the download server sent the whole file. Use a host that supports range requests"
     }
     if answer.status != 206 {
-        fail "the server they are fetched from answered {answer.status}"
+        fail "the download server returned HTTP {answer.status}"
     }
     let taken = try h.take(part, answer.data)
     now.failed = 0
@@ -677,7 +677,7 @@ fn served<H: Host>(h: mut H, now: mut Now, pack: usize, answer: Answer) ! Error 
     if not h.keeps() or now.wrong > AGAIN {
         fail "the pack {name} is damaged ({why})"
     }
-    h.warn("The resource pack {name} is damaged or was never finished ({why}). Refract makes it again")
+    h.warn("The resource pack {name} is damaged or incomplete ({why}). Refract will rebuild it")
     now.made &= ~bit(pack)
     now.asked &= ~bit(pack)
     now.served &= ~bit(pack)
@@ -1307,7 +1307,8 @@ fn a_fetch_that_fails_is_tried_again_for_a_while() {
         h.refuses = 100
         h.starts()
         let ticks = h.runs(2000)
-        assert(not h.looks and h.fetches == tries and h.log.len() == 2usize and h.log[1].contains("fetch"), "{with}: {h.fetches}, {h.log}")
+        let why = if with == 0 { String("texture fetch failed") } else if with == 200 { String("sent the whole file") } else { "returned HTTP {with}" }
+        assert(not h.looks and h.fetches == tries and h.log.len() == 2usize and h.log[1].contains(why), "{with}: {h.fetches}, {h.log}")
         assert(ticks < 400, "{ticks} ticks")
     }
 }

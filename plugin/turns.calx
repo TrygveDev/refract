@@ -64,7 +64,7 @@ fn named(number: u32) -> String {
 
 /// The answer with a job's `number` doesn't come.
 pub fn lost(g: GlobalCtx, number: u32) {
-    if let err(_) = g.log(LOG_LEVEL_INFO, "{named(number)} got no answer, as happens on a busy server. Refract takes it again ({number & 0xFFFFFF})") { return }
+    if let err(_) = g.log(LOG_LEVEL_INFO, "{named(number)} got no response. The server may be busy. Refract will retry ({number & 0xFFFFFF})") { return }
     let ok(now) = g.server_now_millis() else return
     var all = all_of(g, now)
     all.lost(number, now)

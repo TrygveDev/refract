@@ -19,7 +19,7 @@ const PROTOCOL = 47
 // What a 1.8 game can send in one line, a click's command included.
 const LONGEST_LINE = 100
 
-const WARNING = /1\.8\.7 to 1\.8\.9 has a bug\. The game crashes .* server-resource-packs\./
+const WARNING = /1\.8\.7 to 1\.8\.9 crashes if you accept a server pack without a folder named server-resource-packs\./
 const CLOSED = /closed last time/
 const ON = /Newer textures are on\./
 
@@ -144,7 +144,7 @@ const PLAYERS = {
       await p.click('[Make the folder]')
       p.check('no word about the folder', p.said(/name it exactly server-resource-packs/) === 1)
       p.check('the pack was offered too early', p.report.offers === 0)
-      await p.click('[I made it, turn the textures on]')
+      await p.click('[Turn on the pack]')
       await until(() => p.said(ON), 5000)
       p.check('the pack is not on after the click', p.report.offers === 1 && p.said(ON) === 1)
       return await p.wears(true)
@@ -159,7 +159,7 @@ const PLAYERS = {
       await p.click('[Download it myself]')
       const url = await p.click('[Download the pack]')
       p.check(`${url} is not the pack`, !!url && await sha1Of(url) === pack.sha1)
-      await p.click("[I'm using it now]")
+      await p.click('[I enabled the pack]')
       p.check('no answer', p.said(ON) === 1)
       return await p.wears(true)
     }
@@ -186,7 +186,7 @@ const PLAYERS = {
     if (first) {
       p.answer = 'crash'
       await p.click('[Make the folder]')
-      return await p.click('[I made it, turn the textures on]')
+      return await p.click('[Turn on the pack]')
     }
     p.check('offered again', p.report.offers === 0)
     p.check('not told why', p.said(CLOSED) === 1)
