@@ -96,7 +96,7 @@ function windowsPlayed () {
 
 /**
  * For each protocol what of the newest version it has: `blocks`, `items`, `mobs` and `sounds` as themselves for a player who said yes to
- * the pack, and in `use` what works the same way. `acts` has the blocks that act otherwise (`everyBlock`). Each is `{ count, of }`, or null where nothing counts it.
+ * the pack, and in `use` what works the same way, the items without the pack. `acts` has the blocks that act otherwise (`everyBlock`). Each is `{ count, of }`, or null where nothing counts it.
  * Where the pack is off all of it is without the pack, sounds too, and `withPack` has the same for who turned it on.
  */
 export function howMuch (acts) {
