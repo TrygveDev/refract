@@ -24,6 +24,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - **1.19 to 1.21.4**: with the pack, the frame around carrots, potatoes and nether wart fits how far they have grown. It was up to three pixels too low, so a click at the top of a plant went past it. Up to 1.21.1 one click no longer breaks a block of pale moss, which takes a moment to dig.
 - **Icicles look like icicles** on 1.19.4 to 1.21.8 too. They were dripstone there.
 - **Icicles and sulfur spikes that fall look like themselves** on 1.19.4 to 1.21.8 with the pack, and sulfur spikes up to 26.1.2. They were dripstone on their way down.
+- **Players up to 1.20.1 are no longer thrown out with "Timed out" as they come into the world** of a server with a resource pack of its own. It could happen to anyone who took more than 15 seconds to say yes and load it, more often the slower their connection.
 
 ## Picture
 
