@@ -932,6 +932,79 @@ export async function runSlowAnswer ({ protocols, task, plugin, calcite, logDir,
 }
 
 /**
+ * How long the game of `runStandstill` stands still: longer than the server waits for an answer, and not as long as it waits for a sign of life.
+ * It starts that long after a question of the server's, so the next one comes 3 seconds later. And how long it plays on after that.
+ */
+const STANDS = 25000
+const AFTER_QUESTION = 12000
+const PLAYS_ON = 35000
+/** Within which time the server must have let go a player it hears nothing from: Calcite waits 30 seconds, whatever Refract answers. */
+const LETS_GO = 33000
+
+/**
+ * A game up to 1.12.2 stands still while it loads the pack it is offered: it says that it has it as soon as that is fetched, and then reads and
+ * sends nothing until it is loaded (engine/steps/s340_393/standstill.calx). The world, which Refract keeps back until
+ * that word, comes in the middle of it. Two players of each of `protocols` at once: one whose game takes 25 seconds, who must stay, and one who is
+ * never heard of again, whom the server must let go in time.
+ */
+export async function runStandstill ({ protocols, task, plugin, calcite, logDir, log }) {
+  const { backend: port } = portsFor(task)
+  fs.mkdirSync(logDir, { recursive: true })
+  const report = { ok: false, runs: [] }
+  const backend = await startCalcite({ port, plugin, calcite, copyLogTo: path.join(logDir, 'server.log'), pluginConfig: 'newer_textures_1_8 = true\n' })
+  const visit = async (protocol, wakes) => {
+    const run = { protocol, answer: `${gameVersionOf(protocol)}, ${wakes ? 'stands still for 25 s' : 'is never heard of again'}`, problems: [], parseErrors: [], handlerErrors: [] }
+    const username = `${wakes ? 'Slow' : 'Gone'}${protocol}`
+    const client = new MineflayerDriver({ port, protocol, username, trace: path.join(logDir, `${username}.txt`), report: run, log })
+    const lost = () => backend.proc.lines.find(l => l.includes(`${username} lost connection: `))
+    let [offer, questions] = [null, 0]
+    const joined = client.connect(75000)
+    joined.catch(() => {})
+    const { wire } = client
+    wire.on('keep_alive', () => questions++)
+    wire.on('resource_pack_send', asked => { offer = asked })
+    const says = result => wire.write('resource_pack_receive', { hash: offer.hash, result })
+    try {
+      if (!await until(() => offer, 10000)) throw new Error('was not asked about the pack')
+      says(3)
+      if (!await until(() => questions, 20000)) throw new Error('the server never asked whether it was there')
+      await sleep(AFTER_QUESTION)
+      says(0)
+      const { write } = wire
+      wire.write = () => {}
+      wire.socket.pause()
+      const [stood, before] = [Date.now(), questions]
+      const gone = await until(lost, wakes ? STANDS : LETS_GO)
+      run.stoodFor = Date.now() - stood
+      if (!wakes) {
+        if (!gone) run.problems.push(`still there after ${run.stoodFor} ms`)
+      } else {
+        if (gone) throw new Error(`gone after ${run.stoodFor} ms: ${gone}`)
+        wire.write = write
+        wire.socket.resume()
+        if (!await until(() => questions > before, 2000)) run.problems.push('the server did not ask meanwhile')
+        await joined
+        await sleep(PLAYS_ON)
+        client.alive()
+      }
+      run.problems.push(...faultLines(backend.proc.lines, username), ...run.parseErrors.map(e => `parse error: ${JSON.stringify(e)}`), ...run.handlerErrors.map(e => `handler: ${JSON.stringify(e)}`))
+    } catch (e) {
+      run.problems.push(e.message)
+    }
+    await client.quit()
+    return run
+  }
+  try {
+    if (!await until(() => backend.proc.lines.some(l => /Newer textures are ready/.test(l)), READY_WITHIN)) throw new Error('the plugin made no packs')
+    report.runs = await Promise.all(protocols.flatMap(protocol => [visit(protocol, true), visit(protocol, false)]))
+  } finally {
+    await backend.stop()
+  }
+  report.ok = report.runs.every(r => r.problems.length === 0)
+  return report
+}
+
+/**
  * Runs one protocol: the usual look first, then every answer, then a server with its own pack. With `packPlugin`, the test plugin
  * tests/harness/plugins/pack, also one with a plugin that brings files for the game.
  */

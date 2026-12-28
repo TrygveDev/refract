@@ -1260,6 +1260,10 @@ write on the first server, only the pieces to fetch, and the report says so. The
 it. The server waits for that before it lets them in, and a game leaves that hears nothing for 30 seconds, so the longest
 silence each bot met is measured.
 
+`--standstill 1.8.9,1.9.4,1.11,1.12.2` is about [games that read nothing while they load a pack](LEGACY_TEXTURES.md#2-other-packs-refusals-and-failures). Two bots of each version say that they have Refract's pack, 3 seconds before the server's next question, and from
+then on they neither read nor send. One wakes up after 25 seconds, answers what it was asked, and must still be there 35 seconds later. The other never does, and the server must let it go within 33 seconds. Without `standstill.calx` all eight
+were gone after 18 seconds, and with it four stay and four are let go after 30 (28 December, Calcite 1.0.2, on Windows). The nightly plays it on 1.9.4 and 1.12.2.
+
 ```sh
 bash tests/harness/plugins/build.sh pack
 node tests/harness/bin/textures.js --task <name> --clients 1.16.5,1.21.4 --fresh none --fetch none --no-asked --pack-plugin build/plugin/pack.calcite

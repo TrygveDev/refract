@@ -104,6 +104,14 @@ there, and a newer item would look like the owner's number 50. So the plugin rea
 | 1.20.3 and newer | As above, one question per pack | As above | Stays, with a word in the corner |
 
 - **Refract's offer never gets anyone kicked.** It is never required, and the server doesn't hear the answer.
+- **A game up to 1.12.2 reads nothing while it loads a pack.** Its main thread loads it as one of its tasks and holds the lock of their list until it is done, and the thread that reads the
+  connection needs that lock for nearly every packet (*read in the jars* of 1.8, 1.8.9, 1.9, 1.9.4, 1.11.2, 1.12 and 1.12.2, and *seen* in Mojang's own 1.9.2, 1.11 and 1.12.2, whose network thread was blocked in every
+  thread dump until the pack was loaded, run 52264278827). The server asks every 15 seconds whether the player is there and removes one who hasn't answered when it is time to ask again. So a slow computer was thrown out for the pack: 1.11 on
+  a machine of GitHub's that needed over 20 seconds (run 52255659682). Now Refract gives the server its answer from the player's yes until 30 seconds after the game says that it has the pack
+  (`engine/steps/s340_393/standstill.calx`). A game that fetches the pack for the first time says so when the download is done, which is when it begins to load it. **More than 30 seconds are still too many:**
+  Calcite also lets go whoever it has read nothing from for that long, whatever a plugin answers (`READ_TIMEOUT_NS` in its `src/server/network.calx`, 1.0.0 to 1.0.2 and the newest). So a game has 30 seconds, where it had 15 to 30
+  by when the last question came. The server's own pack comes before the player is in, so there the first question that goes unanswered comes 15 seconds into the load, and it was 30 before. A player whose connection is gone without a word
+  is let go after those 30 seconds (`textures.js --standstill`, on Calcite 1.0.2). From 1.13 on the list has no lock, and the game answers while it loads.
 - **It can cost the server's own pack later.** Up to 1.16.5 a remembered no is given to every later pack of
   that server without asking. With `require-resource-pack=true` Calcite then removes the player. This
   can only happen if the operator adds a pack after players have said no to Refract's.
@@ -605,6 +613,7 @@ install something, which is what Refract is there to avoid.
 | Limit in the game | 50 MB on 1.8.9, 100 MB on 1.16.5 |
 | Joining, no pack offered | No change |
 | Joining, answered at once | 25 to 90 ms from the offer to the first chunk, with a bot on the same machine |
+| Loading in a real 1.9 to 1.13.2 | The game stands still, the first time for 5 to 18 s on GitHub's machines, which have no graphics card and two of these games each, and once for over 20 (run 52255659682). In 0.3.0 it was 3 to 13 (run 51536623826). What grew most is the area of the pictures: with the game's own it is about 2.0 times 2048x1024 on 1.9 to 1.10.2, where it was 0.4, and 1.3 of that is the sheets of newer mobs, nearly half of them in red for a mob that is hurt. Up to 1.12.2 a game works out a smaller copy of each picture four times over, dot by dot and as slowly where there is nothing to see. That alone was 3 of 5 s on 1.9.2 and 1.12.2 in run 52264278827, by thread dumps, and next to nothing on the machine 1.11 had there. The pack of 0.3.0 took 2 s on both, with no such work in any dump (run 52264283098) |
 | Loading in a real 1.16.5 | 3 s from yes to loaded, on a CI runner without a graphics card, most of it the game reloading its own resources. That grows with the player's own packs |
 | Later joins | The file is kept under its hash or address and not downloaded again. The game still reloads |
 

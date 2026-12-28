@@ -9,7 +9,7 @@ import { runFetching } from '../lib/texture-fetch.js'
 import { runAsked } from '../lib/textures-asked.js'
 import { runEnded } from '../lib/textures-ended.js'
 import { runSounds, runSoundsWithOwn } from '../lib/textures-sounds.js'
-import { runEarly, runFirstStart, runFresh, runRestarts, runSlowAnswer, runTextures, runUpdate } from '../lib/textures.js'
+import { runEarly, runFirstStart, runFresh, runRestarts, runSlowAnswer, runStandstill, runTextures, runUpdate } from '../lib/textures.js'
 import { SEVERAL_PACKS } from '../lib/real-client/packs.js'
 import { PROTOCOLS, toProtocol } from '../lib/versions.js'
 
@@ -30,6 +30,9 @@ keeps, and with 1.8 bots that are asked in the chat. One server runs at a time.
                      and see that the next start makes the rest, whole and once
   --slow-answer <a,b>  also join a server with a resource pack of its own and take 35 seconds to answer,
                      all at once (default "none")
+  --standstill <a,b>  also join with a game that stands still for 25 seconds to load the pack it is offered,
+                     as those up to 1.12.2 can on a slow computer, and with one that is never heard of again,
+                     which the server must let go. All at once, a minute and a half after the packs are made (default "none")
   --empty <a,b>      also join a server that has just got Refract and stood empty until it paused
                      (default "none")
   --busy <a,b>       also join one on a machine that had far too much to do while the packs were made.
@@ -59,6 +62,7 @@ run(async () => {
     'update-from': { type: 'string' },
     'ended-from': { type: 'string' },
     'slow-answer': { type: 'string', default: 'none' },
+    standstill: { type: 'string', default: 'none' },
     empty: { type: 'string', default: 'none' },
     busy: { type: 'string', default: 'none' },
     tight: { type: 'string', default: 'none' },
@@ -112,6 +116,12 @@ run(async () => {
     log(`a slow answer about the server's own pack: ${slow.ok ? 'PASS' : 'FAIL'}`)
     for (const r of slow.runs) log(`  ${r.answer}: ${r.problems.length ? r.problems.slice(0, 6).join(' | ') : 'ok'}, longest silence ${r.silence} ms`)
   }
+  let still = { ok: true, runs: [] }
+  if (values.standstill !== 'none') {
+    still = await runStandstill({ protocols: values.standstill.split(',').map(v => toProtocol(v.trim())), task: slot, plugin, calcite: values.calcite, logDir: path.join(logDir, 'standstill'), log })
+    log(`a game that stands still while it loads a pack: ${still.ok ? 'PASS' : 'FAIL'}`)
+    for (const r of still.runs) log(`  ${r.answer}: ${r.problems.length ? r.problems.slice(0, 6).join(' | ') : 'ok'}, ${r.stoodFor ?? 0} ms`)
+  }
   const firstStarts = []
   for (const when of ['empty', 'busy', 'tight']) {
     if (values[when] === 'none') continue
@@ -153,7 +163,7 @@ run(async () => {
     log(`${c.protocol}: ${c.ok ? 'PASS' : 'FAIL'}${c.error ? ` ${c.error}` : ''}`)
     for (const r of c.runs) log(`  ${r.answer}: ${r.problems.length ? r.problems.slice(0, 6).join(' | ') : 'ok'} ${JSON.stringify(r.times)}`)
   }
-  const summary = { ok: fresh.ok && restarts.ok && updates.every(u => u.ok) && ended.every(e => e.ok) && slow.ok && firstStarts.every(f => f.ok) && sounds.ok && soundsWithOwn.ok && fetching.ok && clients.every(c => c.ok), logDir, fresh, restarts, updates, ended, slow, firstStarts, sounds, soundsWithOwn, fetching, clients }
+  const summary = { ok: fresh.ok && restarts.ok && updates.every(u => u.ok) && ended.every(e => e.ok) && slow.ok && still.ok && firstStarts.every(f => f.ok) && sounds.ok && soundsWithOwn.ok && fetching.ok && clients.every(c => c.ok), logDir, fresh, restarts, updates, ended, slow, still, firstStarts, sounds, soundsWithOwn, fetching, clients }
   writeJson(values.out, summary)
   return summary.ok ? 0 : 1
 })
