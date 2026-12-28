@@ -53,7 +53,7 @@
   {"up_to": "1.19.3", "from": "1.9", "what": "with the pack, some newer blocks look like older ones from 32 blocks away, or closer if there are many nearby", "how": "measured"},
   {"up_to": "1.19.3", "what": "the line below a mannequin's name is missing", "how": "its own game"},
   {"up_to": "1.19.3", "from": "1.14", "readme": "Without the resource pack, the smithing table opens as a hopper."},
-  {"up_to": "1.19.3", "from": "1.9", "what": "with the pack, newer mob models cast no shadow. Adult happy ghasts still look like older mobs", "how": "its own game"},
+  {"up_to": "1.19.3", "from": "1.9", "what": "with the pack, newer mob models cast no shadow. If you sit or stand on a happy ghast, you see an older mob instead", "how": "its own game"},
   {"up_to": "1.19.3", "what": "without the pack, shelves look like open trapdoors made of the same wood", "how": "measured"},
   {"up_to": "1.19.3", "what": "tridents, spyglasses and dragon heads hover and spin in front of shelves like dropped items. With the pack, spears do too", "how": "measured"},
   {"up_to": "1.19.3", "from": "1.9", "what": "on shelves, tools and shields look too large, blocks slightly too small and beds half size. Items disappear too soon at the bottom of the screen", "how": "measured"},

@@ -15,6 +15,8 @@ pub struct Class {
     methods: List<Method>
     // The method each `invokedynamic` ends up in, by its bootstrap number: the constant that names it.
     lambdas: List<usize>
+    // And the first thing each is given.
+    joins: List<usize>
 }
 
 struct Method {
@@ -94,7 +96,7 @@ impl Class {
             _ = try c.take(bytes, len)
             if tag == LONG or tag == DOUBLE { constants.push(0) }
         }
-        var out = Class { bytes: bytes, constants: constants, name: String(), parent: String(), methods: [], lambdas: [] }
+        var out = Class { bytes: bytes, constants: constants, name: String(), parent: String(), methods: [], lambdas: [], joins: [] }
         _ = try c.take(out.bytes, 2)
         out.name = try out.named(try c.u16(out.bytes))
         out.parent = try out.named(try c.u16(out.bytes))
@@ -125,6 +127,8 @@ impl Class {
                 let given = try b.u16(out.bytes)
                 let first = try b.take(out.bytes, given * 2)
                 out.lambdas.push(if given == 3 { usize(u16_be(out.bytes, first + 2)) } else { 0 })
+                // A text that is put together has what it looks like first.
+                out.joins.push(if given > 0 { usize(u16_be(out.bytes, first)) } else { 0 })
             }
         }
         return out
@@ -201,6 +205,15 @@ impl Class {
         if which >= self.lambdas.len() or self.lambdas[which] == 0 { return (descriptor, Member { owner: String(), name: String(), descriptor: String() }) }
         let handle = try self.constant_of(self.lambdas[which], 1 << 15)
         return (descriptor, try self.member(usize(u16_be(self.bytes, handle + 1))))
+    }
+
+    /// The text that the `invokedynamic` with constant `n` puts together, with a 1 where each of what it takes goes, or none if it does something else.
+    pub fn recipe(self, n: usize) -> String? ! String {
+        let at = try self.constant_of(n, 1 << 18)
+        let (name, _) = try self.name_and_type(usize(u16_be(self.bytes, at + 2)))
+        let which = usize(u16_be(self.bytes, at))
+        if name != "makeConcatWithConstants" or which >= self.joins.len() { return none }
+        return some(try self.text(usize(u16_be(self.bytes, try self.constant_of(self.joins[which], 1 << STRING)))))
     }
 
     fn name_and_type(self, n: usize) -> (String, String) ! String {

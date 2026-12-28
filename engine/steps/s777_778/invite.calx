@@ -28,7 +28,7 @@ const FOLDER_NAME: str = "server-resource-packs"
 /// The first message, and what `/refract textures` answers.
 pub fn invitation() -> List<Tag> {
     return [
-        line([gold("Newer blocks and items can look like themselves here, with a small texture pack.")]),
+        line([gold("Use a small resource pack to see newer textures on blocks and items.")]),
         warning(),
         choices(),
     ]
@@ -37,7 +37,7 @@ pub fn invitation() -> List<Tag> {
 /// In place of the first line, when the game got as far as the pack last time and never said it had it.
 pub fn cut_short() -> List<Tag> {
     return [
-        line([gold("Your game closed last time before it had the texture pack. If it crashed, the folder "), white(FOLDER_NAME), gold(" is missing or has another name.")]),
+        line([gold("Your game closed last time before the pack loaded. If it crashed, check for "), white(FOLDER_NAME), gold(". The folder may be missing or have a different name.")]),
         choices(),
     ]
 }
@@ -45,26 +45,26 @@ pub fn cut_short() -> List<Tag> {
 /// The player put a pack in by hand, and this server has another one by now.
 pub fn out_of_date() -> List<Tag> {
     return [
-        line([gold("There is a new version of the texture pack you downloaded for this server.")]),
+        line([gold("Download the new version of this server's resource pack.")]),
         choices(),
     ]
 }
 
 pub fn folder() -> List<Tag> {
     return [
-        line([gold("1. "), white("Press Esc, then Options, Resource Packs, Open resource pack folder.")]),
-        line([gold("2. "), white("In the window that opens, go up one folder. You see folders such as saves and logs there.")]),
-        line([gold("3. "), white("Make a new folder there, and name it exactly "), named(), white(".")]),
-        line([gold("4. "), button("I made it, turn the textures on", command(ON), "green", "Only when the folder is there."), white(" Then say yes when your game asks.")]),
+        line([gold("1. "), white("Press Esc. Click Options, Resource Packs, then Open resource pack folder.")]),
+        line([gold("2. "), white("Go up one folder. Look for saves and logs.")]),
+        line([gold("3. "), white("Create a folder here and name it exactly "), named(), white(".")]),
+        line([gold("4. "), button("Turn on the pack", command(ON), "green", "Create the folder first."), white(" Then choose Yes in the game.")]),
     ]
 }
 
 pub fn download(url: String) -> List<Tag> {
     return [
-        line([gold("1. "), button("Download the pack", open(url), "green", "Opens your browser."), white(" and leave it as a zip file.")]),
-        line([gold("2. "), white("Press Esc, then Options, Resource Packs, Open resource pack folder. Put the file there.")]),
-        line([gold("3. "), white("Back in the game, click the arrow on the pack so it moves to the right, then Done.")]),
-        line([gold("4. "), button("I'm using it now", command(HAND), "green", "The server then sends you the newer looks.")]),
+        line([gold("1. "), button("Download the pack", open(url), "green", "Opens your browser."), white(". Keep the zip file as it is.")]),
+        line([gold("2. "), white("Press Esc. Click Options, Resource Packs, then Open resource pack folder. Put the zip file there.")]),
+        line([gold("3. "), white("Click the arrow to move the pack to the right. Click Done.")]),
+        line([gold("4. "), button("I enabled the pack", command(HAND), "green", "Click after you enable the pack.")]),
     ]
 }
 
@@ -74,50 +74,50 @@ pub fn done() -> List<Tag> {
 }
 
 pub fn already() -> List<Tag> {
-    return [line([green("Newer textures are on already.")])]
+    return [line([green("Newer textures are already on.")])]
 }
 
 /// The game said no to the pack: the player did, or it remembers a no for this server.
 pub fn declined() -> List<Tag> {
-    return [line([gold("Your game said no to the pack. "), white("To change that: Multiplayer, pick this server, Edit, and set Server Resource Packs to Enabled. Then join and type /{COMMAND} {ON}")])]
+    return [line([gold("Enable server packs to try again. "), white("In Multiplayer, select this server, click Edit and set Server Resource Packs to Enabled. Rejoin and type /{COMMAND} {ON}")])]
 }
 
 pub fn failed() -> List<Tag> {
-    return [line([gold("Your game could not download the pack. "), white("It tries again the next time you join.")])]
+    return [line([gold("Rejoin to try again. "), white("The pack download failed.")])]
 }
 
 pub fn refused() -> List<Tag> {
-    return [line([white("All right. If you change your mind, type /{COMMAND}")])]
+    return [line([white("Type /{COMMAND} if you change your mind.")])]
 }
 
 /// The server or a plugin has a pack of its own.
 pub fn others() -> List<Tag> {
-    return [line([gold("This server has a texture pack of its own, and Minecraft 1.8 can only use one from a server.")])]
+    return [line([gold("This server already has a pack of its own. Minecraft 1.8 can only load one server pack.")])]
 }
 
 fn warning() -> Tag {
     return line([
-        colored("Careful: ", "red"),
-        white("Minecraft 1.8.7 to 1.8.9 has a bug. The game crashes on a server's pack if it has no folder named "),
+        colored("Create the folder first. ", "red"),
+        white("Minecraft 1.8.7 to 1.8.9 crashes if you accept a server pack without a folder named "),
         colored(FOLDER_NAME, "yellow"),
-        white(". Make that folder first, or download the pack yourself."),
+        white(". Or download the pack yourself."),
     ])
 }
 
 fn choices() -> Tag {
     return line([
-        button("Make the folder", command(FOLDER), "green", "Shows how. Then the server can give you the pack."),
+        button("Make the folder", command(FOLDER), "green", "Show how to create the folder and get the pack."),
         white(" "),
-        button("Download it myself", command(DOWNLOAD), "aqua", "Needs no folder. Shows how."),
+        button("Download it myself", command(DOWNLOAD), "aqua", "Show how to install the pack without the folder."),
         white(" "),
-        button("No thanks", command(NO), "gray", "Everything stays as it is, and you aren't asked again."),
+        button("No thanks", command(NO), "gray", "Keep the old textures and stop asking."),
     ])
 }
 
 // The folder's name. A click puts it in the chat's line, where it can be copied.
 fn named() -> Tag {
     let event = compound([("action", text("suggest_command")), ("command", text(FOLDER_NAME))])
-    return clickable(FOLDER_NAME, event, "yellow", "Click to put the name in your chat line. Copy it with Ctrl+A and Ctrl+C.")
+    return clickable(FOLDER_NAME, event, "yellow", "Click to put the name in chat. Press Ctrl+A, then Ctrl+C to copy it.")
 }
 
 fn command(word: str) -> Tag {

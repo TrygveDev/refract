@@ -19,6 +19,8 @@ struct Written {
     constants: Writer
     count: usize = 0
     code: Writer
+    // What the text looks like that it puts together, if it does.
+    joins: usize = 0
 }
 
 impl Written {
@@ -142,6 +144,7 @@ impl Written {
         let name = me.class("test/Model")
         let parent = me.class("java/lang/Object")
         let (method, descriptor, code) = (me.text(called), me.text("()Ltest;"), me.text("Code"))
+        let boot = me.text("BootstrapMethods")
         var w = Writer.new()
         w.raw([0xCA, 0xFE, 0xBA, 0xBE, 0, 0, 0, 65])
         w.u16(u16.wrap(me.count + 1))
@@ -153,8 +156,17 @@ impl Written {
         for n in [8u16, 3] { w.u16(n) }
         w.i32(i32.wrap(body.len()))
         w.raw(body)
-        // Nothing it catches, and nothing more of the method and the class.
-        for _ in 0..3 { w.u16(0) }
+        // Nothing it catches, and nothing more of the method.
+        for _ in 0..2 { w.u16(0) }
+        if me.joins == 0 {
+            w.u16(0)
+            return w.into_bytes()
+        }
+        // One thing of the class: how it puts a text together, which has no number here.
+        w.u16(1)
+        w.u16(u16.wrap(boot))
+        w.i32(8)
+        for n in [1usize, 0, 1, me.joins] { w.u16(u16.wrap(n)) }
         return w.into_bytes()
     }
 }
@@ -211,6 +223,60 @@ fn a_larger_mob_keeps_its_feet_on_the_ground() ! String {
 fn a_call_nobody_knows_is_named() {
     let err(why) = read(a_mob("somethingNew"), 1.0) else panic("it was taken")
     assert(why.contains("somethingNew"), why)
+}
+
+// Arms all around, as a squid has them: each is named by its number and is where a cosine and a sine say.
+@test
+fn arms_in_a_ring_are_where_the_class_works_them_out() ! String {
+    var c = Written { constants: Writer.new(), code: Writer.new() }
+    let mesh = c.class("{GEOM}builders/MeshDefinition")
+    c.op(187, mesh)
+    c.code.u8(89)
+    c.call(183, "builders/MeshDefinition", "<init>", "()V")
+    c.code.u8(75)
+    for i in 0u8..4 {
+        c.code.u8(42)
+        c.call(182, "builders/MeshDefinition", "getRoot", "(){PART}")
+        // Its number, and the text with that in it.
+        c.code.raw([16, i])
+        let (named, told) = (c.text("makeConcatWithConstants"), c.text("(I)Ljava/lang/String;"))
+        let both = c.pair(12, named, told)
+        let what = c.pair(18, 0, both)
+        c.op(186, what)
+        c.code.raw([0, 0])
+        c.call(184, "builders/CubeListBuilder", "create", "(){PILE}")
+        for (which, by) in [("cos", 5.0f32), ("", 15.0), ("sin", 5.0)] {
+            if which == "" {
+                c.number(by)
+                continue
+            }
+            // A quarter of a round for each.
+            c.code.raw([16, i])
+            c.code.u8(135)
+            c.number(1.5707964)
+            c.code.u8(141)
+            c.code.u8(107)
+            c.member(184, 10, "java/lang/Math", which, "(D)D")
+            c.code.u8(144)
+            c.number(by)
+            c.code.u8(106)
+        }
+        c.call(184, "PartPose", "offset", "(FFF){POSE}")
+        c.call(182, "builders/PartDefinition", "addOrReplaceChild", "(Ljava/lang/String;{PILE}{POSE}){PART}")
+        c.code.u8(87)
+    }
+    c.code.u8(42)
+    c.code.raw([16, 64, 16, 32])
+    c.call(184, "builders/LayerDefinition", "create", "({MESH}II)L;")
+    c.code.u8(176)
+    let looks_like = c.text("arm\u{1}!")
+    c.joins = c.constant(8, [u8.wrap(looks_like >> 8), u8.wrap(looks_like)])
+    let s = try read(c.into_class(), 1.0)
+    assert(s.parts.len() == 5usize)
+    for (i, at) in [[5.0f32, 15.0, 0.0], [0.0, 15.0, 5.0], [-5.0, 15.0, 0.0], [0.0, 15.0, -5.0]].enumerate() {
+        assert(s.parts[i + 1].name == "arm{i}!", s.parts[i + 1].name)
+        for axis in 0usize..3 { assert((s.parts[i + 1].pose.at[axis] - at[axis]).abs() < 0.001, "{i}: {s.parts[i + 1].pose.at}") }
+    }
 }
 
 // A file that was cut off, or changed on its way, is refused and stops nothing else.

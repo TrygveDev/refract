@@ -24,6 +24,7 @@ struct Thing {
     arms: [List<f64>; 2] = [[], []]
     unseen: bool = false
     glows: bool = false
+    burns: bool = false
     small: bool = false
     has_size: bool = true
     stands: bool = false
@@ -77,6 +78,7 @@ impl Game {
                                 if index == 0 {
                                     thing.unseen = bits & 0x20 != 0
                                     thing.glows = bits & 0x40 != 0
+                                    thing.burns = bits & 0x01 != 0
                                 }
                                 if index == 15 {
                                     thing.small = bits & 0x01 != 0
@@ -367,6 +369,132 @@ fn a_mount_keeps_what_it_wears_when_it_is_hurt_and_ridden() ! Error {
 }
 
 // What is in the mob's hands, or 0.
+// It is four blocks wide, and the stand with its body in the middle: a game draws none that is out of sight, as it is for who looks down past it.
+@test
+fn a_squid_stays_in_one_piece_while_it_swims() ! Error {
+    for client in [107, 340, 754, 761] {
+        var (c, g) = (joined(client, 8usize), Game.new())
+        try g.takes(c.spawns_a("glow_squid", GOLEM, 0.0))
+        try g.takes(c.gets("entity_metadata", one_entry_of(GOLEM, 0, 0, 0)))
+        var (least, most, farthest) = (9.0f64, 0.0f64, 0.0f64)
+        for i in 0..150 {
+            // It goes ahead, then up, and then down.
+            if i % 3 == 0 { try g.takes(c.gets("entity_move_look", step(if i < 50 { [0.0, 0.0, 0.3] } else if i < 100 { [0.0, 0.3, 0.0] } else { [0.0, -0.3, 0.0] }, 0.0))) }
+            g.ticks()
+            try g.takes(c.waits(1))
+            if i < 6 { continue }
+            // Its tentacle is joined half a block below its middle. A stand goes straight to where it is next, so it cuts the corner a little when the squid turns right over.
+            let both = g.stands()
+            assert(both.len() == 2usize, "{client}")
+            var apart = 0.0f64
+            for axis in 0usize..3 { apart += (both[0].at[axis] - both[1].at[axis]) * (both[0].at[axis] - both[1].at[axis]) }
+            least = least.min(apart.sqrt())
+            most = most.max(apart.sqrt())
+            farthest = farthest.max((both[0].at[1] - both[1].at[1]).abs())
+        }
+        assert(least > 0.45 and most < 0.51 and farthest > 0.49, "{client}: {least} {most} {farthest}")
+    }
+}
+
+// The server says of a hit first, then that it was the end if it was, and in its next tick that the squid is dark.
+@test
+fn a_glow_squid_turns_dark_and_red_with_the_stands_it_has() ! Error {
+    for client in [107, 340, 754, 761] {
+        for dies in [false, true] {
+            var (c, g) = (joined(client, 8usize), Game.new())
+            try g.takes(c.spawns_a("glow_squid", GOLEM, 0.0))
+            try g.takes(c.gets("entity_metadata", one_entry_of(GOLEM, 0, 0, 0)))
+            for _ in 0..12 {
+                g.ticks()
+                try g.takes(c.waits(1))
+            }
+            let plain = g.stands().map(|s| s.wears.copy())
+            assert(plain.len() == 2usize and g.stands().all(|s| s.burns), "{client}")
+            var hurt = Writer.new()
+            for n in [GOLEM, 1, 0, 0] { hurt.varint(n) }
+            hurt.bool(false)
+            var all = c.gets("damage_event", hurt)
+            // It is red in the same tick, while it still shines.
+            assert(all.filter(|p| p.0 == "entity_equipment").len() == 2usize, "{client}")
+            if dies {
+                var end = Writer.new()
+                end.i32(GOLEM)
+                end.i8(3)
+                all.extend(c.gets("entity_status", end))
+            }
+            all.extend(c.waits(1))
+            all.extend(c.gets("entity_metadata", one_entry_of(GOLEM, 18, 1, 100)))
+            assert(all.all(|p| p.0 != "spawn_entity" and p.0 != "entity_destroy"), "{client}")
+            try g.takes(all)
+            for (i, s) in g.stands().enumerate() { assert(not s.burns and s.wears != plain[i], "{client} {dies}") }
+            for _ in 0..12 {
+                g.ticks()
+                try g.takes(c.waits(1))
+            }
+            // One that is dead stays red until it is gone.
+            for (i, s) in g.stands().enumerate() { assert(not s.burns and (s.wears != plain[i]) == dies, "{client} {dies}") }
+            if dies { continue }
+            try g.takes(c.gets("entity_metadata", one_entry_of(GOLEM, 18, 1, 5)))
+            for (i, s) in g.stands().enumerate() { assert(s.burns and s.wears == plain[i], "{client}") }
+        }
+    }
+}
+
+@test
+fn who_sits_on_a_happy_ghast_sees_its_stand_in() {
+    for client in [340, 754, 761] {
+        var c = joined(client, 8usize)
+        var login = Writer.new()
+        login.i32(9)
+        login.bool(false)
+        _ = c.gets("login", login)
+        _ = c.spawns_a("happy_ghast", 5, 0.0)
+        let count = |all: List<(String, List<u8>)>, name: str| all.count(|p| p.0 == name)
+        assert(count(c.gets("entity_metadata", one_entry_of(5, 0, 0, 0)), "spawn_entity") > 0, "{client}")
+        // Somebody else on it changes nothing, and the player does wherever they sit.
+        assert(count(c.gets("set_passengers", ridden_by(5, [8])), "entity_destroy") == 0usize, "{client}")
+        assert(count(c.gets("set_passengers", ridden_by(5, [8, 9])), "entity_destroy") == 1usize, "{client}")
+        assert(count(c.gets("set_passengers", ridden_by(5, [8])), "spawn_entity") > 0, "{client}")
+    }
+}
+
+@test
+fn who_stands_on_a_happy_ghast_sees_its_stand_in() ! Error {
+    for (client, all_the_same) in [(107, false), (340, false), (754, false), (761, false), (766, true)] {
+        var (c, g) = (joined(client, 8usize), Game.new())
+        try g.takes(c.spawns_a("happy_ghast", GOLEM, 0.0))
+        try g.takes(c.gets("entity_metadata", one_entry_of(GOLEM, 0, 0, 0)))
+        // Beside it, on it, close to its edge, over its edge, and on it again: where the player is, and whether they see the real one there.
+        for (x, y, real) in [(6.0f64, 64.0f64, true), (1.0, 68.0, false), (2.5, 68.0, false), (3.5, 68.0, true), (2.5, 68.0, true), (0.0, 68.0, false), (0.0, 80.0, true)] {
+            c.stands_at(x, y)
+            try g.takes(c.waits(12))
+            assert(not g.stands().is_empty() == (real or all_the_same), "{client}: {x} {y}")
+        }
+    }
+}
+
+@test
+fn a_happy_ghast_turns_as_a_whole_while_somebody_rides() ! Error {
+    for client in [340, 754] {
+        for (rider, turns) in [(8, true), (0, false)] {
+            var (c, g) = (joined(client, 8usize), Game.new())
+            try g.takes(c.spawns_a("happy_ghast", GOLEM, 0.0))
+            try g.takes(c.gets("entity_metadata", one_entry_of(GOLEM, 0, 0, 0)))
+            if rider != 0 { try g.takes(c.gets("set_passengers", ridden_by(GOLEM, [rider]))) }
+            var w = Writer.new()
+            w.varint(GOLEM)
+            for n in [1u8, 64, 0] { w.u8(n) }
+            try g.takes(c.gets("entity_look", w))
+            for _ in 0..8 {
+                g.ticks()
+                try g.takes(c.waits(1))
+            }
+            // The server says nothing of its head, which another mob would still have where it was.
+            assert(g.stands().all(|s| (s.yaw == 90.0) == turns), "{client} {rider} {g.stands()[0].yaw}")
+        }
+    }
+}
+
 fn in_hands(main: i32, other: i32) -> Writer {
     var w = Writer.new()
     w.varint(GOLEM)

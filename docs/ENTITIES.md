@@ -79,8 +79,9 @@ Two cases work differently.
 | Fox | 1.9 to 1.13.2 |
 | Frog | 1.9 to 1.18.2 |
 | Frostbite | 1.9 to 26.3 |
+| Glow Squid | 1.9 to 1.16.5 |
 | Goat | 1.9 to 1.16.5 |
-| Happy Ghast | 1.19.4 to 1.21.5 |
+| Happy Ghast | 1.9 to 1.21.5 |
 | Hoglin | 1.9 to 1.15.2 |
 | Husk | 1.9 to 1.9.4 |
 | Ice Ball | 1.14 to 26.3 |
@@ -126,10 +127,10 @@ Two cases work differently.
 | Zoglin | 1.9 to 1.15.2 |
 | Zombie Nautilus | 1.9 to 1.21.10 |
 
-On 1.9 to 1.19.3, only the young happy ghast looks like itself.
 On 1.9 to 1.21.11, only the young sheep looks like itself.
 On 1.9 to 1.21.11, only the young mooshroom looks like itself.
 On 1.9 to 1.21.11, only the young rabbit looks like itself.
+On 1.9 to 1.21.11, only the young squid looks like itself.
 On 1.9 to 1.21.11, only the young ocelot looks like itself.
 On 1.9 to 1.21.11, only the young cat looks like itself.
 On 1.9 to 1.21.11, only the young horse looks like itself.
@@ -161,6 +162,7 @@ On 1.16 to 1.21.11, only the young hoglin looks like itself.
 On 1.16 to 1.21.11, only the young zoglin looks like itself.
 On 1.17 to 1.21.11, only the young axolotl looks like itself.
 On 1.17 to 1.21.11, only the young goat looks like itself.
+On 1.17 to 1.21.11, only the young glow squid looks like itself.
 On 1.19.3 to 1.21.11, only the young camel looks like itself.
 On 1.20.5 to 1.21.11, only the young armadillo looks like itself.
 
