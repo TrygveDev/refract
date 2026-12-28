@@ -96,6 +96,9 @@ pub const SHEETS: str = "refract:sheets"
 /// The channel on which the host's part for blocks says that it is done with a question. The host's part for the connection takes it, but for one that comes too late.
 pub const HEARD: str = "refract:heard"
 
+/// The channel on which the host says that it can't send light by itself (`Ctx.resend_light`).
+pub const UNLIT: str = "refract:unlit"
+
 /// Its first answer, in place of an address, while the pack is being made.
 pub const BEING_MADE: str = "being made"
 
@@ -241,6 +244,13 @@ pub fn wake_message(last: bool) -> List<u8> {
     var w = Writer.new()
     w.string(String(WAKE), MAX_STRING)
     w.bool(last)
+    return w.into_bytes()
+}
+
+/// What the host says when it was asked for light and has none but that of a chunk (`lights`).
+pub fn unlit_message() -> List<u8> {
+    var w = Writer.new()
+    w.string(String(UNLIT), MAX_STRING)
     return w.into_bytes()
 }
 
@@ -672,6 +682,8 @@ impl Handler<Store> for Told {
             if try ctx.r.bool() { ctx.woke() }
             // Step s773_774 has something due too, and takes it.
             if ctx.words.client < SPEARS_FROM { ctx.pass() }
+        } else if channel == UNLIT {
+            ctx.store.lights.only_chunks()
         } else if channel == HEARD {
             // One that came too late for the host's part.
         } else {

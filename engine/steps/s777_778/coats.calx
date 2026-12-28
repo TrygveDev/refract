@@ -236,10 +236,13 @@ fn change(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
                 let state = ctx.store.coats.worn(at)
                 let reach = ctx.store.lights.lost(state)
                 // A chunk that can't bring it would only have the client told of it again.
-                if reach > 0 and ctx.store.coats.lie_all(at, state) { ctx.store.lights.covered(at, reach) }
+                if reach > 0 and (not ctx.store.lights.with_chunks() or ctx.store.coats.lie_all(at, state)) { ctx.store.lights.covered(at, reach) }
                 (at, ctx.store.coats.unders[usize.wrap(n - 1)])
             },
-            Said.Over(at, state) => (at, try ctx.store.down.maps.state(state)),
+            Said.Over(at, state) => {
+                ctx.store.lights.bared(at, state)
+                (at, try ctx.store.down.maps.state(state))
+            },
             _ => continue,
         }
         let section = ((i64(at.x >> 4) & 0x3FFFFF) << 42) | ((i64(at.z >> 4) & 0x3FFFFF) << 20) | (i64(at.y >> 4) & 0xFFFFF)
@@ -257,6 +260,7 @@ fn change(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
         ctx.to_client("multi_block_change", w)
         from = end
     }
+    for p in ctx.store.lights.uncovered() { ctx.resend_light(p.x, p.z, p.low, p.high) }
     if not ctx.store.boards.wanted { return }
     for one in said {
         match one {

@@ -160,12 +160,13 @@ function runsOf (found) {
 
 /** The whole file. */
 export function source () {
-  const old = PROTOCOLS.filter(p => p <= WITH_CHUNKS)
+  const all = PROTOCOLS.filter(p => p < ALIKE)
+  const old = all.filter(p => p <= WITH_CHUNKS)
   const tables = [
     ['DARK', differing(old, true), 'For clients up to 1.13.2, only of blocks they take for dark'],
-    ['LIGHTS', differing(PROTOCOLS.filter(p => p > WITH_CHUNKS && p < ALIKE), false), 'For clients from 1.14 on'],
-    ['OUT', goingOut(old), 'For clients up to 1.13.2, of blocks that go from a lamp to something dark when their coat comes'],
-    ['STAYS', staying(old), 'For clients up to 1.13.2, of blocks whose glow stays when they go'],
+    ['LIGHTS', differing(all.filter(p => p > WITH_CHUNKS), false), 'For clients from 1.14 on'],
+    ['OUT', goingOut(all), 'Blocks that go from a lamp to something dark when their coat comes'],
+    ['STAYS', staying(all), 'Blocks whose glow stays when they go'],
     ['GLARES', glaring(old), 'For clients up to 1.13.2, of blocks they take for a lamp'],
     ['LAMPS', shining(old), 'For clients up to 1.13.2, of all blocks that shine']
   ]
