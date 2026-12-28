@@ -4,7 +4,7 @@
 #
 #   profile.sh <folder of Refract's sources> <out.profdata>
 #
-# For Linux x64 with Ubuntu 24.04, as GitHub's machines are. Needs calx on the PATH, REFRACT_CALCITE for the server and the harness's packages.
+# For Linux with Ubuntu 24.04, as GitHub's machines are. Needs calx on the PATH, REFRACT_CALCITE for the server and the harness's packages.
 # It fetches two of LLVM's own packages. They only count and add up: nothing of them is in what the libraries are compiled from.
 set -euo pipefail
 
@@ -30,13 +30,14 @@ cp -a "$(dirname "$(dirname "$clang")")" "$work/toolchain"
 clang="$work/toolchain/bin/clang"
 library="$("$clang" -print-resource-dir)/lib/linux"
 mkdir -p "$library"
-cp "$(find "/usr/lib/llvm-$major" -name 'libclang_rt.profile*.a' | grep -v i386 | head -1)" "$library/libclang_rt.profile-x86_64.a"
+cp "$(find "/usr/lib/llvm-$major" -name 'libclang_rt.profile*.a' | grep -v i386 | head -1)" "$library/libclang_rt.profile-$(uname -m).a"
 
 step "A plugin that counts, and the engine by itself"
 export CALX_PGO=generate CALX_CC="$clang" CALCITE="$REFRACT_CALCITE"
+level=""; if [ "$(uname -m)" = x86_64 ]; then level="--cpu x86-64-v2"; fi
 bash "$harness/.github/scripts/together.sh" <<EOF
 REFRACT_OUT='$work/plugin' bash '$sources/plugin/build.sh'
-cd '$sources' && calx build --release --fuel --cpu x86-64-v2 tools/xlate/xlate.calx -o '$work/xlate'
+cd '$sources' && calx build --release --fuel $level tools/xlate/xlate.calx -o '$work/xlate'
 EOF
 unset CALX_PGO CALX_CC CALCITE
 
