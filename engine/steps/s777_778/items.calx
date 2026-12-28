@@ -48,7 +48,7 @@ import steps.s777_778.own_lines
 import steps.s777_778.quiet.{quiet}
 import steps.s777_778.told.{tell}
 import steps.s777_778.unseen.{ENCHANTMENTS, STORED_ENCHANTMENTS, Unseen, leave_out, put, unshow}
-import textures.trims.{LACKS_PATTERNS, PICTURED}
+import textures.trims.{LACKS_PATTERNS, PICTURED, off_copper, on_copper}
 import types.hashed.{Hashed}
 import types.parts.{Parts}
 import types.patch.{CUSTOM_DATA, CUSTOM_NAME, DYED_COLOR_778, ITEM_NAME, JUKEBOX_PLAYABLE_778, OMEN_LEVEL_778, POTION_CONTENTS_778, POTION_SCALE_778, Patch, TRIM_778}
@@ -152,6 +152,8 @@ pub struct Items {
     pub unseen: Unseen = Unseen {}
     /// The server's songs, in its order.
     pub songs: List<String> = []
+    /// Its patterns for trims, in its order too.
+    pub patterns: List<String> = []
     /// What the server says of its songs and pictures, for the lines an older game lacks.
     pub newer: Newer = Newer {}
     /// The protocol of the client. Newer armor is shown to an older one as another kind (`armor`).
@@ -206,7 +208,7 @@ impl Items {
         var patch = try self.patch(mut tools, mut r, 1)
         // One that says itself what it looks like, from 1.21.2 on, looks like that.
         if let (leather, dye) = leather_for(item, self.client) {
-            if not patch.says(EQUIPPABLE) and not self.shows_worn(item, patch) {
+            if not patch.says(EQUIPPABLE) and not (try self.shows_worn(item, patch)) {
                 patch.add(DYED_COLOR_778, try self.dye(), dye)
                 item = leather
             }
@@ -226,17 +228,45 @@ impl Items {
         return (try self.maps.component(DYED_COLOR_778)) ?? DYED_COLOR_778
     }
 
-    // Whether Refract's pack shows `item` on somebody. As a trim it does only if the stack has none of its own.
-    fn shows_worn(self, item: i32, patch: Patch) -> bool {
+    // Whether Refract's pack shows `item` on somebody. As a trim it does only if the stack has none of its own, or one the pack has on copper.
+    fn shows_worn(self, item: i32, patch: Patch) -> bool ! Error {
         let looks = self.looks else return false
-        return looks.dressed(item) != none and not (looks.trims and patch.says(TRIM_778))
+        return looks.dressed(item) != none and (not looks.trims or not patch.says(TRIM_778) or (try self.on_copper(patch)) != none)
+    }
+
+    // What copper armor with the trim of `patch` is called in the pack, if it shows that and the client goes by trims (`textures.trims`).
+    fn on_copper(self, patch: Patch) -> String? ! Error {
+        let looks = self.looks else return none
+        if not looks.trims { return none }
+        let body = patch.body_of(TRIM_778) else return none
+        var r = Reader.new(body)
+        // A material or a pattern of no registry comes first as 0, with all of it behind.
+        if (try r.varint()) == 0 { return none }
+        let pattern = (try r.varint()) - 1
+        if pattern < 0 or usize.wrap(pattern) >= self.patterns.len() { return none }
+        return on_copper(self.patterns[usize.wrap(pattern)])
+    }
+
+    // The trim of `patch`, whose pattern is written out as `on_copper` has it, with the server's pattern again.
+    fn off_copper(self, patch: mut Patch) ! Error {
+        let body = patch.body_of(TRIM_778) else return
+        var r = Reader.new(body)
+        let material = try r.varint()
+        if material == 0 or (try r.varint()) != 0 { return }
+        let name = off_copper(try r.string(MAX_STRING)) else return
+        let at = self.patterns.position(|p| p == name) else return
+        var w = Writer.new()
+        w.varint(material)
+        w.varint(i32.wrap(at) + 1)
+        try patch.take_out(TRIM_778, TRIM_778)
+        patch.add(TRIM_778, TRIM_778, w)
     }
 
     // Whether nothing but the item can say what `item` looks like when the player wears it: no pack, or one that shows it by a trim where the
     // stack has its own, and not the stack itself.
-    fn bare(self, item: i32, patch: Patch) -> bool {
+    fn bare(self, item: i32, patch: Patch) -> bool ! Error {
         if patch.says(EQUIPPABLE) { return false }
-        return not self.shows_worn(item, patch)
+        return not (try self.shows_worn(item, patch))
     }
 
     /// Whether item `item` is another one in the player's hand than everywhere else.
@@ -289,13 +319,13 @@ impl Items {
                 if named and depth == 0 { try own_lines.show(mut patch, item, song, self.songs, self.maps, self.client) }
                 return try patch.settle(self.maps.ids, item, mapped, named, kinds)
             }
-            let bare = self.bare(item, patch)
+            let bare = try self.bare(item, patch)
             if let looks = self.looks {
                 if let (c, body) = looks.model(item) {
                     _ = patch.give(c, c, body)
                 }
                 if not bare {
-                    if let (c, body) = looks.dressed(item) {
+                    if let (c, body) = looks.dressed(item, try self.on_copper(patch)) {
                         var given = Reader.new(body.into_bytes())
                         var sent = Writer.new()
                         try self.component(c, mut given, mut sent, 0)
@@ -317,6 +347,7 @@ impl Items {
             return try patch.settle(self.maps.ids, item, mapped, named, kinds)
         }
         if let looks = self.looks { try looks.unwear(mut patch) }
+        try self.off_copper(mut patch)
         try own_lines.unshow(mut patch)
         _ = try patch.noted(PICTURED, CUSTOM_DATA)
         // Going up `mapped` is the item the client's stack is of, and the mark may name another. The stack may be from before the client had the
