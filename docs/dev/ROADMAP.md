@@ -279,8 +279,6 @@ out. All *read in the client's files* unless it says otherwise.
   Which step takes most of it wasn't looked at. Start: `slowest.js --all 1.8.9`.
 - **A step's storage is moved for every packet one of its handlers gets**, and back after it. *Measured*: where it stays, a call takes 2 to 4 % less (run 51664751135, 20 and 50 players, branch `try/stores-stay`). It takes `unsafe` in our
   code, or a way in Calx to swap a field with a value. Start: `Live.run` in `engine/step.calx`.
-- **A build that has seen an evening** is a quarter faster: 8.7 to 6.5 ms of a tick, and 11.3 to 8.6 (run 51662491109, two evenings of 20). The compiler gets a profile of which paths are taken. Left: the job in `release-file.yml`, the same on
-  Windows and ARM64, and what the rare long calls take, since what the evening never does is made small. The trial had ellipog/calx#249, without which functions of one file only aren't in the profile on every system.
 - **A chunk is translated once for each player**, also for two of the same version who stand beside each other. One translation for all of them could save much where many play. What differs between them (light, windows onto the whole
   height, blocks shown by displays) has to stay their own. Not looked into.
 - **Small costs that were seen and left**, each under 1 % of an evening: the copy of the routes in `hear_packs`, `spare_packs`, `keep_steady`, `note_checksums`, and the loop over biomes in `s777_778/chunk.calx`.

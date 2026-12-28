@@ -1783,6 +1783,27 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
 - **More than 20 ms in one call** costs a player the connection. It happened 13 times in 86 evenings with 268 million calls
   ([what is known](ROADMAP.md#remaining-work)), and in none of the 37 million calls of the evenings with 50 and 100.
 
+### What a profile gives
+
+The libraries of a release are compiled after an evening of play ([BUILDING](BUILDING.md#build)). *Measured* on 28 December 2026 with both builds in turn on the same machine, two evenings of 20 players with each (run 52195807549), in milliseconds of a tick
+and as what one call takes of what it took:
+
+| | Without | With | A call |
+|---|---|---|---|
+| Linux x64 | 15.1 (14.5, 15.7) | 9.5 (9.9, 9.2) | 73 % |
+| Linux x64, another machine | 8.7 (8.7, 8.7) | 6.8 (6.9, 6.7) | 79 % |
+| Linux ARM64 | 5.5 (5.6, 5.5) | 4.7 (4.6, 4.8) | 82 % |
+| Linux ARM64, another machine | 12.2 (13.2, 11.2) | 10.7 (11.0, 10.3) | 84 % |
+| Windows | 7.7 (7.1, 8.3) | 6.6 (6.6, 6.7) | 90 % |
+| Windows, another machine | 11.8 (11.5, 12.1) | 10.2 (9.8, 10.6) | 82 % |
+
+- **The same bytes** come out for all 51 older versions, on all three systems (`same-bytes.js` with `tools/xlate` built both ways, the same run).
+- **The longest single calls** stay as long or get shorter. Of the calls of `slowest.js` that take half a millisecond or more, each three times with each build, the middle one takes 89 % of before on Linux x64, 92 % on Windows and 95 % on ARM64, and the longest
+  went from 4.7 to 4.1 ms, from 3.8 to 3.5 and stayed at 4.9. What rose did so by 0.1 to 0.2 ms, but for the join of 1.11.2 and 1.12.2 on ARM64, from 2.1 to 2.4.
+- **In the plugin itself**, four turns with each (run 52198775018): the longest call while the packs are made went from 1.9 to 1.7 ms on Linux x64 and stayed at 1.75 on ARM64 and 4.0 on Windows. The calls of a join, of large fills and of a
+  chest with 27 full books take 11 to 33 % less together on 1.8.9 and 1.16.5. None came near the limit.
+- **The long calls have to be in the profile.** After the evening alone the statistics took 29 % longer on Linux x64, and on Windows and ARM64 the middle call of `slowest.js` gained nothing.
+
 ### Players at every height
 
 `shaft` and `sky` are played only when `--only` names them. In `shaft` a player up to 1.16.5 goes down a shaft of their own from Y 140 to 12 and is teleported back up, in `sky` they glide from Y 300 to the land, so the [window onto the

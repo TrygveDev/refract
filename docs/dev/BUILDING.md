@@ -29,6 +29,16 @@ ordinary builds and on its Legacy build for processors without AVX2. Calx's own 
 The lower level costs 0.1% of the translator's processor time on an EPYC 9V45 and 1.0% on an EPYC 7763, over 11 versions from 1.8.9 to 26.3, and the packs are ready as soon
 (run 51193835073). Calx's own hashes still use AVX2 where the processor has it. Calx takes no such level on ARM. [How to try it](TESTING.md#on-a-processor-without-avx2).
 
+**After a profile.** The libraries of a release are compiled after an evening of play. The compiler sees which ways the code went, makes those fast and what never happened small. Players get the same bytes
+from both builds, and a server pays @GAIN less for a call of Refract ([numbers](TESTING.md#what-a-profile-gives)). The run of a release does it by itself:
+
+- Its first job builds a plugin that counts (`CALX_PGO=generate`) and plays with it (`.github/scripts/profile.sh`): an evening of 14 players on seven versions, a town with the packs, full chests, and a large server's join and longest packets on
+  every version. What is rare but long has to be in it: with the evening alone the statistics took 29 % longer on Linux x64. One profile, made on Linux x64, is for all three libraries. On ARM64 the compiler can't use it for 512 functions
+  that are put together differently there, and compiles those as without one.
+- `-f profile=false` builds without one. When none can be made, such as when LLVM's packages can't be fetched, the libraries are built without too, with a warning on the run's page. `BUILD.txt` says in its line `Compiled` which it was.
+- **The same file again** takes the same profile, as two evenings are never alike. The run keeps it for 30 days as the artifact `profile`: `CALX_PGO=/absolute/path/to/refract.profdata CALCITE=/absolute/path/to/calcite bash plugin/build.sh`.
+- `ci`, the nightly and a build by hand have none, so what they play is compiled another way than what goes out. The round before a release plays the file itself.
+
 A file for Linux x64, Linux ARM64 and Windows x64 is built by the workflow of [a release](#a-release). By hand: build the other libraries with the pinned compiler and
 SDK from the same source revision, name them `linux-x64.so`, `linux-arm64.so` or `windows-x64.dll`, and give their paths to `bash plugin/build.sh`.
 
@@ -72,7 +82,7 @@ Without that call a translator has the defaults.
    gh workflow run release-file.yml -f ref=$(git rev-parse origin/main) -f calcite=stable -f before=v<the last version>
    ```
 
-   It builds all three libraries, packs them with the public Calcite named there (`stable` is the newest that isn't a nightly, which is what owners have), and checks that the Linux ones run wherever Calcite itself does and that neither x64 one needs AVX2. Then **that very file**
+   It makes the profile, builds all three libraries [after it](#build), packs them with the public Calcite named there (`stable` is the newest that isn't a nightly, which is what owners have), and checks that the Linux ones run wherever Calcite itself does and that neither x64 one needs AVX2. Then **that very file**
    is played on that Calcite: on Linux and Windows dropped into a server nobody has set up, after a restart, after an update from the version before,
    and in a whole session with each of the 52 versions, four at a time on four machines for each system. And Mojang's own client visits it with all 52. Beside that,
    the code of the 51 older games reads every value a server can send, as Refract of that commit passes it on, and every version logs in online.

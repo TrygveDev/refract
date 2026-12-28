@@ -128,20 +128,24 @@ One run of `release-file.yml` ([BUILDING](BUILDING.md#a-release) has the command
 
 | Job | What | Machines |
 |---|---|---|
-| Windows library, Linux ARM64 library, refract.calcite | All three libraries at the same time, the x64 ones starting from what `ci` compiled on `main`. The third job packs the file once the other two are done (`wait-for-artifact.sh`) | 3 |
+| Profile | An evening and what takes long, played with a plugin that counts, so the compiler knows which ways the code goes ([BUILDING](BUILDING.md#build)). Only the counts leave it. The next line and the visits wait for it | 1 |
+| Windows library, Linux ARM64 library, refract.calcite | All three libraries at the same time, after the profile. The third job packs the file once the other two are done (`wait-for-artifact.sh`) | 3 |
 | Drag and drop | A server nobody has set up, a restart, and an update from the version before, at the same time, on Linux x64, Linux ARM64 and Windows. On ARM64 the update is left out while the version before has no library for it, as 0.2.0 hasn't | 3 |
 | Sessions 0 to 3 | A whole session of a bot on each of the 52 versions, four at a time | 8 |
 | Reads | The code of the 51 games before 26.4.1 reads every value a server can send, and 26.4.1's every value they can (`reads.yml`, [TESTING](TESTING.md#what-the-games-themselves-read)), beside the rest from the start | 5 |
 | Visits | Mojang's own client on each of the 52 versions ([REAL_CLIENTS](REAL_CLIENTS.md#all-52-before-a-release)) | 26, with two visits on each |
 | Online login | A session that is valid and one that isn't, on each of the 50 versions up to 26.3, and then what a player says where the server asks for signed chat and where it doesn't, on the 48 below 26.2 ([TESTING](TESTING.md#online-login)). It is the job `Bots` of the visits, and runs without any visits too | 1 |
 
+**The profile takes @PROFILE**, and nothing is played before it is there but the reads. The build itself starts from nothing then, as `ci` compiles without one: @BUILDS. When the job fails, the round goes on: the file is built without a profile, and
+the run's page and `BUILD.txt` say so. The job itself shows red then, and the run is green. `-f profile=false` leaves it out, and the x64 libraries start from what `ci` compiled on `main`.
+
 After the build that is three more than the 40 machines there are, so the last three jobs start when the first are through. What else waits in line makes the round longer, so tell the others first. For a round that leaves them room:
 `-f visits=eras` plays 12 versions of Mojang's client instead of all, and `-f visits=none` none of them.
 
-**Linux ARM64** is only played in drag and drop, not in the 52 sessions and not with Mojang's own client. `ci` doesn't build that library, so it always starts from nothing: 35 seconds for the whole job (run 51318750872), of
+**Linux ARM64** is only played in drag and drop, not in the 52 sessions and not with Mojang's own client. `ci` doesn't build that library, so it always starts from nothing: @ARM for the whole job, of
 the ten minutes `wait-for-artifact.sh` waits.
 
-**Is a library still the same?** Two builds of one commit differ in what no server loads: debug information on Linux, the build's ID and time on Windows. In four builds of `bfd5940f`, two of them from nothing, everything a server loads
+**Is a library still the same?** Only with the same profile, or with none, as two evenings are never alike. Two such builds of one commit differ in what no server loads: debug information on Linux, the build's ID and time on Windows. In four builds of `bfd5940f`, two of them from nothing, everything a server loads
 was the same byte for byte on Linux x64, and on Windows all but those.
 
 **The last whole round** is run 51356695852 of 23 December, on `62ab9b55`, for 0.3.0. It took nine minutes. 103 of 104 sessions, drag and drop, restarts, the update from 0.2.0 and online login passed, and 42 of 52 visits were whole. Red were:
@@ -182,7 +186,7 @@ its own branch or `main` has stored**, never another branch's. So `main` stores,
 | `built-xlate-<machine>-<sum>`: the finished translator, `tools/xlate` | 5 MB | The first job that needs it, on every branch |
 
 **Nothing is built twice from the same sources.** The sum in the last two is made from what is in the sources, the compiler and, for the plugin, the Calcite that packs it (`built-key.sh`), and
-not from the commit. So a branch that changes a test or a page takes the files of `main`, and a second run on a branch those of the first. A release is always built.
+not from the commit. So a branch that changes a test or a page takes the files of `main`, and a second run on a branch those of the first. A release is always built, and after a profile of its own.
 
 **The translator is linked without ThinLTO** (`CALX_LTO=0`), here as in `check.js`. On four machines that each did both (run 51237426200, 23 December) a build after one comment more in `engine/wire.calx` went from 18 to 26 seconds
 down to 1 to 2, all ten sweeps together took 5 to 8 seconds longer, and every sweep said the same. So the sweeps no longer see the engine as the optimized link leaves it. The plugin still goes through it, and the bots,
