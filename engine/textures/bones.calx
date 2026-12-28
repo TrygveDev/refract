@@ -539,9 +539,9 @@ fn model(shape: Shape, boxes: List<(Cube, Placed)>, smaller: f64, picture: Strin
         if faces.is_empty() { continue }
         if not out.is_empty() { out.push(',') }
         out.push_str(if unshaded { faces.map(|f| laid_down(f, low, high)).join(",") } else { "\{\"from\":{written(low)},\"to\":{written(high)}{more},\"faces\":\{{faces.map(|f| f.written()).join(",")}\}\}" })
-        // A game draws a mob's box from inside too, which is seen through the holes in its picture. A model's isn't, so each side is there once more, flat and the other way around.
+        // A game draws a mob's box from inside too, which is seen through the holes in its picture, or through all of it if it is as clear as what is unshaded. A model's isn't, so each side is there once more, flat and the other way around.
         let dots = seen else continue
-        let inner = insides(b, size, dots) else continue
+        let inner = insides(b, size, dots, unshaded) else continue
         for face in faces_of(inner, corners, low, high, turn, size, true, shape.laid) {
             let (from, to) = flat(face.at, low, high)
             out.push_str(if unshaded { ",{laid_down(face, low, high)}" } else { ",\{\"from\":{written(from)},\"to\":{written(to)}{more},\"faces\":\{{face.written()}\}\}" })
@@ -665,9 +665,9 @@ fn is_painted(b: Cube, side: usize, size: (f64, f64), dots: Seen) -> bool {
     return dots.within(u / size.0, v / size.1, to_u / size.0, to_v / size.1).0
 }
 
-// `b` with the sides that can be seen from inside, or nothing if it has no holes.
-fn insides(b: Cube, size: (f64, f64), dots: Seen) -> Cube? {
-    var (sides, holes) = (0u32, false)
+// `b` with the sides that can be seen from inside, or nothing if it has no holes and isn't `clear`.
+fn insides(b: Cube, size: (f64, f64), dots: Seen, clear: bool) -> Cube? {
+    var (sides, holes) = (0u32, clear)
     for (side, (u, v, to_u, to_v)) in pictures_of(b, size).enumerate() {
         if (b.sides >> u32.wrap(side)) & 1 == 0 or area(b, side) == 0.0 { continue }
         let (some_are, all_are) = dots.within(u / size.0, v / size.1, to_u / size.0, to_v / size.1)
@@ -900,9 +900,9 @@ fn a_box_with_holes_is_seen_from_inside_too() ! String {
 
 @test
 fn what_has_no_shade_lies_almost_flat_and_looks_up() ! String {
-    // One dot of it is empty, so that it is seen from inside too.
+    // One sees through all of it, so it is seen from inside too.
     var dots = List<u8>()
-    for n in 0usize..64 * 64 { dots.extend([0, if n == 7 { 0 } else { 255 }]) }
+    for _ in 0..64 * 64 { dots.extend([0, 127]) }
     var shape = a_mob()
     shape.parts[3].boxes = [a_box([-4.0, -1.0, -3.0], [8.0, 2.0, 6.0])]
     shape.parts[3].pose = Pose {}
