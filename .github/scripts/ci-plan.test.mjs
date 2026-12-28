@@ -31,7 +31,7 @@ async function printed(text, ...more) {
 test('without an answer, or with one it can\'t use, everything runs', async () => {
   const { stderr, ...whole } = await printed()
   assert.deepEqual([whole.calx, whole.fmt, whole.tests, whole.node, whole.docs, whole.packs], [['all'], ['all'], ['all'], NODE_TESTS, true, true])
-  assert.deepEqual(jobs.map(job => whole[job].length), [2, 5, 2, 2, 3, 2])
+  assert.deepEqual(jobs.map(job => whole[job].length), [2, 5, 2, 1, 1, 2])
   const wrong = [
     '', 'reach.js failed', '{}', 'null',
     ...[{ sweeps: ['new'] }, { sweepWhole: ['new'] }, { sweepSome: ['1.8.9'] }, { versions: ['1.8.9; x'] }, { versions: undefined }, { calx: undefined }, { calx: ['a b'] }, { calx: ['../a'] }, { calx: ['-x'] }, { calx: ['$(x)'] }, { fmt: ['engine/a.calx'] }, { node: ['a.js'] }, { harness: true }, { docs: 'no' }]
@@ -87,21 +87,23 @@ test('a few files of tests need one machine of each system', () => {
   assert.deepEqual(few.test, [{ os: 'ubuntu-latest', part: '1/1', builds: '1/2' }, { os: 'windows-latest', part: '1/1', builds: '1/3' }])
 })
 
-test('each sweep is dealt to one machine, with as few machines as take no longer', () => {
+test('one machine runs each sweep that is asked for, the longest first', () => {
   for (let n = 0; n <= Object.keys(SWEEPS).length; n++) {
     const names = Object.keys(SWEEPS).slice(0, n)
     const machines = dealt(names)
+    assert.equal(machines.length, n ? 1 : 0)
     assert.deepEqual(machines.flatMap(m => m.names.split(', ')).sort(), [...names].sort())
-    assert.deepEqual(machines.map(m => m.commands.split('\n').length), machines.map(m => m.names.split(', ').length))
+    assert.deepEqual(machines.flatMap(m => m.commands.split('\n')).sort(), names.map(name => SWEEPS[name][1]).sort())
   }
-  assert.deepEqual([[], ['tags'], ['statistics', 'texts', 'entities', 'sounds'], Object.keys(SWEEPS)].map(names => dealt(names).length), [0, 1, 1, 2])
+  const seconds = dealt(Object.keys(SWEEPS))[0].names.split(', ').map(name => SWEEPS[name][0])
+  assert.deepEqual(seconds, [...seconds].sort((a, b) => b - a))
   assert.deepEqual(Object.keys(SWEEPS).sort(), [...KNOWN, 'refract_datagen'].sort())
 })
 
 test('the sweeps of a step look at the versions it reaches, and one machine does it', () => {
   const commands = jobs => Object.fromEntries(jobs.sweeps.flatMap(m => m.commands.split('\n')).map(c => [/(\w[\w-]*)\.(js|calx)/.exec(c)[1], c]))
   const old = plan(understood(reach(['engine/steps/s107_108/entry.calx'], sources)))
-  assert.deepEqual([old.sweeps.length, old.items], [1, [{ number: 1, part: '2 versions', last: true, versions: '1.8.9 1.9' }]])
+  assert.deepEqual([old.sweeps.length, old.items], [1, [{ to: '2 versions', versions: '1.8.9 1.9' }]])
   assert.match(commands(old).texts, /texts\.js "\$RUNNER_TEMP\/xlate" 1\.8\.9 1\.9$/)
   // It compares a page about all of them.
   assert.match(commands(old).entities, /--check$/)
@@ -117,7 +119,7 @@ test('the sweeps of a step look at the versions it reaches, and one machine does
   const changed = plan(understood(reach(['engine/steps/s107_108/entry.calx', 'tests/harness/bin/texts.js', 'docs/ITEMS.md'], sources)))
   assert.match(commands(changed).texts, /xlate"$/)
   assert.match(commands(changed).tags, / 1\.8\.9 1\.9$/)
-  assert.equal(changed.items.length, 3)
+  assert.deepEqual(changed.items, [{ to: 'every version', versions: '' }])
   for (const file of ['engine/wire.calx', 'engine/mappings/mappings.bin', 'tools/xlate/xlate.calx']) {
     const { sweepSome } = reach([file, 'engine/steps/s107_108/entry.calx'], sources)
     assert.deepEqual(sweepSome, [], file)

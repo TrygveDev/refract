@@ -41,9 +41,6 @@ export const SWEEPS = {
 }
 // These hold a whole page or table to what they find, so they look at every version always.
 const WHOLE = ['entities', 'refract_datagen', 'sounds', 'small-packets']
-// A machine has four processors, and each program uses one.
-const AT_ONCE = 4
-
 // How many machines share the tests of Calx, each file by itself. Windows compiles slower, so it gets more. A few files need only one, and
 // so do more of the engine's in a pull request, which are one program there (tests/harness/bin/engine-tests.js).
 const PARTS = { 'ubuntu-latest': 2, 'windows-latest': 3 }
@@ -81,16 +78,9 @@ export function understood (answer) {
 // About how many versions there are, for how long some of them take.
 const VERSIONS = 50
 
-/** How long programs of so many seconds take when `processors` do them, the longest first, each as soon as one is free. */
-function lasts (seconds, processors) {
-  const busy = Array(processors).fill(0)
-  for (const s of seconds) { busy.sort((a, b) => a - b); busy[0] += s }
-  return Math.max(...busy)
-}
-
 /**
- * The sweeps dealt out to as few machines as take hardly longer than the longest of them, which goes first. With `some` versions
- * each program looks at those alone, but for the ones in `whole`.
+ * The machine that runs these sweeps, the longest first, as the others then fill the processors beside it. With `some` versions each program
+ * looks at those alone, but for the ones in `whole`.
  */
 export function dealt (names, some = [], whole = []) {
   const sweeps = names.map(name => {
@@ -98,25 +88,19 @@ export function dealt (names, some = [], whole = []) {
     const every = !some.length || WHOLE.includes(name) || whole.includes(name)
     return { name, seconds: every ? seconds : seconds * some.length / VERSIONS, command: every ? command : `${command} ${some.join(' ')}` }
   }).sort((a, b) => b.seconds - a.seconds)
-  if (!sweeps.length) return []
-  let count = 1
-  while (lasts(sweeps.map(s => s.seconds), count * AT_ONCE) > sweeps[0].seconds + 5) count++
-  const machines = Array.from({ length: count }, () => [])
-  const load = of => of.reduce((sum, s) => sum + s.seconds, 0)
-  for (const sweep of sweeps) [...machines].sort((a, b) => load(a) - load(b))[0].push(sweep)
-  return machines.map((of, i) => ({
-    number: i + 1,
-    names: of.map(s => s.name).join(', '),
-    commands: of.map(s => s.command).join('\n'),
+  return !sweeps.length ? [] : [{
+    programs: `${sweeps.length} program${sweeps.length === 1 ? '' : 's'}`,
+    names: sweeps.map(s => s.name).join(', '),
+    commands: sweeps.map(s => s.command).join('\n'),
     // The others only need the translator, which is mostly built already.
-    calx: of.some(s => s.command.startsWith('calx '))
-  }))
+    calx: sweeps.some(s => s.command.startsWith('calx '))
+  }]
 }
 
-/** The machines that send every item: three for every version, and one for some. */
+/** The machine that sends every item, to all versions when it names none. */
 function items (some, whole) {
-  if (!some.length || whole.includes('item-table')) return [1, 2, 3].map(n => ({ number: n, part: `${n}/3`, last: n === 3, versions: '' }))
-  return [{ number: 1, part: `${some.length} version${some.length === 1 ? '' : 's'}`, last: true, versions: some.join(' ') }]
+  if (!some.length || whole.includes('item-table')) return [{ to: 'every version', versions: '' }]
+  return [{ to: `${some.length} version${some.length === 1 ? '' : 's'}`, versions: some.join(' ') }]
 }
 
 /** The outputs of the job, by name: the machines of each job, where an empty list means it doesn't run, and the files they take. */

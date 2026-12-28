@@ -74,7 +74,9 @@ export const PACK_URL = 'http://127.0.0.1:1/newer.zip'
 const PACKS = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'tools/textures/made.json'), 'utf8')).packs
 /** Whether players on `protocol` can have the pack. */
 export const hasPack = protocol => PACKS.some(p => p.protocols.includes(protocol))
-const session = (protocol, pack) => ['--server', String(SERVER), '--client', String(protocol), '--state', 'join', '--bound', 'both', ...pack ? ['--pack', PACK_URL, '--settings', 'newer_textures_1_8 = true'] : []]
+/** What tells xlate that this player is offered it. One on 1.8 turns it on by themselves, and here as if they had. */
+export const WITH_PACK = ['--pack', PACK_URL, '--settings', 'newer_textures_1_8 = true']
+const session = (protocol, pack) => ['--server', String(SERVER), '--client', String(protocol), '--state', 'join', '--bound', 'both', ...pack ? WITH_PACK : []]
 const input = packets => Buffer.concat(packets.map(([way, payload]) => both(way, payload)))
 
 /** Puts what xlate wrote on standard output with the packets it came of, each `{ client, server, problems }`. */
