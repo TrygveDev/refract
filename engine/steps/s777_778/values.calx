@@ -175,9 +175,10 @@ pub fn value(items: Items, id: i32, r: mut Reader, w: mut Writer) ! Error {
 const ITEM: i32 = 4
 const STACK: i32 = 5
 
-// The display of `item`: one the client lacks as a stack, which has its name and its look.
+// The display of `item`: one the client lacks as a stack, which has its name and its look. The steps below know nothing of looks, so one that only
+// they have a stand-in for is a stack from here on if the client's pack has a look for it.
 fn shown(items: Items, item: i32, w: mut Writer) ! Error {
-    if not items.maps.ids.down() or stand_in(items.maps.ids.from, item) == none {
+    if not items.maps.ids.down() or (stand_in(items.maps.ids.from, item) == none and not items.looks_in_the_book(item)) {
         w.varint(ITEM)
         w.varint(try items.maps.item(item))
         return
