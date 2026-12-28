@@ -12,32 +12,34 @@ This is **counted from tables**: the shapes come from Mojang's own games, the re
 **Act the same** is a block with none of the marks to its right in any of its states. One pixel off is enough for a mark, and less than one is not. Before 1.13 the game itself works out how fences join, stairs
 turn and doors open, and from 1.9 on that a gate between walls is lower, so those states are left out. How long a block takes to dig isn't here, since the player's game gets the server's speed for that.
 
-| Version | Act the same | Breaks at one click | Not solid | Solid only there | Another form | Another outline |
-|---|---:|---:|---:|---:|---:|---:|
-| 26.3 | 1309 | 0 | 0 | 0 | 2 | 2 |
-| 1.21.9 to 26.2 | 1306 | 0 | 1 | 0 | 3 | 5 |
-| 1.21.6 to 1.21.8 | 1285 | 0 | 1 | 0 | 24 | 26 |
-| 1.21.5 | 1284 | 0 | 1 | 0 | 25 | 27 |
-| 1.21.4 | 1274 | 0 | 1 | 1 | 25 | 37 |
-| 1.21.2 to 1.21.3 | 1270 | 0 | 1 | 1 | 25 | 41 |
-| 1.20.5 to 1.21.1 | 1267 | 2 | 2 | 1 | 25 | 43 |
-| 1.20.2 to 1.20.4 | 1266 | 2 | 2 | 1 | 26 | 44 |
-| 1.20 to 1.20.1 | 1265 | 2 | 2 | 1 | 26 | 45 |
-| 1.19.4 | 1262 | 2 | 3 | 0 | 27 | 48 |
-| 1.19.3 | 1258 | 2 | 3 | 0 | 28 | 52 |
-| 1.19 to 1.19.2 | 1231 | 2 | 16 | 0 | 30 | 79 |
-| 1.18 to 1.18.2 | 1226 | 3 | 16 | 0 | 31 | 84 |
-| 1.17 to 1.17.1 | 1225 | 3 | 16 | 0 | 31 | 85 |
-| 1.16.2 to 1.16.5 | 1172 | 25 | 39 | 0 | 52 | 138 |
-| 1.16 to 1.16.1 | 1163 | 25 | 39 | 0 | 61 | 147 |
-| 1.15 to 1.15.2 | 1113 | 25 | 39 | 0 | 61 | 197 |
-| 1.14 to 1.14.4 | 1113 | 24 | 39 | 0 | 62 | 197 |
-| 1.13.1 to 1.13.2 | 1070 | 23 | 48 | 1 | 90 | 240 |
-| 1.13 | 1065 | 23 | 48 | 1 | 90 | 245 |
-| 1.11 to 1.12.2 | 1010 | 21 | 48 | 1 | 105 | 300 |
-| 1.10 to 1.10.2 | 999 | 21 | 48 | 1 | 106 | 311 |
-| 1.9 to 1.9.4 | 992 | 21 | 48 | 1 | 107 | 317 |
-| 1.8 to 1.8.9 | 928 | 19 | 57 | 5 | 133 | 378 |
+**No block has its form** is how many of the others can't be mended. Those are the blocks with a state that no block of that game is like, both to bump into and to aim at, whatever it looks like.
+
+| Version | Act the same | No block has its form | Breaks at one click | Not solid | Solid only there | Another form | Another outline |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 26.3 | 1309 | 1 | 0 | 0 | 0 | 2 | 2 |
+| 1.21.9 to 26.2 | 1306 | 3 | 0 | 1 | 0 | 3 | 5 |
+| 1.21.6 to 1.21.8 | 1285 | 24 | 0 | 1 | 0 | 24 | 26 |
+| 1.21.5 | 1284 | 25 | 0 | 1 | 0 | 25 | 27 |
+| 1.21.4 | 1274 | 30 | 0 | 1 | 1 | 25 | 37 |
+| 1.21.2 to 1.21.3 | 1270 | 30 | 0 | 1 | 1 | 25 | 41 |
+| 1.20.5 to 1.21.1 | 1267 | 32 | 2 | 2 | 1 | 25 | 43 |
+| 1.20.2 to 1.20.4 | 1266 | 32 | 2 | 2 | 1 | 26 | 44 |
+| 1.20 to 1.20.1 | 1265 | 34 | 2 | 2 | 1 | 26 | 45 |
+| 1.19.4 | 1262 | 36 | 2 | 3 | 0 | 27 | 48 |
+| 1.19.3 | 1258 | 37 | 2 | 3 | 0 | 28 | 52 |
+| 1.19 to 1.19.2 | 1231 | 65 | 2 | 16 | 0 | 30 | 79 |
+| 1.18 to 1.18.2 | 1226 | 67 | 3 | 16 | 0 | 31 | 84 |
+| 1.17 to 1.17.1 | 1225 | 68 | 3 | 16 | 0 | 31 | 85 |
+| 1.16.2 to 1.16.5 | 1172 | 118 | 25 | 39 | 0 | 52 | 138 |
+| 1.16 to 1.16.1 | 1163 | 118 | 25 | 39 | 0 | 61 | 147 |
+| 1.15 to 1.15.2 | 1113 | 161 | 25 | 39 | 0 | 61 | 197 |
+| 1.14 to 1.14.4 | 1113 | 162 | 24 | 39 | 0 | 62 | 197 |
+| 1.13.1 to 1.13.2 | 1070 | 206 | 23 | 48 | 1 | 90 | 240 |
+| 1.13 | 1065 | 206 | 23 | 48 | 1 | 90 | 245 |
+| 1.11 to 1.12.2 | 1010 | 227 | 21 | 48 | 1 | 105 | 300 |
+| 1.10 to 1.10.2 | 999 | 244 | 21 | 48 | 1 | 106 | 311 |
+| 1.9 to 1.9.4 | 992 | 245 | 21 | 48 | 1 | 107 | 317 |
+| 1.8 to 1.8.9 | 928 | 309 | 19 | 57 | 5 | 133 | 378 |
 
 26.4 and 26.4.1 have all of them right. A block can have more than one mark.
 
@@ -240,6 +242,40 @@ The player has another box to aim at, so a click near its edge can meet somethin
 | 1.9 to 1.9.4 | `muddy_mangrove_roots`, `soul_soil`, `warped_nylium`, `warped_planks`, `warped_slab` |
 | 1.8 to 1.9.4 | `structure_void` |
 | 1.8 to 1.8.9 | `*_fence_gate` (13), `torch`, `wall_torch`, `wheat`, `ladder`, `redstone_torch`, `redstone_wall_torch`, `soul_torch`, `soul_wall_torch`, `copper_torch`, `copper_wall_torch`, `iron_bars`, `copper_bars` (8), `glass_pane`, `lily_pad`, `tripwire_hook`, `tripwire`, `*_stained_glass_pane` (16), `end_rod`, `beetroots`, `end_gateway`, `sculk_sensor`, `calibrated_sculk_sensor`, `lightning_rod` (8), `cherry_sapling` |
+
+### No block has its form
+
+A game goes by the form of the block it is shown, and a resource pack can't change that. An invisible mob can stop a player from 1.20.5 on, but it can't be dug: a click on it ends the digging. So these stay a little off.
+
+| Versions | Blocks |
+|---|---|
+| 1.8 to 26.3 | `icicle` |
+| 1.8 to 26.2 | `straw_bed`, `shelf_mushroom` |
+| 1.8 to 1.21.8 | `*_shelf` (13), `copper_golem_statue` (8) |
+| 1.8 to 1.21.5 | `dried_ghast` |
+| 1.8 to 1.21.4 | `bush`, `red_shrub`, `short_dry_grass` |
+| 1.13 to 1.21.4 | `cactus_flower` |
+| 1.9 to 1.21.4 | `leaf_litter` |
+| 1.13 to 1.21.1 | `pale_moss_carpet` |
+| 1.8 to 1.21.1 | `pale_hanging_moss` |
+| 1.8 to 1.20.1 | `pink_petals`, `wildflowers` |
+| 1.8 to 1.19.4 | `pitcher_crop`, `sniffer_egg` |
+| 1.11 to 1.19.3 | `torchflower_crop` |
+| 1.8 to 1.19.2 | `*_hanging_sign` (13), `*_wall_hanging_sign` (13), `piglin_head`, `piglin_wall_head` |
+| 1.8 to 1.18.2 | `sculk_shrieker`, `mangrove_propagule` |
+| 1.8 to 1.17.1 | `hanging_roots` |
+| 1.8 to 1.16.5 | `end_portal`, `candle`, `*_candle` (16), `candle_cake`, `*_candle_cake` (16), `ice_crystal`, `amethyst_cluster`, `large_amethyst_bud`, `medium_amethyst_bud`, `small_amethyst_bud`, `pointed_dripstone`, `sulfur_spike`, `spore_blossom`, `azalea`, `flowering_azalea`, `big_dripleaf`, `big_dripleaf_stem` |
+| 1.9 to 1.16.5 | `glow_lichen`, `resin_clump`, `sculk_vein` |
+| 1.13 to 1.15.2 | `*_wall` (37), `redstone_wire`, `warped_fungus`, `crimson_fungus` |
+| 1.8 to 1.15.2 | `nether_sprouts`, `weeping_vines`, `twisting_vines` |
+| 1.13 to 1.14.4 | `honey_block` |
+| 1.8 to 1.13.2 | `*_bed` (16), `tall_dry_grass`, `cauldron`, `water_cauldron`, `lava_cauldron`, `powder_snow_cauldron`, `bamboo`, `scaffolding`, `grindstone`, `lectern`, `bell`, `lantern`, `soul_lantern`, `copper_lantern` (8), `campfire`, `soul_campfire`, `sweet_berry_bush`, `weeping_vines_plant`, `composter`, `cave_vines`, `cave_vines_plant`, `bamboo_sapling` |
+| 1.8 to 1.12.2 | `*_button` (13), `piston_head`, `lever`, `stone_button`, `cactus`, `attached_pumpkin_stem`, `attached_melon_stem`, `pumpkin_stem`, `melon_stem`, `brewing_stand`, `end_portal_frame`, `anvil`, `chipped_anvil`, `damaged_anvil`, `hopper`, `chorus_plant`, `turtle_egg`, `dead_tube_coral`, `dead_brain_coral`, `dead_bubble_coral`, `dead_fire_coral`, `dead_horn_coral`, `tube_coral`, `brain_coral`, `bubble_coral`, `fire_coral`, `horn_coral`, `dead_tube_coral_fan`, `dead_brain_coral_fan`, `dead_bubble_coral_fan`, `dead_fire_coral_fan`, `dead_horn_coral_fan`, `tube_coral_fan`, `brain_coral_fan`, `bubble_coral_fan`, `fire_coral_fan`, `horn_coral_fan`, `dead_tube_coral_wall_fan`, `dead_brain_coral_wall_fan`, `dead_bubble_coral_wall_fan`, `dead_fire_coral_wall_fan`, `dead_horn_coral_wall_fan`, `tube_coral_wall_fan`, `brain_coral_wall_fan`, `bubble_coral_wall_fan`, `fire_coral_wall_fan`, `horn_coral_wall_fan`, `sea_pickle`, `conduit`, `polished_blackstone_button` |
+| 1.9 to 1.12.2 | `fire`, `soul_fire` |
+| 1.8 to 1.10.2 | `dandelion`, `golden_dandelion`, `torchflower`, `poppy`, `blue_orchid`, `allium`, `azure_bluet`, `*_tulip` (4), `oxeye_daisy`, `cornflower`, `wither_rose`, `lily_of_the_valley`, `open_eyeblossom`, `closed_eyeblossom` |
+| 1.9 to 1.10.2 | `cocoa` |
+| 1.8 to 1.9.4 | `structure_void` |
+| 1.8 to 1.8.9 | `*_fence_gate` (13), `wall_torch`, `wheat`, `farmland`, `redstone_wall_torch`, `soul_wall_torch`, `copper_wall_torch`, `iron_bars`, `copper_bars` (8), `iron_chain`, `copper_chain` (8), `glass_pane`, `lily_pad`, `nether_wart`, `tripwire_hook`, `carrots`, `potatoes`, `*_stained_glass_pane` (16), `end_rod`, `beetroots`, `dirt_path`, `kelp`, `lightning_rod` (8) |
 
 ### Nothing to aim at
 
