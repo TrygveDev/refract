@@ -1,0 +1,11 @@
+{"commands":["difficulty easy","gamerule spawn_mobs false","gamerule advance_time false","time set noon","kill @e[type=!player]","clear {player}"],
+"steps":[
+{"stand":[0.5,0,0.5],"look":[0.5,1.2,4.5]},
+{"command":"summon villager -1.5 -60 4.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f],VillagerData:{type:\"plains\",profession:\"none\",level:1}}"},
+{"command":"summon wandering_trader 0.5 -60 4.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"},
+{"command":"summon villager 2.5 -60 4.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f],VillagerData:{type:\"plains\",profession:\"farmer\",level:2}}"},
+{"command":"summon trader_llama 4.2 -60 5.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"},
+{"wait":2500},{"shot":"a trader between two villagers"},
+{"stand":[0.5,0,2.0],"look":[0.5,1.4,4.5]},{"wait":1000},{"shot":"looked at"},
+{"right":80},{"wait":1500},{"shot":"what the trader sells"}
+]}
