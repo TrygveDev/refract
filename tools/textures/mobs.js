@@ -20,11 +20,6 @@ export const MOB_NUMBERS = 14200000
 /** What shows them: the only item without a use for which every game mixes a color into a model, which a hurt mob needs. */
 export const CARRIER = 'leather_horse_armor'
 
-// 1.14 to 1.14.4 draw the parts of a mob in no order one can tell: `ClientLevel` keeps all entities by the hash of their IDs. A dot one sees half through is drawn over what is
-// there so far, and hides what comes after it. So this picture, which lies on a warden, has only the dots nobody sees through there. *Read in the 1.14.4 jar.*
-const MIXED = [477, 573]
-const OVER_IT = 'warden/warden_bioluminescent_layer.png'
-
 // A hurt mob has seven tenths of its color and three of red (`OverlayTexture`). A game can only make a model darker by a color (`RED` in likeness.calx), so these have
 // pictures of their own for that: all in the games that can't even do that, and in the others those that are too dark for it to be seen. So have those that shine all over.
 const HURT = [0xB3B3B3, 77]
@@ -990,7 +985,7 @@ export function dressMobs (pack, client, newest) {
   const entries = []
   const own = pack.protocols.at(-1)
   const painted = (name, file, color, redder) => {
-    const made = protocol >= MIXED[0] && protocol < MIXED[1] && file.endsWith(OVER_IT) ? faint(file, 255) : wears && !isSquare(newest.read(file)) ? square(file, color ?? 0xFFFFFF, redder) : color === undefined ? copy(file) : repaint(file, color, redder)
+    const made = wears && !isSquare(newest.read(file)) ? square(file, color ?? 0xFFFFFF, redder) : color === undefined ? copy(file) : repaint(file, color, redder)
     pack.files.set(`assets/refract/textures/${name.slice(8)}.png`, made)
   }
   // The first model of a part has its boxes, and the others are that one with another picture. A pack holds all names as they are, each four times, and there are
