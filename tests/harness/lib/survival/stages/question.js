@@ -41,7 +41,8 @@ export default {
         const command = [...clicks(part).values()][0]
         if (command) found.set(command, (found.get(command) ?? '') + plainText(part))
       }
-      return new Map([...found].map(([command, word]) => [word.trim(), command]))
+      // The first of two that are called the same.
+      return new Map([...found].reverse().map(([command, word]) => [word.trim(), command]))
     }
     const arrives = async text => {
       if (await ctx.until(() => lines().some(line => plainText(line).includes(text)), 3000)) return true
