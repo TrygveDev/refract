@@ -8,7 +8,7 @@
 #
 # And it plays two evenings, one of them in a town of newer blocks, that fail if the server's memory keeps growing (docs/dev/TESTING.md, "An evening with many players").
 #
-# And it plays with `whole_height = true`, which isn't the default yet: an evening of players who go down shafts and glide from the sky, and the survival suite on three versions (docs/dev/WHOLE_HEIGHT.md).
+# And it plays an evening of players who go down shafts and glide from the sky, and the survival suite on three versions with `whole_height = false`, which isn't the default (docs/dev/WHOLE_HEIGHT.md).
 #
 # And it plays the stages of the survival suite that go another way with the resource packs, on nine versions. Nothing else plays them with the packs by itself.
 #
