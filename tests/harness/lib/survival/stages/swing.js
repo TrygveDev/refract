@@ -15,7 +15,7 @@ const MAIN_HAND = 0
 
 /** Whether a packet says that `id` swung the main arm, in the form of the version that reads it. */
 export function isSwing ({ name, data }, id) {
-  if (data.entityId !== id) return false
+  if (data?.entityId !== id) return false
   return name === 'swing_animation' ? data.hand === MAIN_HAND || data.hand === 'main_hand' : name === 'animation' && data.animation === 0
 }
 
@@ -46,7 +46,7 @@ export default {
     }
     // Whether the player's own game is told to move the arm as often as is right.
     const told = (what, start, times) => {
-      const own = mine.since(start, /^(animation|swing_animation)$/).filter(p => isSwing(p, id)).length
+      const own = moves(mine.since(start, /^(animation|swing_animation)$/).filter(p => isSwing(p, id)).map(p => p.at))
       seen[`${what}, told`] = own
       if (own !== times) ctx.problem(`${what}: the player's own game is told of ${own} swings, not ${times}`, ctx.packets(/animation|block_place|use_entity/, start))
     }
