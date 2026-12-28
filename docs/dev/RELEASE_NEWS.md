@@ -44,6 +44,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - With `whole_height = true`, players on 1.13.2 see the land within a second or two after a high fall. On a slow computer and a slow line it could be missing, or too low, for 4 seconds and more (#781).
 - With the pack, a spear in somebody's hand is as long and thin on 1.9 to 1.21.3 as it is on 26.4.1, and is held upright up to 1.21.10. It was a small flat picture, or lay across the player. From 1.21.4 on it points forward when they charge (#749).
 - With the pack, players on 1.21.4 to 1.21.10 see their own spear point forward while they charge. It stayed upright, and only other people's moved (#784).
+- With the pack, copper armor with a trim is copper armor with that trim on it, on 1.20 to 1.21.1. It was dyed leather armor, and the player's own boots were iron ones (#782).
 - A chest and an inventory of blocks, food and other plain things take a quarter of the time on 1.12.2 and older (#670).
 - A chest of full written books takes about half the time on every older version (#673).
 - A chest and an inventory of enchanted gear take about a fifth less time on 1.15.2 and older (#676).
@@ -56,6 +57,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - `/fillbiome` changes the colors on 1.19.4 to 1.21.4 too. It threw players on 1.21.4 out of the game, and did nothing on the others (#785).
 - Mobs that stand still, item frames, paintings and armor stands stay in sight on 1.8 to 1.12.2 when a player takes the pack in the world. They were gone until they moved or the player
   came back, and nearly every player of 1.8 takes it there the first time (#662).
+- Who rides a nautilus on 1.20.5 to 1.21.10 opens its window with the inventory key, sees its hearts and the bar, dashes with the jump key and sits as high as on 26.4.1. The keys did nothing for it (#793).
 - Cushions are as high as they are on 26.4.1 for players on 1.9 to 1.19.3, with or without the pack. They were flat as a carpet. And from 1.20.2 to 1.21.1 players sit on top of it, not a quarter of a block too low (#694).
 - From 1.13 on, a command that names a newer item, block or mob is no longer red while it is typed, and its name completes. The command always worked, it only looked wrong (#674).
 - On a server where the dead come back at once (`immediate_respawn`), so do players on 1.8 to 1.14.4. They had to click the button on the death screen each time (#687).
@@ -82,6 +84,11 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
   fills a place said "Gray Stained Glass Pane" (#709).
 - No more pig in flames where a vault or a trial spawner is, on 1.8 to 1.20.4. A trial spawner shows its own mob while it waits for players and while it fights them, a vault what it can give while the player is near, and both are
   empty otherwise. And a spawner has its mob in it where the cage was empty: zombified piglins up to 1.15.2, iron golems and snow golems up to 1.12.2, and every newer mob as what it is shown as (#747).
+- On 1.13 to 1.16.5, Tab fills in `~ ~ ~` for a place in a command, where the player stands. It was the block they looked at, but 64 blocks too high, and nothing said so (#772).
+- A copper pickaxe digs gold, redstone, diamond and emerald ore as slowly as on 26.4.1 up to 1.21.8. It was through four times too soon there, and the ore came back (#760).
+- Items say more of what they say on 26.4.1: the title, painter and size of a painting up to 1.21.4, the bees and honey in a hive up to 1.21.1, what the netherite template is for up to 1.19.3, and the song
+  of a data pack's disc up to 1.20.6. And a potion that somebody shows in the chat has its name, where all were just "Potion" up to 1.20.4 (#779).
+- With the pack, campfires smoke on 1.9 to 1.13.2, and high up over a bale of hay (#790). And pandas are brown or weak there, and foxes sleep with their eyes closed (#788).
 - More blocks are said to act as on 26.4.1 than before, by 0.1 to 0.8 points, and by 2 to 3.3 on 1.9 to 1.12.2 (1.12.2: 952, now 995). That is only **counted more exactly**, and nothing new in play:
   less than a pixel is no other shape, and a click on what a game shows nothing for is no click (#627). What is new in play is 0.6 to 0.7 points from 1.9 to 1.16.5, the blocks that no longer break
   at one click.

@@ -38,7 +38,13 @@ const LIMBS = ['head', 'right_arm', 'left_arm', 'right_leg', 'left_leg']
 const PAWS = ['right_hind_leg', 'left_hind_leg', 'right_front_leg', 'left_front_leg']
 const SKELETON = ['monster/skeleton/SkeletonModel', 'HumanoidModel']
 const ZOMBIE = ['monster/zombie/ZombieModel', 'HumanoidModel']
-const GOLEM = { classes: ['animal/golem/CopperGolemModel'], method: 'createBodyLayer', walk: ['CopperGolemAnimation', 'COPPER_GOLEM_WALK'] }
+// At a chest a golem gets something, finds nothing, puts something in or can't, in the order of `CopperGolemState`.
+const GOLEM = {
+  classes: ['animal/golem/CopperGolemModel'],
+  method: 'createBodyLayer',
+  walk: ['CopperGolemAnimation', 'COPPER_GOLEM_WALK'],
+  acts: [...['NOITEM_GET', 'NOITEM_NOGET', 'ITEM_DROP', 'ITEM_NODROP'].map(name => `COPPER_GOLEM_CHEST_INTERACTION_${name}`), 'COPPER_GOLEM_IDLE']
+}
 const ARMADILLO = { classes: ['animal/armadillo/AdultArmadilloModel', 'animal/armadillo/ArmadilloModel'], method: 'createBodyLayer' }
 const BABY_ARMADILLO = { ...ARMADILLO, classes: ['animal/armadillo/BabyArmadilloModel', 'animal/armadillo/ArmadilloModel'] }
 const ALL_BUT_ITS_SHELL = ['body', 'tail', 'head', 'head_cube', 'right_ear', 'right_ear_cube', 'left_ear', 'left_ear_cube', ...PAWS]
@@ -244,7 +250,7 @@ const FROSTBITE = { classes: ['monster/zombie/FrostbiteModel', ...ZOMBIE], metho
 /**
  * Shapes by name: the model class and what it needs besides, the method, what that is given, how large its picture is where the method doesn't
  * say, how much larger the game draws the mob and how much lower, in sixteenths of a block, how much further each box reaches in those (`over`), the parts that move and those whose boxes aren't shown. A part comes after what it hangs on. With `walk`, the class and
- * the field of its own walk, or of how it hovers, and what of that is left out: parts that are none of `bones` and hold still here, or `root` for all of the mob at once. Without, its legs swing as those of most mobs do. With `turned`, parts that its code holds another way than they are made,
+ * the field of its own walk, or of how it hovers, and what of that is left out: parts that are none of `bones` and hold still here, or `root` for all of the mob at once. `acts` are fields of the same class it goes through once in a while. Without, its legs swing as those of most mobs do. With `turned`, parts that its code holds another way than they are made,
  * and with `waves` how that has its bones go to and fro: how long a round is, how strong for its speed (`gain`) and at least (`rest`), how much its way (`legs`) and
  * each tick (`clock`) bring it on, and for each bone around which axis (or along, 3 to 5), how far, how often in a round, from where in it, and what is always there.
  */
@@ -298,7 +304,7 @@ export const SHAPES = {
   fox: { ...FOUR_LEGS, classes: ['animal/fox/AdultFoxModel', 'animal/fox/FoxModel'] },
   fox_baby: { ...FOUR_LEGS, classes: ['animal/fox/BabyFoxModel', 'animal/fox/FoxModel'] },
   fox_sitting: { ...FOUR_LEGS, posed: 'fox', own: ['right_hind_leg', 'left_hind_leg'], classes: ['animal/fox/AdultFoxModel', 'animal/fox/FoxModel'], bones: ['body', 'head', ...PAWS], turned: SITTING_FOX },
-  fox_sleeping: { ...FOUR_LEGS, posed: 'fox', own: ['', 'head'], classes: ['animal/fox/AdultFoxModel', 'animal/fox/FoxModel'], bones: ['head'], without: PAWS, turned: SLEEPING_FOX },
+  fox_sleeping: { ...FOUR_LEGS, posed: 'fox', own: ['', 'head'], classes: ['animal/fox/AdultFoxModel', 'animal/fox/FoxModel'], bones: ['head', 'tail'], without: PAWS, turned: SLEEPING_FOX },
   fox_sitting_baby: { ...FOUR_LEGS, posed: 'fox_baby', classes: ['animal/fox/BabyFoxModel', 'animal/fox/FoxModel'], bones: ['body', 'head', ...PAWS], turned: SITTING_CUB },
   fox_sleeping_baby: { ...FOUR_LEGS, posed: 'fox_baby', own: ['', 'head'], classes: ['animal/fox/BabyFoxModel', 'animal/fox/FoxModel'], bones: ['head'], without: PAWS, turned: SLEEPING_CUB },
   bee: { ...BEE, classes: ['animal/bee/AdultBeeModel', 'animal/bee/BeeModel'], waves: beating(-0.2618) },
@@ -445,6 +451,15 @@ const FOX_SITS = 2
 const FOX_SLEEPS = 4
 const PANDA_SITS = 8
 const PANDA_LIES = 16
+// Two of a panda's genes only show if it has them twice (`Panda.Gene.getVariantFromGenes`): brown, 4, and weak, 5. What it has as its other gene.
+const BROWN_TOO = 32
+const WEAK_TOO = 64
+const GENES = [
+  { kinds: [...[0, BROWN_TOO, WEAK_TOO], 4, 4 + WEAK_TOO, 5, 5 + BROWN_TOO] },
+  { kinds: [4 + BROWN_TOO], gene: 'brown', whole: true },
+  { kinds: [5 + WEAK_TOO], gene: 'weak' },
+  ...[[1, 'lazy'], [2, 'worried'], [3, 'playful'], [6, 'aggressive']].map(([kind, gene]) => ({ kinds: [kind, kind + BROWN_TOO, kind + WEAK_TOO], gene }))
+]
 const BIOMES = ['desert', 'jungle', 'plains', 'savanna', 'snow', 'swamp', 'taiga']
 
 /**
@@ -454,10 +469,10 @@ const BIOMES = ['desert', 'jungle', 'plains', 'savanna', 'snow', 'swamp', 'taiga
  * A `piglin`, a `shooter` and an `allay` hold something, a `carrier` has a golem's hands for it, and a `fox` its mouth. A variant is the number of an entry in one of the
  * server's registries, which a data pack can change. `among` names that registry and its entries as `LOOKS` counts them. The first is what a mob is if nothing is said, or
  * if it is one of a data pack. What else its data says can make it another look (`also`): by which key, whether that has a `bit`, `is` a number or is a time `until` which it is
- * so, and how much that adds to the look's number. With `dye`, the key of the color its collar has and the usual one. With `strides`, how far its legs come for a block it goes and in a tick at most, if its class has an `updateWalkAnimation` of its own.
+ * so, and how much that adds to the look's number. With `dye`, the key of the color its collar has and the usual one. With `acts`, the key of what it is at, as a number of the `acts` of its shapes from 1 on. The fifth is what it does by itself while it is at nothing (`RESTING` in engine/likeness.calx). With `strides`, how far its legs come for a block it goes and in a tick at most, if its class has an `updateWalkAnimation` of its own.
  */
 export const TYPES = {
-  copper_golem: { says: 'weather_state', like: 'carrier' },
+  copper_golem: { says: 'weather_state', like: 'carrier', acts: 'copper_golem_state' },
   bogged: { says: 'sheared', like: 'skeleton' },
   parched: { like: 'skeleton' },
   frostbite: { baby: true, like: 'zombie' },
@@ -488,8 +503,7 @@ export const TYPES = {
   hoglin: { baby: true },
   zoglin: { baby: true },
   ravager: {},
-  // The gene that shows, for most of them: a brown or a weak one has it twice, and only that is said here.
-  panda: { says: 'main_gene', baby: true, also: [['flags', 'bit', 8, PANDA_SITS], ['flags', 'bit', 16, PANDA_LIES]] },
+  panda: { says: 'main_gene', baby: true, also: [['flags', 'bit', 8, PANDA_SITS], ['flags', 'bit', 16, PANDA_LIES], ['hidden_gene', 'is', 4, BROWN_TOO], ['hidden_gene', 'is', 5, WEAK_TOO]] },
   dolphin: { baby: true },
   turtle: { baby: true },
   cod: {},
@@ -650,7 +664,7 @@ export const LOOKS = [
   { type: 'piglin', kinds: [0], baby: true, since: 735, shadow: 0.25, layers: [{ shape: 'piglin_baby', picture: 'piglin/piglin_baby' }] },
   { type: 'piglin_brute', kinds: [0], since: 751, shadow: 0.5, layers: [{ shape: 'piglin', picture: 'piglin/piglin_brute' }] },
   ...['fox', 'fox_snow'].flatMap((picture, kind) => ['', '_baby'].flatMap(age => [['', 0], ['_sitting', FOX_SITS], ['_sleeping', FOX_SLEEPS, FOX_SITS + FOX_SLEEPS]].map(([how, ...adds]) =>
-    ({ type: 'fox', kinds: adds.map(n => kind + n), baby: !!age, since: 477, shadow: age ? 0.2 : 0.4, layers: [{ shape: `fox${how}${age}`, picture: `fox/${picture}${age}` }] })))),
+    ({ type: 'fox', kinds: adds.map(n => kind + n), baby: !!age, since: 477, shadow: age ? 0.2 : 0.4, layers: [{ shape: `fox${how}${age}`, picture: `fox/${picture}${age}`, ...how === '_sleeping' && { face: `fox/${picture}_sleep${age}` } }] })))),
   // A bee's bits: 2 rolls, 4 has stung, 8 carries nectar.
   ...['bee', 'bee_nectar'].flatMap((picture, nectar) => ['', '_baby'].map(age => ({
     type: 'bee',
@@ -679,13 +693,14 @@ export const LOOKS = [
   { type: 'wandering_trader', kinds: [0], since: 477, shadow: 0.5, layers: [{ shape: 'wandering_trader', picture: 'wandering_trader/wandering_trader' }] },
   ...['hoglin', 'zoglin'].flatMap(type => ['', '_baby'].map(age => ({ type, kinds: [0], baby: !!age, since: 735, shadow: age ? 0.35 : 0.7, layers: [{ shape: `hoglin${age}`, picture: `hoglin/${type}${age}` }] }))),
   { type: 'ravager', kinds: [0], since: 477, shadow: 1.1, layers: [{ shape: 'ravager', picture: 'illager/ravager' }] },
-  ...[[[0, 4, 5]], [[1], 'lazy'], [[2], 'worried'], [[3], 'playful'], [[6], 'aggressive']].flatMap(([kinds, gene]) => ['', '_baby'].flatMap(age => (age ? [['', 0, PANDA_SITS, PANDA_LIES, PANDA_LIES + PANDA_SITS]] : [['', 0], ['_sitting', PANDA_SITS], ['_lying', PANDA_LIES, PANDA_LIES + PANDA_SITS]]).map(([how, ...adds]) => ({
+  ...GENES.flatMap(({ kinds, gene, whole }) => ['', '_baby'].flatMap(age => (age ? [['', 0, PANDA_SITS, PANDA_LIES, PANDA_LIES + PANDA_SITS]] : [['', 0], ['_sitting', PANDA_SITS], ['_lying', PANDA_LIES, PANDA_LIES + PANDA_SITS]]).map(([how, ...adds]) => ({
     type: 'panda',
     kinds: kinds.flatMap(kind => adds.map(n => kind + n)),
     baby: !!age,
     since: 477,
     shadow: age ? 0.45 : 0.9,
-    layers: [{ shape: `panda${how}${age}`, picture: `panda/panda${age}`, ...gene && { face: `panda/${age ? `${gene}_panda_baby` : `panda_${gene}`}` } }]
+    // A brown one is brown all over.
+    layers: [{ shape: `panda${how}${age}`, picture: `panda/panda${age}`, ...gene && { [whole ? 'picture' : 'face']: `panda/${age ? `${gene}_panda_baby` : `panda_${gene}`}` } }]
   })))),
   ...['dolphin', 'turtle'].flatMap(type => ['', '_baby'].map(age => ({ type, kinds: [0], baby: !!age, since: 393, shadow: age ? 0.35 : 0.7, layers: [{ shape: `${type}${age}`, picture: `${type}/${type}${age}` }] }))),
   { type: 'cod', kinds: [0], since: 393, shadow: 0.3, layers: [{ shape: 'cod', picture: 'fish/cod' }] },
@@ -891,11 +906,11 @@ const times = (a, b) => [16, 8, 0].reduce((all, by) => all * 256 + Math.round((a
  * (from 1.16.2 on, `ArmorStand.getLightProbePosition`), and 16 more for what shines, which lies on something of the same shape.
  */
 export function made (name, picture, part, file, worn = 0) {
-  const { classes, method, given = [], size = [0, 0], scale = 1, lower = 0, over = 0, bones, without = [], turned = {}, walk, waves } = SHAPES[name]
+  const { classes, method, given = [], size = [0, 0], scale = 1, lower = 0, over = 0, bones, without = [], turned = {}, walk, acts = [], waves } = SHAPES[name]
   const files = classes.map(c => `/${MODELS}${c}.class`)
   const how = { method, given, size, scale, lower, over, bones, without, turned, picture }
   if (part !== 'sheet') return mobPart([...files, file], { ...how, ...worn && { worn } }, part)
-  return mobPart(walk ? [...files, `/${WALKS}${walk[0]}.class`] : files, { ...how, walk: walk?.slice(1).join(' ') ?? '', waves }, part)
+  return mobPart(walk ? [...files, `/${WALKS}${walk[0]}.class`] : files, { ...how, walk: walk?.slice(1).join(' ') ?? '', waves, acts: acts.join(' ') }, part)
 }
 
 /** The sheets, in the order the engine has the shapes in. */
@@ -915,9 +930,10 @@ export function dressMobs (pack, client, newest) {
     const made = wears && !isSquare(newest.read(file)) ? square(file, color ?? 0xFFFFFF, redder) : color === undefined ? copy(file) : repaint(file, color, redder)
     pack.files.set(`assets/refract/textures/${name.slice(8)}.png`, made)
   }
-  // The first model of a shape has its boxes, and the others are that one with another picture. A pack holds all names as they are, each four times, and there are
+  // The first model of a part has its boxes, and the others are that one with another picture. A pack holds all names as they are, each four times, and there are
   // thousands of these. So the others go by a number, and say nothing that the first says for them.
   const boxes = new Map()
+  const firsts = new Map()
   const known = new Map()
   // Puts the models of a family into the pack, with its pictures times `color`, and in `red` if it is hurt.
   const modelsOf = ({ models, layer: { shines } }, color, red) => models.map(({ shape, part, picture }) => {
@@ -930,10 +946,11 @@ export function dressMobs (pack, client, newest) {
     const name = `refract:item/mob/${called}`
     if (red) painted(name, file, color === undefined ? HURT[0] : times(HURT[0], color), HURT[1])
     else painted(name, file, protocol < SINCE.plainPictures && misread(newest.read(file)) ? color ?? 0xFFFFFF : color)
-    const first = `refract:item/mob/${shape}/${part}`
     const n = pictures.indexOf(called)
-    const model = n ? `refract:item/mob/${shape}/${n}_${part}` : first
-    pack.files.set(`assets/refract/models/${model.slice(8)}.json`, n ? text({ parent: first, textures: { 0: name } }) : made(shape, name, part, file, stands && shines ? how + 16 : how))
+    const model = `refract:item/mob/${shape}/${n ? `${n}_` : ''}${part}`
+    const first = firsts.get(`${shape}/${part}`) ?? model
+    firsts.set(`${shape}/${part}`, first)
+    pack.files.set(`assets/refract/models/${model.slice(8)}.json`, first === model ? made(shape, name, part, file, stands && shines ? how + 16 : how) : text({ parent: first, textures: { 0: name } }))
     return model
   })
   // Puts those of some layers into it, and gives the layers as the engine has them. What a mob wears isn't red with it, and what shines stays as it is.

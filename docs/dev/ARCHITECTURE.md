@@ -334,6 +334,11 @@ are (`engine/alike.calx`). The first of a kind goes down the chain with marks th
 of all others are filled in there, so 16 steps cost no more than one. If a mark comes out changed or not at all, that kind goes through the steps
 like any packet.
 
+A step can set packets aside at the client's end, for a change the client has to get as a whole (`Ctx.to_client_aside`, `Ctx.fetch_aside`): all the land around a
+player whose [window](WHOLE_HEIGHT.md) moves, a few MiB. Calcite takes 8 MiB from one call, and all players share one thread. So it leaves in portions of 1 MiB a tick, and everything
+else for the client waits behind it, in its order (`engine/portions.calx`). Only a kick doesn't wait. While something is left, the engine asks for a turn of its own (`Output.wakes`), since a player who stands still may
+send nothing for a second.
+
 Full shulker boxes are shortened for the same reason, before the first step sees them ([MAPPINGS.md](MAPPINGS.md), "Creative
 stacks").
 
@@ -509,7 +514,8 @@ can't read, but not a field it needs.
 
 - `engine/types/entries.calx` goes through each entry once, in `s777_778`, **for the client that reads it**. The steps below change the
   form of the entries and never look for names. An entry is never taken out for what it names, as chunks and items know them by number.
-- Particles the client lacks are taken out. A sound becomes the one the client has that is most like it (`types.sound`), and a sound
+- A particle the client lacks becomes the nearest it has, or dust of its color, from the same table as the particles a plugin shows
+  (`steps/s777_778/particles.calx`). Crumbs of an item or a block it lacks are taken out. A sound becomes the one the client has that is most like it (`types.sound`), and a sound
   only a resource pack has keeps its name. Items, blocks and enchantments it lacks are taken out of the lists of an enchantment.
 - Of an enchantment's effects only those a client works out by itself are sent: attributes, how a crossbow and a trident sound and move,
   and what can't be taken off. The server carries out the rest, and they can name anything the newest game has.
