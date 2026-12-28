@@ -44,7 +44,8 @@
 ///                                    or nothing. Then the last class is the one that has it. And the waves it moves in instead: their round, and if
 ///                                    there are any how much faster and how strong they are, how strong at least, and how much legs and clock count,
 ///                                    and for each which bone, around which axis, how far, how often, from where and what more (`Wave`), in
-///                                    ten-thousandths but for the first two. Out comes where its parts are joined and how they move (`bones.calx`)
+///                                    ten-thousandths but for the first two. And text more fields of the same class, for what it does once in a while, with
+///                                    spaces between. Out comes where its parts are joined and how they move (`bones.calx`)
 ///               9 pictures on one:   how wide that is, how high, how many pieces of the first go there, and for each: where it is from the left and from the
 ///                                    top, how wide and high, and where it goes. Then how many more pictures there are, each as where in the
 ///                                    originals and so on, and its pieces
@@ -74,12 +75,12 @@ import gen.looks.{RECIPE}
 import std.hash.{sha256}
 import std.zip.{Zip as Reading}
 import std.zlib.{crc32}
-import textures.bones.{FILLED, FROM_BEHIND, Role, bones, from_behind, sheet_of, walk_of, worn}
+import textures.bones.{FILLED, FROM_BEHIND, Role, act_of, bones, from_behind, sheet_of, walk_of, worn}
 import textures.classes.{Class}
 import textures.cutout.{Cloth, cut_out}
 import textures.looks.{packs, place_of}
 import textures.picture.{Piece, Seen, dots_of, faint, repaint, sheet, squared, tinted}
-import textures.shapes.{Given, animation, shape}
+import textures.shapes.{Given, animations, shape}
 import textures.turned.{turn_models}
 import textures.walks.{Pace, Walk, Wave, looks, pace, waving}
 import textures.zip.{end, list_in, short, unpack}
@@ -891,13 +892,19 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
                 }
                 own_walk = waving(names[0].len(), round, how, waves)
             }
+            var acts = List<Walk>()
+            let named = try r.string(MAX_STRING)
             if let class = moves {
                 let words = field.split(" ")
-                var steps = try animation(class, words[0].copy())
+                var fields = named.split(" ").filter(|name| name != "").map(|name| name.copy())
+                fields.push(words[0].copy())
+                var all = try animations(class, fields)
+                var steps = all.pop()!
                 steps.tracks.retain(|t| not words[1..].contains(t.part))
                 if let its = goes { own_walk = try walk_of(made_of, names[0], names[1], steps, its) }
+                for act in all { acts.push(try act_of(made_of, names[0], names[1], act)) }
             }
-            return sheet_of(made, own_walk)
+            return sheet_of(made, own_walk, acts)
         }
         if worn_as != 0 { made = worn(made, worn_as) }
         var out = List<u8>()

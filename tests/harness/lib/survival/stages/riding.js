@@ -2,9 +2,8 @@ import { at } from '../context.js'
 import { act, layout, openScreen } from '../containers.js'
 import { Keys } from '../player.js'
 
-// The windows of mounts, opened from the saddle, and a nautilus's with the sneak key held, as a client
-// that knows no nautilus has to up to 1.20.4: from 1.12 on it says nothing when the player opens the inventory in the saddle. Later ones
-// sit on a horse there (`engine/steps/s773_774/ridden.calx`). Before 1.14 the title comes with the window, and it is the mount's name:
+// The windows of mounts, opened from the saddle, and a nautilus's with the sneak key held too. In the saddle of one a client up to 1.21.10, which knows none,
+// sits on a horse (`engine/steps/s773_774/ridden.calx`) and asks for its window as for any other. Before 1.14 the title comes with the window, and it is the mount's name:
 // the donkey has a name tag. What an older client has no window for opens as another, a nautilus's with
 // its own picture for who has the pack.
 const SADDLE = 'equipment:{saddle:{id:"minecraft:saddle",count:1}}'
@@ -18,7 +17,7 @@ const KINDS = [
   { what: 'llama', nbt: `${chested(3)},Strength:3`, slots: p => p < 315 ? 17 : 11, title: 'Llama', then: chest(p => p < 315 ? 7 : 5) },
   { what: 'camel', nbt: SADDLE, slots: 2, title: 'Camel' },
   { what: 'nautilus', nbt: `Owner:[I;1,2,3,4],${SADDLE}`, sneak: true, slots: 2, title: 'Nautilus', then: saddle },
-  { what: 'nautilus', nbt: `Owner:[I;1,2,3,4],${SADDLE}`, tells: 766, slots: 2, title: 'Nautilus' },
+  { what: 'nautilus', nbt: `Owner:[I;1,2,3,4],${SADDLE}`, tells: 107, slots: 2, title: 'Nautilus' },
   { what: 'oak_chest_boat', nbt: 'Items:[{Slot:0b,id:"minecraft:saddle",count:1}]', tells: 759, kind: 'generic_9x3', slots: 27, title: 'Oak Boat with Chest' }
 ]
 // Up to 1.11.2 a player tells of opening their inventory, whatever they sit on.

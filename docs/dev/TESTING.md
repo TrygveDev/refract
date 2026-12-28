@@ -1012,7 +1012,7 @@ with the thirteen stages from `storage` on.
 | `enchanting` | With fifteen shelves the table makes three offers, the hint of the third is what the sword gets, and it costs three levels. |
 | `beacon` | One iron pays for speed, and on four levels for regeneration or a stronger speed too, on the server and in the window when it is opened again. |
 | `trading` | A villager's four offers show with the right items. Choosing one puts the payment in, and a click and a shift click on the result pay the right price. |
-| `riding` | From the saddle, a horse's window takes its armor, and a donkey's, a mule's and a llama's chest give their stone. A camel's opens. A nautilus's opens with the sneak key held, and its saddle comes off and goes on again. Up to 1.11.2 and from 1.20.5 on the inventory key opens it from the saddle too, and up to 1.11.2 and from 1.19 on the chest of a boat, as in the newest game (`tests/harness/scenes/inventory-key-in-the-saddle.json` in Mojang's own). Up to 1.13.2 the title is the mount's name. |
+| `riding` | From the saddle, a horse's window takes its armor, and a donkey's, a mule's and a llama's chest give their stone. A camel's opens. A nautilus's opens with the sneak key held, and its saddle comes off and goes on again. The inventory key opens it from the saddle too, and up to 1.11.2 and from 1.19 on the chest of a boat, as in the newest game (`tests/harness/scenes/inventory-key-in-the-saddle.json` in Mojang's own). Up to 1.13.2 the title is the mount's name. |
 | `lectern` | The page turns and the book can be taken. A client before 1.14 gets the book to read, turns the lectern and takes the book by the links on the last page, puts nothing there by one that is out of date, and can open a chest right after. |
 | `workshop` | A grindstone, loom and cartography table do their work in the client's own window or a stand-in, or keep nothing. The loom makes the pattern that was pressed. A crafter shows what it would make, keeps it when it is clicked in any way, and switches a slot off, and a stand-in switches it by the same clicks. A chest on a jukebox opens. |
 | `smithing` | A sword becomes netherite by clicks, an iron chestplate gets a trim by shift clicks, number keys put things in and take them out, and what does not belong in the table comes back. Before 1.19.4 it is a hopper with a pane, and clicks on the pane do nothing. |
@@ -1040,7 +1040,7 @@ with the thirteen stages from `storage` on.
 | `signs` | A minecart with TNT on a powered rail is lit, and the client hears of it by the number its own game knows, so that the cart flashes. A nautilus is fed a pufferfish, and the client shows hearts or smoke, also where the nautilus is a squid. |
 | `husbandry` | Twenty newer mobs are fed, caught in a bucket, milked, saddled, dressed, sheared and hit, on every version by the mob it shows for them, and the server does what it does for a player of its own version. Over each that falls in love the client shows hearts. What the game takes for food, such as wheat for a strider shown as a sheep, is still in the hand. |
 | `by-hand` | An armor stand is dressed with a helmet, a chestplate and a sword, loses the helmet to a click on its head, and falls after two hits. A compass goes into an item frame, is turned, and comes out before the frame does. A cow is put on a lead, tied to a fence and let go, and gets a name from a tag. Each click has the place on the thing it hit, as that version's own client sends it. |
-| `writing-signs` | The player puts down an oak and a cherry sign, writes four lines, clicks it and writes four others, dyes it and waxes it. The editor opens each time but after the wax, and what was written is on the server and comes back, in red once it is dyed. An orange line that a command writes has the color the game knows for it. |
+| `writing-signs` | The player puts down an oak and a cherry sign, writes four lines, clicks it and writes four others, dyes it and waxes it. The editor opens each time but after the wax, and what was written is on the server and comes back, in red once it is dyed. The player also writes on the back of an oak sign from behind it. Up to 1.19.4 they get each side as they walk round it, and the back after they were far away and have come back. An orange line that a command writes has the color the game knows for it. |
 | `there-and-back` | The player is teleported 400 blocks away and back, for 50 ms to 1.5 s each time, with six cows at both places. The cows are there again each time, and so is another player who goes away and comes back. Up to 1.13.2 no mob comes before the chunk it is in (`engine/early.calx`), and no chunk with a mob in it comes twice. The report has how many the server sent early on newer versions. |
 | `mounts` | Horse, camel, pig, strider, boat, raft, minecart, happy ghast and nautilus: got on with a right click, ridden ahead by that version's own rules, and got off with the sneak key. The distance is the one the game's formulas give, and server and client have the mount in the same place. Up to 1.21.5 who gets off a happy ghast has its back under them, as high as the server has it, until they are on the ground (`tests/harness/scenes/on-a-happy-ghast.json` in Mojang's own games). On 1.8 a horse and a camel also go where the player looks, the horse jumps as high as its jump strength says, and the camel dashes. Where the server moves the mount, the row says how long after the key the client sees it move. |
 | `long-ride` | Only when asked for (`--stages long-ride`), as it takes over a minute. A player rides on with one key held for longer than the server's idle limit, on a mount the server moves: a horse on 1.8, a strider on newer games. They are still there after it. |
@@ -1297,6 +1297,24 @@ decline, lose or ignore the pack, try the message on 1.8 (`lib/textures-asked.js
 does, the server is started again, and they come back, and join a server that has a pack of its own: there Refract's must come beneath it from
 1.20.3 on and not at all up to 1.20.2. The server's changes a stand-in and a block there, and only what
 stands on those may lose its look. The same again with a pack that can't be read, which must leave every stand-in. [LEGACY_TEXTURES.md](LEGACY_TEXTURES.md) says what they showed.
+
+## Players who come right beside mobs
+
+A bot that joins an empty place never meets what Refract learns only once somebody is there. Up to 28 December the first player of a server that had just started was thrown out if they had the pack and a copper golem or a fox beside them held
+something ([#825](https://github.com/TrygveDev/refract/pull/825)), and none of the rounds had seen it. Two programs look for that kind of fault. They don't ask what a player sees, which is what the [stages](#what-each-stage-proves) are for: nobody may be thrown out or get
+something their game can't read, and Refract may have no fault in the server's log, whoever it hits.
+
+```sh
+gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f bots="mobs-beside.js --clients 1.9.4,1.16.5,1.21.8;first-player.js --clients 1.9.4;first-player.js --clients 1.21.8"
+```
+
+- **`mobs-beside.js`**: all 92 kinds of mob stand around the players, a dozen at a time, grown and young, and with them boats, displays and a minecart. A data pack changes all of them five times a second: they get things into their hands, put them on and drop
+  them, sit on each other, grow up, change their looks, get hurt, go and come again. Meanwhile four players of each version join, over and over: one takes the pack at once, one after half a second to four, one says no, and one has been there since before the server had made its packs.
+- **`first-player.js`**: the server starts in a world with all of those mobs, a wall of item frames, displays, signs, heads, 36 kinds of blocks with data of their own and a village, and one player joins, the first one, right in the middle. That is on the first start while the packs are made, once they are there,
+  and after a restart with the pack and without it, and then after one more restart for each dozen of the mobs.
+
+Both find that fault in the build before #825, every time (run 52230183204). `mobs-beside.js` then found another one: a warden that got angry gave games on 1.9 to 1.18.2 a number they don't expect (run 52234638223, [#844](https://github.com/TrygveDev/refract/pull/844)).
+The [nightly](../../.github/workflows/nightly.yml) plays both on a few versions.
 
 ## On a processor without AVX2
 
