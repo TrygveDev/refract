@@ -41,6 +41,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
   again (#672).
 - With `whole_height = true`, players on 1.13.2 see the land within a second or two after a high fall. On a slow computer and a slow line it could be missing, or too low, for 4 seconds and more (#781).
 - With the pack, a spear in somebody's hand is as long and thin on 1.9 to 1.21.3 as it is on 26.4.1, and is held upright up to 1.21.10. It was a small flat picture, or lay across the player. From 1.21.4 on it points forward when they charge (#749).
+- With the pack, players on 1.21.4 to 1.21.10 see their own spear point forward while they charge. It stayed upright, and only other people's moved (#784).
 - With the pack, copper armor with a trim is copper armor with that trim on it, on 1.20 to 1.21.1. It was dyed leather armor, and the player's own boots were iron ones (#782).
 - A chest and an inventory of blocks, food and other plain things take a quarter of the time on 1.12.2 and older (#670).
 - A chest of full written books takes about half the time on every older version (#673).

@@ -123,11 +123,21 @@ export const HELD = { model: 'refract:item/spear', turn: 45, scale: [0.48, 0.48,
  */
 const CHARGED = { right: { rotation: [-50, -2, -69], translation: [4.3, 3, 2.2] }, left: { rotation: [130, 2, -111], translation: [4.3, 3, 2.2] } }
 
+/**
+ * And how the player's own is held while they charge. Their arm stays at rest, as their game isn't told that they use anything (`engine/steps/s773_774/spears.calx`).
+ * Before their eyes it is where the newest game has it after a second (`SpearAnimations.firstPersonUse`, 26.4.1), and from outside it lies along the look, in the fist.
+ */
+const OWN_CHARGED = {
+  first: { right: { rotation: [115, 0, 125], translation: [4.13, 1.11, -0.67] }, left: { rotation: [-65, 0, 55], translation: [4.13, 1.11, -0.67] } },
+  third: { right: { rotation: [-13.5, 0.3, -39.1], translation: [-0.4, 1.78, 0.09] }, left: { rotation: [166.5, -0.3, -140.9], translation: [-0.4, 1.78, 0.09] } }
+}
+
 const round = n => Math.round(n * 1e4) / 1e4
 // The ways a spear is held in the pack: the name of the model, and what each hand's place in the newest client's becomes.
 const HOLDS = {
   held: { name: `minecraft:${SPEAR}`, as: (held, person) => person === 'third' ? { ...held, rotation: held.rotation.map((n, i) => i ? n : n + LIFTED) } : held },
   charged: { name: 'refract:item/spear_charged', as: (held, person, hand) => person === 'third' ? { ...held, ...CHARGED[hand] } : held },
+  own: { name: 'refract:item/spear_own_charged', as: (held, person, hand) => ({ ...held, ...OWN_CHARGED[person][hand] }) },
   both: {
     name: `refract:${SPEAR}`,
     parent: HELD.model,
@@ -399,8 +409,8 @@ export class Files {
   }
 
   /**
-   * How a spear is held in a game that doesn't lift the arm for it, so that it is where it is in the newest. `how`: at rest (`held`), charged with, or by the model
-   * `spear` in shapes.js puts in the pack, which has the picture for a slot in it too (`both`). Returns the model's name.
+   * How a spear is held in a game that doesn't lift the arm for it, so that it is where it is in the newest. `how`: at rest (`held`), charged with by somebody else
+   * (`charged`) or by the player (`own`), or by the model `spear` in shapes.js puts in the pack, which has the picture for a slot in it too (`both`). Returns the model's name.
    */
   spear (how) {
     const { name, parent, as } = HOLDS[how]
@@ -414,14 +424,23 @@ export class Files {
     return name
   }
 
-  /** The definition of the spear `name`, whose picture for the hand is `layer0`, for a game that has definitions and doesn't lift the arm for it. */
+  /**
+   * The definition of the spear `name`, whose picture for the hand is `layer0`, for a game that has definitions and doesn't lift the arm for it. Somebody else charges
+   * when the server says so. The player does as long as the button is down, if the spear is what they hold: a spear in the other hand may not be what they use.
+   */
   spearDefinition (name, layer0) {
     this.spear('held')
-    const charged = `refract:item/${name}_charged`
-    this.put(`assets/${charged.replace(':', '/models/')}.json`, text({ parent: this.spear('charged'), textures: { layer0 } }))
-    const model = m => ({ type: 'minecraft:model', model: m })
+    const model = how => {
+      const it = `refract:item/${name}_${how}`
+      this.put(`assets/${it.replace(':', '/models/')}.json`, text({ parent: this.spear(how), textures: { layer0 } }))
+      return { type: 'minecraft:model', model: it }
+    }
+    const when = (property, yes, no, more) => ({ type: 'minecraft:condition', property: `minecraft:${property}`, ...more, on_true: yes, on_false: no })
     this.definition(name, s => {
-      const out = changes(s, /(?<="fallback"\s*:\s*)\{[^{}]*\}/g, ([inHand]) => JSON.stringify({ type: 'minecraft:condition', property: 'minecraft:using_item', on_true: model(charged), on_false: JSON.parse(inHand) }))
+      const out = changes(s, /(?<="fallback"\s*:\s*)\{[^{}]*\}/g, ([it]) => {
+        const rests = JSON.parse(it)
+        return JSON.stringify(when('using_item', model('charged'), when('selected', when('keybind_down', model('own'), rests, { keybind: 'key.use' }), rests)))
+      })
       if (out.length !== 1) throw new Error(`${name} is drawn another way now`)
       return out
     })
