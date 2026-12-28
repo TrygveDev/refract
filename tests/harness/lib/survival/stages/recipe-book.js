@@ -1,7 +1,7 @@
 import { at } from '../context.js'
 import { act, closeChecked, holdings, openBlock } from '../containers.js'
 import { clientStack, describe, isEmpty, isNative } from '../items.js'
-import { BOOK_FROM } from '../recipe-book.js'
+import { BOOK_FROM, recipeOf } from '../recipe-book.js'
 import { MOVES_ITSELF, recipeMoves } from '../recipe-moves.js'
 
 // `recipe` is the server's name for it, `have` what the player carries, `grid` how many the click puts in
@@ -17,6 +17,12 @@ const TABLE = [
   { recipe: 'pale_oak_planks', have: { pale_oak_log: 3 }, all: true, grid: 3, makes: ['pale_oak_planks', 12] },
   { recipe: 'poplar_planks', have: { poplar_log: 3 }, all: true, grid: 3, makes: ['poplar_planks', 12] },
   { recipe: 'copper_block', have: { copper_ingot: 18 }, grid: 9, makes: ['copper_block', 1] },
+  { recipe: 'copper_block', have: { copper_ingot: 8 }, ghost: true },
+  // A tag, with one of its newest and one of its oldest, and one that takes both a newer item and an old one.
+  { recipe: 'crafting_table', have: { poplar_planks: 3, oak_planks: 1 }, grid: 4, makes: ['crafting_table', 1], quiet: true },
+  { recipe: 'lightning_rod', have: { copper_ingot: 3 }, grid: 3, makes: ['lightning_rod', 1] },
+  { recipe: 'spyglass', have: { copper_ingot: 2, amethyst_shard: 1 }, grid: 3, makes: ['spyglass', 1] },
+  { recipe: 'spyglass', have: { copper_ingot: 3 }, ghost: true },
   { recipe: 'barrel', have: { oak_planks: 6, oak_slab: 2 }, grid: 8, makes: ['barrel', 1] }
 ]
 const HAND = [
@@ -27,6 +33,8 @@ const HAND = [
 const COOKED = [
   { block: 'furnace', from: 393, recipe: 'iron_ingot_from_smelting_raw_iron', have: { raw_iron: 5 }, grid: 1 },
   { block: 'furnace', from: 393, recipe: 'glass', have: { sand: 5 }, all: true, grid: 5 },
+  // From 1.17 to 1.20.4 the game hides a recipe to cook that takes nothing, so this one stays red there.
+  { block: 'furnace', from: 393, recipe: 'charcoal', have: { pale_oak_log: 5 }, grid: 1, red: p => p >= 755 && p <= 765 },
   { block: 'blast_furnace', from: 477, recipe: 'gold_ingot_from_blasting_raw_gold', have: { raw_gold: 4 }, all: true, grid: 4 },
   { block: 'smoker', from: 477, recipe: 'cooked_beef_from_smoking', have: { beef: 4 }, grid: 1 }
 ]
@@ -43,7 +51,8 @@ async function teach (ctx, recipe) {
   await server.order(`recipe give ${ctx.username} minecraft:${recipe}`)
   // 1.12 has only the recipes it was built with.
   const id = await ctx.until(() => book.changed !== before && book.known[0], protocol < 393 ? 1000 : 3000)
-  if (book.known.length > 1) ctx.problem(`${recipe}: the client learned ${book.known.length} recipes, not one`)
+  // One that takes newer items may give way to its other form, and is there twice between the two packets.
+  if (!await ctx.until(() => new Set(book.known.map(recipeOf)).size <= 1 && book.known.length <= 1, 1000)) ctx.problem(`${recipe}: the client knows ${book.known.join(' and ')}, not one`)
   return id || id === 0 ? id : null
 }
 
@@ -58,25 +67,26 @@ function click ({ client, protocol }, screen, id, all = false) {
 }
 
 /** Clicks one recipe in the book and checks what came of it. `parts` as for `act`. */
-async function pick (ctx, screen, { recipe, have, all, grid, makes, ghost, quiet }, { cells, parts = [] }) {
+async function pick (ctx, screen, { recipe, have, all, grid, makes, ghost, quiet, red = () => ghost }, { cells, parts = [] }) {
   const { client, server, protocol } = ctx
   const { book } = client
   const what = `${recipe}${all ? ' with shift' : ''}${ghost ? ' with too little' : ''}${screen.id ? '' : ' by hand'}`
   await server.order(`clear ${ctx.username}`)
   await ctx.idle(200)
   for (const [i, [item, count]] of Object.entries(have).entries()) await ctx.give(36 + i, item, count)
-  const id = await teach(ctx, recipe)
+  let id = await teach(ctx, recipe)
   if (id === null) {
     if (protocol >= 393 || Object.keys(have).concat(makes?.[0] ?? []).every(name => isNative(protocol, name))) ctx.problem(`${what}: the book does not have it`)
     return false
   }
-  if (book.noted.includes(id) === Boolean(quiet)) ctx.problem(`${what}: the client shows ${quiet ? 'a' : 'no'} note for the new recipe`)
+  if (book.noted.map(recipeOf).includes(recipeOf(id)) === Boolean(quiet)) ctx.problem(`${what}: the client shows ${quiet ? 'a' : 'no'} note for the new recipe`)
   const shown = book.makes(id)
   const name = makes?.[0] ?? recipe
   if (shown && isNative(protocol, name) && makes && shown.name !== name) ctx.problem(`${what}: the book shows ${shown.name}`)
-  const filter = book.craftable(id, client.slots().slice(9, 45))
-  const native = Object.keys(have).every(item => isNative(protocol, item))
-  if (native && filter !== null && filter !== !ghost) ctx.problem(`${what}: the filter ${filter ? 'shows' : 'hides'} it`)
+  // What can be made with newer items turns white within a few ticks.
+  const filter = () => book.known.length === 1 ? book.craftable(id = book.known[0], client.slots().slice(9, 45)) : undefined
+  if (red(protocol)) await ctx.idle(300)
+  if (filter() !== null && !await ctx.until(() => filter() === !red(protocol), 1500)) ctx.problem(`${what}: the filter ${filter() ? 'shows' : 'hides'} it`)
 
   const before = await holdings(ctx, parts.map(p => p.pos))
   const inGrid = () => cells.map(n => screen.read(n))
@@ -85,7 +95,7 @@ async function pick (ctx, screen, { recipe, have, all, grid, makes, ghost, quiet
   if (ghost) {
     if (book.ghosts.length === ghosts) ctx.problem(`${what}: the client never saw what is missing`)
     else if (book.ghosts.at(-1).windowId !== screen.id) ctx.problem(`${what}: what is missing is shown in window ${book.ghosts.at(-1).windowId}, not ${screen.id}`)
-    else if (protocol < 768 && book.ghosts.at(-1).recipe !== id) ctx.problem(`${what}: what is missing is shown for ${book.ghosts.at(-1).recipe}, not ${id}`)
+    else if (protocol < 768 && book.ghosts.at(-1).recipe !== recipeOf(id)) ctx.problem(`${what}: what is missing is shown for ${book.ghosts.at(-1).recipe}, not ${id}`)
     if (total(inGrid())) ctx.problem(`${what}: the grid has ${inGrid().filter(s => !isEmpty(s)).map(s => describe(clientStack(protocol, s))).join(', ')}`)
   } else {
     if (book.ghosts.length !== ghosts) ctx.problem(`${what}: the client was told that something is missing`)
@@ -100,16 +110,21 @@ async function pick (ctx, screen, { recipe, have, all, grid, makes, ghost, quiet
   return { before, id }
 }
 
-async function settings (ctx) {
-  const { client, server, protocol } = ctx
-  const set = (open, filter) => protocol >= 751
-    ? client.write('recipe_book', { bookId: 0, bookOpen: open, filterActive: filter })
-    : client.write('crafting_book_data', {
-      type: 1, craftingBookOpen: open, craftingFilter: filter, smeltingBookOpen: false, smeltingFilter: false,
-      blastingBookOpen: false, blastingFilter: false, smokingBookOpen: false, smokingFilter: false
+/** Opens all four books or closes them, with the filter on or off. */
+function set ({ client, protocol }, open, filter) {
+  if (protocol >= 751) for (const bookId of [0, 1, 2, 3]) client.write('recipe_book', { bookId, bookOpen: open, filterActive: filter })
+  else {
+    client.write('crafting_book_data', {
+      type: 1, craftingBookOpen: open, craftingFilter: filter, smeltingBookOpen: open, smeltingFilter: filter,
+      blastingBookOpen: open, blastingFilter: filter, smokingBookOpen: open, smokingFilter: filter
     })
+  }
+}
+
+async function settings (ctx) {
+  const { server } = ctx
   for (const [open, filter] of [[true, true], [false, false]]) {
-    set(open, filter)
+    set(ctx, open, filter)
     const kept = await ctx.until(async () => {
       const book = await server.data('recipeBook')
       return Boolean(book?.isGuiOpen) === open && Boolean(book?.isFilteringCraftable) === filter
@@ -137,6 +152,8 @@ export default {
     detail.learned = book.noted.length
 
     await settings(ctx)
+    // What can be made is only looked after where the player sees it.
+    set(ctx, true, true)
     for (const recipe of HAND) await pick(ctx, client.mine, recipe, { cells: [1, 2, 3, 4] })
     const pos = at(0, 0, 2)
     const cells = [1, 2, 3, 4, 5, 6, 7, 8, 9]
@@ -199,6 +216,8 @@ export default {
     Object.assign(detail, { known: book.known.length, ms: book.changed - from, declared: book.declared - declared })
     const least = protocol < 393 ? 400 : 1200
     if (detail.known < least) ctx.problem(`the client knows ${detail.known} of the server's ${detail.server} recipes`)
+    // This player stands still, so for a second at a time the client has nothing to say.
+    if (detail.ms > 6000) ctx.problem(`all recipes together took ${detail.ms} ms to come`)
     if (protocol < 768) for (const f of new Set(book.faults.splice(0))) ctx.problem(f)
     // The filter over the whole book, for a player with cobblestone only.
     if (protocol >= 393 && protocol < 768) {
@@ -207,7 +226,14 @@ export default {
       const names = book.known.filter(id => book.craftable(id, client.slots().slice(9, 45))).map(id => book.makes(id)?.name)
       detail.craftable = names
       for (const name of ['furnace', 'cobblestone_stairs', 'lever']) if (names.includes(name) !== (name !== 'lever')) ctx.problem(`with cobblestone alone, the filter ${names.includes(name) ? 'shows' : 'hides'} the ${name}`)
+      // The same with one that every client up to 1.16.5 lacks.
+      await server.order(`clear ${ctx.username}`)
+      await ctx.give(36, 'cobbled_deepslate', 8)
+      const makes = () => book.known.filter(id => book.craftable(id, client.slots().slice(9, 45))).map(id => book.makes(id)?.name)
+      if (!await ctx.until(() => makes().includes('furnace') && !makes().includes('lever'), 2000)) ctx.problem(`with cobbled deepslate alone, the filter shows ${makes().join(', ') || 'nothing'}`)
+      detail.newer = makes()
     }
+    set(ctx, false, false)
     return detail
   }
 }

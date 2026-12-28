@@ -95,6 +95,8 @@ export class Choices {
   /** Every stack there is to choose. */
   async all () {
     await this.ctx.until(() => this.read().length, 1500)
+    while (this.row && await this.turn(false));
+    this.row = 0
     const all = this.read()
     while (await this.turn(true)) all.splice(4 * this.row, 12, ...this.read())
     return all
