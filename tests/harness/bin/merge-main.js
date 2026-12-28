@@ -17,7 +17,7 @@ const USAGE = `usage: node tests/harness/bin/merge-main.js [options]
 
 Merges origin/main into this branch. It makes the files again that programs make, where both sides changed what they are made from,
 keeps both of two additions in the same place, and leaves the rest to you. Then mend those, and run it again: it goes on from there.
-The pages that GitHub makes on main at night become those of main, so that the branch no longer changes them.
+The compatibility pages become those of main, so that the branch no longer changes them.
 
   --github       has GitHub make them, when one of them takes more than some seconds
   --from <ref>   merges that instead of origin/main`
@@ -30,10 +30,10 @@ const says = (name) => { const { status, stdout } = spawnSync('git', ['rev-parse
 const text = (file) => fs.readFileSync(path.join(root, file), 'utf8')
 const hasMarks = (file) => /^(<{7}|>{7}) /m.test(text(file))
 
-/** Gives the branch the pages of main that GitHub makes there at night, and main's table in a README. */
+/** Gives the branch main's compatibility pages, and main's table in a README. */
 function asOnMain () {
   const main = (file) => git('show', `MERGE_HEAD:${file}`)
-  for (const { makes, partly = [] } of MAKERS.filter(m => m.atNight)) {
+  for (const { makes, partly = [] } of MAKERS.filter(m => m.apart)) {
     const files = lines(git('ls-tree', '-r', '--name-only', 'MERGE_HEAD')).filter(file => makes.test(file))
     git('checkout', '-q', 'MERGE_HEAD', '--', ...files)
     for (const file of partly) fs.writeFileSync(path.join(root, file), withTableOf(text(file).replaceAll('\r\n', '\n'), main(file)))

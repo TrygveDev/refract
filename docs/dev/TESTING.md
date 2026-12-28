@@ -177,7 +177,7 @@ node tests/harness/bin/merge-main.js --github && node tests/harness/bin/check.js
 merges `origin/main` into your branch and makes again what programs make: the mapping tables, the packs, the pages in `docs/`. Don't take one side of those by hand and don't look up who makes them, as `lib/made.js` has that, with the order. With `--github` your machine makes only what takes a second or two, and [GitHub the rest](#on-github).
 
 - **A made file is made again only where both sides changed what it is made from**, by the ties of the next section. Otherwise the one there is right already. The pages that are measured with the translator (`ENTITIES.md`, `SOUNDS.md`, `ITEMS.md`) are made again when git can't merge them, and `check.js` says when one is out of date.
-- **The pages GitHub writes at night** (`COMPATIBILITY.md`, `BLOCKS.md`, `compatibility.svg` and the table in both READMEs) become those of `main`, whatever the branch had, so it no longer changes them ([why](CI.md#the-pages-github-writes)).
+- **The compatibility pages** (`COMPATIBILITY.md`, `BLOCKS.md`, `compatibility.svg` and the table in both READMEs) become those of `main`, whatever the branch had, so it no longer changes them ([why](CI.md#the-compatibility-pages)).
 - **Of two additions in the same place both are kept**, those of `main` first: facts in `docs/what-differs.json` in the order of their versions, rows of a table, names in one long line of code. It prints each one, so have a look. Two that are alike are left to you, as one may be an earlier state of the other, and so is everything else in code.
 - **What is left it names.** Mend that, run it again, and it goes on from there. `git merge --abort` takes all of it back at any time.
 
@@ -2172,13 +2172,14 @@ A check mark comes from these records only, never from packet schema checks, a m
 the availability of a protocol number.
 
 Commit `docs/compatibility.json` together with the code, and none of the pages made from it.
-[GitHub writes those on `main` at night](CI.md#the-pages-github-writes). `ci` makes them from the sources of
+Those are [renewed in a pull request of their own](CI.md#the-compatibility-pages). `ci` makes them from the sources of
 each pull request, fails when a record is wrong or a page can't be made, and shows the table and what
 changes on it in the run summary. It does not launch a Minecraft server. To look at them yourself:
 
 ```sh
 node tests/harness/bin/compatibility.js                  # whether they can be made, and which would change
 node tests/harness/bin/compatibility.js --out <folder>   # puts them there
+node tests/harness/bin/compatibility.js --write          # renews them, for that pull request
 ```
 
 ### The numbers on that page

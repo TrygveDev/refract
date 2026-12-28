@@ -14,8 +14,6 @@
 #
 # And it has the code of every game read every value a server can send, logs in online with every version, and has a bot go through a whole session on each.
 #
-# And it writes the compatibility pages on main anew, which no pull request brings along (docs/dev/CI.md, "The pages GitHub writes").
-#
 # And a bot of each kind of version goes through that session on the newest Calcite that isn't a nightly, which is what server owners have.
 name: nightly
 
@@ -69,15 +67,6 @@ jobs:
     # Its job for old caches asks for this, and only runs on a push.
     permissions:
       contents: read
-      actions: write
-
-  pages:
-    name: Pages
-    needs: due
-    if: needs.due.outputs.due == 'true'
-    uses: ./.github/workflows/pages.yml
-    permissions:
-      contents: write
       actions: write
 
   reads:
