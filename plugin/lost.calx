@@ -84,7 +84,7 @@ pub fn heard(g: GlobalCtx) {
     _ = keep_as(g, String(NAME), all.to_bytes())
     if let err(_) = g.log(LOG_LEVEL_WARN, line) { return }
     if say == Added.Last {
-        if let err(_) = g.log(LOG_LEVEL_WARN, "Packets were lost in {MOST} ways since the server started. More aren't said here. Set debug = true in plugins/refract/config.toml to see all of a player's") { return }
+        if let err(_) = g.log(LOG_LEVEL_WARN, "Reached the log limit of {MOST} distinct packet errors since startup. Set debug = true in plugins/refract/config.toml and restart for details per player") { return }
     }
 }
 
