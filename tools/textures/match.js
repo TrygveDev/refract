@@ -211,6 +211,8 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   if (typeof digs === 'string') return digs
   sum += digs
   if (facts.sound !== block.facts.sound) sum += mine.sound === its.sound ? 0.2 : 1
+  // A player grows saplings and aims at them more than at any flower, so before 1.13 those of the game are for them first.
+  if (protocol < FLAT && mine.type === 'SaplingBlock' && its.type !== 'SaplingBlock') sum += 0.5
   if (carrier.clicks && !mine.clicked) sum += 1.5
   if (carrier.by === 'two slabs') sum += 0.25
   if (carrier.turns) sum += 0.1
