@@ -55,6 +55,7 @@ import types.parts.{Parts}
 import types.patch.{CUSTOM_DATA, CUSTOM_NAME, DYED_COLOR_778, ITEM_NAME, JUKEBOX_PLAYABLE_778, OMEN_LEVEL_778, POTION_CONTENTS_778, POTION_SCALE_778, Patch, TRIM_778}
 import types.rules.{FLAT_FROM, Shown}
 import types.substitute.{checked}
+import types.tags.{tagged}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
 /// How deeply stacks may nest inside stacks. Vanilla sets no limit of its own; this one keeps a
@@ -75,9 +76,6 @@ const PROFILE: i32 = 73
 /// So a debug stick from a saved hotbar begins again with the first property of each block.
 const SERVERS_OWN: [i32; 2] = [DEBUG_STICK_STATE, 82]
 const DEBUG_STICK_STATE: i32 = 60
-/// How many blocks of a tool's rule are looked up state by state, which takes up to 80 microseconds for a wall on 1.8. Those behind them go as what
-/// their number falls back to.
-const LOOKED_THROUGH: usize = 256
 pub const CAN_PLACE_ON: i32 = 14
 pub const CAN_BREAK: i32 = 15
 const CONTAINER: i32 = 78
@@ -129,6 +127,19 @@ enum Inline {
     Painting
 }
 
+/// What is known of the tags that the player's tools say, until the server's tags change or what the client's pack shows.
+pub struct Tools {
+    tags: List<Tagged> = []
+}
+
+struct Tagged {
+    tag: String
+    // The server's blocks of it, whether the client lacks some of them, and what the client has in the place of those.
+    blocks: List<i32>
+    newer: bool
+    beside: List<i32>
+}
+
 /// Copies item stacks from protocol `maps.ids.from` to `maps.ids.to`.
 pub struct Items {
     pub maps: Maps
@@ -136,6 +147,8 @@ pub struct Items {
     pub looks: ItemLooks? = none
     /// What a client with the pack has under the models that displays draw over a block: one of its states, and the state there (`textures.looks.Coats.beneath`).
     pub beneath: List<(i32, i32)> = []
+    /// The server's tags of blocks, as they came: what a tool's rule names by one tag (`rule`).
+    pub block_tags: List<u8> = []
     /// The server's enchantments that the client lacks.
     pub unseen: Unseen = Unseen {}
     /// The server's songs, in its order.
@@ -170,7 +183,13 @@ impl Items {
     /// named (`types.substitute`); not named in entity metadata, where `named` is false. `held` says that the player has it in
     /// a hand (`hand`), and `usual` that it is its stand-in there whatever it is.
     pub fn slot(self, r: mut Reader, w: mut Writer, named: bool = true, held: bool = false, usual: bool = false, further: i32 = 0) ! Error {
-        try self.slot_at(mut r, mut w, 0, named, held, usual, further)
+        var tools = Tools {}
+        try self.slot_at(mut tools, mut r, mut w, 0, named, held, usual, further)
+    }
+
+    /// The same with what is known already of the tags that tools say, for the stacks of a window.
+    pub fn stack(self, tools: mut Tools, r: mut Reader, w: mut Writer, named: bool = true, held: bool = false, usual: bool = false, further: i32 = 0) ! Error {
+        try self.slot_at(mut tools, mut r, mut w, 0, named, held, usual, further)
     }
 
     /// A stack that somebody has on or, if `held`, in their hand (`set_equipment`): as `slot`, but for armor that the client would see as
@@ -184,7 +203,8 @@ impl Items {
         w.varint(count)
         var item = try r.varint()
         // As if it lay in another stack: whoever has it, this player digs nothing with it (`rule`).
-        var patch = try self.patch(mut r, 1)
+        var tools = Tools {}
+        var patch = try self.patch(mut tools, mut r, 1)
         // One that says itself what it looks like, from 1.21.2 on, looks like that.
         if let (leather, dye) = leather_for(item, self.client) {
             if not patch.says(EQUIPPABLE) and not self.shows_worn(item, patch) {
@@ -232,7 +252,7 @@ impl Items {
         return looks.there(item, OWN) != item
     }
 
-    fn slot_at(self, r: mut Reader, w: mut Writer, depth: i32, named: bool = true, held: bool = false, usual: bool = false, further: i32 = 0) ! Error {
+    fn slot_at(self, tools: mut Tools, r: mut Reader, w: mut Writer, depth: i32, named: bool = true, held: bool = false, usual: bool = false, further: i32 = 0) ! Error {
         let count = try r.varint()
         if count <= 0 {
             w.varint(0)
@@ -240,7 +260,7 @@ impl Items {
         }
         w.varint(count)
         let item = try r.varint()
-        var patch = try self.patch(mut r, if named { depth } else { depth + 1 })
+        var patch = try self.patch(mut tools, mut r, if named { depth } else { depth + 1 })
         w.varint(try self.stand_in(item, mut patch, depth, named, usual or (held and self.rests(item)), if named { further } else { LYING }))
         if named { try tell(mut patch, self.maps) }
         patch.write(mut w)
@@ -440,7 +460,8 @@ impl Items {
         }
         let item = try r.varint()
         let count = try r.varint()
-        var patch = try self.patch(mut r, depth)
+        var tools = Tools {}
+        var patch = try self.patch(mut tools, mut r, depth)
         patch.in_box = in_box
         w.varint(try self.stand_in(item, mut patch, depth, named))
         if named { try tell(mut patch, self.maps) }
@@ -652,18 +673,19 @@ impl Items {
     fn exact_at(self, r: mut Reader, w: mut Writer, depth: i32) ! Error {
         let n = try r.count(MAX_LIST)
         var parts = Patch.new(false)
+        var tools = Tools {}
         for _ in 0usize..n {
-            try self.one_component(mut r, mut parts, depth)
+            try self.one_component(mut tools, mut r, mut parts, depth)
         }
         parts.write_added(mut w)
     }
 
-    fn patch(self, r: mut Reader, depth: i32) -> Patch ! Error {
+    fn patch(self, tools: mut Tools, r: mut Reader, depth: i32) -> Patch ! Error {
         let added = try r.count(MAX_LIST)
         let removed = try r.count(MAX_LIST)
         var patch = Patch.new(false)
         for _ in 0usize..added {
-            try self.one_component(mut r, mut patch, depth)
+            try self.one_component(mut tools, mut r, mut patch, depth)
         }
         try self.removals(mut r, removed, mut patch)
         return patch
@@ -694,13 +716,13 @@ impl Items {
     }
 
     // One component, added to `patch`, or read past if the destination has no such component.
-    fn one_component(self, r: mut Reader, patch: mut Patch, depth: i32) ! Error {
+    fn one_component(self, tools: mut Tools, r: mut Reader, patch: mut Patch, depth: i32) ! Error {
         let kind = try r.varint()
         let c = try self.maps.canon(kind)
         var one = Writer.new()
         if (c == CAN_PLACE_ON or c == CAN_BREAK) and depth == 0 and self.maps.down() {
             // It has the same number in 26.3.
-            let body = try self.rule(c, mut r, mut patch)
+            let body = try self.rule(c, mut tools, mut r, mut patch)
             patch.add(c, c, body)
             return
         }
@@ -723,46 +745,76 @@ impl Items {
     }
 
     // `can_place_on` or `can_break` of the stack itself, going down: a block the client doesn't know goes as all it has in its place (`types.rules`).
+    // A tag stays, as the client has it too, but without those blocks. So all it has in their place comes behind it, as a predicate of its own.
     // Where the client would name other blocks than the server, `patch` notes which they are (`told`).
-    fn rule(self, c: i32, r: mut Reader, patch: mut Patch) -> Writer ! Error {
-        let shown = Shown.on(self.client)
+    fn rule(self, c: i32, tools: mut Tools, r: mut Reader, patch: mut Patch) -> Writer ! Error {
         var w = Writer.new()
         var all: List<i32> = []
         var (known, listed) = (self.client >= FLAT_FROM, true)
-        for _ in 0usize..(try list(mut r, mut w)) {
+        let n = try r.count(MAX_LIST)
+        var more = 0usize
+        for _ in 0usize..n {
+            var beside: List<i32> = []
             if not (try present(mut r, mut w)) {
                 listed = false
             } else {
-                let n = try r.varint()
-                if n < 0 or (n > 0 and usize.wrap(n - 1) > r.left()) { fail "a set of {n - 1} entries with {r.left()} bytes left" }
-                if n == 0 {
+                let size = try r.varint()
+                if size < 0 or (size > 0 and usize.wrap(size - 1) > r.left()) { fail "a set of {size - 1} entries with {r.left()} bytes left" }
+                if size == 0 {
+                    let tag = try r.string(MAX_STRING)
+                    let at = try self.tag(tag, mut tools)
+                    all.extend(tools.tags[at].blocks)
+                    beside = tools.tags[at].beside.copy()
+                    if tools.tags[at].blocks.is_empty() { listed = false }
+                    if tools.tags[at].newer { known = false }
                     w.varint(0)
-                    try string(mut r, mut w)
-                    listed = false
+                    w.string(tag, MAX_STRING)
                 } else {
+                    var blocks: List<i32> = []
+                    for _ in 1..size { blocks.push(try r.varint()) }
+                    all.extend(blocks)
+                    let shown = Shown.on(self.client)
+                    // Before 1.13 no block has the name it has here.
+                    let newer = if self.client >= FLAT_FROM { shown.newer(blocks) } else { blocks.copy() }
+                    if not newer.is_empty() { known = false }
                     var set: List<i32> = []
-                    for _ in 1..n {
-                        let block = try r.varint()
-                        if not all.contains(block) { all.push(block) }
-                        var there: List<i32> = []
-                        if not shown.knows(block) {
-                            known = false
-                            if all.len() <= LOOKED_THROUGH { there = shown.of(block, self.maps.ids.maps.value.states, self.beneath) }
-                        }
-                        if there.is_empty() { there.push(block) }
-                        for one in there {
-                            let to = try self.maps.block(one)
-                            if not set.contains(to) { set.push(to) }
-                        }
-                    }
-                    w.count(set.len() + 1usize)
-                    for to in set { w.varint(to) }
+                    for block in blocks { if not newer.contains(block) { set.push(try self.maps.block(block)) } }
+                    for block in shown.of(newer, self.maps.ids.maps.value.states, self.beneath) { set.push(try self.maps.block(block)) }
+                    // Nothing that can be hit. Then its number has to do.
+                    if set.is_empty() { for block in newer { set.push(try self.maps.block(block)) } }
+                    put_set(set, mut w)
                 }
             }
+            let start = r.mark()
             try self.matchers(mut r, mut w, 0)
+            if not beside.is_empty() {
+                w.bool(true)
+                put_set(beside, mut w)
+                r.seek(start)
+                try self.matchers(mut r, mut w, 0)
+                more += 1usize
+            }
         }
         if listed and not known { patch.rules.push((c, all)) }
-        return w
+        var body = Writer.new()
+        body.count(n + more)
+        body.append(w)
+        return body
+    }
+
+    // Where in `tools` tag `tag` is, looked up only the first time: a tag like that of all a pickaxe mines has a thousand blocks, and a chest can
+    // be full of pickaxes.
+    fn tag(self, tag: String, tools: mut Tools) -> usize ! Error {
+        for i in 0usize..tools.tags.len() { if tools.tags[i].tag == tag { return i } }
+        let shown = Shown.on(self.client)
+        let blocks = try tagged(self.block_tags, tag)
+        let newer = shown.newer(blocks)
+        var beside: List<i32> = []
+        if not newer.is_empty() {
+            for block in shown.of(newer, self.maps.ids.maps.value.states, self.beneath, blocks) { beside.push(try self.maps.block(block)) }
+        }
+        tools.tags.push(Tagged { tag: tag.copy(), newer: not newer.is_empty(), blocks: blocks, beside: beside })
+        return tools.tags.len() - 1usize
     }
 
     // The body of the component whose 26.4 ID is `c`.
@@ -1383,6 +1435,14 @@ fn present(r: mut Reader, w: mut Writer) -> bool ! Error {
     let v = try r.present()
     w.present(v)
     return v
+}
+
+// A set of blocks by their numbers, each once.
+fn put_set(blocks: List<i32>, w: mut Writer) {
+    var once: List<i32> = []
+    for block in blocks { if not once.contains(block) { once.push(block) } }
+    w.count(once.len() + 1usize)
+    for block in once { w.varint(block) }
 }
 
 fn list(r: mut Reader, w: mut Writer) -> usize ! Error {
