@@ -98,7 +98,7 @@ export async function make (entry, world, minecraftData) {
     newest: world,
     client: { jar: client, facts: !flat && factsOf(FACTS, version, client, protocol >= TAGGED ? world.facts : null) },
     list,
-    old: flat && oldStates(FACTS, version, { up, next: await flattened(minecraftData) }),
+    old: flat && oldStates(FACTS, version, { up, next: await flattened(minecraftData), protocol }),
     protocol,
     down: below(protocol),
     up,

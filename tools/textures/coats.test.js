@@ -193,6 +193,30 @@ test('a leaf that a stand wears up to 1.14.4 has its picture on one side, as muc
   assert.ok(one.length * 2 === both.length && both.length > 0)
 })
 
+test('what else a plant has, and how it looks from afar, leaves its leaves as bright', () => {
+  const plane = (angle, faces) => ({ from: [0, 0, 8], to: [16, 16, 8], rotation: { origin: [8, 8, 8], axis: 'y', angle }, shade: false, faces: Object.fromEntries(faces.map(side => [side, { uv: [0, 0, 16, 16], texture: '#leaf' }])) })
+  const bright = ({ faces = ['north', 'south'], beside = [], about, x }) => {
+    const newest = jarOf({ pitcher: POST, pod: POST })
+    newest.files.set('models/block/pitcher.json', { textures: { leaf: 'block/pitcher', pod: 'block/pod' }, elements: [plane(45, faces), plane(-45, faces), ...beside] })
+    if (about) newest.files.set('textures/block/pitcher.png.mcmeta', about)
+    const look = { parts: [{ model: 'block/pitcher', ...x && { x } }], states: [0], is: { collision: [] } }
+    const files = new Files(newest, jarOf({}), 340)
+    dressCoats(files, [{ block: { name: 'pitcher', facts: {}, looks: [look] }, bare: [], unders: new Map([[look, { as: 5, carrier: true }]]) }])
+    return [...files.files.keys()].filter(f => f.endsWith('_bright.png')).map(f => f.split('/').at(-1))
+  }
+  const its = ['pitcher_bright.png']
+  const box = texture => ({ from: [3, 0, 3], to: [13, 5, 13], faces: Object.fromEntries(SIDES.map(side => [side, { texture }])) })
+  assert.deepEqual(bright({}), its)
+  assert.deepEqual(bright({ about: { texture: { mipmap_strategy: 'strict_cutout' } } }), its)
+  assert.deepEqual(bright({ about: { animation: {} } }), [])
+  // Mojang's pitcher plant has the edges of its leaves too, which have no width, and its crop a pod with pictures of its own.
+  assert.deepEqual(bright({ faces: SIDES }), its)
+  assert.deepEqual(bright({ beside: [box('#pod')] }), its)
+  assert.deepEqual(bright({ beside: [box('#leaf')] }), [])
+  // On a wall one of the two planes looks up, and has its light without that.
+  assert.deepEqual([90, 180, 270].map(x => bright({ x })), [[], its, []])
+})
+
 test('a coat that is see-through goes as an item the game draws so', () => {
   const look = (name, veil, id) => ({ block: { name, facts: {}, looks: [{ parts: parts(name), states: [id], shape: { veil }, is: { collision: [] } }] }, bare: [] })
   const itemsOf = coats => { const { items, blocks } = dressCoats(new Files(jarOf({ glass: POST, wall: POST }), jarOf({}), 736), coats); return blocks.map(b => items[b[3]]) }

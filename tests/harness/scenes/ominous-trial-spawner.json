@@ -1,0 +1,32 @@
+{
+  "commands": [
+    "kill @e[type=!player]",
+    "difficulty easy",
+    "time set noon",
+    "gamerule advance_time false",
+    "gamemode survival {player}",
+    "effect give {player} resistance infinite 5 true",
+    "fill -6 -61 -2 6 -61 12 smooth_stone",
+    "fill -6 -60 9 6 -54 9 black_concrete",
+    "fill -6 -56 -2 6 -56 12 glass"
+  ],
+  "steps": [
+    {"stand": [0.5, 0, 0.5], "look": [0.5, 2.4, 6.5]},
+    {"command": "setblock 0 -60 6 trial_spawner{normal_config:{spawn_potentials:[{weight:1,data:{entity:{id:\"minecraft:zombie\",NoAI:1b,Silent:1b,Health:20.0f}}}],simultaneous_mobs:3.0f,total_mobs:3.0f,ticks_between_spawn:20,spawn_range:3},ominous_config:{spawn_potentials:[{weight:1,data:{entity:{id:\"minecraft:zombie\",NoAI:1b,Silent:1b,Health:20.0f}}}],simultaneous_mobs:3.0f,total_mobs:3.0f,ticks_between_spawn:20,spawn_range:3}}"},
+    {"command": "effect give {player} trial_omen 300"},
+    {"wait": 5000},
+    {"shot": "the ominous trial begins"},
+    {"wait": 2500},
+    {"shot": "after 8 seconds"},
+    {"wait": 2500},
+    {"shot": "after 11 seconds"},
+    {"film": "what comes and falls", "part": [620, 420], "commands": ["say it goes on", 3000]},
+    {"wait": 2500},
+    {"shot": "after 17 seconds"},
+    {"wait": 2500},
+    {"shot": "after 20 seconds"},
+    {"wait": 2500},
+    {"shot": "after 23 seconds"},
+    {"expect": "block 0 -60 6 trial_spawner[ominous=true]"}
+  ]
+}
