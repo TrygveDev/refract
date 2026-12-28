@@ -165,6 +165,8 @@ test('an item drawn a frame before the game knows what it is is let through, and
   const said = id => `[14:00:00] [Client thread/ERROR]: Item entity ${id} has no item?!`
   const other = '[14:00:01] [Client thread/ERROR]: Something else'
   assert.deepEqual(withoutLateItems([said(834), other, said(834)], '1.9.4'), { kept: [other], late: 1 })
+  // One that Refract shows by itself, such as what lies on a shelf.
+  assert.deepEqual(withoutLateItems([said(-536870859)], '1.9.4'), { kept: [], late: 1 })
   // A version that hasn't said it on Mojang's own server.
   assert.deepEqual(withoutLateItems([said(834)], '1.12.2'), { kept: [said(834)], late: 1 })
   // A slow frame, with two ticks in it.
