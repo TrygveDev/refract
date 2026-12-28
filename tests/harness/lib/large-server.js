@@ -81,6 +81,17 @@ export function everyRecipe () {
   }]
 }
 
+/** As many recipes for the stonecutter as 26.4.1 has, for 80 blocks, and then tuff in an open one. Up to 1.16.5 a game knows tuff as andesite. */
+export function tuffToCut () {
+  const blocks = ['tuff', 'andesite', 'polished_tuff', ...NAMES.filter(n => /stone$|bricks$|copper$|deepslate$/.test(n))].slice(0, 80).map(n => items.get(n))
+  const stack = (item, count) => ({ itemId: item, itemCount: count, addedComponentCount: 0, removedComponentCount: 0, components: [], removeComponents: [] })
+  return [
+    ['declare_recipes', { recipes: [], stoneCutterRecipes: many(382, i => ({ input: { ids: [blocks[i % blocks.length]] }, slotDisplay: { type: 'item_stack', data: stack(items.get(NAMES[i * 3 % NAMES.length]), 1 + i % 2) } })) }],
+    ['open_window', { windowId: 3, inventoryType: 25, windowTitle: { type: 'string', value: 'Stonecutter' } }],
+    ['set_slot', { windowId: 3, stateId: 1, slot: 0, item: stack(items.get('tuff'), 8) }]
+  ]
+}
+
 /** 24 sections of a hilly world: stone with ores below, a few dozen states in each up to the ground, air above. */
 function hills () {
   const states = [...blocks.values()].filter(b => /stone$|_ore$|dirt|grass_block|gravel|_log$|_leaves$|water|andesite|granite|diorite|tuff|short_grass/.test(b.name)).map(b => b.defaultState)

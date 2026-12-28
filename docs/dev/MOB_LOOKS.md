@@ -239,6 +239,7 @@ times as large at most, so a mob with a part that would have to be larger can't 
 |---|---|
 | 1.9 to 1.13.2 | An item's look goes by how worn it is (`tools/textures/worn.js`), and each part has a second model in red. Pictures have to be square, so they are filled up with nothing. No side says that the item colors it (`uncolored`): up to 1.10.2 a shield would, as its banner is, and black without one. The models are on the items with the most room, but never on a helmet, which a stand wears as armor whatever its model is, nor on armor of leather, which the game colors brown. What finds no room there goes on a pair of elytra (`SPARE` in `mobs.js`) |
 | 1.9 to 1.14.4 | What a stand wears is drawn from behind too. So a flat box has one side only (`from_behind`), or the two show in stripes |
+| 1.9 to 1.14.4 | A dot one sees half through hides what is behind it and drawn later. So a layer of such dots comes after the others (`HALF_SEEN` in `engine/likeness.calx`). Up to 1.13.2 its stands arrive last. 1.14 draws in the order of a hash of the ID, so there they have IDs that come last (`drawn_late` in `engine/puppets.calx`). `half-see-through-mobs.json` shows them all |
 | 1.9 to 1.16.1 | What a stand wears is as bright as the place it looks from, which is its feet if it has no size |
 | 1.16.2 to 1.19.3 | It is as bright as the brightest place the stand would reach if it had a size |
 
