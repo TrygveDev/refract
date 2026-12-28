@@ -1,7 +1,7 @@
 # Compatibility boundaries
 
 Refract is an in-process plugin for Calcite 26.4.1 (779). The release SDK and test host
-are pinned to [5a1ca1c6](https://github.com/ellipog/calcite/commit/5a1ca1c632e289e9033848f19b7d690c6a25ad11), its `main` of 27 December 2026. What is said here holds for stable Calcite 1.0 as well, unless it says otherwise. The original login wait bug
+are pinned to [bd5fdfe1](https://github.com/ellipog/calcite/commit/bd5fdfe1bb2bf31b344ecb5d0e022de4b952d4bc), its `main` of 27 December 2026. What is said here holds for stable Calcite 1.0 as well, unless it says otherwise. The original login wait bug
 was fixed in [Calcite #1296](https://github.com/ellipog/calcite/pull/1296).
 [Calcite #1329](https://github.com/ellipog/calcite/pull/1329) adds the per-connection heap
 used here and has merged. See [Building Refract](BUILDING.md) for the builds.
@@ -35,8 +35,10 @@ used here and has merged. See [Building Refract](BUILDING.md) for the builds.
   the newer textures while it was in the world ([LEGACY_TEXTURES](LEGACY_TEXTURES.md#how-it-works)). Two small things are left there: with a view distance over 32 the near chunks wait for all the
   far ones, and a torch placed in the tick its chunk goes again can come with the light from before.
 - **Calcite sends a client one chunk once more** when Refract calls `connection_resend_chunk` ([Calcite #1796](https://github.com/ellipog/calcite/pull/1796), plugin API 1.26): up to 1.13.2 in place of a list of 64
-  changed blocks or more, for which those games would work out the light one by one and stand still for seconds ([how](../steps/notes/s754_755.md#many-changed-blocks-at-once-the-chunk-itself-up-to-1132)), and for the light of a block
-  they take for a dark one ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)). From 1.14 on that needs a call for the light alone ([Calcite #1799](https://github.com/ellipog/calcite/pull/1799)), which isn't in yet.
+  changed blocks or more, for which those games would work out the light one by one and stand still for seconds ([how](../steps/notes/s754_755.md#many-changed-blocks-at-once-the-chunk-itself-up-to-1132)).
+- **Calcite sends a client the light of some sections once more** when Refract calls `connection_resend_light` ([Calcite #1799](https://github.com/ellipog/calcite/pull/1799), plugin API 1.38): from 1.14 on, when a block changes
+  whose light the game takes from its stand-in ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)). Up to 1.13.2 the chunk comes again for it.
+  Stable Calcite 1.0 doesn't have it. There the call says so (`unsupported`), Refract goes on, and the player has the light their own game makes. *Tried* on 1.0.2 with 1.16.5 and 1.20.2 (run 52185607701).
 - **Calcite compares a stack of an older client by its item and count.** A click says since 1.21.5 what the client has in each slot, with
   a checksum for each component, and Refract can't make the server's checksums for an older client's stack. It gives none and calls
   `connection_clicks_by_item` ([Calcite #1452](https://github.com/ellipog/calcite/pull/1452)). Without it Calcite sends an

@@ -21,6 +21,8 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - On 1.16.5 and older, amethyst, lanterns up to 1.13.2, lightning rods and other small blocks no longer break at one click. The player holds the button for as long as on 26.4.1, and sees the
   cracks (#627).
 - On 1.8 to 1.13.2, newer blocks that shine light the room when they are put down or change, as on 26.4.1: glow berries, campfires and glow lichen. They stayed dark until the player came back (#764).
+- On 1.14 to 1.16.5 too, and a candle is no longer as bright as a torch there and a lightning rod gives no light. On 1.17 to 1.20.2 copper bulbs, trial spawners and vaults shine when they change. That takes a newer Calcite
+  than 1.0 (#647).
 - From 1.9 to 1.12.2 with the pack, a click on kelp, seagrass or a sea pickle picks it. It went through them to the ground behind (#668).
 - A rocket carries who glides on 1.9 to 1.11 too. It did nothing for them, as only 1.11.1 and newer work that out by themselves (#693).
 - A shulker is solid on 1.8 too. The player walked into it and couldn't stand on one, and the server put them back three or four times a second (#726).
@@ -51,6 +53,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
   and a lit lamp now, and a sculk shrieker is a pale slab one sees in the dark (#748).
 - Without the pack, red, orange and yellow poplars and cherry trees have their color on every version that lacks them, as wool. They were green (#748).
 - On 1.12.2 and older a comparator that is on looks like one. It was dark and pointed the wrong way. And levers on a floor or a ceiling lie as they were set, not crosswise (#736).
+- `/fillbiome` changes the colors on 1.19.4 to 1.21.4 too. It threw players on 1.21.4 out of the game, and did nothing on the others (#785).
 - Mobs that stand still, item frames, paintings and armor stands stay in sight on 1.8 to 1.12.2 when a player takes the pack in the world. They were gone until they moved or the player
   came back, and nearly every player of 1.8 takes it there the first time (#662).
 - Cushions are as high as they are on 26.4.1 for players on 1.9 to 1.19.3, with or without the pack. They were flat as a carpet. And from 1.20.2 to 1.21.1 players sit on top of it, not a quarter of a block too low (#694).
