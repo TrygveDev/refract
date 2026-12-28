@@ -4,7 +4,7 @@ Needs Calcite 1.0.0 or newer.
 
 New, with the resource pack your server makes
 - Newer mobs and boats as themselves on 1.9 to 26.3, up to 32 near a player.
-- More newer blocks: 787 of 863 on 1.12.2, 501 of 548 on 1.16.5, 250 of 251 on 1.21.1, and all on 1.21.9 and newer.
+- More newer blocks: 787 of 863 on 1.12.2, 527 of 548 on 1.16.5, 250 of 251 on 1.21.1, and all on 1.21.9 and newer.
 - Newer sounds on 1.8 too, and newer windows, cushions, spears and copper armor as they are.
 
 New, also without it
