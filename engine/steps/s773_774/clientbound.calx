@@ -4,7 +4,7 @@
 ///
 /// No packet changed its own fields; what changes is inside them: item stacks (eight new
 /// component types), entity metadata (two new serializers, the anger time), and the registry IDs
-/// of items, entity types, sounds, mob effects, enchantments and custom statistics. Block states,
+/// of items, entity types, sounds, mob effects and custom statistics. Block states,
 /// blocks, particles and block entity types are the same on both sides, so chunks and block
 /// updates pass as they are.
 module steps.s773_774.clientbound
@@ -316,26 +316,6 @@ pub struct AwardStats {}
 impl Handler<Store> for AwardStats {
     fn run(ctx: mut Ctx<Store>) ! Error {
         try stats.rewrite(mut ctx.r, mut ctx.w, ctx.store.down.ids, ctx.store.up.ids, custom_stat)
-    }
-}
-
-/// `craft_progress_bar` (vanilla `container_set_data`): the enchanting table's clues (properties
-/// 4 to 6, enchantment IDs or -1; no other menu has a property above 3) mapped; a clue 1.21.10
-/// doesn't get becomes -1, no clue.
-pub struct ContainerSetData {}
-
-impl Handler<Store> for ContainerSetData {
-    fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.w.varint(try ctx.r.varint())
-        let property = try ctx.r.i16()
-        ctx.w.i16(property)
-        let value = try ctx.r.i16()
-        if property < 4 or property > 6 or value < 0 {
-            ctx.w.i16(value)
-            return
-        }
-        let to = (try ctx.store.down.ids.enchantment(i32(value))) ?? -1
-        ctx.w.i16(i16.wrap(to))
     }
 }
 
