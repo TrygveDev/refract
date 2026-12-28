@@ -182,7 +182,7 @@ export async function fetchGame (id, jars, libraries) {
   if (!fs.existsSync(about)) fs.writeFileSync(about, JSON.stringify(version))
 }
 
-async function installJava (root, component) {
+export async function installJava (root, component) {
   const all = JSON.parse(await fetchChecked(RUNTIMES))
   const [runtime] = all.linux[component] ?? []
   if (!runtime) throw new Error(`Mojang has no ${component} for Linux`)
