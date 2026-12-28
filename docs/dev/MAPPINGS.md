@@ -292,7 +292,10 @@ is worked out once per connection, at the login, for clients of 1.11 to 1.20.2; 
 **The blocks a tool may break** and those a block may go on, in adventure mode, are a list the game asks itself: it looks up the
 block it *sees* there. A newer block is another one on an older game, and with the pack a borrowed one. So the newest step, where the
 server's own numbers still stand, adds to such a list every block the client shows for the ones in it (`engine/types/rules.calx`).
-Where the client's own list would then name the wrong blocks, the step hides it and writes the real names below the item.
+A tag of blocks, `#minecraft:logs`, stays a tag, as the client has it too, but without the newer blocks. So what the client shows for those comes
+behind it as a second entry with the same conditions. The server's own tags are kept for that, and what comes out of one is worked out once and
+kept until the tags or the pack change: `#minecraft:mineable/pickaxe` has a thousand blocks, and a chest can be full of pickaxes.
+Where the client's own list would then name the wrong blocks, the step hides it and writes the real names below the item, 20 at most.
 The step that writes NBT, `s765_766`, writes the names of the client at the end of the chain (`engine/gen/blocks.calx`), and numbers before 1.13.
 
 Each step marks for itself, so a stack may carry several. Only the first adds a name. Where no name or

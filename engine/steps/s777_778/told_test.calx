@@ -107,7 +107,7 @@ fn a_newer_block_is_what_the_client_has_in_its_place() ! Error {
     let body = tool([(CAN_BREAK, rule(["stone", "poplar_slab"]))])
     // A whole block of two slabs is planks.
     let plain = try seen(server_for(765, false), body)
-    assert(plain.blocks == ["stone", "oak_slab", "oak_planks"], "{plain.blocks}")
+    assert(plain.blocks == ["stone", "oak_planks", "oak_slab"], "{plain.blocks}")
     // The tooltip has the blocks of the server.
     assert(plain.lines == ["", "item.canBreak", "block.minecraft.stone", "block.minecraft.poplar_slab"] and plain.hidden == [CAN_BREAK], "{plain.lines}")
     // With the pack it is something else, which no player would guess.
@@ -134,4 +134,64 @@ fn the_lines_stand_below_the_items_own() ! Error {
     // Which blocks a tag has nobody here knows.
     let tagged = try seen(server_for(340, false), tool([(CAN_BREAK, rule([]))]))
     assert(tagged.lines.is_empty() and tagged.hidden.is_empty())
+}
+
+// `items` on a server whose tag `logs` has `blocks`, behind another tag.
+fn with_logs(items: own Items, blocks: List<str>) -> Items {
+    var its = items
+    var w = Writer.new()
+    w.count(2)
+    w.string(String("minecraft:dirt"), 100)
+    w.count(1)
+    w.varint(numbered("dirt"))
+    w.string(String("minecraft:logs"), 100)
+    w.count(blocks.len())
+    for name in blocks { w.varint(numbered(name)) }
+    its.block_tags = w.into_bytes()
+    return its
+}
+
+// The predicates of `can_break` in what the client gets: a tag by its name, or blocks as 26.4 calls them.
+fn predicates(items: Items, body: List<u8>) -> List<List<String>> ! Error {
+    var r = Reader.new(body.copy())
+    var w = Writer.new()
+    try items.slot(mut r, mut w)
+    var back = Reader.new(w.into_bytes())
+    let up = Items.new(Maps.between(777, 778)!)
+    let (stack, _) = (try up.split(mut back))!
+    var out: List<List<String>> = []
+    for (c, given) in stack.added {
+        if c != CAN_BREAK { continue }
+        var one = Reader.new(given.copy())
+        for _ in 0..(try one.varint()) {
+            assert(try one.bool())
+            let n = try one.varint()
+            var names: List<String> = []
+            if n == 0 { names.push(try one.string(100)) }
+            for _ in 1..n { names.push(String(NAMES[usize.wrap(try up.maps.block(try one.varint()))])) }
+            // The rest of a predicate goes with both.
+            assert(try one.bytes(4usize) == [0u8, 0, 0, 0])
+            out.push(names)
+        }
+        assert(one.left() == 0usize)
+    }
+    return out
+}
+
+@test
+fn what_stands_in_for_a_block_of_a_tag_comes_behind_the_tag() ! Error {
+    let body = tool([(CAN_BREAK, rule([]))])
+    let there = with_logs(server_for(765, false), ["oak_log", "poplar_slab"])
+    assert(try predicates(there, body) == [["minecraft:logs"], ["oak_planks", "oak_slab"]], "{try predicates(there, body)}")
+    // The tooltip has the blocks of the server.
+    let says = try seen(there, body)
+    assert(says.lines == ["", "item.canBreak", "block.minecraft.oak_log", "block.minecraft.poplar_slab"] and says.hidden == [CAN_BREAK], "{says.lines}")
+    // What the tag has anyway isn't said again, and nothing is where the client knows every block.
+    assert(try predicates(with_logs(server_for(765, false), ["oak_slab", "poplar_slab"]), body) == [["minecraft:logs"], ["oak_planks"]])
+    assert(try predicates(with_logs(server_for(765, false), ["oak_log", "oak_slab", "oak_planks"]), body) == [["minecraft:logs"]])
+    // With the pack another block has its place.
+    let dressed = try predicates(with_logs(server_for(777, true), ["oak_log", "brittle_ice"]), body)
+    assert(dressed.len() == 2usize and dressed[0] == ["minecraft:logs"] and not dressed[1].is_empty(), "{dressed}")
+    // A tag nobody has is left alone.
+    assert(try predicates(server_for(765, false), body) == [["minecraft:logs"]])
 }
