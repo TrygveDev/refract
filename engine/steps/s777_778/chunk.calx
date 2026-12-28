@@ -28,7 +28,7 @@ module steps.s777_778.chunk
 import std.bytes.{i64_be}
 import steps.s777_778.laid.{Coated, is_icy, is_solid}
 import steps.s777_778.maps.{FIRE_FIRST, FIRE_LAST, is_fire}
-import steps.s777_778.obstacles.{Found, shape_of}
+import steps.s777_778.obstacles.{Found, kept_of}
 import types.chunk.{bits_for}
 import types.column.{Column, Section}
 import types.fires.{Burning}
@@ -121,7 +121,7 @@ fn states(ids: Ids, client: i32, coats: Coats, r: mut Reader, w: mut Writer, sec
     var burning: Burning? = none
     // Of the state before: most blocks are as the one beside them.
     var before = -1
-    var shape = -1
+    var kept = -1
     var models = 0
     var full = false
     var icy = false
@@ -139,7 +139,7 @@ fn states(ids: Ids, client: i32, coats: Coats, r: mut Reader, w: mut Writer, sec
             out = out | (i64(try goes_as(ids, others, id)) << shift)
             if id != before {
                 before = id
-                shape = shape_of(client, id)
+                kept = kept_of(client, id)
                 models = coats.count(id)
                 full = is_solid(id)
                 icy = icy or (models > 0 and is_icy(id))
@@ -148,8 +148,8 @@ fn states(ids: Ids, client: i32, coats: Coats, r: mut Reader, w: mut Writer, sec
                 let at = BLOCKS - left - 1usize
                 solid[at >> 6] = solid[at >> 6] | (1u64 << u64(at & 63))
             }
-            if shape >= 0 {
-                obstacles.add(BLOCKS - left - 1usize, shape)
+            if kept >= 0 {
+                obstacles.add(BLOCKS - left - 1usize, kept)
             }
             if models > 0 {
                 coated.add(BLOCKS - left - 1usize, id, models)
@@ -198,17 +198,17 @@ fn goes_as(ids: Ids, others: List<(i32, i32)>, id: i32) -> i32 ! Error {
 fn remembers(blocks: List<i32>, from: usize, to: usize, client: i32, coats: Coats) -> bool {
     for i in from..to {
         let id = blocks[i]
-        if (id >= FIRE_FIRST and id <= FIRE_LAST) or shape_of(client, id) >= 0 or coats.count(id) > 0 { return true }
+        if (id >= FIRE_FIRST and id <= FIRE_LAST) or kept_of(client, id) >= 0 or coats.count(id) > 0 { return true }
     }
     return false
 }
 
 // `states` for a section where every block is `id`.
 fn all_of(id: i32, client: i32, coats: Coats, section: i32, obstacles: mut Found, coated: mut Coated) -> Burning? {
-    let shape = shape_of(client, id)
-    if shape >= 0 {
+    let kept = kept_of(client, id)
+    if kept >= 0 {
         for i in 0usize..BLOCKS {
-            obstacles.add(i, shape)
+            obstacles.add(i, kept)
         }
     }
     let models = coats.count(id)
@@ -230,7 +230,7 @@ fn all_of(id: i32, client: i32, coats: Coats, section: i32, obstacles: mut Found
 // comes here. Most of its longs are like the one before, all air or all of one stone, and have nothing in them to remember.
 fn those_in(blocks: List<i32>, bits: u8, client: i32, coats: Coats, r: mut Reader, section: i32, obstacles: mut Found, coated: mut Coated) -> Burning? ! Error {
     var burns = List<bool>()
-    var shapes = List<i32>()
+    var keeps = List<i32>()
     // How many models the coat of each has, 0 where it has none, which are solid, and which are to be remembered.
     var worn = List<i32>()
     var full = List<bool>()
@@ -238,15 +238,15 @@ fn those_in(blocks: List<i32>, bits: u8, client: i32, coats: Coats, r: mut Reade
     var (any, covered, icy) = (false, false, false)
     let start = r.mark()
     for id in blocks {
-        let (fire, shape, models) = (is_fire(id), shape_of(client, id), coats.count(id))
+        let (fire, kept, models) = (is_fire(id), kept_of(client, id), coats.count(id))
         any = any or fire
         covered = covered or models > 0
         icy = icy or (models > 0 and is_icy(id))
         burns.push(fire)
-        shapes.push(shape)
+        keeps.push(kept)
         worn.push(models)
         full.push(is_solid(id))
-        wanted.push(fire or shape >= 0 or models > 0)
+        wanted.push(fire or kept >= 0 or models > 0)
     }
     var found = Burning.new(section)
     // Which blocks of the section are solid (`Coated.lies_in`).
@@ -285,7 +285,7 @@ fn those_in(blocks: List<i32>, bits: u8, client: i32, coats: Coats, r: mut Reade
                 let entry = usize.wrap((word >> i64.wrap(j * long)) & mask)
                 if entry >= blocks.len() or not wanted[entry] { continue }
                 if burns[entry] { found.set(at + j, true) }
-                if shapes[entry] >= 0 { obstacles.add(at + j, shapes[entry]) }
+                if keeps[entry] >= 0 { obstacles.add(at + j, keeps[entry]) }
                 if worn[entry] > 0 { coated.add(at + j, blocks[entry], worn[entry]) }
             }
         }
@@ -650,7 +650,7 @@ fn one_by_one(blocks: List<i32>, values: List<i32>, coats: Coats) -> (Burning, F
         if usize.wrap(value) >= blocks.len() { continue }
         let id = blocks[usize.wrap(value)]
         if is_fire(id) { burning.set(i, true) }
-        if shape_of(340, id) >= 0 { obstacles.add(i, shape_of(340, id)) }
+        if kept_of(340, id) >= 0 { obstacles.add(i, kept_of(340, id)) }
         if coats.count(id) > 0 { coated.add(i, id, coats.count(id)) }
         if is_solid(id) { solid[i >> 6] = solid[i >> 6] | (1u64 << u64(i & 63)) }
         if is_icy(id) { icy[i >> 6] = icy[i >> 6] | (1u64 << u64(i & 63)) }
@@ -667,7 +667,7 @@ fn a_section_gone_through_a_long_at_a_time_has_all_that_is_in_it() ! Error {
     var blocks: List<i32> = [0, 1, FIRE_FIRST, 25026]
     for (first, _) in coats.runs() { if is_solid(first) and coats.count(first) > 0 and blocks.len() < 6usize { blocks.push(first) } }
     for (i, (first, _)) in coats.runs().enumerate() { if i % 5usize == 0usize and blocks.len() < 200usize { blocks.push(first) } }
-    assert(shape_of(340, 25026) >= 0 and is_solid(blocks[4]) and is_solid(1))
+    assert(kept_of(340, 25026) >= 0 and is_solid(blocks[4]) and is_solid(1))
     for bits in [4u8, 5u8, 6u8, 7u8, 8u8] {
         let there = blocks[..blocks.len().min((1usize << usize(bits)) - 1)]
         let n = i32.wrap(there.len())

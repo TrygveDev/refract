@@ -102,7 +102,7 @@ function windowsPlayed () {
 export function howMuch (acts) {
   const packs = JSON.parse(read('tools/textures/made.json')).packs
   const lacksItems = byVersion('docs/ITEMS.md', 'Version', 'Not in that game')
-  const usedAlike = byVersion('docs/ITEMS.md', 'Version', 'Used alike')
+  const [usedAlike, usedWith] = ['Used alike', 'With the pack'].map(head => byVersion('docs/ITEMS.md', 'Version', head))
   const itself = byVersion('docs/ENTITIES.md', 'Client', 'Itself')
   const [recordings, brought] = ['The same recordings', 'From the pack'].map(head => byVersion('docs/SOUNDS.md', 'Client', head))
   const sums = { mobs: total('docs/ENTITIES.md', /each of the ([\d,]+) entity types/), sounds: total('docs/SOUNDS.md', /Each of the ([\d,]+) sounds/), items: total('docs/ITEMS.md', /Each of the ([\d,]+) items/) }
@@ -129,7 +129,7 @@ export function howMuch (acts) {
       sounds: own ? { count: sums.sounds, of: sums.sounds } : { count: recordings.get(id) + (pack ? brought.get(id) : 0), of: sums.sounds },
       use: {
         blocks: { count: blocks.size - (own ? 0 : acts.get(id).size), of: blocks.size },
-        items: counted(usedAlike, kinds),
+        items: counted(pack ? usedWith : usedAlike, kinds),
         windows: { count: of - (own ? 0 : other.get(id).size), of, played: RELEASES.get(id).find(v => played.has(v)) }
       }
     }

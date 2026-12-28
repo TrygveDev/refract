@@ -744,14 +744,17 @@ fn rig_late(client: i32) -> Rig {
     return rig
 }
 
-// With a golem of copper beside the player since before the pack came, whose sheets are there too.
-fn rig_beside_a_golem(client: i32) -> Rig {
-    let golem = MOBS[..].position(|mob| mob.0 == "copper_golem")!
-    var rig = rig_late(client)
+// What a mob stands on, without which it waits.
+fn ground_comes(rig: mut Rig) {
     var chunk = Writer.new()
     chunk.i32(0)
     chunk.i32(0)
     _ = rig.server("map_chunk", chunk)
+}
+
+// A golem of copper comes to the player: what the client gets for it, and for its data behind it.
+fn golem_comes(rig: mut Rig) -> List<(String, List<u8>)> {
+    let golem = MOBS[..].position(|mob| mob.0 == "copper_golem")!
     var w = Writer.new()
     w.varint(5)
     w.raw([7; 16])
@@ -762,15 +765,43 @@ fn rig_beside_a_golem(client: i32) -> Rig {
     w = Writer.new()
     w.raw([5, 0, 0, 0, 0xFF])
     _ = rig.server("entity_metadata", w)
+    var got = List<(String, List<u8>)>()
+    for (i, name) in rig.names().enumerate() { got.push((name.copy(), rig.out.body(rig.out.to_client[i]))) }
+    return got
+}
+
+// The pack comes, and the sheets of its mobs.
+fn with_sheets(rig: mut Rig) {
     _ = rig.ready(URL)
     _ = rig.answer(LOADED)
-    assert(rig.out.sheets, "{client}")
+    assert(rig.out.sheets)
     var sheets = List<List<u8>>()
     for _ in recipe().sheets() { sheets.push(a_sheet(Walk {})) }
-    w = Writer.new()
+    var w = Writer.new()
     w.raw(sheets_answer(sheets))
     _ = rig.server("custom_payload", w)
+}
+
+// With a golem of copper beside the player since before the pack came, whose sheets are there too.
+fn rig_beside_a_golem(client: i32) -> Rig {
+    var rig = rig_late(client)
+    ground_comes(mut rig)
+    _ = golem_comes(mut rig)
+    with_sheets(mut rig)
     return rig
+}
+
+// Armor stands take some ticks to turn before they get their models, and nobody sees the stand-in until then.
+@test
+fn the_first_mob_in_a_while_is_not_its_stand_in_at_first() {
+    for client in [107, 340, 404, 477, 754, 758, 761, 762, 772] {
+        var rig = rig_late(client)
+        ground_comes(mut rig)
+        with_sheets(mut rig)
+        rig.t.clock(500)
+        let got = golem_comes(mut rig)
+        assert(got.any(|p| p.0 == "entity_metadata" and p.1[..4] == [5u8, 0, 0, 0x20][..]), "{client}: {got.map(|p| p.0.copy()).join(" ")}")
+    }
 }
 
 @test
