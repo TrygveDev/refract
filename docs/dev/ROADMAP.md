@@ -103,12 +103,11 @@ packets. What is left:
   - Conduit power doesn't hurry a client before 1.13, which has no such effect. *Read in code.*
 - **The colors of `/fillbiome` come late** up to 1.12.2, with the next time the player comes near: those games would lose the mobs in a chunk that comes with them
   ([why](../steps/notes/s340_393.md#a-chunk-the-client-has-already)). *Read in code*.
-- **What a stand-in still lights wrongly.** A chunk comes with the server's light, so what stands there when a player comes is lit right. After a change a game works the light out by itself, from the block it is shown. Up to
-  1.13.2 it gets the chunks around a block it takes for a dark one anew ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)). What is left:
-  - From 1.14 on nothing is sent yet. A candle that was just put down shines like a torch and a lightning rod like an end rod up to 1.16.5, and glow berries stay dark. From 1.17 to 1.20.2 it is only weathered and oxidized
-    copper bulbs, trial spawners and vaults, which stay dark. Those games can be sent the light alone, and Refract is ready for it (#647). It waits for [Calcite #1799](https://github.com/ellipog/calcite/pull/1799), the call for it.
+- **What a stand-in still lights wrongly.** After a change near a newer block the client gets the server's light ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)). Four things are left:
   - Up to 1.13.2 a candle without the pack, a soul torch, a soul lantern, a copper bulb that has weathered and a lightning rod are as bright as the torch, the lamp or the end rod they are shown as. Those games turn
     them up again by themselves, whatever light they are sent. Only another stand-in would mend it, one that gives no light. *Read in the 1.12.2 jar*, and *seen* for a candle and a rod.
+  - From 1.14 to 1.16.5, when a real lamp goes out next to such a block, the block shines as its stand-in does until something changes there. *Seen* with a torch beside a lightning rod. The server's light would have to
+    go out for every lamp that goes, wherever one of those blocks is near, and Refract doesn't know what is near.
   - Up to 1.13.2 a glow stays where berries, glow lichen or, with the pack, one or two candles were, until the chunk comes again. The game sees a dark plant become air and has no reason to look at the light
     (*seen* six seconds after 81 candles went, run 51630467973), and Refract doesn't know what stood there. A campfire's goes, *read in the 1.12.2 jar*: it is a slab, which lets no light through. Start: remember where such
     blocks are when a chunk comes, as `Laid` does for what has a model.
@@ -255,14 +254,14 @@ out. All *read in the client's files* unless it says otherwise.
 - **A few mobs are still silent where today's game makes the sound itself**: a bee's hum up to 1.14.4, the wind on the back of a happy ghast, an illusioner's mirror images. *Read in code.* Start: `engine/voices.calx`.
 - **What a player reads and sees, played but not mended.** *Seen in Mojang's own games* on 24 December 2026, with the `read-*` and `see-*` scenes in `tests/harness/scenes`:
   - Honey and ominous bottles are a blue or a pink bottle in the hand up to 1.13.2.
-  - A campfire has no smoke up to 1.13.2, and a hot spring no gas up to 1.20.4.
+  - A hot spring has no gas up to 1.20.4. The newest game makes it by itself, once a second above the uppermost water over potent sulfur (`PotentSulfurBlockEntity`), and the server says nothing of it. So Refract would have to know the
+    water above each such block, whose places it only remembers for a player with the pack (`steps.s777_778.laid`). A campfire's smoke is made that way (`steps.s777_778.smoke`), from 1.9 on and with the pack: the others see no campfire that could smoke.
   - A copper torch burns orange up to 1.21.8, and green in 26.4 and from 1.21.9 on. The game makes the flame by itself, for the torch it shows there. *Seen* on 1.21.3 to 1.21.8 (run 52182758217). The torch of the soul burns blue, so it is no nearer.
   - An ice ball breaks into splinters of a snowball from 1.21 to 1.21.3: those games look only at whether it is a snowball, and not at its picture. *Seen* on 1.21.1 and 1.21.3 with `ice-ball.json` on 28 December 2026, and right from 1.21.5 on.
     The splinters could be sent as particles of the item instead, where the ball was.
   - Darkness makes the screen all black up to 1.16.5.
   - Up to 1.20.4 a stack without a tooltip leaves a small empty box. *Those games always draw the name.*
   - The scene of deaths and advancements was red on 1.8.9 to 1.20.4 (run 51632480429), by a fault of its own that is mended. Effects and hearts after a death are not judged before it has run again.
-- **What else shows on the way.** *Read in code*: a swing after bone meal or feeding shows twice when the connection is slower than about 150 ms.
 
 ### Joining and tags
 

@@ -154,6 +154,10 @@ export function largeServer () {
   add('a chest with 27 books of 50 pages', false, ...filled(27, chest, i => book(i, DAY, 290)))
   add('a chest with 27 Chinese books of 50 pages', false, ...filled(27, chest, i => book(i, '今天我们去了山上的矿洞，', 170)))
   add('a chest with 9 books of 20 pages in colors', false, ...filled(9, chest, guidebook))
+  // A map for adventure mode has a tool or two for a whole tag. Every block of it is looked up that the client doesn't have, but only once.
+  const mines = tool => stack(`diamond_${tool}`, 1, [{ type: 'can_break', data: { predicates: [{ blockSet: { name: `minecraft:mineable/${tool}` }, properties: undefined, nbt: undefined, components: { exactMatchers: [], partialMatchers: [] } }] } }])
+  add('four tools for what each of them mines', false, ...filled(4, chest, i => mines(['pickaxe', 'axe', 'shovel', 'hoe'][i])))
+  add('a chest with 9 more of these tools', false, ...filled(9, chest, i => mines(['pickaxe', 'axe', 'shovel', 'hoe'][i % 4])))
   add('an enchanted item in a slot', true, ['set_slot', { windowId: 0, stateId: 1, slot: 21, item: gear(9999) }])
 
   const chunk = { ...ofCapture('map_chunk'), chunkData: hills(), blockEntities: [] }

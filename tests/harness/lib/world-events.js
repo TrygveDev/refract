@@ -49,12 +49,7 @@ export const LEFT = {
   3011: 'flames of a trial spawner',
   3017: 'smoke of a vault',
   2013: 'dust where a mace hits the ground, the same',
-  2014: 'pieces of brittle ice',
-  2015: 'where a dragon egg went',
-  2016: 'where a shulker went, the same',
-  2017: 'where somebody who ate a chorus fruit went, the same',
-  2018: 'where an enderman went, the same',
-  2019: 'pieces of a block somebody digs',
+  2019: 'pieces of a block somebody digs, where the event only says from which side',
   2020: 'the same'
 }
 
@@ -69,7 +64,7 @@ export function told (text = fs.readFileSync(path.join(repoRoot(), 'engine', 'wo
   const table = (name) => new RegExp(`^const ${name}: .*?= (.*?)\\n(?=\\n|const|///)`, 'ms').exec(text)[1]
   const rows = (name) => [...table(name).matchAll(/\((\d+), (\d+), (\d+)(?:, "([a-z0-9_.]+)")?/g)].map(([, event, since, number, name]) => [Number(event), Number(since), Number(number), name])
   for (const name of ['HEARD', 'OMINOUS', 'SCULK']) for (const [event, since, number, sound] of rows(name)) at(event, since).sounds.push([number, sound])
-  for (const [event, since, number, particle] of rows('SHOWN')) at(event, since).particle = [number, particle]
+  for (const name of ['SHOWN', 'MOVED', 'PIECES']) for (const [event, since, number, particle] of rows(name)) at(event, since).particle = [number, particle]
   for (const [event, since, older] of rows('OLDER')) at(event, since).older = older
   return out
 }
@@ -156,7 +151,8 @@ export async function clientEvents (xlate, protocol) {
   // An item that made compost higher has a sound of its own.
   const cases = [...table].flatMap(([event, one]) => event === 1500
     ? [[event, 0, one, one.sounds], [event, 1, one, [[sounds.indexOf('block.composter.fill_success')]]]]
-    : [[event, 0, one, one.sounds]])
+    // The pieces are of brittle ice.
+    : [[event, event === 2014 ? 17651 : 0, one, one.sounds]])
   const events = cases.map(([event, data]) => frame(Buffer.concat([Buffer.from([0]), encodeVarInt(ids.get('world_event')), i32(event), Buffer.alloc(8), i32(data), Buffer.from([0])])))
   const alone = cases.map(([, , , [sound] = []]) => frame(Buffer.concat([
     // The sound the event has, by itself: its number plus one, of the source `block`.
@@ -170,6 +166,8 @@ export async function clientEvents (xlate, protocol) {
       const { name, data, error } = parsePacket(version, 'play', 'toClient', payload)
       if (error) throw new Error(`event ${cases[from % cases.length][0]}: ${error}`)
       const sound = played(soundsOf(protocol), name, data)
+      // A line is more than one cloud.
+      if (name === 'world_particles' && got[from].at(-1) === name) continue
       got[from].push(sound !== null ? `sound ${sound}` : name === 'world_event' ? `event ${data.effectId}` : name)
     }
     for (const [i, [event, , { since, particle, older, sounds }]] of cases.entries()) {
