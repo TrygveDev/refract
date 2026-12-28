@@ -1,0 +1,284 @@
+/// The backs of signs. Since 1.20 a sign has two sides to write on, and up to 1.19.4 one, so whoever stood behind it saw a bare board.
+///
+/// A board is the same from both sides. So a sign with words on its back is turned round for a player who is behind it, and has the words of that side:
+/// they read what is written there. Others see it from where they are. The server goes by the player's place too when it is asked which side was clicked
+/// (`SignBlockEntity.isFacingFrontText`, 1.20.1 jar), so what a player clicks is what they see. When the server opens the back for them to write on, the sign is
+/// turned as well, as the game's own editor writes on the one side it has.
+///
+/// That is for signs that stand or hang. One flat on a wall can't be turned, since its board would be at the other side of its block, and has its front as before. Its
+/// back is only seen through what it hangs on, such as a fence.
+module steps.s762_763.signs
+
+import std.math.{PI, cos, sin}
+import wire.{Position, Reader}
+
+/// Block states of 1.20.1 (block report). Each wood of a sign that stands has 32, by which way it is turned and then whether there is water in it. One that hangs
+/// from a block has them twice, for its two kinds of chains, and one that hangs on a wall has 8, by its facing.
+const STANDING: (i32, i32) = (4302, 4590)
+const OF_THE_NETHER: (i32, i32) = (19135, 19199)
+const HANGING: (i32, i32) = (4834, 5538)
+const ON_WALL: (i32, i32) = (5538, 5626)
+
+/// Half a turn, for a state of the first three: 8 of 16 ways. The facings go north, south, west, east.
+const HALF: i32 = 16
+const OPPOSITE: i32 = 2
+
+/// How far away a game draws the words on a sign (`BlockEntityRenderer.getViewDistance`, 1.19.4 jar).
+const FAR: f64 = 64.0
+
+/// More signs than are ever around a player. Those past it have their front.
+const MAX_SIGNS: usize = 4096
+
+/// The server says what a sign says once the player has written on it. The sign stays as it is until then, for so many of the player's moves at most: two seconds.
+const ANSWER: i32 = 40
+
+/// A sign's data with nothing on it: a compound with no name and nothing in it.
+const BARE: [u8; 4] = [0x0A, 0, 0, 0]
+
+/// A sign that can be turned.
+struct Sign {
+    /// Its block state in 1.20.1.
+    state: i32
+    /// Its block entity type in 1.19.4.
+    kind: i32 = 0
+    /// What its front and its back say, as 1.19.4 reads it. Empty for a front no packet has told of yet, and for a back without words.
+    front: List<u8> = []
+    back: List<u8> = []
+    /// Whether the client has it turned round, and whether it is sure to have the block that way.
+    turned: bool = false
+    sure: bool = true
+    /// Whether it is in `Signs.sided`.
+    listed: bool = false
+}
+
+/// What the client is to have at a place: a block state of 1.20.1, and what is written there with its block entity type.
+pub struct Shown {
+    pub at: i64
+    pub state: i32
+    pub kind: i32
+    pub words: List<u8>
+}
+
+/// A sign's words as they come with a chunk: where it is, from the chunk's corner, its type in 1.19.4 and both sides.
+pub struct Found {
+    pub at: Position
+    pub kind: i32
+    pub front: List<u8>
+    pub back: List<u8>
+}
+
+pub struct Signs {
+    /// By the place, packed as in the packets.
+    all: Map<i64, Sign>
+    /// The places of those that may have to be turned: they have words on the back, or are turned.
+    sided: List<i64>
+    /// Where the player was last.
+    stands: (f64, f64, f64)? = none
+    /// The sign the player writes on and whether that is on its back.
+    writes: (i64, bool)? = none
+    /// How many moves of the player's are left of `ANSWER`, once they are done writing.
+    answer: i32 = 0
+}
+
+fn within(state: i32, range: (i32, i32)) -> bool { return state >= range.0 and state < range.1 }
+
+/// Whether this state is a sign that can be turned.
+fn turns(state: i32) -> bool { return within(state, STANDING) or within(state, HANGING) or within(state, ON_WALL) or within(state, OF_THE_NETHER) }
+
+/// The first state of the signs that are like this one.
+fn first(state: i32) -> i32 {
+    return if within(state, ON_WALL) { ON_WALL.0 } else if within(state, HANGING) { HANGING.0 } else if within(state, STANDING) { STANDING.0 } else { OF_THE_NETHER.0 }
+}
+
+/// The state of the same sign turned round.
+fn turned(state: i32) -> i32 {
+    return first(state) + ((state - first(state)) ^ (if within(state, ON_WALL) { OPPOSITE } else { HALF }))
+}
+
+/// The way the front of a sign looks, along x and z.
+fn front_of(state: i32) -> (f64, f64) {
+    let nth = state - first(state)
+    if within(state, ON_WALL) { return [(0.0, -1.0), (0.0, 1.0), (-1.0, 0.0), (1.0, 0.0)][usize.wrap(nth % 8 / 2)] }
+    let way = f64(nth % 32 / 2) * PI / 8.0
+    return (-sin(way), cos(way))
+}
+
+impl Sign {
+    fn shown(self, at: i64) -> Shown {
+        let words = if self.turned { self.back.copy() } else { self.front.copy() }
+        return Shown { at: at, state: if self.turned { turned(self.state) } else { self.state }, kind: self.kind, words: if words.is_empty() { BARE[..].copy() } else { words } }
+    }
+}
+
+impl Signs {
+    pub fn new() -> Signs { return Signs { all: Map<i64, Sign>(), sided: [] } }
+
+    /// The player is in another world.
+    pub fn clear(mut self) {
+        self.all.clear()
+        self.sided.clear()
+        self.stands = none
+        self.writes = none
+        self.answer = 0
+    }
+
+    /// The chunk `x`, `z` is gone, or comes anew.
+    pub fn unload(mut self, x: i32, z: i32) {
+        if self.all.is_empty() { return }
+        var gone = List<i64>()
+        for (at, _) in self.all {
+            let p = Position.unpack_xzy(at)
+            if p.x >> 4 == x and p.z >> 4 == z { gone.push(at) }
+        }
+        for at in gone { self.forget(at) }
+    }
+
+    fn forget(mut self, at: i64) {
+        let sign = self.all.remove(at) else return
+        if not sign.listed { return }
+        if let i = self.sided.position(|one| one == at) { _ = self.sided.swap_remove(i) }
+    }
+
+    /// Whether the player should have the back of the sign at `at` before them.
+    fn wants(self, at: i64, sign: Sign) -> bool {
+        if let (here, back) = self.writes { if here == at { return back } }
+        if sign.back.is_empty() { return false }
+        let from = self.stands else return sign.turned
+        let p = Position.unpack_xzy(at)
+        let (x, z) = (from.0 - f64(p.x) - 0.5, from.2 - f64(p.z) - 0.5)
+        // Nothing on it is seen from there, so it can stay as it is.
+        if x.abs() > FAR or z.abs() > FAR { return sign.turned }
+        let (fx, fz) = front_of(sign.state)
+        return x * fx + z * fz < 0.0
+    }
+
+    /// Whether the sign at `at`, if there is one, is to show its back now, and whether it does and the client has it so.
+    fn side(self, at: i64) -> (bool, bool)? {
+        let sign = self.all.find(at) else return none
+        let turn = self.wants(at, sign)
+        return some((turn, sign.sure and turn == sign.turned))
+    }
+
+    /// The player is at `place`. Whether that changes something about a sign, which `turn` then has.
+    pub fn stirs(mut self, place: (f64, f64, f64)) -> bool {
+        self.stands = some(place)
+        if self.answer > 0 { return true }
+        for at in self.sided {
+            if let (_, so) = self.side(at) { if not so { return true } }
+        }
+        return false
+    }
+
+    /// Turns the signs the player is now at the other side of, and gives what the client is to have of those.
+    pub fn turn(mut self) -> List<Shown> {
+        if self.answer > 0 {
+            self.answer -= 1
+            if self.answer == 0 { self.writes = none }
+        }
+        var out = List<Shown>()
+        var still = List<i64>()
+        for at in self.sided.copy() {
+            let (turn, so) = self.side(at) else continue
+            if turn or not self.all[at].back.is_empty() { still.push(at) }
+            if so { continue }
+            if let shown = self.set(at, turn) { out.push(shown) }
+        }
+        for at in self.sided { if let sign = mut self.all.find(at) { sign.listed = false } }
+        for at in still { if let sign = mut self.all.find(at) { sign.listed = true } }
+        self.sided = still
+        return out
+    }
+
+    fn set(mut self, at: i64, turn: bool) -> Shown? {
+        let sign = mut self.all.find(at) else return none
+        sign.turned = turn
+        sign.sure = true
+        if turn and not sign.listed {
+            sign.listed = true
+            self.sided.push(at)
+        }
+        return some(sign.shown(at))
+    }
+
+    /// A block has changed at `at`. Gives the state the client is to have there.
+    pub fn changed(mut self, at: i64, state: i32) -> i32 {
+        if not turns(state) {
+            if not self.all.is_empty() { self.forget(at) }
+            return state
+        }
+        if let sign = mut self.all.find(at) {
+            sign.state = state
+            return if sign.turned { turned(state) } else { state }
+        }
+        if self.all.len() < MAX_SIGNS { self.all.insert(at, Sign { state: state }) }
+        return state
+    }
+
+    /// Many blocks have changed in a section: `r` is at how many, with a record for each. The client gets them as they are.
+    pub fn changes(mut self, section: i64, r: mut Reader) ! Error {
+        let (x, y, z) = (i32.wrap(section >> 42), i32.wrap((section << 44) >> 44), i32.wrap((section << 22) >> 42))
+        for _ in 0..(try r.varint()) {
+            let record = try r.varlong()
+            let state = i32.wrap(record >> 12)
+            if self.all.is_empty() and not turns(state) { continue }
+            let block = i32.wrap(record & 0xFFF)
+            let at = Position { x: x * 16 + (block >> 8), y: y * 16 + (block & 15), z: z * 16 + ((block >> 4) & 15) }.pack_xzy()
+            _ = self.changed(at, state)
+            if let sign = mut self.all.find(at) { if sign.turned { sign.sure = false } }
+        }
+    }
+
+    fn says(mut self, at: i64, kind: i32, front: own List<u8>, back: own List<u8>) {
+        let sign = mut self.all.find(at) else return
+        sign.kind = kind
+        sign.front = front
+        sign.back = back
+        if not sign.listed and not sign.back.is_empty() {
+            sign.listed = true
+            self.sided.push(at)
+        }
+    }
+
+    /// A sign has come with its chunk. It is at `place`, as a block of the state `state`.
+    pub fn comes(mut self, place: Position, state: i32, sign: own Found) {
+        if not turns(state) or self.all.len() >= MAX_SIGNS { return }
+        let at = place.pack_xzy()
+        self.all.insert(at, Sign { state: state })
+        self.says(at, sign.kind, sign.front, sign.back)
+    }
+
+    /// The server has sent what the sign of type `kind` at `at` says. Gives what the client is to have of it, and whether the block is another too, or none for a sign
+    /// that can't be turned.
+    pub fn told(mut self, at: i64, kind: i32, front: List<u8>, back: own List<u8>) -> (Shown, bool)? {
+        self.says(at, kind, front.copy(), back)
+        if let (here, _) = self.writes {
+            if here == at and self.answer > 0 {
+                self.writes = none
+                self.answer = 0
+            }
+        }
+        let (turn, so) = self.side(at) else return none
+        let shown = self.set(at, turn) else return none
+        return some((shown, not so))
+    }
+
+    /// The server opens the sign at `at` for the player to write on, on its `back` or its front. False if the client can't be shown that side, and what it is to
+    /// have first, if it has the other.
+    pub fn opens(mut self, at: i64, back: bool) -> (bool, Shown?) {
+        self.writes = none
+        self.answer = 0
+        if not self.all.contains(at) { return (not back, none) }
+        if back and self.all[at].front.is_empty() { return (false, none) }
+        self.writes = some((at, back))
+        let (_, so) = self.side(at) ?? (back, true)
+        return (true, if so { none } else { self.set(at, back) })
+    }
+
+    /// The player is done writing on the sign at `at`. Whether that was on its back.
+    pub fn written(mut self, at: i64) -> bool {
+        let (here, back) = self.writes else return false
+        if here != at { return false }
+        self.answer = ANSWER
+        return back
+    }
+}

@@ -6,8 +6,9 @@ module steps.s762_763.clientbound
 
 import nbt.tag.{Form, copy}
 import step.{Ctx, Handler, Through}
-import steps.s762_763.blocks.{block_entity_nbt}
-import steps.s762_763.store.{Store, old_menu}
+import steps.s762_763.blocks.{behind, block_entity_nbt}
+import steps.s762_763.signs.{Found, Shown}
+import steps.s762_763.store.{HANGING_SIGN, SIGN, Store, old_menu}
 import types.changed.{pass_records}
 import types.chunk.{sections_counted}
 import types.column.{Column}
@@ -17,7 +18,7 @@ import types.sound.{sound_held}
 import types.stats
 import types.substitute.{note}
 import types.v120
-import wire.{MAX_STRING, Reader, Writer}
+import wire.{MAX_STRING, Position, Reader, Writer}
 import words.component.{Words}
 
 const MAX_LIST: usize = 1048576
@@ -101,11 +102,17 @@ impl Handler<Store> for DeathCombat {
 /// zero bytes (the capture's chunks end so). Data a step makes from 1.20.2's has none. So the
 /// sections are read by the dimension's count (`Store.sections`, from `login` and `respawn`),
 /// and the padding left out.
+///
+/// The signs in it can be turned (`signs`) only if it comes in one piece, as nearly all do, since that takes their block states.
 pub struct Chunk {}
 
 impl Handler<Store> for Chunk {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        try ctx.r.copy_to(mut ctx.w, 8usize)
+        let x = try ctx.r.i32()
+        let z = try ctx.r.i32()
+        ctx.store.signs.unload(x, z)
+        ctx.w.i32(x)
+        ctx.w.i32(z)
         try copy(mut ctx.r, mut ctx.w, Form.Named, Form.Named)
         let size = try ctx.r.count(MAX_LIST * 8usize)
         let after = try ctx.r.narrow(size)
@@ -115,35 +122,53 @@ impl Handler<Store> for Chunk {
         ctx.r.widen(after)
         let n = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(n))
-        try entities(ctx.store.down, n, ctx.words.client, mut ctx.r, mut ctx.w)
+        _ = try entities(ctx.store.down, n, ctx.words.client, mut ctx.r, mut ctx.w)
         ctx.w.bool(true)
         ctx.r.copy_rest_to(mut ctx.w)
     }
 }
 
-// Copies the `n` block entities of a chunk, for a game of protocol `client`.
-fn entities(ids: Ids, n: usize, client: i32, r: mut Reader, w: mut Writer) ! Error {
+// Copies the `n` block entities of a chunk, for a game of protocol `client`. Gives the signs, with their places from the chunk's corner.
+fn entities(ids: Ids, n: usize, client: i32, r: mut Reader, w: mut Writer) -> List<Found> ! Error {
+    var signs = List<Found>()
     for _ in 0usize..n {
-        // Packed X and Z, Y.
-        try r.copy_to(mut w, 3usize)
+        let corner = try r.u8()
+        let y = try r.i16()
+        w.u8(corner)
+        w.i16(y)
         let kind = try r.varint()
         let old = (try ids.block_entity(kind)) else {
             fail "block entity type {kind} has no 1.19.4 counterpart"
         }
         w.varint(old)
+        if kind != SIGN and kind != HANGING_SIGN {
+            try block_entity_nbt(kind, client, mut r, mut w)
+            continue
+        }
+        let back = try behind(kind, client, mut r)
+        let start = w.len()
         try block_entity_nbt(kind, client, mut r, mut w)
+        var front = Writer.new()
+        front.part_of(w, start, w.len())
+        signs.push(Found { at: Position { x: i32(corner) >> 4, y: i32(y), z: i32(corner & 15) }, kind: old, front: front.into_bytes(), back: back })
     }
+    return signs
 }
 
 impl Through<Store> for Chunk {
     fn pass(store: mut Store, column: mut Column, words: mut Words) -> bool ! Error {
         if store.sections >= 0 and usize.wrap(store.sections) != column.sections.len() { return false }
-        if not column.map_states(store.down.maps.value.states) { return false }
+        store.signs.unload(column.x, column.z)
         if column.count > 0 {
             var w = Writer.new()
-            try entities(store.down, usize.wrap(column.count), words.client, mut column.entities, mut w)
+            for sign in try entities(store.down, usize.wrap(column.count), words.client, mut column.entities, mut w) {
+                let at = sign.at
+                let state = try column.state_at(usize.wrap((at.y >> 4) - store.lowest), usize.wrap(((at.y & 15) * 16 + at.z) * 16 + at.x))
+                store.signs.comes(Position { x: column.x * 16 + at.x, y: at.y, z: column.z * 16 + at.z }, state, sign.copy())
+            }
             column.entities = Reader.new(w.into_bytes())
         }
+        if not column.map_states(store.down.maps.value.states) { return false }
         // Whether the light at the edges can be trusted comes before the masks.
         var masks = Writer.new()
         masks.bool(true)
@@ -173,20 +198,53 @@ pub struct MultiBlockChange {}
 
 impl Handler<Store> for MultiBlockChange {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        try ctx.r.copy_to(mut ctx.w, 8usize)
+        let section = try ctx.r.i64()
+        let start = ctx.r.mark()
+        try ctx.store.signs.changes(section, mut ctx.r)
+        ctx.r.seek(start)
+        ctx.w.i64(section)
         ctx.w.bool(false)
         try pass_records(ctx.store.down, mut ctx.r, mut ctx.w)
     }
 }
 
-/// `block_change` (vanilla `block_update`): the block state.
+/// `block_change` (vanilla `block_update`): the block state, of a sign that is turned the other one.
 pub struct BlockChange {}
 
 impl Handler<Store> for BlockChange {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        try ctx.r.copy_to(mut ctx.w, 8usize)
-        ctx.w.varint(try ctx.store.down.state(try ctx.r.varint()))
+        let at = try ctx.r.i64()
+        ctx.w.i64(at)
+        ctx.w.varint(try ctx.store.down.state(ctx.store.signs.changed(at, try ctx.r.varint())))
     }
+}
+
+/// `unload_chunk` (vanilla `forget_level_chunk`), unchanged: its signs are gone.
+pub struct UnloadChunk {}
+
+impl Handler<Store> for UnloadChunk {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        let x = try ctx.r.i32()
+        ctx.store.signs.unload(x, try ctx.r.i32())
+    }
+}
+
+/// Has the client show a sign as it is to be now: the block first, as the game takes no words for one it has another block at.
+pub fn show(ctx: mut Ctx<Store>, sign: Shown) ! Error {
+    try show_block(mut ctx, sign)
+    var w = Writer.new()
+    w.i64(sign.at)
+    w.varint(sign.kind)
+    w.raw(sign.words)
+    ctx.to_client("tile_entity_data", w)
+}
+
+fn show_block(ctx: mut Ctx<Store>, sign: Shown) ! Error {
+    var w = Writer.new()
+    w.i64(sign.at)
+    w.varint(try ctx.store.down.state(sign.state))
+    ctx.to_client("block_change", w)
 }
 
 /// `block_action` (vanilla `block_event`): the block, by block ID.
@@ -200,34 +258,49 @@ impl Handler<Store> for BlockAction {
     }
 }
 
-/// `tile_entity_data` (vanilla `block_entity_data`): position, type, data (`blocks`).
+/// `tile_entity_data` (vanilla `block_entity_data`): position, type, data (`blocks`), of a sign those of the side the player is at (`signs`).
 pub struct BlockEntityData {}
 
 impl Handler<Store> for BlockEntityData {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        try ctx.r.copy_to(mut ctx.w, 8usize)
+        let at = try ctx.r.i64()
+        ctx.w.i64(at)
         let kind = try ctx.r.varint()
         let old = (try ctx.store.down.block_entity(kind)) else {
             fail "block entity type {kind} has no 1.19.4 counterpart"
         }
         ctx.w.varint(old)
-        try block_entity_nbt(kind, ctx.words.client, mut ctx.r, mut ctx.w)
+        if kind != SIGN and kind != HANGING_SIGN {
+            try block_entity_nbt(kind, ctx.words.client, mut ctx.r, mut ctx.w)
+            return
+        }
+        let back = try behind(kind, ctx.words.client, mut ctx.r)
+        var front = Writer.new()
+        try block_entity_nbt(kind, ctx.words.client, mut ctx.r, mut front)
+        let words = front.into_bytes()
+        if let (sign, another) = ctx.store.signs.told(at, old, words, back) {
+            ctx.w.raw(sign.words)
+            if another { try show_block(mut ctx, sign) }
+        } else {
+            ctx.w.raw(words)
+        }
     }
 }
 
 /// `open_sign_entity` (vanilla `open_sign_editor`): 1.20.1 added which side to edit
-/// (`ClientboundOpenSignEditorPacket`, both jars). 1.19.4 signs have only a front, so an editor
-/// for the back isn't opened.
+/// (`ClientboundOpenSignEditorPacket`, both jars). 1.19.4's editor writes on the one side a sign
+/// has there, so the client has that side of it before the editor opens (`signs`). The back of a sign that
+/// can't be turned isn't opened.
 pub struct OpenSign {}
 
 impl Handler<Store> for OpenSign {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let position = try ctx.r.bytes(8usize)
-        if not (try ctx.r.bool()) {
-            return
-        }
+        let at = try ctx.r.i64()
+        let (opens, first) = ctx.store.signs.opens(at, not (try ctx.r.bool()))
+        if not opens { return }
+        if let sign = first { try show(mut ctx, sign) }
         var w = Writer.new()
-        w.raw(position)
+        w.i64(at)
         ctx.to_client("open_sign_entity", w)
     }
 }
