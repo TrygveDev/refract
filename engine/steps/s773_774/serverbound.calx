@@ -126,7 +126,21 @@ pub struct UseItem {}
 impl Handler<Store> for UseItem {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.store.spears.used(try ctx.r.varint())
+        if ctx.store.spears.asks(ctx.now()) { ctx.come_back() }
         ctx.pass()
+    }
+}
+
+/// `pong`: the answer to one of the step's own pings goes no further (see `spears`).
+pub struct Pong {}
+
+impl Handler<Store> for Pong {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let ping = try ctx.r.i32()
+        match ctx.store.spears.answered(ping, ctx.now()) {
+            some(up) => if up { let_go(mut ctx) },
+            none => ctx.pass(),
+        }
     }
 }
 

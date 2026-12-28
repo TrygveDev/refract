@@ -63,7 +63,7 @@ import likeness.{LENT, sheets_message}
 import nbt.tag.{Form, write}
 import state.{State}
 import std.nbt.{Tag}
-import step.{Ctx, Handler, MEMORY}
+import step.{Ctx, Handler, MEMORY, SPEARS_FROM, WAKE}
 import steps.s777_778.coats
 import steps.s777_778.hanging.{FIRST}
 import steps.s777_778.laid.{DISPLAYS}
@@ -93,8 +93,6 @@ pub const READY: str = "refract:pack"
 pub const JOINED: str = "refract:joined"
 /// The channel of the host's answer to `Ctx.ask_sheets`.
 pub const SHEETS: str = "refract:sheets"
-/// The channel of what only gives the engine a turn (`Output.wakes`).
-const WAKE: str = "refract:wake"
 /// The channel on which the host's part for blocks says that it is done with a question. The host's part for the connection takes it, but for one that comes too late.
 pub const HEARD: str = "refract:heard"
 
@@ -672,6 +670,8 @@ impl Handler<Store> for Told {
         } else if channel == WAKE {
             // It has done what it is for, and the last says that there may be more.
             if try ctx.r.bool() { ctx.woke() }
+            // Step s773_774 has something due too, and takes it.
+            if ctx.words.client < SPEARS_FROM { ctx.pass() }
         } else if channel == HEARD {
             // One that came too late for the host's part.
         } else {
