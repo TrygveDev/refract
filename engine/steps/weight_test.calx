@@ -6,6 +6,7 @@ import gen.versions.{protocols}
 import pipeline.{Atlas, Mode, Output, Routed, Translator}
 import state.{Bound, State}
 import steps.all.{step_between}
+import steps.s340_393.falls.{Carried}
 import steps.s340_393.bubbles.{Lift, Push, Way}
 import weight.{Body, Weights, weights}
 import wire.{Reader, Writer}
@@ -282,12 +283,19 @@ impl Older {
             self.v = 0.0
         }
         self.v = (self.v - 0.08) * 0.98
-        if let push = self.lift.moved(some(Way { x: 0.5, y: self.y, z: 0.5 }), self.stands) { self.coming.push((self.tick + self.late, push)) }
+        let (y, stands) = (self.y, self.stands)
+        try self.says(some(y), stands)
+    }
+
+    // The client tells the height `y`, or none, and whether it stands.
+    fn says(mut self, y: f64?, stands: bool) ! Error {
+        let to: Way? = if let height = y { some(Way { x: 0.5, y: height, z: 0.5 }) } else { none }
+        if let push = self.lift.moved(to, stands) { self.coming.push((self.tick + self.late, push)) }
         var w = Writer.new()
-        for part in [0.5, self.y, 0.5] { w.f64(part) }
-        w.bool(self.stands)
+        if let height = y { for part in [0.5, height, 0.5] { w.f64(part) } }
+        w.bool(stands)
         var r = Reader.new(w.into_bytes())
-        for told in try self.levels.follow(mut self.body, self.tick, id_of(SERVER, Bound.Serverbound, "position"), mut r, 0.42, false) {
+        for told in try self.levels.follow(mut self.body, self.tick, id_of(SERVER, Bound.Serverbound, if y == none { "flying" } else { "position" }), mut r, 0.42, false) {
             var t = Reader.new(told.body.copy())
             assert(try t.varint() == ME and try t.varint() == LEVITATION)
             self.lift.carried.floats = if told.id == id_of(SERVER, Bound.Clientbound, "entity_effect") { some(try t.varint() + 1) } else { none }
@@ -313,6 +321,33 @@ fn a_player_of_1_8_is_given_the_speeds() ! Error {
                 assert(most > high - 0.6 and most < (high + 0.6).min((high + 0.1).max(1.3).max(high * 1.12)) and (long + 1 - n).abs() <= 4, "{weight}, {late} late: {most} of {high} blocks, {long + 1} of {n} ticks")
                 for _ in 0..8 { try p.ticks() }
             }
+        }
+    }
+}
+
+@test
+fn a_jump_of_1_8_is_as_high_in_another_world() ! Error {
+    for late in [1i64, 3i64] {
+        for hangs in [0, 5, 30] {
+            var p = try Older.weighing(0.02, late)
+            var w = Writer.new()
+            for _ in 0..20 { w.u8(0) }
+            w.u8(3)
+            try p.hears("respawn", w)
+            p.lift.clear()
+            p.lift.carried = Carried {}
+            // It says where it is, and hangs there until the ground has come.
+            try p.says(some(80.0), false)
+            for _ in 0..hangs { try p.says(none, false) }
+            assert(p.coming.is_empty())
+            for _ in 0..30 { try p.ticks() }
+            var most = 0.0
+            try p.ticks(jumps: true)
+            while not p.stands {
+                most = most.max(p.y - 80.0)
+                try p.ticks()
+            }
+            assert(most > 2.7 and most < 3.8, "{late} late after {hangs}: {most}")
         }
     }
 }

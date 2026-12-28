@@ -77,12 +77,14 @@ pub struct Weights {
     effect_end: i32
     abilities: i32
     asks: i32
+    puts: i32
     position: i32
     position_look: i32
     look: i32
     still: i32
     flies: i32
     answers: i32
+    arrives: i32
 }
 
 /// The player of one connection.
@@ -99,6 +101,9 @@ pub struct Body {
     /// How many moves an answer needs, and when the server asked whether the client is still there.
     late: i32 = LATE
     asked: i64? = none
+    /// When the server put them somewhere, and whether an answer has told yet how late they come.
+    sent: i64? = none
+    timed: bool = false
     /// When the last move came, how high they were, whether they stood, and where they stood last.
     heard: i64 = 0
     at: f64? = none
@@ -118,7 +123,7 @@ pub struct Body {
 }
 
 /// The client's packets that `moved` and `answered` have to see.
-pub const WEIGHED: [str; 6] = ["position", "position_look", "look", "flying", "abilities", "keep_alive"]
+pub const WEIGHED: [str; 7] = ["position", "position_look", "look", "flying", "abilities", "keep_alive", "teleport_confirm"]
 
 /// What a client of protocol `client` needs on a server of protocol `server`, whose play packets are `clientbound` and `serverbound`. None if its game knows the weight.
 pub fn weights(client: i32, server: i32, clientbound: List<str>, serverbound: List<str>) -> Weights? {
@@ -126,6 +131,8 @@ pub fn weights(client: i32, server: i32, clientbound: List<str>, serverbound: Li
     return some(Weights {
         client: client, login: place(clientbound, "login"), respawn: place(clientbound, "respawn"), attributes: place(clientbound, "entity_update_attributes"),
         effect: place(clientbound, "entity_effect"), effect_end: place(clientbound, "remove_entity_effect"), abilities: place(clientbound, "abilities"), asks: place(clientbound, "keep_alive"),
+        // The steps confirm a place for 1.8, which has no packet for it.
+        puts: if client < FLOATS_FROM { -1 } else { place(clientbound, "position") }, arrives: place(serverbound, "teleport_confirm"),
         position: place(serverbound, "position"), position_look: place(serverbound, "position_look"), look: place(serverbound, "look"), still: place(serverbound, "flying"),
         flies: place(serverbound, "abilities"), answers: place(serverbound, "keep_alive"),
     })
@@ -134,7 +141,7 @@ pub fn weights(client: i32, server: i32, clientbound: List<str>, serverbound: Li
 impl Weights {
     /// Whether `watch` has to see the server's packet `id`.
     pub fn watches(self, id: i32) -> bool {
-        return id == self.login or id == self.respawn or id == self.attributes or id == self.effect or id == self.effect_end or id == self.abilities or id == self.asks
+        return id == self.login or id == self.respawn or id == self.attributes or id == self.effect or id == self.effect_end or id == self.abilities or id == self.asks or id == self.puts
     }
 
     /// Looks at the server's packet `id`, which `r` is at the start of and which comes in tick `now`. Returns what the client is to be told before and after it.
@@ -142,15 +149,17 @@ impl Weights {
         var out = Watched {}
         if id == self.asks {
             b.asked = some(now)
+        } else if id == self.puts {
+            b.sent = some(b.sent ?? now)
         } else if id == self.abilities {
             b.flies = (try r.u8()) & FLIES != 0
         } else if id == self.login {
-            b = Body { me: try r.i32(), late: b.late }
+            b = Body { me: try r.i32(), late: b.late, timed: b.timed }
         } else if id == self.respawn {
             // The client makes a new player without effects, and keeps the attributes only if the last byte says so.
             let rest = r.left().saturating_sub(1)
             try r.skip(rest)
-            b = Body { me: b.me, late: b.late, gravity: if try r.u8() & 1 == 0 { NORMAL } else { b.gravity } }
+            b = Body { me: b.me, late: b.late, timed: b.timed, gravity: if try r.u8() & 1 == 0 { NORMAL } else { b.gravity } }
             let level = self.rest(b)
             out.after = self.tell(mut b, now, level)
         } else if id == self.attributes {
@@ -172,14 +181,29 @@ impl Weights {
 
     /// Whether packet `id` on its way to the server is one of `WEIGHED`.
     pub fn follows(self, id: i32) -> bool {
-        return id == self.position or id == self.position_look or id == self.look or id == self.still or id == self.flies or id == self.answers
+        return id == self.position or id == self.position_look or id == self.look or id == self.still or id == self.flies or id == self.answers or id == self.arrives
     }
 
     /// Looks at one, which `r` is at the start of. `leap` is how fast the client jumps, and `wings` whether it wears elytra. Returns what the client is to be told.
     pub fn follow(self, b: mut Body, now: i64, id: i32, r: mut Reader, leap: f64, wings: bool) -> List<Sent> ! WireError {
         if id == self.answers {
-            if let then = b.asked { b.late = i32.wrap(now - then + 1).max(LATE).min(LATEST) }
+            if let then = b.asked {
+                b.late = i32.wrap(now - then + 1).max(LATE).min(LATEST)
+                b.timed = true
+            }
             b.asked = none
+            return []
+        }
+        if id == self.arrives {
+            // A client that still loads a world is later than ever again. The server asks every 15 seconds at most, and this comes with the first place.
+            if let then = b.sent {
+                let took = now - then + 1
+                if took <= i64(LATEST) and (not b.timed or took < i64(b.late)) {
+                    b.late = i32.wrap(took).max(LATE)
+                    b.timed = true
+                }
+            }
+            b.sent = none
             return []
         }
         if id == self.flies {
@@ -244,9 +268,11 @@ impl Weights {
         let rise = (to ?? from) - from
         if let height = to { b.at = some(height) }
         let none_here = b.lifted or b.flies or weight == NORMAL or rise.abs() > FASTEST or b.at == none
-        if none_here or (stands and weight > 0.0) or (stands and rise == 0.0) {
+        // Who has been put somewhere hangs there until the ground has come.
+        let hangs = b.speed == none and rise == 0.0
+        if none_here or hangs or (stands and weight > 0.0) or (stands and rise == 0.0) {
             if stands { b.floor = b.at ?? 0.0 }
-            b.stood = stands
+            b.stood = stands or hangs
             b.speed = none
             b.short = 0
             b.held = false
@@ -345,7 +371,7 @@ struct Trial {
 }
 
 fn weights_of(client: i32) -> Weights {
-    return Weights { client: client, login: 0, respawn: 1, attributes: 2, effect: 3, effect_end: 4, abilities: 5, asks: 6, position: 7, position_look: 8, look: 9, still: 10, flies: 11, answers: 12 }
+    return Weights { client: client, login: 0, respawn: 1, attributes: 2, effect: 3, effect_end: 4, abilities: 5, asks: 6, position: 7, position_look: 8, look: 9, still: 10, flies: 11, answers: 12, puts: 13, arrives: 14 }
 }
 
 impl Trial {
