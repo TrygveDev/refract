@@ -229,6 +229,43 @@ fn a_configuration_disconnect_and_pack_reach_the_client_in_play() {
     assert(push == ["c {cb("resource_pack_send")}:{pack}"], "{push}")
 }
 
+fn server_in(t: mut Translator, state: State) {
+    for bound in [Bound.Serverbound, Bound.Clientbound] { t.set_node_state(1usize, bound, state) }
+}
+
+// The server takes an answer only in the state it asked in, and lets a player go for any other.
+@test
+fn an_answer_that_comes_after_the_configuration_ends_here() {
+    var t = configuring()
+    let config = State.Configuration
+    let play = State.Play
+    let question = |n: i32| "000000000000000{n}"
+    // The game loads the server's pack. It answers the first in time, and the second once it is done, behind its word about the pack.
+    _ = down(mut t, config, "keep_alive", question(1))
+    assert(up(mut t, play, "keep_alive", question(1)) == ["s {sb(config, "keep_alive")}:{question(1)}"])
+    _ = down(mut t, config, "keep_alive", question(2))
+    _ = down(mut t, config, "finish_configuration", String(""))
+    server_in(mut t, play)
+    let late = up(mut t, play, "keep_alive", question(2))
+    assert(late.is_empty(), "{late}")
+    // In play it goes on as ever, also with the same number, and an answer nobody asked for is the server's to judge.
+    for n in [3, 2, 2] {
+        if n == 3 {
+            let sent_on = down(mut t, play, "keep_alive", question(n))
+            assert(sent_on == ["c {cb("keep_alive")}:{question(n)}"], "{sent_on}")
+        }
+        let answer = up(mut t, play, "keep_alive", question(n))
+        assert(answer == ["s {sb(play, "keep_alive")}:{question(n)}"], "{answer}")
+    }
+    // And the other way: asked in play, answered in a new configuration.
+    _ = down(mut t, play, "keep_alive", question(4))
+    _ = down(mut t, play, "start_configuration", String(""))
+    server_in(mut t, config)
+    assert(up(mut t, play, "keep_alive", question(4)).is_empty())
+    _ = down(mut t, config, "keep_alive", question(5))
+    assert(up(mut t, play, "keep_alive", question(5)) == ["s {sb(config, "keep_alive")}:{question(5)}"])
+}
+
 // Behind a Velocity, which hands on nothing before `login`. Later on it hands on everything.
 @test
 fn behind_a_velocity_a_pack_reaches_the_client_after_login() {

@@ -119,6 +119,8 @@ Neither does a mannequin: it goes as a player with the same skin, gear and pose,
 | Vindicator | 1.9 to 1.10.2 |
 | Wandering Trader | 1.9 to 1.13.2 |
 | Warden | 1.9 to 1.18.2 |
+| Wind Charge | 1.19.4 to 1.20.4 |
+| Wind Charge of a breeze | 1.19.4 to 1.20.4 |
 | Zoglin | 1.9 to 1.15.2 |
 | Zombie Nautilus | 1.9 to 1.21.10 |
 

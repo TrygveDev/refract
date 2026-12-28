@@ -1203,7 +1203,8 @@ in every run and stayed in, and the first chest, the mace's lines and the mace i
 
 With a second offer since, on Mojang's own games beside stable Calcite, pictures and items read. The first download breaks off after 100 kB, and the second brings the pack: 1.8.9, 1.12.2, 1.16.5, 1.17.1, 1.18.2, 1.19.4, 1.20.1 and 1.20.2 (run 52383737425), 1.20.4, 1.20.6, 1.21.3
 and 1.21.8 (run 52383742031), all asked once, with nothing left on the screen of the first try. Both fail: 1.16.5, 1.18.2, 1.20.1 and 1.21.4 (run 52383746525) as in the table, with the question of 1.17 to 1.20.2 once and two words in the corner on 1.21.4. Beside a server's own
-pack, 1.20.4, 1.21.4 and 1.21.11 (run 52383750728) have both, the server's on top.
+pack, 1.20.4, 1.21.4 and 1.21.11 (run 52383750728) have both, the server's on top. When the one of both breaks off, 1.8.9 and 1.16.5 (run 52394172671) and
+1.17.1, 1.18.2, 1.19.4, 1.20.1 and 1.20.2 (runs 52395495174 and 52395499684) have the server's own, and nothing over the screen.
 
 **A server with a pack of its own** (`resource-pack` in `server.properties`, here with a pink diamond) asks before the player is in the
 world. Before the two were [made into one](#one-pack-out-of-the-servers-and-ours) players up to 1.20.2 got the server's alone. In Mojang's own 1.8.9, 1.12.2, 1.16.5 and 1.20.1 (run 50968969409), 1.14.4 and
