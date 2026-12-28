@@ -242,6 +242,8 @@ const OTHER_HAND: u8 = 1
 /// What a client that lacks these mobs has behind their parts, where nobody sees it. Their stand-ins make something by themselves that is seen all the same: a blaze smokes and
 /// crackles (`Blaze.aiStep`), and an enderman is in a purple cloud (`EnderMan.aiStep`). These are of about the size and make nothing.
 const HIDES: [(str, str); 2] = [("breeze", "skeleton"), ("warden", "iron_golem")]
+/// Where the data begins that not every mob has (`Mob`). From there on each kind has its own: a warden how angry it is, a number, where a golem has its flags.
+const OWN_DATA: u8 = 16
 /// And the slot of what a mob wears on its body, which with a cube is what it has inside.
 const BODY: u8 = 6
 
@@ -434,6 +436,8 @@ pub struct Likeness {
     how: How = How.Swap
     sheets: List<Sheet> = []
     mobs: SortedMap<i32, Body>
+    /// Those the client knows as another mob behind their parts (`Likenesses.disguise`).
+    others: Set<i32>
     /// By the entity type: which look each entry of the server's registry stands for (`Likenesses.lists`).
     entries: SortedMap<i32, List<i32>>
     /// The player's own ID.
@@ -477,7 +481,7 @@ struct Shown {
 }
 
 impl Likeness {
-    pub fn new() -> Likeness { return Likeness { mobs: SortedMap<i32, Body>(), entries: SortedMap<i32, List<i32>>(), next: MOB_IDS.0 } }
+    pub fn new() -> Likeness { return Likeness { mobs: SortedMap<i32, Body>(), others: Set<i32>(), entries: SortedMap<i32, List<i32>>(), next: MOB_IDS.0 } }
 
     /// The client has a pack with `looks` now, or none, but may get one `later`. At most `most` mobs are shown.
     pub fn wear(mut self, looks: own List<Mob>, how: How, most: usize, later: bool = false) {
@@ -513,7 +517,10 @@ impl Likeness {
     }
 
     /// The server sends everything anew.
-    pub fn clear(mut self) { self.mobs.clear() }
+    pub fn clear(mut self) {
+        self.mobs.clear()
+        self.others.clear()
+    }
 
     /// The client's world lies elsewhere now (`Ctx.moves_world`), and nobody moves the parts of a mob with it: all are shown anew.
     pub fn again(mut self) { self.anew = true }
@@ -860,29 +867,56 @@ impl Likenesses {
         }
     }
 
-    /// The server's packet `id` as it goes to the first step: a mob that is another one behind its parts (`HIDES`) comes as that. Whatever goes by what the mob is has to
-    /// have seen it before.
-    pub fn disguise(self, m: Likeness, id: i32, body: own List<u8>) -> List<u8> {
-        if id != self.spawn or self.hides.is_empty() or m.looks.is_empty() { return body }
+    /// The server's packet `id` as it goes to the first step: a mob that is another one behind its parts (`HIDES`) comes as that, and says nothing that the other one doesn't
+    /// have. Whatever goes by what the mob is has to have seen it before.
+    pub fn disguise(self, m: mut Likeness, id: i32, body: own List<u8>) -> List<u8> {
+        if self.hides.is_empty() or (id != self.spawn and (id != self.metadata or m.others.is_empty())) { return body }
         var r = Reader.new(body)
         // One that can't be read is reported by the step that reads it.
-        return match self.disguised(m, mut r) {
-            ok(instead) => if let other = instead { other } else { r.into_bytes() },
-            err(_) => r.into_bytes(),
+        match self.disguised(mut m, id, mut r) {
+            ok(instead) => if let other = instead { return other },
+            err(_) => {},
         }
+        return r.into_bytes()
     }
 
-    fn disguised(self, m: Likeness, r: mut Reader) -> List<u8>? ! WireError {
+    fn disguised(self, m: mut Likeness, id: i32, r: mut Reader) -> List<u8>? ! Error {
         let mob = try r.varint()
+        if id == self.metadata { return if m.others.contains(mob) { try self.shared(mob, mut r) } else { none } }
+        m.others.remove(mob)
         let uuid = try r.bytes(16usize)
         let kind = try r.varint()
         let at = self.hides.position(|h| h.0 == kind) else return none
         if not m.looks.any(|l| l.kind == kind) { return none }
+        m.others.insert(mob)
         var w = Writer.new()
         w.varint(mob)
         w.raw(uuid)
         w.varint(self.hides[at].1)
         w.raw(r.rest())
+        return some(w.into_bytes())
+    }
+
+    // The data of `mob` without what only its own kind has, or none if there is nothing of that.
+    fn shared(self, mob: i32, r: mut Reader) -> List<u8>? ! Error {
+        var w = Writer.new()
+        w.varint(mob)
+        var all = true
+        loop {
+            let from = r.mark()
+            let entry = try next(mut r) else break
+            var passed = Writer.new()
+            try value(self.items, entry.serializer, mut r, mut passed)
+            let to = r.mark()
+            if entry.index >= OWN_DATA {
+                all = false
+                continue
+            }
+            r.seek(from)
+            w.raw(try r.bytes(to - from))
+        }
+        if all { return none }
+        w.u8(END)
         return some(w.into_bytes())
     }
 
@@ -2003,6 +2037,7 @@ fn leave(m: mut Likeness, r: mut Reader) -> List<u8>? ! WireError {
     for _ in 0usize..(try r.count(MAX_LIST)) { gone.push(try r.varint()) }
     let before = gone.len()
     for i in 0usize..before {
+        m.others.remove(gone[i])
         let b = m.mobs.remove(gone[i]) else continue
         if b.first != 0 { gone.extend(m.shown_by(b)) }
     }

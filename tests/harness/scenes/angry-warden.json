@@ -1,0 +1,22 @@
+{
+  "commands": ["difficulty normal", "gamerule spawn_mobs false", "gamerule advance_time false", "gamerule mob_griefing false", "time set noon", "weather clear", "kill @e[type=!player]"],
+  "steps": [
+    {"command": "gamemode creative {player}"},
+    {"command": "effect give {player} night_vision infinite 0 true"},
+    {"command": "fill -3 -60 4 3 -57 9 minecraft:barrier hollow"},
+    {"stand": [0.5, 0, 0.5], "look": [0.5, 1.4, 7]},
+    {"command": "summon cow 2.5 -60 8.5 {NoAI:1b,Silent:1b,Health:1000f,attributes:[{id:\"minecraft:max_health\",base:1000}],UUID:[I;1,2,3,4]}"},
+    {"command": "summon warden 0.5 -60 6.5 {PersistenceRequired:1b,Rotation:[180f,0f]}"},
+    {"wait": 3000},
+    {"shot": "a calm one"},
+    {"command": "data merge entity @e[type=warden,limit=1] {anger:{suspects:[{uuid:[I;1,2,3,4],anger:60}]}}"},
+    {"wait": 1500},
+    {"shot": "an angry one"},
+    {"command": "data merge entity @e[type=warden,limit=1] {anger:{suspects:[{uuid:[I;1,2,3,4],anger:140}]}}"},
+    {"wait": 3000},
+    {"shot": "still there"},
+    {"command": "kill @e[type=!player]"},
+    {"wait": 1000},
+    {"shot": "after it"}
+  ]
+}
