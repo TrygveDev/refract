@@ -65,8 +65,9 @@ test('a fault is said once with its versions, and what was not played or known i
 test('a round is shared out over as many machines as it needs', () => {
   const seconds = secondsFor('survival.js', CLIENTS, stagesFor())
   assert.ok(seconds > 20000)
-  assert.deepEqual([machinesFor(seconds, 12), machinesFor(500, 12)], [12, 1])
-  assert.deepEqual(shares('survival.js', ['--stages', 'dig'], [47, 340], 2), ['survival.js --clients 47,340 --stages dig --jobs 4 --part 1/2', 'survival.js --clients 47,340 --stages dig --jobs 4 --part 2/2'])
+  assert.deepEqual([machinesFor('survival.js', seconds, 12), machinesFor('survival.js', 3840, 12), machinesFor('survival.js', 3841, 12), machinesFor('survival.js', 500, 12)], [12, 1, 2, 1])
+  assert.deepEqual([machinesFor('refract-e2e.js', 720, 12), machinesFor('refract-e2e.js', 721, 12)], [1, 2])
+  assert.deepEqual(shares('survival.js', ['--stages', 'dig'], [47, 340], 2), ['survival.js --clients 47,340 --stages dig --jobs 16 --part 1/2', 'survival.js --clients 47,340 --stages dig --jobs 16 --part 2/2'])
   assert.deepEqual(shares('refract-e2e.js', [], [47, 340, 404], 2), ['refract-e2e.js --clients 47,404 --at-once 4', 'refract-e2e.js --clients 340 --at-once 4'])
   assert.deepEqual(shares('online.js', ['--any-chat'], [], 1), ['online.js --any-chat'])
   assert.deepEqual(stagesFor('use, dig'), ['dig', 'use'])
