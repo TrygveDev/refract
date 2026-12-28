@@ -16,11 +16,11 @@
     { "command": "item replace entity {player} armor.chest with minecraft:elytra" },
     { "command": "gamemode survival {player}" },
     { "command": "effect give {player} minecraft:resistance infinite 4 true" },
-    { "command": "tp {player} 100.5 226 99.5 0 60" },
+    { "command": "tp {player} 100.5 300 99.5 0 40" },
     { "wait": 400 },
     { "hold": "space", "ms": 150 },
-    { "record": "gliding down past the clouds", "marks": "(C>S play teleport_confirm 0x00 5B|S>C play window_items)" },
-    { "wait": 8000 },
+    { "record": "gliding down from y 300", "marks": "(C>S play teleport_confirm 0x00 5B|S>C play window_items)" },
+    { "wait": 14000 },
     { "cut": 1 },
     { "shot": "after the glide" }
   ]

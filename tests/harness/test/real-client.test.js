@@ -12,7 +12,7 @@ import { SPOT, off, place, targets } from '../lib/real-client/clicks.js'
 import { toolsReady } from '../lib/real-client/display.js'
 import { meeting, partOf, sceneForAll, shared } from '../lib/real-client/several.js'
 import { PICTURE, galleryOf, pictures, spot } from '../lib/real-client/gallery.js'
-import { startFilm } from '../lib/real-client/film.js'
+import { standstills, startFilm } from '../lib/real-client/film.js'
 import { lineOf, startGate } from '../lib/real-client/gate.js'
 import { asksWhatIsHeard, byMark, hears, judgeOf, playedIn } from '../lib/real-client/heard.js'
 import { errors, inScene, newTroubles, rawKeys, shape, troubles, withoutUnread, inWords, withoutLateItems, withoutSoundEngine } from '../lib/real-client/logs.js'
@@ -659,6 +659,12 @@ test('a film has every picture once, and a sheet for the time around each mark',
     const colour = n => [...pixels(last, n * 68 + 63, 31, 1, 1)].map(c => c.charCodeAt(0))
     assert.deepEqual([colour(0), colour(pictures - 1)], [[3, 2, 1], [50, 100, 200]])
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('a film says how long the screen stood still around each mark', () => {
+  // A picture every 20 ms, but for 300 ms from 1,000 on.
+  const times = Array.from({ length: 200 }, (_, n) => n * 20).filter(time => time <= 1000 || time >= 1300)
+  assert.deepEqual(standstills(times, [1100, 3000, 9000]), [300, 20, 0])
 })
 
 test('the screen is read out of the file it is kept in, and what the game draws one after another comes on one sheet', () => {

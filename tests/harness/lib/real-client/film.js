@@ -81,8 +81,16 @@ export function sheetsOf (frames, marks, most = COLUMNS * ROWS) {
   return out
 }
 
+/** For each mark the longest time around it without another picture, in milliseconds. Where nothing on the screen changes, that says nothing. */
+export function standstills (times, marks) {
+  return marks.map(mark => {
+    const near = times.filter(time => time >= mark - BEFORE && time <= mark + AFTER)
+    return Math.max(0, ...near.slice(1).map((time, n) => time - near[n]))
+  })
+}
+
 /**
- * Films `display` until `cut` is called, which gives the names of the sheets and how many pictures there were. `mark` says that something
+ * Films `display` until `cut` is called, which gives the names of the sheets, how many pictures there were, and how long the screen stood still around each mark. `mark` says that something
  * happens now: the pictures around it get a sheet of their own.
  */
 export function startFilm (display, dir, name) {
@@ -141,7 +149,7 @@ function record (file, dir, name) {
       files.push(`${label}.png`)
     }
     const ms = frames.length ? frames.at(-1).time - frames[0].time : 0
-    process.send({ files, pictures: frames.length, ms, marks: marks.map(m => m - (frames[0]?.time ?? m)) }, () => process.exit(0))
+    process.send({ files, pictures: frames.length, ms, marks: marks.map(m => m - (frames[0]?.time ?? m)), still: standstills(frames.map(f => f.time), marks) }, () => process.exit(0))
   })
 }
 
