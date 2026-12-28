@@ -69,6 +69,8 @@ What somebody saw who looked at whole evenings in Mojang's own games, worst firs
   branch `textures/copy-while-playing`.
 - **Cauldrons of lava and powder snow don't match the others** up to 1.12.2: the pack gives them today's sides, and the empty one and the one with water have that game's own. *Seen* on 1.10.2 and 1.11.2 (run 52277201871). The
   recipe could take the sides from the game's own cauldron there.
+- **A download that the game drops by itself** leaves a player without the pack until they join again. *Seen* once on 1.21.3 (run 52287164771): a `ConcurrentModificationException`, as the thread that downloads goes through the game's
+  notices while another one comes, such as the one about chat messages at the join (*read* in the game's own log). The game says that it failed, so Refract could offer the pack once more. Start: `FAILED` in `engine/steps/s777_778/packs.calx`.
 - **Three items are lit a little differently in a slot** up to 1.16.5: `calibrated_sculk_sensor`, `shelf_mushroom` and `decorated_pot`.
   *Seen in Mojang's own client.* Those games can't light them from the front, see [LEGACY_TEXTURES](LEGACY_TEXTURES.md).
 
