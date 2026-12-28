@@ -137,9 +137,9 @@ export function withoutSoundEngine (lines, changes, version) {
  * What a game logs when it draws a frame between the two packets a dropped item comes in, the entity and then what it is, and the
  * versions that did so on Mojang's own server, with no Refract near. It shows a block of stone for that frame. There it was 29 items of
  * 90,000 on 1.8.9 (run 51202901760), some 50, 13 and 10 on 1.9.1, 1.9.2 and 1.9 (run 51204222573), and 11 and 1 of 30,000 on 1.9.4 and
- * 1.10.2 (run 51199443667).
+ * 1.10.2 (run 51199443667). What Refract shows by itself has an ID below zero.
  */
-const LATE_ITEM = { words: /^Item entity (\d+) has no item\?!$/, versions: ['1.8.9', '1.9', '1.9.1', '1.9.2', '1.9.4', '1.10.2'] }
+const LATE_ITEM = { words: /^Item entity (-?\d+) has no item\?!$/, versions: ['1.8.9', '1.9', '1.9.1', '1.9.2', '1.9.4', '1.10.2'] }
 // The game asks what an item is once a tick and twice as it draws it (1.8.9 and 1.10.2 jars), so a frame of more than 50 ms, with two
 // ticks in it, says it four times. Run 51652251297 had that, with nothing of ours between the two packets in its trace. Two quick frames
 // with no tick say it as often. An item that says it more often waited longer than chance has it.

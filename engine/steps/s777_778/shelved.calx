@@ -6,10 +6,15 @@
 ///
 /// A shelf's facing is in its block and what lies on it in its block entity, so both are remembered, for every chunk the client has. Only
 /// what is in the chunks around the player's is shown, and not more than a game draws without a player noticing.
+///
+/// Before 1.16 a stand that holds a thing (`hands`) is as dark as the block its feet are in, so whether there is a solid one below a shelf or
+/// above it is remembered too.
 module steps.s777_778.shelved
 
 import gen.shelved.{NAMES, SINCE}
 import std.nbt.{Tag}
+import steps.s777_778.brews.{NAMES as POTIONS}
+import steps.s777_778.laid.{is_solid}
 import wire.{MAX_STRING, Position, Reader, Writer}
 
 /// The states of the 13 shelves of 26.4, and how many each way it faces has (minecraft-data): north, south, west and east, in this order.
@@ -38,6 +43,13 @@ const FAR: i32 = 2
 const FIRST_ID: i32 = -537919488
 const LAST_ID: i32 = -536870913
 
+/// The clients whose stands are as dark as the block their feet are in: from 1.9 on, before which none holds anything (`shelves`), to 1.15.2.
+const DARK: (i32, i32) = (107, 578)
+
+/// In `Word.Shows`: the block below the shelf is solid, or the one above it.
+pub const BELOW: i32 = 1
+pub const ABOVE: i32 = 2
+
 /// 26.4's components that say what an item looks like (registry report), where a stack in a block entity has them by name.
 const GLINT: i32 = 21
 const ITEM_MODEL: i32 = 10
@@ -51,9 +63,6 @@ const BASE_COLOR: i32 = 76
 
 /// The 16 colors in their order (`DyeColor`, 26.4.1 jar).
 const COLORS: str = "white orange magenta light_blue yellow lime pink gray light_gray cyan purple blue brown green red black"
-
-/// The `potion` registry of 26.4 (registry report).
-pub const POTIONS: str = "water mundane thick awkward night_vision long_night_vision invisibility long_invisibility leaping long_leaping strong_leaping fire_resistance long_fire_resistance swiftness long_swiftness strong_swiftness slowness long_slowness strong_slowness turtle_master long_turtle_master strong_turtle_master water_breathing long_water_breathing healing strong_healing harming strong_harming poison long_poison strong_poison regeneration long_regeneration strong_regeneration strength long_strength strong_strength weakness long_weakness luck slow_falling long_slow_falling wind_charged weaving oozing infested freezing long_freezing"
 
 /// What the server has in its registries that a stack in a block entity has by name and a packet by number, in the server's order, without a `minecraft:` in front.
 pub struct Listed {
@@ -89,6 +98,8 @@ fn dye(name: String) -> i32? {
 pub struct Thing {
     pub item: i32
     pub stack: List<u8>
+    /// Whether it names a model of its own, which only a server's own pack knows.
+    pub modelled: bool = false
 }
 
 struct Shelf {
@@ -102,12 +113,15 @@ struct Shelf {
     /// Which places have a display, and which of these show something else than what is there now, a bit for each.
     there: i32
     stale: i32
+    /// Which of the blocks `BELOW` and `ABOVE` it are solid. Both, as long as nothing is known of them.
+    shut: i32
 }
 
 /// What the client is to be told.
 pub enum Word {
-    /// Display `id` shows this thing on the shelf at `at` that faces `facing`, in place `place`, on the board if `low`. It is new if the last is true.
-    Shows(i32, Position, i32, i32, bool, Thing, bool)
+    /// Display `id` shows this thing on the shelf at `at` that faces `facing`, in place `place`, on the board if `low`, with solid blocks at `shut`. It is new
+    /// if the last is true.
+    Shows(i32, Position, i32, i32, bool, Thing, i32, bool)
     Goes(i32)
 }
 
@@ -125,6 +139,8 @@ pub struct Shelves {
     center: (i32, i32)?
     due: bool
     next: i32
+    /// Those that a stand holds, and whether in its left hand (`shelves`).
+    pub held: Map<i32, bool>
 }
 
 fn chunk_key(x: i32, z: i32) -> i64 { return (i64(x) << 32) | (i64(z) & 0xFFFFFFFF) }
@@ -137,7 +153,7 @@ fn facing_of(state: i32) -> i32? {
 
 impl Shelf {
     fn new(at: Position, facing: i32) -> Shelf {
-        return Shelf { at: at, facing: facing, low: false, on: [none, none, none], first: 0, there: 0, stale: 0 }
+        return Shelf { at: at, facing: facing, low: false, on: [none, none, none], first: 0, there: 0, stale: 0, shut: BELOW | ABOVE }
     }
 
     // What its block entity says of it, but for what a client of protocol `client` shows by itself.
@@ -185,7 +201,7 @@ fn both(a: Thing?, b: Thing?) -> (Thing, Thing)? {
 
 impl Shelves {
     pub fn new() -> Shelves {
-        return Shelves { client: NEWEST, most: MOST, listed: Listed {}, chunks: Map<i64, List<Shelf>>(), shown: [], count: 0, left: [], center: none, due: false, next: FIRST_ID }
+        return Shelves { client: NEWEST, most: MOST, listed: Listed {}, chunks: Map<i64, List<Shelf>>(), shown: [], count: 0, left: [], center: none, due: false, next: FIRST_ID, held: Map<i32, bool>() }
     }
 
     /// The client is one of protocol `client`.
@@ -199,12 +215,15 @@ impl Shelves {
         self.unload(x, z)
         if found.is_empty() { return }
         var wanted = List<(i32, i32)>()
-        for (at, _) in found { wanted.push(((at.y - from) >> 4, ((at.y - from) & 15) << 8 | (at.z & 15) << 4 | (at.x & 15))) }
+        for (at, _) in found {
+            for y in [at.y, at.y - 1, at.y + 1] { wanted.push(((y - from) >> 4, ((y - from) & 15) << 8 | (at.z & 15) << 4 | (at.x & 15))) }
+        }
         let states = try states_at(mut r, wanted)
         var all = List<Shelf>()
         for (i, (at, data)) in found.enumerate() {
-            let facing = facing_of(states[i]) else continue
+            let facing = facing_of(states[i * 3usize]) else continue
             var shelf = Shelf.new(at, facing)
+            shelf.shut = (if is_solid(states[i * 3usize + 1usize]) { BELOW } else { 0 }) | (if is_solid(states[i * 3usize + 2usize]) { ABOVE } else { 0 })
             shelf.fill(data, self.client, self.listed)
             all.push(shelf)
         }
@@ -243,6 +262,17 @@ impl Shelves {
         } else if i < all.len() {
             self.count -= all[i].off(mut self.left)
             _ = all.remove(i)
+            self.due = true
+        }
+        let dark = self.client >= DARK.0 and self.client <= DARK.1
+        for n in 0usize..(if dark { all.len() } else { 0usize }) {
+            let there = all[n].at
+            if there.x != at.x or there.z != at.z or (there.y - at.y).abs() != 1 { continue }
+            let side = if at.y < there.y { BELOW } else { ABOVE }
+            let shut = if is_solid(state) { all[n].shut | side } else { all[n].shut & ~side }
+            if shut == all[n].shut { continue }
+            all[n].shut = shut
+            all[n].stale = 7
             self.due = true
         }
         if not all.is_empty() { self.chunks.insert(key, all) }
@@ -314,7 +344,7 @@ impl Shelves {
                                     self.count += 1
                                     all[i].there = all[i].there | bit
                                 }
-                                fresh.push(Word.Shows(all[i].first + n, all[i].at, all[i].facing, n, all[i].low, there, not had))
+                                fresh.push(Word.Shows(all[i].first + n, all[i].at, all[i].facing, n, all[i].low, there, all[i].shut, not had))
                             } else if had {
                                 self.count -= 1
                                 all[i].there = all[i].there & ~bit
@@ -411,11 +441,13 @@ fn thing(m: LinkedMap<String, Tag>, listed: Listed) -> Thing? {
     let item = item_of(text_in(m, "id") ?? String()) else return none
     if item == 0 { return none }
     var (n, body) = (0, Writer.new())
+    var modelled = false
     if let components = m.find(String("components")) {
         if let Tag.Compound(all) = components {
             for (key, value) in all {
                 let (id, one) = component(plain(key), value, listed) else continue
                 // An enchanted thing that says itself whether it shines.
+                if id == ITEM_MODEL or id == CUSTOM_MODEL_DATA { modelled = true }
                 if id == GLINT and plain(key) != "enchantment_glint_override" and all.contains(String("minecraft:enchantment_glint_override")) { continue }
                 body.varint(id)
                 body.append(one)
@@ -429,7 +461,7 @@ fn thing(m: LinkedMap<String, Tag>, listed: Listed) -> Thing? {
     w.varint(n)
     w.varint(0)
     w.append(body)
-    return some(Thing { item: item, stack: w.into_bytes() })
+    return some(Thing { item: item, stack: w.into_bytes(), modelled: modelled })
 }
 
 /// The component `name` of a stack, if it says what it looks like: its ID, and `value` as a packet has it.
