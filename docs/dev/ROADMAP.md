@@ -294,7 +294,7 @@ out. All *read in the client's files* unless it says otherwise.
   change and could tell, but it would call the plugin for every click of every player. *Read in code.* Start: `rubs` in `engine/own_hands.calx`.
 - **A few mobs are still silent where today's game makes the sound itself**: a bee's hum up to 1.14.4, the wind on the back of a happy ghast, an illusioner's mirror images. *Read in code.* Start: `engine/voices.calx`.
 - **What a player reads and sees, played but not mended.** *Seen in Mojang's own games* on 24 December 2026, with the `read-*` and `see-*` scenes in `tests/harness/scenes`:
-  - Honey is a pink bottle on 1.9 to 1.10.2, in the player's own hand, and everywhere without the pack. *Seen* on 1.10.2 (run 52255794195): a stack there only has a color by an effect, and with one it shines purple, which makes it pink again.
+  - Honey looks like a bottle of water on 1.9 to 1.10.2, in the player's own hand, and everywhere without the pack. *Seen* on 1.9.4 and 1.10.2 (runs 52259143587 and 52259147057). A stack there only has a color by an effect, and with one it shines purple, which turns honey pink (run 52255794195).
   - A copper torch burns orange up to 1.21.8, and green in 26.4 and from 1.21.9 on. The game makes the flame by itself, for the torch it shows there. *Seen* on 1.21.3 to 1.21.8 (run 52182758217). The torch of the soul burns blue, so it is no nearer.
   - Darkness makes the screen all black up to 1.16.5.
   - Up to 1.20.4 a stack without a tooltip leaves a small empty box. *Those games always draw the name.*

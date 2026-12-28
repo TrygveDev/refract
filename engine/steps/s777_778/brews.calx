@@ -10,7 +10,7 @@
 ///   All of them, also of what the game knows: it gets some newer effects as a likeness, freezing as slowness.
 ///
 /// The bad omen of an ominous bottle is a line of the same kind, for a game that lacks the bottle. It and honey are a potion up to 1.14.4. Where
-/// the pack has no picture for that potion, it has the color of what is in the bottle (`bottled`). Without one it is a bottle of water on 1.8 and a pink one after that.
+/// the pack has no picture for that potion, it has the color of what is in the bottle (`bottled`). Without one it is a bottle of water up to 1.10.2 and a pink one after that.
 ///
 /// A note in the item's own data, `Refract|brew`, says which potion it was and what was added. A stack that comes back loses it by that.
 module steps.s777_778.brews
@@ -241,7 +241,7 @@ pub fn brew(body: own List<u8>, item: i32, scale: f32?, client: i32) -> Brew? ! 
 }
 
 /// The `potion_contents`, in 26.4's form, that give `item` the color of what is in it, or none if it isn't one that a client of protocol `client`
-/// is shown as a potion. Before 1.11 it is a potion that looks alike. Honey has none on 1.9 to 1.10.2, where the purple shine of a potion makes it as pink as before.
+/// is shown as a potion. Before 1.11 it is a potion that looks alike. Honey has none on 1.9 to 1.10.2, where the purple shine of a potion would make it pink, and it stays a bottle of water.
 pub fn bottled(item: i32, client: i32) -> List<u8>? {
     if client >= HAS_HONEY or (item == HONEY_BOTTLE and client >= SHINES and client <= COLORLESS) { return none }
     let at = BOTTLED.position(|b| b.0 == item) else return none

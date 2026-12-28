@@ -212,7 +212,7 @@ fn an_ominous_bottle_says_its_omen() ! Error {
 fn a_bottle_that_is_a_potion_there_has_the_color_of_what_is_in_it() ! Error {
     let oldest = try shown(47, stack(HONEY_BOTTLE, []))
     assert(oldest.potion == FIRE_RESISTANCE and oldest.color == 0xFF9116, "{oldest.potion} {oldest.color}")
-    // Up to 1.10.2 it would shine, and be as pink as without a color.
+    // Up to 1.10.2 it would shine, which turns honey pink, so that looks like water.
     for client in [107, 210] {
         let honey = try shown(client, stack(HONEY_BOTTLE, []))
         let omen = try shown(client, stack(OMINOUS_BOTTLE, []))
