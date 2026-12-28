@@ -32,6 +32,40 @@ pub struct Held {
     pub body: List<u8>
 }
 
+/// The server's questions whether the game is still there (`keep_alive`), over its two states.
+///
+/// It takes an answer only in the state it asked in, and lets a player go who answers what it doesn't wait for ("Timed out",
+/// `handleKeepAlive` of `ServerCommonPacketListenerImpl`, 1.20.2 jar, and `answer_keep_alive` in Calcite's `src/server/network.calx`).
+/// A game with a configuration state has answered everything before it says that it goes on. For an older one this step says so, and its
+/// answer can still be on the way, for seconds where it is busy loading the server's resource pack. Such an answer ends here.
+pub struct Questions {
+    /// The last one the server asked in the state it is in, until it is answered. It never has more than one open.
+    open: i64? = none
+    /// The one it asked in the state before.
+    late: i64? = none
+}
+
+impl Questions {
+    pub fn asked(mut self, question: i64) { self.open = some(question) }
+
+    /// The server goes from configuration to play, or back.
+    pub fn moved_on(mut self) {
+        if self.open == none { return }
+        self.late = self.open
+        self.open = none
+    }
+
+    /// The client answers `question`. Whether the server no longer waits for that.
+    pub fn is_late(mut self, question: i64) -> bool {
+        if self.late == some(question) {
+            self.late = none
+            return true
+        }
+        if self.open == some(question) { self.open = none }
+        return false
+    }
+}
+
 pub struct Store {
     /// Registry IDs from 1.20.2 to 1.20.1.
     pub down: Ids
@@ -47,6 +81,7 @@ pub struct Store {
     /// Entity ID → entity type, for the display entities (from `spawn_entity`).
     pub entities: Map<i32, i32>
     pub pace: Pace = Pace {}
+    pub questions: Questions = Questions {}
 }
 
 pub fn new_store() -> Store {
