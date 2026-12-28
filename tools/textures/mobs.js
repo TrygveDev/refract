@@ -43,7 +43,7 @@ const GOLEM = {
   classes: ['animal/golem/CopperGolemModel'],
   method: 'createBodyLayer',
   walk: ['CopperGolemAnimation', 'COPPER_GOLEM_WALK'],
-  acts: ['NOITEM_GET', 'NOITEM_NOGET', 'ITEM_DROP', 'ITEM_NODROP'].map(name => `COPPER_GOLEM_CHEST_INTERACTION_${name}`)
+  acts: [...['NOITEM_GET', 'NOITEM_NOGET', 'ITEM_DROP', 'ITEM_NODROP'].map(name => `COPPER_GOLEM_CHEST_INTERACTION_${name}`), 'COPPER_GOLEM_IDLE']
 }
 const ARMADILLO = { classes: ['animal/armadillo/AdultArmadilloModel', 'animal/armadillo/ArmadilloModel'], method: 'createBodyLayer' }
 const BABY_ARMADILLO = { ...ARMADILLO, classes: ['animal/armadillo/BabyArmadilloModel', 'animal/armadillo/ArmadilloModel'] }
@@ -460,7 +460,7 @@ const BIOMES = ['desert', 'jungle', 'plains', 'savanna', 'snow', 'swamp', 'taiga
  * A `piglin`, a `shooter` and an `allay` hold something, a `carrier` has a golem's hands for it, and a `fox` its mouth. A variant is the number of an entry in one of the
  * server's registries, which a data pack can change. `among` names that registry and its entries as `LOOKS` counts them. The first is what a mob is if nothing is said, or
  * if it is one of a data pack. What else its data says can make it another look (`also`): by which key, whether that has a `bit`, `is` a number or is a time `until` which it is
- * so, and how much that adds to the look's number. With `dye`, the key of the color its collar has and the usual one. With `acts`, the key of what it is at, as a number of the `acts` of its shapes from 1 on. With `strides`, how far its legs come for a block it goes and in a tick at most, if its class has an `updateWalkAnimation` of its own.
+ * so, and how much that adds to the look's number. With `dye`, the key of the color its collar has and the usual one. With `acts`, the key of what it is at, as a number of the `acts` of its shapes from 1 on. The fifth is what it does by itself while it is at nothing (`RESTING` in engine/likeness.calx). With `strides`, how far its legs come for a block it goes and in a tick at most, if its class has an `updateWalkAnimation` of its own.
  */
 export const TYPES = {
   copper_golem: { says: 'weather_state', like: 'carrier', acts: 'copper_golem_state' },

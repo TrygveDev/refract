@@ -9,7 +9,7 @@
   {"up_to": "1.21.10", "from": "1.9", "what": "with the pack, a spear in somebody's hand points where their body faces, not where they look", "how": "measured"},
   {"up_to": "1.21.10", "from": "1.12", "what": "a nautilus opens its window only with the sneak key held, and the inventory key in its saddle opens the player's own", "how": "measured"},
   {"up_to": "1.21.10", "what": "an enchanting table gives no hint of an enchantment the game lacks", "how": "read in code"},
-  {"up_to": "1.21.8", "from": "1.9", "what": "with the pack, a copper golem that stands still doesn't turn its head once around now and then", "how": "read in code"},
+  {"up_to": "1.21.8", "from": "1.9", "what": "with the pack, a copper golem turns its head around now and then without the sound of it", "how": "read in code"},
   {"up_to": "1.21.8", "what": "a shelf flaps for a moment when clicked", "how": "read in code"},
   {"up_to": "1.21.8", "from": "1.9", "what": "with the pack, a newer block that is smaller than any older one shows no cracks while it is dug", "how": "read in code"},
   {"up_to": "1.21.5", "what": "a dialog the server opens is a book with words to click, and what has to be typed is written in the chat", "how": "measured"},

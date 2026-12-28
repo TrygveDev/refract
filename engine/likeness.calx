@@ -185,6 +185,11 @@ const UNTIL: u8 = 3
 const DYE: u8 = 4
 /// Or what it is at (`Sheet.acts`).
 const ACTS: u8 = 5
+/// What a copper golem does by itself while it is at nothing, behind the four the server has a number for. It begins 200 to 239 ticks after the last of them, and as long after its tenth tick each time
+/// (`CopperGolem.setupAnimationStates`, 26.4.1 jar).
+const RESTING: i32 = 5
+const RESTS: i64 = 200
+const RESTS_TENTH: i64 = 10
 /// These hold something their stand-in would hold elsewhere, or not at all: a piglin, which looks at gold in its other hand, one with a crossbow, and an allay.
 const LIKE_A_PIGLIN: u8 = 5
 const LIKE_A_SHOOTER: u8 = 6
@@ -574,15 +579,27 @@ impl Likeness {
     fn act_of(self, b: Body, ahead: i32) -> (i32, u8) {
         let look = b.look else return (0, 0)
         let shape = self.looks[look].layers[0].shape
-        if b.act <= 0 or b.act > i32.wrap(self.sheets[shape].acts.len()) { return (0, 0) }
-        let round = f64.nearest(self.now + i64(ahead) - b.acts_from) / self.sheets[shape].acts[usize.wrap(b.act - 1)].round
-        return (b.act, u8.wrap(i32.saturate((round - round.floor()) * 256.0)))
+        var act = b.act
+        var since = self.now + i64(ahead) - b.acts_from
+        if act == 0 {
+            // Each golem has a time of its own, or all of them would do it at once.
+            let rests = RESTS + i64(b.first & 31)
+            act = RESTING
+            since -= rests
+            if since < 0 { return (0, 0) }
+            since = since % (rests + RESTS_TENTH)
+        }
+        if act <= 0 or act > i32.wrap(self.sheets[shape].acts.len()) { return (0, 0) }
+        let round = f64.nearest(since) / self.sheets[shape].acts[usize.wrap(act - 1)].round
+        if act == RESTING and round >= 1.0 { return (0, 0) }
+        return (act, u8.wrap(i32.saturate((round - round.floor()) * 256.0)))
     }
 
     // Whether a mob that is shown moves by the clock, so that it never is at rest.
     fn hovers(self, b: Body) -> bool {
         let look = b.look else return false
-        return b.first != 0 and self.sheets[self.looks[look].layers[0].shape].walk.clock > 0.0
+        let shape = self.looks[look].layers[0].shape
+        return b.first != 0 and (self.sheets[shape].walk.clock > 0.0 or self.sheets[shape].acts.len() >= usize.wrap(RESTING))
     }
 
     // How far a mob is from the player, times itself.

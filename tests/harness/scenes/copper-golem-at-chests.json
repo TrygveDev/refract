@@ -17,6 +17,15 @@
     {"record": "it comes back for more", "marks": "S>C play block_action"},
     {"wait": 9000},
     {"cut": true},
-    {"shot": "what it left"}
+    {"shot": "what it left"},
+    {"command": "kill @e[type=minecraft:copper_golem]"},
+    {"command": "fill 11 -60 4 17 -60 6 minecraft:air"},
+    {"command": "fill 13 -60 2 15 -58 4 minecraft:barrier"},
+    {"command": "fill 14 -60 3 14 -58 3 minecraft:air"},
+    {"wait": 2500},
+    {"record": "one that stands still"},
+    {"command": "summon minecraft:copper_golem 14.5 -60 3.5 {Rotation:[180f,0f]}"},
+    {"wait": 17000},
+    {"cut": true}
   ]
 }
