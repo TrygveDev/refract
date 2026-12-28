@@ -21,7 +21,7 @@ const require = createRequire(import.meta.url)
 const mineflayer = require('mineflayer')
 const { Vec3 } = require('vec3')
 const usage = `usage: node bin/dig-speed.js (--task <name> | --slot <n>) [--clients <a,b,...>] [--players <n>] [--rounds 3]
-  [--latency <ms round trip>] [--plugin <file>] [--calcite <exe>] [--log-dir <dir>]`
+  [--latency <ms round trip>] [--break-speed <the players' block_break_speed>] [--plugin <file>] [--calcite <exe>] [--log-dir <dir>]`
 
 // What is dug, with what, and how many ticks the server needs. The creaking heart is a log to clients
 // before 1.21.4 and the chest an oak one before 1.21.9. Without wax it would turn green now and then. A copper pickaxe gets
@@ -59,7 +59,7 @@ run(async () => {
   const { values } = cli(usage, {
     task: { type: 'string' }, slot: { type: 'string' }, plugin: { type: 'string' }, calcite: { type: 'string' },
     clients: { type: 'string', default: '47,110,340,393,498,754,763,765,766,770,775' }, players: { type: 'string' },
-    rounds: { type: 'string', default: '3' }, latency: { type: 'string', default: '0' }, 'log-dir': { type: 'string' }
+    rounds: { type: 'string', default: '3' }, latency: { type: 'string', default: '0' }, 'break-speed': { type: 'string' }, 'log-dir': { type: 'string' }
   })
   const protocols = values.clients.split(',').map(s => toProtocol(s.trim()))
   const count = Number(values.players ?? protocols.length)
@@ -97,6 +97,10 @@ run(async () => {
       host.command(`tp ${p.name} ${x}.5 -60 ${z}.5`)
     }
     await sleep(3000 + latency)
+    // What a plugin or a command has made of the player. Their game has it before a dig and still has it after.
+    if (values['break-speed']) for (const p of players) host.command(`attribute ${p.name} minecraft:block_break_speed base set ${values['break-speed']}`)
+    await sleep(500 + latency)
+    for (const p of players) p.stands()
     for (let round = 0; round < Number(values.rounds); round++) {
       for (const dig of DIGS) {
         for (const p of players) {
@@ -156,7 +160,11 @@ async function join (protocol, name, port, versions) {
   const { states } = versions.find(v => v.protocol >= protocol)
   // The numbers of haste and mining fatigue went down by one in 1.20.2.
   const first = protocol < 764 ? 1 : 0
-  const p = { bot, protocol, name, at: null, haste: 0, fatigue: 0, factor: 1, packets: 0, ended: null, plain: () => !p.haste && !p.fatigue && p.factor === 1 }
+  const p = { bot, protocol, name, at: null, haste: 0, fatigue: 0, factor: 1, packets: 0, ended: null }
+  const now = () => `${p.haste} ${p.fatigue} ${p.factor}`
+  let own = now()
+  p.stands = () => { own = now() }
+  p.plain = () => now() === own
   bot.on('end', reason => { p.ended ??= String(reason) })
   bot.on('kicked', reason => { p.ended = JSON.stringify(reason) })
   bot.on('error', () => {})
@@ -171,7 +179,7 @@ async function join (protocol, name, port, versions) {
     if (name === 'remove_entity_effect' && effect) p[effect] = 0
     if (name === 'entity_update_attributes') {
       const speed = data.properties.find(a => /block_break_speed/.test(String(a.key)))
-      if (speed) p.factor = speed.modifiers.reduce((n, m) => n * (1 + m.amount), 1)
+      if (speed) p.factor = speed.modifiers.reduce((n, m) => n * (1 + m.amount), speed.value)
     }
   })
   let spawned = false
