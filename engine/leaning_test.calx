@@ -13,8 +13,8 @@ import wire.{Reader}
 /// In 26.4, dry and pointing up: the tip and the base of dripstone, and those of a sulfur spike.
 const DRIPSTONE: [i32; 2] = [35688, 35700]
 const SPIKE: [i32; 2] = [35708, 35720]
-/// A torchflower, a golden dandelion and an open eyeblossom.
-const FLOWERS: [i32; 3] = [3815, 3814, 37835]
+/// A torchflower, a golden dandelion and a lily of the valley.
+const FLOWERS: [i32; 3] = [3815, 3814, 3827]
 
 /// Where along x and z the stand that came is, from the middle of the place at `AT`.
 fn beside(all: List<Got>) -> (f64, f64)? {
