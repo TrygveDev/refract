@@ -2336,6 +2336,9 @@ pull request that changes one of these moves them, and needn't do more for that 
 | Use: items | "With the pack" in ITEMS |
 | Use: windows | The three lists at the top of [WINDOWS](../WINDOWS.md), which are written by hand. ▸ comes from its table of what bots have played |
 
+How far "Use: blocks" can go at most on a version is counted too. `formless` in `tests/harness/lib/block-acts.js` finds the blocks of 26.4.1 whose form no block of that version has, and `formsFor` says for one block
+which states there have it. The pages say it in a sentence, and [BLOCKS](../BLOCKS.md#no-block-has-its-form) by name. `how-much.test.js` holds the names for 26.3 down to 1.21.9: when it goes red because one is gone, that block can be mended.
+
 The same script writes the short table between its two marks in [README](../../README.md#compatibility) and [plugin/README](../../plugin/README.md#what-your-players-see).
 A row there stands for a family of versions and has the number of the lowest of them. "Joins and plays" is a check mark only when the bots did all of it and Mojang's own
 game was played on every protocol of the family. "Use" is blocks, items and windows together. The picture above it, `assets/compatibility.svg`, is drawn from
