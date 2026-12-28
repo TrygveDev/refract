@@ -52,7 +52,7 @@
   {"up_to": "1.19.3", "from": "1.9", "what": "with the pack, a newer mob that looks like the real one has no shadow on the ground, and a happy ghast still looks like an older mob", "how": "its own game"},
   {"up_to": "1.19.3", "what": "without the pack a shelf looks like an open trapdoor of its wood", "how": "measured"},
   {"up_to": "1.19.3", "what": "a trident, a spyglass or a dragon head on a shelf hovers before it and turns, as something dropped does, and with the pack so does a spear", "how": "measured"},
-  {"up_to": "1.19.3", "from": "1.9", "what": "tools on a shelf are larger than they should be, and blocks a little smaller", "how": "measured"},
+  {"up_to": "1.19.3", "from": "1.9", "what": "tools and shields on a shelf are larger than they should be, blocks a little smaller and beds half as large, and at the lower edge of the screen things on a shelf are gone a little early", "how": "measured"},
   {"up_to": "1.19.3", "what": "without the pack the smithing table opens as a hopper", "how": "measured"},
   {"up_to": "1.19.3", "what": "a brush at work goes up and down like a tool and raises no dust, and others only hear it", "how": "measured"},
   {"up_to": "1.19.3", "from": "1.9", "what": "with the pack, a decorated pot shows plain sides, whatever sherds it is made of", "how": "read in code"},

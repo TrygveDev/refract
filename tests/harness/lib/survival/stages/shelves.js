@@ -89,9 +89,9 @@ export default {
       // It faces north, with the first place on the right of who looks at it from behind.
       return new Map([...on.values()].filter(d => !d.shelf).map(({ item, at }) => [at && Math.abs(at[2] - 0.25) < 0.07 ? 1 - at[0] / 0.3125 : `out of place at ${at}`, item]))
     }
-    // Before 1.19.4 a stand holds it, from 1.9 on. What can't be held there is a dropped item that rides a stand.
+    // Before 1.19.4 a stand holds it, from 1.9 on. What can't be held there is a dropped item that rides a stand. Up to 1.17.1 the client has all of it 64 higher.
     const held = () => protocol < 107 ? [] : Object.values(client.bot.entities).filter(({ name, position, equipment }) => /^armor_?stand$/i.test(name ?? '') &&
-      Math.hypot(position.x - pos.x - 0.5, position.z - pos.z - 0.5) < 0.6 && Math.abs(position.y - pos.y) < 1.1 && (equipment[0] || equipment[1])).map(e => e.id)
+      Math.hypot(position.x - pos.x - 0.5, position.z - pos.z - 0.5) < 0.6 && Math.abs(position.y - (client.toClient?.(pos) ?? pos).y) < 1.1 && (equipment[0] || equipment[1])).map(e => e.id)
     const hovering = () => [...seats(heard.since(began, /./))].filter(([rider, mount]) => {
       const [thing, stand] = [client.bot.entities[rider], client.bot.entities[mount]]
       return thing && stand && /^item(_stack)?$/i.test(thing.name) && Math.hypot(stand.position.x - pos.x - 0.5, stand.position.z - pos.z - 0.5) < 0.6

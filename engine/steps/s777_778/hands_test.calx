@@ -46,6 +46,8 @@ fn turn_z(v: Vec3, degrees: f64) -> Vec3 {
 fn a_thing_is_held_where_the_shelf_has_it() {
     for (at, it) in HOLDS.enumerate() {
         for client in [107, 315] {
+            // A bed that has its real model, which is held from 1.12 on.
+            if it.leans != 0.0 and client < 315 { continue }
             for way in [180.0, 0.0, -90.0, 90.0] {
                 for place in [-1.0, 0.0, 1.0] {
                     for low in [false, true] {
@@ -61,8 +63,10 @@ fn a_thing_is_held_where_the_shelf_has_it() {
                             let got = drawn(client, held, it, corner)
                             assert((got.0 - wanted.0).abs() < 0.0001 and (got.1 - wanted.1).abs() < 0.0001 and (got.2 - wanted.2).abs() < 0.0001, "{at} {client} {way} {place} {low}: {got}, not {wanted}")
                         }
-                        // In the shelf's column, and no lower than the block below it, but for a bed.
-                        assert(held.feet.0.abs() < 0.5 and held.feet.2.abs() < 0.5 and held.feet.1 > (if it.leans != 0.0 { -2.0 } else { -1.0 }) and held.feet.1 < 0.75, "{at} {client} {way} {place} {low}: {held.feet}")
+                        // In the shelf's column and near the thing, which a game draws only while the half block around the feet is on the screen.
+                        assert(held.feet.0.abs() < 0.5 and held.feet.2.abs() < 0.5 and held.feet.1 > -0.75 and held.feet.1 < 0.75, "{at} {client} {way} {place} {low}: {held.feet}")
+                        let lower = if low { 0.25 } else { 0.5 - (it.middle - it.low) * size }
+                        assert(lower - held.feet.1 - 0.5 < 0.5, "{at} {client} {way} {place} {low}: {held.feet} is far below {lower}")
                     }
                 }
             }
@@ -72,8 +76,8 @@ fn a_thing_is_held_where_the_shelf_has_it() {
 
 @test
 fn a_thing_is_as_large_as_a_stand_can_have_it() {
-    // A stone, a diamond, a sword of diamond and a skeleton's skull. On the shelf a skull is half a block large, and all else a quarter.
-    for (item, small, size) in [(1, true, 0.1875), (1035, true, 0.275), (1073, true, 0.425), (1409, false, 0.5)] {
+    // A stone, a diamond, a sword of diamond, a skeleton's skull and a bed. On the shelf a skull is half a block large, and all else a quarter.
+    for (item, small, size) in [(1, true, 0.1875), (1035, true, 0.275), (1073, true, 0.425), (1409, false, 0.5), (1243, true, 0.115)] {
         let thing = hold_of(item)!
         let held = hold(340, thing, 0.0, 0.0, 0.25, 0.5, false)
         assert(held.small == small and (thing.size * (if small { 0.5 } else { 1.0 }) - size).abs() < 0.0001, "{item}")

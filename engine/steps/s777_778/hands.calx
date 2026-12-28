@@ -50,8 +50,9 @@ pub fn hold_of(item: i32) -> Hold? {
 /// How a client of protocol `client` is shown a thing on a shelf that faces `way` degrees from south to east: `along` it from its middle, `behind` that, and with its middle `up`
 /// from the shelf's lower side, or on a board that is that high if `low`.
 pub fn hold(client: i32, thing: Hold, way: f64, along: f64, behind: f64, up: f64, low: bool) -> Held {
-    // The nearer of the two sizes.
-    let small = thing.size * thing.size > thing.wanted * thing.wanted * 2.0
+    // The nearer of the two sizes. But a bed is held by a small stand and half as large, as the feet of the other would be more than a block below it: a game draws a stand only
+    // while the half block around its feet is on the screen (`EntityRenderer.shouldRender`, 1.16.5 jar).
+    let small = thing.leans != 0.0 or thing.size * thing.size > thing.wanted * thing.wanted * 2.0
     let size = if small { thing.size / 2.0 } else { thing.size }
     let turn = product(product(about_y(way), about_x(thing.leans)), about_y(thing.turned + (if client < UPRIGHT { thing.early } else { 0.0 })))
     let to = (along + thing.aside * size, up - (if low { thing.low } else { thing.middle }) * size, thing.out * size - behind)

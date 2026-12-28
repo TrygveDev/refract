@@ -128,8 +128,7 @@ fn held_there(ctx: Ctx<Store>, facing: i32, place: i32, low: bool, thing: Thing,
     let held = hold(client, kind, TURNS[usize.wrap(facing)], f64(place - 1) * APART, BEHIND, if low { 0.5 - BOARD } else { 0.5 }, low)
     if client >= BRIGHTEST { return some(held) }
     let lit = held.feet.1 + (if client < FLAT and not held.small { EYES } else { 0.0 })
-    // Of the block two below, where a bed's stand is on 1.14 to 1.15.2, nothing is known.
-    let dark = lit < -1.0 or (lit < 0.0 and shut & BELOW != 0) or (lit >= 1.0 and shut & ABOVE != 0)
+    let dark = (lit < 0.0 and shut & BELOW != 0) or (lit >= 1.0 and shut & ABOVE != 0)
     return if dark { none } else { some(held) }
 }
 
