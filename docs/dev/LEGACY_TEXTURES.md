@@ -527,6 +527,13 @@ Seen beside 26.4.1 in Mojang's own 1.9.4, 1.10.2, 1.12.2, 1.13.2, 1.14.4, 1.16.5
 
 The newest game's arm also follows the head (`SpearAnimations.thirdPersonHandUse`, 26.4.1) and an older one's the body, so there a spear leans to the side while somebody looks over their shoulder. A model can't know of that.
 
+**A trident is held up as a spear is, up to 1.12.2** (`TRIDENT` in `shapes.js`). 1.13 is the first game with one, and has it as boxes in the hand and as a picture in a slot. So ours has both, across from each other
+like a spear's. The boxes are nine times as wide and as deep as they should be and the hand presses them together, since the picture then is thinner than half a dot and lies inside the widest of them. The tips are open, or they would hide the picture in a slot. While somebody aims it goes as a
+shield too (`GUARD`), and while the player does it is the look for their own (`OWN`), with the same trips to the server and back.
+The newest game lifts the arm straight up over the head to throw. Those arms are held as with a shield, or hang down, so the trident is turned in the fist until it points where it does in 26.4.1, and goes through the fist
+at the same spot of its pole. It is lower by the length of an arm.
+Seen beside 26.4.1 in Mojang's own 1.9.4, 1.10.2, 1.11.2 and 1.12.2 with 100 ms each way (`aiming-a-trident.json`, run 52278895419, every picture looked at), and thrown at a golem on 1.9.4 and 1.12.2 (`tridents-and-maces.json`, run 52278911679).
+
 **A stack of an item that wears out.** Most missing items stack, and 1.9 to 1.13.2 only tell items apart that wear out
 and so don't stack themselves. What these games do with such a stack was tried in Mojang's own 1.12.2 and 1.13.2 on 22 December 2026
 (run 50959157353, 500 ms late each way, each picture of the swords read): ten stone swords that can't break, beside the same clicks with cobblestone.
