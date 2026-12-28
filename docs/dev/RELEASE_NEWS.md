@@ -64,6 +64,9 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - Endermen, shulkers, dragon eggs and who eats a chorus fruit leave their line of purple sparks on 1.8 to 26.2 again. The newest server leaves that to the game, and an older one drew nothing (#786).
 - Cushions are as high as they are on 26.4.1 for players on 1.9 to 1.19.3, with or without the pack. They were flat as a carpet. And from 1.20.2 to 1.21.1 players sit on top of it, not a quarter of a block too low (#694).
 - From 1.13 on, a command that names a newer item, block or mob is no longer red while it is typed, and its name completes. The command always worked, it only looked wrong (#674).
+- With the pack, players on 1.8 see dirt paths, campfires and lanterns as what they are. They were farmland, a slab and a torch (#NNN).
+- With the pack, a block goes down at once on 1.8 on and beside the newer whole blocks. It came only when the server had answered, so who built along such a wall on a slow line had to wait for each (#NNN).
+- With the pack, bushes, saplings, flowers and other small plants are as light and as fine on 1.9 to 1.12.2 as on 26.4.1. They were darker and fuller (#NNN).
 - On a server where the dead come back at once (`immediate_respawn`), so do players on 1.8 to 1.14.4. They had to click the button on the death screen each time (#687).
 - An item frame, painting, end crystal, dropped item or arrow that a command or a plugin moves by a few blocks is where it belongs for players on 1.8 to 1.21.1. It went twice as far there, so it was
   seen and clicked in the wrong place (#699).
