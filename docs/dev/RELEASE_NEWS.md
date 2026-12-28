@@ -13,6 +13,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - **A player whose download of the pack breaks off is offered it once more.** Before they played with stand-ins until they joined again. 1.21.3 now and then drops a download by itself.
 - **A download that breaks off no longer hides the game on 1.13 to 1.16.5**, on a server with a resource pack of its own. "Downloading file" stayed over the whole screen until the player joined again. On 1.17 to 1.20.2 the game asked whether to go on without the server's pack, which was there. That question now goes away by itself.
 - **Players up to 1.20.1 are no longer thrown out with "Timed out" as they come into the world** of a server with a resource pack of its own. It could happen to anyone who took more than 15 seconds to say yes and load it, more often the slower their connection.
+- **Refract takes less of the server's time**: 14 to 28 % less for each packet on Linux, and 8 to 18 % less on Windows. The file is about 3 MB larger for it.
 - **The pack loads faster on 1.9 to 1.12.2.** The game stands still for 2.7 to 3 seconds on Intel's processors where it was 5 to 5.5, and up to a tenth less on AMD's. In 0.3.0 it was 2. 1.13.2 is nearly a tenth faster too.
 - **All newer leaves, and most newer doors and gates, look like themselves at any distance on 1.9 to 1.12.2** with the pack. From 32 blocks away a cherry tree was one of pink wool. So do nine plants such as berry bushes and warped roots, and eight whole blocks such as cut copper and resin bricks.
 - **What hangs over an ominous trial spawner before it falls grows, turns and shines on 1.19.4 to 1.20.4**, with its sparks, as on 26.4. It was an item that hung there without moving, and dark at night.
@@ -36,7 +37,6 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - **A hanging sign shows its whole lines on 1.19.3 and 1.19.4**, with the pack. Those games left out the last word of a line that was nearly full.
 - **The numbers on how much works count something else now.** 100 % is everything that version's game can do. What a game can't have, such as a shelf's form on 1.21.8 or a crystal of ice as one bumps into it on 26.3, isn't counted on 1.19.4 and newer, and [the page](../COMPATIBILITY.md#what-isnt-counted) says what that is. "Use" went from 98 to 99 % on 1.21.2 to 1.21.8, and from 97 to 99 % on 1.19.4 to 1.21.1. Nothing plays differently because of it.
 - **Happy ghasts and glow squids look real on 1.9 to 1.19.3**, with the pack. A ghast has its harness and goggles, and a glow squid shines in the dark. Who sits on a happy ghast sees a plain ghast there. All squids swim with strokes, and their young have their own shape up to 1.21.11. An allay shines in the dark too.
-- **Refract takes less of the server's time**: 14 to 28 % less for each packet on Linux, and 8 to 18 % less on Windows. The file is about 3 MB larger for it.
 
 ## Picture
 
