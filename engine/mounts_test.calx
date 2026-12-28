@@ -6,7 +6,7 @@ import mappings.mobs.{MOBS}
 import pipeline.{Mode, Output, Translator}
 import refract.{atlas}
 import state.{Bound, State}
-import wire.{Writer}
+import wire.{MAX_STRING, Reader, Writer}
 
 const SERVER: i32 = 779
 const PLAYER: i32 = 7
@@ -114,4 +114,88 @@ fn a_1_8_client_leaves_every_mount_to_the_server() {
     _ = told(mut t, "spawn_entity", spawn("horse"))
     assert(told(mut t, "set_passengers", seated([PLAYER])) == none)
     assert(told(mut t, "set_passengers", seated([])) == none)
+}
+
+// The packets the client gets for the server's packet `name`: their names, and the first number in each, which is an entity but for `entity_destroy`.
+fn gets(t: mut Translator, client: i32, name: str, body: own Writer) -> List<(String, i32, List<u8>)> ! Error {
+    let at = packet_names(SERVER, State.Play, Bound.Clientbound).position(|n| n == name) else panic("no {name}")
+    var out = Output.new()
+    _ = t.clientbound(i32.wrap(at), body.into_bytes(), mut out)
+    for p in out.problems { panic("{client}: {name}: {p.step}: {p.message}") }
+    let names = packet_names(client, State.Play, Bound.Clientbound)
+    var all = List<(String, i32, List<u8>)>()
+    for p in out.to_client {
+        var r = Reader.new(out.body(p).copy())
+        let first = try r.varint()
+        var rest = Writer.new()
+        r.copy_rest_to(mut rest)
+        all.push(("{names[usize.wrap(p.id)]}", first, rest.into_bytes()))
+    }
+    return all
+}
+
+// A whole `login`, for the steps that keep who the player is. Below 1.20.5 one needs the dimensions told before it, which aren't here, and its step reports that.
+fn whole_login() -> Writer {
+    var w = login()
+    w.bool(false)
+    w.varint(1)
+    w.string("minecraft:overworld", MAX_STRING)
+    for n in [20, 10, 10] { w.varint(n) }
+    for _ in 0..3 { w.bool(false) }
+    w.varint(0)
+    w.string("minecraft:overworld", MAX_STRING)
+    // Survival, nothing before it, no flat world, no death, no portal, the sea's height, and no online mode.
+    for n in [0, 0, 0, 0, 0, 63, 0, 0] { w.varint(n) }
+    return w
+}
+
+@test
+fn who_rides_a_nautilus_sits_on_a_horse_of_their_own() ! Error {
+    let horse = -671088640
+    for client in [107, 210, 315, 340, 404, 498, 578, 754, 758, 760, 761, 762, 763, 764, 765, 766, 767, 770, 773] {
+        var t = playing(client)
+        _ = told(mut t, "login", whole_login())
+        _ = told(mut t, "map_chunk", chunk())
+        _ = try gets(mut t, client, "spawn_entity", spawn("nautilus"))
+        var saddle = Writer.new()
+        for n in [MOUNT, 7, 1, 1, 0, 0] { saddle.varint(n) }
+        _ = try gets(mut t, client, "entity_equipment", saddle)
+        _ = try gets(mut t, client, "entity_metadata", health_of(9.0f32))
+        let on = try gets(mut t, client, "set_passengers", seated([PLAYER]))
+        let is_lowered = client == 764 or client == 765
+        let came = on.filter(|p| p.0.starts_with("spawn_entity"))
+        assert(came.len() == (if is_lowered { 2usize } else { 1usize }) and came.any(|p| p.1 == horse), "{client}: {on}")
+        // Who sits on what, from the nautilus up.
+        let riders = on.filter(|p| p.0 == "set_passengers")
+        var below = MOUNT
+        for (_, vehicle, rider) in riders {
+            assert(vehicle == below, "{client}: {riders}")
+            var r = Reader.new(rider.copy())
+            assert((try r.varint()) == 1)
+            below = try r.varint()
+        }
+        assert(below == PLAYER and riders.len() == came.len() + 1usize, "{client}: {riders}")
+        // A young donkey is told to breathe, and nobody says that of a skeleton horse.
+        assert(on.any(|p| p.0 == "entity_effect" and p.1 == horse) == (client < 766), "{client}: {on}")
+        // It has the nautilus' hearts.
+        let hurt = try gets(mut t, client, "entity_metadata", health_of(4.0f32))
+        assert(hurt.filter(|p| p.0 == "entity_metadata").map(|p| p.1) == [MOUNT, horse], "{client}: {hurt}")
+        let off = try gets(mut t, client, "set_passengers", seated([]))
+        assert(off.filter(|p| p.0.contains("destroy")).len() >= 1usize and off.filter(|p| p.0 == "set_passengers").len() == 2usize, "{client}: {off}")
+    }
+    // 1.8 has the nautilus move under its player, as ever.
+    var t = playing(47)
+    _ = told(mut t, "login", whole_login())
+    _ = told(mut t, "map_chunk", chunk())
+    _ = try gets(mut t, 47, "spawn_entity", spawn("nautilus"))
+    let on = try gets(mut t, 47, "set_passengers", seated([PLAYER]))
+    assert(not on.any(|p| p.0.starts_with("spawn_entity")), "{on}")
+}
+
+fn health_of(health: f32) -> Writer {
+    var w = Writer.new()
+    for n in [MOUNT, 9, 3] { w.varint(n) }
+    w.f32(health)
+    w.u8(0xff)
+    return w
 }
