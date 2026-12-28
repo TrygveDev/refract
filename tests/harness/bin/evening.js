@@ -83,18 +83,18 @@ async function buildVillage (server, players, apart) {
   for (let x = -40; x <= 40; x += 9) for (let z = -40; z <= 40; z += 9) await server.order(`setblock ${x} ${FLOOR} ${z} minecraft:sea_lantern`)
   for (let n = 0; n < players; n++) {
     const h = homeOf(n, apart)
+    const around = `${h.x - HALF} ${h.z - 4} ${h.x + HALF} ${h.z + 7}`
     if (apart) {
-      const [from, to] = [`${h.x - HALF} ${h.z - 4}`, `${h.x + HALF} ${h.z + 7}`]
-      await server.order(`forceload add ${from} ${to}`)
+      await server.order(`forceload add ${around}`)
       for (let ms = 0; ; ms += 500) {
         try { await fill([h.x - HALF, FLOOR, h.z - 4], [h.x + HALF, FLOOR, h.z + 7], 'stone_bricks'); break } catch (e) { if (ms > 60000) throw e; await sleep(500) }
       }
       for (let x = h.x - 45; x <= h.x + 45; x += 9) await server.order(`setblock ${x} ${FLOOR} ${h.z + 1} minecraft:sea_lantern`)
-      // From now on it is there while its player is.
-      await server.order(`forceload remove ${from} ${to}`)
     }
     const items = ['stone 40', 'oak_log 32', 'iron_ingot 12', 'copper_ingot 20', 'resin_brick 16', 'pale_oak_planks 30'].map((s, i) => { const [id, count] = s.split(' '); return `{Slot:${i === 5 ? 9 : i}b,id:"minecraft:${id}",count:${count}}` })
     await server.order(`setblock ${h.x} ${h.y} ${h.z - 2} minecraft:chest[facing=south]{Items:[${items}]}`)
+    // From now on it is there while its player is.
+    if (apart) await server.order(`forceload remove ${around}`)
   }
   const { x, y, z } = PORTAL
   await fill([x - 1, y - 1, z], [x + 2, y + 3, z], 'obsidian')
