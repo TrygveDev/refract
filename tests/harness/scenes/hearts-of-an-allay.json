@@ -4,7 +4,7 @@
     { "command": "clear {player}" },
     { "command": "item replace entity {player} hotbar.0 with minecraft:music_disc_13" },
     { "command": "setblock 2 -60 2 minecraft:jukebox" },
-    { "command": "summon allay 0.5 -59.2 2.5 {NoAI:1b,NoGravity:1b,Silent:1b,Tags:[\"one\"]}" },
+    { "command": "summon allay 0.5 -59.2 2.5 {NoGravity:1b,Silent:1b,PersistenceRequired:1b,Tags:[\"one\"],attributes:[{id:\"minecraft:flying_speed\",base:0d},{id:\"minecraft:movement_speed\",base:0d}]}" },
     { "stand": [0.5, 0, 0.5], "look": [2.5, 0.5, 2.5] },
     { "wait": 1000 },
     { "right": 80 },
