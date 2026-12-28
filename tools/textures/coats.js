@@ -674,7 +674,7 @@ function dress (files, part) {
   if (ours(part)) {
     const spun = spunOf(files.protocol, newest, part)
     const { elements, textures } = resolve(newest, spun?.model ?? part.model)
-    const by = (files.protocol >= NEARER && overSkull(part) ? OVER_SKULL : GROW) / 1000
+    const by = grows(files, [part]) / 1000
     const grown = elements.map(e => ({ ...e, from: e.from.map(n => round(n - by)), to: e.to.map(n => round(n + by)) }))
     const name = part.model.replace('refract:', 'coat/')
     for (const t of Object.values(textures)) files.onSheet(t)
@@ -773,7 +773,8 @@ const FEW = 16
 const ours = ({ model }) => model.startsWith('refract:')
 // A sign that hangs (signs.js), with its wood.
 const HANGING = /^(refract:|coat\/)code\/(near\/)?\w+?_(?=(wall_)?hanging_sign)/
-const overSkull = ({ model }) => model.startsWith('refract:code/piglin_')
+const overSkull = ({ model, skull }) => skull || model.startsWith('refract:code/piglin_')
+const grows = (files, parts) => files.protocol >= NEARER && parts.some(overSkull) ? OVER_SKULL : GROW
 // How an armor stand has such a model on that it turns itself (`spun` in code.js), or nothing.
 const spunOf = (protocol, newest, part) => protocol < DISPLAYS && ours(part) ? newest.json(`models/${part.model}.json`).spun : undefined
 
@@ -800,8 +801,9 @@ function together (files, parts) {
   if (all.some(d => Object.entries(d.pictures).some(([key, picture]) => pictures[key] !== picture))) return parts.flatMap(p => dressed(files, p))
   const [one, ...more] = all.map(({ file, how, x, y }) => ({ file, how, x, y }))
   const without = worn(files, parts)
-  const mark = createHash('sha1').update(JSON.stringify([one, ...more, ...without ? [without] : []])).digest('hex').slice(0, 7)
-  files.put(`assets/refract/models/coat/${mark}.json`, turnedBy(one.file, one.how, one.x, one.y, GROW, without, more))
+  const grow = grows(files, parts)
+  const mark = createHash('sha1').update(JSON.stringify([one, ...more, ...without ? [without] : [], ...grow === GROW ? [] : [grow]])).digest('hex').slice(0, 7)
+  files.put(`assets/refract/models/coat/${mark}.json`, turnedBy(one.file, one.how, one.x, one.y, grow, without, more))
   const own = `coat/${bare(parts[0].model).replace(/^block\//, '')}_${mark}`
   files.put(`assets/refract/models/${own}.json`, text({ parent: `refract:coat/${mark}`, textures: pictures, ...onHead(files) }))
   return [[`refract:${own}`, 0]]
@@ -810,10 +812,11 @@ function together (files, parts) {
 // The shape, turned and a little larger, once for all blocks that have it, and the pictures of this one: [name in the pack, the side it is shown from or 0].
 function rest (files, part, without, side) {
   const { model, x = 0, y = 0, uvlock } = part
-  const mark = `${x ? `_x${x}` : ''}${y ? `_y${y}` : ''}${uvlock && (x || y) ? '_l' : ''}${without ? `_${without}` : ''}`
+  const grow = grows(files, [part])
+  const mark = `${x ? `_x${x}` : ''}${y ? `_y${y}` : ''}${uvlock && (x || y) ? '_l' : ''}${without ? `_${without}` : ''}${grow === GROW ? '' : '_skull'}`
   const { file, how, pictures } = drawn(files, part)
   const shape = `coat/${bare(file).replace(/^models\/|\.json$/g, '').replace('/', '_')}${mark}`
-  files.put(`assets/refract/models/${shape}.json`, turnedBy(file, how, x, y, GROW, without))
+  files.put(`assets/refract/models/${shape}.json`, turnedBy(file, how, x, y, grow, without))
   const own = `coat/${bare(model).replace(/^block\//, '')}${mark}`
   files.put(`assets/refract/models/${own}.json`, text({ parent: `refract:${shape}`, textures: pictures, ...onHead(files, side) }))
   return [`refract:${own}`, side]
@@ -839,7 +842,7 @@ export function dressCoats (files, coats, wears) {
   const all = [...coats].map(c => ({ ...c, from: Math.min(...c.block.looks.flatMap(l => l.states)) })).sort((a, b) => a.from - b.from)
   for (const [i, { block, bare: none, from, unders: its = new Map(), overs = new Map(), leaning = new Map(), fills = new Map(), pots = new Set() }] of all.entries()) {
     const color = block.facts.tinted && tintOf(block.name, block.facts)
-    const parts = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? [] : look.parts.map(p => ({ ...first(p), ...color && { paint: color }, ...overs.has(look) && { over: overs.get(look) }, ...fills.has(look) && { fill: fills.get(look) }, ...pots.has(look) && { pot: true }, ...once(files, its.get(look)) && { once: true } }))])))
+    const parts = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? [] : look.parts.map(p => ({ ...first(p), ...color && { paint: color }, ...overs.has(look) && { over: overs.get(look) }, ...fills.has(look) && { fill: fills.get(look) }, ...pots.has(look) && { pot: true }, ...once(files, its.get(look)) && { once: true }, ...its.get(look)?.skull && { skull: true } }))])))
     const local = []
     const whole = new Set([...parts.values()].filter(l => l.length > 1).map(l => JSON.stringify(l))).size <= FEW
     const codes = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? 0 : (leaning.get(look) ?? 0) * 4 + codeOf(its.get(look), look, unders, files.protocol)])))
