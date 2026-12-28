@@ -77,7 +77,7 @@ needs none of that: it goes as a snowball, and that has the look of the item it 
 | Frog | 1.9 to 1.18.2 |
 | Frostbite | 1.9 to 26.3 |
 | Goat | 1.9 to 1.16.5 |
-| Happy Ghast | 1.19.4 to 1.21.5 |
+| Happy Ghast | 1.9 to 1.21.5 |
 | Hoglin | 1.9 to 1.15.2 |
 | Husk | 1.9 to 1.9.4 |
 | Ice Ball | 1.14 to 26.3 |
@@ -119,7 +119,6 @@ needs none of that: it goes as a snowball, and that has the look of the item it 
 | Zoglin | 1.9 to 1.15.2 |
 | Zombie Nautilus | 1.9 to 1.21.10 |
 
-Of the happy ghast only the young look so, on 1.9 to 1.19.3.
 Of the sheep only the young look so, on 1.9 to 1.21.11.
 Of the mooshroom only the young look so, on 1.9 to 1.21.11.
 Of the rabbit only the young look so, on 1.9 to 1.21.11.

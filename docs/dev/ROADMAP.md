@@ -245,7 +245,7 @@ out. All *read in the client's files* unless it says otherwise.
   - *How some things are held*, *seen in Mojang's own game*: a crossbow is held up while it is loaded, an allay's arms hang down while it holds something (to raise them, its parts in the pack have to change), a drowned has its trident over its shoulder up to 1.12.2,
     and a fox a tool upright and a block too large up to 1.13.2. What a panda or a wandering trader holds isn't seen where their stand-in draws nothing in its hand (*read in code*).
   - *The shadow on the ground.* A falling `barrier` draws nothing and casts one of half a block (*read in the 1.12.2 and 1.16.5 jars*). It would be one more entity for each mob, and its box can catch the crosshair. Not tried.
-  - *What a rider sees*: who rides a camel up to 1.19.2, or a llama up to 1.10.2, sees the horse that stands in for it, because their own game moves it before the server knows. Who sits on a happy ghast sees a ghast, because the armor stand that has its body is out of sight for them.
+  - *What a rider sees*: who rides a camel up to 1.19.2, or a llama up to 1.10.2, sees the horse that stands in for it, because their own game moves it before the server knows. Who sits or stands on a happy ghast sees a ghast, because the armor stand that has its body is out of sight for them. A game always draws what its player rides, so the ghast could sit on that stand (*read in code*, not tried).
     Everybody else sees the real one.
   - *A bow or food at a mob's left leg, left arm or low head* waits for half a second up to 1.16.1, as those parts are on stands with a size.
   Start: `engine/puppets.calx`.

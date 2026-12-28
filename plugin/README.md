@@ -148,7 +148,7 @@ an old mob of the same shape there, and on 1.9 to 1.12.2 one tropical fish in te
 - One that rides something is the old mob, and so are those beyond the nearest 32, or fewer where the mobs have many parts or never hold still: of bogged it is 21, and of happy ghasts 12. Change that number with `newer_mobs` in [the settings](#settings). 32 golems take 0.04 to 0.09 ms of
   a tick for each player who sees them.
 - On 1.9 to 1.19.3 it is half as many, so 16 golems, because armor stands show them there, which those games draw more slowly. The same stands show newer blocks, so there are fewer over blocks while such mobs are near. Mobs
-  shown so have no shadow, and who sits on a happy ghast sees a ghast.
+  shown so have no shadow, and who sits or stands on a happy ghast sees a ghast.
   An axolotl on land holds its legs as if it swam.
   Who rides a camel or a llama that their game lacks sees a horse while they do, because the game moves that one by itself. Everyone else sees the real one.
 
