@@ -86,7 +86,7 @@ const PUSHED: i32 = 12
 const TWO_BELOW: i32 = 64
 
 /// How many signs that hang get their coat or lose it in one look, as the client is told the words of each again, which go through all of the steps. The others are next (`Laid.signs_left`).
-const SIGNS: i32 = 32
+const SIGNS: i32 = 16
 
 /// What is in a section: each block's place in the order chunk data has them, `(y * 16 + z) * 16 + x`, over 16 bits of its state and 3 of
 /// how many models it has. They are in that order here too.
@@ -1304,20 +1304,20 @@ fn a_street_of_signs_comes_and_goes_a_few_at_a_time() {
         laid.serve(client)
         laid.dress(looks.coats, looks.how, MOST, unders: looks.coats.unders.copy())
         laid.went((0.5, 64.0, 0.5))
-        for i in 0..100 { laid.set(Position { x: i % 10, y: 65, z: i / 10 }, FIRST) }
-        for n in [32, 32, 32, 4] {
+        for i in 0..52 { laid.set(Position { x: i % 10, y: 65, z: i / 10 }, FIRST) }
+        for n in [16, 16, 16, 4] {
             assert(laid.due() and swapped(laid.look()) == (n, 0), "{client}")
-            assert(laid.signs_left == (n == 32))
+            assert(laid.signs_left == (n == 16))
         }
-        assert(not laid.due() and laid.shown.len() == 100usize)
+        assert(not laid.due() and laid.shown.len() == 52usize)
         // The player opens one, and is far away before the others are bare. That one doesn't wait for them.
         laid.went((-60.5, 64.0, 0.5))
-        assert(swapped(laid.look()) == (0, 32) and laid.signs_left)
+        assert(swapped(laid.look()) == (0, 16) and laid.signs_left)
         var next: Position? = none
         for (key, _) in laid.shown { next = some(place_of(key)) }
         laid.bares(next!, true)
-        assert(swapped(laid.look()) == (0, 33) and not laid.swaps(next!), "{client}")
-        for n in [32, 3] { assert(swapped(laid.look()) == (0, n), "{client}") }
+        assert(swapped(laid.look()) == (0, 17) and not laid.swaps(next!), "{client}")
+        for n in [16, 3] { assert(swapped(laid.look()) == (0, n), "{client}") }
         assert(not laid.signs_left and not laid.due() and laid.shown.is_empty())
     }
 }
