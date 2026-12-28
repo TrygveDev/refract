@@ -2353,3 +2353,201 @@ fn blocks_gathered_a_while_ago_are_shown_as_if_looked_for_anew() {
         assert(again > 60 and not both[0].shown.is_empty(), "{client}, {every}: {again}")
     }
 }
+
+// What can change around a player who doesn't move: everything the engine tells `Laid` of. Of a block entity that is only a sign that is written on and a chest's lid. What lies on a shelf is in `shelved`.
+const CHANGES: [str; 20] = [
+    "a block is put", "a block goes", "a block changes its state", "a vine gets a ceiling", "a ceiling goes", "a chunk goes", "a chunk comes back", "a chunk comes again",
+    "a lid goes up", "it goes down", "a piston pushes", "a piston pulls", "mobs take or give back stands", "somebody becomes a spectator or stops",
+    "a sign is written on or done", "a street of signs is put", "the world lies elsewhere", "another world", "another world with nothing in it", "the pack goes and comes",
+]
+
+// Has the client see all there is to see, as many times as it takes, and says whether anything was due.
+fn sees_all(laid: mut Laid, anew: bool) -> bool {
+    var was = false
+    for _ in 0..200 {
+        if not laid.due() {
+            assert(not laid.signs_left)
+            return was
+        }
+        was = true
+        if anew { laid.around.ready = false }
+        _ = laid.look()
+    }
+    panic("it is never done")
+}
+
+@test
+fn whatever_changes_is_shown_as_if_looked_for_anew() {
+    for client in [47, 340, 477, 573, 736, 754, 760, 767] {
+        let looks = looks_for(client)
+        for (most, every) in [(240usize, 12u64), (MOST, 60u64), (MOST, 1500u64)] {
+            var laid = Laid.new()
+            laid.serve(client)
+            laid.dress(looks.coats, looks.how, most, ghosts: true, unders: looks.coats.unders.copy())
+            // Some of each kind of block, those with a lid, the vines and the signs.
+            var (states, lids, vines, signs) = (List<i32>(), List<i32>(), List<i32>(), List<i32>())
+            for (first, count) in looks.coats.runs() {
+                for state in first..first + count {
+                    let (_, models) = looks.coats.of(state) else continue
+                    if models.any(|m| m.lid != 0) { if lids.len() < 8usize { lids.push(state) } } else if is_sign(state) { if signs.len() < 8usize { signs.push(state) } } else if hangs(state) or (state >= GROW.0 and state <= GROW.1) { vines.push(state) } else if state == first + count / 2 { states.push(state) }
+                }
+            }
+            states.extend(lids)
+            states.extend(vines)
+            states.extend(signs)
+            var seed = Random.new(11)
+            var chunks = Map<i64, List<Coated>>()
+            for x in -3..4 {
+                for z in -3..4 {
+                    var found = List<Coated>()
+                    for section in 3..6 {
+                        var one = Coated.new(section)
+                        for i in 0usize..4096 {
+                            if chance(mut seed, every) != 0 { continue }
+                            let state = states[usize.wrap(chance(mut seed, u64(states.len())))]
+                            one.add(i, state, laid.count(state))
+                        }
+                        if not one.is_empty() { found.push(one) }
+                    }
+                    laid.load(x, z, found.copy())
+                    chunks.insert(chunk_key(x, z), found)
+                }
+            }
+            laid.went((0.5, 70.0, 0.5))
+            // The second looks for them anew each time.
+            var both = [laid.copy(), laid]
+            for one in mut both { _ = sees_all(mut one, false) }
+            var (x, z, now) = (0.5, 0.5, 0i64)
+            var (kept_them, came) = (0, [0; 20])
+            var (ghost, ceiling) = (false, Position { x: 0, y: 0, z: 0 })
+            for n in 0..400 {
+                let kind = n % 20
+                now += 5
+                let there = Position { x: i32.saturate(x) + chance(mut seed, 9) - 4, y: 66 + chance(mut seed, 9), z: i32.saturate(z) + chance(mut seed, 9) - 4 }
+                let above = Position { x: there.x, y: there.y + 1, z: there.z }
+                let (cx, cz) = (there.x >> 4, there.z >> 4)
+                let any = states[usize.wrap(chance(mut seed, u64(states.len())))]
+                let (way, much) = (usize.wrap(chance(mut seed, 6)), usize.wrap(if n % 40 < 20 { chance(mut seed, 80) } else { i32.wrap(MOST) }))
+                // The rest of the round is played by somebody who sees the blocks.
+                if kind == 14 and ghost {
+                    ghost = false
+                    for one in mut both { one.spectate(false) }
+                    _ = sees_all(mut both[0], false)
+                    _ = sees_all(mut both[1], true)
+                }
+                // One of those that are shown now, of the wanted kind.
+                var one_shown = there
+                var least = i64.MAX
+                for (key, old) in both[0].shown {
+                    let fits = if kind == 8 { lids.contains(old.state) } else if kind == 9 { old.lid != 0 } else if kind == 14 { is_sign(old.state) } else { true }
+                    if fits and (key ^ i64(n) * 7919) & 0xFFFFFFFF < least {
+                        least = (key ^ i64(n) * 7919) & 0xFFFFFFFF
+                        one_shown = place_of(key)
+                    }
+                }
+                let state_there = both[0].state_at(one_shown)
+                var next = 0
+                for one in signs { if one != state_there { next = one } }
+                if kind == 13 { ghost = n % 40 < 20 }
+                let by = AROUND[way]
+                if kind == 3 { ceiling = above }
+                var said = [0, 0]
+                var i = 0usize
+                for one in mut both {
+                    match kind {
+                        0 => one.set(there, any),
+                        1 => one.set(one_shown, 0),
+                        2 => one.set(one_shown, any),
+                        3 => {
+                            one.set(there, if vines.is_empty() { any } else { vines[usize.wrap(n) % vines.len()] })
+                            _ = sees_all(mut one, i == 1)
+                            one.set(above, 1)
+                        },
+                        4 => one.set(ceiling, 0),
+                        5 => one.unload(cx, cz),
+                        6 | 7 => {
+                            for (key, found) in chunks {
+                                let (kx, kz) = (i32.wrap(key >> 32), i32.wrap(key))
+                                if kind == 6 and not one.chunks.contains(key) { one.load(kx, kz, found.copy()) }
+                                if kind == 7 and kx == cx and kz == cz {
+                                    let now_there = if let those = one.chunks.find(key) { those.copy() } else { found.copy() }
+                                    said[i] = i32.wrap(one.load_again(kx, kz, now_there).len())
+                                }
+                            }
+                        },
+                        8 => {
+                            let (_, lift) = one.lifts(one_shown, true, now)
+                            if let one_lift = lift { said[i] = one_lift.wait + 1 }
+                        },
+                        9 => {
+                            _ = one.lifts(one_shown, false, now)
+                            _ = sees_all(mut one, i == 1)
+                            said[i] = i32.wrap(one.shut(now + DOWN).len())
+                        },
+                        10 => said[i] = i32.wrap(one.pushed(Position { x: one_shown.x - by.0, y: one_shown.y - by.1, z: one_shown.z - by.2 }, way).len()),
+                        11 => said[i] = i32.wrap(one.pulled(Position { x: one_shown.x - 2 * by.0, y: one_shown.y - 2 * by.1, z: one_shown.z - 2 * by.2 }, way).len()),
+                        12 => one.lend(much),
+                        13 => {
+                            // Mobs may have had all of them. Every second time they see the blocks again before the next change comes.
+                            one.lend(20)
+                            one.spectate(true)
+                            _ = sees_all(mut one, i == 1)
+                            one.spectate(ghost)
+                        },
+                        14 => {
+                            let written = one.bare.contains(key_of(one_shown))
+                            one.bares(one_shown, not written)
+                        },
+                        15 => if not signs.is_empty() { for k in 0..40 { one.set(Position { x: i32.saturate(x) + k % 8 - 4, y: 69 + k / 8, z: i32.saturate(z) + 3 }, if next == 0 { signs[0] } else { next }) } },
+                        16 => one.again(),
+                        17 => {
+                            one.leave()
+                            for (key, found) in chunks { one.load(i32.wrap(key >> 32), i32.wrap(key), found.copy()) }
+                            one.went((x, 70.0, z))
+                        },
+                        18 => {
+                            one.leave()
+                            one.went((x, 70.0, z))
+                        },
+                        _ => {
+                            _ = one.undress()
+                            one.dress(looks.coats, looks.how, most, ghosts: true, unders: looks.coats.unders.copy())
+                            for (key, found) in chunks { one.load(i32.wrap(key >> 32), i32.wrap(key), found.copy()) }
+                            one.went((x, 70.0, z))
+                        },
+                    }
+                    i += 1
+                }
+                assert(said[0] == said[1], "{client}, {most}, {n}: {CHANGES[usize.wrap(kind)]}: {said}")
+                // First as they stand, then after a step or two.
+                for step in 0..3 {
+                    if step > 0 {
+                        // So far that they are looked for again.
+                        let far = 1.0 + f64(chance(mut seed, 5)) / 4.0
+                        if chance(mut seed, 2) == 0 { x += if x > 8.0 { -far } else { far } } else { z += if z > 8.0 { -far } else { far } }
+                        for one in mut both { one.went((x, 70.0, z)) }
+                    }
+                    if both[0].around.ready and both[0].due() { kept_them += 1 }
+                    if (both[0].due() or said[0] > 0) and step == 0 { came[usize.wrap(kind)] += 1 }
+                    // It also looks when nothing says that it is to. What a piston pushes waits for the server's word, and what mobs give back for the next step the player takes. On 1.8 a second look
+                    // can find others, as those that are shown count as nearer.
+                    if both[0].due() or (client != 47 and kind != 10 and kind != 12) { both[1].looked = none }
+                    _ = sees_all(mut both[0], false)
+                    _ = sees_all(mut both[1], true)
+                    let what = "{client}, {most}, {n}, step {step}: {CHANGES[usize.wrap(kind)]}"
+                    for (key, a) in both[0].shown {
+                        let b = both[1].shown.find(key) else panic("{what}: one too many at {place_of(key)}")
+                        assert(a.state == b.state and a.sides == b.sides and a.there == b.there and a.moved == b.moved and a.under == b.under and a.lid == b.lid, "{what}: {a.state} {a.sides} {a.moved} {a.under} {a.lid}, {b.state} {b.sides} {b.moved} {b.under} {b.lid}")
+                    }
+                    assert(both[0].shown.len() == both[1].shown.len(), "{what}: {both[0].shown.len()} and {both[1].shown.len()}")
+                }
+            }
+            // Only games with displays have a lid that turns, and only those from 1.14 to 1.19.3 have signs that hang shown to them.
+            for (kind, times) in came.enumerate() {
+                let never = kind == 12 or ((kind == 8 or kind == 9) and lids.is_empty()) or (kind == 15 and signs.is_empty())
+                assert(never or times >= 10, "{client}, {most}: {CHANGES[kind]} only {times} times")
+            }
+            assert(kept_them > 600, "{client}, {most}: {kept_them}")
+        }
+    }
+}

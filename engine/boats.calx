@@ -22,7 +22,7 @@ module boats
 import alike.{NONE}
 import drawn.{Drawn, told}
 import mappings.mobs.{MOBS}
-import puppets.{Puppet, Stand, Strings}
+import puppets.{BY_HASH, Puppet, SORTED, Stand, Strings, hashed}
 import stand_ins.{called}
 import std.java.math.{cos, sin}
 import textures.bones.{JOINT, Vec}
@@ -52,12 +52,6 @@ const QUICK: i32 = 770
 /// The first that shows the name of anything the player aims at, and not of mobs alone (1.20.3, `EntityRenderer.shouldShowName`). A boat that is seen as it is has no use for the one its
 /// stand-in gets (`stand_ins`).
 const NAMES_ALL: i32 = 765
-/// The first client (1.14) that draws what there is by the hash of its number, and not chunk by chunk in the order it came there, and the first (1.15) that keeps what one sees through
-/// for last. That one also forgets where a boat was to go once its own player steers it (`Boats.lets_go`). Read in the jars of 1.9.4, 1.12.2, 1.13.2, 1.14.4 and 1.15.2.
-const BY_HASH: i32 = 477
-const SORTED: i32 = 573
-/// The bits of a hash that say where in the client's table a number is, for as many entities as it ever has. The table is read from its end.
-const IN_TABLE: u32 = 0xFFF
 
 /// The last of the numbers there are for what shows mobs.
 pub const BOAT_IDS: (i32, i32) = (-1074741825, -1073741825)
@@ -841,12 +835,6 @@ fn part_of(at: [f64; 4], ahead: f64) -> (i64, i64, i64) {
     let yaw = at[3] * PI / 180.0
     let part = |v: f64| i64.saturate((v / 16.0).floor())
     return (part(at[0] - sin(yaw) * ahead), part(at[1]), part(at[2] + cos(yaw) * ahead))
-}
-
-// Where in its table a client of 1.14 has the entity `id`: `HashCommon.mix` of the library it uses, but for the bits a small table leaves out.
-pub fn hashed(id: i32) -> u32 {
-    let h = u32.wrap(id).wrapping_mul(0x9E3779B9)
-    return (h ^ (h >> 16)) & IN_TABLE
 }
 
 fn is_hidden(b: Boat) -> bool { return if let c = b.crew { c.whole } else { false } }

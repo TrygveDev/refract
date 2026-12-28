@@ -11,6 +11,7 @@
 /// model (`textures.worn`). What that changes on the stack is noted on it, and undone going up.
 module steps.s777_778.looks
 
+import gen.blocks.{FIRSTS}
 import mappings.lookup.{IdMap}
 import textures.looks.{How, Item, Looks, MOB_BASE, MODEL_BASE, Run}
 import textures.theirs.{Hidden}
@@ -97,6 +98,8 @@ pub struct Look {
     waiting: List<(Position, i32)> = []
     // The block states as they were before `dress`, to go back to.
     plain: List<(i32, i32)> = []
+    // And as they were before `keep`.
+    kept: List<(i32, i32)> = []
 }
 
 // The last slot of a player's armor, as `equippable` numbers them.
@@ -129,6 +132,25 @@ impl Look {
         return out
     }
 
+    /// Has `map` send the client's own blocks as they go beside the pack, whose states are `runs`, although the client doesn't have it yet. A game draws what it was
+    /// sent with the pack's models as soon as it has loaded them, and only later gets everything again (`Ctx.resend`). Until then leaves beside a trunk were those of a newer tree.
+    pub fn keep(mut self, map: mut IdMap, runs: List<Run>) {
+        if not self.plain.is_empty() or not self.kept.is_empty() { return }
+        var next = List<(i32, i32)>()
+        var block = 0usize
+        for run in runs {
+            for i in 0..run.count {
+                let (from, to) = (run.first + i, run.target + i * run.step)
+                while i32(FIRSTS[block + 1usize]) <= from { block += 1usize }
+                // A newer block goes as a state of another. One of the client's own goes as one of its own that looks the same without the pack too.
+                if to < i32(FIRSTS[block]) or to >= i32(FIRSTS[block + 1usize]) { continue }
+                next.push((from, map.get(to) ?? 0))
+                self.kept.push((from, map.get(from) ?? 0))
+            }
+        }
+        put(mut map, next)
+    }
+
     /// Makes `map`, the block states going down from 26.4, show what the pack has in `runs`.
     pub fn dress(mut self, map: mut IdMap, runs: List<Run>) {
         self.undress(mut map)
@@ -152,6 +174,8 @@ impl Look {
     pub fn undress(mut self, map: mut IdMap) {
         put(mut map, self.plain)
         self.plain.clear()
+        put(mut map, self.kept)
+        self.kept.clear()
     }
 }
 
@@ -226,8 +250,8 @@ impl ItemLooks {
         }
     }
 
-    /// Whether a stack of `item` names its model itself, as from 1.21.2 on.
-    pub fn names(self, item: i32) -> bool { return self.how == How.Model and self.find(item) != none }
+    /// Whether the pack has something for `item`: a look, or another item to go as.
+    pub fn has(self, item: i32) -> bool { return self.find(item) != none }
 
     /// What tells the client which model to draw for `item`: a component and its body.
     pub fn model(self, item: i32) -> (i32, Writer)? {

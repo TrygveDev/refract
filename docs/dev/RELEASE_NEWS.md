@@ -7,13 +7,17 @@ claim from the release notes or [COMPATIBILITY.md](../COMPATIBILITY.md).
 
 What isn't clear from the titles of the pull requests. Take a line away once it has been said.
 
-Up to #849 it is said in [the news of 0.4.0](releases/0.4.0/github.md), which isn't out yet. What came after that goes here, and from here into those files before the release.
+0.4.0 is out, with everything on `main` up to a924ad779. [Its news](releases/0.4.0/github.md) say it. What came after that goes here, and from here into the files of the next version before its release. #901, #911 and #915 came after it, and their news are not written here yet.
 
-- Signs that hang do so on 1.14 to 1.19.2 too with the pack, in every wood, with their chains and with the words on both sides. Before they were signs of oak that stood under the block or lay on the wall.
-- Lit candles are candles on 1.9 to 1.16.5 too with the pack, as many as were put down and in their color, with a flame on each wick and with as much light as on 26.4.1. Before they were torches.
-- Weeping and twisting vines are themselves on 1.13 to 1.15.2 too with the pack, and cave vines can be climbed there. Dry dripstone and sulfur spikes have their own shape on 1.14 to 1.16.5, where they were walls, and sulfur spikes on 1.17 to 1.18.2 as well.
-- Newer plants, crystals and rings of lanterns are as bright from one side as from the other on 1.13 to 1.19.3 with the pack. One of their two planes was a third darker.
-- On stable Calcite 1.0 newer lamps give the light they should on 1.14 to 1.20.2 as well, such as a candle, glow berries and an old copper bulb. Before they were as bright as a torch, or dark, until the player came back.
+- **The pack loads faster on 1.9 to 1.12.2.** The game stands still for 2.7 to 3 seconds on Intel's processors where it was 5 to 5.5, and up to a tenth less on AMD's. In 0.3.0 it was 2. 1.13.2 is nearly a tenth faster too.
+- **All newer leaves, and most newer doors and gates, look like themselves at any distance on 1.9 to 1.12.2** with the pack. From 32 blocks away a cherry tree was one of pink wool. So do nine plants such as berry bushes and warped roots, and eight whole blocks such as cut copper and resin bricks.
+- **What hangs over an ominous trial spawner before it falls grows, turns and shines on 1.19.4 to 1.20.4**, with its sparks, as on 26.4. It was an item that hung there without moving, and dark at night.
+- **A trident is a real one in the hand on 1.9 to 1.12.2** with the pack, and everybody sees when somebody aims it. It was a flat picture, held the same way until it flew.
+- **Newer plants, such as a torchflower and a pitcher plant, are brighter on 1.9 to 1.12.2** with the pack, nearer to how they are in the ground. So is amethyst, on 1.14.4 too. What is light or strong in color is still up to a quarter darker there than on 26.4.1.
+- **Lit candles are candles on 1.9 to 1.16.5** with the pack, as many as were put down and in their color, with a flame on each wick and with as much light as on 26.4.1. Before they were torches.
+- **Weeping and twisting vines are themselves on 1.13 to 1.15.2** with the pack, and cave vines can be climbed there. Dry dripstone and sulfur spikes have their own shape on 1.14 to 1.16.5, where they were walls, and sulfur spikes on 1.17 to 1.18.2 as well.
+- **Newer plants, crystals and rings of lanterns are as bright from one side as from the other on 1.13 to 1.19.3** with the pack. One of their two planes was a third darker.
+- **On stable Calcite 1.0 newer lamps give the light they should on 1.14 to 1.20.2** as well, such as a candle, glow berries and an old copper bulb. Before they were as bright as a torch, or dark, until the player came back.
 
 ## Picture
 

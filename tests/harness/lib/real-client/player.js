@@ -189,6 +189,8 @@ export function makePlayer ({ client, server, display, shotsDir, report, log, qu
     async film (label, [w, h], during) {
       const pictures = await display.film({ x: (display.width - w) >> 1, y: (display.height - h) >> 1, w, h }, during)
       const file = nextShot(label)
+      // It can be the first picture of the scene.
+      fs.mkdirSync(shotsDir, { recursive: true })
       fs.writeFileSync(path.join(shotsDir, file), writePng(sheetOf(pictures, Math.max(1, Math.floor(1920 / w)))))
       t.toSee.push(file)
       return pictures.map(p => p.ms)

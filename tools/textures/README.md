@@ -91,6 +91,7 @@ wrote in `engine/gen`. A new kind of item model stops it with the item's name.
 | `clients.js` | The versions that get a pack, and which protocols share one |
 | `items.js` | How every missing item gets its look, for each way a game can tell items apart |
 | `mobs.js` | Which newer mobs a pack shows as themselves, from which class of the newest client, and which of their parts move ([MOB_LOOKS](../../docs/dev/MOB_LOOKS.md)) |
+| `packing.js` | Lays out what the models of mobs show of their pictures for the games up to 1.13.2, which load the longer the larger the pictures are ([why](../../docs/dev/LEGACY_TEXTURES.md#how-long-a-game-loads)) |
 | `mob.calx` | Puts the boxes of one mob together from a client's jar, to compare with the game's own |
 | `worn.js` | The models of items that 1.9 to 1.13.2 tell apart by how worn they are |
 | `windows.js` | The windows a pack shows as they are, each cut from the newest client's own picture of it ([how](../../docs/dev/LEGACY_TEXTURES.md#windows)) |

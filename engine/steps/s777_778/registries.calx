@@ -1,17 +1,19 @@
 /// Handlers of step s777_778 for synchronized registries and tags, going down.
 module steps.s777_778.registries
 
+import mappings.lookup.{Registry, load}
 import nbt.tag.{Form, read, write}
 import std.nbt.{Tag}
 import step.{Ctx, Handler}
 import steps.s777_778.clientbound.{round_trips}
-import steps.s777_778.items.{Tools}
+import steps.s777_778.items.{DECLARED_FROM, Tools}
 import steps.s777_778.maps.{poi}
 import steps.s777_778.own_lines.{NO_PICTURE}
 import steps.s777_778.shelved.{lists}
 import steps.s777_778.store.{Store, UNKNOWN_Y, new_store}
 import textures.sounds.{newer_for}
 import types.entries.{known, names_things}
+import types.recipe.{NUMBERED_TO}
 import types.tags.{pass_tags}
 import types.text.{NEW_FORM_FROM, newest}
 import wire.{MAX_STRING, Reader, Writer}
@@ -194,6 +196,23 @@ fn without_new_attribute(tag: own Tag) -> Tag {
     }
 }
 
+// The item tags that come next with one of their items that step s767_768 doesn't see, where the recipes are made of what the book shows.
+fn with_newer(r: mut Reader) -> Map<String, List<i32>> ! Error {
+    var out = Map<String, List<i32>>()
+    let maps = load()
+    let there = maps.chain(778, NUMBERED_TO + 1) else return out
+    let back = maps.chain(NUMBERED_TO + 1, 778) else return out
+    let down = maps.compose(there, Registry.Item) else return out
+    let up = maps.compose(back, Registry.Item) else return out
+    for _ in 0usize..try r.count(MAX_LIST) {
+        let name = try r.string(MAX_STRING)
+        let n = try r.count(MAX_LIST)
+        let all = try r.varints(n)
+        if all.any(|item| up.get(down.get(item) ?? -1) != some(item)) { out.insert(name, all) }
+    }
+    return out
+}
+
 // How the IDs of one registry's tags go down.
 enum Kind {
     Fluids
@@ -275,6 +294,13 @@ impl Handler<Store> for UpdateTags {
             if other {
                 let start = ctx.r.mark()
                 try pass_tags(registry, ctx.store.down.maps.ids, ctx.store.up.maps.ids, mut ctx.r, mut one)
+                let client = ctx.words.client
+                if registry == "minecraft:item" and client >= DECLARED_FROM and client <= NUMBERED_TO {
+                    let end = ctx.r.mark()
+                    ctx.r.seek(start)
+                    ctx.store.down.newer_tags = try with_newer(mut ctx.r)
+                    ctx.r.seek(end)
+                }
                 if registry == "minecraft:block" {
                     var tags = Writer.new()
                     ctx.r.copy_since(start, mut tags)
