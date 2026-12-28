@@ -89,6 +89,8 @@ And without it:
 - A shulker box says what is in it on 1.8 to 1.10.2, and a bundle on 1.8 to 1.16.5.
 - Items say more of what they say on 26.4.1, such as the title of a painting, the bees in a hive and the song of a data pack's disc.
 - With the pack, the recipe book shows newer ingredients as themselves on 1.21.2 to 26.2.
+- With the pack, cushions stack to 16 and go down at once on 1.14 to 26.2. The game laid down a carpet first.
+- What a creative player saved in their hotbar with the pack is still the right items in a visit without it, on 1.9 to 26.2.
 - Menus of plugins are clean up to 1.21.4: no damage of a sword that is a button, no "Gray Stained Glass Pane".
 - A page of a book ends its lines between words on 1.8 to 1.15.2.
 
@@ -104,6 +106,7 @@ And without it:
 **Counted another way, and nothing new in play**
 - 1.8 has two rows in [the table](https://github.com/TrygveDev/refract/blob/v0.4.0/docs/COMPATIBILITY.md): as it is for everybody who joins, and with the pack turned on. Its sounds stood at 95 %, which is with the pack. Without it they are at 22 %.
 - Of what the column "Use: blocks" went up on 1.9 to 1.12.2, some 3 to 4 points are only counted more exactly.
+- "Use: items" is lower on 1.9 to 1.13.2, 77 to 82 % where it was 90 to 92. Nothing works worse than in 0.3.0. It was counted without the pack and now is with it, as the rest of the page. There a newer item is held as a tool with a picture, which stacks to one and moves the hand a little late, and the server does the thing all the same.
 
 </details>
 

@@ -73,7 +73,9 @@ packets. What is left:
 - **The wrong arm moves when both hands hold something** from 1.9 to 26.2, if the main one has a block that game only knows as an item, such as a lantern up to 1.13.2 or a candle up to 1.16.5, and the other a block like a torch. Up to
   1.16.5 an axe or honeycomb on copper does it too. The game puts the torch down by itself and moves that arm. On a slow line the right arm follows when the server has answered. On a fast one it stays still, since a game starts no swing in the
   first 0.15 seconds of another. *Seen in Mojang's own 1.12.2 and 1.16.5* (runs 52203207028 and 52203215702, scene `arm-of-the-other-hand.json`), and *read in code* for 1.17 and newer. The server's swing could wait until that time is over. Start: `again` in `engine/own_hands.calx`.
-- **Stand-ins stack higher or lower than the real item** up to 1.20.4, where a stack can't say its limit itself.
+- **Stand-ins stack higher or lower than the real item** up to 1.20.4, where a stack can't say its limit itself. With the pack from 1.14 on a cushion stacks as it should.
+- **A middle click on a cushion that lies takes nothing** up to 1.21.3, in creative mode. The game asks the server for blocks only, and knows no item for the area the cushion is there.
+  *Seen in Mojang's own games* (run 52227866485).
 - **A piglin head on someone's head is a skeleton skull** up to 1.19.2. It is right in a slot and in the hand, but the game draws a worn
   skull with code of its own, which no pack changes. *Measured* in the packets.
 - **The player's own copper boots look like iron boots when worn** from 1.17 to 1.19.3, to 1.21.1 with the pack if they have a trim of a data pack's, and to 1.21.8 for who hasn't got the
@@ -262,7 +264,7 @@ out. All *read in the client's files* unless it says otherwise.
 - **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. The line below its name is a text display, a quarter of a block lower than in the newest game, and up to 1.19.3 it is left out:
   a stand that rides the figure would write it over the face. Also left out are a name that only shows when the player aims at the figure, and a skin the server knows by its owner's name alone, which a newer game
   looks up at Mojang. Start: `engine/steps/s772_773/figures.calx`.
-- **A cushion before 1.19.4** is found by a click a whole block high. With the pack it looks like itself from 1.9 on, and without it is falling carpets, one on the other. 1.8 has one of them, a quarter as high as it should be. Laid on a
+- **A cushion before 1.19.4** is found by a click a whole block high. With the pack it looks like itself from 1.9 on, and without it is falling carpets, one on the other. 1.8 has one of them, a quarter as high as it should be, and on a fence it floats half a block above it (*seen* in 1.8.9, run 52230575360). Laid on a
   carpet, it takes that one out of the client's view until its block is told again, on 1.8, and from 1.13 to 1.17.1 if it has the same color (*read in the 1.9.4 and 1.12.2 jars*). Under a whole
   block it is dark, since these games light a falling block from the block its top is in.
 - **A thrown potion can lose its colour** on 1.9 to 1.9.4. Vanilla has the same fault.

@@ -39,6 +39,10 @@ function uncolored (base, definition, flat) {
   return flat && COLORED.test(base) ? 'paper' : null
 }
 
+// The item of 26.4 whose use is the nearest, for one that is used another way than its stand-in. It looks nothing like the item, so only a client with the
+// pack gets it. A game puts a carpet down by itself, which is gone when the server has answered. An armor stand it leaves to the server, and as many go in a slot.
+const usedAs = name => name.endsWith('_cushion') ? 'armor_stand' : undefined
+
 /**
  * The leather armor a newer piece goes as in the player's own windows, dyed in the color of the piece, or undefined. The engine has the
  * same rule, and why (`own_leather` in engine/steps/s777_778/armor.calx).
@@ -162,9 +166,10 @@ export function dressItems (files, missing, named, more = new Map()) {
   const number = (as, id, look, more) => numbers.set(as, [...numbers.get(as) ?? [], [NUMBERS + id, look, more]])
   for (const { name, id, base } of missing) {
     const definition = newest.json(`items/${name}.json`)
+    const nearest = usedAs(name)
     if (protocol >= DEFINED) {
       define(files, name, definition)
-      out.push({ id, name, worn: worn(files, name) })
+      out.push({ id, name, ...(nearest && { as: nearest }), worn: worn(files, name) })
       continue
     }
     const leather = leatherFor(name, protocol)
@@ -173,7 +178,7 @@ export function dressItems (files, missing, named, more = new Map()) {
     if (!model) model = kept(files, name, base, mainModel(definition.model).model, definition)
     files.model(model)
     const flat = !model.startsWith('refract:') && !resolve(newest, model).elements
-    const other = leather ?? uncolored(base, definition, flat)
+    const other = leather ?? nearest ?? uncolored(base, definition, flat)
     const shownAs = other ? named(other) : base
     out.push({ id, name, ...(other && { as: other }), worn: worn(files, name) })
     const trims = withTrims(files, definition.model)
