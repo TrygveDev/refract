@@ -45,6 +45,8 @@ pub struct Store {
     pub falls: Falls = Falls {}
     /// The fish it has, from 1.9 on.
     pub fish: Fish
+    /// What flies without falling, and how fast, on 1.8 (`afloat`).
+    pub afloat: Map<i32, [i16; 3]> = Map<i32, [i16; 3]>()
 }
 
 /// One fish (`fish`).
