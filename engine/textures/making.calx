@@ -137,7 +137,7 @@ const PATIENCE_OUTSIDE: u64 = 10
 /// How many tries one step gets.
 const TRIES: u64 = 6
 /// After how many looks without a loss the steps grow again, twice as many for each step lost so far, up to five. A busy machine drops a call now and then however little that does, and
-/// there are some 750 of them, so one lost says little. Where they are lost again and again they stay small for long.
+/// there are some 500 of them, so one lost says little. Where they are lost again and again they stay small for long.
 const GROWS: u64 = 5
 /// How often a fetch is tried again that failed, after 1, 2, 4 and 8 looks.
 const FETCHES: u64 = 4

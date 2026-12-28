@@ -1253,8 +1253,8 @@ From 0.2.0 to `main` of 22 December, where #348 had changed every pack, 30 were 
 `--ended-from <refract.calcite>` ends servers by force, the way a host does that has waited long enough, while they make their packs. Each of its three servers begins with the older file. On the first the older one is done, and the new
 one is then ended three times: while it fetches, while it changes files, and when a third of the packs is written. On the other two the older one is ended itself, while it fetches and while it writes the packs, and the
 new file comes in its place. The start after that must make all that is missing and fetch no more than once. Every pack must have the SHA-1 it is named after, bots on 1.8.9, 1.16.5 and 1.21.4 must get theirs, and one
-more start must find everything there. The moments are told by the files the server has written since it started (`lib/textures-ended.js`). An older version with the same packs leaves nothing to make on the first server,
-and the report says so. The release workflow plays it with the version before.
+more start must find everything there. The moments are told by the files the server has written since it started (`lib/textures-ended.js`). An older version with the same packs leaves none to
+write on the first server, only the pieces to fetch, and the report says so. The release workflow plays it with the version before.
 
 `--slow-answer 1.8.9,1.12.2,1.16.5,1.20.1` gives the server a resource pack of its own, and the bots take 35 seconds to say yes to
 it. The server waits for that before it lets them in, and a game leaves that hears nothing for 30 seconds, so the longest

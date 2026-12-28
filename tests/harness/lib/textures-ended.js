@@ -13,6 +13,7 @@ import { READY_WITHIN, dropIn, packFiles, packsAfterUpdate } from './textures.js
 
 const READY = /Newer textures are ready/
 const FETCHES = /Fetching the textures/
+const OLDER = 'the older version'
 
 /**
  * What a server that makes its packs is in the middle of, told by the files it has written since it started. `sizes` has how large
@@ -27,6 +28,12 @@ export const MOMENTS = {
 }
 
 export const lotsIn = sizes => [...sizes.keys()].filter(f => f.startsWith('originals-')).length
+
+/** Whether nothing is under way in the folder: each of `pieces`, which says how large they are, is there, and neither a lot nor what stands there while packs are written. */
+export function isWhole (sizes, pieces) {
+  const there = new Map([...sizes].filter(([f]) => f.endsWith('.bin')).map(([f, size]) => [Number(/^piece-(\d+)-\d+\.bin$/.exec(f)?.[1] ?? -1), size]))
+  return there.size === pieces.length && pieces.every((size, i) => there.get(i) === size)
+}
 
 /** The files in the folder of the packs that aren't what their name says, which is their SHA-1. */
 export function cutShort (folder) {
@@ -57,7 +64,7 @@ export async function runEnded ({ older, ends = [], protocols, before, plugin, t
   fs.mkdirSync(logDir, { recursive: true })
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-ended-'))
   const folder = packsIn(dir)
-  const packs = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'tools', 'textures', 'made.json'))).packs
+  const { packs, pieces } = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'tools', 'textures', 'made.json')))
   const all = packs.reduce((sum, p) => sum + p.size, 0)
   const report = { ok: false, problems: [], runs: [], ended: [], took: {} }
   let began
@@ -67,11 +74,13 @@ export async function runEnded ({ older, ends = [], protocols, before, plugin, t
   }
   const said = (backend, line) => backend.proc.lines.filter(l => line.test(l)).length
 
-  /** Lets a server go on until it is in `moment`, and ends it there. False if its packs were ready before. */
+  // Packs that an older version left are ready at once, while the pieces may still be fetched. An older version may have none.
+  const isDone = (backend, older) => said(backend, READY) > 0 && (older || isWhole(sizesIn(folder), pieces))
+  /** Lets a server go on until it is in `moment`, and ends it there. False if it was done before. */
   const end = async (backend, moment, name) => {
     let most = 0
     for (const from = Date.now(); Date.now() - from < READY_WITHIN; await sleep(20)) {
-      if (said(backend, READY)) return false
+      if (isDone(backend, name === OLDER)) return false
       const sizes = sizesIn(folder, began)
       most = Math.max(most, lotsIn(sizes))
       if (!MOMENTS[moment]({ sizes, most, all })) continue
@@ -85,7 +94,7 @@ export async function runEnded ({ older, ends = [], protocols, before, plugin, t
   }
   const finish = async (backend, name) => {
     const from = Date.now()
-    while (!said(backend, READY)) {
+    while (!isDone(backend, name === 'older')) {
       if (Date.now() - from > READY_WITHIN || !backend.proc.alive()) throw new Error(`${name} made no packs`)
       await sleep(50)
     }
@@ -96,28 +105,28 @@ export async function runEnded ({ older, ends = [], protocols, before, plugin, t
   try {
     backend = await start('older', { plugin: before })
     if (!older) await finish(backend, 'older')
-    else if (!await end(backend, older, 'the older version')) report.problems.push(`the older version was never ${older}`)
+    else if (!await end(backend, older, OLDER)) report.problems.push(`the older version was never ${older}`)
     await backend.stop()
     fs.rmSync(path.join(dir, 'plugins', 'refract.calcite'))
     const there = packFiles(dir)
 
-    let [first, done] = [true, true]
+    const same = packs.every(p => there.has(p.sha1))
+    let [first, written] = [true, !!older]
     for (const [i, moment] of ends.entries()) {
       backend = await start(`${i + 1}-${moment}`, first ? { plugin } : {})
       first = false
-      done = !await end(backend, moment, 'the new version')
+      const ended = await end(backend, moment, 'the new version')
       await backend.stop()
-      if (!done) continue
-      // An older version with the same packs leaves nothing to make, and then this is no more than an update.
-      report.ended.push(`nothing to make, so the new version wasn't ended while ${moment}`)
-      if (older || i > 0) report.problems.push(report.ended.at(-1))
-      break
+      if (ended) { written ||= moment === 'packing'; continue }
+      report.ended.push(`the new version was done before it could be ended ${moment}`)
+      // An older version that was done and has the same packs leaves none to make.
+      if (older || !same || moment !== 'packing') report.problems.push(report.ended.at(-1))
     }
 
     backend = await start('made', first ? { plugin } : {})
     await finish(backend, 'made')
     if (said(backend, FETCHES) > 1) report.problems.push('it fetched the textures more than once')
-    const { problems, ...made } = packsAfterUpdate(there, packFiles(dir), packs.map(p => p.sha1), !older && done)
+    const { problems, ...made } = packsAfterUpdate(there, packFiles(dir), packs.map(p => p.sha1), !written)
     report.packs = made
     report.problems.push(...problems, ...cutShort(folder).map(f => `${f} isn't what its name says`))
     for (const protocol of protocols) report.runs.push(await dropIn({ protocol, port, backend, packs, logDir, log, name: 'Ended', on18: true }))
