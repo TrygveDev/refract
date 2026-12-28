@@ -84,6 +84,9 @@ packets. What is left:
 - **A horse's copper or netherite armor looks like leather armor in its color** from 1.14 to 1.21.1. Nothing mends it: the game draws a horse's armor by the item alone, leather is the only one that takes a color, and a trim,
   which is how the player's own gets its picture, isn't drawn on a horse. *Read in the jars.*
 - **Copper and netherite armor say "Dyed" below their name** up to 1.12.2. Nothing mends it: the game writes that line for the same number it colors the leather by, and hides it for nothing else. *Read in the jars.*
+- **The recipe book shows what a recipe takes as stand-ins with the pack too** from 1.13 to 1.21.1. What comes out of it is itself. *Read in code.* Start: `write_ingredient` in `engine/steps/s767_768/recipes.calx`, which
+  writes an item without its look. An item with one wouldn't be the item the game counts in the inventory, so that has to be looked at first. And who takes the pack in the middle of a visit keeps the book as it was until
+  they join again, on every version. *Read in code.*
 - **A hotbar saved in creative mode forgets enchantments in full boxes** if it was saved while many boxes were in sight and is loaded
   on another day. *Read in code.* Why is in [MAPPINGS](MAPPINGS.md), "Creative stacks".
 - **A creative player who picks an item off a frame** on 1.21.3 or older gets it without what the version doesn't know. The game
@@ -139,7 +142,7 @@ packets. What is left:
 - **Slow Falling begins late** up to 1.12.2. The player is told of it once they fall, which is there two moves later on a line of 100 ms: from a ledge five blocks high they come down about two thirds of a
   second sooner than on 26.4.1, and from 25 blocks as late (*its own game*, scene `falls.json`). 1.8 begins only 2.3 blocks down, since what is told then could take the next jump from who has just landed. To begin
   sooner Refract would have to know the ground before the player.
-- **The shapes an older game has of its own blocks** stay as they are: 69 on 1.8, 30 from 1.9 to 1.12.2, 26 on 1.13, 21 on 1.14 and 1.15 and 5 on 1.16 ([counted](../BLOCKS.md#why-the-rest-acts-otherwise)). More than half
+- **The shapes an older game has of its own blocks** stay as they are: 69 on 1.8, 24 from 1.9 to 1.12.2, 26 on 1.13, 21 on 1.14 and 1.15 and 5 on 1.16 ([counted](../BLOCKS.md#why-the-rest-acts-otherwise)). More than half
   differ by their outline alone, such as flowers, crops, stems, fire and a cactus. What a player aims at and bumps into is part of the game, which goes by the block it is shown, so only another block in its place would have
   another shape, and it would look like that other block.
 - **Most newer blocks that act otherwise have a shape no older game has.** On 1.13.2 241 blocks act otherwise with the pack, and for only 35 of them that game has a state of the very same shape for each of theirs. None of those can be lent (*measured* by `tools/blocks/shapes.bin`):
@@ -182,6 +185,9 @@ packets. What is left:
 
 - **Small blocks an older game has less of, in another pose.** Players who crouch, swim or glide are taken to stand
   (`engine/steps/s777_778/obstacles.calx`), so one who crawls under a hanging lantern is led around it. *Read in code.*
+- **A small block an older game lacks puts the player back where there is no room over it**, such as a lantern on 1.13.2 or a candle on 1.16.5 under a ceiling two blocks up. A 26.4.1 player stops there. Refract knows only these blocks and not
+  the ceiling, so it first takes the player over the block. After one put back the way goes around it. In a tunnel one block wide there is no such way, and the player is put back 5 to 8 times in three seconds while they walk against it. *Measured* in Mojang's 1.8.9
+  to 1.16.5, at 0, 100 and 200 ms. Start: `Obstacles.place`, which would have to know the blocks around.
 - **Who is made larger is put back at a door too low for them** up to 1.20.4, seven to eight times while they walk against it (*measured* in Mojang's games). The attribute `scale` came with 1.20.5, and an older
   game takes its own player to be 1.8 blocks high, so it walks in where the server doesn't let them. Only a command or a plugin makes a player larger. A step could stop them at the door as it does before small blocks
   (`obstacles`), if it knew every block around them.

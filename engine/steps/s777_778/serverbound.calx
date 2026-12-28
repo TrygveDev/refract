@@ -225,9 +225,9 @@ pub struct Arrived {}
 
 impl Handler<Store> for Arrived {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        _ = try ctx.r.varint()
+        let id = try ctx.r.varint()
         let place = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
-        ctx.store.obstacles.put(some(place))
+        ctx.store.obstacles.arrive(id, place)
         ctx.store.coats.went(place)
         ctx.pass()
         try lay(mut ctx)

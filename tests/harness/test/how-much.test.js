@@ -168,6 +168,7 @@ test('how blocks act is told from the shapes of both games', () => {
   assert.ok(!on(754, 'poppy')?.includes('touch')) // it breaks at one click everywhere
   assert.equal(on(498, 'lantern'), undefined) // 1.14's own
   assert.deepEqual(on(340, 'cobblestone_wall'), ['outline'])
+  for (const gate of ['oak_fence_gate', 'poplar_fence_gate']) assert.deepEqual([47, 110, 210, 316, 340, 404].map(id => on(id, gate)), [['outline'], undefined, undefined, undefined, undefined, undefined]) // 1.9 lowers one between walls by itself
   assert.equal(on(754, 'infested_stone'), undefined) // sent as plain stone, engine/textures/alike.calx
   assert.deepEqual([47, 340, 578, 735].map(id => goesAs(id, 'iron_chain')), ['nether_brick_fence', 'iron_bars', 'iron_bars', 'iron_chain']) // from there too
   for (const [id, found] of acts) for (const name of ['stone', 'oak_planks', 'air']) assert.ok(!found.has(name), `${name} on ${id}`)
