@@ -1254,9 +1254,9 @@ From 0.2.0 to `main` of 22 December, where #348 had changed every pack, 30 were 
 it. The server waits for that before it lets them in, and a game leaves that hears nothing for 30 seconds, so the longest
 silence each bot met is measured.
 
-`--standstill 1.8.9,1.9.4,1.11,1.12.2` is about [games that read nothing while they load a pack](LEGACY_TEXTURES.md#2-other-packs-refusals-and-failures). Two bots of each version say that they have the server's pack and are silent from then on.
-One wakes up after 45 seconds, answers all it was asked, and must still be there 35 seconds later. The other never does, and the server must let it go, but not before a minute is over. All at once that takes 95 seconds. Without
-`standstill.calx` all eight were gone after 31 to 34 seconds, and with it four stay and four are let go after 75 (28 December, Calcite 1.0.2, on Windows). The nightly plays it on 1.9.4 and 1.12.2.
+`--standstill 1.8.9,1.9.4,1.11,1.12.2` is about [games that read nothing while they load a pack](LEGACY_TEXTURES.md#2-other-packs-refusals-and-failures). Two bots of each version say that they have Refract's pack, 3 seconds before the server's next question, and from
+then on they neither read nor send. One wakes up after 25 seconds, answers what it was asked, and must still be there 35 seconds later. The other never does, and the server must let it go within 33 seconds. Without `standstill.calx` all eight
+were gone after 18 seconds, and with it four stay and four are let go after 30 (28 December, Calcite 1.0.2, on Windows). The nightly plays it on 1.9.4 and 1.12.2.
 
 ```sh
 bash tests/harness/plugins/build.sh pack

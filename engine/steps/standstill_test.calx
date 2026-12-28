@@ -107,7 +107,7 @@ fn the_server_has_its_answer_while_the_client_loads_a_pack() ! Error {
         let (fourth, still) = p.asked(5000 + ANSWERED - 1, 4000)
         let (fifth, on_its_own) = p.asked(5000 + ANSWERED, 5000)
         assert(loading and still, "{client}: it loads the pack")
-        assert(not on_its_own, "{client}: a minute is over, and nobody knows whether it is still there")
+        assert(not on_its_own, "{client}: its time is over, and nobody knows whether it is still there")
         // It wakes up and answers all it finds.
         assert(not p.answers(third, 3000) and not p.answers(fourth, 4000) and p.answers(fifth, 5000), "{client}: late answers")
         let (last, again) = p.asked(9000, 6000)

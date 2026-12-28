@@ -107,9 +107,11 @@ there, and a newer item would look like the owner's number 50. So the plugin rea
 - **A game up to 1.12.2 reads nothing while it loads a pack.** Its main thread loads it as one of its tasks and holds the lock of their list until it is done, and the thread that reads the
   connection needs that lock for nearly every packet (*read in the jars* of 1.8, 1.8.9, 1.9, 1.9.4, 1.11.2, 1.12 and 1.12.2, and *seen* in Mojang's own 1.9.2, 1.11 and 1.12.2, whose network thread was blocked in every
   thread dump until the pack was loaded, run 52264278827). The server asks every 15 seconds whether the player is there and removes one who hasn't answered when it is time to ask again. So a slow computer was thrown out for the pack: 1.11 on
-  a machine of GitHub's that needed over 20 seconds (run 52255659682). Now Refract gives the server its answer from the player's yes until a minute after the game says that it has the pack
-  (`engine/steps/s340_393/standstill.calx`). A game that fetches the pack for the first time says so when the download is done, which is when it begins to load it. This goes for the server's own pack too. A player whose connection
-  is gone without a word is let go a minute later than usual at the latest: 75 seconds after the pack, where it was 31 (`textures.js --standstill`, on Calcite 1.0.2). From 1.13 on the list has no lock, and the game answers while it loads.
+  a machine of GitHub's that needed over 20 seconds (run 52255659682). Now Refract gives the server its answer from the player's yes until 30 seconds after the game says that it has the pack
+  (`engine/steps/s340_393/standstill.calx`). A game that fetches the pack for the first time says so when the download is done, which is when it begins to load it. **More than 30 seconds are still too many:**
+  Calcite also lets go whoever it has read nothing from for that long, whatever a plugin answers (`READ_TIMEOUT_NS` in its `src/server/network.calx`, 1.0.0 to 1.0.2 and the newest). So a game has 30 seconds, where it had 15 to 30
+  by when the last question came. The server's own pack comes before the player is in, so there the first question that goes unanswered comes 15 seconds into the load, and it was 30 before. A player whose connection is gone without a word
+  is let go after those 30 seconds (`textures.js --standstill`, on Calcite 1.0.2). From 1.13 on the list has no lock, and the game answers while it loads.
 - **It can cost the server's own pack later.** Up to 1.16.5 a remembered no is given to every later pack of
   that server without asking. With `require-resource-pack=true` Calcite then removes the player. This
   can only happen if the operator adds a pack after players have said no to Refract's.

@@ -7,22 +7,24 @@
 /// 1.11 on one of GitHub's machines, which had no graphics card, after 20 seconds (run 52255659682).
 ///
 /// So the server is answered at once from the client's word that it takes a pack, and the client's own answer to the same question ends here. That goes for
-/// the server's own pack as for Refract's, and for a minute at most:
+/// the server's own pack as for Refract's, and for 30 seconds at most:
 ///
 /// | The client says | What it does then |
 /// |---|---|
 /// | that it takes the pack | It fetches it, or loads it if it has it already |
-/// | that it has loaded it | One it had is loaded by now. One it has just fetched it starts to load: it says so when the download is done (`downloadResourcePack`, same jars). The minute starts anew |
+/// | that it has loaded it | One it had is loaded by now. One it has just fetched it starts to load: it says so when the download is done (`downloadResourcePack`, same jars). The 30 seconds start anew |
 /// | no, or that it couldn't fetch it | It plays |
 ///
-/// After that minute the server decides as ever. So a player whose connection is gone without a word is let go a minute later than usual at the latest.
+/// More would change nothing: Calcite also lets go whoever it has read nothing from for 30 seconds, whatever a plugin answers (`READ_TIMEOUT_NS` in its
+/// `src/server/network.calx`, 1.0.0 to 1.0.2 and the newest). So a game may stand still for 30 seconds, where it was 15 to 30 by when the last question came,
+/// and a player whose connection is gone without a word is let go after those 30.
 /// The server believes meanwhile that the client answers within no time, which the list of players shows as a fast connection.
 ///
 /// From 1.13 on that list has no lock, and the client answers while it loads (1.13, 1.13.1 and 1.13.2 jars).
 module steps.s340_393.standstill
 
-/// How long the server is answered after the client's last word about a pack, in ticks: a minute.
-pub const ANSWERED: i64 = 1200
+/// How long the server is answered after the client's last word about a pack, in ticks: 30 seconds.
+pub const ANSWERED: i64 = 600
 
 // The client's word about a pack.
 const LOADED: i32 = 0

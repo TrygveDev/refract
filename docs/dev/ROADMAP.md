@@ -57,7 +57,7 @@ What somebody saw who looked at whole evenings in Mojang's own games, worst firs
   stand-in's item by itself, and tells the server only when it finds one (`Minecraft.pickBlock`, 1.21.3 jar). *Read in code.* So nobody hears of the click, and there is nothing to put right. In creative it says what it took, and there `engine/picks.calx` puts it
   right. Still a stand-in there: a block picked with the control key held, which comes with what is in it, and one picked while swimming or gliding, when
   the eyes are lower than the plugin takes them to be.
-- **A game from 1.9 to 1.13.2 stands still about twice as long as with 0.3.0 while it loads the pack**, the first time for 5 to 18 seconds on a slow computer ([numbers](LEGACY_TEXTURES.md#6-size-and-time)). Nobody is thrown out for it any more. *Measured.* Most of what
+- **A game from 1.9 to 1.13.2 stands still about twice as long as with 0.3.0 while it loads the pack**, the first time for 5 to 18 seconds on a slow computer ([numbers](LEGACY_TEXTURES.md#6-size-and-time)). A game up to 1.12.2 that needs more than 30 seconds loses the connection, as Calcite waits no longer for a sign of life. *Measured.* Most of what
   came is the sheets of newer mobs, of which a model uses a quarter. Cut down to the corner that is used they and the windows would take 2.0 times 2048x1024 to 1.5, and with only the parts that are used, laid side by side, to less than 1. Every model of a mob then has to know where its part went.
   Start: `painted` in `tools/textures/mobs.js`, `squared` in `engine/textures/picture.calx`.
 - **A pack of the server's own over 25 MB**, or over what the owner has set, 50 at most, goes to players on 1.20.2 and older without the newer textures. Why, and how smaller ones are joined, is in

@@ -112,7 +112,7 @@ Players get the pack from your server, on the address and port they play on.
 - The game asks them once. Who says no, or whose download fails, plays on and is never kicked for it. From 1.17 to 1.20.2 the game asks
   a player whose download failed whether to go on: *Proceed* is the right answer.
 - What the server sends waits for the answer, 30 seconds at most.
-- Up to 1.13.2 the game stands still while it loads the pack, for a few seconds, and on a slow computer for 20 or more. Nobody loses the connection for that.
+- Up to 1.13.2 the game stands still while it loads the pack, for a few seconds, and on a slow computer for 20 or more. A player on 1.12.2 or older loses the connection if it takes more than 30.
 - The game remembers a no for your server, for every later pack too. The player changes it by editing the server in their list.
 - From 1.9 on, many newer blocks, such as stairs, doors and signs, are drawn with something Refract lays over them: displays, or on 1.9 to
   1.19.3 armor stands nobody sees. Only the nearest get one, up to 1.19.3 those within 32 blocks, and the others look like the closest old block. On 1.12.2 one that faces a way, such as a copper door that opens,
