@@ -268,7 +268,6 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Husk | kind (1.10 to 1.10.2); shaking before it is a drowned, shaking before it is a frostbite (1.10 to 1.12.2) |
 | Illusioner | celebrating (1.12 to 1.13.2) |
 | Jungle Boat | shaking over bubbles (1.9 to 1.12.2) |
-| Magma Cube | baby (1.8 to 26.1.2) |
 | Mooshroom | colour (1.8 to 1.13.2) |
 | Oak Boat | shaking over bubbles (1.8 to 1.12.2) |
 | Painting | picture (1.8 to 1.18.2) |
@@ -277,7 +276,6 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Salmon | size (1.13 to 1.20.4) |
 | Shulker | colour (1.9 to 1.10.2) |
 | Skeleton Horse | armour (1.8 to 1.21.10); saddle (1.11 to 1.21.4) |
-| Slime | baby (1.8 to 26.1.2) |
 | Small Fireball | item (1.8 to 1.13.2) |
 | Snowball | item (1.8 to 1.13.2) |
 | Splash Potion | item (1.8 to 1.8.9) |
@@ -366,7 +364,6 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Spruce Boat | shaking over bubbles (1.8 to 1.8.9) |
 | Spruce Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
 | Strider | shivering, saddle (1.8 to 1.15.2) |
-| Sulfur Cube | baby (1.8 to 26.1.2) |
 | Text Display | size, turning, alignment, background, shadow and see-through letters (1.8 to 1.19.3) |
 | Trader Llama | colour (1.8 to 1.10.2) |
 | Trident | glint (1.8 to 1.12.2) |
