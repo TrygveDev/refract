@@ -20,6 +20,8 @@ import step.{MEMORY, NO_MEMORY}
 import steps.all.{step_between}
 import steps.s316_335.store.{make}
 import steps.s777_778.armor.{own_leather}
+import steps.s777_778.coats.{BARRIER}
+import steps.s777_778.maps.{FALLING_BLOCK}
 import steps.s777_778.numbers.{go_past_numbers, numbers_of}
 import steps.s777_778.packs.{BEING_MADE, MADE_WITHIN, PACK, joined_message, ready_message, sheets_answer, wake_message}
 import steps.s777_778.plates.{carrier, standing}
@@ -598,6 +600,72 @@ fn a_chunk_in_one_piece_has_the_coats_it_has_step_by_step() {
         let (whole, steps) = (with_coats(client, false), with_coats(client, true))
         assert(whole.any(|p| p.starts_with("map_chunk ")) and whole.any(|p| p.starts_with("spawn_entity ")), "{client}: {whole.map(|p| p[..p.len().min(60)]).join(", ")}")
         assert(whole == steps, "{client}")
+    }
+}
+
+// Block state `state` falls as entity `id`, over the block at 2, 20 and 1.
+fn falls(rig: mut Rig, id: i32, state: i32) -> List<String> {
+    var w = Writer.new()
+    w.varint(id)
+    w.uuid(Uuid { most: 1, least: i64(id) })
+    w.varint(FALLING_BLOCK)
+    for v in [2.5, 20.0, 1.5] { w.f64(v) }
+    // Its speed, three angles, and the block.
+    for _ in 0..4 { w.u8(0) }
+    w.varint(state)
+    rig.out = Output.new()
+    return rig.server("spawn_entity", w)
+}
+
+@test
+fn a_block_that_falls_has_its_coat_with_it() ! Error {
+    for client in protocols().filter(|p| p >= 764 and p < 778) {
+        let coats = looks_for(client).coats
+        let plain = below(client, Registry.BlockState)
+        var rig = rig_in_a_world(client)
+        _ = rig.server("chunk_batch_start", Writer.new())
+        _ = rig.answer(LOADED)
+        // The chunk it falls in, of which only the start is read here (`early`).
+        var chunk = Writer.new()
+        for _ in 0..2 { chunk.i32(0) }
+        _ = rig.server("map_chunk", chunk)
+        // Stone, a sulfur spike and an icicle.
+        for (n, state) in [1, 35710, 35650].enumerate() {
+            let entity = 40 + i32.wrap(n)
+            let count = usize.wrap(coats.count(state))
+            let told = falls(mut rig, entity, state)
+            assert(rig.out.problems.is_empty() and told[0] == "spawn_entity" and told.len() == (if count == 0 { 1 } else { count * 2 + 2 }), "{client}: {told}")
+            // What falls there is the last number of the packet, but for the speed behind it up to 1.21.8. Nothing is seen of a barrier.
+            var end = Writer.new()
+            end.varint(plain[usize.wrap(if count == 0 { state } else { BARRIER })])
+            if client < 773 { for _ in 0..3 { end.i16(0) } }
+            let first = to_hex(rig.out.body(rig.out.to_client[0usize]))
+            assert((count == 0 and state != 1) or first.ends_with(to_hex(end.into_bytes())), "{client}: {state} falls as {first}")
+            var riders = List<i32>()
+            if count > 0 {
+                assert(told[told.len() - 1] == "set_passengers", "{client}: {told}")
+                var r = Reader.new(rig.out.body(rig.out.to_client[told.len() - 1]))
+                assert((try r.varint()) == entity)
+                for _ in 0..(try r.varint()) { riders.push(try r.varint()) }
+                assert(riders.len() == count and r.left() == 0)
+            }
+            // They go with it.
+            var gone = Writer.new()
+            gone.varint(1)
+            gone.varint(entity)
+            rig.out = Output.new()
+            _ = rig.server("entity_destroy", gone.copy())
+            assert(rig.out.problems.is_empty() and rig.out.to_client.len() == (if count == 0 { 1 } else { 2 }), "{client}: {state}: {rig.names()}")
+            if count == 0 { continue }
+            var r = Reader.new(rig.out.body(rig.out.to_client[1usize]))
+            for one in 0..(try r.varint()) { assert((try r.varint()) == riders[usize.wrap(one)]) }
+        }
+        // There is an end to how many it is shown at once.
+        if coats.count(35710) == 0 { continue }
+        for n in 0..70 {
+            let told = falls(mut rig, 100 + n, 35710).len()
+            assert((told > 1) == (n < 64), "{client}: {n}")
+        }
     }
 }
 
