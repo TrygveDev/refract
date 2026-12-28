@@ -417,7 +417,7 @@ export function match (blocks, spare, now, protocol) {
     return null
   }
 
-  // What nobody else wants goes to those that began with fewer looks than they have.
+  // What nobody else wants goes to those that began with fewer looks than they have. A crop keeps its ages all the same, as more people aim at one than count the sides of a clump.
   const more = entry => {
     const others = new Set(shown.filter(s => s !== entry).flatMap(s => s.looks.map(l => l.carrier)))
     const before = entry.looks
@@ -427,13 +427,16 @@ export function match (blocks, spare, now, protocol) {
       const list = free.get(kindOf(carrier))
       if (!list.includes(carrier)) list.push(carrier)
     }
-    for (const [n, b] of [entry.block, ...fewer(entry.block).slice(0, -1)].entries()) {
-      const found = pick(b, true)
-      if (found.why) continue
-      take(found.looks)
-      return Object.assign(entry, found, { fewer: n > 0 })
+    const aged = [...free].filter(([, list]) => protocol >= KEEPS && list[0]?.goes)
+    for (const [kind] of aged) free.set(kind, [])
+    let [found, n] = [null, 0]
+    for (const [i, b] of [entry.block, ...fewer(entry.block).slice(0, -1)].entries()) {
+      [found, n] = [pick(b, true), i]
+      if (!found.why) break
     }
-    take(before)
+    for (const [kind, list] of aged) free.set(kind, list)
+    if (!found.why) Object.assign(entry, found, { fewer: n > 0 })
+    take(found.why ? before : found.looks)
   }
 
   // Frees a carrier for the look of `option`, and gives what undoes that, or null if nobody can move.
