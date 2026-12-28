@@ -240,7 +240,7 @@ test('what a pack lacks is found', () => {
 })
 
 const jar = files => {
-  const texts = new Map(Object.entries(files).map(([f, json]) => [`models/${f}.json`, JSON.stringify(json)]))
+  const texts = new Map(Object.entries(files).map(([f, json]) => [`${f.startsWith('items/') ? '' : 'models/'}${f}.json`, JSON.stringify(json)]))
   return { has: f => texts.has(f), read: f => Buffer.from(texts.get(f)), json: f => JSON.parse(texts.get(f)) }
 }
 
@@ -284,6 +284,22 @@ test('what is made of a model that has changed shape since gets the newer one', 
   assert.equal(files.files.get('assets/minecraft/models/block/b.json').kind, 1)
 })
 
+test('a spear is drawn charged for somebody the server says so of, and for the player while the button is down', () => {
+  const hand = { type: 'minecraft:model', model: 'minecraft:item/iron_spear_in_hand' }
+  const held = { rotation: [0, 0, 0], translation: [0, 0, 0], scale: [1, 1, 1] }
+  const files = new Files(jar({
+    'item/spear_in_hand': { parent: 'item/generated', display: Object.fromEntries(['first', 'third'].flatMap(p => ['right', 'left'].map(h => [`${p}person_${h}hand`, held]))) },
+    ...Object.fromEntries(['generated', 'iron_spear', 'iron_spear_in_hand'].map(name => [`item/${name}`, {}])),
+    'items/iron_spear': { model: { type: 'minecraft:select', property: 'minecraft:display_context', cases: [{ when: ['gui'], model: { type: 'minecraft:model', model: 'minecraft:item/iron_spear' } }], fallback: hand } }
+  }), jar({ 'item/generated': {} }), 769)
+  files.spearDefinition('iron_spear', 'minecraft:item/iron_spear_in_hand')
+  const [[name, { edits: [[, , said]] }]] = [...files.files].filter(([name]) => name.includes('/items/'))
+  assert.equal(name, 'assets/minecraft/items/iron_spear.json')
+  const { property, on_true: others, on_false: { property: selected, on_true: mine, on_false: rests } } = JSON.parse(said)
+  assert.deepEqual([property, others.model, selected, rests], ['minecraft:using_item', 'refract:item/iron_spear_charged', 'minecraft:selected', hand])
+  assert.deepEqual([mine.property, mine.keybind, mine.on_true.model, mine.on_false], ['minecraft:keybind_down', 'key.use', 'refract:item/iron_spear_own', hand])
+})
+
 // Where the display `held` of a model puts the point `p`, as games from 1.9 on turn it: around z first, then y, then x.
 const placed = ({ rotation, translation = [0, 0, 0], scale }, p) => {
   const [a, b, c] = rotation.map(n => n * Math.PI / 180)
@@ -297,7 +313,7 @@ const near = (a, b, how) => a.forEach((n, i) => assert.ok(Math.abs(n - b[i]) < 0
 
 test('a spear is held upright in a game that does not lift the arm for it, and has a picture for a slot and one for the hand', () => {
   const held = (rotation, more = {}) => ({ rotation, translation: [0, 2, 2], scale: [1.7, 1.7, 0.85], ...more })
-  const model = { gui_light: 'front', parent: 'item/generated', display: { firstperson_righthand: held([-20, 90, -35]), firstperson_lefthand: held([-20, -90, 35]), thirdperson_righthand: held([5, 270, -40]), thirdperson_lefthand: held([5, -270, 40]) } }
+  const model = { gui_light: 'front', parent: 'item/generated', display: { firstperson_righthand: held([-20, 90, -35], { translation: [3.13, 2, 0.13] }), firstperson_lefthand: held([-20, -90, 35], { translation: [3.13, 2, 0.13] }), thirdperson_righthand: held([5, 270, -40]), thirdperson_lefthand: held([5, -270, 40]) } }
   const newest = jar({ 'item/spear_in_hand': model, 'item/generated': {} })
   const turned = (protocol, how) => {
     const files = new Files(newest, jar({ 'item/generated': {} }), protocol)
@@ -324,18 +340,27 @@ test('a spear is held upright in a game that does not lift the arm for it, and h
       near(placed(as(how), upright(ours)), placed(as(display[hand]), theirs), hand)
     }
   }
-  // Somebody else who charges points it where they look, in an arm raised by 54 degrees and turned inward by 30, as with a shield.
-  const charged = turned(769, 'charged').display
+  // Who charges points it where they look. The arm of somebody else is raised by 54 degrees and turned inward by 30, as with a shield, and the player's own by 18.
+  const [charged, own] = ['charged', 'own'].map(how => turned(769, how).display)
   assert.deepEqual(charged.firstperson_righthand, display.firstperson_righthand)
   const turn = ([a, b], angle) => [a * Math.cos(angle) - b * Math.sin(angle), a * Math.sin(angle) + b * Math.cos(angle)]
-  for (const [hand, as, inward] of [['right', d => d, -30], ['left', inLeft, 30]]) {
-    const { rotation } = as(charged[`thirdperson_${hand}hand`])
-    // From the end to the tip. An item lies in a hand turned around, and by a quarter.
-    let [x, y, z] = placed({ rotation, scale: [1, 1, 1] }, [8 - 100 * Math.SQRT1_2, 8 + 100 * Math.SQRT1_2, 8])
-    ;[x, z] = [-x, -z]
-    ;[y, z] = turn([y, z], -Math.PI / 2 - 54 * Math.PI / 180)
-    ;[z, x] = turn([z, x], inward * Math.PI / 180)
-    near([x / 1000, y / 1000, z / 100], [0, 0, -1], `charging, ${hand}`)
+  for (const [hand, as, out] of [['right', d => d, 1], ['left', inLeft, -1]]) {
+    for (const [how, raised, inward] of [[charged, 54, 30], [own, 18, 0]]) {
+      const { rotation } = as(how[`thirdperson_${hand}hand`])
+      // From the end to the tip. An item lies in a hand turned around, and by a quarter.
+      let [x, y, z] = placed({ rotation, scale: [1, 1, 1] }, [8 - 100 * Math.SQRT1_2, 8 + 100 * Math.SQRT1_2, 8])
+      ;[x, z] = [-x, -z]
+      ;[y, z] = turn([y, z], -Math.PI / 2 - raised * Math.PI / 180)
+      ;[z, x] = turn([z, x], -out * inward * Math.PI / 180)
+      near([x / 1000, y / 1000, z / 100], [0, 0, -1], `charging, ${hand}, ${raised}`)
+    }
+    // Before the player's eyes the newest game turns it by a quarter and then forward by 65 degrees, and has it a little farther out.
+    for (const corner of [[0, 16, 8], [16, 0, 8], [16, 16, 8]]) {
+      let [x, y, z] = placed(as(display[`firstperson_${hand}hand`]), corner)
+      ;[z, x] = turn([z, x - 2.4 * out], out * Math.PI / 2)
+      ;[y, z] = turn([y - 1.6, z], -65 * Math.PI / 180)
+      near(placed(as(own[`firstperson_${hand}hand`]), corner), [x + 4 * out, y + 1.6, z], `the player's own, ${hand}`)
+    }
   }
   // No game takes a model that reaches farther.
   assert.ok(SPEAR.elements.every(e => [...e.from, ...e.to].every(n => n >= -16 && n <= 32)))
