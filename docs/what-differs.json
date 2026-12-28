@@ -15,6 +15,7 @@
   {"up_to": "1.21.8", "from": "1.9", "what": "with the pack, the lid of a copper chest stays shut while somebody looks into it", "how": "read in code"},
   {"up_to": "1.21.5", "what": "a dialog the server opens is a book with words to click, and what has to be typed is written in the chat", "how": "measured"},
   {"up_to": "1.21.3", "what": "in survival, a middle click on a newer block doesn't take it in hand", "how": "read in code"},
+  {"up_to": "1.21.1", "from": "1.9", "what": "a charge with a spear ends one to two seconds after the button is let go if the player stands still", "how": "measured"},
   {"up_to": "1.21.1", "from": "1.9", "what": "without the pack, the game doesn't show anybody charging a spear", "how": "read in code"},
   {"up_to": "1.21.1", "from": "1.14", "what": "a horse's copper or netherite armor looks like leather armor in the color of it", "how": "measured"},
   {"up_to": "1.21.1", "from": "1.20", "what": "copper armor with a trim looks like leather armor dyed like copper with it, and the player's own boots like iron ones", "how": "measured"},
