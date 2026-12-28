@@ -64,7 +64,10 @@ export default {
         const apartFrom = seated === row.as
         // 1.8 has one seat in a boat, so the player and the chest get one each (`engine/steps/s047_107/seats.calx`).
         const besideChest = what === 'oak_chest_boat' && ctx.protocol < 107
-        const on = () => apartFrom || besideChest ? (besideChest ? /slime/i : /armor_?stand/i).test(mounts.known.get(mounts.riding)?.type) : mounts.riding === id
+        // Who rides a nautilus sits on a small horse on the squid, from 1.20.5 on (`engine/steps/s773_774/ridden.calx`).
+        const onHorse = what === 'nautilus' && ctx.protocol >= 766 && ctx.protocol < 774
+        const between = besideChest ? /slime/i : onHorse ? /skeleton_?horse/i : apartFrom ? /armor_?stand/i : null
+        const on = () => between ? between.test(mounts.known.get(mounts.riding)?.type) : mounts.riding === id
         if (!await ctx.until(on, 2000)) { ctx.problem(`${what}, shown as ${row.as}: a right click doesn't get the player on it`); await this.away(ctx, selector); continue }
         await ctx.idle(200)
         if (mounts.seat !== 0) ctx.problem(`${what}: the player has seat ${mounts.seat + 1}, and the first one steers`)
@@ -100,7 +103,7 @@ export default {
         const seat = mounts.riding
         if (!on()) ctx.problem(`${what}: the player is no longer on it`)
         else if (!await ride(ctx, { shift: true }, () => mounts.riding === null, 2000)) ctx.problem(`${what}: the sneak key doesn't get the player off`)
-        else if ((apartFrom || besideChest) && !await ctx.until(() => !mounts.position(seat), 1000)) ctx.problem(`${what}: the seat of its rider is left when they are off`)
+        else if (between && !await ctx.until(() => !mounts.position(seat), 1000)) ctx.problem(`${what}: the seat of its rider is left when they are off`)
         if (what === 'happy_ghast') await this.back(ctx, mounts, where)
         await ride(ctx, {}, () => true, 100)
         await this.away(ctx, selector)

@@ -12,8 +12,10 @@ module steps.s773_774.clientbound
 import nbt.tag.{Form, copy, write}
 import std.nbt.{Tag}
 import step.{Ctx, Handler}
+import steps.s773_774.ridden
+import steps.s773_774.ridden.{BYTE, FLOAT, HEALTH, MOB_FLAGS, NO_AI, SADDLE, sits_on_a_horse}
 import steps.s773_774.spears.{is_spear}
-import steps.s773_774.store.{Anger, PLAYER, Store, ZOMBIE_NAUTILUS, is_anger, keeps, new_mount}
+import steps.s773_774.store.{Anger, Nautilus, PLAYER, Store, ZOMBIE_NAUTILUS, is_anger, keeps, new_mount}
 import types.item.{SetOf}
 import types.metadata
 import types.particle.{particle}
@@ -115,6 +117,8 @@ impl Handler<Store> for Login {
         let id = try ctx.r.i32()
         ctx.store.entities.insert(id, PLAYER)
         ctx.store.player = id
+        ctx.store.nautiluses.clear()
+        ctx.store.ridden = none
         ctx.pass()
     }
 }
@@ -130,6 +134,7 @@ impl Handler<Store> for SpawnEntity {
         try ctx.r.copy_to(mut ctx.w, 16usize)
         let kind = try ctx.r.varint()
         ctx.store.entities.insert(id, kind)
+        if new_mount(kind) { ctx.store.nautiluses.insert(id, Nautilus {}) }
         ctx.w.varint(try ctx.store.down.ids.entity(kind))
         ctx.r.copy_rest_to(mut ctx.w)
     }
@@ -141,12 +146,49 @@ pub struct RemoveEntities {}
 impl Handler<Store> for RemoveEntities {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let n = try ctx.r.count(MAX_LIST)
+        var thrown = false
         for _ in 0usize..n {
             let id = try ctx.r.varint()
             _ = ctx.store.entities.remove(id)
             _ = ctx.store.anger.remove(id)
             _ = ctx.store.names.remove(id)
+            _ = ctx.store.nautiluses.remove(id)
+            if ctx.store.ridden == some(id) { thrown = true }
         }
+        ctx.pass()
+        if thrown { ridden.leave(mut ctx) }
+    }
+}
+
+/// `set_passengers`: the client's own player rides a nautilus on a horse (`ridden`).
+pub struct Passengers {}
+
+impl Handler<Store> for Passengers {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let vehicle = try ctx.r.varint()
+        var riders = List<i32>()
+        for _ in 0usize..(try ctx.r.count(MAX_LIST)) { riders.push(try ctx.r.varint()) }
+        if not ridden.sit(mut ctx, vehicle, riders) { ctx.pass() }
+    }
+}
+
+/// `entity_update_attributes` (vanilla `update_attributes`): only watched, for how large a nautilus is and how much health it can have.
+pub struct Attributes {}
+
+impl Handler<Store> for Attributes {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        let id = try ctx.r.varint()
+        if ctx.store.nautiluses.contains(id) { try ridden.grow(mut ctx, id) }
+    }
+}
+
+/// `update_view_position` (vanilla `set_chunk_cache_center`): only watched.
+pub struct Center {}
+
+impl Handler<Store> for Center {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.store.chunk = (try ctx.r.varint(), try ctx.r.varint())
         ctx.pass()
     }
 }
@@ -179,6 +221,20 @@ impl Handler<Store> for EntityMetadata {
         loop {
             let entry = try metadata.next(mut ctx.r) else break
             if entry.index == NAME_TAG and new_mount(kind) { try name_tag(mut ctx, entity) }
+            if entry.index == HEALTH and entry.serializer == FLOAT and new_mount(kind) {
+                let health = try ctx.r.f32()
+                ctx.w.u8(HEALTH)
+                ctx.w.varint(FLOAT)
+                ctx.w.f32(health)
+                ridden.heal(mut ctx, entity, health)
+                continue
+            }
+            if entry.index == MOB_FLAGS and entry.serializer == BYTE and new_mount(kind) and sits_on_a_horse(ctx.words.client) {
+                ctx.w.u8(MOB_FLAGS)
+                ctx.w.varint(BYTE)
+                ctx.w.u8((try ctx.r.u8()) | NO_AI)
+                continue
+            }
             if not keeps(kind, entry.index) {
                 var scrap = Writer.new()
                 try metadata.value(ctx.store.down, entry.serializer, mut ctx.r, mut scrap)
@@ -534,7 +590,8 @@ pub struct SetEquipment {}
 
 impl Handler<Store> for SetEquipment {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.w.varint(try ctx.r.varint())
+        let who = try ctx.r.varint()
+        ctx.w.varint(who)
         loop {
             let slot = try ctx.r.u8()
             ctx.w.u8(slot)
@@ -542,7 +599,9 @@ impl Handler<Store> for SetEquipment {
             let spear = try spear_next(mut ctx)
             var stack = Writer.new()
             try ctx.store.down.slot(mut ctx.r, mut stack)
-            ctx.w.raw(if spear and (slot & 0x7F) < 2 { try charges(stack.into_bytes()) } else { stack.into_bytes() })
+            let bytes = stack.into_bytes()
+            if (slot & 0x7F) == SADDLE and ctx.store.nautiluses.contains(who) { ridden.saddle(mut ctx, who, bytes[0] != 0) }
+            ctx.w.raw(if spear and (slot & 0x7F) < 2 { try charges(bytes) } else { bytes })
             if (slot & 0x80) == 0 {
                 break
             }
