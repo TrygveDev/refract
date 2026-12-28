@@ -4,7 +4,7 @@
 import { covers, seen } from './coats.js'
 import { apart, atRest, missed } from './facts.js'
 import { resolve } from './files.js'
-import { opened } from './match.js'
+import { opened, posts } from './match.js'
 import { FLAT, partsOfLine } from './old.js'
 import { partsOf } from './states.js'
 
@@ -26,6 +26,17 @@ function looseVine (states, newest) {
   return loose ? [{ carrier: { ...loose, as: newest(loose.id), by: 'vine', ids: [loose.id], twins: new Map() }, bits: 'block/weeping_vines_plant' }] : []
 }
 
+// A rod that hangs down and was just struck, for what is as thin as an icicle. It is as one that wasn't but for the white it is drawn in for eight ticks (`LightningRodBlock.onLightningStrike`, 1.21.8 jar), and is
+// shown as that. From 1.21.9 on there are rods with wax to lend, and icicles go on those.
+function struckRod (states, newest) {
+  if (states.some(s => s?.block === 'waxed_lightning_rod')) return []
+  const rod = (powered, wet) => states.find(s => s?.block === 'lightning_rod' && s.props.facing === 'down' && s.props.powered === powered && s.wet === wet)
+  return [false, true].flatMap(wet => {
+    const [struck, idle] = [rod('true', wet), rod('false', wet)]
+    return struck ? [{ carrier: { ...struck, to: idle.id, as: newest(struck.id), by: 'struck rod' }, bits: 'block/icicle_side' }] : []
+  })
+}
+
 /**
  * Takes one carrier of each kind in EMPTY out of `spare`: { spare, empty: [{ carrier, bits }] }. `states` are all of the client's, and `newest` gives the newest game's state that comes down to one. Up to 1.12.2 there are so few that otherwise none would be left. As
  * a carrier an empty sapling shows one block, and under coats it does so for a hundred. Of what can stand in water it takes a dry one and a wet one.
@@ -35,7 +46,7 @@ export function setAside (spare, states = [], newest = () => undefined) {
     const carrier = spare.find(c => c.facts.class === of && !!c.wet === wet && !c.is.solid && !c.only && (!type || c.props.type === type))
     return carrier ? [{ carrier, ...how }] : []
   }))
-  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...looseVine(states, newest)] }
+  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...looseVine(states, newest), ...struckRod(states, newest)] }
 }
 
 // A player steps onto what is this high without a jump. So where the block is no higher than that and stands on the ground, one that is wider stops nobody either. The server puts back who walks into
@@ -159,7 +170,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
       if (open && (!one.carrier || s.wet !== look.wet)) continue
       const bump = apart(real.collision, is.collision)
       const lifts = [real, is].every(({ collision }) => collision.some(box => box[1] === 0) && collision.every(box => box[4] <= STEP))
-      if (!open && ((worse(bump[0], free) && (one.carrier || !shorter(real.collision, is.collision))) || (!lifts && worse(bump[1], Math.max(more, 0.05))))) continue
+      if (!open && ((worse(bump[0], free) && (one.carrier ? posts(real.collision, is.collision) === undefined : !shorter(real.collision, is.collision))) || (!lifts && worse(bump[1], Math.max(more, 0.05))))) continue
       const past = missed(atRest(real), atRest(is))
       if (!open && past > Math.max(0.5, aside)) continue
       if (s.wet !== look.wet && nows.some(n => s.wet !== n.wet)) continue
