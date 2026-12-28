@@ -81,6 +81,7 @@ place(bone) = place(on) + turn(on) * joint
 | leg, the other leg | x is `cos(steps * 0.6662) * speed * 1.4`, and the same with a minus |
 | arm, the other arm | the same without the 1.4, unless the mob does something else with them |
 | goggles | they are up on a harness, and come down while somebody rides |
+| tentacle | x is how far a squid spreads them |
 
 `steps` and `speed` are what every game counts for a mob that walks (`WalkAnimationState`): each tick `speed` goes 0.4 of the way to four times the blocks walked in the tick, 1 at most, and `steps` grows by it. A baby's `steps` count three times.
 
@@ -105,6 +106,11 @@ A `fox` has it in its mouth, on armor stands only, as each game with displays ha
 The third is a `cube`, which is a sulfur cube. It gets higher and narrower when it jumps, and lower and wider when it lands (`leaps`, `spring` and `taller` in `likeness.calx`, by `AbstractCubeMob.tick`). The server says with every step
 whether a mob is on the ground. And it shows **what it has inside**: the block it has swallowed comes as what it wears on its body, and with one there it has the look 1. The inner layer of that look has no models and the number 0 (`INSIDE`).
 Its shape only says where the block is, and the display there gets the server's own stack, which goes through all steps as any other item does. So a block the player's game doesn't have looks as it does everywhere else.
+
+**A squid** has no walk but strokes (`Swim` in `likeness.calx`, by `Squid.aiStep`). One takes 27 ticks: the tentacles spread and close, and then nothing of it moves until the server says that the next one begins (status 19).
+Its body leans to where it swims, by the steps the server sends, and it turns around itself. All of that goes around a point half a block above its feet, and a quarter for a young one (`afloat`, by `SquidRenderer.setupRotations`). It doesn't
+fall over when it dies. A glow squid shines, and is dark for five seconds after a hit: that is a look of its own, and the server counts the ticks. The game lets it grow bright again bit by bit in the last ten ticks, and here it does so at once, halfway.
+How fast a stroke goes is a little different for each squid, by its number, and here all have the usual pace.
 
 **A walk of its own** is an animation in Mojang's code: a class with the angles and places of each part at some points in time, which the model lays over the way the mob stands. `shapes.animation` follows that code as it follows
 the boxes, and `bones.walk_of` reads the animation at 16 points of a round, so a server has nothing to work out but a place between two of them:
@@ -132,7 +138,7 @@ sixteenths of a block if the part is moved as well, as those of a wolf that sits
 
 **Mobs only games before 1.19.4 lack**, such as a fox on 1.13.2 or a piglin on 1.15.2, are in the same lists, and `since` says from which version on a game has them. No pack for displays has them. Each part is an armor stand there, so a mob
 has as few as it can: a piglin's ears and a fox's tail hardly move, and are on the head and the body.
-Two stay as they were, because the game has one of the same shape already: a glow squid is a squid up to 1.16.5, and a cat an ocelot up to 1.13.2.
+A cat stays an ocelot up to 1.13.2, because the game has that one in the same shape already.
 A tropical fish is one of 3072, in two shapes, each with six patterns and two colors out of sixteen. A layer with a `color` has its picture in that color. The game makes nine in ten of its fish one of 22 kinds
 (`TropicalFish.COMMON_VARIANTS`), and those have a look. Each of the others goes as the one most like it (`Likenesses.nearest`): the color of its body counts most, then that of its pattern, then its shape.
 
