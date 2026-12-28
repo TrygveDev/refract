@@ -253,9 +253,10 @@ list of handlers that are not `same` or `rename`. If that list is empty the pack
 with the new ID and its body untouched. Entries are built per `(C, S)` pair and shared between
 connections.
 
-A packet that does meet handlers jumps from one to the next (`Legs`), and all the pipeline asks about it at a node lies in one row
-there (`Stop`). A handler sends by name, and `Node.places` says where a name is. An entity's movement comes hundreds of times a second for
-each player, and with many of them on a server every table it reads beyond those has left the processor's cache.
+A packet that does meet handlers goes from one place where something happens to it to the next, and past all the others (`Legs`). Those
+places lie in the order a packet comes to them (`Legs.stops`), and all the pipeline asks at one is in a small row (`Stop`), with where the next one
+is while the whole chain is in one state. A handler sends by name, and `Node.places` says where a name is. An entity's movement comes hundreds of
+times a second for each player, and with many of them on a server every table it reads beyond those has left the processor's cache.
 
 What looks at a server's packet before the steps do (stand-ins' names, notes on stacks, what the player digs with, picks, mounts, sounds)
 has a bit in `Routes.looks`, which says for each ID who wants it. `Translator.enter` reads that number once and calls only those. A packet

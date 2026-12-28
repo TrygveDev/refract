@@ -28,7 +28,7 @@ import types.heads.{give_id}
 import types.inside.{Held}
 import types.json_text.{stored_json, stored_page}
 import types.modifiers.{has_word}
-import types.rules.{FLAT_FROM, Names}
+import types.rules.{FLAT_FROM, Names, Said}
 import types.patch.{WITHIN}
 import types.substitute.{rarity_color, has_enchantments, json_name, mark, stand_in, step_named}
 import wire.{MAX_STRING, Reader, Writer}
@@ -833,6 +833,7 @@ fn predicates(s: Store, r: mut Reader) -> List<Tag> ! Error {
     let n = try r.count(MAX_LIST)
     let names = Names.on(s.client, 766)
     var all: List<String> = []
+    var said = Said {}
     for _ in 0usize..n {
         if try r.present() {
             let v = try r.varint()
@@ -842,10 +843,10 @@ fn predicates(s: Store, r: mut Reader) -> List<Tag> ! Error {
                     all.push("#{tag}")
                 } else {
                     let old = Names.on(s.client, 765)
-                    for block in try s.tagged(tag) { add(old.of(block), mut all) }
+                    for block in try s.tagged(tag) { old.say(block, mut said, mut all) }
                 }
             } else {
-                for _ in 0..(v - 1) { add(names.of(try r.varint()), mut all) }
+                for _ in 0..(v - 1) { names.say(try r.varint(), mut said, mut all) }
             }
         }
         if try r.present() {
@@ -869,12 +870,6 @@ fn predicates(s: Store, r: mut Reader) -> List<Tag> ! Error {
         }
     }
     return all.map(|name| Tag.String(name.copy()))
-}
-
-fn add(names: own List<String>, all: mut List<String>) {
-    for name in names {
-        if not all.contains(name) { all.push(name.copy()) }
-    }
 }
 
 // A `HolderSet` (1.20.6 `ByteBufCodecs.holderSet`): 0 and a tag name, or the count plus one
