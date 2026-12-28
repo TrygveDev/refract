@@ -3,9 +3,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { colourOf, howMuch, lowest, percent, protocolsOf, rowsOf } from '../lib/how-much.js'
-import { blocks } from '../../../tools/textures/data.js'
+import { blocks, stateOf } from '../../../tools/textures/data.js'
 import { known, mostMet } from '../../../tools/blocks/met.mjs'
-import { goesAs, outOfReach } from '../lib/block-acts.js'
+import { goesAs, outOfReach, sentAs } from '../lib/block-acts.js'
 import { blocksPage, everyBlock } from '../lib/block-acts-page.js'
 import { bots, familyRows, holds, inShort, page, sentencesFor, share, shortTable, whatDiffers, withTable, wordsFor } from '../lib/compatibility-page.js'
 import { chart } from '../lib/compatibility-chart.js'
@@ -176,6 +176,17 @@ test('how blocks act is told from the shapes of both games', () => {
   const text = blocksPage(acts)
   assert.match(text, /\| 1\.8 to 1\.13\.2 \| .*`lantern`/)
   assert.doesNotMatch(text, /undefined|NaN/)
+})
+
+test('a chain goes as bars with their arms along it, as wet as it is', () => {
+  const pairs = sentAs(340)
+  assert.equal(pairs.length, 9 * 6)
+  for (const [chain, bars] of pairs) {
+    const [[name, { axis, waterlogged }], [as, arms]] = [stateOf(chain), stateOf(bars)]
+    assert.match(name, /(iron|copper)_chain$/)
+    const along = side => String({ x: ['east', 'west'], y: [], z: ['north', 'south'] }[axis].includes(side))
+    assert.deepEqual([as, { ...arms }], ['iron_bars', { ...arms, waterlogged, ...Object.fromEntries(['north', 'east', 'south', 'west'].map(side => [side, along(side)])) }])
+  }
 })
 
 test('a block nobody there can aim at is named, and counts as one that acts otherwise', () => {

@@ -1909,7 +1909,7 @@ fn a_chain_is_iron_bars_where_a_lone_one_is_as_thin() ! Error {
         var rig = Rig.new(client, "newer_textures = false\nnewer_textures_1_8 = false\nnewer_textures_1_8_message = false")
         rig.login()
         for chain in [10394, 10442] {
-            for (i, bars) in [10119, 10136, 10116].enumerate() {
+            for (i, bars) in [10119, 10136, 10124].enumerate() {
                 let state = chain + i32.wrap(i) * 2
                 let shown = if client >= 107 and client < 735 { bars } else { state }
                 assert(rig.block(state) == ["block_change"] and (try rig.shown()) == plain[usize.wrap(shown)], "{client}: {state}")
