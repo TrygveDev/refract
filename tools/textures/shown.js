@@ -89,7 +89,7 @@ export function shownOn (protocol, table = fs.readFileSync(TABLE)) {
       return {
         first: block, pattern, model: worn ? item * MOST_USES + model : model, states: states.map(s => s.models),
         // Under a chest there is its stand-in, and something else only while its lid is up.
-        under: states.map(({ code, models }) => models.some(n => wayOf(n) === LID) ? 0 : unders[(code >> 4) - 1] ?? 0), near: states.map(({ code }) => (code & 1) === 1)
+        under: states.map(({ code, models }) => models.some(n => wayOf(n) === LID) ? 0 : unders[(code >> 5) - 1] ?? 0), near: states.map(({ code }) => (code & 1) === 1)
       }
     })
     const under = coats.flatMap(c => c.under.map((as, i) => [c.first + i, as])).filter(p => p[1])
