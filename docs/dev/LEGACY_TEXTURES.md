@@ -823,6 +823,11 @@ sent. All of it is in the top step, in 26.4's IDs. The steps below pass the carr
 block. `ctx.hold` and `ctx.release` (`engine/hold.calx`) keep packets back until the answer is there. The
 marks and names of stand-in items are those of `engine/types/patch.calx`.
 
+**Where the player is waits too.** The server's `position` is among what is kept back. From 1.17 on a game already has its world by then: it falls from where every player begins, and
+sends 27 to 530 moves from there while it loads the pack (*seen*, run 52285311610). The server takes no place from them, but the direction, and sends that along when it repeats the `position` after a second. So
+who joined again looked north on 1.17 to 1.21.3, and straight ahead in a boat up to 1.21.8. Such moves stay in the engine now, until the game has answered the `position` (`Placed` in `hold.calx`).
+Without the pack no game sends one (ten versions, run 52284328633).
+
 **Who comes while the packs are made** waits for theirs. Asked for the address, Calcite says then that there is no such pack. The step in the engine holds
 the world back all the same (`ctx.await_pack()`), and the connection asks the plugin's global part, which knows how far the chain is (`stands` in
 `making.calx`). It says at once whether the pack is being made. As soon as that player's pack is served it sends them the address, and the offer goes out as usual. After ten seconds, or if the chain has ended, it sends

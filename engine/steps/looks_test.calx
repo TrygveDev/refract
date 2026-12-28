@@ -176,6 +176,15 @@ impl Rig {
         return self.names().filter(|n| n != "transaction")
     }
 
+    // A move of the client's.
+    fn moves(mut self, name: str, yaw: f32, pitch: f32) {
+        var w = Writer.new()
+        if name != "look" { for v in [8.5, 20.0, 8.5] { w.f64(v) } }
+        if name != "position" { for v in [yaw, pitch] { w.f32(v) } }
+        w.u8(1)
+        _ = self.does(name, w)
+    }
+
     // The texts of the chat messages in the last output.
     fn chat(self) -> String {
         var all = String()
@@ -480,8 +489,8 @@ fn a_client_that_says_no_gets_the_usual_stand_ins() ! Error {
     }
 }
 
-// A chunk with coated blocks for a client that has the pack, and what comes with it.
-fn with_coats(client: i32, step_by_step: bool) -> List<String> {
+// A client from 1.20.2 on that takes the pack, in a world 48 blocks high.
+fn rig_in_a_world(client: i32, step_by_step: bool = false) -> Rig {
     var rig = Rig.new(client, ON)
     if step_by_step { rig.t.diagnose() }
     rig.t.set_state(State.Configuration)
@@ -497,6 +506,43 @@ fn with_coats(client: i32, step_by_step: bool) -> List<String> {
     _ = rig.setup("registry_data", worlds)
     rig.t.set_state(State.Play)
     rig.login()
+    return rig
+}
+
+@test
+fn who_waits_for_the_pack_moves_only_once_they_know_where_they_are() {
+    // 1.20.4, 1.21.3, whose answer begins with the move, and 1.21.8.
+    for client in [765, 768, 772] {
+        var rig = rig_in_a_world(client)
+        var to = Writer.new()
+        to.varint(1)
+        for v in [8.5, 20.0, 8.5, 0.0, 0.0, 0.0] { to.f64(v) }
+        for v in [37.0f32, 25.0f32] { to.f32(v) }
+        to.i32(0)
+        assert(rig.server("position", to).is_empty())
+        _ = rig.server("chunk_batch_start", Writer.new())
+        // It falls from where every player begins, and looks north.
+        rig.moves("position", -180.0f32, 0.0f32)
+        rig.moves("position_look", -180.0f32, 0.0f32)
+        rig.moves("look", -180.0f32, 0.0f32)
+        assert(rig.out.to_server.is_empty(), "{client}")
+        assert(rig.answer(LOADED).contains("position"), "{client}")
+        // This one was on its way.
+        rig.moves("position", -180.0f32, 0.0f32)
+        assert(rig.out.to_server.is_empty(), "{client}")
+        var confirm = Writer.new()
+        confirm.varint(1)
+        if client == 768 { rig.moves("position_look", 37.0f32, 25.0f32) }
+        _ = rig.does("teleport_confirm", confirm)
+        if client != 768 { rig.moves("position_look", 37.0f32, 25.0f32) }
+        rig.moves("position", 37.0f32, 25.0f32)
+        assert(not rig.out.to_server.is_empty(), "{client}")
+    }
+}
+
+// A chunk with coated blocks for a client that has the pack, and what comes with it.
+fn with_coats(client: i32, step_by_step: bool) -> List<String> {
+    var rig = rig_in_a_world(client, step_by_step)
     _ = rig.server("chunk_batch_start", Writer.new())
     _ = rig.answer(LOADED)
     var at = Writer.new()
