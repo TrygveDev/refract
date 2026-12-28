@@ -98,7 +98,6 @@ packets. What is left:
 - **What a furnace, a blast furnace or a smoker makes of a newer item is red in the recipe book** from 1.17 to 1.20.4 though the player has it, such as charcoal for who has logs of pale oak. A click on it works. Up to 1.20.4 the game
   counts no stack with a name, so it is told of a recipe that takes newer items a second time without those (`engine/steps/s767_768/makeable.calx`). From 1.17 on it hides a recipe to cook that takes nothing (`Recipe.isIncomplete`, 1.17.1 jar). *Read in the jars.*
 - **A recipe is white in the recipe book for who has what stands in for a newer item it takes**, such as bricks for copper ingots, on every version older than the item. A click shows what is missing. The game compares the item alone. *Read in the jars.*
-- **Who takes the pack in the middle of a visit keeps the recipe book as it was** until they join again, on every version. *Read in code.*
 - **A hotbar saved in creative mode forgets enchantments in full boxes** if it was saved while many boxes were in sight and is loaded
   on another day. *Read in code.* Why is in [MAPPINGS](MAPPINGS.md), "Creative stacks".
 - **A creative player who picks an item off a frame** on 1.21.3 or older gets it without what the version doesn't know. The game

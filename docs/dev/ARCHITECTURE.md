@@ -332,7 +332,8 @@ A step can also say that a packet may wait (`Ctx.to_client_later`). Calcite give
 a player's whole recipe book is written anew by up to 40 steps. So are the advancements. Those of the recipes, which
 the game never shows, end in step s772_773, but a data pack can have a thousand of its own. So `engine/later.calx` keeps it and
 takes it a few steps further in each call, up to `later.WORK` bytes, while other packets pass it.
-It leaves in the `Output` of a later packet, whichever way that one goes. What the server tells of
+It leaves in the `Output` of a later packet, whichever way that one goes. A player who stands still says one thing a second, and every recipe there is
+takes some thirty calls, so while something is left the engine asks for a turn of its own in every tick (`Output.wakes_each`). What the server tells of
 the recipe book, of advancements and of its commands goes that way from where it enters the chain
 (`pipeline.IN_STAGES`). An operator's commands are 35 KB, and more with every plugin. The list of recipes goes that way
 too: it has only 4 KB, but each recipe makes a stack that every step reads and writes anew. How much of a call one byte
