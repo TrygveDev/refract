@@ -21,6 +21,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - **A mannequin's name and the line below it stand where they do in the newest game** on 1.19.4 to 1.21.8. A name that is only for who aims at the figure shows then, on 1.8 to 1.21.8.
 - **A mannequin has the skin of the player it was named after**, on 1.8 to 1.21.8 too. When the server knows only a name or a UUID, Refract asks Mojang for the skin, as a newer game does by itself.
 - **Icicles look like icicles** on 1.19.4 to 1.21.8 too. They were dripstone there.
+- **Icicles and sulfur spikes that fall look like themselves** on 1.19.4 to 1.21.8 with the pack, and sulfur spikes up to 26.1.2. They were dripstone on their way down.
 
 ## Picture
 
