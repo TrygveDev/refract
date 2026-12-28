@@ -90,11 +90,6 @@ fn has_block(name: String, client: i32) -> bool { return has("block.minecraft", 
 
 fn has_item(name: String, client: i32) -> bool { return has("item.minecraft", name, client) or has_block(name, client) }
 
-// A pack's own enchantments are among the entries themselves.
-fn has_enchantment(name: String, client: i32) -> bool {
-    return not name.starts_with("minecraft:") or has("enchantment.minecraft", name, client)
-}
-
 // The keys have an attribute's name as 1.21.2 has it. In 1.21.1 it has a word in front, which the steps put there.
 fn has_attribute(name: String, client: i32) -> bool {
     return match find("attribute.name.{plain(name)}", client) {
@@ -274,7 +269,7 @@ fn block_state(value: Tag, client: i32) -> Tag? {
 
 fn enchantment(entry: own Tag, client: i32) -> Tag {
     var out = entry
-    for (key, there) in [("supported_items", has_item), ("primary_items", has_item), ("exclusive_set", has_enchantment)] {
+    for (key, there) in [("supported_items", has_item), ("primary_items", has_item)] {
         if let set = out.get(String(key)) { _ = out.insert(String(key), without_unknown(set, client, there)) }
     }
     if let Tag.List(slots) = out.get(String("slots")) {
@@ -449,8 +444,9 @@ fn an_enchantment_names_only_what_the_client_has() {
     let entry = compound([("supported_items", things), ("primary_items", text("minecraft:ice_ball")), ("exclusive_set", Tag.List([text("minecraft:lunge"), text("my:own"), text("minecraft:sharpness")])), ("slots", Tag.List([text("saddle"), text("mainhand")]))])
     let old = snbt("enchantment", entry, 769)
     assert(old.contains("supported_items:[\"minecraft:mace\",\"minecraft:oak_log\"]") and old.contains("primary_items:[]"), old)
-    assert(old.contains("exclusive_set:[\"my:own\",\"minecraft:sharpness\"]") and old.contains("slots:[\"mainhand\"]"), old)
-    assert(snbt("enchantment", entry, 777).contains("saddle") and snbt("enchantment", entry, 777).contains("lunge"))
+    // Those it can't be with are among the entries themselves.
+    assert(old.contains("exclusive_set:[\"minecraft:lunge\",\"my:own\",\"minecraft:sharpness\"]") and old.contains("slots:[\"mainhand\"]"), old)
+    assert(snbt("enchantment", entry, 777).contains("saddle"))
     let by_tag = compound([("supported_items", text("#minecraft:enchantable/mace"))])
     assert(snbt("enchantment", by_tag, 767) == by_tag.to_snbt())
 }

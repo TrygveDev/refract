@@ -4,7 +4,7 @@ module steps.s773_774.store
 import mappings.lookup.{Registry, load}
 import steps.s773_774.mount.{Mount}
 import steps.s773_774.spears.{Spears}
-import types.ids.{Ids, by_name}
+import types.ids.{Ids}
 import types.item.{Items}
 
 /// Entity type IDs in 1.21.11 (registry report). The four new types sit among the others, so
@@ -16,12 +16,6 @@ pub const PARCHED: i32 = 97
 pub const WOLF: i32 = 148
 pub const ZOMBIE_NAUTILUS: i32 = 152
 pub const PLAYER: i32 = 155
-
-/// The enchantments 1.21.11 added (registry reports, and the server's own `enchantment`
-/// registry in the 1.21.11 capture). `lunge` uses enchantment effect types 1.21.10 doesn't have
-/// (`post_piercing_attack`, `apply_impulse`, `apply_exhaustion`), so a 1.21.10 client couldn't
-/// read its entry; it isn't sent down.
-const NEW_ENCHANTMENTS: [str; 1] = ["minecraft:lunge"]
 
 /// An anger end the client was told about as a remaining time, to say "no longer angry" when the
 /// game time passes it.
@@ -75,31 +69,6 @@ pub fn serve(store: mut Store, client: i32) {
     store.spears.guards = client < 107
 }
 
-/// Whether 1.21.10 gets enchantment `name`.
-pub fn sent_down(name: String) -> bool {
-    for e in NEW_ENCHANTMENTS {
-        if name == e {
-            return false
-        }
-    }
-    return true
-}
-
-impl Store {
-    /// Sets the enchantment maps both ways from the server's `enchantment` registry, in its
-    /// order.
-    pub fn enchantments(mut self, names: List<String>) {
-        var kept = List<String>()
-        for n in names {
-            if sent_down(n.copy()) {
-                kept.push(n.copy())
-            }
-        }
-        self.down.ids.maps.value.enchantments = some(by_name(names, kept))
-        self.up.ids.maps.value.enchantments = some(by_name(kept, names))
-    }
-}
-
 /// Whether metadata index `index` of an entity of 1.21.11 type `kind` (-1 if unknown) goes to the
 /// client. Three of the four new types show as one that shares less than all their entries (the mapping
 /// data: nautilus and zombie nautilus as a squid, parched as a skeleton), which gets only those
@@ -134,13 +103,8 @@ fn new_entities_keep_only_what_their_fallback_shares() {
 }
 
 @test
-fn lunge_is_left_out_of_the_enchantment_maps() ! Error {
-    var s = new_store()
-    s.enchantments("minecraft:knockback minecraft:lunge minecraft:looting".split(" "))
-    assert((try s.down.ids.enchantment(0)) == some(0))
-    assert((try s.down.ids.enchantment(1)) == none)
-    assert((try s.down.ids.enchantment(2)) == some(1))
-    assert((try s.up.ids.enchantment(1)) == some(2))
+fn a_new_effect_shows_as_one_the_client_has() ! Error {
+    let s = new_store()
     // Breath of the nautilus (39) shows as water breathing (12).
     assert((try s.down.ids.effect(39)) == 12 and (try s.down.ids.effect(5)) == 5)
 }

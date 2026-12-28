@@ -25,7 +25,7 @@
 module words.readable
 
 import std.nbt.{Tag, parse_snbt}
-import words.lookup.{Known, find}
+import words.lookup.{Known, NAMES_ENCHANTMENTS, find}
 
 /// 1.12, the first with `keybind` contents.
 const KEYBINDS_FROM: i32 = 335
@@ -294,7 +294,7 @@ fn component(name: String, value: Tag, client: i32) -> Tag? {
             let Tag.Compound(levels) = value else return none
             var out = LinkedMap<String, Tag>()
             for (k, v) in levels {
-                if has("enchantment.minecraft.{plain(k)}", client) {
+                if client >= NAMES_ENCHANTMENTS or has("enchantment.minecraft.{plain(k)}", client) {
                     out.insert(k.copy(), v.copy())
                 }
             }
@@ -623,7 +623,7 @@ fn an_item_the_client_lacks_is_described() {
 fn an_item_keeps_the_components_the_client_reads() {
     let sword = #"{text:"a",hover_event:{action:"show_item",id:"minecraft:diamond_sword",count:1,components:{"minecraft:custom_name":"S","minecraft:enchantments":{"minecraft:lunge":1,"minecraft:sharpness":5},"minecraft:weapon":{},"!minecraft:lore":{},"minecraft:container":[{slot:0,item:{id:"minecraft:iron_spear",count:1}},{slot:1,item:{id:"minecraft:mace",count:1,components:{"minecraft:glider":{}}}}]}}}"#
     let got = shown(sword, 768)
-    let wanted = #"{text:"a",hover_event:{action:"show_item",id:"minecraft:diamond_sword",count:1,components:{"minecraft:custom_name":"S","minecraft:enchantments":{"minecraft:sharpness":5},"!minecraft:lore":{},"minecraft:container":[{slot:1,item:{id:"minecraft:mace",count:1}}]}}}"#
+    let wanted = #"{text:"a",hover_event:{action:"show_item",id:"minecraft:diamond_sword",count:1,components:{"minecraft:custom_name":"S","minecraft:enchantments":{"minecraft:lunge":1,"minecraft:sharpness":5},"!minecraft:lore":{},"minecraft:container":[{slot:1,item:{id:"minecraft:mace",count:1}}]}}}"#
     assert(got == parse(wanted).to_snbt(), got)
 }
 
@@ -633,8 +633,8 @@ fn a_dialog_describes_an_item_the_client_lacks() {
     assert(shown(dialog, 774) == parse(dialog).to_snbt())
     let got = shown(dialog, 773)
     assert(got.contains(#""item.minecraft.iron_spear""#) and got.contains(#""New""#) and not got.contains("minecraft:item"), got)
-    let one = #"{type:"minecraft:notice",title:"Shop",body:{type:"minecraft:item",item:{id:"minecraft:stone",components:{"minecraft:enchantments":{"minecraft:lunge":1}}}}}"#
-    assert(not shown(one, 773).contains("lunge"))
+    let one = #"{type:"minecraft:notice",title:"Shop",body:{type:"minecraft:item",item:{id:"minecraft:stone",components:{"minecraft:use_effects":{}}}}}"#
+    assert(not shown(one, 773).contains("use_effects"))
     // Not a dialog's.
     assert(shown(#"{body:"text"}"#, 773) == parse(#"{body:"text"}"#).to_snbt())
 }
