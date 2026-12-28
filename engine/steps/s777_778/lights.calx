@@ -1,0 +1,237 @@
+/// The light of newer blocks up to 1.13.2, for step s777_778: cave vines with berries, which such a game is shown as a flower, or a campfire, which it is shown as a slab.
+///
+/// A chunk brings its light, so there it is right. But a game works out by itself what light a block gives that changes, and takes it from the block it is
+/// shown. So vines stayed dark when they grew berries, and a campfire gave no light at all. `gen.lights` has the blocks and how far that shows. When one of them
+/// is put anywhere the client gets the light around it once more, as the server has it.
+///
+/// These games have light only with a chunk, so they get the chunks around it anew (`Ctx.resend_chunk`), at once for the first and then once a second, however many
+/// blocks there were. While it goes on, as with a lamp on a clock, the time between grows to five seconds.
+///
+/// That is only for what the client takes for darker than it is (`DARK`). A chunk that comes in place of the one it has makes it go
+/// over all the light in there within some minutes (`Chunk.enqueueRelightChecks` in the 1.12.2 jar), and it starts from the air and from what it takes for a lamp. So a torch that should be a candle
+/// is as bright as a torch again, and the campfire's light stays.
+///
+/// With the pack a few candles are such a dark block too, as what lies under their model is a sapling (`coats`). Until the model is there the client has a torch in its place, and it works
+/// the light out again when that becomes a sapling. So it gets the chunk once more then (`OUT`), which brings the sapling with the light (`Laid.load_again`).
+///
+/// A newer game could be sent the light alone, which takes a call Calcite doesn't have yet (https://github.com/ellipog/calcite/pull/1799).
+module steps.s777_778.lights
+
+import gen.lights.{DARK, MARKED, OUT}
+import wire.{Position}
+
+/// So many ticks lie between two times that a game gets chunks for their light, and at most so many after some times in a row.
+const PAUSE: i64 = 20
+const LONGEST: i64 = 100
+
+/// What is around some blocks whose light the client doesn't know, all of them in one box.
+pub struct Glow {
+    low: Position = Position { x: 0, y: 0, z: 0 }
+    high: Position = Position { x: 0, y: 0, z: 0 }
+    /// How far from them the light can be another. None if there are no blocks.
+    reach: i32 = 0
+}
+
+pub struct Lights {
+    /// The client's protocol.
+    client: i32 = 0
+    /// When the client last got chunks for their light, how long it is until it may again, and those it gets next.
+    since: i64 = 0
+    pause: i64 = PAUSE
+    waits: List<(i32, i32)> = []
+}
+
+enum Table { Dark, Out }
+
+/// How many blocks away a client of protocol `client` has another light than the server for the block state `state` (26.4), or 0 if `table` has none for it.
+fn reach_in(table: Table, client: i32, state: i32) -> i32 {
+    if state < 0 or usize.wrap(state >> 6) >= MARKED.len() or (MARKED[usize.wrap(state >> 6)] >> (state & 63)) & 1 == 0 { return 0 }
+    var (low, high) = (0usize, match table {
+        Table.Dark => DARK.len(),
+        Table.Out => OUT.len(),
+    })
+    while low < high {
+        let middle = (low + high) / 2usize
+        if run_at(table, middle).0 <= state { low = middle + 1usize } else { high = middle }
+    }
+    if low == 0usize { return 0 }
+    let (first, count, since, until, reach) = run_at(table, low - 1usize)
+    return if state < first + count and client >= since and client <= until { reach } else { 0 }
+}
+
+/// One run of a table. A slice of one would be a copy of all of it.
+fn run_at(table: Table, i: usize) -> (i32, i32, i32, i32, i32) {
+    return match table {
+        Table.Dark => DARK[i],
+        Table.Out => OUT[i],
+    }
+}
+
+impl Glow {
+    fn add(mut self, at: Position, reach: i32) {
+        if self.reach == 0 {
+            self = Glow { low: at, high: at, reach: reach }
+            return
+        }
+        self.low = Position { x: self.low.x.min(at.x), y: self.low.y.min(at.y), z: self.low.z.min(at.z) }
+        self.high = Position { x: self.high.x.max(at.x), y: self.high.y.max(at.y), z: self.high.z.max(at.z) }
+        self.reach = self.reach.max(reach)
+    }
+
+    /// The chunks the light comes to, by x and z. It gets one less with each block along any axis.
+    fn chunks(self) -> List<(i32, i32)> {
+        var out = List<(i32, i32)>()
+        if self.reach == 0 { return out }
+        for x in (self.low.x - self.reach) >> 4..((self.high.x + self.reach) >> 4) + 1 {
+            for z in (self.low.z - self.reach) >> 4..((self.high.z + self.reach) >> 4) + 1 {
+                if away(self.low.x, self.high.x, x) + away(self.low.z, self.high.z, z) <= self.reach { out.push((x, z)) }
+            }
+        }
+        return out
+    }
+}
+
+/// How many blocks lie between the blocks `low` to `high` and the chunk `chunk` along one axis.
+fn away(low: i32, high: i32, chunk: i32) -> i32 {
+    return (chunk * 16 - high).max(low - chunk * 16 - 15).max(0)
+}
+
+impl Lights {
+    pub fn serve(mut self, client: i32) { self.client = client }
+
+    /// The client is in another world, with no chunks yet.
+    pub fn leave(mut self) { self.waits.clear() }
+
+    /// The block at `at` is `state` now, one of those that change together, for `glow`.
+    pub fn set(self, glow: mut Glow, at: Position, state: i32) {
+        let reach = reach_in(Table.Dark, self.client, state)
+        if reach > 0 { glow.add(at, reach) }
+    }
+
+    /// The chunks the client gets now for the blocks in `glow`, at the tick `now`.
+    pub fn shine(mut self, glow: Glow, now: i64) -> List<(i32, i32)> {
+        if glow.reach == 0 { return [] }
+        self.wait_for(glow)
+        return self.rest(now)
+    }
+
+    fn wait_for(mut self, glow: Glow) {
+        for at in glow.chunks() { if not self.waits.contains(at) { self.waits.push(at) } }
+    }
+
+    /// How far the light of the block `state` comes, if the client takes it away once it is told of what lies under its coat. Else 0.
+    pub fn lost(self, state: i32) -> i32 { return reach_in(Table.Out, self.client, state) }
+
+    /// The client is told of what lies under such a coat at `at`: the chunks around it wait to be sent.
+    pub fn covered(mut self, at: Position, reach: i32) { self.wait_for(Glow { low: at, high: at, reach: reach }) }
+
+    /// The chunks the client gets now, at the tick `now`, of those that wait for it.
+    pub fn rest(mut self, now: i64) -> List<(i32, i32)> {
+        let gone = now - self.since
+        if self.waits.is_empty() or gone < self.pause { return [] }
+        // What waited until now, or came right after, is one of a row.
+        self.pause = if gone < self.pause + PAUSE * 2 { (self.pause * 2).min(LONGEST) } else { PAUSE }
+        self.since = now
+        let all = self.waits.copy()
+        self.waits.clear()
+        return all
+    }
+}
+
+// In 26.4: a candle (one, lit and dry), cave vines with berries and without, a lightning rod, and stone.
+const CANDLE: i32 = 27283
+const BERRIES: i32 = 35723
+const PICKED: i32 = 35724
+const ROD: i32 = 35450
+const STONE: i32 = 1
+
+fn spot(x: i32, y: i32, z: i32) -> Position { return Position { x: x, y: y, z: z } }
+
+fn dark(client: i32, state: i32) -> i32 { return reach_in(Table.Dark, client, state) }
+
+@test
+fn a_block_whose_light_the_client_knows_is_nothing_to_it() {
+    for client in [47, 404] {
+        assert(dark(client, STONE) == 0 and dark(client, -1) == 0 and dark(client, 1 << 30) == 0, "{client}")
+        // Only what it takes for dark: vines on every version, also picked, as their two stand-ins are as dark as each other, and never a rod, which shines there.
+        assert(dark(client, BERRIES) == 13 and dark(client, PICKED) == 13 and dark(client, ROD) == 0, "{client}")
+    }
+    // A candle where the pack has it as a plant.
+    assert(dark(47, CANDLE) == 0 and dark(107, CANDLE) > 0)
+    // The newer games get their light another way.
+    for state in [CANDLE, BERRIES, PICKED, ROD] { assert(dark(477, state) == 0 and dark(754, state) == 0, "{state}") }
+    var l = Lights { client: 340 }
+    var glow = Glow {}
+    l.set(mut glow, spot(0, 0, 0), STONE)
+    assert(l.shine(glow, 100).is_empty())
+}
+
+@test
+fn light_comes_as_far_as_the_blocks_reach() {
+    var glow = Glow {}
+    glow.add(spot(8, 70, 8), 5)
+    // In the middle of a chunk it stays there.
+    assert(glow.chunks() == [(0, 0)])
+    // At a corner the chunk across it is two blocks away.
+    var corner = Glow {}
+    corner.add(spot(-16, 65, 31), 2)
+    assert(corner.chunks() == [(-2, 1), (-2, 2), (-1, 1), (-1, 2)], "{corner.chunks()}")
+    var near = Glow {}
+    near.add(spot(-16, 65, 31), 1)
+    assert(near.chunks() == [(-2, 1), (-1, 1), (-1, 2)], "{near.chunks()}")
+    // Many at once are one box.
+    near.add(spot(40, -60, 31), 1)
+    assert(near.chunks().len() == 9usize, "{near.chunks().len()}")
+}
+
+@test
+fn chunks_come_once_a_second() {
+    var l = Lights { client: 404 }
+    var glow = Glow {}
+    l.set(mut glow, spot(8, 70, 8), BERRIES)
+    let first = l.shine(glow, 100)
+    assert(first.len() == 5usize and first.contains((0, 0)), "{first.len()}")
+    // The next wait for each other.
+    assert(l.shine(glow, 101).is_empty())
+    var beside = Glow {}
+    l.set(mut beside, spot(24, 70, 8), BERRIES)
+    assert(l.shine(beside, 119).is_empty() and l.rest(119).is_empty())
+    let all = l.rest(120)
+    assert(all.len() == 8usize, "{all.len()}")
+    assert(l.rest(200).is_empty())
+}
+
+@test
+fn a_candle_whose_model_comes_gets_its_light_again() {
+    // Not where the client has no such model, or where the light isn't part of a chunk, and not for vines, whose stand-in is dark too.
+    for (client, state, count) in [(340, CANDLE, 1usize), (404, CANDLE, 1), (47, CANDLE, 0), (754, CANDLE, 0), (340, PICKED, 0), (340, -1, 0)] {
+        var l = Lights { client: client }
+        let reach = l.lost(state)
+        if reach > 0 { for x in [8, 9] { l.covered(spot(x, 70, 8), reach) } }
+        assert(l.rest(100).len() == count, "{client} {state}")
+    }
+}
+
+@test
+fn a_lamp_on_a_clock_brings_chunks_less_and_less_often() {
+    var l = Lights { client: 340 }
+    var glow = Glow {}
+    l.set(mut glow, spot(8, 70, 8), BERRIES)
+    var times = List<i64>()
+    for now in 100i64..700 { if not l.shine(glow, now).is_empty() { times.push(now) } }
+    assert(times == [100, 120, 160, 240, 340, 440, 540, 640], "{times}")
+    // After a while without, the first comes at once again and the next after a second.
+    for now in [900i64, 920] { assert(not l.shine(glow, now).is_empty(), "{now}") }
+}
+
+@test
+fn chunks_that_wait_are_nothing_to_another_world() {
+    var l = Lights { client: 404 }
+    var glow = Glow {}
+    l.set(mut glow, spot(8, 70, 8), BERRIES)
+    // Those of another world are nothing to it.
+    let again = l.shine(glow, 200)
+    let late = l.shine(glow, 201)
+    l.leave()
+    assert(again.len() == 5usize and late.is_empty() and l.rest(300).is_empty())
+}
