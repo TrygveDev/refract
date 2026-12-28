@@ -254,9 +254,9 @@ sea pickle on land, as a player steps onto either without a jump (`STEP`). The s
 - **A shelf goes as an open trapdoor of its wood, and a click shuts that** in the player's own game until the server has said what is there. The shut one lay at the shelf's feet for that moment. So under its coat there is
   a trapdoor of another wood that is lent, and neither its open state nor its shut one is drawn (`swinging`). It has to make the same sound, and each shelf has its own, so that its crumbs are of the right wood. From 1.20.3 on
   there are enough for all 13. 1.19.4 to 1.20.2 have some for bamboo, crimson and warped shelves only, and older ones have none free. The frame around the shelf still jumps for that moment, and the game still plays the trapdoor's sound.
-- **A block with nothing drawn under it shows no cracks while it is dug**, as the game draws those on the block and not on the stand. The crumbs are of wood, moss or copper. Golem statues have them on 1.13 to 1.13.2 and 1.21.6 to 1.21.8:
+- **A block with nothing drawn under it shows no cracks while it is dug**, as the game draws those on the block and not on the stand. The crumbs are of wood, moss or copper. Golem statues have them on 1.21.6 to 1.21.8:
   the game draws cracks on the boxes of a block's model, so each way a statue stands has a state of its own below with the statue's boxes in a dot that can be seen through (`cracking`). They are ages of a cactus, of which 12 are
-  left there. 1.21.2 to 1.21.5 have four of a copper grate, which are too few, and leaves, which would sound like grass. 1.14 to 1.21.1 have too few of any kind. Up to 1.12.2 there is farmland, which those games draw without holes, so the boxes would be black.
+  left there. 1.21.2 to 1.21.5 have four of a copper grate, which are too few, and leaves, which would sound like grass. 1.15 to 1.21.1 have too few of any kind. Up to 1.14.4 the game takes the cracks from where a side has its picture, and in that dot there are none. A statue in water shows none anywhere, as a cactus can't stand in water.
 - **Signs keep their stand-in**, because the game writes the text on that.
 
 A coat is for the eye only. The sound, the crumbs of a broken block and the map's color are those of the stand-in, as before.

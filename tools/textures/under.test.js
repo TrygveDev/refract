@@ -86,12 +86,12 @@ test('each way a golem statue stands has its own state below, with the boxes its
   const ways = { standing: [body, box(7, 12)], standing_180: [box(7, 2), body], running: [body, arm, box(7, 12)] }
   const newest = { has: () => true, json: f => ({ elements: ways[f.match(/statue_(\w+)\.json/)[1]] }) }
   const cactus = (id, more) => ({ id, block: 'cactus', props: { age: `${id}` }, wet: false, facts: { class: 'CactusBlock', sound: 'any' }, is: { key: 1, collision: [], outline: POST, hard: 0, light: 0, dims: 0, solid: false, ...more } })
-  const under = free => {
+  const under = (free, wet = false) => {
     const standIn = { ...cactus(0, { key: 0, solid: true }), block: 'copper_block' }
     const lies = beneath({ newest, client: { has: () => false }, chosen: { states: [standIn], empty: [], spare: [], free }, protocol: 772, down: [0, 0, 1, 2, 3, 4] })
     const none = { north: 0n, south: 0n, west: 0n, east: 0n, up: 0n, down: 0n }
     return Object.keys(ways).map(way => lies({ name: 'copper_golem_statue', facts: { class: 'CopperGolemStatueBlock', sound: 'any' } },
-      { is: standIn.is, states: [1], wet: false, shape: { covers: none }, parts: [{ model: `refract:code/statue_${way}` }] }, { form: { id: -1, spots: [], boxes: [] } }))
+      { is: standIn.is, states: [1], wet, shape: { covers: none }, parts: [{ model: `refract:code/statue_${way}` }] }, { form: { id: -1, spots: [], boxes: [] } }))
   }
   // The two that stand differ in the nose only, so they share one without it. The first of all stays as it is, for what else lies there.
   const all = under([cactus(1), cactus(2), cactus(3)])
@@ -99,6 +99,9 @@ test('each way a golem statue stands has its own state below, with the boxes its
   assert.equal(emptied([{ unders: new Map(all.map((u, i) => [i, u])) }]).length, 2)
   // With none left it has no cracks, as before.
   assert.deepEqual(under([cactus(1), cactus(2)]).map(u => [u.carrier.id, u.cracks?.length]), [[2, 1], [2, 1], [1, undefined]])
+  // One in water lies over a block in water, or the water would be gone around it, even if a dry one is nearer in all else.
+  const grate = { ...cactus(4, { key: 4, hard: 3 }), block: 'copper_grate', wet: true }
+  assert.deepEqual(under([cactus(1), cactus(2), cactus(3), grate], true).map(u => [u.carrier.id, u.cracks?.length]), Array(3).fill([4, undefined]))
 })
 
 test('a small block lies over one that the pack draws nothing for', () => {
