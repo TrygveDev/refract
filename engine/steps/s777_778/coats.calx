@@ -375,7 +375,7 @@ fn tell_of_plates(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
             Said.Drops(_) => {},
             Said.Under(_, _) => {},
             Said.Over(_, _) => {},
-            Said.Moves(id, model, way, _) => { if model.side > 0 { holds(mut ctx, mut w, id, model, way.3) } },
+            Said.Moves(id, model, way, _) => holds(mut ctx, mut w, id, model, way.3),
             Said.Shows(id, at, _, model, way, _) => {
                 let stand = standing(model, way.3)
                 let (x, y, z) = stand.feet

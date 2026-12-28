@@ -111,7 +111,6 @@
   {"up_to": "1.8.9", "what": "the pack is off until the player turns it on", "how": "measured"},
   {"up_to": "1.8.9", "what": "with the pack, some newer blocks look as they really do, most of those only up to some nine blocks away, and the others look like a similar 1.8 block", "how": "measured"},
   {"up_to": "1.8.9", "what": "with the pack, a solid block put right under some newer whole blocks, or beside a log that lies, comes only once the server has answered", "how": "measured"},
-  {"up_to": "1.8.9", "what": "with the pack, every lantern near the player is an iron one with a chain, and farther off a torch", "how": "measured"},
   {"up_to": "1.8.9", "what": "with the pack, a campfire's flames stand still and it has no smoke", "how": "measured"},
   {"up_to": "1.8.9", "what": "with the pack, who wears one of 100 older blocks on the head sees a flat picture beside themselves from outside", "how": "measured"},
   {"up_to": "1.8.9", "what": "there is no off hand", "how": "its own game"},
