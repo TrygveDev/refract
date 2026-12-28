@@ -44,6 +44,7 @@ const BARE = {
   shows: 'the stand-in would show beside it or through it',
   code: 'the game draws the stand-in by its code',
   unread: 'its model is turned in a way the game can\'t read',
+  writing: 'it would lie over what is written on the sign',
   color: 'its color goes by the biome',
   cube: 'a whole block, which is dark inside'
 }

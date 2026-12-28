@@ -252,8 +252,9 @@ const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
  *
  * `beneath` (under.js) finds what the client gets in place of a stand-in that would show, and `unders` has what it found for each look. Not for a sign: what is written on
  * it is drawn by the block. `overs` has the picture of the stand-in for each look of which only the other dots are shown (`cracked`).
+ * Without `writes` what is written on a sign that hangs lies so near its board that a coat would be over it for who is ten blocks away.
  */
-export function coated ({ newest, client, left, under: now, code = () => null, moved = () => false, along = () => 0, whole = false, beneath = () => null }) {
+export function coated ({ newest, client, left, under: now, code = () => null, moved = () => false, along = () => 0, whole = false, beneath = () => null, writes = true }) {
   const drawn = ([parts, theirs]) => theirs ? seen(newest, theirs) : parts && seen(client, parts)
   const out = []
   const not = []
@@ -264,7 +265,7 @@ export function coated ({ newest, client, left, under: now, code = () => null, m
     const overs = new Map()
     const leaning = new Map()
     // Flames have other holes from one moment to the next, and only those of campfires the same as their stand-in's.
-    let why = /^(soul_)?fire$/.test(block.name) ? 'shows' : null
+    let why = /^(soul_)?fire$/.test(block.name) ? 'shows' : !writes && /(?<!_wall)_hanging_sign$/.test(block.name) ? 'writing' : null
     for (const look of block.looks) {
       if (why) break
       if (!look.parts.length) continue

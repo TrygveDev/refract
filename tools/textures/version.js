@@ -19,6 +19,9 @@ import { beneath, emptied } from './under.js'
 // The first protocol (1.17) whose client learns from the server which tools dig a block.
 const TAGGED = 755
 
+// The first protocol (1.20) that writes a hundredth of a block off a hanging sign's board. The two before it write twenty times nearer (`HangingSignRenderer`, 1.19.4 jar).
+const WRITES = 763
+
 /** The first protocol whose models can go by how worn an item is. */
 export const WORN = 107
 
@@ -122,7 +125,7 @@ export async function make (entry, world, minecraftData) {
   if (flat && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: drawnHere(one.block) }))
   if (shaped && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: reshaped(one.block, newest) }))
   const lies = chosen ? beneath({ client, chosen, protocol, down: below(protocol) }) : undefined
-  const { coats, not } = protocol >= COATS && chosen ? coated({ newest, client, left: chosen.left.filter(one => one.why !== 'same'), under: drawn, code, moved, along, whole: stands, beneath: lies }) : { coats: [], not: [] }
+  const { coats, not } = protocol >= COATS && chosen ? coated({ newest, client, left: chosen.left.filter(one => one.why !== 'same'), under: drawn, code, moved, along, whole: stands, beneath: lies, writes: protocol >= WRITES }) : { coats: [], not: [] }
   const empty = emptied(coats)
   if (empty.length) {
     chosen.pairs = pairsOf(chosen, below(protocol), up, empty)
