@@ -15,12 +15,17 @@
 /// keeps the event, whose sound fits what it shows.
 ///
 /// Not here, because an older game or the server has a sound for it already: 1053 and 1054, a splash potion, which the games up to
-/// 26.2 play with its cloud, and 3008, a brushed block, which up to 1.19.3 breaks (`steps.s761_762`).
+/// 26.2 play with its cloud, and 3008, a brushed block, which up to 1.19.3 breaks (`steps.s761_762`). Nor the drop from a dripstone, 1504, for which a
+/// game looks what is above it. The dust a mace makes, 2013, is of the block it hits, which the event doesn't name either. The host is asked for that
+/// one, and says it in a `block_change` (`dust`), which it does for a block the player could reach.
+///
+/// The server doesn't tell who waxes copper or scrapes it, as their own game shows that. `own_hands` does it for those that don't.
 module world_events
 
 import dig_speed.{Sent}
 import gen.breaks.{BREAKS}
 import mappings.mobs.{NEWEST}
+import std.math.{PI, cos, sin}
 import textures.sounds.{Newer, newer_for}
 import wire.{Position, Reader, Writer}
 
@@ -82,15 +87,62 @@ const OLDER: [(i32, i32, i32); 4] = [
 ]
 
 /// Particles: the event, the first protocol that shows them, the particle's number in 26.4.1 and its name, how many there are, how high
-/// above the foot of the block, how far they lie apart to the sides and in height, and how fast they are.
-const SHOWN: [(i32, i32, i32, str, i32, f64, f32, f32, f32); 6] = [
+/// above the foot of the block, how far they lie apart to the sides and in height, and how fast they are. Those of the last eight are of a trial
+/// spawner, a vault and a mob that stands in a cobweb of its own. What a game lacks of the particles too is told by `steps.s777_778.particles`.
+const SHOWN: [(i32, i32, i32, str, i32, f64, f32, f32, f32); 17] = [
     (1500, 477, 55, "composter", 10, 0.9, 0.2, 0.1, 0.02),
     (1501, 477, 65, "large_smoke", 8, 1.2, 0.3, 0.0, 0.0),
     (1502, 477, 72, "smoke", 5, 0.5, 0.17, 0.17, 0.0),
     (1503, 477, 72, "smoke", 16, 0.8125, 0.11, 0.0, 0.0),
     (2008, 477, 30, "explosion", 1, 0.5, 0.0, 0.0, 0.0),
     (2009, 573, 11, "cloud", 8, 1.2, 0.3, 0.0, 0.0),
+    (3011, 765, 72, "smoke", 20, 0.5, 0.58, 0.58, 0.0),
+    (3012, 765, 72, "smoke", 20, 0.5, 0.58, 0.58, 0.0),
+    (3013, 765, 118, "trial_spawner_detection", 30, 0.5, 0.375, 0.23, 0.0),
+    (3014, 765, 72, "smoke", 20, 0.5, 0.06, 0.06, 0.02),
+    (3015, 766, 72, "smoke", 20, 0.5, 0.23, 0.14, 0.0),
+    (3017, 766, 72, "smoke", 20, 0.5, 0.06, 0.06, 0.02),
+    (3018, 766, 69, "poof", 10, 0.5, 0.29, 0.29, 0.02),
+    (3019, 766, 119, "trial_spawner_detection_ominous", 30, 0.5, 0.375, 0.23, 0.0),
+    (3020, 766, 119, "trial_spawner_detection_ominous", 30, 0.5, 0.375, 0.23, 0.0),
+    (3020, 766, 124, "trial_omen", 20, 0.5, 0.58, 0.58, 0.02),
+    (3021, 766, 72, "smoke", 20, 0.5, 0.58, 0.58, 0.0),
 ]
+
+/// The flames of the same, which are blue ones if the event says so, as an ominous spawner's does. An ominous one that has just become so has no others.
+const FLAMES: [(i32, i32, i32, str, i32, f64, f32, f32, f32); 8] = [
+    (3011, 765, 40, "flame", 20, 0.5, 0.58, 0.58, 0.0),
+    (3012, 765, 40, "flame", 20, 0.5, 0.58, 0.58, 0.0),
+    (3014, 765, 103, "small_flame", 20, 0.5, 0.06, 0.06, 0.02),
+    (3015, 766, 103, "small_flame", 20, 0.5, 0.23, 0.14, 0.0),
+    (3016, 766, 103, "small_flame", 20, 0.5, 0.06, 0.06, 0.02),
+    (3017, 766, 103, "small_flame", 20, 0.5, 0.06, 0.06, 0.02),
+    (3020, 766, 51, "soul_fire_flame", 20, 0.5, 0.58, 0.58, 0.02),
+    (3021, 766, 40, "flame", 20, 0.5, 0.58, 0.58, 0.0),
+]
+const BLUE: i32 = 51
+/// These say something else: how many players a spawner has seen, for each of whom, ten at most, there are so many more.
+const EJECTS: [i32; 2] = [3014, 3017]
+const SEES: [i32; 2] = [3013, 3019]
+const MORE: i32 = 5
+
+/// Particles on each side of a block: copper near a rod that lightning strikes, wax that is put on or comes off, copper that is scraped, and an egg that cracks. The event, the first protocol that
+/// shows them, the particle's number in 26.4.1 and its name, and how many there are on a side.
+const SIDES: [(i32, i32, i32, str, i32); 5] = [
+    (3002, 755, 113, "electric_spark", 4),
+    (3003, 755, 111, "wax_on", 4),
+    (3004, 755, 112, "wax_off", 4),
+    (3005, 755, 114, "scrape", 4),
+    (3009, 763, 116, "egg_crack", 5),
+]
+pub const WAXED: i32 = 3003
+pub const UNWAXED: i32 = 3004
+pub const SCRAPED: i32 = 3005
+/// How far from the middle of the block those are.
+const OFF: f64 = 0.55
+
+/// Sparks on a lightning rod, all along it: what the event says is the axis. If it says none, they are on all sides.
+const SPARKS: (i32, i32, i32, str) = (3002, 755, 113, "electric_spark")
 
 /// The way something took that teleported: a dragon egg, a shulker, who ate a chorus fruit, and an enderman. The event, the first protocol that shows
 /// it, the particle's number in 26.4.1 and its name, how far the way can go to the sides and in height, as the event counts from there, and how wide
@@ -112,11 +164,32 @@ const PIECE: i32 = 1
 /// The pieces of a block without its sound: brittle ice that cracks under somebody.
 const PIECES: (i32, i32, i32, str) = (2014, 777, 1, "block")
 
+/// The dust of the ground that a mace hits: the event, the first protocol that shows it, and the particle.
+const SMASH: (i32, i32, i32, str) = (2013, 766, 121, "dust_pillar")
+/// A third of it flies up where the mace hit, and the rest all around, so many blocks away. That is so many clouds.
+const RING: f64 = 3.5
+const AROUND: i32 = 12
+/// For so many ticks a block that is told is the one a mace hit.
+const FRESH: i64 = 40
+/// Nobody hits the ground more often than that before the host has answered.
+const HITS: usize = 8
+/// A mace makes 750 of it. A plugin that says more gets no more than this.
+const MOST_DUST: i32 = 1500
+
+/// Where a mace hit the ground, how much dust that makes, and when it was.
+pub struct Smash {
+    at: Position
+    dust: i32
+    since: i64
+}
+
 /// What a client needs that lacks some of them.
 pub struct WorldEvents {
     client: i32
     /// The server's `world_event`.
     pub event: i32
+    /// The server's `block_change`, or -1 if the client shows the dust under a mace by itself.
+    pub block: i32
     sound: i32
     particles: i32
 }
@@ -124,7 +197,8 @@ pub struct WorldEvents {
 /// None if the client knows every event of the server, or if the server isn't the newest.
 pub fn world_events(client: i32, server: i32, names: List<str>) -> WorldEvents? {
     if server != NEWEST or client >= LAST { return none }
-    return some(WorldEvents { client, event: place(names, "world_event"), sound: place(names, "sound_effect"), particles: place(names, "world_particles") })
+    let block = if client < SMASH.1 { place(names, "block_change") } else { -1 }
+    return some(WorldEvents { client, block, event: place(names, "world_event"), sound: place(names, "sound_effect"), particles: place(names, "world_particles") })
 }
 
 /// The first protocol (26.4) that knows them all.
@@ -178,8 +252,20 @@ impl WorldEvents {
             if it == event and self.client < since { out.push(Sent { id: self.event, body: event_body(older, at, data) }) }
         }
         for (it, since, particle, _, count, up, wide, high, speed) in SHOWN {
-            if it == event and self.client < since { out.push(Sent { id: self.particles, body: particle_body(particle, at, count, up, wide, high, speed) }) }
+            if it != event or self.client >= since { continue }
+            let more = if SEES.to_list().contains(event) { data.max(0).min(10) * MORE } else { 0 }
+            out.push(Sent { id: self.particles, body: particle_body(particle, at, count + more, up, wide, high, speed) })
         }
+        for (it, since, flame, _, count, up, wide, high, speed) in FLAMES {
+            if it != event or self.client >= since { continue }
+            let burns = if data != 0 and not EJECTS.to_list().contains(event) { BLUE } else { flame }
+            out.push(Sent { id: self.particles, body: particle_body(burns, at, count, up, wide, high, speed) })
+        }
+        let along = event == SPARKS.0 and data >= 0 and data < 3
+        for (it, since, _, _, _) in SIDES {
+            if it == event and self.client < since and not along { out.extend(on_each_side(self.particles, event, at)) }
+        }
+        if along and self.client < SPARKS.1 { out.push(self.sparks(at, data)) }
         for (it, since, particle, _, wide, high, side, tall) in MOVED {
             if it == event and self.client < since { self.way(particle, at, data, (wide, high), (side, tall), event == ENDERMAN, mut out) }
         }
@@ -196,6 +282,44 @@ impl WorldEvents {
         }
         if event == SCULK.0 and self.client < SCULK.1 { return some(self.sculk(at, data >> 6, mut chance)) }
         return if out.is_empty() { none } else { some(out) }
+    }
+
+    /// Where a mace hit the ground at tick `now`, if the event in `body` says so and the client has to be shown the dust. It is kept in `hits` until the
+    /// host has said which block it is.
+    pub fn smashed(self, body: List<u8>, now: i64, hits: mut List<Smash>) -> Position? {
+        if self.client >= SMASH.1 or body.len() != 17 { return none }
+        var r = Reader.new(body.copy())
+        let ok(event) = r.i32() else return none
+        if event != SMASH.0 { return none }
+        let ok(at) = r.position(NEWEST) else return none
+        let ok(dust) = r.i32() else return none
+        if dust <= 0 { return none }
+        if hits.len() >= HITS { _ = hits.remove(0) }
+        hits.push(Smash { at, dust: dust.min(MOST_DUST), since: now })
+        return some(at)
+    }
+
+    /// The dust of the block in `body`, a `block_change`, and the packet behind it, if a mace has just hit that block.
+    pub fn dust(self, body: List<u8>, now: i64, hits: mut List<Smash>) -> List<Sent>? {
+        var r = Reader.new(body.copy())
+        let ok(at) = r.position(NEWEST) else return none
+        let ok(state) = r.varint() else return none
+        let which = hits.position(|h| h.at == at) else return none
+        let hit = hits.remove(which)
+        if state == 0 or now - hit.since > FRESH { return none }
+        var kind = Writer.new()
+        kind.varint(SMASH.2)
+        kind.varint(state)
+        let kinds = kind.into_bytes()
+        let (x, y, z) = (f64(at.x) + 0.5, f64(at.y) + 1.0, f64(at.z) + 0.5)
+        var out: List<Sent> = [Sent { id: self.particles, body: cloud_body(kinds, false, (x, y, z), (0.5, 0.0, 0.5), 0.2, hit.dust / 3) }]
+        for i in 0..AROUND {
+            let turn = f64(i) * 2.0 * PI / f64(AROUND)
+            let middle = (x + RING * cos(turn), y, z + RING * sin(turn))
+            out.push(Sent { id: self.particles, body: cloud_body(kinds, false, middle, (0.6, 0.0, 0.6), 0.05, hit.dust * 2 / 3 / AROUND) })
+        }
+        out.push(Sent { id: self.block, body: body.copy() })
+        return some(out)
     }
 
     // A block or a sound the game itself doesn't have. It would throw the pieces from all over the block, each its own way, and so does this.
@@ -215,6 +339,14 @@ impl WorldEvents {
         if count == 0 { return }
         let high = f32.nearest(height) / 16.0
         out.push(Sent { id: self.particles, body: particle_body(PIECE, at, count, f64(high) / 2.0, SPREAD, high * SPREAD, 0.0, state: some(state)) })
+    }
+
+    // What flies off a lightning rod that lies along `axis`.
+    fn sparks(self, at: Position, axis: i32) -> Sent {
+        let apart = [0, 1, 2].to_list().map(|n| if n == axis { SPREAD } else { 0.07f32 })
+        var kind = Writer.new()
+        kind.varint(SPARKS.2)
+        return Sent { id: self.particles, body: cloud_body(kind.into_bytes(), false, (f64(at.x) + 0.5, f64(at.y) + 0.5, f64(at.z) + 0.5), (apart[0], apart[1], apart[2]), 0.05, 14) }
     }
 
     // The way from `at` to where `data` says, `reach` to the sides and in height at most: clouds of particles one behind the other, each as long as its part of it.
@@ -250,6 +382,23 @@ impl WorldEvents {
         let middle = (f64(at.x) + 0.5, f64(at.y) + 0.5, f64(at.z) + 0.5)
         return Sent { id: self.sound, body: sound_body(name.into_bytes(), source, middle, volume, pitch, chance.next()) }
     }
+}
+
+/// The particles of `event` on the six sides of the block at `at`, one of `SIDES`, as `world_particles` with the server's number `packet`.
+pub fn on_each_side(packet: i32, event: i32, at: Position) -> List<Sent> {
+    var out = List<Sent>()
+    for (it, _, particle, _, count) in SIDES {
+        if it != event { continue }
+        var kind = Writer.new()
+        kind.varint(particle)
+        let kinds = kind.into_bytes()
+        for (x, y, z) in [(0.0, -1.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, -1.0), (0.0, 0.0, 1.0), (-1.0, 0.0, 0.0), (1.0, 0.0, 0.0)] {
+            let flat = |way: f64| if way == 0.0 { SPREAD } else { 0.0f32 }
+            let middle = (f64(at.x) + 0.5 + x * OFF, f64(at.y) + 0.5 + y * OFF, f64(at.z) + 0.5 + z * OFF)
+            out.push(Sent { id: packet, body: cloud_body(kinds, false, middle, (flat(x), flat(y), flat(z)), 0.0, count) })
+        }
+    }
+    return out
 }
 
 /// The body of a `sound_effect` for the sound `name`, as the server writes one: a number, or a name and a range.
@@ -343,6 +492,10 @@ fn a_game_gets_what_it_lacks() ! Error {
         (758, 3007, 0, "0"), (759, 3007, 0, ""), (758, 3006, 0, "0"),
         // The end portal, which 1.12 was the first to hear.
         (316, 1038, 0, "0"), (777, 1055, 0, "0"), (777, 1053, 0, ""),
+        // Wax on all sides, a scrape for who has copper, an egg that cracks, a rod, and the copper it stands on.
+        (754, 3003, 0, "222222"), (755, 3005, 0, ""), (762, 3009, 0, "222222"), (763, 3009, 0, ""), (754, 3002, 1, "2"), (754, 3002, -1, "222222"), (755, 3002, -1, ""),
+        // A spawner's smoke and flames, one that has seen somebody, one that becomes ominous, and a vault that closes.
+        (764, 3011, 0, "22"), (765, 3011, 0, ""), (764, 3012, 1, "220"), (764, 3013, 1, "20"), (765, 3020, 1, "2220"), (765, 3016, 1, "20"), (765, 3017, 0, "22"),
         // A shulker that went four blocks up, and the pieces of brittle ice and of air.
         (776, 2016, 0x080C08, "222"), (777, 2016, 0x080C08, ""), (776, 2014, 17651, "2"), (776, 2014, 0, ""), (777, 2014, 17651, ""),
     ] {
@@ -353,6 +506,36 @@ fn a_game_gets_what_it_lacks() ! Error {
         assert(got == packets, "{client} {event}: {got}")
     }
     assert(world_events(778, NEWEST, names) == none and world_events(340, 776, names) == none)
+}
+
+@test
+fn a_spawner_burns_blue_if_it_is_ominous_and_sees_each_player() ! Error {
+    let events = world_events(764, NEWEST, ["sound_effect", "world_event", "world_particles"])!
+    var chance = Chance {}
+    let at = Position { x: 1, y: 64, z: -3 }
+    // The event, what it says, which of its clouds, its particle and how many.
+    for (event, data, cloud, particle, count) in [(3012, 0, 1usize, 40, 20), (3012, 1, 1, BLUE, 20), (3014, 1, 1, 103, 20), (3013, 0, 0, 118, 30), (3013, 3, 0, 118, 45), (3019, 40, 0, 119, 80), (3018, 0, 0, 69, 10)] {
+        let out = events.instead(event_body(event, at, data), mut chance)!
+        var r = Reader.new(out[cloud].body.copy())
+        assert((try r.varint()) == particle, "{event} {data}")
+        // Where it is, how far apart and how fast.
+        _ = try r.bytes(2usize + 24 + 24)
+        assert((try r.varint()) == count, "{event} {data}")
+    }
+}
+
+@test
+fn what_is_on_a_block_is_on_all_its_sides() ! Error {
+    var middles = List<(f64, f64, f64)>()
+    for one in on_each_side(2, WAXED, Position { x: 1, y: 64, z: -3 }) {
+        var r = Reader.new(one.body.copy())
+        assert((try r.varint()) == 111)
+        _ = try r.bytes(2usize)
+        middles.push((try r.f64(), try r.f64(), try r.f64()))
+        let flat = [try r.f32(), try r.f32(), try r.f32()].to_list().filter(|f| f == 0.0)
+        assert(flat.len() == 1usize)
+    }
+    assert(middles.len() == 6usize and middles[0].1 < 64.0 and middles[1].1 > 65.0 and middles[5].0 > 2.0, "{middles}")
 }
 
 @test
@@ -430,4 +613,33 @@ fn a_sound_is_as_loud_and_high_as_the_game_has_it() ! Error {
         high = high.max(pitch)
     }
     assert(low >= 1.8 and low < 2.0 and high <= 3.4 and high > 3.2, "{low} to {high}")
+}
+
+@test
+fn the_dust_under_a_mace_is_of_the_block_it_hit() ! Error {
+    let names: List<str> = ["sound_effect", "world_event", "world_particles", "block_change"]
+    let events = world_events(765, NEWEST, names)!
+    let at = Position { x: 1, y: 64, z: -3 }
+    var hits = List<Smash>()
+    assert(events.smashed(event_body(2001, at, 750), 5, mut hits) == none and hits.is_empty())
+    assert(events.smashed(event_body(2013, at, 750), 5, mut hits) == some(at) and hits.len() == 1usize)
+    var told = Writer.new()
+    told.position(at, NEWEST)
+    told.varint(17)
+    let body = told.into_bytes()
+    let out = events.dust(body, 7, mut hits)!
+    var all = 0
+    for one in out[..13] {
+        var r = Reader.new(one.body.copy())
+        assert(one.id == 2 and (try r.varint()) == 121 and (try r.varint()) == 17)
+        _ = try r.bytes(2usize + 24 + 24)
+        all += try r.varint()
+    }
+    // The host's word goes on behind it, and is one like any other the second time.
+    assert(out.len() == 14usize and out[13].id == 3 and out[13].body == body and all == 742, "{out.len()} {all}")
+    assert(hits.is_empty() and events.dust(body, 7, mut hits) == none)
+    // Much later somebody has changed the block.
+    _ = events.smashed(event_body(2013, at, 750), 5, mut hits)
+    assert(events.dust(body, 60, mut hits) == none and hits.is_empty())
+    assert(world_events(766, NEWEST, names)!.block == -1)
 }
