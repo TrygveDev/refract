@@ -239,6 +239,9 @@ function cracked (newest, client, parts, theirs) {
   return apart?.length && apart.length < 171 ? pictures[1][0] : null
 }
 
+// Whether a look acts on a state of the client's as in the newest game: the same to bump into and to aim at, but for less than a pixel.
+const acts = (look, is) => same(look.is.collision, is.collision) && same(look.is.outline, is.outline)
+
 // How many states some looks are for.
 const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
 
@@ -252,11 +255,12 @@ const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
  * may put the one off that the other is too: there the coat goes along (`leaning`).
  *
  * `beneath` (under.js) finds what the client gets in place of a stand-in that would show, and `unders` has what it found for each look. Not for a sign: what is written on
- * it is drawn by the block. `overs` has the picture of the stand-in for each look of which only the other dots are shown (`cracked`). With `most` no more than that part of any
- * stand-in may show.
+ * it is drawn by the block. It is asked too where the stand-in is hidden but acts otherwise than the block (`at` gives what the client has for a state), and what it finds is taken
+ * if that acts just as the block does: a sensor lies on a slab, which is as high, and not on a daylight detector. `overs` has the picture of the stand-in for each look of which
+ * only the other dots are shown (`cracked`). With `most` no more than that part of any stand-in may show.
  * Without `writes` what is written on a sign that hangs lies so near its board that a coat would be over it for who is ten blocks away.
  */
-export function coated ({ newest, client, left, under: now, code = () => null, moved = () => false, along = () => 0, whole = false, beneath = () => null, writes = true, most }) {
+export function coated ({ newest, client, left, under: now, at, code = () => null, moved = () => false, along = () => 0, whole = false, beneath = () => null, writes = true, most }) {
   const drawn = ([parts, theirs]) => theirs ? seen(newest, theirs) : parts && seen(client, parts)
   const out = []
   const not = []
@@ -287,6 +291,10 @@ export function coated ({ newest, client, left, under: now, code = () => null, m
       const goes = by.size === 1 && [...by][0]
       if (!byCode && (goes || !look.states.some(moved)) && below.every(b => covers(coat.form, b.form, most ?? mayShow(block)))) {
         if (goes) leaning.set(look, goes)
+        else if (at && !look.states.every(id => acts(look, at(id).is))) {
+          const one = beneath(block, look, coat)
+          if (one?.as !== undefined && acts(look, (one.carrier ?? at(one.as)).is)) unders.set(look, one)
+        }
         continue
       }
       const one = coat.form.spots.length && !/_sign$/.test(block.name) ? beneath(block, look, coat) : null
@@ -307,7 +315,6 @@ export function coated ({ newest, client, left, under: now, code = () => null, m
  * newer wood is an oak button to who aims at it then, and no pressure plate. `lay` gives the coats for some blocks, and `at` the state the client has for one of the newest game's.
  */
 export function betterUnder (shown, lay, at) {
-  const acts = (look, is) => same(look.is.collision, is.collision) && same(look.is.outline, is.outline)
   const off = shown.filter(({ looks }) => looks.some(({ look, carrier }) => !acts(look, carrier.is)))
   return lay(off).filter(({ block, bare, unders }) => !bare.length && block.looks.every(look => {
     const one = unders.get(look)

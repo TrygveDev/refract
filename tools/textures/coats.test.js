@@ -112,6 +112,22 @@ test('a stand-in that would show may have another state in its place, but not un
   assert.deepEqual(asked, [])
 })
 
+test('a stand-in that is hidden gives way to what acts just as the block does', () => {
+  const [high, low] = [[0, 0, 0, 16, 8, 16], [0, 0, 0, 16, 6, 16]].map(box => ({ collision: [box], outline: [box] }))
+  const under = (stands, found) => {
+    const look = { parts: parts('slab'), shape: shaped(), states: [0], is: high }
+    const { coats } = coated({ newest: jarOf({ slab: SLAB }), client: jarOf({ old: LOW }), left: [{ block: { name: 'new_sensor', looks: [look] } }], under: () => parts('old'), at: id => ({ is: id ? high : stands }), beneath: () => found })
+    return coats[0].unders.get(look)
+  }
+  const [empty, other] = [{ as: 5, carrier: { is: high } }, { as: 1 }]
+  assert.equal(under(low, empty), empty)
+  assert.equal(under(low, other), other)
+  // What is nearer but not the same isn't worth it, and neither is another of the same.
+  assert.equal(under(low, { as: 5, carrier: { is: low } }), undefined)
+  assert.equal(under(low, null), undefined)
+  assert.equal(under(high, empty), undefined)
+})
+
 test('a block that acts otherwise on a carrier gets a coat, if what lies under that acts as it should', () => {
   const [low, high] = [2, 8].map(top => { const box = [[5, 0, 5, 11, top, 11]]; return { collision: [], outline: box } })
   const block = { name: 'new_button', looks: [{ states: [3], is: low }] }
