@@ -292,7 +292,7 @@ impl Boats {
     /// Whether `follow` has to see packet `id` while there are boats. While there are none it is those that tell of players, and what is on them.
     pub fn watches(self, f: Fleet, id: i32) -> bool {
         if id == self.spawn or id == self.riders or id == self.removed or id == self.login or id == self.respawn { return true }
-        return not f.boats.is_empty() and (id == self.metadata or self.moves.has(id))
+        return not f.boats.is_empty() and (id == self.metadata or self.moves.has_or_turns(id))
     }
 
     /// Looks at the server's packet `id`, and puts what the client gets behind it into `behind`. Gives what it gets in its place, if that is another one. One that can't be read is

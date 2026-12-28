@@ -501,6 +501,29 @@ fn a_boat_that_drifts_takes_what_shows_it_along() {
     for (_, n) in far { assert(n == 4096, "{n}") }
 }
 
+@test
+fn a_boat_that_only_turns_has_what_shows_it_turn_too() {
+    for client in [107, 340, 404, 754, 758, 761] {
+        for by_whom in [0, OTHER] {
+            var c = joined(client)
+            c.spawns("poplar_boat", BOAT, 0.0)
+            if by_whom != 0 {
+                c.spawns("player", by_whom, 0.0)
+                c.sit(BOAT, [by_whom])
+            }
+            c.waits(5)
+            // Half around, and nowhere else.
+            var w = Writer.new()
+            w.varint(BOAT)
+            for n in [1u8, 128, 0] { w.u8(n) }
+            let before = c.all.len()
+            c.gets("entity_look", w)
+            c.waits(20)
+            assert(c.all[before..].any(|p| p.id == id_of("entity_metadata") or p.id == id_of("entity_head_rotation")), "{client} {by_whom}")
+        }
+    }
+}
+
 // Each step takes what a client gets for boats, and hands it on.
 @test
 fn every_step_takes_what_is_sent() ! Error {
