@@ -7,14 +7,12 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { startCalcite } from '../lib/backend.js'
 import { cli, run, writeJson } from '../lib/cli.js'
 import { FORMAT } from '../lib/data-pack.js'
+import { ANSWERS, Guest, SEVERAL_FAULTS, Watch, loads, until } from '../lib/guests.js'
 import { KINDS, batchesOf, functionsOf, writeFunctions } from '../lib/mobs-beside.js'
 import { cacheRoot, repoRoot } from '../lib/paths.js'
 import { portsFor, taskFrom } from '../lib/ports.js'
-import { pluginFaults } from '../lib/survival/diagnostics.js'
-import { PACKS_ON, READY, READY_WITHIN, hasPack, takePacks } from '../lib/survival/packs.js'
-import { driverFor } from '../lib/survival/run.js'
+import { PACKS_ON, READY, READY_WITHIN } from '../lib/survival/packs.js'
 import { ServerView } from '../lib/survival/server.js'
-import { toProtocol } from '../lib/versions.js'
 
 const USAGE = `usage: node bin/mobs-beside.js --task <name> [options]
 A dozen mobs at a time stand around the players, and all of them change every other tick, by themselves. Meanwhile everybody joins and answers the pack. In the end they join beside
@@ -30,44 +28,8 @@ all mobs at once. Nobody may be thrown out or get what their game can't read, an
   --log-dir <dir>   the server's log
   --out <file>      what was found`
 
-const ANSWERS = ['stays', 'yes', 'slow', 'no']
 /** How long somebody stays once they have answered, in ms: Refract hears how the mobs' parts are joined some ticks after that. */
 const STAYS = 2000
-
-const until = async (check, ms) => {
-  for (const by = Date.now() + ms; ; await sleep(50)) {
-    const got = check()
-    if (got || Date.now() > by) return got
-  }
-}
-
-/** One player, who joins again and again. */
-class Guest {
-  constructor (version, answer, port) {
-    Object.assign(this, { version, answer, port, protocol: toProtocol(version), visits: 0, loaded: 0 })
-    this.name = `${answer}_${version.replaceAll('.', '_')}`
-    this.title = `${version} (${answer})`
-  }
-
-  async join () {
-    this.report = { parseErrors: [], handlerErrors: [], announced: null }
-    const after = this.answer === 'slow' ? 500 + 700 * (this.visits % 6) : 0
-    this.visits++
-    const client = this.client = new (driverFor(this.protocol))({ port: this.port, protocol: this.protocol, username: this.name, trace: null, report: this.report, log: () => {} })
-    // Only what is there now counts, and thousands of packets come by.
-    const { observe } = client
-    client.observe = (name, data) => {
-      for (const list of [client.packets, client.texts, client.collects, client.read]) if (list?.length > 200) list.splice(0, 150)
-      return observe.call(client, name, data)
-    }
-    const joined = client.connect(75000)
-    this.offers = hasPack(this.protocol) ? takePacks(client, { no: this.answer === 'no', after }) : []
-    await joined
-  }
-
-  /** Has said what they say, and has the pack if that was yes. */
-  get answered () { return this.client.ended || !hasPack(this.protocol) || this.offers[0]?.done }
-}
 
 run(async () => {
   const { values } = cli(USAGE, {
@@ -88,33 +50,13 @@ run(async () => {
   const backend = await startCalcite({
     port, dir, calcite: values.calcite, plugin: path.resolve(values.plugin ?? path.join(repoRoot(), 'build/plugin/refract.calcite')), copyLogTo: path.join(folder, 'server.log'),
     pluginConfig: `debug = true\n${PACKS_ON}`, properties: { 'max-players': guests.length + 1, difficulty: 'normal' },
-    // Five faults in a minute would end the round, and there may be more than one to find.
-    capabilities: `${fs.readFileSync(path.join(repoRoot(), 'plugin', 'capabilities.toml'), 'utf8')}fault-limit = 0\n`
+    calciteProperties: SEVERAL_FAULTS
   })
   const { lines } = backend.proc
   const server = new ServerView(backend, 'Nobody')
-  const problems = []
-  let mark = 0
-  /** What went wrong since the last time, while `what` was done. */
-  const look = what => {
-    const say = problem => { problems.push({ what, problem }); console.log(`WRONG ${what}: ${problem}`) }
-    const found = Map.groupBy(pluginFaults(lines.slice(mark)), l => l)
-    mark = lines.length
-    for (const [fault, all] of found) say(`${fault}${all.length > 1 ? ` (${all.length} times)` : ''}`)
-    for (const guest of guests) {
-      if (!guest.report) continue
-      const errors = [...guest.report.parseErrors.splice(0), ...guest.report.handlerErrors.splice(0)].map(e => JSON.stringify(e).slice(0, 300))
-      if (errors.length) say(`${guest.title} can't read ${errors.length}, the first ${errors[0]}`)
-      const offer = guest.offers?.[0]
-      if (guest.failed) say(`${guest.title} didn't get in: ${guest.failed}`)
-      else if (guest.client.ended) say(`${guest.title} is thrown out: ${guest.client.ended}`)
-      else if (hasPack(guest.protocol) && guest.answer !== 'no' && !offer?.loaded) say(`${guest.title} has no pack: ${offer?.error ?? 'was offered none'}`)
-      else if (offer?.loaded) guest.loaded++
-      // Who is out comes again with the next ones.
-      if (guest.failed || guest.client.ended) guest.report = null
-      guest.failed = null
-    }
-  }
+  const watch = new Watch()
+  const { problems } = watch
+  const look = (what, least) => watch.look(what, lines, guests, least)
   const comes = async guest => {
     try {
       await guest.join()
@@ -124,10 +66,7 @@ run(async () => {
       guest.failed = e.message
     }
   }
-  const leaves = all => Promise.all(all.map(async g => {
-    g.report = null
-    await g.client?.quit().catch(() => {})
-  }))
+  const leaves = all => Promise.all(all.map(g => g.leave()))
   const calls = async name => {
     const answer = (await server.ask(`function beside:${name}`)).join(' / ')
     if (!/Executed|Running/i.test(answer)) throw new Error(`function ${name}: ${answer}`)
@@ -149,6 +88,7 @@ run(async () => {
     look(`${what}, as they die`)
   }
   try {
+    loads(backend)
     for (const rule of ['spawn_mobs false', 'mob_drops false', 'advance_time false']) await server.order(`gamerule minecraft:${rule}`)
     await server.order('time set midnight')
     await server.order('forceload add -32 -32 32 32')
@@ -181,8 +121,7 @@ run(async () => {
     await sleep(8000)
     look('all of them doing as they like')
   } catch (e) {
-    problems.push({ what: 'the round', problem: e.stack })
-    console.log(`WRONG ${e.stack}`)
+    watch.say('the round', e.stack)
   } finally {
     await leaves(guests)
     await backend.stop()

@@ -11,7 +11,7 @@ export const KINDS = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'data/supp
 /** What doesn't live and has a look of its own with the pack, or carries what does. */
 const THINGS = {
   poplar_boat: '', pale_oak_chest_boat: '', bamboo_raft: '', chest_minecart: '', end_crystal: '', text_display: 'text:"Beside"', item_display: 'item:{id:"minecraft:copper_golem_statue"}',
-  block_display: 'block_state:{Name:"minecraft:copper_lantern"}', glow_item_frame: 'Fixed:1b,Facing:1b,Item:{id:"minecraft:copper_torch"}'
+  block_display: 'block_state:"minecraft:copper_lantern"'
 }
 
 /** So many at a time that each is among the nearest that are drawn as they look: 16 up to 1.19.3 (`newer_mobs`), and some come twice. */
@@ -52,7 +52,7 @@ const gets = (slot, name) => `item replace entity ${ALL} ${slot} with minecraft:
 const each = command => `execute as ${ALL} at @s run ${command}`
 // Whatever a kind doesn't have it leaves alone.
 const looks = (n, own) => [
-  each(`data merge entity @s {Age:${n % 2 ? -24000 : 0},IsBaby:${n % 2}b,Small:${n % 2}b,Size:${n},Color:${n * 5}b,Sheared:${n % 2}b,Variant:${n},variant:"minecraft:${of(['warm', 'cold', 'temperate'], n)}",RabbitType:${n},PuffState:${n},Peek:${n * 40}b,powered:${n % 2}b,HasNectar:${n % 2}b,HasStung:${n % 2}b,Pumpkin:${n % 2}b,HasLeftHorn:${n % 2}b,Sitting:${n % 2}b,Sleeping:${n === 1 ? 1 : 0}b,Crouching:${n === 2 ? 1 : 0}b,CollarColor:${n}b,ShowArms:${n % 2}b,weather_state:"${of(['unaffected', 'exposed', 'oxidized'], n)}",state:"${of(['idle', 'rolling', 'scared'], n)}",type:"${of(['small', 'medium', 'large'], n)}",Type:"${of(['snow', 'red', 'brown'], n)}"}`),
+  each(`data merge entity @s {Age:${n % 2 ? -24000 : 0},IsBaby:${n % 2}b,Small:${n % 2}b,Size:${n},Color:${n * 5}b,Sheared:${n % 2}b,Variant:${n},variant:"minecraft:${of(['warm', 'cold', 'temperate'], n)}",RabbitType:${n},PuffState:${n},Peek:${n * 40}b,powered:${n % 2}b,HasNectar:${n % 2}b,HasStung:${n % 2}b,Pumpkin:${n % 2}b,HasLeftHorn:${n % 2}b,Sitting:${n % 2}b,Sleeping:${n === 1 ? 1 : 0}b,Crouching:${n === 2 ? 1 : 0}b,CollarColor:${n}b,ShowArms:${n % 2}b,weather_state:"${of(['unaffected', 'exposed', 'oxidized'], n)}",state:"${of(['idle', 'rolling', 'scared'], n)}",type:"${of(['small', 'medium', 'large'], n)}"}`),
   ...Object.entries(own).map(([kind, data]) => `execute as @e[tag=beside,type=${kind}] run data merge entity @s {${data}}`)
 ]
 
@@ -60,10 +60,10 @@ const looks = (n, own) => [
 const TURNS = [
   [gets('weapon.mainhand', 'copper_ingot'), gets('weapon.offhand', 'torch'), gets('armor.head', 'copper_helmet')],
   ['execute as @e[tag=beside,sort=random,limit=5] at @s run ride @s mount @e[tag=beside,distance=0.1..,sort=nearest,limit=1]', gets('armor.body', 'copper_horse_armor'), gets('saddle', 'saddle')],
-  looks(1, { cat: 'variant:"minecraft:red"', wolf: 'variant:"minecraft:ashen"', villager: 'VillagerData:{type:"minecraft:snow",profession:"minecraft:farmer",level:2}', enderman: 'carriedBlockState:{Name:"minecraft:copper_lantern"}', mannequin: 'pose:"crouching"' }),
+  looks(1, { fox: 'Type:"red"', mooshroom: 'Type:"red"', cat: 'variant:"minecraft:red"', wolf: 'variant:"minecraft:ashen"', villager: 'VillagerData:{type:"minecraft:snow",profession:"minecraft:farmer",level:2}', enderman: 'carriedBlockState:{Name:"minecraft:copper_lantern"}', mannequin: 'pose:"crouching"' }),
   [gets('weapon.mainhand', 'bow'), gets('armor.head', 'carved_pumpkin'), each('damage @s 1 minecraft:generic')],
   [each('ride @s dismount'), gets('weapon.offhand', 'shield'), gets('armor.chest', 'air'), gets('armor.body', 'air'), gets('saddle', 'air')],
-  looks(2, { cat: 'variant:"minecraft:tabby"', wolf: 'variant:"minecraft:snowy"', villager: 'VillagerData:{type:"minecraft:desert",profession:"minecraft:mason",level:5}', enderman: 'carriedBlockState:{Name:"minecraft:dirt"}', mannequin: 'pose:"swimming"' }),
+  looks(2, { fox: 'Type:"snow"', mooshroom: 'Type:"brown"', cat: 'variant:"minecraft:tabby"', wolf: 'variant:"minecraft:snowy"', villager: 'VillagerData:{type:"minecraft:desert",profession:"minecraft:mason",level:5}', enderman: 'carriedBlockState:{Name:"minecraft:dirt"}', mannequin: 'pose:"swimming"' }),
   [gets('weapon.mainhand', 'air'), gets('armor.head', 'air'), each('summon minecraft:item ~ ~ ~ {Item:{id:"minecraft:iron_sword",count:1}}'), each('summon minecraft:item ~ ~ ~ {Item:{id:"minecraft:copper_helmet",count:1}}')],
   [each('tp @s ~0.3 ~ ~ 90 20'), `effect give ${ALL} minecraft:glowing 1`, each('data modify entity @s CustomName set value "Beside"')],
   [gets('weapon.mainhand', 'copper_spear'), gets('armor.chest', 'elytra'), `effect give ${ALL} minecraft:invisibility 1`, each('tp @s ~-0.3 ~ ~ 0 0')],
@@ -85,6 +85,29 @@ export function functionsOf (batches) {
   }
   return out
 }
+
+const FRAMED = ['copper_torch', 'creaking_heart', 'filled_map', 'iron_sword', 'copper_golem_statue']
+const DISPLAYED = ['copper_lantern', 'oak_shelf', 'resin_block', 'pale_moss_block']
+const SET = [
+  'oak_sign[rotation=8]{front_text:{messages:["Our","village","",{text:"since 1.8",color:"gold"}]}}', 'pale_oak_sign{front_text:{messages:["a","","",""],has_glowing_text:1b,color:"red"}}',
+  'cherry_hanging_sign{front_text:{messages:["b","","",""]}}', 'skeleton_skull[rotation=4]', 'piglin_head', 'creeper_head', 'player_head{profile:"Notch"}', 'dragon_head', 'copper_golem_statue', 'oxidized_copper_golem_statue',
+  'copper_chest', 'chest', 'decorated_pot{sherds:{front:"minecraft:angler_pottery_sherd"}}', 'oak_shelf{Items:[{Slot:0b,id:"minecraft:copper_sword",count:1},{Slot:2b,id:"minecraft:cake",count:1}]}',
+  'red_banner{patterns:[{pattern:"minecraft:flow",color:"white"}]}', 'campfire{Items:[{Slot:0b,id:"minecraft:beef",count:1}]}', 'lectern[has_book=true]', 'chiseled_bookshelf[slot_0_occupied=true]', 'bell', 'vault', 'trial_spawner', 'creaking_heart',
+  'enchanting_table', 'brewing_stand', 'red_bed', 'beehive', 'suspicious_sand', 'candle[candles=3,lit=true]', 'potted_open_eyeblossom', 'copper_lantern', 'copper_torch', 'sculk_shrieker', 'calibrated_sculk_sensor', 'conduit', 'end_portal_frame[eye=true]', 'jukebox'
+]
+
+/** What else is in a world somebody has lived in, near its middle: a wall of item frames and paintings, displays, rows of blocks that carry data, a boat with an animal in it, and a village with its people. */
+export const LIVED_IN = [
+  'gamerule minecraft:respawn_radius 0', 'gamerule minecraft:spawn_mobs false', 'time set noon', 'setworldspawn 0 -60 0', 'forceload add -48 -48 111 111',
+  'fill -12 -60 -13 12 -56 -13 minecraft:oak_planks',
+  ...FRAMED.map((item, i) => `summon minecraft:${i % 2 ? 'glow_' : ''}item_frame ${2 * i - 10} -58 -12 {Facing:3b,block_pos:[I;${2 * i - 10},-58,-12],Item:{id:"minecraft:${item}",count:1}}`),
+  'summon minecraft:painting 4 -58 -12 {facing:0b,block_pos:[I;4,-58,-12],variant:"minecraft:kebab"}',
+  ...DISPLAYED.map((block, i) => `summon minecraft:block_display ${3 * i - 6} -57 11 {block_state:"minecraft:${block}"}`),
+  'summon minecraft:item_display 6 -57 11 {item:{id:"minecraft:copper_spear",count:1}}', 'summon minecraft:text_display 9 -57 11 {text:"Welcome"}',
+  ...SET.map((block, i) => `setblock ${-11 + 2 * (i % 12)} -60 ${13 + 2 * Math.floor(i / 12)} minecraft:${block}`),
+  'summon minecraft:oak_boat 4 -60 4 {Passengers:[{id:"minecraft:goat",NoAI:1b}]}',
+  'place structure minecraft:village_plains 56 -60 56'
+]
 
 /** Lays them into the world in `folder` as a data pack. `format` is the server's. */
 export function writeFunctions (folder, functions, format) {
