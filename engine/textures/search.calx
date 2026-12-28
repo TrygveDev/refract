@@ -6,7 +6,7 @@
 /// found out as the packs were made. So no pack is opened here, and none has to be there yet.
 module textures.search
 
-import textures.looks.{place_of}
+import textures.looks.{looks_for, place_of}
 import textures.recipe.{Numbers, ON_FILES, ON_NOTHING, ON_THE_SAME, ON_THE_STAND_IN, Picked, Recipe, recipe}
 import textures.theirs.{Hidden, put, take}
 import textures.trims.{ATLAS}
@@ -18,6 +18,11 @@ const JSON: str = ".json"
 
 /// The picture of an armor stand up to 1.19.3, below `ASSETS`.
 const STAND: str = "textures/entity/armorstand/wood.png"
+
+/// That of the sign that is lent, from 1.14 to 1.19.2 (`BOARD` in tools/textures/signs.js). A run of states stands on it.
+const BOARD: str = "textures/entity/signs/jungle.png"
+/// The game's one font, which has the letters for that sign in the packs up to 1.15.2. With a server's own in its place the sign can say nothing, so it is as if its picture were theirs.
+const FONT: str = "font/default.json"
 
 /// The files that Refract's pack `pack` and a server's both have, as far as they say how something looks.
 pub struct Theirs {
@@ -55,6 +60,7 @@ impl Theirs {
         let path = r.find(name) else return
         if r.entry(self.pack, path) == none { return }
         self.paths.add(path)
+        if name == "{ASSETS}{FONT}".to_bytes() { self.add(r, "{ASSETS}{BOARD}".to_bytes()) }
         let kind = String.from_utf8(name[ASSETS.len()..].copy()) ?? String()
         self.models = self.models or kind.starts_with("models/")
         self.blocks = self.blocks or kind.starts_with("blockstates/") or kind.starts_with("models/block/")
@@ -80,7 +86,7 @@ impl Theirs {
 // may have another set of them in a folder of its own for some versions (`overlays`), which counts as
 // well.
 fn concerns(name: List<u8>) -> usize? {
-    if not ends(name, JSON) and not ends(name, STAND) {
+    if not ends(name, JSON) and not ends(name, STAND) and not ends(name, BOARD) {
         return none
     }
     let text = String.from_utf8(name.copy()) else return none
@@ -89,7 +95,7 @@ fn concerns(name: List<u8>) -> usize? {
         return none
     }
     let path = text[at + ASSETS.len()..]
-    for kind in ["models/", "blockstates/", "items/", ATLAS, STAND] {
+    for kind in ["models/", "blockstates/", "items/", ATLAS, STAND, BOARD, FONT] {
         if path.starts_with(kind) {
             return some(at)
         }
@@ -277,4 +283,26 @@ fn a_little_at_a_time_it_comes_to_the_same() ! WireError {
         }
         assert(hidden > 0 or tried < 4, "{protocol}: nothing is hidden by any of {tried} files")
     }
+}
+
+@test
+fn a_server_with_a_jungle_sign_or_letters_of_its_own_shows_those_and_nothing_hangs_over_it() ! WireError {
+    // 26.4's first signs of jungle, on the ground and on a wall, its first that hangs, and stairs of cherry.
+    let (stands, on_a_wall, hangs, stairs) = (7051, 7455, 7503, 14232)
+    for (protocol, file) in [(498, BOARD), (498, FONT), (578, FONT), (736, BOARD), (754, BOARD), (758, BOARD), (760, BOARD)] {
+        let looks = looks_for(protocol)
+        for state in [stands, on_a_wall, hangs] { assert(looks.coats.count(state) > 0, "{protocol}: {state}") }
+        let (hidden, _) = try search(protocol, ["{ASSETS}{file}"], 1 << 40)
+        let left = hidden.from(looks_for(protocol))
+        for state in [stands, on_a_wall, hangs] {
+            assert(left.coats.count(state) == 0 and not left.states.any(|r| state >= r.first and state < r.first + r.count), "{protocol}: {state}")
+        }
+        assert(left.coats.count(stairs) == looks.coats.count(stairs), "{protocol}")
+        // All 26 that hang are gone, and those two, and nothing else.
+        let gone = looks.coats.runs().filter(|r| not left.coats.runs().any(|l| l.0 == r.0 and left.coats.count(l.0) > 0)).map(|r| r.0)
+        assert(gone.len() == 28 and hidden.items.is_empty(), "{protocol}, {file}: {gone}")
+    }
+    // From 1.16 on the letters are in fonts of their own, whatever is in the game's.
+    let (hidden, _) = try search(754, ["{ASSETS}{FONT}"], 1 << 40)
+    assert(hidden.from(looks_for(754)).coats.count(hangs) > 0)
 }

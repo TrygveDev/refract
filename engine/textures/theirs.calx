@@ -39,15 +39,15 @@ impl Hidden {
         var gone = Set<i32>()
         for id in self.items { gone.insert(id) }
         left.items.retain(|i| not gone.contains(i.id))
-        var states = List<Run>()
+        var (states, lost) = (List<Run>(), List<Run>())
         for (i, run) in left.states.enumerate() {
-            if not self.runs.contains(i32.wrap(i)) { states.push(run) }
+            if self.runs.contains(i32.wrap(i)) { lost.push(run) } else { states.push(run) }
         }
         left.coats = left.coats.without(self.items)
         // A mob's models are looks of an item too: each by its number, and those on an item that wears out all by one.
         left.mobs.retain(|m| not is_gone(gone, m.layers))
         for m in mut left.mobs { m.gear.retain(|g| not is_gone(gone, g.layers)) }
-        if states.len() < left.states.len() { left.coats = left.coats.over(states) }
+        if not lost.is_empty() { left.coats = left.coats.over(states, lost: lost) }
         left.states = states
         left.trims = left.trims and not self.trims
         return left

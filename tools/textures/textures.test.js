@@ -25,7 +25,10 @@ const made = JSON.parse(fs.readFileSync(new URL('made.json', HERE), 'utf8'))
 test('the packs are made from what is here now', () => {
   assert.deepEqual(stale(made), [], 'run node tools/textures/build.js')
   const [recipe, looks] = ['textures.bin', 'looks.bin'].map(f => fs.readFileSync(engine(f)))
-  assert.equal(fs.readFileSync(engine('looks.calx'), 'utf8').replaceAll('\r\n', '\n'), embedded(recipe.length, looks.length))
+  const written = fs.readFileSync(engine('looks.calx'), 'utf8').replaceAll('\r\n', '\n')
+  // Which letters there are only a client's files say.
+  const letters = ['LETTERS', 'FEWER'].map(name => [...written.split(`pub const ${name}:`)[1].split('\n]\n')[0].matchAll(/^ {4}\((\d+), (\d+), (\d+)\),$/gm)].map(run => run.slice(1).map(Number)))
+  assert.equal(written, embedded(recipe.length, looks.length, ...letters))
   // The engine's table names the packs by the SHA-1s written down here.
   for (const { sha1, cloudy = sha1, protocols } of made.packs) {
     assert.ok(looks.includes(Buffer.from(sha1 + cloudy, 'hex')), sha1)

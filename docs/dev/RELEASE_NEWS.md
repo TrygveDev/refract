@@ -9,6 +9,8 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 
 Up to #849 it is said in [the news of 0.4.0](releases/0.4.0/github.md), which isn't out yet. What came after that goes here, and from here into those files before the release.
 
+- Signs that hang do so on 1.14 to 1.19.2 too with the pack, in every wood, with their chains and with the words on both sides. Before they were signs of oak that stood under the block or lay on the wall.
+
 ## Picture
 
 ```sh
