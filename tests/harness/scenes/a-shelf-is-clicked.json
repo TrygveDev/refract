@@ -16,7 +16,7 @@
     {"right": 80},
     {"wait": 900},
     {"cut": true},
-    {"command": "give @s minecraft:apple 3"},
+    {"command": "give {player} minecraft:apple 3"},
     {"wait": 700},
     {"record": "an apple is put there", "marks": "S>C play block_change"},
     {"right": 80},
