@@ -262,7 +262,9 @@ It is taken only if it is no worse than the stand-in in what a player bumps into
 sea pickle on land, as a player steps onto either without a jump (`STEP`). The server puts back who walks into what the client has nothing for. One that breaks at a touch lies under nothing that takes a hand longer than 0.75 s
 (`QUICK`), because the server then digs on by itself, as it does for such a stand-in (`engine/dig_speed.calx`). How fast a block is dug and what a middle click takes go by what lies there.
 
-- **What nobody bumps into is shown up to 16 blocks away** and not 32 (`CLOSE` in `laid.calx`). There can be hundreds of it in a meadow or a sea, which would take the stands from the houses beside.
+- **What nobody bumps into comes after all others from 16 blocks on** (`CLOSE` in `laid.calx`). There can be hundreds of it in a meadow or a sea, which would take the stands from the houses beside. So it gets those that are left, up to 32 blocks away.
+  Until then it wasn't shown there at all. *Seen* in Mojang's own 1.9.4, 1.12.2 and 1.13.2 beside 26.4.1 (scene `a-meadow-from-afar.json`, runs 52245199849, 52246413953 with 100 ms, and 52246417036 with the player there before the packs, on stable Calcite; every picture
+  read): newer flowers and bushes are themselves up to 32 blocks away, and older ones behind that. A wall of 294 stairs before them is whole.
 - **What a game up to 1.18.2 is told after a dig** is what it was last told of that block (`digs.calx` in `engine/steps/s758_759`), so it hears of the state under the coat, and later games keep that by themselves.
 - **From 1.19.4 to 1.21.8 it is there for golem statues**, whose stand-in is a whole block of copper, for copper chests whose lid is up, and for shelves. Newer games have all that `code.js` draws.
 - **A shelf goes as an open trapdoor of its wood, and a click shuts that** in the player's own game until the server has said what is there. The shut one lay at the shelf's feet for that moment. So under its coat there is
