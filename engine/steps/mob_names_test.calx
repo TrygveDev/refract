@@ -141,10 +141,10 @@ fn what_1_8_takes_for_something_else_always_shows_its_name() {
         assert(sent[sent.len() - 1usize].1.contains(name), "{client} {mob}")
         assert(shows(mut t, client, spawn_as(ENTITY + 1, kind_of(mob))) == always, "{client} {mob}")
     }
-    // 1.8 has the flags at 0, a byte: what the server says of them, and that it sneaks.
+    // 1.8 has the flags at 0, a byte: what the server says of them. That it sneaks is for the stand with the name only.
     var t = translator(47)
     _ = down(mut t, 47, "spawn_entity", spawn(kind_of("hoglin")))
-    assert(last(mut t, "0500000101012cff") == "0500037f")
+    assert(last(mut t, "0500000101012cff") == "0500017f")
     // One that isn't mistaken for another keeps its own.
     _ = down(mut t, 47, "spawn_entity", spawn(kind_of("husk")))
     assert(last(mut t, "05000001ff") == "0500017f")
