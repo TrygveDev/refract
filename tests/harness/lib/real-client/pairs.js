@@ -7,6 +7,9 @@ import { expect } from './player.js'
 // So far apart that what one pair drops is never the nearest thing of another.
 const LANE = 24
 const SPEAR = 'copper_spear[custom_name="Long one"]'
+// Of woods that most older games lack, one for each turn.
+const BOATS = ['pale_oak_boat', 'poplar_boat']
+const CHEST_BOATS = ['cherry_chest_boat', 'poplar_chest_boat']
 
 /** `names` are the players, in the order of the versions, so the first and the second are a pair. One without another only waits. */
 export function pairs ({ names, meet }) {
@@ -244,8 +247,68 @@ export function pairs ({ names, meet }) {
           expect(await t.seesGame(), 'no way back')
         }
       })
+      await act(`${who} puts something on a shelf`, turn, {
+        height: 0.5,
+        // Its front is to whoever uses it first.
+        before: () => { t.command(`setblock ${middle} minecraft:pale_oak_shelf[facing=${first ? 'north' : 'south'}]`); holds('copper_pickaxe') },
+        // Shortly: a button that is held down takes it off again on a machine that is slow.
+        does: async () => {
+          await t.client.rightClick(10)
+          await t.sleep(900)
+          shot('on the shelf')
+          expect(await t.test(`data block ${middle} Items[{id:"minecraft:copper_pickaxe"}]`), 'the shelf has no pickaxe')
+          await until(() => has('copper_pickaxe', other))
+          await t.sleep(700)
+          shot('off the shelf')
+        },
+        // From beside the other one, on the same side of it.
+        sees: async () => {
+          await t.stand([x + 1.8, 0, first ? 3.9 : 1.1], [x + 0.5, 0.5, first ? 2.3 : 2.7])
+          await until(() => t.test(`data block ${middle} Items[{id:"minecraft:copper_pickaxe"}]`))
+          await t.sleep(1200)
+          shot('on the shelf')
+          await t.client.rightClick(10)
+          await t.sleep(900)
+          shot('off the shelf')
+          expect(await has('copper_pickaxe'), 'the pickaxe has not come over')
+        },
+        after: () => t.command(`setblock ${middle} minecraft:air`)
+      })
+      await act(`${who} sits in a boat whose chest the other opens`, turn, {
+        height: 0.4,
+        before: () => {
+          t.command(`summon minecraft:${CHEST_BOATS[turn]} ${x + 0.5} ${t.server.feet} 2.5 {Tags:["b${lane}"],Rotation:[90f,0f],Items:[{Slot:0b,id:"minecraft:resin_brick",count:5}]}`)
+          t.command(`ride ${t.name} mount ${boat}`)
+        },
+        does: async () => {
+          await t.sleep(900)
+          shot('in a boat with a chest')
+          await until(() => has('resin_brick', other))
+          shot('the chest is empty')
+        },
+        sees: async () => {
+          await t.sleep(900)
+          shot('in a boat with a chest')
+          // At its side, by the chest, as whoever sits in it would take the click.
+          await t.stand(place(), [x + 1, 0.35, first ? 1.9 : 3.1])
+          t.display.keyDown('shift')
+          await t.sleep(300)
+          await t.client.rightClick()
+          await t.sleep(200)
+          t.display.keyUp('shift')
+          expect(await t.seesWindow(), 'no chest opened')
+          await t.sleep(700)
+          shot('what is in the chest')
+          await t.click('chest', { chest: 0 }, 1, { held: 'shift' })
+          await t.sleep(700)
+          t.display.key('Escape')
+          await t.sleep(400)
+          expect(await has('resin_brick'), 'the bricks have not come over')
+        },
+        after: () => { t.command(`ride ${t.name} dismount`); t.command(`kill ${boat}`); t.command('kill @e[type=minecraft:item]') }
+      })
       await act(`${who} rows the other`, turn, {
-        before: () => { t.command(`fill ${x - 3} ${t.server.feet - 1} -3 ${x + 3} ${t.server.feet - 1} 9 minecraft:water`); t.command(`summon minecraft:oak_boat ${x + 0.5} ${t.server.feet} 1.5 {Tags:["b${lane}"]}`) },
+        before: () => { t.command(`fill ${x - 3} ${t.server.feet - 1} -3 ${x + 3} ${t.server.feet - 1} 9 minecraft:water`); t.command(`summon minecraft:${BOATS[turn]} ${x + 0.5} ${t.server.feet} 1.5 {Tags:["b${lane}"]}`) },
         does: async () => {
           t.command(`ride ${t.name} mount ${boat}`)
           await t.sleep(700)
@@ -279,7 +342,7 @@ export function pairs ({ names, meet }) {
           }
         },
         after: () => {
-          t.command('kill @e[type=minecraft:oak_boat]')
+          t.command(`kill ${boat}`)
           t.command(`fill ${x - 3} ${t.server.feet - 1} -3 ${x + 3} ${t.server.feet - 1} 9 minecraft:grass_block`)
         }
       })

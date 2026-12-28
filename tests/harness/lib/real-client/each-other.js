@@ -51,10 +51,11 @@ const POSES = [
   uses('with a trident held up', 'trident', 900),
   uses('looking through a spyglass', 'spyglass', 900),
   { name: 'in a fire', commands: (who, x) => [`clear ${who}`, `effect give ${who} fire_resistance 30 0 true`, `setblock ${block(x, 0)} minecraft:fire`], begin: (t) => t.sleep(900), after: (who, x) => [`setblock ${block(x, 0)} minecraft:water`] },
-  // The water of the pose before has put the fire out by then.
-  { name: 'invisible, with a helmet', commands: (who, x) => [`setblock ${block(x, 0)} minecraft:air`, ...wears(who, { head: 'copper_helmet' }), `effect give ${who} invisibility 20 0 true`], after: (who) => [`effect clear ${who}`, `clear ${who}`] },
+  // The water of the pose before has put the fire out by then. All of it goes: what is between two of them is a spring too, and its stream carries everybody off.
+  { name: 'invisible, with a helmet', commands: (who) => ['fill -12 -60 -12 12 -60 12 minecraft:air replace minecraft:water', ...wears(who, { head: 'copper_helmet' }), `effect give ${who} invisibility 20 0 true`], after: (who) => [`effect clear ${who}`, `clear ${who}`] },
   { name: 'glowing', commands: (who) => [`effect give ${who} glowing 20 0 true`], after: (who) => [`effect clear ${who}`] },
   rides('in a cherry boat', 'cherry_boat', ',Rotation:[0f,0f]'),
+  rides('in a poplar boat with a chest', 'poplar_chest_boat', ',Rotation:[0f,0f]'),
   rides('on a horse', 'horse', SADDLE),
   rides('on a camel', 'camel', SADDLE),
   rides('on a happy ghast', 'happy_ghast', ',equipment:{body:{id:"minecraft:blue_harness",count:1}}'),
