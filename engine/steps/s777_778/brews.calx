@@ -9,7 +9,8 @@
 /// - **its lines** (`addPotionTooltip`), above the item's own like those of `unseen`, and what the game would write itself is hidden.
 ///   All of them, also of what the game knows: it gets some newer effects as a likeness, freezing as slowness.
 ///
-/// The bad omen of an ominous bottle is a line of the same kind, for a game that lacks the bottle.
+/// The bad omen of an ominous bottle is a line of the same kind, for a game that lacks the bottle. It and honey are a potion up to 1.14.4, and without
+/// the pack that has a color like what is in them (`bottled`): it was a bottle of water on 1.8 and a pink one after that.
 ///
 /// A note in the item's own data, `Refract|brew`, says which potion it was and what was added. A stack that comes back loses it by that.
 module steps.s777_778.brews
@@ -26,7 +27,13 @@ pub const NAMES: str = "water mundane thick awkward night_vision long_night_visi
 const SPLASH: i32 = 1467
 const ARROW: i32 = 1469
 const LINGERING: i32 = 1470
+const HONEY_BOTTLE: i32 = 1559
 const OMINOUS_BOTTLE: i32 = 1685
+
+/// What is in a bottle that goes as a potion before `HAS_HONEY`: the item, and the color most of it has in its picture (26.4.1 jar).
+const BOTTLED: [(i32, i32); 2] = [(HONEY_BOTTLE, 0xFF9116), (OMINOUS_BOTTLE, 0x493348)]
+/// 1.15, the first one with honey in a bottle, which an ominous one goes as from there on.
+const HAS_HONEY: i32 = 573
 
 /// An effect of 26.4 in the order of its numbers: its ID, the first protocol that has it, its color, and whether its line is red
 /// (`MobEffects`, 26.4.1 jar; `data/registries/effect.txt`).
@@ -227,6 +234,22 @@ pub fn brew(body: own List<u8>, item: i32, scale: f32?, client: i32) -> Brew? ! 
     }
     let lines: List<Tag>? = if known and not lacks { none } else { some(lines_of(all, f64(scale ?? usual), client)) }
     return some(Brew { body: out, name: name, over: client >= OWN_NAME_FIRST, lines: lines, was: (c.potion ?? -1) + 1, colored: c.color == none })
+}
+
+/// The `potion_contents`, in 26.4's form, that give `item` the color of what is in it, or none if it isn't one that a client of protocol `client`
+/// is shown as a potion. Before 1.11 it is a potion that looks alike.
+pub fn bottled(item: i32, client: i32) -> List<u8>? {
+    if client >= HAS_HONEY { return none }
+    let at = BOTTLED.position(|b| b.0 == item) else return none
+    let color = BOTTLED[at].1
+    var out = Writer.new()
+    out.present(client <= COLORLESS)
+    if client <= COLORLESS { out.varint(number_of(nearest(color))) }
+    out.present(true)
+    out.i32(color)
+    out.varint(0)
+    out.present(false)
+    return some(out.into_bytes())
 }
 
 /// The line of an ominous bottle whose omen is of `level`, for a client that lacks the bottle.

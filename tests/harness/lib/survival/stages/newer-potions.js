@@ -1,16 +1,17 @@
 // Potions the client's game lacks, or with an effect it lacks: wind charging, the turtle master before 1.13, freezing, one a plugin
-// put together, and an ominous bottle. Each says what it is called and what it does, in words the client has, and has the color it
+// put together, and an ominous bottle and honey, which are potions up to 1.14.4. Each says what it is called and what it does, in words the client has, and has the color it
 // has in the newest game. A creative player moves them, and the server has the same potions afterwards.
 import { createRequire } from 'node:module'
 import minecraftData from 'minecraft-data'
 import { loadVersion } from '../../versions.js'
 import { written } from '../items.js'
+import { hasPack } from '../packs.js'
 import { component, looks } from '../text.js'
 import { moveInCreative } from './creative.js'
 
 const nbt = createRequire(import.meta.url)('prismarine-nbt')
 
-/** What stands on each, by the clock of its time in seconds, and its color. `since` is the first protocol whose game has all of it. */
+/** What stands on each, by the clock of its time in seconds, and its color. `since` is the first protocol whose game has all of it, and `potion` the first that shows it as something else than a potion. */
 const POTIONS = [
   { item: 'potion[potion_contents="minecraft:wind_charged"]', since: 766, name: 'Potion of Wind Charging', lines: [['red', 'Wind Charged', 180]], color: 0xbdc9ff },
   { item: 'tipped_arrow[potion_contents="minecraft:infested"]', since: 766, name: 'Arrow of Infestation', lines: [['red', 'Infested', 22]], color: 0x8c9b8c },
@@ -23,7 +24,8 @@ const POTIONS = [
     color: 0x8d82e6
   },
   { item: 'potion[potion_contents={custom_color:16711680,custom_effects:[{id:"minecraft:oozing",duration:-1}]},custom_name={text:"Slime",italic:false}]', since: 766, name: 'Slime', lines: [['red', 'Oozing', Infinity]], color: 0xff0000 },
-  { item: 'ominous_bottle[ominous_bottle_amplifier=2]', since: 766, name: 'Ominous Bottle', lines: [['blue', 'Bad Omen III', 6000]] }
+  { item: 'ominous_bottle[ominous_bottle_amplifier=2]', since: 766, name: 'Ominous Bottle', lines: [['blue', 'Bad Omen III', 6000]], color: 0x493348, potion: 573 },
+  { item: 'honey_bottle', since: 573, name: 'Honey Bottle', lines: [], color: 0xff9116, potion: 573 }
 ]
 
 // Before 1.14 a line is letters, and the words in it Refract's own.
@@ -69,7 +71,9 @@ export default {
     // The bots' library has none for the newest.
     const language = protocol < 477 ? {} : (minecraftData(loadVersion(protocol).gameVersion)?.language ?? minecraftData('26.1').language)
     const shown = {}
-    for (const [i, { item, since, name, lines, color }] of POTIONS.entries()) {
+    for (const [i, { item, since, name, lines, potion, ...its }] of POTIONS.entries()) {
+      // The pack has a picture of its own for a bottle.
+      const color = potion && (protocol >= potion || (ctx.options.packs && hasPack(protocol))) ? undefined : its.color
       const slot = 9 + i
       if (!await ctx.give(slot, item)) continue
       const raw = client.slots()[slot]
