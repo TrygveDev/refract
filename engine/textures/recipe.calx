@@ -209,17 +209,23 @@ pub const CHANGES: usize = 150000
 pub const BYTES: usize = 12
 /// A file in a pack, or its line in the list.
 const FILE: usize = 20
-/// A text to edit, and a file that is made anew: what comes with each, and in that one with each byte of it.
-const EDIT: usize = 200
+/// A text to edit, a file that is made anew, and models that are turned: what comes with each, and with each byte of it. These, and those below, are from the time each of the
+/// files took on one machine, held against that of a mob's part.
+const EDIT: usize = 800
+const EDIT_BYTES: usize = 5
 const MADE: usize = 1500
 const MADE_BYTE: usize = 2
+const TURNED_BYTE: usize = 7
 /// A part of a mob: its classes are read, and what they say is gone through. How much that is shows in what comes out, with each byte of it, and that is right for them all
 /// together. The dearest one takes twice as much as it has here, so none is begun unless there is some room left.
 const MOB: usize = 14000
 const MOB_BYTE: usize = 5
 const MOB_NEEDS: usize = 50000
-/// A mob's picture that is laid out closer: more is read of it than comes out, and as with the parts the dearest takes twice as much as others of its size.
-const LAID_BYTE: usize = 5
+/// All of a mob's sheet, for the games that turn its parts themselves, takes twice as much for what comes out.
+const WHOLE: usize = 23000
+const WHOLE_BYTE: usize = 10
+/// Two dots of a mob's picture that is laid out closer: all of it is read, however little comes out.
+const LAID_DOTS: usize = 3
 
 // The sections, by their place in `starts`.
 const PARTS: usize = 0
@@ -461,9 +467,9 @@ impl Recipe {
                 return out
             }
             let (at, ends) = self.change_at(i)
-            let made = try change_number(i, RECIPE[at..ends], originals, self.starts[LAYOUTS])
+            let (made, turns) = try change_number(i, RECIPE[at..ends], originals, self.starts[LAYOUTS])
             // Nobody knows before how much it is, but one alone is a small part of what a step has room for.
-            out.room = out.room.saturating_sub(match RECIPE[at] { 4 => EDIT + made.len() / BYTES, 7 | 8 => MOB + made.len() * MOB_BYTE, 13 => MADE + made.len() * LAID_BYTE, _ => MADE + made.len() * MADE_BYTE })
+            out.room = out.room.saturating_sub(turns)
             out.source.extend(made)
         }
         if until < self.changes() {
@@ -483,7 +489,8 @@ impl Recipe {
         var out = List<List<u8>>()
         for i in 0usize..self.changes() {
             let (at, ends) = self.change_at(i)
-            out.push(try change_number(i, RECIPE[at..ends], originals[self.lot_of(i)], self.starts[LAYOUTS]))
+            let (made, _) = try change_number(i, RECIPE[at..ends], originals[self.lot_of(i)], self.starts[LAYOUTS])
+            out.push(made)
         }
         return out
     }
@@ -794,19 +801,30 @@ struct Kept {
     source: bool
 }
 
-fn change_number(i: usize, how: own List<u8>, originals: List<u8>, layouts: usize) -> List<u8> ! Error {
+fn change_number(i: usize, how: own List<u8>, originals: List<u8>, layouts: usize) -> (List<u8>, usize) ! Error {
     match change_by(how, originals, layouts) {
-        ok(bytes) => return bytes,
+        ok(both) => return both,
         err(e) => fail "file {i} to change: {e}",
     }
 }
 
-// The file that a change of section 2 makes. `layouts` is where section 15 starts.
-fn change_by(how: own List<u8>, originals: List<u8>, layouts: usize) -> List<u8> ! Error {
+// The file that a change of section 2 makes, and how many turns that is of those a step has room for. `layouts` is where section 15 starts.
+fn change_by(how: own List<u8>, originals: List<u8>, layouts: usize) -> (List<u8>, usize) ! Error {
     var r = Reader.new(how)
     let kind = try r.u8()
     let plain = try original(mut r, originals)
-    return try changed(kind, mut r, plain, originals, layouts)
+    let made = try changed(kind, mut r, plain, originals, layouts)
+    let size = made.len()
+    let turns = match kind {
+        4 => EDIT + size / EDIT_BYTES,
+        6 => MADE + size * TURNED_BYTE,
+        7 => MOB + size * MOB_BYTE,
+        8 => WHOLE + size * WHOLE_BYTE,
+        // How wide and high a PNG is stands at its start.
+        13 => MADE + size * MADE_BYTE + (usize(plain[18]) << 8 | usize(plain[19])) * (usize(plain[22]) << 8 | usize(plain[23])) * LAID_DOTS / 2,
+        _ => MADE + size * MADE_BYTE,
+    }
+    return (made, turns)
 }
 
 // A file the client has, unpacked. `r` is where a change says which.
@@ -1211,6 +1229,6 @@ fn a_part_that_is_not_the_clients_is_refused() {
 fn a_text_is_edited_in_place() ! Error {
     // Two edits: "b" to "BB" and "d" dropped.
     let how: List<u8> = [4, 1, 5, 5, 0, 2, 1, 1, 2, 66, 66, 1, 1, 0]
-    assert((try change_by(how.copy(), "xabcdex".to_bytes(), 0)) == "aBBce".to_bytes())
+    assert((try change_by(how.copy(), "xabcdex".to_bytes(), 0)) == ("aBBce".to_bytes(), EDIT + 1))
     if let ok(_) = change_by(how, "xabcd".to_bytes(), 0) { panic("a file came out of half of one") }
 }
