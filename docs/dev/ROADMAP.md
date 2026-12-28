@@ -258,7 +258,6 @@ out. All *read in the client's files* unless it says otherwise.
   - Darkness makes the screen all black up to 1.16.5.
   - Up to 1.20.4 a stack without a tooltip leaves a small empty box. *Those games always draw the name.*
   - The scene of deaths and advancements was red on 1.8.9 to 1.20.4 (run 51632480429), by a fault of its own that is mended. Effects and hearts after a death are not judged before it has run again.
-- **What else shows on the way.** *Read in code*: a swing after bone meal or feeding shows twice when the connection is slower than about 150 ms.
 
 ### Joining and tags
 

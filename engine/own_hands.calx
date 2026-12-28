@@ -65,7 +65,8 @@ const NEUTRAL: i32 = 6
 const WHACK: i32 = 1
 const SWING_TICKS: i32 = 6
 
-/// Half a swing, in which a game starts no other, less the tick the server's may come early, and what is longer than any answer takes, in ticks.
+/// How many ticks behind the client's own swing one of the server's is about the same use: a game starts no other in three. And after how many an
+/// answer isn't waited for any longer.
 const HALF_A_SWING: i64 = 2
 const UNANSWERED: i64 = 100
 
