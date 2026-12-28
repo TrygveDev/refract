@@ -2941,6 +2941,64 @@ fn an_item_gets_its_name_with_its_look() ! Error {
     assert(not to_hex(bush).contains(hex_text("Refract")))
 }
 
+const STICK_ITEM: i32 = 1083
+
+// What the recipe book shows for something made of one ingredient, whose `display` the server sends, and the item it says that takes, which is
+// `item`: a client from 1.21.2 on.
+fn in_the_book(rig: mut Rig, display: List<i32>, item: i32) -> (List<u8>, i32) ! Error {
+    var w = Writer.new()
+    // One recipe, number 0, without a shape, of one ingredient, with an `empty` result and table.
+    for v in [1, 0, 0, 1] { w.varint(v) }
+    for v in display { w.varint(v) }
+    for v in [0, 0] { w.varint(v) }
+    // No group, the first category, and what it takes: one set of one item.
+    for v in [0, 0] { w.varint(v) }
+    w.bool(true)
+    for v in [1, 2, item] { w.varint(v) }
+    // Whether the player is told, and whether these are all.
+    w.u8(0)
+    w.bool(false)
+    let got = rig.server("recipe_book_add", w)
+    assert(got.contains(String("recipe_book_add")) and rig.out.problems.is_empty(), "{rig.client}: {item} makes {got} {rig.out.problems}")
+    let at = rig.names().position(|n| n == "recipe_book_add")!
+    let body = rig.out.body(rig.out.to_client[at])
+    // The table, the group, the category, that it says what it takes, one set and its size, and at the end the two flags.
+    var from = body.len() - 3usize
+    while body[from - 1usize] & 0x80 != 0 { from -= 1usize }
+    var r = Reader.new(body[from..].copy())
+    return (body[..from - 7usize].copy(), try r.varint())
+}
+
+@test
+fn the_recipe_book_shows_an_ingredient_as_the_player_has_it() ! Error {
+    for client in protocols() {
+        if client < 768 or client >= 778 { continue }
+        for says in [LOADED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(says).is_empty())
+            var seen = 0
+            for look in looks_for(client).items {
+                if look.id >= LYING { break }
+                let (stack, _) = try there_and_back(mut rig, look.id, "0000", BESIDE)
+                let is = try item_in(stack, client)
+                var model = Writer.new()
+                model.string("minecraft:{look.key()}", MAX_STRING)
+                let named = to_hex(model.into_bytes())
+                // An `item`, and a set of that alone and of a stick and that, which is how the server sends what a recipe takes.
+                for display in [[4, look.id].to_list(), [6, 2, look.id].to_list(), [6, 3, STICK_ITEM, look.id].to_list()] {
+                    let (shown, takes) = try in_the_book(mut rig, display, look.id)
+                    assert(takes == is, "{client}, {says}: {look.id} is {is} in a slot, and the book wants {takes}")
+                    assert(says == DECLINED or to_hex(shown).contains(named), "{client}: the book shows {look.id} as {to_hex(shown)}")
+                }
+                seen += 1
+            }
+            assert(says == DECLINED or seen > 0, "{client}")
+        }
+    }
+}
+
 @test
 fn the_packs_were_made_for_these_stand_ins() {
     for pack in packs() {
