@@ -95,7 +95,7 @@ const PLACE: i32 = 13
 const LIT: i32 = 32
 const BRIGHT: i32 = 14
 
-/// The obstacles in one section, and for a client up to 1.13.2 the blocks whose glow would stay when they go, and those it takes for lamps (`lights`).
+/// The obstacles in one section, the blocks whose glow would stay when they go, and for a client up to 1.13.2 those it takes for lamps (`lights`).
 pub struct Found {
     /// The section's number: its lowest block's y over 16.
     pub section: i32
@@ -911,7 +911,9 @@ fn a_block_that_is_only_here_for_its_light_is_in_nobodys_way() {
     assert(kept_of(477, 35450) == shape_of(477, 35450))
     // Magma.
     assert(kept_of(47, 17655) == shape_of(47, 17655))
-    for client in [477, 754, 777] { for state in [berries, fire] { assert(kept_of(client, state) == shape_of(client, state), "{client}: {state}") } }
+    // From 1.14 on a game has campfires, and from 1.17 on vines with berries.
+    for client in [477, 754] { assert(kept_of(client, berries) == (13 << 8) | NO_SHAPE and kept_of(client, fire) == shape_of(client, fire), "{client}") }
+    for state in [berries, fire] { assert(kept_of(777, state) == shape_of(777, state), "{state}") }
     // No shape has that number.
     assert(SHAPES.len() < 255usize)
     var o = Obstacles.new()
@@ -930,7 +932,7 @@ fn what_goes_says_how_far_it_shone() {
     let at = Position { x: 5, y: 70, z: 5 }
     // Glow lichen on the ground, a lantern and stone. A lantern goes as a torch, whose light the client takes away by itself.
     let lichen = 10540
-    for (client, reach) in [(47, 6), (340, 6), (404, 6), (477, 0), (754, 0)] {
+    for (client, reach) in [(47, 6), (340, 6), (404, 6), (477, 6), (754, 6), (755, 0)] {
         var o = Obstacles.new()
         o.serve(client)
         assert(o.set(at, 1) == 0 and o.set(at, lichen) == 0 and o.set(at, 1) == reach and o.set(at, 0) == 0, "{client}")

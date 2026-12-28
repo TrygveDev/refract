@@ -58,11 +58,13 @@ export const ELSEWHERE = [
 ]
 
 /**
- * What looks as itself with the pack because all of it is the picture of the item it carries, though it is sent as another entity.
- * `clients` are the first and last it was seen so on in Mojang's own games (the scene `ice-ball.json`). Up to 1.13.2 a thrown ball carries no item.
+ * What looks as itself though it is sent as another entity, and the pack has no parts for it. `clients` are the first and last it was seen so on in Mojang's own games.
+ * All of an ice ball is the picture of the item it carries (the scene `ice-ball.json`), and up to 1.13.2 a thrown ball carries none. What hangs over an ominous trial spawner is that item too
+ * (`ominous-items.json`, `engine/steps/s765_766/spawners.calx`). A mannequin is a player with its skin, gear and pose, and what is written over it is on stands (`mannequins.json` and
+ * `mannequin-skins.json`). Up to 1.19.3 it lacks the line below its name.
  */
-export const BY_ITEM = [{ type: 'ice_ball', clients: [477, 777] }]
-export const byItem = protocol => BY_ITEM.filter(({ clients: [first, last] }) => protocol >= first && protocol <= last).map(({ type }) => type)
+export const AS_ANOTHER = [{ type: 'ice_ball', clients: [477, 777] }, { type: 'ominous_item_spawner', clients: [762, 765] }, { type: 'mannequin', clients: [762, 772] }]
+export const asAnother = protocol => AS_ANOTHER.filter(({ clients: [first, last] }) => protocol >= first && protocol <= last).map(({ type }) => type)
 
 /** Fields that change nothing a player sees, or only on a client that has them. */
 export const UNSEEN = [
@@ -117,7 +119,7 @@ export const MADE = {
   interaction: [{ as: 'armor_stand', called: 'nothing to see, but invisible entities to click all over its area', lost: 'clicks on it while it rides a mob or a player' }],
   ominous_item_spawner: [
     { as: 'armor_stand', called: 'a dropped item on an invisible Armor Stand', lost: 'growing' },
-    { as: 'item_display', called: 'an Item Display of its item, as large as a dropped one', lost: 'growing and turning' }
+    { as: 'item_display', called: 'an Item Display of its item, which grows, turns and draws in sparks as the real one does' }
   ],
   cushion: [
     { as: 'armor_stand', to: 107, called: 'a Falling Block of a carpet in its color, a quarter as high and clicked a whole block high, with an invisible seat', lost: 'three quarters of its height' },

@@ -4,7 +4,7 @@
 import { covers, seen } from './coats.js'
 import { apart, atRest, missed } from './facts.js'
 import { resolve } from './files.js'
-import { opened } from './match.js'
+import { opened, posts } from './match.js'
 import { FLAT, partsOfLine } from './old.js'
 import { partsOf } from './states.js'
 
@@ -20,10 +20,26 @@ const EMPTY = [
 ]
 
 // A vine that hangs on nothing is in no world, as the server takes such a one away. It is all there is to climb that can be empty. Up to 1.12.2 what goes as it hangs under a whole block, and
-// is drawn as another line there. Later games can't aim at it.
-function looseVine (states, newest) {
-  const loose = states.find(s => s?.line && s.block === 'vine' && !['north', 'east', 'south', 'west', 'up'].some(side => s.props[side] === 'true'))
-  return loose ? [{ carrier: { ...loose, as: newest(loose.id), by: 'vine', ids: [loose.id], twins: new Map() }, bits: 'block/weeping_vines_plant' }] : []
+// is drawn as another line there. Later games can't aim at it. Until a game has the vines of the Nether, those are one that hangs on all four sides, so there the one that has a ceiling too is lent. A real one of
+// those goes without the ceiling, which only shows to who looks up from inside it.
+const SIDES = ['north', 'east', 'south', 'west']
+function lentVine (states, newest) {
+  const vine = (sides, up) => states.find(s => s && s.block === 'vine' && [...SIDES, 'up'].every(side => s.props[side] === String(side === 'up' ? up : sides)))
+  const lent = (carrier, more) => [{ carrier: { ...carrier, as: newest(carrier.id), ...more }, bits: 'block/weeping_vines_plant' }]
+  const loose = vine(false, false)
+  if (loose?.line) return lent(loose, { by: 'vine', ids: [loose.id], twins: new Map() })
+  const [full, open] = states.some(s => s?.block === 'weeping_vines') ? [] : [vine(true, true), vine(true, false)]
+  return full && open && full.line === undefined ? lent(full, { to: open.id }) : []
+}
+
+// A stalk of bamboo that has grown out looks as one that still grows, and a real one goes as that. It is a post that the game puts off its place by where in the world it is, as it does with dripstone, and
+// up to 1.16.5 that is what goes over one, and over the sulfur spike. With large leaves it is aimed at as something wider.
+function lentStalks (states, newest) {
+  if (states.some(s => s?.block === 'pointed_dripstone')) return []
+  return ['none', 'large'].flatMap(leaves => {
+    const [grows, grown] = ['0', '1'].map(stage => states.find(s => s?.block === 'bamboo' && s.props.age === '0' && s.props.leaves === leaves && s.props.stage === stage))
+    return grown ? [{ carrier: { ...grown, as: newest(grown.id), to: grows.id }, bits: 'block/dripstone_block' }] : []
+  })
 }
 
 /**
@@ -35,7 +51,7 @@ export function setAside (spare, states = [], newest = () => undefined) {
     const carrier = spare.find(c => c.facts.class === of && !!c.wet === wet && !c.is.solid && !c.only && (!type || c.props.type === type))
     return carrier ? [{ carrier, ...how }] : []
   }))
-  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...looseVine(states, newest)] }
+  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest), ...lentStalks(states, newest)] }
 }
 
 // A player steps onto what is this high without a jump. So where the block is no higher than that and stands on the ground, one that is wider stops nobody either. The server puts back who walks into
@@ -74,8 +90,11 @@ const STRIP = 48
 // The same for a coat, from straight above: where it has nothing that looks up.
 const ground = ({ spots }) => 256 - new Set(spots.filter(({ at, side, lean }) => side === 1 && !lean && at.every(n => n >= 0 && n <= 16)).map(({ at: [x, , z] }) => Math.floor(x) * 16 + Math.floor(z))).size
 
-/** What may lie on something darker than its stand-in: nothing a player can look into gives light, and lava in a cauldron goes as a burning furnace. */
-const MAY_DIM = /^lava_cauldron$/
+/**
+ * What may lie on something darker than its stand-in. Nothing a player can look into gives light, and lava in a cauldron goes as a burning furnace. Nothing as low as a candle does either, and three or four
+ * would need a torch beside them. The client gets the light of the server once more when it's told of what lies there (engine/steps/s777_778/lights.calx).
+ */
+const MAY_DIM = /^lava_cauldron$|(^|_)candle$/
 
 /** Up to this hard, a block may lie under its coat as one that breaks at a touch. The server digs on at such a one by itself (engine/dig_speed.calx), which takes a hand 0.75 s for this. */
 const QUICK = 0.5
@@ -157,9 +176,13 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
     for (const { s, one } of all) {
       const { is, facts } = s
       if (open && (!one.carrier || s.wet !== look.wet)) continue
+      // What the game puts off its place is for what it puts off too, and may be thinner than that: it is a post.
+      const off = one.carrier && is.moved
+      if (off && !real.moved) continue
+      const post = off ? posts(...[real, is].map(({ collision }) => atRest({ outline: collision, moved: true }))) : undefined
       const bump = apart(real.collision, is.collision)
       const lifts = [real, is].every(({ collision }) => collision.some(box => box[1] === 0) && collision.every(box => box[4] <= STEP))
-      if (!open && ((worse(bump[0], free) && (one.carrier || !shorter(real.collision, is.collision))) || (!lifts && worse(bump[1], Math.max(more, 0.05))))) continue
+      if (!open && ((worse(bump[0], free) && post === undefined && (one.carrier || !shorter(real.collision, is.collision))) || (!lifts && worse(post ?? bump[1], Math.max(more, 0.05))))) continue
       const past = missed(atRest(real), atRest(is))
       if (!open && past > Math.max(0.5, aside)) continue
       if (s.wet !== look.wet && nows.some(n => s.wet !== n.wet)) continue
