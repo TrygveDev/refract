@@ -52,11 +52,11 @@ const BARE = {
 // By `by` of carriers.js, what a state says that shows nowhere.
 const OF = {
   NoteBlock: 'A note block\'s instrument and signal, for each of its 25 notes',
-  DoorBlock: 'Whether a door has a redstone signal',
-  WeatheringCopperDoorBlock: 'Whether a copper door has a redstone signal',
-  TrapDoorBlock: 'Whether a trapdoor has a redstone signal',
-  WeatheringCopperTrapDoorBlock: 'Whether a copper trapdoor has a redstone signal',
-  FenceGateBlock: 'Whether a fence gate has a redstone signal',
+  DoorBlock: 'Whether a door has a redstone signal (for doors only)',
+  WeatheringCopperDoorBlock: 'Whether a copper door has a redstone signal (for doors only)',
+  TrapDoorBlock: 'Whether a trapdoor has a redstone signal (for trapdoors only)',
+  WeatheringCopperTrapDoorBlock: 'Whether a copper trapdoor has a redstone signal (for trapdoors only)',
+  FenceGateBlock: 'Whether a fence gate has a redstone signal (for fence gates only)',
   TripWireBlock: 'What touches a tripwire, what it connects to and whether it has been cut',
   LeavesBlock: 'How far leaves are from a log, and that a player placed them',
   CherryLeavesBlock: 'How far cherry leaves are from a log, and that a player placed them',
@@ -135,7 +135,7 @@ Common blocks come first, including the ground, what grows or stands on it, what
 Lichen, sculk veins and resin clumps can cover any of six sides. Pale moss can climb any of four.
 That can take 64 or more looks. When there is too little room, you may see just one or two of the sides a block covers.
 
-**Why a block can look different up close**
+**Why a block can look different from farther away**
 
 From 1.9 on, when spare states run out, Refract can [draw the newer block over its stand-in](dev/LEGACY_TEXTURES.md#displays-over-a-stand-in).
 The new model must cover the stand-in completely. Refract starts with the nearest blocks.
@@ -150,7 +150,7 @@ Beyond these limits you see the stand-in.
   Each side you might see needs a stand. For a wall, that gives a range of about 9 blocks.
 
 Through 1.12.2, Refract gives spare states first to blocks that look most different from a distance, such as red leaves.
-You can lower the limit or turn displays off with [\`newer_textures_displays\`](../plugin/README.md#settings).
+The server owner can lower the limit or turn displays off with [\`newer_textures_displays\`](../plugin/README.md#settings).
 
 These tables show what Refract sends. See [what we checked in Mojang's own game](dev/LEGACY_TEXTURES.md#how-it-works).
 
