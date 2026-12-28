@@ -222,8 +222,8 @@ impl Handler<Store> for VehiclePut {
     }
 }
 
-/// `entity_metadata`: the zombie family's `frostbite_conversion` left out, IDs in values
-/// mapped.
+/// `entity_metadata`: a zombie that turns into a frostbite as one that turns into a drowned
+/// (`Store.metadata_index`), IDs in values mapped.
 pub struct EntityMetadata {}
 
 impl Handler<Store> for EntityMetadata {
@@ -232,13 +232,7 @@ impl Handler<Store> for EntityMetadata {
         ctx.w.varint(entity)
         loop {
             let entry = try next(mut ctx.r) else break
-            let index = ctx.store.metadata_index(entity, entry.index)
-            if index < 0 {
-                var scrap = Writer.new()
-                try value(ctx.store.down, entry.serializer, mut ctx.r, mut scrap)
-                continue
-            }
-            ctx.w.u8(u8.wrap(index))
+            ctx.w.u8(u8.wrap(ctx.store.metadata_index(entity, entry.index)))
             ctx.w.varint(entry.serializer)
             try value(ctx.store.down, entry.serializer, mut ctx.r, mut ctx.w)
         }
@@ -392,7 +386,9 @@ impl Handler<Store> for BlockChange {
 
 // Gives the client the server's light around the blocks in `glow`.
 fn shine(ctx: mut Ctx<Store>, glow: Glow) {
-    for (x, z) in ctx.store.lights.shine(glow, ctx.now()) { ctx.resend_chunk(x, z) }
+    let (parts, chunks) = ctx.store.lights.shine(glow, ctx.now())
+    for p in parts { ctx.resend_light(p.x, p.z, p.low, p.high) }
+    for (x, z) in chunks { ctx.resend_chunk(x, z) }
 }
 
 /// `update_time`, only watched, as it comes every second: chunks that wait to be sent for their light (`lights`).
@@ -933,16 +929,16 @@ impl Handler<Store> for SoundEntity {
 fn stack_in(ctx: mut Ctx<Store>, window: i32, slot: i32) ! Error {
     note(mut ctx)
     if not ctx.store.hand.wanted {
-        try ctx.store.down.slot(mut ctx.r, mut ctx.w)
+        try ctx.store.down.stack(mut ctx.store.tools, mut ctx.r, mut ctx.w)
         return
     }
     let start = ctx.r.mark()
     if ctx.store.hand.chooses(window, slot) {
         var usual = Writer.new()
-        try ctx.store.down.slot(mut ctx.r, mut usual, true, false, true)
+        try ctx.store.down.stack(mut ctx.store.tools, mut ctx.r, mut usual, true, false, true)
         ctx.r.seek(start)
         var itself = Writer.new()
-        try ctx.store.down.slot(mut ctx.r, mut itself)
+        try ctx.store.down.stack(mut ctx.store.tools, mut ctx.r, mut itself)
         let (first, then) = (usual.into_bytes(), itself.into_bytes())
         ctx.w.raw(first)
         if then == first { return }
@@ -954,7 +950,7 @@ fn stack_in(ctx: mut Ctx<Store>, window: i32, slot: i32) ! Error {
         ctx.to_client("set_slot", w)
         return
     }
-    try ctx.store.down.slot(mut ctx.r, mut ctx.w, true, ctx.store.hand.uses(window, slot))
+    try ctx.store.down.stack(mut ctx.store.tools, mut ctx.r, mut ctx.w, true, ctx.store.hand.uses(window, slot))
     if ctx.store.hand.follows(window, slot) {
         var stack = Writer.new()
         ctx.r.copy_since(start, mut stack)
@@ -973,7 +969,7 @@ pub fn show(ctx: mut Ctx<Store>, slots: List<(i32, List<u8>)>) ! Error {
         w.varint(0)
         w.i16(i16.wrap(slot))
         var r = Reader.new(stack.copy())
-        try ctx.store.down.slot(mut r, mut w, true, ctx.store.hand.uses(0, slot))
+        try ctx.store.down.stack(mut ctx.store.tools, mut r, mut w, true, ctx.store.hand.uses(0, slot))
         ctx.to_client("set_slot", w)
     }
 }
@@ -1004,7 +1000,7 @@ impl Handler<Store> for ContainerContent {
         ctx.store.hand.fill(window, n)
         for i in 0usize..n { try stack_in(mut ctx, window, i32.wrap(i)) }
         note(mut ctx)
-        try ctx.store.down.slot(mut ctx.r, mut ctx.w)
+        try ctx.store.down.stack(mut ctx.store.tools, mut ctx.r, mut ctx.w)
     }
 }
 
@@ -1028,7 +1024,7 @@ pub struct SetCursorItem {}
 impl Handler<Store> for SetCursorItem {
     fn run(ctx: mut Ctx<Store>) ! Error {
         note(mut ctx)
-        try ctx.store.down.slot(mut ctx.r, mut ctx.w)
+        try ctx.store.down.stack(mut ctx.store.tools, mut ctx.r, mut ctx.w)
     }
 }
 
@@ -1080,7 +1076,7 @@ impl Handler<Store> for MerchantOffers {
         for _ in 0usize..n {
             try item_cost(ctx.store, mut ctx.r, mut ctx.w)
             note(mut ctx)
-            try ctx.store.down.slot(mut ctx.r, mut ctx.w)
+            try ctx.store.down.stack(mut ctx.store.tools, mut ctx.r, mut ctx.w)
             let second = try ctx.r.present()
             ctx.w.present(second)
             if second {
