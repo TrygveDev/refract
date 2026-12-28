@@ -26,7 +26,7 @@
 module steps.s777_778.chunk
 
 import std.bytes.{i64_be}
-import steps.s777_778.laid.{Coated, is_icy, is_solid}
+import steps.s777_778.laid.{Coated, SIDES, TWO_BELOW, beside, is_icy, is_solid}
 import steps.s777_778.maps.{FIRE_FIRST, FIRE_LAST, is_fire}
 import steps.s777_778.obstacles.{Found, kept_of}
 import types.chunk.{bits_for}
@@ -226,60 +226,75 @@ fn all_of(id: i32, client: i32, coats: Coats, section: i32, obstacles: mut Found
     return some(all)
 }
 
-// `states` for a section of the palette `blocks`, whose longs `r` is at. Up to 1.12.2 an ore of the deep has a coat, so nearly every section down there
-// comes here. Most of its longs are like the one before, all air or all of one stone, and have nothing in them to remember.
+// So many kinds of blocks to remember are looked for in a whole long at once. With more it is as quick to look at each block.
+const FEW: usize = 6
+
+// Around so many blocks with a coat it is looked block by block what lies against them. With more, all of the section is gone through for that.
+const SPARSE: usize = 128
+
+// `states` for a section of the palette `blocks`, whose longs `r` is at. Nearly every chunk has a section with a block to remember, and most of those one or two. So this looks for them a long at a time, and
+// passes over one that is like the one before, as in all air or all of one stone.
 fn those_in(blocks: List<i32>, bits: u8, client: i32, coats: Coats, r: mut Reader, section: i32, obstacles: mut Found, coated: mut Coated) -> Burning? ! Error {
     var burns = List<bool>()
     var keeps = List<i32>()
-    // How many models the coat of each has, 0 where it has none, which are solid, and which are to be remembered.
+    // How many models the coat of each has, 0 where it has none, and which are to be remembered.
     var worn = List<i32>()
-    var full = List<bool>()
     var wanted = List<bool>()
-    var (any, covered, icy) = (false, false, false)
-    let start = r.mark()
-    for id in blocks {
-        let (fire, kept, models) = (is_fire(id), kept_of(client, id), coats.count(id))
-        any = any or fire
-        covered = covered or models > 0
-        icy = icy or (models > 0 and is_icy(id))
-        burns.push(fire)
-        keeps.push(kept)
-        worn.push(models)
-        full.push(is_solid(id))
-        wanted.push(fire or kept >= 0 or models > 0)
-    }
-    var found = Burning.new(section)
-    // Which blocks of the section are solid (`Coated.lies_in`).
-    var behind: [u64; 64] = [0; 64]
     let long = usize(bits)
     let per = 64usize / long
     let mask = (1i64 << i64(bits)) - 1
-    // Of the long before: which of its blocks are solid, and whether any is to be remembered.
+    // The lowest bit of each place in a long, and the highest.
+    var ones: u64 = 0
+    for j in 0usize..per { ones = ones | (1u64 << u64(j * long)) }
+    let highs = ones << u64(long - 1)
+    // For each kind to be remembered a long that is full of it.
+    var alike = List<u64>()
+    var any = false
+    let start = r.mark()
+    for (i, id) in blocks.enumerate() {
+        let (fire, kept, models) = (is_fire(id), kept_of(client, id), coats.count(id))
+        any = any or fire
+        burns.push(fire)
+        keeps.push(kept)
+        worn.push(models)
+        wanted.push(fire or kept >= 0 or models > 0)
+        if wanted[i] { alike.push(ones.wrapping_mul(u64(i))) }
+    }
+    // With many kinds of them there are many blocks, and what is solid is needed all over the section. That is found along the way.
+    let along = alike.len() > FEW
+    var full = List<bool>()
+    if along { for id in blocks { full.push(is_solid(id)) } }
+    var behind: [u64; 64] = [0; 64]
+    var found = Burning.new(section)
+    // Of the long before: whether any of its blocks is to be remembered, and which are solid.
     var before = 0i64
-    var solid: u64 = 0
     var told = false
+    var solid: u64 = 0
     var at = 0usize
     while at < BLOCKS {
         let word = try r.i64()
         if at == 0 or word != before {
             before = word
-            solid = 0
             told = false
-            for j in 0usize..per {
-                let entry = usize.wrap((word >> i64.wrap(j * long)) & mask)
-                if entry >= blocks.len() { continue }
-                if full[entry] { solid = solid | (1u64 << u64(j)) }
-                told = told or wanted[entry]
+            if along {
+                solid = 0
+                for j in 0usize..per {
+                    let entry = usize.wrap((word >> i64.wrap(j * long)) & mask)
+                    if entry >= blocks.len() { continue }
+                    told = told or wanted[entry]
+                    if full[entry] { solid = solid | (1u64 << u64(j)) }
+                }
+            } else {
+                for same in alike {
+                    // A place where both are the same is 0 now, and only then does taking 1 from each reach a highest bit that wasn't set.
+                    let differs = u64.wrap(word) ^ same
+                    told = told or differs.wrapping_sub(ones) & ~differs & highs != 0
+                }
             }
         }
         // The last long can have room for more than there are.
         let here = per.min(BLOCKS - at)
-        if covered and solid != 0 {
-            let those = if here < per { solid & ((1u64 << u64(here)) - 1) } else { solid }
-            let (i, by) = (at >> 6, at & 63)
-            behind[i] = behind[i] | (those << u64(by))
-            if by + here > 64 { behind[i + 1] = behind[i + 1] | (those >> u64(64 - by)) }
-        }
+        if solid != 0 { put(mut behind, at, here, solid) }
         if told {
             for j in 0usize..here {
                 let entry = usize.wrap((word >> i64.wrap(j * long)) & mask)
@@ -291,12 +306,80 @@ fn those_in(blocks: List<i32>, bits: u8, client: i32, coats: Coats, r: mut Reade
         }
         at += here
     }
-    if covered { coated.lies_in(behind) }
-    if icy {
-        r.seek(start)
-        coated.lies_in_ice(try ice_in(blocks, bits, mut r))
+    if coated.is_empty() { return if any { some(found) } else { none } }
+    let end = r.mark()
+    if coated.len() <= SPARSE {
+        try closed(blocks, bits, mut r, start, mut coated)
+    } else {
+        if not along {
+            r.seek(start)
+            behind = try solid_in(blocks, bits, mut r)
+        }
+        coated.lies_in(behind)
+        var icy = false
+        for (i, id) in blocks.enumerate() { icy = icy or (worn[i] > 0 and is_icy(id)) }
+        if icy {
+            r.seek(start)
+            coated.lies_in_ice(try ice_in(blocks, bits, mut r))
+        }
     }
+    r.seek(end)
     return if any { some(found) } else { none }
+}
+
+// Looks at the blocks around each one with a coat (`Coated.shut`). The longs of the section begin at `start`.
+fn closed(blocks: List<i32>, bits: u8, r: mut Reader, start: usize, coated: mut Coated) ! Error {
+    let long = usize(bits)
+    let per = 64usize / long
+    let mask = (1i64 << i64(bits)) - 1
+    for n in 0usize..coated.len() {
+        let (index, state) = coated.block(n)
+        let icy = is_icy(state)
+        var shut = 0
+        for side in 0..SIDES {
+            let other = beside(index, side)
+            if other < 0 { continue }
+            r.seek(start + usize.wrap(other) / per * 8)
+            let entry = usize.wrap((try r.i64() >> i64.wrap(usize.wrap(other) % per * long)) & mask)
+            if entry >= blocks.len() { continue }
+            if is_solid(blocks[entry]) or (icy and 1 << side != TWO_BELOW and is_icy(blocks[entry])) { shut = shut | (1 << side) }
+        }
+        coated.lies_against(n, shut)
+    }
+}
+
+// Which blocks of a section are solid, a bit for each. Its longs are what `r` is at, and `blocks` is its palette.
+fn solid_in(blocks: List<i32>, bits: u8, r: mut Reader) -> [u64; 64] ! Error {
+    var out: [u64; 64] = [0; 64]
+    var full = List<bool>()
+    for id in blocks { full.push(is_solid(id)) }
+    let long = usize(bits)
+    let per = 64usize / long
+    let mask = (1i64 << i64(bits)) - 1
+    // Which are in the long before.
+    var before = 0i64
+    var solid: u64 = 0
+    for at in (0usize..BLOCKS).step_by(per) {
+        let word = try r.i64()
+        if at == 0 or word != before {
+            before = word
+            solid = 0
+            for j in 0usize..per {
+                let entry = usize.wrap((word >> i64.wrap(j * long)) & mask)
+                if entry < blocks.len() and full[entry] { solid = solid | (1u64 << u64(j)) }
+            }
+        }
+        if solid != 0 { put(mut out, at, per.min(BLOCKS - at), solid) }
+    }
+    return out
+}
+
+// Sets the lowest `n` bits of `bits` in `out` from bit `at` on.
+fn put(out: mut [u64; 64], at: usize, n: usize, bits: u64) {
+    let those = if n < 64 { bits & ((1u64 << u64(n)) - 1) } else { bits }
+    let (i, by) = (at >> 6, at & 63)
+    out[i] = out[i] | (those << u64(by))
+    if by + n > 64 { out[i + 1] = out[i + 1] | (those >> u64(64 - by)) }
 }
 
 /// Takes a 26.4 chunk apart in `column` up to its block entities, which `column.r` is at then (`types.column`), and gives what
@@ -671,10 +754,10 @@ fn a_section_gone_through_a_long_at_a_time_has_all_that_is_in_it() ! Error {
     for bits in [4u8, 5u8, 6u8, 7u8, 8u8] {
         let there = blocks[..blocks.len().min((1usize << usize(bits)) - 1)]
         let n = i32.wrap(there.len())
-        // Runs of one block as the ground has them, between places where each is another, and one the palette doesn't have.
-        for far in [1, 40, 700] {
+        // Runs of one block as the ground has them, between places where each is another, and one the palette doesn't have. And stone with a block here and there.
+        for far in [1, 40, 700, 0] {
             var values = List<i32>()
-            for i in 0..4096 { values.push(if i / far % 3 < 2 { i / far % 5 } else { (i * i * 7 + i) % (n + 1) }) }
+            for i in 0..4096 { values.push(if far == 0 { if i % 97 < 2 { i / 97 % (n + 1) } else { 1 } } else if i / far % 3 < 2 { i / far % 5 } else { (i * i * 7 + i) % (n + 1) }) }
             var w = Writer.new()
             pack(values, bits, mut w)
             var r = Reader.new(w.into_bytes())

@@ -271,7 +271,8 @@ where that is `0 -60 0`. The world is flat unless the scene says otherwise, and 
 ## What comes back
 
 The run's page ends with a table, one line a version: joined and stayed, refused, dropped, crashed, or not run
-when the harness itself failed. The same table is the artifact `table`.
+when the harness itself failed. The same table is the artifact `table`. A run with one machine writes it, and the `sheets`, on that machine. With more
+there is a job "Table" behind them, as only that one has them all.
 
 Each version's folder has `summary.md`, which is also on the run's page, and one folder per session:
 `refract`, and `control` for Mojang's own server.

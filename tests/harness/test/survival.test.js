@@ -194,6 +194,19 @@ test('names and lore must be in the form the version reads', () => {
   assert.ok(stackProblems(47, named, legacy(267, 1)).some(p => /name/.test(p)))
 })
 
+test('a mace of 1.20.6 says the numbers of today, unless its tooltip leaves them out', () => {
+  const lines = [{ text: '' }, { translate: 'item.modifiers.mainhand' }, ...[0, 0].map(() => ({ text: ' ', extra: [{ translate: 'attribute.modifier.equals.0' }] }))]
+  const says = (protocol, tooltip, lore) => stackProblems(protocol, stack('mace', 1, { 'minecraft:lore': ['Mine'], 'minecraft:tooltip_display': tooltip }),
+    { itemCount: 1, itemId: [...itemRegistry(protocol).items].find(([, name]) => name === 'mace')[0], components: [{ type: 'lore', data: lore }] }).filter(p => /a mace should say|server lore/.test(p))
+  assert.deepEqual(says(766, {}, [{ text: 'Mine' }, ...lines]), [])
+  assert.match(says(766, {}, [{ text: 'Mine' }])[0], /a mace should say its damage/)
+  for (const tooltip of [{ hide_tooltip: true }, { hidden_components: ['minecraft:attribute_modifiers'] }]) {
+    assert.deepEqual(says(766, tooltip, [{ text: 'Mine' }]), [])
+    assert.match(says(766, tooltip, [{ text: 'Mine' }, ...lines])[0], /server lore/)
+  }
+  assert.deepEqual(says(767, {}, [{ text: 'Mine' }]), [])
+})
+
 test('names and lore must look as the server has them', () => {
   const shop = { text: '', italic: false, extra: [{ text: 'Shop ', color: '#ff5556' }, { text: 'open', bold: true }] }
   const named = stack('iron_sword', 1, { 'minecraft:custom_name': shop, 'minecraft:lore': [{ text: 'Click', color: 'gray' }] })
