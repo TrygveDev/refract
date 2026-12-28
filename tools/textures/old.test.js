@@ -144,24 +144,6 @@ test('a gate with a signal lends itself, wall beside it or not', () => {
   assert.deepEqual(spare.filter(s => s.id === 13).map(s => [s.props.in_wall, [...s.twins]]), [['false', [[13, 5]]], ['true', [[13, 5]]]])
 })
 
-test('a fire that is a step older is soul fire on every side, and the game\'s own look goes for all other ages', () => {
-  const ages = Array.from({ length: 16 }, (_, age) => `age=${age}`)
-  const fire = ages.map((more, n) => ({ id: 816 + n, block: 'fire', props: { age: `${n}`, up: 'false' }, line: `fire#up=false?${more}`, every: ages, placed: true, is: is({ solid: false }), facts: facts({ class: 'FireBlock', sound: 'wool' }), wet: false }))
-  const own = { multipart: [{ when: { up: false }, apply: { model: 'fire_floor' } }, { when: { OR: [{ up: true }, { up: false }] }, apply: [{ model: 'fire_side' }] }] }
-  const jar = jarOf({ 'blockstates/fire': own })
-  const [spare, ...more] = oldCarriers(jar, fire, fire.map(s => s.id))
-  assert.deepEqual([more.length, spare.line, [...spare.twins], spare.as], [0, 'fire#?age=1', [[817, 816]], 1])
-  const rest = '0|2|3|4|5|6|7|8|9|10|11|12|13|14|15'
-  assert.deepEqual(stateFile({ client: jar }, 'fire', new Map([[spare, [{ model: 'minecraft:block/soul_floor' }, { model: 'minecraft:block/soul_side' }]]])), {
-    multipart: [
-      { when: { up: false, age: rest }, apply: { model: 'fire_floor' } },
-      { when: { OR: [{ up: true, age: rest }, { up: false, age: rest }] }, apply: [{ model: 'fire_side' }] },
-      { when: { age: '1' }, apply: { model: 'minecraft:soul_floor' } },
-      { when: { age: '1' }, apply: { model: 'minecraft:soul_side' } }
-    ]
-  })
-})
-
 test('a line names its models without their folder', () => {
   const jar = jarOf({ 'blockstates/a': { variants: { normal: { model: 'one', y: 90 }, many: [{ model: 'refract:one' }, { model: 'two' }] } } })
   assert.deepEqual(partsOfLine(jar, 'a#normal'), [{ model: 'block/one', y: 90 }])

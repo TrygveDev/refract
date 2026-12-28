@@ -5,7 +5,7 @@ import { apartBy, colorOf } from './far.js'
 import { fewer, least } from './fewer.js'
 import { bare, lastOf, lit, resolve, text, tint } from './files.js'
 import { OWN, match, prepare } from './match.js'
-import { FLAT, PARTS, joined, oldCarriers, partsOfLine, readLine, said as told, toldOf, upright } from './old.js'
+import { FLAT, joined, oldCarriers, partsOfLine, readLine, said as told, toldOf, upright } from './old.js'
 import { applies, drawer, drawings, halved, holed, locks, still, texture } from './states.js'
 import { COLORS, tintOf } from './tint.js'
 import { setAside } from './under.js'
@@ -45,7 +45,7 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
     // Both halves of a door have to be of one kind.
     if (old && idle(b.facts.class)) b.alike = true
     if (toldOf(b.name, protocol) || b.looks.every(l => right(b, l))) b.why = 'same'
-    else if (!b.why && b.looks.some(l => !reads(newest.jar, b, l, protocol))) b.why = 'unread'
+    else if (!b.why && b.looks.some(l => !reads(newest.jar, l, protocol))) b.why = 'unread'
   }
   const { spare: lend, empty } = coats ? setAside(usable, states, id => up[id]) : { spare: usable, empty: [] }
   const answer = () => {
@@ -83,9 +83,9 @@ function alreadyRight (newest, client, now, up) {
   }
 }
 
-// Whether the game of `protocol` can read what draws a look of `block`. A line has room for one model, but for that of a fire, which is made of parts already.
-function reads (jar, block, look, protocol) {
-  if (protocol < FLAT && look.parts.length > 1 && !(protocol >= PARTS && /FireBlock$/.test(block.facts.class)) && !joined(jar, look.parts)) return false
+// Whether the game of `protocol` can read what draws a look.
+function reads (jar, look, protocol) {
+  if (protocol < FLAT && look.parts.length > 1 && !joined(jar, look.parts)) return false
   return look.parts.flat().every(({ model, x, y, uvlock, weight, ...rest }) => {
     if (Object.keys(rest).some(k => k !== 'z' || protocol < SINCE.z)) return false
     return protocol >= SINCE.turns || (resolve(jar, model).elements ?? []).every(({ rotation: r }) => !r || (r.axis && r.angle % 22.5 === 0 && Math.abs(r.angle) <= 45))
@@ -124,7 +124,7 @@ export function dressBlocks (files, shown) {
       const colored = color && !carrier.facts.tinted && color
       const bleached = look.shape.tinted && !color && carrier.facts.tinted
       const dress = model => !look.parts.length ? model : colored ? painted(files, model, colored) : bleached ? files.untinted(model) : files.named(model)
-      const one = carrier.line && carrier.by !== 'FireBlock' && parts.length > 1
+      const one = carrier.line && parts.length > 1
       const drawn = one ? [together(files, parts, colored, bleached)] : parts.map(p => {
         const all = [p].flat().map(({ model, ...turned }) => {
           const { uvlock, ...free } = turned
@@ -147,7 +147,7 @@ export function dressBlocks (files, shown) {
 // file repeats what the client says of the others, and the game goes by that first.
 export function stateFile (files, name, said) {
   const states = [...said].sort((a, b) => a[0].id - b[0].id)
-  if (states[0][0].line) return lineFile(files, name, states.map(([{ line, every }, looks]) => ({ ...readLine(line), every, looks: looks.map(inBlocks) })))
+  if (states[0][0].line) return lineFile(files, name, states.map(([{ line, every }, [look]]) => ({ ...readLine(line), every, look: inBlocks(look) })))
   const variants = {}
   const multipart = []
   for (const [{ props }, parts] of states) {
@@ -163,18 +163,17 @@ export function stateFile (files, name, said) {
 // The same for lines. Some states of a line can only look otherwise than the others by parts with conditions. The client's own part comes first, because what flies off a block that breaks is
 // always of the first.
 function lineFile (files, name, lines) {
-  const variants = Object.fromEntries(lines.filter(l => !l.besides).map(l => [l.variant, l.looks[0]]))
+  const variants = Object.fromEntries(lines.filter(l => !l.besides).map(l => [l.variant, l.look]))
   const some = Map.groupBy(lines.filter(l => l.besides), l => l.variant)
   if (!some.size) return { variants }
   const multipart = []
-  const { variants: own, multipart: parts } = files.client.json(`blockstates/${name}.json`)
+  const own = files.client.json(`blockstates/${name}.json`).variants
   for (const [variant, lent] of some) {
     const [{ props, every }] = lent
     const rest = every.filter(all => !lent.some(l => told(l.besides) === all)).map(all => readLine(`${name}#${variant}?${all}`).besides)
-    const others = when => either((when?.OR ?? [when ?? {}]).flatMap(leg => rest.map(besides => ({ ...props, ...leg, ...besides }))))
-    multipart.push(...(parts ?? [{ apply: own[variant] }]).map(({ when, apply }) => ({ when: others(when), apply })), ...lent.flatMap(l => l.looks.map(apply => ({ when: { ...props, ...l.besides }, apply }))))
+    multipart.push({ when: either(rest.map(besides => ({ ...props, ...besides }))), apply: own[variant] }, ...lent.map(l => ({ when: { ...props, ...l.besides }, apply: l.look })))
   }
-  const others = { ...Object.fromEntries(Object.entries(own ?? {}).filter(([variant]) => !some.has(variant))), ...variants }
+  const others = { ...Object.fromEntries(Object.entries(own).filter(([variant]) => !some.has(variant))), ...variants }
   return { ...(Object.keys(others).length && { variants: others }), multipart }
 }
 

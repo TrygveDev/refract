@@ -44,11 +44,11 @@ export const PARTS = 107
 // The blocks that lend what a signal does to a state, which shows nowhere, each to a newer one of its own class: a door opens.
 const OPENS = /^(Door|FenceGate)Block$/
 
-// What a state has that its line leaves out, by the block's name in these games and by its damage, with the names a condition has for it (`BlockLeaves`, `BlockReed`, `BlockFire` and
-// their `StateMapperBase`, 1.9.4 and 1.12.2 jars).
+// What a state has that its line leaves out, by the block's name in these games and by its damage, with the names a condition has for it (`BlockLeaves`, `BlockReed` and their
+// `StateMapperBase`, 1.9.4 and 1.12.2 jars). A fire has an age too, but where something solid is below it these games draw it as a new one, whatever was sent (`BlockFire.getActualState`).
 const LEAVES = n => ({ check_decay: n > 7, decayable: n % 8 < 4 })
 const AGE = n => ({ age: n })
-const BESIDES = { leaves: LEAVES, leaves2: LEAVES, reeds: AGE, fire: AGE }
+const BESIDES = { leaves: LEAVES, leaves2: LEAVES, reeds: AGE }
 
 const propsOf = text => Object.fromEntries(text.split(',').map(p => p.split('=')))
 export const said = props => Object.entries(props).map(p => p.join('=')).join()
@@ -237,7 +237,7 @@ export function oldCarriers (jar, all, down) {
       spare.push({ ...one, ids: those.map(s => s.id), twins, as, by: byOf(one), ...rule })
     }
   }
-  return [...spare, ...openers(jar, all, reach), ...embers(all, reach)]
+  return [...spare, ...openers(jar, all, reach)]
 }
 
 const SIGNAL = ['powered=false', 'powered=true']
@@ -265,14 +265,6 @@ function openers (jar, all, reach) {
       }
     })
   })
-}
-
-// A fire counts up to its end without showing it, and which sides it has it finds out from what is beside it. So all of one that is a step older can be soul fire.
-function embers (all, reach) {
-  const [twin, lent] = ['0', '1'].map(age => all.find(s => s?.facts.class === 'FireBlock' && s.props.age === age))
-  if (!lent?.every) return []
-  const { age } = lent.props
-  return [{ ...lent, props: { age }, line: `fire#?age=${age}`, ids: [lent.id], twins: new Map([[lent.id, twin.id]]), as: reach.get(lent.id), by: 'FireBlock', only: true, free: ['age'] }]
 }
 
 // A silverfish makes a stone quick to dig. Few of those are met, and one that is sent as plain stone is dug as the

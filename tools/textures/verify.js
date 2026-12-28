@@ -184,26 +184,21 @@ export function oldStrangers (pack, client, newest, shown) {
     if (!name) continue
     const { variants = {}, multipart, ...more } = JSON.parse(pack.readPath(path))
     if (Object.keys(more).length) out.push(`${path} says more than its lines`)
-    const own = client.json(`blockstates/${name}.json`)
-    // Of a block that is made of parts already, such as a fire, every state is a line.
-    const its = own.variants ?? Object.fromEntries(asked(own.multipart).map(variant => [variant, true]))
+    const its = client.json(`blockstates/${name}.json`).variants
     const lines = Object.keys(multipart ? { ...its, ...variants } : variants).flatMap(variant => {
       const line = `${name}#${variant}`
-      return multipart && !variants[variant] ? (every.get(line) ?? every.get(`${name}#`))?.map(all => `${line}?${all}`) ?? line : line
+      return multipart && !variants[variant] ? every.get(line)?.map(all => `${line}?${all}`) ?? line : line
     })
-    const met = new Set()
     for (const line of lines) {
       const variant = line.slice(name.length + 1)
-      const known = [line, `${name}#?${variant.split('?')[1]}`].find(l => looks.has(l))
-      const said = looks.get(known)
+      const said = looks.get(line)
       const parts = partsOfLine(files, line)
       if (!said && multipart && its[variant.split('?')[0]]) {
         if (both(parts) !== older(partsOfLine(client, line))) out.push(`${path}: ${variant} isn't drawn as the client does`)
         continue
       }
       if (!said || !its[variant.split('?')[0]]) { out.push(`${path}: nothing goes on ${variant}`); continue }
-      if (!met.has(known)) found++
-      met.add(known)
+      found++
       const { look, how, colored, colors } = said
       const cut = how === 'pieces' || look.parts.length > 1
       const same = !look.parts.length ? pointed(files, parts) : cut
@@ -214,12 +209,6 @@ export function oldStrangers (pack, client, newest, shown) {
   }
   if (found !== looks.size) out.push(`${looks.size - found} carriers have no line in a file`)
   return out
-}
-
-// All that the conditions of `parts` tell apart, as variants: `east=true,north=false`...
-function asked (parts) {
-  const keys = [...new Set(parts.flatMap(({ when = {} }) => (when.OR ?? [when]).flatMap(leg => Object.keys(leg))))]
-  return keys.reduce((all, key) => all.flatMap(rest => ['true', 'false'].map(value => [...rest, `${key}=${value}`])), [[]]).map(all => all.join())
 }
 
 // Whether a state shows the picture `floor` flat on the ground and nothing else (nothing() in blocks.js).

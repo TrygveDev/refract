@@ -150,7 +150,7 @@ What a real block loses by lending states: a note block's particle keeps its col
 signals and ages show nowhere. Carrots, potatoes and nether wart look the same at two to three ages in a row, so all but one of those can be lent. The outline of a young crop is a little lower or higher
 than the picture then, as the game has it at the age it is sent as.
 
-**Fire carries only fire.** A fire counts up to its end without showing it, so fire on the ground has 15 states to spare up to 26.3. Soul fire has one of them on 1.9 to 1.15.2, and is blue there. It gives fire's light,
+**Fire carries only fire.** A fire counts up to its end without showing it, so fire on the ground has 15 states to spare up to 26.3. Soul fire has one of them on 1.13 to 1.15.2, and is blue there. It gives fire's light,
 15 and not 10, as its stand-in always did. Nothing else goes there, because the game has it crackle, smoke and glow.
 
 ### Which look goes where
@@ -287,7 +287,7 @@ of its own, and all states of a line have to lend themselves together. `facts/Ol
 to 1.12.2. Fewer than 30 of them are full cubes.
 
 **From 1.9 on the states of a line can look unlike each other after all.** A blockstates file can have parts with conditions there (`multipart`), and a condition sees all of a state, also what its line leaves out: whether leaves fall, or how
-old a sugar cane is (read in the 1.9.4 and 1.12.2 jars). That gives 33 more, a fire, and six doors and six gates. Such a file has to say what all states of the block look like, so it begins with the game's own look for those that aren't lent (`lineFile` in `blocks.js`). That one is
+old a sugar cane is (read in the 1.9.4 and 1.12.2 jars). That gives 33 more, and six doors and six gates. Such a file has to say what all states of the block look like, so it begins with the game's own look for those that aren't lent (`lineFile` in `blocks.js`). That one is
 first because the bits that fly off a block that breaks are always of the first part, whatever the state: cherry leaves on an oak's break into bits of oak leaves, as they did when they were a stand-in. In `old.js` such a state has a line of its own,
 `oak_leaves#normal?check_decay=false,decayable=true`, and `BESIDES` has the blocks it is done for.
 
@@ -303,7 +303,6 @@ first because the bits that fly off a block that breaks are always of the first 
 | Leaves by whether they fall and whether the server is about to look at them (1.9 and newer), 18 | Leaves that stay, which is what a player's own game puts down |
 | Sugar cane by its age (1.9 and newer), 15 | Young cane, which is what a player's own game puts down |
 | Doors and gates of wood with a signal (1.9 and newer), six of each | One without |
-| A fire that is a step older (1.9 and newer) | A new one |
 
 They are full. What was free on 1.8 to 1.12.2 is 22 lines of a daylight detector, one of a plate or three of farmland, and nothing newer that
 players meet is as low as those, but for two. On 1.8, which has nothing to lay over a stand-in, a dirt path has one of farmland, and a campfire goes on a daylight
@@ -322,7 +321,7 @@ Because there are so few, some rules are other than on 1.13 and newer:
   chorus flower. The others were stands: a cherry grove was a wood of birches 32 blocks away, and nearer too, once the 512 stands were used.
 - **A newer door is an older one with a signal.** A signal shows nowhere, and the upper half of a door tells it to the lower (`BlockDoor.getActualState`), so that one state of the upper half makes both look like the newer door. It opens at a click, before the
   server has answered. There are six for seven newer woods, so doors of copper stay stands, as do one door and one gate of wood. Those are the ones nearest to their stand-in in color (`openers` in `old.js`).
-- **Soul fire is a fire that is a step older**, on all sides that it has (`embers`).
+- **Soul fire stays orange.** A fire has an age as well, but where something solid is below it these games draw it as a new one, whatever was sent (`BlockFire.getActualState`, 1.9.4 to 1.12.2 jars). *Tried* in Mojang's own (run 52269215419): it was blue on 1.9.4, where soul soil went as farmland that day, and orange on 1.12.2.
 - **Leaves carry whole blocks only.** With the graphics set to fast these games don't draw the side of a block that leaves lie on (`BlockLeaves.isOpaqueCube`, 1.9.4 and 1.12.2 jars). A bush there would leave a hole in the ground.
 - **Stone that lies on its side stands up.** Basalt, deepslate and their like take one line and not three. They are the same on every side but
   two, and hardly anyone lays them down. A trunk keeps all three or gets none, because its rings would be on the wrong side.
