@@ -51,6 +51,8 @@ export function kindOf (answer) {
   const when = more ?? answer
   return { answer: own ?? answer, sounds: when === 'sounds', comes: ['early', 'late', 'first'].includes(when) ? when : null }
 }
+/** Whether what a visit with this answer waits for (`OWN_SENT`, `OFFERED_LATE`) stands only in Refract's trace. One who comes when the packs are ready, and says yes or no to them, waits for none of it. */
+export const readsTrace = ({ answer, comes }) => Boolean(comes) || !['yes', 'no', 'broken'].includes(answer)
 /** Those that begin with the message in 1.8's chat, on a server with the settings it comes with. */
 export const BY_CHAT = ['asked', 'by-hand']
 

@@ -25,6 +25,10 @@ const TELLS = 498
 const WITH_CHUNKS = 404
 /** A step of light more or less is nothing a player sees. */
 const SEEN = 2
+/** So much more is worth sending chunks for, again and again: a candle or a lightning rod that shines like a torch, but not a torch of the soul. */
+const GLARING = 6
+/** The Nether has them by the hundred, and only 1.9 without the pack takes them for lamps. */
+const TOO_MANY = ['magma_block']
 
 const BIN = new URL('lights.bin', import.meta.url)
 /** Where it is written. */
@@ -122,6 +126,23 @@ function staying (protocols) {
   return out
 }
 
+/** By state, as `differing`: those the client has as a lamp, and the server as something far darker. */
+function glaring (protocols) {
+  const out = new Map()
+  const server = lightsOf(SERVER)
+  const left = new Set(TOO_MANY.flatMap(name => [...states(blocks.get(name))].map(([id]) => id)))
+  for (const protocol of protocols) {
+    const [theirs, down, packed] = [lightsOf(protocol), below(protocol), shownOn(protocol)]
+    for (const dressed of [new Map(), new Map([...packed.looks, ...packed.real, ...packed.under])]) {
+      for (const [id, light] of server.entries()) {
+        const shown = theirs[down[dressed.get(id) ?? id]] ?? 0
+        if (shown - light >= GLARING && !left.has(id)) out.set(id, { since: out.get(id)?.since ?? protocol, until: protocol, reach: shown - 1 })
+      }
+    }
+  }
+  return out
+}
+
 /** By state, as `differing`: all that shine. */
 function shining (protocols) {
   return new Map([...lightsOf(SERVER).entries()].filter(([, light]) => light >= SEEN).map(([id, light]) => [id, { since: protocols[0], until: protocols.at(-1), reach: light - 1 }]))
@@ -145,6 +166,7 @@ export function source () {
     ['LIGHTS', differing(PROTOCOLS.filter(p => p > WITH_CHUNKS && p < ALIKE), false), 'For clients from 1.14 on'],
     ['OUT', goingOut(old), 'For clients up to 1.13.2, of blocks that go from a lamp to something dark when their coat comes'],
     ['STAYS', staying(old), 'For clients up to 1.13.2, of blocks whose glow stays when they go'],
+    ['GLARES', glaring(old), 'For clients up to 1.13.2, of blocks they take for a lamp'],
     ['LAMPS', shining(old), 'For clients up to 1.13.2, of all blocks that shine']
   ]
   const marks = Array.from({ length: Math.ceil(lightsOf(SERVER).length / 64) }, () => 0n)

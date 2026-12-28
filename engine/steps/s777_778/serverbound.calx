@@ -182,6 +182,17 @@ impl Handler<Store> for Steer {
     }
 }
 
+/// `settings` (vanilla `client_information`), only watched: how far the player sees (`relights`).
+pub struct Settings {}
+
+impl Handler<Store> for Settings {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        _ = try ctx.r.string(16)
+        ctx.store.relights.sees(i32(try ctx.r.u8()))
+        ctx.pass()
+    }
+}
+
 /// `look` and `flying` (vanilla `move_player_rot` and `move_player_status_only`): the client is where it was. The player goes on if
 /// the server doesn't have them there yet.
 pub struct Stay {}
