@@ -2631,6 +2631,7 @@ impl Translator {
         let routes = self.routes.copy()
         let l = routes.value.likenesses else return (body, [])
         if not l.watches(self.likeness, id) { return (body, []) }
+        self.likeness.starts(self.digger.now)
         let told = l.follow(mut self.likeness, id, body)
         // One that is hurt now goes on in the next tick, and not when something else comes.
         self.wakes(l, mut out)
