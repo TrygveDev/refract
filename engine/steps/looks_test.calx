@@ -3397,11 +3397,12 @@ fn displays_over_stand_ins(from: usize) ! Error {
                     if got.any(|p| p.0 == says and to_hex(p.1).contains(hex)) { marks += 1 }
                 }
                 assert(marks == spawned, "{client}: {marks} of {spawned} displays of {found} name their model")
-                // The same displays show it when it turns or opens: an armor stand that is gone would be drawn for a while beside a new one.
-                let sides = models.map(|m| m.side)
+                // The same displays show it when it turns or opens: an armor stand that is gone would be drawn for a while beside a new one. But one that is stretched and turned
+                // another way is another.
+                let sides = models.map(|m| (m.side, m.stretched))
                 for state in found + 1..first + count {
                     let (as_item, now) = looks.coats.of(state) else continue
-                    if now.map(|m| m.side) != sides or now[0].number == models[0].number { continue }
+                    if now.map(|m| (m.side, m.stretched)) != sides or now[0].number == models[0].number { continue }
                     let turned = (try laid_with(mut rig, state)).map(|p| p.0.copy())
                     let says = if client < 762 { "entity_equipment" } else { "entity_metadata" }
                     assert(as_item == item and turned.contains(says) and not turned.any(|name| name.starts_with("spawn_entity") or name.contains("destroy")), "{client}: {turned.join(" ")}")
@@ -3421,7 +3422,11 @@ fn a_side_a_lid_and_crossed_planes_are_told_apart() {
     // Up to 1.21.8 there are eight kinds of copper chests to show, each with 24 states.
     for (client, chests) in [(762, 192), (767, 192), (772, 192), (773, 0), (777, 0)] {
         let coats = looks_for(client).coats
-        var (sides, lids, upright) = (0, 0, 0)
+        var (sides, lids) = (0, 0)
+        // How many models are stretched and turned each way, and in how many states there are two.
+        var turned = List<i32>()
+        for _ in 0..11 { turned.push(0) }
+        var (twos, rings) = (0, 0)
         for (first, count) in coats.runs() {
             for state in first..first + count {
                 let (_, models) = coats.of(state) else continue
@@ -3429,46 +3434,49 @@ fn a_side_a_lid_and_crossed_planes_are_told_apart() {
                     assert(m.side >= 0 and m.side <= 6 and m.lid >= 0 and m.lid <= 4, "{client}: {state}")
                     if m.side != 0 { sides += 1 }
                     if m.lid != 0 {
-                        assert(m.side == 0 and not m.upright and state >= COPPER_CHEST and state < COPPER_CHEST + chests, "{client}: {state}")
+                        assert(m.side == 0 and m.stretched == 0 and state >= COPPER_CHEST and state < COPPER_CHEST + chests, "{client}: {state}")
                         lids += 1
                     }
-                    if m.upright {
-                        assert(m.side == 0 and models.len() == 1, "{client}: {state}")
-                        upright += 1
-                    }
+                    if m.stretched > 0 { assert(m.side == 0 and models.len() <= 2, "{client}: {state}") }
+                    turned[usize.wrap(m.stretched)] += 1
+                }
+                if models.len() == 2 and models[0].stretched > 0 {
+                    // The two planes of a crystal on a wall, or of a chain that lies.
+                    assert(models[0].stretched >= 7 and models[1].stretched == models[0].stretched + 1, "{client}: {state}")
+                    twos += 1
+                } else if models.len() == 2 and models[1].stretched > 0 {
+                    // A lantern, and the ring it hangs by.
+                    assert(models[1].stretched == 1, "{client}: {state}")
+                    rings += 1
                 }
             }
         }
-        assert(lids == chests and sides > 0 and upright > 0, "{client}: {sides}, {lids}, {upright}")
+        assert(lids == chests and sides > 0 and turned[1] > 0 and twos > 0, "{client}: {sides}, {lids}, {turned}, {twos}")
+        // A copper torch, on a floor and on a wall, is newer than 1.21.8, and so is a copper lantern. A crystal on a wall is newer than all.
+        assert((rings > 0) == (client <= 772), "{client}: {rings} lanterns")
+        for way in 2..11 { assert((turned[usize.wrap(way)] > 0) == (way >= 7 or client <= 772), "{client}: {turned}") }
     }
 }
 
 @test
 fn crossed_planes_come_flat_and_are_stretched_and_turned_by_their_display() ! Error {
-    // Once as wide and 8192 times as high, as VECTOR3.
-    let high = "3f800000460000003f800000"
-    // Half of 45 degrees and of the half turn that a game gives every item on display. 1.19.4 gives none, so there it is 45 degrees alone, the other way around.
-    let (corners, before_1_20) = ("000000003f6c835e00000000bec3ef15", "80000000bec3ef1500000000bf6c835e")
+    // Once as wide and 2048 times as high, as VECTOR3.
+    let high = "3f800000450000003f800000"
+    // Half of 45 degrees around y, as QUATERNION, which is said after the height and turns what is stretched already.
+    let corners = "000000003ec3ef15000000003f6c835e"
     var tried = 0
     for client in [762, 763, 764, 767, 773, 777] {
         let coats = looks_for(client).coats
-        // A block that has such a model in some states and in others none, as a crystal on a wall.
-        var (stands, lies) = (-1, -1)
+        // A crystal that stands, and something that is shown as it is.
+        var (stands, plain) = (-1, -1)
         for (first, count) in coats.runs() {
-            if stands != -1 and lies != -1 { break }
-            stands = -1
-            lies = -1
             for state in first..first + count {
                 let (_, models) = coats.of(state) else continue
-                if models[0].upright {
-                    assert(models.len() == 1 and models[0].side == 0 and coats.sides(state) == 1)
-                    stands = state
-                } else {
-                    lies = state
-                }
+                if models.len() != 1 or models[0].side != 0 or models[0].lid != 0 { continue }
+                if models[0].stretched == 1 { stands = state } else if models[0].stretched == 0 { plain = state }
             }
         }
-        assert(stands != -1 and lies != -1, "{client}")
+        assert(stands != -1 and plain != -1, "{client}")
         var rig = Rig.new(client, ON)
         rig.login()
         _ = rig.server("chunk_batch_start", Writer.new())
@@ -3479,9 +3487,9 @@ fn crossed_planes_come_flat_and_are_stretched_and_turned_by_their_display() ! Er
         assert(rig.does("position", at).is_empty())
         let said = |got: List<(String, List<u8>)>| got.filter(|p| p.0 == "entity_metadata").map(|p| to_hex(p.1)).join(" ")
         let up = said(try laid_with(mut rig, stands))
-        assert(up.contains(high) and up.contains(if client == 762 { before_1_20 } else { corners }), "{client}: {up}")
+        assert(up.contains(high) and up.contains(corners), "{client}: {up}")
         // One that is as it is has a display of its own, as nothing would take the stretch back.
-        let got = try laid_with(mut rig, lies)
+        let got = try laid_with(mut rig, plain)
         assert(got.any(|p| p.0.starts_with("spawn_entity")) and got.any(|p| p.0 == "entity_destroy"), "{client}")
         assert(not said(got).contains(high), "{client}: {said(got)}")
         tried += 1
