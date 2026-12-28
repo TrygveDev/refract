@@ -1,0 +1,147 @@
+/// Looks at the potent sulfur near a player whose own game has no geysers (`geysers`): how much water is on it, how far its jet comes, and what there is to be seen and heard.
+///
+/// The question comes once a second, from the engine to the region that has the player. The region answers with the jets, which the engine works out the push from, and then
+/// sends what is seen of each in the ticks until the next question. The state is read again in each of them, as an eruption can begin or end meanwhile.
+module springs
+
+import calcite.{BlockBox, BlockPos, Connection, Location, MESSAGE_TARGET_PLAYER, NetCtx, PROTOCOL_STATE_PLAY, Player, RegionCtx, SOUND_CATEGORY_BLOCK, Vec3, World}
+import calcite.kit.{TaskOn, schedule}
+import memory.{custom_payload}
+import refract.gen.packets.{packet_names}
+import refract.geysers.{ABOVE, FAR, Near, Spring, erupts, jets_message, sound, spring, sulfur}
+import refract.state.{Bound, State}
+import refract.wire.{Position, Reader, Writer}
+import refract.world_events.{Chance}
+import translate.{NEW}
+
+/// The channel of the questions, and the number of the task.
+pub const SPRINGS: u64 = 18
+pub const SHOW: u32 = 0x5F000000
+
+/// How far away one may be, in blocks: further off the games don't show what a jet is made of.
+const SEEN: f64 = 32.0
+/// How many are shown at once. Those that erupt come first, then the nearest.
+const MOST: usize = 4
+/// How many ticks there are until the next question.
+const SECOND: i32 = 20
+
+/// Bit of a player's abilities: they fly.
+const FLYING: u32 = 2
+
+/// Sends the question to the player's region. Gives how many messages that took.
+pub fn ask_springs(net: NetCtx, current: Connection, near: Near?) -> usize {
+    let what = near else return 0
+    let ok(player) = net.connection_player(current) else return 0
+    var w = Writer.new()
+    w.u64(player.raw)
+    w.bool(what.shows)
+    w.bool(what.loud)
+    for at in what.places { w.i64(at.pack_xzy()) }
+    // A host that refuses leaves the client without them.
+    if let err(_) = net.message_send(MESSAGE_TARGET_PLAYER, player.raw, u32.wrap(SPRINGS), w.into_bytes(), 0) { return 0 }
+    return 1
+}
+
+/// Answers it. The player is at `place`.
+pub fn tell_springs(region: RegionCtx, player: Player, connection: Connection, place: Location, r: mut Reader) {
+    let ok(shows) = r.bool() else return
+    let ok(loud) = r.bool() else return
+    let world = World { raw: place.world }
+    // How far off each is, those that erupt before all others.
+    var found = List<(f64, Spring, i32)>()
+    while r.left() > 0 {
+        let ok(packed) = r.i64() else return
+        let at = Position.unpack_xzy(packed)
+        let (dx, dy, dz) = (f64(at.x) + 0.5 - place.x, f64(at.y) - place.y, f64(at.z) + 0.5 - place.z)
+        let far = (dx * dx + dy * dy + dz * dz).sqrt()
+        if far > SEEN { continue }
+        // What is out of the region is out of reach as well.
+        let ok(state) = region.block_get(world, BlockPos { x: at.x, y: at.y, z: at.z }) else continue
+        if not sulfur(i32.wrap(state)) { continue }
+        let ok(above) = region.blocks_read(world, BlockBox { min_x: at.x, min_y: at.y + 1, min_z: at.z, max_x: at.x, max_y: at.y + ABOVE, max_z: at.z }) else continue
+        let one = spring(at, states(above)) else continue
+        found.push((if erupts(i32.wrap(state)) { far - SEEN } else { far }, one, i32.wrap(state)))
+    }
+    found.sort_by(|a, b| if a.0 < b.0 { Ordering.Less } else if a.0 > b.0 { Ordering.Greater } else { Ordering.Equal })
+    let ok(may) = region.player_abilities(player) else return
+    let jets = found[..].filter(|f| erupts(f.2)).map(|f| f.1)
+    if let err(_) = region.packet_send(connection, PROTOCOL_STATE_PLAY, custom_payload(), jets_message(place.x, place.y, place.z, may.flags & FLYING == 0, jets)) { return }
+    if not shows { return }
+    found.truncate(MOST)
+    var shown = List<Spring>()
+    for (_, it, state) in found {
+        var one = it
+        if erupts(state) {
+            let at = Vec3 { x: f64(one.at.x) + 0.5, y: f64(one.at.y) + 0.5, z: f64(one.at.z) + 0.5 }
+            if loud { if let err(_) = region.player_sound(player, String(sound(state)), SOUND_CATEGORY_BLOCK, at, 1.0, 1.0) { return } }
+        }
+        let y = one.surface()
+        if let ok(around) = region.blocks_read(world, BlockBox { min_x: one.at.x - FAR, min_y: y - 1, min_z: one.at.z - FAR, max_x: one.at.x + FAR, max_y: y, max_z: one.at.z + FAR }) { one.smells(states(around)) }
+        shown.push(one)
+    }
+    let ok(seed) = region.random_u64() else return
+    if not shown.is_empty() { show(region, player, connection, world, 0, Chance.of(u32.wrap(seed)), shown) }
+}
+
+/// A tick has passed.
+pub fn go_on(region: RegionCtx) {
+    let ok(input) = region.invocation_input() else return
+    let ok((player, world, tick, chance, shown)) = read(input) else return
+    let ok(connection) = region.player_connection(player) else return
+    show(region, player, connection, world, tick, chance, shown)
+}
+
+fn show(region: RegionCtx, player: Player, connection: Connection, world: World, tick: i32, chance: own Chance, shown: List<Spring>) {
+    let ok(place) = region.player_location(player) else return
+    if place.world != world.raw { return }
+    for one in shown {
+        let ok(state) = region.block_get(world, BlockPos { x: one.at.x, y: one.at.y, z: one.at.z }) else continue
+        for (name, body) in one.shows(i32.wrap(state), tick, mut chance) {
+            let id = packet_names(NEW, State.Play, Bound.Clientbound).position(|n| n == name) else return
+            if let err(_) = region.packet_send(connection, PROTOCOL_STATE_PLAY, u32.wrap(id), body) { return }
+        }
+    }
+    if tick + 1 >= SECOND { return }
+    // Without a further task the rest of this second is missing, and no more.
+    if let err(_) = schedule(region, TaskOn.Player(player), 1, 0, SHOW, told(player, world, tick + 1, chance.next(), shown)) { return }
+}
+
+// What the task carries.
+fn told(player: Player, world: World, tick: i32, seed: u32, shown: List<Spring>) -> List<u8> {
+    var w = Writer.new()
+    w.u64(player.raw)
+    w.u64(world.raw)
+    w.varint(tick)
+    w.varint(i32.wrap(seed))
+    for one in shown {
+        w.i64(one.at.pack_xzy())
+        w.varint(one.water)
+        w.varint(one.height)
+        w.u64(one.gas)
+    }
+    return w.into_bytes()
+}
+
+fn read(input: List<u8>) -> (Player, World, i32, Chance, List<Spring>) ! Error {
+    var r = Reader.new(input.copy())
+    let (player, world, tick, seed) = (try r.u64(), try r.u64(), try r.varint(), try r.varint())
+    var shown = List<Spring>()
+    while r.left() > 0 { shown.push(Spring { at: Position.unpack_xzy(try r.i64()), water: try r.varint(), height: try r.varint(), gas: try r.u64() }) }
+    return (Player { raw: player }, World { raw: world }, tick, Chance.of(u32.wrap(seed)), shown)
+}
+
+// The states `blocks_read` gives.
+fn states(bytes: List<u8>) -> List<i32> {
+    var out = List<i32>()
+    for i in 0usize..bytes.len() / 4 { out.push(i32(bytes[4 * i]) | i32(bytes[4 * i + 1]) << 8 | i32(bytes[4 * i + 2]) << 16 | i32(bytes[4 * i + 3]) << 24) }
+    return out
+}
+
+@test
+fn a_task_finds_what_the_one_before_it_left() {
+    let one = Spring { at: Position { x: -5, y: -30, z: 1000 }, water: 3, height: 18, gas: 1u64 << 48 | 5 }
+    let ok((player, world, tick, _, shown)) = read(told(Player { raw: 77 }, World { raw: 1u64 << 63 }, 19, 0xFFFFFFFF, [one, one])) else { panic("unreadable") }
+    assert(player.raw == 77 and world.raw == 1u64 << 63 and tick == 19 and shown.len() == 2)
+    assert(shown[1].at == one.at and shown[1].water == 3 and shown[1].height == 18 and shown[1].gas == one.gas)
+    assert(states([1, 2, 0, 0, 0, 0, 1, 0]) == [513, 65536])
+}

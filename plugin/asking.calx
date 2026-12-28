@@ -7,12 +7,14 @@ module asking
 import blocks.{ask, ask_aims, ask_plants, ask_tried, heard, is_heard}
 import calcite.{Connection, NetCtx}
 import memory.{custom_payload}
+import refract.geysers.{Near}
 import refract.halves.{BEGAN, Tried}
 import refract.in_the_way.{Aim}
 import refract.pipeline.{Output}
 import refract.pours.{Look}
 import refract.water_plants.{Click}
 import refract.wire.{MAX_STRING, Position, Writer}
+import springs.{ask_springs}
 
 /// How many questions go at once. For each the region looks at some blocks.
 const PORTION: usize = 8
@@ -34,12 +36,14 @@ struct Questions {
     tried: List<Tried> = []
     plants: List<Click> = []
     aims: List<Aim> = []
+    /// Where geysers may be. A newer one takes the place of the one before.
+    springs: Near? = none
 }
 
 impl Questions {
     // How many there are of each kind.
-    fn sizes(self) -> [usize; 9] {
-        return [self.asks.len(), self.around.len(), self.digs.len(), self.picks.len(), self.looks.len(), self.halves.len(), self.tried.len(), self.plants.len(), self.aims.len()]
+    fn sizes(self) -> [usize; 10] {
+        return [self.asks.len(), self.around.len(), self.digs.len(), self.picks.len(), self.looks.len(), self.halves.len(), self.tried.len(), self.plants.len(), self.aims.len(), if self.springs != none { 1 } else { 0 }]
     }
 
     fn is_empty(self) -> bool { return not self.sizes()[..].any(|n| n > 0) }
@@ -70,6 +74,7 @@ impl Asking {
         newest(mut self.waiting.plants)
         self.waiting.aims.extend(out.aims)
         newest(mut self.waiting.aims)
+        if let near = out.springs { self.waiting.springs = some(if let before = self.waiting.springs { near.after(before) } else { near.copy() }) }
     }
 
     /// Whether there is something to ask.
@@ -90,7 +95,7 @@ impl Asking {
         let p = self.next(now) else return
         self.said_in = custom_payload()
         // The server may not know the player yet, and then there is nobody to wait for.
-        self.flying = ask(net, current, protocol, p.asks, p.around, p.digs, p.picks, p.looks, p.halves) + ask_tried(net, current, p.tried) + ask_plants(net, current, protocol, p.plants) + ask_aims(net, current, protocol, p.aims)
+        self.flying = ask(net, current, protocol, p.asks, p.around, p.digs, p.picks, p.looks, p.halves) + ask_tried(net, current, p.tried) + ask_plants(net, current, protocol, p.plants) + ask_aims(net, current, protocol, p.aims) + ask_springs(net, current, p.springs)
     }
 
     fn next(mut self, now: i64) -> Questions? {
@@ -101,7 +106,7 @@ impl Asking {
         let p = Questions {
             digs: digs, aims: first(mut self.waiting.aims, mut room), picks: first(mut self.waiting.picks, mut room), looks: first(mut self.waiting.looks, mut room), plants: first(mut self.waiting.plants, mut room),
             asks: first(mut self.waiting.asks, mut room), around: first(mut self.waiting.around, mut room), halves: first(mut self.waiting.halves, mut room),
-            tried: first(mut self.waiting.tried, mut room)
+            tried: first(mut self.waiting.tried, mut room), springs: self.waiting.springs.take()
         }
         // Each kind is a message.
         self.flying = p.sizes()[..].filter(|n| n > 0).len()

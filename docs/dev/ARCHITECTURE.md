@@ -99,6 +99,7 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   spyglass.calx         The narrow view through a spyglass, for a client that has none.
   brushing.calx         The arm and the sound of the player's own brush at work, for a client that has none.
   riptide.calx          The push of a trident with Riptide, for a client that has no tridents.
+  geysers.calx          The jet of a geyser, the gas over a hot spring and how a jet throws its player up, for a client that has none of it.
   world_events.calx     The sound, the smoke and the sparks of what happens in the world and an older game has no word for, and what a block sounds like that breaks (gen/breaks.calx).
   explosions.calx       The sound, the cloud and the smoke of an explosion, for a game that shows them all alike.
   unheard.calx          The thunder, the gear that breaks and, on 1.8, what is picked up, which today's server leaves to the game and an older game to the server.
@@ -309,6 +310,11 @@ ways, as the two ends are once the logins are over.
   answer is a `custom_payload` on `dig_speed.CHANNEL` with the block and the tool, which goes no
   further than the engine.
 
+  `springs` is the potent sulfur near a player whose game has no geysers, once a second. The region reads how much water is on each and
+  how far the jet comes (`plugin/springs.calx`), sends the particles of the next 20 ticks one tick at a time, and tells the engine of the
+  jets in a `custom_payload` that goes no further. While a jet is near, the engine looks at each of the player's moves and
+  pushes them for it.
+
   The plugin asks the region in portions (`plugin/asking.calx`): up to eight questions of a player at a time, and
   the next when the region says that it is done with those. Meanwhile the same question again is one. Calcite lets a
   plugin's messages wait while a server is behind, and hands out all of them once it has time, so without this a slow
@@ -364,7 +370,9 @@ for as long as the server still needs. From 1.19 on the client puts every such b
 One without any hardness breaks at every speed but 0, which gives 0 / 0 in the game's sum, and that never comes to a whole. So the engine shows the block
 again and gives the client no speed, for as long as it digs that block (`Slow`). The client then can't tell how far it is or that it is done: the engine draws the cracks,
 tells the server to finish, and plays the block's end. Whether the button is still down it hears from the arm, which swings in every tick of a dig. The speed goes back when the block goes, when the player
-lets go or digs something else, 0.7 s after a click that nothing follows, and with a new life or world. How hard every block of every version is comes from the games ([tools/blocks](../../tools/blocks/README.md)).
+lets go or digs something else, 0.7 s after a click that nothing follows, and with a new life or world. Where a plugin or a command has a player dig faster or slower at every block
+(`block_break_speed`, `mining_efficiency`), a game up to 1.20.4 keeps the haste and mining fatigue that come closest for as long as that lasts, so that it is right from the first tick of a dig on:
+at most a tenth off for more speed and three tenths for less. How hard every block of every version is comes from the games ([tools/blocks](../../tools/blocks/README.md)).
 
 A third is what a game does by itself when its player clicks a mob. It goes by the item it shows: an orange candle
 shown as a dye colors a sheep up to 1.15.2, and a bucket of powder snow becomes milk at a cow on every version that shows it as a
