@@ -250,15 +250,15 @@ test('a dot or two of a bud that show beside a crystal have the nearest dot of t
 
 test('a plant in the pot that its stand-in has too is shown without that, and one in another pot with it', () => {
   const pot = { from: [5, 0, 5], to: [11, 6, 11], faces: { north: { uv: [5, 10, 11, 16], texture: '#pot' } } }
-  const potted = (name, clay) => {
+  const potted = (name, clay, empty) => {
     const jar = crosses({ [name]: crystal })
     const model = jar.files.get(`models/block/${name}.json`)
     jar.files.set('textures/block/pot.png', png(clay))
-    jar.files.set(`models/block/${name}.json`, { textures: { ...model.textures, pot: 'block/pot' }, elements: [pot, ...model.elements] })
+    jar.files.set(`models/block/${name}.json`, { textures: { ...model.textures, pot: 'block/pot' }, elements: [pot, ...empty ? [] : model.elements] })
     return jar
   }
-  const shows = clay => {
-    const [newest, client] = [potted('new_plant', () => true), potted('old_plant', clay)]
+  const shows = (clay, empty) => {
+    const [newest, client] = [potted('new_plant', () => true), potted('old_plant', clay, empty)]
     const looks = [{ parts: parts('new_plant'), shape: shaped(), states: [0], is: { collision: [] } }]
     const { coats } = coated({ newest, client, left: [{ block: { name: 'potted_new_plant', facts: {}, looks } }], under: () => parts('old_plant') })
     const files = new Files(newest, client, 777)
@@ -266,8 +266,10 @@ test('a plant in the pot that its stand-in has too is shown without that, and on
     const json = file => files.files.get(file.replace(/^(\w+)\/refract:/, 'assets/refract/$1/'))?.json
     return [laid.patterns[0][0][1] & 7, laid.models[0].includes('coat/cross/') ? json(`models/${laid.models[0]}.json`).elements.length : 0, () => torn({ client, has: file => !!json(file), json }, newest, coats, laid, 777)]
   }
-  const [side, count, faults] = shows(() => true)
-  assert.deepEqual([side, count, faults()], [UPRIGHT, 4, []])
+  for (const empty of [false, true]) {
+    const [side, count, faults] = shows(() => true, empty)
+    assert.deepEqual([side, count, faults()], [UPRIGHT, 4, []])
+  }
   assert.deepEqual(shows((c, r) => (c + r) % 2 ? 255 : 254).slice(0, 2), [0, 0])
 })
 

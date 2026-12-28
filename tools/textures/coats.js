@@ -217,9 +217,9 @@ function placed (at, how) {
 }
 
 // The upright planes from corner to corner in a part, however it is turned, that the game draws without shade, and what else there is in it: { planes, others }, or null if it has none.
+const crosses = ({ from, to, rotation: r, faces }) => r?.axis === 'y' && r.angle === 45 && r.rescale && equal(r.origin, [8, 8, 8]) && [0, 2].some(i => from[i] === 8 && to[i] === 8) && Object.values(faces).every(f => f.uv && !f.rotation)
 function crossOf (jar, { model, uvlock }) {
   const { elements = [] } = resolve(jar, model)
-  const crosses = ({ from, to, rotation: r, faces }) => r?.axis === 'y' && r.angle === 45 && r.rescale && equal(r.origin, [8, 8, 8]) && [0, 2].some(i => from[i] === 8 && to[i] === 8) && Object.values(faces).every(f => f.uv && !f.rotation)
   const planes = elements.filter(crosses)
   return uvlock || !planes.length ? null : { planes, others: elements.filter(e => !crosses(e)), bright: planes.every(e => e.shade === false) }
 }
@@ -231,14 +231,14 @@ function isCross (jar, part) {
   return planes.length === 2 && !others.length && planes.every(({ from, to, faces }, i) => equal([from, to], CROSS[i]) && Object.values(faces).every(f => equal(f.uv, [0, 0, 16, 16]) && alphaOf(jar, texture(textures, f.texture))?.at.length === 256))
 }
 
-// Whether what a part of `one` has beside such planes is just as the game itself draws the part `its`: the pot of a plant. Then that one shows, as bright as it should be.
+// Whether what a part of `one` has beside such planes is all that the game itself draws of the part `its`, but for planes of its own: the pot of a plant, over another plant's or an empty one. Then that one shows, as bright as it should be.
 function sharesPot (newest, one, client, its) {
   const [a, b] = [[newest, one], [client, its]].map(([jar, part]) => {
-    const { textures } = resolve(jar, part.model)
-    const all = crossOf(jar, part)?.others ?? []
+    const { textures, elements = [] } = resolve(jar, part.model)
+    const all = elements.filter(e => !crosses(e))
     return { turn: [part.x ?? 0, part.y ?? 0], pictures: all.flatMap(e => Object.values(e.faces).map(f => bare(texture(textures, f.texture)))), boxes: all.map(({ from, to, rotation, faces }) => [from, to, rotation, Object.entries(faces).map(([side, f]) => [side, f.uv ?? UV[side]({ from, to }), f.rotation])]) }
   })
-  return a.boxes.length > 0 && equal(a, b) && a.pictures.every(name => cracks(newest, name, client, name)?.length === 0)
+  return !!crossOf(newest, one) && a.boxes.length > 0 && equal(a, b) && a.pictures.every(name => cracks(newest, name, client, name)?.length === 0)
 }
 
 // The few dots of a stand-in of crossed planes that show beside a block that has them too, as dots of the block: those nearest to them. Empty if there are none, or too many.
