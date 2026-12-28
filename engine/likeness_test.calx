@@ -131,6 +131,8 @@ fn looks_of(protocol: i32) -> List<Mob> {
     looks.push(Mob { kind: kind_of("fox"), look: 1, shadow: 0.4, high: 0.7, layers: [Layer { shape: 0, shines: false, family: 6, places: 0x3210, number: MOB_BASE + 210 }] })
     looks.push(Mob { kind: kind_of("fox"), look: 3, shadow: 0.4, high: 0.7, layers: [Layer { shape: 0, shines: false, family: 6, places: 0x2150, number: MOB_BASE + 210 }] })
     for (look, number) in [(0, 216), (65536, 220), (7 * 65536 + 14 * 16777216, 224)] { looks.push(Mob { kind: kind_of("tropical_fish"), look: look, shadow: 0.2, high: 0.4, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + number }] }) }
+    // A boat with one oar, which armor stands show on every version (`boats`).
+    looks.push(Mob { kind: kind_of("poplar_boat"), look: 0, shadow: 0.8, high: 0.5625, layers: [Layer { shape: 2, shines: false, number: MOB_BASE + 240 }] })
     // Up to 1.13.2 the models are looks of an item that wears out, and those in red come behind them.
     if protocol < 477 {
         for look in mut looks {
@@ -1459,6 +1461,9 @@ fn every_step_takes_what_is_sent() ! Error {
         var c = joined(client, 8usize)
         _ = c.spawns(GOLEM, 0.0)
         _ = c.is_told(GOLEM, 0x40, "Rusty", 2)
+        // Behind a mob that displays show, and before those do anything they haven't done yet.
+        _ = c.spawns_a("poplar_boat", 12, 4.0)
+        _ = c.waits(3)
         var step = Writer.new()
         for n in [GOLEM, 0] { step.varint(n) }
         for by in [0, 0, 900] { step.i16(i16.wrap(by)) }
