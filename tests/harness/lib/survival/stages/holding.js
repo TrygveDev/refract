@@ -257,22 +257,17 @@ export default {
         await start(item)
         walks = []
         const before = hands.splice(0)
-        // A hit wears it while it is held up.
-        const wears = protocol >= 107 && protocol < 477 && ['iron_spear', 'shield'].includes(item)
-        let stays = true
-        const during = await hold(ctx, 900, {
-          during: async () => {
-            const does = usesIt()
-            if (wears) {
-              stays = await goesOn(eye, client.selfId(), protocol, async changed => {
-                await server.order(`item replace entity ${ctx.username} weapon.mainhand with minecraft:${item}[damage=9]`)
-                await ctx.until(changed, 2000)
-                await ctx.idle(200)
-              })
-            }
-            return does
-          }
-        })
+        // A hit wears it while it is held up, which up to 1.13.2 is another stack to the game.
+        const wears = async () => {
+          if (protocol < 107 || protocol >= 477 || !['iron_spear', 'shield'].includes(item)) return true
+          if (!await ctx.until(usesIt, 1500)) return null
+          return goesOn(eye, client.selfId(), protocol, async changed => {
+            await server.order(`item replace entity ${ctx.username} weapon.mainhand with minecraft:${item}[damage=9]`)
+            await ctx.until(changed, 1000)
+            await ctx.idle(200)
+          })
+        }
+        const [during, stays] = await Promise.all([hold(ctx, 1500, { during: usesIt }), wears()])
         if (!stays) ctx.problem(`${what}: ${stays === null ? 'others never saw it worn' : 'goes down for others when a hit wears it'}`)
         // Refract tells for a spear up to 1.21.10. A game before 1.21.2 that stands quite still says nothing by itself, so
         // it is asked in every tick (`engine/steps/s773_774/spears.calx`).

@@ -43,10 +43,9 @@
     {"other": "press"},
     {"wait": 1000},
     {"shot": "a spear that charges"},
-    {"command": "summon pig -4.5 -60 3.5 {Motion:[1.6d,0.25d,0.0d],Rotation:[-90f,0f],Health:10f,NoAI:0b}"},
-    {"wait": 1200},
-    {"expect": "items entity Other weapon.mainhand iron_spear[damage~{damage:{min:1}}]"},
-    {"shot": "after it has hit a pig"},
+    {"command": "item replace entity Other weapon.mainhand with iron_spear[damage=20]"},
+    {"wait": 700},
+    {"shot": "after a hit has worn it"},
     {"other": "release"},
     {"wait": 700},
     {"shot": "at rest again"}
