@@ -270,7 +270,7 @@ function newShape (jar, parts) {
 }
 
 const EVERY = (1n << 256n) - 1n
-const AXIS = { down: 1, up: 1, north: 2, south: 2, west: 0, east: 0 }
+export const AXIS = { down: 1, up: 1, north: 2, south: 2, west: 0, east: 0 }
 const OTHER = { down: 'up', up: 'down', north: 'south', south: 'north', west: 'east', east: 'west' }
 
 /** Which of the 16 by 16 dots of `side` of a block the boxes reach that lie against it, a bit for each. */

@@ -3,7 +3,7 @@ import { carriers, idle } from './carriers.js'
 import { stateOf } from './data.js'
 import { apartBy, colorOf } from './far.js'
 import { fewer, least } from './fewer.js'
-import { bare, lastOf, resolve, text, tint } from './files.js'
+import { bare, lastOf, lit, resolve, text, tint } from './files.js'
 import { OWN, match, prepare } from './match.js'
 import { FLAT, joined, oldCarriers, partsOfLine, toldOf, upright } from './old.js'
 import { applies, drawer, drawings, halved, holed, locks, still, texture } from './states.js'
@@ -210,10 +210,10 @@ export function gray ({ elements = [], textures }) {
   return new Set(elements.flatMap(e => Object.values(e.faces)).filter(f => f.tintindex !== undefined).map(f => lastOf(textures, f.texture.slice(1))))
 }
 
-/** The picture `name` painted in one color. */
-export function paint (files, name, kind) {
-  const picture = `${name}_${kind}`
-  files.put(`assets/refract/textures/${picture}.png`, tint(`textures/${name}.png`, COLORS[kind]))
+/** The picture `name` painted in one color, or in none, and `bright` for a leaf that a stand wears. */
+export function paint (files, name, kind, bright) {
+  const picture = `${name}${bright ? '_bright' : ''}${kind ? `_${kind}` : ''}`
+  files.put(`assets/refract/textures/${picture}.png`, (bright ? lit : tint)(`textures/${name}.png`, COLORS[kind] ?? 0xFFFFFF))
   return `refract:${picture}`
 }
 

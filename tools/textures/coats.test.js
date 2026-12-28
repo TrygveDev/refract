@@ -156,6 +156,24 @@ test('what the game colors by the biome has its picture painted, and nothing els
   assert.ok(!files.files.has('assets/refract/textures/block/stem_grass.png'))
 })
 
+test('a leaf that a stand wears up to 1.14.4 has its picture on one side, as much brighter as the game makes it darker', () => {
+  const leaf = angle => ({ from: [0, 0, 8], to: [16, 16, 8], rotation: { origin: [8, 8, 8], axis: 'y', angle }, shade: false, faces: { north: { uv: [0, 0, 16, 16], texture: '#all' }, south: { uv: [0, 0, 16, 16], texture: '#all' } } })
+  const newest = jarOf({ dripleaf_stem: POST })
+  newest.files.get('models/block/dripleaf_stem.json').elements = [leaf(45), leaf(-45)]
+  const look = { parts: parts('dripleaf_stem'), states: [0], is: { collision: [] } }
+  const made = (protocol, under) => {
+    const files = new Files(newest, jarOf({}), protocol)
+    dressCoats(files, [{ block: { name: 'dripleaf_stem', facts: {}, looks: [look] }, bare: [], unders: new Map([[look, under]]) }])
+    const turned = [...files.files.values()].find(f => f.kind === 6)
+    return [turned.without, [...files.files].filter(([path]) => path.endsWith('.png')).map(([path, f]) => [path, f.kind])]
+  }
+  const [bright, plain] = [[64, [['assets/refract/textures/block/dripleaf_stem_bright.png', 12]]], [0, [['assets/minecraft/textures/block/dripleaf_stem.png', 1]]]]
+  assert.deepEqual([made(498, { as: 5, carrier: true }), made(573, { as: 5, carrier: true }), made(498, { as: 5 })], [bright, plain, plain])
+  // One dot of it, from the front alone, is what the pack's check looks for then.
+  const [both, one] = [false, true].map(once => seen(newest, parts('dripleaf_stem'), newest, once).form.spots)
+  assert.ok(one.length * 2 === both.length && both.length > 0)
+})
+
 test('a coat that is see-through goes as an item the game draws so', () => {
   const look = (name, veil, id) => ({ block: { name, facts: {}, looks: [{ parts: parts(name), states: [id], shape: { veil }, is: { collision: [] } }] }, bare: [] })
   const itemsOf = coats => { const { items, blocks } = dressCoats(new Files(jarOf({ glass: POST, wall: POST }), jarOf({}), 736), coats); return blocks.map(b => items[b[3]]) }

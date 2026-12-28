@@ -96,15 +96,17 @@ const SHRINKS = [[1, 0.3, 0.6, 0.1], [0.1, 1, 0.3, 0.6], [0.6, 0.1, 1, 0.3], [0.
 const INSET = 0.015
 const DEEPER = 0.06
 const THICK = 3e-5
-// How much larger the picture is than the side of its block, on each edge, in blocks: 1.8 has a stand only at every 32nd of a block.
-const GROW = 0.0012
+// How much larger the picture is than the side of its block, on each edge, in blocks, so that two meet at an edge of it: each is in front of its side (`MIDDLE`), and 1.8 has a stand only at every 32nd of a block.
+const GROW = 0.0018
 
 /**
- * Where the middle of a plate is from the joint of the head of a stand that faces north and looks straight on, in blocks. Across and down it is that far so that a stand's place is one that 1.8
- * has, whichever way it is turned, and that its feet are inside the place beside the block, where the light is taken from. The last is how far off the stand is: 0.0002 less
- * brings the picture that much in front of the side it covers, as far as those of newer games (`GROW` in coats.js).
+ * Where the middle of a plate is from the joint of the head of a stand that faces north and looks straight on, in blocks. Across it is that far so that a stand's place is one that 1.8
+ * has, whichever way it is turned, and that its feet are inside the place beside the block, where the light is taken from. Down and away from the stand it is that far so that
+ * the feet are on the very ground of that place, for a side and for the upper one. A game puts no solid block where a living thing is, but one that only touches the block isn't in
+ * its way (`AxisAlignedBB.intersectsWith`, 1.8.9 jar). Only for the lower side, and for a picture that lies on its side, they are inside the place. 0.001 less
+ * brings the picture that much in front of the side it covers: a game's depths are farther apart than less from 14 blocks on, and one edge of the picture can't lean out (`LEANS` in plates.calx).
  */
-export const MIDDLE = [-0.46953, -0.46953, 0.625 - 0.0002]
+export const MIDDLE = [-0.46953, -0.0633, 0.5625 - 0.001]
 
 const SMALL = 0.7
 const HEAD = 0.625
@@ -464,7 +466,8 @@ export function loose (files, client, newest, { all, items, patterns, blocks, ca
       const quads = shapes[i].filter(e => Object.values(e.faces).some(f => f.texture === '#new'))
       known.set(key, quads.length === quadsOf(shapeOf(carries[i].name)).length && quads.every(quad => {
         const [along, off] = amiss(quad, models[i].display.head, side, turn, as)
-        return along < 0.0025 && off > 0.0001 && off < 0.02
+        // A twentieth of a dot, for how much larger it is (`GROW`) and what a 32nd of a block is off.
+        return along < 0.0031 && off > 0.0009 && off < 0.02
       }) && uncovered(shapes[i]).length === 0)
     }
     return known.get(key)

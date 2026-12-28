@@ -11,9 +11,9 @@ import { createHash } from 'node:crypto'
 import { alike as same } from '../blocks/boxes.mjs'
 import { gray, paint } from './blocks.js'
 import { itemId } from './data.js'
-import { bare, lastOf, resolve, shaped, text, turnedBy } from './files.js'
+import { ONE_SIDE, bare, lastOf, resolve, shaped, text, turnedBy } from './files.js'
 import { DEFINED, NAMED } from './items.js'
-import { PLACES, UV, alphaOf, facing, leaning, lock, locks, strange, texture, turned } from './states.js'
+import { AXIS, PLACES, UV, alphaOf, facing, leaning, lock, locks, strange, texture, turned } from './states.js'
 import { COLORS, PAINTED, tintOf } from './tint.js'
 import { wornModel } from './worn.js'
 
@@ -51,6 +51,27 @@ const GROW = 3
 // it is shown from.
 const OVER_SKULL = 70
 const NEARER = 573
+
+// Up to 1.14.4 a game draws what a stand wears from behind too (`LivingEntityRenderer` turns culling off, 1.12.2 and 1.14.4 jars). A leaf has a picture on both sides, one the other's mirror image, so each
+// filled the other's holes and a plant looked fuller than it is. There it has one of them, unless a stand-in lies under it, which that one alone wouldn't hide from the other side.
+// And as those of a plant lean to neither side, the game gives them 0.74 of their light, where a block of leaves has all of it. So their pictures are as much brighter (`lit`).
+const once = ({ protocol }, under) => protocol < NEARER && !!under?.carrier
+const BACKS = { down: 'up', south: 'north', east: 'west' }
+
+// The sides of an element that is turned by `turn` which it has only from behind, as `add_turned` in engine/textures/turned.calx has it.
+function backs ({ from, to, faces }, turn) {
+  return Object.keys(faces).filter(side => {
+    const now = facing(side, turn)
+    const front = Object.keys(faces).find(s => facing(s, turn) === BACKS[now])
+    return front && from[AXIS[side]] === to[AXIS[side]] && faces[front].texture === faces[side].texture
+  })
+}
+
+// Whether all of a model is leaves that stand upright, turned by 45 degrees.
+function leafy (jar, model) {
+  const { elements = [] } = resolve(jar, model)
+  return elements.length > 0 && elements.every(({ from, to, faces, shade, rotation: r }) => shade === false && r?.axis === 'y' && Math.abs(r.angle) === 45 && Object.keys(faces).every(s => AXIS[s] !== 1 && from[AXIS[s]] === to[AXIS[s]]))
+}
 
 // How far a dot of the stand-in may be from one of the coat and still lie under it, in sixteenths of a block. A dot is one wide.
 const NEAR = 0.75
@@ -96,9 +117,9 @@ const known = new WeakMap()
  * What a player sees of `parts`, with the models of `jar` and the pictures of `drawn`, as { form, pictures }, or null for what a game draws by itself. `form` has
  * the middle of each dot that shows, as { at, side, lean, of, dot }, and the boxes nothing is seen through, as [from, to]. `side` is where it faces, `lean` how its
  * element is turned, `of` which of `pictures` it is from and `dot` which column and row of that. Both are where they would be if their
- * element weren't turned, and a box has a third entry that says how it is.
+ * element weren't turned, and a box has a third entry that says how it is. With `once` a leaf has the picture on one of its sides only.
  */
-export function seen (jar, parts, drawn = jar) {
+export function seen (jar, parts, drawn = jar, once = false) {
   const list = parts.map(first).map(({ model, x = 0, y = 0, uvlock }) => {
     const { elements = [], textures } = resolve(jar, model)
     const names = [...new Set(elements.flatMap(e => Object.values(e.faces).map(f => lastOf(textures, f.texture.slice(1)))))]
@@ -108,8 +129,8 @@ export function seen (jar, parts, drawn = jar) {
   if (list.some(p => p.files.includes(null))) return null
   if (!known.has(jar)) known.set(jar, new Map())
   const all = known.get(jar)
-  const key = JSON.stringify(list.map(p => [p.file, p.turn, p.uvlock, p.names, p.files.map(maskOf)]))
-  if (!all.has(key)) all.set(key, formOf(list))
+  const key = JSON.stringify([once, ...list.map(p => [p.file, p.turn, p.uvlock, p.names, p.files.map(maskOf)])])
+  if (!all.has(key)) all.set(key, formOf(list, once))
   return { form: all.get(key), pictures: list.flatMap(p => p.pictures) }
 }
 
@@ -125,7 +146,7 @@ function turnOf ({ rotation: r }, by) {
   return [turn, Math.abs(angle) < 0.01 ? undefined : { ...r, angle }]
 }
 
-function formOf (list) {
+function formOf (list, once) {
   const spots = []
   const boxes = []
   let before = 0
@@ -136,7 +157,9 @@ function formOf (list) {
       const how = leaning(askew, turn)
       const lean = numbered(leans, JSON.stringify(how ?? 0))
       if (how && whole) turns[lean] = how
+      const gone = once ? backs(e, turn) : []
       for (const [side, face] of Object.entries(e.faces)) {
+        if (gone.includes(side)) continue
         const which = names.indexOf(lastOf(textures, face.texture.slice(1)))
         const { width, height, at } = files[which]
         const uv = face.uv ?? UV[side](e)
@@ -361,9 +384,11 @@ export function onHead ({ protocol }, side = 0, spin = 0) {
 }
 
 // A picture in the pack, painted if it is one the game colors by the biome: a display has no biome.
-function picked (files, { model, paint: color }, picture) {
+function picked (files, { model, paint: color, once }, picture) {
   const { textures, ...rest } = resolve(files.newest, model)
-  if (color && [...gray({ textures, ...rest })].some(key => texture(textures, `#${key}`) === picture)) return paint(files, bare(picture), color)
+  const bright = once && leafy(files.newest, model) && !files.newest.has(`textures/${bare(picture)}.png.mcmeta`)
+  const painted = color && [...gray({ textures, ...rest })].some(key => texture(textures, `#${key}`) === picture)
+  if (painted || bright) return paint(files, bare(picture), painted && color, bright)
   files.texture(picture)
   return picture
 }
@@ -405,7 +430,7 @@ function dress (files, part) {
   // are the two sides of mud bricks that have their picture mirrored.
   if (files.protocol < DISPLAYS && left.every(onEdge)) {
     for (const side of SIDES.keys()) if (left.some(s => s.side === side)) out.push(rest(files, part, 63 & ~(1 << side), side + 1))
-  } else out.push(rest(files, part, SIDES.reduce((all, side, i) => all | (own[side] ? 1 << i : 0), 0), 0))
+  } else out.push(rest(files, part, SIDES.reduce((all, side, i) => all | (own[side] ? 1 << i : 0), part.once ? ONE_SIDE : 0), 0))
   return out
 }
 
@@ -486,8 +511,9 @@ function together (files, parts) {
   // Two that call different pictures the same can't be one.
   if (all.some(d => Object.entries(d.pictures).some(([key, picture]) => pictures[key] !== picture))) return parts.flatMap(p => dressed(files, p))
   const [one, ...more] = all.map(({ file, how, x, y }) => ({ file, how, x, y }))
-  const mark = createHash('sha1').update(JSON.stringify([one, ...more])).digest('hex').slice(0, 7)
-  files.put(`assets/refract/models/coat/${mark}.json`, turnedBy(one.file, one.how, one.x, one.y, GROW, 0, more))
+  const without = parts.some(p => p.once) ? ONE_SIDE : 0
+  const mark = createHash('sha1').update(JSON.stringify([one, ...more, ...without ? [without] : []])).digest('hex').slice(0, 7)
+  files.put(`assets/refract/models/coat/${mark}.json`, turnedBy(one.file, one.how, one.x, one.y, GROW, without, more))
   const own = `coat/${bare(parts[0].model).replace(/^block\//, '')}_${mark}`
   files.put(`assets/refract/models/${own}.json`, text({ parent: `refract:coat/${mark}`, textures: pictures, ...onHead(files) }))
   return [[`refract:${own}`, 0]]
@@ -525,7 +551,7 @@ export function dressCoats (files, coats, wears) {
   const all = [...coats].map(c => ({ ...c, from: Math.min(...c.block.looks.flatMap(l => l.states)) })).sort((a, b) => a.from - b.from)
   for (const [i, { block, bare: none, from, unders: its = new Map(), overs = new Map(), leaning = new Map() }] of all.entries()) {
     const color = block.facts.tinted && tintOf(block.name, block.facts)
-    const parts = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? [] : look.parts.map(p => ({ ...first(p), ...color && { paint: color }, ...overs.has(look) && { over: overs.get(look) } }))])))
+    const parts = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? [] : look.parts.map(p => ({ ...first(p), ...color && { paint: color }, ...overs.has(look) && { over: overs.get(look) }, ...once(files, its.get(look)) && { once: true } }))])))
     const local = []
     const whole = new Set([...parts.values()].filter(l => l.length > 1).map(l => JSON.stringify(l))).size <= FEW
     const codes = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? 0 : leaning.has(look) ? leaning.get(look) * 4 : codeOf(its.get(look), look, unders, files.protocol)])))
@@ -607,14 +633,15 @@ export function torn (files, newest, coats, { patterns, blocks, worn }, protocol
   const only = (real, under) => under ? { ...real, form: { spots: real.form.spots.filter(({ of, dot }) => cracks(newest, real.pictures[of], files.client, under).includes((dot % 4096) * 16 + Math.floor(dot / 4096))) } } : real
   const same = new Map()
   for (const [from, pattern, base, item] of blocks) {
-    const { block, bare: none, overs } = coats.find(c => c.block.looks.some(l => l.states.includes(from)))
+    const { block, bare: none, overs, unders } = coats.find(c => c.block.looks.some(l => l.states.includes(from)))
     for (const look of block.looks) {
       for (const id of look.states) {
         const given = patterns[pattern][id - from].slice(1).map(n => model(item, COAT_NUMBERS + base + (n >> 3)))
-        const key = JSON.stringify([given, none.includes(look) ? [] : look.parts])
+        const one = once({ protocol }, unders?.get(look))
+        const key = JSON.stringify([given, one, none.includes(look) ? [] : look.parts])
         const spun = look.parts.map(p => spunOf(protocol, newest, first(p)))
         const turned = () => spun.every((s, i) => !s || files.json(`models/${given[i]}.json`).display.head.rotation[1] === 180 + s.by)
-        if (!same.has(key)) same.set(key, none.includes(look) ? !given.length : alike(seen(files, given.map(m => ({ model: m })), newest), only(seen(newest, look.parts.map((p, i) => spun[i] ?? p)), overs?.get(look))) && turned())
+        if (!same.has(key)) same.set(key, none.includes(look) ? !given.length : alike(seen(files, given.map(m => ({ model: m })), newest), only(seen(newest, look.parts.map((p, i) => spun[i] ?? p), newest, one), overs?.get(look))) && turned())
         if (!same.get(key)) { out.push(`${block.name} ${JSON.stringify(look.props)} isn't shown by ${given}`); break }
       }
     }

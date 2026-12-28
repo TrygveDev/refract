@@ -16,11 +16,11 @@ test('a picture lies on its side of the block, a hair outside it', () => {
     for (const side of low ? [0, 1] : [0, 1, 2, 3, 4, 5]) {
       for (const turn of turns(side)) {
         const [along, off] = amiss(front, headOf(shape), side, turn)
-        assert.ok(along < 0.0021 && off > 0.0001 && off < 0.018, `${shape} on side ${side}, turned by ${turn}: ${along}, ${off}`)
+        assert.ok(along < 0.0028 && off > 0.0009 && off < 0.019, `${shape} on side ${side}, turned by ${turn}: ${along}, ${off}`)
         // Upside down in its item, it is right where the stand is turned by half more.
         const [over] = amiss(front, headOf(shape, true), side, side < 2 ? (turn + 2) % 4 : turn + 2, turn)
-        if (!low) assert.ok(over < 0.0021, `${shape} upside down on side ${side}: ${over}`)
-        for (const quad of smaller) assert.ok(amiss(quad, headOf(shape), side, turn)[0] < 0.0025)
+        if (!low) assert.ok(over < 0.0028, `${shape} upside down on side ${side}: ${over}`)
+        for (const quad of smaller) assert.ok(amiss(quad, headOf(shape), side, turn)[0] < 0.0031)
       }
     }
   }
@@ -55,6 +55,27 @@ test('the engine has the same stands', () => {
       const stand = standFor(side, turn)
       const at = side * 4 + turn
       assert.deepEqual([feet[at], yaw[at] * 90, side !== 0], [stand.feet.map(n => n + 0), stand.yaw, stand.sneaks], `side ${side}, turned by ${turn}`)
+    }
+  }
+})
+
+test('a plate that leans comes out of its block, all of it but one edge, which stays as far out as it was', () => {
+  const source = fs.readFileSync(new URL('../../engine/steps/s777_778/plates.calx', import.meta.url), 'utf8')
+  const leans = /const LEANS: .* = \[(.*)\]/.exec(source)[1].split(', ').map(parseFloat)
+  assert.equal(leans[0], 0)
+  const [front] = quadsOf('cube').reverse()
+  for (const lean of leans) {
+    for (const side of [1, 2, 3, 4, 5]) {
+      for (const turn of turns(side)) {
+        const stand = standFor(side, turn)
+        const pose = side === 1 ? [-90, 0, -lean] : [0, lean, stand.pose[2]]
+        const middle = [0.5, 0.5, 0.5]
+        const [axis, out] = [[1, 2, 0][side >> 1], side % 2 ? 1 : -1]
+        middle[axis] += out / 2
+        const far = [[0, 0], [16, 0], [0, 16], [16, 16]].map(([x, y]) => (worn([x, y, front.from[2]], { ...stand, pose }, headOf('cube'))[axis] + stand.feet[axis] / 32 - middle[axis]) * out)
+        assert.ok(Math.min(...far) > 0.0007, `side ${side}, turned by ${turn}, leans by ${lean}: ${far}`)
+        assert.ok(Math.abs(Math.max(...far) - Math.min(...far) - Math.sin(lean * Math.PI / 180)) < 1e-4)
+      }
     }
   }
 })

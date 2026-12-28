@@ -5,8 +5,11 @@
 /// or under a ceiling is turned by the body alone. A stand that sneaks is a little lower, and so there is one for each side whose feet are where the game has a place for them, at a
 /// 32nd of a block, and in the place beside the block. That is where the light is taken from. Only for the lower side it is one place farther down (`TWO_BELOW` in `laid`).
 ///
-/// **In front of the stand-in.** `laid.RINGS` moves a coat by less than a 32nd of a block. A stand of 1.8 can't be moved by that, so its head leans instead: the plate is far from the
-/// neck, and all of it but one corner comes out of the block by it. A game takes a new pose at once.
+/// **On the ground of that place.** A game puts no solid block where a living thing is, but these stands have no size, and one whose feet are on the very edge of a place isn't in it.
+/// The feet of those for the upper side and for a side whose picture is upright are, so blocks go down there at once. The others are in the way (`in_the_way`).
+///
+/// **In front of the stand-in.** `laid.RINGS` moves a coat by less than a 32nd of a block. A stand of 1.8 can't be moved by that, so its head leans instead: the plate is to one side of the
+/// neck, and all of it but the edge there comes out of the block by it. That edge is as far out as the plate always is (`MIDDLE` in tools/textures/plates.js). A game takes a new pose at once.
 ///
 /// **What a stand wears comes last.** 1.8 draws a new entity as if it looked straight ahead until its next tick, whatever it is told (`RendererLivingEntity`, 1.8.9 jar), and a
 /// plate would be across the block for that moment.
@@ -30,12 +33,12 @@ pub struct Standing {
 /// For each side in the order of `Model.side`, and for each quarter that the picture is turned there. A side that stands has two of them. `standFor` in
 /// tools/textures/plates.js works them out, and its test reads this.
 const FEET: [(i32, i32, i32); 24] = [
-    (1, -45, 31), (31, -45, 31), (31, -45, 1), (1, -45, 1),
-    (1, 34, 1), (31, 34, 1), (31, 34, 31), (1, 34, 31),
-    (31, 13, -20), (1, 13, -20), (31, 13, -20), (1, 13, -20),
-    (1, 13, 52), (31, 13, 52), (1, 13, 52), (31, 13, 52),
-    (-20, 13, 1), (-20, 13, 31), (-20, 13, 1), (-20, 13, 31),
-    (52, 13, 31), (52, 13, 1), (52, 13, 31), (52, 13, 1),
+    (1, -43, 18), (18, -43, 31), (31, -43, 14), (14, -43, 1),
+    (1, 32, 14), (18, 32, 1), (31, 32, 18), (14, 32, 31),
+    (31, 0, -18), (14, 13, -18), (31, 0, -18), (14, 13, -18),
+    (1, 0, 50), (18, 13, 50), (1, 0, 50), (18, 13, 50),
+    (-18, 0, 1), (-18, 13, 18), (-18, 0, 1), (-18, 13, 18),
+    (50, 0, 31), (50, 13, 14), (50, 0, 31), (50, 13, 14),
 ]
 /// The same for a lantern that hangs, by how many 32nds one that stands is lower, and which way its stand looks. `LAMP_STAND` in tools/textures/plates.js, and its test reads this too.
 const LAMP: (i32, i32, i32) = (16, 16, 16)
@@ -43,9 +46,9 @@ const LOWER: i32 = 2
 const LAMP_YAW: i32 = 2
 const YAW: [i32; 24] = [0, 3, 2, 1, 0, 1, 2, 3, 2, 2, 2, 2, 0, 0, 0, 0, 1, 1, 1, 1, 3, 3, 3, 3]
 
-/// How far a head leans at each of `laid.RINGS`, in degrees around two axes. At the middle of the plate that is as far as a coat of a newer game is moved there. What lies under a
+/// How far a head leans at each of `laid.RINGS`, in degrees. At the middle of the plate that is as far as a coat of a newer game is moved there. What lies under a
 /// ceiling is farther from its block than any of them.
-const LEANS: [f32; 9] = [0.0f32, 0.02f32, 0.03f32, 0.04f32, 0.06f32, 0.08f32, 0.12f32, 0.16f32, 0.24f32]
+const LEANS: [f32; 9] = [0.0f32, 0.04f32, 0.06f32, 0.08f32, 0.12f32, 0.16f32, 0.24f32, 0.32f32, 0.48f32]
 
 /// Which side of its block `model` lies on, from 0 on, and by how many quarters its picture is turned there.
 fn place_of(model: Model) -> (i32, i32) { return (model.side - 1, model.number & 3) }
@@ -64,8 +67,8 @@ pub fn standing(model: Model, ring: i32) -> Standing {
     let lean = LEANS[usize.wrap(ring)]
     let pose = match side {
         0 => (90.0f32, 0.0f32, 0.0f32),
-        1 => (-90.0f32 - lean, 0.0f32, -lean),
-        _ => (-lean, lean, if turn & 1 == 1 { 90.0f32 } else { 0.0f32 }),
+        1 => (-90.0f32, 0.0f32, -lean),
+        _ => (0.0f32, lean, if turn & 1 == 1 { 90.0f32 } else { 0.0f32 }),
     }
     return Standing { feet: FEET[at], yaw: YAW[at], pose: pose, sneaks: side != 0 }
 }
@@ -139,6 +142,8 @@ fn a_stand_is_in_the_place_beside_its_block() {
             let (x, y, z) = s.feet
             assert((x >> 5, y >> 5, z >> 5) == STANDS_IN[usize.wrap(side - 1)], "{side}")
             assert(s.sneaks == (side != 1))
+            // Its feet are on the ground there, and so in nobody's way, but for the lower side and pictures that lie on their side.
+            assert((y & 31 == 0) == (side == 2 or (side > 2 and turn & 1 == 0)), "{side} {turn}")
         }
     }
     assert(standing(plate(3, 5), 0).pose == (0.0f32, 0.0f32, 90.0f32) and standing(plate(2, 5), 0).pose == (-90.0f32, 0.0f32, 0.0f32))
