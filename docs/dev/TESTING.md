@@ -128,10 +128,12 @@ node tests/harness/bin/engine-tests.js engine/wire.calx engine/picks_test.calx  
 node tests/harness/bin/engine-tests.js                                           # all of them
 ```
 
-After an edit it compiles only what the edit changed, so an answer about `looks_test.calx` came after 2 to 4 seconds on 23 December, where `calx test` took 30 to 145 on the same full machine, and all 1,587 tests after 24. Right after a merge of `main` they took 78. It says which test failed, where and why. For the calls that led there, run
+What Calx has compiled already comes from its cache, so an answer about `looks_test.calx` came after 2 to 4 seconds on 23 December, where `calx test` took 30 to 145 on the same full machine, and all 1,587 tests after 24. Right after a merge of `main` they took 78. It says which test failed, where and why. For the calls that led there, run
 `calx test <file> <name>`. For the files of `tools/` and `plugin/` there is only `calx test`. It needs no turn in the queue.
 
-When it says "Calx left something out", nothing is wrong with what you wrote. After an edit Calx compiles only what has changed, and once in a while the program it makes that way lacks a function another part calls (`undefined symbol`, seen with `making.calx` on 23 December), or two parts of it disagree about how large something is: then dozens of tests end in `a block was freed with a size it wasn't allocated with` (seen with `dig_speed.calx` on 24 December) or `a block that wasn't allocated was freed` (the same day, after any edit in `s340_393/items.calx`). The command, and `check.js` too, then makes the program once more from all of the source (`CALX_NO_INCR=1`), and only that answer counts.
+**Nothing here compiles only what has changed.** Calx does that by itself after an edit, and makes a wrong program now and then: when two modules have a type of the same name, as our steps all have a `Store`, it can link a call to the function made for the other one. Then a function is missing (`undefined symbol`), a block is freed with a size it wasn't
+allocated with, or a test simply gets a wrong answer (seen in `weight_test.calx` on 28 December, after a comment in `weight.calx`). So `check.js`, `engine-tests.js`, whatever else builds the translator, and `ci` set `CALX_NO_INCR=1`: Calx goes over all of the source and takes from its cache what is the same. On 28 December that took at most two seconds more after an edit. **Set it too when you call
+`calx test` or `calx run` by hand.** The plugin was never made the other way, whatever is set, so no release was either. [calx#288](https://github.com/ellipog/calx/pull/288) and [calx#289](https://github.com/ellipog/calx/pull/289) mend it. When `CALX_RELEASE` has both, the setting can go.
 
 ## A round of bots
 

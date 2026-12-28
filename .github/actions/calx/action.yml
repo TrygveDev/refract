@@ -29,7 +29,8 @@ runs:
         OPTIONS: --release --fuel
       run: |
         echo "options=$OPTIONS" >> "$GITHUB_OUTPUT"
-        echo "key=$(bash "$GITHUB_ACTION_PATH/../../scripts/built-key.sh" xlate "$OPTIONS CALX_LTO=0")" >> "$GITHUB_OUTPUT"
+        # How it is built is in the name too, so one that was built another way is never taken.
+        echo "key=$(bash "$GITHUB_ACTION_PATH/../../scripts/built-key.sh" xlate "$OPTIONS CALX_LTO=0 CALX_NO_INCR=1")" >> "$GITHUB_OUTPUT"
     - id: xlate
       if: inputs.xlate != ''
       uses: actions/cache/restore@v4
@@ -56,6 +57,9 @@ runs:
         # Now and then one was gone as it was about to start (run 51177697921). So nothing is cleared out in a run, and
         # main does it before it keeps its builds (keep-calx-builds.sh).
         echo "CALX_CACHE_MB=8192" >> "$GITHUB_ENV"
+        # With the builds of main there, Calx would compile only the modules that differ, and that makes a wrong program now and then
+        # (docs/dev/TESTING.md, "One test, again and again"). So it goes over all of them, and takes from the cache what is the same.
+        echo "CALX_NO_INCR=1" >> "$GITHUB_ENV"
     # What calx compiled, so a pull request that changes one file builds little more than what hangs on it. Only main
     # keeps its builds: 400 to 500 MB for each push of each branch pushed everything else out of GitHub's 10 GB.
     - id: line

@@ -115,18 +115,6 @@ export function faultHeard () {
 export const ofSource = (said, into) => said.replaceAll(`${into.replaceAll('\\', '/')}/`, '')
 
 /**
- * Whether Calx put the program together wrongly. After an edit it compiles only what has changed, and leaves out now and then what another
- * part still calls ("undefined symbol: textures_making__went"), or lets two parts disagree about how large something is: then every test
- * that has to do with it ends in "a block was freed with a size it wasn't allocated with" or in "a block that wasn't allocated was freed".
- * Nothing is wrong with the source then, and with `FROM_ALL` in its environment it makes the program from all of it, which takes some ten
- * seconds more.
- */
-export const unlinked = (said) => (/undefined symbol: |undefined reference to /.test(said) && !/^(ok {4}|FAIL {2})/m.test(said)) ||
-  /^ {4}calx: a block (was freed with a size it wasn't allocated with|that wasn't allocated was freed)/m.test(said)
-export const FROM_ALL = { CALX_NO_INCR: '1' }
-export const LEFT_OUT = 'Calx left something out, or mixed old with new, when it compiled only what has changed. Once more, from all of it.'
-
-/**
  * Those of `names` whose file is one of `files`, or all of them when there are none, with the tests that have one of `pieces` in their
  * name. Where a whole file is one process, all its tests run when one of them is meant.
  */
@@ -157,8 +145,7 @@ export async function runAll (names, { together, alone, say, jobs = 4 }) {
   const stuck = []
   for (let now = names; now.size;) {
     const picks = [...now.values()].flatMap(({ pick, picks }) => picks ?? [pick])
-    let { said, ended } = await together(picks)
-    if (ended && unlinked(said)) { say(LEFT_OUT); ({ said, ended } = await together(picks, FROM_ALL)) }
+    const { said, ended } = await together(picks)
     for (const [file, failed] of cameOf(said, now)) if (!failed) left.get(file).clear(); else if (failed.length) left.set(file, new Set(failed))
     // What failed and why, or all of it when it doesn't even compile.
     if (whatFailed(said)) say(whatFailed(said))
