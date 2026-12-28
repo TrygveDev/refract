@@ -4,6 +4,8 @@ module steps.s340_393.scoreboard
 
 import step.{Ctx, Handler}
 import steps.s340_393.legacy.{is_blank, legacy}
+import steps.s340_393.players.{call}
+import steps.s340_393.roster
 import steps.s340_393.sidebar.{FIGURES, Team}
 import steps.s340_393.store.{Store}
 import wire.{Writer}
@@ -90,6 +92,7 @@ impl Handler<Store> for Teams {
             it.colour = try ctx.r.varint()
             it.prefix = try ctx.r.string(MAX_JSON)
             it.suffix = try ctx.r.string(MAX_JSON)
+            it.around = roster.around(it)
         }
         var owners = List<String>()
         if mode != REMOVE and mode != UPDATE {
@@ -132,6 +135,14 @@ impl Handler<Store> for Teams {
             if changed { tell(mut ctx, name, UPDATE, []) }
         }
         rest(mut ctx, name)
+        if mode == CREATE or mode == UPDATE {
+            // Those that came with it are in it by now.
+            owners.clear()
+            if let now = ctx.store.board.teams.find(name) {
+                for owner in now.members { owners.push(owner.copy()) }
+            }
+        }
+        call(mut ctx, owners)
     }
 }
 

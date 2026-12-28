@@ -14,7 +14,7 @@ import steps.s338_340.entry as keep
 import steps.s340_393.chunk.{unpack}
 import steps.s340_393.entry.{step}
 import types.v1161.{pack_spanning}
-import wire.{Position, Reader, Writer, from_hex, to_hex}
+import wire.{Position, Reader, Uuid, Writer, from_hex, to_hex}
 
 fn find(lo: i32, hi: i32) -> Step? {
     return match (lo, hi) {
@@ -341,6 +341,67 @@ fn a_team_of_players_keeps_its_prefix_and_suffix_apart() ! Error {
     is(try told(mut t, 0x47, a_team("vip", 0, long, "\" (away)\"", ["Steve", "Alex"])), ["vip 0 [A very long ran|§r (away) Steve Alex"])
     is(try told(mut t, 0x47, a_team("vip", 4, "", "", ["Alex"])), ["vip 4 Alex"])
     is(try told(mut t, 0x48, a_score("Steve", 0, "kills", 3)), ["Steve has 3 in kills"])
+}
+
+// A `player_info` packet: what `action` does for players, by the last number of their ID, with their names, and what the list calls them.
+fn a_list(action: i32, players: List<(i64, str, str)>) -> List<u8> {
+    var w = Writer.new()
+    w.varint(action)
+    w.count(players.len())
+    for (id, name, its) in players {
+        w.uuid(Uuid { most: 0, least: id })
+        if action == 0 {
+            w.string(String(name), 16)
+            // No skin, creative mode and the ping.
+            for value in [0, 1, 20] { w.varint(value) }
+        }
+        if action == 4 { continue }
+        w.bool(its != "")
+        if its != "" { w.string(String(its), 1024) }
+    }
+    return w.into_bytes()
+}
+
+// The names in the list a 1.12.2 client is told for packet `id` of 1.13, apart from that packet itself.
+fn called(t: mut Translator, id: i32, body: List<u8>) -> List<String> ! Error {
+    var out = Output.new()
+    _ = t.clientbound(id, body.copy(), mut out)
+    for problem in out.problems { panic("{problem}") }
+    var all = List<String>()
+    for packet in out.to_client {
+        if packet.id != id_of(340, "player_info") or out.body(packet) == body { continue }
+        var r = Reader.new(out.body(packet))
+        assert(try r.varint() == 3)
+        for _ in 0usize..try r.count(16usize) {
+            let who = (try r.uuid()).least
+            all.push(if try r.bool() { "{who} {try r.string(1024)}" } else { "{who}" })
+        }
+        assert(r.left() == 0usize)
+    }
+    return all
+}
+
+@test
+fn a_long_team_name_is_whole_in_the_list_of_players() ! Error {
+    var t = session(340)
+    let teams = 0x47
+    let info = id_of(393, "player_info")
+    let long = "\"[A very long rank] \""
+    is(try called(mut t, teams, a_team("vip", 0, long, "\" (away)\"", ["Steve", "Alex", "Gone"])), [])
+    // Alex has a name of the server's own.
+    is(try called(mut t, info, a_list(0, [(1, "Steve", ""), (2, "Alex", "\"A.\""), (3, "Other", "")])), ["1 \{\"text\":\"[A very long rank] Steve§r (away)\"\}"])
+    is(try called(mut t, info, a_list(3, [(2, "", "")])), ["2 \{\"text\":\"[A very long rank] Alex§r (away)\"\}"])
+    is(try called(mut t, info, a_list(3, [(2, "", "\"A.\"")])), [])
+    // Who comes into the team and who leaves it, and what the client knows already.
+    is(try called(mut t, teams, a_team("vip", 3, "", "", ["Other"])), ["3 \{\"text\":\"[A very long rank] Other§r (away)\"\}"])
+    is(try called(mut t, teams, a_team("vip", 2, long, "\" (away)\"", [])), [])
+    is(try called(mut t, teams, a_team("vip", 4, "", "", ["Other"])), ["3"])
+    // A short one is for the team itself to show.
+    is(try called(mut t, teams, a_team("vip", 2, "\"[VIP] \"", "\"\"", [])), ["1"])
+    is(try called(mut t, teams, a_team("vip", 2, long, "\"\"", [])), ["1 \{\"text\":\"[A very long rank] Steve\"\}"])
+    is(try called(mut t, teams, a_team("vip", 1, "", "", [])), ["1"])
+    is(try called(mut t, info, a_list(4, [(1, "", "")])), [])
+    is(try called(mut t, teams, a_team("vip", 0, long, "\"\"", ["Steve", "Other"])), ["3 \{\"text\":\"[A very long rank] Other\"\}"])
 }
 
 // Statistics as (kind, ID in 1.13, count), and what 1.12.2 is told of them.

@@ -65,9 +65,10 @@ packets. What is left:
 - **A data pack's own music disc** has the line of the disc it was made from below its name, up to 1.20.4. *Read in code.*
 - **A spear's charge on foot does nothing on 1.8**, because the game walks slowly while it blocks with the sword it is shown. On
   a mount it should work, which was not played. Up to 1.21.10 a shield in the off hand goes up with every use of a spear, and slows the player too. *Read in the jars.*
+- **A spear in a frame or on the ground has the wrong light** with the pack: it is too bright from 1.9 to 1.14.4 and too dark from 1.15 to 1.20.4, because its model is pressed flat there
+  ([LEGACY_TEXTURES](LEGACY_TEXTURES.md)). In a slot and in the hand it is right. *Seen in Mojang's own games* (run 52189551989). What would help is another look for a stack that lies there, which entity metadata could ask for: `looks.model` in
+  `engine/steps/s777_778/looks.calx`.
 - **Stand-ins stack higher or lower than the real item** up to 1.20.4, where a stack can't say its limit itself.
-- **A rare newer item has a colored name in the list on a closed box** on 1.20.5 to 1.21.11, where the game writes them all in one
-  color. *Read in code.* On older versions `uncolor` in `engine/steps/s765_766/items.calx` takes the color off.
 - **A piglin head on someone's head is a skeleton skull** up to 1.19.2. It is right in a slot and in the hand, but the game draws a worn
   skull with code of its own, which no pack changes. *Measured* in the packets.
 - **The player's own copper boots look like iron boots when worn** from 1.17 to 1.19.4, to 1.21.1 with the pack if they have a trim of their own, and to 1.21.8 for who hasn't got the
@@ -256,7 +257,6 @@ out. All *read in the client's files* unless it says otherwise.
   - An ice ball breaks into splinters of a snowball from 1.21 to 1.21.3: those games look only at whether it is a snowball, and not at its picture. *Seen* on 1.21.1 and 1.21.3 with `ice-ball.json` on 28 December 2026, and right from 1.21.5 on.
     The splinters could be sent as particles of the item instead, where the ball was.
   - The effect of an ominous bottle, the name of a painting, the honey of a hive and the use of a template are missing in tooltips.
-  - A long team name is cut in the player list up to 1.12.2.
   - Darkness makes the screen all black up to 1.16.5.
   - Up to 1.20.4 a stack without a tooltip leaves a small empty box. *Those games always draw the name.*
   - The scene of deaths and advancements was red on 1.8.9 to 1.20.4 (run 51632480429), by a fault of its own that is mended. Effects and hearts after a death are not judged before it has run again.
