@@ -19,10 +19,29 @@ test('a player of 1.8 aims at all of a stone and through water, and at the low h
   for (const aim of aims('stone_slab', { type: 'bottom' })) assert.deepEqual(aim, { box: [0, 0, 0, 16, 8, 16], gives: false })
 })
 
-test('grass gives way to a block, and a flower, a fence, a pane, a torch and a chest are left alone', () => {
-  for (const name of ['short_grass', 'dead_bush']) for (const aim of aims(name)) assert.ok(aim.gives, name)
+test('grass gives way to a block, and flowers don\'t', () => {
+  for (const name of ['short_grass', 'dead_bush', 'tall_grass', 'vine']) for (const aim of aims(name)) assert.ok(aim.gives, name)
+  for (const name of ['poppy', 'sunflower', 'torch', 'chest']) for (const aim of aims(name)) assert.ok(!aim.gives, name)
   for (const layers of [1, 2, 7]) for (const aim of aims('snow', { layers: String(layers) })) assert.equal(aim.gives, layers === 1, `${layers} layers of snow`)
-  for (const name of ['poppy', 'oak_fence', 'glass_pane', 'torch', 'copper_torch', 'chest', 'cobblestone_wall']) for (const aim of aims(name)) assert.equal(aim, null, name)
+})
+
+test('what is narrow has the box that game gives it, joined to what is beside it', () => {
+  const boxes = (name, props) => [...new Set(aims(name, props).map(aim => aim.box.join(' ')))]
+  const alone = { north: 'false', south: 'false', west: 'false', east: 'false' }
+  assert.deepEqual(boxes('oak_fence', alone), ['6 0 6 10 16 10'])
+  assert.deepEqual(boxes('cherry_fence', { ...alone, west: 'true', south: 'true' }), ['0 0 6 10 16 16'])
+  assert.deepEqual(boxes('glass_pane', alone), ['0 0 0 16 16 16'])
+  assert.deepEqual(boxes('glass_pane', { ...alone, north: 'true' }), ['7 0 0 9 16 9'])
+  assert.deepEqual(boxes('tuff_wall', { north: 'low', south: 'tall', west: 'none', east: 'none' }), ['5 0 0 11 13 16'])
+  assert.deepEqual(boxes('tuff_wall', { north: 'low', south: 'none', west: 'none', east: 'none' }), ['4 0 0 12 16 12'])
+  assert.deepEqual(boxes('torch'), ['6.4 0 6.4 9.6 9.6 9.6'])
+  assert.deepEqual(boxes('wall_torch', { facing: 'north' }), ['5.6 3.2 11.2 10.4 12.8 16'])
+  assert.deepEqual(boxes('chest', { type: 'single' }), ['1 0 1 15 14 15'])
+  // The half to the left of a chest that faces north has the other one to the east.
+  assert.deepEqual(boxes('chest', { type: 'left', facing: 'north' }), ['1 0 1 16 14 15'])
+  assert.deepEqual(boxes('oak_door', { facing: 'east', open: 'false' }), ['0 0 0 3 16 16'])
+  // The game has one box or another for it, by what was asked for last.
+  assert.deepEqual(aims('brewing_stand'), Array(8).fill(null))
 })
 
 test('every block that is shown by stands is one a player of 1.8 can aim at', () => {

@@ -5,7 +5,7 @@ module words.texts
 
 /// Key and text, sorted by key (a test checks it). `%s` is the next argument, `%1$s` a certain
 /// one and `%%` a percent sign, as in the game's own texts.
-pub const TEXTS: [(str, str); 1090] = [
+pub const TEXTS: [(str, str); 1091] = [
     ("advMode.notEnabled.spawner", "Spawner commands are turned off on this server"),
     ("advMode.setCommand.disabled", "Command set, but command blocks are turned off here: %1$s"),
     ("advancements.empty", "There is nothing to show yet"),
@@ -1040,6 +1040,7 @@ pub const TEXTS: [(str, str); 1090] = [
     ("pack.source.feature", "an experiment"),
     ("pack.source.server", "from the server"),
     ("pack.source.world", "from the world"),
+    ("painting.dimensions", "%1$s x %2$s"),
     ("parsing.bool.expected", "This has to be true or false"),
     ("parsing.bool.invalid", "This has to be true or false, and not %1$s"),
     ("parsing.double.expected", "A number is missing"),

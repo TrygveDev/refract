@@ -12,6 +12,7 @@
 /// | the entity in a hover | no hover. The game only shows one with the advanced tooltips on (F3+H) |
 /// | the item in a hover | its name, enchantments and lore as a text |
 /// | a component of that item | the item without it |
+/// | the potion in that item | the item without it, and called after it |
 /// | `show_dialog` and `custom` clicks, before 1.21.6 | no click |
 /// | `object`, a picture in a text, before 1.21.9 | the `fallback` it came with, or nothing |
 /// | the item sprites' atlas, before 1.21.11 | the atlas they were in |
@@ -33,6 +34,8 @@ const NBT_FROM: i32 = 477
 const STORAGE_FROM: i32 = 573
 /// 1.20.5, the first that reads an item's data in a hover as components. Older ones ignore them.
 const ITEM_DATA_FROM: i32 = 766
+/// 1.21.2, the first where a potion's own name goes before the `item_name` of the stack (`PotionItem.getName`, 1.21.3 jar).
+const OWN_NAME_FIRST: i32 = 768
 /// 1.21.6, the first with dialogs.
 const DIALOGS_FROM: i32 = 771
 /// 1.21.9, the first with `object` contents.
@@ -44,6 +47,9 @@ const ITEMS_ATLAS_FROM: i32 = 774
 /// server writes them. They are what a tooltip shows. Those that name something else in a registry are not
 /// here: `component` looks into them.
 const KEPT: [(str, i32); 17] = [("attribute_modifiers", 768), ("custom_data", 766), ("custom_name", 766), ("damage", 766), ("dyed_color", 766), ("enchantment_glint_override", 766), ("firework_explosion", 766), ("fireworks", 766), ("item_name", 766), ("lore", 766), ("map_id", 766), ("max_damage", 766), ("ominous_bottle_amplifier", 766), ("rarity", 766), ("unbreakable", 766), ("writable_book_content", 766), ("written_book_content", 766)]
+
+/// The items that are called after the potion in them.
+const BREWED: str = "potion splash_potion lingering_potion tipped_arrow"
 
 /// Enchantments of a single level, whose name stands without one.
 const SINGLE: str = "aqua_affinity binding_curse channeling flame infinity mending multishot silk_touch vanishing_curse"
@@ -231,11 +237,48 @@ fn with_data(stack: LinkedMap<String, Tag>, client: i32) -> LinkedMap<String, Ta
             data.insert(k.copy(), tag)
         }
     }
+    // A game that lacks the potion would call it "Uncraftable Potion".
+    if let kind = brew(stack) {
+        let (by, name) = if client >= OWN_NAME_FIRST { ("custom_name", styled(translated(kind.key), none, false)) } else { ("item_name", translated(kind.key)) }
+        var is_named = false
+        for (k, _) in data { is_named = is_named or plain(k) == "custom_name" or plain(k) == by }
+        if not has_potion(kind.potion, client) and not is_named { data.insert("minecraft:{by}", name) }
+    }
     if data.len() > 0usize {
         out.insert(String("components"), Tag.Compound(data))
     }
     return out
 }
+
+// What a stack with a potion in it is called, and which potion that is.
+struct Brew {
+    potion: String
+    key: String
+}
+
+// The potion in a stack, `{id, components}`, or none if it is no such item or says nothing of a potion.
+fn brew(stack: LinkedMap<String, Tag>) -> Brew? {
+    let id = name_at(stack, "id") else return none
+    return brew_in(id, compound_at(stack, "components"))
+}
+
+fn brew_in(id: String, data: LinkedMap<String, Tag>) -> Brew? {
+    if not BREWED.split(" ").contains(id) { return none }
+    for (k, value) in data {
+        if plain(k) != "potion_contents" { continue }
+        if let Tag.Compound(m) = value {
+            let kind = name_at(m, "potion") ?? String("empty")
+            // The stack may say itself what the potion is called.
+            return some(Brew { key: "item.minecraft.{id}.effect.{text_at(m, "custom_name") ?? base(kind)}", potion: kind })
+        }
+        let kind = plain(value.as_str() ?? String())
+        return some(Brew { key: "item.minecraft.{id}.effect.{base(kind)}", potion: kind })
+    }
+    return none
+}
+
+// A long and a strong potion have the words of the plain one.
+fn base(kind: String) -> String { return kind.trim_prefix("long_").trim_prefix("strong_").copy() }
 
 fn is_kept(name: String, client: i32) -> bool {
     return KEPT.any(|c| c.0 == name and client >= c.1)
@@ -330,9 +373,8 @@ fn potion(value: Tag, client: i32) -> Tag? {
     return some(Tag.Compound(out))
 }
 
-// A long and a strong potion have the words of the plain one.
 fn has_potion(id: String, client: i32) -> bool {
-    return has("item.minecraft.potion.effect.{id.trim_prefix("long_").trim_prefix("strong_")}", client)
+    return has("item.minecraft.potion.effect.{base(id)}", client)
 }
 
 /// An item as the lines of its tooltip: its name, enchantments and lore.
@@ -361,7 +403,7 @@ pub fn described(id: String, data: LinkedMap<String, Tag>) -> Tag {
             _ => {},
         }
     }
-    let key = if is_foreign("item.minecraft.{id}") { "block.minecraft.{id}" } else { "item.minecraft.{id}" }
+    let key = if let kind = brew_in(id, data) { kind.key } else if is_foreign("item.minecraft.{id}") { "block.minecraft.{id}" } else { "item.minecraft.{id}" }
     var lines = List<Tag>()
     lines.push(name ?? translated(key))
     for part in [enchantments, lore] {
@@ -522,16 +564,42 @@ fn compound_at(m: LinkedMap<String, Tag>, key: str) -> LinkedMap<String, Tag> {
     return LinkedMap<String, Tag>()
 }
 
-fn shown(snbt: str, client: i32) -> String {
-    let Tag.Compound(m) = parse(snbt) else panic("not a component")
+fn shown(snbt: str, client: i32) -> String { return read_by(String(snbt), client) }
+
+fn read_by(snbt: String, client: i32) -> String {
+    let Tag.Compound(m) = parse_text(snbt) else panic("not a component")
     return Tag.Compound(readable(m, client) ?? m.copy()).to_snbt()
 }
 
-fn parse(snbt: str) -> Tag {
-    return match parse_snbt(String(snbt)) {
+fn parse(snbt: str) -> Tag { return parse_text(String(snbt)) }
+
+fn parse_text(snbt: String) -> Tag {
+    return match parse_snbt(snbt) {
         ok(tag) => tag,
         err(e) => panic("{e}"),
     }
+}
+
+@test
+fn a_potion_in_a_hover_is_called_after_what_is_in_it() {
+    let of = |data: str| "\{text:\"a\",hover_event:\{action:\"show_item\",id:\"minecraft:splash_potion\",count:1,components:\{{data}\}\}\}"
+    let wind = of(#""minecraft:potion_contents":{potion:"minecraft:long_wind_charged"}"#)
+    let key = "item.minecraft.splash_potion.effect.wind_charged"
+    // Up to 1.20.4 it is a text for every potion, and the game's own words are found later.
+    for client in [47, 340, 765] {
+        assert(read_by(wind, client).contains(key), read_by(wind, client))
+        assert(read_by(of(#"potion_contents:"minecraft:swiftness""#), client).contains("splash_potion.effect.swiftness"))
+    }
+    // 1.20.5 has that one, and no game before 26.4 the cold one. From 1.21.2 on only a name of the stack's own goes before that of the potion.
+    assert(not read_by(wind, 766).contains(key), read_by(wind, 766))
+    let cold = of(#""minecraft:potion_contents":"minecraft:freezing""#)
+    for (client, by) in [(766, "item_name"), (767, "item_name"), (768, "custom_name"), (777, "custom_name")] {
+        assert(read_by(cold, client).contains("minecraft:{by}") and read_by(cold, client).contains("effect.freezing"), read_by(cold, client))
+    }
+    assert(not read_by(cold, 778).contains("effect.freezing"), read_by(cold, 778))
+    // A name of its own stays.
+    let named = read_by(of(#""minecraft:potion_contents":"minecraft:freezing","minecraft:custom_name":"Mine""#), 777)
+    assert(named.contains("Mine") and not named.contains("effect.freezing"), named)
 }
 
 @test
