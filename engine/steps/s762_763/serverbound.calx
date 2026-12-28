@@ -29,9 +29,11 @@ pub struct Moved {}
 
 impl Handler<Store> for Moved {
     fn run(ctx: mut Ctx<Store>) ! Error {
+        // The sign first: a step farther on can make another block of it as it hears of the same move (`steps.s777_778.laid`), and what comes last stays.
+        if ctx.store.signs.stirs((try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())) {
+            for sign in ctx.store.signs.turn() { try show(mut ctx, sign) }
+        }
         ctx.pass()
-        if not ctx.store.signs.stirs((try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())) { return }
-        for sign in ctx.store.signs.turn() { try show(mut ctx, sign) }
     }
 }
 

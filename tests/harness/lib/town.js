@@ -10,6 +10,8 @@ import { loadVersion } from './versions.js'
 
 const V = loadVersion(779)
 const [ACCEPTED, LOADED] = [3, 0]
+// `oak_hanging_sign[attached=false,rotation=0,waterlogged=false]` of 26.4 (minecraft-data), and what is in it in `block_entity_type` (registry report).
+const [HANGS, HANGING] = [7536, 8]
 /** How far the player goes in a tick: a sprint. */
 const STEP = 0.28
 const many = (n, fn) => Array.from({ length: n }, (_, i) => fn(i))
@@ -34,16 +36,8 @@ function houses (states, every, random) {
   ])))
 }
 
-/**
- * The session for xlate's `--bound both` and `--pack`, on `protocol`: `{ input, parts, ticks }`, or null where no block has displays. `parts`
- * is `[{ name, from, to }]`, with the numbers of the packets in the input. One in `every` blocks of the houses is a newer one, `ticks` is how
- * long the player walks, and the chunks go `radius` far from where they start.
- */
-export function town (protocol, { every = 8, ticks = 200, radius = 3 } = {}) {
-  const { coats } = shownOn(protocol)
-  if (!coats.length) return null
-  const random = rng(454)
-  const states = many(24, () => { const c = coats[random.u32() % coats.length]; return c.first + c.states.findIndex(models => models.length) })
+/** A session in which a player on `protocol` has taken the pack and stands at `place`, with what adds to it: `{ parts, server, player, part, quiet, step, chunk, input }`. */
+function arrival (protocol, place) {
   const own = loadVersion(protocol)
   const packets = []
   const parts = []
@@ -56,16 +50,30 @@ export function town (protocol, { every = 8, ticks = 200, radius = 3 } = {}) {
   const { out, configuration } = capture()
   const chunkId = packetTable(V, 'play', 'toClient').byName.get('map_chunk')
   const chunk = { ...parsePacket(V, 'play', 'toClient', out.slice(configuration).find(p => p[0] === chunkId)).data, blockEntities: [] }
-  const place = { x: 8.5, y: 72, z: 8.5 }
   server('position', { teleportId: 1, ...place, dx: 0, dy: 0, dz: 0, yaw: 0, pitch: 0, flags: 0 })
   // Up to 1.16.5 the lowest block of a world, here 64 below 0, is at 0.
   const lift = protocol < 755 ? 64 : 0
   const step = () => player('position', { ...place, y: place.y + lift, onGround: true, flags: { onGround: true, hasHorizontalCollision: false } })
   step()
-  const load = (x, z) => server('map_chunk', { ...chunk, x, z, chunkData: houses(states, every, random) })
   // The world is held back from here until the player has said what became of the pack.
   server('chunk_batch_start', {})
   for (const result of [ACCEPTED, LOADED]) player('resource_pack_receive', { hash: '0'.repeat(40), uuid: PACK, result })
+  return { parts, server, part, quiet, step, chunk, input: () => Buffer.concat(packets.map(([way, payload]) => both(way, payload))) }
+}
+
+/**
+ * The session for xlate's `--bound both` and `--pack`, on `protocol`: `{ input, parts, ticks }`, or null where no block has displays. `parts`
+ * is `[{ name, from, to }]`, with the numbers of the packets in the input. One in `every` blocks of the houses is a newer one, `ticks` is how
+ * long the player walks, and the chunks go `radius` far from where they start.
+ */
+export function town (protocol, { every = 8, ticks = 200, radius = 3 } = {}) {
+  const { coats } = shownOn(protocol)
+  if (!coats.length) return null
+  const random = rng(454)
+  const states = many(24, () => { const c = coats[random.u32() % coats.length]; return c.first + c.states.findIndex(models => models.length) })
+  const place = { x: 8.5, y: 72, z: 8.5 }
+  const { parts, server, part, quiet, step, chunk, input } = arrival(protocol, place)
+  const load = (x, z) => server('map_chunk', { ...chunk, x, z, chunkData: houses(states, every, random) })
   part('the town comes', () => {
     for (let x = -radius; x <= radius; x++) for (let z = -radius; z <= radius; z++) load(x, z)
     server('chunk_batch_finished', { batchSize: (2 * radius + 1) ** 2 })
@@ -82,5 +90,29 @@ export function town (protocol, { every = 8, ticks = 200, radius = 3 } = {}) {
     server('block_change', { location: { x: Math.floor(place.x) + 2, y: 73, z: 8 }, type: states[0] })
     quiet(2)
   })
-  return { input: Buffer.concat(packets.map(([way, payload]) => both(way, payload))), parts, ticks }
+  return { input: input(), parts, ticks }
+}
+
+/** The same for a street with 256 signs that hang, all with four lines on each side, which the player walks away from and back to. Each is told what it says anew when it gets its coat or loses it (`steps.s777_778.hanging`). */
+export function street (protocol) {
+  const place = { x: 8.5, y: 72, z: 8.5 }
+  const { parts, server, part, quiet, step, chunk, input } = arrival(protocol, place)
+  // Two of the four bits of a block say whether it is `oak_hanging_sign[attached=false,rotation=0,waterlogged=false]`: those of the lowest layer are.
+  const signs = Buffer.concat([Buffer.from([1, 0, 0, 0, 4]), varint(2), varint(0), varint(HANGS), Buffer.alloc(128, 0x11), Buffer.alloc(8 * 240)])
+  const air = Buffer.from([0, 0, 0, 0, 0, 0])
+  const chunkData = Buffer.concat(many(24, i => Buffer.concat([i === 8 ? signs : air, Buffer.from([0, 1])])))
+  const side = i => ({ type: 'compound', value: { messages: { type: 'list', value: { type: 'string', value: [`Shop ${i}`, 'Buy 64 for 10', 'Stone bricks', 'Refract'] } } } })
+  const blockEntities = many(256, i => ({ x: i & 15, z: i >> 4, y: 64, type: HANGING, nbtData: { type: 'compound', name: '', value: { front_text: side(i), back_text: side(i + 1) } } }))
+  part('it comes', () => {
+    server('map_chunk', { ...chunk, x: 0, z: 0, chunkData, blockEntities })
+    server('chunk_batch_finished', { batchSize: 1 })
+  })
+  part('a walk away from it and back', () => {
+    for (let i = 0; i < 240; i++) {
+      place.x += i < 120 ? 0.5 : -0.5
+      step()
+      quiet(1)
+    }
+  })
+  return { input: input(), parts }
 }
