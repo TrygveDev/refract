@@ -11,7 +11,7 @@ import std.nbt.{Tag}
 import step.{Ctx, Handler, Quick, Through}
 import steps.s777_778.cages.{TRIAL_SPAWNER, caged, has_cage, is_trial}
 import steps.s777_778.chunk.{biome_sections, open, sections}
-import steps.s777_778.coats.{BARRIER, falls, lay, lift, plays, pull, push}
+import steps.s777_778.coats.{BARRIER, falls, lay, lift, plays, pull, push, writes_again}
 import steps.s777_778.hand.{in_own, item_of}
 import steps.s777_778.hanging.{HANGING, hangs}
 import steps.s777_778.items.{SetOf}
@@ -834,10 +834,13 @@ impl Handler<Store> for OpenSign {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let at = try ctx.r.position(ctx.from)
         let state = ctx.store.coats.state_at(at)
-        if ctx.store.boards.wanted and hangs(state) {
-            ctx.store.boards.opens(at)
-            ctx.store.coats.bares(at, true)
-            try lay(mut ctx)
+        if ctx.store.boards.wanted and (hangs(state) or ctx.store.boards.knows(at)) {
+            if ctx.store.boards.opens(at, state) {
+                ctx.store.coats.bares(at, true)
+                try lay(mut ctx)
+            }
+            // The editor has the words the game has.
+            if ctx.store.boards.is_fitted(at) { writes_again(mut ctx, at, false) }
         } else if state >= 0 and ctx.store.boards.waits(at, try ctx.r.bool()) {
             return
         }

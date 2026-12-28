@@ -96,7 +96,7 @@ export function refresh (updates = {}, check = false) {
     ['assets/compatibility.svg', chart(families, PROTOCOLS.filter(id => bots(results[id]) === '✅').length, PROTOCOLS.length)],
     ['docs/BLOCKS.md', blocksPage(acts, none)],
     ['docs/COMPATIBILITY.md', page(results, numbers, facts, none, except)],
-    ...[['README.md', 'docs/'], ['plugin/README.md', '../docs/']].map(([name, docs]) => [name, withTable(unix(fs.readFileSync(file(name), 'utf8')), shortTable(families, none, docs))])
+    ['README.md', withTable(unix(fs.readFileSync(file('README.md'), 'utf8')), shortTable(families, none))]
   ]
   const records = '{\n' + rows.join(',\n') + '\n}\n'
   if (!check) fs.writeFileSync(resultsFile, records)
