@@ -2,18 +2,20 @@
 # Makes the profile the libraries are compiled after (docs/dev/BUILDING.md, "After a profile"): plays with a copy of the plugin that counts
 # which ways its code goes, and writes the counts to a file for CALX_PGO.
 #
-#   profile.sh <folder of Refract's sources> <out.profdata>
+#   profile.sh <folder of Refract's sources> <out.profdata> [<the profile there is>]
 #
+# It also says how well the one there is still fits the sources, and writes nothing when the new one has seen much less than that.
 # For GitHub's machines with Ubuntu 24.04 or Windows. Needs calx on the PATH, REFRACT_CALCITE for the server and the harness's packages.
 # It fetches LLVM's own tools for it. They only count and add up: nothing of them is in what the libraries are compiled from.
 set -euo pipefail
 
 # Windows' own programs are given these too, and take no path that begins with /c/.
 real() { if command -v cygpath > /dev/null; then cygpath -m "$1"; else echo "$1"; fi; }
-sources="$(real "$(cd "${1:?usage: profile.sh <sources> <out.profdata>}" && pwd)")"
-out="$(real "$(mkdir -p "$(dirname "${2:?usage: profile.sh <sources> <out.profdata>}")" && cd "$(dirname "$2")" && pwd)")/$(basename "$2")"
+sources="$(real "$(cd "${1:?usage: profile.sh <sources> <out.profdata> [<old.profdata>]}" && pwd)")"
+out="$(real "$(mkdir -p "$(dirname "${2:?usage: profile.sh <sources> <out.profdata> [<old.profdata>]}")" && cd "$(dirname "$2")" && pwd)")/$(basename "$2")"
 harness="$(real "$(cd "$(dirname "$0")/../.." && pwd)")"
 work="$(real "$(mktemp -d "$(real "${RUNNER_TEMP:-/tmp}")/profile.XXXXXX")")"
+old="${3:-}"; if [ -f "$old" ]; then old="$(real "$(cd "$(dirname "$old")" && pwd)")/$(basename "$old")"; else old=; fi
 mkdir "$work/raw"
 step() { echo "::endgroup::"; echo "::group::$1, after $SECONDS s"; }
 
@@ -91,7 +93,18 @@ played "$work/town" 6
 unset LLVM_PROFILE_FILE
 
 step "The profile"
-"$profdata" merge -o "$out" "$work"/raw/*.profraw
-"$profdata" show --topn=20 "$out"
+"$profdata" merge -o "$work/new" "$work"/raw/*.profraw
+"$profdata" show --topn=20 "$work/new"
 echo "::endgroup::"
+ran() { "$profdata" show --covered "$1" | grep -c .; }
+new="$(ran "$work/new")"
+if [ -n "$old" ]; then
+  # Two evenings of one commit saw 8,745 and 8,723 functions run (runs 52383068207 and 52383857262). Where so much has been taken out of Refract, delete the old one first.
+  was="$(ran "$old")"
+  [ $((new * 100)) -ge $((was * 95)) ] || { echo "::error::No profile: only $new functions ran, and $was in the one there is"; exit 1; }
+  told() { "$profdata" overlap "$work/new" "$old" | sed -n "s/^ *$1: *//p" | head -1; }
+  changed="$(told '# of functions mismatch')" share="$(told 'Mismatched count percentage (Edge)')"
+  echo "FITS $(basename "$old" .profdata): $new functions ran, $was in the one there is. That one no longer fits ${changed:-0} functions, which have ${share:-0%} of the counts"
+fi
+cp "$work/new" "$out"
 echo "What $(ls "$work/raw" | wc -l) programs did is in $out, $(stat -c %s "$out") bytes, after $SECONDS s"
