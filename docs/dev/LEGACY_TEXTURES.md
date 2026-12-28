@@ -290,7 +290,8 @@ sea pickle on land, as a player steps onto either without a jump (`STEP`). The s
   left there. 1.21.2 to 1.21.5 have four of a copper grate, which are too few, and leaves, which would sound like grass. 1.15 to 1.21.1 have too few of any kind. Up to 1.14.4 the game takes the cracks from where a side has its picture, and in that dot there are none. A statue in water shows none anywhere, as a cactus can't stand in water.
 - **Signs keep their stand-in**, because the game writes the text on that. One that hangs has [a sign that isn't drawn](#signs-that-hang) from 1.14 to 1.19.2.
 
-A coat is for the eye only. The sound, the crumbs of a broken block and the map's color are those of the stand-in, as before.
+A coat is for the eye only. The sound and the map's color are those of the stand-in, as before, and so are the crumbs of a broken block. Shelves, statues and icicles have crumbs of their own: what lies under them is lent to that block alone, and its
+crumbs are drawn as the block's (`own` in `under.js`). That holds for one a neighbor breaks too, of which the server tells by its state (`Laid.pieces`).
 
 #### Signs that hang
 
