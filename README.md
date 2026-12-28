@@ -52,6 +52,7 @@ the resource pack that your server offers them:
 
 🟩 90 % or more · 🟨 75 % or more · 🟧 50 % or more · 🟥 less, rounded down. A row for several versions has the lowest number of them. **Use** is how many blocks, items and windows work just like on 26.4.1.
 On 1.9 to 1.13.2 the pack makes a newer item a tool with its picture, which that game stacks to one. The server still does with it what it should, but it doesn't count under Use.
+**Use can't be 100 % on an older version.** A game works out what a player aims at by the block it is shown, and it has no block with the outline of some newer ones, such as an icicle. At most it could be 99 % from 1.21.2 to 26.3, 98 % from 1.19.4 to 1.21.1, 97 % from 1.17 to 1.19.3, 94 % from 1.14 to 1.16.5, 93 % from 1.13 to 1.13.2, 91 % from 1.9 to 1.12.2, 89 % from 1.8 to 1.8.9.
 On 1.8 the resource pack is off until the player turns it on, so 1.8 has two rows: one without it and one with it.
 
 <!-- End of the table of versions. -->

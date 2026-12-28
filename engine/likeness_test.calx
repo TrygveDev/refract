@@ -262,7 +262,7 @@ fn count(all: List<(String, List<u8>)>, name: str) -> usize { return all.filter(
 // Which displays come, and which go.
 fn ids_come(all: List<(String, List<u8>)>) -> List<i32> { return all.filter(|p| p.0 == "spawn_entity").map(|p| first(p.1)) }
 
-fn ids_gone(all: List<(String, List<u8>)>) -> List<i32> {
+pub fn ids_gone(all: List<(String, List<u8>)>) -> List<i32> {
     let bodies = all.filter(|p| p.0 == "entity_destroy").map(|p| numbers(p.1))
     return if bodies.is_empty() { [] } else { bodies[0].copy() }
 }
@@ -275,7 +275,7 @@ fn numbers(body: List<u8>) -> List<i32> {
 }
 
 // The entity a packet is about that begins with its ID.
-fn first(body: List<u8>) -> i32 {
+pub fn first(body: List<u8>) -> i32 {
     var r = Reader.new(body.copy())
     return r.varint()!
 }
@@ -1220,7 +1220,7 @@ fn a_rare_fish_looks_like_the_usual_one_nearest_to_it() {
 }
 
 // What a cube wears on its body, behind a hand without anything in it.
-fn swallowed(id: i32, item: i32) -> Writer {
+pub fn swallowed(id: i32, item: i32) -> Writer {
     var w = Writer.new()
     w.varint(id)
     w.raw([0x80, 0, 6])
