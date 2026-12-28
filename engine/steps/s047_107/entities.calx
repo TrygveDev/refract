@@ -4,6 +4,7 @@ module steps.s047_107.entities
 import state.{Bound, Dir, State}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, Table}
+import steps.s047_107.afloat
 import steps.s047_107.clouds
 import steps.s047_107.fish
 import steps.s047_107.inventory.{let_go, uses}
@@ -109,7 +110,7 @@ impl Handler<Store> for ObjectSpawn {
         entity.pitch = try ctx.r.u8()
         entity.yaw = try ctx.r.u8()
         let data = try ctx.r.i32()
-        let velocity = try ctx.r.bytes(6usize)
+        let speed = [try ctx.r.i16(), try ctx.r.i16(), try ctx.r.i16()]
         let shown = match kind {
             3 => clouds.ARMOR_STAND,
             67 => 61u8, // shulker bullet
@@ -132,10 +133,11 @@ impl Handler<Store> for ObjectSpawn {
         ctx.w.u8(heading(entity))
         ctx.w.i32(extra)
         if extra > 0 {
-            ctx.w.raw(velocity)
+            for part in speed { ctx.w.i16(part) }
         }
         ctx.store.entities.insert(id, entity)
         if entity.kind == clouds.CLOUD { clouds.load(mut ctx, id) }
+        if entity.kind == afloat.BULLET { ctx.store.afloat.insert(id, speed) }
     }
 }
 
@@ -270,6 +272,7 @@ impl Handler<Store> for Destroy {
             _ = ctx.store.riders.remove(id)
             _ = ctx.store.seats.remove(id)
             _ = ctx.store.clouds.remove(id)
+            _ = ctx.store.afloat.remove(id)
             _ = ctx.store.entities.remove(id)
             ctx.store.hats.goes(id)
             _ = ctx.store.names.remove(id)
@@ -621,6 +624,7 @@ pub fn register(t: mut Table<Store>) {
     t.rewrite<Leash>(Dir.Down, State.Play, Bound.Clientbound, "attach_entity")
     t.custom<Passengers>(Dir.Down, State.Play, Bound.Clientbound, "set_passengers")
     t.custom<Vehicle>(Dir.Down, State.Play, Bound.Clientbound, "vehicle_move")
+    afloat.register(mut t)
 }
 
 @test

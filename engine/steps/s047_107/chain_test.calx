@@ -344,6 +344,27 @@ fn object_motion_retains_fractions_and_reuses_orientation_for_large_moves() ! Er
 }
 
 @test
+fn a_wind_charge_is_a_snowball_that_doesnt_fall() ! Error {
+    var t = try translator(107)
+    var out = Output.new()
+    // It comes as a shulker's bullet (67), and its speed behind it.
+    _ = t.clientbound(0, spawn(67), mut out)
+    assert(out.problems.is_empty() and out.to_client.len() == 1usize)
+    let sent = to_hex(out.body(out.to_client[0]))
+    assert(out.to_client[0].id == 14 and sent.starts_with("013d"), sent)
+    _ = t.clientbound(0x3b, from_hex("012ee00000ffff"), mut out)
+    client(out, 18, "012ee00000ffff")
+    // With each tick of the client's it gets that speed again, until it is gone.
+    for _ in 0..2 {
+        _ = t.serverbound(3, from_hex("01"), mut out)
+        client(out, 18, "012ee00000ffff")
+    }
+    _ = t.clientbound(0x30, from_hex("0101"), mut out)
+    _ = t.serverbound(3, from_hex("01"), mut out)
+    assert(out.problems.is_empty() and out.to_client.is_empty())
+}
+
+@test
 fn local_passenger_has_priority_and_dismount_stops_boat_input() ! Error {
     var t = try translator(107)
     var out = Output.new()

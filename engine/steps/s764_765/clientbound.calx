@@ -34,15 +34,12 @@ const EVENT_BRUSHED: i32 = 3008
 /// (`ClientboundGameEventPacket`, 1.20.2 and 1.20.4 jars).
 const LEVEL_CHUNKS_LOAD_START: u8 = 13
 
-/// The oldest client that has shulker bullets.
-const HAS_BULLETS: i32 = 107
-
 /// `spawn_entity` (vanilla `add_entity`): remembers the entity's type, maps the type and a
 /// falling block's state.
 ///
 /// A wind charge is a shulker's bullet: white, of its size, never on fire, flying on as it was thrown, and
 /// to be hit away as a wind charge is (`ShulkerBullet.isPickable` and `isOnFire`, 1.20.1 jar; the same in
-/// 1.9.4's). 1.8 has no shulkers, and gets a small fireball.
+/// 1.9.4's). 1.8 has no shulkers, and shows both as a snowball (`steps.s047_107.afloat`).
 pub struct SpawnEntity {}
 
 impl Handler<Store> for SpawnEntity {
@@ -52,8 +49,7 @@ impl Handler<Store> for SpawnEntity {
         out.varint(id)
         try ctx.r.copy_to(mut out, 16usize)
         let kind = try ctx.r.varint()
-        let bullet = kind == WIND_CHARGE and ctx.words.client >= HAS_BULLETS
-        out.varint(if bullet { SHULKER_BULLET_764 } else { try ctx.store.down.entity(kind) })
+        out.varint(if kind == WIND_CHARGE { SHULKER_BULLET_764 } else { try ctx.store.down.entity(kind) })
         ctx.store.entities.insert(id, kind)
         // Position, pitch, yaw, head yaw.
         try ctx.r.copy_to(mut out, 27usize)
