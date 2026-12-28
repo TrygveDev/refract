@@ -219,7 +219,7 @@ fn kept(old: Shown, before: List<Model>, now: List<Model>, there: i32, plates: b
         var id = -1
         for (j, was) in before.enumerate() {
             let bit = 1 << i32.wrap(j)
-            if was.side != m.side or (plates and (was.number ^ m.number) & 3 != 0) or old.there & ~out.stay & bit == 0 or (there >> i32.wrap(i)) & 1 == 0 { continue }
+            if was.side != m.side or was.lid != m.lid or (plates and (was.number ^ m.number) & 3 != 0) or old.there & ~out.stay & bit == 0 or (there >> i32.wrap(i)) & 1 == 0 { continue }
             id = id_of(old.ids, j)
             out.has = out.has | (1 << i32.wrap(i))
             out.stay = out.stay | bit
@@ -261,6 +261,9 @@ struct Shown {
     moved: (i32, i32, i32, i32)
     /// What the client has under them (`Under.place`).
     under: i32 = 0
+    /// Its lid: 0 shut, 1 on its way up, 2 open, and 3 on its way down, until `shuts`.
+    lid: i32 = 0
+    shuts: i64 = 0
 }
 
 /// What the client is to be told.
@@ -279,6 +282,23 @@ pub enum Said {
     /// It is to have this state there again, as it goes without a coat.
     Over(Position, i32)
 }
+
+/// A lid is to turn: the display, `Model.lid`, how many ticks from now it begins and how many it takes, and how far it is up then (`SHUT`).
+pub struct Lift {
+    pub id: i32
+    pub lid: i32
+    pub wait: i32
+    pub ticks: i32
+    pub up: (f64, f64)
+}
+
+/// The sine and cosine of half the angle: shut, up by 76.5 degrees, and by 90.
+const SHUT: (f64, f64) = (0.0, 1.0)
+const NEARLY: (f64, f64) = (0.6190939, 0.785317)
+const OPEN: (f64, f64) = (0.70710678, 0.70710678)
+
+/// How many ticks after the word that a chest shuts its lid is surely down, also for a client that hears it a little later.
+const DOWN: i64 = 14
 
 pub struct Laid {
     /// What has a coat, nothing until the client has the pack.
@@ -317,6 +337,8 @@ pub struct Laid {
     /// How often the nearest were looked for.
     turn: i32
     next: i32
+    // The chests whose lids are on their way down.
+    falling: List<i64>
     // What `nearest` found last, and how many displays there are at each distance. Kept, so that
     // they don't grow anew at each step the player takes.
     nearby: List<Near>
@@ -424,7 +446,7 @@ fn nearest(chunks: Map<i64, List<Coated>>, coats: Coats, most: usize, far: i32, 
                     } else {
                         kind = kinds.len()
                         let (item, models) = coats.of(state) ?? (0usize, List<Model>())
-                        kinds.push(Kind { state: state, sides: coats.sides(state), item: item, models: models, under: coats.under(state) })
+                        kinds.push(Kind { state: state, sides: coats.sides(state), item: item, models: models, under: coats.under(state), raised: coats.raised(state) })
                         known.insert(state, kind)
                     }
                 }
@@ -516,6 +538,7 @@ struct Kind {
     item: usize
     models: List<Model>
     under: Under
+    raised: i32
 }
 
 // A block with one, `away` from the player's eyes, squared and in whole numbers. `kind` is its place among those there are, and `sides`
@@ -532,7 +555,7 @@ impl Laid {
     pub fn new() -> Laid {
         return Laid {
             coats: Coats.none_at_all(), how: How.Number, chunks: Map<i64, List<Coated>>(), shown: Map<i64, Shown>(), at: none, looked: none, left: [],
-            turn: 0, next: COAT_IDS.0, nearby: [], counts: [], waiting: Waiting.new(),
+            turn: 0, next: COAT_IDS.0, falling: [], nearby: [], counts: [], waiting: Waiting.new(),
         }
     }
 
@@ -612,6 +635,69 @@ impl Laid {
 
     /// Whether the client is shown a coat over the block at `at`. Ask after `look`.
     pub fn covers(self, at: Position) -> bool { return self.shown.contains(key_of(at)) }
+
+    /// The server says of the chest at `at` at `now` whether somebody looks into it, which it does again every five ticks while somebody does (`ContainerOpenersCounter`, 26.4.1 jar). How its lid
+    /// turns, if the client is shown one there, and what is to be under it from now on.
+    ///
+    /// A game lifts a lid in ten ticks, fast at first, and shuts it slowly at first (`ChestLidController`, `ChestRenderer`, 26.4.1 jar). A display goes from one turn to the next evenly. So this one goes up in two
+    /// pieces, and down in one that begins when the other has begun to be seen.
+    ///
+    /// The lid of the client's own chest never keeps to that, and showed beside this one (seen on 1.21.8). So while the lid is up there is something else below that isn't drawn (`Coats.raised`). Nothing of that kind has
+    /// the form of a chest, and who stands on this one would fall into it. For them the lid stays shut.
+    pub fn lifts(mut self, at: Position, open: bool, now: i64) -> (Said?, Lift?) {
+        let stands = self.is_on(at)
+        let old = mut self.shown.find(key_of(at)) else return (none, none)
+        let (_, models) = self.coats.of(old.state) ?? (0usize, List<Model>())
+        let i = models.position(|m| m.lid != 0) else return (none, none)
+        let (wait, ticks, up, lid) = match (open, old.lid) {
+            (true, 0 | 3) => (0, 4, NEARLY, 1),
+            (true, 1) => (0, 4, OPEN, 2),
+            (false, 1) => (0, 4, SHUT, 3),
+            (false, 2) => (5, 5, SHUT, 3),
+            _ => return (none, none),
+        }
+        var under: Said? = none
+        if old.lid == 0 {
+            let place = self.coats.raised(old.state)
+            if place == 0 or stands { return (none, none) }
+            old.under = place
+            under = some(Said.Under(at, place))
+        }
+        old.lid = lid
+        if lid == 3 {
+            old.shuts = now + DOWN
+            self.falling.push(key_of(at))
+        }
+        return (under, some(Lift { id: old.first + id_of(old.ids, i), lid: models[i].lid, wait: wait, ticks: ticks, up: up }))
+    }
+
+    /// Whether a lid is on its way down.
+    pub fn is_shutting(self) -> bool { return not self.falling.is_empty() }
+
+    /// The chests whose lids are down at `now`: the client has its own there again.
+    pub fn shut(mut self, now: i64) -> List<Said> {
+        var out = List<Said>()
+        var left = List<i64>()
+        for key in self.falling {
+            let old = mut self.shown.find(key) else continue
+            if old.lid != 3 { continue }
+            if old.shuts > now {
+                if not left.contains(key) { left.push(key) }
+                continue
+            }
+            old.lid = 0
+            old.under = 0
+            out.push(Said.Over(place_of(key), old.state))
+        }
+        self.falling = left
+        return out
+    }
+
+    // Whether the player stands on the block at `at`, or nearly.
+    fn is_on(self, at: Position) -> bool {
+        let (x, y, z) = self.at else return false
+        return (x - f64(at.x) - 0.5).abs() < 1.0 and (z - f64(at.z) - 0.5).abs() < 1.0 and y > f64(at.y) + 0.5 and y < f64(at.y) + 1.5
+    }
 
     /// The state the client is shown a coat for at `at`, as 26.4 calls it, or -1. Ask after `look`.
     pub fn worn(self, at: Position) -> i32 { return if let old = self.shown.find(key_of(at)) { old.state } else { -1 } }
@@ -825,10 +911,11 @@ impl Laid {
             if near.counts > limit or kinds[near.kind].models.is_empty() { continue }
             let key = key_of(near.at)
             let state = kinds[near.kind].state
-            let (under, leans) = (kinds[near.kind].under.place, kinds[near.kind].under.leans)
+            var under = kinds[near.kind].under.place
+            let leans = kinds[near.kind].under.leans
             var way = if self.plates { (0, 0, 0, ring_of(near.away)) } else if kinds[near.kind].under.unseen { (0, 0, 0, 0) } else { moved(near.at, near.away, eye) }
             var (first, ids, was, moved_before, had) = (0, IN_ORDER, 0, way, 0)
-            var there = 0
+            var (there, lid, shuts) = (0, 0, 0i64)
             for (i, m) in kinds[near.kind].models.enumerate() { if m.side == 0 or (near.sides >> (m.side - 1)) & 1 == 1 { there = there | (1 << i32.wrap(i)) } }
             // What its displays showed until now, if it was another block or state, and as which item.
             var (changed, as_item, showed) = (false, 0usize, [0; 16])
@@ -837,6 +924,9 @@ impl Laid {
                 if old.state == state {
                     old.turn = self.turn
                     way = stays(old.moved, way, self.far)
+                    lid = old.lid
+                    shuts = old.shuts
+                    if lid != 0 { under = kinds[near.kind].raised }
                     // Most are as they were.
                     if old.sides == near.sides and old.moved == way and had == under { continue }
                     first = old.first
@@ -854,6 +944,10 @@ impl Laid {
                         was = new.has
                         moved_before = old.moved
                         changed = true
+                        // Its lid stays as it is, if it still has one.
+                        for (i, m) in kinds[near.kind].models.enumerate() { if m.lid != 0 and new.has >> i32.wrap(i) & 1 == 1 { lid = old.lid } }
+                        if lid != 0 { under = kinds[near.kind].raised }
+                        shuts = old.shuts
                         as_item = item
                         showed = new.showed
                         for j in 0usize..before.len() { if (old.there & ~new.stay) >> i32.wrap(j) & 1 == 1 { out.push(Said.Drops(first + id_of(old.ids, j))) } }
@@ -875,7 +969,7 @@ impl Laid {
                     if changed and (as_item != kinds[near.kind].item or showed[i] != m.number) { out.push(Said.Wears(id, kinds[near.kind].item, m, way)) }
                 }
             }
-            self.shown.insert(key, Shown { state: state, turn: self.turn, first: first, ids: ids, there: there, sides: near.sides, moved: way, under: under })
+            self.shown.insert(key, Shown { state: state, turn: self.turn, first: first, ids: ids, there: there, sides: near.sides, moved: way, under: under, lid: lid, shuts: shuts })
         }
         var left = List<i64>()
         for (key, old) in self.shown { if old.turn != self.turn { left.push(key) } }
@@ -1449,6 +1543,69 @@ fn what_was_shown_in_another_world_goes() {
     laid.set(Position { x: 3, y: 64, z: 0 }, state)
     assert(laid.due() and told(laid.look()) == (1usize, 0usize, 1usize))
     assert(told(laid.undress()) == (0usize, 0usize, 1usize) and laid.count(state) == 0)
+}
+
+@test
+fn the_lid_of_a_chest_goes_up_and_down_over_what_isnt_drawn() {
+    var laid = dressed((0.5, 64.0, 0.5))
+    laid.unders = laid.coats.unders.copy()
+    // Two chests that look the same way, and one that looks another.
+    var lids = List<(i32, i32, i32)>()
+    for (first, count) in laid.coats.runs() {
+        for state in first..first + count {
+            let (_, models) = laid.coats.of(state) else continue
+            for m in models { if m.lid != 0 { lids.push((state, m.lid, i32.wrap(models.len()))) } }
+        }
+    }
+    // Eight kinds, each with 24 states.
+    assert(lids.len() == 192 and lids.all(|l| l.2 == 2) and lids[0].1 == 1 and lids[23].1 == 4)
+    // Each has something for that, which counts as under it only then.
+    assert(lids.all(|l| laid.coats.raised(l.0) > 0 and laid.coats.lies(l.0) == none and laid.coats.under(l.0).place == 0))
+    let (north, other, east) = (lids[0].0, lids[24].0, lids[23].0)
+    let at = Position { x: 3, y: 64, z: 0 }
+    assert(laid.lifts(at, true, 0) == (none, none))
+    laid.set(at, north)
+    var ids = List<i32>()
+    for said in laid.look() { if let Said.Shows(id, _, _, m, _, _) = said { if m.lid != 0 { ids.push(id) } } }
+    assert(ids.len() == 1 and laid.lifts(at, false, 0) == (none, none) and laid.under(at, north) == none)
+    let (below, turns) = laid.lifts(at, true, 0)
+    let up = turns!
+    assert(up.id == ids[0] and up.lid == 1 and up.wait == 0 and below == some(Said.Under(at, laid.coats.raised(north))) and laid.under(at, north) != none)
+    // Another kind of the same chest, as when it is waxed, keeps the display and how far it is up.
+    laid.set(at, other)
+    assert(told(laid.look()) == (0usize, 0usize, 0usize) and laid.under(at, other) != none)
+    let (more, on) = laid.lifts(at, true, 5)
+    assert(more == none and on!.up == OPEN and laid.lifts(at, true, 10) == (none, none))
+    let down = laid.lifts(at, false, 20).1!
+    assert(down.up == SHUT and down.wait + down.ticks == 10 and laid.is_shutting())
+    // Opened again before it is down, and shut again: the client gets the chest back when that is.
+    assert(laid.lifts(at, true, 25).1!.up == NEARLY and laid.lifts(at, false, 30).1!.up == SHUT)
+    assert(laid.shut(20 + DOWN).is_empty() and laid.is_shutting())
+    assert(laid.shut(30 + DOWN) == [Said.Over(at, other)] and not laid.is_shutting() and laid.under(at, other) == none)
+    // A chunk that comes again has the chests in it, and what is under an open one is told anew.
+    _ = laid.lifts(at, true, 100)
+    laid.unload(0, 0)
+    laid.set(at, other)
+    assert(laid.look() == [Said.Under(at, laid.coats.raised(other))])
+    // One that is turned has a new lid, which is shut.
+    laid.set(at, east)
+    let said = laid.look()
+    assert(told(said).0 == 1usize and told(said).2 == 1usize and said.contains(Said.Over(at, east)))
+    assert(laid.lifts(at, true, 200).1!.lid == 4)
+}
+
+@test
+fn a_chest_the_player_stands_on_stays_shut() {
+    var laid = dressed((3.9, 64.875, 0.2))
+    laid.unders = laid.coats.unders.copy()
+    var chest = -1
+    for (first, _) in laid.coats.runs() { if chest == -1 and laid.coats.raised(first) > 0 { chest = first } }
+    let at = Position { x: 3, y: 64, z: 0 }
+    laid.set(at, chest)
+    _ = laid.look()
+    assert(laid.lifts(at, true, 0) == (none, none) and laid.under(at, chest) == none)
+    laid.went((5.5, 64.0, 0.5))
+    assert(laid.lifts(at, true, 5).1 != none)
 }
 
 @test
