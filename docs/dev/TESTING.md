@@ -1732,6 +1732,13 @@ gh workflow run real-client.yml --ref <branch> -f versions=none -f bots="$evenin
 node tests/harness/bin/wait.js <run>
 ```
 
+**Before a release** an evening of an hour, with 21 versions that also die now and then, shows what grows slowly. It takes 64 minutes. Look for faults, for who was thrown out, and at the memory over the four quarters:
+
+```sh
+gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f calcite=<release> -f file_run=<run of release-file.yml> -f bots="evening.js --players 21 --minutes 60 --stay 300 --rest 60 --steady 8 --packs \
+  --among 20 --only build,chest,fight,stroll,fly,land,nether,die --clients 1.8.9,1.9.4,1.10.2,1.12.2,1.13.2,1.14.4,1.15.2,1.16.5,1.17.1,1.18.2,1.19.2,1.19.4,1.20.1,1.20.4,1.21.1,1.21.4,1.21.8,1.21.11,26.2,26.3,26.4.1"
+```
+
 The players run on the same machine as the server, which has 4 processors, so they slow it down as well. The report says how long each of
 the server's threads ran and how long it waited for a processor, for each tick. Don't take the numbers for those of a server of your own.
 
