@@ -16,7 +16,7 @@ import { shapesOf } from './shapes.mjs'
 /** Where it is written. */
 export const FILE = new URL('../../engine/gen/aims.calx', import.meta.url)
 
-const CLIENT = 47
+const [CLIENT, SERVER] = [47, 779]
 /** The grid the boxes are on, in parts of a sixteenth: grass begins a tenth of a block in. */
 const FINE = 10
 
@@ -26,10 +26,29 @@ const GIVES_WAY = [31, 32, 106]
 const [SNOW, TALL] = [78, 175]
 const TALL_GRASS = [2, 3]
 
-/** What shapes.bin doesn't have as the player meets it: torches get their box during the look (`Block.collisionRayTrace`), panes and bars theirs from what is beside them,
- *  and a brewing stand has the last of the two that were asked for. */
-const UNKNOWN = [50, 75, 76, 101, 102, 117, 160]
+// What shapes.bin doesn't have as the player meets it, by the number of 1.8's block (read in the 1.8.9 jar).
+/** Posts that reach to what is beside them, how wide each is, and those that are whole with nothing beside them (`BlockFence`, `BlockWall`, `BlockPane`). */
+const POSTS = [{ of: [85, 113, 188, 189, 190, 191, 192], from: 6 }, { of: [139], from: 4, straight: 5 }, { of: [101, 102, 160], from: 7, alone: true }]
+/** Torches, which get their box during the look (`BlockTorch.collisionRayTrace`), by the block's data. */
+const TORCHES = [50, 75, 76]
+const TORCH = { 1: [0, 3.2, 5.6, 4.8, 12.8, 10.4], 2: [11.2, 3.2, 5.6, 16, 12.8, 10.4], 3: [5.6, 3.2, 0, 10.4, 12.8, 4.8], 4: [5.6, 3.2, 11.2, 10.4, 12.8, 16] }
+const STANDING = [6.4, 0, 6.4, 9.6, 9.6, 9.6]
+/** Doors have it from both halves, and chests from the one beside them. These are as large on the server. */
+const AS_THE_SERVER = [54, 64, 71, 146, 193, 194, 195, 196, 197]
+/** A brewing stand has one of two, by what was asked for last. */
+const EITHER = 117
 
+/** The box of a post that is joined to what lies where `props` says. */
+function joined ({ from, straight, alone }, props) {
+  const [north, south, west, east] = ['north', 'south', 'west', 'east'].map(side => !['false', 'none', undefined].includes(props[side]))
+  if (alone && !north && !south && !west && !east) return [0, 0, 0, 16, 16, 16]
+  const box = [west ? 0 : from, 0, north ? 0 : from, east ? 16 : 16 - from, 16, south ? 16 : 16 - from]
+  if (straight && north && south && !west && !east) return [straight, 0, 0, 16 - straight, 13, 16]
+  if (straight && west && east && !north && !south) return [0, 0, straight, 16, 13, 16 - straight]
+  return box
+}
+
+const server = shapesOf(SERVER)
 const [shapes, down, packed] = [shapesOf(CLIENT), below(CLIENT), shownOn(CLIENT)]
 const dressed = new Map([...packed.looks, ...packed.real, ...packed.under])
 /** Boxes by their number. */
@@ -41,27 +60,40 @@ export function aimOf (name, id, props) {
   const client = down[dressed.get(id) ?? id]
   const [block, data] = [client >> 4, client & 15]
   const aim = shapes[client]?.aim
-  if (!aim || UNKNOWN.includes(block)) return null
+  if (!aim || block === EITHER) return null
   if (!aim.length) return 'through'
+  const is = (box, gives = false) => ({ box, gives })
   // Stairs have two or three boxes, and nearly every look into their place meets one of them.
-  if (/_stairs$/.test(name)) return { box: [0, 0, 0, 16, 16, 16], gives: false }
-  if (block === TALL) return TALL_GRASS.includes(data) && props.half === 'lower' ? { box: [0, 0, 0, 16, 16, 16], gives: true } : null
-  const gives = GIVES_WAY.includes(block) || (block === SNOW && data === 0)
-  const [box] = aim
-  // Everything else that doesn't reach from side to side, such as a fence, a torch or a chest, is left alone.
-  const wide = box[0] === 0 && box[2] === 0 && box[3] === 16 && box[5] === 16
-  return aim.length === 1 && (wide || gives) ? { box, gives } : null
+  if (/_stairs$/.test(name)) return is([0, 0, 0, 16, 16, 16])
+  // The upper half has no kind of its own there.
+  if (block === TALL) return is([0, 0, 0, 16, 16, 16], TALL_GRASS.includes(data) || (props.half === 'upper' && /^(tall_grass|large_fern)$/.test(name)))
+  if (TORCHES.includes(block)) return is(TORCH[data] ?? STANDING)
+  const post = POSTS.find(p => p.of.includes(block))
+  if (post) return is(joined(post, props))
+  if (AS_THE_SERVER.includes(block) && server[id].aim.length === 1) return is(server[id].aim[0])
+  return aim.length === 1 ? is(aim[0], GIVES_WAY.includes(block) || (block === SNOW && data === 0)) : null
 }
 
+/** Set in a run of a whole block that is as an earlier one: the rest is the number of that one's first run. */
+const LIKE = 0x8000
 const runs = []
+const firsts = new Map()
 for (const [name, block] of blocks) {
-  for (const [id, props] of states(block)) {
+  const its = [...states(block)].map(([id, props]) => {
     const aim = aimOf(name, id, props)
     const says = !aim ? 0 : aim === 'through' ? 1 : 2 + numberOf(aim.box.map(n => Math.round(n * FINE))) * 2 + (aim.gives ? 1 : 0)
-    if (runs.at(-1)?.says !== says) runs.push({ first: id, says })
+    return { first: id, says }
+  })
+  const key = its.map(r => r.says).join()
+  const several = its.some(r => r.says !== its[0].says)
+  if (firsts.has(key)) {
+    runs.push({ first: its[0].first, says: LIKE + firsts.get(key) })
+    continue
   }
+  if (several) firsts.set(key, runs.length)
+  for (const [i, run] of its.entries()) if (runs.at(-1)?.says !== run.says || (several && i === 0)) runs.push(run)
 }
-if (Math.max(...runs.map(r => Math.max(r.says, r.first))) > 0xffff) throw new Error('it no longer fits')
+if (runs.length > LIKE || boxes.length * 2 + 2 > LIKE || runs.at(-1).first > 0xffff) throw new Error('it no longer fits')
 
 /** The whole file. */
 export const SOURCE = `// GENERATED by tools/blocks/aims.mjs from tools/blocks/shapes.bin and the mappings. Do not edit: run it again.
@@ -70,7 +102,7 @@ export const SOURCE = `// GENERATED by tools/blocks/aims.mjs from tools/blocks/s
 module gen.aims
 
 /// Runs of block states in order: the first times 65536, and 0 for what isn't known, 1 for what one aims through, and else 2 and twice the number of the box in
-/// \`BOXES\`, and 1 more if a placed block takes the place of this one.
+/// \`BOXES\`, and 1 more if a placed block takes the place of this one. From 32768 on it is a block that is as an earlier one, whose first run has the number that is left.
 pub const AIMS: [u32; ${runs.length}] = [
 ${Array.from({ length: Math.ceil(runs.length / 12) }, (_, i) => `    ${runs.slice(i * 12, i * 12 + 12).map(r => r.first * 65536 + r.says).join(', ')},`).join('\n')}
 ]
