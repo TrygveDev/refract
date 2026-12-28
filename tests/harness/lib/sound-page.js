@@ -10,11 +10,14 @@ export const PAGE = path.join(repoRoot(), 'docs', 'SOUNDS.md')
 const newest = RELEASES.get(NEWEST).at(-1)
 const lines = (head, rows) => [`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...rows.map(r => `| ${r.join(' | ')} |`)].join('\n')
 
-/** For a player who took the pack: how many are the `same`, how many more the pack `brings`, and what the rest is. */
+/**
+ * For a player who took the pack: how many are the `same`, how many more the pack `brings`, and what the rest is. A game can have a sound in its list and no
+ * recording for it, such as steps on roots on 1.16. The pack brings that one.
+ */
 export function counts (rows) {
   const brought = rows.filter(r => r.taken !== r.heard)
   const rest = rows.filter(r => !r.same && r.taken === r.heard)
-  return { same: rows.filter(r => r.same).length, brings: brought.length, other: rest.filter(r => r.heard).length, none: rest.filter(r => !r.heard).length }
+  return { same: rows.filter(r => r.same && r.taken === r.heard).length, brings: brought.length, other: rest.filter(r => r.heard).length, none: rest.filter(r => !r.heard).length }
 }
 
 /** `block.cherry_wood.break` as `block.cherry_wood` and `break`: whose sound it is, and which. */
