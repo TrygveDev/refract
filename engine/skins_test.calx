@@ -1,0 +1,180 @@
+/// Whose skin a mannequin has, through the real steps (`skins`).
+module skins_test
+
+import gen.packets.{packet_names}
+import mappings.mobs.{MOBS}
+import pipeline.{Mode, Output, Translator}
+import refract.{atlas}
+import skins.{message}
+import state.{Bound, State}
+import wire.{Writer, from_hex, to_hex}
+
+const SERVER: i32 = 779
+const MANNEQUIN: i32 = 5
+const COW: i32 = 6
+
+/// A UUID and textures, all made up. The name with them is Bo.
+const OWNER: str = "11112222333344445555666677778888"
+const TEXTURES: str = "0108746578747572657302414201024344"
+
+struct Client {
+    protocol: i32
+    t: Translator
+    /// Whose skin the last packet asked for.
+    asked: String = String()
+}
+
+fn joined(protocol: i32) -> Client {
+    var catalog = atlas()
+    var t = match Translator.new(mut catalog, protocol, SERVER, Mode.Lenient) {
+        ok(made) => made,
+        err(e) => panic(e.message),
+    }
+    t.set_state(State.Play)
+    var c = Client { protocol: protocol, t: t }
+    var world = Writer.new()
+    world.i32(1)
+    _ = c.gets("login", world)
+    for x in 0..3 {
+        var chunk = Writer.new()
+        chunk.i32(x)
+        chunk.i32(0)
+        _ = c.gets("map_chunk", chunk)
+    }
+    return c
+}
+
+impl Client {
+    // What the client gets for it: each packet's name and body.
+    fn gets(mut self, name: str, body: own Writer) -> List<(str, String)> {
+        let at = packet_names(SERVER, State.Play, Bound.Clientbound).position(|n| n == name)!
+        let whole = body.into_bytes()
+        var out = Output.new()
+        self.asked = String()
+        if let as_it_is = self.t.begin_packet(Bound.Clientbound, i32.wrap(at), mut out) {
+            return [(packet_names(self.protocol, State.Play, Bound.Clientbound)[usize.wrap(as_it_is)], to_hex(whole))]
+        }
+        self.t.translate_body(Bound.Clientbound, i32.wrap(at), whole, mut out)
+        for p in out.problems { if name != "login" and name != "map_chunk" { panic("{self.protocol} {name} {p.step}: {p.message}") } }
+        self.asked = out.skins.join(" ")
+        let theirs = packet_names(self.protocol, State.Play, Bound.Clientbound)
+        return out.to_client.map(|p| (theirs[usize.wrap(p.id)], to_hex(out.body(p))))
+    }
+
+    fn spawns(mut self, mob: i32, kind: str) -> List<(str, String)> {
+        var w = Writer.new()
+        w.varint(mob)
+        w.raw([7; 16])
+        w.varint(i32.wrap(MOBS.position(|m| m.0 == kind)!))
+        for v in [0.5, 64.0, 2.5] { w.f64(v) }
+        // No speed, then the pitch, the yaw and the head's.
+        w.raw([0, 1, 2, 3, 0])
+        return self.gets("spawn_entity", w)
+    }
+
+    // A mannequin's data: it crouches, and `profile` if there is one.
+    fn learns(mut self, profile: str) -> List<(str, String)> {
+        var w = Writer.new()
+        w.varint(MANNEQUIN)
+        w.raw(from_hex("061405"))
+        if profile != "" { w.raw(from_hex("1129{profile}")) }
+        w.u8(0xFF)
+        return self.gets("entity_metadata", w)
+    }
+
+    fn says(mut self, name: str, body: str) -> List<(str, String)> {
+        var w = Writer.new()
+        w.raw(from_hex(String(body)))
+        return self.gets(name, w)
+    }
+
+    fn answers(mut self, whose: str, profile: String) -> List<(str, String)> {
+        var w = Writer.new()
+        w.raw(message(String(whose), from_hex(profile)))
+        return self.gets("custom_payload", w)
+    }
+}
+
+fn names(all: List<(str, String)>) -> String { return all.map(|p| p.0).join(" ") }
+
+fn has(all: List<(str, String)>, name: str, what: str) -> bool { return all.any(|p| p.0 == name and p.1.contains(what)) }
+
+// A profile the server knows by its name alone, by its UUID alone, and whole. Behind each: no other textures.
+const BY_NAME: str = "000102426f000000000000"
+const BY_ID: str = "000001111122223333444455556666777788880000000000"
+const WHOLE: str = "011111222233334444555566667777888802426f010874657874757265730241420102434400000000"
+
+fn answer() -> String { return "{OWNER}02426f{TEXTURES}" }
+
+const VERSIONS: [i32; 14] = [47, 110, 340, 404, 498, 754, 760, 761, 762, 764, 767, 768, 770, 772]
+
+@test
+fn a_skin_known_by_its_owner_is_asked_for_and_shown() {
+    for protocol in VERSIONS {
+        for (profile, whose) in [(BY_NAME, "bo"), (BY_ID, OWNER)] {
+            var c = joined(protocol)
+            _ = c.spawns(MANNEQUIN, "mannequin")
+            let first = c.learns(profile)
+            assert(c.asked == whose, "{protocol}: {c.asked}")
+            assert(has(first, "player_info", "") and not has(first, "player_info", "746578747572"), "{protocol}: {names(first)}")
+            // Another one with the same doesn't ask again.
+            let then = c.answers(whose, answer())
+            let at = then.map(|p| p.0)
+            assert(has(then, "player_info", "7465787475726573024142"), "{protocol}: {names(then)}")
+            assert(at.position(|n| n == "entity_destroy")! < at.position(|n| n == "player_info")!, "{protocol}: {names(then)}")
+            assert(at.contains("entity_metadata"), "{protocol}: {names(then)}")
+            // What is known goes in at once.
+            _ = c.says("entity_destroy", "0105")
+            _ = c.spawns(MANNEQUIN, "mannequin")
+            let again = c.learns(profile)
+            assert(c.asked.is_empty() and has(again, "player_info", "7465787475726573024142"), "{protocol}: {names(again)}")
+        }
+    }
+}
+
+@test
+fn nobody_by_that_name_changes_nothing() {
+    for protocol in VERSIONS {
+        var c = joined(protocol)
+        _ = c.spawns(MANNEQUIN, "mannequin")
+        _ = c.learns(BY_NAME)
+        assert(c.answers("bo", String()).is_empty(), "{protocol}")
+        assert(c.answers("somebody", answer()).is_empty(), "{protocol}")
+        _ = c.learns(BY_NAME)
+        assert(c.asked.is_empty(), "{protocol}")
+    }
+}
+
+@test
+fn a_skin_that_changes_shows_with_all_the_rest() {
+    for protocol in VERSIONS {
+        var c = joined(protocol)
+        _ = c.spawns(COW, "cow")
+        _ = c.spawns(MANNEQUIN, "mannequin")
+        _ = c.learns("")
+        c.t.clock(1)
+        // It wears a stone on its head, is twice as large, looks elsewhere and has stepped to the side.
+        assert(not c.says("entity_equipment", "050501010000").is_empty(), "{protocol}")
+        _ = c.says("entity_head_rotation", "0540")
+        _ = c.says("rel_entity_move", "0501080000000000")
+        // A cow that sits on it.
+        _ = c.says("set_passengers", "050106")
+        let told = c.learns(WHOLE)
+        let all = names(told)
+        assert(c.asked.is_empty(), "{protocol}")
+        assert(has(told, "player_info", "7465787475726573024142"), "{protocol}: {all}")
+        assert(has(told, "entity_equipment", ""), "{protocol}: {all}")
+        assert(has(told, "entity_head_rotation", "40") or has(told, "spawn_entity", "40"), "{protocol}: {all}")
+        if protocol > 47 { assert(has(told, "set_passengers", "06"), "{protocol}: {all}") }
+        // The same once more isn't another.
+        assert(not has(c.learns(WHOLE), "entity_destroy", ""), "{protocol}")
+    }
+}
+
+@test
+fn a_client_with_mannequins_looks_for_itself() {
+    var c = joined(773)
+    _ = c.spawns(MANNEQUIN, "mannequin")
+    _ = c.learns(BY_NAME)
+    assert(c.asked.is_empty())
+}

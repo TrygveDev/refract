@@ -1,0 +1,436 @@
+/// The skin of a mannequin for a client whose game has none, and gets a player in its place (`steps.s772_773.figures`).
+///
+/// A server may know no more of a mannequin's skin than whose it is, by a name or a UUID. The newest game then looks it up at Mojang by itself, and
+/// shows Alex until it has it (`ResolvableProfile.Dynamic` and `ClientMannequin`, 26.4.1 jar). It also changes the skin as soon as the server names another.
+/// An older game does neither with a player: it takes the skin from the player's entry in its list of players when it first draws them, and keeps it.
+///
+/// So the host is asked for such a skin (`Output.skins`, and `lookups` for how it finds out). When it has answered, or when the server names another skin, the
+/// mannequin goes and comes again in one go, with all that the server has said of it. That is kept here, in the server's format and before the first step.
+module skins
+
+import captions.{KNOWN_FROM, MANNEQUIN}
+import dig_speed.{Sent}
+import mappings.mobs.{MOBS, NEWEST}
+import steps.s777_778.items.{Items}
+import steps.s777_778.maps.{Maps}
+import steps.s777_778.values.{END, next, value}
+import types.lpvec
+import whereabouts.{Followed, Moves, moves, place}
+import wire.{MAX_STRING, Reader, Writer, to_hex}
+
+/// The channel of the host's answer.
+pub const CHANNEL: str = "refract:skin"
+
+/// The entry of a mannequin's data that says whose skin it has, and its type.
+const PROFILE: u8 = 17
+const A_PROFILE: i32 = 41
+
+/// The bit of a slot in `entity_equipment` with another behind it.
+const MORE: u8 = 0x80
+
+/// Which parts of an `entity_teleport` are added to what was: the yaw and the pitch.
+const ANGLES: i32 = 24
+
+const MAX_LIST: usize = 65536
+
+/// The longest name a player can have, and how many digits a UUID has. That is how the two are told apart.
+const NAME: usize = 16
+const DIGITS: usize = 32
+
+/// How many answers one connection keeps. Past it, it starts over.
+const ANSWERS: usize = 256
+
+/// What a (client, server) pair needs. Made once and shared by its connections.
+pub struct Skins {
+    items: Items
+    moves: Moves
+    /// The server's entity type.
+    kind: i32
+    // The server's packets.
+    spawn: i32
+    metadata: i32
+    equipment: i32
+    attributes: i32
+    riders: i32
+    head: i32
+    teleport: i32
+    removed: i32
+    login: i32
+    respawn: i32
+    payload: i32
+}
+
+/// A mannequin, and what the server has said of it since it came.
+struct Figure {
+    mob: i32
+    uuid: List<u8>
+    pitch: u8 = 0
+    yaw: u8 = 0
+    head: u8 = 0
+    /// The tick it came in. Its data comes right behind it, and the first step waits for that.
+    came: i64
+    /// The entries of its data by their number, what it wears by the slot, and its attributes, each as it was sent. The profile isn't among the data.
+    data: List<(u8, List<u8>)> = []
+    worn: List<(u8, List<u8>)> = []
+    attributes: List<(i32, List<u8>)> = []
+    riders: List<i32> = []
+    /// The profile as the server says it, and as the client got it. Nothing if it never said one.
+    said: List<u8> = []
+    given: List<u8> = []
+}
+
+/// The mannequins near one player.
+pub struct Mannequins {
+    figures: List<Figure> = List<Figure>()
+    /// Those that carry one, and all they carry.
+    carriers: List<(i32, List<i32>)> = List<(i32, List<i32>)>()
+    /// Whose skin the host was asked for, and what it said of them: a whole profile, or nothing if there is none.
+    asked: List<String> = List<String>()
+    answers: List<(String, List<u8>)> = List<(String, List<u8>)>()
+}
+
+impl Mannequins {
+    pub fn clear(mut self) { self = Mannequins {} }
+}
+
+/// What came of a packet.
+pub struct Heard {
+    /// The packet as it goes on, or none if it doesn't.
+    pub body: List<u8>? = none
+    /// What the client gets first, as packets of the server's.
+    pub again: List<Sent> = List<Sent>()
+    /// Whose skin the host is asked for.
+    pub asks: String? = none
+}
+
+/// What a client of protocol `client` needs on a server of protocol `server`, whose play packets are `clientbound`. None if its game has mannequins.
+pub fn skins(client: i32, server: i32, clientbound: List<str>) -> Skins? {
+    if server != NEWEST or client >= KNOWN_FROM { return none }
+    let kind = MOBS.position(|m| m.0 == MANNEQUIN) else return none
+    let ok(maps) = Maps.between(778, 777) else return none
+    return some(Skins {
+        items: Items.new(maps), moves: moves(clientbound), kind: i32.wrap(kind),
+        spawn: place(clientbound, "spawn_entity"), metadata: place(clientbound, "entity_metadata"), equipment: place(clientbound, "entity_equipment"),
+        attributes: place(clientbound, "entity_update_attributes"), riders: place(clientbound, "set_passengers"), head: place(clientbound, "entity_head_rotation"),
+        teleport: place(clientbound, "entity_teleport"), removed: place(clientbound, "entity_destroy"), login: place(clientbound, "login"),
+        respawn: place(clientbound, "respawn"), payload: place(clientbound, "custom_payload"),
+    })
+}
+
+/// The packet that tells the engine what the host found out: whose skin it is, as it was asked, and their whole profile, or nothing if there is none.
+pub fn message(whose: String, profile: List<u8>) -> List<u8> {
+    var w = Writer.new()
+    w.string(String(CHANNEL), MAX_STRING)
+    w.string(whose, MAX_STRING)
+    w.raw(profile)
+    return w.into_bytes()
+}
+
+/// Whether `whose` is somebody that can be asked for: a name of a player, or a UUID as 32 digits.
+pub fn is_somebody(whose: String) -> bool {
+    let plain = whose.to_bytes().all(|b| (b >= 0x30 and b <= 0x39) or (b >= 0x61 and b <= 0x7A) or b == 0x5F)
+    return plain and ((whose.len() > 0usize and whose.len() <= NAME) or whose.len() == DIGITS)
+}
+
+impl Skins {
+    /// The server's packets that `hears` always has to see.
+    pub fn watched(self) -> List<i32> {
+        return [self.spawn, self.metadata, self.equipment, self.attributes, self.riders, self.removed, self.login, self.respawn, self.payload]
+    }
+
+    /// Those it has to see while there is a mannequin.
+    pub fn turning(self) -> List<i32> {
+        var out = self.moves.all()
+        out.extend([self.moves.look, self.head])
+        return out
+    }
+
+    /// Whether packet `id` may turn one of the mannequins.
+    pub fn turns(self, d: Mannequins, id: i32) -> bool { return not d.figures.is_empty() and (id == self.head or self.moves.has_or_turns(id)) }
+
+    /// The server's packet `id`, one of those above, in tick `now`. One that can't be read is reported by the step that reads it.
+    pub fn hears(self, d: mut Mannequins, near: Followed, now: i64, id: i32, body: own List<u8>) -> Heard {
+        if d.figures.is_empty() and id != self.spawn and id != self.payload { return Heard { body: some(body) } }
+        var heard = Heard {}
+        var r = Reader.new(body)
+        let ok(instead) = self.read(mut d, near, now, id, mut r, mut heard) else return Heard { body: some(r.into_bytes()) }
+        heard.body = match instead {
+            Goes.On => some(r.into_bytes()),
+            Goes.As(other) => some(other),
+            Goes.Nowhere => none,
+        }
+        return heard
+    }
+
+    fn read(self, d: mut Mannequins, near: Followed, now: i64, id: i32, r: mut Reader, heard: mut Heard) -> Goes ! Error {
+        if id == self.payload { return try self.told(mut d, near, mut r, mut heard) }
+        if id == self.login or id == self.respawn {
+            d.figures.clear()
+            d.carriers.clear()
+            d.asked.clear()
+            return Goes.On
+        }
+        if id == self.removed {
+            for _ in 0usize..(try r.count(MAX_LIST)) {
+                let gone = try r.varint()
+                d.figures.retain(|f| f.mob != gone)
+                d.carriers.retain(|c| c.0 != gone)
+            }
+            return Goes.On
+        }
+        let mob = try r.varint()
+        if id == self.spawn {
+            let uuid = try r.bytes(16usize)
+            d.figures.retain(|f| f.mob != mob)
+            if try r.varint() != self.kind { return Goes.On }
+            try r.skip(24usize)
+            _ = try lpvec.read(mut r)
+            d.figures.push(Figure { mob: mob, uuid: uuid, pitch: try r.u8(), yaw: try r.u8(), head: try r.u8(), came: now })
+            return Goes.On
+        }
+        if id == self.riders {
+            let many = try r.count(MAX_LIST)
+            let on = try r.varints(many)
+            d.carriers.retain(|c| c.0 != mob)
+            if d.figures.any(|f| on.contains(f.mob)) { d.carriers.push((mob, on.copy())) }
+            if let at = d.figures.position(|f| f.mob == mob) { d.figures[at].riders = on }
+            return Goes.On
+        }
+        let at = d.figures.position(|f| f.mob == mob) else return Goes.On
+        if id == self.metadata { return try self.learns(mut d, near, now, at, mut r, mut heard) }
+        if id == self.equipment {
+            loop {
+                let slot = try r.u8()
+                let from = r.mark()
+                var skipped = Writer.new()
+                try self.items.slot(mut r, mut skipped, false)
+                put(mut d.figures[at].worn, slot & ~MORE, try since(mut r, from))
+                if slot & MORE == 0 { break }
+            }
+        } else if id == self.attributes {
+            for _ in 0usize..(try r.count(MAX_LIST)) {
+                let from = r.mark()
+                let which = try r.varint()
+                // What it is without its modifiers, and those: a name, by how much and how.
+                try r.skip(8usize)
+                for _ in 0usize..(try r.count(MAX_LIST)) {
+                    _ = try r.string(MAX_STRING)
+                    try r.skip(8usize)
+                    _ = try r.varint()
+                }
+                put(mut d.figures[at].attributes, which, try since(mut r, from))
+            }
+        } else if id == self.head {
+            d.figures[at].head = try r.u8()
+        } else {
+            let from = r.mark()
+            let rest = r.rest()
+            r.seek(from)
+            if let (yaw, pitch) = try self.moves.turned(id, rest) {
+                d.figures[at].yaw = yaw
+                d.figures[at].pitch = pitch
+            }
+            if let head = try self.moves.head(id, rest) { d.figures[at].head = head }
+        }
+        return Goes.On
+    }
+
+    // Its data. The profile in it goes on with the skin in it, if that is known.
+    fn learns(self, d: mut Mannequins, near: Followed, now: i64, at: usize, r: mut Reader, heard: mut Heard) -> Goes ! Error {
+        var w = Writer.new()
+        w.varint(d.figures[at].mob)
+        var named = false
+        loop {
+            let from = r.mark()
+            let entry = try next(mut r) else break
+            let start = r.mark()
+            var skipped = Writer.new()
+            try value(self.items, entry.serializer, mut r, mut skipped)
+            if entry.index == PROFILE {
+                d.figures[at].said = try since(mut r, start)
+                named = true
+                continue
+            }
+            let whole = try since(mut r, from)
+            w.raw(whole)
+            put(mut d.figures[at].data, entry.index, whole)
+        }
+        if not named { return Goes.On }
+        let whose = whose_of(d.figures[at].said)
+        if let who = whose {
+            if not d.asked.contains(who) and answer_of(d, who) == none {
+                d.asked.push(who.copy())
+                heard.asks = some(who)
+            }
+        }
+        let profile = profile_for(d, d.figures[at].said)
+        let other = profile != d.figures[at].given
+        d.figures[at].given = profile.copy()
+        // The game has drawn it by now.
+        if other and d.figures[at].came != now {
+            heard.again = self.anew(d, near, d.figures[at])
+            if not heard.again.is_empty() { return Goes.Nowhere }
+        }
+        put_profile(mut w, profile)
+        w.u8(END)
+        return Goes.As(w.into_bytes())
+    }
+
+    // The host's answer. It is for here alone.
+    fn told(self, d: mut Mannequins, near: Followed, r: mut Reader, heard: mut Heard) -> Goes ! Error {
+        if try r.string(MAX_STRING) != CHANNEL { return Goes.On }
+        let who = try r.string(MAX_STRING)
+        if d.answers.len() >= ANSWERS { d.answers.clear() }
+        d.answers.retain(|a| a.0 != who)
+        d.answers.push((who.copy(), r.rest()))
+        d.asked.retain(|a| a != who)
+        for i in 0usize..d.figures.len() {
+            if whose_of(d.figures[i].said) != some(who.copy()) { continue }
+            let profile = profile_for(d, d.figures[i].said)
+            if profile == d.figures[i].given { continue }
+            d.figures[i].given = profile
+            heard.again.extend(self.anew(d, near, d.figures[i]))
+        }
+        return Goes.Nowhere
+    }
+
+    // What takes a mannequin away and puts it up again as it is now, as the server does for who comes near (`ServerEntity.sendPairingData`, 26.4.1 jar).
+    // Nothing if nobody knows where it is.
+    fn anew(self, d: Mannequins, near: Followed, f: Figure) -> List<Sent> {
+        let there = near.mob(f.mob) else return []
+        var out = List<Sent>()
+        var w = Writer.new()
+        w.varint(1)
+        w.varint(f.mob)
+        out.push(Sent { id: self.removed, body: w.into_bytes() })
+
+        // Its next step is counted from where the last one left it, and not from where a teleport did (`Moves.after`).
+        w = Writer.new()
+        w.varint(f.mob)
+        w.raw(f.uuid)
+        w.varint(self.kind)
+        for along in [there.base.0, there.base.1, there.base.2] { w.f64(along) }
+        // No speed.
+        w.u8(0)
+        for angle in [f.pitch, f.yaw, f.head] { w.u8(angle) }
+        w.varint(0)
+        out.push(Sent { id: self.spawn, body: w.into_bytes() })
+
+        w = Writer.new()
+        w.varint(f.mob)
+        for (_, entry) in f.data { w.raw(entry) }
+        if not f.given.is_empty() { put_profile(mut w, f.given) }
+        w.u8(END)
+        out.push(Sent { id: self.metadata, body: w.into_bytes() })
+
+        if not f.attributes.is_empty() {
+            w = Writer.new()
+            w.varint(f.mob)
+            w.varint(i32.wrap(f.attributes.len()))
+            for (_, one) in f.attributes { w.raw(one) }
+            out.push(Sent { id: self.attributes, body: w.into_bytes() })
+        }
+        if not f.worn.is_empty() {
+            w = Writer.new()
+            w.varint(f.mob)
+            for (i, (slot, stack)) in f.worn.enumerate() {
+                w.u8(if i + 1usize < f.worn.len() { slot | MORE } else { slot })
+                w.raw(stack)
+            }
+            out.push(Sent { id: self.equipment, body: w.into_bytes() })
+        }
+        if there.at != there.base {
+            w = Writer.new()
+            w.varint(f.mob)
+            for along in [there.at.0, there.at.1, there.at.2, 0.0, 0.0, 0.0] { w.f64(along) }
+            for _ in 0..2 { w.f32(0.0f32) }
+            w.i32(ANGLES)
+            w.bool(true)
+            out.push(Sent { id: self.teleport, body: w.into_bytes() })
+        }
+        if not f.riders.is_empty() { out.push(self.seats(f.mob, f.riders)) }
+        for (carrier, on) in d.carriers {
+            if on.contains(f.mob) { out.push(self.seats(carrier, on)) }
+        }
+        return out
+    }
+
+    fn seats(self, carrier: i32, on: List<i32>) -> Sent {
+        var w = Writer.new()
+        w.varint(carrier)
+        w.varint(i32.wrap(on.len()))
+        w.varints(on)
+        return Sent { id: self.riders, body: w.into_bytes() }
+    }
+}
+
+// How a packet goes on.
+enum Goes {
+    On
+    As(List<u8>)
+    Nowhere
+}
+
+// What `r` has read since `from`.
+fn since(r: mut Reader, from: usize) -> List<u8> ! Error {
+    let to = r.mark()
+    r.seek(from)
+    return try r.bytes(to - from)
+}
+
+fn put<K: Equal>(all: mut List<(K, List<u8>)>, key: own K, what: own List<u8>) {
+    if let at = all.position(|one| one.0 == key) { all[at].1 = what } else { all.push((key, what)) }
+}
+
+fn put_profile(w: mut Writer, profile: List<u8>) {
+    w.u8(PROFILE)
+    w.varint(A_PROFILE)
+    w.raw(profile)
+}
+
+/// What a profile without a skin leaves open: whose it is, if the newest game would look that up, and where in it stand the textures that take the place of its own.
+struct Open {
+    whose: String?
+    patches: usize
+}
+
+// `said` is a `ResolvableProfile`: a whole profile or a part of one, and behind it four things that may be there. The game looks up one of which it knows the name
+// or the UUID and nothing else (`ResolvableProfile.create`, 26.4.1 jar).
+fn open(said: List<u8>) -> Open ! Error {
+    var r = Reader.new(said.copy())
+    if try r.present() { return Open { whose: none, patches: said.len() } }
+    var name: String? = none
+    var id: String? = none
+    if try r.present() { name = some(try r.string(MAX_STRING)) }
+    if try r.present() { id = some(to_hex(try r.bytes(16usize))) }
+    if try r.count(MAX_LIST) != 0usize or (name != none) == (id != none) { return Open { whose: none, patches: said.len() } }
+    // Mojang finds a name in any case.
+    let whose = if let called = name { called.to_lower_root() } else { id ?? String() }
+    return Open { whose: if is_somebody(whose) { some(whose) } else { none }, patches: r.mark() }
+}
+
+fn whose_of(said: List<u8>) -> String? {
+    if said.is_empty() { return none }
+    let ok(found) = open(said) else return none
+    return found.whose
+}
+
+fn answer_of(d: Mannequins, who: String) -> List<u8>? {
+    let at = d.answers.position(|a| a.0 == who) else return none
+    return some(d.answers[at].1.copy())
+}
+
+// The profile as the client gets it: with the skin the host found, if it has.
+fn profile_for(d: Mannequins, said: List<u8>) -> List<u8> {
+    if said.is_empty() { return [] }
+    let ok(found) = open(said) else return said.copy()
+    let who = found.whose else return said.copy()
+    let answer = answer_of(d, who) else return said.copy()
+    // Nobody has that name.
+    if answer.is_empty() { return said.copy() }
+    var w = Writer.new()
+    w.present(true)
+    w.raw(answer)
+    w.raw(said[found.patches..].copy())
+    return w.into_bytes()
+}

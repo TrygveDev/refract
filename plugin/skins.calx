@@ -1,0 +1,93 @@
+/// Finds out whose skin a mannequin has for players whose game doesn't look it up by itself (`refract.skins`). What is asked, how often and how long an answer is
+/// kept is `refract.lookups`. Here is what that needs of the server: the web, a word that lasts from one call to the next, and a way back to the connections.
+///
+/// Without `net_http` or `persistence` such a mannequin looks like Alex.
+module skins
+
+import back.{say}
+import calcite.{AbiError, AsyncOp, CAP_NET_HTTP, Connection, GlobalCtx, MESSAGE_TARGET_GLOBAL, NetCtx, Task}
+import calcite.kit.{Request, TaskOn, cancel_task, http, input, recall as recall_number, remember as remember_number, result, schedule, u64_le}
+import kept.{keep_as, kept_as}
+import refract.lookups.{Host, answered, look, wanted}
+import refract.wire.{MAX_STRING, Reader, Writer}
+import theirs.{handle_of}
+
+/// The message of a connection that wants to know: `blocks`, `memory` and others have the numbers around it.
+pub const ASKED: u64 = 19
+/// The callback number of an answer, plus the question's.
+pub const TOLD: u32 = 0x60000000
+/// That of `watch`, and how many ticks lie between two looks.
+pub const WATCH: u32 = 0x61000000
+const LOOK_EVERY: u32 = 20
+/// Where the task that looks is remembered.
+const LOOKS: str = "skins_task"
+
+struct Server {
+    g: GlobalCtx
+}
+
+impl Host for Server {
+    fn recall(self, name: String) -> List<u8> { return kept_as(self.g, name) ?? [] }
+
+    fn remember(mut self, name: String, what: List<u8>) { _ = keep_as(self.g, name, what) }
+
+    fn fetch(mut self, url: String, number: u32) -> bool {
+        let ok(true) = self.g.has_capability(CAP_NET_HTTP) else return false
+        return match http(self.g, Request.get(url.copy()), TOLD + number) {
+            ok(_) => true,
+            err(_) => false,
+        }
+    }
+
+    fn tell(mut self, connection: u64, what: List<u8>) { say(self.g, connection, what) }
+
+    fn watch(mut self, on: bool) {
+        let task = recall_number(self.g.token, String(LOOKS)) ?? 0
+        if on == (task != 0) { return }
+        var now: u64 = 0
+        if on {
+            let ok(made) = schedule(self.g, TaskOn.Global, LOOK_EVERY, LOOK_EVERY, WATCH, []) else return
+            now = made.raw
+        } else {
+            // One that is gone already is as good.
+            if let err(_) = cancel_task(self.g, Task { raw: task }) { now = 0 }
+        }
+        if let err(_) = remember_number(self.g.token, String(LOOKS), now) { return }
+    }
+}
+
+/// Has the global part find out whose skins these are, if it can be asked.
+pub fn ask(net: NetCtx, current: Connection, whose: List<String>) {
+    if whose.is_empty() { return }
+    let handle = handle_of(net, current) else return
+    for one in whose {
+        var w = Writer.new()
+        w.i64(handle)
+        w.string(one, MAX_STRING)
+        if let err(_) = net.message_send(MESSAGE_TARGET_GLOBAL, 0, u32.wrap(ASKED), w.into_bytes(), 0) { return }
+    }
+}
+
+/// A connection's question arrived.
+pub fn asked(g: GlobalCtx) ! AbiError {
+    var r = Reader.new(try g.invocation_input())
+    let ok(connection) = r.u64() else return
+    let ok(whose) = r.string(MAX_STRING) else return
+    var h = Server { g: g }
+    wanted(mut h, whose, connection, try g.server_now_millis())
+}
+
+/// Mojang has answered, or can't be reached. False if `target` is another callback.
+pub fn done(g: GlobalCtx, target: u64) -> bool ! AbiError {
+    if u32.wrap(target) & 0xFF000000 != TOLD { return false }
+    let r = try result(g, AsyncOp { raw: u64_le(try input(g)) })
+    var h = Server { g: g }
+    answered(mut h, u32.wrap(target) & 0xFFFFFF, if r.ok { r.status } else { 0 }, r.data, try g.server_now_millis())
+    return true
+}
+
+/// About once a second while something is asked for.
+pub fn watch(g: GlobalCtx) ! AbiError {
+    var h = Server { g: g }
+    look(mut h, try g.server_now_millis())
+}
