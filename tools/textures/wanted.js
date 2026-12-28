@@ -8,9 +8,9 @@ import { partsOf, shapeOf } from './states.js'
  * The blocks no state of which comes through whole: `down` and `up` are the mappings to and from the
  * version. Each has its `looks`, one for every group of states that look and act alike. A block that
  * the client works by itself, such as a door, has one for every state that differs in more than what
- * `idle` names: the client's guess at what a click does then comes out right.
+ * `idle` names: the client's guess at what a click does then comes out right. `turn` says what the version reads in place of a part.
  */
-export function wanted (jar, facts, down, up, idle) {
+export function wanted (jar, facts, down, up, idle, turn = part => part) {
   const out = []
   for (const block of blocks.values()) {
     const all = [...states(block)]
@@ -20,7 +20,7 @@ export function wanted (jar, facts, down, up, idle) {
     const still = idle(own.class)
     const looks = new Map()
     for (const [id, props] of all) {
-      const parts = partsOf(definition, props)
+      const parts = partsOf(definition, props).map(p => Array.isArray(p) ? p.map(turn) : turn(p))
       const is = own.at(id - block.minStateId)
       const wet = wetness(block, props)
       const drawn = JSON.stringify(parts)
@@ -79,6 +79,9 @@ export const LAST = 'shelf_mushroom'
 // On an armor stand up to 1.13.2 light comes from above, and this one's petals are seen from below. A state shows them as they are.
 export const FIRST = 'spore_blossom'
 
+// Only villages have it by themselves, and yet players walk on it every day: a shovel makes it wherever they live. So where little can be had it counts with what grows in the wild.
+const TRODDEN = 'dirt_path'
+
 /**
  * Puts the blocks players meet most first: what the ground is made of, what stands on it or lies in it,
  * what is built from recipes, and the rest. Among those of one place, the more files name a block for
@@ -91,7 +94,7 @@ export function inOrder (list, often, scarce = false, needs = b => b.looks.lengt
   const last = (a, b) => (a.name === LAST) - (b.name === LAST)
   const first = (a, b) => (b.name === FIRST) - (a.name === FIRST)
   if (scarce) {
-    const rank = b => { const { place, wild, files } = often.get(b.name); return [place === 1 && !wild ? 1.5 : place, -(place === 1 && wild ? wild : files) / b.looks.length] }
+    const rank = b => { const { place, wild: found, files } = often.get(b.name); const wild = b.name === TRODDEN ? files : found; return [place === 1 && !wild ? 1.5 : place, -(place === 1 && wild ? wild : files) / b.looks.length] }
     return [...list].sort((a, b) => { const [x, y] = [rank(a), rank(b)]; return last(a, b) || first(a, b) || x[0] - y[0] || x[1] - y[1] || at.get(a.name) - at.get(b.name) })
   }
   return [...list].sort((a, b) => {

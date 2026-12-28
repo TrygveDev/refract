@@ -22,7 +22,8 @@ export const WHY = {
   clear: 'no spare state that lets light through',
   light: 'it gives light, and no spare state does',
   quick: 'the spare states of its shape break at a touch',
-  room: 'the spare states of its shape are taken'
+  room: 'the spare states of its shape are taken',
+  acts: 'it would act otherwise on a spare state'
 }
 
 const DRAWS = { solid: 0, cutout: 1, translucent: 2, tripwire: 2, undefined: 2 }
@@ -77,8 +78,27 @@ const volume = ([missing, extra]) => missing * 4 + extra
 // goes where is a matter of its own.
 export const OWN = 477
 
+// The first protocol (1.21.4) with so much to lend that nether wart can keep its ages. Before it something else would only take them.
+const KEEPS = 769
+
 // Whether a player on the ground beside it hardly notices going up on it.
 const low = boxes => boxes.every(b => b[1] === 0 && b[4] <= 2)
+
+// How much thinner than a post a carrier may be on each side, how much wider, and how much lower, in sixteenths. Where it is thinner the client walks that far into what it sees, and where it
+// is lower the player stands in it, and the server is told of a place beside the post or on top of it all the while (engine/steps/s777_778/obstacles.calx).
+const [THINNER, WIDER, LOWER] = [4.5, 2, 1]
+
+/**
+ * What `its` has above and below `real`, as part of a block, if that is a post with room on each side and this one is in its middle, about as high and not much thinner or wider.
+ * Else nothing. Both are what one bumps into.
+ */
+export function posts (real, its) {
+  if (real.length !== 1 || its.length !== 1) return
+  const [[a], [b]] = [real, its]
+  if ([0, 2].some(i => a[i] < 2 || a[i + 3] > 14) || b[1] > a[1] || b[4] < a[4] - LOWER) return
+  if ([0, 2].some(i => [b[i] - a[i], a[i + 3] - b[i + 3]].some(n => n < -WIDER || n > THINNER))) return
+  return (a[1] - b[1] + Math.max(0, b[4] - a[4])) * (b[3] - b[0]) * (b[5] - b[2]) / 4096
+}
 
 // The first protocol whose client leaves out the dots of a hole where it draws what is see-through. Older ones
 // draw nothing there, but nothing behind it either: of two crossed planes half of one is gone.
@@ -95,7 +115,7 @@ export function way (look, carrier, protocol) {
   if (is.solid && !look.opaque) return shape === 'cube' ? 'clear' : 'shape'
   const can = draws(carrier)
   const cut = veil === 1 && (can === 0 || (can === 2 && protocol < LEAVES_OUT))
-  if (cut ? !still : veil > can) return 'clear'
+  if (cut ? !still && !look.settles : veil > can) return 'clear'
   if (!is.solid && !only && opened(is, covers).length) return 'shape'
   return cut ? 'pieces' : 'whole'
 }
@@ -148,9 +168,10 @@ function unlike (block, look, carrier, now, protocol) {
   if (how !== 'whole' && how !== 'pieces') return how
   const [real, is] = [look.is, carrier.is]
   // Where the server has something and the client nothing, a step ends with a jerk back. Not on what is as low as a carpet:
-  // the server is told that the player walks on top of it (engine/steps/s777_778/obstacles.calx).
+  // the server is told that the player walks on top of it (engine/steps/s777_778/obstacles.calx). Nor on a post that is a little thinner.
   const [bump, before] = [apart(real.collision, is.collision), apart(real.collision, now.is.collision)]
-  if ((bump[0] > before[0] + 1e-6 && !(protocol >= OWN && low(real.collision))) || bump[1] > Math.max(before[1], 0.05) + 1e-6) return 'shape'
+  const post = protocol >= OWN ? posts(real.collision, is.collision) : undefined
+  if ((bump[0] > before[0] + 1e-6 && post === undefined && !(protocol >= OWN && low(real.collision)) && !(look.settles && bump[0] <= LOWER / 16 + 1e-6)) || (post ?? bump[1]) > Math.max(before[1], 0.05) + 1e-6) return 'shape'
   // A player clicks what they see. What goes past the carrier hits the block behind it, and digs that. How the stand-in
   // does is no excuse, because that one looks like what it is. But for fire: up to 1.15.2 no game aims at one.
   const past = missed(atRest(real), atRest(is))
@@ -181,6 +202,8 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   if (slides(facts) > slides(now.facts) + 1e-6) return 'shape'
   // Redstone ore that is lit gives 9, and nobody lights a room with it.
   if (real.light > 9 && Math.abs(real.light - is.light) > Math.abs(real.light - now.is.light)) return 'light'
+  // Nor may one shine that is dark. The game works out light by itself when a block changes.
+  if (is.light > 9 && is.light - real.light > Math.abs(real.light - now.is.light)) return 'light'
 
   let sum = 0
   const digs = pace(real, block.facts, is, facts, protocol, slowly)
@@ -191,7 +214,10 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   if (carrier.by === 'two slabs') sum += 0.25
   if (carrier.turns) sum += 0.1
   if (is.moved) sum += real.moved ? 0 : 3
-  sum += 4 * Math.min(1, missed(atRest(real), atRest(is)) + apart(real.outline, is.outline)[1]) + 8 * volume(apart(real.collision, is.collision))
+  const bump = apart(real.collision, is.collision)
+  sum += 4 * Math.min(1, missed(atRest(real), atRest(is)) + apart(real.outline, is.outline)[1]) + 8 * (protocol >= OWN && posts(real.collision, is.collision) !== undefined ? bump[0] + bump[1] : volume(bump))
+  // A crop that lends an age is aimed at like a younger one from then on.
+  if (carrier.goes && protocol >= KEEPS) sum += 4 * Math.min(1, missed(atRest(is), atRest(carrier.goes)) + apart(is.outline, carrier.goes.outline)[1])
   // One color in every biome.
   if (tint && !its.tint) sum += 0.5
   sum += Math.abs(real.light - is.light) / 15
@@ -459,7 +485,7 @@ function choose (block, free, shared, offers, slowly) {
   // One kind of block for all of them if there is one, so that every side of a log digs alike.
   const families = new Set(options.flatMap(o => [...o.fits.map(f => f.one), ...o.both]).map(familyOf))
   let [best, lacks] = [null, null]
-  for (const family of [...families, null]) {
+  for (const family of block.alike ? families : [...families, null]) {
     const found = assign(options, free, family, block.fewer)
     if (found.lacks) { lacks = found.lacks; continue }
     // How the block mostly stands, a log upright, counts as much as all its other looks.

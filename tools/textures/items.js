@@ -14,8 +14,10 @@ import { held, wornModel } from './worn.js'
 export const NAMED = 768
 export const DEFINED = 769
 
-/** The first protocol whose game draws trims on armor: 1.20. */
-const TRIMS = 763
+/** The first protocol whose game draws trims on armor: 1.19.4, whose experiment with them Refract turns on (`feature_flags` in engine/steps/s762_763). */
+const TRIMS = 762
+/** The materials of trims, as a game up to 1.21.3 numbers them for the picture in a slot (`trim_type`): the first is 0.1, and the last 1. */
+const MATERIALS = ['quartz', 'iron', 'netherite', 'redstone', 'copper', 'gold', 'emerald', 'diamond', 'lapis', 'amethyst']
 
 /** An item's `custom_model_data` is this plus its ID. */
 export const NUMBERS = 14000000
@@ -36,6 +38,10 @@ function uncolored (base, definition, flat) {
   if (base === 'potion') return 'milk_bucket'
   return flat && COLORED.test(base) ? 'paper' : null
 }
+
+// The item of 26.4 whose use is the nearest, for one that is used another way than its stand-in. It looks nothing like the item, so only a client with the
+// pack gets it. A game puts a carpet down by itself, which is gone when the server has answered. An armor stand it leaves to the server, and as many go in a slot.
+const usedAs = name => name.endsWith('_cushion') ? 'armor_stand' : undefined
 
 /**
  * The leather armor a newer piece goes as in the player's own windows, dyed in the color of the piece, or undefined. The engine has the
@@ -105,7 +111,7 @@ function inColor (files, name, model, value) {
 
 /**
  * How item `name` looks when worn, for a stack that says so itself: `[slot, equipment asset]`, or nothing. The asset gets
- * its place in the pack. From 1.20 to 1.21.1 copper armor is iron armor with a trim (engine/textures/trims.calx), and a horse's has none.
+ * its place in the pack. From 1.19.4 to 1.21.1 copper armor is iron armor with a trim (engine/textures/trims.calx), and a horse's has none.
  */
 function worn (files, name) {
   const [, asset, part] = /^(\w+?)_(boots|leggings|chestplate|helmet|horse_armor)$/.exec(name) ?? []
@@ -118,6 +124,16 @@ function worn (files, name) {
   }
   const id = files.equipment(asset, layer)
   return id && [slot, id]
+}
+
+// What an item looks like in a slot with a trim of each material: [[model, what of the stack it goes by]].
+function withTrims (files, { type, property, cases }) {
+  if (files.protocol < TRIMS || bare(type) !== 'select' || bare(property) !== 'trim_material') return []
+  return MATERIALS.map((material, i) => {
+    const { model } = cases.find(c => bare(c.when) === material).model
+    files.model(model)
+    return [model, { trim_type: (i + 1) / 10 }]
+  })
 }
 
 /** The one model of an item definition that shows best what the item is. */
@@ -147,12 +163,13 @@ export function dressItems (files, missing, named, more = new Map()) {
   const { newest, client, protocol } = files
   const out = []
   const numbers = new Map()
-  const number = (as, id, look) => numbers.set(as, [...numbers.get(as) ?? [], [NUMBERS + id, look]])
+  const number = (as, id, look, more) => numbers.set(as, [...numbers.get(as) ?? [], [NUMBERS + id, look, more]])
   for (const { name, id, base } of missing) {
     const definition = newest.json(`items/${name}.json`)
+    const nearest = usedAs(name)
     if (protocol >= DEFINED) {
       define(files, name, definition)
-      out.push({ id, name, worn: worn(files, name) })
+      out.push({ id, name, ...(nearest && { as: nearest }), worn: worn(files, name) })
       continue
     }
     const leather = leatherFor(name, protocol)
@@ -161,9 +178,10 @@ export function dressItems (files, missing, named, more = new Map()) {
     if (!model) model = kept(files, name, base, mainModel(definition.model).model, definition)
     files.model(model)
     const flat = !model.startsWith('refract:') && !resolve(newest, model).elements
-    const other = leather ?? uncolored(base, definition, flat)
+    const other = leather ?? nearest ?? uncolored(base, definition, flat)
     const shownAs = other ? named(other) : base
     out.push({ id, name, ...(other && { as: other }), worn: worn(files, name) })
+    const trims = withTrims(files, definition.model)
     const spares = long ? further(files, name, model) : []
     if (protocol >= NAMED) {
       const own = `models/item/${name}.json`
@@ -174,18 +192,19 @@ export function dressItems (files, missing, named, more = new Map()) {
         files.put(`assets/minecraft/models/item/${key}.json`, text({ parent: pointed }))
       }
       if (bare(model) !== `item/${name}`) files.put(`assets/minecraft/${own}`, text({ parent: model, ...up && { overrides: [{ predicate: { blocking: 1 }, model: up }] } }))
+      else if (trims.length) files.files.set(`assets/minecraft/${own}`, withOverrides(newest, own, trims.map(([model, predicate]) => ({ predicate, model }))))
       continue
     }
-    const shows = [[shownAs, model]]
+    const shows = [[shownAs, model], ...trims.map(([look, more]) => [shownAs, look, more])]
     for (const [add, look] of spares) {
       const as = add === GUARD ? 'shield' : other
       out.push({ id: id + add, name, ...(as && { as }) })
       number(as ? named(as) : base, id + add, look)
     }
-    // Copper armor is shown by a trim (`trims` in files.js). A piece that has one of its own goes as leather, as before there were trims.
+    // Copper armor is shown by a trim (`trims` in files.js). A piece that has one of a data pack's goes as leather, as before there were trims.
     const trimmed = protocol >= TRIMS && leatherFor(name, TRIMS - 1)
     if (trimmed) shows.push([named(trimmed), overDye(files, name)])
-    for (const [as, look] of shows) number(as, id, look)
+    for (const [as, look, more] of shows) number(as, id, look, more)
   }
   for (const [base, list] of more) numbers.set(base, [...numbers.get(base) ?? [], ...list])
   for (const [base, list] of numbers) {
@@ -321,19 +340,21 @@ function known ({ protocol }, model) {
   return !(protocol < 773 && s.includes('"minecraft:copper_golem_statue"')) && !(protocol < 775 && s.includes('"transformation"'))
 }
 
+// The newest client's `file` of a model with these.
+const withOverrides = (newest, file, overrides) => edit(file, [[newest.read(file).toString('utf8').lastIndexOf('}'), 0, `,"overrides":${JSON.stringify(overrides)}`]])
+
 /**
- * The model of item `base` as the client has it, with another for each [number, model] of `list`.
+ * The model of item `base` as the client has it, with another for each [number, model, what else it goes by] of `list`.
  * The first files of the pack that take the place of the client's own: all of theirs must stay.
  */
 function withNumbers ({ newest, client }, base, list) {
   const file = `models/item/${base}.json`
-  const ours = [...list, [list.at(-1)[0] + 1, `item/${base}`]].flatMap(([n, look]) => held(look).map(([model, more]) => ({ predicate: { custom_model_data: n, ...more }, model })))
+  const ours = [...list, [list.at(-1)[0] + 1, `item/${base}`]].flatMap(([n, look, by]) => held(look).map(([model, more]) => ({ predicate: { custom_model_data: n, ...by, ...more }, model })))
   const own = client.json(file)
   const overrides = [...theirs(base, own.overrides ?? []), ...ours]
   // The newest client mostly still has the file, but for the overrides.
   if (newest.has(file) && JSON.stringify(settled(newest.json(file))) === JSON.stringify(settled(own))) {
-    const s = newest.read(file).toString('utf8')
-    return edit(file, [[s.lastIndexOf('}'), 0, `,"overrides":${JSON.stringify(overrides)}`]])
+    return withOverrides(newest, file, overrides)
   }
   const { parent, textures, overrides: _, ...more } = own
   if (base === 'chest') {
@@ -363,8 +384,7 @@ function theirs (base, wanted) {
     made = [{ predicate: { filled: 1e-7 }, model: 'item/bundle_filled' }]
   } else {
     const own = base.split('_')[0]
-    made = ['quartz', 'iron', 'netherite', 'redstone', 'copper', 'gold', 'emerald', 'diamond', 'lapis', 'amethyst']
-      .map((m, i) => ({ predicate: { trim_type: (i + 1) / 10 }, model: `item/${base}_${m}${m === own ? '_darker' : ''}_trim` }))
+    made = MATERIALS.map((m, i) => ({ predicate: { trim_type: (i + 1) / 10 }, model: `item/${base}_${m}${m === own ? '_darker' : ''}_trim` }))
   }
   const plainly = l => JSON.stringify(l.map(o => [bare(o.model), o.predicate]))
   if (plainly(made) !== plainly(wanted)) throw new Error(`the overrides of ${base} are others than its rule gives:\n${plainly(wanted)}\n${plainly(made)}`)

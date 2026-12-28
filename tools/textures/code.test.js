@@ -112,6 +112,9 @@ test('a chest reaches the edge of its block on the side of its other half alone'
     const at = { west: low[0] === 0, north: low[1] === 0, east: high[0] === 16, south: high[1] === 16 }
     const wanted = type === 'single' ? [] : [type === 'left' ? next[facing] : other[next[facing]]]
     assert.deepEqual(Object.keys(at).filter(side => at[side]), wanted, `${facing} ${type}`)
+    // Its hinge is at the back.
+    const { hinge } = newest.json(`models/${drawn(id)[0].model}.json`)
+    assert.deepEqual(hinge, { north: [8, 9, 15], south: [8, 9, 1], west: [15, 9, 8], east: [1, 9, 8] }[facing])
     // Nobody sees the end of a half that lies against the other.
     assert.ok(wanted.every(side => elements.every(e => !e.faces[side])))
   }

@@ -3,9 +3,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { colourOf, howMuch, lowest, percent, protocolsOf, rowsOf } from '../lib/how-much.js'
-import { blocks } from '../../../tools/textures/data.js'
+import { blocks, stateOf } from '../../../tools/textures/data.js'
 import { known, mostMet } from '../../../tools/blocks/met.mjs'
-import { goesAs, outOfReach } from '../lib/block-acts.js'
+import { goesAs, outOfReach, sentAs } from '../lib/block-acts.js'
 import { blocksPage, everyBlock } from '../lib/block-acts-page.js'
 import { bots, familyRows, holds, inShort, page, sentencesFor, share, shortTable, whatDiffers, withTable, wordsFor } from '../lib/compatibility-page.js'
 import { chart } from '../lib/compatibility-chart.js'
@@ -23,7 +23,7 @@ test('every protocol is counted, and the two that nothing is translated to have 
   }
   // Of the older ones only these have all of something, with what the pack brings.
   const all = what => [...numbers].filter(([id, n]) => id < 778 && n[what].count === n[what].of).map(([id]) => id)
-  assert.deepEqual({ blocks: all('blocks'), mobs: all('mobs'), sounds: all('sounds') }, { blocks: [], mobs: [777], sounds: [771, 772, 773, 774, 775, 776, 777] })
+  assert.deepEqual({ blocks: all('blocks'), mobs: all('mobs'), sounds: all('sounds') }, { blocks: [773, 774, 775, 776, 777], mobs: [773, 774, 775, 776, 777], sounds: [771, 772, 773, 774, 775, 776, 777] })
 })
 
 test('1.8 is counted without the pack, and once more with it', () => {
@@ -168,13 +168,36 @@ test('how blocks act is told from the shapes of both games', () => {
   assert.ok(!on(754, 'poppy')?.includes('touch')) // it breaks at one click everywhere
   assert.equal(on(498, 'lantern'), undefined) // 1.14's own
   assert.deepEqual(on(340, 'cobblestone_wall'), ['outline'])
+  for (const gate of ['oak_fence_gate', 'poplar_fence_gate']) assert.deepEqual([47, 110, 210, 316, 340, 404].map(id => on(id, gate)), [['outline'], undefined, undefined, undefined, undefined, undefined]) // 1.9 lowers one between walls by itself
   assert.equal(on(754, 'infested_stone'), undefined) // sent as plain stone, engine/textures/alike.calx
+  assert.deepEqual([47, 340, 578, 735].map(id => goesAs(id, 'iron_chain')), ['nether_brick_fence', 'iron_bars', 'iron_bars', 'iron_chain']) // from there too
   for (const [id, found] of acts) for (const name of ['stone', 'oak_planks', 'air']) assert.ok(!found.has(name), `${name} on ${id}`)
   assert.equal(on(754, 'dragon_head'), undefined) // half a pixel off
   assert.ok(!on(754, 'light')?.includes('touch')) // it goes as air, which nobody can click
   const text = blocksPage(acts)
   assert.match(text, /\| 1\.8 to 1\.13\.2 \| .*`lantern`/)
   assert.doesNotMatch(text, /undefined|NaN/)
+})
+
+test('a chain goes as bars with their arms along it, as wet as it is', () => {
+  const pairs = sentAs(340)
+  assert.equal(pairs.length, 9 * 6)
+  for (const [chain, bars] of pairs) {
+    const [[name, { axis, waterlogged }], [as, arms]] = [stateOf(chain), stateOf(bars)]
+    assert.match(name, /(iron|copper)_chain$/)
+    const along = side => String({ x: ['east', 'west'], y: [], z: ['north', 'south'] }[axis].includes(side))
+    assert.deepEqual([as, { ...arms }], ['iron_bars', { ...arms, waterlogged, ...Object.fromEntries(['north', 'east', 'south', 'west'].map(side => [side, along(side)])) }])
+  }
+})
+
+test('dripstone, icicles and sulfur spikes go as the walls nearest to their color from 1.14 on', () => {
+  const walls = { icicle: 'diorite_wall', pointed_dripstone: 'granite_wall', sulfur_spike: 'sandstone_wall' }
+  for (const name of Object.keys(walls)) assert.deepEqual([404, 498, 754].map(id => goesAs(id, name)), ['cobblestone_wall', walls[name], walls[name]])
+  assert.equal(goesAs(755, 'pointed_dripstone'), 'pointed_dripstone')
+  for (const [spike, wall] of sentAs(754).filter(([id]) => stateOf(id)[0] in walls)) {
+    const [[name, { waterlogged }], [as, props]] = [stateOf(spike), stateOf(wall)]
+    assert.deepEqual([as, { ...props }], [walls[name], { waterlogged, up: 'true', north: 'none', east: 'none', south: 'none', west: 'none' }])
+  }
 })
 
 test('a block nobody there can aim at is named, and counts as one that acts otherwise', () => {

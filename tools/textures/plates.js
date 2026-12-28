@@ -13,6 +13,7 @@ import { UV, PLACES, alphaOf } from './states.js'
 import { meanOf } from './far.js'
 import { lastOf, resolve, text } from './files.js'
 import { BLOCK, lids, onEdge, quarter, seen } from './coats.js'
+import { modelOf, packed, wayOf } from './shown.js'
 
 const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
 
@@ -96,15 +97,17 @@ const SHRINKS = [[1, 0.3, 0.6, 0.1], [0.1, 1, 0.3, 0.6], [0.6, 0.1, 1, 0.3], [0.
 const INSET = 0.015
 const DEEPER = 0.06
 const THICK = 3e-5
-// How much larger the picture is than the side of its block, on each edge, in blocks: 1.8 has a stand only at every 32nd of a block.
-const GROW = 0.0012
+// How much larger the picture is than the side of its block, on each edge, in blocks, so that two meet at an edge of it: each is in front of its side (`MIDDLE`), and 1.8 has a stand only at every 32nd of a block.
+const GROW = 0.0018
 
 /**
- * Where the middle of a plate is from the joint of the head of a stand that faces north and looks straight on, in blocks. Across and down it is that far so that a stand's place is one that 1.8
- * has, whichever way it is turned, and that its feet are inside the place beside the block, where the light is taken from. The last is how far off the stand is: 0.0002 less
- * brings the picture that much in front of the side it covers, as far as those of newer games (`GROW` in coats.js).
+ * Where the middle of a plate is from the joint of the head of a stand that faces north and looks straight on, in blocks. Across it is that far so that a stand's place is one that 1.8
+ * has, whichever way it is turned, and that its feet are inside the place beside the block, where the light is taken from. Down and away from the stand it is that far so that
+ * the feet are on the very ground of that place, for a side and for the upper one. A game puts no solid block where a living thing is, but one that only touches the block isn't in
+ * its way (`AxisAlignedBB.intersectsWith`, 1.8.9 jar). Only for the lower side, and for a picture that lies on its side, they are inside the place. 0.001 less
+ * brings the picture that much in front of the side it covers: a game's depths are farther apart than less from 14 blocks on, and one edge of the picture can't lean out (`LEANS` in plates.calx).
  */
-export const MIDDLE = [-0.46953, -0.46953, 0.625 - 0.0002]
+export const MIDDLE = [-0.46953, -0.0633, 0.5625 - 0.001]
 
 const SMALL = 0.7
 const HEAD = 0.625
@@ -150,6 +153,34 @@ export function headOf (shape, over = false) {
   const wants = [MIDDLE[0], MIDDLE[1] + JOINT, MIDDLE[2]]
   head.translation = [0, 1, 2].map(i => { const j = by[i].findIndex(n => Math.abs(n) > 1e-6); return round((wants[j] - at[j]) / by[i][j]) })
   return head
+}
+
+/**
+ * A lantern is no cube, and pressed flat inside one it would never be seen. It needs an item that nobody knows by its own look. The one is the minecart with a command block, which only operators get, and which goes
+ * as `as` then. A stand has it in its hand, as the game puts only blocks on a head (`LayerCustomHead`, 1.8.9 jar). So there is one model for all lanterns, and it is the iron one as it hangs: of 360 in
+ * Mojang's structures 308 do. One that stands has the same chain on it, so none of them counts as shown. The torch that is a lantern's stand-in stays under it, as this game works the light of a block out by itself.
+ */
+export const LAMP = { name: 'command_block_minecart', as: 'minecart', model: 'block/lantern_hanging' }
+const isLamp = block => /Lantern/.test(block.facts.class)
+/** How a stand is that has one, as the engine puts it there (`standing` in plates.calx): a large one with its arm straight down, its feet in the middle of the lantern's own place, and for one that stands a sixteenth lower. */
+export const LAMP_STAND = { yaw: 0, feet: [16, 16, 16], lower: 2 }
+
+/** Where `point` of a model, in sixteenths, is from the feet of a large stand that holds it, in blocks. `hand` is what the model says for a hand (`LayerHeldItem`, and the arm in `ModelArmorStand`, 1.8.9 jar). */
+export function held (point, { yaw }, { rotation: r, translation: t, scale: s }) {
+  const all = [
+    turn(180 - yaw, 'y'), scale(-1, -1, 1), move(0, -1.5078125, 0), move(-5 / 16, 2 / 16, 0), move(-1 / 16, 7 / 16, 1 / 16),
+    scale(2, 2, 2), move(...t.map(n => n / 16)), turn(r[1], 'y'), turn(r[0], 'x'), turn(r[2], 'z'), scale(...s), scale(0.5, 0.5, 0.5), move(-0.5, -0.5, -0.5)
+  ].reduce(times)
+  return all.map(([a, b, c, d]) => a * point[0] / 16 + b * point[1] / 16 + c * point[2] / 16 + d)
+}
+
+/** What its model says for a hand, so that it is upright there, as large as a block and in the place its stand is in. */
+export function lampHand () {
+  const hand = { rotation: [180, 0, 0], translation: [0, 0, 0], scale: [1, 1, 1] }
+  const at = held([8, 8, 8], LAMP_STAND, hand)
+  const by = [0, 1, 2].map(i => { const t = [0, 0, 0]; t[i] = 1; return held([8, 8, 8], LAMP_STAND, { ...hand, translation: t })[i] - at[i] })
+  hand.translation = by.map((n, i) => round(-at[i] / n))
+  return hand
 }
 
 /** The picture in a model of `shape`: for each side that looks the other way, then smaller and smaller on its front, and last as large as that. */
@@ -356,7 +387,7 @@ function named (name, { elements, textures }, newer) {
 
 /**
  * Puts the plates for the blocks `left` in the pack. Returns what `dressCoats` of coats.js does, for the engine's table. There `items` are those that carry pictures and behind them, as many again, what is
- * worn in the place of each. A model's number is its item's place times 4, plus how often the picture is turned.
+ * worn in the place of each. A model's number is its item's place times 4, plus how often the picture is turned. The last item is `LAMP`, whose models are on no side, and plus 1 is one that stands.
  */
 export function dressPlates (files, left) {
   const { newest, client } = files
@@ -380,23 +411,25 @@ export function dressPlates (files, left) {
     numbers.set(picture, i)
     if (low !== (SHAPES[shape].side === 'down')) throw new Error(`${name} can't carry a picture there`)
   }
+  const lamps = left.filter(({ block }) => isLamp(block)).map(({ block }) => ({ block, states: new Map(block.looks.flatMap(l => l.states.map(id => [id, l.props.hanging === 'true']))) }))
+  files.put(`assets/minecraft/models/item/${LAMP.name}.json`, text({ parent: files.named(LAMP.model), display: { thirdperson: lampHand() } }))
   const patterns = new Map()
   const blocks = []
-  for (const { block, states } of chosen) {
+  for (const { block, states } of [...chosen, ...lamps]) {
     const ids = [...states.keys()].sort((a, b) => a - b)
     if (ids.at(-1) - ids[0] !== ids.length - 1) throw new Error(`${block.name} has states between those of its looks`)
-    const models = ids.map(id => states.get(id).map((p, side) => {
+    const models = isLamp(block) ? ids.map(id => [packed(carries.length * 4 + (states.get(id) ? 0 : 1), 0)]) : ids.map(id => states.get(id).map((p, side) => {
       const name = nameOf(p, side, block)
-      return (numbers.get(name) * 4 + turnAt(side, p[1])) * 8 + side + 1
+      return packed(numbers.get(name) * 4 + turnAt(side, p[1]), side + 1)
     }))
-    const first = Math.min(...models.flat().map(n => n >> 5))
-    const key = JSON.stringify(models.map(list => [0, ...list.map(n => n - (first << 5))]))
+    const first = Math.min(...models.flat().map(n => modelOf(n) >> 2))
+    const key = JSON.stringify(models.map(list => [0, ...list.map(n => n - packed(first * 4, 0))]))
     if (!patterns.has(key)) patterns.set(key, patterns.size)
     blocks.push([ids[0], patterns.get(key), first * 4, 0])
   }
   return {
-    all: chosen.map(({ block }) => ({ block, bare: [], some: false })),
-    items: [...carries.map(c => c.name), ...carries.map(c => c.hat)].map(itemId),
+    all: [...chosen, ...lamps].map(({ block }) => ({ block, bare: [], some: isLamp(block) })),
+    items: [...[...carries, LAMP].map(c => c.name), ...carries.map(c => c.hat), LAMP.as].map(itemId),
     unders: [],
     patterns: [...patterns.keys()].map(k => JSON.parse(k)),
     blocks: blocks.sort((a, b) => a[0] - b[0]),
@@ -432,8 +465,9 @@ export function loose (files, client, newest, { all, items, patterns, blocks, ca
     const bare = shapes[i].filter(e => !Object.values(e.faces).some(f => f.texture === '#new'))
     try { named(name, own, { elements: bare }) } catch (error) { out.push(error.message) }
     if (Object.keys(own.display).length !== Object.keys(held).length || Object.entries(own.display).some(([key, value]) => JSON.stringify(held[key]) !== JSON.stringify(value))) out.push(`${name} is held another way`)
-    if (carries.some(c => c.name === hat) || items[i] !== itemId(name) || items[carries.length + i] !== itemId(hat)) out.push(`${name} can't be ${hat} on a head`)
+    if (carries.some(c => c.name === hat) || items[i] !== itemId(name) || items[items.length / 2 + i] !== itemId(hat)) out.push(`${name} can't be ${hat} on a head`)
   }
+  if (items.length !== 2 * carries.length + 2 || items[carries.length] !== itemId(LAMP.name) || items.at(-1) !== itemId(LAMP.as)) out.push('the lantern has no item')
   const known = new Map()
   const lies = (i, side, turn, as) => {
     const key = [i, side, turn, as].join()
@@ -441,7 +475,8 @@ export function loose (files, client, newest, { all, items, patterns, blocks, ca
       const quads = shapes[i].filter(e => Object.values(e.faces).some(f => f.texture === '#new'))
       known.set(key, quads.length === quadsOf(shapeOf(carries[i].name)).length && quads.every(quad => {
         const [along, off] = amiss(quad, models[i].display.head, side, turn, as)
-        return along < 0.0025 && off > 0.0001 && off < 0.02
+        // A twentieth of a dot, for how much larger it is (`GROW`) and what a 32nd of a block is off.
+        return along < 0.0031 && off > 0.0009 && off < 0.02
       }) && uncovered(shapes[i]).length === 0)
     }
     return known.get(key)
@@ -449,11 +484,16 @@ export function loose (files, client, newest, { all, items, patterns, blocks, ca
   const wants = new Map(whole(newest, all).map(({ block, states }) => [block, states]))
   for (const [from, pattern, first] of blocks) {
     const { block } = all.find(c => c.block.looks.some(l => l.states.includes(from)))
+    if (isLamp(block)) {
+      const wrong = block.looks.find(l => l.states.some(id => patterns[pattern][id - from].slice(1).join() !== `${packed(carries.length * 4 - first + (l.props.hanging === 'true' ? 0 : 1), 0)}`))
+      if (wrong) out.push(`${block.name} isn't a lantern as ${JSON.stringify(wrong.props)}`)
+      continue
+    }
     for (const [id, own] of wants.get(block)) {
       const wrong = own.find(([picture, turn], side) => {
         const its = patterns[pattern][id - from][side + 1]
-        const n = first + (its >> 3)
-        return (its & 7) !== side + 1 || models[n >> 2].textures.new !== picture || !lies(n >> 2, side, turn, n & 3) && !(EITHER_WAY.test(block.name) && side > 1 && lies(n >> 2, side, (turn + 2) % 4, n & 3))
+        const n = first + modelOf(its)
+        return wayOf(its) !== side + 1 || models[n >> 2].textures.new !== picture || !lies(n >> 2, side, turn, n & 3) && !(EITHER_WAY.test(block.name) && side > 1 && lies(n >> 2, side, (turn + 2) % 4, n & 3))
       })
       if (wrong) { out.push(`${block.name} has a side in state ${id} that isn't shown as ${wrong}`); break }
     }

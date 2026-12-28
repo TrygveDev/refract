@@ -63,12 +63,12 @@ fn zeros(n: usize) -> String {
 }
 
 @test
-fn a_fox_that_rests_is_a_wolf_that_sits() {
+fn a_fox_that_rests_is_a_cat_that_sits() {
     var t = translator()
     _ = translated(mut t, Bound.Clientbound, "spawn_entity_living", from_hex("01{zeros(16usize)}1b{zeros(33usize)}ff"))
-    // Its flags (16, a byte): sitting (1), asleep (32), crouching (4). A wolf's are entry 13.
-    for (fox, wolf) in [("01", "01"), ("20", "01"), ("04", "00"), ("00", "00")] {
-        check(mut t, "entity_metadata", "01 1000{fox} ff", "01 0d00{wolf} ff")
+    // Its flags (16, a byte): sitting (1), asleep (32), crouching (4). An ocelot's are entry 13.
+    for (fox, cat) in [("01", "01"), ("20", "01"), ("04", "00"), ("00", "00")] {
+        check(mut t, "entity_metadata", "01 1000{fox} ff", "01 0d00{cat} ff")
     }
 }
 
@@ -230,6 +230,8 @@ fn villager_professions_and_horse_equipment() {
     let body = zeros(33usize)
     check(mut t, "spawn_entity_living", "01{head}54{body}0f10010304ff", "01{head}4f{body}0d0101ff")
     check(mut t, "entity_metadata", "010f10000401ff", "010d0102ff")
+    // A wandering trader is a priest.
+    check(mut t, "spawn_entity_living", "03{head}58{body}ff", "03{head}4f{body}0d0102ff")
     check(mut t, "spawn_entity_living", "02{head}1f{body}ff", "02{head}1d{body}ff")
     var armor = Output.new()
     _ = t.clientbound(id_of(477, Bound.Clientbound, "entity_equipment"), from_hex("0204019a060100"), mut armor)

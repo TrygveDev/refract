@@ -30,7 +30,7 @@
 ///                                    file itself where in the originals, packed length, length and method,
 ///                                    with a length of 0 for one without holes; and how many models more
 ///                                    go into it, each as where in the originals and so on
-///               6 a turned model:    how, turn, thousandths of a sixteenth to grow, and the sides that go (`turned.calx`); and how many
+///               6 a turned model:    how, turn, thousandths of a sixteenth to grow, and what goes (`without` in `turned.calx`); and how many
 ///                                    models more go into it, each as where in the originals and so on, how and turn
 ///               7 a mob's parts:     how many classes more, each as where in the originals and so on; text method, the width and height of its
 ///                                    picture, ten-thousandths of its size, how much lower it is and how much further each box reaches on every side, in
@@ -44,12 +44,14 @@
 ///                                    or nothing. Then the last class is the one that has it. And the waves it moves in instead: their round, and if
 ///                                    there are any how much faster and how strong they are, how strong at least, and how much legs and clock count,
 ///                                    and for each which bone, around which axis, how far, how often, from where and what more (`Wave`), in
-///                                    ten-thousandths but for the first two. Out comes where its parts are joined and how they move (`bones.calx`)
+///                                    ten-thousandths but for the first two. And text more fields of the same class, for what it does once in a while, with
+///                                    spaces between. Out comes where its parts are joined and how they move (`bones.calx`)
 ///               9 pictures on one:   how wide that is, how high, how many pieces of the first go there, and for each: where it is from the left and from the
 ///                                    top, how wide and high, and where it goes. Then how many more pictures there are, each as where in the
 ///                                    originals and so on, and its pieces
 ///              10 a square picture:  as 2, with nothing to be seen on the right or below, and with a list of its colors
 ///              11 a mob's picture:   as 2, as wide and high as it is, and with a list of its colors
+///              12 a lit picture:     as 2, and brighter (`LIT`)
 /// 3 entries:  1 byte zip method, plus 1 if the bytes are in section 6 and not in the source, 3 bytes path, u32 where the bytes are, u32 the next
 ///             entry with the same path plus 1, u32 where in section 10 the files are that it leads to, or 0, and as a zip has it from the
 ///             CRC-32 to the length of the extra field: 16 bytes
@@ -73,12 +75,12 @@ import gen.looks.{RECIPE}
 import std.hash.{sha256}
 import std.zip.{Zip as Reading}
 import std.zlib.{crc32}
-import textures.bones.{FILLED, FROM_BEHIND, Role, bones, from_behind, sheet_of, walk_of, worn}
+import textures.bones.{AFLOAT, Afloat, FILLED, FROM_BEHIND, Role, act_of, afloat, bones, from_behind, sheet_of, uncolored, walk_of, worn}
 import textures.classes.{Class}
 import textures.cutout.{Cloth, cut_out}
 import textures.looks.{packs, place_of}
 import textures.picture.{Piece, Seen, dots_of, faint, repaint, sheet, squared, tinted}
-import textures.shapes.{Given, animation, shape}
+import textures.shapes.{Given, animations, shape}
 import textures.turned.{turn_models}
 import textures.walks.{Pace, Walk, Wave, looks, pace, waving}
 import textures.zip.{end, list_in, short, unpack}
@@ -187,6 +189,8 @@ const FORMAT: u8 = 9
 const CLOUDS: str = "assets/minecraft/textures/environment/clouds.png"
 const UNUSED: str = "assets/minecraft/textures/environment/unused.png"
 const MOST: usize = 1048576
+/// What a lit picture's colors are counted in, for 255: a leaf at 45 degrees has 0.74 of its light when a stand wears it (`RenderHelper.enableStandardItemLighting`, 1.12.2 jar), and all of it as a block.
+const LIT: u8 = 189
 
 /// How much a step does of what this recipe is for, in turns of a loop. On the slowest of GitHub's machines that is up to 1 ms. After a step that was lost the
 /// next ones do a quarter of it, and so on. tools/textures/steps.calx holds it against what a step really takes.
@@ -762,6 +766,11 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
     if kind == 2 {
         return try tinted(plain, try r.bytes(4))
     }
+    if kind == 12 {
+        var paint = try r.bytes(4)
+        paint.push(LIT)
+        return try tinted(plain, paint)
+    }
     if kind == 10 {
         return try squared(plain, try r.bytes(4))
     }
@@ -849,6 +858,14 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         }
         // Whether the head of an armor stand wears it, and how (`FROM_BEHIND` and what follows it).
         let worn_as = if kind == 7 { u32.wrap(try r.varint()) } else { 0 }
+        var boat: Afloat? = none
+        if worn_as & AFLOAT != 0 {
+            let (free, lift) = (try part_of(mut r), try part_of(mut r))
+            var how = Afloat { free: free, lift: lift, seats: [], frames: try number(mut r), waves: [], called: try r.string(MAX_STRING), dry: try r.string(MAX_STRING) }
+            for _ in 0usize..(try r.count(MOST)) { how.seats.push(try part_of(mut r)) }
+            how.waves = try waves_of(mut r)
+            boat = some(how)
+        }
         if worn_as & FROM_BEHIND != 0 {
             made_of = from_behind(made_of, dots)
             dots = none
@@ -858,6 +875,11 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
             made_of.width = side
             made_of.height = side
             if let seen = dots { dots = some(Seen { picture: seen.picture, square: true }) }
+        }
+        if let how = boat {
+            var out = List<u8>()
+            for model in try afloat(made_of, names[0], names[1], picture, dots, how) { out.extend(model) }
+            return if worn_as & FILLED != 0 { try uncolored(out) } else { out }
         }
         var made = try bones(made_of, names[0], names[1], picture, dots)
         if kind == 8 {
@@ -877,24 +899,26 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
             var own_walk = Walk {}
             if round != 0.0 {
                 let how = Pace { faster: try part_of(mut r), gain: try part_of(mut r), rest: try part_of(mut r), legs: try part_of(mut r), clock: try part_of(mut r) }
-                var waves = List<Wave>()
-                for _ in 0usize..(try r.count(MOST)) {
-                    waves.push(Wave { bone: try number(mut r), axis: try number(mut r), far: try part_of(mut r), times: try part_of(mut r), from: try part_of(mut r), more: try part_of(mut r) })
-                }
-                own_walk = waving(names[0].len(), round, how, waves)
+                own_walk = waving(names[0].len(), round, how, try waves_of(mut r))
             }
+            var acts = List<Walk>()
+            let named = try r.string(MAX_STRING)
             if let class = moves {
                 let words = field.split(" ")
-                var steps = try animation(class, words[0].copy())
+                var fields = named.split(" ").filter(|name| name != "").map(|name| name.copy())
+                fields.push(words[0].copy())
+                var all = try animations(class, fields)
+                var steps = all.pop()!
                 steps.tracks.retain(|t| not words[1..].contains(t.part))
                 if let its = goes { own_walk = try walk_of(made_of, names[0], names[1], steps, its) }
+                for act in all { acts.push(try act_of(made_of, names[0], names[1], act)) }
             }
-            return sheet_of(made, own_walk)
+            return sheet_of(made, own_walk, acts)
         }
         if worn_as != 0 { made = worn(made, worn_as) }
         var out = List<u8>()
         for (_, model) in made { out.extend(model) }
-        return out
+        return if worn_as & FILLED != 0 { try uncolored(out) } else { out }
     }
     if kind != 4 {
         fail "nothing is done by {kind}"
@@ -912,6 +936,15 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         at = to
     }
     out.extend(plain[at..])
+    return out
+}
+
+// How the parts of something move that no class says.
+fn waves_of(r: mut Reader) -> List<Wave> ! Error {
+    var out = List<Wave>()
+    for _ in 0usize..(try r.count(MOST)) {
+        out.push(Wave { bone: try number(mut r), axis: try number(mut r), far: try part_of(mut r), times: try part_of(mut r), from: try part_of(mut r), more: try part_of(mut r) })
+    }
     return out
 }
 

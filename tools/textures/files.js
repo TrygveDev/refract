@@ -12,7 +12,9 @@ export const text = json => ({ kind: 0, json })
 export const copy = file => ({ kind: 1, file })
 /** The picture `file` times `color`, and that much `redder`. */
 export const tint = (file, color, redder) => ({ kind: 2, file, color, ...redder && { redder } })
-/** The same, filled up to a square with nothing. */
+/** The same, and as much brighter as games make a leaf darker that a stand wears (`LIT` in engine/textures/recipe.calx). */
+export const lit = (file, color) => ({ kind: 12, file, color })
+/** The same as `tint`, filled up to a square with nothing. */
 export const square = (file, color, redder) => ({ kind: 10, file, color, ...redder && { redder } })
 /** The same for a mob's picture, which stays as wide as it is. */
 export const repaint = (file, color, redder) => ({ kind: 11, file, color, ...redder && { redder } })
@@ -54,8 +56,11 @@ export const pieces = (file, how, pictures, more = []) => ({ kind: 5, file, how,
 /**
  * The model in `file` turned by `x` and `y` as a blockstates file does, with every element larger by `grow` thousandths of a sixteenth on each side and
  * without what only a block has. `how` says as engine/textures/turned.calx reads it how the pictures are turned first, and `without` which sides of the
- * block go, a bit for each. The models `more`, [{ file, how, x, y }], become part of it.
+ * block go, a bit for each, `ONE_SIDE` in it that a leaf has a picture on one side only, and `BRIGHT` that what it draws without shade goes. The models `more`, [{ file, how, x, y }],
+ * become part of it.
  */
+export const ONE_SIDE = 64
+export const BRIGHT = 128
 export const turnedBy = (file, how, x, y, grow, without, more = []) => ({ kind: 6, file, how, turn: x / 90 + y / 90 * 4, grow, without, ...more.length && { more: more.map(m => m.file), turns: more.map(m => [m.how, m.x / 90 + m.y / 90 * 4]) } })
 
 /**
@@ -296,10 +301,14 @@ function reachesOut (elements = []) {
   })
 }
 
+// How an element is turned, around one axis if that says it all: a hanging sign's chains have an angle for each, and half a turn around x and another around z
+// are half a turn around y.
+const around = r => Math.abs(r.x) === 180 && Math.abs(r.z) === 180 ? { angle: (r.y < 0 ? -180 : 180) - r.y, axis: 'y', origin: r.origin } : r
+
 // An element without what only its author reads, and with the shade written the old way. The model of a heavy core names its picture without the hash.
 function plain ({ name, __comment, comment, shade_direction_override: up, ...e }) {
   const faces = Object.fromEntries(Object.entries(e.faces).map(([side, f]) => [side, f.texture.startsWith('#') ? f : { ...f, texture: `#${f.texture}` }]))
-  return { ...e, faces, ...up && { shade: false } }
+  return { ...e, faces, ...e.rotation && { rotation: around(e.rotation) }, ...up && { shade: false } }
 }
 
 /** The file a model has its elements from: its own or one of its parents'. */
@@ -406,6 +415,13 @@ export class Files {
     const end = s.slice(0, from + length - 1).trimEnd().length
     edits.push([end, 0, `,${JSON.stringify(more).slice(1, -1)}`])
     this.put(`assets/refract/models/${as}.json`, edit(file, edits.sort((a, b) => a[0] - b[0])))
+  }
+
+  /** The first frame of the moving picture `name`, as one that stands still. */
+  first (name) {
+    const picture = `${name}_still`
+    this.files.set(`assets/refract/textures/${picture}.png`, sheet(16, [[`textures/${name}.png`, [[0, 0, 16, 16, 0, 0]]]]))
+    return `refract:${picture}`
   }
 
   /**

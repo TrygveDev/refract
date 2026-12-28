@@ -14,7 +14,7 @@ import std.java.math.{acos, asin, atan2, cos, sin}
 import textures.cutout.{SIDES, list}
 import textures.picture.{Seen}
 import textures.shapes.{Cube, Part, Pose, Shape}
-import textures.walks.{Animation, Frame, POINTS, Pace, Track, Walk, What, less_rounds}
+import textures.walks.{Animation, Frame, POINTS, Pace, Track, Walk, Wave, What, less_rounds, swung}
 import wire.{Reader, WireError, Writer}
 
 pub struct Vec {
@@ -199,13 +199,26 @@ pub fn bones(shape: Shape, names: List<String>, without: List<String>, picture: 
         var smaller = 1.0f64
         while reach / smaller > REACH { smaller *= 2.0 }
         let on = if at == 0 { 0usize } else { order.position(|o| o == rests[at - 1].0)! }
-        let q = angles(rest.turn)
-        // A display has the mob's front ahead of it: what is up in it is down in a shape, and what is ahead behind.
-        let bone = Bone { on: on, role: if at == 0 { Role.Still } else { role_of(names[out.len() - 1]) }, at: Vec { x: rest.at.x / 16.0, y: -rest.at.y / 16.0, z: -rest.at.z / 16.0 }, turn: [q[0], -q[1], -q[2]], scale: smaller, low: if boxes[at].is_empty() { 0.0 } else { low / 16.0 }, high: if boxes[at].is_empty() { 0.0 } else { high / 16.0 } }
+        let (joint, turn) = shown_at(rest)
+        let bone = Bone { on: on, role: if at == 0 { Role.Still } else { role_of(names[out.len() - 1]) }, at: joint, turn: turn, scale: smaller, low: if boxes[at].is_empty() { 0.0 } else { low / 16.0 }, high: if boxes[at].is_empty() { 0.0 } else { high / 16.0 } }
         if on > out.len() or (on == out.len() and at > 0) { fail "{names[out.len() - 1]} is named before what it hangs on" }
         out.push((bone, try model(shape, boxes[at], smaller, picture, seen)))
     }
     return out
+}
+
+// Where the joint of a part at `rest` is and how that is turned, as a display has them. That has the mob's front ahead of it: what is up in it is down in a shape, and what is ahead behind.
+fn shown_at(rest: Placed) -> (Vec, [f64; 3]) {
+    let q = angles(rest.turn)
+    return (Vec { x: rest.at.x / 16.0, y: -rest.at.y / 16.0, z: -rest.at.z / 16.0 }, [q[0], -q[1], -q[2]])
+}
+
+// Where part `i` of a shape is, which stands on its feet and not on its middle.
+fn stood(shape: Shape, i: usize) -> Placed {
+    var here = placed(shape.parts[i])
+    if i > 0 { return joined(stood(shape, shape.parts[i].on), here) }
+    here.at.y -= FEET
+    return here
 }
 
 /// How high the joint of an armor stand's head is over its feet, and that of a small one: up to 1.19.3 a mob's parts are what stands nobody sees wear (`puppets`).
@@ -242,13 +255,17 @@ pub fn joints(all: List<Bone>) -> List<Vec> {
     return out
 }
 
-/// How the head of an armor stand wears a model: in a game that draws it from behind too (up to 1.14.4), in one that takes only square pictures for a model, and none
-/// without a box (up to 1.13.2), and in one that lights a stand without a size by the brightest place it would reach if it had one (from 1.16.2 on). What shines lies on
+/// How the head of an armor stand wears a model: in a game that draws it from behind too (up to 1.14.4), in one that takes only square pictures for a model, none
+/// without a box and no color (up to 1.13.2, `uncolored`), and in one that lights a stand without a size by the brightest place it would reach if it had one (from 1.16.2 on). What shines lies on
 /// something that has the same shape.
 pub const FROM_BEHIND: u32 = 2
 pub const FILLED: u32 = 4
 pub const BY_BOX: u32 = 8
 pub const SHINES: u32 = 16
+/// It is a boat, which more is said of (`Afloat`).
+pub const AFLOAT: u32 = 32
+// What has a game color a side by what the item says of its color.
+const TINTED: str = ",\"tintindex\":0"
 /// How much larger what shines is, so that it isn't in the very place of what it lies on. 1.16.5 draws what is farther away first, and shows either of two in one place.
 const OVER: f64 = 1.01
 
@@ -285,6 +302,91 @@ pub fn worn(made: List<(Bone, List<u8>)>, how: u32) -> List<(Bone, List<u8>)> {
     return out
 }
 
+/// `models` without a color of the item's own on them, as the games up to 1.13.2 get them, where a hurt mob has a picture of its own. Up to 1.10.2 such a color on a shield is that of its banner
+/// (`ItemColors`), and black without one.
+pub fn uncolored(models: own List<u8>) -> List<u8> ! String {
+    let text = String.from_utf8(models) else fail "the model is no text"
+    return text.replace(TINTED, "").to_bytes()
+}
+
+/// How the heads of armor stands wear a boat (`boats`). They are over it, on the head of who sits in it, and a model says how far below them it is: `lift` for one who rides, and `free`
+/// where nobody does. `seats` are how far ahead of the boat's middle the places are that one can sit in. The parts that move are there in `frames` poses of a round of `waves`.
+pub struct Afloat {
+    pub free: f64
+    pub lift: f64
+    pub seats: List<f64>
+    pub frames: usize
+    pub waves: List<Wave>
+    /// What the models of the parts are called, up to their numbers, and the picture of what keeps the water out, or nothing for a boat without an inside.
+    pub called: String
+    pub dry: String
+}
+
+/// The models of a boat: one of each bone with its boxes, which nobody wears, and behind them how those are worn: for nobody's boat the hull and then each other bone as it is at rest, and
+/// for each of the seats the hull and then each other bone in all of its poses.
+pub fn afloat(shape: Shape, names: List<String>, without: List<String>, picture: String, seen: Seen?, how: Afloat) -> List<List<u8>> ! String {
+    let made = try bones(shape, names, without, picture, seen)
+    var out = made.map(|m| m.1.copy())
+    if how.dry != "" { out[0] = try dry(out[0], shape, names, how.dry) }
+    // In another pose only how a bone is turned at its joint is another, and its boxes are where they were on it.
+    var held = List<List<Bone>>()
+    for frame in 0usize..how.frames.max(1) {
+        var posed = made.map(|m| m.0)
+        for (i, name) in names.enumerate() {
+            let at = shape.parts.position(|p| p.name == name) else fail "there is no {name} to row with"
+            var part = shape.parts[at].copy()
+            for axis in 0usize..3 {
+                if how.waves.any(|w| w.bone == i and w.axis == axis) { part.pose.turn[axis] = f32.nearest(swung(how.waves, i, axis, f64.nearest(frame) / f64.nearest(how.frames))) }
+            }
+            let (joint, turn) = shown_at(joined(stood(shape, part.on), placed(part)))
+            posed[i + 1].at = joint
+            posed[i + 1].turn = turn
+        }
+        held.push(posed)
+    }
+    for bone in 0usize..made.len() { out.push(hangs(held[0][bone], "{how.called}{bone}", how.free, 0.0)) }
+    for seat in how.seats {
+        out.push(hangs(held[0][0], "{how.called}0", how.lift, seat))
+        for bone in 1usize..made.len() { for pose in held { out.push(hangs(pose[bone], "{how.called}{bone}", how.lift, seat)) } }
+    }
+    return out
+}
+
+// The model `parent` of bone `b`, `lift` below the feet of the stand that wears it and `ahead` behind them.
+fn hangs(b: Bone, parent: String, lift: f64, ahead: f64) -> List<u8> {
+    // In a model up is up, and what is ahead of a boat is north.
+    let by = 16.0 / WORN
+    let at = [-b.at.x * by, (b.at.y - lift - JOINT) * by - RAISED, (ahead - b.at.z) * by]
+    // The turn of the bone from left, up and ahead to how a model has it, as a game takes it apart: around z first, and x last.
+    let t = times(times(around(2, -b.turn[2]), around(1, b.turn[1])), around(0, -b.turn[0]))
+    let turns = [atan2(-t.rows[5], t.rows[8]), asin(t.rows[2].max(-1.0).min(1.0)), atan2(-t.rows[1], t.rows[0])].map(|n| n * 180.0 / PI)
+    let size = b.scale / WORN
+    return "\{\"parent\":\"{parent}\",\"display\":\{\"head\":\{\"rotation\":{list(turns.to_list())},\"translation\":{list(at.to_list())},\"scale\":{list([size, size, size])}\}\}\}\n".to_bytes()
+}
+
+// `hull`, the model of a boat, with something that hides the water in it: a plane over its bottom, as high as its rim, in a picture that can hardly be seen. A game draws water last, and not where
+// something is before it.
+fn dry(hull: List<u8>, shape: Shape, names: List<String>, called: String) -> List<u8> ! String {
+    var (a, b) = (Vec { x: f64.INFINITY, y: 0.0, z: f64.INFINITY }, Vec { x: f64.NEG_INFINITY, y: f64.NEG_INFINITY, z: f64.NEG_INFINITY })
+    for (i, p) in shape.parts.enumerate() {
+        if names.contains(p.name) { continue }
+        let here = stood(shape, i)
+        for one in p.boxes {
+            for corner in 0usize..8 {
+                let v = shown(point(here, corner_of(one, corner)), 1.0)
+                b.y = b.y.max(v.y)
+                if p.name != "bottom" { continue }
+                a = Vec { x: a.x.min(v.x), y: 0.0, z: a.z.min(v.z) }
+                b = Vec { x: b.x.max(v.x), y: b.y, z: b.z.max(v.z) }
+            }
+        }
+    }
+    if a.x > b.x { fail "the boat has no bottom" }
+    a.y = b.y
+    let text = String.from_utf8(hull[..hull.len() - 3]) else fail "the model is no text"
+    return "{text.replace("\"particle\"", "\"1\":\"{called}\",\"particle\"")},\{\"from\":{written(a)},\"to\":{written(b)},\"faces\":\{\"up\":\{\"uv\":[0,0,16,16],\"texture\":\"#1\"\}\}\}]\}\n".to_bytes()
+}
+
 // What `part` hangs on, as far as the bone that is in: how it is turned there, and how much larger it is in all.
 fn hung(shape: Shape, part: usize, names: List<String>) -> (Turn, f64) {
     var (turn, scale, within) = (Turn { rows: NO_TURN }, 1.0f64, true)
@@ -301,7 +403,7 @@ fn hung(shape: Shape, part: usize, names: List<String>) -> (Turn, f64) {
 
 /// How the bones `names` move while the mob walks, by its animation. `pace` is what its model says of it (`walks.pace`). Every part that moves has to be a bone, or one
 /// of those in `without`. One that grows, as a nautilus's mouth does, stays as large as it is.
-pub fn walk_of(shape: Shape, names: List<String>, without: List<String>, walk: Animation, pace: Pace) -> Walk ! String {
+pub fn walk_of(shape: Shape, names: List<String>, without: List<String>, walk: Animation, pace: Pace, count: usize = POINTS) -> Walk ! String {
     let all = walk.tracks.filter(|t| t.what != What.Scale)
     for t in all { if not names.contains(t.part) and not without.contains(t.part) { fail "{t.part} moves while the mob walks, and is no bone" } }
     var out = Walk { round: f64(walk.length) * 20.0 / pace.faster, gain: pace.gain, rest: pace.rest, legs: pace.legs, clock: pace.clock, bones: [[]] }
@@ -309,10 +411,10 @@ pub fn walk_of(shape: Shape, names: List<String>, without: List<String>, walk: A
         var points = List<[f64; 6]>()
         let tracks = all.filter(|t| t.part == name)
         let (turn, scale) = hung(shape, shape.parts.position(|p| p.name == name) ?? 0, names)
-        for i in 0usize..(if tracks.is_empty() { 0 } else { POINTS }) {
+        for i in 0usize..(if tracks.is_empty() { 0 } else { count }) {
             var p = [0.0f64; 6]
             for t in tracks {
-                let v = t.value(walk.length * f32.nearest(i) / f32.nearest(POINTS))
+                let v = t.value(walk.length * f32.nearest(i) / f32.nearest(count))
                 match t.what {
                     Turn => {
                         if turn.rows != NO_TURN { fail "what {name} hangs on is turned, and it turns while the mob walks" }
@@ -337,16 +439,24 @@ pub fn walk_of(shape: Shape, names: List<String>, without: List<String>, walk: A
     return out
 }
 
+/// How they move while the mob is at something, by the clock from when that began. A client is told of a move every third tick, so it is read at each of those.
+pub fn act_of(shape: Shape, names: List<String>, without: List<String>, act: Animation) -> Walk ! String {
+    let ticks = f64(act.length) * 20.0
+    return try walk_of(shape, names, without, act, Pace { faster: 1.0, gain: 1.0, rest: 1.0, legs: 0.0, clock: 1.0 }, usize.wrap(i32.saturate((ticks / 3.0).ceil())).max(1))
+}
+
 /// What is known of a shape besides its models.
 pub struct Sheet {
     pub bones: List<Bone>
     pub walk: Walk = Walk {}
+    /// What the mob does once in a while, in the order of the numbers its data has for that, from 1 on.
+    pub acts: List<Walk> = []
 }
 
 /// The sheet of a mob: where its parts are joined, for whoever shows them, and how it walks. 1 byte how many bones, and for each: 1 byte the bone it hangs on, 1 byte how it
 /// moves, and nine f32: where its joint is, how it is turned, how much larger it is shown, and how far it reaches down and up. Behind them the walk: f32 how long a round
-/// is, or 0 and nothing more, four f32 of how strong and how fast it is, and for each bone 1 byte how many points, and six i16 for each.
-pub fn sheet_of(made: List<(Bone, List<u8>)>, walk: Walk) -> List<u8> {
+/// is, or 0 and nothing more, four f32 of how strong and how fast it is, and for each bone 1 byte how many points, and six i16 for each. Then 1 byte how many `acts`, each written as the walk.
+pub fn sheet_of(made: List<(Bone, List<u8>)>, walk: Walk, acts: List<Walk> = []) -> List<u8> {
     var w = Writer.new()
     w.u8(u8.wrap(made.len()))
     for (b, _) in made {
@@ -355,6 +465,8 @@ pub fn sheet_of(made: List<(Bone, List<u8>)>, walk: Walk) -> List<u8> {
         for n in [b.at.x, b.at.y, b.at.z, b.turn[0], b.turn[1], b.turn[2], b.scale, b.low, b.high] { w.f32(f32.nearest(n)) }
     }
     walk.write(mut w)
+    w.u8(u8.wrap(acts.len()))
+    for act in acts { act.write(mut w) }
     return w.into_bytes()
 }
 
@@ -372,7 +484,9 @@ pub fn read_sheet(bytes: own List<u8>) -> Sheet ! WireError {
         out.push(Bone { on: on, role: roles()[role], at: Vec { x: n[0], y: n[1], z: n[2] }, turn: [n[3], n[4], n[5]], scale: n[6], low: n[7], high: n[8] })
     }
     let walk = try Walk.read(mut r, out.len())
-    return Sheet { bones: out, walk: walk }
+    var acts = List<Walk>()
+    for _ in 0u8..(try r.u8()) { acts.push(try Walk.read(mut r, out.len())) }
+    return Sheet { bones: out, walk: walk, acts: acts }
 }
 
 fn corner_of(b: Cube, corner: usize) -> Vec {
@@ -589,7 +703,7 @@ fn faces_of(b: Cube, corners: List<Vec>, low: Vec, high: Vec, turn: Turn, size: 
         let straight = at[0].0 == at[1].0
         let uv = if straight { [at[0].0, at[0].1, at[2].0, at[2].1] } else { [at[3].0, at[3].1, at[1].0, at[1].1] }
         let more = if straight { "" } else { ",\"rotation\":90" }
-        out.push((now, "\"{SIDES[seen_as]}\":\{\"uv\":{list([uv[0], uv[1], uv[2], uv[3]])},\"texture\":\"#0\"{more},\"tintindex\":0\}"))
+        out.push((now, "\"{SIDES[seen_as]}\":\{\"uv\":{list([uv[0], uv[1], uv[2], uv[3]])},\"texture\":\"#0\"{more}{TINTED}\}"))
     }
     return out
 }
@@ -671,6 +785,13 @@ fn what_shines_is_a_little_larger_than_what_it_lies_on() ! String {
 }
 
 @test
+fn a_game_that_takes_no_color_of_an_item_gets_none() ! String {
+    let made = try bones(a_mob(), ["body"], [], "it", none)
+    let (tinted, plain) = (String.from_utf8(made[1].1.copy())!, String.from_utf8(try uncolored(made[1].1.copy()))!)
+    assert(tinted.contains("\"texture\":\"#0\",\"tintindex\":0\}") and plain.contains("\"texture\":\"#0\"\}") and not plain.contains("tint"), plain)
+}
+
+@test
 fn a_part_that_lies_flat_is_there() ! String {
     var mob = a_mob()
     mob.parts[3].boxes = [a_box([-1.0, 0.0, -1.0], [2.0, 0.0, 2.0])]
@@ -749,8 +870,10 @@ fn a_sheet_says_what_the_bones_are() ! Error {
     let made = match bones(a_mob(), ["body", "head", "right_leg"], [], "it", none) { ok(all) => all, err(e) => fail "{e}" }
     var bends = List<[f64; 6]>()
     for i in 0..4 { bends.push([f64(i) * 0.25, 0.0, -1.5, 0.0, f64(i) * 0.5, 0.0]) }
-    let walk = Walk { round: 8.5, gain: 2.5, bones: [[], [], bends, []] }
-    let sheet = match read_sheet(sheet_of(made, walk)) { ok(all) => all, err(e) => fail "{e}" }
+    let walk = Walk { round: 8.5, gain: 2.5, bones: [[], [], bends.copy(), []] }
+    let act = Walk { round: 60.0, gain: 1.0, rest: 1.0, legs: 0.0, clock: 1.0, bones: [[], bends, [], []] }
+    let sheet = match read_sheet(sheet_of(made, walk, [Walk {}, act])) { ok(all) => all, err(e) => fail "{e}" }
+    assert(sheet.acts.len() == 2 and sheet.acts[1].round == 60.0 and sheet.acts[1].at(1, 0.375) == sheet.walk.at(2, 0.375) and sheet.acts[1].at(2, 0.375) == none)
     let read = sheet.bones
     assert(read.len() == 4 and sheet.walk.round == 8.5 and sheet.walk.gain == 2.5 and sheet.walk.at(1, 0.5) == none)
     // Between two of its points it is between them, and behind the last comes the first.
@@ -811,4 +934,32 @@ fn the_angles_of_a_turn_make_the_same_turn() {
         let again = times(times(around(2, a[2]), around(1, a[1])), around(0, a[0]))
         for i in 0usize..9 { assert(is_near(t.rows[i], again.rows[i]), "{x} {y} {z}: {t.rows} and {again.rows}") }
     }
+}
+
+@test
+fn a_stand_wears_a_boat_below_its_feet_with_the_oars_in_each_pose() ! String {
+    // A boat of 16 by 28 with a rim 6 high, and an oar that hangs from it. Its front is where the picture of a mob has its face.
+    let boat = Shape {
+        parts: [
+            Part { name: "root", on: 0, pose: Pose { at: [0.0, 18.0, 0.0] }, boxes: [] },
+            Part { name: "bottom", on: 0, pose: Pose {}, boxes: [a_box([-8.0, 0.0, -14.0], [16.0, 3.0, 28.0])] },
+            Part { name: "side", on: 0, pose: Pose {}, boxes: [a_box([-8.0, -6.0, -14.0], [2.0, 6.0, 28.0])] },
+            Part { name: "oar", on: 0, pose: Pose { at: [9.0, -5.0, 3.0] }, boxes: [a_box([-1.0, 0.0, -5.0], [2.0, 2.0, 18.0])] },
+        ],
+        width: 64,
+        height: 64,
+    }
+    let how = Afloat { free: 0.6, lift: 0.9, seats: [0.0, 0.2], frames: 4, waves: [Wave { bone: 0, axis: 1, far: PI / 2.0, times: 1.0, from: -PI / 2.0, more: 0.0 }], called: "it/", dry: "water" }
+    let all = (try afloat(boat, ["oar"], [], "wood", none, how)).map(|m| String.from_utf8(m.copy())!)
+    // The hull and the oar themselves, both for nobody, and for each seat the hull and four oars.
+    assert(all.len() == 2 + 2 + 2 * 5)
+    // Over the bottom and as high as the rim is something that nobody sees and that keeps the water out.
+    assert(all[0].contains("\"1\":\"water\"") and all[0].contains(",\"faces\":\{\"up\":\{\"uv\":[0,0,16,16],\"texture\":\"#1\"\}\}\}]\}") and not all[1].contains("water"), all[0])
+    // A stand's head is 1.4385 up, what it wears is shown 0.625 as large, and in a model a block is 16.
+    let hull = |lift: f64, ahead: f64| "\{\"parent\":\"it/0\",\"display\":\{\"head\":\{\"rotation\":[0,0,0],\"translation\":{list([0.0, (0.0 - lift - JOINT) * 25.6 - RAISED, ahead * 25.6])},\"scale\":[1.6,1.6,1.6]\}\}\}\n"
+    assert(all[2] == hull(0.6, 0.0) and all[4] == hull(0.9, 0.0) and all[9] == hull(0.9, 0.2), "{all[2]} and {hull(0.6, 0.0)}")
+    // It begins at the middle of what the wave does, and goes a quarter to either side.
+    let turns = all[5..9].map(|m| m.split("\"rotation\":")[1].split(",\"translation\"")[0].copy())
+    assert(turns == ["[0,0,0]", "[0,-90,0]", "[0,0,0]", "[0,90,0]"], "{turns}")
+    if let ok(_) = afloat(boat, ["sail"], [], "wood", none, how) { panic("it has no sail") }
 }

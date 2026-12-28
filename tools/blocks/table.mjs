@@ -8,6 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
+import { outside } from './boxes.mjs'
 import { splitFrames } from '../../tests/harness/lib/framing.js'
 import { parsePacket } from '../../tests/harness/lib/protocol.js'
 import { capturedTags, tagGroups } from '../../tests/harness/lib/required-tags.js'
@@ -44,23 +45,6 @@ export function readFacts (file) {
     }
   }
   return states
-}
-
-/** The parts of the boxes `a` that lie in none of `b`. */
-export function outside (a, b) {
-  const cuts = k => [...new Set([...a, ...b].flatMap(x => [x[k], x[k + 3]]))].sort((x, y) => x - y)
-  const [X, Y, Z] = [0, 1, 2].map(cuts)
-  const has = (l, x, y, z) => l.some(c => x > c[0] && x < c[3] && y > c[1] && y < c[4] && z > c[2] && z < c[5])
-  const out = []
-  for (let i = 0; i + 1 < X.length; i++) {
-    for (let j = 0; j + 1 < Y.length; j++) {
-      for (let k = 0; k + 1 < Z.length; k++) {
-        const m = [(X[i] + X[i + 1]) / 2, (Y[j] + Y[j + 1]) / 2, (Z[k] + Z[k + 1]) / 2]
-        if (has(a, ...m) && !has(b, ...m)) out.push([X[i], Y[j], Z[k], X[i + 1], Y[j + 1], Z[k + 1]])
-      }
-    }
-  }
-  return out
 }
 
 const top = boxes => boxes.length ? Math.max(...boxes.map(b => b[4])) : 0

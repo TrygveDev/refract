@@ -110,6 +110,14 @@ fn every_older_client_sees_a_cushion_and_can_hit_it() ! Error {
         // A falling block has to come again for it.
         assert((dyed[0].0 == "entity_destroy") == (client < 762), "{client}: {dyed}")
 
+        // With the pack the cushion itself is there. What it was shown as is hidden, and can still be hit.
+        var hide = Writer.new()
+        hide.varint(CUSHION)
+        for n in [0u8, 0, 0x20, 0xff] { hide.u8(n) }
+        let hidden = try down(mut t, client, "entity_metadata", hide)
+        assert(not hidden.is_empty() and (hidden[0].0 == "entity_destroy") == (client < 762), "{client}: {hidden}")
+        for id in ids { assert((try hit(mut t, client, id)) == CUSHION, "{client}: {id} once it is hidden") }
+
         var gone = Writer.new()
         gone.varint(1)
         gone.varint(CUSHION)
@@ -162,6 +170,41 @@ fn carpets_lie_a_pixel_apart_where_no_display_is() ! Error {
         assert(held == [far, 0.0, far, 1.0, far, 2.0, far, 3.0], "{client}: {held}")
     }
     assert((try heights(762)) == [0.0])
+}
+
+// A game draws no shadow of what isn't seen. On a fence the one of a falling block would lie on the ground below.
+@test
+fn a_cushion_throws_no_shadow() ! Error {
+    for client in [47, 107, 210, 340, 404, 578, 754, 758, 761] {
+        var atlas = Atlas.new(protocols(), packet_names, step_between)
+        var t = try Translator.new(mut atlas, client, SERVER, Mode.Strict)
+        t.set_state(State.Play)
+        var w = Writer.new()
+        w.varint(CUSHION)
+        w.i64(1)
+        w.i64(2)
+        w.varint(kind_of("cushion"))
+        for at in [8.5, 64.0, -2.5] { w.f64(at) }
+        for _ in 0..5 { w.u8(0) }
+        var out = Output.new()
+        _ = t.clientbound(id_of(SERVER, Bound.Clientbound, "spawn_entity"), w.into_bytes(), mut out)
+        var told = 0
+        for p in out.to_client {
+            if packet_names(client, State.Play, Bound.Clientbound)[usize.wrap(p.id)] != "entity_metadata" { continue }
+            var r = Reader.new(out.body(p).copy())
+            _ = try r.varint()
+            // The flags are entry 0, a byte. 1.8 has the kind and the place in one, and up to 1.16.1 a stand burns, unseen.
+            let data = r.rest()
+            let ahead = if client == 47 { 1usize } else { 2usize }
+            var hidden = false
+            for i in ahead..data.len() {
+                if (data[i] == 0x20 or data[i] == 0x21) and data[i - ahead..i].all(|b| b == 0) { hidden = true }
+            }
+            assert(hidden, "{client}: {data}")
+            told += 1
+        }
+        assert(told > 1, "{client}: {told}")
+    }
 }
 
 @test

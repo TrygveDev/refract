@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { itemReport, protocolsOf, saidOf, versions } from '../lib/item-report.js'
 import { FACTS, heldBack, itemName, kind, places } from '../lib/item-kinds.js'
-import { stacks, strangeEgg, wrongBar } from '../lib/item-sweep.js'
+import { differences, neverWears, stacks, strangeEgg, wrongBar } from '../lib/item-sweep.js'
 
 test('neighbouring protocols are one range of versions', () => {
   assert.equal(versions([47]), '1.8 to 1.8.9')
@@ -36,6 +36,36 @@ test('a stand-in\'s durability bar is as long as the real one', () => {
   assert.ok(wrongBar('copper_pickaxe', 189, 'iron_pickaxe', 189), 'nearly broken, and shown with a quarter left')
   assert.ok(wrongBar('brush', 1, 'shears', 0), 'worn, and shown as new')
   assert.equal(wrongBar('wolf_armor', 5, 'iron_horse_armor', 5), null, 'shown as something that has no bar')
+})
+
+test('a stand-in that never wears out is wrong only for what does', () => {
+  const wear = (item, shown, lasts) => differences(item, shown, 340, undefined, lasts).filter(([kind]) => kind === 'wear').map(([, detail]) => detail)
+  // Raw iron is a sword with a picture with the pack on 1.9 to 1.13.2, and that one has no bar, as raw iron has none.
+  assert.deepEqual(wear('raw_iron', 'diamond_sword', true), [])
+  assert.deepEqual(wear('raw_iron', 'diamond_sword', false), ['wears for nothing'])
+  assert.equal(wrongBar('raw_iron', 0, 'diamond_sword', 7, true), null)
+  // New boots have no bar either. Worn ones do, and it has to be there and as long as the real one.
+  assert.deepEqual(wear('netherite_boots', 'leather_boots', true), [])
+  assert.equal(wrongBar('netherite_boots', 240, 'leather_boots', 32, true), 'no durability bar')
+  assert.equal(wrongBar('netherite_boots', 240, 'leather_boots', 32), null)
+  assert.equal(wrongBar('netherite_boots', 240, 'leather_boots', 60), '481 uses shown as 65')
+  const tag = value => ({ nbtData: { type: 'compound', name: '', value } })
+  assert.equal(neverWears(340, tag({ Unbreakable: { type: 'byte', value: 1 } })), true)
+  assert.equal(neverWears(404, tag({ Damage: { type: 'int', value: 3 } })), false)
+  assert.equal(neverWears(340, {}), false)
+  assert.equal(neverWears(774, { components: [{ type: 'unbreakable' }] }), true)
+})
+
+test('what the pack changes in how an item is used is said beside what it is without it', () => {
+  const fault = (item, name, detail) => ({ class: name, item, variant: 'plain', nr: 0, detail })
+  const rows = [['raw_iron', { native: false, shown: 'iron_ingot' }], ['spyglass', { native: false, shown: 'stick' }], ['shield', { native: true, shown: 'shield' }]]
+  const report = { protocol: 340, sent: 3, rows, faults: [fault('spyglass', 'stack', '1 as 64')], pack: { rows, faults: [fault('raw_iron', 'stack', '64 as 1'), fault('raw_iron', 'use', 'nothing as guard')] } }
+  const page = itemReport([report, { ...report, protocol: 778, faults: [], pack: undefined }], rows.map(([item]) => ({ item, variant: 'plain' })), () => null)
+  assert.match(page, /\| Used alike \| With the pack \|/)
+  assert.match(page, /\| 1\.12\.2 \| 2 \| 2 \| 2 \|/)
+  assert.match(page, /\| 26\.4 \| 2 \| 3 \| 3 \|/, 'where there is no pack both are the same')
+  assert.match(page, /only without the pack:\n\n.*\n.*\n\| `raw_iron` \| 64 as 1, nothing as guard \| 1\.12\.2 \|/)
+  assert.match(page, /only with it:\n\n.*\n.*\n\| `spyglass` \| 1 as 64 \| 1\.12\.2 \|/)
 })
 
 test('the sweep has every item once as it is, and no air', () => {

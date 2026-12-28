@@ -9,6 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { startCalcite } from '../lib/backend.js'
 import { cli, run, writeJson } from '../lib/cli.js'
+import { sameChunks, toldChunks } from '../lib/evening/chunks.js'
 import { FLOOR, PORTAL, homeOf } from '../lib/evening/player.js'
 import { machineLoad, profiled, sampleProcess, watchProcess } from '../lib/evening/measure.js'
 import { growing, summarize, told } from '../lib/evening/summary.js'
@@ -29,8 +30,10 @@ const USAGE = `usage: node bin/evening.js --task <name> [options]
   --clients <a,b,..>  their versions, in turn. Default 1.8.9,1.12.2,1.16.5,1.20.1,1.21.1,1.21.8,26.4.1
   --minutes <n>       how long they play, default 8
   --stay <seconds>    how long a player stays before leaving for some seconds, default 240
-  --only <a,b,..>     only some of build, chest, fight, stroll, fly, land, nether, and two that nobody does otherwise: shaft, from the
-                      village down to y 12, and sky, with an elytra down from y 300
+  --only <a,b,..>     only some of build, chest, fight, stroll, fly, land, nether, and three that nobody does otherwise: die, shaft, from
+                      the village down to y 12, and sky, with an elytra down from y 300
+  --apart <blocks>    the houses are so far from each other, such as 320, that nobody sees another player, and each has a street of its own
+  --chunks            say how many of the chunks somebody of the same version had got before with the same bytes
   --town              not the usual evening: everybody takes the pack with the newer textures, and runs through a town of
                       newer blocks, teleports out and comes back
   --packs             everybody takes the pack with the newer textures, which an owner has on from the start. Without this it is off
@@ -68,8 +71,8 @@ async function letInMobs (server, count) {
   for (let i = 0; i < count; i++) await server.order(`summon minecraft:${PEACEFUL[i % PEACEFUL.length]} ${(i * 29) % 81 - 40}.5 ${FLOOR + 1} ${(i * 53) % 81 - 40}.5 {PersistenceRequired:1b}`)
 }
 
-/** A village in the sky: a floor with a house's place and a chest for each player, and a way to the Nether. */
-async function buildVillage (server, players) {
+/** A village in the sky: a floor with a house's place and a chest for each player, and a way to the Nether. With `apart` each house has a floor of its own. */
+async function buildVillage (server, players, apart) {
   for (const rule of ['keep_inventory true', 'mob_griefing false', 'advance_time true']) await server.order(`gamerule minecraft:${rule}`)
   await server.order(`forceload add ${-HALF - 1} ${-HALF - 1} ${HALF} ${HALF}`)
   const fill = (a, b, block) => server.order(`fill ${a.join(' ')} ${b.join(' ')} minecraft:${block}`)
@@ -79,9 +82,19 @@ async function buildVillage (server, players) {
   // Light, so that only the zombies a player asks for come.
   for (let x = -40; x <= 40; x += 9) for (let z = -40; z <= 40; z += 9) await server.order(`setblock ${x} ${FLOOR} ${z} minecraft:sea_lantern`)
   for (let n = 0; n < players; n++) {
-    const h = homeOf(n)
+    const h = homeOf(n, apart)
+    const around = `${h.x - HALF} ${h.z - 4} ${h.x + HALF} ${h.z + 7}`
+    if (apart) {
+      await server.order(`forceload add ${around}`)
+      for (let ms = 0; ; ms += 500) {
+        try { await fill([h.x - HALF, FLOOR, h.z - 4], [h.x + HALF, FLOOR, h.z + 7], 'stone_bricks'); break } catch (e) { if (ms > 60000) throw e; await sleep(500) }
+      }
+      for (let x = h.x - 45; x <= h.x + 45; x += 9) await server.order(`setblock ${x} ${FLOOR} ${h.z + 1} minecraft:sea_lantern`)
+    }
     const items = ['stone 40', 'oak_log 32', 'iron_ingot 12', 'copper_ingot 20', 'resin_brick 16', 'pale_oak_planks 30'].map((s, i) => { const [id, count] = s.split(' '); return `{Slot:${i === 5 ? 9 : i}b,id:"minecraft:${id}",count:${count}}` })
     await server.order(`setblock ${h.x} ${h.y} ${h.z - 2} minecraft:chest[facing=south]{Items:[${items}]}`)
+    // From now on it is there while its player is.
+    if (apart) await server.order(`forceload remove ${around}`)
   }
   const { x, y, z } = PORTAL
   await fill([x - 1, y - 1, z], [x + 2, y + 3, z], 'obsidian')
@@ -102,7 +115,7 @@ async function buildTown (server) {
 run(async () => {
   const { values } = cli(USAGE, {
     task: { type: 'string' }, slot: { type: 'string' }, players: { type: 'string', default: '10' }, first: { type: 'string', default: '0' }, clients: { type: 'string', default: '1.8.9,1.12.2,1.16.5,1.20.1,1.21.1,1.21.8,26.4.1' },
-    minutes: { type: 'string', default: '8' }, stay: { type: 'string', default: '240' }, only: { type: 'string' }, view: { type: 'string', default: '8' }, 'per-process': { type: 'string', default: '6' },
+    minutes: { type: 'string', default: '8' }, stay: { type: 'string', default: '240' }, only: { type: 'string' }, apart: { type: 'string' }, chunks: { type: 'boolean', default: false }, view: { type: 'string', default: '8' }, 'per-process': { type: 'string', default: '6' },
     rest: { type: 'string', default: '45' }, steady: { type: 'string' }, town: { type: 'boolean', default: false }, packs: { type: 'boolean', default: false }, among: { type: 'string', default: '0' }, settings: { type: 'string', default: '' }, record: { type: 'boolean', default: false }, weigh: { type: 'boolean', default: false }, count: { type: 'string' }, against: { type: 'string' }, crowd: { type: 'string', default: '0' }, perf: { type: 'string' }, xlate: { type: 'string' }, 'at-once': { type: 'boolean', default: false }, 'no-plugin': { type: 'boolean', default: false }, out: { type: 'string' }, plugin: { type: 'string' }, calcite: { type: 'string' }, 'log-dir': { type: 'string' }
   })
   const dir = values['log-dir'] || path.join(cacheRoot(), 'evening', String(Date.now()))
@@ -111,6 +124,8 @@ run(async () => {
   const players = Number(values.players)
   if (!(players >= 1 && players <= MOST)) throw new Error(`Use 1 to ${MOST} players`)
   const first = Number(values.first)
+  const apart = values.apart ? Number(values.apart) : undefined
+  if (apart !== undefined && !(apart >= 100 && apart % 16 === 0)) throw new Error('--apart is a multiple of 16 from 112 on')
   const protocols = values.clients.split(',').map(v => toProtocol(v.trim()))
   if (values['no-plugin'] && protocols.some(p => p !== 779)) throw new Error('Without Refract only 26.4.1 can join: --clients 26.4.1')
   if (values.weigh && !protocols.slice(0, players).includes(779)) throw new Error('--weigh needs a 26.4.1 player to record: --clients 26.4.1,... or more --players')
@@ -130,7 +145,7 @@ run(async () => {
   try {
     const server = new ServerView(backend, 'Nobody')
     server.patience = 60000
-    await buildVillage(server, first + players)
+    await buildVillage(server, first + players, apart)
     if (values.town) await buildTown(server)
     await letInMobs(server, Number(values.among))
     if (packs) {
@@ -158,7 +173,7 @@ run(async () => {
         })
         workers.push(child)
       }
-      workers.at(-1).send({ player: { n: first + n, protocol: protocols[n % protocols.length], port: backend.port, stay: Number(values.stay), only: values.town ? ['town'] : values.only?.split(','), packs, record: n === protocols.indexOf(779) ? visitsIn : null } })
+      workers.at(-1).send({ player: { n: first + n, protocol: protocols[n % protocols.length], port: backend.port, stay: Number(values.stay), only: values.town ? ['town'] : values.only?.split(','), apart, chunks: values.chunks, packs, record: n === protocols.indexOf(779) ? visitsIn : null } })
       if (!values['at-once']) await sleep(1500)
     }
     // Their first join is a time of its own: what they need then, they need once.
@@ -197,6 +212,10 @@ run(async () => {
   report.faults = text.filter(l => /refract/i.test(l) && /WARN|ERROR|error|fault/.test(l)).slice(0, 200)
   report.overBudget = overBudget(text)
   if (lines.length) fs.writeFileSync(path.join(dir, 'players.log'), lines.join(''))
+  if (values.chunks) {
+    report.chunks = sameChunks(report.people)
+    for (const p of report.people) delete p.chunks
+  }
   report.summary = summarize(report)
   if (values.weigh) {
     // The longest visit says the most.
@@ -214,7 +233,7 @@ run(async () => {
     }
   }
   writeJson(values.out || path.join(dir, 'report.json'), report)
-  for (const l of told(report.summary)) log(l)
+  for (const l of [...told(report.summary), ...report.chunks ? toldChunks(report.chunks) : []]) log(l)
   log(`on ${report.machine}`)
   for (const l of report.perf ?? []) log(l)
   log(`in ${dir}`)

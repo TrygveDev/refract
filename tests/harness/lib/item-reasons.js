@@ -4,16 +4,19 @@ const NOT_HELD_BACK = 'Up to 1.12.2 the game says nothing to the server of a blo
   'So it is an item, which the game lets be used anywhere. The block shows up when the server has answered.'
 const AS_ITEM = /_dye$|^(apple|blaze_powder|blaze_rod|bone|bone_meal|cocoa_beans|flint|glowstone_dust|ink_sac|lapis_lazuli|nether_wart|rabbit_hide|stick|sugar_cane|wheat)$/
 const PLACED = /candle$|lantern$|campfire$|_rod$|coral(_fan)?$|roots$|vines$|sprouts$|_bud$|dripleaf$|petals$|_dry_grass$|_fungus$|_berries$|^(ice_crystal|light|scaffolding|pointed_dripstone|sculk_vein|glow_lichen|leaf_litter|spore_blossom|amethyst_cluster|pale_hanging_moss|resin_clump|wildflowers|cactus_flower|shelf_mushroom|wither_rose|sulfur_spike|icicle)$/
+const A_SWORD = 'A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go.'
 const REASONS = [
-  ['places', /_cushion$/, /_carpet$/, 'Looks like one, and there is one of each color. The carpet is gone when the server has answered.'],
-  ['kind', /_cushion$/, /_carpet$/, 'Looks like one, and there is one of each color. An armor stand is put down the same way, but all 16 would look alike.'],
-  ['stack', /_cushion$/, /_carpet$/, 'Nothing colored has a limit of 16. The server takes the rest back.'],
+  ['places', /_cushion$/, /_carpet$/, 'Looks like one, and there is one of each color. The carpet is gone when the server has answered. With the pack it is an armor stand from 1.14 on, which only the server puts down.'],
+  ['kind', /_cushion$/, /_carpet$/, 'Looks like one, and there is one of each color. An armor stand is put down the same way, but without the pack all 16 would look alike.'],
+  ['stack', /_cushion$/, /_carpet$/, 'Nothing colored has a limit of 16. The server takes the rest back. With the pack it is an armor stand from 1.14 on, which has that limit.'],
+  ['*', /^shelf_mushroom$/, /^rabbit_hide$/, NOT_HELD_BACK + ' From 1.13 on a tripwire hook could go where it does, but the game sets a new one right in the same moment, so a real hook would flash there.'],
   ['places', PLACED, AS_ITEM, NOT_HELD_BACK],
   ['kind', PLACED, AS_ITEM, NOT_HELD_BACK],
   ['*', /^(brown|black|blue|white)_dye$/, /^(cocoa_beans|ink_sac|lapis_lazuli|bone_meal)$/, 'This was the dye before 1.14.'],
   ['kind', /_bundle$|^bundle$/, /^saddle$/, 'Leather, one to a slot, and nothing happens when it is used.'],
   ['kind', /azalea$/, /_leaves$/, 'The block is shown as leaves too.'],
-  ['*', /_chain$|^(sniffer_egg|decorated_pot)$/, /^(nether_brick_fence|.*_mushroom_block|terracotta)$/, 'The block is shown as this too. It is at least as big as the real one, because the server puts a player back who walks into more than they see.'],
+  ['*', /_chain$/, /^nether_brick_fence$/, 'The block is shown as this too on 1.8. From 1.9 on it is iron bars, once the server has answered.'],
+  ['*', /^(sniffer_egg|decorated_pot)$/, /_mushroom_block$|^terracotta$/, 'The block is shown as this too. It is at least as big as the real one, because the server puts a player back who walks into more than they see.'],
   ['kind', /^mangrove_propagule$/, /_sapling$/, 'It is a sapling.'],
   ['kind', /^(ice_crystal|icicle|sulfur_spike)$/, /^(amethyst_cluster|pointed_dripstone)$/, 'The same shape.'],
   ['kind', /^totem_of_undying$/, /^golden_horse_armor$/, 'Gold, one to a slot, and nothing happens when it is used.'],
@@ -24,7 +27,8 @@ const REASONS = [
   ['kind', /shulker_box$/, /_terracotta$/, 'Its color, as the block has it, so that a player who sorts by color takes the right one. Any other block opens as little in the hand.'],
   ['stack', /shulker_box$/, /_terracotta$/, 'No block of the time has a limit of one. The server doesn\'t let two of them stay together.'],
   ['*', /^shield$/, /_sword$/, '1.8 guards with a sword.'],
-  ['use', /_spear$|^(trident|mace)$/, /_sword$/, 'A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go.'],
+  ['use', /_spear$/, /_sword$/, A_SWORD + ' Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so nothing the game itself holds up would do.'],
+  ['use', /^(trident|mace)$/, /_sword$/, A_SWORD],
   ['use', /^(goat_horn|brush)$|bundle$/, /./, 'The game repeats the use while the button is down, and the server hears when it is let go.'],
   ['stack', /^(powder_snow|sulfur_cube)_bucket$/, /^bucket$/, 'Every other bucket pours something out or is drunk.'],
   ['stack', /^goat_horn$/, /^bone$/, 'What has a limit of one then is a tool, is worn, or is ridden. The server doesn\'t let two of them stay together.'],

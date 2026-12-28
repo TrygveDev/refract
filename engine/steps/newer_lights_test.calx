@@ -16,6 +16,11 @@ const BULB: i32 = 34975
 const BERRIES: i32 = 35723
 const ROD: i32 = 35450
 const STONE: i32 = 1
+const GLOWSTONE: i32 = 9099
+// Glow lichen on the ground.
+const LICHEN: i32 = 10540
+// One that burns.
+const CAMPFIRE: i32 = 25066
 
 /// What the host is asked for after a packet.
 struct Asked {
@@ -101,6 +106,115 @@ fn up_to_1_13_2_the_chunks_come_anew_once_a_second() {
         assert(second(mut t, client).chunks.is_empty(), "{client}")
         // A rod shines for them whatever they are told.
         t.clock(500)
-        assert(put(mut t, client, 8, 8, ROD).chunks.is_empty(), "{client}")
+        assert(put(mut t, client, 12, 12, ROD).chunks.is_empty(), "{client}")
+    }
+}
+
+// A section of the chunk 0, 0 in which `n` blocks become `state`.
+fn many(t: mut Translator, client: i32, n: i32, state: i32) -> Asked {
+    var w = Writer.new()
+    w.i64(4)
+    w.varint(n)
+    for i in 0..n { w.varlong((i64(state) << 12) | i64(i << 4)) }
+    return told(mut t, client, "multi_block_change", w)
+}
+
+@test
+fn a_glow_goes_with_the_block() {
+    for client in protocols() {
+        // The later ones are told the light, and work it out from what they know.
+        let old = client <= 404
+        for state in [BERRIES, LICHEN] {
+            var t = translator(client)
+            t.clock(100)
+            _ = put(mut t, client, 8, 8, state)
+            t.clock(200)
+            assert(put(mut t, client, 8, 8, 0).chunks.contains((0, 0)) == old, "{client} {state}")
+            t.clock(300)
+            // Once.
+            assert(put(mut t, client, 8, 8, 0).chunks.is_empty(), "{client} {state}")
+        }
+        if not old { continue }
+        // Among others that go, and not for stone.
+        var t = translator(client)
+        _ = put(mut t, client, 0, 1, BERRIES)
+        _ = put(mut t, client, 8, 8, STONE)
+        t.clock(400)
+        assert(put(mut t, client, 8, 8, 0).chunks.is_empty(), "{client}")
+        t.clock(500)
+        assert(many(mut t, client, 16, 0).chunks.is_empty(), "{client}")
+        var w = Writer.new()
+        w.i64(4)
+        w.varint(2)
+        for at in [0x016, 0x886] { w.varlong(i64(at)) }
+        assert(told(mut t, client, "multi_block_change", w).chunks.contains((-1, 0)), "{client}")
+    }
+}
+
+@test
+fn a_new_floor_of_lamps_lights_the_chunks_beside_it() {
+    for client in [47, 107, 340, 404, 477, 754] {
+        let old = client <= 404
+        var t = translator(client)
+        // A few go as a list, and the client works out their light by itself. Stone gives none.
+        for (now, n, state) in [(100i64, 63, GLOWSTONE), (200, 256, STONE)] {
+            t.clock(now)
+            _ = many(mut t, client, n, state)
+            t.clock(now + 50)
+            assert(second(mut t, client).chunks.is_empty(), "{client}: {n}")
+        }
+        t.clock(300)
+        // The chunk itself comes by another step.
+        assert(not many(mut t, client, 256, GLOWSTONE).chunks.contains((1, 1)), "{client}")
+        let late = second(mut t, client).chunks
+        assert(late.len() == (if old { 8usize } else { 0usize }) and not late.contains((0, 0)), "{client}: {late.len()}")
+        t.clock(400)
+        assert(second(mut t, client).chunks.is_empty(), "{client}")
+    }
+}
+
+// The player of 1.8 stands in the middle of a chunk, 70 blocks up, `x` blocks from its west side.
+fn stands(t: mut Translator, client: i32, x: f64) {
+    let id = packet_names(client, State.Play, Bound.Serverbound).position(|p| p == "position")!
+    var w = Writer.new()
+    for v in [x, 70.0, 8.5] { w.f64(v) }
+    w.u8(1)
+    var out = Output.new()
+    _ = t.serverbound(i32.wrap(id), w.into_bytes(), mut out)
+    for p in out.problems { panic("{client}: {p.message}") }
+}
+
+@test
+fn on_1_8_what_is_near_the_player_keeps_its_light() {
+    for client in [47, 107, 340] {
+        var t = translator(client)
+        t.clock(100)
+        assert(put(mut t, client, 8, 8, CAMPFIRE).chunks.len() == 5usize, "{client}")
+        // Six blocks away the game leaves it alone.
+        stands(mut t, client, 14.5)
+        for now in [200i64, 300, 400] {
+            t.clock(now)
+            assert(second(mut t, client).chunks.is_empty(), "{client} at {now}")
+        }
+        // At five it comes again every five seconds, and once more after the player has gone.
+        stands(mut t, client, 13.5)
+        var sent = List<i64>()
+        for i in 0..16 {
+            let now = 500 + i64(i) * 20
+            if i == 12 { stands(mut t, client, 30.5) }
+            t.clock(now)
+            let chunks = second(mut t, client).chunks
+            if not chunks.is_empty() { sent.push(now) }
+            assert(chunks.is_empty() or (chunks.len() == 5usize and chunks.contains((0, 0)) and chunks.contains((1, 0))), "{client}: {chunks}")
+        }
+        assert(sent == (if client == 47 { [500i64, 600, 700, 800].to_list() } else { [] }), "{client}: {sent}")
+        // Without the campfire there is nothing to lose, once its own light is gone.
+        stands(mut t, client, 8.5)
+        t.clock(2000)
+        assert(put(mut t, client, 8, 8, STONE).chunks.len() == 5usize, "{client}")
+        for now in [2100i64, 2200, 2300] {
+            t.clock(now)
+            assert(second(mut t, client).chunks.is_empty(), "{client} at {now}")
+        }
     }
 }

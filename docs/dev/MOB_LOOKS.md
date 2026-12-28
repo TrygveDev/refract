@@ -7,6 +7,7 @@ newer sees the real mob instead: its shape, its picture, the way it turns and wa
 - [What a mob looks like](#what-a-mob-looks-like): made on the server, the same for everything that shows it
 - [How it is shown](#how-it-is-shown): with item displays, from 1.19.4
 - [On armor stands](#on-armor-stands): from 1.9 to 1.19.3
+- [Boats](#boats): on the head of whoever sits in them, from 1.9
 - [Adding a mob](#adding-a-mob)
 - [What differs from the real mob](#what-differs-from-the-real-mob)
 - [What it costs](#what-it-costs)
@@ -25,6 +26,7 @@ What a mob looks like and how that is shown are kept apart. The first half knows
 | Showing | `engine/likeness.calx` | Follows the mobs a client is told of, hides the stand-ins and shows displays |
 | | `engine/likeness_gear.calx` | What a mob wears that is drawn over it: which of it the pack has |
 | | `engine/puppets.calx` | Shows the parts on the heads of armor stands, for the games without displays |
+| | `engine/boats.calx` | Shows the boats of newer woods, and the chest in a boat where the game knows none |
 | | `plugin/wakes.calx` | Has the engine go on when no packet comes |
 | | `plugin/sheets.calx` | Reads the sheets from the server's disk when the first player needs them |
 | | `engine/alike.calx` | Has only the first of many packets that are alike go through all steps |
@@ -120,6 +122,10 @@ only grows, as a nautilus does a little when it swims, stays as large as it is.
 
 Some move **by the clock**, also while they stand: a nautilus swims, the rods of a breeze go round (its `setupAnim` calls `apply` and not `applyWalk`), and the tentacles of a happy ghast dangle. What moves of them is told anew every three ticks.
 
+**At a chest** a copper golem gets something, finds nothing, puts something in or can't, and the server says which (`CopperGolemState`). Each is an animation of three seconds that goes on as long as the server says so. They are `acts` in `SHAPES`,
+and `acts` in `TYPES` names where the mob's data has the number. `bones.act_of` reads one point for every three ticks, as the client is told no more often. It comes on top of how the golem stands and walks. While it is at nothing it turns its head around once in 210 to 250 ticks, which its own game does without a word from the server (`RESTING` in
+`engine/likeness.calx`). The sound of that isn't played.
+
 **In waves.** Many mobs have no animation, but code that turns a part by a sine: the wings of a bee and a phantom, the legs of a strider, the tail of a fish. `waves` in `SHAPES` says that in numbers: how long a round is, how strong the
 mob's speed makes it (`gain`) and how strong it is at least (`rest`), whether steps (`legs`) or ticks (`clock`) bring it on, and for each part around which axis, how far, how often in a round, from where in it, and what is always there.
 `walks.waving` makes the same 16 points of it as of an animation. The numbers are those of the model's `setupAnim`, with y going down and z to the back.
@@ -165,6 +171,10 @@ One that is `dyed` has the color of its mob's collar, and a model for each of th
 
 **Red.** A mob that is hurt has seven tenths of its color and three of red (`OverlayTexture`). A game can mix a color into a model, but that only makes it darker: enough for a light mob, and hardly seen on a warden. So those in `DARK`
 in `mobs.js` have models in that red behind their own, and so have all of them up to 1.13.2, whose games mix no color into them at all. A picture that is painted for this keeps its width and height (`repaint` in `picture.calx`), because the model goes by them.
+
+**A cushion** is no mob, but it is shown the same way: one part, with a look for each of its sixteen colors. It has no head and lies one of four ways (`lies` in `likeness.calx`), and nobody steers it, so who sits on it sees
+it too. It counts as one of the mobs near the player, so of a hall full of them the farthest are carpets. The carpets that stand in for it stay where they are for the crosshair, and nobody sees them. A game draws a falling block even when it is told to be invisible, so before 1.19.4 they turn into barriers, which no game
+draws (`cushions.hide`).
 
 **What it wears.** A happy ghast's harness, a nautilus's saddle and armor, a wolf's armor and a strider's saddle are layers too: `GEAR` in `mobs.js` has each with its slot, its item, its picture and the shape Mojang has for it, and `Mob.gear` those a mob can wear. The server says
 what a mob wears (`entity_equipment`). When that changes, the mob is shown anew with those layers over its own. They don't turn red when the mob is hurt, just as in the newest game. Only grown mobs wear something, and only a mob that is `like` a `mount` in `TYPES` is
@@ -227,7 +237,7 @@ times as large at most, so a mob with a part that would have to be larger can't 
 
 | Games | What is different in their packs |
 |---|---|
-| 1.9 to 1.13.2 | An item's look goes by how worn it is (`tools/textures/worn.js`), and each part has a second model in red. Pictures have to be square, so they are filled up with nothing. The models are on the items with the most room, but never on a helmet, which a stand wears as armor whatever its model is, nor on armor of leather, which the game colors brown |
+| 1.9 to 1.13.2 | An item's look goes by how worn it is (`tools/textures/worn.js`), and each part has a second model in red. Pictures have to be square, so they are filled up with nothing. No side says that the item colors it (`uncolored`): up to 1.10.2 a shield would, as its banner is, and black without one. The models are on the items with the most room, but never on a helmet, which a stand wears as armor whatever its model is, nor on armor of leather, which the game colors brown. What finds no room there goes on a pair of elytra (`SPARE` in `mobs.js`) |
 | 1.9 to 1.14.4 | What a stand wears is drawn from behind too. So a flat box has one side only (`from_behind`), or the two show in stripes |
 | 1.9 to 1.16.1 | What a stand wears is as bright as the place it looks from, which is its feet if it has no size |
 | 1.16.2 to 1.19.3 | It is as bright as the brightest place the stand would reach if it had a size |
@@ -259,6 +269,29 @@ stands until another is three blocks nearer (`STAYS`), so that nothing changes b
 
 **When the pack goes**, because another plugin sends one of its own, each mob is its stand-in again, and itself once the player has both packs in one.
 
+## Boats
+
+A boat is no mob. Its player's own game moves it before the server knows, a game draws it although it is told to be invisible, and it has to be a boat of that game's, or nobody could row it. So [`boats.calx`](../../engine/boats.calx) has a way of its own, the same in every game from 1.9 on.
+
+**The stand-in is hidden by how it rocks.** A boat that was hit leans over as far as its damage says, for as many ticks as it is told. It is told a damage without an end, for ever, and a boat that leans over endlessly far is drawn nowhere, with its oars and with what keeps
+the water out of it. Its box stays, so it is rowed, hit, clicked and stood on as ever, and its shadow stays too. The number is infinity and not NaN: up to 1.14.4 the graphics card turns the boat, and one from NVIDIA draws it all the same with that.
+
+**Armor stands wear the boat** (`bones.afloat`): one the hull, one for each oar, and one the chest. The shape and the pictures come out of Minecraft's own client as a mob's do, and how the oars go round is `AbstractBoat.animatePaddle` in eight poses (`PADDLES` in `mobs.js`).
+
+| | Where the stands are | Which way they stand |
+|---|---|---|
+| A player sits in it | On that player's head. The client has them there itself, in each picture it draws, so they are where the boat is, also in the boat its own player rows ahead of the server | A stand on somebody's head stands as they sit, and who sits in a boat sits its way. That holds as long as the stand's own head is turned less than 50 degrees from it, so that one is told each 10, and where the boat will face in some ticks (`AHEAD`): one that turns as fast as it can does 10 in a tick, and a head comes behind by the ticks the client takes to turn it (three from 1.13 on, and none before that) and by all of the way to the server and back. How long that way is shows in the answers to the server's `keep_alive` (`Fleet.took`). A quick answer is believed at once, and a slow one when the next is slow too: one alone comes from a game that was busy. How a boat turns is known: each tick it loses a tenth and whoever rows adds one degree, so that is worked out ahead (`goes_round`). On ice it loses next to nothing and turns twice as fast, and is straight up to some 350 ms there and back. A game that stood still for a moment makes up for up to ten ticks at once, and while it says nothing the boat is taken to turn on (`MADE_UP`) |
+| Nobody, or only mobs | 0.6 above the boat. They are told where the client has it in three ticks: a game takes ten for a boat's move up to 1.21.4, and three later | They all stand to the south, and their heads are turned. A game shows that at once |
+
+- How far below the head the boat is lies in the model, and so does how far ahead: one who is alone sits in the middle, two sit before and behind it, and who has a chest behind them a little before it (`SEATS`). A head is lower up to 1.20.1 (`liftOf`). So a hull is there five times in a pack, and an oar 33 times, but as
+  one shape and as many lines that only say where that is.
+- **The water** is drawn over by a plane as high as the rim, in a picture that can hardly be seen. A game draws water last, and not where something is before it.
+- When somebody gets in, the new stands wear nothing for two ticks, until they stand the boat's way, and the old ones stay until then.
+- What the server itself has on a player's head, such as a name a plugin shows there, stays with it (`Fleet.players`).
+- **Up to 1.18.2 no boat has a chest.** With the pack such a boat comes to the client as one without, so that the small chest isn't put into it that is there [without the pack](../steps/notes/s758_759.md), and a stand shows the real one. Of a wood the game knows, the boat itself is the game's own.
+- The nearest are shown, as many as mobs (`newer_mobs`) and counted for themselves. A boat is three armor stands, and four with a chest.
+- `tests/harness/scenes/riding-a-newer-boat.json` has a player get in and out, row alone, with another one and with a cow, open the chest, break boats, stand at a pier of twelve and turn on blue ice.
+
 ## Adding a mob
 
 1. Find its model class in Mojang's jar (`net/minecraft/client/model/`), the method that has its boxes, and the names of its parts. The renderer's class says which pictures it has and how large its shadow is.
@@ -267,7 +300,7 @@ stands until another is three blocks nearer (`STAYS`), so that nothing changes b
 3. Add the type to `TYPES` there: what of its data says which look it has, by its name in minecraft-data, whether it can be a baby, and what it is `like` if it does more than walk.
 4. What it wears goes into `GEAR`, if its stand-in doesn't draw that by itself. Add its looks to `LOOKS` there: the type, for which values of that, the first protocol that has it, its shadow and its layers. If its renderer has a `scale` of its own, the shape needs `scale` and `lower`.
 5. `node tools/textures/build.js`. If `shapes.calx` doesn't know a call the class makes, it says which.
-6. Look at it beside the real one in Mojang's own game: `tests/harness/scenes/mobs-as-themselves.json`, `newer-mobs.json`, `mobs-that-hover.json`, `cold-and-warm-animals.json`, `sulfur-cubes.json` and `what-mobs-wear.json`, and on armor stands
+6. Look at it beside the real one in Mojang's own game: `tests/harness/scenes/mobs-as-themselves.json`, `newer-mobs.json`, `mobs-that-hover.json`, `cold-and-warm-animals.json`, `sulfur-cubes.json`, `what-mobs-wear.json` and `cushions.json`, and on armor stands
    with `mobs-on-armor-stands.json` and `mobs-on-armor-stands-touched.json` ([REAL_CLIENTS](REAL_CLIENTS.md)).
    Then play several of a kind together: `older-mobs-by-the-dozen.json`, `older-mobs-in-play.json`, `fish-and-a-warden.json` and, for what they hold, `hands-of-newer-mobs.json`.
 
@@ -275,20 +308,22 @@ A mob Mojang changes in a later version comes out right by itself, as long as it
 
 ## What differs from the real mob
 
-- **It doesn't do what only its own model does**: a golem that opens a chest, a creaking that strikes, a skeleton that waves. An armadillo is a ball at once, without rolling up. Each looks around and walks.
+- **It doesn't do what only its own model does**: a creaking that strikes, a skeleton that waves. An armadillo is a ball at once, without rolling up. Each looks around and walks, and a golem gets things out of a chest and puts them in
+  as the real one does (`acts` in `mobs.js`).
 - **What the stand-in's own game does with it is still seen.** Where a sulfur cube lands there are a slime's green drops. Two stand-ins do so all the time, a breeze's blaze that smokes and crackles and a warden's enderman in its purple cloud, so with the pack another mob of about that size is behind the parts
   (`HIDES` in `likeness.calx`). It is seen where the stand-in would be.
 - **A sulfur cube that is about to blow up** doesn't flash or swell.
 - **A wolf holds its tail as high as one in full health**, doesn't tilt its head for a bone and doesn't shake itself. Its armor has no color and no cracks, and none on the legs, which would be four more parts for a few dots.
   A pale one is the game's own wolf, so its armor isn't seen.
 - **What a nautilus or a happy ghast wears has no glint** if it is enchanted, and the ropes of a ghast that holds others on leashes aren't on its harness.
-- **A boat of pale oak or poplar is an oak one**, up to 1.21.1 and 26.2. Displays can't mend that. Nobody must see the stand-in while they are there, but a game draws a boat that is told to be invisible all the same, so there would be two boats in one
-  place. And it can't be another entity that does hide, because the player couldn't row that. Another picture for the oak boat in the pack would change every oak boat.
+- **A boat of a newer wood doesn't rock** when it is hit or over bubbles, because that is what hides the stand-in.
+- **Who sits on a bamboo raft sits a third of a block too low** up to 1.19.2, with their legs in it: these games have only boats, which are as deep as that.
+- **A boat before a chest** up to 1.18.2 has who sits in it in its middle, 0.15 blocks behind where they would be.
 - **Who is a spectator sees the stand-in** as a ghost inside the real mob, as invisible mobs look to spectators.
 - **A name stays when the player hides the screen's displays** with F1. A server isn't told of that key.
 - **On armor stands** (1.9 to 1.19.3) a mob has no shadow on the ground, and a cube gets no higher or wider. A pillager and a piglin hold their crossbow up while they load it, and an allay's arms hang down while it holds something.
 - **A fox that carries a tool or a block** (1.9 to 1.13.2) has the tool upright before its nose, and the block half as large again. What is flat, such as food or an emerald, lies in its mouth as it should.
-- **Who rides a strider sits a third of a block too low up to 1.15.2**, with their legs in it: these games seat them on its stand-in, which is a cow.
+- **Who rides a strider sits a third of a block too low up to 1.15.2**, with their legs in it: these games seat them on its stand-in, which is a sheep.
 
 ## What it costs
 
@@ -312,6 +347,8 @@ Mobs of more parts, or that never hold still, for the looks alone:
 | 16 happy ghasts in harnesses (`--wears red_harness`) | 10 | 0.059 ms | not measured | 0.060 ms |
 | 32 zombie nautiluses in iron armor | 32 | 0.041 ms | not measured | not measured, 0.005 ms on 1.21.4 |
 
+With `--chests` the golems carry from one side of the pen to the other, and `--before <build>` plays with two builds of Refract in turn.
+
 The aim is less than 0.1 ms for the looks. That is why 32 is the most anyone sees unless the owner sets [`newer_mobs`](../../plugin/README.md#settings) higher, and the nearest come first.
 
 On armor stands, where a player gets half as many as the setting says, with the same 32 golems around and 10 players (run 51617804446, two rounds of 20 seconds each):
@@ -323,6 +360,7 @@ On armor stands, where a player gets half as many as the setting says, with the 
 | 1.19.3 | 0.15 ms | 0.091 ms | 0.133 ms | 1100 instead of 190 |
 
 With 32 pillagers around, of which each player sees 16 with their crossbows (run 51663285854), the looks take 0.035 ms on 1.9.4 and 0.066 ms on 1.12.2. With 32 bees (run 51666726047) they take 0.032 ms, 0.051 ms, and 0.041 ms on 1.13.2.
+With ten boats of poplar that are all rowed at once (`--mob poplar_boat --rows`, run 52222906165, two rounds of 30 seconds) they take 0.019 ms on 1.12.2, 0.020 ms on 1.16.5 and 0.021 ms on 1.19.2, and with displays 0.017 ms on 1.21.1.
 
 So 16 is below the aim, and 32 isn't. The frames say the same. Mojang's own games on GitHub's machines, which have no graphics card, with golems that turn in sight of the player (`tests/harness/scenes/mobs-on-armor-stands-cost.json`), in frames a second. In
 brackets those with the stand-ins:

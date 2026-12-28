@@ -255,6 +255,13 @@ pub fn waving(bones: usize, round: f64, how: Pace, waves: List<Wave>) -> Walk {
     return out
 }
 
+/// How far `bone` is turned around `axis` by those of `waves` that are its own, after part `at` of a round, as a model has it.
+pub fn swung(waves: List<Wave>, bone: usize, axis: usize, at: f64) -> f64 {
+    var out = 0.0f64
+    for w in waves { if w.bone == bone and w.axis == axis { out += w.more + w.far * cos(ROUND * at * w.times + w.from) } }
+    return out
+}
+
 fn plain(class: Class, constant: usize) -> f32? {
     return match class.constant(constant) {
         ok(Float(n)) => some(n),

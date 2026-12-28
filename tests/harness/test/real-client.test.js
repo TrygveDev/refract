@@ -165,6 +165,8 @@ test('an item drawn a frame before the game knows what it is is let through, and
   const said = id => `[14:00:00] [Client thread/ERROR]: Item entity ${id} has no item?!`
   const other = '[14:00:01] [Client thread/ERROR]: Something else'
   assert.deepEqual(withoutLateItems([said(834), other, said(834)], '1.9.4'), { kept: [other], late: 1 })
+  // One that Refract shows by itself, such as what lies on a shelf.
+  assert.deepEqual(withoutLateItems([said(-536870859)], '1.9.4'), { kept: [], late: 1 })
   // A version that hasn't said it on Mojang's own server.
   assert.deepEqual(withoutLateItems([said(834)], '1.12.2'), { kept: [said(834)], late: 1 })
   // A slow frame, with two ticks in it.
@@ -278,6 +280,7 @@ test('slots are where the interface draws them', () => {
   const display = { width: 1280, height: 720 }
   assert.deepEqual(slotPoint(display, 'chest', { chest: 0 }), [(232 + 16) * 2, (96 + 26) * 2])
   assert.deepEqual(slotPoint(display, 'chest', { hotbar: 0 }), [(232 + 16) * 2, (96 + 152) * 2])
+  assert.deepEqual(['main', 'hotbar'].map(row => slotPoint(display, 'creative', { [row]: 0 })), [[(222 + 17) * 2, (112 + 62) * 2], [(222 + 17) * 2, (112 + 120) * 2]])
   assert.deepEqual(slotPoint(display, 'inventory', { hotbar: 8 }), [(232 + 160) * 2, (97 + 150) * 2])
   assert.deepEqual(slotPoint(display, 'crafting', { hotbar: 8 }), slotPoint(display, 'inventory', { hotbar: 8 }))
   assert.deepEqual(slotPoint(display, 'crafting', { grid: 4 }), [(232 + 56) * 2, (97 + 43) * 2])

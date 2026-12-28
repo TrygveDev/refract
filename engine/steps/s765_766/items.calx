@@ -597,7 +597,7 @@ fn component(s: Store, kind: i32, r: mut Reader, p: mut Parts, depth: i32) ! Err
             } else if let m = material {
                 if let pa = pattern {
                     if off_copper(pa) != none {
-                        p.tag.insert(String("Trim"), worn_tag(m, pa))
+                        p.tag.insert(String("Trim"), worn_tag(m, pa, s.client))
                         return
                     }
                     var trim = LinkedMap<String, Tag>()

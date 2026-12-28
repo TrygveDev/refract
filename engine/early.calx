@@ -71,10 +71,11 @@ pub struct Early {
     pub ends: i32
 }
 
-// A mob that waits: where it is, its yaw and pitch if it has turned, whether either is news since it was first told of, its chunk, what
+// A mob that waits: where it is, where its next step is counted from (`Moves.after`), its yaw and pitch if it has turned, whether either is news since it was first told of, its chunk, what
 // the server has said of it, and whether it goes without its chunk.
 struct Waiting {
     at: (f64, f64, f64)
+    base: (f64, f64, f64)
     turned: (u8, u8)? = none
     moved: bool = false
     chunk: i64
@@ -294,7 +295,7 @@ impl Early {
             let chunk = key(along(at.0), along(at.2))
             _ = a.take(mob)
             if not a.joined or a.chunks.contains(chunk) or a.leaving == some(mob) or kind == self.never { return Fate.Goes }
-            a.mobs.insert(mob, Waiting { at: at, chunk: chunk, packets: [], full: false })
+            a.mobs.insert(mob, Waiting { at: at, base: at, chunk: chunk, packets: [], full: false })
             return Fate.Waits(mob, mob)
         } else if id == self.removed {
             let count = try r.count(MAX_LIST)
@@ -332,11 +333,11 @@ impl Early {
         return Fate.Goes
     }
 
-    fn after(self, id: i32, body: List<u8>, at: (f64, f64, f64)) -> (f64, f64, f64) ! WireError {
-        if not self.ways.has(id) { return at }
+    fn after(self, id: i32, body: List<u8>, waiting: mut Waiting) -> (f64, f64, f64) ! WireError {
         var r = Reader.new(body.copy())
         _ = try r.varint()
-        return try self.ways.after(id, mut r, at)
+        let at = waiting.at
+        return try self.ways.after(id, mut r, at, mut waiting.base)
     }
 
     // Moves or turns a mob that waits.
@@ -349,7 +350,7 @@ impl Early {
                     waiting.moved = true
                 }
             }
-            to = match self.after(id, body, waiting.at) {
+            to = match self.after(id, body, mut waiting) {
                 ok(there) => there,
                 err(_) => return,
             }

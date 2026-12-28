@@ -33,7 +33,7 @@ test('a vine that hangs on nothing lies under what is climbed, up to 1.12.2', ()
 })
 
 /** What a block of a newer game is and what it goes as, and what a client has besides: `own` with [name, what it is], and `empty` ones. */
-function lying (real, standIn, { own = [], empty = [], block = {}, wet = false, spots = [] } = {}) {
+function lying (real, standIn, { own = [], empty = [], block = {}, wet = false, spots = [], open = false } = {}) {
   const is = ({ key = 0, collision = [], outline = POST, hard = 0, light = 0, ...rest }) => ({ key, collision, outline, hard, light, dims: 0, solid: false, moved: false, replaced: false, ...rest })
   const files = new Map()
   const all = [['old', standIn], ...own, ...empty.map((e, i) => [`empty_${i}`, e])].map(([name, { wet = false, kind = name, box = [[6, 0, 6], [10, 10, 10]], ...given }], id) => {
@@ -47,9 +47,62 @@ function lying (real, standIn, { own = [], empty = [], block = {}, wet = false, 
   // The newest game has the block itself first, which comes down as the stand-in.
   const down = [0, ...all.map((_, i) => i)]
   const find = beneath({ client, chosen, protocol: 404, down })
-  const found = find({ facts: { class: 'New', sound: 'any' }, ...block }, { is: is(real), states: [0], wet, shape: { covers: { north: 0n, south: 0n, west: 0n, east: 0n, up: 0n, down: 0n } } }, { form: { id: -1, spots, boxes: [] } })
+  const found = find({ facts: { class: 'New', sound: 'any' }, ...block }, { is: is(real), states: [0], wet, shape: { covers: { north: 0n, south: 0n, west: 0n, east: 0n, up: 0n, down: 0n } } }, { form: { id: -1, spots, boxes: [] } }, open)
   return found && (found.as === undefined ? found : all[down[found.as]].block)
 }
+
+test('a chest whose lid is up lies over what is nearest of all that is not drawn, dry or in water as it is', () => {
+  const [chest, cube, tall] = [[1, 14, 15], [0, 16, 16], [1, 15, 15]].map(([from, up, to]) => [[from, 0, from, to, up, to]])
+  const real = { collision: chest, outline: chest }
+  const empty = [cube, tall].map(box => ({ collision: box, outline: box }))
+  const facts = { class: 'CopperChestBlock', sound: 'any' }
+  assert.equal(lying(real, { ...real, kind: 'ChestBlock' }, { empty, block: { facts }, open: true }), 'empty_1')
+  // Neither would do for one that is always there: they are larger, and take no click.
+  assert.equal(lying(real, { ...real, kind: 'ChestBlock' }, { empty, block: { facts } }), null)
+  assert.equal(lying(real, { ...real, kind: 'ChestBlock' }, { empty: [{ ...empty[1], wet: true }, empty[0]], block: { facts }, open: true }), 'empty_1')
+  assert.equal(lying(real, { ...real, kind: 'ChestBlock' }, { own: [['other', real]], block: { facts }, open: true }), null)
+})
+
+test('a shelf lies over a trapdoor that is lent, and so is what a click makes of it', () => {
+  const door = (id, block, open, more = {}, sound = 'wood') => ({ id, block, props: { facing: 'north', half: 'bottom', waterlogged: 'false', powered: 'true', open, ...more }, facts: { class: 'TrapDoorBlock', sound }, is: {}, only: true })
+  const usual = door(0, 'oak_trapdoor', 'true', { powered: 'false' })
+  const find = (free, names = ['oak_shelf']) => {
+    const lies = beneath({ client: {}, chosen: { states: [usual], empty: [], spare: [], free }, protocol: 772, down: [0, 0, 1, 2, 3, 4] })
+    return names.map(name => lies({ name, facts: { class: 'ShelfBlock' } }, { is: {}, states: [1] })).map(one => one && [one.carrier.id, one.shut.id, one.as, one.bits])
+  }
+  const [open, shut] = [door(3, 'birch_trapdoor', 'true'), door(4, 'birch_trapdoor', 'false')]
+  assert.deepEqual(find([door(2, 'birch_trapdoor', 'true', { facing: 'south' }), open, shut]), [[3, 4, 4, 'block/oak_planks']])
+  // Not one without the other, nor one that sounds like metal.
+  assert.deepEqual([find([open]), find([shut]), find([door(3, 'waxed_copper_trapdoor', 'true', {}, 'copper'), door(4, 'waxed_copper_trapdoor', 'false', {}, 'copper')])], [[null], [null], [null]])
+  // What hangs from above is another pair, and each shelf keeps its own, or what flies off it would be of another wood.
+  const above = [door(1, 'birch_trapdoor', 'true', { half: 'top' }), door(2, 'birch_trapdoor', 'false', { half: 'top' })]
+  assert.deepEqual(find([open, shut, ...above], ['oak_shelf', 'poplar_shelf', 'spruce_shelf', 'poplar_shelf', 'oak_shelf']), [[3, 4, 4, 'block/oak_planks'], [1, 2, 2, 'block/poplar_planks'], null, [1, 2, 2, 'block/poplar_planks'], [3, 4, 4, 'block/oak_planks']])
+  assert.deepEqual(emptied([{ unders: new Map([[1, { carrier: open, shut }]]) }]).map(e => e.looks[0].carrier.id), [3, 4])
+})
+
+test('each way a golem statue stands has its own state below, with the boxes its cracks are drawn on', () => {
+  const box = (x, z, rotation) => ({ from: [x, 0, z], to: [x + 2, 8, z + 2], ...rotation && { rotation }, faces: {} })
+  const [body, arm] = [box(7, 7), box(2, 7, { origin: [8, 8, 8], axis: 'x', angle: 45 })]
+  const ways = { standing: [body, box(7, 12)], standing_180: [box(7, 2), body], running: [body, arm, box(7, 12)] }
+  const newest = { has: () => true, json: f => ({ elements: ways[f.match(/statue_(\w+)\.json/)[1]] }) }
+  const cactus = (id, more) => ({ id, block: 'cactus', props: { age: `${id}` }, wet: false, facts: { class: 'CactusBlock', sound: 'any' }, is: { key: 1, collision: [], outline: POST, hard: 0, light: 0, dims: 0, solid: false, ...more } })
+  const under = (free, wet = false) => {
+    const standIn = { ...cactus(0, { key: 0, solid: true }), block: 'copper_block' }
+    const lies = beneath({ newest, client: { has: () => false }, chosen: { states: [standIn], empty: [], spare: [], free }, protocol: 772, down: [0, 0, 1, 2, 3, 4] })
+    const none = { north: 0n, south: 0n, west: 0n, east: 0n, up: 0n, down: 0n }
+    return Object.keys(ways).map(way => lies({ name: 'copper_golem_statue', facts: { class: 'CopperGolemStatueBlock', sound: 'any' } },
+      { is: standIn.is, states: [1], wet, shape: { covers: none }, parts: [{ model: `refract:code/statue_${way}` }] }, { form: { id: -1, spots: [], boxes: [] } }))
+  }
+  // The two that stand differ in the nose only, so they share one without it. The first of all stays as it is, for what else lies there.
+  const all = under([cactus(1), cactus(2), cactus(3)])
+  assert.deepEqual(all.map(u => [u.carrier.id, u.cracks.length]), [[2, 1], [2, 1], [3, 3]])
+  assert.equal(emptied([{ unders: new Map(all.map((u, i) => [i, u])) }]).length, 2)
+  // With none left it has no cracks, as before.
+  assert.deepEqual(under([cactus(1), cactus(2)]).map(u => [u.carrier.id, u.cracks?.length]), [[2, 1], [2, 1], [1, undefined]])
+  // One in water lies over a block in water, or the water would be gone around it, even if a dry one is nearer in all else.
+  const grate = { ...cactus(4, { key: 4, hard: 3 }), block: 'copper_grate', wet: true }
+  assert.deepEqual(under([cactus(1), cactus(2), cactus(3), grate], true).map(u => [u.carrier.id, u.cracks?.length]), Array(3).fill([4, undefined]))
+})
 
 test('a small block lies over one that the pack draws nothing for', () => {
   assert.equal(lying({}, {}, { empty: [{}] }), 'empty_0')

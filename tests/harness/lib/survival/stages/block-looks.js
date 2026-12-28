@@ -6,7 +6,7 @@ import { shownOn, stateText } from '../../../../../tools/textures/shown.js'
 import { below } from '../../../../../tools/textures/mappings.js'
 import { loadVersion } from '../../versions.js'
 import { at, spot } from '../context.js'
-import { CLOSE, EYES, FAR } from './block-displays.js'
+import { CLOSE, EYES, farthest } from './block-displays.js'
 import { held } from './one-click.js'
 
 const NEWEST = 779
@@ -62,8 +62,8 @@ export default {
     for (const { state, pos } of all) server.backend.command(`setblock ${spot(pos)} minecraft:${stateText(state)} strict`)
     const eye = [x0 + wide + 0.5, y + 1 + EYES, z0 + 2 * Math.floor((last - z0) / 4) + 0.5]
     await server.order(`tp ${ctx.username} ${eye[0]} ${y + 1} ${eye[2]}`)
-    // Some have displays over them too, for who is near, and as long as those are there the client has another state under them.
-    const covered = new Map(coats.flatMap(c => c.states.map((models, i) => [c.first + i, { models, under: c.under[i], far: c.near[i] ? CLOSE : FAR }])).filter(([, c]) => c.models.length && c.under))
+    // Some have displays over them too, for who is near, and as long as those are there the client has another state under them. All of the field together takes fewer displays than a client gets.
+    const covered = new Map(coats.flatMap(c => c.states.map((models, i) => [c.first + i, { models, under: c.under[i], far: c.near[i] ? CLOSE : farthest(protocol) }])).filter(([, c]) => c.models.length && c.under))
     /** The states of 26.4 that are right for one of the field. At the edge of what is near there are two. */
     const rightFor = ({ state, shown, pos }) => {
       const over = covered.get(state)
@@ -82,9 +82,9 @@ export default {
       else changed++
       if (wrong.length + changed > 200) break
     }
-    // A sculk sensor hears the others being put down, and may be quiet again before the server was asked.
-    if (wrong.length) {
-      await ctx.idle(2000)
+    // A sculk sensor hears the others being put down, and may be quiet again before the server was asked. Some set each other off every few seconds, so one look more isn't enough. What is wrong stays wrong.
+    for (let look = 0; look < 4 && wrong.length; look++) {
+      await ctx.idle(1000)
       const still = wrong.filter(one => !isRight(one))
       changed += wrong.length - still.length
       wrong = still

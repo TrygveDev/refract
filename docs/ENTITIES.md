@@ -51,17 +51,25 @@ needs none of that: it goes as a snowball, and that has the look of the item it 
 
 | Entity | Shown as itself on |
 |---|---|
+| Acacia Boat with Chest | 1.9 to 1.18.2 |
 | Allay | 1.9 to 1.18.2 |
 | Armadillo | 1.9 to 1.20.4 |
 | Axolotl | 1.9 to 1.16.5 |
+| Bamboo Raft | 1.9 to 1.19.2 |
+| Bamboo Raft with Chest | 1.9 to 1.19.2 |
 | Bee | 1.9 to 1.14.4 |
+| Birch Boat with Chest | 1.9 to 1.18.2 |
 | Bogged | 1.9 to 1.20.4 |
 | Breeze | 1.9 to 1.20.2 |
 | Camel | 1.9 to 1.19.2 |
 | Camel Husk | 1.9 to 1.21.10 |
+| Cherry Boat | 1.9 to 1.19.3 |
+| Cherry Boat with Chest | 1.9 to 1.19.3 |
 | Cod | 1.9 to 1.12.2 |
 | Copper Golem | 1.9 to 1.21.8 |
 | Creaking | 1.9 to 1.21.1 |
+| Cushion | 1.9 to 26.2 |
+| Dark Oak Boat with Chest | 1.9 to 1.18.2 |
 | Dolphin | 1.9 to 1.12.2 |
 | Drowned | 1.9 to 1.12.2 |
 | Evoker | 1.9 to 1.10.2 |
@@ -74,8 +82,14 @@ needs none of that: it goes as a snowball, and that has the look of the item it 
 | Husk | 1.9 to 1.9.4 |
 | Ice Ball | 1.14 to 26.3 |
 | Illusioner | 1.9 to 1.11.2 |
+| Jungle Boat with Chest | 1.9 to 1.18.2 |
 | Llama | 1.9 to 1.10.2 |
+| Mangrove Boat | 1.9 to 1.18.2 |
+| Mangrove Boat with Chest | 1.9 to 1.18.2 |
 | Nautilus | 1.9 to 1.21.10 |
+| Oak Boat with Chest | 1.9 to 1.18.2 |
+| Pale Oak Boat | 1.9 to 1.21.1 |
+| Pale Oak Boat with Chest | 1.9 to 1.21.1 |
 | Panda | 1.9 to 1.13.2 |
 | Parched | 1.9 to 1.21.10 |
 | Parrot | 1.9 to 1.11.2 |
@@ -84,10 +98,13 @@ needs none of that: it goes as a snowball, and that has the look of the item it 
 | Piglin Brute | 1.9 to 1.16.1 |
 | Pillager | 1.9 to 1.13.2 |
 | Polar Bear | 1.9 to 1.9.4 |
+| Poplar Boat | 1.9 to 26.2 |
+| Poplar Boat with Chest | 1.9 to 26.2 |
 | Pufferfish | 1.9 to 1.12.2 |
 | Ravager | 1.9 to 1.13.2 |
 | Salmon | 1.9 to 1.12.2 |
 | Sniffer | 1.9 to 1.19.3 |
+| Spruce Boat with Chest | 1.9 to 1.18.2 |
 | Stray | 1.9 to 1.9.4 |
 | Strider | 1.9 to 1.15.2 |
 | Sulfur Cube | 1.9 to 26.1.2 |
@@ -179,7 +196,7 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Drowned | 0.6 × 1.95 | 1.13 | Zombie (1.8 to 1.12.2) | yes |
 | Evoker | 0.6 × 1.95 | 1.11 | Witch (1.8 to 1.10.2) | yes |
 | Evoker Fangs | 0.5 × 0.8 | 1.11 | a skull that comes out of the ground, on the head of an invisible Armor Stand (1.8 to 1.10.2) |  |
-| Fox | 0.6 × 0.7 | 1.14 | Wolf (1.8 to 1.13.2) | yes |
+| Fox | 0.6 × 0.7 | 1.14 | Ocelot (1.8 to 1.13.2) | yes |
 | Frog | 0.5 × 0.5 | 1.19 | Rabbit, **0.6 × 0.7** (1.8 to 1.8.9); Rabbit (1.9 to 1.18.2) | yes |
 | Frostbite | 0.6 × 1.95 | 26.4 | Zombie (1.8 to 26.3) | yes |
 | Glow Item Frame | 0.5 × 0.5 | 1.17 | Item Frame (1.8 to 1.16.5) |  |
@@ -226,7 +243,7 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Spruce Boat | 1.38 × 0.56 | 1.9 | Oak Boat (1.8 to 1.8.9) |  |
 | Spruce Boat with Chest | 1.38 × 0.56 | 1.19 | Oak Boat with a smaller chest (1.8 to 1.18.2) | yes |
 | Stray | 0.6 × 1.99 | 1.10 | Skeleton (1.8 to 1.9.4) | yes |
-| Strider | 0.9 × 1.7 | 1.16 | Cow (1.8 to 1.15.2) | yes |
+| Strider | 0.9 × 1.7 | 1.16 | Sheep (1.8 to 1.15.2) | yes |
 | Sulfur Cube | 0.49 × 0.49 | 26.2 | Slime (1.8 to 26.1.2) | yes |
 | Tadpole | 0.4 × 0.3 | 1.19 | Silverfish (1.8 to 1.12.2); Cod (1.13 to 1.18.2) | yes |
 | Text Display | 0 × 0 | 1.19.4 | Name of an invisible Armor Stand for each line (1.8 to 1.19.3) |  |
@@ -238,8 +255,8 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Vindicator | 0.6 × 1.95 | 1.11 | Zombie (1.8 to 1.10.2) | yes |
 | Wandering Trader | 0.6 × 1.95 | 1.14 | Villager (1.8 to 1.13.2) | yes |
 | Warden | 0.9 × 2.9 | 1.19 | Enderman, **0.6 × 2.9** (1.8 to 1.18.2) | yes |
-| Wind Charge | 0.31 × 0.31 | 1.20.3 | Small Fireball (1.8 to 1.8.9); Shulker Bullet (1.9 to 1.20.2) |  |
-| Wind Charge of a breeze | 0.31 × 0.31 | 1.20.5 | Small Fireball (1.8 to 1.8.9); Shulker Bullet (1.9 to 1.20.2); Wind Charge (1.20.3 to 1.20.4) |  |
+| Wind Charge | 0.31 × 0.31 | 1.20.3 | Snowball (1.8 to 1.8.9); Shulker Bullet (1.9 to 1.20.2) |  |
+| Wind Charge of a breeze | 0.31 × 0.31 | 1.20.5 | Snowball (1.8 to 1.8.9); Shulker Bullet (1.9 to 1.20.2); Wind Charge (1.20.3 to 1.20.4) |  |
 | Zoglin | 1.4 × 1.4 | 1.16 | Cow, **0.9 × 1.3** (1.8 to 1.8.9); Cow, **0.9 × 1.4** (1.9 to 1.9.4); Polar Bear (1.10 to 1.15.2) | yes |
 | Zombie Nautilus | 0.88 × 0.95 | 1.21.11 | Squid (1.8 to 1.21.10) | yes |
 
@@ -325,7 +342,7 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Drowned | shaking before it is a drowned, shaking before it is a frostbite (1.8 to 1.12.2) |
 | Evoker | celebrating, casting (1.8 to 1.10.2) |
 | Evoker Fangs | closing, and half of their size (1.8 to 1.10.2) |
-| Fox | colour, what it holds (1.8 to 1.13.2) |
+| Fox | what it holds (1.8 to 1.13.2) |
 | Frog | baby, tongue (1.8 to 1.18.2) |
 | Frostbite | shaking before it is a drowned, shaking before it is a frostbite (1.8 to 1.12.2) |
 | Glow Squid | baby, going dark when hit (1.8 to 1.16.5) |
@@ -363,7 +380,7 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Sniffer | sniffing and digging (1.8 to 1.19.3) |
 | Spruce Boat | shaking over bubbles (1.8 to 1.8.9) |
 | Spruce Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
-| Strider | shivering, saddle (1.8 to 1.15.2) |
+| Strider | saddle (1.8 to 1.15.2) |
 | Text Display | size, turning, alignment, background, shadow and see-through letters (1.8 to 1.19.3) |
 | Trader Llama | colour (1.8 to 1.10.2) |
 | Trident | glint (1.8 to 1.12.2) |
@@ -403,7 +420,7 @@ On 1.8:
 
 From 1.9 to 1.19.2 a camel is a horse to the player's own game, so the jump key makes it hop as a horse does, and not dash.
 
-Who rides a nautilus sees its hearts and the bar for its dash from 1.20.5 on, and opens its window with the inventory key. Before that it doesn't dash, and its window takes the sneak key.
+Who rides a nautilus opens its window with the inventory key. From 1.9 on they see its hearts and the bar for its dash too. On 1.8 it doesn't dash.
 
 ## Poses
 

@@ -1,6 +1,6 @@
 // The whole newer blocks a player on 1.8 sees (docs/dev/LEGACY_TEXTURES.md, "Whole blocks on 1.8"): over each side of the stand-in an armor stand
 // holds up a picture. Nothing can touch one, so all there is to see is whether each is where it belongs, and gone when its block is.
-import { named, shownOn, stateText } from '../../../../../tools/textures/shown.js'
+import { modelOf, named, shownOn, stateText, wayOf } from '../../../../../tools/textures/shown.js'
 import { below } from '../../../../../tools/textures/mappings.js'
 import { standFor } from '../../../../../tools/textures/plates.js'
 import { at, spot } from '../context.js'
@@ -52,7 +52,7 @@ export default {
     const lift = client.lift ?? 0
     let start = Date.now()
     const now = () => stands(heard.since(start, PACKETS))
-    const block = (id, pos) => { const one = coats.find(c => id >= c.first && id < c.first + c.states.length); return { id, pos, plates: one.states[id - one.first].map(n => ({ side: (n & 7) - 1, turn: (n >> 3) & 3, item: items[carriers[(one.model + (n >> 3)) >> 2]] })) } }
+    const block = (id, pos) => { const one = coats.find(c => id >= c.first && id < c.first + c.states.length); return { id, pos, plates: one.states[id - one.first].map(n => ({ side: wayOf(n) - 1, turn: modelOf(n) & 3, item: items[carriers[(one.model + modelOf(n)) >> 2]] })) } }
     let placed = []
     /** Which stands `block` has for a player whose eye is at `eye`: those that must be there, and those that may. */
     const wanted = ({ pos, plates }, [ex, ey, ez]) => plates.map(({ side, turn, item }) => {

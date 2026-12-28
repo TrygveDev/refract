@@ -21,6 +21,7 @@ impl Handler<Store> for Join {
         ctx.store.skylight = (try ctx.r.i32()) == 0
         ctx.store.kinds.clear()
         ctx.store.fish = Fish.new()
+        ctx.store.afloat.clear()
         ctx.store.tiles.clear()
         ctx.store.chests.clear()
         ctx.store.lift.clear()
@@ -42,6 +43,7 @@ impl Handler<Store> for Respawn {
         ctx.store.skylight = (try ctx.r.i32()) == 0
         ctx.store.kinds.clear()
         ctx.store.fish = Fish.new()
+        ctx.store.afloat.clear()
         ctx.store.tiles.clear()
         ctx.store.chests.clear()
         ctx.store.lift.clear()

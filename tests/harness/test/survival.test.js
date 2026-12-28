@@ -8,7 +8,7 @@ import { plainText, component, looks, rawKeys } from '../lib/survival/text.js'
 import { clientStack, isEmpty, isNative, itemRegistry, packed, stackProblems } from '../lib/survival/items.js'
 import { blockProblem, compareState, inventoryDiff } from '../lib/survival/compare.js'
 import { KNOWN, judge } from '../lib/survival/known.js'
-import { faultLines, largestPackets, overBudget, pluginConfig, summaries, traceLines } from '../lib/survival/diagnostics.js'
+import { faultLines, largestPackets, overBudget, pluginConfig, pluginFaults, summaries, traceLines } from '../lib/survival/diagnostics.js'
 import { confirmsLast, inventoryIndexToWindow, pastOneClick, predictsDrop, readsWindowMinusTwo } from '../lib/survival/driver-mineflayer.js'
 import { ModernDriver, breakMs, digStatus } from '../lib/survival/driver-modern.js'
 import { predictClick } from '../lib/survival/clicks.js'
@@ -339,6 +339,22 @@ test('the plugin\'s debug lines are read back', () => {
   assert.equal(one.lines.length, 2)
   assert.match(pluginConfig({ trace: true, username: 'Bot' }), /^debug = true\ntrace = true\ntrace_players = \["Bot"\]\n/)
   assert.equal(pluginConfig({ username: 'Bot' }), 'debug = true\n')
+})
+
+test('whatever went wrong in the plugin is found, whoever it hit', () => {
+  assert.deepEqual(pluginFaults([
+    '[21:00:00] [Plugin Host/WARN]: Plugin refract runs native without a sandbox. Set require-trusted-plugins=true in calcite.properties to require explicit trust.',
+    '[21:00:00] [Plugin Host/INFO]: [refract] Settings: debug = true, trace = false',
+    '[21:00:01] [Plugin Host/WARN]: Plugin refract panicked in net: index 0 is out of bounds for length 0, in play/minecraft:set_equipment to Sees0, 7 bytes (fault 1 of 5); report: /tmp/x.txt',
+    '[21:00:02] [Plugin Host/WARN]: Plugin refract panicked in net: index 0 is out of bounds for length 0, in play/minecraft:set_equipment to Sees1, 7 bytes (fault 2 in 60 s); report: /tmp/y.txt',
+    '[21:00:03] [Plugin Host/WARN]: [refract] Bot: handler_failed s047_107 play clientbound set_slot (protocol 107, ID 0x16): bad slot',
+    '[21:00:03] [Server thread/INFO]: System chat: Plugin refract is fine, says somebody',
+    '[21:00:04] [Plugin Host/INFO]: [refract] trace Bot C>S play block_dig 0x07 10B => block_dig 0x29 11B'
+  ]), [
+    'Plugin refract panicked in net: index 0 is out of bounds for length 0, in play/minecraft:set_equipment to Sees0, 7 bytes',
+    'Plugin refract panicked in net: index 0 is out of bounds for length 0, in play/minecraft:set_equipment to Sees1, 7 bytes',
+    'Bot: handler_failed s047_107 play clientbound set_slot (protocol 107, ID 0x16): bad slot'
+  ])
 })
 
 test('a packet that took the plugin too long is told with the largest packets of the stage', () => {

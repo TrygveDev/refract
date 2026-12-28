@@ -4,16 +4,18 @@
 //
 //   node tools/blocks/obstacles.mjs
 //
-// Writes engine/gen/obstacles.calx out of shapes.bin and what each block goes as, with the texture pack and without. It needs
-// no Minecraft. Run it again after a change to either: a test compares it with the file.
+// Writes engine/gen/obstacles.calx out of shapes.bin and what each block goes as, by the mappings and `sent_as` of the engine, with
+// the texture pack and without. It needs no Minecraft. Run it again after a change to any of these: a test compares it with the file.
 import fs from 'node:fs'
 import { pathToFileURL } from 'node:url'
+import { sentAs } from '../../tests/harness/lib/block-acts.js'
 import { PROTOCOLS } from '../../tests/harness/lib/versions.js'
 import { blocks, stateOf, states } from '../textures/data.js'
 import { below } from '../textures/mappings.js'
 import { shownOn } from '../textures/shown.js'
 import { shapesOf } from './shapes.mjs'
-import { DERIVED, outside } from './table.mjs'
+import { outside } from './boxes.mjs'
+import { DERIVED } from './table.mjs'
 
 /** The server's protocol, and the newest that the step isn't for. */
 const [SERVER, ALIKE] = [779, 778]
@@ -46,6 +48,7 @@ function less (ours, theirs) {
 const until = new Map()
 for (const protocol of PROTOCOLS.filter(p => p < ALIKE)) {
   const [theirs, down, packed] = [shapesOf(protocol), below(protocol), shownOn(protocol)]
+  const alike = new Map(sentAs(protocol))
   const dressed = new Map([...packed.looks, ...packed.real, ...packed.under])
   for (const [name, block] of blocks) {
     if (FROM_ABOVE.has(name)) continue
@@ -53,7 +56,7 @@ for (const protocol of PROTOCOLS.filter(p => p < ALIKE)) {
       // Before 1.13 the client works these out from the blocks around.
       if (protocol < 393 && DERIVED({ block, props })) continue
       const lacks = as => less(server[id], theirs[down[as]])
-      if (lacks(id) || (dressed.has(id) && lacks(dressed.get(id)))) until.set(id, protocol)
+      if (lacks(alike.get(id) ?? id) || (dressed.has(id) && lacks(dressed.get(id)))) until.set(id, protocol)
     }
   }
 }

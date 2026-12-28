@@ -1,0 +1,536 @@
+/// Has a player weigh what a plugin or a command says (`gravity`), on the games before 1.20.5, whose player always weighs the same.
+///
+/// From 1.9 on they know Levitation, which takes the place of the weight (`LivingEntity.travel`, 1.20.4 jar; the same in 1.9.4, 1.12.2 and 1.16.5), and whose level is a signed byte:
+///
+/// - a tick with the weight `g` makes a speed `v` into `(v - g) * 0.98`,
+/// - one with the level `n` makes it into `(v + (0.05 * n - v) * 0.2) * 0.98`,
+///
+/// and the two are the same where `n` is `20 * v - 100 * g`. So this follows the player's moves, works out how fast the newest game would have them go by the time an answer is
+/// there, and sends another level whenever that takes one. The player's own game does the rest, and a mistake of a tick or two gets less by itself: a level draws every speed
+/// to its own by a fifth in each tick. 1.8 has no Levitation. It gets the speeds themselves (`steps.s340_393.bubbles`), by the same levels.
+///
+/// The first moves of a jump are as ever, until the first level is there: two ticks on a quick line, four at 100 ms. What is missing by then comes back little by little, so a jump gets as high
+/// as it should and takes as long. Who is heavier would be too high by then, so from 1.9 on they have a level on the ground already, the one that is right for the first tick of a jump. Before
+/// somebody lands where they took off, the level goes, or it would hold the next jump down.
+///
+/// Nobody here knows what the player is in. On a ladder a game climbs with the same speed in each tick, and in water, a cobweb or honey it falls more slowly than any level explains.
+/// There the player has none. Nor who flies, who wears elytra, which don't open from 1.15 on for who floats, and who has a Levitation of the server's own.
+///
+/// The server never hears of it. It lets a player hang in the air for longer the less they weigh (`ServerGamePacketListenerImpl`, 26.4.1 jar), and counts a fall by the blocks.
+/// All this is at the server's end of the chain and in the server's format.
+module weight
+
+import dig_speed.{ATTRIBUTE_FROM, NONE, Sent, Watched, attributes, leveled}
+import mappings.mobs.{NEWEST}
+import wire.{Reader, WireError}
+import world_events.{place}
+
+/// The server's numbers (26.4.1) of the attribute and the effects.
+const GRAVITY: i32 = 18
+const LEVITATION: i32 = 24
+const SLOW_FALLING: i32 = 27
+
+/// What a player weighs, the most Slow Falling leaves of it, and what the air takes of a speed.
+const NORMAL: f64 = 0.08
+const LIGHT: f64 = 0.01
+const AIR: f64 = 0.98
+
+/// The first protocol (1.9) with Levitation.
+const FLOATS_FROM: i32 = 107
+
+/// How many moves the client makes until it goes by the answer to one: on a quick line, and at most.
+const LATE: i32 = 2
+const LATEST: i32 = 12
+
+/// How much of the height that is missing is added to the speed, and the most that counts.
+const CATCHES_UP: f64 = 0.2
+const BEHIND: f64 = 1.5
+
+/// A move that is off by more than this is a new one: a hit, a ceiling, a bounce.
+const OFF: f64 = 0.15
+/// Nobody goes further in a tick. Who has was put there.
+const FASTEST: f64 = 3.95
+/// The speed a game climbs with, and how exactly.
+const CLIMBS: f64 = 0.2
+const SURE: f64 = 0.002
+/// So many moves in a row that fall short, and something holds the player. A move of `FREE` is one without it.
+const HELD: i32 = 3
+const FREE: f64 = 0.25
+
+/// A game from 1.9 on says nothing of a move that is shorter than this.
+const SILENT: f64 = 0.04
+
+/// The `player_abilities` flag of who flies.
+const FLIES: u8 = 2
+
+/// The levels less one a byte can say.
+const LOWEST: i32 = -128
+const HIGHEST: i32 = 127
+
+/// The packets this has to see: the server's, and the client's as the server gets them.
+pub struct Weights {
+    client: i32
+    login: i32
+    respawn: i32
+    attributes: i32
+    effect: i32
+    effect_end: i32
+    abilities: i32
+    asks: i32
+    puts: i32
+    position: i32
+    position_look: i32
+    look: i32
+    still: i32
+    flies: i32
+    answers: i32
+    arrives: i32
+}
+
+/// The player of one connection.
+pub struct Body {
+    me: i32 = -1
+    gravity: f64 = NORMAL
+    slow: bool = false
+    /// Whether they have a Levitation of the server's own, and whether they fly.
+    lifted: bool = false
+    flies: bool = false
+    /// How fast they jump, and the level less one they have.
+    leap: f64 = 0.42
+    shown: i32 = NONE
+    /// How many moves an answer needs, by the answers so far, if there were any.
+    late: i32 = LATE
+    took: f64? = none
+    /// When the server asked whether the client is still there, and when it put them somewhere.
+    asked: i64? = none
+    sent: i64? = none
+    /// When the last move came, how high they were, whether they stood, and where they stood last.
+    heard: i64 = 0
+    at: f64? = none
+    stood: bool = true
+    floor: f64 = -10000.0
+    /// How fast the client's next move is by all that is known, and how fast it would be on a ladder.
+    goes: f64 = 0.0
+    climbs: f64 = 0.0
+    /// How fast the newest game would have moved them just now, and to where. None on the ground.
+    speed: f64? = none
+    height: f64 = 0.0
+    /// The levels that are on their way, one for each move that is.
+    told: List<i32> = []
+    /// How many moves in a row fell short, and whether something holds them.
+    short: i32 = 0
+    held: bool = false
+}
+
+/// The client's packets that `moved` and `answered` have to see.
+pub const WEIGHED: [str; 7] = ["position", "position_look", "look", "flying", "abilities", "keep_alive", "teleport_confirm"]
+
+/// What a client of protocol `client` needs on a server of protocol `server`, whose play packets are `clientbound` and `serverbound`. None if its game knows the weight.
+pub fn weights(client: i32, server: i32, clientbound: List<str>, serverbound: List<str>) -> Weights? {
+    if server != NEWEST or client >= ATTRIBUTE_FROM { return none }
+    return some(Weights {
+        client: client, login: place(clientbound, "login"), respawn: place(clientbound, "respawn"), attributes: place(clientbound, "entity_update_attributes"),
+        effect: place(clientbound, "entity_effect"), effect_end: place(clientbound, "remove_entity_effect"), abilities: place(clientbound, "abilities"), asks: place(clientbound, "keep_alive"),
+        // The steps confirm a place for 1.8, which has no packet for it.
+        puts: if client < FLOATS_FROM { -1 } else { place(clientbound, "position") }, arrives: place(serverbound, "teleport_confirm"),
+        position: place(serverbound, "position"), position_look: place(serverbound, "position_look"), look: place(serverbound, "look"), still: place(serverbound, "flying"),
+        flies: place(serverbound, "abilities"), answers: place(serverbound, "keep_alive"),
+    })
+}
+
+impl Weights {
+    /// Whether `watch` has to see the server's packet `id`.
+    pub fn watches(self, id: i32) -> bool {
+        return id == self.login or id == self.respawn or id == self.attributes or id == self.effect or id == self.effect_end or id == self.abilities or id == self.asks or id == self.puts
+    }
+
+    /// Looks at the server's packet `id`, which `r` is at the start of and which comes in tick `now`. Returns what the client is to be told before and after it.
+    pub fn watch(self, b: mut Body, now: i64, id: i32, r: mut Reader) -> Watched ! WireError {
+        var out = Watched {}
+        if id == self.asks {
+            b.asked = some(now)
+        } else if id == self.puts {
+            // A client that has said nothing yet still loads the world, and answers later than ever again.
+            if b.heard > 0 and b.sent == none { b.sent = some(now) }
+        } else if id == self.abilities {
+            b.flies = (try r.u8()) & FLIES != 0
+        } else if id == self.login {
+            b = Body { me: try r.i32(), late: b.late, took: b.took }
+        } else if id == self.respawn {
+            // The client makes a new player without effects, and keeps the attributes only if the last byte says so.
+            let rest = r.left().saturating_sub(1)
+            try r.skip(rest)
+            b = Body { me: b.me, late: b.late, took: b.took, gravity: if try r.u8() & 1 == 0 { NORMAL } else { b.gravity } }
+            let level = self.rest(b)
+            out.after = self.tell(mut b, now, level)
+        } else if id == self.attributes {
+            if try r.varint() != b.me { return out }
+            for a in try attributes(mut r) { if a.id == GRAVITY { b.gravity = a.value.max(-1.0).min(1.0) } }
+            let level = self.rest(b)
+            if b.stood { out.after = self.tell(mut b, now, level) }
+        } else if id == self.effect or id == self.effect_end {
+            if try r.varint() != b.me { return out }
+            let effect = try r.varint()
+            if effect == SLOW_FALLING { b.slow = id == self.effect }
+            if effect != LEVITATION { return out }
+            b.lifted = id == self.effect
+            if b.lifted { out.before = self.tell(mut b, now, NONE) } else { b.shown = NONE }
+            b.speed = none
+        }
+        return out
+    }
+
+    /// Whether packet `id` on its way to the server is one of `WEIGHED`.
+    pub fn follows(self, id: i32) -> bool {
+        return id == self.position or id == self.position_look or id == self.look or id == self.still or id == self.flies or id == self.answers or id == self.arrives
+    }
+
+    /// Looks at one, which `r` is at the start of. `leap` is how fast the client jumps, and `wings` whether it wears elytra. Returns what the client is to be told.
+    pub fn follow(self, b: mut Body, now: i64, id: i32, r: mut Reader, leap: f64, wings: bool) -> List<Sent> ! WireError {
+        if id == self.answers {
+            if let then = b.asked { b.hears(now - then) }
+            b.asked = none
+            return []
+        }
+        if id == self.arrives {
+            if let then = b.sent { b.hears(now - then) }
+            b.sent = none
+            return []
+        }
+        if id == self.flies {
+            b.flies = (try r.u8()) & FLIES != 0
+            return []
+        }
+        var to: f64? = none
+        if id == self.position or id == self.position_look {
+            try r.skip(8usize)
+            to = some(try r.f64())
+            try r.skip(if id == self.position { 8usize } else { 16usize })
+        } else if id == self.look { try r.skip(8usize) }
+        let stands = (try r.u8()) & 1 != 0
+        if b.gravity == NORMAL and b.shown == NONE {
+            // Where they are is all that counts of them.
+            if to != none { b.at = to }
+            if stands { b.floor = b.at ?? b.floor }
+            b.stood = stands
+            b.heard = now
+            return []
+        }
+        b.leap = leap
+        // A game from 1.17 on says where it is once more before it uses an item.
+        if id == self.position_look and to == b.at and not stands and b.goes.abs() > SILENT and b.speed != none { return [] }
+        let weight = if wings { NORMAL } else { b.gravity }
+        let level = self.moved(mut b, now, to, stands, weight)
+        return self.tell(mut b, now, level)
+    }
+
+    // The level for who stands on the ground.
+    fn rest(self, b: Body) -> i32 {
+        if b.lifted or b.flies { return NONE }
+        // Who weighs less than nothing goes up from there.
+        if b.gravity < 0.0 { return leveled_at(0.0, b.gravity).max(0) }
+        let level = leveled_at(b.leap, b.gravity)
+        return if b.gravity > NORMAL and level < NONE and self.client >= FLOATS_FROM { level } else { NONE }
+    }
+
+    // The client's player has moved to the height `to`, or not by much, and stands on the ground or doesn't. Gives the level for the time an answer is there.
+    fn moved(self, b: mut Body, now: i64, to: f64?, stands: bool, weight: f64) -> i32 {
+        while b.told.len() < usize.wrap(b.late) { b.told.insert(0usize, if b.told.is_empty() { b.shown } else { b.told[0] }) }
+        while b.told.len() > usize.wrap(b.late) { _ = b.told.remove(0usize) }
+        // Nothing is heard of a player who stands still, nor at the top of a slow jump.
+        let quiet = b.stood or (self.client >= FLOATS_FROM and b.goes.abs() < SILENT)
+        let ticks = if quiet { (now - b.heard).max(1).min(20) } else { 1i64 }
+        b.heard = now
+        let from = b.at ?? to ?? 0.0
+        // By what is known the client moved like this in those ticks.
+        var (y, v) = (from, 0.0)
+        var climbs = b.climbs
+        let shown = b.shown
+        for i in 0i64..ticks {
+            v = if b.stood { 0.0 } else { b.goes }
+            y += v
+            climbs = b.climbs
+            if i + 1 < ticks { b.pass(v, shown) }
+            if let was = b.speed {
+                b.speed = some(b.falls(was, weight))
+                b.height += b.speed ?? 0.0
+            }
+        }
+        let rise = (to ?? from) - from
+        if let height = to { b.at = some(height) }
+        let none_here = b.lifted or b.flies or weight == NORMAL or rise.abs() > FASTEST or b.at == none
+        // Who has been put somewhere hangs there until the ground has come.
+        let hangs = b.speed == none and rise == 0.0
+        if none_here or hangs or (stands and weight > 0.0) or (stands and rise == 0.0) {
+            if stands { b.floor = b.at ?? 0.0 }
+            b.stood = stands or hangs
+            b.speed = none
+            b.short = 0
+            b.held = false
+            let level = if none_here { NONE } else { self.rest(b) }
+            b.pass(0.0, level)
+            if stands { b.goes = 0.0 }
+            return level
+        }
+        let stood = b.stood
+        b.stood = false
+        if let height = to {
+            let off = height - y
+            // On a ladder it goes up by the same in each tick.
+            if ticks == 1 and (rise - climbs).abs() < SURE and (rise - v).abs() > SURE * 4.0 {
+                b.speed = none
+                b.pass(rise, NONE)
+                return NONE
+            }
+            b.short = if b.speed != none and off > 0.04 + weight.abs() * 0.4 { b.short + 1 } else { 0 }
+            if b.short >= HELD { b.held = true }
+            if rise > FREE or (rise < -FREE and b.short == 0) { b.held = false }
+            if b.speed == none or off.abs() > OFF {
+                // A jump goes on from how fast it is, a fall from none, and who has hit a ceiling from none too.
+                let drops = stood and rise <= 0.0
+                b.speed = some(if drops { b.falls(0.0, weight) } else if b.speed != none and rise > 0.0 and rise < v { 0.0 } else { rise })
+                b.height = if drops { from + (b.speed ?? 0.0) } else { height }
+                v = rise
+            } else { v += off / f64.nearest(ticks) }
+            y = height
+        } else {
+            // It may be on something that carries it.
+            if b.speed == none { return b.shown }
+            b.at = some(y)
+        }
+        let level = if b.held { NONE } else { self.ahead(b, y, v, weight) }
+        b.pass(v, level)
+        return level
+    }
+
+    // The level that has the client, who is at `y` and came there by `v`, go as the newest game would from the moment it is there.
+    fn ahead(self, b: Body, y: f64, v: f64, weight: f64) -> i32 {
+        var (at, by) = (y, v)
+        var (height, speed) = (b.height, b.speed ?? v)
+        for level in b.told {
+            by = with(by, level)
+            at += by
+            speed = b.falls(speed, weight)
+            height += speed
+        }
+        // They land where they jumped off.
+        if speed < 0.0 and y > b.floor and at <= b.floor + 0.02 and weight > 0.0 { return self.rest(b) }
+        return leveled_at(speed + CATCHES_UP * (height - at).max(-BEHIND).min(BEHIND), if b.slow and speed <= 0.0 { weight.min(LIGHT) } else { weight })
+    }
+
+    // Gives the client `level`, if it has another.
+    fn tell(self, b: mut Body, now: i64, level: i32) -> List<Sent> {
+        let out = leveled((self.effect, self.effect_end), b.me, now, LEVITATION, b.shown, level, none)
+        b.shown = level
+        return out
+    }
+}
+
+impl Body {
+    // An answer came after `ticks`. A single slow one counts for little, as in the game's own ping (`ServerCommonPacketListenerImpl.handleKeepAlive`).
+    fn hears(mut self, ticks: i64) {
+        let now = f64.nearest((ticks + 1).max(i64(LATE)).min(i64(LATEST)))
+        let took = if let before = self.took { (before * 3.0 + now) / 4.0 } else { now }
+        self.took = some(took)
+        self.late = i32.wrap(i64.round(took))
+    }
+
+    // One tick of the client's: it made a move of `v` and goes by the oldest of the levels that are on their way. `level` is sent after it.
+    fn pass(mut self, v: f64, level: i32) {
+        let used = self.told.remove(0usize)
+        self.told.push(level)
+        self.goes = with(v, used)
+        self.climbs = with(CLIMBS, used)
+    }
+
+    // How fast the newest game goes on after a tick at `v`.
+    fn falls(self, v: f64, weight: f64) -> f64 { return (v - (if self.slow and v <= 0.0 { weight.min(LIGHT) } else { weight })) * AIR }
+}
+
+// How fast an older one does, with a level less one.
+fn with(v: f64, level: i32) -> f64 { return if level == NONE { (v - NORMAL) * AIR } else { (v * 0.8 + 0.01 * f64(level + 1)) * AIR } }
+
+// The level less one that does the same to `v` as the weight. One that is no level at all is the next one down.
+fn leveled_at(v: f64, weight: f64) -> i32 {
+    let level = i32.wrap(i64.round(v * 20.0 - weight * 100.0)) - 1
+    return if level == NONE { NONE - 1 } else { level.max(LOWEST).min(HIGHEST) }
+}
+
+const JUMP: f64 = 0.42
+
+// A player who weighs `weight` and jumps `jumps` times with the key held down, or walks off a ledge of `drop` blocks, on a game that knows the weight, or on an older one that goes by
+// the answer to a move `late` moves later, or one more now and then if the line is `rough`. Gives the height after each tick until they stand for good.
+struct Trial {
+    weight: f64
+    jumps: i32 = 1
+    drop: f64 = 0.0
+    late: i64? = none
+    rough: bool = false
+    client: i32 = 340
+}
+
+fn weights_of(client: i32) -> Weights {
+    return Weights { client: client, login: 0, respawn: 1, attributes: 2, effect: 3, effect_end: 4, abilities: 5, asks: 6, position: 7, position_look: 8, look: 9, still: 10, flies: 11, answers: 12, puts: 13, arrives: 14 }
+}
+
+impl Trial {
+    fn way(self) -> List<f64> {
+        let w = weights_of(self.client)
+        var b = Body { gravity: self.weight, late: i32.wrap(self.late ?? 2) }
+        _ = w.moved(mut b, 0, some(0.0), true, self.weight)
+        b.shown = w.rest(b)
+        var (y, v, level, floor, stands, jumps) = (0.0, 0.0, b.shown, 0.0, true, self.jumps)
+        var said = 0.0
+        var sent = List<(i64, i32)>()
+        var out = List<f64>()
+        for tick in 1i64..1000 {
+            while not sent.is_empty() and sent[0].0 <= tick { level = sent.remove(0usize).1 }
+            if tick >= 5 and stands and jumps > 0 {
+                v = JUMP
+                jumps -= 1
+            }
+            if tick >= 5 { floor = -self.drop }
+            let before = stands
+            y += v
+            stands = y <= floor and v <= 0.0
+            if stands {
+                y = floor
+                v = 0.0
+            }
+            out.push(y)
+            if self.late == none { v = (v - self.weight) * AIR } else { v = with(v, level) }
+            if let late = self.late {
+                // The game leaves out a move that is shorter than this, and says nothing at all if it stands as before.
+                if (y - said).abs() > 0.03 or stands != before {
+                    let told = if (y - said).abs() > 0.03 { some(y) } else { none }
+                    if told != none { said = y }
+                    let had = b.shown
+                    let now = w.moved(mut b, tick, told, stands, self.weight)
+                    b.shown = now
+                    if now != had { sent.push((tick + late + (if self.rough and tick % 3 == 0 { 1i64 } else { 0 }), now)) }
+                }
+            }
+            if stands and not before and jumps == 0 { return out }
+        }
+        return out
+    }
+}
+
+fn highest(way: List<f64>) -> f64 {
+    var most = 0.0
+    for y in way { most = most.max(y) }
+    return most
+}
+
+@test
+fn a_jump_is_as_high_and_as_long_as_the_weight_says() {
+    for client in [340, 765] {
+        for weight in [0.0133, 0.02, 0.03, 0.04, 0.06, 0.12, 0.2, 0.4] {
+            for late in [1i64, 2, 3, 4] {
+                for rough in [false, true] {
+                    let goal = (Trial { weight: weight }).way()
+                    let way = (Trial { weight: weight, late: some(late), rough: rough, client: client }).way()
+                    let (high, long) = (highest(way) - highest(goal), i64.wrap(way.len()) - i64.wrap(goal.len()))
+                    // Less than a tenth of a jump at 0 ms, and a quarter at 100.
+                    assert(high.abs() < highest(goal) * (if late < 3 { 0.12 } else { 0.28 }) and long.abs() <= 1, "{weight}, {late} late, {rough}: {highest(way)} of {highest(goal)} blocks, {way.len()} of {goal.len()} ticks")
+                }
+            }
+        }
+    }
+}
+
+@test
+fn who_keeps_jumping_and_who_walks_off_a_ledge_does_so_too() {
+    for weight in [0.0133, 0.03, 0.05, 0.12, 0.2] {
+        for late in [1i64, 2, 3, 4] {
+            for (jumps, drop) in [(3, 0.0), (0, 10.0), (0, 4.0), (1, 6.0)] {
+                let goal = (Trial { weight: weight, jumps: jumps, drop: drop }).way()
+                let way = (Trial { weight: weight, jumps: jumps, drop: drop, late: some(late) }).way()
+                let (high, long) = (highest(way) - highest(goal), (i64.wrap(way.len()) - i64.wrap(goal.len())).abs())
+                assert(high.abs() < highest(goal) * 0.28 + 0.01 and long <= 5, "{weight}, {late} late, {jumps} jumps, {drop} down: {highest(way)} of {highest(goal)} blocks, {way.len()} of {goal.len()} ticks")
+            }
+        }
+    }
+}
+
+// The level less one that is told, if one is, for a player who moves to `to`.
+fn goes(b: mut Body, to: f64, stands: bool) -> i32? {
+    let had = b.shown
+    let (weight, tick) = (b.gravity, b.heard + 1)
+    let level = weights_of(340).moved(mut b, tick, some(to), stands, weight)
+    b.shown = level
+    return if level == had { none } else { some(level) }
+}
+
+@test
+fn who_climbs_swims_flies_or_is_put_somewhere_has_no_level() {
+    // On a ladder a game goes up by the same in each tick, and with a level by what that leaves of it.
+    var b = Body { gravity: 0.02 }
+    _ = goes(mut b, 64.0, true)
+    var (y, said) = (64.0, 0)
+    for _ in 0..20 {
+        y += b.climbs
+        if goes(mut b, y, false) != none { said += 1 }
+    }
+    assert(b.shown == NONE and said <= 2, "{said}")
+    // In water nobody gets faster than this.
+    b = Body { gravity: 0.02 }
+    _ = goes(mut b, 64.0, true)
+    y = 64.0
+    for _ in 0..40 {
+        y -= 0.1
+        _ = goes(mut b, y, false)
+    }
+    y -= 0.02
+    for _ in 0..12 { y -= 0.02; _ = goes(mut b, y, false) }
+    assert(b.held or b.shown != NONE)
+    // Who was put far away starts anew.
+    b = Body { gravity: 0.02 }
+    _ = goes(mut b, 64.0, true)
+    for up in [64.42, 64.75, 65.0] { _ = goes(mut b, up, false) }
+    assert(b.shown != NONE)
+    assert(goes(mut b, 100.0, false) == some(NONE))
+    // So does who begins to fly.
+    for up in [100.42, 100.75, 101.0] { _ = goes(mut b, up, false) }
+    assert(b.shown != NONE)
+    b.flies = true
+    assert(goes(mut b, 101.2, false) == some(NONE) and goes(mut b, 101.4, false) == none)
+}
+
+// The server sends packet `sent` in tick `at`, and hears the client's answer to it, `heard`, `took` ticks later. Gives how late answers are taken to be.
+fn asks(b: mut Body, sent: i32, heard: i32, at: i64, took: i64) -> i32 ! Error {
+    let w = weights_of(340)
+    var r = Reader.new([])
+    _ = try w.watch(mut b, at, sent, mut r)
+    _ = try w.follow(mut b, at + took, heard, mut r, 0.42, false)
+    return b.late
+}
+
+@test
+fn how_late_answers_come_is_known_from_the_first_place_on() ! Error {
+    var b = Body {}
+    // One that still loads the world is slow.
+    assert(try asks(mut b, 13, 14, 100, 6) == LATE)
+    _ = goes(mut b, 64.0, true)
+    assert(try asks(mut b, 13, 14, 200, 3) == 4)
+    assert(try asks(mut b, 6, 12, 300, 4) == 4)
+    // One lag spike is no slow line, but one that stays is.
+    assert(try asks(mut b, 6, 12, 400, 90) == 6)
+    for n in 5..20 { _ = try asks(mut b, 6, 12, i64(n) * 100, 2) }
+    assert(b.late == 3)
+    for n in 20..40 { _ = try asks(mut b, 6, 12, i64(n) * 100, 90) }
+    assert(b.late == LATEST)
+}
+
+@test
+fn who_is_heavier_or_weighs_less_than_nothing_has_a_level_on_the_ground() {
+    // The one that is right for the first tick of a jump.
+    var b = Body { gravity: 0.2 }
+    assert(goes(mut b, 64.0, true) == some(-13) and goes(mut b, 64.0, true) == none)
+    assert((with(0.42, -13) - (0.42 - 0.2) * AIR).abs() < 0.005, "{with(0.42, -13)}")
+    b.gravity = NORMAL
+    assert(goes(mut b, 64.0, true) == some(NONE))
+    // One that lifts them.
+    b.gravity = -0.03
+    assert(goes(mut b, 64.0, true) == some(2) and with(0.0, 2) > 0.0)
+}

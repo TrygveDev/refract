@@ -116,7 +116,7 @@ gh workflow run real-client.yml -f versions=all -f scenario=tour -f control=fals
   no hole in the world, the cow and the golem's stand-in, the inventory, and the world and the hotbar still there after death, the portal and the second join.
 - **A red one**: its `summary.md` says which part, and `client.log` and `server.log` lie beside it. Play that version once more before you call it a fault, with `-f versions=<version>`.
   If it says the client never started or a download failed, it says nothing about Refract. A lost connection is a reason to hold the release back.
-- **Record it**: `node tests/harness/bin/compatibility.js out/client-*/*/refract/report.json` writes the column "Mojang's own game" of [COMPATIBILITY](../COMPATIBILITY.md), passed and failed.
+- **Record it**: `node tests/harness/bin/compatibility.js out/client-*/*/refract/report.json` writes it into `docs/compatibility.json`, passed and failed, for the column "Mojang's own game" of [COMPATIBILITY](../COMPATIBILITY.md).
   Record a version when its sheets have been read.
 
 The pack for 1.8 isn't in the visit, since a server offers it to nobody there by itself. `tests/harness/scenes/asked-on-1.8.json` with `pack=asked` plays that.
@@ -243,12 +243,12 @@ where that is `0 -60 0`. The world is flat unless the scene says otherwise, and 
 | Step | Does |
 |---|---|
 | `{"command": "summon cow 3 -60 3"}` | Types a server command. |
-| `{"stand": [0.5, 0, 0.5], "look": [2.5, 0.5, 0.5]}` | Puts the player there, looking at that point. |
+| `{"stand": [0.5, 0, 0.5], "look": [2.5, 0.5, 0.5]}` | Puts the player there, looking at that point. The first and last number of `stand` need a fraction: the game's `/tp` puts a whole number in the middle of the block, and then the player looks past what you mean. |
 | `{"left": 3000}`, `{"right": 80}`, `{"middle": 80}` | Holds a mouse button for so many milliseconds. `"held": "shift"` holds a key meanwhile. With `"shot": "name"` there is a picture just before the button is let go. |
 | `{"press": "left"}`, `{"release": "left"}` | Holds the left, middle or right mouse button, or a key, while the next steps run, and lets go of it. |
 | `{"key": "e"}`, `{"hold": "w", "ms": 800}` | Presses or holds a key, by its X name (`Escape`, `F5`, `space`). |
 | `{"turn": [90, 0], "ms": 800}` | Turns the player with the mouse, so many degrees to the right and down, in that time. `stand` and the command `rotate` have the server do it, which a game answers with a move of its own. |
-| `{"click": "chest", "slot": {"chest": 0}}` | Clicks a slot of the open window: `chest` or `inventory`, and `chest`, `main` or `hotbar` with a number from 0. `"rows"` is how many rows the chest has, if not 3; a hopper is one of 1 row whose first slot is number 2. A `crafting` table has a `grid` from 0 to 8 and a `result` too. `"held"` holds a key here too, and `"button": 3` is the right one. `"times": 2` is a double click. |
+| `{"click": "chest", "slot": {"chest": 0}}` | Clicks a slot of the open window: `chest`, `inventory` or `creative`, and `chest`, `main` or `hotbar` with a number from 0. `creative` is the tab with the player's own things, which `{"point": [83, 84]}` opens. `"rows"` is how many rows the chest has, if not 3; a hopper is one of 1 row whose first slot is number 2. A `crafting` table has a `grid` from 0 to 8 and a `result` too. `"held"` holds a key here too, and `"button": 3` is the right one. `"times": 2` is a double click. |
 | `{"quick": "chest", "slots": [{"chest": 0}, {"chest": 9}], "gap": 150, "shot": "sorting"}` | Left clicks one slot after another, `gap` ms apart, without waiting for the server. A slot can have `"button": 3` for the right one, or `"fills": true` for the one that puts something into a bundle in that version. With `shot` it takes a picture before each next click. |
 | `{"drag": "inventory", "slots": [{"main": 0}, {"main": 1}]}` | Holds the button while the pointer goes over the slots, which spreads what it carries. |
 | `{"point": [-73, -40]}` | Clicks so many interface pixels right of and below the middle of the screen, for what is not a slot. |
@@ -256,7 +256,7 @@ where that is `0 -60 0`. The world is flat unless the scene says otherwise, and 
 | `{"type": "Dear diary"}` | Types it into the screen that is open, such as a book or a sign. |
 | `{"chat": "[No thanks]"}` | Clicks on that text in the chat, with a picture before and after. The chat has to be open: `{"key": "t"}`. |
 | `{"question": 1}` | Makes the folder 1.8 needs, says yes to the game's question about a pack and waits until the pack is loaded. |
-| `{"other": {"stand": [0.5, 0, 4.5], "look": [0.5, 1.6, 0.5], "item": "iron_spear"}}` | A second player, a bot that plays the newest version, stands there, looks at that point and has that in the main hand. For what one player sees of another. `{"other": "press"}` and `{"other": "release"}` hold and let go of its use button. |
+| `{"other": {"stand": [0.5, 0, 4.5], "look": [0.5, 1.6, 0.5], "item": "iron_spear"}}` | A second player, a bot that plays the newest version, stands there, looks at that point and has that in the main hand. For what one player sees of another. `{"other": "press"}` and `{"other": "release"}` hold and let go of its use button. `{"other": {"rows": [0.5, -60.4, 6.5], "yaw": [0, 180], "ms": 3000}}` has them row the boat they sit in from that place of the server's on, while its way turns from the one angle to the other. The next steps run meanwhile. |
 | `{"rejoin": 12}` | Leaves by the game's menu and joins again from the server list, so many times. |
 | `{"return": 3}` | After the game has thrown the player out: back to the server list and in again, at most so many times. The notes of the check say how each try ended. It fails if the player never gets in, or was not thrown out. For finding out what a fault does to a player. |
 | `{"wait": 1000}`, `{"shot": "name"}` | Waits; takes a picture. |

@@ -43,10 +43,17 @@ impl Moves {
         return id == self.step or id == self.step_and_look or id == self.path or id == self.cart or id == self.teleport
     }
 
+    /// Whether packet `id` moves a mob or only turns it.
+    pub fn has_or_turns(self, id: i32) -> bool { return id == self.look or self.has(id) }
+
     /// Where a mob that was at `from` is after packet `id`, which `r` has read the mob's number of. The same place if the packet moves nobody.
-    pub fn after(self, id: i32, r: mut Reader, from: (f64, f64, f64)) -> (f64, f64, f64) ! WireError {
+    /// A step is counted from `base`: where the mob came, or where the last of these packets but a teleport left it. The game keeps that place by itself
+    /// (`ClientPacketListener.handleTeleportEntity`, 26.4.1 jar), and the server sends a teleport and then a step to the same place for some entities, such as a cushion.
+    pub fn after(self, id: i32, r: mut Reader, from: (f64, f64, f64), base: mut (f64, f64, f64)) -> (f64, f64, f64) ! WireError {
+        if not self.has(id) { return from }
         var to = from
         if id == self.step or id == self.step_and_look {
+            to = base
             let steps = (try r.varint()) >> 1
             if steps > 0 { _ = try r.bool() }
             for _ in 0..steps.max(1) {
@@ -81,6 +88,7 @@ impl Moves {
                 if added & 4 != 0 { from.2 + there.2 } else { there.2 },
             )
         }
+        if id != self.teleport { base = to }
         return to
     }
 
@@ -128,10 +136,11 @@ pub struct Follow {
     position_look: i32
 }
 
-/// A mob that is followed: its entity type, and where it is.
+/// A mob that is followed: its entity type, where it is, and where its next step is counted from (`Moves.after`).
 pub struct Whereabouts {
     pub kind: i32
     pub at: (f64, f64, f64)
+    base: (f64, f64, f64)
 }
 
 /// The mobs that are followed near one player, and the player.
@@ -203,7 +212,8 @@ impl Follow {
             _ = f.mobs.remove(mob)
             if kind < 0 or usize.wrap(kind) >= self.wanted.len() or not self.wanted[usize.wrap(kind)] { return }
             if f.mobs.len() >= MAX_KNOWN { f.mobs.clear() }
-            f.mobs.insert(mob, Whereabouts { kind: kind, at: try spot(mut r) })
+            let at = try spot(mut r)
+            f.mobs.insert(mob, Whereabouts { kind: kind, at: at, base: at })
         } else if id == self.login {
             f.clear()
             f.player = try r.i32()
@@ -214,7 +224,7 @@ impl Follow {
         } else if self.moves.has(id) {
             let number = try r.varint()
             let mob = mut f.mobs.find(number) else return
-            mob.at = try self.moves.after(id, mut r, mob.at)
+            mob.at = try self.moves.after(id, mut r, mob.at, mut mob.base)
         }
     }
 

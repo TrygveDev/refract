@@ -40,7 +40,7 @@ The first job, "What the change reaches", takes some seconds and says which of t
 | Plugin | `calx doctor` and the native plugin, which on Linux may ask for no newer glibc than 2.34 (`oldest-linux.sh`) | Linux, Windows |
 | Every packet on every version (1 to 2) | The sweeps over blocks, slots, texts, tags, statistics, commands, entities, sounds and the slowest call, and the generated tables, four programs at a time on a machine (`together.sh`) | Linux |
 | Every item (1 to 3) | Every item to a third of the versions and back. The last also puts the three together, fails if a version is missing, and compares `docs/ITEMS.md` | Linux |
-| Harness unit tests | The Node tests, all files side by side | Linux, Windows |
+| Harness unit tests | The Node tests, all files side by side, and [the compatibility pages](#the-compatibility-pages) made from the sources | Linux, Windows |
 | ci | Red when one of the others is, green when each passed or wasn't reached. The one name that is there in every run | Linux |
 
 A new check goes where it fits, and into a job of its own when that job would take longer than the others. Take a program that uses one processor
@@ -104,7 +104,7 @@ A tie that `reach.js` doesn't know would leave out a check that matters. So ever
 ### The rule for `main`
 
 Nothing gets into `main` before `ci` is green for it, since 22 December. The repository has one rule for that, the ruleset "main needs ci": one branch, one required check, and nobody is exempt.
-A push straight to `main` is refused for the owner too, so a small change of one's own also goes by a pull request. Who may merge is as before, no review is asked for, and a branch needn't be up to date with `main` first.
+A push straight to `main` of a commit without a green `ci` is refused for the owner too, so a small change of one's own also goes by a pull request. Who may merge is as before, no review is asked for, and a branch needn't be up to date with `main` first.
 
 So this can be said as soon as the pull request is open, and GitHub merges it when `ci` is green, or leaves it open when it is red:
 
@@ -122,12 +122,38 @@ gh pr merge <number> --auto --squash
 gh api -X PUT repos/TrygveDev/refract/rulesets/30271547 -f enforcement=disabled      # active turns it on again
 ```
 
+## The compatibility pages
+
+`docs/COMPATIBILITY.md`, `docs/BLOCKS.md`, `assets/compatibility.svg` and the table of versions in both READMEs are made by one program from the tables, `docs/what-differs.json` and `docs/compatibility.json`
+([how](TESTING.md#the-numbers-on-that-page)). Nearly every change moves a row, and until 28 December each pull request brought them along. Of 161 merges of `main` into a branch since the 25th, 104 had conflicts, 70 of them in
+`COMPATIBILITY.md` and 31 in nothing but these pages. So they are renewed by themselves, and **no other pull request brings them along any more**:
+
+- **In a pull request** `ci` makes them from the sources. It fails when a record isn't valid, a sentence isn't what the tables say, a number can't be counted or a page can't be made. That the copies in the branch are old is no fault. The page of the run,
+  under "Harness unit tests (ubuntu-latest)", has the new table and what the change does to it, compared with what `main` makes of its own sources. Its log has the second too. When a branch does change one of them, there is a warning.
+- **On `main`** they are renewed by an ordinary pull request that has nothing else, after a round of work and before a release. Between two of those they are a little behind the code. This is all it takes:
+
+  ```sh
+  git fetch origin && git switch -c docs/pages origin/main && node tests/harness/bin/compatibility.js --write
+  git commit -am "Renew the compatibility pages" && git push -u origin docs/pages && gh pr create --fill && gh pr merge --auto --squash
+  ```
+
+  When somebody merges meanwhile, that is no reason to make them again, unless a release is next.
+- **A release** needs them exact: `release-file.yml` checks that before anything else, and stops when they are old.
+
+No workflow does that. One can only start `ci` with `workflow_dispatch`, and [the rule for `main`](#the-rule-for-main) doesn't count such a run: GitHub refused the commit on 28 December (run 52210950944). The rule stays without an exception.
+
+**Is a branch in conflict in one of them?** `node tests/harness/bin/merge-main.js --github` takes those of `main`.
+
+The other pages that programs make stay in the pull request that changes them, as `ENTITIES.md`, `SOUNDS.md` and `ITEMS.md` weren't in conflict once in those 161 merges. `tools/textures/made.json` was 29 times, 26 of them with `engine/gen/looks.*` and `textures.bin`, which are
+made with it and built into the plugin.
+
 ## The round before a release
 
 One run of `release-file.yml` ([BUILDING](BUILDING.md#a-release) has the command):
 
 | Job | What | Machines |
 |---|---|---|
+| The compatibility pages are up to date | Stops the round when [they aren't](#the-compatibility-pages). The others begin after it | 1 |
 | Windows library, Linux ARM64 library, refract.calcite | All three libraries at the same time, the x64 ones starting from what `ci` compiled on `main`. The third job packs the file once the other two are done (`wait-for-artifact.sh`) | 3 |
 | Drag and drop | A server nobody has set up, a restart, and an update from the version before, at the same time, on Linux x64, Linux ARM64 and Windows. On ARM64 the update is left out while the version before has no library for it, as 0.2.0 hasn't | 3 |
 | Sessions 0 to 3 | A whole session of a bot on each of the 52 versions, four at a time | 8 |
@@ -187,6 +213,8 @@ not from the commit. So a branch that changes a test or a page takes the files o
 **The translator is linked without ThinLTO** (`CALX_LTO=0`), here as in `check.js`. On four machines that each did both (run 51237426200, 23 December) a build after one comment more in `engine/wire.calx` went from 18 to 26 seconds
 down to 1 to 2, all ten sweeps together took 5 to 8 seconds longer, and every sweep said the same. So the sweeps no longer see the engine as the optimized link leaves it. The plugin still goes through it, and the bots,
 the visits and the round before a release play that one.
+
+**No build here is incremental** (`CALX_NO_INCR=1`), though the builds of `main` are there: Calx goes over all of the source and takes from the cache what is the same ([why](TESTING.md#one-test-again-and-again)).
 
 **Windows links on all processors already.** One thread took 262 seconds against 217 (run 51208240954), and leaving out the line numbers 171 against 138 (run 51208705376), so neither was kept.
 

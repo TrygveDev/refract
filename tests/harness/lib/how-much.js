@@ -1,7 +1,7 @@
 // How much of the newest version each older one has as itself, and uses in the same way.
 //
 // Nothing here is typed by hand: every number is counted from a table Refract itself uses, or read from the "by version"
-// table of a page that is generated from one. So a change to those moves it, and `ci` asks for a new COMPATIBILITY.md.
+// table of a page that is generated from one. So a change to those moves it.
 import fs from 'node:fs'
 import path from 'node:path'
 import { repoRoot } from './paths.js'
@@ -96,13 +96,13 @@ function windowsPlayed () {
 
 /**
  * For each protocol what of the newest version it has: `blocks`, `items`, `mobs` and `sounds` as themselves for a player who said yes to
- * the pack, and in `use` what works the same way. `acts` has the blocks that act otherwise (`everyBlock`). Each is `{ count, of }`, or null where nothing counts it.
+ * the pack, and in `use` what works the same way, the items without the pack. `acts` has the blocks that act otherwise (`everyBlock`). Each is `{ count, of }`, or null where nothing counts it.
  * Where the pack is off all of it is without the pack, sounds too, and `withPack` has the same for who turned it on.
  */
 export function howMuch (acts) {
   const packs = JSON.parse(read('tools/textures/made.json')).packs
   const lacksItems = byVersion('docs/ITEMS.md', 'Version', 'Not in that game')
-  const usedAlike = byVersion('docs/ITEMS.md', 'Version', 'Used alike')
+  const [usedAlike, usedWith] = ['Used alike', 'With the pack'].map(head => byVersion('docs/ITEMS.md', 'Version', head))
   const itself = byVersion('docs/ENTITIES.md', 'Client', 'Itself')
   const [recordings, brought] = ['The same recordings', 'From the pack'].map(head => byVersion('docs/SOUNDS.md', 'Client', head))
   const sums = { mobs: total('docs/ENTITIES.md', /each of the ([\d,]+) entity types/), sounds: total('docs/SOUNDS.md', /Each of the ([\d,]+) sounds/), items: total('docs/ITEMS.md', /Each of the ([\d,]+) items/) }
@@ -129,7 +129,7 @@ export function howMuch (acts) {
       sounds: own ? { count: sums.sounds, of: sums.sounds } : { count: recordings.get(id) + (pack ? brought.get(id) : 0), of: sums.sounds },
       use: {
         blocks: { count: blocks.size - (own ? 0 : acts.get(id).size), of: blocks.size },
-        items: counted(usedAlike, kinds),
+        items: counted(pack ? usedWith : usedAlike, kinds),
         windows: { count: of - (own ? 0 : other.get(id).size), of, played: RELEASES.get(id).find(v => played.has(v)) }
       }
     }
