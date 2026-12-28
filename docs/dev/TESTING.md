@@ -133,7 +133,7 @@ What Calx has compiled already comes from its cache, so an answer about `looks_t
 
 **Nothing here compiles only what has changed.** Calx does that by itself after an edit, and makes a wrong program now and then: when two modules have a type of the same name, as our steps all have a `Store`, it can link a call to the function made for the other one. Then a function is missing (`undefined symbol`), a block is freed with a size it wasn't
 allocated with, or a test simply gets a wrong answer (seen in `weight_test.calx` on 28 December, after a comment in `weight.calx`). So `check.js`, `engine-tests.js`, whatever else builds the translator, and `ci` set `CALX_NO_INCR=1`: Calx goes over all of the source and takes from its cache what is the same. On 28 December that took at most two seconds more after an edit. **Set it too when you call
-`calx test` or `calx run` by hand.** The plugin was never made the other way, whatever is set, so no release was either.
+`calx test` or `calx run` by hand.** The plugin was never made the other way, whatever is set, so no release was either. [calx#288](https://github.com/ellipog/calx/pull/288) and [calx#289](https://github.com/ellipog/calx/pull/289) mend it. When `CALX_RELEASE` has both, the setting can go.
 
 ## A round of bots
 
