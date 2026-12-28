@@ -879,7 +879,8 @@ fn a_full_recipe_book_goes_down_a_few_steps_in_each_call_and_nothing_of_the_book
     var t = in_play(mut a, 760, 765)
     var out = Output.new()
     var full = List<u8>()
-    for _ in 0..50000 { full.push(7) }
+    // A byte of it counts twice.
+    for _ in 0..25000 { full.push(7) }
     // Three of its five steps, then the last two after a packet that needn't wait.
     _ = t.clientbound(1, full, mut out)
     assert(out.to_client.is_empty() and out.problems.is_empty())
@@ -924,7 +925,7 @@ fn the_list_of_recipes_goes_down_a_few_steps_in_each_call() {
     var t = in_play(mut a, 760, 765)
     var out = Output.new()
     var list = List<u8>()
-    for _ in 0..4100 { list.push(7) }
+    for _ in 0..3700 { list.push(7) }
     _ = t.clientbound(5, list, mut out)
     assert(out.to_client.is_empty() and out.problems.is_empty())
     // What the player knows of them comes after it. A packet as long that isn't dear needs no second call.

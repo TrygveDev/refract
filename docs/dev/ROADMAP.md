@@ -91,9 +91,10 @@ packets. What is left:
 - **A horse's copper or netherite armor looks like leather armor in its color** from 1.14 to 1.21.1. Nothing mends it: the game draws a horse's armor by the item alone, leather is the only one that takes a color, and a trim,
   which is how the player's own gets its picture, isn't drawn on a horse. *Read in the jars.*
 - **Copper and netherite armor say "Dyed" below their name** up to 1.12.2. Nothing mends it: the game writes that line for the same number it colors the leather by, and hides it for nothing else. *Read in the jars.*
-- **The recipe book shows what a recipe takes as stand-ins with the pack too** from 1.13 to 1.21.1. What comes out of it is itself. *Read in code.* Start: `write_ingredient` in `engine/steps/s767_768/recipes.calx`, which
-  writes an item without its look. An item with one wouldn't be the item the game counts in the inventory, so that has to be looked at first. And who takes the pack in the middle of a visit keeps the book as it was until
-  they join again, on every version. *Read in code.*
+- **What a furnace, a blast furnace or a smoker makes of a newer item is red in the recipe book** from 1.17 to 1.20.4 though the player has it, such as charcoal for who has logs of pale oak. A click on it works. Up to 1.20.4 the game
+  counts no stack with a name, so it is told of a recipe that takes newer items a second time without those (`engine/steps/s767_768/makeable.calx`). From 1.17 on it hides a recipe to cook that takes nothing (`Recipe.isIncomplete`, 1.17.1 jar). *Read in the jars.*
+- **A recipe is white in the recipe book for who has what stands in for a newer item it takes**, such as bricks for copper ingots, on every version older than the item. A click shows what is missing. The game compares the item alone. *Read in the jars.*
+- **Who takes the pack in the middle of a visit keeps the recipe book as it was** until they join again, on every version. *Read in code.*
 - **A hotbar saved in creative mode forgets enchantments in full boxes** if it was saved while many boxes were in sight and is loaded
   on another day. *Read in code.* Why is in [MAPPINGS](MAPPINGS.md), "Creative stacks".
 - **A creative player who picks an item off a frame** on 1.21.3 or older gets it without what the version doesn't know. The game

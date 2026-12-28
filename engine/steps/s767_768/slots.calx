@@ -1,0 +1,57 @@
+/// What lies in each slot of the player's inventory and of the window that is open above it, kept as whatever a part of the step wants to know of
+/// it.
+module steps.s767_768.slots
+
+/// The slots of the player's own window, and those of the inventory that end every other one.
+const OWN: usize = 46
+const SHARED: usize = 36
+pub const FIRST_SHARED: usize = 9
+
+pub struct Slots<T> {
+    pub player: List<T>
+    /// The other window that is open, -1 for none, and its slots before the inventory's.
+    pub window: i32
+    pub top: List<T>
+}
+
+impl<T> Slots<T> {
+    /// All of them, with what `nothing` makes for an empty one.
+    pub fn new(nothing: fn() -> T) -> Slots<T> { return Slots { player: empty(OWN, nothing), window: -1, top: List<T>() } }
+
+    /// The server sends all `n` slots of `window`.
+    pub fn open(mut self, window: i32, n: usize, nothing: fn() -> T) {
+        if window == 0 { return }
+        self.window = window
+        self.top = empty(if n < SHARED { n } else { n - SHARED }, nothing)
+    }
+
+    pub fn close(mut self) { self.window = -1 }
+
+    /// Where slot `slot` of `window` is kept: in `top` or not, and the place.
+    pub fn place(self, window: i32, slot: i32) -> (bool, usize)? {
+        if slot < 0 { return none }
+        let n = usize.wrap(slot)
+        if window == 0 { return if n < OWN { some((false, n)) } else { none } }
+        if window != self.window { return none }
+        if n < self.top.len() { return some((true, n)) }
+        let shared = n - self.top.len()
+        return if shared < SHARED { some((false, FIRST_SHARED + shared)) } else { none }
+    }
+
+    pub fn put(mut self, window: i32, slot: i32, there: own T) {
+        let (above, n) = self.place(window, slot) else return
+        if above { self.top[n] = there } else { self.player[n] = there }
+    }
+}
+
+fn empty<T>(n: usize, nothing: fn() -> T) -> List<T> {
+    var all = List<T>()
+    for _ in 0usize..n { all.push(nothing()) }
+    return all
+}
+
+/// The slot of the player's own window that slot `slot` of the inventory is, which counts from the hotbar, then the armor from the feet up and the
+/// off hand.
+pub fn own_slot(slot: i32) -> i32 {
+    return if slot < 9 { slot + 36 } else if slot < 36 { slot } else if slot < 40 { 44 - slot } else { slot + 5 }
+}

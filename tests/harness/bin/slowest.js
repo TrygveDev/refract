@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process'
 import { largeClient } from '../lib/large-client.js'
 import { PACK, PACK_URL, both } from '../lib/item-sweep.js'
 import { encodeVarInt as varint, splitFrames } from '../lib/framing.js'
-import { largeServer } from '../lib/large-server.js'
+import { everyRecipe, largeServer } from '../lib/large-server.js'
 import { ownTemp } from '../lib/own-temp.js'
 import { packetTable, serializePacket } from '../lib/protocol.js'
 import { street, town } from '../lib/town.js'
@@ -114,10 +114,17 @@ async function dressed (protocol) {
   packets.push(down('chunk_batch_start', {}))
   const answer = packets.length
   for (const result of [3, 0]) packets.push([1, serializePacket(own, 'play', 'toServer', 'resource_pack_receive', { hash: '0'.repeat(40), uuid: PACK, result })])
-  for (let i = 0; i < 200; i++) packets.push(down('keep_alive', { keepAliveId: [0, i] }))
+  const calls = () => { for (let i = 0; i < 200; i++) packets.push(down('keep_alive', { keepAliveId: [0, i] })) }
+  calls()
+  const book = packets.length
+  packets.push(down(...everyRecipe()))
+  calls()
   const spent = await spentOn(protocol, 'both', Buffer.concat(packets.map(([way, p]) => both(way, p))), ['--pack', PACK_URL, ...ON])
-  if (!ms && Math.max(...spent.slice(answer)) < 50) throw new Error(`${protocol}: nothing waited for the answer about the pack`)
-  return [{ name: 'the join of a player who takes the pack', dressed: true, spent: Math.max(...spent.slice(answer)) }]
+  if (!ms && Math.max(...spent.slice(answer, book)) < 50) throw new Error(`${protocol}: nothing waited for the answer about the pack`)
+  return [
+    { name: 'the join of a player who takes the pack', dressed: true, spent: Math.max(...spent.slice(answer, book)) },
+    { name: 'every recipe of vanilla in the book, with the pack', often: false, spent: Math.max(...spent.slice(book)) }
+  ]
 }
 
 // The calls of a player up to 1.16.5 who goes down a shaft, past the height at which the window onto the world moves (`docs/dev/WHOLE_HEIGHT.md`):

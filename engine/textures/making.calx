@@ -960,8 +960,11 @@ impl Pretend {
     }
 
     // Runs the server for at most so many ticks, or until there's nothing left to do. Gives the ticks it took.
-    fn runs(mut self, ticks: usize) -> usize {
-        for tick in 0usize..ticks {
+    fn runs(mut self, ticks: usize) -> usize { return self.goes(0, ticks) }
+
+    // The same from tick `from` on, up to tick `to`. Gives the tick there was nothing left to do in, or `to`.
+    fn goes(mut self, from: usize, to: usize) -> usize {
+        for tick in from..to {
             self.clock += 50
             if tick % 20 == 19 and self.looks {
                 let before = self.stands()
@@ -990,7 +993,7 @@ impl Pretend {
                 self.ends(before)
             }
         }
-        return ticks
+        return to
     }
 
     fn starts(mut self) {
@@ -1056,25 +1059,43 @@ fn packs_that_leave_the_clouds_are_made_in_the_place_of_the_others() {
     assert(h.names.all(|n| not others.contains(n)) and h.finished(), "{h.log}")
 }
 
-@test
-fn a_step_that_is_dropped_is_taken_again() {
-    let fresh = pretend(4)
-    var h = fresh.copy()
-    h.starts()
-    _ = h.runs(1000)
-    let calls = h.calls
-    assert(h.finished() and calls > h.parts())
-    for first in 0usize..calls {
-        for many in [1usize, 2] {
-            h = fresh.copy()
-            for i in first..first + many { h.drops.push(i) }
-            h.starts()
-            _ = h.runs(4000)
-            assert(h.finished(), "without calls {h.drops}: {h.log}")
-            assert(h.log.len() == 2usize, "without calls {h.drops}: {h.log}")
+// Drops each fourth call from call `nth` on, by itself and with the next one. There are so many that one test for all of them takes minutes, which `ci` takes for one that never ends.
+fn drops_calls(nth: usize) {
+    // The server that drops nothing, tick by tick. One that drops a call is the same up to the tick it is in, so it goes on from there.
+    var before = pretend(4)
+    before.starts()
+    var tick = 0usize
+    loop {
+        var after = before.copy()
+        let done = after.goes(tick, tick + 1) == tick
+        for first in before.calls..after.calls {
+            if first % 4 != nth { continue }
+            for many in [1usize, 2] {
+                var h = before.copy()
+                for i in first..first + many { h.drops.push(i) }
+                _ = h.goes(tick, 4000)
+                assert(h.finished(), "without calls {h.drops}: {h.log}")
+                assert(h.log.len() == 2usize, "without calls {h.drops}: {h.log}")
+            }
         }
+        before = after
+        if done { break }
+        tick += 1
     }
+    assert(before.finished() and before.calls > before.parts())
 }
+
+@test
+fn a_step_that_is_dropped_is_taken_again() { drops_calls(0) }
+
+@test
+fn so_is_the_one_after_it() { drops_calls(1) }
+
+@test
+fn so_is_the_third() { drops_calls(2) }
+
+@test
+fn so_is_the_fourth() { drops_calls(3) }
 
 @test
 fn an_answer_that_comes_twice_is_used_once() {
