@@ -200,6 +200,8 @@ const LIT: u8 = 189
 /// How much a step does of what this recipe is for, in turns of a loop. On the slowest of GitHub's machines that is up to 1 ms. After a step that was lost the
 /// next ones do a quarter of it, and so on. tools/textures/steps.calx holds it against what a step really takes.
 pub const ROOM: usize = 100000
+/// The same for the files that are changed. Their turns take less time than those of the rest: 26 million of them for all files are 95 ms there.
+pub const CHANGES: usize = 150000
 /// So many bytes that are only copied are as much as one turn.
 pub const BYTES: usize = 12
 /// A file in a pack, or its line in the list.
@@ -208,10 +210,10 @@ const FILE: usize = 20
 const EDIT: usize = 200
 const MADE: usize = 1500
 const MADE_BYTE: usize = 2
-/// A part of a mob: its classes are read, and what they say is gone through. How much that is shows in what comes out, with each byte of it. The dearest one
-/// takes more than a step has room for, so none is begun unless there is that much left.
-const MOB: usize = 20000
-const MOB_BYTE: usize = 8
+/// A part of a mob: its classes are read, and what they say is gone through. How much that is shows in what comes out, with each byte of it, and that is right for them all
+/// together. The dearest one takes twice as much as it has here, so none is begun unless there is some room left.
+const MOB: usize = 14000
+const MOB_BYTE: usize = 5
 const MOB_NEEDS: usize = 50000
 
 // The sections, by their place in `starts`.

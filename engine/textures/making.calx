@@ -22,7 +22,7 @@ module textures.making
 
 import std.bytes.{hex}
 import std.hash.{sha1}
-import textures.recipe.{Changed, Picked, ROOM, Taken, recipe, whose}
+import textures.recipe.{CHANGES, Changed, Picked, ROOM, Taken, recipe, whose}
 import textures.turns.{TURNS, Turns, most_in_a_minute}
 
 /// Something the server does meanwhile. Files are done in the order they were asked for, but a pack is served whenever there is time for it.
@@ -218,8 +218,9 @@ impl Now {
         return none
     }
 
-    fn room(self) -> usize {
-        return (ROOM >> u32.wrap((self.lost * 2).min(16))).max(1)
+    // What a step has room for that would have `most` if none was lost.
+    fn room(self, most: usize = ROOM) -> usize {
+        return (most >> u32.wrap((self.lost * 2).min(16))).max(1)
     }
 }
 
@@ -526,7 +527,7 @@ fn add<H: Host>(h: mut H, now: Now, path: own String, first: bool, bytes: own Li
 fn changing<H: Host>(h: mut H, now: mut Now, start_at: usize, answer: Answer) ! Error {
     try went(answer, "read")
     var from = start_at
-    var room = now.room()
+    var room = now.room(CHANGES)
     let lot = recipe().lot_of(start_at)
     loop {
         let made = try h.change(from, room, answer.data)
