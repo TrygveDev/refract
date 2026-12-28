@@ -4,7 +4,7 @@ module steps.s773_774.store
 import mappings.lookup.{Registry, load}
 import steps.s773_774.mount.{Mount}
 import steps.s773_774.spears.{Spears}
-import types.ids.{Ids, by_name}
+import types.ids.{Ids}
 import types.item.{Items}
 
 /// Entity type IDs in 1.21.11 (registry report). The four new types sit among the others, so
@@ -17,17 +17,20 @@ pub const WOLF: i32 = 148
 pub const ZOMBIE_NAUTILUS: i32 = 152
 pub const PLAYER: i32 = 155
 
-/// The enchantments 1.21.11 added (registry reports, and the server's own `enchantment`
-/// registry in the 1.21.11 capture). `lunge` uses enchantment effect types 1.21.10 doesn't have
-/// (`post_piercing_attack`, `apply_impulse`, `apply_exhaustion`), so a 1.21.10 client couldn't
-/// read its entry; it isn't sent down.
-const NEW_ENCHANTMENTS: [str; 1] = ["minecraft:lunge"]
-
 /// An anger end the client was told about as a remaining time, to say "no longer angry" when the
 /// game time passes it.
 pub struct Anger {
     pub index: u8
     pub end: i64
+}
+
+/// What `ridden` has to know of a nautilus.
+pub struct Nautilus {
+    pub health: f32? = none
+    /// The base of its `scale`, and its `max_health` as the packet has it from the base on.
+    pub scale: f64 = 1.0
+    pub most: List<u8>? = none
+    pub saddled: bool = false
 }
 
 pub struct Store {
@@ -52,6 +55,10 @@ pub struct Store {
     pub names: Map<i32, List<u8>>
     /// The open window of a nautilus.
     pub mount: Mount
+    /// Every nautilus, the one the player sits on by a horse of its own (`ridden`), and the chunk they are in.
+    pub nautiluses: Map<i32, Nautilus>
+    pub ridden: i32? = none
+    pub chunk: (i32, i32) = (0, 0)
 }
 
 /// Whether an entity of 1.21.11 type `kind` is a mount with a window that isn't one to the client.
@@ -67,37 +74,12 @@ pub fn new_store() -> Store {
     down_ids.maps.value.effects = maps.table(774, 773, Registry.Effect)
     var up_ids = Ids.between(773, 774)!
     up_ids.maps.value.effects = maps.table(773, 774, Registry.Effect)
-    return Store { down: Items.new(down_ids)!, up: Items.new(up_ids)!, entities: Map<i32, i32>(), game_time: none, anger: Map<i32, Anger>(), underwater_music: [], closer_water_fog: [], names: Map<i32, List<u8>>(), mount: Mount.new(), spears: Spears.new() }
+    return Store { down: Items.new(down_ids)!, up: Items.new(up_ids)!, entities: Map<i32, i32>(), game_time: none, anger: Map<i32, Anger>(), underwater_music: [], closer_water_fog: [], names: Map<i32, List<u8>>(), mount: Mount.new(), spears: Spears.new(), nautiluses: Map<i32, Nautilus>() }
 }
 
 /// 1.8 holds a use of the sword it is shown for a spear by itself.
 pub fn serve(store: mut Store, client: i32) {
     store.spears.guards = client < 107
-}
-
-/// Whether 1.21.10 gets enchantment `name`.
-pub fn sent_down(name: String) -> bool {
-    for e in NEW_ENCHANTMENTS {
-        if name == e {
-            return false
-        }
-    }
-    return true
-}
-
-impl Store {
-    /// Sets the enchantment maps both ways from the server's `enchantment` registry, in its
-    /// order.
-    pub fn enchantments(mut self, names: List<String>) {
-        var kept = List<String>()
-        for n in names {
-            if sent_down(n.copy()) {
-                kept.push(n.copy())
-            }
-        }
-        self.down.ids.maps.value.enchantments = some(by_name(names, kept))
-        self.up.ids.maps.value.enchantments = some(by_name(kept, names))
-    }
 }
 
 /// Whether metadata index `index` of an entity of 1.21.11 type `kind` (-1 if unknown) goes to the
@@ -134,13 +116,8 @@ fn new_entities_keep_only_what_their_fallback_shares() {
 }
 
 @test
-fn lunge_is_left_out_of_the_enchantment_maps() ! Error {
-    var s = new_store()
-    s.enchantments("minecraft:knockback minecraft:lunge minecraft:looting".split(" "))
-    assert((try s.down.ids.enchantment(0)) == some(0))
-    assert((try s.down.ids.enchantment(1)) == none)
-    assert((try s.down.ids.enchantment(2)) == some(1))
-    assert((try s.up.ids.enchantment(1)) == some(2))
+fn a_new_effect_shows_as_one_the_client_has() ! Error {
+    let s = new_store()
     // Breath of the nautilus (39) shows as water breathing (12).
     assert((try s.down.ids.effect(39)) == 12 and (try s.down.ids.effect(5)) == 5)
 }

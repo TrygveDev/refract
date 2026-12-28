@@ -55,14 +55,14 @@ export default {
     const { server, client, protocol } = ctx
     if (protocol < 107) return { skipped: '1.8 has one hand' }
     const wrong = []
-    // The sounds of blocks put down that the player is told of, and how often their own arm. The game tells the server of each swing it shows.
+    // The sounds of blocks put down that the player is told of, and which of their own arms, 0 for the main one. The game tells the server of each swing it shows.
     const list = load('sound').get(protocol)?.list ?? []
     const id = client.selfId()
-    let [heard, swung] = [[], 0]
+    let [heard, swung] = [[], []]
     const stop = listen(client, (name, p) => {
       const sound = played(list, name, p, protocol)
       if (sound?.endsWith('.place') || sound?.startsWith('item.bucket.empty')) heard.push(sound)
-      if (name === 'animation' && p.entityId === id && [0, 3].includes(p.animation)) { swung++; swing(client) }
+      if (name === 'animation' && p.entityId === id && [0, 3].includes(p.animation)) { swung.push(p.animation && 1); swing(client, swung.at(-1)) }
     })
     const eye = await watcher(ctx)
     const theirs = hear(eye.client)
@@ -81,7 +81,8 @@ export default {
           sent.push(`${name} on the block`)
           if (name && (places(name) || works(name, on, protocol))) {
             if (places(name)) client.takeOne(slot)
-            if (protocol < SERVER_SWINGS) swing(client)
+            // It moves the arm that did it, so with a torch in the other hand that one, also when the server uses the main one.
+            if (protocol < SERVER_SWINGS) swing(client, hand)
             break
           }
         }
@@ -107,7 +108,7 @@ export default {
       await client.lookAtPoint({ x: clicked.x + 0.5, y: clicked.y + 1, z: clicked.z + 0.5 })
       await ctx.idle(300)
       heard = []
-      swung = 0
+      swung = []
       const start = Date.now()
       const shown = itemName(clientStack(protocol, client.slots()[MAIN])?.name ?? 'air', protocol)
       const sent = click(on ?? '', on && clicked)
@@ -128,7 +129,8 @@ export default {
       // An older game does nothing to copper, so its arm moves when the server has. What it hears needs the pack: tests/harness/scenes/copper.json.
       const arm = on.endsWith('copper') || on === 'copper_block' ? Number(protocol < COPPER) : late
       // For bone meal the server tells the player of the swing as well (`InteractionResult.SUCCESS_SERVER`).
-      if (heard.length !== sounds || (item !== 'bone_meal' && swung !== arm)) wrong.push(`${what}, shown as ${shown}: the player is told of ${heard.join(', ') || 'no sound'} and of ${swung} swings, not of ${sounds} and ${arm}`)
+      if (heard.length !== sounds || (item !== 'bone_meal' && swung.length !== arm)) wrong.push(`${what}, shown as ${shown}: the player is told of ${heard.join(', ') || 'no sound'} and of ${swung.length} swings, not of ${sounds} and ${arm}`)
+      if (swung.includes(1)) wrong.push(`${what}: the player is told that the arm with the ${second} swings`)
       const seen = moves(theirs.since(start, /^(animation|swing_animation)$/).filter(p => isSwing(p, id)).map(p => p.at))
       if ((put !== 'air' || boat) && seen !== 1) wrong.push(`${what}: another player sees the arm swing ${seen} times`)
       if (!await server.hasBlock(clicked, becomes)) wrong.push(`${what}: it isn't ${becomes} now`)

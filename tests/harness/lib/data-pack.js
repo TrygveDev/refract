@@ -152,9 +152,17 @@ const NEWER = {
   'tags/item/all': { values: ['minecraft:ice_ball', 'minecraft:mace'] }
 }
 
-const PACKS = { mine: ['my', MINE], newer: ['new', NEWER], higher: ['minecraft', HIGHER] }
+/** Biomes with nothing in the air but one particle that only the newest game has, or few others, and so much of it that a picture shows it. */
+const AIR = Object.fromEntries(Object.entries({
+  freezing: {}, noxious_gas: {}, firefly: {}, red_poplar_leaves: {}, tinted_leaves: { color: -65536 }, soul_fire_flame: {}, small_flame: {}, infested: {}
+}).map(([type, options]) => [`worldgen/biome/${type}`, biome({ 'minecraft:visual/ambient_particles': [{ particle: { type: `minecraft:${type}`, ...options }, probability: 0.05 }] })]))
 
-/** Lays the packs of these names (`mine`, `newer`, `higher`) into the world in `folder`. */
+/** An enchanting table that offers nothing but the newest enchantment, so that its hint is certain. */
+const LUNGE = { 'tags/enchantment/in_enchanting_table': { replace: true, values: ['minecraft:lunge'] } }
+
+const PACKS = { mine: ['my', MINE], newer: ['new', NEWER], higher: ['minecraft', HIGHER], air: ['air', AIR], lunge: ['minecraft', LUNGE] }
+
+/** Lays the packs of these names (`mine`, `newer`, `higher`, `air`, `lunge`) into the world in `folder`. */
 export function writeDataPacks (folder, names) {
   for (const name of names) {
     if (!PACKS[name]) throw new Error(`no data pack ${name}, only ${Object.keys(PACKS).join(' and ')}`)

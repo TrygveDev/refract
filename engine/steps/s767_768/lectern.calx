@@ -22,10 +22,6 @@ const TAKE: str = "take"
 const TAKE_BOOK: i32 = 3
 const TO_PAGE: i32 = 100
 
-/// The block states of 1.21.3's lectern (registry report): four ways it faces, two with a book and two without for each.
-const FIRST_STATE: i32 = 18919
-const STATES: i32 = 16
-
 /// So many page numbers go on a page, five in a line.
 const NUMBERS: i32 = 35
 
@@ -68,8 +64,10 @@ impl Lectern {
         return Lectern { window: -1, book: none, last: none, opened: none, wanted: -1, pressed: -1 }
     }
 
-    /// The client clicks on a block. What it asked for before is over.
+    /// The client clicks on a block. What it asked for before is over. When that is another block the book isn't open any longer, and nobody says what becomes of its lectern (`types.lecterns`).
     pub fn clicked(mut self, click: own Click) {
+        let same = if let opened = self.opened { opened.place == click.place } else { true }
+        if not same { self.opened = none }
         self.last = some(click)
         self.wanted = -1
     }
@@ -114,15 +112,10 @@ impl Lectern {
         return some(body)
     }
 
-    /// Whether a change of a block may be the lectern's.
-    pub fn watches(self) -> bool { return self.opened != none }
-
-    /// The block at `place` is `state` now. A lectern without a book, or another block, would take what the player holds.
-    pub fn changed(mut self, place: i64, state: i32) {
-        let n = state - FIRST_STATE
-        if n >= 0 and n < STATES and (n & 2) == 0 { return }
-        let gone = if let click = self.opened { click.place == place } else { false }
-        if gone { self.opened = none }
+    /// The block at `place` is no lectern with a book any longer. It would take what the player holds.
+    pub fn gone(mut self, place: i64) {
+        let same = if let click = self.opened { click.place == place } else { false }
+        if same { self.opened = none }
     }
 
     /// The player is in another world.
@@ -130,15 +123,6 @@ impl Lectern {
         self.opened = none
         self.wanted = -1
     }
-}
-
-/// The place of a block as a packet has it, from that of its section and its place in there
-/// (`BlockPos.asLong`, `SectionPos.asLong`, `SectionPos.sectionRelativePos`, 1.21.3 jar).
-pub fn place_in(section: i64, there: i64) -> i64 {
-    let x = ((section >> 42) << 4) | ((there >> 8) & 15)
-    let z = (((section << 22) >> 42) << 4) | ((there >> 4) & 15)
-    let y = (((section << 44) >> 44) << 4) | (there & 15)
-    return ((x & 0x3FFFFFF) << 38) | ((z & 0x3FFFFFF) << 12) | (y & 0xFFF)
 }
 
 fn compound(fields: List<(str, Tag)>) -> Tag {
@@ -331,15 +315,4 @@ fn a_books_last_page_turns_the_lectern_and_takes_the_book() ! Error {
     assert(controls(35, 0).len() == 1usize)
     let many = controls(36, 0)
     assert(many.len() == 2usize and words(many[1usize]) == "36</refract lectern 36>||Take the book</refract lectern take>")
-}
-
-fn block(x: i64, y: i64, z: i64) -> i64 { return ((x & 0x3FFFFFF) << 38) | ((z & 0x3FFFFFF) << 12) | (y & 0xFFF) }
-
-fn section_at(x: i64, y: i64, z: i64) -> i64 { return ((x & 0x3FFFFF) << 42) | ((z & 0x3FFFFF) << 20) | (y & 0xFFFFF) }
-
-@test
-fn a_place_in_a_section_is_a_blocks() {
-    // The blocks 5 -3 -20 and -1 300 70, by the section and the place in it.
-    assert(place_in(section_at(0, -1, -2), (5 << 8) | (12 << 4) | 13) == block(5, -3, -20))
-    assert(place_in(section_at(-1, 18, 4), (15 << 8) | (6 << 4) | 12) == block(-1, 300, 70))
 }

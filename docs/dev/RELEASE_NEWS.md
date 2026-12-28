@@ -47,6 +47,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - With the pack, a spear in somebody's hand is as long and thin on 1.9 to 1.21.3 as it is on 26.4.1, and is held upright up to 1.21.10. It was a small flat picture, or lay across the player. From 1.21.4 on it points forward when they charge (#749).
 - With the pack, players on 1.21.4 to 1.21.10 see their own spear point forward while they charge. It stayed upright, and only other people's moved (#784).
 - With the pack, copper armor with a trim is copper armor with that trim on it, on 1.20 to 1.21.1. It was dyed leather armor, and the player's own boots were iron ones (#782).
+- With the pack, players on 1.9 to 1.21.3 see a spear being charged, their own and other people's: it points forward, and somebody else's arm goes up. It stayed upright. A spear in a frame or on the ground also has the right light up to 1.20.4 (#794).
 - A chest and an inventory of blocks, food and other plain things take a quarter of the time on 1.12.2 and older (#670).
 - A chest of full written books takes about half the time on every older version (#673).
 - A chest and an inventory of enchanted gear take about a fifth less time on 1.15.2 and older (#676).
@@ -59,6 +60,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - `/fillbiome` changes the colors on 1.19.4 to 1.21.4 too. It threw players on 1.21.4 out of the game, and did nothing on the others (#785).
 - Mobs that stand still, item frames, paintings and armor stands stay in sight on 1.8 to 1.12.2 when a player takes the pack in the world. They were gone until they moved or the player
   came back, and nearly every player of 1.8 takes it there the first time (#662).
+- Who rides a nautilus on 1.20.5 to 1.21.10 opens its window with the inventory key, sees its hearts and the bar, dashes with the jump key and sits as high as on 26.4.1. The keys did nothing for it (#793).
 - Cushions are as high as they are on 26.4.1 for players on 1.9 to 1.19.3, with or without the pack. They were flat as a carpet. And from 1.20.2 to 1.21.1 players sit on top of it, not a quarter of a block too low (#694).
 - From 1.13 on, a command that names a newer item, block or mob is no longer red while it is typed, and its name completes. The command always worked, it only looked wrong (#674).
 - On a server where the dead come back at once (`immediate_respawn`), so do players on 1.8 to 1.14.4. They had to click the button on the death screen each time (#687).

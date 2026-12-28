@@ -10,6 +10,7 @@
 module types.entries
 
 import std.nbt.{Tag}
+import steps.s777_778.particles.{OWN, in_place_of}
 import types.sound.{listed_as}
 import words.lookup.{Known, find}
 
@@ -30,6 +31,25 @@ const PARTICLES: [(i32, str); 14] = [
     (775, "pause_mob_growth reset_mob_growth"),
     (776, "sulfur_bubbles noxious_gas noxious_gas_cloud geyser geyser_base geyser_poof geyser_plume sulfur_cube_goo"),
     (777, "red_poplar_leaves orange_poplar_leaves yellow_poplar_leaves"),
+]
+
+/// What is shown for a newer particle that the steps have the nearest of by its number alone (`fallbacks.txt`) and `particles` leaves to them. Those made
+/// of an item or a block have none.
+const ALIKE: [(str, str); 14] = [
+    ("small_flame", "flame"),
+    ("snowflake", "item_snowball"),
+    ("egg_crack", "happy_villager"),
+    ("gust", "poof"),
+    ("small_gust", "poof"),
+    ("gust_emitter_large", "explosion"),
+    ("gust_emitter_small", "explosion"),
+    ("infested", "effect"),
+    ("ominous_spawning", "effect"),
+    ("raid_omen", "effect"),
+    ("trial_omen", "effect"),
+    ("copper_fire_flame", "flame"),
+    ("pause_mob_growth", "happy_villager"),
+    ("reset_mob_growth", "happy_villager"),
 ]
 
 /// The effects of an enchantment that a game works out for itself. Every other one is the server's to carry out: in
@@ -89,11 +109,6 @@ fn has(prefix: str, name: String, client: i32) -> bool {
 fn has_block(name: String, client: i32) -> bool { return has("block.minecraft", name, client) }
 
 fn has_item(name: String, client: i32) -> bool { return has("item.minecraft", name, client) or has_block(name, client) }
-
-// A pack's own enchantments are among the entries themselves.
-fn has_enchantment(name: String, client: i32) -> bool {
-    return not name.starts_with("minecraft:") or has("enchantment.minecraft", name, client)
-}
 
 // The keys have an attribute's name as 1.21.2 has it. In 1.21.1 it has a word in front, which the steps put there.
 fn has_attribute(name: String, client: i32) -> bool {
@@ -224,11 +239,43 @@ fn has_particle(name: String, client: i32) -> bool {
     return false
 }
 
-// A particle with its options as `client` reads them, or none if it has no such particle, or not what the particle is made of.
+// What stands in for `value`, the particle `name` that `client` lacks: a particle as 26.4 writes it. None if nothing is like it.
+fn in_place(value: Tag, name: String, client: i32) -> Tag? {
+    var to = String()
+    var out = LinkedMap<String, Tag>()
+    if let (other, color, size) = in_place_of(name, client) {
+        to = String(other)
+        let painted = if color != OWN { color } else if let Tag.Int(theirs) = value.get(String("color")) { theirs } else { 0xFFFFFF }
+        if to == "dust" {
+            out.insert(String("color"), Tag.Int(painted & 0xFFFFFF))
+            out.insert(String("scale"), Tag.Float(size))
+        }
+        if to == "tinted_leaves" { out.insert(String("color"), Tag.Int(painted | (0xFF << 24))) }
+        if to == "block" {
+            let state = value.get(String("block_state")) else return none
+            out.insert(String("block_state"), state)
+        }
+    } else if let color = value.get(String(if name == "trail" { "color" } else { "from_color" })) {
+        to = String("dust")
+        out.insert(String("color"), color)
+        out.insert(String("scale"), value.get(String("scale")) ?? Tag.Float(1.0))
+    } else {
+        for (one, other) in ALIKE { if one == name { to = String(other) } }
+        if to.is_empty() { return none }
+    }
+    out.insert(String("type"), Tag.String("minecraft:{to}"))
+    return some(Tag.Compound(out))
+}
+
+// A particle with its options as `client` reads them, or as the one most like it that `client` has. None if nothing is, or if the client lacks what
+// the particle is made of.
 fn particle(value: Tag, client: i32) -> Tag? {
     let kind = value.get(String("type")) else return none
     let name = kind.as_str() else return none
-    if not has_particle(plain(name), client) { return none }
+    if not has_particle(plain(name), client) {
+        let other = in_place(value, plain(name), client) else return none
+        return particle(other, client)
+    }
     var out = value.copy()
     if let state = value.get(String("block_state")) {
         if client < OPTIONS_FROM { return none }
@@ -274,7 +321,7 @@ fn block_state(value: Tag, client: i32) -> Tag? {
 
 fn enchantment(entry: own Tag, client: i32) -> Tag {
     var out = entry
-    for (key, there) in [("supported_items", has_item), ("primary_items", has_item), ("exclusive_set", has_enchantment)] {
+    for (key, there) in [("supported_items", has_item), ("primary_items", has_item)] {
         if let set = out.get(String(key)) { _ = out.insert(String(key), without_unknown(set, client, there)) }
     }
     if let Tag.List(slots) = out.get(String("slots")) {
@@ -396,13 +443,39 @@ fn with_particles(kinds: List<Tag>) -> Tag {
 }
 
 @test
-fn a_biome_loses_the_particles_the_client_lacks() {
+fn a_biome_has_the_nearest_of_a_particle_the_client_lacks() {
     let biome = with_particles([compound([("type", text("minecraft:firefly"))]), compound([("type", text("minecraft:ash"))])])
     let both = snbt("worldgen/biome", biome, 770)
     assert(both.contains("firefly") and both.contains("minecraft:ash"), both)
     let one = snbt("worldgen/biome", biome, 769)
     assert(not one.contains("firefly") and one.contains("minecraft:ash") and one.contains("append"), one)
-    assert(snbt("worldgen/biome", with_particles([compound([("type", text("minecraft:freezing"))])]), 777) == "\{attributes:\{\"minecraft:visual/ambient_particles\":\{argument:[],modifier:\"append\"\}\}\}")
+    assert(one.contains("\{particle:\{color:13166149,scale:0.5f,type:\"minecraft:dust\"\}\}"), one)
+    for (name, client, to) in [("freezing", 777, "snowflake"), ("freezing", 754, "item_snowball"), ("noxious_gas", 775, "dust"), ("small_flame", 754, "flame"), ("red_poplar_leaves", 770, "tinted_leaves"), ("red_poplar_leaves", 769, "dust")] {
+        let there = snbt("worldgen/biome", with_particles([compound([("type", Tag.String("minecraft:{name}"))])]), client)
+        assert(there.contains("minecraft:{to}\"") and not there.contains(name), "{client}: {there}")
+    }
+    // Leaves have their own color, whatever stands in for them, and a trail has its.
+    let leaves = with_particles([compound([("type", text("minecraft:tinted_leaves")), ("color", Tag.Int(-65536))])])
+    assert(snbt("worldgen/biome", leaves, 769).contains("color:16711680") and snbt("worldgen/biome", leaves, 770).contains("tinted_leaves"))
+    let turning = with_particles([compound([("type", text("minecraft:dust_color_transition")), ("from_color", Tag.Int(255)), ("to_color", Tag.Int(0)), ("scale", Tag.Float(2.0))])])
+    assert(snbt("worldgen/biome", turning, 754).contains("scale:2.0f") and not snbt("worldgen/biome", turning, 754).contains("transition"))
+    // Nothing is like a cobweb's crumbs.
+    assert(snbt("worldgen/biome", with_particles([compound([("type", text("minecraft:item_cobweb"))])]), 765) == "\{attributes:\{\"minecraft:visual/ambient_particles\":\{argument:[],modifier:\"append\"\}\}\}")
+}
+
+@test
+fn every_newer_particle_has_one_like_it_or_is_made_of_something() {
+    for (since, names) in PARTICLES {
+        for name in names.split(" ") {
+            if ["block_marker", "item_cobweb", "block_crumble", "dust_pillar"].any(|n| n == name) { continue }
+            let one = compound([("type", Tag.String("minecraft:{name}")), ("color", Tag.Int(1)), ("from_color", Tag.Int(1)), ("to_color", Tag.Int(1))])
+            for client in [751, 754, 756, 758, 762, 764, 765, 767, 768, 769, 772, 774, 775, 776] {
+                if client >= since { continue }
+                let there = particle(one, client) ?? panic("{client} has nothing for {name}")
+                assert(has_particle(plain(there.get(String("type"))!.as_str()!), client), "{client}: {name}")
+            }
+        }
+    }
 }
 
 @test
@@ -449,8 +522,9 @@ fn an_enchantment_names_only_what_the_client_has() {
     let entry = compound([("supported_items", things), ("primary_items", text("minecraft:ice_ball")), ("exclusive_set", Tag.List([text("minecraft:lunge"), text("my:own"), text("minecraft:sharpness")])), ("slots", Tag.List([text("saddle"), text("mainhand")]))])
     let old = snbt("enchantment", entry, 769)
     assert(old.contains("supported_items:[\"minecraft:mace\",\"minecraft:oak_log\"]") and old.contains("primary_items:[]"), old)
-    assert(old.contains("exclusive_set:[\"my:own\",\"minecraft:sharpness\"]") and old.contains("slots:[\"mainhand\"]"), old)
-    assert(snbt("enchantment", entry, 777).contains("saddle") and snbt("enchantment", entry, 777).contains("lunge"))
+    // Those it can't be with are among the entries themselves.
+    assert(old.contains("exclusive_set:[\"minecraft:lunge\",\"my:own\",\"minecraft:sharpness\"]") and old.contains("slots:[\"mainhand\"]"), old)
+    assert(snbt("enchantment", entry, 777).contains("saddle"))
     let by_tag = compound([("supported_items", text("#minecraft:enchantable/mace"))])
     assert(snbt("enchantment", by_tag, 767) == by_tag.to_snbt())
 }
@@ -484,7 +558,7 @@ fn worlds_and_timelines_are_gone_through_too() {
     let sky = compound([("keyframes", Tag.List([compound([("ticks", Tag.Int(0)), ("value", text("#ffffff"))])]))])
     let day = compound([("tracks", compound([("minecraft:visual/default_dripstone_particle", compound([("keyframes", Tag.List([frame]))])), ("minecraft:visual/sky_color", sky)]))])
     let left = snbt("timeline", day, 777)
-    assert(not left.contains("dripstone") and left.contains("#ffffff"), left)
+    assert(left.contains("dripstone") and left.contains("snowflake") and left.contains("#ffffff"), left)
 }
 
 @test

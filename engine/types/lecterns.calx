@@ -1,0 +1,28 @@
+/// Whether there is still a book on the lectern a client reads. A client before 1.14 has no lectern, and the step that lends it one (`steps.s767_768.lectern`) clicks on it
+/// for the player. By then the block may be another one to that client, as with Refract's pack, so only the step at the server's end can tell. It says so
+/// with a message on `CHANNEL`, which no client gets.
+module types.lecterns
+
+/// The channel of the message: the block's place follows, as every packet has it.
+pub const CHANNEL: str = "refract:lectern"
+
+/// The first client (1.14) that has a lectern.
+pub const HAS_ONE: i32 = 477
+
+/// The block states of 26.4's lectern (registry report): four ways it faces, two with a book and two without for each.
+const FIRST: i32 = 24970
+const STATES: i32 = 16
+
+/// Whether block state `state` of 26.4 is a lectern with a book on it.
+pub fn has_book(state: i32) -> bool {
+    let n = state - FIRST
+    return n >= 0 and n < STATES and (n & 2) == 0
+}
+
+@test
+fn a_lectern_has_a_book_in_every_other_pair_of_states() {
+    var with = 0
+    for state in FIRST - 4..FIRST + STATES + 4 { if has_book(state) { with += 1 } }
+    assert(with == 8)
+    assert(has_book(24971) and not has_book(24972) and not has_book(24969) and not has_book(24986))
+}
