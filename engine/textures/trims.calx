@@ -1,4 +1,4 @@
-/// Worn copper armor on 1.20 to 1.21.1, in an armor trim that covers all of it.
+/// Worn copper armor on 1.19.4 to 1.21.1, in an armor trim that covers all of it.
 ///
 /// What armor looks like on somebody goes with the item there, and copper armor goes as iron armor. A trim is the one thing on a stack that is drawn
 /// over that. Its picture comes from a resource pack, and both sets of armor have the same shape, so with the picture of copper armor for a trim
@@ -8,16 +8,16 @@
 /// the piece is that one: `refract:worn_coast` for `minecraft:coast`. The game colors the pattern as ever, by the trim's material, and leaves alone every dot that is in none of the
 /// grays of a pattern, which are all of the copper. A pattern of a data pack has no such picture, and leaves the armor to `steps.s777_778.armor`.
 ///
-/// Bolt and Flow came with 1.20.5, and a game is only told of patterns it has (`steps.s765_766.registries`). The pack for 1.20 to 1.20.4 has the
-/// pictures of these two. A client that has the pack gets the pattern written out in the stack, as copper's is, and any other client sees no trim.
+/// Five patterns came with 1.20 and two with 1.20.5, and a game is only told of patterns it has (`steps.s765_766.registries`). The packs for 1.19.4 to 1.20.4 have the
+/// pictures of those it lacks. A client that has the pack gets the pattern written out in the stack, as copper's is, and any other client sees no trim.
 module textures.trims
 
 import nbt.tag.{Form, write}
 import std.nbt.{Tag}
 import wire.{MAX_STRING, Reader, Writer}
 
-/// The first protocol whose client draws trims: 1.20.
-pub const TRIMS_FROM: i32 = 763
+/// The first protocol whose client draws trims: 1.19.4, as an experiment that Refract turns on (`steps.s762_763`).
+pub const TRIMS_FROM: i32 = 762
 
 /// What an `equippable` of copper armor names, which only a client with Refract's pack is sent.
 pub const COPPER: str = "minecraft:copper"
@@ -45,17 +45,18 @@ const TITLE: str = "Copper"
 const ITEM: i32 = 1
 const ITEM_NAME: str = "minecraft:stone"
 
-// The patterns the pack has pictures of, `refract:trims/models/armor/bolt` and so on, and what the player reads (tools/textures/files.js). They have names
-// of ours, so that nobody without the pack is shown a picture that isn't there.
-const PATTERNS: [(str, str, str); 2] = [
-    ("minecraft:bolt", "refract:bolt", "Bolt Armor Trim"),
-    ("minecraft:flow", "refract:flow", "Flow Armor Trim"),
+// The patterns that came after the first game with trims: the first protocol that has it, and what the player reads in a game that has no words for it.
+const NEWER: [(str, i32, str); 7] = [
+    ("host", 763, "Host Armor Trim"), ("raiser", 763, "Raiser Armor Trim"), ("shaper", 763, "Shaper Armor Trim"), ("silence", 763, "Silence Armor Trim"),
+    ("wayfinder", 763, "Wayfinder Armor Trim"), ("bolt", 766, "Bolt Armor Trim"), ("flow", 766, "Flow Armor Trim"),
 ]
+// The pack for a game that lacks one of them has its pictures, `refract:trims/models/armor/bolt` and so on (tools/textures/files.js). They have names
+// of ours, so that nobody without the pack is shown a picture that isn't there.
+const OURS: str = "refract:"
 
-/// The patterns of 26.4 whose pictures the pack has on copper armor. The newer of them come last, with what the player reads where the game has no words for them.
-const ON_COPPER: [(str, str); 18] = [
-    ("coast", ""), ("dune", ""), ("eye", ""), ("host", ""), ("raiser", ""), ("rib", ""), ("sentry", ""), ("shaper", ""), ("silence", ""), ("snout", ""), ("spire", ""), ("tide", ""),
-    ("vex", ""), ("ward", ""), ("wayfinder", ""), ("wild", ""), ("bolt", "Bolt Armor Trim"), ("flow", "Flow Armor Trim"),
+/// The patterns of 26.4, whose pictures the pack has on copper armor.
+const ON_COPPER: [str; 18] = [
+    "coast", "dune", "eye", "host", "raiser", "rib", "sentry", "shaper", "silence", "snout", "spire", "tide", "vex", "ward", "wayfinder", "wild", "bolt", "flow",
 ]
 const WORN: str = "refract:worn_"
 
@@ -63,24 +64,21 @@ const WORN: str = "refract:worn_"
 /// the two.
 pub fn on_copper(pattern: String) -> String? {
     let name = pattern.trim_prefix("minecraft:")
-    if not pattern.starts_with("minecraft:") or not ON_COPPER.any(|p| p.0 == name) { return none }
+    if not pattern.starts_with("minecraft:") or not ON_COPPER.any(|p| p == name) { return none }
     return some("{WORN}{name}")
 }
 
 /// The name of the pattern that `on_copper` made `asset` of, or none for anything else.
 pub fn off_copper(asset: String) -> String? {
     let name = asset.trim_prefix(WORN)
-    if not asset.starts_with(WORN) or not ON_COPPER.any(|p| p.0 == name) { return none }
+    if not asset.starts_with(WORN) or not ON_COPPER.any(|p| p == name) { return none }
     return some("minecraft:{name}")
 }
 
-// What the player reads of the pattern of `asset`. `lacks` says that the game has no words for the newer ones.
-fn title_on(asset: String, lacks: bool) -> Tag {
-    let name = asset.trim_prefix(WORN)
-    if lacks {
-        for (its, title) in ON_COPPER {
-            if name == its and title != "" { return Tag.String(String(title)) }
-        }
+// What the player of a client of protocol `client` reads of the pattern `name`.
+fn title_of(name: String, client: i32) -> Tag {
+    for (its, since, title) in NEWER {
+        if name == its and client < since { return Tag.String(String(title)) }
     }
     var words = LinkedMap<String, Tag>()
     words.insert(String("translate"), Tag.String("trim_pattern.minecraft.{name}"))
@@ -96,16 +94,16 @@ pub fn with_pattern(trim: own List<u8>, asset: String) -> Writer ! Error {
     w.varint(0)
     w.string(asset, MAX_STRING)
     w.varint(ITEM)
-    write(mut w, Form.Nameless, some(title_on(asset, false)))
+    write(mut w, Form.Nameless, some(title_of(asset.trim_prefix(WORN), i32.MAX)))
     w.bool(false)
     // Whether the tooltip has it.
     w.bool(try r.bool())
     return w
 }
 
-/// The same as 1.20.4 has it, with a material by its name.
-pub fn worn_tag(material: own String, asset: own String) -> Tag {
-    let title = title_on(asset, true)
+/// The same as 1.20.4 has it, with a material by its name, for a client of protocol `client`.
+pub fn worn_tag(material: own String, asset: own String, client: i32) -> Tag {
+    let title = title_of(asset.trim_prefix(WORN), client)
     return trim_tag(Tag.String(material), asset, title)
 }
 
@@ -162,8 +160,8 @@ fn trim_tag(material: own Tag, asset: own String, title: own Tag) -> Tag {
 pub fn pictured(trim: Tag) -> Tag? {
     let material = trim.get(String("material")) else return none
     let named = trim.get(String("pattern")) else return none
-    for (name, asset, title) in PATTERNS {
-        if named.as_str() == some(String(name)) { return some(trim_tag(material.copy(), String(asset), Tag.String(String(title)))) }
+    for (name, _, title) in NEWER {
+        if named.as_str() == some("minecraft:{name}") { return some(trim_tag(material.copy(), "{OURS}{name}", Tag.String(String(title)))) }
     }
     return none
 }
@@ -171,8 +169,8 @@ pub fn pictured(trim: Tag) -> Tag? {
 /// The name of the pattern that `pictured` or `worn_tag` wrote out as `pattern`, or none for any other.
 pub fn named_again(pattern: Tag) -> String? {
     let asset = pattern.get(String("asset_id")) else return none
-    for (name, own_asset, _) in PATTERNS {
-        if asset.as_str() == some(String(own_asset)) { return some(String(name)) }
+    for (name, _, _) in NEWER {
+        if asset.as_str() == some("{OURS}{name}") { return some("minecraft:{name}") }
     }
     return off_copper(asset.as_str() ?? String())
 }

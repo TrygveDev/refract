@@ -46,6 +46,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - With the pack, players on 1.21.4 to 1.21.10 see their own spear point forward while they charge. It stayed upright, and only other people's moved (#784).
 - With the pack, copper armor with a trim is copper armor with that trim on it, on 1.20 to 1.21.1. It was dyed leather armor, and the player's own boots were iron ones (#782).
 - With the pack, players on 1.9 to 1.21.3 see a spear being charged, their own and other people's: it points forward, and somebody else's arm goes up. It stayed upright. A spear in a frame or on the ground also has the right light up to 1.20.4 (#794).
+- With the pack, 1.19.4 shows copper armor as itself, with its trim, and the patterns that came later, such as Silence and Bolt. It was dyed leather armor, and the newer patterns weren't there. Copper armor in a slot has its trim on it from 1.19.4 to 1.21.3 (#801).
 - A chest and an inventory of blocks, food and other plain things take a quarter of the time on 1.12.2 and older (#670).
 - A chest of full written books takes about half the time on every older version (#673).
 - A chest and an inventory of enchanted gear take about a fifth less time on 1.15.2 and older (#676).

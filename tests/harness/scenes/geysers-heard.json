@@ -1,0 +1,25 @@
+{
+  "commands": [
+    "difficulty peaceful",
+    "gamerule advance_time false",
+    "time set 6000",
+    "gamerule spawn_mobs false",
+    "weather clear",
+    "kill @e[type=!player]",
+    "fill -8 -60 -2 12 -30 18 air",
+    "fill -8 -61 -2 12 -61 18 grass_block",
+    "setblock 0 -62 8 dirt",
+    "setblock 0 -61 8 potent_sulfur",
+    "fill -1 -60 7 1 -60 9 glass",
+    "setblock 0 -60 8 water"
+  ],
+  "steps": [
+    {"key": "F1"},
+    {"stand": [0.5, 0, 4.5], "look": [0.5, 3, 8.5]},
+    {"wait": 1000},
+    {"command": "setblock 0 -62 8 lava"},
+    {"hears": "block.potent_sulfur.geyser_continuous_eruption"},
+    {"hears": "block.potent_sulfur.geyser_continuous_eruption_active"},
+    {"shot": "a small geyser with its sound"}
+  ]
+}
