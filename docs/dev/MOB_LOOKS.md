@@ -310,12 +310,16 @@ A wind charge is no mob either. It is told once how fast it flies, and the game 
 1.19.4 to 1.20.4. Without the pack it is a shulker bullet up to 1.20.2, and up to 1.20.4 the game's own wind charge, which was an experiment then and looks different.
 
 - **A snowball carries it.** Any game flies one by itself, straight on when it has no weight. Its item has a model without anything in it. In the air it would lose a hundredth of its speed in each tick and in water a fifth, where a charge loses none, so it is told its speed anew in each tick.
-- **Its box is an *interaction***, as large as the charge's own (0.3125, and 0.15 below its place), with the number the server gave the charge. So who hits it hits the charge, which then flies where they look, as the server says.
+- **Its box is an *interaction***, with the number the server gave the charge. So who hits it hits the charge, which then flies where they look, as the server says. A charge is 0.3125 large and begins 0.15 below its place, but the crosshair of 26.4 hits it a whole block farther on each side
+  (`Projectile.getPickRadius`), so the box is 2.3125. A game does nothing with the item in the hand when its player right-clicks an *interaction*, and tries again after four ticks if the button is still down. That is the price of it, for the few ticks in which a charge is that near.
 - **The wind and the core are two displays**, which turn against each other by 16° a tick as in `WindChargeModel.setupAnim`. A display goes the shorter way, so each is told every four ticks where it is eight ticks later.
-- All three ride the snowball. Up to 1.20.1 a rider sits at three quarters of a mount's height, and from 1.20.2 on top of it.
+- **They have no shade on their sides**, as in 26.4. A game takes the light on a side of an item from where it looks in the model, so upright sides lie almost flat there and look up, and the display draws the model 2,048 times as high (`UNSHADED` in `bones.calx`, as with the
+  crossed planes of plants). What looks down stays darker.
+- The box rides the snowball. The displays ride a second *interaction* beside it, which has a height and no width, so that nothing hits it. It lifts them to where the charge is, since a display has the light of the place it is at. Up to 1.20.1 a rider sits at three quarters of a mount's height, and
+  from 1.20.2 on top of it.
 - **The wind blows in the picture**: 32 pictures one after the other, in each of which it is two dots further. The game moves it by 1.92 dots in a tick.
 - 32 at a time are shown so for each player. More of them are their stand-ins, and so are those that fly already when the pack comes.
-- `tests/harness/scenes/wind-charges-near.json` has them near, from above, at night, beside a light, afar, in water, hit away and thrown, beside `wind-charges.json` and `wind-charges-thrown.json`.
+- `tests/harness/scenes/wind-charges-near.json` has them near, from above and below, at night, beside a light, afar, in water, hit away, hit and missed by who aims beside them, and thrown, beside `wind-charges.json` and `wind-charges-thrown.json`.
 
 ## Adding a mob
 

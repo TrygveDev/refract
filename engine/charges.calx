@@ -1,9 +1,14 @@
 /// Wind charges as they really look, in the games with displays that lack them (1.19.4 to 1.20.2) or draw them another way (1.20.3 and 1.20.4). `docs/dev/MOB_LOOKS.md` has more
 /// of it.
 ///
-/// The server's charge becomes an *interaction*, which is nothing but a box, and as large as the charge's own: whoever hits it hits the charge. Two displays show the models of
-/// Refract's pack, the core and the wind around it, which turn against each other. All three ride a snowball, as a display can't fly by itself. The snowball has a model without
+/// The server's charge becomes an *interaction*, which is nothing but a box, and as large as what the crosshair hits a charge in: whoever hits it hits the charge. Two displays show the
+/// models of Refract's pack, the core and the wind around it, which turn against each other. All of it rides a snowball, as a display can't fly by itself. The snowball has a model without
 /// anything in it, and no weight. It would lose a little of its speed in each tick, and much of it in water, where a charge loses none. So it is told its speed in every tick.
+///
+/// The box goes farther down than the charge. But a display has the light of the place it is at, which would be in the ground then. So the displays ride a second interaction, which has a height and
+/// no width, so that nothing hits it, and are where the charge is.
+///
+/// The newest game draws a charge without shade on its sides. A model for that lies almost flat and looks up, and is drawn `STRETCH` times as high (`textures.bones`).
 ///
 /// `likeness` has all of it done in its own passes.
 module charges
@@ -11,9 +16,9 @@ module charges
 import drawn.{Drawn}
 import mappings.mobs.{MOBS}
 import puppets.{WHITE, looks_like}
-import textures.bones.{Vec}
+import textures.bones.{STRETCH, Vec}
 import textures.looks.{How}
-import turning.{PI, after, around}
+import turning.{PI, around}
 import types.lpvec
 import whereabouts.{Moves, moves, place}
 import wire.{Reader, Uuid, WireError, Writer}
@@ -24,15 +29,17 @@ const DISPLAYS: i32 = 762
 const ON_TOP: i32 = 764
 const HAS_THEM: i32 = 766
 
-/// Numbers no boat and no mob gets, four in a row for each charge but for the one the server has given it.
+/// Numbers no boat and no mob gets, four in a row for each charge. Its box has the one the server has given it.
 pub const CHARGE_IDS: (i32, i32) = (-1074807361, -1074741825)
-const EACH: i32 = 3
+const EACH: i32 = 4
 /// The most significant half of their UUIDs. The other is the ID.
 const UUIDS: i64 = 0x5E7A0C1B6F2D4E85
 
-/// How large a charge is, and how far its box goes below its place (`AbstractWindCharge.makeBoundingBox`, 26.4.1 jar). And how high a snowball is.
+/// How large a charge is, how far its box goes below its place (`AbstractWindCharge.makeBoundingBox`, 26.4.1 jar), and how much farther than that on each side the crosshair hits it
+/// (`Projectile.getPickRadius`). And how high a snowball is.
 const SIZE: f64 = 0.3125
 const BELOW: f64 = 0.15
+const AROUND: f64 = 1.0
 const SNOWBALL: f64 = 0.25
 /// How far it is seen, as a part of the 64 blocks of a display: 64 times its size, as any entity.
 const SEEN: f32 = 0.3125
@@ -47,19 +54,21 @@ const RESTS: i64 = 2
 const MOST: usize = 32
 const MAX_LIST: usize = 65536
 
-/// The parts of the pack's model: an empty one, the wind and the core (`wind_charge` in tools/textures/mobs.js).
+/// The parts of the pack's model: an empty one, the wind and the core (`wind_charge` in tools/textures/mobs.js). Behind their numbers is that of what lifts them.
 const NOTHING: i32 = 0
 const WIND: i32 = 1
 const CORE: i32 = 2
+const LIFT: i32 = 3
 
 /// The entity data that is used here, by its place, and its serializers (`Entity`, `ThrowableItemProjectile`, `Interaction` and `Display` in the 26.4.1 jar).
 const WEIGHTLESS: u8 = 5
+const POSE: u8 = 6
 const THROWN: u8 = 8
 const WIDTH: u8 = 8
 const HEIGHT: u8 = 9
 const STARTS: u8 = 8
 const TAKES: u8 = 9
-const TRANSLATION: u8 = 11
+const LARGER: u8 = 12
 const TURNED: u8 = 13
 const REACHES: u8 = 17
 const ITEM: u8 = 23
@@ -68,6 +77,7 @@ const INT: i32 = 1
 const FLOAT: i32 = 3
 const STACK: i32 = 7
 const YES: i32 = 8
+const HOLDS_ITSELF: i32 = 20
 const VECTOR: i32 = 39
 const QUATERNION: i32 = 40
 
@@ -78,8 +88,8 @@ pub struct Charges {
     interaction: i32
     snowball: i32
     display: i32
-    /// How high above the snowball its riders are.
-    above: f64
+    /// How high above what it rides a rider is, for one as high as a block.
+    rides: f64
     moves: Moves
     teleport: i32
     spawn: i32
@@ -92,7 +102,7 @@ pub struct Charges {
 }
 
 struct Charge {
-    /// The number of its snowball. Behind that come those of the wind and the core.
+    /// The number of its snowball. Behind that come those of the wind, the core and what lifts them.
     first: i32
     came: i64
     /// How it flies, as the server has written it.
@@ -121,7 +131,7 @@ impl Flights {
     /// The server sends everything anew.
     pub fn clear(mut self) { self.charges.clear() }
 
-    // The number of the first of three.
+    // The number of the first of four.
     fn next_ones(mut self) -> i32 {
         if self.next + EACH > CHARGE_IDS.1 { self.next = CHARGE_IDS.0 }
         self.next += EACH
@@ -139,7 +149,7 @@ pub fn charges(client: i32, packets: List<str>) -> Charges? {
         interaction: interaction,
         snowball: snowball,
         display: display,
-        above: if client < ON_TOP { SNOWBALL * 0.75 } else { SNOWBALL },
+        rides: if client < ON_TOP { 0.75 } else { 1.0 },
         moves: moves(packets),
         teleport: place(packets, "entity_teleport"),
         spawn: place(packets, "spawn_entity"),
@@ -200,30 +210,41 @@ impl Charges {
         let kind = try r.varint()
         let model = f.model else return none
         if not self.has(kind) or f.charges.len() >= MOST { return none }
-        let at = Vec { x: try r.f64(), y: (try r.f64()) - BELOW, z: try r.f64() }
+        let at = Vec { x: try r.f64(), y: try r.f64(), z: try r.f64() }
         let from = r.mark()
         _ = try lpvec.read(mut r)
         let to = r.mark()
         r.seek(from)
         let c = Charge { first: f.next_ones(), came: f.tick, speed: try r.bytes(to - from) }
-        out.push(self.sized(id))
-        out.push(self.spawned(c.first, self.snowball, Vec { x: at.x, y: at.y - self.above, z: at.z }))
+        let low = Vec { x: at.x, y: at.y - BELOW - AROUND, z: at.z }
+        out.push(self.sized(id, SIZE + 2.0 * AROUND, SIZE + 2.0 * AROUND))
+        out.push(self.spawned(c.first, self.snowball, Vec { x: at.x, y: at.y - self.lower(), z: at.z }))
         out.push(self.emptied(c.first, f.how, model + NOTHING))
+        out.push(self.spawned(c.first + LIFT, self.interaction, low))
+        out.push(self.sized(c.first + LIFT, 0.0, (BELOW + AROUND) / self.rides))
         for part in [WIND, CORE] {
             out.push(self.spawned(c.first + part, self.display, at))
             out.push(self.shows(c.first + part, f.how, model + part))
         }
-        var seats = Writer.new()
-        seats.varint(c.first)
-        seats.raw(listed([id, c.first + WIND, c.first + CORE]).into_bytes())
-        out.push(Drawn { id: self.riders, body: seats.into_bytes() })
+        out.push(self.carries(c.first, [id, c.first + LIFT]))
+        out.push(self.carries(c.first + LIFT, [c.first + WIND, c.first + CORE]))
         out.push(Drawn { id: self.speed, body: flies(c.first, c.speed) })
         f.charges.insert(id, c)
         var w = Writer.new()
         w.varint(id)
         w.raw(uuid)
-        arrival(mut w, self.interaction, at)
+        arrival(mut w, self.interaction, low)
         return some(w.into_bytes())
+    }
+
+    // How far below its charge a snowball is.
+    fn lower(self) -> f64 { return BELOW + AROUND + SNOWBALL * self.rides }
+
+    fn carries(self, id: i32, all: List<i32>) -> Drawn {
+        var w = Writer.new()
+        w.varint(id)
+        w.raw(listed(all).into_bytes())
+        return Drawn { id: self.riders, body: w.into_bytes() }
     }
 
     fn spawned(self, id: i32, kind: i32, at: Vec) -> Drawn {
@@ -239,14 +260,18 @@ impl Charges {
         return Drawn { id: self.metadata, body: w.into_bytes() }
     }
 
-    fn sized(self, id: i32) -> Drawn {
+    // An interaction so wide and high. What rides it is as high up as it was when it last heard how it stands (`Entity.refreshDimensions`), so that comes last.
+    fn sized(self, id: i32, wide: f64, high: f64) -> Drawn {
         var w = Writer.new()
         w.varint(id)
-        for index in [WIDTH, HEIGHT] {
+        for (index, n) in [(WIDTH, wide), (HEIGHT, high)] {
             w.u8(index)
             w.varint(FLOAT)
-            w.f32(f32.nearest(SIZE))
+            w.f32(f32.nearest(n))
         }
+        w.u8(POSE)
+        w.varint(HOLDS_ITSELF)
+        w.varint(0)
         return self.data(w)
     }
 
@@ -263,9 +288,9 @@ impl Charges {
     fn shows(self, id: i32, how: How, model: i32) -> Drawn {
         var w = Writer.new()
         w.varint(id)
-        w.u8(TRANSLATION)
+        w.u8(LARGER)
         w.varint(VECTOR)
-        for n in [0.0, BELOW, 0.0] { w.f32(f32.nearest(n)) }
+        for n in [1.0, STRETCH, 1.0] { w.f32(f32.nearest(n)) }
         turns(mut w, 0.0)
         w.u8(REACHES)
         w.varint(FLOAT)
@@ -276,7 +301,7 @@ impl Charges {
 
     // The server's packet `id` for the snowball, behind the number of the charge. A place is as much lower as that is.
     fn moved(self, id: i32, r: mut Reader, snowball: i32) -> List<u8> ! WireError {
-        let lower = BELOW + self.above
+        let lower = self.lower()
         var w = Writer.new()
         w.varint(snowball)
         if id == self.moves.path {
@@ -353,7 +378,7 @@ fn arrival(w: mut Writer, kind: i32, at: Vec) {
     for _ in 0..4 { w.u8(0) }
 }
 
-fn parts_of(c: Charge) -> List<i32> { return [c.first, c.first + WIND, c.first + CORE] }
+fn parts_of(c: Charge) -> List<i32> { return [c.first, c.first + WIND, c.first + CORE, c.first + LIFT] }
 
 fn listed(all: List<i32>) -> Writer {
     var w = Writer.new()
@@ -375,10 +400,10 @@ fn holds(w: mut Writer, index: u8, how: How, model: i32) {
     looks_like(mut w, how, 0, model, WHITE)
 }
 
-// The turn of a part by `degrees` around what is up. The pack has its models the way a mob's are, which are written upside down, and a charge isn't.
+// The turn of a part by `degrees` around what is up.
 fn turns(w: mut Writer, degrees: f64) {
     let round = degrees - (degrees / 360.0).floor() * 360.0
     w.u8(TURNED)
     w.varint(QUATERNION)
-    for n in after(around(1, round * PI / 180.0), around(0, PI)) { w.f32(f32.nearest(n)) }
+    for n in around(1, round * PI / 180.0) { w.f32(f32.nearest(n)) }
 }

@@ -596,7 +596,7 @@ const FISH = `kob white white, stripey orange gray, flopper gray gray, flopper g
 /**
  * What a mob looks like: its type, for which of what it `says` (0 if nothing, and a yes is 1), whether as a baby, the first protocol that has it, how far its shadow
  * reaches (what its renderer tells `MobRenderer`), how high it is where its type doesn't say it, and its layers, one over the other: each a picture on a shape, and
- * whether it shines in the dark. One that `runs` has its picture go so many dots to the side in each tick. One with a `color` has that times its picture, and one that is `dyed` has that of its mob's `collar`, which stays as it is when the mob turns red, or of its `wool`. A layer without a picture is what the mob has inside, in the middle of that shape. A mob that older games have too has no look for 0,
+ * whether it shines in the dark. One that `runs` has its picture go so many dots to the side in each tick, and one that is `unshaded` is as bright on all sides as what looks up. One with a `color` has that times its picture, and one that is `dyed` has that of its mob's `collar`, which stays as it is when the mob turns red, or of its `wool`. A layer without a picture is what the mob has inside, in the middle of that shape. A mob that older games have too has no look for 0,
  * and is drawn by them.
  */
 // Since 26.1 the young have shapes of their own, and are no small grown ones any more. These had one from the start.
@@ -843,7 +843,7 @@ export const LOOKS = [
     displays: true,
     shadow: 0,
     high: 0.3125,
-    layers: [{ shape: 'wind_charge', picture: 'projectiles/wind_charge', runs: 2 }]
+    layers: [{ shape: 'wind_charge', picture: 'projectiles/wind_charge', runs: 2, unshaded: true }]
   }))
 ].map(look => look.baby && !YOUNG_ALREADY.includes(look.type) ? { ...look, since: Math.max(look.since, YOUNG) } : look)
 
@@ -961,7 +961,8 @@ const times = (a, b) => [16, 8, 0].reduce((all, by) => all * 256 + Math.round((a
  * What the plugin makes of a shape: the model of bone `part` with the picture `picture`, which is `file` in the jar, or the `sheet` that says where all of them are
  * joined. `worn` is 1 for the head of an armor stand, 2 more in a game that draws what it wears from behind too (up to 1.14.4, whose `LivingEntityRenderer` turns
  * culling off), 4 more in one that takes only square pictures and no color (up to 1.13.2), 8 more in one that lights a stand without a size by the brightest place it would reach
- * (from 1.16.2 on, `ArmorStand.getLightProbePosition`), and 16 more for what shines, which lies on something of the same shape. 32 more is a boat for the game of `protocol`.
+ * (from 1.16.2 on, `ArmorStand.getLightProbePosition`), and 16 more for what shines, which lies on something of the same shape. 32 more is a boat for the game of `protocol`. And 64 alone is what a
+ * display shows without shade on its sides (`UNSHADED` in engine/textures/bones.calx).
  */
 export function made (name, picture, part, file, worn = 0, protocol) {
   const { classes, method, given = [], size = [0, 0], scale = 1, lower = 0, over = 0, bones, without = [], turned = {}, walk, acts = [], waves, afloat } = SHAPES[name]
@@ -1010,7 +1011,7 @@ export function dressMobs (pack, client, newest) {
   const firsts = new Map()
   const known = new Map()
   // Puts the models of a family into the pack, with its pictures times `color`, and in `red` if it is hurt.
-  const modelsOf = ({ models, layer: { shines, runs } }, color, red) => models.map(({ shape, part, picture }) => {
+  const modelsOf = ({ models, layer: { shines, runs, unshaded } }, color, red) => models.map(({ shape, part, picture }) => {
     const { bones, afloat } = SHAPES[shape]
     if (afloat && part - bones.length > wornBoats(bones, seatsOf(protocol))) return undefined
     const short = calledAs({ picture, color })
@@ -1028,7 +1029,7 @@ export function dressMobs (pack, client, newest) {
     const model = `refract:item/mob/${shape}/${n ? `${n}_` : ''}${part}`
     const first = firsts.get(`${shape}/${part}`) ?? model
     firsts.set(`${shape}/${part}`, first)
-    pack.files.set(`assets/refract/models/${model.slice(8)}.json`, first === model ? made(shape, name, part, file, stands && shines ? how + 16 : how, protocol) : text({ parent: first, textures: { 0: name } }))
+    pack.files.set(`assets/refract/models/${model.slice(8)}.json`, first === model ? made(shape, name, part, file, unshaded ? 64 : stands && shines ? how + 16 : how, protocol) : text({ parent: first, textures: { 0: name } }))
     if (afloat && part === bones.length + 1 && first === model) {
       for (let bone = 0; bone <= bones.length; bone++) pack.files.set(`assets/refract/models/item/mob/${shape}/${bone}.json`, made(shape, name, bone, file, how, protocol))
       if (afloat.dry) pack.files.set(`assets/refract/textures/${DRY.slice(8)}.png`, faint('textures/block/spruce_planks.png', 28))

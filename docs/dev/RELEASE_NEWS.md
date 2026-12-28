@@ -10,7 +10,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 0.4.0 is out, with everything on `main` up to a924ad779. [Its news](releases/0.4.0/github.md) say it. What came after that goes here, and from here into the files of the next version before its release. #901, #911 and #915 came after it, and their news are not written here yet.
 
 - **The pack loads faster on 1.9 to 1.12.2.** The game stands still for 2.7 to 3 seconds on Intel's processors where it was 5 to 5.5, and up to a tenth less on AMD's. In 0.3.0 it was 2. 1.13.2 is nearly a tenth faster too.
-- **Wind charges are themselves on 1.19.4 to 1.20.4**, with the pack, both a player's and a breeze's: the wind blows and turns, they fly as they should, and one can be hit back. Up to 1.20.2 they were bullets of a shulker.
+- **Wind charges are themselves on 1.19.4 to 1.20.4**, with the pack, both a player's and a breeze's: the wind blows and turns, they fly as they should, and one can be hit back as easily as on 26.4. Up to 1.20.2 they were bullets of a shulker.
 
 ## Picture
 
