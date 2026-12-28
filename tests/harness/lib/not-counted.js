@@ -33,11 +33,11 @@ function said (name, { body, outline, both, of, nearer, other, unfit }) {
   const why = []
   if (nearer.size) {
     const [who, seen] = hiddenBest(name, [...nearer.keys()].sort())
-    why.push(nearer.size > 1 ? 'Players also see every closer match as a block in its own right.' : `The only closer match is \`${who}\`. Players also see it as a block in its own right.`)
+    why.push(nearer.size > 1 ? 'All closer matches are blocks players already see in the world.' : `The only closer match is \`${who}\`. Players already see that block in the world.`)
     why.push(nearer.size > 1 ? `A display hides \`${who}\` best, but ${Math.floor(seen)} % would still show through.` : `Even with a display, ${Math.floor(seen)} % would still show through.`)
   }
-  if (other.size) why.push(`These blocks match one shape but do worse on the other than the current stand-in does. ${grouped([...other].sort())}.`)
-  if (unfit.size) why.push(`Each of these blocks would change how the block works (it ${[...new Set(unfit.values())].sort().join(' or ')}). ${grouped([...unfit.keys()].sort())}.`)
+  if (other.size) why.push(`For ${grouped([...other].sort())}, one shape matches but the other is further off than with the current stand-in.`)
+  if (unfit.size) why.push(`Using ${grouped([...unfit.keys()].sort())} would change how the block works. Each possible replacement ${[...new Set(unfit.values())].sort().join(' or ')}.`)
   if (!why.length) why.push(...parts.map(([, , none]) => none))
   return [parts.map(([many, what]) => many === of ? what : `${what}, in ${many} of its ${of} states`).join('. '), [...why, ...parts.map(([, , , rest]) => rest)].filter(Boolean).join(' ')]
 }
