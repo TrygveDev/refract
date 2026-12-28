@@ -6,7 +6,7 @@ module steps.s773_774.entry_test
 import gen.packets.{packet_names}
 import pipeline.{Atlas, Mode, Output, Routed, Translator}
 import state.{Bound, State}
-import step.{Step, expect_complete}
+import step.{Step, WAKE, expect_complete}
 import steps.s773_774.entry.{step}
 import steps.s773_774.store.{new_store, serve}
 import types.pictures.{WINDOW_BASE}
@@ -416,6 +416,29 @@ fn a_charge_with_a_spear_does_not_slow_the_client_and_ends_with_the_button() {
 }
 
 @test
+fn a_client_that_stands_still_is_asked_whether_it_still_charges() {
+    var t = with_a_spear()
+    let use = "00010000000000000000"
+    let wake = |last: bool| {
+        var w = Writer.new()
+        w.string(String(WAKE), MAX_STRING)
+        w.bool(last)
+        w
+    }
+    // A client that tells of its ticks isn't, and none hears of the host's turn.
+    _ = up(mut t, "use_item", sent_as(use))
+    assert(down(mut t, State.Play, "custom_payload", wake(true)).is_empty())
+    var words = Writer.new()
+    words.string(String("other:one"), MAX_STRING)
+    assert(down(mut t, State.Play, "custom_payload", words).len() == 1usize)
+    // The server's own ping has its answer.
+    let pong = id_of(774, State.Play, Bound.Serverbound, "pong")
+    assert(up(mut t, "pong", sent_as("00000007")) == ["{pong}:00000007"])
+    // Nor does the server hear of an answer to one of the step's.
+    assert(up(mut t, "pong", sent_as("52530001")).is_empty())
+}
+
+@test
 fn others_are_seen_to_charge_with_a_spear() {
     var t = translator(State.Play)
     // Entity 9 with an iron spear (1299 in 1.21.11, an iron sword, 931, in 1.21.10) in each hand, and then one on its head.
@@ -441,7 +464,7 @@ fn a_1_8_client_is_told_that_it_charges() {
     var s = new_store()
     serve(mut s, 47)
     s.spears.put(0, 36, true)
-    s.spears.used(0)
+    s.spears.used(0, 0)
     assert(s.spears.flags(1u8) == 1u8)
     serve(mut s, 107)
     assert(s.spears.flags(1u8) == 0u8)

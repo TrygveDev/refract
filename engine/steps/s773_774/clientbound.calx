@@ -11,10 +11,10 @@ module steps.s773_774.clientbound
 
 import nbt.tag.{Form, copy, write}
 import std.nbt.{Tag}
-import step.{Ctx, Handler}
+import step.{Ctx, Handler, WAKE}
 import steps.s773_774.ridden
 import steps.s773_774.ridden.{BYTE, FLOAT, HEALTH, MOB_FLAGS, NO_AI, SADDLE, sits_on_a_horse}
-import steps.s773_774.spears.{is_spear}
+import steps.s773_774.spears.{Next, is_spear}
 import steps.s773_774.store.{Anger, Nautilus, PLAYER, Store, ZOMBIE_NAUTILUS, is_anger, keeps, new_mount}
 import types.item.{SetOf}
 import types.metadata
@@ -66,6 +66,34 @@ pub struct SetTime {}
 /// Tells the server that the client let go of what it uses (`RELEASE_USE_ITEM`).
 pub fn let_go(ctx: mut Ctx<Store>) {
     action(mut ctx, 5)
+}
+
+/// Does what is `next` for a spear that is used.
+pub fn goes_on(ctx: mut Ctx<Store>, next: Next) {
+    match next {
+        Next.Nothing => {},
+        Next.Wait => ctx.come_back(),
+        Next.Ask(ping) => {
+            var w = Writer.new()
+            w.i32(ping)
+            ctx.to_client("ping", w)
+        },
+        Next.LetGo => let_go(mut ctx),
+    }
+}
+
+/// `custom_payload`: only watched, for the host that has come back (`Ctx.come_back`).
+pub struct Payload {}
+
+impl Handler<Store> for Payload {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        if (try ctx.r.string(MAX_STRING)) != WAKE {
+            ctx.pass()
+            return
+        }
+        let next = ctx.store.spears.turn(ctx.now())
+        goes_on(mut ctx, next)
+    }
 }
 
 /// Sends the server the `player_action` `kind`, for one that has no block.
@@ -263,6 +291,7 @@ impl Handler<Store> for EntityMetadata {
                 ctx.w.u8(entry.index)
                 ctx.w.varint(SER_BYTE)
                 ctx.w.u8(ctx.store.spears.flags(try ctx.r.u8()))
+                if ctx.store.spears.asks(ctx.now()) { ctx.come_back() }
                 continue
             }
             let serializer = try metadata.serializer(774, 773, entry.serializer) else {

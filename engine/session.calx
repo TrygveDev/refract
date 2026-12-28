@@ -97,6 +97,8 @@ pub enum Effect {
     Haunts(bool)
     /// The host has come back for the last time it was asked to (`Ctx.woke`).
     Woke
+    /// Have it come back in some ticks (`Ctx.come_back`).
+    ComeBack
     /// Have the host send the client its chunks and items once more (`Ctx.resend`).
     Resend
     /// Have it send the client one chunk once more (`Ctx.resend_chunk`).
