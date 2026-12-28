@@ -1,84 +1,51 @@
-# Makes every resource pack from nothing, as `node tools/textures/build.js` does on a machine that has never made one, and
-# compares it with what the repository has of it: the recipe and the table in engine/gen, docs/BLOCK_LOOKS.md, and each
-# pack's SHA-1. On a machine of one's own build.js only works through the versions something has changed for. This finds what
-# that, or two merges together, missed. docs/dev/LEGACY_TEXTURES.md, "Checked".
-#
-# `ci` runs it on main and for a change that reaches the packs, and nightly.yml every night.
-#
-# The games come from Mojang into a folder that is gone with the machine: nothing of them may go in a cache or an artifact.
+# Trial, not for main: times what makes the packs with two builds in turn on one machine.
 name: packs
-run-name: Every resource pack on ${{ github.ref_name }}
-
 on:
   workflow_dispatch:
-  workflow_call:
-
+    inputs:
+      before: { type: string, default: "origin/main" }
 permissions:
   contents: read
-
 env:
   CALX_NO_UPDATE_CHECK: "1"
-
 defaults:
   run:
     shell: bash
-
 jobs:
   packs:
-    name: Every resource pack
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    name: Steps ${{ matrix.n }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
-      # ci.yml is the one place that names the Calx release.
+        with: { fetch-depth: 0 }
       - run: |
           echo "CALX_RELEASE=$(sed -n 's/^  CALX_RELEASE: //p' .github/workflows/ci.yml)" >> "$GITHUB_ENV"
-      # The translator says what each client hears, for the table of how loud that is.
       - uses: ./.github/actions/calx
-        with:
-          xlate: ${{ runner.temp }}/xlate
-      # The games say themselves what their blocks are, and the newest need Java 25.
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 25
       - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Build
+        run: |
+          npm ci --prefix tests/harness --no-audit --no-fund > /dev/null
+          (cd tools/textures && calx build --release --fuel profile.calx -o "$RUNNER_TEMP/after")
+          git worktree add -q --detach ../before "${{ inputs.before }}"
+          cp tools/textures/profile.calx ../before/tools/textures/profile.calx
+          (cd ../before/tools/textures && calx build --release --fuel profile.calx -o "$RUNNER_TEMP/before")
+          cd tools/textures
+          node -e "import('./jar.js').then(async m => { require('fs').writeFileSync(process.env.RUNNER_TEMP + '/jar.txt', await m.clientFile(m.VERSION).then(f => typeof f === 'string' ? f : f.file)); await m.fetchJar(m.VERSION) })"
+      - name: Time
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"; cd "$RUNNER_TEMP"
+          lscpu | grep 'Model name' | tee out/cpu.txt
+          jar=$(cat jar.txt)
+          for i in 1 2 3; do for w in before after; do ./$w "$jar" > out/$w-$i.txt; done; done
+          for w in before after; do echo "== $w"; sort -k2 -n -r out/$w-1.txt | head -4; tail -3 out/$w-1.txt; done
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: tests/harness/package-lock.json
-      - run: npm ci --prefix tests/harness --no-audit --no-fund
-      # It writes down what it opens, and the last step holds lib/reach.js to it ("What a change reaches" in docs/dev/TESTING.md).
-      - name: Note what the build opens
-        run: |
-          echo "REFRACT_READS=$RUNNER_TEMP/reads" >> "$GITHUB_ENV"
-          echo "NOTE_READS=--import=$(node -p 'url.pathToFileURL(path.resolve("tests/harness/lib/reads.js")).href')" >> "$GITHUB_ENV"
-      - name: Ask every game what its blocks are
-        env: { REFRACT_TEXTURES: "${{ runner.temp }}/textures" }
-        run: node tools/textures/facts/all.mjs
-      - name: Make every pack
-        env:
-          REFRACT_TEXTURES: ${{ runner.temp }}/textures
-          NODE_OPTIONS: ${{ env.NOTE_READS }}
-        run: node tools/textures/build.js --fresh
-      # On a server each step has to fit in a call of the plugin (docs/dev/LEGACY_TEXTURES.md, "In small steps").
-      - name: Count what each step costs a server
-        working-directory: tools/textures
-        env: { CALX_LTO: "0" }
-        run: |
-          calx build --release --fuel steps.calx -o "$RUNNER_TEMP/steps"
-          "$RUNNER_TEMP/steps" "$RUNNER_TEMP/textures/clients/$(node -p "JSON.parse(fs.readFileSync('made.json')).version").jar" | tee "$RUNNER_TEMP/steps.txt"
-      - name: Compare the list of sounds with Mojang's
-        env: { REFRACT_TEXTURES: "${{ runner.temp }}/textures" }
-        run: node tools/textures/sounds.js --check
-      - name: Compare how loud they are with Mojang's lists
-        env: { REFRACT_TEXTURES: "${{ runner.temp }}/textures" }
-        run: node tools/textures/loudness.js "$RUNNER_TEMP/xlate" --check
-      - name: Compare with what is in the repository
-        run: |
-          git diff --exit-code -- . ':!*.bin' && git diff --exit-code --stat && exit
-          echo "::error::The packs come out differently from what is in the repository. Run \`node tools/textures/build.js\` and commit what it writes."
-          exit 1
-      - name: Compare what it opened with what reach.js says
-        if: ${{ !cancelled() }}
-        run: node tests/harness/bin/reach.js --verify "$REFRACT_READS"
+          name: steps-${{ matrix.n }}
+          path: ${{ runner.temp }}/out

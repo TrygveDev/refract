@@ -1,0 +1,64 @@
+/// Trial.
+module profile
+
+import refract.textures.recipe.{recipe}
+import std.env.{args}
+import std.fs.{read}
+import std.time.{ThreadClock}
+
+extern "C" fn cx_fuel_set(fuel: i64)
+extern "C" fn cx_fuel_left() -> i64
+
+const TURNS: i64 = 1000000000000
+
+struct Timer { from: ThreadClock }
+
+fn begin() -> Timer {
+    unsafe { cx_fuel_set(TURNS) }
+    return Timer { from: unsafe { ThreadClock.now() } }
+}
+
+fn end(t: Timer) -> (usize, u64) {
+    let left = unsafe { cx_fuel_left() }
+    return (usize.wrap(TURNS - left), unsafe { ThreadClock.now() }.nanos_since(t.from))
+}
+
+fn main() ! Error {
+    let given = args()
+    let jar = match read(given[0].copy()) { ok(b) => b, err(e) => fail "{given[0]}: {e}" }
+    let r = recipe()
+    var originals = List<u8>()
+    var sizes = List<usize>()
+    for (i, p) in r.parts.enumerate() {
+        let t = try r.take(i, jar[p.from..p.from + p.len].copy())
+        sizes.push(t.originals.len())
+        originals.extend(t.originals)
+    }
+    print("parts {sizes}\n")
+    if given.len() > 2 { unsafe { cx_fuel_set(TURNS) }; _ = try r.change(usize.wrap(i32.parse(given[1]) ?? 0), 1, originals); print("LAP end {unsafe { cx_fuel_left() }}\n"); return }
+    if given.len() > 1 {
+        let one = usize.wrap(i32.parse(given[1]) ?? 0)
+        var best = u64.MAX
+        for _ in 0..600 { let t = begin(); _ = try r.change(one, 1, originals); best = best.min(end(t).1) }
+        print("{one}: {best / 1000} us at best\n")
+        return
+    }
+    var from = 0usize
+    loop {
+        var (first, best, turns, len) = (0u64, u64.MAX, 0usize, 0usize)
+        var next: usize? = none
+        for i in 0..3 {
+            let t = begin()
+            let c = try r.change(from, 1, originals)
+            let (a, b) = end(t)
+            if i == 0 { first = b }
+            best = best.min(b)
+            turns = a
+            len = c.source.len()
+            next = c.next
+        }
+        print("{from} {turns} {best / 1000} {first / 1000} {len}\n")
+        let on = next else break
+        from = on
+    }
+}
