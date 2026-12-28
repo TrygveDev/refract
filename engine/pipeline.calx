@@ -113,6 +113,9 @@ import weight.{Body, WEIGHED, Weights, weights}
 import whereabouts.{Follow, Followed, OWN_MOVES, follow}
 import world_events.{Chance, Smash, WorldEvents, world_events}
 
+/// A tick that doesn't come.
+const NEVER: i64 = 0x7FFFFFFFFFFFFFFF
+
 // Who looks at a packet of the server's before the steps do, each by the function of `Translator` that is named (`Routes.looks`, `enter`).
 const NOBODY: u32 = 0
 // `later`
@@ -1142,7 +1145,7 @@ pub struct Output {
     /// Whether a handler asked for the sheets of the mobs in the packs (`Ctx.ask_sheets`): send the client what `likeness.sheets_message` makes of
     /// them, on the channel `steps.s777_778.packs.SHEETS` as a packet of the server's. A host that has none leaves it.
     pub sheets: bool
-    /// Whether a mob that is shown as it is goes on by itself (`likeness`), and the client may be silent meanwhile: send the client, two ticks from now, what
+    /// Whether a mob that is shown as it is goes on by itself (`likeness`), or something else is due soon (`Ctx.come_back`), and the client may be silent meanwhile: send the client, two ticks from now, what
     /// `steps.s777_778.packs.wake_message` makes, as a packet of the server's. It only gives the engine a turn, and says when it was the last. Before that one
     /// has come the engine doesn't ask again. A host that can't says so (`Translator.unwoken`).
     /// With `wakes_each` it is to be sent in each of the next three ticks.
@@ -1371,6 +1374,8 @@ pub struct Translator {
     // Those that are shown as they are, for `likenesses`.
     likeness: Likeness
     doings: Doings = Doings {}
+    // The tick from which the player's arm has something to do, with a brush or behind the other arm. Every packet asks for it, so there is one for both.
+    moves_at: i64 = NEVER
     // What the player brushes, for `brushing`.
     brush: Brush = Brush {}
     lately: Lately = Lately {}
@@ -1536,7 +1541,7 @@ impl Translator {
         if not self.later.is_empty() {
             return none
         }
-        if self.brush.waits(self.digger.now) or self.digger.waits() { return none }
+        if self.digger.now >= self.moves_at or self.digger.waits() { return none }
         // Where the player is matters while a jet is near.
         if way == Bound.Serverbound and self.jets.any() { return none }
         // And the land that goes a portion a tick, which everything for the client is behind.
@@ -1616,7 +1621,7 @@ impl Translator {
         self.speak(mut out)
         _ = self.spare_packs(looked, mut out)
         self.keep_steady(way, heard, mut out)
-        self.go_on_brushing(mut out)
+        if self.digger.now >= self.moves_at { self.go_on_moving(mut out) }
         self.go_on_digging(mut out)
         self.note_checksums(out)
         if self.portioned { self.portion(mut out) }
@@ -2195,11 +2200,13 @@ impl Translator {
         }
     }
 
-    // Whether the server's packet `id` moves an arm that the client's game is moving by itself (`own_hands`).
+    // Whether the server's packet `id` moves an arm that the client's game is moving by itself, or one that has to wait for the other (`own_hands`).
     fn moves_already(mut self, id: i32, body: List<u8>) -> bool {
         let routes = self.routes.copy()
         let hands = routes.value.own_hands else return false
-        return hands.again(mut self.doings, id, body, self.digger.now)
+        let stays = hands.again(mut self.doings, id, body, self.digger.now)
+        if self.doings.holds() { self.moves_at = self.digger.now }
+        return stays
     }
 
     // What the client hears ahead of the server's packet `id` that its game would wait for, and the push of a trident that is heard.
@@ -2226,7 +2233,7 @@ impl Translator {
         if not self.voiced.ticks() or self.held != none or self.server_state(Bound.Clientbound) != State.Play { return }
         let routes = self.routes.copy()
         let v = routes.value.voices else return
-        for p in v.sounds(mut self.voiced, self.followed, self.digger.now, mut self.chance, newer: self.newer) {
+        for p in v.sounds(mut self.voiced, self.followed, self.likeness, self.digger.now, mut self.chance, newer: self.newer) {
             self.hops_left = MAX_HOPS
             self.enter(Bound.Clientbound, p.id, p.body.copy(), mut out)
         }
@@ -2278,7 +2285,15 @@ impl Translator {
         var r = Reader.new(body)
         // A packet that can't be read is reported by the step that reads it.
         if let err(_) = work.watch(mut self.brush, self.hands, id, mut r, self.digger.now) { return r.into_bytes() }
+        self.moves_at = self.moves_at.min(self.brush.next(NEVER))
         return r.into_bytes()
+    }
+
+    // Has the player's arm do what is due, and notes when the next is.
+    fn go_on_moving(mut self, out: mut Output) {
+        self.go_on_brushing(mut out)
+        self.go_on_swinging(mut out)
+        self.moves_at = self.brush.next(NEVER).min(self.doings.next(NEVER))
     }
 
     // Tells the client of the stroke of its player's brush that is due.
@@ -2290,6 +2305,19 @@ impl Translator {
         if told.is_empty() { return }
         self.doings.swings(self.digger.now)
         self.send_all(told, mut out)
+    }
+
+    // Tells the client of the swing that has waited for its other arm (`own_hands`), or has the host come back for it.
+    fn go_on_swinging(mut self, out: mut Output) {
+        if not self.doings.holds() { return }
+        let routes = self.routes.copy()
+        let hands = routes.value.own_hands else return
+        if let told = hands.swings_now(mut self.doings, self.digger.now) {
+            self.send_all([told], mut out)
+        } else if self.doings.asks(self.digger.now) {
+            out.wakes = true
+            out.wakes_each = true
+        }
     }
 
     // Whether the client gets the server's packet `id`, or has played it already, and what it hears ahead of it (`played`).
@@ -2730,7 +2758,7 @@ impl Translator {
     fn wakes(mut self, l: Likenesses, out: mut Output) {
         if not l.wakes(mut self.likeness) { return }
         out.wakes = true
-        out.wakes_each = l.wakes_each()
+        if l.wakes_each() { out.wakes_each = true }
     }
 
     // Sends the client what `likeness` has for it.
@@ -3426,8 +3454,13 @@ impl Translator {
                 Effect.Haunts(on) => self.likeness.haunt(on),
                 Effect.Woke => {
                     self.likeness.woke(self.digger.now)
+                    if self.doings.woken(self.digger.now) { self.moves_at = self.digger.now }
                     // A beat asks by itself, but there may have been one in this tick.
                     if let l = self.routes.value.likenesses.copy() { if not self.likeness.due(self.digger.now) { self.wakes(l, mut out) } }
+                },
+                Effect.ComeBack => {
+                    out.wakes = true
+                    out.wakes_each = true
                 },
                 Effect.Resend => {
                     // What is kept back is translated as it is let go.
