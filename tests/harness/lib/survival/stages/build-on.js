@@ -21,6 +21,8 @@ const SIDES = [
   { side: 'west', from: at(-3, 2, 4), look: [BLOCK.x, y, z], to: at(-1, 3, 4) },
   { side: 'east', from: at(3, 2, 4), look: [BLOCK.x + 1, y, z], to: at(1, 3, 4) }
 ]
+/** What is narrower than its place, how high on it the player looks, and how far into its place it begins. */
+const NARROW = [['cherry_fence', 0.5, 0.375], ['tuff_brick_wall', 0.5, 0.25], ['glass_pane[east=true,west=true]', 0.5, 0.4375], ['torch', 0.3, 0.4]]
 /** The type of an armor stand. */
 const STAND = 30
 const EYES = 1.62
@@ -97,6 +99,20 @@ export default {
       const ground = await uses(foot, slack)
       if (!ground.came || ground.used !== 1) ctx.problem(`at the foot of a wall ${ground.used} stones were put down`, evidence(ground.start))
 
+      // On a floor of them, against what is narrower than its place.
+      const [narrow, front] = [at(0, 0, 3), at(0, 0, 2)]
+      for (const [block, up, into] of NARROW) {
+        await clear()
+        stands = 0
+        await server.order(`fill ${spot(at(-1, -1, 1))} ${spot(at(1, -1, 4))} minecraft:${NEWER}`)
+        await server.setBlock(narrow, block)
+        await stand(at(0, 0, 0), [narrow.x + 0.5, narrow.y + up, narrow.z + into])
+        if (!await ctx.until(() => stands, 3000)) ctx.problem(`the floor before ${block} has no stand`)
+        const one = await uses(front, slack)
+        if (!one.came || one.used !== 1) ctx.problem(`against ${block} ${one.used} stones were put down`, evidence(one.start))
+        await server.order(`fill ${spot(at(-1, -1, 1))} ${spot(at(1, -1, 4))} minecraft:grass_block`)
+      }
+
       // Nothing is put down where that game would have said which block was clicked, or whom.
       await clear()
       const [old, side, before] = [at(0, 1, 4), at(0, 1, 3), at(0, 0, 1)]
@@ -120,6 +136,7 @@ export default {
       stop()
       await server.order('kill @e[tag=way]').catch(() => {})
       await clear()
+      await server.order(`fill ${spot(at(-1, -1, 1))} ${spot(at(1, -1, 4))} minecraft:grass_block`)
       await server.order(`tp ${ctx.username} 8.5 -60 8.5 0 0`)
     }
   }
