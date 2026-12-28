@@ -8,6 +8,7 @@ claim from the release notes or [COMPATIBILITY.md](../COMPATIBILITY.md).
 What isn't clear from the titles of the pull requests. Take a line away once it has been said.
 
 What is in main up to `cff60e6fd` is said in [the news of 0.4.0](releases/0.4.0/github.md), which isn't out yet. What came after that goes here, and from here into those files before the release.
+- **A recipe turns white in the recipe book of 1.13 to 1.20.4 when the player has the newer items it takes**, and the book shows it among what can be made. It stayed red, though a click on it worked.
 
 ## Picture
 

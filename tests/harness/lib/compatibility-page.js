@@ -148,6 +148,7 @@ export function shortTable (rows) {
     '|---|:---:|---:|---:|---:|---:|---:|---|',
     ...rows.map(r => line([r.name, r.plays ? '✅' : '⚠️ not all of it', ...[r.blocks, r.items, r.mobs, r.sounds, r.use].map(share), r.words || 'Nothing'])), '',
     `${colours}, rounded down. A row for several versions has the lowest number of them. **Use** is how many blocks, items and windows work just like on 26.4.1.`,
+    'On 1.9 to 1.13.2 the pack makes a newer item a tool with its picture, which that game stacks to one. The server still does with it what it should, but it doesn\'t count under Use.',
     `${TWICE}.`
   ].join('\n')
 }
