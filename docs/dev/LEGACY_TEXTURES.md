@@ -293,6 +293,14 @@ sea pickle on land, as a player steps onto either without a jump (`STEP`). The s
 A coat is for the eye only. The sound and the map's color are those of the stand-in, as before, and so are the crumbs of a broken block. Shelves, statues and icicles have crumbs of their own: what lies under them is lent to that block alone, and its
 crumbs are drawn as the block's (`own` in `under.js`). That holds for one a neighbor breaks too, of which the server tells by its state (`Laid.pieces`).
 
+#### What falls
+
+A block that falls is an entity with a state, and a state that has a coat looked like its stand-in while it fell: an icicle and a sulfur spike were dripstone. From 1.19.4 on it is sent as a barrier, which every game draws as nothing, and
+the models of its coat ride it as item displays (`falls` in `coats.calx`). A game moves what rides together with what it rides, so they fall as smoothly as the block and nothing has to follow them. Up to 1.20.1 a rider sits at three quarters of the
+height of what it rides, and from 1.20.2 on at its top (`Entity.getPassengersRidingOffset` and `getPassengerAttachmentPoint`), so the models are moved down by as much. They go when the block lands or breaks. At most 64 fall like that at
+once (`FALLING` in `laid.calx`), and the rest as their stand-in, because a cave that comes down has thousands. Up to 1.19.3 an armor stand would have to ride, and what falls there still is its stand-in.
+*Seen* in Mojang's own 1.19.4, 1.20.1, 1.20.4, 1.21.4, 1.21.8 and 26.1.2 beside 26.4.1, filmed on the way down (scene `falling-spikes.json`, run 52376324360).
+
 #### Signs that hang
 
 Up to 1.19.2 a game has no sign that hangs, so it is one of oak that stands or lies on a wall. From 1.14 on the pack makes it what it is: an armor stand shows the sign, and the words are written on another sign under it that isn't drawn
