@@ -75,6 +75,9 @@ impl Brush {
         let due = self.due else return false
         return now >= due
     }
+
+    /// The tick of the next stroke, or `never`.
+    pub fn next(self, never: i64) -> i64 { return self.due ?? never }
 }
 
 /// What a client of protocol `client` needs on a server of protocol `server`, whose play packets are `clientbound` and

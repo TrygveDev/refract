@@ -1,0 +1,16 @@
+{
+  "commands": ["gamerule spawn_mobs false", "gamerule advance_time false", "time set 6000", "weather clear", "kill @e[type=!player]"],
+  "steps": [
+    {"stand": [0.5, 0, 0.5], "look": [0.5, 0.9, 3.5]},
+    {"wait": 1500},
+    {"command": "summon minecraft:copper_golem 0.5 -60 3.5 {attributes:[{id:\"minecraft:movement_speed\",base:0.0}],Rotation:[180f,0f]}"},
+    {"record": "it turns its head and is heard", "marks": "=> .*sound_effect"},
+    {"hears": "entity.copper_golem.spin", "within": 30000, "times": 2},
+    {"wait": 1000},
+    {"cut": true},
+    {"command": "data merge entity @e[type=minecraft:copper_golem,limit=1] {NoAI:1b}"},
+    {"record": "it has no will of its own"},
+    {"wait": 14000},
+    {"cut": true}
+  ]
+}
