@@ -101,7 +101,7 @@ And without it:
 - A shulker box says what is in it on 1.8 to 1.10.2, and a bundle on 1.8 to 1.16.5.
 - Items say more of what they say on 26.4.1, such as the title of a painting, the bees in a hive and the song of a data pack's disc.
 - Honey looks like honey on 1.8 and on 1.11 to 1.14.4, and an ominous bottle is dark up to 1.14.4. They looked like water or a pink potion in the hand.
-- With the pack, the recipe book shows newer ingredients as themselves on 1.21.2 to 26.2.
+- With the pack, the recipe book shows newer ingredients as themselves on 1.13 to 26.2.
 - With the pack, cushions stack to 16 and go down at once on 1.14 to 26.2. The game laid down a carpet first.
 - What a creative player saved in their hotbar with the pack is still the right items in a visit without it, on 1.9 to 26.2.
 - With the pack, a chest stays in order while newer items are sorted fast on a slow line, on 1.9 to 1.13.2. They were back in their old place for up to a second.
@@ -117,7 +117,7 @@ And without it:
 
 **The world**
 - With `whole_height = true` or `true_heights = true`, players on 1.16.5 and older with the pack have their clouds again.
-- The statistics screen, a chunk with many signs or heads and joining a server with many biomes of its own take much less time.
+- The statistics screen, a chunk with many signs or heads, joining a server with many biomes of its own and the recipe book of a player who knows it all take less of the server's time.
 
 **Counted another way, and nothing new in play**
 - 1.8 has two rows in [the table](https://github.com/TrygveDev/refract/blob/v0.4.0/docs/COMPATIBILITY.md): as it is for everybody who joins, and with the pack turned on. Its sounds stood at 95 %, which is with the pack. Without it they are at 22 %.
@@ -136,6 +136,7 @@ Measured against 0.3.0 with bots, both in turn on the same machine of GitHub's.
 - **The longest calls** take a third to a half of the time, so a slow server loses fewer players. The dearest on 1.8.9 went from 19 to 6 ms, and Calcite ends a connection at 20.
 - **Without the pack** twenty players on a mix of versions cost about what they did.
 - **With the pack Refract takes about a sixth more of your server's time**: 11 ms of a tick where it was 9.5, with twenty players who build and fly all the time. In a town of newer blocks it is 15 % more, and among thirty newer mobs a fifth to a third. That is the price of the newer blocks and mobs. `newer_textures_displays` and `newer_mobs` in [the settings](https://github.com/TrygveDev/refract/blob/v0.4.0/plugin/README.md#settings) lower it, and 0 turns each off.
+- **The pack takes longer to load on 1.9 to 1.13.2**, and the game stands still meanwhile. Up to 1.12.2 it is 5 to 6 seconds on Intel's processors where it was 2, and 2 to 3.5 on AMD's where it was 1.3 to 2.5. On 1.13.2 it is a quarter more, 4 to 5 seconds. The newer mobs need many pictures, and the games up to 1.12.2 work out smaller copies of every one, dot by dot. This was Mojang's own game on GitHub's machines, which have no graphics card. A slow computer takes longer.
 
 ### What doesn't work yet
 
