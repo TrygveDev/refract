@@ -13,6 +13,8 @@
 ///
 /// **What a stand wears comes last.** 1.8 draws a new entity as if it looked straight ahead until its next tick, whatever it is told (`RendererLivingEntity`, 1.8.9 jar), and a
 /// plate would be across the block for that moment.
+///
+/// **A lantern** is no plate but a model, and is on no side: a large stand in the lantern's own place has it in its hand, with the arm straight down.
 module steps.s777_778.plates
 
 import textures.looks.{Model}
@@ -38,6 +40,10 @@ const FEET: [(i32, i32, i32); 24] = [
     (-18, 0, 1), (-18, 13, 18), (-18, 0, 1), (-18, 13, 18),
     (50, 0, 31), (50, 13, 14), (50, 0, 31), (50, 13, 14),
 ]
+/// The same for a lantern that hangs, by how many 32nds one that stands is lower, and which way its stand looks. `LAMP_STAND` in tools/textures/plates.js, and its test reads this too.
+const LAMP: (i32, i32, i32) = (16, 16, 16)
+const LOWER: i32 = 2
+const LAMP_YAW: i32 = 0
 const YAW: [i32; 24] = [0, 3, 2, 1, 0, 1, 2, 3, 2, 2, 2, 2, 0, 0, 0, 0, 1, 1, 1, 1, 3, 3, 3, 3]
 
 /// How far a head leans at each of `laid.RINGS`, in degrees. At the middle of the plate that is as far as a coat of a newer game is moved there. What lies under a
@@ -55,6 +61,7 @@ pub const STANDS_IN: [(i32, i32, i32); 6] = [(0, -2, 0), (0, 1, 0), (0, 0, -1), 
 
 /// The stand for `model`, for a block that is in ring `ring`.
 pub fn standing(model: Model, ring: i32) -> Standing {
+    if model.side == 0 { return Standing { feet: (LAMP.0, LAMP.1 - LOWER * (model.number & 1), LAMP.2), yaw: LAMP_YAW, pose: (0.0f32, 0.0f32, 0.0f32), sneaks: false } }
     let (side, turn) = place_of(model)
     let at = usize.wrap(side * 4 + turn)
     let lean = LEANS[usize.wrap(ring)]
@@ -140,6 +147,11 @@ fn a_stand_is_in_the_place_beside_its_block() {
         }
     }
     assert(standing(plate(3, 5), 0).pose == (0.0f32, 0.0f32, 90.0f32) and standing(plate(2, 5), 0).pose == (-90.0f32, 0.0f32, 0.0f32))
+    // A lantern is in its own place, and stays as it is however far off the player is.
+    for n in [8, 9] {
+        let s = standing(plate(0, n), 8)
+        assert((s.feet.0 >> 5, s.feet.1 >> 5, s.feet.2 >> 5) == (0, 0, 0) and not s.sneaks and s.pose == (0.0f32, 0.0f32, 0.0f32))
+    }
     assert(standing(plate(1, 5), 8).pose == standing(plate(1, 5), 0).pose and carrier(11) == 2usize)
 }
 
