@@ -2187,6 +2187,66 @@ fn copper_armor_with_a_trim_of_its_own_keeps_that() ! Error {
     }
 }
 
+// A rig whose client has the pack, on a server with the trims of materials `quartz` and `iron` and of patterns `coast`, `bolt` and one of a data pack's.
+fn with_trims(client: i32) -> Rig {
+    var rig = Rig.new(client, ON)
+    rig.t.set_state(State.Configuration)
+    for (registry, entries) in [("trim_material", ["minecraft:quartz", "minecraft:iron"].to_list()), ("trim_pattern", ["minecraft:coast", "minecraft:bolt", "own:waves"].to_list())] {
+        var w = Writer.new()
+        w.string("minecraft:{registry}", MAX_STRING)
+        w.varint(i32.wrap(entries.len()))
+        for name in entries {
+            w.string(String(name), MAX_STRING)
+            w.bool(true)
+            var entry = LinkedMap<String, Tag>()
+            if registry == "trim_material" { entry.insert(String("palette_id"), Tag.String("minecraft:trim/iron")) } else {
+                entry.insert(String("asset_id"), Tag.String(String(name)))
+                entry.insert(String("decal"), Tag.Byte(0))
+            }
+            entry.insert(String("description"), Tag.String(String("A trim")))
+            write(mut w, Form.Nameless, some(Tag.Compound(entry)))
+        }
+        _ = rig.setup("registry_data", w)
+        assert(rig.out.problems.is_empty(), "{client}, {registry}: {rig.out.problems}")
+    }
+    rig.t.set_state(State.Play)
+    rig.login()
+    _ = rig.server("chunk_batch_start", Writer.new())
+    _ = rig.answer(LOADED)
+    return rig
+}
+
+// 1.20 to 1.21.1 have a picture of copper armor with each of the game's patterns, which the stack writes out. 3b is `trim`: the material and the pattern, each counted from one.
+@test
+fn copper_armor_shows_a_trim_the_pack_has_on_copper() ! Error {
+    for client in protocols().filter(|p| p >= 763 and p < 768) {
+        for (patch, sent, asset) in [
+            ("01003b0201", "01003b020201", "refract:worn_coast"), ("01003b0102", "01003b020102", "refract:worn_bolt"), ("01003b0103", "01003b020103", "")
+        ] {
+            var rig = with_trims(client)
+            for item in [1095, COPPER_CHESTPLATE, 1097, 1098] {
+                let (stack, back) = try there_and_back(mut rig, item, patch)
+                let hex = to_hex(stack)
+                assert(if asset == "" { not hex.contains(COPPER_TRIM) } else { hex.contains(hex_text(asset)) }, "{client}, {item} with {patch}: {hex}")
+                // Any other is leather with that trim, but for the boots.
+                assert(hex.contains("ff875f") == (asset == "" and item != 1098), "{client}, {item} with {patch}: {hex}")
+                assert(back == untouched(item, sent), "{client}, {item} with {patch} came back as {back}")
+            }
+            // The same on somebody else.
+            var w = Writer.new()
+            w.varint(78)
+            w.u8(4)
+            for v in [1, COPPER_CHESTPLATE, 1, 0] { w.varint(v) }
+            w.raw(from_hex(patch[4..10]))
+            rig.out = Output.new()
+            _ = rig.server("entity_equipment", w)
+            assert(rig.out.problems.is_empty() and rig.out.to_client.len() == 1usize, "{client}")
+            let worn = to_hex(rig.out.body(rig.out.to_client[0]))
+            assert(worn.contains("ff875f") == (asset == "") and worn.contains(hex_text("refract:worn_")) == (asset != ""), "{client}, {patch}: {worn}")
+        }
+    }
+}
+
 // Up to 1.20.4 the last step is told that the client's pack has pictures of newer trims (`textures.trims`).
 @test
 fn a_trim_says_that_the_pack_has_pictures_of_newer_ones() ! Error {

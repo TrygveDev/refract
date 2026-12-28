@@ -27,6 +27,7 @@ import gen.solid.{ICY, SOLID}
 import in_the_way.{Aim}
 import picks.{along}
 import steps.s777_778.plates.{STANDS_IN, Waiting}
+import steps.s777_778.smoke.{Smoke}
 import textures.looks.{COAT_IDS, Coats, How, Model, Under, looks_for}
 import wire.{Position}
 
@@ -309,6 +310,8 @@ pub struct Laid {
     /// Whether the client told of a click on a block or on somebody in this tick, and else of one that hit nothing.
     pub clicked: bool = false
     missed: Aim? = none
+    /// What burns among those the client is shown, if its game can't make the smoke.
+    pub smoke: Smoke = Smoke {}
     /// How many of these mobs have now (`likeness`).
     lent: usize = 0
     /// How often the nearest were looked for.
@@ -537,6 +540,7 @@ impl Laid {
     pub fn serve(mut self, client: i32) {
         self.stands = client < DISPLAYS
         self.far = if self.stands { FAR } else { HORIZON }
+        self.smoke.serve(client)
     }
 
     /// The client has the pack, in which these blocks have a coat. It gets at most `most` displays (`newer_textures_displays`), or half as
@@ -881,6 +885,10 @@ impl Laid {
             // Of a block that is another now the client is told by the packet that says so.
             if old.under > 0 and self.state_at(place_of(key)) == old.state { out.push(Said.Over(place_of(key), old.state)) }
         }
+        if self.smoke.wanted {
+            self.smoke.clear()
+            for (key, now) in self.shown { self.smoke.sees(place_of(key), now.state) }
+        }
         return out
     }
 
@@ -896,6 +904,7 @@ impl Laid {
     pub fn leave(mut self) {
         for (_, old) in self.shown { self.left.push(old) }
         self.shown.clear()
+        self.smoke.clear()
         self.waiting.clear()
         self.chunks.clear()
         self.at = none
@@ -996,6 +1005,30 @@ fn a_block_gets_its_coat_and_loses_it_when_it_goes() {
     assert(laid.due() and told(laid.look()) == (1usize, 0usize, 0usize))
     laid.set(Position { x: 3, y: 64, z: 0 }, 1)
     assert(laid.due() and told(laid.look()) == (0usize, 0usize, 2usize) and laid.shown.is_empty() and laid.chunks.is_empty())
+}
+
+@test
+fn a_campfire_that_is_drawn_smokes() {
+    // What burns, and that it is out. Only a game without campfires is told.
+    let (lit, out) = (25066, 25070)
+    for (client, smokes) in [(107, true), (340, true), (404, true), (498, false)] {
+        let looks = looks_for(client)
+        var laid = Laid.new()
+        laid.serve(client)
+        laid.dress(looks.coats, looks.how, MOST)
+        laid.went((0.5, 64.0, 0.5))
+        let at = Position { x: 3, y: 64, z: 0 }
+        laid.set(at, lit)
+        _ = laid.look()
+        assert(laid.smoke.puffs(100).is_empty() != smokes, "{client}")
+        laid.set(at, out)
+        _ = laid.look()
+        assert(laid.smoke.puffs(200).is_empty(), "{client}")
+        laid.set(at, lit)
+        _ = laid.look()
+        laid.leave()
+        assert(laid.smoke.puffs(300).is_empty(), "{client}")
+    }
 }
 
 @test
