@@ -1,0 +1,581 @@
+/// Boats as they really look: what a client gets for one, and that every step takes it (`boats`).
+module boats_test
+
+import alike.{HEAD}
+import drawn.{Drawn}
+import gen.packets.{packet_names}
+import likeness.{Likeness, Likenesses, likenesses, sheets_message}
+import likeness_test.{OLDER, id_of, kind_of}
+import mappings.mobs.{MOBS}
+import pipeline.{Mode, Output, Translator}
+import refract.{atlas}
+import state.{Bound, State}
+import textures.looks.{How, Layer, MOB_BASE, Mob}
+import textures.walks.{Walk}
+import wire.{Reader, Writer}
+
+const SERVER: i32 = 779
+/// The player, somebody else, a cow, and boats.
+const ME: i32 = 9
+const OTHER: i32 = 10
+const COW: i32 = 11
+const BOAT: i32 = 20
+/// Where the models of a hull with two oars begin, which are 3 and then 1 and 16 for each place in it, and those of a chest.
+const HULL: i32 = MOB_BASE + 100
+const CHEST: i32 = MOB_BASE + 300
+
+struct Client {
+    l: Likenesses
+    m: Likeness
+    now: i64 = 1
+    all: List<Drawn> = []
+    // By their numbers: what the stands wear, whom each is on, and which boats the client doesn't draw.
+    wears: SortedMap<i32, i32>
+    on: SortedMap<i32, i32>
+    hidden: List<i32> = []
+    heads: SortedMap<i32, u8>
+    places: SortedMap<i32, (f64, f64, f64)>
+}
+
+// A hull with two oars, or a chest alone, as far as the engine wants to know.
+fn a_sheet(parts: usize) -> List<u8> {
+    var w = Writer.new()
+    w.u8(u8.wrap(parts))
+    for _ in 0usize..parts {
+        w.raw([0, 0])
+        for n in [0.0f32, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0] { w.f32(n) }
+    }
+    Walk {}.write(mut w)
+    // It does nothing besides.
+    w.u8(0)
+    return w.into_bytes()
+}
+
+// The looks a client gets: all that it lacks of these.
+fn looks(protocol: i32) -> List<Mob> {
+    var out = List<Mob>()
+    for (name, hull, chest) in [("poplar_boat", true, false), ("mangrove_boat", true, false), ("mangrove_chest_boat", true, true), ("oak_chest_boat", false, true), ("poplar_chest_boat", true, true)] {
+        let kind = kind_of(name)
+        if protocol >= MOBS[usize.wrap(kind)].2 { continue }
+        var layers = List<Layer>()
+        if hull { layers.push(Layer { shape: 0, shines: false, number: HULL }) }
+        if chest { layers.push(Layer { shape: 1, shines: false, number: CHEST }) }
+        out.push(Mob { kind: kind, look: 0, shadow: 0.8, high: 0.5625, layers: layers })
+    }
+    return out
+}
+
+fn waiting(protocol: i32) -> Client {
+    let l = likenesses(protocol, SERVER, packet_names(SERVER, State.Play, Bound.Clientbound), packet_names(SERVER, State.Play, Bound.Serverbound), packet_names(SERVER, State.Configuration, Bound.Clientbound), packet_names(protocol, State.Play, Bound.Serverbound)) else panic("{protocol} has every mob")
+    var c = Client { l: l, m: Likeness.new(), wears: SortedMap<i32, i32>(), on: SortedMap<i32, i32>(), heads: SortedMap<i32, u8>(), places: SortedMap<i32, (f64, f64, f64)>() }
+    var login = Writer.new()
+    login.i32(ME)
+    c.gets("login", login)
+    return c
+}
+
+fn joined(protocol: i32, most: usize = 8) -> Client {
+    var c = waiting(protocol)
+    c.has_pack(protocol, most)
+    return c
+}
+
+impl Client {
+    fn has_pack(mut self, protocol: i32, most: usize) {
+        self.m.wear(looks(protocol), if protocol >= 769 { How.Model } else { How.Number }, most)
+        self.m.hear(sheets_message([a_sheet(3), a_sheet(1)]))!
+        self.waits(1)
+    }
+
+    fn gets(mut self, name: str, body: own Writer) {
+        let bytes = body.into_bytes()
+        if not self.l.watches(self.m, id_of(name)) {
+            self.sees(Drawn { id: id_of(name), body: bytes })
+            return
+        }
+        let (instead, behind) = self.l.follow(mut self.m, id_of(name), bytes)
+        let goes = self.l.disguise(mut self.m, id_of(name), instead)
+        self.sees(Drawn { id: id_of(name), body: goes })
+        for one in behind { self.sees(one.copy()) }
+    }
+
+    fn waits(mut self, ticks: i64) {
+        for _ in 0..ticks {
+            self.now += 1
+            for one in self.l.beat(mut self.m, self.now) { self.sees(one.copy()) }
+        }
+    }
+
+    // Does what a client does with it.
+    fn sees(mut self, p: own Drawn) {
+        let name = packet_names(SERVER, State.Play, Bound.Clientbound)[usize.wrap(p.id)]
+        var r = Reader.new(if p.kind > 0 { p.body[HEAD..] } else { p.body.copy() })
+        self.all.push(p)
+        if name == "entity_destroy" {
+            for _ in 0..r.varint()! {
+                let id = r.varint()!
+                _ = self.wears.remove(id)
+                _ = self.on.remove(id)
+                _ = self.places.remove(id)
+                self.hidden = self.hidden.filter(|one| one != id)
+            }
+        } else if name == "spawn_entity" {
+            let id = r.varint()!
+            _ = r.bytes(16usize)!
+            _ = r.varint()!
+            self.places.insert(id, (r.f64()!, r.f64()!, r.f64()!))
+        } else if name == "entity_equipment" {
+            let id = r.varint()!
+            assert(self.places.contains(id), "{id} isn't there")
+            // The slot of the head, how many, what, and how many components of which kind come before the model's number.
+            assert(r.u8()! == 5 and r.varint()! == 1)
+            for _ in 0..3 { _ = r.varint()! }
+            assert(r.varint()! > 0 and r.varint()! == 1)
+            self.wears.insert(id, i32.saturate(r.f32()!))
+        } else if name == "set_passengers" {
+            let mount = r.varint()!
+            var gone = List<i32>()
+            for (id, on) in self.on { if on == mount { gone.push(id) } }
+            for id in gone { _ = self.on.remove(id) }
+            for _ in 0..r.varint()! { self.on.insert(r.varint()!, mount) }
+        } else if name == "entity_head_rotation" {
+            self.heads.insert(r.varint()!, r.u8()!)
+        } else if name == "entity_metadata" {
+            let id = r.varint()!
+            if not self.places.contains(id) or r.rest()[0] != 8 { return }
+            // What hides a boat: how long, which way and how far it leans.
+            r.seek(0usize)
+            _ = r.varint()!
+            assert(r.u8()! == 8 and r.varint()! == 1)
+            _ = r.varint()!
+            for _ in 0..3 { _ = r.u8()! }
+            assert(r.u8()! == 10 and r.varint()! == 3)
+            let leans = r.f32()!
+            self.hidden = self.hidden.filter(|one| one != id)
+            if leans == f32.INFINITY { self.hidden.push(id) }
+        }
+    }
+
+    fn spawns(mut self, name: str, id: i32, x: f64) {
+        var w = Writer.new()
+        w.varint(id)
+        w.raw([7; 16])
+        w.varint(kind_of(name))
+        for v in [x, 64.0, 0.0] { w.f64(v) }
+        w.raw([0, 0, 0, 0])
+        w.varint(0)
+        self.gets("spawn_entity", w)
+    }
+
+    fn sit(mut self, mount: i32, riders: List<i32>) {
+        var w = Writer.new()
+        w.varint(mount)
+        w.varint(i32.wrap(riders.len()))
+        for id in riders { w.varint(id) }
+        self.gets("set_passengers", w)
+    }
+
+    fn goes(mut self, id: i32) {
+        var w = Writer.new()
+        for n in [1, id] { w.varint(n) }
+        self.gets("entity_destroy", w)
+    }
+
+    // Both of its oars are pulled from now on, or none.
+    fn rows(mut self, on: bool) {
+        var w = Writer.new()
+        w.varint(BOAT)
+        for index in [11u8, 12] {
+            w.u8(index)
+            w.varint(8)
+            w.bool(on)
+        }
+        w.u8(0xFF)
+        self.gets("entity_metadata", w)
+    }
+
+    // What the stands wear, in the order they came.
+    fn worn(self) -> List<i32> {
+        var out = List<i32>()
+        for (_, model) in self.wears { out.push(model) }
+        return out
+    }
+
+    // How many of what wears something is on `mount`.
+    fn carried(self, mount: i32) -> usize {
+        var n = 0usize
+        for (id, _) in self.wears { if self.on.get(id) == some(mount) { n += 1 } }
+        return n
+    }
+}
+
+// The models of a hull and its two oars at rest, for one at `seat`.
+fn at(seat: i32, left: i32 = 0, right: i32 = 0) -> List<i32> { return [HULL + 3 + 17 * seat, HULL + 4 + 17 * seat + left, HULL + 12 + 17 * seat + right] }
+
+@test
+fn a_boat_nobody_is_in_stands_there_and_its_stand_in_is_not_seen() {
+    for client in [107, 340, 404, 477, 754, 758, 760, 761, 762, 767, 769, 774, 775] {
+        var c = joined(client)
+        c.spawns("poplar_boat", BOAT, 4.0)
+        assert(c.hidden == [BOAT] and c.worn() == [HULL, HULL + 1, HULL + 2], "{client} {c.hidden} {c.worn()}")
+        for (id, _) in c.wears { assert((c.places.get(id)!.1 - 64.6).abs() < 0.001, "{client}") }
+        // The server tells how it rocks when somebody hits it, which would show the stand-in.
+        var hit = Writer.new()
+        hit.varint(BOAT)
+        hit.raw([8, 1, 10, 9, 1, 1, 10, 3, 0, 0, 0, 0, 0xFF])
+        c.gets("entity_metadata", hit)
+        assert(c.hidden == [BOAT], "{client}")
+        c.goes(BOAT)
+        assert(c.wears.is_empty() and c.hidden.is_empty(), "{client}")
+    }
+}
+
+@test
+fn who_sits_in_a_boat_has_it_on_their_head() {
+    for (client, lift) in [(107, 0.9f64), (758, 0.9), (763, 0.9), (764, 1.3875), (774, 1.3875)] {
+        var c = joined(client)
+        c.spawns("player", OTHER, 0.0)
+        c.spawns("poplar_boat", BOAT, 4.0)
+        // The server has something on that player's head, as a plugin may.
+        c.sit(OTHER, [77])
+        c.sit(BOAT, [OTHER])
+        // Until the new ones face the boat's way they show nothing, and the others stay.
+        assert(c.worn() == [HULL, HULL + 1, HULL + 2] and c.carried(OTHER) == 0, "{client}")
+        assert(c.on.get(77) == some(OTHER), "{client}")
+        c.waits(3)
+        assert(c.worn() == at(0) and c.carried(OTHER) == 3 and c.on.get(77) == some(OTHER), "{client} {c.worn()}")
+        for (id, _) in c.wears { assert((c.places.get(id)!.1 - 64.0 - lift).abs() < 0.001, "{client}") }
+        // The server puts something else there: ours stay with it.
+        c.sit(OTHER, [78])
+        assert(c.carried(OTHER) == 3 and c.on.get(78) == some(OTHER) and c.on.get(77) == none, "{client}")
+        // Out of it again: the boat stands there at once.
+        c.sit(BOAT, [])
+        assert(c.worn() == [HULL, HULL + 1, HULL + 2] and c.carried(OTHER) == 0 and c.hidden == [BOAT], "{client} {c.worn()}")
+        assert(c.on.get(78) == some(OTHER), "{client}")
+    }
+}
+
+@test
+fn each_seat_has_the_boat_where_it_is() {
+    var c = joined(754)
+    c.spawns("player", OTHER, 0.0)
+    c.spawns("cow", COW, 0.0)
+    c.spawns("poplar_boat", BOAT, 0.0)
+    // A cow alone has nobody's boat.
+    c.sit(BOAT, [COW])
+    c.waits(3)
+    assert(c.worn() == [HULL, HULL + 1, HULL + 2])
+    for (riders, host, seat) in [([OTHER, COW], OTHER, 1), ([COW, OTHER], OTHER, 2), ([OTHER, ME], ME, 2), ([ME, OTHER], ME, 1), ([ME, 0], ME, 0)] {
+        c.sit(BOAT, riders.to_list().filter(|one| one != 0))
+        c.waits(3)
+        assert(c.worn() == at(seat) and c.carried(host) == 3, "{riders}: {c.worn()} on {host}")
+    }
+    // Whoever has it goes out of sight, and it stands there.
+    c.sit(BOAT, [OTHER])
+    c.waits(3)
+    c.goes(OTHER)
+    assert(c.worn() == [HULL, HULL + 1, HULL + 2])
+}
+
+@test
+fn the_oars_go_round_while_they_are_pulled() {
+    var c = joined(758)
+    c.spawns("player", OTHER, 0.0)
+    c.spawns("poplar_boat", BOAT, 0.0)
+    c.sit(BOAT, [OTHER])
+    c.waits(3)
+    c.rows(true)
+    for pose in [1, 2, 3, 4, 5, 6, 7, 0, 1] {
+        c.waits(2)
+        assert(c.worn() == at(0, pose, pose), "{pose}: {c.worn()}")
+    }
+    c.rows(false)
+    c.waits(1)
+    assert(c.worn() == at(0))
+    // At rest nothing more is said of it.
+    let before = c.all.len()
+    c.waits(20)
+    assert(c.all.len() == before)
+}
+
+@test
+fn the_heads_follow_the_way_of_the_boat() {
+    var c = joined(754)
+    c.spawns("poplar_boat", BOAT, 0.0)
+    c.sit(BOAT, [ME])
+    c.waits(3)
+    // Its own player steers it, so the client says where it is, and what the server says of it comes late.
+    let way = |one: Client| f64(one.heads.get(one.wears.first()!) ?? 0) * 360.0 / 256.0
+    for yaw in [10.0f32, 20.0, 30.0, 90.0] {
+        // It turned, and then it did no more.
+        for _ in 0..2 {
+            var w = Writer.new()
+            for v in [1.0f64, 64.0, 0.0] { w.f64(v) }
+            w.f32(yaw)
+            w.f32(0.0)
+            w.bool(false)
+            var r = Reader.new(w.into_bytes())
+            c.m.steers(mut r)!
+            c.waits(1)
+        }
+        for (id, _) in c.wears { assert(c.heads.get(id) == c.heads.get(c.wears.first()!)) }
+        assert((way(c) - f64(yaw)).abs() < 16.5, "{yaw}: {way(c)}")
+    }
+    // Somebody else's comes to its way in ten ticks, and from 1.21.5 on in three.
+    for (client, ticks) in [(754, 10), (769, 10), (770, 3)] {
+        var other = joined(client)
+        other.spawns("player", OTHER, 0.0)
+        other.spawns("poplar_boat", BOAT, 0.0)
+        other.sit(BOAT, [OTHER])
+        other.waits(3)
+        var turn = Writer.new()
+        turn.varint(BOAT)
+        turn.varint(0)
+        for v in [0.0f64, 64.0, 0.0] { turn.f64(v) }
+        for angle in [90.0f32, 0.0, 90.0] { turn.f32(angle) }
+        turn.bool(false)
+        other.gets("sync_entity_position", turn)
+        other.waits(1)
+        // Where it will be in three ticks more.
+        assert((way(other) - (if ticks == 10 { 36.0 } else { 120.0 })).abs() < 1.5, "{client} {way(other)}")
+        other.waits(i64(ticks))
+        assert((way(other) - 90.0).abs() <= 15.0, "{client} {way(other)}")
+    }
+}
+
+// A stand is drawn the way of who it rides while its head is within 50 degrees of that. Gives how far off it is at most, `late` ticks behind, of a boat that turns for a while as fast as
+// one can and then no more: it gets a degree in a tick more, and `keeps` nine tenths of what it had (`AbstractBoat.controlBoat`), or almost all of it on ice. Its player says each tick where it is, and of somebody
+// else's the server does each third. Its game may stand still from tick `from` on for `stall` ticks, and then makes up for them in one picture.
+// Before that the client gave some of the server's questions `answers`, which took so many ticks.
+fn furthest(client: i32, rower: i32, late: usize, from: usize, stall: usize, keeps: f64 = 0.9, answers: List<i64> = []) -> f64 {
+    var c = joined(client)
+    for ticks in answers {
+        c.m.fleet.asks(0)
+        c.m.fleet.answers(ticks)
+    }
+    c.spawns("player", OTHER, 0.0)
+    c.spawns("poplar_boat", BOAT, 0.0)
+    c.sit(BOAT, [rower])
+    c.waits(3)
+    let turned = |n: f64| n - ((n + 180.0) / 360.0).floor() * 360.0
+    var (yaw, fast, most) = (0.0, 0.0, 0.0)
+    var told = List<f64>()
+    // How the client has the boat and the head, where each goes, and for how many ticks.
+    var (seen, to, left) = (0.0, 0.0, 0)
+    var (head, goal, nods) = (0.0, 0.0, 0)
+    for tick in 0usize..100 {
+        let ticks = if tick < from or tick > from + stall { 1usize } else if tick < from + stall { 0 } else { stall + 1 }
+        for _ in 0usize..ticks {
+            fast = fast * keeps + (if tick < (if keeps > 0.9 { 22usize } else { 70 }) { 1.0 } else { 0.0 })
+            yaw = turned(yaw + fast)
+            if rower != ME and tick % 3 != 0 { continue }
+            var w = Writer.new()
+            if rower != ME { for n in [BOAT, 0] { w.varint(n) } }
+            for v in [0.0f64, 64.0, 0.0] { w.f64(v) }
+            for angle in [f32.nearest(yaw), 0.0] { w.f32(angle) }
+            if rower == ME {
+                w.bool(false)
+                var r = Reader.new(w.into_bytes())
+                c.m.steers(mut r)!
+            } else {
+                w.f32(f32.nearest(yaw))
+                w.bool(false)
+                c.gets("sync_entity_position", w)
+            }
+            to = yaw
+            left = if client < 770 { 10 } else { 3 }
+        }
+        c.waits(1)
+        if rower == ME {
+            seen = yaw
+        } else if left > 0 {
+            seen += turned(to - seen) / f64(left)
+            left -= 1
+        }
+        told.push(f64(c.heads.get(c.wears.first()!) ?? 0) * 360.0 / 256.0)
+        if ticks == 0 { continue }
+        if tick >= late and told[tick - late] != goal {
+            goal = told[tick - late]
+            // From 1.13 on it turns a head over three ticks.
+            nods = if client < 393 { 1 } else { 3 }
+        }
+        for _ in 0usize..ticks {
+            if nods == 0 { break }
+            head += turned(goal - head) / f64(nods)
+            nods -= 1
+        }
+        most = most.max(turned(head - seen).abs())
+    }
+    return most
+}
+
+@test
+fn a_boat_that_turns_fast_is_never_askew() {
+    // Up to a quarter of a second behind, while nobody knows how long an answer takes, and on ice, where a boat turns twice as fast, up to 150 ms.
+    for client in [340, 754, 770] {
+        for late in 1usize..7 { assert(furthest(client, ME, late, 0, 0) < 45.0, "{client} {late} {furthest(client, ME, late, 0, 0)}") }
+        for keeps in [0.98, 0.989] { for late in 1usize..5 { assert(furthest(client, ME, late, 0, 0, keeps) < 45.0, "{client} {keeps} {late} {furthest(client, ME, late, 0, 0, keeps)}") } }
+        for late in 0usize..2 { assert(furthest(client, OTHER, late, 0, 0) < 20.0, "{client} {late}") }
+        // Nor after a picture that took up to half a second, also if it turned faster and faster just then.
+        for late in 1usize..6 { for from in [3usize, 6, 10, 15, 30] { for stall in [4usize, 8, 10] { assert(furthest(client, ME, late, from, stall) < 50.0, "{client} {late} {from} {stall} {furthest(client, ME, late, from, stall)}") } } }
+    }
+}
+
+// Two answers that say how far behind a client is that is `late`.
+fn known(late: usize) -> List<i64> { return [i64.wrap(late) - 1, i64.wrap(late) - 1] }
+
+@test
+fn who_answers_late_has_their_boat_no_more_askew() {
+    for client in [340, 754, 770] {
+        // On water up to half a second behind, and on ice up to a third of one. Half a tick goes by until the server looks, and half a tick until the client does.
+        for late in 1usize..11 { assert(furthest(client, ME, late, 0, 0, answers: known(late)) < 50.0, "{client} {late}") }
+        for keeps in [0.98, 0.989] { for late in 1usize..8 { assert(furthest(client, ME, late, 0, 0, keeps, known(late)) < 50.0, "{client} {keeps} {late}") } }
+        for late in 1usize..7 { for from in [3usize, 6, 10, 15, 30] { for stall in [4usize, 8, 10] { assert(furthest(client, ME, late, from, stall, answers: known(late)) < 50.0, "{client} {late} {from} {stall} {furthest(client, ME, late, from, stall, answers: known(late))}") } } }
+        // One slow answer of a client that is near changes nothing, whether it is the first or a later one.
+        for answers in [[9i64][..].copy(), [0i64, 9][..].copy(), [9i64, 0][..].copy()] { for late in 1usize..3 { assert(furthest(client, ME, late, 0, 0, 0.989, answers) < 50.0, "{client} {answers} {late}") } }
+    }
+}
+
+@test
+fn a_chest_is_in_a_boat_of_a_game_that_knows_none() {
+    // The game's own boat, with a chest in it.
+    for (name, whole) in [("oak_chest_boat", false), ("mangrove_chest_boat", true)] {
+        for late in [false, true] {
+            var c = if late { waiting(758) } else { joined(758) }
+            c.spawns(name, BOAT, 0.0)
+            if late {
+                c.sit(BOAT, [ME])
+                c.has_pack(758, 8)
+            }
+            // The steps would put a chest of their own into one that comes as what it is.
+            var plain = 0
+            for p in c.all {
+                if p.id != id_of("spawn_entity") or p.kind != 0 { continue }
+                var r = Reader.new(p.body.copy())
+                _ = r.varint()!
+                _ = r.bytes(16usize)!
+                plain = r.varint()!
+            }
+            assert(plain == kind_of(if whole { "mangrove_boat" } else { "oak_boat" }), "{name}")
+            assert(c.on.get(ME) == (if late { some(BOAT) } else { none }), "{name}")
+            assert(c.hidden.is_empty() == not whole, "{name}")
+            // In such a game who sits in it is in the middle of it.
+            var shown: List<i32> = if not whole { [] } else if late { at(0) } else { [HULL, HULL + 1, HULL + 2] }
+            shown.push(if late { CHEST + 1 } else { CHEST })
+            assert(c.worn() == shown, "{name} {late}: {c.worn()}")
+        }
+    }
+    // One that has them seats who is in it a little ahead.
+    var c = joined(760)
+    c.spawns("poplar_chest_boat", BOAT, 0.0)
+    c.sit(BOAT, [ME])
+    c.waits(3)
+    var shown = at(3)
+    shown.push(CHEST + 4)
+    assert(c.worn() == shown, "{c.worn()}")
+}
+
+@test
+fn only_the_nearest_boats_are_shown() {
+    var c = joined(758, 1usize)
+    c.spawns("poplar_boat", BOAT, 30.0)
+    c.spawns("mangrove_chest_boat", BOAT + 1, 5.0)
+    c.waits(20)
+    // Of the other one there is its chest at least.
+    assert(c.hidden == [BOAT + 1] and c.worn() == [HULL, HULL + 1, HULL + 2, CHEST], "{c.hidden} {c.worn()}")
+    c.goes(BOAT + 1)
+    c.waits(20)
+    assert(c.hidden == [BOAT])
+    // A spectator would see the stands themselves.
+    c.m.haunt(true)
+    c.waits(1)
+    assert(c.hidden.is_empty() and c.wears.is_empty())
+    c.m.haunt(false)
+    c.waits(1)
+    assert(c.hidden == [BOAT])
+    // Without the pack it is its stand-in.
+    c.m.wear([], How.Number, 0usize)
+    c.waits(1)
+    assert(c.hidden.is_empty() and c.wears.is_empty())
+}
+
+@test
+fn a_boat_that_drifts_takes_what_shows_it_along() {
+    var c = joined(754)
+    c.spawns("poplar_boat", BOAT, 0.0)
+    c.waits(3)
+    let before = c.all.len()
+    var step = Writer.new()
+    step.varint(BOAT)
+    step.varint(0)
+    for by in [4096, 0, 0] { step.i16(i16.wrap(by)) }
+    c.gets("rel_entity_move", step)
+    c.waits(20)
+    // Each stand goes a block, in the steps the client's own boat takes for it.
+    var far = SortedMap<i32, i32>()
+    for p in c.all[before..] {
+        if p.id != id_of("entity_move_look") { continue }
+        var r = Reader.new(p.body[HEAD..])
+        let id = r.varint()!
+        assert(r.varint()! == 0)
+        far.insert(id, (far.get(id) ?? 0) + i32(r.i16()!))
+    }
+    assert(far.len() == 3)
+    for (_, n) in far { assert(n == 4096, "{n}") }
+}
+
+@test
+fn a_boat_that_only_turns_has_what_shows_it_turn_too() {
+    for client in [107, 340, 404, 754, 758, 761] {
+        for by_whom in [0, OTHER] {
+            var c = joined(client)
+            c.spawns("poplar_boat", BOAT, 0.0)
+            if by_whom != 0 {
+                c.spawns("player", by_whom, 0.0)
+                c.sit(BOAT, [by_whom])
+            }
+            c.waits(5)
+            // Half around, and nowhere else.
+            var w = Writer.new()
+            w.varint(BOAT)
+            for n in [1u8, 128, 0] { w.u8(n) }
+            let before = c.all.len()
+            c.gets("entity_look", w)
+            c.waits(20)
+            assert(c.all[before..].any(|p| p.id == id_of("entity_metadata") or p.id == id_of("entity_head_rotation")), "{client} {by_whom}")
+        }
+    }
+}
+
+// Each step takes what a client gets for boats, and hands it on.
+@test
+fn every_step_takes_what_is_sent() ! Error {
+    var catalog = atlas()
+    var clients = OLDER.to_list()
+    clients.extend([762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775])
+    for client in clients {
+        var c = joined(client)
+        c.spawns("player", OTHER, 0.0)
+        c.spawns("poplar_boat", BOAT, 4.0)
+        c.spawns("poplar_chest_boat", BOAT + 1, 8.0)
+        c.sit(BOAT, [OTHER])
+        c.waits(3)
+        c.rows(true)
+        c.waits(4)
+        c.sit(BOAT, [])
+        c.goes(BOAT)
+        var t = match Translator.new(mut catalog, client, SERVER, Mode.Strict) { ok(made) => made, err(e) => fail e.message }
+        t.set_state(State.Play)
+        for p in c.all {
+            // The first packet has only what is read of it here.
+            if p.id == id_of("login") { continue }
+            let body = if p.kind > 0 { p.body[HEAD..] } else { p.body.copy() }
+            var out = Output.new()
+            let name = packet_names(SERVER, State.Play, Bound.Clientbound)[usize.wrap(p.id)]
+            if t.begin_packet(Bound.Clientbound, p.id, mut out) != none { continue }
+            t.translate_body(Bound.Clientbound, p.id, body, mut out)
+            for problem in out.problems { fail "{client} {name} {problem.step}: {problem.message}" }
+            assert(not out.to_client.is_empty(), "{client} gets no {name}")
+        }
+    }
+}
