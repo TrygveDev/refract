@@ -4,7 +4,7 @@ module steps.s404_477.items
 
 import step.{Ctx, Handler}
 import steps.s498_573.forms.{recipe}
-import steps.s404_477.in_use.{go_on}
+import steps.s404_477.in_use.{go_on, goes_on}
 import steps.s404_477.stacks.{slot}
 import steps.s404_477.store.{Store}
 import types.ids.{Ids}
@@ -127,6 +127,7 @@ impl Handler<Store> for Equipment {
         note(mut ctx)
         try slot(ctx.store.down, mut ctx.r, mut w)
         ctx.to_client("entity_equipment", w)
+        goes_on(mut ctx, id, where)
     }
 }
 

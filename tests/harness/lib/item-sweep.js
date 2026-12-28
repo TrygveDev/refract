@@ -74,7 +74,9 @@ export const PACK_URL = 'http://127.0.0.1:1/newer.zip'
 const PACKS = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'tools/textures/made.json'), 'utf8')).packs
 /** Whether players on `protocol` can have the pack. */
 export const hasPack = protocol => PACKS.some(p => p.protocols.includes(protocol))
-const session = (protocol, pack) => ['--server', String(SERVER), '--client', String(protocol), '--state', 'join', '--bound', 'both', ...pack ? ['--pack', PACK_URL, '--settings', 'newer_textures_1_8 = true'] : []]
+/** What tells xlate that this player is offered it. One on 1.8 turns it on by themselves, and here as if they had. */
+export const WITH_PACK = ['--pack', PACK_URL, '--settings', 'newer_textures_1_8 = true']
+const session = (protocol, pack) => ['--server', String(SERVER), '--client', String(protocol), '--state', 'join', '--bound', 'both', ...pack ? WITH_PACK : []]
 const input = packets => Buffer.concat(packets.map(([way, payload]) => both(way, payload)))
 
 /** Puts what xlate wrote on standard output with the packets it came of, each `{ client, server, problems }`. */
@@ -109,7 +111,8 @@ export function converse (xlate, protocol, packets) {
  * the same session. Returns what came of each, `[first, second]`. `first` has its `problems` only at the end, as standard error may lag behind.
  */
 export async function converseTwice (xlate, protocol, packets, answer, pack = false) {
-  // Every game gets a keep-alive, so when this one is through, so is all before it.
+  // Every game gets a keep-alive, so when this one is through, so is all before it. For a game that has just said yes to a pack the server has its answer
+  // right behind it.
   const last = Buffer.concat([encodeVarInt(packetTable(server, 'play', 'toClient').byName.get('keep_alive')), Buffer.alloc(8, 1)])
   const asked = [...packets, [0, last]]
   const child = spawn(xlate, session(protocol, pack), { stdio: 'pipe' })
@@ -155,11 +158,11 @@ export async function converseTwice (xlate, protocol, packets, answer, pack = fa
     child.kill()
   }
 }
-/** Whether `tail`, the last bytes there are, ends with a whole frame, of less than 64 bytes, that came of packet `number`. */
+/** Whether `tail`, the last bytes there are, ends with a whole frame, of less than 64 bytes and to either side, that came of packet `number`. */
 function ends (tail, number) {
-  const label = Buffer.concat([Buffer.from([0]), encodeVarInt(number)])
+  const label = encodeVarInt(number)
   for (let at = 1; at < tail.length; at++) {
-    if (tail[at - 1] === tail.length - at && tail.subarray(at, at + label.length).equals(label)) return true
+    if (tail[at - 1] === tail.length - at && tail[at] <= 1 && tail.subarray(at + 1, at + 1 + label.length).equals(label)) return true
   }
   return false
 }

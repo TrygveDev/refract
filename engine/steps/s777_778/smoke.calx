@@ -89,12 +89,11 @@ struct Fire {
     signal: bool
 }
 
-/// A block with candles that burn: where it is, which of `WICKS` it has, how many, and how far it is from the player.
+/// A block with candles that burn: where it is, which of `WICKS` it has, and how many.
 struct Lit {
     at: Position
     wicks: usize
     count: i32
-    away: f64
 }
 
 /// Some of one particle around a place: how many, how far they lie from it to the sides and up and down, and whether they are seen from afar and by who has turned particles down.
@@ -135,40 +134,53 @@ impl Smoke {
         self.lit.clear()
     }
 
-    /// The client is shown the block `state` at `at`, and its player is at `eye`.
-    pub fn sees(mut self, at: Position, state: i32, eye: (f64, f64, f64)) {
+    /// The client is shown the block `state` at `at`.
+    pub fn sees(mut self, at: Position, state: i32) {
         if state >= CANDLE and state < CAKE + COLORS * CAKE_STATES {
-            if self.flames { self.burns(at, state, eye) }
+            if self.flames { self.burns(at, state) }
             return
         }
         if not self.smokes or state < CAMPFIRE or state >= SOUL_CAMPFIRE + STATES or (state - CAMPFIRE) & OUT != 0 or self.fires.len() >= MOST { return }
         self.fires.push(Fire { at: at, signal: (state - CAMPFIRE) & LOW == 0 })
     }
 
-    fn burns(mut self, at: Position, state: i32, eye: (f64, f64, f64)) {
+    fn burns(mut self, at: Position, state: i32) {
         let cake = state >= CAKE
         if (if cake { (state - CAKE) & CAKE_OUT } else { (state - CANDLE) & CANDLE_OUT }) != 0 { return }
-        let (x, y, z) = (f64(at.x) + 0.5 - eye.0, f64(at.y) + 0.5 - eye.1, f64(at.z) + 0.5 - eye.2)
-        let away = (x * x + y * y + z * z).sqrt()
-        if away > FAR { return }
         let count = if cake { 1 } else { ((state - CANDLE) % CANDLE_STATES >> 2) + 1 }
-        let one = Lit { at: at, wicks: if cake { 4usize } else { usize.wrap(count - 1) }, count: count, away: away }
-        if self.lit.len() < MOST_LIT {
-            self.lit.push(one)
-            return
-        }
-        var last = 0usize
-        for i in 1..self.lit.len() { if self.lit[i].away > self.lit[last].away { last = i } }
-        if self.lit[last].away > away { self.lit[last] = one }
+        self.lit.push(Lit { at: at, wicks: if cake { 4usize } else { usize.wrap(count - 1) }, count: count })
     }
 
-    /// The puffs and the flames that are due at tick `now`.
-    pub fn puffs(mut self, now: i64) -> List<Puff> {
+    /// The candles that burn nearest to `eye`: how far off each is, squared, and its place in `lit`.
+    fn nearest(self, eye: (f64, f64, f64)) -> List<(f64, usize)> {
+        var out = List<(f64, usize)>()
+        // The farthest of those there are, when there are as many as may burn.
+        var last = 0usize
+        for (i, one) in self.lit.enumerate() {
+            let (x, y, z) = (f64(one.at.x) + 0.5 - eye.0, f64(one.at.y) + 0.5 - eye.1, f64(one.at.z) + 0.5 - eye.2)
+            let away = x * x + y * y + z * z
+            if away > FAR * FAR { continue }
+            if out.len() < MOST_LIT {
+                out.push((away, i))
+                if out.len() < MOST_LIT { continue }
+            } else if away < out[last].0 {
+                out[last] = (away, i)
+            } else {
+                continue
+            }
+            for j in 0..out.len() { if out[j].0 > out[last].0 { last = j } }
+        }
+        return out
+    }
+
+    /// The puffs and the flames that are due at tick `now`, for a player whose eyes are at `eye`.
+    pub fn puffs(mut self, now: i64, eye: (f64, f64, f64)) -> List<Puff> {
         var out = List<Puff>()
         if not self.lit.is_empty() and now - self.burnt >= AGAIN {
             self.burnt = now
-            for one in self.lit {
-                let flames = if one.away < NEAR { FULL } else { 1 }
+            for (away, place) in self.nearest(eye) {
+                let one = self.lit[place]
+                let flames = if away < NEAR * NEAR { FULL } else { 1 }
                 for i in 0..usize.wrap(one.count) {
                     let wick = WICKS[one.wicks][i]
                     let at = (f64(one.at.x) + wick.0 / 16.0, f64(one.at.y) + wick.1 / 16.0, f64(one.at.z) + wick.2 / 16.0)
@@ -203,8 +215,8 @@ fn a_campfire_smokes_while_it_burns_and_its_game_has_none() {
     for (state, times) in [(CAMPFIRE + 3, 1usize), (CAMPFIRE + 11, 1), (SOUL_CAMPFIRE + 3, 1), (CAMPFIRE + 1, 3), (CAMPFIRE + 7, 0), (CAMPFIRE - 1, 0), (SOUL_CAMPFIRE + STATES, 0)] {
         var smoke = Smoke {}
         smoke.serve(404)
-        smoke.sees(at, state, FAR_OFF)
-        let puffs = smoke.puffs(100)
+        smoke.sees(at, state)
+        let puffs = smoke.puffs(100, FAR_OFF)
         // What it has waited for is made up for, and no more than a second of it.
         assert(puffs.len() == 4 * times, "{state}: {puffs.len()}")
         for i in 0..puffs.len() {
@@ -213,17 +225,17 @@ fn a_campfire_smokes_while_it_burns_and_its_game_has_none() {
             let from = -59.5 + f64.nearest(i % times) * HIGH
             assert(puff.at.0 == 3.5 and puff.at.2 == -6.5 and puff.at.1 >= from and puff.at.1 <= from + HIGH, "{state}: {puff.at.1}")
         }
-        assert(smoke.puffs(104).is_empty() and smoke.puffs(105).len() == times)
+        assert(smoke.puffs(104, FAR_OFF).is_empty() and smoke.puffs(105, FAR_OFF).len() == times)
         smoke.clear()
-        assert(smoke.puffs(200).is_empty())
+        assert(smoke.puffs(200, FAR_OFF).is_empty())
     }
     // One in three is dark.
     var smoke = Smoke {}
     smoke.serve(404)
-    smoke.sees(at, CAMPFIRE + 3, FAR_OFF)
+    smoke.sees(at, CAMPFIRE + 3)
     var dark = 0
     for n in 1..=3000 {
-        for puff in smoke.puffs(i64(n) * EVERY) {
+        for puff in smoke.puffs(i64(n) * EVERY, FAR_OFF) {
             if puff.particle == LARGE_SMOKE { dark += 1 }
         }
     }
@@ -231,8 +243,8 @@ fn a_campfire_smokes_while_it_burns_and_its_game_has_none() {
     var newer = Smoke {}
     newer.serve(SMOKES_FROM)
     assert(newer.is_wanted())
-    newer.sees(at, CAMPFIRE + 3, FAR_OFF)
-    assert(newer.puffs(100).is_empty())
+    newer.sees(at, CAMPFIRE + 3)
+    assert(newer.puffs(100, FAR_OFF).is_empty())
 }
 
 @test
@@ -244,27 +256,27 @@ fn a_candle_burns_at_each_wick_while_the_player_is_near() {
         for client in [47, 107, 404, 754, 755] {
             var smoke = Smoke {}
             smoke.serve(client)
-            smoke.sees(at, state, eye)
-            let flames = smoke.puffs(100).filter(|p| p.particle == SMALL_FLAME)
+            smoke.sees(at, state)
+            let flames = smoke.puffs(100, eye).filter(|p| p.particle == SMALL_FLAME)
             assert(flames.len() == (if client >= 107 and client < 755 { wicks } else { 0usize }), "{client} {state}: {flames.len()}")
             // A few for each, that lie where the wick is.
             assert(flames.all(|p| p.count == FULL and p.aside == 0.0 and not p.always and p.at.0 > 3.3 and p.at.0 < 3.7 and p.at.1 > -59.7 and p.at.1 <= -59.0), "{client} {state}")
             // Once a second.
-            assert(smoke.puffs(119).is_empty() and smoke.puffs(120).is_empty() == flames.is_empty())
+            assert(smoke.puffs(119, eye).is_empty() and smoke.puffs(120, eye).is_empty() == flames.is_empty())
         }
     }
     // Far off fewer, and then none.
     for (x, count) in [(9.5, 3), (13.5, 1), (25.5, 0)] {
         var smoke = Smoke {}
         smoke.serve(404)
-        smoke.sees(at, CANDLE + 1, (x, -58.4, -6.5))
-        let flames = smoke.puffs(100).filter(|p| p.particle == SMALL_FLAME)
+        smoke.sees(at, CANDLE + 1)
+        let flames = smoke.puffs(100, (x, -58.4, -6.5)).filter(|p| p.particle == SMALL_FLAME)
         assert(if count == 0 { flames.is_empty() } else { flames.len() == 1usize and flames[0].count == count }, "{x}")
     }
     // The nearest of many.
     var smoke = Smoke {}
     smoke.serve(404)
-    for x in [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, -1, -2, -3] { smoke.sees(Position { x: x, y: -60, z: -7 }, CANDLE + 1, (0.5, -59.5, -6.5)) }
-    let burning = smoke.puffs(100).filter(|p| p.particle == SMALL_FLAME)
+    for x in [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, -1, -2, -3] { smoke.sees(Position { x: x, y: -60, z: -7 }, CANDLE + 1) }
+    let burning = smoke.puffs(100, (0.5, -59.5, -6.5)).filter(|p| p.particle == SMALL_FLAME)
     assert(burning.len() == MOST_LIT and burning.all(|p| p.at.0 < 13.0), "{burning.len()}")
 }

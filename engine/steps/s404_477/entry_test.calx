@@ -282,9 +282,9 @@ fn an_ocelot_that_trusts_the_player_shows_it_as_a_tamed_one_does() {
 }
 
 // What the client gets of the server's packet: each as its name's place and its body.
-fn shown(t: mut Translator, name: str, src: str) -> List<String> {
+fn shown(t: mut Translator, name: str, src: String) -> List<String> {
     var out = Output.new()
-    if let Routed.Forward(id) = t.clientbound(id_of(477, Bound.Clientbound, name), from_hex(String(src)), mut out) { return ["{id}:{String(src)}"] }
+    if let Routed.Forward(id) = t.clientbound(id_of(477, Bound.Clientbound, name), from_hex(src), mut out) { return ["{id}:{src}"] }
     assert(out.problems.is_empty())
     var got = List<String>()
     for p in out.to_client { got.push("{p.id}:{to_hex(out.body(p))}") }
@@ -325,4 +325,36 @@ fn a_use_goes_on_with_the_new_stack() {
     // Another player's hands are their own.
     _ = shown(mut t, "entity_metadata", "06 070001 ff")
     assert(shown(mut t, "set_slot", stone).len() == 1usize)
+}
+
+@test
+fn somebody_elses_shield_stays_up_when_a_blow_wears_it() {
+    let (worn, data) = (id_of(404, Bound.Clientbound, "entity_equipment"), id_of(404, Bound.Clientbound, "entity_metadata"))
+    // Entity 6 is a player, 7 a skeleton. Stone in the main hand, and in the other one.
+    let stand_in = "01 01 01 00"
+    let compact: String = "01010100"
+    for (id, spawn, body) in [("06", "named_entity_spawn", "06{zeros(42usize)}ff"), ("07", "spawn_entity_living", "07{zeros(16usize)}41{zeros(33usize)}ff")] {
+        var t = translator()
+        _ = translated(mut t, Bound.Clientbound, "login", from_hex("00000005 00 00000000 14 04666c6174 0a 00"))
+        _ = translated(mut t, Bound.Clientbound, spawn, from_hex(body))
+        let (main, off) = ("{worn}:{id}00{compact}", "{worn}:{id}01{compact}")
+        assert(shown(mut t, "entity_equipment", "{id} 00 {stand_in}") == ["{main}"])
+        // They use what is in the main hand.
+        check(mut t, "entity_metadata", "{id} 070001 ff", "{id} 060001 ff")
+        assert(shown(mut t, "entity_equipment", "{id} 00 {stand_in}") == ["{main}", "{data}:{id}060000ff", "{data}:{id}060001ff"])
+        assert(shown(mut t, "entity_equipment", "{id} 01 {stand_in}") == ["{off}"] and shown(mut t, "entity_equipment", "{id} 05 {stand_in}").len() == 1usize)
+        // What is in the other one.
+        check(mut t, "entity_metadata", "{id} 070003 ff", "{id} 060003 ff")
+        assert(shown(mut t, "entity_equipment", "{id} 01 {stand_in}") == ["{off}", "{data}:{id}060002ff", "{data}:{id}060003ff"])
+        assert(shown(mut t, "entity_equipment", "{id} 00 {stand_in}") == ["{main}"])
+        // They let go of it, or are somebody else now.
+        check(mut t, "entity_metadata", "{id} 070002 ff", "{id} 060002 ff")
+        assert(shown(mut t, "entity_equipment", "{id} 01 {stand_in}") == ["{off}"])
+        for (name, packet) in [("entity_destroy", "01{id}"), ("login", "00000005 00 00000000 14 04666c6174 0a 00"), (spawn, body.copy())] {
+            _ = translated(mut t, Bound.Clientbound, spawn, from_hex(body))
+            check(mut t, "entity_metadata", "{id} 070001 ff", "{id} 060001 ff")
+            _ = translated(mut t, Bound.Clientbound, name, from_hex(packet))
+            assert(shown(mut t, "entity_equipment", "{id} 00 {stand_in}") == ["{main}"], name)
+        }
+    }
 }

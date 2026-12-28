@@ -466,7 +466,7 @@ fn holds(ctx: mut Ctx<Store>, w: mut Writer, id: i32, model: Model, ring: i32) {
 
 /// The smoke of the campfires and the flames of the candles that the client is shown, for as long as none was sent (`smoke`).
 pub fn smoke(ctx: mut Ctx<Store>) {
-    for puff in ctx.store.coats.smoke.puffs(ctx.now()) {
+    for puff in ctx.store.coats.puffs(ctx.now()) {
         var w = Writer.new()
         w.varint(puff.particle)
         w.bool(puff.always)

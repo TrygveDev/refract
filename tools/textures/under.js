@@ -170,6 +170,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
     if (nows.every(s => s.block === 'water')) return look.wet ? {} : null
     const before = nows.map(s => ({ s, bump: apart(real.collision, s.is.collision), past: missed(atRest(real), atRest(s.is)) }))
     const than = pick => Math.min(...before.map(pick))
+    const [free, more, aside, dimmer] = [than(b => b.bump[0]), than(b => b.bump[1]), than(b => b.past), than(b => Math.abs(b.s.is.light - real.light))]
     const worse = (one, other) => one > other + 1e-6
     let best = null
     for (const { s, one } of all) {
@@ -181,11 +182,11 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
       const post = off ? posts(...[real, is].map(({ collision }) => atRest({ outline: collision, moved: true }))) : undefined
       const bump = apart(real.collision, is.collision)
       const lifts = [real, is].every(({ collision }) => collision.some(box => box[1] === 0) && collision.every(box => box[4] <= STEP))
-      if (!open && ((worse(bump[0], than(b => b.bump[0])) && post === undefined && (one.carrier || !shorter(real.collision, is.collision))) || (!lifts && worse(post ?? bump[1], Math.max(than(b => b.bump[1]), 0.05))))) continue
+      if (!open && ((worse(bump[0], free) && post === undefined && (one.carrier || !shorter(real.collision, is.collision))) || (!lifts && worse(post ?? bump[1], Math.max(more, 0.05))))) continue
       const past = missed(atRest(real), atRest(is))
-      if (!open && past > Math.max(0.5, than(b => b.past))) continue
+      if (!open && past > Math.max(0.5, aside)) continue
       if (s.wet !== look.wet && nows.some(n => s.wet !== n.wet)) continue
-      if (!MAY_DIM.test(block.name) && worse(Math.abs(is.light - real.light), than(b => Math.abs(b.s.is.light - real.light)))) continue
+      if (!MAY_DIM.test(block.name) && worse(Math.abs(is.light - real.light), dimmer)) continue
       if (climbs(facts) !== climbs(block.facts) && nows.some(n => climbs(facts) !== climbs(n.facts))) continue
       if (!open && clicks(block.facts) && nows.every(n => clicks(n.facts)) && !clicks(facts)) continue
       // Drawn as nothing, it still keeps the game from drawing what is next to it.

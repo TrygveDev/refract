@@ -1,0 +1,45 @@
+# What a run of real-client.yml says at the end: a line for each version, as the artifact `table` and on the run's page, and with `sheets`
+# the pictures of the same name beside each other. The machine that played does it when it was the only one, or else a job behind them all.
+name: table
+description: The table of a run of Mojang's client, and the sheets of its pictures
+inputs:
+  runs:
+    description: The folder that has client-<version> or together of each machine
+    required: true
+  sheets:
+    description: Also put the pictures of the same name from all the versions beside each other
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - name: One line a version
+      shell: bash
+      env:
+        RUNS: ${{ inputs.runs }}
+      run: node tests/harness/bin/real-client-table.js "$RUNS" | tee table.md >> "$GITHUB_STEP_SUMMARY"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: table
+        path: table.md
+        retention-days: 14
+    - if: inputs.sheets == 'true'
+      uses: ./.github/actions/display
+    # For a person who looks at how a scene is on many versions: one file to fetch, and one picture to open for each moment.
+    - name: The versions beside each other
+      if: inputs.sheets == 'true'
+      shell: bash
+      env:
+        RUNS: ${{ inputs.runs }}
+      run: |
+        command -v montage > /dev/null || bash .github/scripts/install-display.sh install "$RUNNER_TEMP/display-debs" "$RUNNER_TEMP/display"
+        # One artifact alone is laid down without a folder of its own.
+        node tests/harness/bin/side-by-side.js --out "$RUNNER_TEMP/sheets" "$RUNS" | tee -a "$GITHUB_STEP_SUMMARY"
+    - if: always() && inputs.sheets == 'true'
+      uses: actions/upload-artifact@v4
+      with:
+        name: sheets
+        path: |
+          ${{ runner.temp }}/sheets/*.jpg
+          ${{ runner.temp }}/sheets/index.txt
+        retention-days: 14
+        compression-level: 1

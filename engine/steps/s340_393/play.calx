@@ -161,3 +161,37 @@ impl Handler<Store> for Sound {
         ctx.to_client("sound_effect", out)
     }
 }
+
+/// `resource_pack_receive`: what the client says about a pack (`standstill`).
+pub struct PackSaid {}
+impl Handler<Store> for PackSaid {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let word = try ctx.r.varint()
+        let now = ctx.now()
+        ctx.store.standstill.told(word, now)
+        ctx.pass()
+    }
+}
+
+/// `keep_alive` from the server, which has its answer at once while the client may be loading a pack.
+pub struct Asks {}
+impl Handler<Store> for Asks {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let question = try ctx.r.i64()
+        let now = ctx.now()
+        ctx.pass()
+        if not ctx.store.standstill.asked(question, now) { return }
+        var w = Writer.new()
+        w.i64(question)
+        ctx.to_server("keep_alive", w)
+    }
+}
+
+/// `keep_alive` from the client.
+pub struct Alive {}
+impl Handler<Store> for Alive {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let question = try ctx.r.i64()
+        if not ctx.store.standstill.has(question) { ctx.pass() }
+    }
+}
