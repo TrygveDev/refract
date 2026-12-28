@@ -43,6 +43,7 @@ import steps.s777_778.armor.{HIDES_DYE_FROM, leather_for, own_leather, stays_usu
 import steps.s777_778.jukebox
 import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.maps.{DISPENSE_BEHAVIOR, Maps, SILENT_777}
+import steps.s777_778.newer_lines.{Newer}
 import steps.s777_778.numbers
 import steps.s777_778.own_lines
 import steps.s777_778.quiet.{quiet}
@@ -139,6 +140,8 @@ pub struct Items {
     pub unseen: Unseen = Unseen {}
     /// The server's songs, in its order.
     pub songs: List<String> = []
+    /// What the server says of its songs and pictures, for the lines an older game lacks.
+    pub newer: Newer = Newer {}
     /// The protocol of the client. Newer armor is shown to an older one as another kind (`armor`).
     pub client: i32 = i32.MAX
     // The components nearly every stack has, for `Reader.pass_components`.
@@ -256,7 +259,7 @@ impl Items {
         let song = if named and depth == 0 and self.maps.down() and not patch.says(JUKEBOX_PLAYABLE_778) { own_lines.song_of(item, self.client) } else { none }
         if self.maps.down() {
             if named and depth == 0 { try quiet(mut patch, item, self.songs, self.maps, self.client) }
-            var others = List<(i32, Tag)>()
+            var others = if named and depth == 0 { try self.newer.lines(patch, item, self.client) } else { List<(i32, Tag)>() }
             if let its = song {
                 if let line = own_lines.line_of(its, self.client) { others.push((JUKEBOX_PLAYABLE_778, line)) }
             }
