@@ -331,14 +331,14 @@ Because there are so few, some rules are other than on 1.13 and newer:
   server has answered. There are six for seven newer woods, so doors of copper stay stands, as do one door and one gate of wood. Those are the ones nearest to their stand-in in color (`openers` in `old.js`).
 - **Soul fire stays orange.** A fire has an age as well, but where something solid is below it these games draw it as a new one, whatever was sent (`BlockFire.getActualState`, 1.9.4 to 1.12.2 jars). *Tried* in Mojang's own (run 52269215419): it was blue on 1.9.4, where soul soil went as farmland that day, and orange on 1.12.2.
 - **Leaves carry whole blocks only.** With the graphics set to fast these games don't draw the side of a block that leaves lie on (`BlockLeaves.isOpaqueCube`, 1.9.4 and 1.12.2 jars). A bush there would leave a hole in the ground.
-
-*Seen* beside 26.4.1 in Mojang's own 1.9.4, 1.11.2 and 1.12.2 with 100 ms each way: the leaves, the plants on cane and what is put down among them (scene `leaves-and-cane.json`, run 52274095375), and doors and gates (`newer-doors-and-gates.json`, run 52274091114).
-From afar on 1.9.4 and 1.12.2 (`seen-from-afar.json`, run 52274099470), with fast graphics (`leaves-with-fast-graphics.json`, run 52269227626) and in a cherry grove and a wood of poplars on 1.12.2 (`natural.json`, run 52274147675). Every picture read.
 - **Stone that lies on its side stands up.** Basalt, deepslate and their like take one line and not three. They are the same on every side but
   two, and hardly anyone lays them down. A trunk keeps all three or gets none, because its rings would be on the wrong side.
 - **What has a stand-in of its own kind waits**: a jungle button that shows as another button, a flower that shows as a flower. So does what fits badly.
 - **Then two change places where both together do better for it.** Who waits finds the lines that fit best taken. A cherry sapling lay on a row of
   carrots, aimed at like one, and an eyeblossom on a sapling. Cherry leaves lay on a stone brick, which takes many times as long to dig as leaves.
+
+*Seen* beside 26.4.1 in Mojang's own 1.9.4, 1.11.2 and 1.12.2 with 100 ms each way: the leaves, the plants on cane and what is put down among them (scene `leaves-and-cane.json`, run 52274095375), and doors and gates (`newer-doors-and-gates.json`, run 52274091114).
+From afar on 1.9.4 and 1.12.2 (`seen-from-afar.json`, run 52274099470), with fast graphics (`leaves-with-fast-graphics.json`, run 52269227626) and in a cherry grove and a wood of poplars on 1.12.2 (`natural.json`, run 52274147675). Every picture read.
 
 **What grows in water stays water.** Before 1.13 a block can't be a plant and water at once. Seagrass and kelp on a spare line would be holes of
 air in the sea, so they go as the water they stand in. Corals are too much of a reef to be left out, and go as flowers in such a hole. A coral fan has its own look there.
