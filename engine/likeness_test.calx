@@ -12,7 +12,7 @@ import state.{Bound, State}
 import std.java.math.{acos, sin}
 import textures.looks.{Fit, Gear, How, INSIDE, Layer, MOB_BASE, Mob}
 import textures.walks.{Walk}
-import wire.{Reader, Writer}
+import wire.{Reader, Writer, to_hex}
 
 const SERVER: i32 = 779
 pub const GOLEM: i32 = 77
@@ -123,6 +123,8 @@ fn looks_of(protocol: i32) -> List<Mob> {
     looks.push(Mob { kind: kind_of("sheep"), look: 0, baby: true, shadow: 0.35, high: 0.65, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 126 }, wool] })
     looks.push(Mob { kind: kind_of("sheep"), look: 1, baby: true, shadow: 0.35, high: 0.65, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 126 }] })
     for (look, number) in [(2, 200), (5, 204)] { looks.push(Mob { kind: kind_of("villager"), look: look, baby: true, shadow: 0.25, high: 0.98, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + number }] }) }
+    // A white cushion and a red one: one part that has boxes of its own.
+    for (look, number) in [(0, 228), (14, 232)] { looks.push(Mob { kind: kind_of("cushion"), look: look, shadow: 0.0, high: 0.25, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + number }] }) }
     // A white fox, and one that sits, which has a body of its own and the other's head and legs. A white fish, and two of the usual ones: an orange one and a gray one with red on it.
     looks.push(Mob { kind: kind_of("fox"), look: 1, shadow: 0.4, high: 0.7, layers: [Layer { shape: 0, shines: false, family: 6, places: 0x3210, number: MOB_BASE + 210 }] })
     looks.push(Mob { kind: kind_of("fox"), look: 3, shadow: 0.4, high: 0.7, layers: [Layer { shape: 0, shines: false, family: 6, places: 0x2150, number: MOB_BASE + 210 }] })
@@ -1082,6 +1084,96 @@ pub fn ridden_by(id: i32, riders: List<i32>) -> Writer {
     for n in [id, i32.wrap(riders.len())] { w.varint(n) }
     for n in riders { w.varint(n) }
     return w
+}
+
+// A cushion that was put down at `yaw`, in 256ths of a round.
+fn a_cushion(id: i32, yaw: u8) -> Writer {
+    var w = Writer.new()
+    w.varint(id)
+    w.i64(0)
+    w.i64(i64(id))
+    w.varint(kind_of("cushion"))
+    for v in [0.0, 64.0, 0.0] { w.f64(v) }
+    w.raw([0, 0, yaw, 0, 0])
+    return w
+}
+
+@test
+fn a_cushion_lies_one_of_four_ways_and_stays_for_who_sits_on_it() {
+    for client in [340, 754, 762, 766, 772, 774] {
+        var c = joined(client, 8usize)
+        var login = Writer.new()
+        login.i32(9)
+        login.bool(false)
+        _ = c.gets("login", login)
+        // The dye's serializer, and red.
+        var shown = List<List<String>>()
+        for (id, yaw) in [(5, 0u8), (6, 20), (7, 128), (8, 140), (10, 192)] {
+            _ = c.gets("spawn_entity", a_cushion(id, yaw))
+            let all = c.gets("entity_metadata", one_entry_of(id, 8, 43, 14))
+            assert(count(all, "spawn_entity") > 0usize, "{client}: {id}")
+            // What the parts are told, without whom it is told of.
+            shown.push(all.filter(|p| (p.0 == "entity_metadata" or p.0 == "entity_look") and first(p.1) != id).map(|p| to_hex(p.1[5..])))
+            // Who sits down on it sees it as before, and so do others.
+            for rider in [9, 11] { assert(count(c.gets("set_passengers", ridden_by(id, [rider])), "entity_destroy") == 0usize, "{client}: {id}") }
+            _ = c.gets("set_passengers", ridden_by(id, []))
+        }
+        // A bit off is the same way, and half around isn't.
+        if client >= 762 { assert(shown[0] == shown[1] and shown[2] == shown[3] and shown[0] != shown[2] and shown[4] != shown[2] and shown[4] != shown[0], "{client}: {shown}") }
+    }
+}
+
+// Where the first of a cushion's parts is once the client has done what `all` says. A step goes from where the packet before left it.
+fn led(all: List<(String, List<u8>)>, part: i32, from: [f64; 3]) -> [f64; 3] {
+    var at = from
+    for (name, body) in all {
+        if first(body) != part { continue }
+        var r = Reader.new(body.copy())
+        _ = r.varint()!
+        if name == "rel_entity_move" or name == "entity_move_look" {
+            _ = r.varint()!
+            for i in 0usize..3 { at[i] += f64(r.i16()!) / 4096.0 }
+        } else if name == "sync_entity_position" {
+            _ = r.varint()!
+            for i in 0usize..3 { at[i] = r.f64()! }
+        }
+    }
+    return at
+}
+
+@test
+fn a_step_after_a_teleport_leads_to_the_same_place() {
+    for client in [107, 340, 754, 761, 762, 766, 774] {
+        var c = joined(client, 8usize)
+        _ = c.gets("spawn_entity", a_cushion(5, 0))
+        let comes = c.gets("entity_metadata", one_entry_of(5, 8, 43, 14))
+        _ = c.waits(20)
+        let part = ids_come(comes)[0]
+        let began = [0.0, 64.0, 0.0]
+        var at = began
+        // A block up, and then down again and a block to the north. The server says where it is, and then the way from where it was before.
+        var was = began
+        for to in [[0.0, 65.0, 0.0], [0.0, 64.0, -1.0]] {
+            var there = Writer.new()
+            there.varint(5)
+            for i in 0usize..3 { there.f64(to[i]) }
+            for _ in 0..3 { there.f64(0.0) }
+            for _ in 0..2 { there.f32(0.0) }
+            there.i32(0)
+            there.bool(true)
+            var step = Writer.new()
+            step.varint(5)
+            step.varint(1)
+            for i in 0usize..3 { step.i16(i16.wrap(i32.saturate((to[i] - was[i]) * 4096.0))) }
+            at = led(c.gets("entity_teleport", there), part, at)
+            at = led(c.waits(20), part, at)
+            assert(at == to, "{client}: a teleport to {to} leads to {at}")
+            at = led(c.gets("rel_entity_move", step), part, at)
+            at = led(c.waits(20), part, at)
+            assert(at == to, "{client}: the step after it leads from {to} to {at}")
+            was = to
+        }
+    }
 }
 
 @test

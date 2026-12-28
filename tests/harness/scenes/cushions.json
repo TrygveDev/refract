@@ -67,6 +67,7 @@
     {"wait": 700},
     {"stand": [0.5, 0, -0.5], "look": [0.5, 0.15, 1.5]},
     {"wait": 400},
+    {"shot": "the black one is on the ground again, a block nearer"},
     {"right": 80},
     {"wait": 900},
     {"expect": "entity {player} as {player} on vehicle if entity @s[tag=one]"},
