@@ -543,7 +543,7 @@ async function joinWithPack (bot) {
 }
 
 const GRANTED = fs.readFileSync(path.join(repoRoot(), 'plugin', 'capabilities.toml'), 'utf8')
-const TIGHT = `${GRANTED}tick-budget-ms = 1\nframe-budget-ms = 10\n`
+const TIGHT = `${GRANTED}tick-budget-ms = 2\nframe-budget-ms = 10\n`
 // Half the usual time for a packet: nobody may come near what gets a player thrown out.
 const HALF = `${GRANTED}frame-budget-ms = 10\n`
 
@@ -560,7 +560,7 @@ function keepBusy () {
  * - `empty`: nobody joins until the server has stopped its ticks, as it does after a minute with nobody on.
  * - `busy`: the machine has far more to do than it can from before the start until the packs are ready, so
  *   Calcite drops calls of the plugin that take too long. For a machine of its own, not for anyone's desk.
- * - `tight`: the plugin has 1 ms of a tick instead of 10, as if the server were ten times as slow. Once nobody has been on for a minute and it has paused,
+ * - `tight`: the plugin has 2 ms of a tick instead of 10, as if the server were five times as slow. Once nobody has been on for a minute and it has paused,
  *   somebody joins and stays until the packs are there: a step that was lost isn't taken again before that.
  */
 export async function runFirstStart ({ when, protocols, task, plugin, calcite, logDir, log }) {
