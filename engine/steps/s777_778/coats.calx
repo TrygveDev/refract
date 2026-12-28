@@ -88,6 +88,14 @@ const DRAWN: f32 = 8.0
 
 const SPECTATOR: i32 = 3
 
+/// What a falling block with a coat is to the client, in 26.4: a barrier, which every game draws as nothing. Air would be gone with the next tick (`FallingBlockEntity.tick`, 1.19.4 jar).
+pub const BARRIER: i32 = 14794
+
+/// How far above the feet of a falling block, which is 0.98 high, what rides it is: three quarters of that up to 1.20.1, and at its top from 1.20.2 on (`Entity.getPassengersRidingOffset`,
+/// 1.20.1 jar, and `getPassengerAttachmentPoint`, 1.20.2 jar).
+const RIDES: (f64, f64) = (0.735, 0.98)
+const AT_ITS_TOP: i32 = 764
+
 /// The first client (1.17) for which no picture hides an armor stand from a spectator (`GHOSTS` in tools/textures/files.js).
 const GHOSTS: i32 = 755
 
@@ -293,7 +301,7 @@ fn tell(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
             Said.Drops(_) => {},
             Said.Moves(id, model, way, _) => {
                 w.varint(id)
-                translation(mut w, model, way)
+                translation(mut w, model, aside(way))
                 w.u8(END)
                 ctx.to_client_alike(MOVED, "entity_metadata", w, [alike.number(0usize), alike.floats(ID + 2), alike.NONE])
             },
@@ -311,11 +319,42 @@ fn tell(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
     }
 }
 
+/// The block that falls at `at` as entity `entity` has a coat: the client is to have a `BARRIER` fall, and the models ride it. Whether that is so. A game moves what rides together with
+/// what it rides, so nothing has to follow by itself.
+pub fn falls(ctx: mut Ctx<Store>, entity: i32, at: Place, state: i32) -> bool ! Error {
+    let (first, item, models) = ctx.store.coats.falls(entity, state) else return false
+    let up = if ctx.words.client < AT_ITS_TOP { RIDES.0 } else { RIDES.1 }
+    let (dx, dz) = lean(i32.saturate(at.0.floor()), i32.saturate(at.2.floor()), f64(ctx.store.coats.coats.under(state).leans) / 8.0)
+    var riders = Writer.new()
+    riders.varint(entity)
+    riders.varint(i32.wrap(models.len()))
+    var w = Writer.new()
+    for (i, model) in models.enumerate() {
+        let id = first + i32.wrap(i)
+        riders.varint(id)
+        w.clear()
+        arrival(mut w, id, ITEM_DISPLAY, (at.0, at.1 + up, at.2), 0)
+        ctx.to_client("spawn_entity", w)
+        w.clear()
+        // All of them ride in the same place, and what a game looks for on the screen would be above the block, so it looks for nothing.
+        try looks(ctx, mut w, id, item, Model { number: model.number, side: 0, lid: model.lid, stretched: model.stretched }, (dx, -up, dz), 0.0)
+        ctx.to_client("entity_metadata", w)
+    }
+    ctx.to_client("set_passengers", riders)
+    return true
+}
+
 // All there is to say of display `id`, written to `w`.
 fn shows(ctx: mut Ctx<Store>, w: mut Writer, id: i32, item: usize, model: Model, way: (i32, i32, i32, i32)) ! Error {
+    try looks(ctx, mut w, id, item, model, aside(way), 1.0)
+    ctx.to_client_alike(dressed(model.number, item), "entity_metadata", w, [alike.number(0usize), alike.floats(ID + 2), alike.NONE])
+}
+
+// How display `id` looks, moved by `by`, in a box so wide and high.
+fn looks(ctx: Ctx<Store>, w: mut Writer, id: i32, item: usize, model: Model, by: Place, box: f32) ! Error {
     let stack = try ctx.store.down.maps.item(ctx.store.coats.coats.items[item])
     w.varint(id)
-    translation(mut w, model, way)
+    translation(mut w, model, by)
     // Not for any other: a display keeps its item for good, or gets one that is shown the same way (`kept` in `laid`).
     if model.stretched > 0 {
         w.u8(SCALE)
@@ -330,7 +369,7 @@ fn shows(ctx: mut Ctx<Store>, w: mut Writer, id: i32, item: usize, model: Model,
     w.u8(TURNED)
     w.varint(QUATERNION)
     for n in [0.0f32, 1.0f32, 0.0f32, 0.0f32] { w.f32(n) }
-    for (index, n) in [(VIEW, DRAWN), (WIDTH, 1.0f32), (HEIGHT, 1.0f32)] {
+    for (index, n) in [(VIEW, DRAWN), (WIDTH, box), (HEIGHT, box)] {
         w.u8(index)
         w.varint(FLOAT)
         w.f32(n)
@@ -339,7 +378,6 @@ fn shows(ctx: mut Ctx<Store>, w: mut Writer, id: i32, item: usize, model: Model,
     w.varint(STACK)
     worn(mut w, stack, item, model.number, ctx.store.coats.how)
     w.u8(END)
-    ctx.to_client_alike(dressed(model.number, item), "entity_metadata", w, [alike.number(0usize), alike.floats(ID + 2), alike.NONE])
 }
 
 // Up to 1.13.2 a model's number is how worn the item is, and from 1.14 on it begins at `COAT_BASE`.
@@ -356,6 +394,13 @@ fn beside(at: Position, side: i32) -> Place {
 
 // `spawn_entity`, written to `w`.
 fn arrives(ctx: mut Ctx<Store>, w: mut Writer, id: i32, kind: i32, at: Place, yaw: u8) {
+    arrival(mut w, id, kind, at, yaw)
+    // Behind the ID a UUID, which 1.8 isn't told, and the type, a byte.
+    let one = if ctx.words.client < 107 { alike.NONE } else { alike.half(ID + 8) }
+    ctx.to_client_alike(SPAWNED + (i32(yaw) << 8), "spawn_entity", w, [alike.number(0usize), one, alike.doubles(ID + 16 + 1)])
+}
+
+fn arrival(w: mut Writer, id: i32, kind: i32, at: Place, yaw: u8) {
     w.varint(id)
     w.uuid(Uuid { most: UUIDS, least: i64(id) })
     w.varint(kind)
@@ -363,9 +408,6 @@ fn arrives(ctx: mut Ctx<Store>, w: mut Writer, id: i32, kind: i32, at: Place, ya
     lpvec.write(mut w, 0.0, 0.0, 0.0)
     for turned in [0u8, yaw, yaw] { w.u8(turned) }
     w.varint(0)
-    // Behind the ID a UUID, which 1.8 isn't told, and the type, a byte.
-    let one = if ctx.words.client < 107 { alike.NONE } else { alike.half(ID + 8) }
-    ctx.to_client_alike(SPAWNED + (i32(yaw) << 8), "spawn_entity", w, [alike.number(0usize), one, alike.doubles(ID + 16 + 1)])
 }
 
 fn tell_of_stands(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
@@ -498,10 +540,9 @@ fn aside(way: (i32, i32, i32, i32)) -> Place {
     return (f64(way.0) * by, f64(way.1) * by, f64(way.2) * by)
 }
 
-// From the lower side of the place it is shown from to the middle of its block, and a little toward the player. A lid goes to its hinge, behind the middle and above.
-fn translation(w: mut Writer, model: Model, way: (i32, i32, i32, i32)) {
+// From the lower side of the place it is shown from to the middle of its block, and by so much more, a little toward the player. A lid goes to its hinge, behind the middle and above.
+fn translation(w: mut Writer, model: Model, by: Place) {
     let (x, y, z) = BESIDE[usize.wrap(model.side)]
-    let by = aside(way)
     let front = FRONT[usize.wrap(model.lid)]
     let up = if model.lid == 0 { 0.0 } else { HINGE.1 }
     w.u8(TRANSLATION)

@@ -1,0 +1,204 @@
+{
+  "view": 6,
+  "commands": [
+    "time set noon",
+    "gamerule advance_time false",
+    "gamerule random_tick_speed 0",
+    "gamerule spawn_mobs false",
+    "weather clear",
+    "kill @e[type=!player]",
+    "gamemode creative {player}",
+    "fill -8 -61 0 14 -61 14 smooth_stone",
+    "fill -8 -60 12 14 -48 12 blue_concrete"
+  ],
+  "steps": [
+    {
+      "stand": [
+        0.5,
+        0,
+        3.5
+      ],
+      "look": [
+        0.5,
+        1.62,
+        9.5
+      ]
+    },
+    {
+      "wait": 2500
+    },
+    {
+      "command": "summon falling_block -3.5 -59.4 8.5 {Time:1,NoGravity:1b,BlockState:{Name:\"minecraft:icicle\",Properties:{vertical_direction:\"up\",thickness:\"tip\"}}}"
+    },
+    {
+      "command": "summon falling_block -2.0 -59.4 8.5 {Time:1,NoGravity:1b,BlockState:{Name:\"minecraft:icicle\",Properties:{vertical_direction:\"up\",thickness:\"tip_merge\"}}}"
+    },
+    {
+      "command": "summon falling_block -0.5 -59.4 8.5 {Time:1,NoGravity:1b,BlockState:{Name:\"minecraft:icicle\",Properties:{vertical_direction:\"up\",thickness:\"frustum\"}}}"
+    },
+    {
+      "command": "summon falling_block 1.0 -59.4 8.5 {Time:1,NoGravity:1b,BlockState:{Name:\"minecraft:icicle\",Properties:{vertical_direction:\"up\",thickness:\"middle\"}}}"
+    },
+    {
+      "command": "summon falling_block 2.5 -59.4 8.5 {Time:1,NoGravity:1b,BlockState:{Name:\"minecraft:icicle\",Properties:{vertical_direction:\"up\",thickness:\"base\"}}}"
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "icicles that stand, in the air"
+    },
+    {
+      "command": "kill @e[type=falling_block]"
+    },
+    {
+      "wait": 400
+    },
+    {
+      "command": "summon falling_block -3.5 -59.4 8.5 {Time:1,NoGravity:1b,BlockState:{Name:\"minecraft:icicle\",Properties:{vertical_direction:\"down\",thickness:\"tip\"}}}"
+    },
+    {
+      "command": "summon falling_block -2.0 -59.4 8.5 {Time:1,NoGravity:1b,BlockState:{Name:\"minecraft:icicle\",Properties:{vertical_direction:\"down\",thickness:\"tip_merge\"}}}"
+    },
+    {
+      "command": "summon falling_block -0.5 -59.4 8.5 {Time:1,NoGravity:1b,BlockState:{Name:\"minecraft:icicle\",Properties:{vertical_direction:\"down\",thickness:\"frustum\"}}}"
+    },
+    {
+      "command": "summon falling_block 1.0 -59.4 8.5 {Time:1,NoGravity:1b,BlockState:{Name:\"minecraft:icicle\",Properties:{vertical_direction:\"down\",thickness:\"middle\"}}}"
+    },
+    {
+      "command": "summon falling_block 2.5 -59.4 8.5 {Time:1,NoGravity:1b,BlockState:{Name:\"minecraft:icicle\",Properties:{vertical_direction:\"down\",thickness:\"base\"}}}"
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "icicles that hang, in the air"
+    },
+    {
+      "command": "kill @e[type=falling_block]"
+    },
+    {
+      "wait": 400
+    },
+    {
+      "command": "summon falling_block -3.5 -59.4 8.5 {Time:1,NoGravity:1b,BlockState:{Name:\"minecraft:sulfur_spike\",Properties:{vertical_direction:\"down\",thickness:\"tip\"}}}"
+    },
+    {
+      "command": "summon falling_block -2.0 -59.4 8.5 {Time:1,NoGravity:1b,BlockState:{Name:\"minecraft:sulfur_spike\",Properties:{vertical_direction:\"down\",thickness:\"tip_merge\"}}}"
+    },
+    {
+      "command": "summon falling_block -0.5 -59.4 8.5 {Time:1,NoGravity:1b,BlockState:{Name:\"minecraft:sulfur_spike\",Properties:{vertical_direction:\"down\",thickness:\"frustum\"}}}"
+    },
+    {
+      "command": "summon falling_block 1.0 -59.4 8.5 {Time:1,NoGravity:1b,BlockState:{Name:\"minecraft:sulfur_spike\",Properties:{vertical_direction:\"down\",thickness:\"middle\"}}}"
+    },
+    {
+      "command": "summon falling_block 2.5 -59.4 8.5 {Time:1,NoGravity:1b,BlockState:{Name:\"minecraft:sulfur_spike\",Properties:{vertical_direction:\"down\",thickness:\"base\"}}}"
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "sulfur spikes in the air"
+    },
+    {
+      "command": "kill @e[type=falling_block]"
+    },
+    {
+      "wait": 400
+    },
+    {
+      "command": "summon falling_block -3.5 -59.4 8.5 {Time:1,NoGravity:1b,BlockState:{Name:\"minecraft:pointed_dripstone\",Properties:{vertical_direction:\"down\",thickness:\"tip\"}}}"
+    },
+    {
+      "command": "summon falling_block -2.0 -59.4 8.5 {Time:1,NoGravity:1b,BlockState:{Name:\"minecraft:sand\",Properties:{}}}"
+    },
+    {
+      "command": "summon falling_block -0.5 -59.4 8.5 {Time:1,NoGravity:1b,BlockState:{Name:\"minecraft:copper_chest\",Properties:{facing:\"north\"}}}"
+    },
+    {
+      "command": "summon falling_block 1.0 -59.4 8.5 {Time:1,NoGravity:1b,BlockState:{Name:\"minecraft:oak_shelf\",Properties:{facing:\"north\"}}}"
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "dripstone, sand and a copper chest in the air"
+    },
+    {
+      "command": "kill @e[type=falling_block]"
+    },
+    {
+      "wait": 400
+    },
+    {
+      "command": "fill -4 -50 8 6 -50 8 smooth_stone"
+    },
+    {
+      "command": "setblock -2 -51 8 icicle[vertical_direction=down]"
+    },
+    {
+      "command": "setblock -2 -52 8 icicle[vertical_direction=down]"
+    },
+    {
+      "command": "setblock -2 -53 8 icicle[vertical_direction=down]"
+    },
+    {
+      "command": "setblock 1 -51 8 sulfur_spike[vertical_direction=down]"
+    },
+    {
+      "command": "setblock 1 -52 8 sulfur_spike[vertical_direction=down]"
+    },
+    {
+      "command": "setblock 1 -53 8 sulfur_spike[vertical_direction=down]"
+    },
+    {
+      "command": "setblock 4 -51 8 pointed_dripstone[vertical_direction=down]"
+    },
+    {
+      "command": "setblock 4 -52 8 pointed_dripstone[vertical_direction=down]"
+    },
+    {
+      "command": "setblock 4 -53 8 pointed_dripstone[vertical_direction=down]"
+    },
+    {
+      "stand": [
+        1.5,
+        0,
+        0.5
+      ],
+      "look": [
+        1.5,
+        5.5,
+        8.5
+      ]
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "they hang"
+    },
+    {
+      "film": "they fall",
+      "part": [
+        640,
+        360
+      ],
+      "commands": [
+        "fill -4 -50 8 6 -50 8 air",
+        1600
+      ]
+    },
+    {
+      "wait": 800
+    },
+    {
+      "shot": "they are gone"
+    },
+    {
+      "expect": "block -2 -51 8 minecraft:air"
+    }
+  ]
+}
