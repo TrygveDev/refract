@@ -515,6 +515,12 @@ fn beside(ctx: mut Ctx<Store>, other: own Other) {
     wonder(mut ctx, false)
 }
 
+// Whether the client has the recordings of the newer sounds from now on.
+fn sounding(ctx: mut Ctx<Store>, on: bool) {
+    ctx.store.sounding = on
+    ctx.sounding(on)
+}
+
 // The client will have the one at `url` in the place of what it has. Offers it the pack made of that one and Refract's, and is false if there
 // is none. Then the plugin makes one, and the client gets it as soon as it is there (`made_since`).
 fn instead(ctx: mut Ctx<Store>, id: Uuid, url: String) -> bool ! Error {
@@ -526,7 +532,7 @@ fn instead(ctx: mut Ctx<Store>, id: Uuid, url: String) -> bool ! Error {
     ctx.store.look.others = [Other { id: id, url: url.copy(), sha1: sha1.copy(), rest: rest }]
     // It takes the place of the one with the sounds in it.
     ctx.store.look.sounds = false
-    ctx.sounding(false)
+    sounding(mut ctx, false)
     let may = ctx.flag(setting_for(ctx.words.client)) and (is_there(ctx) or (ctx.pack_coming() and pack_for(ctx.words.client) != none))
     if not may or ctx.number("newer_textures_joined_mb") <= 0 {
         finish(mut ctx, false)
@@ -601,7 +607,7 @@ fn joined_answer(ctx: mut Ctx<Store>, id: Uuid, at: usize, action: i32) ! Error 
     ctx.store.look.others[at].both = false
     if ctx.store.look.sounds {
         ctx.store.look.sounds = false
-        ctx.sounding(action == LOADED)
+        sounding(mut ctx, action == LOADED)
     }
     if action == LOADED { took_it(mut ctx) } else { finish(mut ctx, false) }
 }
@@ -713,7 +719,7 @@ impl Handler<Store> for Answer {
         let id = try ctx.r.uuid()
         if id == SOUNDS {
             let action = try ctx.r.varint()
-            if action != ACCEPTED and action != DOWNLOADED { ctx.sounding(action == LOADED) }
+            if action != ACCEPTED and action != DOWNLOADED { sounding(mut ctx, action == LOADED) }
             return
         }
         let action = try ctx.r.varint()
@@ -751,7 +757,7 @@ impl Handler<Store> for Answer {
                 offer_textures(mut ctx)
                 return
             }
-            ctx.sounding(action == LOADED)
+            sounding(mut ctx, action == LOADED)
         }
         ctx.store.look.refused = action == DECLINED
         if action == LOADED { took_it(mut ctx) } else { finish(mut ctx, false) }

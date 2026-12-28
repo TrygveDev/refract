@@ -1,0 +1,31 @@
+{
+  "commands": [
+    "time set noon",
+    "gamerule advance_time false",
+    "gamerule spawn_mobs false",
+    "kill @e[type=!player]",
+    "clear {player}"
+  ],
+  "steps": [
+    {"stand": [0.5, 0, 0.5], "look": [2.5, 0.6, 0.5]},
+    {"wait": 1000},
+    {"command": "setblock 2 -60 0 jukebox"},
+    {"command": "item replace entity {player} weapon.mainhand with minecraft:music_disc_cat"},
+    {"wait": 800},
+    {"right": 80},
+    {"hears": "music_disc.cat"},
+    {"shot": "cat plays"},
+    {"command": "setblock 2 -60 0 air"},
+    {"command": "kill @e[type=item]"},
+    {"wait": 800},
+    {"command": "setblock 2 -60 0 jukebox"},
+    {"command": "item replace entity {player} weapon.mainhand with minecraft:music_disc_creator_music_box"},
+    {"wait": 800},
+    {"right": 80},
+    {"hears": "music_disc.creator_music_box"},
+    {"shot": "creator music box plays"},
+    {"command": "setblock 2 -60 0 air"},
+    {"command": "kill @e[type=item]"},
+    {"wait": 800}
+  ]
+}

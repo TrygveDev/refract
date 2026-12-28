@@ -19,7 +19,7 @@ import refract.textures.looking
 import refract.textures.looks.{Pack, pack_for, packs}
 import refract.textures.making
 import refract.textures.recipe.{Changed, Taken, recipe}
-import refract.textures.sounds.{newer_for}
+import refract.textures.sounds.{newer_for, recordings_for}
 import refract.textures.turns.{Turns}
 import std.bytes.{hex}
 import std.env.{args}
@@ -262,7 +262,8 @@ impl joining.Host for Joining {
     fn tell(mut self, connection: u64, url: String, name: String, sum: String) { return }
 }
 
-fn join(h: mut Joining, sounds: bool) {
+// Plays what `h` has asked for to its end. For the sounds of a game (`sounds`) each answer is as long as that of Mojang, and has the SHA-1 that one has.
+fn join(h: mut Joining, sounds: i32?) {
     while not h.asked.is_empty() {
         h.disk.ticks += 1
         let asked = h.asked.copy()
@@ -279,8 +280,8 @@ fn join(h: mut Joining, sounds: bool) {
                 Delete(path) => _ = h.disk.files.remove(path),
                 Fetch(url, from, to) => {
                     a.status = 206
-                    if sounds {
-                        a.sha1 = url[url.len() - 40..].copy()
+                    if let protocol = sounds {
+                        for one in recordings_for(protocol) { if one.from == from and url.ends_with(one.file) { a.sha1 = one.sha1.copy() } }
                         for i in from..to { a.data.push(u8.wrap(i)) }
                     } else {
                         a.whole = h.theirs.len()
@@ -296,11 +297,11 @@ fn join(h: mut Joining, sounds: bool) {
             let given = a.data.len()
             _ = h.disk.turns.give_back(u64(number))
             let t = begin()
-            assert(if sounds { gathering.took(mut h, number, a, 0) } else { joining.took(mut h, number, a) })
+            assert(if sounds != none { gathering.took(mut h, number, a, 0) } else { joining.took(mut h, number, a) })
             let (turns, nanos) = end(t)
             var gave = 0usize
             for (after, _) in h.asked { gave += match after { Write(_, b) => b.len(), Append(_, b) => b.len(), _ => 0 } }
-            h.disk.costs.push(Cost { part: if sounds { "gathering" } else { "joining" }, step: (number >> 20) & 0xF, of: h.disk.of.copy(), turns: turns, nanos: nanos, given: given, gave: gave, kept: h.keeps.len() })
+            h.disk.costs.push(Cost { part: if sounds != none { "gathering" } else { "joining" }, step: (number >> 20) & 0xF, of: h.disk.of.copy(), turns: turns, nanos: nanos, given: given, gave: gave, kept: h.keeps.len() })
         }
     }
 }
@@ -353,14 +354,14 @@ fn main() ! Error {
                 var j = Joining { disk: disk, theirs: theirs }
                 joining.want(mut j, String(URL), protocol, own_pack, String(), 100000000)
                 joining.tell_later(mut j, String(URL), protocol, everybody)
-                join(mut j, false)
+                join(mut j, none)
                 assert(j.served.len() == 1 and j.disk.files[j.served[0]] == (match whole_of(j.theirs, into, copied) { ok(b) => b, err(e) => fail e }), "{j.log}")
                 disk = j.disk
                 let both = disk.ticks - looked
                 if newer_for(protocol) != none and not copied {
                     var s = Joining { disk: disk, theirs: [] }
                     for (url, one, own_too) in j.both { gathering.want_with(mut s, one, url, own_too) }
-                    join(mut s, true)
+                    join(mut s, some(protocol))
                     assert(s.served.len() == 1, "{s.log}")
                     disk = s.disk
                 }
@@ -377,7 +378,7 @@ fn main() ! Error {
             disk.of = "{protocol}"
             var s = Joining { disk: disk, theirs: [] }
             gathering.want(mut s, protocol, 0)
-            join(mut s, true)
+            join(mut s, some(protocol))
             assert(s.served.len() == 1, "{s.log}")
             disk = s.disk
             print("{disk.of}: sounds in {disk.ticks} ticks\n")

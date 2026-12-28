@@ -277,14 +277,17 @@ fn nearest(color: i32) -> str {
     return best.0
 }
 
-fn word(key: own String) -> Tag { return compound([("translate", Tag.String(key))]) }
+/// The text of `key`.
+pub fn word(key: own String) -> Tag { return compound([("translate", Tag.String(key))]) }
 
-fn sentence(key: own String, with: own List<Tag>) -> Tag { return compound([("translate", Tag.String(key)), ("with", Tag.List(with))]) }
+/// The text of `key` with `with` in it.
+pub fn sentence(key: own String, with: own List<Tag>) -> Tag { return compound([("translate", Tag.String(key)), ("with", Tag.List(with))]) }
 
-fn text(words: own String) -> Tag { return compound([("text", Tag.String(words))]) }
+/// `words` as they are.
+pub fn text(words: own String) -> Tag { return compound([("text", Tag.String(words))]) }
 
-// A line in `color`, and not slanted like other lore.
-fn line(color: str, what: Tag) -> Tag {
+/// A line in `color`, and not slanted like other lore.
+pub fn line(color: str, what: Tag) -> Tag {
     return compound([("text", said("")), ("color", said(color)), ("italic", Tag.Byte(0)), ("extra", Tag.List([what.copy()]))])
 }
 
