@@ -19,7 +19,7 @@
 /// with the click. One that only shows a picture of it does nothing, and goes on to the other hand.
 ///
 /// Up to 1.16.5 no game knows that an axe scrapes copper or takes its wax off, or that honeycomb puts wax on. Today's server leaves both the sound
-/// and the arm to the player's own game (`BlockTransformer.transformBlock`), so the client is told of both.
+/// and the arm to the player's own game (`BlockTransformer.transformBlock`), and what flies off the copper, so the client is told of all three.
 ///
 /// For many uses the server moves the player's arm: bone meal on a plant, an animal that is fed, an item that is dropped
 /// (`InteractionResult.SUCCESS_SERVER`). Many games have moved it already, for bone meal all but 26.1. A game starts no swing before the last one is half over
@@ -39,7 +39,7 @@ import mappings.mobs.{NEWEST}
 import mob_clicks.{Hands}
 import picks.{given}
 import wire.{Position, Reader, Writer}
-import world_events.{BLOCKS, Chance, place, sound_body}
+import world_events.{BLOCKS, Chance, SCRAPED, UNWAXED, WAXED, on_each_side, place, sound_body}
 
 /// The first protocol (26.3) that knows every block as one, the first (1.13) that takes the bark off a log by itself, and the first (1.9) that does
 /// all the rest.
@@ -141,6 +141,7 @@ pub struct OwnHands {
     blocks: i32
     done: i32
     sound: i32
+    particles: i32
 }
 
 /// A use of an item on a block that the server isn't through with: the block and the one beside it, whether the server has said how they are,
@@ -179,6 +180,8 @@ pub struct Doings {
     asked_at: i64 = 0 - UNANSWERED
     // Whether the player holds the sneak key.
     sneaking: bool = false
+    /// The next use on a block is one the client's own game made nothing of (`second_hand`).
+    pub skipped: bool = false
 }
 
 impl Doings {
@@ -234,6 +237,7 @@ pub fn own_hands(client: i32, server: i32, clientbound: List<str>, serverbound: 
         client, use: place(serverbound, "block_place"), air: place(serverbound, "use_item"), swung: place(sent, "arm_animation"), keys: place(serverbound, "player_input"),
         login: place(clientbound, "login"), respawn: place(clientbound, "respawn"), swing: place(clientbound, "swing_animation"), block: place(clientbound, "block_change"), blocks: place(clientbound, "multi_block_change"),
         done: place(clientbound, "acknowledge_player_digging"), sound: place(clientbound, "sound_effect"),
+        particles: place(clientbound, "world_particles"),
     })
 }
 
@@ -276,6 +280,8 @@ impl OwnHands {
             d.sneaking = (try r.u8()) & SNEAK != 0
         } else if id == self.use {
             try used(mut d, hands, mut r)
+            if d.skipped and d.waits() { d.uses[d.uses.len() - 1].idle = true }
+            d.skipped = false
             d.fresh = true
         } else if id == self.air and d.fresh and d.waits() {
             let last = d.uses.len() - 1
@@ -401,6 +407,8 @@ impl OwnHands {
                 for n in [d.player, hand, WHACK, SWING_TICKS] { swing.varint(n) }
                 out.push(Sent { id: self.swing, body: swing.into_bytes() })
             }
+            // Others are told of that by the server.
+            if tool >= 0 { out.extend(on_each_side(self.particles, if rubbed == SCRAPE { SCRAPED } else if rubbed == WAX_OFF { UNWAXED } else { WAXED }, at)) }
             _ = d.uses.remove(i)
             return
         }
@@ -656,7 +664,7 @@ fn an_arm_waits_until_the_other_is_through() ! Error {
 
 @test
 fn copper_is_heard_under_an_axe_and_honeycomb() ! Error {
-    let names: List<str> = ["block_change", "sound_effect", "login", "respawn", "swing_animation"]
+    let names: List<str> = ["block_change", "sound_effect", "login", "respawn", "swing_animation", "world_particles"]
     let at = Position { x: 20, y: -60, z: -5 }
     let axe = AXES[1]
     // The client, what is in its hands, what the copper is then, and the sound. The last ones hold the sneak key.
@@ -678,12 +686,13 @@ fn copper_is_heard_under_an_axe_and_honeycomb() ! Error {
         let body = w.into_bytes()
         assert(old.hears(mut d, 0, body.copy(), mut chance).is_empty())
         let got = old.hears(mut d, 0, body, mut chance)
-        assert(got.len() == (if sound == 0 { 0usize } else { 2 }), "{client} {state}: {got.len()}")
+        assert(got.len() == (if sound == 0 { 0usize } else { 8 }), "{client} {state}: {got.len()}")
         if sound == 0 { continue }
         var r = Reader.new(got[0].body.copy())
         assert(got[0].id == 1 and (try r.varint()) == sound + 1 and (try r.varint()) == BLOCKS, "{client} {state}")
         let hand = if item == axe or item == HONEYCOMB { 0u8 } else { 1 }
         assert(got[1].id == 4 and got[1].body == [9, hand, 1, 6], "{client} {state}")
+        assert(got[2].id == 5 and i32(got[2].body[0]) == (if sound == SCRAPE { 114 } else if sound == WAX_OFF { 112 } else { 111 }), "{client} {state}")
     }
 }
 
