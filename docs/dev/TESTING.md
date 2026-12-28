@@ -1558,7 +1558,7 @@ way: clicks, drops and books are the survival suite's.
 ## Every entity
 
 `entities.js` sends the spawn of every entity type of 26.4.1, every value of all its data and what it can wear to every
-older client, and reads what arrives as that client's own entity. Then it does the same for players who have the pack. It takes about 40 seconds.
+older client, and reads what arrives as that client's own entity. Then it does the same for players who have the pack. It takes about 30 seconds in `ci`.
 
 ```sh
 node tests/harness/bin/entities.js build/xlate            # writes docs/ENTITIES.md
