@@ -364,7 +364,9 @@ for as long as the server still needs. From 1.19 on the client puts every such b
 One without any hardness breaks at every speed but 0, which gives 0 / 0 in the game's sum, and that never comes to a whole. So the engine shows the block
 again and gives the client no speed, for as long as it digs that block (`Slow`). The client then can't tell how far it is or that it is done: the engine draws the cracks,
 tells the server to finish, and plays the block's end. Whether the button is still down it hears from the arm, which swings in every tick of a dig. The speed goes back when the block goes, when the player
-lets go or digs something else, 0.7 s after a click that nothing follows, and with a new life or world. How hard every block of every version is comes from the games ([tools/blocks](../../tools/blocks/README.md)).
+lets go or digs something else, 0.7 s after a click that nothing follows, and with a new life or world. Where a plugin or a command has a player dig faster or slower at every block
+(`block_break_speed`, `mining_efficiency`), a game up to 1.20.4 keeps the haste and mining fatigue that come closest for as long as that lasts, so that it is right from the first tick of a dig on:
+at most a tenth off for more speed and three tenths for less. How hard every block of every version is comes from the games ([tools/blocks](../../tools/blocks/README.md)).
 
 A third is what a game does by itself when its player clicks a mob. It goes by the item it shows: an orange candle
 shown as a dye colors a sheep up to 1.15.2, and a bucket of powder snow becomes milk at a cow on every version that shows it as a

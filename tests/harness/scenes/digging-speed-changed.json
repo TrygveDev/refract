@@ -1,6 +1,6 @@
 {
   "commands": [
-    "difficulty easy",
+    "difficulty peaceful",
     "gamerule spawn_mobs false",
     "gamerule advance_time false",
     "gamerule random_tick_speed 0",
