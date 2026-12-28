@@ -5,6 +5,7 @@ import nbt.tag.{Form, read, write}
 import std.nbt.{Tag}
 import step.{Ctx, Handler}
 import steps.s777_778.clientbound.{round_trips}
+import steps.s777_778.items.{Tools}
 import steps.s777_778.maps.{poi}
 import steps.s777_778.own_lines.{NO_PICTURE}
 import steps.s777_778.shelved.{lists}
@@ -262,7 +263,16 @@ impl Handler<Store> for UpdateTags {
             var one = Writer.new()
             one.string(registry, MAX_STRING)
             let other = kind == Kind.Other
-            if other { try pass_tags(registry, ctx.store.down.maps.ids, ctx.store.up.maps.ids, mut ctx.r, mut one) }
+            if other {
+                let start = ctx.r.mark()
+                try pass_tags(registry, ctx.store.down.maps.ids, ctx.store.up.maps.ids, mut ctx.r, mut one)
+                if registry == "minecraft:block" {
+                    var tags = Writer.new()
+                    ctx.r.copy_since(start, mut tags)
+                    ctx.store.down.block_tags = tags.into_bytes()
+                    ctx.store.tools = Tools {}
+                }
+            }
             let tags = if other { 0usize } else { try ctx.r.count(MAX_LIST) }
             if not other { one.count(tags) }
             var entries = Writer.new()

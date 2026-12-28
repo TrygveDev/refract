@@ -119,6 +119,24 @@ fn passed(registry: String, down: Ids, up: Ids, every: bool, r: mut Reader, w: m
     try look.give(n, sent, out, mut w)
 }
 
+/// The members of `tag` in the tags of one registry, as they came. None if it isn't among them.
+pub fn tagged(tags: List<u8>, tag: String) -> List<i32> ! Error {
+    var out: List<i32> = []
+    if tags.is_empty() { return out }
+    var r = Reader.new(tags.copy())
+    for _ in 0usize..(try r.count(MAX_LIST)) {
+        let found = (try r.string(MAX_STRING)) == tag
+        let members = try r.count(MAX_LIST)
+        if not found {
+            try r.skip_varints(members)
+            continue
+        }
+        for _ in 0usize..members { out.push(try r.varint()) }
+        break
+    }
+    return out
+}
+
 /// Passes the tags of a registry on whose IDs are the same on both sides.
 pub fn pass_same(r: mut Reader, w: mut Writer) ! Error {
     let n = try r.count(MAX_LIST)

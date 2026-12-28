@@ -105,12 +105,11 @@ packets. What is left:
   - Conduit power doesn't hurry a client before 1.13, which has no such effect. *Read in code.*
 - **The colors of `/fillbiome` come late** up to 1.12.2, with the next time the player comes near: those games would lose the mobs in a chunk that comes with them
   ([why](../steps/notes/s340_393.md#a-chunk-the-client-has-already)). *Read in code*.
-- **What a stand-in still lights wrongly.** A chunk comes with the server's light, so what stands there when a player comes is lit right. After a change a game works the light out by itself, from the block it is shown. Up to
-  1.13.2 it gets the chunks around a block it takes for a dark one anew ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)). What is left:
-  - From 1.14 on nothing is sent yet. A candle that was just put down shines like a torch and a lightning rod like an end rod up to 1.16.5, and glow berries stay dark. From 1.17 to 1.20.2 it is only weathered and oxidized
-    copper bulbs, trial spawners and vaults, which stay dark. Those games can be sent the light alone, and Refract is ready for it (#647). It waits for [Calcite #1799](https://github.com/ellipog/calcite/pull/1799), the call for it.
+- **What a stand-in still lights wrongly.** After a change near a newer block the client gets the server's light ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)). Four things are left:
   - Up to 1.13.2 a candle without the pack, a soul torch, a soul lantern, a copper bulb that has weathered and a lightning rod are as bright as the torch, the lamp or the end rod they are shown as. Those games turn
     them up again by themselves, whatever light they are sent. Only another stand-in would mend it, one that gives no light. *Read in the 1.12.2 jar*, and *seen* for a candle and a rod.
+  - From 1.14 to 1.16.5, when a real lamp goes out next to such a block, the block shines as its stand-in does until something changes there. *Seen* with a torch beside a lightning rod. The server's light would have to
+    go out for every lamp that goes, wherever one of those blocks is near, and Refract doesn't know what is near.
   - Up to 1.13.2 a glow stays where berries, glow lichen or, with the pack, one or two candles were, until the chunk comes again. The game sees a dark plant become air and has no reason to look at the light
     (*seen* six seconds after 81 candles went, run 51630467973), and Refract doesn't know what stood there. A campfire's goes, *read in the 1.12.2 jar*: it is a slab, which lets no light through. Start: remember where such
     blocks are when a chunk comes, as `Laid` does for what has a model.
@@ -134,7 +133,7 @@ packets. What is left:
   differ by their outline alone, such as flowers, crops, stems, fire and a cactus. What a player aims at and bumps into is part of the game, which goes by the block it is shown, so only another block in its place would have
   another shape, and it would look like that other block.
 - **Five newer blocks act a little otherwise on every older version**, also on the newest of them, because no block there has their shape ([counted](../BLOCKS.md)). A straw bed is 4 and 5 pixels high, and the player lies and stands on a trapdoor of 3.
-  A shelf mushroom has a small body on the wall, and one walks through it. An icicle is thicker than the lightning rod most of it goes on, by up to a quarter of a block on each side, and thinner than a cactus. An ice crystal is two pixels higher than the bud under it. A red shrub is aimed at like a
+  A shelf mushroom has a small body on the wall, and one walks through it. An icicle is thicker than the lightning rod most of it goes on, by up to a quarter of a block on each side, and thinner than a cactus. The server is told that who walks against one stands beside it, so nobody is put back. An ice crystal is two pixels higher than the bud under it. A red shrub is aimed at like a
   sapling, two pixels narrower on each side: only a bush has its outline, and a fifth of that would show between the twigs. *Measured.* It would take blocks of our own in the player's game.
 - **Stand-ins that are solid where the block is not.** Powder snow can be stood on up to 1.16.5 by who has no pack, on 1.8 by who has not turned it on (*measured* with bots), and who stands on it freezes all the same. So it is white glass there and not
   snow, which nobody would step off. A cauldron of lava is a burning furnace there, and who stands on it burns as in the lava (*measured*, scene `what-hides-a-danger.json`). [BLOCKS](../BLOCKS.md) has them all, on every version. Start: the block tables ([MAPPINGS](MAPPINGS.md)).
@@ -145,8 +144,6 @@ packets. What is left:
   - Suspicious sand and gravel are plain sand and gravel up to 1.19.3, so nobody knows where to brush.
   - An icicle and a sulfur spike are a wall of cobblestone up to 1.16.5. One of diorite and one of sandstone (1.14 and newer) are nearer, but both blocks come down as pointed dripstone, which older steps can't tell apart.
   - Leaf litter is a dead bush up to 1.21.4. A brown carpet is as flat, but one steps up onto it.
-- **An icicle is thinner to bump into than it looks** up to 26.3, by up to a quarter of a block on each side, and a click near its edge goes past it. No block of those games has its body, so this one stays. The server is told that the player
-  stands beside it, so nobody is put back. An ice crystal is two pixels lower than it looks from 1.17 on, because what has its body would show its pink tips. *Counted from the games' own shapes.*
 - **What has no look of its own with the pack yet**, what is met most first: chains up to 1.15.2, hanging signs up to 1.19.2, a grindstone up to 1.13.2, soul fire up to 1.12.2, twisting and weeping vines on 1.13.2 to 1.15.2,
   pointed dripstone up to 1.16.5, icicles up to 1.21.8, sulfur spikes up to 1.18.2, lit candles up to 1.16.5.
 - **A refused placing is only tried on samples**: doors, beds, a tall plant, fences and what else is joined to its neighbours, and buckets when the

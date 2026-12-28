@@ -438,6 +438,11 @@ the ground up to 1.20.4: 1.9.4 and 1.12.2 draw it as bright as its picture is, a
 The newest game also lifts the arm that holds a spear, by 26 degrees more than with a sword, and older ones don't: there the
 spear is turned by as much, up to 1.21.10. While somebody charges with one, the arm of 1.21.2 to 1.21.10 is that of a raised shield, and from 1.21.4 on the spear has a model for that too, which points along
 the look (`HOLDS` in `files.js`). On 1.21.2 and 1.21.3 it stands upright then.
+
+The player's own arm is another matter. A game that hears that its player uses something walks at a fifth of its speed, where a charge does nothing on foot, so it isn't told (`engine/steps/s773_774/spears.calx`), and
+nothing in a stack makes it use a sword without that. But from 1.21.4 on an item definition can ask for a key: a spear that is selected and has `key.use` down is drawn as in the newest game's `SpearAnimations.firstPersonUse`, after its
+first second, and from outside it lies along the look in the fist of the arm that hangs down (`OWN_CHARGED`). It also does while the button works a door, and not for a spear in the other hand, since the definition can't tell what is used.
+Seen beside 26.4.1 in Mojang's own 1.21.4, 1.21.5, 1.21.8 and 1.21.10 (`charging-spear.json`, runs 52191268871 and 52193283184).
 The newest game's arm also follows the head (`SpearAnimations.thirdPersonHandUse`, 26.4.1) and an older one's the body, so there a spear leans to the side while somebody looks over their shoulder. A model can't know of that.
 
 **A stack of an item that wears out.** Most missing items stack, and 1.9 to 1.13.2 only tell items apart that wear out
