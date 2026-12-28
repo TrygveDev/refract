@@ -91,6 +91,7 @@ pub struct Look {
     /// Whether the pack the client was offered has the newer sounds in it (`textures.sounds`).
     pub sounds: bool = false
     /// Whether the client couldn't fetch it and is offered it once more, and how often the host still comes back before that (`packs.PAUSE`).
+    /// Up to 1.20.2 it is before the question about a pack it couldn't fetch is closed for the last time.
     pub twice: bool = false
     pub pause: i32 = 0
     /// The player decides in the chat (`invite`), and has just clicked, so they are waiting to hear.

@@ -271,7 +271,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
           const at = lines.findIndex(l => OFFERED_LATE.test(l))
           return at < 0 ? 0 : lines.slice(at).filter(l => SAID_OF_A_PACK.test(l)).length
         }
-        if (toProtocol(version) < SEVERAL_PACKS && !await within(60000, () => said() >= 4)) throw new Error('the client did not say that it has the server\'s own pack again')
+        if (toProtocol(version) < SEVERAL_PACKS && !await within(180000, () => said() >= 4)) throw new Error('the client did not say that it has the server\'s own pack again')
         await afterAll()
       }
       if (!questions) {

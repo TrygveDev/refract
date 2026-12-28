@@ -115,7 +115,8 @@ pub const MADE_WITHIN: i64 = 200
 /// The first protocol whose client says over the whole screen that a pack couldn't be applied: 1.17.
 const SAYS_IT_FAILED: i32 = 755
 
-/// How often the host comes back (`step.Ctx.come_back`) before a client from 1.20.3 on is offered the pack once more. Each time takes three ticks.
+/// How often the host comes back (`step.Ctx.come_back`) before a client from 1.20.3 on is offered the pack once more, and before an older one's question about
+/// a pack it couldn't fetch is closed for the last time. Each time takes three ticks.
 pub const PAUSE: i32 = 7
 
 /// Refract's pack, in the packets that name it.
@@ -361,19 +362,25 @@ fn uncover(ctx: mut Ctx<Store>) {
 }
 
 // The game has a pack in the place of the one it couldn't fetch. From 1.19.4 on it first puts away the packs it had and then asks, seconds after its word that the
-// download failed (1.19.4, 1.20.1 and 1.20.2, run 52389041057), so the question goes now.
+// download failed (1.19.4, 1.20.1 and 1.20.2, run 52389041057). So the question goes now. It can come in the same moment as the word that the game has the pack, on either side
+// of it (1.19.4, runs 52392692220 and 52394172671), so it goes once more a second later.
 fn asks_no_more(ctx: mut Ctx<Store>, at: usize) {
     if not ctx.store.look.others[at].asks { return }
     ctx.store.look.others[at].asks = false
+    if ctx.state != State.Play { return }
     uncover(mut ctx)
+    ctx.store.look.pause = PAUSE
+    ctx.come_back()
 }
 
-// The host has come back, and the second offer goes out if it was the last time.
+// The host has come back. The last time the second offer goes out, or for a client that holds one pack the question goes away.
 fn paused(ctx: mut Ctx<Store>) {
     if ctx.store.look.pause == 0 { return }
     ctx.store.look.pause -= 1
     if ctx.store.look.pause > 0 {
         ctx.come_back()
+    } else if ctx.words.client < SEVERAL_PACKS {
+        uncover(mut ctx)
     } else if ctx.store.look.phase == Phase.Offered {
         offer_again(mut ctx)
     }
@@ -415,7 +422,7 @@ impl Handler<Store> for Offer {
             ctx.await_pack()
         }
         // The host can't come back to who isn't in the world yet.
-        if ctx.store.look.pause == PAUSE { ctx.come_back() }
+        if ctx.store.look.pause == PAUSE and ctx.words.client >= SEVERAL_PACKS { ctx.come_back() }
         wonder(mut ctx, true)
     }
 }

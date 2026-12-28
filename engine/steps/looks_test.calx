@@ -1593,6 +1593,9 @@ fn who_got_the_servers_alone_gets_the_joined_pack_once_it_is_made() ! Error {
         // From 1.17 on the game may have asked about it since.
         let said = lost.answer(LOADED)
         assert(if client < 755 { said.is_empty() } else { said == ["close_window"] }, "{client}: {said}")
+        assert(lost.out.wakes == (client >= 755))
+        // And that can come a moment after the word that the pack is there.
+        if client >= 755 { assert(lost.waits() == ["close_window"] and lost.wake(true).is_empty() and not lost.out.wakes, "{client}: {lost.names()}") }
         assert(not lost.out.resend)
         assert(lost.answer(LOADED).is_empty(), "{client}")
         _ = lost.server("custom_payload", made_of())
