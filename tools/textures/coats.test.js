@@ -332,6 +332,13 @@ test('a torch and a chain are as bright as in a block, with one display, and a c
   const { ways, models, files } = lit([lamp, ...all.chain[0]], [{}])
   assert.deepEqual([ways, models[1].elements.length], [[[0, 8]], 4])
   assert.deepEqual([...files.values()].flatMap(f => f.without ?? []), [128])
+  // The same where a side of it fills the block's, as the root of an icicle does. Pictures that stay where they are say nothing of a model that isn't turned.
+  const root = { from: [0, 15.9, 0], to: [16, 16, 16], faces: faces(['up', 0, 0, 16, 16], ['down', 0, 0, 16, 16]) }
+  for (const turn of [{}, { uvlock: true }]) {
+    const icicle = lit([root, ...all.chain[0]], [turn])
+    assert.deepEqual(icicle.ways, [[2, 0, 8]])
+    assert.deepEqual([...icicle.files.values()].flatMap(f => f.without ?? []), [128 + 2])
+  }
   // But for one that would take two more.
   assert.deepEqual(lit([lamp, ...all.chain[0]], [{ x: 90 }]).ways, [[0]])
 })

@@ -96,7 +96,7 @@ const QUICK = 0.5
 
 /**
  * Finds what lies under the coat of a look: a function of the block, its look and what the coat shows (`seen` in coats.js) that gives { as }, the state of the newest game
- * that comes down to it, with { carrier, bits, floor, cracks } if it is drawn as nothing. Null if there is nothing fit, and {} where the stand-in is water, which hides nothing.
+ * that comes down to it, with { carrier, bits, floor, cracks } if it is drawn as nothing, and `own` if what flies off it is the block's. Null if there is nothing fit, and {} where the stand-in is water, which hides nothing.
  * `chosen` is what blocks.js chose and `down` the mapping to the version.
  *
  * With `open` it is for a chest whose lid is up, as the stand-in's own would show beside that: one drawn as nothing, the nearest there is in form. That is there for a moment only, so it may be worse than
@@ -139,7 +139,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
     const shut = carrier && all.find(c => c.props.open === 'false' && pairOf(c) === pairOf(carrier))
     if (!shut) return null
     lentTo.set(pairOf(carrier), shelf)
-    return { as: reach.get(carrier.id), carrier, shut, bits: `block/${shelf.replace('_shelf', '_planks')}` }
+    return { as: reach.get(carrier.id), carrier, shut, bits: `block/${shelf.replace('_shelf', '_planks')}`, own: true }
   }
   const lineOf = c => c.line ?? c.id
   // Another of the client's own that is as `s` is and `fits`, for what has to be drawn or to break in a way of its own.
@@ -158,19 +158,20 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
     const carrier = another(s, c => c.block === s.block)
     if (!carrier) return one
     given.push(carrier)
-    const under = { as: reach.get(carrier.id), carrier, bits: 'block/copper_block', cracks: boxes }
+    const under = { as: reach.get(carrier.id), carrier, bits: 'block/copper_block', own: !carrier.facts.tinted, cracks: boxes }
     statues.push({ kind: s.block, under })
     return under
   }
-  // What flies off a block that breaks is of the picture of what lies there. Most of what is lent has that of planks, and an icicle is ice.
+  // What flies off a block that breaks is of the picture of what lies there. Most of what is lent has that of planks, and an icicle is ice. A game colors what flies off most leaves, whatever the picture is
+  // (`TerrainParticle`, 1.19.4 and 1.21.8 jars), so ice over those was green. Those of an azalea have no color, and unlike a cherry's they let no petals fall.
   const icy = new Map()
-  const iced = (s, one) => one.bits === ICE ? s : icy.get(s) ?? another(s, c => c.facts.class === s.facts.class && c.facts.sound === s.facts.sound)
+  const iced = (s, one) => one.bits === ICE ? s : icy.get(s) ?? another(s, c => !c.facts.tinted && c.facts.class === s.facts.class && c.facts.sound === s.facts.sound) ?? (/LeavesBlock$/.test(s.facts.class) ? another(s, c => /azalea_leaves$/.test(c.block)) : undefined)
   const freezing = (s, one) => {
     const carrier = iced(s, one)
-    if (carrier === s) return one
+    if (carrier === s) return { ...one, own: true }
     if (!icy.has(s)) given.push(carrier)
     icy.set(s, carrier)
-    return { as: reach.get(carrier.id), carrier, bits: ICE }
+    return { as: reach.get(carrier.id), carrier, bits: ICE, own: true }
   }
   return (block, look, coat, open = false) => {
     const real = look.is

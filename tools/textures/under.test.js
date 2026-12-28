@@ -55,13 +55,18 @@ test('an icicle breaks as ice, over one of its own if what is lent breaks as pla
     const standIn = { ...leaves(0, 'glass'), is: { ...leaves(0).is, key: 0, solid: true } }
     const lies = beneath({ client: { has: () => false }, chosen: { states: [standIn], empty: [{ carrier: leaves(1, 'oak_leaves'), bits }], spare: [], free }, protocol: 404, down: [0, 0, 1, 2, 3, 4] })
     const one = lies({ name, facts: { class: 'New', sound: 'any' } }, { is: standIn.is, states: [1], wet: false, shape: { covers: none } }, { form: { id: -1, spots: [], boxes: [] } })
-    return one && [one.carrier.id, one.as, one.bits]
+    return one && [one.carrier.id, one.as, one.bits, ...one.own ? ['own'] : []]
   }
   const free = [leaves(2, 'oak_leaves'), leaves(3, 'birch_leaves', { wet: true }), leaves(4, 'birch_leaves')]
-  assert.deepEqual(under('icicle', free), [4, 5, 'block/icicle_side'])
+  assert.deepEqual(under('icicle', free), [4, 5, 'block/icicle_side', 'own'])
   // What is ice already stays, and nothing else gets one.
-  assert.deepEqual(under('icicle', free, 'block/icicle_side'), [1, 2, 'block/icicle_side'])
+  assert.deepEqual(under('icicle', free, 'block/icicle_side'), [1, 2, 'block/icicle_side', 'own'])
   assert.deepEqual(under('other', free), [1, 2, 'block/oak_planks'])
+  // Not over leaves the game colors, as ice would be green. An azalea's have no color, and cherry leaves would let their petals fall.
+  const colored = free.map(c => ({ ...c, facts: { ...c.facts, tinted: true } }))
+  const other = (id, block, name) => leaves(id, block, { facts: { class: name, sound: block } })
+  assert.equal(under('icicle', colored), null)
+  assert.deepEqual(under('icicle', [...colored.slice(0, 2), other(3, 'cherry_leaves', 'CherryLeavesBlock'), other(4, 'azalea_leaves', 'LeavesBlock')]), [4, 5, 'block/icicle_side', 'own'])
   // Rather nothing than dust of wood.
   assert.equal(under('icicle', free.slice(0, 2)), null)
 })
@@ -102,7 +107,7 @@ test('a shelf lies over a trapdoor that is lent, and so is what a click makes of
   const usual = door(0, 'oak_trapdoor', 'true', { powered: 'false' })
   const find = (free, names = ['oak_shelf']) => {
     const lies = beneath({ client: {}, chosen: { states: [usual], empty: [], spare: [], free }, protocol: 772, down: [0, 0, 1, 2, 3, 4] })
-    return names.map(name => lies({ name, facts: { class: 'ShelfBlock' } }, { is: {}, states: [1] })).map(one => one && [one.carrier.id, one.shut.id, one.as, one.bits])
+    return names.map(name => lies({ name, facts: { class: 'ShelfBlock' } }, { is: {}, states: [1] })).map(one => one && [one.carrier.id, one.shut.id, one.as, one.own && one.bits])
   }
   const [open, shut] = [door(3, 'birch_trapdoor', 'true'), door(4, 'birch_trapdoor', 'false')]
   assert.deepEqual(find([door(2, 'birch_trapdoor', 'true', { facing: 'south' }), open, shut]), [[3, 4, 4, 'block/oak_planks']])

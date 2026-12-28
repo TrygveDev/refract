@@ -788,6 +788,14 @@ impl Laid {
         return if old.under > 0 and old.state == state { some(self.unders[usize.wrap(old.under - 1)]) } else { none }
     }
 
+    /// What the pieces of block state `state` are of, as 26.3 calls it, if those of the usual stand-in are another block's and the pack has the right ones. It is the same whether the block is
+    /// shown just now or not: a neighbor that broke is gone when this is asked.
+    pub fn pieces(self, state: i32) -> i32? {
+        if self.unders.is_empty() { return none }
+        let under = self.coats.under(state)
+        return if under.own { some(self.unders[usize.wrap(under.place - 1)]) } else { none }
+    }
+
     // The places in the line of `aim` where 1.8 puts no block, as a stand has its feet there. Also those with one in the place above, as a fence or a wall reaches into it, and in the one below: on 1.8.0
     // a stand is as tall as any other.
     fn in_the_way(self, aim: Aim) -> List<Position> {
