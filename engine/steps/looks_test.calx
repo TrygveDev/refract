@@ -2219,7 +2219,6 @@ fn with_trims(client: i32) -> Rig {
 // 1.20 to 1.21.1 have a picture of copper armor with each of the game's patterns, which the stack writes out. 3b is `trim`: the material and the pattern, each counted from one.
 @test
 fn copper_armor_shows_a_trim_the_pack_has_on_copper() ! Error {
-
     for client in protocols().filter(|p| p >= 763 and p < 768) {
         for (patch, sent, asset) in [
             ("01003b0201", "01003b020201", "refract:worn_coast"), ("01003b0102", "01003b020102", "refract:worn_bolt"), ("01003b0103", "01003b020103", "")
