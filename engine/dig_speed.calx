@@ -38,6 +38,9 @@
 /// plays the block's end, which the server leaves to the digger's own game. After a single click the block stays, as it does on 26.4.1. The client has
 /// no speed only while it digs such a block, and for less than a second after a click on one, while it is on its way back into sight.
 ///
+/// A sword cuts bamboo at one click, whatever the speed (`BambooBlock.getDestroyProgress`, 1.14.4, 1.15.2 and 1.16.5 jars), and that lies under dripstone with the pack there. So it is such a
+/// block to who holds a sword: hit once in a fight it stays, and with the button down it breaks as soon as on the server. No speed keeps the client from cutting it again meanwhile.
+///
 /// A client with Refract's pack has other blocks in place of some stand-ins (`textures.looks`), and digs
 /// those as fast as it does them. `Digger.dressed` says whether this one has it.
 module dig_speed
@@ -68,6 +71,9 @@ const ASKS_FROM: i32 = 759
 /// emerald ore, and the blocks of gold, diamond, emerald and raw gold, by the first and the last of their states in 26.4.1.
 const COPPER_FROM: i32 = 773
 const NOT_WITH_COPPER: [(i32, i32); 7] = [(132, 133), (3830, 3830), (6863, 6865), (8551, 8554), (11728, 11729), (11882, 11882), (37546, 37546)]
+
+/// The first and the last state of bamboo in 26.4.1.
+const BAMBOO: (i32, i32) = (19464, 19476)
 
 /// The channel of the host's answer.
 pub const CHANNEL: str = "refract:dig"
@@ -173,6 +179,8 @@ struct Dug {
     tools: u8
     /// Whether a pickaxe of copper is too weak for it, and the other side takes that for iron.
     past_copper: bool = false
+    /// Whether a sword breaks it at one click.
+    cut: bool = false
 }
 
 /// A block of the server's and what the client has for it.
@@ -359,7 +367,7 @@ pub struct Digger {
     /// The server's state of the block being dug, or -1 if the client needs no help with it or the host
     /// hasn't answered yet, and what the player holds.
     state: i32 = -1
-    held: Tool = Tool { bit: 0, speed: 1.0, copper: false }
+    held: Tool = Tool { bit: 0, speed: 1.0, copper: false, sword: false }
     /// How much faster than by itself the client has been told to dig, or how fast if it has no attribute for that. 0 is no speed at all.
     factor: f64? = none
     /// Whether the block being dug is gone already for the client, or on the server.
@@ -597,7 +605,7 @@ impl DigSpeeds {
         let server = pair.server.progress(held, d.efficiency) * d.alike()
         let client = pair.client.progress(held, self.counts(d)) * self.alone(d)
         if client < 1.0 or server >= 1.0 { return }
-        if pair.client.hardness == 0.0 and server > 0.0 and server * SHORT < 1.0 {
+        if (pair.client.hardness == 0.0 or pair.client.is_cut(held)) and server > 0.0 and server * SHORT < 1.0 {
             self.stays(mut d, at, state, pair.server, held, mut out)
             return
         }
@@ -971,13 +979,17 @@ impl DigSpeeds {
 
     // Looks this one block up. All of them at once took 3 million loop turns on 1.8, in the middle of the login.
     fn look_up(self, maps: Mappings, dressed: Dressed, state: i32) -> Pair? {
-        let shown = maps.trace(self.chain, Registry.BlockState, sent_for(self.client, dressed, state)) ?? 0
+        let sent = sent_for(self.client, dressed, state)
+        let shown = maps.trace(self.chain, Registry.BlockState, sent) ?? 0
         let (ours, theirs) = numbers(self.server, self.client, state, shown) else return none
         let past = self.past_copper(state)
-        if ours == theirs and not past { return none }
+        let cut = sent != state and sent >= BAMBOO.0 and sent <= BAMBOO.1
+        if ours == theirs and not past and not cut { return none }
         var server = profile(ours)
         server.past_copper = past
-        return some(Pair { server: server, client: profile(theirs) })
+        var client = profile(theirs)
+        client.cut = cut
+        return some(Pair { server: server, client: client })
     }
 
     // The dig is over. The client keeps the speed for a block it had broken at one click and hits again, or digs something behind.
@@ -1335,6 +1347,7 @@ struct Tool {
     bit: u8
     speed: f64
     copper: bool
+    sword: bool
 }
 
 // `ToolMaterial`'s speeds. A tool the client only has a stand-in for is a little faster or slower there,
@@ -1343,7 +1356,7 @@ fn tool(item: String) -> Tool {
     let name = item.trim_prefix("minecraft:")
     let bit = if name.ends_with("_pickaxe") { 2u8 } else if name.ends_with("_axe") { 4u8 } else if name.ends_with("_shovel") { 8u8 } else if name.ends_with("_hoe") { 16u8 } else { 0u8 }
     let speed = if name.starts_with("wooden_") { 2.0 } else if name.starts_with("stone_") { 4.0 } else if name.starts_with("copper_") { 5.0 } else if name.starts_with("iron_") { 6.0 } else if name.starts_with("diamond_") { 8.0 } else if name.starts_with("netherite_") { 9.0 } else if name.starts_with("golden_") { 12.0 } else { 1.0 }
-    return Tool { bit: bit, speed: speed, copper: name.starts_with("copper_") }
+    return Tool { bit: bit, speed: speed, copper: name.starts_with("copper_"), sword: name.ends_with("_sword") }
 }
 
 impl Tool {
@@ -1352,12 +1365,15 @@ impl Tool {
 }
 
 impl Dug {
+    fn is_cut(self, with: Tool) -> bool { return self.cut and with.sword }
+
     // How much of the block one tick digs away (`BlockBehaviour.getDestroyProgress`). What both sides
     // count alike is left out: water, being in the air, and the server's own effects.
     fn progress(self, with: Tool, efficiency: f64) -> f64 {
         if self.hardness < 0.0 {
             return 0.0
         }
+        if self.is_cut(with) { return 1.0 }
         let right = with.bit & self.tools != 0
         let speed = if right { with.speed + efficiency } else { 1.0 }
         let harvests = right and not (with.copper and self.past_copper)

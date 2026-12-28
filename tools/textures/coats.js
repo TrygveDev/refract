@@ -59,6 +59,8 @@ const NEARER = 573
 // filled the other's holes and a plant looked fuller than it is. There it has one of them, unless a stand-in lies under it, which that one alone wouldn't hide from the other side.
 // And as those of a plant lean to neither side, the game gives them 0.74 of their light, where a block of leaves has all of it. So their pictures are as much brighter (`lit`).
 const once = ({ protocol }, under) => protocol < NEARER && !!under?.carrier
+// From 1.15 on it has some two thirds, one of two crossed planes less than the other (`minecraft_mix_light` in `light.glsl`, 1.17.1 jar, and seen in 1.16.5 to 1.19.3).
+const dims = protocol => protocol >= NEARER && protocol < DISPLAYS
 const BACKS = { down: 'up', south: 'north', east: 'west' }
 
 // The sides of an element that is turned by `turn` which it has only from behind, as `add_turned` in engine/textures/turned.calx has it.
@@ -342,7 +344,7 @@ const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
  * where the stand-in lies another way than the block, as a button on the ground does up to 1.12.2 (`some`). With `whole` a whole block gets one too: up to 1.12.2 there is
  * hardly a state to lend, so that most whole blocks are left, and later those that shine, for which there never is one. `moved` says whether the client draws a state off its place, by where in the
  * world it is, as flowers and grass are. A coat stands still, and such a stand-in would stick out beside it. But `along` gives for a state and its look how many eighths of a block the client
- * may put the one off that the other is too: there the coat goes along (`leaning`). So it does over one drawn as nothing that the client puts off.
+ * may put the one off that the other is too: there the coat goes along (`leaning`). So it does over one drawn as nothing, which an armor stand gets there too if there is one: no dot of the poppy shows in the holes of a torchflower then.
  *
  * `beneath` (under.js) finds what the client gets in place of a stand-in that would show, and `unders` has what it found for each look. For a chest that is only while its lid is up. Not for a sign: what is written on
  * it is drawn by the block. It is asked too where the stand-in is hidden but acts otherwise than the block (`at` gives what the client has for a state), and what it finds is taken
@@ -405,16 +407,16 @@ export function coated ({ newest, client, left, under: now, at, code = () => nul
       const hinged = look.parts.some(p => hingeOf(newest, first(p)))
       const lid = hidden && !whole && hinged
       if (hidden && !lid && block.facts?.class !== 'ShelfBlock') {
-        if (!hinged && !goes && at && !look.states.every(id => acts(look, at(id).is))) {
+        if (goes ? whole : !hinged && at && !look.states.every(id => acts(look, at(id).is))) {
           const one = beneath(block, look, coat)
-          if (one?.carrier && acts(look, one.carrier.is)) unders.set(look, one)
+          if (one?.carrier && (goes || acts(look, one.carrier.is))) unders.set(look, one)
         }
         continue
       }
       const one = coat.form.spots.length && !/_sign$/.test(block.name) ? beneath(block, look, coat, lid) : null
       if (one) {
         unders.set(look, one)
-        if (one.carrier?.is.moved) leaning.set(look, offBy(look.is))
+        if (one.carrier) leaning.set(look, offBy(look.is))
         if (one.as !== undefined && !one.carrier) fill([now(one.as)])
       } else if (hidden) continue
       else if (byCode) why = 'code'
@@ -489,7 +491,7 @@ export function onHead ({ protocol }, side = 0, spin = 0) {
 // A picture in the pack, painted if it is one the game colors by the biome: a display has no biome.
 function picked (files, { model, paint: color, once }, picture) {
   const { textures, ...rest } = resolve(files.newest, model)
-  const bright = once && leafy(files.newest, model) && !files.newest.has(`textures/${bare(picture)}.png.mcmeta`)
+  const bright = (once || dims(files.protocol)) && leafy(files.newest, model) && !files.newest.has(`textures/${bare(picture)}.png.mcmeta`)
   const painted = color && [...gray({ textures, ...rest })].some(key => texture(textures, `#${key}`) === picture)
   if (painted || bright) return paint(files, bare(picture), painted && color, bright)
   files.texture(picture)
