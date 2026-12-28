@@ -73,6 +73,9 @@ impl Host for Server {
         return clouds.left(self.g)
     }
 
+    // Those are none of its packs.
+    fn knows_players(self) -> bool { return false }
+
     fn withdraw(mut self, name: String) {
         if let err(_) = self.g.resource_pack_withdraw(name) { return }
     }

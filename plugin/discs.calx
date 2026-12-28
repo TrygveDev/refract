@@ -1,0 +1,227 @@
+/// Lets the games of players on 1.20.3 to 1.21.5 fetch the largest music discs while they play (`refract.textures.discs`), and remembers which have, so that
+/// they are offered them along with the other packs at their next visit (`Settings.discs`).
+///
+/// A connection has to know that as it begins, and is given only what can be read at once. So it stands in `plugins/refract/discs`:
+///
+/// - `id` has the UUID this server offers these packs under. It is this server's alone. A game finds what it has fetched before by that and the SHA-1, and were it to
+///   have the pack from another server already, it would begin to use it the moment it was offered it, with the loading screen in front of a player who is playing.
+/// - A folder for each pack, named by its SHA-1, with an empty file for each player whose game has begun to fetch it, named by their UUID.
+///
+/// For the same reason a file is made before its game is offered the pack, and stays if a game says that it lost it: a player may have another one that hasn't. It costs
+/// less to offer a game what it doesn't have (`steps.s777_778.packs`).
+///
+/// It needs the `data_folder` capability. Without it these packs aren't made, and players hear the closest old disc.
+module discs
+
+import back.{say}
+import calcite.{AbiError, CAP_DATA_FOLDER, Connection, GlobalCtx, MESSAGE_TARGET_GLOBAL, NetCtx, RegionCtx, Task}
+import calcite.kit.{PackInfo, TaskOn, cancel_task, packs, recall as recall_number, remember as remember_number, schedule}
+import kept.{keep_as, kept_as}
+import refract.settings.{Settings}
+import refract.steps.s777_778.packs.{discs_message}
+import refract.textures.discs.{Queue, Waits, nowhere}
+import refract.textures.gathering.{discs_name_for}
+import refract.textures.looks.{pack_for}
+import refract.textures.sounds.{Discs, has_discs}
+import refract.wire.{Reader, Uuid, Writer}
+import std.bytes.{hex}
+import std.hash.{sha1}
+import theirs.{handle_of}
+
+/// The message of a connection, and what it says: somebody is on the way in, they are in, or their game would take the discs.
+pub const DISCS: u64 = 19
+const COMES: u8 = 0
+const IS_IN: u8 = 1
+const WANTS: u8 = 2
+
+/// The callback number of `watch`, and how many ticks lie between two looks.
+pub const WATCH: u32 = 0x60000000
+const LOOK_EVERY: u32 = 20
+
+// Where the queue is remembered, and the task that looks.
+const QUEUE: str = "discs"
+const LOOKS: str = "discs_task"
+
+const FOLDER: str = "discs"
+const ID: str = "discs/id"
+
+/// Whether this server can remember who has them.
+pub fn able(g: GlobalCtx) -> bool {
+    return match g.has_capability(CAP_DATA_FOLDER) { ok(has) => has, err(_) => false }
+}
+
+fn folder_of(pack: String) -> String { return "{FOLDER}/{pack}" }
+
+fn file_of(pack: String, player: Uuid) -> String {
+    var w = Writer.new()
+    w.uuid(player)
+    return "{folder_of(pack)}/{hex(w.into_bytes())}"
+}
+
+// The UUID in the file `ID`.
+fn id_in(bytes: List<u8>) -> Uuid? {
+    var r = Reader.new(bytes.copy())
+    let ok(id) = r.uuid() else return none
+    return if r.left() == 0usize { some(id) } else { none }
+}
+
+/// Puts in `settings` where the client of `connection`, on `protocol`, gets the largest discs, if the game of the player should have them.
+pub fn find(net: NetCtx, connection: Connection, protocol: i32, settings: mut Settings) {
+    if not has_discs(protocol) { return }
+    let me = settings.me else return
+    let (name, sum) = served(net.token, protocol) else return
+    let folder = RegionCtx { token: net.token }
+    if let err(_) = folder.data_folder_stat(file_of(sum, me)) { return }
+    let ok(bytes) = folder.data_folder_read(String(ID)) else return
+    let id = id_in(bytes) else return
+    let ok(url) = net.resource_pack_url(connection, name) else return
+    settings.discs = some(Discs { id: id, url: nowhere(url, sum), sha1: sum })
+}
+
+/// Whether the pack for clients of `protocol` is still to be made, if there is one for them.
+pub fn is_missing(net: NetCtx, protocol: i32) -> bool {
+    return has_discs(protocol) and served(net.token, protocol) == none
+}
+
+// The name and the SHA-1 of the pack for clients of `protocol`, if it is served.
+fn served(token: u64, protocol: i32) -> (String, String)? {
+    let pack = pack_for(protocol) else return none
+    let name = discs_name_for(pack.protocols[0])
+    let ok(all) = packs(RegionCtx { token: token }) else return none
+    let one = all.find(|p| p.name == name) else return none
+    return some((name, one.sha1.copy()))
+}
+
+/// Tells the global part that the player on this connection fetches packs on the way in, or that they are in.
+pub fn comes(net: NetCtx, current: Connection) { tell(net, current, COMES, []) }
+pub fn is_in(net: NetCtx, current: Connection) { tell(net, current, IS_IN, []) }
+
+/// That the game of `player` would take the discs. `lost` says that it doesn't have them, whatever is remembered.
+pub fn want(net: NetCtx, current: Connection, player: Uuid, protocol: i32, lost: bool) {
+    var w = Writer.new()
+    w.uuid(player)
+    w.varint(protocol)
+    w.bool(lost)
+    tell(net, current, WANTS, w.into_bytes())
+}
+
+// Without it the player hears what they did before.
+fn tell(net: NetCtx, current: Connection, what: u8, more: List<u8>) {
+    let handle = handle_of(net, current) else return
+    var w = Writer.new()
+    w.u8(what)
+    w.i64(handle)
+    w.raw(more)
+    if let err(_) = net.message_send(MESSAGE_TARGET_GLOBAL, 0, u32.wrap(DISCS), w.into_bytes(), 0) { return }
+}
+
+fn queue(g: GlobalCtx) -> Queue {
+    let bytes = kept_as(g, String(QUEUE)) else return Queue {}
+    return match Queue.read(bytes) { ok(q) => q, err(_) => Queue {} }
+}
+
+fn keep(g: GlobalCtx, q: Queue) { _ = keep_as(g, String(QUEUE), q.write()) }
+
+/// As the server starts: connections of another process are called otherwise.
+pub fn start(g: GlobalCtx) {
+    keep(g, Queue {})
+    watches(g, false)
+}
+
+/// A connection's word.
+pub fn heard(g: GlobalCtx) ! AbiError {
+    if not able(g) { return }
+    let now = try g.server_tick()
+    var r = Reader.new(try g.invocation_input())
+    let ok(what) = r.u8() else return
+    let ok(connection) = r.u64() else return
+    var q = queue(g)
+    if what == COMES {
+        q.comes(connection, now)
+    } else if what == IS_IN {
+        q.is_in(connection)
+    } else {
+        let ok(player) = r.uuid() else return
+        let ok(protocol) = r.varint() else return
+        let ok(lost) = r.bool() else return
+        let its = pack_for(protocol) else return
+        if let (_, sum) = served(g.token, protocol) {
+            if not lost { if let ok(_) = g.data_folder_stat(file_of(sum, player)) { return } }
+        }
+        q.wants(connection, player, its.protocols[0], now)
+        watches(g, true)
+    }
+    keep(g, q)
+}
+
+/// About a second has passed.
+pub fn watch(g: GlobalCtx) ! AbiError {
+    let now = try g.server_tick()
+    let there = (try packs(g)).filter(|p| p.name.starts_with(FOLDER))
+    var q = queue(g)
+    let protocols = there.map(|p| protocol_of(p.name))
+    while let one = q.next(protocols, now) {
+        let pack = there.find(|p| protocol_of(p.name) == one.protocol) else continue
+        if not offer(g, one, pack, there) { continue }
+        q.begins(pack.size, now)
+        break
+    }
+    keep(g, q)
+    if q.is_empty() { watches(g, false) }
+}
+
+fn protocol_of(name: String) -> i32 {
+    return i32.parse(name[FOLDER.len() + 1..]) ?? 0
+}
+
+// Has the client of `one` fetch `pack`. False if its player has left, or it can't be remembered.
+fn offer(g: GlobalCtx, one: Waits, pack: PackInfo, there: List<PackInfo>) -> bool {
+    let connection = Connection { raw: one.connection }
+    if let err(_) = (NetCtx { token: g.token }).connection_player(connection) { return false }
+    let ok(url) = g.resource_pack_url(connection, pack.name) else return false
+    let id = remembered(g, one.player, pack, there) else return false
+    say(g, one.connection, discs_message(Discs { id: id, url: url, sha1: pack.sha1.copy() }))
+    return true
+}
+
+// Writes down that the game of `player` has `pack`, and gives the UUID it is offered under.
+fn remembered(g: GlobalCtx, player: Uuid, pack: PackInfo, there: List<PackInfo>) -> Uuid? {
+    if let err(_) = g.data_folder_make(folder_of(pack.sha1)) { return none }
+    let id = own_id(g) else return none
+    if let err(_) = g.data_folder_write(file_of(pack.sha1, player), []) { return none }
+    // What is written of them for a pack this Refract doesn't make any more isn't needed, and the last one takes the folder along.
+    let ok(names) = g.data_folder_list(String(FOLDER)) else return some(id)
+    for name in names.split("\n") {
+        if name.len() != pack.sha1.len() or there.any(|p| p.sha1 == name) { continue }
+        for path in [file_of(name, player), folder_of(name)] { if let err(_) = g.data_folder_remove(path) { continue } }
+    }
+    return some(id)
+}
+
+// The UUID of this server's, which is made when it is first needed.
+fn own_id(g: GlobalCtx) -> Uuid? {
+    if let ok(bytes) = g.data_folder_read(String(ID)) { if let id = id_in(bytes) { return some(id) } }
+    var from = Writer.new()
+    let ok(now) = g.server_now_millis() else return none
+    // The server's random numbers come from the seed of its world, which another one can have too.
+    let ok(any) = g.random_bytes(16) else return none
+    from.i64(now)
+    from.raw(any)
+    let bytes = sha1(from.into_bytes())[..16].copy()
+    if let err(_) = g.data_folder_write(String(ID), bytes) { return none }
+    return id_in(bytes)
+}
+
+fn watches(g: GlobalCtx, on: bool) {
+    let task = recall_number(g.token, String(LOOKS)) ?? 0
+    if on == (task != 0) { return }
+    var now: u64 = 0
+    if on {
+        let ok(made) = schedule(g, TaskOn.Global, LOOK_EVERY, LOOK_EVERY, WATCH, []) else return
+        now = made.raw
+    } else {
+        // One that is gone already is as good.
+        if let err(_) = cancel_task(g, Task { raw: task }) { now = 0 }
+    }
+    if let err(_) = remember_number(g.token, String(LOOKS), now) { return }
+}

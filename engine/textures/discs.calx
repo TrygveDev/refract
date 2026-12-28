@@ -1,0 +1,177 @@
+/// Whose game fetches the pack with the largest music discs when (`textures.sounds`). The game does it by itself while its player goes on playing
+/// (`steps.s777_778.packs`), so nobody waits for it. But it is as large as the others together, and all of them come over one line: the server's.
+///
+/// So one game fetches it at a time, half a minute after its player came in, and none begins while somebody else is on the way in. Where people never stop coming in,
+/// a game gets its turn after ten minutes anyway: a server like that has room for one more. Whoever leaves before that has a turn at their next visit.
+///
+/// The host keeps this between its calls and does what it says (`plugin/discs.calx`).
+module textures.discs
+
+import wire.{Reader, Uuid, WireError, Writer}
+
+/// How many ticks a game waits at least, and how many it lets others go in first.
+const AFTER: i64 = 600
+const AT_LAST: i64 = 12000
+/// Who isn't in after two minutes may never come, or sits in front of the question.
+const ON_THE_WAY: i64 = 2400
+
+/// How many games may wait. One more is told at its player's next visit.
+const MOST: usize = 1000
+
+/// What a game is given: two seconds, and what the pack takes at a megabyte a second. Another one begins after that. One that is slower goes on.
+const BEGINS: i64 = 40
+const BYTES_A_TICK: i64 = 50000
+
+/// A game that waits.
+pub struct Waits {
+    pub connection: u64
+    pub player: Uuid
+    /// The first protocol its pack is for.
+    pub protocol: i32
+    since: i64
+}
+
+/// All of them, who is on the way in, and until when one has its turn.
+pub struct Queue {
+    games: List<Waits> = []
+    coming: List<(u64, i64)> = []
+    until: i64 = 0
+}
+
+impl Queue {
+    /// Somebody is on the way in and fetches packs.
+    pub fn comes(mut self, connection: u64, tick: i64) {
+        self.coming.retain(|c| c.0 != connection and tick - c.1 < ON_THE_WAY)
+        if self.coming.len() < MOST { self.coming.push((connection, tick)) }
+    }
+
+    /// They are in.
+    pub fn is_in(mut self, connection: u64) {
+        self.coming.retain(|c| c.0 != connection)
+    }
+
+    /// The game of `player` has all it was offered, and would take the discs too.
+    pub fn wants(mut self, connection: u64, player: Uuid, protocol: i32, tick: i64) {
+        if self.games.len() >= MOST or self.games.any(|w| w.connection == connection) { return }
+        self.games.push(Waits { connection: connection, player: player, protocol: protocol, since: tick })
+    }
+
+    /// The game whose turn it is, which then waits no more. Only those can have one whose pack is `served`.
+    pub fn next(mut self, served: List<i32>, tick: i64) -> Waits? {
+        if tick < self.until { return none }
+        self.coming.retain(|c| tick - c.1 < ON_THE_WAY)
+        let first = if self.coming.is_empty() { AFTER } else { AT_LAST }
+        let at = self.games.position(|w| tick - w.since >= first and served.contains(w.protocol)) else return none
+        return some(self.games.remove(at))
+    }
+
+    /// It has begun with a pack of `size` bytes.
+    pub fn begins(mut self, size: i64, tick: i64) {
+        self.until = tick + BEGINS + size / BYTES_A_TICK
+    }
+
+    /// Whether nobody waits.
+    pub fn is_empty(self) -> bool { return self.games.is_empty() }
+
+    pub fn write(self) -> List<u8> {
+        var w = Writer.new()
+        w.i64(self.until)
+        w.varint(i32.wrap(self.coming.len()))
+        for (connection, tick) in self.coming {
+            w.u64(connection)
+            w.i64(tick)
+        }
+        w.varint(i32.wrap(self.games.len()))
+        for one in self.games {
+            w.u64(one.connection)
+            w.uuid(one.player)
+            w.varint(one.protocol)
+            w.i64(one.since)
+        }
+        return w.into_bytes()
+    }
+
+    pub fn read(bytes: List<u8>) -> Queue ! WireError {
+        var r = Reader.new(bytes.copy())
+        var out = Queue { until: try r.i64() }
+        for _ in 0usize..(try r.count(MOST)) { out.coming.push((try r.u64(), try r.i64())) }
+        for _ in 0usize..(try r.count(MOST)) { out.games.push(Waits { connection: try r.u64(), player: try r.uuid(), protocol: try r.varint(), since: try r.i64() }) }
+        return out
+    }
+}
+
+/// The address a pack at `url` with that SHA-1 would have if there were none: a game that should have the pack already is offered it from there, so that it
+/// has it at once or not at all.
+pub fn nowhere(url: String, sha1: String) -> String {
+    return url.replace(sha1, "0".repeat(sha1.len()))
+}
+
+fn someone(n: i64) -> Uuid { return Uuid { most: 5, least: n } }
+
+// Whose turn it is, by the connection, after a trip through the host's memory.
+fn turn(q: mut Queue, tick: i64, more: List<i32> = []) -> u64 {
+    q = Queue.read(q.write())!
+    var served = [765i32, 767].to_list()
+    served.extend(more)
+    return if let one = q.next(served, tick) { one.connection } else { 0 }
+}
+
+@test
+fn one_game_at_a_time_fetches_the_discs_when_nobody_comes_in() {
+    var q = Queue {}
+    q.comes(1, 0)
+    q.is_in(1)
+    q.wants(1, someone(1), 767, 100)
+    q.wants(1, someone(1), 767, 100)
+    q.wants(2, someone(2), 765, 110)
+    q.wants(3, someone(3), 770, 120)
+    assert(turn(mut q, 699) == 0)
+    // Somebody is on the way in when it is time.
+    q.comes(4, 690)
+    assert(turn(mut q, 700) == 0 and turn(mut q, 740) == 0)
+    q.is_in(4)
+    assert(turn(mut q, 741) == 1)
+    // 5.2 MB take five seconds, and two to begin.
+    q.begins(5200000, 741)
+    assert(turn(mut q, 884) == 0 and turn(mut q, 885) == 2)
+    // The pack of the third isn't made yet, and nobody has a second turn.
+    assert(turn(mut q, 5000) == 0 and not q.is_empty())
+    assert(turn(mut q, 5000, more: [770]) == 3 and q.is_empty() and turn(mut q, 90000) == 0)
+}
+
+@test
+fn a_server_where_people_always_come_in_gets_round_to_it() {
+    var q = Queue {}
+    q.wants(1, someone(1), 767, 0)
+    var at = 0i64
+    for tick in 0i64..20000 {
+        if tick % 30 == 0 {
+            q.comes(u64.wrap(tick) + 100, tick)
+            q.is_in(u64.wrap(tick) + 40)
+        }
+        if turn(mut q, tick) == 1 { at = tick }
+    }
+    assert(at == AT_LAST, "{at}")
+    // One who never came in holds nobody up for longer than two minutes.
+    q.wants(2, someone(2), 767, 20000)
+    q.comes(5, 20600)
+    assert(turn(mut q, 22999) == 0 and turn(mut q, 23000) == 2)
+}
+
+@test
+fn a_full_queue_takes_no_more() {
+    var q = Queue {}
+    for n in 0..1200 {
+        q.wants(u64.wrap(n) + 1, someone(i64(n)), 767, 0)
+        q.comes(u64.wrap(n) + 1, 0)
+    }
+    q = Queue.read(q.write())!
+    assert(q.games.len() == MOST and q.coming.len() == MOST and q.games[999].player == someone(999))
+    assert(turn(mut q, 700) == 0 and turn(mut q, 2400) == 1)
+}
+
+@test
+fn a_pack_is_nowhere_under_another_name() {
+    let sha1 = "00112233445566778899aabbccddeeff00112233"
+    assert(nowhere("http://1.2.3.4:25570/{sha1}.zip", String(sha1)) == "http://1.2.3.4:25570/{"0".repeat(40)}.zip")
+}

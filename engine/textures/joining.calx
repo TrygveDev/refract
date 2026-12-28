@@ -94,6 +94,8 @@ pub interface Host {
     fn is_piece(self, piece: usize, bytes: List<u8>) ! String
     /// Whether Refract's packs leave games up to 1.16.5 their clouds (`recipe`).
     fn clouds(self) -> bool
+    /// Whether it can remember which players' games have the pack with the largest music discs. Without that nobody is offered it (`textures.discs`).
+    fn knows_players(self) -> bool
     /// Stops serving a pack.
     fn withdraw(mut self, name: String)
     fn say(mut self, line: String)
@@ -860,6 +862,7 @@ impl Host for Pretend {
         try is_pretended(piece, bytes)
     }
     fn clouds(self) -> bool { return self.cloudy }
+    fn knows_players(self) -> bool { return false }
     fn withdraw(mut self, name: String) { _ = self.serves.remove(name) }
     fn say(mut self, line: String) { self.log.push(line.copy()) }
     fn warn(mut self, line: String) { self.log.push("warning: {line}") }
