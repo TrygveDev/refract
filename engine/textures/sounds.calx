@@ -16,7 +16,8 @@
 ///                 and pitch in thousandths
 /// 3 packs:      bytes each: protocols, a bit for each sound it has, a bit for each recording that is in it, a bit for
 ///                 each that the game has itself, and how many of those it calls otherwise: recording, text name there
-/// 4 recordings: u16 how many, u32 for each: where it is behind these, then each: 20 bytes SHA-1, size, text name
+/// 4 recordings: u16 how many, u32 for each: where it is behind these, then each: 20 bytes SHA-1, size, text name, and if it is
+///                 longer than `PART` a u32 CRC-32 and 20 bytes SHA-1 for each part. Those come last
 /// ```
 module textures.sounds
 
@@ -27,7 +28,7 @@ import textures.subtitles.{subtitle}
 import wire.{MAX_STRING, Reader, WireError}
 import words.lookup.{Known, find}
 
-const FORMAT: u8 = 3
+const FORMAT: u8 = 4
 const HEAD: usize = 5
 const MOST: usize = 65536
 const VOLUME: u8 = 1
@@ -185,10 +186,20 @@ fn pack_at(protocol: i32) -> usize? {
     return none
 }
 
-/// A recording to fetch.
+/// A longer recording, such as a music disc, is fetched in parts of so many bytes: a call of the plugin has 10 ms for what it gets.
+pub const PART: usize = 262144
+
+/// A recording to fetch, or a part of a longer one. The parts of one follow each other.
 pub struct Recording {
-    pub sha1: String
+    /// Under which SHA-1 Mojang has all of it.
+    pub file: String
+    /// What is fetched: from which byte on, how much, and its SHA-1.
+    pub from: usize = 0
     pub size: usize
+    pub sha1: String
+    /// How long all of it is, and its CRC-32, which is known beforehand if it comes in parts.
+    pub whole: usize
+    pub crc: u32? = none
     /// Its name in the pack.
     pub path: String
 }
@@ -210,7 +221,7 @@ pub fn list_for(protocol: i32, piece: usize) -> String? {
 const SOUNDS_A_PIECE: usize = 120
 
 /// How many recordings the pack for `protocol` has.
-pub fn count_for(protocol: i32) -> usize {
+pub fn files_for(protocol: i32) -> usize {
     let at = pack_at(protocol) else return 0
     let there = at + bytes_for(count_of_sounds())
     var count = 0usize
@@ -218,15 +229,38 @@ pub fn count_for(protocol: i32) -> usize {
     return count
 }
 
-/// The recordings the pack for `protocol` has, or `most` of them from number `from` on.
+/// How many there are to fetch for it, with each part of a longer one.
+pub fn count_for(protocol: i32) -> usize {
+    var count = files_for(protocol)
+    if count == 0 { return 0 }
+    let there = pack_at(protocol)! + bytes_for(count_of_sounds())
+    for i in first_in_parts()..count_of_recordings() {
+        if has(there, i) { count += parts_of(size_at(i)) - 1 }
+    }
+    return count
+}
+
+fn size_at(place: usize) -> usize { return varint_at(indexed(section(4), place) + 20).0 }
+
+fn parts_of(size: usize) -> usize { return (size + PART - 1) / PART }
+
+// The place of the first recording that comes in parts, behind all that don't.
+fn first_in_parts() -> usize {
+    var first = count_of_recordings()
+    while first > 0 and size_at(first - 1) > PART { first -= 1 }
+    return first
+}
+
+/// The recordings to fetch for the pack for `protocol`, or `most` of them from number `from` on.
 pub fn recordings_for(protocol: i32, from: usize = 0, most: usize = MOST) -> List<Recording> {
     var out = List<Recording>()
     let bits = pack_at(protocol) else return out
     let there = bits + bytes_for(count_of_sounds())
     var (before, i) = (0usize, 0usize)
     let count = count_of_recordings()
+    let in_parts = first_in_parts()
     while i < count and out.len() < most {
-        if i % 8 == 0 {
+        if i % 8 == 0 and i + 8 <= in_parts {
             // Eight at once as long as none of them is wanted.
             let some_of_them = usize.wrap(SOUNDS[there + i / 8].count_ones())
             if before + some_of_them <= from {
@@ -236,10 +270,22 @@ pub fn recordings_for(protocol: i32, from: usize = 0, most: usize = MOST) -> Lis
             }
         }
         if has(there, i) {
-            before += 1
-            if before > from {
-                let at = indexed(section(4), i)
-                out.push(Recording { sha1: hex(SOUNDS[at..at + 20]), size: varint_at(at + 20).0, path: "assets/{OURS}/sounds/{recording_name(i)}.ogg" })
+            let at = indexed(section(4), i)
+            let (whole, name) = varint_at(at + 20)
+            let (file, path) = (hex(SOUNDS[at..at + 20]), "assets/{OURS}/sounds/{recording_name(i)}.ogg")
+            if whole <= PART {
+                if before >= from { out.push(Recording { file: file.copy(), size: whole, sha1: file, whole: whole, path: path }) }
+                before += 1
+            } else {
+                let (len, text) = varint_at(name)
+                let crc = text + len
+                for part in 0usize..parts_of(whole) {
+                    if before >= from and out.len() < most {
+                        let (start, sum) = (part * PART, crc + 4 + 20 * part)
+                        out.push(Recording { file: file.copy(), from: start, size: PART.min(whole - start), sha1: hex(SOUNDS[sum..sum + 20]), whole: whole, crc: some(u32.wrap(u32_at(crc))), path: path.copy() })
+                    }
+                    before += 1
+                }
             }
         }
         i += 1
@@ -381,13 +427,14 @@ fn every_pack_has_what_its_list_names() {
         var weight = 0usize
         for one in recordings { weight += one.size }
         assert(recordings.len() > 20usize and recordings.len() == count_for(protocol) and weight < 13500000usize)
+        assert(files_for(protocol) == recordings.filter(|one| one.from == 0).len())
         let some_of_them = recordings_for(protocol, from: 7, most: 3)
         assert(some_of_them.len() == 3usize and some_of_them[0].sha1 == recordings[7].sha1 and some_of_them[2].path == recordings[9].path)
         assert(recordings_for(protocol, from: recordings.len() - 1, most: 3).len() == 1usize)
         let json = match parse(whole_list(protocol)) { ok(read) => read, err(e) => panic("{protocol}: {e}") }
         var files = Map<String, bool>()
         for one in recordings {
-            assert(one.sha1.len() == 40usize and one.size > 0usize)
+            assert(one.sha1.len() == 40usize and one.size > 0usize and one.size <= PART and (one.crc == none) == (one.sha1 == one.file))
             files.insert(one.path.copy(), false)
         }
         let newer = newer_for(protocol)!
@@ -409,6 +456,28 @@ fn every_pack_has_what_its_list_names() {
         }
         // Nothing is fetched for nothing.
         for (path, used) in files { assert(used, "{protocol}: {path}") }
+    }
+}
+
+@test
+fn a_music_disc_comes_in_parts_and_after_all_that_dont() {
+    let all = recordings_for(777)
+    let first = all.position(|one| one.crc != none)!
+    var (from, discs) = (0usize, 0usize)
+    for one in all[first..] {
+        assert(one.crc != none and one.from == from, "{one.path}")
+        from += one.size
+        if from == one.whole {
+            from = 0
+            discs += 1
+        }
+    }
+    assert(from == 0 and discs == 1 and all[first].path == "assets/refract/sounds/records/flurry.ogg", "{all[first].path}, {discs}")
+    assert(newer_for(777)!.by_name("music_disc.flurry") == some(String("refract:music_disc.flurry")))
+    // Any few of them are the same ones.
+    for i in first - 1..all.len() {
+        let one = recordings_for(777, from: i, most: 1)
+        assert(one.len() == 1usize and one[0].sha1 == all[i].sha1 and one[0].from == all[i].from)
     }
 }
 
