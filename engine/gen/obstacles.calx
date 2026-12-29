@@ -82,7 +82,7 @@ pub const MARKED: [u64; 592] = [
 ]
 
 /// Runs of states in order: the first, how many, the number of their shape, and the newest protocol that has less of them.
-pub const OBSTACLES: [(i32, i32, i32, i32); 590] = [
+pub const OBSTACLES: [(i32, i32, i32, i32); 597] = [
     (2286, 1, 0, 776), // straw_bed
     (2287, 1, 1, 776),
     (2288, 1, 0, 776),
@@ -672,7 +672,14 @@ pub const OBSTACLES: [(i32, i32, i32, i32); 590] = [
     (35715, 4, 114, 754),
     (35719, 4, 115, 754),
     (35780, 1, 116, 754), // moss_carpet
-    (37671, 81, 116, 767), // pale_moss_carpet
+    (37671, 2, 116, 761), // pale_moss_carpet
+    (37673, 1, 116, 767),
+    (37674, 1, 116, 761),
+    (37675, 5, 116, 767),
+    (37680, 1, 116, 761),
+    (37681, 17, 116, 767),
+    (37698, 1, 116, 761),
+    (37699, 53, 116, 767),
 ]
 
 /// The blocks the server breaks at the first hit and some older client doesn't: the first state, how many, and the newest such protocol.
