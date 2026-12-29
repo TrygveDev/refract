@@ -3921,6 +3921,117 @@ fn a_spectator_has_the_same_stands_where_the_pack_hides_their_ghosts() ! Error {
     }
 }
 
+/// The first state of a light block and how many it has, two for each brightness: in water and dry. And how it is as an item (minecraft-data).
+const LIGHTS: (i32, i32) = (14795, 32)
+const LIGHT: i32 = 595
+
+// The snowballs in what the client got: their numbers and places. Those that are told of what they show, with the number of the model. And who rides them.
+fn thrown_in(rig: Rig, got: List<(String, List<u8>)>) -> (List<(i32, f64, f64, f64)>, List<(i32, i32)>, List<i32>) ! Error {
+    let snowball = below(rig.client, Registry.EntityType)[125usize]
+    var (came, shows, riders) = (List<(i32, f64, f64, f64)>(), List<(i32, i32)>(), List<i32>())
+    for (name, body) in got {
+        var r = Reader.new(body.copy())
+        if name == "spawn_entity" {
+            let id = try r.varint()
+            _ = try r.uuid()
+            assert((try r.varint()) == snowball, "{rig.client}")
+            came.push((id, try r.f64(), try r.f64(), try r.f64()))
+        } else if name == "entity_metadata" {
+            let id = try r.varint()
+            // It has no weight.
+            assert((try r.u8()) == 5 and (try r.varint()) == 7 and (try r.bool()), "{rig.client}: {to_hex(body)}")
+            let hex = to_hex(body)
+            let at = hex.find(to_hex(String("CustomModelData").to_bytes())) else continue
+            var n = Reader.new(body[at / 2 + 15..].copy())
+            shows.push((id, try n.i32()))
+        } else if name == "set_passengers" {
+            _ = try r.varint()
+            for _ in 0..(try r.varint()) { riders.push(try r.varint()) }
+        }
+    }
+    return (came, shows, riders)
+}
+
+@test
+fn a_light_block_has_a_mark_while_the_player_holds_one() ! Error {
+    for client in [404, 477, 498, 573, 578, 735, 736, 751, 754, 755] {
+        let coats = looks_for(client).coats
+        let has = client >= 477 and client <= 754
+        for state in LIGHTS.0..LIGHTS.0 + LIGHTS.1 { assert((coats.count(state) == 1) == has, "{client}: {state}") }
+        if not has { continue }
+        var rig = Rig.new(client, ON)
+        rig.t.clock(100)
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        _ = rig.answer(LOADED)
+        var at = Writer.new()
+        for v in [2.5, 70.0, 1.5] { at.f64(v) }
+        at.u8(1)
+        _ = rig.does("position", at)
+        // Level 7, dry. Neither who holds one nor who is in creative sees it, but who is both.
+        let (dry, wet) = (LIGHTS.0 + 15, LIGHTS.0 + 14)
+        assert((try thrown_in(rig, try laid_with(mut rig, dry))).0.is_empty(), "{client}")
+        var one = Writer.new()
+        one.varint(0)
+        one.varint(0)
+        one.i16(36)
+        one.varint(1)
+        one.varint(LIGHT)
+        one.raw([0, 0])
+        _ = rig.server("set_slot", one)
+        assert(not rig.names().contains("spawn_entity") and rig.out.problems.is_empty(), "{client}: {rig.names()}")
+        var mode = Writer.new()
+        mode.u8(3)
+        mode.f32(1.0)
+        _ = rig.server("game_state_change", mode)
+        let (came, shows, riders) = try thrown_in(rig, try laid_with(mut rig, dry))
+        let lower = if client < 755 { 0.0 } else { 64.0 }
+        assert(came.len() == 1 and came[0].1 == 1.5 and came[0].2 == 70.5 - lower and came[0].3 == 1.5, "{client}: {came}")
+        assert(shows == [(came[0].0, coats.of(dry)!.1[0].number)].to_list() and riders.is_empty(), "{client}: {shows}")
+        // Another brightness is shown by the same.
+        let (again, brighter, _) = try thrown_in(rig, try laid_with(mut rig, dry + 2))
+        assert(again.is_empty() and brighter == [(came[0].0, coats.of(dry + 2)!.1[0].number)].to_list(), "{client}: {again} {brighter}")
+        // One in water has some ticks, and rides something far away from then on.
+        let (new, its, _) = try thrown_in(rig, try laid_with(mut rig, wet))
+        assert(new.len() == 1 and new[0].0 != came[0].0 and its == [(new[0].0, coats.of(wet)!.1[0].number)].to_list() and rig.out.wakes_each == rig.out.wakes, "{client}: {new} {its}")
+        rig.t.clock(104)
+        assert(not rig.wake(true).contains("set_passengers") and rig.out.wakes, "{client}: {rig.names()}")
+        rig.t.clock(105)
+        var rode = List<i32>()
+        var far = 0.0
+        _ = rig.wake(true)
+        for _ in 0..4 {
+            for (i, name) in rig.names().enumerate() {
+                var r = Reader.new(rig.out.body(rig.out.to_client[i]))
+                let id = try r.varint()
+                if name == "spawn_entity" {
+                    _ = try r.uuid()
+                    _ = try r.varint()
+                    far = try r.f64()
+                } else if name == "set_passengers" { for _ in 0..(try r.varint()) { rode.push(try r.varint()) } }
+                assert(id < 0, "{client}: {name}")
+            }
+            _ = rig.wake(true)
+        }
+        assert(rode == [new[0].0].to_list() and far > 29000000.0 and not rig.out.wakes, "{client}: {rode} {far}")
+        // Whoever takes something else in the hand sees none any longer, and all of them again with the light block.
+        _ = rig.takes(1)
+        var gone = rig.names()
+        for _ in 0..3 {
+            _ = rig.wake(true)
+            gone.extend(rig.names())
+        }
+        assert(gone.contains("entity_destroy") and not gone.contains("spawn_entity"), "{client}: {gone}")
+        _ = rig.takes(0)
+        gone = rig.names()
+        for _ in 0..3 {
+            _ = rig.wake(true)
+            gone.extend(rig.names())
+        }
+        assert(gone.contains("spawn_entity"), "{client}: {gone}")
+    }
+}
+
 // The first state of a copper chest, whose number as a block is 1222.
 const COPPER_CHEST: i32 = 35002
 
@@ -4034,6 +4145,8 @@ fn displays_over_stand_ins(from: usize) ! Error {
                 var found = -1
                 for state in first..first + count { if found == -1 and looks.coats.count(state) > 0 { found = state } }
                 assert(found != -1, "{client}: {first} has no coat")
+                // A light block has none for a player who holds something else (`a_light_block_has_a_mark_while_the_player_holds_one`).
+                if looks.coats.of(found)!.1[0].mark > 0 { continue }
                 let got = try laid_with(mut rig, found)
                 let told = got.filter(|p| p.0 == "block_change")
                 assert(told.len() == 1 and told[0].1.len() > 8usize)

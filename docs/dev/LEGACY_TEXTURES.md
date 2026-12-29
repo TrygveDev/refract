@@ -394,6 +394,19 @@ they can be anything.
 
 Not on 1.9 to 1.13.2: those games have one wood for signs. If that were lent, each real sign would be nothing but its words 33 blocks away. Up to 1.12.2 a pack can't add letters either, only change the picture of those there are.
 
+#### The mark of a light block
+
+A light block is drawn as nothing. Who holds one in creative sees a picture in the place of each around them, with how bright it is. No game before 1.17 has that, and the block is air there. From 1.14 on a game draws a snowball
+as whatever item it carries, and turned to the player. So with the pack there is one in the middle of each light block, without weight and with the picture (`tools/textures/marks.js`, `engine/steps/s777_778/marks.calx`).
+
+- **Only for who holds one**, in the main hand and in creative, as in the newest game. The engine tells the step whenever that changes (`refract:holds`), and it lays them or takes them away like any other coat.
+- **Up to 20 blocks away.** The newest game picks places around the player by chance, the more the nearer, and shows a mark for four seconds. Up to 14 blocks off nearly every block has one, at 20 about every second and at 32 none.
+- **As large and as bright as there.** A snowball draws its item half as large, and with three quarters of the light, as it takes a side that faces the player for one that looks sideways. So the picture leans in its model, which the game takes for a side that looks up, and is turned back up as it is drawn (`MARK_MODEL`).
+- **In water it rides something far outside the world.** A snowball in water leaves bubbles in every tick. A game has none of what is in no chunk go on, nor of what rides that, and draws it where it was. It rides from its sixth tick on, since 1.15 and later draw none that is younger than two near the player.
+- **Who aims at one hits what is behind it.** The newest game lets a player aim at light blocks as long as they hold one, and draws a frame around them. For an older one there is air.
+
+Not up to 1.13.2, where a snowball is always a snowball.
+
 ### 1.8 to 1.12.2
 
 The client's code says which *line* of a blockstates file draws a state here, and leaves out what it finds doesn't show. So on 1.8 there are no spare states, only spare lines: a pack can't give one state a look

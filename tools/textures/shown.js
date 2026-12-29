@@ -39,7 +39,8 @@ export const named = id => (names ??= new Map([...newest].map(([name, i]) => [i.
  * names of the items that go as another one because of the pack, name => name. `coats` are the newer blocks that stay their stand-in and
  * have displays over it (coats.js): for each block which models each of its states has, { first, model, states: [[`packed`]], pattern }, where blocks
  * with the same `pattern` have the same. `under` has for each state the one the client gets in place of its stand-in while the displays are there, as a state of 26.4, or 0, and `near` whether
- * they are only shown to who is near (under.js). From 1.9 to 1.13.2 a model is an item and how worn it is. There `wears` are those items, by 26.4's IDs, and the
+ * they are only shown to who is near (under.js). `marks` are those blocks that are drawn as nothing and have a mark for who holds one (marks.js), in the same form.
+ * From 1.9 to 1.13.2 a model is an item and how worn it is. There `wears` are those items, by 26.4's IDs, and the
  * `model` of a block is `MOST_USES` times the place of its item among them, plus the wear less 1. On 1.8 a model is a picture that an item carries, times 4, plus how
  * far it is turned (plates.js). There `carriers` are those items, and behind them, as many again, what is worn on a head in place of each.
  */
@@ -82,7 +83,7 @@ export function shownOn (protocol, table = fs.readFileSync(TABLE)) {
     const unders = list(varint)
     const patterns = list(() => list(() => ({ code: varint(), models: list(varint) })))
     let block = 0
-    const coats = list(() => {
+    const laid = list(() => {
       block += varint()
       const pattern = varint()
       const model = varint()
@@ -94,10 +95,11 @@ export function shownOn (protocol, table = fs.readFileSync(TABLE)) {
         under: states.map(({ code, models }) => models.some(n => wayOf(n) === LID) ? 0 : unders[(code >> 5) - 1] ?? 0), near: states.map(({ code }) => (code & 1) === 1)
       }
     })
+    const { marks = [], coats = [] } = Object.groupBy(laid, c => c.states.some(models => models.some(n => wayOf(n) >= MARK)) ? 'marks' : 'coats')
     const under = coats.flatMap(c => c.under.map((as, i) => [c.first + i, as])).filter(p => p[1])
-    return { looks: pairs.filter(p => lent.has(p[1])), real: pairs.filter(p => !lent.has(p[1])), items, coats, under, wears: worn ? wears : [], carriers: how === SWAP ? wears : [] }
+    return { looks: pairs.filter(p => lent.has(p[1])), real: pairs.filter(p => !lent.has(p[1])), items, coats, marks, under, wears: worn ? wears : [], carriers: how === SWAP ? wears : [] }
   }
-  return { looks: [], real: [], items: new Map(), coats: [], under: [], wears: [], carriers: [] }
+  return { looks: [], real: [], items: new Map(), coats: [], marks: [], under: [], wears: [], carriers: [] }
 }
 
 /** State `id` of 26.4 as a command has it: `oak_log[axis=x]`. */

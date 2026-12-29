@@ -475,7 +475,7 @@ impl Around {
         if let at = self.known.get(state) { return at }
         let kind = self.kinds.len()
         let (item, models) = coats.of(state) ?? (0usize, List<Model>())
-        self.kinds.push(Kind { state: state, sides: coats.sides(state), item: item, models: models, under: coats.under(state), raised: coats.raised(state), mark: models.any(|m| m.mark > 0) })
+        self.kinds.push(Kind { state: state, sides: coats.sides(state), item: item, mark: models.any(|m| m.mark > 0), models: models, under: coats.under(state), raised: coats.raised(state) })
         self.known.insert(state, kind)
         return kind
     }
@@ -1155,16 +1155,18 @@ impl Laid {
     }
 
     /// The player holds a light block now, or doesn't any longer.
-    pub fn holds(mut self, on: bool) { self.sees_marks(on, self.marks.creates) }
+    pub fn holds_light(mut self, on: bool) {
+        if self.marks.holds != on and self.marks.creates { self.look_anew() }
+        self.marks.holds = on
+    }
 
     /// And is in creative, or isn't.
-    pub fn creates(mut self, on: bool) { self.sees_marks(self.marks.holds, on) }
+    pub fn creates(mut self, on: bool) {
+        if self.marks.creates != on and self.marks.holds { self.look_anew() }
+        self.marks.creates = on
+    }
 
-    fn sees_marks(mut self, holds: bool, creates: bool) {
-        let before = self.marks.are_seen()
-        self.marks.holds = holds
-        self.marks.creates = creates
-        if self.marks.are_seen() == before { return }
+    fn look_anew(mut self) {
         self.around.ready = false
         self.looked = none
     }
