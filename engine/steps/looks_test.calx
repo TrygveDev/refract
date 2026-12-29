@@ -4139,7 +4139,7 @@ fn only_1_11_has_a_look_for_the_nugget_that_1_11_2_has_itself() {
         for client in pack.protocols {
             for item in looks_for(client).items {
                 if not item.early { continue }
-                assert(client == 315 and item.key() == "iron_nugget" and item.look > 0, "{client}: {item.key()}")
+                assert(client == 315 and item.title() == "Iron Nugget" and item.look > 0, "{client}: {item.title()}")
                 found += 1
             }
         }
