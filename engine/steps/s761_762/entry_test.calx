@@ -865,3 +865,43 @@ fn a_block_that_glows_has_an_outline_of_the_nearest_color() {
     let gone = down(mut t, "entity_destroy", String("0108"))
     assert(in_team(gone, "rf.glow6", "04"), "{gone}")
 }
+
+// The player is at x = `x`, 70 high, and says so by packet `name`.
+fn walks(t: mut Translator, name: str, x: f64) -> List<String> {
+    var w = Writer.new()
+    for n in [x, 70.0, 5.0] { w.f64(n) }
+    if name == "vehicle_move" { for _ in 0..2 { w.f32(0.0f32) } } else { w.bool(true) }
+    return up(mut t, name, hex_of(w)).filter(|p| p.starts_with("c "))
+}
+
+fn has(all: List<String>, one: String) { assert(all.contains(one), "{one} in {all}") }
+
+@test
+fn a_display_is_seen_from_as_far_as_it_says() {
+    var t = translator()
+    let same = "11".repeat(16usize)
+    // One to be seen from 32 blocks, at x = 10. Nobody has said yet where the player is.
+    _ = down(mut t, "spawn_entity", spawned(8, same, "08", 70.0))
+    has(down(mut t, "entity_metadata", data_of(8, "160e{varint(4272)}10033f000000")), worn(8, 73))
+    assert(walks(mut t, "position", 10.0).is_empty())
+    assert(walks(mut t, "position", 41.0).is_empty())
+    has(walks(mut t, "position", 43.0), worn(8, 0))
+    // A text comes that is too far away, and isn't shown until the player is nearer.
+    _ = down(mut t, "spawn_entity", spawned(9, same, "64", 70.0))
+    let text = down(mut t, "entity_metadata", data_of(9, "10033f000000{text_entry("\"Shop\"")}"))
+    assert(not text.any(|p| p.contains(hex_text("\{\"text\":\"Shop\"\}"))), "{text}")
+    let near = walks(mut t, "position", 30.0)
+    assert(near.contains(worn(8, 73)) and near.contains(named(9, words("Shop"), false)), "{near}")
+    // Not each step is asked for again.
+    assert(walks(mut t, "position", 30.5).is_empty())
+    // In a cart that goes by itself (12) the player, who has the ID -1 without a login, is where nobody says, so all are shown. In one they steer they say so.
+    has(walks(mut t, "position", 90.0), worn(8, 0))
+    has(down(mut t, "set_passengers", "0c01{varint(-1)}"), worn(8, 73))
+    assert(walks(mut t, "position", 91.0).is_empty())
+    has(walks(mut t, "vehicle_move", 90.0), worn(8, 0))
+    // Off it, and who stands on a cow is where that is, wherever it goes.
+    has(down(mut t, "set_passengers", String("0c00")), worn(8, 73))
+    has(walks(mut t, "position", 90.0), worn(8, 0))
+    let cow = down(mut t, "set_passengers", String("070108"))
+    assert(cow.contains(worn(HAT_IDS.0, 73)), "{cow}")
+}

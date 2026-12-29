@@ -21,6 +21,7 @@ Players stand around a pen in which mobs walk about. Prints how long Refract wor
 
   --clients <a,b>   which versions, each measured by itself. Default 1.19.4,1.20.1,1.21.1,1.21.4,1.21.8
   --players <n>     how many of a version stand there, default 10
+  --walk            they walk up and down along the pen meanwhile, for what depends on where they are
   --mob <type>      which, default copper_golem
   --wears <item>    what each has on its body, such as red_harness
   --data <nbt>      what else is said of each, such as item:{id:arrow},spawn_item_after_ticks:99999L for an ominous_item_spawner
@@ -100,7 +101,7 @@ function keepMoving (server, mob, how) {
 run(async () => {
   const { values } = cli(USAGE, {
     task: { type: 'string' }, slot: { type: 'string' }, clients: { type: 'string', default: '1.19.4,1.20.1,1.21.1,1.21.4,1.21.8' }, players: { type: 'string', default: '10' },
-    mob: { type: 'string', default: 'copper_golem' }, wears: { type: 'string' }, data: { type: 'string' }, moves: { type: 'string' }, config: { type: 'string', default: '' }, mobs: { type: 'string', default: '32' }, rows: { type: 'boolean' }, later: { type: 'boolean' }, water: { type: 'boolean' }, chests: { type: 'boolean', default: false }, before: { type: 'string' }, shown: { type: 'string', default: '0,32,32,0' }, seconds: { type: 'string', default: '30' },
+    mob: { type: 'string', default: 'copper_golem' }, wears: { type: 'string' }, data: { type: 'string' }, moves: { type: 'string' }, config: { type: 'string', default: '' }, mobs: { type: 'string', default: '32' }, rows: { type: 'boolean' }, walk: { type: 'boolean' }, later: { type: 'boolean' }, water: { type: 'boolean' }, chests: { type: 'boolean', default: false }, before: { type: 'string' }, shown: { type: 'string', default: '0,32,32,0' }, seconds: { type: 'string', default: '30' },
     plugin: { type: 'string' }, calcite: { type: 'string' }, out: { type: 'string' }, 'log-dir': { type: 'string' }
   })
   const [players, mobs, seconds] = [values.players, values.rows ? values.players : values.mobs, values.seconds].map(Number)
@@ -140,6 +141,7 @@ run(async () => {
       for (const version of values.clients.split(',')) {
         const all = []
         const rowing = []
+        let walking = false
         let still = null
         try {
           for (let n = 0; n < players; n++) {
@@ -155,6 +157,10 @@ run(async () => {
           if (values.rows) {
             await server.order('kill @e[type=!player]')
             for (const [n, { client }] of all.entries()) rowing.push(await sitDown(server, client, values.mob, n))
+          }
+          walking = values.walk
+          for (const { client } of all) {
+            (async () => { for (let way = 1; walking; way = -way) await client.walkTo(way * (WIDE - 2), WIDE + 2.5, () => !walking) })().catch(() => {})
           }
           if (values.moves) still = keepMoving(server, values.mob, values.moves)
           // What a join takes isn't what is asked here.
@@ -177,6 +183,7 @@ run(async () => {
           console.log(`${version}${values.before ? `, ${build}` : ''}, ${shown} shown at most: ${row.micros} µs of a tick for each player (${row.p99} ms for all in the slowest of a hundred, a whole tick ${row.whole} ms), ${row.spawned} entities and ${row.packets} packets a second each`)
         } finally {
           await still?.()
+          walking = false
           for (const one of rowing) clearInterval(one)
           for (const { client } of all) await client.quit().catch(() => {})
           await sleep(1500)
