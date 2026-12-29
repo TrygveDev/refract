@@ -9,6 +9,7 @@ import { chatKeyService } from '../lib/chat-keys.js'
 import { cli, run, writeJson } from '../lib/cli.js'
 import { FLAT_LAYERS, startCalcite } from '../lib/backend.js'
 import { translationFaults } from '../lib/e2e.js'
+import { ownWords } from '../lib/own-words.js'
 import { cacheRoot, repoRoot } from '../lib/paths.js'
 import { portsFor, taskFrom } from '../lib/ports.js'
 import { ownPack, serveOwn } from '../lib/real-client/packs.js'
@@ -161,7 +162,7 @@ run(async () => {
           const text = `hello ${name} ${randomBytes(4).toString('hex')}`
           say(text)
           if (signed && protocol <= UNSIGNED) {
-            if (!await until(() => heard.some(t => t.includes('requires signed chat')), 5000)) return 'they were not told why nobody hears them'
+            if (!await until(() => heard.some(t => t.includes(ownWords('chat.disabled.missingProfileKey'))), 5000)) return 'they were not told why nobody hears them'
             heard.length = 0
             return said(server, new RegExp(text)) ? 'the server heard them' : null
           }
