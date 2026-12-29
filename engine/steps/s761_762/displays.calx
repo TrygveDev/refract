@@ -74,7 +74,7 @@ const RANKED_EVERY: i64 = 20
 /// A stand takes so many ticks to a new place by itself, and something that is to go farther than so many blocks is there at once.
 const MOST_BY_ITSELF: i32 = 3
 const FARTHEST: f64 = 64.0
-/// How far off a stand may be, squared, that begins to wear something.
+/// How far off a stand may be, squared, that begins to wear or to say something.
 const NEAR: f64 = 0.01
 
 /// What entity type `kind` displays, if anything.
@@ -496,8 +496,7 @@ fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Err
     }
     if let Form.Worn(small) = form {
         let at = shown.wearer(small).0
-        let elsewhere = if let old = shown.stood { away(old, at) > NEAR } else { false }
-        if (if shown.wears { small != shown.stance.small } else { elsewhere }) and shown.vehicle == none and shown.riders.is_empty() { try another(mut ctx, entity, mut shown, at) }
+        if (if shown.wears { small != shown.stance.small } else { is_off(shown, at) }) and shown.vehicle == none and shown.riders.is_empty() { try another(mut ctx, entity, mut shown, at) }
         let had = shown.stance
         var stance = shown.to_stand(had, small, ctx.now())
         if not go(mut ctx, entity, mut shown, at, stance.faces) { stance.faces = had.faces }
@@ -575,7 +574,8 @@ fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, wants: bool, changed
     }
     let seat = n == 1usize and wanted[0] == ""
     let first = if seat { shown.at } else { shown.line(0usize, n) }
-    let moved = shown.vehicle == none and (n != had or shown.stood != some(first))
+    if blank and not seat and shown.vehicle == none and shown.riders.is_empty() and is_off(shown, first) { try another(mut ctx, entity, mut shown, first) }
+    let moved = shown.vehicle == none and ((n != had and not blank) or shown.stood != some(first))
     let from = if shown.is_moving() and n == had { shown.stood } else { none }
     if from != none and moved and ctx.now() - shown.went < EVERY { return }
     if from != none { shown.went = ctx.now() }
@@ -598,8 +598,11 @@ fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, wants: bool, changed
     shown.lines = wanted
 }
 
-// The first stand goes and comes again at `at`, where it is to begin to wear something, or to be of the other size, whose head is half a block higher or lower. A stand that is told another place takes three ticks to get
-// there, and what it wears would hang in the wrong one until then.
+// Whether the first stand is too far from `at` to begin to show something there.
+fn is_off(shown: Shown, at: Vec3) -> bool { return if let old = shown.stood { away(old, at) > NEAR } else { false } }
+
+// The first stand goes and comes again at `at`, where it is to begin to wear or to say something, or to be of the other size, whose head is half a block higher or lower. A stand that is told another place takes three ticks to get
+// there, and what it shows would hang in the wrong one until then.
 fn another(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, at: Vec3) ! Error {
     destroy(mut ctx, [entity])
     try stand(mut ctx, entity, shown.uuid, at)

@@ -397,7 +397,7 @@ fn stand(entity: i32, uuid: String, y: f64) -> String {
     return cb("spawn_entity", "{at[0usize..(at.len() - 20usize)]}00808000000000000000")
 }
 
-// Stand 8 goes and comes again there, where it begins to wear something.
+// Stand 8 goes and comes again there, where it begins to wear or to say something.
 fn again(x: f64, y: f64, z: f64) -> List<String> {
     var at = Writer.new()
     for n in [x, y, z] { at.f64(n) }
@@ -447,7 +447,9 @@ fn a_text_display_is_an_invisible_stand_for_each_line() {
     // While it has no text the stand is where the display is, for who may sit on it. Then one line: the
     // middle of a display's letters is 0.15 up, a name's 0.4.
     assert(down(mut t, "spawn_entity", spawned(8, same, "64", 70.0)) == [stand(8, same, 70.0), named(8, String(), true)])
-    assert(down(mut t, "entity_metadata", data_of(8, text_entry("\"Shop\""))) == [moved_to(8, 69.75), named(8, words("Shop"), false)])
+    var shop_is = again(10.0, 69.75, 5.0)
+    shop_is.push(named(8, words("Shop"), false))
+    assert(down(mut t, "entity_metadata", data_of(8, text_entry("\"Shop\""))) == shop_is)
     // Two: the first moves up, the second gets a stand where the first was. Its scale and its width
     // don't change a line that has room.
     let two = down(mut t, "entity_metadata", data_of(8, text_entry("\"Shop\\nOpen\"")))
@@ -498,6 +500,8 @@ fn a_line_never_takes_the_place_of_what_a_plugin_shows() {
         var out = down(mut t, "spawn_entity", spawned(entity, "11".repeat(16usize), "64", 70.0))
         out.extend(down(mut t, "entity_metadata", data_of(entity, text_entry(text))))
         for packet in out {
+            // Its first stand may go and come again.
+            if packet == cb("entity_destroy", "01{varint(entity)}") { there.remove(entity) }
             if not packet.starts_with(cb("spawn_entity", "")) { continue }
             var r = Reader.new(from_hex(packet[cb("spawn_entity", "").len()..packet.len()]))
             let its = r.varint()!
