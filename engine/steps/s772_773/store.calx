@@ -110,8 +110,9 @@ pub struct Figure {
     /// What shows over it: the lower one is at the height of a name, and the other a line higher.
     pub lower: Plate? = none
     pub upper: Plate? = none
-    /// What shows the name above the line in a game without click areas.
-    pub perch: Perch? = none
+    /// What shows the line in a game without click areas, if that isn't the figure's own name, and what shows the name above it.
+    pub below: Perch? = none
+    pub above: Perch? = none
 }
 
 /// What shows a name over a figure: which entity, what it says, a component, whether that shows, and whether it is dim, as the client knows it.
@@ -130,8 +131,8 @@ pub struct Plate {
     pub high: f32
 }
 
-/// The name above the line of a figure: potion clouds without anything in them, the first of which rides the figure and each other one that before it. The name is that of a stand nobody
-/// sees, which rides the last of them, or of that one itself.
+/// A name over a figure without a click area: potion clouds without anything in them, the first of which rides the figure and each other one that before it. The name is that of a stand nobody
+/// sees, which rides the last of them, or the figure if there is none, or of the last cloud itself.
 pub struct Perch {
     pub label: Label
     pub clouds: List<i32>

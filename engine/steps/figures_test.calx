@@ -170,12 +170,13 @@ fn a_figure_that_crouches_does_so_before_poses() {
         _ = down(mut t, client, "entity_metadata", fire)
         var pose = Writer.new()
         pose.raw([u8.wrap(ENTITY), 6, 20, 5, 0xff])
-        let crouched = first(down(mut t, client, "entity_metadata", pose), "entity_metadata")
+        // What has its name is told more.
+        let crouched = about(all(down(mut t, client, "entity_metadata", pose), "entity_metadata"), "05")
         let flags = if client == 47 { "0500037f" } else { "05000003ff" }
         assert(crouched == flags, "{client}: {crouched}")
         var out = Writer.new()
         out.raw([u8.wrap(ENTITY), 0, 0, 0, 0xff])
-        let stays = first(down(mut t, client, "entity_metadata", out), "entity_metadata")
+        let stays = about(all(down(mut t, client, "entity_metadata", out), "entity_metadata"), "05")
         assert(stays == (if client == 47 { "0500027f" } else { "05000002ff" }), "{client}: {stays}")
     }
 }
@@ -285,7 +286,7 @@ fn removed(got: List<Packet>) -> List<i32> {
 @test
 fn a_game_without_areas_has_the_line_as_the_figures_name_and_the_name_on_clouds() {
     let (low, high, name) = (id_of(PLATE_ID), id_of(PLATE_ID + 1), id_of(PLATE_ID + 2))
-    for client in [107, 110, 340, 404, 477, 498, 578, 754, 758, 760, 761] {
+    for client in [573, 578, 754, 758, 760, 761] {
         var t = translator(client)
         up(mut t, client, "position_look", stand(2.5, 180.0))
         let got = put_up(mut t, client, "Bo")
@@ -307,28 +308,74 @@ fn a_game_without_areas_has_the_line_as_the_figures_name_and_the_name_on_clouds(
         assert(numbers(first(ridden, "set_passengers")) == [ENTITY, 2, 9, PLATE_ID] and first(ridden, "teams").contains(sent("never")) and has(ridden, "entity_metadata"), "{client}")
         let left = board(mut t, client, [])
         assert(first(left, "set_passengers") == "0501{low}" and first(left, "teams").contains(sent("One")) and has(left, "entity_metadata"), "{client}")
-        // One that crouches is lower. There a single cloud lifts the name, or has it itself.
+        // One that crouches is lower. There a single cloud has the name itself.
         let crouches = says(mut t, client, "061405")
         assert(removed(crouches) == [PLATE_ID, PLATE_ID + 1, PLATE_ID + 2], "{client}: {all(crouches, "entity_destroy")}")
-        let (cloud, over) = (id_of(PLATE_ID + 3), id_of(PLATE_ID + 4))
+        let cloud = id_of(PLATE_ID + 3)
+        let seats = all(crouches, "set_passengers")
+        assert(seats == ["0501{cloud}"] and about(all(crouches, "entity_metadata"), cloud).contains(sent("Bo")), "{client}: {seats}")
+        // All of it goes with the figure.
+        var gone = Writer.new()
+        gone.raw([1, u8.wrap(ENTITY)])
+        let last = removed(down(mut t, client, "entity_destroy", gone))
+        assert(last.contains(PLATE_ID + 3), "{client}: {last}")
+    }
+    // 1.8 has no clouds. And who is far away reads no line, so the name is the figure's own.
+    for client in [47, 578, 761] {
+        var t = translator(client)
+        if client == 47 { up(mut t, client, "position_look", stand(2.5, 180.0)) }
+        let got = put_up(mut t, client, "Bo")
+        assert(not has(got, "set_passengers") and not has(got, "attach_entity") and first(got, if client == 47 { "scoreboard_team" } else { "teams" }).contains(sent("Bo")), "{client}")
+    }
+}
+
+@test
+fn a_game_that_draws_a_crouching_name_faint_has_both_on_clouds() {
+    var its: List<String> = []
+    for i in 0..9 { its.push(id_of(PLATE_ID + i)) }
+    for client in [107, 110, 340, 404, 477, 498] {
+        var t = translator(client)
+        up(mut t, client, "position_look", stand(2.5, 180.0))
+        let got = put_up(mut t, client, "Bo")
+        // The figure's own name never shows. The list of players has it.
+        assert(first(got, "teams").contains(sent("never")) and first(got, "teams").contains(sent("Bo")), "{client}: {first(got, "teams")}")
+        // A cloud has the line, and a stand on two more the name.
+        assert(all(got, "set_passengers") == ["{its[1]}01{its[2]}", "{its[2]}01{its[3]}", "0502{its[0]}{its[1]}"], "{client}: {all(got, "set_passengers")}")
+        let told = all(got, "entity_metadata")
+        assert(about(told, its[0]).contains(sent("NPC")) and about(told, its[3]).contains(sent("Bo")), "{client}: {told}")
+        // Another line, which may be long, is told to that cloud and to nobody else.
+        let another = says(mut t, client, "13060108002A41206c696e652074686174206973206120676f6f64206465616c206c6f6e676572207468616e2033322e")
+        assert(another.len() == 1usize and about(all(another, "entity_metadata"), its[0]).contains(sent("longer than 32.")), "{client}")
+        // Without a line the name is where the line was.
+        let bare = all(says(mut t, client, "130600"), "entity_metadata")
+        assert(bare.len() == 2usize and about(bare, its[0]).contains(sent("Bo")) and about(bare, its[3]).starts_with("{its[3]}03"), "{client}: {bare}")
+        _ = says(mut t, client, "1306010800034F6E65")
+        // Nobody reads either over one who is ridden, and the team has nothing to do with that.
+        let ridden = board(mut t, client, [9])
+        assert(numbers(first(ridden, "set_passengers")) == [ENTITY, 3, 9, PLATE_ID, PLATE_ID + 1] and not has(ridden, "teams") and all(ridden, "entity_metadata").len() == 2usize, "{client}")
+        let left = board(mut t, client, [])
+        assert(numbers(first(left, "set_passengers")) == [ENTITY, 2, PLATE_ID, PLATE_ID + 1] and all(left, "entity_metadata").len() == 2usize, "{client}")
+        // One that crouches is lower. Before 1.14 a stand has the line and one on a cloud the name. From then on such a one is so low that they stay as they are.
+        let crouches = says(mut t, client, "061405")
         let seats = all(crouches, "set_passengers")
         if client < 477 {
-            assert(seats == ["{cloud}01{over}", "0501{cloud}"], "{client}: {seats}")
+            assert(removed(crouches) == [PLATE_ID, PLATE_ID + 1, PLATE_ID + 2, PLATE_ID + 3], "{client}: {all(crouches, "entity_destroy")}")
+            assert(seats == ["{its[5]}01{its[6]}", "0502{its[4]}{its[5]}"], "{client}: {seats}")
+            let now = all(crouches, "entity_metadata")
+            assert(about(now, its[4]).contains(sent("One")) and about(now, its[6]).contains(sent("Bo")), "{client}: {now}")
         } else {
-            assert(seats == ["0501{cloud}"] and about(all(crouches, "entity_metadata"), cloud).contains(sent("Bo")), "{client}: {seats}")
+            assert(seats.is_empty() and removed(crouches).is_empty(), "{client}: {seats}")
         }
         // All of it goes with the figure.
         var gone = Writer.new()
         gone.raw([1, u8.wrap(ENTITY)])
         let last = removed(down(mut t, client, "entity_destroy", gone))
-        assert(last.contains(PLATE_ID + 3) and last.contains(PLATE_ID + 4) == (client < 477), "{client}: {last}")
-    }
-    // 1.8 has no clouds. And who is far away reads no line, so the name is the figure's own.
-    for client in [47, 340, 578, 761] {
-        var t = translator(client)
-        if client == 47 { up(mut t, client, "position_look", stand(2.5, 180.0)) }
-        let got = put_up(mut t, client, "Bo")
-        assert(not has(got, "set_passengers") and not has(got, "attach_entity") and first(got, if client == 47 { "scoreboard_team" } else { "teams" }).contains(sent("Bo")), "{client}")
+        let of_it = if client < 477 { [PLATE_ID + 4, PLATE_ID + 5, PLATE_ID + 6].to_list() } else { [PLATE_ID, PLATE_ID + 1, PLATE_ID + 2, PLATE_ID + 3].to_list() }
+        for id in of_it { assert(last.contains(id), "{client}: {last}") }
+        // Who is far away reads the name alone, where a name is.
+        var far = translator(client)
+        let seen = put_up(mut far, client, "Bo")
+        assert(all(seen, "set_passengers") == ["0501{its[0]}"] and about(all(seen, "entity_metadata"), its[0]).contains(sent("Bo")), "{client}: {all(seen, "set_passengers")}")
     }
 }
 
