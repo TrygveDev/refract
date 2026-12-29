@@ -25,7 +25,7 @@
     { "stand": [6.5, 0, 20.5], "look": [6.5, 0.3, 4.5] }, { "wait": 900 }, { "shot": "from 16 blocks" },
     { "stand": [6.5, 0, 52.5], "look": [6.5, 0.3, 4.5] }, { "wait": 900 }, { "shot": "from 48 blocks" },
     { "stand": [6.5, 0, 76.5], "look": [6.5, 0.3, 4.5] }, { "wait": 900 }, { "shot": "from 72 blocks" },
-    { "command": "give {player} minecraft:dried_ghast 2" }, { "stand": [5.5, 0, 8.6], "look": [5.5, 0, 7.0] }, { "wait": 900 }, { "record": "one is put down", "marks": "C>S play block_place" }, { "right": 80 }, { "wait": 900 }, { "cut": true }, { "expect": "block 5 -60 6 dried_ghast" },
+    { "command": "give {player} minecraft:dried_ghast 2" }, { "stand": [5.5, 0, 8.6], "look": [5.5, 0, 6.5] }, { "wait": 900 }, { "record": "one is put down", "marks": "C>S play block_place" }, { "right": 80 }, { "wait": 900 }, { "cut": true }, { "expect": "block 5 -60 6 dried_ghast" },
     { "stand": [5.5, 0, 8.6], "look": [5.5, 0.3, 6.5] }, { "wait": 700 }, { "record": "it is dug", "marks": "S>C play block_change" }, { "left": 80 }, { "wait": 900 }, { "cut": true }, { "expect": "block 5 -60 6 air" },
     { "stand": [8.5, 0.625, 4.5], "look": [8.5, 0.4, 9.5] }, { "wait": 900 }, { "shot": "the player stands on it" }, { "expect": "entity {player} at {player} if block ~ ~-0.1 ~ dried_ghast" }
   ]
