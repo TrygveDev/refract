@@ -200,7 +200,7 @@ packets. What is left:
   - Golden dandelions, heavy cores, sulfur spikes and pale moss have a real block of their form there, which a picture over it would have to hide. No game before 1.19.4 has displays, so that is an item frame or an armor stand for each one near by. From 1.18.2 down so do mud and some ages
     of carrots, potatoes and nether wart, and from 1.16.5 down a moss carpet.
   - A decorated pot could be a cactus, up to 1.19.2 a shelf mushroom a lightning rod, a pale moss block on 1.15 to 1.18.2 leaves, and a pale oak sapling up to 1.15.2 another sapling. All of these have states to spare.
-  - Brushes, goat horns and bundles could be a shield with another look, as that is held up too. *Not tried.*
+  - A brush could be a shield with another look, as goat horns and bundles are since. But a shield goes up wherever you click, and slows the player down, where a brush does nothing in the air. *Not tried.*
   - What is put down once could be a sapling at the click, as from 1.19.4 on. A spyglass, a bucket of powder snow and wolf armor could be something that goes one to a slot, or wears.
   - A chorus plant in 2 of its 64 states up to 1.16.1, and a vine on all five sides up to 1.15.2, are states that are lent to others.
   A single wildflower lies over a pink petal for who is near, and pale moss over a moss carpet if it lies flat or has one low side. Under two to four wildflowers a third to a half of the petals' dots would show (*measured* in Mojang's models). Other pale moss that climbs is still a sugar cane, which breaks at one click: more than half of the clicks on it would go past a carpet.
