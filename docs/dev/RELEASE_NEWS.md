@@ -43,6 +43,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.19.4 to 1.20.4, the pack shows wind charges from players and breezes with the wind swirling inside.** They fly as expected and are as easy to hit back as on 26.4. Through 1.20.2 you used to see shulker bullets.
 - **With the pack, hanging signs show the right wood for pale oak and poplar on 1.19.4 and cherry on 1.19.3.** Signs hanging on walls keep their text visible from ten blocks away.
 - **On 1.19.3 to 26.2, you bump into a shelf mushroom with the pack.** You used to walk right through it. Clicks also hit it more often. Through 1.20.2, an oxidized copper trapdoor now opens as soon as you click it.
+- **On 1.19.3 to 26.2, a shelf mushroom is there as soon as you place it, with the pack.** It used to appear after the server responded, and a torch in your off hand swung first.
 - **On 1.13 to 26.2, you lie the right way in a straw bed with the pack.** You used to lie across it with your head on the ground, and always looked south. While somebody sleeps in one, the half under their head is a yellow bed.
 - **On 1.20.3 to 26.2, a click on a straw bed no longer opens and shuts a trapdoor for a moment with the pack.** You also break the bed as fast as you should.
 - **You hear and see it when you break a dried ghast through 1.21.5, resin through 1.21.3, a decorated pot through 1.19.3 or an azalea through 1.16.5.** They used to vanish without a sound or a crumb. A pot you break by hand no longer sounds like one a tool smashes.
