@@ -1,13 +1,16 @@
 // docs/BLOCK_LOOKS.md: which newer blocks each older game with a pack shows as they are, which it can't, and why.
 import { WHY } from './match.js'
+import { unseen } from './unseen.js'
 
-/** What `made.json` keeps of what blocks.js chose for one version. */
+/** What `made.json` keeps of what blocks.js chose for one version. `unseen` names the blocks that are right by showing nothing, which needs no pack. */
 export function counts ({ missing, shown, left, spare, free }) {
+  const none = left.filter(l => l.why === 'same' && unseen(l.block)).map(l => l.block.name)
   return {
     missing: missing.length,
     shown: shown.length,
     coats: left.filter(l => l.coat).length,
     left: Object.fromEntries(Object.keys(WHY).map(why => [why, left.filter(l => l.why === why && !l.coat).length]).filter(([, n]) => n)),
+    ...none.length ? { unseen: none } : {},
     spare: spare.length,
     used: spare.length - free.length
   }
