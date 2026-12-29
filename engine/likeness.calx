@@ -156,7 +156,8 @@ const DRIFTS: f64 = 1.0
 /// How far the legs of a young mob come in a tick at most, where a round is 9.4 of these: seven ticks.
 const QUICKEST: f64 = 1.35
 
-/// The kinds of packets that are alike (`alike.calx`). Those that show a model have three for each number, from `MODELS` on.
+/// The kinds of packets that are alike (`alike.calx`). Those that show a model have four for each number, from `MODELS` on: a new display that shows it, one of a mob that
+/// is hurt, one that shows it again, and a new one that shines, as a glow squid is dark with the same models.
 const SPAWNS: i32 = 1
 const SEATS: i32 = 2
 const GOES: i32 = 3
@@ -1762,7 +1763,7 @@ impl Likenesses {
                 item(mut w, m.how, p.number, WHITE)
             }
             w.u8(END)
-            out.push(told(if p.number == INSIDE { 0 } else { MODELS + 3 * (p.number - MOB_BASE) }, self.metadata, w, [number(0usize), floats(from), NONE]))
+            out.push(told(if p.number == INSIDE { 0 } else { MODELS + 4 * (p.number - MOB_BASE) + (if p.shines { 3 } else { 0 }) }, self.metadata, w, [number(0usize), floats(from), NONE]))
         }
         for (n, k) in b.hands.enumerate() {
             // The steps have to know of this display too.
@@ -1957,7 +1958,7 @@ impl Likenesses {
             w.varint(p.id)
             item(mut w, m.how, model, if mixes { RED } else { WHITE })
             w.u8(END)
-            out.push(told(MODELS + 3 * (model - MOB_BASE) + (if mixes { 1 } else { 2 }), self.metadata, w, [number(0usize), NONE, NONE]))
+            out.push(told(MODELS + 4 * (model - MOB_BASE) + (if mixes { 1 } else { 2 }), self.metadata, w, [number(0usize), NONE, NONE]))
         }
     }
 

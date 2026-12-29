@@ -57,6 +57,10 @@ pub const HEAD: usize = 2 * MOST
 /// How many kinds are known at most. A town has some dozens, a newer mob three for each of its parts, and a pack a thousand.
 const KINDS: usize = 512
 
+/// What a kind of packet goes by: which step sends it, as what packet, and a number of that step's own. A display that shows a model and a stand that wears one count
+/// theirs from different places, and would meet if the packet didn't belong to it. A game can't read what is filled into the form of another packet.
+pub fn form_of(node: usize, id: i32, kind: i32) -> i64 { return (i64.wrap(node) << 48) | (i64(id) << 32) | i64(kind) }
+
 /// What the queue has: where the places are, and the body.
 pub fn put(body: Writer, places: [Place; 3], bytes: mut List<u8>) {
     for (kind, at) in places {
