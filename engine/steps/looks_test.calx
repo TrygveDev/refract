@@ -2383,7 +2383,7 @@ fn there_and_back(rig: mut Rig, item: i32, patch: str = "0000", slot: i32 = HELD
 }
 
 // A stack as a creative client sends it from 1.21.5 on: each component with its length in front.
-// Refract gives a stack only NBT, how many go in a slot, what a newer weapon does, what it looks like when worn, a dye that isn't told of, and a model's name,
+// Refract gives a stack only NBT, how many go in a slot, what a newer weapon does, what it looks like when worn, a dye that isn't told of, how a block is put down, and a model's name,
 // which is longer than NBT has kinds of tags. A test gives it wear and a trim.
 fn with_lengths(stack: List<u8>, client: i32) -> List<u8> ! Error {
     var r = Reader.new(stack.copy())
@@ -2422,6 +2422,10 @@ fn with_lengths(stack: List<u8>, client: i32) -> List<u8> ! Error {
                 one.bool(try r.bool())
                 one.varint(try r.varint())
             }
+        } else if first == 1 or first == 4 {
+            // How a shelf mushroom is to be put down: names, each with its value.
+            one.varint(try r.varint())
+            for _ in 0..2 * i32(first) { one.string(try r.string(MAX_STRING), MAX_STRING) }
         } else if first > 12 {
             one.string(try r.string(MAX_STRING), MAX_STRING)
         } else {
@@ -3333,8 +3337,8 @@ fn a_shelf_mushroom_goes_as_the_open_trapdoor_that_it_is_as_a_block() ! Error {
             let (real, same) = try there_and_back(mut rig, IRON_TRAPDOOR_ITEM)
             assert((try item_in(real, client)) == trapdoor and not to_hex(real).contains(hex_text("powered")) and same == untouched(IRON_TRAPDOOR_ITEM), "{client}: {to_hex(real)}")
             // One of a data pack that says itself what it puts down still says so.
-            let (_, own) = try there_and_back(mut rig, SHELF_MUSHROOM_ITEM, OLDER)
-            assert(own == untouched(SHELF_MUSHROOM_ITEM, OLDER), "{client}: {own}")
+            let (_, older) = try there_and_back(mut rig, SHELF_MUSHROOM_ITEM, OLDER)
+            assert(older == untouched(SHELF_MUSHROOM_ITEM, "01004f0701036167650131"), "{client}: {older}")
         }
     }
 }

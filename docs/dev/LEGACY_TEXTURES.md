@@ -807,6 +807,11 @@ carpet, which looks like one, but which the game lays down by itself until the s
 that one to the server, and 16 go in a slot. When the pack comes late, or goes because the server sends one of its own, every stack is sent again and changes with it. A creative player's saved hotbar can have stacks from
 a visit with the pack, so what a client sends in creative mode is read with the pack's looks even if it has no pack.
 
+A shelf mushroom goes as an iron trapdoor from 1.19.3 on, which is what the pack shows the block as. The newest game puts a mushroom at the first full side in the way the player looks, facing away from it, and the older one does
+the same with a trapdoor for the side that was clicked (`ShelfMushroomBlock.getStateForPlacement`, 26.4.1 jar, and `TrapDoorBlock.getStateForPlacement`, 1.19.3 to 26.2 jars). A trapdoor would be shut, so the item says how the block is to be: open and at the top, with a
+signal, as `minecraft:block_state` from 1.20.5 on and as `BlockStateTag` before (`ON_A_WALL` in [`items.calx`](../../engine/steps/s777_778/items.calx)). The game gives the block that as soon as it is down, before anything is drawn (`BlockItem.place`), so the mushroom is there at the click, and the arm moves.
+Without that the item was a rabbit hide, which the game does nothing with. `placed-as.test.js` holds the item to the state the pack has for the block.
+
 From 1.9 to 1.13.2 a model can only go by how worn a stack is, and only for an item that wears out. So an item
 goes as another that does wear out, its *base*, with a number of its own
 ([`worn.js`](../../tools/textures/worn.js), [`worn.calx`](../../engine/textures/worn.calx)):

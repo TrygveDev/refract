@@ -41,7 +41,7 @@ const CLICKS = [
   { item: 'lantern', on: 'grass_block', above: 'lantern' },
   { item: 'candle', on: 'grass_block', above: 'candle' },
   { item: 'stone', on: 'grass_block', above: 'stone' },
-  // No game up to 26.2 knows this one as a block.
+  // No game up to 26.2 knows this one as a block. With the pack it goes as one from 1.19.3 on.
   { item: 'shelf_mushroom', on: 'stone', side: WEST, above: 'shelf_mushroom' },
   { item: 'copper_axe', on: 'oak_log', becomes: 'stripped_oak_log' },
   { item: 'copper_shovel', on: 'grass_block', becomes: 'dirt_path' },
