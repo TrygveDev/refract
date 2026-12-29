@@ -6,6 +6,7 @@ import { LID, MOST_USES, modelOf, shownOn, sideOf, stateText, turnsOf, wayOf } f
 import { below } from '../../../../../tools/textures/mappings.js'
 import { turned } from '../../../../../tools/textures/states.js'
 import { shapesOf } from '../../../../../tools/blocks/shapes.mjs'
+import { sentAs } from '../../block-acts.js'
 import { off } from '../../real-client/clicks.js'
 import { at, spot } from '../context.js'
 import { listen } from '../entities.js'
@@ -103,8 +104,8 @@ export default {
     const numberOf = id => protocol < 393 && /_(head|skull)\[(?!.*facing)/.test(stateText(id)) ? own[id] | 1 : own[id]
     // Before 1.13 the tables have an item's number and its damage as one.
     const goesAs = wears.map(id => below(protocol, 'item')[id]).map(id => protocol < 393 ? id >> 4 : id)
-    // A stand-in that lends itself to another block is shown as a state just like it.
-    const usual = new Map([...looks, ...real])
+    // Some go as another block than the mappings say, such as a sulfur spike as a sandstone wall. A stand-in that lends itself to another block is shown as a state just like it.
+    const usual = new Map([...sentAs(protocol), ...looks, ...real])
     const places = {
       sides: new Map(coats.flatMap(c => c.states.flat().map(m => [c.model + modelOf(m), sideOf(m)]))),
       hinges: new Map(coats.flatMap(c => c.states.flatMap((models, i) => models.filter(m => wayOf(m) === LID).map(m => [c.model + modelOf(m), hinged(c.first + i)]))))

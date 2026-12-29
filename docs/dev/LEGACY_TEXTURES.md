@@ -315,7 +315,7 @@ stand-in's place as long as the coat is there, and the stand-in again when the c
   From 1.17 on dripstone itself lies under the sulfur spikes.
 - **A wall or a pane that stands alone, that is lent** although a real one can be there (`ALONE` in `under.js`), for the games that have nothing else as thin. From 1.14 to 1.16.5 a wall of red nether bricks lies under
   icicles, and in water one of end stone bricks under dripstone and one of red sandstone under sulfur spikes. From 1.13 to 1.15.2 a brown pane lies under chains of iron, and up to 1.16.1 a magenta one under those of copper.
-  A real one that stands alone has a coat of its own over it (`owners`), so it looks as ever near the player. Farther off than 64 blocks, or past the nearest 512, it is of nether bricks, sandstone or granite, or a gray or purple pane.
+  A real one that stands alone has a coat of its own over it (`owners`), so it looks as ever near the player. Farther off than 64 blocks, or past the nearest 512, it is of nether bricks, sandstone or granite, or a gray or purple pane. Up to 1.15.2 its glass is darker from most sides, because those games draw both sides of what is worn, so one looks through it twice.
   Those joined to anything are never lent. The game joins a lent one by itself to what the player puts down beside it, and the engine has it sent again then (`turns`).
 - **A plant of chorus with an arm to each side**, from 1.13 to 1.16.1, for a chain that lies (`lentBeams`). It is as long as the block and 3.5 pixels thicker than the chain on each side, so one stands a quarter of a block too high on it. No
   plant grows like that. In water there is none, so there the pane stands under the chain, and the server is told that who walks into the ends of the chain stands beside it.
