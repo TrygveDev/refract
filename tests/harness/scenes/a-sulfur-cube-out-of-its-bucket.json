@@ -1,0 +1,47 @@
+{
+  "commands": [
+    "difficulty peaceful",
+    "time set noon",
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "kill @e[type=!player]",
+    "gamemode survival {player}",
+    "clear {player}",
+    "fill -4 -61 -4 40 -61 8 smooth_stone",
+    "fill 11 -61 1 15 -61 5 water",
+    "fill 18 -60 3 22 -58 3 stone_bricks",
+    "item replace entity {player} hotbar.0 with sulfur_cube_bucket",
+    "item replace entity {player} hotbar.1 with sulfur_cube_bucket",
+    "item replace entity {player} hotbar.2 with sulfur_cube_bucket",
+    "item replace entity {player} hotbar.3 with sulfur_cube_bucket",
+    "item replace entity {player} hotbar.4 with bucket 3",
+    "item replace entity {player} inventory.0 with sulfur_cube_bucket"
+  ],
+  "subtitles": true,
+  "steps": [
+    { "wait": 1500 },
+    { "key": "1" }, { "stand": [0.5, 0, 0.5], "look": [0.5, 1.6, 6.5] }, { "wait": 1000 }, { "shot": "in the hand" },
+    { "record": "in the air", "marks": "C>S play use_item" }, { "right": 80 }, { "wait": 700 }, { "cut": 1 },
+    { "expect": "items entity {player} hotbar.0 sulfur_cube_bucket" },
+    { "key": "e" }, { "wait": 900 }, { "shot": "in slots" },
+    { "click": "inventory", "slot": { "main": 0 } }, { "wait": 500 }, { "click": "inventory", "slot": { "hotbar": 3 } }, { "wait": 120 }, { "shot": "one on another" }, { "wait": 500 }, { "shot": "one on another, later" },
+    { "click": "inventory", "slot": { "main": 0 } }, { "wait": 500 }, { "key": "e" }, { "wait": 500 },
+
+    { "stand": [2.5, 0, 0.5], "look": [2.5, 0, 2.8] }, { "wait": 1000 }, { "record": "on the ground", "marks": "C>S play use_item" }, { "right": 80 }, { "shot": "on the ground, at once" }, { "wait": 900 }, { "cut": 1 }, { "shot": "on the ground, a moment later" }, { "hears": "item.bucket.empty_sulfur_cube" },
+    { "expect": "entity @e[type=sulfur_cube,distance=..30]" },
+    { "expect": "items entity {player} hotbar.0 bucket" },
+    { "command": "tp @e[type=sulfur_cube] 0 -200 0" }, { "command": "kill @e[type=sulfur_cube]" }, { "wait": 1500 },
+
+    { "key": "2" }, { "stand": [13.5, 0, 0.5], "look": [13.5, -1, 1.9] }, { "wait": 1200 }, { "record": "on water", "marks": "C>S play use_item" }, { "right": 80 }, { "shot": "on water, at once" }, { "wait": 900 }, { "cut": 1 }, { "shot": "on water, a moment later" }, { "hears": "item.bucket.empty_sulfur_cube" },
+    { "expect": "items entity {player} hotbar.1 bucket" },
+    { "command": "kill @e[type=sulfur_cube]" }, { "wait": 1500 },
+
+    { "key": "3" }, { "stand": [20.5, 0, 0.5], "look": [20.5, 1.6, 3] }, { "wait": 1200 }, { "record": "on a wall", "marks": "C>S play use_item" }, { "right": 80 }, { "shot": "on a wall, at once" }, { "wait": 900 }, { "cut": 1 }, { "shot": "on a wall, a moment later" }, { "hears": "item.bucket.empty_sulfur_cube" },
+    { "expect": "items entity {player} hotbar.2 bucket" },
+    { "command": "kill @e[type=sulfur_cube]" }, { "wait": 1500 },
+
+    { "command": "gamemode creative {player}" }, { "key": "4" }, { "stand": [2.5, 0, 0.5], "look": [2.5, 0, 2.8] }, { "wait": 1500 }, { "right": 80 }, { "wait": 1200 }, { "shot": "in creative mode" }, { "hears": "item.bucket.empty_sulfur_cube" },
+    { "expect": "items entity {player} hotbar.3 sulfur_cube_bucket" },
+    { "expect": "entity @e[type=sulfur_cube,distance=..30]" }
+  ]
+}
