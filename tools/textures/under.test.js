@@ -109,8 +109,9 @@ test('a wall and a pane that stand alone are lent while a game has nothing else 
   const lent = protocol => setAside([], all, id => id + 100, protocol).empty
   const said = protocol => lent(protocol).map(({ carrier: c, of }) => [c.id, c.to, c.as, of.source])
   const [icicles, spike, iron, copper] = [[[3, 5, 103, '^icicle$'], [4, 6, 104, '^icicle$']], [[8, 10, 108, '^sulfur_spike$']], [[13, 14, 113, '^iron_chain$']], [[11, 12, 111, 'copper_chain$']]]
-  // A chain is a block of the game's own from 1.16 on, and copper has one that hangs from 1.16.2 on. From 1.17 on there are rods.
+  // The game has a chain from 1.16 on, and one that lies from 1.16.2 on. From 1.17 on there are rods.
   assert.deepEqual([404, 578, 736, 754, 755].map(said), [[...iron, ...copper], [...icicles, ...spike, ...iron, ...copper], [...icicles, ...spike, ...copper], [...icicles, ...spike], []])
+  assert.deepEqual([578, 736].map(protocol => lent(protocol).filter(e => e.of.test('copper_chain')).map(e => e.axis)), [['y'], [undefined]])
   assert.ok(lent(754).every(e => e.carrier.turns && e.carrier.by === 'alone'))
   // A real one lies over itself, as it isn't drawn, and nothing else of its block does.
   const real = (name, ...states) => under(lent(754), { name }, { states })?.as
@@ -131,14 +132,16 @@ test('a real one of what is lent has a coat for the state that is, and for no ot
 test('what is lent for one block lies under that and no other', () => {
   const post = { collision: [[4, 0, 4, 12, 24, 12]], outline: [[4, 0, 4, 12, 16, 12]] }
   const all = [post, post].map((is, id) => ({ id, block: `wall_${id}`, props: {}, wet: false, facts: { class: 'WallBlock', sound: 'any' }, is: { key: id, hard: 0, light: 0, dims: 0, solid: false, ...is } }))
-  const chosen = { states: all, empty: [{ carrier: { ...all[1], as: 9 }, bits: 'block/ice', of: /^icicle$/ }], spare: [], free: [] }
+  const chosen = { states: all, empty: [{ carrier: { ...all[1], as: 9 }, bits: 'block/ice', of: /^icicle$/ }, { carrier: { ...all[1], as: 8 }, bits: 'block/chain', of: /_chain$/, axis: 'y' }], spare: [], free: [] }
   const find = beneath({ client: { has: () => false }, chosen, protocol: 404, down: [0, 0, 1] })
   const none = { north: 0n, south: 0n, west: 0n, east: 0n, up: 0n, down: 0n }
-  const under = (name, wet) => find({ name, facts: { class: 'New', sound: 'any' } }, { is: all[0].is, states: [0], wet, shape: { covers: none } }, { form: { id: -1, spots: [], boxes: [] } })
+  const under = (name, wet, axis) => find({ name, facts: { class: 'New', sound: 'any' } }, { is: all[0].is, states: [0], wet, props: { axis }, shape: { covers: none } }, { form: { id: -1, spots: [], boxes: [] } })
   const found = under('icicle', false)
   assert.deepEqual([found.as, found.carrier.id, found.bits, found.own, found.meant], [9, 1, 'block/ice', true, true])
   assert.ok(!under('icicle', true)?.meant)
   assert.equal(under('other', false), null)
+  // A chain that lies stops who walks against its ends, which a post wouldn't.
+  assert.deepEqual([under('iron_chain', false, 'y').as, under('iron_chain', false, 'x')], [8, null])
 })
 
 /** What a block of a newer game is and what it goes as, and what a client has besides: `own` with [name, what it is], and `empty` ones. */

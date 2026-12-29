@@ -65,8 +65,9 @@ function struckRod (states, newest) {
  * A real one goes as the `like` it that looks most like it, and has a coat of its own over the lent one (`owners`), so it looks as ever while the player is near. The kinds are those one meets least alone, and
  * those of spikes stand in water.
  *
- * It lies under the block `of`, whatever `beneath` would say. The stand-in of a spike is a wall that stands alone already, so the player bumps into it, aims at it and digs it as before. That of a chain is
- * a fence up to 1.15.2 and an iron chain that stands on 1.16 and 1.16.1, whichever way it goes. A pane is as high as a chain, and thinner by half a pixel on each side.
+ * It lies under the block `of`, or under those that go along `axis`, whatever `beneath` would say. The stand-in of a spike is a wall that stands alone already, so the player bumps into it, aims at it and digs it
+ * as before. A chain that hangs is iron bars that stand alone up to 1.15.2 (`sent_as` in engine/textures/alike.calx), which have the body of a pane that does. One that lies has bars with both arms there, and keeps
+ * them: they stop who walks against its ends, and a post wouldn't. On 1.16 and 1.16.1 a copper one is an iron one that hangs, whichever way it goes, so there both have a post now.
  *
  * Such a game joins it to what the player puts down beside it, by itself, and the engine has it sent again then (`turns`).
  */
@@ -74,14 +75,15 @@ const ALONE = [
   { of: /^icicle$/, block: 'red_nether_brick_wall', like: 'nether_brick_wall', bits: ICE, from: 477, until: 754 },
   { of: /^pointed_dripstone$/, wet: true, block: 'end_stone_brick_wall', like: 'sandstone_wall', bits: 'block/dripstone_block', from: 477, until: 754 },
   { of: /^sulfur_spike$/, wet: true, block: 'red_sandstone_wall', like: 'granite_wall', bits: 'block/sulfur', from: 477, until: 754 },
-  { of: /^iron_chain$/, block: 'brown_stained_glass_pane', like: 'gray_stained_glass_pane', bits: 'block/iron_chain', from: 393, until: 578 },
-  { of: /copper_chain$/, block: 'magenta_stained_glass_pane', like: 'purple_stained_glass_pane', bits: 'block/copper_chain', from: 393, until: 736 }
+  { of: /^iron_chain$/, axis: 'y', block: 'brown_stained_glass_pane', like: 'gray_stained_glass_pane', bits: 'block/iron_chain', from: 393, until: 578 },
+  { of: /copper_chain$/, axis: 'y', block: 'magenta_stained_glass_pane', like: 'purple_stained_glass_pane', bits: 'block/copper_chain', from: 393, until: 578 },
+  { of: /copper_chain$/, block: 'magenta_stained_glass_pane', like: 'purple_stained_glass_pane', bits: 'block/copper_chain', from: 735, until: 736 }
 ]
 function lentAlone (states, newest, protocol) {
   const alone = (name, wet) => states.find(s => s?.block === name && !!s.wet === wet && s.props.up !== 'false' && SIDES.every(side => /^(false|none)$/.test(s.props[side])))
-  return ALONE.filter(({ from, until }) => protocol >= from && protocol <= until).flatMap(({ of, block, like, bits, wet: only }) => [false, true].filter(wet => only === undefined || wet === only).flatMap(wet => {
+  return ALONE.filter(({ from, until }) => protocol >= from && protocol <= until).flatMap(({ of, axis, block, like, bits, wet: only }) => [false, true].filter(wet => only === undefined || wet === only).flatMap(wet => {
     const [own, twin] = [block, like].map(name => alone(name, wet))
-    return own && twin ? [{ carrier: { ...own, to: twin.id, as: newest(own.id), by: 'alone', turns: true }, bits, of }] : []
+    return own && twin ? [{ carrier: { ...own, to: twin.id, as: newest(own.id), by: 'alone', turns: true }, bits, of, axis }] : []
   }))
 }
 
@@ -192,7 +194,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
     const key = [rest.carrier ? '' : s.line ?? JSON.stringify([s.block, s.props]), s.is.key, s.wet, s.facts.class].join('|')
     if (!kinds.has(key)) kinds.set(key, { s, one: rest })
   }
-  for (const { carrier, of, ...how } of empty) if (!of) add(carrier, { as: carrier.as ?? reach.get(carrier.id), carrier, ...how, ...!(carrier.is.hides) && { floor: undefined } })
+  for (const { carrier, of, axis, ...how } of empty) if (!of) add(carrier, { as: carrier.as ?? reach.get(carrier.id), carrier, ...how, ...!(carrier.is.hides) && { floor: undefined } })
   if (protocol >= FLAT) for (const c of chosen.free) if (!c.only && !c.is.solid) add(c, { as: reach.get(c.id), carrier: c, bits: 'block/oak_planks' })
   for (const s of states) if (s && !s.is.solid && !s.is.moved && !lent.has(s.line ?? s.id) && reach.has(s.id)) add(s, { as: reach.get(s.id) })
   const all = [...kinds.values()]
@@ -262,7 +264,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
   }
   return (block, look, coat, open = false) => {
     const real = look.is
-    const meant = empty.find(({ of, carrier }) => of?.test(block.name) && !!carrier.wet === !!look.wet)
+    const meant = empty.find(({ of, axis, carrier }) => of?.test(block.name) && !!carrier.wet === !!look.wet && (!axis || look.props.axis === axis))
     if (meant) return { as: meant.carrier.as, carrier: meant.carrier, bits: meant.bits, own: true, meant: true }
     const nows = [...new Set(look.states.map(id => states[down[id]]))]
     if (block.facts.class === 'ShelfBlock' && nows.length === 1 && nows[0].props.open === 'true') return swinging(block.name, nows[0], real)
