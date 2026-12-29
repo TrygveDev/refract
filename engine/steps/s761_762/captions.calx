@@ -208,7 +208,7 @@ pub fn captions(ctx: mut Ctx<Store>, shown: mut Shown, words: List<String>) ! Er
             cloud(mut ctx, id, its[i])
         } else {
             id = ctx.store.displays.id()
-            try stand(mut ctx, id, uuid(shown), shown.at)
+            try stand(mut ctx, id, uuid(shown, shown.pile.len()), shown.at)
             shown.pile.push(id)
             line(mut ctx, id, its[i], true, shown.burns)
         }
@@ -233,13 +233,13 @@ pub fn uncaptioned(shown: mut Shown) -> List<i32> {
 /// Has all lines on stands burn, or none of them.
 pub fn all_shine(ctx: mut Ctx<Store>, shown: Shown) { for one in shown.captions { if not one.rung.on_a_cloud { shines(mut ctx, one.id, shown.burns) } } }
 
-/// The UUID of the next thing of the pile. The stands of a text that rides nothing have others (`displays.text`), as the client may still have those.
-pub fn uuid(shown: Shown) -> Uuid { return Uuid { most: shown.uuid.most ^ (-1 - i64.wrap(shown.pile.len())), least: ~shown.uuid.least } }
+/// The UUID of thing number `i` of the pile. The stands of a text that rides nothing have others (`displays.text`), as the client may still have those.
+pub fn uuid(shown: Shown, i: usize) -> Uuid { return Uuid { most: shown.uuid.most ^ (-1 - i64.wrap(i)), least: ~shown.uuid.least } }
 
 /// A new thing of the pile, of 1.19.4's type `kind`.
 pub fn comes(ctx: mut Ctx<Store>, shown: mut Shown, kind: i32) -> i32 ! Error {
     let id = ctx.store.displays.id()
-    try put(mut ctx, id, uuid(shown), kind, shown.at)
+    try put(mut ctx, id, uuid(shown, shown.pile.len()), kind, shown.at)
     shown.pile.push(id)
     return id
 }

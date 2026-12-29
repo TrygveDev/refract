@@ -828,3 +828,40 @@ fn a_click_on_what_an_area_is_made_of_is_a_click_on_the_area() {
     assert(up(mut t, "use_entity", String("05000000")) == [sb("use_entity", String("05000000"))])
     assert(up(mut t, "use_item", String("0009")) == [sb("use_item", String("0009"))])
 }
+
+// A string as it goes out.
+fn hex_text(s: str) -> String {
+    var w = Writer.new()
+    w.string(String(s), MAX_STRING)
+    return hex_of(w)
+}
+
+// Whether display 8's own stand is told into this team, or out of it.
+fn in_team(all: List<String>, team: str, mode: str) -> bool {
+    let (first, last) = ("c {id_of(761, Bound.Clientbound, "teams")}:{hex_text(team)}{mode}", "01{hex_text("11111111-1111-1111-1111-111111111111")}")
+    return all.any(|p| p.starts_with(first) and p.ends_with(last))
+}
+
+@test
+fn a_block_that_glows_has_an_outline_of_the_nearest_color() {
+    var t = translator()
+    let same = "11".repeat(16usize)
+    _ = down(mut t, "spawn_entity", spawned(8, same, "08", 70.0))
+    _ = down(mut t, "entity_metadata", data_of(8, "160e{varint(4272)}"))
+    // In gold: the flag on the stand, and a team that it is in.
+    let gold = down(mut t, "entity_metadata", data_of(8, "0000401501{varint(0xFFA500)}"))
+    assert(gold.contains(cb("entity_metadata", "08000060ff")) and in_team(gold, "rf.glow6", "00"), "{gold}")
+    // In blue, which the client has no team for yet, and in gold again, for which it has.
+    assert(in_team(down(mut t, "entity_metadata", data_of(8, "1501{varint(0x5555FF)}")), "rf.glow9", "00"))
+    assert(in_team(down(mut t, "entity_metadata", data_of(8, "1501{varint(0xFFA500)}")), "rf.glow6", "03"))
+    // It burns too, and then does nothing of the kind.
+    assert(down(mut t, "entity_metadata", data_of(8, "0f01{varint(15 << 4)}")).contains(cb("entity_metadata", "08000061ff")))
+    let none_of_it = down(mut t, "entity_metadata", data_of(8, "0000000f01{varint(-1)}"))
+    assert(none_of_it.contains(cb("entity_metadata", "08000020ff")), "{none_of_it}")
+    // On a cow the stand over its head glows, and a text there never does.
+    _ = down(mut t, "entity_metadata", data_of(8, "000040"))
+    let cow = down(mut t, "set_passengers", String("070108"))
+    assert(cow.any(|p| p.contains("{varint(HAT_IDS.0)}0000600f0010")) and cow.any(|p| p.contains(hex_text("rf.glow6"))), "{cow}")
+    let gone = down(mut t, "entity_destroy", String("0108"))
+    assert(in_team(gone, "rf.glow6", "04"), "{gone}")
+}
