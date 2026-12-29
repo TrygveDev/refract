@@ -1742,13 +1742,15 @@ impl Translator {
         let routes = self.routes.copy()
         let packets = routes.value.packs else return
         let joined = self.packs.joined(packets)
+        let had = self.packs.had()
         var settings = self.session.settings.value.copy()
         // Another pack would have all of them loaded anew.
         let discs = if let one = settings.discs { not self.packs.has_still(one.id, one.sha1) } else { false }
-        if joined.is_empty() and not discs { return }
+        if had.is_empty() and not discs { return }
         if discs { settings.discs = none }
         // Behind the host's own, which it has looked at since.
         settings.joined.extend(joined)
+        settings.had = had
         self.configure(settings)
     }
 

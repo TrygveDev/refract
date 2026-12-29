@@ -499,6 +499,14 @@ impl<S> Ctx<S> {
         return false
     }
 
+    /// The packs the client had as the server restarted under it (`kept_packs`). Empty for one who has joined since.
+    pub fn had(self) -> List<Joined> {
+        if let s = self.settings {
+            return s.value.had.copy()
+        }
+        return []
+    }
+
     /// The pack with the newer sounds for this client, if the host has it and the operator wants it.
     pub fn sound_pack(self) -> Served? {
         let s = self.settings else return none

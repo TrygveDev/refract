@@ -39,6 +39,8 @@ const DISCARDED: i32 = 7
 
 /// The first byte of what goes over a restart. Another one is from a Refract with another format.
 const FORMAT: u8 = 81
+/// That of 0.3.0, which didn't say whether the newer sounds are in a pack of both.
+const WITHOUT_SOUNDS: u8 = 80
 /// More packs than any game was sent.
 const MOST: usize = 64
 
@@ -151,6 +153,8 @@ pub struct Packs {
     both: List<Joined> = []
     // Whether Refract's leave the game its clouds.
     clouds: bool = false
+    // What the client had as the server restarted, for `had`.
+    old: List<Joined> = []
     // Two were offered at once to a client whose answers don't say which they are about.
     unsure: bool = false
     changed: bool = false
@@ -187,6 +191,10 @@ impl Packs {
     pub fn has_still(self, id: Uuid, sha1: String) -> bool {
         return self.has.any(|p| p.before and p.id == id and p.sha1 == sha1)
     }
+
+    /// The packs the client had as the server restarted, with the mark and the SHA-1 of the server's own that each stands for, if it is one of both. One without a SHA-1 is
+    /// from a Refract that wrote this another way, so nobody knows which it is.
+    pub fn had(self) -> List<Joined> { return self.old.copy() }
 
     /// A packet to the client that `follows`. Gives the client's answers if it isn't to be sent, in order.
     pub fn sent(mut self, packets: PackPackets, in_game: bool, id: i32, body: List<u8>) -> List<List<u8>>? {
@@ -267,9 +275,20 @@ impl Packs {
         return some(w.into_bytes())
     }
 
-    /// Goes on from what `news` gave before the restart. Bytes of another format are no news.
+    /// Goes on from what `news` gave before the restart. Bytes of another format say only that there is a pack.
     pub fn go_on(mut self, kept: List<u8>) {
+        let nameless = Joined { mark: String(), url: String(), sha1: String() }
+        if not kept.is_empty() and kept[0] != FORMAT and kept[0] != WITHOUT_SOUNDS { self.old = [nameless.copy()] }
         let ok(has) = read_kept(kept) else return
+        for p in has {
+            var one = Joined { mark: String(), url: p.url.copy(), sha1: p.sha1.copy() }
+            if let from = p.of {
+                one.mark = from.mark.copy()
+                one.of = from.sha1.copy()
+                one.sounds = from.sounds
+            }
+            self.old.push(one)
+        }
         self.has = has
         self.changed = not self.has.is_empty()
     }
@@ -300,10 +319,11 @@ fn read_kept(kept: List<u8>) -> List<Pack> ! WireError {
     var out: List<Pack> = []
     if kept.is_empty() { return out }
     var r = Reader.new(kept.copy())
-    if (try r.u8()) != FORMAT { return out }
+    let format = try r.u8()
+    if format != FORMAT and format != WITHOUT_SOUNDS { return out }
     for _ in 0usize..(try r.count(MOST)) {
         var pack = Pack { id: try r.uuid(), sha1: try r.string(MAX_STRING), url: try r.string(MAX_STRING), before: true }
-        if try r.present() { pack.of = some(Own { mark: try r.string(MAX_STRING), sha1: try r.string(MAX_STRING), ours: try r.string(MAX_STRING), sounds: try r.bool() }) }
+        if try r.present() { pack.of = some(Own { mark: try r.string(MAX_STRING), sha1: try r.string(MAX_STRING), ours: try r.string(MAX_STRING), sounds: format == FORMAT and try r.bool() }) }
         out.push(pack)
     }
     return out
