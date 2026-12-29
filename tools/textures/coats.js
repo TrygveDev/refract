@@ -382,7 +382,7 @@ function cracked (newest, client, parts, theirs) {
 }
 
 // Whether a look acts on a state of the client's as in the newest game: the same to bump into and to aim at, but for less than a pixel.
-const acts = (look, is) => same(look.is.collision, is.collision) && same(look.is.outline, is.outline)
+export const acts = (look, is) => same(look.is.collision, is.collision) && same(look.is.outline, is.outline)
 
 // How many states some looks are for.
 const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
@@ -402,9 +402,9 @@ const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
  * if it is drawn as nothing and acts just as the block does: a sensor lies on a slab, which is as high, and not on a daylight detector. `overs` has the picture of the stand-in for each look of which
  * only the other dots are shown (`cracked`), `fills` the dots that are added to one (`filled`), and `pots` has the looks of which only the plant has to be shown (`sharesPot`). With `most` no more
  * than that part of any stand-in may show.
- * `lent` gives what lies under a look whose stand-in needn't be asked about (signs.js).
+ * `lent` gives what lies under a look whose stand-in needn't be asked about (signs.js). With `exact` none is: each look lies on what acts just as it does, or goes without (`closeUp`).
  */
-export function coated ({ newest, client, left, under: now, at, code = () => null, moved = () => false, along = () => 0, right = () => false, stands = false, beneath = () => null, lent = () => null, most }) {
+export function coated ({ newest, client, left, under: now, at, code = () => null, moved = () => false, along = () => 0, right = () => false, stands = false, beneath = () => null, lent = () => null, most, exact = false }) {
   const drawn = ([parts, theirs]) => theirs ? seen(newest, theirs) : parts && seen(client, parts)
   const out = []
   const not = []
@@ -436,6 +436,12 @@ export function coated ({ newest, client, left, under: now, at, code = () => nul
       if (look.shape.tinted && block.facts.tinted && !COLORS[tintOf(block.name, block.facts)]) { why = 'color'; continue }
       if (!plain(newest, look.parts)) { why = 'unread'; continue }
       const coat = seen(newest, look.parts)
+      if (exact) {
+        const one = coat && beneath(block, look, coat, false, true)
+        if (one) unders.set(look, one)
+        else bare.push(look)
+        continue
+      }
       const below = [...new Set(look.states.map(id => JSON.stringify([now(id), code(id)])))].map(s => drawn(JSON.parse(s)))
       if (!coat) { why = 'code'; continue }
       const byCode = below.some(b => !b?.form.spots.length)
@@ -490,6 +496,26 @@ export function betterUnder (shown, lay, at) {
     const one = unders.get(look)
     return one?.carrier ? acts(look, one.carrier.is) : (one?.as === undefined ? look.states : [one.as]).every(id => acts(look, at(id).is))
   })).map(c => c.block.name)
+}
+
+// What grows wild by the hundred. A display each, as far as one can see, is more than a game should have to draw.
+const WILD = new Set(['wildflowers', 'pale_moss_carpet'])
+
+/**
+ * Coats for those of `shown` in WILD that act otherwise than they should on the state they are lent. That has their look however far off it is, so they keep it, and a coat is only there for who is near
+ * (`close`, and `CLOSE` in engine/steps/s777_778/laid.calx). There the client has a block of its own under it that acts just as they do, and that the coat hides: pink petals under wildflowers. `lay` gives the
+ * coats for some blocks, each look on such a block or without a coat. A look that acts as it should goes without too, unless it has fewer sides than it should (fewer.js).
+ */
+export function closeUp (shown, lay) {
+  const off = shown.filter(({ block, looks }) => WILD.has(block.name) && looks.some(({ look, carrier }) => !acts(look, carrier.is)))
+  if (!off.length) return []
+  return lay(off.map(({ block }) => ({ block }))).flatMap(coat => {
+    const { looks } = off.find(({ block }) => block === coat.block)
+    const on = new Map(looks.flatMap(one => one.look.states.map(id => [id, one])))
+    const right = ({ states: [id], drawn, ...look }) => !on.has(id) || (acts(look, on.get(id).carrier.is) && on.get(id).look.drawn === drawn)
+    const bare = coat.block.looks.filter(look => !coat.unders.has(look) || right(look))
+    return bare.length === coat.block.looks.length ? [] : [{ ...coat, bare, close: true, unders: new Map([...coat.unders].filter(([look]) => !bare.includes(look))) }]
+  })
 }
 
 export const BLOCK = { from: [0, 0, 0], to: [16, 16, 16] }
@@ -825,12 +851,12 @@ export function dressCoats (files, coats, wears) {
   const unders = []
   const numbers = new Map()
   const all = [...coats].map(c => ({ ...c, from: Math.min(...c.block.looks.flatMap(l => l.states)) })).sort((a, b) => a.from - b.from)
-  for (const [i, { block, bare: none, from, unders: its = new Map(), overs = new Map(), leaning = new Map(), fills = new Map(), pots = new Set() }] of all.entries()) {
+  for (const [i, { block, bare: none, from, unders: its = new Map(), overs = new Map(), leaning = new Map(), fills = new Map(), pots = new Set(), close = false }] of all.entries()) {
     const color = block.facts.tinted && tintOf(block.name, block.facts)
     const parts = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? [] : look.parts.map(p => ({ ...first(p), ...color && { paint: color }, ...overs.has(look) && { over: overs.get(look) }, ...fills.has(look) && { fill: fills.get(look) }, ...pots.has(look) && { pot: true }, ...once(files, its.get(look)) && { once: true } }))])))
     const local = []
     const whole = new Set([...parts.values()].filter(l => l.length > 1).map(l => JSON.stringify(l))).size <= FEW
-    const codes = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? 0 : (leaning.get(look) ?? 0) * 4 + codeOf(its.get(look), look, unders, files.protocol)])))
+    const codes = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? 0 : (leaning.get(look) ?? 0) * 4 + codeOf(its.get(look), look, unders, files.protocol, close)])))
     const pattern = [...parts].sort((a, b) => a[0] - b[0]).map(([id, list]) => [codes.get(id), ...grouped(files.newest, list, whole).flatMap(those => together(files, those)).map(([name, from]) => {
       if (!local.includes(name)) local.push(name)
       return packed(local.indexOf(name), from)
@@ -865,12 +891,13 @@ export function dressCoats (files, coats, wears) {
 }
 
 // What lies under a look: 0 for the stand-in, or its place in `unders` from 1 on, times 32, and 16 more if what flies off it is the block's own (`own` in under.js), 2 more if nothing of it is seen, so that its coat needn't be in front of it, and 1 more
-// if the block is only shown to who is near (`CLOSE` in engine/steps/s777_778/laid.calx): what nobody bumps into is small, and there can be hundreds of it in a meadow or a sea. `far` is for what is shown farther off all the same.
+// if the block is only shown to who is near (`CLOSE` in engine/steps/s777_778/laid.calx): what nobody bumps into is small, and there can be hundreds of it in a meadow or a sea. `far` is for what is shown farther off all the same. With
+// displays only what says so itself is (`closeUp`).
 // Where the coat goes along with what the game puts off its place, that comes on top: by how many eighths of a block, times 4.
-function codeOf (one, look, unders, protocol) {
+function codeOf (one, look, unders, protocol, close) {
   if (!one) return 0
   if (one.as !== undefined && !unders.includes(one.as)) unders.push(one.as)
-  return (one.as === undefined ? 0 : unders.indexOf(one.as) + 1) * 32 + (one.own ? 16 : 0) + (one.as === undefined || one.carrier || one.unseen ? 2 : 0) + (look.is.collision.length || one.far || protocol >= DISPLAYS ? 0 : 1)
+  return (one.as === undefined ? 0 : unders.indexOf(one.as) + 1) * 32 + (one.own ? 16 : 0) + (one.as === undefined || one.carrier || one.unseen ? 2 : 0) + (close || !(look.is.collision.length || one.far || protocol >= DISPLAYS) ? 1 : 0)
 }
 
 // Which of `all`, as [how many models it has, how many fit], has the fewest and room for so many more.

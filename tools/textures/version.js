@@ -2,7 +2,7 @@
 import { chooseBlocks, dressBlocks, pairs as pairsOf } from './blocks.js'
 import { meta } from './clients.js'
 import { DRAWN, hasShape, reshaped, withShapes } from './code.js'
-import { COATS, DISPLAYS, NUMBERED, betterUnder, coated, dressCoats } from './coats.js'
+import { COATS, DISPLAYS, NUMBERED, betterUnder, closeUp, coated, dressCoats } from './coats.js'
 import { dataFile, itemId, items, stateOf } from './data.js'
 import { FACTS } from './facts/all.mjs'
 import { factsOf, leans } from './facts.js'
@@ -125,7 +125,7 @@ export async function make (entry, world, minecraftData) {
   const hangs = chosen && protocol >= HANGS[0] && protocol <= HANGS[1] ? real(newest, world.facts, protocol) : null
   // Two slabs on each other go as the whole block of their material where the client is shown that, and no water is in them.
   const right = id => { const { type, waterlogged } = stateOf(id)[1]; return type === 'double' && (waterlogged === 'true' || chosen.doubles.some(({ look }) => look.states.includes(id))) }
-  const lay = (left, most) => coated({ newest, client, left, under: drawn, at, code, moved, along, right, stands, beneath: beneath({ newest, client, chosen, protocol, down: below(protocol) }), lent: hangs ? (block, look) => under(protocol, block, look) : undefined, most })
+  const lay = (left, most, exact) => coated({ newest, client, left, under: drawn, at, code, moved, along, right, stands, beneath: beneath({ newest, client, chosen, protocol, down: below(protocol) }), lent: hangs ? (block, look) => under(protocol, block, look) : undefined, most, exact })
   // Displays cost a game little, so there a block needn't be on a carrier that acts otherwise.
   if (chosen && !stands) {
     const better = betterUnder(chosen.shown, off => lay(off, SHOWS).coats, at)
@@ -135,6 +135,8 @@ export async function make (entry, world, minecraftData) {
   if (shaped && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: reshaped(one.block, newest) }))
   if (hangs) for (const all of [chosen, hangs]) all.left = all.left.map(one => ({ ...one, block: thinned(one.block, protocol) }))
   const { coats, not } = protocol >= COATS && chosen ? lay([...chosen.left.filter(one => one.why !== 'same'), ...hangs?.left ?? []]) : { coats: [], not: [] }
+  // What grows wild by the hundred keeps the state it is lent, and has a coat besides for who is near.
+  if (chosen && !stands) coats.push(...closeUp(chosen.shown, off => lay(off, SHOWS, true).coats))
   const empty = emptied(coats)
   if (empty.length) {
     chosen.pairs = pairsOf(chosen, below(protocol), up, empty)

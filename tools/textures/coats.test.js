@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { deflateSync } from 'node:zlib'
-import { MIDDLE, WORN, betterUnder, coated, dressCoats, feet, onHead, seen, torn } from './coats.js'
+import { MIDDLE, WORN, betterUnder, closeUp, coated, dressCoats, feet, onHead, seen, torn } from './coats.js'
 import { itemId } from './data.js'
 import { Files } from './files.js'
 import { LID, TURNS, UPRIGHT, WAY_BITS, modelOf, packed, sideOf, wayOf } from './shown.js'
@@ -161,6 +161,59 @@ test('a block that acts otherwise on a carrier gets a coat, if what lies under t
   assert.deepEqual(better({ under: { carrier: { is: high } } }), [1, []])
   // It would lose its look.
   assert.deepEqual(better({ bare: [block.looks[0]] }), [1, []])
+})
+
+test('what grows wild by the hundred has a coat for who is near, where it acts otherwise on what it is lent', () => {
+  const [petals, string] = [3, 8].map(top => ({ collision: [], outline: [[0, 0, 0, 16, top, 16]] }))
+  const looks = [0, 1, 2].map(id => ({ states: [id], drawn: `${id} petals`, is: petals, parts: parts('petals'), shape: shaped() }))
+  const block = { name: 'wildflowers', facts: {}, looks }
+  const near = ({ name = 'wildflowers', on = [petals, string, string], found = looks, drawn = look => look.drawn } = {}) => {
+    const flowers = { ...block, name }
+    const lay = off => off.map(({ block }) => ({ block, bare: looks.filter(l => !found.includes(l)), unders: new Map(found.map(l => [l, { as: 9 }])) }))
+    const [coat] = closeUp([{ block: flowers, looks: looks.map((look, i) => ({ look: { ...look, drawn: drawn(look) }, carrier: { is: on[i] } })) }], lay)
+    return coat && [coat.close, coat.block.name, coat.bare.map(l => l.states[0]), [...coat.unders.keys()].map(l => l.states[0])]
+  }
+  // The first is right as it is.
+  assert.deepEqual(near(), [true, 'wildflowers', [0], [1, 2]])
+  assert.deepEqual(near({ found: looks.slice(0, 2) }), [true, 'wildflowers', [0, 2], [1]])
+  assert.deepEqual([near({ on: [petals, petals, petals] }), near({ found: [looks[0]] }), near({ name: 'poplar_button' })], [undefined, undefined, undefined])
+  // Shown with fewer sides than it has, it isn't.
+  assert.deepEqual(near({ drawn: () => '1 petals' }), [true, 'wildflowers', [], [0, 1, 2]])
+})
+
+test('what is to lie on something exactly lies on what acts just as it does, or on nothing', () => {
+  const [petals, plate] = [3, 6].map(top => ({ collision: [], outline: [[0, 0, 0, 16, top, 16]], light: 0, dims: 0, hard: 0 }))
+  const FLAT = [[0, 0, 0], [16, 3, 16]]
+  const lies = (exact, theirs = FLAT) => {
+    const client = jarOf({ old: SLAB, petals: theirs })
+    for (const name of ['old', 'petals']) client.files.set(`blockstates/${name}.json`, { variants: { '': { model: `block/${name}` } } })
+    const state = (id, block, is) => ({ id, block, props: {}, wet: false, is: { key: id, ...is }, facts: { class: block, sound: 'any' } })
+    const chosen = { states: [state(0, 'old', plate), state(1, 'petals', petals)], empty: [{ carrier: state(2, 'plate', plate), bits: 'any' }], spare: [], free: [] }
+    const look = { is: petals, states: [0], wet: false, shape: { covers: Object.fromEntries(SIDES.map(side => [side, 0n])) } }
+    const found = beneath({ client, chosen, protocol: 769, down: [0, 1, 2] })({ name: 'wildflowers', facts: { class: 'New', sound: 'any' } }, look, seen(jarOf({ new: FLAT }), parts('new')), false, exact)
+    return found && (found.carrier?.block ?? found.as)
+  }
+  // A plate that isn't drawn costs less than petals that could be seen.
+  assert.deepEqual([lies(false), lies(true)], ['plate', 1])
+  // These would be seen.
+  assert.equal(lies(true, SLAB), null)
+})
+
+test('what each look is to lie on exactly is asked for, whatever its stand-in is', () => {
+  const [one, other] = [0, 1].map(id => ({ parts: parts('slab'), shape: shaped(), states: [id], is: {} }))
+  const asked = []
+  const beneath = (block, look, coat, open, exact) => { asked.push([open, exact]); return look === one ? { as: 5 } : null }
+  const { coats } = coated({ newest: jarOf({ slab: SLAB }), client: jarOf({ old: SLAB }), left: [{ block: { name: 'new', looks: [one, other] } }], under: () => parts('old'), beneath, exact: true })
+  assert.deepEqual([coats[0].bare, [...coats[0].unders], asked], [[other], [[one, { as: 5 }]], [[false, true], [false, true]]])
+})
+
+test('a coat that is only for who is near says so, on any version', () => {
+  const code = (protocol, close, collision = []) => {
+    const coat = { block: { name: 'petals', facts: {}, looks: [{ parts: parts('petals'), states: [1], is: { collision } }] }, bare: [], close }
+    coat.unders = new Map([[coat.block.looks[0], { as: 7 }]])
+    return dressCoats(new Files(jarOf({ petals: POST }), jarOf({}), protocol), [coat]).patterns[0][0][0]
+  }
+  assert.deepEqual([code(769), code(769, true), code(769, true, [[0, 0, 0, 16, 1, 16]]), code(736), code(736, false, [[0, 0, 0, 16, 1, 16]])], [32, 33, 33, 33, 32])
 })
 
 test('what the game colors by the biome has its picture painted, and nothing else has', () => {

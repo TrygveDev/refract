@@ -1,7 +1,7 @@
 // What lies *under* a coat (coats.js) that is smaller than the usual stand-in, which would stick out beside it: a block state the pack draws nothing for, or
 // another of the client's own that the coat hides. The client gets it in place of the stand-in for as long as the coat is there (engine/steps/s777_778/laid.calx),
 // so that farther off it has the stand-in as before. The player bumps into it, aims at it and digs it, so it is no worse at any of these than the stand-in is.
-import { covers, seen } from './coats.js'
+import { acts, covers, seen } from './coats.js'
 import { apart, atRest, missed } from './facts.js'
 import { apartBy, meanOf } from './far.js'
 import { resolve } from './files.js'
@@ -131,7 +131,7 @@ export function sharing (names, most, colorOf) {
  * `chosen` is what blocks.js chose and `down` the mapping to the version.
  *
  * With `open` it is for a chest whose lid is up, as the stand-in's own would show beside that: one drawn as nothing, the nearest there is in form. That is there for a moment only, so it may be worse than
- * the stand-in to bump into, and needn't take a click for its own.
+ * the stand-in to bump into, and needn't take a click for its own. With `exact` it is only what acts just as the look does.
  */
 export function beneath ({ newest, client, chosen, protocol, down }) {
   const { states, empty } = chosen
@@ -216,7 +216,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
     icy.set(s, carrier)
     return { as: reach.get(carrier.id), carrier, bits: ICE, own: true }
   }
-  return (block, look, coat, open = false) => {
+  return (block, look, coat, open = false, exact = false) => {
     const real = look.is
     const nows = [...new Set(look.states.map(id => states[down[id]]))]
     if (block.facts.class === 'ShelfBlock' && nows.length === 1 && nows[0].props.open === 'true') return swinging(block.name, nows[0], real)
@@ -229,6 +229,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
     for (const { s, one } of all) {
       const { is, facts } = s
       if (open && (!one.carrier || s.wet !== look.wet)) continue
+      if (exact && !acts(look, is)) continue
       // What the game puts off its place is for what it puts off too, and may be thinner than that: it is a post.
       const off = one.carrier && is.moved
       if (off && !real.moved) continue
