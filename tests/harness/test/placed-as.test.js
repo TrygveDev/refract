@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { test } from 'node:test'
-import { CLICKS, clickedAs } from '../../../tools/textures/clicks.js'
+import { CLICKS, clicksOf } from '../../../tools/textures/clicks.js'
 import { blocks, itemId, stateOf, statesOf } from '../../../tools/textures/data.js'
 import { above, below } from '../../../tools/textures/mappings.js'
 import { shownOn } from '../../../tools/textures/shown.js'
@@ -41,7 +41,7 @@ test('nothing else is on a state that a plant in the hand puts down, and a real 
     const [down, up] = [below(protocol, 'item'), above(protocol, 'item')]
     for (const { name, as, props } of CLICKS) {
       const lacks = up[down[itemId(name)]] !== itemId(name)
-      const goes = lacks && clickedAs(name, protocol) !== undefined
+      const goes = lacks && clicksOf(protocol).some(c => c.name === name && c.as === as)
       assert.equal(items.get(name) === as, goes, `protocol ${protocol}: ${name} as ${items.get(name)}`)
       if (!goes) continue
       for (const [id] of statesOf(as, props)) {
