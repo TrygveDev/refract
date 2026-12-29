@@ -23,6 +23,7 @@ Players stand around a pen in which mobs walk about. Prints how long Refract wor
   --players <n>     how many of a version stand there, default 10
   --mob <type>      which, default copper_golem
   --wears <item>    what each has on its body, such as red_harness
+  --data <nbt>      what else is said of each, such as item:{id:arrow},spawn_item_after_ticks:99999L for an ominous_item_spawner
   --mobs <n>        how many of them walk there, default 32
   --later           they come once the players have the pack, for what is shown as itself only then, such as wind_charge
   --water           the pen is full of water, for what dies on land, such as glow_squid
@@ -76,7 +77,7 @@ async function sitDown (server, client, boat, n) {
 run(async () => {
   const { values } = cli(USAGE, {
     task: { type: 'string' }, slot: { type: 'string' }, clients: { type: 'string', default: '1.19.4,1.20.1,1.21.1,1.21.4,1.21.8' }, players: { type: 'string', default: '10' },
-    mob: { type: 'string', default: 'copper_golem' }, wears: { type: 'string' }, mobs: { type: 'string', default: '32' }, rows: { type: 'boolean' }, later: { type: 'boolean' }, water: { type: 'boolean' }, chests: { type: 'boolean', default: false }, before: { type: 'string' }, shown: { type: 'string', default: '0,32,32,0' }, seconds: { type: 'string', default: '30' },
+    mob: { type: 'string', default: 'copper_golem' }, wears: { type: 'string' }, data: { type: 'string' }, mobs: { type: 'string', default: '32' }, rows: { type: 'boolean' }, later: { type: 'boolean' }, water: { type: 'boolean' }, chests: { type: 'boolean', default: false }, before: { type: 'string' }, shown: { type: 'string', default: '0,32,32,0' }, seconds: { type: 'string', default: '30' },
     plugin: { type: 'string' }, calcite: { type: 'string' }, out: { type: 'string' }, 'log-dir': { type: 'string' }
   })
   const [players, mobs, seconds] = [values.players, values.rows ? values.players : values.mobs, values.seconds].map(Number)
@@ -108,7 +109,7 @@ run(async () => {
         await server.order(`setblock ${x} -60 ${-WIDE} minecraft:copper_chest[facing=south]{Items:[${items}]}`)
         await server.order(`setblock ${x} -60 ${WIDE} minecraft:chest[facing=north]`)
       }
-      const worn = values.wears ? `,equipment:{body:{id:"minecraft:${values.wears}"}}` : ''
+      const worn = (values.wears ? `,equipment:{body:{id:"minecraft:${values.wears}"}}` : '') + (values.data ? `,${values.data}` : '')
       const summon = async () => {
         for (let i = 0; i < mobs; i++) await server.order(`summon minecraft:${values.mob} ${(i * 5) % (2 * WIDE - 1) - WIDE + 1} -60 ${(i * 7) % (2 * WIDE - 1) - WIDE + 1} {PersistenceRequired:1b${worn}}`)
       }
