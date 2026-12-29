@@ -10,7 +10,7 @@ module steps.s736_751.clientbound
 import nbt.tag.{Form, copy}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, WAKE}
-import steps.s736_751.store.{ARMOR_STAND, FALLING_BLOCK, Kind, PIGLIN, PIGLIN_BRUTE, Store, THIN_AT_ONCE}
+import steps.s736_751.store.{ARMOR_STAND, FALLING_BLOCK, Kind, PIGLIN, PIGLIN_BRUTE, STOPS_SOUNDS, Store, THIN_AT_ONCE}
 import steps.s761_762.display.{HAT_IDS}
 import textures.looks.{COAT_IDS, MOB_IDS}
 import types.sound.{numbered}
@@ -210,7 +210,7 @@ fn burn(ctx: mut Ctx<Store>, last: bool) {
     if ctx.store.calls.asks(not ctx.store.unlit.is_empty(), now, last) { ctx.come_back() }
 }
 
-/// `custom_payload`: the host has come back (`Ctx.come_back`), which ends here.
+/// `custom_payload`: the host has come back (`Ctx.come_back`), which ends here unless step s109_110 may have something due too.
 pub struct Payload {}
 
 impl Handler<Store> for Payload {
@@ -220,6 +220,7 @@ impl Handler<Store> for Payload {
             return
         }
         let last = try ctx.r.bool()
+        if ctx.words.client < STOPS_SOUNDS { ctx.pass() }
         burn(mut ctx, last)
     }
 }

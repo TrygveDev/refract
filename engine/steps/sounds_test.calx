@@ -259,6 +259,16 @@ fn a_jukebox_plays_the_recording_to_who_has_the_pack() ! Error {
                 let after = one.server("world_event", stops)
                 assert(after.filter(|p| p.0 == "named_sound_effect").len() == (if client < 110 { 3usize } else { 0usize }), "{client}: {after}")
                 assert(client < 110 or after.any(|p| to_hex(p.1).contains(to_hex("refract:music_disc.{disc}".to_bytes()))), "{client}: {after}")
+                if client >= 110 { continue }
+                // The rest come one by one, for which the host comes back.
+                assert(one.out.wakes and one.out.wakes_each, "{client}")
+                for (tick, begun) in [(1i64, 0usize), (5i64, 1usize), (6i64, 0usize), (10i64, 1usize), (15i64, 1usize), (20i64, 0usize)] {
+                    one.t.clock(tick)
+                    var turn = Writer.new()
+                    turn.raw(wake_message(true))
+                    let more = one.server("custom_payload", turn)
+                    assert(more.len() == begun and more.all(|p| p.0 == "named_sound_effect"), "{client}: {tick}: {more}")
+                }
             }
         }
     }

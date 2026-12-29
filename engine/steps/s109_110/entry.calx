@@ -1,6 +1,7 @@
 /// 1.9.3 sends the initial block entity updates inside the chunk and signs as action 9. It is also the first that can be told to stop a sound.
 module steps.s109_110.entry
 
+import calls.{Calls}
 import gen.packets.{packet_names}
 import nbt.tag.{Form, read, skip, write}
 import pipeline.{Atlas, Mode, Output, Translator}
@@ -8,7 +9,8 @@ import state.{Bound, Dir, State}
 import std.bytes.{find_byte}
 import std.json.{Json, parse}
 import std.nbt.{Tag}
-import step.{Ctx, Handler, Step, Table, expect_complete}
+import step.{Ctx, Handler, Step, Table, WAKE, expect_complete}
+import steps.s777_778.packs.{wake_message}
 import types.tiles.{name_at, number_at}
 import wire.{MAX_STRING, Position, Reader, Writer, from_hex, to_hex}
 
@@ -28,9 +30,10 @@ pub struct Store {
     song: String
     left: i32
     due: i64
+    calls: Calls
 }
 
-fn new_store() -> Store { return Store { song: String(""), left: 0, due: 0 } }
+fn new_store() -> Store { return Store { song: String(""), left: 0, due: 0, calls: Calls {} } }
 
 fn action(id: String) -> u8 {
     return match id {
@@ -170,33 +173,39 @@ fn begins(ctx: mut Ctx<Store>) {
     ctx.to_client("named_sound_effect", w)
 }
 
+// Begins it once more when it is time. `last` is whether the host has come back for the last time.
+fn go_on(ctx: mut Ctx<Store>, last: bool) {
+    if ctx.store.left > 0 and ctx.now() >= ctx.store.due {
+        ctx.store.left -= 1
+        begins(mut ctx)
+    }
+    let more = ctx.store.left > 0
+    if ctx.store.calls.asks(more, ctx.now(), last) { ctx.come_back() }
+}
+
 /// `custom_payload`: a song that stops. This game knows no such thing and would play it to its end. But it has only `STREAMS` places for songs, taken in turn,
 /// and one song more than that ends the one whose turn it is (`paulscode.sound.Library.getNextChannel`). So the song is begun again, unheard, until its own place
 /// has had its turn. A place whose song hasn't quite begun counts as free, so three at once take what is free, and three more come one after the other. Those are too few to end a song that is put on meanwhile.
+/// Or the host has come back for them (`Ctx.come_back`), which ends here.
 struct Stops {}
 
 impl Handler<Store> for Stops {
     fn run(ctx: mut Ctx<Store>) ! Error {
+        let channel = try ctx.r.string(MAX_STRING)
+        if channel == WAKE {
+            let last = try ctx.r.bool()
+            go_on(mut ctx, last)
+            return
+        }
         ctx.pass()
-        if (try ctx.r.string(MAX_STRING)) != "MC|StopSound" { return }
+        if channel != "MC|StopSound" { return }
         let source = try ctx.r.string(MAX_STRING)
         let song = try ctx.r.string(MAX_STRING)
         if source != RECORD or song == "" { return }
         ctx.store.song = song
         ctx.store.left = STREAMS - 1
         for _ in 1..STREAMS { begins(mut ctx) }
-    }
-}
-
-/// The client has made a move, which it does each tick, or from 1.9 on each second while the player does nothing.
-struct Moves {}
-
-impl Handler<Store> for Moves {
-    fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.pass()
-        if ctx.store.left == 0 or ctx.now() < ctx.store.due { return }
-        ctx.store.left -= 1
-        begins(mut ctx)
+        go_on(mut ctx, false)
     }
 }
 
@@ -206,9 +215,6 @@ pub fn step() -> Step {
     table.rewrite<Chunk>(Dir.Down, State.Play, Bound.Clientbound, "map_chunk")
     table.custom<Tile>(Dir.Down, State.Play, Bound.Clientbound, "tile_entity_data")
     table.custom<Stops>(Dir.Down, State.Play, Bound.Clientbound, "custom_payload")
-    for name in ["flying", "look", "position", "position_look"] {
-        table.custom<Moves>(Dir.Down, State.Play, Bound.Serverbound, name)
-    }
     return table.build(new_store)
 }
 
@@ -241,15 +247,19 @@ fn a_song_that_stops_gives_its_place_to_ones_nobody_hears() ! Error {
     _ = t.clientbound(id("custom_payload"), says("MC|StopSound", "record", song), mut out)
     let begun = out.to_client[1..].map(|p| to_hex(out.body(p)))
     assert(out.problems.is_empty() and begun.len() == 3usize and begun.all(|one| one == unheard), "{begun}")
-    let flying = i32.wrap(packet_names(109, State.Play, Bound.Serverbound)[..].position(|n| n == "flying")!)
+    // The host comes back three times for each time it is asked.
+    var turns = if out.wakes and out.wakes_each { 3 } else { 0 }
     var later = List<i64>()
     for tick in 101i64..200 {
+        if turns == 0 { break }
+        turns -= 1
         t.clock(tick)
-        _ = t.serverbound(flying, [1u8], mut out)
-        assert(out.problems.is_empty() and out.to_server.len() == 1usize and out.to_client.all(|p| to_hex(out.body(p)) == unheard))
+        _ = t.clientbound(id("custom_payload"), wake_message(turns == 0), mut out)
+        assert(out.problems.is_empty() and out.to_client.all(|p| to_hex(out.body(p)) == unheard))
         for _ in out.to_client { later.push(tick) }
+        if out.wakes { turns = 3 }
     }
-    assert(later == [105, 110, 115], "{later}")
+    assert(later == [105, 110, 115] and turns == 0, "{later}")
     // Another sound is over soon by itself, and a message about something else is none of this.
     for (channel, source, one) in [("MC|StopSound", "block", song), ("MC|StopSound", "record", ""), ("MC|Brand", "record", song)] {
         let other = says(channel, source, one)
