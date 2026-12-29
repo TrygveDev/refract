@@ -14,10 +14,11 @@ const DISPLAY: i32 = 300
 
 const KINDS: [str; 3] = ["block_display", "item_display", "text_display"]
 
-/// The serializers of 26.4 in what is told: a byte, an int, a float, a vector and a quaternion.
+/// The serializers of 26.4 in what is told: a byte, an int, a float, a stand's pose, a vector and a quaternion.
 const BYTE: i32 = 0
 const INT: i32 = 1
 const FLOAT: i32 = 3
+const ROTATIONS: i32 = 9
 const VECTOR: i32 = 39
 const QUATERNION: i32 = 40
 
@@ -41,7 +42,7 @@ fn entry(w: mut Writer, index: u8, serializer: i32, n: i32) {
         BYTE => w.u8(u8.wrap(n)),
         INT => w.varint(n),
         FLOAT => w.f32(f32.nearest(n) / 4.0),
-        VECTOR => { for i in 0..3 { w.f32(f32.nearest(n + i) / 4.0) } },
+        VECTOR | ROTATIONS => { for i in 0..3 { w.f32(f32.nearest(n + i) / 4.0) } },
         _ => { for i in 0..4 { w.f32(f32.nearest(n - i) / 8.0) } },
     }
 }
@@ -107,6 +108,68 @@ fn a_display_is_told_the_same_the_short_way_and_through_every_step() {
                 let fewer = short.stats.handlers - before.0 < long.stats.handlers - before.1
                 assert(fewer == spares, "{client}, {name}, entries {bits}: {short.stats.handlers - before.0} handlers, and {long.stats.handlers - before.1} the long way")
             }
+        }
+    }
+}
+
+// What is told of entity `DISPLAY`, each entry as (index, serializer, value), in this sequence.
+fn in_turn(entries: List<(u8, i32, i32)>) -> Writer {
+    var w = Writer.new()
+    w.varint(DISPLAY)
+    for (index, serializer, n) in entries { entry(mut w, index, serializer, n) }
+    w.u8(0xFF)
+    return w
+}
+
+@test
+fn entries_in_another_sequence_or_told_twice_come_out_as_through_every_step() {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    let (metadata, spawns) = (id_of("entity_metadata"), id_of("spawn_entity"))
+    let kind = i32.wrap(MOBS[..].position(|m| m.0 == "block_display")!)
+    let orders: List<List<(u8, i32, i32)>> = [
+        [(14, QUATERNION, 6), (13, QUATERNION, 3), (11, VECTOR, 5), (9, INT, 300), (8, INT, 0)],
+        [(22, INT, -1), (13, QUATERNION, 1), (17, FLOAT, 4), (12, VECTOR, 8), (15, BYTE, 0)],
+        [(13, QUATERNION, 3), (13, QUATERNION, 5)],
+        [(11, VECTOR, 1), (9, INT, 5), (11, VECTOR, 2), (9, INT, 6)],
+        // Its place in between comes behind a turn, and twice.
+        [(13, QUATERNION, 3), (10, INT, 4), (11, VECTOR, 2), (10, INT, 5)],
+        // The flags every entity has, before and behind.
+        [(0, BYTE, 32), (13, QUATERNION, 3)],
+        [(13, QUATERNION, 3), (0, BYTE, 0)],
+        // Something no display has.
+        [(13, QUATERNION, 3), (40, INT, 7)]
+    ]
+    for client in protocols() {
+        var short = in_play(mut atlas, client)
+        var long = in_play(mut atlas, client)
+        long.diagnose()
+        assert(tell(mut short, spawns, spawn(kind)) == tell(mut long, spawns, spawn(kind)), "{client}")
+        assert(tell(mut short, metadata, stone()) == tell(mut long, metadata, stone()), "{client}")
+        for (i, one) in orders.enumerate() { assert(tell(mut short, metadata, in_turn(one)) == tell(mut long, metadata, in_turn(one)), "{client}, order {i}") }
+    }
+}
+
+@test
+fn what_is_told_of_anything_but_a_display_goes_through_every_step() {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    let (metadata, spawns) = (id_of("entity_metadata"), id_of("spawn_entity"))
+    // Entries with the numbers of a display's, as each of these has them: health, a stand's size and pose, whether it is young.
+    let mobs: List<(str, List<(u8, i32, i32)>)> = [
+        ("zombie", [(9, FLOAT, 80), (12, INT, 2), (15, BYTE, 4)]),
+        ("armor_stand", [(9, FLOAT, 80), (15, BYTE, 17), (16, ROTATIONS, 30)]),
+        ("oak_boat", [(8, INT, 1), (9, INT, 1), (10, FLOAT, 4)]),
+        ("arrow", [(8, BYTE, 1), (10, BYTE, 3)])
+    ]
+    for client in protocols() {
+        for (name, entries) in mobs {
+            let kind = i32.wrap(MOBS[..].position(|m| m.0 == name)!)
+            var short = in_play(mut atlas, client)
+            var long = in_play(mut atlas, client)
+            long.diagnose()
+            assert(tell(mut short, spawns, spawn(kind)) == tell(mut long, spawns, spawn(kind)), "{client}, {name}")
+            let before = (short.stats.handlers, long.stats.handlers)
+            assert(tell(mut short, metadata, in_turn(entries)) == tell(mut long, metadata, in_turn(entries)), "{client}, {name}")
+            assert(short.stats.handlers - before.0 == long.stats.handlers - before.1, "{client}, {name} went the short way")
         }
     }
 }
