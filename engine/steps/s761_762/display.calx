@@ -25,6 +25,8 @@ const HORIZONTAL: u8 = 2
 const UNSEEN_FROM: u8 = 4
 const UNSEEN_TO: u8 = 25
 
+/// How far a name is above the top of who has it (`EntityRenderer.renderNameTag`).
+pub const NAME_OVER: f64 = 0.5
 /// From one line to the next, and from a marker's feet up to the middle of its name.
 const SPACING: f64 = 0.25
 const NAME_AT: f64 = 0.4
@@ -113,6 +115,20 @@ pub struct Placed {
     pub at: Vec3
 }
 
+/// Where a line is over who carries its display: so many clouds up, on so many fangs there, and as the name of a cloud or of a stand (`captions`).
+pub struct Rung {
+    pub clouds: i32 = 0
+    pub fangs: i32 = 0
+    pub on_a_cloud: bool = false
+}
+
+/// A line the client has there, and who has it for a name.
+pub struct Caption {
+    pub id: i32
+    pub words: String
+    pub rung: Rung
+}
+
 /// A display the client knows as armor stands.
 pub struct Shown {
     pub kind: Kind
@@ -164,7 +180,21 @@ pub struct Shown {
     /// What the things of a click area ride along with, if they do, and the potion clouds below them.
     pub carrier: i32? = none
     pub clouds: List<i32> = []
+    /// Over who carries it: the lines there are, those the client has, all things they are made of, and which of these are on the display's own stand.
+    pub words: List<String> = []
+    pub captions: List<Caption> = []
+    /// How high they were to be when their places were sought, and whether they burned.
+    pub sought: (List<f64>, bool) = ([], false)
+    pub pile: List<i32> = []
+    pub perched: List<i32> = []
 }
+
+/// 1.19.4's types and poses (registry reports, `Pose`): a player, and who glides, sleeps, swims or spins with a trident. The first and the last two are 0.6 high then, and a sleeper 0.2.
+pub const PLAYER: u8 = 122
+pub const GLIDES: i32 = 1
+pub const SLEEPS: i32 = 2
+pub const SWIMS: i32 = 3
+const SPINS: i32 = 4
 
 /// The first of our own IDs. A server's count up from 1, and those of what only a plugin shows (Calcite's fake entities,
 /// holograms and cameras) from the lowest number up to -1073741825. `s776_777` has its own from the next one on.
@@ -182,8 +212,9 @@ pub struct Displays {
     pub heads: Heads
     /// The things click areas are made of, by their own IDs: whose each is, and how far from the area's place.
     pub tiles: Map<i32, (i32, Offset)>
-    /// On how many clouds a click area is that rides an entity, by its ID, if not on one (`areas.lift`).
-    pub lifts: Map<i32, u8> = Map<i32, u8>()
+    /// What an entity is that may carry some, by its ID: one of 1.19.4's types, or a player if it isn't here. And how those lie that glide, swim or sleep: 1.19.4's number for the pose.
+    pub mounts: Map<i32, u8> = Map<i32, u8>()
+    pub lying: Map<i32, u8> = Map<i32, u8>()
     /// Whether the client has the team of the slimes (`areas`). It forgets it with a new game, and not in another world.
     pub teamed: bool = false
 }
@@ -198,7 +229,8 @@ impl Displays {
         self.known = Map<i32, Shown>()
         self.carried = Map<i32, List<i32>>()
         self.tiles = Map<i32, (i32, Offset)>()
-        self.lifts = Map<i32, u8>()
+        self.mounts = Map<i32, u8>()
+        self.lying = Map<i32, u8>()
         self.camera = none
     }
 
@@ -224,6 +256,13 @@ impl Displays {
     pub fn mount(self, entity: i32) -> i32? {
         if let it = self.known.find(entity) { if self.rests(it) { return none } }
         return some(entity)
+    }
+
+    /// Notes that entity `id` has the pose `how`. Whether that is another one than before, and it carries displays.
+    pub fn poses(mut self, id: i32, how: i32) -> bool {
+        let before = self.lying.get(id)
+        if how >= GLIDES and how <= SPINS { self.lying.insert(id, u8.wrap(how)) } else if before == none { return false } else { _ = self.lying.remove(id) }
+        return self.lying.get(id) != before and self.carried.contains(id)
     }
 
     /// What `shown` rides in the end, by way of other displays.
@@ -256,10 +295,10 @@ impl Shown {
         return add(self.top(), (0.0, -0.25, 0.0))
     }
 
-    /// What of a click area that rides something is on its stand.
-    pub fn perch(self) -> i32? {
-        if self.carrier == none or self.tiles.is_empty() { return none }
-        return some(if self.clouds.is_empty() { self.tiles[0].id } else { self.clouds[0] })
+    /// What of a click area or of a text that rides something is on its stand.
+    pub fn perch(self) -> List<i32> {
+        if self.carrier == none or self.tiles.is_empty() { return self.perched.copy() }
+        return [if self.clouds.is_empty() { self.tiles[0].id } else { self.clouds[0] }]
     }
 
     /// The ID of the stand of line `i`.

@@ -812,6 +812,30 @@ fn who_falls_slowly_has_a_levitation_below_zero() ! Error {
     assert(swims(mut t, 340, 79.7) == ["remove_entity_effect:4d19"] and out.problems.is_empty())
 }
 
+@test
+fn particles_of_air_show_nothing() {
+    var t = session(340)
+    // A potion cloud (thing 3) that waits, of particles of air and of stone (state 1).
+    var spawn = Writer.new()
+    spawn.varint(5)
+    spawn.raw([0; 16])
+    spawn.u8(3)
+    spawn.raw([0; 36])
+    _ = sent(mut t, "spawn_entity", spawn.into_bytes())
+    let air = gets(mut t, "entity_metadata", "05080701090f0300ff")
+    assert(air == "entity_metadata 050806010901280a01000b0100ff", air)
+    let stone = gets(mut t, "entity_metadata", "05090f0301ff")
+    assert(stone == "entity_metadata 050901250a01010b0100ff", stone)
+    // In the open there is no packet for those of air.
+    for (of, is_shown) in [(0, false), (1, true)] {
+        var world = Writer.new()
+        world.i32(3)
+        world.raw([0; 33])
+        world.varint(of)
+        assert(sent(mut t, "world_particles", world.into_bytes()).starts_with("world_particles 00000025") == is_shown, "{of}")
+    }
+}
+
 // 1.13's packet for `count` specks of blue dust.
 fn cloud_of_dust(count: i32) -> List<u8> {
     var w = Writer.new()

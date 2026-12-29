@@ -425,8 +425,8 @@ export function coated ({ newest, client, left, under: now, at, code = () => nul
     const leaning = new Map()
     const fills = new Map()
     const pots = new Set()
-    // Flames have other holes from one moment to the next, and only those of campfires the same as their stand-in's.
-    let why = /^(soul_)?fire$/.test(block.name) ? 'shows' : null
+    // Flames have other holes from one moment to the next, and only those of campfires the same as their stand-in's. So they need something else under them.
+    let why = /^(soul_)?fire$/.test(block.name) && !block.looks.every(look => beneath(block, look, null)?.meant) ? 'shows' : null
     for (const look of block.looks) {
       const own = lent(block, look)
       if (own) {
@@ -514,7 +514,7 @@ export function closeUp (newest, shown, twin) {
   return shown.map(({ block, looks, fewer }) => {
     const lent = new Map(looks.flatMap(({ look, carrier }) => look.states.map(id => [id, { parts: JSON.stringify(look.parts), is: carrier.is }])))
     const unders = new Map(block.looks.filter(look => look.is.outline.length && !look.is.moved && look.states.some(id => !acts(look, lent.get(id).is)) && plain(newest, look.parts))
-      .map(look => [look, twin(block, look, seen(newest, look.parts))]).filter(([, one]) => one))
+      .map(look => [look, twin(block, look, seen(newest, look.parts), look.states.map(id => lent.get(id).is))]).filter(([, one]) => one))
     const whole = ({ states, parts }) => !fewer || states.every(id => lent.get(id).parts === JSON.stringify(parts))
     return { block, bare: block.looks.filter(look => !unders.has(look) && whole(look)), unders, close: true }
   }).filter(({ block, bare }) => bare.length < block.looks.length)
@@ -685,7 +685,7 @@ function bright (files, part) {
 const hingeOf = (newest, part) => ours(part) ? newest.json(`models/${part.model}.json`).hinge : undefined
 
 function dress (files, part) {
-  if (isMark(part)) return [[dressMark(files, part), part.wet ? MARK + 1 : MARK]]
+  if (isMark(part)) return [[dressMark(files, part, onHead(files).display?.head), part.wet ? MARK + 1 : MARK]]
   const out = []
   const { newest } = files
   const { shaded, lit = [] } = (files.protocol >= DISPLAYS && !ours(part) && bright(files, part)) || {}

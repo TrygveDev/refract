@@ -140,11 +140,11 @@ export async function make (entry, world, minecraftData) {
   if (hangs) for (const all of [chosen, hangs]) all.left = all.left.map(one => ({ ...one, block: thinned(one.block, protocol) }))
   if (chosen) chosen.left = chosen.left.map(one => ({ ...one, block: marked(one.block, newest, protocol) }))
   const marks = chosen?.left.flatMap(({ block }) => markOf(block)) ?? []
-  const { coats, not } = protocol >= COATS && chosen ? lay([...chosen.left.filter(one => one.why !== 'same' && !marks.some(({ block }) => block === one.block)), ...hangs?.left ?? [], ...owners(chosen.empty, newest, world.facts), ...lain(newest, world.facts, protocol)]) : { coats: [], not: [] }
+  const { coats, not } = protocol >= COATS && chosen ? lay([...chosen.left.filter(one => one.why !== 'same' && !marks.some(({ block }) => block === one.block)), ...hangs?.left ?? [], ...owners(chosen.empty, newest, world.facts).map(({ block }) => ({ block: flat ? drawnHere(block) : block })), ...lain(newest, world.facts, protocol)]) : { coats: [], not: [] }
   coats.push(...marks)
   if (chosen && !stands) {
     const find = beneath({ newest, client, chosen, protocol, down: below(protocol) })
-    coats.push(...closeUp(newest, chosen.shown, (...look) => find(...look, false, true)))
+    coats.push(...closeUp(newest, chosen.shown, (block, look, coat, now) => find(block, look, coat, false, now)))
   }
   const empty = [...emptied(coats), ...putDown(chosen?.clicks ?? [], protocol)]
   if (empty.length) {

@@ -66,7 +66,7 @@ const idsOf = name => [...states(blocks.get(name))].map(([id]) => id)
 const shaped = [...blocks.keys()].filter(hasShape)
 
 test('each state of a block drawn by code has one model, and that has all it names', () => {
-  assert.equal(shaped.length, 39)
+  assert.equal(shaped.length, 40)
   for (const name of shaped) {
     for (const id of idsOf(name)) {
       const parts = drawn(id)
