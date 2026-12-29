@@ -2002,6 +2002,9 @@ Each version by itself on 29 December, with displays, hats and name tags in the 
 200 blocks that all turn every half second took 16 to 81 µs less of a tick for each of 10 players on Linux, and 6 to 53 less on Windows, on 1.12.2, 1.16.5, 1.19.3 and 1.21.4.
 Both builds gave the same bytes on all 51 older versions on both systems, and every sweep passed with the profiled engine.
 
+With the profiles 0.5.0 is built after, of `843b62909`, a call took 80 % on Linux x64 and 86 % on Windows: 12 players on those six versions with the pack among 20 newer mobs, on three machines for each system, which gave 77 to 87 % and 83 to 90 % (run 52516703847).
+The bytes were the same again.
+
 - **The longest call of an evening is as long as before.** In 56 evenings with the profile and 56 without (runs 52241986923, 52381744424, 52385160152 and 52396330936) it took in the middle 9.1 and 9.4 ms on Linux x64, 5.2 and 8.5 on ARM64, and 31.6 and 31.4 on Windows. These have the machine's own pauses in them.
 - **The same bytes** come out for all 51 older versions, on all three systems (`same-bytes.js` with `tools/xlate` built both ways, the same run). With what the sweeps ask, 4.5 million packets, it was only done with the programs for Windows.
 - **The longest single calls get shorter.** Of the calls of `slowest.js` that take half a millisecond or more, the middle one takes 86 % of before on Linux x64, 89 % on ARM64 and 84 % on Windows, and the longest went from 6.6 to 5.5 ms, from 6.2 to 5.7 and from
