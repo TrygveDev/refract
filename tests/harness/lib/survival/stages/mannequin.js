@@ -41,17 +41,19 @@ export default {
       return first && told(/^(scoreboard_team|teams)$/).filter(p => p.data.team === first.data.team).at(-1).data
     }
     const says = (team, name) => Boolean(team) && !gone(team) && words(team.prefix).includes(name)
-    /** What the armor stands over entity `id` say, from the lowest one up: each rides an area that rides the entity. */
+    /** What is written over entity `id`, from the lowest one up: on an armor stand that rides an area that rides the entity, and up to 1.19.3 on a potion cloud or a stand on some. */
     const over = id => {
       const riders = of => told(/^set_passengers$/).filter(p => p.data.entityId === of).at(-1)?.data.passengers ?? []
-      return riders(id).flatMap(riders).map(stand => {
-        const data = Object.fromEntries(told(/^entity_metadata$/).filter(p => p.data.entityId === stand).flatMap(p => p.data.metadata).map(m => [m.key, m.value]))
-        return data[3] ? words(data[2]) : ''
-      })
+      const from = one => {
+        const data = Object.fromEntries(told(/^entity_metadata$/).filter(p => p.data.entityId === one).flatMap(p => p.data.metadata).map(m => [m.key, m.value]))
+        return [...data[2] ? [data[3] ? words(data[2]) : ''] : [], ...riders(one).flatMap(from)]
+      }
+      return riders(id).flatMap(from)
     }
-    /** Whether the client reads `name` over the mannequin with this entry: over the line below it from 1.19.4 on, and as the figure's own before. */
+    /** Whether the client reads `name` over the mannequin with this entry, and the line below it: that one is the figure's own name on 1.15 to 1.19.3, and 1.8 has only the name. */
     const reads = (id, entry, name) => {
-      if (protocol < 762) return says(teamOf(entry.name), name)
+      if (protocol < 107) return says(teamOf(entry.name), name)
+      if (protocol >= 573 && protocol < 762) return says(teamOf(entry.name), 'NPC') && over(id).length === 1 && over(id)[0].includes(name)
       const [line, above, ...more] = over(id)
       return Boolean(line?.includes('NPC') && above?.includes(name)) && !more.length
     }
