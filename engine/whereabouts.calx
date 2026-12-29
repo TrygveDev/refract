@@ -2,7 +2,7 @@
 /// where some of the mobs near a player are at any time (`Followed`).
 module whereabouts
 
-import wire.{Reader, WireError, degrees_to_angle}
+import wire.{Reader, WireError, Writer, degrees_to_angle}
 
 /// The most places in one packet.
 const MAX_LIST: usize = 65536
@@ -90,6 +90,34 @@ impl Moves {
         }
         if id != self.teleport { base = to }
         return to
+    }
+
+    /// The server's packet `id` that moves something, behind its number, for `other`, which is `lower` than that.
+    pub fn lowered(self, id: i32, r: mut Reader, other: i32, lower: f64) -> List<u8> ! WireError {
+        var w = Writer.new()
+        w.varint(other)
+        if id == self.path {
+            // One place, or those on the way with the time of each.
+            let way = try r.varint()
+            w.varint(way)
+            let stops = if way == 1 { try r.count(MAX_LIST) } else { 1usize }
+            if way == 1 { w.varint(i32.wrap(stops)) }
+            for _ in 0usize..stops {
+                let (x, y, z) = (try r.f64(), try r.f64(), try r.f64())
+                for n in [x, y - lower, z] { w.f64(n) }
+                if way == 1 { w.varint(try r.varint()) }
+            }
+        } else if id == self.teleport {
+            let (x, y, z) = (try r.f64(), try r.f64(), try r.f64())
+            // The speed and the angles, then which parts are added to what was.
+            let more = try r.bytes(32usize)
+            let added = try r.i32()
+            for n in [x, if added & 2 != 0 { y } else { y - lower }, z] { w.f64(n) }
+            w.raw(more)
+            w.i32(added)
+        }
+        w.raw(r.rest())
+        return w.into_bytes()
     }
 
     /// The yaw and the pitch, as angles of a byte, that packet `id` gives a mob, or none if it says neither. They are at the end of each packet.

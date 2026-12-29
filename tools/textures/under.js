@@ -292,7 +292,8 @@ export function sharing (names, most, colorOf) {
  * With `open` it is for a chest whose lid is up, as the stand-in's own would show beside that: one drawn as nothing, the nearest there is in form. That is there for a moment only, so it may be worse than
  * the stand-in to bump into, and needn't take a click for its own.
  *
- * With `twin` only one of the client's own will do that is just as the block is to bump into and to aim at.
+ * With `twin`, which is what the client has for the look so far, only one of its own will do that is just as the block is to bump into and to aim at. If none of `twin` is as the block is to bump into, one that is will
+ * do that is nearer than those to aim at too, and that most clicks don't go past: a carpet of moss under a pale one with one low side.
  */
 export function beneath ({ newest, client, chosen, protocol, down }) {
   const { states, empty } = chosen
@@ -377,7 +378,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
     icy.set(s, carrier)
     return { as: reach.get(carrier.id), carrier, bits: ICE, own: true }
   }
-  return (block, look, coat, open = false, twin = false) => {
+  return (block, look, coat, open = false, twin = null) => {
     const real = look.is
     const meant = empty.find(one => one.of?.test(block.name) && (one.skull ? onSkull(one, block, look) : one.ways || one.wets || !!one.carrier.wet === !!look.wet) && (!one.axis || look.props.axis === one.axis) && (!one.face || look.props.face === one.face) && (!one.ways || one.ways.includes(look.props.facing)))
     if (meant) return { as: meant.carrier.as, carrier: meant.carrier, bits: meant.bits, own: !meant.its || meant.its.test(block.name), meant: true, ...meant.skull && { skull: true } }
@@ -390,10 +391,13 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
     const than = pick => Math.min(...before.map(pick))
     const [free, more, aside, dimmer] = [than(b => b.bump[0]), than(b => b.bump[1]), than(b => b.past), than(b => Math.abs(b.s.is.light - real.light))]
     const worse = (one, other) => one > other + 1e-6
+    const far = (one, other) => apart(one, other).reduce((a, b) => a + b)
+    const right = twin?.some(is => !worse(far(real.collision, is.collision), 0))
+    const aim = right ? 0 : Math.min(...(twin ?? []).map(is => far(real.outline, is.outline)))
     let best = null
     for (const { s, one } of all) {
       const { is, facts } = s
-      if (twin && (one.carrier || s.wet !== look.wet || [[real.collision, is.collision], [real.outline, is.outline]].some(two => apart(...two).some(n => n > 1e-6)))) continue
+      if (twin && (one.carrier || s.wet !== look.wet || worse(far(real.collision, is.collision), 0) || worse(far(real.outline, is.outline), aim) || missed(atRest(real), atRest(is)) > 0.5)) continue
       if (open && (!one.carrier || s.wet !== look.wet)) continue
       // What the game puts off its place is for what it puts off too, and may be thinner than that: it is a post.
       const off = one.carrier && is.moved

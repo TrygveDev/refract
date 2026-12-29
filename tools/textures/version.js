@@ -144,7 +144,7 @@ export async function make (entry, world, minecraftData) {
   coats.push(...marks)
   if (chosen && !stands) {
     const find = beneath({ newest, client, chosen, protocol, down: below(protocol) })
-    coats.push(...closeUp(newest, chosen.shown, (...look) => find(...look, false, true)))
+    coats.push(...closeUp(newest, chosen.shown, (block, look, coat, now) => find(block, look, coat, false, now)))
   }
   const empty = [...emptied(coats), ...putDown(chosen?.clicks ?? [], protocol)]
   if (empty.length) {

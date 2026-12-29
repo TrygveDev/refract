@@ -94,7 +94,7 @@ Two cases work differently.
 | Mannequin | 1.9 to 1.21.8 |
 | Nautilus | 1.9 to 1.21.10 |
 | Oak Boat with Chest | 1.9 to 1.18.2 |
-| Ominous Item Spawner | 1.19.4 to 1.20.4 |
+| Ominous Item Spawner | 1.14 to 1.20.4 |
 | Pale Oak Boat | 1.9 to 1.21.1 |
 | Pale Oak Boat with Chest | 1.9 to 1.21.1 |
 | Panda | 1.9 to 1.13.2 |
