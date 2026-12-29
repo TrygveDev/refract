@@ -397,6 +397,11 @@ fault-limit = 0
 Normally, five such faults in a minute disable Refract for everyone until the next restart.
 With `fault-limit = 0` the affected player still disconnects, but Calcite keeps Refract running for everyone else.
 
+### A join stands still on Linux
+
+On Linux with 1.13 to 1.13.2, a join can stand still on an empty dirt screen until you move the mouse.
+This is a fault in the game and also happens on Mojang's own server.
+
 ## Settings
 
 On first start Refract writes the defaults to `plugins/refract/config.toml`. You can leave them as they are.
