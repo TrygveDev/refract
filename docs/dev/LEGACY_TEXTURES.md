@@ -23,7 +23,7 @@ without a `server-resource-packs` folder in their game directory. The bug is in 
 **Items**
 
 - From 1.14, every missing item has its own model and texture. That covers 809 items on 1.14.4 and 28 on 26.3.
-- On 1.13.2, 880 of 896 missing items have their own look. On 1.9 to 1.12.2, all but 16 or 17 of about 1,050 do.
+- On 1.13 to 1.13.2, 1.10.2 and 1.9.4, every missing item has its own look too, 896 of them on 1.13.2. On 1.11 to 1.12.2, all but one of about 1,000 do.
   When the game handles an action itself, as with blocks or food, Refract [shows the stand-in while you hold the item](#in-the-hand) so you can use it.
 
 **Blocks**
@@ -495,7 +495,7 @@ Items are easier:
 | Client | How a stand-in item is told apart | How many |
 |---|---|---|
 | 1.8 to 1.12.2 | By item and damage value | The six infested blocks. Only good for items that are blocks |
-| 1.9 to 1.13.2 | Also by how worn it is, but only items that wear out | **All but 16 or 17, done.** [How](#how-it-works) |
+| 1.9 to 1.13.2 | Also by how worn it is, but only items that wear out | **All but the shulker box without a color on 1.11 to 1.12.2, done.** [How](#how-it-works) |
 | 1.14 and newer | `custom_model_data`, a number on the item | **Every missing item, done** |
 | 1.21.2 and newer | Also `item_model`, a name | **Every missing item, done** |
 
@@ -516,12 +516,12 @@ Items are easier:
 
 | Client | Items with a look | Pack | | Client | Items with a look | Pack |
 |---|---|---|---|---|---|---|
-| 1.9.4 | 1074 of 1090 | 1253 KB | | 1.12.2 | 983 of 1000 | 1187 KB |
-| 1.10.2 | 1067 of 1083 | 1267 KB | | 1.13 | 885 of 901 | 1164 KB |
-| 1.11.2 | 1033 of 1050 | 1222 KB | | 1.13.2 | 880 of 896 | 1082 KB |
+| 1.9.4 | 1090 of 1090 | 1265 KB | | 1.12.2 | 999 of 1000 | 1200 KB |
+| 1.10.2 | 1083 of 1083 | 1281 KB | | 1.13 | 901 of 901 | 1176 KB |
+| 1.11.2 | 1049 of 1050 | 1233 KB | | 1.13.2 | 896 of 896 | 1094 KB |
 
-Two kinds keep their stand-in there everywhere (`staysFor` in [`items.js`](../../tools/textures/items.js)), because the game shows more of it than a picture:
-**maps**, which it draws in the hand and in a frame, and from 1.11 on the **shulker box without a color**, whose tooltip says what is in it.
+One keeps its stand-in there everywhere (`staysFor` in [`items.js`](../../tools/textures/items.js)), because the game shows more of it than a picture:
+from 1.11 to 1.12.2 the **shulker box without a color**, whose tooltip says what is in it.
 
 ### Whole blocks on 1.8
 
@@ -564,6 +564,7 @@ its usual stand-in, and everywhere else itself: in the rest of the hotbar, the i
   weren't there yet. A torch, a flower, a sign, a button or a sapling can wait for the answer, so those have their look in the hand too, as has
   a block that goes as something else anyway, such as a lantern (glowstone dust) or a candle (a dye).
 - **Food and drink**, which the player's own game holds to the mouth, and suspicious stew. It could be itself until the button is down and its stand-in from then on. But the game hears of that a round trip later, begins the bite again and dips the hand twice, at every bite.
+- **Explorer maps**, which 26.3 made items of their own. The game draws what is on a map in the hand, and in a frame too. So in a frame one is its stand-in as well (`EntityMetadata` in `steps/s777_778/clientbound.calx`), as the item that belongs to a map is the only one the game draws there. On its way there and back (`whole.calx`) a map goes as it does in the hand, or a creative player who moves one without a number would give it number 0.
 - **Wind charges**, which rest after each throw. The game shows that on every item of a kind, so on every stack that goes as that tool.
 
 What lies in a loom or a stonecutter goes twice, first as its stand-in and then as itself (`LOOK` in [`window.calx`](../../engine/types/window.calx)). These games have neither, so Refract shows them in a chest with
@@ -1469,11 +1470,11 @@ beside the looks: `engine/gen/sounds.bin`, written by `tools/textures/sounds.js`
 they lack, which recordings those need, and under which SHA-1 Mojang hands each one out. Names, sizes and sums are all that is in Refract.
 
 **Which ones.** First the 5 MB that are worth most. What a recording is worth is how often its sound is heard (`tools/textures/sounds.txt`: steps, digging and a mob's own
-noise first), and a second recording of the same sound is worth less than the first. Then one recording for every other sound that a server or Refract can play, unless it is larger than 100 KB, as only discs are. From 1.14 on every other sound comes along too that takes no more than 256 KB. Those are what a newer game plays by itself, such as the hum of a trial
+noise first), and a second recording of the same sound is worth less than the first. Then one recording for every other sound that a server or Refract can play, unless it is larger than 100 KB, as only discs are. From 1.9 on every other sound comes along too that takes no more than 256 KB, or no more than that for each of those that share it. Those are what a newer game plays by itself, such as the hum of a trial
 spawner, so on an older one a player hears them from a plugin or a command only. And if there are less than 8 MB by then, one for each sound that is left, the smallest first, discs and what a game plays by itself too, until there are 8 MB. So a game from 1.21.6 on has them all, and an older one from 1.19.3 on lacks two to seven discs. What a game has itself is named in the list and not brought. Nothing else of
 `sounds.json` is changed: the pack has a namespace of its own, `refract`, so it stands in the way of no game's sound and no other pack's.
 
-How much that should be was weighed on 24 December 2026, without the 8 MB, which came on the 28th, and without the small sounds a game plays by itself, which came on the 29th and are 0.2 MB on 1.19 to 1.19.2, 0.9 to 1.6 on 1.16 to 1.18.2 and 2.1 on 1.14 to 1.15.2. They change nothing up to 1.18.2, where there is more already. The time is that of the sounds alone on a line of 10 Mbit/s, which a player waits for once:
+How much that should be was weighed on 24 December 2026, without the 8 MB, which came on the 28th, and without the small sounds a game plays by itself, which came on the 29th and are 0.2 MB on 1.19 to 1.19.2, 0.9 to 1.6 on 1.16 to 1.18.2, 2.1 on 1.13 to 1.15.2 and 2.5 to 2.7 on 1.9 to 1.12.2. They change nothing up to 1.18.2, where there is more already. The time is that of the sounds alone on a line of 10 Mbit/s, which a player waits for once:
 
 | What comes along | 1.9.4 | 1.16.5 | 1.20.4 | 26.3 | What is still wrong |
 |---|---:|---:|---:|---:|---|
@@ -1491,7 +1492,7 @@ publishes up to 250 MiB. All recordings would be over the limit of 1.9 to 1.12.2
 | 1.8 to 1.20.2 | one pack | Such a game holds one. Refract's, with the sounds behind the textures. If its download fails, the one without the sounds is offered |
 | 1.8 to 1.20.2, on a server with a pack of its own | one pack | The server's, the textures and the sounds. If its download fails, the one of [the server's and the textures](#one-pack-out-of-the-servers-and-ours), and then the server's own |
 
-**Making one** (`engine/textures/gathering.calx`, and `plugin/sounds.calx` for what it needs of Calcite). The first player who could use a pack has it made. Up to 1.20.2 it begins with the textures, out of [the pieces](#in-small-steps). Then come 40 to 1,050
+**Making one** (`engine/textures/gathering.calx`, and `plugin/sounds.calx` for what it needs of Calcite). The first player who could use a pack has it made. Up to 1.20.2 it begins with the textures, out of [the pieces](#in-small-steps). Then come 50 to 1,110
 recordings, each a file of its own at `resources.download.minecraft.net`, two at a time at most, so one of the three turns is left for a pack somebody waits for. Each is checked against its SHA-1 and goes behind the ones before in the
 file, then the list of sounds, then the zip's own list. Calcite gives all calls of a plugin in one tick 10 ms together, and what a call over that did has not happened, so what is remembered
 says which answers are still to come, and one that stays away is asked for again. A recording over 256 KB, as every disc is, comes in parts of so many bytes, one after the other and after all the others, because one answer
@@ -1501,7 +1502,7 @@ of a megabyte would take the time of a whole tick. The table has the SHA-1 of ea
 after it too. The old file's name says which version it was for, and it stays until the new one is served, so a server that is stopped in between goes on with it at the next start. A version somebody joins with in the meantime goes first.
 
 **Only the very first players of a version go without them**, for that one visit. A pack could be sent to them as soon as it is there, but a game loads all its resources again for that, behind its loading screen: three seconds and more
-in which the player can't see or move, in the middle of play, and with up to 13 MB to fetch before. The textures do that to those who come right after a server got Refract, since everything they see depends on it. For the sounds it isn't worth it.
+in which the player can't see or move, in the middle of play, and with up to 16 MB to fetch before. The textures do that to those who come right after a server got Refract, since everything they see depends on it. For the sounds it isn't worth it.
 
 **On a server with a pack of its own or of a plugin**, a game up to 1.20.2 gets the sounds behind that and the textures. `joining.calx` says when the pack of those two is up (`Host.joined`), and `gathering.want_with` makes one more with the sounds
 in it: the server's files out of the pieces that are in the folder already, so the server's web server isn't asked again, then the textures, the recordings, and the lists of all three. Its name has a mark of the
@@ -1509,8 +1510,8 @@ server's address in it, and its file the SHA-1 of the server's list, so the one 
 A player who comes before it is there gets what there is by then, so the first ones on a new server download the server's files up to three times: alone, with the textures, and with the sounds.
 
 It isn't made where it would be larger than the game takes: 50 MB (52,428,800 bytes) up to 1.14.4, 100 MB up to 1.17.1 and 250 MB from 1.18 on (*read in code*). Nor is it where it would take the room of a pack that matters more. Calcite hands out 1 GiB
-for one plugin, and Refract's own packs and one with the textures for each version come first (`has_room`). With a pack of up to 14 MB every version gets its sounds, with one of 25 MB seven of the 18 downloads do, those that come first,
-and from 43 MB on none. The log says which don't. On the disk they take as much again as the joined ones without the sounds, and the sounds.
+for one plugin, and Refract's own packs and one with the textures for each version come first (`has_room`). With a pack of up to 13.6 MB every version gets its sounds, with one of 25 MB seven of the 18 downloads do, those that come first,
+and from 42 MB on none. The log says which don't, and what the owner can do. On the disk they take as much again as the joined ones without the sounds, and the sounds.
 
 **What a player is told.** Once the game says it has the pack, a sound the pack has goes out as `refract:block.deepslate.step` instead of its stand-in (`textures.sounds`, `types/sound.calx`), at
 once after the answer and never before. A no, a failed download or another plugin's pack in its place leaves everything as it was.

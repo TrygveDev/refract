@@ -129,9 +129,9 @@ packets. What is left:
   on another day. *Read in code.* Why is in [MAPPINGS](MAPPINGS.md), "Creative stacks".
 - **A creative player who picks an item off a frame** on 1.21.3 or older gets it without what the version doesn't know. The game
   does that by itself, from the frame's metadata, which `engine/whole.calx` doesn't mark. *Read in code.*
-- **On 1.8 no item has a look of its own**, because that game can't tell two of one kind apart. From 1.9 to 1.13.2 blocks, food, maps, boats and
-  full buckets keep their stand-in, which does what they do. Why is in [ITEMS](../ITEMS.md). Boats, rafts and buckets could have
-  theirs since Calcite leaves out the rest of a click that was taken, but would show late when they are used.
+- **On 1.8 no item has a look of its own**, because that game can't tell two of one kind apart. From 1.9 to 1.13.2 newer
+  blocks, food, wind charges and explorer maps are their stand-in in the hand and themselves everywhere else, and the shulker box without a color
+  is its stand-in everywhere on 1.11 to 1.12.2. Why is in [ITEMS](../ITEMS.md).
 
 ### Blocks
 
@@ -371,6 +371,9 @@ out. All *read in the client's files* unless it says otherwise.
 
 - **Some sounds have a poor stand-in**: [SOUNDS](../SOUNDS.md) has them all. Since [the pack has newer sounds](LEGACY_TEXTURES.md#the-newer-sounds) this is about
   players who say no to it, about their first visit, about those on 1.8 who put the pack in themselves, and about newer music discs up to 1.21.5: two of them there, seven on 1.19.3 and all up to 1.18.2, which would be up to 19 MB more.
+- **Long music and the hum of the Nether aren't in the pack of 1.20.2 and older**, so a plugin or a command that plays them there gets a stand-in or nothing. No server sends them by itself: the newest game plays them for the biome one is in, and an older one plays its own music there.
+  It is the music of cherry groves up to 1.19.4, of swamps and the deep dark up to 1.18.2, and of meadows, snowy slopes and lush caves up to 1.17.1, 2 to 4.3 MB each. Up to 1.15.2 it is also the hum of the five biomes of the Nether, 2.5 MB together, and up to 1.12.2 that under water and the music there, 3.8 MB. These games hold one pack, so
+  every player would download all of it before they come in, 15 MB more on 1.14.4 and 19 on 1.12.2. And it takes room from a server's own pack: with the hums alone the sounds would fit on every version beside one of 13 MB, not 13.6 (`has_room` in `engine/textures/gathering.calx`). *Measured.* Start: `SMALL` in `tools/textures/sounds.js`.
 - **What an older game still doesn't see of the world**: drops from dripstone up to 1.16.5, which are of what is above it, and the server only says where they fall. And up to 1.20.4 the dust under a mace farther away than the player
   could reach: the host names no block out there, since that could tell what is hidden.
   *Read in code.* Start: `LEFT` in `tests/harness/lib/world-events.js`, and `engine/world_events.calx`.
