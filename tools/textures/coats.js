@@ -503,13 +503,19 @@ export function betterUnder (shown, lay, at) {
 }
 
 /**
- * Coats for those of `shown` whose states show fewer of their sides than they have (fewer.js), as a pale moss carpet that climbs a wall. Farther off they are as before, and who is near (`close`) sees all
- * sides on a display in front of what the block is lent. A look that is lent whole needs none, and that is most of what grows: a carpet that lies flat.
+ * Coats for who is near (`close`), over some looks of `shown`. Farther off those are as before, on what they are lent. There are two kinds:
+ *
+ * - States that show fewer of their sides than they have (fewer.js), as a pale moss carpet that climbs a wall. All sides are on a display in front of what the block is lent.
+ * - What acts otherwise on what it is lent, where the game has a block of its own that acts just as it should and doesn't show under the coat: a carpet of moss under a pale one that lies flat, or a pink petal
+ *   under one wildflower. `twin` gives that one, for a block, its look and what the coat shows (`beneath` in under.js).
  */
-export function closeUp (shown) {
-  return shown.filter(s => s.fewer).map(({ block, looks }) => {
-    const lent = new Map(looks.flatMap(({ look }) => look.states.map(id => [id, JSON.stringify(look.parts)])))
-    return { block, bare: block.looks.filter(({ states, parts }) => states.every(id => lent.get(id) === JSON.stringify(parts))), unders: new Map(), close: true }
+export function closeUp (newest, shown, twin) {
+  return shown.map(({ block, looks, fewer }) => {
+    const lent = new Map(looks.flatMap(({ look, carrier }) => look.states.map(id => [id, { parts: JSON.stringify(look.parts), is: carrier.is }])))
+    const unders = new Map(block.looks.filter(look => look.is.outline.length && !look.is.moved && look.states.some(id => !acts(look, lent.get(id).is)) && plain(newest, look.parts))
+      .map(look => [look, twin(block, look, seen(newest, look.parts))]).filter(([, one]) => one))
+    const whole = ({ states, parts }) => !fewer || states.every(id => lent.get(id).parts === JSON.stringify(parts))
+    return { block, bare: block.looks.filter(look => !unders.has(look) && whole(look)), unders, close: true }
   }).filter(({ block, bare }) => bare.length < block.looks.length)
 }
 
@@ -891,12 +897,13 @@ export function dressCoats (files, coats, wears) {
 
 // What lies under a look: 0 for the stand-in, or its place in `unders` from 1 on, times 32, and 16 more if what flies off it is the block's own (`own` in under.js), 2 more if nothing of it is seen, so that its coat needn't be in front of it, and 1 more
 // if the block is only shown to who is near (`CLOSE` in engine/steps/s777_778/laid.calx): what nobody bumps into is small, and there can be hundreds of it in a meadow or a sea. `far` is for what is shown farther off all the same.
-// With displays only what is there for its sides is (`closeUp`).
+// With displays only what `closeUp` gives is.
 // Where the coat goes along with what the game puts off its place, that comes on top: by how many eighths of a block, times 4.
 function codeOf (one, look, unders, protocol, close) {
   if (!one) return close ? 1 : 0
   if (one.as !== undefined && !unders.includes(one.as)) unders.push(one.as)
-  return (one.as === undefined ? 0 : unders.indexOf(one.as) + 1) * 32 + (one.own ? 16 : 0) + (one.as === undefined || one.carrier || one.unseen ? 2 : 0) + (look.is.collision.length || one.far || protocol >= DISPLAYS ? 0 : 1)
+  const near = protocol >= DISPLAYS ? close : !look.is.collision.length && !one.far
+  return (one.as === undefined ? 0 : unders.indexOf(one.as) + 1) * 32 + (one.own ? 16 : 0) + (one.as === undefined || one.carrier || one.unseen ? 2 : 0) + (near ? 1 : 0)
 }
 
 // Which of `all`, as [how many models it has, how many fit], has the fewest and room for so many more.

@@ -20,7 +20,12 @@
     "fill 15 -60 5 15 -58 5 stone",
     "setblock 15 -60 4 resin_clump[down=true,east=true,south=true] strict",
     "setblock 15 -59 4 resin_clump[east=true,south=true] strict",
-    "setblock 15 -58 4 resin_clump[south=true] strict"
+    "setblock 15 -58 4 resin_clump[south=true] strict",
+    "setblock 20 -60 4 wildflowers[flower_amount=1,facing=north]",
+    "setblock 21 -60 4 wildflowers[flower_amount=1,facing=east]",
+    "setblock 22 -60 4 wildflowers[flower_amount=3,facing=north]",
+    "setblock 23 -60 4 pink_petals[flower_amount=1,facing=north]",
+    "setblock 11 -60 4 moss_carpet"
   ],
   "steps": [
     { "stand": [4.5, 0, 0.5], "look": [4.5, 0.6, 4.0] }, { "wait": 2500 }, { "shot": "moss that climbs one wall" },
@@ -31,6 +36,13 @@
     { "record": "up to them" }, { "hold": "w", "ms": 5000 }, { "wait": 500 }, { "cut": 1 },
     { "stand": [4.5, 0, 1.4], "look": [4.5, 0.4, 3.9] }, { "wait": 1200 },
     { "record": "moss on a wall dug by hand" }, { "left": 1500 }, { "wait": 600 }, { "cut": 1 },
-    { "expect": "block 4 -60 3 air" }
+    { "expect": "block 4 -60 3 air" },
+    { "stand": [22.0, 0, 1.6], "look": [22.0, 0, 4.5] }, { "wait": 1500 }, { "shot": "wildflowers beside pink petals" },
+    { "stand": [20.5, 0, 2.6], "look": [20.4, 0.05, 4.3] }, { "wait": 1500 }, { "shot": "the outline of a single wildflower" },
+    { "record": "a wildflower dug by hand" }, { "left": 100 }, { "wait": 600 }, { "cut": 1 },
+    { "expect": "block 20 -60 4 air" },
+    { "stand": [12.5, 0, 2.6], "look": [12.5, 0.05, 4.4] }, { "wait": 1200 },
+    { "record": "flat moss dug by hand" }, { "left": 800 }, { "wait": 600 }, { "cut": 1 },
+    { "expect": "block 12 -60 4 air" }
   ]
 }

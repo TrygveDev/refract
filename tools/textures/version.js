@@ -137,7 +137,10 @@ export async function make (entry, world, minecraftData) {
   if (shaped && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: reshaped(one.block, newest) }))
   if (hangs) for (const all of [chosen, hangs]) all.left = all.left.map(one => ({ ...one, block: thinned(one.block, protocol) }))
   const { coats, not } = protocol >= COATS && chosen ? lay([...chosen.left.filter(one => one.why !== 'same'), ...hangs?.left ?? [], ...owners(chosen.empty, newest, world.facts), ...lain(newest, world.facts, protocol)]) : { coats: [], not: [] }
-  if (chosen && !stands) coats.push(...closeUp(chosen.shown))
+  if (chosen && !stands) {
+    const find = beneath({ newest, client, chosen, protocol, down: below(protocol) })
+    coats.push(...closeUp(newest, chosen.shown, (...look) => find(...look, false, true)))
+  }
   const empty = emptied(coats)
   if (empty.length) {
     chosen.pairs = pairsOf(chosen, below(protocol), up, empty)
