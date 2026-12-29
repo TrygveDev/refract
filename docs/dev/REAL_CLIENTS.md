@@ -305,6 +305,7 @@ The session folders are `refract` and, for Mojang's own server, `control`.
 | `report.json` | Checks, times, warnings, crash reports and translation faults. `stages` says how long the server, the display, the start of the game, the scenes and the end took, and `summary.md` has that as one line, with the five longest checks and how much of each was a fixed wait |
 | `server-*.txt` | The server's crash reports, with the ones it writes when the plugin runs over its time budget |
 | `windows.txt` | Only after a failure: the windows on the display |
+| `join-that-hangs.txt` | Only when a player never got in: how many bytes came from the game and from the server on each connection. `client.log` then has what each thread of the game was doing |
 
 With `pack`, the check `pack: ...` in `report.json` says how many questions there were and how many
 milliseconds after each yes the game had loaded the pack (`loadedMs`). The scene starts after that.

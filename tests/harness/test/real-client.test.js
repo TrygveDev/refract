@@ -379,6 +379,13 @@ test('the gate holds the client until it opens, then passes bytes both ways', as
   const answer = new Promise(resolve => second.once('data', d => resolve(String(d))))
   second.write('again')
   assert.equal(await answer, '>again')
+  // What is kept of a game that doesn't get in.
+  client.destroy()
+  await until(() => gate.told()[0].endsWith('is gone, and 6 from the server, which is gone'))
+  const [first, later] = gate.told()
+  assert.match(first, /^\d{4}-\d\d-\d\dT[\d:.]+Z: 5 bytes from the game, which is gone/)
+  assert.match(later, /: 5 bytes from the game, which is there, and 6 from the server, which is there$/)
+  assert.deepEqual(gate.told(Date.now() + 1000), [])
 })
 
 test('a game that reads slowly gets a pack to its last byte, though the server has hung up', async (t) => {

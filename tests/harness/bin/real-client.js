@@ -252,11 +252,20 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     const left = new RegExp(`${name}.* lost connection: `)
     // Where this visit begins in the two logs. A player can leave and join again.
     let since = { client: 0, server: 0 }
+    // For whoever wonders later why somebody never got in: where the game stands, and what came through its door.
+    const stuck = async (at) => {
+      const told = gate.told(at)
+      fs.appendFileSync(path.join(out, 'join-that-hangs.txt'), `${new Date().toISOString()}: not in. What each thread does stands in client.log, from line ${client.lines.length + 1}.\n${told.join('\n') || 'The game has not come to the door.'}\n`)
+      await client.threads()
+    }
     const gaveUp = () => client.lines.slice(since.client).find(l => REFUSED.test(l)) ?? server.lines.slice(since.server).find(l => left.test(l))
     while (!server.lines.some(l => joined.test(l))) {
       if (!client.alive() && !starting) throw new Error('the client ended before it joined')
       if (gaveUp()) throw new Error(`the client did not get in: ${gaveUp().slice(0, 400)}`)
-      if (Date.now() - began > 300000) throw new Error('the client did not join within 5 minutes')
+      if (Date.now() - began > 300000) {
+        await stuck(began)
+        throw new Error('the client did not join within 5 minutes')
+      }
       await sleep(200)
     }
     if (pack) {
@@ -352,6 +361,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       // server would do too, but a game that draws slowly may not take it as one.
       const taken = () => client.lines.slice(since.client).some(connects)
       const half = size.height / GUI_SCALE / 2
+      const clicks = Date.now()
       for (let n = 0; n < 6 && !taken(); n++) {
         if (n) log('the game took no click on the server, so once more')
         await player.clickAt(fromMiddle(display, [0, 54 - half]))
@@ -359,7 +369,10 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
         await player.clickAt(fromMiddle(display, [-104, half - 42]))
         for (let waited = 0; waited < 4000 && !taken(); waited += 100) await sleep(100)
       }
-      await server.waitFor(joined, 60000, since.server)
+      await server.waitFor(joined, 60000, since.server).catch(async e => {
+        await stuck(clicks)
+        throw e
+      })
       heard?.()
       if (questions && !usesList) await reply()
       await hears()

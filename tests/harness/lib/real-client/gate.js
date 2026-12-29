@@ -79,9 +79,13 @@ export function lineOf (text) {
 
 export async function startGate ({ port, to, latencyMs = 0, mbit = 0, open = async () => {}, losePacks = false, breaks = null, packs = [] }) {
   const sockets = new Set()
+  // Every game that knocked, and every pack it fetched, in order.
+  const lines = []
   let opened
   const gate = net.createServer(async (client) => {
     sockets.add(client)
+    const line = { at: new Date(), client, server: null }
+    lines.push(line)
     client.setNoDelay(true)
     client.on('error', () => client.destroy())
     client.pause()
@@ -105,7 +109,7 @@ export async function startGate ({ port, to, latencyMs = 0, mbit = 0, open = asy
       broken = Boolean(asked && breaks(asked[1]))
       client.unshift(first)
     }
-    const server = net.connect({ host: '127.0.0.1', port: to })
+    const server = line.server = net.connect({ host: '127.0.0.1', port: to })
     sockets.add(server)
     server.setNoDelay(true)
     server.on('error', () => client.destroy())
@@ -125,6 +129,9 @@ export async function startGate ({ port, to, latencyMs = 0, mbit = 0, open = asy
   return {
     port: gate.address().port,
     packs,
+    /** The connections since `from`, a line of text for each: what came from the game and from the server, and whether they are still there. */
+    told: (from = 0) => lines.filter(l => l.at >= from).map(({ at, client, server }) =>
+      `${at.toISOString()}: ${client.bytesRead} bytes from the game, which ${client.destroyed ? 'is gone' : 'is there'}, and ${server ? `${server.bytesRead} from the server, which ${server.destroyed ? 'is gone' : 'is there'}` : 'the server was not asked yet'}`),
     /** Hangs up on everybody. One who still waits at the door is not let in afterwards, however late their leaving shows. */
     hangUp: () => { for (const s of sockets) s.destroy() },
     stop: () => new Promise((resolve) => { for (const s of sockets) s.destroy(); gate.close(resolve) })

@@ -170,6 +170,12 @@ export function startClient (installed, { display, dir, logFile, name, server, a
       if (!id) throw new Error('the client has no window')
       display.focus(id)
     },
+    /** Has Java write in the log what each of its threads is doing. */
+    async threads () {
+      if (!proc.alive()) return
+      process.kill(proc.child.pid, 'SIGQUIT')
+      await sleep(1000)
+    },
     leftClick: (ms = 80, last) => press(1, ms, last),
     middleClick: (ms = 80, last) => press(2, ms, last),
     rightClick: (ms = 80, last) => press(3, ms, last),
