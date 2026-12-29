@@ -55,14 +55,14 @@ This tells us what reaches the game. It cannot tell us what happens on screen. S
 | 1.19 | 534 | 1648 | 1663 | 7 | 0 | 28 | 25 | 0 | 8 | 19 | 1 | 97 | 2 | 0 of 31102 |
 | 1.19.1 to 1.19.2 | 534 | 1648 | 1663 | 7 | 0 | 28 | 25 | 0 | 8 | 19 | 1 | 97 | 2 | 0 of 31102 |
 | 1.19.3 | 500 | 1648 | 1664 | 7 | 0 | 28 | 25 | 0 | 8 | 19 | 1 | 97 | 2 | 0 of 31102 |
-| 1.19.4 | 458 | 1650 | 1666 | 7 | 0 | 26 | 24 | 0 | 7 | 19 | 1 | 92 | 9 | 0 of 31102 |
-| 1.20 to 1.20.1 | 431 | 1650 | 1666 | 7 | 0 | 26 | 24 | 0 | 7 | 19 | 1 | 90 | 4 | 0 of 31102 |
-| 1.20.2 | 431 | 1650 | 1666 | 7 | 0 | 26 | 24 | 0 | 7 | 19 | 1 | 90 | 4 | 0 of 31102 |
-| 1.20.3 to 1.20.4 | 374 | 1650 | 1666 | 7 | 0 | 26 | 24 | 0 | 7 | 19 | 1 | 65 | 4 | 0 of 31102 |
-| 1.20.5 to 1.20.6 | 356 | 1654 | 1670 | 7 | 0 | 26 | 24 | 0 | 7 | 0 | 0 | 64 | 0 | 0 of 31102 |
-| 1.21 to 1.21.1 | 353 | 1654 | 1670 | 7 | 0 | 26 | 24 | 0 | 7 | 0 | 0 | 64 | 0 | 0 of 31102 |
-| 1.21.2 to 1.21.3 | 311 | 1655 | 1671 | 7 | 0 | 25 | 23 | 0 | 7 | 0 | 0 | 57 | 0 | 0 of 31102 |
-| 1.21.4 | 301 | 1656 | 1673 | 7 | 0 | 24 | 22 | 0 | 7 | 0 | 0 | 56 | 0 | 0 of 31102 |
+| 1.19.4 | 458 | 1650 | 1671 | 7 | 0 | 26 | 24 | 0 | 7 | 19 | 1 | 92 | 9 | 0 of 31102 |
+| 1.20 to 1.20.1 | 431 | 1650 | 1671 | 7 | 0 | 26 | 24 | 0 | 7 | 19 | 1 | 90 | 4 | 0 of 31102 |
+| 1.20.2 | 431 | 1650 | 1671 | 7 | 0 | 26 | 24 | 0 | 7 | 19 | 1 | 90 | 4 | 0 of 31102 |
+| 1.20.3 to 1.20.4 | 374 | 1650 | 1671 | 7 | 0 | 26 | 24 | 0 | 7 | 19 | 1 | 65 | 4 | 0 of 31102 |
+| 1.20.5 to 1.20.6 | 356 | 1654 | 1675 | 7 | 0 | 26 | 24 | 0 | 7 | 0 | 0 | 64 | 0 | 0 of 31102 |
+| 1.21 to 1.21.1 | 353 | 1654 | 1675 | 7 | 0 | 26 | 24 | 0 | 7 | 0 | 0 | 64 | 0 | 0 of 31102 |
+| 1.21.2 to 1.21.3 | 311 | 1655 | 1675 | 7 | 0 | 25 | 23 | 0 | 7 | 0 | 0 | 57 | 0 | 0 of 31102 |
+| 1.21.4 | 301 | 1656 | 1676 | 7 | 0 | 24 | 22 | 0 | 7 | 0 | 0 | 56 | 0 | 0 of 31102 |
 | 1.21.5 | 290 | 1661 | 1678 | 7 | 0 | 19 | 17 | 0 | 7 | 0 | 0 | 56 | 0 | 0 of 31102 |
 | 1.21.6 | 271 | 1661 | 1678 | 7 | 0 | 19 | 17 | 0 | 7 | 0 | 0 | 55 | 0 | 0 of 31102 |
 | 1.21.7 to 1.21.8 | 270 | 1661 | 1678 | 7 | 0 | 19 | 17 | 0 | 7 | 0 | 0 | 55 | 0 | 0 of 31102 |
@@ -93,13 +93,13 @@ Compare the original item with what you see.
 | `warped_fungus`, `crimson_roots`, `warped_roots`, `nether_sprouts`, `weeping_vines`, `twisting_vines` | plant or flat block as dye | `*_dye` | 1.8 to 1.15.2 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
 | `shulker_box`, `*_shulker_box` (16) | shulker_box as block | `*_terracotta` | 1.8 to 1.10.2 | Its color, as the block has it, so that a player who sorts by color takes the right one. Any other block opens as little in the hand. |
 | `wildflowers`, `cactus_flower` | plant or flat block as dye | `*_dye` | 1.8 to 1.21.4 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
-| `short_dry_grass`, `tall_dry_grass` | plant or flat block as item | `wheat` | 1.8 to 1.21.4 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
+| `short_dry_grass`, `tall_dry_grass` | plant or flat block as item | `wheat` | 1.8 to 1.21.4 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. With the pack it is a block from 1.19.4 on. |
 | `pointed_dripstone`, `sulfur_spike` | block as item | `flint` | 1.8 to 1.16.5 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
 | `azalea`, `flowering_azalea` | plant or flat block as leaves | `oak_leaves` | 1.8 to 1.16.5 | The block is shown as leaves too. |
 | `*_candle` (4) | candle as dye | `*_dye` | 1.14 to 1.16.5 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
 | `shelf_mushroom` | plant or flat block as item | `rabbit_hide` | 1.8 to 26.2 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. From 1.13 on a tripwire hook could go where it does, but the game sets a new one right in the same moment, so a real hook would flash there. With the pack it is a block from 1.19.3 on. |
 | `resin_clump` | plant or flat block as dye | `*_dye` | 1.8 to 1.21.3 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
-| `pale_hanging_moss` | plant or flat block as dye | `*_dye` | 1.8 to 1.21.1 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
+| `pale_hanging_moss` | plant or flat block as dye | `*_dye` | 1.8 to 1.21.1 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. With the pack it is a block from 1.19.4 on. |
 | `pink_petals` | plant or flat block as dye | `*_dye` | 1.8 to 1.19.3 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
 | `cherry_sapling` | sapling as plant or flat block | `allium` | 1.8 to 1.19.3 | Open |
 | `mangrove_propagule` | plant or flat block as sapling | `oak_sapling` | 1.8 to 1.18.2 | It is a sapling. |
@@ -144,14 +144,14 @@ Your game places a block before the server replies only if it thinks you are hol
 | `lantern`, `soul_lantern`, `copper_lantern` (8) | a block as an item | `glowstone_dust` | 1.8 to 1.13.2 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
 | `warped_fungus`, `crimson_roots`, `warped_roots`, `nether_sprouts`, `weeping_vines`, `twisting_vines` | a block as an item | `*_dye` | 1.8 to 1.15.2 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
 | `wildflowers`, `cactus_flower` | a block as an item | `*_dye` | 1.8 to 1.21.4 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
-| `short_dry_grass`, `tall_dry_grass` | a block as an item | `wheat` | 1.8 to 1.21.4 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
+| `short_dry_grass`, `tall_dry_grass` | a block as an item | `wheat` | 1.8 to 1.21.4 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. With the pack it is a block from 1.19.4 on. |
 | `icicle`, `pointed_dripstone`, `sulfur_spike` | a block as an item | `flint` | 1.8 to 1.16.5 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
 | `glow_lichen`, `light` | a block as an item | `glowstone_dust` | 1.8 to 1.16.5 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
 | `*_candle` (4) | a block as an item | `*_dye` | 1.14 to 1.16.5 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
 | `shelf_mushroom` | a block as an item | `rabbit_hide` | 1.8 to 26.2 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. From 1.13 on a tripwire hook could go where it does, but the game sets a new one right in the same moment, so a real hook would flash there. With the pack it is a block from 1.19.3 on. |
 | `wither_rose`, `sculk_vein`, `black_candle` | a block as an item | `ink_sac` | 1.8 to 1.13.2 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
 | `resin_clump` | a block as an item | `*_dye` | 1.8 to 1.21.3 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
-| `pale_hanging_moss` | a block as an item | `*_dye` | 1.8 to 1.21.1 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
+| `pale_hanging_moss` | a block as an item | `*_dye` | 1.8 to 1.21.1 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. With the pack it is a block from 1.19.4 on. |
 | `pink_petals` | a block as an item | `*_dye` | 1.8 to 1.19.3 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
 | `leaf_litter` | a block as an item | `*_dye` | 1.14 to 1.21.4 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
 | `campfire`, `soul_campfire` | a block as an item | `charcoal` | 1.8 to 1.13.2 | Open |
@@ -419,8 +419,8 @@ These items work like the original only without the pack.
 | `phantom_membrane`, `turtle_scute`, `nautilus_shell`, `heart_of_the_sea` | 64 as 1 | 1.9 to 1.12.2 |
 | `pufferfish_bucket`, `salmon_bucket`, `cod_bucket`, `tropical_fish_bucket` | pour or fill as nothing | 1.9 to 1.12.2 |
 | `ice_ball`, `blue_egg`, `brown_egg` | throw as nothing, 16 as 1 | 1.9 to 1.13.2 |
-| `firefly_bush` | a block as an item | 1.14 to 1.21.3 |
 | `axolotl_bucket`, `tadpole_bucket` | pour or fill as nothing | 1.9 to 1.13.2 |
+| `firefly_bush` | a block as an item | 1.14 to 1.19.3 |
 | `frogspawn` | a block as an item, put on water as nothing | 1.14 to 1.18.2 |
 | `warped_fungus_on_a_stick` | 100 uses shown as 25 | 1.9 to 1.13.2 |
 | `copper_helmet` | 121 uses shown as 55 | 1.9 to 1.13.2 |
@@ -442,9 +442,11 @@ These items work like the original only with the pack.
 | `*_cushion` (16) | an item as a block, 16 as 64 | 1.14 to 1.20.4 |
 | `*_cushion` (16) | an item as a block | 1.20.5 to 26.2 |
 | `spyglass`, `flower_banner_pattern`, `creeper_banner_pattern`, `skull_banner_pattern`, `mojang_banner_pattern`, `globe_banner_pattern`, `piglin_banner_pattern`, `flow_banner_pattern`, `guster_banner_pattern`, `field_masoned_banner_pattern`, `bordure_indented_banner_pattern` | 1 as 64 | 1.9 to 1.13.2 |
+| `short_dry_grass`, `tall_dry_grass`, `cactus_flower` | a block as an item | 1.19.4 to 1.21.4 |
 | `shelf_mushroom` | a block as an item | 1.19.3 to 26.2 |
 | `wolf_armor` | no durability bar | 1.9 to 1.13.2 |
 | `debug_stick` | 1 as 64 | 1.9 to 1.12.2 |
+| `pale_hanging_moss` | a block as an item | 1.19.4 to 1.21.1 |
 
 ## Used like the original on a mount
 

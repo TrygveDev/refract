@@ -2,7 +2,7 @@
 // another of the client's own that the coat hides. The client gets it in place of the stand-in for as long as the coat is there (engine/steps/s777_778/laid.calx),
 // so that farther off it has the stand-in as before. The player bumps into it, aims at it and digs it, so it is no worse at any of these than the stand-in is.
 import { idle } from './carriers.js'
-import { covers, seen } from './coats.js'
+import { DISPLAYS, covers, seen } from './coats.js'
 import { blocks } from './data.js'
 import { apart, atRest, missed } from './facts.js'
 import { apartBy, meanOf } from './far.js'
@@ -60,14 +60,28 @@ function struckRod (states, newest) {
   })
 }
 
-// The skull of a wither skeleton, which a heavy core has the very form of, and which is as dark. The game draws it by code, so the coat has to lie over it (`OVER_SKULL` in coats.js), and it shows no cracks.
-// No skull stands in water. From 1.20.2 on one knows of a signal, and looks the same with it. So there that is lent, a real one goes as one without, and what flies off it is the core's.
-const CORE = /^heavy_core$/
-const skullOf = (states, powered) => states.find(s => s?.block === 'wither_skeleton_skull' && s.props.rotation === '0' && s.props.powered === powered)
-function lentSkull (states, newest) {
-  const [lit, unlit] = ['true', 'false'].map(powered => skullOf(states, powered))
-  return lit && !states.some(s => s?.block === 'heavy_core') ? [{ carrier: { ...lit, to: unlit.id, as: newest(lit.id), by: 'skull' }, bits: 'block/heavy_core', of: CORE, skull: true }] : []
+/**
+ * What lies over the skull of a wither skeleton, which is as dark. A heavy core has its very form, and a dried ghast is a pixel wider on each side and two higher, where a cactus is two wider and five higher. The game draws a
+ * skull by code, so the coat has to lie over it (`OVER_SKULL` in coats.js), and it shows no cracks. A dried ghast has none to show, as it breaks at the first hit.
+ *
+ * No skull stands in water. A dried ghast is put there to wake up, so in water (`dry`) it lies over something that has water around it, though that is larger. From 1.20.2 on one knows of a signal, and looks the same with it. So there that is lent, another `rotation` of it to each, a real one goes as one without, and what flies off it is the
+ * block's own.
+ */
+const SKULLS = [
+  { of: /^heavy_core$/, rotation: '0', bits: 'block/heavy_core' },
+  { of: /^dried_ghast$/, rotation: '4', bits: 'block/dried_ghast_hydration_0_north', dry: true }
+]
+const onSkull = ({ of, dry }, block, look) => of.test(block.name) && !(dry && look.wet)
+const skullOf = (states, rotation, powered) => states.find(s => s?.block === 'wither_skeleton_skull' && s.props.rotation === rotation && s.props.powered === powered)
+function lentSkulls (states, newest) {
+  return SKULLS.flatMap(({ of, rotation, bits, dry }) => {
+    const [lit, unlit] = ['true', 'false'].map(powered => skullOf(states, rotation, powered))
+    return lit && !states.some(s => of.test(s?.block)) ? [{ carrier: { ...lit, to: unlit.id, as: newest(lit.id), by: 'skull' }, bits, of, dry, skull: true }] : []
+  })
 }
+
+/** Which of the blocks `shown` on carriers go over a skull instead, by name. Only a display hides it. */
+export const overSkulls = (shown, protocol) => protocol < DISPLAYS ? [] : shown.map(s => s.block.name).filter(name => SKULLS.some(({ of }) => of.test(name)))
 
 /**
  * What stands alone, and is lent although a real one can be in a world, for the games that have nothing else as thin to lend: up to 1.16.5 there is no lightning rod. The pack draws nothing for it.
@@ -146,7 +160,7 @@ export function setAside (spare, states = [], newest = () => undefined, protocol
     const carrier = spare.find(c => c.facts.class === of && !!c.wet === wet && !c.is.solid && !c.only && (!type || c.props.type === type))
     return carrier ? [{ carrier, ...how }] : []
   }))
-  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest), ...lentStalks(states, newest), ...struckRod(states, newest), ...lentSkull(states, newest), ...lentBeams(states, newest, protocol), ...lentAlone(states, newest, protocol)] }
+  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest), ...lentStalks(states, newest), ...struckRod(states, newest), ...lentSkulls(states, newest), ...lentBeams(states, newest, protocol), ...lentAlone(states, newest, protocol)] }
 }
 
 // A player steps onto what is this high without a jump. So where the block is no higher than that and stands on the ground, one that is wider stops nobody either. The server puts back who walks into
@@ -302,9 +316,9 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
   }
   return (block, look, coat, open = false, twin = false) => {
     const real = look.is
-    const meant = empty.find(({ of, axis, skull, carrier }) => of?.test(block.name) && (skull || !!carrier.wet === !!look.wet) && (!axis || look.props.axis === axis))
+    const meant = empty.find(one => one.of?.test(block.name) && (one.skull ? onSkull(one, block, look) : !!one.carrier.wet === !!look.wet) && (!one.axis || look.props.axis === one.axis))
     if (meant) return { as: meant.carrier.as, carrier: meant.carrier, bits: meant.bits, own: true, meant: true, ...meant.skull && { skull: true } }
-    const skull = CORE.test(block.name) && skullOf(states)
+    const skull = SKULLS.some(one => onSkull(one, block, look)) && skullOf(states, '0')
     if (skull) return { as: reach.get(skull.id), skull: true }
     const nows = [...new Set(look.states.map(id => states[down[id]]))]
     if (block.facts.class === 'ShelfBlock' && nows.length === 1 && nows[0].props.open === 'true') return swinging(block.name, nows[0], real)
