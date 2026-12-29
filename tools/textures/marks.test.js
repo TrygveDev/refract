@@ -49,15 +49,24 @@ test('each brightness has its picture, in water or not', () => {
   assert.equal(torn(pack(), newest, coats, laid, 754).length, 2)
 })
 
-test('a mark is a block wide, upright, and looks half up for the game', () => {
+test('a mark is a block wide, upright, and bright from above and from below', () => {
   const { elements: [{ from, to, rotation, faces }], display: { ground: { rotation: turn, scale } } } = MARK_MODEL
   assert.deepEqual(Object.keys(faces), ['south'])
   assert.ok([...from, ...to].every(n => n >= -16 && n <= 32) && scale.every(n => n <= 4))
   const by = (deg, [x, y, z]) => { const [s, c] = [Math.sin, Math.cos].map(f => f(deg * Math.PI / 180)); return [x, y * c - z * s, y * s + z * c] }
   const placed = p => by(turn[0], by(rotation.angle, p.map(n => n - 8)).map((n, i) => n * scale[i])).map(n => Math.round(n * 1000) / 1000 + 0)
   assert.deepEqual([placed(from), placed(to)], [[-8, -8, 0], [8, 8, 0]])
-  // The way the side counts as looking, and how long that is once the model is drawn smaller, as 1.15 and newer have it.
-  const [, up, ahead] = by(turn[0], [0, 0, 1])
-  assert.ok(Math.abs(up - ahead) < 1e-9 && up > 0)
-  assert.ok(Math.cbrt(scale[0] * scale[1] * scale[2]) / scale[2] > 1)
+  // How bright it is for who looks `up` by so many degrees, on average of all ways they can turn to: two lights shine from above, and each side has two fifths of the light without them (`Lighting`, 1.14.4 and 1.16.5 jars).
+  // 1.14 takes the way the side looks as it is. From 1.15 on that is longer the more the side is made smaller.
+  const lights = [[0.2, 1, -0.7], [-0.2, 1, 0.7]].map(l => l.map(n => n / Math.hypot(...l)))
+  const long = Math.cbrt(scale[0] * scale[1] * scale[2]) / scale[2]
+  const bright = (up, long) => Array.from({ length: 24 }, (_, i) => {
+    const [, y, z] = by(up + turn[0], [0, 0, 1])
+    const yaw = i * Math.PI / 12
+    const side = [z * Math.sin(yaw), y, z * Math.cos(yaw)].map(n => Math.max(-1, Math.min(1, n * long)))
+    return Math.min(1, lights.reduce((sum, l) => sum + 0.6 * Math.max(0, l.reduce((n, k, at) => n + k * side[at], 0)), 0.4))
+  }).reduce((a, b) => a + b) / 24
+  for (const [up, least] of [[-60, 0.94], [-45, 0.99], [0, 0.99], [15, 0.99], [30, 0.94], [45, 0.8], [60, 0.68]]) {
+    for (const by of [1, long]) assert.ok(bright(up, by) >= least, `${up} up: ${bright(up, by)}`)
+  }
 })

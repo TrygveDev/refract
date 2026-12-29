@@ -402,6 +402,7 @@ as whatever item it carries, and turned to the player. So with the pack there is
 - **Only for who holds one**, in the main hand and in creative, as in the newest game. The engine tells the step whenever that changes (`refract:holds`), and it lays them or takes them away like any other coat.
 - **Up to 20 blocks away.** The newest game picks places around the player by chance, the more the nearer, and shows a mark for four seconds. Up to 14 blocks off nearly every block has one, at 20 about every second and at 32 none.
 - **As large and as bright as there.** A snowball draws its item half as large, and with three quarters of the light, as it takes a side that faces the player for one that looks sideways. So the picture leans in its model, which the game takes for a side that looks up, and is turned back up as it is drawn (`MARK_MODEL`).
+  It turns with the player's view. So who looks up by 45 degrees sees it with eight tenths of the light, and at 60 with seven tenths. From 60 degrees down to 30 up it has all, or nearly.
 - **In water it rides something far outside the world.** A snowball in water leaves bubbles in every tick. A game has none of what is in no chunk go on, nor of what rides that, and draws it where it was. It rides from its sixth tick on, since 1.15 and later draw none that is younger than two near the player.
 - **Who aims at one hits what is behind it.** The newest game lets a player aim at light blocks as long as they hold one, and draws a frame around them. For an older one there is air.
 

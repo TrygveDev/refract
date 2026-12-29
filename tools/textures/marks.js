@@ -28,12 +28,16 @@ export function marked (block, newest, protocol) {
 export const markOf = block => block.looks.every(look => look.parts.some(isMark)) ? [{ block, bare: [], some: false, unders: new Map() }] : []
 
 // A snowball's item has the light of its place, less by where its side looks: one that faces the player has some three quarters of it. A game takes for that which of six ways the side is nearest to in the model,
-// before the model is turned. So this one leans down by nearly half a right angle there, which still counts as level, and is turned back up. For the game it looks up by that much then, and such a side has all of the
-// light, wherever the player stands. A model may turn a side by 22.5 degrees and no more that is still nearest to that way, and the rest is from drawing it higher or lower than it is deep.
-const LEAN = 22.5
-const [SIN, COS] = [Math.sin, Math.cos].map(f => f(LEAN * Math.PI / 180))
-// So much larger than a block it is in the model, and that much smaller it is drawn, as a side is the brighter the more it is made smaller that way (`PoseStack.scale`, 1.16.5 jar): half as wide, and three times as high.
-const [WIDE, HIGH] = [1 / 2, 3]
+// before the model is turned. So this one leans down by nearly half a right angle there, which still counts as level, and is turned back up. For the game it looks up by `BACK` degrees then. A model may turn a side by
+// 22.5 degrees and no more that is still nearest to that way, and the rest is from drawing it lower than it is deep.
+//
+// It turns with the player's view, and so does the way it looks for the game. At 75 degrees it has all of its light, or nearly, for who looks between 60 degrees down and 30 up, eight tenths at 45 up and seven at 60. With less it is
+// darker from below, and with more from above.
+const [LEAN, BACK] = [22.5, 75]
+const [[SIN, COS], [HIGHER, LOWER]] = [LEAN, BACK].map(angle => [Math.sin, Math.cos].map(f => f(angle * Math.PI / 180)))
+// So much larger than a block it is in the model, and that much smaller it is drawn. From 1.15 on a side is the brighter the more it is made smaller that way and larger another (`PoseStack.scale`, 1.16.5 jar): a quarter as wide, and
+// three times as high, which is as far as a model goes.
+const [WIDE, HIGH] = [1 / 4, 3]
 const round = n => Math.round(n * 1e6) / 1e6
 
 /** The model all marks have, but for the picture. */
@@ -43,7 +47,7 @@ export const MARK_MODEL = {
     from: [8 - 8 * WIDE, 8 - 8 * HIGH, 8], to: [8 + 8 * WIDE, 8 + 8 * HIGH, 8], rotation: { origin: [8, 8, 8], axis: 'x', angle: LEAN },
     faces: { south: { uv: [0, 0, 16, 16], texture: '#all' } }
   }],
-  display: { ground: { rotation: [-45, 0, 0], translation: [0, 0, 0], scale: [1 / WIDE, Math.SQRT1_2 / COS / HIGH, Math.SQRT1_2 / SIN / HIGH].map(round) } }
+  display: { ground: { rotation: [-BACK, 0, 0], translation: [0, 0, 0], scale: [1 / WIDE, LOWER / COS / HIGH, HIGHER / SIN / HIGH].map(round) } }
 }
 
 /** Puts the model of a mark into the pack, and gives its name. */
