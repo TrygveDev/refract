@@ -2014,6 +2014,7 @@ Both builds gave the same bytes on all 51 older versions on both systems, and ev
   That is within the noise, so Windows gains less than Linux for another reason.
 - **The server holds no more memory.** Ten pairs of evenings on machines of their own, six with 20 players and four with 8 (runs 52381744424 and 52385160152): with the profile the whole server had 5 MiB less on average, from 28 less to 28 more, of 660 to 1,030. What is Refract's of it, its heaps,
   stacks and library, was the same within 1 MiB in each pair. With nobody there it is 73.3 and 73.4 MiB. Two evenings with the same build differ by up to 48 MiB, all in Calcite's own blocks, so one pair says nothing.
+  On Windows eight pairs with 8 players gave 3 MiB less of 663 while they play, give or take 5, and 14 less of 177 with nobody there (run 52502632712).
 - **What does stay is a block of 24 to 32 MiB** in most starts, with either build: Calcite reads the plugin's file, and a list that grows later takes that block over and keeps all of it. That is Calx's, and [a pull request there](https://github.com/ellipog/calx/pull/293) gives it back. With it a server
   with Refract and nobody there held 44.6 MiB and not 72.2, and one with 20 players 37 and 42 less, with calls as fast as before (run 52385160152).
 - **The file is a tenth larger**, 37.2 MB and not 33.9 (`e08d14b1b`). With what came since it is 39.3 MB (`265c803f`). Memory for code is the system's to take back.
