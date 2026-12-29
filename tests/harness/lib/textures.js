@@ -341,12 +341,20 @@ async function wornItems (client, server, report, hides) {
   }
 }
 
+// What is wrong with `seen` for a client without the pack, or null. As long as the pack may come, one of the game's own blocks that lends a state goes as the
+// one that looks the same. Once it won't, the block goes as itself.
+function plainProblem (block, protocol, seen, usual) {
+  if (seen === usual) return null
+  const id = stateId(block)
+  return shownOn(protocol).real.some(([own]) => own === id) && !goesProblem(id, protocol, seen) ? null : `expected ${usual}`
+}
+
 // `plain` has the items and the blocks that keep their usual look all the same. The two go by different files of the pack.
 function expect (report, protocol, dressed, usual, plain = { items: new Set(), blocks: new Set() }) {
   for (const row of SCENE) {
     const [block] = row
     const seen = report.blocks?.[block]
-    const why = dressed && !plain.blocks.has(block) ? dressedProblem(row, protocol, seen, usual.blocks[block]) : seen === usual.blocks[block] ? null : `expected ${usual.blocks[block]}`
+    const why = dressed && !plain.blocks.has(block) ? dressedProblem(row, protocol, seen, usual.blocks[block]) : plainProblem(block, protocol, seen, usual.blocks[block])
     if (why) report.problems.push(`${block} shows as ${seen}, ${why}`)
   }
   // Without its look a newer block is what it usually is, and with it the real one mustn't show the same.
