@@ -18,6 +18,9 @@ export function clouds (pack, protocol) {
   return gone === protocol < SINCE.sky ? [] : [gone ? 'this game has no clouds, for no reason' : 'the clouds of this game are at sea level']
 }
 
+// What a step to a picture takes from the game and from the step before it, and the files it reads: `uniform vec4 A, B;`, `in vec4 c;` and `#moj_import <d>`.
+const taken = text => new Set([...text.matchAll(/^\s*((?:uniform|in)\s+\w+)\s+([^;]+);/gm)].flatMap(([, kind, names]) => names.split(',').map(n => `${kind.replace(/\s+/, ' ')} ${n.trim()}`)).concat([...text.matchAll(/^\s*#moj_import\s*(<[^>]+>)/gm)].map(m => m[1])))
+
 /** What is wrong with `pack`, a jar.js `Jar` of the finished zip, on top of `client`. */
 export function faults (pack, client, protocol) {
   const out = []
@@ -35,10 +38,19 @@ export function faults (pack, client, protocol) {
     if (path.endsWith('.png')) {
       const [width, height] = [bytes.readUInt32BE(16), bytes.readUInt32BE(20)]
       // The pictures of mobs are only for games that have oblong ones of their own among those of blocks and items, such as a sign's. A font's are for no model.
-      if (width !== height && !path.includes('/entity/') && !path.includes('/item/mob/') && !path.includes('/trims/') && !path.includes('/textures/font/') && !has(`${path}.mcmeta`)) out.push(`${path} is ${width} by ${height}, and doesn't move`)
+      if (width !== height && !path.includes('/entity/') && !path.includes('/item/mob/') && !path.includes('/trims/') && !path.includes('/models/armor/') && !path.includes('/textures/font/') && !has(`${path}.mcmeta`)) out.push(`${path} is ${width} by ${height}, and doesn't move`)
       // Before 1.13 Java's own reader opens it: gray without a palette comes out too bright, and what tRNS clears black.
       const gray = bytes[25] === 0 || bytes[25] === 4
       if (protocol < 393 && (gray || (bytes[25] === 2 && bytes.includes('tRNS')))) out.push(`${path} is kept in a way the game misreads`)
+      continue
+    }
+    // What goes into it comes from the game, under the names the game's own file has.
+    if (/\.[fv]sh$/.test(path)) {
+      if (!client.files.has(path)) out.push(`${path} is nothing this game draws with`)
+      else {
+        const known = taken(client.readPath(path).toString())
+        for (const name of taken(bytes.toString())) if (!known.has(name)) out.push(`${path}: the game gives it no ${name}`)
+      }
       continue
     }
     let json

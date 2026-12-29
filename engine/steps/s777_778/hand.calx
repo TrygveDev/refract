@@ -1,7 +1,11 @@
-/// What the player holds, for a client up to 1.21.3 with Refract's pack.
+/// What the player holds, for a client from 1.9 to 1.21.10.
 ///
 /// **A spear they charge with** points forward. The client isn't told that it uses one (`steps.s773_774.spears`), and up to 1.21.3 no model
 /// can ask for the button. So when the server says that the player uses what is in a hand, and when that is over, that stack is sent again, with the look for it (`textures.looks.OWN`).
+///
+/// **On a mount a client may use what it is shown for a spear**, as a game slows nobody there. So as long as the player rides, the spears in their hands and in the hotbar are what a spear in somebody else's
+/// hand is (`textures.looks.GUARD`): something that is held up as long as the button is down. The arm goes up at once then, with the spear along the look, and the game itself tells the server when it lets go.
+/// Up to 1.13.2 only the one they charge with is that, as such a stack doesn't show how worn the spear is.
 ///
 /// **Other items** matter to a client that tells them apart by how worn they are (`textures.worn`, 1.9 to
 /// 1.13.2).
@@ -22,13 +26,14 @@
 /// player put in (`steps.s767_768.choices`). So whatever lies there is its stand-in (`chooses`), and then once more what it looks like (`types.window.LOOK`).
 module steps.s777_778.hand
 
-import textures.looks.{OWN}
+import textures.looks.{GUARD, OWN}
 import wire.{Reader, WireError, Writer}
 
-/// The first protocol with looks for its items beside those of the game, the last whose items are told apart by their wear, and the last whose spears can't ask for the button.
+/// The first protocol with looks for its items beside those of the game, the last whose items are told apart by their wear, the last whose spears can't ask for the button, and the last without spears.
 const FROM: i32 = 107
 const WORN_TO: i32 = 404
-const TO: i32 = 768
+const TURNED_TO: i32 = 768
+const TO: i32 = 773
 
 /// The player's own living flags: they use something, and it is in the other hand.
 const USES: u8 = 1
@@ -57,9 +62,13 @@ pub struct Hand {
     pub wanted: bool = false
     // Whether it tells its items apart by their wear.
     worn: bool = false
+    // Whether a spear has to be sent again for the look it has while the player charges on foot.
+    turns: bool = false
     selected: usize = 0
     // Which of the ten stacks the player uses.
     used: usize? = none
+    // Whether they ride something.
+    rides: bool = false
     // Each stack as in `set_slot`, or no bytes if it isn't known.
     stacks: List<List<u8>> = []
     // The open window, whether it is a crafter, where its hotbar begins, or -1 while that isn't known, and how many
@@ -117,6 +126,7 @@ impl Hand {
     pub fn serve(mut self, client: i32) {
         self.wanted = client >= FROM and client <= TO
         self.worn = client >= FROM and client <= WORN_TO
+        self.turns = client >= FROM and client <= TURNED_TO
         self.start()
     }
 
@@ -124,6 +134,7 @@ impl Hand {
     pub fn start(mut self) {
         self.selected = 0
         self.used = none
+        self.rides = false
         self.stacks.clear()
         for _ in 0usize..PLACES { self.stacks.push([]) }
         self.window = 0
@@ -170,10 +181,24 @@ impl Hand {
         return at == self.selected or at == OTHER
     }
 
-    /// Which look a spear has in slot `slot` of window `window`, if it has one for that (`textures.looks`): `OWN` where the player uses it, and 0 anywhere else.
-    pub fn look(self, window: i32, slot: i32) -> i32 {
-        let at = self.used else return 0
-        return if self.place(window, slot) == some(at) { OWN } else { 0 }
+    /// Which look what lies in slot `slot` of window `window` has, if it has one for that (`textures.looks`): `OWN` where the player uses it, `GUARD` for a `spear` that is at hand while they ride, and 0
+    /// anywhere else.
+    pub fn look(self, window: i32, slot: i32, spear: bool) -> i32 {
+        let at = self.place(window, slot) else return 0
+        let used = self.used == some(at)
+        if spear and self.rides and (used or not self.worn) { return GUARD }
+        return if used { OWN } else { 0 }
+    }
+
+    /// The player rides now, or no longer. Gives the slots of the inventory that may look another way now, as `uses_now`.
+    pub fn ride(mut self, on: bool) -> List<(i32, List<u8>)> {
+        if on == self.rides { return [] }
+        self.rides = on
+        var out = List<(i32, List<u8>)>()
+        for (at, stack) in self.stacks.enumerate() {
+            if not stack.is_empty() and (not self.worn or self.used == some(at)) { out.push((if at == OTHER { INVENTORY_OTHER } else { i32.wrap(at) }, stack.copy())) }
+        }
+        return out
     }
 
     /// The server says `flags` of the player's hands. Gives the slots of the inventory (`set_player_inventory`) that are used now or no longer, and what is in them.
@@ -182,6 +207,8 @@ impl Hand {
         let before = self.used
         if now == before { return [] }
         self.used = now
+        // A spear looks the same then as long as the player rides, but for a client that goes by the wear.
+        if not self.turns or (self.rides and not self.worn) { return [] }
         var out = List<(i32, List<u8>)>()
         for one in [before, now] {
             if let at = one { out.push((if at == OTHER { INVENTORY_OTHER } else { i32.wrap(at) }, self.stacks[at].copy())) }
@@ -263,7 +290,7 @@ fn the_hand_is_one_slot_of_the_hotbar_and_the_other_hand() {
     h.open(10, 18)
     h.fill(10, 1)
     assert(not h.uses(10, 0) and not h.uses(10, 32))
-    for (client, wanted) in [(47, false), (477, true), (768, true), (769, false), (777, false)] {
+    for (client, wanted) in [(47, false), (477, true), (768, true), (773, true), (774, false), (777, false)] {
         h.serve(client)
         assert(h.wanted == wanted, "{client}")
     }
@@ -296,22 +323,22 @@ fn what_the_player_uses_is_sent_again_as_it_begins_and_as_it_ends() {
     h.serve(767)
     h.keep(0, 36, [1, 20, 0, 0])
     h.keep(0, 45, [1, 21, 0, 0])
-    assert(h.look(0, 36) == 0 and h.uses_now(0).is_empty())
-    assert(h.uses_now(USES) == [(0, [1u8, 20, 0, 0])] and h.look(0, 36) == OWN and h.look(0, 45) == 0 and h.look(0, 37) == 0)
+    assert(h.look(0, 36, true) == 0 and h.uses_now(0).is_empty())
+    assert(h.uses_now(USES) == [(0, [1u8, 20, 0, 0])] and h.look(0, 36, true) == OWN and h.look(0, 45, true) == 0 and h.look(0, 37, true) == 0)
     // The server says so once more, and what it sends meanwhile is still used, in another window too.
     assert(h.uses_now(USES).is_empty())
     h.open(7, 2)
     h.fill(7, 63)
-    assert(h.look(7, 54) == OWN and h.look(7, 55) == 0)
+    assert(h.look(7, 54, true) == OWN and h.look(7, 55, true) == 0)
     // From one hand to the other.
-    assert(h.uses_now(USES | USES_OTHER) == [(0, [1u8, 20, 0, 0]), (40, [1u8, 21, 0, 0])] and h.look(0, 45) == OWN)
+    assert(h.uses_now(USES | USES_OTHER) == [(0, [1u8, 20, 0, 0]), (40, [1u8, 21, 0, 0])] and h.look(0, 45, true) == OWN)
     // Another slot, and the server ends the use a moment later.
     _ = h.uses_now(USES)
     _ = h.take(3)
-    assert(h.look(0, 36) == OWN and h.uses_now(0) == [(0, [1u8, 20, 0, 0])] and h.look(0, 36) == 0)
+    assert(h.look(0, 36, true) == OWN and h.uses_now(0) == [(0, [1u8, 20, 0, 0])] and h.look(0, 36, true) == 0)
     _ = h.uses_now(USES)
     h.start()
-    assert(h.look(0, 36) == 0)
+    assert(h.look(0, 36, true) == 0)
 }
 
 @test
@@ -365,4 +392,33 @@ fn a_creative_stack_loses_its_lengths() ! WireError {
     assert((try as_sent([0])) == [0u8])
     assert(item_of([5, 172, 2, 0, 0]) == some(300) and item_of([0]) == none and item_of([]) == none)
     assert(in_own(0) == 36 and in_own(8) == 44 and in_own(9) == 9 and in_own(35) == 35 and in_own(38) == -1 and in_own(40) == 45)
+}
+
+@test
+fn a_spear_at_hand_is_held_up_as_long_as_the_player_rides() {
+    for client in [477, 773] {
+        var h = Hand {}
+        h.serve(client)
+        h.keep(0, 36, [1, 20, 0, 0])
+        h.keep(0, 45, [1, 21, 0, 0])
+        assert(h.ride(true) == [(0, [1u8, 20, 0, 0]), (40, [1u8, 21, 0, 0])] and h.ride(true).is_empty())
+        assert(h.look(0, 36, true) == GUARD and h.look(0, 38, true) == GUARD and h.look(0, 20, true) == 0 and h.look(0, 36, false) == 0)
+        _ = h.uses_now(USES)
+        assert(h.look(0, 36, true) == GUARD and h.look(0, 36, false) == OWN)
+        assert(h.ride(false).len() == 2 and h.look(0, 36, true) == OWN and h.look(0, 38, true) == 0)
+        _ = h.ride(true)
+        h.start()
+        assert(h.look(0, 36, true) == 0)
+    }
+    // From 1.21.4 on nothing is sent again when a use begins, as the spear itself asks for the button.
+    var newer = Hand {}
+    newer.serve(769)
+    newer.keep(0, 36, [1, 20, 0, 0])
+    assert(newer.uses_now(USES).is_empty() and newer.look(0, 36, true) == OWN)
+    // What tells its items apart by their wear has it only while it is used.
+    var h = Hand {}
+    h.serve(340)
+    h.keep(0, 36, [1, 20, 0, 0])
+    assert(h.ride(true).is_empty() and h.look(0, 36, true) == 0)
+    assert(h.uses_now(USES).len() == 1 and h.look(0, 36, true) == GUARD and h.ride(false).len() == 1 and h.look(0, 36, true) == OWN)
 }

@@ -140,6 +140,9 @@ test('a stand-in that is hidden gives way to what is drawn as nothing and acts j
   assert.equal(under(low, { as: 5, carrier: { is: low } }), undefined)
   assert.equal(under(low, null), undefined)
   assert.equal(under(high, empty), undefined)
+  // But what is lent for this very block is, however it acts.
+  const meant = { as: 5, carrier: { is: low }, meant: true }
+  assert.equal(under(low, meant), meant)
 })
 
 test('a block that acts otherwise on a carrier gets a coat, if what lies under that acts as it should', () => {
@@ -179,6 +182,12 @@ test('what the game colors by the biome has its picture painted, and nothing els
   assert.ok(!files.files.has('assets/refract/textures/block/stem_grass.png'))
 })
 
+test('a state no look is for has no coat, and the next one still has its own', () => {
+  const files = new Files(jarOf({ straw: POST }), jarOf({}), 340)
+  const { blocks, patterns } = dressCoats(files, [{ block: { name: 'straw_bed', facts: {}, looks: [{ parts: parts('straw'), states: [7, 9], is: { collision: [] } }] }, bare: [] }])
+  assert.deepEqual([blocks[0][0], patterns[0].map(([code, ...models]) => [code, models.length])], [7, [[0, 1], [0, 0], [0, 1]]])
+})
+
 test('a leaf that a stand wears is as much brighter as the game makes it darker, and has its picture on one side up to 1.14.4', () => {
   const leaf = angle => ({ from: [0, 0, 8], to: [16, 16, 8], rotation: { origin: [8, 8, 8], axis: 'y', angle }, shade: false, faces: { north: { uv: [0, 0, 16, 16], texture: '#all' }, south: { uv: [0, 0, 16, 16], texture: '#all' } } })
   const newest = jarOf({ dripleaf_stem: POST })
@@ -190,14 +199,35 @@ test('a leaf that a stand wears is as much brighter as the game makes it darker,
     const turned = [...files.files.values()].find(f => f.kind === 6)
     return [turned.without, [...files.files].filter(([path]) => path.endsWith('.png')).map(([path, f]) => [path, f.kind])]
   }
-  const [bright, plain] = [[['assets/refract/textures/block/dripleaf_stem_bright.png', 12]], [['assets/minecraft/textures/block/dripleaf_stem.png', 1]]]
+  const [bright, plain, unshaded] = [[['assets/refract/textures/block/dripleaf_stem_bright.png', 12]], [['assets/minecraft/textures/block/dripleaf_stem.png', 1]], [['assets/refract/textures/block/dripleaf_stem_bright.png', 3]]]
   assert.deepEqual([made(498, { as: 5, carrier: true }), made(498, { as: 5 })], [[64 + 256, bright], [256, plain]])
-  assert.deepEqual([made(573, { as: 5, carrier: true }), made(761, { as: 5 })], [[256, bright], [256, bright]])
+  assert.deepEqual([made(573, { as: 5, carrier: true }), made(754, { as: 5 })], [[256, bright], [256, bright]])
+  // From 1.17 on the pack says that it has no shade.
+  assert.deepEqual([made(755, { as: 5, carrier: true }), made(761, { as: 5 })], [[256, unshaded], [256, unshaded]])
   // It lies so that the game takes it to look north or south, flat in x from 1.14 on and leaning back on 1.13. Before that it looks there anyway.
   assert.deepEqual([made(404, { as: 5, carrier: true }), made(340, { as: 5, carrier: true })].map(([without]) => without), [64 + 512, 64])
   // One dot of it, from the front alone, is what the pack's check looks for then.
   const [both, one] = [0, 64].map(how => seen(newest, parts('dripleaf_stem'), newest, how).form.spots)
   assert.ok(one.length * 2 === both.length && both.length > 0)
+})
+
+test('from 1.17 to 1.19.3 all a block draws without shade is as bright on a stand, whichever way it looks', () => {
+  const box = (shade, texture) => ({ from: [6, 0, 6], to: [10, 10, 10], ...shade === undefined ? {} : { shade }, faces: Object.fromEntries(SIDES.map(side => [side, { texture }])) })
+  const pictures = (protocol, elements, about, x) => {
+    const newest = jarOf({ torch: POST, post: POST })
+    newest.files.set('models/block/torch.json', { textures: { all: 'block/torch', post: 'block/post' }, elements })
+    if (about) newest.files.set('textures/block/torch.png.mcmeta', about)
+    const files = new Files(newest, jarOf({}), protocol)
+    dressCoats(files, [{ block: { name: 'torch', facts: {}, looks: [{ parts: [{ model: 'block/torch', ...x && { x } }], states: [0], is: { collision: [] } }] }, bare: [], unders: new Map() }])
+    return [...files.files.keys()].filter(f => f.endsWith('.png')).map(f => f.split('/').at(-1)).sort()
+  }
+  const lit = [box(false, '#all')]
+  assert.deepEqual([754, 755, 761, 762].map(protocol => pictures(protocol, lit)), [['torch.png'], ['torch_bright.png'], ['torch_bright.png'], ['torch.png']])
+  assert.deepEqual(pictures(761, lit, undefined, 90), ['torch_bright.png'])
+  // A picture that has shade somewhere, or moves, stays as it is.
+  assert.deepEqual(pictures(761, [...lit, box(undefined, '#post')]), ['post.png', 'torch_bright.png'])
+  assert.deepEqual(pictures(761, [...lit, box(undefined, '#all')]), ['torch.png'])
+  assert.deepEqual(pictures(761, lit, { animation: {} }), ['torch.png'])
 })
 
 test('what else a plant has, and how it looks from afar, leaves its leaves as bright', () => {
@@ -441,6 +471,14 @@ test('a head lies in front of the skull under it, which the game draws nearer th
   }
   // By so much of its distance the skull comes nearer, and it is at most 16 blocks away.
   assert.ok(width(578) - width(498) > 2 * 16 * 16 / 4096 * 0.99)
+  // So does any other block that lies over a skull, and its model is another than it has elsewhere.
+  const core = (protocol, under) => {
+    const files = new Files(jarOf({ core: POST }), jarOf({}), protocol)
+    const look = { parts: [{ model: 'block/core' }], states: [1], is: { collision: [] } }
+    dressCoats(files, [{ block: { name: 'heavy_core', facts: {}, looks: [look] }, bare: [], unders: new Map([[look, under]]) }])
+    return [...files.files].filter(([name]) => /coat\/block_core/.test(name)).map(([name, { grow }]) => [/_skull\.json$/.test(name), grow])
+  }
+  assert.deepEqual([core(765, { as: 5, skull: true }), core(765, { as: 5 }), core(498, { as: 5, skull: true })], [[[true, 70]], [[false, 3]], [[false, 3]]])
 })
 
 test('each side a model is shown from, a lid and crossed planes have a number of their own, and the engine has the same', () => {

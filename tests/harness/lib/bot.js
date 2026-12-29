@@ -192,6 +192,15 @@ function boxesByMetadata (registry, protocol) {
   }
 }
 
+// A chain only hangs in 1.16 and 1.16.1, where it has two states, and minecraft-data has the six shapes of 1.16.2 for it, of which the first two lie along x. A bot stepped onto a chain that way.
+function chainThatHangs (registry) {
+  const { blocks, shapes } = registry.blockCollisionShapes
+  const { chain } = registry.blocksByName
+  const hangs = chain.states.some(s => s.name === 'axis') ? blocks.chain : [blocks.chain.at(2), blocks.chain.at(2)]
+  registry.blockCollisionShapes = { blocks: { ...blocks, chain: hangs }, shapes }
+  chain.stateShapes = hangs.map(id => shapes[id])
+}
+
 export function prepareRegistry (registry, protocol) {
   if (protocol < 393) boxesByMetadata(registry, protocol)
   if (protocol === 401) {
@@ -201,6 +210,7 @@ export function prepareRegistry (registry, protocol) {
     }
   }
   if (protocol < 755) materials(registry)
+  if (protocol === 735 || protocol === 736) chainThatHangs(registry)
 }
 
 // The data of 1.17 and 1.17.1 has the height of a section without its sign, so the bot put every change below 0 that

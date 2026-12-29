@@ -9,9 +9,8 @@ module steps.s773_774.serverbound
 
 import step.{Ctx, Handler}
 import steps.s773_774.clientbound.{action, let_go}
-import steps.s773_774.spears.{Click, is_spear}
+import steps.s773_774.spears.{Click, spear_in}
 import steps.s773_774.store.{Store}
-import types.substitute.{peek}
 import types.window.{NOWHERE, NO_STATE}
 import wire.{Reader, Writer}
 
@@ -30,7 +29,7 @@ impl Handler<Store> for SetCreativeModeSlot {
         let bytes = stack.into_bytes()
         ctx.w.raw(bytes)
         var back = Reader.new(bytes.copy())
-        ctx.store.spears.put(0, i32(slot), is_spear(try peek(mut back, 774)))
+        ctx.store.spears.put(0, i32(slot), try spear_in(ctx.store.down, mut back, untrusted: true))
     }
 }
 
@@ -125,7 +124,7 @@ pub struct UseItem {}
 
 impl Handler<Store> for UseItem {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.store.spears.used(try ctx.r.varint())
+        ctx.store.spears.used(try ctx.r.varint(), ctx.has_pack())
         if ctx.store.spears.asks(ctx.now()) { ctx.come_back() }
         ctx.pass()
     }

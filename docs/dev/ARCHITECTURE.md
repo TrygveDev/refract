@@ -1,8 +1,12 @@
 # Architecture
 
-Refract translates the Minecraft Java Edition protocol between versions. This document fixes the
-layout, the vocabulary and the contracts between parts. If you change a contract, change this
-file in the same pull request.
+Refract translates packets between releases of Minecraft Java Edition. Calcite accepts the connection.
+The [plugin](#the-plugin) gives each player a [chain of steps](#steps) between their version and the server's.
+The [pipeline](#pipeline) decides which steps need to read each packet.
+
+Start with the [vocabulary](#vocabulary) and [repository layout](#repository-layout).
+For a new version, see [release protocols](#release-protocols) and [writing a step](STEPS.md).
+If you change a contract between parts of Refract, update this document in the same pull request.
 
 ## Goals
 
@@ -107,7 +111,7 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   explosions.calx       The sound, the cloud and the smoke of an explosion, for a game that shows them all alike.
   unheard.calx          The thunder, the gear that breaks and, on 1.8, what is picked up, which today's server leaves to the game and an older game to the server.
   played.calx           What an item in use sounds like where today's server tells everybody and an older game has played it already, or the other way round: flint and steel, armor, a saddle, a burp, a goat horn.
-  own_hands.calx        What 1.8 doesn't hear of the player's own hands: blocks put down (gen/places.calx), buttons, a hoe; up to 1.12.2 an axe on a log, and up to 1.16.5 an axe or honeycomb on copper. Up to 26.2 a block the game only knows as an item, and the arm that puts it down.
+  own_hands.calx        What 1.8 doesn't hear of the player's own hands: blocks put down (gen/places.calx), buttons, a hoe; up to 1.12.2 an axe on a log, and up to 1.16.5 an axe or honeycomb on copper. Up to 26.2 a block the game only knows as an item, or thinks can't go there, and the arm that puts it down.
   mob_clicks.calx       What an older game does by itself to a stand-in and a mob it is used on, put right.
   early.calx            Keeps a mob back until a client up to 1.21.1 has the chunk it is in.
   moods.calx            Hearts and smoke over a mob whose stand-in can't have them.
@@ -166,17 +170,15 @@ task owns.
 
 ## Packet identity
 
-A packet is identified by `(protocol, state, bound, id)`. Across versions the same packet is
-recognised by **name**:
+Within a version, identify a packet by `(protocol, state, bound, id)`.
+Across versions, match it by **name**.
 
-- The name of a packet in a version is its name in that version's `protocol.json`, from
-  minecraft-data or from `data/supplement/pc`.
-- Across a step, a packet with the same name on both sides is the same packet unless the step
-  says otherwise. A step lists renames, packets only `lo` has and packets only `hi` has.
-- Supplement files continue minecraft-data's naming. They also record each packet's vanilla
-  registry name, so Calcite's own names can be matched.
+- Look up the name in that version's `protocol.json` in minecraft-data or `data/supplement/pc`.
+- A matching name means the same packet on both sides unless the step says otherwise.
+  The step lists renames and packets that exist only on `lo` or only on `hi`.
+- Supplement files follow minecraft-data's naming scheme. They also record the vanilla registry name so we can match Calcite's names.
 
-`engine/gen/packets.calx` exposes the names in ID order:
+Use `engine/gen/packets.calx` to get packet names in ID order.
 
 ```calx
 /// The packets of `protocol` in `state` going `bound`, by name, in ID order: a packet's ID is
@@ -184,7 +186,7 @@ recognised by **name**:
 pub fn packet_names(protocol: i32, state: State, bound: Bound) -> List<String>
 ```
 
-and `engine/gen/versions.calx`:
+Use `engine/gen/versions.calx` to list the protocols.
 
 ```calx
 /// Every release protocol Refract knows, ascending.
@@ -251,20 +253,21 @@ switches its two directions at different moments.
 
 ### Pipeline
 
-For a connection with client C and server S the pipeline builds the chain once. For each
-`(state, bound, id)` on the source side it precomputes an entry: the ID on the far side and the
-list of handlers that are not `same` or `rename`. If that list is empty the packet is forwarded
-with the new ID and its body untouched. Entries are built per `(C, S)` pair and shared between
-connections.
+The pipeline builds the chain once per connection. Connections with the same client and server versions `(C, S)` share a lookup table.
+For each source `(state, bound, id)`, the table gives the destination ID and the handlers to run. It omits `same` and `rename`.
+If the list is empty, the pipeline changes the ID and forwards the body untouched.
 
-A packet that does meet handlers goes from one place where something happens to it to the next, and past all the others (`Legs`). Those
-places lie in the order a packet comes to them (`Legs.stops`), and all the pipeline asks at one is in a small row (`Stop`), with where the next one
-is while the whole chain is in one state. A handler sends by name, and `Node.places` says where a name is. An entity's movement comes hundreds of
-times a second for each player, and with many of them on a server every table it reads beyond those has left the processor's cache.
+Otherwise the packet visits only the steps that handle it. `Legs` holds that route. `Legs.stops` lists the handlers in travel order.
+Each `Stop` stores what the pipeline needs there, including the next stop while the whole chain is in one state.
+Handlers send by name. `Node.places` looks up where to send each name.
 
-What looks at a server's packet before the steps do (stand-ins' names, notes on stacks, what the player digs with, picks, mounts, sounds)
-has a bit in `Routes.looks`, which says for each ID who wants it. `Translator.enter` reads that number once and calls only those. A packet
-nobody wants goes straight to the steps. "Something that looks at packets" in [STEPS.md](STEPS.md) says how to add one.
+This keeps frequent packets cheap. A player can receive hundreds of entity movements per second.
+With many players, extra tables can already be out of the processor cache by the next lookup.
+
+Some code needs a server packet before the steps do. Examples include stand-in names, stack notes, digging tools, picks, mounts and sounds.
+Each has a bit in `Routes.looks` for each packet ID. `Translator.enter` reads that number once.
+It calls only the interested readers, or sends the packet straight to the steps when no bits are set.
+See "Something that looks at packets" in [STEPS.md](STEPS.md) to add a reader.
 
 The host API is small:
 
@@ -562,23 +565,27 @@ protocol alone, and claims a known older protocol with `TRANSLATE_FLAG_CONNECTIO
 Two bytes pass the announced protocol from the handshake to the first frame. That frame
 clears the byte buffer. The SDK then retains an ordinary Calx session in the connection heap.
 
-The claim also says that the connection can be taken up again (`TRANSLATE_FLAG_RESUME`, plugin API 1.21). After a hot restart Calcite shows the
-new process's Refract the same handshake, and the first frame is then one of play: the chain starts there with
-nothing known of the client. Calcite has the client configured again next, which starts its game over, so
-nothing of the old chain is missed.
+The plugin also sets `TRANSLATE_FLAG_RESUME` (plugin API 1.21). After a hot restart, Calcite gives the new process the original handshake.
+The first frame is already in play. The new chain starts without the old client state.
+Calcite then reconfigures the client, which starts its game over.
 
-One thing outlasts that in the client: its resource packs. Offered once more, a game takes the pack out, loads all it has, puts it
-in and loads all of it again, for the look it had before. So `engine/kept_packs.calx` follows at the client's end of the chain
-which packs it is offered and which it says it has loaded, and the plugin keeps that in the connection's byte buffer
-whenever it changes. Calcite hands the buffer to the new process with the handshake, and `claim` puts it behind its three bytes. When the server
-or Refract offers one of those packs there, with the same SHA-1 and from 1.20.3 on the same UUID, the packet goes no further, and the
-chain gets the answers of a client that has loaded it. This is done once for each pack. After one the client doesn't have,
-the rest go out as well, since the last to come lies on top. 1.20.2 lets go of its packs as it goes back to
-configuration, so it is asked as always, and so is every client if Calcite hands on no bytes.
+**Resource packs can survive a restart.** Offering the same pack again makes the game remove it, reload all packs, add it back and reload everything again.
+Refract avoids those two reloads.
 
-A client up to 1.20.1 may have the one pack made of the server's own and Refract's ([how](LEGACY_TEXTURES.md#one-pack-out-of-the-servers-and-ours)).
-A process that has just started may not have that one ready when the players are back, a second later. So the bytes also say where it is and which pack of the
-server's it stands for (address and SHA-1), and Refract offers it in that one's place as if the plugin had it (`Packs.joined`).
+1. At the client end of the chain, `engine/kept_packs.calx` tracks pack offers and which packs the client says it loaded.
+   The plugin updates the connection's byte buffer whenever that changes.
+2. Calcite passes the buffer to the new process with the handshake. `claim` puts it after its three bytes.
+3. When the server or Refract offers a loaded pack again, Refract matches the SHA-1 and, from 1.20.3, the UUID.
+   It suppresses the offer once per pack and gives the chain the replies a client would send after loading it.
+4. From the first missing pack on, Refract forwards every offer. Order matters because the last pack goes on top.
+
+Version 1.20.2 drops its packs when it returns to configuration, so it gets the usual offers.
+So does every client when Calcite passes no bytes.
+
+Through 1.20.1 the client may have [one combined pack](LEGACY_TEXTURES.md#one-pack-out-of-the-servers-and-ours).
+Players can return a second after the restart, before the new process has that pack ready.
+The buffer also records where to find it and which server pack it replaces (address and SHA-1).
+`Packs.joined` uses that information to offer the combined pack in place of the server pack.
 
 Status requests use the announced protocol without constructing a chain; the server list's text is
 adapted on its own. A refusal at login gets a chain for that one text. For logins,

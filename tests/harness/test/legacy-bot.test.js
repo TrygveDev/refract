@@ -52,6 +52,17 @@ test('1.13.1 keeps short slots with the server registry and leaves other bots al
   assert.deepEqual([drop.name, drop.count], ['diamond', 3])
 })
 
+test('a chain hangs in 1.16.1, and lies in 1.16.2 if it does', () => {
+  const boxes = (version, protocol) => {
+    const registry = registryFor(version)
+    prepareRegistry(registry, protocol)
+    const { minStateId: first, maxStateId: last } = registry.blocksByName.chain
+    return Array.from({ length: last - first + 1 }, (_, i) => blockFor(registry).fromStateId(first + i, 0).shapes[0].slice(0, 3).indexOf(0))
+  }
+  // The axis along which each goes from one side to the other. The second time all is as the first time.
+  for (let i = 0; i < 2; i++) assert.deepEqual([boxes('1.16.1', 736), boxes('1.16.2', 751)], [[1, 1], [0, 0, 1, 1, 2, 2]])
+})
+
 test('1.17 and 1.17.1 read the height of a section below 0', () => {
   const read = (protocol, y) => {
     const client = new EventEmitter()

@@ -6,16 +6,19 @@ import { COATS, DISPLAYS, NUMBERED, betterUnder, coated, dressCoats } from './co
 import { dataFile, itemId, items, stateOf } from './data.js'
 import { FACTS } from './facts/all.mjs'
 import { factsOf, leans } from './facts.js'
-import { Files, GHOSTS, SINCE, text } from './files.js'
+import { Files, SINCE, text } from './files.js'
 import { dressItems, dressWorn, restsFor } from './items.js'
 import { fetchJar } from './jar.js'
 import { above, below } from './mappings.js'
+import { markOf, marked } from './marks.js'
 import { ASKS } from './match.js'
 import { FLAT, dressStones, drawnHere, oldStates, partsBeside } from './old.js'
 import { LAMP, dressPlates } from './plates.js'
+import { SHADERS } from './shaders.js'
+import { dressArmor } from './armor.js'
 import { HANGS, dressSigns, fewer, real, thinned, under } from './signs.js'
 import { partsOf } from './states.js'
-import { SHOWS, beneath, emptied } from './under.js'
+import { SHOWS, beneath, emptied, lain, owners, under as lying } from './under.js'
 
 // The first protocol (1.17) whose client learns from the server which tools dig a block.
 const TAGGED = 755
@@ -125,7 +128,7 @@ export async function make (entry, world, minecraftData) {
   const hangs = chosen && protocol >= HANGS[0] && protocol <= HANGS[1] ? real(newest, world.facts, protocol) : null
   // Two slabs on each other go as the whole block of their material where the client is shown that, and no water is in them.
   const right = id => { const { type, waterlogged } = stateOf(id)[1]; return type === 'double' && (waterlogged === 'true' || chosen.doubles.some(({ look }) => look.states.includes(id))) }
-  const lay = (left, most) => coated({ newest, client, left, under: drawn, at, code, moved, along, right, stands, beneath: beneath({ newest, client, chosen, protocol, down: below(protocol) }), lent: hangs ? (block, look) => under(protocol, block, look) : undefined, most })
+  const lay = (left, most) => coated({ newest, client, left, under: drawn, at, code, moved, along, right, stands, beneath: beneath({ newest, client, chosen, protocol, down: below(protocol) }), lent: (block, look) => (hangs && under(protocol, block, look)) || lying(chosen.empty, block, look), most })
   // Displays cost a game little, so there a block needn't be on a carrier that acts otherwise.
   if (chosen && !stands) {
     const better = betterUnder(chosen.shown, off => lay(off, SHOWS).coats, at)
@@ -134,7 +137,10 @@ export async function make (entry, world, minecraftData) {
   if (flat && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: drawnHere(one.block) }))
   if (shaped && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: reshaped(one.block, newest) }))
   if (hangs) for (const all of [chosen, hangs]) all.left = all.left.map(one => ({ ...one, block: thinned(one.block, protocol) }))
-  const { coats, not } = protocol >= COATS && chosen ? lay([...chosen.left.filter(one => one.why !== 'same'), ...hangs?.left ?? []]) : { coats: [], not: [] }
+  if (chosen) chosen.left = chosen.left.map(one => ({ ...one, block: marked(one.block, newest, protocol) }))
+  const marks = chosen?.left.flatMap(({ block }) => markOf(block)) ?? []
+  const { coats, not } = protocol >= COATS && chosen ? lay([...chosen.left.filter(one => one.why !== 'same' && !marks.some(({ block }) => block === one.block)), ...hangs?.left ?? [], ...owners(chosen.empty, newest, world.facts), ...lain(newest, world.facts, protocol)]) : { coats: [], not: [] }
+  coats.push(...marks)
   const empty = emptied(coats)
   if (empty.length) {
     chosen.pairs = pairsOf(chosen, below(protocol), up, empty)
@@ -176,7 +182,11 @@ export async function make (entry, world, minecraftData) {
   if (plates) looks.push({ id: itemId(LAMP.name), name: LAMP.name, as: LAMP.as, look: 0, uses: 0 })
   if (!looks.length && !chosen?.shown.length) return null
   if (protocol < SINCE.sky) files.clearSky()
-  if (laid && protocol < GHOSTS) files.clearGhosts()
+  if (laid && stands) {
+    files.clearGhosts()
+    if (protocol >= SHADERS) files.shade()
+  }
+  if (protocol >= SHADERS && protocol < DISPLAYS) dressArmor(files)
   // On 1.8 an item gets no look of its own, only its block's, and up to 1.13.2 only some do. What an older one of
   // these games lacks besides, such as 1.11's iron nugget, stays its stand-in there. All that stack go as the same sword
   // whatever their stand-in is, which on 1.11 is a gold nugget for a copper one.
@@ -208,7 +218,7 @@ export async function make (entry, world, minecraftData) {
     newest,
     coats: laid && { all: plates?.all ?? coats, ...plates && { carries: plates.carries }, items: laid.items, unders: laid.unders, patterns: laid.patterns, blocks: laid.blocks, worn: laid.worn, models: laid.models.length },
     states: runs(pairs, id => stateOf(id)[0]),
-    turns: chosen && protocol < ASKS ? turning({ ...chosen, shown: [...chosen.shown, ...empty] }, pairs, below(protocol)) : []
+    turns: chosen && protocol < ASKS ? turning({ ...chosen, shown: [...chosen.shown, ...empty] }, pairs, below(protocol), coats) : []
   }
 }
 
@@ -220,13 +230,14 @@ async function flattened (minecraftData) {
 }
 
 // The states, as [first, count], that a client without the server's word on each dig changes by itself
-// when a block beside them changes: those it gets as a block that turns and lends a state here.
-function turning ({ shown, states }, pairs, down) {
+// when a block beside them changes: those it gets as a block that turns and lends a state here, and those with one of its states under their coat.
+function turning ({ shown, states }, pairs, down, coats) {
   const kinds = new Set(shown.flatMap(s => s.looks).filter(l => l.carrier.turns).map(l => l.carrier.block))
+  const over = new Set(coats.flatMap(({ unders }) => [...unders]).filter(([, one]) => one.carrier?.turns).flatMap(([look]) => look.states))
   const to = new Map(pairs)
   const out = []
   for (let id = 0; id < down.length; id++) {
-    if (!kinds.has(states[down[to.get(id) ?? id]]?.block)) continue
+    if (!over.has(id) && !kinds.has(states[down[to.get(id) ?? id]]?.block)) continue
     const last = out.at(-1)
     if (last && last[0] + last[1] === id) last[1]++
     else out.push([id, 1])

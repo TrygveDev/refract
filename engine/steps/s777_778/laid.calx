@@ -30,6 +30,7 @@ import steps.s777_778.hanging.{FIRST, hangs as is_sign}
 import steps.s777_778.plates.{STANDS_IN, Waiting}
 import std.random.{Random}
 import steps.s777_778.smoke.{Puff, Smoke}
+import steps.s777_778.marks.{Marks, WITHIN}
 import textures.looks.{COAT_IDS, Coats, How, Model, Under, looks_for}
 import wire.{Position}
 
@@ -39,8 +40,15 @@ pub type Place = (f64, f64, f64)
 /// The first client that has displays. An older one gets armor stands.
 pub const DISPLAYS: i32 = 762
 
-/// How far from the player's eyes the middle of a block may be that armor stands show. Each costs a game several times what a display does.
+/// How far from the player's eyes the middle of a block may be that armor stands show up to 1.12.2. Each stand takes those games four to five times as long to draw as it does later ones
+/// (docs/dev/LEGACY_TEXTURES.md, "Displays over a stand-in").
 const FAR: i32 = 32
+
+/// The same from 1.13 on. Each stand costs a game several times what a display does, and there are no more of them for that: only the nearest have some either way.
+const FARTHER: i32 = 64
+
+/// The first client (1.13) for that.
+const FARTHER_FROM: i32 = 393
 
 /// The same for displays, 16 chunks. Only the nearest have some either way, so it is no more to draw than a house beside the player.
 const HORIZON: i32 = 256
@@ -276,7 +284,7 @@ fn kept(old: Shown, before: List<Model>, now: List<Model>, there: i32, plates: b
         var id = -1
         for (j, was) in before.enumerate() {
             let bit = 1 << i32.wrap(j)
-            if was.side != m.side or was.lid != m.lid or was.stretched != m.stretched or (plates and (was.number ^ m.number) & 3 != 0) or old.there & ~out.stay & bit == 0 or (there >> i32.wrap(i)) & 1 == 0 { continue }
+            if was.side != m.side or was.lid != m.lid or was.stretched != m.stretched or was.mark != m.mark or (plates and (was.number ^ m.number) & 3 != 0) or old.there & ~out.stay & bit == 0 or (there >> i32.wrap(i)) & 1 == 0 { continue }
             id = id_of(old.ids, j)
             out.has = out.has | (1 << i32.wrap(i))
             out.stay = out.stay | bit
@@ -394,6 +402,8 @@ pub struct Laid {
     missed: Aim? = none
     /// What burns among those the client is shown, if its game can't make the smoke.
     pub smoke: Smoke = Smoke {}
+    /// Whether the player sees the marks of light blocks. Those are no coat to anybody else.
+    pub marks: Marks = Marks {}
     /// How many of these mobs have now (`likeness`).
     lent: usize = 0
     /// How often the nearest were looked for.
@@ -465,13 +475,13 @@ impl Around {
         if let at = self.known.get(state) { return at }
         let kind = self.kinds.len()
         let (item, models) = coats.of(state) ?? (0usize, List<Model>())
-        self.kinds.push(Kind { state: state, sides: coats.sides(state), item: item, models: models, under: coats.under(state), raised: coats.raised(state) })
+        self.kinds.push(Kind { state: state, sides: coats.sides(state), item: item, mark: models.any(|m| m.mark > 0), models: models, under: coats.under(state), raised: coats.raised(state) })
         self.known.insert(state, kind)
         return kind
     }
 
     // Gathers the blocks around `eye`, so many that the nearest with `most` displays are among them until the player has gone `STRIDE`, or all within `far` and `STROLL` if those have fewer.
-    fn gather(mut self, chunks: Map<i64, List<Coated>>, coats: Coats, most: usize, far: i32, plates: bool, shown: Map<i64, Shown>, eye: Place, counts: mut List<usize>) {
+    fn gather(mut self, chunks: Map<i64, List<Coated>>, coats: Coats, most: usize, far: i32, plates: bool, marks: bool, shown: Map<i64, Shown>, eye: Place, counts: mut List<usize>) {
         self.ready = true
         self.eye = eye
         self.blocks.clear()
@@ -559,6 +569,7 @@ impl Around {
                         last = state
                         kind = self.kind_of(coats, state)
                     }
+                    if self.kinds[kind].mark and not marks { continue }
                     let closed = found[i].shut[n]
                     let shut = if plates { closed | (closed / TWO_BELOW) } else { closed }
                     // One in the ground has none wherever the player goes.
@@ -566,7 +577,7 @@ impl Around {
                     let at = Position { x: x + i32.wrap(bx), y: y + i32.wrap(by), z: z + i32.wrap(bz) }
                     let on = plates and shown.contains(key_of(at))
                     self.blocks.push(Near { away: away, at: at, kind: kind, shut: shut, on: on })
-                    if enough or (not first and all <= most) or away > far * far or (away > CLOSE * CLOSE and not on and self.kinds[kind].under.close) or (plates and not on and away > NEW * NEW) { continue }
+                    if enough or (not first and all <= most) or away > far * far or (away > CLOSE * CLOSE and not on and self.kinds[kind].under.close) or (away > WITHIN * WITHIN and self.kinds[kind].mark) or (plates and not on and away > NEW * NEW) { continue }
                     let count = takes(self.kinds[kind].sides, (side_x[bx] | side_y[by] | side_z[bz]) & ~shut)
                     counts[usize.wrap(place_in(if on { held(away) } else { away }))] += count
                     total += count
@@ -592,7 +603,7 @@ impl Around {
             near.counts = NOT_NEAR
             if near.away > far * far { continue }
             let after = near.away > CLOSE * CLOSE and self.kinds[near.kind].under.close
-            if after and near.away > FAR * FAR { continue }
+            if (after and near.away > FAR * FAR) or (near.away > WITHIN * WITHIN and self.kinds[near.kind].mark) { continue }
             // As `seen` has it.
             let low = (if eye.1 < y + BEFORE { 1 } else { 0 }) | (if eye.2 < z + BEFORE { 4 } else { 0 }) | (if eye.0 < x + BEFORE { 16 } else { 0 })
             let high = (if eye.1 > y + 1.0 - BEFORE { 2 } else { 0 }) | (if eye.2 > z + 1.0 - BEFORE { 8 } else { 0 }) | (if eye.0 > x + 1.0 - BEFORE { 32 } else { 0 })
@@ -702,6 +713,13 @@ struct Kind {
     models: List<Model>
     under: Under
     raised: i32
+    /// It is drawn as nothing, and has a mark (`marks`).
+    mark: bool
+}
+
+impl Kind {
+    // Whether what lies over it stays in the middle of its block, however far off the player is.
+    fn stays(self) -> bool { return self.under.unseen or self.mark }
 }
 
 // A block with one near the player. `kind` is its place in `Around.kinds`, and `shut` has the sides that lie against another block, in the order of `Model.side` from 1 on.
@@ -765,7 +783,7 @@ impl Laid {
     /// Says which client this is for.
     pub fn serve(mut self, client: i32) {
         self.stands = client < DISPLAYS
-        self.far = if self.stands { FAR } else { HORIZON }
+        self.far = if not self.stands { HORIZON } else if client < FARTHER_FROM { FAR } else { FARTHER }
         self.smoke.serve(client)
     }
 
@@ -1136,6 +1154,23 @@ impl Laid {
         self.spectates = on
     }
 
+    /// The player holds a light block now, or doesn't any longer.
+    pub fn holds_light(mut self, on: bool) {
+        if self.marks.holds != on and self.marks.creates { self.look_anew() }
+        self.marks.holds = on
+    }
+
+    /// And is in creative, or isn't.
+    pub fn creates(mut self, on: bool) {
+        if self.marks.creates != on and self.marks.holds { self.look_anew() }
+        self.marks.creates = on
+    }
+
+    fn look_anew(mut self) {
+        self.around.ready = false
+        self.looked = none
+    }
+
     /// The player is at `to`.
     pub fn went(mut self, to: Place) { self.at = some(to) }
 
@@ -1180,7 +1215,7 @@ impl Laid {
                 anew = found == none
             }
             if anew {
-                self.around.gather(self.chunks, self.coats, most, self.far, self.plates, self.shown, eye, mut self.counts)
+                self.around.gather(self.chunks, self.coats, most, self.far, self.plates, self.marks.are_seen(), self.shown, eye, mut self.counts)
                 found = self.around.nearest(most, self.far, self.plates, eye, mut self.counts)
             }
             limit = found ?? NOT_NEAR
@@ -1212,7 +1247,7 @@ impl Laid {
             }
             if under > 0 and under == self.loose.0 and self.loose.1 > 0 and self.below_a_ceiling(near, state) { under = self.loose.1 }
             let leans = self.around.kinds[near.kind].under.leans
-            var way = if self.plates { (0, 0, 0, ring_of(near.away)) } else if self.around.kinds[near.kind].under.unseen { (0, 0, 0, 0) } else { moved(near.at, near.away, eye) }
+            var way = if self.plates { (0, 0, 0, ring_of(near.away)) } else if self.around.kinds[near.kind].stays() { (0, 0, 0, 0) } else { moved(near.at, near.away, eye) }
             var (first, ids, was, moved_before, had) = (0, IN_ORDER, 0, way, 0)
             var (there, lid, shuts) = (0, 0, 0i64)
             for (i, m) in self.around.kinds[near.kind].models.enumerate() { if m.side == 0 or (near.sides >> (m.side - 1)) & 1 == 1 { there = there | (1 << i32.wrap(i)) } }
@@ -1227,7 +1262,7 @@ impl Laid {
                     shuts = old.shuts
                     if lid != 0 { under = self.around.kinds[near.kind].raised }
                     if old.sides == near.sides and old.moved == way and had == under {
-                        self.around.blocks[n].shows(way, self.around.kinds[near.kind].under.unseen and not self.plates, self.plates)
+                        self.around.blocks[n].shows(way, self.around.kinds[near.kind].stays() and not self.plates, self.plates)
                         continue
                     }
                     first = old.first
@@ -1272,7 +1307,7 @@ impl Laid {
                 }
             }
             self.shown.insert(key, Shown { state: state, turn: self.turn, first: first, ids: ids, there: there, sides: near.sides, moved: way, under: under, lid: lid, shuts: shuts })
-            self.around.blocks[n].shows(way, self.around.kinds[near.kind].under.unseen and not self.plates, self.plates)
+            self.around.blocks[n].shows(way, self.around.kinds[near.kind].stays() and not self.plates, self.plates)
         }
         if anew { for (key, old) in self.shown { if old.turn != self.turn { left.push(key) } } }
         for key in left {
@@ -1336,6 +1371,7 @@ impl Laid {
         self.around.ready = false
         self.smoke.clear()
         self.waiting.clear()
+        self.marks.leave()
         self.chunks.clear()
         self.bare.clear()
         self.fallen.clear()
@@ -1556,7 +1592,7 @@ fn what_lies_under_a_coat_is_told_when_it_comes_and_goes() {
     // One that is too far away has its stand-in again, and one whose chunk is gone has nothing.
     laid.set(at, one)
     _ = laid.look()
-    laid.went((60.5, 64.0, 0.5))
+    laid.went((90.5, 64.0, 0.5))
     assert(told_of(mut laid, at) == one and laid.under(at, one) == none)
     laid.went((0.5, 64.0, 0.5))
     assert(told_of(mut laid, at) == lies)
@@ -1604,7 +1640,7 @@ fn a_street_of_signs_comes_and_goes_a_few_at_a_time() {
             assert(swapped(laid.look()) == (if on { 0 } else { 1 }, if on { 1 } else { 0 }) and laid.swaps(one) != on, "{client}: {on}")
         }
         // The player opens one, and is far away before the others are bare. That one doesn't wait for them.
-        laid.went((-60.5, 64.0, 0.5))
+        laid.went((-90.5, 64.0, 0.5))
         assert(swapped(laid.look()) == (0, 16) and laid.signs_left)
         var next: Position? = none
         for (key, _) in laid.shown { next = some(place_of(key)) }
@@ -1799,22 +1835,23 @@ fn a_coat_farther_off_is_nearer_to_the_player() {
 }
 
 @test
-fn an_armor_stand_is_only_shown_within_32_blocks() {
-    let looks = looks_for(761)
-    var laid = Laid.new()
-    laid.serve(761)
-    laid.dress(looks.coats, looks.how, MOST)
-    let (state, _) = stairs(laid)
-    laid.set(Position { x: 9, y: 64, z: 0 }, state)
-    laid.went((-20.5, 64.0, 0.5))
-    let said = laid.look()
-    assert(told(said) == (1usize, 0usize, 0usize))
-    // And moved no more than one that far off has to be.
-    laid.went((-19.0, 64.0, 0.5))
-    assert(laid.look().is_empty())
-    for (_, there) in laid.shown { assert(there.moved.3 == 8) }
-    laid.went((-24.5, 64.0, 0.5))
-    assert(told(laid.look()) == (0usize, 0usize, 1usize))
+fn an_armor_stand_is_only_shown_within_64_blocks() {
+    for (client, far, ring) in [(107, 32.0, 8), (340, 32.0, 8), (404, 64.0, 12), (477, 64.0, 12), (761, 64.0, 12)] {
+        let looks = looks_for(client)
+        var laid = Laid.new()
+        laid.serve(client)
+        laid.dress(looks.coats, looks.how, MOST)
+        let (state, _) = stairs(laid)
+        laid.set(Position { x: 9, y: 64, z: 0 }, state)
+        laid.went((11.5 - far, 64.0, 0.5))
+        assert(told(laid.look()) == (1usize, 0usize, 0usize), "{client}")
+        // And moved no more than one that far off has to be.
+        laid.went((13.0 - far, 64.0, 0.5))
+        assert(laid.look().is_empty(), "{client}")
+        for (_, there) in laid.shown { assert(there.moved.3 == ring, "{client}: {there.moved.3}") }
+        laid.went((7.5 - far, 64.0, 0.5))
+        assert(told(laid.look()) == (0usize, 0usize, 1usize), "{client}")
+    }
 }
 
 @test

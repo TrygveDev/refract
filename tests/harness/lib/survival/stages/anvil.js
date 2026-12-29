@@ -19,7 +19,8 @@ export default {
     await ctx.give(36, 'iron_sword')
     await ctx.give(37, 'iron_pickaxe[damage=200]')
     await ctx.give(38, 'iron_ingot', 3)
-    const screen = await openBlock(ctx, at(0, 0, 2), 'anvil[facing=south]', 'anvil')
+    const whole = 'anvil[facing=south]'
+    const screen = await openBlock(ctx, at(0, 0, 2), whole, 'anvil')
     if (!screen) return
     // Using it may chip it, which makes another block of it.
     ctx.touched.clear()
@@ -60,6 +61,8 @@ export default {
     // text field and sends it, and it has to count as no new name.
     const [newer, called] = ctx.protocol < 766 ? ['mace', 'Mace'] : ctx.protocol < 773 ? ['copper_sword', 'Copper Sword'] : ['iron_sword', 'Iron Sword']
     await ctx.give(39, `${newer}[enchantments={unbreaking:3},damage=4]`)
+    // It has been used twice. The game breaks an anvil that three uses have harmed, which any use may do, and shuts its window.
+    await server.setBlock(at(0, 0, 2), whole)
     const typed = () => { const name = clientStack(ctx.protocol, screen.read(0))?.customName; return name ? `${ctx.protocol < 393 && name === called ? '§r' : ''}${name}` : '' }
     const kept = async (what, slot, name) => {
       const c = (await server.inventory())[slot]

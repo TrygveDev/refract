@@ -54,6 +54,8 @@ pub struct Store {
     pub punched: List<Position>
     /// The blocks the client walks into and the server doesn't let it.
     pub obstacles: Obstacles
+    /// Whether the player is in a game mode that takes its time to break a block.
+    pub digs: bool = false
     /// The entity the player rides, or -1 (`clientbound.SetPassengers`).
     pub mount: i32 = -1
     /// Whether the server found the cursor of the last click wrong, and sent it (`serverbound.ContainerClick`).
@@ -129,12 +131,13 @@ impl Store {
         self.mount = -1
     }
 
-    /// The player rides `vehicle` now, or, if not `mine`, others do.
-    pub fn ride(mut self, vehicle: i32, mine: bool) {
+    /// The player rides `vehicle` now, or, if not `mine`, others do. Gives what of theirs may look another way now (`Hand.ride`).
+    pub fn ride(mut self, vehicle: i32, mine: bool) -> List<(i32, List<u8>)> {
         // Somebody else got on or off the same one, or another one has riders.
-        if mine == (vehicle == self.mount) { return }
+        if mine == (vehicle == self.mount) { return [] }
         self.mount = if mine { vehicle } else { -1 }
         self.obstacles.board(if mine { body_of(self.entities.get(vehicle) ?? -1) } else { none })
+        return if self.hand.wanted { self.hand.ride(mine) } else { [] }
     }
 
     /// The lowest block Y of the player's dimension, or none until it is known.

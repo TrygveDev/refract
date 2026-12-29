@@ -53,11 +53,36 @@ import textures.looks.{GUARD, LYING, OWN}
 import textures.trims.{LACKS_PATTERNS, PICTURED, off_copper, on_copper}
 import types.hashed.{Hashed}
 import types.parts.{Parts}
-import types.patch.{CUSTOM_DATA, CUSTOM_NAME, DYED_COLOR_778, ITEM_NAME, JUKEBOX_PLAYABLE_778, OMEN_LEVEL_778, POTION_CONTENTS_778, POTION_SCALE_778, Patch, TRIM_778}
+import types.patch.{BLOCK_STATE_778, CONSUMABLE_778, CUSTOM_DATA, CUSTOM_NAME, DYED_COLOR_778, ITEM_NAME, JUKEBOX_PLAYABLE_778, OMEN_LEVEL_778, POTION_CONTENTS_778, POTION_SCALE_778, Patch, TRIM_778}
 import types.rules.{FLAT_FROM, Redrawn, has, instead_of}
 import types.substitute.{checked}
 import types.tags.{tagged}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
+
+pub fn is_spear(item: i32) -> bool { return item >= FIRST_SPEAR and item <= LAST_SPEAR }
+
+// The component `consumable` of a spear that is held up.
+fn held_up() -> Writer {
+    var w = Writer.new()
+    w.f32(FOR_LONG)
+    w.varint(HELD_UP)
+    // No sound, no crumbs and no effects.
+    w.present(false)
+    w.bool(false)
+    w.varint(0)
+    return w
+}
+
+/// The block state a shelf mushroom's item says it puts down, as it is on a wall: what the pack shows as a young one, whichever way it faces (`tools/textures/items.js`).
+fn on_a_wall() -> Writer {
+    var w = Writer.new()
+    w.varint(i32.wrap(ON_A_WALL.len()))
+    for (name, value) in ON_A_WALL {
+        w.string(String(name), MAX_STRING)
+        w.string(String(value), MAX_STRING)
+    }
+    return w
+}
 
 /// How deeply stacks may nest inside stacks. Vanilla sets no limit of its own; this one keeps a
 /// hostile packet from exhausting the stack.
@@ -66,7 +91,15 @@ const MAX_LIST: usize = 1048576
 
 // Data component types in 26.4's numbering (registry report).
 const TOOLTIP_DISPLAY: i32 = 18
-const CONSUMABLE: i32 = 24
+/// The spears, wood to netherite (registry report).
+const FIRST_SPEAR: i32 = 1472
+const LAST_SPEAR: i32 = 1478
+/// The games in which a stack can say itself how it is used, and that don't know a spear: 1.21.2 to 1.21.10. What a spear in a hand is there says that it is held up like a shield (`ItemUseAnimation.BLOCK`), for an
+/// hour, as nobody may be seen to finish. Of the ways these games have that is closest to the arm of 1.21.11 (`SpearAnimations.thirdPersonHandUse`): raised 54 degrees and not 44, along the look.
+const HOLDS_FROM: i32 = 768
+const HOLDS_TO: i32 = 773
+const HELD_UP: i32 = 3
+const FOR_LONG: f32 = 3600.0
 const EQUIPPABLE: i32 = 32
 const WRITTEN_BOOK: i32 = 58
 const PROFILE: i32 = 73
@@ -80,6 +113,12 @@ const DEBUG_STICK_STATE: i32 = 60
 pub const CAN_PLACE_ON: i32 = 14
 pub const CAN_BREAK: i32 = 15
 const CONTAINER: i32 = 78
+/// A shelf mushroom and an iron trapdoor (registry report). With the pack a mushroom goes as such a trapdoor, item and block, from 1.19.3 on. The game puts it down by itself then, facing away from the
+/// wall like the real one, and the item says how it is to be: open, with a signal nobody gave it. Without that a closed trapdoor would be seen until the server has answered (`BlockItem.place`,
+/// `BlockItem.updateBlockStateFromTag`, 1.19.3 to 26.2 jars).
+const SHELF_MUSHROOM: i32 = 331
+const IRON_TRAPDOOR: i32 = 933
+const ON_A_WALL: [(str, str); 4] = [("half", "top"), ("open", "true"), ("powered", "true"), ("waterlogged", "false")]
 // What a stack is called by: custom_name, item_name, potion_contents, written_book_content, lodestone_tracker,
 // profile and base_color.
 const NAMING: [i32; 7] = [6, 9, 54, WRITTEN_BOOK, 70, PROFILE, 76]
@@ -311,11 +350,15 @@ impl Items {
         return looks.rests(item)
     }
 
-    /// Whether item `item` is a spear that looks another way while the player charges with it.
-    pub fn points(self, item: i32) -> bool {
+    /// Whether item `item` looks another way in the player's hand while they use it (`OWN`) or ride (`GUARD`), as `further` says.
+    pub fn points(self, item: i32, further: i32) -> bool {
+        if further == GUARD and self.raises(item) { return true }
         let looks = self.looks else return false
-        return looks.there(item, OWN) != item
+        return looks.there(item, further) != item
     }
+
+    // Whether `item` is a spear whose stack says that it is held up.
+    fn raises(self, item: i32) -> bool { return is_spear(item) and self.client >= HOLDS_FROM and self.client <= HOLDS_TO }
 
     fn slot_at(self, tools: mut Tools, r: mut Reader, w: mut Writer, depth: i32, named: bool = true, held: bool = false, usual: bool = false, next: bool = false, further: i32 = 0) ! Error {
         let count = try r.varint()
@@ -364,6 +407,12 @@ impl Items {
                 return try patch.settle(self.maps.ids, item, mapped, named, kinds)
             }
             let bare = try self.bare(item, patch)
+            if further == GUARD and self.raises(item) {
+                var given = Reader.new(held_up().into_bytes())
+                var sent = Writer.new()
+                try self.component(CONSUMABLE_778, mut given, mut sent, 0)
+                _ = patch.give(CONSUMABLE_778, (try self.maps.component(CONSUMABLE_778)) ?? CONSUMABLE_778, sent)
+            }
             var there = item
             if let looks = self.looks {
                 there = looks.there(item, further)
@@ -387,12 +436,12 @@ impl Items {
                 if self.client >= HIDES_DYE_FROM { _ = try patch.leave_out(try self.dye()) }
             }
             if let (shown, name, rarity) = self.goes_as(there, bare) {
+                if item == SHELF_MUSHROOM and shown == IRON_TRAPDOOR { _ = patch.give(BLOCK_STATE_778, (try self.maps.component(BLOCK_STATE_778)) ?? BLOCK_STATE_778, on_a_wall()) }
                 try patch.stand_for(self.maps.ids, item, name, rarity, named, kinds)
                 return try self.maps.item(shown)
             }
             return try patch.settle(self.maps.ids, item, mapped, named, kinds)
         }
-        if let looks = self.looks { try looks.unwear(mut patch) }
         try self.off_copper(mut patch)
         try own_lines.unshow(mut patch)
         _ = try patch.noted(PICTURED, CUSTOM_DATA)
@@ -400,23 +449,25 @@ impl Items {
         // pack, or from after.
         var real: i32? = none
         if let meant = try patch.marked(self.maps.ids.to) {
-            if let (shown, _, _) = self.goes_as(meant, true) {
-                if shown == mapped {
-                    _ = try patch.restore(self.maps.ids.to, kinds)
-                    real = some(meant)
-                }
+            if self.went_as(meant, mapped) {
+                _ = try patch.restore(self.maps.ids.to, kinds)
+                real = some(meant)
             }
         }
         let back = real ?? (try patch.settle(self.maps.ids, item, mapped, named, kinds))
+        // Behind the mark: a stack that has noted its wear is no more worn than that, whatever it goes as.
+        if let looks = self.looks { try looks.unwear(mut patch) }
         try numbers.unshow(mut patch, back, self.client)
         if let (_, dye, _) = own_leather(back, self.client, true) {
             patch.take_back(DYED_COLOR_778, dye)
             // 26.4 has `split_lines` before that.
             patch.take_back(TOOLTIP_DISPLAY, Writer.on([1, 0, 1, u8.wrap(DYED_COLOR_778)]))
         }
+        if is_spear(back) { patch.take_back(CONSUMABLE_778, held_up()) }
+        if back == SHELF_MUSHROOM { patch.take_back(BLOCK_STATE_778, on_a_wall()) }
         if let looks = self.looks {
-            // One that a creative player took out of a frame by a click has the look it had there, and one from their hand may have that of a charge.
-            for look in [back, looks.there(back, LYING), looks.there(back, OWN)] {
+            // One that a creative player took out of a frame by a click has the look it had there, and one from their hand may have that of a charge or a ride.
+            for look in [back, looks.there(back, LYING), looks.there(back, OWN), looks.there(back, GUARD)] {
                 if let (c, body) = looks.model(look) {
                     patch.take_back(c, body)
                 }
@@ -532,6 +583,16 @@ impl Items {
         return looks.goes_as(item)
     }
 
+    // Whether `shown` is what `item` goes as, in the hand of a rider too, where a spear is a shield.
+    fn went_as(self, item: i32, shown: i32) -> bool {
+        if let (other, _, _) = self.goes_as(item, true) {
+            if other == shown { return true }
+        }
+        let looks = self.looks else return false
+        let (other, _, _) = looks.goes_as(looks.there(item, GUARD)) else return false
+        return other == shown
+    }
+
     /// An `ItemStackTemplate`.
     pub fn template(self, r: mut Reader, w: mut Writer, named: bool = true) ! Error {
         try self.template_at(mut r, mut w, 0, named)
@@ -579,9 +640,7 @@ impl Items {
         var real = checked(self.maps.ids.to, click.real, item)
         // Some items go as another one for their look alone.
         if let meant = click.real {
-            if let (shown, _, _) = self.goes_as(meant, true) {
-                if shown == mapped { real = some(meant) }
-            }
+            if self.went_as(meant, mapped) { real = some(meant) }
         }
         // The server knows no marks, and every step has had its turn.
         click.marks = []
@@ -1009,7 +1068,7 @@ impl Items {
                 _ = try varint(mut r, mut w)
                 try r.copy_to(mut w, 5usize)
             },
-            CONSUMABLE => {
+            CONSUMABLE_778 => {
                 try r.copy_to(mut w, 4usize)
                 _ = try varint(mut r, mut w)
                 try self.optional_sound(mut r, mut w)
