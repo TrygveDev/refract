@@ -90,9 +90,13 @@ pub struct Look {
     pub late: bool = false
     /// Whether the pack the client was offered has the newer sounds in it (`textures.sounds`).
     pub sounds: bool = false
-    /// Whether the client couldn't fetch it and is offered it once more, and how often the host still comes back before that (`packs.PAUSE`).
-    /// Up to 1.20.2 it is before the question about a pack it couldn't fetch is closed for the last time.
-    pub twice: bool = false
+    /// Which of Refract's packs the client couldn't fetch, each as often as that was. What failed twice isn't offered any more.
+    pub failed: List<Uuid> = []
+    /// Those a client that holds several lacks because one of them couldn't be fetched, which it is offered once more, and how often that has been done.
+    pub given_up: List<Uuid> = []
+    pub rounds: i32 = 0
+    /// How often the host still comes back before that (`packs.PAUSE`). Up to 1.20.2 it is before the question about a pack the client couldn't
+    /// fetch is closed for the last time.
     pub pause: i32 = 0
     /// The host's clock when the client began to fetch the last one, and whether it couldn't fetch the one with the newer sounds and was offered that once more (`packs.once_more`).
     pub since: i64 = 0
