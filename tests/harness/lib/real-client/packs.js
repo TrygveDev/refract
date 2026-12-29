@@ -24,8 +24,8 @@ export const COPIED = /get a copy of the .*resource pack/
 /** What a game from 1.20.3 on logs when it can't read what a pack says of itself. It drops all of the server's then, and still says that it stands in the world. */
 export const DROPPED = /Invalid pack metadata in .*ignoring all/
 
-/** What it logs when it has made a pack with the newer sounds, for the first player who could use one. */
-export const SOUNDS_MADE = /get newer sounds when they join\. The pack includes (\d+) recordings/
+/** What it logs when it has made a pack with the newer sounds, for the first player who could use one, and as 0.3.0 and 0.4.0 said it. */
+export const SOUNDS_MADE = /(?:get newer sounds when they join\. The pack includes|who join from now on hear newer sounds as they are:) (\d+) recordings/
 /** The same, if the server's own pack is in it too. */
 export const SOUNDS_WITH_OWN = /get newer sounds when they join\. .* with the (?:server's own resource pack|resource pack of a plugin)/
 
