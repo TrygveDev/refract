@@ -188,11 +188,16 @@ export function makePlayer ({ client, server, display, shotsDir, report, log, qu
      */
     async film (label, [w, h], during) {
       const pictures = await display.film({ x: (display.width - w) >> 1, y: (display.height - h) >> 1, w, h }, during)
-      const file = nextShot(label)
       // It can be the first picture of the scene.
       fs.mkdirSync(shotsDir, { recursive: true })
-      fs.writeFileSync(path.join(shotsDir, file), writePng(sheetOf(pictures, Math.max(1, Math.floor(1920 / w)))))
-      t.toSee.push(file)
+      const across = Math.max(1, Math.floor(1920 / w))
+      // ImageMagick, which makes the sheets, takes nothing that is higher than 16000 pixels, so a long film goes on in another picture.
+      const most = across * Math.floor(16000 / (h + 2))
+      for (let i = 0; i < Math.max(1, pictures.length); i += most) {
+        const file = nextShot(i ? `${label} ${i / most + 1}` : label)
+        fs.writeFileSync(path.join(shotsDir, file), writePng(sheetOf(pictures.slice(i, i + most), across)))
+        t.toSee.push(file)
+      }
       return pictures.map(p => p.ms)
     },
 

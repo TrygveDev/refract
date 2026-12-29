@@ -33,6 +33,9 @@ struct Thing {
     base: [f64; 3]
     speed: [f64; 3] = [0.0, 0.0, 0.0]
     model: i32 = 0
+    // What it holds and wears, by the slot, and how its left arm and its right one are turned.
+    has: SortedMap<u8, i32> = SortedMap<u8, i32>()
+    arms: [[f32; 3]; 2] = [[-10.0, 0.0, -10.0], [-15.0, 0.0, 10.0]]
     // How many times as large it is drawn, and the numbers its size is told in.
     larger: List<f32> = []
     size: List<f32> = []
@@ -201,6 +204,7 @@ impl Client {
                     3 => one.size.push(r.f32()!),
                     7 => one.model = model(mut r),
                     8 => one.weightless = r.bool()!,
+                    9 => one.arms[usize(index) - 18usize] = [r.f32()!, r.f32()!, r.f32()!],
                     20 => {
                         assert(index == 6 and r.varint()! == 0)
                         one.high = f64(one.size[1])
@@ -219,8 +223,13 @@ impl Client {
             }
         } else if name == "entity_equipment" {
             let id = r.varint()!
-            assert(r.u8()! == 5)
-            if let one = mut self.things.find(id) { one.model = model(mut r) }
+            let one = mut self.things.find(id) else panic("{id} gets something and isn't there")
+            loop {
+                let slot = r.u8()!
+                one.has.insert(slot & 0x7F, model(mut r))
+                if slot & 0x80 == 0 { break }
+            }
+            assert(r.left() == 0usize)
         } else if name == "entity_look" {
             let id = r.varint()!
             assert(not r.bool()!)
@@ -322,23 +331,35 @@ fn a_charge_is_a_box_and_two_models_on_a_snowball_nobody_sees() {
 }
 
 @test
-fn without_displays_four_stands_wear_it_and_a_slime_takes_the_hits() {
+fn without_displays_six_stands_have_it_and_a_slime_takes_the_hits() {
     for protocol in WITHOUT {
         for name in ["wind_charge", "breeze_wind_charge"] {
             var c = joined(protocol)
             c.throws(name)
             let mount = c.mount()
-            assert(c.things.len() == 6 and mount >= CHARGE_IDS.0 and mount + 4 < CHARGE_IDS.1, "{protocol}")
+            assert(c.things.len() == 8 and mount >= CHARGE_IDS.0 and mount + 6 < CHARGE_IDS.1, "{protocol}")
             // Nobody sees the slime, and it pushes nobody. Its middle is that of the charge's own box, 0.3125 large and from 0.15 below its place.
             let slime = c.thing(CHARGE)
             assert(slime.kind == kind_of("slime") and slime.cube == 4 and slime.flags[0] == 0x20 and c.team.len() == 32 and c.team.contains(slime.uuid))
             assert(is_near([slime.at[0], slime.at[1] + 2.0808 / 2.0, slime.at[2]], [8.5, 64.0 - 0.15 + 0.15625, -2.5]), "{protocol}: {slime.at}")
             let snowball = c.thing(mount)
             assert(snowball.kind == kind_of("snowball") and snowball.weightless and snowball.model == MODELS)
-            for part in [1, 2, 3, 4] {
+            var models = List<i32>()
+            for part in 1..7 {
                 let its = c.thing(mount + part)
-                assert(its.kind == kind_of("armor_stand") and its.model == MODELS + part and its.flags == [0x20, 0x01] and c.on.get(mount + part) == some(mount))
+                assert(its.kind == kind_of("armor_stand") and its.flags == [0x20, 0x01] and c.on.get(mount + part) == some(mount))
+                // In a hand a model is where it belongs only while the arm hangs straight down.
+                assert(its.arms == [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]])
+                for (slot, one) in its.has {
+                    assert(slot == 0 or slot == 1 or slot == 5)
+                    models.push(one - MODELS)
+                    // Which is of the wind: all of it turns one way.
+                    assert((one == MODELS + 1 or (one > MODELS + 2 and one < MODELS + 12)) == (part < 5), "{part} has {one - MODELS}")
+                }
             }
+            // Every model once.
+            models.sort()
+            for i in 0..16 { assert(models[usize.wrap(i)] == i + 1 and models.len() == 16, "{models}") }
             // Nothing jumps when its riders are put where they belong.
             let before = c.drawn()
             snowball_stands(mut c, mount)
@@ -371,10 +392,10 @@ fn the_stands_turn_evenly_against_each_other() {
             c.now += 1
             if late == 0 or tick % 5 != 0 { c.beats() }
             c.ticks()
-            let (wind, core) = (c.thing(mount + 1), c.thing(mount + 2))
+            let (wind, core) = (c.thing(mount + 1), c.thing(mount + 5))
             // Seen from above a stand turns the other way around than a model does. An angle has 256 steps on its way.
-            // The other half of each is on a stand of its own, and never apart from it.
-            assert(c.thing(mount + 3).turned == wind.turned and c.thing(mount + 4).turned == core.turned)
+            // The rest of each is on stands of its own, and never apart from it.
+            for part in 1..7 { assert(c.thing(mount + part).turned == (if part < 5 { wind.turned } else { core.turned })) }
             if tick > 8 { assert((wind.turned + 16.0).abs() < 6.0 and (core.turned - 16.0).abs() < 6.0, "{late}: {wind.turned} and {core.turned} in tick {tick}") }
             if tick > 8 and late == 0 { assert((wind.turned + 16.0).abs() < 1.0 and (core.turned - 16.0).abs() < 1.0, "{wind.turned} and {core.turned} in tick {tick}") }
         }
@@ -491,7 +512,7 @@ fn all_of_it_goes_with_the_charge() {
     var c = joined(765)
     c.throws()
     c.throws("breeze_wind_charge", 6)
-    assert(c.things.len() == 10 and c.mount(6) == c.mount() + 5)
+    assert(c.things.len() == 10 and c.mount(6) == c.mount() + 7)
     let left = c.mount(6)
     var w = Writer.new()
     for n in [1, CHARGE] { w.varint(n) }
@@ -537,7 +558,8 @@ fn a_client_without_the_pack_has_the_stand_in() {
     c.throws()
     c.m.wear(looks(MODELS + 40), How.Number, 8)
     c.passes()
-    for part in 0..5 { assert(c.thing(c.mount() + part).model == MODELS + 40 + part) }
+    let stand = c.thing(c.mount() + 1)
+    assert(c.thing(c.mount()).model == MODELS + 40 and stand.has.get(0) == some(MODELS + 43) and stand.has.get(1) == some(MODELS + 44) and stand.has.get(5) == some(MODELS + 41))
     c.m.wear([], How.Number, 8)
     c.passes()
     assert(c.things.len() == 2 and c.things.contains(CHARGE))
@@ -588,12 +610,14 @@ fn every_step_takes_it() ! Error {
         var t = try Translator.new(mut all, client, SERVER, Mode.Strict)
         t.set_state(State.Play)
         var yaws = SortedMap<i32, f64>()
+        var given = 0usize
         for p in c.all {
             var out = Output.new()
             let name = packet_names(SERVER, State.Play, Bound.Clientbound)[usize.wrap(p.id)]
             _ = t.clientbound(p.id, p.body.copy(), mut out)
             for problem in out.problems { fail "{client} {name} {problem.step}: {problem.message}" }
             assert(not out.to_client.is_empty(), "{client} gets no {name}")
+            if name == "entity_equipment" { given += out.to_client.len() }
             if name != "entity_look" { continue }
             // An older game reads the turn first, then the tilt and whether it stands on the ground. A newer server says that before the turn.
             let sent = out.to_client[0]
@@ -604,6 +628,8 @@ fn every_step_takes_it() ! Error {
             if let before = yaws.get(id) { assert((way(yaw - before).abs() - 32.0).abs() < 2.0, "{client}: from {before} to {yaw}") }
             yaws.insert(id, yaw)
         }
-        assert(yaws.len() == (if client < 762 { 4 } else { 0 }), "{client}: {yaws}")
+        assert(yaws.len() == (if client < 762 { 6 } else { 0 }), "{client}: {yaws}")
+        // Up to 1.15.2 a packet has one thing for a hand or a head, and from 1.16 on all of them.
+        assert(given == (if client >= 762 { 0usize } else if client < 735 { 16 } else { 6 }), "{client}: {given}")
     }
 }
