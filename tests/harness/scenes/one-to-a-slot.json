@@ -36,7 +36,7 @@
     { "expect": "block 2 -60 2 powder_snow" },
     { "expect": "items entity {player} hotbar.0 bucket" },
     { "key": "2" }, { "stand": [13.5, 0, 0.5], "look": [13.5, -1, 1.9] }, { "wait": 1200 }, { "record": "in water", "marks": "C>S play use_item" }, { "right": 80 }, { "wait": 700 }, { "cut": 1 }, { "shot": "in water" },
-    { "expect": "block 13 -61 1 powder_snow" },
+    { "expect": "block 13 -61 1 water" },
     { "expect": "items entity {player} hotbar.1 bucket" },
     { "key": "3" }, { "stand": [20.5, 0, 0.5], "look": [20.5, 1.6, 3] }, { "wait": 1200 }, { "record": "on a wall", "marks": "C>S play use_item" }, { "right": 80 }, { "wait": 700 }, { "cut": 1 }, { "shot": "on a wall" },
     { "expect": "block 20 -59 2 powder_snow" },

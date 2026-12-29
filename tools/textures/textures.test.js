@@ -380,10 +380,10 @@ test('a spear is drawn charged for somebody the server says so of, and for the p
   assert.deepEqual([mine.property, mine.keybind, mine.on_true.model, mine.on_false], ['minecraft:keybind_down', 'key.use', 'refract:item/iron_spear_own', hand])
 })
 
-test('wolf armor goes as what wears out and does nothing, but for a rider, and a bucket with a sulfur cube as what only swings the arm', () => {
-  const [wolf, cube] = ['wolf_armor', 'sulfur_cube_bucket'].map(name => items.get(name).id)
-  const missing = [{ name: 'wolf_armor', id: wolf, base: 'iron_horse_armor' }, { name: 'sulfur_cube_bucket', id: cube, base: 'bucket' }]
-  const flat = Object.fromEntries(['iron_horse_armor', 'bucket', 'oak_boat', 'warped_fungus_on_a_stick'].map(name => [`item/${name}`, { parent: 'item/generated', textures: { layer0: `item/${name}` } }]))
+test('wolf armor goes as what wears out and does nothing, but for a rider, a bucket with a sulfur cube or powder snow as what only swings the arm, and a spyglass as what does nothing', () => {
+  const [wolf, cube, snow, glass] = ['wolf_armor', 'sulfur_cube_bucket', 'powder_snow_bucket', 'spyglass'].map(name => items.get(name).id)
+  const missing = [{ name: 'wolf_armor', id: wolf, base: 'iron_horse_armor' }, { name: 'sulfur_cube_bucket', id: cube, base: 'bucket' }, { name: 'powder_snow_bucket', id: snow, base: 'bucket' }, { name: 'spyglass', id: glass, base: 'compass' }]
+  const flat = Object.fromEntries(['iron_horse_armor', 'bucket', 'compass', 'oak_boat', 'carrot_on_a_stick', 'warped_fungus_on_a_stick'].map(name => [`item/${name}`, { parent: 'item/generated', textures: { layer0: `item/${name}` } }]))
   const newer = Object.fromEntries(missing.flatMap(({ name }) => [[`item/${name}`, { parent: 'item/generated', textures: { layer0: `item/${name}` } }], [`items/${name}`, { model: { type: 'minecraft:model', model: `minecraft:item/${name}` } }]]))
   const dressed = protocol => {
     const files = new Files({ ...jar({ 'item/generated': {}, ...flat, ...newer }), has: () => true }, { ...jar({ 'item/generated': {}, ...flat }), version: 'test' }, protocol)
@@ -391,11 +391,11 @@ test('wolf armor goes as what wears out and does nothing, but for a rider, and a
     return [dressItems(files, protocol < 766 ? missing : missing.slice(0, 1), name => name), base => JSON.stringify(files.files.get(`assets/minecraft/models/item/${base}.json`) ?? '')]
   }
   for (const protocol of [477, 735, 765]) {
-    const wears = protocol >= 735
+    const stick = protocol < 735 ? 'carrot_on_a_stick' : 'warped_fungus_on_a_stick'
     const [list, looks] = dressed(protocol)
-    assert.deepEqual(list.map(i => [i.id, i.as]), [[wolf, wears ? 'warped_fungus_on_a_stick' : undefined], ...wears ? [[wolf + GUARD, undefined]] : [], [cube, 'oak_boat']], `protocol ${protocol}`)
+    assert.deepEqual(list.map(i => [i.id, i.as]), [[wolf, stick], [wolf + GUARD, undefined], [cube, 'oak_boat'], [snow, 'oak_boat'], [glass, 'iron_horse_armor']], `protocol ${protocol}`)
     // It looks the same on a mount.
-    for (const [base, id] of [['oak_boat', cube], ...wears ? [['warped_fungus_on_a_stick', wolf], ['iron_horse_armor', wolf + GUARD]] : [['iron_horse_armor', wolf]]]) {
+    for (const [base, id] of [['oak_boat', cube], ['oak_boat', snow], [stick, wolf], ['iron_horse_armor', wolf + GUARD], ['iron_horse_armor', glass]]) {
       assert.ok(looks(base).includes(`${NUMBERS + id}`), `${base} on ${protocol}`)
     }
   }

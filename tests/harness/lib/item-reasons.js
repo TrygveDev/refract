@@ -33,10 +33,10 @@ const REASONS = [
   ['use', /_spear$/, /_sword$/, A_SWORD + ' Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so on foot nothing the game itself holds up would do.'],
   ['use', /^(trident|mace)$/, /_sword$/, A_SWORD],
   ['use', /^(goat_horn|brush)$|bundle$/, /./, 'The game repeats the use while the button is down, and the server hears when it is let go.'],
-  ['stack', /^(powder_snow|sulfur_cube)_bucket$/, /^bucket$/, 'Every other bucket pours something out or is drunk. With the pack a sulfur cube\'s is a boat.'],
-  ['use', /^sulfur_cube_bucket$/, /^bucket$/, 'An empty bucket takes up water it is clicked on, until the server answers. With the pack it is a boat, which only swings the arm.'],
+  ['stack', /^(powder_snow|sulfur_cube)_bucket$/, /^bucket$/, 'Every other bucket pours something out or is drunk. With the pack it is a boat.'],
+  ['use', /^(powder_snow|sulfur_cube)_bucket$/, /^bucket$/, 'An empty bucket takes up water it is clicked on, until the server answers. With the pack it is a boat, which only swings the arm.'],
   ['stack', /^goat_horn$/, /^bone$/, 'What has a limit of one then is a tool, is worn, or is ridden. The server doesn\'t let two of them stay together.'],
-  ['stack', /^spyglass$/, /^compass$/, 'What has a limit of one then is a tool, is worn, or is ridden. The server doesn\'t let two of them stay together.'],
+  ['stack', /^spyglass$/, /^compass$/, 'What has a limit of one then is a tool, is worn, or is ridden. The server doesn\'t let two of them stay together. With the pack it is the armor of a horse from 1.14 on.'],
   ['stack', /_banner_pattern$/, /^paper$/, 'Nothing like paper has a limit of one then. The server doesn\'t let two of them stay together.'],
   ['stack', /^debug_stick$/, /^stick$/, 'An operator\'s tool, and a stick to look at.'],
   ['stack', /^straw_bed$/, /_bed$/, 'No other bed stacks.'],
@@ -45,7 +45,7 @@ const REASONS = [
   ['language', /_banner_pattern$/, /_banner_pattern$/, 'The game calls every pattern the same then. The English name says which one it is.'],
   ['language', /_smithing_template$/, /./, 'The game calls every template the same then. The English name says which one it is.'],
   ['language', /^smooth_(red_)?sandstone$|^(shulker_box|structure_block)$/, /./, 'Up to 1.12.2 a name on an item is plain text, which the game can\'t translate.'],
-  ['wear', /^wolf_armor$/, /_horse_armor$/, 'No animal\'s armor wears out then, and what does is a tool or worn by the player. With the pack it is a warped fungus on a stick from 1.16 on, but not while you ride.'],
+  ['wear', /^wolf_armor$/, /_horse_armor$/, 'No animal\'s armor wears out then, and what does is a tool or worn by the player. With the pack it is a warped fungus on a stick, and before 1.16 a carrot on one, but not while you ride.'],
   ['made of', /./, /^(end_rod|sugar_cane)$/, 'The first click takes it away for a moment. Hold the button to break it.'],
   ['made of', /./, /./, 'Dug at the server\'s speed.']
 ]
