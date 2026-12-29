@@ -65,12 +65,12 @@ const TRADE = [
 // Why an item is its stand-in with the pack on 1.9 to 1.13.2: always, by what `staysFor` calls it, and in the player's own hand,
 // by what `restsFor` calls it.
 const KEEPS = {
-  map: ['A map', 'Your game draws the map in your hand and in a frame.'],
   box: ['An uncolored shulker box, from 1.11 on', 'Your game shows the contents when you point at it.']
 }
 const RESTS = {
   block: ['A block you can stand on, shown as a block', 'Your game places it immediately. A delay could make you fall while building a bridge.'],
   food: ['Food and drink', 'Your game lifts the item to your mouth.'],
+  map: ['An explorer map', 'Your game draws the map in your hand. It draws it in a frame too, so there it is also the stand-in.'],
   rest: ['A wind charge', 'After you use one, every item shown as the same tool would show the cooldown too.'],
   stew: ['Suspicious stew', 'Your game lifts it to your mouth.']
 }

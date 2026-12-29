@@ -2763,6 +2763,61 @@ fn a_spear_has_another_look_in_somebody_elses_hand_and_where_it_lies() ! Error {
     }
 }
 
+// An explorer map with number 7, up to 1.13.2: the pack has a picture for each, but the game draws what is on it only if the item is its own map. So it is that in the player's hands and
+// in a frame, and has its picture everywhere else. Its number is there wherever it is, and in what a creative player gives back.
+@test
+fn an_explorer_map_is_drawn_in_the_hand_and_in_a_frame() ! Error {
+    let frames: List<i32> = ["item_frame", "glow_item_frame"].map(|name| i32.wrap(MOBS.position(|m| m.0 == name)!)).to_list()
+    for client in [107, 210, 340, 393, 404] {
+        let looks = looks_for(client)
+        let plain = below(client, Registry.Item)[usize.wrap(PLAIN_MAP)] + (if client < 393 { 7 } else { 0 })
+        for item in PLAIN_MAP + 1..PLAIN_MAP + 17 {
+            let look = looks.items[looks.items.position(|i| i.id == item) ?? panic("{client}: {item} has no look")]
+            assert(look.rests, "{client}: {item}")
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(LOADED).is_empty())
+            // The hand, the other hand, and beside them.
+            for (slot, drawn) in [(HELD, true), (45, true), (BESIDE, false)] {
+                let (stack, back) = try there_and_back(mut rig, item, "01003107", slot)
+                assert(((try item_in(stack, client)) == plain) == drawn, "{client}, {slot}: {to_hex(stack)}")
+                assert(back == untouched(item, "0100310107", slot), "{client}, {slot}: {item} came back as {back}")
+            }
+            // In a frame of either kind, and on the ground. Which entry a frame has it in, and which an item.
+            for (kind, entry) in [(frames[0], 9u8), (frames[1], 9), (DROPPED, 8)] {
+                var spawn = Writer.new()
+                let id = 5 + kind
+                spawn.varint(id)
+                spawn.raw([u8.wrap(kind); 16])
+                spawn.varint(kind)
+                for v in [8.0, 64.0, 8.0] { spawn.f64(v) }
+                spawn.raw([0; 5])
+                _ = rig.server("spawn_entity", spawn)
+                var chunk = Writer.new()
+                for _ in 0..2 { chunk.i32(0) }
+                _ = rig.server("map_chunk", chunk)
+                var w = Writer.new()
+                w.varint(id)
+                w.raw([entry, 7, 1])
+                w.varint(item)
+                w.raw(from_hex("01003107"))
+                w.u8(0xFF)
+                rig.out = Output.new()
+                let got = rig.server("entity_metadata", w)
+                let at = got.position(|name| name == "entity_metadata") else panic("{client}, {kind}: {got} {rig.out.problems}")
+                assert(rig.out.problems.is_empty(), "{client}, {kind}: {rig.out.problems}")
+                // The entity, the entry, and what kind of value it is.
+                let body = rig.out.body(rig.out.to_client[at])
+                let shown = try item_in(body[(if id < 128 { 3usize } else { 4usize })..].copy(), client)
+                assert((shown == plain) == (kind != DROPPED), "{client}, {kind}: {to_hex(body)}")
+            }
+        }
+    }
+}
+
+const PLAIN_MAP: i32 = 1262
+
 // The player's own spear points forward from when the server says that they use it until it says that they don't. From 1.21.4 on the game does that by itself.
 @test
 fn the_players_own_spear_points_forward_while_they_charge() ! Error {

@@ -45,8 +45,8 @@ const LENGTHS_FROM: i32 = 770
 const PLAIN_FROM: i32 = 393
 /// 26.4's filled map and the explorers' maps behind it, by their numbers (registry report), and the shield, which 1.8 shows as something else.
 /// No other item without components comes back changed from a game before 1.13: `whole_test` asks every one of them.
-const FIRST_MAP: i32 = 1262
-const LAST_MAP: i32 = 1278
+pub const FIRST_MAP: i32 = 1262
+pub const LAST_MAP: i32 = 1278
 const SHIELD: i32 = 1471
 
 const NOTE: str = "Refract|whole"
