@@ -129,7 +129,7 @@ packets. What is left:
 - **A creative player who picks an item off a frame** on 1.21.3 or older gets it without what the version doesn't know. The game
   does that by itself, from the frame's metadata, which `engine/whole.calx` doesn't mark. *Read in code.*
 - **On 1.8 no item has a look of its own**, because that game can't tell two of one kind apart. From 1.9 to 1.13.2 newer
-  blocks, food, wind charges and explorer maps are their stand-in in the hand and themselves everywhere else, and the shulker box without a color
+  blocks, food, wind charges, explorer maps and, up to 1.11.2, beds that aren't red are their stand-in in the hand and themselves everywhere else, and the shulker box without a color
   is its stand-in everywhere on 1.11 to 1.12.2. Why is in [ITEMS](../ITEMS.md).
 
 ### Blocks
@@ -291,6 +291,7 @@ packets. What is left:
   ([how](LEGACY_TEXTURES.md#windows)), so one that uses all of its slots can't have a picture. *Read in the games' own code and files*, and the pictures *seen in Mojang's own game*.
   - The blast furnace and the smoker, up to 1.13.2, are a furnace with their own title. There is nothing left to see: 26.4.1 draws all three with the same pixels, flames and arrow too. They only count as another window.
   - The lectern, up to 1.13.2, is the book itself with a page of buttons. That says more than a picture would.
+  - A shulker box dyed purple looks like one without a color from 1.11 to 1.12.2, as those games draw their purple one with the pictures 26.4.1 has for that. Up to 1.10.2 it has its own color with the pack (*seen*, run 52479061779).
   - The shulker box, up to 1.10.2, is a chest with its own title. In 26.4.1 it is the picture of a chest too, with the player's own slots one pixel higher.
   - The llama, up to 1.10.2, is a donkey with gray panes. The game draws the donkey into the window by itself, so a picture could only cover what is around it.
   - On 1.8 none of them has a picture, which leaves 11 of 24 there. That game picks a model by item and damage only, so a picture needs an item that nobody ever sees as itself. The slab of old wood

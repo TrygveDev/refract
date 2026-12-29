@@ -5,7 +5,7 @@ import { deflateSync } from 'node:zlib'
 import { dressBlocks, stateFile } from './blocks.js'
 import { blocks, stateOf, states, statesOf } from './data.js'
 import { Files } from './files.js'
-import { beneath, emptied, lain, owners, setAside, under } from './under.js'
+import { beneath, emptied, lain, owners, setAside, under, undrawn } from './under.js'
 import { oldStrangers, strangers } from './verify.js'
 
 const SLAB = [[0, 0, 0, 16, 8, 16]]
@@ -74,6 +74,15 @@ test('a thin block hangs over another thin one, though the player bumps into it 
   const cube = { collision: [[0, 0, 0, 16, 16, 16]], outline: [[0, 0, 0, 16, 16, 16]] }
   assert.equal(lying(icicle, icicle, { empty: [rod] }), 'empty_0')
   assert.equal(lying(icicle, icicle, { empty: [cube] }), null)
+})
+
+test('up to 1.9.4 a structure void is the tripwire that is drawn as nothing', () => {
+  const wire = { carrier: { id: 3, by: 'wire' }, bits: 'block/redstone_dust_overlay' }
+  const block = { name: 'structure_void', looks: [{ states: [17661], parts: [{ model: 'string' }], props: {} }] }
+  const [one, ...more] = undrawn({ left: [{ block: { name: 'air', looks: [] } }, { block, why: 'none' }], empty: [{ carrier: { id: 1 } }, wire] })
+  assert.deepEqual([one.block, one.looks, more], [block, [{ look: { states: [17661], parts: [], props: {}, bits: wire.bits }, carrier: wire.carrier, how: 'whole' }], []])
+  // From 1.10 on the game has one itself, and 1.8 lends no tripwire.
+  assert.deepEqual([undrawn({ left: [], empty: [wire] }), undrawn({ left: [{ block }], empty: [] })], [[], []])
 })
 
 test('an icicle breaks as ice, over one of its own if what is lent breaks as planks', () => {

@@ -48,7 +48,7 @@
     "setblock 39 -60 6 tripwire_hook[facing=east,attached=true]",
     "setblock 43 -60 6 tripwire_hook[facing=west,attached=true]",
     "fill 40 -60 6 42 -60 6 tripwire[attached=true,east=true,west=true]",
-    "setblock 47 -60 6 conduit",
+    "setblock 47 -60 6 conduit[waterlogged=false]",
     "fill 49 -60 4 53 -58 8 glass",
     "fill 50 -60 5 52 -59 7 water",
     "setblock 51 -60 6 conduit[waterlogged=true]",

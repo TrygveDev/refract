@@ -4126,6 +4126,7 @@ fn the_packs_were_made_for_these_stand_ins() {
             var w = Writer.new()
             for item in looks.items {
                 if item.id >= LYING { break }
+                if item.early { continue }
                 let id = usize.wrap(item.id)
                 // What is only carried by a sword may have another stand-in in each: 1.11 has no iron nugget.
                 w.varint(if looks.how != How.Worn { plain[id] } else if item.carried { first_back[usize.wrap(first[id])] } else { back[usize.wrap(plain[id])] })
@@ -4133,6 +4134,21 @@ fn the_packs_were_made_for_these_stand_ins() {
             assert(crc32(w.into_bytes()) == looks.bases, "the stand-ins of {client} have changed: run node tools/textures/build.js")
         }
     }
+}
+
+@test
+fn only_1_11_has_a_look_for_the_nugget_that_1_11_2_has_itself() {
+    var found = 0
+    for pack in packs() {
+        for client in pack.protocols {
+            for item in looks_for(client).items {
+                if not item.early { continue }
+                assert(client == 315 and item.title() == "Iron Nugget" and item.look > 0, "{client}: {item.title()}")
+                found += 1
+            }
+        }
+    }
+    assert(found == 1, "{found}")
 }
 
 @test
