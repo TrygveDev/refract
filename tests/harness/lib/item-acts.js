@@ -17,7 +17,10 @@ export const IN_USE = ['places', 'held back', 'use', 'stack', 'wear']
 const COUNTS = ['stack', 'wear']
 // From 1.20.5 on a stack says how many go in a slot and how long it lasts, and from 1.21.2 on whether it is eaten, drunk or held up.
 const SAID = [[766, COUNTS], [768, ['use']]]
-/** An item that a game from 1.9 on holds up while the button is down, and that does nothing by itself meanwhile. With another look it might do for a horn or a bundle, which nobody has tried. */
+/**
+ * An item that a game from 1.9 on holds up while the button is down, and that does nothing by itself meanwhile. With another look it does for a horn and a bundle (`GUARD` in tools/textures/items.js). A brush could be one as
+ * well where it is used on a block, so it counts as missing. But a shield goes up in the air too, where a brush does nothing.
+ */
 const HELD_UP = 'shield'
 
 const blockOf = item => PUTS[item] ?? item
