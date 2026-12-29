@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { cli, need, run } from '../lib/cli.js'
+import { putInTrial } from '../lib/trial-packs.js'
 import { translationFaults, leftCleanly } from '../lib/e2e.js'
 import { NEWEST } from '../lib/entity-table.js'
 import { visit } from '../lib/pack-visitor.js'
@@ -180,6 +181,8 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     }
     if (usesList) writeList()
     const byHand = pack?.answer === 'by-hand' ? await putInByHand({ version, port, game }) : pack?.playersOwn ? putPlayersIn({ version, game }) : {}
+    const trialPack = process.env.TRIAL_PACK ? await putInTrial({ version, port, game, jar: installed.values.classpath.split(':').at(-1), variant: process.env.TRIAL_PACK }) : null
+    if (trialPack) byHand.resourcePacks = '["file/trial.zip"]'
     const start = (more) => {
       report.starts = (report.starts ?? 0) + 1
       client = startClient(installed, { display, dir: path.join(work, `client-${kind}`), logFile: clientLog, name, server: { host: '127.0.0.1', port: gate.port }, account: account?.client, keys: keys?.origin, options: { ...options, ...byHand }, sounds: Boolean(ears), ...more })
@@ -239,6 +242,22 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       }
       await sleep(1000)
       picture(`00-question-${questions}-answered.png`)
+      if (pack.answer === 'no' && trialPack) {
+        // It loads all of it again with F3 and T, as it does when a server's pack comes.
+        const all = []
+        for (let i = 0; i < 4; i++) {
+          await sleep(3000)
+          const timed = timesLoad(client, server, client.lines.length)
+          display.keyDown('F3')
+          await sleep(100)
+          display.key('t')
+          await sleep(100)
+          display.keyUp('F3')
+          all.push(await timed)
+        }
+        await sleep(3000)
+        fs.writeFileSync(process.env.TRIAL_LOADS, JSON.stringify({ all, ...weighGame(client, 'rss'), models: trialPack.made, files: trialPack.files, bytes: trialPack.bytes, packed: trialPack.packed }))
+      }
       if (pack.answer === 'no') return
       if (want.none || pack.answer === 'broken') {
         // Both tries. A game that says so asks then whether the player goes on: once, as the second fetch takes that away.
