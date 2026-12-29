@@ -280,9 +280,11 @@ test('only what a game can\'t have leaves its count, and what it can have a part
   left([759, 760], 41, 30, [...always, 'shelf_mushroom'])
   const crops = ['carrots', 'potatoes', 'nether_wart', 'mud']
   left([757, 758], 41, 34, [...always, 'shelf_mushroom', ...crops, 'pale_moss_block'])
-  left([755, 756], 41, 35, [...always, 'shelf_mushroom', ...crops, 'pale_moss_block'])
+  // Up to 1.17.1 no cactus is lent, so a heavy core lies over a skull, which has its very form.
+  const older = always.filter(name => name !== 'heavy_core')
+  left([755, 756], 41, 35, [...older, 'shelf_mushroom', ...crops, 'pale_moss_block'])
   // No older game has a block of the form of a shelf mushroom to spare, nor dripstone.
-  const nether = [...always.filter(name => name !== 'sulfur_spike'), ...crops, 'pale_moss_block', 'moss_carpet']
+  const nether = [...older.filter(name => name !== 'sulfur_spike'), ...crops, 'pale_moss_block', 'moss_carpet']
   left([751, 753, 754], 83, 45, nether)
   left([735, 736], 83, 54, [...nether, 'chorus_plant'])
   const vines = [...nether, 'chorus_plant', 'pale_oak_sapling', 'vine']
