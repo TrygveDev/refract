@@ -469,7 +469,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       const [from, had] = [server.lines.length, gate.packs.length]
       const fetched = () => gate.packs.length > had
       // What the older one did wrong until now is no fault of this build's. The report has it beside.
-      report.older = { crashes: server.crashes().map(file => path.basename(file)), size: fs.statSync(serverLog).size }
+      report.older = { crashes: server.crashes().map(file => path.basename(file)), lines: from }
       fs.copyFileSync(newer, path.join(dir, 'plugins', 'refract.calcite'))
       const took = await player.throughRestart()
       await server.waitFor(READY, 120000, from)
@@ -564,9 +564,10 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
 /** What the server's log says of the player, and with it whether all was well. `elsewhere` is the log of another server they were on. */
 function judge (report, serverText, name, out, elsewhere = '') {
   // A server that was updated begins with an older build.
-  const at = report.older?.size ?? 0
-  if (at) report.older.faults = translationFaults(Buffer.from(serverText).subarray(0, at).toString())
-  report.faults = [...translationFaults(Buffer.from(serverText).subarray(at).toString()), ...translationFaults(elsewhere)]
+  const lines = serverText.split('\n')
+  const from = report.older?.lines ?? 0
+  if (from) report.older.faults = translationFaults(lines.slice(0, from).join('\n'))
+  report.faults = [...translationFaults(lines.slice(from).join('\n')), ...translationFaults(elsewhere)]
   // The last time they were in.
   report.cleanLeave = leftCleanly(serverText.slice(Math.max(0, serverText.lastIndexOf(` ${name}[`))), name)
   const whole = !report.error && !report.crashes.length && !report.faults.length && (report.server === 'vanilla' || report.cleanLeave)
