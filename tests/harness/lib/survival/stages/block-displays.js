@@ -6,6 +6,7 @@ import { LID, MOST_USES, modelOf, shownOn, sideOf, stateText, turnsOf, wayOf } f
 import { below } from '../../../../../tools/textures/mappings.js'
 import { turned } from '../../../../../tools/textures/states.js'
 import { shapesOf } from '../../../../../tools/blocks/shapes.mjs'
+import { sentAs } from '../../block-acts.js'
 import { off } from '../../real-client/clicks.js'
 import { at, spot } from '../context.js'
 import { listen } from '../entities.js'
@@ -103,8 +104,8 @@ export default {
     const numberOf = id => protocol < 393 && /_(head|skull)\[(?!.*facing)/.test(stateText(id)) ? own[id] | 1 : own[id]
     // Before 1.13 the tables have an item's number and its damage as one.
     const goesAs = wears.map(id => below(protocol, 'item')[id]).map(id => protocol < 393 ? id >> 4 : id)
-    // A stand-in that lends itself to another block is shown as a state just like it.
-    const usual = new Map([...looks, ...real])
+    // Some go as another block than the mappings say, such as a sulfur spike as a sandstone wall. A stand-in that lends itself to another block is shown as a state just like it.
+    const usual = new Map([...sentAs(protocol), ...looks, ...real])
     const places = {
       sides: new Map(coats.flatMap(c => c.states.flat().map(m => [c.model + modelOf(m), sideOf(m)]))),
       hinges: new Map(coats.flatMap(c => c.states.flatMap((models, i) => models.filter(m => wayOf(m) === LID).map(m => [c.model + modelOf(m), hinged(c.first + i)]))))
@@ -116,9 +117,10 @@ export default {
     const now = () => shown(heard.since(start, PACKETS), protocol, places, lift, goesAs)
     // One of each kind, in the state with the most models, or one that stands: all stairs of a kind have the same.
     const ranks = ({ models }) => models.length * 2 + models.some(turnsOf)
-    const kinds = [...Map.groupBy(coats, c => c.pattern).values()].map(([one]) => {
+    const kinds = [...Map.groupBy(coats, c => c.pattern).values()].flatMap(([one]) => {
       const dry = one.states.map((models, i) => ({ id: one.first + i, models, lies: one.under[i] === LOOSE && HANGS.test(name(one.first + i)) ? SAPLING : one.under[i], small: one.near[i], leans: leaning(one.first, one.states.length) })).filter(s => !/waterlogged=true/.test(stateText(s.id)))
-      return dry.reduce((a, b) => ranks(b) > ranks(a) ? b : a)
+      // What only has a coat in water isn't tried here, as the water would run over the others.
+      return dry.length ? [dry.reduce((a, b) => ranks(b) > ranks(a) ? b : a)] : []
     }).sort((a, b) => b.small - a.small)
     const rows = Math.ceil(kinds.length / WIDE)
     const placed = kinds.map((kind, i) => {
