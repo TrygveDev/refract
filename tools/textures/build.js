@@ -31,6 +31,7 @@ import { Bytes, filesOf, finish, keyOf as sameChange, plan, recipe } from './rec
 import { report } from './report.js'
 import { letters, widths } from './signs.js'
 import { how } from './stands.js'
+import { untold } from './untold.js'
 import { met } from './wanted.js'
 import { dressWindows } from './windows.js'
 
@@ -335,6 +336,7 @@ async function main () {
   "fetched": ${JSON.stringify({ parts: fetched.length, bytes: fetched.reduce((n, p) => n + p.to - p.from, 0), files: files.length, used: files.reduce((n, f) => n + f.packed, 0) })},
   "pieces": ${JSON.stringify(done.pieces)},
   "changed": ${first.made.length},
+  "untold": ${JSON.stringify(untold(newest))},
   "packs": [
 ${versions.map(v => `    ${JSON.stringify(v)}`).join(',\n')}
   ],

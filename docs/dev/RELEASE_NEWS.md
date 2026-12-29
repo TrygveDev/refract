@@ -57,6 +57,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.16 to 1.19.3, floating text from plugins has its own size with the pack, with its own box and its shadow.** It used to look like a name tag, however large the plugin made it.
 - **On 1.9 to 1.19.3, blocks and items that plugins and commands put up now have their glowing outline**, in the nearest of 16 colors.
 - **On 1.19.3 and older, blocks, items and text that plugins and commands put up now disappear at the distance the plugin sets**, as on 26.4. They used to show from as far away as the game had them.
+- **Animations from data packs no longer slow the server down as much when players on older versions watch.** With 200 moving blocks and 20 players on 1.16.5 to 1.21.4, the slowest ticks take less than half as long. Everybody on the server used to feel them.
 - **With the pack, hanging signs show the right wood for pale oak and poplar on 1.19.4 and cherry on 1.19.3.** Signs hanging on walls keep their text visible from ten blocks away.
 - **On 1.19.3 to 26.2, you bump into a shelf mushroom with the pack.** You used to walk right through it. Clicks also hit it more often. Through 1.20.2, an oxidized copper trapdoor now opens as soon as you click it.
 - **On 1.19.3 to 26.2, a shelf mushroom is there as soon as you place it, with the pack.** It used to appear after the server responded, and a torch in your off hand swung first.
