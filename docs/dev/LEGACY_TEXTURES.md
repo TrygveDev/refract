@@ -204,9 +204,13 @@ hangs from above on 1.19 to 1.19.3, buds and ice crystals on a wall as a plate o
 
 Of the carriers that pass, the tool takes the one that costs least (`match.js`): digging time and sound first, then what a click does, then what is aimed at. While the player digs, the engine gives the client the server's
 speed for the block (`engine/dig_speed.calx`, which goes by the carrier once the client has the pack). So a carrier that by itself takes over three seconds
-and four times as long to dig as the real block is not refused, but it goes last, to blocks nothing else can show. From 1.20.3 to 26.2 that is the straw bed,
-on 1.21 and 1.21.1 also the stripped wood of pale oak and poplar, and on 1.19.4 a
-stripped pale oak log. On the others nothing is left for it to do.
+and four times as long to dig as the real block is not refused, but it goes last, to blocks nothing else can show. On 1.21 and 1.21.1 that is the stripped wood of
+pale oak and poplar, and on 1.19.4 a stripped pale oak log. On the others nothing is left for it to do.
+
+**What is as low as a bed lies on a daylight detector** (`lies` in `match.js`), from 1.13 on, though a carpet or a trapdoor may cost less. A click on one asks the server, as a click on a bed does, where a trapdoor would open in the player's
+own game first. A detector is six pixels high, and a straw bed four and five.
+
+**The pillow somebody sleeps on isn't redrawn** (`sleptOn` in `wanted.js`). A game lays a sleeper, and turns their eyes, the way the block under them faces, and asks only a bed for that. So that half stays the yellow bed it is without the pack.
 
 **What would act otherwise on a carrier gets a display instead**, from 1.19.4 on, if what lies under that acts just as the block does and is hidden by it (`betterUnder` in `coats.js`). A poplar button is an oak button to who
 aims at it now, and was a gold plate, a sapling or sugar cane. So it is with the pressure plates of pale oak and poplar, the golden dandelion, and on 1.21.9 to 26.2 a potted one and a potted poplar sapling. A display costs a game

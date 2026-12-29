@@ -286,7 +286,7 @@ test('what players meet as itself can\'t be lent, unless its game has it twice',
 test('the list says what left the count of each version, and why', () => {
   const text = listOf(except).join('\n')
   const row = rowsOf(text, ['Version', 'Blocks not counted']).find(r => r.Version === '1.19.4')
-  assert.deepEqual([row['Blocks not counted'], row['Blocks counted by a part']], ['26', '14'])
+  assert.deepEqual([row['Blocks not counted'], row['Blocks counted by a part']], ['27', '14'])
   // Each name is there with a reason, and for just the versions it goes for.
   const rows = rowsOf(text, ['Blocks', 'Versions', 'Not counted', 'Why'])
   assert.ok(rows.length >= 5)
