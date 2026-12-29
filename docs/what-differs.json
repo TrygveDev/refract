@@ -74,6 +74,8 @@
   {"up_to": "1.19.3", "what": "your brush swings like a tool and raises no dust. Other players hear the brushing but cannot see it", "how": "measured"},
   {"up_to": "1.19.3", "from": "1.9", "what": "with the pack, decorated pots have plain sides regardless of the pottery sherds used", "how": "read in code"},
   {"up_to": "1.19.3", "from": "1.9", "what": "with the pack, copper chest lids stay shut while someone looks inside", "how": "read in code"},
+  {"up_to": "1.19.3", "from": "1.9", "what": "items and blocks that a plugin or a map puts up as displays come in two sizes, and jump where they should slide or grow", "how": "its own game"},
+  {"up_to": "1.19.3", "what": "text displays look like name tags of one size. They always face you and have no background", "how": "its own game"},
   {"up_to": "1.19.2", "readme": "In online mode, players can read chat but cannot send messages unless the owner allows unsigned chat."},
   {"up_to": "1.19.2", "what": "in online mode, nobody sees your messages until the owner sets `enforce-secure-profile=false`", "how": "measured"},
   {"up_to": "1.19.2", "what": "a piglin head looks like a skeleton skull when worn", "how": "measured"},

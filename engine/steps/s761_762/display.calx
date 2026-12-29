@@ -43,9 +43,9 @@ const DROPPED: f64 = 0.25
 /// A thrown item shows how it looks on the ground, and there its middle is this far up (`item/generated`). It is lit as far above its feet as a dropped one.
 const THROWN_AT: f64 = 0.125
 /// The first client whose snowballs carry an item of their own (1.14), and the first that lights a stand without a size by the brightest block it would be in
-/// (`ArmorStand.getLightProbePosition`, 1.16.3 jar, not in the 1.16.1 one). Those before take the light at its feet, which are far below what it wears and may be in the ground.
+/// (`ArmorStand.getLightProbePosition`, 1.16.3 jar, not in the 1.16.1 one, and `likeness` goes by the same). Those before take the light at its feet, which are far below what it wears and may be in the ground.
 const HAS_THROWN: i32 = 477
-const LIGHTS_ALL: i32 = 753
+const LIGHTS_ALL: i32 = 751
 /// The first client that has a flat item upright above a head (`display.head` of `item/generated`, 1.9.4 jar).
 const HAS_UPRIGHT: i32 = 107
 /// The least light of a display's own that a client shows as all there is, which is what it can.
@@ -602,7 +602,7 @@ fn a_flat_item_holds_still_wherever_a_game_can_have_it_so() {
     // By the client: what it is, what it is if it faces the player, and if it shines by itself.
     for (client, fixed, faces, shines) in [
         (47, Form.Dropped, Form.Dropped, Form.Dropped), (107, Form.Dropped, Form.Dropped, Form.Worn(false)), (404, Form.Dropped, Form.Dropped, Form.Worn(false)),
-        (477, Form.Thrown, Form.Thrown, Form.Worn(false)), (736, Form.Thrown, Form.Thrown, Form.Worn(false)), (753, Form.Worn(false), Form.Thrown, Form.Worn(false)),
+        (477, Form.Thrown, Form.Thrown, Form.Worn(false)), (736, Form.Thrown, Form.Thrown, Form.Worn(false)), (751, Form.Worn(false), Form.Thrown, Form.Worn(false)),
         (761, Form.Worn(false), Form.Thrown, Form.Worn(false)),
     ] {
         item.client = client
