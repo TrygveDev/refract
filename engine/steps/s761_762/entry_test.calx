@@ -668,10 +668,10 @@ fn displays_on_a_display_are_where_it_is() {
     _ = down(mut t, "spawn_entity", spawned(9, same, "64", 75.0))
     _ = down(mut t, "entity_metadata", data_of(9, text_entry("\"One\\nTwo\"")))
     let on = down(mut t, "set_passengers", String("080109"))
-    assert(on == [moved_to(9, 70.0), moved_to(FURTHER, 69.75)], "{on}")
+    assert(on == [moved_to(9, 69.975), moved_to(FURTHER, 69.725)], "{on}")
     // Where the first goes the others go, each to its own place. Nobody rides for the client.
     let moved = down(mut t, "rel_entity_move", String("0810000000000000"))
-    assert(moved == [went(8, 11.0, 70.0, 5.0), went(9, 11.0, 70.0, 5.0), went(FURTHER, 11.0, 69.75, 5.0)], "{moved}")
+    assert(moved == [went(8, 11.0, 70.0, 5.0), went(9, 11.0, 69.975, 5.0), went(FURTHER, 11.0, 69.725, 5.0)], "{moved}")
     // On a cow (7) a block is on another stand, which rides along.
     _ = down(mut t, "entity_metadata", data_of(8, "160e{varint(4272)}"))
     let cow = down(mut t, "set_passengers", String("070108"))
@@ -684,7 +684,7 @@ fn displays_on_a_display_are_where_it_is() {
     let off = down(mut t, "set_passengers", String("0700"))
     assert(off.contains(worn(8, 73)) and off.contains(cb("entity_destroy", "01{varint(HAT_IDS.0)}")) and off.contains(cb("set_passengers", String("0800"))), "{off}")
     assert(off.contains(cb("entity_destroy", "04{cloud}{fangs}{one}{two}")) and off.contains(cb("set_passengers", String("0900"))), "{off}")
-    assert(off.contains(went(9, 11.0, 70.0, 5.0)) and off.contains(named(9, words("One"), false)) and off.contains(named(FURTHER + 5, words("Two"), true)), "{off}")
+    assert(off.contains(went(9, 11.0, 69.975, 5.0)) and off.contains(named(9, words("One"), false)) and off.contains(named(FURTHER + 5, words("Two"), true)), "{off}")
 }
 
 @test
@@ -719,7 +719,9 @@ fn a_text_display_goes_where_its_transformation_puts_it() {
     assert(down(mut t, "entity_metadata", data_of(8, "0b1a{nothing}")).contains(named(8, String(), false)))
     assert(down(mut t, "entity_metadata", data_of(8, "0b1a{scale}")).contains(named(8, words("Shop"), false)))
     assert(down(mut t, "entity_metadata", data_of(8, "190005")) == [moved_to(8, 70.0), named(8, String(), false)])
-    assert(down(mut t, "entity_metadata", data_of(8, "1900ff")) == [moved_to(8, 69.85), named(8, words("Shop"), false)])
+    let back = down(mut t, "entity_metadata", data_of(8, "1900ff"))
+    // It comes anew, as it would be seen on its way otherwise.
+    assert(back == [cb("entity_destroy", String("0108")), stand(8, same, 70.0 + (0.25 - 0.4)), named(8, String(), true), named(8, words("Shop"), false)], "{back}")
 }
 
 // A falling block nobody sees, the first of a click area, on the stand it rides.

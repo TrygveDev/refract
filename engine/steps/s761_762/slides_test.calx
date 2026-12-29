@@ -346,12 +346,12 @@ fn the_lines_of_a_text_go_together() ! Error {
         try second.hears(told)
         if tick == 0 {
             // They have been where they were for a while.
-            first.at = (10.0, 70.0, 5.0)
-            second.at = (10.0, 69.75, 5.0)
+            first.at = (10.0, 69.975, 5.0)
+            second.at = (10.0, 69.725, 5.0)
         }
         first.ticks()
         second.ticks()
-        let high = 70.0 + 4.0 * (f64(tick + 1) / 20.0).min(1.0)
+        let high = 69.975 + 4.0 * (f64(tick + 1) / 20.0).min(1.0)
         assert((first.at.1 - high).abs() < 0.002 and (second.at.1 - high + 0.25).abs() < 0.002, "{tick}: {first.at.1}, {second.at.1} and not {high}")
     }
 }
