@@ -1,6 +1,7 @@
 // One version's pack: which looks go on what of its own, and the files that give them those looks.
 import { chooseBlocks, dressBlocks, pairs as pairsOf } from './blocks.js'
 import { meta } from './clients.js'
+import { putDown } from './clicks.js'
 import { DRAWN, hasShape, reshaped, withShapes } from './code.js'
 import { COATS, DISPLAYS, NUMBERED, betterUnder, coated, dressCoats } from './coats.js'
 import { dataFile, itemId, items, stateOf } from './data.js'
@@ -17,7 +18,7 @@ import { SHADERS } from './shaders.js'
 import { dressArmor } from './armor.js'
 import { HANGS, dressSigns, fewer, real, thinned, under } from './signs.js'
 import { partsOf } from './states.js'
-import { SHOWS, beneath, emptied, lain, owners, under as lying } from './under.js'
+import { SHOWS, beneath, emptied, lain, overSkulls, owners, under as lying } from './under.js'
 
 // The first protocol (1.17) whose client learns from the server which tools dig a block.
 const TAGGED = 755
@@ -130,14 +131,14 @@ export async function make (entry, world, minecraftData) {
   const lay = (left, most) => coated({ newest, client, left, under: drawn, at, code, moved, along, right, stands, beneath: beneath({ newest, client, chosen, protocol, down: below(protocol) }), lent: (block, look) => (hangs && under(protocol, block, look)) || lying(chosen.empty, block, look), most })
   // Displays cost a game little, so there a block needn't be on a carrier that acts otherwise.
   if (chosen && !stands) {
-    const better = betterUnder(chosen.shown, off => lay(off, SHOWS).coats, at)
+    const better = [...betterUnder(chosen.shown, off => lay(off, SHOWS).coats, at), ...overSkulls(chosen.shown, protocol)]
     if (better.length) chosen = chosen.without(better)
   }
   if (flat && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: drawnHere(one.block) }))
   if (shaped && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: reshaped(one.block, newest) }))
   if (hangs) for (const all of [chosen, hangs]) all.left = all.left.map(one => ({ ...one, block: thinned(one.block, protocol) }))
   const { coats, not } = protocol >= COATS && chosen ? lay([...chosen.left.filter(one => one.why !== 'same'), ...hangs?.left ?? [], ...owners(chosen.empty, newest, world.facts), ...lain(newest, world.facts, protocol)]) : { coats: [], not: [] }
-  const empty = emptied(coats)
+  const empty = [...emptied(coats), ...putDown(chosen?.clicks ?? [], protocol)]
   if (empty.length) {
     chosen.pairs = pairsOf(chosen, below(protocol), up, empty)
     chosen.free = chosen.free.filter(c => !empty.some(({ looks: [{ carrier }] }) => carrier === c))

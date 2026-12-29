@@ -3480,33 +3480,39 @@ fn a_cushion_goes_as_an_armor_stand_that_looks_like_one() ! Error {
     }
 }
 
-const SHELF_MUSHROOM_ITEM: i32 = 331
-const IRON_TRAPDOOR_ITEM: i32 = 933
+// A newer item, the item it goes as with the pack, the first protocol that has it so, the last, and what it says of the block it puts down.
+const PUT_DOWN: [(i32, i32, i32, i32, str); 6] = [
+    (331, 933, 761, 776, "half=top,open=true,powered=true,waterlogged=false"),
+    (430, 429, 762, 769, "age=15"), (258, 429, 762, 769, "age=14"), (259, 429, 762, 769, "age=13"), (257, 93, 762, 768, "stage=1"), (347, 337, 762, 767, "age=25"),
+]
 
-// Mojang's game puts it down by itself then, and it looks like the mushroom at once.
+// Mojang's game puts it down by itself then, and it looks like the newer block at once.
 @test
-fn a_shelf_mushroom_goes_as_the_open_trapdoor_that_it_is_as_a_block() ! Error {
+fn what_goes_as_another_block_says_which_state_of_it_that_is() ! Error {
     for client in protocols() {
         if client < 393 or client >= 777 { continue }
-        let trapdoor = below(client, Registry.Item)[usize.wrap(IRON_TRAPDOOR_ITEM)]
         for says in [LOADED, DECLINED] {
             var rig = Rig.new(client, ON)
             rig.login()
             _ = rig.server("chunk_batch_start", Writer.new())
             assert(rig.answer(says).is_empty())
-            let as_block = says == LOADED and client >= 761
-            let (stack, back) = try there_and_back(mut rig, SHELF_MUSHROOM_ITEM)
-            assert(((try item_in(stack, client)) == trapdoor) == as_block, "{client}: {to_hex(stack)}")
-            for (name, value) in [("half", "top"), ("open", "true"), ("powered", "true"), ("waterlogged", "false")] {
-                assert((to_hex(stack).contains(hex_text(name)) and to_hex(stack).contains(hex_text(value))) == as_block, "{client}: {name}")
+            for (item, other, first, last, said) in PUT_DOWN {
+                let shown = below(client, Registry.Item)[usize.wrap(other)]
+                let as_block = says == LOADED and client >= first and client <= last
+                let (stack, back) = try there_and_back(mut rig, item)
+                assert(((try item_in(stack, client)) == shown) == as_block, "{client}: {item} is {to_hex(stack)}")
+                for part in said.split(",") {
+                    let words = part.split("=")
+                    assert((to_hex(stack).contains(hex_text(words[0])) and to_hex(stack).contains(hex_text(words[1]))) == as_block, "{client}: {item} without {part}, {to_hex(stack)}")
+                }
+                assert(back == untouched(item), "{client}: {item} came back as {back}")
+                // The real one says nothing of it.
+                let (real, same) = try there_and_back(mut rig, other)
+                assert((try item_in(real, client)) == shown and not to_hex(real).contains(hex_text(said.split("=")[0])) and same == untouched(other), "{client}: {other} is {to_hex(real)}")
+                // One of a data pack that says itself what it puts down still says so.
+                let (_, older) = try there_and_back(mut rig, item, OLDER)
+                assert(older == untouched(item, "01004f0701036167650131"), "{client}: {item}, {older}")
             }
-            assert(back == untouched(SHELF_MUSHROOM_ITEM), "{client}: it came back as {back}")
-            // A real trapdoor is a closed one.
-            let (real, same) = try there_and_back(mut rig, IRON_TRAPDOOR_ITEM)
-            assert((try item_in(real, client)) == trapdoor and not to_hex(real).contains(hex_text("powered")) and same == untouched(IRON_TRAPDOOR_ITEM), "{client}: {to_hex(real)}")
-            // One of a data pack that says itself what it puts down still says so.
-            let (_, older) = try there_and_back(mut rig, SHELF_MUSHROOM_ITEM, OLDER)
-            assert(older == untouched(SHELF_MUSHROOM_ITEM, "01004f0701036167650131"), "{client}: {older}")
         }
     }
 }

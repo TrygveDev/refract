@@ -73,15 +73,19 @@ fn held_up() -> Writer {
     return w
 }
 
-/// The block state a shelf mushroom's item says it puts down, as it is on a wall: what the pack shows as a young one, whichever way it faces (`tools/textures/items.js`).
-fn on_a_wall() -> Writer {
-    var w = Writer.new()
-    w.varint(i32.wrap(ON_A_WALL.len()))
-    for (name, value) in ON_A_WALL {
-        w.string(String(name), MAX_STRING)
-        w.string(String(value), MAX_STRING)
+// The block state `item` says it puts down where it goes as `shown`, or as any of AT_THE_CLICK if that is none.
+fn put_down(item: i32, shown: i32?) -> Writer? {
+    for (one, as_item, said) in AT_THE_CLICK {
+        if one != item or (shown ?? as_item) != as_item { continue }
+        let parts = said.split(",")
+        var w = Writer.new()
+        w.varint(i32.wrap(parts.len()))
+        for part in parts {
+            for word in part.split("=") { w.string(String(word), MAX_STRING) }
+        }
+        return some(w)
     }
-    return w
+    return none
 }
 
 /// How deeply stacks may nest inside stacks. Vanilla sets no limit of its own; this one keeps a
@@ -113,12 +117,15 @@ const DEBUG_STICK_STATE: i32 = 60
 pub const CAN_PLACE_ON: i32 = 14
 pub const CAN_BREAK: i32 = 15
 const CONTAINER: i32 = 78
-/// A shelf mushroom and an iron trapdoor (registry report). With the pack a mushroom goes as such a trapdoor, item and block, from 1.19.3 on. The game puts it down by itself then, facing away from the
-/// wall like the real one, and the item says how it is to be: open, with a signal nobody gave it. Without that a closed trapdoor would be seen until the server has answered (`BlockItem.place`,
-/// `BlockItem.updateBlockStateFromTag`, 1.19.3 to 26.2 jars).
-const SHELF_MUSHROOM: i32 = 331
-const IRON_TRAPDOOR: i32 = 933
-const ON_A_WALL: [(str, str); 4] = [("half", "top"), ("open", "true"), ("powered", "true"), ("waterlogged", "false")]
+/// The items that go as another block with the pack, one that stands where they do, and the state of it that the item says it puts down (registry report, `tools/textures/items.js` and `clicks.js`). The game
+/// puts it down by itself then, and the pack draws the newer block on that state, so it is there at the click (`BlockItem.place`, `BlockItem.updateBlockStateFromTag`, 1.19.3 to 26.2 jars).
+///
+/// A shelf mushroom goes as an iron trapdoor from 1.19.3 on. The game sets it facing away from the wall like the real one. It has to be open, with a signal nobody gave it, or a closed trapdoor would be seen until
+/// the server has answered. From 1.19.4 on a cactus flower and dry grass go as a cactus, a firefly bush as an acacia sapling and pale hanging moss as a weeping vine.
+const AT_THE_CLICK: [(i32, i32, str); 6] = [
+    (331, 933, "half=top,open=true,powered=true,waterlogged=false"),
+    (430, 429, "age=15"), (258, 429, "age=14"), (259, 429, "age=13"), (257, 93, "stage=1"), (347, 337, "age=25"),
+]
 // What a stack is called by: custom_name, item_name, potion_contents, written_book_content, lodestone_tracker,
 // profile and base_color.
 const NAMING: [i32; 7] = [6, 9, 54, WRITTEN_BOOK, 70, PROFILE, 76]
@@ -436,7 +443,7 @@ impl Items {
                 if self.client >= HIDES_DYE_FROM { _ = try patch.leave_out(try self.dye()) }
             }
             if let (shown, name, rarity) = self.goes_as(there, bare) {
-                if item == SHELF_MUSHROOM and shown == IRON_TRAPDOOR { _ = patch.give(BLOCK_STATE_778, (try self.maps.component(BLOCK_STATE_778)) ?? BLOCK_STATE_778, on_a_wall()) }
+                if let state = put_down(item, some(shown)) { _ = patch.give(BLOCK_STATE_778, (try self.maps.component(BLOCK_STATE_778)) ?? BLOCK_STATE_778, state) }
                 try patch.stand_for(self.maps.ids, item, name, rarity, named, kinds)
                 return try self.maps.item(shown)
             }
@@ -464,7 +471,7 @@ impl Items {
             patch.take_back(TOOLTIP_DISPLAY, Writer.on([1, 0, 1, u8.wrap(DYED_COLOR_778)]))
         }
         if is_spear(back) { patch.take_back(CONSUMABLE_778, held_up()) }
-        if back == SHELF_MUSHROOM { patch.take_back(BLOCK_STATE_778, on_a_wall()) }
+        if let state = put_down(back, none) { patch.take_back(BLOCK_STATE_778, state) }
         if let looks = self.looks {
             // One that a creative player took out of a frame by a click has the look it had there, and one from their hand may have that of a charge or a ride.
             for look in [back, looks.there(back, LYING), looks.there(back, OWN), looks.there(back, GUARD)] {
