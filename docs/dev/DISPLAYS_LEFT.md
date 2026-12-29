@@ -34,7 +34,7 @@ How high above its mount's place 26.4.1 has a rider, by 1.19.4's entity type fro
 ```
 
 - Slimes and magma cubes: 0.504375 times their size. A camel that sits: 1.43 lower. A small stand: half. A marker: 0. A player who sneaks 1.5, who glides, swims or spins 0.6, and whoever sleeps 0.2.
-- Young ones have half of it, but these (by type) have their own: axolotl 0.1875, bee 0.25, camel 0.9, cat 0.3125, chicken 0.375, cow 0.75, dolphin 0.3125, drowned 0.98, fox 0.375, goat 0.53125, hoglin 0.875, horse 1.2075, husk 0.98, mooshroom 0.75, ocelot 0.3125, panda 0.5625, pig 0.5, piglin 0.98, polar_bear 0.625, rabbit 0.4, sheep 0.5625, strider 0.65625, villager 0.98, wolf 0.4375, zoglin 0.875, zombie 0.98, zombie_villager 0.98, zombified_piglin 0.98.
+- Young ones have half of it, but these (by type) have their own: axolotl 0.1875, bee 0.25, camel 0.9, cat 0.3125, chicken 0.375, cow 0.75, dolphin 0.3125, drowned 0.98, fox 0.375, goat 0.53125, hoglin 0.875, horse 1.2075 (*not checked*), husk 0.98, mooshroom 0.75, ocelot 0.3125, panda 0.5625, pig 0.5, piglin 0.98, polar_bear 0.625, rabbit 0.4, sheep 0.5625, strider 0.65625, villager 0.98, wolf 0.4375, zoglin 0.875, zombie 0.98, zombie_villager 0.98, zombified_piglin 0.98.
 - A type newer than 1.19.4 has the height of what it is shown as. That can be wrong.
 - Chickens, foxes, frogs, llamas, turtles, wolves and ravagers have riders up to 0.3 behind the middle, which turns with the body. Not in the plan.
 
