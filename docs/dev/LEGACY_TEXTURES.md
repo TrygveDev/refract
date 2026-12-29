@@ -1623,6 +1623,9 @@ But such a game has only four places for sounds of that length. It takes the nex
 so quietly that nobody hears it, three times at once and then three times more, each a quarter of a second after the last, until the real one has lost its place. They wait since a place whose song hasn't quite begun still counts as free. The host comes back for them (`Ctx.come_back`), as a game from 1.9 on says nothing for a second while its player stands still. When another song is put on in the meantime, the three begin anew a quarter of a second after it. They take the three other places and not its own. Without that it was lost in 4 of 10 quick changes of the disc on 1.8.9.
 Other music that plays at that moment loses its place too.
 
+**Seen.** Mojang's own 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.19.4 and 1.20.2 say in their logs that they play the recording (run 52572068459). In 1.8.9 and 1.9.2 the sound was recorded too, on 29 December 2026: it is the song, it falls
+silent about a second after the click that takes the disc out (7 of 7 times in each), and when the disc goes back in 0.06 to 0.6 s after that, the new song plays on (29 of 29).
+
 **A jukebox** (`with_recordings` in `steps/s777_778/registries.calx`). Up to 1.20.6 the song of a disc the game lacks is played by the name of its sound, so it goes the same way. From 1.21 on the game takes what it plays from
 the list of songs, which it gets before anybody knows whether it says yes to the pack. So each song the pack can have a recording of is in that list twice: as the server has it, and behind all of the server's with the pack's sound. A
 jukebox begins the second one for who has the pack.
