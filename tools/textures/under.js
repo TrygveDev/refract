@@ -1,13 +1,16 @@
 // What lies *under* a coat (coats.js) that is smaller than the usual stand-in, which would stick out beside it: a block state the pack draws nothing for, or
 // another of the client's own that the coat hides. The client gets it in place of the stand-in for as long as the coat is there (engine/steps/s777_778/laid.calx),
 // so that farther off it has the stand-in as before. The player bumps into it, aims at it and digs it, so it is no worse at any of these than the stand-in is.
+import { idle } from './carriers.js'
 import { covers, seen } from './coats.js'
+import { blocks } from './data.js'
 import { apart, atRest, missed } from './facts.js'
 import { apartBy, meanOf } from './far.js'
 import { resolve } from './files.js'
 import { opened, posts } from './match.js'
 import { FLAT, partsOfLine } from './old.js'
 import { partsOf } from './states.js'
+import { looked } from './wanted.js'
 
 // The kinds of carrier to draw as nothing, by class, and the picture of what flies about when one breaks: of what most often lies on it. From 1.13 on a game doesn't draw the ground
 // under a low slab, and a campfire leaves a narrow strip of that open. There the slab has a `floor`, as dark as the coal.
@@ -58,6 +61,71 @@ function struckRod (states, newest) {
 }
 
 /**
+ * What stands alone, and is lent although a real one can be in a world, for the games that have nothing else as thin to lend: up to 1.16.5 there is no lightning rod. The pack draws nothing for it.
+ * A real one goes as the `like` it that looks most like it, and has a coat of its own over the lent one (`owners`), so it looks as ever while the player is near. The kinds are those one meets least alone, and
+ * those of spikes stand in water.
+ *
+ * It lies under the block `of`, whatever `beneath` would say. The stand-in of a spike is a wall that stands alone already, so the player bumps into it, aims at it and digs it as before. That of a chain that hangs
+ * is iron bars that stand alone up to 1.15.2 (`sent_as` in engine/textures/alike.calx), which have the body of a pane that does, and on 1.16 and 1.16.1 an iron one. A chain that lies has a beam under it (`lentBeams`),
+ * but for one in water, which has the pane.
+ *
+ * Such a game joins it to what the player puts down beside it, by itself, and the engine has it sent again then (`turns`).
+ */
+const ALONE = [
+  { of: /^icicle$/, block: 'red_nether_brick_wall', like: 'nether_brick_wall', bits: ICE, from: 477, until: 754 },
+  { of: /^pointed_dripstone$/, wet: true, block: 'end_stone_brick_wall', like: 'sandstone_wall', bits: 'block/dripstone_block', from: 477, until: 754 },
+  { of: /^sulfur_spike$/, wet: true, block: 'red_sandstone_wall', like: 'granite_wall', bits: 'block/sulfur', from: 477, until: 754 },
+  { of: /^iron_chain$/, block: 'brown_stained_glass_pane', like: 'gray_stained_glass_pane', bits: 'block/iron_chain', from: 393, until: 578 },
+  { of: /copper_chain$/, block: 'magenta_stained_glass_pane', like: 'purple_stained_glass_pane', bits: 'block/copper_chain', from: 393, until: 736 }
+]
+function lentAlone (states, newest, protocol) {
+  const alone = (name, wet) => states.find(s => s?.block === name && !!s.wet === wet && s.props.up !== 'false' && SIDES.every(side => /^(false|none)$/.test(s.props[side])))
+  return ALONE.filter(({ from, until }) => protocol >= from && protocol <= until).flatMap(({ of, block, like, bits, wet: only }) => [false, true].filter(wet => only === undefined || wet === only).flatMap(wet => {
+    const [own, twin] = [block, like].map(name => alone(name, wet))
+    return own && twin ? [{ carrier: { ...own, to: twin.id, as: newest(own.id), by: 'alone', turns: true }, bits, of }] : []
+  }))
+}
+
+/**
+ * A plant of chorus with an arm to each side and none up or down, for a chain that lies, up to 1.16.1: the games from 1.16.2 on have such a chain. It is as long, and 3.5 pixels thicker on each side. None grows like
+ * that, as one that has air below it goes on upward (`ChorusFlowerBlock.randomTick`, 1.16.1 jar). A real one that a command put there goes as one with a stalk below. It takes its arms in when the player puts something
+ * down at its ends, as nothing there is chorus, and is sent again then.
+ */
+const LAST_BEAM = 736
+function lentBeams (states, newest, protocol) {
+  if (protocol < FLAT || protocol > LAST_BEAM) return []
+  const plant = sides => states.find(s => s?.block === 'chorus_plant' && [...SIDES, 'up', 'down'].every(side => s.props[side] === String(sides.includes(side))))
+  return [['x', ['east', 'west']], ['z', ['north', 'south']]].flatMap(([axis, sides]) => {
+    const [beam, stalk] = [plant(sides), plant([...sides, 'down'])]
+    return beam && stalk ? [{ carrier: { ...beam, to: stalk.id, as: newest(beam.id), by: 'beam', turns: true }, bits: 'block/iron_chain', of: /chain$/, axis }] : []
+  })
+}
+
+// 1.16 and 1.16.1 have a chain of iron that hangs, and none that lies.
+const ONLY_HANGS = [735, 736]
+
+/** The chain of iron that lies, for the games that show it as one that hangs, as `left` of blocks.js has those that need a coat. */
+export function lain (jar, facts, protocol) {
+  if (!ONLY_HANGS.includes(protocol)) return []
+  const block = looked(jar, blocks.get('iron_chain'), facts, idle)
+  return block.looks.filter(({ props, wet }) => props.axis !== 'y' && !wet).map(look => ({ block: { ...block, looks: [look] } }))
+}
+
+/** The real blocks of which one that stands alone is lent, each with that state and no other, as `left` of blocks.js has those that need a coat. `empty` is what `setAside` gave. */
+export function owners (empty, jar, facts) {
+  return empty.filter(e => e.of && !e.axis).map(({ carrier }) => {
+    const block = looked(jar, blocks.get(carrier.block), facts, idle)
+    return { block: { ...block, looks: [{ ...block.looks.find(l => l.states.includes(carrier.as)), states: [carrier.as] }] } }
+  })
+}
+
+/** What lies under the coat of such a real one: the lent one itself, as it isn't drawn. Null for any other look. */
+export function under (empty, block, look) {
+  const one = empty.find(e => e.of && !e.axis && e.carrier.block === block.name && look.states.includes(e.carrier.as))
+  return one ? { as: one.carrier.as, carrier: one.carrier, bits: one.bits } : null
+}
+
+/**
  * Takes one carrier of each kind in EMPTY out of `spare`: { spare, empty: [{ carrier, bits }] }. `states` are all of the client's, and `newest` gives the newest game's state that comes down to one. Up to 1.12.2 there are so few that otherwise none would be left. As
  * a carrier an empty sapling shows one block, and under coats it does so for a hundred. Of what can stand in water it takes a dry one and a wet one. What `protocol` has no use for stays in `spare`.
  */
@@ -66,7 +134,7 @@ export function setAside (spare, states = [], newest = () => undefined, protocol
     const carrier = spare.find(c => c.facts.class === of && !!c.wet === wet && !c.is.solid && !c.only && (!type || c.props.type === type))
     return carrier ? [{ carrier, ...how }] : []
   }))
-  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest), ...lentStalks(states, newest), ...struckRod(states, newest)] }
+  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest), ...lentStalks(states, newest), ...struckRod(states, newest), ...lentBeams(states, newest, protocol), ...lentAlone(states, newest, protocol)] }
 }
 
 // A player steps onto what is this high without a jump. So where the block is no higher than that and stands on the ground, one that is wider stops nobody either. The server puts back who walks into
@@ -130,6 +198,8 @@ export function sharing (names, most, colorOf) {
  * that comes down to it, with { carrier, bits, floor, cracks } if it is drawn as nothing, and `own` if what flies off it is the block's. Null if there is nothing fit, and {} where the stand-in is water, which hides nothing.
  * `chosen` is what blocks.js chose and `down` the mapping to the version.
  *
+ * What is lent for a block by its name (`ALONE`) is `meant` for it, however it acts.
+ *
  * With `open` it is for a chest whose lid is up, as the stand-in's own would show beside that: one drawn as nothing, the nearest there is in form. That is there for a moment only, so it may be worse than
  * the stand-in to bump into, and needn't take a click for its own.
  */
@@ -148,7 +218,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
     const key = [rest.carrier ? '' : s.line ?? JSON.stringify([s.block, s.props]), s.is.key, s.wet, s.facts.class].join('|')
     if (!kinds.has(key)) kinds.set(key, { s, one: rest })
   }
-  for (const { carrier, ...how } of empty) add(carrier, { as: carrier.as ?? reach.get(carrier.id), carrier, ...how, ...!(carrier.is.hides) && { floor: undefined } })
+  for (const { carrier, of, axis, ...how } of empty) if (!of) add(carrier, { as: carrier.as ?? reach.get(carrier.id), carrier, ...how, ...!(carrier.is.hides) && { floor: undefined } })
   if (protocol >= FLAT) for (const c of chosen.free) if (!c.only && !c.is.solid) add(c, { as: reach.get(c.id), carrier: c, bits: 'block/oak_planks' })
   for (const s of states) if (s && !s.is.solid && !s.is.moved && !lent.has(s.line ?? s.id) && reach.has(s.id)) add(s, { as: reach.get(s.id) })
   const all = [...kinds.values()]
@@ -218,6 +288,8 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
   }
   return (block, look, coat, open = false) => {
     const real = look.is
+    const meant = empty.find(({ of, axis, carrier }) => of?.test(block.name) && !!carrier.wet === !!look.wet && (!axis || look.props.axis === axis))
+    if (meant) return { as: meant.carrier.as, carrier: meant.carrier, bits: meant.bits, own: true, meant: true }
     const nows = [...new Set(look.states.map(id => states[down[id]]))]
     if (block.facts.class === 'ShelfBlock' && nows.length === 1 && nows[0].props.open === 'true') return swinging(block.name, nows[0], real)
     if (nows.every(s => s.block === 'water')) return look.wet ? {} : null
