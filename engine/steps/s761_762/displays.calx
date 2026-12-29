@@ -82,14 +82,11 @@ const RANKED_EVERY: i64 = 20
 /// A stand takes so many ticks to a new place by itself, and something that is to go farther than so many blocks is there at once.
 const MOST_BY_ITSELF: i32 = 3
 const FARTHEST: f64 = 64.0
-<<<<<<< HEAD
 /// How far off a display of `view_range` 1 is seen (`Display.shouldRenderAtSqrDistance`, 26.4.1 jar), and how far the player goes, squared, until it is asked again which are too far away.
 const SEEN_FROM: f64 = 64.0
 const A_STEP: f64 = 1.0
-=======
 /// How far off a stand may be, squared, that begins to wear something.
 const NEAR: f64 = 0.01
->>>>>>> mobs/outline-of-displays
 
 /// What entity type `kind` displays, if anything.
 pub fn displayed(kind: i32) -> Kind? {
