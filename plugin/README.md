@@ -221,7 +221,7 @@ After an update that changes the sounds, the server rebuilds these files at star
   On 1.18.2 and older, all newer discs do. Including those tracks would add up to 19 MB.
 - **[Minecraft 1.8](#newer-textures-on-18).** The pack you enable in chat includes sounds. The file you install yourself does not.
 - **[Your own pack](#a-resource-pack-of-your-own) or another plugin's pack.** On 1.20.2 and older the server combines it with Refract's pack.
-  The sounds fit in all versions if your pack is up to 14 MB, in 8 of the 18 downloads at 25 MB, and in none at 43 MB or more.
+  The sounds fit in all versions if your pack is up to 14 MB, in 7 of the 18 downloads at 25 MB, and in none at 43 MB or more.
 
 [Look up each sound](../docs/SOUNDS.md) to see which versions have it and which need the pack.
 
