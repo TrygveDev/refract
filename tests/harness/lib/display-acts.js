@@ -81,22 +81,22 @@ export const PARTS = [
   { part: 'its light', values: ['brightness_override'], why: 'Those games light a thing by its place or as bright as can be.', left: kind => kind === 'item' ? 'flat items that face the player and shine' : null },
   {
     part: 'how it moves and grows', values: ['transformation_interpolation_start_delta_ticks', 'transformation_interpolation_duration', 'pos_rot_interpolation_duration'],
-    why: 'It can go on 20 times a second and not with each picture.', left: () => 'going on in steps'
+    why: 'It goes on 20 times a second and not with each picture.', left: () => null
   },
   {
     part: 'riding', values: [],
     left: kind => kind === 'text' ? 'text beside or behind who carries it' : 'what is beside, behind or low on who carries it, and more than eight on one mob'
   },
-  { part: 'how far it is seen', values: ['view_range'], left: () => 'being gone for who is too far away' },
-  { part: 'its shadow', values: ['shadow_radius', 'shadow_strength'], why: 'Only half a block wide, under a falling block that has no look.', left: () => 'a shadow of half a block' },
-  { part: 'its outline', values: ['glow_color_override'], of: ['item', 'block'], why: 'It has one of the 16 colors of a team.', left: () => 'an outline' },
+  { part: 'how far it is seen', values: ['view_range'], left: () => null },
+  { part: 'its shadow', values: ['shadow_radius', 'shadow_strength'], why: 'No wider than that of a dropped item.', left: () => 'a small shadow, of a dropped item without a look' },
+  { part: 'its outline', values: ['glow_color_override'], of: ['item', 'block'], why: 'It has one of the 16 colors of a team.', left: () => null },
   {
     part: 'the box behind it', values: ['background_color'], of: ['text'], why: 'Every name has the same box, and another takes a model or a font of the pack.',
     left: (_, p) => `a box of another color, or none, by ${p >= FONTS ? 'a font of the pack' : 'a stand for each letter'}`
   },
   {
     part: 'its letters', values: ['text_opacity', 'style_flags'], of: ['text'], why: 'Every name shows through walls.',
-    left: (_, p) => `lines that start or end together, by spaces${p >= FONTS ? ', and shadows and faint letters, by fonts of the pack' : ''}`
+    left: (_, p) => p >= FONTS ? 'shadows and faint letters, by fonts of the pack' : null
   },
   // The newest game draws no outline around a text either.
   { part: 'nothing', values: ['glow_color_override'], of: ['text'], left: () => null },

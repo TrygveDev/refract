@@ -1,0 +1,35 @@
+{
+  "commands": [
+    "time set noon",
+    "gamerule advance_time false",
+    "gamerule spawn_mobs false",
+    "forceload add -16 -80 16 16",
+    "fill -9 -61 9 9 -50 9 light_gray_concrete",
+    "summon block_display 5 -57 4 {view_range:0.15f,block_state:\"gold_block\",transformation:{translation:[-1f,-1f,-1f],left_rotation:[0f,0f,0f,1f],scale:[2f,2f,2f],right_rotation:[0f,0f,0f,1f]}}",
+    "summon text_display 5 -59 4 {view_range:0.15f,billboard:\"center\",text:\"Range 0.15\",transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}",
+    "summon block_display 2 -57 4 {view_range:0.5f,block_state:\"diamond_block\",transformation:{translation:[-1f,-1f,-1f],left_rotation:[0f,0f,0f,1f],scale:[2f,2f,2f],right_rotation:[0f,0f,0f,1f]}}",
+    "summon text_display 2 -59 4 {view_range:0.5f,billboard:\"center\",text:\"Range 0.5\",transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}",
+    "summon block_display -1 -57 4 {view_range:1f,block_state:\"emerald_block\",transformation:{translation:[-1f,-1f,-1f],left_rotation:[0f,0f,0f,1f],scale:[2f,2f,2f],right_rotation:[0f,0f,0f,1f]}}",
+    "summon text_display -1 -59 4 {view_range:1f,billboard:\"center\",text:\"Range 1\",transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}",
+    "summon block_display -4 -57 4 {view_range:2f,block_state:\"redstone_block\",transformation:{translation:[-1f,-1f,-1f],left_rotation:[0f,0f,0f,1f],scale:[2f,2f,2f],right_rotation:[0f,0f,0f,1f]}}",
+    "summon text_display -4 -59 4 {view_range:2f,billboard:\"center\",text:\"Range 2\",transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}"
+  ],
+  "steps": [
+    {"key": "F1"},
+    {"stand": [0.5, 0, -4], "look": [0.5, 2.4, 4]},
+    {"wait": 1800},
+    {"shot": "from eight blocks"},
+    {"stand": [0.5, 0, -20], "look": [0.5, 2.4, 4]},
+    {"wait": 1800},
+    {"shot": "from 24 blocks"},
+    {"stand": [0.5, 0, -45], "look": [0.5, 2.4, 4]},
+    {"wait": 1800},
+    {"shot": "from 49 blocks"},
+    {"stand": [0.5, 0, -70], "look": [0.5, 2.4, 4]},
+    {"wait": 1800},
+    {"shot": "from 74 blocks"},
+    {"stand": [0.5, 0, -4], "look": [0.5, 2.4, 4]},
+    {"wait": 1800},
+    {"shot": "near again"}
+  ]
+}

@@ -4,14 +4,15 @@
 module steps.s777_778.serverbound
 
 import step.{Ctx, Handler}
-import steps.s777_778.clientbound.{show}
+import steps.s777_778.clientbound.{settle, show}
 import steps.s777_778.coats.{hand_out, lay, shut, smoke, touches, writes_again}
-import steps.s777_778.hand.{as_sent, item_of}
+import steps.s777_778.hand.{SHIELD, as_sent, item_of}
+import steps.s777_778.items.{Turns, turns}
 import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.obstacles.{Place}
 import steps.s777_778.stonecutter.{INPUT}
 import steps.s777_778.store.{Store}
-import textures.looks.{looks_for}
+import textures.looks.{GUARD, looks_for}
 import types.fires.{beside}
 import types.height.{MOVED}
 import types.lecterns.{HAS_ONE}
@@ -23,6 +24,8 @@ const START_DESTROY_BLOCK: i32 = 0
 const STOP_DESTROY_BLOCK: i32 = 3
 const DROP_ALL_ITEMS: i32 = 4
 const DROP_ITEM: i32 = 5
+const RELEASE_USE_ITEM: i32 = 6
+const SWAP_HANDS: i32 = 7
 
 const MAX_LIST: usize = 65536
 
@@ -57,6 +60,9 @@ impl Handler<Store> for PlayerAction {
             if ctx.store.digs { if let state = ctx.store.obstacles.soft(at) { ctx.breaks(at, state) } }
         } else if (action == DROP_ALL_ITEMS or action == DROP_ITEM) and ctx.store.hand.wanted {
             ctx.store.hand.toss(action == DROP_ALL_ITEMS)
+        } else if (action == RELEASE_USE_ITEM or action == SWAP_HANDS) and ctx.store.hand.wanted {
+            ctx.store.hand.let_go()
+            try settle(mut ctx)
         }
         ctx.w.position(at, ctx.to)
         ctx.w.u8(try ctx.r.u8())
@@ -105,15 +111,17 @@ impl Handler<Store> for UseItemOn {
     }
 }
 
-/// `use_item`, only watched: 1.8 says no more than this of a block that it won't put down (`in_the_way`).
+/// `use_item`, only watched: 1.8 says no more than this of a block that it won't put down (`in_the_way`), and a horn that is held up is no other item before the player lets go (`hand`).
 pub struct UseItem {}
 
 impl Handler<Store> for UseItem {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.pass()
+        let hand = try ctx.r.varint()
+        if ctx.store.hand.wanted { ctx.store.hand.begin(hand == 1) }
         if not ctx.store.coats.plates { return }
-        // The hand and the number of the use.
-        for _ in 0..2 { _ = try ctx.r.varint() }
+        // The number of the use.
+        _ = try ctx.r.varint()
         ctx.store.coats.used(try ctx.r.f32(), try ctx.r.f32())
     }
 }
@@ -135,6 +143,7 @@ impl Handler<Store> for SetCarriedItem {
         if ctx.store.hand.wanted {
             let slots = ctx.store.hand.take(i32(try ctx.r.i16()))
             try show(mut ctx, slots)
+            try settle(mut ctx)
         }
     }
 }
@@ -148,7 +157,7 @@ impl Handler<Store> for ContainerClose {
         ctx.store.stonecutter.open(-1, false)
         if ctx.store.hand.wanted {
             let slots = ctx.store.hand.close()
-            try show(mut ctx, slots)
+            try show(mut ctx, slots, moved: true)
         }
         // The answer to the last click comes too late, so a click that does nothing asks for the player's own window.
         if ctx.store.jukebox.clicked {
@@ -333,9 +342,14 @@ impl Handler<Store> for SetCreativeModeSlot {
                     let as_itself = (try ctx.store.down.maps.item(look)) == shown
                     other = looks.rests(item) and as_itself == ctx.store.hand.uses(0, i32(slot))
                 }
+                let how = turns(item)
+                if (how == Turns.Always or how == Turns.Rested) and ctx.store.down.points(item, GUARD) {
+                    other = (shown == (try ctx.store.down.maps.item(SHIELD))) != (ctx.store.hand.look(0, i32(slot), how) == GUARD)
+                }
             }
         }
         ctx.store.hand.put(i32(slot), stack, other)
+        try settle(mut ctx)
     }
 }
 
@@ -380,9 +394,20 @@ impl Handler<Store> for ContainerClick {
                 var stack = Writer.new()
                 _ = try ctx.store.up.hashed(mut ctx.r, mut stack)
                 let hashed = stack.into_bytes()
-                var r = Reader.new(hashed[..hashed.len().min(5usize)])
+                var r = Reader.new(hashed[..hashed.len().min(10usize)])
                 item = try r.varint()
-                click.raw(hashed)
+                // So the server finds another number there and sends the slot (`Hand.moved`).
+                _ = try r.varint()
+                let again = ctx.store.hand.moved(window, i32(changed), item) or (ctx.store.hand.wanted and ctx.store.down.points(item, GUARD))
+                if again {
+                    click.varint(item)
+                    click.varint(0)
+                    click.raw(hashed[r.mark()..])
+                } else {
+                    click.raw(hashed)
+                }
+            } else {
+                _ = ctx.store.hand.moved(window, i32(changed), -1)
             }
             if cuts and i32(changed) == INPUT { ctx.store.stonecutter.touch(item) }
         }
@@ -395,5 +420,6 @@ impl Handler<Store> for ContainerClick {
         if in_jukebox { ctx.store.jukebox.clicked = true }
         ctx.w.raw(click.into_bytes())
         ctx.store.cursor_sent = not whole
+        try settle(mut ctx)
     }
 }

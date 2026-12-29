@@ -14,7 +14,7 @@ import step.{Step, Table}
 import steps.s761_762.clientbound.{Advancements, BlockAction, BlockChange, BlockEntityData, Camera, Chunk, ChunkBiomes, ContainerContent, ContainerSetSlot, Cooldown, DamageEvent, EntityEffect, EntityLook, EntityMetadata, EntityMoveLook, EntitySoundEffect, EntityTeleport, LevelEvent, LevelParticles, MerchantOffers, Moved, MultiBlockChange, OpenWindow, Passengers, Payload, Position, RelEntityMove, RemoveEntities, Respawn, ServerData, SetEquipment, SetTime, SoundEffect, SpawnEntity, Statistics, UpdateRecipes}
 import steps.s761_762.commands.{Commands}
 import steps.s761_762.registries.{Login, UpdateTags}
-import steps.s761_762.serverbound.{ContainerClick, Held, Move, SetCreativeModeSlot, UseEntity, UseItem, Walk}
+import steps.s761_762.serverbound.{ContainerClick, Held, Move, SetCreativeModeSlot, Steer, UseEntity, UseItem, Walk}
 import steps.s761_762.store.{Store, new_store}
 
 pub fn step() -> Step {
@@ -94,6 +94,7 @@ pub fn step() -> Step {
     t.custom<UseItem>(down, play, sb, "use_item")
     for name in ["look", "flying"] { t.custom<Move>(down, play, sb, name) }
     for name in ["position", "position_look"] { t.custom<Walk>(down, play, sb, name) }
+    t.custom<Steer>(down, play, sb, "vehicle_move")
     t.custom<Held>(down, play, sb, "held_item_slot")
     return t.build(new_store)
 }

@@ -295,15 +295,15 @@ test('only items that no item of their game does the work of leave its count', (
   same([766, 767, 768], ['leaf_litter', 'resin_clump', 'wildflowers'], [], [])
   const flowers = ['leaf_litter', 'resin_clump', 'wildflowers']
   same([762, 763, 764, 765], flowers, ['ominous_bottle', 'straw_bed'], [])
-  // A sapling has a look to spare for all that is put down once, and a shield is held up like a brush, a horn and a bundle.
+  // A sapling has a look to spare for all that is put down once, and a shield is held up like a brush.
   const plants = ['cactus_flower', 'firefly_bush', 'pale_hanging_moss', 'short_dry_grass', 'tall_dry_grass']
   const down = (ids, gone, part, missing) => same(ids, [...flowers, 'pink_petals', ...gone].sort(), ['ominous_bottle', 'straw_bed', ...part].sort(), [...plants, 'brush', ...missing].sort())
   down([761], [], [], [])
   down([759, 760], [], [], ['shelf_mushroom'])
-  down([755, 756, 757, 758], ['frogspawn', 'sculk_vein'], [], ['shelf_mushroom', 'goat_horn'])
+  down([755, 756, 757, 758], ['frogspawn', 'sculk_vein'], [], ['shelf_mushroom'])
   const seventeen = what => Object.keys(FACTS).filter(name => name === what || name.endsWith(`_${what}`))
-  const caves = ['shelf_mushroom', 'goat_horn', 'amethyst_cluster', 'large_amethyst_bud', 'medium_amethyst_bud', 'small_amethyst_bud', 'big_dripleaf', 'small_dripleaf', 'spore_blossom', 'hanging_roots', 'glow_berries', 'light',
-    'ice_crystal', 'icicle', 'pointed_dripstone', 'sulfur_spike', 'powder_snow_bucket', 'spyglass', ...seventeen('bundle'), ...seventeen('candle')]
+  const caves = ['shelf_mushroom', 'amethyst_cluster', 'large_amethyst_bud', 'medium_amethyst_bud', 'small_amethyst_bud', 'big_dripleaf', 'small_dripleaf', 'spore_blossom', 'hanging_roots', 'glow_berries', 'light',
+    'ice_crystal', 'icicle', 'pointed_dripstone', 'sulfur_spike', 'powder_snow_bucket', 'spyglass', ...seventeen('candle')]
   down([735, 736, 751, 753, 754], ['frogspawn', 'sculk_vein', 'glow_lichen'], [], caves)
   const hot = [...caves, 'crimson_roots', 'nether_sprouts', 'twisting_vines', 'warped_fungus', 'warped_roots', 'weeping_vines', 'wolf_armor']
   down([573, 575, 578], ['frogspawn', 'sculk_vein', 'glow_lichen'], [], hot)

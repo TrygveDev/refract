@@ -27,7 +27,7 @@ This tells us what reaches the game. It cannot tell us what happens on screen. S
 | 1.9.2 | 1105 | 1525 | 1301 | 0 | 0 | 150 | 97 | 0 | 29 | 51 | 1 | 189 | 3 | 0 of 31102 |
 | 1.9.3 to 1.9.4 | 1105 | 1525 | 1301 | 0 | 0 | 150 | 97 | 0 | 29 | 51 | 1 | 189 | 3 | 0 of 31102 |
 | 1.10 to 1.10.2 | 1098 | 1525 | 1303 | 0 | 0 | 150 | 97 | 0 | 29 | 51 | 1 | 188 | 2 | 0 of 31102 |
-| 1.11 | 1066 | 1542 | 1335 | 0 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 188 | 3 | 0 of 31102 |
+| 1.11 | 1066 | 1542 | 1334 | 0 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 188 | 3 | 0 of 31102 |
 | 1.11.1 to 1.11.2 | 1065 | 1542 | 1335 | 0 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 188 | 3 | 0 of 31102 |
 | 1.12 | 1000 | 1543 | 1337 | 0 | 0 | 131 | 97 | 0 | 28 | 34 | 1 | 137 | 3 | 0 of 31102 |
 | 1.12.1 | 1000 | 1543 | 1337 | 0 | 0 | 131 | 97 | 0 | 28 | 34 | 1 | 137 | 3 | 0 of 31102 |
@@ -35,23 +35,23 @@ This tells us what reaches the game. It cannot tell us what happens on screen. S
 | 1.13 | 901 | 1565 | 1381 | 0 | 0 | 111 | 77 | 0 | 27 | 33 | 1 | 134 | 0 | 0 of 31102 |
 | 1.13.1 | 896 | 1565 | 1386 | 0 | 0 | 111 | 77 | 0 | 27 | 33 | 1 | 134 | 0 | 0 of 31102 |
 | 1.13.2 | 896 | 1565 | 1386 | 0 | 0 | 111 | 77 | 0 | 27 | 33 | 1 | 134 | 0 | 0 of 31102 |
-| 1.14 | 809 | 1588 | 1603 | 7 | 0 | 94 | 64 | 0 | 27 | 23 | 1 | 132 | 3 | 0 of 31102 |
-| 1.14.1 | 809 | 1588 | 1603 | 7 | 0 | 94 | 64 | 0 | 27 | 23 | 1 | 132 | 3 | 0 of 31102 |
-| 1.14.2 | 809 | 1588 | 1603 | 7 | 0 | 94 | 64 | 0 | 27 | 23 | 1 | 132 | 3 | 0 of 31102 |
-| 1.14.3 | 809 | 1588 | 1603 | 7 | 0 | 94 | 64 | 0 | 27 | 23 | 1 | 132 | 3 | 0 of 31102 |
-| 1.14.4 | 809 | 1588 | 1603 | 7 | 0 | 94 | 64 | 0 | 27 | 23 | 1 | 132 | 3 | 0 of 31102 |
-| 1.15 | 802 | 1589 | 1604 | 7 | 0 | 94 | 64 | 0 | 27 | 22 | 1 | 131 | 3 | 0 of 31102 |
-| 1.15.1 | 802 | 1589 | 1604 | 7 | 0 | 94 | 64 | 0 | 27 | 22 | 1 | 131 | 3 | 0 of 31102 |
-| 1.15.2 | 802 | 1589 | 1604 | 7 | 0 | 94 | 64 | 0 | 27 | 22 | 1 | 131 | 3 | 0 of 31102 |
-| 1.16 | 711 | 1595 | 1611 | 7 | 0 | 79 | 58 | 0 | 27 | 22 | 1 | 121 | 2 | 0 of 31102 |
-| 1.16.1 | 711 | 1595 | 1611 | 7 | 0 | 79 | 58 | 0 | 27 | 22 | 1 | 121 | 2 | 0 of 31102 |
-| 1.16.2 | 710 | 1595 | 1611 | 7 | 0 | 79 | 58 | 0 | 27 | 22 | 1 | 121 | 2 | 0 of 31102 |
-| 1.16.3 | 710 | 1595 | 1611 | 7 | 0 | 79 | 58 | 0 | 27 | 22 | 1 | 121 | 2 | 0 of 31102 |
-| 1.16.4 to 1.16.5 | 710 | 1595 | 1611 | 7 | 0 | 79 | 58 | 0 | 27 | 22 | 1 | 121 | 2 | 0 of 31102 |
-| 1.17 | 586 | 1646 | 1662 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
-| 1.17.1 | 586 | 1646 | 1662 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
-| 1.18 to 1.18.1 | 585 | 1646 | 1662 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
-| 1.18.2 | 585 | 1646 | 1662 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
+| 1.14 | 809 | 1588 | 1621 | 7 | 0 | 94 | 64 | 0 | 27 | 23 | 1 | 132 | 3 | 0 of 31102 |
+| 1.14.1 | 809 | 1588 | 1621 | 7 | 0 | 94 | 64 | 0 | 27 | 23 | 1 | 132 | 3 | 0 of 31102 |
+| 1.14.2 | 809 | 1588 | 1621 | 7 | 0 | 94 | 64 | 0 | 27 | 23 | 1 | 132 | 3 | 0 of 31102 |
+| 1.14.3 | 809 | 1588 | 1621 | 7 | 0 | 94 | 64 | 0 | 27 | 23 | 1 | 132 | 3 | 0 of 31102 |
+| 1.14.4 | 809 | 1588 | 1621 | 7 | 0 | 94 | 64 | 0 | 27 | 23 | 1 | 132 | 3 | 0 of 31102 |
+| 1.15 | 802 | 1589 | 1622 | 7 | 0 | 94 | 64 | 0 | 27 | 22 | 1 | 131 | 3 | 0 of 31102 |
+| 1.15.1 | 802 | 1589 | 1622 | 7 | 0 | 94 | 64 | 0 | 27 | 22 | 1 | 131 | 3 | 0 of 31102 |
+| 1.15.2 | 802 | 1589 | 1622 | 7 | 0 | 94 | 64 | 0 | 27 | 22 | 1 | 131 | 3 | 0 of 31102 |
+| 1.16 | 711 | 1595 | 1629 | 7 | 0 | 79 | 58 | 0 | 27 | 22 | 1 | 121 | 2 | 0 of 31102 |
+| 1.16.1 | 711 | 1595 | 1629 | 7 | 0 | 79 | 58 | 0 | 27 | 22 | 1 | 121 | 2 | 0 of 31102 |
+| 1.16.2 | 710 | 1595 | 1629 | 7 | 0 | 79 | 58 | 0 | 27 | 22 | 1 | 121 | 2 | 0 of 31102 |
+| 1.16.3 | 710 | 1595 | 1629 | 7 | 0 | 79 | 58 | 0 | 27 | 22 | 1 | 121 | 2 | 0 of 31102 |
+| 1.16.4 to 1.16.5 | 710 | 1595 | 1629 | 7 | 0 | 79 | 58 | 0 | 27 | 22 | 1 | 121 | 2 | 0 of 31102 |
+| 1.17 | 586 | 1646 | 1663 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
+| 1.17.1 | 586 | 1646 | 1663 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
+| 1.18 to 1.18.1 | 585 | 1646 | 1663 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
+| 1.18.2 | 585 | 1646 | 1663 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
 | 1.19 | 534 | 1648 | 1665 | 7 | 0 | 28 | 25 | 0 | 9 | 19 | 1 | 97 | 2 | 0 of 31102 |
 | 1.19.1 to 1.19.2 | 534 | 1648 | 1665 | 7 | 0 | 28 | 25 | 0 | 9 | 19 | 1 | 97 | 2 | 0 of 31102 |
 | 1.19.3 | 500 | 1648 | 1666 | 7 | 0 | 28 | 25 | 0 | 9 | 19 | 1 | 97 | 2 | 0 of 31102 |
@@ -383,13 +383,13 @@ You see the English name.
 
 From 1.14, the pack gives every item its own look. On 1.9 to 1.13.2, the game can only choose a different texture based on wear.
 Refract uses a sword, tool or piece of armor with a specific amount of wear for each newer item.
-That gives 896 to 1090 missing items their own look. One keeps its usual stand-in because the game needs it to show more than a texture.
+That gives 896 to 1105 missing items their own look. One keeps its usual stand-in because the game needs it to show more than a texture.
 
 | Item | How many | Why |
 |---|---|---|
-| An uncolored shulker box, from 1.11 on | 0 to 1 | Your game shows the contents when you point at it. |
+| An uncolored shulker box, from 1.11 on | 0 to 1 | Your game shows the contents when you point at it. It is the purple one there, which has the same pictures. |
 
-Of the items that get their own look, 540 to 646 switch back to a stand-in in your selected hotbar slot or off hand.
+Of the items that get their own look, 540 to 661 switch back to a stand-in in your selected hotbar slot or off hand.
 That lets you use them in ways a tool or sword would not allow. They keep their own look in other slots, chests, frames,
 on the ground and in other players' hands.
 
@@ -400,6 +400,7 @@ on the ground and in other players' hands.
 | An explorer map | 16 | Your game draws the map in your hand. It draws it in a frame too, so there it is also the stand-in. |
 | A wind charge | 1 | After you use one, every item shown as the same tool would show the cooldown too. |
 | Suspicious stew | 1 | Your game lifts it to your mouth. |
+| A bed that is not red, up to 1.11.2 | 0 to 15 | Your game knows it as a bed. With a tool in your hand, a click would go on to your other hand too. |
 
 ## Used another way with the pack
 
@@ -430,8 +431,9 @@ These items work like the original only without the pack.
 | `netherite_boots` | 481 uses shown as 65 | 1.9 to 1.13.2 |
 | `netherite_leggings` | 555 uses shown as 75 | 1.9 to 1.13.2 |
 | `frogspawn` | a block as an item, put on water as nothing, 64 as 1 | 1.9 to 1.13.2 |
-| `shulker_shell`, `iron_nugget` | 64 as 1 | 1.9 to 1.10.2 |
 | `parrot_spawn_egg` | spawn as nothing, 64 as 1 | 1.9 to 1.11.2 |
+| `iron_nugget` | 64 as 1 | 1.9 to 1.11 |
+| `shulker_shell` | 64 as 1 | 1.9 to 1.10.2 |
 | `dead_brain_coral`, `dead_bubble_coral`, `dead_fire_coral`, `dead_horn_coral`, `dead_tube_coral` | a block as an item, 64 as 1 | 1.13 |
 | `structure_void` | a block as an item, 64 as 1 | 1.9 to 1.9.4 |
 | `polar_bear_spawn_egg` | spawn as nothing, 64 as 1 | 1.9 to 1.9.4 |
@@ -441,11 +443,13 @@ These items work like the original only with the pack.
 | Items | What it is without the pack | Versions |
 |---|---|---|
 | `*_cushion` (16) | an item as a block, 16 as 64 | 1.14 to 1.20.4 |
+| `bundle`, `*_bundle` (16) | can't empty | 1.14 to 1.16.5 |
 | `*_cushion` (16) | an item as a block | 1.20.5 to 26.2 |
 | `spyglass`, `flower_banner_pattern`, `creeper_banner_pattern`, `skull_banner_pattern`, `mojang_banner_pattern`, `globe_banner_pattern`, `piglin_banner_pattern`, `flow_banner_pattern`, `guster_banner_pattern`, `field_masoned_banner_pattern`, `bordure_indented_banner_pattern` | 1 as 64 | 1.9 to 1.13.2 |
 | `wolf_armor` | no durability bar | 1.9 to 1.13.2, 1.16 to 1.20.4 |
 | `short_dry_grass`, `tall_dry_grass`, `cactus_flower` | a block as an item | 1.19.4 to 1.21.4 |
 | `sulfur_cube_bucket` | let out as pour or fill, 1 as 16 | 1.14 to 1.20.4 |
+| `goat_horn` | can't blow, 1 as 64 | 1.14 to 1.18.2 |
 | `shelf_mushroom` | a block as an item | 1.19.3 to 26.2 |
 | `debug_stick` | 1 as 64 | 1.9 to 1.12.2 |
 | `sulfur_cube_bucket` | let out as pour or fill | 1.20.5 to 26.1.2 |
@@ -469,7 +473,6 @@ Some of these are the best your version can do. [What isn't counted](COMPATIBILI
 | Items | In what | How | Versions |
 |---|---|---|---|
 | `spore_blossom`, `hanging_roots`, `big_dripleaf`, `small_dripleaf`, `glow_lichen`, `light`, `glow_berries`, `candle`, `white_candle`, `orange_candle`, `magenta_candle`, `light_blue_candle`, `yellow_candle`, `lime_candle`, `pink_candle`, `gray_candle`, `light_gray_candle`, `cyan_candle`, `purple_candle`, `blue_candle`, `brown_candle`, `green_candle`, `red_candle`, `black_candle`, `small_amethyst_bud`, `medium_amethyst_bud`, `large_amethyst_bud`, `amethyst_cluster`, `ice_crystal`, `icicle`, `pointed_dripstone`, `sulfur_spike` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.16.5 |
-| `bundle`, `white_bundle`, `orange_bundle`, `magenta_bundle`, `light_blue_bundle`, `yellow_bundle`, `lime_bundle`, `pink_bundle`, `gray_bundle`, `light_gray_bundle`, `cyan_bundle`, `purple_bundle`, `blue_bundle`, `brown_bundle`, `green_bundle`, `red_bundle`, `black_bundle` | Used another way | can't empty | 1.14 to 1.16.5 |
 | `firefly_bush`, `short_dry_grass`, `tall_dry_grass`, `pink_petals`, `pale_hanging_moss`, `cactus_flower` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.19.3 |
 | `wildflowers`, `leaf_litter` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.21.4 |
 | `warped_fungus`, `crimson_roots`, `warped_roots`, `nether_sprouts`, `weeping_vines`, `twisting_vines` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.15.2 |
@@ -480,7 +483,6 @@ Some of these are the best your version can do. [What isn't counted](COMPATIBILI
 | `ominous_bottle` | Another stack size | 64 as 16 | 1.15 to 1.20.4 |
 | `sculk_vein` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.18.2 |
 | `frogspawn` | A block for an item, or an item for a block, Used another way | a block as an item, put on water as nothing | 1.14 to 1.18.2 |
-| `goat_horn` | Used another way, Another stack size | can't blow, 1 as 64 | 1.14 to 1.18.2 |
 | `powder_snow_bucket` | Another stack size | 1 as 16 | 1.14 to 1.16.5 |
 | `spyglass` | Another stack size | 1 as 64 | 1.14 to 1.16.5 |
 | `wolf_armor` | Durability | no durability bar | 1.14 to 1.15.2 |
