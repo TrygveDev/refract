@@ -64,8 +64,8 @@ pub fn step() -> Step {
     t.custom<Camera>(down, play, cb, "camera")
     t.custom<EntityMetadata>(down, play, cb, "entity_metadata")
     t.quick<EntityMetadata>(down, play, cb, "entity_metadata")
-    // A boat's wood and a minecart's block are at 11.
-    t.plain_below(down, play, cb, "entity_metadata", 11)
+    // How somebody stands or lies is at 6, and a boat's wood and a minecart's block are at 11.
+    t.plain_below(down, play, cb, "entity_metadata", 6)
     t.rewrite<EntityEffect>(down, play, cb, "entity_effect")
 
     // Registry IDs.

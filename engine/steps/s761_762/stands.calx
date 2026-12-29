@@ -18,6 +18,17 @@ const NAME: u8 = 2
 const NAME_SHOWS: u8 = 3
 const STACK: u8 = 8
 const STAND_FLAGS: u8 = 15
+/// `AreaEffectCloud`'s radius, whether it waits, which makes two particles at a time of any radius, and of which kind (1.19.3 jar). Those of a block are none for air (`s772_773.figures`).
+const RADIUS: u8 = 8
+const WAITS: u8 = 10
+const MADE_OF: u8 = 11
+/// The serializer of a particle in 1.19.3, a block's particles, and air.
+const PARTICLE: i32 = 16
+const OF_A_BLOCK: i32 = 2
+const AIR: i32 = 0
+/// How far a game draws a thing hangs on its size, and without a radius a cloud's name is gone from eleven blocks on. One of this radius is an even block in the middle of its three sides, and seen as
+/// far as any name is.
+const SEEN: f32 = 0.625f32
 const HEAD_POSE: u8 = 16
 pub const INVISIBLE: u8 = 0x20
 pub const GLOWING: u8 = 0x40
@@ -133,6 +144,33 @@ pub fn posture(ctx: mut Ctx<Store>, entity: i32, small: bool, pose: Vec3) {
     w.f32(f32.nearest(x))
     w.f32(f32.nearest(y))
     w.f32(f32.nearest(z))
+    w.u8(v120.END)
+    ctx.to_client("entity_metadata", w)
+}
+
+/// A potion cloud nobody sees. If there are `words` they are its name, which shows. It can't burn, so the name has the light of its place.
+pub fn cloud(ctx: mut Ctx<Store>, id: i32, words: String) {
+    var w = Writer.new()
+    w.varint(id)
+    w.u8(RADIUS)
+    w.varint(v120.S_FLOAT)
+    w.f32(if words == "" { 0.0f32 } else { SEEN })
+    if words != "" {
+        w.u8(WAITS)
+        w.varint(v120.S_BOOLEAN)
+        w.bool(true)
+        w.u8(MADE_OF)
+        w.varint(PARTICLE)
+        w.varint(OF_A_BLOCK)
+        w.varint(AIR)
+        w.u8(NAME)
+        w.varint(v120.S_OPTIONAL_COMPONENT)
+        w.present(true)
+        w.string(words, MAX_STRING)
+        w.u8(NAME_SHOWS)
+        w.varint(v120.S_BOOLEAN)
+        w.bool(true)
+    }
     w.u8(v120.END)
     ctx.to_client("entity_metadata", w)
 }

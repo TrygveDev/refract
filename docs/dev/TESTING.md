@@ -2397,7 +2397,7 @@ For blocks `allItCan` in `block-acts.js` is that program. It goes state by state
 one, the block is missing, unless that one can't be used:
 
 - A pack can only lend a state the game has twice. A state that is the only one of its block with its form is one players meet as what it is, and lending it would make that wrong. Which of the others really look the same takes the game's own files, so all of them count as such that could be lent.
-- A real one could also lie under a display that hides it. `node tools/textures/beside.js` measures in Mojang's models how much of it would still be seen, for the states it is nearer for, and writes `beside.json`. Up to 3 % is hidden, and so is what isn't measured. One that more than half of the clicks on the newer block would go past isn't nearer, unless even more go past what it is now. Run it again when the program names a block it doesn't know.
+- A real one could also lie under a display that hides it. `node tools/textures/beside.js` measures in Mojang's models how much of it would still be seen, for the states it is nearer for, and writes `beside.json`, with a number of its own for each version from which that changes. Up to 3 % is hidden, and so is what isn't measured. One that more than half of the clicks on the newer block would go past isn't nearer, unless even more go past what it is now. Run it again when the program names a block it doesn't know.
 - One that breaks at one click, is climbed, holds who is in it, burns or changes by itself at a click is no nearer, if the real one doesn't.
 - For a block that breaks at one click where the real one takes a moment, one is nearer that doesn't, has a form no further off, and takes a hand a time no further off than none at all. A pale moss carpet takes three ticks: lichen with its six would do, and a rail with its 21 wouldn't.
 
@@ -2407,7 +2407,7 @@ in a slot and as it wears. If one does, the item is missing. If one does all but
 A block that an item puts down has to look right at the click too, so its item only helps if a pack can draw on enough of its states. What goes several times in one place, as petals do, needs the looks of the first and of the second from the same
 stack, as the next click can come before the server has answered the last. `node tools/blocks/again.mjs` asks the games which blocks go like that, and writes `again.json`.
 
-A block that is solid where it shouldn't be, or not solid where it should, or can't be aimed at is missing too, whatever its form. The test `only what a game can't have leaves its count` holds the names for each version. No version older than `SINCE` has been gone
+A block that is solid where it shouldn't be, or not solid where it should, or can't be aimed at is missing too, whatever its form. Only fire isn't up to 1.15.2: every block that burns there is out of reach. What hangs on no side at all isn't counted, as the game takes it away. The test `only what a game can't have leaves its count` holds the names for each version. No version older than `SINCE` has been gone
 through, and everything counts there.
 
 The same script writes the short table between its two marks in [README.md](../../README.md#compatibility). The [server guide](../../plugin/README.md#what-your-players-see) links to it.

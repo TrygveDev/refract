@@ -1,0 +1,239 @@
+{
+  "commands": [
+    "time set noon",
+    "gamerule advance_time false",
+    "gamerule spawn_mobs false",
+    "fill -8 -61 6 24 -56 6 black_concrete",
+    "summon mannequin 0 -60 3 {Tags:[\"sneaks\"],immovable:1b,Rotation:[180f,0f],hide_description:1b,pose:\"crouching\",Passengers:[{id:\"minecraft:text_display\",text:{text:\"\",extra:[{text:\"The owner\\n\",color:\"red\"},{text:\"Somebody\",color:\"white\"}]},billboard:\"center\",transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0.3f,0f],scale:[1f,1f,1f]}}]}",
+    "summon mannequin 3 -60 3 {Tags:[\"glides\"],immovable:1b,Rotation:[180f,0f],hide_description:1b,pose:\"fall_flying\",Passengers:[{id:\"minecraft:text_display\",text:{text:\"\",extra:[{text:\"The owner\\n\",color:\"red\"},{text:\"Somebody\",color:\"white\"}]},billboard:\"center\",transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0.3f,0f],scale:[1f,1f,1f]}}]}",
+    "summon mannequin 6 -60 3 {Tags:[\"swims\"],immovable:1b,Rotation:[180f,0f],hide_description:1b,pose:\"swimming\",Passengers:[{id:\"minecraft:text_display\",text:{text:\"\",extra:[{text:\"The owner\\n\",color:\"red\"},{text:\"Somebody\",color:\"white\"}]},billboard:\"center\",transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0.3f,0f],scale:[1f,1f,1f]}}]}",
+    "summon oak_boat 9.5 -60 3 {Tags:[\"boat\"],Rotation:[180f,0f],Passengers:[{id:\"minecraft:mannequin\",Tags:[\"rows\"],immovable:1b,Rotation:[180f,0f],hide_description:1b,Passengers:[{id:\"minecraft:text_display\",text:{text:\"\",extra:[{text:\"The owner\\n\",color:\"red\"},{text:\"Somebody\",color:\"white\"}]},billboard:\"center\",transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0.3f,0f],scale:[1f,1f,1f]}}]}]}",
+    "summon horse 12.5 -60 3 {Tags:[\"horse\"],NoAI:1b,Silent:1b,Tame:1b,Variant:1,Rotation:[180f,0f],Passengers:[{id:\"minecraft:mannequin\",Tags:[\"rides\"],immovable:1b,Rotation:[180f,0f],hide_description:1b,Passengers:[{id:\"minecraft:text_display\",text:{text:\"\",extra:[{text:\"The owner\\n\",color:\"red\"},{text:\"Somebody\",color:\"white\"}]},billboard:\"center\",transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0.3f,0f],scale:[1f,1f,1f]}}]}]}",
+    "summon mannequin 16 -60 3 {Tags:[\"many\"],immovable:1b,Rotation:[180f,0f],hide_description:1b,Passengers:[{id:\"minecraft:text_display\",text:{text:\"\",extra:[{text:\"[Admin]\",color:\"red\"}]},billboard:\"center\",transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0.8f,0f],scale:[1f,1f,1f]}},{id:\"minecraft:text_display\",text:{text:\"\",extra:[{text:\"Somebody\",color:\"white\"}]},billboard:\"center\",transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0.5f,0f],scale:[1f,1f,1f]}},{id:\"minecraft:text_display\",text:{text:\"\",extra:[{text:\"20 hearts\",color:\"green\"}]},billboard:\"center\",transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0.2f,0f],scale:[1f,1f,1f]}}]}",
+    "summon mannequin 19 -60 3 {Tags:[\"large\"],immovable:1b,Rotation:[180f,0f],hide_description:1b,Passengers:[{id:\"minecraft:text_display\",text:{text:\"\",extra:[{text:\"Boss\",color:\"dark_red\"}]},billboard:\"center\",transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0.6f,0f],scale:[2f,2f,2f]}},{id:\"minecraft:text_display\",text:{text:\"\",extra:[{text:\"small\",color:\"gray\"}]},billboard:\"center\",transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0.2f,0f],scale:[0.5f,0.5f,0.5f]}}]}",
+    "summon mannequin 22 -60 3 {Tags:[\"bright\"],immovable:1b,Rotation:[180f,0f],hide_description:1b,Passengers:[{id:\"minecraft:text_display\",text:{text:\"\",extra:[{text:\"The owner\\n\",color:\"red\"},{text:\"Somebody\",color:\"white\"}]},billboard:\"center\",brightness:{sky:15,block:15},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0.3f,0f],scale:[1f,1f,1f]}}]}"
+  ],
+  "steps": [
+    {
+      "stand": [
+        1.5,
+        0,
+        -2
+      ],
+      "look": [
+        1.5,
+        1.6,
+        3
+      ]
+    },
+    {
+      "wait": 2500
+    },
+    {
+      "shot": "who sneaks and who glides"
+    },
+    {
+      "stand": [
+        6,
+        0,
+        -2
+      ],
+      "look": [
+        6,
+        1.6,
+        3
+      ]
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "shot": "who swims"
+    },
+    {
+      "stand": [
+        11,
+        0,
+        -2
+      ],
+      "look": [
+        11,
+        2.2,
+        3
+      ]
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "shot": "in a boat and on a horse"
+    },
+    {
+      "stand": [
+        16,
+        0,
+        -2
+      ],
+      "look": [
+        16,
+        2,
+        3
+      ]
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "shot": "three texts of one plugin"
+    },
+    {
+      "stand": [
+        19,
+        0,
+        -2
+      ],
+      "look": [
+        19,
+        2.2,
+        3
+      ]
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "shot": "a large one and a small one"
+    },
+    {
+      "command": "data modify entity @e[tag=many,limit=1] pose set value \"crouching\""
+    },
+    {
+      "command": "data modify entity @e[tag=sneaks,limit=1] pose set value \"standing\""
+    },
+    {
+      "stand": [
+        1.5,
+        0,
+        -2
+      ],
+      "look": [
+        1.5,
+        1.6,
+        3
+      ]
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "shot": "who sneaked stands"
+    },
+    {
+      "stand": [
+        16,
+        0,
+        -2
+      ],
+      "look": [
+        16,
+        2,
+        3
+      ]
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "shot": "who stood sneaks"
+    },
+    {
+      "command": "ride @e[tag=rides,limit=1] dismount"
+    },
+    {
+      "stand": [
+        12,
+        0,
+        -2
+      ],
+      "look": [
+        12,
+        1.8,
+        3
+      ]
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "who rode stands beside the horse"
+    },
+    {
+      "command": "time set midnight"
+    },
+    {
+      "stand": [
+        20.5,
+        0,
+        -2
+      ],
+      "look": [
+        20.5,
+        1.8,
+        3
+      ]
+    },
+    {
+      "wait": 2500
+    },
+    {
+      "shot": "at night, the right one shines"
+    },
+    {
+      "command": "time set noon"
+    },
+    {
+      "command": "fill -6 -60 9 16 -60 9 rail"
+    },
+    {
+      "command": "setblock -6 -60 9 powered_rail"
+    },
+    {
+      "command": "fill -8 -61 6 24 -56 6 air"
+    },
+    {
+      "command": "fill -8 -61 12 24 -54 12 black_concrete"
+    },
+    {
+      "command": "fill -8 -61 6 24 -61 6 grass_block"
+    },
+    {
+      "command": "kill @e[type=!player]"
+    },
+    {
+      "stand": [
+        5,
+        0,
+        3
+      ],
+      "look": [
+        5,
+        2,
+        9
+      ]
+    },
+    {
+      "wait": 1000
+    },
+    {
+      "film": "a cart rolls with one",
+      "part": [
+        1100,
+        420
+      ],
+      "commands": [
+        "summon minecart 0 -60 9 {Motion:[0.4d,0d,0d],Passengers:[{id:\"minecraft:mannequin\",Tags:[\"rolls\"],immovable:1b,Rotation:[180f,0f],hide_description:1b,Passengers:[{id:\"minecraft:text_display\",text:{text:\"\",extra:[{text:\"The owner\\n\",color:\"red\"},{text:\"Somebody\",color:\"white\"}]},billboard:\"center\",transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0.3f,0f],scale:[1f,1f,1f]}}]}]}",
+        2500
+      ]
+    }
+  ]
+}

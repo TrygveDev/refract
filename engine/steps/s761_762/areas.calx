@@ -14,8 +14,8 @@ module steps.s761_762.areas
 
 import step.{Ctx}
 import steps.s761_762.area.{Offset, Sort, Tile, column, tiles}
-import steps.s761_762.display.{Placed, Shown, add}
-import steps.s761_762.stands.{FLAGS, INVISIBLE, destroy, line, put, ride, stand, teleported}
+import steps.s761_762.display.{PLAYER, Placed, Shown, add}
+import steps.s761_762.stands.{FLAGS, INVISIBLE, cloud, destroy, line, put, ride, stand, teleported}
 import steps.s761_762.store.{FALLING_BLOCK, Store}
 import types.v120
 import wire.{MAX_STRING, Uuid, Writer}
@@ -60,14 +60,13 @@ const FLOATS: i32 = 210
 const SILENT: u8 = 4
 const NO_GRAVITY: u8 = 5
 const BAT_FLAGS: u8 = 16
-/// `Slime`'s size and `AreaEffectCloud`'s radius (1.19.3 jar).
+/// `Slime`'s size (1.19.3 jar).
 const CUBE_SIZE: u8 = 16
-const RADIUS: u8 = 8
 
 /// How many clouds are to be below an area that rides an entity of type `kind`.
-pub fn lift(kind: i32) -> u8 {
+fn lift(kind: u8) -> u8 {
     let all = LIFTS.to_bytes()
-    return if kind >= 0 and usize.wrap(kind) < all.len() { all[usize.wrap(kind)] - 48 } else { 1 }
+    return if usize(kind) < all.len() { all[usize(kind)] - 48 } else { 1 }
 }
 
 /// Brings what the client can click in line with area `shown`.
@@ -108,16 +107,10 @@ fn carried(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, vehicle: i32) ! E
     shown.carrier = some(vehicle)
     if wanted.is_empty() { return }
     var chain = List<i32>()
-    for i in 0..i32(ctx.store.displays.lifts.get(vehicle) ?? 1) {
+    for i in 0..i32(lift(ctx.store.displays.mounts.get(vehicle) ?? PLAYER)) {
         let id = ctx.store.displays.id()
         try put(mut ctx, id, Uuid { most: shown.uuid.most ^ i64(-1 - i), least: ~shown.uuid.least }, CLOUD, shown.at)
-        var w = Writer.new()
-        w.varint(id)
-        w.u8(RADIUS)
-        w.varint(v120.S_FLOAT)
-        w.f32(0.0f32)
-        w.u8(v120.END)
-        ctx.to_client("entity_metadata", w)
+        cloud(mut ctx, id, "")
         chain.push(id)
     }
     shown.clouds = chain.copy()
