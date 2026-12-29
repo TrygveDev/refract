@@ -46,7 +46,7 @@ These figures come from the tables in the latest code, which can be ahead of the
 | 26.4 to 26.4.1 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | Nothing |
 | 26.1 to 26.3 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | None listed here |
 | 1.21.9 to 1.21.11 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | None listed here |
-| 1.21.2 to 1.21.8 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | 🟩 100 % | None listed here |
+| 1.21.2 to 1.21.8 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | None listed here |
 | 1.19.4 to 1.21.1 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 99 % | 🟩 100 % | None listed here |
 | 1.19 to 1.19.3 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 98 % | 🟩 99 % | 🟩 99 % | In online mode, players can read chat but cannot send messages unless the owner allows unsigned chat (1.19.2 and older). Beyond 64 blocks, some newer blocks look like similar older ones. Without the resource pack, the smithing table opens as a hopper. |
 | 1.17 to 1.18.2 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 98 % | 🟩 99 % | 🟩 99 % | In online mode, players can read chat but cannot send messages unless the owner allows unsigned chat. Beyond 64 blocks, some newer blocks look like similar older ones. Without the resource pack, the smithing table opens as a hopper. |
