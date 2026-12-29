@@ -11,6 +11,7 @@ import { SHADERS, UNSHADED } from './shaders.js'
 import { applies, drawer, drawings, halved, holed, locks, still, texture } from './states.js'
 import { COLORS, tintOf } from './tint.js'
 import { setAside } from './under.js'
+import { asUnseen } from './unseen.js'
 import { fromAfar, inOrder, wanted } from './wanted.js'
 
 /** The protocols that first read a form of model or blockstate that older games fail on. */
@@ -46,7 +47,7 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
     if (old && !coats) settle(b)
     // Both halves of a door have to be of one kind.
     if (old && idle(b.facts.class)) b.alike = true
-    if (toldOf(b.name, protocol) || b.looks.every(l => right(b, l))) b.why = 'same'
+    if (toldOf(b.name, protocol) || asUnseen(b, now) || b.looks.every(l => right(b, l))) b.why = 'same'
     else if (!b.why && b.looks.some(l => !reads(newest.jar, l, protocol))) b.why = 'unread'
   }
   const { spare: rest, empty } = coats ? setAside(usable, states, id => up[id], protocol) : { spare: usable, empty: [] }
