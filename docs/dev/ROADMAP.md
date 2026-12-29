@@ -291,6 +291,7 @@ packets. What is left:
   ([how](LEGACY_TEXTURES.md#windows)), so one that uses all of its slots can't have a picture. *Read in the games' own code and files*, and the pictures *seen in Mojang's own game*.
   - The blast furnace and the smoker, up to 1.13.2, are a furnace with their own title. There is nothing left to see: 26.4.1 draws all three with the same pixels, flames and arrow too. They only count as another window.
   - The lectern, up to 1.13.2, is the book itself with a page of buttons. That says more than a picture would.
+  - A shulker box dyed purple looks like one without a color from 1.11 to 1.12.2, as those games draw their purple one with the pictures 26.4.1 has for that. Up to 1.10.2 it has its own color with the pack (*seen*, run 52479061779).
   - The shulker box, up to 1.10.2, is a chest with its own title. In 26.4.1 it is the picture of a chest too, with the player's own slots one pixel higher.
   - The llama, up to 1.10.2, is a donkey with gray panes. The game draws the donkey into the window by itself, so a picture could only cover what is around it.
   - On 1.8 none of them has a picture, which leaves 11 of 24 there. That game picks a model by item and damage only, so a picture needs an item that nobody ever sees as itself. The slab of old wood

@@ -152,6 +152,7 @@
   {"up_to": "1.12.2", "from": "1.9", "what": "fish hide names given with name tags", "how": "measured"},
   {"up_to": "1.12.2", "from": "1.9", "what": "with the pack, a wooden door or fence gate briefly looks like newer wood when you place it next to a redstone signal", "how": "its own game"},
   {"up_to": "1.12.2", "from": "1.9", "what": "blocks your game normally prevents you from placing appear only after the server responds. One example is a chest beside a matching double chest", "how": "measured"},
+  {"up_to": "1.12.2", "from": "1.11", "what": "a shulker box dyed purple looks like one without a color", "how": "its own game"},
   {"up_to": "1.11.2", "what": "there is no recipe book", "how": "its own game"},
   {"up_to": "1.11.2", "from": "1.9", "what": "with the pack, a bed of any color looks red while you hold it", "how": "its own game"},
   {"up_to": "1.10.2", "what": "a shulker box opens as a chest", "how": "measured"},
