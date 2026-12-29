@@ -4,12 +4,15 @@ const NOT_HELD_BACK = 'Up to 1.12.2 the game says nothing to the server of a blo
   'So it is an item, which the game lets be used anywhere. The block shows up when the server has answered.'
 const AS_ITEM = /_dye$|^(apple|blaze_powder|blaze_rod|bone|bone_meal|cocoa_beans|flint|glowstone_dust|ink_sac|lapis_lazuli|nether_wart|rabbit_hide|stick|sugar_cane|wheat)$/
 const PLACED = /candle$|lantern$|campfire$|_rod$|coral(_fan)?$|roots$|vines$|sprouts$|_bud$|dripleaf$|petals$|_dry_grass$|_fungus$|_berries$|^(ice_crystal|light|scaffolding|pointed_dripstone|sculk_vein|glow_lichen|leaf_litter|spore_blossom|amethyst_cluster|pale_hanging_moss|resin_clump|wildflowers|cactus_flower|shelf_mushroom|wither_rose|sulfur_spike|icicle)$/
+// Plants that go down at the click with the pack: tools/textures/clicks.js.
+const AT_THE_CLICK = /_dry_grass$|^(cactus_flower|pale_hanging_moss)$/
 const A_SWORD = 'A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go.'
 const REASONS = [
   ['places', /_cushion$/, /_carpet$/, 'Looks like one, and there is one of each color. The carpet is gone when the server has answered. With the pack it is an armor stand from 1.14 on, which only the server puts down.'],
   ['kind', /_cushion$/, /_carpet$/, 'Looks like one, and there is one of each color. An armor stand is put down the same way, but without the pack all 16 would look alike.'],
   ['stack', /_cushion$/, /_carpet$/, 'Nothing colored has a limit of 16. The server takes the rest back. With the pack it is an armor stand from 1.14 on, which has that limit.'],
   ['*', /^shelf_mushroom$/, /^rabbit_hide$/, NOT_HELD_BACK + ' From 1.13 on a tripwire hook could go where it does, but the game sets a new one right in the same moment, so a real hook would flash there. With the pack it is a block from 1.19.3 on.'],
+  ['*', AT_THE_CLICK, AS_ITEM, NOT_HELD_BACK + ' With the pack it is a block from 1.19.4 on.'],
   ['places', PLACED, AS_ITEM, NOT_HELD_BACK],
   ['kind', PLACED, AS_ITEM, NOT_HELD_BACK],
   ['*', /^(brown|black|blue|white)_dye$/, /^(cocoa_beans|ink_sac|lapis_lazuli|bone_meal)$/, 'This was the dye before 1.14.'],
