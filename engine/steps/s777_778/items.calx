@@ -81,7 +81,7 @@ fn put_down(item: i32, shown: i32?) -> Writer? {
         var w = Writer.new()
         w.varint(i32.wrap(parts.len()))
         for part in parts {
-            for word in part.split("=") { w.string(String(word), MAX_STRING) }
+            for word in part.split("=") { w.string(word, MAX_STRING) }
         }
         return some(w)
     }
