@@ -211,25 +211,28 @@ pub fn cloud(ctx: mut Ctx<Store>, id: i32, words: String) {
     ctx.to_client("entity_metadata", w)
 }
 
-/// Whether a stand burns, which is as bright as can be. What has no size has no flames.
-pub fn shines(ctx: mut Ctx<Store>, entity: i32, burns: bool) {
+/// How a stand nobody sees is seen all the same: one that burns is as bright as can be, and what has no size has no flames. One that glows has an outline around what it wears.
+fn unseen(burns: bool, glows: bool) -> u8 { return INVISIBLE | (if burns { BURNS } else { 0u8 }) | (if glows { GLOWING } else { 0u8 }) }
+
+/// Whether a stand burns and whether it glows.
+pub fn shines(ctx: mut Ctx<Store>, entity: i32, burns: bool, glows: bool = false) {
     var w = Writer.new()
     w.varint(entity)
     w.u8(FLAGS)
     w.varint(v120.S_BYTE)
-    w.u8(if burns { INVISIBLE | BURNS } else { INVISIBLE })
+    w.u8(unseen(burns, glows))
     w.u8(v120.END)
     ctx.to_client("entity_metadata", w)
 }
 
 /// A stand's name, and what makes it one to show things with if the client doesn't know yet (`fresh`).
-pub fn line(ctx: mut Ctx<Store>, entity: i32, words: String, fresh: bool, burns: bool = false) {
+pub fn line(ctx: mut Ctx<Store>, entity: i32, words: String, fresh: bool, burns: bool = false, glows: bool = false) {
     var w = Writer.new()
     w.varint(entity)
     if fresh {
         w.u8(FLAGS)
         w.varint(v120.S_BYTE)
-        w.u8(if burns { INVISIBLE | BURNS } else { INVISIBLE })
+        w.u8(unseen(burns, glows))
         w.u8(STAND_FLAGS)
         w.varint(v120.S_BYTE)
         w.u8(MARKER)

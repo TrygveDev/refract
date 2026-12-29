@@ -1,0 +1,36 @@
+{
+  "commands": [
+    "time set noon",
+    "gamerule advance_time false",
+    "gamerule spawn_mobs false",
+    "fill -9 -61 9 9 -50 9 light_gray_concrete",
+    "team add ours",
+    "team modify ours color green",
+    "summon block_display -5 -57 4 {Tags:[\"white\"],Glowing:1b,block_state:\"stone\",transformation:{translation:[-0.5f,-0.5f,-0.5f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}",
+    "summon block_display -3 -57 4 {Tags:[\"gold\"],Glowing:1b,glow_color_override:16753920,block_state:\"gold_block\",transformation:{translation:[-0.5f,-0.5f,-0.5f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}",
+    "summon block_display -1 -57 4 {Tags:[\"red\"],Glowing:1b,glow_color_override:16711680,block_state:\"oak_stairs\",transformation:{translation:[-0.5f,-0.5f,-0.5f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}",
+    "summon block_display 1 -57 4 {Tags:[\"blue\"],Glowing:1b,glow_color_override:255,block_state:\"glass\",transformation:{translation:[-0.5f,-0.5f,-0.5f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}",
+    "summon block_display 3 -57 4 {Tags:[\"team\"],Glowing:1b,block_state:\"stone\",transformation:{translation:[-0.5f,-0.5f,-0.5f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}",
+    "team join ours @e[tag=team]",
+    "summon item_display -5 -59 4 {Glowing:1b,glow_color_override:8388736,item:{id:\"diamond_sword\",count:1},item_display:\"fixed\",transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}",
+    "summon item_display -3 -59 4 {Glowing:1b,glow_color_override:65535,item:{id:\"apple\",count:1},billboard:\"center\",transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}",
+    "summon item_display -1 -59 4 {Glowing:1b,glow_color_override:65280,item:{id:\"zombie_head\",count:1},transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}",
+    "summon text_display 1 -59.2 4 {Glowing:1b,text:\"No outline\",billboard:\"center\",transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}",
+    "summon mannequin 3 -60 4 {immovable:1b,Rotation:[180f,0f],hide_description:1b,Passengers:[{id:\"minecraft:item_display\",Tags:[\"hat\"],Glowing:1b,glow_color_override:16711680,item:{id:\"gold_block\",count:1},transformation:{translation:[0f,0.7f,0f],left_rotation:[0f,0f,0f,1f],scale:[0.7f,0.7f,0.7f],right_rotation:[0f,0f,0f,1f]}}]}"
+  ],
+  "steps": [
+    {"key": "F1"},
+    {"stand": [-1, 0, -3], "look": [-1, 2.2, 4]},
+    {"wait": 2500},
+    {"shot": "ten that glow"},
+    {"command": "data merge entity @e[tag=gold,limit=1] {glow_color_override:5592575}"},
+    {"command": "data merge entity @e[tag=white,limit=1] {Glowing:0b}"},
+    {"command": "data merge entity @e[tag=blue,limit=1] {glow_color_override:-1}"},
+    {"command": "data merge entity @e[tag=hat,limit=1] {glow_color_override:16776960}"},
+    {"wait": 1000},
+    {"shot": "other colors"},
+    {"command": "fill -8 -60 2 8 -54 2 stone"},
+    {"wait": 1000},
+    {"shot": "behind a wall"}
+  ]
+}
