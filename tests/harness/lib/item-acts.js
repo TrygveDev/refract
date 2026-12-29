@@ -6,7 +6,7 @@
 import fs from 'node:fs'
 import { blocks, states } from '../../../tools/textures/data.js'
 import { load } from '../../../tools/registries/lists.mjs'
-import { FACTS, itemName, places } from './item-kinds.js'
+import { FACTS, HELD, itemName, places, use } from './item-kinds.js'
 import { differences } from './item-sweep.js'
 
 const { again: AGAIN, spare: SPARE, puts: PUTS } = JSON.parse(fs.readFileSync(new URL('../../../tools/blocks/again.json', import.meta.url), 'utf8'))
@@ -17,6 +17,8 @@ export const IN_USE = ['places', 'held back', 'use', 'stack', 'wear']
 const COUNTS = ['stack', 'wear']
 // From 1.20.5 on a stack says how many go in a slot and how long it lasts, and from 1.21.2 on whether it is eaten, drunk or held up.
 const SAID = [[766, COUNTS], [768, ['use']]]
+/** An item that a game from 1.9 on holds up while the button is down, and that does nothing by itself meanwhile. With another look it might do for a horn or a bundle, which nobody has tried. */
+const HELD_UP = 'shield'
 
 const blockOf = item => PUTS[item] ?? item
 /** Whether the block `name` takes another of the same item where it stands: on `protocol`, or without one in any game that has it. */
@@ -49,10 +51,11 @@ export function usedLike (protocol, item, apart = []) {
 
 /**
  * Of `left`, the items that `protocol` doesn't use like the real ones with the pack, each with what differs (`IN_USE`): `gone` are those that no item of its game does the work of, and `part` those that do theirs, and only
- * more or fewer go in a slot, or no bar shows how worn one is. Whatever another item of the game would do is in neither.
+ * more or fewer go in a slot, or no bar shows how worn one is. Whatever another item of the game would do is in neither, and nor is what is held while the button is down, as a shield is too (`HELD_UP`).
  */
 export function beyond (protocol, left) {
-  const never = [...left].filter(([item]) => !usedLike(protocol, item).length)
+  const held = load('item').get(protocol).list.includes(HELD_UP)
+  const never = [...left].filter(([item, what]) => !(held && what.includes('use') && HELD.has(use(item))) && !usedLike(protocol, item).length)
   const part = never.filter(([, what]) => what.every(w => COUNTS.includes(w))).map(([item]) => item)
   return { part, gone: never.map(([item]) => item).filter(item => !part.includes(item) && !usedLike(protocol, item, COUNTS).length) }
 }

@@ -19,7 +19,7 @@ import { repoRoot } from './paths.js'
 import { PROTOCOLS, RELEASES } from './versions.js'
 
 /** The oldest version that has been gone through. Everything of the newest version still counts on those before it. */
-export const SINCE = 762
+export const SINCE = 477
 
 // What was measured there on ten versions from 1.9.4 to 1.21.10 (run 52429815566): 8.6 to 9.1 blocks in two seconds, 1.7 to 1.8 with something held up, and 6.2 to 9.3 in the half
 // second after letting go at five times the speed.
@@ -38,22 +38,25 @@ export function notCounted (acts, used = leftIn(fs.readFileSync(path.join(repoRo
   }))
 }
 
-/** What of the block `name` isn't counted, and why: `[what, why]`. The rest is as `nearerOnes` has it: `both` of its states are in `body` and in `outline` too. */
-function said (name, { body, outline, both, hasty, of, nearer, other, unfit }) {
+/** The blocks `names` by name, or how many they are if that is more than one reads. The program tells which: `nearerOnes` in `block-acts.js`. */
+const named = names => names.length > 8 ? `${names.length} blocks` : grouped([...names].sort())
+
+/** What of the block `name` isn't counted on `protocol`, and why: `[what, why]`. The rest is as `nearerOnes` has it: `both` of its states are in `body` and in `outline` too. */
+function said (protocol, name, { body, outline, both, hasty, of, nearer, other, unfit }) {
   const parts = [
     [both, 'All of it', 'No block in this version matches both the collision shape and the outline.', both === of ? '' : 'Its other states count.'],
     [outline - both, 'Its outline', 'No block in this version matches the outline while keeping the right collision shape.', 'The collision shape counts.'],
     [body - both, 'What one bumps into', 'No block in this version matches the collision shape while keeping the right outline.', 'Its outline counts.'],
-    [hasty, 'How long it takes to dig', '']
+    [both < of && hasty, 'How long it takes to dig', '', body + outline ? '' : 'Both of its shapes count.']
   ].filter(([many]) => many)
   const why = []
   if (nearer.size) {
-    const [who, seen] = hiddenBest(name, [...nearer.keys()].sort())
+    const [who, seen] = hiddenBest(protocol, name, [...nearer.keys()].sort())
     why.push(nearer.size > 1 ? 'All closer matches are blocks players already see in the world.' : `The only closer match is \`${who}\`. Players already see that block in the world.`)
-    why.push(nearer.size > 1 ? `A display hides \`${who}\` best, but ${Math.floor(seen)} % would still show through.` : `Even with a display, ${Math.floor(seen)} % would still show through.`)
+    why.push(nearer.size > 1 ? `Laying the real one's picture over it hides \`${who}\` best, but ${Math.floor(seen)} % would still show through.` : `With the real one's picture laid over it, ${Math.floor(seen)} % would still show through.`)
   }
-  if (other.size) why.push(`For ${grouped([...other].sort())}, one shape matches but the other is further off than with the current stand-in.`)
-  if (unfit.size) why.push(`Using ${grouped([...unfit.keys()].sort())} would change how the block works. Each possible replacement ${[...new Set(unfit.values())].sort().join(' or ')}.`)
+  if (other.size) why.push(`For ${named([...other])}, one shape matches but the other is further off than with the current stand-in.`)
+  if (unfit.size) why.push(`Using ${named([...unfit.keys()])} would change how the block works. Each possible replacement ${[...new Set(unfit.values())].sort().join(' or ')}.`)
   if (hasty && !nearer.size) why.push('Where it breaks at one click, no block in this version is as near and takes about as long to dig.')
   if (!why.length) why.push(...parts.map(([, , none]) => none))
   return [parts.map(([many, what]) => many === of ? what : `${what}, in ${many} of its ${of} states`).join('. '), [...why, ...parts.map(([, , , rest]) => rest)].filter(Boolean).join(' ')]
@@ -64,7 +67,7 @@ const COUNTED = { stack: 'How many go in a slot', wear: 'The bar that shows how 
 function saidOf (name, what, part) {
   if (part) return [what.map(w => COUNTED[w]).join('. '), 'In this version that belongs to the item your game shows, and no item that works the same has it right. Its use counts.']
   const looks = looksAtTheClick(name)
-  if (looks === 1) return ['All of it', 'No item in this version does the same when you click.']
+  if (looks === 1) return ['All of it', 'What goes down the same way in this version has no look to spare, and nothing else does the same when you click.']
   return ['All of it', `You can put several in one place. For the first two alone a pack needs ${looks} spare looks of a block that also goes down like that, and no block in this version has them.`]
 }
 
@@ -78,10 +81,10 @@ export function listOf (all) {
     if (counts.at(-1)?.cells.join() === cells.join()) counts.at(-1).ids.push(id)
     else counts.push({ ids: [id], cells })
   }
-  /** A table of what is out, those together that are for one reason on the same versions. `found` has `[name, what, why]` for each on a version. */
+  /** A table of what is out, those together that are for one reason on the same versions. `found` has `[name, what, why]` for each on a protocol. */
   const table = (head, found) => {
     const same = new Map() // the versions one is out on for one reason
-    for (const [id, all] of some) for (const cells of found(all)) same.set(cells.join('\n'), [...same.get(cells.join('\n')) ?? [], id])
+    for (const [id, all] of some) for (const cells of found(all, id)) same.set(cells.join('\n'), [...same.get(cells.join('\n')) ?? [], id])
     const rows = Map.groupBy(same, ([key, ids]) => [versions(ids), ...key.split('\n').slice(1)].join('\n'))
     return [
       line([head, 'Versions', 'Not counted', 'Why']), '|---|---|---|---|',
@@ -99,7 +102,7 @@ export function listOf (all) {
     'A resource pack cannot change either shape. Only a block can be mined.', '',
     'We check every block in your version (`tests/harness/lib/not-counted.js`). The table lists cases where no other block comes closer,',
     'or where players already see every closer match as itself. Giving one of those blocks a new texture would change it everywhere.',
-    'Covering it with a display would still leave part of it visible.', '',
+    'Laying the picture of the new block over it would still leave part of it visible.', '',
     'Digging time matters too. Some stand-ins break at one click where the real block takes a moment. Another block only comes closer',
     'if you can aim at it as well and its digging time is no further off. A rail could hide under pale moss, for example, but it takes seven times as long to dig.', '',
     'The list updates automatically when a better match becomes possible. We do not score how close a stand-in comes.',
@@ -119,7 +122,7 @@ export function listOf (all) {
     `A server can make you five times as fast to make up for it. But your game stops using the item as soon as you let go, and the server hears of it later. With a delay of only ${WALKED.delay} ms, you shot ${WALKED.shot} blocks ahead.`,
     'On a mount your game doesn\'t slow you. There it holds the spear up itself, and that is what we count.', '',
     '### Blocks', '',
-    ...table('Blocks', ({ blocks }) => [...blocks].map(([name, lacks]) => [name, ...said(name, lacks)])),
+    ...table('Blocks', ({ blocks }, id) => [...blocks].map(([name, lacks]) => [name, ...said(id, name, lacks)])),
     '### Items', '',
     'These you can use, and the server gets it right. Your game does something else until the server answers.',
     'A resource pack changes how an item looks, not what it does. So Refract sends you an item your game has, one that does the same when you click.',
