@@ -2501,6 +2501,9 @@ fn every_item_there_and_back(client: i32) ! Error {
         if look.rests {
             let (usual, _) = try there_and_back(mut without, item)
             assert(looks.how == How.Worn and held == usual, "{client}: {item} is {to_hex(held)} in the hand, and {to_hex(usual)} without the pack")
+        } else if (item == GOAT_HORN or (item >= BUNDLE and item <= LAST_BUNDLE)) and looks.items.any(|i| i.id == item + GUARD) {
+            // What is held up there is a shield.
+            assert((try item_in(held, client)) == plain[usize.wrap(SHIELD)], "{client}: {item} is {to_hex(held)} in the hand")
         } else {
             assert(held == stack, "{client}: {item} is {to_hex(held)} in the hand and {sent} beside it")
         }
@@ -3244,9 +3247,9 @@ fn copper_armor_is_iron_where_the_servers_pack_has_trims_of_its_own() ! Error {
     }
 }
 
-// The slot the player holds, and the one beside it.
+// The slot the player holds, and one of those that are not at hand.
 const HELD: i32 = 36
-const BESIDE: i32 = 37
+const BESIDE: i32 = 20
 
 const COPPER_PICKAXE: i32 = 1055
 const IRON_PICKAXE: i32 = 1070
@@ -5221,7 +5224,9 @@ fn on_1_8_nobody_holds_a_lantern() ! Error {
 }
 
 const GOAT_HORN: i32 = 1530
+const BUNDLE: i32 = 1177
 const RED_BUNDLE: i32 = 1192
+const LAST_BUNDLE: i32 = 1193
 const GOLDEN_HORSE_ARMOR: i32 = 1433
 const BONE: i32 = 1240
 /// The other hand in the player's own window.
@@ -5273,7 +5278,7 @@ fn a_horn_and_a_bundle_are_a_shield_in_the_players_own_hands() ! Error {
             }
             // A shield in the other hand, and none there again.
             _ = try there_and_back(mut rig, GOAT_HORN)
-            _ = try there_and_back(mut rig, RED_BUNDLE, "0000", BESIDE)
+            _ = try there_and_back(mut rig, RED_BUNDLE, "0000", HELD + 1)
             for (item, guards) in [(SHIELD, false), (BONE, true)] {
                 var w = Writer.new()
                 for v in [0, 0] { w.varint(v) }
@@ -5285,7 +5290,7 @@ fn a_horn_and_a_bundle_are_a_shield_in_the_players_own_hands() ! Error {
                 let again = (try sent_at_hand(rig)).filter(|s| s.0 != OTHER_HAND)
                 var want = List<(i32, i32)>()
                 if blows { want.push((HELD, if guards { guard } else { resting })) }
-                if empties { want.push((BESIDE, if guards { guard } else { red })) }
+                if empties { want.push((HELD + 1, if guards { guard } else { red })) }
                 assert(again == want, "{client}, {answer}, {item}: {again}")
             }
             // It is blown, and rests as soon as the player lets go. The cooldown is one of what it is then.
