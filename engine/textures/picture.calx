@@ -5,8 +5,8 @@ import std.bytes.{u32_be, put_u16_le, put_u32_be}
 import std.image.png.{Decoded, decode}
 import std.zlib.{adler32, crc32}
 
-// Nothing Refract touches is larger. A picture it makes is unpacked and has to fit a deflate block (`encode`).
-const MOST_PIXELS: u64 = 4400
+// Nothing Refract touches is larger than the 32 pictures of a fire. A picture it makes is unpacked and has to fit a deflate block (`encode`).
+const MOST_PIXELS: u64 = 8192
 // That of a mob is only looked at.
 const MOST_OF_A_MOB: u64 = 65536
 // What a game doesn't draw at all: a tenth of what can be seen.
