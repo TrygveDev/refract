@@ -7,6 +7,7 @@ import nbt.tag.{Form, copy}
 import std.bytes.{base64}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, Through, WAKE}
+import steps.s736_751.store.{THIN_AT_ONCE}
 import steps.s761_762.captions.{CLOUDS}
 import steps.s761_762.displays.{board, camera, displayed, go_on, metadata, remove, sits, spawn, step_by, teleport, turned_over}
 import steps.s761_762.names.{DROWN, FIRE, FREEZE, SWEET_BERRY_BUSH, THORNS}
@@ -346,7 +347,7 @@ impl Quick<Store> for Moved {
     }
 }
 
-/// `custom_payload`: the host has come back (`Ctx.come_back`), which ends here.
+/// `custom_payload`: the host has come back (`Ctx.come_back`), which ends here unless step s736_751 may have something due too.
 pub struct Payload {}
 
 impl Handler<Store> for Payload {
@@ -356,6 +357,7 @@ impl Handler<Store> for Payload {
             return
         }
         let last = try ctx.r.bool()
+        if ctx.words.client < THIN_AT_ONCE { ctx.pass() }
         try go_on(mut ctx, last)
     }
 }

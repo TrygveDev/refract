@@ -51,6 +51,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.9 to 1.19.3, text that a plugin puts over a player or a mob is above their head, with all its lines.** It used to be one line inside the head.
 - **On 1.9 to 1.19.3, an item or a block that a plugin puts over a player or a mob holds still, and is turned as it is on 26.4.** It used to be a small one that spins. Up to 1.13.2, items that always face you still do.
 - **On 1.9 to 1.19.3, blocks, items and text that plugins and commands put up now slide and turn smoothly.** They used to jump to where they end up. The new setting `smooth_displays` limits how many of them do so at once for each player: the nearest 64 by default.
+- **On 1.8 to 1.10.2, floating text and blocks from plugins no longer flash in flames as they appear.**
 - **On 1.9 to 1.19.3, floating text of several lines now has one box behind it, as wide as the longest line.** Lines that start on the left or end on the right do so there too. Each line used to be in the middle with a box of its own.
 - **On 1.9 to 1.19.3, blocks and items that plugins and commands put up now have their glowing outline**, in the nearest of 16 colors.
 - **On 1.19.3 and older, blocks, items and text that plugins and commands put up now disappear at the distance the plugin sets**, as on 26.4. They used to show from as far away as the game had them.
