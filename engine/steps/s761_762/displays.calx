@@ -8,7 +8,7 @@
 ///
 /// - **Text**: a stand for each line, which is its name and always shows. A name has one size, always faces the
 ///   player and shows through walls. So a display's scale only says where the middle of its text is, and its
-///   rotation, alignment, background, opacity and shadow are lost.
+///   rotation, background, opacity and shadow are lost. Its lines are filled up with spaces, so they stand as they are to (`lines`).
 /// - **A block** is worn on the stand's head, with the place and the turn it has in the display (`display`).
 ///   It has the size of a worn block or of one on a small stand, and it looks like its item. Its state only turns it, so
 ///   a lit furnace is dark.
@@ -38,7 +38,7 @@ import steps.s761_762.captions.{CLOUDS, all_shine, captions, uncaptioned}
 import steps.s761_762.display.{Form, Kind, MOST_DEEP, MOST_PILES, NORTH, Shown, Stance, quarters}
 import steps.s761_762.hats.{ITEM, SNOWBALL, hat, unhat}
 import steps.s761_762.heads.{on_head}
-import steps.s761_762.lines.{lines}
+import steps.s761_762.lines.{Layout, Side, lines}
 import steps.s761_762.slides.{EVERY, GLIDES, Glide, Slide, Spot, Vec3}
 import steps.s761_762.stands.{FLAGS, GLOWING, TEXT_DISPLAY, contents, destroy, goes_on, line, looks, posture, put, ride, shines, stand, teleported, wear}
 import steps.s761_762.store.{Store}
@@ -63,7 +63,13 @@ const VIEW_RANGE: u8 = 16
 const CONTENT: u8 = 22
 const LINE_WIDTH: u8 = 23
 const CONTEXT: u8 = 23
+const BACKGROUND: u8 = 24
 const TEXT_OPACITY: u8 = 25
+const STYLE: u8 = 26
+/// In `STYLE`: the box is the one a player set for names, and the lines start or end together (`Display.TextDisplay`).
+const USUAL_BOX: u8 = 4
+const LEFT: u8 = 8
+const RIGHT: u8 = 16
 /// The entries of `Interaction`.
 const WIDTH: u8 = 8
 const HEIGHT: u8 = 9
@@ -107,7 +113,7 @@ pub fn spawn(ctx: mut Ctx<Store>, entity: i32, uuid: Uuid, kind: Kind) ! Error {
 pub fn metadata(ctx: mut Ctx<Store>, entity: i32) ! Error {
     var shown = ctx.store.displays.known.remove(entity) else return
     var changed = false
-    let size = shown.size
+    let (size, stands) = (shown.size, layout(shown))
     let now = ctx.now()
     // How it looks right now, and what the server knows of it.
     let was = if let s = shown.slide { s.at(f64.nearest(now)) } else { shown.look() }
@@ -149,6 +155,10 @@ pub fn metadata(ctx: mut Ctx<Store>, entity: i32) ! Error {
             changed = true
         } else if shown.kind == Kind.Text and i == TEXT_OPACITY and s == v120.S_BYTE {
             shown.opacity = try ctx.r.u8()
+        } else if shown.kind == Kind.Text and i == BACKGROUND and s == v120.S_INT {
+            shown.background = try ctx.r.varint()
+        } else if shown.kind == Kind.Text and i == STYLE and s == v120.S_BYTE {
+            shown.style = try ctx.r.u8()
         } else if shown.kind == Kind.Item and i == CONTENT and s == v120.S_ITEM {
             try item(mut ctx, mut shown)
             changed = true
@@ -170,6 +180,7 @@ pub fn metadata(ctx: mut Ctx<Store>, entity: i32) ! Error {
         try settle(mut ctx, entity, shown, true)
         return
     }
+    changed = changed or layout(shown) != stands
     let look = shown.look()
     if look != before {
         shown.slide = none
@@ -179,6 +190,13 @@ pub fn metadata(ctx: mut Ctx<Store>, entity: i32) ! Error {
     sets_out(mut ctx, entity, mut shown)
     try show(mut ctx, entity, mut shown, changed)
     ctx.store.displays.known.insert(entity, shown)
+}
+
+// How the lines of `shown` stand together. Names have a length on 1.8.
+fn layout(shown: Shown) -> Layout {
+    if shown.client < CLOUDS { return Layout { boxed: false } }
+    let side = if shown.style & LEFT != 0 { Side.Left } else if shown.style & RIGHT != 0 { Side.Right } else { Side.Middle }
+    return Layout { side: side, boxed: shown.style & USUAL_BOX != 0 or (shown.background >> 24) & 255 != 0 }
 }
 
 // Whether `shown` goes to its next look or place in steps. Text that rides something is where its pile is, and 1.8 has no stand that is as the later ones are.
@@ -547,7 +565,7 @@ fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, wants: bool, changed
     if rides {
         if wants and (changed or shown.words.is_empty()) {
             try ctx.r.work(parsing_work(shown.text))
-            shown.words = lines(shown.text, shown.width, false)
+            shown.words = lines(shown.text, shown.width, false, layout(shown))
         }
         let all = if wants { shown.words.copy() } else { [] }
         try captions(mut ctx, mut shown, all)
@@ -562,7 +580,7 @@ fn text(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, wants: bool, changed
     var wanted: List<String> = [String()]
     if drawn and (changed or blank) {
         try ctx.r.work(parsing_work(shown.text))
-        wanted = lines(shown.text, shown.width, shown.vehicle != none)
+        wanted = lines(shown.text, shown.width, shown.vehicle != none, layout(shown))
     } else if drawn {
         wanted = shown.lines.copy()
     }
