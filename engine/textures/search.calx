@@ -18,6 +18,8 @@ const JSON: str = ".json"
 
 /// The picture of an armor stand up to 1.19.3, below `ASSETS`.
 const STAND: str = "textures/entity/armorstand/wood.png"
+/// What says from 1.17 on that nothing is drawn of its ghost (tools/textures/shaders.js).
+const GHOST: str = "shaders/core/rendertype_entity_translucent.fsh"
 
 /// That of the sign that is lent, from 1.14 to 1.19.2 (`BOARD` in tools/textures/signs.js). A run of states stands on it.
 const BOARD: str = "textures/entity/signs/jungle.png"
@@ -29,7 +31,7 @@ pub struct Theirs {
     pub pack: usize
     /// By the number of their path in the recipe.
     paths: Picked = Picked {}
-    /// Whether there are models among them, files of blocks, the list of the pictures of trims, and the picture of an armor stand.
+    /// Whether there are models among them, files of blocks, the list of the pictures of trims, and what keeps an armor stand from being a ghost.
     models: bool = false
     blocks: bool = false
     pub trims: bool = false
@@ -65,7 +67,7 @@ impl Theirs {
         self.models = self.models or kind.starts_with("models/")
         self.blocks = self.blocks or kind.starts_with("blockstates/") or kind.starts_with("models/block/")
         self.trims = self.trims or kind == ATLAS
-        self.stands = self.stands or kind == STAND
+        self.stands = self.stands or kind == STAND or kind == GHOST
     }
 
     pub fn write(self, w: mut Writer) {
@@ -86,7 +88,7 @@ impl Theirs {
 // may have another set of them in a folder of its own for some versions (`overlays`), which counts as
 // well.
 fn concerns(name: List<u8>) -> usize? {
-    if not ends(name, JSON) and not ends(name, STAND) and not ends(name, BOARD) {
+    if not ends(name, JSON) and not [STAND, GHOST, BOARD].any(|file| ends(name, file)) {
         return none
     }
     let text = String.from_utf8(name.copy()) else return none
@@ -95,7 +97,7 @@ fn concerns(name: List<u8>) -> usize? {
         return none
     }
     let path = text[at + ASSETS.len()..]
-    for kind in ["models/", "blockstates/", "items/", ATLAS, STAND, BOARD, FONT] {
+    for kind in ["models/", "blockstates/", "items/", ATLAS, STAND, GHOST, BOARD, FONT] {
         if path.starts_with(kind) {
             return some(at)
         }
@@ -282,6 +284,15 @@ fn a_little_at_a_time_it_comes_to_the_same() ! WireError {
             hidden += whole.items.len() + whole.runs.len()
         }
         assert(hidden > 0 or tried < 4, "{protocol}: nothing is hidden by any of {tried} files")
+    }
+}
+
+@test
+fn a_server_that_draws_armor_stands_or_ghosts_its_own_way_has_none_for_spectators() {
+    for (protocol, file, theirs) in [(340, STAND, true), (754, STAND, true), (755, STAND, true), (761, GHOST, true), (761, "shaders/core/rendertype_entity_cutout.fsh", false), (761, "shaders/core/rendertype_text.fsh", false)] {
+        let name = "{ASSETS}{file}"
+        assert((concerns(name.to_bytes()) != none) == theirs, name)
+        assert(given(place_of(protocol)!, [name.copy()]).stands == theirs, "{protocol}, {name}")
     }
 }
 

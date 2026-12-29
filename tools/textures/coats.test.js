@@ -196,14 +196,35 @@ test('a leaf that a stand wears is as much brighter as the game makes it darker,
     const turned = [...files.files.values()].find(f => f.kind === 6)
     return [turned.without, [...files.files].filter(([path]) => path.endsWith('.png')).map(([path, f]) => [path, f.kind])]
   }
-  const [bright, plain] = [[['assets/refract/textures/block/dripleaf_stem_bright.png', 12]], [['assets/minecraft/textures/block/dripleaf_stem.png', 1]]]
+  const [bright, plain, unshaded] = [[['assets/refract/textures/block/dripleaf_stem_bright.png', 12]], [['assets/minecraft/textures/block/dripleaf_stem.png', 1]], [['assets/refract/textures/block/dripleaf_stem_bright.png', 3]]]
   assert.deepEqual([made(498, { as: 5, carrier: true }), made(498, { as: 5 })], [[64 + 256, bright], [256, plain]])
-  assert.deepEqual([made(573, { as: 5, carrier: true }), made(761, { as: 5 })], [[256, bright], [256, bright]])
+  assert.deepEqual([made(573, { as: 5, carrier: true }), made(754, { as: 5 })], [[256, bright], [256, bright]])
+  // From 1.17 on the pack says that it has no shade.
+  assert.deepEqual([made(755, { as: 5, carrier: true }), made(761, { as: 5 })], [[256, unshaded], [256, unshaded]])
   // It lies so that the game takes it to look north or south, flat in x from 1.14 on and leaning back on 1.13. Before that it looks there anyway.
   assert.deepEqual([made(404, { as: 5, carrier: true }), made(340, { as: 5, carrier: true })].map(([without]) => without), [64 + 512, 64])
   // One dot of it, from the front alone, is what the pack's check looks for then.
   const [both, one] = [0, 64].map(how => seen(newest, parts('dripleaf_stem'), newest, how).form.spots)
   assert.ok(one.length * 2 === both.length && both.length > 0)
+})
+
+test('from 1.17 to 1.19.3 all a block draws without shade is as bright on a stand, whichever way it looks', () => {
+  const box = (shade, texture) => ({ from: [6, 0, 6], to: [10, 10, 10], ...shade === undefined ? {} : { shade }, faces: Object.fromEntries(SIDES.map(side => [side, { texture }])) })
+  const pictures = (protocol, elements, about, x) => {
+    const newest = jarOf({ torch: POST, post: POST })
+    newest.files.set('models/block/torch.json', { textures: { all: 'block/torch', post: 'block/post' }, elements })
+    if (about) newest.files.set('textures/block/torch.png.mcmeta', about)
+    const files = new Files(newest, jarOf({}), protocol)
+    dressCoats(files, [{ block: { name: 'torch', facts: {}, looks: [{ parts: [{ model: 'block/torch', ...x && { x } }], states: [0], is: { collision: [] } }] }, bare: [], unders: new Map() }])
+    return [...files.files.keys()].filter(f => f.endsWith('.png')).map(f => f.split('/').at(-1)).sort()
+  }
+  const lit = [box(false, '#all')]
+  assert.deepEqual([754, 755, 761, 762].map(protocol => pictures(protocol, lit)), [['torch.png'], ['torch_bright.png'], ['torch_bright.png'], ['torch.png']])
+  assert.deepEqual(pictures(761, lit, undefined, 90), ['torch_bright.png'])
+  // A picture that has shade somewhere, or moves, stays as it is.
+  assert.deepEqual(pictures(761, [...lit, box(undefined, '#post')]), ['post.png', 'torch_bright.png'])
+  assert.deepEqual(pictures(761, [...lit, box(undefined, '#all')]), ['torch.png'])
+  assert.deepEqual(pictures(761, lit, { animation: {} }), ['torch.png'])
 })
 
 test('what else a plant has, and how it looks from afar, leaves its leaves as bright', () => {
