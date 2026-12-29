@@ -9,13 +9,14 @@ const CASES = [['dirt', at(2, 0, 1)], ['dandelion', at(2, 0, -1)]]
 /** In the chunk of those two, and the last protocol that has light only with its chunks. */
 const [LAMP, WITH_CHUNKS] = [at(3, 0, 3), 404]
 const CHUNK = [HOME.x >> 4, HOME.z >> 4]
-/** So long after one `update_time` the client starts to dig, so that the next one, and a chunk that waits for it, comes before it is through. */
-const INTO_THE_SECOND = 600
-const TRIES = 10
+/** So long after the client starts to dig the lamp is lit, for which its chunk comes at once if none came for `APART`. By hand it digs dirt for 750 ms. */
+const INTO_THE_DIG = 200
+const APART = 4000
+const TRIES = 5
 
 export default {
   name: 'refused',
-  timeoutMs: 70000,
+  timeoutMs: 60000,
   async run (ctx) {
     const { server, client } = ctx
     const rows = []
@@ -45,12 +46,13 @@ export default {
       for (const [block, pos] of CASES) await dig(block, pos)
       let met = ctx.protocol > WITH_CHUNKS
       for (let n = 0; n < TRIES && !met; n++) {
-        await server.order(`setblock ${spot(LAMP)} minecraft:${n % 2 ? 'air' : 'campfire[lit=true]'}`)
-        const second = () => client.packets.findLast(p => p.name === 'update_time')?.at ?? 0
-        const last = second()
-        await ctx.until(() => second() > last, 3000)
-        await sleep(Math.max(0, second() + INTO_THE_SECOND - Date.now()))
-        met = await dig(...CASES[0], 'dirt while its chunk comes')
+        await server.order(`setblock ${spot(LAMP)} minecraft:air`)
+        await ctx.idle(APART)
+        const light = async () => {
+          await sleep(INTO_THE_DIG)
+          await server.order(`setblock ${spot(LAMP)} minecraft:campfire[lit=true]`)
+        }
+        met = (await Promise.all([dig(...CASES[0], 'dirt while its chunk comes'), light()]))[0]
       }
       if (!met) ctx.problem(`its chunk never came in the middle of ${TRIES} digs`)
       await ctx.compare()
