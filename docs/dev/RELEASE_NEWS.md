@@ -9,7 +9,7 @@ Check each claim against the release notes or [compatibility report](../COMPATIB
 Record later changes here when the pull request title alone would miss something important.
 Before the next release, move those details into its release files. Remove each line once you have covered it.
 
-- **Refract takes less of your server's time.** Each packet takes 14 to 28% less on Linux and 8 to 18% less on Windows. The file is about 3 MB larger.
+- **Refract takes less of your server's time.** Each packet takes 14 to 28% less on Linux and 4 to 20% less on Windows. The file is about 4 MB larger.
 - **On 1.8, the pack warning now tells you to create the folder first.** On 1.19.2 and older, the chat warning tells you which version to use when the server requires signed chat.
 - **If a pack download stops, you get one more chance to download it.** Previously you saw stand-ins until you rejoined. Minecraft 1.21.3 sometimes drops a download on its own.
 - **On 1.13 to 1.16.5, an interrupted download no longer covers the screen** when the server has its own pack. Previously, “Downloading file” stayed on screen until you rejoined. On 1.17 to 1.20.2, the game sometimes asked to continue without a pack you already had. That question now closes on its own.

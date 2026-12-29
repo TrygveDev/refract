@@ -49,7 +49,7 @@ Name them `linux-x64.so`, `linux-arm64.so` or `windows-x64.dll` and pass their p
 ### The profile
 
 **The plugin is compiled after an evening of play.** The compiler reads which paths the code took, makes those fast and keeps the rest small.
-Players get the same bytes. A call of Refract takes 14 to 28% less time on Linux and 8 to 18% less on Windows ([measurements](TESTING.md#what-a-profile-gives)).
+Players get the same bytes. A call of Refract takes 14 to 28% less time on Linux and 4 to 20% less on Windows ([measurements](TESTING.md#what-a-profile-gives)).
 
 The counts are two files in the repository: `plugin/profiles/x64.profdata` for Linux and Windows, and `arm64.profdata` for ARM64.
 `plugin/profiles/commit` names the commit they were played with. Every build goes through `plugin/library.sh` and uses them: `ci`, the nightly, a release and your own.
