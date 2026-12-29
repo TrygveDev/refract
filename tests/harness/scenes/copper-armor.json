@@ -1,0 +1,32 @@
+{
+  "commands": [
+    "gamerule random_tick_speed 0",
+    "time set noon",
+    "difficulty easy",
+    "summon armor_stand -2.5 -60 4.5 {ShowArms:true,Rotation:[180f,0f],equipment:{head:{id:\"copper_helmet\"},chest:{id:\"copper_chestplate\"},legs:{id:\"copper_leggings\"},feet:{id:\"copper_boots\"}}}",
+    "summon armor_stand -1 -60 4.5 {ShowArms:true,Rotation:[180f,0f],equipment:{head:{id:\"copper_helmet\",components:{\"enchantments\":{\"protection\":1}}},chest:{id:\"copper_chestplate\",components:{\"enchantments\":{\"protection\":1}}},legs:{id:\"copper_leggings\",components:{\"enchantments\":{\"protection\":1}}},feet:{id:\"copper_boots\",components:{\"enchantments\":{\"protection\":1}}}}}",
+    "summon armor_stand 0.5 -60 4.5 {ShowArms:true,Rotation:[180f,0f],equipment:{head:{id:\"leather_helmet\"},chest:{id:\"leather_chestplate\"},legs:{id:\"leather_leggings\"},feet:{id:\"leather_boots\"}}}",
+    "summon armor_stand 2 -60 4.5 {ShowArms:true,Rotation:[180f,0f],equipment:{head:{id:\"leather_helmet\",components:{\"dyed_color\":11546150}},chest:{id:\"leather_chestplate\",components:{\"dyed_color\":11546150}},legs:{id:\"leather_leggings\",components:{\"dyed_color\":11546150}},feet:{id:\"leather_boots\",components:{\"dyed_color\":11546150}}}}",
+    "summon armor_stand 3.5 -60 4.5 {ShowArms:true,Rotation:[180f,0f],equipment:{head:{id:\"leather_helmet\",components:{\"dyed_color\":16351261,\"enchantments\":{\"protection\":1}}},chest:{id:\"leather_chestplate\",components:{\"dyed_color\":16351261,\"enchantments\":{\"protection\":1}}},legs:{id:\"leather_leggings\",components:{\"dyed_color\":16351261,\"enchantments\":{\"protection\":1}}},feet:{id:\"leather_boots\",components:{\"dyed_color\":16351261,\"enchantments\":{\"protection\":1}}}}}",
+    "summon zombie -8 -60 5 {NoAI:true,Silent:true,PersistenceRequired:true,Rotation:[180f,0f],equipment:{head:{id:\"copper_helmet\"},chest:{id:\"copper_chestplate\"},legs:{id:\"copper_leggings\"},feet:{id:\"copper_boots\"}}}",
+    "summon zombie -9.5 -60 5 {NoAI:true,Silent:true,PersistenceRequired:true,IsBaby:true,Rotation:[180f,0f],equipment:{head:{id:\"copper_helmet\"},chest:{id:\"copper_chestplate\"},legs:{id:\"copper_leggings\"},feet:{id:\"copper_boots\"}}}",
+    "summon zombie -11 -60 5 {NoAI:true,Silent:true,PersistenceRequired:true,Tags:[\"unseen\"],Rotation:[180f,0f],equipment:{head:{id:\"copper_helmet\"},chest:{id:\"copper_chestplate\"},legs:{id:\"copper_leggings\"},feet:{id:\"copper_boots\"}}}",
+    "effect give @e[tag=unseen] minecraft:invisibility infinite 0 true"
+  ],
+  "shots": [
+    {"name": "armor stands", "from": [0.5, 0, 0], "look": [0.5, 1, 4.5]},
+    {"name": "copper near by", "from": [-1.75, 0, 2.2], "look": [-1.75, 1.2, 4.5]},
+    {"name": "leather near by", "from": [2, 0, 2.2], "look": [2, 1.2, 4.5]},
+    {"name": "from behind", "from": [-1, 0, 8], "look": [-1, 1, 4.5]},
+    {"name": "from the side", "from": [-6, 0, 4.5], "look": [-2.5, 1, 4.5]},
+    {"name": "from 20 blocks", "from": [0.5, 0, -15.5], "look": [0.5, 1, 4.5]},
+    {"name": "zombies, one of them invisible", "from": [-9.5, 0, 1.5], "look": [-9.5, 1, 5]}
+  ],
+  "steps": [
+    {"command": "time set midnight"},
+    {"command": "setblock -1 -60 3 minecraft:torch"},
+    {"stand": [-1.75, 0, 1.2], "look": [-1.75, 1.2, 4.5]},
+    {"wait": 1500},
+    {"shot": "at night beside a torch"}
+  ]
+}

@@ -19,6 +19,9 @@ const TRIMS = 762
 /** The materials of trims, as a game up to 1.21.3 numbers them for the picture in a slot (`trim_type`): the first is 0.1, and the last 1. */
 const MATERIALS = ['quartz', 'iron', 'netherite', 'redstone', 'copper', 'gold', 'emerald', 'diamond', 'lapis', 'amethyst']
 
+/** The first protocol (1.19.3) with iron trapdoors a pack can show as shelf mushrooms. Before it they are tripwires, whose item would put down string. */
+const HUNG = 761
+
 /** An item's `custom_model_data` is this plus its ID. */
 export const NUMBERS = 14000000
 
@@ -41,7 +44,9 @@ function uncolored (base, definition, flat) {
 
 // The item of 26.4 whose use is the nearest, for one that is used another way than its stand-in. It looks nothing like the item, so only a client with the
 // pack gets it. A game puts a carpet down by itself, which is gone when the server has answered. An armor stand it leaves to the server, and as many go in a slot.
-const usedAs = name => name.endsWith('_cushion') ? 'armor_stand' : undefined
+// A shelf mushroom goes as the block it is there, an iron trapdoor, which the game puts down facing away from the wall it is clicked on, as the newest one does with the mushroom
+// (`TrapDoorBlock.getStateForPlacement`, `ShelfMushroomBlock.getStateForPlacement`). The engine has the item say that it is an open one (`ON_A_WALL` in engine/steps/s777_778/items.calx).
+const usedAs = (name, protocol) => name.endsWith('_cushion') ? 'armor_stand' : name === 'shelf_mushroom' && protocol >= HUNG ? 'iron_trapdoor' : undefined
 
 /**
  * The leather armor a newer piece goes as in the player's own windows, dyed in the color of the piece, or undefined. The engine has the
@@ -186,7 +191,7 @@ export function dressItems (files, missing, named, more = new Map()) {
   const number = (as, id, look, more) => numbers.set(as, [...numbers.get(as) ?? [], [NUMBERS + id, look, more]])
   for (const { name, id, base } of missing) {
     const definition = newest.json(`items/${name}.json`)
-    const nearest = usedAs(name)
+    const nearest = usedAs(name, protocol)
     if (protocol >= DEFINED) {
       define(files, name, definition)
       out.push({ id, name, ...(nearest && { as: nearest }), worn: worn(files, name) })

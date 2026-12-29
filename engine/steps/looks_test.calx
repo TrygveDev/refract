@@ -2384,7 +2384,7 @@ fn there_and_back(rig: mut Rig, item: i32, patch: String = "0000", slot: i32 = H
 }
 
 // A stack as a creative client sends it from 1.21.5 on: each component with its length in front.
-// Refract gives a stack only NBT, how many go in a slot, what a newer weapon does, what it looks like when worn, a dye that isn't told of, and a model's name,
+// Refract gives a stack only NBT, how many go in a slot, what a newer weapon does, what it looks like when worn, a dye that isn't told of, how a block is put down, and a model's name,
 // which is longer than NBT has kinds of tags. A test gives it wear and a trim.
 fn with_lengths(stack: List<u8>, client: i32) -> List<u8> ! Error {
     var r = Reader.new(stack.copy())
@@ -2428,6 +2428,10 @@ fn with_lengths(stack: List<u8>, client: i32) -> List<u8> ! Error {
                 one.bool(try r.bool())
                 one.varint(try r.varint())
             }
+        } else if first == 1 or first == 4 {
+            // How a shelf mushroom is to be put down: names, each with its value.
+            one.varint(try r.varint())
+            for _ in 0..2 * i32(first) { one.string(try r.string(MAX_STRING), MAX_STRING) }
         } else if first > 12 {
             one.string(try r.string(MAX_STRING), MAX_STRING)
         } else {
@@ -3454,6 +3458,40 @@ fn a_cushion_goes_as_an_armor_stand_that_looks_like_one() ! Error {
         }
     }
 }
+
+const SHELF_MUSHROOM_ITEM: i32 = 331
+const IRON_TRAPDOOR_ITEM: i32 = 933
+
+// Mojang's game puts it down by itself then, and it looks like the mushroom at once.
+@test
+fn a_shelf_mushroom_goes_as_the_open_trapdoor_that_it_is_as_a_block() ! Error {
+    for client in protocols() {
+        if client < 393 or client >= 777 { continue }
+        let trapdoor = below(client, Registry.Item)[usize.wrap(IRON_TRAPDOOR_ITEM)]
+        for says in [LOADED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(says).is_empty())
+            let as_block = says == LOADED and client >= 761
+            let (stack, back) = try there_and_back(mut rig, SHELF_MUSHROOM_ITEM)
+            assert(((try item_in(stack, client)) == trapdoor) == as_block, "{client}: {to_hex(stack)}")
+            for (name, value) in [("half", "top"), ("open", "true"), ("powered", "true"), ("waterlogged", "false")] {
+                assert((to_hex(stack).contains(hex_text(name)) and to_hex(stack).contains(hex_text(value))) == as_block, "{client}: {name}")
+            }
+            assert(back == untouched(SHELF_MUSHROOM_ITEM), "{client}: it came back as {back}")
+            // A real trapdoor is a closed one.
+            let (real, same) = try there_and_back(mut rig, IRON_TRAPDOOR_ITEM)
+            assert((try item_in(real, client)) == trapdoor and not to_hex(real).contains(hex_text("powered")) and same == untouched(IRON_TRAPDOOR_ITEM), "{client}: {to_hex(real)}")
+            // One of a data pack that says itself what it puts down still says so.
+            let (_, older) = try there_and_back(mut rig, SHELF_MUSHROOM_ITEM, OLDER)
+            assert(older == untouched(SHELF_MUSHROOM_ITEM, "01004f0701036167650131"), "{client}: {older}")
+        }
+    }
+}
+
+// `block_state` with { age: "1" }.
+const OLDER: str = "01004f01036167650131"
 
 // The host sends every stack once more then (`Ctx.resend`).
 @test

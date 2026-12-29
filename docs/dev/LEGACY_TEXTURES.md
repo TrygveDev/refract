@@ -208,9 +208,13 @@ hangs from above on 1.19 to 1.19.3, buds and ice crystals on a wall as a plate o
 
 Of the carriers that pass, the tool takes the one that costs least (`match.js`): digging time and sound first, then what a click does, then what is aimed at. While the player digs, the engine gives the client the server's
 speed for the block (`engine/dig_speed.calx`, which goes by the carrier once the client has the pack). So a carrier that by itself takes over three seconds
-and four times as long to dig as the real block is not refused, but it goes last, to blocks nothing else can show. From 1.20.3 to 26.2 that is the straw bed,
-on 1.21 and 1.21.1 also the stripped wood of pale oak and poplar, and on 1.19.4 a
-stripped pale oak log. On the others nothing is left for it to do.
+and four times as long to dig as the real block is not refused, but it goes last, to blocks nothing else can show. On 1.21 and 1.21.1 that is the stripped wood of
+pale oak and poplar, and on 1.19.4 a stripped pale oak log. On the others nothing is left for it to do.
+
+**What is as low as a bed lies on a daylight detector** (`lies` in `match.js`), from 1.13 on, though a carpet or a trapdoor may cost less. A click on one asks the server, as a click on a bed does, where a trapdoor would open in the player's
+own game first. A detector is six pixels high, and a straw bed four and five.
+
+**The pillow somebody sleeps on isn't redrawn** (`sleptOn` in `wanted.js`). A game lays a sleeper, and turns their eyes, the way the block under them faces, and asks only a bed for that. So that half stays the yellow bed it is without the pack.
 
 **What would act otherwise on a carrier gets a display instead**, from 1.19.4 on, if what lies under that acts just as the block does and is hidden by it (`betterUnder` in `coats.js`). A poplar button is an oak button to who
 aims at it now, and was a gold plate, a sapling or sugar cane. So it is with the pressure plates of pale oak and poplar, the golden dandelion, and on 1.21.9 to 26.2 a potted one and a potted poplar sapling. A display costs a game
@@ -807,6 +811,11 @@ carpet, which looks like one, but which the game lays down by itself until the s
 that one to the server, and 16 go in a slot. When the pack comes late, or goes because the server sends one of its own, every stack is sent again and changes with it. A creative player's saved hotbar can have stacks from
 a visit with the pack, so what a client sends in creative mode is read with the pack's looks even if it has no pack.
 
+A shelf mushroom goes as an iron trapdoor from 1.19.3 on, which is what the pack shows the block as. The newest game puts a mushroom at the first full side in the way the player looks, facing away from it, and the older one does
+the same with a trapdoor for the side that was clicked (`ShelfMushroomBlock.getStateForPlacement`, 26.4.1 jar, and `TrapDoorBlock.getStateForPlacement`, 1.19.3 to 26.2 jars). A trapdoor would be shut, so the item says how the block is to be: open and at the top, with a
+signal, as `minecraft:block_state` from 1.20.5 on and as `BlockStateTag` before (`ON_A_WALL` in [`items.calx`](../../engine/steps/s777_778/items.calx)). The game gives the block that as soon as it is down, before anything is drawn (`BlockItem.place`), so the mushroom is there at the click, and the arm moves.
+Without that the item was a rabbit hide, which the game does nothing with. `placed-as.test.js` holds the item to the state the pack has for the block.
+
 From 1.9 to 1.13.2 a model can only go by how worn a stack is, and only for an item that wears out. So an item
 goes as another that does wear out, its *base*, with a number of its own
 ([`worn.js`](../../tools/textures/worn.js), [`worn.calx`](../../engine/textures/worn.calx)):
@@ -873,7 +882,7 @@ armor (`sheet` in `files.js`), and the game colors it. It changes only the eight
 the plain ones there, and a trim of copper has the darker ones the newest game gives it on copper armor. A trim of resin looks like one of copper, as it does on all armor up to 1.21.3. The first step knows the
 server's patterns and says in `equippable` which picture it is, and the one to 1.21.1 writes the pattern out. Seen beside 26.4.1 in Mojang's own 1.20.1, 1.20.4, 1.20.6 and 1.21.1 (scene `trimmed-copper.json`, run 52192245023, every picture looked at).
 
-A trim with a pattern of a data pack's isn't in the pack. A piece with one goes as leather armor dyed like copper with that trim, as all copper armor does up to 1.19.3, and the pack has its picture on the leather too. Three things stay iron:
+A trim with a pattern of a data pack's isn't in the pack. A piece with one goes as leather armor dyed like copper with that trim, as all copper armor does up to 1.16.5, and without the pack up to 1.19.3, and the pack has its picture on the leather too. Three things stay iron:
 
 - boots with such a trim on the player's feet, as leather ones walk on powder snow
 - a horse's armor, which has no trims
@@ -889,6 +898,13 @@ Others are easier, because `set_equipment` is for their picture alone. Wherever 
 like copper ([`armor.calx`](../../engine/steps/s777_778/armor.calx)): it has the same shape, and only its straps stay brown. That is so on every version up to 1.19.3, for the
 first two of those three on 1.19.4 to 1.21.1, and for a horse from 1.14 on, which had no leather armor before. Netherite armor up to 1.15.2, a horse's from 1.14 to 1.21.1 and
 a turtle shell up to 1.12.2 go the same way, each in its own color.
+
+<a id="copper-from-1.17"></a>**Copper armor on 1.17 to 1.19.3.** It is that dyed leather to the game there too, and the pack says how the leather is drawn (`armor.js` and `shaders.js`). Its picture of leather armor is four times as wide and
+high, which looks the same, and has the picture of copper armor beside the leather, where nothing that is worn takes its dots from. What is dyed like copper is drawn from there, without the dye. A game draws the straps over the
+leather from a picture of their own, and doesn't know the dye then. So the straps are in the first picture as well, and the second isn't drawn. Leather in any other color is as it was. Leather that somebody dyes in exactly our color is
+copper too. A game with a mod that draws in its own way, such as Iris, has the dyed leather, and so has who plays without the pack.
+Seen beside 26.4.1 in Mojang's own 1.17.1, 1.18.1, 1.18.2, 1.19.2 and 1.19.3, every picture of the first two looked at: `copper-armor.json` (on stands, a zombie, a young one, one nobody can see and the player, from all sides and from 20
+blocks away, run 52413253215), `worn.json` (run 52413257279) and `dyed-armor.json` for leather that is plain or dyed (run 52413261200).
 
 Up to 1.13.2 a horse's armor is a number that only iron, gold and diamond armor have. So newer armor on a horse is sent as its usual stand-in there, whatever the pack has for the
 item: copper and leather are iron, netherite is diamond.
@@ -1062,6 +1078,8 @@ What was looked at:
 | **A golem statue that is dug**, in Mojang's own 1.21.6 and 1.21.8 beside 26.4.1, with 1.14.4, 1.20.4 and 1.21.4 (scene `cracks-on-a-statue.json`, runs 52206429127 and 52206432067, six of the eleven pictures of each read, and all eleven on 1.21.6 and 1.21.8 in run 52204259289) | On 1.21.6 and 1.21.8 it cracks as on 26.4.1, whichever way it stands, but for one in water. The older ones show no cracks. A copper block and a real cactus are as always. The water is there around one that stands in it, but not on 1.14.4 |
 | **Shelf mushrooms, and a real tripwire beside them**, in Mojang's own 1.13.2, 1.17.1, 1.19.2, 1.20.1, 1.21.3, 1.21.8 and 26.2 beside 26.4.1 (scene `shelf-mushrooms.json`, run 51319044043, all nine pictures of each read) | The mushrooms look the same on all: small and large, one above the other, from below, from above and around a trunk. The string hangs between its hooks, pulls them when the player stands in it, and lets go of them when it is cut |
 | **A shelf mushroom one bumps into, stands on, digs and puts down, beside trapdoors of iron and oxidized copper**, in Mojang's own 1.19.3, 1.19.4, 1.20.1, 1.20.4, 1.21.1, 1.21.4, 1.21.8, 1.21.11 and 26.2 beside 26.4.1 with 100 ms each way (scene `shelf-mushroom-met.json`, runs 52413178774 and 52414850555) | The player stops at one, stands on one, and walks up to the wall less three pixels. Each breaks at the first hit, with its own sound once and with its crumbs, and one put down is there with its sound. The frame around it is the trapdoor's, the whole place on the wall. A trapdoor of oxidized copper opens when it is clicked and one of iron doesn't, also on 1.19.3 to 1.20.2. In the first run the player of 1.19.3 went over two of them, as that game jumps by itself |
+| **A shelf mushroom placed by hand**: on a trunk, at its foot, where nothing holds it, on leaves, in water and with a torch in the other hand, and a real iron trapdoor behind them, in Mojang's own 1.19.3, 1.20.4, 1.21.1, 1.21.4, 1.21.8, 1.21.10, 1.21.11, 26.1.2 and 26.2 beside 26.4.1 with 400 ms each way (scene `shelf-mushroom-by-hand.json`, run 52425134036). Bots on ten versions from 1.18.2 to 26.2 (stages `other-hand`, `tripwire`, `place`, `creative`, `stacks`, `block-looks` and `dig`, run 52425140210, 70 of 70 passed) | The mushroom is there before the server can have answered, the right way round, dry and in water, and one arm moves. Where nothing holds it one is seen until the server has answered, and on leaves none is. A real iron trapdoor lies shut as always |
+| **A straw bed clicked by day with an empty hand and with a block, stood on, dug, put down and slept in, and a villager asleep in one**, in Mojang's own 1.14.4, 1.16.5, 1.18.2, 1.19.4, 1.20.1, 1.21.1, 1.21.8, 1.21.11 and 26.2 beside 26.4.1 with 100 ms each way (scene `straw-bed.json`, runs 52416731914 and 52416735295) | A click changes nothing in the picture, with no trapdoor that opens and no block that is there for a moment. The bed breaks as fast as in 26.4.1, with crumbs of straw. The player and the villager lie along it with their heads on the pillow, which is that of a yellow bed for as long. Before, both lay across it with their heads on the ground, and the player always looked south (run 52410992164) |
 | **What the server breaks at the first hit, and the older game doesn't** (`soft` in `obstacles.calx`), in Mojang's own 1.8.9, 1.12.2, 1.16.5, 1.18.2, 1.19.3, 1.20.1, 1.21.1 and 1.21.5 beside 26.4.1 (scene `first-hit.json`, run 52414854594), and without the pack on 1.18.2, 1.19.4, 1.21.3 and 1.21.5 with 100 ms each way (run 52411801358) | A decorated pot, a dried ghast, a resin clump, an azalea and a block of resin are gone at the first hit, with crumbs. The first two and the azalea are heard once, as themselves. Without the pack each is heard as what it goes as |
 | **Playing with both**: bots on 23 versions from 1.8 to 26.2 (stages `tripwire`, `block-looks`, `dig` and `one-click`, run 52411808423) | Verified end to end: a shelf mushroom is placed, clicked and dug, and the client is told once that it breaks |
 | **Icicles and brittle ice**, in Mojang's own 26.3, 26.2, 26.1.2, 1.21.11 and 1.21.10 beside 26.4.1 (scene `ice-and-calcite.json`, runs 52186818420 and 52186853278), brittle ice in 1.21.8 and 1.19.4 too, and 26.3 and 26.2 without the pack (run 52186821322), all pictures of the ice read | The same as in 26.4.1: icicles that hang, stand and meet, their roots from below, in water and at night, and brittle ice of all four ages, beside ice, around a block one sees through it, and with a hole in it. The outline of an icicle is larger or smaller than itself. A player who walks against one stops at it, and one whose middle is dug away falls and leaves its tip. Without the pack they are dripstone and ice, as before |

@@ -841,7 +841,9 @@ export function dressCoats (files, coats, wears) {
     const local = []
     const whole = new Set([...parts.values()].filter(l => l.length > 1).map(l => JSON.stringify(l))).size <= FEW
     const codes = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? 0 : (leaning.get(look) ?? 0) * 4 + codeOf(its.get(look), look, unders, files.protocol)])))
-    const pattern = [...parts].sort((a, b) => a[0] - b[0]).map(([id, list]) => [codes.get(id), ...grouped(files.newest, list, whole).flatMap(those => together(files, those)).map(([name, from]) => {
+    // The engine takes the states of a block in a row. One that no look is for, as the pillow somebody sleeps on, stays as it is.
+    for (let id = Math.max(...parts.keys()); id > from; id--) if (!parts.has(id)) parts.set(id, [])
+    const pattern = [...parts].sort((a, b) => a[0] - b[0]).map(([id, list]) => [codes.get(id) ?? 0, ...grouped(files.newest, list, whole).flatMap(those => together(files, those)).map(([name, from]) => {
       if (!local.includes(name)) local.push(name)
       return packed(local.indexOf(name), from)
     })])

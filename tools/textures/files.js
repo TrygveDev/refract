@@ -81,6 +81,12 @@ export const mobPart = (files, how, part) => ({ kind: part === 'sheet' ? 8 : 7, 
  */
 export const sheet = (width, parts, height = width) => ({ kind: 9, file: parts[0][0], more: parts.slice(1).map(p => p[0]), width, height, pieces: parts.map(p => p[1]) })
 
+/**
+ * The picture in `file` with every dot `times` as wide and high, `mark` as [red, green, blue, strength] in its corner, and pieces of others in it as they are, over what is there: `parts` as `sheet`
+ * has them. It gets a list of its colors.
+ */
+export const enlarged = (file, times, mark, parts = []) => ({ kind: 15, file, times, mark, more: parts.map(p => p[0]), pieces: parts.map(p => p[1]) })
+
 // In the order the engine has them.
 const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
 
