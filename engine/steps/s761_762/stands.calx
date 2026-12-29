@@ -21,6 +21,7 @@ const STAND_FLAGS: u8 = 15
 const HEAD_POSE: u8 = 16
 pub const INVISIBLE: u8 = 0x20
 pub const GLOWING: u8 = 0x40
+const BURNS: u8 = 0x01
 const SMALL: u8 = 0x01
 const MARKER: u8 = 0x10
 /// The head in `entity_equipment`.
@@ -136,14 +137,25 @@ pub fn posture(ctx: mut Ctx<Store>, entity: i32, small: bool, pose: Vec3) {
     ctx.to_client("entity_metadata", w)
 }
 
+/// Whether a stand burns, which is as bright as can be. What has no size has no flames.
+pub fn shines(ctx: mut Ctx<Store>, entity: i32, burns: bool) {
+    var w = Writer.new()
+    w.varint(entity)
+    w.u8(FLAGS)
+    w.varint(v120.S_BYTE)
+    w.u8(if burns { INVISIBLE | BURNS } else { INVISIBLE })
+    w.u8(v120.END)
+    ctx.to_client("entity_metadata", w)
+}
+
 /// A stand's name, and what makes it one to show things with if the client doesn't know yet (`fresh`).
-pub fn line(ctx: mut Ctx<Store>, entity: i32, words: String, fresh: bool) {
+pub fn line(ctx: mut Ctx<Store>, entity: i32, words: String, fresh: bool, burns: bool = false) {
     var w = Writer.new()
     w.varint(entity)
     if fresh {
         w.u8(FLAGS)
         w.varint(v120.S_BYTE)
-        w.u8(INVISIBLE)
+        w.u8(if burns { INVISIBLE | BURNS } else { INVISIBLE })
         w.u8(STAND_FLAGS)
         w.varint(v120.S_BYTE)
         w.u8(MARKER)

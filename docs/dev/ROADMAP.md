@@ -129,9 +129,9 @@ packets. What is left:
   on another day. *Read in code.* Why is in [MAPPINGS](MAPPINGS.md), "Creative stacks".
 - **A creative player who picks an item off a frame** on 1.21.3 or older gets it without what the version doesn't know. The game
   does that by itself, from the frame's metadata, which `engine/whole.calx` doesn't mark. *Read in code.*
-- **On 1.8 no item has a look of its own**, because that game can't tell two of one kind apart. From 1.9 to 1.13.2 blocks, food, maps, boats and
-  full buckets keep their stand-in, which does what they do. Why is in [ITEMS](../ITEMS.md). Boats, rafts and buckets could have
-  theirs since Calcite leaves out the rest of a click that was taken, but would show late when they are used.
+- **On 1.8 no item has a look of its own**, because that game can't tell two of one kind apart. From 1.9 to 1.13.2 newer
+  blocks, food, wind charges and explorer maps are their stand-in in the hand and themselves everywhere else, and the shulker box without a color
+  is its stand-in everywhere on 1.11 to 1.12.2. Why is in [ITEMS](../ITEMS.md).
 
 ### Blocks
 
@@ -180,8 +180,8 @@ packets. What is left:
   - Scaffolding is a ladder up to 1.13.2. No block there can be both climbed and stood on, so one slides down from the top and holds on by sneaking.
   - Without the pack cave vines go as the lower half of a large fern up to 1.16.5, and with berries as that of a rose bush. Both can be aimed at from all sides, but not climbed. With it they lie over [a vine nobody sees](LEGACY_TEXTURES.md#something-else-under-a-coat) from 1.9 to 1.15.2. Weeping and twisting vines are a vine, with the pack too, and up to 1.13.2 a game climbs one only while it walks
     against something solid, which hanging vines have not.
-  - A column of bubbles carries the player up to 1.12.2 too, but nobody sees or hears the bubbles, and a boat over one floats as on still water. The first are particles and sounds the newest game makes by itself
-    from the block, and the boat is the player's own game's to move. *Read in code*. Start: `engine/steps/s340_393/bubbles.calx`, which has the columns.
+  - A column of bubbles carries the player up to 1.12.2 too, and shows its bubbles (`engine/steps/s340_393/fizz.calx`), but nobody hears them, and a boat over one floats as on still water. The sounds are the newest game's own,
+    and the boat is the player's own game's to move. *Read in code*. Start: `engine/steps/s340_393/bubbles.calx`, which has the columns.
 - **Slow Falling begins late** up to 1.12.2. The player is told of it once they fall, which is there two moves later on a line of 100 ms: from a ledge five blocks high they come down about two thirds of a
   second sooner than on 26.4.1, and from 25 blocks as late (*its own game*, scene `falls.json`). 1.8 begins only 2.3 blocks down, since what is told then could take the next jump from who has just landed. To begin
   sooner Refract would have to know the ground before the player.
@@ -363,7 +363,8 @@ out. All *read in the client's files* unless it says otherwise.
   From 1.14 on a snowball with an empty model carries what the pack shows. Before that a snowball has no item of its own, so it can't be hidden ([notes](../steps/notes/s404_477.md)).
 - **A trident in the air is an arrow** up to 1.12.2, with the pack too. Which of its three pictures an arrow has goes by its kind, all of them are in use, and it is drawn also when nobody should see it. A thrown item would show a trident, but doesn't stay in what it hits. *Read in the 1.12.2 jar.*
 - **A wind charge can't be hit away** on 1.8, where it is a snowball. A click goes through a snowball there (`Entity.canBeCollidedWith`, *read in the 1.8.9 jar*), and what can be hit in the air burns.
-- **A wind charge is a little darker from below** on 1.14 to 1.20.4, with the pack, as those games shade an item by the side it is on (*seen in Mojang's own games* beside 26.4.1, runs 52381040381 and 52453039152). In water it leaves no bubbles on 1.14 to 1.19.3 (*seen*, the same run).
+- **A wind charge is a little darker from below** on 1.14 to 1.20.4, with the pack, as those games shade an item by the side it is on (*seen in Mojang's own games* beside 26.4.1, runs 52381040381 and 52453039152). In water it leaves no bubbles on 1.14 to 1.19.3 (*seen*, the same run). And there its upright sides lean by up to 20° as it turns, which shows from near (*seen*, run 52456495527).
+  A model for each side alone wouldn't lean. A stand can hold one in each hand and one on its head, so that needs one more stand for each charge. Start: `ALONG` in `engine/textures/bones.calx`.
   On 1.19.4 to 1.20.4 a right click does nothing for a fifth of a second while one is right before the player, as the game thinks they clicked on the box that lets them hit it. And beyond 32 at a time for a player they are the stand-ins they were before (*both read in code*). Start: `engine/charges.calx`.
 - **A wind charge in the hand or in a slot shines purple** up to 1.20.4, with the pack and without, as if it were enchanted. It is a bottle o' enchanting there, which those games always draw with a shine (`ExperienceBottleItem.isFoil`, *read in the 1.20.4 jar*, and *seen* on 1.19.4, 1.20.2 and 1.20.4, run 52386027129).
   No other item of theirs is thrown, takes 64 to a slot and is one fewer at the click. An empty map doesn't shine, but its number would only drop once the server has answered, and that is worse in a fight.
@@ -378,6 +379,9 @@ out. All *read in the client's files* unless it says otherwise.
 
 - **Some sounds have a poor stand-in**: [SOUNDS](../SOUNDS.md) has them all. Since [the pack has newer sounds](LEGACY_TEXTURES.md#the-newer-sounds) this is about
   players who say no to it, about their first visit, about those on 1.8 who put the pack in themselves, and about newer music discs up to 1.21.5: two of them there, seven on 1.19.3 and all up to 1.18.2, which would be up to 19 MB more.
+- **Long music and the hum of the Nether aren't in the pack of 1.20.2 and older**, so a plugin or a command that plays them there gets a stand-in or nothing. No server sends them by itself: the newest game plays them for the biome one is in, and an older one plays its own music there.
+  It is the music of cherry groves up to 1.19.4, of swamps and the deep dark up to 1.18.2, and of meadows, snowy slopes and lush caves up to 1.17.1, 2 to 4.3 MB each. Up to 1.15.2 it is also the hum of the five biomes of the Nether, 2.5 MB together, and up to 1.12.2 that under water and the music there, 3.8 MB. These games hold one pack, so
+  every player would download all of it before they come in, 15 MB more on 1.14.4 and 19 on 1.12.2. And it takes room from a server's own pack: with the hums alone the sounds would fit on every version beside one of 13 MB, not 13.6 (`has_room` in `engine/textures/gathering.calx`). *Measured.* Start: `SMALL` in `tools/textures/sounds.js`.
 - **What an older game still doesn't see of the world**: drops from dripstone up to 1.16.5, which are of what is above it, and the server only says where they fall. And up to 1.20.4 the dust under a mace farther away than the player
   could reach: the host names no block out there, since that could tell what is hidden.
   *Read in code.* Start: `LEFT` in `tests/harness/lib/world-events.js`, and `engine/world_events.calx`.

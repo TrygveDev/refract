@@ -13,6 +13,7 @@ To support another mob, start with [Adding a mob](#adding-a-mob). Check [known d
 | How players see the model | [Item displays from 1.19.4](#how-it-is-shown) or [armor stands on 1.9 to 1.19.3](#on-armor-stands) |
 | [Boats from 1.9](#boats) | On the rider's head for the rider and on a stand for everyone else |
 | [Wind charges on 1.14 to 1.20.4](#wind-charges) | On an invisible snowball |
+| [What hangs over an ominous trial spawner](#over-an-ominous-trial-spawner) on 1.14 to 1.19.3 | On the head of a stand that turns |
 
 ## What is where
 
@@ -30,6 +31,7 @@ The model code handles boxes and textures. The code that shows the model handles
 | | `engine/puppets.calx` | Shows the parts on the heads of armor stands, for the games without displays |
 | | `engine/boats.calx` | Shows the boats of newer woods, and the chest in a boat where the game knows none |
 | | `engine/charges.calx` | Shows wind charges, from 1.14 to 1.20.4 |
+| | `engine/omens.calx` | Shows what hangs over an ominous trial spawner, from 1.14 to 1.19.3 |
 | | `plugin/wakes.calx` | Has the engine go on when no packet comes |
 | | `plugin/sheets.calx` | Reads the sheets from the server's disk when the first player needs them |
 | | `engine/alike.calx` | Has only the first of many packets that are alike go through all steps |
@@ -336,12 +338,25 @@ A wind charge is no mob either. It is told once how fast it flies, and the game 
 - **1.14 to 1.19.3 have neither.** There the snowball carries four small armor stands and a slime, none of which is seen.
   - The slime takes the hits. One of the size 4 is 2.08 each way, and nothing that a game keeps out of sight is nearer to 2.3125. Mobs push who comes near, so the slimes are in a team that pushes nobody (`rf.wind`). It is told once, with the UUIDs of all 32 there can be. A right click goes through a slime
     to whatever the player does with their item, so here nothing is lost by it.
-  - A game lights the sides of what a head wears by the way they really look, and a model as high as the one for displays has no upright side left. A model that is little wider than high keeps the light of its top on the two sides along one axis. So the wind and the core have two models each, one for each axis,
+  - A game lights the sides of what a head wears by the way they really look, and a model as high as the one for displays has no upright side left. A model that is little wider than high keeps the light of its top on the two sides along one axis, and those lean by about 20°. So the wind and the core have two models each, one for each axis,
     and a stand for each (`ALONG` and `ACROSS` in `bones.calx`).
-  - A stand turns by the way it faces, over three ticks. It is told every two ticks where it is three ticks later, so it always has some of its way left.
+  - A stand turns by the way it faces, over three ticks. It is told every two ticks where it is three ticks later, so it always has some of its way left. From 26.3 on a server says first whether somebody stands on the ground, and only then how they look (`facing` in `charges.calx`).
 - **The wind blows in the picture**: 32 pictures one after the other, in each of which it is two dots further. The game moves it by 1.92 dots in a tick.
 - 32 at a time are shown so for each player. More of them are their stand-ins, and so are those that fly already when the pack comes.
 - `tests/harness/scenes/wind-charges-near.json` has them near, from above and below, at night, beside a light, up to 55 blocks away, in water, hit away, hit and missed by who aims beside them, and thrown, beside `wind-charges.json` and `wind-charges-thrown.json`.
+
+## Over an ominous trial spawner
+
+An ominous trial spawner drops arrows, lingering potions, fire charges and wind charges on the players. For three to six seconds before that the item hangs in the air, and 1.20.5's game draws it by itself: it grows for 50 ticks, turns by 40° a tick, is as bright as can be, and small squares
+fly into it. From 1.19.4 on displays do that ([notes](../steps/notes/s765_766.md)), without the pack too. [`omens.calx`](../../engine/omens.calx) does it with stands for 1.14 to 1.19.3, with the pack. Without it, the item lies on an unseen stand, as large as any other.
+
+- **The item** is on the head of a small armor stand. No game before 1.19.4 can be told how large it draws that, only the model says it. So the pack has each of the four items in 25 sizes, and the stand gets the next one every other tick. It turns as the stand does, evenly over three ticks.
+- **The stand burns**, and so the item is as bright as can be. It has no size, or one would see the flames.
+- **Two or three wind charges or fire charges** are drawn as two of them, as in 26.4, with a stand for the second.
+- **A square** is worn by a stand that rides a snowball without weight, which any game flies by itself. A stand is told its color as that of the armor it wears, every five ticks from blue to white. It faces the player from where it begins, and lies nearly flat in the model, so that it has all of its light.
+  Up to 1.14.4 the graphics card lights a model, by how much larger it is along one axis than along another. A square as narrow as in the other packs was white there, so it is written wide (`squares` in `mobs.js`).
+- The item is there up to 16 blocks away and its squares up to 32, as in 26.4. At most 48 squares are in the air for a player. Anything but those four items takes a command or a plugin, and looks as without the pack.
+- `tests/harness/scenes/ominous-items.json` has it from near, afar and below, in the dark, and as it comes and goes. `ominous-trial-spawner.json` is a real trial.
 
 ## Adding a mob
 
@@ -419,6 +434,7 @@ On armor stands, where a player gets half as many as the setting says, with the 
 With 32 pillagers around, of which each player sees 16 with their crossbows (run 51663285854), the looks take 0.035 ms on 1.9.4 and 0.066 ms on 1.12.2. With 32 bees (run 51666726047) they take 0.032 ms, 0.051 ms, and 0.041 ms on 1.13.2.
 With ten boats of poplar that are all rowed at once (`--mob poplar_boat --rows`, run 52260854064, two rounds of 30 seconds) they take 0.018 ms on 1.12.2 and 1.16.5, 0.028 ms on 1.19.2 and 0.026 ms on 1.21.1.
 With 32 wind charges in the air at once, all of them shown (`--mob wind_charge --later`, run 52452937953, two rounds), they take 0.05 ms on 1.14.4, 1.16.5 and 1.18.2 and 0.07 ms on 1.19.3, where a charge is a few stands. As displays they take 0.12 ms on 1.19.4 and 0.11 ms on 1.20.1, a little over the aim.
+With 32 items of ominous spawners in the air at once, each with its squares (`--mob ominous_item_spawner`, run 52458447125, two rounds of 30 seconds), they take 0.17 ms on 1.14.4, 0.165 ms on 1.16.5, 0.145 ms on 1.18.2 and 0.13 ms on 1.19.3, so 0.005 ms for each. A trial has one at a time.
 With 32 happy ghasts (run 52233656710, two rounds of 30 seconds), of which six have room because they never hold still, they take 0.062 ms on 1.9.4, 0.080 ms on 1.12.2, 0.074 ms on 1.16.5 and 0.076 ms on 1.18.2, with 1540 to 2120 packets a second instead of 440 to 650.
 
 So 16 is below the aim, and 32 isn't. The frames say the same. Mojang's own games on GitHub's machines, which have no graphics card, with golems that turn in sight of the player (`tests/harness/scenes/mobs-on-armor-stands-cost.json`), in frames a second. In
