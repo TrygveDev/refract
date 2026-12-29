@@ -379,10 +379,12 @@ impl Omens {
             let size = if s.has == none or far >= ITEM_SEEN { 0 } else { i32.wrap(((now - s.came + EVERY) / EVERY).max(1).min(i64(SIZES))) }
             let its = s.has ?? Hangs { item: 0, color: WHITE, several: false }
             let first = model + SQUARES + i32.wrap(SQUARE_SIZES.len())
-            if size != s.size {
+            // One spawner in a tick gets its second stand, and the next one in the next.
+            let lacks = its.several and size > 0 and s.second == 0 and second != 0
+            if size != s.size or lacks {
                 s.size = size
                 out.push(self.wears(s.id, how, if size == 0 { none } else { some(first + its.item * SIZES + size - 1) }, its.color))
-                if its.several and size > 0 and s.second == 0 and second != 0 {
+                if lacks {
                     s.second = second
                     second = 0
                     out.push(self.spawned(s.second, self.stand, Vec { x: at.x, y: at.y - HIGH, z: at.z }))

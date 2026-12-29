@@ -391,6 +391,22 @@ fn squares_fly_into_it_and_look_at_the_player() {
 }
 
 @test
+fn grown_ones_that_come_near_together_are_all_two() {
+    var c = joined()
+    c.stands(8.5, 62.0, 25.5)
+    for id in [SPAWNER, 6, 7] {
+        c.comes(id)
+        c.holds(stack(FIRE_CHARGE, 3), id)
+    }
+    for _ in 0..60 { c.passes() }
+    assert(c.items().len() == 3)
+    c.stands(8.5, 62.0, 2.5)
+    for _ in 0..3 { c.passes() }
+    assert(c.items().len() == 6, "{c.items().len()}")
+    for id in c.items() { assert((c.thing(id).model - FIRST + 1) % SIZES == 0, "{c.thing(id).model}") }
+}
+
+@test
 fn who_is_far_sees_less_of_it() {
     var c = joined()
     c.stands(8.5, 62.0, 15.5)
