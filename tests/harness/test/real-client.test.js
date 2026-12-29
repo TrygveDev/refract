@@ -185,6 +185,11 @@ test('what the sound engine says by itself at a change of world is let through, 
   for (const [lines, version] of [[[start(2), start(6), ...pair(2)], '1.13.1'], [pair(6), '1.13.1'], [[start(6), ...pair(6)], '1.12.2']]) {
     assert.deepEqual(withoutSoundEngine(lines, left, version).kept, lines)
   }
+  // And it says it right before it goes to a server, however long ago it left the last one. Two seconds before or a second after, it is an error.
+  const joins = (s) => `[13:08:0${s}] [Client thread/INFO]: Connecting to 127.0.0.1, 25570`
+  const said = pair(6).map(l => l.replace('13:07:59', '13:08:04'))
+  for (const s of [4, 5]) assert.deepEqual(withoutSoundEngine([start(6), ...said, joins(s)], left, '1.13.2').kept, [start(6), joins(s)])
+  for (const s of [3, 6]) assert.deepEqual(withoutSoundEngine([start(6), ...said, joins(s)], left, '1.13.2').kept, [start(6), ...said, joins(s)])
 })
 
 test('an item drawn a frame before the game knows what it is is let through, and one that waits longer is not', () => {
