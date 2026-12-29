@@ -201,8 +201,8 @@ The game saves the download. The textures take up to 8 MB. The sounds add the fo
 | Version | Sounds |
 |---|---:|
 | 1.8 to 1.12.2 | 12 to 13 MB |
-| 1.13 to 1.15.2 | 10 to 11 MB |
-| 1.16 to 1.18.2 | 9 MB |
+| 1.13 to 1.16.5 | 11 to 12 MB |
+| 1.17 to 1.18.2 | 9 to 10 MB |
 | 1.19 to 1.20.2 | 8 MB |
 | 1.20.3 to 1.21.10 | 6 to 8 MB |
 | 1.21.11 to 26.1.2 | 5 to 6 MB |
@@ -211,7 +211,7 @@ The game saves the download. The textures take up to 8 MB. The sounds add the fo
 At 10 Mbit/s, 13 MB takes ten seconds. To save bandwidth, set `newer_sounds = false` in [settings](#settings). Players keep the textures.
 
 Your server downloads that much once per version and serves the packs itself. It keeps a file of 2 to 17 MB per version in
-`plugins/refract/files/textures/sounds`, about 280 MB for all versions. Calcite keeps an extra copy of each while running.
+`plugins/refract/files/textures/sounds`, about 290 MB for all versions. Calcite keeps an extra copy of each while running.
 After an update that changes the sounds, the server rebuilds these files at startup without waiting for players.
 
 - **Your own footsteps and blocks.** Your game still plays the older sounds when you walk, dig, break or place blocks.
