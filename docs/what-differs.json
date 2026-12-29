@@ -127,6 +127,7 @@
   {"up_to": "1.13.2", "what": "soul torches and soul lanterns give off as much light as regular ones", "how": "read in code"},
   {"up_to": "1.13.2", "what": "light blocks stay invisible while you hold one", "how": "read in code"},
   {"up_to": "1.12.2", "from": "1.9", "readme": "Beyond 32 blocks, some newer blocks look like similar older ones."},
+  {"up_to": "1.12.2", "what": "bubble columns lift you and show their bubbles, but make no sound", "how": "read in code"},
   {"up_to": "1.12.2", "from": "1.9", "what": "with the pack, some newer blocks look like older ones from 32 blocks away, or closer if there are many nearby", "how": "measured"},
   {"up_to": "1.12.2", "from": "1.9", "what": "chains look like iron bars, so a horizontal chain looks like a grille a full block tall", "how": "its own game"},
   {"up_to": "1.12.2", "from": "1.9", "what": "with the pack, kelp, seagrass and sea pickles have no outline when you aim at them. You can still click to break them", "how": "its own game"},

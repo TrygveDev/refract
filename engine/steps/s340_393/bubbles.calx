@@ -18,8 +18,8 @@ import steps.s340_393.falls.{Carried}
 import wire.{Position}
 
 /// The states of 1.13: a column that pulls down, over magma, and one that lifts, over soul sand.
-const DOWN: i32 = 8576
-const UP: i32 = 8577
+pub const DOWN: i32 = 8576
+pub const UP: i32 = 8577
 
 /// So many are kept of a chunk. Whoever has more in one swims in the others as in water.
 pub const MOST: usize = 4096
@@ -72,6 +72,9 @@ impl Way {
 }
 
 pub fn bubbles(id: i32) -> bool { return id == DOWN or id == UP }
+
+/// Whether a column of `id` lifts.
+pub fn lifts(id: i32) -> bool { return id == UP }
 
 /// The speed the client is to go on with, and the number of the `transaction` behind it.
 pub struct Push {
@@ -144,6 +147,21 @@ impl Lift {
         var here = self.all.remove(key) ?? Map<i32, i32>()
         if not bubbles(id) { _ = here.remove(place_key(pos.x, pos.y, pos.z)) } else if here.len() < MOST { here.insert(place_key(pos.x, pos.y, pos.z), id) }
         if not here.is_empty() { self.all.insert(key, here) }
+    }
+
+    /// Where the player is, if there is a column anywhere.
+    pub fn feet(self) -> Way? { return if self.all.is_empty() { none } else { self.at } }
+
+    /// The blocks of columns in the chunk so many chunks from the one the player at `feet` is in, up to `high` blocks above and below them, each with its state.
+    pub fn around(self, feet: Way, step: (i32, i32), high: i32) -> List<((i32, i32, i32), i32)> {
+        let (x, z) = (((cell(feet.x) >> 4) + step.0) << 4, ((cell(feet.z) >> 4) + step.1) << 4)
+        var out = List<((i32, i32, i32), i32)>()
+        let here = self.all.find(chunk_key(x, z)) else return out
+        for (place, id) in here {
+            let y = place >> 8
+            if (y - cell(feet.y)).abs() <= high { out.push(((x + (place & 15), y, z + ((place >> 4) & 15)), id)) }
+        }
+        return out
     }
 
     // What a block is, if it is one of a column.
