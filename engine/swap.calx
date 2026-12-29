@@ -32,7 +32,7 @@ pub interface Host {
 const BUILD: str = "build"
 
 /// The names under which a Refract since 0.3.0 has kept something that says more to itself than to another one. Two jobs have more of them, each with a number.
-const NAMES: [str; 14] = ["clouds", "joined", "joined jobs", "joined_last_time", "lost packets", "sheets", "sheets so far", "sheets waiting", "sounds", "textures waiting", "theirs index", "theirs work", "turns", "unsigned chat"]
+const NAMES: [str; 15] = ["clouds", "discs", "joined", "joined jobs", "joined_last_time", "lost packets", "sheets", "sheets so far", "sheets waiting", "sounds", "textures waiting", "theirs index", "theirs work", "turns", "unsigned chat"]
 
 fn names() -> List<String> {
     var out = NAMES.to_list().map(|n| String(n))

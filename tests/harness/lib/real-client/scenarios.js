@@ -1,5 +1,7 @@
 // What a real client is made to do. Each scenario gets the player from player.js.
 
+import fs from 'node:fs'
+import path from 'node:path'
 import { showEntities } from './entities.js'
 import { startFilm } from './film.js'
 import { clickAll } from './clicks.js'
@@ -246,7 +248,7 @@ async function showItems (t, items, names) {
  * each part optional and played in that order. See docs/dev/REAL_CLIENTS.md.
  */
 export function sceneFrom (scene) {
-  const known = ['world', 'protected', 'beside', 'data_packs', 'operator', 'menu', 'subtitles', 'max_fps', 'mipmaps', 'fast_graphics', 'view', 'own', 'players_own', 'players', 'commands', 'gallery', 'pages', 'clicks', 'entities', 'blocks', 'on', 'items', 'names', 'sounds', 'steps', 'shots']
+  const known = ['world', 'protected', 'beside', 'data_packs', 'operator', 'menu', 'subtitles', 'max_fps', 'mipmaps', 'fast_graphics', 'view', 'own', 'players_own', 'players', 'errors', 'commands', 'gallery', 'pages', 'clicks', 'entities', 'blocks', 'on', 'items', 'names', 'sounds', 'steps', 'shots']
   const odd = Object.keys(scene).filter(k => !known.includes(k))
   if (odd.length) throw new Error(`a scene has no ${odd.join(', ')}; it has ${known.join(', ')}`)
   const before = (scene.commands ?? []).map(command => ({ command }))
@@ -284,9 +286,9 @@ const BUTTONS = { left: 1, middle: 2, right: 3 }
 
 /**
  * Sends the player a line of chat every `every` milliseconds, and `end` gives how many milliseconds later each was in the game's log: how long what the
- * server says takes to arrive just then. -1 is one that never came.
+ * server says takes to arrive just then. -1 is one that never came, and those that were still on their way are left out.
  */
-function howLate ({ client, server, name }, every) {
+export function howLate ({ client, server, name }, every) {
   const [sent, came] = [[], []]
   let seen = client.lines.length
   const look = () => {
@@ -297,7 +299,22 @@ function howLate ({ client, server, name }, every) {
   }
   const watch = setInterval(look, 5)
   const says = setInterval(() => { sent.push(performance.now()); server.command(`tellraw ${name} "late ${sent.length - 1}"`) }, every)
-  return { end () { look(); clearInterval(watch); clearInterval(says); return sent.map((_, n) => came[n] ?? -1) } }
+  return {
+    end () {
+      look()
+      clearInterval(watch)
+      clearInterval(says)
+      const now = performance.now()
+      return sent.map((at, n) => came[n] ?? (now - at < 1000 ? null : -1)).filter(ms => ms !== null)
+    }
+  }
+}
+
+/** What `howLate` measured, in short: the usual one, and the longest before and from line `at` on. One that never came counts as the longest there is. */
+function lateness (each, at) {
+  const all = each.map(ms => ms < 0 ? Infinity : ms)
+  const most = (list) => Math.max(0, ...list)
+  return { 'chat late, ms': [...all].sort((a, b) => a - b)[all.length >> 1], 'the most before': most(all.slice(0, at)), 'the most from then on': most(all.slice(at)) }
 }
 
 /** Plays steps one after another. The first key of a step says what it does. */
@@ -321,6 +338,23 @@ async function play (t, steps) {
           })
           break
         case 'hears': notes.heard = await hears(t, step.hears, from, step.within, step.times); break
+        case 'packs': {
+          // One it fetches while the player goes on, or that it has them already. Neither may stop the game to load everything.
+          const late = step.late && howLate(t, step.late)
+          const began = Date.now()
+          // How many there were before the discs can differ after an update: the older Refract may have made the same file of the sounds.
+          const [count, want] = step.packs === 'discs' ? [t.discs, 1] : [t.packs, step.packs]
+          while (count() < want && Date.now() - began < (step.within ?? 60000)) await t.sleep(50)
+          notes.ms = Date.now() - began
+          await t.sleep(step.then ?? 5000)
+          Object.assign(notes, { packs: count(), loads: t.loads(from) })
+          if (late) Object.assign(notes, lateness(late.end(), Math.floor(notes.ms / step.late)))
+          expect(notes.packs === want && !notes.loads, `the game has fetched ${notes.packs} packs${want === step.packs ? '' : ' of discs'} and loaded them ${notes.loads} times meanwhile`)
+          break
+        }
+        case 'restart': notes.ms = await t.throughRestart(); break
+        case 'update': notes.ms = await t.throughUpdate(); break
+        case 'forget': fs.rmSync(path.join(client.game, step.forget), { recursive: true, force: true }); break
         case 'key': display.key(step.key); await t.sleep(300); break
         case 'hold': display.keyDown(step.hold); await t.sleep(step.ms); display.keyUp(step.hold); break
         case 'press': (BUTTONS[step.press] ? display.buttonDown(BUTTONS[step.press]) : display.keyDown(step.press)); break

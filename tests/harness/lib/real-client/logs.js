@@ -222,13 +222,16 @@ const LOADS = /^Couldn't load texture minecraft:textures\/font\/unicode_page_/
 
 /**
  * The errors of a game that was shown a scene, in words, or null. Beside a client's own business the sound engine's are left out: a scene can
- * play two thousand sounds one after another, and the engine says itself when it has no room for more.
+ * play two thousand sounds one after another, and the engine says itself when it has no room for more. `expected` are parts of errors that
+ * belong to the scene: they are no fault, and one the game didn't log is.
  */
-export function inScene (lines, version) {
+export function inScene (lines, version, expected = []) {
   // Before 1.14 that thread has only a number.
   const quiet = withoutLateItems(lines, version).kept.filter(line => !/^(?:Sound engine|Thread-\d+)$/.test(HEAD.exec(line)?.[1]))
   const said = errors(troubles(quiet)).filter(t => !LOADS.test(t.text))
-  return said.map(t => (t.count > 1 ? `${t.count} times ` : '') + t.text.slice(0, 200)).join('; ') || null
+  const missing = expected.filter(part => !said.some(t => t.text.includes(part)))
+  const wrong = said.filter(t => !expected.some(part => t.text.includes(part)))
+  return [...wrong.map(t => (t.count > 1 ? `${t.count} times ` : '') + t.text.slice(0, 200)), ...missing.map(part => `not said, as the scene expects: ${part}`)].join('; ') || null
 }
 
 /** Those of `troubles` that are errors and not the client's own business. */

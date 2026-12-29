@@ -85,10 +85,11 @@ pub struct Store {
     pub trials: List<(Position, i32)>
     /// The block the player clicked last with the main hand, for a client that has no lectern (`types.lecterns`). None once it is known to be none with a book.
     pub used: Position? = none
-    /// Whether the client has the pack's recordings of newer sounds, and for the number of each song that has one there the number of the song
-    /// that plays it (`registries`).
+    /// Whether the client has the pack's recordings of newer sounds, and those of the pack with the largest music discs. And for the number of each song that has one
+    /// there the number of the song that plays it, and whether that is in the second (`registries`).
     pub sounding: bool = false
-    pub recorded: Map<i32, i32> = Map<i32, i32>()
+    pub discs: bool = false
+    pub recorded: Map<i32, (i32, bool)> = Map<i32, (i32, bool)>()
 }
 
 pub fn new_store() -> Store {
@@ -115,6 +116,12 @@ pub fn serve(store: mut Store, client: i32) {
 }
 
 impl Store {
+    /// The number of the song the client is told to play for the server's number `song`: the one with the recording, if it has that.
+    pub fn song(self, song: i32) -> i32 {
+        let (ours, disc) = self.recorded.get(song) else return song
+        return if (if disc { self.discs } else { self.sounding }) { ours } else { song }
+    }
+
     /// The client is in a world of dimension type `dimension`, with no chunks yet.
     pub fn enter(mut self, dimension: i32) {
         self.dimension = dimension

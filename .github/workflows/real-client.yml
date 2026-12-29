@@ -60,8 +60,11 @@ on:
         description: "Also run this program of tests/harness/bin on Linux, with its options, such as: textures.js --restarts 1.16.5. More than one: a semicolon between them, and each has a machine of its own"
         default: ""
       against:
-        description: "With a scene that has the step update: the number of the run of this workflow with the older build its server begins with"
+        description: "With the scenario waits: the number of a run of this workflow whose build is played too, in turns, such as one of main. With a scene that has the step update: the run with the older build its server begins with"
         default: ""
+      others:
+        description: "With the scenario waits: how many bots come in at the same moment as the game, over the same line"
+        default: "0"
       sheets:
         description: "Also put the pictures of the same name from all the versions beside each other, as the artifact sheets"
         type: boolean
@@ -308,6 +311,7 @@ jobs:
           LATENCY: ${{ inputs.latency }}
           PACK: ${{ inputs.pack }}
           AGAINST: ${{ inputs.against }}
+          OTHERS: ${{ inputs.others }}
           GH_TOKEN: ${{ github.token }}
           REFRACT_HARNESS_CACHE: ${{ runner.temp }}/harness-cache
         run: |
@@ -325,6 +329,7 @@ jobs:
           if [ -n "$PACK" ]; then args+=(--pack "$PACK"); fi
           if [ "$CONTROL" != true ]; then args+=(--no-control); fi
           if [ -n "$BUDGET" ]; then args+=(--budget "$BUDGET"); fi
+          if [ "$SCENARIO" = waits ]; then args+=(--others "$OTHERS"); fi
           if [ -n "$AGAINST" ]; then
             gh run download "$AGAINST" -n refract-plugin -D "$RUNNER_TEMP/other"
             args+=(--against "$RUNNER_TEMP/other/refract.calcite")

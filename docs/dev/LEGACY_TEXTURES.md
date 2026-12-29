@@ -1107,8 +1107,8 @@ has a button that opens the one beside it, and both ways start there. The comman
 is taken out of the stream in the top step, for these players only, so the server never sees it.
 
 **In strict mode** (`require-trusted-plugins=true`) a trusted plugin gets every capability it declares, so there is
-nothing more to allow. A plugin that is denied `net_http`, `files` or `persistence` still loads and translates. Without
-the last one the packs are made as usual, but nothing starts the chain over.
+nothing more to allow. A plugin that is denied `net_http`, `files`, `persistence` or `data_folder` still loads and translates. Without
+`persistence` the packs are made as usual, but nothing starts the chain over. Without `data_folder` [the largest music discs](#the-largest-discs) play an old one.
 
 What was looked at:
 
@@ -1516,7 +1516,7 @@ they lack, which recordings those need, and under which SHA-1 Mojang hands each 
 
 **Which ones.** First the 5 MB that are worth most. What a recording is worth is how often its sound is heard (`tools/textures/sounds.txt`: steps, digging and a mob's own
 noise first), and a second recording of the same sound is worth less than the first. Then one recording for every other sound that a server or Refract can play, unless it is larger than 100 KB, as only discs are. From 1.9 on every other sound comes along too that takes no more than 256 KB, or no more than that for each of those that share it. Those are what a newer game plays by itself, such as the hum of a trial
-spawner, so on an older one a player hears them from a plugin or a command only. And if there are less than 8 MB by then, one for each sound that is left, the smallest first, discs and what a game plays by itself too, until there are 8 MB. So a game from 1.21.6 on has them all, and an older one from 1.19.3 on lacks two to seven discs. What a game has itself is named in the list and not brought. Nothing else of
+spawner, so on an older one a player hears them from a plugin or a command only. And if there are less than 8 MB by then, one for each sound that is left, the smallest first, discs and what a game plays by itself too, until there are 8 MB. So a game from 1.21.6 on has them all, and an older one from 1.19.3 on lacks two to eight discs, which 1.20.3 to 1.21.5 get [in a pack of their own](#the-largest-discs). What a game has itself is named in the list and not brought. Nothing else of
 `sounds.json` is changed: the pack has a namespace of its own, `refract`, so it stands in the way of no game's sound and no other pack's.
 
 How much that should be was weighed on 24 December 2026, without the 8 MB, which came on the 28th, and without the small sounds a game plays by itself, which came on the 29th and are 0.2 MB on 1.19 to 1.19.2, 0.9 to 1.6 on 1.16 to 1.18.2, 2.1 on 1.13 to 1.15.2 and 2.5 to 2.7 on 1.9 to 1.12.2. They change nothing up to 1.18.2, where there is more already. The time is that of the sounds alone on a line of 10 Mbit/s, which a player waits for once:
@@ -1533,7 +1533,7 @@ publishes up to 250 MiB. All recordings would be over the limit of 1.9 to 1.12.2
 
 | From | A player gets | How |
 |---|---|---|
-| 1.20.3 | two packs, asked about in one question | The sounds are a pack of their own with a UUID of their own. Two packs offered in the same tick are one question, one download and one reload (*read in 26.4.1's own classes*, and played on 1.20.4, 1.21.4 and 26.2) |
+| 1.20.3 | two packs, asked about in one question, and up to 1.21.5 a third one later | The sounds are a pack of their own with a UUID of their own. Two packs offered in the same tick are one question, one download and one reload (*read in 26.4.1's own classes*, and played on 1.20.4, 1.21.4 and 26.2) |
 | 1.8 to 1.20.2 | one pack | Such a game holds one. Refract's, with the sounds behind the textures. If its download fails, the one without the sounds is offered |
 | 1.8 to 1.20.2, on a server with a pack of its own | one pack | The server's, the textures and the sounds. If its download fails, the one of [the server's and the textures](#one-pack-out-of-the-servers-and-ours), and then the server's own |
 
@@ -1560,6 +1560,58 @@ and from 42 MB on none. The log says which don't, and what the owner can do. On 
 
 **What a player is told.** Once the game says it has the pack, a sound the pack has goes out as `refract:block.deepslate.step` instead of its stand-in (`textures.sounds`, `types/sound.calx`), at
 once after the answer and never before. A no, a failed download or another plugin's pack in its place leaves everything as it was.
+
+### The largest discs
+
+From 1.20.3 to 1.21.5 two to six newer music discs have no room among the 8 MB. They are 3.6 to 11.2 MB more, half as much again as a player waits for as it is, or twice as much, and in most games nobody plays one of them that evening. So nobody waits for them:
+
+| | What happens |
+|---|---|
+| A player's first visit with the sounds | They come in as before. Half a minute later their game fetches a third pack with the discs while they play: a small message in the corner, no loading screen. It isn't used yet, and these discs play the closest old one |
+| Every visit after that | The discs are offered along with the other packs, and the game has the file already. It loads all of them at once, in the one reload there is anyway |
+
+**How a game fetches a pack without loading it** (*read in the games* from 1.20.4 to 1.21.8, and seen in them). It loads everything again once a pack it was given has arrived and none is on its way any more. If the server takes a pack back
+after the game has said that it accepts it, and before it is there, the download goes on, the file lands in the game's folder of packs, and nothing is loaded. If it is taken back in the same breath, nothing is fetched. So
+`steps.s777_778.packs` waits for that word and takes the pack back then. The game says nothing more about it, so nobody hears whether the file has arrived.
+
+**Who has them** is remembered in `plugins/refract/discs` (`plugin/discs.calx`): a folder for each pack, with an empty file for each player whose game was told to fetch it. It is written before the game is told, and stays. Were a game that has the file
+to be offered it while its player plays, it would load it at once, behind the loading screen, for some seconds. The other mistake costs little: a game that is offered a pack it doesn't have.
+
+- For that the pack is offered from an address where nothing is, so the game has it at once or not at all, and nobody waits for a download. A game drops all packs it was offered along with one that fails, so they are offered once more a second later, without a question, as after any download that fails.
+  The player has the textures and the sounds that much later than usual, and their game fetches the discs again while they play. That is what happens to somebody who empties their game's folder, or plays on another computer.
+- If it is the download of another pack that breaks off, the game drops the discs' too. They are offered once more along with what is missing, and the game still has the file (engine tests on all six).
+- A game keeps a file by its SHA-1 and the UUID it was offered under, and keeps the newest 20. The UUID is this server's own, or a game that had been on another server with Refract would have the file already.
+- After a restart in place Calcite can't tell in a connection's first frames whose it is. So the process before it hands that on together with the packs the game has (`kept_of` in `plugin/refract_plugin.calx`), and the discs go on as they are.
+- It needs `data_folder`, as a connection has to know at once whether its player's game has the file. Without that capability the discs' pack isn't made, and all is as it was.
+
+**When a game has its turn** (`engine/textures/discs.calx`). One at a time, half a minute after it has loaded the others, and only while nobody is on the way in, since it is the server's line that they share. Each has two seconds and what its pack takes at a megabyte a second
+before the next one begins. On a server where people never stop coming in, a game has its turn after ten minutes anyway.
+
+**What it costs**, *measured* in Mojang's own games on GitHub's machines, in turns with `main` (57687619b) on the same one: `main` / now. "Ten" are the player and nine bots who come in the same moment over the same line, and 10 Mbit/s has 20 ms each way.
+The first visit counts from the player's yes, and coming back from the click on the server and from the yes.
+
+| | First visit, all loaded | Back, in the world | Back, all loaded | One line of chat in a hundred is later than |
+|---|---:|---:|---:|---:|
+| 1.20.4, alone | 3.21 / 3.17 s | 0.75 / 0.75 s | 4.16 / 4.12 s | 83 / 80 ms |
+| 1.20.4, alone, 10 Mbit/s | 10.83 / 10.76 s | 0.73 / 0.72 s | 4.16 / 4.11 s | 101 / 160 ms |
+| 1.20.4, ten | 2.98 / 3.01 s | 0.72 / 0.72 s | 3.19 / 3.22 s | 83 / 82 ms |
+| 1.20.4, ten, 10 Mbit/s | 79.9 / 79.9 s | 0.75 / 0.75 s | 3.67 / 3.66 s | 102 / 168 ms |
+| 1.21.1, alone, 10 Mbit/s | 11.71 / 11.63 s | 1.56 / 1.54 s | 3.92 / 4.01 s | 100 / 148 ms |
+| 1.21.4, alone | 1.94 / 1.95 s | 0.73 / 0.73 s | 2.92 / 2.98 s | 74 / 75 ms |
+| 1.21.4, alone, 10 Mbit/s | 10.74 / 10.67 s | 0.94 / 0.97 s | 3.47 / 3.54 s | 98 / 154 ms |
+| 1.21.4, ten | 3.55 / 3.38 s | 0.78 / 0.80 s | 3.87 / 3.83 s | 76 / 86 ms |
+| 1.21.4, ten, 10 Mbit/s | 71.1 / 71.2 s | 0.80 / 0.81 s | 3.00 / 3.04 s | 101 / 171 ms |
+
+The chat is what the server says every 200 ms while the discs are fetched, which is how to see whether the game stands still. The latest line of all came after 0.3 s, and with `main` too. The games use as much memory as before, within 2 MB, and the server 20 MB with both
+(runs 52377250541, 52377264401, 52377277180, 52377291464, 52381998086 and 52382003700). On 1.21.1 and 1.21.4 what a game loads when it comes back takes up to a tenth of a second more, as it is one pack more.
+
+**Seen** in Mojang's own 1.20.4, 1.20.6, 1.21.1, 1.21.3, 1.21.4 and 1.21.5 (`largest-discs.json`, run 52377380625): fetched while the player plays, with nothing loaded, and each disc in its own recording from the next visit on, after a restart in place too. One that
+has lost its files gets them again the same way (`largest-discs-lost.json`, all six in run 52401622973, and beside a server's own pack on 1.20.4 and 1.21.4 in run 52401627429). That player sees for a moment that a pack failed, and has the others up to half a second later than at the visit after it. On
+1.20.4 and 1.21.4 on a server with a pack of its own (run 52377032001), and on 1.20.4 and 1.21.5 for a player who says no (run 52374075514). Bots have done
+the same on all six, on a server without a network at its first start too (run 52377009990).
+
+**Up to 1.20.2 there is no good way.** Such a game holds one pack, and the next one takes its place. It loads each as soon as it is there, and shows a screen over the whole game while it fetches. So the discs would have to be in the one pack, and everybody would wait for them on the way in:
+11.2 MB more on 1.20 to 1.20.2 and 13.2 MB on 1.19.4, which is 9 to 11 seconds with 10 Mbit/s, for six or seven discs. They stay as they were.
 
 **A jukebox** (`with_recordings` in `steps/s777_778/registries.calx`). Up to 1.20.6 the song of a disc the game lacks is played by the name of its sound, so it goes the same way. From 1.21 on the game takes what it plays from
 the list of songs, which it gets before anybody knows whether it says yes to the pack. So each song the pack can have a recording of is in that list twice: as the server has it, and behind all of the server's with the pack's sound. A

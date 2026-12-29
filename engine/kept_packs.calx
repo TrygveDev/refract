@@ -187,6 +187,11 @@ impl Packs {
         return out
     }
 
+    /// Whether the client has the pack `id` with that SHA-1 from before the restart.
+    pub fn has_still(self, id: Uuid, sha1: String) -> bool {
+        return self.has.any(|p| p.before and p.id == id and p.sha1 == sha1)
+    }
+
     /// The packs the client had as the server restarted, with the mark and the SHA-1 of the server's own that each stands for, if it is one of both. One without a SHA-1 is
     /// from a Refract that wrote this another way, so nobody knows which it is.
     pub fn had(self) -> List<Joined> { return self.old.copy() }

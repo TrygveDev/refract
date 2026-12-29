@@ -17,7 +17,7 @@ import { lineOf, startGate } from '../lib/real-client/gate.js'
 import { asksWhatIsHeard, byMark, hears, judgeOf, playedIn } from '../lib/real-client/heard.js'
 import { errors, inScene, newTroubles, rawKeys, shape, troubles, withoutBroken, withoutUnread, inWords, withoutLateItems, withoutSoundEngine } from '../lib/real-client/logs.js'
 import { outcome, table } from '../lib/real-client/table.js'
-import { ANSWERS, afterFailures, breaker, expected, isAnswer, itemsOf, kindOf, ownPack, putPlayersIn, readsTrace } from '../lib/real-client/packs.js'
+import { ANSWERS, DISCS_FETCHED, afterFailures, breaker, expected, isAnswer, itemsOf, kindOf, ownPack, putPlayersIn, readsTrace } from '../lib/real-client/packs.js'
 import { aim, fromMiddle, makePlayer, slotPoint } from '../lib/real-client/player.js'
 import { byLabel, shotsOf } from '../lib/real-client/side-by-side.js'
 import { sceneFrom } from '../lib/real-client/scenarios.js'
@@ -153,6 +153,13 @@ test('a scene hears every error of the game but what it says of its sounds and a
   assert.equal(inScene(['[12:00:09] [Render thread/ERROR]: Item entity 7 has no item?!'], '1.9.4'), null)
 })
 
+test('an error that belongs to a scene is no fault, and one that didn\'t come is', () => {
+  const lost = '[12:00:09] [Download-2/ERROR]: Failed to download http://localhost:31001/0000.zip'
+  assert.equal(inScene([lost], '1.20.4', ['/0000.zip']), null)
+  assert.equal(inScene([lost, '[12:00:10] [Render thread/ERROR]: Could not read packet'], '1.20.4', ['/0000.zip']), 'Could not read packet')
+  assert.equal(inScene([], '1.20.4', ['/0000.zip']), 'not said, as the scene expects: /0000.zip')
+})
+
 test('what the sound engine says by itself at a change of world is let through, on the versions known for it', () => {
   const at = (h, m, s) => h * 3600 + m * 60 + s
   const line = '[13:59:49] [Sound engine/ERROR]: Stop: Invalid name parameter.'
@@ -262,6 +269,12 @@ test('a server with a pack of its own hands out one of both where the game holds
 
 test("a server's own pack is all there is where Refract makes none", () => {
   for (const version of ['1.16.5', '1.21.4', '26.4.1']) assert.deepEqual(expected(version, 'own', { alone: true }), { early: 1, late: 0, unasked: 0, fetched: 0, own: 1 }, version)
+})
+
+test('the pack with the largest discs is told from the textures and the sounds by its name', () => {
+  const line = (id) => `[10:53:28] [Download-2/WARN]: Existing file /tmp/game/downloads/${id}/df8152f6380f2449c098f2c484d549256f444238 not found or had mismatched hash`
+  assert.match(line('dbe7c80f-e946-3407-2098-e052dcfa0f12'), DISCS_FETCHED)
+  for (const id of ['5e7a0c1b-6f2d-4e83-a4d3-82e1b0c59467', '5e7a0c1b-6f2d-4e83-a4d3-82e1b0c59468']) assert.doesNotMatch(line(id), DISCS_FETCHED)
 })
 
 test("who comes before Refract's pack is made gets it beneath the server's own without a second question", () => {

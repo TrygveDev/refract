@@ -26,6 +26,10 @@ export const DROPPED = /Invalid pack metadata in .*ignoring all/
 
 /** What it logs when it has made a pack with the newer sounds, for the first player who could use one, and as 0.3.0 and 0.4.0 said it. */
 export const SOUNDS_MADE = /(?:get newer sounds when they join\. The pack includes|who join from now on hear newer sounds as they are:) (\d+) recordings/
+/** What it logs when it has made the pack with the largest music discs, which a game fetches while its player goes on. */
+export const DISCS_MADE = /also download the largest music discs while their players play\. The pack includes (\d+) recordings/
+/** What a game from 1.20.3 on says as it begins to fetch that one, whose name is another than those of the textures and the sounds (`PACK` and `SOUNDS` in engine/steps/s777_778/packs.calx). Not where the server has a pack of its own too. */
+export const DISCS_FETCHED = /Existing file \S*\/downloads\/(?!5e7a0c1b-6f2d-4e83-a4d3-82e1b0c5946[78]\/)[0-9a-f-]{36}\/\S+ not found/
 /** The same, if the server's own pack is in it too. */
 export const SOUNDS_WITH_OWN = /get newer sounds when they join\. .* with the (?:server's own resource pack|resource pack of a plugin)/
 
@@ -92,8 +96,11 @@ export function packFor (version) {
   return made.packs.find(p => p.protocols.includes(toProtocol(version)))
 }
 
+const soundsFor = (version) => soundPacks().find(p => p.protocols.includes(toProtocol(version)))
 /** The newer sounds the game `version` gets with its pack, by their names, or none. */
-export const newerSounds = (version) => soundPacks().find(p => p.protocols.includes(toProtocol(version)))?.sounds ?? []
+export const newerSounds = (version) => soundsFor(version)?.sounds ?? []
+/** And those it fetches while its player goes on, and has from the next visit on. */
+export const largestDiscs = (version) => soundsFor(version)?.discs?.sounds ?? []
 
 /**
  * What is wrong with the pack a client got, which has the recordings of `want` and, if it is the only one, all of the textures' pack too, and all

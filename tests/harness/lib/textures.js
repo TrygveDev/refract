@@ -303,6 +303,8 @@ async function handItems (client, server, report) {
   client.dropHeld(false)
   await client.select(0)
   await see('once one is thrown away', [[36, true], [37, false]])
+  // Two seconds later another bot could pick it up, who counts its own.
+  await server.ask('kill @e[type=item]')
   const left = client.bot.inventory.slots[37]?.count
   await client.click(36)
   await sleep(120)

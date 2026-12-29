@@ -19,7 +19,7 @@ import refract.textures.looking
 import refract.textures.looks.{Pack, pack_for, packs}
 import refract.textures.making
 import refract.textures.recipe.{Changed, Taken, recipe}
-import refract.textures.sounds.{newer_for, recordings_for}
+import refract.textures.sounds.{has_discs, newer_for, recordings_for}
 import refract.textures.turns.{Turns}
 import std.bytes.{hex}
 import std.env.{args}
@@ -255,6 +255,7 @@ impl joining.Host for Joining {
         if let err(e) = recipe().is_piece(piece, bytes) { fail e.message() }
     }
     fn clouds(self) -> bool { return false }
+    fn knows_players(self) -> bool { return true }
     fn withdraw(mut self, name: String) { panic(name) }
     fn say(mut self, line: String) { self.log.push(line.copy()) }
     fn warn(mut self, line: String) { panic(line) }
@@ -282,7 +283,9 @@ fn join(h: mut Joining, sounds: i32?) {
                 Fetch(url, from, to) => {
                     a.status = 206
                     if let protocol = sounds {
-                        for one in recordings_for(protocol) { if one.from == from and url.ends_with(one.file) { a.sha1 = one.sha1.copy() } }
+                        for discs in [false, true] {
+                            for one in recordings_for(protocol, discs: discs) { if one.from == from and url.ends_with(one.file) { a.sha1 = one.sha1.copy() } }
+                        }
                         for i in from..to { a.data.push(u8.wrap(i)) }
                     } else {
                         a.whole = h.theirs.len()
@@ -380,7 +383,7 @@ fn main() ! Error {
             var s = Joining { disk: disk, theirs: [] }
             gathering.want(mut s, protocol, 0)
             join(mut s, some(protocol))
-            assert(s.served.len() == 1, "{s.log}")
+            assert(s.served.len() == (if has_discs(protocol) { 2 } else { 1 }), "{s.log}")
             disk = s.disk
             print("{disk.of}: sounds in {disk.ticks} ticks\n")
             disk.ticks = 0

@@ -7,6 +7,7 @@ import blocks.{AIMS, AROUND, BLOCKS, DIGS, HALVES, LOOKS, PLANTS, SIGHT, TRIED, 
 import calcite.kit.{to_bytes}
 import clouds
 import memory
+import discs
 import debug.{Debug, Sent, client_fields, quiet_summary, server_fields, summary, trace_line}
 import refract.diag.{loss_name}
 import refract.pipeline.{Atlas, Mode, Output, Translator}
@@ -16,7 +17,7 @@ import refract.steps.s777_778.packs.{ready_message, unlit_message}
 import refract.state.{Bound, State}
 import refract.step.{NO_MEMORY}
 import refract.version.{CONFIGURATION_FROM}
-import refract.wire.{MAX_STRING, Reader, Uuid}
+import refract.wire.{MAX_STRING, Reader, Uuid, Writer}
 import refract.textures.gathering
 import std.nbt.{Tag}
 import textures
@@ -34,6 +35,8 @@ import unsigned
 import wakes
 
 const CURRENT: Connection = Connection { raw: 0x0900000000000000 }
+// The first byte of what is kept of a connection over a restart, if it says whose it is.
+const WHOSE: u8 = 1
 
 /// The plugin API Refract can't do without, 1.26, as plugin.toml asks for it. The pinned SDK (plugin/get-sdk.sh) is of a newer one.
 const NEEDS_MINOR: u32 = 26
@@ -62,6 +65,7 @@ fn load(ctx: u64) -> i32 {
     if let err(e) = textures.start(g, settings) {
         say_global(g, LOG_LEVEL_WARN, "Could not start fetching newer textures ({e.name()})")
     }
+    discs.start(g)
     if let err(e) = sounds.start(g, settings) {
         say_global(g, LOG_LEVEL_WARN, "Could not check for newer sounds ({e.name()})")
     }
@@ -110,6 +114,10 @@ fn call(ctx: u64, kind: u32, target: u64, len: u32) -> i32 {
         if let err(_) = sounds.watch(GlobalCtx { token: ctx }) { return STATUS_OK }
         return STATUS_OK
     }
+    if kind == CALL_KIND_TASK and target == u64(discs.WATCH) {
+        if let err(_) = discs.watch(GlobalCtx { token: ctx }) { return STATUS_OK }
+        return STATUS_OK
+    }
     if kind == CALL_KIND_TASK and target == u64(theirs.WATCH) {
         theirs.watch(GlobalCtx { token: ctx })
         return STATUS_OK
@@ -141,6 +149,8 @@ fn call(ctx: u64, kind: u32, target: u64, len: u32) -> i32 {
             if let err(_) = skins.asked(GlobalCtx { token: ctx }) { return STATUS_OK }
         } else if target == sounds.WANTED {
             if let err(_) = sounds.asked(GlobalCtx { token: ctx }) { return STATUS_OK }
+        } else if target == discs.DISCS {
+            if let err(_) = discs.heard(GlobalCtx { token: ctx }) { return STATUS_OK }
         } else if target == unsigned.REFUSED {
             unsigned.told(GlobalCtx { token: ctx })
         } else if target == lost.LOST {
@@ -188,6 +198,8 @@ struct Session {
     told: bool = false
     // The packs the client had before a restart (`Translator.keep_packs`).
     kept: List<u8> = []
+    // Whether the global part was told that they are on the way in, and not yet that they are in (`discs`).
+    comes: bool = false
     // What the region is asked about blocks.
     asking: Asking = Asking {}
 }
@@ -208,6 +220,38 @@ impl ConnectionFrames for Session {
     }
 }
 
+// What the process after a restart is to know of a connection: whose it is, as the host can't tell in its first frames, and the client's packs.
+fn kept_of(me: Uuid?, packs: List<u8>) -> List<u8> {
+    let who = me else return packs.copy()
+    var w = Writer.new()
+    w.u8(WHOSE)
+    w.uuid(who)
+    w.raw(packs)
+    return w.into_bytes()
+}
+
+// The same read again. What a Refract kept that didn't say whose it is begins with another byte (`refract.kept_packs`).
+fn read_kept(kept: List<u8>) -> (Uuid?, List<u8>) {
+    if kept.is_empty() or kept[0] != WHOSE { return (none, kept.copy()) }
+    var r = Reader.new(kept[1..].copy())
+    let ok(who) = r.uuid() else return (none, [])
+    return (some(who), r.rest())
+}
+
+@test
+fn whose_connection_it_is_goes_over_a_restart_with_the_packs() {
+    let me = Uuid { most: 5, least: -6 }
+    for text in ["", "Qab"] {
+        let packs = text.to_bytes()
+        let (who, rest) = read_kept(kept_of(some(me), packs))
+        assert(who == some(me) and rest == packs)
+        let (nobody, all) = read_kept(kept_of(none, packs))
+        assert(nobody == none and all == packs)
+    }
+    let (nobody, nothing) = read_kept([WHOSE, 1, 2])
+    assert(nobody == none and nothing.is_empty())
+}
+
 // Who plays on this connection, or none if the host can't tell.
 fn playing(net: NetCtx) -> Uuid? {
     let ok(player) = net.connection_player(CURRENT) else return none
@@ -223,7 +267,9 @@ impl Session {
             let kept = try net.connection_state_read(CURRENT)
             if kept.len() < 2 { fail invalid() }
             self.protocol = (i32(kept[0]) << 8) | i32(kept[1])
-            self.kept = kept[2..]
+            let (who, packs) = read_kept(kept[2..].copy())
+            self.me = who
+            self.kept = packs
             try net.connection_state_write(CURRENT, [])
             if state != PROTOCOL_STATE_STATUS {
                 self.settings = some(Settings.read(match net.config_read() { ok(text) => text, err(_) => String() }))
@@ -254,15 +300,19 @@ impl Session {
             var t = made
             if not t.stubs().is_empty() { fail invalid() }
             var settings = self.settings.take() ?? Settings.defaults()
-            textures.find(net, CURRENT, self.protocol, mut settings)
-            settings.joined = joined.for_client(net, CURRENT, self.protocol, settings)
-            sounds.find(net, CURRENT, self.protocol, mut settings)
             if state == PROTOCOL_STATE_PLAY {
                 // One who was here before a restart said no name to this process, and no login told who they are.
                 self.debug = Debug.of(settings, self.player)
-                self.me = playing(net)
+                self.me = self.me ?? playing(net)
             }
             settings.me = self.me
+            textures.find(net, CURRENT, self.protocol, mut settings)
+            settings.joined = joined.for_client(net, CURRENT, self.protocol, settings)
+            sounds.find(net, CURRENT, self.protocol, mut settings)
+            if sounds.wanted_by(settings) and (settings.pack_coming or not settings.pack_url.is_empty()) {
+                self.comes = true
+                discs.comes(net, CURRENT)
+            }
             t.configure(settings)
             if self.debug.on { t.diagnose() }
             if state == PROTOCOL_STATE_PLAY {
@@ -289,7 +339,11 @@ impl Session {
         if let t = mut self.translator {
             self.problems += try relay(net, mut t, mut self.output, mut self.debug, mut self.lost, mut self.asking, self.player, self.protocol, direction, packet)
             // Calcite hands this to the process after a restart (`claim`).
-            if let packs = t.packs_kept() { try net.connection_state_write(CURRENT, packs) }
+            if let packs = t.packs_kept() { try net.connection_state_write(CURRENT, kept_of(self.me, packs)) }
+            if self.comes and state == PROTOCOL_STATE_PLAY and not t.holding() {
+                self.comes = false
+                discs.is_in(net, CURRENT)
+            }
         }
     }
 
@@ -434,6 +488,7 @@ fn relay(net: NetCtx, t: mut Translator, out: mut Output, dbg: mut Debug, told: 
         try emit(net, protocol, out, mut asking, direction, true)
     }
     if out.chat_refused { unsigned.tell(net) }
+    if let gone = out.discs { if let me = t.settings().value.me { discs.want(net, CURRENT, me, protocol, gone) } }
     if out.awaits and not textures.await_pack(net, CURRENT, protocol) {
         _ = t.clientbound(i32.wrap(memory.custom_payload()), ready_message(String()), mut out)
         try emit(net, protocol, out, mut asking, direction, true)
@@ -634,8 +689,16 @@ fn emit(net: NetCtx, protocol: i32, out: Output, asking: mut Asking, direction: 
 
 @test
 fn every_kind_of_message_has_a_channel_of_its_own() {
-    let channels = [BLOCKS, AROUND, DIGS, SIGHT, LOOKS, HALVES, TRIED, PLANTS, AIMS, springs.SPRINGS, memory.REMEMBERS, sounds.WANTED, theirs.ASKED, textures.WAITS, unsigned.REFUSED, lost.LOST, sheets.ASKED, skins.ASKED, wakes.WAKES]
+    let channels = [BLOCKS, AROUND, DIGS, SIGHT, LOOKS, HALVES, TRIED, PLANTS, AIMS, springs.SPRINGS, memory.REMEMBERS, sounds.WANTED, discs.DISCS, theirs.ASKED, textures.WAITS, unsigned.REFUSED, lost.LOST, sheets.ASKED, skins.ASKED, wakes.WAKES]
     for i in 0usize..channels.len() {
         for j in 0usize..i { assert(channels[i] != channels[j], "{channels[i]} is taken twice") }
+    }
+}
+
+@test
+fn every_call_back_has_a_number_of_its_own() {
+    let numbers = [textures.WATCH, joined.WATCH, sounds.WATCH, discs.WATCH, theirs.WATCH, skins.WATCH, skins.TOLD, sheets.READ, springs.SHOW, wakes.WAKE]
+    for i in 0usize..numbers.len() {
+        for j in 0usize..i { assert(numbers[i] != numbers[j], "{numbers[i]} is taken twice") }
     }
 }
