@@ -1698,7 +1698,7 @@ and honeycomb on copper, each with a torch in the other hand and without. The to
 A game can also know a block and think that it can't go where it is clicked. Then it tells the server of the click, plays nothing and leaves the arm still (`BlockItem.place` and `Minecraft.startUseItem`, 1.14.4 to 1.21.4 jars), and up to 1.12.2 it doesn't even
 tell. Pale moss is wool to 1.13 to 1.21.1, where no flower grows, so a flower on it came without a sound and without a swing. The game sends its swing right behind a click that did something, so the module waits two ticks for that and
 then has the client hear the block and move the arm. The stage `other-hand` has a flower on pale moss, and `a-flower-the-game-doubts.json` is for Mojang's own game. The plants that go down at the click with the pack are in the stage too, and Mojang's own game has
-`plants-by-hand.json`, also for where it puts down what the server doesn't allow, and `plants-a-server-refuses.json` for a place where nobody may build.
+`plants-by-hand.json` from 1.19.4 on and `spikes-and-plants-by-hand.json` from 1.16 to 1.19.3, both also for where it puts down what the server doesn't allow, and `plants-a-server-refuses.json` for a place where nobody may build.
 
 Up to 1.19.2 a sound that goes with a mob is put where the mob is, and what a mob is heard doing by a number of the server's needs the recordings (`engine/voices.calx`). The check gives every client each of the 2,049 sounds with a copper golem
 and fails unless it hears what it does for that sound at a place, with the pack and without. It has fangs snap, a sniffer dig, an armadillo peek and a totem save somebody (`tests/harness/lib/mob-voices.js`). What goes by the clock is
