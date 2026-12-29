@@ -535,14 +535,19 @@ impl Charges {
     fn faces(self, c: Charge, now: i64, out: mut List<Drawn>) {
         let by = TURNS * f64.nearest(now - c.came + FACES_IN)
         for (part, yaw) in [(WIND, -by), (WIND_ACROSS, -by), (CORE, by), (CORE_ACROSS, by)] {
-            var w = Writer.new()
-            w.varint(c.first + part)
-            w.u8(degrees_to_angle(f32.nearest(yaw - (yaw / 360.0).floor() * 360.0)))
-            w.u8(0)
-            w.bool(false)
-            out.push(Drawn { id: self.look, body: w.into_bytes() })
+            out.push(Drawn { id: self.look, body: facing(c.first + part, yaw) })
         }
     }
+}
+
+/// `entity_look` of who is in the air and looks `yaw` degrees around and straight ahead. A server from 26.3 on says first whether it stands on the ground, and behind that how it looks (`steps.s776_777`).
+pub fn facing(id: i32, yaw: f64) -> List<u8> {
+    var w = Writer.new()
+    w.varint(id)
+    w.bool(false)
+    w.u8(degrees_to_angle(f32.nearest(yaw - (yaw / 360.0).floor() * 360.0)))
+    w.u8(0)
+    return w.into_bytes()
 }
 
 // What comes behind a UUID.

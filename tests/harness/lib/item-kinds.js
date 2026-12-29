@@ -67,6 +67,8 @@ export function use (name, protocol) {
   if (name === 'map') return 'fill'
   if (/_spawn_egg$/.test(name)) return 'spawn'
   if (/_(boat|raft)$/.test(name) || name === 'lily_pad' || name === 'frogspawn') return 'put on water'
+  // It comes out on whatever block is clicked, and there is no water in it (`MobBucketItem.emptyContents`, 26.4.1 jar).
+  if (name === 'sulfur_cube_bucket') return 'let out'
   if (/(^|_)bucket$/.test(name) && name !== 'milk_bucket') return 'pour or fill'
   if (name === 'glass_bottle') return 'fill'
   if (fact.slot && ['head', 'chest', 'legs', 'feet'].includes(fact.slot) && fact.swaps !== false && !fact.block) return `wear: ${fact.slot}`

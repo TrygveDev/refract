@@ -61,6 +61,9 @@ import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
 pub fn is_spear(item: i32) -> bool { return item >= FIRST_SPEAR and item <= LAST_SPEAR }
 
+/// Whether `item` may be another one at hand as long as the player rides (`textures.looks.GUARD`): a spear, or wolf armor.
+pub fn turns_on_a_mount(item: i32) -> bool { return is_spear(item) or item == WOLF_ARMOR }
+
 // The component `consumable` of a spear that is held up.
 fn held_up() -> Writer {
     var w = Writer.new()
@@ -98,6 +101,7 @@ const TOOLTIP_DISPLAY: i32 = 18
 /// The spears, wood to netherite (registry report).
 const FIRST_SPEAR: i32 = 1472
 const LAST_SPEAR: i32 = 1478
+const WOLF_ARMOR: i32 = 1027
 /// The games in which a stack can say itself how it is used, and that don't know a spear: 1.21.2 to 1.21.10. What a spear in a hand is there says that it is held up like a shield (`ItemUseAnimation.BLOCK`), for an
 /// hour, as nobody may be seen to finish. Of the ways these games have that is closest to the arm of 1.21.11 (`SpearAnimations.thirdPersonHandUse`): raised 54 degrees and not 44, along the look.
 const HOLDS_FROM: i32 = 768

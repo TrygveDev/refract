@@ -21,54 +21,54 @@ This tells us what reaches the game. It cannot tell us what happens on screen. S
 
 | Version | Not in that game | Used alike | With the pack | On a mount | Broken | Another kind | Block or item | Held back | Used another way | Stack size | Durability | Material | Known word in English | Changed on the way back |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1.8 to 1.8.9 | 1135 | 1515 | 1515 | 0 | 0 | 161 | 106 | 0 | 29 | 51 | 1 | 183 | 2 | 0 of 31102 |
-| 1.9 | 1105 | 1525 | 1301 | 0 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 189 | 3 | 0 of 31102 |
-| 1.9.1 | 1105 | 1525 | 1301 | 0 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 189 | 3 | 0 of 31102 |
-| 1.9.2 | 1105 | 1525 | 1301 | 0 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 189 | 3 | 0 of 31102 |
-| 1.9.3 to 1.9.4 | 1105 | 1525 | 1301 | 0 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 189 | 3 | 0 of 31102 |
-| 1.10 to 1.10.2 | 1098 | 1525 | 1303 | 0 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 188 | 2 | 0 of 31102 |
-| 1.11 | 1066 | 1542 | 1335 | 0 | 0 | 131 | 97 | 0 | 28 | 34 | 1 | 188 | 3 | 0 of 31102 |
-| 1.11.1 to 1.11.2 | 1065 | 1542 | 1335 | 0 | 0 | 131 | 97 | 0 | 28 | 34 | 1 | 188 | 3 | 0 of 31102 |
-| 1.12 | 1000 | 1543 | 1337 | 0 | 0 | 131 | 97 | 0 | 27 | 34 | 1 | 137 | 3 | 0 of 31102 |
-| 1.12.1 | 1000 | 1543 | 1337 | 0 | 0 | 131 | 97 | 0 | 27 | 34 | 1 | 137 | 3 | 0 of 31102 |
-| 1.12.2 | 1000 | 1543 | 1337 | 0 | 0 | 131 | 97 | 0 | 27 | 34 | 1 | 137 | 3 | 0 of 31102 |
-| 1.13 | 901 | 1565 | 1381 | 0 | 0 | 111 | 77 | 0 | 26 | 33 | 1 | 134 | 0 | 0 of 31102 |
-| 1.13.1 | 896 | 1565 | 1386 | 0 | 0 | 111 | 77 | 0 | 26 | 33 | 1 | 134 | 0 | 0 of 31102 |
-| 1.13.2 | 896 | 1565 | 1386 | 0 | 0 | 111 | 77 | 0 | 26 | 33 | 1 | 134 | 0 | 0 of 31102 |
-| 1.14 | 809 | 1588 | 1602 | 7 | 0 | 94 | 64 | 0 | 26 | 23 | 1 | 132 | 3 | 0 of 31102 |
-| 1.14.1 | 809 | 1588 | 1602 | 7 | 0 | 94 | 64 | 0 | 26 | 23 | 1 | 132 | 3 | 0 of 31102 |
-| 1.14.2 | 809 | 1588 | 1602 | 7 | 0 | 94 | 64 | 0 | 26 | 23 | 1 | 132 | 3 | 0 of 31102 |
-| 1.14.3 | 809 | 1588 | 1602 | 7 | 0 | 94 | 64 | 0 | 26 | 23 | 1 | 132 | 3 | 0 of 31102 |
-| 1.14.4 | 809 | 1588 | 1602 | 7 | 0 | 94 | 64 | 0 | 26 | 23 | 1 | 132 | 3 | 0 of 31102 |
-| 1.15 | 802 | 1589 | 1603 | 7 | 0 | 94 | 64 | 0 | 26 | 22 | 1 | 131 | 3 | 0 of 31102 |
-| 1.15.1 | 802 | 1589 | 1603 | 7 | 0 | 94 | 64 | 0 | 26 | 22 | 1 | 131 | 3 | 0 of 31102 |
-| 1.15.2 | 802 | 1589 | 1603 | 7 | 0 | 94 | 64 | 0 | 26 | 22 | 1 | 131 | 3 | 0 of 31102 |
-| 1.16 | 711 | 1595 | 1609 | 7 | 0 | 79 | 58 | 0 | 26 | 22 | 1 | 121 | 2 | 0 of 31102 |
-| 1.16.1 | 711 | 1595 | 1609 | 7 | 0 | 79 | 58 | 0 | 26 | 22 | 1 | 121 | 2 | 0 of 31102 |
-| 1.16.2 | 710 | 1595 | 1609 | 7 | 0 | 79 | 58 | 0 | 26 | 22 | 1 | 121 | 2 | 0 of 31102 |
-| 1.16.3 | 710 | 1595 | 1609 | 7 | 0 | 79 | 58 | 0 | 26 | 22 | 1 | 121 | 2 | 0 of 31102 |
-| 1.16.4 to 1.16.5 | 710 | 1595 | 1609 | 7 | 0 | 79 | 58 | 0 | 26 | 22 | 1 | 121 | 2 | 0 of 31102 |
-| 1.17 | 586 | 1646 | 1660 | 7 | 0 | 30 | 26 | 0 | 9 | 20 | 1 | 108 | 2 | 0 of 31102 |
-| 1.17.1 | 586 | 1646 | 1660 | 7 | 0 | 30 | 26 | 0 | 9 | 20 | 1 | 108 | 2 | 0 of 31102 |
-| 1.18 to 1.18.1 | 585 | 1646 | 1660 | 7 | 0 | 30 | 26 | 0 | 9 | 20 | 1 | 108 | 2 | 0 of 31102 |
-| 1.18.2 | 585 | 1646 | 1660 | 7 | 0 | 30 | 26 | 0 | 9 | 20 | 1 | 108 | 2 | 0 of 31102 |
-| 1.19 | 534 | 1648 | 1663 | 7 | 0 | 28 | 25 | 0 | 8 | 19 | 1 | 97 | 2 | 0 of 31102 |
-| 1.19.1 to 1.19.2 | 534 | 1648 | 1663 | 7 | 0 | 28 | 25 | 0 | 8 | 19 | 1 | 97 | 2 | 0 of 31102 |
-| 1.19.3 | 500 | 1648 | 1664 | 7 | 0 | 28 | 25 | 0 | 8 | 19 | 1 | 97 | 2 | 0 of 31102 |
-| 1.19.4 | 458 | 1650 | 1671 | 7 | 0 | 26 | 24 | 0 | 7 | 19 | 1 | 92 | 9 | 0 of 31102 |
-| 1.20 to 1.20.1 | 431 | 1650 | 1671 | 7 | 0 | 26 | 24 | 0 | 7 | 19 | 1 | 90 | 4 | 0 of 31102 |
-| 1.20.2 | 431 | 1650 | 1671 | 7 | 0 | 26 | 24 | 0 | 7 | 19 | 1 | 90 | 4 | 0 of 31102 |
-| 1.20.3 to 1.20.4 | 374 | 1650 | 1671 | 7 | 0 | 26 | 24 | 0 | 7 | 19 | 1 | 65 | 4 | 0 of 31102 |
-| 1.20.5 to 1.20.6 | 356 | 1654 | 1675 | 7 | 0 | 26 | 24 | 0 | 7 | 0 | 0 | 64 | 0 | 0 of 31102 |
-| 1.21 to 1.21.1 | 353 | 1654 | 1675 | 7 | 0 | 26 | 24 | 0 | 7 | 0 | 0 | 64 | 0 | 0 of 31102 |
-| 1.21.2 to 1.21.3 | 311 | 1655 | 1675 | 7 | 0 | 25 | 23 | 0 | 7 | 0 | 0 | 57 | 0 | 0 of 31102 |
-| 1.21.4 | 301 | 1656 | 1676 | 7 | 0 | 24 | 22 | 0 | 7 | 0 | 0 | 56 | 0 | 0 of 31102 |
-| 1.21.5 | 290 | 1661 | 1678 | 7 | 0 | 19 | 17 | 0 | 7 | 0 | 0 | 56 | 0 | 0 of 31102 |
-| 1.21.6 | 271 | 1661 | 1678 | 7 | 0 | 19 | 17 | 0 | 7 | 0 | 0 | 55 | 0 | 0 of 31102 |
-| 1.21.7 to 1.21.8 | 270 | 1661 | 1678 | 7 | 0 | 19 | 17 | 0 | 7 | 0 | 0 | 55 | 0 | 0 of 31102 |
-| 1.21.9 to 1.21.10 | 198 | 1661 | 1678 | 7 | 0 | 19 | 17 | 0 | 7 | 0 | 0 | 47 | 0 | 0 of 31102 |
-| 1.21.11 | 181 | 1668 | 1685 | 0 | 0 | 19 | 17 | 0 | 0 | 0 | 0 | 47 | 0 | 0 of 31102 |
-| 26.1 to 26.1.2 | 180 | 1668 | 1685 | 0 | 0 | 19 | 17 | 0 | 0 | 0 | 0 | 47 | 0 | 0 of 31102 |
+| 1.8 to 1.8.9 | 1135 | 1515 | 1515 | 0 | 0 | 161 | 106 | 0 | 30 | 51 | 1 | 183 | 2 | 0 of 31102 |
+| 1.9 | 1105 | 1525 | 1301 | 0 | 0 | 150 | 97 | 0 | 29 | 51 | 1 | 189 | 3 | 0 of 31102 |
+| 1.9.1 | 1105 | 1525 | 1301 | 0 | 0 | 150 | 97 | 0 | 29 | 51 | 1 | 189 | 3 | 0 of 31102 |
+| 1.9.2 | 1105 | 1525 | 1301 | 0 | 0 | 150 | 97 | 0 | 29 | 51 | 1 | 189 | 3 | 0 of 31102 |
+| 1.9.3 to 1.9.4 | 1105 | 1525 | 1301 | 0 | 0 | 150 | 97 | 0 | 29 | 51 | 1 | 189 | 3 | 0 of 31102 |
+| 1.10 to 1.10.2 | 1098 | 1525 | 1303 | 0 | 0 | 150 | 97 | 0 | 29 | 51 | 1 | 188 | 2 | 0 of 31102 |
+| 1.11 | 1066 | 1542 | 1335 | 0 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 188 | 3 | 0 of 31102 |
+| 1.11.1 to 1.11.2 | 1065 | 1542 | 1335 | 0 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 188 | 3 | 0 of 31102 |
+| 1.12 | 1000 | 1543 | 1337 | 0 | 0 | 131 | 97 | 0 | 28 | 34 | 1 | 137 | 3 | 0 of 31102 |
+| 1.12.1 | 1000 | 1543 | 1337 | 0 | 0 | 131 | 97 | 0 | 28 | 34 | 1 | 137 | 3 | 0 of 31102 |
+| 1.12.2 | 1000 | 1543 | 1337 | 0 | 0 | 131 | 97 | 0 | 28 | 34 | 1 | 137 | 3 | 0 of 31102 |
+| 1.13 | 901 | 1565 | 1381 | 0 | 0 | 111 | 77 | 0 | 27 | 33 | 1 | 134 | 0 | 0 of 31102 |
+| 1.13.1 | 896 | 1565 | 1386 | 0 | 0 | 111 | 77 | 0 | 27 | 33 | 1 | 134 | 0 | 0 of 31102 |
+| 1.13.2 | 896 | 1565 | 1386 | 0 | 0 | 111 | 77 | 0 | 27 | 33 | 1 | 134 | 0 | 0 of 31102 |
+| 1.14 | 809 | 1588 | 1603 | 7 | 0 | 94 | 64 | 0 | 27 | 23 | 1 | 132 | 3 | 0 of 31102 |
+| 1.14.1 | 809 | 1588 | 1603 | 7 | 0 | 94 | 64 | 0 | 27 | 23 | 1 | 132 | 3 | 0 of 31102 |
+| 1.14.2 | 809 | 1588 | 1603 | 7 | 0 | 94 | 64 | 0 | 27 | 23 | 1 | 132 | 3 | 0 of 31102 |
+| 1.14.3 | 809 | 1588 | 1603 | 7 | 0 | 94 | 64 | 0 | 27 | 23 | 1 | 132 | 3 | 0 of 31102 |
+| 1.14.4 | 809 | 1588 | 1603 | 7 | 0 | 94 | 64 | 0 | 27 | 23 | 1 | 132 | 3 | 0 of 31102 |
+| 1.15 | 802 | 1589 | 1604 | 7 | 0 | 94 | 64 | 0 | 27 | 22 | 1 | 131 | 3 | 0 of 31102 |
+| 1.15.1 | 802 | 1589 | 1604 | 7 | 0 | 94 | 64 | 0 | 27 | 22 | 1 | 131 | 3 | 0 of 31102 |
+| 1.15.2 | 802 | 1589 | 1604 | 7 | 0 | 94 | 64 | 0 | 27 | 22 | 1 | 131 | 3 | 0 of 31102 |
+| 1.16 | 711 | 1595 | 1611 | 7 | 0 | 79 | 58 | 0 | 27 | 22 | 1 | 121 | 2 | 0 of 31102 |
+| 1.16.1 | 711 | 1595 | 1611 | 7 | 0 | 79 | 58 | 0 | 27 | 22 | 1 | 121 | 2 | 0 of 31102 |
+| 1.16.2 | 710 | 1595 | 1611 | 7 | 0 | 79 | 58 | 0 | 27 | 22 | 1 | 121 | 2 | 0 of 31102 |
+| 1.16.3 | 710 | 1595 | 1611 | 7 | 0 | 79 | 58 | 0 | 27 | 22 | 1 | 121 | 2 | 0 of 31102 |
+| 1.16.4 to 1.16.5 | 710 | 1595 | 1611 | 7 | 0 | 79 | 58 | 0 | 27 | 22 | 1 | 121 | 2 | 0 of 31102 |
+| 1.17 | 586 | 1646 | 1662 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
+| 1.17.1 | 586 | 1646 | 1662 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
+| 1.18 to 1.18.1 | 585 | 1646 | 1662 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
+| 1.18.2 | 585 | 1646 | 1662 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
+| 1.19 | 534 | 1648 | 1665 | 7 | 0 | 28 | 25 | 0 | 9 | 19 | 1 | 97 | 2 | 0 of 31102 |
+| 1.19.1 to 1.19.2 | 534 | 1648 | 1665 | 7 | 0 | 28 | 25 | 0 | 9 | 19 | 1 | 97 | 2 | 0 of 31102 |
+| 1.19.3 | 500 | 1648 | 1666 | 7 | 0 | 28 | 25 | 0 | 9 | 19 | 1 | 97 | 2 | 0 of 31102 |
+| 1.19.4 | 458 | 1650 | 1673 | 7 | 0 | 26 | 24 | 0 | 8 | 19 | 1 | 92 | 9 | 0 of 31102 |
+| 1.20 to 1.20.1 | 431 | 1650 | 1673 | 7 | 0 | 26 | 24 | 0 | 8 | 19 | 1 | 90 | 4 | 0 of 31102 |
+| 1.20.2 | 431 | 1650 | 1673 | 7 | 0 | 26 | 24 | 0 | 8 | 19 | 1 | 90 | 4 | 0 of 31102 |
+| 1.20.3 to 1.20.4 | 374 | 1650 | 1673 | 7 | 0 | 26 | 24 | 0 | 8 | 19 | 1 | 65 | 4 | 0 of 31102 |
+| 1.20.5 to 1.20.6 | 356 | 1653 | 1675 | 7 | 0 | 26 | 24 | 0 | 8 | 0 | 0 | 64 | 0 | 0 of 31102 |
+| 1.21 to 1.21.1 | 353 | 1653 | 1675 | 7 | 0 | 26 | 24 | 0 | 8 | 0 | 0 | 64 | 0 | 0 of 31102 |
+| 1.21.2 to 1.21.3 | 311 | 1654 | 1675 | 7 | 0 | 25 | 23 | 0 | 8 | 0 | 0 | 57 | 0 | 0 of 31102 |
+| 1.21.4 | 301 | 1655 | 1676 | 7 | 0 | 24 | 22 | 0 | 8 | 0 | 0 | 56 | 0 | 0 of 31102 |
+| 1.21.5 | 290 | 1660 | 1678 | 7 | 0 | 19 | 17 | 0 | 8 | 0 | 0 | 56 | 0 | 0 of 31102 |
+| 1.21.6 | 271 | 1660 | 1678 | 7 | 0 | 19 | 17 | 0 | 8 | 0 | 0 | 55 | 0 | 0 of 31102 |
+| 1.21.7 to 1.21.8 | 270 | 1660 | 1678 | 7 | 0 | 19 | 17 | 0 | 8 | 0 | 0 | 55 | 0 | 0 of 31102 |
+| 1.21.9 to 1.21.10 | 198 | 1660 | 1678 | 7 | 0 | 19 | 17 | 0 | 8 | 0 | 0 | 47 | 0 | 0 of 31102 |
+| 1.21.11 | 181 | 1667 | 1685 | 0 | 0 | 19 | 17 | 0 | 1 | 0 | 0 | 47 | 0 | 0 of 31102 |
+| 26.1 to 26.1.2 | 180 | 1667 | 1685 | 0 | 0 | 19 | 17 | 0 | 1 | 0 | 0 | 47 | 0 | 0 of 31102 |
 | 26.2 | 149 | 1668 | 1685 | 0 | 0 | 19 | 17 | 0 | 0 | 0 | 0 | 47 | 0 | 0 of 31102 |
 | 26.3 | 28 | 1685 | 1685 | 0 | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 0 of 31102 |
 | 26.4 | 0 | 1685 | 1685 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 of 31102 |
@@ -191,6 +191,7 @@ What happens in your game when you hold the use button.
 | Items | What | Shown as | Versions | Why |
 |---|---|---|---|---|
 | `bundle`, `*_bundle` (16) | can't empty | `saddle` | 1.8 to 1.16.5 | The game repeats the use while the button is down, and the server hears when it is let go. |
+| `sulfur_cube_bucket` | let out as pour or fill | `bucket` | 1.8 to 26.1.2 | An empty bucket takes up water it is clicked on, until the server answers. With the pack it is a boat, which only swings the arm. |
 | `diamond_spear` | can't charge | `diamond_sword` | 1.9 to 1.21.10 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so on foot nothing the game itself holds up would do. |
 | `golden_spear` | can't charge | `golden_sword` | 1.9 to 1.21.10 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so on foot nothing the game itself holds up would do. |
 | `iron_spear` | can't charge | `iron_sword` | 1.9 to 1.21.10 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so on foot nothing the game itself holds up would do. |
@@ -221,10 +222,10 @@ Your game limits the stack to what the stand-in allows.
 | `*_cushion` (16) | 16 as 64 | `*_carpet` | 1.8 to 1.20.4 | Nothing colored has a limit of 16. The server takes the rest back. With the pack it is an armor stand from 1.14 on, which has that limit. |
 | `flower_banner_pattern`, `creeper_banner_pattern`, `skull_banner_pattern`, `mojang_banner_pattern`, `globe_banner_pattern`, `piglin_banner_pattern`, `flow_banner_pattern`, `guster_banner_pattern`, `field_masoned_banner_pattern`, `bordure_indented_banner_pattern` | 1 as 64 | `paper` | 1.8 to 1.13.2 | Nothing like paper has a limit of one then. The server doesn't let two of them stay together. |
 | `shulker_box`, `*_shulker_box` (16) | 1 as 64 | `*_terracotta` | 1.8 to 1.10.2 | No block of the time has a limit of one. The server doesn't let two of them stay together. |
-| `sulfur_cube_bucket` | 1 as 16 | `bucket` | 1.8 to 1.20.4 | Every other bucket pours something out or is drunk. |
+| `sulfur_cube_bucket` | 1 as 16 | `bucket` | 1.8 to 1.20.4 | Every other bucket pours something out or is drunk. With the pack a sulfur cube's is a boat. |
 | `straw_bed` | 16 as 1 | `*_bed` | 1.8 to 1.20.4 | No other bed stacks. |
 | `goat_horn` | 1 as 64 | `bone` | 1.8 to 1.18.2 | What has a limit of one then is a tool, is worn, or is ridden. The server doesn't let two of them stay together. |
-| `powder_snow_bucket` | 1 as 16 | `bucket` | 1.8 to 1.16.5 | Every other bucket pours something out or is drunk. |
+| `powder_snow_bucket` | 1 as 16 | `bucket` | 1.8 to 1.16.5 | Every other bucket pours something out or is drunk. With the pack a sulfur cube's is a boat. |
 | `spyglass` | 1 as 64 | `compass` | 1.8 to 1.16.5 | What has a limit of one then is a tool, is worn, or is ridden. The server doesn't let two of them stay together. |
 | `honey_bottle` | 16 as 1 | `potion` | 1.8 to 1.14.4 | Nothing else that is drunk has a higher limit then. What the server gives stays together. |
 | `ominous_bottle` | 64 as 1 | `potion` | 1.8 to 1.14.4 | Nothing else that is drunk has a higher limit then. What the server gives stays together. |
@@ -237,7 +238,7 @@ Does the item have a durability bar? Does its length match when the item is new,
 
 | Items | What | Shown as | Versions | Why |
 |---|---|---|---|---|
-| `wolf_armor` | no durability bar | `iron_horse_armor` | 1.8 to 1.20.4 | No animal's armor wears out then, and what does is a tool or worn by the player. |
+| `wolf_armor` | no durability bar | `iron_horse_armor` | 1.8 to 1.20.4 | No animal's armor wears out then, and what does is a tool or worn by the player. With the pack it is a warped fungus on a stick from 1.16 on, but not while you ride. |
 
 ### Another material
 
@@ -442,10 +443,12 @@ These items work like the original only with the pack.
 | `*_cushion` (16) | an item as a block, 16 as 64 | 1.14 to 1.20.4 |
 | `*_cushion` (16) | an item as a block | 1.20.5 to 26.2 |
 | `spyglass`, `flower_banner_pattern`, `creeper_banner_pattern`, `skull_banner_pattern`, `mojang_banner_pattern`, `globe_banner_pattern`, `piglin_banner_pattern`, `flow_banner_pattern`, `guster_banner_pattern`, `field_masoned_banner_pattern`, `bordure_indented_banner_pattern` | 1 as 64 | 1.9 to 1.13.2 |
+| `wolf_armor` | no durability bar | 1.9 to 1.13.2, 1.16 to 1.20.4 |
 | `short_dry_grass`, `tall_dry_grass`, `cactus_flower` | a block as an item | 1.19.4 to 1.21.4 |
+| `sulfur_cube_bucket` | let out as pour or fill, 1 as 16 | 1.14 to 1.20.4 |
 | `shelf_mushroom` | a block as an item | 1.19.3 to 26.2 |
-| `wolf_armor` | no durability bar | 1.9 to 1.13.2 |
 | `debug_stick` | 1 as 64 | 1.9 to 1.12.2 |
+| `sulfur_cube_bucket` | let out as pour or fill | 1.20.5 to 26.1.2 |
 | `pale_hanging_moss` | a block as an item | 1.19.4 to 1.21.1 |
 
 ## Used like the original on a mount
@@ -471,9 +474,7 @@ Some of these are the best your version can do. [What isn't counted](COMPATIBILI
 | `wildflowers`, `leaf_litter` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.21.4 |
 | `warped_fungus`, `crimson_roots`, `warped_roots`, `nether_sprouts`, `weeping_vines`, `twisting_vines` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.15.2 |
 | `resin_clump` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.21.3 |
-| `sulfur_cube_bucket` | Another stack size | 1 as 16 | 1.14 to 1.20.4 |
 | `straw_bed` | Another stack size | 16 as 1 | 1.14 to 1.20.4 |
-| `wolf_armor` | Durability | no durability bar | 1.14 to 1.20.4 |
 | `brush` | Used another way | can't brush | 1.14 to 1.19.3 |
 | `shelf_mushroom` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.19.2 |
 | `ominous_bottle` | Another stack size | 64 as 16 | 1.15 to 1.20.4 |
@@ -482,6 +483,7 @@ Some of these are the best your version can do. [What isn't counted](COMPATIBILI
 | `goat_horn` | Used another way, Another stack size | can't blow, 1 as 64 | 1.14 to 1.18.2 |
 | `powder_snow_bucket` | Another stack size | 1 as 16 | 1.14 to 1.16.5 |
 | `spyglass` | Another stack size | 1 as 64 | 1.14 to 1.16.5 |
+| `wolf_armor` | Durability | no durability bar | 1.14 to 1.15.2 |
 | `honey_bottle` | Another stack size | 16 as 1 | 1.14 to 1.14.4 |
 | `ominous_bottle` | Another stack size | 64 as 1 | 1.14 to 1.14.4 |
 

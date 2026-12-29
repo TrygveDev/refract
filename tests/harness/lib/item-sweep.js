@@ -366,6 +366,9 @@ const NEAR = {
 /** A game without a spyglass zooms all the same, because Refract has it do so (`engine/spyglass.calx`). */
 const looksThrough = (item, protocol) => item === 'spyglass' && protocol < 755
 
+/** Whether what is let out of a bucket goes as a boat, which is put down on a block too. The arm swings at the click, and the server says what is there. */
+const letsOut = (does, seems) => does === 'let out' && seems === 'put on water'
+
 /** Whether a game that has `stack`, a `shown`, holds that up before the player for as long as the button is down, and says when it is let go: a shield, and from 1.21.2 on what says so itself for a minute or more. */
 const heldUp = (shown, stack) => shown === 'shield' || Boolean(stack.components?.some(({ type, data }) => type === 'consumable' && data.animation === 'block' && data.consume_seconds >= 60))
 
@@ -383,7 +386,7 @@ export function differences (item, shown, protocol, limit, lasts = false, raised
   const needs = heldBack(item, shown, protocol)
   if (needs) out.push(['held back', `needs ${needs}`])
   const [does, seems] = [use(item, protocol), use(shown, protocol)]
-  if (does !== seems && !looksThrough(item, protocol) && !(does === 'charge' && raised)) {
+  if (does !== seems && !looksThrough(item, protocol) && !letsOut(does, seems) && !(does === 'charge' && raised)) {
     if (HELD.has(seems) && !HELD.has(does)) out.push(['use', `${seems} for nothing (${does ?? 'no use'})`])
     else if (HELD.has(does) && !HELD.has(seems)) out.push(['use', `can't ${does}`])
     else out.push(['use', `${does ?? 'nothing'} as ${seems ?? 'nothing'}`])

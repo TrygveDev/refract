@@ -1,5 +1,6 @@
 // Blocks and items on show. From 1.19.4 on the client has block and item displays. An older one sees a stand,
-// invisible and without a size, that wears the block, or a dropped item that rides one.
+// invisible and without a size, that wears the block. It wears a flat item too from 1.16.2 on. Before, and where the item is to face the player,
+// a snowball with its picture rides the stand, and up to 1.13.2 a dropped item. One that shines by itself is worn from 1.9 on, by a stand that burns.
 import { HOME } from '../context.js'
 import { listen } from '../entities.js'
 import { seats } from './riders.js'
@@ -7,7 +8,9 @@ import { seats } from './riders.js'
 /** How high the middle of what a stand wears is above its feet, and of what a small one wears. */
 const WORN = 1.6885
 const WORN_SMALL = 0.90075
-/** How far below an item display that lies on a block the stand is that its dropped item rides: high enough for the item to be lit from the block it is in. */
+/** How far above the feet of a stand the middle of a flat item is that it wears, and how far before them. */
+const WORN_FLAT = [2.1963, 0.2734]
+/** How far below an item display that lies on a block the stand is that its dropped or thrown item rides: high enough for the item to be lit from the block it is in. */
 const BELOW = 0.1725
 const NEAR = 0.05
 
@@ -71,13 +74,32 @@ export default {
       await expect('both removed', [])
 
       const then = Date.now()
-      await server.order(`summon item_display ${x} ${y} ${z} {Tags:["show"],item:{id:"minecraft:diamond",count:1}}`)
-      const riding = () => {
+      /** How the client shows the diamond now: `worn`, or as the `dropped` or `thrown` one that rides the stand. */
+      const how = () => {
         const seated = seats(all())
-        return stands().find(e => Math.abs(e.position.y - client.lift + BELOW - y) < NEAR && [...seated].some(([rider, mount]) => mount === e.id && /^item(_stack)?$/i.test(client.bot.entities[rider]?.name)))
+        const on = heads(all(), protocol)
+        for (const e of stands()) {
+          const below = y - (e.position.y - client.lift)
+          if (/diamond/.test(ctx.shownRaw(on.get(e.id) ?? null) ?? '')) return Math.abs(below - WORN_FLAT[0]) < NEAR && Math.abs(Math.hypot(e.position.x - x, e.position.z - z) - WORN_FLAT[1]) < NEAR ? 'worn' : `worn ${below} below`
+          const rider = [...seated].find(([, mount]) => mount === e.id)?.[0]
+          const name = client.bot.entities[rider]?.name ?? ''
+          if (Math.abs(below - BELOW) < NEAR) { if (/^item(_stack)?$/i.test(name)) return 'dropped'; if (/^snowball$/i.test(name)) return 'thrown' }
+        }
+        return 'nothing'
       }
+      const burns = () => stands().some(e => e.metadata?.[0] & 1)
+      const shows = async (what, wanted, bright) => {
+        // Up to 1.16.1 every stand without a size burns, or what it wears would be black where its feet are in a block.
+        if (!await ctx.until(() => how() === wanted && (protocol < 751 || burns() === bright), 1500)) ctx.problem(`${what}: the client has the diamond ${how()} on a stand that burns: ${burns()}, and should have it ${wanted}`, lines())
+      }
+      await server.order(`summon item_display ${x} ${y} ${z} {Tags:["show"],item:{id:"minecraft:diamond",count:1}}`)
+      await shows('a diamond', protocol >= 751 ? 'worn' : protocol >= 477 ? 'thrown' : 'dropped', false)
       const diamond = () => heard.since(then, /^entity_metadata$/).some(p => /diamond/.test(p.data.metadata.map(m => m.value && typeof m.value === 'object' ? ctx.shownRaw(m.value) : '').join()))
-      if (!await ctx.until(() => riding() && diamond(), 1500)) ctx.problem('the client has no diamond that hovers where the item display is', lines())
+      if (protocol < 751 && !await ctx.until(diamond, 1500)) ctx.problem('what rides the stand is no diamond', lines())
+      await server.order(`data merge entity ${show} {brightness:{sky:15,block:15}}`)
+      if (protocol >= 107) await shows('one that shines', 'worn', true)
+      await server.order(`data merge entity ${show} {billboard:"center"}`)
+      if (protocol >= 107) await shows('one that faces the player', protocol >= 477 ? 'thrown' : 'dropped', false)
       await server.order(`kill ${show}`)
       if (!await ctx.until(() => !stands().length, 1500)) ctx.problem('the item display is gone, and the client still has its stand')
       return {}

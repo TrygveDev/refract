@@ -271,7 +271,7 @@ test('only items that no item of their game does the work of leave its count', (
   same([770, 771, 772, 773, 774, 775, 776, 777], [], [], [])
   same([769], ['leaf_litter', 'wildflowers'], [], [])
   same([766, 767, 768], ['leaf_litter', 'resin_clump', 'wildflowers'], [], [])
-  same([762, 763, 764, 765], ['leaf_litter', 'resin_clump', 'wildflowers'], ['ominous_bottle', 'straw_bed'], ['sulfur_cube_bucket', 'wolf_armor'])
+  same([762, 763, 764, 765], ['leaf_litter', 'resin_clump', 'wildflowers'], ['ominous_bottle', 'straw_bed'], [])
   for (const [id, { items: { left, gone } }] of except) {
     if (id < SINCE || id >= 778) { assert.equal(left.size, 0, `protocol ${id}`); continue }
     const { count, of } = numbers.get(id).use.items
