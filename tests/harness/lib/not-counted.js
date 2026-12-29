@@ -5,11 +5,17 @@
 // themselves, which a pack would make wrong and a display wouldn't hide (`allItCan` in `block-acts.js`). So one leaves this list by itself when a change makes more possible.
 // What is hard, costs too much, isn't done yet or is a choice of ours is missing, and so is what is in doubt.
 //
-// Of the items only spears are here, and of those only the charge on foot. A game slows whoever uses something, unless they ride: it was tried in Mojang's own games
+// An item is here when no item of that game does its work with the pack (`beyond` in `item-acts.js`), and counts by its use when only the size of its stack or its bar can't be right.
+//
+// Of spears the charge on foot is here. A game slows whoever uses something, unless they ride: it was tried in Mojang's own games
 // (`scenes/slowed-by-what-is-held-up.json`), and so was a server that makes up for it. On a mount they count, and `item-table.js` asks each version how it uses them there.
+import fs from 'node:fs'
+import path from 'node:path'
 import { allItCan, hiddenBest } from './block-acts.js'
 import { grouped } from './block-acts-page.js'
-import { versions } from './item-report.js'
+import { beyond, looksAtTheClick } from './item-acts.js'
+import { leftIn, versions } from './item-report.js'
+import { repoRoot } from './paths.js'
 import { PROTOCOLS, RELEASES } from './versions.js'
 
 /** The oldest version that has been gone through. Everything of the newest version still counts on those before it. */
@@ -22,11 +28,13 @@ const WALKED = { free: 'about 9', slowed: 'less than 2', delay: 100, shot: '6 to
 /**
  * For each protocol what isn't counted under "Use: blocks": `blocks` has by name what its game can't have of each (`allItCan`), and `gone` the names of those of which nothing is
  * left to count. The others count by the rest. `acts` has the blocks that act otherwise (`everyBlock`).
+ * `items` is the same for "Use: items": `left` are those that docs/ITEMS.md has as used another way with the pack, `gone` those of them that leave the count, and `part` those that count by their use.
  */
-export function notCounted (acts) {
+export function notCounted (acts, used = leftIn(fs.readFileSync(path.join(repoRoot(), 'docs/ITEMS.md'), 'utf8'))) {
   return new Map(PROTOCOLS.map(id => {
     const blocks = id >= SINCE && acts.has(id) ? allItCan(id, acts.get(id).keys()) : new Map()
-    return [id, { blocks, gone: [...blocks].filter(([, lacks]) => lacks.both === lacks.of).map(([name]) => name) }]
+    const left = id >= SINCE && used.get(id) || new Map()
+    return [id, { blocks, gone: [...blocks].filter(([, lacks]) => lacks.both === lacks.of).map(([name]) => name), items: { left, ...beyond(id, left) } }]
   }))
 }
 
@@ -49,24 +57,36 @@ function said (name, { body, outline, both, of, nearer, other, unfit }) {
   return [parts.map(([many, what]) => many === of ? what : `${what}, in ${many} of its ${of} states`).join('. '), [...why, ...parts.map(([, , , rest]) => rest)].filter(Boolean).join(' ')]
 }
 
+const COUNTED = { stack: 'How many go in a slot', wear: 'The bar that shows how worn it is' }
+/** The same of an item: `what` differs with the pack, and it counts by its use if it is in `part`. */
+function saidOf (name, what, part) {
+  if (part) return [what.map(w => COUNTED[w]).join('. '), 'In this version that belongs to the item your game shows, and no item that works the same has it right. Its use counts.']
+  const looks = looksAtTheClick(name)
+  if (looks === 1) return ['All of it', 'No item in this version does the same when you click.']
+  return ['All of it', `You can put several in one place. For the first two alone a pack needs ${looks} spare looks of a block that also goes down like that, and no block in this version has them.`]
+}
+
 /** The section of docs/COMPATIBILITY.md that says what isn't counted, how much that is on each version, and why. */
 export function listOf (all) {
   const line = cells => `| ${cells.join(' | ')} |`
   const some = [...all].filter(([id]) => id >= SINCE && id < 778).reverse()
   const counts = []
-  for (const [id, { blocks, gone }] of some) {
-    const cells = [gone.length, blocks.size - gone.length]
+  for (const [id, { blocks, gone, items }] of some) {
+    const cells = [gone.length, blocks.size - gone.length, items.gone.length, items.part.length]
     if (counts.at(-1)?.cells.join() === cells.join()) counts.at(-1).ids.push(id)
     else counts.push({ ids: [id], cells })
   }
-  const same = new Map() // the versions a block is out on for one reason
-  for (const [id, { blocks }] of some) {
-    for (const [name, lacks] of blocks) {
-      const key = [name, ...said(name, lacks)].join('\n')
-      same.set(key, [...same.get(key) ?? [], id])
-    }
+  /** A table of what is out, those together that are for one reason on the same versions. `found` has `[name, what, why]` for each on a version. */
+  const table = (head, found) => {
+    const same = new Map() // the versions one is out on for one reason
+    for (const [id, all] of some) for (const cells of found(all)) same.set(cells.join('\n'), [...same.get(cells.join('\n')) ?? [], id])
+    const rows = Map.groupBy(same, ([key, ids]) => [versions(ids), ...key.split('\n').slice(1)].join('\n'))
+    return [
+      line([head, 'Versions', 'Not counted', 'Why']), '|---|---|---|---|',
+      ...[...rows].map(([key, found]) => ({ key, names: found.map(([key]) => key.split('\n')[0]), newest: Math.max(...found[0][1]) })).sort((a, b) => b.newest - a.newest)
+        .map(({ key, names }) => line([grouped(names), ...key.split('\n')])), ''
+    ]
   }
-  const rows = Map.groupBy(same, ([key, ids]) => [versions(ids), ...key.split('\n').slice(1)].join('\n'))
   const oldest = RELEASES.get(SINCE)[0]
   return [
     '## What isn\'t counted', '',
@@ -85,9 +105,9 @@ export function listOf (all) {
     '- Wildflowers on 1.21.4. Pink petals have the right outline. A display could hide them, but a field would need hundreds of displays and you would only see them up close.',
     '- Missing music discs. Adding them would make it take longer to join.', '',
     ...PROTOCOLS[0] < SINCE ? [`We check versions from newest to oldest. We still count everything before ${oldest}.`, ''] : [],
-    line(['Version', 'Blocks not counted', 'Blocks counted by a part']), '|---|---:|---:|',
+    line(['Version', 'Blocks not counted', 'Blocks counted by a part', 'Items not counted', 'Items counted by a part']), '|---|---:|---:|---:|---:|',
     ...counts.map(({ ids, cells }) => line([versions(ids), ...cells])), '',
-    'These exclusions apply only to "Use: blocks". "Use: items" leaves out one thing, a spear\'s charge on foot. Every other column still counts everything.', '',
+    'The blocks leave "Use: blocks", and the items leave "Use: items". So does a spear\'s charge on foot. Every other column still counts everything.', '',
     '### Spears on foot', '',
     'Up to 1.21.10, a game slows you to a fifth of your walking speed while you hold an item up. A spear needs speed to hurt, so Refract doesn\'t let your game raise it by itself on foot.',
     'The charge still hurts. Your own arm hangs down meanwhile, and letting go counts about 0.3 seconds late.', '',
@@ -95,8 +115,13 @@ export function listOf (all) {
     `A server can make you five times as fast to make up for it. But your game stops using the item as soon as you let go, and the server hears of it later. With a delay of only ${WALKED.delay} ms, you shot ${WALKED.shot} blocks ahead.`,
     'On a mount your game doesn\'t slow you. There it holds the spear up itself, and that is what we count.', '',
     '### Blocks', '',
-    line(['Blocks', 'Versions', 'Not counted', 'Why']), '|---|---|---|---|',
-    ...[...rows].map(([key, found]) => ({ key, names: found.map(([key]) => key.split('\n')[0]), newest: Math.max(...found[0][1]) })).sort((a, b) => b.newest - a.newest)
-      .map(({ key, names }) => line([grouped(names), ...key.split('\n')])), ''
+    ...table('Blocks', ({ blocks }) => [...blocks].map(([name, lacks]) => [name, ...said(name, lacks)])),
+    '### Items', '',
+    'These you can use, and the server gets it right. Your game does something else until the server answers.',
+    'A resource pack changes how an item looks, not what it does. So Refract sends you an item your game has, one that does the same when you click.',
+    'What it puts down at the click must look right too. A pack can only change the look of a block your game has twice.', '',
+    'We ask every item in your version (`tests/harness/lib/item-acts.js`), and [the games themselves](dev/TESTING.md#what-isnt-counted) which of their blocks go several times in one place.',
+    'Pink petals go down like wildflowers and leaf litter, but every one of their looks is a petal you can meet. You would see petals after each click.', '',
+    ...table('Items', ({ items: { left, gone, part } }) => [...left].filter(([name]) => gone.includes(name) || part.includes(name)).map(([name, what]) => [name, ...saidOf(name, what, part.includes(name))]))
   ]
 }
