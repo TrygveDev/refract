@@ -29,7 +29,7 @@ import textures.looks.{How}
 import turning.{PI, around}
 import types.lpvec
 import whereabouts.{Moves, moves, place}
-import wire.{MAX_STRING, Reader, Uuid, WireError, Writer, degrees_to_angle}
+import wire.{MAX_STRING, Reader, Uuid, Writer, degrees_to_angle}
 
 /// The first client whose snowballs carry an item of their own (1.14, `ThrowableItemProjectile`), the first with displays, the first that has its riders all of its height above a mount and not three quarters of it (1.20.2, `Entity.getPassengerAttachmentPoint`), and the
 /// first whose own wind charges look as the newest one's.
@@ -132,7 +132,6 @@ pub struct Charges {
     /// How high above what it rides a rider is, for one as high as a block.
     rides: f64
     moves: Moves
-    teleport: i32
     spawn: i32
     removed: i32
     metadata: i32
@@ -208,7 +207,6 @@ pub fn charges(client: i32, packets: List<str>) -> Charges? {
         slime: slime,
         rides: if client < ON_TOP { 0.75 } else { 1.0 },
         moves: moves(packets),
-        teleport: place(packets, "entity_teleport"),
         spawn: place(packets, "spawn_entity"),
         removed: place(packets, "entity_destroy"),
         metadata: place(packets, "entity_metadata"),
@@ -268,7 +266,7 @@ impl Charges {
             w.u8(END)
             return some(w.into_bytes())
         }
-        return some(try self.moved(id, mut r, c.first))
+        return some(try self.moves.lowered(id, mut r, c.first, self.lower()))
     }
 
     // The spawn of a charge as that of its box, with all the rest behind it.
@@ -453,35 +451,6 @@ impl Charges {
         return self.data(w)
     }
 
-    // The server's packet `id` for the snowball, behind the number of the charge. A place is as much lower as that is.
-    fn moved(self, id: i32, r: mut Reader, snowball: i32) -> List<u8> ! WireError {
-        let lower = self.lower()
-        var w = Writer.new()
-        w.varint(snowball)
-        if id == self.moves.path {
-            // One place, or those on the way with the time of each.
-            let way = try r.varint()
-            w.varint(way)
-            let stops = if way == 1 { try r.count(MAX_LIST) } else { 1usize }
-            if way == 1 { w.varint(i32.wrap(stops)) }
-            for _ in 0usize..stops {
-                let (x, y, z) = (try r.f64(), try r.f64(), try r.f64())
-                for n in [x, y - lower, z] { w.f64(n) }
-                if way == 1 { w.varint(try r.varint()) }
-            }
-        } else if id == self.teleport {
-            let (x, y, z) = (try r.f64(), try r.f64(), try r.f64())
-            // The speed and the angles, then which parts are added to what was.
-            let more = try r.bytes(32usize)
-            let added = try r.i32()
-            for n in [x, if added & 2 != 0 { y } else { y - lower }, z] { w.f64(n) }
-            w.raw(more)
-            w.i32(added)
-        }
-        w.raw(r.rest())
-        return w.into_bytes()
-    }
-
     /// The pack has a model for them now that begins at number `model`, or none. Those that fly as their stand-ins go on so, as they are gone in a moment.
     pub fn renews(self, f: mut Flights, model: i32?, how: How, out: mut List<Drawn>) {
         f.model = model
@@ -545,23 +514,25 @@ impl Charges {
     }
 }
 
-// What comes behind a UUID.
-fn arrival(w: mut Writer, kind: i32, at: Vec) {
+/// What comes behind a UUID.
+pub fn arrival(w: mut Writer, kind: i32, at: Vec, yaw: u8 = 0) {
     w.varint(kind)
     for n in [at.x, at.y, at.z] { w.f64(n) }
     lpvec.write(mut w, 0.0, 0.0, 0.0)
-    // Three angles, and the data.
-    for _ in 0..4 { w.u8(0) }
+    // The pitch, the yaw of the body and of the head, and the data.
+    for angle in [0u8, yaw, yaw, 0u8] { w.u8(angle) }
 }
 
-fn listed(all: List<i32>) -> Writer {
+/// How many there are and each of them.
+pub fn listed(all: List<i32>) -> Writer {
     var w = Writer.new()
     w.varint(i32.wrap(all.len()))
     for id in all { w.varint(id) }
     return w
 }
 
-fn flies(id: i32, speed: List<u8>) -> List<u8> {
+/// The body that tells how fast `id` flies, in the server's form.
+pub fn flies(id: i32, speed: List<u8>) -> List<u8> {
     var w = Writer.new()
     w.varint(id)
     w.raw(speed)

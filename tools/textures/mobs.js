@@ -951,6 +951,58 @@ for (const family of families.values()) {
   next += family.models.length * (family.layer.dyed ? COLORS.length : DARK.includes(family.layer.picture) ? 2 : 1)
 }
 
+/**
+ * What a trial spawner has over it while it is ominous, for engine/omens.calx, which has the same numbers: a model without anything in it, the squares that fly into the item, and each item in all of its sizes, as the head
+ * of a small armor stand wears it. The latter two are there once more for the second of several.
+ */
+const OMENS = next
+const SQUARE_SIZES = [0.02, 0.035, 0.05, 0.065, 0.08]
+const ITEM_SIZES = 25
+const OVER_IT = ['arrow', 'lingering_potion', 'fire_charge', 'wind_charge']
+const SEVERAL = ['fire_charge', 'wind_charge']
+// How large a block is on such a head, and how far above its middle an item on the ground is, how large it is, and where the second of two is from the first (`FIRST` and `SECOND` in spawners.calx).
+const ON_SMALL = 0.4375
+const UP = 0.125
+const LIES = 0.5
+const SECOND = [0.0233, -0.0101, 0.0468]
+// Their joint is so far below what a model without a place of its own has in the middle, in the sixteenths a model counts.
+const RAISED = 6.4
+const TILTED = Math.sin(Math.PI / 8)
+
+// A plane that looks to the west, up and nearly flat in the model, so that it has the light of what looks up (`ALONG` in engine/textures/bones.calx). It is drawn as thin as a sheet, and turned to where the stand looks.
+const SPARK = { from: [-12, 8, 7.5], to: [28, 8, 8.5], rotation: { origin: [8, 8, 8], axis: 'z', angle: 22.5 }, faces: { up: { uv: [7, 7, 9, 9], texture: '#0', tintindex: 0 } } }
+const sixteenths = n => Math.round(n * 1e5) / 1e5
+
+function hangOver (pack, entries) {
+  const add = json => {
+    const n = entries.length - before
+    pack.files.set(`assets/refract/models/item/omen/${n}.json`, text(json))
+    entries.push([OMENS + n, `refract:item/omen/${n}`])
+  }
+  const before = entries.length
+  for (const [name, file] of [['square', 'particle/ominous_spawning'], ['wind_charge', 'item/wind_charge']]) pack.files.set(`assets/refract/textures/item/omen/${name}.png`, copy(`textures/${file}.png`))
+  const textures = { 0: 'refract:item/omen/square', particle: 'refract:item/omen/square' }
+  add({ textures, elements: [] })
+  for (const size of SQUARE_SIZES) {
+    // As large as it looks, over how large it is in the model: along x it is only as deep as it must be, and z is how wide it is.
+    const scale = [0.002, size / (40 * TILTED / 16 * ON_SMALL), size / (1 / 16 * ON_SMALL)].map(sixteenths)
+    add({ textures, elements: [SPARK], display: { head: { rotation: [0, -90, 0], translation: [0, -RAISED, 0], scale } } })
+  }
+  const item = (name, off) => {
+    const is = name === 'wind_charge' ? { parent: 'minecraft:item/generated', textures: { layer0: 'refract:item/omen/wind_charge' } } : { parent: `minecraft:item/${name}` }
+    for (let n = 1; n <= ITEM_SIZES; n++) {
+      const large = n / ITEM_SIZES
+      const size = sixteenths(LIES * large / ON_SMALL)
+      const at = [off[0], off[1] + UP, off[2]].map(by => sixteenths(by * large / ON_SMALL * 16))
+      add({ ...is, display: { head: { rotation: [0, 180, 0], translation: at, scale: [size, size, size] } } })
+    }
+  }
+  for (const name of OVER_IT) item(name, [0, 0, 0])
+  // What is ahead of an item is behind it on a head.
+  for (const name of SEVERAL) item(name, [-SECOND[0], SECOND[1], -SECOND[2]])
+  pack.mobs.push({ type: 'ominous_item_spawner', kind: 0, baby: false, shadow: 0, high: 0.25, layers: [{ shape: shapeNames.indexOf('wind_charge'), number: OMENS }], gear: [] })
+}
+
 /** Where the models of a layer are that don't just follow each other: how many its family has, and which of them each of its bones has, four bits for one, the first in the lowest. */
 export const PLACES = []
 for (const layer of [...looks, ...gear].flatMap(look => look.layers)) {
@@ -1076,6 +1128,7 @@ export function dressMobs (pack, client, newest) {
     for (const { named, uses, models, worn } of pack.bases) pack.files.set(`assets/minecraft/models/item/${named}.json`, wornModel({ newest, client }, named, uses, models, worn))
     return
   }
+  if (stands && protocol >= ITEMS_THROWN) hangOver(pack, entries)
   if (!entries.length) return
   // A look can have a layer of one before it that this game doesn't lack.
   entries.sort((a, b) => a[0] - b[0])
