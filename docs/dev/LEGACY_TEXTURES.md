@@ -538,12 +538,13 @@ Items are easier:
 
 | Client | Items with a look | Pack | | Client | Items with a look | Pack |
 |---|---|---|---|---|---|---|
-| 1.9.4 | 1090 of 1090 | 1265 KB | | 1.12.2 | 999 of 1000 | 1200 KB |
-| 1.10.2 | 1083 of 1083 | 1281 KB | | 1.13 | 901 of 901 | 1176 KB |
-| 1.11.2 | 1049 of 1050 | 1233 KB | | 1.13.2 | 896 of 896 | 1094 KB |
+| 1.9.4 | 1105 of 1105 | 1265 KB | | 1.12.2 | 999 of 1000 | 1200 KB |
+| 1.10.2 | 1098 of 1098 | 1281 KB | | 1.13 | 901 of 901 | 1176 KB |
+| 1.11.2 | 1064 of 1065 | 1233 KB | | 1.13.2 | 896 of 896 | 1094 KB |
 
 One keeps its stand-in there everywhere (`staysFor` in [`items.js`](../../tools/textures/items.js)), because the game shows more of it than a picture:
-from 1.11 to 1.12.2 the **shulker box without a color**, whose tooltip says what is in it.
+from 1.11 to 1.12.2 the **shulker box without a color**, whose tooltip says what is in it. It goes as the purple one, and looks like itself: these games draw that one with the very picture the newest has for the box without a color
+(`entity/shulker/shulker_purple.png` in 1.11.2 and 1.12.2, `entity/shulker/shulker.png` in 26.4.1, *every pixel compared*). What was dyed purple looks like it too, as those games have no other.
 
 ### Whole blocks on 1.8
 
