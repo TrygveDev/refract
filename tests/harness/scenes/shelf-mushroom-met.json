@@ -9,6 +9,8 @@
     "setblock 4 -60 2 shelf_mushroom[age=1,facing=north]",
     "setblock 6 -60 2 shelf_mushroom[age=1,facing=north]",
     "setblock 8 -60 2 shelf_mushroom[age=1,facing=north]",
+    "setblock 4 -58 2 glass",
+    "setblock 8 -58 2 glass",
     "setblock 10 -59 2 shelf_mushroom[age=0,facing=north]",
     "setblock 12 -60 2 oxidized_copper_trapdoor[facing=north,half=bottom]",
     "setblock 14 -60 2 iron_trapdoor[facing=north,half=bottom]"

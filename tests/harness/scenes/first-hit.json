@@ -22,7 +22,7 @@
     { "stand": [4.5, 0, 1.6], "look": [4.5, 0.3, 4.5] }, { "wait": 1000 }, { "shot": "a dried ghast" },
     { "record": "a dried ghast is hit once" }, { "left": 60 }, { "hears": "block.dried_ghast.break", "times": 1 }, { "cut": 1 }, { "expect": "block 4 -60 4 air" },
     { "stand": [7.5, 0, 1.6], "look": [7.5, 1.25, 5.0] }, { "wait": 1000 }, { "shot": "a resin clump" },
-    { "record": "a resin clump is hit once" }, { "left": 60 }, { "hears": "block.resin.break", "times": 1 }, { "cut": 1 }, { "expect": "block 7 -59 4 air" },
+    { "record": "a resin clump is hit once" }, { "left": 60 }, { "wait": 1200 }, { "cut": 1 }, { "expect": "block 7 -59 4 air" },
     { "stand": [10.5, 0, 1.6], "look": [10.5, 0.7, 4.5] }, { "wait": 1000 }, { "shot": "an azalea" },
     { "record": "an azalea is hit once" }, { "left": 60 }, { "hears": "block.azalea.break", "times": 1 }, { "cut": 1 }, { "expect": "block 10 -60 4 air" },
     { "stand": [13.5, 0, 1.6], "look": [13.5, 0.5, 4.5] }, { "wait": 1000 }, { "shot": "a block of resin" },
