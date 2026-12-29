@@ -1,0 +1,26 @@
+{
+  "commands": [
+    "time set noon",
+    "gamerule advance_time false",
+    "gamerule spawn_mobs false",
+    "fill -6 -61 6 16 -56 6 black_concrete",
+    "summon mannequin 0 -60 3 {Tags:[\"one\"],NoAI:1b,immovable:1b,Rotation:[180f,0f],hide_description:1b,Passengers:[{id:\"minecraft:text_display\",text:{text:\"One line\",color:\"gold\"},billboard:\"center\",transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0.3f,0f],scale:[1f,1f,1f]}}]}",
+    "summon mannequin 3 -60 3 {Tags:[\"three\"],immovable:1b,Rotation:[180f,0f],hide_description:1b,Passengers:[{id:\"minecraft:text_display\",text:{text:\"\",extra:[{text:\"The owner\\n\",color:\"red\"},{text:\"Somebody\\n\",color:\"white\"},{text:\"20 hearts\",color:\"green\"}]},billboard:\"center\",transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0.3f,0f],scale:[1f,1f,1f]}}]}",
+    "summon mannequin 6 -60 3 {Tags:[\"plain\"],immovable:1b,Rotation:[180f,0f],hide_description:1b,CustomName:\"Its own name\",CustomNameVisible:1b}",
+    "summon cow 9 -60 3 {Tags:[\"cow\"],NoAI:1b,Silent:1b,Rotation:[180f,0f],Passengers:[{id:\"minecraft:text_display\",text:{text:\"\",extra:[{text:\"Betsy\\n\",color:\"yellow\"},{text:\"level 12\",color:\"gray\"}]},billboard:\"center\"}]}",
+    "summon villager 12 -60 3 {Tags:[\"shop\"],NoAI:1b,Silent:1b,Rotation:[180f,0f],Passengers:[{id:\"minecraft:text_display\",text:{text:\"\",extra:[\"1\\n\",\"2\\n\",\"3\\n\",\"4\\n\",\"5\\n\",\"6\"]},billboard:\"center\",transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0.5f,0f],scale:[1f,1f,1f]}}]}",
+    "summon text_display 15 -58 3 {text:{text:\"\",extra:[\"in the\\n\",\"air\"]},billboard:\"center\"}"
+  ],
+  "steps": [
+    { "stand": [1.5, 0, -2], "look": [1.5, 2, 3] }, { "wait": 2500 }, { "shot": "one line and three over a player" },
+    { "stand": [7.5, 0, -2], "look": [7.5, 2, 3] }, { "wait": 1200 }, { "shot": "a name and two lines over a cow" },
+    { "stand": [13.5, 0, -2], "look": [13.5, 2, 3] }, { "wait": 1200 }, { "shot": "six lines and two in the air" },
+    { "stand": [3, 0, 0], "look": [3, 2.4, 3] }, { "wait": 1200 }, { "shot": "three lines from near" },
+    { "command": "data modify entity @e[type=text_display,limit=1,sort=nearest,x=3,y=-58,z=3] text set value \"Now one\"" },
+    { "wait": 1200 }, { "shot": "the text is another one" },
+    { "command": "tp @e[tag=three] 4 -60 4" },
+    { "wait": 1200 }, { "shot": "it goes along" },
+    { "command": "kill @e[tag=three]" },
+    { "wait": 1200 }, { "shot": "who carried it is gone" }
+  ]
+}
