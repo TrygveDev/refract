@@ -336,9 +336,9 @@ A wind charge is no mob either. It is told once how fast it flies, and the game 
 - **1.14 to 1.19.3 have neither.** There the snowball carries four small armor stands and a slime, none of which is seen.
   - The slime takes the hits. One of the size 4 is 2.08 each way, and nothing that a game keeps out of sight is nearer to 2.3125. Mobs push who comes near, so the slimes are in a team that pushes nobody (`rf.wind`). It is told once, with the UUIDs of all 32 there can be. A right click goes through a slime
     to whatever the player does with their item, so here nothing is lost by it.
-  - A game lights the sides of what a head wears by the way they really look, and a model as high as the one for displays has no upright side left. A model that is little wider than high keeps the light of its top on the two sides along one axis. So the wind and the core have two models each, one for each axis,
+  - A game lights the sides of what a head wears by the way they really look, and a model as high as the one for displays has no upright side left. A model that is little wider than high keeps the light of its top on the two sides along one axis, and those lean by about 20°. So the wind and the core have two models each, one for each axis,
     and a stand for each (`ALONG` and `ACROSS` in `bones.calx`).
-  - A stand turns by the way it faces, over three ticks. It is told every two ticks where it is three ticks later, so it always has some of its way left.
+  - A stand turns by the way it faces, over three ticks. It is told every two ticks where it is three ticks later, so it always has some of its way left. From 26.3 on a server says first whether somebody stands on the ground, and only then how they look (`facing` in `charges.calx`).
 - **The wind blows in the picture**: 32 pictures one after the other, in each of which it is two dots further. The game moves it by 1.92 dots in a tick.
 - 32 at a time are shown so for each player. More of them are their stand-ins, and so are those that fly already when the pack comes.
 - `tests/harness/scenes/wind-charges-near.json` has them near, from above and below, at night, beside a light, up to 55 blocks away, in water, hit away, hit and missed by who aims beside them, and thrown, beside `wind-charges.json` and `wind-charges-thrown.json`.
