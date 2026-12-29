@@ -30,6 +30,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.13 to 1.13.2, icicles, dripstone and sulfur spikes have their own shape with the pack.** You used to see cobblestone walls. On 1.9 to 1.13.2, grindstones do too, where you used to see anvils.
 - **On 1.12.2 and older, you can see the bubbles in bubble columns**, so you can tell a water elevator from still water. It works without the pack.
 - **On 1.9 to 1.13.2, the 16 newer explorer maps have their own picture with the pack**, so you can tell them apart in a chest. In your hand and in a frame you still see what is drawn on them.
+- **On 1.9 to 1.11.2, beds have their own color in your inventory with the pack**, and in chests, in frames and on the ground. They all used to look red. The one in your hand still does. Iron nuggets have their own look on 1.11 too.
 - **On 1.13 to 1.15.2, the pack shows weeping and twisting vines with their own textures.** You can also climb cave vines. On 1.14 to 1.16.5, dry dripstone and sulfur spikes have their own shape where you used to see walls. Sulfur spikes also have their own shape on 1.17 to 1.18.2.
 - **On 1.13 to 1.19.3, newer plants, crystals and lantern rings look equally bright from both sides with the pack.** One of the two planes used to be a third darker.
 - **On stable Calcite 1.0, newer light sources give the right amount of light on 1.14 to 1.20.2.** Examples include candles, glow berries and an old copper bulb. Previously they looked as bright as a torch or stayed dark until you returned.
@@ -53,6 +54,9 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.9 to 1.19.3, blocks, items and text that plugins and commands put up now slide and turn smoothly.** They used to jump to where they end up. The new setting `smooth_displays` limits how many of them do so at once for each player: the nearest 64 by default.
 - **On 1.8 to 1.10.2, floating text and blocks from plugins no longer flash in flames as they appear.**
 - **On 1.9 to 1.19.3, floating text of several lines now has one box behind it, as wide as the longest line.** Lines that start on the left or end on the right do so there too. Each line used to be in the middle with a box of its own.
+- **On 1.9 to 1.19.3, blocks and items that plugins and commands put up now have their glowing outline**, in the nearest of 16 colors.
+- **On 1.19.3 and older, blocks, items and text that plugins and commands put up now disappear at the distance the plugin sets**, as on 26.4. They used to show from as far away as the game had them.
+- **Animations from data packs no longer slow the server down as much when players on older versions watch.** With 200 moving blocks and 20 players on 1.16.5 to 1.21.4, the slowest ticks take less than half as long. Everybody on the server used to feel them.
 - **With the pack, hanging signs show the right wood for pale oak and poplar on 1.19.4 and cherry on 1.19.3.** Signs hanging on walls keep their text visible from ten blocks away.
 - **On 1.19.3 to 26.2, you bump into a shelf mushroom with the pack.** You used to walk right through it. Clicks also hit it more often. Through 1.20.2, an oxidized copper trapdoor now opens as soon as you click it.
 - **On 1.19.3 to 26.2, a shelf mushroom is there as soon as you place it, with the pack.** It used to appear after the server responded, and a torch in your off hand swung first.

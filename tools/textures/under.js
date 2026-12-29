@@ -431,6 +431,16 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
   }
 }
 
+/**
+ * A structure void up to 1.9.4, as blocks.js has what it shows: the tripwire with a signal, which is lent and drawn as nothing. `chosen` is what blocks.js gave. The stand-in is a string, which one sees, and air would keep
+ * a player from aiming at it. Nobody bumps into either.
+ */
+export function undrawn ({ left, empty }) {
+  const wire = empty.find(({ carrier }) => carrier.by === 'wire')
+  const block = left.find(one => one.block.name === 'structure_void')?.block
+  return wire && block ? [{ block, looks: block.looks.map(look => ({ look: { ...look, parts: [], bits: wire.bits }, carrier: wire.carrier, how: 'whole' })) }] : []
+}
+
 /** The empty states that lie under `coats`, and those a click makes of them, as blocks.js has what it shows: each with a look that has no parts. */
 export function emptied (coats) {
   const used = new Map(coats.flatMap(c => [...c.unders.values()]).filter(u => u.carrier).map(u => [u.carrier, u]))

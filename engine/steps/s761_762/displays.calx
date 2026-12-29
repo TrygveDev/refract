@@ -40,6 +40,7 @@ import steps.s761_762.hats.{ITEM, SNOWBALL, hat, unhat}
 import steps.s761_762.heads.{on_head}
 import steps.s761_762.lines.{Layout, Side, lines}
 import steps.s761_762.slides.{EVERY, GLIDES, Glide, Slide, Spot, Vec3}
+import steps.s761_762.outlines.{colored, nearest, uncolored}
 import steps.s761_762.stands.{FLAGS, GLOWING, TEXT_DISPLAY, contents, destroy, goes_on, line, looks, posture, put, ride, shines, stand, teleported, wear}
 import steps.s761_762.store.{Store}
 import types.json_text.{parsing_work}
@@ -60,6 +61,7 @@ const RIGHT_ROTATION: u8 = 13
 const BILLBOARD: u8 = 14
 const BRIGHTNESS: u8 = 15
 const VIEW_RANGE: u8 = 16
+const GLOW_COLOR: u8 = 21
 const CONTENT: u8 = 22
 const LINE_WIDTH: u8 = 23
 const CONTEXT: u8 = 23
@@ -80,6 +82,9 @@ const RANKED_EVERY: i64 = 20
 /// A stand takes so many ticks to a new place by itself, and something that is to go farther than so many blocks is there at once.
 const MOST_BY_ITSELF: i32 = 3
 const FARTHEST: f64 = 64.0
+/// How far off a display of `view_range` 1 is seen (`Display.shouldRenderAtSqrDistance`, 26.4.1 jar), and how far the player goes, squared, until it is asked again which are too far away.
+const SEEN_FROM: f64 = 64.0
+const A_STEP: f64 = 1.0
 /// How far off a stand may be, squared, that begins to wear or to say something.
 const NEAR: f64 = 0.01
 
@@ -92,6 +97,36 @@ pub fn displayed(kind: i32) -> Kind? {
         INTERACTION => some(Kind.Area),
         _ => none,
     }
+}
+
+// Whether `shown` is too far away to be seen. An older game would show it for as long as it has it, from 64 blocks to 256 away. Of one that rides nobody says where it is.
+fn is_far(ctx: Ctx<Store>, shown: Shown) -> bool {
+    if not ctx.store.displays.sees or shown.kind == Kind.Area or not ctx.store.displays.rests(shown) { return false }
+    let most = SEEN_FROM * f64(shown.view_range)
+    return away(ctx.store.displays.eye, shown.at) >= most * most
+}
+
+/// The player is at `eye` now, or nobody knows where.
+pub fn sees_from(ctx: mut Ctx<Store>, eye: Vec3?) ! Error {
+    let sees = eye != none
+    let there = eye ?? ctx.store.displays.eye
+    ctx.store.displays.eye = there
+    if sees == ctx.store.displays.sees and (not sees or away(there, ctx.store.displays.asked) < A_STEP) { return }
+    ctx.store.displays.sees = sees
+    ctx.store.displays.asked = there
+    var others = List<i32>()
+    for (id, shown) in ctx.store.displays.known { if is_far(ctx, shown) != shown.far { others.push(id) } }
+    for id in others {
+        var shown = ctx.store.displays.known.remove(id) else continue
+        try show(mut ctx, id, mut shown, false)
+        ctx.store.displays.known.insert(id, shown)
+    }
+}
+
+/// `set_passengers`: whether the player rides `vehicle`, which may go by itself.
+pub fn sits(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) ! Error {
+    if riders.contains(ctx.store.displays.player) { ctx.store.displays.seat = some(vehicle) } else if ctx.store.displays.seat == some(vehicle) { ctx.store.displays.seat = none } else { return }
+    try sees_from(mut ctx, none)
 }
 
 /// `spawn_entity` of a display, read up to and with its type.
@@ -146,6 +181,9 @@ pub fn metadata(ctx: mut Ctx<Store>, entity: i32) ! Error {
             shown.view_range = try ctx.r.f32()
         } else if i == FLAGS and s == v120.S_BYTE {
             shown.glows = (try ctx.r.u8()) & GLOWING != 0
+            changed = true
+        } else if i == GLOW_COLOR and s == v120.S_INT {
+            shown.glow_color = nearest(try ctx.r.varint())
             changed = true
         } else if shown.kind == Kind.Text and i == CONTENT and s == v120.S_COMPONENT {
             shown.text = try ctx.r.string(MAX_STRING)
@@ -380,6 +418,8 @@ fn settle(ctx: mut Ctx<Store>, entity: i32, shown: own Shown, moved: bool, depth
 
 /// `camera`: from now on the client sees the world from `entity`, which may be a display.
 pub fn camera(ctx: mut Ctx<Store>, entity: i32) ! Error {
+    // The player's own place says nothing while they see the world from something else. They tell it again when they are back.
+    try sees_from(mut ctx, none)
     let before = ctx.store.displays.camera
     ctx.store.displays.camera = if ctx.store.displays.has(entity) { some(entity) } else { none }
     for id in [before, some(entity)] {
@@ -466,6 +506,7 @@ pub fn remove(ctx: mut Ctx<Store>, entity: i32) -> List<i32> ! Error {
     var gone = List<i32>()
     if let it = shown {
         var last = it
+        uncolored(mut ctx, last)
         gone.extend(last.others.copy())
         if let id = last.dropped { gone.push(id) }
         gone.extend(cleared(mut ctx, mut last))
@@ -478,6 +519,7 @@ pub fn remove(ctx: mut Ctx<Store>, entity: i32) -> List<i32> ! Error {
 // another than before.
 fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Error {
     if shown.vehicle != none { shown.stood = none }
+    shown.far = is_far(ctx, shown)
     if shown.kind == Kind.Area {
         let seat = shown.seat()
         _ = go(mut ctx, entity, mut shown, seat, NORTH)
@@ -503,9 +545,12 @@ fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Err
     }
     let form = shown.form_at(ctx.now())
     let burns = shown.bright and form != Form.Dropped and form != Form.Thrown and form != Form.Nothing
-    if burns != shown.burns {
+    // No game draws an outline around a text.
+    let outlined = shown.glows and form.is_worn()
+    if burns != shown.burns or outlined != shown.outlined {
         shown.burns = burns
-        for i in 0usize..shown.others.len() + 1usize { shines(mut ctx, shown.id(entity, i), burns) }
+        shown.outlined = outlined
+        for i in 0usize..shown.others.len() + 1usize { shines(mut ctx, shown.id(entity, i), burns, outlined) }
         all_shine(mut ctx, shown)
     }
     if shown.kind == Kind.Text {
@@ -513,6 +558,8 @@ fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Err
         return
     }
     if let Form.Worn(small) = form {
+        let whose = shown.uuid
+        colored(mut ctx, mut shown, whose)
         let at = shown.wearer(small).0
         if (if shown.wears { small != shown.stance.small } else { is_off(shown, at) }) and shown.vehicle == none and shown.riders.is_empty() { try another(mut ctx, entity, mut shown, at) }
         let had = shown.stance
@@ -542,8 +589,9 @@ fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Err
         shown.flies = form == Form.Thrown
         let had = shown.dropped
         let id = had ?? ctx.store.displays.id()
+        let uuid = Uuid { most: shown.uuid.most ^ 1, least: ~shown.uuid.least }
+        colored(mut ctx, mut shown, uuid)
         if had == none {
-            let uuid = Uuid { most: shown.uuid.most ^ 1, least: ~shown.uuid.least }
             try put(mut ctx, id, uuid, if shown.flies { SNOWBALL } else { ITEM }, shown.stood ?? shown.at)
         }
         if had == none or changed { contents(mut ctx, id, shown.stack, shown.glows) }
@@ -624,7 +672,7 @@ fn is_off(shown: Shown, at: Vec3) -> bool { return if let old = shown.stood { aw
 fn another(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, at: Vec3) ! Error {
     destroy(mut ctx, [entity])
     try stand(mut ctx, entity, shown.uuid, at)
-    line(mut ctx, entity, "", true, shown.burns)
+    line(mut ctx, entity, "", true, shown.burns, shown.outlined)
     shown.stood = some(at)
     shown.stance = Stance {}
     shown.wears = false

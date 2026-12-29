@@ -4,7 +4,7 @@
 // ones afterwards, down to the last component.
 import { act, containerDiff, openScreen, shownMenu } from '../containers.js'
 import { at, spot } from '../context.js'
-import { clientStack, itemRegistry } from '../items.js'
+import { itemRegistry, seenAs } from '../items.js'
 
 const tool = (item, id, count = 1, components = '') => `{slot:${id},item:{id:"minecraft:${item}",count:${count}${components && `,components:{${components}}`}}}`
 /** `[what, item, count]`: a command's form of the item, and how many a player has of it. */
@@ -113,13 +113,14 @@ export default {
 
       // Thrown out of the own window and picked up again.
       await server.order(`data merge block ${spot(pos)} {Items:[]}`)
-      const held = await ctx.give(36, item, count)
+      await ctx.give(36, item, count)
+      const held = seenAs(protocol, client.slots()[36])
       await client.clickAs(36, 1, 4, client.mine)
       const lies = await ctx.until(async () => (await server.drops()).length, 2000)
       if (!lies) { ctx.problem(`${what}: it was not thrown out`); continue }
       const drop = await ctx.until(() => client.items()[0]?.stack, 1500)
       if (!drop) ctx.problem(`${what}: the client doesn't see it on the ground`)
-      else if (clientStack(protocol, drop)?.name !== held?.name) ctx.problem(`${what}: lies there as ${ctx.shownRaw(drop)}`)
+      else if (seenAs(protocol, drop) !== held) ctx.problem(`${what}: lies there as ${ctx.shownRaw(drop)}`)
       await server.order('execute as @e[type=minecraft:item] run data merge entity @s {PickupDelay:0s}')
       await server.order(`tp @e[type=minecraft:item] ${ctx.username}`)
       if (!await ctx.until(async () => !(await server.drops()).length, 3000)) ctx.problem(`${what}: it was not picked up`)

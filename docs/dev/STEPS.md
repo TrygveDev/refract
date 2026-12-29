@@ -176,6 +176,15 @@ t.plain_below(down, play, cb, "entity_metadata", 11)
 - If you handle a new index in a step, look at its number here too. A test with that index, as in the step's other metadata
   tests, shows if it was forgotten.
 
+### A display that turns
+
+An animation from a data pack tells hundreds of displays in one tick how to lie next, and each player near hears of all of them. From 26.4 down to
+1.20.2 no step changes more in such a packet than the numbers of two serializers. So the engine does that itself and goes on at 1.20.1, or at the client
+(`engine/shortcut.calx`). It only takes packets with a vector or a quaternion in them, which no entity but a display has, and nothing beside those but bytes, ints and floats.
+
+If a step has to change one of those entries (8 to 22 of a display), say so in `Shortcut.fits`. `engine/shortcut_test.calx` compares both ways for each client and goes red if it
+was forgotten. A new protocol whose serializers have other numbers gets a line in `quaternion`.
+
 ### A chunk in one piece
 
 A chunk is 35 kB: half of it the numbers of its blocks, a third its light. From 26.4 down to 1.18 no step changes those, only the palettes,
