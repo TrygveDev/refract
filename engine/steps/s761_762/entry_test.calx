@@ -451,13 +451,30 @@ fn a_text_display_is_an_invisible_stand_for_each_line() {
     there.f64(80.0)
     there.f64(5.0)
     assert(down(mut t, "entity_teleport", "08{hex_of(there)}000000") == [moved_to(8, 80.0), moved_to(FURTHER, 79.75)])
-    // It gets on something: one line, which rides. Off again: two.
+    // It gets on something: both lines ride on a pile of things nobody sees, and its own stand has no name. The second is the name of a stand on a cloud, and the first that of one on fangs.
     let on = down(mut t, "set_passengers", String("07020908"))
-    assert(on == [cb("entity_destroy", "01{varint(FURTHER)}"), named(8, words("Shop Open"), false), cb("set_passengers", String("07020908"))], "{on}")
+    let (cloud, fangs, shop, open) = (varint(FURTHER + 1), varint(FURTHER + 2), varint(FURTHER + 3), varint(FURTHER + 4))
+    for one in [
+        cb("entity_metadata", "{cloud}080300000000ff"),
+        named(FURTHER + 3, words("Shop"), true),
+        named(FURTHER + 4, words("Open"), true),
+        cb("set_passengers", "{fangs}01{shop}"),
+        cb("set_passengers", "{cloud}01{open}"),
+        cb("set_passengers", "0802{cloud}{fangs}"),
+        cb("entity_destroy", "01{varint(FURTHER)}"),
+        named(8, String(), false),
+        cb("set_passengers", String("07020908")),
+    ] { assert(on.contains(one), "{one} in {on}") }
+    assert(on.len() == 13, "{on}")
+    // Another text of as many lines only has other names.
+    let other = down(mut t, "entity_metadata", data_of(8, text_entry("\"Shop\\nClosed\"")))
+    assert(other == [named(FURTHER + 4, words("Closed"), false)], "{other}")
+    _ = down(mut t, "entity_metadata", data_of(8, text_entry("\"Shop\\nOpen\"")))
+    // Off again it is two stands.
     let off = down(mut t, "set_passengers", String("070109"))
-    assert(off == [moved_to(8, 80.0), named(8, words("Shop"), false), stand(FURTHER + 1, second, 79.75), named(FURTHER + 1, words("Open"), true), cb("set_passengers", String("070109"))], "{off}")
+    assert(off == [cb("entity_destroy", "04{cloud}{fangs}{shop}{open}"), cb("set_passengers", String("0800")), moved_to(8, 80.0), named(8, words("Shop"), false), stand(FURTHER + 5, second, 79.75), named(FURTHER + 5, words("Open"), true), cb("set_passengers", String("070109"))], "{off}")
     // Removed, with both its stands, and nothing of it left.
-    assert(down(mut t, "entity_destroy", String("020809")) == [cb("entity_destroy", "0308{varint(FURTHER + 1)}09")])
+    assert(down(mut t, "entity_destroy", String("020809")) == [cb("entity_destroy", "0308{varint(FURTHER + 5)}09")])
     assert(down(mut t, "rel_entity_move", String("0810000000000000")) == [cb("rel_entity_move", String("0810000000000000"))])
 }
 
@@ -590,6 +607,31 @@ fn an_item_display_is_worn_and_one_that_faces_the_player_is_a_snowball() {
 }
 
 @test
+fn a_text_over_somebody_goes_down_with_them_and_shines_on_stands_alone() {
+    var t = translator()
+    _ = down(mut t, "spawn_entity", spawned(8, "11".repeat(16usize), "64", 70.0))
+    _ = down(mut t, "entity_metadata", data_of(8, "{text_entry("\"One\\nTwo\"")}0a1a000000003f00000000000000"))
+    // On a player (7), who has no type here. Its lines are 0.5 up, and 0.45 as a rider is higher now.
+    let stands = |all: List<String>| all.filter(|p| p.contains("0000200f0010")).len()
+    let burning = |all: List<String>| all.filter(|p| p.contains("0000210f0010")).len()
+    let dark = down(mut t, "set_passengers", String("070108"))
+    assert(burning(dark) == 0usize and stands(dark) == 2usize, "{dark}")
+    let bright = down(mut t, "entity_metadata", data_of(8, "0f01{varint(15 << 4)}"))
+    // They are on stands already, so those only have to burn.
+    assert(bright.len() == 3usize and bright.all(|p| p.ends_with("000021ff")), "{bright}")
+    // They glide (entry 6, a pose): the client is told so, and then the lines are elsewhere. As long as they do nothing else has to come.
+    let glides = down(mut t, "entity_metadata", data_of(7, "061401"))
+    assert(glides[0] == cb("entity_metadata", "07061301ff") and burning(glides) == 2usize and glides.any(|p| p.starts_with("c {id_of(761, Bound.Clientbound, "entity_destroy")}:")), "{glides}")
+    assert(down(mut t, "entity_metadata", data_of(7, "061401")) == [cb("entity_metadata", "07061301ff")])
+    // They stand again, with other data before that.
+    let stood = down(mut t, "entity_metadata", data_of(7, "0000000101ac02061400"))
+    assert(stood[0] == cb("entity_metadata", "070000000101ac02061300ff") and burning(stood) == 2usize, "{stood}")
+    // They leave, and the text is two stands where the server says.
+    let gone = down(mut t, "entity_destroy", String("0107"))
+    assert(gone.contains(cb("entity_destroy", "0107")) and gone.contains(named(8, words("One"), false)), "{gone}")
+}
+
+@test
 fn a_text_that_shines_burns_in_every_line() {
     var t = translator()
     _ = down(mut t, "spawn_entity", spawned(8, "11".repeat(16usize), "64", 70.0))
@@ -616,11 +658,15 @@ fn displays_on_a_display_are_where_it_is() {
     _ = down(mut t, "entity_metadata", data_of(8, "160e{varint(4272)}"))
     let cow = down(mut t, "set_passengers", String("070108"))
     assert(cow.contains(worn(8, 0)) and cow.contains(cb("set_passengers", String("070108"))), "{cow}")
-    // The text rides the block's stand then, in one line, as nothing says where the cow is.
-    assert(cow.contains(cb("set_passengers", "0802{varint(FURTHER + 1)}09")) and cow.contains(cb("entity_destroy", "01{varint(FURTHER)}")) and cow.contains(named(9, words("One Two"), false)), "{cow}")
+    // The text's stand rides the block's then, and its lines are on what is on that: "Two" on a cloud, "One" on fangs.
+    let (cloud, fangs, one, two) = (varint(FURTHER + 2), varint(FURTHER + 3), varint(FURTHER + 4), varint(FURTHER + 5))
+    for p in ["0802{varint(FURTHER + 1)}09", "0902{cloud}{fangs}", "{fangs}01{one}", "{cloud}01{two}"] { assert(cow.contains(cb("set_passengers", p)), "{p}: {cow}") }
+    assert(cow.contains(named(FURTHER + 4, words("One"), true)) and cow.contains(named(FURTHER + 5, words("Two"), true)), "{cow}")
+    assert(cow.contains(cb("entity_destroy", "01{varint(FURTHER)}")) and cow.contains(named(9, String(), false)), "{cow}")
     let off = down(mut t, "set_passengers", String("0700"))
     assert(off.contains(worn(8, 73)) and off.contains(cb("entity_destroy", "01{varint(FURTHER + 1)}")) and off.contains(cb("set_passengers", String("0800"))), "{off}")
-    assert(off.contains(went(9, 11.0, 70.0, 5.0)) and off.contains(named(9, words("One"), false)) and off.contains(named(FURTHER + 2, words("Two"), true)), "{off}")
+    assert(off.contains(cb("entity_destroy", "04{cloud}{fangs}{one}{two}")) and off.contains(cb("set_passengers", String("0900"))), "{off}")
+    assert(off.contains(went(9, 11.0, 70.0, 5.0)) and off.contains(named(9, words("One"), false)) and off.contains(named(FURTHER + 6, words("Two"), true)), "{off}")
 }
 
 @test
