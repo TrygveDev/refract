@@ -168,10 +168,11 @@ fn face(ctx: mut Ctx<Store>) {
     for (id, yaw) in ctx.store.coats.marks.turns((eye.0, eye.2)) {
         w.clear()
         w.varint(id)
+        // Whether it is on the ground, and from 26.3 on that comes before how it is turned.
+        w.bool(false)
         w.u8(yaw)
         w.u8(0)
-        w.bool(false)
-        ctx.to_client_alike(FACING, "entity_look", w, [alike.number(0usize), alike.pair(ID), alike.NONE])
+        ctx.to_client_alike(FACING, "entity_look", w, [alike.number(0usize), alike.pair(ID + 1), alike.NONE])
     }
 }
 
