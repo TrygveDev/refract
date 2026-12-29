@@ -24,12 +24,14 @@ Players stand around a pen in which mobs walk about. Prints how long Refract wor
   --mob <type>      which, default copper_golem
   --wears <item>    what each has on its body, such as red_harness
   --data <nbt>      what else is said of each, such as item:{id:arrow},spawn_item_after_ticks:99999L for an ominous_item_spawner
+  --moves <how>     the mob is a display, and once a second each is told to spin, tip or slide for the next second, as plugins do
   --mobs <n>        how many of them walk there, default 32
   --later           they come once the players have the pack, for what is shown as itself only then, such as wind_charge
   --water           the pen is full of water, for what dies on land, such as glow_squid
   --rows            the mob is a boat, such as poplar_boat: each player sits in one there and rows round and round, instead of --mobs
   --chests          with full copper chests on one side of the pen and empty chests on the other, for golems that carry
   --shown <a,b>     what newer_mobs is set to, in turn. Default 0,32,32,0
+  --config <line>   one more line of this build's settings, such as "smooth_displays = 128"
   --seconds <n>     how long each is measured, default 30
   --before <build>  play with that one too, in the order before, after, after, before, all with their looks. A refract.calcite, or the number of a run of real-client.yml
   --plugin <path>   default build/plugin/refract.calcite
@@ -74,10 +76,31 @@ async function sitDown (server, client, boat, n) {
   }, 50)
 }
 
+/** What a display is told the `n`th time: a third of a turn about the vertical or about another axis, or three blocks up or down again. */
+function display (how, n) {
+  const half = n * Math.PI / 3
+  const turn = [how === 'tip' ? Math.sin(half) : 0, how === 'spin' ? Math.sin(half) : 0, 0, how === 'slide' ? 1 : Math.cos(half)]
+  const list = numbers => `[${numbers.map(x => `${x.toFixed(4)}f`)}]`
+  return `{start_interpolation:0,interpolation_duration:20,transformation:{translation:${list([0, how === 'slide' ? n % 2 * 3 : 0, 0])},left_rotation:${list(turn)},scale:${list([1, 1, 1])},right_rotation:${list([0, 0, 0, 1])}}}`
+}
+
+/** Has each of them go on once a second, until what it gives back is called. */
+function keepMoving (server, mob, how) {
+  let going = true
+  const done = (async () => {
+    for (let n = 1; going; n++) {
+      const next = Date.now() + 1000
+      await server.order(`execute as @e[type=${mob}] run data merge entity @s ${display(how, n)}`)
+      await sleep(Math.max(0, next - Date.now()))
+    }
+  })()
+  return () => { going = false; return done }
+}
+
 run(async () => {
   const { values } = cli(USAGE, {
     task: { type: 'string' }, slot: { type: 'string' }, clients: { type: 'string', default: '1.19.4,1.20.1,1.21.1,1.21.4,1.21.8' }, players: { type: 'string', default: '10' },
-    mob: { type: 'string', default: 'copper_golem' }, wears: { type: 'string' }, data: { type: 'string' }, mobs: { type: 'string', default: '32' }, rows: { type: 'boolean' }, later: { type: 'boolean' }, water: { type: 'boolean' }, chests: { type: 'boolean', default: false }, before: { type: 'string' }, shown: { type: 'string', default: '0,32,32,0' }, seconds: { type: 'string', default: '30' },
+    mob: { type: 'string', default: 'copper_golem' }, wears: { type: 'string' }, data: { type: 'string' }, moves: { type: 'string' }, config: { type: 'string', default: '' }, mobs: { type: 'string', default: '32' }, rows: { type: 'boolean' }, later: { type: 'boolean' }, water: { type: 'boolean' }, chests: { type: 'boolean', default: false }, before: { type: 'string' }, shown: { type: 'string', default: '0,32,32,0' }, seconds: { type: 'string', default: '30' },
     plugin: { type: 'string' }, calcite: { type: 'string' }, out: { type: 'string' }, 'log-dir': { type: 'string' }
   })
   const [players, mobs, seconds] = [values.players, values.rows ? values.players : values.mobs, values.seconds].map(Number)
@@ -91,7 +114,7 @@ run(async () => {
   for (const [round, { build, shown }] of rounds.entries()) {
     const backend = await startCalcite({
       port, calcite: values.calcite, plugin: builds[build], copyLogTo: path.join(folder, `${round}.log`),
-      pluginConfig: `${PACKS_ON}newer_mobs = ${shown}\n`, properties: { 'max-players': players + 1, 'spawn-protection': 0 }
+      pluginConfig: `${PACKS_ON}newer_mobs = ${shown}\n${build === 'after' ? values.config : ''}\n`, properties: { 'max-players': players + 1, 'spawn-protection': 0 }
     })
     try {
       const server = new ServerView(backend, 'Nobody')
@@ -117,6 +140,7 @@ run(async () => {
       for (const version of values.clients.split(',')) {
         const all = []
         const rowing = []
+        let still = null
         try {
           for (let n = 0; n < players; n++) {
             all.push(await join(n, toProtocol(version), backend.port))
@@ -132,6 +156,7 @@ run(async () => {
             await server.order('kill @e[type=!player]')
             for (const [n, { client }] of all.entries()) rowing.push(await sitDown(server, client, values.mob, n))
           }
+          if (values.moves) still = keepMoving(server, values.mob, values.moves)
           // What a join takes isn't what is asked here.
           await sleep(5000)
           for (const { seen } of all) seen.packets = 0
@@ -151,6 +176,7 @@ run(async () => {
           rows.push(row)
           console.log(`${version}${values.before ? `, ${build}` : ''}, ${shown} shown at most: ${row.micros} µs of a tick for each player (${row.p99} ms for all in the slowest of a hundred, a whole tick ${row.whole} ms), ${row.spawned} entities and ${row.packets} packets a second each`)
         } finally {
+          await still?.()
           for (const one of rowing) clearInterval(one)
           for (const { client } of all) await client.quit().catch(() => {})
           await sleep(1500)
