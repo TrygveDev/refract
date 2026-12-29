@@ -100,8 +100,13 @@ packets. What is left:
 
 - **A spear's charge on foot does nothing on 1.8**, because the game walks slowly while it blocks with the sword it is shown. On
   a mount it should work, which was not played. Up to 1.21.10 a shield in the off hand goes up with every use of a spear, and slows the player too. *Read in the jars.*
-- **The arm of who charges with a spear hangs down** in their own game up to 1.21.10 ([how it looks](LEGACY_TEXTURES.md)). That game isn't told that they use it, since it slows who walks and uses something to a fifth of their speed. Who rides isn't slowed (`LocalPlayer.modifyInput`, *read in the 1.21.10 jar*), so
-  on a horse it could be told, and the spear could be an item it holds up. Nobody has tried. Until then the seven spears count as missing under "Use: items".
+- **The arm of who charges with a spear on foot hangs down** in their own game up to 1.21.10 ([how it looks](LEGACY_TEXTURES.md)), and letting go is noticed some 0.3 seconds late. That game isn't told that they use it, since it slows who walks and uses something to a fifth of their speed.
+  A server that makes them five times as fast doesn't help: their game is back to normal when the button is up and hears of its speed later, so they shoot 6 to 9 blocks ahead at 100 ms (*tried in Mojang's own games*, `slowed-by-what-is-held-up.json`, run 52429815566).
+  On a mount the spear goes up as in the newest game. Only the charge on foot leaves the count ([what isn't counted](../COMPATIBILITY.md#what-isnt-counted)).
+- **A spear on a mount without the pack** goes up as a sword from 1.21.2 to 1.21.10, and up to 1.21.1 it stays down, since that game has nothing to hold up that looks like a weapon.
+- **A rider's spear has no durability bar while it is held up** up to 1.13.2, as its look is in the wear there. It has one again when the button is up.
+- **A rider's raised spear points 18 degrees too high from outside** up to 1.21.10, since those games lift the arms of who rides (`HumanoidModel`: 0.63 on a mount, half of it is left in `poseBlockingArm`, *read in the 1.20.4 and 1.21.10 jars*, *seen* in third person).
+  Before the eyes it is right. A look of its own for riders would mend it, and nobody has made that.
 - **Both arms move when both hands hold something** from 1.9 to 26.2, if the main one has a block that game only knows as an item, such as a lantern up to 1.13.2, a candle up to 1.16.5 or, without the pack, a shelf mushroom up to 26.2, and the other a block like a torch.
   Up to 1.16.5 an axe or honeycomb on copper does it too. The game puts the torch down by itself and moves that arm before anybody hears of the click. The right one follows once the first is through, some 0.2 seconds later on a fast line.
   Nothing mends the first: *seen in Mojang's own games* from 1.9.4 to 26.2 (scene `arm-of-the-other-hand.json`).
@@ -185,12 +190,12 @@ packets. What is left:
 - **Most newer blocks that act otherwise have a shape no older game has.** On 1.13.2 241 blocks act otherwise with the pack, and for only 35 of them that game has a state of the very same shape for each of theirs. None of those can be lent (*measured* by `tools/blocks/shapes.bin`):
   - Flowers, mushrooms, grass, crops and vines would have to be real ones, as there is no state of them to spare, and a real one is seen.
   - Mud is as high as soul sand, which slows down, and as eight layers of snow, which sound like snow. A decorated pot is a dragon egg, which sparkles at each click. A heavy core is a skull, which the game draws by code.
-    From 1.19.4 to 1.20.4 a display could lie over the skull, so that its frame and its body are right. But then it showed no cracks and no crumbs, and its sides were too light (*seen* in Mojang's own 1.19.4 and 1.20.1 beside 26.4.1, run 52369604706), so it stays a cactus with the core's look. A stonecutter is a bed, which one bounces on.
+    From 1.19.4 to 1.20.4 a display lies over that skull with the pack. Older games have armor stands for that, and nobody has tried a skull under one: there it is a cactus with the core's look. A stonecutter is a bed, which one bounces on.
     Powder snow is a cobweb or a vine: one holds the player, the other is climbed. A chain that lies is an end rod, which shines and sparkles.
 - **Some blocks vanish without a sound for who breaks them**, where the server is through at the first hit and the older game isn't: hanging pale moss on 1.21.2 and 1.21.3, vines of the Nether and of caves up to 1.15.2, and what grows under water up to 1.12.2.
   Refract plays that itself for seven other blocks, whose places it remembers (`SOFT` in `engine/gen/obstacles.calx`). There are too many of these to remember each. *Read in code.*
 - **What a game can't have leaves its count**, so that 100 % is everything that game can do. From 1.19.4 on it has been gone through ([what left, and why](../COMPATIBILITY.md#what-isnt-counted), [the rule](TESTING.md#what-isnt-counted)). Next are 1.19.3
-  to 1.14, then 1.13.2 to 1.9, and 1.8 last. What is left to do is wildflowers from 1.21.4 down, and more from 1.21.1 and 1.20.4 down: a pale moss carpet and a heavy core.
+  to 1.14, then 1.13.2 to 1.9, and 1.8 last. What is left to do is wildflowers from 1.21.4 down, and from 1.21.1 down a pale moss carpet too.
   A single wildflower lies over a pink petal for who is near, and flat pale moss over a moss carpet. Under two to four wildflowers a third to a half of the petals' dots would show (*measured* in Mojang's models), and pale moss that climbs is still a sugar cane, which breaks at one click.
 - **No block of 26.3 has the form of an icicle's tip**, none of 26.2 that of a straw bed's pillow or a shelf mushroom, and so on down. A game goes by the form of the block it is shown
   ([which, by version](../BLOCKS.md#no-block-has-its-form), counted by `formless` in `tests/harness/lib/block-acts.js`, whose test goes red when one becomes possible). A solid mob nobody sees could only add a body, and none of these lacks just that; it can't be the outline either, as a game digs only while the crosshair is

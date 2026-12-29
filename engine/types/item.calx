@@ -44,7 +44,7 @@ import types.map_marks.{older_marks}
 import types.ids.{Ids, by_name}
 import types.parts.{Parts}
 import types.patch.{CUSTOM_DATA, ITEM_NAME, Patch}
-import types.substitute.{checked, stand_in_of}
+import types.substitute.{checked, marks, stand_in_of}
 import textures.trims.{COPPER, copper_trim, is_copper, off_copper, with_pattern}
 import types.text.{copy_down, copy_nbt_down}
 import types.modifier.{id_for, uuid_for}
@@ -680,6 +680,36 @@ impl Items {
         try self.removals(mut r, removed, mut patch)
         w.varint(try self.stand_in(item, mut patch, false))
         patch.write(mut w)
+    }
+
+    /// Which item of `hi` the stack that comes next was before a step showed it as another one, by the mark on it (`types.substitute`). It is a `Slot`, or if `untrusted`
+    /// an `UntrustedSlot`. Reads nothing.
+    pub fn meant(self, r: mut Reader, hi: i32, untrusted: bool = false) -> i32? ! Error {
+        let start = r.mark()
+        let real = if (try r.varint()) > 0 { try self.mark_of(mut r, hi, untrusted) } else { none }
+        r.seek(start)
+        return real
+    }
+
+    fn mark_of(self, r: mut Reader, hi: i32, untrusted: bool) -> i32? ! Error {
+        _ = try r.varint()
+        let added = try r.count(MAX_LIST)
+        _ = try r.varint()
+        for _ in 0usize..added {
+            let c = try self.canon(try r.varint())
+            let len = if untrusted { try r.length(MAX_LIST) } else { 0 }
+            if c == CUSTOM_DATA {
+                let Tag.Compound(fields) = try read(mut r, Form.Nameless) else return none
+                return marks(fields).find(|m| m.0 == hi).map(|m| m.1)
+            }
+            if untrusted {
+                _ = try r.bytes(len)
+            } else {
+                var unused = Writer.new()
+                _ = try self.component(c, mut r, mut unused, 0)
+            }
+        }
+        return none
     }
 
     /// The `Slot` that comes next, taken apart and otherwise as it is. None if it is empty.

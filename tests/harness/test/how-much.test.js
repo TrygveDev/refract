@@ -263,7 +263,6 @@ test('only what a game can\'t have leaves its count, and what it can have a part
 
 test('a block stays missing as long as its game has one that is nearer and could be used', () => {
   const missing = (id, ...names) => assert.deepEqual([...allItCan(id, names).keys()], [], `protocol ${id}`)
-  missing(765, 'heavy_core') // a skull has its form, and a display would hide it, though it shows no cracks
   missing(769, 'wildflowers') // and pink petals would lie under a display of them
   // Nobody bumps into what a shelf mushroom goes as without the pack, and they would into a real one. No block has its form, but one that stops a player is nearer, as with it.
   assert.ok(none.get(776).has('shelf_mushroom'))
@@ -275,8 +274,9 @@ test('what players meet as itself can\'t be lent, unless its game has it twice',
   const nearer = (id, name) => Object.fromEntries(nearerOnes(id, name).nearer)
   assert.deepEqual(nearer(777, 'ice_crystal'), { amethyst_cluster: false })
   assert.deepEqual(nearer(776, 'red_shrub'), { bush: false })
-  // A skull with a signal looks like one without, and there is none with it before 1.20.2.
-  assert.deepEqual([764, 763].map(id => nearer(id, 'heavy_core').skeleton_skull), [true, false])
+  // A cactus has ages that look alike. A skull with a signal looks like one without, and there is none with it before 1.20.2: a heavy core lies over that one from there on, and over a real one on 1.19.4 to 1.20.1.
+  assert.deepEqual([nearer(761, 'decorated_pot').cactus, nearer(761, 'heavy_core').skeleton_skull], [true, false])
+  assert.deepEqual([765, 762, 761].map(id => acts.get(id).has('heavy_core')), [false, false, true])
   // Snow is as low as a straw bed's foot, but a click on it is no click on a bed.
   assert.deepEqual([764, 776].flatMap(id => [...nearerOnes(id, 'straw_bed').unfit]), Array(2).fill(['snow', 'leaves a click to what the player holds']))
   // A sugar cane is as thick as an icicle at its top, and there are sixteen of the same, but it breaks at one click.
