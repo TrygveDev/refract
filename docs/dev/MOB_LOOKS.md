@@ -12,7 +12,7 @@ To support another mob, start with [Adding a mob](#adding-a-mob). Check [known d
 | The model the server builds for all versions | [What a mob looks like](#what-a-mob-looks-like) |
 | How players see the model | [Item displays from 1.19.4](#how-it-is-shown) or [armor stands on 1.9 to 1.19.3](#on-armor-stands) |
 | [Boats from 1.9](#boats) | On the rider's head for the rider and on a stand for everyone else |
-| [Wind charges on 1.19.4 to 1.20.4](#wind-charges) | On an invisible snowball |
+| [Wind charges on 1.14 to 1.20.4](#wind-charges) | On an invisible snowball |
 
 ## What is where
 
@@ -29,7 +29,7 @@ The model code handles boxes and textures. The code that shows the model handles
 | | `engine/likeness_gear.calx` | What a mob wears that is drawn over it: which of it the pack has |
 | | `engine/puppets.calx` | Shows the parts on the heads of armor stands, for the games without displays |
 | | `engine/boats.calx` | Shows the boats of newer woods, and the chest in a boat where the game knows none |
-| | `engine/charges.calx` | Shows wind charges, from 1.19.4 to 1.20.4 |
+| | `engine/charges.calx` | Shows wind charges, from 1.14 to 1.20.4 |
 | | `plugin/wakes.calx` | Has the engine go on when no packet comes |
 | | `plugin/sheets.calx` | Reads the sheets from the server's disk when the first player needs them |
 | | `engine/alike.calx` | Has only the first of many packets that are alike go through all steps |
@@ -323,16 +323,22 @@ As for mobs, the shapes and textures come from Minecraft's own client.
 ## Wind charges
 
 A wind charge is no mob either. It is told once how fast it flies, and the game flies it from there. A display can't fly, and one that is moved by the server comes three ticks late and stands still at a wall it has long hit. So [`charges.calx`](../../engine/charges.calx) has a way of its own from
-1.19.4 to 1.20.4. Without the pack it is a shulker bullet up to 1.20.2, and up to 1.20.4 the game's own wind charge, which was an experiment then and looks different.
+1.14 to 1.20.4. Without the pack it is a shulker bullet up to 1.20.2, and up to 1.20.4 the game's own wind charge, which was an experiment then and looks different.
 
 - **A snowball carries it.** Any game flies one by itself, straight on when it has no weight. Its item has a model without anything in it. In the air it would lose a hundredth of its speed in each tick and in water a fifth, where a charge loses none, so it is told its speed anew in each tick.
-- **Its box is an *interaction***, with the number the server gave the charge. So who hits it hits the charge, which then flies where they look, as the server says. A charge is 0.3125 large and begins 0.15 below its place, but the crosshair of 26.4 hits it a whole block farther on each side
+- **Its box is an *interaction*** from 1.19.4 on, with the number the server gave the charge. So who hits it hits the charge, which then flies where they look, as the server says. A charge is 0.3125 large and begins 0.15 below its place, but the crosshair of 26.4 hits it a whole block farther on each side
   (`Projectile.getPickRadius`), so the box is 2.3125. A game does nothing with the item in the hand when its player right-clicks an *interaction*, and tries again after four ticks if the button is still down. That is the price of it, for the few ticks in which a charge is that near.
-- **The wind and the core are two displays**, which turn against each other by 16° a tick as in `WindChargeModel.setupAnim`. A display goes the shorter way, so each is told every four ticks where it is eight ticks later.
+- **The wind and the core are two displays** there, which turn against each other by 16° a tick as in `WindChargeModel.setupAnim`. A display goes the shorter way, so each is told every four ticks where it is eight ticks later.
 - **They have no shade on their sides**, as in 26.4. A game takes the light on a side of an item from where it looks in the model, so upright sides lie almost flat there and look up, and the display draws the model 2,048 times as high (`UNSHADED` in `bones.calx`, as with the
   crossed planes of plants). What looks down stays darker.
-- The box rides the snowball. The displays ride a second *interaction* beside it, which has a height and no width, so that nothing hits it. It lifts them to where the charge is, since a display has the light of the place it is at. Up to 1.20.1 a rider sits at three quarters of a mount's height, and
+- The box rides the snowball. Displays ride a second *interaction* beside it, which has a height and no width, so that nothing hits it. It lifts them to where the charge is, since a display has the light of the place it is at. Up to 1.20.1 a rider sits at three quarters of a mount's height, and
   from 1.20.2 on top of it.
+- **1.14 to 1.19.3 have neither.** There the snowball carries four small armor stands and a slime, none of which is seen.
+  - The slime takes the hits. One of the size 4 is 2.08 each way, and nothing that a game keeps out of sight is nearer to 2.3125. Mobs push who comes near, so the slimes are in a team that pushes nobody (`rf.wind`). It is told once, with the UUIDs of all 32 there can be. A right click goes through a slime
+    to whatever the player does with their item, so here nothing is lost by it.
+  - A game lights the sides of what a head wears by the way they really look, and a model as high as the one for displays has no upright side left. A model that is little wider than high keeps the light of its top on the two sides along one axis. So the wind and the core have two models each, one for each axis,
+    and a stand for each (`ALONG` and `ACROSS` in `bones.calx`).
+  - A stand turns by the way it faces, over three ticks. It is told every two ticks where it is three ticks later, so it always has some of its way left.
 - **The wind blows in the picture**: 32 pictures one after the other, in each of which it is two dots further. The game moves it by 1.92 dots in a tick.
 - 32 at a time are shown so for each player. More of them are their stand-ins, and so are those that fly already when the pack comes.
 - `tests/harness/scenes/wind-charges-near.json` has them near, from above and below, at night, beside a light, up to 55 blocks away, in water, hit away, hit and missed by who aims beside them, and thrown, beside `wind-charges.json` and `wind-charges-thrown.json`.
@@ -412,6 +418,7 @@ On armor stands, where a player gets half as many as the setting says, with the 
 
 With 32 pillagers around, of which each player sees 16 with their crossbows (run 51663285854), the looks take 0.035 ms on 1.9.4 and 0.066 ms on 1.12.2. With 32 bees (run 51666726047) they take 0.032 ms, 0.051 ms, and 0.041 ms on 1.13.2.
 With ten boats of poplar that are all rowed at once (`--mob poplar_boat --rows`, run 52260854064, two rounds of 30 seconds) they take 0.018 ms on 1.12.2 and 1.16.5, 0.028 ms on 1.19.2 and 0.026 ms on 1.21.1.
+With 32 wind charges in the air at once, all of them shown (`--mob wind_charge --later`, run 52452937953, two rounds), they take 0.05 ms on 1.14.4, 1.16.5 and 1.18.2 and 0.07 ms on 1.19.3, where a charge is a few stands. As displays they take 0.12 ms on 1.19.4 and 0.11 ms on 1.20.1, a little over the aim.
 With 32 happy ghasts (run 52233656710, two rounds of 30 seconds), of which six have room because they never hold still, they take 0.062 ms on 1.9.4, 0.080 ms on 1.12.2, 0.074 ms on 1.16.5 and 0.076 ms on 1.18.2, with 1540 to 2120 packets a second instead of 440 to 650.
 
 So 16 is below the aim, and 32 isn't. The frames say the same. Mojang's own games on GitHub's machines, which have no graphics card, with golems that turn in sight of the player (`tests/harness/scenes/mobs-on-armor-stands-cost.json`), in frames a second. In

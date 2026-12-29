@@ -10,7 +10,8 @@ import { wornModel } from './worn.js'
 
 /** The first protocol with displays: 1.19.4. */
 export const DISPLAYS = 762
-// The first (1.15) that draws an item on a head from the front only.
+// The first (1.14) whose thrown snowballs carry an item, which may be another one (`ThrowableItemProjectile`), and the first (1.15) that draws an item on a head from the front only.
+const ITEMS_THROWN = 477
 const CULLS = 573
 const LIT_BY_BOX = 751
 
@@ -849,7 +850,7 @@ export const LOOKS = [
     type,
     kinds: [0],
     since: 766,
-    displays: true,
+    from: ITEMS_THROWN,
     shadow: 0,
     high: 0.3125,
     layers: [{ shape: 'wind_charge', picture: 'projectiles/wind_charge', runs: 2, unshaded: true }]
@@ -927,7 +928,9 @@ const familiar = look => ({
       if (!families.has(called)) families.set(called, { layer, models })
       return { ...layer, family: families.get(called), places: models.map((_, i) => i) }
     }
-    if (!families.has(called)) families.set(called, { layer, models: all.map((_, part) => ({ shape: posed, part, picture })) })
+    // On a head what has no shade is two models for each bone, one for the sides along each axis (`ACROSS` in engine/textures/bones.calx).
+    const across = layer.unshaded ? bones.map((_, i) => ({ shape, part: all.length + i, picture })) : []
+    if (!families.has(called)) families.set(called, { layer, models: [...all.map((_, part) => ({ shape: posed, part, picture })), ...across] })
     const family = families.get(called)
     const places = ['', ...bones].map((bone, part) => {
       const at = own.includes(bone) ? -1 : all.indexOf(bone)
@@ -935,7 +938,7 @@ const familiar = look => ({
       const there = family.models.findIndex(m => Object.keys(is).every(key => m[key] === is[key]))
       return there < 0 ? family.models.push(is) - 1 : there
     })
-    return { ...layer, family, places }
+    return { ...layer, family, places: [...places, ...across.map(({ part }) => part)] }
   })
 })
 const looks = LOOKS.map(familiar)
@@ -967,8 +970,8 @@ const times = (a, b) => [16, 8, 0].reduce((all, by) => all * 256 + Math.round((a
  * What the plugin makes of a shape: the model of bone `part` with the picture `picture`, which is `file` in the jar, or the `sheet` that says where all of them are
  * joined. `worn` is 1 for the head of an armor stand, 2 more in a game that draws what it wears from behind too (up to 1.14.4, whose `LivingEntityRenderer` turns
  * culling off), 4 more in one that takes only square pictures and no color (up to 1.13.2), 8 more in one that lights a stand without a size by the brightest place it would reach
- * (from 1.16.2 on, `ArmorStand.getLightProbePosition`), and 16 more for what shines, which lies on something of the same shape, and for what is `around` something that a display makes smaller for it (`fits`). 32 more is a boat for the game of `protocol`. And 64 alone is what a
- * display shows without shade on its sides (`UNSHADED` in engine/textures/bones.calx).
+ * (from 1.16.2 on, `ArmorStand.getLightProbePosition`), and 16 more for what shines, which lies on something of the same shape, and for what is `around` something that a display makes smaller for it (`fits`). 32 more is a boat for the game of `protocol`. 64 more has no shade on
+ * its sides (`UNSHADED` in engine/textures/bones.calx), and 64 alone is that in a display.
  */
 export function made (name, picture, part, file, worn = 0, protocol) {
   const { classes, method, given = [], size = [0, 0], scale = 1, lower = 0, over = 0, bones, without = [], turned = {}, walk, acts = [], waves, afloat } = SHAPES[name]
@@ -1020,6 +1023,7 @@ export function dressMobs (pack, client, newest) {
   const modelsOf = ({ models, layer: { shines, around, runs, unshaded } }, color, red) => models.map(({ shape, part, picture }) => {
     const { bones, afloat } = SHAPES[shape]
     if (afloat && part - bones.length > wornBoats(bones, seatsOf(protocol))) return undefined
+    if (unshaded && !stands && part > bones.length) return undefined
     const short = calledAs({ picture, color })
     const file = `textures/entity/${picture}.png`
     const called = red ? `${short}_red` : short
@@ -1035,7 +1039,7 @@ export function dressMobs (pack, client, newest) {
     const model = `refract:item/mob/${shape}/${n ? `${n}_` : ''}${part}`
     const first = firsts.get(`${shape}/${part}`) ?? model
     firsts.set(`${shape}/${part}`, first)
-    pack.files.set(`assets/refract/models/${model.slice(8)}.json`, first === model ? made(shape, name, part, file, unshaded ? 64 : stands && (shines || around) ? how + 16 : how, protocol) : text({ parent: first, textures: { 0: name } }))
+    pack.files.set(`assets/refract/models/${model.slice(8)}.json`, first === model ? made(shape, name, part, file, unshaded ? how + 64 : stands && (shines || around) ? how + 16 : how, protocol) : text({ parent: first, textures: { 0: name } }))
     if (afloat && part === bones.length + 1 && first === model) {
       for (let bone = 0; bone <= bones.length; bone++) pack.files.set(`assets/refract/models/item/mob/${shape}/${bone}.json`, made(shape, name, bone, file, how, protocol))
       if (afloat.dry) pack.files.set(`assets/refract/textures/${DRY.slice(8)}.png`, faint('textures/block/spruce_planks.png', 28))
@@ -1057,8 +1061,8 @@ export function dressMobs (pack, client, newest) {
     }
     return { ...as, ...known.get(family) }
   })
-  for (const { type, kinds, baby = false, since, displays, shadow, high, layers } of looks) {
-    if (own >= since || (stands && displays)) continue
+  for (const { type, kinds, baby = false, since, from = WORN, shadow, high, layers } of looks) {
+    if (own >= since || protocol < from) continue
     const shown = drawn(layers)
     for (const kind of kinds) pack.mobs.push({ type, kind, baby, shadow, high, layers: shown, gear: [] })
   }

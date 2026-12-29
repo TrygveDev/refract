@@ -42,6 +42,7 @@ import types.substitute.{note}
 import types.text.{NEW_FORM_FROM, copy_down, copy_newest, copy_optional_down, newest}
 import types.text_packets.{chat_type}
 import types.window.{LOOK}
+import whole.{FIRST_MAP, LAST_MAP, NOWHERE}
 import wire.{MAX_STRING, Position, Reader, Writer, degrees_to_angle}
 import words.component.{Words}
 
@@ -265,6 +266,20 @@ pub struct EntityMetadata {}
 /// What a living entity does with its hands, a byte (`LivingEntity.DATA_LIVING_ENTITY_FLAGS`).
 const LIVING_FLAGS: u8 = 8
 const BYTE: i32 = 0
+const ITEM_STACK: i32 = 7
+
+// Whether the entity type is a frame, which hangs on a block and shows an item.
+fn framed(kind: i32) -> bool {
+    return kind >= 0 and usize.wrap(kind) < MOBS.len() and MOBS[usize.wrap(kind)].0.ends_with("item_frame")
+}
+
+// Whether the stack that comes next is a map. A game draws what is on one in a frame, if the item is its own map, so there it is never what the pack has for it. Reads nothing.
+fn drawn(r: mut Reader) -> bool ! Error {
+    let start = r.mark()
+    let item = if (try r.varint()) > 0 { try r.varint() } else { 0 }
+    r.seek(start)
+    return item >= FIRST_MAP and item <= LAST_MAP
+}
 
 impl Handler<Store> for EntityMetadata {
     fn run(ctx: mut Ctx<Store>) ! Error {
@@ -280,7 +295,11 @@ impl Handler<Store> for EntityMetadata {
             }
             ctx.w.u8(u8.wrap(ctx.store.metadata_index(entity, entry.index)))
             ctx.w.varint(entry.serializer)
-            try value(ctx.store.down, entry.serializer, mut ctx.r, mut ctx.w)
+            if entry.serializer == ITEM_STACK and framed(ctx.store.entities.get(entity) ?? -1) and (try drawn(mut ctx.r)) {
+                try ctx.store.down.slot(mut ctx.r, mut ctx.w, false, usual: true)
+            } else {
+                try value(ctx.store.down, entry.serializer, mut ctx.r, mut ctx.w)
+            }
         }
         ctx.w.u8(END)
         if let flags = hands {
@@ -1205,7 +1224,9 @@ fn stack_in(ctx: mut Ctx<Store>, window: i32, slot: i32) ! Error {
     }
     let item = if (try ctx.r.varint()) > 0 { try ctx.r.varint() } else { -1 }
     ctx.r.seek(start)
-    try ctx.store.down.stack(mut ctx.store.tools, mut ctx.r, mut ctx.w, true, ctx.store.hand.uses(window, slot), further: ctx.store.hand.look(window, slot, is_spear(item)))
+    // On its trip (`whole`) a map is what it is in the hand, where one without a number gets one.
+    let tried = window == NOWHERE and item >= FIRST_MAP and item <= LAST_MAP
+    try ctx.store.down.stack(mut ctx.store.tools, mut ctx.r, mut ctx.w, true, ctx.store.hand.uses(window, slot), tried, further: ctx.store.hand.look(window, slot, is_spear(item)))
     if ctx.store.hand.follows(window, slot) {
         var stack = Writer.new()
         ctx.r.copy_since(start, mut stack)

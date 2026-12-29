@@ -50,6 +50,7 @@ impl LoginHandler<Store> for Login {
         registry.write_root(mut ctx.w, old)
         let dimension = try ctx.r.string(MAX_STRING)
         ctx.store.enter(dimension.copy())
+        ctx.store.displays.teamed = false
         ctx.w.string(dimension, MAX_STRING)
         ctx.r.copy_rest_to(mut ctx.w)
     }
