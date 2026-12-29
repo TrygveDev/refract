@@ -111,9 +111,10 @@ export default {
     const now = () => shown(heard.since(start, PACKETS), protocol, places, lift, goesAs)
     // One of each kind, in the state with the most models, or one that stands: all stairs of a kind have the same.
     const ranks = ({ models }) => models.length * 2 + models.some(turnsOf)
-    const kinds = [...Map.groupBy(coats, c => c.pattern).values()].map(([one]) => {
+    const kinds = [...Map.groupBy(coats, c => c.pattern).values()].flatMap(([one]) => {
       const dry = one.states.map((models, i) => ({ id: one.first + i, models, lies: one.under[i] === LOOSE && HANGS.test(name(one.first + i)) ? SAPLING : one.under[i], small: one.near[i], leans: leaning(one.first, one.states.length) })).filter(s => !/waterlogged=true/.test(stateText(s.id)))
-      return dry.reduce((a, b) => ranks(b) > ranks(a) ? b : a)
+      // What only has a coat in water isn't tried here, as the water would run over the others.
+      return dry.length ? [dry.reduce((a, b) => ranks(b) > ranks(a) ? b : a)] : []
     }).sort((a, b) => b.small - a.small)
     const rows = Math.ceil(kinds.length / WIDE)
     const placed = kinds.map((kind, i) => {
