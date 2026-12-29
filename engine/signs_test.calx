@@ -87,10 +87,10 @@ fn up(t: mut Translator, client: i32, name: str, body: own Writer) -> (List<(str
 /// The sign, where the client has it: a game before 1.17 has no blocks below 0, and is shown the world 64 blocks higher.
 fn at_of(client: i32) -> Position { return Position { x: AT.x, y: if client < 755 { AT.y + 64 } else { AT.y }, z: AT.z } }
 
-/// The player is `z` blocks along z, beside the sign.
-pub fn walks(t: mut Translator, client: i32, z: f64) -> List<Got> {
+/// The player is `z` blocks along z, and right before or behind the sign, or at `x`.
+pub fn walks(t: mut Translator, client: i32, z: f64, x: f64 = 3.5) -> List<Got> {
     var w = Writer.new()
-    w.f64(3.5)
+    w.f64(x)
     w.f64(f64(at_of(client).y))
     w.f64(z)
     w.u8(1)
@@ -447,7 +447,7 @@ fn a_sign_that_hangs_is_a_coat_with_the_words_of_the_sign_under_it() {
         for state in [HANGS, BY_A_WALL] {
             let stand_in = plainly(mut atlas, client, state)
             var t = joined(mut atlas, client, pack: true)
-            _ = walks(mut t, client, 60.0)
+            _ = walks(mut t, client, 90.0)
             let whole = down(mut t, client, State.Play, "map_chunk", chunk(state, "Baker", "Closed"))
             assert(whole.any(|p| stands(p, "Baker")), "{client}: far away it is as without the pack")
             assert(left(client, lent, rests(mut t, client)).0 == -1, "{client}: it is too far for a coat")
@@ -471,18 +471,19 @@ fn a_sign_that_hangs_is_a_coat_with_the_words_of_the_sign_under_it() {
             assert(left(client, lent, again).0 == behind and hangs(left(client, lent, again).1, client, "Open"), "{client}: {left(client, lent, again).0}")
             // Away from it, the stand-in with its words.
             _ = walks(mut t, client, 8.0)
-            var gone = walks(mut t, client, 60.0)
+            var gone = walks(mut t, client, 90.0)
             for p in rests(mut t, client) { gone.push(p.copy()) }
             let (there, plain) = left(client, lent, gone)
             assert(there == stand_in and stands(plain, "Baker"), "{client}, {state}: {there}, not {stand_in}, with {plain.name}")
-            // To its other side and near it, or far from it, in one move, such as a teleport: that turns it and gives or takes the coat.
-            _ = walks(mut t, client, -50.0)
+            // To its other side and near it, or far from it, in one move, such as a teleport: that turns it and gives or takes the coat. The words turn for who is up to 64 blocks to the side and 64 behind,
+            // which is farther than a coat is there.
+            _ = walks(mut t, client, -45.0, x: 53.5)
             _ = rests(mut t, client)
             var near = walks(mut t, client, 8.0)
             for p in rests(mut t, client) { near.push(p.copy()) }
             let (front, baker) = left(client, lent, near)
             assert(front == lent and hangs(baker, client, "Baker"), "{client}, {state}: {front}, not {lent}, with {baker.name}")
-            var past = walks(mut t, client, -50.0)
+            var past = walks(mut t, client, -45.0, x: 53.5)
             for p in rests(mut t, client) { past.push(p.copy()) }
             let (far, open) = left(client, lent, past)
             assert(far != stand_in and (far - lent + 1) >> 5 != 0 and stands(open, "Open"), "{client}, {state}: {far} with {open.name}")

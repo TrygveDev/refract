@@ -9,7 +9,7 @@ module textures.subtitles
 import words.english.{sentence}
 
 /// What a mob does, by the end of the key, sorted.
-const DOES: [(str, str); 182] = [
+const DOES: [(str, str); 184] = [
     ("absorb", "takes a block in"),
     ("activate", "starts to move"),
     ("admiring_item", "admires something"),
@@ -107,6 +107,8 @@ const DOES: [(str, str); 182] = [
     ("listening", "hears something"),
     ("listening_angry", "hears something and is angry"),
     ("long_jump", "leaps"),
+    ("loop", "hums"),
+    ("loop_aggressive", "hums angrily"),
     ("milk", "is milked"),
     ("nearby_close", "is somewhere near"),
     ("nearby_closer", "comes nearer"),
@@ -195,7 +197,7 @@ const DOES: [(str, str); 182] = [
 ]
 
 /// What has a text of its own, sorted.
-const TEXTS: [(str, str); 195] = [
+const TEXTS: [(str, str); 199] = [
     ("block.amethyst_block.chime", "Amethyst rings"),
     ("block.amethyst_block.resonate", "Amethyst hums along"),
     ("block.barrel.close", "A barrel closes"),
@@ -203,6 +205,7 @@ const TEXTS: [(str, str); 195] = [
     ("block.beacon.activate", "A beacon lights up"),
     ("block.beacon.deactivate", "A beacon goes out"),
     ("block.beacon.power_select", "A beacon is given a power"),
+    ("block.beehive.drip", "Honey falls from a beehive"),
     ("block.beehive.enter", "A bee flies in"),
     ("block.beehive.exit", "A bee flies out"),
     ("block.beehive.shear", "Honeycomb is cut"),
@@ -214,6 +217,7 @@ const TEXTS: [(str, str); 195] = [
     ("block.blastfurnace.fire_crackle", "A fire burns in a blast furnace"),
     ("block.brittle_ice.crack", "Ice cracks"),
     ("block.cake.add_candle", "A candle goes into a cake"),
+    ("block.candle.crackle", "A candle burns"),
     ("block.candle.extinguish", "A candle goes out"),
     ("block.composter.empty", "A composter is emptied"),
     ("block.composter.fill", "A composter is filled"),
@@ -250,7 +254,9 @@ const TEXTS: [(str, str); 195] = [
     ("block.ice.ambient", "Ice creaks"),
     ("block.ice_crystal.ambient", "Ice crystals tinkle"),
     ("block.icicle.land", "An icicle hits the ground"),
+    ("block.pointed_dripstone.drip_lava", "Lava falls from dripstone"),
     ("block.pointed_dripstone.drip_lava_into_cauldron", "A cauldron catches lava"),
+    ("block.pointed_dripstone.drip_water", "Water falls from dripstone"),
     ("block.pointed_dripstone.drip_water_into_cauldron", "A cauldron catches water"),
     ("block.pointed_dripstone.land", "Dripstone hits the ground"),
     ("block.poplar_leaves.ambient", "Wind goes through a poplar"),
