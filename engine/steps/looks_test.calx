@@ -32,7 +32,7 @@ import textures.joined.{Joined, mark_of}
 import textures.looks.{Coats, GUARD, How, Item, LYING, MODEL_BASE, OWN, looks_for, pack_for, packs, states_for}
 import textures.recipe.{recipe}
 import textures.theirs.{Hidden, left_message}
-import types.patch.{MAX_STACK_SIZE}
+import types.patch.{MAX_STACK_SIZE, own_word}
 import types.substitute.{rarity_color}
 import textures.sounds.{newer_for}
 import textures.walks.{Walk}
@@ -2507,7 +2507,8 @@ fn every_item_there_and_back(client: i32) ! Error {
         let wanted = plain[usize.wrap(shown)] + (if looks.how == How.Worn and client < 393 { look.look } else { 0 })
         assert((try item_in(stack, client)) == wanted, "{client}: {item} is sent as {sent}")
         if look.goes_as != none {
-            assert(sent.contains(to_hex(look.title().to_bytes())), "{client}: {item} has no name in {sent}")
+            let name = own_word(look.title(), client) ?? look.title()
+            assert(sent.contains(to_hex(name.to_bytes())), "{client}: {item} has no name in {sent}")
             let (tint, code) = rarity_color(look.rarity(), false)
             assert(sent.contains(hex_text(if client < 393 { code } else { tint })), "{client}: the name of {item} isn't {tint} in {sent}")
         }
@@ -2763,6 +2764,61 @@ fn a_spear_has_another_look_in_somebody_elses_hand_and_where_it_lies() ! Error {
     }
 }
 
+// An explorer map with number 7, up to 1.13.2: the pack has a picture for each, but the game draws what is on it only if the item is its own map. So it is that in the player's hands and
+// in a frame, and has its picture everywhere else. Its number is there wherever it is, and in what a creative player gives back.
+@test
+fn an_explorer_map_is_drawn_in_the_hand_and_in_a_frame() ! Error {
+    let frames: List<i32> = ["item_frame", "glow_item_frame"].map(|name| i32.wrap(MOBS.position(|m| m.0 == name)!)).to_list()
+    for client in [107, 210, 340, 393, 404] {
+        let looks = looks_for(client)
+        let plain = below(client, Registry.Item)[usize.wrap(PLAIN_MAP)] + (if client < 393 { 7 } else { 0 })
+        for item in PLAIN_MAP + 1..PLAIN_MAP + 17 {
+            let look = looks.items[looks.items.position(|i| i.id == item) ?? panic("{client}: {item} has no look")]
+            assert(look.rests, "{client}: {item}")
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(LOADED).is_empty())
+            // The hand, the other hand, and beside them.
+            for (slot, drawn) in [(HELD, true), (45, true), (BESIDE, false)] {
+                let (stack, back) = try there_and_back(mut rig, item, "01003107", slot)
+                assert(((try item_in(stack, client)) == plain) == drawn, "{client}, {slot}: {to_hex(stack)}")
+                assert(back == untouched(item, "0100310107", slot), "{client}, {slot}: {item} came back as {back}")
+            }
+            // In a frame of either kind, and on the ground. Which entry a frame has it in, and which an item.
+            for (kind, entry) in [(frames[0], 9u8), (frames[1], 9), (DROPPED, 8)] {
+                var spawn = Writer.new()
+                let id = 5 + kind
+                spawn.varint(id)
+                spawn.raw([u8.wrap(kind); 16])
+                spawn.varint(kind)
+                for v in [8.0, 64.0, 8.0] { spawn.f64(v) }
+                spawn.raw([0; 5])
+                _ = rig.server("spawn_entity", spawn)
+                var chunk = Writer.new()
+                for _ in 0..2 { chunk.i32(0) }
+                _ = rig.server("map_chunk", chunk)
+                var w = Writer.new()
+                w.varint(id)
+                w.raw([entry, 7, 1])
+                w.varint(item)
+                w.raw(from_hex("01003107"))
+                w.u8(0xFF)
+                rig.out = Output.new()
+                let got = rig.server("entity_metadata", w)
+                let at = got.position(|name| name == "entity_metadata") else panic("{client}, {kind}: {got} {rig.out.problems}")
+                assert(rig.out.problems.is_empty(), "{client}, {kind}: {rig.out.problems}")
+                // The entity, the entry, and what kind of value it is.
+                let body = rig.out.body(rig.out.to_client[at])
+                let shown = try item_in(body[(if id < 128 { 3usize } else { 4usize })..].copy(), client)
+                assert((shown == plain) == (kind != DROPPED), "{client}, {kind}: {to_hex(body)}")
+            }
+        }
+    }
+}
+
+const PLAIN_MAP: i32 = 1262
+
 // The player's own spear points forward from when the server says that they use it until it says that they don't. From 1.21.4 on the game does that by itself.
 @test
 fn the_players_own_spear_points_forward_while_they_charge() ! Error {
@@ -2807,6 +2863,72 @@ fn the_players_own_spear_points_forward_while_they_charge() ! Error {
             }
         }
         assert(looks.items.any(|i| i.id == IRON_SPEAR + OWN) == (client < 769) and looks.items.any(|i| i.id == TRIDENT + OWN) == (client < 393), "{client}")
+    }
+}
+
+const WOLF_ARMOR: i32 = 1027
+const HORSE_ARMOR: i32 = 1432
+const FUNGUS_ON_A_STICK: i32 = 995
+const CUBE_BUCKET: i32 = 1164
+const BUCKET: i32 = 1151
+const OAK_BOAT: i32 = 998
+
+// Up to 1.20.4 no stack can say that it wears out. Wolf armor goes as something that does and that does nothing by itself, from 1.16 on. On a mount that would steer a strider, so there it is the armor of a horse.
+@test
+fn wolf_armor_shows_how_worn_it_is_but_on_no_mount() ! Error {
+    for client in [573, 735, 754, 757, 762, 765] {
+        let plain = below(client, Registry.Item)
+        for answer in [LOADED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(answer).is_empty())
+            let wears = client >= 735 and answer == LOADED
+            // Of its 64 uses 32 are gone, and of the 100 of a fungus on a stick 50 are.
+            let (rests, back) = try there_and_back(mut rig, WOLF_ARMOR, "01000320")
+            let hex = to_hex(rests)
+            assert((try item_in(rests, client)) == plain[usize.wrap(if wears { FUNGUS_ON_A_STICK } else { HORSE_ARMOR })], "{client}, {answer}: {hex}")
+            if wears { assert(hex.contains("{hex_text("Damage")}00000032"), "{client}: {hex}") }
+            assert(back == untouched(WOLF_ARMOR, "0100030120"), "{client}, {answer}: {back}")
+            for rides in [true, false] {
+                rig.out = Output.new()
+                var sits = Writer.new()
+                sits.varint(5)
+                sits.varint(if rides { 1 } else { 0 })
+                if rides { sits.varint(1) }
+                _ = rig.server("set_passengers", sits)
+                assert(rig.out.problems.is_empty(), "{client}: {rig.out.problems}")
+                let stack = at_hand(rig) else {
+                    assert(not wears, "{client}: it stays a fungus on a stick")
+                    continue
+                }
+                assert(wears and (try item_in(from_hex(stack), client)) == plain[usize.wrap(if rides { HORSE_ARMOR } else { FUNGUS_ON_A_STICK })], "{client}, {rides}: {stack}")
+                assert(rides or stack == hex, "{client}: {stack}, and was {hex}")
+                var given = Writer.new()
+                given.i16(i16.wrap(HELD))
+                given.raw(from_hex(stack))
+                rig.out = Output.new()
+                _ = rig.t.serverbound(id_of(client, Bound.Serverbound, "set_creative_slot"), given.into_bytes(), mut rig.out)
+                assert(rig.out.problems.is_empty() and to_hex(rig.out.body(rig.out.to_server[0])) == untouched(WOLF_ARMOR, "0100030120"), "{client}, {rides}: {stack}")
+            }
+        }
+    }
+}
+
+// An empty bucket takes up water, sixteen go in a slot, and a click with it moves no arm. A boat has none of that.
+@test
+fn a_bucket_with_a_sulfur_cube_is_a_boat_with_the_pack() ! Error {
+    for client in [477, 735, 762, 765, 766, 769, 773, 775] {
+        let plain = below(client, Registry.Item)
+        for answer in [LOADED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(answer).is_empty())
+            let (stack, back) = try there_and_back(mut rig, CUBE_BUCKET)
+            assert((try item_in(stack, client)) == plain[usize.wrap(if answer == LOADED { OAK_BOAT } else { BUCKET })], "{client}, {answer}: {to_hex(stack)}")
+            assert(back == untouched(CUBE_BUCKET), "{client}, {answer}: {back}")
+        }
     }
 }
 

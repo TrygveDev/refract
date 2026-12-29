@@ -66,12 +66,12 @@ const TRADE = [
 // Why an item is its stand-in with the pack on 1.9 to 1.13.2: always, by what `staysFor` calls it, and in the player's own hand,
 // by what `restsFor` calls it.
 const KEEPS = {
-  map: ['A map', 'Your game draws the map in your hand and in a frame.'],
   box: ['An uncolored shulker box, from 1.11 on', 'Your game shows the contents when you point at it.']
 }
 const RESTS = {
   block: ['A block you can stand on, shown as a block', 'Your game places it immediately. A delay could make you fall while building a bridge.'],
   food: ['Food and drink', 'Your game lifts the item to your mouth.'],
+  map: ['An explorer map', 'Your game draws the map in your hand. It draws it in a frame too, so there it is also the stand-in.'],
   rest: ['A wind charge', 'After you use one, every item shown as the same tool would show the cooldown too.'],
   stew: ['Suspicious stew', 'Your game lifts it to your mouth.']
 }
@@ -88,7 +88,7 @@ function kept (reports) {
     '## With the pack on 1.9 to 1.13.2', '',
     'From 1.14, the pack gives every item its own look. On 1.9 to 1.13.2, the game can only choose a different texture based on wear.',
     'Refract uses a sword, tool or piece of armor with a specific amount of wear for each newer item.',
-    `That gives ${per(i => !i.stays)} of the ${range(missing.map(m => m.length))} missing items their own look. These keep their usual stand-in because the game needs it to show more than a texture.`, '',
+    `That gives ${per(i => !i.stays)} missing items their own look. One keeps its usual stand-in because the game needs it to show more than a texture.`, '',
     ...tableOf(['Item', 'How many', 'Why'], rows(KEEPS, 'stays')),
     `Of the items that get their own look, ${per(i => i.rests)} switch back to a stand-in in your selected hotbar slot or off hand.`,
     'That lets you use them in ways a tool or sword would not allow. They keep their own look in other slots, chests, frames,',

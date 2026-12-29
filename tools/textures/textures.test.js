@@ -73,9 +73,9 @@ test('from 1.9 to 1.13.2 an item is its stand-in in the hand if that one does mo
   // The server does what these do, and the game shows it when it hears of it.
   for (const [name, base] of [['blue_dye', 'lapis_lazuli'], ['creeper_banner_pattern', 'paper'], ['cherry_boat', 'oak_boat'], ['salmon_bucket', 'water_bucket'], ['shulker_box', 'trapped_chest']]) assert.equal(rests(name, base), undefined, name)
   // There at once, eaten, drunk, and a rest between two.
-  for (const [name, base] of [['deepslate', 'stone'], ['lantern', 'torch'], ['cherry_door', 'birch_door'], ['sweet_berries', 'apple'], ['suspicious_stew', 'mushroom_stew'], ['honey_bottle', 'potion'], ['wind_charge', 'experience_bottle']]) assert.ok(rests(name, base), name)
-  // The game shows more of these than a picture. A box is just a block before there were any.
-  assert.deepEqual([['jungle_pyramid_map', 'filled_map'], ['shulker_box', 'purple_shulker_box'], ['shulker_box', 'trapped_chest'], ['deepslate', 'stone']].map(([name, base]) => staysFor({ name, base })), ['map', 'box', undefined, undefined])
+  for (const [name, base] of [['deepslate', 'stone'], ['lantern', 'torch'], ['cherry_door', 'birch_door'], ['sweet_berries', 'apple'], ['suspicious_stew', 'mushroom_stew'], ['honey_bottle', 'potion'], ['wind_charge', 'experience_bottle'], ['jungle_pyramid_map', 'filled_map']]) assert.ok(rests(name, base), name)
+  // The game shows more of this than a picture. A box is just a block before there were any.
+  assert.deepEqual([['jungle_pyramid_map', 'filled_map'], ['shulker_box', 'purple_shulker_box'], ['shulker_box', 'trapped_chest'], ['deepslate', 'stone']].map(([name, base]) => staysFor({ name, base })), [undefined, 'box', undefined, undefined])
 })
 
 test('from 1.9 to 1.13.2 every other item a game lacks has a look', () => {
@@ -378,6 +378,29 @@ test('a spear is drawn charged for somebody the server says so of, and for the p
   const hand = { type: 'minecraft:model', model: 'minecraft:item/iron_spear_in_hand' }
   assert.deepEqual([property, others.model, selected, rests], ['minecraft:using_item', 'refract:item/iron_spear_charged', 'minecraft:selected', hand])
   assert.deepEqual([mine.property, mine.keybind, mine.on_true.model, mine.on_false], ['minecraft:keybind_down', 'key.use', 'refract:item/iron_spear_own', hand])
+})
+
+test('wolf armor goes as what wears out and does nothing, but for a rider, and a bucket with a sulfur cube as what only swings the arm', () => {
+  const [wolf, cube] = ['wolf_armor', 'sulfur_cube_bucket'].map(name => items.get(name).id)
+  const missing = [{ name: 'wolf_armor', id: wolf, base: 'iron_horse_armor' }, { name: 'sulfur_cube_bucket', id: cube, base: 'bucket' }]
+  const flat = Object.fromEntries(['iron_horse_armor', 'bucket', 'oak_boat', 'warped_fungus_on_a_stick'].map(name => [`item/${name}`, { parent: 'item/generated', textures: { layer0: `item/${name}` } }]))
+  const newer = Object.fromEntries(missing.flatMap(({ name }) => [[`item/${name}`, { parent: 'item/generated', textures: { layer0: `item/${name}` } }], [`items/${name}`, { model: { type: 'minecraft:model', model: `minecraft:item/${name}` } }]]))
+  const dressed = protocol => {
+    const files = new Files({ ...jar({ 'item/generated': {}, ...flat, ...newer }), has: () => true }, { ...jar({ 'item/generated': {}, ...flat }), version: 'test' }, protocol)
+    files.texture = () => {}
+    return [dressItems(files, protocol < 766 ? missing : missing.slice(0, 1), name => name), base => JSON.stringify(files.files.get(`assets/minecraft/models/item/${base}.json`) ?? '')]
+  }
+  for (const protocol of [477, 735, 765]) {
+    const wears = protocol >= 735
+    const [list, looks] = dressed(protocol)
+    assert.deepEqual(list.map(i => [i.id, i.as]), [[wolf, wears ? 'warped_fungus_on_a_stick' : undefined], ...wears ? [[wolf + GUARD, undefined]] : [], [cube, 'oak_boat']], `protocol ${protocol}`)
+    // It looks the same on a mount.
+    for (const [base, id] of [['oak_boat', cube], ...wears ? [['warped_fungus_on_a_stick', wolf], ['iron_horse_armor', wolf + GUARD]] : [['iron_horse_armor', wolf]]]) {
+      assert.ok(looks(base).includes(`${NUMBERS + id}`), `${base} on ${protocol}`)
+    }
+  }
+  // From 1.20.5 on a stack says itself that it wears out.
+  assert.deepEqual(dressed(766)[0].map(i => [i.id, i.as]), [[wolf, undefined]])
 })
 
 test('up to 1.21.3 a spear has another look where it lies and while the player charges, and one on a shield for somebody else, whose game holds that up', () => {

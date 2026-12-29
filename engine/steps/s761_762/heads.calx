@@ -1,7 +1,7 @@
 /// What an armor stand can wear to look like a block or an item, read from the table in `worn`.
 module steps.s761_762.heads
 
-import steps.s761_762.worn.{TURNS, WORN}
+import steps.s761_762.worn.{OTHERS, TURNS, WORN}
 
 struct Block {
     /// Its first state.
@@ -90,13 +90,13 @@ impl Heads {
         return some(Look { item: block.item, kind: block.kind, turn: (turn / 4, turn % 4) })
     }
 
-    /// How `item` is drawn on a head: flat, unless it is a block.
+    /// How `item` is drawn on a head: as its block, or flat and upright above it (`u`), or in some other way (`f`).
     pub fn of_item(mut self, item: i32) -> rune {
         self.read()
         for block in self.blocks {
-            if block.item == item { return block.kind }
+            if block.item == item and block.kind != 'f' { return block.kind }
         }
-        return 'f'
+        return if OTHERS.to_list().contains(item) { 'f' } else { 'u' }
     }
 }
 
@@ -108,10 +108,12 @@ fn a_block_is_found_by_its_state() {
     for (state, item, kind) in [(2870, 359, 'l'), (8902, 1055, 'h'), (2960, 275, 't'), (4272, 76, 'b'), (26, 35, 'f'), (23724, 264, 'f')] {
         let look = heads.of_state(state)!
         assert(look.item == item and look.kind == kind, "{state}")
-        assert(heads.of_item(item) == kind, "{item}")
+        // A sapling is a picture that stands above the head, and a decorated pot isn't.
+        assert(heads.of_item(item) == (if item == 35 { 'u' } else { kind }), "{item}")
     }
-    // Air and water have none, and a diamond is no block.
-    assert(heads.of_state(0) == none and heads.of_state(80) == none and heads.of_item(760) == 'f')
+    // Air and water have none. A diamond is no block, a bone lies elsewhere and a helmet is worn.
+    assert(heads.of_state(0) == none and heads.of_state(80) == none)
+    for (item, kind) in [(760, 'u'), (917, 'f'), (820, 'f'), (1111, 'f')] { assert(heads.of_item(item) == kind, "{item}") }
 }
 
 @test

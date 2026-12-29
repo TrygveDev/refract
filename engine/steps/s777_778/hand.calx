@@ -7,6 +7,9 @@
 /// hand is (`textures.looks.GUARD`): something that is held up as long as the button is down. The arm goes up at once then, with the spear along the look, and the game itself tells the server when it lets go.
 /// Up to 1.13.2 only the one they charge with is that, as such a stack doesn't show how worn the spear is.
 ///
+/// **Wolf armor** goes as a warped fungus on a stick from 1.16 to 1.20.4 with the pack, as that wears out and does nothing by itself. But it steers a strider, so on a mount the armor is that of a horse
+/// (`tools/textures/items.js`).
+///
 /// **Other items** matter to a client that tells them apart by how worn they are (`textures.worn`, 1.9 to
 /// 1.13.2).
 ///
@@ -181,12 +184,12 @@ impl Hand {
         return at == self.selected or at == OTHER
     }
 
-    /// Which look what lies in slot `slot` of window `window` has, if it has one for that (`textures.looks`): `OWN` where the player uses it, `GUARD` for a `spear` that is at hand while they ride, and 0
+    /// Which look what lies in slot `slot` of window `window` has, if it has one for that (`textures.looks`): `OWN` where the player uses it, `GUARD` for one that `turns` on a mount and is at hand while they ride, and 0
     /// anywhere else.
-    pub fn look(self, window: i32, slot: i32, spear: bool) -> i32 {
+    pub fn look(self, window: i32, slot: i32, turns: bool) -> i32 {
         let at = self.place(window, slot) else return 0
         let used = self.used == some(at)
-        if spear and self.rides and (used or not self.worn) { return GUARD }
+        if turns and self.rides and (used or not self.worn) { return GUARD }
         return if used { OWN } else { 0 }
     }
 
