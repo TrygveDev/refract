@@ -19,7 +19,7 @@ import { repoRoot } from './paths.js'
 import { PROTOCOLS, RELEASES } from './versions.js'
 
 /** The oldest version that has been gone through. Everything of the newest version still counts on those before it. */
-export const SINCE = 762
+export const SINCE = 477
 
 // What was measured there on ten versions from 1.9.4 to 1.21.10 (run 52429815566): 8.6 to 9.1 blocks in two seconds, 1.7 to 1.8 with something held up, and 6.2 to 9.3 in the half
 // second after letting go at five times the speed.
@@ -62,7 +62,7 @@ const COUNTED = { stack: 'How many go in a slot', wear: 'The bar that shows how 
 function saidOf (name, what, part) {
   if (part) return [what.map(w => COUNTED[w]).join('. '), 'In this version that belongs to the item your game shows, and no item that works the same has it right. Its use counts.']
   const looks = looksAtTheClick(name)
-  if (looks === 1) return ['All of it', 'No item in this version does the same when you click.']
+  if (looks === 1) return ['All of it', 'What goes down the same way in this version has no look to spare, and nothing else does the same when you click.']
   return ['All of it', `You can put several in one place. For the first two alone a pack needs ${looks} spare looks of a block that also goes down like that, and no block in this version has them.`]
 }
 
