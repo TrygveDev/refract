@@ -43,7 +43,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.17 to 1.21.8, icicles have their own shape.** You used to see dripstone.
 - **On 1.19.4 to 1.21.8, the pack shows falling icicles and sulfur spikes with their own shapes.** For sulfur spikes this also applies through 26.1.2. Both used to look like dripstone as they fell.
 - **On 1.19 to 1.20.2, shelves stay in place when you click them with the pack on.** Most used to flip flat at the base for a moment. Through 1.21.8, shelves also show cracks as you mine them.
-- **On 1.19.4 to 1.20.4, the pack shows wind charges from players and breezes with the wind swirling inside.** They fly as expected and are as easy to hit back as on 26.4. Through 1.20.2 you used to see shulker bullets.
+- **On 1.14 to 1.20.4, the pack shows wind charges from players and breezes with the wind swirling inside.** They fly as expected and are as easy to hit back as on 26.4. Through 1.20.2 you used to see shulker bullets.
 - **With the pack, hanging signs show the right wood for pale oak and poplar on 1.19.4 and cherry on 1.19.3.** Signs hanging on walls keep their text visible from ten blocks away.
 - **On 1.19.3 to 26.2, you bump into a shelf mushroom with the pack.** You used to walk right through it. Clicks also hit it more often. Through 1.20.2, an oxidized copper trapdoor now opens as soon as you click it.
 - **On 1.19.3 to 26.2, a shelf mushroom is there as soon as you place it, with the pack.** It used to appear after the server responded, and a torch in your off hand swung first.

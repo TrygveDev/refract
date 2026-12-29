@@ -2397,7 +2397,7 @@ For blocks `allItCan` in `block-acts.js` is that program. It goes state by state
 one, the block is missing, unless that one can't be used:
 
 - A pack can only lend a state the game has twice. A state that is the only one of its block with its form is one players meet as what it is, and lending it would make that wrong. Which of the others really look the same takes the game's own files, so all of them count as such that could be lent.
-- A real one could also lie under a display that hides it. `node tools/textures/beside.js` measures in Mojang's models how much of it would still be seen, and writes `beside.json`. Up to 3 % is hidden, and so is what isn't measured. Run it again when the program names a block it doesn't know.
+- A real one could also lie under a display that hides it. `node tools/textures/beside.js` measures in Mojang's models how much of it would still be seen, for the states it is nearer for, and writes `beside.json`. Up to 3 % is hidden, and so is what isn't measured. One that more than half of the clicks on the newer block would go past isn't nearer, unless even more go past what it is now. Run it again when the program names a block it doesn't know.
 - One that breaks at one click, is climbed, holds who is in it or burns is no nearer, if the real one doesn't.
 
 For items `beyond` in `item-acts.js` is that program. It starts from what [ITEMS](../ITEMS.md#used-another-way-even-with-the-pack) says is still used another way with the pack, and asks of every item in that game whether it does the same at the click,
