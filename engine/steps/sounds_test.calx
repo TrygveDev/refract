@@ -249,6 +249,16 @@ fn a_jukebox_plays_the_recording_to_who_has_the_pack() ! Error {
                     assert((first == if client < 761 { "named_sound_effect" } else { "sound_effect" }) == ours, "{client}: {first}")
                     assert(body.contains(to_hex("refract:music_disc.{disc}".to_bytes())) == ours, "{client}: {body}")
                 }
+                if not ours or client >= 767 { continue }
+                // It stops as the disc is taken out. A game that can't be told so has other songs begun until this one ends (`steps.s109_110`).
+                var stops = Writer.new()
+                stops.i32(1011)
+                stops.position(Position { x: 3, y: 64, z: -5 }, SERVER)
+                stops.i32(0)
+                stops.bool(false)
+                let after = one.server("world_event", stops)
+                assert(after.filter(|p| p.0 == "named_sound_effect").len() == (if client < 110 { 3usize } else { 0usize }), "{client}: {after}")
+                assert(client < 110 or after.any(|p| to_hex(p.1).contains(to_hex("refract:music_disc.{disc}".to_bytes()))), "{client}: {after}")
             }
         }
     }

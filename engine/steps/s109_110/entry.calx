@@ -15,18 +15,22 @@ import wire.{MAX_STRING, Position, Reader, Writer, from_hex, to_hex}
 /// How many sounds of a song's length the game can play at once (`SoundSystemConfig`, 1.8.9's soundsystem-20120107.jar).
 const STREAMS: i32 = 4
 
+/// How many ticks it surely has begun one after.
+const BEGUN: i64 = 5
+
 /// The category of a jukebox's song, by its number and its name, and a pitch of 2, which this game has in 63rds.
 const RECORDS: i32 = 2
 const RECORD: str = "record"
 const TWICE_AS_FAST: u8 = 126
 
 pub struct Store {
-    /// The song that was stopped last, and in how many more seconds it is begun again.
+    /// The song that was stopped last, how many times more it is to be begun, and when next.
     song: String
     left: i32
+    due: i64
 }
 
-fn new_store() -> Store { return Store { song: String(""), left: 0 } }
+fn new_store() -> Store { return Store { song: String(""), left: 0, due: 0 } }
 
 fn action(id: String) -> u8 {
     return match id {
@@ -156,6 +160,7 @@ impl Handler<Store> for Tile {
 
 // Begins the song that was stopped, too quiet to be heard and over in half the time.
 fn begins(ctx: mut Ctx<Store>) {
+    ctx.store.due = ctx.now() + BEGUN
     var w = Writer.new()
     w.string(ctx.store.song, MAX_STRING)
     w.varint(RECORDS)
@@ -167,7 +172,7 @@ fn begins(ctx: mut Ctx<Store>) {
 
 /// `custom_payload`: a song that stops. This game knows no such thing and would play it to its end. But it has only `STREAMS` places for songs, taken in turn,
 /// and one song more than that ends the one whose turn it is (`paulscode.sound.Library.getNextChannel`). So the song is begun again, unheard, until its own place
-/// has had its turn. A place whose song hasn't quite begun counts as free, so the last ones come one each second. They are too few to end a song that is put on meanwhile.
+/// has had its turn. A place whose song hasn't quite begun counts as free, so three at once take what is free, and three more come one after the other. Those are too few to end a song that is put on meanwhile.
 struct Stops {}
 
 impl Handler<Store> for Stops {
@@ -183,13 +188,13 @@ impl Handler<Store> for Stops {
     }
 }
 
-/// `update_time`, which comes each second.
-struct Second {}
+/// The client has made a move, which it does each tick, or from 1.9 on each second while the player does nothing.
+struct Moves {}
 
-impl Handler<Store> for Second {
+impl Handler<Store> for Moves {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.pass()
-        if ctx.store.left == 0 { return }
+        if ctx.store.left == 0 or ctx.now() < ctx.store.due { return }
         ctx.store.left -= 1
         begins(mut ctx)
     }
@@ -201,7 +206,9 @@ pub fn step() -> Step {
     table.rewrite<Chunk>(Dir.Down, State.Play, Bound.Clientbound, "map_chunk")
     table.custom<Tile>(Dir.Down, State.Play, Bound.Clientbound, "tile_entity_data")
     table.custom<Stops>(Dir.Down, State.Play, Bound.Clientbound, "custom_payload")
-    table.custom<Second>(Dir.Down, State.Play, Bound.Clientbound, "update_time")
+    for name in ["flying", "look", "position", "position_look"] {
+        table.custom<Moves>(Dir.Down, State.Play, Bound.Serverbound, name)
+    }
     return table.build(new_store)
 }
 
@@ -230,14 +237,19 @@ fn a_song_that_stops_gives_its_place_to_ones_nobody_hears() ! Error {
     let song = "refract:music_disc.lava_chicken"
     // Its name, the category, no place, and a loudness above nothing, which the game wouldn't play.
     let unheard = "{to_hex([31u8])}{to_hex(song.to_bytes())}0200000000000000000000000038d1b7177e"
+    t.clock(100)
     _ = t.clientbound(id("custom_payload"), says("MC|StopSound", "record", song), mut out)
     let begun = out.to_client[1..].map(|p| to_hex(out.body(p)))
     assert(out.problems.is_empty() and begun.len() == 3usize and begun.all(|one| one == unheard), "{begun}")
-    for songs in [1usize, 1usize, 1usize, 0usize] {
-        _ = t.clientbound(id("update_time"), [0u8; 16], mut out)
-        assert(out.to_client.len() == 1usize + songs and out.body(out.to_client[0]) == [0u8; 16])
-        if songs == 1usize { assert(to_hex(out.body(out.to_client[1])) == unheard) }
+    let flying = i32.wrap(packet_names(109, State.Play, Bound.Serverbound)[..].position(|n| n == "flying")!)
+    var later = List<i64>()
+    for tick in 101i64..200 {
+        t.clock(tick)
+        _ = t.serverbound(flying, [1u8], mut out)
+        assert(out.problems.is_empty() and out.to_server.len() == 1usize and out.to_client.all(|p| to_hex(out.body(p)) == unheard))
+        for _ in out.to_client { later.push(tick) }
     }
+    assert(later == [105, 110, 115], "{later}")
     // Another sound is over soon by itself, and a message about something else is none of this.
     for (channel, source, one) in [("MC|StopSound", "block", song), ("MC|StopSound", "record", ""), ("MC|Brand", "record", song)] {
         let other = says(channel, source, one)

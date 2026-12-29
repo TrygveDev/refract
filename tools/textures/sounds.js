@@ -27,7 +27,7 @@ const MOST = 5e6
 const ONE = 1e5
 /** The most a recording may come to for each sound that has none, whatever those are worth, so that only discs and long pieces of music and noise are left: 256 KB. */
 const SMALL = 262144
-/** The first protocol (1.9) for which they come. 1.8 has the most to download already. They take room from a server's own pack: beside one of 13.7 MB the sounds still fit on every version, and without them beside one of 14 (`has_room` in engine/textures/gathering.calx). */
+/** The first protocol (1.9) for which they come. 1.8 has the most to download already. They take 0.3 MB of the room a server's own pack has (`has_room` in engine/textures/gathering.calx). */
 const SMALL_FROM = 107
 /** Up to how much a pack is filled with what is left, discs too, so that a game that lacks little hears everything: 8 MB. Older ones have more than that without. */
 const FILLED = 8e6

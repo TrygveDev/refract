@@ -1620,7 +1620,7 @@ one of 12.5 MB the sounds still fit on every version, where it was 13.6 before.
 
 **Taking the disc out** (`Stops` in `steps/s109_110/entry.calx`). A game from 1.9.3 on is told to stop the song. An older one knows no such message. It can stop only a disc of its own, so the song would go on to its end, for two minutes, and a second one would play over it.
 But such a game has only four places for sounds of that length. It takes the next free one, and if there is none the next in turn, whatever plays there (*read in code*: `getNextChannel` in the jar of its sound library, soundsystem-20120107). So the same song is begun again
-so quietly that nobody hears it, three times at once and then once a second, up to three times, until the real one has lost its place. They come a second apart since a place whose song hasn't quite begun still counts as free. Three aren't enough to take the place of a song that is put on in the meantime.
+so quietly that nobody hears it, three times at once and then three times more, each a quarter of a second after the last, until the real one has lost its place. They wait since a place whose song hasn't quite begun still counts as free. Three aren't enough to take the place of a song that is put on in the meantime.
 Other music that plays at that moment loses its place too.
 
 **A jukebox** (`with_recordings` in `steps/s777_778/registries.calx`). Up to 1.20.6 the song of a disc the game lacks is played by the name of its sound, so it goes the same way. From 1.21 on the game takes what it plays from
