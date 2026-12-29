@@ -260,6 +260,10 @@ test('a server with a pack of its own hands out one of both where the game holds
   for (const version of ['1.20.4', '1.21.4']) assert.deepEqual(expected(version, 'own'), { early: 1, late: 0, unasked: 0, fetched: 1, own: 1 }, version)
 })
 
+test("a server's own pack is all there is where Refract makes none", () => {
+  for (const version of ['1.16.5', '1.21.4', '26.4.1']) assert.deepEqual(expected(version, 'own', { alone: true }), { early: 1, late: 0, unasked: 0, fetched: 0, own: 1 }, version)
+})
+
 test("who comes before Refract's pack is made gets it beneath the server's own without a second question", () => {
   assert.deepEqual(kindOf('own-early'), { answer: 'own', sounds: false, comes: 'early' })
   assert.deepEqual(kindOf('own-sounds'), { answer: 'own', sounds: true, comes: null })
