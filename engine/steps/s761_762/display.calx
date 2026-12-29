@@ -70,6 +70,9 @@ const SMALL_JOINT: f64 = 0.72575
 /// the size a stand can wear they would hide it.
 const LEAST: f64 = 0.2
 
+/// How many things may ride one mob or player and each be as it is to look (`hats`). A plugin's model of a mob is made of dozens, and those stay dropped ones.
+pub const MOST_PILES: usize = 8
+
 /// How deep displays may ride on displays.
 pub const MOST_DEEP: i32 = 16
 
@@ -106,6 +109,10 @@ pub enum Form {
     Worn(bool)
 }
 
+impl Form {
+    pub fn is_worn(self) -> bool { return self == Form.Worn(true) or self == Form.Worn(false) }
+}
+
 /// A thing of a click area that the client has.
 pub struct Placed {
     pub id: i32
@@ -127,6 +134,15 @@ pub struct Caption {
     pub id: i32
     pub words: String
     pub rung: Rung
+}
+
+/// What shows an item or a block on who carries it (`hats`), where that is, and how the stand that wears it holds its head and whether it burns.
+pub struct Hat {
+    pub id: i32
+    pub form: Form
+    pub rung: Rung
+    pub posed: (bool, Vec3)
+    pub burns: bool
 }
 
 /// A display the client knows as armor stands.
@@ -163,6 +179,8 @@ pub struct Shown {
     pub vehicle: i32? = none
     /// The display it rides.
     pub on: i32? = none
+    /// Whether more ride there than get a pile of their own (`MOST_PILES`).
+    pub crowded: bool = false
     /// Who rides it and isn't a display.
     pub riders: List<i32> = []
 
@@ -185,6 +203,7 @@ pub struct Shown {
     pub captions: List<Caption> = []
     /// How high they were to be when their places were sought, and whether they burned.
     pub sought: (List<f64>, bool) = ([], false)
+    pub hat: Hat? = none
     pub pile: List<i32> = []
     pub perched: List<i32> = []
 }
@@ -199,14 +218,17 @@ const SPINS: i32 = 4
 /// The first of our own IDs. A server's count up from 1, and those of what only a plugin shows (Calcite's fake entities,
 /// holograms and cameras) from the lowest number up to -1073741825. `s776_777` has its own from the next one on.
 pub const FIRST_ID: i32 = -536870912
+/// The first and the last of the stands that carry a thing over somebody (`hats`). They are in the air, so step s736_751 leaves them the light of their place.
+pub const HAT_IDS: (i32, i32) = (-402653184, -268435457)
 
 /// The displays of one connection.
 pub struct Displays {
     pub known: Map<i32, Shown>
     /// Those that ride an entity, by its ID.
     pub carried: Map<i32, List<i32>>
-    /// The next ID for what the server doesn't know of.
+    /// The next ID for what the server doesn't know of, and for a stand with a hat.
     pub next: i32
+    pub next_hat: i32
     /// The display the client sees the world from, as a plugin's camera is one.
     pub camera: i32?
     pub heads: Heads
@@ -221,7 +243,7 @@ pub struct Displays {
 
 impl Displays {
     pub fn new() -> Displays {
-        return Displays { known: Map<i32, Shown>(), carried: Map<i32, List<i32>>(), next: FIRST_ID, camera: none, heads: Heads.new(), tiles: Map<i32, (i32, Offset)>() }
+        return Displays { known: Map<i32, Shown>(), carried: Map<i32, List<i32>>(), next: FIRST_ID, next_hat: HAT_IDS.0, camera: none, heads: Heads.new(), tiles: Map<i32, (i32, Offset)>() }
     }
 
     /// Forgets them all: the client has dropped its entities.
@@ -280,6 +302,12 @@ impl Displays {
         self.next += 1
         return self.next - 1
     }
+
+    pub fn hat_id(mut self) -> i32 {
+        let id = self.next_hat
+        self.next_hat = if id == HAT_IDS.1 { HAT_IDS.0 } else { id + 1 }
+        return id
+    }
 }
 
 impl Shown {
@@ -318,28 +346,33 @@ impl Shown {
             // It may well be flat in one direction.
             let drawn = (x != 0.0 and y != 0.0) or (x != 0.0 and z != 0.0) or (y != 0.0 and z != 0.0)
             if not drawn { return Form.Nothing }
-            if self.vehicle != none { return Form.Dropped }
+            if self.is_carried() { return Form.Dropped }
             if self.is_upright() {
                 let large = (x * y).abs() * self.unit() * self.unit()
                 return Form.Worn(large < BLOCK * BLOCK * SMALL)
             }
-            return if self.client >= HAS_THROWN { Form.Thrown } else { Form.Dropped }
+            return if self.may_be_thrown() { Form.Thrown } else { Form.Dropped }
         }
         let size = math.cbrt((x * y * z).abs()) * self.unit()
         if size == 0.0 or (self.kind == Kind.Block and size < LEAST) { return Form.Nothing }
-        // On something that moves by itself only what rides along can stay with it, and a head is too high.
-        if self.vehicle != none { return Form.Dropped }
+        if self.is_carried() { return Form.Dropped }
         let whole = if self.worn == 'h' { HEAD } else { BLOCK }
         if self.kind == Kind.Item and size * size < whole * SMALL * DROPPED { return Form.Dropped }
         return Form.Worn(size * size < whole * whole * SMALL)
     }
 
+    // On something that moves by itself only what rides along can stay with it, and 1.8 has nothing that brings a stand's head to the right height (`hats`). A pile for each of many would be too much for a game.
+    fn is_carried(self) -> bool { return self.vehicle != none and (self.client < HAS_UPRIGHT or self.crowded) }
+
+    /// Whether it can be a thrown item, which has the picture of any item but not its depth.
+    pub fn may_be_thrown(self) -> bool { return self.is_flat() and self.client >= HAS_THROWN }
+
     fn is_flat(self) -> bool { return self.worn == 'f' or self.worn == 'u' }
 
-    // Whether a flat item can stand above a head, turned as the display is: if it doesn't face the player, and the client lights it right.
+    // Whether a flat item can stand above a head, turned as the display is: if it doesn't face the player, and the client lights it right. On somebody the stand's feet aren't in the ground.
     fn is_upright(self) -> bool {
         if self.kind != Kind.Item or self.worn != 'u' or not (self.billboard == FIXED or self.billboard == HORIZONTAL) { return false }
-        return self.client >= LIGHTS_ALL or (self.bright and self.client >= HAS_UPRIGHT)
+        return self.client >= LIGHTS_ALL or ((self.bright or self.vehicle != none) and self.client >= HAS_UPRIGHT)
     }
 
     // How big the thing is at a scale of 1.
@@ -370,9 +403,17 @@ impl Shown {
     /// Where the stand goes that a dropped item rides, or a thrown one. One that lies on a block is lit from inside that block, and black. It goes
     /// up a little, till it is lit from the block it is in.
     pub fn under(self, thrown: bool) -> Vec3 {
-        let middle = if self.kind == Kind.Block { self.transformed((0.5, 0.5, 0.5)) } else if self.worn == 'u' { self.picture() } else { self.translation }
-        let (x, y, z) = self.moved(middle)
+        let (x, y, z) = self.moved(self.middle())
         return (x, (y - (if thrown { THROWN_AT } else { DROPPED_AT })).max(y.floor() + LIT_AT - DROPPED_LIT), z)
+    }
+
+    // The middle of what is shown, on the display.
+    fn middle(self) -> Vec3 { return if self.kind == Kind.Block { self.transformed((0.5, 0.5, 0.5)) } else if self.worn == 'u' { self.picture() } else { self.translation } }
+
+    /// How far above the display's place the feet go of what shows it as `form` says.
+    pub fn feet(self, form: Form) -> f64 {
+        if let Form.Worn(small) = form { return self.wearer(small).0.1 - self.at.1 }
+        return self.moved(self.middle()).1 - self.at.1 - (if form == Form.Thrown { THROWN_AT } else { DROPPED_AT })
     }
 
     // The middle of a flat item, which some of its models have elsewhere.
@@ -548,9 +589,11 @@ fn a_worn_block_has_the_place_and_the_turn_of_the_displays_block() {
     assert(block.form() == Form.Worn(true) and near(block.wearer(true).0, (10.25, 64.25 - 0.175 - 0.72575, 20.25)))
     block.scale = (0.1, 0.1, 0.1)
     assert(block.form() == Form.Nothing)
-    // On a mob it rides along as an item.
+    // On a mob it rides along as an item on 1.8.
     block.scale = (1.0, 1.0, 1.0)
     block.vehicle = some(5)
+    assert(block.form() == Form.Worn(false))
+    block.client = 47
     assert(block.form() == Form.Dropped)
 }
 
@@ -650,14 +693,14 @@ fn a_flat_item_holds_still_wherever_a_game_can_have_it_so() {
             item.lit_by(light)
             assert(item.form() == wanted, "{client}, {billboard}, {light}")
         }
-        // A bone lies elsewhere on a head. And what rides a mob is dropped, as a head is too high there.
+        // A bone lies elsewhere on a head. And what rides a mob is as on a display that rests, but upright on every client, as the feet of its stand aren't in the ground.
         item.lit_by(-1)
         item.billboard = FIXED
         item.worn = 'f'
         assert(item.form() == (if client < 477 { Form.Dropped } else { Form.Thrown }), "{client}")
         item.worn = 'u'
         item.vehicle = some(5)
-        assert(item.form() == Form.Dropped, "{client}")
+        assert(item.form() == (if client == 47 { Form.Dropped } else { Form.Worn(false) }), "{client}")
         item.vehicle = none
     }
     // The middle of one that is thrown is an eighth of a block above its feet.

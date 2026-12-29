@@ -122,10 +122,11 @@ export function howMuch (acts, except = notCounted(acts)) {
     if (on && !own && !pack) throw new Error(`No pack for protocol ${id}`)
     const counted = (table, all) => own ? { count: all, of: all } : table.has(id) ? { count: table.get(id), of: all } : null
     const lent = pack?.blocks
+    const unseen = packs.find(p => p.protocols.includes(id))?.blocks?.unseen ?? []
     const missing = own ? [] : blocksMissing(id)
     const lacks = missing.length
-    // Such as a banner, which has its color without the pack too.
-    const right = lent ? lent.shown + lent.coats + (lent.left.same ?? 0) : id < FLAT ? missing.filter(b => toldOf(b.name, id)).length : 0
+    // Such as a banner, which has its color without the pack too, or air under the ground, of which there is nothing to see.
+    const right = lent ? lent.shown + lent.coats + (lent.left.same ?? 0) : id < FLAT ? missing.filter(b => toldOf(b.name, id) || unseen.includes(b.name)).length : 0
     if (lent && lent.missing !== lacks) throw new Error(`Protocol ${id} lacks ${lacks} blocks, and ${lent.missing} by the pack`)
     const lacked = own ? 0 : lacksItems.get(id)
     const { blocks: part, gone, items: apart } = except.get(id)

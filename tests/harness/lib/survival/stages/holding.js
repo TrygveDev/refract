@@ -207,7 +207,7 @@ async function onAMount (ctx, start, usesIt, seen) {
     if (raises && protocol >= 477 && !await ctx.until(up, 1500)) return ctx.problem('iron_spear on a horse: goes as something no game holds up')
     await ctx.idle(300)
     const from = Date.now()
-    const [during, held] = await hold(ctx, 1500, { during: () => [usesIt(), up()] })
+    const [during, held] = await hold(ctx, 1500, { clock: true, during: () => [usesIt(), up()] })
     const told = heard.since(from, /^entity_metadata$/).some(({ data }) => data.entityId === client.selfId() && data.metadata.some(m => m.key === hands(protocol) && m.value & 1))
     const after = !await ctx.until(() => !usesIt(), 1000)
     seen.mounted = `${held ? 'held up' : 'a sword'}, ${told ? '' : 'not '}told`

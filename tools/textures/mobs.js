@@ -453,7 +453,8 @@ export const SHAPES = {
   raft: { ...HULL, classes: ['object/boat/RaftModel'], method: 'createRaftModel', afloat: { rows: PADDLES } },
   boat_chest: { ...ON_BOARD, classes: ['object/boat/BoatModel'], method: 'createChestBoatModel', without: ['bottom', 'back', 'front', 'right', 'left', ...HULL.bones] },
   raft_chest: { ...ON_BOARD, classes: ['object/boat/RaftModel'], method: 'createChestRaftModel', without: ['bottom', ...HULL.bones] },
-  wind_charge: { classes: ['object/projectile/WindChargeModel'], method: 'createBodyLayer', bones: ['wind', 'wind_charge'] }
+  // On stands each bone has its sides one by one: what is below, and four for each of its boxes, of which the wind has two (`panes` in engine/textures/bones.calx).
+  wind_charge: { classes: ['object/projectile/WindChargeModel'], method: 'createBodyLayer', bones: ['wind', 'wind_charge'], panes: 1 + 2 * 4 + 1 + 4 }
 }
 
 const CLIMATES = ['temperate', 'cold', 'warm']
@@ -928,9 +929,9 @@ const familiar = look => ({
       if (!families.has(called)) families.set(called, { layer, models })
       return { ...layer, family: families.get(called), places: models.map((_, i) => i) }
     }
-    // On a head what has no shade is two models for each bone, one for the sides along each axis (`ACROSS` in engine/textures/bones.calx).
-    const across = layer.unshaded ? bones.map((_, i) => ({ shape, part: all.length + i, picture })) : []
-    if (!families.has(called)) families.set(called, { layer, models: [...all.map((_, part) => ({ shape: posed, part, picture })), ...across] })
+    // What has no shade has more models there than bones.
+    const more = Array.from({ length: layer.unshaded ? SHAPES[shape].panes : 0 }, (_, i) => ({ shape, part: all.length + i, picture }))
+    if (!families.has(called)) families.set(called, { layer, models: [...all.map((_, part) => ({ shape: posed, part, picture })), ...more] })
     const family = families.get(called)
     const places = ['', ...bones].map((bone, part) => {
       const at = own.includes(bone) ? -1 : all.indexOf(bone)
@@ -938,7 +939,7 @@ const familiar = look => ({
       const there = family.models.findIndex(m => Object.keys(is).every(key => m[key] === is[key]))
       return there < 0 ? family.models.push(is) - 1 : there
     })
-    return { ...layer, family, places: [...places, ...across.map(({ part }) => part)] }
+    return { ...layer, family, places: [...places, ...more.map(({ part }) => part)] }
   })
 })
 const looks = LOOKS.map(familiar)
