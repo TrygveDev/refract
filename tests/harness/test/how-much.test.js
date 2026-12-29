@@ -186,7 +186,8 @@ test('how blocks act is told from the shapes of both games', () => {
   assert.deepEqual(on(340, 'cobblestone_wall'), ['outline'])
   for (const gate of ['oak_fence_gate', 'poplar_fence_gate']) assert.deepEqual([47, 110, 210, 316, 340, 404].map(id => on(id, gate)), [['outline'], undefined, undefined, undefined, undefined, undefined]) // 1.9 lowers one between walls by itself
   assert.equal(on(754, 'infested_stone'), undefined) // sent as plain stone, engine/textures/alike.calx
-  assert.deepEqual([47, 340, 578, 735].map(id => goesAs(id, 'iron_chain')), ['nether_brick_fence', 'iron_bars', 'iron_bars', 'iron_chain']) // from there too
+  assert.deepEqual([47, 340, 578, 735].map(id => goesAs(id, 'iron_chain', false)), ['nether_brick_fence', 'iron_bars', 'iron_bars', 'iron_chain']) // from there too
+  assert.deepEqual([340, 578, 735].map(id => goesAs(id, 'iron_chain')), ['iron_bars', 'brown_stained_glass_pane', 'iron_chain']) // the pane is under the pack's (`ALONE` in tools/textures/under.js)
   for (const [id, found] of acts) for (const name of ['stone', 'oak_planks', 'air']) assert.ok(!found.has(name), `${name} on ${id}`)
   assert.equal(on(754, 'dragon_head'), undefined) // half a pixel off
   assert.ok(!on(754, 'light')?.includes('touch')) // it goes as air, which nobody can click
@@ -330,7 +331,10 @@ test('a chain goes as bars with their arms along it, as wet as it is', () => {
 
 test('dripstone, icicles and sulfur spikes go as the walls nearest to their color from 1.14 on', () => {
   const walls = { icicle: 'diorite_wall', pointed_dripstone: 'granite_wall', sulfur_spike: 'sandstone_wall' }
-  for (const name of Object.keys(walls)) assert.deepEqual([404, 498, 754].map(id => goesAs(id, name)), ['cobblestone_wall', walls[name], walls[name]])
+  for (const name of Object.keys(walls)) assert.deepEqual([404, 498, 754].map(id => goesAs(id, name, false)), ['cobblestone_wall', walls[name], walls[name]])
+  // With the pack those near the player lie over a wall that is lent, dry dripstone and spikes over bamboo.
+  const lent = { icicle: 'red_nether_brick_wall', pointed_dripstone: 'end_stone_brick_wall', sulfur_spike: 'red_sandstone_wall' }
+  for (const name of Object.keys(lent)) assert.deepEqual([404, 498, 754].map(id => goesAs(id, name)), ['cobblestone_wall', lent[name], lent[name]])
   assert.equal(goesAs(755, 'pointed_dripstone'), 'pointed_dripstone')
   for (const [spike, wall] of sentAs(754).filter(([id]) => stateOf(id)[0] in walls)) {
     const [[name, { waterlogged }], [as, props]] = [stateOf(spike), stateOf(wall)]

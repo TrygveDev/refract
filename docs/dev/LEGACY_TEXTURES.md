@@ -317,6 +317,12 @@ stand-in's place as long as the coat is there, and the stand-in again when the c
 - **Bamboo that is lent**, from 1.14 to 1.16.5, for dry dripstone and sulfur spikes (`lentStalks`): the two forms of a stalk that won't grow any more, whose real ones go as those that will and look the same.
   It is the only post those games have, and they put it off its place by a quarter of a block at most, where the real one is off by an eighth (`posts` in `match.js` says how much a body may differ). It is thinner than a thick spike by up to 4.5 pixels on each side. A sword cuts bamboo at one hit (`BambooBlock.getDestroyProgress`, 1.14.4 to 1.16.5 jars), and Calcite would dig on at the spike by itself then: it was gone after 2.25 seconds (*seen*, run 52274075594). So the server hears of that hit as of one that takes as long as it takes there (`cut` in `engine/dig_speed.calx`). In water there is none, and the walls stay.
   From 1.17 on dripstone itself lies under the sulfur spikes.
+- **A wall or a pane that stands alone, that is lent** although a real one can be there (`ALONE` in `under.js`), for the games that have nothing else as thin. From 1.14 to 1.16.5 a wall of red nether bricks lies under
+  icicles, and in water one of end stone bricks under dripstone and one of red sandstone under sulfur spikes. From 1.13 to 1.15.2 a brown pane lies under chains of iron, and up to 1.16.1 a magenta one under those of copper.
+  A real one that stands alone has a coat of its own over it (`owners`), so it looks as ever near the player. Farther off than 64 blocks, or past the nearest 512, it is of nether bricks, sandstone or granite, or a gray or purple pane. Up to 1.15.2 its glass is darker from most sides, because those games draw both sides of what is worn, so one looks through it twice.
+  Those joined to anything are never lent. The game joins a lent one by itself to what the player puts down beside it, and the engine has it sent again then (`turns`).
+- **A plant of chorus with an arm to each side**, from 1.13 to 1.16.1, for a chain that lies (`lentBeams`). It is as long as the block and 3.5 pixels thicker than the chain on each side, so one stands a quarter of a block too high on it. No
+  plant grows like that. In water there is none, so there the pane stands under the chain, and the server is told that who walks into the ends of the chain stands beside it.
 - **An empty pot**, up to 1.12.2, under a potted plant. What is in a pot isn't in its state there: the game shows an empty one until it is told of a plant, and of one it doesn't have it is told nothing.
 
 Scaffolding keeps its ladder, though that shows: the ladder lies within the frame, and is what one climbs in both (`mayShow` in `coats.js`).
@@ -1464,7 +1470,7 @@ server's address in it, and its file the SHA-1 of the server's list, so the one 
 A player who comes before it is there gets what there is by then, so the first ones on a new server download the server's files up to three times: alone, with the textures, and with the sounds.
 
 It isn't made where it would be larger than the game takes: 50 MB (52,428,800 bytes) up to 1.14.4, 100 MB up to 1.17.1 and 250 MB from 1.18 on (*read in code*). Nor is it where it would take the room of a pack that matters more. Calcite hands out 1 GiB
-for one plugin, and Refract's own packs and one with the textures for each version come first (`has_room`). With a pack of up to 14 MB every version gets its sounds, with one of 25 MB eight of the 18 downloads do, those that come first,
+for one plugin, and Refract's own packs and one with the textures for each version come first (`has_room`). With a pack of up to 14 MB every version gets its sounds, with one of 25 MB seven of the 18 downloads do, those that come first,
 and from 43 MB on none. The log says which don't. On the disk they take as much again as the joined ones without the sounds, and the sounds.
 
 **What a player is told.** Once the game says it has the pack, a sound the pack has goes out as `refract:block.deepslate.step` instead of its stand-in (`textures.sounds`, `types/sound.calx`), at
