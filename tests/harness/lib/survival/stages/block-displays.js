@@ -103,8 +103,12 @@ export default {
     // On 1.8 it is whole-blocks.js.
     if (!ctx.options.packs || !coats.length || carriers.length) return 'skipped'
     const own = below(protocol)
-    // Up to 1.12.2 the number of a head says that it is on the floor, and nothing else of it. The tables don't have that (`state` in engine/steps/s340_393/chunk.calx).
-    const numberOf = id => protocol < 393 && /_(head|skull)\[(?!.*facing)/.test(stateText(id)) ? own[id] | 1 : own[id]
+    // Up to 1.12.2 the number of a head says that it is on the floor, and nothing else of it, and the number of a pot nothing of what is in it. The tables don't have that (`state` in engine/steps/s340_393/chunk.calx).
+    const numberOf = id => {
+      if (protocol >= 393) return own[id]
+      const text = stateText(id)
+      return /^potted_/.test(text) ? own[id] & ~15 : /_(head|skull)\[(?!.*facing)/.test(text) ? own[id] | 1 : own[id]
+    }
     const goesAs = wornBy(protocol, wears)
     // Some go as another block than the mappings say, such as a sulfur spike as a sandstone wall. A stand-in that lends itself to another block is shown as a state just like it.
     const usual = new Map([...sentAs(protocol), ...looks, ...real])
