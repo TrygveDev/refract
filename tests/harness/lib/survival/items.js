@@ -89,6 +89,21 @@ export function clientStack (protocol, raw) {
   return out
 }
 
+// `MODEL_BASE` and `LYING` in engine/textures/looks.calx.
+const MODELS = 14000000
+const LOOKS = 10000
+
+/**
+ * What a player sees of a stack: how many, and of what. With the pack a goat horn is a shield in the hotbar and horse armor in a chest up to 1.18.2, with the same picture on both.
+ * So two stacks with the same model of the pack are the same, whatever they are on.
+ */
+export function seenAs (protocol, raw) {
+  const stack = clientStack(protocol, raw)
+  if (!stack) return 'nothing'
+  const model = protocol < 766 ? simple(raw.nbtData)?.CustomModelData - MODELS : NaN
+  return `${stack.count} ${model >= 0 && model < 4 * LOOKS ? `with look ${model % LOOKS}` : stack.name ?? stack.id}`
+}
+
 // What every client draws before a name of the stack's own and before a line of lore.
 const SLANTED = { italic: true }
 const LORE = { color: 'dark_purple', italic: true }

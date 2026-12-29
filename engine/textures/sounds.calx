@@ -426,7 +426,7 @@ fn every_pack_has_what_its_list_names() {
         let recordings = recordings_for(protocol)
         var weight = 0usize
         for one in recordings { weight += one.size }
-        assert(recordings.len() > 20usize and recordings.len() == count_for(protocol) and weight < 13500000usize)
+        assert(recordings.len() > 20usize and recordings.len() == count_for(protocol) and weight < 16000000usize)
         assert(files_for(protocol) == recordings.filter(|one| one.from == 0).len())
         let some_of_them = recordings_for(protocol, from: 7, most: 3)
         assert(some_of_them.len() == 3usize and some_of_them[0].sha1 == recordings[7].sha1 and some_of_them[2].path == recordings[9].path)

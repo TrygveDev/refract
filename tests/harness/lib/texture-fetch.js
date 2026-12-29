@@ -24,8 +24,8 @@ export function wantedPacks () {
 
 // Servers that stand in for Mojang's and do one thing wrong each. `line` is what the log must say.
 const WRONG = {
-  missing: { answer: (req, res) => { res.writeHead(404); res.end() }, line: /answered 404/ },
-  whole: { answer: (req, res) => { res.writeHead(200); res.end(Buffer.alloc(100000)) }, line: /gave the whole file/ },
+  missing: { answer: (req, res) => { res.writeHead(404); res.end() }, line: /returned HTTP 404/ },
+  whole: { answer: (req, res) => { res.writeHead(200); res.end(Buffer.alloc(100000)) }, line: /sent the whole file/ },
   other: {
     answer: (req, res) => {
       const [, from, to] = /bytes=(\d+)-(\d+)/.exec(req.headers.range)
@@ -35,8 +35,8 @@ const WRONG = {
     line: /isn't what 26\.4\.1's client has there/
   },
   short: { answer: (req, res) => { res.writeHead(206); res.end('abc') }, line: /3 bytes came for part 1/ },
-  cut: { answer: (req, res) => { res.writeHead(206, { 'content-length': 5000 }); res.write('abc', () => res.destroy()) }, line: /3 bytes came for part 1|fetching them failed/ },
-  refused: { answer: null, line: /fetching them failed/ }
+  cut: { answer: (req, res) => { res.writeHead(206, { 'content-length': 5000 }); res.write('abc', () => res.destroy()) }, line: /3 bytes came for part 1|the texture fetch failed/ },
+  refused: { answer: null, line: /the texture fetch failed/ }
 }
 
 async function listen (answer, port) {

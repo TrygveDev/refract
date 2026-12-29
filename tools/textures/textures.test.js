@@ -5,14 +5,15 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { deflateSync } from 'node:zlib'
 import { embedded, stale } from './build.js'
 import { CLIENTS, meta } from './clients.js'
 import { GUARD, LYING, OWN, blocks, items, states } from './data.js'
 import { Files, PATTERNS, SINCE, bare, resolve } from './files.js'
-import { NUMBERS, dressItems, dressWorn, restsFor, staysFor } from './items.js'
+import { NUMBERS, dressItems, dressWorn, looksRight, restsFor, staysFor } from './items.js'
 import { MAPPINGS, sources } from './kept.js'
 import { below } from './mappings.js'
-import { placed as places, SPEAR, TRIDENT } from './shapes.js'
+import { placed as places, shape, SPEAR, TRIDENT } from './shapes.js'
 import { shownOn } from './shown.js'
 import { clouds, faults } from './verify.js'
 import { lackedWorn, runs } from './version.js'
@@ -73,9 +74,9 @@ test('from 1.9 to 1.13.2 an item is its stand-in in the hand if that one does mo
   // The server does what these do, and the game shows it when it hears of it.
   for (const [name, base] of [['blue_dye', 'lapis_lazuli'], ['creeper_banner_pattern', 'paper'], ['cherry_boat', 'oak_boat'], ['salmon_bucket', 'water_bucket'], ['shulker_box', 'trapped_chest']]) assert.equal(rests(name, base), undefined, name)
   // There at once, eaten, drunk, and a rest between two.
-  for (const [name, base] of [['deepslate', 'stone'], ['lantern', 'torch'], ['cherry_door', 'birch_door'], ['sweet_berries', 'apple'], ['suspicious_stew', 'mushroom_stew'], ['honey_bottle', 'potion'], ['wind_charge', 'experience_bottle']]) assert.ok(rests(name, base), name)
-  // The game shows more of these than a picture. A box is just a block before there were any.
-  assert.deepEqual([['jungle_pyramid_map', 'filled_map'], ['shulker_box', 'purple_shulker_box'], ['shulker_box', 'trapped_chest'], ['deepslate', 'stone']].map(([name, base]) => staysFor({ name, base })), ['map', 'box', undefined, undefined])
+  for (const [name, base] of [['deepslate', 'stone'], ['lantern', 'torch'], ['cherry_door', 'birch_door'], ['sweet_berries', 'apple'], ['suspicious_stew', 'mushroom_stew'], ['honey_bottle', 'potion'], ['wind_charge', 'experience_bottle'], ['jungle_pyramid_map', 'filled_map'], ['blue_bed', 'red_bed']]) assert.ok(rests(name, base), name)
+  // The game shows more of this than a picture. A box is just a block before there were any.
+  assert.deepEqual([['jungle_pyramid_map', 'filled_map'], ['shulker_box', 'purple_shulker_box'], ['shulker_box', 'trapped_chest'], ['deepslate', 'stone']].map(([name, base]) => staysFor({ name, base })), [undefined, 'box', undefined, undefined])
 })
 
 test('from 1.9 to 1.13.2 every other item a game lacks has a look', () => {
@@ -83,14 +84,64 @@ test('from 1.9 to 1.13.2 every other item a game lacks has a look', () => {
   const packs = made.packs.filter(p => p.protocols[0] > 47 && p.protocols[0] < 477)
   assert.deepEqual(packs.map(p => p.version), all.map(c => c.version))
   const looks = protocol => lackedWorn(protocol).filter(i => !staysFor(i)).map(i => i.name)
-  for (const { version, protocols, items: count } of packs) {
+  for (const { version, protocols, items: count, early } of packs) {
     const has = looks(protocols.at(-1))
-    // Before 1.13 up to six blocks go as a stone with a silverfish in it.
-    const stones = count - has.length
-    assert.ok(stones >= 0 && stones <= (protocols[0] < 393 ? 6 : 0), `${version}: ${count} of ${has.length}`)
+    // With the box that is right as it is.
+    assert.equal(count, lackedWorn(protocols.at(-1)).length, version)
+    assert.equal(count + (early ?? 0), lackedWorn(protocols[0]).length, version)
     // 1.11 shares its pack with 1.11.2, which has iron nuggets.
     for (const p of protocols) assert.deepEqual(looks(p).filter(name => !has.includes(name)), p === 315 ? ['iron_nugget'] : [], `${p} in the pack of ${version}`)
   }
+})
+
+test('a shulker box without a color counts as right only while the older game draws the purple one with its very pictures', () => {
+  // One row of dots, each as red, green, blue and how much of it shows.
+  const png = (...dots) => {
+    const chunk = (type, body) => { const head = Buffer.alloc(8); head.writeUInt32BE(body.length); head.write(type, 4, 'latin1'); return Buffer.concat([head, body, Buffer.alloc(4)]) }
+    const size = Buffer.from([0, 0, 0, dots.length, 0, 0, 0, 1, 8, 6, 0, 0, 0])
+    return Buffer.concat([Buffer.alloc(8), chunk('IHDR', size), chunk('IDAT', deflateSync(Buffer.from([0, ...dots.flat()])))])
+  }
+  const [purple, clear, white, gone] = [[151, 103, 151, 255], [255, 255, 255, 0], [255, 255, 255, 255], [0, 0, 0, 0]]
+  const jar = files => ({ has: file => file in files, read: file => files[file] })
+  const newest = jar({ 'textures/entity/shulker/shulker.png': png(purple, clear), 'textures/block/shulker_box.png': png(purple) })
+  const right = (box, top, item = { name: 'shulker_box', base: 'purple_shulker_box' }) => looksRight({ newest, client: jar({ ...box && { 'textures/entity/shulker/shulker_purple.png': box }, 'textures/blocks/shulker_top_purple.png': top }) }, item)
+  // Nobody sees what color a dot has that shows nothing.
+  assert.ok(right(png(purple, clear), png(purple)) && right(png(purple, gone), png(purple)))
+  for (const [box, top] of [[png(white, clear), png(purple)], [png(purple, white), png(purple)], [png(purple), png(purple)], [png(purple, clear), png(white)], [null, png(purple)]]) assert.equal(right(box, top), false)
+  for (const item of [{ name: 'shulker_box', base: 'trapped_chest' }, { name: 'deepslate', base: 'stone' }]) assert.equal(right(png(purple, clear), png(purple), item), false)
+})
+
+test('up to 1.11.2 the beds that are not red have a look of their own', () => {
+  const beds = protocol => lackedWorn(protocol).filter(i => i.name.endsWith('_bed'))
+  for (const protocol of [107, 110, 210, 315, 316]) {
+    const [straw, ...others] = beds(protocol).sort((a, b) => (b.name === 'straw_bed') - (a.name === 'straw_bed'))
+    assert.equal(straw.name, 'straw_bed')
+    assert.equal(new Set(others.map(i => i.name)).size, 15)
+    for (const { name, id, base } of others) assert.deepEqual([base, items.get(name).id], ['red_bed', id], name)
+    assert.ok(!others.some(i => i.name === 'red_bed'))
+  }
+  for (const protocol of [335, 340, 404]) assert.deepEqual(beds(protocol).map(i => i.name), ['straw_bed'])
+
+  // Two models of a block in the newest game, the foot moved behind the head, and one here.
+  const half = (side, end) => ({
+    textures: { particle: 'minecraft:block/oak_planks', up: `minecraft:block/blue_bed_${side}_up`, [end]: `minecraft:block/blue_bed_${side}_${end}` },
+    elements: [{ from: [0, 3, 0], to: [16, 9, 16], faces: { up: { uv: [0, 0, 16, 16], texture: '#up' }, [end]: { uv: [0, 7, 16, 13], texture: `#${end}`, cullface: end } } }],
+    display: { gui: { rotation: [30, 340, 0], translation: [2, 3, 0], scale: [0.5325, 0.5325, 0.5325] }, fixed: { rotation: [270, 180, 0], translation: [0, 4, -2], scale: [0.5, 0.5, 0.5] }, on_shelf: { rotation: [90, 0, 0] } }
+  })
+  const models = { 'models/block/blue_bed_head.json': half('head', 'north'), 'models/block/blue_bed_foot.json': half('foot', 'south') }
+  const newest = { version: 'test', has: file => file in models, json: file => models[file], read: () => Buffer.alloc(40, 6) }
+  const model = moved => ({ type: 'minecraft:composite', models: [{ type: 'minecraft:model', model: 'minecraft:block/blue_bed_head' }, { type: 'minecraft:model', model: 'minecraft:block/blue_bed_foot', transformation: { left_rotation: [0, 0, 0, 1], right_rotation: [0, 0, 0, 1], scale: [1, 1, 1], translation: [0, 0, 1], ...moved } }] })
+  const files = new Files(newest, { has: () => true }, 316)
+  assert.equal(shape(files, 'blue_bed', model()), 'refract:item/blue_bed')
+  const { textures, elements, display } = files.files.get('assets/refract/models/item/blue_bed.json').json
+  assert.deepEqual(elements.map(({ from, to }) => [from, to]), [[[0, 3, 0], [16, 9, 16]], [[0, 3, 16], [16, 9, 32]]])
+  assert.deepEqual(elements.map(({ faces }) => Object.fromEntries(Object.entries(faces).map(([side, { texture, cullface }]) => [side, [textures[texture.slice(1)], cullface]]))), [
+    { up: ['block/blue_bed_head_up', undefined], north: ['block/blue_bed_head_north', undefined] },
+    { up: ['block/blue_bed_foot_up', undefined], south: ['block/blue_bed_foot_south', undefined] }
+  ])
+  assert.deepEqual([textures.particle, Object.keys(display)], ['block/oak_planks', ['gui', 'fixed']])
+  // If it is turned one day, that has to be said here.
+  assert.throws(() => shape(files, 'blue_bed', model({ scale: [2, 1, 1] })), /more than moved/)
 })
 
 test('a model goes by how worn a stack is, and a real one looks like itself', () => {
@@ -380,6 +431,54 @@ test('a spear is drawn charged for somebody the server says so of, and for the p
   assert.deepEqual([mine.property, mine.keybind, mine.on_true.model, mine.on_false], ['minecraft:keybind_down', 'key.use', 'refract:item/iron_spear_own', hand])
 })
 
+test('wolf armor goes as what wears out and does nothing, but for a rider, and a bucket with a sulfur cube as what only swings the arm', () => {
+  const [wolf, cube] = ['wolf_armor', 'sulfur_cube_bucket'].map(name => items.get(name).id)
+  const missing = [{ name: 'wolf_armor', id: wolf, base: 'iron_horse_armor' }, { name: 'sulfur_cube_bucket', id: cube, base: 'bucket' }]
+  const flat = Object.fromEntries(['iron_horse_armor', 'bucket', 'oak_boat', 'warped_fungus_on_a_stick'].map(name => [`item/${name}`, { parent: 'item/generated', textures: { layer0: `item/${name}` } }]))
+  const newer = Object.fromEntries(missing.flatMap(({ name }) => [[`item/${name}`, { parent: 'item/generated', textures: { layer0: `item/${name}` } }], [`items/${name}`, { model: { type: 'minecraft:model', model: `minecraft:item/${name}` } }]]))
+  const dressed = protocol => {
+    const files = new Files({ ...jar({ 'item/generated': {}, ...flat, ...newer }), has: () => true }, { ...jar({ 'item/generated': {}, ...flat }), version: 'test' }, protocol)
+    files.texture = () => {}
+    return [dressItems(files, protocol < 766 ? missing : missing.slice(0, 1), name => name), base => JSON.stringify(files.files.get(`assets/minecraft/models/item/${base}.json`) ?? '')]
+  }
+  for (const protocol of [477, 735, 765]) {
+    const wears = protocol >= 735
+    const [list, looks] = dressed(protocol)
+    assert.deepEqual(list.map(i => [i.id, i.as]), [[wolf, wears ? 'warped_fungus_on_a_stick' : undefined], ...wears ? [[wolf + GUARD, undefined]] : [], [cube, 'oak_boat']], `protocol ${protocol}`)
+    // It looks the same on a mount.
+    for (const [base, id] of [['oak_boat', cube], ...wears ? [['warped_fungus_on_a_stick', wolf], ['iron_horse_armor', wolf + GUARD]] : [['iron_horse_armor', wolf]]]) {
+      assert.ok(looks(base).includes(`${NUMBERS + id}`), `${base} on ${protocol}`)
+    }
+  }
+  // From 1.20.5 on a stack says itself that it wears out.
+  assert.deepEqual(dressed(766)[0].map(i => [i.id, i.as]), [[wolf, undefined]])
+})
+
+test('a goat horn and a bundle are held up as a shield at hand, by a game that has neither', () => {
+  const at = name => ({ name, id: items.get(name).id, base: name === 'goat_horn' ? 'bone' : 'saddle' })
+  const [horn, plain, red] = ['goat_horn', 'bundle', 'red_bundle'].map(at)
+  const flat = name => [`item/${name}`, { parent: 'item/generated', textures: { layer0: `item/${name}` } }]
+  const own = { 'item/generated': {}, ...Object.fromEntries(['bone', 'golden_horse_armor', 'saddle', 'shield', 'bundle'].map(flat)) }
+  const newer = { ...own, ...Object.fromEntries(['goat_horn', 'tooting_goat_horn', 'red_bundle'].map(flat)), ...Object.fromEntries([horn, plain, red].map(({ name }) => [`items/${name}`, { model: { type: 'minecraft:model', model: `minecraft:item/${name}` } }])) }
+  const dressed = (protocol, missing) => {
+    const files = new Files({ ...jar(newer), has: () => true }, { ...jar(own), version: 'test' }, protocol)
+    files.texture = () => {}
+    return [dressItems(files, missing, name => name).map(i => [i.id, i.as]), files.files.get('assets/minecraft/models/item/shield.json')?.edits.at(-1)[2] ?? '']
+  }
+  const all = [horn, plain, red]
+  for (const protocol of [477, 754]) {
+    const [list, shield] = dressed(protocol, all)
+    assert.deepEqual(list, all.flatMap(({ name, id }) => [[id, name === 'goat_horn' ? 'golden_horse_armor' : undefined], [id + GUARD, 'shield']]), `protocol ${protocol}`)
+    // Only the horn looks another way while it is used.
+    const { overrides } = JSON.parse(`{${shield.slice(1)}}`)
+    const up = overrides.filter(o => o.predicate.blocking && o.predicate.custom_model_data)
+    assert.deepEqual(up, [{ predicate: { custom_model_data: NUMBERS + horn.id + GUARD, blocking: 1 }, model: 'item/tooting_goat_horn' }], `protocol ${protocol}`)
+  }
+  // 1.17 has a bundle, which the others go as there.
+  assert.deepEqual(dressed(758, [horn, { ...red, base: 'bundle' }])[0], [[horn.id, 'golden_horse_armor'], [horn.id + GUARD, 'shield'], [red.id, undefined]])
+  assert.deepEqual(dressed(759, [{ ...red, base: 'bundle' }])[0], [[red.id, undefined]])
+})
+
 test('up to 1.21.3 a spear has another look where it lies and while the player charges, and one on a shield for somebody else, whose game holds that up', () => {
   const [own, lying, guard, using] = [SPEAR_ID, SPEAR_ID + LYING, SPEAR_ID + GUARD, SPEAR_ID + OWN]
   const missing = [{ name: 'iron_spear', id: SPEAR_ID, base: 'iron_sword' }]
@@ -521,7 +620,9 @@ test('a spear is held upright in a game that does not lift the arm for it, and h
   }
   // Who charges points it where they look. The arm of somebody else is raised by 54 degrees and turned inward by 30, as with a shield, and the player's own by 18.
   const [charged, own] = ['charged', 'own'].map(how => turned(769, how).display)
-  assert.deepEqual(charged.firstperson_righthand, display.firstperson_righthand)
+  // A player who rides holds it up themselves, and sees it where one on foot does.
+  const eyes = how => ['right', 'left'].map(hand => turned(768, how).display[`firstperson_${hand}hand`])
+  assert.deepEqual(eyes('charged'), eyes('own'))
   const turn = ([a, b], angle) => [a * Math.cos(angle) - b * Math.sin(angle), a * Math.sin(angle) + b * Math.cos(angle)]
   for (const [hand, as, out] of [['right', d => d, 1], ['left', inLeft, -1]]) {
     for (const [how, raised, inward] of [[charged, 54, 30], [own, 18, 0]]) {
@@ -539,6 +640,12 @@ test('a spear is held upright in a game that does not lift the arm for it, and h
       ;[z, x] = turn([z, x - 2.4 * out], out * Math.PI / 2)
       ;[y, z] = turn([y - 1.6, z], -65 * Math.PI / 180)
       near(placed(as(own[`firstperson_${hand}hand`]), corner), [x + 4 * out, y + 1.6, z], `the player's own, ${hand}`)
+      // From 1.21.4 on the game turns what is held up and is no shield.
+      let [a, b, c] = placed(as(charged[`firstperson_${hand}hand`]), corner)
+      ;[a, b] = turn([a, b], out * 78.05 * Math.PI / 180)
+      ;[c, a] = turn([c, a], out * 13.365 * Math.PI / 180)
+      ;[b, c] = turn([b, c], -102.25 * Math.PI / 180)
+      near([a - out * 0.14142136 * 16, b + 0.08 * 16, c + 0.14142136 * 16], [x + 4 * out, y + 1.6, z], `held up by the game, ${hand}`)
     }
   }
   // No game takes a model that reaches farther.

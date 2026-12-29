@@ -1,0 +1,524 @@
+/// What hangs over an ominous trial spawner in a game without displays: how it grows, turns and goes, where its squares fly, and that every step takes it (`omens`).
+module omens_test
+
+import drawn.{Drawn}
+import gen.packets.{packet_names}
+import likeness.{Likeness, Likenesses, likenesses}
+import likeness_test.{id_of, kind_of}
+import omens.{OMEN_IDS, SIZES, SQUARE_SIZES}
+import pipeline.{Mode, Output, Translator}
+import refract.{atlas}
+import state.{Bound, State}
+import std.java.math.{cos, sin}
+import textures.bones.{SMALL_JOINT}
+import textures.looks.{How, Layer, MOB_BASE, Mob}
+import turning.{PI, way}
+import types.lpvec
+import wire.{Reader, Writer, angle_to_degrees}
+
+const SERVER: i32 = 779
+const SPAWNER: i32 = 5
+/// Where the models begin, and where those of the items do.
+const MODELS: i32 = MOB_BASE + 900
+const FIRST: i32 = MODELS + 6
+const GAMES: [i32; 7] = [477, 498, 578, 754, 758, 759, 761]
+const ARROW: i32 = 1032
+const LINGERING: i32 = 1470
+const FIRE_CHARGE: i32 = 1394
+const STONE: i32 = 1
+/// Where the server has it, and where the middle of what a small stand wears is above its feet.
+const AT: [f64; 3] = [8.5, 64.0, -2.5]
+const WORN: f64 = 0.90075
+
+/// An entity as such a game has it.
+struct Thing {
+    kind: i32
+    at: [f64; 3]
+    base: [f64; 3]
+    speed: [f64; 3] = [0.0, 0.0, 0.0]
+    model: i32 = 0
+    color: i32 = 0
+    weightless: bool = false
+    flags: [u8; 2] = [0, 0]
+    // The way its head looks, up and down and around, and what is left of a turn.
+    pitch: f64 = 0.0
+    yaw: f64 = 0.0
+    to: f64 = 0.0
+    left: i32 = 0
+    turned: f64 = 0.0
+}
+
+struct Client {
+    l: Likenesses
+    m: Likeness
+    now: i64 = 100
+    things: SortedMap<i32, Thing>
+    on: SortedMap<i32, i32>
+    all: List<Drawn> = []
+}
+
+fn looks(from: i32) -> List<Mob> { return [Mob { kind: kind_of("ominous_item_spawner"), look: 0, shadow: 0.0, high: 0.25, layers: [Layer { shape: 0, shines: false, number: from }] }] }
+
+fn waiting(protocol: i32) -> Client {
+    let l = likenesses(protocol, SERVER, packet_names(SERVER, State.Play, Bound.Clientbound), packet_names(SERVER, State.Play, Bound.Serverbound), packet_names(SERVER, State.Configuration, Bound.Clientbound), packet_names(protocol, State.Play, Bound.Serverbound))!
+    return Client { l: l, m: Likeness.new(), things: SortedMap<i32, Thing>(), on: SortedMap<i32, i32>() }
+}
+
+fn joined(protocol: i32 = 761) -> Client {
+    var c = waiting(protocol)
+    c.stands(8.5, 62.0, 2.5)
+    c.m.wear(looks(MODELS), How.Number, 8)
+    c.m.hear([0])!
+    c.beats()
+    return c
+}
+
+// A stack of the newest game: so many of `item`, with the potion `potion` in it or none.
+fn stack(item: i32, count: i32 = 1, potion: i32 = -1) -> Writer {
+    var w = Writer.new()
+    w.varint(count)
+    if count == 0 { return w }
+    w.varint(item)
+    for n in [if potion < 0 { 0 } else { 1 }, 0] { w.varint(n) }
+    if potion < 0 { return w }
+    w.varint(54)
+    w.present(true)
+    w.varint(potion)
+    w.present(false)
+    w.varint(0)
+    w.present(false)
+    return w
+}
+
+impl Client {
+    fn stands(mut self, x: f64, y: f64, z: f64) {
+        var w = Writer.new()
+        for n in [x, y, z] { w.f64(n) }
+        var r = Reader.new(w.into_bytes())
+        self.m.stands(mut r)!
+    }
+
+    fn gets(mut self, name: str, body: own Writer) {
+        let bytes = body.into_bytes()
+        if not self.l.watches(self.m, id_of(name)) {
+            self.sees(Drawn { id: id_of(name), body: bytes })
+            return
+        }
+        self.m.starts(self.now)
+        let (instead, behind) = self.l.follow(mut self.m, id_of(name), bytes)
+        self.sees(Drawn { id: id_of(name), body: instead })
+        for one in behind { self.sees(one.copy()) }
+    }
+
+    fn beats(mut self) { for one in self.l.beat(mut self.m, self.now) { self.sees(one.copy()) } }
+
+    fn comes(mut self, id: i32 = SPAWNER) {
+        var w = Writer.new()
+        w.varint(id)
+        w.i64(1)
+        w.i64(i64(id))
+        w.varint(kind_of("ominous_item_spawner"))
+        for n in AT { w.f64(n) }
+        lpvec.write(mut w, 0.0, 0.0, 0.0)
+        for _ in 0..4 { w.u8(0) }
+        self.gets("spawn_entity", w)
+    }
+
+    fn holds(mut self, its: own Writer, id: i32 = SPAWNER) {
+        var w = Writer.new()
+        w.varint(id)
+        w.u8(8)
+        w.varint(7)
+        w.append(its)
+        w.u8(0xFF)
+        self.gets("entity_metadata", w)
+    }
+
+    fn goes(mut self, id: i32 = SPAWNER) {
+        var w = Writer.new()
+        for n in [1, id] { w.varint(n) }
+        self.gets("entity_destroy", w)
+    }
+
+    fn thing(self, id: i32) -> Thing {
+        let one = self.things.find(id) else panic("{id} isn't there")
+        return one
+    }
+
+    // What wears one of the items, and what wears a square.
+    fn items(self) -> List<i32> {
+        var out = List<i32>()
+        for (id, one) in self.things { if one.kind == kind_of("armor_stand") and not self.on.contains(id) { out.push(id) } }
+        return out
+    }
+
+    fn squares(self) -> List<i32> {
+        var out = List<i32>()
+        for (id, _) in self.on { out.push(id) }
+        return out
+    }
+
+    fn sees(mut self, p: own Drawn) {
+        let name = packet_names(SERVER, State.Play, Bound.Clientbound)[usize.wrap(p.id)]
+        var r = Reader.new(p.body.copy())
+        self.all.push(p)
+        if name == "spawn_entity" {
+            let id = r.varint()!
+            assert(not self.things.contains(id), "{id} comes twice")
+            _ = r.uuid()!
+            let kind = r.varint()!
+            let at = [r.f64()!, r.f64()!, r.f64()!]
+            _ = lpvec.read(mut r)!
+            _ = r.u8()!
+            let (body, head) = (r.u8()!, r.u8()!)
+            assert(body == head)
+            let yaw = f64(angle_to_degrees(body))
+            self.things.insert(id, Thing { kind: kind, at: at, base: at, yaw: yaw, to: yaw })
+        } else if name == "entity_destroy" {
+            for _ in 0..r.varint()! {
+                let id = r.varint()!
+                assert(self.things.remove(id) != none, "{id} goes and isn't there")
+                _ = self.on.remove(id)
+            }
+        } else if name == "set_passengers" {
+            let mount = r.varint()!
+            for _ in 0..r.varint()! { self.on.insert(r.varint()!, mount) }
+        } else if name == "entity_velocity" {
+            let id = r.varint()!
+            let (x, y, z) = lpvec.read(mut r)!
+            if let one = mut self.things.find(id) { one.speed = [x, y, z] }
+        } else if name == "rel_entity_move" {
+            let one = mut self.things.find(r.varint()!) else return
+            assert(r.varint()! == 0)
+            for i in 0usize..3 { one.base[i] += f64(r.i16()!) / 4096.0 }
+            one.at = one.base
+        } else if name == "sync_entity_position" {
+            let one = mut self.things.find(r.varint()!) else return
+            assert(r.varint()! == 0)
+            one.at = [r.f64()!, r.f64()!, r.f64()!]
+            one.base = one.at
+        } else if name == "entity_metadata" {
+            let id = r.varint()!
+            let one = mut self.things.find(id) else panic("{id} is told and isn't there")
+            loop {
+                let index = r.u8()!
+                if index == 0xFF { break }
+                match r.varint()! {
+                    0 => one.flags[if index == 0 { 0 } else { 1 }] = r.u8()!,
+                    7 => {
+                        if one.kind == kind_of("ominous_item_spawner") { return }
+                        let (model, _) = worn(mut r)
+                        one.model = model
+                    },
+                    8 => one.weightless = r.bool()!,
+                    9 => {
+                        assert(index == 16)
+                        one.pitch = f64(r.f32()!)
+                        assert(r.f32()! == 0.0 and r.f32()! == 0.0)
+                    },
+                    other => panic("{other} in the data of {id}"),
+                }
+            }
+        } else if name == "entity_equipment" {
+            let one = mut self.things.find(r.varint()!) else panic("nobody wears it")
+            assert(r.u8()! == 5)
+            let (model, color) = worn(mut r)
+            one.model = model
+            one.color = color
+        } else if name == "entity_look" {
+            let one = mut self.things.find(r.varint()!) else panic("nobody turns")
+            assert(not r.bool()!)
+            one.to = f64(angle_to_degrees(r.u8()!))
+            one.left = 3
+            assert(r.u8()! == 0 and r.left() == 0usize)
+        }
+    }
+
+    // A tick of the server, whose host comes back, and one of the older game.
+    fn passes(mut self, comes: bool = true) {
+        self.now += 1
+        if comes { self.beats() }
+        for one in mut self.things.values() {
+            if one.kind == kind_of("snowball") {
+                for i in 0usize..3 {
+                    one.at[i] += one.speed[i]
+                    one.speed[i] *= 0.99
+                }
+            }
+            one.turned = 0.0
+            if one.left > 0 {
+                one.turned = way(one.to - one.yaw) / f64(one.left)
+                one.yaw += one.turned
+                one.left -= 1
+            }
+        }
+        for (id, mount) in self.on.copy() {
+            let its = self.thing(mount)
+            if let one = mut self.things.find(id) { one.at = [its.at[0], its.at[1] + 0.1875, its.at[2]] }
+        }
+    }
+}
+
+// The number of the model of a stack, and its color.
+fn worn(r: mut Reader) -> (i32, i32) {
+    if r.varint()! == 0 { return (0, 0) }
+    for _ in 0..5 { _ = r.varint()! }
+    let model = i32.saturate(r.f32()!)
+    for _ in 0..4 { _ = r.varint()! }
+    return (model, r.i32()!)
+}
+
+fn is_near(a: [f64; 3], b: [f64; 3], by: f64 = 0.002) -> bool { return (a[0] - b[0]).abs() < by and (a[1] - b[1]).abs() < by and (a[2] - b[2]).abs() < by }
+
+@test
+fn an_item_is_worn_by_a_stand_that_burns_and_has_no_size() {
+    for protocol in GAMES {
+        var c = joined(protocol)
+        c.comes()
+        c.holds(stack(ARROW))
+        c.passes()
+        let its = c.thing(SPAWNER)
+        assert(its.kind == kind_of("armor_stand") and its.flags == [0x21, 0x11] and c.items().len() == 1, "{protocol}: {its.flags}")
+        assert(is_near([its.at[0], its.at[1] + WORN, its.at[2]], AT), "{protocol}: {its.at}")
+        assert(its.model == FIRST and its.color & 0xFFFFFF == 0xFFFFFF, "{protocol}: {its.model}")
+        // It has dropped it, and then it goes.
+        c.holds(stack(ARROW, 0))
+        c.passes()
+        assert(c.thing(SPAWNER).model == 0)
+        c.goes()
+        for _ in 0..40 { c.passes() }
+        assert(c.things.is_empty() and not c.m.due(c.now + 1), "{protocol}")
+    }
+}
+
+@test
+fn it_grows_for_fifty_ticks_and_turns_by_forty_degrees() {
+    // The host comes back in every tick, or not in every fifth.
+    for late in [0i64, 5] {
+        var c = joined()
+        c.comes()
+        c.holds(stack(ARROW))
+        for tick in 1i64..120 {
+            c.passes(late == 0 or tick % late != 0)
+            let its = c.thing(SPAWNER)
+            let (large, real) = (f64(its.model - FIRST + 1) / f64(SIZES), (f64.nearest(tick) / 50.0).min(1.0))
+            assert((large - real).abs() < 0.061, "{late}: {large} and not {real} in tick {tick}")
+            if tick > 4 { assert((its.turned + 40.0).abs() < (if late == 0 { 2.5 } else { 21.0 }), "{late}: {its.turned} degrees in tick {tick}") }
+        }
+        assert(c.thing(SPAWNER).model == FIRST + SIZES - 1)
+    }
+}
+
+@test
+fn a_potion_has_its_color_and_several_charges_are_two() {
+    var c = joined()
+    c.comes()
+    // `NAMES` in brews.calx: swiftness is the fourteenth.
+    c.holds(stack(LINGERING, 1, 13))
+    c.passes()
+    let potion = c.thing(SPAWNER)
+    assert(potion.model == FIRST + SIZES and potion.color & 0xFFFFFF == 0x33EBFF, "{potion.model} {potion.color}")
+    c = joined()
+    c.comes()
+    c.holds(stack(FIRE_CHARGE, 3))
+    for tick in 0..60 {
+        c.passes()
+        let both = c.items()
+        assert(both.len() == 2)
+        let (one, other) = (c.thing(SPAWNER), c.thing(both.filter(|id| id != SPAWNER)[0]))
+        // The second is as large, and turns with it.
+        assert(one.model - FIRST - 2 * SIZES == other.model - FIRST - 4 * SIZES and one.model >= FIRST + 2 * SIZES and one.model < FIRST + 3 * SIZES)
+        assert(other.at == one.at and other.flags == one.flags)
+        if tick > 5 { assert(way(one.yaw - other.yaw).abs() < 0.001, "{one.yaw} and {other.yaw}") }
+    }
+    let many = c.squares().len()
+    c.goes()
+    assert(c.items().is_empty() and c.squares().len() == many)
+    // Of an arrow there is only one, however many a plugin puts there.
+    c = joined()
+    c.comes()
+    c.holds(stack(ARROW, 16))
+    c.passes()
+    assert(c.items().len() == 1)
+}
+
+@test
+fn squares_fly_into_it_and_look_at_the_player() {
+    var c = joined()
+    c.comes()
+    c.holds(stack(ARROW))
+    let eye = [8.5, 63.62, 2.5]
+    var came = SortedMap<i32, i64>()
+    var last = SortedMap<i32, i32>()
+    var (all, most, middle) = (0, 0usize, 0)
+    for _ in 0..300 {
+        let before = c.squares()
+        var there = SortedMap<i32, [f64; 3]>()
+        for id in before { there.insert(id, c.thing(id).at) }
+        c.passes()
+        let now = c.squares()
+        for id in now {
+            let its = c.thing(id)
+            if not came.contains(id) {
+                came.insert(id, c.now)
+                all += 1
+                assert(id >= OMEN_IDS.0 and id < OMEN_IDS.1 and its.kind == kind_of("armor_stand") and its.flags == [0x21, 0x11])
+                assert(its.model >= MODELS + 1 and its.model <= MODELS + i32.wrap(SQUARE_SIZES.len()))
+                let ball = c.thing(c.on.get(id)!)
+                assert(ball.kind == kind_of("snowball") and ball.weightless and ball.model == MODELS)
+                // Which way its head looks, from where it is. It has flown for a tick, and an angle has 256 steps.
+                let (yaw, pitch) = (its.yaw * PI / 180.0, its.pitch * PI / 180.0)
+                let ahead = [-sin(yaw) * cos(pitch), -sin(pitch), cos(yaw) * cos(pitch)]
+                let to = [eye[0] - its.at[0], eye[1] - its.at[1] - SMALL_JOINT, eye[2] - its.at[2]]
+                let far = (to[0] * to[0] + to[1] * to[1] + to[2] * to[2]).sqrt()
+                assert((ahead[0] * to[0] + ahead[1] * to[1] + ahead[2] * to[2]) / far > 0.999, "{ahead} for {to}")
+            } else {
+                assert(its.color >> 16 & 255 >= last.get(id)! >> 16 & 255, "it gets no whiter")
+                if its.color & 0xFFFFFF == 0xFFFFFF { middle += 1 }
+            }
+            last.insert(id, its.color)
+        }
+        // Those that are gone were in the middle, after 25 to 29 ticks.
+        for id in before {
+            if now.contains(id) { continue }
+            let at = there.get(id)!
+            assert(is_near([at[0], at[1] + SMALL_JOINT, at[2]], AT, 0.05), "{at}")
+            let took = c.now - came.get(id)!
+            assert(took >= 25 and took <= 29, "{took} ticks")
+        }
+        most = most.max(now.len())
+    }
+    // One to three every five ticks.
+    assert(all > 90 and all < 150 and most >= 8usize and most <= 21usize, "{all}, {most}, {middle}")
+}
+
+@test
+fn grown_ones_that_come_near_together_are_all_two() {
+    var c = joined()
+    c.stands(8.5, 62.0, 25.5)
+    for id in [SPAWNER, 6, 7] {
+        c.comes(id)
+        c.holds(stack(FIRE_CHARGE, 3), id)
+    }
+    for _ in 0..60 { c.passes() }
+    assert(c.items().len() == 3)
+    c.stands(8.5, 62.0, 2.5)
+    for _ in 0..3 { c.passes() }
+    assert(c.items().len() == 6, "{c.items().len()}")
+    for id in c.items() { assert((c.thing(id).model - FIRST + 1) % SIZES == 0, "{c.thing(id).model}") }
+}
+
+@test
+fn who_is_far_sees_less_of_it() {
+    var c = joined()
+    c.stands(8.5, 62.0, 15.5)
+    c.comes()
+    c.holds(stack(ARROW))
+    for _ in 0..60 { c.passes() }
+    assert(c.thing(SPAWNER).model == 0 and not c.squares().is_empty())
+    c.stands(8.5, 62.0, 12.0)
+    c.passes()
+    assert(c.thing(SPAWNER).model == FIRST + SIZES - 1)
+    c.stands(8.5, 62.0, 40.0)
+    for _ in 0..40 { c.passes() }
+    assert(c.thing(SPAWNER).model == 0 and c.squares().is_empty())
+}
+
+@test
+fn what_the_pack_has_not_goes_as_without_it() {
+    for protocol in GAMES {
+        var c = joined(protocol)
+        c.comes()
+        c.holds(stack(STONE))
+        assert(c.things.len() == 1 and c.thing(SPAWNER).kind == kind_of("ominous_item_spawner") and is_near(c.thing(SPAWNER).at, AT))
+        assert(not c.m.due(c.now + 1))
+        c.goes()
+        assert(c.things.is_empty())
+    }
+    // The same for who has no pack, or loses it. A spawner that was there before the pack goes on so.
+    var c = waiting(761)
+    c.comes()
+    assert(c.thing(SPAWNER).kind == kind_of("ominous_item_spawner"))
+    c = joined()
+    c.comes()
+    c.holds(stack(FIRE_CHARGE, 2))
+    for _ in 0..10 { c.passes() }
+    c.m.wear(looks(MODELS + 200), How.Number, 8)
+    c.passes()
+    assert(c.items().len() == 2 and c.thing(SPAWNER).model > FIRST + 200 + 2 * SIZES)
+    c.m.wear([], How.Number, 8)
+    c.passes()
+    assert(c.things.len() == 1 and c.thing(SPAWNER).kind == kind_of("ominous_item_spawner") and is_near(c.thing(SPAWNER).at, AT))
+    // Games that have it, or displays for it, get nothing new, and neither do those whose snowballs carry no item.
+    for protocol in [340, 404, 762, 765, 766] {
+        var other = waiting(protocol)
+        other.m.wear(looks(MODELS), How.Number, 8)
+        other.comes()
+        assert(other.thing(SPAWNER).kind == kind_of("ominous_item_spawner"), "{protocol}")
+    }
+}
+
+@test
+fn it_goes_where_the_server_puts_it() {
+    var c = joined()
+    c.comes()
+    c.holds(stack(FIRE_CHARGE, 2))
+    c.passes()
+    var w = Writer.new()
+    w.varint(SPAWNER)
+    w.varint(0)
+    for n in [2048i16, 1024, 0] { w.i16(n) }
+    w.bool(false)
+    c.gets("rel_entity_move", w)
+    for id in c.items() { assert(is_near(c.thing(id).at, [9.0, 64.25 - WORN, -2.5]), "{c.thing(id).at}") }
+    w = Writer.new()
+    w.varint(SPAWNER)
+    w.varint(0)
+    for n in [10.0, 70.0, 3.0] { w.f64(n) }
+    for _ in 0..3 { w.f32(0.0) }
+    w.bool(false)
+    c.gets("sync_entity_position", w)
+    for id in c.items() { assert(is_near(c.thing(id).at, [10.0, 70.0 - WORN, 3.0]), "{c.thing(id).at}") }
+    // In another world there is nothing of it, and nobody is told that it goes.
+    let many = c.all.len()
+    c.gets("respawn", Writer.new())
+    assert(not c.m.due(c.now + 1) and c.all.len() == many + 1)
+}
+
+@test
+fn every_step_takes_it() ! Error {
+    var all = atlas()
+    for client in GAMES {
+        var c = joined(client)
+        c.comes()
+        c.holds(stack(LINGERING, 1, 13))
+        c.comes(6)
+        c.holds(stack(FIRE_CHARGE, 2), 6)
+        c.comes(7)
+        c.holds(stack(STONE), 7)
+        for _ in 0..40 { c.passes() }
+        c.goes()
+        c.goes(6)
+        var t = try Translator.new(mut all, client, SERVER, Mode.Strict)
+        t.set_state(State.Play)
+        var yaws = SortedMap<i32, f64>()
+        for p in c.all {
+            var out = Output.new()
+            let name = packet_names(SERVER, State.Play, Bound.Clientbound)[usize.wrap(p.id)]
+            _ = t.clientbound(p.id, p.body.copy(), mut out)
+            for problem in out.problems { fail "{client} {name} {problem.step}: {problem.message}" }
+            assert(not out.to_client.is_empty(), "{client} gets no {name}")
+            if name != "entity_look" { continue }
+            // An older game reads the turn first, then the tilt and whether it stands on the ground. A newer server says that before the turn.
+            let sent = out.to_client[0]
+            var r = Reader.new(out.bytes[sent.start..sent.end])
+            let id = try r.varint()
+            let yaw = f64(angle_to_degrees(try r.u8()))
+            assert((try r.u8()) == 0 and (try r.u8()) == 0 and r.left() == 0usize, "{client}")
+            if let before = yaws.get(id) { assert((way(yaw - before) + 80.0).abs() < 2.0, "{client}: from {before} to {yaw}") }
+            yaws.insert(id, yaw)
+        }
+        // Two spawners, and the second charge of one.
+        assert(yaws.len() == 3, "{client}: {yaws}")
+    }
+}

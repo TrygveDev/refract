@@ -18,7 +18,7 @@ import { gameVersionOf } from './versions.js'
 import { read } from '../../../tools/textures/sounds.js'
 
 /** What the plugin says when it couldn't make a pack with sounds. */
-const NOT_MADE = /hear the closest old sounds for newer ones: (.*)/
+const NOT_MADE = /hear older sounds because (.*)/
 /** What it says after a start, when the packs from before are up again. */
 const UP = /Newer sounds are ready for players on/
 /** A call that took too long, so nothing it did has happened. Making a pack goes on after one, but late. */
@@ -168,8 +168,8 @@ export async function runSounds ({ protocols, task, plugin, calcite, logDir, log
     })
     await each('a pack that is lost', async ({ several, run, textures, ...o }) => {
       const seen = await visit({ ...o, answers: offer => offer.hash === textures ? LOADED : FAILED })
-      // Up to 1.20.2 the one without the sounds comes in its place.
-      expect({ ...run, textures, problems: run.problems }, seen.packs, several ? 'textures sounds' : 'sounds textures')
+      // It is offered once more, and up to 1.20.2 the one without the sounds comes in its place after that.
+      expect({ ...run, textures, problems: run.problems }, seen.packs, several ? 'textures sounds sounds' : 'sounds sounds textures')
       return seen
     })
     await backend.stop()
@@ -277,8 +277,8 @@ export async function runSoundsWithOwn ({ protocols, task, plugin, calcite, logD
     report.dropped = count(DROPPED)
     await each('the second visit', 'everything')
     await each('a no', 'everything', { no: true })
-    await each('one is lost', 'everything both', { lost: what => what === 'everything' })
-    await each('both lost', 'everything both own', { lost: what => what !== 'own' })
+    await each('one is lost', 'everything everything both', { lost: what => what === 'everything' })
+    await each('both lost', 'everything everything both own', { lost: what => what !== 'own' })
     await backend.stop()
     const asked = files.asked() + files.inParts()
     await start('own-again')

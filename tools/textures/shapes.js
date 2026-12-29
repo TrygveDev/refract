@@ -338,10 +338,34 @@ function whole (files, name, model) {
   return `refract:item/${name}`
 }
 
+// A bed as one model. In the newest game it is two of a block, and the foot is moved behind the head, which older games can't do. A model may reach as far as both do.
+function bed (files, name, { models }) {
+  const halves = models.map(({ model, transformation: { left_rotation: left, right_rotation: right, scale, translation } = { translation: [0, 0, 0] } }, half) => {
+    if ([left, right].some(turn => turn?.[3] < 1) || scale?.some(n => n !== 1)) throw new Error(`${name} is more than moved now`)
+    const by = translation.map(n => n * 16)
+    const { elements, textures, display } = resolve(files.newest, model)
+    const own = key => `${half ? 'foot' : 'head'}_${key}`
+    return {
+      textures: Object.fromEntries(Object.entries(textures).map(([key, file]) => [own(key), file])),
+      elements: elements.map(({ from, to, faces, ...more }) => ({
+        ...more,
+        from: from.map((n, i) => n + by[i]),
+        to: to.map((n, i) => n + by[i]),
+        faces: Object.fromEntries(Object.entries(faces).map(([side, { cullface, texture, ...face }]) => [side, { ...face, texture: `#${own(texture.slice(1))}` }]))
+      })),
+      display
+    }
+  })
+  const { on_shelf: shelf, ...display } = halves[0].display
+  const { head_particle: particle, foot_particle: same, ...textures } = Object.assign({}, ...halves.map(half => half.textures))
+  return whole(files, name, { textures: { ...textures, particle }, elements: halves.flatMap(half => half.elements), display })
+}
+
 /** The name of a model of ours for item `name`, which the client can't draw by the newest one's, or null. */
 export function shape (files, name, model) {
   if (name === 'straw_bed') return whole(files, name, STRAW_BED)
   if (name === 'honey_block') return whole(files, name, HONEY)
+  if (name.endsWith('_bed')) return bed(files, name, model)
   if (model.type === 'minecraft:select') return shape(files, name, model.fallback)
   if (model.type !== 'minecraft:special') return null
   const kind = bare(model.model.type)

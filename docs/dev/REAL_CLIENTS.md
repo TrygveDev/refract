@@ -1,10 +1,10 @@
 # Real clients in CI
 
-The `real-client` workflow starts Mojang's own client on a hidden display, joins a disposable
-Calcite server with Refract and plays a scenario or a scene. You get its log and screenshots back.
-Use it to see what a player sees, which no bot can tell you.
+Use `real-client` to see what a player sees. The workflow starts Mojang's own game on a hidden display,
+joins a temporary Calcite server with Refract and plays a scenario or scene. You get the log and screenshots.
 
-It is not part of `ci`, and a red run does not block a merge. The [round before a release](#all-52-before-a-release) includes it.
+This workflow runs separately from `ci`. A failure does not block a merge.
+The [checks before a release](#all-52-before-a-release) include all 52 versions.
 
 ## Ask for a run
 
@@ -31,7 +31,7 @@ gh run download <run id> -D out        # one folder per version
 | `together` | `true` to have all of `versions`, two to five, on one server and one machine, in place of the scenario ([below](#several-at-once)). |
 | `settings` | Refract's `config.toml`, with `\n` between lines. Empty means debug mode with the packet trace, and without `pack` also `newer_textures = false`, since nobody would answer the game's question then. In debug mode a chunk goes through the steps one by one, and without it in one piece, as on a server somebody plays on: `newer_textures_1_8 = true` with `pack=yes`, or `newer_textures = false` without, plays a scene that way. |
 | `latency` | How many milliseconds late each way is. Real players are not on the server's own machine, and some faults only show then. `100/10`: and the way to the game carries 10 Mbit/s, so that what comes behind many chunks waits for them. |
-| `pack` | What the player does about resource packs. The run waits until Refract has made its packs, but not with `early`: there the client joins while they are made, waits for its pack, and says yes. With `late` that takes half a minute, so the client is let in without, and says yes in the world, at the step `question` of a scene such as `late-pack.json`. `yes` and `no` answer the game's question. `broken` says yes, and the download then fails with a 404, both times that Refract offers the pack. With `once` the first download breaks off after 100 kB, and the second comes whole. `own` gives the server a pack of its own, with pink diamonds, and says yes to it after 35 seconds, longer than a game stays that hears nothing. `plugin` puts the same files into the test plugin `pack`, which the scene has to ask for with `"beside": ["pack"]`, so that Calcite makes a pack of them and offers it in the world. The check fails when the game asks more or fewer times than it should, or doesn't fetch what it should, so on a version without a pack it checks that nothing is asked, and with `own` from 1.20.3 on that it fetches Refract's too, without a question of its own. There is a picture of each question. `sounds` says yes on a server where a bot of the same version has been before, so the pack with the newer sounds is there too, and `own-sounds` is that on a server that has a pack of its own; in all the others `newer_sounds` is off. `own-early` and `own-late` are `early` and `late` on a server that has a pack of its own: the game says yes to that one, and from 1.20.3 on gets Refract's beneath it later, without a question. `own-once` is `once` on such a server: from 1.20.3 on Refract's comes once more, beneath the server's own, which isn't fetched again, and up to 1.20.2 the game gets the server's alone. With `own-first` the client is the first of its version to come to such a server, so up to 1.20.2 it gets the server's pack alone and in the world the one of both. With these three a game older than 1.20 joins by its menu: one that is told its server at start forgets the yes and asks again. With the scene `all-sounds.json` the game's own log then says which of the 2,049 sounds it plays right. The pack for 1.8 is turned on for this, unless you give `settings` of your own: those then need `newer_textures_1_8 = true`. `asked` and `by-hand` are for scenes about the message on 1.8, with the settings as they come: with `asked` the folder isn't there until the step `question`, and with `by-hand` the game starts with the pack already among its own. |
+| `pack` | What the player does about resource packs. The run waits until Refract has made its packs, but not with `early`: there the client joins while they are made, waits for its pack, and says yes. With `late` that takes half a minute, so the client is let in without, and says yes in the world, at the step `question` of a scene such as `late-pack.json`. `yes` and `no` answer the game's question. `broken` says yes, and the download then fails with a 404, both times that Refract offers the pack. With `once` the first download breaks off after 100 kB, and the second comes whole. Behind a slash after `yes`, `sounds`, `own` or `own-sounds` stand the packs of Refract's whose download breaks off, each as often as it does: `sounds/sounds` is the one with the newer sounds, once, and `own-sounds/textures+sounds+sounds` the textures once and that one twice. The scene `sounds-that-break-off.json` shows and plays what the player has then. `own` gives the server a pack of its own, with pink diamonds, and says yes to it after 35 seconds, longer than a game stays that hears nothing. `plugin` puts the same files into the test plugin `pack`, which the scene has to ask for with `"beside": ["pack"]`, so that Calcite makes a pack of them and offers it in the world. The check fails when the game asks more or fewer times than it should, or doesn't fetch what it should, so on a version without a pack it checks that nothing is asked, and with `own` from 1.20.3 on that it fetches Refract's too, without a question of its own. There is a picture of each question. `sounds` says yes on a server where a bot of the same version has been before, so the pack with the newer sounds is there too, and `own-sounds` is that on a server that has a pack of its own; in all the others `newer_sounds` is off. `own-early` and `own-late` are `early` and `late` on a server that has a pack of its own: the game says yes to that one, and from 1.20.3 on gets Refract's beneath it later, without a question. `own-once` is `once` on such a server: from 1.20.3 on Refract's comes once more, beneath the server's own, which isn't fetched again, and up to 1.20.2 the game gets the server's alone. With `own-dead` the server's own pack isn't where the server says it is, and the newer sounds are there. With `own-first` the client is the first of its version to come to such a server, so up to 1.20.2 it gets the server's pack alone and in the world the one of both. With these three a game older than 1.20 joins by its menu: one that is told its server at start forgets the yes and asks again. With the scene `all-sounds.json` the game's own log then says which of the 2,049 sounds it plays right. The pack for 1.8 is turned on for this, unless you give `settings` of your own: those then need `newer_textures_1_8 = true`. `asked` and `by-hand` are for scenes about the message on 1.8, with the settings as they come: with `asked` the folder isn't there until the step `question`, and with `by-hand` the game starts with the pack already among its own. |
 | `control` | Also run the client on Mojang's own server of its version. Turn it off to save two minutes when you only want pictures. |
 | `file_run` | The number of a run of `release-file.yml`: play the very file it made instead of building one. For a release ([BUILDING](BUILDING.md#a-release)). |
 | `calcite` | A public release of Calcite to play on, such as `v1.0.2`, or `stable` for the newest that isn't a nightly, as a server owner has it. Empty means the commit in `plugin/get-sdk.sh`. |
@@ -40,17 +40,21 @@ gh run download <run id> -D out        # one folder per version
 
 ### Only what a change reaches
 
-`versions=reached` plays the versions that the difference between `main` and the branch can reach, and no others:
+Set `versions=reached` to run only the versions that could be affected by the difference between your branch and `main`.
 
 ```sh
 gh workflow run real-client.yml -f versions=reached -f scenario=tour -f control=false -f ref=steps/my-branch
 node tests/harness/bin/reach.js --print versions      # which ones that would be
 ```
 
-What is in `engine/steps/s107_108` serves 1.9 and everything older. But steps use each other's code, so the script follows the imports, and a step that a newer one uses counts for that one too.
-A file that the plugin itself uses, a generated table, the packs' data and anything it can't judge reach every version. Docs and tests reach none. The same program says
-which tests and sweeps a change reaches ([TESTING](TESTING.md#what-a-change-reaches)).
-Most changes reach them all: of five branches that were open on 22 December four did, and one reached 40. All 52 play on `main` every night (`nightly.yml`), and before a release.
+For example, `engine/steps/s107_108` serves 1.9 and older versions. If a newer step imports that code, the script includes its versions too.
+The script follows imports and [selects tests and sweeps](TESTING.md#what-a-change-reaches) using the same information.
+
+- Files the plugin uses directly, generated tables, pack data and changes the script cannot classify select every version.
+- Documentation and test changes select no game versions.
+
+Most branches still reach every version. Of five open branches on 22 December, four reached all 52 versions and one reached 40.
+All 52 run on `main` every night (`nightly.yml`) and before a release.
 
 ## The tour
 
@@ -99,6 +103,8 @@ When a look changes on purpose, or for a new version, look at the pictures in `s
 gh run download <id> -D out
 node tests/harness/bin/looks.js out/client-*/*/refract/report.json
 ```
+
+That records all of a visit. Compare it with an earlier good one first: where nothing changed, two visits can lie on either side of what is recorded, because of crumbs that fly by among other things. The top of a log on 1.9.4 was 5 off both ways, so 10 apart (runs 52374057700 and 52406822256). Keep the old color in such a place, or the next visit is red by chance.
 
 ### All 52 before a release
 
@@ -276,19 +282,20 @@ where that is `0 -60 0`. The world is flat unless the scene says otherwise, and 
 | `{"rejoin": 12}` | Leaves by the game's menu and joins again from the server list, so many times. |
 | `{"return": 3}` | After the game has thrown the player out: back to the server list and in again, at most so many times. The notes of the check say how each try ended. It fails if the player never gets in, or was not thrown out. For finding out what a fault does to a player. |
 | `{"wait": 1000}`, `{"shot": "name"}` | Waits; takes a picture. |
-| `{"film": "name", "part": [480, 270], "commands": ["setblock ...", 250]}` | Every picture the game draws while these server commands run, on one sheet, in order from the left and from the top. A number is a wait in ms, and `part` how much around the middle of the screen is kept, in pixels. For what is wrong for one or two pictures only, which a `shot` never catches. `ms` in the notes says when each came. 200 at most. |
-| `{"record": "up the tower", "marks": "teleport_confirm"}`, `{"cut": 1}` | Films the screen while the next steps run, for what is over before a picture is taken: every picture the game draws, up to some 60 a second. `cut` ends the film and writes `film-up-the-tower-all.png`, 54 small pictures spread over all of it with their milliseconds. Each line of the server's log that fits `marks` gives a sheet more, with every picture from 250 ms before it to 1.6 s after. `max_fps` says how many the game may draw. `still` in the notes says for each mark how many milliseconds the longest gap between two different pictures around it was: how long the picture stood still. With `"late": 200` the player gets a line of chat every 200 ms, and `late` in the notes says how many milliseconds each took to be in the game's log: what a crowded line does to everything else. |
+| `{"film": "name", "part": [480, 270], "commands": ["setblock ...", 250]}` | Every picture the game draws while these server commands run, on one sheet, in order from the left and from the top. A long one goes on in another, `name 2`. A number is a wait in ms, and `part` how much around the middle of the screen is kept, in pixels. For what is wrong for one or two pictures only, which a `shot` never catches. `ms` in the notes says when each came. 200 at most. |
+| `{"record": "up the tower", "marks": "teleport_confirm"}`, `{"cut": 1}` | Films the screen while the next steps run, for what is over before a picture is taken: every picture the game draws, up to some 60 a second. `cut` ends the film and writes `film-up-the-tower-all.png`, 54 small pictures spread over all of it with their milliseconds. Each line of the server's log that fits `marks` gives a sheet more, with every picture from 250 ms before it to 1.6 s after. `max_fps` says how many the game may draw. With `"late": 200` the player gets a line of chat every 200 ms, and `late` in the notes says how many milliseconds each took to be in the game's log: what a crowded line does to everything else. `still` in the notes says for each mark how long the picture stood still: the longest gap between two different pictures around it, in milliseconds. |
 | `{"hears": "entity.sniffer.hurt"}` | Fails unless the game's log says within five seconds (`"within"`: milliseconds) that it played what the newest game plays for that sound, since the last step that could make one. With `"times": 1` it listens for a second more and fails if the sound came twice: a game that plays something by itself must not be told as well. A list of sounds is for one that older games have another recording for: any of them will do. `tests/harness/scenes/pack-sounds.json` with `pack=own` plays two sounds out of a server's pack. |
 | `{"expect": "block 2 -60 0 minecraft:air"}` | Asks the server `execute if ...` and fails if it says no. |
 
 ## What comes back
 
-The run's page ends with a table, one line a version: joined and stayed, refused, dropped, crashed, or not run
-when the harness itself failed. The same table is the artifact `table`. A run with one machine writes it, and the `sheets`, on that machine. With more
-there is a job "Table" behind them, as only that one has them all.
+Start with the table at the end of the run summary or download the `table` artifact.
+Each row tells you whether that version joined and stayed, was refused, disconnected, crashed or never ran because the harness failed.
 
-Each version's folder has `summary.md`, which is also on the run's page, and one folder per session:
-`refract`, and `control` for Mojang's own server.
+With one machine, that machine writes the table and `sheets`. With several machines, the final "Table" job collects all results.
+
+Open `summary.md` in a version's folder for details. You can also read it on the run page.
+The session folders are `refract` and, for Mojang's own server, `control`.
 
 | File | What is in it |
 |---|---|

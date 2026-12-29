@@ -37,7 +37,7 @@ Everyone plays in the same world. If a player's game lacks a block, item or mob,
 For example, a player on 1.8 sees leaf litter as a dead bush without the [resource pack](#newer-textures).
 
 With the pack, players on 1.9 and newer see most newer blocks with their own textures up close.
-On 1.9 to 1.19.3, many of those textures appear only [within 32 blocks](#newer-textures).
+On 1.13 to 1.19.3, many of those textures appear only [within 64 blocks](#newer-textures), and on 1.9 to 1.12.2 within 32.
 On 1.8, the pack covers about 160 of 950 newer blocks.
 
 On 1.14 and newer, every newer item has its own texture. On 1.9 to 1.13.2, [nearly every newer item](../docs/ITEMS.md#with-the-pack-on-19-to-1132) does,
@@ -122,7 +122,8 @@ Refract draws new textures over nearby blocks such as stairs, doors and signs. F
 | Version | How it works |
 |---|---|
 | 1.19.4 to 26.3 | Refract uses displays for the nearest blocks. |
-| 1.9 to 1.19.3 | Invisible armor stands hold the textures within 32 blocks. On 1.12.2, a block that changes direction, such as a copper door opening, briefly flickers. |
+| 1.13 to 1.19.3 | Invisible armor stands hold the textures within 64 blocks. |
+| 1.9 to 1.12.2 | Invisible armor stands hold the textures within 32 blocks. On 1.12.2, a block that changes direction, such as a copper door opening, briefly flickers. |
 | 1.8 | Refract uses one armor stand per face of a full block, up to 256 stands. A wall of planks, concrete, bricks or logs looks right up to about nine blocks away. |
 
 With `whole_height = false`, the pack also hides the clouds on 1.16.5 and older. They would appear [just above sea level](#true-heights) as white boxes on beaches.
@@ -152,7 +153,7 @@ Without it, or on 1.8, they see the closest older mob. [Check a mob by version](
 - On 1.9 to 1.21.11, it shows the new shapes that nearly all baby mobs got in 26.1. These include calves, piglets, chicks,
   lambs in their wool color, kittens, foals, baby villagers and baby zombies.
 - On 1.9 to 1.19.3, it also covers most other missing mobs, including drowned, phantoms, foxes, pandas, bees, piglins, striders,
-  axolotls, wardens, frogs, camels and sniffers. Missing glow squids and cats look like older mobs of the same shape.
+  axolotls, glow squids, wardens, frogs, camels and sniffers. On 1.13.2 and older, a cat looks like an ocelot.
   On 1.9 to 1.12.2, one tropical fish in ten has the wrong pattern.
 
 #### Movement and equipment
@@ -178,7 +179,8 @@ Showing 32 golems costs the server 0.04 to 0.09 ms per tick for each player who 
 On **1.9 to 1.19.3**, invisible armor stands hold the models. These games draw them more slowly, so the limit is half as high, or 16 golems.
 That also leaves fewer stands for nearby blocks.
 
-- These models cast no shadows. Adult happy ghasts are too large, so only the young have their own model.
+- These models cast no shadows.
+- If you sit or stand on a happy ghast, you see a normal ghast. Other players still see the happy ghast.
 - An axolotl on land holds its legs as if swimming.
 - If your game lacks camels or llamas, you see a horse while riding one so your game can control it. Other players still see the camel or llama.
 
@@ -199,18 +201,19 @@ The game saves the download. The textures take up to 8 MB. The sounds add the fo
 
 | Version | Sounds |
 |---|---:|
-| 1.8 to 1.12.2 | 12 to 13 MB |
-| 1.13 to 1.15.2 | 10 to 11 MB |
-| 1.16 to 1.18.2 | 9 MB |
+| 1.8 | 13 MB |
+| 1.9 to 1.12.2 | 15 to 16 MB |
+| 1.13 to 1.16.5 | 11 to 13 MB |
+| 1.17 to 1.18.2 | 9 to 10 MB |
 | 1.19 to 1.20.2 | 8 MB |
 | 1.20.3 to 1.21.10 | 6 to 8 MB |
 | 1.21.11 to 26.1.2 | 5 to 6 MB |
 | 26.2 and 26.3 | 2 MB |
 
-At 10 Mbit/s, 13 MB takes ten seconds. To save bandwidth, set `newer_sounds = false` in [settings](#settings). Players keep the textures.
+At 10 Mbit/s, 13 MB takes ten seconds and 16 MB takes 13. To save bandwidth, set `newer_sounds = false` in [settings](#settings). Players keep the textures.
 
-Your server downloads that much once per version and serves the packs itself. It keeps a file of 2 to 17 MB per version in
-`plugins/refract/files/textures/sounds`, about 280 MB for all versions. Calcite keeps an extra copy of each while running.
+Your server downloads that much once per version and serves the packs itself. It keeps a file of 2 to 23 MB per version in
+`plugins/refract/files/textures/sounds`, about 360 MB for all versions. Calcite keeps an extra copy of each while running.
 After an update that changes the sounds, the server rebuilds these files at startup without waiting for players.
 
 - **Your own footsteps and blocks.** Your game still plays the older sounds when you walk, dig, break or place blocks.
@@ -219,7 +222,8 @@ After an update that changes the sounds, the server rebuilds these files at star
   On 1.18.2 and older, all newer discs do. Including those tracks would add up to 19 MB.
 - **[Minecraft 1.8](#newer-textures-on-18).** The pack you enable in chat includes sounds. The file you install yourself does not.
 - **[Your own pack](#a-resource-pack-of-your-own) or another plugin's pack.** On 1.20.2 and older the server combines it with Refract's pack.
-  The sounds fit in all versions if your pack is up to 14 MB, in 8 of the 18 downloads at 25 MB, and in none at 43 MB or more.
+  The sounds fit in all versions if your pack is up to 13 MB, in 7 of the 18 downloads at 25 MB, and in none at 42 MB or more.
+  If some versions go without them, the server log says which ones and what you can do.
 
 [Look up each sound](../docs/SOUNDS.md) to see which versions have it and which need the pack.
 
@@ -404,9 +408,10 @@ If you misspell a key or use the wrong type of value, Refract warns you at start
 | Key | Default | What it does |
 |---|---|---|
 | `newer_textures` | `true` | Offers older games the [resource pack](#newer-textures) for newer blocks and items. |
-| `newer_sounds` | `true` | Adds [newer sounds](#newer-sounds) to the pack. Each player downloads up to 13 MB extra once. Requires `newer_textures`. |
+| `newer_sounds` | `true` | Adds [newer sounds](#newer-sounds) to the pack. Each player downloads up to 16 MB extra once. Requires `newer_textures`. |
 | `newer_textures_displays` | `1024` | Limits block displays per player on 1.19.4 to 26.3. Choose 0 to 1024. Games on 1.9 to 1.19.3 use half as many armor stands, and 1.8 uses a quarter. At 0 these blocks look like older ones. This can [save up to 0.1 ms per tick per player](#newer-textures) on 1.9 to 1.12.2. |
 | `newer_mobs` | `32` | Limits [new mob models](#newer-mobs) per player on 1.19.4 to 26.3. Choose 0 to 256. Games on 1.9 to 1.19.3 get half as many. Beyond the limit, or for all of them at 0, players see similar older mobs. |
+| `smooth_displays` | `64` | Limits how many nearby displays may slide, turn or grow smoothly at once per player on 1.9 to 1.19.3. Displays are the blocks, items and text that plugins and commands put up. Choose 0 to 128. Beyond the limit they jump to where they end up. At 0 all of them do, as in earlier releases. For a player who sees 64 on the move, a tick takes 0.05 to 0.55 ms longer. It costs nothing while they stand still. |
 | `newer_textures_1_8` | `false` | Offers the pack to everyone on 1.8 at login. **[Check the folder first](#newer-textures-on-18).** Accepting the pack without it crashes Minecraft 1.8.7 to 1.8.9. |
 | `newer_textures_1_8_message` | `true` | When `newer_textures_1_8` is `false`, sends players on 1.8 a chat message so they can [turn on the pack](#newer-textures-on-18). |
 | `newer_textures_joined_mb` | `25` | Maximum size in MB of [your pack](#a-resource-pack-of-your-own) for combining with Refract's on 1.20.2 and older. Choose 0 to 50. Set 0 to disable combining. |

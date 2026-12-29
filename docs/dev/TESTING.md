@@ -1,18 +1,16 @@
 # Testing
 
-The Node harness in `tests/harness/` answers two questions without a human:
+For day-to-day changes, [set up the harness](#setup) and run [`check.js`](#while-you-work) before you push.
+The harness lives in `tests/harness/` and requires Node 24 or newer on Windows or Linux.
 
-1. **Is this translated packet a valid packet of the client's version?** `validate` parses a
-   packet stream with minecraft-protocol's codecs for that version and fails any packet that
-   doesn't parse or leaves bytes over.
-2. **Can a bot join Calcite and play?** `refract-e2e` starts a temporary Calcite server
-   with the packaged plugin and connects a mineflayer client directly. Each version gets
-   a separate server directory and a fresh world.
+| What you want to check | How |
+|---|---|
+| Will this version read the translated packet? | [`validate`](#validate) reads a packet stream with that version's minecraft-protocol codecs. It fails if a packet cannot be parsed or leaves bytes over. Make streams with [`fixtures`](#fixtures) or [`capture`](#capture). |
+| Can a player join and play? | [`refract-e2e`](#direct-plugin-sessions) starts a temporary Calcite server with the packaged plugin. A mineflayer bot connects directly. Each version gets a separate server directory and a fresh world. |
+| What does a player see? | [Run Mojang's own game](#real-client-checks). |
+| How do I record the result? | Follow [Recording compatibility](#recording-compatibility). |
 
-`fixtures` and `capture` make the packet streams the first question needs. `backend`, `bot`, and the
-port allocator also work independently.
-
-Everything is Node (24 or newer), and runs on Windows and Linux.
+You can also run [`backend`](#backend), [`bot`](#bot) and the [port allocator](#ports) independently.
 
 ## Setup
 
@@ -63,11 +61,17 @@ clientbound packets, and 1.9 to 1.8 fails 16 of 69: the work still to do.
 node tests/harness/bin/check.js
 ```
 
-checks what your branch and your uncommitted changes can have broken ([below](#what-a-change-reaches)), and nothing else: formatting, `calx check`, the Calx and Node tests, the sweeps, the tables and the pages. The
-nearest tests go first, and the first fault ends it and is printed. When all is well it prints one line, and one every half minute until then. It is what you run before a push. `ci` checks the same on both systems, and `main` everything.
+Run this before every push. It checks [what your branch and uncommitted edits can affect](#what-a-change-reaches).
+This includes formatting, `calx check`, Calx and Node tests, sweeps, tables and pages.
+It starts with the checks closest to your edit, reports progress every half minute and stops at the first failure.
+A successful run ends with a one-line summary. CI checks both platforms. On `main` it checks everything.
 
-**When a change reaches more than 16 versions, the sweeps look at one of each kind here** (`KINDS` in `lib/reach.js`, twelve of them, and the newest), and the last line says how many are left and to whom. When something other than steps has changed, `ci` sweeps them all before anything is merged.
-When only steps have, `ci` takes the same few and `main` sweeps the rest minutes after the merge ([why](CI.md#only-what-a-change-reaches)). With `--every-version` you see them before. All of them for every change took most of the time of a machine that ten threads share. The tests of the engine run for every version as ever.
+**If more than 16 versions need a sweep**, the local run takes one of each of the twelve kinds in `lib/reach.js` (`KINDS`), plus the newest version.
+The summary says how many remain and where they run. This keeps the machine available to the ten threads that share it.
+
+- If you changed only steps, `ci` checks the same selection. The rest run on `main` minutes after merge. [Why CI chooses these versions](CI.md#only-what-a-change-reaches).
+- For other changes, `ci` sweeps every affected version before merge.
+- Use `--every-version` to see all results locally. Engine tests still cover every version.
 
 | Option | What |
 |---|---|
@@ -80,9 +84,11 @@ When only steps have, `ci` takes the same few and `main` sweeps the rest minutes
 | `--games <folder>` | The code of the games in it reads [every value a server can send](#what-the-games-themselves-read) too, for the versions that are swept. `REFRACT_GAMES` says the same. `ci` doesn't run this for a pull request, only the nightly does. It needs Java 25 |
 | `--all` | Everything `ci` runs, on this system |
 
-**It does nothing twice.** What passed is remembered by the sum of every file the check hangs on, the compiler and its options, and all worktrees of a machine share that. So a check another worktree has run on the same
-contents is done, and after an edit only what hangs on that edit runs again. They share what Calx compiled as well: `--no-line` leaves the folder's path out of the C, which makes it the same in every worktree, and `CALX_CACHE_MB` keeps
-more than the 64 programs Calx keeps by itself.
+**Passing checks are shared across worktrees.** The cache key includes the contents of each input file, the compiler and its options.
+After an edit, only checks that depend on it run again.
+
+Worktrees also share compiled programs. `--no-line` keeps worktree paths out of generated C, so the same source produces identical C across worktrees.
+`CALX_CACHE_MB` lets Calx keep more than its usual 64 programs.
 
 **The engine's tests are one program there** (`lib/test-program.js`). `calx test` takes one file, and builds the whole engine around it. A change in `wire.calx` reaches 270 such files, and started the compiler as many times. So a copy of the engine is written to `build/check/tests` in which a test is a function other modules may call, with one more module that calls them all. That is compiled once, with `-O1`, as five files took most of the time and take a third of it that
 way. What Calx checks of a program's memory stays in. The tests of a file run one after another in one process, but for those five. The nearest three files go first and don't wait for a turn in the queue, and all others follow. **What fails there is a fault**: it says which test, where and why, and which `calx test` shows the calls that led there. Only a
@@ -170,9 +176,15 @@ node tests/harness/bin/wait.js 385 391 51181749832    # several side by side
 node tests/harness/bin/wait.js --now 385 391    # how they stand, and why one is red, without waiting
 ```
 
-ends at the first red job (of each, when there are several) and prints the end of the step that failed, without what passed, or one line when all is well. Its exit status is 1 or 0. It says at once when there is nothing to wait for: the branch isn't pushed, or it conflicts with `main`, and then
-GitHub runs no checks and doesn't say so. For some seconds after a push GitHub still names the commit before, whose checks may be green. So the branch itself is asked which commit it is at, and the answer is always about
-that one. If another one is pushed while you wait, that is an error too: ask again. A green pull request that conflicts by the end stays open whatever it was told, so that is an error too, and one that isn't told to merge is named. Run it in the background and do something else. `--all` goes on to the end. Asking again for what hasn't changed doesn't count against GitHub's hourly limit, which all threads share, so use this and no loop of your own.
+Run `wait.js` in the background. Give it several pull requests or runs at once to share GitHub's hourly quota.
+Checking for an unchanged result does not count against that quota. Do not write a polling loop.
+
+- By default, it stops at the first failed job for each request or run and prints the end of the failed step. Use `--all` to wait for every job.
+- On success, it prints one line and exits with status 0. On failure, it exits with status 1.
+- If you have not pushed the branch or it conflicts with `main`, GitHub runs no checks. The command tells you immediately.
+- Just after a push, GitHub can still show passing checks from the previous commit. The command reads the branch's current commit directly.
+  If someone pushes again while you wait, it reports an error. Run it again for the new commit.
+- A conflict at the end prevents a merge even if every check passed. The command treats that as an error and also flags pull requests without auto-merge.
 
 ## Merging main
 
@@ -180,18 +192,28 @@ that one. If another one is pushed while you wait, that is an error too: ask aga
 node tests/harness/bin/merge-main.js --github && node tests/harness/bin/check.js
 ```
 
-merges `origin/main` into your branch and makes again what programs make: the mapping tables, the packs, the pages in `docs/`. Don't take one side of those by hand and don't look up who makes them, as `lib/made.js` has that, with the order. With `--github` your machine makes only what takes a second or two, and [GitHub the rest](#on-github).
+This merges `origin/main` into your branch, regenerates mapping tables, packs and pages in `docs/` as needed and checks the result.
+The script knows which programs to run and in what order from `lib/made.js`. Never resolve a generated file by hand.
+With `--github`, quick jobs run locally and [GitHub handles the rest](#on-github).
 
-- **A made file is made again only where both sides changed what it is made from**, by the ties of the next section. Otherwise the one there is right already. The pages that are measured with the translator (`ENTITIES.md`, `SOUNDS.md`, `ITEMS.md`) are made again when git can't merge them, and `check.js` says when one is out of date.
-- **The compatibility pages** (`COMPATIBILITY.md`, `BLOCKS.md`, `compatibility.svg` and the table in `README.md`) become those of `main`, whatever the branch had, so it no longer changes them ([why](CI.md#the-compatibility-pages)).
-- **Of two additions in the same place both are kept**, those of `main` first: facts in `docs/what-differs.json` in the order of their versions, rows of a table, names in one long line of code. It prints each one, so have a look. Two that are alike are left to you, as one may be an earlier state of the other, and so is everything else in code.
-- **What is left it names.** Mend that, run it again, and it goes on from there. `git merge --abort` takes all of it back at any time.
+**How the script resolves conflicts**
 
-Of the last 200 merges before 23 December 105 had conflicts, most often in made files. Seven of those were done again with this. Six came out as they were committed, in 7 to 37 seconds. In the seventh two facts stood in another order, and one spot in the code was left to a person. A file that a new program makes goes into `lib/made.js`; a test finds one that says "GENERATED by" and isn't there.
+- **Generated files.** When both branches changed the inputs, the script rebuilds the output. Otherwise it keeps the result from the side that changed.
+  It rebuilds `ENTITIES.md`, `SOUNDS.md` and `ITEMS.md` when Git cannot merge them. `check.js` catches outdated reports.
+- **Compatibility pages.** The script [keeps the copies from main](CI.md#the-compatibility-pages) for `COMPATIBILITY.md`, `BLOCKS.md`, `compatibility.svg` and the version table in `README.md`.
+- **Two additions at the same spot.** It keeps both, with `main` first. This covers table rows, names on a long line of code and entries in `docs/what-differs.json`, which it sorts by version.
+  Review each result it prints. It leaves similar additions for you because one might replace the other. It also leaves other code conflicts for you.
+- **Unresolved conflicts.** Fix the files it names and run the same command again. To undo the merge, run `git merge --abort`.
+
+Of the last 200 merges before 23 December, 105 had conflicts, usually in generated files. We replayed seven.
+Six matched the committed result in 7 to 37 seconds. In the seventh, two notes changed order and one code conflict needed a person.
+
+Register new generators in `lib/made.js`. A test flags files marked "GENERATED by" that have no entry.
 
 ### On GitHub
 
-The packs take up to 7 GB and every processor of the machine they are made on, and the pages that are measured minutes. GitHub makes them in the meantime, and any number of branches at once:
+Building packs uses all processors and up to 7 GB of memory. The measured reports can take minutes.
+Use `--github` to run these jobs on GitHub while you work. Multiple branches can build at once.
 
 ```sh
 node tests/harness/bin/merge-main.js --github         # while merging main
@@ -199,10 +221,18 @@ node tests/harness/bin/made.js --github               # what hangs on something 
 node tests/harness/bin/made.js --github docs/ITEMS.md engine/gen/loudness.calx    # those files, by whatever makes them
 ```
 
-It waits for the run and puts the files in place, staged, as if they had been made here. `merge-main.js` then commits the merge, and `made.js` leaves the commit to you. Commit your change before `made.js`, since GitHub makes them from that. Stop it whenever you like: the same command goes on with the run there is, for a day. When a program fails, or ends well without having written any of its files, it says so, and puts in place what the others made. Mend it and run the same again: it only makes what is left, and what hangs on something you have changed since. You can go on working while it waits. A made file you have changed meanwhile stays as you have it, and it names that one.
-Without `--github` both do it here. `made.js` names no page that is measured by itself, as nearly every change could reach those: `check.js` says when one is out of date.
+**Commit your edits before running `made.js --github`.** Both commands wait for the run and stage the results.
+`merge-main.js` commits the merge. With `made.js`, you commit the changes yourself.
 
-What goes there is a commit with what is in the index, on a branch `made/…` that is gone again as soon as the run has begun. [`made.yml`](../../.github/workflows/made.yml) runs the programs on a machine that fetches the games from Mojang and is gone afterwards. What comes back are only the files that `lib/made.js` knows, which are in the repository anyway: another one fails the run there, and isn't taken here. GitHub keeps them for a day.
+- You can keep working. If you edit a generated file during the run, the script names it and leaves your copy alone.
+- If you stop the command, repeat it within a day to resume the same run.
+- If a generator fails or writes none of its files, the script reports it and stages the other results.
+  Fix the problem and repeat the command. It rebuilds only missing outputs and those affected by new edits.
+- Without `--github`, both commands run locally. Name measured reports explicitly with `made.js`. Almost any edit could affect them, so use `check.js` to find stale reports.
+
+**What GitHub receives.** The script pushes a commit built from the index to a temporary `made/…` branch.
+It deletes that branch as soon as the run starts. [`made.yml`](../../.github/workflows/made.yml) downloads the games from Mojang on a temporary runner.
+It returns only repository files listed in `lib/made.js`. An unexpected file fails the run and stays off your machine. GitHub keeps the results for a day.
 
 ## What a change reaches
 
@@ -944,10 +974,11 @@ with the thirteen stages from `storage` on.
 | `water-plants` | From 1.9 to 1.12.2 with `--packs`: kelp, seagrass and one and four sea pickles go at a click on the sand behind them and at a swing that hits nothing, the sand stays, and what falls from them lies there. Not at a click beside them, and on 1.8 and without the pack, where the player doesn't see them, never. A dig at the sand goes on as before. From 1.13 on it is skipped, as the game aims at them itself. Mojang's own client plays `tests/harness/scenes/water-plants.json` |
 | `block-looks` | Only with `--packs`, and on versions whose pack has blocks. Every state that has its own look, and every real one that lends its own, reaches the client in a chunk as the pack expects. One with displays over it is what the client has under those, for who is near. One block for each kind of borrowed state is placed by the player, shows its look, and is gone on both sides within four seconds of the dig the client thinks it takes. Up to 1.18.2 a block the client changed by itself, beside one it placed, is put right. |
 | `block-displays` | Only with `--packs`, on 1.9 and newer. One block of each kind that is shown by displays: as many displays as can be seen from the front, from above and from behind, none once it is dug, and all again after a way off and back and after a visit to the Nether. From 100 blocks away those in a chunk the client still has keep their displays, and armor stands are gone. From 160 there are none. What the game puts off the middle of its place, as it does with a flower, has them there too. The crossed planes of a crystal or a flower come almost flat, so it looks at how far their display stretches them. A spectator keeps them up to 1.16.5, where the pack hides the stands, and has none from 1.17 to 1.19.3. A floor of 2,304 such blocks gets at most 1,024 displays or 512 armor stands, and at least nine tenths of them. |
+| `light-marks` | Five light blocks, one of them in water. With `--packs` on 1.9 to 1.16.5 each has [a mark](LEGACY_TEXTURES.md#the-mark-of-a-light-block) with its own brightness while the player has a light block in the hand in creative: after choosing the slot, after the server put one there and after the player's own game moved one. There is none with another item in the hand, in survival or 40 blocks away, none is left over a block that is gone, and all are back after a visit to the Nether. The one in water rides something far away. On 1.9 to 1.13.2 a stand shows it, and looks at the player from where they stand. On any other version, and without the pack, there is never one |
 | `cages` | Seven spawners, each with a mob, among them ones an older game calls otherwise or lacks: the client is told of a mob its game has, and of the right one. A trial spawner is empty while it has no mob to send, has its zombie while it waits and while it fights the player, and is empty again after that. A vault has the item it shows while the player is near and nothing when they went away. The newer games get their own data. `tests/harness/scenes/cages.json` has Mojang's own games show it. |
 | `whole-blocks` | Only with `--packs`, on 1.8. One of each way a [whole newer block](LEGACY_TEXTURES.md#whole-blocks-on-18) has its pictures: a stand over each side that can be seen, from the front, from above and from behind, with the right item on its head and turned the right way, and none over anything else. None is left over a block that was dug, pushed by a piston or blown up, nor from 100 blocks away, and all are there again after the way back and after a visit to the Nether. Other armor stands wear something else than an item that carries a picture. A wall of 1,024 such blocks gets 256 stands at most, and the same ones while the player steps to and fro. |
 | `build-on` | Only with `--packs`, on 1.8, where a stand is in the place beside each side of a [whole newer block](LEGACY_TEXTURES.md#whole-blocks-on-18) and the game itself puts no solid block there. The player uses stone in the air, as that game does then, and looks at each of the six sides, at the ground before a wall, and on a floor of such blocks at a fence, a wall, a pane and a torch. One stone goes down each time, one is gone from the hand, the player sees it and hears it once. None goes down beside an older block, after a click on a pig, where a pig stands or with a stick in the hand. Mojang's own client plays `tests/harness/scenes/beside-newer-blocks.json`. |
-| `tripwire` | The player puts up two hooks and three pieces of string, walks into it and out on the other side, cuts it with shears, puts it up again and tears it by hand. The server has it as in the game: the hooks are pulled by the player and by the torn string, not by the shears. The client shows each state as the pack expects, and never one that is a newer block to it. With `--packs`, where a shelf mushroom has its look, the player also places one, clicks it with a block in hand, digs it, and walks through where it hangs at the feet and at the head, without being put back. |
+| `tripwire` | The player puts up two hooks and three pieces of string, walks into it and out on the other side, cuts it with shears, puts it up again and tears it by hand. The server has it as in the game: the hooks are pulled by the player and by the torn string, not by the shears. The client shows each state as the pack expects, and never one that is a newer block to it. With `--packs`, where a shelf mushroom has its look, the player also places one, clicks it with a block in hand, digs it, hears it break once, and walks past it where it hangs at the feet and at the head, without being put back. |
 | `stand` | The player walks over fifteen blocks in the floor and into twenty-one in the way, each one a kind the client may have another shape for, with that client's own boxes, and climbs a ladder. The server never puts them back. |
 | `walk-through` | The player walks, runs and jumps through what an older game has nothing small and solid for: a lantern, candles, amethyst, a rod, bamboo and a sign on a wall, alone, hanging, in a row, in a narrow passage and under a low ceiling. The server doesn't put them back, but for once under the ceiling, and has them where the client does afterwards. 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.15.2, 1.16.5, 1.18.2, 1.19.4, 1.20.1 and 1.21.11 pass it and `stand` (run 51186063751), and six of them with 100 ms there and back (51186069182). The bot for 26.1 and newer knows no walls and skips both. Mojang's own 1.8.9, 1.12.2, 1.14.4 and 1.16.5 play `tests/harness/scenes/small-blocks.json`. |
 | `soft-ground` | What a block does to who stands on it can depend on the player, and then no table of shapes says what comes of it. The player walks onto powder snow, falls seven blocks into it and jumps in it, without and with leather boots. They climb scaffolding where it is a ladder and stand on it, stand on a dripleaf until it tips, on 1.8 walk against a shulker, fall and jump on it and stand there as it goes, walk over honey, slime, soul sand, blue ice, mud and copper trapdoors and fall four blocks on them, go through a copper door, and stand in bubbles. The server never puts them back and has them where the client does afterwards. Up to 1.12.2 the bot takes the upper half of every open door for closed, an oak door's too, so it tries none there. It knows neither the scaffolding nor the hanging vines of 1.14 and newer. The one for 26.1 and newer doesn't fall and skips all of it. |
@@ -984,12 +1015,12 @@ with the thirteen stages from `storage` on.
 | `effects` | Every lasting effect, one at a time, shows under its own name with its strength and time and goes when it is cleared. An effect the client lacks doesn't become one that changes how it moves, sees or digs; Darkness as Blindness is meant. An effect without an end doesn't run out. |
 | `mob-looks` | Thirteen boats and rafts have their own wood, and one of a wood the client lacks has the wood its boat item gets. 1.8 has only the oak boat. Each points the way it does on the server. On 1.20.6 and 1.21.1 a young dolphin, squid and glow squid and a small and a large salmon have their size, and the young ones grow up. What stands in for a copper golem (1.20.5 to 1.21.8), a shulker (1.8), a resting fox (up to 1.13.2) and a frog of each kind (up to 1.18.2) has its size, seat or colour. Up to 1.12.2 cod, salmon, tropical fish and pufferfish are their items, which go where the fish go and are gone with them. With `--packs` 1.9 to 1.12.2 have models of them instead, on armor stands nobody sees, others for each kind, which do the same. |
 | `joins-by-mobs` | With `--packs`: three players join at once beside a copper golem and a fox that get another thing into their hand in every tick. One says no to the pack, one yes, and one yes after three seconds. Nobody is thrown out, and in the end each mob has in its hand what the server says, or its stand-in has nothing where Refract draws the mob itself. Such mobs also stand where the bot comes in as the first player of the server, for whom Refract still has to read how their parts are joined. |
-| `mannequin` | A mannequin with a name, a skin, a sword and a helmet is a player for a client before 1.21.9: with the skin, both things and the name, and a new name when it gets one. From 1.19.4 on the name is on an armor stand over the one with the line. It crouches when it is told to. It is hit and loses health. It isn't in the list of players: from 1.19.3 on never, and before that not once the player has looked at it for some seconds. Nothing is left of it when it is gone, and one without a name shows none. What it looks like is in `tests/harness/scenes/mannequins.json`, and with the skins of real players in `mannequin-skins.json`, for [Mojang's own client](REAL_CLIENTS.md). |
+| `mannequin` | A mannequin with a name, a skin, a sword and a helmet is a player for a client before 1.21.9: with the skin, both things and the name, and a new name when it gets one. From 1.9 on the name is over the line, on an armor stand, and the line is on one too or on a potion cloud, or is the figure's own name on 1.15 to 1.19.3. It crouches when it is told to. It is hit and loses health. It isn't in the list of players: from 1.19.3 on never, and before that not once the player has looked at it for some seconds. Nothing is left of it when it is gone, and one without a name shows none. What it looks like is in `tests/harness/scenes/mannequins.json`, and with the skins of real players in `mannequin-skins.json`, for [Mojang's own client](REAL_CLIENTS.md). |
 | `hidden` | Only when asked for, as it needs the test plugin `shown` on the server: `bash tests/harness/plugins/build.sh shown`, then `--stages hidden --beside build/plugin/shown.calcite`. The plugin leaves another player out of the player's list. They are gone from it, stay in the world, and are seen again after they were far away. Before 1.19.3 that takes an entry in the list for a moment, and the player's own never goes. |
 | `lines` | Only when asked for, with the same plugin. It adds two lines to the player's list, each with a place, and then moves the first below the second. The client's own rules put them in that order, above all players. |
 | `floating-text` | A text display of two lines reaches 1.19.4 and newer as itself. An older client has an invisible stand for each line, with the line as a name that always shows, at the height 1.19.4 draws it. Other text, text that is too wide, a move, a transformation, a ride and the end of it follow. |
 | `displays` | Before 1.19.4 a block display is a stand that wears the block, with the middle where the display has it, also at half the size, moved and turned, and one display carries another. An item display is a dropped item that hovers there. From 1.19.4 on the client has them itself. |
-| `click-areas` | An `interaction` takes both mouse buttons wherever the player aims at it: one block, around a barrier (which would take the click if nothing stood out from it), three by three, as big as a player, and the upper one of two flat buttons. Nothing of it is beside it or above it. An ender pearl in the hand stays there. On a display it goes along, and who sits on it is as high as for the server. Before 1.19.4 the bot aims as that game does, at the entities it has. |
+| `click-areas` | An `interaction` takes both mouse buttons wherever the player aims at it: one block, around a barrier (which would take the click if nothing stood out from it), three by three, as big as a player, and the upper one of two flat buttons. Nothing of it is beside it or above it. An ender pearl in the hand stays there. On a display it goes along, and on a cow and a chicken it is on top of them and takes nothing that is meant for them. Who sits on it is as high as for the server. Before 1.19.4 the bot aims as that game does, at the entities it has. |
 | `cushion` | A right click on a cushion sits the player down, for the server and the client, the sneak key gets them up, and a hit breaks it. The bot aims at what its version has there: the cushion, an `interaction`, or before 1.19.4 a falling carpet. Then it puts one of sixteen down by hand, an armor stand with the pack from 1.14 on and a carpet without, and is refused at the side of a block. Sixteen versions from 1.8.9 to 26.3 pass it with 100 ms there and back too (run 51077940422). |
 | `swing` | A second client sees the player's arm move once for a click into the air, a hit, a placed block and a dropped item, and again and again while the player digs. Once too for bone meal and for an animal that is fed, with bots that answer a swing as their games do, and up to 26.2 the player's own game isn't told of the first, which it does by itself on all but 26.1. Play it with `--latency 300` as well |
 | `mob-names` | 21 mobs, from a cow to a frostbite. One the client lacks comes with its real name, and not as a name that always shows, but for four that 1.8 shows as something harmless or as an enemy, where a stand over the mob has the name too. That one is gone while the mob is ridden, invisible, or in a team that hides names, comes back, and goes with the mob. One it has comes without. A name tag wins, before and after the client meets the mob, and the real name returns when it is taken away. A cow named after a zombie is called that on every version. |
@@ -1021,7 +1052,7 @@ with the thirteen stages from `storage` on.
 | `workshop` | A grindstone, loom and cartography table do their work in the client's own window or a stand-in, or keep nothing. The loom makes the pattern that was pressed. A crafter shows what it would make, keeps it when it is clicked in any way, and switches a slot off, and a stand-in switches it by the same clicks. A chest on a jukebox opens. |
 | `smithing` | A sword becomes netherite by clicks, an iron chestplate gets a trim by shift clicks, number keys put things in and take them out, and what does not belong in the table comes back. Before 1.19.4 it is a hopper with a pane, and clicks on the pane do nothing. |
 | `closing` | A window closed by the player, a chest or a full crafting table that breaks, a player taken far away, a second window straight after the first and a death: the stack on the cursor is never lost or doubled. 105 windows in a row open. |
-| `holding` | Items used by holding the button and letting go, with a second client watching: a spyglass, goat horn, spear and shield are in use for as long as the button is down, the second client is told to hold a spear up from 1.21.2 to 1.21.10 (`tests/harness/scenes/charging-spear.json` shows it in Mojang's own game), and a charge is over within a second after the button, also for who stands still (`letting-go-of-a-spear.json`), and up to 1.16.5 the spyglass zooms for just as long, a trident flies when it is let go, a crossbow takes its 25 ticks to load, also if the button stays down, shoots with a click and is empty then, with as many arrows left for the client as for the server, a bundle empties by one or by all, and no more once the button is up (`tests/harness/scenes/bundles-used.json` has Mojang's own 1.8.9, 1.12.2, 1.16.5 and 1.20.4 do it, run 51201075242), a player who isn't hungry eats a suspicious stew by holding and not by one click (`tests/harness/scenes/eating-on-1.8.json` has Mojang's own 1.8.9 do it, and eat and drink other things), a brush uncovers a diamond, and up to 1.19.3 the player is told of each stroke once (`tests/harness/scenes/brush.json` has Mojang's own game do it). A stab with a spear does 3 damage, a charge at a run hurts, and the client is neither slowed for it nor told that it is hurt itself (1.9 to 1.21.10). The bot repeats a use as Mojang's client does for an item it doesn't know as held, every fourth of its ticks, and up to 1.13.2 it begins anew when the stack in its hand changes, as that game does. `crossbows.json` is the crossbow and the bundle in Mojang's own game. |
+| `holding` | Items used by holding the button and letting go, with a second client watching: a spyglass, goat horn, spear and shield are in use for as long as the button is down, the second client is told to hold a spear up from 1.21.2 to 1.21.10 (`tests/harness/scenes/charging-spear.json` shows it in Mojang's own game), and a charge is over within a second after the button, also for who stands still (`letting-go-of-a-spear.json`), and up to 1.16.5 the spyglass zooms for just as long, a trident flies when it is let go, a crossbow takes its 25 ticks to load, also if the button stays down, shoots with a click and is empty then, with as many arrows left for the client as for the server, a bundle empties by one or by all, and no more once the button is up (`tests/harness/scenes/bundles-used.json` has Mojang's own 1.8.9, 1.12.2, 1.16.5 and 1.20.4 do it, run 51201075242), a player who isn't hungry eats a suspicious stew by holding and not by one click (`tests/harness/scenes/eating-on-1.8.json` has Mojang's own 1.8.9 do it, and eat and drink other things), a brush uncovers a diamond, and up to 1.19.3 the player is told of each stroke once (`tests/harness/scenes/brush.json` has Mojang's own game do it). A stab with a spear does 3 damage, a charge at a run hurts, and the client is neither slowed for it nor told that it is hurt itself (1.9 to 1.21.10). On a horse the spear is something that game holds up and the client is told that it uses it (with the pack, and from 1.21.2 on without), a stab does as much, and whoever gets off with the button down charges on until it is up (`spear-on-a-horse.json` is the same in Mojang's own game). With the pack a horn up to 1.18.2 and a bundle up to 1.16.5 are held up as a shield is, a real shield in the other hand goes up right after the horn, and no shield ever has to rest for one (`horns-and-bundles-held-up.json` in Mojang's own games). The bot repeats a use as Mojang's client does for an item it doesn't know as held, every fourth of its ticks, and up to 1.13.2 it begins anew when the stack in its hand changes, as that game does. `crossbows.json` is the crossbow and the bundle in Mojang's own game. |
 | `bubbles` | A player swims up in a shaft over soul sand and down in one over magma. Up to 1.12.2 each move is answered with the speed the newest game would go on with, up to 0.7 blocks per tick up and 0.3 down, and from 1.13 on nothing is said. Still water carries nobody. `tests/harness/scenes/elevators.json` has Mojang's own games ride. |
 | `falls` | A player comes down six blocks, without and with Slow Falling, and has Levitation. From 1.9 to 1.12.2 a slow fall is a Levitation below zero, a step lower each time, that is gone on the ground, and the server's own goes before it. 1.8 is told the speed of each tick for both, and newer versions nothing but their own effects. `tests/harness/scenes/falls.json` has Mojang's own games fall, jump, climb and rise with them. |
 | `particles` | The server shows every particle of the newest game with its own command. A client gets each of them as one that its game has, and as the one in the table of `steps/s777_778/particles.calx` where that has a word to say. `tests/harness/test/particles.test.js` holds the table to the games' own lists, and `tests/harness/scenes/particles.json` has Mojang's own games show it. |
@@ -1094,7 +1125,7 @@ printed as `STALE`, also when the stage still fails for another reason. Never wi
 the stages start once the pack is loaded: the blocks and items with a look of their own are then
 other ones to the game, so digging, placing and moving them is worth a second run. `block-looks` goes through the blocks.
 
-The nightly plays the ten stages that go another way with the packs, on nine versions from 1.8.9 to 26.2. That is one machine for
+The nightly plays the eleven stages that go another way with the packs, on nine versions from 1.8.9 to 26.2. That is one machine for
 six and a half minutes with seven of them (run 52200525765). No other round does it by itself, so `block-displays` was red on `main` from 24 to 28 December 2026
 and nobody saw it: the displays had been moved, and the stage still looked in the old place. It now asks what makes the packs (`feet` in
 `tools/textures/coats.js`), and it is red for one display that is missing (run 52200406945, with a plugin that left some out on purpose). It was red once more after #767, from 1.19.4 on: it knew neither of flowers that
@@ -1248,7 +1279,7 @@ script or service does. Hence the run on Linux, in the [real client workflow](RE
 recordings from Mojang and makes the pack while they are there, and then they come back: to take it, to say no, to lose it on the way, after the server was stopped and started, and with `newer_sounds` off.
 Each time it looks at which packs they are offered, at the SHA-1 of every recording in them, and at the name by which they are told to play a sound their game lacks. The report says how long the pack took and how many
 calls Calcite dropped. Those up to 1.20.2 come to a second server too, one with a pack of its own: the first gets that alone and then, while they play, one pack with the textures in it too, the next one pack with the server's own files, the textures and the sounds in it, and one whose game can't
-fetch it the one without the sounds, and then the server's own. After the restart neither Mojang nor the server's web server is asked for any of it again. In every other test the newer sounds are off, unless the server is one nobody has set up: each version that joins costs Mojang up to 13 MB.
+fetch it the one without the sounds, and then the server's own. After the restart neither Mojang nor the server's web server is asked for any of it again. In every other test the newer sounds are off, unless the server is one nobody has set up: each version that joins costs Mojang up to 16 MB.
 
 `--update-from <refract.calcite>` starts a server with an older Refract, waits until that one has made its packs, stops it, puts the new file in its place and starts it again. The bots must get
 their packs, and the report says how many files were kept, made and deleted. A pack that is still right must be kept as it is, none may be missing, and none that nothing uses may be left. It does so a second time with
@@ -1535,7 +1566,8 @@ game fails on" when
 `item-table.js` sends every item of 26.4.1 to every older client and back, through the whole chain in both
 directions: as it is, and with each component that changes what it is or does (`lib/item-cases.js`), with the
 values the game itself gives them. The items as they are and worn go once more to a player who said yes to the
-pack, which is what "With the pack" counts. It runs two processes at a time, four in CI (`--jobs`), and takes about a
+pack, which is what "With the pack" counts. What is used another way even so goes a third time, to one who rides
+and holds the button, for "On a mount". It runs two processes at a time, four in CI (`--jobs`), and takes about a
 minute there. While you work, name the versions you changed and leave the rest to CI.
 
 ```sh
@@ -1634,7 +1666,7 @@ For much of what happens in the world the server only names an event, and the ga
 doesn't know. Each such event goes to every client too, and the check fails unless it hears the same as for the sound by itself, and gets the particles or the older event that belong to it.
 `tests/harness/lib/world-events.js` has the first version of every event, read in the games' own code, and why some are left out. `tests/harness/scenes/world-events.json` with `pack=sounds`
 plays six of them in Mojang's own game, and `sparks-of-events.json` films wax and an axe on copper, lightning in a rod, a trial spawner and a vault.
-`ominous-items.json` films what hangs over an ominous trial spawner as it comes, grows, turns and goes, from near, afar and in the dark, and `ominous-trial-spawner.json` has a real one with its zombies. The dust under a mace
+`riding-areas.json` clicks an `interaction` on a cow, a villager, a chicken, an armor stand and the player, and on a display on a cow, hits what is under each, and moves the cow. `ominous-items.json` films what hangs over an ominous trial spawner as it comes, grows, turns and goes, from near, afar and in the dark, and `ominous-trial-spawner.json` has a real one with its zombies. The dust under a mace
 needs the host, which says what block is there: `mace-hits-the-ground.json` films it.
 
 A block that breaks is such an event too. The check breaks the first and the last state of each kind of block in `engine/gen/breaks.calx` for every client. Who has the pack must get the
@@ -1658,6 +1690,11 @@ module makes up for both. The stage `other-hand` clicks as each game does, liste
 for the same with the pack on 1.9 to 1.13.2: a dye, a pattern, a flower, a torch, a boat, a sign and a bucket, each a picture of a sword and each used. The stage swings the arm that did something, as the games do, and
 fails when the player is told of another. `arm-of-the-other-hand.json` films both arms in Mojang's own game: a lantern, a candle, a shelf mushroom, an axe
 and honeycomb on copper, each with a torch in the other hand and without. The torch's arm moves first and the right one behind it. A game starts no swing in the first 0.15 seconds of another, so the stage also fails when the player is told of one before that is over.
+
+A game can also know a block and think that it can't go where it is clicked. Then it tells the server of the click, plays nothing and leaves the arm still (`BlockItem.place` and `Minecraft.startUseItem`, 1.14.4 to 1.21.4 jars), and up to 1.12.2 it doesn't even
+tell. Pale moss is wool to 1.13 to 1.21.1, where no flower grows, so a flower on it came without a sound and without a swing. The game sends its swing right behind a click that did something, so the module waits two ticks for that and
+then has the client hear the block and move the arm. The stage `other-hand` has a flower on pale moss, and `a-flower-the-game-doubts.json` is for Mojang's own game. The plants that go down at the click with the pack are in the stage too, and Mojang's own game has
+`plants-by-hand.json`, also for where it puts down what the server doesn't allow, and `plants-a-server-refuses.json` for a place where nobody may build.
 
 Up to 1.19.2 a sound that goes with a mob is put where the mob is, and what a mob is heard doing by a number of the server's needs the recordings (`engine/voices.calx`). The check gives every client each of the 2,049 sounds with a copper golem
 and fails unless it hears what it does for that sound at a place, with the pack and without. It has fangs snap, a sniffer dig, an armadillo peek and a totem save somebody (`tests/harness/lib/mob-voices.js`). What goes by the clock is
@@ -1687,7 +1724,7 @@ the whole join after their answer, and every recipe of the newest game in the bo
 tuff in a stonecutter, for which a game that lacks it is told of all of that once more. A player up to 1.16.5 goes down a shaft, past the height at which the [window onto the world](WHOLE_HEIGHT.md)
 moves and the land around them is sent once more. Last, a player with the pack from 1.19.4 on sprints
 through a town in which one block in eight is a newer one with displays over it (`lib/town.js`). A tick of that has a limit too, 20,000 turns. From 1.13 on they also
-walk away from a street of 256 written signs that hang, and back. It prints the slowest packet of each version and fails when one is over its limit.
+walk away from a street of 256 written signs that hang, and back. On 1.14 to 1.16.5 they take a light block into the hand in a hall full of them, and put it away again. It prints the slowest packet of each version and fails when one is over its limit.
 
 ```sh
 calx build --release --fuel tools/xlate/xlate.calx -o build/xlate
@@ -2040,6 +2077,9 @@ What a game makes of the light it is sent ([how](../steps/notes/s777_778.md#bloc
 | `lit-candles.json` | Candles with the pack: three and four beside the number the game shows for the light, a room by the light of four of them, two rows from 48 and 28 blocks and over the border of their models, and three put down, lit and put out by hand. With `-f pack=yes` for 1.9.4 to 1.16.5 |
 | `nether-vines.json` | Weeping and twisting vines with the pack, by day, by night and from 26 and 42 blocks: hanging, standing, climbed, broken in the middle and put down. Beside them resin, a sculk vein and glow lichen on five sides, and the vine of every game, which has to stay as it was. For 1.13.2 to 1.15.2 |
 | `leaning-spikes.json` | Dripstone and sulfur spikes with the pack, each off its place by where it is, near by, by night and from 25 and 45 blocks. The player walks against one, hits it with a sword, puts one down and digs it, and the server says each time whether it is there. Beside them bamboo that has grown out, which has to stay as it was. For 1.14.4 to 1.19.3 |
+| `lent-by-name.json` | What 1.9 to 1.12.2 have no state left for, with the pack: icicles, dripstone and sulfur spikes, chains, soul fire beside ordinary fire, conduits, buttons and levers on a floor and under a ceiling. Beside them what is lent to those, a wall of mossy cobblestone, panes of brown glass, a plant of chorus and a wire, near by and from 32 blocks and more. The player digs, walks, presses, lights and puts down. For 1.9.4 to 1.12.2 |
+| `beds-of-every-color.json` | Beds of all colors with the pack: in the hotbar, in the hand, put down, in a chest, in frames, on the ground and in the hands of an armor stand. For 1.9.4 to 1.12.2 |
+| `void-box-and-nugget.json` | Structure voids between strings, on white wool because a string is hard to see on grass, and a line of string between two hooks. The player aims at a void, walks through it, hits it and puts one down. A shulker box without a color beside a purple one, and an iron nugget. For 1.9.4 to 1.12.2, and 1.11 by itself |
 | `leaning-flowers.json` | Golden dandelions, torchflowers and open eyeblossoms with the pack, which the game puts off their place by up to a quarter of a block, near by, by night and picked. For 1.9.4 to 1.19.2 |
 | `planes-on-a-stand.json` | What has two crossed planes on an armor stand, from the front, from near by and from behind: amethyst, lanterns, chains, a campfire, plants in a pot, hanging roots, cave vines and a calibrated sculk sensor. Both planes have to be as bright. With `-f pack=yes` for 1.12.2 to 1.19.3 |
 | `newer-lights-last.json` | A campfire and a candle for three minutes, in which the games up to 1.13.2 go over the light of a chunk that came again |
@@ -2337,11 +2377,11 @@ pull request that changes one of these moves them, and needn't do more for that 
 
 | Column | Counted from |
 |---|---|
-| Blocks | `engine/mappings/mappings.bin`, and `blocks` in `tools/textures/made.json`: those the pack shows, and those that look right already. 1.8 without the pack, as it is off there |
+| Blocks | `engine/mappings/mappings.bin`, and `blocks` in `tools/textures/made.json`: those the pack shows, and those that look right already. So does a block that has nothing of its own to see in the newest game, where the older one shows nothing either (`unseen.js`): air of another name, and a column of bubbles, as the server sends those. One that has an outline, or a mark for who holds one, isn't such a block. 1.8 without the pack, as it is off there |
 | Items | "Not in that game" in [ITEMS](../ITEMS.md), and `items` in `made.json` |
-| Mobs, sounds | "Itself" in [ENTITIES](../ENTITIES.md), "The same recordings" in [SOUNDS](../SOUNDS.md) |
+| Mobs, sounds | "Itself" in [ENTITIES](../ENTITIES.md), "The same recordings" in [SOUNDS](../SOUNDS.md). A marker, which no server tells a player of, counts on every version for as long as the newest game's own class says so (`untold` in `made.json`, by `tools/textures/untold.js`) |
 | Use: blocks | [BLOCKS](../BLOCKS.md), which the same script writes: the shape and hardness of every version's blocks (`tools/blocks/shapes.bin`), what each block goes as (`mappings.bin` and `engine/textures/alike.calx`) and what the pack shows (`engine/gen/looks.bin`) |
-| Use: items | "With the pack" in ITEMS |
+| Use: items | "With the pack" and "On a mount" in ITEMS, and what [isn't counted](#what-isnt-counted) |
 | Use: windows | The three lists at the top of [WINDOWS](../WINDOWS.md), which are written by hand. ▸ comes from its table of what bots have played |
 
 `formless` in `tests/harness/lib/block-acts.js` finds the blocks of 26.4.1 whose form no block of an older version has, and `formsFor` says for one block which states there have it.
@@ -2360,10 +2400,20 @@ For blocks `allItCan` in `block-acts.js` is that program. It goes state by state
 one, the block is missing, unless that one can't be used:
 
 - A pack can only lend a state the game has twice. A state that is the only one of its block with its form is one players meet as what it is, and lending it would make that wrong. Which of the others really look the same takes the game's own files, so all of them count as such that could be lent.
-- A real one could also lie under a display that hides it. `node tools/textures/beside.js` measures in Mojang's models how much of it would still be seen, and writes `beside.json`. Up to 3 % is hidden, and so is what isn't measured. Run it again when the program names a block it doesn't know.
-- One that breaks at one click, is climbed, holds who is in it or burns is no nearer, if the real one doesn't.
+- A real one could also lie under a display that hides it. `node tools/textures/beside.js` measures in Mojang's models how much of it would still be seen, for the states it is nearer for, and writes `beside.json`, with a number of its own for each version from which that changes. Up to 3 % is hidden, and so is what isn't measured. One that more than half of the clicks on the newer block would go past isn't nearer, unless even more go past what it is now. Run it again when the program names a block it doesn't know.
+- One that breaks at one click, is climbed, holds who is in it, burns or changes by itself at a click is no nearer, if the real one doesn't.
+- For a block that breaks at one click where the real one takes a moment, one is nearer that doesn't, has a form no further off, and takes a hand a time no further off than none at all. A pale moss carpet takes three ticks: lichen with its six would do, and a rail with its 21 wouldn't.
 
-A block that is solid where it shouldn't be, or not solid where it should, can't be aimed at or breaks too soon is missing too, whatever its form. The test `only what a game can't have leaves its count` holds the names for each version. No version older than `SINCE` has been gone
+For items `beyond` in `item-acts.js` is that program. It starts from what [ITEMS](../ITEMS.md#used-another-way-even-with-the-pack) says is still used another way with the pack, and asks of every item in that game whether it does the same at the click,
+in a slot and as it wears. If one does, the item is missing. If one does all but the size of a stack or the bar, the item counts by its use. Only if none does its work it leaves the count.
+
+A block that an item puts down has to look right at the click too, so its item only helps if a pack can draw on enough of its states. What goes several times in one place, as petals do, needs the looks of the first and of the second from the same
+stack, as the next click can come before the server has answered the last. `node tools/blocks/again.mjs` asks the games which blocks go like that, and writes `again.json`.
+
+For [displays](../ENTITIES.md) `display-acts.js` is that program, down to 1.9. It has every value of those games' entities that text, an item, a block or a turn can go into, and what a player would see of each. A value nobody has looked at stops its test. Of each part of a display it says how much
+such a game can show, and what of that isn't done. Take out what you have done there. Once nothing is left, the display counts among the mobs by itself, and the page names what it goes without.
+
+A block that is solid where it shouldn't be, or not solid where it should, or can't be aimed at is missing too, whatever its form. Only fire isn't up to 1.15.2: every block that burns there is out of reach. What hangs on no side at all isn't counted, as the game takes it away. The test `only what a game can't have leaves its count` holds the names for each version. No version older than `SINCE` has been gone
 through, and everything counts there.
 
 The same script writes the short table between its two marks in [README.md](../../README.md#compatibility). The [server guide](../../plugin/README.md#what-your-players-see) links to it.

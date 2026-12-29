@@ -12,6 +12,10 @@ const V = loadVersion(779)
 const [ACCEPTED, LOADED] = [3, 0]
 // `oak_hanging_sign[attached=false,rotation=0,waterlogged=false]` of 26.4 (minecraft-data), and what is in it in `block_entity_type` (registry report).
 const [HANGS, HANGING] = [7536, 8]
+// `light[level=15,waterlogged=true]`, and behind it the same without water. As an item it has a number of its own.
+const [LIGHTS, LIGHT] = [14825, 595]
+// `bubble_column[drag=false]`, which lifts.
+const LIFTS = 19481
 /** How far the player goes in a tick: a sprint. */
 const STEP = 0.28
 const many = (n, fn) => Array.from({ length: n }, (_, i) => fn(i))
@@ -63,7 +67,7 @@ function arrival (protocol, place) {
   if (protocol >= 107) player('teleport_confirm', { teleportId: 1, ...there })
   if (protocol < 777) player('position_look', there)
   if (protocol < 107) player('transaction', { windowId: 0, action: -1, accepted: true })
-  return { parts, server, part, quiet, step, chunk, input: () => Buffer.concat(packets.map(([way, payload]) => both(way, payload))) }
+  return { parts, server, player, part, quiet, step, chunk, input: () => Buffer.concat(packets.map(([way, payload]) => both(way, payload))) }
 }
 
 /**
@@ -115,6 +119,68 @@ export function street (protocol) {
   part('a walk away from it and back', () => {
     for (let i = 0; i < 240; i++) {
       place.x += i < 120 ? 0.5 : -0.5
+      step()
+      quiet(1)
+    }
+  })
+  return { input: input(), parts }
+}
+
+/** The same for a hall that is full of light blocks, every other one in water. In creative the player takes one into the hand, sees the marks of the nearest (`steps.s777_778.marks`), and changes the hand again and again. */
+export function hall (protocol) {
+  const place = { x: 8.5, y: 72, z: 8.5 }
+  const { parts, server, player, part, quiet, step, chunk, input } = arrival(protocol, place)
+  const lights = Buffer.concat([Buffer.from([0, 0, 0, 0, 4]), varint(2), varint(LIGHTS), varint(LIGHTS + 1), Buffer.alloc(8 * 256, 0x10)])
+  const air = Buffer.from([0, 0, 0, 0, 0, 0])
+  const chunkData = Buffer.concat(many(24, i => Buffer.concat([i === 8 ? lights : air, Buffer.from([0, 1])])))
+  part('it comes', () => {
+    server('game_state_change', { reason: 'change_game_mode', gameMode: 1 })
+    server('map_chunk', { ...chunk, x: 0, z: 0, chunkData })
+    server('chunk_batch_finished', { batchSize: 1 })
+    quiet(20)
+  })
+  part('a light block in the hand', () => {
+    server('set_slot', { windowId: 0, stateId: 1, slot: 36, item: { itemCount: 1, itemId: LIGHT, addedComponentCount: 0, removedComponentCount: 0, components: [], removeComponents: [] } })
+    quiet(40)
+  })
+  part('put away and taken out', () => {
+    for (let i = 0; i < 20; i++) {
+      player('held_item_slot', { slotId: i & 1 ? 0 : 1 })
+      quiet(20)
+    }
+  })
+  part('a walk with it', () => {
+    for (let i = 0; i < 120; i++) {
+      place.x += i < 60 ? 0.28 : -0.28
+      step()
+      quiet(1)
+    }
+  })
+  return { input: input(), parts }
+}
+
+/**
+ * The same for a pond of 48 by 48 blocks that is full of columns of bubbles, 48 high (`steps.s340_393.fizz`). The player stands still in the middle, with a second between two moves as from 1.9 on, and then swims.
+ * It goes with a clock that ticks with every packet.
+ */
+export function pond (protocol) {
+  const place = { x: 8.5, y: 72, z: 8.5 }
+  const { parts, server, part, quiet, step, chunk, input } = arrival(protocol, place)
+  const [full, air] = [Buffer.concat([Buffer.from([16, 0, 0, 0, 0]), varint(LIFTS), Buffer.from([0, 1])]), Buffer.from([0, 0, 0, 0, 0, 0, 0, 1])]
+  const chunkData = Buffer.concat(many(24, i => i > 6 && i < 10 ? full : air))
+  part('it comes', () => {
+    for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) server('map_chunk', { ...chunk, x, z, chunkData })
+    server('chunk_batch_finished', { batchSize: 9 })
+  })
+  part('a player who stands still in it', () => {
+    for (let i = 0; i < 5; i++) {
+      quiet(20)
+      step()
+    }
+  })
+  part('a swim through it', () => {
+    for (let i = 0; i < 60; i++) {
+      place.x += i < 30 ? 0.1 : -0.1
       step()
       quiet(1)
     }

@@ -116,7 +116,7 @@ export function way (look, carrier, protocol) {
   const can = draws(carrier)
   const cut = veil === 1 && (can === 0 || (can === 2 && protocol < LEAVES_OUT))
   if (cut ? !still && !look.settles : veil > can) return 'clear'
-  if (!is.solid && !only && opened(is, covers).length) return 'shape'
+  if (!is.solid && !only && !lies(look, carrier) && opened(is, covers).length) return 'shape'
   return cut ? 'pieces' : 'whole'
 }
 
@@ -154,6 +154,65 @@ export function opened (is, covers, blocks = false) {
   })
 }
 
+// Which sides of its place a body reaches.
+const touches = boxes => SIDES.filter((_, i) => boxes.some(b => i === 0 ? b[1] <= 0 : i === 1 ? b[4] >= 16 : i === 2 ? b[2] <= 0 : i === 3 ? b[5] >= 16 : i === 4 ? b[0] <= 0 : b[3] >= 16))
+
+/**
+ * Whether `look` juts out from the wall that `carrier` lies flat on, as a shelf mushroom does. Such a carrier takes room where that has none, but only right at the wall, where nobody walks.
+ * One that sticks out as far as the look, such as a rod, would be in the way where there is nothing to see.
+ */
+const juts = (look, carrier) => {
+  if (!carrier.hangs) return false
+  const [wall, ...more] = touches(look.is.collision)
+  return !!wall && !more.length && !touches(carrier.is.collision).includes(SIDES[SIDES.indexOf(wall) ^ 1])
+}
+
+// How high such a thing may be, and how much higher or lower its carrier, in sixteenths.
+const [LIES, NEAR] = [[3, 6], 2]
+const flat = boxes => boxes.some(b => b[0] <= 0 && b[1] <= 0 && b[2] <= 0 && b[3] >= 16 && b[4] >= LIES[0] && b[5] >= 16) && boxes.every(b => b[4] <= LIES[1])
+/**
+ * Whether `look` fills its place from edge to edge and is about as low as `carrier`, a daylight detector, as a straw bed is. That one hides the ground under it and what is as low beside it, and nobody sees
+ * those through a bed. The game leaves a click on it to the server, as it does one on a bed.
+ */
+const lies = (look, carrier) => about(carrier.block, carrier.facts).type === 'DaylightDetectorBlock' && [look, carrier].every(({ is }) => flat(is.collision)) &&
+  apart(look.is.collision, carrier.is.collision).every(v => v <= NEAR / 16 + 1e-6)
+
+/**
+ * Makes room for what juts out from a wall in `found`, which `match` gave: a newer trapdoor that goes as one of iron moves to another one with all of its looks, so that a click still shuts what it
+ * opens. Not to one that a shelf needs (`lending` in under.js), which has to sound like the shelf's own and takes half of one.
+ */
+export function hung (found, spare, now, protocol) {
+  const { shown, left, free } = found
+  const last = shown.find(s => s.block.name === LAST)
+  if (!last || last.looks.every(l => l.carrier.hangs)) return found
+  const on = shown.filter(s => s !== last && s.looks.some(l => l.carrier.hangs))
+  const taken = [...new Set(on.flatMap(s => s.looks.map(l => l.carrier)))]
+  const sort = c => JSON.stringify([c.props.facing, c.props.half, c.props.open, c.wet])
+  // Those with all it needs, by what they sound like, and how many shelves want one that does. Two shelves share a kind.
+  const kinds = [...Map.groupBy(free.filter(c => c.only && c.facts.class === taken[0]?.facts.class), c => c.block).values()].filter(its => taken.every(c => its.some(o => sort(o) === sort(c))))
+  const shelves = sound => left.filter(({ block }) => block.facts.class === 'ShelfBlock' && now(block.looks[0]).facts.sound === sound).length
+  const to = kinds.findLast(([{ facts: { sound } }]) => (kinds.filter(([c]) => c.facts.sound === sound).length - 1) * 2 >= shelves(sound))
+  if (taken.length && !to) return found
+  const moved = new Map(taken.map(c => [c, to.find(o => sort(o) === sort(c))]))
+  const costs = new Map(on.flatMap(({ block, looks }) => looks.map(l => [l, cost(block, l.look, moved.get(l.carrier), now(l.look), protocol, true)])))
+  if ([...costs.values()].some(c => typeof c !== 'number')) return found
+  // Those of the mushroom, one for each of its looks, as they are free now.
+  const open = spare.filter(c => c.hangs && (taken.includes(c) || free.includes(c)))
+  const its = []
+  for (const { look } of last.looks) {
+    const at = open.findIndex(c => typeof cost(last.block, look, c, now(look), protocol) === 'number')
+    if (at < 0) return found
+    its.push({ look, carrier: open[at], cost: cost(last.block, look, open[at], now(look), protocol), how: way(look, open[at], protocol) })
+    open.splice(at, 1)
+  }
+  const back = last.looks.map(l => l.carrier)
+  for (const [l, sum] of costs) Object.assign(l, { carrier: moved.get(l.carrier), cost: sum, how: way(l.look, moved.get(l.carrier), protocol) })
+  Object.assign(last, { looks: its, cost: its.reduce((n, l) => n + l.cost, 0) / its.length })
+  const gone = new Set([...moved.values(), ...its.map(l => l.carrier)])
+  const others = new Set(shown.flatMap(s => s.looks.map(l => l.carrier)))
+  return { ...found, free: [...new Set([...free, ...taken, ...back])].filter(c => !gone.has(c) && !others.has(c)) }
+}
+
 /** How often a click on a look may go past its carrier. */
 export const PAST = 0.5
 // A button is there to be clicked, and the wall beside it opens no door.
@@ -162,7 +221,7 @@ export const PRESSED = 0.15
 const MIDDLE = 0.45
 
 // Why `look` can't go on `carrier` by the space the two take, or nothing. It is the same for all carriers of one likeness.
-const likeness = c => [c.is.key, draws(c), !!c.only, !!c.whole, about(c.block, c.facts).type === 'FireBlock'].join()
+const likeness = c => [c.is.key, draws(c), !!c.only, !!c.hangs, !!c.whole, about(c.block, c.facts).type === 'FireBlock'].join()
 function unlike (block, look, carrier, now, protocol) {
   const how = way(look, carrier, protocol)
   if (how !== 'whole' && how !== 'pieces') return how
@@ -171,7 +230,7 @@ function unlike (block, look, carrier, now, protocol) {
   // the server is told that the player walks on top of it (engine/steps/s777_778/obstacles.calx). Nor on a post that is a little thinner.
   const [bump, before] = [apart(real.collision, is.collision), apart(real.collision, now.is.collision)]
   const post = protocol >= OWN ? posts(real.collision, is.collision) : undefined
-  if ((bump[0] > before[0] + 1e-6 && post === undefined && !(protocol >= OWN && low(real.collision)) && !(look.settles && bump[0] <= LOWER / 16 + 1e-6)) || (post ?? bump[1]) > Math.max(before[1], 0.05) + 1e-6) return 'shape'
+  if ((bump[0] > before[0] + 1e-6 && post === undefined && !(protocol >= OWN && low(real.collision)) && !(look.settles && bump[0] <= LOWER / 16 + 1e-6)) || (!juts(look, carrier) && (post ?? bump[1]) > Math.max(before[1], 0.05) + 1e-6)) return 'shape'
   // A player clicks what they see. What goes past the carrier hits the block behind it, and digs that. How the stand-in
   // does is no excuse, because that one looks like what it is. But for fire: up to 1.15.2 no game aims at one.
   const past = missed(atRest(real), atRest(is))
@@ -191,7 +250,8 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   const [mine, its] = [about(block.name, block.facts), about(carrier.block, facts)]
   const no = unlike(block, look, carrier, now, protocol)
   if (no) return no
-  if (carrier.only && !(mine.type === its.type && Object.entries(carrier.props).every(([k, v]) => carrier.free?.includes(k) || (look.props[k] ?? v) === v))) return 'shape'
+  const out = juts(look, carrier)
+  if (carrier.only && !out && !(mine.type === its.type && Object.entries(carrier.props).every(([k, v]) => carrier.free?.includes(k) || (look.props[k] ?? v) === v))) return 'shape'
   if (carrier.alone && mine.sound !== its.sound) return 'acts'
   if (carrier.wet !== look.wet && carrier.wet !== now.wet) return 'shape'
   // What the biome colors can't go on what is colored by something else.
@@ -207,7 +267,8 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   if (is.light > 9 && is.light - real.light > Math.abs(real.light - now.is.light)) return 'light'
 
   let sum = 0
-  const digs = pace(real, block.facts, is, facts, protocol, slowly)
+  // The server breaks what is as soft as a mushroom at the first hit, whatever the client makes of it, and Refract plays its end (`dig_speed`). So it is only a moment late.
+  const digs = out && real.hard === 0 ? 1 : pace(real, block.facts, is, facts, protocol, slowly)
   if (typeof digs === 'string') return digs
   sum += digs
   // Gone at the click, back when the server has answered, and gone again when it is through.
@@ -220,7 +281,7 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   if (carrier.turns) sum += 0.1
   if (is.moved) sum += real.moved ? 0 : 3
   const bump = apart(real.collision, is.collision)
-  sum += 4 * Math.min(1, missed(atRest(real), atRest(is)) + apart(real.outline, is.outline)[1]) + 8 * (protocol >= OWN && posts(real.collision, is.collision) !== undefined ? bump[0] + bump[1] : volume(bump))
+  sum += 4 * Math.min(1, missed(atRest(real), atRest(is)) + apart(real.outline, is.outline)[1]) + 8 * (out ? bump[0] * 4 : protocol >= OWN && posts(real.collision, is.collision) !== undefined ? bump[0] + bump[1] : volume(bump))
   // A crop that lends an age is aimed at like a younger one from then on.
   if (carrier.goes && protocol >= KEEPS) sum += 1.5 + 4 * Math.min(1, missed(atRest(is), atRest(carrier.goes)) + apart(is.outline, carrier.goes.outline)[1])
   // One color in every biome.
@@ -366,7 +427,7 @@ export function match (blocks, spare, now, protocol) {
     return null
   }
 
-  // What nobody else wants goes to those that began with fewer looks than they have.
+  // What nobody else wants goes to those that began with fewer looks than they have. A crop keeps its ages all the same, as more people aim at one than count the sides of a clump.
   const more = entry => {
     const others = new Set(shown.filter(s => s !== entry).flatMap(s => s.looks.map(l => l.carrier)))
     const before = entry.looks
@@ -376,13 +437,16 @@ export function match (blocks, spare, now, protocol) {
       const list = free.get(kindOf(carrier))
       if (!list.includes(carrier)) list.push(carrier)
     }
-    for (const [n, b] of [entry.block, ...fewer(entry.block).slice(0, -1)].entries()) {
-      const found = pick(b, true)
-      if (found.why) continue
-      take(found.looks)
-      return Object.assign(entry, found, { fewer: n > 0 })
+    const aged = [...free].filter(([, list]) => protocol >= KEEPS && list[0]?.goes)
+    for (const [kind] of aged) free.set(kind, [])
+    let [found, n] = [null, 0]
+    for (const [i, b] of [entry.block, ...fewer(entry.block).slice(0, -1)].entries()) {
+      [found, n] = [pick(b, true), i]
+      if (!found.why) break
     }
-    take(before)
+    for (const [kind, list] of aged) free.set(kind, list)
+    if (!found.why) Object.assign(entry, found, { fewer: n > 0 })
+    take(found.why ? before : found.looks)
   }
 
   // Frees a carrier for the look of `option`, and gives what undoes that, or null if nobody can move.

@@ -161,7 +161,7 @@ run(async () => {
           const text = `hello ${name} ${randomBytes(4).toString('hex')}`
           say(text)
           if (signed && protocol <= UNSIGNED) {
-            if (!await until(() => heard.some(t => t.includes('only takes signed chat')), 5000)) return 'they were not told why nobody hears them'
+            if (!await until(() => heard.some(t => t.includes('requires signed chat')), 5000)) return 'they were not told why nobody hears them'
             heard.length = 0
             return said(server, new RegExp(text)) ? 'the server heard them' : null
           }

@@ -1,21 +1,31 @@
 # The whole height of the world up to 1.16.5
 
-Games up to 1.16.5 know 256 blocks of height, y 0 to 255. An overworld on 26.4.1 has 384, y -64 to 319, and a data pack's world up to
-4,064. So such a player is shown 256 blocks of it, the window, and it moves with them. The setting is `whole_height`. Without it the window stays where it is, which is in [the step's notes](../steps/notes/s754_755.md).
+**`whole_height` is on by default.** On 1.16.5 and older, it moves a 256-block window up or down as you move.
+With `whole_height = false`, the window [stays in one place](../steps/notes/s754_755.md).
 
-> **State: on by default.** `whole_height = false` turns it off. Measured in Mojang's own 1.8.9, 1.12.2, 1.13.2, 1.14.4 and 1.16.5 and with bots on every version up to 1.16.5. See [What was seen](#what-was-seen).
+Those games know only y 0 to 255. The 26.4.1 overworld spans 384 blocks, from y -64 to 319. A data pack can make a world up to 4,064 blocks tall.
 
-**F3 is off by 64 in a mine, and near a tall building.** Below y 32 it reads 64 more than the server's height, and goes on doing so until the player is back at y 56. Beside something that is built
-above y 255 it reads 64 less, from y 224 up and until they are below 208. Everywhere else the two are the same, and a coordinate in the chat, on a sign or in a command is the server's at any height.
+**Use server coordinates for directions.** Chat, signs and commands always use them. In a mine and near a tall building, F3 is 64 blocks off.
+
+| Server height | What F3 shows |
+|---|---|
+| Below y 32, and from there until you are back at y 56 | 64 more than the server |
+| From y 56 to 208 | The same as the server |
+| From y 224 beside something built above y 255, until you are below y 208 | 64 less than the server |
+
 [What shows a height](#what-shows-a-height) has the rest.
 
-The code is in `engine/steps/s754_755`: `window.calx` decides where it is, `shift.calx` moves it, and `world.lift` is the one place that says how much
-higher the client's heights are than the server's. Whoever adds something with a height asks there: `lift` for what goes to the client, `told_lift` for what comes from it.
+We measured this in Mojang's own game on 1.8.9, 1.12.2, 1.13.2, 1.14.4 and 1.16.5, and with bots on every version through 1.16.5. See [What was seen](#what-was-seen).
+
+In `engine/steps/s754_755`, `window.calx` chooses the window and `shift.calx` moves it.
+`world.lift` records the offset between client and server heights. When you add a height, use `lift` for data sent to the client and `told_lift` for data it sends back.
 
 ## Where it stands
 
-It begins at a multiple of 16 blocks. The player's place decides it: at the first position after a join, a death or a change of worlds,
-which comes before the first chunk, and at each teleport. An overworld has three windows:
+The window starts at a multiple of 16 blocks. Refract chooses it from the first position after you join, die or change worlds.
+That position arrives before the first chunk. Refract also checks your position at each teleport.
+
+The overworld has three windows.
 
 | Window | Shows | The client's heights | Goes to another |
 |---|---|---|---|
@@ -23,26 +33,36 @@ which comes before the first chunk, and at each teleport. An overworld has three
 | True | y 0 to 255 | the server's | down below y 32, up from y 224 on if there is something to see up there |
 | High | y 64 to 319 | 64 lower | down again below y 208, or when there is nothing to see up there |
 
-So between y 56 and 208 the heights on F3 are always the server's. A taller world of a data pack has more windows, and one of 256 blocks
-or fewer, such as the Nether and the End, has one and never moves.
+From y 56 to 208, F3, `/tp` and signs always agree with the server. Taller worlds from data packs have more windows.
+Worlds at most 256 blocks tall, including the Nether and the End, have one fixed window.
 
-**Only for something to see.** A move costs the player a moment, so it doesn't come before it has to. The step notes how high each chunk has blocks (`Window.reaches`), and the window goes up only when
+**Only for something to see**
 
-- something within 5 chunks is above y 255 and the player is at y 224 or higher,
-- or the player is at y 246 or higher and something beside them reaches y 240, from where they could build on,
-- or, up to 1.13.2, the player is at y 256 or higher. Those games keep whatever is up there in the section below 256 and draw it only if they see that one, so somebody who flies there sees neither mobs nor themselves, and on
-  1.8 it is dark there (run 52393020925).
+A shift costs you a moment, so it doesn't come before it has to. Refract notes how high each chunk has blocks (`Window.reaches`). The window goes up only if one of these is true:
 
-Whoever flies over the land on 1.14 to 1.16.5, or falls out of the sky there, has no move at all.
+- Something within 5 chunks is above y 255 and you are at y 224 or higher.
+- You are at y 246 or higher and something beside you reaches y 240, from where you could build on.
+- Up to 1.13.2, you are at y 256 or higher. Those games keep whatever is up there in the section below 256 and draw it only if they see that one. You would see neither mobs nor yourself, and on 1.8 it is dark there (run 52393020925).
 
-**Not back and forth.** The blocks between the way there and the way back are for that. Who works right there, on a stair up and down, passes both all the time, so for ten minutes
-after a move up it goes down again only below y 24, and leaves the upper window only below y 176.
+If you fly over the land on 1.14 to 1.16.5, or fall out of the sky there, the window doesn't shift at all.
 
-**A good moment.** Going down it moves as soon as the player stands still between y 32 and 24, at any good moment below that, and at once below y 16. A good moment is none while a block is being dug or a sign written on, while the
-player is in the air for the length of a jump, and until what they steer stands still. Who climbs or swims is not in a jump, however long it takes them.
+**Avoiding repeated shifts**
 
-**Falling and flying.** Such a player is counted as where they will be when the chunks have come and the line has carried them, half a second to one and a half ahead. A dive that ends on the land doesn't move it, or it would come right back,
-and who falls beside a tower gets the window for the ground on the way, high over the land.
+The window changes at different heights on the way up and down. A staircase can cross both thresholds.
+For ten minutes after a shift up, the window goes down again only below y 24, and leaves the upper window only below y 176.
+
+**When to shift**
+
+On the way down the window shifts as soon as you stand still between y 32 and 24, at any good moment below that, and at once below y 16.
+It is no good moment while you mine, edit a sign or spend a jump in the air. If you are steering, Refract waits until you stop. Climbing and swimming are no jumps, however long they take.
+
+**Falling and flying**
+
+Refract predicts where you will be once the chunks have arrived, half a second to one and a half ahead. If a dive ends on land, it avoids a shift that it would have to reverse immediately.
+If you fall beside a tower, you get the window for the ground on the way, high over the land.
+These games draw clouds at their own y 128 and darken the sky below their own y 63.
+When you descend from High to True, the two boundaries nearly meet.
+Refract allows enough ticks for the chunks and network delay so the shift arrives as you pass through the clouds.
 
 ## How it moves
 

@@ -5,7 +5,7 @@ import minecraftData from 'minecraft-data'
 import { parseSnbt } from '../lib/survival/snbt.js'
 import { ServerView, feedback, serverStack, windowSlots } from '../lib/survival/server.js'
 import { plainText, component, looks, rawKeys } from '../lib/survival/text.js'
-import { clientStack, isEmpty, isNative, itemRegistry, packed, stackProblems } from '../lib/survival/items.js'
+import { clientStack, isEmpty, isNative, itemRegistry, packed, seenAs, stackProblems } from '../lib/survival/items.js'
 import { blockProblem, compareState, inventoryDiff } from '../lib/survival/compare.js'
 import { KNOWN, judge } from '../lib/survival/known.js'
 import { faultLines, largestPackets, overBudget, pluginConfig, pluginFaults, summaries, traceLines } from '../lib/survival/diagnostics.js'
@@ -135,6 +135,21 @@ test('digging fails as a stage when both the dig and the watch on an earlier blo
 const legacy = (id, count, damage = 0, display) => ({
   blockId: id, itemCount: count, itemDamage: damage,
   nbtData: display && { type: 'compound', name: '', value: { display: { type: 'compound', value: display } } }
+})
+
+test('a stack with one of the pack\'s models is seen as that, whatever it is on', () => {
+  const idOf = (protocol, item) => [...itemRegistry(protocol).items].find(([, name]) => name === item)[0]
+  const stack = (protocol, item, model, itemCount = 1) => ({ present: true, itemId: idOf(protocol, item), itemCount, nbtData: { type: 'compound', name: '', value: model ? { CustomModelData: { type: 'int', value: model } } : {} } })
+  for (const protocol of [754, 758]) {
+    const horn = seenAs(protocol, stack(protocol, 'golden_horse_armor', 14001215))
+    assert.equal(seenAs(protocol, stack(protocol, 'shield', 14021215)), horn)
+    assert.notEqual(seenAs(protocol, stack(protocol, 'shield', 14021216)), horn)
+    assert.notEqual(seenAs(protocol, stack(protocol, 'golden_horse_armor', 14001215, 2)), horn)
+    // A real shield, and one with a model of somebody else's.
+    assert.equal(seenAs(protocol, stack(protocol, 'shield')), '1 shield')
+    assert.equal(seenAs(protocol, stack(protocol, 'shield', 7)), '1 shield')
+  }
+  assert.equal(seenAs(754, null), 'nothing')
 })
 
 test('metadata variants are told apart before 1.13', () => {

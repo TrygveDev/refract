@@ -1,6 +1,6 @@
 # What a newer sound is worth to a player on an older game, for tools/textures/sounds.js, which puts the recordings
 # with the most worth for their size in the packs, and then one recording of every other sound that is worth anything. What is
-# worth 0 comes last, if a pack has room left.
+# worth 0 comes after that, from 1.9 on if it is small, and else if a pack has room left.
 #
 #   <worth> <again> <sounds>
 #

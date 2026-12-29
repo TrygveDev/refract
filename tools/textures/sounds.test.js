@@ -38,6 +38,18 @@ test('a recording comes along for what it is worth, a second one for less, and n
   assert.deepEqual([...choose(newest, new Map([[newest.files.get('tuff1').hash, 'old/tuff']]), lacked, worthOf)], ['tuff2', 'horn', 'opera'])
 })
 
+test('what is worth nothing comes along if it is small, or is so for each of the sounds that share it', () => {
+  const named = (names, size) => names.map((name, i) => [name, { hash: name.padEnd(40, '0'), size }])
+  // As much as a pack is filled up to, so that nothing comes for the room that is left.
+  const bits = Array.from({ length: 31 }, (_, i) => `bit${i}`)
+  const files = new Map([...named(['much'], 4950000), ...named(bits, 99000), ...named(['wind'], 262144), ...named(['cave'], 700 * 1024), ...named(['song'], 262145)])
+  const sounds = Object.fromEntries([...['much', ...bits].map(name => [`item.${name}`, name]), ['wind', 'wind'], ['cave.1', 'cave'], ['cave.2', 'cave'], ['cave.3', 'cave'], ['song', 'song']].map(([name, file]) => [name, { sounds: [file] }]))
+  const chosen = left => [...choose({ files, sounds }, new Map(), Object.keys(sounds).filter(name => name !== left), rulesFrom('1000000 0 item.much\n1 0 item.*'))]
+  assert.deepEqual(chosen(), ['much', ...bits, 'wind', 'cave'])
+  assert.deepEqual(chosen('cave.2'), ['much', ...bits, 'wind'])
+  assert.deepEqual([...choose({ files, sounds }, new Map(), Object.keys(sounds), rulesFrom('1000000 0 item.much\n1 0 item.*'), 0)], ['much', ...bits])
+})
+
 test('1.8 has a newer sound with those of its own kind', () => {
   const groups = { 'block.tuff.step': 'neutral', 'block.tuff.break': 'block', 'block.note_block.flute': 'record', 'music_disc.pigstep': 'record', 'entity.warden.roar': 'hostile', 'entity.strider.hurt': 'neutral', 'entity.player.attack.crit': 'player', 'item.shield.block': 'player', 'ui.stonecutter.take_result': 'block', 'ui.toast.in': 'master' }
   for (const [sound, group] of Object.entries(groups)) assert.equal(groupOf(sound), group, sound)
@@ -55,6 +67,6 @@ test('the table reads back', () => {
 test('no client has more to download than was said, and nobody takes the recordings along', () => {
   const packs = read()
   assert.ok(packs.length > 25)
-  for (const { protocols, bytes, sounds } of packs) assert.ok(bytes < 13.5e6 && sounds.length > 20, `${protocols}: ${bytes}`)
+  for (const { protocols, bytes, sounds } of packs) assert.ok(bytes < 16e6 && sounds.length > 20, `${protocols}: ${bytes}`)
   assert.equal(fs.readFileSync(new URL('../../engine/gen/sounds.bin', import.meta.url)).indexOf('OggS'), -1)
 })

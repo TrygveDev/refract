@@ -2,7 +2,8 @@ import { at, HOME, spot } from '../context.js'
 import { digStatus } from '../driver-modern.js'
 import { hit, listen as hear, summon, swing } from '../entities.js'
 import { clientStack } from '../items.js'
-import { listen, watcher } from '../player.js'
+import { hasPack } from '../packs.js'
+import { listen, ride, watcher } from '../player.js'
 import { HELD, itemName, use } from '../../item-kinds.js'
 import { load } from '../../../../../tools/registries/lists.mjs'
 import { played } from './sounds.js'
@@ -14,26 +15,36 @@ const hands = protocol => protocol < 210 ? 5 : protocol < 477 ? 6 : protocol < 7
 // What a player who isn't hungry can eat up to 1.13.2, by the names of that time (`ItemFood.setAlwaysEdible`).
 const ANY_TIME = new Set(['golden_apple', 'enchanted_golden_apple', 'chorus_fruit'])
 
+/** Whether a game takes a stack for one that is held up while the button is down: a shield, or from 1.21.2 on what says so itself. */
+const heldBefore = (protocol, raw) => clientStack(protocol, raw)?.name === 'shield' || raw?.components?.find(c => c.type === 'consumable')?.data.animation === 'block'
+
 /**
  * Holds the use button for `ms` the way Mojang's client does. A game that knows its item as one to hold
  * says so once and again when the button is let go. For any other it sends the use every fourth tick,
  * until the server says that the player is using something: from 1.9 on the game believes that of whatever
  * it holds, stops repeating, and tells the server when the button is let go (`LocalPlayer.onSyncedDataUpdated`,
  * read in 1.12.2 to 1.20.1). 1.8 is never told. `press` is what the button does, a use of the item alone unless
- * given. `during` runs just before the button is let go.
+ * given. `during` runs just before the button is let go. `clock` goes by the clock, for a player who rides: mineflayer has no ticks then.
  *
  * Up to 1.13.2 the game only goes on with the very stack it began with (`EntityLivingBase.updateActiveHand`, 1.8.9 to 1.13.2). Any
  * stack the server puts in that slot is another one to it, so it stops without a word, and clicks anew while the button is down.
+ * A later one goes on as long as it is the same item (`LivingEntity.updatingUsingItem`).
  * What it shows as a bow takes an arrow when it is let go, three ticks after the click or later (`ItemBow.onPlayerStoppedUsing`).
  */
-export async function hold (ctx, ms, { press = () => ctx.client.useItem(), during } = {}) {
+export async function hold (ctx, ms, { press = () => ctx.client.useItem(), during, clock = false } = {}) {
   const { client, protocol } = ctx
-  const item = itemName(clientStack(protocol, client.slots()[36])?.name ?? 'air', protocol)
-  const kind = use(item, protocol)
-  const byItself = HELD.has(kind) && !(protocol < 477 && kind === 'eat' && client.food() >= 20 && !ANY_TIME.has(item))
+  const named = raw => itemName(clientStack(protocol, raw)?.name ?? 'air', protocol)
+  const item = named(client.slots()[36])
+  // Asked at each click, as the server can put something else there.
+  const byItself = () => {
+    const raw = client.slots()[36]
+    const kind = use(named(raw), protocol)
+    return heldBefore(protocol, raw) || (HELD.has(kind) && !(protocol < 477 && kind === 'eat' && client.food() >= 20 && !ANY_TIME.has(named(raw))))
+  }
   let using = false
   const undo = listen(client, (name, p) => {
-    if (protocol < 477 && inHand(client, name, p)) using = false
+    const put = inHand(client, name, p)
+    if (put && (protocol < 477 || named(put) !== item)) using = false
     if (protocol < 107 || name !== 'entity_metadata' || p.entityId !== client.selfId()) return
     const told = p.metadata.find(m => m.key === hands(protocol))
     if (told) using = Boolean(told.value & 1)
@@ -43,7 +54,7 @@ export async function hold (ctx, ms, { press = () => ctx.client.useItem(), durin
   let failed = null
   const click = async () => {
     ticks = 0
-    if (byItself) using = true
+    if (byItself()) using = true
     await press()
   }
   const again = () => {
@@ -53,7 +64,7 @@ export async function hold (ctx, ms, { press = () => ctx.client.useItem(), durin
   let deaf = () => {}
   try {
     await click()
-    deaf = eachTick(client, again)
+    deaf = clock ? eachBeat(again) : eachTick(client, again)
     await ctx.idle(ms)
     if (failed) throw failed
     deaf()
@@ -68,11 +79,12 @@ export async function hold (ctx, ms, { press = () => ctx.client.useItem(), durin
   } finally { deaf(); undo() }
 }
 
-/** Whether a packet puts a stack in the hand, also the one that is there already. */
+/** The stack a packet puts in the hand, also the one that is there already, or null if it is about something else. */
 function inHand (client, name, p) {
-  if (name === 'window_items') return p.windowId === 0
-  if (name !== 'set_slot') return false
-  return p.windowId === 0 ? p.slot === 36 + client.held() : p.windowId === -2 && p.slot === client.held()
+  if (name === 'window_items') return p.windowId === 0 ? p.items[36 + client.held()] : null
+  if (name === 'set_player_inventory') return p.slotId === client.held() ? p.contents : null
+  if (name !== 'set_slot') return null
+  return (p.windowId === 0 ? p.slot === 36 + client.held() : p.windowId === -2 && p.slot === client.held()) ? p.item : null
 }
 
 /** Calls `tell` on every tick of the bot. Gives what ends that. */
@@ -83,6 +95,11 @@ function eachTick (client, tell) {
   }
   client.tick = function () { tell(); return Object.getPrototypeOf(this).tick.call(this) }
   return () => { delete client.tick }
+}
+
+function eachBeat (tell) {
+  const beat = setInterval(tell, 50)
+  return () => clearInterval(beat)
 }
 
 /** Whether `other` sees the player use something. */
@@ -170,6 +187,107 @@ async function spears (ctx, start, seen) {
     await server.order(`tp ${ctx.username} ${HOME.x + 0.5} ${HOME.y} ${HOME.z + 0.5} 90 0`)
     await ctx.idle(300)
   }
+}
+
+/**
+ * On a mount no game slows who uses something. So up to 1.21.10 the player's own spear goes as something held up there, a shield with the pack and
+ * from 1.21.2 on a sword that says so, and as a plain sword again on foot (`engine/steps/s773_774/spears.calx`). Up to 1.13.2 it does that at the button.
+ */
+async function onAMount (ctx, start, usesIt, seen) {
+  const { server, client, protocol } = ctx
+  if (protocol < 107 || protocol >= 774) return
+  const raises = protocol >= 768 || Boolean(ctx.options.packs && hasPack(protocol))
+  const up = () => heldBefore(protocol, client.slots()[36])
+  const heard = hear(client)
+  try {
+    await start('iron_spear')
+    if (up()) ctx.problem('iron_spear: goes as something held up on foot')
+    const horse = await summon(ctx, heard, 'horse', { x: HOME.x + 0.5, z: HOME.z + 0.5, nbt: ',Tame:1b' })
+    await server.order(`ride ${ctx.username} mount ${horse.selector}`)
+    if (raises && protocol >= 477 && !await ctx.until(up, 1500)) return ctx.problem('iron_spear on a horse: goes as something no game holds up')
+    await ctx.idle(300)
+    const from = Date.now()
+    const [during, held] = await hold(ctx, 1500, { clock: true, during: () => [usesIt(), up()] })
+    const told = heard.since(from, /^entity_metadata$/).some(({ data }) => data.entityId === client.selfId() && data.metadata.some(m => m.key === hands(protocol) && m.value & 1))
+    const after = !await ctx.until(() => !usesIt(), 1000)
+    seen.mounted = `${held ? 'held up' : 'a sword'}, ${told ? '' : 'not '}told`
+    if (!during) ctx.problem('iron_spear on a horse: held for 1.5 s, and nobody sees it used')
+    if (after) ctx.problem('iron_spear on a horse: still used a second after the button was let go')
+    if (held !== raises || told !== raises) ctx.problem(`iron_spear on a horse: ${seen.mounted}, and it should be ${raises ? '' : 'not '}both`)
+    // As tall as the player looks ahead up there, which is south as long as they sit still. The arm rests a moment first.
+    const near = await summon(ctx, heard, 'iron_golem', { x: HOME.x + 0.5, z: HOME.z + 3.5 })
+    const whole = await near.health()
+    await ride(ctx, {}, () => false, 1000)
+    stab(client, near.id)
+    await ctx.until(async () => await near.health() < whole, 1000)
+    const hurt = Math.round((whole - await near.health()) * 100) / 100
+    if (hurt !== STAB) ctx.problem(`iron_spear on a horse: a stab did ${hurt} damage, not ${STAB}`)
+    await server.ask('kill @e[type=minecraft:iron_golem]')
+    await ctx.idle(300)
+    // Off it with the button down.
+    const look = () => JSON.stringify(client.slots()[36], (_, v) => typeof v === 'bigint' ? String(v) : v)
+    const raised = look()
+    const charge = hold(ctx, 3000, { clock: true, during: usesIt })
+    await ctx.idle(1200)
+    await server.order(`ride ${ctx.username} dismount`)
+    const still = await charge
+    if (!still) ctx.problem('iron_spear: a charge ends with the ride, though the button is down')
+    if (!await ctx.until(() => !usesIt(), 1000)) ctx.problem('iron_spear: still used a second after the button was let go, on foot after a ride')
+    await ctx.idle(300)
+    const down = look()
+    await hold(ctx, 60)
+    await ctx.idle(1000)
+    if (raises && (up() || (protocol >= 477 && down === raised) || look() !== down)) ctx.problem('iron_spear: looks raised after the ride', [raised, down, look()])
+  } finally {
+    heard.stop()
+    await server.ask('kill @e[type=!minecraft:player]')
+    await server.order(`tp ${ctx.username} ${HOME.x + 0.5} ${HOME.y} ${HOME.z + 0.5} 90 0`)
+    await ctx.idle(300)
+  }
+}
+
+/** What a game from 1.14 on lacks and gets as a shield in the player's own hands with the pack, and the last protocol without it. */
+const HELD_UP = [['goat_horn[instrument="minecraft:ponder_goat_horn"]', 758], [contents, 754]]
+
+/**
+ * A goat horn and a bundle go as a shield in the player's own hands where the game lacks them (`engine/steps/s777_778/hand.calx`). A real one comes before that: it goes up while the horn rests, no cooldown is sent for a shield, and with
+ * one in the other hand the click is for that as soon as the horn rests.
+ */
+async function besideAShield (ctx, start, usesIt, seen) {
+  const { server, client, protocol } = ctx
+  if (protocol < 477 || protocol > HELD_UP[0][1] || !ctx.options.packs || !hasPack(protocol)) return
+  const up = () => clientStack(protocol, client.slots()[36])?.name === 'shield'
+  const off = item => server.order(`item replace entity ${ctx.username} weapon.offhand with minecraft:${item}`)
+  const rested = []
+  const deaf = listen(client, (name, p) => { if (name === 'set_cooldown') rested.push(p) })
+  const problem = (what, detail) => ctx.problem(`${what}: ${detail}`)
+  try {
+    for (const [item, last] of HELD_UP.filter(([, last]) => protocol <= last)) {
+      const what = item.replace(/\[.*/, '')
+      await start(item)
+      if (!up()) problem(what, `no shield at hand up to ${last}`)
+      await off('shield')
+      if (!await ctx.until(() => !up(), 1500)) problem(what, 'still a shield beside a real one, which gets no click then')
+      await off('air')
+      if (!await ctx.until(up, 1500)) problem(what, 'no shield again when the real one is gone')
+    }
+    await start(HELD_UP[0][0])
+    await ctx.give(37, 'shield')
+    const [blown, stays] = await hold(ctx, 1200, { during: () => [usesIt(), up()] })
+    if (!blown || !stays) problem('goat_horn', `${blown ? 'no shield' : 'nobody sees it used'} while it is blown`)
+    if (!await ctx.until(() => !up(), 1000)) problem('goat_horn', 'still held up by a click, though it rests')
+    // An item's number, as each game has its own.
+    const id = raw => raw.itemId ?? raw.blockId
+    const [real, own] = [37, 36].map(slot => id(client.slots()[slot]))
+    if (!rested.length || rested.some(p => p.itemID !== own)) problem('goat_horn', `the client hears that ${rested.map(p => p.itemID).join(', ') || 'nothing'} rests, and the horn is ${own}`)
+    if (own === real) problem('goat_horn', 'rests as a shield')
+    await client.select(1)
+    await ctx.idle(200)
+    seen.shieldAfterHorn = await hold(ctx, 700, { during: usesIt })
+    if (!seen.shieldAfterHorn) problem('shield', 'nobody sees it held up right after a horn was blown')
+    await client.select(0)
+    if (!await ctx.until(up, 8000)) problem('goat_horn', 'no shield again after it rested')
+  } finally { deaf() }
 }
 
 /** How long a crossbow takes to load: 25 ticks. */
@@ -284,6 +402,8 @@ export default {
       }
 
       await spears(ctx, start, seen)
+      await onAMount(ctx, start, usesIt, seen)
+      await besideAShield(ctx, start, usesIt, seen)
 
       await start('trident')
       if (await hold(ctx, 900, { during: () => flying('trident') })) ctx.problem('trident: thrown before the button was let go')

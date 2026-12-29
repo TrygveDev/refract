@@ -64,8 +64,18 @@ test('what the pack changes in how an item is used is said beside what it is wit
   assert.match(page, /\| Used alike \| With the pack \|/)
   assert.match(page, /\| 1\.12\.2 \| 2 \| 2 \| 2 \|/)
   assert.match(page, /\| 26\.4 \| 2 \| 3 \| 3 \|/, 'where there is no pack both are the same')
-  assert.match(page, /only without the pack:\n\n.*\n.*\n\| `raw_iron` \| 64 as 1, nothing as guard \| 1\.12\.2 \|/)
-  assert.match(page, /only with it:\n\n.*\n.*\n\| `spyglass` \| 1 as 64 \| 1\.12\.2 \|/)
+  assert.match(page, /only without the pack\.\n\n.*\n.*\n\| `raw_iron` \| 64 as 1, nothing as guard \| 1\.12\.2 \|/)
+  assert.match(page, /only with the pack\.\n\n.*\n.*\n\| `spyglass` \| 1 as 64 \| 1\.12\.2 \|/)
+})
+
+test('what is used like the original on a mount only is counted apart, and nothing that wasn\'t asked for there', () => {
+  const fault = (item, name) => ({ class: name, item, variant: 'plain', nr: 0, detail: 'some' })
+  const rows = ['iron_spear', 'brush', 'bundle', 'shield'].map(item => [item, { native: false, shown: 'stick' }])
+  const pack = { rows, faults: [fault('iron_spear', 'use'), fault('brush', 'use'), fault('bundle', 'stack')] }
+  const page = itemReport([{ protocol: 773, sent: 4, rows, faults: pack.faults, pack, mount: { rows: rows.slice(0, 2), faults: [fault('brush', 'use')] } }], rows.map(([item]) => ({ item, variant: 'plain' })), () => null)
+  assert.match(page, /\| With the pack \| On a mount \|/)
+  assert.match(page, /\| 1\.21\.9 to 1\.21\.10 \| 4 \| 1 \| 1 \| 1 \|/)
+  assert.match(page, /## Used like the original on a mount\n[^|]*\| Items \| Versions \|\n\|[-|]+\n\| `iron_spear` \| 1\.21\.9 to 1\.21\.10 \|\n\n/)
 })
 
 test('the sweep has every item once as it is, and no air', () => {

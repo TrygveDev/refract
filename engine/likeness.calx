@@ -22,15 +22,16 @@ module likeness
 
 import alike.{HEAD, NONE, doubles, floats, half, ids, number, pair, shorts, turn}
 import boats.{Boats, Fleet, Model, boats}
-import charges.{CHARGE_IDS, Charges, Flights, charges}
+import charges.{Charges, Flights, charges}
 import drawn.{Drawn, ID, told}
 import gen.looks.{MOB_DATA, MOB_STATES}
 import likeness_gear.{Worn}
 import mappings.mobs.{MOBS, NEWEST}
 import mounts.{STEERED}
 import nbt.tag.{Form, skip}
+import omens.{Hung, OMEN_IDS, Omens, omens}
 import puppets.{BESIDE, BY_HASH, Hand, Puppet, RED, SMALL_WORN, SORTED, Stand, Strings, WHITE, WORN, drawn_early, drawn_late, looks_like}
-import std.java.math.{cos}
+import std.java.math.{atan2, cos, sin}
 import steps.s777_778.items.{Items}
 import steps.s777_778.maps.{Maps}
 import steps.s777_778.values.{next, value}
@@ -103,6 +104,8 @@ const GLOWS: u8 = 0x40
 const NO_SIZE: u8 = 0x10
 /// As bright as can be, from the sky and from blocks (`Brightness.pack`).
 const BRIGHT: i32 = 15 << 4 | 15 << 20
+/// As bright as it is where the display is (`Display.NO_BRIGHTNESS_OVERRIDE`).
+const AS_IT_IS: i32 = -1
 /// A text that turns around itself to face the player, on the ground every name has. One that leans to the player too would be behind the mob for who looks down
 /// at it, because how high it is above the mob leans with it.
 const TO_THE_PLAYER: u8 = 1
@@ -114,6 +117,8 @@ const ABOVE: f64 = 0.28
 
 /// `LivingEntity.handleEntityEvent`: it dies.
 const DIES: i8 = 3
+/// A squid begins its next stroke.
+const STROKES: i8 = 19
 
 /// The kind of a click that uses what is in the hand at a place of an entity (`ServerboundInteractPacket.ActionType`, 1.9 to 1.19.3), the only one a game sends of an armor
 /// stand, and after how many ticks it isn't the same press of the button any more.
@@ -145,6 +150,9 @@ const MAX_LIST: usize = 65536
 /// blocks, and farther off every third.
 const CLOSE: f64 = 16.0
 const CLOSEST: usize = 8
+/// Of squids it is fewer, because all of one turns all the time, and by less than this many degrees nobody is told.
+const CLOSEST_SQUIDS: usize = 2
+const DRIFTS: f64 = 1.0
 /// How far the legs of a young mob come in a tick at most, where a round is 9.4 of these: seven ticks.
 const QUICKEST: f64 = 1.35
 
@@ -158,6 +166,8 @@ const FALLING: i32 = 6
 const FACING: i32 = 7
 const SPRINGS: i32 = 8
 const STANDS_FACING: i32 = 9
+/// One that doesn't shine any more, and then one that does.
+const SHINES: i32 = 10
 const MODELS: i32 = 1000
 
 /// What every mob's data says of how it is, and there the bits of one without a will of its own (`Mob.isNoAi`) and of one that attacks (`Mob.isAggressive`).
@@ -195,6 +205,8 @@ const LIKE_A_CARRIER: u8 = 8
 const LIKE_A_FOX: u8 = 9
 /// It lies the way it was put down, and nobody steers it.
 const LIKE_A_CUSHION: u8 = 10
+/// It swims as a squid does (`swims`).
+const LIKE_A_SQUID: u8 = 11
 /// And how they are held now (`Said.arms`). Only these swing.
 const SWINGING: u8 = 0
 /// With a bow, to where the mob looks (`HumanoidModel.ArmPose.BOW_AND_ARROW`).
@@ -303,6 +315,8 @@ pub struct Likenesses {
     boats: Boats?
     /// The wind charges, or nothing if the client has them itself or can't show them.
     charges: Charges?
+    /// What hangs over ominous trial spawners, or nothing if the client has that itself, or displays for it.
+    omens: Omens?
     /// The server's IDs of the player's own moves, and of those of what they steer.
     pub stands: i32
     pub stands_and_looks: i32
@@ -319,6 +333,10 @@ pub struct Likenesses {
 /// One of the mobs.
 struct Body {
     kind: i32
+    /// How it swims, if it is a squid.
+    swims: Swim? = none
+    /// Whether it is a happy ghast, which carries four and is four blocks wide.
+    large: bool = false
     /// Which of the kind's looks it has, whether it is a baby, and which of the pack's looks that is.
     variant: i32 = 0
     baby: bool = false
@@ -385,6 +403,8 @@ struct Body {
     left: List<i32> = []
     /// Whether the player steers it. Their game moves it before the server knows, so parts that come behind would be left behind.
     ridden: bool = false
+    /// Whether the player stands on it (`carries`).
+    under: bool = false
     /// The first of its IDs, or 0 while its parts aren't shown, and that of its carrier. The second is its name's, and the displays have the others.
     first: i32 = 0
     carrier: i32 = 0
@@ -418,13 +438,14 @@ struct Stance {
     phase: f64 = 0.0
     arms: u8 = 0
     mounted: bool = false
+    swims: Swim = Swim {}
     act: i32 = 0
     along: f64 = 0.0
 }
 
 impl Stance {
     fn is_like(self, b: Stance) -> bool {
-        return self.arms == b.arms and self.mounted == b.mounted and self.act == b.act and self.along == b.along and way(self.head - b.head).abs() < 0.2 and (self.pitch - b.pitch).abs() < 0.2 and (self.strength - b.strength).abs() < 0.004 and (self.phase == b.phase or self.strength == 0.0)
+        return self.arms == b.arms and self.mounted == b.mounted and self.swims.is_like(b.swims) and self.act == b.act and self.along == b.along and way(self.head - b.head).abs() < 0.2 and (self.pitch - b.pitch).abs() < 0.2 and (self.strength - b.strength).abs() < 0.004 and (self.phase == b.phase or self.strength == 0.0)
     }
 }
 
@@ -439,6 +460,10 @@ struct Said {
     arms: u8 = 0
     /// How much higher a cube is than it is at rest, in hundredths.
     taller: i32 = 0
+    /// How a squid is tilted and turned around itself, and how far its tentacles are spread.
+    tilt: u8 = 0
+    roll: u8 = 0
+    spread: u8 = 0
     /// What the mob is at, and how far in that it is, in 256 steps.
     act: i32 = 0
     along: u8 = 0
@@ -452,6 +477,7 @@ pub struct Likeness {
     mobs: SortedMap<i32, Body>
     pub fleet: Fleet
     flights: Flights
+    hung: Hung
     /// Those the client knows as another mob behind their parts (`Likenesses.disguise`).
     others: Set<i32>
     /// By the entity type: which look each entry of the server's registry stands for (`Likenesses.lists`).
@@ -497,8 +523,20 @@ struct Shown {
     worn: bool
 }
 
+// Whether two looks of a mob are the same parts in the same places. What stays as it is when the mob is hurt has to be the same one too, and what is inside a cube is as
+// large as that is.
+fn are_alike(a: List<Shown>, b: List<Shown>) -> bool {
+    if a.len() != b.len() { return false }
+    for (i, p) in a.enumerate() {
+        let q = b[i]
+        if p.number == INSIDE or q.number == INSIDE { return false }
+        if p.id != q.id or p.shape != q.shape or p.bone != q.bone or p.by != q.by or p.worn != q.worn or (p.worn and p.number != q.number) { return false }
+    }
+    return true
+}
+
 impl Likeness {
-    pub fn new() -> Likeness { return Likeness { mobs: SortedMap<i32, Body>(), others: Set<i32>(), fleet: Fleet.new(), flights: Flights.new(), entries: SortedMap<i32, List<i32>>(), next: MOB_IDS.0 } }
+    pub fn new() -> Likeness { return Likeness { mobs: SortedMap<i32, Body>(), others: Set<i32>(), fleet: Fleet.new(), flights: Flights.new(), hung: Hung.new(), entries: SortedMap<i32, List<i32>>(), next: MOB_IDS.0 } }
 
     /// The client has a pack with `looks` now, or none, but may get one `later`. At most `most` mobs are shown.
     pub fn wear(mut self, looks: own List<Mob>, how: How, most: usize, later: bool = false) {
@@ -538,6 +576,7 @@ impl Likeness {
         self.mobs.clear()
         self.fleet.clear()
         self.flights.clear()
+        self.hung.clear()
         self.others.clear()
     }
 
@@ -557,11 +596,12 @@ impl Likeness {
     pub fn starts(mut self, now: i64) {
         self.fleet.tick = now
         self.flights.tick = now
+        self.hung.tick = now
         if self.mobs.is_empty() { self.now = now }
     }
 
     /// Whether `beat` has something to do at `now`.
-    pub fn due(self, now: i64) -> bool { return self.anew or (now != self.now and not (self.mobs.is_empty() and self.fleet.is_empty() and self.flights.is_empty()) and not self.looks.is_empty()) }
+    pub fn due(self, now: i64) -> bool { return self.anew or (now != self.now and not (self.mobs.is_empty() and self.fleet.is_empty() and self.flights.is_empty() and self.hung.is_empty()) and not self.looks.is_empty()) }
 
     /// The player is at the place `r` is at.
     pub fn stands(mut self, r: mut Reader) ! WireError { self.eye = some(Vec { x: try r.f64(), y: try r.f64(), z: try r.f64() }) }
@@ -577,6 +617,12 @@ impl Likeness {
 
     // The number of the first model of the wind charges, for `charges`. Both kinds have the same.
     fn air(self, its: Charges) -> i32? {
+        let at = self.looks.position(|l| its.has(l.kind)) else return none
+        return some(self.looks[at].layers[0].number)
+    }
+
+    // The number of the first model of what hangs over a spawner, for `omens`.
+    fn over(self, its: Omens) -> i32? {
         let at = self.looks.position(|l| its.has(l.kind)) else return none
         return some(self.looks[at].layers[0].number)
     }
@@ -659,7 +705,7 @@ impl Likeness {
     fn hovers(self, b: Body) -> bool {
         let look = b.look else return false
         let shape = self.looks[look].layers[0].shape
-        return b.first != 0 and (self.sheets[shape].walk.clock > 0.0 or (self.sheets[shape].acts.len() >= usize.wrap(RESTING) and not b.still))
+        return b.first != 0 and (b.swims != none or self.sheets[shape].walk.clock > 0.0 or (self.sheets[shape].acts.len() >= usize.wrap(RESTING) and not b.still))
     }
 
     // How far a mob is from the player, times itself.
@@ -675,7 +721,7 @@ impl Likeness {
     // How many ticks pass between two turns of a mob's parts on armor stands.
     fn every(self, b: Body) -> i64 {
         let far = self.far(b)
-        return if far < CLOSE * CLOSE and b.nearer < CLOSEST { 1 } else if far < 4.0 * CLOSE * CLOSE { 2 } else { 3 }
+        return if far < CLOSE * CLOSE and b.nearer < (if b.swims != none { CLOSEST_SQUIDS } else { CLOSEST }) { 1 } else if far < 4.0 * CLOSE * CLOSE { 2 } else { 3 }
     }
 
     // The layers of a mob as it is shown: its own with how they fit what it wears, and those of that. None before the host has read the sheets, which every layer has its shape
@@ -753,7 +799,7 @@ impl Likeness {
         for l in self.looks[look].layers { n += self.shown_of(l) }
         for g in b.wears.of(self.looks[look].gear) { for l in self.looks[look].gear[g].layers { n += self.shown_of(l) } }
         n += b.hands.len()
-        return if self.sheets[self.looks[look].layers[0].shape].walk.clock > 0.0 { 2 * n } else { n }
+        return if b.swims != none or self.sheets[self.looks[look].layers[0].shape].walk.clock > 0.0 { 2 * n } else { n }
     }
 
     fn shown_of(self, l: Layer) -> usize { return self.sheets[l.shape].bones.count(|bone| not bone.is_empty()) }
@@ -865,6 +911,7 @@ pub fn likenesses(client: i32, server: i32, packets: List<str>, back: List<str>,
         strings: strings,
         boats: rowed,
         charges: charges(client, packets),
+        omens: omens(client, packets),
         steers: place(back, "vehicle_move"),
         asks: place(packets, "keep_alive"),
         answers: place(back, "keep_alive"),
@@ -916,7 +963,8 @@ impl Likenesses {
     /// Whether `follow` has to see packet `id` now.
     pub fn watches(self, m: Likeness, id: i32) -> bool {
         if id == self.asks { return self.boats != none and not m.is_idle() }
-        if let its = self.charges { if its.watches(m.flights, id) { return true } }
+        if m.flights.aloft or id == self.spawn { if let its = self.charges { if its.watches(m.flights, id) { return true } } }
+        if m.hung.aloft or id == self.spawn { if let its = self.omens { if its.watches(m.hung, id) { return true } } }
         if m.mobs.is_empty() { return if m.refused { false } else if let its = self.boats { its.watches(m.fleet, id) } else { id == self.spawn or id == self.login } }
         return id == self.look or id == self.head or self.moves.has(id) or id == self.metadata or id == self.equipment or id == self.spawn or id == self.removed or id == self.riders or id == self.event or id == self.hurt or id == self.login or id == self.respawn or (id == self.clock and m.awaits)
     }
@@ -951,6 +999,12 @@ impl Likenesses {
             if its.watches(m.flights, id) {
                 if let other = its.follow(mut m.flights, id, goes, mut behind) { goes = other }
                 if not m.flights.is_empty() { m.restless = true }
+            }
+        }
+        if let its = self.omens {
+            if its.watches(m.hung, id) {
+                if let other = its.follow(self.items, mut m.hung, id, goes, mut behind) { goes = other }
+                if not m.hung.is_empty() { m.restless = true }
             }
         }
         return (goes, behind)
@@ -1081,7 +1135,9 @@ impl Likenesses {
             return none
         }
         if id == self.event {
-            if (try r.i8()) != DIES or b.dead { return none }
+            let what = try r.i8()
+            if what == STROKES { if let s = mut b.swims { s.stroke = 0.0 } }
+            if what != DIES or b.dead { return none }
             b.dead = true
             b.died = now
             if b.first != 0 {
@@ -1111,6 +1167,14 @@ impl Likenesses {
                 r.seek(0usize)
                 leaps(mut b, self.is_grounded(id, r.rest(), from))
             }
+            if let s = mut b.swims {
+                if self.moves.has(id) {
+                    s.along = if far > 8.0 { Vec() } else { Vec { x: x, y: to.1 - was.y, z: z } }
+                    s.until = now + 2 * PACE
+                    r.seek(0usize)
+                    s.ashore = self.is_grounded(id, r.rest(), from)
+                }
+            }
             if self.moves.has(id) {
                 r.seek(from)
                 if b.at != was {
@@ -1136,6 +1200,7 @@ impl Likenesses {
             r.seek(0usize)
         }
         if self.is_like(b, LIKE_A_CUSHION) { lies(mut b) }
+        if b.swims != none { has_no_head(mut b) }
         if self.client < DISPLAYS {
             if b.head != b.puppet.head.to { b.puppet.head.aims(b.head) }
             if b.pitch != b.puppet.pitch.to { b.puppet.pitch.aims(b.pitch) }
@@ -1315,8 +1380,12 @@ impl Likenesses {
         let pitch = f64(angle_to_degrees(try r.u8()))
         let yaw = f64(angle_to_degrees(try r.u8()))
         let head = f64(angle_to_degrees(try r.u8()))
-        var b = Body { kind: kind, outgrown: its.outgrown, variant: its.usual, coat: its.usual, dye: its.dye.1, look: m.look_of(kind, its.usual, false), at: at, base: (at.x, at.y, at.z), yaw: yaw, head: head, pitch: pitch, body: yaw, held: head, since: m.now, acts_from: m.now, came: m.now, near: m.mobs.len() < m.most }
+        var b = Body { kind: kind, large: MOBS[usize.wrap(kind)].0 == "happy_ghast", outgrown: its.outgrown, variant: its.usual, coat: its.usual, dye: its.dye.1, look: m.look_of(kind, its.usual, false), at: at, base: (at.x, at.y, at.z), yaw: yaw, head: head, pitch: pitch, body: yaw, held: head, since: m.now, acts_from: m.now, came: m.now, near: m.mobs.len() < m.most }
         if its.like == LIKE_A_CUSHION { lies(mut b) }
+        if its.like == LIKE_A_SQUID {
+            b.swims = some(Swim {})
+            has_no_head(mut b)
+        }
         m.mobs.insert(mob, b)
     }
 
@@ -1328,7 +1397,9 @@ impl Likenesses {
         if let its_own = m.mobs.remove(mount) {
             var its = its_own
             // The first of them steers, and the others go where the server says. So does the first where the server moves the mob for this client.
-            its.ridden = not riders.is_empty() and riders[0] == m.me and not STEERED.contains(MOBS[usize.wrap(its.kind)].0) and not self.is_like(its, LIKE_A_CUSHION)
+            // And who sits on one that is four blocks wide looks down past the armor stand in its middle, and a game draws none that is out of sight.
+            let name = MOBS[usize.wrap(its.kind)].0
+            its.ridden = (not riders.is_empty() and riders[0] == m.me and not STEERED.contains(name) and not self.is_like(its, LIKE_A_CUSHION)) or (self.client < DISPLAYS and its.large and riders.contains(m.me))
             let (before, first) = (its.mounted, its.first)
             its.mounted = not riders.is_empty()
             self.settle(mut m, mount, mut its, mut behind)
@@ -1356,12 +1427,14 @@ impl Likenesses {
         if b.ends != 0 { m.awaits = true }
         let shown = b.first != 0
         let look = if variant != b.variant or baby != b.baby { m.look_of(b.kind, b.variant, b.baby) } else { b.look }
+        let called = named != b.named or name != b.name
         // Another look, and a name, are rare enough for all of it to be shown anew. What goes is what it had until now.
-        if shown and (look != b.look or named != b.named or name != b.name or dye != b.dye) {
-            let called = b.name.copy()
+        if shown and (called or dye != b.dye or not self.alters(m, mut b, look, mut behind)) {
+            let (red, is_called) = (b.red, b.name.copy())
             b.name = name.copy()
             self.hide(m, mob, mut b, mut behind)
-            b.name = called
+            b.name = is_called
+            b.red = red
         }
         b.look = look
         self.settle(mut m, mob, mut b, mut behind)
@@ -1374,6 +1447,40 @@ impl Likenesses {
         var bytes = r.rest()
         bytes[its_flags] = self.unseen(b.flags)
         return some(bytes)
+    }
+
+    // Has a mob look as `look` says from now on, with the parts it is shown by, if that look has the same ones in the same places. A squid that glows is dark from the
+    // moment it is hit, so it has to turn red then, and to fall if that was its end.
+    fn alters(self, m: Likeness, b: mut Body, look: usize?, out: mut List<Drawn>) -> bool {
+        if look == b.look { return true }
+        let to = look else return false
+        if b.first == 0 or not b.left.is_empty() { return false }
+        let (were, before, wore) = (m.parts(b), b.look, b.gear.copy())
+        b.look = look
+        b.gear = b.wears.of(m.looks[to].gear)
+        let are = m.parts(b)
+        if not are_alike(were, are) {
+            b.look = before
+            b.gear = wore
+            return false
+        }
+        for (i, p) in are.enumerate() {
+            if p.shines == were[i].shines { continue }
+            if self.client < DISPLAYS {
+                let bones = m.sheets[p.shape].bones.copy()
+                self.strings.light(mut b.puppet, p.id, p.shines, is_thin(bones[p.bone], joints(bones)[p.bone], self.client >= LIT_BY_BOX), mut out)
+                continue
+            }
+            var w = Writer.new()
+            w.varint(p.id)
+            w.u8(BRIGHTNESS)
+            w.varint(INT)
+            w.varint(if p.shines { BRIGHT } else { AS_IT_IS })
+            w.u8(END)
+            out.push(told(SHINES + (if p.shines { 1 } else { 0 }), self.metadata, w, [number(0usize), NONE, NONE]))
+        }
+        self.color(m, b, b.red != 0 or b.dead, mut out)
+        return true
     }
 
     // The server says what time it is, after which some mobs look as they did before, such as a wolf that isn't angry any more: it says nothing else of that.
@@ -1389,7 +1496,7 @@ impl Likenesses {
                 b.ends = 0
                 self.looks_as(m, mut b)
                 let look = m.look_of(b.kind, b.variant, b.baby)
-                if look != b.look {
+                if not self.alters(m, mut b, look, mut behind) {
                     if b.first != 0 { self.hide(m, id, mut b, mut behind) }
                     b.look = look
                     self.settle(mut m, id, mut b, mut behind)
@@ -1438,7 +1545,8 @@ impl Likenesses {
                 if entry.index == its.dye.0 { b.dye = i32.wrap(told_so) & (DYES - 1) }
                 for (i, s) in its.states.enumerate() {
                     if s.0 != entry.index { continue }
-                    let holds = match s.1 { HAS_BIT => told_so & i64(s.2) != 0, IS_NUMBER => told_so == i64(s.2), _ => told_so > 0 }
+                    // The last is a time that is still to come, or more than a number.
+                    let holds = match s.1 { HAS_BIT => told_so & i64(s.2) != 0, IS_NUMBER => told_so == i64(s.2), _ => told_so > i64(s.2) }
                     b.states[i] = if holds { s.3 } else { 0 }
                     if s.1 == UNTIL { b.ends = if holds { told_so } else { 0 } }
                 }
@@ -1481,11 +1589,13 @@ impl Likenesses {
         m.restless = false
         for id in m.ids() {
             var b = m.mobs.remove(id) else continue
+            b.under = self.client < DISPLAYS and carries(b, m.eye)
             self.settle(mut m, id, mut b, mut out)
             if let its = self.says[usize.wrap(b.kind)] {
                 for _ in 0..(if b.first != 0 { ticks } else { 0 }) {
                     stride(mut b, its.strides, now)
                     spring(mut b)
+                    if let s = mut b.swims { s.strokes(now) }
                 }
             }
             if b.first != 0 and not b.dead {
@@ -1509,9 +1619,17 @@ impl Likenesses {
             if m.fleet.restless { m.restless = true }
         }
         if let its = self.charges {
-            if anew { its.renews(mut m.flights, m.air(its), m.how, mut out) }
+            // Who sees armor stands nobody else sees gets the stand-ins.
+            if anew { its.renews(mut m.flights, if m.haunted and self.client < DISPLAYS { none } else { m.air(its) }, m.how, mut out) }
             its.beat(mut m.flights, now, mut out)
             if not m.flights.is_empty() { m.restless = true }
+        }
+        if let its = self.omens {
+            if anew { its.renews(mut m.hung, if m.haunted { none } else { m.over(its) }, m.how, mut out) }
+            if not m.hung.is_empty() {
+                its.beat(mut m.hung, now, m.eye, mut out)
+                m.restless = true
+            }
         }
         return out
     }
@@ -1543,7 +1661,7 @@ impl Likenesses {
 
     // Shows a mob as it is, or as its stand-in, if it is the other now.
     fn settle(self, m: mut Likeness, id: i32, b: mut Body, out: mut List<Drawn>) {
-        let can = b.look != none and not m.haunted and b.known and b.near and b.on == none and not b.lost and not b.ridden and b.flags & INVISIBLE == 0 and not m.sheets.is_empty()
+        let can = b.look != none and not m.haunted and b.known and b.near and b.on == none and not b.lost and not b.ridden and not b.under and b.flags & INVISIBLE == 0 and not m.sheets.is_empty()
         if can and b.first == 0 and not b.dead { self.show(mut m, id, mut b, mut out) }
         if not can and b.first != 0 { self.hide(m, id, mut b, mut out) }
     }
@@ -1567,7 +1685,7 @@ impl Likenesses {
         b.gear = b.wears.of(m.looks[look].gear)
         b.hands = self.hands(m, b)
         let veil = if self.client >= BY_HASH and self.client < SORTED { self.half_of(b.kind) } else { none }
-        if m.next > CHARGE_IDS.0 - m.count(b) * (if veil != none { APART } else { 1 }) { m.next = MOB_IDS.0 }
+        if m.next > OMEN_IDS.0 - m.count(b) * (if veil != none { APART } else { 1 }) { m.next = MOB_IDS.0 }
         b.first = m.next
         b.numbers = []
         if let layer = veil {
@@ -1652,6 +1770,7 @@ impl Likenesses {
         out.push(told(SEATS, self.riders, w, [number(0usize), ids(ID), NONE]))
         if self.client >= TURNS { self.face(m.drawn(b), b.carrier, b.said.body, mut out) }
         if b.flags & GLOWS != 0 { self.glow(m, b, mut out) }
+        if b.red > m.now { self.color(m, b, true, mut out) }
     }
 
     // Which layer of a mob one sees half through, if there is one.
@@ -1709,7 +1828,7 @@ impl Likenesses {
         let (strength, phase) = legs(b, m.sheets[m.looks[look].layers[0].shape].walk, m.now, ahead)
         let (head, pitch) = if ahead > 0 { (b.head - b.body, b.pitch) } else { (b.puppet.head.shown() - b.puppet.faces.shown(), b.puppet.pitch.shown()) }
         let (act, along) = m.act_of(b, ahead)
-        return Stance { head: way(head), pitch: pitch, strength: f64(strength) / 100.0, phase: f64(phase) / 256.0, arms: self.arms_of(b), mounted: b.mounted, act: act, along: f64(along) / 256.0 }
+        return Stance { head: way(head), pitch: pitch, strength: f64(strength) / 100.0, phase: f64(phase) / 256.0, arms: self.arms_of(b), mounted: b.mounted, swims: swim_of(b, m.now, ahead), act: act, along: f64(along) / 256.0 }
     }
 
     // Tells the armor stands of a mob where they are to be in three ticks, if that is another place. One that falls over goes around its feet and not straight, so its
@@ -1817,8 +1936,8 @@ impl Likenesses {
         if self.client < DISPLAYS and b.dressed != 0 { return }
         for p in m.parts(b) {
             if p.number == INSIDE or (p.worn and self.client >= DISPLAYS) { continue }
-            // What shines stays as it is, and so does what a mob wears.
-            let reddens = red and not p.shines and not p.worn
+            // Eyes that shine stay as they are, and so does what a mob wears. A glow squid shines all over, and has models in red.
+            let reddens = red and not p.worn and (not p.shines or p.red != 0)
             // One without models for that has its color mixed.
             let model = if reddens and p.red != 0 { p.red } else { p.number }
             let mixes = reddens and p.red == 0
@@ -1867,6 +1986,11 @@ impl Likenesses {
         var after_this = said(b, swing, phase, self.arms_of(b))
         after_this.taller = if steps { taller(b) } else { b.said.taller }
         let before = b.said
+        let swims = b.swims != none and steps
+        let swim = swim_of(b, m.now, TICKS)
+        after_this.tilt = if swims { degrees_to_angle(f32.nearest(swim.tilt)) } else { before.tilt }
+        after_this.roll = if swims { degrees_to_angle(f32.nearest(swim.roll)) } else { before.roll }
+        after_this.spread = if swims { degrees_to_angle(f32.nearest(swim.spread)) } else { before.spread }
         let (act, along) = if steps { m.act_of(b, TICKS) } else { (before.act, before.along) }
         after_this.act = act
         after_this.along = along
@@ -1876,12 +2000,12 @@ impl Likenesses {
         // Arms that aim go with the head.
         let arms = after_this.arms != before.arms or (looks and after_this.arms == AIMING)
         let springs = after_this.taller != before.taller
-        if after_this.body == before.body and not looks and not swings and not arms and not springs and not acts { return }
+        if after_this.body == before.body and not looks and not swings and not arms and not springs and not swims and not acts { return }
         b.said = after_this
-        if swings or springs or acts { b.stepped = m.now }
+        if swings or springs or swims or acts { b.stepped = m.now }
         let turns = after_this.body != before.body
         if turns and self.client >= TURNS { self.face(m.drawn(b), b.carrier, after_this.body, mut out) }
-        let all = springs or acts or (turns and self.client < TURNS)
+        let all = springs or swims or acts or (turns and self.client < TURNS)
         if all or looks or swings or arms { self.pose(m, b, TICKS, all, looks, swings, arms, mut out) }
         if springs { self.stretch(m, b, mut out) }
     }
@@ -1970,13 +2094,16 @@ impl Likenesses {
         // What the whole mob is turned by: its way where the display isn't, and over if it is dead.
         var whole: [f64; 4] = [0.0, 0.0, 0.0, 1.0]
         if self.client < TURNS { whole = around(1, -f64(angle_to_degrees(b.said.body)) * PI / 180.0) }
-        if b.dead { whole = after(whole, around(2, -PI / 2.0)) }
-        return held(sheet, whole, Stance { head: f64(angle_to_degrees(b.said.head)), pitch: f64(angle_to_degrees(b.said.pitch)), strength: f64(b.said.swing) / 100.0, phase: f64(b.said.phase) / 256.0, arms: b.said.arms, mounted: b.mounted, act: b.said.act, along: f64(b.said.along) / 256.0 }, fit)
+        if b.dead and b.swims == none { whole = after(whole, around(2, -PI / 2.0)) }
+        let swims = Swim { tilt: f64(angle_to_degrees(b.said.tilt)), roll: f64(angle_to_degrees(b.said.roll)), spread: f64(angle_to_degrees(b.said.spread)) }
+        let (all, middle) = afloat(b, whole, swims)
+        return held(sheet, all, middle, Stance { swims: swims, head: f64(angle_to_degrees(b.said.head)), pitch: f64(angle_to_degrees(b.said.pitch)), strength: f64(b.said.swing) / 100.0, phase: f64(b.said.phase) / 256.0, arms: b.said.arms, mounted: b.mounted, act: b.said.act, along: f64(b.said.along) / 256.0 }, fit)
     }
 }
 
 // Where each bone of a mob that holds itself as `s` is from the mob's feet, and how it is turned, with the whole mob turned by `whole` and as large as `fit` says.
-fn held(sheet: Sheet, whole: [f64; 4], s: Stance, fit: Fit) -> List<([f64; 4], Vec)> {
+// All of it is moved by `moved` once it is turned.
+fn held(sheet: Sheet, whole: [f64; 4], moved: Vec, s: Stance, fit: Fit) -> List<([f64; 4], Vec)> {
     var out = List<([f64; 4], Vec)>()
     let head = -s.head * PI / 180.0
     let pitch = s.pitch * PI / 180.0
@@ -1984,7 +2111,7 @@ fn held(sheet: Sheet, whole: [f64; 4], s: Stance, fit: Fit) -> List<([f64; 4], V
     let walks = sheet.walk.round > 0.0
     let swing = if walks { 0.0 } else { strength }
     for (i, bone) in sheet.bones.enumerate() {
-        let (on, from) = if i == 0 { (whole, Vec()) } else { out[bone.on] }
+        let (on, from) = if i == 0 { (whole, moved) } else { out[bone.on] }
         var (angles, joined) = (bone.turn, bone.at)
         match bone.role {
             // One that admires something looks at that.
@@ -2029,6 +2156,7 @@ fn held(sheet: Sheet, whole: [f64; 4], s: Stance, fit: Fit) -> List<([f64; 4], V
                 angles[0] = GOGGLES_BACK
                 joined = Vec { x: joined.x, y: joined.y + GOGGLES_UP, z: joined.z }
             },
+            Role.Tentacle => angles[0] += s.swims.spread * PI / 180.0,
             Role.Still => {},
         }
         // Arms that hold something don't go with the steps.
@@ -2087,8 +2215,9 @@ fn stood(m: Likeness, b: Body, at: Vec, whole: [f64; 4], s: Stance) -> (List<[f6
     let look = b.look else return (turns, places)
     // What holds the thing in its right hand, and the left arm.
     var arms: [([f64; 4], Vec)?; 2] = [none, none]
+    let (all, middle) = afloat(b, whole, s.swims)
     for (l, fit) in m.layers(b) {
-        let poses = held(m.sheets[l.shape], whole, s, fit ?? Fit {})
+        let poses = held(m.sheets[l.shape], all, middle, s, fit ?? Fit {})
         for (i, bone) in m.sheets[l.shape].bones.enumerate() {
             if is_right_hand(bone.role, s.arms) { arms[0] = some(poses[i]) }
             if bone.role == Role.Arm { arms[1] = some(poses[i]) }
@@ -2124,9 +2253,9 @@ fn stood(m: Likeness, b: Body, at: Vec, whole: [f64; 4], s: Stance) -> (List<[f6
     return (turns, places)
 }
 
-// How a mob lies that has been dead for `more` ticks more than now (`LivingEntityRenderer.setupRotations`).
+// How a mob lies that has been dead for `more` ticks more than now (`LivingEntityRenderer.setupRotations`). A squid doesn't fall over.
 fn fallen(m: Likeness, b: Body, more: f64) -> [f64; 4] {
-    if not b.dead { return around(2, 0.0) }
+    if not b.dead or b.swims != none { return around(2, 0.0) }
     return around(2, -((f64.nearest(m.now - b.died) + more) / 20.0 * 1.6).max(0.0).min(1.0).sqrt() * PI / 2.0)
 }
 
@@ -2210,8 +2339,95 @@ fn lies(b: mut Body) {
     b.pitch = 0.0
 }
 
+// A squid looks the way it swims, and nothing of it looks elsewhere.
+fn has_no_head(b: mut Body) {
+    b.body = b.yaw
+    b.head = b.yaw
+    b.held = b.yaw
+    b.pitch = 0.0
+}
+
+/// How a squid swims (`Squid.aiStep`): with strokes, its body tilted to where it goes, and turning around itself.
+struct Swim {
+    /// How far it is in its stroke. The first half of that is the stroke itself.
+    stroke: f64 = 0.0
+    /// How far its tentacles are spread, how far it is tilted from upright and turned around itself, and how fast it turns, in degrees.
+    spread: f64 = 0.0
+    tilt: f64 = 0.0
+    roll: f64 = 0.0
+    spin: f64 = 0.0
+    /// Its last step, until when it is on that, and whether it ended on the ground.
+    along: Vec = Vec { x: 0.0, y: 0.0, z: 0.0 }
+    until: i64 = 0
+    ashore: bool = false
+}
+
+/// How far a stroke goes on in a tick. Each squid has its own number for that, by its ID, and all of them are close to this one.
+const STROKE: f64 = 0.116
+/// How far tentacles are spread at most, in degrees.
+const SPREAD: f64 = 45.0
+
+impl Swim {
+    fn is_like(self, b: Swim) -> bool { return way(self.tilt - b.tilt).abs() < DRIFTS and way(self.roll - b.roll).abs() < DRIFTS and (self.spread - b.spread).abs() < DRIFTS }
+
+    // One tick of it.
+    fn strokes(mut self, now: i64) {
+        self.stroke = (self.stroke + STROKE).min(2.0 * PI)
+        let along = if now <= self.until { self.along } else { Vec() }
+        let level = (along.x * along.x + along.z * along.z).sqrt()
+        // One in the water goes sideways too, also over the ground.
+        if self.ashore and level < 0.001 {
+            self.spread = sin(self.stroke).abs() * SPREAD
+            self.tilt += (-90.0 - self.tilt) * 0.02
+            return
+        }
+        if self.stroke < PI {
+            let part = self.stroke / PI
+            self.spread = sin(part * part * PI) * SPREAD
+            self.spin = if part > 0.75 { 1.0 } else { self.spin * 0.8 }
+        } else {
+            self.spread = 0.0
+            self.spin *= 0.99
+        }
+        self.roll = way(self.roll + PI * self.spin * 1.5)
+        self.tilt += (-atan2(level, along.y) * 180.0 / PI - self.tilt) * 0.1
+    }
+}
+
+// How a squid will swim when `ahead` ticks have passed.
+fn swim_of(b: Body, now: i64, ahead: i32) -> Swim {
+    var s = b.swims else return Swim {}
+    for i in 0..ahead { s.strokes(now + i64(i)) }
+    return s
+}
+
+// How a mob that is turned by `whole` is turned with its tilt, and how far it is moved then. A squid turns around a point half a block up, which is in its body, and a small one half as high up
+// (`SquidRenderer.setupRotations`).
+fn afloat(b: Body, whole: [f64; 4], s: Swim) -> ([f64; 4], Vec) {
+    if b.swims == none { return (whole, Vec()) }
+    let all = after(whole, after(around(0, -s.tilt * PI / 180.0), around(1, s.roll * PI / 180.0)))
+    let down = turned(all, Vec { x: 0.0, y: if b.baby { -0.6 } else { -1.2 }, z: 0.0 })
+    return (all, Vec { x: down.x, y: down.y + (if b.baby { 0.25 } else { 0.5 }), z: down.z })
+}
+
+// Whether a player at `feet` stands on a mob, or did so and is still close to its edge. They look past the armor stand in its middle, as one who rides does.
+fn carries(b: Body, feet: Vec?) -> bool {
+    let at = feet else return false
+    if not b.large or b.baby { return false }
+    let (reach, up) = (if b.under { 2.8 } else { 2.3 }, at.y - b.at.y)
+    return (at.x - b.at.x).abs() < reach and (at.z - b.at.z).abs() < reach and up > 3.5 and up < (if b.under { 7.0 } else { 5.5 })
+}
+
 // How a mob's body stands while it looks around: `BodyRotationControl` in the jar, once a tick.
 fn face_ahead(b: mut Body, now: i64) {
+    // A happy ghast turns as a whole while somebody rides (`HappyGhastBodyRotationControl.clientTick`).
+    if b.large and b.mounted {
+        b.head = b.yaw
+        b.body = b.yaw
+        b.held = b.yaw
+        b.since = now
+        return
+    }
     if now < b.until {
         b.body = b.yaw
         b.held = b.head

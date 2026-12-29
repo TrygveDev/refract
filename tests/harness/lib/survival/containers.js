@@ -1,7 +1,7 @@
 // What the container stages share: opening a window, reading what it shows against what the server
 // has, and clicking in it.
 import { serverStack } from './server.js'
-import { clientStack, describe, stackProblems } from './items.js'
+import { clientStack, describe, seenAs, stackProblems } from './items.js'
 import { component, languageOf, plainText, rawKeys } from './text.js'
 import { spot } from './context.js'
 
@@ -190,7 +190,7 @@ export async function containerDiff (ctx, screen, parts, hide = []) {
 }
 
 const show = (ctx, raw) => { const s = clientStack(ctx.protocol, raw); return s ? `${s.count} ${s.name ?? s.id}` : 'nothing' }
-const picture = (ctx, screen) => [...screen.view().map(s => show(ctx, s)), show(ctx, ctx.client.cursor())]
+const picture = (ctx, screen) => [...screen.view(), ctx.client.cursor()].map(s => ({ is: show(ctx, s), looks: seenAs(ctx.protocol, s) }))
 
 /**
  * Does something in a window, then waits until the client and the server agree. `exact` also asks
@@ -207,8 +207,8 @@ export async function act (ctx, what, screen, parts, fn, { hide, exact = true, m
   for (const d of diff) ctx.problem(`${what}: ${d}`)
   if (exact && !diff.length) {
     const got = picture(ctx, screen)
-    const n = got.findIndex((s, i) => s !== want[i])
-    if (n >= 0) ctx.problem(`${what}: the client showed ${want[n]} ${n === got.length - 1 ? 'on the cursor' : `in window slot ${n}`}, and the server left ${got[n]}`)
+    const n = got.findIndex((s, i) => s.looks !== want[i].looks)
+    if (n >= 0) ctx.problem(`${what}: the client showed ${want[n].is} ${n === got.length - 1 ? 'on the cursor' : `in window slot ${n}`}, and the server left ${got[n].is}`)
   }
   return !diff.length
 }

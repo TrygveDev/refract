@@ -21,6 +21,7 @@ node tools/blocks/solid.mjs                       # engine/gen/solid.calx, from 
 node tools/blocks/breaks.mjs <folder>             # engine/gen/breaks.calx, or with --check whether it is up to date
 node tools/blocks/shelved.mjs                     # engine/gen/shelved.calx, or with --check whether it is up to date
 node tools/blocks/met.mjs                         # met.json, how often players meet each block, or with --check whether it is up to date
+node tools/blocks/again.mjs                       # again.json, from the games of 1.14.4 to 1.21.11, or with --check whether it is up to date
 node tools/blocks/colors.mjs                      # how far the color of each stand-in is off, and which would be closer
 ```
 
@@ -66,6 +67,12 @@ engine compares the server's block with the one the client is shown while it run
 digs a block, and a stand-in is in those of what it stands for, so run it again after a change of the stand-ins and for a new version
 of the game. `tests/harness/bin/tags.js` says when the table has other tools than the tags. The table still counts "too early" and "too slow" by what the client does by
 itself, without the help.
+
+## What goes several times in one place
+
+`again.mjs` asks the games themselves (`PlacedAgain.java`) which of their blocks take another of the same where they stand, as a candle or pink petals do, and which block each item puts down. Beside that `again.json` has how
+many states of each block a pack could draw something else on. `tests/harness/lib/item-acts.js` works out from it which newer items no older game can put down as they are, such as wildflowers, and those leave the count of
+[COMPATIBILITY](../../docs/COMPATIBILITY.md#what-isnt-counted). Run it again for a new version of the game and after a change of `tools/textures/carriers.js`. It takes about 20 seconds.
 
 ## What a middle click gives
 

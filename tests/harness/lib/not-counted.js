@@ -4,42 +4,74 @@
 // A block is here only by proof: a program has gone through every block of that game and found none that is nearer than the one a player gets, or only such as players meet
 // themselves, which a pack would make wrong and a display wouldn't hide (`allItCan` in `block-acts.js`). So one leaves this list by itself when a change makes more possible.
 // What is hard, costs too much, isn't done yet or is a choice of ours is missing, and so is what is in doubt.
+//
+// An item is here when no item of that game does its work with the pack (`beyond` in `item-acts.js`), and counts by its use when only the size of its stack or its bar can't be right.
+//
+// Of the displays that plugins put up what no entity of that game can bear is here (`display-acts.js`), once we show all the rest. Until then they are missing.
+//
+// Of spears the charge on foot is here. A game slows whoever uses something, unless they ride: it was tried in Mojang's own games
+// (`scenes/slowed-by-what-is-held-up.json`), and so was a server that makes up for it. On a mount they count, and `item-table.js` asks each version how it uses them there.
+import fs from 'node:fs'
+import path from 'node:path'
 import { allItCan, hiddenBest } from './block-acts.js'
 import { grouped } from './block-acts-page.js'
-import { versions } from './item-report.js'
+import { allTheyCan } from './display-acts.js'
+import { beyond, looksAtTheClick } from './item-acts.js'
+import { leftIn, versions } from './item-report.js'
+import { repoRoot } from './paths.js'
 import { PROTOCOLS, RELEASES } from './versions.js'
 
 /** The oldest version that has been gone through. Everything of the newest version still counts on those before it. */
-export const SINCE = 762
+export const SINCE = 477
+
+// What was measured there on ten versions from 1.9.4 to 1.21.10 (run 52429815566): 8.6 to 9.1 blocks in two seconds, 1.7 to 1.8 with something held up, and 6.2 to 9.3 in the half
+// second after letting go at five times the speed.
+const WALKED = { free: 'about 9', slowed: 'less than 2', delay: 100, shot: '6 to 9' }
 
 /**
  * For each protocol what isn't counted under "Use: blocks": `blocks` has by name what its game can't have of each (`allItCan`), and `gone` the names of those of which nothing is
  * left to count. The others count by the rest. `acts` has the blocks that act otherwise (`everyBlock`).
+ * `displays` has under "Mobs" each display that counts by a part, with what of it doesn't. `items` is the same for "Use: items": `left` are those that docs/ITEMS.md has as used another way with the pack, `gone` those of them that leave the count, and `part` those that count by their use.
  */
-export function notCounted (acts) {
+export function notCounted (acts, used = leftIn(fs.readFileSync(path.join(repoRoot(), 'docs/ITEMS.md'), 'utf8'))) {
   return new Map(PROTOCOLS.map(id => {
     const blocks = id >= SINCE && acts.has(id) ? allItCan(id, acts.get(id).keys()) : new Map()
-    return [id, { blocks, gone: [...blocks].filter(([, lacks]) => lacks.both === lacks.of).map(([name]) => name) }]
+    const left = id >= SINCE && used.get(id) || new Map()
+    return [id, { blocks, gone: [...blocks].filter(([, lacks]) => lacks.both === lacks.of).map(([name]) => name), items: { left, ...beyond(id, left) }, displays: allTheyCan(id) }]
   }))
 }
 
-/** What of the block `name` isn't counted, and why: `[what, why]`. The rest is as `nearerOnes` has it: `both` of its states are in `body` and in `outline` too. */
-function said (name, { body, outline, both, of, nearer, other, unfit }) {
+/** The blocks `names` by name, or how many they are if that is more than one reads. The program tells which: `nearerOnes` in `block-acts.js`. */
+const named = names => names.length > 8 ? `${names.length} blocks` : grouped([...names].sort())
+
+/** What of the block `name` isn't counted on `protocol`, and why: `[what, why]`. The rest is as `nearerOnes` has it: `both` of its states are in `body` and in `outline` too. */
+function said (protocol, name, { body, outline, both, hasty, of, nearer, other, unfit }) {
   const parts = [
-    [both, 'All of it', 'No block of that game has its form, neither to bump into nor to aim at.', both === of ? '' : 'Its other states count.'],
-    [outline - both, 'Its outline', 'No block of that game has that outline and is right to bump into as well.', 'What one bumps into counts.'],
-    [body - both, 'What one bumps into', 'No block of that game is right to bump into and has its outline as well.', 'Its outline counts.']
+    [both, 'All of it', 'No block in this version matches both the collision shape and the outline.', both === of ? '' : 'Its other states count.'],
+    [outline - both, 'Its outline', 'No block in this version matches the outline while keeping the right collision shape.', 'The collision shape counts.'],
+    [body - both, 'What one bumps into', 'No block in this version matches the collision shape while keeping the right outline.', 'Its outline counts.'],
+    [both < of && hasty, 'How long it takes to dig', '', body + outline ? '' : 'Both of its shapes count.']
   ].filter(([many]) => many)
   const why = []
   if (nearer.size) {
-    const [who, seen] = hiddenBest(name, [...nearer.keys()].sort())
-    why.push(nearer.size > 1 ? 'Nearer are only blocks that players meet as themselves.' : `Nearer is only \`${who}\`, which players meet as itself.`)
-    why.push(nearer.size > 1 ? `The one a display would hide best is \`${who}\`, and ${Math.floor(seen)} % of it would still be seen.` : `Under a display ${Math.floor(seen)} % of it would still be seen.`)
+    const [who, seen] = hiddenBest(protocol, name, [...nearer.keys()].sort())
+    why.push(nearer.size > 1 ? 'All closer matches are blocks players already see in the world.' : `The only closer match is \`${who}\`. Players already see that block in the world.`)
+    why.push(nearer.size > 1 ? `Laying the real one's picture over it hides \`${who}\` best, but ${Math.floor(seen)} % would still show through.` : `With the real one's picture laid over it, ${Math.floor(seen)} % would still show through.`)
   }
-  if (other.size) why.push(`What has the one is further off in the other than what the block goes as: ${grouped([...other].sort())}.`)
-  if (unfit.size) why.push(`What has it and ${[...new Set(unfit.values())].sort().join(' or ')} isn't nearer: ${grouped([...unfit.keys()].sort())}.`)
+  if (other.size) why.push(`For ${named([...other])}, one shape matches but the other is further off than with the current stand-in.`)
+  if (unfit.size) why.push(`Using ${named([...unfit.keys()])} would change how the block works. Each possible replacement ${[...new Set(unfit.values())].sort().join(' or ')}.`)
+  if (hasty && !nearer.size) why.push('Where it breaks at one click, no block in this version is as near and takes about as long to dig.')
   if (!why.length) why.push(...parts.map(([, , none]) => none))
   return [parts.map(([many, what]) => many === of ? what : `${what}, in ${many} of its ${of} states`).join('. '), [...why, ...parts.map(([, , , rest]) => rest)].filter(Boolean).join(' ')]
+}
+
+const COUNTED = { stack: 'How many go in a slot', wear: 'The bar that shows how worn it is' }
+/** The same of an item: `what` differs with the pack, and it counts by its use if it is in `part`. */
+function saidOf (name, what, part) {
+  if (part) return [what.map(w => COUNTED[w]).join('. '), 'In this version that belongs to the item your game shows, and no item that works the same has it right. Its use counts.']
+  const looks = looksAtTheClick(name)
+  if (looks === 1) return ['All of it', 'What goes down the same way in this version has no look to spare, and nothing else does the same when you click.']
+  return ['All of it', `You can put several in one place. For the first two alone a pack needs ${looks} spare looks of a block that also goes down like that, and no block in this version has them.`]
 }
 
 /** The section of docs/COMPATIBILITY.md that says what isn't counted, how much that is on each version, and why. */
@@ -47,39 +79,65 @@ export function listOf (all) {
   const line = cells => `| ${cells.join(' | ')} |`
   const some = [...all].filter(([id]) => id >= SINCE && id < 778).reverse()
   const counts = []
-  for (const [id, { blocks, gone }] of some) {
-    const cells = [gone.length, blocks.size - gone.length]
+  for (const [id, { blocks, gone, items }] of some) {
+    const cells = [gone.length, blocks.size - gone.length, items.gone.length, items.part.length]
     if (counts.at(-1)?.cells.join() === cells.join()) counts.at(-1).ids.push(id)
     else counts.push({ ids: [id], cells })
   }
-  const same = new Map() // the versions a block is out on for one reason
-  for (const [id, { blocks }] of some) {
-    for (const [name, lacks] of blocks) {
-      const key = [name, ...said(name, lacks)].join('\n')
-      same.set(key, [...same.get(key) ?? [], id])
-    }
+  /** A table of what is out, those together that are for one reason on the same versions. `found` has `[name, what, why]` for each on a protocol. */
+  const table = (head, found, on = some) => {
+    const same = new Map() // the versions one is out on for one reason
+    for (const [id, all] of on) for (const cells of found(all, id)) same.set(cells.join('\n'), [...same.get(cells.join('\n')) ?? [], id])
+    const rows = Map.groupBy(same, ([key, ids]) => [versions(ids), ...key.split('\n').slice(1)].join('\n'))
+    return [
+      line([head, 'Versions', 'Not counted', 'Why']), '|---|---|---|---|',
+      ...[...rows].map(([key, found]) => ({ key, names: found.map(([key]) => key.split('\n')[0]), newest: Math.max(...found[0][1]) })).sort((a, b) => b.newest - a.newest)
+        .map(({ key, names }) => line([grouped(names), ...key.split('\n')])), ''
+    ]
   }
-  const rows = Map.groupBy(same, ([key, ids]) => [versions(ids), ...key.split('\n').slice(1)].join('\n'))
   const oldest = RELEASES.get(SINCE)[0]
+  // These were gone through on every version that has none.
+  const displays = [...all].filter(([, all]) => all.displays.size).reverse()
   return [
     '## What isn\'t counted', '',
-    '**100 % is everything that version\'s game can do.** What a game can\'t have, whatever a server sends and whatever pack it takes, isn\'t counted there. It is taken out of the number of things and out of',
-    'those that are right, and is still told of under [what works differently](#what-works-differently) if a player notices it. Where a game can have a part of it, that part counts.', '',
-    'Nobody picks these by hand. They are blocks with another form than that game can show, to bump into or to aim at. The game takes the form from the block it is shown, a pack can\'t change it, and nothing else a',
-    'server sends can be dug. A program goes through every block of that game (`tests/harness/lib/not-counted.js`). A block is here when that finds nothing nearer than what the player gets, or only what players meet',
-    'as itself. A pack that lent that would make a real block wrong, and under a display it would still be seen.',
-    'So a block leaves this list by itself when more becomes possible. How near its stand-in comes isn\'t counted. That could be nearer for some, such as a copper golem statue, but never right.', '',
-    '**Still counted as missing** is all that could be done and isn\'t: what is hard, what would cost more than it gives, what is a choice of ours, what nobody has tried, and what is in doubt. For example:', '',
-    '- A block that one walks through and that is solid on 26.4.1, or the other way round, or that breaks too soon, whatever its form. That game has blocks for it. A shelf mushroom on 26.2 is one.',
-    '- Wildflowers on 1.21.4. A display of them would hide pink petals, which have their outline. But a field of them would be hundreds of displays, which are only there up close.',
-    '- A spear on 1.21.10. That game slows who walks and uses an item to a fifth of their speed, so on foot it can\'t be told that the spear is raised. On a horse it could.',
-    '- The music discs some versions lack. They would make the join longer.', '',
-    ...PROTOCOLS[0] < SINCE ? [`This is gone through from the newest version down. Before ${oldest} nothing has been taken out yet.`, ''] : [],
-    line(['Version', 'Blocks not counted', 'Blocks counted by a part']), '|---|---:|---:|',
+    '**100 % means everything that version can do.** We exclude only what the game cannot do with any server or resource pack.',
+    'We remove it from both sides of the fraction. If part of a block can work, we still count that part.',
+    'You can still find the differences you might notice under [What works differently](#what-works-differently).', '',
+    'Your game uses two shapes for a block. The collision shape stops you when you walk into it. The outline tells you where to aim.',
+    'A resource pack cannot change either shape. Only a block can be mined.', '',
+    'We check every block in your version (`tests/harness/lib/not-counted.js`). The table lists cases where no other block comes closer,',
+    'or where players already see every closer match as itself. Giving one of those blocks a new texture would change it everywhere.',
+    'Laying the picture of the new block over it would still leave part of it visible.', '',
+    'Digging time matters too. Some stand-ins break at one click where the real block takes a moment. Another block only comes closer',
+    'if you can aim at it as well and its digging time is no further off. A rail could hide under pale moss, for example, but it takes seven times as long to dig.', '',
+    'The list updates automatically when a better match becomes possible. We do not score how close a stand-in comes.',
+    'A copper golem statue, for example, could be closer without ever matching exactly.', '',
+    '**What still counts as missing?** Anything we could fix, even if it is hard, too costly, a deliberate choice or still untried. If in doubt, we count it as missing.', '',
+    '- A solid block you can walk through, a block that stops you when it should not. Other blocks could fix that part even if the shape still differs.',
+    '- One that breaks too soon, if another block is as near and takes about as long to dig as the real one.',
+    '- Missing music discs. Adding them would make it take longer to join.', '',
+    ...PROTOCOLS[0] < SINCE ? [`We check versions from newest to oldest. We still count everything before ${oldest}${displays.length ? ', but for [displays](#displays)' : ''}.`, ''] : [],
+    line(['Version', 'Blocks not counted', 'Blocks counted by a part', 'Items not counted', 'Items counted by a part']), '|---|---:|---:|---:|---:|',
     ...counts.map(({ ids, cells }) => line([versions(ids), ...cells])), '',
-    'All of these are under "Use: blocks". In the other columns nothing is taken out.', '',
-    line(['Blocks', 'Versions', 'Not counted', 'Why']), '|---|---|---|---|',
-    ...[...rows].map(([key, found]) => ({ key, names: found.map(([key]) => key.split('\n')[0]), newest: Math.max(...found[0][1]) })).sort((a, b) => b.newest - a.newest)
-      .map(({ key, names }) => line([grouped(names), ...key.split('\n')])), ''
+    'The blocks leave "Use: blocks", and the items leave "Use: items". So does a spear\'s charge on foot. Every other column still counts everything' + (displays.length ? ', but for displays in "Mobs".' : '.'), '',
+    '### Spears on foot', '',
+    'Up to 1.21.10, a game slows you to a fifth of your walking speed while you hold an item up. A spear needs speed to hurt, so Refract doesn\'t let your game raise it by itself on foot.',
+    'The charge still hurts. Your own arm hangs down meanwhile, and letting go counts about 0.3 seconds late.', '',
+    `We tried it in Mojang's own games with a shield. In two seconds you walk ${WALKED.free} blocks, and ${WALKED.slowed} with the shield up.`,
+    `A server can make you five times as fast to make up for it. But your game stops using the item as soon as you let go, and the server hears of it later. With a delay of only ${WALKED.delay} ms, you shot ${WALKED.shot} blocks ahead.`,
+    'On a mount your game doesn\'t slow you. There it holds the spear up itself, and that is what we count.', '',
+    '### Blocks', '',
+    ...table('Blocks', ({ blocks }, id) => [...blocks].map(([name, lacks]) => [name, ...said(id, name, lacks)])),
+    '### Items', '',
+    'These you can use, and the server gets it right. Your game does something else until the server answers.',
+    'A resource pack changes how an item looks, not what it does. So Refract sends you an item your game has, one that does the same when you click.',
+    'What it puts down at the click must look right too. A pack can only change the look of a block your game has twice.', '',
+    'We ask every item in your version (`tests/harness/lib/item-acts.js`), and [the games themselves](dev/TESTING.md#what-isnt-counted) which of their blocks go several times in one place.',
+    'Pink petals go down like wildflowers and leaf litter, but every one of their looks is a petal you can meet. You would see petals after each click.', '',
+    ...table('Items', ({ items: { left, gone, part } }) => [...left].filter(([name]) => gone.includes(name) || part.includes(name)).map(([name, what]) => [name, ...saidOf(name, what, part.includes(name))])),
+    ...displays.length ? ['### Displays', '',
+      'A display is text, a block or an item that a plugin or a command puts up. No game before 1.19.4 has them, so Refract shows them with entities that game does have.',
+      'We went through all of those entities (`tests/harness/lib/display-acts.js`). A display counts once we show everything that one of them can.', '',
+      ...table('Displays', ({ displays }) => [...displays].flatMap(([type, gone]) => gone.map(cells => [type, ...cells])), displays)] : []
   ]
 }
