@@ -85,12 +85,11 @@ function lentAlone (states, newest, protocol) {
   }))
 }
 
-/** The real blocks of which one that stands alone is lent, with that look only, as `left` of blocks.js has those that need a coat. `empty` is what `setAside` gave. */
+/** The real blocks of which one that stands alone is lent, each with that state and no other, as `left` of blocks.js has those that need a coat. `empty` is what `setAside` gave. */
 export function owners (empty, jar, facts) {
-  const lent = Map.groupBy(empty.filter(e => e.of), e => e.carrier.block)
-  return [...lent].map(([name, all]) => {
-    const block = looked(jar, blocks.get(name), facts, idle)
-    return { block: { ...block, looks: block.looks.filter(l => all.some(e => l.states.includes(e.carrier.as))) } }
+  return empty.filter(e => e.of).map(({ carrier }) => {
+    const block = looked(jar, blocks.get(carrier.block), facts, idle)
+    return { block: { ...block, looks: [{ ...block.looks.find(l => l.states.includes(carrier.as)), states: [carrier.as] }] } }
   })
 }
 

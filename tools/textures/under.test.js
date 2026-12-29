@@ -3,8 +3,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { deflateSync } from 'node:zlib'
 import { dressBlocks } from './blocks.js'
+import { blocks, states } from './data.js'
 import { Files } from './files.js'
-import { beneath, emptied, setAside, under } from './under.js'
+import { beneath, emptied, owners, setAside, under } from './under.js'
 import { oldStrangers, strangers } from './verify.js'
 
 const SLAB = [[0, 0, 0, 16, 8, 16]]
@@ -114,6 +115,17 @@ test('a wall and a pane that stand alone are lent while a game has nothing else 
   // A real one lies over itself, as it isn't drawn, and nothing else of its block does.
   const real = (name, ...states) => under(lent(754), { name }, { states })?.as
   assert.deepEqual([real('red_nether_brick_wall', 103), real('red_nether_brick_wall', 101), real('nether_brick_wall', 103), real('red_sandstone_wall', 107, 108)], [103, undefined, undefined, 108])
+})
+
+test('a real one of what is lent has a coat for the state that is, and for no other', () => {
+  const block = blocks.get('red_nether_brick_wall')
+  const [wet, dry] = ['true', 'false'].map(waterlogged => [...states(block)].find(([, p]) => p.waterlogged === waterlogged && p.up === 'true' && ['north', 'east', 'south', 'west'].every(side => p[side] === 'none'))[0])
+  const part = side => ({ when: { [side]: 'low' }, apply: { model: `block/${side}` } })
+  const jar = { json: file => file.startsWith('blockstates/') ? { multipart: [{ when: { up: 'true' }, apply: { model: 'block/post' } }, part('north'), part('east')] } : { textures: {}, elements: [] }, has: () => true }
+  const facts = new Map([[block.name, { class: 'WallBlock', at: () => ({ key: 1, collision: [], outline: [] }) }]])
+  const lent = [dry, wet].map(as => ({ carrier: { block: block.name, as }, bits: 'any', of: /^icicle$/ }))
+  const found = owners([{ carrier: { block: 'other' }, bits: 'any' }, ...lent], jar, facts)
+  assert.deepEqual(found.map(({ block: b }) => [b.name, b.looks.map(l => [l.states, l.wet, l.parts.map(p => p.model)])]), [[block.name, [[[dry], false, ['block/post']]]], [block.name, [[[wet], true, ['block/post']]]]])
 })
 
 test('what is lent for one block lies under that and no other', () => {
