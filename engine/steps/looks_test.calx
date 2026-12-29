@@ -3308,6 +3308,40 @@ fn a_cushion_goes_as_an_armor_stand_that_looks_like_one() ! Error {
     }
 }
 
+const SHELF_MUSHROOM_ITEM: i32 = 331
+const IRON_TRAPDOOR_ITEM: i32 = 933
+
+// Mojang's game puts it down by itself then, and it looks like the mushroom at once.
+@test
+fn a_shelf_mushroom_goes_as_the_open_trapdoor_that_it_is_as_a_block() ! Error {
+    for client in protocols() {
+        if client < 393 or client >= 777 { continue }
+        let trapdoor = below(client, Registry.Item)[usize.wrap(IRON_TRAPDOOR_ITEM)]
+        for says in [LOADED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(says).is_empty())
+            let as_block = says == LOADED and client >= 761
+            let (stack, back) = try there_and_back(mut rig, SHELF_MUSHROOM_ITEM)
+            assert(((try item_in(stack, client)) == trapdoor) == as_block, "{client}: {to_hex(stack)}")
+            for (name, value) in [("half", "top"), ("open", "true"), ("powered", "true"), ("waterlogged", "false")] {
+                assert((to_hex(stack).contains(hex_text(name)) and to_hex(stack).contains(hex_text(value))) == as_block, "{client}: {name}")
+            }
+            assert(back == untouched(SHELF_MUSHROOM_ITEM), "{client}: it came back as {back}")
+            // A real trapdoor is a closed one.
+            let (real, same) = try there_and_back(mut rig, IRON_TRAPDOOR_ITEM)
+            assert((try item_in(real, client)) == trapdoor and not to_hex(real).contains(hex_text("powered")) and same == untouched(IRON_TRAPDOOR_ITEM), "{client}: {to_hex(real)}")
+            // One of a data pack that says itself what it puts down still says so.
+            let (_, own) = try there_and_back(mut rig, SHELF_MUSHROOM_ITEM, OLDER)
+            assert(own == untouched(SHELF_MUSHROOM_ITEM, OLDER), "{client}: {own}")
+        }
+    }
+}
+
+// `block_state` with { age: "1" }.
+const OLDER: str = "01004f01036167650131"
+
 // The host sends every stack once more then (`Ctx.resend`).
 @test
 fn a_cushion_changes_when_the_pack_comes_and_when_it_goes() ! Error {
