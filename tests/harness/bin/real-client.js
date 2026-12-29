@@ -300,6 +300,9 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     if (pack) {
       const wrong = [...faults]
       if (gate.packs.length !== want.fetched) wrong.push(`the client fetched ${gate.packs.length} of Refract's packs, not ${want.fetched}`)
+      // Refract offers the one that broke off once more, and no other in its place. A game fetches those of one offer in an order of its own.
+      const names = gate.packs.map(name => name.startsWith(packFor(version)?.sha1) ? 'textures' : 'sounds').sort().join(', ')
+      if (want.packs && names !== [...want.packs].sort().join(', ')) wrong.push(`the client fetched ${names}`)
       const at = (line) => server.lines.findIndex(l => line.test(l))
       if (early && at(READY) >= 0 && at(READY) < at(joined)) wrong.push('the packs were ready before the client joined')
       if (client.lines.some(l => DROPPED.test(l))) wrong.push('the client dropped all packs, as it could not read one')

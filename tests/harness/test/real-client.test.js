@@ -275,14 +275,14 @@ test('what breaks off comes once more, with what the game gave up for it, and no
   assert.deepEqual(kindOf('own-sounds/textures+sounds'), { answer: 'own', sounds: true, comes: null, breaks: ['textures', 'sounds'] })
   assert.deepEqual(kindOf('sounds/sounds'), { answer: 'sounds', sounds: true, comes: null, breaks: ['sounds'] })
   assert.deepEqual(['sounds/sounds', 'own/textures', 'sounds/', 'sounds/2', 'late/sounds', 'other'].filter(isAnswer), ['sounds/sounds', 'own/textures'])
-  const after = (...breaks) => { const { fetched, has } = afterFailures(['textures', 'sounds'], breaks); return [fetched, has.join()] }
+  const after = (...breaks) => { const { fetched, has } = afterFailures(['textures', 'sounds'], breaks); return [fetched.length, has.join()] }
   const [T, S] = ['textures', 'sounds']
   // The game keeps what it has fetched, so the second offer is about the lost one alone.
   assert.deepEqual([after(), after(S), after(T), after(T, S)], [[2, 'textures,sounds'], [3, 'textures,sounds'], [3, 'textures,sounds'], [4, 'textures,sounds']])
   // A line on which the sounds never arrive leaves the textures, and one that carries nothing leaves the player alone.
   assert.deepEqual([after(S, S), after(T, T), after(T, T, S, S)], [[3, 'textures'], [3, 'sounds'], [4, '']])
   assert.equal(expected('1.20.4', 'sounds', { sounds: true, breaks: [T, T, S, S] }).none, true)
-  assert.deepEqual(expected('1.21.4', 'own', { sounds: true, breaks: [S] }), { early: 1, late: 0, unasked: 0, fetched: 3, own: 1 })
+  assert.deepEqual(expected('1.21.4', 'own', { sounds: true, breaks: [S] }), { early: 1, late: 0, unasked: 0, fetched: 3, own: 1, packs: [T, S, S] })
 })
 
 test('only who comes when the packs are ready can be played with without the trace', () => {
@@ -293,6 +293,10 @@ test('the newer sounds come in the one pack a game holds, or beside it with the 
   const sounds = true
   for (const version of ['1.9.4', '1.16.5', '1.20.2']) assert.deepEqual(expected(version, 'sounds', { sounds }), { early: 0, late: 1, unasked: 0, fetched: 1 }, version)
   for (const version of ['1.20.4', '26.2']) assert.deepEqual(expected(version, 'sounds', { sounds }), { early: 0, late: 1, unasked: 0, fetched: 2 }, version)
+  // The one that breaks off comes once more, and then the textures alone.
+  const [T, S] = ['textures', 'sounds']
+  const after = (...breaks) => ['1.16.5', '1.20.2'].map(version => { const { packs, none } = expected(version, 'sounds', { sounds, breaks }); return none ? [...packs, 'none'] : packs })
+  assert.deepEqual([after(S), after(S, S), after(S, S, T)], [[S, S], [S, S, T], [S, S, T, 'none']].map(packs => [packs, packs]))
   // Beside a server's own pack too.
   assert.deepEqual(expected('1.16.5', 'own', { sounds }), { early: 1, late: 0, unasked: 0, fetched: 1, own: 0 })
   assert.deepEqual(expected('1.20.4', 'own', { sounds }), { early: 1, late: 0, unasked: 0, fetched: 2, own: 1 })

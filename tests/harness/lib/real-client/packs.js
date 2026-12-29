@@ -47,7 +47,7 @@ export const SAID_OF_A_PACK = /C>S \w+ resource_pack_receive/
  * there, so a game that holds one pack gets the server's alone, and the one of both in the world. `own-dead`: the server's own isn't where it
  * says, and the newer sounds are there.
  *
- * Behind a slash stand the packs whose download breaks off, each as often as it does: with `sounds/sounds` the one of the newer sounds does once, with
+ * Behind a slash stand the packs whose download breaks off, each as often as it does: with `sounds/sounds` the one of the newer sounds, which has the textures too up to 1.20.2, does once, with
  * `own-sounds/textures+sounds+sounds` that one twice and the textures once. `once` is `yes/first`: whichever comes first.
  */
 export const ANSWERS = ['yes', 'no', 'broken', 'once', 'own', 'plugin', 'early', 'late', 'asked', 'by-hand', 'sounds', 'own-sounds', 'own-early', 'own-late', 'own-first', 'own-once', 'own-dead']
@@ -153,17 +153,28 @@ export function breaker (breaks, textures) {
 }
 
 /**
- * What a game that holds several packs does when it is offered `packs` and the downloads `breaks` break off: how many it fetches, and which it has in the end.
+ * What a game that holds one pack fetches when `breaks` break off, the last of which it has if there is `has`. The one with the newer sounds is offered twice, and then the textures
+ * alone. Without the sounds those are offered twice.
+ */
+export function oneAfterFailures (sounds, breaks) {
+  const [offers, broken] = [sounds ? ['sounds', 'sounds', 'textures'] : ['textures', 'textures'], breaker(breaks, 'textures')]
+  const at = offers.findIndex(pack => !broken(pack))
+  return { fetched: offers.slice(0, at < 0 ? offers.length : at + 1), has: at < 0 ? [] : [offers[at]] }
+}
+
+/**
+ * What a game that holds several packs does when it is offered `packs` and the downloads `breaks` break off: which it fetches, and which it has in the end.
  * One that fails takes the others offered with it along, so what is left comes again. What the game has fetched it doesn't fetch again, and what
  * failed twice isn't offered any more.
  */
 export function afterFailures (packs, breaks) {
   const [has, failed, broken] = [new Set(), [], breaker(breaks, 'textures')]
-  let [fetched, offered] = [0, packs]
+  const fetched = []
+  let offered = packs
   for (;;) {
     let whole = true
     for (const pack of offered.filter(p => !has.has(p))) {
-      fetched++
+      fetched.push(pack)
       if (!broken(pack)) has.add(pack)
       else { failed.push(pack); whole = false }
     }
@@ -175,7 +186,7 @@ export function afterFailures (packs, breaks) {
 /**
  * What `version` ought to do in such a run: how many questions come before the player is in the
  * world and how many after, how many packs the game then loads without a question, how many of
- * the packs on the game's port it fetches, with `own` how often it asks for the server's, with `copy` whether that is a copy, and with `none` whether it has none in the end. 1.8 is offered none unless the settings say so: `untouched` for a server whose
+ * the packs on the game's port it fetches, with `own` how often it asks for the server's, with `copy` whether that is a copy, with `packs` which of them that are, and with `none` whether it has none in the end. 1.8 is offered none unless the settings say so: `untouched` for a server whose
  * settings are as they came.
  */
 export function expected (version, answer, { untouched = false, sounds = false, comes = null, breaks = [] } = {}) {
@@ -189,8 +200,10 @@ export function expected (version, answer, { untouched = false, sounds = false, 
   const several = toProtocol(version) >= SEVERAL_PACKS
   // Refract offers what couldn't be fetched once more, and the game doesn't ask again. Where one pack has the sounds too, the second is the one without them.
   if (answer === 'broken') return { early: 0, late: one, unasked: 0, fetched: 2 * one }
-  const { fetched, has } = afterFailures([...(one ? ['textures'] : []), ...(heard && several ? ['sounds'] : [])], breaks)
-  if (answer !== 'own') return { early: 0, late: one, unasked: 0, fetched: answer === 'no' ? 0 : fetched, ...(one && !has.length && { none: true }) }
+  const { fetched: packs, has } = !one ? { fetched: [], has: [] } : several ? afterFailures(['textures', ...(heard ? ['sounds'] : [])], breaks) : oneAfterFailures(heard, breaks)
+  const fetched = packs.length
+  const names = breaks.length ? { packs } : {}
+  if (answer !== 'own') return { early: 0, late: one, unasked: 0, fetched: answer === 'no' ? 0 : fetched, ...names, ...(one && !has.length && { none: true }) }
   // Who comes before Refract's pack is made has the server's own by then, and gets the other one later without a question: beneath it, or one of both in its
   // place where a game holds only one. With `late` that is in the middle of the scene.
   if (comes && (comes !== 'first' || (pack && oneOfBoth(pack)))) return { early: 1, late: 0, unasked: comes === 'late' ? 0 : one, fetched: comes === 'late' ? 0 : one, own: 1 }
@@ -200,7 +213,7 @@ export function expected (version, answer, { untouched = false, sounds = false, 
   // When a download breaks off, Refract's come once more where they lie beneath, and the server's own isn't fetched again. A game that holds only one
   // gets the server's alone.
   const both = pack && oneOfBoth(pack)
-  return { early: 1, late: 0, unasked: pack && besideOwn(pack) && !looksIntoOwn(pack) ? 1 : 0, fetched: both ? 1 : fetched, own: both && !breaks.length ? 0 : 1 }
+  return { early: 1, late: 0, unasked: pack && besideOwn(pack) && !looksIntoOwn(pack) ? 1 : 0, fetched: both ? 1 : fetched, own: both && !breaks.length ? 0 : 1, ...(!both && names) }
 }
 
 /**

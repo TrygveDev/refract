@@ -30,7 +30,7 @@ test('every protocol is counted, and the two that nothing is translated to have 
   }
   // Of the older ones only these have all of something, with what the pack brings.
   const all = what => [...numbers].filter(([id, n]) => id < 778 && n[what].count === n[what].of).map(([id]) => id)
-  assert.deepEqual({ blocks: all('blocks'), mobs: all('mobs'), sounds: all('sounds') }, { blocks: [762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777], mobs: [762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777], sounds: [771, 772, 773, 774, 775, 776, 777] })
+  assert.deepEqual({ blocks: all('blocks'), mobs: all('mobs'), sounds: all('sounds') }, { blocks: [755, 756, 757, 758, 759, 760, 761, 762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777], mobs: [762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777], sounds: [771, 772, 773, 774, 775, 776, 777] })
 })
 
 test('a mob a game has by its name counts once, though the pack shows it as it looks today', () => {
@@ -82,6 +82,7 @@ test('what differs is told in the row of the newest version it goes for', () => 
   assert.equal(wordsFor(facts, ['1.21', '1.21.1']), 'b is so')
   assert.equal(wordsFor(facts, ['1.21', '1.21.1', '1.21.2', '1.21.3']), 'b is so (up to 1.21.1)')
   assert.equal(wordsFor(facts, ['1.8']), '')
+  assert.equal(wordsFor(facts, ['1.21.1', '26.3']), 'a is so (1.21.5 to 26.3). B is so (up to 1.21.1)')
   const wrong = change => () => whatDiffers([{ up_to: '1.21.1', what: 'b is so', how: 'measured', ...change }])
   assert.throws(wrong({ up_to: '1.21.99' }), /no version/)
   assert.throws(wrong({ from: '26.3' }), /newer than/)
@@ -143,6 +144,7 @@ test('a family has the numbers of its lowest version, and passes only when every
   assert.equal(row('26.4 to 26.4.1').use.count, row('26.4 to 26.4.1').use.of)
   const line = name => shortTable(rows, none).split('\n').find(l => l.startsWith(`| ${name} |`))
   assert.match(line('26.4 to 26.4.1'), /\| Nothing \|$/)
+  assert.match(shortTable(rows.map(r => ({ ...r, words: '' })), none), /\| 26\.1 to 26\.3 \| .*\| None listed here \|/)
   assert.match(line('26.1 to 26.3'), /\| A is so\. \|$/)
   assert.match(line('1.14 to 1.16.5'), /\| C is so\. A is so\. \|$/)
   assert.match(line('1.8 to 1.8.9'), /\| C is so\. \|$/)
