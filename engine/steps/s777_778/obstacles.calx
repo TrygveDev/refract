@@ -470,7 +470,7 @@ impl Obstacles {
         return reach
     }
 
-    /// If the server breaks the block at `at` at the first hit and the client needs longer, a state (26.4) of that block.
+    /// If the server breaks the block at `at` at the first hit and the client needs longer, the last state (26.4) of that block. The first of a decorated pot is a cracked one, which breaks with another sound.
     pub fn soft(self, at: Position) -> i32? {
         let found = self.chunks.find(chunk_key(at.x >> 4, at.z >> 4)) else return none
         let s = found.position(|s| s.section == at.y >> 4) else return none
@@ -478,7 +478,9 @@ impl Obstacles {
         let i = found[s].from(index)
         if i == found[s].blocks.len() or found[s].blocks[i] >> PLACE != index { return none }
         let which = (found[s].blocks[i] >> SOFT_AT) & 7
-        return if which == 0 { none } else { some(SOFT[usize.wrap(which - 1)].0) }
+        if which == 0 { return none }
+        let (first, count, _) = SOFT[usize.wrap(which - 1)]
+        return some(first + count - 1)
     }
 
     /// Takes a chunk's out, for `load` to put back with many changes in them.
@@ -780,7 +782,7 @@ fn what_breaks_sooner_than_the_client_thinks_is_known_where_it_is() {
             for x in -20..20 { _ = o.set(Position { x: x, y: -60, z: 17 }, LANTERN) }
             assert(o.soft(at) == none)
             _ = o.set(at, state)
-            assert(o.soft(at) == some(first))
+            assert(o.soft(at) == some(last))
             // Whatever is beside it, and what comes in its place.
             for beside in [Position { x: -2, y: -60, z: 17 }, Position { x: -3, y: -59, z: 17 }, Position { x: -3, y: -60, z: 33 }] { assert(o.soft(beside) == none) }
             _ = o.set(at, 0)
@@ -790,7 +792,7 @@ fn what_breaks_sooner_than_the_client_thinks_is_known_where_it_is() {
         var o = Obstacles.new()
         o.serve(762)
         _ = o.set(at, first)
-        assert(o.soft(at) == (if i == 0 { some(first) } else { none }))
+        assert(o.soft(at) == (if i == 0 { some(last) } else { none }))
     }
 }
 
