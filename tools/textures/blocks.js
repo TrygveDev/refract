@@ -176,7 +176,9 @@ export function dressBlocks (files, shown) {
 // file repeats what the client says of the others, and the game goes by that first.
 export function stateFile (files, name, said) {
   const states = [...said].sort((a, b) => a[0].id - b[0].id)
-  if (states[0][0].line) return lineFile(files, name, states.map(([{ line, every }, [look]]) => ({ ...readLine(line), every, look: inBlocks(look) })))
+  // All of a block that joins what is beside it, whatever that is.
+  if (states[0][0].lines === null) return { multipart: [{ apply: inBlocks(states[0][1][0]) }] }
+  if (states[0][0].line) return lineFile(files, name, states.flatMap(([{ line, lines = [line], every }, [look]]) => lines.map(line => ({ ...readLine(line), every, look: inBlocks(look) }))))
   const variants = {}
   const multipart = []
   for (const [{ props }, parts] of states) {

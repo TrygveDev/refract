@@ -36,6 +36,10 @@ test('an item leaves the count only if no item of its game does its work, and co
   assert.deepEqual(beyond(766, new Map([['ominous_bottle', ['stack']]])), { part: [], gone: [] })
 })
 
+test('what is held while the button is down stays missing where a game has a shield, as nobody has tried one with another look', () => {
+  for (const id of [477, 754, 761]) assert.deepEqual(beyond(id, new Map([['brush', ['use']], ['goat_horn', ['use', 'stack']], ['bundle', ['use']]])), { part: [], gone: [] }, `protocol ${id}`)
+})
+
 test('the item page names what is used another way with the pack, and it can be read back', () => {
   const fault = (item, name, detail) => ({ class: name, item, variant: 'plain', nr: 0, detail })
   const rows = ['iron_spear', 'wildflowers', 'leaf_litter', 'wolf_armor'].map(item => [item, { native: false, shown: 'stick' }])
