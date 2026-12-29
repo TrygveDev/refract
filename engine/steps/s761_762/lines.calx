@@ -429,12 +429,15 @@ fn any_width_from_three_spaces_on_can_be_made() {
     }
 }
 
+// Without a box, for the tests that ask where a text breaks.
+fn bare() -> Layout { return Layout { boxed: false } }
+
 @test
 fn a_text_breaks_at_newlines() {
-    assert(lines("\"Shop\\nOpen all day\"", 200, false) == [plain("Shop"), plain("Open all day")])
-    assert(lines(plain("one"), 200, false) == [plain("one")])
+    assert(lines("\"Shop\\nOpen all day\"", 200, false, bare()) == [plain("Shop"), plain("Open all day")])
+    assert(lines(plain("one"), 200, false, bare()) == [plain("one")])
     // A line with nothing in it keeps its place, and so does one after the last newline.
-    assert(lines(plain("a\\n\\nb\\n"), 200, false) == [plain("a"), String(), plain("b"), String()])
+    assert(lines(plain("a\\n\\nb\\n"), 200, false, bare()) == [plain("a"), String(), plain("b"), String()])
     assert(lines("\"\"", 200, false) == [String()])
     // One line of it all.
     assert(lines(plain("Shop\\nOpen"), 200, true) == [plain("Shop Open")])
@@ -443,29 +446,29 @@ fn a_text_breaks_at_newlines() {
 @test
 fn a_text_breaks_where_it_gets_too_wide() {
     // Four letters of 6 and a space of 4: "aaaa aaaa" is 52 wide.
-    assert(lines("\"aaaa aaaa\"", 52, false).len() == 1usize)
-    assert(lines("\"aaaa aaaa\"", 51, false) == [plain("aaaa"), plain("aaaa")])
+    assert(lines("\"aaaa aaaa\"", 52, false, bare()).len() == 1usize)
+    assert(lines("\"aaaa aaaa\"", 51, false, bare()) == [plain("aaaa"), plain("aaaa")])
     // Bold is one more for each.
-    assert(lines("\{\"text\":\"aaaa aaaa\",\"bold\":true\}", 60, false).len() == 2usize)
-    assert(lines("\"§laaaa aaaa\"", 60, false) == [plain("§laaaa"), plain("§laaaa")])
+    assert(lines("\{\"text\":\"aaaa aaaa\",\"bold\":true\}", 60, false, bare()).len() == 2usize)
+    assert(lines("\"§laaaa aaaa\"", 60, false, bare()) == [plain("§laaaa"), plain("§laaaa")])
     // A word that is wider by itself, and an `i` of 2.
-    assert(lines("\"aaaaa\"", 12, false) == [plain("aa"), plain("aa"), plain("a")])
-    assert(lines("\"iiiiiia\"", 12, false) == [plain("iiiiii"), plain("a")])
+    assert(lines("\"aaaaa\"", 12, false, bare()) == [plain("aa"), plain("aa"), plain("a")])
+    assert(lines("\"iiiiiia\"", 12, false, bare()) == [plain("iiiiii"), plain("a")])
     // Even the narrowest display has a letter on each line.
-    assert(lines("\"ab\"", 0, false) == [plain("a"), plain("b")])
+    assert(lines("\"ab\"", 0, false, bare()) == [plain("a"), plain("b")])
     let many = "\\na".repeat(100usize)
-    assert(lines("\"a{many}\"", 200, false).len() == MAX_LINES)
+    assert(lines("\"a{many}\"", 200, false, bare()).len() == MAX_LINES)
 }
 
 @test
 fn a_line_keeps_its_colours() {
     let two = String("\{\"text\":\"Red \",\"color\":\"red\",\"extra\":[\{\"text\":\"bold\\nstill\",\"bold\":true\},\{\"translate\":\"item.minecraft.apple\",\"color\":\"green\"\}]\}")
-    assert(lines(two, 200, false) == [
+    assert(lines(two, 200, false, bare()) == [
         String("\{\"text\":\"\",\"extra\":[\{\"text\":\"Red \",\"color\":\"red\"\},\{\"text\":\"bold\",\"color\":\"red\",\"bold\":true\}]\}"),
         String("\{\"text\":\"\",\"extra\":[\{\"text\":\"still\",\"color\":\"red\",\"bold\":true\},\{\"color\":\"green\",\"translate\":\"item.minecraft.apple\"\}]\}"),
     ])
     // A list: the first is the others' parent.
-    assert(lines("[\{\"text\":\"a\",\"color\":\"red\"\},\"b\"]", 200, false) == [String("\{\"text\":\"\",\"extra\":[\{\"text\":\"a\",\"color\":\"red\"\},\{\"text\":\"b\",\"color\":\"red\"\}]\}")])
+    assert(lines("[\{\"text\":\"a\",\"color\":\"red\"\},\"b\"]", 200, false, bare()) == [String("\{\"text\":\"\",\"extra\":[\{\"text\":\"a\",\"color\":\"red\"\},\{\"text\":\"b\",\"color\":\"red\"\}]\}")])
     // Old style codes go on after a newline, and a new colour ends them.
-    assert(lines("\"§c§lA\\nB§aC\\nD\"", 200, false) == [plain("§c§lA"), plain("§c§lB§aC"), plain("§aD")])
+    assert(lines("\"§c§lA\\nB§aC\\nD\"", 200, false, bare()) == [plain("§c§lA"), plain("§c§lB§aC"), plain("§aD")])
 }
