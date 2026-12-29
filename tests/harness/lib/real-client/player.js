@@ -191,7 +191,9 @@ export function makePlayer ({ client, server, display, shotsDir, report, log, qu
       const file = nextShot(label)
       // It can be the first picture of the scene.
       fs.mkdirSync(shotsDir, { recursive: true })
-      fs.writeFileSync(path.join(shotsDir, file), writePng(sheetOf(pictures, Math.max(1, Math.floor(1920 / w)))))
+      // ImageMagick, which makes the sheets, takes nothing that is higher than 16000 pixels.
+      const across = Math.max(1, Math.floor(1920 / w), Math.ceil(pictures.length / Math.floor(16000 / (h + 2))))
+      fs.writeFileSync(path.join(shotsDir, file), writePng(sheetOf(pictures, across)))
       t.toSee.push(file)
       return pictures.map(p => p.ms)
     },
