@@ -17,6 +17,7 @@ const ENTITIES_772: str = "acacia_boat acacia_chest_boat allay area_effect_cloud
 
 /// 1.21.8's types for an armor stand and for a click area, their places in that list.
 pub const ARMOR_STAND_772: i32 = 5
+pub const CLOUD_772: i32 = 3
 pub const INTERACTION_772: i32 = 67
 
 /// The first of our own IDs. A server's count up from 1. Those of `s776_777` begin 200 million before these, and the pack's displays (`textures.looks.COAT_IDS`) 67 million behind.
@@ -109,18 +110,32 @@ pub struct Figure {
     /// What shows over it: the lower one is at the height of a name, and the other a line higher.
     pub lower: Plate? = none
     pub upper: Plate? = none
+    /// What shows the line in a game without click areas, if that isn't the figure's own name, and what shows the name above it.
+    pub below: Perch? = none
+    pub above: Perch? = none
 }
 
-/// A name over a figure: a stand nobody sees, which rides a click area without a width, which rides the figure. And what the client knows of it.
-pub struct Plate {
-    pub stand: i32
-    pub area: i32
-    /// What it says, a component, and whether that shows.
+/// What shows a name over a figure: which entity, what it says, a component, whether that shows, and whether it is dim, as the client knows it.
+pub struct Label {
+    pub on: i32
     pub says: List<u8>
-    pub shows: bool
+    pub shows: bool = true
+    pub flags: u8
+}
+
+/// A name over a figure: a stand nobody sees, which rides a click area without a width, which rides the figure.
+pub struct Plate {
+    pub label: Label
+    pub area: i32
     /// How high the area is.
     pub high: f32
-    pub flags: u8
+}
+
+/// A name over a figure without a click area: potion clouds without anything in them, the first of which rides the figure and each other one that before it. The name is that of a stand nobody
+/// sees, which rides the last of them, or the figure if there is none, or of the last cloud itself.
+pub struct Perch {
+    pub label: Label
+    pub clouds: List<i32>
 }
 
 pub fn new_store() -> Store {
@@ -183,7 +198,7 @@ pub fn metadata_index(kind: i32, index: u8) -> i32 {
 
 @test
 fn the_lists_have_the_registry_sizes() ! Error {
-    assert(names(ENTITIES_772).len() == 151usize and names(ENTITIES_772)[usize.wrap(ARMOR_STAND_772)] == "armor_stand" and names(ENTITIES_772)[usize.wrap(INTERACTION_772)] == "interaction")
+    assert(names(ENTITIES_772).len() == 151usize and names(ENTITIES_772)[usize.wrap(ARMOR_STAND_772)] == "armor_stand" and names(ENTITIES_772)[usize.wrap(INTERACTION_772)] == "interaction" and names(ENTITIES_772)[usize.wrap(CLOUD_772)] == "area_effect_cloud")
     assert(names(BLOCK_ENTITIES_772).len() == 47usize and names(BLOCK_ENTITIES_773).len() == 49usize)
     let down = try ids(773, 772)
     assert((try down.block_entity(40)) == none and (try down.block_entity(41)) == some(40))
