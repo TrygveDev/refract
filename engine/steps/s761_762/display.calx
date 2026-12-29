@@ -70,6 +70,9 @@ const SMALL_JOINT: f64 = 0.72575
 /// the size a stand can wear they would hide it.
 const LEAST: f64 = 0.2
 
+/// How many things may ride one mob or player and each be as it is to look (`hats`). A plugin's model of a mob is made of dozens, and those stay dropped ones.
+pub const MOST_PILES: usize = 8
+
 /// How deep displays may ride on displays.
 pub const MOST_DEEP: i32 = 16
 
@@ -176,6 +179,8 @@ pub struct Shown {
     pub vehicle: i32? = none
     /// The display it rides.
     pub on: i32? = none
+    /// Whether more ride there than get a pile of their own (`MOST_PILES`).
+    pub crowded: bool = false
     /// Who rides it and isn't a display.
     pub riders: List<i32> = []
 
@@ -356,8 +361,8 @@ impl Shown {
         return Form.Worn(size * size < whole * whole * SMALL)
     }
 
-    // On something that moves by itself only what rides along can stay with it, and 1.8 has nothing that brings a stand's head to the right height (`hats`).
-    fn is_carried(self) -> bool { return self.vehicle != none and self.client < HAS_UPRIGHT }
+    // On something that moves by itself only what rides along can stay with it, and 1.8 has nothing that brings a stand's head to the right height (`hats`). A pile for each of many would be too much for a game.
+    fn is_carried(self) -> bool { return self.vehicle != none and (self.client < HAS_UPRIGHT or self.crowded) }
 
     /// Whether it can be a thrown item, which has the picture of any item but not its depth.
     pub fn may_be_thrown(self) -> bool { return self.is_flat() and self.client >= HAS_THROWN }

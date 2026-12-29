@@ -23,8 +23,13 @@ pub const SNOWBALL: i32 = 92
 const OTHER_SIZE: f64 = 0.25
 const FACES: f64 = 0.6
 const SPINS: f64 = 0.8
+/// How much better another place has to be for a thing to go there. A picture that floats up and down a little would come anew each time.
+const STAYS: f64 = 0.25
 /// How much a thing below counts for that, so that of two places as near as each other the one with less below it is taken.
 const A_THING: f64 = 0.002
+
+// How far off its place a thing is whose feet are to be `high` above the display's own stand.
+fn off_by(rung: Rung, high: f64) -> f64 { return (high - f64(rung.fangs) * FANGS_LIFT - f64(rung.clouds) * CLOUD_LIFTS).abs() + f64(rung.clouds + rung.fangs) * A_THING }
 
 // Where what is to have its feet `high` above the display's own stand is nearest to that, and how far off it is.
 fn nearest(high: f64, fangs: bool) -> (Rung, f64) {
@@ -33,16 +38,17 @@ fn nearest(high: f64, fangs: bool) -> (Rung, f64) {
     for bites in 0..(if fangs { MOST_FANGS + 1 } else { 1 }) {
         let left = high - f64(bites) * FANGS_LIFT
         let clouds = i32.wrap(i64.saturate(((left / CLOUD_LIFTS).max(0.0).min(f64(MOST_CLOUDS)) + 0.5).floor()))
-        let off = (left - f64(clouds) * CLOUD_LIFTS).abs() + f64(clouds + bites) * A_THING
+        let rung = Rung { clouds: clouds, fangs: bites }
+        let off = off_by(rung, high)
         if off < least {
             least = off
-            best = Rung { clouds: clouds, fangs: bites }
+            best = rung
         }
     }
     return (best, least)
 }
 
-/// How `shown` is shown on something that has its riders `higher` in the newest game than for the client, and where.
+/// How `shown` is shown on something that has its riders `higher` in the newest game than for the client, and where. It stays as it is if that is about as good.
 fn looks_best(shown: Shown, higher: f64, fangs: bool) -> (Form, Rung) {
     let free = shown.form()
     if free == Form.Nothing { return (free, Rung {}) }
@@ -53,10 +59,17 @@ fn looks_best(shown: Shown, higher: f64, fangs: bool) -> (Form, Rung) {
     var out = (free, Rung {})
     var least = f64.INFINITY
     for (form, bad) in ways {
-        let (rung, off) = nearest(shown.feet(form) + higher, fangs)
+        let high = shown.feet(form) + higher
+        let (rung, off) = nearest(high, fangs)
         if off + bad < least {
             least = off + bad
             out = (form, rung)
+        }
+        if let had = shown.hat {
+            if had.form == form and off_by(had.rung, high) + bad - STAYS < least {
+                least = off_by(had.rung, high) + bad - STAYS
+                out = (form, had.rung)
+            }
         }
     }
     return out
@@ -121,6 +134,19 @@ fn a_thing_is_as_near_its_place_as_clouds_and_fangs_allow() {
         // Nothing is lower than on the display's own stand, or higher than the highest pile.
         assert(nearest(-0.5, fangs) == (Rung {}, 0.5) and nearest(99.0, fangs).0.clouds == MOST_CLOUDS)
     }
+}
+
+@test
+fn a_hat_that_floats_a_little_stays_on_what_it_is_on() {
+    var thing = Shown { kind: Kind.Item, uuid: Uuid { most: 0, least: 0 }, at: (0.5, 64.0, 0.5), yaw: 0, pitch: 0, vehicle: some(7), stack: [1], worn: 'b', translation: (0.0, 1.5, 0.0) }
+    let (form, rung) = looks_best(thing, 0.45, true)
+    thing.hat = some(Hat { id: 9, form: form, rung: rung, posed: (false, (0.0, 0.0, 0.0)), burns: false })
+    for up in [1.4, 1.6, 1.35, 1.65] {
+        thing.translation = (0.0, up, 0.0)
+        assert(looks_best(thing, 0.45, true) == (form, rung), "{up}")
+    }
+    thing.translation = (0.0, 2.5, 0.0)
+    assert(looks_best(thing, 0.45, true) != (form, rung))
 }
 
 @test

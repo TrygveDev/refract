@@ -34,7 +34,7 @@ module steps.s761_762.displays
 import step.{Ctx}
 import steps.s761_762.areas.{INTERACTION, area, cleared}
 import steps.s761_762.captions.{CLOUDS, all_shine, captions, uncaptioned}
-import steps.s761_762.display.{Form, Kind, MOST_DEEP, NORTH, Shown, Vec3, quarters}
+import steps.s761_762.display.{Form, Kind, MOST_DEEP, MOST_PILES, NORTH, Shown, Vec3, quarters}
 import steps.s761_762.hats.{ITEM, SNOWBALL, hat, unhat}
 import steps.s761_762.heads.{on_head}
 import steps.s761_762.lines.{lines}
@@ -255,6 +255,7 @@ pub fn board(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) -> bool ! Err
         if rider != vehicle and ctx.store.displays.has(rider) { on.push(rider) } else { others.push(rider) }
     }
     let before = ctx.store.displays.carried.remove(vehicle) ?? List<i32>()
+    let crowded = on.len() > MOST_PILES
     if not on.is_empty() { ctx.store.displays.carried.insert(vehicle, on.copy()) }
     var under: Vec3? = none
     if let it = ctx.store.displays.known.find(vehicle) { under = some(it.top()) }
@@ -265,12 +266,14 @@ pub fn board(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) -> bool ! Err
         var off = ctx.store.displays.known.remove(rider) else continue
         off.vehicle = none
         off.on = none
+        off.crowded = false
         try show(mut ctx, rider, mut off, true)
         try settle(mut ctx, rider, off, true)
     }
     for rider in on {
-        if before.contains(rider) { continue }
+        if before.contains(rider) and crowded == (before.len() > MOST_PILES) { continue }
         var up = ctx.store.displays.known.remove(rider) else continue
+        up.crowded = crowded
         up.vehicle = mount
         up.on = if known { some(vehicle) } else { none }
         up.at = under ?? up.at
@@ -304,6 +307,7 @@ pub fn remove(ctx: mut Ctx<Store>, entity: i32) -> List<i32> ! Error {
         var off = ctx.store.displays.known.remove(rider) else continue
         off.vehicle = none
         off.on = none
+        off.crowded = false
         try show(mut ctx, rider, mut off, true)
         try settle(mut ctx, rider, off, true)
     }
@@ -333,7 +337,7 @@ fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Err
     if shown.kind != Kind.Text {
         let before = shown.perch()
         let had = shown.dropped
-        if shown.vehicle != none and ctx.words.client >= CLOUDS {
+        if shown.vehicle != none and ctx.words.client >= CLOUDS and not shown.crowded {
             if shown.wears { wear(mut ctx, entity, []) }
             shown.wears = false
             if let id = had { destroy(mut ctx, [id]) }

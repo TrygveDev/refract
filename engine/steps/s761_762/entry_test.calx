@@ -669,6 +669,23 @@ fn displays_on_a_display_are_where_it_is() {
 }
 
 @test
+fn many_blocks_on_one_mob_are_dropped_ones() {
+    var t = translator()
+    var riders = String()
+    for id in 20..29 {
+        _ = down(mut t, "spawn_entity", spawned(id, "11".repeat(16usize), "08", 70.0))
+        _ = down(mut t, "entity_metadata", data_of(id, "160e{varint(4272)}"))
+        riders = "{riders}{varint(id)}"
+    }
+    // Nine are more than get a stand and a pile each, and eight aren't.
+    let (comes, wears, hats) = ("c {id_of(761, Bound.Clientbound, "spawn_entity")}:", "c {id_of(761, Bound.Clientbound, "entity_equipment")}:", varint(HAT_IDS.0)[2usize..])
+    let nine = down(mut t, "set_passengers", "0709{riders}")
+    assert(nine.filter(|p| p.starts_with(comes)).len() == 9usize and not nine.any(|p| p.contains(hats)), "{nine}")
+    let eight = down(mut t, "set_passengers", "0708{riders[2usize..]}")
+    assert(eight.filter(|p| p.starts_with(wears) and p.contains(hats)).len() == 8usize, "{eight}")
+}
+
+@test
 fn a_text_display_goes_where_its_transformation_puts_it() {
     var t = translator()
     let same = "11".repeat(16usize)
