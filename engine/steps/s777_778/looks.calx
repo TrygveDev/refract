@@ -94,6 +94,9 @@ pub struct Look {
     /// Up to 1.20.2 it is before the question about a pack it couldn't fetch is closed for the last time.
     pub twice: bool = false
     pub pause: i32 = 0
+    /// The host's clock when the client began to fetch the last one, and whether it couldn't fetch the one with the newer sounds and was offered that once more (`packs.once_more`).
+    pub since: i64 = 0
+    pub resounded: bool = false
     /// The player decides in the chat (`invite`), and has just clicked, so they are waiting to hear.
     pub invited: bool = false
     pub clicked: bool = false

@@ -2,29 +2,39 @@
 
 # Newer blocks on older versions, as they are
 
-An older game has no picture of a newer block. With `newer_textures` Refract gives it one, by a resource pack made of Minecraft's own
-models and textures. The block then goes to the game as a *spare state*: a state of one of the game's own blocks that looks and acts
-just like another state of it. The real block goes as that other one. [LEGACY_TEXTURES.md](dev/LEGACY_TEXTURES.md) tells how it works.
+With `newer_textures`, Refract builds a resource pack from Minecraft's own models and textures.
+It lets you see newer blocks in an older game. When the pack cannot show a block, you see the closest block your game has. We call it a *stand-in*.
 
-A game has only so many of those, so not every block can have its look. One gets it only if all its states can, and if it isn't worse
-than its stand-in in what a player bumps into, sees by or waits for. Blocks that players meet most go first: what the ground is made of,
-what stands on it or lies in it, and what is crafted. The rest go as the closest block the game has, as before.
+**How the pack gives a block its own look**
 
-A lichen, a sculk vein or a clump of resin can lie on any of six sides, and pale moss climbs on any of four: 64 looks and more. Where a
-game has no room for them all, one that lies on several sides is drawn on one or two of them.
+Some blocks have two states that look and act alike. Refract uses one for the original block.
+The pack gives the other, a *spare state*, the look of a newer block. [How Refract chooses states](dev/LEGACY_TEXTURES.md).
 
-From 1.9 on a block no state is left for keeps its stand-in, and Refract [lays displays over it](dev/LEGACY_TEXTURES.md#displays-over-a-stand-in)
-that look like the newer block, if they cover the stand-in whole. Up to 1.19.3, which has no displays, armor stands nobody sees do the same.
-On 1.9 to 1.13.2 a newer block may be smaller than its stand-in, as [something else lies under the stand](dev/LEGACY_TEXTURES.md#something-else-under-a-coat) then.
-At most 1,024 displays or 512 stands are out at a time, for the nearest such blocks: stands up to 32 blocks away, and up to 16 for a small one that nobody
-bumps into on 1.9 to 1.13.2, and displays up to 256. Beyond that it is the stand-in. So up to 1.12.2 the spare states go to what looks most unlike its stand-in from afar, such as red leaves.
-A server can allow fewer, or none (`newer_textures_displays` in [the settings](../plugin/README.md#settings)).
+Your game has a limited number of spare states. A block needs room for all its states.
+It must also do at least as well as the stand-in for collision, lighting and digging time.
+Common blocks come first, including the ground, what grows or stands on it, what lies in it and what players craft.
 
-On 1.8 armor stands do the same for [whole blocks of one picture on each side](dev/LEGACY_TEXTURES.md#whole-blocks-on-18), for as many as that game has items to carry
-the pictures. Each side a player can come to see takes a stand, and there are at most 256, so a wall has them up to some 9 blocks away.
+Lichen, sculk veins and resin clumps can cover any of six sides. Pale moss can climb any of four.
+That can take 64 or more looks. When there is too little room, you may see just one or two of the sides a block covers.
 
-This page says what Refract sends. What was seen in Mojang's own game is in
-[LEGACY_TEXTURES.md](dev/LEGACY_TEXTURES.md#how-it-works).
+**Why a block can look different from farther away**
+
+From 1.9 on, when spare states run out, Refract can [draw the newer block over its stand-in](dev/LEGACY_TEXTURES.md#displays-over-a-stand-in).
+The new model must cover the stand-in completely. Refract starts with the nearest blocks.
+Beyond these limits you see the stand-in.
+
+- **1.19.4 and newer** use up to 1,024 displays within 256 blocks.
+- **1.9 to 1.19.3** use up to 512 invisible armor stands within 32 blocks.
+  On 1.9 to 1.13.2 the limit is 16 blocks for small blocks you can walk through.
+  On those versions the new block can be smaller than its usual stand-in because [Refract can change what sits under the armor stand](dev/LEGACY_TEXTURES.md#something-else-under-a-coat).
+- **1.8** uses up to 256 armor stands for [whole blocks with one picture per side](dev/LEGACY_TEXTURES.md#whole-blocks-on-18).
+  Each picture needs an item to carry it, so the game limits how many pictures the pack can use.
+  Each side you might see needs a stand. For a wall, that gives a range of about 9 blocks.
+
+Through 1.12.2, Refract gives spare states first to blocks that look most different from a distance, such as red leaves.
+The server owner can lower the limit or turn displays off with [`newer_textures_displays`](../plugin/README.md#settings).
+
+These tables show what Refract sends. See [what we checked in Mojang's own game](dev/LEGACY_TEXTURES.md#how-it-works).
 
 ## By version
 
@@ -64,53 +74,53 @@ This page says what Refract sends. What was seen in Mojang's own game is in
 
 ## Where the spare states come from
 
-What tells the states of a row apart shows nowhere in the game. Each cell is how many of them are in use, of how many there are.
+Each row names a difference you cannot see in the game. Each cell shows how many spare states Refract uses out of the total available.
 
 | What | 1.8 to 1.8.9 | 1.9 to 1.9.4 | 1.10 to 1.10.2 | 1.11 to 1.11.2 | 1.12 to 1.12.2 | 1.13 | 1.13.1 to 1.13.2 | 1.14 to 1.14.4 | 1.15 to 1.15.2 | 1.16 to 1.16.1 | 1.16.2 to 1.16.5 | 1.17 to 1.17.1 | 1.18 to 1.18.2 | 1.19 to 1.19.2 | 1.19.3 | 1.19.4 | 1.20 to 1.20.1 | 1.20.2 | 1.20.3 to 1.20.4 | 1.20.5 to 1.20.6 | 1.21 to 1.21.1 | 1.21.2 to 1.21.3 | 1.21.4 | 1.21.5 | 1.21.6 | 1.21.7 to 1.21.8 | 1.21.9 to 1.21.10 | 1.21.11 | 26.1 to 26.1.2 | 26.2 | 26.3 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | A note block's instrument and signal, for each of its 25 notes |  |  |  |  |  | 242 of 475 | 241 of 475 | 486 of 775 | 437 of 775 | 361 of 775 | 361 of 775 | 328 of 775 | 328 of 775 | 305 of 775 | 34 of 1125 | 16 of 1125 | 12 of 1125 | 12 of 1125 | 0 of 1125 | 0 of 1125 | 0 of 1125 | 0 of 1125 | 0 of 1125 | 0 of 1125 | 0 of 1125 | 0 of 1125 | 0 of 1125 | 0 of 1125 | 0 of 1325 | 0 of 1325 | 0 of 1325 |
-| Copper with wax, which looks like copper without |  |  |  |  |  |  |  |  |  |  |  | 220 of 352 | 220 of 352 | 221 of 352 | 221 of 352 | 221 of 352 | 221 of 352 | 221 of 352 | 225 of 636 | 222 of 636 | 222 of 636 | 222 of 636 | 222 of 636 | 222 of 636 | 221 of 636 | 221 of 636 | 248 of 900 | 248 of 900 | 248 of 900 | 248 of 900 | 237 of 900 |
-| A door with a signal, for doors |  | 192 of 192 | 192 of 192 | 192 of 192 | 192 of 192 | 224 of 224 | 224 of 224 | 224 of 224 | 224 of 224 | 288 of 288 | 288 of 288 | 288 of 288 | 288 of 288 | 256 of 320 | 224 of 352 | 192 of 384 | 192 of 384 | 192 of 384 | 64 of 512 | 64 of 512 | 64 of 512 | 32 of 544 | 32 of 544 | 32 of 544 | 32 of 544 | 32 of 544 | 32 of 544 | 32 of 544 | 32 of 544 | 32 of 544 | 0 of 576 |
-| A trapdoor with a signal, for trapdoors, and one of iron for what juts out from a wall |  |  |  |  |  | 224 of 224 | 224 of 224 | 224 of 224 | 224 of 224 | 288 of 288 | 288 of 288 | 288 of 288 | 288 of 288 | 320 of 320 | 312 of 352 | 328 of 384 | 328 of 384 | 328 of 384 | 280 of 512 | 280 of 512 | 280 of 512 | 248 of 544 | 248 of 544 | 248 of 544 | 248 of 544 | 248 of 544 | 40 of 544 | 40 of 544 | 40 of 544 | 40 of 544 | 0 of 576 |
-| A fence gate with a signal, for fence gates |  | 96 of 96 | 96 of 96 | 96 of 96 | 96 of 96 | 96 of 96 | 96 of 96 | 96 of 96 | 96 of 96 | 80 of 128 | 80 of 128 | 80 of 128 | 80 of 128 | 64 of 144 | 48 of 160 | 32 of 176 | 32 of 176 | 32 of 176 | 32 of 176 | 32 of 176 | 32 of 176 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 0 of 208 |
+| Waxed copper that looks the same without wax |  |  |  |  |  |  |  |  |  |  |  | 220 of 352 | 220 of 352 | 221 of 352 | 221 of 352 | 221 of 352 | 221 of 352 | 221 of 352 | 225 of 636 | 222 of 636 | 222 of 636 | 222 of 636 | 222 of 636 | 222 of 636 | 221 of 636 | 221 of 636 | 248 of 900 | 248 of 900 | 248 of 900 | 248 of 900 | 237 of 900 |
+| Whether a door has a redstone signal (for doors only) |  | 192 of 192 | 192 of 192 | 192 of 192 | 192 of 192 | 224 of 224 | 224 of 224 | 224 of 224 | 224 of 224 | 288 of 288 | 288 of 288 | 288 of 288 | 288 of 288 | 256 of 320 | 224 of 352 | 192 of 384 | 192 of 384 | 192 of 384 | 64 of 512 | 64 of 512 | 64 of 512 | 32 of 544 | 32 of 544 | 32 of 544 | 32 of 544 | 32 of 544 | 32 of 544 | 32 of 544 | 32 of 544 | 32 of 544 | 0 of 576 |
+| Whether a trapdoor has a redstone signal (for trapdoors, and an iron one for a shelf mushroom) |  |  |  |  |  | 224 of 224 | 224 of 224 | 224 of 224 | 224 of 224 | 288 of 288 | 288 of 288 | 288 of 288 | 288 of 288 | 320 of 320 | 312 of 352 | 328 of 384 | 328 of 384 | 328 of 384 | 280 of 512 | 280 of 512 | 280 of 512 | 248 of 544 | 248 of 544 | 248 of 544 | 248 of 544 | 248 of 544 | 40 of 544 | 40 of 544 | 40 of 544 | 40 of 544 | 0 of 576 |
+| Whether a fence gate has a redstone signal (for fence gates only) |  | 96 of 96 | 96 of 96 | 96 of 96 | 96 of 96 | 96 of 96 | 96 of 96 | 96 of 96 | 96 of 96 | 80 of 128 | 80 of 128 | 80 of 128 | 80 of 128 | 64 of 144 | 48 of 160 | 32 of 176 | 32 of 176 | 32 of 176 | 32 of 176 | 32 of 176 | 32 of 176 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 16 of 192 | 0 of 208 |
 | How far leaves are from a log, and that a player placed them |  | 18 of 18 | 18 of 18 | 18 of 18 | 18 of 18 | 78 of 78 | 78 of 78 | 78 of 78 | 78 of 78 | 78 of 78 | 78 of 78 | 53 of 104 | 53 of 104 | 65 of 208 | 65 of 208 | 63 of 208 | 60 of 208 | 60 of 208 | 34 of 208 | 7 of 208 | 7 of 208 | 5 of 234 | 5 of 208 | 4 of 156 | 3 of 156 | 3 of 156 | 7 of 156 | 7 of 156 | 7 of 156 | 7 of 156 | 4 of 156 |
-| How strong a calibrated sculk sensor's signal is, and that it rests |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 |
-| What is on a tripwire, what it is tied to, and that it is cut |  |  |  |  |  | 97 of 97 | 92 of 97 | 94 of 97 | 94 of 97 | 97 of 97 | 97 of 97 | 84 of 97 | 84 of 97 | 91 of 97 | 83 of 97 | 63 of 97 | 54 of 97 | 54 of 97 | 54 of 97 | 54 of 97 | 54 of 97 | 81 of 97 | 32 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 |
-| A copper door with a signal, for doors |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 |
-| A copper trapdoor with a signal, for trapdoors |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 |
-| How strong a sculk sensor's signal is, and that it rests |  |  |  |  |  |  |  |  |  |  |  | 12 of 62 | 12 of 62 | 8 of 62 | 8 of 62 | 8 of 62 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 2 of 60 |
-| Two slabs on each other, where a whole block looks the same | 19 of 19 | 20 of 20 | 20 of 20 | 20 of 20 | 20 of 20 | 14 of 14 | 14 of 14 | 27 of 27 | 27 of 27 | 32 of 32 | 32 of 32 | 36 of 36 | 36 of 36 | 37 of 37 | 39 of 39 | 40 of 40 | 40 of 40 | 40 of 40 | 37 of 43 | 37 of 43 | 37 of 43 | 30 of 44 | 28 of 45 | 28 of 45 | 28 of 45 | 28 of 45 | 28 of 45 | 28 of 45 | 28 of 45 | 20 of 51 | 7 of 84 |
+| Signal strength of a calibrated sculk sensor and whether it is resting |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 | 0 of 240 |
+| What touches a tripwire, what it connects to and whether it has been cut |  |  |  |  |  | 97 of 97 | 92 of 97 | 94 of 97 | 94 of 97 | 97 of 97 | 97 of 97 | 84 of 97 | 84 of 97 | 91 of 97 | 83 of 97 | 63 of 97 | 54 of 97 | 54 of 97 | 54 of 97 | 54 of 97 | 54 of 97 | 81 of 97 | 32 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 | 0 of 97 |
+| Whether a copper door has a redstone signal (for doors only) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 |
+| Whether a copper trapdoor has a redstone signal (for trapdoors only) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 | 0 of 128 |
+| Signal strength of a sculk sensor and whether it is resting |  |  |  |  |  |  |  |  |  |  |  | 12 of 62 | 12 of 62 | 8 of 62 | 8 of 62 | 8 of 62 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 | 2 of 60 |
+| Two stacked slabs that look like one full block | 19 of 19 | 20 of 20 | 20 of 20 | 20 of 20 | 20 of 20 | 14 of 14 | 14 of 14 | 27 of 27 | 27 of 27 | 32 of 32 | 32 of 32 | 36 of 36 | 36 of 36 | 37 of 37 | 39 of 39 | 40 of 40 | 40 of 40 | 40 of 40 | 37 of 43 | 37 of 43 | 37 of 43 | 30 of 44 | 28 of 45 | 28 of 45 | 28 of 45 | 28 of 45 | 28 of 45 | 28 of 45 | 28 of 45 | 20 of 51 | 7 of 84 |
 | The age of cave vines |  |  |  |  |  |  |  |  |  |  |  | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 |
-| How strong a daylight detector's signal is | 20 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 1 of 30 | 1 of 30 | 1 of 30 | 1 of 30 | 1 of 30 | 1 of 30 | 1 of 30 | 1 of 30 | 1 of 30 | 1 of 30 | 1 of 30 | 1 of 30 | 1 of 30 | 0 of 30 | 0 of 30 | 0 of 30 | 0 of 30 | 0 of 30 | 0 of 30 | 0 of 30 | 0 of 30 | 0 of 30 | 0 of 30 | 0 of 30 | 0 of 30 | 0 of 30 |
+| Signal strength of a daylight detector | 20 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 8 of 30 | 1 of 30 | 1 of 30 | 1 of 30 | 1 of 30 | 1 of 30 | 1 of 30 | 1 of 30 | 1 of 30 | 1 of 30 | 1 of 30 | 1 of 30 | 1 of 30 | 1 of 30 | 0 of 30 | 0 of 30 | 0 of 30 | 0 of 30 | 0 of 30 | 0 of 30 | 0 of 30 | 0 of 30 | 0 of 30 | 0 of 30 | 0 of 30 | 0 of 30 | 0 of 30 |
 | How far cherry and pale oak leaves are from a log, and that a player placed them |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 1 of 104 | 1 of 104 | 1 of 104 | 0 of 104 | 0 of 104 | 0 of 104 | 0 of 104 | 0 of 182 |
-| How heavy what is on a gold or iron plate is | 28 of 28 | 28 of 28 | 28 of 28 | 28 of 28 | 28 of 28 | 17 of 28 | 17 of 28 | 17 of 28 | 17 of 28 | 11 of 28 | 11 of 28 | 11 of 28 | 11 of 28 | 9 of 28 | 7 of 28 | 5 of 28 | 5 of 28 | 5 of 28 | 5 of 28 | 5 of 28 | 5 of 28 | 3 of 28 | 3 of 28 | 3 of 28 | 3 of 28 | 3 of 28 | 2 of 28 | 2 of 28 | 2 of 28 | 2 of 28 | 0 of 28 |
-| How much honey a hive or a nest has, but for a full one |  |  |  |  |  |  |  |  | 32 of 32 | 32 of 32 | 32 of 32 | 32 of 32 | 32 of 32 | 32 of 32 | 32 of 32 | 32 of 32 | 32 of 32 | 32 of 32 | 1 of 32 | 1 of 32 | 1 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 |
+| Weight on a gold or iron pressure plate | 28 of 28 | 28 of 28 | 28 of 28 | 28 of 28 | 28 of 28 | 17 of 28 | 17 of 28 | 17 of 28 | 17 of 28 | 11 of 28 | 11 of 28 | 11 of 28 | 11 of 28 | 9 of 28 | 7 of 28 | 5 of 28 | 5 of 28 | 5 of 28 | 5 of 28 | 5 of 28 | 5 of 28 | 3 of 28 | 3 of 28 | 3 of 28 | 3 of 28 | 3 of 28 | 2 of 28 | 2 of 28 | 2 of 28 | 2 of 28 | 0 of 28 |
+| Honey level in a hive or nest, except when full |  |  |  |  |  |  |  |  | 32 of 32 | 32 of 32 | 32 of 32 | 32 of 32 | 32 of 32 | 32 of 32 | 32 of 32 | 32 of 32 | 32 of 32 | 32 of 32 | 1 of 32 | 1 of 32 | 1 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 | 0 of 32 |
 | The age of kelp |  |  |  |  |  | 22 of 25 | 17 of 25 | 21 of 25 | 21 of 25 | 21 of 25 | 21 of 25 | 2 of 25 | 2 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 25 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 |
 | The age of weeping vines |  |  |  |  |  |  |  |  |  | 1 of 25 | 1 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 |
 | The age of twisting vines |  |  |  |  |  |  |  |  |  | 4 of 25 | 4 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 | 0 of 25 |
-| That a planted propagule is about to grow, and its age |  |  |  |  |  |  |  |  |  |  |  |  |  | 3 of 28 | 3 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 |
+| Age of a planted propagule and whether it is about to grow |  |  |  |  |  |  |  |  |  |  |  |  |  | 3 of 28 | 3 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 | 0 of 28 |
 | How far mangrove leaves are from a log, and that a player placed them |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 |
 | The age of sugar cane |  | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 3 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 |
 | The age of a fire on the ground, for soul fire |  |  |  |  |  | 1 of 15 | 1 of 15 | 1 of 15 | 1 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 |
 | The age of a cactus |  |  |  |  |  | 2 of 15 | 2 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 14 of 15 | 14 of 15 | 8 of 15 | 8 of 15 | 8 of 15 | 8 of 15 | 8 of 15 |
-| How strong a target's signal is |  |  |  |  |  |  |  |  |  | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 |
-| That a sapling is about to grow | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 7 of 7 | 7 of 7 | 7 of 7 | 7 of 7 | 7 of 7 | 7 of 7 | 8 of 8 | 4 of 8 | 2 of 8 | 2 of 8 | 2 of 8 | 2 of 8 | 2 of 8 | 2 of 8 | 2 of 8 | 0 of 9 |
-| A lectern's signal |  |  |  |  |  |  |  | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 |
-| How wet farmland is, but for the wettest | 6 of 6 | 6 of 6 | 3 of 6 | 3 of 6 | 3 of 6 | 2 of 6 | 2 of 6 | 2 of 6 | 2 of 6 | 2 of 6 | 2 of 6 | 2 of 6 | 2 of 6 | 1 of 6 | 1 of 6 | 1 of 6 | 1 of 6 | 1 of 6 | 1 of 6 | 1 of 6 | 1 of 6 | 1 of 6 | 1 of 6 | 1 of 6 | 1 of 6 | 1 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 |
+| Signal strength of a target |  |  |  |  |  |  |  |  |  | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 |
+| Whether a sapling is about to grow | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 7 of 7 | 7 of 7 | 7 of 7 | 7 of 7 | 7 of 7 | 7 of 7 | 8 of 8 | 4 of 8 | 2 of 8 | 2 of 8 | 2 of 8 | 2 of 8 | 2 of 8 | 2 of 8 | 2 of 8 | 0 of 9 |
+| Signal from a lectern |  |  |  |  |  |  |  | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 | 0 of 8 |
+| Farmland moisture, except at the highest level | 6 of 6 | 6 of 6 | 3 of 6 | 3 of 6 | 3 of 6 | 2 of 6 | 2 of 6 | 2 of 6 | 2 of 6 | 2 of 6 | 2 of 6 | 2 of 6 | 2 of 6 | 1 of 6 | 1 of 6 | 1 of 6 | 1 of 6 | 1 of 6 | 1 of 6 | 1 of 6 | 1 of 6 | 1 of 6 | 1 of 6 | 1 of 6 | 1 of 6 | 1 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 |
 | How far cherry leaves are from a log, and that a player placed them |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 | 0 of 26 |  |  |  |  |  |  |  |  |  |
 | The oak slab from before 1.3 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 5 of 6 | 5 of 6 | 5 of 6 | 5 of 6 | 5 of 6 | 5 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 5 of 6 | 5 of 6 | 5 of 6 | 5 of 6 | 5 of 6 | 5 of 6 | 5 of 6 | 5 of 6 | 5 of 6 | 5 of 6 | 5 of 6 | 5 of 6 | 5 of 6 |
-| That a dispenser has a signal |  |  |  |  |  | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 3 of 6 | 3 of 6 | 3 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 5 of 6 | 5 of 6 | 5 of 6 | 5 of 6 | 5 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 |
-| That a dropper has a signal |  |  |  |  |  | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 4 of 6 | 4 of 6 | 4 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 |
-| That a crafter has a signal, or works |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 |
-| That a signal holds a hopper |  |  |  |  |  | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 |
+| Whether a dispenser has a redstone signal |  |  |  |  |  | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 3 of 6 | 3 of 6 | 3 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 5 of 6 | 5 of 6 | 5 of 6 | 5 of 6 | 5 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 |
+| Whether a dropper has a redstone signal |  |  |  |  |  | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 4 of 6 | 4 of 6 | 4 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 |
+| Whether a crafter has a signal or is crafting |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 | 0 of 12 |
+| Whether a redstone signal locks a hopper |  |  |  |  |  | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0 of 5 |
 | The age of carrots, where two look the same | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 |
 | The age of potatoes, where two look the same | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 |
-| The age of a chorus flower, but for a dead one |  | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 2 of 4 | 2 of 4 | 2 of 4 | 2 of 4 | 2 of 4 | 1 of 4 | 1 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 |
-| Whether a creaking heart grew by itself |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 of 3 | 0 of 9 | 0 of 9 | 0 of 9 | 0 of 9 | 0 of 9 | 0 of 9 | 0 of 9 | 0 of 9 |
+| Age of a living chorus flower |  | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 2 of 4 | 2 of 4 | 2 of 4 | 2 of 4 | 2 of 4 | 1 of 4 | 1 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 |
+| Whether a creaking heart grew naturally |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 of 3 | 0 of 9 | 0 of 9 | 0 of 9 | 0 of 9 | 0 of 9 | 0 of 9 | 0 of 9 | 0 of 9 |
 | A mushroom block with no skin on any side | 3 of 3 | 3 of 3 | 3 of 3 | 3 of 3 | 3 of 3 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 | 2 of 2 |
 | The age of nether wart, where two look the same | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 |
 | Stone with a silverfish in it | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| TNT that goes off when it is dug |  |  |  |  |  |  | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 |
+| Whether TNT ignites when mined |  |  |  |  |  |  | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 |
 
 ## 1.8 to 1.8.9
 
@@ -141,9 +151,9 @@ What tells the states of a row apart shows nowhere in the game. Each cell is how
 | No spare state of its shape (13) | **chain** (9): copper, exposed_copper, iron, oxidized_copper, waxed_copper, waxed_exposed_copper, waxed_oxidized_copper, waxed_weathered_copper, weathered_copper<br>grindstone, icicle, pointed_dripstone, sulfur_spike |
 | The spare states of its shape are taken (13) | **button** (13): acacia, bamboo, birch, cherry, crimson, dark_oak, jungle, mangrove, pale_oak, polished_blackstone, poplar, spruce, warped |
 | Of these, shown by displays in most of their states (13) | **button** (13): acacia, bamboo, birch, cherry, crimson, dark_oak, jungle, mangrove, pale_oak, polished_blackstone, poplar, spruce, warped |
-| Of these, no display either: the stand-in would show beside it or through it (41) | **sign** (26): acacia_hanging, acacia_wall_hanging, bamboo_hanging, bamboo_wall_hanging, birch_hanging, birch_wall_hanging, cherry_hanging, cherry_wall_hanging, crimson_hanging, crimson_wall_hanging, dark_oak_hanging, dark_oak_wall_hanging, jungle_hanging, jungle_wall_hanging, mangrove_hanging, mangrove_wall_hanging, oak_hanging, oak_wall_hanging, pale_oak_hanging, pale_oak_wall_hanging, poplar_hanging, poplar_wall_hanging, spruce_hanging, spruce_wall_hanging, warped_hanging, warped_wall_hanging<br>**chain** (9): copper, exposed_copper, iron, oxidized_copper, waxed_copper, waxed_exposed_copper, waxed_oxidized_copper, waxed_weathered_copper, weathered_copper<br>conduit, grindstone, icicle, pointed_dripstone, soul_fire, sulfur_spike |
-| Of these, no display either: the game draws the stand-in by its code (3) | bubble_column, light, structure_void |
-| Of these, no display either: a whole block one sees through, which would be darker (2) | cave_air, void_air |
+| Of these, no display either: you would see the stand-in beside or through the model (41) | **sign** (26): acacia_hanging, acacia_wall_hanging, bamboo_hanging, bamboo_wall_hanging, birch_hanging, birch_wall_hanging, cherry_hanging, cherry_wall_hanging, crimson_hanging, crimson_wall_hanging, dark_oak_hanging, dark_oak_wall_hanging, jungle_hanging, jungle_wall_hanging, mangrove_hanging, mangrove_wall_hanging, oak_hanging, oak_wall_hanging, pale_oak_hanging, pale_oak_wall_hanging, poplar_hanging, poplar_wall_hanging, spruce_hanging, spruce_wall_hanging, warped_hanging, warped_wall_hanging<br>**chain** (9): copper, exposed_copper, iron, oxidized_copper, waxed_copper, waxed_exposed_copper, waxed_oxidized_copper, waxed_weathered_copper, weathered_copper<br>conduit, grindstone, icicle, pointed_dripstone, soul_fire, sulfur_spike |
+| Of these, no display either: the game draws the stand-in directly in code (3) | bubble_column, light, structure_void |
+| Of these, no display either: a transparent full block would look darker (2) | cave_air, void_air |
 
 ## 1.10 to 1.10.2
 
@@ -158,9 +168,9 @@ What tells the states of a row apart shows nowhere in the game. Each cell is how
 | No spare state of its shape (13) | **chain** (9): copper, exposed_copper, iron, oxidized_copper, waxed_copper, waxed_exposed_copper, waxed_oxidized_copper, waxed_weathered_copper, weathered_copper<br>grindstone, icicle, pointed_dripstone, sulfur_spike |
 | The spare states of its shape are taken (13) | **button** (13): acacia, bamboo, birch, cherry, crimson, dark_oak, jungle, mangrove, pale_oak, polished_blackstone, poplar, spruce, warped |
 | Of these, shown by displays in most of their states (13) | **button** (13): acacia, bamboo, birch, cherry, crimson, dark_oak, jungle, mangrove, pale_oak, polished_blackstone, poplar, spruce, warped |
-| Of these, no display either: the stand-in would show beside it or through it (41) | **sign** (26): acacia_hanging, acacia_wall_hanging, bamboo_hanging, bamboo_wall_hanging, birch_hanging, birch_wall_hanging, cherry_hanging, cherry_wall_hanging, crimson_hanging, crimson_wall_hanging, dark_oak_hanging, dark_oak_wall_hanging, jungle_hanging, jungle_wall_hanging, mangrove_hanging, mangrove_wall_hanging, oak_hanging, oak_wall_hanging, pale_oak_hanging, pale_oak_wall_hanging, poplar_hanging, poplar_wall_hanging, spruce_hanging, spruce_wall_hanging, warped_hanging, warped_wall_hanging<br>**chain** (9): copper, exposed_copper, iron, oxidized_copper, waxed_copper, waxed_exposed_copper, waxed_oxidized_copper, waxed_weathered_copper, weathered_copper<br>conduit, grindstone, icicle, pointed_dripstone, soul_fire, sulfur_spike |
-| Of these, no display either: the game draws the stand-in by its code (2) | bubble_column, light |
-| Of these, no display either: a whole block one sees through, which would be darker (2) | cave_air, void_air |
+| Of these, no display either: you would see the stand-in beside or through the model (41) | **sign** (26): acacia_hanging, acacia_wall_hanging, bamboo_hanging, bamboo_wall_hanging, birch_hanging, birch_wall_hanging, cherry_hanging, cherry_wall_hanging, crimson_hanging, crimson_wall_hanging, dark_oak_hanging, dark_oak_wall_hanging, jungle_hanging, jungle_wall_hanging, mangrove_hanging, mangrove_wall_hanging, oak_hanging, oak_wall_hanging, pale_oak_hanging, pale_oak_wall_hanging, poplar_hanging, poplar_wall_hanging, spruce_hanging, spruce_wall_hanging, warped_hanging, warped_wall_hanging<br>**chain** (9): copper, exposed_copper, iron, oxidized_copper, waxed_copper, waxed_exposed_copper, waxed_oxidized_copper, waxed_weathered_copper, weathered_copper<br>conduit, grindstone, icicle, pointed_dripstone, soul_fire, sulfur_spike |
+| Of these, no display either: the game draws the stand-in directly in code (2) | bubble_column, light |
+| Of these, no display either: a transparent full block would look darker (2) | cave_air, void_air |
 
 ## 1.11 to 1.11.2
 
@@ -175,9 +185,9 @@ What tells the states of a row apart shows nowhere in the game. Each cell is how
 | No spare state of its shape (13) | **chain** (9): copper, exposed_copper, iron, oxidized_copper, waxed_copper, waxed_exposed_copper, waxed_oxidized_copper, waxed_weathered_copper, weathered_copper<br>grindstone, icicle, pointed_dripstone, sulfur_spike |
 | The spare states of its shape are taken (13) | **button** (13): acacia, bamboo, birch, cherry, crimson, dark_oak, jungle, mangrove, pale_oak, polished_blackstone, poplar, spruce, warped |
 | Of these, shown by displays in most of their states (13) | **button** (13): acacia, bamboo, birch, cherry, crimson, dark_oak, jungle, mangrove, pale_oak, polished_blackstone, poplar, spruce, warped |
-| Of these, no display either: the stand-in would show beside it or through it (41) | **sign** (26): acacia_hanging, acacia_wall_hanging, bamboo_hanging, bamboo_wall_hanging, birch_hanging, birch_wall_hanging, cherry_hanging, cherry_wall_hanging, crimson_hanging, crimson_wall_hanging, dark_oak_hanging, dark_oak_wall_hanging, jungle_hanging, jungle_wall_hanging, mangrove_hanging, mangrove_wall_hanging, oak_hanging, oak_wall_hanging, pale_oak_hanging, pale_oak_wall_hanging, poplar_hanging, poplar_wall_hanging, spruce_hanging, spruce_wall_hanging, warped_hanging, warped_wall_hanging<br>**chain** (9): copper, exposed_copper, iron, oxidized_copper, waxed_copper, waxed_exposed_copper, waxed_oxidized_copper, waxed_weathered_copper, weathered_copper<br>conduit, grindstone, icicle, pointed_dripstone, soul_fire, sulfur_spike |
-| Of these, no display either: the game draws the stand-in by its code (2) | bubble_column, light |
-| Of these, no display either: a whole block one sees through, which would be darker (2) | cave_air, void_air |
+| Of these, no display either: you would see the stand-in beside or through the model (41) | **sign** (26): acacia_hanging, acacia_wall_hanging, bamboo_hanging, bamboo_wall_hanging, birch_hanging, birch_wall_hanging, cherry_hanging, cherry_wall_hanging, crimson_hanging, crimson_wall_hanging, dark_oak_hanging, dark_oak_wall_hanging, jungle_hanging, jungle_wall_hanging, mangrove_hanging, mangrove_wall_hanging, oak_hanging, oak_wall_hanging, pale_oak_hanging, pale_oak_wall_hanging, poplar_hanging, poplar_wall_hanging, spruce_hanging, spruce_wall_hanging, warped_hanging, warped_wall_hanging<br>**chain** (9): copper, exposed_copper, iron, oxidized_copper, waxed_copper, waxed_exposed_copper, waxed_oxidized_copper, waxed_weathered_copper, weathered_copper<br>conduit, grindstone, icicle, pointed_dripstone, soul_fire, sulfur_spike |
+| Of these, no display either: the game draws the stand-in directly in code (2) | bubble_column, light |
+| Of these, no display either: a transparent full block would look darker (2) | cave_air, void_air |
 
 ## 1.12 to 1.12.2
 
@@ -192,9 +202,9 @@ What tells the states of a row apart shows nowhere in the game. Each cell is how
 | No spare state of its shape (13) | **chain** (9): copper, exposed_copper, iron, oxidized_copper, waxed_copper, waxed_exposed_copper, waxed_oxidized_copper, waxed_weathered_copper, weathered_copper<br>grindstone, icicle, pointed_dripstone, sulfur_spike |
 | The spare states of its shape are taken (13) | **button** (13): acacia, bamboo, birch, cherry, crimson, dark_oak, jungle, mangrove, pale_oak, polished_blackstone, poplar, spruce, warped |
 | Of these, shown by displays in most of their states (13) | **button** (13): acacia, bamboo, birch, cherry, crimson, dark_oak, jungle, mangrove, pale_oak, polished_blackstone, poplar, spruce, warped |
-| Of these, no display either: the stand-in would show beside it or through it (41) | **sign** (26): acacia_hanging, acacia_wall_hanging, bamboo_hanging, bamboo_wall_hanging, birch_hanging, birch_wall_hanging, cherry_hanging, cherry_wall_hanging, crimson_hanging, crimson_wall_hanging, dark_oak_hanging, dark_oak_wall_hanging, jungle_hanging, jungle_wall_hanging, mangrove_hanging, mangrove_wall_hanging, oak_hanging, oak_wall_hanging, pale_oak_hanging, pale_oak_wall_hanging, poplar_hanging, poplar_wall_hanging, spruce_hanging, spruce_wall_hanging, warped_hanging, warped_wall_hanging<br>**chain** (9): copper, exposed_copper, iron, oxidized_copper, waxed_copper, waxed_exposed_copper, waxed_oxidized_copper, waxed_weathered_copper, weathered_copper<br>conduit, grindstone, icicle, pointed_dripstone, soul_fire, sulfur_spike |
-| Of these, no display either: the game draws the stand-in by its code (2) | bubble_column, light |
-| Of these, no display either: a whole block one sees through, which would be darker (2) | cave_air, void_air |
+| Of these, no display either: you would see the stand-in beside or through the model (41) | **sign** (26): acacia_hanging, acacia_wall_hanging, bamboo_hanging, bamboo_wall_hanging, birch_hanging, birch_wall_hanging, cherry_hanging, cherry_wall_hanging, crimson_hanging, crimson_wall_hanging, dark_oak_hanging, dark_oak_wall_hanging, jungle_hanging, jungle_wall_hanging, mangrove_hanging, mangrove_wall_hanging, oak_hanging, oak_wall_hanging, pale_oak_hanging, pale_oak_wall_hanging, poplar_hanging, poplar_wall_hanging, spruce_hanging, spruce_wall_hanging, warped_hanging, warped_wall_hanging<br>**chain** (9): copper, exposed_copper, iron, oxidized_copper, waxed_copper, waxed_exposed_copper, waxed_oxidized_copper, waxed_weathered_copper, weathered_copper<br>conduit, grindstone, icicle, pointed_dripstone, soul_fire, sulfur_spike |
+| Of these, no display either: the game draws the stand-in directly in code (2) | bubble_column, light |
+| Of these, no display either: a transparent full block would look darker (2) | cave_air, void_air |
 
 ## 1.13
 
@@ -206,8 +216,8 @@ What tells the states of a row apart shows nowhere in the game. Each cell is how
 | Drawn by the game's code, not by a model (26) | **sign** (26): acacia_hanging, acacia_wall_hanging, bamboo_hanging, bamboo_wall_hanging, birch_hanging, birch_wall_hanging, cherry_hanging, cherry_wall_hanging, crimson_hanging, crimson_wall_hanging, dark_oak_hanging, dark_oak_wall_hanging, jungle_hanging, jungle_wall_hanging, mangrove_hanging, mangrove_wall_hanging, oak_hanging, oak_wall_hanging, pale_oak_hanging, pale_oak_wall_hanging, poplar_hanging, poplar_wall_hanging, spruce_hanging, spruce_wall_hanging, warped_hanging, warped_wall_hanging |
 | Nothing to see (1) | light |
 | No spare state of its shape (13) | **chain** (9): copper, exposed_copper, iron, oxidized_copper, waxed_copper, waxed_exposed_copper, waxed_oxidized_copper, waxed_weathered_copper, weathered_copper<br>grindstone, icicle, pointed_dripstone, sulfur_spike |
-| Of these, no display either: the stand-in would show beside it or through it (39) | **sign** (26): acacia_hanging, acacia_wall_hanging, bamboo_hanging, bamboo_wall_hanging, birch_hanging, birch_wall_hanging, cherry_hanging, cherry_wall_hanging, crimson_hanging, crimson_wall_hanging, dark_oak_hanging, dark_oak_wall_hanging, jungle_hanging, jungle_wall_hanging, mangrove_hanging, mangrove_wall_hanging, oak_hanging, oak_wall_hanging, pale_oak_hanging, pale_oak_wall_hanging, poplar_hanging, poplar_wall_hanging, spruce_hanging, spruce_wall_hanging, warped_hanging, warped_wall_hanging<br>**chain** (9): copper, exposed_copper, iron, oxidized_copper, waxed_copper, waxed_exposed_copper, waxed_oxidized_copper, waxed_weathered_copper, weathered_copper<br>grindstone, icicle, pointed_dripstone, sulfur_spike |
-| Of these, no display either: the game draws the stand-in by its code (1) | light |
+| Of these, no display either: you would see the stand-in beside or through the model (39) | **sign** (26): acacia_hanging, acacia_wall_hanging, bamboo_hanging, bamboo_wall_hanging, birch_hanging, birch_wall_hanging, cherry_hanging, cherry_wall_hanging, crimson_hanging, crimson_wall_hanging, dark_oak_hanging, dark_oak_wall_hanging, jungle_hanging, jungle_wall_hanging, mangrove_hanging, mangrove_wall_hanging, oak_hanging, oak_wall_hanging, pale_oak_hanging, pale_oak_wall_hanging, poplar_hanging, poplar_wall_hanging, spruce_hanging, spruce_wall_hanging, warped_hanging, warped_wall_hanging<br>**chain** (9): copper, exposed_copper, iron, oxidized_copper, waxed_copper, waxed_exposed_copper, waxed_oxidized_copper, waxed_weathered_copper, weathered_copper<br>grindstone, icicle, pointed_dripstone, sulfur_spike |
+| Of these, no display either: the game draws the stand-in directly in code (1) | light |
 
 ## 1.13.1 to 1.13.2
 
@@ -219,8 +229,8 @@ What tells the states of a row apart shows nowhere in the game. Each cell is how
 | Drawn by the game's code, not by a model (26) | **sign** (26): acacia_hanging, acacia_wall_hanging, bamboo_hanging, bamboo_wall_hanging, birch_hanging, birch_wall_hanging, cherry_hanging, cherry_wall_hanging, crimson_hanging, crimson_wall_hanging, dark_oak_hanging, dark_oak_wall_hanging, jungle_hanging, jungle_wall_hanging, mangrove_hanging, mangrove_wall_hanging, oak_hanging, oak_wall_hanging, pale_oak_hanging, pale_oak_wall_hanging, poplar_hanging, poplar_wall_hanging, spruce_hanging, spruce_wall_hanging, warped_hanging, warped_wall_hanging |
 | Nothing to see (1) | light |
 | No spare state of its shape (13) | **chain** (9): copper, exposed_copper, iron, oxidized_copper, waxed_copper, waxed_exposed_copper, waxed_oxidized_copper, waxed_weathered_copper, weathered_copper<br>grindstone, icicle, pointed_dripstone, sulfur_spike |
-| Of these, no display either: the stand-in would show beside it or through it (39) | **sign** (26): acacia_hanging, acacia_wall_hanging, bamboo_hanging, bamboo_wall_hanging, birch_hanging, birch_wall_hanging, cherry_hanging, cherry_wall_hanging, crimson_hanging, crimson_wall_hanging, dark_oak_hanging, dark_oak_wall_hanging, jungle_hanging, jungle_wall_hanging, mangrove_hanging, mangrove_wall_hanging, oak_hanging, oak_wall_hanging, pale_oak_hanging, pale_oak_wall_hanging, poplar_hanging, poplar_wall_hanging, spruce_hanging, spruce_wall_hanging, warped_hanging, warped_wall_hanging<br>**chain** (9): copper, exposed_copper, iron, oxidized_copper, waxed_copper, waxed_exposed_copper, waxed_oxidized_copper, waxed_weathered_copper, weathered_copper<br>grindstone, icicle, pointed_dripstone, sulfur_spike |
-| Of these, no display either: the game draws the stand-in by its code (1) | light |
+| Of these, no display either: you would see the stand-in beside or through the model (39) | **sign** (26): acacia_hanging, acacia_wall_hanging, bamboo_hanging, bamboo_wall_hanging, birch_hanging, birch_wall_hanging, cherry_hanging, cherry_wall_hanging, crimson_hanging, crimson_wall_hanging, dark_oak_hanging, dark_oak_wall_hanging, jungle_hanging, jungle_wall_hanging, mangrove_hanging, mangrove_wall_hanging, oak_hanging, oak_wall_hanging, pale_oak_hanging, pale_oak_wall_hanging, poplar_hanging, poplar_wall_hanging, spruce_hanging, spruce_wall_hanging, warped_hanging, warped_wall_hanging<br>**chain** (9): copper, exposed_copper, iron, oxidized_copper, waxed_copper, waxed_exposed_copper, waxed_oxidized_copper, waxed_weathered_copper, weathered_copper<br>grindstone, icicle, pointed_dripstone, sulfur_spike |
+| Of these, no display either: the game draws the stand-in directly in code (1) | light |
 
 ## 1.14 to 1.14.4
 
@@ -233,8 +243,8 @@ What tells the states of a row apart shows nowhere in the game. Each cell is how
 | Nothing to see (1) | light |
 | No spare state of its shape (12) | **chain** (9): copper, exposed_copper, iron, oxidized_copper, waxed_copper, waxed_exposed_copper, waxed_oxidized_copper, waxed_weathered_copper, weathered_copper<br>icicle, pointed_dripstone, sulfur_spike |
 | Of these, shown by displays in most of their states (2) | pointed_dripstone, sulfur_spike |
-| Of these, no display either: the stand-in would show beside it or through it (10) | **chain** (9): copper, exposed_copper, iron, oxidized_copper, waxed_copper, waxed_exposed_copper, waxed_oxidized_copper, waxed_weathered_copper, weathered_copper<br>icicle |
-| Of these, no display either: the game draws the stand-in by its code (1) | light |
+| Of these, no display either: you would see the stand-in beside or through the model (10) | **chain** (9): copper, exposed_copper, iron, oxidized_copper, waxed_copper, waxed_exposed_copper, waxed_oxidized_copper, waxed_weathered_copper, weathered_copper<br>icicle |
+| Of these, no display either: the game draws the stand-in directly in code (1) | light |
 
 ## 1.15 to 1.15.2
 
@@ -247,8 +257,8 @@ What tells the states of a row apart shows nowhere in the game. Each cell is how
 | Nothing to see (1) | light |
 | No spare state of its shape (12) | **chain** (9): copper, exposed_copper, iron, oxidized_copper, waxed_copper, waxed_exposed_copper, waxed_oxidized_copper, waxed_weathered_copper, weathered_copper<br>icicle, pointed_dripstone, sulfur_spike |
 | Of these, shown by displays in most of their states (2) | pointed_dripstone, sulfur_spike |
-| Of these, no display either: the stand-in would show beside it or through it (10) | **chain** (9): copper, exposed_copper, iron, oxidized_copper, waxed_copper, waxed_exposed_copper, waxed_oxidized_copper, waxed_weathered_copper, weathered_copper<br>icicle |
-| Of these, no display either: the game draws the stand-in by its code (1) | light |
+| Of these, no display either: you would see the stand-in beside or through the model (10) | **chain** (9): copper, exposed_copper, iron, oxidized_copper, waxed_copper, waxed_exposed_copper, waxed_oxidized_copper, waxed_weathered_copper, weathered_copper<br>icicle |
+| Of these, no display either: the game draws the stand-in directly in code (1) | light |
 
 ## 1.16 to 1.16.1
 
@@ -261,8 +271,8 @@ What tells the states of a row apart shows nowhere in the game. Each cell is how
 | Nothing to see (1) | light |
 | No spare state of its shape (11) | **chain** (8): copper, exposed_copper, oxidized_copper, waxed_copper, waxed_exposed_copper, waxed_oxidized_copper, waxed_weathered_copper, weathered_copper<br>icicle, pointed_dripstone, sulfur_spike |
 | Of these, shown by displays in most of their states (2) | pointed_dripstone, sulfur_spike |
-| Of these, no display either: the stand-in would show beside it or through it (9) | **chain** (8): copper, exposed_copper, oxidized_copper, waxed_copper, waxed_exposed_copper, waxed_oxidized_copper, waxed_weathered_copper, weathered_copper<br>icicle |
-| Of these, no display either: the game draws the stand-in by its code (1) | light |
+| Of these, no display either: you would see the stand-in beside or through the model (9) | **chain** (8): copper, exposed_copper, oxidized_copper, waxed_copper, waxed_exposed_copper, waxed_oxidized_copper, waxed_weathered_copper, weathered_copper<br>icicle |
+| Of these, no display either: the game draws the stand-in directly in code (1) | light |
 
 ## 1.16.2 to 1.16.5
 
@@ -275,8 +285,8 @@ What tells the states of a row apart shows nowhere in the game. Each cell is how
 | Nothing to see (1) | light |
 | No spare state of its shape (3) | icicle, pointed_dripstone, sulfur_spike |
 | Of these, shown by displays in most of their states (2) | pointed_dripstone, sulfur_spike |
-| Of these, no display either: the stand-in would show beside it or through it (1) | icicle |
-| Of these, no display either: the game draws the stand-in by its code (1) | light |
+| Of these, no display either: you would see the stand-in beside or through the model (1) | icicle |
+| Of these, no display either: the game draws the stand-in directly in code (1) | light |
 
 ## 1.17 to 1.17.1
 
