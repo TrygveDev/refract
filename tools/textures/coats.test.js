@@ -182,6 +182,12 @@ test('what the game colors by the biome has its picture painted, and nothing els
   assert.ok(!files.files.has('assets/refract/textures/block/stem_grass.png'))
 })
 
+test('a state no look is for has no coat, and the next one still has its own', () => {
+  const files = new Files(jarOf({ straw: POST }), jarOf({}), 340)
+  const { blocks, patterns } = dressCoats(files, [{ block: { name: 'straw_bed', facts: {}, looks: [{ parts: parts('straw'), states: [7, 9], is: { collision: [] } }] }, bare: [] }])
+  assert.deepEqual([blocks[0][0], patterns[0].map(([code, ...models]) => [code, models.length])], [7, [[0, 1], [0, 0], [0, 1]]])
+})
+
 test('a leaf that a stand wears is as much brighter as the game makes it darker, and has its picture on one side up to 1.14.4', () => {
   const leaf = angle => ({ from: [0, 0, 8], to: [16, 16, 8], rotation: { origin: [8, 8, 8], axis: 'y', angle }, shade: false, faces: { north: { uv: [0, 0, 16, 16], texture: '#all' }, south: { uv: [0, 0, 16, 16], texture: '#all' } } })
   const newest = jarOf({ dripleaf_stem: POST })
