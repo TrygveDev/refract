@@ -31,6 +31,7 @@ import { Bytes, filesOf, finish, keyOf as sameChange, plan, recipe } from './rec
 import { report } from './report.js'
 import { letters, widths } from './signs.js'
 import { how } from './stands.js'
+import { untold } from './untold.js'
 import { met } from './wanted.js'
 import { dressWindows } from './windows.js'
 
@@ -104,12 +105,12 @@ export function table (packs, sizes) {
     // The stand-ins of these items when the pack was made, as items of 26.4 where the protocols that share
     // it number them differently. A test compares them with the mappings.
     const [down, up] = [below(protocols[0], 'item'), above(protocols[0], 'item')]
-    one.u32(crc32(list.filter(({ id }) => id < LYING).reduce((b, { id }) => b.varint(how(protocols[0]) === 3 ? up[down[id]] : down[id]), new Bytes()).done()))
+    one.u32(crc32(list.filter(({ id, early }) => id < LYING && !early).reduce((b, { id }) => b.varint(how(protocols[0]) === 3 ? up[down[id]] : down[id]), new Bytes()).done()))
     one.varint(list.length)
     last = 0
-    for (const { id, as, look, carried, rests, uses } of list) {
+    for (const { id, as, look, carried, rests, uses, early } of list) {
       one.varint(id - last).varint(as ? itemId(as) + 1 : 0)
-      if (how(protocols[0]) === 3) one.varint(look * 4 + (rests ? 2 : 0) + (carried ? 1 : 0)).varint(uses)
+      if (how(protocols[0]) === 3) one.varint(look * 8 + (early ? 4 : 0) + (rests ? 2 : 0) + (carried ? 1 : 0)).varint(uses)
       last = id
     }
     if (how(protocols[0]) === 3) {
@@ -144,9 +145,12 @@ export function table (packs, sizes) {
     }
     out.varint(one.length).raw(one.done())
   }
-  const head = new Bytes().raw('RFLK').raw([14])
+  const head = new Bytes().raw('RFLK').raw([15])
   return head.u32(head.length + 4 + out.length).raw(out.done()).raw(names.done()).done()
 }
+
+// How many more items it shows to the first of its games, which lacks some that the others have.
+const earlyIn = ({ items }) => { const n = items.filter(({ id, early }) => id < LYING && early).length; return n && { early: n } }
 
 // Which mobs a pack shows: those its game lacks, those of which it has only the young, and those it has only the usual kind of, which have no look for that (`LOOKS` in mobs.js).
 function shownBy (mobs) {
@@ -312,7 +316,7 @@ async function main () {
     if (`${said.get(p.protocols[0])}` !== `${[sha1, cloudy]}`) throw new Error(`the engine makes other packs for ${p.version}: ${said.get(p.protocols[0])}, not ${[sha1, cloudy]}`)
     // Up to 1.13.2 a game stands still the longer the more there is (`atlas`).
     const large = p.protocols[0] < SINCE.widePictures && atlas(new Jar(p.version, '', fs.readFileSync(path.join(OUT, `${sha1}.zip`))), clients.get(p))
-    return { version: p.version, protocols: p.protocols, missingItems: p.lacks, items: p.items.filter(({ id }) => id < LYING).length - p.swaps, states: p.states.reduce((n, r) => n + r[1], 0), files, size, sha1, ...(cloudy !== sha1 && { cloudy }), ...(large && { atlas: large }), ...(p.chosen && { blocks: p.blocks }), ...shownBy(p.mobs ?? []) }
+    return { version: p.version, protocols: p.protocols, missingItems: p.lacks, items: p.items.filter(({ id, early }) => id < LYING && !early).length - p.swaps + p.right, ...earlyIn(p), states: p.states.reduce((n, r) => n + r[1], 0), files, size, sha1, ...(cloudy !== sha1 && { cloudy }), ...(large && { atlas: large }), ...(p.chosen && { blocks: p.blocks }), ...shownBy(p.mobs ?? []) }
   })
   // Read back as the game would, unless the same pack made from the same was.
   const wrong = (await Promise.all(there.map(async (p, i) => {
@@ -332,6 +336,7 @@ async function main () {
   "fetched": ${JSON.stringify({ parts: fetched.length, bytes: fetched.reduce((n, p) => n + p.to - p.from, 0), files: files.length, used: files.reduce((n, f) => n + f.packed, 0) })},
   "pieces": ${JSON.stringify(done.pieces)},
   "changed": ${first.made.length},
+  "untold": ${JSON.stringify(untold(newest))},
   "packs": [
 ${versions.map(v => `    ${JSON.stringify(v)}`).join(',\n')}
   ],

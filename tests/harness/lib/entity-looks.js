@@ -54,16 +54,19 @@ export const ELSEWHERE = [
   // slimes and magma cubes a kind of what can be young, but these never are (`canBeABaby`).
   ...['sulfur_cube', 'slime', 'magma_cube'].map(type => ({ type, field: 'AgeableMob.baby' })),
   // `engine/steps/s772_773/figures.calx`: the entry in the list of players, from where these take the skin of the player they show.
-  { type: 'mannequin', field: 'Mannequin.profile' }
+  { type: 'mannequin', field: 'Mannequin.profile' },
+  // The same: the name of the player, by its team, or a stand or a potion cloud that rides it. 1.8 has no clouds.
+  { type: 'mannequin', field: 'Mannequin.description', clients: [107, 772] }
 ]
 
 /**
  * What looks as itself though it is sent as another entity, and the pack has no parts for it. `clients` are the first and last it was seen so on in Mojang's own games.
  * All of an ice ball is the picture of the item it carries (the scene `ice-ball.json`), and up to 1.13.2 a thrown ball carries none. What hangs over an ominous trial spawner is that item too
- * (`ominous-items.json`, `engine/steps/s765_766/spawners.calx`). A mannequin is a player with its skin, gear and pose, and what is written over it is on stands (`mannequins.json` and
- * `mannequin-skins.json`). Up to 1.19.3 it lacks the line below its name.
+ * (`ominous-items.json`, `engine/steps/s765_766/spawners.calx`). A mannequin is a player with its skin, gear and pose, and what is written over it is on stands or clouds (`mannequins.json` and
+ * `mannequin-skins.json`). 1.8 lacks the line below its name. An interaction has nothing to see, and its clicks were tried by hand on the ground, on a display (`click-areas.json`) and on mobs and a
+ * player (`riding-areas.json`).
  */
-export const AS_ANOTHER = [{ type: 'ice_ball', clients: [477, 777] }, { type: 'ominous_item_spawner', clients: [762, 765] }, { type: 'mannequin', clients: [762, 772] }]
+export const AS_ANOTHER = [{ type: 'ice_ball', clients: [477, 777] }, { type: 'ominous_item_spawner', clients: [762, 765] }, { type: 'mannequin', clients: [107, 772] }, { type: 'interaction', clients: [107, 761] }]
 export const asAnother = protocol => AS_ANOTHER.filter(({ clients: [first, last] }) => protocol >= first && protocol <= last).map(({ type }) => type)
 
 /** Fields that change nothing a player sees, or only on a client that has them. */
@@ -115,8 +118,16 @@ export const MADE = {
   evoker_fangs: [{ as: 'armor_stand', to: 315, called: 'a skull that comes out of the ground, on the head of an invisible Armor Stand', lost: 'closing, and half of their size' }],
   text_display: [{ as: 'armor_stand', called: 'Name of an invisible Armor Stand for each line', lost: 'size, turning, alignment, background, shadow and see-through letters' }],
   block_display: [{ as: 'armor_stand', called: 'its item on the head of an invisible Armor Stand', lost: 'the exact size, all of its state but the way it faces, sliding, glowing and anything under a fifth of a block' }],
-  item_display: [{ as: 'armor_stand', called: 'a dropped item on an invisible Armor Stand, or worn by it', lost: 'the exact size, sliding, and turning unless it is a block' }],
-  interaction: [{ as: 'armor_stand', called: 'nothing to see, but invisible entities to click all over its area', lost: 'clicks on it while it rides a mob or a player' }],
+  item_display: [
+    { as: 'armor_stand', to: 477, called: 'a dropped item on an invisible Armor Stand, or worn by it', lost: 'the exact size, sliding, and holding still unless it is a block or shines by itself' },
+    { as: 'armor_stand', to: 751, called: 'a picture that faces the player on an invisible Armor Stand, or worn by it', lost: 'the exact size, sliding, and turning unless it is a block or shines by itself' },
+    { as: 'armor_stand', called: 'worn by an invisible Armor Stand, or a picture on it if it faces the player', lost: 'the exact size, sliding, and shining by itself if it faces the player' }
+  ],
+  // `engine/steps/s761_762/areas.calx`. On a mob or a player they ride potion clouds, which 1.8 lacks.
+  interaction: [
+    { as: 'armor_stand', to: 107, called: 'nothing to see, but invisible entities to click all over its area', lost: 'clicks on it while it rides a mob or a player' },
+    { as: 'armor_stand', called: 'nothing to see, but invisible entities to click all over its area' }
+  ],
   ominous_item_spawner: [
     { as: 'armor_stand', called: 'a dropped item on an invisible Armor Stand', lost: 'growing' },
     { as: 'item_display', called: 'an Item Display of its item, which grows, turns and draws in sparks as the real one does' }

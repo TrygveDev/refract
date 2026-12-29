@@ -218,7 +218,8 @@ export class MineflayerDriver {
     bot.on('kicked', reason => { this.ended = `kicked: ${typeof reason === 'string' ? reason : JSON.stringify(reason)}` })
     bot.on('forcedMove', () => { this.unanswered = false })
     bot.on('end', reason => { this.ended ??= `connection ended: ${reason}` })
-    client.on('packet', (data, meta) => this.observe(meta.name, data))
+    // 1.17 alone has a packet of its own for an entity that is gone, for one at a time. The stages hear of it as of any other version's.
+    client.on('packet', (data, { name }) => name === 'destroy_entity' ? this.observe('entity_destroy', { entityIds: [data.entityId] }) : this.observe(name, data))
     let timer
     await Promise.race([
       new Promise(resolve => bot.once('spawn', resolve)),

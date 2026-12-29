@@ -3,6 +3,7 @@
 // A pack holds the newest client's files under their own names, as they are, wherever the older
 // client has no file of that name. What an older game can't read is changed where the pack is made,
 // by the edits here: the repository has the edits, never the files.
+import { SHADED, SHADERS } from './shaders.js'
 
 /** The patterns of trims that engine/textures/trims.calx knows on copper armor. */
 export const PATTERNS = ['coast', 'dune', 'eye', 'host', 'raiser', 'rib', 'sentry', 'shaper', 'silence', 'snout', 'spire', 'tide', 'vex', 'ward', 'wayfinder', 'wild', 'bolt', 'flow']
@@ -80,6 +81,12 @@ export const mobPart = (files, how, part) => ({ kind: part === 'sheet' ? 8 : 7, 
  */
 export const sheet = (width, parts, height = width) => ({ kind: 9, file: parts[0][0], more: parts.slice(1).map(p => p[0]), width, height, pieces: parts.map(p => p[1]) })
 
+/**
+ * The picture in `file` with every dot `times` as wide and high, `mark` as [red, green, blue, strength] in its corner, and pieces of others in it as they are, over what is there: `parts` as `sheet`
+ * has them. It gets a list of its colors.
+ */
+export const enlarged = (file, times, mark, parts = []) => ({ kind: 15, file, times, mark, more: parts.map(p => p[0]), pieces: parts.map(p => p[1]) })
+
 // In the order the engine has them.
 const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
 
@@ -128,18 +135,15 @@ export const SINCE = {
 export const misread = png => png[25] === 0 || png[25] === 4 || (png[25] === 2 && png.includes('tRNS'))
 
 // The picture of an armor stand up to 26.4, and how much of 255 its dots have in the pack: the least that is more than a tenth, and some. From 1.15 on a
-// game draws all that has more than one of 255, of a stand that can be seen too (`RenderType.entityCutoutNoCull`, 1.15.2 and 1.16.5 jars).
+// game draws all that has more than one of 255, of a stand that can be seen too (`RenderType.entityCutoutNoCull`, 1.15.2 and 1.16.5 jars). From 1.17 on that is a tenth again, and the pack says what is left out of a ghost (shaders.js).
 const GHOST = 'assets/minecraft/textures/entity/armorstand/wood.png'
-const ghostly = protocol => protocol >= 573 ? 5 : 28
+const ghostly = protocol => protocol >= 573 && protocol < SHADERS ? 5 : 28
 
 /** The first protocol (1.19.3) that has lists of the pictures it puts together on one sheet, by what they are for, and the one for the models of blocks and items. */
 export const LISTED = 761
 const BLOCKS_LIST = 'assets/minecraft/atlases/blocks.json'
 /** Whether the game has the picture `name` for a model without a list. */
 export const inFolder = name => /^(\w+:)?(block|item)\//.test(name)
-
-/** The first protocol (1.17) that goes by the picture alone and draws the ghost of a stand wherever it draws one that can be seen (`rendertype_entity_translucent.fsh`). */
-export const GHOSTS = 755
 
 /**
  * The first protocol (1.21.11) whose players lift the arm with a spear in it, by how many degrees more than with any other item, and the model that says how
@@ -159,7 +163,7 @@ export const HELD = { model: 'refract:item/spear', turn: 45, scale: [0.48, 0.48,
 const CHARGED = { right: { rotation: [-50, -2, -69], translation: [4.3, 3, 2.2] }, left: { rotation: [130, 2, -111], translation: [4.3, 3, 2.2] } }
 
 /**
- * And how the player's own is held while they charge. Their arm stays at rest, as their game isn't told that they use anything (`engine/steps/s773_774/spears.calx`).
+ * And how the player's own is held while they charge on foot. Their arm stays at rest, as their game isn't told that they use anything (`engine/steps/s773_774/spears.calx`).
  * Before their eyes it is where the newest game has it after a second (`SpearAnimations.firstPersonUse`, 26.4.1), and from outside it lies along the look, in the fist.
  */
 const OWN_CHARGED = {
@@ -167,11 +171,18 @@ const OWN_CHARGED = {
   third: { right: { rotation: [-13.5, 0.3, -39.1], translation: [-0.4, 1.78, 0.09] }, left: { rotation: [166.5, -0.3, -140.9], translation: [-0.4, 1.78, 0.09] } }
 }
 
+/**
+ * On a mount the player's own game holds a spear up, so it is `CHARGED` from outside, and before their eyes it belongs where `OWN_CHARGED` has it. From 1.21.4 on the game turns whatever is held up like
+ * a shield and is none, so there this is the same place with that turn undone (`ItemInHandRenderer.renderArmWithItem`, `BLOCK`, 1.21.4 and 1.21.10 jars).
+ */
+const TURNS_FROM = 769
+const HELD_UP = { right: { rotation: [175.96, 39.07, -160.04], translation: [4.105, -5.381, 1.921] }, left: { rotation: [-4.04, -39.07, -19.96], translation: [4.105, -5.381, 1.921] } }
+
 const round = n => Math.round(n * 1e4) / 1e4
-// The ways a spear is held in the pack: the name of the model, and what each hand's place in the newest client's becomes.
+// The ways a spear is held in the pack: the name of the model, and what each hand's place in the newest client's becomes for the game of a protocol.
 const HOLDS = {
   held: { name: `minecraft:${SPEAR}`, as: (held, person) => person === 'third' ? { ...held, rotation: held.rotation.map((n, i) => i ? n : n + LIFTED) } : held },
-  charged: { name: 'refract:item/spear_charged', as: (held, person, hand) => person === 'third' ? { ...held, ...CHARGED[hand] } : held },
+  charged: { name: 'refract:item/spear_charged', as: (held, person, hand, protocol) => ({ ...held, ...(person === 'third' ? CHARGED : protocol < TURNS_FROM ? OWN_CHARGED.first : HELD_UP)[hand] }) },
   own: { name: 'refract:item/spear_own_charged', as: (held, person, hand) => ({ ...held, ...OWN_CHARGED[person][hand] }) }
 }
 // One of them for a game that has a single model for an item wherever it is: that in shapes.js, turned and shrunk to the flat one for the hand. The game leaves its colors alone too: up to 1.10.2
@@ -179,8 +190,8 @@ const HOLDS = {
 const forAll = ({ name, as }) => ({
   name: name.replace('minecraft:', 'refract:'),
   parent: HELD.model,
-  as (held, person, hand) {
-    const { rotation: [x, y, z], scale, ...more } = as(held, person, hand)
+  as (held, person, hand, protocol) {
+    const { rotation: [x, y, z], scale, ...more } = as(held, person, hand, protocol)
     return { ...more, rotation: [x, y, z + (hand === 'right' ? HELD.turn : -HELD.turn)], scale: scale.map((n, i) => round(n * HELD.scale[i])) }
   }
 })
@@ -458,14 +469,14 @@ export class Files {
 
   /**
    * How a spear is held in a game that doesn't lift the arm for it, so that it is where it is in the newest. `how`: at rest (`held`), charged with by somebody else
-   * (`charged`) or by the player (`own`). Returns the model's name.
+   * or by a player who rides (`charged`), or by one on foot (`own`). Returns the model's name.
    */
   spear (how) {
     const { name, parent, as } = this.protocol < SINCE.hands ? forAll(HOLDS[how]) : HOLDS[how]
     const file = `models/${SPEAR}.json`
     this.model(this.newest.json(file).parent)
     const s = source(this.newest, file)
-    const hands = changes(s, /(?<="(first|third)person_(right|left)hand"\s*:\s*)\{[^{}]*\}/g, ([held, ...which]) => JSON.stringify(as(JSON.parse(held), ...which)))
+    const hands = changes(s, /(?<="(first|third)person_(right|left)hand"\s*:\s*)\{[^{}]*\}/g, ([held, ...which]) => JSON.stringify(as(JSON.parse(held), ...which, this.protocol)))
     const of = !parent ? [] : changes(s, /(?<="parent"\s*:\s*)"[^"]*"/g, () => JSON.stringify(parent))
     if (hands.length !== 4 || parent && of.length !== 1) throw new Error('a spear is held another way now')
     this.files.set(`assets/${name.replace(':', '/models/')}.json`, edit(file, [...modelEdits(s, this.protocol), ...hands, ...of].sort((a, b) => a[0] - b[0])))
@@ -595,6 +606,11 @@ export class Files {
    */
   clearGhosts () {
     this.files.set(GHOST, faint('textures/entity/armorstand/armorstand.png', ghostly(this.protocol)))
+  }
+
+  /** How a game from 1.17 to 1.19.3 draws what an armor stand wears, and its ghost. */
+  shade () {
+    for (const [path, how] of Object.entries(SHADED)) this.files.set(path, text(how))
   }
 
   /** A picture that code draws with, such as a chest's. */

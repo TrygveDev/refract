@@ -10,7 +10,8 @@ import { wornModel } from './worn.js'
 
 /** The first protocol with displays: 1.19.4. */
 export const DISPLAYS = 762
-// The first (1.15) that draws an item on a head from the front only.
+// The first (1.14) whose thrown snowballs carry an item, which may be another one (`ThrowableItemProjectile`), and the first (1.15) that draws an item on a head from the front only.
+const ITEMS_THROWN = 477
 const CULLS = 573
 const LIT_BY_BOX = 751
 
@@ -452,7 +453,8 @@ export const SHAPES = {
   raft: { ...HULL, classes: ['object/boat/RaftModel'], method: 'createRaftModel', afloat: { rows: PADDLES } },
   boat_chest: { ...ON_BOARD, classes: ['object/boat/BoatModel'], method: 'createChestBoatModel', without: ['bottom', 'back', 'front', 'right', 'left', ...HULL.bones] },
   raft_chest: { ...ON_BOARD, classes: ['object/boat/RaftModel'], method: 'createChestRaftModel', without: ['bottom', ...HULL.bones] },
-  wind_charge: { classes: ['object/projectile/WindChargeModel'], method: 'createBodyLayer', bones: ['wind', 'wind_charge'] }
+  // On stands each bone has its sides one by one: what is below, and four for each of its boxes, of which the wind has two (`panes` in engine/textures/bones.calx).
+  wind_charge: { classes: ['object/projectile/WindChargeModel'], method: 'createBodyLayer', bones: ['wind', 'wind_charge'], panes: 1 + 2 * 4 + 1 + 4 }
 }
 
 const CLIMATES = ['temperate', 'cold', 'warm']
@@ -849,7 +851,7 @@ export const LOOKS = [
     type,
     kinds: [0],
     since: 766,
-    displays: true,
+    from: ITEMS_THROWN,
     shadow: 0,
     high: 0.3125,
     layers: [{ shape: 'wind_charge', picture: 'projectiles/wind_charge', runs: 2, unshaded: true }]
@@ -927,7 +929,9 @@ const familiar = look => ({
       if (!families.has(called)) families.set(called, { layer, models })
       return { ...layer, family: families.get(called), places: models.map((_, i) => i) }
     }
-    if (!families.has(called)) families.set(called, { layer, models: all.map((_, part) => ({ shape: posed, part, picture })) })
+    // What has no shade has more models there than bones.
+    const more = Array.from({ length: layer.unshaded ? SHAPES[shape].panes : 0 }, (_, i) => ({ shape, part: all.length + i, picture }))
+    if (!families.has(called)) families.set(called, { layer, models: [...all.map((_, part) => ({ shape: posed, part, picture })), ...more] })
     const family = families.get(called)
     const places = ['', ...bones].map((bone, part) => {
       const at = own.includes(bone) ? -1 : all.indexOf(bone)
@@ -935,7 +939,7 @@ const familiar = look => ({
       const there = family.models.findIndex(m => Object.keys(is).every(key => m[key] === is[key]))
       return there < 0 ? family.models.push(is) - 1 : there
     })
-    return { ...layer, family, places }
+    return { ...layer, family, places: [...places, ...more.map(({ part }) => part)] }
   })
 })
 const looks = LOOKS.map(familiar)
@@ -946,6 +950,64 @@ let next = MOB_NUMBERS
 for (const family of families.values()) {
   family.number = next
   next += family.models.length * (family.layer.dyed ? COLORS.length : DARK.includes(family.layer.picture) ? 2 : 1)
+}
+
+/**
+ * What a trial spawner has over it while it is ominous, for engine/omens.calx, which has the same numbers: a model without anything in it, the squares that fly into the item, and each item in all of its sizes, as the head
+ * of a small armor stand wears it. The latter two are there once more for the second of several.
+ */
+const OMENS = next
+const SQUARE_SIZES = [0.02, 0.035, 0.05, 0.065, 0.08]
+const ITEM_SIZES = 25
+const OVER_IT = ['arrow', 'lingering_potion', 'fire_charge', 'wind_charge']
+const SEVERAL = ['fire_charge', 'wind_charge']
+// How large a block is on such a head, and how far above its middle an item on the ground is, how large it is, and where the second of two is from the first (`FIRST` and `SECOND` in spawners.calx).
+const ON_SMALL = 0.4375
+const UP = 0.125
+const LIES = 0.5
+const SECOND = [0.0233, -0.0101, 0.0468]
+// Their joint is so far below what a model without a place of its own has in the middle, in the sixteenths a model counts.
+const RAISED = 6.4
+const TILTED = Math.sin(Math.PI / 8)
+
+// A plane that looks to the west, up and nearly flat in the model, so that it has the light of what looks up (`ALONG` in engine/textures/bones.calx). It is drawn as thin as a sheet, and turned to where the stand looks.
+const LONG = 40
+const spark = wide => ({ from: [8 - LONG / 2, 8, 8 - wide / 2], to: [8 + LONG / 2, 8, 8 + wide / 2], rotation: { origin: [8, 8, 8], axis: 'z', angle: 22.5 }, faces: { up: { uv: [7, 7, 9, 9], texture: '#0', tintindex: 0 } } })
+const sixteenths = n => Math.round(n * 1e5) / 1e5
+/**
+ * The squares for the games from `protocol` on, from the smallest: the plane, and how large it is along each axis. Up to 1.14.4 the graphics card lights a side, and it does as much more as a model is larger along z than along
+ * y, until each color is white. There the plane is so wide that what looks up has all of its color and no more. The games after them reckon it out of all three sizes, and with a narrow one they have that.
+ */
+export function squares (protocol) {
+  const wide = protocol < CULLS ? 24.8 : 1
+  // As large as it looks, over how large it is in the model: along x it is only as deep as it must be, and z is how wide it is.
+  return SQUARE_SIZES.map(size => ({ plane: spark(wide), scale: [0.002, size / (LONG * TILTED / 16 * ON_SMALL), size / (wide / 16 * ON_SMALL)].map(sixteenths) }))
+}
+
+function hangOver (pack, entries, protocol) {
+  const add = json => {
+    const n = entries.length - before
+    pack.files.set(`assets/refract/models/item/omen/${n}.json`, text(json))
+    entries.push([OMENS + n, `refract:item/omen/${n}`])
+  }
+  const before = entries.length
+  for (const [name, file] of [['square', 'particle/ominous_spawning'], ['wind_charge', 'item/wind_charge']]) pack.files.set(`assets/refract/textures/item/omen/${name}.png`, copy(`textures/${file}.png`))
+  const textures = { 0: 'refract:item/omen/square', particle: 'refract:item/omen/square' }
+  add({ textures, elements: [] })
+  for (const { plane, scale } of squares(protocol)) add({ textures, elements: [plane], display: { head: { rotation: [0, -90, 0], translation: [0, -RAISED, 0], scale } } })
+  const item = (name, off) => {
+    const is = name === 'wind_charge' ? { parent: 'minecraft:item/generated', textures: { layer0: 'refract:item/omen/wind_charge' } } : { parent: `minecraft:item/${name}` }
+    for (let n = 1; n <= ITEM_SIZES; n++) {
+      const large = n / ITEM_SIZES
+      const size = sixteenths(LIES * large / ON_SMALL)
+      const at = [off[0], off[1] + UP, off[2]].map(by => sixteenths(by * large / ON_SMALL * 16))
+      add({ ...is, display: { head: { rotation: [0, 180, 0], translation: at, scale: [size, size, size] } } })
+    }
+  }
+  for (const name of OVER_IT) item(name, [0, 0, 0])
+  // What is ahead of an item is behind it on a head.
+  for (const name of SEVERAL) item(name, [-SECOND[0], SECOND[1], -SECOND[2]])
+  pack.mobs.push({ type: 'ominous_item_spawner', kind: 0, baby: false, shadow: 0, high: 0.25, layers: [{ shape: shapeNames.indexOf('wind_charge'), number: OMENS }], gear: [] })
 }
 
 /** Where the models of a layer are that don't just follow each other: how many its family has, and which of them each of its bones has, four bits for one, the first in the lowest. */
@@ -967,8 +1029,8 @@ const times = (a, b) => [16, 8, 0].reduce((all, by) => all * 256 + Math.round((a
  * What the plugin makes of a shape: the model of bone `part` with the picture `picture`, which is `file` in the jar, or the `sheet` that says where all of them are
  * joined. `worn` is 1 for the head of an armor stand, 2 more in a game that draws what it wears from behind too (up to 1.14.4, whose `LivingEntityRenderer` turns
  * culling off), 4 more in one that takes only square pictures and no color (up to 1.13.2), 8 more in one that lights a stand without a size by the brightest place it would reach
- * (from 1.16.2 on, `ArmorStand.getLightProbePosition`), and 16 more for what shines, which lies on something of the same shape, and for what is `around` something that a display makes smaller for it (`fits`). 32 more is a boat for the game of `protocol`. And 64 alone is what a
- * display shows without shade on its sides (`UNSHADED` in engine/textures/bones.calx).
+ * (from 1.16.2 on, `ArmorStand.getLightProbePosition`), and 16 more for what shines, which lies on something of the same shape, and for what is `around` something that a display makes smaller for it (`fits`). 32 more is a boat for the game of `protocol`. 64 more has no shade on
+ * its sides (`UNSHADED` in engine/textures/bones.calx), and 64 alone is that in a display.
  */
 export function made (name, picture, part, file, worn = 0, protocol) {
   const { classes, method, given = [], size = [0, 0], scale = 1, lower = 0, over = 0, bones, without = [], turned = {}, walk, acts = [], waves, afloat } = SHAPES[name]
@@ -1020,6 +1082,7 @@ export function dressMobs (pack, client, newest) {
   const modelsOf = ({ models, layer: { shines, around, runs, unshaded } }, color, red) => models.map(({ shape, part, picture }) => {
     const { bones, afloat } = SHAPES[shape]
     if (afloat && part - bones.length > wornBoats(bones, seatsOf(protocol))) return undefined
+    if (unshaded && !stands && part > bones.length) return undefined
     const short = calledAs({ picture, color })
     const file = `textures/entity/${picture}.png`
     const called = red ? `${short}_red` : short
@@ -1035,7 +1098,7 @@ export function dressMobs (pack, client, newest) {
     const model = `refract:item/mob/${shape}/${n ? `${n}_` : ''}${part}`
     const first = firsts.get(`${shape}/${part}`) ?? model
     firsts.set(`${shape}/${part}`, first)
-    pack.files.set(`assets/refract/models/${model.slice(8)}.json`, first === model ? made(shape, name, part, file, unshaded ? 64 : stands && (shines || around) ? how + 16 : how, protocol) : text({ parent: first, textures: { 0: name } }))
+    pack.files.set(`assets/refract/models/${model.slice(8)}.json`, first === model ? made(shape, name, part, file, unshaded ? how + 64 : stands && (shines || around) ? how + 16 : how, protocol) : text({ parent: first, textures: { 0: name } }))
     if (afloat && part === bones.length + 1 && first === model) {
       for (let bone = 0; bone <= bones.length; bone++) pack.files.set(`assets/refract/models/item/mob/${shape}/${bone}.json`, made(shape, name, bone, file, how, protocol))
       if (afloat.dry) pack.files.set(`assets/refract/textures/${DRY.slice(8)}.png`, faint('textures/block/spruce_planks.png', 28))
@@ -1057,8 +1120,8 @@ export function dressMobs (pack, client, newest) {
     }
     return { ...as, ...known.get(family) }
   })
-  for (const { type, kinds, baby = false, since, displays, shadow, high, layers } of looks) {
-    if (own >= since || (stands && displays)) continue
+  for (const { type, kinds, baby = false, since, from = WORN, shadow, high, layers } of looks) {
+    if (own >= since || protocol < from) continue
     const shown = drawn(layers)
     for (const kind of kinds) pack.mobs.push({ type, kind, baby, shadow, high, layers: shown, gear: [] })
   }
@@ -1072,6 +1135,7 @@ export function dressMobs (pack, client, newest) {
     for (const { named, uses, models, worn } of pack.bases) pack.files.set(`assets/minecraft/models/item/${named}.json`, wornModel({ newest, client }, named, uses, models, worn))
     return
   }
+  if (stands && protocol >= ITEMS_THROWN) hangOver(pack, entries, protocol)
   if (!entries.length) return
   // A look can have a layer of one before it that this game doesn't lack.
   entries.sort((a, b) => a[0] - b[0])

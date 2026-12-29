@@ -1,4 +1,4 @@
-/// Spears in the hand of a client up to 1.21.10, which is shown a sword.
+/// Spears in the hand of a client up to 1.21.10, which is shown a sword, or on a mount something it can hold up.
 ///
 /// A 1.21.11 client stabs with a spear at every click, whatever it points at: it sends the action
 /// `STAB` and leaves the rest to the server (`Minecraft.startAttack`, `piercingAttack`). A server
@@ -20,12 +20,24 @@
 ///   few answers in a row without a use say that the button is up. A game that hangs answers all of them at once, before it makes
 ///   up for its ticks. Those count as one.
 ///
+/// **On a mount** no game slows who uses something. So there the client is told, and what it has for the spear is something it holds up: a shield with Refract's pack, and from 1.21.2 on a sword that says so
+/// (`steps.s777_778.hand`). It begins that by itself at the button, and says when that is let go.
+///
+/// Whoever is hurt by a charge wears the spear, so it comes anew. A game from 1.14 to 1.15.2 goes on with the stack it had before then (`LivingEntity.updatingUsingItem`, 1.14.4 and 1.15.2 jars), and only draws the
+/// one it uses as held up. So it is told that it uses nothing, and at once that it uses this one (`renewed`). Later games take the new stack for the one they use, and older ones begin again by themselves.
+///
 /// 1.8 blocks with the sword by itself. It slows down for that, and says when the button is let go.
 module steps.s773_774.spears
+
+import steps.s777_778.items.{is_spear}
+import types.item.{Items}
+import types.substitute.{peek}
+import wire.{Reader}
 
 /// The spears' item IDs in 1.21.11, wood to netherite (registry report).
 const FIRST: i32 = 1296
 const LAST: i32 = 1302
+const SHIELD: i32 = 1295
 
 /// The player's own slots at the end of every window that has them: 27 and the hotbar.
 const OWN: i32 = 36
@@ -39,6 +51,10 @@ const PATIENCE: i32 = 40
 /// The first protocol (1.9) that doesn't block with a sword, and the first (1.21.2) whose client tells of its ticks by itself.
 const GUARDS_UNTIL: i32 = 107
 const TICKS_FROM: i32 = 768
+
+/// The first protocol (1.14) that goes on with the stack it had, and the last (1.15.2).
+const OLD_STACK_FROM: i32 = 477
+const OLD_STACK_TO: i32 = 578
 
 /// Server ticks with an answer and without a use after which the button is up. That is one more than of the client's own, as an answer isn't quite a tick.
 const QUIET: i32 = 7
@@ -61,8 +77,16 @@ pub struct Spears {
     size: i32 = 0
     /// The client holds a use of it by itself (1.8).
     pub guards: bool = false
-    /// The server says that the player charges with one.
+    /// The server says that the player charges with one, and with which hand.
     charging: bool = false
+    hands: u8 = 0
+    /// What the player rides.
+    vehicle: i32? = none
+    /// The client was told of the charge.
+    told: bool = false
+    /// It goes on with the stack it had when the one it uses comes anew, and that has come.
+    keeps_old: bool = false
+    anew: bool = false
     /// Client ticks since the last use of one, or -1.
     since: i32 = -1
     /// Times the server told the time since then. A client before 1.21.2 that stands still sends
@@ -92,9 +116,17 @@ pub enum Click {
     Stab,
 }
 
-pub fn is_spear(item: i32?) -> bool {
+/// Whether the stack that comes next in `r` is a spear, in 1.21.11's form and, if `untrusted`, as a client in creative mode sends it. With Refract's pack one at hand is a shield
+/// already while the player rides, and only its mark says what it is. Reads nothing.
+pub fn spear_in(down: Items, r: mut Reader, untrusted: bool = false) -> bool ! Error {
+    let start = r.mark()
+    let item = try peek(mut r, 774)
+    r.seek(start)
     let id = item else return false
-    return id >= FIRST and id <= LAST
+    if id >= FIRST and id <= LAST { return true }
+    if id != SHIELD { return false }
+    let real = (try down.meant(mut r, 778, untrusted: untrusted)) else return false
+    return is_spear(real)
 }
 
 impl Spears {
@@ -106,6 +138,7 @@ impl Spears {
     pub fn serve(mut self, client: i32) {
         self.guards = client < GUARDS_UNTIL
         self.silent = not self.guards and client < TICKS_FROM
+        self.keeps_old = client >= OLD_STACK_FROM and client <= OLD_STACK_TO
     }
 
     pub fn main(self) -> bool {
@@ -115,11 +148,19 @@ impl Spears {
     /// Slot `slot` of the player's inventory, as `set_player_inventory` counts: the hotbar first,
     /// the off hand 40.
     pub fn keep(mut self, slot: i32, spear: bool) {
+        if self.keeps_old and self.told and spear and slot == (if self.hands & 2u8 != 0u8 { 40 } else { self.selected }) { self.anew = true }
         if slot >= 0 and slot < 9 {
             self.hotbar[usize.wrap(slot)] = spear
         } else if slot == 40 {
             self.offhand = spear
         }
+    }
+
+    /// The living flags the client has to be told once more, after none, as the spear it holds up has come anew.
+    pub fn renewed(mut self) -> u8? {
+        let anew = self.anew and self.told
+        self.anew = false
+        return if anew { some(self.hands) } else { none }
     }
 
     /// The server fills window `window` of `size` slots.
@@ -147,11 +188,32 @@ impl Spears {
         self.digging = false
     }
 
+    // Whether the client holds up a spear by itself now, with or without Refract's `pack`.
+    fn holds(self, pack: bool) -> bool { return self.vehicle != none and not self.guards and (pack or not self.silent) }
+
+    /// The player rides `vehicle` now, or, if not `mine`, others do or it is gone. Gives the living flags the client is to be told then, if it has to hear of a charge that goes on.
+    pub fn ride(mut self, vehicle: i32, mine: bool, pack: bool) -> u8? {
+        if mine == (self.vehicle == some(vehicle)) { return none }
+        self.vehicle = if mine { some(vehicle) } else { none }
+        if not self.charging or self.guards or self.holds(pack) == self.told { return none }
+        let flags = self.hands
+        return some(self.flags(flags, pack))
+    }
+
+    /// The player is in another world, on foot.
+    pub fn off(mut self) {
+        self.vehicle = none
+        self.told = false
+    }
+
     /// The player's own living flags: 1 uses something, 2 with the off hand. Gives those the client is told.
-    pub fn flags(mut self, flags: u8) -> u8 {
+    pub fn flags(mut self, flags: u8, pack: bool) -> u8 {
         let offhand = (flags & 2u8) != 0u8
+        self.hands = flags
         self.charging = (flags & 1u8) != 0u8 and (if offhand { self.offhand } else { self.main() })
-        if not self.charging or self.guards { return flags }
+        self.told = self.charging and self.holds(pack)
+        if self.told { self.since = -1 }
+        if not self.charging or self.guards or self.told { return flags }
         if self.since < 0 {
             self.since = 0
             self.quiet = 0
@@ -160,9 +222,9 @@ impl Spears {
     }
 
     /// The client uses what is in hand `hand`.
-    pub fn used(mut self, hand: i32) {
+    pub fn used(mut self, hand: i32, pack: bool) {
         self.acted = true
-        if not self.guards and (if hand == 1 { self.offhand } else { self.main() }) {
+        if not self.guards and not self.holds(pack) and (if hand == 1 { self.offhand } else { self.main() }) {
             self.since = 0
             self.seconds = 0
             self.quiet = 0
@@ -229,6 +291,7 @@ impl Spears {
     pub fn let_go(mut self) {
         self.since = -1
         self.charging = false
+        self.told = false
     }
 
     /// It swings hand `hand`.
@@ -338,26 +401,26 @@ fn a_click_stabs_and_a_use_a_drop_and_a_dig_swing() {
 @test
 fn a_charge_is_hidden_and_ends_when_the_uses_stop() {
     var s = holding()
-    s.used(0)
-    assert(s.flags(1u8) == 0u8 and s.must_let_go())
+    s.used(0, false)
+    assert(s.flags(1u8, false) == 0u8 and s.must_let_go())
     for _ in 0..5 {
         for _ in 0..4 { assert(not s.tick()) }
-        s.used(0)
+        s.used(0, false)
     }
     for _ in 0..5 { assert(not s.tick()) }
     assert(s.tick() and not s.tick() and not s.must_let_go())
     // The server's word comes late.
-    s.used(0)
+    s.used(0, false)
     for _ in 0..10 { assert(not s.tick()) }
-    _ = s.flags(1u8)
+    _ = s.flags(1u8, false)
     assert(s.tick())
     // Something else is used, or nothing.
     s.select(2)
-    assert(s.flags(1u8) == 1u8 and s.flags(0u8) == 0u8 and not s.must_let_go())
+    assert(s.flags(1u8, false) == 1u8 and s.flags(0u8, false) == 0u8 and not s.must_let_go())
     // A client that stands still.
     s.select(1)
-    s.used(0)
-    _ = s.flags(1u8)
+    s.used(0, false)
+    _ = s.flags(1u8, false)
     assert(not s.second() and not s.tick() and s.second())
 }
 
@@ -365,10 +428,10 @@ fn a_charge_is_hidden_and_ends_when_the_uses_stop() {
 fn a_client_that_says_nothing_is_asked_in_every_tick() {
     var s = holding()
     s.serve(767)
-    s.used(0)
+    s.used(0, false)
     // One chain of turns at a time, until the host seems to have forgotten.
     assert(s.asks(100) and not s.asks(107) and s.asks(108))
-    _ = s.flags(1u8)
+    _ = s.flags(1u8, false)
     // A turn for another comes in between, and only the last of its own has it asked again.
     let (first, once) = s.turn(109, true)
     let (none_more, twice) = s.turn(109, false)
@@ -380,7 +443,7 @@ fn a_client_that_says_nothing_is_asked_in_every_tick() {
     for _ in 0..20 { assert(s.answered(PING + 1, 112) == some(false)) }
     for now in 113i64..=117i64 { assert(s.answered(PING + 2, now) == some(false)) }
     // A use that was on its way.
-    s.used(0)
+    s.used(0, false)
     for now in 118i64..=123i64 { assert(s.answered(PING + 3, now) == some(false)) }
     assert(s.must_let_go() and s.answered(PING + 3, 124) == some(true) and s.answered(PING + 3, 125) == some(false) and not s.must_let_go())
     // The server's own pings are none of these.
@@ -388,19 +451,19 @@ fn a_client_that_says_nothing_is_asked_in_every_tick() {
     let (idle, on) = s.turn(127, true)
     assert(idle == none and not on and not s.asks(127))
     // The button is up before the server says that the charge began.
-    s.used(0)
+    s.used(0, false)
     for now in 200i64..=206i64 { assert(s.answered(PING + 4, now) == some(false)) }
-    assert(not s.asks(207) and s.flags(1u8) == 0u8 and s.asks(207))
+    assert(not s.asks(207) and s.flags(1u8, false) == 0u8 and s.asks(207))
     for now in 208i64..=213i64 { assert(s.answered(PING + 4, now) == some(false)) }
     assert(s.answered(PING + 4, 214) == some(true))
     // Another slot, a client that tells of its ticks, and 1.8.
-    s.used(0)
+    s.used(0, false)
     s.select(2)
     assert(not s.asks(300))
     for client in [768, 47] {
         var other = holding()
         other.serve(client)
-        other.used(0)
+        other.used(0, false)
         assert(not other.asks(0), "{client}")
     }
 }
@@ -409,8 +472,38 @@ fn a_client_that_says_nothing_is_asked_in_every_tick() {
 fn a_1_8_client_guards_by_itself() {
     var s = holding()
     s.guards = true
-    s.used(0)
-    assert(s.flags(1u8) == 1u8 and not s.must_let_go())
+    s.used(0, false)
+    assert(s.flags(1u8, false) == 1u8 and not s.must_let_go())
     for _ in 0..50 { assert(not s.tick()) }
     assert(not s.second())
+}
+
+@test
+fn on_a_mount_the_client_holds_it_up_by_itself() {
+    for (client, pack) in [(768, false), (767, true), (107, true)] {
+        var s = holding()
+        s.serve(client)
+        assert(s.ride(30, true, pack) == none)
+        s.used(0, pack)
+        assert(not s.asks(0) and s.flags(1u8, pack) == 1u8 and not s.asks(0))
+        for _ in 0..50 { assert(not s.tick()) }
+        assert(not s.second())
+        // Somebody else gets on another horse, and the player off theirs.
+        assert(s.ride(31, false, pack) == none and s.ride(30, false, pack) == some(0u8))
+        for _ in 1..LET_GO { assert(not s.tick()) }
+        assert(s.tick())
+        // On it again while the button is down, and the client lets go.
+        s.used(0, pack)
+        assert(s.flags(1u8, pack) == 0u8 and s.ride(30, true, pack) == some(1u8))
+        s.let_go()
+        assert(s.flags(0u8, pack) == 0u8 and s.ride(30, false, pack) == none)
+    }
+    // Without the pack nothing a client up to 1.21.1 has for it goes up, and 1.8 holds up a sword anywhere.
+    for client in [767, 47] {
+        var s = holding()
+        s.serve(client)
+        _ = s.ride(30, true, false)
+        s.used(0, false)
+        assert(s.flags(1u8, false) == (if client == 47 { 1u8 } else { 0u8 }) and s.ride(30, false, false) == none)
+    }
 }

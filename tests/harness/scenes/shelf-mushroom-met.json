@@ -1,0 +1,43 @@
+{
+  "commands": [
+    "time set noon",
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "kill @e[type=!player]",
+    "fill -2 -61 -2 16 -61 3 smooth_stone",
+    "fill -2 -60 3 16 -57 3 stripped_birch_log",
+    "setblock 4 -60 2 shelf_mushroom[age=1,facing=north]",
+    "setblock 6 -60 2 shelf_mushroom[age=1,facing=north]",
+    "setblock 8 -60 2 shelf_mushroom[age=1,facing=north]",
+    "setblock 4 -58 2 glass",
+    "setblock 8 -58 2 glass",
+    "setblock 10 -59 2 shelf_mushroom[age=0,facing=north]",
+    "setblock 12 -60 2 oxidized_copper_trapdoor[facing=north,half=bottom]",
+    "setblock 14 -60 2 iron_trapdoor[facing=north,half=bottom]"
+  ],
+  "steps": [
+    { "stand": [2.5, 0, 2.65], "look": [6.5, 1.0, 2.65] }, { "wait": 1500 },
+    { "hold": "w", "ms": 1500 }, { "wait": 600 }, { "shot": "along the wall, against a shelf mushroom" },
+    { "expect": "entity @a[x=3,y=-61,z=2,dx=0,dy=2,dz=0]" },
+    { "stand": [6.5, 1.3, 2.65], "look": [6.5, 0.6, 0.5] }, { "wait": 1500 }, { "shot": "standing on a shelf mushroom" },
+    { "expect": "entity {player} unless entity @a[x=0,y=-61,z=-5,dx=20,dy=0.3,dz=10]" },
+    { "stand": [8.5, 0, 0.5], "look": [8.5, 1.0, 3.0] }, { "wait": 1200 },
+    { "record": "into a shelf mushroom" }, { "hold": "w", "ms": 900 }, { "wait": 400 }, { "hold": "s", "ms": 500 }, { "wait": 400 }, { "cut": 1 },
+    { "expect": "block 8 -60 2 shelf_mushroom" },
+    { "stand": [10.5, 0, 0.9], "look": [10.5, 1.5, 2.8] }, { "wait": 1200 }, { "shot": "before the dig" },
+    { "record": "dug by hand" }, { "left": 300 }, { "hears": "block.shelf_mushroom.break", "times": 1 }, { "cut": 1 },
+    { "expect": "block 10 -59 2 air" }, { "shot": "after the dig" },
+    { "command": "clear {player}" }, { "command": "item replace entity {player} hotbar.0 with shelf_mushroom 4" }, { "key": "1" }, { "wait": 500 },
+    { "stand": [10.5, 0, 0.9], "look": [10.5, 1.5, 3.0] }, { "wait": 1000 },
+    { "right": 80 }, { "hears": "block.shelf_mushroom.place", "times": 1 }, { "wait": 500 }, { "shot": "placed by hand" },
+    { "expect": "block 10 -59 2 shelf_mushroom[facing=north]" },
+    { "command": "clear {player}" },
+    { "stand": [12.5, 0, 0.7], "look": [12.5, 0.1, 2.5] }, { "wait": 1000 }, { "shot": "an oxidized copper trapdoor, shut" },
+    { "record": "an oxidized copper trapdoor opens" }, { "right": 80 }, { "wait": 700 }, { "cut": 1 },
+    { "expect": "block 12 -60 2 oxidized_copper_trapdoor[open=true]" }, { "shot": "an oxidized copper trapdoor, open" },
+    { "stand": [14.5, 0, 0.7], "look": [14.5, 0.1, 2.5] }, { "wait": 1000 }, { "shot": "an iron trapdoor, shut" },
+    { "command": "setblock 14 -60 2 iron_trapdoor[facing=north,half=bottom,open=true]" }, { "wait": 800 }, { "shot": "an iron trapdoor, open" },
+    { "command": "setblock 14 -60 2 iron_trapdoor[facing=north,half=bottom,open=true,powered=true]" }, { "wait": 800 }, { "shot": "an iron trapdoor, held open by a signal" },
+    { "command": "setblock 14 -60 2 iron_trapdoor[facing=north,half=top,open=true,powered=true]" }, { "wait": 800 }, { "shot": "an iron trapdoor at the top, held open by a signal" }
+  ]
+}

@@ -141,6 +141,12 @@ export function strange (one, other) {
   return out.some(i => a[i][3] < b[i][3]) ? null : out
 }
 
+/** Whether two PNGs are as large and look the same. What color a dot has that lets everything through is nobody's to see. */
+export function same (one, other) {
+  const [a, b] = [one, other].map(painted)
+  return [16, 20].every(at => one.readUInt32BE(at) === other.readUInt32BE(at)) && a.every((dot, i) => dot[3] === b[i][3] && (!dot[3] || dot.every((n, c) => n === b[i][c])))
+}
+
 const CHANNELS = [1, 0, 3, 1, 2, 0, 4]
 // What is in a PNG: its size, how it says a dot, its palette, and what counts as nothing in it. `lines` are its rows without their filters, and `dot` gives the numbers of one dot.
 function unpacked (png) {

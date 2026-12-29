@@ -5,8 +5,8 @@ import std.bytes.{u32_be, put_u16_le, put_u32_be}
 import std.image.png.{Decoded, decode}
 import std.zlib.{adler32, crc32}
 
-// Nothing Refract touches is larger. A picture it makes is unpacked and has to fit a deflate block (`encode`).
-const MOST_PIXELS: u64 = 4400
+// Nothing Refract touches is larger than the 32 pictures of a fire. A picture it makes is unpacked and has to fit a deflate block (`encode`).
+const MOST_PIXELS: u64 = 8192
 // That of a mob is only looked at.
 const MOST_OF_A_MOB: u64 = 65536
 // What a game doesn't draw at all: a tenth of what can be seen.
@@ -358,6 +358,35 @@ fn listed_sheet(width: usize, height: usize, parts: List<(List<u8>, List<Piece>)
     return try colors.picture(width, height, 4, all, [255, 255, 255, 0])
 }
 
+/// `png` with every dot `times` as wide and high, `mark` in its corner, and pieces of others on it as they are, whatever is there. It gets a list of its colors.
+pub fn enlarged(png: List<u8>, times: usize, mark: (u8, u8, u8, u8), parts: List<(List<u8>, List<Piece>)>) -> List<u8> ! String {
+    let p = try decode(png, MOST_PIXELS)
+    let (width, height) = (p.width * times, p.height * times)
+    if (width + 1) * height > BLOCK { fail "a picture of {width} by {height} is too large" }
+    var colors = Colors {}
+    var rows = List<u8>()
+    for y in 0usize..p.height {
+        var row: List<u8> = [0]
+        for x in 0usize..p.width {
+            let dot = try colors.number(pixel(p, x, y))
+            for _ in 0usize..times { row.push(dot) }
+        }
+        for _ in 0usize..times { rows.extend(row) }
+    }
+    for (other, pieces) in parts {
+        let q = try decode(other, MOST_PIXELS)
+        for piece in pieces {
+            try piece.fits(q, width, height)
+            for y in 0usize..piece.height {
+                let to = (piece.top + y) * (width + 1) + 1 + piece.left
+                for x in 0usize..piece.width { rows[to + x] = try colors.number(pixel(q, piece.x + x, piece.y + y)) }
+            }
+        }
+    }
+    rows[1] = try colors.number(mark)
+    return try colors.picture(width, height, 8, rows, [255, 255, 255, 0])
+}
+
 fn pixel(p: Decoded, x: usize, y: usize) -> (u8, u8, u8, u8) {
     let at = (y * p.width + x) * p.channels
     let v = p.pixels[at]
@@ -450,6 +479,20 @@ fn a_picture_with_a_list_of_colors_gets_another_list() ! String {
     assert(pixel(p, 0, 0) == (200, 50, 0, 0) and pixel(p, 0, 1) == (255, 128, 0, 255))
     let full = try decode(try solid_behind(png))
     assert(pixel(full, 0, 0) == (198, 198, 198, 255) and pixel(full, 0, 1) == (255, 255, 255, 255))
+}
+
+@test
+fn a_picture_gets_finer_and_has_others_in_it() ! String {
+    let one = drawing(|x, y| x == 3 and y == 2)
+    let other = drawing(|x, _| x == 5)
+    let p = try decode(try enlarged(one.copy(), 4, (1, 2, 3, 255), [(other.copy(), [Piece { x: 4, y: 0, width: 2, height: 16, left: 40, top: 48 }])]))
+    assert(p.width == 64 and p.height == 64 and pixel(p, 0, 0) == (1, 2, 3, 255))
+    for (x, y) in [(12usize, 8usize), (15usize, 11usize), (41usize, 48usize), (41usize, 63usize)] { assert(pixel(p, x, y) == (200, 100, 50, 255), "{x} {y}") }
+    for (x, y) in [(1usize, 0usize), (11usize, 8usize), (16usize, 8usize), (12usize, 12usize), (40usize, 48usize), (42usize, 48usize), (41usize, 47usize)] { assert(pixel(p, x, y).3 == 0, "{x} {y}") }
+    // Only a mark, and one that would be over the edge.
+    let same = try decode(try enlarged(one.copy(), 1, (1, 2, 3, 255), []))
+    assert(same.width == 16 and pixel(same, 0, 0) == (1, 2, 3, 255) and pixel(same, 3, 2) == (200, 100, 50, 255))
+    if let ok(_) = enlarged(one, 4, (1, 2, 3, 255), [(other, [Piece { x: 0, y: 0, width: 16, height: 16, left: 49, top: 0 }])]) { panic("it reaches over the edge") }
 }
 
 @test

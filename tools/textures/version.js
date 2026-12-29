@@ -1,21 +1,25 @@
 // One version's pack: which looks go on what of its own, and the files that give them those looks.
 import { chooseBlocks, dressBlocks, pairs as pairsOf } from './blocks.js'
 import { meta } from './clients.js'
+import { putDown } from './clicks.js'
 import { DRAWN, hasShape, reshaped, withShapes } from './code.js'
-import { COATS, DISPLAYS, NUMBERED, betterUnder, coated, dressCoats } from './coats.js'
+import { COATS, DISPLAYS, NUMBERED, betterUnder, closeUp, coated, dressCoats } from './coats.js'
 import { dataFile, itemId, items, stateOf } from './data.js'
 import { FACTS } from './facts/all.mjs'
 import { factsOf, leans } from './facts.js'
-import { Files, GHOSTS, SINCE, text } from './files.js'
-import { dressItems, dressWorn, restsFor } from './items.js'
+import { Files, SINCE, text } from './files.js'
+import { dressItems, dressWorn, looksRight, restsFor } from './items.js'
 import { fetchJar } from './jar.js'
 import { above, below } from './mappings.js'
+import { markOf, marked } from './marks.js'
 import { ASKS } from './match.js'
 import { FLAT, dressStones, drawnHere, oldStates, partsBeside } from './old.js'
 import { LAMP, dressPlates } from './plates.js'
+import { SHADERS } from './shaders.js'
+import { dressArmor } from './armor.js'
 import { HANGS, dressSigns, fewer, real, thinned, under } from './signs.js'
 import { partsOf } from './states.js'
-import { SHOWS, beneath, emptied } from './under.js'
+import { SHOWS, beneath, emptied, lain, overSkulls, owners, undrawn, under as lying } from './under.js'
 
 // The first protocol (1.17) whose client learns from the server which tools dig a block.
 const TAGGED = 755
@@ -66,12 +70,17 @@ const EGGS = [
   [335, 'parrot']
 ].flatMap(([since, mobs]) => mobs.split(' ').map(mob => [`${mob}_spawn_egg`, since]))
 
+// The first protocol (1.12) with beds in more than one color. Before it a bed says of which it is, as the server does, and the game draws a red one.
+const BEDS = 335
+
 /** The items a client from 1.9 to 1.13.2 lacks, each with its stand-in as an item of 26.4: [{ name, id, base }]. */
 export function lackedWorn (protocol) {
   const [down, up] = [below(protocol, 'item'), above(protocol, 'item')]
   const all = [...items.values()]
   const own = new Set(EGGS.filter(([, since]) => protocol >= since).map(([egg]) => egg))
-  return missingItems(protocol, new Map()).filter(i => !own.has(i.name)).map(i => ({ ...i, base: all[up[down[i.id]]].name }))
+  const lacked = missingItems(protocol, new Map()).filter(i => !own.has(i.name)).map(i => ({ ...i, base: all[up[down[i.id]]].name }))
+  const beds = protocol < BEDS ? all.filter(i => i.name.endsWith('_bed') && i.name !== 'red_bed' && !lacked.some(({ id }) => id === i.id)) : []
+  return [...lacked, ...beds.map(({ name, id }) => ({ name, id, base: 'red_bed' }))].sort((a, b) => a.id - b.id)
 }
 
 /** Everything about the pack for one line of clients.js. `world` is what is known of the newest version. */
@@ -125,17 +134,28 @@ export async function make (entry, world, minecraftData) {
   const hangs = chosen && protocol >= HANGS[0] && protocol <= HANGS[1] ? real(newest, world.facts, protocol) : null
   // Two slabs on each other go as the whole block of their material where the client is shown that, and no water is in them.
   const right = id => { const { type, waterlogged } = stateOf(id)[1]; return type === 'double' && (waterlogged === 'true' || chosen.doubles.some(({ look }) => look.states.includes(id))) }
-  const lay = (left, most) => coated({ newest, client, left, under: drawn, at, code, moved, along, right, stands, beneath: beneath({ newest, client, chosen, protocol, down: below(protocol) }), lent: hangs ? (block, look) => under(protocol, block, look) : undefined, most })
+  const lay = (left, most) => coated({ newest, client, left, under: drawn, at, code, moved, along, right, stands, beneath: beneath({ newest, client, chosen, protocol, down: below(protocol) }), lent: (block, look) => (hangs && under(protocol, block, look)) || lying(chosen.empty, block, look), most })
   // Displays cost a game little, so there a block needn't be on a carrier that acts otherwise.
   if (chosen && !stands) {
-    const better = betterUnder(chosen.shown, off => lay(off, SHOWS).coats, at)
+    const better = [...betterUnder(chosen.shown, off => lay(off, SHOWS).coats, at), ...overSkulls(chosen.shown, protocol)]
     if (better.length) chosen = chosen.without(better)
   }
-  if (flat && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: drawnHere(one.block) }))
+  if (flat && chosen) {
+    const bare = undrawn(chosen)
+    chosen.shown.push(...bare)
+    chosen.left = chosen.left.filter(({ block }) => !bare.some(one => one.block === block)).map(one => ({ ...one, block: drawnHere(one.block) }))
+  }
   if (shaped && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: reshaped(one.block, newest) }))
   if (hangs) for (const all of [chosen, hangs]) all.left = all.left.map(one => ({ ...one, block: thinned(one.block, protocol) }))
-  const { coats, not } = protocol >= COATS && chosen ? lay([...chosen.left.filter(one => one.why !== 'same'), ...hangs?.left ?? []]) : { coats: [], not: [] }
-  const empty = emptied(coats)
+  if (chosen) chosen.left = chosen.left.map(one => ({ ...one, block: marked(one.block, newest, protocol) }))
+  const marks = chosen?.left.flatMap(({ block }) => markOf(block)) ?? []
+  const { coats, not } = protocol >= COATS && chosen ? lay([...chosen.left.filter(one => one.why !== 'same' && !marks.some(({ block }) => block === one.block)), ...hangs?.left ?? [], ...owners(chosen.empty, newest, world.facts).map(({ block }) => ({ block: flat ? drawnHere(block) : block })), ...lain(newest, world.facts, protocol)]) : { coats: [], not: [] }
+  coats.push(...marks)
+  if (chosen && !stands) {
+    const find = beneath({ newest, client, chosen, protocol, down: below(protocol) })
+    coats.push(...closeUp(newest, chosen.shown, (block, look, coat, now) => find(block, look, coat, false, now)))
+  }
+  const empty = [...emptied(coats), ...putDown(chosen?.clicks ?? [], protocol)]
   if (empty.length) {
     chosen.pairs = pairsOf(chosen, below(protocol), up, empty)
     chosen.free = chosen.free.filter(c => !empty.some(({ looks: [{ carrier }] }) => carrier === c))
@@ -149,7 +169,10 @@ export async function make (entry, world, minecraftData) {
   let laid = plates ?? (coats.length && !wearing ? dressCoats(files, coats) : null)
   let looks = []
   let lacks = 0
+  let same = 0
   let bases = []
+  // What only the first of the games that share the pack lacks: 1.11 has no iron nugget, and 1.11.2 does.
+  const early = new Set()
   const down = below(protocol, 'item')
   let named
   if (protocol >= WORN) {
@@ -157,12 +180,18 @@ export async function make (entry, world, minecraftData) {
     const names = nameOf(list, protocol)
     const missing = wearing ? lackedWorn(protocol) : missingItems(protocol, names)
     lacks = missing.length
+    if (wearing) {
+      same = missing.filter(i => looksRight(files, i)).length
+      missing.push(...lackedWorn(protocols[0]).filter(i => !missing.some(({ id }) => id === i.id)))
+      for (const { id } of missing.slice(lacks)) early.add(id)
+    }
     named = name => names.get(down[itemId(name)])
     if (!wearing) looks = dressItems(files, missing, named, laid?.numbers)
     else {
       const lasts = new Map(list.map(i => [i.name, i.maxDurability ?? 0]))
       const uses = name => lasts.get(named(name))
       ;({ looks, bases } = dressWorn(files, missing, named, uses, items))
+      looks = looks.map(i => early.has(i.id) ? { ...i, early: true } : i)
       if (coats.length) {
         laid = dressCoats(files, coats, { named, uses, bases })
         bases = laid.bases
@@ -176,12 +205,16 @@ export async function make (entry, world, minecraftData) {
   if (plates) looks.push({ id: itemId(LAMP.name), name: LAMP.name, as: LAMP.as, look: 0, uses: 0 })
   if (!looks.length && !chosen?.shown.length) return null
   if (protocol < SINCE.sky) files.clearSky()
-  if (laid && protocol < GHOSTS) files.clearGhosts()
+  if (laid && stands) {
+    files.clearGhosts()
+    if (protocol >= SHADERS) files.shade()
+  }
+  if (protocol >= SHADERS && protocol < DISPLAYS) dressArmor(files)
   // On 1.8 an item gets no look of its own, only its block's, and up to 1.13.2 only some do. What an older one of
   // these games lacks besides, such as 1.11's iron nugget, stays its stand-in there. All that stack go as the same sword
   // whatever their stand-in is, which on 1.11 is a gold nugget for a copper one.
   const dressed = new Set(looks.map(i => i.id))
-  const worn = p => lackedWorn(p).filter(i => dressed.has(i.id)).map(i => [i.id, restsFor(i, items) ?? (items.get(i.name).stackSize > 1 || i.base)])
+  const worn = p => lackedWorn(p).filter(i => dressed.has(i.id) && !(early.has(i.id) && p === protocols[0])).map(i => [i.id, restsFor(i, items) ?? (items.get(i.name).stackSize > 1 || i.base)])
   const table = (p, registry) => registry === 'block_state' || !wearing ? below(p, registry) : worn(p)
   for (const registry of [...(protocol < WORN ? [] : ['item']), ...(chosen ? ['block_state'] : [])]) {
     const own = table(protocol, registry).join()
@@ -198,6 +231,8 @@ export async function make (entry, world, minecraftData) {
     // With what the client calls them, because the mobs come behind their other looks (mobs.js).
     bases: bases.map(base => ({ ...base, named: named(base.name) })),
     lacks,
+    // Those that stay their stand-in and look right.
+    right: same,
     // The client's own stones and its minecart with a command block, which go as others to make room and so are in `items` too.
     swaps: stones.length / 2 + (plates ? 1 : 0),
     list,
@@ -208,7 +243,7 @@ export async function make (entry, world, minecraftData) {
     newest,
     coats: laid && { all: plates?.all ?? coats, ...plates && { carries: plates.carries }, items: laid.items, unders: laid.unders, patterns: laid.patterns, blocks: laid.blocks, worn: laid.worn, models: laid.models.length },
     states: runs(pairs, id => stateOf(id)[0]),
-    turns: chosen && protocol < ASKS ? turning({ ...chosen, shown: [...chosen.shown, ...empty] }, pairs, below(protocol)) : []
+    turns: chosen && protocol < ASKS ? turning({ ...chosen, shown: [...chosen.shown, ...empty] }, pairs, below(protocol), coats) : []
   }
 }
 
@@ -220,13 +255,14 @@ async function flattened (minecraftData) {
 }
 
 // The states, as [first, count], that a client without the server's word on each dig changes by itself
-// when a block beside them changes: those it gets as a block that turns and lends a state here.
-function turning ({ shown, states }, pairs, down) {
+// when a block beside them changes: those it gets as a block that turns and lends a state here, and those with one of its states under their coat.
+function turning ({ shown, states }, pairs, down, coats) {
   const kinds = new Set(shown.flatMap(s => s.looks).filter(l => l.carrier.turns).map(l => l.carrier.block))
+  const over = new Set(coats.flatMap(({ unders }) => [...unders]).filter(([, one]) => one.carrier?.turns).flatMap(([look]) => look.states))
   const to = new Map(pairs)
   const out = []
   for (let id = 0; id < down.length; id++) {
-    if (!kinds.has(states[down[to.get(id) ?? id]]?.block)) continue
+    if (!over.has(id) && !kinds.has(states[down[to.get(id) ?? id]]?.block)) continue
     const last = out.at(-1)
     if (last && last[0] + last[1] === id) last[1]++
     else out.push([id, 1])

@@ -5,9 +5,11 @@
 // name is that of an item definition, which the pack can take from the newest client as it is. From 1.9
 // to 1.13.2 there is only how worn an item is (worn.js).
 import { places, use } from '../../tests/harness/lib/item-kinds.js'
+import { clickedAs } from './clicks.js'
 import { GUARD, LYING, OWN, blocks } from './data.js'
 import { HELD, SINCE, SPEARS, asOlder, bare, copy, edit, resolve, text, tint } from './files.js'
 import { placed, shape, SPEAR, TRIDENT } from './shapes.js'
+import { same } from './states.js'
 import { held, wornModel } from './worn.js'
 
 /** The first protocol whose stacks name their model, and the first with item definitions. */
@@ -18,6 +20,9 @@ export const DEFINED = 769
 const TRIMS = 762
 /** The materials of trims, as a game up to 1.21.3 numbers them for the picture in a slot (`trim_type`): the first is 0.1, and the last 1. */
 const MATERIALS = ['quartz', 'iron', 'netherite', 'redstone', 'copper', 'gold', 'emerald', 'diamond', 'lapis', 'amethyst']
+
+/** The first protocol (1.19.3) with iron trapdoors a pack can show as shelf mushrooms. Before it they are tripwires, whose item would put down string. */
+const HUNG = 761
 
 /** An item's `custom_model_data` is this plus its ID. */
 export const NUMBERS = 14000000
@@ -41,7 +46,35 @@ function uncolored (base, definition, flat) {
 
 // The item of 26.4 whose use is the nearest, for one that is used another way than its stand-in. It looks nothing like the item, so only a client with the
 // pack gets it. A game puts a carpet down by itself, which is gone when the server has answered. An armor stand it leaves to the server, and as many go in a slot.
-const usedAs = name => name.endsWith('_cushion') ? 'armor_stand' : undefined
+// A shelf mushroom goes as the block it is there, an iron trapdoor, which the game puts down facing away from the wall it is clicked on, as the newest one does with the mushroom
+// (`TrapDoorBlock.getStateForPlacement`, `ShelfMushroomBlock.getStateForPlacement`). The engine has the item say that it is an open one (`AT_THE_CLICK` in engine/steps/s777_778/items.calx), as it does with
+// some plants (clicks.js).
+// Of a goat horn one goes in a slot, and of armor for a horse, which does nothing by itself. Its cooldown is one of that (`RESTS_AS` in engine/steps/s777_778/clientbound.calx), so it is one that nothing else goes as.
+// Of what does nothing by itself only a fungus on a stick wears out, so wolf armor goes as one up to 1.20.4, whose stacks can't say that they wear. In the hand of who rides a strider it would steer that
+// (`Strider.getControllingPassenger`), so at hand it is the armor of a horse again as long as the player rides (`onAMount`).
+// A sulfur cube is let out of its bucket by a click on any block, which swings the arm (`MobBucketItem.emptyContents`, 26.4.1 jar). An empty bucket would take up water there, and every other one pours something out. A boat
+// swings the arm, and leaves the rest to the server (`BoatItem.use`, 1.14.4 to 1.20.4 jars).
+const usedAs = (name, protocol) => name.endsWith('_cushion') ? 'armor_stand' : name === 'shelf_mushroom' && protocol >= HUNG ? 'iron_trapdoor' : name === 'sulfur_cube_bucket' ? 'oak_boat' : name === 'goat_horn' ? 'golden_horse_armor' : wearsAsStick(name, protocol) ? 'warped_fungus_on_a_stick' : clickedAs(name, protocol)
+
+/** The first protocol (1.16) with a warped fungus on a stick, and the last whose stacks can't say that they wear out. */
+const [STICK, SILENT] = [735, 765]
+const wearsAsStick = (name, protocol) => name === 'wolf_armor' && protocol >= STICK && protocol <= SILENT
+
+// The look of an item that goes as its usual stand-in while the player rides, as `further` has those of a spear.
+const onAMount = (name, protocol, model) => wearsAsStick(name, protocol) ? [[GUARD, model]] : []
+
+/** The first protocol (1.17) with a bundle, which every newer one goes as there. */
+const BUNDLES = 755
+const TOOTING = 'item/tooting_goat_horn'
+// What a goat horn and a bundle are in the player's own hands where the game has neither, as `further` has those of a spear: a shield, the one thing that such a game holds up as long as the button is down and that does nothing
+// else by itself (`ShieldItem.use`, 1.14.4 to 1.18.2 jars). Both games slow the player as much meanwhile. A horn that is blown has a model of its own, a bundle that is emptied keeps the one it has.
+function heldUp (files, name, model) {
+  if (name === 'goat_horn') {
+    files.model(TOOTING)
+    return [[GUARD, [model, TOOTING]]]
+  }
+  return /(^|_)bundle$/.test(name) && files.protocol < BUNDLES ? [[GUARD, model]] : []
+}
 
 /**
  * The leather armor a newer piece goes as in the player's own windows, dyed in the color of the piece, or undefined. The engine has the
@@ -186,7 +219,7 @@ export function dressItems (files, missing, named, more = new Map()) {
   const number = (as, id, look, more) => numbers.set(as, [...numbers.get(as) ?? [], [NUMBERS + id, look, more]])
   for (const { name, id, base } of missing) {
     const definition = newest.json(`items/${name}.json`)
-    const nearest = usedAs(name)
+    const nearest = usedAs(name, protocol)
     if (protocol >= DEFINED) {
       define(files, name, definition)
       out.push({ id, name, ...(nearest && { as: nearest }), worn: worn(files, name) })
@@ -202,7 +235,8 @@ export function dressItems (files, missing, named, more = new Map()) {
     const shownAs = other ? named(other) : base
     out.push({ id, name, ...(other && { as: other }), worn: worn(files, name) })
     const trims = withTrims(files, definition.model)
-    const spares = long ? further(files, name, model) : []
+    const held = heldUp(files, name, model)
+    const spares = long ? further(files, name, model) : [...onAMount(name, protocol, model), ...held]
     if (protocol >= NAMED) {
       const own = `models/item/${name}.json`
       const [[, [, up]] = [0, []], [, pointed] = []] = spares
@@ -217,7 +251,7 @@ export function dressItems (files, missing, named, more = new Map()) {
     }
     const shows = [[shownAs, model], ...trims.map(([look, more]) => [shownAs, look, more])]
     for (const [add, look] of spares) {
-      const as = add === GUARD ? 'shield' : other
+      const as = add !== GUARD ? other : long || held.length ? 'shield' : null
       out.push({ id: id + add, name, ...(as && { as }) })
       number(as ? named(as) : base, id + add, look)
     }
@@ -265,10 +299,14 @@ const solid = name => blocks.get(name)?.boundingBox === 'block'
 const RESTS = {
   block: (name, base) => places(name) && places(base) && solid(name),
   food: name => ['eat', 'drink'].includes(use(name)),
-  rest: name => name === 'wind_charge'
+  rest: name => name === 'wind_charge',
+  // The game draws what is on it, held in front of the player. In a frame it does too, so there it is its stand-in as well (`EntityMetadata` in engine/steps/s777_778/clientbound.calx).
+  map: (name, base) => base === 'filled_map'
 }
 const RESTS_ALONE = {
-  stew: name => name.endsWith('_stew')
+  stew: name => name.endsWith('_stew'),
+  // The game takes a click with a bed for its own, and so doesn't go on to the other hand (`ItemBed.onItemUse`, 1.9.4 and 1.11.2 jars).
+  bed: name => name.endsWith('_bed')
 }
 
 /** Which of these an item of 26.4 is where `base` is its stand-in, or undefined if it is itself in the hand too. */
@@ -277,14 +315,21 @@ export const restsFor = ({ name, base }, items) =>
 
 // Why an item is its stand-in everywhere, though it could have a look: the game shows more of that one than a picture.
 const STAYS = {
-  // What is drawn on it, in the hand and in a frame.
-  map: base => base === 'filled_map',
   // What is in it, when the player points at it.
   box: base => base.endsWith('shulker_box')
 }
 
 /** Which of these an item of 26.4 is where `base` is its stand-in, or undefined if it gets a look. */
 export const staysFor = ({ base }) => Object.entries(STAYS).find(([, is]) => is(base))?.[0]
+
+// What the newest game draws such an item with, and what an older one draws its stand-in with. The box the game had first was the purple one, and when the dyed one got a color of its own in 1.13, the first kept its pictures.
+const DRAWN = {
+  shulker_box: [['entity/shulker/shulker', 'entity/shulker/shulker_purple'], ['block/shulker_box', 'blocks/shulker_top_purple']]
+}
+
+/** Whether an item that stays its stand-in looks like itself even so, as the client has the newest game's very pictures for that one. */
+export const looksRight = ({ newest, client }, item) => Boolean(staysFor(item) && DRAWN[item.name]) &&
+  DRAWN[item.name].every(([now, own]) => client.has(`textures/${own}.png`) && same(newest.read(`textures/${now}.png`), client.read(`textures/${own}.png`)))
 
 /**
  * The same for 1.9 to 1.13.2, for the items `missing` ([{ name, id, base }], `base` an item of 26.4)

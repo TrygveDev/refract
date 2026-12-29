@@ -2,63 +2,63 @@
 
 # How every block acts on every version
 
-A game works out by itself what the player bumps into, what they aim at and what breaks at one click. An older game does that with the block it is
-shown, so where that one has another shape the player notices. Here all 1,311 blocks are compared with what the server has, state by state, for a player who said
-yes to the texture pack. On 1.8 it is without the pack, which is off there until the player turns it on.
+Your game decides where a block stops you, where you can aim at it and whether it breaks in one click. It uses the block you see.
+If Refract shows you a different block, you may notice the difference even when the texture looks right.
 
-This is **counted from tables**: the shapes come from Mojang's own games, the rest is what Refract sends by. How it feels in play was tried on
-[some of them](dev/ROADMAP.md#blocks). [What each block looks like](BLOCK_LOOKS.md) is another page.
+We compare every state of all 1,311 blocks with 26.4.1. The table assumes you accept the resource pack except on 1.8, where it is off by default.
+We **count from tables** using shapes from Mojang's own games and the blocks Refract sends.
+We also [tried some blocks in play](dev/ROADMAP.md#blocks). See [what each block looks like](BLOCK_LOOKS.md).
 
-**Act the same** is a block with none of the marks to its right in any of its states. One pixel off is enough for a mark, and less than one is not. Before 1.13 the game itself works out how fences join, stairs
-turn and doors open, and from 1.9 on that a gate between walls is lower, so those states are left out. How long a block takes to dig isn't here, since the player's game gets the server's speed for that.
+- **Act the same** counts blocks that match in every state we check. A difference of one pixel counts. A smaller one does not.
+- **No block has its form** counts blocks with at least one state where no block in your version matches both the collision shape and the outline.
+  We [exclude most of these](COMPATIBILITY.md#what-isnt-counted) in whole or in part. If we could get closer, we still count the difference as missing.
 
-**No block has its form** is how many of the others can't be mended. Those are the blocks with a state that no block of that game is like, both to bump into and to aim at, whatever it looks like.
-Most of them [aren't counted](COMPATIBILITY.md#what-isnt-counted) in how much works, or only by the part that can be right. Those that could be nearer than they are still count as missing.
+Before 1.13, the game works out how fences connect, stairs turn and doors open. On 1.9 to 1.12.2 it also lowers gates between walls.
+We skip the states the game works out itself. We leave out digging time because your game gets the speed from the server.
 
 | Version | Act the same | No block has its form | Breaks at one click | Not solid | Solid only there | Another form | Another outline |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | 26.3 | 1309 | 1 | 0 | 0 | 0 | 2 | 2 |
-| 1.21.9 to 26.2 | 1306 | 3 | 0 | 1 | 0 | 3 | 5 |
-| 1.21.6 to 1.21.8 | 1285 | 24 | 0 | 1 | 0 | 24 | 26 |
-| 1.21.5 | 1284 | 25 | 0 | 1 | 0 | 25 | 27 |
-| 1.21.4 | 1277 | 30 | 0 | 1 | 0 | 25 | 34 |
-| 1.21.2 to 1.21.3 | 1274 | 30 | 0 | 1 | 0 | 25 | 37 |
-| 1.20.5 to 1.21.1 | 1272 | 32 | 1 | 2 | 0 | 25 | 39 |
-| 1.20.2 to 1.20.4 | 1271 | 32 | 1 | 2 | 0 | 26 | 40 |
-| 1.20 to 1.20.1 | 1270 | 34 | 1 | 2 | 0 | 26 | 41 |
-| 1.19.4 | 1266 | 36 | 1 | 3 | 0 | 27 | 45 |
-| 1.19.3 | 1262 | 37 | 1 | 3 | 0 | 28 | 49 |
-| 1.19 to 1.19.2 | 1234 | 65 | 1 | 16 | 0 | 30 | 77 |
-| 1.18 to 1.18.2 | 1226 | 67 | 3 | 16 | 0 | 31 | 84 |
-| 1.17 to 1.17.1 | 1225 | 68 | 3 | 16 | 0 | 31 | 85 |
-| 1.16.2 to 1.16.5 | 1172 | 118 | 25 | 39 | 0 | 52 | 138 |
-| 1.16 to 1.16.1 | 1163 | 118 | 25 | 39 | 0 | 61 | 147 |
-| 1.15 to 1.15.2 | 1113 | 161 | 25 | 39 | 0 | 61 | 197 |
-| 1.14 to 1.14.4 | 1113 | 162 | 24 | 39 | 0 | 62 | 197 |
-| 1.13.1 to 1.13.2 | 1070 | 206 | 23 | 48 | 1 | 90 | 240 |
-| 1.13 | 1065 | 206 | 23 | 48 | 1 | 90 | 245 |
-| 1.11 to 1.12.2 | 1008 | 227 | 21 | 48 | 1 | 105 | 302 |
-| 1.10 to 1.10.2 | 997 | 244 | 21 | 48 | 1 | 106 | 313 |
-| 1.9 to 1.9.4 | 989 | 245 | 21 | 48 | 1 | 107 | 320 |
-| 1.8 to 1.8.9 | 928 | 309 | 19 | 57 | 5 | 133 | 378 |
+| 1.21.9 to 26.2 | 1306 | 3 | 0 | 0 | 0 | 4 | 5 |
+| 1.21.6 to 1.21.8 | 1285 | 24 | 0 | 0 | 0 | 25 | 26 |
+| 1.21.5 | 1284 | 25 | 0 | 0 | 0 | 26 | 27 |
+| 1.21.4 | 1277 | 30 | 0 | 0 | 0 | 26 | 34 |
+| 1.21.2 to 1.21.3 | 1274 | 30 | 0 | 0 | 0 | 26 | 37 |
+| 1.20.2 to 1.21.1 | 1272 | 32 | 1 | 1 | 0 | 26 | 39 |
+| 1.20 to 1.20.1 | 1271 | 34 | 1 | 1 | 0 | 26 | 40 |
+| 1.19.4 | 1267 | 36 | 1 | 2 | 0 | 27 | 44 |
+| 1.19.3 | 1262 | 37 | 1 | 2 | 0 | 30 | 49 |
+| 1.19 to 1.19.2 | 1234 | 65 | 1 | 16 | 0 | 31 | 77 |
+| 1.18 to 1.18.2 | 1225 | 67 | 3 | 16 | 0 | 32 | 85 |
+| 1.17 to 1.17.1 | 1224 | 68 | 3 | 16 | 0 | 32 | 86 |
+| 1.16.2 to 1.16.5 | 1173 | 118 | 25 | 39 | 0 | 52 | 137 |
+| 1.16 to 1.16.1 | 1163 | 118 | 25 | 39 | 0 | 62 | 147 |
+| 1.15 to 1.15.2 | 1112 | 161 | 25 | 39 | 0 | 62 | 198 |
+| 1.14 to 1.14.4 | 1112 | 162 | 24 | 39 | 0 | 63 | 198 |
+| 1.13.1 to 1.13.2 | 1069 | 206 | 23 | 48 | 1 | 91 | 241 |
+| 1.13 | 1064 | 206 | 23 | 48 | 1 | 91 | 246 |
+| 1.11 to 1.12.2 | 1008 | 227 | 20 | 48 | 1 | 105 | 302 |
+| 1.10 to 1.10.2 | 997 | 244 | 20 | 48 | 1 | 106 | 313 |
+| 1.9 to 1.9.4 | 989 | 245 | 20 | 48 | 1 | 107 | 320 |
+| 1.8 to 1.8.9 | 929 | 309 | 19 | 57 | 5 | 133 | 374 |
 
-26.4 and 26.4.1 have all of them right. A block can have more than one mark.
+All blocks match on 26.4 and 26.4.1. A block can appear in several columns.
 
 ## Why the rest acts otherwise
 
-A game has some of these blocks itself, with the shape they had in its day. That shape is part of the game, and only another block in its place would have another. The others are newer than the
-game and go as a block it has.
+Some blocks already exist in your game but have an older shape. Only replacing the block can change that shape.
+For newer blocks, Refract shows a block your version knows. We call it a stand-in.
 
 | Versions | Its own | of them only the outline | Newer | of them only the outline |
 |---|---:|---:|---:|---:|
-| 1.16.2 to 1.16.5 | 5 | 5 | 134 | 38 |
-| 1.14 to 1.15.2 | 21 | 21 | 177 | 72 |
-| 1.13 to 1.13.2 | 26 | 9 | 215 | 89 |
-| 1.9 to 1.12.2 | 24 | 14 | 279 | 136 |
-| 1.8 to 1.8.9 | 69 | 39 | 314 | 148 |
+| 1.16.2 to 1.16.5 | 4 | 4 | 134 | 38 |
+| 1.14 to 1.15.2 | 22 | 21 | 177 | 72 |
+| 1.13 to 1.13.2 | 27 | 9 | 215 | 89 |
+| 1.9 to 1.12.2 | 24 | 14 | 279 | 137 |
+| 1.8 to 1.8.9 | 68 | 38 | 314 | 148 |
 
-These are the 70 a player meets most, the first one most: what the ground is made of, then what grows, lies or stands on it, counted by the files the newest game makes its worlds with
-(`tools/blocks/met.json`). A dash is a block that acts the same. *Itself* is the game's own block.
+The next table starts with the most common of the 70 blocks you are most likely to meet. We rank the ground first, then what grows or stands on it,
+using the world generation files for the newest version (`tools/blocks/met.json`). A dash means the block acts the same. *Itself* means your game shows its own block.
 
 | Block | 1.16.2 to 1.16.5 | 1.14 to 1.15.2 | 1.13 to 1.13.2 | 1.9 to 1.12.2 | 1.8 to 1.8.9 |
 |---|---|---|---|---|---|
@@ -80,13 +80,13 @@ These are the 70 a player meets most, the first one most: what the ground is mad
 | `bamboo` | – | – | `tripwire`: not solid, outline | `oak_sapling`: not solid, outline | `sugar_cane`: not solid, outline |
 | `spore_blossom` | `sugar_cane`: outline | `sugar_cane`: outline | `sugar_cane`: outline | `sugar_cane`: outline | `pink_tulip`: outline |
 | `pale_oak_sapling` | – | `sugar_cane`: outline | `sugar_cane`: outline | – | – |
+| `chorus_plant` | – | *itself*: form, outline | *itself*: form, outline | *itself*: form, outline | `purple_terracotta`: form, outline |
 | `weeping_vines` | – | `vine`: outline | `vine`: outline | `vine`: outline | `vine`: outline |
 | `twisting_vines_plant` | – | `vine`: outline | `vine`: outline | `vine`: outline | `vine`: outline |
-| `chorus_plant` | – | – | – | *itself*: form, outline | `purple_terracotta`: form, outline |
 | `poppy` | – | – | – | – | *itself*: outline |
 | `dandelion` | – | – | – | – | *itself*: outline |
 | `sweet_berry_bush` | – | – | `sugar_cane`: outline | `sugar_cane`: outline | `rose_bush`: outline |
-| `sulfur_spike` | `sandstone_wall`: form, outline | `sandstone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
+| `sulfur_spike` | `red_sandstone_wall`: form, outline | `red_sandstone_wall`: form, outline | `mossy_cobblestone_wall`: form, outline | `mossy_cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
 | `pink_petals` | `tripwire`: outline | `tripwire`: outline | `tripwire`: outline | `oak_sapling`: outline | `pink_tulip`: outline |
 | `lily_pad` | – | – | – | – | *itself*: form, outline |
 | `lily_of_the_valley` | – | – | `spruce_sapling`: outline | `oak_sapling`: outline | `white_tulip`: outline |
@@ -120,12 +120,12 @@ These are the 70 a player meets most, the first one most: what the ground is mad
 | `torchflower` | `carrots`: outline | `potatoes`: outline | `carrots`: outline | `oak_sapling`: outline | `orange_tulip`: outline |
 | `torchflower_crop` | `potatoes`: outline | `carrots`: outline | `potatoes`: outline | `potatoes`: outline | `carrots`: outline |
 | `pitcher_crop` | `tripwire`: not solid, outline | `tripwire`: not solid, outline | `tripwire`: not solid, outline | `oak_sapling`: not solid, outline | `air`: not solid, outline |
-| `icicle` | `diorite_wall`: form, outline | `diorite_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
+| `icicle` | `red_nether_brick_wall`: form, outline | `red_nether_brick_wall`: form, outline | `mossy_cobblestone_wall`: form, outline | `mossy_cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
 | `cave_vines_plant` | `twisting_vines`: outline | `vine`: outline | `vine`: outline | `vine`: outline | `rose_bush`: outline |
 | `wither_rose` | – | – | `potatoes`: outline | `acacia_sapling`: outline | `dead_bush`: outline |
 | `tall_seagrass` | – | – | – | `water`: outline | `water`: outline |
-| `vine` | *itself*: outline | *itself*: outline | *itself*: outline | – | *itself*: outline |
-| `pointed_dripstone` | `granite_wall`: form, outline | `granite_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
+| `vine` | – | *itself*: outline | *itself*: outline | – | – |
+| `pointed_dripstone` | `end_stone_brick_wall`: form, outline | `end_stone_brick_wall`: form, outline | `mossy_cobblestone_wall`: form, outline | `mossy_cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
 | `sea_pickle` | – | – | – | `water`: form, outline | `water`: form, outline |
 | `nether_sprouts` | – | `potatoes`: outline | `carrots`: outline | `light_weighted_pressure_plate`: outline | `blue_orchid`: outline |
 | `kelp` | – | – | – | `water`: outline | `water`: outline |
@@ -135,16 +135,16 @@ These are the 70 a player meets most, the first one most: what the ground is mad
 
 ## Which ones
 
-A name with a `*` stands for every color, wood or stone of it, and the number behind a name says how many there are, such as the stages of copper.
+A `*` covers all colors, wood types or stone types. A number after a name tells you how many variants it covers, such as the stages of copper.
 
 ### Breaks at one click
 
-The player's game takes the block away at the first click, and the server breaks it when its own time is up, half a second later at most. What takes longer than that by hand isn't here: it stays until the button has been down long enough, as on 26.4.1.
+The block disappears on your first click. The server breaks it up to half a second later. If it takes longer than that by hand, you still have to hold the button down, as on 26.4.1. Those blocks are not in this list.
 
 | Versions | Blocks |
 |---|---|
 | 1.13 to 1.21.1 | `pale_moss_carpet` |
-| 1.9 to 1.18.2 | `sculk_vein` |
+| 1.13 to 1.18.2 | `sculk_vein` |
 | 1.15 to 1.18.2 | `pale_moss_block` |
 | 1.8 to 1.16.5 | `candle`, `*_candle` (16), `big_dripleaf`, `big_dripleaf_stem` |
 | 1.13 to 1.16.5 | `glow_lichen` |
@@ -153,14 +153,13 @@ The player's game takes the block away at the first click, and the server breaks
 
 ### Not solid
 
-The player walks through. Meanwhile the server has them on it, or beside it.
+You can walk through the block on your screen. The server keeps you on top of it or beside it.
 
 | Versions | Blocks |
 |---|---|
-| 1.8 to 26.2 | `shelf_mushroom` |
 | 1.14 to 1.21.1 | `pale_moss_carpet` |
 | 1.8 to 1.19.4 | `pitcher_crop` |
-| 1.8 to 1.19.2 | `*_wall_hanging_sign` (13) |
+| 1.8 to 1.19.2 | `*_wall_hanging_sign` (13), `shelf_mushroom` |
 | 1.8 to 1.16.5 | `candle`, `*_candle` (16), `ice_crystal`, `amethyst_cluster`, `large_amethyst_bud`, `medium_amethyst_bud`, `small_amethyst_bud` |
 | 1.14 to 1.16.5 | `moss_carpet` |
 | 1.8 to 1.13.2 | `bamboo`, `lantern`, `soul_lantern`, `copper_lantern` (8) |
@@ -168,7 +167,7 @@ The player walks through. Meanwhile the server has them on it, or beside it.
 
 ### Solid only there
 
-The player can't walk through it, though everybody else can.
+The block stops you even though players on 26.4.1 can walk through it.
 
 | Versions | Blocks |
 |---|---|
@@ -177,25 +176,25 @@ The player can't walk through it, though everybody else can.
 
 ### Another form
 
-The player stands or stops a little beside where the server has it. Where the server's is larger, it has them at its edge.
+You may stand or stop a little to one side of where the server puts you. If the block is larger on the server, the server stops you at its edge.
 
 | Versions | Blocks |
 |---|---|
 | 1.9 to 1.12.2, 1.17 to 26.3 | `ice_crystal` |
 | 1.8 to 26.3 | `icicle` |
 | 1.8 to 26.2 | `straw_bed` |
+| 1.19.3 to 26.2 | `shelf_mushroom` |
 | 1.8 to 1.21.8 | `*_shelf` (13), `copper_golem_statue` (8) |
 | 1.8 to 1.21.5 | `dried_ghast` |
-| 1.8 to 1.20.4 | `heavy_core` |
 | 1.8 to 1.19.4 | `sniffer_egg` |
-| 1.8 to 1.19.3 | `decorated_pot` |
+| 1.8 to 1.19.3 | `sulfur_spike`, `decorated_pot`, `heavy_core` |
 | 1.8 to 1.19.2 | `piglin_head`, `piglin_wall_head` |
 | 1.8 to 1.18.2 | `mud` |
-| 1.8 to 1.16.5 | `candle_cake`, `*_candle_cake` (16), `pointed_dripstone`, `sulfur_spike`, `azalea`, `flowering_azalea`, `big_dripleaf` |
-| 1.8 to 1.16.1 | `iron_chain`, `copper_chain` (8) |
+| 1.8 to 1.16.5 | `candle_cake`, `*_candle_cake` (16), `pointed_dripstone`, `azalea`, `flowering_azalea`, `big_dripleaf` |
+| 1.8 to 1.16.1 | `iron_chain`, `copper_chain` (8), `chorus_plant` |
 | 1.8 to 1.14.4 | `honey_block` |
 | 1.8 to 1.13.2 | `*_bed` (16), `cauldron`, `water_cauldron`, `lava_cauldron`, `powder_snow_cauldron`, `scaffolding`, `grindstone`, `lectern`, `stonecutter`, `bell`, `campfire`, `soul_campfire`, `composter` |
-| 1.8 to 1.12.2 | `piston_head`, `brewing_stand`, `end_portal_frame`, `anvil`, `chipped_anvil`, `damaged_anvil`, `hopper`, `chorus_plant`, `turtle_egg`, `sea_pickle`, `conduit` |
+| 1.8 to 1.12.2 | `piston_head`, `brewing_stand`, `end_portal_frame`, `anvil`, `chipped_anvil`, `damaged_anvil`, `hopper`, `turtle_egg`, `sea_pickle`, `conduit` |
 | 1.9 to 1.12.2 | `amethyst_cluster`, `large_amethyst_bud`, `medium_amethyst_bud` |
 | 1.9 to 1.10.2 | `cocoa` |
 | 1.8 to 1.9.4 | `farmland` |
@@ -203,7 +202,7 @@ The player stands or stops a little beside where the server has it. Where the se
 
 ### Another outline
 
-The player has another box to aim at, so a click near its edge can meet something else.
+The area you can aim at differs. A click near the edge can hit something else.
 
 | Versions | Blocks |
 |---|---|
@@ -213,29 +212,28 @@ The player has another box to aim at, so a click near its edge can meet somethin
 | 1.8 to 1.21.5 | `dried_ghast` |
 | 1.8 to 1.21.4 | `bush`, `short_dry_grass`, `tall_dry_grass`, `wildflowers`, `leaf_litter`, `firefly_bush` |
 | 1.13 to 1.21.4 | `cactus_flower` |
-| 1.8 to 1.21.3 | `resin_clump`, `open_eyeblossom`, `closed_eyeblossom` |
+| 1.8 to 1.21.3 | `open_eyeblossom`, `closed_eyeblossom` |
+| 1.9 to 1.21.3 | `resin_clump` |
 | 1.8 to 1.21.1 | `pale_moss_carpet`, `pale_hanging_moss` |
-| 1.8 to 1.20.4 | `heavy_core` |
 | 1.8 to 1.20.1 | `pink_petals` |
 | 1.8 to 1.19.4 | `torchflower_crop`, `pitcher_crop`, `sniffer_egg` |
 | 1.9 to 1.19.4 | `pitcher_plant` |
-| 1.8 to 1.19.3 | `golden_dandelion`, `torchflower`, `carrots`, `decorated_pot` |
+| 1.8 to 1.19.3 | `golden_dandelion`, `torchflower`, `sulfur_spike`, `decorated_pot`, `heavy_core` |
 | 1.8 to 1.19.2 | `*_hanging_sign` (13), `*_wall_hanging_sign` (13), `piglin_head`, `piglin_wall_head` |
-| 1.8 to 1.18.2 | `nether_wart`, `potatoes`, `sculk_vein`, `sculk_shrieker`, `frogspawn`, `mangrove_propagule` |
-| 1.9 to 1.18.2 | `mud` |
+| 1.8 to 1.18.2 | `nether_wart`, `carrots`, `potatoes`, `sculk_shrieker`, `frogspawn`, `mangrove_propagule` |
+| 1.9 to 1.18.2 | `sculk_vein`, `mud` |
 | 1.8 to 1.17.1 | `hanging_roots` |
-| 1.8 to 1.16.5 | `glow_lichen`, `end_portal`, `candle`, `*_candle` (16), `candle_cake`, `*_candle_cake` (16), `amethyst_cluster`, `large_amethyst_bud`, `medium_amethyst_bud`, `small_amethyst_bud`, `pointed_dripstone`, `sulfur_spike`, `cave_vines`, `cave_vines_plant`, `spore_blossom`, `azalea`, `flowering_azalea`, `big_dripleaf`, `big_dripleaf_stem` |
-| 1.8 to 1.8.9, 1.13 to 1.16.5 | `vine` |
-| 1.9 to 1.16.5 | `powder_snow` |
+| 1.8 to 1.16.5 | `end_portal`, `candle`, `*_candle` (16), `candle_cake`, `*_candle_cake` (16), `amethyst_cluster`, `large_amethyst_bud`, `medium_amethyst_bud`, `small_amethyst_bud`, `pointed_dripstone`, `cave_vines`, `cave_vines_plant`, `spore_blossom`, `azalea`, `flowering_azalea`, `big_dripleaf`, `big_dripleaf_stem` |
+| 1.9 to 1.16.5 | `glow_lichen`, `powder_snow` |
 | 1.14 to 1.16.5 | `moss_carpet` |
 | 1.13 to 1.16.5 | `small_dripleaf` |
-| 1.8 to 1.16.1 | `iron_chain`, `copper_chain` (8) |
+| 1.8 to 1.16.1 | `iron_chain`, `copper_chain` (8), `chorus_plant` |
 | 1.8 to 1.15.2 | `*_wall` (37), `fire`, `soul_fire`, `nether_sprouts`, `weeping_vines`, `weeping_vines_plant`, `twisting_vines`, `twisting_vines_plant`, `warped_fungus`, `crimson_fungus`, `warped_roots`, `crimson_roots` |
-| 1.13 to 1.15.2 | `pale_oak_sapling` |
+| 1.13 to 1.15.2 | `vine`, `pale_oak_sapling` |
 | 1.8 to 1.8.9, 1.13 to 1.15.2 | `redstone_wire` |
 | 1.8 to 1.13.2 | `*_bed` (16), `cornflower`, `wither_rose`, `lily_of_the_valley`, `cauldron`, `water_cauldron`, `lava_cauldron`, `powder_snow_cauldron`, `bamboo`, `scaffolding`, `grindstone`, `lectern`, `stonecutter`, `bell`, `lantern`, `soul_lantern`, `copper_lantern` (8), `campfire`, `soul_campfire`, `sweet_berry_bush`, `composter`, `bamboo_sapling` |
 | 1.8 to 1.13 | `dead_tube_coral`, `dead_brain_coral`, `dead_bubble_coral`, `dead_fire_coral`, `dead_horn_coral` |
-| 1.8 to 1.12.2 | `*_button` (13), `seagrass`, `tall_seagrass`, `piston_head`, `moving_piston`, `lever`, `stone_button`, `cactus`, `attached_pumpkin_stem`, `attached_melon_stem`, `pumpkin_stem`, `melon_stem`, `brewing_stand`, `end_portal_frame`, `anvil`, `chipped_anvil`, `damaged_anvil`, `hopper`, `chorus_plant`, `kelp`, `kelp_plant`, `turtle_egg`, `tube_coral`, `brain_coral`, `bubble_coral`, `fire_coral`, `horn_coral`, `dead_tube_coral_fan`, `dead_brain_coral_fan`, `dead_bubble_coral_fan`, `dead_fire_coral_fan`, `dead_horn_coral_fan`, `tube_coral_fan`, `brain_coral_fan`, `bubble_coral_fan`, `fire_coral_fan`, `horn_coral_fan`, `dead_tube_coral_wall_fan`, `dead_brain_coral_wall_fan`, `dead_bubble_coral_wall_fan`, `dead_fire_coral_wall_fan`, `dead_horn_coral_wall_fan`, `tube_coral_wall_fan`, `brain_coral_wall_fan`, `bubble_coral_wall_fan`, `fire_coral_wall_fan`, `horn_coral_wall_fan`, `sea_pickle`, `conduit`, `polished_blackstone_button` |
+| 1.8 to 1.12.2 | `*_button` (13), `seagrass`, `tall_seagrass`, `piston_head`, `moving_piston`, `lever`, `stone_button`, `cactus`, `attached_pumpkin_stem`, `attached_melon_stem`, `pumpkin_stem`, `melon_stem`, `brewing_stand`, `end_portal_frame`, `anvil`, `chipped_anvil`, `damaged_anvil`, `hopper`, `kelp`, `kelp_plant`, `turtle_egg`, `tube_coral`, `brain_coral`, `bubble_coral`, `fire_coral`, `horn_coral`, `dead_tube_coral_fan`, `dead_brain_coral_fan`, `dead_bubble_coral_fan`, `dead_fire_coral_fan`, `dead_horn_coral_fan`, `tube_coral_fan`, `brain_coral_fan`, `bubble_coral_fan`, `fire_coral_fan`, `horn_coral_fan`, `dead_tube_coral_wall_fan`, `dead_brain_coral_wall_fan`, `dead_bubble_coral_wall_fan`, `dead_fire_coral_wall_fan`, `dead_horn_coral_wall_fan`, `tube_coral_wall_fan`, `brain_coral_wall_fan`, `bubble_coral_wall_fan`, `fire_coral_wall_fan`, `horn_coral_wall_fan`, `sea_pickle`, `conduit`, `polished_blackstone_button` |
 | 1.8 to 1.10.2 | `dandelion`, `poppy`, `blue_orchid`, `allium`, `azure_bluet`, `*_tulip` (4), `oxeye_daisy` |
 | 1.9 to 1.10.2 | `cocoa` |
 | 1.9 to 1.9.4 | `muddy_mangrove_roots`, `soul_soil`, `bamboo_mosaic`, `bamboo_mosaic_slab`, `warped_planks`, `warped_slab` |
@@ -244,7 +242,8 @@ The player has another box to aim at, so a click near its edge can meet somethin
 
 ### No block has its form
 
-A game goes by the form of the block it is shown, and a resource pack can't change that. An invisible mob can stop a player from 1.20.5 on, but it can't be dug: a click on it ends the digging. So these stay a little off.
+A resource pack cannot change the shape of a block. From 1.20.5, an invisible mob could stop you at the right spot.
+But clicking a mob stops you from mining the block, so this would still feel different.
 
 | Versions | Blocks |
 |---|---|
@@ -278,11 +277,16 @@ A game goes by the form of the block it is shown, and a resource pack can't chan
 
 ### Nothing to aim at
 
-What grows under water goes as water, because no older block would have the water around it, and the crosshair of an older game passes fire. So the player can't aim at these there.
-These are among those with another outline too, and count as such. A light block isn't here: it goes as air or water, and on 26.4.1 nobody can aim at one either without one in the hand.
-With the pack, which shows what grows in the water from 1.9 on, a click on it picks it up to 1.12.2 all the same: Refract looks what the player saw ([how](dev/LEGACY_TEXTURES.md#18-to-1122)).
+Refract shows underwater plants as water because no older block would keep the water around them. In older games your crosshair also passes through fire.
+You cannot aim at these blocks. We count them under **Another outline** too.
+
+We leave out light blocks. Refract shows them as air or water. Even on 26.4.1 you need a light block in your hand to aim at one.
+
+With the pack you can see underwater plants from 1.9 on. Through 1.12.2 you can still click to break them.
+[Refract checks what you saw](dev/LEGACY_TEXTURES.md#18-to-1122).
 
 | Versions | Blocks |
 |---|---|
-| 1.8 to 1.15.2 | `fire`, `soul_fire` |
+| 1.8 to 1.15.2 | `fire` |
+| 1.8 to 1.8.9, 1.13 to 1.15.2 | `soul_fire` |
 | 1.8 to 1.12.2 | `seagrass`, `tall_seagrass`, `kelp`, `kelp_plant`, `sea_pickle` |

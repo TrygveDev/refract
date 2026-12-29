@@ -11,7 +11,7 @@ import state.{Bound, State}
 import std.nbt.{Tag}
 import step.{Step, expect_complete}
 import steps.all.{step_between}
-import steps.s761_762.display.{FIRST_ID}
+import steps.s761_762.display.{FIRST_ID, HAT_IDS}
 import steps.s761_762.entry.{step}
 import types.pictures.{Carriers, tagged}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
@@ -34,7 +34,7 @@ fn only_this_step(lo: i32, hi: i32) -> Step? {
     return none
 }
 
-fn translator() -> Translator {
+pub fn translator() -> Translator {
     var atlas = Atlas.new([761, 762], packet_names, only_this_step)
     var t = match Translator.new(mut atlas, 761, 762, Mode.Strict) {
         ok(made) => made,
@@ -44,7 +44,7 @@ fn translator() -> Translator {
     return t
 }
 
-fn id_of(protocol: i32, bound: Bound, name: str) -> i32 {
+pub fn id_of(protocol: i32, bound: Bound, name: str) -> i32 {
     for (i, n) in packet_names(protocol, State.Play, bound).enumerate() {
         if n == name {
             return i32.wrap(i)
@@ -55,7 +55,7 @@ fn id_of(protocol: i32, bound: Bound, name: str) -> i32 {
 
 // Sends the server's packet `name`; returns what goes out, as "c id:hex" for the client and
 // "s id:hex" for the server.
-fn down(t: mut Translator, name: str, hex: String) -> List<String> {
+pub fn down(t: mut Translator, name: str, hex: String) -> List<String> {
     var out = Output.new()
     match t.clientbound(id_of(762, Bound.Clientbound, name), from_hex(hex), mut out) {
         Routed.Forward(id) => return ["c {id}:{hex}"],
@@ -65,7 +65,7 @@ fn down(t: mut Translator, name: str, hex: String) -> List<String> {
 }
 
 // Sends the client's packet `name`; returns what goes out.
-fn up(t: mut Translator, name: str, hex: String) -> List<String> {
+pub fn up(t: mut Translator, name: str, hex: String) -> List<String> {
     var out = Output.new()
     match t.serverbound(id_of(761, Bound.Serverbound, name), from_hex(hex), mut out) {
         Routed.Forward(id) => return ["s {id}:{hex}"],
@@ -98,7 +98,7 @@ fn sb(name: str, hex: String) -> String {
     return "s {id_of(762, Bound.Serverbound, name)}:{hex}"
 }
 
-fn hex_of(w: own Writer) -> String {
+pub fn hex_of(w: own Writer) -> String {
     return to_hex(w.into_bytes())
 }
 
@@ -110,7 +110,7 @@ fn zeros(n: i32) -> String {
     return s
 }
 
-fn varint(v: i32) -> String {
+pub fn varint(v: i32) -> String {
     var w = Writer.new()
     w.varint(v)
     return hex_of(w)
@@ -368,14 +368,14 @@ fn an_effect_without_an_end_gets_the_longest_time() {
 }
 
 // The first of the IDs the step gives a text display's further lines.
-const FURTHER: i32 = FIRST_ID
+pub const FURTHER: i32 = FIRST_ID
 
 // Metadata for `entity`: the entries in `body`.
-fn data_of(entity: i32, body: String) -> String {
+pub fn data_of(entity: i32, body: String) -> String {
     return "{varint(entity)}{body}ff"
 }
 
-fn text_entry(json: str) -> String {
+pub fn text_entry(json: str) -> String {
     var w = Writer.new()
     w.u8(22)
     w.varint(5)
@@ -384,7 +384,7 @@ fn text_entry(json: str) -> String {
 }
 
 // The spawn of entity `entity` of `kind` at x 10, z 5: `uuid` in hex.
-fn spawned(entity: i32, uuid: String, kind: str, y: f64) -> String {
+pub fn spawned(entity: i32, uuid: String, kind: str, y: f64) -> String {
     var at = Writer.new()
     at.f64(10.0)
     at.f64(y)
@@ -395,6 +395,15 @@ fn spawned(entity: i32, uuid: String, kind: str, y: f64) -> String {
 fn stand(entity: i32, uuid: String, y: f64) -> String {
     let at = spawned(entity, uuid, "02", y)
     return cb("spawn_entity", "{at[0usize..(at.len() - 20usize)]}00808000000000000000")
+}
+
+// Stand 8 goes and comes again there, where it begins to wear or to say something.
+fn again(x: f64, y: f64, z: f64) -> List<String> {
+    var at = Writer.new()
+    for n in [x, y, z] { at.f64(n) }
+    let begins = stand(8, "11".repeat(16usize), 0.0)
+    let head = begins[0usize..(begins.len() - 48usize - 20usize)]
+    return [cb("entity_destroy", String("0108")), "{head}{hex_of(at)}00808000000000000000", named(8, String(), true)]
 }
 
 fn moved_to(entity: i32, y: f64) -> String {
@@ -438,7 +447,9 @@ fn a_text_display_is_an_invisible_stand_for_each_line() {
     // While it has no text the stand is where the display is, for who may sit on it. Then one line: the
     // middle of a display's letters is 0.15 up, a name's 0.4.
     assert(down(mut t, "spawn_entity", spawned(8, same, "64", 70.0)) == [stand(8, same, 70.0), named(8, String(), true)])
-    assert(down(mut t, "entity_metadata", data_of(8, text_entry("\"Shop\""))) == [moved_to(8, 69.75), named(8, words("Shop"), false)])
+    var shop_is = again(10.0, 69.75, 5.0)
+    shop_is.push(named(8, words("Shop"), false))
+    assert(down(mut t, "entity_metadata", data_of(8, text_entry("\"Shop\""))) == shop_is)
     // Two: the first moves up, the second gets a stand where the first was. Its scale and its width
     // don't change a line that has room.
     let two = down(mut t, "entity_metadata", data_of(8, text_entry("\"Shop\\nOpen\"")))
@@ -451,13 +462,32 @@ fn a_text_display_is_an_invisible_stand_for_each_line() {
     there.f64(80.0)
     there.f64(5.0)
     assert(down(mut t, "entity_teleport", "08{hex_of(there)}000000") == [moved_to(8, 80.0), moved_to(FURTHER, 79.75)])
-    // It gets on something: one line, which rides. Off again: two.
+    // It gets on something: both lines ride on a pile of things nobody sees, and its own stand has no name. The second is the name of a stand on a cloud, and the first that of one on fangs.
     let on = down(mut t, "set_passengers", String("07020908"))
-    assert(on == [cb("entity_destroy", "01{varint(FURTHER)}"), named(8, words("Shop Open"), false), cb("set_passengers", String("07020908"))], "{on}")
+    let (cloud, fangs, shop, open) = (varint(FURTHER + 1), varint(FURTHER + 2), varint(FURTHER + 3), varint(FURTHER + 4))
+    for one in [
+        cb("entity_metadata", "{cloud}080300000000ff"),
+        named(FURTHER + 3, words("Shop"), true),
+        named(FURTHER + 4, words("Open"), true),
+        cb("set_passengers", "{fangs}01{shop}"),
+        cb("set_passengers", "{cloud}01{open}"),
+        cb("set_passengers", "0802{cloud}{fangs}"),
+        cb("entity_destroy", "01{varint(FURTHER)}"),
+        named(8, String(), false),
+        cb("set_passengers", String("07020908")),
+    ] { assert(on.contains(one), "{one} in {on}") }
+    assert(on.len() == 13, "{on}")
+    // Another text of as many lines only has other names.
+    let other = down(mut t, "entity_metadata", data_of(8, text_entry("\"Shop\\nClosed\"")))
+    // "Closed" is nine wider, so the other gets that many of spaces.
+    let filled = String("\{\"text\":\"\",\"extra\":[\{\"text\":\" \"\},\{\"text\":\"Shop\"\},\{\"text\":\" \",\"bold\":true\}]\}")
+    assert(other == [named(FURTHER + 3, filled, false), named(FURTHER + 4, words("Closed"), false)], "{other}")
+    _ = down(mut t, "entity_metadata", data_of(8, text_entry("\"Shop\\nOpen\"")))
+    // Off again it is two stands.
     let off = down(mut t, "set_passengers", String("070109"))
-    assert(off == [moved_to(8, 80.0), named(8, words("Shop"), false), stand(FURTHER + 1, second, 79.75), named(FURTHER + 1, words("Open"), true), cb("set_passengers", String("070109"))], "{off}")
+    assert(off == [cb("entity_destroy", "04{cloud}{fangs}{shop}{open}"), cb("set_passengers", String("0800")), moved_to(8, 80.0), named(8, words("Shop"), false), stand(FURTHER + 5, second, 79.75), named(FURTHER + 5, words("Open"), true), cb("set_passengers", String("070109"))], "{off}")
     // Removed, with both its stands, and nothing of it left.
-    assert(down(mut t, "entity_destroy", String("020809")) == [cb("entity_destroy", "0308{varint(FURTHER + 1)}09")])
+    assert(down(mut t, "entity_destroy", String("020809")) == [cb("entity_destroy", "0308{varint(FURTHER + 5)}09")])
     assert(down(mut t, "rel_entity_move", String("0810000000000000")) == [cb("rel_entity_move", String("0810000000000000"))])
 }
 
@@ -472,6 +502,8 @@ fn a_line_never_takes_the_place_of_what_a_plugin_shows() {
         var out = down(mut t, "spawn_entity", spawned(entity, "11".repeat(16usize), "64", 70.0))
         out.extend(down(mut t, "entity_metadata", data_of(entity, text_entry(text))))
         for packet in out {
+            // Its first stand may go and come again.
+            if packet == cb("entity_destroy", "01{varint(entity)}") { there.remove(entity) }
             if not packet.starts_with(cb("spawn_entity", "")) { continue }
             var r = Reader.new(from_hex(packet[cb("spawn_entity", "").len()..packet.len()]))
             let its = r.varint()!
@@ -522,7 +554,9 @@ fn a_block_display_is_a_block_on_the_head_of_an_invisible_stand() {
     // A block of diamond (state 4272, item 76, 73 in 1.19.3). Its middle is half a block from the display, and what a
     // stand wears is 1.6885 above its feet.
     let diamond = down(mut t, "entity_metadata", data_of(8, "160e{varint(4272)}"))
-    assert(diamond == [went(8, 10.5, 70.5 - 0.25 - 1.4385, 5.5), posture(8, "10", 0.0, 0.0, 0.0), worn(8, 73)], "{diamond}")
+    var wanted = again(10.5, 70.5 - 0.25 - 1.4385, 5.5)
+    wanted.extend([posture(8, "10", 0.0, 0.0, 0.0), worn(8, 73)])
+    assert(diamond == wanted, "{diamond}")
     // It turns to the west with the display (`entity_look`): its middle goes around the corner, and the head turns.
     let turned = down(mut t, "entity_look", String("08400000"))
     assert(turned.len() == 2usize and turned[1] == posture(8, "10", 0.0, 90.0, 0.0), "{turned}")
@@ -550,30 +584,79 @@ fn stairs_and_chests_face_the_right_way_on_1_8() ! Error {
 }
 
 @test
-fn an_item_display_is_a_dropped_item_on_an_invisible_stand() {
+fn an_item_display_is_worn_and_one_that_faces_the_player_is_a_snowball() {
     var t = translator()
     let same = "11".repeat(16usize)
     let second = "1111111111111110eeeeeeeeeeeeeeee"
     _ = down(mut t, "spawn_entity", spawned(8, same, "37", 70.0))
-    // A diamond (760, 739 in 1.19.3). It hovers 0.35 above its place, so the stand is that much lower, but not
-    // so low that the item is lit from the block under it.
+    // A diamond (760, 739 in 1.19.3) stands above the head, which is turned by half: 0.7578 above the head's joint and 0.2734 in front of it.
     let shown = down(mut t, "entity_metadata", data_of(8, "160701{varint(760)}0100"))
-    let item = spawned(FURTHER, second, "2d", 69.8275)
+    var wanted = again(10.0, 70.0 - 0.7578125 - 1.4385, 5.2734375)
+    wanted.extend([posture(8, "10", -180.0, 0.0, 180.0), worn(8, 739)])
+    assert(shown == wanted, "{shown}")
+    // One that shines by itself burns, and one that doesn't any more has gone out.
+    assert(down(mut t, "entity_metadata", data_of(8, "0f01{varint(15 << 4 | 15 << 20)}")) == [cb("entity_metadata", "08000021ff")])
+    assert(down(mut t, "entity_metadata", data_of(8, "0f01{varint(-1)}")) == [cb("entity_metadata", "08000020ff")])
+    // It faces the player: a snowball with the item, whose picture is an eighth of a block above its feet. But the stand isn't so low that the item is lit from the block under it.
+    let faces = down(mut t, "entity_metadata", data_of(8, "0e0003"))
+    let ball = spawned(FURTHER, second, "57", 69.875)
     let stack = "000000080701{varint(739)}0100"
-    assert(shown.len() == 4usize and shown[0] == moved_to(8, 69.8275), "{shown}")
-    assert(shown[1] == cb("spawn_entity", "{item[0usize..(item.len() - 20usize)]}00808000000000000000"), "{shown[1]}")
-    assert(shown[2] == cb("entity_metadata", "{varint(FURTHER)}{stack}ff"), "{shown[2]}")
-    assert(shown[3] == cb("set_passengers", "0801{varint(FURTHER)}"))
+    assert(faces.len() == 5usize and faces[0] == worn(8, 0) and faces[1] == moved_to(8, 69.875), "{faces}")
+    assert(faces[2] == cb("spawn_entity", "{ball[0usize..(ball.len() - 20usize)]}00808000000000000000"), "{faces[2]}")
+    assert(faces[3] == cb("entity_metadata", "{varint(FURTHER)}{stack}ff"), "{faces[3]}")
+    assert(faces[4] == cb("set_passengers", "0801{varint(FURTHER)}"))
     // Who sits on the display sits on the stand, with the item.
     assert(down(mut t, "set_passengers", String("080109")) == [cb("set_passengers", "0802{varint(FURTHER)}09")])
+    // On somebody (7) it is one on a cloud, as a rider is 0.45 higher now and the picture an eighth above the feet.
+    let (cloud, thrown) = (varint(FURTHER + 1), varint(FURTHER + 2))
+    let over = down(mut t, "set_passengers", String("070108"))
+    for p in [cb("entity_destroy", "01{varint(FURTHER)}"), cb("entity_metadata", "{thrown}{stack}ff"), cb("set_passengers", "{cloud}01{thrown}"), cb("set_passengers", "0802{cloud}09")] { assert(over.contains(p), "{p}: {over}") }
+    let off = down(mut t, "set_passengers", String("0700"))
+    assert(off.contains(cb("entity_destroy", "02{cloud}{thrown}")) and off.contains(cb("entity_metadata", "{varint(FURTHER + 3)}{stack}ff")), "{off}")
     // It goes with the display, and when there is no item left.
-    assert(down(mut t, "entity_metadata", data_of(8, "160700")) == [moved_to(8, 70.0), cb("entity_destroy", "01{varint(FURTHER)}")])
+    let none_left = down(mut t, "entity_metadata", data_of(8, "160700"))
+    assert(none_left.contains(moved_to(8, 70.0)) and none_left.contains(cb("entity_destroy", "01{varint(FURTHER + 3)}")), "{none_left}")
     _ = down(mut t, "entity_metadata", data_of(8, "160701{varint(760)}0100"))
-    assert(down(mut t, "entity_destroy", String("0108")) == [cb("entity_destroy", "0208{varint(FURTHER + 1)}")])
+    assert(down(mut t, "entity_destroy", String("0108")) == [cb("entity_destroy", "0208{varint(FURTHER + 4)}")])
     // A mob's head is worn (1055, 1031 in 1.19.3).
     _ = down(mut t, "spawn_entity", spawned(8, same, "37", 70.0))
     let head = down(mut t, "entity_metadata", data_of(8, "160701{varint(1055)}0100"))
-    assert(head.len() == 3usize and head[2] == worn(8, 1031), "{head}")
+    assert(head.len() == 5usize and head[4] == worn(8, 1031), "{head}")
+}
+
+@test
+fn a_text_over_somebody_goes_down_with_them_and_shines_on_stands_alone() {
+    var t = translator()
+    _ = down(mut t, "spawn_entity", spawned(8, "11".repeat(16usize), "64", 70.0))
+    _ = down(mut t, "entity_metadata", data_of(8, "{text_entry("\"One\\nTwo\"")}0a1a000000003f00000000000000"))
+    // On a player (7), who has no type here. Its lines are 0.5 up, and 0.45 as a rider is higher now.
+    let stands = |all: List<String>| all.filter(|p| p.contains("0000200f0010")).len()
+    let burning = |all: List<String>| all.filter(|p| p.contains("0000210f0010")).len()
+    let dark = down(mut t, "set_passengers", String("070108"))
+    assert(burning(dark) == 0usize and stands(dark) == 2usize, "{dark}")
+    let bright = down(mut t, "entity_metadata", data_of(8, "0f01{varint(15 << 4)}"))
+    // They are on stands already, so those only have to burn.
+    assert(bright.len() == 3usize and bright.all(|p| p.ends_with("000021ff")), "{bright}")
+    // They glide (entry 6, a pose): the client is told so, and then the lines are elsewhere. As long as they do nothing else has to come.
+    let glides = down(mut t, "entity_metadata", data_of(7, "061401"))
+    assert(glides[0] == cb("entity_metadata", "07061301ff") and burning(glides) == 2usize and glides.any(|p| p.starts_with("c {id_of(761, Bound.Clientbound, "entity_destroy")}:")), "{glides}")
+    assert(down(mut t, "entity_metadata", data_of(7, "061401")) == [cb("entity_metadata", "07061301ff")])
+    // They stand again, with other data before that.
+    let stood = down(mut t, "entity_metadata", data_of(7, "0000000101ac02061400"))
+    assert(stood[0] == cb("entity_metadata", "070000000101ac02061300ff") and burning(stood) == 2usize, "{stood}")
+    // They leave, and the text is two stands where the server says.
+    let gone = down(mut t, "entity_destroy", String("0107"))
+    assert(gone.contains(cb("entity_destroy", "0107")) and gone.contains(named(8, words("One"), false)), "{gone}")
+}
+
+@test
+fn a_text_that_shines_burns_in_every_line() {
+    var t = translator()
+    _ = down(mut t, "spawn_entity", spawned(8, "11".repeat(16usize), "64", 70.0))
+    let shown = down(mut t, "entity_metadata", data_of(8, "0f01{varint(15 << 4)}{text_entry("\"One\\nTwo\"")}"))
+    assert(shown.contains(cb("entity_metadata", "08000021ff")) and shown.any(|p| p.contains("{varint(FURTHER)}0000210f0010")), "{shown}")
+    let out = down(mut t, "entity_metadata", data_of(8, "0f01{varint(-1)}"))
+    assert(out == [cb("entity_metadata", "08000020ff"), cb("entity_metadata", "{varint(FURTHER)}000020ff")], "{out}")
 }
 
 @test
@@ -589,12 +672,36 @@ fn displays_on_a_display_are_where_it_is() {
     // Where the first goes the others go, each to its own place. Nobody rides for the client.
     let moved = down(mut t, "rel_entity_move", String("0810000000000000"))
     assert(moved == [went(8, 11.0, 70.0, 5.0), went(9, 11.0, 70.0, 5.0), went(FURTHER, 11.0, 69.75, 5.0)], "{moved}")
-    // On a cow (7) a block is a dropped one, which can ride along.
+    // On a cow (7) a block is on another stand, which rides along.
     _ = down(mut t, "entity_metadata", data_of(8, "160e{varint(4272)}"))
     let cow = down(mut t, "set_passengers", String("070108"))
-    assert(cow.contains(worn(8, 0)) and cow.contains(cb("set_passengers", "0801{varint(FURTHER + 1)}")) and cow.contains(cb("set_passengers", String("070108"))), "{cow}")
+    assert(cow.contains(worn(8, 0)) and cow.contains(cb("set_passengers", String("070108"))), "{cow}")
+    // The text's stand rides the block's then, and its lines are on what is on that: "Two" on a cloud, "One" on fangs.
+    let (cloud, fangs, one, two) = (varint(FURTHER + 1), varint(FURTHER + 2), varint(FURTHER + 3), varint(FURTHER + 4))
+    for p in ["0802{varint(HAT_IDS.0)}09", "0902{cloud}{fangs}", "{fangs}01{one}", "{cloud}01{two}"] { assert(cow.contains(cb("set_passengers", p)), "{p}: {cow}") }
+    assert(cow.contains(named(FURTHER + 3, words("One"), true)) and cow.contains(named(FURTHER + 4, words("Two"), true)), "{cow}")
+    assert(cow.contains(cb("entity_destroy", "01{varint(FURTHER)}")) and cow.contains(named(9, String(), false)), "{cow}")
     let off = down(mut t, "set_passengers", String("0700"))
-    assert(off.contains(worn(8, 73)) and off.contains(cb("entity_destroy", "01{varint(FURTHER + 1)}")), "{off}")
+    assert(off.contains(worn(8, 73)) and off.contains(cb("entity_destroy", "01{varint(HAT_IDS.0)}")) and off.contains(cb("set_passengers", String("0800"))), "{off}")
+    assert(off.contains(cb("entity_destroy", "04{cloud}{fangs}{one}{two}")) and off.contains(cb("set_passengers", String("0900"))), "{off}")
+    assert(off.contains(went(9, 11.0, 70.0, 5.0)) and off.contains(named(9, words("One"), false)) and off.contains(named(FURTHER + 5, words("Two"), true)), "{off}")
+}
+
+@test
+fn many_blocks_on_one_mob_are_dropped_ones() {
+    var t = translator()
+    var riders = String()
+    for id in 20..29 {
+        _ = down(mut t, "spawn_entity", spawned(id, "11".repeat(16usize), "08", 70.0))
+        _ = down(mut t, "entity_metadata", data_of(id, "160e{varint(4272)}"))
+        riders = "{riders}{varint(id)}"
+    }
+    // Nine are more than get a stand and a pile each, and eight aren't.
+    let (comes, wears, hats) = ("c {id_of(761, Bound.Clientbound, "spawn_entity")}:", "c {id_of(761, Bound.Clientbound, "entity_equipment")}:", varint(HAT_IDS.0)[2usize..])
+    let nine = down(mut t, "set_passengers", "0709{riders}")
+    assert(nine.filter(|p| p.starts_with(comes)).len() == 9usize and not nine.any(|p| p.contains(hats)), "{nine}")
+    let eight = down(mut t, "set_passengers", "0708{riders[2usize..]}")
+    assert(eight.filter(|p| p.starts_with(wears) and p.contains(hats)).len() == 8usize, "{eight}")
 }
 
 @test
@@ -648,14 +755,28 @@ fn a_click_area_is_made_of_things_to_click() {
     assert(button[3] == cb("entity_metadata", "{varint(FURTHER + 1)}000020040801ff"), "{button}")
     let none_left = down(mut t, "entity_metadata", data_of(8, sized("09", 0.0)))
     assert(none_left == [moved_to(8, 70.75), cb("entity_destroy", "01{varint(FURTHER + 1)}")], "{none_left}")
-    // On a mob nothing of it can be clicked, and off it again it can.
+    // On a mob its block rides along, on a cloud without a radius that rides the area's stand. Off it again it is where the area is.
     _ = down(mut t, "entity_metadata", data_of(8, "{sized("08", 1.0)}{sized("09", 1.0)}"))
     let on = down(mut t, "set_passengers", String("070108"))
-    assert(on == [cb("entity_destroy", "01{varint(FURTHER + 2)}"), cb("set_passengers", String("070108"))], "{on}")
+    let (cloud, block) = (varint(FURTHER + 3), varint(FURTHER + 4))
+    for one in [
+        cb("entity_destroy", "01{varint(FURTHER + 2)}"),
+        cb("entity_metadata", "{cloud}{sized("08", 0.0)}ff"),
+        cb("entity_metadata", "{block}000020050801ff"),
+        cb("set_passengers", "{cloud}01{block}"),
+        cb("set_passengers", "0801{cloud}"),
+        cb("set_passengers", String("070108")),
+    ] { assert(on.contains(one), "{one} in {on}") }
+    assert(on.len() == 8, "{on}")
+    // Who sits on it does so beside the cloud. The same word again changes nothing.
+    assert(down(mut t, "set_passengers", String("080109")) == [cb("set_passengers", "0802{cloud}09")])
+    assert(down(mut t, "set_passengers", String("0800")) == [cb("set_passengers", "0801{cloud}")])
+    assert(down(mut t, "set_passengers", String("070108")) == [cb("set_passengers", String("070108"))])
     let off = down(mut t, "set_passengers", String("0700"))
-    assert(off.contains(cb("entity_metadata", "{varint(FURTHER + 3)}000020050801ff")), "{off}")
+    assert(off.contains(cb("entity_destroy", "02{cloud}{block}")) and off.contains(cb("set_passengers", String("0800"))), "{off}")
+    assert(off.contains(cb("entity_metadata", "{varint(FURTHER + 5)}000020050801ff")), "{off}")
     // Removed, all of it goes.
-    assert(down(mut t, "entity_destroy", String("0108")) == [cb("entity_destroy", "0208{varint(FURTHER + 3)}")])
+    assert(down(mut t, "entity_destroy", String("0108")) == [cb("entity_destroy", "0208{varint(FURTHER + 5)}")])
 }
 
 @test
@@ -706,4 +827,81 @@ fn a_click_on_what_an_area_is_made_of_is_a_click_on_the_area() {
     _ = up(mut t, "use_entity", "{cube_hit}000000")
     assert(up(mut t, "use_entity", String("05000000")) == [sb("use_entity", String("05000000"))])
     assert(up(mut t, "use_item", String("0009")) == [sb("use_item", String("0009"))])
+}
+
+// A string as it goes out.
+fn hex_text(s: str) -> String {
+    var w = Writer.new()
+    w.string(String(s), MAX_STRING)
+    return hex_of(w)
+}
+
+// Whether display 8's own stand is told into this team, or out of it.
+fn in_team(all: List<String>, team: str, mode: str) -> bool {
+    let (first, last) = ("c {id_of(761, Bound.Clientbound, "teams")}:{hex_text(team)}{mode}", "01{hex_text("11111111-1111-1111-1111-111111111111")}")
+    return all.any(|p| p.starts_with(first) and p.ends_with(last))
+}
+
+@test
+fn a_block_that_glows_has_an_outline_of_the_nearest_color() {
+    var t = translator()
+    let same = "11".repeat(16usize)
+    _ = down(mut t, "spawn_entity", spawned(8, same, "08", 70.0))
+    _ = down(mut t, "entity_metadata", data_of(8, "160e{varint(4272)}"))
+    // In gold: the flag on the stand, and a team that it is in.
+    let gold = down(mut t, "entity_metadata", data_of(8, "0000401501{varint(0xFFA500)}"))
+    assert(gold.contains(cb("entity_metadata", "08000060ff")) and in_team(gold, "rf.glow6", "00"), "{gold}")
+    // In blue, which the client has no team for yet, and in gold again, for which it has.
+    assert(in_team(down(mut t, "entity_metadata", data_of(8, "1501{varint(0x5555FF)}")), "rf.glow9", "00"))
+    assert(in_team(down(mut t, "entity_metadata", data_of(8, "1501{varint(0xFFA500)}")), "rf.glow6", "03"))
+    // It burns too, and then does nothing of the kind.
+    assert(down(mut t, "entity_metadata", data_of(8, "0f01{varint(15 << 4)}")).contains(cb("entity_metadata", "08000061ff")))
+    let none_of_it = down(mut t, "entity_metadata", data_of(8, "0000000f01{varint(-1)}"))
+    assert(none_of_it.contains(cb("entity_metadata", "08000020ff")), "{none_of_it}")
+    // On a cow the stand over its head glows, and a text there never does.
+    _ = down(mut t, "entity_metadata", data_of(8, "000040"))
+    let cow = down(mut t, "set_passengers", String("070108"))
+    assert(cow.any(|p| p.contains("{varint(HAT_IDS.0)}0000600f0010")) and cow.any(|p| p.contains(hex_text("rf.glow6"))), "{cow}")
+    let gone = down(mut t, "entity_destroy", String("0108"))
+    assert(in_team(gone, "rf.glow6", "04"), "{gone}")
+}
+
+// The player is at x = `x`, 70 high, and says so by packet `name`.
+fn walks(t: mut Translator, name: str, x: f64) -> List<String> {
+    var w = Writer.new()
+    for n in [x, 70.0, 5.0] { w.f64(n) }
+    if name == "vehicle_move" { for _ in 0..2 { w.f32(0.0f32) } } else { w.bool(true) }
+    return up(mut t, name, hex_of(w)).filter(|p| p.starts_with("c "))
+}
+
+fn has(all: List<String>, one: String) { assert(all.contains(one), "{one} in {all}") }
+
+@test
+fn a_display_is_seen_from_as_far_as_it_says() {
+    var t = translator()
+    let same = "11".repeat(16usize)
+    // One to be seen from 32 blocks, at x = 10. Nobody has said yet where the player is.
+    _ = down(mut t, "spawn_entity", spawned(8, same, "08", 70.0))
+    has(down(mut t, "entity_metadata", data_of(8, "160e{varint(4272)}10033f000000")), worn(8, 73))
+    assert(walks(mut t, "position", 10.0).is_empty())
+    assert(walks(mut t, "position", 41.0).is_empty())
+    has(walks(mut t, "position", 43.0), worn(8, 0))
+    // A text comes that is too far away, and isn't shown until the player is nearer.
+    _ = down(mut t, "spawn_entity", spawned(9, same, "64", 70.0))
+    let text = down(mut t, "entity_metadata", data_of(9, "10033f000000{text_entry("\"Shop\"")}"))
+    assert(not text.any(|p| p.contains(hex_text("\{\"text\":\"Shop\"\}"))), "{text}")
+    let near = walks(mut t, "position", 30.0)
+    assert(near.contains(worn(8, 73)) and near.contains(named(9, words("Shop"), false)), "{near}")
+    // Not each step is asked for again.
+    assert(walks(mut t, "position", 30.5).is_empty())
+    // In a cart that goes by itself (12) the player, who has the ID -1 without a login, is where nobody says, so all are shown. In one they steer they say so.
+    has(walks(mut t, "position", 90.0), worn(8, 0))
+    has(down(mut t, "set_passengers", "0c01{varint(-1)}"), worn(8, 73))
+    assert(walks(mut t, "position", 91.0).is_empty())
+    has(walks(mut t, "vehicle_move", 90.0), worn(8, 0))
+    // Off it, and who stands on a cow is where that is, wherever it goes.
+    has(down(mut t, "set_passengers", String("0c00")), worn(8, 73))
+    has(walks(mut t, "position", 90.0), worn(8, 0))
+    let cow = down(mut t, "set_passengers", String("070108"))
+    assert(cow.contains(worn(HAT_IDS.0, 73)), "{cow}")
 }

@@ -8,6 +8,7 @@ import steps.s340_393.chests.{Chests}
 import steps.s340_393.counted.{Counted}
 import steps.s340_393.dust.{Dice}
 import steps.s340_393.falls.{Falls}
+import steps.s340_393.fizz.{Fizz}
 import steps.s340_393.recipes.{Recipes}
 import steps.s340_393.roster.{Roster}
 import steps.s340_393.sidebar.{Board}
@@ -41,6 +42,8 @@ pub struct Store {
     /// The client's own player, the columns of bubbles it has, and how they carry the player.
     pub player: i32 = -1
     pub lift: Lift = Lift {}
+    /// And the bubbles in those columns.
+    pub fizz: Fizz = Fizz {}
     pub dice: Dice = Dice {}
     /// How it falls with Slow Falling.
     pub falls: Falls = Falls {}

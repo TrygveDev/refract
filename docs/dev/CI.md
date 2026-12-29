@@ -1,17 +1,26 @@
 # What GitHub runs
 
+For a pull request, start with [the checks](#the-checks-of-a-pull-request). Before a release, follow [the release run](#the-round-before-a-release).
+All branches and workflows share 40 jobs at a time. Additional jobs queue. Run `gh run list` before you start a large job.
+
 | Workflow | When | What |
 |---|---|---|
-| `ci.yml` | Every pull request, every push to `main`, by `nightly.yml`, and by hand | Checks, formatting, unit tests on Linux and Windows, and the sweeps over every version ([TESTING](TESTING.md)) |
-| `real-client.yml` | By hand | Mojang's own client ([REAL_CLIENTS](REAL_CLIENTS.md)) |
-| `nightly.yml` | Every night at 01:23 UTC, at 03:47 if GitHub has dropped that one ([`nightly-due.mjs`](../../.github/scripts/nightly-due.mjs)), and by hand | Mojang's own client in all 52 versions on what is on `main`, [five of them on one server](REAL_CLIENTS.md#several-at-once), the code of 51 of them on [every value a server can send](TESTING.md#what-the-games-themselves-read), [online login](TESTING.md#online-login), [a bot's whole session](TESTING.md#direct-plugin-sessions) on each version, two [evenings with many players](TESTING.md#an-evening-with-many-players) that fail if the server's memory keeps growing, an evening and the survival suite with [`whole_height = true`](WHOLE_HEIGHT.md), what bots do [with the resource packs](TESTING.md#playing-with-the-resource-packs), the bot's session with one version of each kind on the newest Calcite that isn't a nightly (`stable`), and all of `ci`. A red one is somebody's to look at the next morning: a branch only plays what [its change reaches](REAL_CLIENTS.md#only-what-a-change-reaches) |
-| `reads.yml` | By `nightly.yml` and `release-file.yml`, and by hand for a branch | The games' own code on [every value a server can send](TESTING.md#what-the-games-themselves-read), and the server's on every value a player can |
-| `made.yml` | By `merge-main.js --github` and `made.js --github` | [Makes the files again that programs make](TESTING.md#on-github), such as the packs' recipe, and gives them back |
-| `profile.yml` | By hand, before a release | Plays on Linux x64 and ARM64 with a plugin that counts which ways its code goes, and makes the profiles in `plugin/profiles` anew ([BUILDING](BUILDING.md#build)) |
-| `release-file.yml` | By hand | The round before a release: builds its one file and plays it in every way there is, on both systems ([below](#the-round-before-a-release)) |
+| `ci.yml` | Every pull request, every push to `main`, from `nightly.yml` and by hand | Checks, formatting and unit tests on Linux and Windows, plus [sweeps across versions](TESTING.md) |
+| `real-client.yml` | By hand | [Mojang's own game](REAL_CLIENTS.md) |
+| `nightly.yml` | Daily at 01:23 UTC, at 03:47 UTC if GitHub missed the first run, and by hand | Checks `main` across all 52 versions. See [`nightly-due.mjs` for the fallback schedule](../../.github/scripts/nightly-due.mjs) |
+| `reads.yml` | From `nightly.yml` and `release-file.yml`, or by hand for a branch | [Each game reads every value the server can send](TESTING.md#what-the-games-themselves-read). The server reads every value a player can send |
+| `made.yml` | From `merge-main.js --github` and `made.js --github` | [Regenerates files](TESTING.md#on-github) such as the pack recipe and returns them to your branch |
+| `profile.yml` | By hand, before a release | Plays an evening on Linux x64 and ARM64 and makes [the profiles](BUILDING.md#the-profile) the plugin is compiled after |
+| `release-file.yml` | By hand | Builds one release file and [tests it on both systems](#the-round-before-a-release) |
 
-The account runs 40 jobs at once, all workflows and branches together. More than that wait in line. Look at what is
-running (`gh run list`) before you start something large.
+**Check nightly failures the next morning.** A branch only tests [what its changes can affect](REAL_CLIENTS.md#only-what-a-change-reaches).
+The nightly run covers all of `ci` and these checks on `main`.
+
+- Mojang's own game on all 52 versions, including [five on one server](REAL_CLIENTS.md#several-at-once).
+- [Every server value](TESTING.md#what-the-games-themselves-read) through the code of 51 older games and [online login](TESTING.md#online-login).
+- A [full bot session](TESTING.md#direct-plugin-sessions) on each version, plus one version of each kind on the latest stable Calcite (`stable`).
+- Two [evenings with many players](TESTING.md#an-evening-with-many-players) that fail if server memory keeps growing.
+- An evening and the survival suite with [`whole_height = true`](WHOLE_HEIGHT.md), plus [bot tests with resource packs](TESTING.md#playing-with-the-resource-packs).
 
 ## How long it takes
 
@@ -32,7 +41,7 @@ What a pull request no longer looks at itself is told [below](#only-what-a-chang
 
 ## The checks of a pull request
 
-The first job, "What the change reaches", takes some seconds and says which of the others run ([below](#only-what-a-change-reaches)). They start at the same time:
+The first job, "What the change reaches", takes a few seconds to [choose the checks](#only-what-a-change-reaches). The selected jobs start together.
 
 | Job | What | On |
 |---|---|---|
@@ -44,8 +53,9 @@ The first job, "What the change reaches", takes some seconds and says which of t
 | Harness unit tests | The Node tests, all files side by side, and [the compatibility pages](#the-compatibility-pages) made from the sources | Linux, Windows |
 | ci | Red when one of the others is, green when each passed or wasn't reached. The one name that is there in every run | Linux |
 
-**No job waits for another one that may not have a machine yet.** Three machines shared the items until 28 December, and the last one stood waiting for the parts of the others. On a full day one of those got its machine after more than ten
-minutes, and a pull request was red for nothing. One machine takes a minute longer than three did, and still less than the tests on Windows or the packs beside it, and getting ready once instead of three times makes up for much of that.
+**Each job can finish independently.** Until 28 December, three machines shared the item checks.
+One had to wait for results from the others. On a busy day one machine waited more than ten minutes to start, which failed the pull request.
+One machine takes a minute longer than three, but only needs setup once. Windows tests and pack builds still take longer.
 
 A new check goes where it fits, and into a job of its own when that job would take longer than the others. Take a program that uses one processor
 into `SWEEPS` of `.github/scripts/ci-plan.mjs`, and tell `tests/harness/lib/reach.js` of it. A new push to a pull request stops the run of the one before.
@@ -128,28 +138,34 @@ gh api -X PUT repos/TrygveDev/refract/rulesets/30271547 -f enforcement=disabled 
 
 ## The compatibility pages
 
-`docs/COMPATIBILITY.md`, `docs/BLOCKS.md`, `assets/compatibility.svg` and the table of versions in `README.md` are made by one program from the tables, `docs/what-differs.json` and `docs/compatibility.json`
-([how](TESTING.md#the-numbers-on-that-page)). Nearly every change moves a row, and until 28 December each pull request brought them along. Of 161 merges of `main` into a branch since the 25th, 104 had conflicts, 70 of them in
-`COMPATIBILITY.md` and 31 in nothing but these pages. So they are renewed by themselves, and **no other pull request brings them along any more**:
+**Update these pages in a separate pull request.** The same program builds `docs/COMPATIBILITY.md`, `docs/BLOCKS.md`, `assets/compatibility.svg` and the version table in `README.md`.
+It reads [the tables](TESTING.md#the-numbers-on-that-page), `docs/what-differs.json` and `docs/compatibility.json`.
 
-- **In a pull request** `ci` makes them from the sources. It fails when a record isn't valid, a sentence isn't what the tables say, a number can't be counted or a page can't be made. That the copies in the branch are old is no fault. The page of the run,
-  under "Harness unit tests (ubuntu-latest)", has the new table and what the change does to it, compared with what `main` makes of its own sources. Its log has the second too. When a branch does change one of them, there is a warning.
-- **On `main`** they are renewed by an ordinary pull request that has nothing else, after a round of work and before a release. Between two of those they are a little behind the code. This is all it takes:
+- **In a pull request**, `ci` builds the pages from source. It fails on an invalid record, a note that contradicts the tables, a number it cannot count or a page it cannot build.
+  Stale copies are fine. Editing them triggers a warning.
+- **To see your changes**, open "Harness unit tests (ubuntu-latest)" in the run summary.
+  It shows the new table and the difference from a fresh build of `main`. The job log also shows the difference.
+- **On `main`**, refresh the pages after a round of work and before a release. They may lag behind the code between updates.
+  Open a pull request that changes only these pages.
 
   ```sh
   git fetch origin && git switch -c docs/pages origin/main && node tests/harness/bin/compatibility.js --write
   git commit -am "Renew the compatibility pages" && git push -u origin docs/pages && gh pr create --fill && gh pr merge --auto --squash
   ```
 
-  When somebody merges meanwhile, that is no reason to make them again, unless a release is next.
-- **A release** needs them exact: `release-file.yml` checks that before anything else, and stops when they are old.
+  If another change lands while you do this, you only need to regenerate again when a release is next.
+- **Before a release**, `release-file.yml` checks the pages first. If they are stale, the run stops.
 
-No workflow does that. One can only start `ci` with `workflow_dispatch`, and [the rule for `main`](#the-rule-for-main) doesn't count such a run: GitHub refused the commit on 28 December (run 52210950944). The rule stays without an exception.
+A workflow cannot do the refresh on its own. It can only start `ci` with `workflow_dispatch`.
+[The rule for `main`](#the-rule-for-main) does not accept that run. GitHub refused the commit on 28 December (run 52210950944). We keep the rule without exceptions.
 
-**Is a branch in conflict in one of them?** `node tests/harness/bin/merge-main.js --github` takes those of `main`.
+**If these pages conflict**, run `node tests/harness/bin/merge-main.js --github`. It keeps the copies from `main`.
 
-The other pages that programs make stay in the pull request that changes them, as `ENTITIES.md`, `SOUNDS.md` and `ITEMS.md` weren't in conflict once in those 161 merges. `tools/textures/made.json` was 29 times, 26 of them with `engine/gen/looks.*` and `textures.bin`, which are
-made with it and built into the plugin.
+Until 28 December, every pull request included the pages. Of 161 merges of `main` into branches since 25 December, 104 had conflicts.
+Of those, 70 involved `COMPATIBILITY.md` and 31 involved only these pages.
+
+Keep other generated files with the changes that produced them. None of those 161 merges had conflicts in `ENTITIES.md`, `SOUNDS.md` or `ITEMS.md`.
+Of 29 conflicts in `tools/textures/made.json`, 26 also involved `engine/gen/looks.*` and `textures.bin`. The same build produces those files for the plugin.
 
 ## The round before a release
 

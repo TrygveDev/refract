@@ -54,6 +54,8 @@ struct Dig {
     heard: bool
     /// Whether it has since the client took the block away, so that the client has it already.
     settled: bool
+    /// Whether it had said so, and then sent the whole chunk, in which there may be another block by now.
+    doubted: bool = false
     /// How often the client has moved since its arm did.
     still: i32
     /// Whether the client's arm has rested since the last `rested`.
@@ -87,7 +89,7 @@ struct Asked {
 pub struct Digs {
     list: List<Dig>
     asked: List<Asked>
-    /// Blocks that have come back to the client by what the server said after the finish (`parted`).
+    /// Blocks that have come back to the client by what the server said after the finish, and those of which it isn't known any more (`parted`).
     back: List<i64>
 }
 
@@ -188,7 +190,9 @@ impl Digs {
         self.asked.retain(|a| not in_chunk(a.at, x, z))
         for i in 0usize..self.list.len() {
             if in_chunk(self.list[i].at, x, z) {
+                let doubted = self.list[i].told >= 0 or self.list[i].doubted
                 self.hear(i, -1)
+                self.list[i].doubted = doubted
             }
         }
     }
@@ -199,7 +203,8 @@ impl Digs {
     /// If it has said nothing, that is no refusal yet. A client that is shown a softer block, as
     /// stone for deepslate, is done too early, and the server digs on. So `owed` returns those,
     /// after one to two seconds and until `told` or `chunk` has them; at once the block would come
-    /// back for a moment in every dig.
+    /// back for a moment in every dig. Only where it had spoken of the block and the chunk came after that,
+    /// `parted` has it as well: the host is asked for it now.
     pub fn answered(mut self, sequence: i32) -> List<Kept> {
         var kept = List<Kept>()
         for d in self.list {
@@ -217,12 +222,14 @@ impl Digs {
                 _ = self.asked.remove(0usize)
             }
             self.asked.push(Asked { at: d.at, left: REPEATS + 1 })
+            if d.doubted { self.back.push(d.at) }
         }
         self.list.retain(|d| d.finish == 0 or d.finish > sequence)
         return kept
     }
 
-    /// The blocks among those answered that the client has again already, for it has still parted those beside them.
+    /// The blocks among those answered that the host is to be asked for at once: those the client has again already, for it has still parted those beside them, and
+    /// those that may have changed since the server spoke of them.
     pub fn parted(mut self) -> List<i64> {
         let out = self.back.copy()
         self.back.clear()
@@ -240,6 +247,7 @@ impl Digs {
         self.list[i].told = state
         self.list[i].heard = true
         self.list[i].settled = self.list[i].finish != 0
+        self.list[i].doubted = false
     }
 
     // The digs without a finish that `over` holds for. The client took the block away as it sent the
@@ -288,6 +296,30 @@ fn a_refused_dig_gets_its_block_back() {
     assert(is_kept(d.answered(1), []))
     assert(is_kept(d.answered(2), [(stone, 1)]))
     assert(d.is_empty())
+}
+
+@test
+fn a_refused_dig_gets_its_block_back_at_once_though_its_chunk_came_meanwhile() {
+    let stone = pos(-3, -60, 20)
+    for chunks in 0..3 {
+        var d = Digs.new()
+        d.client(START, stone, UP, 1)
+        d.told(stone, 1)
+        for _ in 0..chunks { d.chunk(-1, 1) }
+        d.client(STOP, stone, UP, 2)
+        // What is there now only the host knows, and it is asked again if it doesn't answer.
+        assert(is_kept(d.answered(2), if chunks == 0 { [(stone, 1)] } else { [] }), "{chunks}")
+        assert(d.parted() == (if chunks == 0 { [] } else { [stone] }) and d.parted() == [], "{chunks}")
+        assert(d.owed() == [] and d.owed() == (if chunks == 0 { [] } else { [stone] }), "{chunks}")
+        d.told(stone, 1)
+        assert(d.is_empty())
+    }
+    // One it said nothing of may still be broken by the server.
+    var d = Digs.new()
+    d.client(START, stone, UP, 1)
+    d.chunk(-1, 1)
+    d.client(STOP, stone, UP, 2)
+    assert(is_kept(d.answered(2), []) and d.parted() == [])
 }
 
 @test

@@ -9,7 +9,7 @@
 /// packs: bytes: protocols, 20 bytes SHA-1, 20 bytes SHA-1 of the one with the game's clouds, size, turns, 1 byte how, u32 of the items' stand-ins, and
 ///   turns:  states the client changes by itself: first since the end of the last, count
 ///   items:  item since, 0 or 1 + the item it goes as, and where they are told apart by wear: its number
-///           times 4, plus 1 if it is only carried by that item and 2 if it isn't in the hand, and how many uses it has
+///           times 8, plus 1 if it is only carried by that item, 2 if it isn't in the hand and 4 if only the first of the pack's games lacks it, and how many uses it has
 ///   bases:  only there: item, uses, items that go as it, and how many of them wear out
 ///   states: first since, count, target, step
 ///   coats:  items: the ones they go as; patterns: count of states, and for each of those its count of models and their
@@ -141,7 +141,8 @@ impl Coats {
             number: self.base + first + model_of(n),
             side: side_of(n),
             lid: if way_of(n) == LID { 1 + i32.wrap(at) / WAYS } else { 0 },
-            stretched: (way_of(n) - UPRIGHT + 1).max(0),
+            stretched: if way_of(n) < MARK { (way_of(n) - UPRIGHT + 1).max(0) } else { 0 },
+            mark: (way_of(n) - MARK + 1).max(0),
         })))
     }
 
@@ -295,11 +296,14 @@ pub struct Model {
     pub lid: i32 = 0
     /// Its planes lie almost flat in it, and a display makes it as high as they are and turns it: which of the turns that is (`TURNS` in `steps.s777_778.coats`), from 1 on. 0 for all else.
     pub stretched: i32 = 0
+    /// For the picture of a block that is drawn as nothing, which a snowball or a stand shows (`steps.s777_778.marks`): 1, or 2 for a block in water whose snowball has to ride. 0 for all else.
+    pub mark: i32 = 0
 }
 
-// What a lid and the first of those have in place of a side, as they are shown from the block's own place (`LID` and `UPRIGHT` in tools/textures/shown.js).
+// What a lid, the first of those and a mark have in place of a side, as they are shown from the block's own place (`LID`, `UPRIGHT` and `MARK` in tools/textures/shown.js).
 const LID: i32 = 7
 const UPRIGHT: i32 = 8
+const MARK: i32 = 18
 // How many states of a chest look one way: three types, dry or in water.
 const WAYS: i32 = 6
 
@@ -332,6 +336,8 @@ pub struct Item {
     pub carried: bool
     /// In the player's own hand it is its usual stand-in, which does there what the item does.
     pub rests: bool
+    /// Only the first of the games that share the pack lacks it.
+    pub early: bool
     /// How often it can be used, 0 if it doesn't wear out. Known where they are told apart by wear.
     pub uses: i32
     // Where its names are.
@@ -458,7 +464,7 @@ pub struct Looks {
     pub bases: u32
 }
 
-const FORMAT: u8 = 14
+const FORMAT: u8 = 15
 const MOST: usize = 65536
 // How a table says `How.Worn`.
 const WORN: u8 = 3
@@ -711,14 +717,14 @@ fn looks_of(protocol: i32) -> Looks ! WireError {
     if let part = try part_of(protocol) {
         let (names, _, _) = try open()
         var r = part.reader()
-        var made = try body(mut r, names)
+        var made = try body(mut r, names, protocol == part.pack.protocols[0])
         made.trims = made.how == How.Number and protocol >= TRIMS_FROM
         return made
     }
     return Looks { how: How.Swap, items: [], states: [], coats: Coats.none_at_all(), mobs: [], worn: [], turns: false, trims: false, bases: 0 }
 }
 
-fn body(r: mut Reader, names: usize) -> Looks ! WireError {
+fn body(r: mut Reader, names: usize, first: bool) -> Looks ! WireError {
     let turning = try r.count(MOST)
     for _ in 0usize..turning * 2 {
         _ = try r.varint()
@@ -757,7 +763,9 @@ fn body(r: mut Reader, names: usize) -> Looks ! WireError {
         let other = try r.varint()
         let number = if how == How.Worn { try r.varint() } else { 0 }
         let uses = if how == How.Worn { try r.varint() } else { 0 }
-        items.push(Item { id: id, goes_as: if other == 0 { none } else { some(other - 1) }, look: number / 4, carried: number % 2 == 1, rests: number / 2 % 2 == 1, uses: uses, names: if named == id { at } else { 0 } })
+        let early = number / 4 % 2 == 1
+        if early and not first { continue }
+        items.push(Item { id: id, goes_as: if other == 0 { none } else { some(other - 1) }, look: number / 8, early: early, carried: number % 2 == 1, rests: number / 2 % 2 == 1, uses: uses, names: if named == id { at } else { 0 } })
     }
     var worn = List<Base>()
     if how == How.Worn {
