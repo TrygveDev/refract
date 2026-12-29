@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { checkedPacket } from '../tests/harness/lib/modern-wire.js'
+import { ownWords } from '../tests/harness/lib/own-words.js'
 import { clientLibrary, loadVersion } from '../tests/harness/lib/versions.js'
 
 const require = createRequire(new URL('../tests/harness/package.json', import.meta.url))
@@ -61,7 +62,8 @@ export async function olderSessionClient (protocol, port, attempt, timeoutMs = 2
         expect(client.compressionThreshold < 0 && !identity, 'login advanced before refusal')
         // 1.8 to 1.11.2 don't know the key, so Refract sends them the words.
         const reason = JSON.parse(data.reason)
-        expect(protocol < 335 ? /couldn't verify your account/.test(reason?.text) : reason?.translate === 'multiplayer.disconnect.unverified_username', 'wrong login refusal')
+        const key = 'multiplayer.disconnect.unverified_username'
+        expect(protocol < 335 ? reason?.text === ownWords(key) : reason?.translate === key, 'wrong login refusal')
         refused = true
         return
       }
@@ -117,7 +119,7 @@ export async function olderSessionClient (protocol, port, attempt, timeoutMs = 2
   bot.on('messagestr', (text, type, _, sender) => {
     // Where the server wants chat signed, it answers a game that can't with why. Whoever is told so has to stay in.
     // The same goes for a command with words of their own, and every other command works.
-    if (attempt.keys && sent && /requires signed chat/.test(text)) {
+    if (attempt.keys && sent && text.includes(ownWords('chat.disabled.missingProfileKey'))) {
       refusals++
       if (refusals === 1) bot.chat('/me waves')
       if (refusals === 2) bot.chat('/help')
