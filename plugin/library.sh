@@ -23,11 +23,19 @@ case "$(uname -m)" in
   *) echo "library.sh: unknown CPU $(uname -m)" >&2; exit 1 ;;
 esac
 
-# From here and not from the root of the disk, as Calx keeps what it compiled under the profile's path too. A Mac's compiler may be Apple's,
-# which reads only profiles of its own.
-profile="profiles/$arch.profdata"
-if [ -z "${CALX_PGO+said}" ] && [ -f "$profile" ] && [ "$os" != macos ]; then export CALX_PGO="$profile"; fi
-if [ -n "${CALX_PGO:-}" ]; then echo "library.sh: $os-$arch, compiled after the profile $CALX_PGO"; else echo "library.sh: $os-$arch, compiled without a profile"; fi
+# From here and not from the root of the disk, as Calx keeps what it compiled under the profile's path too. For the C file of Calcite's SDK
+# that path is all it goes by, so with a new profile under the old name it took the one compiled after the old profile, and nothing linked
+# (run 52516692957). So the profile is read under a name that says what is in it. A Mac's compiler may be Apple's, which reads only
+# profiles of its own.
+profile="profiles/$arch.profdata" after="${CALX_PGO:-}"
+if [ -z "${CALX_PGO+said}" ] && [ -f "$profile" ] && [ "$os" != macos ]; then
+  sum="$(sha256sum "$profile" | cut -c1-12)"
+  export CALX_PGO="../build/profiles/$arch-$sum.profdata"
+  # Two builds may be at it at the same time.
+  if [ ! -f "$CALX_PGO" ]; then mkdir -p ../build/profiles && cp "$profile" "$CALX_PGO.$$" && mv "$CALX_PGO.$$" "$CALX_PGO"; fi
+  after="$profile, $sum"
+fi
+if [ -n "$after" ]; then echo "library.sh: $os-$arch, compiled after the profile $after"; else echo "library.sh: $os-$arch, compiled without a profile"; fi
 
 # An x64 library is built for x86-64-v2, as Calcite builds the plugins it publishes: its Legacy server runs on processors
 # without AVX2, and a library that needs it ends the server as it starts. Calx takes no level on ARM.

@@ -126,7 +126,8 @@ Without that call a translator has the defaults.
 
    The `refract-release` artifact contains `refract.calcite`, `SHA256SUMS` and `BUILD.txt`.
    **Check that the profile was used and is fresh.** The run's page and `BUILD.txt` name the commit of the profiles, and say how many commits have changed the plugin since. That should be 0.
-   The log of each library says `compiled after the profile profiles/x64.profdata`, or `arm64`.
+   The log of each library says `compiled after the profile profiles/x64.profdata`, or `arm64`, and the first twelve digits of that file's SHA-256.
+   All three libraries are compiled from nothing, without the builds `ci` keeps.
 
    **If the file is wrong because of the profile**, add `-f profile=false` to the same command. Nothing else has to change. It builds without one, a call takes as long as before, and `BUILD.txt` says so.
 4. **Review the screenshots from all 52 visits.** Follow [the screenshot checklist](REAL_CLIENTS.md#all-52-before-a-release).

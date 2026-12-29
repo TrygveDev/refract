@@ -91,9 +91,8 @@ jobs:
       - run: |
           echo "CALX_RELEASE=$(sed -n 's/^  CALX_RELEASE: //p' .github/workflows/ci.yml)" >> "$GITHUB_ENV"
           [ "$PROFILE" = true ] || echo "CALX_PGO=" >> "$GITHUB_ENV"
+      # Without what main has kept: what is given to people is compiled from nothing.
       - uses: ./workflow/.github/actions/calx
-        with:
-          builds: plugin
       - name: Build
         run: |
           bash plugin/library.sh library
@@ -123,9 +122,8 @@ jobs:
       - run: |
           echo "CALX_RELEASE=$(sed -n 's/^  CALX_RELEASE: //p' .github/workflows/ci.yml)" >> "$GITHUB_ENV"
           [ "$PROFILE" = true ] || echo "CALX_PGO=" >> "$GITHUB_ENV"
+      # Without what main has kept: what is given to people is compiled from nothing.
       - uses: ./workflow/.github/actions/calx
-        with:
-          builds: plugin
       - name: Build
         run: |
           bash plugin/library.sh library
@@ -154,9 +152,8 @@ jobs:
           echo "CALX_RELEASE=$(sed -n 's/^  CALX_RELEASE: //p' .github/workflows/ci.yml)" >> "$GITHUB_ENV"
           [ "$PROFILE" = true ] || echo "CALX_PGO=" >> "$GITHUB_ENV"
           echo "COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      # Without what main has kept: what is given to people is compiled from nothing.
       - uses: ./workflow/.github/actions/calx
-        with:
-          builds: plugin
       - name: Get the public Calcite
         uses: ./workflow/.github/actions/calcite
         with:
