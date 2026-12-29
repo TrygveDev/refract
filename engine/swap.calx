@@ -12,6 +12,7 @@ module swap
 
 import lookups
 import refract.{VERSION}
+import std.zlib.{crc32}
 import textures.looking
 import textures.looks
 import textures.recipe.{recipe}
@@ -41,7 +42,16 @@ fn names() -> List<String> {
 }
 
 /// What tells this build from every other that keeps something else or makes other packs.
-pub fn build_mark() -> String { return "{VERSION} {looks.data_mark()} {sounds.data_mark()} {recipe().mark()}" }
+pub fn build_mark() -> String { return "{VERSION} {looks.data_mark()} {sounds.data_mark()} {pieces_mark()}" }
+
+// The same for the pieces the packs are made from, and where the mobs' sheets are in them.
+fn pieces_mark() -> u32 {
+    let all = recipe()
+    var text = String()
+    for p in all.pieces { text.push_str("{p.len} {p.crc} ") }
+    for (piece, at, len) in all.sheets() { text.push_str("{piece} {at} {len} ") }
+    return crc32(text.to_bytes())
+}
 
 /// The plugin has been loaded, and nothing has been read of what is kept. True if that was left by another build than the one with `mark`, or if there was nothing.
 pub fn begin<H: Host>(h: mut H, mark: String) -> bool {
