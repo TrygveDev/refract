@@ -218,7 +218,7 @@ If your version is older than **Itself from**, you see the stand-in under **Befo
 | Ice Ball | 0.25 × 0.25 | 26.4 | Snowball (1.8 to 1.20.4, 1.21.4 to 26.3); Thrown Egg (1.20.5 to 1.21.3) |  |
 | Illusioner | 0.6 × 1.95 | 1.12 | Witch (1.8 to 1.10.2); Evoker (1.11 to 1.11.2) | yes |
 | Interaction | 0 × 0 | 1.19.4 | nothing to see, but invisible entities to click all over its area (1.8 to 1.19.3) |  |
-| Item Display | 0 × 0 | 1.19.4 | a dropped item on an invisible Armor Stand, or worn by it (1.8 to 1.19.3) |  |
+| Item Display | 0 × 0 | 1.19.4 | a dropped item on an invisible Armor Stand, or worn by it (1.8 to 1.13.2); a picture that faces the player on an invisible Armor Stand, or worn by it (1.14 to 1.16.1); worn by an invisible Armor Stand, or a picture on it if it faces the player (1.16.2 to 1.19.3) |  |
 | Jungle Boat | 1.38 × 0.56 | 1.9 | Oak Boat (1.8 to 1.8.9) |  |
 | Jungle Boat with Chest | 1.38 × 0.56 | 1.19 | Oak Boat with a smaller chest (1.8 to 1.18.2) | yes |
 | Lingering Potion | 0.25 × 0.25 | 1.9 | Splash Potion (1.8 to 1.8.9) |  |
@@ -362,7 +362,7 @@ Your game has these entities but cannot show some newer features or behavior.
 | Ice Ball | item (1.8 to 1.13.2) |
 | Illusioner | celebrating (1.8 to 1.11.2); casting (1.8 to 1.10.2); what it holds (1.11 to 1.11.2) |
 | Interaction | clicks on it while it rides a mob or a player (1.8 to 1.8.9) |
-| Item Display | the exact size, sliding, and turning unless it is a block (1.8 to 1.19.3) |
+| Item Display | the exact size, sliding, and holding still unless it is a block or shines by itself (1.8 to 1.13.2); the exact size, sliding, and turning unless it is a block or shines by itself (1.14 to 1.16.1); the exact size, sliding, and shining by itself if it faces the player (1.16.2 to 1.19.3) |
 | Jungle Boat | shaking over bubbles (1.8 to 1.8.9) |
 | Jungle Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
 | Lingering Potion | item (1.8 to 1.8.9) |
