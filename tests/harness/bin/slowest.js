@@ -12,7 +12,7 @@ import { encodeVarInt as varint, splitFrames } from '../lib/framing.js'
 import { everyRecipe, largeServer, tuffToCut } from '../lib/large-server.js'
 import { ownTemp } from '../lib/own-temp.js'
 import { packetTable, serializePacket } from '../lib/protocol.js'
-import { hall, street, town } from '../lib/town.js'
+import { hall, pond, street, town } from '../lib/town.js'
 import { gameVersionOf, loadVersion, PROTOCOLS, toProtocol } from '../lib/versions.js'
 import { shownOn } from '../../../tools/textures/shown.js'
 
@@ -178,6 +178,15 @@ async function lit (protocol) {
   return rows
 }
 
+// The calls of a player in a pond full of columns of bubbles. Only for games that take them for still water.
+async function fizzy (protocol) {
+  if (protocol >= 393) return []
+  const there = pond(protocol)
+  const rows = rowsOf('a pond of bubble columns', there, await spentOn(protocol, 'both', there.input, ['--pack', PACK_URL, ...ON, '--clock', '1']))
+  if (!ms && rows.find(r => r.name.endsWith('still in it')).spent < 40) throw new Error(`${protocol}: no column has bubbles`)
+  return rows
+}
+
 // How much more a player's heap has taken after 160 new chunks than after 40, how much it has then, and what the dearest of them took.
 function heap (protocol) {
   return new Promise((resolve, reject) => {
@@ -208,7 +217,7 @@ try {
     for (let next; (next = waiting.shift()) !== undefined;) {
       const seen = await visit(next)
       if (seen) visits.set(next, seen.each)
-      results.set(next, [...await measure(next), ...seen?.rows ?? [], ...await shop(next), ...await lit(next)])
+      results.set(next, [...await measure(next), ...seen?.rows ?? [], ...await shop(next), ...await lit(next), ...await fizzy(next)])
       if (!ms) heaps.set(next, await heap(next))
     }
   }))

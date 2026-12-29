@@ -187,6 +187,25 @@ fn has_effect(id: i32, client: i32) -> bool {
 /// Whether a client of protocol `client` can be shown a potion that its game lacks something of. The newest knows them all.
 pub fn may_lack(client: i32) -> bool { return client < 778 }
 
+// All a potion does.
+fn effects_of(c: Contents) -> List<Effect> {
+    var all: List<Effect> = []
+    if let id = c.potion {
+        let name = potion_name(id) ?? String()
+        for (its, _, effect, level, ticks) in POTIONS {
+            if its == name { all.push(Effect { id: effect, level: level, ticks: ticks, seen: true }) }
+        }
+    }
+    for e in c.extra { all.push(Effect { id: e.id, level: e.level, ticks: e.ticks, seen: e.seen }) }
+    return all
+}
+
+/// The color the newest game gives a bottle with the `potion_contents` in `body`, in 26.4's form.
+pub fn color_of(body: own List<u8>) -> i32 ! Error {
+    let c = try read(body)
+    return c.color ?? mixed(effects_of(c))
+}
+
 /// What a stack of `item` with the `potion_contents` in `body`, in 26.4's form, gets for a client of protocol `client`, or none if its game
 /// knows all of it. `scale` is the stack's own `potion_duration_scale`.
 pub fn brew(body: own List<u8>, item: i32, scale: f32?, client: i32) -> Brew? ! Error {
@@ -197,14 +216,7 @@ pub fn brew(body: own List<u8>, item: i32, scale: f32?, client: i32) -> Brew? ! 
     let pale = c.potion == none and c.color == none and client < MIXES
     if known and not lacks and not pale { return none }
 
-    var all: List<Effect> = []
-    if let id = c.potion {
-        let name = potion_name(id) ?? String()
-        for (its, _, effect, level, ticks) in POTIONS {
-            if its == name { all.push(Effect { id: effect, level: level, ticks: ticks, seen: true }) }
-        }
-    }
-    for e in c.extra { all.push(Effect { id: e.id, level: e.level, ticks: e.ticks, seen: e.seen }) }
+    let all = effects_of(c)
     let color = c.color ?? mixed(all)
     let base = if known { c.potion } else { some(number_of(nearest(color))) }
 
