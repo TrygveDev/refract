@@ -610,6 +610,10 @@ the spear's name comes up over the hotbar too, as for an item just taken in hand
 ([how](../steps/notes/s773_774.md#spears)).
 Seen beside 26.4.1 in Mojang's own 1.9.4, 1.10.2, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.20.4, 1.20.6, 1.21.1 and 1.21.3 (`charging-spear.json`, run 52197252571, every picture looked at).
 
+**On a mount** nobody is slowed, so there the game is told, and holds the spear up by itself: with the arm, at the click, and until the button is up. What it holds is what somebody else's spear is (`GUARD`), so from 1.14 to 1.21.3 both spears at hand
+are shields for as long as the player rides, with the wear of the spear on a shield's scale. Up to 1.13.2 the look is in the wear, and it is a shield only while the player charges. From 1.21.2 on a sword can say that it is held up (`consumable`), so 1.21.4 to 1.21.10 need no other item. Before the eyes it is where the newest game has it (`HELD_UP` in `files.js`). When a rider gets off with the button down, the game is told that nothing is used, and what is said above goes from there.
+Seen beside 26.4.1 in Mojang's own 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.19.4, 1.20.4, 1.21.1, 1.21.3, 1.21.4, 1.21.8 and 1.21.10 (`spear-on-a-horse.json`, run 52437374488, every picture looked at), and in 1.14, 1.14.4 and 1.15.2 once more since a spear stays up there after a hit (run 52438677547). From outside it points 18 degrees higher than there, as those games lift a rider's arms, and it doesn't sink as the charge wears off.
+
 The newest game's arm also follows the head (`SpearAnimations.thirdPersonHandUse`, 26.4.1) and an older one's the body, so there a spear leans to the side while somebody looks over their shoulder. A model can't know of that.
 
 **A trident is held up as a spear is, up to 1.12.2** (`TRIDENT` in `shapes.js`). 1.13 is the first game with one, and has it as boxes in the hand and as a picture in a slot. So ours has both, across from each other
