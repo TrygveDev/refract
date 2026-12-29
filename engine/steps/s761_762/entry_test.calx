@@ -588,18 +588,17 @@ fn an_item_display_is_worn_and_one_that_faces_the_player_is_a_snowball() {
     assert(faces[4] == cb("set_passengers", "0801{varint(FURTHER)}"))
     // Who sits on the display sits on the stand, with the item.
     assert(down(mut t, "set_passengers", String("080109")) == [cb("set_passengers", "0802{varint(FURTHER)}09")])
-    // On a cow (7) it is a dropped one instead.
-    let cow = down(mut t, "set_passengers", String("070108"))
-    let item = spawned(FURTHER + 1, second, "2d", 0.0)
-    assert(cow.contains(cb("entity_destroy", "01{varint(FURTHER)}")) and cow.contains(cb("entity_metadata", "{varint(FURTHER + 1)}{stack}ff")), "{cow}")
-    assert(cow.any(|p| p.contains(item[0usize..36usize])), "{cow}")
+    // On somebody (7) it is one on a cloud, as a rider is 0.45 higher now and the picture an eighth above the feet.
+    let (cloud, thrown) = (varint(FURTHER + 1), varint(FURTHER + 2))
+    let over = down(mut t, "set_passengers", String("070108"))
+    for p in [cb("entity_destroy", "01{varint(FURTHER)}"), cb("entity_metadata", "{thrown}{stack}ff"), cb("set_passengers", "{cloud}01{thrown}"), cb("set_passengers", "0802{cloud}09")] { assert(over.contains(p), "{p}: {over}") }
     let off = down(mut t, "set_passengers", String("0700"))
-    assert(off.contains(cb("entity_destroy", "01{varint(FURTHER + 1)}")) and off.contains(cb("entity_metadata", "{varint(FURTHER + 2)}{stack}ff")), "{off}")
+    assert(off.contains(cb("entity_destroy", "02{cloud}{thrown}")) and off.contains(cb("entity_metadata", "{varint(FURTHER + 3)}{stack}ff")), "{off}")
     // It goes with the display, and when there is no item left.
     let none_left = down(mut t, "entity_metadata", data_of(8, "160700"))
-    assert(none_left.contains(moved_to(8, 70.0)) and none_left.contains(cb("entity_destroy", "01{varint(FURTHER + 2)}")), "{none_left}")
+    assert(none_left.contains(moved_to(8, 70.0)) and none_left.contains(cb("entity_destroy", "01{varint(FURTHER + 3)}")), "{none_left}")
     _ = down(mut t, "entity_metadata", data_of(8, "160701{varint(760)}0100"))
-    assert(down(mut t, "entity_destroy", String("0108")) == [cb("entity_destroy", "0208{varint(FURTHER + 3)}")])
+    assert(down(mut t, "entity_destroy", String("0108")) == [cb("entity_destroy", "0208{varint(FURTHER + 4)}")])
     // A mob's head is worn (1055, 1031 in 1.19.3).
     _ = down(mut t, "spawn_entity", spawned(8, same, "37", 70.0))
     let head = down(mut t, "entity_metadata", data_of(8, "160701{varint(1055)}0100"))

@@ -28,14 +28,14 @@
 ///
 /// What rides a display that rides nothing itself is where that is, and things made of many displays are one
 /// that carries the others. So they aren't riders for the client, and each has its own place. On anything else
-/// a display has to ride for the client too, as that moves by itself: its text is on a pile of things nobody sees then (`captions`), and a block a
-/// dropped one.
+/// a display has to ride for the client too, as that moves by itself. Then it is on a pile of things nobody sees (`captions`, `hats`).
 module steps.s761_762.displays
 
 import step.{Ctx}
 import steps.s761_762.areas.{INTERACTION, area, cleared}
 import steps.s761_762.captions.{CLOUDS, all_shine, captions, uncaptioned}
 import steps.s761_762.display.{Form, Kind, MOST_DEEP, NORTH, Shown, Vec3, quarters}
+import steps.s761_762.hats.{ITEM, SNOWBALL, hat, unhat}
 import steps.s761_762.heads.{on_head}
 import steps.s761_762.lines.{lines}
 import steps.s761_762.stands.{FLAGS, GLOWING, TEXT_DISPLAY, contents, destroy, line, looks, posture, put, ride, shines, stand, teleported, wear}
@@ -44,11 +44,9 @@ import types.json_text.{parsing_work}
 import types.v120
 import wire.{MAX_STRING, Reader, Uuid, Writer}
 
-/// The displays in 1.19.4's registry, a dropped item and a snowball.
+/// The displays in 1.19.4's registry.
 const BLOCK_DISPLAY: i32 = 8
-const ITEM: i32 = 54
 const ITEM_DISPLAY: i32 = 55
-const SNOWBALL: i32 = 92
 
 /// The entries of a display (`Display` and its subclasses, 1.19.4 jar) that are made use of.
 const TRANSLATION: u8 = 10
@@ -331,6 +329,21 @@ fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Err
         try area(mut ctx, entity, mut shown)
         if shown.perch() != before { seats(mut ctx, entity, shown) }
         return
+    }
+    if shown.kind != Kind.Text {
+        let before = shown.perch()
+        let had = shown.dropped
+        if shown.vehicle != none and ctx.words.client >= CLOUDS {
+            if shown.wears { wear(mut ctx, entity, []) }
+            shown.wears = false
+            if let id = had { destroy(mut ctx, [id]) }
+            shown.dropped = none
+            try hat(mut ctx, mut shown, changed)
+            if had != none or shown.perch() != before { seats(mut ctx, entity, shown) }
+            return
+        }
+        unhat(mut ctx, mut shown)
+        if shown.perch() != before { seats(mut ctx, entity, shown) }
     }
     let form = shown.form()
     let burns = shown.bright and form != Form.Dropped and form != Form.Thrown and form != Form.Nothing
