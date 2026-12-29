@@ -23,6 +23,9 @@
 /// **On a mount** no game slows who uses something. So there the client is told, and what it has for the spear is something it holds up: a shield with Refract's pack, and from 1.21.2 on a sword that says so
 /// (`steps.s777_778.hand`). It begins that by itself at the button, and says when that is let go.
 ///
+/// Whoever is hurt by a charge wears the spear, so it comes anew. A game from 1.14 to 1.15.2 goes on with the stack it had before then (`LivingEntity.updatingUsingItem`, 1.14.4 and 1.15.2 jars), and only draws the
+/// one it uses as held up. So it is told that it uses nothing, and at once that it uses this one (`renewed`). Later games take the new stack for the one they use, and older ones begin again by themselves.
+///
 /// 1.8 blocks with the sword by itself. It slows down for that, and says when the button is let go.
 module steps.s773_774.spears
 
@@ -48,6 +51,10 @@ const PATIENCE: i32 = 40
 /// The first protocol (1.9) that doesn't block with a sword, and the first (1.21.2) whose client tells of its ticks by itself.
 const GUARDS_UNTIL: i32 = 107
 const TICKS_FROM: i32 = 768
+
+/// The first protocol (1.14) that goes on with the stack it had, and the last (1.15.2).
+const OLD_STACK_FROM: i32 = 477
+const OLD_STACK_TO: i32 = 578
 
 /// Server ticks with an answer and without a use after which the button is up. That is one more than of the client's own, as an answer isn't quite a tick.
 const QUIET: i32 = 7
@@ -77,6 +84,9 @@ pub struct Spears {
     vehicle: i32? = none
     /// The client was told of the charge.
     told: bool = false
+    /// It goes on with the stack it had when the one it uses comes anew, and that has come.
+    keeps_old: bool = false
+    anew: bool = false
     /// Client ticks since the last use of one, or -1.
     since: i32 = -1
     /// Times the server told the time since then. A client before 1.21.2 that stands still sends
@@ -128,6 +138,7 @@ impl Spears {
     pub fn serve(mut self, client: i32) {
         self.guards = client < GUARDS_UNTIL
         self.silent = not self.guards and client < TICKS_FROM
+        self.keeps_old = client >= OLD_STACK_FROM and client <= OLD_STACK_TO
     }
 
     pub fn main(self) -> bool {
@@ -137,11 +148,19 @@ impl Spears {
     /// Slot `slot` of the player's inventory, as `set_player_inventory` counts: the hotbar first,
     /// the off hand 40.
     pub fn keep(mut self, slot: i32, spear: bool) {
+        if self.keeps_old and self.told and spear and slot == (if self.hands & 2u8 != 0u8 { 40 } else { self.selected }) { self.anew = true }
         if slot >= 0 and slot < 9 {
             self.hotbar[usize.wrap(slot)] = spear
         } else if slot == 40 {
             self.offhand = spear
         }
+    }
+
+    /// The living flags the client has to be told once more, after none, as the spear it holds up has come anew.
+    pub fn renewed(mut self) -> u8? {
+        let anew = self.anew and self.told
+        self.anew = false
+        return if anew { some(self.hands) } else { none }
     }
 
     /// The server fills window `window` of `size` slots.

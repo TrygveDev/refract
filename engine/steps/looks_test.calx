@@ -2882,26 +2882,47 @@ fn a_spear_is_held_up_while_the_player_rides() ! Error {
     }
 }
 
-// A hit wears the spear, and the server sends it anew in the middle of the charge.
+// A hit wears the spear, and the server sends it anew in the middle of the charge. From 1.14 to 1.15.2 the game has to be told once more then that it uses it, in either hand.
 @test
 fn a_riders_spear_stays_up_when_it_comes_anew() ! Error {
-    for client in [107, 210, 340, 404, 477, 767] {
+    for client in [107, 210, 340, 404, 477, 498, 573, 578, 735, 767, 773] {
         let shield = below(client, Registry.Item)[usize.wrap(SHIELD)]
-        var rig = Rig.new(client, ON)
-        rig.login()
-        _ = rig.server("chunk_batch_start", Writer.new())
-        assert(rig.answer(LOADED).is_empty())
-        _ = rig.server("set_passengers", Writer.on([5, 1, 1]))
-        _ = try there_and_back(mut rig, IRON_SPEAR)
-        _ = rig.server("entity_metadata", Writer.on([1, 8, 0, 1, 0xFF]))
-        rig.out = Output.new()
-        var hit = Writer.on([0, 0, 0, 36, 1])
-        hit.varint(IRON_SPEAR)
-        hit.raw(from_hex("01000301"))
-        let got = rig.server("set_slot", hit)
-        let stack = at_hand(rig) else panic("{client}: {got}")
-        let one = try item_in(from_hex(stack), client)
-        assert(if client < 393 { one / 16 == shield / 16 } else { one == shield }, "{client}: {stack}")
+        for (name, slot, flags) in [("set_slot", 36u8, 1u8), ("set_player_inventory", 0, 1), ("set_slot", 45, 3), ("set_player_inventory", 40, 3), ("set_slot", 36, 3)] {
+            let what = "{client}, {name}, {slot}, {flags}"
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(LOADED).is_empty())
+            _ = rig.server("set_passengers", Writer.on([5, 1, 1]))
+            for hand in [36u8, 45] {
+                var both = Writer.on([0, 0, 0, hand, 1])
+                both.varint(IRON_SPEAR)
+                both.raw([0, 0])
+                _ = rig.server("set_slot", both)
+            }
+            _ = rig.server("entity_metadata", Writer.on([1, 8, 0, flags, 0xFF]))
+            rig.out = Output.new()
+            var hit = if name == "set_slot" { Writer.on([0, 0, 0, slot, 1]) } else { Writer.on([slot, 1]) }
+            hit.varint(IRON_SPEAR)
+            hit.raw(from_hex("01000301"))
+            let got = rig.server(name, hit)
+            assert(rig.out.problems.is_empty(), "{what}: {rig.out.problems}")
+            var told = List<String>()
+            for (i, packet) in got.enumerate() {
+                if packet == "entity_metadata" { told.push(to_hex(rig.out.body(rig.out.to_client[i]))) }
+            }
+            // The other hand's stack is no reason to begin again.
+            let used = (flags == 3u8) == (slot == 45u8 or slot == 40u8)
+            if client >= 477 and client <= 578 and used {
+                assert(got[0] != "entity_metadata" and told.len() == 2 and told[0].ends_with("00ff") and told[1].ends_with("0{flags}ff"), "{what}: {got} {told}")
+            } else {
+                assert(told.is_empty(), "{what}: {told}")
+            }
+            if not used { continue }
+            let stack = at_hand(rig) else panic("{what}: {got}")
+            let one = try item_in(from_hex(stack), client)
+            assert(if client < 393 { one / 16 == shield / 16 } else if client < 768 { one == shield } else { stack.contains(HELD_UP) }, "{what}: {stack}")
+        }
     }
 }
 

@@ -202,6 +202,12 @@ impl Handler<Store> for Passengers {
 // The player rides `vehicle` now, or, if not `mine`, it has other riders or is gone. A client that shows itself with a raised spear only there hears whether it uses one.
 fn rides(ctx: mut Ctx<Store>, vehicle: i32, mine: bool) {
     let flags = ctx.store.spears.ride(vehicle, mine, ctx.has_pack()) else return
+    tell(mut ctx, flags)
+    if ctx.store.spears.asks(ctx.now()) { ctx.come_back() }
+}
+
+// Tells the client what it does with its hands.
+fn tell(ctx: mut Ctx<Store>, flags: u8) {
     var w = Writer.new()
     w.varint(ctx.store.player)
     w.u8(LIVING_FLAGS)
@@ -209,7 +215,12 @@ fn rides(ctx: mut Ctx<Store>, vehicle: i32, mine: bool) {
     w.u8(flags)
     w.u8(metadata.END)
     ctx.to_client("entity_metadata", w)
-    if ctx.store.spears.asks(ctx.now()) { ctx.come_back() }
+}
+
+// After what puts something in the player's inventory: the client begins again to hold up a spear that has come anew, if it needs that (`spears`).
+fn hold_again(ctx: mut Ctx<Store>) {
+    let flags = ctx.store.spears.renewed() else return
+    for one in [flags & ~3u8, flags] { tell(mut ctx, one) }
 }
 
 /// `entity_update_attributes` (vanilla `update_attributes`): only watched, for how large a nautilus is and how much health it can have.
@@ -507,6 +518,7 @@ impl Handler<Store> for ContainerContent {
         }
         note(mut ctx)
         try ctx.store.down.slot(mut ctx.r, mut ctx.w)
+        hold_again(mut ctx)
     }
 }
 
@@ -535,6 +547,7 @@ impl Handler<Store> for ContainerSetSlot {
             return
         }
         try ctx.store.down.slot(mut ctx.r, mut ctx.w)
+        hold_again(mut ctx)
     }
 }
 
@@ -559,6 +572,7 @@ impl Handler<Store> for SetPlayerInventory {
         ctx.store.spears.keep(slot, spear)
         note(mut ctx)
         try ctx.store.down.slot(mut ctx.r, mut ctx.w)
+        hold_again(mut ctx)
     }
 }
 
