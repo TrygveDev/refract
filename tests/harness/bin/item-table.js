@@ -17,7 +17,11 @@ async function reportOf ({ xlate, protocol, variants }) {
     const { rows, ...more } = await sweep(xlate, protocol, stacks(variants))
     // Only what says how an item is used is asked again for a player who has the pack.
     const pack = !variants && hasPack(protocol) ? await sweep(xlate, protocol, stacks(IN_USE_OF), true) : undefined
-    return { ...more, rows: [...rows], ...pack && { pack: { faults: pack.faults, rows: [...pack.rows] } } }
+    // And only what is used another way even so is asked for a third time, by a player who rides.
+    const wrong = new Set(pack?.faults.filter(f => f.class === 'use').map(f => f.item))
+    const mount = wrong.size ? await sweep(xlate, protocol, stacks(IN_USE_OF).filter(s => wrong.has(s.item)), true, true) : undefined
+    const kept = r => r && { faults: r.faults, rows: [...r.rows] }
+    return { ...more, rows: [...rows], ...pack && { pack: kept(pack) }, ...mount && { mount: kept(mount) } }
   } catch (error) {
     return { protocol, error: error.stack }
   }

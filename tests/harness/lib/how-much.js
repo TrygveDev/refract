@@ -11,7 +11,7 @@ import { above, below } from '../../../tools/textures/mappings.js'
 import { FLAT, toldOf } from '../../../tools/textures/old.js'
 import { load } from '../../../tools/registries/lists.mjs'
 import { asAnother } from './entity-looks.js'
-import { notCounted } from './not-counted.js'
+import { SINCE, notCounted } from './not-counted.js'
 
 const read = name => fs.readFileSync(path.join(repoRoot(), name), 'utf8')
 const releases = [...RELEASES.values()].flat()
@@ -108,7 +108,7 @@ function windowsPlayed () {
 export function howMuch (acts, except = notCounted(acts)) {
   const packs = JSON.parse(read('tools/textures/made.json')).packs
   const lacksItems = byVersion('docs/ITEMS.md', 'Version', 'Not in that game')
-  const [usedAlike, usedWith] = ['Used alike', 'With the pack'].map(head => byVersion('docs/ITEMS.md', 'Version', head))
+  const [usedAlike, usedWith, riding] = ['Used alike', 'With the pack', 'On a mount'].map(head => byVersion('docs/ITEMS.md', 'Version', head))
   const itself = byVersion('docs/ENTITIES.md', 'Client', 'Itself')
   const [recordings, brought] = ['The same recordings', 'From the pack'].map(head => byVersion('docs/SOUNDS.md', 'Client', head))
   const sums = { mobs: total('docs/ENTITIES.md', /each of the ([\d,]+) entity types/), sounds: total('docs/SOUNDS.md', /Each of the ([\d,]+) sounds/), items: total('docs/ITEMS.md', /Each of the ([\d,]+) items/) }
@@ -136,7 +136,8 @@ export function howMuch (acts, except = notCounted(acts)) {
       sounds: own ? { count: sums.sounds, of: sums.sounds } : { count: recordings.get(id) + (pack ? brought.get(id) : 0), of: sums.sounds },
       use: {
         blocks: { count: blocks.size - (own ? 0 : acts.get(id).size) + part.size - gone.length, of: blocks.size - gone.length },
-        items: counted(pack ? usedWith : usedAlike, kinds),
+        // What no such game can use on foot counts by how it is used on a mount (`not-counted.js`).
+        items: pack && id >= SINCE ? { count: usedWith.get(id) + riding.get(id), of: kinds } : counted(pack ? usedWith : usedAlike, kinds),
         windows: { count: of - (own ? 0 : other.get(id).size), of, played: RELEASES.get(id).find(v => played.has(v)) }
       }
     }
