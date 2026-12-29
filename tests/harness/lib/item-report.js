@@ -141,8 +141,10 @@ function withThePack (reports) {
 
 /** The items that the game of `r` with the pack uses like the real ones on a mount, and on foot it doesn't. */
 function onlyRiding (r) {
-  const still = r.mount && inUse(r.mount)
-  return r.mount ? [...inUse(r.pack)].filter(item => !still.has(item)) : []
+  if (!r.mount) return []
+  // Only some items are asked for again there, and what wasn't is no better.
+  const [asked, still] = [new Set(r.mount.rows.map(([item]) => item)), inUse(r.mount)]
+  return [...inUse(r.pack)].filter(item => asked.has(item) && !still.has(item))
 }
 
 function onAMount (reports) {
@@ -151,7 +153,8 @@ function onAMount (reports) {
   return [
     '## Used like the original on a mount', '',
     'From 1.9 to 1.21.10, every version slows you to a fifth of your walking speed while you hold something up. That is why a spear is a sword in your hand on foot.',
-    'On a mount you are not slowed. With the pack your game holds these up there for as long as you hold the button.', '',
+    'On a mount you are not slowed. With the pack your game holds these up there for as long as you hold the button.',
+    'From 1.9 to 1.13.2 it does too, but the spear has no durability bar while it is up, so it isn\'t counted there.', '',
     ...tableOf(['Items', 'Versions'], found.map(r => [grouped(r.items), r.span]))
   ]
 }
