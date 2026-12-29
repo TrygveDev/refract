@@ -12,7 +12,7 @@ import steps.s777_778.obstacles.{lean}
 import steps.s777_778.plates.{carrier, standing}
 import steps.s777_778.store.{Store}
 import steps.s777_778.values.{END}
-import textures.looks.{COAT_BASE, COAT_IDS, How, Model}
+import textures.looks.{COAT_BASE, COAT_IDS, How, Model, looks_for}
 import types.lpvec
 import types.patch.{CUSTOM_MODEL_DATA, DAMAGE, ITEM_MODEL, UNBREAKABLE}
 import types.text.{newest}
@@ -740,5 +740,30 @@ fn worn(w: mut Writer, stack: i32, item: usize, number: i32, how: How) {
     if how == How.Model {
         w.varint(ITEM_MODEL)
         w.string("refract:coat_{item}", MAX_STRING)
+    }
+}
+
+// What a kind says in its lowest byte is one of those up to `FACING`, or `DRESSED` and an item, and what is above that is which of them. So two only meet if one of these has no room,
+// or if what a model's packet has besides its places isn't the same wherever it is shown.
+@test
+fn no_two_kinds_are_the_same() {
+    // Only the plates of 1.8 have a ring in their kind, below the pose, and those are shown up to 32 blocks away.
+    assert(RINGS[15].0 > 32.0)
+    for client in [47, 107, 110, 210, 316, 340, 404, 498, 578, 754, 756, 758, 759, 761, 762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777] {
+        let coats = looks_for(client).coats
+        assert(DRESSED + i32.wrap(coats.items.len()) <= 256, "{client}: {coats.items.len()} items")
+        var seen = Map<i32, (i32, i32, i32)>()
+        for (first, count) in coats.runs() {
+            for state in first..first + count {
+                let (item, models) = coats.of(state) else continue
+                for m in models {
+                    let of_a_mark = m.mark > 0 and client >= SNOWBALLS
+                    let kind = if of_a_mark { MARKED + ((m.number - COAT_BASE) << 8) } else { dressed(m.number, item) }
+                    let shown = if of_a_mark { (m.number, i32.wrap(item), 0) } else if client < DISPLAYS { (m.number, 0, 0) } else { (m.number, 0, m.stretched) }
+                    assert(kind > FACING, "{client}: {m.number} of item {item} has the kind {kind}")
+                    if let was = seen.get(kind) { assert(was == shown, "{client}: {shown} and {was} have the kind {kind}") } else { seen.insert(kind, shown) }
+                }
+            }
+        }
     }
 }

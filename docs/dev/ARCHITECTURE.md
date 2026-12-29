@@ -355,7 +355,8 @@ Some packets a step sends by the hundred, and they differ only in a few places: 
 place of their own, and a model, of which there are some dozens. A step sends those with `Ctx.to_client_alike` and says where the places
 are (`engine/alike.calx`). The first of a kind goes down the chain with marks there. What comes out at the client's end is kept, and the places
 of all others are filled in there, so 16 steps cost no more than one. If a mark comes out changed or not at all, that kind goes through the steps
-like any packet.
+like any packet. A kind is the packet and a number. All that is the same in each packet of it has to follow from those two: a packet that is filled into another's form is one the
+client can't read. Two tests make every kind there is, with all models of every pack (`no_two_forms_are_the_same` and `no_two_kinds_are_the_same`).
 
 A step can set packets aside at the client's end, for a change the client has to get as a whole (`Ctx.to_client_aside`, `Ctx.fetch_aside`): all the land around a
 player whose [window](WHOLE_HEIGHT.md) moves, a few MiB. Calcite takes 8 MiB from one call, and all players share one thread. So it leaves in portions of 1 MiB a tick, and everything
