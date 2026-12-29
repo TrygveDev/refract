@@ -342,12 +342,14 @@ async function play (t, steps) {
           // One it fetches while the player goes on, or that it has them already. Neither may stop the game to load everything.
           const late = step.late && howLate(t, step.late)
           const began = Date.now()
-          while (t.packs() < step.packs && Date.now() - began < (step.within ?? 60000)) await t.sleep(50)
+          // How many there were before the discs can differ after an update: the older Refract may have made the same file of the sounds.
+          const [count, want] = step.packs === 'discs' ? [t.discs, 1] : [t.packs, step.packs]
+          while (count() < want && Date.now() - began < (step.within ?? 60000)) await t.sleep(50)
           notes.ms = Date.now() - began
           await t.sleep(step.then ?? 5000)
-          Object.assign(notes, { packs: t.packs(), loads: t.loads(from) })
+          Object.assign(notes, { packs: count(), loads: t.loads(from) })
           if (late) Object.assign(notes, lateness(late.end(), Math.floor(notes.ms / step.late)))
-          expect(notes.packs === step.packs && !notes.loads, `the game has fetched ${notes.packs} packs and loaded them ${notes.loads} times meanwhile`)
+          expect(notes.packs === want && !notes.loads, `the game has fetched ${notes.packs} packs${want === step.packs ? '' : ' of discs'} and loaded them ${notes.loads} times meanwhile`)
           break
         }
         case 'restart': notes.ms = await t.throughRestart(); break
