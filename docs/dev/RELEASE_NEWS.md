@@ -27,6 +27,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.13 to 1.16.1, chains look like chains with the pack**, copper ones and horizontal ones too. Previously you saw iron bars up to 1.15.2. On 1.16 and 1.16.1 every chain was an iron one that hung.
 - **On 1.14 to 1.16.5, icicles have their own shape with the pack.** So do dripstone and sulfur spikes that stand in water. You used to see walls.
 - **On 1.14 to 1.16.5, the pack shows light blocks while you hold one in creative**, each with how bright it is. Previously there was nothing to see.
+- **On 1.9 to 1.13.2, the 16 newer explorer maps have their own picture with the pack**, so you can tell them apart in a chest. In your hand and in a frame you still see what is drawn on them.
 - **On 1.13 to 1.15.2, the pack shows weeping and twisting vines with their own textures.** You can also climb cave vines. On 1.14 to 1.16.5, dry dripstone and sulfur spikes have their own shape where you used to see walls. Sulfur spikes also have their own shape on 1.17 to 1.18.2.
 - **On 1.13 to 1.19.3, newer plants, crystals and lantern rings look equally bright from both sides with the pack.** One of the two planes used to be a third darker.
 - **On stable Calcite 1.0, newer light sources give the right amount of light on 1.14 to 1.20.2.** Examples include candles, glow berries and an old copper bulb. Previously they looked as bright as a torch or stayed dark until you returned.
@@ -37,7 +38,8 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.9 to 1.19.3, a block inside a sulfur cube faces backward** and stays in the center when the cube falls over.
 - **On 1.9 to 1.13.2, familiar blocks no longer flash as different blocks when the pack loads during play.** The first players to join after a server started could briefly see an oak door as a warped door.
 - **On 1.19 to 1.21.4, the outline of carrots, potatoes and nether wart matches their growth with the pack.** It used to sit up to three pixels too low, so a click near the top could miss. Through 1.21.1, pale moss blocks now take a moment to dig instead of breaking in one click.
-- **On 1.14 to 1.19.2, the pack includes every newer sound except music discs and a few long tracks.** Plugins and commands can now play the ones that were missing, such as the hum of a trial spawner. The download grows by up to 2 MB, once.
+- **On 1.9 to 1.19.2, the pack includes every newer sound except music discs and a few long tracks.** Plugins and commands can now play the ones that were missing, such as the hum of a trial spawner. The download grows by up to 3 MB, once.
+- **On 1.20.2 and older, your server's own pack can be up to 13 MB if every version is to hear the newer sounds.** It was 14 MB. If yours is larger, the server log says which versions go without and what you can do.
 - **On 1.17 to 1.19.3, worn copper armor looks like copper with the pack.** Previously you saw leather dyed to match. Your own copper boots still look like iron.
 - **On 1.17 to 1.21.8, icicles have their own shape.** You used to see dripstone.
 - **On 1.19.4 to 1.21.8, the pack shows falling icicles and sulfur spikes with their own shapes.** For sulfur spikes this also applies through 26.1.2. Both used to look like dripstone as they fell.

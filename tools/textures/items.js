@@ -272,7 +272,9 @@ const solid = name => blocks.get(name)?.boundingBox === 'block'
 const RESTS = {
   block: (name, base) => places(name) && places(base) && solid(name),
   food: name => ['eat', 'drink'].includes(use(name)),
-  rest: name => name === 'wind_charge'
+  rest: name => name === 'wind_charge',
+  // The game draws what is on it, held in front of the player. In a frame it does too, so there it is its stand-in as well (`EntityMetadata` in engine/steps/s777_778/clientbound.calx).
+  map: (name, base) => base === 'filled_map'
 }
 const RESTS_ALONE = {
   stew: name => name.endsWith('_stew')
@@ -284,8 +286,6 @@ export const restsFor = ({ name, base }, items) =>
 
 // Why an item is its stand-in everywhere, though it could have a look: the game shows more of that one than a picture.
 const STAYS = {
-  // What is drawn on it, in the hand and in a frame.
-  map: base => base === 'filled_map',
   // What is in it, when the player points at it.
   box: base => base.endsWith('shulker_box')
 }

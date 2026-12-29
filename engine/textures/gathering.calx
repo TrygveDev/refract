@@ -380,6 +380,9 @@ const ALONE_TOGETHER: usize = 92000000
 // What the lines of the files and the file of the sounds take in one of them is no more than this.
 const LINES_OF_SOUNDS: usize = 1000000
 
+/// A server's own pack that is no larger leaves room for the sounds on every version.
+const FITS: usize = 13000000
+
 // Whether one more pack of `size` bytes with `theirs` in it leaves room for all that matters more: Refract's own packs, and for every version that holds one pack
 // each of the others, the server's own and the plugins', with the textures.
 fn has_room(now: Now, theirs: Own, size: usize) -> bool {
@@ -410,7 +413,8 @@ pub fn want_with<H: Host>(h: mut H, protocol: i32, url: String, theirs: Own) {
         return
     }
     if not has_room(now, theirs, size) {
-        h.say("Players on {games(protocol)} hear older sounds because adding {whose(url)} would exceed the space Calcite allows per plugin")
+        let help = if theirs.size > FITS { "make it smaller. Up to {FITS / 1000000} MB fits on every version" } else { "use fewer packs" }
+        h.say("Players on {games(protocol)} hear older sounds because adding {whose(url)} would exceed the space Calcite allows per plugin. To change that, {help}")
         return
     }
     let file = file_with(pack, theirs)
@@ -1296,10 +1300,12 @@ fn the_packs_with_the_servers_own_leave_room_for_those_without_the_sounds() {
     let (_, there) = with_own()
     var theirs = there.done[0].2.copy()
     var fit = List<usize>()
-    for size in [1000000usize, 10000000, 25000000, 50000000] {
+    for size in [1000000usize, FITS, 25000000, 50000000] {
         var h = Pretend {}
         theirs.size = size
         for pack in packs() { want_with(mut h, pack.protocols[0], String(joining.URL), theirs) }
+        // Whose players go without is said, and what the owner can do.
+        assert(h.log.all(|l| l.ends_with("Up to 13 MB fits on every version") or l.contains("game limit")), "{h.log}")
         fit.push(recalled(h).jobs.len())
     }
     let all = packs().filter(|p| holds_one(p.protocols[0]) and newer_for(p.protocols[0]) != none).len()
