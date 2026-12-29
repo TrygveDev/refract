@@ -38,7 +38,7 @@ const READS = [
   [ONLY_VISITS, ['tests/harness/bin/real-client.js']],
   // `refract_datagen --check` compares what it makes with these.
   [/^(docs\/steps\/(diff|mappings)|engine\/gen|engine\/mappings|tools\/datagen\/mappings)\//, [DATAGEN]],
-  [/^plugin\/(plugin\.toml|capabilities\.toml|build\.sh|description\.md)$|^(LICENSE|NOTICE)$/, [PLUGIN]]
+  [/^plugin\/(plugin\.toml|capabilities\.toml|build\.sh|library\.sh|description\.md|profiles\/.*)$|^(LICENSE|NOTICE)$/, [PLUGIN]]
 ]
 /** They ask about the repository as it is, so they open every file. A change to what they test reaches them by its ties. */
 export const ASKS_ALL = new Set(['tests/harness/test/reach.test.js', 'tests/harness/test/check.test.js', '.github/scripts/ci-plan.test.mjs'])

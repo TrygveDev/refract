@@ -75,6 +75,12 @@ export const FREE = {
   CreakingHeartBlock: { free: ['natural'] }
 }
 
+/**
+ * Whether a block with these `facts` takes what lies against it out of the player's world, though the server still has it there: a dropped item, and what one gets experience from. A cactus does so up to 1.17.1, and nothing the server
+ * sends brings it back for long (`CactusBlock.entityInside`, `ItemEntity.hurt` and `ExperienceOrb.hurt`, 1.14.4 to 1.18.2 jars; items *seen* to go in 1.14.4, 1.16.5 and 1.17.1).
+ */
+export const takesItems = (facts, protocol) => facts.class === 'CactusBlock' && protocol < 757
+
 /** The properties a block of `type` may be drawn wrong by, or null if its states need not go one to one. */
 export const idle = type => FREE[type]?.only ? FREE[type].free : null
 
