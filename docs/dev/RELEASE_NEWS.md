@@ -30,7 +30,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.13 to 1.15.2, the pack shows weeping and twisting vines with their own textures.** You can also climb cave vines. On 1.14 to 1.16.5, dry dripstone and sulfur spikes have their own shape where you used to see walls. Sulfur spikes also have their own shape on 1.17 to 1.18.2.
 - **On 1.13 to 1.19.3, newer plants, crystals and lantern rings look equally bright from both sides with the pack.** One of the two planes used to be a third darker.
 - **On stable Calcite 1.0, newer light sources give the right amount of light on 1.14 to 1.20.2.** Examples include candles, glow berries and an old copper bulb. Previously they looked as bright as a torch or stayed dark until you returned.
-- **On 1.19.4 to 1.21.8, mannequin names and the line beneath them sit where they do in the newest game.** On 1.8 to 1.21.8, a name set to appear only when you aim at the mannequin now follows that rule.
+- **On 1.9 to 1.21.8, mannequin names and the line beneath them sit where they do in the newest game.** The line used to be missing through 1.19.3. On 1.8 to 1.21.8, a name set to appear only when you aim at the mannequin now follows that rule.
 - **On 1.8 to 1.21.8, mannequins wear the skin of the player they are named after.** If the server has only a name or UUID, Refract requests the skin from Mojang as a newer game would.
 - **On 1.19.4 to 1.20.2, the pack shows copper bulbs and exposed copper bulbs both lit and unlit.** You used to see redstone lamps.
 - **On 1.9 to 1.19.3, a block inside a sulfur cube faces backward** and stays in the center when the cube falls over.
