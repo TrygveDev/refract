@@ -21,8 +21,8 @@
     "summon item_display 14 -57 4 {item:{id:\"dispenser\",count:1},brightness:{sky:15,block:15}}",
     "summon item_display 2 -59.75 2 {item:{id:\"apple\",count:1},item_display:\"fixed\"}",
     "summon item_display 5 -59.75 2 {item:{id:\"dispenser\",count:1}}",
-    "summon block_display 8 -60 1.5 {block_state:{Name:\"dispenser\"}}",
-    "summon block_display 11 -60 1.5 {block_state:{Name:\"oak_slab\"}}"
+    "summon block_display 8 -60 1.5 {block_state:\"minecraft:dispenser\"}",
+    "summon block_display 11 -60 1.5 {block_state:\"minecraft:oak_slab\"}"
   ],
   "steps": [
     { "key": "F1" },
