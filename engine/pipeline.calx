@@ -2334,7 +2334,8 @@ impl Translator {
             if self.ear.waits() or quiet.watched().contains(id) { out = quiet.hears(mut self.ear, self.hands, id, body, mut self.chance) }
         }
         if let hands = routes.value.own_hands {
-            if hands.always().contains(id) or (self.doings.waits() and hands.watched().contains(id)) { out.extend(hands.hears(mut self.doings, id, body, mut self.chance)) }
+            if hands.always().contains(id) or (self.doings.waits() and hands.watched().contains(id)) { out.extend(hands.hears(mut self.doings, id, body, mut self.chance, now: self.digger.now)) }
+            if self.doings.holds() { self.moves_at = self.digger.now }
         }
         if let trident = routes.value.riptide {
             if trident.watched().contains(id) { out.extend(trident.throws(mut self.thrower, id, body)) }
@@ -2424,9 +2425,14 @@ impl Translator {
         self.send_all(told, mut out)
     }
 
-    // Tells the client of the swing that has waited for its other arm (`own_hands`), or has the host come back for it.
+    // Tells the client of the swing that has waited for its other arm, and of the block that its game has said nothing of (`own_hands`), or has the host come back for them.
     fn go_on_swinging(mut self, out: mut Output) {
         if not self.doings.holds() { return }
+        let block = self.doings.says_now(self.digger.now)
+        if not block.is_empty() {
+            self.send_all(block, mut out)
+            if not self.doings.holds() { return }
+        }
         let routes = self.routes.copy()
         let hands = routes.value.own_hands else return
         if let told = hands.swings_now(mut self.doings, self.digger.now) {
