@@ -190,7 +190,7 @@ packets. What is left:
   another shape, and it would look like that other block.
 - **Most newer blocks that act otherwise have a shape no older game has.** On 1.13.2 241 blocks act otherwise with the pack, and for only 35 of them that game has a state of the very same shape for each of theirs. None of those can be lent (*measured* by `tools/blocks/shapes.bin`):
   - Flowers, mushrooms, grass, crops and vines would have to be real ones, as there is no state of them to spare, and a real one is seen.
-  - Mud is as high as soul sand, which slows down, and as eight layers of snow, which sound like snow. A decorated pot is a cactus, which is a pixel lower and sounds like wool under your feet. A heavy core is a skull, which the game draws by code.
+  - Mud is as high as soul sand, which slows down, and as eight layers of snow, which sound like snow. A decorated pot is a chorus flower, which is a whole block. A dragon egg has its form, but sparkles at each click, and a cactus is a pixel lower, but up to 1.17.1 takes items that touch it out of sight. A heavy core is a skull, which the game draws by code.
     From 1.19.4 to 1.20.4 a display lies over that skull with the pack. Older games have armor stands for that, and nobody has tried a skull under one: there it is a cactus with the core's look. A stonecutter is a bed, which one bounces on.
     Powder snow is a cobweb or a vine: one holds the player, the other is climbed. A chain that lies is an end rod, which shines and sparkles.
 - **Some blocks vanish without a sound for who breaks them**, where the server is through at the first hit and the older game isn't: hanging pale moss on 1.21.2 and 1.21.3, vines of the Nether and of caves up to 1.15.2, and what grows under water up to 1.12.2.

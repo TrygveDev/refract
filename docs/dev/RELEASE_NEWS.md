@@ -67,7 +67,8 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.9 to 1.21.10, you raise your spear while you ride, with the pack.** Your arm used to hang down through the whole charge. Now it goes up the moment you press the button, as in the newest game, and down when you let go. From 1.21.2 on it also goes up without the pack, as a sword. Nothing changes on foot, because those versions slow you while you hold something up.
 - **On 1.13 to 26.2, every block you place makes its sound and moves your arm.** A flower or sapling on pale moss used to appear in silence on 1.13 to 1.21.1, because your game sees wool there and thinks no plant can grow on it.
 - **On 1.14 to 1.18.2, your arm goes up as you blow a goat horn, with the pack**, for as long as you hold the button. The slot shows how long the horn has to rest. Through 1.16.5 you hold up a bundle while you empty it too. You used to stand there as if nothing happened. A shield in your other hand still comes first.
-- **On 1.13 to 1.19.3, a decorated pot no longer scatters purple sparks when you click it, with the pack.** On 1.15 to 1.18.2, pale moss blocks take a moment to dig instead of breaking in one click.
+- **On 1.13 to 1.17.1, items no longer go out of sight beside a dried ghast or a heavy core, with the pack.** They were still there and you could pick them up, but you couldn't see them.
+- **On 1.15 to 1.18.2, pale moss blocks take a moment to dig with the pack**, instead of breaking in one click. On 1.18 to 1.19.3, the outline of a decorated pot is the size of the pot.
 
 ## Picture
 
