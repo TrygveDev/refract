@@ -133,7 +133,7 @@ It must also do at least as well as the stand-in for collision, lighting and dig
 Common blocks come first, including the ground, what grows or stands on it, what lies in it and what players craft.
 
 Lichen, sculk veins and resin clumps can cover any of six sides. Pale moss can climb any of four.
-That can take 64 or more looks. When there is too little room, you may see just one or two of the sides a block covers.
+That can take 64 or more looks. When there is too little room, you may see just one or two of the sides a block covers. From 1.19.4 on you see all of them within 16 blocks.
 
 **Why a block can look different from farther away**
 

@@ -1,0 +1,106 @@
+/// The marks of light blocks. A light block is drawn as nothing, but a player in creative who has one in the hand sees a picture in the place of each around them, with how bright it is
+/// (`ClientLevel.getMarkerParticleTarget`, 26.4.1 jar).
+///
+/// A game before 1.17 has no such block and no such picture. One from 1.14 on draws a snowball as whatever item it carries, and turned to the player. So with the pack it gets one without weight in the middle of each
+/// light block, with an item that looks like the picture (tools/textures/marks.js). They are coats to `laid`, which has them only while the player holds a light block.
+///
+/// In water a snowball leaves bubbles in every tick. A game has none of what is in no chunk go on, nor what rides that. So one in water rides something that is far outside the world, and stays where it is without
+/// another tick (`ClientLevel.tickNonPassenger` and `tickPassenger`, 1.14.4 and 1.16.5 jars). It has to have had two ticks before that: from 1.15 on a game draws none younger than that near the player
+/// (`ThrownItemRenderer`, 1.16.5 jar).
+module steps.s777_778.marks
+
+import wire.{MAX_STRING, Writer}
+
+/// The first and the last client that gets them (`MARKED` in tools/textures/marks.js).
+pub const MARKED: (i32, i32) = (477, 754)
+
+/// The light block as an item of 26.4.1.
+pub const LIGHT: i32 = 595
+
+/// The channel on which the engine says whether the player holds one.
+pub const HOLDS: str = "refract:holds"
+
+/// How far off a block may be that has one, by its middle and the player's eyes. The game picks places around the player by chance, up to 32 blocks off along each axis and the more the nearer, and a picture stays for 80
+/// ticks (`ClientLevel.animateTick`, 26.4.1 jar). Up to 14 blocks off nearly every block has one, at 20 about every second, and at 32 none.
+pub const WITHIN: i32 = 20
+
+/// `Model.mark` of one in water.
+pub const IN_WATER: i32 = 2
+
+/// How many ticks one in water has before it rides.
+const YOUNG: i64 = 5
+
+/// What the engine says of the player's hand.
+pub fn holds_message(on: bool) -> List<u8> {
+    var w = Writer.new()
+    w.string(String(HOLDS), MAX_STRING)
+    w.bool(on)
+    return w.into_bytes()
+}
+
+/// Whether one client sees the marks, and which of them are in water.
+pub struct Marks {
+    pub holds: bool = false
+    pub creates: bool = false
+    /// Those that don't ride yet, each with the tick it does.
+    young: List<(i32, i64)> = []
+    riders: List<i32> = []
+    /// Whether the client has what they ride.
+    pub has_mount: bool = false
+}
+
+impl Marks {
+    pub fn are_seen(self) -> bool { return self.holds and self.creates }
+
+    /// The client is in another world, and has none of them.
+    pub fn leave(mut self) {
+        self.young.clear()
+        self.riders.clear()
+        self.has_mount = false
+    }
+
+    /// The one with number `id` came in tick `now`, in water.
+    pub fn comes(mut self, id: i32, now: i64) { self.young.push((id, now + YOUNG)) }
+
+    /// It is gone, and with it from what it rode.
+    pub fn goes(mut self, id: i32) {
+        if not self.young.is_empty() { self.young.retain(|one| one.0 != id) }
+        if not self.riders.is_empty() { self.riders.retain(|one| one != id) }
+    }
+
+    /// Whether some don't ride yet.
+    pub fn waits(self) -> bool { return not self.young.is_empty() }
+
+    /// All that ride from tick `now` on, if those are others than before.
+    pub fn ride(mut self, now: i64) -> List<i32>? {
+        if not self.young.any(|one| one.1 <= now) { return none }
+        for (id, then) in self.young { if then <= now { self.riders.push(id) } }
+        self.young.retain(|one| one.1 > now)
+        return some(self.riders.copy())
+    }
+}
+
+@test
+fn a_mark_in_water_rides_when_it_is_old_enough() {
+    var marks = Marks {}
+    assert(not marks.waits() and marks.ride(100) == none)
+    marks.comes(-5, 100)
+    marks.comes(-6, 102)
+    marks.comes(-7, 102)
+    assert(marks.waits() and marks.ride(104) == none)
+    assert(marks.ride(105) == some([-5].to_list()) and marks.waits())
+    // One that goes before that never does, and one that rides goes by itself.
+    marks.goes(-7)
+    marks.goes(-5)
+    assert(marks.ride(110) == some([-6].to_list()) and not marks.waits() and marks.ride(111) == none)
+    marks.comes(-8, 111)
+    marks.leave()
+    assert(not marks.waits() and marks.ride(200) == none)
+}
+
+@test
+fn they_are_seen_by_who_holds_one_in_creative() {
+    for (holds, creates) in [(false, false), (true, false), (false, true), (true, true)] {
+        assert(Marks { holds, creates }.are_seen() == (holds and creates))
+    }
+}

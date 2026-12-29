@@ -14,8 +14,9 @@ import { leans as offBy } from './facts.js'
 import { BRIGHT, FLAT_X, LEANS_BACK, ONE_SIDE, bare, lastOf, resolve, shaped, text, turnedBy } from './files.js'
 import { DEFINED, NAMED } from './items.js'
 import { SHADERS } from './shaders.js'
+import { dressMark, isMark, wrongMark } from './marks.js'
 import { moved as shifted } from './shapes.js'
-import { LID, TURNS, UPRIGHT, modelOf, packed, turnsOf, wayOf } from './shown.js'
+import { LID, MARK, TURNS, UPRIGHT, modelOf, packed, turnsOf, wayOf } from './shown.js'
 import { AXIS, PLACES, UV, alphaOf, facing, leaning, lock, locks, strange, texture, turned } from './states.js'
 import { COLORS, PAINTED, tintOf } from './tint.js'
 import { wornModel } from './worn.js'
@@ -502,6 +503,23 @@ export function betterUnder (shown, lay, at) {
   })).map(c => c.block.name)
 }
 
+/**
+ * Coats for who is near (`close`), over some looks of `shown`. Farther off those are as before, on what they are lent. There are two kinds:
+ *
+ * - States that show fewer of their sides than they have (fewer.js), as a pale moss carpet that climbs a wall. All sides are on a display in front of what the block is lent.
+ * - What acts otherwise on what it is lent, where the game has a block of its own that acts just as it should and doesn't show under the coat: a carpet of moss under a pale one that lies flat, or a pink petal
+ *   under one wildflower. `twin` gives that one, for a block, its look and what the coat shows (`beneath` in under.js).
+ */
+export function closeUp (newest, shown, twin) {
+  return shown.map(({ block, looks, fewer }) => {
+    const lent = new Map(looks.flatMap(({ look, carrier }) => look.states.map(id => [id, { parts: JSON.stringify(look.parts), is: carrier.is }])))
+    const unders = new Map(block.looks.filter(look => look.is.outline.length && !look.is.moved && look.states.some(id => !acts(look, lent.get(id).is)) && plain(newest, look.parts))
+      .map(look => [look, twin(block, look, seen(newest, look.parts))]).filter(([, one]) => one))
+    const whole = ({ states, parts }) => !fewer || states.every(id => lent.get(id).parts === JSON.stringify(parts))
+    return { block, bare: block.looks.filter(look => !unders.has(look) && whole(look)), unders, close: true }
+  }).filter(({ block, bare }) => bare.length < block.looks.length)
+}
+
 export const BLOCK = { from: [0, 0, 0], to: [16, 16, 16] }
 const AXES = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }
 const FACES = { down: [1, 0], up: [1, 16], north: [2, 0], south: [2, 16], west: [0, 0], east: [0, 16] }
@@ -667,6 +685,7 @@ function bright (files, part) {
 const hingeOf = (newest, part) => ours(part) ? newest.json(`models/${part.model}.json`).hinge : undefined
 
 function dress (files, part) {
+  if (isMark(part)) return [[dressMark(files, part), part.wet ? MARK + 1 : MARK]]
   const out = []
   const { newest } = files
   const { shaded, lit = [] } = (files.protocol >= DISPLAYS && !ours(part) && bright(files, part)) || {}
@@ -840,12 +859,12 @@ export function dressCoats (files, coats, wears) {
   const unders = []
   const numbers = new Map()
   const all = [...coats].map(c => ({ ...c, from: Math.min(...c.block.looks.flatMap(l => l.states)) })).sort((a, b) => a.from - b.from)
-  for (const [i, { block, bare: none, from, unders: its = new Map(), overs = new Map(), leaning = new Map(), fills = new Map(), pots = new Set() }] of all.entries()) {
+  for (const [i, { block, bare: none, from, unders: its = new Map(), overs = new Map(), leaning = new Map(), fills = new Map(), pots = new Set(), close = false }] of all.entries()) {
     const color = block.facts.tinted && tintOf(block.name, block.facts)
     const parts = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? [] : look.parts.map(p => ({ ...first(p), ...color && { paint: color }, ...overs.has(look) && { over: overs.get(look) }, ...fills.has(look) && { fill: fills.get(look) }, ...pots.has(look) && { pot: true }, ...once(files, its.get(look)) && { once: true }, ...its.get(look)?.skull && { skull: true } }))])))
     const local = []
     const whole = new Set([...parts.values()].filter(l => l.length > 1).map(l => JSON.stringify(l))).size <= FEW
-    const codes = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? 0 : (leaning.get(look) ?? 0) * 4 + codeOf(its.get(look), look, unders, files.protocol)])))
+    const codes = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? 0 : (leaning.get(look) ?? 0) * 4 + codeOf(its.get(look), look, unders, files.protocol, close)])))
     // The engine takes the states of a block in a row. One that no look is for, as the pillow somebody sleeps on, stays as it is.
     for (let id = Math.max(...parts.keys()); id > from; id--) if (!parts.has(id)) parts.set(id, [])
     const pattern = [...parts].sort((a, b) => a[0] - b[0]).map(([id, list]) => [codes.get(id) ?? 0, ...grouped(files.newest, list, whole).flatMap(those => together(files, those)).map(([name, from]) => {
@@ -883,11 +902,13 @@ export function dressCoats (files, coats, wears) {
 
 // What lies under a look: 0 for the stand-in, or its place in `unders` from 1 on, times 32, and 16 more if what flies off it is the block's own (`own` in under.js), 2 more if nothing of it is seen, so that its coat needn't be in front of it, and 1 more
 // if the block is only shown to who is near (`CLOSE` in engine/steps/s777_778/laid.calx): what nobody bumps into is small, and there can be hundreds of it in a meadow or a sea. `far` is for what is shown farther off all the same.
+// With displays only what `closeUp` gives is.
 // Where the coat goes along with what the game puts off its place, that comes on top: by how many eighths of a block, times 4.
-function codeOf (one, look, unders, protocol) {
-  if (!one) return 0
+function codeOf (one, look, unders, protocol, close) {
+  if (!one) return close ? 1 : 0
   if (one.as !== undefined && !unders.includes(one.as)) unders.push(one.as)
-  return (one.as === undefined ? 0 : unders.indexOf(one.as) + 1) * 32 + (one.own ? 16 : 0) + (one.as === undefined || one.carrier || one.unseen ? 2 : 0) + (look.is.collision.length || one.far || protocol >= DISPLAYS ? 0 : 1)
+  const near = protocol >= DISPLAYS ? close : !look.is.collision.length && !one.far
+  return (one.as === undefined ? 0 : unders.indexOf(one.as) + 1) * 32 + (one.own ? 16 : 0) + (one.as === undefined || one.carrier || one.unseen ? 2 : 0) + (near ? 1 : 0)
 }
 
 // Which of `all`, as [how many models it has, how many fit], has the fewest and room for so many more.
@@ -950,6 +971,11 @@ export function torn (files, newest, coats, { patterns, blocks, worn }, protocol
       for (const id of look.states) {
         const its = patterns[pattern][id - from].slice(1)
         const given = its.map(n => modelFor(item, COAT_NUMBERS + base + modelOf(n)))
+        if (look.parts.some(isMark)) {
+          const wrong = wrongMark(files, look.parts, given)
+          if (wrong) out.push(`${block.name} ${JSON.stringify(look.props)}: ${wrong}`)
+          break
+        }
         const upright = its.map(turnsOf)
         const stands = upright.some(Boolean)
         for (const [i, n] of its.entries()) if (wayOf(n) === LID) hinges.set(`models/${given[i]}.json`, newest.json(`models/${first(look.parts[0]).model}.json`).hinge)

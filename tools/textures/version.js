@@ -3,7 +3,7 @@ import { chooseBlocks, dressBlocks, pairs as pairsOf } from './blocks.js'
 import { meta } from './clients.js'
 import { putDown } from './clicks.js'
 import { DRAWN, hasShape, reshaped, withShapes } from './code.js'
-import { COATS, DISPLAYS, NUMBERED, betterUnder, coated, dressCoats } from './coats.js'
+import { COATS, DISPLAYS, NUMBERED, betterUnder, closeUp, coated, dressCoats } from './coats.js'
 import { dataFile, itemId, items, stateOf } from './data.js'
 import { FACTS } from './facts/all.mjs'
 import { factsOf, leans } from './facts.js'
@@ -11,6 +11,7 @@ import { Files, SINCE, text } from './files.js'
 import { dressItems, dressWorn, restsFor } from './items.js'
 import { fetchJar } from './jar.js'
 import { above, below } from './mappings.js'
+import { markOf, marked } from './marks.js'
 import { ASKS } from './match.js'
 import { FLAT, dressStones, drawnHere, oldStates, partsBeside } from './old.js'
 import { LAMP, dressPlates } from './plates.js'
@@ -137,7 +138,14 @@ export async function make (entry, world, minecraftData) {
   if (flat && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: drawnHere(one.block) }))
   if (shaped && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: reshaped(one.block, newest) }))
   if (hangs) for (const all of [chosen, hangs]) all.left = all.left.map(one => ({ ...one, block: thinned(one.block, protocol) }))
-  const { coats, not } = protocol >= COATS && chosen ? lay([...chosen.left.filter(one => one.why !== 'same'), ...hangs?.left ?? [], ...owners(chosen.empty, newest, world.facts), ...lain(newest, world.facts, protocol)]) : { coats: [], not: [] }
+  if (chosen) chosen.left = chosen.left.map(one => ({ ...one, block: marked(one.block, newest, protocol) }))
+  const marks = chosen?.left.flatMap(({ block }) => markOf(block)) ?? []
+  const { coats, not } = protocol >= COATS && chosen ? lay([...chosen.left.filter(one => one.why !== 'same' && !marks.some(({ block }) => block === one.block)), ...hangs?.left ?? [], ...owners(chosen.empty, newest, world.facts), ...lain(newest, world.facts, protocol)]) : { coats: [], not: [] }
+  coats.push(...marks)
+  if (chosen && !stands) {
+    const find = beneath({ newest, client, chosen, protocol, down: below(protocol) })
+    coats.push(...closeUp(newest, chosen.shown, (...look) => find(...look, false, true)))
+  }
   const empty = [...emptied(coats), ...putDown(chosen?.clicks ?? [], protocol)]
   if (empty.length) {
     chosen.pairs = pairsOf(chosen, below(protocol), up, empty)

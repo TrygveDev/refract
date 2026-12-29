@@ -228,6 +228,8 @@ export function sharing (names, most, colorOf) {
  *
  * With `open` it is for a chest whose lid is up, as the stand-in's own would show beside that: one drawn as nothing, the nearest there is in form. That is there for a moment only, so it may be worse than
  * the stand-in to bump into, and needn't take a click for its own.
+ *
+ * With `twin` only one of the client's own will do that is just as the block is to bump into and to aim at.
  */
 export function beneath ({ newest, client, chosen, protocol, down }) {
   const { states, empty } = chosen
@@ -312,7 +314,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
     icy.set(s, carrier)
     return { as: reach.get(carrier.id), carrier, bits: ICE, own: true }
   }
-  return (block, look, coat, open = false) => {
+  return (block, look, coat, open = false, twin = false) => {
     const real = look.is
     const meant = empty.find(one => one.of?.test(block.name) && (one.skull ? onSkull(one, block, look) : !!one.carrier.wet === !!look.wet) && (!one.axis || look.props.axis === one.axis))
     if (meant) return { as: meant.carrier.as, carrier: meant.carrier, bits: meant.bits, own: true, meant: true, ...meant.skull && { skull: true } }
@@ -328,6 +330,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
     let best = null
     for (const { s, one } of all) {
       const { is, facts } = s
+      if (twin && (one.carrier || s.wet !== look.wet || [[real.collision, is.collision], [real.outline, is.outline]].some(two => apart(...two).some(n => n > 1e-6)))) continue
       if (open && (!one.carrier || s.wet !== look.wet)) continue
       // What the game puts off its place is for what it puts off too, and may be thinner than that: it is a post.
       const off = one.carrier && is.moved

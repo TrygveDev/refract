@@ -32,7 +32,8 @@ const works = (name, on, protocol) =>
 /**
  * One right click with something in both hands: the item, what is clicked (`null`: nothing), what is there
  * afterwards, whether something is poured out or a boat put down, and whether the other hand gets its turn, as 26.4.1 has it.
- * With `side` that side is clicked, and `above` is what is there.
+ * With `side` that side is clicked, and `above` is what is there. The games from the first to the last of `doubts` know the item as a block and think that it can't go there: they tell the server of the
+ * click and do nothing more, with either hand (`InteractionResult.FAIL`). Older ones don't even tell it.
  */
 const CLICKS = [
   { item: 'raw_copper', on: 'grass_block', other: true },
@@ -41,6 +42,8 @@ const CLICKS = [
   { item: 'lantern', on: 'grass_block', above: 'lantern' },
   { item: 'candle', on: 'grass_block', above: 'candle' },
   { item: 'stone', on: 'grass_block', above: 'stone' },
+  // Wool to these, and no flower grows on that.
+  { item: 'dandelion', on: 'pale_moss_block', above: 'dandelion', doubts: [393, 767] },
   // No game up to 26.2 knows this one as a block. With the pack it goes as one from 1.19.3 on.
   { item: 'shelf_mushroom', on: 'stone', side: WEST, above: 'shelf_mushroom' },
   { item: 'copper_axe', on: 'oak_log', becomes: 'stripped_oak_log' },
@@ -79,7 +82,7 @@ export default {
 
     // The click as the player's game plays it: each hand on the block and then in the air, until one did
     // something as far as that game knows.
-    const click = (on, pos, side) => {
+    const click = (on, pos, side, doubts) => {
       const sent = []
       for (const [hand, slot] of [MAIN, OFF].entries()) {
         const shown = clientStack(protocol, client.slots()[slot])
@@ -87,6 +90,7 @@ export default {
         if (pos) {
           client.press(hand, pos, side)
           sent.push(`${name} on the block`)
+          if (doubts) break
           if (name && (places(name) || works(name, on, protocol))) {
             if (places(name)) client.takeOne(slot)
             // It moves the arm that did it, so with a torch in the other hand that one, also when the server uses the main one.
@@ -104,7 +108,9 @@ export default {
       return sent
     }
 
-    for (const { item, on, becomes = on, above: put = 'air', side, pours, boat = false, other = false } of CLICKS) {
+    for (const { item, on, becomes = on, above: put = 'air', side, pours, boat = false, other = false, doubts: [from, to] = [Infinity, 0] } of CLICKS) {
+      if (protocol < from && protocol <= to) continue
+      const doubts = protocol >= from && protocol <= to
       const second = on ? 'torch' : 'snowball'
       const above = side ? at(1, -1, 0) : at(2, 0, 0)
       await server.order(`clear ${ctx.username}`)
@@ -121,7 +127,7 @@ export default {
       [own, told] = [0, 0]
       const start = Date.now()
       const shown = itemName(clientStack(protocol, client.slots()[MAIN])?.name ?? 'air', protocol)
-      const sent = click(on ?? '', on && clicked, side)
+      const sent = click(on ?? '', on && clicked, side, doubts)
       client.letGo()
       await ctx.idle(700)
 
@@ -132,8 +138,8 @@ export default {
       if (has !== left) wrong.push(`${what}: the server has ${has} of the other hand's ${second}, not ${left} (sent: ${sent.join(', ')})`)
       if (shows !== has) wrong.push(`${what}: the player is shown ${shows} of the other hand's ${second}, and has ${has}`)
       if (!on) continue
-      // A block that the game doesn't know as one is heard and moves the arm when the server has put it down, and any other at once.
-      const late = put !== 'air' && !pours && !places(shown) ? 1 : 0
+      // A block that the game doesn't know as one, or doubts, is heard and moves the arm when the server has put it down, and any other at once.
+      const late = put !== 'air' && !pours && (doubts || !places(shown)) ? 1 : 0
       // So is what comes out of a bucket that the game only has a picture of. The arm of an old game doesn't move for that.
       const sounds = late || (pours && use(shown, protocol) !== 'pour or fill' ? 1 : 0)
       // An older game does nothing to copper, so its arm moves when the server has. What it hears needs the pack: tests/harness/scenes/copper.json.

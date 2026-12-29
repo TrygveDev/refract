@@ -30,7 +30,7 @@ test('every protocol is counted, and the two that nothing is translated to have 
   }
   // Of the older ones only these have all of something, with what the pack brings.
   const all = what => [...numbers].filter(([id, n]) => id < 778 && n[what].count === n[what].of).map(([id]) => id)
-  assert.deepEqual({ blocks: all('blocks'), mobs: all('mobs'), sounds: all('sounds') }, { blocks: [755, 756, 757, 758, 759, 760, 761, 762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777], mobs: [762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777], sounds: [771, 772, 773, 774, 775, 776, 777] })
+  assert.deepEqual({ blocks: all('blocks'), mobs: all('mobs'), sounds: all('sounds') }, { blocks: [477, 480, 485, 490, 498, 573, 575, 578, 735, 736, 751, 753, 754, 755, 756, 757, 758, 759, 760, 761, 762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777], mobs: [762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777], sounds: [771, 772, 773, 774, 775, 776, 777] })
 })
 
 test('a mob a game has by its name counts once, though the pack shows it as it looks today', () => {
@@ -247,8 +247,8 @@ test('only what a game can\'t have leaves its count, and what it can have a part
   same([768], [...forms, 'dried_ghast'], pale)
   same([765, 766, 767], [...forms, 'dried_ghast'], [...pale, 'pale_hanging_moss'])
   same([764], [...forms, 'dried_ghast'], [...pale, 'pale_hanging_moss'])
-  same([763], [...forms, 'dried_ghast'], [...pale, 'pale_hanging_moss', 'pink_petals'])
-  same([762], [...forms, 'dried_ghast', 'sniffer_egg'], [...pale, 'pale_hanging_moss', 'pink_petals', 'pitcher_plant', 'torchflower_crop'])
+  same([763], [...forms, 'dried_ghast'], [...pale, 'pale_hanging_moss', 'pink_petals', 'wildflowers'])
+  same([762], [...forms, 'dried_ghast', 'sniffer_egg'], [...pale, 'pale_hanging_moss', 'pink_petals', 'wildflowers', 'pitcher_plant', 'torchflower_crop'])
   for (const [id, { blocks: some, gone }] of except) {
     if (id < SINCE) assert.equal(some.size, 0, `protocol ${id}`)
     // No block of that game has the form of any of them, which another program says too, or it is said which.
@@ -287,7 +287,7 @@ test('what players meet as itself can\'t be lent, unless its game has it twice',
 test('the list says what left the count of each version, and why', () => {
   const text = listOf(except).join('\n')
   const row = rowsOf(text, ['Version', 'Blocks not counted']).find(r => r.Version === '1.19.4')
-  assert.deepEqual([row['Blocks not counted'], row['Blocks counted by a part']], ['27', '14'])
+  assert.deepEqual([row['Blocks not counted'], row['Blocks counted by a part']], ['27', '15'])
   // Each name is there with a reason, and for just the versions it goes for.
   const rows = rowsOf(text, ['Blocks', 'Versions', 'Not counted', 'Why'])
   assert.ok(rows.length >= 5)
