@@ -32,7 +32,7 @@ test('up to 1.12.2 that is air of another name and a column of bubbles, and newe
   const { packs } = JSON.parse(fs.readFileSync(new URL('made.json', import.meta.url), 'utf8'))
   for (const { version, protocols, blocks: its } of packs) assert.deepEqual(its?.unseen, protocols[0] < FLAT ? ['cave_air', 'void_air', 'bubble_column'] : undefined, version)
   for (const id of packs.flatMap(p => p.protocols).filter(id => id < FLAT)) {
-    const goes = name => below(id)[blocks.get(name).minStateId]
-    assert.deepEqual(['cave_air', 'void_air', 'bubble_column'].map(goes), ['air', 'air', 'water'].map(goes), `${id}`)
+    // Air, and water that stands still, by the numbers of these games.
+    assert.deepEqual(['cave_air', 'void_air', 'bubble_column'].map(name => below(id)[blocks.get(name).minStateId]), [0, 0, 9 << 4], `${id}`)
   }
 })
