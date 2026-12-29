@@ -5,7 +5,8 @@ module steps.s763_764.clientbound
 
 import nbt.tag.{Form, copy}
 import step.{Ctx, Handler, Through}
-import steps.s763_764.store.{BLOCK_DISPLAY, DISPLAY_NEW, FALLING_BLOCK, ITEM_DISPLAY, PLAYER, Store, TEXT_DISPLAY}
+import steps.s761_762.slides.{GLIDES}
+import steps.s763_764.store.{BLOCK_DISPLAY, DISPLAY_NEW, FALLING_BLOCK, FIRST_DISPLAYS, ITEM_DISPLAY, PLAYER, Store, TEXT_DISPLAY}
 import types.changed.{pass_records}
 import types.chunk.{sections}
 import types.column.{Column}
@@ -96,7 +97,7 @@ impl Handler<Store> for RemoveEntities {
 }
 
 /// `entity_metadata` (vanilla `set_entity_data`): NBT forms and block states, and for display
-/// entities the entry 1.20.2 added (10) goes and the ones after it move down one.
+/// entities the entry 1.20.2 added (10) goes and the ones after it move down one. Up to 1.19.3 it goes on as an entry of its own (`steps.s761_762.slides`).
 pub struct EntityMetadata {}
 
 impl Handler<Store> for EntityMetadata {
@@ -107,6 +108,13 @@ impl Handler<Store> for EntityMetadata {
         loop {
             let entry = try v120.next(mut ctx.r) else break
             if display and entry.index == DISPLAY_NEW {
+                // Step s761_762 carries it there itself, for a client that has no displays.
+                if ctx.words.client < FIRST_DISPLAYS and entry.serializer == v120.S_INT {
+                    ctx.w.u8(GLIDES)
+                    ctx.w.varint(entry.serializer)
+                    ctx.w.varint(try ctx.r.varint())
+                    continue
+                }
                 var scrap = Writer.new()
                 try v120.value(ctx.store.down, entry.serializer, mut ctx.r, mut scrap)
                 continue

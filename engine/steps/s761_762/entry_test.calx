@@ -34,7 +34,7 @@ fn only_this_step(lo: i32, hi: i32) -> Step? {
     return none
 }
 
-fn translator() -> Translator {
+pub fn translator() -> Translator {
     var atlas = Atlas.new([761, 762], packet_names, only_this_step)
     var t = match Translator.new(mut atlas, 761, 762, Mode.Strict) {
         ok(made) => made,
@@ -44,7 +44,7 @@ fn translator() -> Translator {
     return t
 }
 
-fn id_of(protocol: i32, bound: Bound, name: str) -> i32 {
+pub fn id_of(protocol: i32, bound: Bound, name: str) -> i32 {
     for (i, n) in packet_names(protocol, State.Play, bound).enumerate() {
         if n == name {
             return i32.wrap(i)
@@ -55,7 +55,7 @@ fn id_of(protocol: i32, bound: Bound, name: str) -> i32 {
 
 // Sends the server's packet `name`; returns what goes out, as "c id:hex" for the client and
 // "s id:hex" for the server.
-fn down(t: mut Translator, name: str, hex: String) -> List<String> {
+pub fn down(t: mut Translator, name: str, hex: String) -> List<String> {
     var out = Output.new()
     match t.clientbound(id_of(762, Bound.Clientbound, name), from_hex(hex), mut out) {
         Routed.Forward(id) => return ["c {id}:{hex}"],
@@ -65,7 +65,7 @@ fn down(t: mut Translator, name: str, hex: String) -> List<String> {
 }
 
 // Sends the client's packet `name`; returns what goes out.
-fn up(t: mut Translator, name: str, hex: String) -> List<String> {
+pub fn up(t: mut Translator, name: str, hex: String) -> List<String> {
     var out = Output.new()
     match t.serverbound(id_of(761, Bound.Serverbound, name), from_hex(hex), mut out) {
         Routed.Forward(id) => return ["s {id}:{hex}"],
@@ -98,7 +98,7 @@ fn sb(name: str, hex: String) -> String {
     return "s {id_of(762, Bound.Serverbound, name)}:{hex}"
 }
 
-fn hex_of(w: own Writer) -> String {
+pub fn hex_of(w: own Writer) -> String {
     return to_hex(w.into_bytes())
 }
 
@@ -110,7 +110,7 @@ fn zeros(n: i32) -> String {
     return s
 }
 
-fn varint(v: i32) -> String {
+pub fn varint(v: i32) -> String {
     var w = Writer.new()
     w.varint(v)
     return hex_of(w)
@@ -368,14 +368,14 @@ fn an_effect_without_an_end_gets_the_longest_time() {
 }
 
 // The first of the IDs the step gives a text display's further lines.
-const FURTHER: i32 = FIRST_ID
+pub const FURTHER: i32 = FIRST_ID
 
 // Metadata for `entity`: the entries in `body`.
-fn data_of(entity: i32, body: String) -> String {
+pub fn data_of(entity: i32, body: String) -> String {
     return "{varint(entity)}{body}ff"
 }
 
-fn text_entry(json: str) -> String {
+pub fn text_entry(json: str) -> String {
     var w = Writer.new()
     w.u8(22)
     w.varint(5)
@@ -384,7 +384,7 @@ fn text_entry(json: str) -> String {
 }
 
 // The spawn of entity `entity` of `kind` at x 10, z 5: `uuid` in hex.
-fn spawned(entity: i32, uuid: String, kind: str, y: f64) -> String {
+pub fn spawned(entity: i32, uuid: String, kind: str, y: f64) -> String {
     var at = Writer.new()
     at.f64(10.0)
     at.f64(y)

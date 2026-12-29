@@ -13,6 +13,7 @@
 /// The host comes back in every tick while any of this is there (`Ctx.come_back`).
 module steps.s765_766.spawners
 
+import calls.{Calls}
 import std.java.math.{asin, atan2, cos, log}
 import textures.bones.{Vec}
 import turning.{PI, after, around, turned, way}
@@ -95,10 +96,6 @@ const LAST_ID: i32 = -872415233
 /// The upper half of their UUIDs.
 const OURS: i64 = 0x5265667261630766
 
-/// Server ticks the host takes at least to come back for the last time, and after which it has forgotten to.
-const SOONEST: i64 = 2
-const FORGOTTEN: i64 = 8
-
 struct Spawner {
     id: i32
     at: Vec
@@ -131,8 +128,7 @@ pub struct Spawners {
     sparks: List<Spark> = []
     next: i32 = FIRST_ID
     chance: Chance = Chance {}
-    /// When the host was asked to come back.
-    asked_at: i64? = none
+    calls: Calls = Calls {}
 }
 
 /// A packet for the client.
@@ -258,18 +254,7 @@ impl Spawners {
     }
 
     /// Whether the host is to come back, at tick `now`. If it has just come, `last` is whether that was the last time. It has been asked then.
-    pub fn asks(mut self, now: i64, last: bool) -> bool {
-        if self.is_empty() {
-            self.asked_at = none
-            return false
-        }
-        if let at = self.asked_at {
-            // It comes back for others too, and must not be asked once more for each of those.
-            if now - at < (if last { SOONEST } else { FORGOTTEN }) { return false }
-        }
-        self.asked_at = some(now)
-        return true
-    }
+    pub fn asks(mut self, now: i64, last: bool) -> bool { return self.calls.asks(not self.is_empty(), now, last) }
 }
 
 /// A square that comes: where it begins, seen from where it flies to, how large it is, and how many ticks it takes.

@@ -6,9 +6,9 @@ module steps.s761_762.clientbound
 import nbt.tag.{Form, copy}
 import std.bytes.{base64}
 import session.{Seen}
-import step.{Ctx, Handler, Quick, Through}
+import step.{Ctx, Handler, Quick, Through, WAKE}
 import steps.s761_762.captions.{CLOUDS}
-import steps.s761_762.displays.{board, camera, displayed, metadata, remove, spawn, step_by, teleport, turned_over}
+import steps.s761_762.displays.{board, camera, displayed, go_on, metadata, remove, spawn, step_by, teleport, turned_over}
 import steps.s761_762.names.{DROWN, FIRE, FREEZE, SWEET_BERRY_BUSH, THORNS}
 import steps.s761_762.store.{BOAT_WOOD, FALLING_BLOCK, KIND_BOAT, KIND_HORSE, KIND_SNIFFER, Store, kind_of, old_menu, old_wood}
 import types.changed.{pass_records}
@@ -343,6 +343,30 @@ pub struct Moved {}
 impl Quick<Store> for Moved {
     fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
         return if store.displays.has(try r.varint()) { Seen.Full } else { Seen.Same }
+    }
+}
+
+/// `custom_payload`: the host has come back (`Ctx.come_back`), which ends here.
+pub struct Payload {}
+
+impl Handler<Store> for Payload {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        if (try ctx.r.string(MAX_STRING)) != WAKE {
+            ctx.pass()
+            return
+        }
+        let last = try ctx.r.bool()
+        try go_on(mut ctx, last)
+    }
+}
+
+/// `update_time`: only watched, for a host that hasn't come back.
+pub struct SetTime {}
+
+impl Handler<Store> for SetTime {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        try go_on(mut ctx, false)
     }
 }
 
