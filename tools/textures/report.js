@@ -142,9 +142,10 @@ The new model must cover the stand-in completely. Refract starts with the neares
 Beyond these limits you see the stand-in.
 
 - **1.19.4 and newer** use up to 1,024 displays within 256 blocks.
-- **1.9 to 1.19.3** use up to 512 invisible armor stands within 32 blocks.
-  On 1.9 to 1.13.2 the limit is 16 blocks for small blocks you can walk through.
-  On those versions the new block can be smaller than its usual stand-in because [Refract can change what sits under the armor stand](dev/LEGACY_TEXTURES.md#something-else-under-a-coat).
+- **1.13 to 1.19.3** use up to 512 invisible armor stands within 64 blocks.
+- **1.9 to 1.12.2** use up to 512 within 32 blocks, as each one slows those games down more.
+- On all of these, small blocks you can walk through, such as flowers, have one within 16 blocks. Up to 32 blocks away they get the stands that others leave.
+  On 1.9 to 1.13.2 the new block can be smaller than its usual stand-in because [Refract can change what sits under the armor stand](dev/LEGACY_TEXTURES.md#something-else-under-a-coat).
 - **1.8** uses up to 256 armor stands for [whole blocks with one picture per side](dev/LEGACY_TEXTURES.md#whole-blocks-on-18).
   Each picture needs an item to carry it, so the game limits how many pictures the pack can use.
   Each side you might see needs a stand. For a wall, that gives a range of about 9 blocks.

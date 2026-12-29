@@ -13,6 +13,7 @@ import { itemId } from './data.js'
 import { leans as offBy } from './facts.js'
 import { BRIGHT, FLAT_X, LEANS_BACK, ONE_SIDE, bare, lastOf, resolve, shaped, text, turnedBy } from './files.js'
 import { DEFINED, NAMED } from './items.js'
+import { SHADERS } from './shaders.js'
 import { moved as shifted } from './shapes.js'
 import { LID, TURNS, UPRIGHT, modelOf, packed, turnsOf, wayOf } from './shown.js'
 import { AXIS, PLACES, UV, alphaOf, facing, leaning, lock, locks, strange, texture, turned } from './states.js'
@@ -88,6 +89,13 @@ function leafy (jar, { model, x = 0 }, picture) {
 const flat = protocol => protocol < 393 || protocol >= DISPLAYS ? 0 : protocol < 477 ? LEANS_BACK : FLAT_X
 // What `turnedBy` leaves out of the model of `parts`, or does to it.
 const worn = (files, parts) => (parts.some(p => p.once) ? ONE_SIDE : 0) + (parts.some(p => resolve(files.newest, p.model).elements?.some(isLeaf)) ? flat(files.protocol) : 0)
+
+// Whether `part` has `picture` only where a block draws it without shade, whichever way it looks: a leaf, a torch or a chain.
+function shadeless (jar, { model }, picture) {
+  const { textures, elements = [] } = resolve(jar, model)
+  const its = elements.filter(e => Object.values(e.faces).some(f => texture(textures, f.texture) === picture))
+  return its.length > 0 && its.every(e => e.shade === false)
+}
 
 // Whether the picture `name` moves. Beside one that doesn't may lie a file that says how it looks from afar.
 const moves = (jar, name) => jar.has(`textures/${name}.png.mcmeta`) && !!jar.json(`textures/${name}.png.mcmeta`).animation
@@ -542,8 +550,10 @@ export function onHead ({ protocol }, side = 0, spin = 0) {
 function picked (files, part, picture) {
   const { model, paint: color, once } = part
   const { textures, ...rest } = resolve(files.newest, model)
-  const bright = (once || dims(files.protocol)) && leafy(files.newest, part, picture) && !moves(files.newest, bare(picture))
   const painted = color && [...gray({ textures, ...rest })].some(key => texture(textures, `#${key}`) === picture)
+  // From 1.17 on the pack says which pictures have no shade (shaders.js). Before that, and for one that is painted, a leaf gets a brighter one.
+  const lights = !painted && files.protocol >= SHADERS && files.protocol < DISPLAYS ? shadeless : (once || dims(files.protocol)) && leafy
+  const bright = lights && lights(files.newest, part, picture) && !moves(files.newest, bare(picture))
   if (painted || bright) return paint(files, bare(picture), painted && color, bright)
   files.texture(picture)
   return picture

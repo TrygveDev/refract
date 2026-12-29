@@ -23,7 +23,7 @@ pub struct Hidden {
     pub runs: List<i32> = []
     /// Whether worn copper armor does: the list of the pictures of trims is the server's, and there is one pack.
     pub trims: bool = false
-    /// Whether that goes for spectators where armor stands show the newer blocks: the picture of those is the server's.
+    /// Whether that goes for spectators where armor stands show the newer blocks: the picture of those, or how a ghost is drawn, is the server's.
     pub stands: bool = false
 }
 

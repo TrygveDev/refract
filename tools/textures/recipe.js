@@ -56,7 +56,8 @@ const BATCH_BYTES = 110_000
 /** How many batches the plugin has numbers for (`making.calx`). */
 const MOST_BATCHES = 2047
 
-const textOf = json => JSON.stringify(json) + '\n'
+// What isn't JSON is a text as it is.
+const textOf = json => typeof json === 'string' ? json : JSON.stringify(json) + '\n'
 /** What is the same for two files that one change makes: all models of a mob's parts come out of one, a line each, and all colors of a picture that is laid out closer. */
 export const keyOf = f => JSON.stringify(f.kind === 7 || f.kind === 13 ? { ...f, part: undefined } : f)
 
