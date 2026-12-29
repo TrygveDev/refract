@@ -13,8 +13,9 @@
 /// has a font for, and lines through or under letters, which the game draws where letters usually are. And so does the one the player writes on, as the game's editor draws the sign as it is.
 module steps.s777_778.hanging
 
-import gen.looks.{FEWER, LETTERS, WIDTHS}
+import gen.looks.{FEWER, WIDTHS}
 import std.nbt.{Tag}
+import types.letters.{place_of}
 import wire.{Position}
 
 /// A sign that hangs and one that stands in 26.4's `block_entity_type` (registry report).
@@ -292,25 +293,6 @@ fn can_say(words: String, client: i32) -> bool {
 }
 
 fn is_off(v: Tag) -> bool { return if let Tag.Byte(n) = v { n == 0 } else { false } }
-
-// Which of the letters one is, or of those the games before 1.16 have too (`fewer`), if it is any.
-fn place_of(fewer: bool, letter: i32) -> i32? {
-    // Nearly all are in the first run.
-    let most = run_at(fewer, 0usize)
-    if letter >= most.0 and letter <= most.1 { return some(letter - most.0) }
-    let count = if fewer { FEWER.len() } else { LETTERS.len() }
-    var (low, high) = (0usize, count)
-    while low < high {
-        let middle = (low + high) / 2usize
-        if run_at(fewer, middle).1 < letter { low = middle + 1usize } else { high = middle }
-    }
-    if low == count { return none }
-    let (first, _, before) = run_at(fewer, low)
-    return if letter < first { none } else { some(before + letter - first) }
-}
-
-// One run of a table. A slice of one would be a copy of all of it.
-fn run_at(fewer: bool, i: usize) -> (i32, i32, i32) { return if fewer { FEWER[i] } else { LETTERS[i] } }
 
 /// How wide a line of a sign that hangs may be on 1.19.3 and 1.19.4, and from 1.20 on (`ROOM` in tools/textures/signs.js).
 const ROOM: (i32, i32) = (50, 60)

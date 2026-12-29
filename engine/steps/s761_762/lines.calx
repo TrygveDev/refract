@@ -5,7 +5,9 @@
 module steps.s761_762.lines
 
 import std.json.{Json, parse}
-import types.letters.{WORD_WIDTH, advance_of}
+import steps.s761_762.printed.{Ink, Print, USUAL, has_shadow, line as print_line, width_of as width_in_ink}
+import types.letters.{WORD_WIDTH, advance_of, exact_advance_of}
+import types.named_colors.{NAMES, rgb_of}
 
 /// How the lines of a text stand together (`Display.TextDisplay.getAlign` and `TextDisplayRenderer.submitInner`, 26.4.1 jar): in the middle, all from the left or all up to the right, and whether there is a box behind them.
 pub enum Side {
@@ -17,6 +19,8 @@ pub enum Side {
 pub struct Layout {
     pub side: Side = Side.Middle
     pub boxed: bool = true
+    /// How large it is and what else the pack has fonts for (`printed`), if the client has that.
+    pub print: Print = Print {}
 }
 
 /// How wide a space is, and a bold one.
@@ -54,7 +58,10 @@ struct Text {
 /// nothing to see is empty. `joined`: all of it in one line instead.
 ///
 /// A game gives each name a box of its own and has it in the middle. So where there are more lines, they get spaces beside them until all are as wide as each other (`beside`).
-pub fn lines(text: String, width: i32, joined: bool, layout: Layout = Layout {}) -> List<String> {
+pub fn lines(text: String, width: i32, joined: bool, layout: Layout = Layout {}) -> List<String> { return laid(text, width, joined, layout).0 }
+
+/// The same, with the size it is written in (`printed.USUAL`), which isn't the one asked for where the pack doesn't have all letters.
+pub fn laid(text: String, width: i32, joined: bool, layout: Layout) -> (List<String>, i32) {
     let tree = match parse(text.copy()) {
         ok(value) => value,
         err(_) => Json.Str(text.copy()),
@@ -69,7 +76,7 @@ pub fn lines(text: String, width: i32, joined: bool, layout: Layout = Layout {})
             }
         }
         out.push(line(all, 0usize, all.letters.len()))
-        return out
+        return (out, USUAL)
     }
     var parts = List<(usize, usize)>()
     var start = 0usize
@@ -82,10 +89,101 @@ pub fn lines(text: String, width: i32, joined: bool, layout: Layout = Layout {})
         let ch = all.letters[end].ch
         start = if ch == '\n' or ch == ' ' { end + 1usize } else { end }
     }
+    if not layout.print.is_usual() { if let done = in_print(all, parts, layout) { return done } }
     let pads = if parts.len() > 1usize and (layout.boxed or layout.side != Side.Middle) { beside(all, parts, layout) } else { none }
     for i in 0usize..parts.len() {
         let (from, to) = parts[i]
         out.push(line(all, from, to, if let of = pads { of[i] } else { (0, 0) }, layout.boxed))
+    }
+    return (out, USUAL)
+}
+
+// The lines in the fonts of the pack, and in which size. None if the client fills something in itself, or a plugin has a font of its own, so that nobody knows how wide it is, or if there is no need for them.
+fn in_print(all: Text, parts: List<(usize, usize)>, layout: Layout) -> (List<String>, i32)? {
+    var rows = List<List<(rune, Ink)>>()
+    for (start, end) in parts {
+        let row = inked(all, start, end) else return none
+        rows.push(row)
+    }
+    // Letters that the pack doesn't have are only in the game's own font.
+    let there = not rows.any(|row| row.any(|one| exact_advance_of(one.0) == none))
+    let how = if there { Print { size: layout.print.size, shaded: layout.print.shaded and has_shadow(layout.print.size), box: layout.print.box } } else { Print { box: layout.print.box } }
+    if how.is_usual() { return none }
+    let lengths = rows.map(|row| {
+        var sum = 0
+        for (ch, ink) in row { sum += width_in_ink(ch, ink) }
+        sum
+    })
+    var most = 0
+    for one in lengths { most = most.max(one) }
+    // The box begins a dot before the letters and ends where the longest line does, which has one behind its last letter (`TextDisplayRenderer.submitInner`, 26.4.1 jar).
+    let left = -(most / 2)
+    var out = List<String>()
+    for (i, row) in rows.enumerate() {
+        let aside = match layout.side {
+            Side.Left => 0.0,
+            Side.Right => f64(most - lengths[i]),
+            Side.Middle => f64(most) / 2.0 - f64(lengths[i]) / 2.0,
+        }
+        out.push(print_line(row, how, f64(left + 1) + aside, (left, left + most + 1), i + 1usize == rows.len()))
+    }
+    return some((out, how.size))
+}
+
+// Letters `start` to `end` with how each looks, or nothing if the client fills one in or it is in a font of a plugin's.
+fn inked(all: Text, start: usize, end: usize) -> List<(rune, Ink)>? {
+    var out = List<(rune, Ink)>()
+    if start == end { return some(out) }
+    var piece = all.letters[start].piece
+    var bare_ink = Ink {}
+    if let its = ink_of(all.pieces[piece]) { bare_ink = its } else { return none }
+    var ink = bare_ink
+    for code in codes_before(all, start).runes() { ink = after(ink, code, bare_ink) }
+    var i = start
+    while i < end {
+        let letter = all.letters[i]
+        if letter.piece != piece {
+            piece = letter.piece
+            if let its = ink_of(all.pieces[piece]) { bare_ink = its } else { return none }
+            ink = bare_ink
+        }
+        if starts_code(all, i) {
+            ink = after(ink, all.letters[i + 1usize].ch, bare_ink)
+            i += 2usize
+            continue
+        }
+        out.push((letter.ch, ink))
+        i += 1usize
+    }
+    return some(out)
+}
+
+// How the letters of a piece look, if it is nothing the client fills in and in the game's own font.
+fn ink_of(piece: Piece) -> Ink? {
+    if piece.filled_in != none or piece.style.contains("font") { return none }
+    var color = -1
+    if let value = piece.style.find("color") { if let Json.Str(name) = value { color = rgb_of(name) ?? -1 } }
+    return some(Ink { color: color, bold: has(piece, "bold"), italic: has(piece, "italic"), underlined: has(piece, "underlined"), strikethrough: has(piece, "strikethrough"), obfuscated: has(piece, "obfuscated") })
+}
+
+fn has(piece: Piece, key: str) -> bool { return if let value = piece.style.find(key) { value.as_bool() == some(true) } else { false } }
+
+// The codes of colors, as many as there are names.
+const DIGITS: str = "0123456789abcdef0123456789ABCDEF"
+
+// `ink` behind a `§` with `code`: a color ends the rest, and an `r` leaves how the piece looks by itself, which is `alone` (`Style.applyLegacyFormat`, 1.19.4 jar).
+fn after(ink: Ink, code: rune, alone: Ink) -> Ink {
+    var out = ink
+    match code {
+        'k' | 'K' => out.obfuscated = true,
+        'l' | 'L' => out.bold = true,
+        'm' | 'M' => out.strikethrough = true,
+        'n' | 'N' => out.underlined = true,
+        'o' | 'O' => out.italic = true,
+        'r' | 'R' => out = alone,
+        _ => {
+            for (i, one) in DIGITS.runes().enumerate() { if one == code { out = Ink { color: rgb_of(String(NAMES[i % NAMES.len()])) ?? -1 } } }
+        },
     }
     return out
 }
