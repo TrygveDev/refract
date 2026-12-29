@@ -1131,7 +1131,10 @@ export async function runTextures ({ protocol, task, plugin, packPlugin, calcite
   }
   const joined = protocol < 765 ? await withJoined() : 0
   const beside = packPlugin ? await withPlugin() : 0
-  report.ok = report.runs.length === (looksIntoOwn(pack) ? 8 : 7) + joined + beside && report.runs.every(r => r.problems.length === 0)
+  // The usual look, each answer, and a server with a pack of its own, which is there a second time where Refract looks into it.
+  const visited = 1 + answers.length + (looksIntoOwn(pack) ? 2 : 1) + joined + beside
+  if (report.runs.length !== visited) report.error = `${report.runs.length} visits, expected ${visited}`
+  report.ok = !report.error && report.runs.every(r => r.problems.length === 0)
   return report
 
   // What a pack that isn't Refract's changes: an item that lends its look, and a block that lends a state. With it, what of Refract's keeps its usual
