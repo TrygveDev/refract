@@ -59,23 +59,23 @@ const ITEM_SEEN: f32 = 0.25
 const SPARK_SEEN: f32 = 0.5
 
 /// In how many ticks an item is as large as it gets, how far it turns in each, how often the client is told, how long that takes there, and the most it may be told at once.
-const GROWS: f64 = 50.0
-const TURNS: f64 = 40.0
+pub const GROWS: f64 = 50.0
+pub const TURNS: f64 = 40.0
 const EVERY: i64 = 2
 const GOES: i32 = 3
 const MOST_AT_ONCE: i64 = 3
 
 /// Where the first and the second of two are, seen from the middle.
-const FIRST: Vec = Vec { z: -0.0234 }
-const SECOND: Vec = Vec { x: 0.0233, y: -0.0101, z: 0.0234 }
+pub const FIRST: Vec = Vec { z: -0.0234 }
+pub const SECOND: Vec = Vec { x: 0.0233, y: -0.0101, z: 0.0234 }
 
 /// The squares: how often some come, how far around, how long the shortest flight is and how much longer some are, and the colors they begin and end with.
-const SPARKS_EVERY: i64 = 5
+pub const SPARKS_EVERY: i64 = 5
 const AROUND: f64 = 0.4
 const FLIGHT: i32 = 25
 const LONGER: f64 = 5.0
-const BLUE: i32 = -12210434
-const WHITE: i32 = -1
+pub const BLUE: i32 = -12210434
+pub const WHITE: i32 = -1
 /// A game must have drawn a square before it can move it. A tick isn't enough for that on a connection that isn't even.
 const RESTS: i64 = 2
 /// The most there are, for a server where a plugin makes many spawners.
@@ -87,7 +87,7 @@ const HIGH: f64 = 0.275
 const ASIDE: f64 = 0.0125
 
 /// How high the player's eyes are.
-const EYES: f64 = 1.62
+pub const EYES: f64 = 1.62
 
 /// The IDs of the displays that are the step's own, below those of `steps.s772_773`.
 const FIRST_ID: i32 = -939524096
@@ -249,21 +249,12 @@ impl Spawners {
 
     // A new square around `at`.
     fn spark(mut self, at: Vec, now: i64) -> Spark {
-        let from = Vec { x: self.away(), y: self.away(), z: self.away() }
+        let (from, large, takes) = begins(mut self.chance)
         let (x, y, z) = (self.eye.x - at.x - from.x, self.eye.y - at.y - from.y, self.eye.z - at.z - from.z)
         let far = (x * x + y * y + z * z).sqrt().max(0.001)
         // Its front looks ahead (z) when it isn't turned.
         let stands = after(around(1, atan2(x, z)), around(0, 0.0 - asin(y / far)))
-        // The picture is 16 dots wide, of which the square in the middle has 2 (`FlyStraightTowardsParticle`, 26.4.1 jar).
-        let half = 0.1 * (f64(self.chance.roll()) * 0.5 + 0.2) * (3.0 + 2.0 * f64(self.chance.roll()))
-        let takes = FLIGHT + i32.saturate((f64(self.chance.roll()) * LONGER).floor())
-        return Spark { id: self.new_id(), at: at, from: from, stands: stands, size: half * 2.0 * 2.0 / 16.0, came: now, takes: takes }
-    }
-
-    // How far away one begins along an axis: the difference of two rolls that are mostly near the middle, which is one that is so by the root of two more.
-    fn away(mut self) -> f64 {
-        let (one, other) = (f64(self.chance.roll()), f64(self.chance.roll()))
-        return AROUND * (0.0 - 4.0 * log(1.0 - one)).sqrt() * cos(2.0 * PI * other)
+        return Spark { id: self.new_id(), at: at, from: from, stands: stands, size: large, came: now, takes: takes }
     }
 
     /// Whether the host is to come back, at tick `now`. If it has just come, `last` is whether that was the last time. It has been asked then.
@@ -279,6 +270,21 @@ impl Spawners {
         self.asked_at = some(now)
         return true
     }
+}
+
+/// A square that comes: where it begins, seen from where it flies to, how large it is, and how many ticks it takes.
+pub fn begins(chance: mut Chance) -> (Vec, f64, i32) {
+    let from = Vec { x: away(mut chance), y: away(mut chance), z: away(mut chance) }
+    // The picture is 16 dots wide, of which the square in the middle has 2 (`FlyStraightTowardsParticle`, 26.4.1 jar).
+    let half = 0.1 * (f64(chance.roll()) * 0.5 + 0.2) * (3.0 + 2.0 * f64(chance.roll()))
+    let takes = FLIGHT + i32.saturate((f64(chance.roll()) * LONGER).floor())
+    return (from, half * 2.0 * 2.0 / 16.0, takes)
+}
+
+// How far away one begins along an axis: the difference of two rolls that are mostly near the middle, which is one that is so by the root of two more.
+fn away(chance: mut Chance) -> f64 {
+    let (one, other) = (f64(chance.roll()), f64(chance.roll()))
+    return AROUND * (0.0 - 4.0 * log(1.0 - one)).sqrt() * cos(2.0 * PI * other)
 }
 
 impl Spark {
