@@ -111,6 +111,17 @@ test('a block moves to another carrier to make room, but not to one much worse',
   assert.deepEqual(on('stone', 404), [['mud', 'target']])
 })
 
+test('what is gone at one click and what is not change places if each has the other\'s, from 1.13 on', () => {
+  // The first comes to what sounds like it, and for the second only the other is left.
+  const tnt = { class: 'TntBlock', states: { unstable: ['false', 'true'] }, look: () => 'tnt', is: () => is({ hard: 0 }) }
+  const { spare } = spareOf(game({ target: { ...TARGET, states: { power: ['0', '1'] }, sound: 'grass', is: () => is({ hard: 0.2 }) }, tnt }))
+  const both = [['resin', 0], ['moss', 0.1]].map(([name, hard]) => block(name, [look({ name, is: is({ hard }) })], { sound: 'grass' }))
+  const on = (spare, protocol) => match(both, spare, () => now, protocol).shown.map(s => [s.block.name, s.looks[0].carrier.block])
+  for (const protocol of [404, 754]) assert.deepEqual(on(spare, protocol), [['resin', 'tnt'], ['moss', 'target']])
+  // Not with what light falls through.
+  assert.deepEqual(on(spare.map(s => s.block === 'tnt' ? { ...s, is: { ...s.is, solid: false } } : s), 754), [['resin', 'target'], ['moss', 'tnt']])
+})
+
 test('what lies on any side shows fewer of them where there is no room for all', () => {
   const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
   const looks = Array.from({ length: 64 }, (_, n) => Object.fromEntries(SIDES.map((s, i) => [s, String(!!(n >> i & 1))]))).map((props, i) => look({ name: SIDES.filter(s => props[s] === 'true').join() || 'none', props, states: [i] }))
