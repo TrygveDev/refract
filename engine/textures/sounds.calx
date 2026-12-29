@@ -28,6 +28,7 @@ module textures.sounds
 import gen.sounds.{SOUNDS}
 import std.bytes.{hex}
 import std.json.{Json, parse}
+import std.zlib.{crc32}
 import textures.subtitles.{subtitle}
 import wire.{MAX_STRING, Reader, Uuid, WireError}
 import words.lookup.{Known, find}
@@ -96,6 +97,9 @@ fn has(bits: usize, n: usize) -> bool {
 fn bytes_for(bits: usize) -> usize {
     return (bits + 7) / 8
 }
+
+/// A number that is another one as soon as a sound is, or which game gets it.
+pub fn data_mark() -> u32 { return crc32(SOUNDS.to_list()) }
 
 /// Where the host serves the pack with a client's newer sounds. A client that holds one pack of a server's has Refract's textures in it too.
 pub struct Served {

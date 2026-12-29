@@ -226,6 +226,19 @@ That takes [a game that keeps its pack](ARCHITECTURE.md#the-plugin). In a run a 
 1.18.2 on these machines, which draw without a graphics card and run two games at once. 1.18.2 answered after 32 seconds, and as Refract waits for 30 it lost its newer textures. 1.15.2 got only 1.1 blocks far
 in the time the others walk 5.
 
+## Through an update
+
+```sh
+gh workflow run real-client.yml -f ref=v0.4.0 -f versions=1.20.4 -f control=false     # gives a run with the older build
+gh workflow run real-client.yml -f versions=1.20.4,1.21.4,1.12.2 -f control=false -f scenario=tests/harness/scenes/update-from-older.json -f pack=sounds -f against=<that run>
+```
+
+The server begins with the older Refract, and the player sees newer blocks, boats and mobs. Then the owner puts this build in its place and restarts it with the player still there. They have to get the newer textures without an
+error, look at the same things again, and join once more. What the older one did wrong before that is in the report under `older` and doesn't count. With `pack=own` the server has a pack of its own too.
+`update-from-older-discs.json` does the same with a jukebox on 1.20.4 and 1.21.4, where the largest discs come after the player has joined again.
+To see an owner go back, build with `ref=v0.4.0` and give the newer run as `against`. A restart in place hands on all that a plugin keeps in memory and the packs it serves, so a
+stop and a start don't show what this does ([what a restart in place hands on](ARCHITECTURE.md#what-a-restart-in-place-hands-on)).
+
 ## Scenes
 
 The `evening-` scenes play what a player does on a first evening, and [EVENINGS](EVENINGS.md) has what was wrong in them.
@@ -289,7 +302,7 @@ where that is `0 -60 0`. The world is flat unless the scene says otherwise, and 
 | `{"hears": "entity.sniffer.hurt"}` | Fails unless the game's log says within five seconds (`"within"`: milliseconds) that it played what the newest game plays for that sound, since the last step that could make one. With `"times": 1` it listens for a second more and fails if the sound came twice: a game that plays something by itself must not be told as well. A list of sounds is for one that older games have another recording for: any of them will do. `tests/harness/scenes/pack-sounds.json` with `pack=own` plays two sounds out of a server's pack. |
 | `{"packs": 3, "within": 90000, "then": 8000}` | Waits until the game has asked for that many of Refract's packs since it was started, for `within` ms, and then `then` ms more. Fails if it asks for more, or loads its things again meanwhile. With `"late": 200` the player gets a line of chat every 200 ms, and the notes say how late they were, before the pack was asked for and from then on. `largest-discs.json` with `pack=sounds` uses it. |
 | `{"restart": 1}` | Restarts the server in place, as the owner's `restart` does on Linux, and waits until the player is back in the game. |
-| `{"update": 1}` | Puts this build in the place of the older one the server began with (`against`), restarts it in place, and waits until the new packs are made. `update-from-older.json` with `pack=sounds` uses it, and a run with `ref=v0.4.0` has that release's build. |
+| `{"update": 1}` | Puts this build in the place of the older one the server began with (`against`), restarts it in place as the owner's `restart` does on Linux, and waits until the new packs are made and the player who is still there has fetched the textures ([below](#through-an-update)). |
 | `{"forget": "downloads"}` | Deletes that folder of the game's: from 1.20.3 on `downloads` has the packs it has fetched. |
 | `{"expect": "block 2 -60 0 minecraft:air"}` | Asks the server `execute if ...` and fails if it says no. |
 
@@ -322,6 +335,10 @@ The session folders are `refract` and, for Mojang's own server, `control`.
 | `report.json` | Checks, times, warnings, crash reports and translation faults. `stages` says how long the server, the display, the start of the game, the scenes and the end took, and `summary.md` has that as one line, with the five longest checks and how much of each was a fixed wait |
 | `server-*.txt` | The server's crash reports, with the ones it writes when the plugin runs over its time budget |
 | `windows.txt` | Only after a failure: the windows on the display |
+| `join-that-hangs.txt` | Only when a player never got in: how many bytes came from the game and from the server on each connection. `client.log` then has what each thread of the game was doing |
+
+On Linux, 1.13 to 1.13.2 can stand still at a join until the mouse moves, on Mojang's own server too. After 5 seconds without a byte from the
+game the harness moves it. The job's log then has a line with `a join stood still`, and `stoodStill` in `report.json` counts them.
 
 With `pack`, the check `pack: ...` in `report.json` says how many questions there were and how many
 milliseconds after each yes the game had loaded the pack (`loadedMs`). The scene starts after that.

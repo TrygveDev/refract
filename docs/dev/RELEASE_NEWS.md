@@ -10,6 +10,7 @@ Record later changes here when the pull request title alone would miss something
 Before the next release, move those details into its release files. Remove each line once you have covered it.
 
 - **On 1.8, the pack warning now tells you to create the folder first.** On 1.19.2 and older, the chat warning tells you which version to use when the server requires signed chat.
+- **You can put a newer Refract in place and type `restart` with players on the server.** From 0.4.0 on, Refract used what the older version had left in memory. Players could be disconnected, or miss the newer textures until they rejoined. Now each version starts clean, and players who stay get the new textures as soon as they are ready.
 - **If a pack download stops, you get one more chance to download it.** Previously you saw stand-ins until you rejoined. Minecraft 1.21.3 sometimes drops a download on its own.
 - **On 1.13 to 1.16.5, an interrupted download no longer covers the screen** when the server has its own pack. Previously, “Downloading file” stayed on screen until you rejoined. On 1.17 to 1.20.2, the game sometimes asked to continue without a pack you already had. That question now closes on its own.
 - **On 1.9 to 1.20.2, the pack with newer sounds also retries if the download stops early.** Previously you heard the newer sounds only after you rejoined.

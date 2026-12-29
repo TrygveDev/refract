@@ -83,6 +83,8 @@ scenarios. Linux only. Writes logs, screenshots, report.json and summary.md to -
   --slot <n>            picks the ports, default 100`
 
 const NAME = 'RefractReal'
+/** How many ms a join may stand still, with not a byte from the game, before the mouse moves. */
+const STANDS_STILL = 5000
 
 const minorOf = (version) => {
   const [major, minor] = version.split('.').map(Number)
@@ -259,11 +261,29 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     const left = new RegExp(`${name}.* lost connection: `)
     // Where this visit begins in the two logs. A player can leave and join again.
     let since = { client: 0, server: 0 }
+    // For whoever wonders later why somebody never got in: where the game stands, and what came through its door.
+    const stuck = async (at) => {
+      const told = gate.told(at)
+      fs.appendFileSync(path.join(out, 'join-that-hangs.txt'), `${new Date().toISOString()}: not in. What each thread does stands in client.log, from line ${client.lines.length + 1}.\n${told.join('\n') || 'The game has not come to the door.'}\n`)
+      await client.threads()
+    }
+    // Not before the join has stood still for a while, and with a line each time, so that one can count how often it does (client.js).
+    let moved = 0
+    const moveOn = (at) => {
+      if (Date.now() - moved < STANDS_STILL || !gate.silent(at, STANDS_STILL) || !client.moveOn()) return
+      moved = Date.now()
+      report.stoodStill = (report.stoodStill ?? 0) + 1
+      log(`a join stood still for ${STANDS_STILL / 1000} s ${kind === 'calcite' ? 'with Refract' : 'on Mojang\'s own server'}, so the mouse moves: number ${report.stoodStill} of this visit`)
+    }
     const gaveUp = () => client.lines.slice(since.client).find(l => REFUSED.test(l)) ?? server.lines.slice(since.server).find(l => left.test(l))
     while (!server.lines.some(l => joined.test(l))) {
       if (!client.alive() && !starting) throw new Error('the client ended before it joined')
       if (gaveUp()) throw new Error(`the client did not get in: ${gaveUp().slice(0, 400)}`)
-      if (Date.now() - began > 300000) throw new Error('the client did not join within 5 minutes')
+      if (Date.now() - began > 300000) {
+        await stuck(began)
+        throw new Error('the client did not join within 5 minutes')
+      }
+      moveOn(began)
       await sleep(200)
     }
     if (pack) {
@@ -364,6 +384,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       // server would do too, but a game that draws slowly may not take it as one.
       const taken = () => client.lines.slice(since.client).some(connects)
       const half = size.height / GUI_SCALE / 2
+      const clicks = Date.now()
       for (let n = 0; n < 6 && !taken(); n++) {
         if (n) log('the game took no click on the server, so once more')
         await player.clickAt(fromMiddle(display, [0, 54 - half]))
@@ -377,7 +398,11 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
         await server.waitFor(OWN_SENT, 60000, since.server)
         await reply()
       }
-      await server.waitFor(joined, 60000, since.server)
+      const watch = setInterval(() => moveOn(clicks), 500)
+      await server.waitFor(joined, 60000, since.server).catch(async e => {
+        await stuck(clicks)
+        throw e
+      }).finally(() => clearInterval(watch))
       heard?.()
       if (asks && !want.early) await reply()
       await hears()
@@ -449,14 +474,22 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       await sleep(1500)
       return took
     }
-    // The owner puts this build in the place of the older one the server began with, and restarts. Then its packs are made, those for this player's game too.
+    // The owner puts this build in the place of the older one the server began with, and restarts. Its packs are made then, and the player who is still there gets
+    // the textures at once, and the sounds when they join again.
     player.throughUpdate = async () => {
-      const from = server.lines.length
+      const [from, had] = [server.lines.length, gate.packs.length]
+      const fetched = () => gate.packs.length > had
+      // What the older one did wrong until now is no fault of this build's. The report has it beside.
+      report.older = { crashes: server.crashes().map(file => path.basename(file)), size: fs.statSync(serverLog).size }
       fs.copyFileSync(newer, path.join(dir, 'plugins', 'refract.calcite'))
       const took = await player.throughRestart()
       await server.waitFor(READY, 120000, from)
-      if (heard) await server.waitFor(SOUNDS_MADE, 120000, from)
+      if (heard) await server.waitFor(want.own === 0 ? SOUNDS_WITH_OWN : SOUNDS_MADE, 120000, from)
       if (heard && largestDiscs(version).length) await server.waitFor(DISCS_MADE, 120000, from)
+      // Up to 1.16.5 the game asks once more, in the world. Later ones know the answer.
+      if (pack && !await within(10000, fetched)) await reply()
+      if (pack && !fetched()) throw new Error('the player who stayed has fetched none of the newer packs')
+      await sleep(8000)
       return took
     }
     // In again after the game has given up: whether that works, or the player is thrown out once more.
@@ -498,7 +531,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     stage('the server, until it has stopped')
     await crowd?.stop().catch(e => log(`the others: ${e.message}`))
     await gate?.stop()
-    for (const file of server?.crashes() ?? []) {
+    for (const file of (server?.crashes() ?? []).filter(file => !report.older?.crashes.includes(path.basename(file)))) {
       report.crashes.push(`server: ${path.basename(file)}`)
       fs.copyFileSync(file, path.join(out, `server-${path.basename(file).replace(/\.\w+$/, '')}.txt`))
     }
@@ -545,7 +578,10 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
 
 /** What the server's log says of the player, and with it whether all was well. `elsewhere` is the log of another server they were on. */
 function judge (report, serverText, name, out, elsewhere = '') {
-  report.faults = [...translationFaults(serverText), ...translationFaults(elsewhere)]
+  // A server that was updated begins with an older build.
+  const at = report.older?.size ?? 0
+  if (at) report.older.faults = translationFaults(Buffer.from(serverText).subarray(0, at).toString())
+  report.faults = [...translationFaults(Buffer.from(serverText).subarray(at).toString()), ...translationFaults(elsewhere)]
   // The last time they were in.
   report.cleanLeave = leftCleanly(serverText.slice(Math.max(0, serverText.lastIndexOf(` ${name}[`))), name)
   const whole = !report.error && !report.crashes.length && !report.faults.length && (report.server === 'vanilla' || report.cleanLeave)

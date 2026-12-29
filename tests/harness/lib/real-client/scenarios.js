@@ -374,6 +374,7 @@ async function play (t, steps) {
         case 'type': display.type(step.type); await t.sleep(300); break
         case 'chat': await t.clickInChat(step.chat); break
         case 'question': await t.question(); break
+        case 'update': notes.ms = await t.throughUpdate(); break
         case 'rejoin': for (let n = 0; n < step.rejoin; n++) await t.leaveAndJoin(); break
         case 'return':
           expect(t.isOut(), 'the player was not thrown out')

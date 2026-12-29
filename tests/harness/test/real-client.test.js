@@ -192,6 +192,11 @@ test('what the sound engine says by itself at a change of world is let through, 
   for (const [lines, version] of [[[start(2), start(6), ...pair(2)], '1.13.1'], [pair(6), '1.13.1'], [[start(6), ...pair(6)], '1.12.2']]) {
     assert.deepEqual(withoutSoundEngine(lines, left, version).kept, lines)
   }
+  // And it says it right before it goes to a server, however long ago it left the last one. Two seconds before or a second after, it is an error.
+  const joins = (s) => `[13:08:0${s}] [Client thread/INFO]: Connecting to 127.0.0.1, 25570`
+  const said = pair(6).map(l => l.replace('13:07:59', '13:08:04'))
+  for (const s of [4, 5]) assert.deepEqual(withoutSoundEngine([start(6), ...said, joins(s)], left, '1.13.2').kept, [start(6), joins(s)])
+  for (const s of [3, 6]) assert.deepEqual(withoutSoundEngine([start(6), ...said, joins(s)], left, '1.13.2').kept, [start(6), ...said, joins(s)])
 })
 
 test('an item drawn a frame before the game knows what it is is let through, and one that waits longer is not', () => {
@@ -386,6 +391,20 @@ test('the gate holds the client until it opens, then passes bytes both ways', as
   const answer = new Promise(resolve => second.once('data', d => resolve(String(d))))
   second.write('again')
   assert.equal(await answer, '>again')
+  // What is kept of a game that doesn't get in.
+  client.destroy()
+  await until(() => gate.told()[0].endsWith('is gone, and 6 from the server, which is gone'))
+  const [first, later] = gate.told()
+  assert.match(first, /^\d{4}-\d\d-\d\dT[\d:.]+Z: 5 bytes from the game, which is gone/)
+  assert.match(later, /: 5 bytes from the game, which is there, and 6 from the server, which is there$/)
+  assert.deepEqual(gate.told(Date.now() + 1000), [])
+  // One that stands at the open door without a word, until it says one.
+  assert.equal(gate.silent(0, 0), false)
+  const third = net.connect({ port: gate.port, host: '127.0.0.1' })
+  await until(() => gate.silent(0, 50))
+  assert.equal(gate.silent(0, 60000), false)
+  third.write('hello')
+  await until(() => !gate.silent(0, 50))
 })
 
 test('a game that reads slowly gets a pack to its last byte, though the server has hung up', async (t) => {

@@ -79,14 +79,19 @@ export function lineOf (text) {
 
 export async function startGate ({ port, to, latencyMs = 0, mbit = 0, open = async () => {}, losePacks = false, breaks = null, packs = [], road = { free: 0 } }) {
   const sockets = new Set()
+  // Every game that knocked, and every pack it fetched, in order.
+  const lines = []
   let opened
   const gate = net.createServer(async (client) => {
     sockets.add(client)
+    const line = { at: new Date(), client, server: null }
+    lines.push(line)
     client.setNoDelay(true)
     client.on('error', () => client.destroy())
     client.pause()
     await (opened ??= open())
     if (client.destroyed) return
+    line.open = Date.now()
     let broken = false
     if (losePacks || breaks) {
       // Paused in the event itself: what came while the door was shut follows in the same breath.
@@ -105,7 +110,7 @@ export async function startGate ({ port, to, latencyMs = 0, mbit = 0, open = asy
       broken = Boolean(asked && breaks(asked[1]))
       client.unshift(first)
     }
-    const server = net.connect({ host: '127.0.0.1', port: to })
+    const server = line.server = net.connect({ host: '127.0.0.1', port: to })
     sockets.add(server)
     server.setNoDelay(true)
     server.on('error', () => client.destroy())
@@ -126,6 +131,14 @@ export async function startGate ({ port, to, latencyMs = 0, mbit = 0, open = asy
     port: gate.address().port,
     packs,
     road,
+    /** The connections since `from`, a line of text for each: what came from the game and from the server, and whether they are still there. */
+    told: (from = 0) => lines.filter(l => l.at >= from).map(({ at, client, server }) =>
+      `${at.toISOString()}: ${client.bytesRead} bytes from the game, which ${client.destroyed ? 'is gone' : 'is there'}, and ${server ? `${server.bytesRead} from the server, which ${server.destroyed ? 'is gone' : 'is there'}` : 'the server was not asked yet'}`),
+    /** Whether the last game that came since `from` has stood at the open door for `ms` and hasn't said a word. */
+    silent (from, ms) {
+      const last = lines.filter(l => l.at >= from).at(-1)
+      return Boolean(last?.open) && Date.now() - last.open >= ms && !last.client.destroyed && !last.client.bytesRead
+    },
     /** Hangs up on everybody. One who still waits at the door is not let in afterwards, however late their leaving shows. */
     hangUp: () => { for (const s of sockets) s.destroy() },
     stop: () => new Promise((resolve) => { for (const s of sockets) s.destroy(); gate.close(resolve) })
