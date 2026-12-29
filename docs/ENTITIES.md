@@ -50,7 +50,7 @@ The stand-in is still there, hidden. Its size determines where your clicks and h
 Two cases work differently.
 
 - An ice ball uses a snowball, or an egg on 1.20.5 to 1.21.3. Both look like the item they carry.
-- A mannequin uses a player with the same skin, gear and pose. From 1.19.4 you also see its name and the line below it in the right place.
+- A mannequin uses a player with the same skin, gear and pose. From 1.9 on you also see its name and the line below it.
 
 | Entity | Shown as itself on |
 |---|---|
@@ -90,7 +90,7 @@ Two cases work differently.
 | Llama | 1.9 to 1.10.2 |
 | Mangrove Boat | 1.9 to 1.18.2 |
 | Mangrove Boat with Chest | 1.9 to 1.18.2 |
-| Mannequin | 1.19.4 to 1.21.8 |
+| Mannequin | 1.9 to 1.21.8 |
 | Nautilus | 1.9 to 1.21.10 |
 | Oak Boat with Chest | 1.9 to 1.18.2 |
 | Ominous Item Spawner | 1.19.4 to 1.20.4 |
@@ -368,7 +368,7 @@ Your game has these entities but cannot show some newer features or behavior.
 | Llama | colour (1.8 to 1.10.2) |
 | Mangrove Boat | shaking over bubbles (1.8 to 1.12.2) |
 | Mangrove Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
-| Mannequin | line below its name (1.8 to 1.16.5) |
+| Mannequin | line below its name (1.8 to 1.8.9) |
 | Nautilus | baby (1.8 to 1.21.1); sitting and tame, armour, saddle (1.8 to 1.21.10) |
 | Oak Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
 | Ominous Item Spawner | growing (1.8 to 1.19.3) |
