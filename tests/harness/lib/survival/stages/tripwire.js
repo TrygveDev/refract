@@ -5,7 +5,7 @@ import { below } from '../../../../../tools/textures/mappings.js'
 import { statesOf } from '../../../../../tools/textures/data.js'
 import { shownOn, stateText } from '../../../../../tools/textures/shown.js'
 import { at, HOME, spot } from '../context.js'
-import { entityData } from '../entities.js'
+import { entityData, listen } from '../entities.js'
 
 const POSTS = [at(-3, 0, 2), at(3, 0, 2)]
 const HOOKS = [at(-2, 0, 2), at(2, 0, 2)]
@@ -156,9 +156,15 @@ async function mushroom (ctx, { both, stay }) {
   await server.setBlock(front, 'air')
 
   await client.select(8)
-  const ms = client.digMs(here)
-  await client.dig(here, { ms })
+  // The server is through with it at the first hit. A game that takes longer for what it has there, as for a trapdoor of iron, is told that it breaks, and any other plays that by itself.
+  const slower = client.digMs(here) > 0
+  const heard = listen(client)
+  const { ms } = await client.hold(here, { enough: () => client.block(here)?.air, patience: 3000 })
   if (!await ctx.until(() => server.hasBlock(here, 'air'), 1500)) ctx.problem(`the shelf mushroom is still there after a dig of ${ms} ms`)
+  await ctx.idle(300)
+  heard.stop()
+  const ends = heard.packets.filter(p => (p.name === 'world_event' && (p.data.effectId ?? p.data.event ?? p.data.type) === 2001) || (/sound/.test(p.name) && JSON.stringify(p.data).includes('shelf_mushroom.break')))
+  if (ends.length !== (slower ? 1 : 0)) ctx.problem(`the client was told ${ends.length} times that the shelf mushroom breaks, and takes ${slower ? 'longer than the server' : 'as long as the server'}`, ctx.packets(/world_event|sound|particles|block_change/))
   if (!await ctx.until(async () => await server.count('shelf_mushroom') === 2 || (await server.drops()).some(d => d.name === 'shelf_mushroom'), 1500)) ctx.problem('the shelf mushroom that was dug left nothing behind')
   await ctx.idle(500)
   if (!client.block(here)?.air) ctx.problem(`the shelf mushroom is dug, and the client shows ${client.block(here)?.name}`)
@@ -176,5 +182,5 @@ async function mushroom (ctx, { both, stay }) {
     for (const dz of [0, 1]) await server.setBlock(at(2, dy, dz), 'air')
   }
   await server.ask('kill @e[type=minecraft:item]')
-  return `a shelf mushroom of age ${age} was dug in ${ms} ms`
+  return `a shelf mushroom of age ${age} was dug in ${ms} ms${slower ? ' as something harder' : ''}`
 }

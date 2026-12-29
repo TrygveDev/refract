@@ -54,7 +54,7 @@ const OF = {
   NoteBlock: 'A note block\'s instrument and signal, for each of its 25 notes',
   DoorBlock: 'Whether a door has a redstone signal (for doors only)',
   WeatheringCopperDoorBlock: 'Whether a copper door has a redstone signal (for doors only)',
-  TrapDoorBlock: 'Whether a trapdoor has a redstone signal (for trapdoors only)',
+  TrapDoorBlock: 'Whether a trapdoor has a redstone signal (for trapdoors, and an iron one for a shelf mushroom)',
   WeatheringCopperTrapDoorBlock: 'Whether a copper trapdoor has a redstone signal (for trapdoors only)',
   FenceGateBlock: 'Whether a fence gate has a redstone signal (for fence gates only)',
   TripWireBlock: 'What touches a tripwire, what it connects to and whether it has been cut',

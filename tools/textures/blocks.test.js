@@ -13,7 +13,7 @@ import { CLIENTS } from './clients.js'
 import { atRest, besideMiddle, factsOf, held, leans, missed } from './facts.js'
 import { nearest } from './far.js'
 import { fewer, least } from './fewer.js'
-import { PAST, match, posts, way } from './match.js'
+import { PAST, hung, match, posts, way } from './match.js'
 import { shownOn } from './shown.js'
 import { dots, locks, partsOf, reach, shapeOf, still } from './states.js'
 import { strangers } from './verify.js'
@@ -123,6 +123,9 @@ test('what lies on any side shows fewer of them where there is no room for all',
   assert.deepEqual([64, 63, 22, 21, 7, 6].map(n => drawn(n)), [[64, false, 0], [22, true, 0], [22, true, 0], [7, true, 0], [7, true, 0], [0, undefined, 1]])
   // A block that comes later goes before the sides nobody needs.
   assert.deepEqual(drawn(64, [block('late', [look({ name: 'late' })])]), [22, true, 0])
+  // Nor does a crop give up an age for those, from 1.19 on.
+  const aged = protocol => match([vein], free(64).map((c, i) => i ? c : { ...c, block: 'carrots', goes: c.is }), () => now, protocol).shown[0].fewer
+  assert.deepEqual([758, 759].map(aged), [false, true])
 })
 
 test('crops lend the ages that look like another, though they are aimed at a little higher', () => {
@@ -159,6 +162,55 @@ test('a post may go on one that is a little thinner, wider or lower, and on noth
   assert.equal(posts(post(5, 0, 11), post(6)), 5 * 16 / 4096)
   assert.equal(posts(post(0), post(0)), undefined)
   assert.equal(posts([...icicle, ...icicle], icicle), undefined)
+})
+
+test('what juts out from a wall goes on an iron trapdoor that is open there, and a newer trapdoor leaves it that if it can', () => {
+  const FLAT = { north: [[0, 0, 13, 16, 16, 16]], south: [[0, 0, 0, 16, 16, 3]] }
+  const DOOR = {
+    class: 'TrapDoorBlock', layer: 'cutout', states: { facing: ['north', 'south'], open: ['true', 'false'], powered: ['true', 'false'], waterlogged: ['true', 'false'] },
+    is: p => { const boxes = p.open === 'true' ? FLAT[p.facing] : [[0, 0, 0, 16, 3, 16]]; return is({ collision: boxes, outline: boxes, solid: false, facing: p.facing, open: p.open }) }
+  }
+  const door = own => ({ ...DOOR, look: p => `${own}_${p.facing}_${p.open}` })
+  const PLANT = { class: 'SugarCaneBlock', layer: 'cutout', states: { age: ['0', '1', '2', '3'] }, look: () => 'cane', is: () => is({ collision: [], outline: [[2, 0, 2, 14, 16, 14]], solid: false, hard: 0 }) }
+  const { spare } = spareOf(game({ iron_trapdoor: door('iron'), oak_trapdoor: door('oak'), sugar_cane: PLANT }))
+  const thin = own => look({ opaque: false, shape: { shape: 'other', veil: 0 }, is: is({ solid: false, ...own }), ...own })
+  const ledge = (name, box) => ({ ...thin({ collision: [box], outline: [box], hard: 0, wall: name }), drawn: name, props: { facing: name } })
+  // One that juts out to the north from a wall in the south, and one the other way around.
+  const mushroom = block('shelf_mushroom', [ledge('north', [1, 8, 6, 15, 11, 16]), ledge('south', [1, 8, 0, 15, 11, 10])])
+  const air = { block: 'sugar_cane', props: {}, is: is({ collision: [], outline: [[2, 0, 2, 14, 16, 14]], solid: false, hard: 0 }), facts: facts(PLANT), wet: false }
+  const newer = block('copper_trapdoor', ['north', 'south'].flatMap(facing => ['true', 'false'].flatMap(open => ['true', 'false'].map(waterlogged => {
+    const its = DOOR.is({ facing, open })
+    return { ...look({ is: its, opaque: false, shape: { shape: 'other', veil: 0 } }), drawn: `copper_${facing}_${open}`, props: { facing, open, waterlogged, powered: 'false' }, wet: waterlogged === 'true' }
+  }))), { class: 'TrapDoorBlock', layer: 'cutout' })
+  newer.alike = true
+  const on = found => Object.fromEntries(found.shown.map(s => [s.block.name, [...new Set(s.looks.map(l => l.carrier.block))].join()]))
+  const stand = l => l.props.open ? { block: 'oak_trapdoor', props: l.props, is: l.is, facts: facts(DOOR), wet: l.wet } : air
+  const alone = match([mushroom], spare, stand, 763)
+  assert.deepEqual(on(alone), { shelf_mushroom: 'iron_trapdoor' })
+  assert.deepEqual(alone.shown[0].looks.map(l => [l.look.props.facing, l.carrier.props.facing, l.carrier.props.open, l.carrier.props.waterlogged]), [['north', 'north', 'true', 'false'], ['south', 'south', 'true', 'false']])
+  // The newer trapdoor comes first and takes the one of iron. With a second kind to lend it goes there.
+  const first = [newer, mushroom]
+  const found = match(first, spare, stand, 763)
+  assert.deepEqual(on(found), { copper_trapdoor: 'iron_trapdoor', shelf_mushroom: 'sugar_cane' })
+  const cane = found.shown[1].looks[0].carrier
+  const all = hung(match(first, spare, stand, 763), spare, stand, 763)
+  assert.deepEqual(on(all), { copper_trapdoor: 'oak_trapdoor', shelf_mushroom: 'iron_trapdoor' })
+  // Each of its looks is where one like it was, and what nobody has any longer is free again.
+  assert.ok(all.shown[0].looks.every(l => ['facing', 'open', 'waterlogged'].every(k => l.look.props[k] === l.carrier.props[k])))
+  const used = all.shown.flatMap(s => s.looks.map(l => l.carrier))
+  assert.deepEqual([new Set(used).size, all.free.length, all.free.includes(cane)], [used.length, spare.length - used.length, true])
+  assert.ok(!all.free.some(c => used.includes(c)))
+  // With none, or with one that a shelf needs, it keeps that one: nothing is to lose its look for the mushroom.
+  const few = spare.filter(c => c.block !== 'oak_trapdoor')
+  const tight = match(first, few, stand, 763)
+  assert.equal(hung(tight, few, stand, 763), tight)
+  const shelf = block('oak_shelf', [{ ...ledge('west', [13, 0, 0, 16, 16, 16]), props: { open: 'true' } }], { class: 'ShelfBlock' })
+  shelf.why = 'code'
+  const beside = match([...first, shelf], spare, stand, 763)
+  assert.equal(hung(beside, spare, stand, 763), beside)
+  // What stands on the ground has no use for it, whatever it takes.
+  const lamp = block('shelf_mushroom', [ledge('up', [1, 0, 1, 15, 8, 15])])
+  assert.notEqual(on(match([lamp], spare, stand, 763)).shelf_mushroom, 'iron_trapdoor')
 })
 
 test('no block that is dark goes on one that shines', () => {

@@ -54,6 +54,8 @@ pub struct Store {
     pub punched: List<Position>
     /// The blocks the client walks into and the server doesn't let it.
     pub obstacles: Obstacles
+    /// Whether the player is in a game mode that takes its time to break a block.
+    pub digs: bool = false
     /// The entity the player rides, or -1 (`clientbound.SetPassengers`).
     pub mount: i32 = -1
     /// Whether the server found the cursor of the last click wrong, and sent it (`serverbound.ContainerClick`).

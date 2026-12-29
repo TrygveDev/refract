@@ -1,0 +1,34 @@
+{
+  "commands": [
+    "time set noon",
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "gamerule random_tick_speed 0",
+    "kill @e[type=!player]",
+    "fill -2 -61 -2 16 -61 8 smooth_stone",
+    "fill -2 -60 5 16 -57 5 stripped_birch_log",
+    "gamemode survival {player}",
+    "clear {player}",
+    "setblock 1 -60 4 decorated_pot",
+    "setblock 4 -60 4 dried_ghast",
+    "setblock 7 -59 4 resin_clump[south=true]",
+    "setblock 10 -61 4 grass_block",
+    "setblock 10 -60 4 azalea",
+    "setblock 13 -60 4 resin_block"
+  ],
+  "steps": [
+    { "stand": [1.5, 0, 1.6], "look": [1.5, 0.5, 4.5] }, { "wait": 2500 }, { "shot": "a pot" },
+    { "record": "a pot is hit once" }, { "left": 60 }, { "hears": "block.decorated_pot.break", "times": 1 }, { "cut": 1 }, { "expect": "block 1 -60 4 air" },
+    { "stand": [4.5, 0, 1.6], "look": [4.5, 0.3, 4.5] }, { "wait": 1000 }, { "shot": "a dried ghast" },
+    { "record": "a dried ghast is hit once" }, { "left": 60 }, { "hears": "block.dried_ghast.break", "times": 1 }, { "cut": 1 }, { "expect": "block 4 -60 4 air" },
+    { "stand": [7.5, 0, 1.6], "look": [7.5, 1.25, 5.0] }, { "wait": 1000 }, { "shot": "a resin clump" },
+    { "record": "a resin clump is hit once" }, { "left": 60 }, { "wait": 1200 }, { "cut": 1 }, { "expect": "block 7 -59 4 air" },
+    { "stand": [10.5, 0, 1.6], "look": [10.5, 0.7, 4.5] }, { "wait": 1000 }, { "shot": "an azalea" },
+    { "record": "an azalea is hit once" }, { "left": 60 }, { "hears": "block.azalea.break", "times": 1 }, { "cut": 1 }, { "expect": "block 10 -60 4 air" },
+    { "stand": [13.5, 0, 1.6], "look": [13.5, 0.5, 4.5] }, { "wait": 1000 }, { "shot": "a block of resin" },
+    { "record": "a block of resin is hit once" }, { "left": 60 }, { "wait": 1200 }, { "cut": 1 }, { "expect": "block 13 -60 4 air" },
+    { "command": "setblock 1 -60 4 decorated_pot" }, { "command": "gamemode creative {player}" },
+    { "stand": [1.5, 0, 1.6], "look": [1.5, 0.5, 4.5] }, { "wait": 1000 }, { "left": 60 }, { "wait": 600 }, { "expect": "block 1 -60 4 air" },
+    { "command": "gamemode survival {player}" }
+  ]
+}
