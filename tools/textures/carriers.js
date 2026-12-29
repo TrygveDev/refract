@@ -20,6 +20,7 @@ import { drawings } from './states.js'
  * `grows`: the states look alike but are aimed at a pixel or two higher or lower.
  * `only`: carries nothing but blocks of the same class, because the client does something with it that only
  *   fits those: a door opens.
+ * `hangs`: one of those that the client does nothing with, and that lies flat on a wall. So it carries what juts out from that wall as well.
  */
 export const FREE = {
   // The note stays, for the color of the note that comes out.
@@ -65,7 +66,8 @@ export const FREE = {
   LecternBlock: { free: ['powered'], clicks: true },
   DoorBlock: { free: ['powered'], only: true },
   WeatheringCopperDoorBlock: { free: ['powered'], only: true },
-  TrapDoorBlock: { free: ['powered'], only: true },
+  // No hand opens or shuts one of iron (`TrapDoorBlock.useWithoutItem`, read from 1.14.4 to 1.21.1).
+  TrapDoorBlock: { free: ['powered'], only: true, hangs: (block, p) => block === 'iron_trapdoor' && p.open === 'true' && p.waterlogged === 'false' },
   WeatheringCopperTrapDoorBlock: { free: ['powered'], only: true },
   // Whether it stands in a wall the client works out by itself, and right.
   FenceGateBlock: { free: ['powered'], only: true },
@@ -121,7 +123,7 @@ export function carriers (jar, facts, list) {
     }
     for (const group of groups.values()) {
       const [first, ...others] = group.sort((a, b) => busy(a) - busy(b) || a.id - b.id)
-      for (const s of others) spare(s, first, own.class, rule.grows ? { ...rule, goes: first.is } : rule)
+      for (const s of others) spare(s, first, own.class, { ...rule, ...rule.grows && { goes: first.is }, ...rule.hangs && { hangs: rule.hangs(s.block, s.props) } })
     }
   }
   // Blocks that are all of another block.

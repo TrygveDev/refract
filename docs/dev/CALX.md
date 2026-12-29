@@ -1,22 +1,25 @@
 # Calx field guide for Refract
 
-A reference to scan, not a tutorial. It assumes you know Rust, C or Java and the Minecraft
-protocol. Examples originally tested with `calx 0.1.0-nightly.202612171854`. The plugin and CI now use `calx 0.1.0-nightly.202612252353` (do not `calx update`). Where the
-documentation (`$REF/calx-docs/calx-full.md`) and the compiler disagree, this guide follows the
-compiler and says so.
+Use this reference if you know Rust, C or Java and the Minecraft protocol. The plugin and CI use `calx 0.1.0-nightly.202612252353`.
+**Do not run `calx update`.** We first tested the examples with `calx 0.1.0-nightly.202612171854`.
+Where the compiler disagrees with `$REF/calx-docs/calx-full.md`, we flag the difference and follow the compiler.
 
-**Every code block that starts with `// file: <path>` is a quotation.** The file is under
-[calx-examples/](calx-examples/) (or in the repository when the path starts with `engine/`,
-`proxy/`, `tools/`), has `@test` functions, and passes. `sh docs/dev/calx-examples/check.sh`
-runs every example (79 checks: tests, the compiler's refusals, formatting, these quotations) and
-`node docs/dev/calx-examples/check_quotes.mjs` checks that the blocks below really are lines of
-those files. Blocks without that line are commands, output, or code shown as wrong.
-`SKIP_NET=1` leaves out the one example that needs the internet.
+| If you want to | Start here |
+|---|---|
+| Find a command | [Layout and commands](#1-project-layout-modules-and-commands) or the [cheat sheet](#cheat-sheet) |
+| Read a handler | [Types](#2-the-type-system-on-one-page), [ownership](#3-ownership-as-calx-does-it), [errors and optionals](#4-errors-and-optionals) |
+| Write a handler | [Control flow](#5-control-flow-match-patterns-closures), [collections](#6-collections), [interfaces and generics](#7-interfaces-and-generics) |
+| Read and write data | [Bytes](#8-bytes), [standard library](#9-the-standard-library-refract-needs), [large constants](#10-large-constant-data) |
+| Check your code | [Testing](#11-testing), [unsafe code and plugin flags](#12-unsafe-extern-c---safe-only---plugin), [attributes](#13-attributes) |
+| Diagnose a problem | [Performance](#14-performance), [compiler errors](#15-the-compilers-errors-as-it-prints-them), [style](#16-style) |
 
-Contents: 1 layout and commands · 2 types · 3 ownership · 4 errors and optionals · 5 control
-flow · 6 collections · 7 interfaces and generics · 8 bytes · 9 standard library · 10 constant
-data · 11 testing · 12 unsafe · 13 attributes · 14 performance · 15 the compiler's errors ·
-16 style · cheat sheet.
+**Every block starting with `// file: <path>` quotes a tested file.** Look under [calx-examples/](calx-examples/) unless the path starts with
+`engine/`, `proxy/` or `tools/`. Those paths start at the repository root. Each file has passing `@test` functions.
+Other blocks show commands, output or deliberately incorrect code.
+
+- Run `sh docs/dev/calx-examples/check.sh` for all 79 checks, including tests, expected compiler errors, formatting and quotations.
+- Set `SKIP_NET=1` to skip the one example that needs internet access.
+- Run `node docs/dev/calx-examples/check_quotes.mjs` to check just the quotations.
 
 ---
 
@@ -946,7 +949,7 @@ program sums the table so nothing is dropped; times are wall-clock of the whole 
 
 ```calx
 // file: engine/mappings/data.calx
-pub const WORDS: [u16; 2047409] = embed("mappings.bin")
+pub const WORDS: [u16; 2047637] = embed("mappings.bin")
 ```
 
 ```calx
@@ -1274,16 +1277,21 @@ disappears when you fix the first.
 
 ## 16. Style
 
-`calx fmt` has no settings. It: indents four spaces per open bracket, puts a space after `,` `;` `:`
-and around operators and `=>`, none inside `()` `[]`, keeps one space in `{ x: 1 }`, keeps your
-line breaks (a newline ends a statement; it neither wraps nor joins lines), keeps at most one blank
-line, strips trailing space, ends with one newline. It refuses to touch a file that does not parse
-and will not change what the code means. **It does not sort imports or names and does not enforce
-naming**: those are conventions (Calcite's, and this repository's).
+**What `calx fmt` does**
 
-- Names: `snake_case` functions, methods, fields, locals, modules; `PascalCase` types, interfaces and
-  enum variants; `SCREAMING_CASE` constants (`MAX_FRAME`). A type's constructor is `new`. `into_*`
-  takes `own self`; `from_*` builds; conversions that can fail return `T?` or `! E`.
+The formatter has no settings. It refuses files that do not parse and preserves the meaning of valid code.
+
+- Indent four spaces per open bracket.
+- Put a space after `,`, `;` and `:` and around operators and `=>`. Keep no spaces inside `()` or `[]` and one space in `{ x: 1 }`.
+- Keep line breaks because a newline ends a statement. Never wrap or join lines.
+- Keep at most one blank line. Strip trailing space and end with one newline.
+
+**What to check yourself**
+
+The formatter leaves imports, names and their order to you. Refract follows Calcite's conventions.
+
+- Use `snake_case` for functions, methods, fields, locals and modules. Use `PascalCase` for types, interfaces and enum variants. Use `SCREAMING_CASE` for constants such as `MAX_FRAME`.
+- Name a constructor `new`. An `into_*` conversion takes `own self`. A `from_*` function builds a value. Return `T?` or `! E` if conversion can fail.
 - Doc comments: `///` on every `pub` item and on the module (above its `module` line), in full
   sentences that say what and why, quoting vanilla's name where one exists (`Varint21FrameDecoder`).
   `//` for notes inside a body. No commented-out code (AGENT_GUIDE.md).

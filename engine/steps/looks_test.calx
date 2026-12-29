@@ -1556,8 +1556,9 @@ fn the_newer_sounds_come_in_the_pack_that_has_the_servers_own_too() ! Error {
             _ = rig.server("add_resource_pack", theirs(Uuid { most: 3, least: 4 }))
             assert(not plays_newer(mut rig), "{client}")
         }
-        // A client that can't fetch it gets the one without them, then the server's own. A no is one.
+        // A client that can't fetch it gets it once more, then the one without them, then the server's own. A no is one.
         var rig = offered(client, EITHER, true, sounds: true)
+        assert(says_of_it(mut rig, FAILED) == 0usize and try asked_for(rig) == (String(SOUNDING), true), "{client}")
         assert(says_of_it(mut rig, FAILED) == 0usize and try asked_for(rig) == (String(JOINED), true), "{client}")
         assert(says_of_it(mut rig, FAILED) == 0usize and try asked_for(rig) == (String("http://theirs/a.zip"), false), "{client}")
         assert(says_of_it(mut rig, LOADED) == 1usize)
@@ -2038,10 +2039,12 @@ fn a_plugins_pack_brings_the_newer_sounds_too() ! Error {
             var r = Reader.new(rig.out.body(rig.out.to_client[0]))
             assert((try r.string(MAX_STRING)) == SOUNDING, "{client}")
             if fails {
-                // The one without them is many times smaller.
-                assert(says_in_world(mut rig, FAILED) == 0usize)
-                r = Reader.new(rig.out.body(rig.out.to_client[rig.out.to_client.len() - 1]))
-                assert((try r.string(MAX_STRING)) == JOINED, "{client}")
+                // It comes once more, and then the one without them, which is many times smaller.
+                for address in [SOUNDING, JOINED] {
+                    assert(says_in_world(mut rig, FAILED) == 0usize)
+                    r = Reader.new(rig.out.body(rig.out.to_client[rig.out.to_client.len() - 1]))
+                    assert((try r.string(MAX_STRING)) == address, "{client}")
+                }
             }
             assert(says_in_world(mut rig, LOADED) == 1usize)
             _ = rig.server("custom_payload", left_of(some(Hidden {}), PLUGINS))
@@ -4185,9 +4188,9 @@ fn a_stand_in_that_would_stick_out_from_under_a_display_goes_while_that_is_there
             rig.login()
             _ = rig.server("chunk_batch_start", Writer.new())
             _ = rig.answer(LOADED)
-            // Where the player goes, and what is there then: beside it, 20 blocks away, 40, and back.
+            // Where the player goes, and what is there then: beside it, 20 blocks away, farther than a stand is shown, and back.
             var before = -1
-            for (x, wanted) in [(2.5, under), (21.5, under), (41.5, stand_in), (2.5, under)] {
+            for (x, wanted) in [(2.5, under), (21.5, under), (if client < 393 { 41.5 } else { 73.5 }, stand_in), (2.5, under)] {
                 var at = Writer.new()
                 for v in [x, 70.0, 1.5] { at.f64(v) }
                 at.u8(1)
