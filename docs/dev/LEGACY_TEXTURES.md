@@ -323,9 +323,12 @@ stand-in's place as long as the coat is there, and the stand-in again when the c
   It is the only post those games have, and they put it off its place by a quarter of a block at most, where the real one is off by an eighth (`posts` in `match.js` says how much a body may differ). It is thinner than a thick spike by up to 4.5 pixels on each side. A sword cuts bamboo at one hit (`BambooBlock.getDestroyProgress`, 1.14.4 to 1.16.5 jars), and Calcite would dig on at the spike by itself then: it was gone after 2.25 seconds (*seen*, run 52274075594). So the server hears of that hit as of one that takes as long as it takes there (`cut` in `engine/dig_speed.calx`). In water there is none, and the walls stay.
   From 1.17 on dripstone itself lies under the sulfur spikes.
 - **A wall or a pane that stands alone, that is lent** although a real one can be there (`ALONE` in `under.js`), for the games that have nothing else as thin. From 1.14 to 1.16.5 a wall of red nether bricks lies under
-  icicles, and in water one of end stone bricks under dripstone and one of red sandstone under sulfur spikes. From 1.13 to 1.15.2 a brown pane lies under chains of iron, and up to 1.16.1 a magenta one under those of copper.
-  A real one that stands alone has a coat of its own over it (`owners`), so it looks as ever near the player. Farther off than 64 blocks, or past the nearest 512, it is of nether bricks, sandstone or granite, or a gray or purple pane. Up to 1.15.2 its glass is darker from most sides, because those games draw both sides of what is worn, so one looks through it twice.
+  icicles, and in water one of end stone bricks under dripstone and one of red sandstone under sulfur spikes. 1.13 to 1.13.2 have two kinds of wall, so there the mossy one lies under all spikes, dry ones too, and
+  what flies off an icicle or a sulfur spike is brown. From 1.13 to 1.15.2 a brown pane lies under chains of iron, and up to 1.16.1 a magenta one under those of copper.
+  A real one that stands alone has a coat of its own over it (`owners`), so it looks as ever near the player. Farther off than 64 blocks, or past the nearest 512, it is of nether bricks, sandstone, granite or cobblestone without moss, or a gray or purple pane. Up to 1.15.2 its glass is darker from most sides, because those games draw both sides of what is worn, so one looks through it twice.
   Those joined to anything are never lent. The game joins a lent one by itself to what the player puts down beside it, and the engine has it sent again then (`turns`).
+- **An anvil that is about to break, that is lent**, from 1.9 to 1.13.2, for a grindstone (`lentAnvils`). A grindstone goes as an anvil there, which the player walks into, aims at and clicks as before. Of the four ways one can lie in, two are lent, and a
+  real one of those goes as the one turned half round, which has the same body and nearly the same looks. It has a coat of its own too, so near the player it lies as it should.
 - **A plant of chorus with an arm to each side**, from 1.13 to 1.16.1, for a chain that lies (`lentBeams`). It is as long as the block and 3.5 pixels thicker than the chain on each side, so one stands a quarter of a block too high on it. No
   plant grows like that. In water there is none, so there the pane stands under the chain, and the server is told that who walks into the ends of the chain stands beside it.
 - **An empty pot**, up to 1.12.2, under a potted plant. What is in a pot isn't in its state there: the game shows an empty one until it is told of a plant, and of one it doesn't have it is told nothing.
@@ -401,7 +404,10 @@ they can be anything.
 - **While a player writes on it, a sign of a newer wood is the stand-in**, as the editor has a picture for each wood the game knows. A jungle one keeps its coat, since the picture of the lent one is right there.
 - **A jungle sign that hangs is one of oak** where the pack's displays don't reach: 64 blocks away on 1.19.3, and on 1.19.4 where hundreds of other blocks with displays are nearer. Who puts one down sees it once the server has answered, as their own game has the lent one until then.
 
-Not on 1.9 to 1.13.2: those games have one wood for signs. If that were lent, each real sign would be nothing but its words 33 blocks away. Up to 1.12.2 a pack can't add letters either, only change the picture of those there are.
+Not on 1.9 to 1.13.2: those games draw every sign with one picture (`entity/sign.png`). If that were lent, each real sign would be nothing but its words where it has no coat: farther off than 64 blocks, or 32 up to 1.12.2, past the nearest 512, and while a player writes on it. Up to 1.12.2 a pack can't add letters either, only change the picture of those there are.
+
+No other block can lie under one there. *Read in the 1.13.2 jar*, by every class that draws with the game's font: in the world that is the sign and the name over a head, and nothing else. The game writes what a sign says only where it has a sign, and a name always turns to the player, on a gray plate.
+A map shows only its picture, and only flat on the side of a block, never in the middle of one or turned a little. What is left is a picture of each letter on a stand of its own. A full one has some 40 on a side, so a dozen of them would take all 512 stands, and every other block would lose its coat.
 
 #### The mark of a light block
 

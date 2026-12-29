@@ -31,16 +31,16 @@ We skip the states the game works out itself. We leave out digging time because 
 | 1.19 to 1.19.2 | 1234 | 65 | 1 | 16 | 0 | 31 | 77 |
 | 1.18 to 1.18.2 | 1225 | 67 | 3 | 16 | 0 | 32 | 85 |
 | 1.17 to 1.17.1 | 1224 | 68 | 3 | 16 | 0 | 32 | 86 |
-| 1.16.2 to 1.16.5 | 1172 | 118 | 25 | 39 | 0 | 52 | 138 |
-| 1.16 to 1.16.1 | 1162 | 118 | 25 | 39 | 0 | 62 | 148 |
+| 1.16.2 to 1.16.5 | 1173 | 118 | 25 | 39 | 0 | 52 | 137 |
+| 1.16 to 1.16.1 | 1163 | 118 | 25 | 39 | 0 | 62 | 147 |
 | 1.15 to 1.15.2 | 1112 | 161 | 25 | 39 | 0 | 62 | 198 |
 | 1.14 to 1.14.4 | 1112 | 162 | 24 | 39 | 0 | 63 | 198 |
 | 1.13.1 to 1.13.2 | 1069 | 206 | 23 | 48 | 1 | 91 | 241 |
 | 1.13 | 1064 | 206 | 23 | 48 | 1 | 91 | 246 |
-| 1.11 to 1.12.2 | 1008 | 227 | 21 | 48 | 1 | 105 | 302 |
-| 1.10 to 1.10.2 | 997 | 244 | 21 | 48 | 1 | 106 | 313 |
-| 1.9 to 1.9.4 | 989 | 245 | 21 | 48 | 1 | 107 | 320 |
-| 1.8 to 1.8.9 | 928 | 309 | 19 | 57 | 5 | 133 | 378 |
+| 1.11 to 1.12.2 | 1008 | 227 | 20 | 48 | 1 | 105 | 302 |
+| 1.10 to 1.10.2 | 997 | 244 | 20 | 48 | 1 | 106 | 313 |
+| 1.9 to 1.9.4 | 989 | 245 | 20 | 48 | 1 | 107 | 320 |
+| 1.8 to 1.8.9 | 929 | 309 | 19 | 57 | 5 | 133 | 374 |
 
 All blocks match on 26.4 and 26.4.1. A block can appear in several columns.
 
@@ -51,11 +51,11 @@ For newer blocks, Refract shows a block your version knows. We call it a stand-i
 
 | Versions | Its own | of them only the outline | Newer | of them only the outline |
 |---|---:|---:|---:|---:|
-| 1.16.2 to 1.16.5 | 5 | 5 | 134 | 38 |
+| 1.16.2 to 1.16.5 | 4 | 4 | 134 | 38 |
 | 1.14 to 1.15.2 | 22 | 21 | 177 | 72 |
 | 1.13 to 1.13.2 | 27 | 9 | 215 | 89 |
-| 1.9 to 1.12.2 | 24 | 14 | 279 | 136 |
-| 1.8 to 1.8.9 | 69 | 39 | 314 | 148 |
+| 1.9 to 1.12.2 | 24 | 14 | 279 | 137 |
+| 1.8 to 1.8.9 | 68 | 38 | 314 | 148 |
 
 The next table starts with the most common of the 70 blocks you are most likely to meet. We rank the ground first, then what grows or stands on it,
 using the world generation files for the newest version (`tools/blocks/met.json`). A dash means the block acts the same. *Itself* means your game shows its own block.
@@ -124,7 +124,7 @@ using the world generation files for the newest version (`tools/blocks/met.json`
 | `cave_vines_plant` | `twisting_vines`: outline | `vine`: outline | `vine`: outline | `vine`: outline | `rose_bush`: outline |
 | `wither_rose` | – | – | `potatoes`: outline | `acacia_sapling`: outline | `dead_bush`: outline |
 | `tall_seagrass` | – | – | – | `water`: outline | `water`: outline |
-| `vine` | *itself*: outline | *itself*: outline | *itself*: outline | – | *itself*: outline |
+| `vine` | – | *itself*: outline | *itself*: outline | – | – |
 | `pointed_dripstone` | `end_stone_brick_wall`: form, outline | `end_stone_brick_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
 | `sea_pickle` | – | – | – | `water`: form, outline | `water`: form, outline |
 | `nether_sprouts` | – | `potatoes`: outline | `carrots`: outline | `light_weighted_pressure_plate`: outline | `blue_orchid`: outline |
@@ -144,7 +144,7 @@ The block disappears on your first click. The server breaks it up to half a seco
 | Versions | Blocks |
 |---|---|
 | 1.13 to 1.21.1 | `pale_moss_carpet` |
-| 1.9 to 1.18.2 | `sculk_vein` |
+| 1.13 to 1.18.2 | `sculk_vein` |
 | 1.15 to 1.18.2 | `pale_moss_block` |
 | 1.8 to 1.16.5 | `candle`, `*_candle` (16), `big_dripleaf`, `big_dripleaf_stem` |
 | 1.13 to 1.16.5 | `glow_lichen` |
@@ -212,24 +212,24 @@ The area you can aim at differs. A click near the edge can hit something else.
 | 1.8 to 1.21.5 | `dried_ghast` |
 | 1.8 to 1.21.4 | `bush`, `short_dry_grass`, `tall_dry_grass`, `wildflowers`, `leaf_litter`, `firefly_bush` |
 | 1.13 to 1.21.4 | `cactus_flower` |
-| 1.8 to 1.21.3 | `resin_clump`, `open_eyeblossom`, `closed_eyeblossom` |
+| 1.8 to 1.21.3 | `open_eyeblossom`, `closed_eyeblossom` |
+| 1.9 to 1.21.3 | `resin_clump` |
 | 1.8 to 1.21.1 | `pale_moss_carpet`, `pale_hanging_moss` |
 | 1.8 to 1.20.1 | `pink_petals` |
 | 1.8 to 1.19.4 | `torchflower_crop`, `pitcher_crop`, `sniffer_egg` |
 | 1.9 to 1.19.4 | `pitcher_plant` |
 | 1.8 to 1.19.3 | `golden_dandelion`, `torchflower`, `sulfur_spike`, `decorated_pot`, `heavy_core` |
 | 1.8 to 1.19.2 | `*_hanging_sign` (13), `*_wall_hanging_sign` (13), `piglin_head`, `piglin_wall_head` |
-| 1.8 to 1.18.2 | `nether_wart`, `carrots`, `potatoes`, `sculk_vein`, `sculk_shrieker`, `frogspawn`, `mangrove_propagule` |
-| 1.9 to 1.18.2 | `mud` |
+| 1.8 to 1.18.2 | `nether_wart`, `carrots`, `potatoes`, `sculk_shrieker`, `frogspawn`, `mangrove_propagule` |
+| 1.9 to 1.18.2 | `sculk_vein`, `mud` |
 | 1.8 to 1.17.1 | `hanging_roots` |
-| 1.8 to 1.16.5 | `glow_lichen`, `end_portal`, `candle`, `*_candle` (16), `candle_cake`, `*_candle_cake` (16), `amethyst_cluster`, `large_amethyst_bud`, `medium_amethyst_bud`, `small_amethyst_bud`, `pointed_dripstone`, `cave_vines`, `cave_vines_plant`, `spore_blossom`, `azalea`, `flowering_azalea`, `big_dripleaf`, `big_dripleaf_stem` |
-| 1.8 to 1.8.9, 1.13 to 1.16.5 | `vine` |
-| 1.9 to 1.16.5 | `powder_snow` |
+| 1.8 to 1.16.5 | `end_portal`, `candle`, `*_candle` (16), `candle_cake`, `*_candle_cake` (16), `amethyst_cluster`, `large_amethyst_bud`, `medium_amethyst_bud`, `small_amethyst_bud`, `pointed_dripstone`, `cave_vines`, `cave_vines_plant`, `spore_blossom`, `azalea`, `flowering_azalea`, `big_dripleaf`, `big_dripleaf_stem` |
+| 1.9 to 1.16.5 | `glow_lichen`, `powder_snow` |
 | 1.14 to 1.16.5 | `moss_carpet` |
 | 1.13 to 1.16.5 | `small_dripleaf` |
 | 1.8 to 1.16.1 | `iron_chain`, `copper_chain` (8), `chorus_plant` |
 | 1.8 to 1.15.2 | `*_wall` (37), `fire`, `soul_fire`, `nether_sprouts`, `weeping_vines`, `weeping_vines_plant`, `twisting_vines`, `twisting_vines_plant`, `warped_fungus`, `crimson_fungus`, `warped_roots`, `crimson_roots` |
-| 1.13 to 1.15.2 | `pale_oak_sapling` |
+| 1.13 to 1.15.2 | `vine`, `pale_oak_sapling` |
 | 1.8 to 1.8.9, 1.13 to 1.15.2 | `redstone_wire` |
 | 1.8 to 1.13.2 | `*_bed` (16), `cornflower`, `wither_rose`, `lily_of_the_valley`, `cauldron`, `water_cauldron`, `lava_cauldron`, `powder_snow_cauldron`, `bamboo`, `scaffolding`, `grindstone`, `lectern`, `stonecutter`, `bell`, `lantern`, `soul_lantern`, `copper_lantern` (8), `campfire`, `soul_campfire`, `sweet_berry_bush`, `composter`, `bamboo_sapling` |
 | 1.8 to 1.13 | `dead_tube_coral`, `dead_brain_coral`, `dead_bubble_coral`, `dead_fire_coral`, `dead_horn_coral` |
