@@ -22,8 +22,9 @@ const FAR: f64 = 16.0
 /// The same as whole blocks above and below the player's feet.
 pub const HIGH: i32 = 18
 
-/// How many bubbles each of those times stands for, as they are gone so much sooner: of two that rise for 80 ticks here for 16, and of one that sinks for 60.
-const RISING: f64 = 10.0
+/// How many bubbles each of those times stands for, as they are gone so much sooner: of two that rise for 80 ticks here for 16, and of one that sinks for 60. Of the two that rise one starts right in
+/// the middle of its block, where they hide each other. Here all are spread out, so half as many fill the water as much (seen beside 26.4.1).
+const RISING: f64 = 5.0
 const SINKING: f64 = 3.75
 
 /// So many blocks of a chunk get bubbles in a turn at most, and so many bubbles go into one packet. Where there are more blocks each of these stands for some of them.
@@ -112,7 +113,7 @@ fn each_chunk_around_the_player_has_its_turn_in_a_round() {
 @test
 fn a_column_beside_the_player_has_as_many_bubbles_as_in_the_newest_game() {
     // In 200 rounds, those that go up and those that whirl down, for a player beside the block, one 8 blocks off and one who is too far.
-    for (id, x, least, most) in [(UP, 0, 28.0, 30.0), (UP, 8, 14.0, 15.0), (UP, 17, 0.0, 0.0), (DOWN, 0, 10.0, 12.0), (DOWN, 17, 0.0, 0.0)] {
+    for (id, x, least, most) in [(UP, 0, 14.0, 15.0), (UP, 8, 7.0, 7.5), (UP, 17, 0.0, 0.0), (DOWN, 0, 10.0, 12.0), (DOWN, 17, 0.0, 0.0)] {
         var fizz = Fizz {}
         var (all, sent) = (0, 0)
         for _ in 0..200 {
@@ -141,5 +142,5 @@ fn a_wide_field_of_columns_takes_no_more_packets_than_a_narrow_one() {
             assert(puff.count <= FULL)
         }
     }
-    assert(most <= 60usize and all / 20 > 1000, "{most} {all / 20}")
+    assert(most <= 60usize and all / 20 > 500, "{most} {all / 20}")
 }
