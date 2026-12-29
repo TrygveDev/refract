@@ -18,8 +18,8 @@ const CLOUD_NAME = 0.9
 /** The radius with which a cloud's name is seen as far as any. Without one it is gone from eleven blocks on. */
 const SEEN = 0.625
 export const HIGHER = 0.32
-/** How far a line over somebody may be off. 1.9 and 1.10 have no fangs, and room for a line in every three eighths of a block. */
-const offBy = protocol => protocol < 315 ? 0.26 : 0.14
+/** How far a line over somebody may be off. 1.9 and 1.10 have no fangs, and room for a line in every three eighths of a block, so the third line from below is .28 too high. */
+const offBy = protocol => protocol < 315 ? 0.29 : 0.14
 /** The first client whose names can have a font, by which the pack gives a text its own size, box and shadow (engine/steps/s761_762/printed.calx). All sizes stand on one line, so the middle of a larger one is higher: by this for each time the usual size. */
 const FONTS = 735
 const HIGHER_BY_SIZE = 0.075
@@ -169,8 +169,8 @@ export default {
         await over('on the cow again', ['up', 'or', 'here'])
         if (fonts) {
           await server.order(`data merge entity ${mine} {transformation:{translation:[0f,0.3f,0f],scale:[0.5f,0.5f,0.5f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}`)
-          // So low there is a place for a name only every tenth to quarter of a block, and small lines are nearer to each other than that.
-          await over('half as large on the cow', ['up', 'or', 'here'], 0.5, 0.17)
+          // So low there is a place for a name only every tenth to quarter of a block, and small lines are nearer to each other than that. The best there is has the uppermost .18 too high.
+          await over('half as large on the cow', ['up', 'or', 'here'], 0.5, 0.19)
         }
       }
       await server.order(`kill ${mine}`)
