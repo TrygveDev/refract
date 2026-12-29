@@ -12,6 +12,8 @@ const OFF = 45
 const HAD = 5
 /** The first version (1.17) that knows copper. */
 const COPPER = 755
+/** The first version (1.15) whose arm moves for a boat, which is used in the air (`Minecraft.startUseItem`, 1.14.4 and 1.15.2 jars). */
+const WAVES = 573
 /** The first version (26.3) whose client leaves the swing of a use to the server. */
 const SERVER_SWINGS = 777
 /** A game starts no swing in the first three ticks of another (`LivingEntity.swing`), so one it is told of sooner is never seen. */
@@ -60,6 +62,8 @@ const CLICKS = [
   { item: 'red_dye', on: 'oak_sign[rotation=4]{front_text:{messages:["a","","",""]}}', becomes: 'oak_sign{front_text:{color:"red"}}' },
   { item: 'cherry_boat', on: 'grass_block', boat: true },
   { item: 'cod_bucket', on: 'grass_block', above: 'water', pours: true },
+  // With the pack its bucket is a boat up to 1.16.5, which the game does no more with than move the arm.
+  { item: 'powder_snow_bucket', on: 'stone', above: 'powder_snow' },
   { item: 'raw_copper', on: null, other: true },
   { item: 'goat_horn', on: null },
   { item: 'spyglass', on: null }
@@ -78,6 +82,8 @@ export default {
     let [heard, swung] = [[], []]
     // When the game last moved an arm by itself, and when it was first told to.
     let [own, told] = [0, 0]
+    // Whether that was for the main hand's item, used in the air.
+    let waved = false
     const stop = listen(client, (name, p) => {
       const sound = played(list, name, p, protocol)
       if (sound?.endsWith('.place') || sound?.startsWith('item.bucket.empty')) heard.push(sound)
@@ -110,6 +116,7 @@ export default {
         sent.push(`${name} in the air`)
         const does = use(name, protocol)
         if (does === 'throw') client.takeOne(slot)
+        if (does === 'put on water' && protocol >= WAVES && protocol < SERVER_SWINGS) { swing(client, hand); own = Date.now(); waved = !hand }
         if (does) break
       }
       return sent
@@ -131,6 +138,7 @@ export default {
       heard = []
       swung = [];
       [own, told] = [0, 0]
+      waved = false
       const start = Date.now()
       const shown = itemName(clientStack(protocol, client.slots()[MAIN])?.name ?? 'air', protocol)
       const doubts = protocol >= from && protocol <= to && (!as || shown === as)
@@ -150,7 +158,7 @@ export default {
       // So is what comes out of a bucket that the game only has a picture of. The arm of an old game doesn't move for that.
       const sounds = late || (pours && use(shown, protocol) !== 'pour or fill' ? 1 : 0)
       // An older game does nothing to copper, so its arm moves when the server has. What it hears needs the pack: tests/harness/scenes/copper.json.
-      const arm = on.endsWith('copper') || on === 'copper_block' ? Number(protocol < COPPER) : late
+      const arm = on.endsWith('copper') || on === 'copper_block' ? Number(protocol < COPPER) : waved ? 0 : late
       // For bone meal the server tells the player of the swing as well (`InteractionResult.SUCCESS_SERVER`).
       if (heard.length !== sounds || (item !== 'bone_meal' && swung.length !== arm)) wrong.push(`${what}, shown as ${shown}: the player is told of ${heard.join(', ') || 'no sound'} and of ${swung.length} swings, not of ${sounds} and ${arm}`)
       if (swung.includes(1)) wrong.push(`${what}: the player is told that the arm with the ${second} swings`)
