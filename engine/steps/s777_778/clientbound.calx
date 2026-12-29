@@ -14,7 +14,7 @@ import steps.s777_778.chunk.{biome_sections, open, sections}
 import steps.s777_778.coats.{BARRIER, falls, lay, lift, plays, pull, push, writes_again}
 import steps.s777_778.hand.{in_own, item_of}
 import steps.s777_778.hanging.{HANGING, hangs}
-import steps.s777_778.items.{SetOf, is_spear}
+import steps.s777_778.items.{SetOf, turns_on_a_mount}
 import steps.s777_778.looks.{send_alike}
 import steps.s777_778.maps.{FALLING_BLOCK, MENU_JUKEBOX, Maps, PLAYER_778, SILENT_777, is_fire, poi}
 import steps.s777_778.laid.{Coated}
@@ -300,7 +300,7 @@ fn point(ctx: mut Ctx<Store>, slots: List<(i32, List<u8>)>, further: i32) ! Erro
         var w = Writer.new()
         w.varint(slot)
         var r = Reader.new(stack.copy())
-        try ctx.store.down.slot(mut r, mut w, further: ctx.store.hand.look(0, in_own(slot), is_spear(item)))
+        try ctx.store.down.slot(mut r, mut w, further: ctx.store.hand.look(0, in_own(slot), turns_on_a_mount(item)))
         ctx.to_client("set_player_inventory", w)
     }
 }
@@ -1205,7 +1205,7 @@ fn stack_in(ctx: mut Ctx<Store>, window: i32, slot: i32) ! Error {
     }
     let item = if (try ctx.r.varint()) > 0 { try ctx.r.varint() } else { -1 }
     ctx.r.seek(start)
-    try ctx.store.down.stack(mut ctx.store.tools, mut ctx.r, mut ctx.w, true, ctx.store.hand.uses(window, slot), further: ctx.store.hand.look(window, slot, is_spear(item)))
+    try ctx.store.down.stack(mut ctx.store.tools, mut ctx.r, mut ctx.w, true, ctx.store.hand.uses(window, slot), further: ctx.store.hand.look(window, slot, turns_on_a_mount(item)))
     if ctx.store.hand.follows(window, slot) {
         var stack = Writer.new()
         ctx.r.copy_since(start, mut stack)
