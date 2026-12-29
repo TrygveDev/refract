@@ -79,8 +79,11 @@ function lentSkull (states, newest) {
  * but for one in water, which has the pane.
  *
  * Such a game joins it to what the player puts down beside it, by itself, and the engine has it sent again then (`turns`).
+ *
+ * 1.13 has two kinds of wall. So there all spikes share the one, and what flies off it is right for `its` alone.
  */
 const ALONE = [
+  { of: /^(icicle|pointed_dripstone|sulfur_spike)$/, its: /^pointed_dripstone$/, block: 'mossy_cobblestone_wall', like: 'cobblestone_wall', bits: 'block/dripstone_block', from: 393, until: 404 },
   { of: /^icicle$/, block: 'red_nether_brick_wall', like: 'nether_brick_wall', bits: ICE, from: 477, until: 754 },
   { of: /^pointed_dripstone$/, wet: true, block: 'end_stone_brick_wall', like: 'sandstone_wall', bits: 'block/dripstone_block', from: 477, until: 754 },
   { of: /^sulfur_spike$/, wet: true, block: 'red_sandstone_wall', like: 'granite_wall', bits: 'block/sulfur', from: 477, until: 754 },
@@ -89,10 +92,24 @@ const ALONE = [
 ]
 function lentAlone (states, newest, protocol) {
   const alone = (name, wet) => states.find(s => s?.block === name && !!s.wet === wet && s.props.up !== 'false' && SIDES.every(side => /^(false|none)$/.test(s.props[side])))
-  return ALONE.filter(({ from, until }) => protocol >= from && protocol <= until).flatMap(({ of, block, like, bits, wet: only }) => [false, true].filter(wet => only === undefined || wet === only).flatMap(wet => {
+  return ALONE.filter(({ from, until }) => protocol >= from && protocol <= until).flatMap(({ of, its, block, like, bits, wet: only }) => [false, true].filter(wet => only === undefined || wet === only).flatMap(wet => {
     const [own, twin] = [block, like].map(name => alone(name, wet))
-    return own && twin ? [{ carrier: { ...own, to: twin.id, as: newest(own.id), by: 'alone', turns: true }, bits, of }] : []
+    return own && twin ? [{ carrier: { ...own, to: twin.id, as: newest(own.id), by: 'alone', turns: true }, bits, of, its }] : []
   }))
+}
+
+/**
+ * An anvil that is about to break, for a grindstone, which goes as an anvil that lies the same way and which the player can walk into, aim at and click as before. An anvil that is turned half round has the same body
+ * and nearly the same looks, so of the four ways one is lent for each of the two it can lie in. A real one of those goes as the one turned round, and has a coat of its own.
+ */
+const GRINDSTONE = /^grindstone$/
+function lentAnvils (states, newest) {
+  if (states.some(s => s?.block === 'grindstone')) return []
+  const anvil = facing => states.find(s => s?.block === 'damaged_anvil' && s.props.facing === facing)
+  return [['north', 'south'], ['west', 'east']].flatMap(ways => {
+    const [own, twin] = ways.map(anvil)
+    return own && twin ? [{ carrier: { ...own, to: twin.id, as: newest(own.id), by: 'anvil' }, bits: 'block/grindstone_side', of: GRINDSTONE, ways }] : []
+  })
 }
 
 /**
@@ -146,7 +163,7 @@ export function setAside (spare, states = [], newest = () => undefined, protocol
     const carrier = spare.find(c => c.facts.class === of && !!c.wet === wet && !c.is.solid && !c.only && (!type || c.props.type === type))
     return carrier ? [{ carrier, ...how }] : []
   }))
-  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest), ...lentStalks(states, newest), ...struckRod(states, newest), ...lentSkull(states, newest), ...lentBeams(states, newest, protocol), ...lentAlone(states, newest, protocol)] }
+  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest), ...lentStalks(states, newest), ...struckRod(states, newest), ...lentSkull(states, newest), ...lentBeams(states, newest, protocol), ...lentAnvils(states, newest), ...lentAlone(states, newest, protocol)] }
 }
 
 // A player steps onto what is this high without a jump. So where the block is no higher than that and stands on the ground, one that is wider stops nobody either. The server puts back who walks into
@@ -302,8 +319,8 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
   }
   return (block, look, coat, open = false, twin = false) => {
     const real = look.is
-    const meant = empty.find(({ of, axis, skull, carrier }) => of?.test(block.name) && (skull || !!carrier.wet === !!look.wet) && (!axis || look.props.axis === axis))
-    if (meant) return { as: meant.carrier.as, carrier: meant.carrier, bits: meant.bits, own: true, meant: true, ...meant.skull && { skull: true } }
+    const meant = empty.find(({ of, axis, ways, skull, carrier }) => of?.test(block.name) && (skull || ways || !!carrier.wet === !!look.wet) && (!axis || look.props.axis === axis) && (!ways || ways.includes(look.props.facing)))
+    if (meant) return { as: meant.carrier.as, carrier: meant.carrier, bits: meant.bits, own: !meant.its || meant.its.test(block.name), meant: true, ...meant.skull && { skull: true } }
     const skull = CORE.test(block.name) && skullOf(states)
     if (skull) return { as: reach.get(skull.id), skull: true }
     const nows = [...new Set(look.states.map(id => states[down[id]]))]

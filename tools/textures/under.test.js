@@ -136,6 +136,25 @@ test('a wall and a pane that stand alone are lent while a game has nothing else 
   assert.deepEqual([real('red_nether_brick_wall', 103), real('red_nether_brick_wall', 101), real('nether_brick_wall', 103), real('red_sandstone_wall', 107, 108)], [103, undefined, undefined, 108])
 })
 
+test('on 1.13 all spikes share the post of one wall, and a grindstone lies over an anvil that lies the same way', () => {
+  const alone = { north: 'false', east: 'false', south: 'false', west: 'false', up: 'true' }
+  const wall = (id, block, wet) => ({ ...carrier(id, 'WallBlock', alone), block, wet })
+  const anvil = (id, facing, block = 'damaged_anvil') => ({ ...carrier(id, 'AnvilBlock', { facing }), block, wet: false })
+  const all = [undefined, wall(1, 'cobblestone_wall', false), wall(2, 'cobblestone_wall', true), wall(3, 'mossy_cobblestone_wall', false), wall(4, 'mossy_cobblestone_wall', true),
+    anvil(5, 'north'), anvil(6, 'south'), anvil(7, 'west'), anvil(8, 'east'), anvil(9, 'north', 'anvil')]
+  const { empty } = setAside([], all, id => id + 100, 404)
+  assert.deepEqual(empty.map(({ carrier: c }) => [c.id, c.to, c.as]).sort(), [[3, 1, 103], [4, 2, 104], [5, 6, 105], [7, 8, 107]])
+  // A real one lies over itself, and the one turned round, which goes as ever, does not.
+  assert.deepEqual([105, 106, 107, 108].map(id => under(empty, { name: 'damaged_anvil' }, { states: [id] })?.as), [105, undefined, 107, undefined])
+  const find = beneath({ client: { has: () => false }, chosen: { states: all, empty, spare: [], free: [] }, protocol: 404, down: all.map((_, id) => id) })
+  const lies = (name, props, wet = false) => { const one = find({ name, facts: { class: 'New', sound: 'any' } }, { is: all[1].is, states: [1], wet, props }, { form: { id: -1, spots: [], boxes: [] } }); return [one.as, one.own] }
+  // What flies off that post is dripstone.
+  assert.deepEqual(['icicle', 'pointed_dripstone', 'sulfur_spike'].flatMap(name => [lies(name, {}), lies(name, {}, true)]), [[103, false], [104, false], [103, true], [104, true], [103, false], [104, false]])
+  assert.deepEqual(['north', 'south', 'west', 'east'].map(facing => lies('grindstone', { facing, face: 'wall' })), [[105, true], [105, true], [107, true], [107, true]])
+  // From 1.14 on the game has a grindstone.
+  assert.deepEqual(setAside([], [...all, { ...anvil(10, 'north', 'grindstone') }], id => id + 100, 477).empty, [])
+})
+
 test('a real one of what is lent has a coat for the state that is, and for no other', () => {
   const block = blocks.get('red_nether_brick_wall')
   const [wet, dry] = ['true', 'false'].map(waterlogged => [...states(block)].find(([, p]) => p.waterlogged === waterlogged && p.up === 'true' && ['north', 'east', 'south', 'west'].every(side => p[side] === 'none'))[0])
