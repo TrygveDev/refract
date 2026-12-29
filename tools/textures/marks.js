@@ -15,6 +15,9 @@ export const SNOWBALLS = 477
 const NAMES = ['light']
 const MARKS = 'refract:mark/'
 
+/** Whether the newest game marks block `name` for who holds one. */
+export const hasMark = name => NAMES.includes(name)
+
 /** Whether a part of a look is such a picture. */
 export const isMark = part => !!part.model?.startsWith(MARKS)
 
@@ -24,7 +27,7 @@ const nameOf = picture => picture.replace(/^.*\//, '')
 
 /** The block as this game gets to see it: one that has a mark looks like that, and any other as it does. */
 export function marked (block, newest, protocol) {
-  if (protocol < MARKED[0] || protocol > MARKED[1] || !NAMES.includes(block.name)) return block
+  if (protocol < MARKED[0] || protocol > MARKED[1] || !hasMark(block.name)) return block
   return { ...block, looks: block.looks.map(look => ({ ...look, parts: look.parts.map(p => pictureOf(newest, p)).map(picture => ({ model: MARKS + nameOf(picture), picture, wet: protocol >= SNOWBALLS && look.props.waterlogged === 'true' })) })) }
 }
 
