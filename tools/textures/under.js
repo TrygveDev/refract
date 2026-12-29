@@ -138,6 +138,7 @@ function lentBeams (states, newest, protocol) {
  * - **A plant of chorus that stands alone**, for a conduit. It joins only its own kind and end stone, and its body is 10 pixels wide on all sides, in the middle of the block, 2 more than a conduit's on each side. None is in a
  *   world alone, as the server takes away one that nothing holds (`BlockChorusPlant.canSurviveAt`), and what a command put there has a coat of its own. For one in water too, since those games have no water in a block.
  * - **A tripwire with a signal**, for soul fire. It has no body, and a frame as flat as that of fire. With the signal it looks as without, so a real one goes as that.
+ *   A fire throws no bits when it goes (`noTerrainParticles` in `Blocks`, 26.4.1 jar), so its picture for them has nothing in it.
  * - **Two levers that are switched on**, on the floor and under a ceiling, for the buttons that lie the other way than those games know. A button lent would be there again at a click, as the game switches that by itself. It
  *   doesn't with a lever (`BlockLever.onBlockActivated`, `BlockButton.onBlockActivated`, 1.12.2 jar). A real one of those has a coat of its own, and farther off it looks switched off.
  */
@@ -156,7 +157,7 @@ function lentOld (states, newest, protocol) {
   return [
     { carrier: lend(mossy, plain, 'wall', { lines: null }), bits: 'block/dripstone_block', of: /chain$|^(icicle|pointed_dripstone|sulfur_spike)$/, its: /^pointed_dripstone$/, whole: true, wets: true },
     { carrier: plant && { ...plant, as: statesOf('chorus_plant', none)[0][0], by: 'alone', ids: [], twins: new Map() }, bits: 'block/conduit', of: /^conduit$/, wets: true },
-    { carrier: lend(wire, calm, 'wire', { line: wires[0], lines: wires, every: WIRE }), bits: 'block/soul_fire_0', of: /^soul_fire$/, same: true },
+    { carrier: lend(wire, calm, 'wire', { line: wires[0], lines: wires, every: WIRE }), bits: 'block/redstone_dust_overlay', of: /^soul_fire$/, same: true },
     ...levers.map(([on, off]) => ({ carrier: lend(on, off, 'lever'), bits: 'block/oak_planks', of: /_button$/, its: /^$/, face: on?.props.face, ways: ['east', 'west'] }))
   ].filter(e => e.carrier)
 }
