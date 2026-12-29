@@ -86,8 +86,9 @@ For differences we found by comparing screenshots of a whole evening in Mojang's
 - **A pack of the server's own over 25 MB**, or over what the owner has set, 50 at most, goes to players on 1.20.2 and older without the newer textures. Why, and how smaller ones are joined, is in
   [LEGACY_TEXTURES](LEGACY_TEXTURES.md#one-pack-out-of-the-servers-and-ours).
 - **The first player on 1.20.3 to 1.21.8 beside a server's own pack of an old format** plays that visit without the newer textures. Those games hold both packs, but
-  need a copy of the server's with a format they can read, and it is made when the first of them comes. Up to 1.20.2 they get it while they play. Begun on the
+  need a copy of the server's with a format they can read, and it is made when the first of them comes. On 1.14 to 1.20.2 they get it while they play, and up to 1.13.2 [the next time they join](LEGACY_TEXTURES.md#one-pack-out-of-the-servers-and-ours). Begun on the
   branch `textures/copy-while-playing`.
+- **The first call that fetches the textures runs past 10 ms after a restart in place with 52 players**, once: 10.08 and 10.22 ms, and 10.03 ms with 0.4.0 (run 52499304221). It costs one of five faults, and the textures were ready 32 seconds later. *Measured.* Start: `plugin/textures.calx`.
 - **Cauldrons of lava and powder snow don't match the others** up to 1.12.2: the pack gives them today's sides, and the empty one and the one with water have that game's own. *Seen* on 1.10.2 and 1.11.2 (run 52277201871). The
   recipe could take the sides from the game's own cauldron there.
 - **Three items are lit a little differently in a slot** up to 1.16.5: `calibrated_sculk_sensor`, `shelf_mushroom` and `decorated_pot`.
@@ -386,7 +387,8 @@ out. All *read in the client's files* unless it says otherwise.
 ### Interface
 
 - **Some sounds have a poor stand-in**: [SOUNDS](../SOUNDS.md) has them all. Since [the pack has newer sounds](LEGACY_TEXTURES.md#the-newer-sounds) this is about
-  players who say no to it, about their first visit, about those on 1.8 who put the pack in themselves, and about newer music discs up to 1.21.5: two of them there, seven on 1.19.3 and all up to 1.18.2, which would be up to 19 MB more.
+  players who say no to it, about their first visit, about those on 1.8 who put the pack in themselves, and about newer music discs up to 1.20.2: six of them there, eight on 1.19.3 and all up to 1.18.2, which would be up to 19 MB more. From 1.20.3 to 1.21.5
+  the game fetches those [while its player goes on](LEGACY_TEXTURES.md#the-largest-discs). An older one holds one pack and stands still for each, so everybody would wait for the discs on the way in.
 - **Long music and the hum of the Nether aren't in the pack of 1.20.2 and older**, so a plugin or a command that plays them there gets a stand-in or nothing. No server sends them by itself: the newest game plays them for the biome one is in, and an older one plays its own music there.
   It is the music of cherry groves up to 1.19.4, of swamps and the deep dark up to 1.18.2, and of meadows, snowy slopes and lush caves up to 1.17.1, 2 to 4.3 MB each. Up to 1.15.2 it is also the hum of the five biomes of the Nether, 2.5 MB together, and up to 1.12.2 that under water and the music there, 3.8 MB. These games hold one pack, so
   every player would download all of it before they come in, 15 MB more on 1.14.4 and 19 on 1.12.2. And it takes room from a server's own pack: with the hums alone the sounds would fit on every version beside one of 13 MB, not 13.6 (`has_room` in `engine/textures/gathering.calx`). *Measured.* Start: `SMALL` in `tools/textures/sounds.js`.

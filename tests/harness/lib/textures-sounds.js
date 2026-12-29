@@ -9,7 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { removeDir, startCalcite } from './backend.js'
 import { repoRoot } from './paths.js'
 import { portsFor } from './ports.js'
-import { JOINED, READY, SEVERAL_PACKS, SOUNDS_MADE as MADE, SOUNDS_WITH_OWN, ownPack, packFaults, serveOwn } from './real-client/packs.js'
+import { JOINED, READY, SEVERAL_PACKS, SOUNDS_MADE as MADE, SOUNDS_WITH_OWN, TAKES_ONE, ownPack, packFaults, serveOwn } from './real-client/packs.js'
 import { faultLines } from './survival/diagnostics.js'
 import { MineflayerDriver } from './survival/driver-mineflayer.js'
 import { ModernDriver } from './survival/driver-modern.js'
@@ -224,9 +224,10 @@ export async function runSoundsWithOwn ({ protocols, task, plugin, calcite, logD
     if (!await until(() => count(READY), READY_WITHIN)) throw new Error(`${name}: the packs did not come`)
   }
   const isWhat = (protocol, { hash }) => hash === own ? 'own' : hash === whole.get(protocol) ? 'everything' : 'both'
-  /** One player of each version. `want` is what they are offered, one after the other, and `lost(what)` says whether they can't fetch it. */
-  const each = async (when, want, { lost = () => false, no = false, stays } = {}) => {
+  /** One player of each version. `wanted` is what they are offered, one after the other, or says so of a protocol, and `lost(what)` says whether they can't fetch it. */
+  const each = async (when, wanted, { lost = () => false, no = false, stays } = {}) => {
     for (const protocol of protocols) {
+      const want = typeof wanted === 'string' ? wanted : wanted(protocol)
       const run = { protocol, answer: `${when}, ${gameVersionOf(protocol)}`, problems: [] }
       const table = tables.find(t => t.protocols.includes(protocol))
       const newer = table.sounds[0]
@@ -264,7 +265,8 @@ export async function runSoundsWithOwn ({ protocols, task, plugin, calcite, logD
   }
   try {
     await start('own-first', { plugin })
-    await each('the first visit', 'own both', {
+    // Up to 1.13.2 a game that has a pack on gets no other one before it joins again.
+    await each('the first visit', protocol => protocol <= TAKES_ONE ? 'own' : 'own both', {
       stays: async (run) => {
         const [began, before] = [Date.now(), report.runs.length]
         if (!await until(() => (count(JOINED) > before && count(SOUNDS_WITH_OWN) > before) || count(NOT_MADE), MADE_WITHIN)) run.problems.push('no pack with everything was made')

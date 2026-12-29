@@ -60,13 +60,19 @@ test('the table reads back', () => {
   const sounds = ['ambient.old', 'block.tuff.step', 'item.horn']
   // A long recording, in parts, is behind the others.
   const parts = new Map([['opera', { crc: 7, sums: ['06'.repeat(20), '07'.repeat(20)] }]])
-  const [pack] = read(table({ newest, packs: [{ protocols: [340, 393], own, there: new Set(['tuff1', 'horn', 'opera']), sounds }, { protocols: [47], own, there: new Set(), sounds: [] }], parts }))
-  assert.deepEqual([pack.protocols, pack.sounds, pack.files.map(f => f.file), pack.bytes], [[340, 393], sounds, ['horn', 'tuff1', 'opera'], 3045 * 1024])
+  const none = { sounds: [], there: new Set() }
+  const [pack, later] = read(table({ newest, packs: [{ protocols: [340, 393], own, there: new Set(['tuff1', 'horn', 'opera']), sounds, discs: none }, { protocols: [47], own, there: new Set(), sounds: [], discs: none }, { protocols: [765], own, there: new Set(['tuff1']), sounds: ['block.tuff.step'], discs: { sounds: ['music.new'], there: new Set(['song']) } }], parts }))
+  assert.deepEqual([pack.protocols, pack.sounds, pack.files.map(f => f.file), pack.bytes, pack.discs], [[340, 393], sounds, ['horn', 'tuff1', 'opera'], 3045 * 1024, null])
+  assert.deepEqual([later.files.map(f => f.file), later.discs.sounds, later.discs.files.map(f => f.file), later.discs.bytes], [['tuff1'], ['music.new'], ['song'], 6000 * 1024])
 })
 
 test('no client has more to download than was said, and nobody takes the recordings along', () => {
   const packs = read()
   assert.ok(packs.length > 25)
-  for (const { protocols, bytes, sounds } of packs) assert.ok(bytes < 16e6 && sounds.length > 20, `${protocols}: ${bytes}`)
+  for (const { protocols, bytes, sounds, discs } of packs) {
+    assert.ok(bytes < 16e6 && sounds.length > 20, `${protocols}: ${bytes}`)
+    // What a game fetches while its player goes on playing, and nothing but discs.
+    if (discs) assert.ok(protocols[0] >= 765 && discs.bytes < 12e6 && discs.sounds.every(s => s.startsWith('music_disc.') && !sounds.includes(s)), `${protocols}: ${discs.bytes}`)
+  }
   assert.equal(fs.readFileSync(new URL('../../engine/gen/sounds.bin', import.meta.url)).indexOf('OggS'), -1)
 })

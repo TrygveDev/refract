@@ -24,8 +24,12 @@ export const COPIED = /get a copy of the .*resource pack/
 /** What a game from 1.20.3 on logs when it can't read what a pack says of itself. It drops all of the server's then, and still says that it stands in the world. */
 export const DROPPED = /Invalid pack metadata in .*ignoring all/
 
-/** What it logs when it has made a pack with the newer sounds, for the first player who could use one. */
-export const SOUNDS_MADE = /get newer sounds when they join\. The pack includes (\d+) recordings/
+/** What it logs when it has made a pack with the newer sounds, for the first player who could use one, and as 0.3.0 and 0.4.0 said it. */
+export const SOUNDS_MADE = /(?:get newer sounds when they join\. The pack includes|who join from now on hear newer sounds as they are:) (\d+) recordings/
+/** What it logs when it has made the pack with the largest music discs, which a game fetches while its player goes on. */
+export const DISCS_MADE = /also download the largest music discs while their players play\. The pack includes (\d+) recordings/
+/** What a game from 1.20.3 on says as it begins to fetch that one, whose name is another than those of the textures and the sounds (`PACK` and `SOUNDS` in engine/steps/s777_778/packs.calx). Not where the server has a pack of its own too. */
+export const DISCS_FETCHED = /Existing file \S*\/downloads\/(?!5e7a0c1b-6f2d-4e83-a4d3-82e1b0c5946[78]\/)[0-9a-f-]{36}\/\S+ not found/
 /** The same, if the server's own pack is in it too. */
 export const SOUNDS_WITH_OWN = /get newer sounds when they join\. .* with the (?:server's own resource pack|resource pack of a plugin)/
 
@@ -71,6 +75,8 @@ export const BY_CHAT = ['asked', 'by-hand']
 
 // 1.20.3 is the first that holds several server packs and is asked about each.
 export const SEVERAL_PACKS = 765
+/** The last protocol whose game gets no other pack in the world while it has one on (`TAKES_ONE` in engine/steps/s777_778/packs.calx). */
+export const TAKES_ONE = 404
 
 /**
  * How long the player thinks about the server's own pack. The server waits in its configuration phase for
@@ -90,8 +96,11 @@ export function packFor (version) {
   return made.packs.find(p => p.protocols.includes(toProtocol(version)))
 }
 
+const soundsFor = (version) => soundPacks().find(p => p.protocols.includes(toProtocol(version)))
 /** The newer sounds the game `version` gets with its pack, by their names, or none. */
-export const newerSounds = (version) => soundPacks().find(p => p.protocols.includes(toProtocol(version)))?.sounds ?? []
+export const newerSounds = (version) => soundsFor(version)?.sounds ?? []
+/** And those it fetches while its player goes on, and has from the next visit on. */
+export const largestDiscs = (version) => soundsFor(version)?.discs?.sounds ?? []
 
 /**
  * What is wrong with the pack a client got, which has the recordings of `want` and, if it is the only one, all of the textures' pack too, and all
@@ -206,7 +215,8 @@ export function expected (version, answer, { untouched = false, sounds = false, 
   const names = breaks.length ? { packs } : {}
   if (answer !== 'own') return { early: 0, late: one, unasked: 0, fetched: answer === 'no' ? 0 : fetched, ...names, ...(one && !has.length && { none: true }) }
   // Who comes before Refract's pack is made has the server's own by then, and gets the other one later without a question: beneath it, or one of both in its
-  // place where a game holds only one. With `late` that is in the middle of the scene.
+  // place where a game holds only one. With `late` that is in the middle of the scene. Up to 1.13.2 it is at the next join.
+  if (comes && toProtocol(version) <= TAKES_ONE) return { early: 1, late: 0, unasked: 0, fetched: 0, own: 1 }
   if (comes && (comes !== 'first' || (pack && oneOfBoth(pack)))) return { early: 1, late: 0, unasked: comes === 'late' ? 0 : one, fetched: comes === 'late' ? 0 : one, own: 1 }
   // Every version is asked about the server's own before it is in the world. That yes counts for the server,
   // so where Refract offers its pack as well the game asks no more. Where Refract's lies beneath, both come

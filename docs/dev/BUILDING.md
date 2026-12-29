@@ -133,6 +133,7 @@ Without that call a translator has the defaults.
    Reproduce the fixes with the same file using `real-client.yml` and `file_run=<the round's run id>`.
    See `tests/harness/scenes/fixed-since-0.2.0.json` for six examples and `plain-words.json` beside it for text on 1.9 to 1.11.2.
    The workflow builds a [test plugin](REAL_CLIENTS.md#scenes) for cases game commands cannot create. Never include it in the release.
+   Then put the file in the place of the last release with a player on the server, with [the scene for an update](REAL_CLIENTS.md#through-an-update), on 1.20.4, 1.21.4 and 1.12.2. Owners do that by typing `restart`, and it hands the new file what the old one had in memory.
 5. **Create a draft and have someone read it before publishing.** Creating a draft leaves the tag untouched. Publishing creates the tag.
 
    ```sh

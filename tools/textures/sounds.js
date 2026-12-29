@@ -31,6 +31,8 @@ const SMALL = 262144
 const SMALL_FROM = 107
 /** Up to how much a pack is filled with what is left, discs too, so that a game that lacks little hears everything: 8 MB. Older ones have more than that without. */
 const FILLED = 8e6
+/** The first protocol whose game holds several packs of a server's, and can fetch one while its player goes on playing. The music discs that find no room come in a pack of their own there. */
+const APART = 765
 /** A longer recording is fetched in parts of so many bytes, as engine/textures/sounds.calx has it. */
 const PART = 262144
 
@@ -143,7 +145,7 @@ async function partsOf ({ hash }) {
   return { crc: crc32(all), sums: Array.from({ length: Math.ceil(all.length / PART) }, (_, i) => crypto.createHash('sha1').update(all.subarray(i * PART, (i + 1) * PART)).digest('hex')) }
 }
 
-/** What every group of clients gets, by `CLIENTS`: `{ version, protocols, lacked, own, there, sounds }`. */
+/** What every group of clients gets, by `CLIENTS`: `{ version, protocols, lacked, own, there, sounds, discs }`, where `discs` is what comes later in a pack of its own: `{ there, sounds }`. */
 export async function soundPacks (clients = CLIENTS) {
   const worthOf = rulesFrom(fs.readFileSync(new URL('./sounds.txt', import.meta.url), 'utf8'))
   const newest = await gameOf(VERSION)
@@ -159,16 +161,18 @@ export async function soundPacks (clients = CLIENTS) {
     }))
     const there = choose(newest, own, lacked, worthOf, protocols[0] < SMALL_FROM ? 0 : SMALL)
     const heard = file => there.has(file) || own.has(newest.files.get(file).hash)
-    return { version, protocols, lacked, own, there, sounds: lacked.filter(sound => entriesOf(newest, sound).some(e => heard(e.file))) }
+    const sounds = lacked.filter(sound => entriesOf(newest, sound).some(e => heard(e.file)))
+    const later = protocols[0] < APART ? [] : lacked.filter(sound => sound.startsWith('music_disc.') && !sounds.includes(sound))
+    return { version, protocols, lacked, own, there, sounds, discs: { sounds: later, there: new Set(later.flatMap(sound => entriesOf(newest, sound).map(e => e.file))) } }
   }))
-  const long = [...new Set(packs.flatMap(p => [...p.there]))].filter(file => newest.files.get(file).size > PART)
+  const long = [...new Set(packs.flatMap(p => [...p.there, ...p.discs.there]))].filter(file => newest.files.get(file).size > PART)
   const parts = new Map(await Promise.all(long.map(async file => [file, await partsOf(newest.files.get(file))])))
   return { newest, packs, parts }
 }
 
 /** How a recording is played, in the bits that go with it: what isn't there is 1, or no. */
 const VOLUME = 1; const PITCH = 2; const WEIGHT = 4; const STREAM = 8
-const FORMAT = 4
+const FORMAT = 5
 const PREFIX = 'subtitles.'
 
 const bits = (list, chosen) => {
@@ -190,11 +194,11 @@ const byBytes = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b))
 /** The engine's table, as engine/textures/sounds.calx reads it, which has the format. */
 export function table ({ newest, packs, parts }) {
   const made = packs.filter(p => p.there.size)
-  const names = [...new Set(made.flatMap(p => p.sounds))].sort(byBytes)
+  const names = [...new Set(made.flatMap(p => [...p.sounds, ...p.discs.sounds]))].sort(byBytes)
   const wanted = new Set(names.flatMap(name => entriesOf(newest, name).map(e => e.file)))
   const hashOf = file => newest.files.get(file).hash
   // Those that come in parts are the last ones, so that nothing gets between the parts.
-  const recordings = [...wanted].filter(file => made.some(p => p.there.has(file) || p.own.has(hashOf(file)))).sort((a, b) => parts.has(a) - parts.has(b) || byBytes(a, b))
+  const recordings = [...wanted].filter(file => made.some(p => p.there.has(file) || p.discs.there.has(file) || p.own.has(hashOf(file)))).sort((a, b) => parts.has(a) - parts.has(b) || byBytes(a, b))
   const at = new Map(recordings.map((file, i) => [file, i]))
   const ids = soundsOf(NEWEST)
 
@@ -213,7 +217,7 @@ export function table ({ newest, packs, parts }) {
     return out.done()
   })
   const list = new Bytes().varint(made.length)
-  for (const { protocols, own, there, sounds } of made) {
+  for (const { protocols, own, there, sounds, discs } of made) {
     const one = new Bytes().varint(protocols.length)
     for (const p of protocols) one.varint(p)
     const its = new Set(recordings.filter(file => own.has(hashOf(file))))
@@ -222,6 +226,7 @@ export function table ({ newest, packs, parts }) {
     const other = [...its].filter(file => own.get(hashOf(file)) !== file)
     one.varint(other.length)
     for (const file of other) one.varint(at.get(file)).text(own.get(hashOf(file)))
+    if (discs.there.size) one.raw(bits(names, new Set(discs.sounds))).raw(bits(recordings, discs.there))
     list.varint(one.length).raw(one.done())
   }
   const files = indexed(recordings.map(file => {
@@ -238,7 +243,7 @@ export function table ({ newest, packs, parts }) {
   return out.done()
 }
 
-/** What the engine's table says: for each pack `{ protocols, sounds, files, bytes }`, with the names of its sounds and recordings. */
+/** What the engine's table says: for each pack `{ protocols, sounds, files, bytes, discs }`, with the names of its sounds and recordings, and `discs` the same of the pack that comes later, or null. */
 export function read (bytes = fs.readFileSync(TABLE)) {
   let at = 0
   const varint = () => { let n = 0; for (let k = 1; ; k *= 128) { const b = bytes[at++]; n += (b & 127) * k; if (b < 128) return n } }
@@ -246,6 +251,7 @@ export function read (bytes = fs.readFileSync(TABLE)) {
   const start = i => bytes.readUInt32BE(5 + 4 * i)
   const many = (n, one) => Array.from({ length: n }, one)
   const chosen = list => { const from = at; at += Math.ceil(list.length / 8); return list.filter((_, i) => bytes[from + (i >> 3)] & 1 << (i & 7)) }
+  const heavy = files => files.reduce((sum, f) => sum + f.size, 0)
   // Each of a section that says first where they are.
   const indexed = (section, one) => {
     const count = bytes.readUInt16BE(start(section))
@@ -260,8 +266,11 @@ export function read (bytes = fs.readFileSync(TABLE)) {
     const protocols = many(varint(), varint)
     const sounds = chosen(names)
     const there = chosen(files)
-    at = next
-    return { protocols, sounds, files: there, bytes: there.reduce((sum, f) => sum + f.size, 0) }
+    // What the game has itself.
+    chosen(files)
+    many(varint(), () => [varint(), text()])
+    const later = at < next ? { sounds: chosen(names), files: chosen(files) } : null
+    return { protocols, sounds, files: there, bytes: heavy(there), discs: later && { ...later, bytes: heavy(later.files) } }
   })
 }
 
@@ -292,11 +301,11 @@ async function main (only) {
     console.log(`${only === '--write' ? 'wrote' : 'as it should be:'} ${bytes.length} bytes for ${read(bytes).length} packs`)
     return
   }
-  for (const { version, protocols, lacked, there, sounds, own } of packs) {
+  for (const { version, protocols, lacked, there, sounds, own, discs } of packs) {
     if (only && version !== only) continue
     const mb = [...there].reduce((sum, file) => sum + newest.files.get(file).size, 0) / 1e6
     const right = soundsOf(NEWEST).filter(s => protocols.every(p => sameAs(s, p) !== null)).length
-    console.log(`${version.padEnd(8)} ${String(there.size).padStart(4)} recordings, ${mb.toFixed(1)} MB: ${Math.round(right / all * 100)} % of the sounds are right without them and ${Math.round((right + sounds.length) / all * 100)} % with them`)
+    console.log(`${version.padEnd(8)} ${String(there.size).padStart(4)} recordings, ${mb.toFixed(1)} MB: ${Math.round(right / all * 100)} % of the sounds are right without them and ${Math.round((right + sounds.length) / all * 100)} % with them${discs.there.size ? `, and later ${discs.sounds.length} discs, ${([...discs.there].reduce((sum, file) => sum + newest.files.get(file).size, 0) / 1e6).toFixed(1)} MB` : ''}`)
     if (!only) continue
     for (const sound of lacked) {
       const files = [...new Set(entriesOf(newest, sound).map(e => e.file))]

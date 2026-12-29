@@ -25,6 +25,7 @@ module textures.looks
 
 import gen.looks.{LOOKS, MOB_PLACES}
 import std.bytes.{hex}
+import std.zlib.{crc32}
 import textures.trims.{TRIMS_FROM}
 import textures.worn.{Base}
 import wire.{MAX_STRING, Reader, WireError}
@@ -489,6 +490,9 @@ pub fn pack_at(protocol: i32, url: String) -> Pack? {
     let part = part_for(protocol) else return none
     return some(part.pack.with(url.ends_with("{part.pack.cloudy}.zip")))
 }
+
+/// A number that is another one as soon as any pack, or which block it shows as which, is.
+pub fn data_mark() -> u32 { return crc32(LOOKS.to_list()) }
 
 /// Its number among them, and so in the recipe.
 pub fn place_of(protocol: i32) -> usize? {

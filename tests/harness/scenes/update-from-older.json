@@ -1,0 +1,30 @@
+{
+  "commands": ["time set noon", "gamerule advance_time false", "gamerule spawn_mobs false", "kill @e[type=!player]", "clear {player}"],
+  "steps": [
+    {"stand": [0.5, 0, 0.5], "look": [5.5, 1, 0.5]},
+    {"command": "setblock 5 -60 -2 pale_oak_planks"},
+    {"command": "setblock 5 -60 -1 resin_bricks"},
+    {"command": "setblock 5 -60 0 waxed_copper_chest"},
+    {"command": "setblock 5 -60 1 acacia_shelf"},
+    {"command": "setblock 5 -60 2 copper_bars"},
+    {"command": "summon pale_oak_boat 4 -60 3.5"},
+    {"command": "summon copper_golem 3.5 -60 -2.5 {NoAI:1b}"},
+    {"command": "summon creaking 4.5 -60 -4.5 {NoAI:1b}"},
+    {"wait": 3000},
+    {"shot": "with the older one"},
+    {"update": 1},
+    {"stand": [0.5, 0, 0.5], "look": [5.5, 1, 0.5]},
+    {"wait": 2000},
+    {"shot": "who stayed"},
+    {"command": "summon creaking 4.5 -60 4.5 {NoAI:1b}"},
+    {"command": "summon bamboo_raft 3 -60 1.5"},
+    {"wait": 2000},
+    {"shot": "who stayed sees more"},
+    {"rejoin": 1},
+    {"stand": [0.5, 0, 0.5], "look": [5.5, 1, 0.5]},
+    {"wait": 5000},
+    {"shot": "who joined after"},
+    {"expect": "entity @e[type=copper_golem]"},
+    {"wait": 5000}
+  ]
+}
