@@ -140,6 +140,9 @@ test('a stand-in that is hidden gives way to what is drawn as nothing and acts j
   assert.equal(under(low, { as: 5, carrier: { is: low } }), undefined)
   assert.equal(under(low, null), undefined)
   assert.equal(under(high, empty), undefined)
+  // But what is lent for this very block is, however it acts.
+  const meant = { as: 5, carrier: { is: low }, meant: true }
+  assert.equal(under(low, meant), meant)
 })
 
 test('a block that acts otherwise on a carrier gets a coat, if what lies under that acts as it should', () => {

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { deflateSync } from 'node:zlib'
 import { dressBlocks } from './blocks.js'
 import { Files } from './files.js'
-import { beneath, emptied, setAside } from './under.js'
+import { beneath, emptied, setAside, under } from './under.js'
 import { oldStrangers, strangers } from './verify.js'
 
 const SLAB = [[0, 0, 0, 16, 8, 16]]
@@ -93,6 +93,40 @@ test('bamboo that has grown out is lent while a game has no dripstone, and a rea
   const lent = setAside([], all, id => id + 100).empty.map(({ carrier: c }) => [c.id, c.as, c.to])
   assert.deepEqual(lent, [[2, 102, 1], [6, 106, 4]])
   assert.deepEqual(setAside([], [...all, { ...carrier(7, 'PointedDripstoneBlock'), block: 'pointed_dripstone' }]).empty, [])
+})
+
+test('a wall and a pane that stand alone are lent while a game has nothing else as thin, and a real one goes as another', () => {
+  const sides = (value, more) => ({ north: value, east: value, south: value, west: value, ...more })
+  const wall = (id, block, wet, props = sides('false', { up: 'true' })) => ({ ...carrier(id, 'WallBlock', props), block, wet })
+  const pane = (id, block, wet, props = sides('false')) => ({ ...carrier(id, 'StainedGlassPaneBlock', props), block, wet })
+  const all = [
+    undefined, wall(1, 'red_nether_brick_wall', false, sides('true', { up: 'true' })), wall(2, 'red_nether_brick_wall', false, sides('none', { up: 'false' })), wall(3, 'red_nether_brick_wall', false),
+    wall(4, 'red_nether_brick_wall', true), wall(5, 'nether_brick_wall', false), wall(6, 'nether_brick_wall', true), wall(7, 'red_sandstone_wall', false), wall(8, 'red_sandstone_wall', true),
+    wall(9, 'granite_wall', false), wall(10, 'granite_wall', true, sides('none', { up: 'true' })), pane(11, 'magenta_stained_glass_pane', false), pane(12, 'purple_stained_glass_pane', false),
+    pane(13, 'brown_stained_glass_pane', false), pane(14, 'gray_stained_glass_pane', false)
+  ]
+  const lent = protocol => setAside([], all, id => id + 100, protocol).empty
+  const said = protocol => lent(protocol).map(({ carrier: c, of }) => [c.id, c.to, c.as, of.source])
+  const [icicles, spike, iron, copper] = [[[3, 5, 103, '^icicle$'], [4, 6, 104, '^icicle$']], [[8, 10, 108, '^sulfur_spike$']], [[13, 14, 113, '^iron_chain$']], [[11, 12, 111, 'copper_chain$']]]
+  // A chain is a block of the game's own from 1.16 on, and copper has one that hangs from 1.16.2 on. From 1.17 on there are rods.
+  assert.deepEqual([404, 578, 736, 754, 755].map(said), [[...iron, ...copper], [...icicles, ...spike, ...iron, ...copper], [...icicles, ...spike, ...copper], [...icicles, ...spike], []])
+  assert.ok(lent(754).every(e => e.carrier.turns && e.carrier.by === 'alone'))
+  // A real one lies over itself, as it isn't drawn, and nothing else of its block does.
+  const real = (name, ...states) => under(lent(754), { name }, { states })?.as
+  assert.deepEqual([real('red_nether_brick_wall', 103), real('red_nether_brick_wall', 101), real('nether_brick_wall', 103), real('red_sandstone_wall', 107, 108)], [103, undefined, undefined, 108])
+})
+
+test('what is lent for one block lies under that and no other', () => {
+  const post = { collision: [[4, 0, 4, 12, 24, 12]], outline: [[4, 0, 4, 12, 16, 12]] }
+  const all = [post, post].map((is, id) => ({ id, block: `wall_${id}`, props: {}, wet: false, facts: { class: 'WallBlock', sound: 'any' }, is: { key: id, hard: 0, light: 0, dims: 0, solid: false, ...is } }))
+  const chosen = { states: all, empty: [{ carrier: { ...all[1], as: 9 }, bits: 'block/ice', of: /^icicle$/ }], spare: [], free: [] }
+  const find = beneath({ client: { has: () => false }, chosen, protocol: 404, down: [0, 0, 1] })
+  const none = { north: 0n, south: 0n, west: 0n, east: 0n, up: 0n, down: 0n }
+  const under = (name, wet) => find({ name, facts: { class: 'New', sound: 'any' } }, { is: all[0].is, states: [0], wet, shape: { covers: none } }, { form: { id: -1, spots: [], boxes: [] } })
+  const found = under('icicle', false)
+  assert.deepEqual([found.as, found.carrier.id, found.bits, found.own, found.meant], [9, 1, 'block/ice', true, true])
+  assert.ok(!under('icicle', true)?.meant)
+  assert.equal(under('other', false), null)
 })
 
 /** What a block of a newer game is and what it goes as, and what a client has besides: `own` with [name, what it is], and `empty` ones. */

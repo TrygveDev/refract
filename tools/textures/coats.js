@@ -467,7 +467,9 @@ export function coated ({ newest, client, left, under: now, at, code = () => nul
       if (hidden && !lid && block.facts?.class !== 'ShelfBlock') {
         if (goes ? stands : !hinged && at && !look.states.every(id => acts(look, at(id).is))) {
           const one = beneath(block, look, coat)
-          if (one?.carrier && (goes || acts(look, one.carrier.is))) unders.set(look, one)
+          if (one?.carrier && (one.meant || goes || acts(look, one.carrier.is))) unders.set(look, one)
+          // The coat goes along with what a game puts off its place, and what is meant for it doesn't show wherever that is.
+          if (one?.meant) leaning.set(look, offBy(look.is))
         }
         continue
       }
