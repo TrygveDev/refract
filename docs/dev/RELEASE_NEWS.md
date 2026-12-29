@@ -50,6 +50,8 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.19.3 to 26.2, you bump into a shelf mushroom with the pack.** You used to walk right through it. Clicks also hit it more often. Through 1.20.2, an oxidized copper trapdoor now opens as soon as you click it.
 - **On 1.19.3 to 26.2, a shelf mushroom is there as soon as you place it, with the pack.** It used to appear after the server responded, and a torch in your off hand swung first.
 - **On 1.19.4 to 1.21.4, cactus flowers, dry grass, firefly bushes and pale hanging moss are there as soon as you place them, with the pack.** They used to appear after the server responded, and a torch in your off hand swung first.
+- **On 1.16 to 1.20.4, wolf armor shows how worn it is, with the pack.** The bar hides while you ride.
+- **You hear a sulfur cube leave its bucket on 1.8 to 26.1.2.** With the pack your arm moves as you click the ground, and the bucket no longer takes up water it is clicked on. On 1.14 to 1.20.4 only one goes in a slot, as it should.
 - **On 1.19.4 to 1.21.5, a dried ghast is the size you see and a copper golem statue shows cracks as you mine it, with the pack.** You used to bump into the air around the ghast.
 - **On 1.13 to 26.2, you lie the right way in a straw bed with the pack.** You used to lie across it with your head on the ground, and always looked south. While somebody sleeps in one, the half under their head is a yellow bed.
 - **On 1.20.3 to 26.2, a click on a straw bed no longer opens and shuts a trapdoor for a moment with the pack.** You also break the bed as fast as you should.
