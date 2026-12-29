@@ -242,13 +242,13 @@ test('only what a game can\'t have leaves its count, and what it can have a part
   same([771, 772], forms, ['red_shrub'])
   same([770], [...forms, 'dried_ghast'], ['red_shrub'])
   const plants = ['red_shrub', 'bush', 'cactus_flower', 'short_dry_grass', 'tall_dry_grass', 'leaf_litter', 'firefly_bush']
-  same([769], [...forms, 'dried_ghast'], plants)
-  const pale = [...plants, 'resin_clump', 'open_eyeblossom', 'closed_eyeblossom']
+  same([769], [...forms, 'dried_ghast'], [...plants, 'wildflowers'])
+  const pale = [...plants, 'wildflowers', 'resin_clump', 'open_eyeblossom', 'closed_eyeblossom']
   same([768], [...forms, 'dried_ghast'], pale)
   same([765, 766, 767], [...forms, 'dried_ghast'], [...pale, 'pale_hanging_moss'])
   same([764], [...forms, 'dried_ghast'], [...pale, 'pale_hanging_moss'])
-  same([763], [...forms, 'dried_ghast'], [...pale, 'pale_hanging_moss', 'pink_petals', 'wildflowers'])
-  same([762], [...forms, 'dried_ghast', 'sniffer_egg'], [...pale, 'pale_hanging_moss', 'pink_petals', 'wildflowers', 'pitcher_plant', 'torchflower_crop'])
+  same([763], [...forms, 'dried_ghast'], [...pale, 'pale_hanging_moss', 'pink_petals'])
+  same([762], [...forms, 'dried_ghast', 'sniffer_egg'], [...pale, 'pale_hanging_moss', 'pink_petals', 'pitcher_plant', 'pitcher_crop', 'torchflower_crop'])
   for (const [id, { blocks: some, gone }] of except) {
     if (id < SINCE) assert.equal(some.size, 0, `protocol ${id}`)
     // No block of that game has the form of any of them, which another program says too, or it is said which.
@@ -282,7 +282,7 @@ test('only items that no item of their game does the work of leave its count', (
 
 test('a block stays missing as long as its game has one that is nearer and could be used', () => {
   const missing = (id, ...names) => assert.deepEqual([...allItCan(id, names).keys()], [], `protocol ${id}`)
-  missing(769, 'wildflowers') // and pink petals would lie under a display of them
+  missing(767, 'pale_moss_carpet') // with one low side a moss carpet would lie under it, which doesn't break at one click
   // Nobody bumps into what a shelf mushroom goes as without the pack, and they would into a real one. No block has its form, but one that stops a player is nearer, as with it.
   assert.ok(none.get(776).has('shelf_mushroom'))
   assert.deepEqual([true, false].map(pack => allItCan(776, ['shelf_mushroom'], pack).size), [1, 0])
@@ -303,10 +303,21 @@ test('what players meet as itself can\'t be lent, unless its game has it twice',
   assert.equal(nearerOnes(769, 'tall_dry_grass').unfit.get('cave_vines'), 'is climbed')
 })
 
+test('what lies under a block is judged by the states it is nearer for', () => {
+  const under = (id, name, who) => nearerOnes(id, name).where.get(who).map(([state]) => stateOf(state)[1])
+  // A moss carpet is, for a pale one with one low side. Most clicks on one with more would go past it.
+  assert.deepEqual(under(767, 'pale_moss_carpet', 'moss_carpet').map(({ bottom, north, east, south, west }) => [bottom, ...[north, east, south, west].filter(side => side !== 'none')]), Array(4).fill(['true', 'low']))
+  // Pink petals are for two wildflowers and more, and each kind of flower shows beside the other there.
+  assert.deepEqual([...new Set(under(769, 'wildflowers', 'pink_petals').map(props => props.flower_amount))], ['2', '3', '4'])
+  assert.deepEqual(['body', 'outline', 'of'].map(k => allItCan(769, ['wildflowers']).get('wildflowers')[k]), [0, 12, 16])
+  // Skulls stick out of the pod of a pitcher crop.
+  assert.equal(allItCan(762, ['pitcher_crop']).size, 1)
+})
+
 test('the list says what left the count of each version, and why', () => {
   const text = listOf(except).join('\n')
   const row = rowsOf(text, ['Version', 'Blocks not counted']).find(r => r.Version === '1.19.4')
-  assert.deepEqual([row['Blocks not counted'], row['Blocks counted by a part']], ['27', '15'])
+  assert.deepEqual([row['Blocks not counted'], row['Blocks counted by a part']], ['27', '16'])
   assert.deepEqual([row['Items not counted'], row['Items counted by a part']], ['3', '2'])
   assert.deepEqual(rowsOf(text, ['Items', 'Versions', 'Not counted', 'Why']).map(r => [r.Items, r.Versions, r['Not counted']]), [
     ['`wildflowers`, `leaf_litter`', '1.19.4 to 1.21.4', 'All of it'],
