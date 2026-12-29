@@ -98,6 +98,8 @@ export class Known {
   on_entity_metadata (p) { return this.data(p.entityId, p.metadata) }
   on_entity_update_attributes (p) { return this.living(p.entityId, 'attributes') }
   on_update_attributes (p) { return this.living(p.entityId, 'attributes') }
+  // No game fails on this one. It passes over it, and what was meant to be seen isn't there.
+  on_entity_equipment (p) { return this.living(p.entityId, 'something to wear') }
   on_collect (p) { return this.living(p.collectorEntityId, 'something picked up') }
   on_animation (p) {
     if (p.animation === 0 || p.animation === 3) return this.living(p.entityId, 'a swing')

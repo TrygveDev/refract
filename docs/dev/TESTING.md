@@ -1561,7 +1561,7 @@ game fails on" when
 
 - a window gets a stack or a number for a place it lacks,
 - an entity gets a value of another kind than it keeps there, or one past its last,
-- something that isn't alive swings, picks something up or has attributes,
+- something that isn't alive swings, picks something up, gets something to wear or has attributes,
 - a boss bar or a waypoint changes that isn't there,
 - an objective is made twice, or a player leaves a team without being on it.
 

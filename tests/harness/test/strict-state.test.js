@@ -71,11 +71,11 @@ test('a potion and a dropped item have their stack at either of two places on 1.
   }
 })
 
-test('only what is alive swings, picks up and has attributes', () => {
+test('only what is alive swings, picks up, wears something and has attributes', () => {
   const k = known(766)
   fine(k, 'spawn_entity', { entityId: 5, type: typeOf(766, 'item_display') })
   fine(k, 'spawn_entity', { entityId: 6, type: typeOf(766, 'zombie') })
-  for (const [name, p] of [['animation', { animation: 0 }], ['entity_update_attributes', { properties: [] }]]) {
+  for (const [name, p] of [['animation', { animation: 0 }], ['entity_update_attributes', { properties: [] }], ['entity_equipment', { equipments: [] }]]) {
     wrong(k, name, { entityId: 5, ...p }, /a item_display, which isn't alive/)
     for (const id of [1, 6, 99]) fine(k, name, { entityId: id, ...p })
   }
