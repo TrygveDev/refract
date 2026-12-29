@@ -29,8 +29,8 @@ test('one state of each kind is kept to lie under coats, and the rest is lent as
   // From 1.19.4 on nothing lies over a sapling, so it is lent like any other.
   assert.deepEqual([761, 762].map(protocol => setAside(spare, [], undefined, protocol).empty.map(e => e.carrier.id)), [[1, 5, 4], [5, 4]])
   assert.deepEqual(setAside(spare, [], undefined, 762).spare.map(c => c.id), [1, 2, 3, 6, 7])
-  // A cactus lies under decorated pots from 1.13 to 1.19.3, and is lent from there on.
-  assert.deepEqual([340, 393, 761, 762].map(protocol => setAside([carrier(1, 'CactusBlock'), carrier(2, 'CactusBlock')], [], undefined, protocol).empty.map(e => e.carrier.id)), [[], [1], [1], []])
+  // A cactus lies under decorated pots up to 1.19.3, and is lent from there on.
+  assert.deepEqual([757, 761, 762].map(protocol => setAside([carrier(1, 'CactusBlock'), carrier(2, 'CactusBlock')], [], undefined, protocol).empty.map(e => e.carrier.id)), [[1], [1], []])
   // A campfire needs a dry one, and one under water a wet one.
   const low = (id, wet) => ({ ...carrier(id, 'SlabBlock', { type: 'bottom' }), wet })
   assert.deepEqual(setAside([low(1, true), low(2, true), low(3, false), low(4, false)]).empty.map(e => e.carrier.id), [3, 1])

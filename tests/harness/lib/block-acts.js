@@ -195,7 +195,9 @@ const unseen = (name, props) => /_rail$|^(lever|redstone_wire)$/.test(name) ? []
 const DOES = { 'is climbed': /^(ladder|scaffolding|vine|\w+_vines(_plant)?)$/, 'holds who is in it': /^(cobweb|powder_snow|sweet_berry_bush)$/, 'shines and burns': /^((soul_)?fire)$/, 'answers a click by itself': /^(repeater|comparator|lever|(?!iron_)\w+_(button|door|trapdoor|fence_gate))$/, 'stands off its middle': /^(bamboo|pointed_dripstone|sulfur_spike)$/,
   // `DragonEggBlock.use` and `attack` both call `teleport`, which draws them on the client (1.14.4 to 1.19.3 jars).
   'scatters sparks at each click': /^dragon_egg$/ }
-const does = name => Object.keys(DOES).find(what => DOES[what].test(name))
+// Up to 1.17.1 a cactus does so to dropped items and experience, which the server still has there (`takesItems` in tools/textures/carriers.js).
+const TAKES = 'takes items that touch it out of sight'
+const does = (name, protocol) => name === 'cactus' && protocol < 757 ? TAKES : Object.keys(DOES).find(what => DOES[what].test(name))
 const QUICK = 'breaks at one click'
 /**
  * A bed is there to be clicked, and the game leaves that to the server, as it does with a click on a daylight detector. On what isn't there for it the game at once puts down the block the player holds, so
@@ -263,7 +265,7 @@ const off = (ours, theirs) => volumes(ours, theirs).reduce((a, b) => a + b)
 const goesPast = (ours, theirs, now) => missed(ours, theirs) > Math.max(0.5, missed(ours, now)) + 1e-6
 
 /** Whether `protocol`'s game has a block that can be aimed at and does `what` by itself (`DOES`), or nothing if that is undefined. */
-const inReach = (protocol, what) => [...offers(protocol)].some(([kind, names]) => kind.aim.length && [...names.keys()].some(who => does(who) === what))
+const inReach = (protocol, what) => [...offers(protocol)].some(([kind, names]) => kind.aim.length && [...names.keys()].some(who => does(who, protocol) === what))
 
 /**
  * What `protocol`'s game has for the block `name` of 26.4.1 that is nearer than what it goes as: { nearer, where, other, unfit, bad, body, outline, both, of }. `nearer` has the blocks by name, and whether one of
@@ -283,7 +285,7 @@ export function nearerOnes (protocol, name, pack = protocol > 47) {
     const [ours, is, ticks] = [server[id], theirs[down[as.get(id) ?? id]], digs[id]]
     const [body, outline] = farOff(block, protocol, ours, is)
     const hasty = is.touch && is.aim.length > 0 && brief().has(id)
-    if (outline > 1 && (is.aim.length || inReach(protocol, does(name)))) out.bad = true
+    if (outline > 1 && (is.aim.length || inReach(protocol, does(name, protocol)))) out.bad = true
     out.hasty += hasty
     out.body += body > 0
     out.outline += outline > 0
@@ -311,8 +313,8 @@ export function nearerOnes (protocol, name, pack = protocol > 47) {
         if (same && (kind.touch || Math.abs(its - ticks) > ticks)) continue
         const unasked = asleep && !BED.test(who) ? TURNED : BED.test(name) && UNASKED.test(who) ? PASSED : null
         const dry = wet && !soaks
-        if (soon || unasked || dry || does(who) !== does(name)) {
-          if (!further) out.unfit.set(who, soon ? QUICK : unasked ?? (does(who) !== does(name) ? does(who) ?? `never ${does(name)}` : DRY))
+        if (soon || unasked || dry || does(who, protocol) !== does(name, protocol)) {
+          if (!further) out.unfit.set(who, soon ? QUICK : unasked ?? (does(who, protocol) !== does(name, protocol) ? does(who, protocol) ?? `never ${does(name, protocol)}` : DRY))
         } else if (further) out.other.add(who)
         else {
           out.nearer.set(who, free || out.nearer.get(who) === true)
