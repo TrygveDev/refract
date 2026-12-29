@@ -51,6 +51,7 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.9 to 1.19.3, text that a plugin puts over a player or a mob is above their head, with all its lines.** It used to be one line inside the head.
 - **On 1.9 to 1.19.3, an item or a block that a plugin puts over a player or a mob holds still, and is turned as it is on 26.4.** It used to be a small one that spins. Up to 1.13.2, items that always face you still do.
 - **On 1.9 to 1.19.3, blocks, items and text that plugins and commands put up now slide and turn smoothly.** They used to jump to where they end up. The new setting `smooth_displays` limits how many of them do so at once for each player: the nearest 64 by default.
+- **On 1.8 to 1.10.2, floating text and blocks from plugins no longer flash in flames as they appear.**
 - **With the pack, hanging signs show the right wood for pale oak and poplar on 1.19.4 and cherry on 1.19.3.** Signs hanging on walls keep their text visible from ten blocks away.
 - **On 1.19.3 to 26.2, you bump into a shelf mushroom with the pack.** You used to walk right through it. Clicks also hit it more often. Through 1.20.2, an oxidized copper trapdoor now opens as soon as you click it.
 - **On 1.19.3 to 26.2, a shelf mushroom is there as soon as you place it, with the pack.** It used to appear after the server responded, and a torch in your off hand swung first.
