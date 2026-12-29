@@ -330,6 +330,13 @@ stand-in's place as long as the coat is there, and the stand-in again when the c
   real one of those goes as the one turned half round, which has the same body and nearly the same looks. It has a coat of its own too, so near the player it lies as it should.
 - **A plant of chorus with an arm to each side**, from 1.13 to 1.16.1, for a chain that lies (`lentBeams`). It is as long as the block and 3.5 pixels thicker than the chain on each side, so one stands a quarter of a block too high on it. No
   plant grows like that. In water there is none, so there the pane stands under the chain, and the server is told that who walks into the ends of the chain stands beside it.
+- **What 1.9 to 1.12.2 lend by name** (`lentOld`). Those games work out by themselves what a wall, a pane or a plant of chorus is joined to, so a post that stands alone can't be lent: beside a whole block it grows an arm.
+  - *The wall of mossy cobblestone, however it is joined*, for chains, icicles, dripstone and sulfur spikes. A real one goes as a wall of cobblestone, which joins the same, and near the player it has a coat of its own over the lent one. So farther off than 32 blocks,
+    or past the nearest 512, it has no moss. A spike was such a wall to who touches it before. A chain was iron bars, so its post is 6 pixels wider now and too high to jump onto.
+  - *A plant of chorus that stands alone*, for a conduit, which went as a whole beacon. It is 2 pixels larger on each side. A conduit is drawn at rest there: whether it has its frame is something only the newer games work out.
+  - *A tripwire with a signal*, for soul fire. It is as flat, and looks the same without. The fire that was the stand-in before smoked and crackled by itself, so the plugin does both now, as often as the game would (`smolders` in `engine/steps/s777_778/smoke.calx`).
+  - *Two levers that are switched on*, on the floor and under a ceiling, for buttons that lie from east to west there, a way those games don't have. A real one has a coat of its own, and looks switched off farther away.
+  - *Not an old cactus*, although its age shows nowhere and it joins nothing: up to 1.12.2 a thing on the ground that touches the place of one is gone from the player's sight, and what falls out of a spike lies beside the next one (`EntityItem.attackEntityFrom`, *read in the 1.12.2 jar*).
 - **An empty pot**, up to 1.12.2, under a potted plant. What is in a pot isn't in its state there: the game shows an empty one until it is told of a plant, and of one it doesn't have it is told nothing.
 
 Scaffolding keeps its ladder, though that shows: the ladder lies within the frame, and is what one climbs in both (`mayShow` in `coats.js`).
