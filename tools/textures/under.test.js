@@ -3,7 +3,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { deflateSync } from 'node:zlib'
 import { dressBlocks } from './blocks.js'
-import { seen } from './coats.js'
 import { blocks, states } from './data.js'
 import { Files } from './files.js'
 import { beneath, emptied, lain, owners, setAside, under } from './under.js'
@@ -64,6 +63,10 @@ test('a skull with a signal lies under a heavy core, for the games that know of 
     assert.deepEqual([as, bits, own, meant, skull], [101, 'block/heavy_core', true, true, true])
   }
   assert.deepEqual([owners(lent(all)), under(lent(all), { name: 'wither_skeleton_skull' }, { states: [101] })], [[], null])
+  // Before 1.20.2 a skull knows of no signal, and it is a real one.
+  const real = [undefined, skull(1), skull(2, undefined, '0', 'skeleton_skull')]
+  const older = beneath({ client: { has: () => false }, chosen: { states: real, empty: lent(real), spare: [], free: [] }, protocol: 763, down: [0, 1, 2] })
+  assert.deepEqual(older({ name: 'heavy_core', facts: { class: 'New' } }, { is: {}, states: [0], wet: true, props: {} }, {}), { as: 1, skull: true })
 })
 
 test('a thin block hangs over another thin one, though the player bumps into it a little beside', () => {
@@ -268,27 +271,6 @@ test('each way a golem statue stands has its own state below, with the boxes its
   // One in water lies over a block in water, or the water would be gone around it, even if a dry one is nearer in all else.
   const grate = { ...cactus(4, { key: 4, hard: 3 }), block: 'copper_grate', wet: true }
   assert.deepEqual(under([cactus(1), cactus(2), cactus(3), grate], true).map(u => [u.carrier.id, u.cracks?.length]), Array(3).fill([4, undefined]))
-})
-
-test('a block as large as a skull lies over one, and over the one that is as dark', () => {
-  const box = [[4, 0, 4, 12, 8, 12]]
-  const colors = { core: [70, 75, 80], bone: [200, 200, 200], coal: [50, 50, 50] }
-  const faces = Object.fromEntries(['down', 'up', 'north', 'south', 'west', 'east'].map(side => [side, { texture: '#all' }]))
-  const newest = {
-    files: new Map(), has: () => true, read: name => picture(colors[name.match(/block\/(\w+)/)[1]]),
-    json: name => ({ textures: { all: `block/${name.match(/block\/(\w+)/)[1]}` }, elements: [{ from: box[0].slice(0, 3), to: box[0].slice(3), faces }] })
-  }
-  const model = name => [{ model: `block/${name}` }]
-  const is = (key, own) => ({ key, collision: box, outline: box, hard: 1, light: 0, dims: 0, solid: false, moved: false, replaced: false, ...own })
-  const states = [['stone', is(0, { solid: true, collision: [[0, 0, 0, 16, 16, 16]], outline: [[0, 0, 0, 16, 16, 16]] })], ['skeleton_skull', is(1)], ['wither_skeleton_skull', is(1)], ['skeleton_wall_skull', is(2)]]
-    .map(([block, is], id) => ({ id, block, props: {}, wet: false, is, facts: { class: block === 'stone' ? 'Block' : 'SkullBlock', sound: 'stone' } }))
-  const code = id => id > 0 ? model(id === 1 ? 'bone' : 'coal') : null
-  const under = protocol => beneath({ newest, client: { has: () => false }, chosen: { states, empty: [], spare: [], free: [] }, protocol, down: [0, 1, 2, 3], code })(
-    { name: 'heavy_core', facts: { class: 'HeavyCoreBlock', sound: 'stone' } },
-    { is: is(9), states: [0], wet: false, shape: { covers: { north: 0n, south: 0n, west: 0n, east: 0n, up: 0n, down: 0n } }, parts: model('core') }, seen(newest, model('core')))
-  assert.deepEqual(under(765), { as: 2, skull: true })
-  // Up to 1.12.2 a skull's state doesn't say of what it is.
-  assert.equal(under(340), null)
 })
 
 test('a small block lies over one that the pack draws nothing for', () => {

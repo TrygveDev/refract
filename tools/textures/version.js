@@ -127,7 +127,7 @@ export async function make (entry, world, minecraftData) {
   const hangs = chosen && protocol >= HANGS[0] && protocol <= HANGS[1] ? real(newest, world.facts, protocol) : null
   // Two slabs on each other go as the whole block of their material where the client is shown that, and no water is in them.
   const right = id => { const { type, waterlogged } = stateOf(id)[1]; return type === 'double' && (waterlogged === 'true' || chosen.doubles.some(({ look }) => look.states.includes(id))) }
-  const lay = (left, most) => coated({ newest, client, left, under: drawn, at, code, moved, along, right, stands, beneath: beneath({ newest, client, chosen, protocol, down: below(protocol), code }), lent: (block, look) => (hangs && under(protocol, block, look)) || lying(chosen.empty, block, look), most })
+  const lay = (left, most) => coated({ newest, client, left, under: drawn, at, code, moved, along, right, stands, beneath: beneath({ newest, client, chosen, protocol, down: below(protocol) }), lent: (block, look) => (hangs && under(protocol, block, look)) || lying(chosen.empty, block, look), most })
   // Displays cost a game little, so there a block needn't be on a carrier that acts otherwise.
   if (chosen && !stands) {
     const better = betterUnder(chosen.shown, off => lay(off, SHOWS).coats, at)

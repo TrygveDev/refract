@@ -136,7 +136,6 @@ const AGES = ['', 'exposed_', 'weathered_', 'oxidized_']
 const BLOCKS = new Map([
   ['chest', chest('normal')],
   ['skeleton_skull', skull('skull', 'entity/skeleton/skeleton')],
-  ['wither_skeleton_skull', skull('skull', 'entity/skeleton/wither_skeleton')],
   ['skeleton_wall_skull', onWall('skull', 'entity/skeleton/skeleton')],
   ['piglin_head', skull('piglin', 'entity/piglin/piglin')],
   ['piglin_wall_head', onWall('piglin', 'entity/piglin/piglin')],

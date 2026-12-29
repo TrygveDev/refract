@@ -5,7 +5,7 @@ import { idle } from './carriers.js'
 import { covers, seen } from './coats.js'
 import { blocks } from './data.js'
 import { apart, atRest, missed } from './facts.js'
-import { apartBy, colorOf, meanOf } from './far.js'
+import { apartBy, meanOf } from './far.js'
 import { resolve } from './files.js'
 import { opened, posts } from './match.js'
 import { FLAT, partsOfLine } from './old.js'
@@ -60,12 +60,13 @@ function struckRod (states, newest) {
   })
 }
 
-// A skull of a wither skeleton with a signal, for a heavy core, which has its very form. It looks as one without, and a real one is shown as that. Skulls know of a signal from 1.20.2 on. The game draws them by code,
-// so the coat has to lie over it (`OVER_SKULL` in coats.js), and only what flies off it is the core's. No skull stands in water.
+// The skull of a wither skeleton, which a heavy core has the very form of, and which is as dark. The game draws it by code, so the coat has to lie over it (`OVER_SKULL` in coats.js), and it shows no cracks.
+// No skull stands in water. From 1.20.2 on one knows of a signal, and looks the same with it. So there that is lent, a real one goes as one without, and what flies off it is the core's.
+const CORE = /^heavy_core$/
+const skullOf = (states, powered) => states.find(s => s?.block === 'wither_skeleton_skull' && s.props.rotation === '0' && s.props.powered === powered)
 function lentSkull (states, newest) {
-  if (states.some(s => s?.block === 'heavy_core')) return []
-  const [lit, unlit] = ['true', 'false'].map(powered => states.find(s => s?.block === 'wither_skeleton_skull' && s.props.rotation === '0' && s.props.powered === powered))
-  return lit ? [{ carrier: { ...lit, to: unlit.id, as: newest(lit.id), by: 'skull' }, bits: 'block/heavy_core', of: /^heavy_core$/, skull: true }] : []
+  const [lit, unlit] = ['true', 'false'].map(powered => skullOf(states, powered))
+  return lit && !states.some(s => s?.block === 'heavy_core') ? [{ carrier: { ...lit, to: unlit.id, as: newest(lit.id), by: 'skull' }, bits: 'block/heavy_core', of: CORE, skull: true }] : []
 }
 
 /**
@@ -207,14 +208,14 @@ export function sharing (names, most, colorOf) {
 /**
  * Finds what lies under the coat of a look: a function of the block, its look and what the coat shows (`seen` in coats.js) that gives { as }, the state of the newest game
  * that comes down to it, with { carrier, bits, floor, cracks } if it is drawn as nothing, and `own` if what flies off it is the block's. Null if there is nothing fit, and {} where the stand-in is water, which hides nothing.
- * `chosen` is what blocks.js chose and `down` the mapping to the version. `code` gives the model code.js has of a state the game draws by its code.
+ * `chosen` is what blocks.js chose and `down` the mapping to the version.
  *
  * What is lent for a block by its name (`ALONE`) is `meant` for it, however it acts.
  *
  * With `open` it is for a chest whose lid is up, as the stand-in's own would show beside that: one drawn as nothing, the nearest there is in form. That is there for a moment only, so it may be worse than
  * the stand-in to bump into, and needn't take a click for its own.
  */
-export function beneath ({ newest, client, chosen, protocol, down, code = () => null }) {
+export function beneath ({ newest, client, chosen, protocol, down }) {
   const { states, empty } = chosen
   const reach = new Map(down.map((id, i) => [id, i]).reverse())
   const lent = new Set([...chosen.spare, ...empty.map(e => e.carrier)].map(c => c.line ?? c.id))
@@ -231,16 +232,11 @@ export function beneath ({ newest, client, chosen, protocol, down, code = () => 
   }
   for (const { carrier, of, axis, ...how } of empty) if (!of) add(carrier, { as: carrier.as ?? reach.get(carrier.id), carrier, ...how, ...!(carrier.is.hides) && { floor: undefined } })
   if (protocol >= FLAT) for (const c of chosen.free) if (!c.only && !c.is.solid) add(c, { as: reach.get(c.id), carrier: c, bits: 'block/oak_planks' })
-  // A skull on the ground has a model in code.js only. Up to 1.12.2 its state doesn't say which one it is.
-  const skullOf = s => protocol >= FLAT && /(?<!_wall)_skull$/.test(s.block) ? code(reach.get(s.id)) : null
-  for (const s of states) if (s && !s.is.solid && !s.is.moved && !lent.has(s.line ?? s.id) && reach.has(s.id)) add(s, { as: reach.get(s.id), ...skullOf(s) && { skull: true } })
+  for (const s of states) if (s && !s.is.solid && !s.is.moved && !lent.has(s.line ?? s.id) && reach.has(s.id)) add(s, { as: reach.get(s.id) })
   const all = [...kinds.values()]
   const drawn = new Map()
   const formOf = s => {
-    if (!drawn.has(s)) {
-      const [skull, its] = [skullOf(s), parts(s)]
-      drawn.set(s, skull ? seen(newest, skull).form : its?.length ? seen(client, its)?.form : null)
-    }
+    if (!drawn.has(s)) { const its = parts(s); drawn.set(s, its?.length ? seen(client, its)?.form : null) }
     return drawn.get(s)
   }
   // A shelf goes as an open trapdoor of its wood. A click shuts that in the player's own game, until the server has said what is there, and it would lie at the shelf's feet for that moment. So the shelf
@@ -306,6 +302,8 @@ export function beneath ({ newest, client, chosen, protocol, down, code = () => 
     const real = look.is
     const meant = empty.find(({ of, axis, skull, carrier }) => of?.test(block.name) && (skull || !!carrier.wet === !!look.wet) && (!axis || look.props.axis === axis))
     if (meant) return { as: meant.carrier.as, carrier: meant.carrier, bits: meant.bits, own: true, meant: true, ...meant.skull && { skull: true } }
+    const skull = CORE.test(block.name) && skullOf(states)
+    if (skull) return { as: reach.get(skull.id), skull: true }
     const nows = [...new Set(look.states.map(id => states[down[id]]))]
     if (block.facts.class === 'ShelfBlock' && nows.length === 1 && nows[0].props.open === 'true') return swinging(block.name, nows[0], real)
     if (nows.every(s => s.block === 'water')) return look.wet ? {} : null
@@ -337,9 +335,7 @@ export function beneath ({ newest, client, chosen, protocol, down, code = () => 
       if (is.hard === 0 && real.hard > QUICK && nows.every(n => n.is.hard > 0)) continue
       const slower = Math.abs(Math.log2((Math.max(is.hard, 0) + 0.1) / (Math.max(real.hard, 0) + 0.1)))
       const cost = 8 * (bump[0] * 4 + bump[1]) + 4 * Math.min(1, past + apart(atRest(real), atRest(is))[1]) + (facts.sound === block.facts.sound ? 0 : 0.5) + (climbs(facts) === climbs(block.facts) ? 0 : 2) + (one.carrier ? 0 : 1.5) +
-        (clicks(facts) && !clicks(block.facts) ? 1 : 0) + slower / 4 + (is.hard === 0 && real.hard > 0 ? 1 : 0) + (is.replaced === real.replaced ? 0 : 1) + (s.wet === look.wet ? 0 : 4) + Math.abs(is.dims - real.dims) / 15 +
-        // Of two skulls the one that is as dark: it is in sight for a moment before its coat is.
-        (one.skull ? apartBy(colorOf(newest, look.parts, block.name, block.facts), colorOf(newest, skullOf(s), s.block, facts)) / 1000 : 0)
+        (clicks(facts) && !clicks(block.facts) ? 1 : 0) + slower / 4 + (is.hard === 0 && real.hard > 0 ? 1 : 0) + (is.replaced === real.replaced ? 0 : 1) + (s.wet === look.wet ? 0 : 4) + Math.abs(is.dims - real.dims) / 15
       if (best && cost >= best.cost) continue
       // One that can be seen may not stick out either.
       if (!one.carrier && !(formOf(s)?.spots.length && covers(coat.form, formOf(s), SHOWS))) continue
