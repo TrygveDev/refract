@@ -3,7 +3,7 @@
 // the rest of the tool got wrong.
 import { states } from './data.js'
 import { inner, LISTED, resolve, SINCE } from './files.js'
-import { partsOfLine } from './old.js'
+import { partsOfLine, whole } from './old.js'
 import { drawer, dots, drawings, partsOf } from './states.js'
 import { PAINTED } from './tint.js'
 
@@ -187,16 +187,24 @@ export function oldStrangers (pack, client, newest, shown) {
   const out = []
   const files = new Layers(pack, client)
   const [both, newer, older] = [drawer(files, true), drawer(newest, true), drawer(client, true)]
-  const looks = new Map(shown.flatMap(({ block, looks }) => looks.map(l => [l.carrier.line, { ...l, name: block.name, colored: block.facts.tinted, colors: l.carrier.facts.tinted }])))
+  // One that joins what is beside it has several lines, or its whole file.
+  const linesOf = ({ line, lines }) => lines === null ? [] : lines ?? [line]
+  const looks = new Map(shown.flatMap(({ block, looks }) => looks.flatMap(l => linesOf(l.carrier).map(line => [line, { ...l, name: block.name, colored: block.facts.tinted, colors: l.carrier.facts.tinted }]))))
+  const alone = new Set(shown.flatMap(({ looks }) => looks.filter(l => l.carrier.lines === null).map(l => l.carrier.line.split('#')[0])))
   // What the states of a line can have besides it, for each line whose states don't all look alike.
-  const every = new Map([...looks.values()].filter(l => l.carrier.every).map(({ carrier: { line, every } }) => [line.split('?')[0], every]))
+  const every = new Map([...looks.values()].filter(l => l.carrier.every).flatMap(({ carrier }) => linesOf(carrier).map(line => [line.split('?')[0], carrier.every])))
   let found = 0
   for (const path of pack.files.keys()) {
     const [, name] = /^assets\/minecraft\/blockstates\/(\w+)\.json$/.exec(path) ?? []
     if (!name) continue
     const { variants = {}, multipart, ...more } = JSON.parse(pack.readPath(path))
     if (Object.keys(more).length) out.push(`${path} says more than its lines`)
-    const its = client.json(`blockstates/${name}.json`).variants
+    if (alone.delete(name)) {
+      if (multipart?.length !== 1 || multipart[0].when || Object.keys(variants).length || !pointed(files, [whole(multipart[0].apply)])) out.push(`${path} doesn't draw all of it as nothing`)
+      continue
+    }
+    // A block that the client puts together from parts has any line.
+    const { variants: its, multipart: parted } = client.json(`blockstates/${name}.json`)
     const lines = Object.keys(multipart ? { ...its, ...variants } : variants).flatMap(variant => {
       const line = `${name}#${variant}`
       return multipart && !variants[variant] ? every.get(line)?.map(all => `${line}?${all}`) ?? line : line
@@ -205,11 +213,11 @@ export function oldStrangers (pack, client, newest, shown) {
       const variant = line.slice(name.length + 1)
       const said = looks.get(line)
       const parts = partsOfLine(files, line)
-      if (!said && multipart && its[variant.split('?')[0]]) {
+      if (!said && multipart && its?.[variant.split('?')[0]]) {
         if (both(parts) !== older(partsOfLine(client, line))) out.push(`${path}: ${variant} isn't drawn as the client does`)
         continue
       }
-      if (!said || !its[variant.split('?')[0]]) { out.push(`${path}: nothing goes on ${variant}`); continue }
+      if (!said || !(parted || its[variant.split('?')[0]])) { out.push(`${path}: nothing goes on ${variant}`); continue }
       found++
       const { look, how, colored, colors } = said
       const cut = how === 'pieces' || look.parts.length > 1
@@ -219,7 +227,7 @@ export function oldStrangers (pack, client, newest, shown) {
       if (!same) out.push(`${path}: ${variant} isn't drawn as ${said.name} ${JSON.stringify(look.props)}`)
     }
   }
-  if (found !== looks.size) out.push(`${looks.size - found} carriers have no line in a file`)
+  if (found !== looks.size || alone.size) out.push(`${looks.size - found + alone.size} carriers have no line in a file`)
   return out
 }
 

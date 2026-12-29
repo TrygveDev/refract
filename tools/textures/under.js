@@ -3,12 +3,12 @@
 // so that farther off it has the stand-in as before. The player bumps into it, aims at it and digs it, so it is no worse at any of these than the stand-in is.
 import { idle } from './carriers.js'
 import { DISPLAYS, covers, seen } from './coats.js'
-import { blocks } from './data.js'
+import { blocks, statesOf } from './data.js'
 import { apart, atRest, missed } from './facts.js'
 import { apartBy, meanOf } from './far.js'
 import { resolve } from './files.js'
 import { opened, posts } from './match.js'
-import { FLAT, partsOfLine } from './old.js'
+import { FLAT, partsOfLine, PARTS } from './old.js'
 import { partsOf } from './states.js'
 import { looked } from './wanted.js'
 
@@ -93,8 +93,11 @@ export const overSkulls = (shown, protocol) => protocol < DISPLAYS ? [] : shown.
  * but for one in water, which has the pane.
  *
  * Such a game joins it to what the player puts down beside it, by itself, and the engine has it sent again then (`turns`).
+ *
+ * 1.13 has two kinds of wall. So there all spikes share the one, and what flies off it is right for `its` alone.
  */
 const ALONE = [
+  { of: /^(icicle|pointed_dripstone|sulfur_spike)$/, its: /^pointed_dripstone$/, block: 'mossy_cobblestone_wall', like: 'cobblestone_wall', bits: 'block/dripstone_block', from: 393, until: 404 },
   { of: /^icicle$/, block: 'red_nether_brick_wall', like: 'nether_brick_wall', bits: ICE, from: 477, until: 754 },
   { of: /^pointed_dripstone$/, wet: true, block: 'end_stone_brick_wall', like: 'sandstone_wall', bits: 'block/dripstone_block', from: 477, until: 754 },
   { of: /^sulfur_spike$/, wet: true, block: 'red_sandstone_wall', like: 'granite_wall', bits: 'block/sulfur', from: 477, until: 754 },
@@ -103,10 +106,24 @@ const ALONE = [
 ]
 function lentAlone (states, newest, protocol) {
   const alone = (name, wet) => states.find(s => s?.block === name && !!s.wet === wet && s.props.up !== 'false' && SIDES.every(side => /^(false|none)$/.test(s.props[side])))
-  return ALONE.filter(({ from, until }) => protocol >= from && protocol <= until).flatMap(({ of, block, like, bits, wet: only }) => [false, true].filter(wet => only === undefined || wet === only).flatMap(wet => {
+  return ALONE.filter(({ from, until }) => protocol >= from && protocol <= until).flatMap(({ of, its, block, like, bits, wet: only }) => [false, true].filter(wet => only === undefined || wet === only).flatMap(wet => {
     const [own, twin] = [block, like].map(name => alone(name, wet))
-    return own && twin ? [{ carrier: { ...own, to: twin.id, as: newest(own.id), by: 'alone', turns: true }, bits, of }] : []
+    return own && twin ? [{ carrier: { ...own, to: twin.id, as: newest(own.id), by: 'alone', turns: true }, bits, of, its }] : []
   }))
+}
+
+/**
+ * An anvil that is about to break, for a grindstone, which goes as an anvil that lies the same way and which the player can walk into, aim at and click as before. An anvil that is turned half round has the same body
+ * and nearly the same looks, so of the four ways one is lent for each of the two it can lie in. A real one of those goes as the one turned round, and has a coat of its own.
+ */
+const GRINDSTONE = /^grindstone$/
+function lentAnvils (states, newest) {
+  if (states.some(s => s?.block === 'grindstone')) return []
+  const anvil = facing => states.find(s => s?.block === 'damaged_anvil' && s.props.facing === facing)
+  return [['north', 'south'], ['west', 'east']].flatMap(ways => {
+    const [own, twin] = ways.map(anvil)
+    return own && twin ? [{ carrier: { ...own, to: twin.id, as: newest(own.id), by: 'anvil' }, bits: 'block/grindstone_side', of: GRINDSTONE, ways }] : []
+  })
 }
 
 /**
@@ -124,8 +141,47 @@ function lentBeams (states, newest, protocol) {
   })
 }
 
-// Whether it is one of `ALONE`, whose real ones need a coat.
-const isAlone = e => e.of && !e.axis && !e.skull
+/**
+ * What up to 1.12.2 is lent for some blocks by their names. Those games work out what a block is joined to by themselves, from what is beside it: a wall, a fence and a pane reach for any whole block, and a plant of chorus
+ * for the next one. So each way it can be joined has to be drawn as nothing, for a real one too.
+ *
+ * - **The wall of mossy cobblestone**, for spikes. A real one goes as a wall of cobblestone, which joins the same, and near the player it has a coat of its own (`whole`). The spikes go as such a wall
+ *   already, so the player bumps into them, aims at them and digs them as before. An old cactus joins nothing, but in these games a thing that falls beside one is gone from
+ *   sight (`EntityItem.attackEntityFrom`, 1.12.2 jar), and a spike that was dug up falls beside others.
+ * - **The pane of brown glass**, for chains, in the same way, and a real one goes as one of gray glass. Chains go as iron bars, whose post is as thin and as high as that of a pane, and which reach for the same blocks. A wall
+ *   under them would be 8 pixels wide and too high to jump onto. What is as thin and joins nothing is a rod of the End, which shines, and each of its states is a real one's.
+ * - **A plant of chorus that stands alone**, for a conduit. It joins only its own kind and end stone, and its body is 10 pixels wide on all sides, in the middle of the block, 2 more than a conduit's on each side. None is in a
+ *   world alone, as the server takes away one that nothing holds (`BlockChorusPlant.canSurviveAt`), and what a command put there has a coat of its own. For one in water too, since those games have no water in a block.
+ * - **A tripwire with a signal**, for soul fire. It has no body, and a frame as flat as that of fire. With the signal it looks as without, so a real one goes as that.
+ *   A fire throws no bits when it goes (`noTerrainParticles` in `Blocks`, 26.4.1 jar), so its picture for them has nothing in it.
+ * - **Two levers that are switched on**, on the floor and under a ceiling, for the buttons that lie the other way than those games know. A button lent would be there again at a click, as the game switches that by itself. It
+ *   doesn't with a lever (`BlockLever.onBlockActivated`, `BlockButton.onBlockActivated`, 1.12.2 jar). A real one of those has a coat of its own, and farther off it looks switched off.
+ *   One that faces east goes as one that faces west, as these games know no other, and a lever leans to the one side when it is on and to the other when it isn't. So under that coat it is drawn as one that faces west too, or it
+ *   would look the same on and off.
+ */
+const WIRE = ['disarmed=false,powered=false', 'disarmed=false,powered=true', 'disarmed=true,powered=false', 'disarmed=true,powered=true']
+function lentOld (states, newest, protocol) {
+  if (protocol < PARTS || protocol >= FLAT) return []
+  const none = Object.fromEntries([...SIDES, 'up', 'down'].map(side => [side, 'false']))
+  const of = (name, props) => states.find(s => s?.block === name && s.line && Object.entries(props).every(([key, v]) => s.props[key] === v))
+  // `one` looks as `like` does, and a real one goes as that. `ids` and `twins` are by the numbers these games have.
+  const lend = (one, like, by, more) => one && like && { ...one, as: newest(one.id), by, ids: [one.id], twins: new Map([[one.id, like.id]]), ...more }
+  const [mossy, plain, brown, gray] = ['mossy_cobblestone_wall', 'cobblestone_wall', 'brown_stained_glass_pane', 'gray_stained_glass_pane'].map(name => of(name, {}))
+  const plant = of('chorus_plant', none)
+  const [wire, calm] = ['true', 'false'].map(powered => of('tripwire', { attached: 'true', disarmed: 'false', powered }))
+  const wires = Array.from({ length: 16 }, (_, n) => `tripwire#attached=true,${['east', 'north', 'south', 'west'].map((side, i) => `${side}=${!!(n >> i & 1)}`).join()}?${WIRE[1]}`)
+  const levers = ['floor', 'ceiling'].map(face => ['true', 'false'].map(powered => states.find(s => s?.block === 'lever' && s.props.face === face && /up_x|down_x/.test(s.line) && s.props.powered === powered)))
+  return [
+    { carrier: lend(mossy, plain, 'wall', { lines: null }), bits: 'block/dripstone_block', of: /^(icicle|pointed_dripstone|sulfur_spike)$/, its: /^pointed_dripstone$/, whole: true, wets: true },
+    { carrier: lend(brown, gray, 'pane', { lines: null }), bits: 'block/iron_chain', of: /chain$/, its: /^iron_chain$/, whole: true, wets: true },
+    { carrier: plant && { ...plant, as: statesOf('chorus_plant', none)[0][0], by: 'alone', ids: [], twins: new Map() }, bits: 'block/conduit', of: /^conduit$/, wets: true },
+    { carrier: lend(wire, calm, 'wire', { line: wires[0], lines: wires, every: WIRE }), bits: 'block/redstone_dust_overlay', of: /^soul_fire$/, same: true },
+    ...levers.map(([on, off]) => ({ carrier: lend(on, off, 'lever', on && { reals: ['west', 'east'].map(facing => statesOf('lever', { face: on.props.face, facing, powered: 'true' })[0][0]) }), bits: 'block/oak_planks', of: /_button$/, its: /^$/, face: on?.props.face, ways: ['east', 'west'] }))
+  ].filter(e => e.carrier)
+}
+
+// Whether it is one whose real ones need a coat.
+const isAlone = e => e.of && !e.axis && !e.skull && !e.same
 
 // 1.16 and 1.16.1 have a chain of iron that hangs, and none that lies.
 const ONLY_HANGS = [735, 736]
@@ -139,15 +195,22 @@ export function lain (jar, facts, protocol) {
 
 /** The real blocks of which one that stands alone is lent, each with that state and no other, as `left` of blocks.js has those that need a coat. `empty` is what `setAside` gave. */
 export function owners (empty, jar, facts) {
-  return empty.filter(isAlone).map(({ carrier }) => {
+  return empty.filter(isAlone).map(({ carrier, whole }) => {
     const block = looked(jar, blocks.get(carrier.block), facts, idle)
-    return { block: { ...block, looks: [{ ...block.looks.find(l => l.states.includes(carrier.as)), states: [carrier.as] }] } }
+    if (whole) return { block }
+    // Those that come down to the same state are all drawn as the first.
+    const states = realsOf(carrier)
+    const [first] = states.map(state => block.looks.find(l => l.states.includes(state)))
+    return { block: { ...block, looks: [{ ...first, states }] } }
   })
 }
 
+// The states of the newest game that a real one has which goes as the lent one.
+const realsOf = carrier => carrier.reals ?? [carrier.as]
+
 /** What lies under the coat of such a real one: the lent one itself, as it isn't drawn. Null for any other look. */
 export function under (empty, block, look) {
-  const one = empty.find(e => isAlone(e) && e.carrier.block === block.name && look.states.includes(e.carrier.as))
+  const one = empty.find(e => isAlone(e) && e.carrier.block === block.name && (e.whole || look.states.some(state => realsOf(e.carrier).includes(state))))
   return one ? { as: one.carrier.as, carrier: one.carrier, bits: one.bits } : null
 }
 
@@ -160,7 +223,7 @@ export function setAside (spare, states = [], newest = () => undefined, protocol
     const carrier = spare.find(c => c.facts.class === of && !!c.wet === wet && !c.is.solid && !c.only && (!type || c.props.type === type))
     return carrier ? [{ carrier, ...how }] : []
   }))
-  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest), ...lentStalks(states, newest), ...struckRod(states, newest), ...lentSkulls(states, newest), ...lentBeams(states, newest, protocol), ...lentAlone(states, newest, protocol)] }
+  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...lentVine(states, newest), ...lentStalks(states, newest), ...struckRod(states, newest), ...lentSkulls(states, newest), ...lentBeams(states, newest, protocol), ...lentAnvils(states, newest), ...lentAlone(states, newest, protocol), ...lentOld(states, newest, protocol)] }
 }
 
 // A player steps onto what is this high without a jump. So where the block is no higher than that and stands on the ground, one that is wider stops nobody either. The server puts back who walks into
@@ -317,8 +380,8 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
   }
   return (block, look, coat, open = false, twin = null) => {
     const real = look.is
-    const meant = empty.find(one => one.of?.test(block.name) && (one.skull ? onSkull(one, block, look) : !!one.carrier.wet === !!look.wet) && (!one.axis || look.props.axis === one.axis))
-    if (meant) return { as: meant.carrier.as, carrier: meant.carrier, bits: meant.bits, own: true, meant: true, ...meant.skull && { skull: true } }
+    const meant = empty.find(one => one.of?.test(block.name) && (one.skull ? onSkull(one, block, look) : one.ways || one.wets || !!one.carrier.wet === !!look.wet) && (!one.axis || look.props.axis === one.axis) && (!one.face || look.props.face === one.face) && (!one.ways || one.ways.includes(look.props.facing)))
+    if (meant) return { as: meant.carrier.as, carrier: meant.carrier, bits: meant.bits, own: !meant.its || meant.its.test(block.name), meant: true, ...meant.skull && { skull: true } }
     const skull = SKULLS.some(one => onSkull(one, block, look)) && skullOf(states, '0')
     if (skull) return { as: reach.get(skull.id), skull: true }
     const nows = [...new Set(look.states.map(id => states[down[id]]))]
