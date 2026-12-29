@@ -351,6 +351,7 @@ async function play (t, steps) {
           break
         }
         case 'restart': notes.ms = await t.throughRestart(); break
+        case 'update': notes.ms = await t.throughUpdate(); break
         case 'forget': fs.rmSync(path.join(client.game, step.forget), { recursive: true, force: true }); break
         case 'key': display.key(step.key); await t.sleep(300); break
         case 'hold': display.keyDown(step.hold); await t.sleep(step.ms); display.keyUp(step.hold); break

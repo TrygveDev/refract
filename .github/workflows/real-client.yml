@@ -60,7 +60,7 @@ on:
         description: "Also run this program of tests/harness/bin on Linux, with its options, such as: textures.js --restarts 1.16.5. More than one: a semicolon between them, and each has a machine of its own"
         default: ""
       against:
-        description: "With the scenario waits: the number of a run of this workflow whose build is played too, in turns, such as one of main"
+        description: "With the scenario waits: the number of a run of this workflow whose build is played too, in turns, such as one of main. With a scene that has the step update: the run with the older build its server begins with"
         default: ""
       others:
         description: "With the scenario waits: how many bots come in at the same moment as the game, over the same line"

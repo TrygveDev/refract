@@ -1,0 +1,105 @@
+/// The outline of an item or a block display that glows, for a client before 1.19.4.
+///
+/// 1.9 to 1.19.3 draw one around what an armor stand wears that glows, and around a dropped or a thrown item. A stand that is a marker and invisible has none itself
+/// (`RenderArmorStand.doRender`, 1.12.2 jar, `ArmorStandRenderer.getRenderType`, 1.16.5 and 1.19.3 jars). It is white, or has the color of the team it is in. A display's may have any color
+/// (`Display.glowColorOverride`), so it gets the nearest of the 16 that a team can have, and is in a team of ours for that.
+///
+/// The display's own stand has its UUID. So where the server says no color it has the one of the team the server put the display in.
+module steps.s761_762.outlines
+
+import std.math
+import step.{Ctx}
+import steps.s761_762.display.{Kind, Shown}
+import steps.s761_762.store.{Store}
+import wire.{MAX_STRING, Uuid, Writer}
+
+/// The names of these teams start as `s340_393.sidebar.FIGURES` says. Their modes.
+const TEAM: str = "rf.glow"
+const CREATE: u8 = 0
+const JOIN: u8 = 3
+const LEAVE: u8 = 4
+
+/// The colors of `ChatFormatting`, by their number.
+const COLORS: [i32; 16] = [
+    0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xFFAA00, 0xAAAAAA, 0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF,
+]
+/// What glows without a team is white.
+pub const WHITE: i32 = 15
+
+// How much light one part of a color gives, from 0 to 1.
+fn light(part: i32) -> f64 {
+    let c = f64(part & 255) / 255.0
+    return if c > 0.04045 { math.pow((c + 0.055) / 1.055, 2.4) } else { c / 12.92 }
+}
+
+// A color as Oklab has it, where two that look alike are near each other: how light it is, and twice how green or red and how blue or yellow.
+fn seen_as(color: i32) -> (f64, f64, f64) {
+    let (r, g, b) = (light(color >> 16), light(color >> 8), light(color))
+    let l = math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+    let m = math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+    let s = math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+    return (0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, 2.0 * (1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s), 2.0 * (0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s))
+}
+
+/// The number of the color that is nearest to `color`, and white for -1, which says none.
+pub fn nearest(color: i32) -> i32 {
+    if color == -1 { return WHITE }
+    let (x, y, z) = seen_as(color)
+    var best = WHITE
+    var least = f64.INFINITY
+    for (i, one) in COLORS.enumerate() {
+        let (a, b, c) = seen_as(one)
+        let off = (a - x) * (a - x) + (b - y) * (b - y) + (c - z) * (c - z)
+        if off < least {
+            least = off
+            best = i32.wrap(i)
+        }
+    }
+    return best
+}
+
+/// Has what shows `shown` and has this UUID in the team of its color, or in none of ours.
+pub fn colored(ctx: mut Ctx<Store>, shown: mut Shown, uuid: Uuid) {
+    if shown.kind == Kind.Text or not shown.glows { return }
+    let color = shown.glow_color
+    var had: usize? = none
+    for (i, one) in shown.teams.enumerate() { if one.0 == uuid { had = some(i) } }
+    if let i = had {
+        if shown.teams[i].1 == color { return }
+        if color == WHITE { tell(mut ctx, shown.teams[i].1, LEAVE, uuid) }
+        _ = shown.teams.remove(i)
+    }
+    if color == WHITE { return }
+    // Who joins a team leaves the one they were in.
+    tell(mut ctx, color, JOIN, uuid)
+    shown.teams.push((uuid, color))
+}
+
+/// `shown` is gone.
+pub fn uncolored(ctx: mut Ctx<Store>, shown: Shown) { for one in shown.teams { tell(mut ctx, one.1, LEAVE, one.0) } }
+
+// The game keeps its teams when the player goes to another world.
+fn tell(ctx: mut Ctx<Store>, color: i32, mode: u8, uuid: Uuid) {
+    let first = ctx.store.displays.colors & (1 << color) == 0
+    ctx.store.displays.colors = ctx.store.displays.colors | (1 << color)
+    var w = Writer.new()
+    w.string("{TEAM}{color}", MAX_STRING)
+    w.u8(if first { CREATE } else { mode })
+    if first {
+        w.string("\"\"", MAX_STRING)
+        w.u8(0)
+        for _ in 0..2 { w.string("always", MAX_STRING) }
+        w.varint(color)
+        for _ in 0..2 { w.string("\"\"", MAX_STRING) }
+    }
+    w.varint(1)
+    w.string(uuid.hyphenated(), MAX_STRING)
+    ctx.to_client("teams", w)
+}
+
+@test
+fn a_color_is_the_nearest_of_sixteen() {
+    for (i, one) in COLORS.enumerate() { assert(nearest(one) == i32.wrap(i)) }
+    // Pure red, green and yellow, orange, purple, two grays, and a brown, which is a dark red.
+    for (color, one) in [(0xFF0000, 12), (0x00FF00, 10), (0xFFFF00, 14), (0xFFA500, 6), (0x800080, 5), (0x808080, 7), (0x505050, 8), (0x8B4513, 4), (-1, 15)] { assert(nearest(color) == one, "{color}: {nearest(color)}") }
+}

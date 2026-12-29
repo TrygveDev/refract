@@ -467,6 +467,9 @@ impl Hands {
     /// The slot of the hotbar in the hand.
     pub fn hand(self) -> i32 { return i32.wrap(self.selected) }
 
+    /// Whether the server's item `item` is in the main hand.
+    pub fn holds(self, item: i32) -> bool { return if let had = self.slots[self.selected] { had.held.item == item } else { false } }
+
     /// The stack in slot `slot` of the hotbar, or none if nothing is known to be there.
     pub fn stack(self, slot: i32) -> Parts? {
         let had = self.slots[usize.wrap(slot)] else return none

@@ -3,13 +3,17 @@
 module steps.s736_751.entry_test
 
 import gen.packets.{packet_names}
+import gen.versions.{protocols}
 import nbt.tag.{Form, write}
 import pipeline.{Atlas, Mode, Output, Routed, Translator}
 import state.{Bound, State}
 import std.nbt.{Tag}
 import step.{Step, expect_complete}
+import steps.all.{step_between}
 import steps.s736_751.codec.{same}
 import steps.s736_751.entry.{step}
+import steps.s761_762.display.{HAT_IDS}
+import steps.s777_778.packs.{wake_message}
 import textures.looks.{COAT_IDS}
 import types.substitute.{json_name, mark, tag_of}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
@@ -412,12 +416,65 @@ fn a_marker_stand_is_lit_and_no_other_is() {
     assert(down(mut t, "entity_metadata", flags(5, [(14u8, 0x01u8)])) == [cb("entity_metadata", flags(5, [(14u8, 0x01u8), (0u8, 0x60u8)]))])
 }
 
+// What is said of `Entity`'s flags in the only metadata packet of `out`, if anything. Up to 1.12.2 a stand's own flags are a byte too, at 10 or 11.
+fn burns(client: i32, out: Output) -> bool? {
+    for p in out.problems { panic("{client}: {p.message}") }
+    let told = out.to_client.find(|p| packet_names(client, State.Play, Bound.Clientbound)[usize.wrap(p.id)] == "entity_metadata") else return none
+    var r = Reader.new(out.body(told))
+    _ = r.varint()!
+    loop {
+        let index = r.u8()!
+        if index == 0xFF { return none }
+        _ = r.varint()!
+        let v = r.u8()!
+        if index == 0 { return some(v & 0x01 != 0) }
+    }
+}
+
+fn send(t: mut Translator, tick: i64, name: str, body: own List<u8>) -> Output {
+    t.clock(tick)
+    var out = Output.new()
+    _ = t.clientbound(id_of(751, Bound.Clientbound, name), body, mut out)
+    return out
+}
+
 @test
-fn a_stand_over_a_newer_block_keeps_the_light_of_its_place() {
+fn a_marker_stand_burns_once_it_has_no_width() {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    for (client, waits) in [(107, true), (110, true), (210, true), (315, false), (340, false), (578, false)] {
+        var t = match Translator.new(mut atlas, client, 751, Mode.Strict) {
+            ok(made) => made,
+            err(e) => panic(e.message),
+        }
+        t.set_state(State.Play)
+        _ = send(mut t, 50, "spawn_entity_living", spawn_living(5, 1).into_bytes())
+        let first = send(mut t, 50, "entity_metadata", flags(5, [(0u8, 0x20u8), (14u8, 0x11u8)]).into_bytes())
+        assert(burns(client, first) == some(not waits) and first.wakes == waits, "{client}: burns when it comes")
+        // Not either by what is said of it meanwhile.
+        assert(burns(client, send(mut t, 51, "entity_metadata", flags(5, [(0u8, 0x60u8)]).into_bytes())) == some(not waits), "{client}: burns a tick later")
+        assert(burns(client, send(mut t, 51, "custom_payload", wake_message(false))) == none)
+        assert(burns(client, send(mut t, 52, "custom_payload", wake_message(false))) == (if waits { some(true) } else { none }), "{client}: doesn't burn two ticks later")
+        assert(burns(client, send(mut t, 53, "custom_payload", wake_message(true))) == none)
+        // One that is gone by then is told nothing.
+        if not waits { continue }
+        _ = send(mut t, 60, "spawn_entity_living", spawn_living(6, 1).into_bytes())
+        _ = send(mut t, 60, "entity_metadata", flags(6, [(14u8, 0x11u8)]).into_bytes())
+        var gone = Writer.new()
+        gone.varint(1)
+        gone.varint(6)
+        _ = send(mut t, 61, "entity_destroy", gone.into_bytes())
+        assert(burns(client, send(mut t, 62, "custom_payload", wake_message(true))) == none)
+    }
+}
+
+@test
+fn a_stand_over_a_newer_block_or_a_head_keeps_the_light_of_its_place() {
     var t = translator()
-    _ = down(mut t, "spawn_entity_living", spawn_living(COAT_IDS.0, 1))
-    let unseen = flags(COAT_IDS.0, [(0u8, 0x20u8), (14u8, 0x11u8)])
-    assert(down(mut t, "entity_metadata", unseen.copy()) == [cb("entity_metadata", unseen.copy())])
+    for id in [COAT_IDS.0, HAT_IDS.0, HAT_IDS.1] {
+        _ = down(mut t, "spawn_entity_living", spawn_living(id, 1))
+        let unseen = flags(id, [(0u8, 0x20u8), (14u8, 0x11u8)])
+        assert(down(mut t, "entity_metadata", unseen.copy()) == [cb("entity_metadata", unseen.copy())])
+    }
 }
 
 fn stats(entries: List<(i32, i32, i32)>) -> Writer {

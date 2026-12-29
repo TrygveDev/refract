@@ -16,6 +16,8 @@ pub const PLAYER: i32 = 122
 /// after the two transformation entries; 1.20.1's 10 and up are 1.20.2's 11 and up
 /// (`Display`'s accessors in the static initializers of the 1.20.1 and 1.20.2 jars).
 pub const DISPLAY_NEW: u8 = 10
+/// The first client that has displays (1.19.4).
+pub const FIRST_DISPLAYS: i32 = 762
 
 /// The configuration packets that go to the client as the play packets of the same body
 /// after its `login`.

@@ -119,7 +119,8 @@ export function itemProblem (protocol, source, slot, { items, names }) {
   // The table is 1.12's; the dragon head came in 1.9.
   if (name === 'dragon_head' && protocol < 107) expected = 'wither_skeleton_skull'
   if (name.endsWith('_cushion') && protocol < 777) expected = name.replace(/_cushion$/, '_carpet')
-  if (name.endsWith('_map') && !names.has(name)) expected = 'filled_map'
+  // With the pack one goes as a tool up to 1.13.2, wherever nobody looks at what is drawn on it (`LOOK_NOTE` in engine/types/substitute.calx).
+  if (name.endsWith('_map') && !names.has(name) && !slot.nbtData?.value?.['Refract|worn']) expected = 'filled_map'
   if (name === 'happy_ghast_spawn_egg' && protocol < 771 && protocol >= 393) expected = 'ghast_spawn_egg'
   let actual = items.get(id)
   if (protocol < 393) {

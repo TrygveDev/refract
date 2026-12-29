@@ -1,6 +1,7 @@
 // Maps that lead somewhere. The goal has a mark of its own, and the game keeps adding kinds: the trial chambers in
 // 1.20.5, five more in 26.3. A client without the mark must get another one at the same place, or the map leads
 // nowhere, and must not meet its name in the item, or it leaves the server.
+import { clientStack } from '../items.js'
 import { listen } from '../player.js'
 
 /** The goals, with the first version whose game has the mark, and the number it has there. */
@@ -11,6 +12,39 @@ const GOALS = [
 ]
 /** What stands in for it: a red cross, and up to 1.12.2 a white one. */
 const cross = protocol => protocol < 393 ? 4 : 26
+
+/** Items of 26.3 and later that are maps. Up to 1.13.2 the pack draws one as itself, but never where the game draws what is on it. */
+const DRAWN = ['jungle_pyramid_map', 'ocean_monument_map']
+const OFF_HAND = 45
+
+/** The map with the number `id` stays one the game draws, in either hand and whatever slot is chosen. */
+async function staysDrawn (ctx, id) {
+  const { client, server, protocol } = ctx
+  const looks = Boolean(ctx.options.packs) && protocol >= 107 && protocol < 477
+  const own = slot => clientStack(protocol, client.slots()[slot])
+  const isMap = slot => own(slot)?.name === 'filled_map' && (protocol >= 393 || own(slot).variant === id)
+  const sees = async (when, slot, drawn) => {
+    if (!await ctx.until(() => isMap(slot) === drawn, 3000)) ctx.problem(`${when}, slot ${slot} has ${JSON.stringify(own(slot))}, which is ${drawn ? 'no map' : 'still a map'} to the game`)
+  }
+  await ctx.give(36, `${DRAWN[0]}[map_id=${id}]`)
+  await sees('in the chosen slot', 36, true)
+  await ctx.give(37, `${DRAWN[1]}[map_id=${id}]`)
+  await sees('beside the chosen slot', 37, !looks)
+  for (let n = 0; n < 2; n++) {
+    await client.select(1)
+    await sees('with the next slot chosen', 37, true)
+    await sees('with the next slot chosen', 36, !looks)
+    await client.select(0)
+    await sees('with the first slot chosen again', 36, true)
+    await sees('with the first slot chosen again', 37, !looks)
+  }
+  if (protocol >= 107) {
+    await server.order(`item replace entity ${ctx.username} weapon.offhand with minecraft:${DRAWN[1]}[map_id=${id}]`)
+    await sees('in the other hand', OFF_HAND, true)
+  }
+  const has = (await server.inventory())[36]
+  if (has?.name !== DRAWN[0] || has.components['minecraft:map_id'] !== id) ctx.problem(`the server's map became ${JSON.stringify(has)}`)
+}
 
 export default {
   name: 'explorer-map',
@@ -41,6 +75,8 @@ export default {
         if (mark?.kind !== want) ctx.problem(`the goal of a map to a ${goal} is marked ${mark ? `with ${mark.kind}` : 'nowhere'}, not with ${want}`, ctx.packets(/^map$/, at))
         if (protocol >= 766 && protocol < since && JSON.stringify(client.slots()[36], (_k, v) => typeof v === 'bigint' ? String(v) : v).includes(`minecraft:${goal}`)) ctx.problem(`the item names the mark ${goal}, which the client can't read`)
       }
+      // 26.3 has these items itself.
+      if (protocol < 777) await staysDrawn(ctx, id)
       await ctx.compare(200)
     } finally {
       stop()

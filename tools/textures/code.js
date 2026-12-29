@@ -1,4 +1,4 @@
-// Blocks the newest game draws by code, as models put together of boxes: chests, shulker boxes, statues, heads, the decorated pot, what hangs in a bell and the book on a lectern. Mojang's files have
+// Blocks the newest game draws by code, as models put together of boxes: chests, shulker boxes, statues, heads, the decorated pot, a conduit, what hangs in a bell and the book on a lectern. Mojang's files have
 // pictures for those and no model. `withShapes` gives the game's jar with a model of ours for each, so that coats.js lays them over a stand-in as it does any other. It has
 // them for the stand-ins that are drawn by code too, a chest and a skull, to tell whether they are hidden then.
 //
@@ -101,6 +101,8 @@ const SHAPES = {
     [[16, 27], [2.65, -3, 0], [-2, -2.5, -2], LEG, 'z', -15]
   ]),
   pot: () => BUILD.decorated_pot.elements(),
+  // As it is until it has its frame around it. The games that need it can't tell whether it has.
+  conduit: () => BUILD.conduit.elements(),
   piglin: () => BUILD.head.elements({ kind: 'piglin' }),
   skull: () => moved([8, 0, 8], [box('all', 64, [0, 0], [-4, -8, -4], [8, 8, 8], { turned: true })]),
   shulker: () => BUILD.shulker_box.elements(),
@@ -140,6 +142,7 @@ const BLOCKS = new Map([
   ['piglin_head', skull('piglin', 'entity/piglin/piglin')],
   ['piglin_wall_head', onWall('piglin', 'entity/piglin/piglin')],
   ['decorated_pot', facings(y => [[[], 'pot', { base: 'entity/decorated_pot/decorated_pot_base', side: 'entity/decorated_pot/decorated_pot_side' }, y]])],
+  ['conduit', [['', 'conduit', { all: 'block/conduit' }, 0]]],
   ['shulker_box', shulker('entity/shulker/shulker')],
   ...COLORS.map(color => [`${color}_shulker_box`, shulker(`entity/shulker/shulker_${color}`)]),
   ...['', 'waxed_'].flatMap(wax => AGES.flatMap(age => {

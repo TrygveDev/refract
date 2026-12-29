@@ -15,62 +15,63 @@ This tells us what reaches the game. It cannot tell us what happens on screen. S
 
 - **Used alike** counts how many of the 1,685 items match in all five columns from **Block or item** through **Durability**.
 - **With the pack** counts the same things if you accept [the resource pack](../plugin/README.md#newer-textures). All other columns assume you play without it.
+- **On a mount** counts items that match with the pack only [while you ride](#used-like-the-original-on-a-mount).
 - **Another kind** through **Known word in English** count differences you might notice in a stand-in.
 - **Changed on the way back** counts stacks that change when you move them in creative mode.
 
-| Version | Not in that game | Used alike | With the pack | Broken | Another kind | Block or item | Held back | Used another way | Stack size | Durability | Material | Known word in English | Changed on the way back |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1.8 to 1.8.9 | 1135 | 1515 | 1515 | 0 | 161 | 106 | 0 | 29 | 51 | 1 | 183 | 2 | 0 of 31102 |
-| 1.9 | 1105 | 1525 | 1301 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 189 | 3 | 0 of 31102 |
-| 1.9.1 | 1105 | 1525 | 1301 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 189 | 3 | 0 of 31102 |
-| 1.9.2 | 1105 | 1525 | 1301 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 189 | 3 | 0 of 31102 |
-| 1.9.3 to 1.9.4 | 1105 | 1525 | 1301 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 189 | 3 | 0 of 31102 |
-| 1.10 to 1.10.2 | 1098 | 1525 | 1303 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 188 | 2 | 0 of 31102 |
-| 1.11 | 1066 | 1542 | 1335 | 0 | 131 | 97 | 0 | 28 | 34 | 1 | 188 | 3 | 0 of 31102 |
-| 1.11.1 to 1.11.2 | 1065 | 1542 | 1335 | 0 | 131 | 97 | 0 | 28 | 34 | 1 | 188 | 3 | 0 of 31102 |
-| 1.12 | 1000 | 1543 | 1337 | 0 | 131 | 97 | 0 | 27 | 34 | 1 | 137 | 3 | 0 of 31102 |
-| 1.12.1 | 1000 | 1543 | 1337 | 0 | 131 | 97 | 0 | 27 | 34 | 1 | 137 | 3 | 0 of 31102 |
-| 1.12.2 | 1000 | 1543 | 1337 | 0 | 131 | 97 | 0 | 27 | 34 | 1 | 137 | 3 | 0 of 31102 |
-| 1.13 | 901 | 1565 | 1381 | 0 | 111 | 77 | 0 | 26 | 33 | 1 | 134 | 0 | 0 of 31102 |
-| 1.13.1 | 896 | 1565 | 1386 | 0 | 111 | 77 | 0 | 26 | 33 | 1 | 134 | 0 | 0 of 31102 |
-| 1.13.2 | 896 | 1565 | 1386 | 0 | 111 | 77 | 0 | 26 | 33 | 1 | 134 | 0 | 0 of 31102 |
-| 1.14 | 809 | 1588 | 1602 | 0 | 94 | 64 | 0 | 26 | 23 | 1 | 132 | 3 | 0 of 31102 |
-| 1.14.1 | 809 | 1588 | 1602 | 0 | 94 | 64 | 0 | 26 | 23 | 1 | 132 | 3 | 0 of 31102 |
-| 1.14.2 | 809 | 1588 | 1602 | 0 | 94 | 64 | 0 | 26 | 23 | 1 | 132 | 3 | 0 of 31102 |
-| 1.14.3 | 809 | 1588 | 1602 | 0 | 94 | 64 | 0 | 26 | 23 | 1 | 132 | 3 | 0 of 31102 |
-| 1.14.4 | 809 | 1588 | 1602 | 0 | 94 | 64 | 0 | 26 | 23 | 1 | 132 | 3 | 0 of 31102 |
-| 1.15 | 802 | 1589 | 1603 | 0 | 94 | 64 | 0 | 26 | 22 | 1 | 131 | 3 | 0 of 31102 |
-| 1.15.1 | 802 | 1589 | 1603 | 0 | 94 | 64 | 0 | 26 | 22 | 1 | 131 | 3 | 0 of 31102 |
-| 1.15.2 | 802 | 1589 | 1603 | 0 | 94 | 64 | 0 | 26 | 22 | 1 | 131 | 3 | 0 of 31102 |
-| 1.16 | 711 | 1595 | 1609 | 0 | 79 | 58 | 0 | 26 | 22 | 1 | 121 | 2 | 0 of 31102 |
-| 1.16.1 | 711 | 1595 | 1609 | 0 | 79 | 58 | 0 | 26 | 22 | 1 | 121 | 2 | 0 of 31102 |
-| 1.16.2 | 710 | 1595 | 1609 | 0 | 79 | 58 | 0 | 26 | 22 | 1 | 121 | 2 | 0 of 31102 |
-| 1.16.3 | 710 | 1595 | 1609 | 0 | 79 | 58 | 0 | 26 | 22 | 1 | 121 | 2 | 0 of 31102 |
-| 1.16.4 to 1.16.5 | 710 | 1595 | 1609 | 0 | 79 | 58 | 0 | 26 | 22 | 1 | 121 | 2 | 0 of 31102 |
-| 1.17 | 586 | 1646 | 1660 | 0 | 30 | 26 | 0 | 9 | 20 | 1 | 108 | 2 | 0 of 31102 |
-| 1.17.1 | 586 | 1646 | 1660 | 0 | 30 | 26 | 0 | 9 | 20 | 1 | 108 | 2 | 0 of 31102 |
-| 1.18 to 1.18.1 | 585 | 1646 | 1660 | 0 | 30 | 26 | 0 | 9 | 20 | 1 | 108 | 2 | 0 of 31102 |
-| 1.18.2 | 585 | 1646 | 1660 | 0 | 30 | 26 | 0 | 9 | 20 | 1 | 108 | 2 | 0 of 31102 |
-| 1.19 | 534 | 1648 | 1663 | 0 | 28 | 25 | 0 | 8 | 19 | 1 | 97 | 2 | 0 of 31102 |
-| 1.19.1 to 1.19.2 | 534 | 1648 | 1663 | 0 | 28 | 25 | 0 | 8 | 19 | 1 | 97 | 2 | 0 of 31102 |
-| 1.19.3 | 500 | 1648 | 1663 | 0 | 28 | 25 | 0 | 8 | 19 | 1 | 97 | 2 | 0 of 31102 |
-| 1.19.4 | 458 | 1650 | 1665 | 0 | 26 | 24 | 0 | 7 | 19 | 1 | 92 | 9 | 0 of 31102 |
-| 1.20 to 1.20.1 | 431 | 1650 | 1665 | 0 | 26 | 24 | 0 | 7 | 19 | 1 | 90 | 4 | 0 of 31102 |
-| 1.20.2 | 431 | 1650 | 1665 | 0 | 26 | 24 | 0 | 7 | 19 | 1 | 90 | 4 | 0 of 31102 |
-| 1.20.3 to 1.20.4 | 374 | 1650 | 1665 | 0 | 26 | 24 | 0 | 7 | 19 | 1 | 65 | 4 | 0 of 31102 |
-| 1.20.5 to 1.20.6 | 356 | 1654 | 1669 | 0 | 26 | 24 | 0 | 7 | 0 | 0 | 64 | 0 | 0 of 31102 |
-| 1.21 to 1.21.1 | 353 | 1654 | 1669 | 0 | 26 | 24 | 0 | 7 | 0 | 0 | 64 | 0 | 0 of 31102 |
-| 1.21.2 to 1.21.3 | 311 | 1655 | 1670 | 0 | 25 | 23 | 0 | 7 | 0 | 0 | 57 | 0 | 0 of 31102 |
-| 1.21.4 | 301 | 1656 | 1672 | 0 | 24 | 22 | 0 | 7 | 0 | 0 | 56 | 0 | 0 of 31102 |
-| 1.21.5 | 290 | 1661 | 1677 | 0 | 19 | 17 | 0 | 7 | 0 | 0 | 56 | 0 | 0 of 31102 |
-| 1.21.6 | 271 | 1661 | 1677 | 0 | 19 | 17 | 0 | 7 | 0 | 0 | 55 | 0 | 0 of 31102 |
-| 1.21.7 to 1.21.8 | 270 | 1661 | 1677 | 0 | 19 | 17 | 0 | 7 | 0 | 0 | 55 | 0 | 0 of 31102 |
-| 1.21.9 to 1.21.10 | 198 | 1661 | 1677 | 0 | 19 | 17 | 0 | 7 | 0 | 0 | 47 | 0 | 0 of 31102 |
-| 1.21.11 | 181 | 1668 | 1684 | 0 | 19 | 17 | 0 | 0 | 0 | 0 | 47 | 0 | 0 of 31102 |
-| 26.1 to 26.1.2 | 180 | 1668 | 1684 | 0 | 19 | 17 | 0 | 0 | 0 | 0 | 47 | 0 | 0 of 31102 |
-| 26.2 | 149 | 1668 | 1684 | 0 | 19 | 17 | 0 | 0 | 0 | 0 | 47 | 0 | 0 of 31102 |
-| 26.3 | 28 | 1685 | 1685 | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 0 of 31102 |
-| 26.4 | 0 | 1685 | 1685 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 of 31102 |
+| Version | Not in that game | Used alike | With the pack | On a mount | Broken | Another kind | Block or item | Held back | Used another way | Stack size | Durability | Material | Known word in English | Changed on the way back |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1.8 to 1.8.9 | 1135 | 1515 | 1515 | 0 | 0 | 161 | 106 | 0 | 30 | 51 | 1 | 183 | 2 | 0 of 31102 |
+| 1.9 | 1105 | 1525 | 1301 | 0 | 0 | 150 | 97 | 0 | 29 | 51 | 1 | 189 | 3 | 0 of 31102 |
+| 1.9.1 | 1105 | 1525 | 1301 | 0 | 0 | 150 | 97 | 0 | 29 | 51 | 1 | 189 | 3 | 0 of 31102 |
+| 1.9.2 | 1105 | 1525 | 1301 | 0 | 0 | 150 | 97 | 0 | 29 | 51 | 1 | 189 | 3 | 0 of 31102 |
+| 1.9.3 to 1.9.4 | 1105 | 1525 | 1301 | 0 | 0 | 150 | 97 | 0 | 29 | 51 | 1 | 189 | 3 | 0 of 31102 |
+| 1.10 to 1.10.2 | 1098 | 1525 | 1303 | 0 | 0 | 150 | 97 | 0 | 29 | 51 | 1 | 188 | 2 | 0 of 31102 |
+| 1.11 | 1066 | 1542 | 1334 | 0 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 188 | 3 | 0 of 31102 |
+| 1.11.1 to 1.11.2 | 1065 | 1542 | 1335 | 0 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 188 | 3 | 0 of 31102 |
+| 1.12 | 1000 | 1543 | 1337 | 0 | 0 | 131 | 97 | 0 | 28 | 34 | 1 | 137 | 3 | 0 of 31102 |
+| 1.12.1 | 1000 | 1543 | 1337 | 0 | 0 | 131 | 97 | 0 | 28 | 34 | 1 | 137 | 3 | 0 of 31102 |
+| 1.12.2 | 1000 | 1543 | 1337 | 0 | 0 | 131 | 97 | 0 | 28 | 34 | 1 | 137 | 3 | 0 of 31102 |
+| 1.13 | 901 | 1565 | 1381 | 0 | 0 | 111 | 77 | 0 | 27 | 33 | 1 | 134 | 0 | 0 of 31102 |
+| 1.13.1 | 896 | 1565 | 1386 | 0 | 0 | 111 | 77 | 0 | 27 | 33 | 1 | 134 | 0 | 0 of 31102 |
+| 1.13.2 | 896 | 1565 | 1386 | 0 | 0 | 111 | 77 | 0 | 27 | 33 | 1 | 134 | 0 | 0 of 31102 |
+| 1.14 | 809 | 1588 | 1621 | 7 | 0 | 94 | 64 | 0 | 27 | 23 | 1 | 132 | 3 | 0 of 31102 |
+| 1.14.1 | 809 | 1588 | 1621 | 7 | 0 | 94 | 64 | 0 | 27 | 23 | 1 | 132 | 3 | 0 of 31102 |
+| 1.14.2 | 809 | 1588 | 1621 | 7 | 0 | 94 | 64 | 0 | 27 | 23 | 1 | 132 | 3 | 0 of 31102 |
+| 1.14.3 | 809 | 1588 | 1621 | 7 | 0 | 94 | 64 | 0 | 27 | 23 | 1 | 132 | 3 | 0 of 31102 |
+| 1.14.4 | 809 | 1588 | 1621 | 7 | 0 | 94 | 64 | 0 | 27 | 23 | 1 | 132 | 3 | 0 of 31102 |
+| 1.15 | 802 | 1589 | 1622 | 7 | 0 | 94 | 64 | 0 | 27 | 22 | 1 | 131 | 3 | 0 of 31102 |
+| 1.15.1 | 802 | 1589 | 1622 | 7 | 0 | 94 | 64 | 0 | 27 | 22 | 1 | 131 | 3 | 0 of 31102 |
+| 1.15.2 | 802 | 1589 | 1622 | 7 | 0 | 94 | 64 | 0 | 27 | 22 | 1 | 131 | 3 | 0 of 31102 |
+| 1.16 | 711 | 1595 | 1629 | 7 | 0 | 79 | 58 | 0 | 27 | 22 | 1 | 121 | 2 | 0 of 31102 |
+| 1.16.1 | 711 | 1595 | 1629 | 7 | 0 | 79 | 58 | 0 | 27 | 22 | 1 | 121 | 2 | 0 of 31102 |
+| 1.16.2 | 710 | 1595 | 1629 | 7 | 0 | 79 | 58 | 0 | 27 | 22 | 1 | 121 | 2 | 0 of 31102 |
+| 1.16.3 | 710 | 1595 | 1629 | 7 | 0 | 79 | 58 | 0 | 27 | 22 | 1 | 121 | 2 | 0 of 31102 |
+| 1.16.4 to 1.16.5 | 710 | 1595 | 1629 | 7 | 0 | 79 | 58 | 0 | 27 | 22 | 1 | 121 | 2 | 0 of 31102 |
+| 1.17 | 586 | 1646 | 1663 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
+| 1.17.1 | 586 | 1646 | 1663 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
+| 1.18 to 1.18.1 | 585 | 1646 | 1663 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
+| 1.18.2 | 585 | 1646 | 1663 | 7 | 0 | 30 | 26 | 0 | 10 | 20 | 1 | 108 | 2 | 0 of 31102 |
+| 1.19 | 534 | 1648 | 1665 | 7 | 0 | 28 | 25 | 0 | 9 | 19 | 1 | 97 | 2 | 0 of 31102 |
+| 1.19.1 to 1.19.2 | 534 | 1648 | 1665 | 7 | 0 | 28 | 25 | 0 | 9 | 19 | 1 | 97 | 2 | 0 of 31102 |
+| 1.19.3 | 500 | 1648 | 1666 | 7 | 0 | 28 | 25 | 0 | 9 | 19 | 1 | 97 | 2 | 0 of 31102 |
+| 1.19.4 | 458 | 1650 | 1673 | 7 | 0 | 26 | 24 | 0 | 8 | 19 | 1 | 92 | 9 | 0 of 31102 |
+| 1.20 to 1.20.1 | 431 | 1650 | 1673 | 7 | 0 | 26 | 24 | 0 | 8 | 19 | 1 | 90 | 4 | 0 of 31102 |
+| 1.20.2 | 431 | 1650 | 1673 | 7 | 0 | 26 | 24 | 0 | 8 | 19 | 1 | 90 | 4 | 0 of 31102 |
+| 1.20.3 to 1.20.4 | 374 | 1650 | 1673 | 7 | 0 | 26 | 24 | 0 | 8 | 19 | 1 | 65 | 4 | 0 of 31102 |
+| 1.20.5 to 1.20.6 | 356 | 1653 | 1675 | 7 | 0 | 26 | 24 | 0 | 8 | 0 | 0 | 64 | 0 | 0 of 31102 |
+| 1.21 to 1.21.1 | 353 | 1653 | 1675 | 7 | 0 | 26 | 24 | 0 | 8 | 0 | 0 | 64 | 0 | 0 of 31102 |
+| 1.21.2 to 1.21.3 | 311 | 1654 | 1675 | 7 | 0 | 25 | 23 | 0 | 8 | 0 | 0 | 57 | 0 | 0 of 31102 |
+| 1.21.4 | 301 | 1655 | 1676 | 7 | 0 | 24 | 22 | 0 | 8 | 0 | 0 | 56 | 0 | 0 of 31102 |
+| 1.21.5 | 290 | 1660 | 1678 | 7 | 0 | 19 | 17 | 0 | 8 | 0 | 0 | 56 | 0 | 0 of 31102 |
+| 1.21.6 | 271 | 1660 | 1678 | 7 | 0 | 19 | 17 | 0 | 8 | 0 | 0 | 55 | 0 | 0 of 31102 |
+| 1.21.7 to 1.21.8 | 270 | 1660 | 1678 | 7 | 0 | 19 | 17 | 0 | 8 | 0 | 0 | 55 | 0 | 0 of 31102 |
+| 1.21.9 to 1.21.10 | 198 | 1660 | 1678 | 7 | 0 | 19 | 17 | 0 | 8 | 0 | 0 | 47 | 0 | 0 of 31102 |
+| 1.21.11 | 181 | 1667 | 1685 | 0 | 0 | 19 | 17 | 0 | 1 | 0 | 0 | 47 | 0 | 0 of 31102 |
+| 26.1 to 26.1.2 | 180 | 1667 | 1685 | 0 | 0 | 19 | 17 | 0 | 1 | 0 | 0 | 47 | 0 | 0 of 31102 |
+| 26.2 | 149 | 1668 | 1685 | 0 | 0 | 19 | 17 | 0 | 0 | 0 | 0 | 47 | 0 | 0 of 31102 |
+| 26.3 | 28 | 1685 | 1685 | 0 | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 0 of 31102 |
+| 26.4 | 0 | 1685 | 1685 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 of 31102 |
 
 **Broken** includes unreadable packets, unknown items, wrong counts and stacks Refract could not translate.
 
@@ -92,13 +93,13 @@ Compare the original item with what you see.
 | `warped_fungus`, `crimson_roots`, `warped_roots`, `nether_sprouts`, `weeping_vines`, `twisting_vines` | plant or flat block as dye | `*_dye` | 1.8 to 1.15.2 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
 | `shulker_box`, `*_shulker_box` (16) | shulker_box as block | `*_terracotta` | 1.8 to 1.10.2 | Its color, as the block has it, so that a player who sorts by color takes the right one. Any other block opens as little in the hand. |
 | `wildflowers`, `cactus_flower` | plant or flat block as dye | `*_dye` | 1.8 to 1.21.4 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
-| `short_dry_grass`, `tall_dry_grass` | plant or flat block as item | `wheat` | 1.8 to 1.21.4 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
+| `short_dry_grass`, `tall_dry_grass` | plant or flat block as item | `wheat` | 1.8 to 1.21.4 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. With the pack it is a block from 1.19.4 on. |
 | `pointed_dripstone`, `sulfur_spike` | block as item | `flint` | 1.8 to 1.16.5 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
 | `azalea`, `flowering_azalea` | plant or flat block as leaves | `oak_leaves` | 1.8 to 1.16.5 | The block is shown as leaves too. |
 | `*_candle` (4) | candle as dye | `*_dye` | 1.14 to 1.16.5 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
-| `shelf_mushroom` | plant or flat block as item | `rabbit_hide` | 1.8 to 26.2 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. From 1.13 on a tripwire hook could go where it does, but the game sets a new one right in the same moment, so a real hook would flash there. |
+| `shelf_mushroom` | plant or flat block as item | `rabbit_hide` | 1.8 to 26.2 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. From 1.13 on a tripwire hook could go where it does, but the game sets a new one right in the same moment, so a real hook would flash there. With the pack it is a block from 1.19.3 on. |
 | `resin_clump` | plant or flat block as dye | `*_dye` | 1.8 to 1.21.3 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
-| `pale_hanging_moss` | plant or flat block as dye | `*_dye` | 1.8 to 1.21.1 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
+| `pale_hanging_moss` | plant or flat block as dye | `*_dye` | 1.8 to 1.21.1 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. With the pack it is a block from 1.19.4 on. |
 | `pink_petals` | plant or flat block as dye | `*_dye` | 1.8 to 1.19.3 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
 | `cherry_sapling` | sapling as plant or flat block | `allium` | 1.8 to 1.19.3 | Open |
 | `mangrove_propagule` | plant or flat block as sapling | `oak_sapling` | 1.8 to 1.18.2 | It is a sapling. |
@@ -143,14 +144,14 @@ Your game places a block before the server replies only if it thinks you are hol
 | `lantern`, `soul_lantern`, `copper_lantern` (8) | a block as an item | `glowstone_dust` | 1.8 to 1.13.2 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
 | `warped_fungus`, `crimson_roots`, `warped_roots`, `nether_sprouts`, `weeping_vines`, `twisting_vines` | a block as an item | `*_dye` | 1.8 to 1.15.2 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
 | `wildflowers`, `cactus_flower` | a block as an item | `*_dye` | 1.8 to 1.21.4 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
-| `short_dry_grass`, `tall_dry_grass` | a block as an item | `wheat` | 1.8 to 1.21.4 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
+| `short_dry_grass`, `tall_dry_grass` | a block as an item | `wheat` | 1.8 to 1.21.4 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. With the pack it is a block from 1.19.4 on. |
 | `icicle`, `pointed_dripstone`, `sulfur_spike` | a block as an item | `flint` | 1.8 to 1.16.5 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
 | `glow_lichen`, `light` | a block as an item | `glowstone_dust` | 1.8 to 1.16.5 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
 | `*_candle` (4) | a block as an item | `*_dye` | 1.14 to 1.16.5 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
-| `shelf_mushroom` | a block as an item | `rabbit_hide` | 1.8 to 26.2 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. From 1.13 on a tripwire hook could go where it does, but the game sets a new one right in the same moment, so a real hook would flash there. |
+| `shelf_mushroom` | a block as an item | `rabbit_hide` | 1.8 to 26.2 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. From 1.13 on a tripwire hook could go where it does, but the game sets a new one right in the same moment, so a real hook would flash there. With the pack it is a block from 1.19.3 on. |
 | `wither_rose`, `sculk_vein`, `black_candle` | a block as an item | `ink_sac` | 1.8 to 1.13.2 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
 | `resin_clump` | a block as an item | `*_dye` | 1.8 to 1.21.3 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
-| `pale_hanging_moss` | a block as an item | `*_dye` | 1.8 to 1.21.1 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
+| `pale_hanging_moss` | a block as an item | `*_dye` | 1.8 to 1.21.1 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. With the pack it is a block from 1.19.4 on. |
 | `pink_petals` | a block as an item | `*_dye` | 1.8 to 1.19.3 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
 | `leaf_litter` | a block as an item | `*_dye` | 1.14 to 1.21.4 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
 | `campfire`, `soul_campfire` | a block as an item | `charcoal` | 1.8 to 1.13.2 | Open |
@@ -190,25 +191,26 @@ What happens in your game when you hold the use button.
 | Items | What | Shown as | Versions | Why |
 |---|---|---|---|---|
 | `bundle`, `*_bundle` (16) | can't empty | `saddle` | 1.8 to 1.16.5 | The game repeats the use while the button is down, and the server hears when it is let go. |
-| `diamond_spear` | can't charge | `diamond_sword` | 1.9 to 1.21.10 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so nothing the game itself holds up would do. |
-| `golden_spear` | can't charge | `golden_sword` | 1.9 to 1.21.10 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so nothing the game itself holds up would do. |
-| `iron_spear` | can't charge | `iron_sword` | 1.9 to 1.21.10 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so nothing the game itself holds up would do. |
-| `stone_spear` | can't charge | `stone_sword` | 1.9 to 1.21.10 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so nothing the game itself holds up would do. |
-| `wooden_spear` | can't charge | `wooden_sword` | 1.9 to 1.21.10 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so nothing the game itself holds up would do. |
-| `copper_spear` | can't charge | `iron_sword` | 1.9 to 1.21.8 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so nothing the game itself holds up would do. |
+| `sulfur_cube_bucket` | let out as pour or fill | `bucket` | 1.8 to 26.1.2 | An empty bucket takes up water it is clicked on, until the server answers. With the pack it is a boat, which only swings the arm. |
+| `diamond_spear` | can't charge | `diamond_sword` | 1.9 to 1.21.10 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so on foot nothing the game itself holds up would do. |
+| `golden_spear` | can't charge | `golden_sword` | 1.9 to 1.21.10 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so on foot nothing the game itself holds up would do. |
+| `iron_spear` | can't charge | `iron_sword` | 1.9 to 1.21.10 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so on foot nothing the game itself holds up would do. |
+| `stone_spear` | can't charge | `stone_sword` | 1.9 to 1.21.10 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so on foot nothing the game itself holds up would do. |
+| `wooden_spear` | can't charge | `wooden_sword` | 1.9 to 1.21.10 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so on foot nothing the game itself holds up would do. |
+| `copper_spear` | can't charge | `iron_sword` | 1.9 to 1.21.8 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so on foot nothing the game itself holds up would do. |
 | `brush` | can't brush | `carrot_on_a_stick` | 1.8 to 1.19.3 | The game repeats the use while the button is down, and the server hears when it is let go. |
 | `goat_horn` | can't blow | `bone` | 1.8 to 1.18.2 | The game repeats the use while the button is down, and the server hears when it is let go. |
-| `netherite_spear` | can't charge | `netherite_sword` | 1.16 to 1.21.10 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so nothing the game itself holds up would do. |
-| `netherite_spear` | can't charge | `diamond_sword` | 1.9 to 1.15.2 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so nothing the game itself holds up would do. |
+| `netherite_spear` | can't charge | `netherite_sword` | 1.16 to 1.21.10 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so on foot nothing the game itself holds up would do. |
+| `netherite_spear` | can't charge | `diamond_sword` | 1.9 to 1.15.2 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so on foot nothing the game itself holds up would do. |
 | `trident` | can't aim | `iron_sword` | 1.9 to 1.12.2 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. |
 | `knowledge_book` | read as nothing | `enchanted_book` | 1.8 to 1.11.2 | The game has no recipe book to show. The server learns that it was used. |
-| `diamond_spear`, `netherite_spear` | charge as guard | `diamond_sword` | 1.8 to 1.8.9 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so nothing the game itself holds up would do. |
-| `copper_spear`, `iron_spear` | charge as guard | `iron_sword` | 1.8 to 1.8.9 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so nothing the game itself holds up would do. |
+| `diamond_spear`, `netherite_spear` | charge as guard | `diamond_sword` | 1.8 to 1.8.9 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so on foot nothing the game itself holds up would do. |
+| `copper_spear`, `iron_spear` | charge as guard | `iron_sword` | 1.8 to 1.8.9 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so on foot nothing the game itself holds up would do. |
 | `trident` | aim as guard | `iron_sword` | 1.8 to 1.8.9 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. |
-| `copper_spear` | can't charge | `copper_sword` | 1.21.9 to 1.21.10 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so nothing the game itself holds up would do. |
-| `golden_spear` | charge as guard | `golden_sword` | 1.8 to 1.8.9 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so nothing the game itself holds up would do. |
-| `stone_spear` | charge as guard | `stone_sword` | 1.8 to 1.8.9 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so nothing the game itself holds up would do. |
-| `wooden_spear` | charge as guard | `wooden_sword` | 1.8 to 1.8.9 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so nothing the game itself holds up would do. |
+| `copper_spear` | can't charge | `copper_sword` | 1.21.9 to 1.21.10 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so on foot nothing the game itself holds up would do. |
+| `golden_spear` | charge as guard | `golden_sword` | 1.8 to 1.8.9 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so on foot nothing the game itself holds up would do. |
+| `stone_spear` | charge as guard | `stone_sword` | 1.8 to 1.8.9 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so on foot nothing the game itself holds up would do. |
+| `wooden_spear` | charge as guard | `wooden_sword` | 1.8 to 1.8.9 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so on foot nothing the game itself holds up would do. |
 | `mace` | guard for nothing (no use) | `iron_sword` | 1.8 to 1.8.9 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. |
 
 ### Another stack size
@@ -220,10 +222,10 @@ Your game limits the stack to what the stand-in allows.
 | `*_cushion` (16) | 16 as 64 | `*_carpet` | 1.8 to 1.20.4 | Nothing colored has a limit of 16. The server takes the rest back. With the pack it is an armor stand from 1.14 on, which has that limit. |
 | `flower_banner_pattern`, `creeper_banner_pattern`, `skull_banner_pattern`, `mojang_banner_pattern`, `globe_banner_pattern`, `piglin_banner_pattern`, `flow_banner_pattern`, `guster_banner_pattern`, `field_masoned_banner_pattern`, `bordure_indented_banner_pattern` | 1 as 64 | `paper` | 1.8 to 1.13.2 | Nothing like paper has a limit of one then. The server doesn't let two of them stay together. |
 | `shulker_box`, `*_shulker_box` (16) | 1 as 64 | `*_terracotta` | 1.8 to 1.10.2 | No block of the time has a limit of one. The server doesn't let two of them stay together. |
-| `sulfur_cube_bucket` | 1 as 16 | `bucket` | 1.8 to 1.20.4 | Every other bucket pours something out or is drunk. |
+| `sulfur_cube_bucket` | 1 as 16 | `bucket` | 1.8 to 1.20.4 | Every other bucket pours something out or is drunk. With the pack a sulfur cube's is a boat. |
 | `straw_bed` | 16 as 1 | `*_bed` | 1.8 to 1.20.4 | No other bed stacks. |
 | `goat_horn` | 1 as 64 | `bone` | 1.8 to 1.18.2 | What has a limit of one then is a tool, is worn, or is ridden. The server doesn't let two of them stay together. |
-| `powder_snow_bucket` | 1 as 16 | `bucket` | 1.8 to 1.16.5 | Every other bucket pours something out or is drunk. |
+| `powder_snow_bucket` | 1 as 16 | `bucket` | 1.8 to 1.16.5 | Every other bucket pours something out or is drunk. With the pack a sulfur cube's is a boat. |
 | `spyglass` | 1 as 64 | `compass` | 1.8 to 1.16.5 | What has a limit of one then is a tool, is worn, or is ridden. The server doesn't let two of them stay together. |
 | `honey_bottle` | 16 as 1 | `potion` | 1.8 to 1.14.4 | Nothing else that is drunk has a higher limit then. What the server gives stays together. |
 | `ominous_bottle` | 64 as 1 | `potion` | 1.8 to 1.14.4 | Nothing else that is drunk has a higher limit then. What the server gives stays together. |
@@ -236,7 +238,7 @@ Does the item have a durability bar? Does its length match when the item is new,
 
 | Items | What | Shown as | Versions | Why |
 |---|---|---|---|---|
-| `wolf_armor` | no durability bar | `iron_horse_armor` | 1.8 to 1.20.4 | No animal's armor wears out then, and what does is a tool or worn by the player. |
+| `wolf_armor` | no durability bar | `iron_horse_armor` | 1.8 to 1.20.4 | No animal's armor wears out then, and what does is a tool or worn by the player. With the pack it is a warped fungus on a stick from 1.16 on, but not while you ride. |
 
 ### Another material
 
@@ -381,14 +383,13 @@ You see the English name.
 
 From 1.14, the pack gives every item its own look. On 1.9 to 1.13.2, the game can only choose a different texture based on wear.
 Refract uses a sword, tool or piece of armor with a specific amount of wear for each newer item.
-That gives 880 to 1074 of the 896 to 1090 missing items their own look. These keep their usual stand-in because the game needs it to show more than a texture.
+That gives 896 to 1105 missing items their own look. One keeps its usual stand-in because the game needs it to show more than a texture.
 
 | Item | How many | Why |
 |---|---|---|
-| A map | 16 | Your game draws the map in your hand and in a frame. |
-| An uncolored shulker box, from 1.11 on | 0 to 1 | Your game shows the contents when you point at it. |
+| An uncolored shulker box, from 1.11 on | 0 to 1 | Your game shows the contents when you point at it. It is the purple one there, which has the same pictures. |
 
-Of the items that get their own look, 524 to 630 switch back to a stand-in in your selected hotbar slot or off hand.
+Of the items that get their own look, 540 to 661 switch back to a stand-in in your selected hotbar slot or off hand.
 That lets you use them in ways a tool or sword would not allow. They keep their own look in other slots, chests, frames,
 on the ground and in other players' hands.
 
@@ -396,8 +397,10 @@ on the ground and in other players' hands.
 |---|---|---|
 | A block you can stand on, shown as a block | 518 to 623 | Your game places it immediately. A delay could make you fall while building a bridge. |
 | Food and drink | 4 to 5 | Your game lifts the item to your mouth. |
+| An explorer map | 16 | Your game draws the map in your hand. It draws it in a frame too, so there it is also the stand-in. |
 | A wind charge | 1 | After you use one, every item shown as the same tool would show the cooldown too. |
 | Suspicious stew | 1 | Your game lifts it to your mouth. |
+| A bed that is not red, up to 1.11.2 | 0 to 15 | Your game knows it as a bed. With a tool in your hand, a click would go on to your other hand too. |
 
 ## Used another way with the pack
 
@@ -418,8 +421,8 @@ These items work like the original only without the pack.
 | `phantom_membrane`, `turtle_scute`, `nautilus_shell`, `heart_of_the_sea` | 64 as 1 | 1.9 to 1.12.2 |
 | `pufferfish_bucket`, `salmon_bucket`, `cod_bucket`, `tropical_fish_bucket` | pour or fill as nothing | 1.9 to 1.12.2 |
 | `ice_ball`, `blue_egg`, `brown_egg` | throw as nothing, 16 as 1 | 1.9 to 1.13.2 |
-| `firefly_bush` | a block as an item | 1.14 to 1.21.3 |
 | `axolotl_bucket`, `tadpole_bucket` | pour or fill as nothing | 1.9 to 1.13.2 |
+| `firefly_bush` | a block as an item | 1.14 to 1.19.3 |
 | `frogspawn` | a block as an item, put on water as nothing | 1.14 to 1.18.2 |
 | `warped_fungus_on_a_stick` | 100 uses shown as 25 | 1.9 to 1.13.2 |
 | `copper_helmet` | 121 uses shown as 55 | 1.9 to 1.13.2 |
@@ -428,8 +431,9 @@ These items work like the original only without the pack.
 | `netherite_boots` | 481 uses shown as 65 | 1.9 to 1.13.2 |
 | `netherite_leggings` | 555 uses shown as 75 | 1.9 to 1.13.2 |
 | `frogspawn` | a block as an item, put on water as nothing, 64 as 1 | 1.9 to 1.13.2 |
-| `shulker_shell`, `iron_nugget` | 64 as 1 | 1.9 to 1.10.2 |
 | `parrot_spawn_egg` | spawn as nothing, 64 as 1 | 1.9 to 1.11.2 |
+| `iron_nugget` | 64 as 1 | 1.9 to 1.11 |
+| `shulker_shell` | 64 as 1 | 1.9 to 1.10.2 |
 | `dead_brain_coral`, `dead_bubble_coral`, `dead_fire_coral`, `dead_horn_coral`, `dead_tube_coral` | a block as an item, 64 as 1 | 1.13 |
 | `structure_void` | a block as an item, 64 as 1 | 1.9 to 1.9.4 |
 | `polar_bear_spawn_egg` | spawn as nothing, 64 as 1 | 1.9 to 1.9.4 |
@@ -439,10 +443,51 @@ These items work like the original only with the pack.
 | Items | What it is without the pack | Versions |
 |---|---|---|
 | `*_cushion` (16) | an item as a block, 16 as 64 | 1.14 to 1.20.4 |
+| `bundle`, `*_bundle` (16) | can't empty | 1.14 to 1.16.5 |
 | `*_cushion` (16) | an item as a block | 1.20.5 to 26.2 |
 | `spyglass`, `flower_banner_pattern`, `creeper_banner_pattern`, `skull_banner_pattern`, `mojang_banner_pattern`, `globe_banner_pattern`, `piglin_banner_pattern`, `flow_banner_pattern`, `guster_banner_pattern`, `field_masoned_banner_pattern`, `bordure_indented_banner_pattern` | 1 as 64 | 1.9 to 1.13.2 |
-| `wolf_armor` | no durability bar | 1.9 to 1.13.2 |
+| `wolf_armor` | no durability bar | 1.9 to 1.13.2, 1.16 to 1.20.4 |
+| `short_dry_grass`, `tall_dry_grass`, `cactus_flower` | a block as an item | 1.19.4 to 1.21.4 |
+| `sulfur_cube_bucket` | let out as pour or fill, 1 as 16 | 1.14 to 1.20.4 |
+| `goat_horn` | can't blow, 1 as 64 | 1.14 to 1.18.2 |
+| `shelf_mushroom` | a block as an item | 1.19.3 to 26.2 |
 | `debug_stick` | 1 as 64 | 1.9 to 1.12.2 |
+| `sulfur_cube_bucket` | let out as pour or fill | 1.20.5 to 26.1.2 |
+| `pale_hanging_moss` | a block as an item | 1.19.4 to 1.21.1 |
+
+## Used like the original on a mount
+
+From 1.9 to 1.21.10, every version slows you to a fifth of your walking speed while you hold something up. That is why a spear is a sword in your hand on foot.
+On a mount you are not slowed. With the pack your game holds these up there for as long as you hold the button.
+From 1.9 to 1.13.2 it does too, but the spear has no durability bar while it is up, so it isn't counted there.
+
+| Items | Versions |
+|---|---|
+| `wooden_spear`, `stone_spear`, `copper_spear`, `iron_spear`, `golden_spear`, `diamond_spear`, `netherite_spear` | 1.14 to 1.21.10 |
+
+## Used another way even with the pack
+
+From 1.14 on, everything else is used like the original with the pack, but for [what you can only hold up on a mount](#used-like-the-original-on-a-mount).
+Some of these are the best your version can do. [What isn't counted](COMPATIBILITY.md#what-isnt-counted) names them and says why.
+
+| Items | In what | How | Versions |
+|---|---|---|---|
+| `spore_blossom`, `hanging_roots`, `big_dripleaf`, `small_dripleaf`, `glow_lichen`, `light`, `glow_berries`, `candle`, `white_candle`, `orange_candle`, `magenta_candle`, `light_blue_candle`, `yellow_candle`, `lime_candle`, `pink_candle`, `gray_candle`, `light_gray_candle`, `cyan_candle`, `purple_candle`, `blue_candle`, `brown_candle`, `green_candle`, `red_candle`, `black_candle`, `small_amethyst_bud`, `medium_amethyst_bud`, `large_amethyst_bud`, `amethyst_cluster`, `ice_crystal`, `icicle`, `pointed_dripstone`, `sulfur_spike` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.16.5 |
+| `firefly_bush`, `short_dry_grass`, `tall_dry_grass`, `pink_petals`, `pale_hanging_moss`, `cactus_flower` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.19.3 |
+| `wildflowers`, `leaf_litter` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.21.4 |
+| `warped_fungus`, `crimson_roots`, `warped_roots`, `nether_sprouts`, `weeping_vines`, `twisting_vines` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.15.2 |
+| `resin_clump` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.21.3 |
+| `straw_bed` | Another stack size | 16 as 1 | 1.14 to 1.20.4 |
+| `brush` | Used another way | can't brush | 1.14 to 1.19.3 |
+| `shelf_mushroom` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.19.2 |
+| `ominous_bottle` | Another stack size | 64 as 16 | 1.15 to 1.20.4 |
+| `sculk_vein` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.18.2 |
+| `frogspawn` | A block for an item, or an item for a block, Used another way | a block as an item, put on water as nothing | 1.14 to 1.18.2 |
+| `powder_snow_bucket` | Another stack size | 1 as 16 | 1.14 to 1.16.5 |
+| `spyglass` | Another stack size | 1 as 64 | 1.14 to 1.16.5 |
+| `wolf_armor` | Durability | no durability bar | 1.14 to 1.15.2 |
+| `honey_bottle` | Another stack size | 16 as 1 | 1.14 to 1.14.4 |
+| `ominous_bottle` | Another stack size | 64 as 1 | 1.14 to 1.14.4 |
 
 ## What a creative player's stack loses
 

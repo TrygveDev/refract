@@ -2,9 +2,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { deflateSync } from 'node:zlib'
-import { dressBlocks } from './blocks.js'
+import { dressBlocks, stateFile } from './blocks.js'
+import { blocks, stateOf, states, statesOf } from './data.js'
 import { Files } from './files.js'
-import { beneath, emptied, setAside } from './under.js'
+import { beneath, emptied, lain, owners, setAside, under, undrawn } from './under.js'
 import { oldStrangers, strangers } from './verify.js'
 
 const SLAB = [[0, 0, 0, 16, 8, 16]]
@@ -49,11 +50,39 @@ test('a rod that hangs down and was struck lies under icicles, up to where there
   assert.deepEqual(set([...all, { ...carrier(5, 'LightningRodBlock'), block: 'waxed_lightning_rod' }]), [])
 })
 
+test('a skull with a signal lies under a heavy core, for the games that know of one and have no core', () => {
+  const skull = (id, powered, rotation = '0', block = 'wither_skeleton_skull') => ({ ...carrier(id, 'WitherSkullBlock', { rotation, ...powered && { powered } }), block, is: { key: 1, collision: [], outline: [] } })
+  const all = [skull(0, 'true', '1'), skull(1, 'true'), skull(2, 'false'), skull(3, 'true', '0', 'skeleton_skull')]
+  const lent = states => setAside([], states, id => id + 100).empty
+  assert.deepEqual(lent(all).map(({ carrier: c, bits }) => [c.id, c.to, c.as, bits]), [[1, 2, 101, 'block/heavy_core']])
+  assert.deepEqual([lent([...all, { ...carrier(4, 'HeavyCoreBlock'), block: 'heavy_core' }]), lent([skull(0)])], [[], []])
+  // No skull stands in water, so a core there has the same under it. A real one goes as one without a signal, and needs no coat.
+  const find = beneath({ client: {}, chosen: { states: [undefined], empty: lent(all), spare: [], free: [] }, protocol: 765, down: [0] })
+  for (const wet of [false, true]) {
+    const { as, bits, own, meant, skull } = find({ name: 'heavy_core', facts: { class: 'New' } }, { is: {}, states: [0], wet, props: {} }, {})
+    assert.deepEqual([as, bits, own, meant, skull], [101, 'block/heavy_core', true, true, true])
+  }
+  assert.deepEqual([owners(lent(all)), under(lent(all), { name: 'wither_skeleton_skull' }, { states: [101] })], [[], null])
+  // Before 1.20.2 a skull knows of no signal, and it is a real one.
+  const real = [undefined, skull(1), skull(2, undefined, '0', 'skeleton_skull')]
+  const older = beneath({ client: { has: () => false }, chosen: { states: real, empty: lent(real), spare: [], free: [] }, protocol: 763, down: [0, 1, 2] })
+  assert.deepEqual(older({ name: 'heavy_core', facts: { class: 'New' } }, { is: {}, states: [0], wet: true, props: {} }, {}), { as: 1, skull: true })
+})
+
 test('a thin block hangs over another thin one, though the player bumps into it a little beside', () => {
   const [icicle, rod] = [{ collision: [[4, 0, 4, 12, 11, 12]], outline: [[4, 0, 4, 12, 11, 12]] }, { collision: [[6, 0, 6, 10, 16, 10]], outline: [[6, 0, 6, 10, 16, 10]] }]
   const cube = { collision: [[0, 0, 0, 16, 16, 16]], outline: [[0, 0, 0, 16, 16, 16]] }
   assert.equal(lying(icicle, icicle, { empty: [rod] }), 'empty_0')
   assert.equal(lying(icicle, icicle, { empty: [cube] }), null)
+})
+
+test('up to 1.9.4 a structure void is the tripwire that is drawn as nothing', () => {
+  const wire = { carrier: { id: 3, by: 'wire' }, bits: 'block/redstone_dust_overlay' }
+  const block = { name: 'structure_void', looks: [{ states: [17661], parts: [{ model: 'string' }], props: {} }] }
+  const [one, ...more] = undrawn({ left: [{ block: { name: 'air', looks: [] } }, { block, why: 'none' }], empty: [{ carrier: { id: 1 } }, wire] })
+  assert.deepEqual([one.block, one.looks, more], [block, [{ look: { states: [17661], parts: [], props: {}, bits: wire.bits }, carrier: wire.carrier, how: 'whole' }], []])
+  // From 1.10 on the game has one itself, and 1.8 lends no tripwire.
+  assert.deepEqual([undrawn({ left: [], empty: [wire] }), undrawn({ left: [{ block }], empty: [] })], [[], []])
 })
 
 test('an icicle breaks as ice, over one of its own if what is lent breaks as planks', () => {
@@ -93,6 +122,165 @@ test('bamboo that has grown out is lent while a game has no dripstone, and a rea
   const lent = setAside([], all, id => id + 100).empty.map(({ carrier: c }) => [c.id, c.as, c.to])
   assert.deepEqual(lent, [[2, 102, 1], [6, 106, 4]])
   assert.deepEqual(setAside([], [...all, { ...carrier(7, 'PointedDripstoneBlock'), block: 'pointed_dripstone' }]).empty, [])
+})
+
+test('a wall and a pane that stand alone are lent while a game has nothing else as thin, and a real one goes as another', () => {
+  const sides = (value, more) => ({ north: value, east: value, south: value, west: value, ...more })
+  const wall = (id, block, wet, props = sides('false', { up: 'true' })) => ({ ...carrier(id, 'WallBlock', props), block, wet })
+  const pane = (id, block, wet, props = sides('false')) => ({ ...carrier(id, 'StainedGlassPaneBlock', props), block, wet })
+  const all = [
+    undefined, wall(1, 'red_nether_brick_wall', false, sides('true', { up: 'true' })), wall(2, 'red_nether_brick_wall', false, sides('none', { up: 'false' })), wall(3, 'red_nether_brick_wall', false),
+    wall(4, 'red_nether_brick_wall', true), wall(5, 'nether_brick_wall', false), wall(6, 'nether_brick_wall', true), wall(7, 'red_sandstone_wall', false), wall(8, 'red_sandstone_wall', true),
+    wall(9, 'granite_wall', false), wall(10, 'granite_wall', true, sides('none', { up: 'true' })), pane(11, 'magenta_stained_glass_pane', false), pane(12, 'purple_stained_glass_pane', false),
+    pane(13, 'brown_stained_glass_pane', false), pane(14, 'gray_stained_glass_pane', false)
+  ]
+  const lent = protocol => setAside([], all, id => id + 100, protocol).empty
+  const said = protocol => lent(protocol).map(({ carrier: c, of }) => [c.id, c.to, c.as, of.source])
+  const [icicles, spike, iron, copper] = [[[3, 5, 103, '^icicle$'], [4, 6, 104, '^icicle$']], [[8, 10, 108, '^sulfur_spike$']], [[13, 14, 113, '^iron_chain$']], [[11, 12, 111, 'copper_chain$']]]
+  // A chain is a block of the game's own from 1.16 on, and copper goes as one that hangs until 1.16.2 has those that lie. From 1.17 on there are rods.
+  assert.deepEqual([404, 578, 736, 754, 755].map(said), [[...iron, ...copper], [...icicles, ...spike, ...iron, ...copper], [...icicles, ...spike, ...copper], [...icicles, ...spike], []])
+  assert.ok(lent(754).every(e => e.carrier.turns && e.carrier.by === 'alone'))
+  // A real one lies over itself, as it isn't drawn, and nothing else of its block does.
+  const real = (name, ...states) => under(lent(754), { name }, { states })?.as
+  assert.deepEqual([real('red_nether_brick_wall', 103), real('red_nether_brick_wall', 101), real('nether_brick_wall', 103), real('red_sandstone_wall', 107, 108)], [103, undefined, undefined, 108])
+})
+
+test('on 1.13 all spikes share the post of one wall, and a grindstone lies over an anvil that lies the same way', () => {
+  const alone = { north: 'false', east: 'false', south: 'false', west: 'false', up: 'true' }
+  const wall = (id, block, wet) => ({ ...carrier(id, 'WallBlock', alone), block, wet })
+  const anvil = (id, facing, block = 'damaged_anvil') => ({ ...carrier(id, 'AnvilBlock', { facing }), block, wet: false })
+  const all = [undefined, wall(1, 'cobblestone_wall', false), wall(2, 'cobblestone_wall', true), wall(3, 'mossy_cobblestone_wall', false), wall(4, 'mossy_cobblestone_wall', true),
+    anvil(5, 'north'), anvil(6, 'south'), anvil(7, 'west'), anvil(8, 'east'), anvil(9, 'north', 'anvil')]
+  const { empty } = setAside([], all, id => id + 100, 404)
+  assert.deepEqual(empty.map(({ carrier: c }) => [c.id, c.to, c.as]).sort(), [[3, 1, 103], [4, 2, 104], [5, 6, 105], [7, 8, 107]])
+  // A real one lies over itself, and the one turned round, which goes as ever, does not.
+  assert.deepEqual([105, 106, 107, 108].map(id => under(empty, { name: 'damaged_anvil' }, { states: [id] })?.as), [105, undefined, 107, undefined])
+  const find = beneath({ client: { has: () => false }, chosen: { states: all, empty, spare: [], free: [] }, protocol: 404, down: all.map((_, id) => id) })
+  const lies = (name, props, wet = false) => { const one = find({ name, facts: { class: 'New', sound: 'any' } }, { is: all[1].is, states: [1], wet, props }, { form: { id: -1, spots: [], boxes: [] } }); return [one.as, one.own] }
+  // What flies off that post is dripstone.
+  assert.deepEqual(['icicle', 'pointed_dripstone', 'sulfur_spike'].flatMap(name => [lies(name, {}), lies(name, {}, true)]), [[103, false], [104, false], [103, true], [104, true], [103, false], [104, false]])
+  assert.deepEqual(['north', 'south', 'west', 'east'].map(facing => lies('grindstone', { facing, face: 'wall' })), [[105, true], [105, true], [107, true], [107, true]])
+  // From 1.14 on the game has a grindstone.
+  assert.deepEqual(setAside([], [...all, { ...anvil(10, 'north', 'grindstone') }], id => id + 100, 477).empty, [])
+})
+
+test('a real one of what is lent has a coat for the state that is, and for no other', () => {
+  const block = blocks.get('red_nether_brick_wall')
+  const [wet, dry] = ['true', 'false'].map(waterlogged => [...states(block)].find(([, p]) => p.waterlogged === waterlogged && p.up === 'true' && ['north', 'east', 'south', 'west'].every(side => p[side] === 'none'))[0])
+  const part = side => ({ when: { [side]: 'low' }, apply: { model: `block/${side}` } })
+  const jar = { json: file => file.startsWith('blockstates/') ? { multipart: [{ when: { up: 'true' }, apply: { model: 'block/post' } }, part('north'), part('east')] } : { textures: {}, elements: [] }, has: () => true }
+  const facts = new Map([[block.name, { class: 'WallBlock', at: () => ({ key: 1, collision: [], outline: [] }) }]])
+  const lent = [dry, wet].map(as => ({ carrier: { block: block.name, as }, bits: 'any', of: /^icicle$/ }))
+  const found = owners([{ carrier: { block: 'other' }, bits: 'any' }, ...lent], jar, facts)
+  assert.deepEqual(found.map(({ block: b }) => [b.name, b.looks.map(l => [l.states, l.wet, l.parts.map(p => p.model)])]), [[block.name, [[[dry], false, ['block/post']]]], [block.name, [[[wet], true, ['block/post']]]]])
+})
+
+test('real ones that go as the same state are all drawn as the first of them', () => {
+  // A lever that is on leans to the other side when it faces the other way, and a game before 1.13 has one state for both.
+  const [west, east] = ['west', 'east'].map(facing => statesOf('lever', { face: 'floor', facing, powered: 'true' })[0][0])
+  const turns = { north: 0, east: 90, south: 180, west: 270 }
+  const variants = Object.fromEntries([...states(blocks.get('lever'))].map(([, { face, facing, powered }]) => [`face=${face},facing=${facing},powered=${powered}`, { model: `block/lever_${face}_${powered}`, y: turns[facing] }]))
+  const jar = { json: file => file.startsWith('blockstates/') ? { variants } : { textures: {}, elements: [] }, has: () => true }
+  const facts = new Map([['lever', { class: 'LeverBlock', at: () => ({ key: 1, collision: [], outline: [] }) }]])
+  const [{ block }] = owners([{ carrier: { block: 'lever', as: west, reals: [west, east] }, bits: 'any', of: /_button$/ }], jar, facts)
+  assert.deepEqual(block.looks.map(l => [l.states, l.parts.map(p => [p.model, p.y])]), [[[west, east], [['block/lever_floor_true', 270]]]])
+})
+
+test('what is lent for one block lies under that and no other', () => {
+  const post = { collision: [[4, 0, 4, 12, 24, 12]], outline: [[4, 0, 4, 12, 16, 12]] }
+  const all = [post, post].map((is, id) => ({ id, block: `wall_${id}`, props: {}, wet: false, facts: { class: 'WallBlock', sound: 'any' }, is: { key: id, hard: 0, light: 0, dims: 0, solid: false, ...is } }))
+  const chosen = { states: all, empty: [{ carrier: { ...all[1], as: 9 }, bits: 'block/ice', of: /^icicle$/ }, { carrier: { ...all[1], as: 8 }, bits: 'block/chain', of: /_chain$/, axis: 'y' }], spare: [], free: [] }
+  const find = beneath({ client: { has: () => false }, chosen, protocol: 404, down: [0, 0, 1] })
+  const none = { north: 0n, south: 0n, west: 0n, east: 0n, up: 0n, down: 0n }
+  const under = (name, wet, axis) => find({ name, facts: { class: 'New', sound: 'any' } }, { is: all[0].is, states: [0], wet, props: { axis }, shape: { covers: none } }, { form: { id: -1, spots: [], boxes: [] } })
+  const found = under('icicle', false)
+  assert.deepEqual([found.as, found.carrier.id, found.bits, found.own, found.meant], [9, 1, 'block/ice', true, true])
+  assert.ok(!under('icicle', true)?.meant)
+  assert.equal(under('other', false), null)
+  assert.deepEqual([under('iron_chain', false, 'y').as, under('iron_chain', false, 'x')], [8, null])
+})
+
+test('a plant of chorus with two arms is lent for a chain that lies, up to 1.16.1', () => {
+  const plant = (id, ...sides) => ({ ...carrier(id, 'ChorusPlantBlock', Object.fromEntries(['north', 'east', 'south', 'west', 'up', 'down'].map(side => [side, String(sides.includes(side))]))), block: 'chorus_plant' })
+  const all = [plant(0), plant(1, 'east', 'west', 'down'), plant(2, 'north', 'south', 'down'), plant(3, 'north', 'south'), plant(4, 'east', 'west', 'up'), plant(5, 'east', 'west'), plant(6, 'east')]
+  const lent = protocol => setAside([], all, id => id + 100, protocol).empty
+  const said = protocol => lent(protocol).map(({ carrier: c, axis }) => [axis, c.id, c.to, c.as, c.turns])
+  assert.deepEqual([340, 393, 736, 751].map(said), [[], ...[0, 0].map(() => [['x', 5, 1, 105, true], ['z', 3, 2, 103, true]]), []])
+  assert.ok(['iron_chain', 'waxed_oxidized_copper_chain'].every(name => lent(404)[0].of.test(name)))
+  // A real one hardly ever is there, so it gets no coat.
+  assert.deepEqual([owners(lent(404)), under(lent(404), { name: 'chorus_plant' }, { states: [105] })], [[], null])
+})
+
+// What 1.9 to 1.12.2 have of what is lent there by name, with their numbers for the states.
+const oldOnes = () => {
+  const sides = value => Object.fromEntries(['north', 'east', 'south', 'west', 'up', 'down'].map(side => [side, value]))
+  const lever = (id, line, face, powered) => ({ ...carrier(id, 'LeverBlock', { face, facing: 'west', powered }), block: 'lever', line: `lever#facing=${line},powered=${powered}` })
+  const wire = (id, powered) => ({ ...carrier(id, 'TripWireBlock', { attached: 'true', disarmed: 'false', powered, ...sides('false') }), block: 'tripwire', line: 'tripwire#attached=true,east=false,north=false,south=false,west=false' })
+  return [
+    undefined,
+    { ...carrier(1, 'WallBlock', sides('false')), block: 'cobblestone_wall', line: 'cobblestone_wall#up=false', placed: true }, { ...carrier(2, 'WallBlock', sides('false')), block: 'mossy_cobblestone_wall', line: 'mossy_cobblestone_wall#up=false', placed: true },
+    { ...carrier(3, 'ChorusPlantBlock', sides('false')), block: 'chorus_plant', line: 'chorus_plant#up=false' }, wire(4, 'false'), wire(5, 'true'),
+    lever(6, 'up_x', 'floor', 'false'), lever(7, 'up_x', 'floor', 'true'), lever(8, 'down_x', 'ceiling', 'false'), lever(9, 'down_x', 'ceiling', 'true'), lever(10, 'up_z', 'floor', 'true'),
+    ...['gray', 'brown'].map((color, i) => ({ ...carrier(11 + i, 'StainedGlassPaneBlock', sides('false')), block: `${color}_stained_glass_pane`, line: `${color}_stained_glass_pane#east=false`, placed: true }))
+  ].map(s => s && { ...s, wet: false, is: { ...s.is, collision: [], outline: [], hard: 1, light: 0, dims: 0 } })
+}
+
+test('from 1.9 to 1.12.2 a mossy wall, a pane of brown glass, a plant of chorus, a wire and two levers are lent by name, and a real one goes as its twin', () => {
+  const all = oldOnes()
+  const lent = protocol => setAside([], all, id => id + 100, protocol).empty
+  assert.deepEqual([47, 393].map(lent), [[], []])
+  for (const protocol of [107, 340]) assert.deepEqual(lent(protocol).map(({ carrier: c }) => [c.id, c.by, [...c.twins], c.ids]), [[2, 'wall', [[2, 1]], [2]], [12, 'pane', [[12, 11]], [12]], [3, 'alone', [], []], [5, 'wire', [[5, 4]], [5]], [7, 'lever', [[7, 6]], [7]], [9, 'lever', [[9, 8]], [9]]])
+  const { empty } = setAside([], all, id => id + 100, 340)
+  // What is not joined to anything is one state in 26.4.
+  const { carrier: plant } = empty.find(e => e.carrier.by === 'alone')
+  assert.deepEqual([stateOf(plant.as)[0], new Set(Object.values(stateOf(plant.as)[1]))], ['chorus_plant', new Set(['false'])])
+  const find = beneath({ client: { has: () => false }, chosen: { states: all, empty, spare: [], free: [] }, protocol: 340, down: all.map((_, id) => id) })
+  const lies = (name, props = {}, wet = false) => find({ name, facts: { class: 'New', sound: 'any' } }, { is: all[1].is, states: [1], wet, props }, { form: { id: -1, spots: [], boxes: [] } })
+  // In water too: these games have none in a block.
+  for (const wet of [false, true]) {
+    assert.deepEqual(['iron_chain', 'waxed_oxidized_copper_chain', 'icicle', 'pointed_dripstone', 'sulfur_spike', 'conduit'].map(name => lies(name, {}, wet).as), [112, 112, 102, 102, 102, plant.as])
+  }
+  assert.equal(lies('soul_fire').as, 105)
+  const button = (face, facing) => lies('stone_button', { face, facing })?.as
+  assert.deepEqual([['floor', 'east'], ['floor', 'west'], ['ceiling', 'east'], ['ceiling', 'west']].map(way => button(...way)), [107, 107, 109, 109])
+  // The game has buttons of its own for the other ways, and nothing is lent for those.
+  assert.deepEqual(empty.filter(e => e.face).map(({ face, ways }) => [face, ways]), [['floor', ['east', 'west']], ['ceiling', ['east', 'west']]])
+  // A real wall has a coat whichever way it is joined, a lever and a plant in the one state that is lent, and a wire needs none.
+  const real = (name, ...states) => under(empty, { name }, { states })?.as
+  assert.deepEqual([1, 112].map(state => real('brown_stained_glass_pane', state)), [112, 112])
+  assert.deepEqual([real('mossy_cobblestone_wall', 1), real('mossy_cobblestone_wall', 102), real('chorus_plant', plant.as), real('chorus_plant', 1), real('tripwire', 105)], [102, 102, plant.as, undefined, undefined])
+  // These games know a lever on the floor or under a ceiling by its axis alone, so one that faces east goes as one that faces west, and either is the lent one when it is on.
+  const lever = (face, facing, powered) => real('lever', statesOf('lever', { face, facing, powered })[0][0])
+  for (const [face, as] of [['floor', 107], ['ceiling', 109]]) {
+    assert.deepEqual([['east', 'true'], ['west', 'true'], ['north', 'true'], ['east', 'false'], ['west', 'false']].map(how => lever(face, ...how)), [as, as, undefined, undefined, undefined])
+  }
+})
+
+test('up to 1.12.2 a wall is drawn as nothing whatever it is joined to, and so is a wire with a signal, but not one without', () => {
+  const { empty } = setAside([], oldOnes(), id => id + 100, 340)
+  const own = {
+    'blockstates/mossy_cobblestone_wall.json': { multipart: [{ when: { up: 'true' }, apply: { model: 'post' } }] },
+    'blockstates/tripwire.json': { variants: Object.fromEntries(['true', 'false'].flatMap(attached => Array.from({ length: 16 }, (_, n) => [`attached=${attached},${['east', 'north', 'south', 'west'].map((side, i) => `${side}=${!!(n >> i & 1)}`).join()}`, { model: `wire_${attached}_${n}` }]))) }
+  }
+  const files = { client: { json: file => own[file] } }
+  const file = (by, look) => { const { carrier: c } = empty.find(e => e.carrier.by === by); return stateFile(files, c.block, new Map([[c, [{ model: `minecraft:block/${look}` }]]])) }
+  for (const by of ['wall', 'pane']) assert.deepEqual(file(by, 'nothing'), { multipart: [{ apply: { model: 'minecraft:nothing' } }] })
+  const { variants, multipart } = file('wire', 'nothing')
+  // Those that are not held at both ends are as ever.
+  assert.deepEqual(Object.keys(variants).map(v => v.split(',')[0]), Array(16).fill('attached=false'))
+  const asks = (when, state) => when.OR ? when.OR.some(one => asks(one, state)) : Object.entries(when).every(([key, v]) => v.split('|').includes(state[key]))
+  const drawn = state => multipart.filter(({ when }) => asks(when, state)).map(({ apply }) => apply.model)
+  for (let n = 0; n < 16; n++) {
+    const joined = Object.fromEntries(['east', 'north', 'south', 'west'].map((side, i) => [side, String(!!(n >> i & 1))]))
+    assert.deepEqual([['false', 'true'], ['false', 'false'], ['true', 'true'], ['true', 'false']].map(([disarmed, powered]) => drawn({ attached: 'true', disarmed, powered, ...joined })), [['minecraft:nothing'], ...Array(3).fill([`wire_true_${n}`])])
+  }
+})
+
+test('a chain of iron that lies is laid over where the game has only one that hangs', () => {
+  const jar = { json: file => file.startsWith('blockstates/') ? { variants: { '': { model: 'block/chain' } } } : { textures: {}, elements: [] }, has: () => true }
+  const facts = new Map([['iron_chain', { class: 'ChainBlock', at: n => ({ key: n >> 1, collision: [], outline: [] }) }]])
+  const at = protocol => lain(jar, facts, protocol).map(({ block }) => [block.name, block.looks.flatMap(l => l.states).map(id => new Map(states(blocks.get('iron_chain'))).get(id))])
+  assert.deepEqual([578, 736, 751].map(at), [[], ['x', 'z'].map(axis => ['iron_chain', [{ axis, waterlogged: 'false' }]]), []])
 })
 
 /** What a block of a newer game is and what it goes as, and what a client has besides: `own` with [name, what it is], and `empty` ones. */
@@ -298,4 +486,33 @@ test('up to 1.12.2 what is drawn as nothing has a box without size, as those gam
   assert.deepEqual(faults(), [])
   own.get(model).elements = []
   assert.match(faults().join(), /^assets\/minecraft\/blockstates\/oak_sapling\.json: stage=1 isn't drawn as air/)
+})
+
+test('up to 1.12.2 a file that is all of a wall, several lines of a tripwire and one plant of chorus are looked through too', () => {
+  const [wall, plant] = ['mossy_cobblestone_wall#up=true', 'chorus_plant#up=false']
+  const wires = ['true', 'false'].map(east => `tripwire#east=${east}`)
+  const every = ['powered=false', 'powered=true']
+  const game = {
+    files: new Map(),
+    has: () => true,
+    json: file => ({
+      'blockstates/tripwire.json': { variants: { 'east=true': { model: 'wire' }, 'east=false': { model: 'wire' } } }
+    })[file] ?? (file.startsWith('blockstates/') ? { multipart: [{ apply: { model: 'wire' } }] } : { elements: [] })
+  }
+  const files = new Files(game, game, 340)
+  const lent = [[wall, { lines: null }], [plant, {}], [`${wires[0]}?powered=true`, { lines: wires.map(w => `${w}?powered=true`), every }]]
+  const shown = emptied(lent.map(([line, more], i) => ({ unders: new Map([[{}, { as: i, carrier: { ...carrier(i, 'Block', {}), block: line.split('#')[0], line, ...more }, bits: 'block/moss_block' }]]) })))
+  dressBlocks(files, shown)
+  const own = new Map([...files.files].filter(([path]) => path.endsWith('.json')).map(([path, { json }]) => [path, json]))
+  const faults = () => oldStrangers({ files: own, readPath: path => own.has(path) ? JSON.stringify(own.get(path)) : undefined }, game, game, shown)
+  assert.deepEqual(faults(), [])
+  const file = name => `assets/minecraft/blockstates/${name}.json`
+  const was = own.get(file('mossy_cobblestone_wall'))
+  own.set(file('mossy_cobblestone_wall'), { multipart: [{ when: { up: 'true' }, ...was.multipart[0] }] })
+  assert.match(faults().join(), /mossy_cobblestone_wall\.json doesn't draw all of it as nothing/)
+  own.delete(file('mossy_cobblestone_wall'))
+  assert.match(faults().join(), /^1 carriers have no line in a file$/)
+  own.set(file('mossy_cobblestone_wall'), was)
+  own.get(file('tripwire')).multipart.at(-1).apply = { model: 'wire' }
+  assert.match(faults().join(), /tripwire\.json: east=/)
 })

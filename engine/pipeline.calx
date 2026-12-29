@@ -94,12 +94,14 @@ import pours.{Look, Poured, Pours, pours}
 import second_hand.{FirstHand, SecondHand, second_hand}
 import session.{Call, Effect, Instance, Io, Seen, Session}
 import settings.{Settings}
+import shortcut.{Shortcut, shortcut}
 import stand_ins.{StandIns, stand_ins}
 import steady.{Heard, STEADIED, Shown, Steady, WATCHED, at_cursor, steady}
 import riptide.{MOVES, Riptide, Thrower, riptide}
 import skins.{Mannequins, Skins, skins}
 import spyglass.{Eye, Spyglass, flown, spyglass}
 import state.{Bound, Dir, Side, State, bound_name, client_side, state_name, states, table_index}
+import steps.s777_778.marks.{LIGHT, MARKED, holds_message}
 import step.{Action, Hop, Names, Places, Step, Unhandled, listed, mistakes, resolve}
 import version.{CONFIGURATION_FROM, describe, index_in, path, step_name}
 import types.column.{Column}
@@ -288,6 +290,8 @@ struct Routes {
     weights: Weights?
     // What the client's game does by itself with a stand-in on a mob, or none if it has every item.
     clicks: MobClicks?
+    // Whether the client is shown the marks of light blocks (`steps.s777_778.marks`).
+    marks: bool
     // What the client picks by itself with a middle click, or none if it asks the server.
     picks: Picks?
     // What the client pours by itself, or none if it takes that back.
@@ -349,6 +353,8 @@ struct Routes {
     follow: Follow?
     // The mobs that have to wait for their chunk, or none if the client takes them before it.
     early: Early?
+    // The way of a display's turns past the steps that only give them other numbers, or none if there is no such step.
+    turns: Shortcut?
     unhandled: List<Unhandled>
     stubs: List<String>
 }
@@ -982,6 +988,8 @@ impl Atlas {
                 if let at = nodes[0].value.names[back].position(|n| n == name) { fast[back][at] = -1 }
             }
         }
+        let told_of = nodes.map(|n| if let at = n.value.names[play].position(|name| name == "entity_metadata") { i32.wrap(at) } else { -1 })
+        let turning = if dir == Dir.Down { shortcut(chain, told_of) } else { none }
         // One to a line, so that two branches that each add one don't get in each other's way.
         let routes = Shared(Routes {
             dir: dir,
@@ -994,6 +1002,7 @@ impl Atlas {
             dig_speeds: digs,
             jumps: leaps,
             weights: heavy,
+            marks: clicks != none and client >= MARKED.0 and client <= MARKED.1,
             clicks: clicks,
             picks: picked,
             pours: poured,
@@ -1024,6 +1033,7 @@ impl Atlas {
             skins: clothed,
             follow: followed,
             early: first_chunks,
+            turns: turning,
             in_stages: in_stages,
             looks: looks,
             unhandled: missing,
@@ -1396,6 +1406,8 @@ pub struct Translator {
     smashes: List<Smash> = []
     // What the player holds, for `clicks`, `picks`, `pours` and `spyglass`.
     hands: Hands
+    // Whether the steps were told that they hold a light block.
+    holds_light: bool = false
     // What the player picks, for `picks`.
     picker: Picker = Picker {}
     // The buckets the player has used, for `pours`.
@@ -1675,6 +1687,7 @@ impl Translator {
         let looked = self.spare_packs(0usize, mut out)
         self.let_go(mut out)
         self.let_in(mut out)
+        self.tell_of_light(mut out)
         self.beat(mut out)
         self.carry_on(mut out)
         self.speak(mut out)
@@ -2076,6 +2089,17 @@ impl Translator {
         }
     }
 
+    // Tells the steps once the player holds a light block, and once they don't any longer: whoever does sees where such blocks are (`steps.s777_778.marks`).
+    fn tell_of_light(mut self, out: mut Output) {
+        if not self.routes.value.marks or self.hands.holds(LIGHT) == self.holds_light or self.server_state(Bound.Clientbound) != State.Play { return }
+        self.holds_light = not self.holds_light
+        let entry = self.entry(Bound.Clientbound)
+        let id = id_of(self.routes.value, entry, table_index(State.Play, Bound.Clientbound), "custom_payload")
+        let said = holds_message(self.holds_light)
+        self.hops_left = MAX_HOPS
+        self.deliver(entry, Bound.Clientbound, id, said, 0, mut out)
+    }
+
     // Sends the client packets of the engine's own, written as the server would.
     fn send_all(mut self, packets: List<Sent>, out: mut Output) {
         let entry = self.entry(Bound.Clientbound)
@@ -2324,7 +2348,8 @@ impl Translator {
             if self.ear.waits() or quiet.watched().contains(id) { out = quiet.hears(mut self.ear, self.hands, id, body, mut self.chance) }
         }
         if let hands = routes.value.own_hands {
-            if hands.always().contains(id) or (self.doings.waits() and hands.watched().contains(id)) { out.extend(hands.hears(mut self.doings, id, body, mut self.chance)) }
+            if hands.always().contains(id) or (self.doings.waits() and hands.watched().contains(id)) { out.extend(hands.hears(mut self.doings, id, body, mut self.chance, now: self.digger.now)) }
+            if self.doings.holds() { self.moves_at = self.digger.now }
         }
         if let trident = routes.value.riptide {
             if trident.watched().contains(id) { out.extend(trident.throws(mut self.thrower, id, body)) }
@@ -2414,9 +2439,14 @@ impl Translator {
         self.send_all(told, mut out)
     }
 
-    // Tells the client of the swing that has waited for its other arm (`own_hands`), or has the host come back for it.
+    // Tells the client of the swing that has waited for its other arm, and of the block that its game has said nothing of (`own_hands`), or has the host come back for them.
     fn go_on_swinging(mut self, out: mut Output) {
         if not self.doings.holds() { return }
+        let block = self.doings.says_now(self.digger.now)
+        if not block.is_empty() {
+            self.send_all(block, mut out)
+            if not self.doings.holds() { return }
+        }
         let routes = self.routes.copy()
         let hands = routes.value.own_hands else return
         if let told = hands.swings_now(mut self.doings, self.digger.now) {
@@ -3204,6 +3234,14 @@ impl Translator {
         // Whether a chunk may still go through several steps in one piece.
         var whole = clientbound and self.late_work == none and not self.diagnosing
         var place = first_place
+        if let s = self.routes.value.turns {
+            // A diagnosis tells of each step.
+            if clientbound and id == s.from and node + 1usize == self.session.nodes() and self.session.aligned(way) and not self.diagnosing and s.take(mut packet) {
+                node = s.node
+                id = s.id
+                place = -1
+            }
+        }
         var state = self.session.state(node, way)
         var t = table_index(state, way)
         loop {

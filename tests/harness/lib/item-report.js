@@ -2,6 +2,7 @@
 import { lackedWorn } from '../../../tools/textures/version.js'
 import { items as newest } from '../../../tools/textures/data.js'
 import { restsFor, staysFor } from '../../../tools/textures/items.js'
+import { IN_USE } from './item-acts.js'
 import { gameVersionOf, PROTOCOLS, RELEASES, toProtocol } from './versions.js'
 
 const COLORS = 'light_blue|light_gray|white|orange|magenta|yellow|lime|pink|gray|cyan|purple|blue|brown|green|red|black'
@@ -65,14 +66,15 @@ const TRADE = [
 // Why an item is its stand-in with the pack on 1.9 to 1.13.2: always, by what `staysFor` calls it, and in the player's own hand,
 // by what `restsFor` calls it.
 const KEEPS = {
-  map: ['A map', 'Your game draws the map in your hand and in a frame.'],
-  box: ['An uncolored shulker box, from 1.11 on', 'Your game shows the contents when you point at it.']
+  box: ['An uncolored shulker box, from 1.11 on', 'Your game shows the contents when you point at it. It is the purple one there, which has the same pictures.']
 }
 const RESTS = {
   block: ['A block you can stand on, shown as a block', 'Your game places it immediately. A delay could make you fall while building a bridge.'],
   food: ['Food and drink', 'Your game lifts the item to your mouth.'],
+  map: ['An explorer map', 'Your game draws the map in your hand. It draws it in a frame too, so there it is also the stand-in.'],
   rest: ['A wind charge', 'After you use one, every item shown as the same tool would show the cooldown too.'],
-  stew: ['Suspicious stew', 'Your game lifts it to your mouth.']
+  stew: ['Suspicious stew', 'Your game lifts it to your mouth.'],
+  bed: ['A bed that is not red, up to 1.11.2', 'Your game knows it as a bed. With a tool in your hand, a click would go on to your other hand too.']
 }
 
 /** What the pack leaves as it is on 1.9 to 1.13.2, and why. From 1.14 on it has every item. */
@@ -87,7 +89,7 @@ function kept (reports) {
     '## With the pack on 1.9 to 1.13.2', '',
     'From 1.14, the pack gives every item its own look. On 1.9 to 1.13.2, the game can only choose a different texture based on wear.',
     'Refract uses a sword, tool or piece of armor with a specific amount of wear for each newer item.',
-    `That gives ${per(i => !i.stays)} of the ${range(missing.map(m => m.length))} missing items their own look. These keep their usual stand-in because the game needs it to show more than a texture.`, '',
+    `That gives ${per(i => !i.stays)} missing items their own look. One keeps its usual stand-in because the game needs it to show more than a texture.`, '',
     ...tableOf(['Item', 'How many', 'Why'], rows(KEEPS, 'stays')),
     `Of the items that get their own look, ${per(i => i.rests)} switch back to a stand-in in your selected hotbar slot or off hand.`,
     'That lets you use them in ways a tool or sword would not allow. They keep their own look in other slots, chests, frames,',
@@ -112,8 +114,6 @@ const OF_A_STAND_IN = {
   name: ['Another name', ''],
   replaced: ['Has the item, and gets another', '']
 }
-// Those a player notices in the hand or in a slot. The rest is how it looks, sounds and is called.
-const IN_USE = ['places', 'held back', 'use', 'stack', 'wear']
 const BROKEN = ['failed', 'unreadable', 'unknown', 'count', 'text', 'inside', 'unread']
 const BACK = ['lost', 'changed', 'added', 'other item', 'other count']
 
@@ -137,6 +137,69 @@ function withThePack (reports) {
     ...worse.length ? ['These items work like the original only without the pack.', '', ...tableOf(['Items', 'What the pack changes it to', 'Versions'], worse)] : [],
     ...better.length ? ['These items work like the original only with the pack.', '', ...tableOf(['Items', 'What it is without the pack', 'Versions'], better)] : []
   ]
+}
+
+/** The items that the game of `r` with the pack uses like the real ones on a mount, and on foot it doesn't. */
+function onlyRiding (r) {
+  if (!r.mount) return []
+  // Only some items are asked for again there, and what wasn't is no better.
+  const [asked, still] = [new Set(r.mount.rows.map(([item]) => item)), inUse(r.mount)]
+  return [...inUse(r.pack)].filter(item => asked.has(item) && !still.has(item))
+}
+
+function onAMount (reports) {
+  const found = rows(reports.map(r => ({ ...r, faults: onlyRiding(r).map(item => ({ item })) })), () => true, () => '')
+  if (!found.length) return []
+  return [
+    '## Used like the original on a mount', '',
+    'From 1.9 to 1.21.10, every version slows you to a fifth of your walking speed while you hold something up. That is why a spear is a sword in your hand on foot.',
+    'On a mount you are not slowed. With the pack your game holds these up there for as long as you hold the button.',
+    'From 1.9 to 1.13.2 it does too, but the spear has no durability bar while it is up, so it isn\'t counted there.', '',
+    ...tableOf(['Items', 'Versions'], found.map(r => [grouped(r.items), r.span]))
+  ]
+}
+
+const LEFT = '## Used another way even with the pack'
+/** The first protocol whose items have looks of their own with the pack. Before that hundreds are swords and tools, and `PACKED` says so. */
+const OWN_LOOKS = 477
+
+/** The items that are used another way with the pack, on a mount too, by their whole names: `leftIn` reads them for the count. */
+function leftOver (reports) {
+  const some = reports.filter(r => r.pack && r.protocol >= OWN_LOOKS).map(r => {
+    const riding = new Set(onlyRiding(r))
+    const why = Map.groupBy(r.pack.faults.filter(f => IN_USE.includes(f.class) && f.variant === 'plain' && !riding.has(f.item)), f => f.item)
+    const said = (all, what) => IN_USE.flatMap(c => all.filter(f => f.class === c)).map(what).join(', ')
+    return { protocol: r.protocol, rows: r.pack.rows, faults: [...why].map(([item, all]) => ({ item, detail: `${said(all, f => OF_A_STAND_IN[f.class][0])}\t${said(all, f => f.detail)}` })) }
+  })
+  const found = rows(some, () => true, f => f.detail)
+  if (!found.length) return []
+  return [
+    LEFT, '',
+    'From 1.14 on, everything else is used like the original with the pack, but for [what you can only hold up on a mount](#used-like-the-original-on-a-mount).',
+    'Some of these are the best your version can do. [What isn\'t counted](COMPATIBILITY.md#what-isnt-counted) names them and says why.', '',
+    ...tableOf(['Items', 'In what', 'How', 'Versions'], found.map(r => [r.items.map(name => `\`${name}\``).join(', '), ...r.key.split('\t'), r.span]))
+  ]
+}
+
+/** What `leftOver` says in the text of docs/ITEMS.md: by protocol the items that are used another way with the pack, each with in what (`IN_USE`). */
+export function leftIn (page) {
+  const lines = page.replaceAll('\r', '').split('\n')
+  const at = lines.indexOf(LEFT)
+  if (at < 0) throw new Error(`docs/ITEMS.md has no "${LEFT}"`)
+  const classes = new Map(IN_USE.map(c => [OF_A_STAND_IN[c][0], c]))
+  const out = new Map()
+  const end = lines.findIndex((l, i) => i > at && l.startsWith('#'))
+  for (const line of lines.slice(at, end < 0 ? undefined : end).filter(l => l.startsWith('| `'))) {
+    const [names, what, , span] = line.slice(2, -2).split(' | ')
+    // A heading has a comma of its own.
+    const found = [...classes].filter(([title]) => what.includes(title)).map(([, c]) => c)
+    if (!found.length) throw new Error(`docs/ITEMS.md: no such difference: ${what}`)
+    for (const id of protocolsOf(span)) {
+      if (!out.has(id)) out.set(id, new Map())
+      for (const [, name] of names.matchAll(/`([^`]+)`/g)) out.get(id).set(name, found)
+    }
+  }
+  return out
 }
 
 // Rows of the same fault, items and versions together.
@@ -178,11 +241,12 @@ export function itemReport (reports, stacks, reasons) {
     '## By version', '',
     `- **Used alike** counts how many of the ${items.toLocaleString('en')} items match in all five columns from **Block or item** through **Durability**.`,
     '- **With the pack** counts the same things if you accept [the resource pack](../plugin/README.md#newer-textures). All other columns assume you play without it.',
+    '- **On a mount** counts items that match with the pack only [while you ride](#used-like-the-original-on-a-mount).',
     '- **Another kind** through **Known word in English** count differences you might notice in a stand-in.',
     '- **Changed on the way back** counts stacks that change when you move them in creative mode.', '',
-    ...tableOf(['Version', 'Not in that game', 'Used alike', 'With the pack', 'Broken', 'Another kind', 'Block or item', 'Held back', 'Used another way', 'Stack size', 'Durability', 'Material', 'Known word in English', 'Changed on the way back'],
+    ...tableOf(['Version', 'Not in that game', 'Used alike', 'With the pack', 'On a mount', 'Broken', 'Another kind', 'Block or item', 'Held back', 'Used another way', 'Stack size', 'Durability', 'Material', 'Known word in English', 'Changed on the way back'],
       reports.map(r => [
-        versions([r.protocol]), r.rows.filter(([, x]) => !x.native).length, usedAlike(r), usedAlike(r.pack ?? r), r.faults.filter(f => BROKEN.includes(f.class)).length,
+        versions([r.protocol]), r.rows.filter(([, x]) => !x.native).length, usedAlike(r), usedAlike(r.pack ?? r), onlyRiding(r).length, r.faults.filter(f => BROKEN.includes(f.class)).length,
         ...['kind', 'places', 'held back', 'use', 'stack', 'wear', 'made of', 'language'].map(c => plain(r, c)), `${wrongBack(r)} of ${r.sent}`
       ])),
     '**Broken** includes unreadable packets, unknown items, wrong counts and stacks Refract could not translate.', ''
@@ -199,7 +263,7 @@ export function itemReport (reports, stacks, reasons) {
     })
     out.push(`### ${title}`, '', ...(text ? [text, ''] : []), ...tableOf(['Items', 'What', 'Shown as', 'Versions', 'Why'], body), ...note)
   }
-  out.push(...kept(reports), ...withThePack(reports))
+  out.push(...kept(reports), ...withThePack(reports), ...onAMount(reports), ...leftOver(reports))
   out.push('## What a creative player\'s stack loses', '',
     'In creative mode, the server keeps the stack your game sends back. These losses cannot happen in survival because the server keeps its own copy.', '')
   const back = rows(reports, f => BACK.includes(f.class), f => `${f.variant}\t${f.class}\t${f.class === 'lost' ? f.detail : f.detail.split(':')[0]}`)

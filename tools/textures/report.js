@@ -1,13 +1,16 @@
 // docs/BLOCK_LOOKS.md: which newer blocks each older game with a pack shows as they are, which it can't, and why.
 import { WHY } from './match.js'
+import { unseen } from './unseen.js'
 
-/** What `made.json` keeps of what blocks.js chose for one version. */
+/** What `made.json` keeps of what blocks.js chose for one version. `unseen` names the blocks that are right by showing nothing, which needs no pack. */
 export function counts ({ missing, shown, left, spare, free }) {
+  const none = left.filter(l => l.why === 'same' && unseen(l.block)).map(l => l.block.name)
   return {
     missing: missing.length,
     shown: shown.length,
     coats: left.filter(l => l.coat).length,
     left: Object.fromEntries(Object.keys(WHY).map(why => [why, left.filter(l => l.why === why && !l.coat).length]).filter(([, n]) => n)),
+    ...none.length ? { unseen: none } : {},
     spare: spare.length,
     used: spare.length - free.length
   }
@@ -133,7 +136,7 @@ It must also do at least as well as the stand-in for collision, lighting and dig
 Common blocks come first, including the ground, what grows or stands on it, what lies in it and what players craft.
 
 Lichen, sculk veins and resin clumps can cover any of six sides. Pale moss can climb any of four.
-That can take 64 or more looks. When there is too little room, you may see just one or two of the sides a block covers.
+That can take 64 or more looks. When there is too little room, you may see just one or two of the sides a block covers. From 1.19.4 on you see all of them within 16 blocks.
 
 **Why a block can look different from farther away**
 
@@ -142,9 +145,10 @@ The new model must cover the stand-in completely. Refract starts with the neares
 Beyond these limits you see the stand-in.
 
 - **1.19.4 and newer** use up to 1,024 displays within 256 blocks.
-- **1.9 to 1.19.3** use up to 512 invisible armor stands within 32 blocks.
-  On 1.9 to 1.13.2 the limit is 16 blocks for small blocks you can walk through.
-  On those versions the new block can be smaller than its usual stand-in because [Refract can change what sits under the armor stand](dev/LEGACY_TEXTURES.md#something-else-under-a-coat).
+- **1.13 to 1.19.3** use up to 512 invisible armor stands within 64 blocks.
+- **1.9 to 1.12.2** use up to 512 within 32 blocks, as each one slows those games down more.
+- On all of these, small blocks you can walk through, such as flowers, have one within 16 blocks. Up to 32 blocks away they get the stands that others leave.
+  On 1.9 to 1.13.2 the new block can be smaller than its usual stand-in because [Refract can change what sits under the armor stand](dev/LEGACY_TEXTURES.md#something-else-under-a-coat).
 - **1.8** uses up to 256 armor stands for [whole blocks with one picture per side](dev/LEGACY_TEXTURES.md#whole-blocks-on-18).
   Each picture needs an item to carry it, so the game limits how many pictures the pack can use.
   Each side you might see needs a stand. For a wall, that gives a range of about 9 blocks.

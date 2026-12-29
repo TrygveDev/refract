@@ -138,12 +138,13 @@ impl Store {
         self.mount = -1
     }
 
-    /// The player rides `vehicle` now, or, if not `mine`, others do.
-    pub fn ride(mut self, vehicle: i32, mine: bool) {
+    /// The player rides `vehicle` now, or, if not `mine`, others do. Gives what of theirs may look another way now (`Hand.ride`).
+    pub fn ride(mut self, vehicle: i32, mine: bool) -> List<(i32, List<u8>)> {
         // Somebody else got on or off the same one, or another one has riders.
-        if mine == (vehicle == self.mount) { return }
+        if mine == (vehicle == self.mount) { return [] }
         self.mount = if mine { vehicle } else { -1 }
         self.obstacles.board(if mine { body_of(self.entities.get(vehicle) ?? -1) } else { none })
+        return if self.hand.wanted { self.hand.ride(mine) } else { [] }
     }
 
     /// The lowest block Y of the player's dimension, or none until it is known.

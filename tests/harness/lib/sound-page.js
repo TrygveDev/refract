@@ -11,13 +11,13 @@ const newest = RELEASES.get(NEWEST).at(-1)
 const lines = (head, rows) => [`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...rows.map(r => `| ${r.join(' | ')} |`)].join('\n')
 
 /**
- * For a player who took the pack: how many are the `same`, how many more the pack `brings`, and what the rest is. A game can have a sound in its list and no
- * recording for it, such as steps on roots on 1.16. The pack brings that one.
+ * For a player who took the pack: how many are the `same`, how many more the pack `brings`, and what the rest is. Each sound is in one of the four. The pack also brings some that a game has by that name with
+ * another recording, such as `block.roots.step` on 1.16 to 1.19.2. Those are among what it brings.
  */
 export function counts (rows) {
-  const brought = rows.filter(r => r.taken !== r.heard)
-  const rest = rows.filter(r => !r.same && r.taken === r.heard)
-  return { same: rows.filter(r => r.same && r.taken === r.heard).length, brings: brought.length, other: rest.filter(r => r.heard).length, none: rest.filter(r => !r.heard).length }
+  const [brought, others] = [rows.filter(r => r.taken !== r.heard), rows.filter(r => r.taken === r.heard)]
+  const rest = others.filter(r => !r.same)
+  return { same: others.length - rest.length, brings: brought.length, other: rest.filter(r => r.heard).length, none: rest.filter(r => !r.heard).length }
 }
 
 /** `block.cherry_wood.break` as `block.cherry_wood` and `break`: whose sound it is, and which. */

@@ -1,0 +1,36 @@
+{
+  "protected": 16,
+  "commands": [
+    "setworldspawn 6 -60 0",
+    "op RefractOp",
+    "time set noon",
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "gamerule random_tick_speed 0",
+    "kill @e[type=!player]",
+    "gamemode survival {player}",
+    "clear {player}",
+    "fill -2 -61 -4 14 -61 5 smooth_stone",
+    "setblock 1 -61 2 sand",
+    "setblock 4 -61 2 sand",
+    "setblock 7 -61 2 sand",
+    "setblock 10 -61 2 grass_block",
+    "setblock 1 -60 2 cactus",
+    "setblock 13 -57 2 pale_oak_log",
+    "item replace entity {player} hotbar.0 with cactus_flower 8",
+    "item replace entity {player} hotbar.1 with short_dry_grass 8",
+    "item replace entity {player} hotbar.2 with tall_dry_grass 8",
+    "item replace entity {player} hotbar.3 with firefly_bush 8",
+    "item replace entity {player} hotbar.4 with pale_hanging_moss 8"
+  ],
+  "steps": [
+    { "wait": 1500 },
+    { "key": "1" }, { "stand": [1.5, 0, 0.5], "look": [1.5, 0.94, 2.5] }, { "wait": 1000 }, { "record": "a cactus flower on a cactus", "marks": "C>S play block_place" }, { "right": 80 }, { "shot": "a cactus flower on a cactus, at once" }, { "wait": 900 }, { "cut": 1 }, { "shot": "a cactus flower on a cactus, a moment later" }, { "expect": "block 1 -59 2 air" }, { "expect": "items entity {player} hotbar.0 cactus_flower[count=8]" },
+    { "key": "2" }, { "stand": [4.5, 0, 0.5], "look": [4.5, 0.0, 2.5] }, { "wait": 1000 }, { "record": "short dry grass on sand", "marks": "C>S play block_place" }, { "right": 80 }, { "shot": "short dry grass on sand, at once" }, { "wait": 900 }, { "cut": 1 }, { "shot": "short dry grass on sand, a moment later" }, { "expect": "block 4 -60 2 air" }, { "expect": "items entity {player} hotbar.1 short_dry_grass[count=8]" },
+    { "key": "3" }, { "stand": [7.5, 0, 0.5], "look": [7.5, 0.0, 2.5] }, { "wait": 1000 }, { "record": "tall dry grass on sand", "marks": "C>S play block_place" }, { "right": 80 }, { "shot": "tall dry grass on sand, at once" }, { "wait": 900 }, { "cut": 1 }, { "shot": "tall dry grass on sand, a moment later" }, { "expect": "block 7 -60 2 air" }, { "expect": "items entity {player} hotbar.2 tall_dry_grass[count=8]" },
+    { "key": "4" }, { "stand": [10.5, 0, 0.5], "look": [10.5, 0.0, 2.5] }, { "wait": 1000 }, { "record": "a firefly bush on grass", "marks": "C>S play block_place" }, { "right": 80 }, { "shot": "a firefly bush on grass, at once" }, { "wait": 900 }, { "cut": 1 }, { "shot": "a firefly bush on grass, a moment later" }, { "expect": "block 10 -60 2 air" }, { "expect": "items entity {player} hotbar.3 firefly_bush[count=8]" },
+    { "key": "5" }, { "stand": [13.5, 0, 1.2], "look": [13.5, 3.0, 2.5] }, { "wait": 1000 }, { "record": "hanging moss under a log", "marks": "C>S play block_place" }, { "right": 80 }, { "shot": "hanging moss under a log, at once" }, { "wait": 900 }, { "cut": 1 }, { "shot": "hanging moss under a log, a moment later" }, { "expect": "block 13 -58 2 air" }, { "expect": "items entity {player} hotbar.4 pale_hanging_moss[count=8]" },
+    { "command": "deop RefractOp" }, { "wait": 300 },
+    { "key": "4" }, { "stand": [10.5, 0, 0.5], "look": [10.5, 0.0, 2.5] }, { "wait": 1000 }, { "record": "a firefly bush where it may stand", "marks": "C>S play block_place" }, { "right": 80 }, { "shot": "a firefly bush where it may stand, at once" }, { "wait": 900 }, { "cut": 1 }, { "shot": "a firefly bush where it may stand, a moment later" }, { "expect": "block 10 -60 2 firefly_bush" }, { "expect": "items entity {player} hotbar.3 firefly_bush[count=7]" }
+  ]
+}

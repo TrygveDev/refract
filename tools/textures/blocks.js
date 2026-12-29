@@ -1,14 +1,17 @@
 // The blocks of one version's pack: which states they go on, and the files that give those their looks.
 import { carriers, idle } from './carriers.js'
+import { keptForClicks } from './clicks.js'
 import { stateOf } from './data.js'
 import { apartBy, colorOf, nearest } from './far.js'
 import { fewer, least } from './fewer.js'
-import { bare, lastOf, lit, resolve, text, tint } from './files.js'
+import { bare, faint, lastOf, lit, resolve, text, tint } from './files.js'
 import { OWN, hung, match, prepare } from './match.js'
 import { FLAT, joined, oldCarriers, partsOfLine, readLine, said as told, toldOf, upright } from './old.js'
+import { SHADERS, UNSHADED } from './shaders.js'
 import { applies, drawer, drawings, halved, holed, locks, still, texture } from './states.js'
 import { COLORS, tintOf } from './tint.js'
 import { setAside } from './under.js'
+import { asUnseen } from './unseen.js'
 import { fromAfar, inOrder, wanted } from './wanted.js'
 
 /** The protocols that first read a form of model or blockstate that older games fail on. */
@@ -23,7 +26,7 @@ const SINCE = {
  * What `version` shows of the blocks it lacks. `newest` and `client` are { jar, facts }, `list` the
  * version's blocks as minecraft-data has them, `down` and `up` its mappings, and `often` what `met` gives. Before
  * 1.13 `old` are its states, as old.js gives them, in place of `list` and the client's facts.
- * Returns match.js's answer, the carriers that are kept to lie under coats (`empty`), if there can be `coats`, the block states a client with the pack gets as others (`pairs`), and
+ * Returns match.js's answer, the carriers that are kept to lie under coats (`empty`), if there can be `coats`, those for plants at the click (`clicks`, clicks.js), the block states a client with the pack gets as others (`pairs`), and
  * `without`, which gives the same for when some blocks, by their names, are to have no carriers.
  */
 export function chooseBlocks ({ newest, client, list, old, protocol, down, up, often, coats = false }) {
@@ -44,10 +47,12 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
     if (old && !coats) settle(b)
     // Both halves of a door have to be of one kind.
     if (old && idle(b.facts.class)) b.alike = true
-    if (toldOf(b.name, protocol) || b.looks.every(l => right(b, l))) b.why = 'same'
+    if (toldOf(b.name, protocol) || asUnseen(b, now) || b.looks.every(l => right(b, l))) b.why = 'same'
     else if (!b.why && b.looks.some(l => !reads(newest.jar, l, protocol))) b.why = 'unread'
   }
-  const { spare: lend, empty } = coats ? setAside(usable, states, id => up[id], protocol) : { spare: usable, empty: [] }
+  const { spare: rest, empty } = coats ? setAside(usable, states, id => up[id], protocol) : { spare: usable, empty: [] }
+  const clicks = keptForClicks(rest, missing, protocol)
+  const lend = rest.filter(c => !clicks.some(({ carrier }) => carrier === c))
   // The upper half of a small pitcher crop is nothing, and goes as air. Any other block would have a frame around it, with nothing in it.
   const whole = new Map(missing.map(b => [b, b.looks]))
   const seen = l => l.shape.shape !== 'none' || l.is.outline.length || now(l)?.block !== 'air'
@@ -56,7 +61,7 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
     const found = hung(match(missing, lend, now, protocol), lend, now, protocol)
     for (const [b, looks] of whole) b.looks = looks
     pairUp(found.shown, lend, newest.jar, client.jar)
-    return { ...found, spare: usable, empty, states, missing, pairs: pairs(found, down, up), without }
+    return { ...found, spare: usable, empty, clicks, states, missing, pairs: pairs(found, down, up), without }
   }
   const without = names => {
     for (const b of missing) if (names.includes(b.name)) b.why = 'acts'
@@ -172,7 +177,9 @@ export function dressBlocks (files, shown) {
 // file repeats what the client says of the others, and the game goes by that first.
 export function stateFile (files, name, said) {
   const states = [...said].sort((a, b) => a[0].id - b[0].id)
-  if (states[0][0].line) return lineFile(files, name, states.map(([{ line, every }, [look]]) => ({ ...readLine(line), every, look: inBlocks(look) })))
+  // All of a block that joins what is beside it, whatever that is.
+  if (states[0][0].lines === null) return { multipart: [{ apply: inBlocks(states[0][1][0]) }] }
+  if (states[0][0].line) return lineFile(files, name, states.flatMap(([{ line, lines = [line], every }, [look]]) => lines.map(line => ({ ...readLine(line), every, look: inBlocks(look) }))))
   const variants = {}
   const multipart = []
   for (const [{ props }, parts] of states) {
@@ -259,10 +266,11 @@ export function gray ({ elements = [], textures }) {
   return new Set(elements.flatMap(e => Object.values(e.faces)).filter(f => f.tintindex !== undefined).map(f => lastOf(textures, f.texture.slice(1))))
 }
 
-/** The picture `name` painted in one color, or in none, and `bright` for a leaf that a stand wears. */
+/** The picture `name` painted in one color, or in none, and `bright` for a leaf that a stand wears. Where the pack can say so, that is without shade. */
 export function paint (files, name, kind, bright) {
   const picture = `${name}${bright ? '_bright' : ''}${kind ? `_${kind}` : ''}`
-  files.put(`assets/refract/textures/${picture}.png`, (bright ? lit : tint)(`textures/${name}.png`, COLORS[kind] ?? 0xFFFFFF))
+  const file = `textures/${name}.png`
+  files.put(`assets/refract/textures/${picture}.png`, bright && !kind && files.protocol >= SHADERS ? faint(file, UNSHADED) : (bright ? lit : tint)(file, COLORS[kind] ?? 0xFFFFFF))
   return `refract:${picture}`
 }
 

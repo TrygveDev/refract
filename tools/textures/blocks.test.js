@@ -17,7 +17,7 @@ import { PAST, hung, match, posts, way } from './match.js'
 import { shownOn } from './shown.js'
 import { dots, locks, partsOf, reach, shapeOf, still } from './states.js'
 import { strangers } from './verify.js'
-import { fromAfar } from './wanted.js'
+import { fromAfar, looked } from './wanted.js'
 
 const CUBE = [[0, 0, 0, 16, 16, 16]]
 const FACE = { texture: '#all' }
@@ -211,6 +211,17 @@ test('what juts out from a wall goes on an iron trapdoor that is open there, and
   // What stands on the ground has no use for it, whatever it takes.
   const lamp = block('shelf_mushroom', [ledge('up', [1, 0, 1, 15, 8, 15])])
   assert.notEqual(on(match([lamp], spare, stand, 763)).shelf_mushroom, 'iron_trapdoor')
+})
+
+test('what is as low and as wide as a bed goes on a daylight detector, and the pillow somebody sleeps on stays a bed', () => {
+  const low = (high, more = {}) => is({ collision: [[0, 0, 0, 16, high, 16]], outline: [[0, 0, 0, 16, high, 16]], solid: false, hides: false, ...more })
+  const straw = high => block('straw_bed', [look({ is: low(high), opaque: false, shape: { shape: 'model', veil: 0 } })], { class: 'StrawBedBlock' })
+  const detector = { id: 5, to: 4, block: 'daylight_detector', props: { inverted: 'false', power: '1' }, is: low(6), facts: facts({ class: 'DaylightDetectorBlock' }), wet: false }
+  const bed = () => ({ block: 'yellow_bed', props: {}, is: low(9), facts: facts({ class: 'BedBlock' }), wet: false })
+  assert.deepEqual([4, 5, 9].map(high => match([straw(high)], [detector], bed, 776).shown.length), [1, 1, 0])
+  const states = { part: ['head', 'foot'], occupied: ['true', 'false'] }
+  const g = game({ straw_bed: { class: 'StrawBedBlock', states } })
+  assert.deepEqual(looked(g.jar, g.list[0], g.facts, () => null).looks.flatMap(l => l.states), [1, 2, 3])
 })
 
 test('no block that is dark goes on one that shines', () => {

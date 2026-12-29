@@ -11,7 +11,7 @@ import { above, below } from '../../../tools/textures/mappings.js'
 import { FLAT, toldOf } from '../../../tools/textures/old.js'
 import { load } from '../../../tools/registries/lists.mjs'
 import { asAnother } from './entity-looks.js'
-import { notCounted } from './not-counted.js'
+import { SINCE, notCounted } from './not-counted.js'
 
 const read = name => fs.readFileSync(path.join(repoRoot(), name), 'utf8')
 const releases = [...RELEASES.values()].flat()
@@ -92,6 +92,9 @@ function windows () {
 /** The mobs `pack` brings to a client that has none by that name. It also shows some as they look today, as a wind charge on 1.20.3 and 1.20.4, and those are counted already. */
 const broughtBy = (pack, protocol) => (pack.mobs ?? []).filter(type => !load('entity_type').get(protocol)?.list.includes(type))
 
+/** How many of the entities that the server tells nobody of `protocol` has none by that name for. No player sees one on any version. */
+const nobodySees = (untold, protocol) => untold.filter(type => !load('entity_type').get(protocol)?.list.includes(type)).length
+
 /** The releases on which bots played every check of windows. */
 function windowsPlayed () {
   const rows = rowsOf(read('docs/WINDOWS.md'), ['Time there and back', 'Versions that pass all of them'])
@@ -106,9 +109,9 @@ function windowsPlayed () {
  * Where the pack is off all of it is without the pack, sounds too, and `withPack` has the same for who turned it on.
  */
 export function howMuch (acts, except = notCounted(acts)) {
-  const packs = JSON.parse(read('tools/textures/made.json')).packs
+  const { packs, untold } = JSON.parse(read('tools/textures/made.json'))
   const lacksItems = byVersion('docs/ITEMS.md', 'Version', 'Not in that game')
-  const [usedAlike, usedWith] = ['Used alike', 'With the pack'].map(head => byVersion('docs/ITEMS.md', 'Version', head))
+  const [usedAlike, usedWith, riding] = ['Used alike', 'With the pack', 'On a mount'].map(head => byVersion('docs/ITEMS.md', 'Version', head))
   const itself = byVersion('docs/ENTITIES.md', 'Client', 'Itself')
   const [recordings, brought] = ['The same recordings', 'From the pack'].map(head => byVersion('docs/SOUNDS.md', 'Client', head))
   const sums = { mobs: total('docs/ENTITIES.md', /each of the ([\d,]+) entity types/), sounds: total('docs/SOUNDS.md', /Each of the ([\d,]+) sounds/), items: total('docs/ITEMS.md', /Each of the ([\d,]+) items/) }
@@ -122,21 +125,25 @@ export function howMuch (acts, except = notCounted(acts)) {
     if (on && !own && !pack) throw new Error(`No pack for protocol ${id}`)
     const counted = (table, all) => own ? { count: all, of: all } : table.has(id) ? { count: table.get(id), of: all } : null
     const lent = pack?.blocks
+    const unseen = packs.find(p => p.protocols.includes(id))?.blocks?.unseen ?? []
     const missing = own ? [] : blocksMissing(id)
     const lacks = missing.length
-    // Such as a banner, which has its color without the pack too.
-    const right = lent ? lent.shown + lent.coats + (lent.left.same ?? 0) : id < FLAT ? missing.filter(b => toldOf(b.name, id)).length : 0
+    // Such as a banner, which has its color without the pack too, or air under the ground, of which there is nothing to see.
+    const right = lent ? lent.shown + lent.coats + (lent.left.same ?? 0) : id < FLAT ? missing.filter(b => toldOf(b.name, id) || unseen.includes(b.name)).length : 0
     if (lent && lent.missing !== lacks) throw new Error(`Protocol ${id} lacks ${lacks} blocks, and ${lent.missing} by the pack`)
     const lacked = own ? 0 : lacksItems.get(id)
-    const { blocks: part, gone } = except.get(id)
+    const { blocks: part, gone, items: apart, displays } = except.get(id)
+    const some = pack && id >= SINCE // what its game can't have has left its count
+    if (some && usedWith.get(id) + riding.get(id) + apart.left.size !== kinds) throw new Error(`docs/ITEMS.md names ${apart.left.size} items that protocol ${id} uses another way, and counts others`)
     const row = {
       blocks: { count: blocks.size - lacks + right, of: blocks.size },
-      items: { count: kinds - lacked + (pack?.items ?? 0), of: kinds },
-      mobs: { count: (own ? sums.mobs : itself.get(id)) + (pack ? broughtBy(pack, id).length + asAnother(id).length : 0), of: sums.mobs },
+      items: { count: kinds - lacked + (pack?.items ?? 0) + (id === pack?.protocols[0] ? pack.early ?? 0 : 0), of: kinds },
+      mobs: { count: (own ? sums.mobs : itself.get(id) + nobodySees(untold, id)) + (pack ? broughtBy(pack, id).length + asAnother(id).length + displays.size : 0), of: sums.mobs },
       sounds: own ? { count: sums.sounds, of: sums.sounds } : { count: recordings.get(id) + (pack ? brought.get(id) : 0), of: sums.sounds },
       use: {
         blocks: { count: blocks.size - (own ? 0 : acts.get(id).size) + part.size - gone.length, of: blocks.size - gone.length },
-        items: counted(pack ? usedWith : usedAlike, kinds),
+        // What no such game can use on foot counts by how it is used on a mount (`not-counted.js`).
+        items: some ? { count: usedWith.get(id) + riding.get(id) + apart.part.length, of: kinds - apart.gone.length } : counted(pack ? usedWith : usedAlike, kinds),
         windows: { count: of - (own ? 0 : other.get(id).size), of, played: RELEASES.get(id).find(v => played.has(v)) }
       }
     }

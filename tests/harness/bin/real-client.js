@@ -77,7 +77,8 @@ scenarios. Linux only. Writes logs, screenshots, report.json and summary.md to -
                         message on 1.8. sounds: say yes, on a server where somebody with that version has been
                         before, so the pack with the newer sounds is there too. The settings have to turn the
                         packs on for the version, and but for yes, no, broken and once trace what is sent
-  --against <file>      with --scenario waits: another refract.calcite. Both are played twice, in turns
+  --against <file>      with --scenario waits: another refract.calcite. Both are played twice, in turns.
+                        With a scene that has the step update: the older one its server begins with
   --others <n>          with --scenario waits: how many bots come in at the same moment, over the same line
   --slot <n>            picks the ports, default 100`
 
@@ -92,7 +93,7 @@ const minorOf = (version) => {
  * One client on one server. Everything it finds goes in the report it returns. With others on the same server it has a
  * `name` of its own, `serverLog` is theirs too, and it is started in its `turn`: `begin` says when, and it calls `over`.
  */
-async function session ({ installed, version, kind, options = {}, scenarios, out, work, port, number, size, latencyMs, mbit, startServer, to = port, account, keys, tools, baseline, pack = null, ears = null, untouched = false, scene = false, belongs = [], name = NAME, serverLog = path.join(out, 'server.log'), turn, others = null, discs = true, log }) {
+async function session ({ installed, version, kind, options = {}, scenarios, out, work, port, number, size, latencyMs, mbit, startServer, to = port, account, keys, tools, baseline, pack = null, ears = null, untouched = false, scene = false, belongs = [], name = NAME, serverLog = path.join(out, 'server.log'), turn, others = null, discs = true, newer = null, log }) {
   const report = { version, server: kind, java: installed.java.name, ok: false, error: null, joinedMs: null, checks: [], shots: [], troubles: [], rawKeys: [], faults: [], crashes: [], cleanLeave: null, stages: [] }
   const stage = stopwatch(report.stages)
   fs.mkdirSync(out, { recursive: true })
@@ -448,6 +449,16 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       await sleep(1500)
       return took
     }
+    // The owner puts this build in the place of the older one the server began with, and restarts. Then its packs are made, those for this player's game too.
+    player.throughUpdate = async () => {
+      const from = server.lines.length
+      fs.copyFileSync(newer, path.join(dir, 'plugins', 'refract.calcite'))
+      const took = await player.throughRestart()
+      await server.waitFor(READY, 120000, from)
+      if (heard) await server.waitFor(SOUNDS_MADE, 120000, from)
+      if (heard && largestDiscs(version).length) await server.waitFor(DISCS_MADE, 120000, from)
+      return took
+    }
     // In again after the game has given up: whether that works, or the player is thrown out once more.
     player.returnAndSee = async () => {
       if (!usesList) writeList()
@@ -637,6 +648,8 @@ run(async () => {
   const options = {}
   let listens = false
   let players = false
+  // Whether a scene puts this build in the place of an older one.
+  let updates = false
   // Parts of the errors its game is to log.
   const belongs = []
   const enforced = { 'online-chat': true, 'online-chat-any': false }[values.scenario.trim()]
@@ -668,6 +681,7 @@ run(async () => {
     if (scene.own && pack) pack.changes = scene.own
     if (scene.menu && pack) pack.byMenu = true
     if (scene.players) players = true
+    if (scene.steps?.some(step => step.update)) updates = true
     belongs.push(...scene.errors ?? [])
     return sceneFrom(scene)
   })
@@ -677,13 +691,14 @@ run(async () => {
     if (at < 0) throw new Error('--pack plugin needs a scene with "beside": ["pack"]')
     beside[at] = withFiles(beside[at], ownFiles(version, pack.changes), path.join(work, 'pack.calcite'))
   }
+  if (updates && !values.against) throw new Error('the step update needs --against: the older refract.calcite its server begins with')
   // 1.8 is offered the pack only if its player asks for it, or the server's owner turns it on.
   // Without --pack nobody answers the game's question, and whether it comes would hang on how soon the packs are made.
   const packs = !values.pack ? 'newer_textures = false\n' : `${BY_CHAT.includes(values.pack) ? '' : 'newer_textures_1_8 = true\n'}newer_sounds = ${pack.sounds}\n`
   const settings = values.settings ? fs.readFileSync(values.settings, 'utf8') : `debug = true\ntrace = true\ntrace_lines_per_tick = 200\n${packs}`
   if (pack && readsTrace(pack) && !/^trace = true\s*$/m.test(settings)) throw new Error(`--pack ${values.pack} reads the trace, so the settings need \`trace = true\``)
 
-  const startServer = (o) => untouched ? freshServer({ ...o, calcite: values.calcite, plugin: path.resolve(values.plugin), feet: FEET, budgetMs: values.budget }) : calciteServer({ ...o, calcite: values.calcite, plugin: path.resolve(values.plugin), beside, dataPacks, settings: o.source ? `${settings}\nnewer_textures_source = "${o.source}"\n` : settings, operator, args: account?.server.args, properties: { ...world, ...account?.server.properties, ...(account ? { 'enforce-secure-profile': enforced } : {}), ...o.properties } })
+  const startServer = (o) => untouched ? freshServer({ ...o, calcite: values.calcite, plugin: path.resolve(values.plugin), feet: FEET, budgetMs: values.budget }) : calciteServer({ ...o, calcite: values.calcite, plugin: path.resolve(updates ? values.against : values.plugin), beside, dataPacks, settings: o.source ? `${settings}\nnewer_textures_source = "${o.source}"\n` : settings, operator, args: account?.server.args, properties: { ...world, ...account?.server.properties, ...(account ? { 'enforce-secure-profile': enforced } : {}), ...o.properties } })
   const startBoth = (o) => serversBehindVelocity({ ...o, account, calcite: values.calcite, plugin: path.resolve(values.plugin), settings })
   // The server takes 20 seconds until it has its packs, and the game is downloaded meanwhile. Not when another server
   // comes first, or when it has to be told of a pack that isn't made yet. The session waits for it and says what went wrong.
@@ -722,7 +737,7 @@ run(async () => {
   }
   if (pack?.changes?.sounds) pack.changes.sounds = await recordingsOf(pack.changes.sounds)
   const ears = listens ? await earsFor(version, pack?.sounds ? newerSounds(version) : []) : null
-  const visit = (o) => session({ ...common, kind: 'calcite', options, ears, out: path.join(out, 'refract'), scenarios, baseline, pack, untouched, scene, belongs, account, keys, ...(behindVelocity ? { to: velocityPort(port) } : {}), ...o })
+  const visit = (o) => session({ ...common, kind: 'calcite', options, ears, out: path.join(out, 'refract'), scenarios, baseline, pack, untouched, scene, belongs, account, keys, ...(updates && { newer: path.resolve(values.plugin), discs: false }), ...(behindVelocity ? { to: velocityPort(port) } : {}), ...o })
   let main = await visit({ startServer: (o) => ahead ?? (behindVelocity ? startBoth : startServer)(o) })
   // Red for nothing but a line of the game's sound engine that other versions say by themselves: once more, and that one counts.
   if (main.soundEngine?.only) {
