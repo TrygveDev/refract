@@ -246,6 +246,50 @@ async function onAMount (ctx, start, usesIt, seen) {
   }
 }
 
+/** What a game from 1.14 on lacks and gets as a shield in the player's own hands with the pack, and the last protocol without it. */
+const HELD_UP = [['goat_horn[instrument="minecraft:ponder_goat_horn"]', 758], [contents, 754]]
+
+/**
+ * A goat horn and a bundle go as a shield in the player's own hands where the game lacks them (`engine/steps/s777_778/hand.calx`). A real one comes before that: it goes up while the horn rests, no cooldown is sent for a shield, and with
+ * one in the other hand the click is for that as soon as the horn rests.
+ */
+async function besideAShield (ctx, start, usesIt, seen) {
+  const { server, client, protocol } = ctx
+  if (protocol < 477 || protocol > HELD_UP[0][1] || !ctx.options.packs || !hasPack(protocol)) return
+  const up = () => clientStack(protocol, client.slots()[36])?.name === 'shield'
+  const off = item => server.order(`item replace entity ${ctx.username} weapon.offhand with minecraft:${item}`)
+  const rested = []
+  const deaf = listen(client, (name, p) => { if (name === 'set_cooldown') rested.push(p) })
+  const problem = (what, detail) => ctx.problem(`${what}: ${detail}`)
+  try {
+    for (const [item, last] of HELD_UP.filter(([, last]) => protocol <= last)) {
+      const what = item.replace(/\[.*/, '')
+      await start(item)
+      if (!up()) problem(what, `no shield at hand up to ${last}`)
+      await off('shield')
+      if (!await ctx.until(() => !up(), 1500)) problem(what, 'still a shield beside a real one, which gets no click then')
+      await off('air')
+      if (!await ctx.until(up, 1500)) problem(what, 'no shield again when the real one is gone')
+    }
+    await start(HELD_UP[0][0])
+    await ctx.give(37, 'shield')
+    const [blown, stays] = await hold(ctx, 1200, { during: () => [usesIt(), up()] })
+    if (!blown || !stays) problem('goat_horn', `${blown ? 'no shield' : 'nobody sees it used'} while it is blown`)
+    if (!await ctx.until(() => !up(), 1000)) problem('goat_horn', 'still held up by a click, though it rests')
+    // An item's number, as each game has its own.
+    const id = raw => raw.itemId ?? raw.blockId
+    const [real, own] = [37, 36].map(slot => id(client.slots()[slot]))
+    if (!rested.length || rested.some(p => p.itemID !== own)) problem('goat_horn', `the client hears that ${rested.map(p => p.itemID).join(', ') || 'nothing'} rests, and the horn is ${own}`)
+    if (own === real) problem('goat_horn', 'rests as a shield')
+    await client.select(1)
+    await ctx.idle(200)
+    seen.shieldAfterHorn = await hold(ctx, 700, { during: usesIt })
+    if (!seen.shieldAfterHorn) problem('shield', 'nobody sees it held up right after a horn was blown')
+    await client.select(0)
+    if (!await ctx.until(up, 8000)) problem('goat_horn', 'no shield again after it rested')
+  } finally { deaf() }
+}
+
 /** How long a crossbow takes to load: 25 ticks. */
 const LOADING = 1250
 
@@ -359,6 +403,7 @@ export default {
 
       await spears(ctx, start, seen)
       await onAMount(ctx, start, usesIt, seen)
+      await besideAShield(ctx, start, usesIt, seen)
 
       await start('trident')
       if (await hold(ctx, 900, { during: () => flying('trident') })) ctx.problem('trident: thrown before the button was let go')

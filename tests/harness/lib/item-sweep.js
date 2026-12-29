@@ -372,10 +372,13 @@ const letsOut = (does, seems) => does === 'let out' && seems === 'put on water'
 /** Whether a game that has `stack`, a `shown`, holds that up before the player for as long as the button is down, and says when it is let go: a shield, and from 1.21.2 on what says so itself for a minute or more. */
 const heldUp = (shown, stack) => shown === 'shield' || Boolean(stack.components?.some(({ type, data }) => type === 'consumable' && data.animation === 'block' && data.consume_seconds >= 60))
 
+/** What Refract's pack has a shield look like while it is held up: a spear that is charged with, a horn that is blown, a bundle that is emptied. The server does the rest of each. */
+const RAISED = ['charge', 'blow', 'empty']
+
 /**
  * Why `shown` isn't the same sort of thing as `item` to the player's own game: a list of `[class, detail]`.
  * `limit` is how many go in a slot if the stack says so itself, and `lasts` whether it says that it never wears out: then a bar is looked for on a worn one.
- * What is held up (`raised`) is as good as what charges, as Refract's pack has it lie along the look.
+ * What is held up (`raised`) is as good as what is used in one of those ways (`RAISED`). No game wears a shield out by itself, and none shows a bar before the server does.
  */
 export function differences (item, shown, protocol, limit, lasts = false, raised = false) {
   const out = []
@@ -386,14 +389,14 @@ export function differences (item, shown, protocol, limit, lasts = false, raised
   const needs = heldBack(item, shown, protocol)
   if (needs) out.push(['held back', `needs ${needs}`])
   const [does, seems] = [use(item, protocol), use(shown, protocol)]
-  if (does !== seems && !looksThrough(item, protocol) && !letsOut(does, seems) && !(does === 'charge' && raised)) {
+  if (does !== seems && !looksThrough(item, protocol) && !letsOut(does, seems) && !(raised && RAISED.includes(does))) {
     if (HELD.has(seems) && !HELD.has(does)) out.push(['use', `${seems} for nothing (${does ?? 'no use'})`])
     else if (HELD.has(does) && !HELD.has(seems)) out.push(['use', `can't ${does}`])
     else out.push(['use', `${does ?? 'nothing'} as ${seems ?? 'nothing'}`])
   }
   const [most, allowed] = [FACTS[item].stack ?? 64, limit ?? FACTS[shown].stack ?? 64]
   if (most !== allowed) out.push(['stack', `${most} as ${allowed}`])
-  if (!lasts && Boolean(FACTS[item].wears) !== Boolean(FACTS[shown].wears)) out.push(['wear', FACTS[item].wears ? 'no durability bar' : 'wears for nothing'])
+  if (!lasts && !(shown === 'shield' && RAISED.includes(does)) && Boolean(FACTS[item].wears) !== Boolean(FACTS[shown].wears)) out.push(['wear', FACTS[item].wears ? 'no durability bar' : 'wears for nothing'])
   return out
 }
 

@@ -16,7 +16,7 @@ module steps.s777_778.entry
 
 import state.{Bound, Dir, State}
 import step.{Step, Table}
-import steps.s777_778.clientbound.{ActionsDone, AddEntityMotion, AddTransientBlock, Advancements, AwardStats, BlockAction, BlockChange, BlockEntityData, Chunk, ChunkBiomes, ChunksDone, ContainerContent, ContainerSetSlot, DebugBlockValue, DebugChunkValue, DebugEntityValue, DebugEvent, EntityMetadata, Explode, GameEvent, LevelEvent, LevelParticles, Login, MerchantOffers, MultiBlockChange, OpenScreen, OpenSign, PlaceGhostRecipe, PlayerChat, Put, RecipeBookAdd, RecipeBookRemove, RemoveEntities, RemoveMobEffect, Respawn, Second, SetCursorItem, SetData, SetEquipment, SetHeldSlot, SetPassengers, SetPlayerInventory, Sound, SoundEntity, SpawnEntity, StepBy, SyncEntityPosition, Teams, Transfer, UnloadChunk, UpdateMobEffect, UpdateRecipes, VehiclePut, ViewCenter}
+import steps.s777_778.clientbound.{ActionsDone, AddEntityMotion, AddTransientBlock, Advancements, AwardStats, BlockAction, BlockChange, BlockEntityData, Chunk, ChunkBiomes, ChunksDone, ContainerContent, ContainerSetSlot, DebugBlockValue, DebugChunkValue, DebugEntityValue, DebugEvent, EntityMetadata, Explode, GameEvent, LevelEvent, LevelParticles, Login, MerchantOffers, MultiBlockChange, OpenScreen, OpenSign, PlaceGhostRecipe, PlayerChat, Put, RecipeBookAdd, RecipeBookRemove, RemoveEntities, RemoveMobEffect, Respawn, Second, SetCooldown, SetCursorItem, SetData, SetEquipment, SetHeldSlot, SetPassengers, SetPlayerInventory, Sound, SoundEntity, SpawnEntity, StepBy, SyncEntityPosition, Teams, Transfer, UnloadChunk, UpdateMobEffect, UpdateRecipes, VehiclePut, ViewCenter}
 import steps.s777_778.commands.{Commands}
 import steps.s777_778.login.{LoginFinished, ProxyLogin}
 import steps.s777_778.packs.{Answer, Click, Offer, OtherPack, PackGone, Told}
@@ -91,6 +91,7 @@ pub fn step() -> Step {
     t.rewrite<SetCursorItem>(down, play, cb, "set_cursor_item")
     t.rewrite<SetPlayerInventory>(down, play, cb, "set_player_inventory")
     t.custom<SetHeldSlot>(down, play, cb, "held_item_slot")
+    t.rewrite<SetCooldown>(down, play, cb, "set_cooldown")
     t.rewrite<SetEquipment>(down, play, cb, "entity_equipment")
     t.rewrite<MerchantOffers>(down, play, cb, "trade_list")
     t.rewrite<Advancements>(down, play, cb, "advancements")
