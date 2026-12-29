@@ -25,6 +25,10 @@ const LEAST = 0.6
 const MOST = 5e6
 /** The largest that comes for one sound alone, which else would have none: 100 KB. A music disc is one to three megabytes. */
 const ONE = 1e5
+/** The most a recording may come to for each sound that has none, whatever those are worth, so that only discs and long pieces of music and noise are left: 256 KB. */
+const SMALL = 262144
+/** The first protocol (1.14) for which they come. Older ones have the most to download already, and with 2.1 to 2.7 MB more there would be no room for the sounds beside a server's own pack of 14 MB (`has_room` in engine/textures/gathering.calx). */
+const SMALL_FROM = 477
 /** Up to how much a pack is filled with what is left, discs too, so that a game that lacks little hears everything: 8 MB. Older ones have more than that without. */
 const FILLED = 8e6
 /** A longer recording is fetched in parts of so many bytes, as engine/textures/sounds.calx has it. */
@@ -92,9 +96,9 @@ export function groupOf (sound) {
 /**
  * The recordings a game gets that has `own`, their names there by SHA-1, and lacks the sounds `lacked`: a set of files of
  * the newest game. The best for its size comes first, and what it is worth depends on what is there already. Then each sound that is worth
- * anything and has none yet gets its smallest one. Those that still have none get theirs as long as there is room, the smallest first.
+ * anything and has none yet gets its smallest one, and so does any other for which that has no more than `small` bytes. Those that still have none get theirs as long as there is room, the smallest first.
  */
-export function choose (newest, own, lacked, worthOf) {
+export function choose (newest, own, lacked, worthOf, small = SMALL) {
   const sizeOf = file => newest.files.get(file).size / 1024
   const there = new Set()
   const sounds = lacked.map(sound => ({ ...worthOf(sound), files: [...new Set(entriesOf(newest, sound).map(e => e.file))], has: 0 }))
@@ -123,6 +127,7 @@ export function choose (newest, own, lacked, worthOf) {
   }
   const bytes = file => newest.files.get(file).size
   const smallest = s => s.files.reduce((a, b) => bytes(b) < bytes(a) || (bytes(b) === bytes(a) && b < a) ? b : a)
+  for (const [file, its] of Map.groupBy(sounds.filter(s => !s.has), smallest)) if (bytes(file) / its.length <= small) take(file)
   let size = [...there].reduce((sum, file) => sum + bytes(file), 0)
   for (const [s, file] of sounds.map(s => [s, smallest(s)]).sort(([, a], [, b]) => bytes(a) - bytes(b) || (a < b ? -1 : 1))) {
     if (s.has || size + bytes(file) > FILLED) continue
@@ -152,7 +157,7 @@ export async function soundPacks (clients = CLIENTS) {
       const known = sameAs(sound, p)
       return known === null || !entriesOf(games[i], known).length
     }))
-    const there = choose(newest, own, lacked, worthOf)
+    const there = choose(newest, own, lacked, worthOf, protocols[0] < SMALL_FROM ? 0 : SMALL)
     const heard = file => there.has(file) || own.has(newest.files.get(file).hash)
     return { version, protocols, lacked, own, there, sounds: lacked.filter(sound => entriesOf(newest, sound).some(e => heard(e.file))) }
   }))
