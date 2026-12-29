@@ -87,7 +87,7 @@ function kept (reports) {
     '## With the pack on 1.9 to 1.13.2', '',
     'From 1.14, the pack gives every item its own look. On 1.9 to 1.13.2, the game can only choose a different texture based on wear.',
     'Refract uses a sword, tool or piece of armor with a specific amount of wear for each newer item.',
-    `That gives ${per(i => !i.stays)} of the ${range(missing.map(m => m.length))} missing items their own look. These keep their usual stand-in because the game needs it to show more than a texture.`, '',
+    `That gives ${per(i => !i.stays)} missing items their own look. One keeps its usual stand-in because the game needs it to show more than a texture.`, '',
     ...tableOf(['Item', 'How many', 'Why'], rows(KEEPS, 'stays')),
     `Of the items that get their own look, ${per(i => i.rests)} switch back to a stand-in in your selected hotbar slot or off hand.`,
     'That lets you use them in ways a tool or sword would not allow. They keep their own look in other slots, chests, frames,',

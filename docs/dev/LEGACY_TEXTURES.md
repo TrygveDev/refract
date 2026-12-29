@@ -23,7 +23,7 @@ without a `server-resource-packs` folder in their game directory. The bug is in 
 **Items**
 
 - From 1.14, every missing item has its own model and texture. That covers 809 items on 1.14.4 and 28 on 26.3.
-- On 1.13.2, 880 of 896 missing items have their own look. On 1.9 to 1.12.2, all but 16 or 17 of about 1,050 do.
+- On 1.13 to 1.13.2, 1.10.2 and 1.9.4, every missing item has its own look too, 896 of them on 1.13.2. On 1.11 to 1.12.2, all but one of about 1,000 do.
   When the game handles an action itself, as with blocks or food, Refract [shows the stand-in while you hold the item](#in-the-hand) so you can use it.
 
 **Blocks**
@@ -489,7 +489,7 @@ Items are easier:
 | Client | How a stand-in item is told apart | How many |
 |---|---|---|
 | 1.8 to 1.12.2 | By item and damage value | The six infested blocks. Only good for items that are blocks |
-| 1.9 to 1.13.2 | Also by how worn it is, but only items that wear out | **All but 16 or 17, done.** [How](#how-it-works) |
+| 1.9 to 1.13.2 | Also by how worn it is, but only items that wear out | **All but the shulker box without a color on 1.11 to 1.12.2, done.** [How](#how-it-works) |
 | 1.14 and newer | `custom_model_data`, a number on the item | **Every missing item, done** |
 | 1.21.2 and newer | Also `item_model`, a name | **Every missing item, done** |
 
@@ -510,12 +510,12 @@ Items are easier:
 
 | Client | Items with a look | Pack | | Client | Items with a look | Pack |
 |---|---|---|---|---|---|---|
-| 1.9.4 | 1074 of 1090 | 1253 KB | | 1.12.2 | 983 of 1000 | 1187 KB |
-| 1.10.2 | 1067 of 1083 | 1267 KB | | 1.13 | 885 of 901 | 1164 KB |
-| 1.11.2 | 1033 of 1050 | 1222 KB | | 1.13.2 | 880 of 896 | 1082 KB |
+| 1.9.4 | 1090 of 1090 | 1265 KB | | 1.12.2 | 999 of 1000 | 1200 KB |
+| 1.10.2 | 1083 of 1083 | 1281 KB | | 1.13 | 901 of 901 | 1176 KB |
+| 1.11.2 | 1049 of 1050 | 1233 KB | | 1.13.2 | 896 of 896 | 1094 KB |
 
-Two kinds keep their stand-in there everywhere (`staysFor` in [`items.js`](../../tools/textures/items.js)), because the game shows more of it than a picture:
-**maps**, which it draws in the hand and in a frame, and from 1.11 on the **shulker box without a color**, whose tooltip says what is in it.
+One keeps its stand-in there everywhere (`staysFor` in [`items.js`](../../tools/textures/items.js)), because the game shows more of it than a picture:
+from 1.11 to 1.12.2 the **shulker box without a color**, whose tooltip says what is in it.
 
 ### Whole blocks on 1.8
 
@@ -558,6 +558,7 @@ its usual stand-in, and everywhere else itself: in the rest of the hotbar, the i
   weren't there yet. A torch, a flower, a sign, a button or a sapling can wait for the answer, so those have their look in the hand too, as has
   a block that goes as something else anyway, such as a lantern (glowstone dust) or a candle (a dye).
 - **Food and drink**, which the player's own game holds to the mouth, and suspicious stew. It could be itself until the button is down and its stand-in from then on. But the game hears of that a round trip later, begins the bite again and dips the hand twice, at every bite.
+- **Explorer maps**, which 26.3 made items of their own. The game draws what is on a map in the hand, and in a frame too. So in a frame one is its stand-in as well (`EntityMetadata` in `steps/s777_778/clientbound.calx`), as the item that belongs to a map is the only one the game draws there. On its way there and back (`whole.calx`) a map goes as it does in the hand, or a creative player who moves one without a number would give it number 0.
 - **Wind charges**, which rest after each throw. The game shows that on every item of a kind, so on every stack that goes as that tool.
 
 What lies in a loom or a stonecutter goes twice, first as its stand-in and then as itself (`LOOK` in [`window.calx`](../../engine/types/window.calx)). These games have neither, so Refract shows them in a chest with

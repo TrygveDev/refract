@@ -382,14 +382,13 @@ You see the English name.
 
 From 1.14, the pack gives every item its own look. On 1.9 to 1.13.2, the game can only choose a different texture based on wear.
 Refract uses a sword, tool or piece of armor with a specific amount of wear for each newer item.
-That gives 880 to 1074 of the 896 to 1090 missing items their own look. These keep their usual stand-in because the game needs it to show more than a texture.
+That gives 896 to 1090 missing items their own look. One keeps its usual stand-in because the game needs it to show more than a texture.
 
 | Item | How many | Why |
 |---|---|---|
-| A map | 16 | Your game draws the map in your hand and in a frame. |
 | An uncolored shulker box, from 1.11 on | 0 to 1 | Your game shows the contents when you point at it. |
 
-Of the items that get their own look, 524 to 630 switch back to a stand-in in your selected hotbar slot or off hand.
+Of the items that get their own look, 540 to 646 switch back to a stand-in in your selected hotbar slot or off hand.
 That lets you use them in ways a tool or sword would not allow. They keep their own look in other slots, chests, frames,
 on the ground and in other players' hands.
 
@@ -397,6 +396,7 @@ on the ground and in other players' hands.
 |---|---|---|
 | A block you can stand on, shown as a block | 518 to 623 | Your game places it immediately. A delay could make you fall while building a bridge. |
 | Food and drink | 4 to 5 | Your game lifts the item to your mouth. |
+| An explorer map | 16 | Your game draws the map in your hand. It draws it in a frame too, so there it is also the stand-in. |
 | A wind charge | 1 | After you use one, every item shown as the same tool would show the cooldown too. |
 | Suspicious stew | 1 | Your game lifts it to your mouth. |
 
