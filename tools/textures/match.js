@@ -494,8 +494,8 @@ export function match (blocks, spare, now, protocol) {
   }
 
   // Who waits finds the carriers that fit best taken, a sapling those of saplings. So two change places where both together
-  // do better for it. True if any did.
-  const traded = () => {
+  // do better for it. True if any did. With `may` only those it allows.
+  const traded = (may = () => true) => {
     const held = new Map()
     for (const { block, looks } of shown) for (const l of looks) held.set(l.carrier, [...held.get(l.carrier) ?? [], { block, l }])
     const on = (those, to) => those.reduce((sum, { block, l }) => sum + (offers(block, l.look, true).known.get(kindOf(to)) ?? Infinity), 0)
@@ -504,7 +504,7 @@ export function match (blocks, spare, now, protocol) {
     const all = [...held]
     for (const [i, [a, those]] of all.entries()) {
       for (const [b, others] of all.slice(i + 1)) {
-        if (kindOf(a) === kindOf(b)) continue
+        if (kindOf(a) === kindOf(b) || !may(those, a, others, b)) continue
         const less = own(those) + own(others) - on(those, b) - on(others, a)
         if (less > (best?.less ?? 0.05)) best = { less, moves: [[those, a, b], [others, b, a]] }
       }
@@ -524,6 +524,10 @@ export function match (blocks, spare, now, protocol) {
   for (const block of blocks) give(block, false)
   for (const { block } of later) give(block, true)
   if (protocol < FLAT) while (traded());
+  // Later games have more to lend, and only this goes wrong there: pale moss came to TNT, which is gone at one click, and a block of resin, which is as well, to a mushroom or a target. Leaves
+  // are left out, as light falls through them and none hides the next.
+  const [soft, held] = [(those, a) => a.is.hard === 0 && those.every(({ l }) => l.look.is.hard > 0), (those, a) => a.is.hard > 0 && those.every(({ l }) => l.look.is.hard === 0)]
+  while (protocol >= FLAT && traded((those, a, others, b) => a.is.solid === b.is.solid && ((soft(those, a) && held(others, b)) || (soft(others, b) && held(those, a)))));
   for (const entry of shown.filter(s => s.fewer)) more(entry)
   return { shown, left, doubles: left.flatMap(({ block }) => doubled(block, shared, now, protocol)), free: [...free.values()].flat() }
 }

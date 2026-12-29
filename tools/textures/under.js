@@ -17,6 +17,7 @@ import { looked } from './wanted.js'
 // `until` is the last protocol with a use for it: from 1.19.4 on plants are on states of their own, and nothing would lie over a sapling.
 const EMPTY = [
   { of: 'SaplingBlock', bits: 'block/moss_block', until: 761 },
+  { of: 'CactusBlock', bits: 'block/terracotta', from: FLAT, until: 761 },
   { of: 'WeightedPressurePlateBlock', bits: 'block/oak_planks' },
   { of: 'FarmBlock', bits: 'block/copper_block' },
   { of: 'ChorusFlowerBlock', bits: 'block/oak_planks' },
@@ -156,7 +157,7 @@ export function under (empty, block, look) {
  * a carrier an empty sapling shows one block, and under coats it does so for a hundred. Of what can stand in water it takes a dry one and a wet one. What `protocol` has no use for stays in `spare`.
  */
 export function setAside (spare, states = [], newest = () => undefined, protocol = 0) {
-  const empty = EMPTY.flatMap(({ of, type, until, ...how }) => protocol > until ? [] : [false, true].flatMap(wet => {
+  const empty = EMPTY.flatMap(({ of, type, from, until, ...how }) => protocol < from || protocol > until ? [] : [false, true].flatMap(wet => {
     const carrier = spare.find(c => c.facts.class === of && !!c.wet === wet && !c.is.solid && !c.only && (!type || c.props.type === type))
     return carrier ? [{ carrier, ...how }] : []
   }))
@@ -173,7 +174,7 @@ const STEP = 0.6 * 16
  */
 const SHORT = 2
 
-/** Whether `its` is one box as `real` is, on the same side of the block and as wide, and ends at most so much before it. */
+/** Whether `its` is one box as `real` is, on the same side of the block and as wide, and ends at most so much before it. So does a cactus under a decorated pot, which is a dot lower. */
 function shorter ([real, ...more], [its, ...rest]) {
   if (!real || !its || more.length || rest.length) return false
   const apart = real.map((n, i) => Math.abs(n - its[i])).filter(n => n > 1e-6)
@@ -342,7 +343,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
       const post = !one.carrier ? undefined : off ? posts(...[real, is].map(({ collision }) => atRest({ outline: collision, moved: true }))) : posts(real.collision, is.collision)
       const bump = apart(real.collision, is.collision)
       const lifts = [real, is].every(({ collision }) => collision.some(box => box[1] === 0) && collision.every(box => box[4] <= STEP))
-      if (!open && ((worse(bump[0], free) && post === undefined && (one.carrier || !shorter(real.collision, is.collision))) || (!lifts && worse(post ?? bump[1], Math.max(more, 0.05))))) continue
+      if (!open && ((worse(bump[0], free) && post === undefined && !shorter(real.collision, is.collision)) || (!lifts && worse(post ?? bump[1], Math.max(more, 0.05))))) continue
       const past = missed(atRest(real), atRest(is))
       if (!open && past > Math.max(0.5, aside)) continue
       if (s.wet !== look.wet && nows.some(n => s.wet !== n.wet)) continue
@@ -356,7 +357,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
       if (is.hard === 0 && real.hard > QUICK && nows.every(n => n.is.hard > 0)) continue
       const slower = Math.abs(Math.log2((Math.max(is.hard, 0) + 0.1) / (Math.max(real.hard, 0) + 0.1)))
       const cost = 8 * (bump[0] * 4 + bump[1]) + 4 * Math.min(1, past + apart(atRest(real), atRest(is))[1]) + (facts.sound === block.facts.sound ? 0 : 0.5) + (climbs(facts) === climbs(block.facts) ? 0 : 2) + (one.carrier ? 0 : 1.5) +
-        (clicks(facts) && !clicks(block.facts) ? 1 : 0) + slower / 4 + (is.hard === 0 && real.hard > 0 ? 1 : 0) + (is.replaced === real.replaced ? 0 : 1) + (s.wet === look.wet ? 0 : 4) + Math.abs(is.dims - real.dims) / 15
+        (clicks(facts) && !clicks(block.facts) ? 1 : 0) + slower / 4 + (is.hard === 0 && real.hard > 0 ? 1 : 0) + (is.replaced === real.replaced ? 0 : 1) + (s.wet === look.wet ? 0 : 8) + Math.abs(is.dims - real.dims) / 15
       if (best && cost >= best.cost) continue
       // One that can be seen may not stick out either.
       if (!one.carrier && !(formOf(s)?.spots.length && covers(coat.form, formOf(s), SHOWS))) continue
