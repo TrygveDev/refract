@@ -425,8 +425,8 @@ export function coated ({ newest, client, left, under: now, at, code = () => nul
     const leaning = new Map()
     const fills = new Map()
     const pots = new Set()
-    // Flames have other holes from one moment to the next, and only those of campfires the same as their stand-in's.
-    let why = /^(soul_)?fire$/.test(block.name) ? 'shows' : null
+    // Flames have other holes from one moment to the next, and only those of campfires the same as their stand-in's. So they need something else under them.
+    let why = /^(soul_)?fire$/.test(block.name) && !block.looks.every(look => beneath(block, look, null)?.meant) ? 'shows' : null
     for (const look of block.looks) {
       const own = lent(block, look)
       if (own) {
@@ -685,7 +685,7 @@ function bright (files, part) {
 const hingeOf = (newest, part) => ours(part) ? newest.json(`models/${part.model}.json`).hinge : undefined
 
 function dress (files, part) {
-  if (isMark(part)) return [[dressMark(files, part), part.wet ? MARK + 1 : MARK]]
+  if (isMark(part)) return [[dressMark(files, part, onHead(files).display?.head), part.wet ? MARK + 1 : MARK]]
   const out = []
   const { newest } = files
   const { shaded, lit = [] } = (files.protocol >= DISPLAYS && !ours(part) && bright(files, part)) || {}
