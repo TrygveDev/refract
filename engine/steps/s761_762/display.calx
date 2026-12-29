@@ -164,6 +164,8 @@ pub struct Shown {
     pub right: Quat = (0.0, 0.0, 0.0, 1.0)
     pub billboard: u8 = FIXED
     pub view_range: f32 = 1.0
+    /// Whether the player is farther away than that, and it isn't shown.
+    pub far: bool = false
     pub glows: bool = false
     /// The color of its outline by its number, which is white for that of its team, and in which teams of ours the things are that show it (`outlines`).
     pub glow_color: i32 = 15
@@ -268,6 +270,12 @@ pub struct Displays {
     pub moving: List<i32> = []
     pub calls: Calls = Calls {}
     pub eye: Vec3 = (0.0, 0.0, 0.0)
+    /// Whether that is so. Nobody says where a player is who rides what goes by itself, or who sees the world from something else. Then the player's own ID, what they ride, and where they were when it was last asked which
+    /// displays are too far away (`displays.sees_from`).
+    pub sees: bool = false
+    pub player: i32 = -1
+    pub seat: i32? = none
+    pub asked: Vec3 = (0.0, 0.0, 0.0)
     /// How far off, squared, one may be to go there in steps while there are too many (`displays.go_on`), and when that was found.
     pub reach: f64 = f64.INFINITY
     pub ranked: i64 = 0
@@ -291,6 +299,8 @@ impl Displays {
         self.lying = Map<i32, u8>()
         self.camera = none
         self.moving = []
+        self.sees = false
+        self.seat = none
     }
 
     pub fn has(self, entity: i32) -> bool {
@@ -385,7 +395,7 @@ impl Shown {
 
     fn form_of(self, scale: Vec3, opacity: u8) -> Form {
         let (x, y, z) = scale
-        if self.kind == Kind.Area or not (self.view_range > 0.0) { return Form.Nothing }
+        if self.kind == Kind.Area or self.far or not (self.view_range > 0.0) { return Form.Nothing }
         if self.kind == Kind.Text {
             let drawn = x != 0.0 and y != 0.0 and (opacity < UNSEEN_FROM or opacity > UNSEEN_TO)
             return if drawn { Form.Lines } else { Form.Nothing }
