@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
 import minecraftData from 'minecraft-data'
-import { itemOf, turnsOf, words } from '../../../tools/displays/worn.mjs'
+import { isUpright, itemOf, others, turnsOf, words } from '../../../tools/displays/worn.mjs'
 
 test('a stand wears the item of a block, turned as its model is on a head', () => {
   const models = {
@@ -34,6 +34,25 @@ test('a stand wears the item of a block, turned as its model is on a head', () =
   assert.throws(() => words([block('stone', 1, 1)], items, jar), /begins at 1, not 0/)
   assert.throws(() => itemOf('green_wall_banner', new Map()), /no item green_banner/)
   assert.equal(itemOf('lava', new Map()), undefined)
+})
+
+test('a flat item stands upright above a head unless its model or the game has it otherwise', () => {
+  const head = { rotation: [0, 180, 0], translation: [0, 13, 7], scale: [1, 1, 1] }
+  const models = {
+    'item/generated': { parent: 'builtin/generated', display: { head } },
+    'item/handheld': { parent: 'item/generated' },
+    'item/sword': { parent: 'minecraft:item/handheld' },
+    'item/bone': { parent: 'item/generated', display: { head: { rotation: [0, 0, -45] } } },
+    'item/iron_helmet': { parent: 'item/generated' },
+    'item/shield': { parent: 'builtin/entity' },
+    'item/torch': { parent: 'item/generated' },
+    'item/stone': { parent: 'block/stone' },
+    'block/stone': {}
+  }
+  const jar = { json: file => models[file.slice('models/'.length, -'.json'.length)] }
+  const items = ['air', 'sword', 'bone', 'iron_helmet', 'shield', 'torch', 'stone'].map((name, id) => ({ id, name }))
+  assert.deepEqual(items.slice(1).filter(i => isUpright(i.name, jar)).map(i => i.name), ['sword', 'torch'])
+  assert.deepEqual(others([{ name: 'torch' }, { name: 'stone' }], items, jar), [2, 3, 4])
 })
 
 // Whether each block is drawn as the table says takes the game's own models: `worn.mjs --check`.
