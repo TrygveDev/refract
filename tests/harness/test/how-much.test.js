@@ -41,6 +41,16 @@ test('a mob a game has by its name counts once, though the pack shows it as it l
   assert.equal(numbers.get(765).mobs.count, itself + pack.mobs.length - 1 + asAnother(765).length)
 })
 
+test('a marker, which no server tells anybody of, counts once on every version', () => {
+  const { untold, packs } = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'tools/textures/made.json'), 'utf8'))
+  assert.deepEqual(untold, ['marker'])
+  const itself = Object.fromEntries(rowsOf(fs.readFileSync(path.join(repoRoot(), 'docs/ENTITIES.md'), 'utf8'), ['Client', 'Itself']).map(r => [r.Client, Number(r.Itself)]))
+  assert.equal(numbers.get(47).mobs.count, itself['1.8 to 1.8.9'] + 1)
+  // 1.17 is the first that has it by its name.
+  const brought = packs.find(p => p.protocols.includes(755)).mobs.length + asAnother(755).length
+  assert.ok(numbers.get(755).mobs.count <= itself[Object.keys(itself).find(row => row.startsWith('1.17'))] + brought)
+})
+
 test('1.8 is counted without the pack, and once more with it', () => {
   const twice = [...numbers].filter(([, n]) => n.withPack)
   assert.deepEqual(twice.map(([id]) => id), [47])

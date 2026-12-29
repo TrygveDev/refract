@@ -5,6 +5,7 @@ import { once } from 'node:events'
 import { createRequire } from 'node:module'
 import net from 'node:net'
 import test from 'node:test'
+import { ownWords } from '../tests/harness/lib/own-words.js'
 import { portsFor } from '../tests/harness/lib/ports.js'
 import { clientLibrary, PROTOCOLS } from '../tests/harness/lib/versions.js'
 import { startLegacySession } from './legacy-session.mjs'
@@ -29,7 +30,7 @@ async function peer (socket, protocol, attempt, keys, scenario) {
   const [start] = await once(server, 'login_start')
   assert.equal(start.username, attempt.name)
   assert.notEqual(start.playerUUID, attempt.uuid)
-  const refusal = { reason: protocol < 335 ? '{"text":"The server couldn\'t verify your account."}' : '{"translate":"multiplayer.disconnect.unverified_username"}' }
+  const refusal = { reason: JSON.stringify(protocol < 335 ? { text: ownWords('multiplayer.disconnect.unverified_username') } : { translate: 'multiplayer.disconnect.unverified_username' }) }
   if (scenario === 'plaintext') return server.write('disconnect', refusal)
 
   const verifyToken = randomBytes(4)

@@ -10,6 +10,7 @@ import { startCalcite } from '../lib/backend.js'
 import { chatKeyService } from '../lib/chat-keys.js'
 import { cli, run, writeJson } from '../lib/cli.js'
 import { translationFaults } from '../lib/e2e.js'
+import { ownWords } from '../lib/own-words.js'
 import { cacheRoot, repoRoot } from '../lib/paths.js'
 import { portsFor, taskFrom } from '../lib/ports.js'
 import { startSessionServer } from '../lib/session-server.js'
@@ -173,7 +174,7 @@ run(async () => {
       const line = `hello ${randomBytes(4).toString('hex')}`
       says(speaker, line)
       if (secure && speaker.protocol <= UNSIGNED) {
-        await check(`${speaker.name} isn't told why nobody hears them`, () => hears(speaker, 'requires signed chat'))
+        await check(`${speaker.name} isn't told why nobody hears them`, () => hears(speaker, ownWords('chat.disabled.missingProfileKey')))
         await check(`${speaker.name} was heard without a signature`, () => !everyone.some(p => p !== speaker && hears(p, line)), 0)
         continue
       }
