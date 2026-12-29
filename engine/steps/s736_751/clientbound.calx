@@ -11,6 +11,7 @@ import nbt.tag.{Form, copy}
 import session.{Seen}
 import step.{Ctx, Handler, Quick}
 import steps.s736_751.store.{ARMOR_STAND, FALLING_BLOCK, Kind, PIGLIN, PIGLIN_BRUTE, Store}
+import steps.s761_762.display.{HAT_IDS}
 import textures.looks.{COAT_IDS, MOB_IDS}
 import types.sound.{numbered}
 import types.stats
@@ -106,9 +107,9 @@ impl Handler<Store> for EntityMetadata {
             some(Kind.Piglin) => kind = 1,
             some(Kind.Brute) => kind = 2,
             some(Kind.Stand(flags, marker)) => {
-                // Those over newer blocks (`steps.s777_778.coats`) stand in the place whose light they are to have, and those with a mob's parts burn where they
-                // are to (`puppets`).
-                if (id < COAT_IDS.0 or id > COAT_IDS.1) and (id < MOB_IDS.0 or id > MOB_IDS.1) {
+                // Those over newer blocks (`steps.s777_778.coats`) stand in the place whose light they are to have, those with a mob's parts burn where they
+                // are to (`puppets`), and so do those over somebody's head (`steps.s761_762.hats`).
+                if not within(COAT_IDS, id) and not within(MOB_IDS, id) and not within(HAT_IDS, id) {
                     try stand(mut ctx, id, flags, marker)
                     return
                 }
@@ -144,6 +145,8 @@ impl Quick<Store> for EntityMetadata {
         }
     }
 }
+
+fn within(ids: (i32, i32), id: i32) -> bool { return id >= ids.0 and id <= ids.1 }
 
 // The entries of an armor stand. What a marker wears is often far above its feet, which may be in the ground.
 // 1.16.2 looks for light around a marker (`ArmorStand.getLightProbePosition`); 1.16.1 and older take the light at its
