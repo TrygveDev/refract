@@ -232,7 +232,7 @@ const RAISED_WEAR: [(i32, i32, i32); 7] = [
     (1472, 59, 336), (1473, 131, 336), (1474, 190, 336), (1475, 250, 336), (1476, 32, 336), (1477, 1561, 336), (1478, 2031, 336),
 ]
 
-// And for wolf armor, which goes as a warped fungus on a stick (`usedAs` in tools/textures/items.js).
+// And for wolf armor, which goes as a warped fungus on a stick (`usedAs` in tools/textures/items.js). Before 1.16 that is a carrot on one in its turn.
 const STICK_WEAR: (i32, i32, i32) = (1027, 64, 100)
 
 /// How many uses item `id` of protocol `hi` lasts and how many what it is shown as does, if these
