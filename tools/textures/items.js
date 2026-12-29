@@ -48,12 +48,12 @@ function uncolored (base, definition, flat) {
 // A shelf mushroom goes as the block it is there, an iron trapdoor, which the game puts down facing away from the wall it is clicked on, as the newest one does with the mushroom
 // (`TrapDoorBlock.getStateForPlacement`, `ShelfMushroomBlock.getStateForPlacement`). The engine has the item say that it is an open one (`AT_THE_CLICK` in engine/steps/s777_778/items.calx), as it does with
 // some plants (clicks.js).
-// Of a goat horn one goes in a slot, and of a saddle, which does nothing by itself but on a pig.
+// Of a goat horn one goes in a slot, and of armor for a horse, which does nothing by itself. Its cooldown is one of that (`RESTS_AS` in engine/steps/s777_778/clientbound.calx), so it is one that nothing else goes as.
 // Of what does nothing by itself only a fungus on a stick wears out, so wolf armor goes as one up to 1.20.4, whose stacks can't say that they wear. In the hand of who rides a strider it would steer that
 // (`Strider.getControllingPassenger`), so at hand it is the armor of a horse again as long as the player rides (`onAMount`).
 // A sulfur cube is let out of its bucket by a click on any block, which swings the arm (`MobBucketItem.emptyContents`, 26.4.1 jar). An empty bucket would take up water there, and every other one pours something out. A boat
 // swings the arm, and leaves the rest to the server (`BoatItem.use`, 1.14.4 to 1.20.4 jars).
-const usedAs = (name, protocol) => name.endsWith('_cushion') ? 'armor_stand' : name === 'shelf_mushroom' && protocol >= HUNG ? 'iron_trapdoor' : name === 'sulfur_cube_bucket' ? 'oak_boat' : name === 'goat_horn' ? 'saddle' : wearsAsStick(name, protocol) ? 'warped_fungus_on_a_stick' : clickedAs(name, protocol)
+const usedAs = (name, protocol) => name.endsWith('_cushion') ? 'armor_stand' : name === 'shelf_mushroom' && protocol >= HUNG ? 'iron_trapdoor' : name === 'sulfur_cube_bucket' ? 'oak_boat' : name === 'goat_horn' ? 'golden_horse_armor' : wearsAsStick(name, protocol) ? 'warped_fungus_on_a_stick' : clickedAs(name, protocol)
 
 /** The first protocol (1.16) with a warped fungus on a stick, and the last whose stacks can't say that they wear out. */
 const [STICK, SILENT] = [735, 765]

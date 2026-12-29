@@ -407,7 +407,7 @@ test('a goat horn and a bundle are held up as a shield at hand, by a game that h
   const at = name => ({ name, id: items.get(name).id, base: name === 'goat_horn' ? 'bone' : 'saddle' })
   const [horn, plain, red] = ['goat_horn', 'bundle', 'red_bundle'].map(at)
   const flat = name => [`item/${name}`, { parent: 'item/generated', textures: { layer0: `item/${name}` } }]
-  const own = { 'item/generated': {}, ...Object.fromEntries(['bone', 'saddle', 'shield', 'bundle'].map(flat)) }
+  const own = { 'item/generated': {}, ...Object.fromEntries(['bone', 'golden_horse_armor', 'saddle', 'shield', 'bundle'].map(flat)) }
   const newer = { ...own, ...Object.fromEntries(['goat_horn', 'tooting_goat_horn', 'red_bundle'].map(flat)), ...Object.fromEntries([horn, plain, red].map(({ name }) => [`items/${name}`, { model: { type: 'minecraft:model', model: `minecraft:item/${name}` } }])) }
   const dressed = (protocol, missing) => {
     const files = new Files({ ...jar(newer), has: () => true }, { ...jar(own), version: 'test' }, protocol)
@@ -417,14 +417,14 @@ test('a goat horn and a bundle are held up as a shield at hand, by a game that h
   const all = [horn, plain, red]
   for (const protocol of [477, 754]) {
     const [list, shield] = dressed(protocol, all)
-    assert.deepEqual(list, all.flatMap(({ name, id }) => [[id, name === 'goat_horn' ? 'saddle' : undefined], [id + GUARD, 'shield']]), `protocol ${protocol}`)
+    assert.deepEqual(list, all.flatMap(({ name, id }) => [[id, name === 'goat_horn' ? 'golden_horse_armor' : undefined], [id + GUARD, 'shield']]), `protocol ${protocol}`)
     // Only the horn looks another way while it is used.
     const { overrides } = JSON.parse(`{${shield.slice(1)}}`)
     const up = overrides.filter(o => o.predicate.blocking && o.predicate.custom_model_data)
     assert.deepEqual(up, [{ predicate: { custom_model_data: NUMBERS + horn.id + GUARD, blocking: 1 }, model: 'item/tooting_goat_horn' }], `protocol ${protocol}`)
   }
   // 1.17 has a bundle, which the others go as there.
-  assert.deepEqual(dressed(758, [horn, { ...red, base: 'bundle' }])[0], [[horn.id, 'saddle'], [horn.id + GUARD, 'shield'], [red.id, undefined]])
+  assert.deepEqual(dressed(758, [horn, { ...red, base: 'bundle' }])[0], [[horn.id, 'golden_horse_armor'], [horn.id + GUARD, 'shield'], [red.id, undefined]])
   assert.deepEqual(dressed(759, [{ ...red, base: 'bundle' }])[0], [[red.id, undefined]])
 })
 

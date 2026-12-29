@@ -61,8 +61,25 @@ import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
 pub fn is_spear(item: i32) -> bool { return item >= FIRST_SPEAR and item <= LAST_SPEAR }
 
-/// Whether `item` may be another one at hand as long as the player rides (`textures.looks.GUARD`): a spear, or wolf armor.
-pub fn turns_on_a_mount(item: i32) -> bool { return is_spear(item) or item == WOLF_ARMOR }
+/// When an item may be another one at hand (`textures.looks.GUARD`).
+pub enum Turns {
+    Never
+    /// As long as the player rides.
+    Riding
+    /// On foot too, for a client that lacks the item.
+    Always
+    /// The same, but not while it has to rest: a goat horn that was blown.
+    Rested
+}
+
+pub fn turns(item: i32) -> Turns {
+    if is_spear(item) or item == WOLF_ARMOR { return Turns.Riding }
+    if item == GOAT_HORN { return Turns.Rested }
+    return if item >= FIRST_BUNDLE and item <= LAST_BUNDLE { Turns.Always } else { Turns.Never }
+}
+
+// Whether it is that in the player's own hands alone: somebody else would seem to have a shield up.
+fn own_only(item: i32) -> bool { return turns(item) == Turns.Always or turns(item) == Turns.Rested }
 
 // The component `consumable` of a spear that is held up.
 fn held_up() -> Writer {
@@ -102,6 +119,9 @@ const TOOLTIP_DISPLAY: i32 = 18
 const FIRST_SPEAR: i32 = 1472
 const LAST_SPEAR: i32 = 1478
 const WOLF_ARMOR: i32 = 1027
+const FIRST_BUNDLE: i32 = 1177
+const LAST_BUNDLE: i32 = 1193
+pub const GOAT_HORN: i32 = 1530
 /// The games in which a stack can say itself how it is used, and that don't know a spear: 1.21.2 to 1.21.10. What a spear in a hand is there says that it is held up like a shield (`ItemUseAnimation.BLOCK`), for an
 /// hour, as nobody may be seen to finish. Of the ways these games have that is closest to the arm of 1.21.11 (`SpearAnimations.thirdPersonHandUse`): raised 54 degrees and not 44, along the look.
 const HOLDS_FROM: i32 = 768
@@ -282,7 +302,7 @@ impl Items {
                 item = leather
             }
         }
-        w.varint(try self.stand_in(item, mut patch, 0, true, stays_usual(item, self.client), if held { GUARD } else { LYING }))
+        w.varint(try self.stand_in(item, mut patch, 0, true, stays_usual(item, self.client), if held and not own_only(item) { GUARD } else { LYING }))
         patch.write(mut w)
     }
 
@@ -361,7 +381,7 @@ impl Items {
         return looks.rests(item)
     }
 
-    /// Whether item `item` looks another way in the player's hand while they use it (`OWN`) or ride (`GUARD`), as `further` says.
+    /// Whether item `item` looks another way in the player's hand while they use it (`OWN`), or may be another item there (`GUARD`, `turns`), as `further` says.
     pub fn points(self, item: i32, further: i32) -> bool {
         if further == GUARD and self.raises(item) { return true }
         let looks = self.looks else return false
