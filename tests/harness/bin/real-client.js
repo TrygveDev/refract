@@ -19,7 +19,7 @@ import { asDrawn, compareLooks, looksOf, recordedLooks } from '../lib/real-clien
 import { allTurnedUp, asksWhatIsHeard, earsFor, recordingsOf, soundLines } from '../lib/real-client/heard.js'
 import { connects, errors, inScene, inWords, newTroubles, rawKeys, troubles, withoutBroken, withoutLateItems, withoutSoundEngine, withoutUnread } from '../lib/real-client/logs.js'
 import { install } from '../lib/real-client/mojang.js'
-import { ANSWERS, BY_CHAT, COPIED, DROPPED, JOINED, OFFERED_LATE, OWN_SENT, READY, SAID_OF_A_PACK, SAYS_IT_FAILED, SEVERAL_PACKS, SOUNDS_MADE, SOUNDS_WITH_OWN, THINKS_MS, answerPack, breaker, expected, isAnswer, itemsOf, kindOf, newerSounds, ownFiles, ownPack, packFor, putInByHand, putPlayersIn, readsTrace, serveOwn } from '../lib/real-client/packs.js'
+import { ANSWERS, BY_CHAT, COPIED, DROPPED, JOINED, OFFERED_LATE, OWN_SENT, READY, SAID_OF_A_PACK, SAYS_IT_FAILED, SEVERAL_PACKS, SOUNDS_MADE, SOUNDS_WITH_OWN, TAKES_ONE, THINKS_MS, answerPack, breaker, expected, isAnswer, itemsOf, kindOf, newerSounds, ownFiles, ownPack, packFor, putInByHand, putPlayersIn, readsTrace, serveOwn } from '../lib/real-client/packs.js'
 import { another } from '../lib/real-client/other.js'
 import { onlineChat, startAccount, startKeys, takesAccount, takesChatKey } from '../lib/real-client/account.js'
 import { fromMiddle, loading, makePlayer, meanOf } from '../lib/real-client/player.js'
@@ -334,10 +334,19 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     await sleep(1500)
     turn?.over()
     log(`in the game after ${Math.round(report.joinedMs / 1000)} s`)
+    // Another pack is there by the time `made` is over, and a game up to 1.13.2 hears nothing of it while its player is in the world.
+    const keepsPack = async (before, made) => {
+      const from = client.lines.length
+      await made()
+      await sleep(10000)
+      const loaded = client.lines.slice(from).find(l => /Reloading ResourceManager/.test(l))
+      if (gate.packs.length !== before || loaded) throw new Error(`the game took its pack off in the world: ${loaded ?? 'it fetched another'}`)
+    }
     // A player who has read the message makes the folder while the game runs, and then says yes.
     const question = async () => {
       makeFolder()
       const before = gate.packs.length
+      if (own && toProtocol(version) <= TAKES_ONE) return keepsPack(before, () => server.waitFor(JOINED, 180000))
       // It is there some 100 s after the join, and the scene can be at this step 15 s after that.
       if (late) await server.waitFor(OFFERED_LATE, 180000).catch(() => { throw new Error('the client was not offered the pack in the world') })
       // Who has the server's own by then has said yes already.
@@ -464,7 +473,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       return took
     }
     // The owner puts this build in the place of the older one the server began with, and restarts. Its packs are made then, and the player who is still there gets
-    // the textures at once, and the sounds when they join again.
+    // the textures at once, and the sounds when they join again. Up to 1.13.2 both come when they join again.
     player.throughUpdate = async () => {
       const [from, had] = [server.lines.length, gate.packs.length]
       const fetched = () => gate.packs.length > had
@@ -472,8 +481,15 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       report.older = { crashes: server.crashes().map(file => path.basename(file)), lines: from }
       fs.copyFileSync(newer, path.join(dir, 'plugins', 'refract.calcite'))
       const took = await player.throughRestart()
-      await server.waitFor(READY, 120000, from)
-      if (heard) await server.waitFor(want.own === 0 ? SOUNDS_WITH_OWN : SOUNDS_MADE, 120000, from)
+      const made = async () => {
+        await server.waitFor(READY, 120000, from)
+        if (heard) await server.waitFor(want.own === 0 ? SOUNDS_WITH_OWN : SOUNDS_MADE, 120000, from)
+      }
+      if (pack && toProtocol(version) <= TAKES_ONE) {
+        await keepsPack(had, made)
+        return took
+      }
+      await made()
       // Up to 1.16.5 the game asks once more, in the world. Later ones know the answer.
       if (pack && !await within(10000, fetched)) await reply()
       if (pack && !fetched()) throw new Error('the player who stayed has fetched none of the newer packs')

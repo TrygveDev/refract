@@ -273,6 +273,9 @@ test("who comes before Refract's pack is made gets it beneath the server's own w
   assert.deepEqual(expected('1.21.8', 'own', { comes: 'late' }), { early: 1, late: 0, unasked: 0, fetched: 0, own: 1 })
   // A game that holds one gets one of both in the place of the server's, and so does the first with such a game at any other time.
   for (const comes of ['early', 'first']) assert.deepEqual(expected('1.16.5', 'own', { comes }), { early: 1, late: 0, unasked: 1, fetched: 1, own: 1 }, comes)
+  // Up to 1.13.2 the next join is the one that gets it.
+  for (const version of ['1.8.9', '1.12.2', '1.13.2']) for (const comes of ['early', 'first', 'late']) assert.deepEqual(expected(version, 'own', { comes }), { early: 1, late: 0, unasked: 0, fetched: 0, own: 1 }, version)
+  assert.deepEqual(expected('1.14', 'own', { comes: 'first' }).unasked, 1)
   assert.deepEqual(expected('1.20.4', 'own', { comes: 'first' }), expected('1.20.4', 'own'))
 })
 

@@ -595,7 +595,7 @@ The next Refract can be another one, because an owner has put a newer file in th
 
 1. `build_mark` is made of the version and checksums of what the build carries: the packs and their looks, the sounds, and the pieces the packs are made from. Two builds with the same version have different marks when any of that differs.
 2. As the plugin is loaded, before it reads anything, it compares that with the mark of the one that kept the rest. If it is another one, or there is none, everything that was kept is thrown away and every pack is taken back. All goes on as after a stop.
-3. What a player has loaded is still known, by its SHA-1. The newer packs are offered to the ones who are there as soon as they are made. The sounds come when they join again.
+3. What a player has loaded is still known, by its SHA-1. The newer packs are offered to the ones who are there as soon as they are made. The sounds come when they join again, and up to 1.13.2 the textures too: such a game can [stand still for good](LEGACY_TEXTURES.md#one-pack-out-of-the-servers-and-ours) when it takes a pack off in the world.
 
 What is kept needs a name in `NAMES` there, and `swap.test.js` fails without it. These are read by any Refract:
 

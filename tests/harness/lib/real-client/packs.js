@@ -71,6 +71,8 @@ export const BY_CHAT = ['asked', 'by-hand']
 
 // 1.20.3 is the first that holds several server packs and is asked about each.
 export const SEVERAL_PACKS = 765
+/** The last protocol whose game gets no other pack in the world while it has one on (`TAKES_ONE` in engine/steps/s777_778/packs.calx). */
+export const TAKES_ONE = 404
 
 /**
  * How long the player thinks about the server's own pack. The server waits in its configuration phase for
@@ -205,7 +207,8 @@ export function expected (version, answer, { untouched = false, sounds = false, 
   const names = breaks.length ? { packs } : {}
   if (answer !== 'own') return { early: 0, late: one, unasked: 0, fetched: answer === 'no' ? 0 : fetched, ...names, ...(one && !has.length && { none: true }) }
   // Who comes before Refract's pack is made has the server's own by then, and gets the other one later without a question: beneath it, or one of both in its
-  // place where a game holds only one. With `late` that is in the middle of the scene.
+  // place where a game holds only one. With `late` that is in the middle of the scene. Up to 1.13.2 it is at the next join.
+  if (comes && toProtocol(version) <= TAKES_ONE) return { early: 1, late: 0, unasked: 0, fetched: 0, own: 1 }
   if (comes && (comes !== 'first' || (pack && oneOfBoth(pack)))) return { early: 1, late: 0, unasked: comes === 'late' ? 0 : one, fetched: comes === 'late' ? 0 : one, own: 1 }
   // Every version is asked about the server's own before it is in the world. That yes counts for the server,
   // so where Refract offers its pack as well the game asks no more. Where Refract's lies beneath, both come
