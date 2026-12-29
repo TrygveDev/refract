@@ -1,0 +1,39 @@
+{
+  "commands": [
+    "time set noon",
+    "gamerule advance_time false",
+    "gamerule spawn_mobs false",
+    "fill 0 -61 6 16 -56 6 light_gray_concrete",
+    "summon item_display 1 -59 4 {item:{id:\"diamond_sword\",count:1},item_display:\"fixed\"}",
+    "summon item_display 3 -59 4 {item:{id:\"apple\",count:1},item_display:\"fixed\",Rotation:[45f,0f]}",
+    "summon item_display 5 -59 4 {item:{id:\"iron_helmet\",count:1},item_display:\"fixed\"}",
+    "summon item_display 7 -59 4 {item:{id:\"bone\",count:1}}",
+    "summon item_display 9 -59 4 {item:{id:\"diamond_sword\",count:1},item_display:\"ground\"}",
+    "summon item_display 11 -59 4 {item:{id:\"diamond_sword\",count:1},item_display:\"thirdperson_righthand\"}",
+    "summon item_display 13 -59 4 {item:{id:\"diamond_sword\",count:1},item_display:\"head\"}",
+    "summon item_display 15 -59 4 {item:{id:\"mace\",count:1},item_display:\"fixed\"}",
+    "summon item_display 1 -57 4 {item:{id:\"diamond_sword\",count:1},item_display:\"gui\",billboard:\"center\"}",
+    "summon item_display 3 -57 4 {item:{id:\"apple\",count:1},item_display:\"gui\",billboard:\"vertical\"}",
+    "summon item_display 5.5 -57 4 {item:{id:\"apple\",count:1},item_display:\"fixed\",transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[2f,2f,2f]}}",
+    "summon item_display 8 -57 4 {item:{id:\"apple\",count:1},item_display:\"fixed\",transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[0.5f,0.5f,0.5f]}}",
+    "summon item_display 10 -57 4 {item:{id:\"apple\",count:1},item_display:\"fixed\",brightness:{sky:15,block:15}}",
+    "summon item_display 12 -57 4 {item:{id:\"apple\",count:1},item_display:\"gui\",billboard:\"center\",brightness:{sky:15,block:15}}",
+    "summon item_display 14 -57 4 {item:{id:\"dispenser\",count:1},brightness:{sky:15,block:15}}",
+    "summon item_display 2 -59.75 2 {item:{id:\"apple\",count:1},item_display:\"fixed\"}",
+    "summon item_display 5 -59.75 2 {item:{id:\"dispenser\",count:1}}",
+    "summon block_display 8 -60 1.5 {block_state:{Name:\"dispenser\"}}",
+    "summon block_display 11 -60 1.5 {block_state:{Name:\"oak_slab\"}}"
+  ],
+  "steps": [
+    { "key": "F1" },
+    { "stand": [8, 0, -4], "look": [8, 2, 4] }, { "wait": 2500 }, { "shot": "from the north" },
+    { "stand": [3, 0, 0], "look": [3, 1.6, 4] }, { "wait": 1200 }, { "shot": "the left half from near" },
+    { "stand": [13, 0, 0], "look": [13, 1.6, 4] }, { "wait": 1200 }, { "shot": "the right half from near" },
+    { "command": "time set midnight" }, { "wait": 1500 },
+    { "stand": [8, 0, -4], "look": [8, 2, 4] }, { "wait": 1200 }, { "shot": "at night" },
+    { "command": "time set noon" },
+    { "stand": [17, 0, -2], "look": [8, 1.6, 4] }, { "wait": 1500 }, { "shot": "from the side" },
+    { "command": "fill 0 -61 6 16 -56 6 air" },
+    { "stand": [8, 0, 12], "look": [8, 2, 4] }, { "wait": 1500 }, { "shot": "from the south" }
+  ]
+}
