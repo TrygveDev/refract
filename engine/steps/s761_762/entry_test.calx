@@ -468,7 +468,9 @@ fn a_text_display_is_an_invisible_stand_for_each_line() {
     assert(on.len() == 13, "{on}")
     // Another text of as many lines only has other names.
     let other = down(mut t, "entity_metadata", data_of(8, text_entry("\"Shop\\nClosed\"")))
-    assert(other == [named(FURTHER + 4, words("Closed"), false)], "{other}")
+    // "Closed" is nine wider, so the other gets that many of spaces.
+    let filled = String("\{\"text\":\"\",\"extra\":[\{\"text\":\" \"\},\{\"text\":\"Shop\"\},\{\"text\":\" \",\"bold\":true\}]\}")
+    assert(other == [named(FURTHER + 3, filled, false), named(FURTHER + 4, words("Closed"), false)], "{other}")
     _ = down(mut t, "entity_metadata", data_of(8, text_entry("\"Shop\\nOpen\"")))
     // Off again it is two stands.
     let off = down(mut t, "set_passengers", String("070109"))

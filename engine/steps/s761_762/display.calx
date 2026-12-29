@@ -169,6 +169,9 @@ pub struct Shown {
     pub opacity: u8 = 255
     pub text: String = ""
     pub width: i32 = 200
+    /// The box behind the text, and how its lines stand (`TextDisplay.INITIAL_BACKGROUND`).
+    pub background: i32 = 0x40000000
+    pub style: u8 = 0
     /// The item, or the one that shows the block, as 1.19.3 reads a stack. Empty for none.
     pub stack: List<u8> = []
     /// How that is drawn on a head (`worn.WORN`), and flat if there is no saying.
