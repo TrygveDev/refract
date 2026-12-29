@@ -331,6 +331,7 @@ export function zip (files) {
  * A pack a server owner could have, of our own making: a diamond is all pink in it, so a picture shows
  * at once whether the game has it. Older games keep the pictures of items in a folder of another name.
  * The items and blocks in `changes` look like that diamond too, and `changes.sounds` has a recording for each sound (heard.js).
+ * `changes.models` has models for an item by the number in its `custom_model_data`, as a pack with furniture has them: `{ "paper": { "1001": … } }`.
  */
 export const ownPack = (version, changes) => zip(ownFiles(version, changes))
 
@@ -349,6 +350,16 @@ export function ownFiles (version, changes = {}) {
     ['assets/minecraft/textures/item/diamond.png', pink],
     ['assets/minecraft/textures/items/diamond.png', pink],
     ...(changes.items ?? []).map(item => [`assets/minecraft/models/item/${item}.json`, json({ parent: flat, textures: { layer0: `minecraft:${items}/diamond` } })]),
+    // 1.14 to 1.21.3 look for them in the item's model, and newer games in a file of its own.
+    ...Object.entries(changes.models ?? {}).flatMap(([item, models]) => [
+      [`assets/minecraft/models/item/${item}.json`, json({ parent: flat, textures: { layer0: `minecraft:${items}/${item}` }, overrides: Object.keys(models).map(n => ({ predicate: { custom_model_data: Number(n) }, model: `own:item/own_${n}` })) })],
+      [`assets/minecraft/items/${item}.json`, json({ model: {
+        type: 'minecraft:range_dispatch', property: 'minecraft:custom_model_data',
+        entries: Object.keys(models).map(n => ({ threshold: Number(n), model: { type: 'minecraft:model', model: `own:item/own_${n}` } })),
+        fallback: { type: 'minecraft:model', model: `minecraft:item/${item}` }
+      } })],
+      ...Object.entries(models).map(([n, model]) => [`assets/own/models/item/own_${n}.json`, json(model)])
+    ]),
     // From 1.21.11 on a block can't have an item's picture.
     ...(changes.blocks?.length ? [[`assets/minecraft/textures/${blocks}/own.png`, pink], ['assets/minecraft/models/block/own.json', json({ parent: 'minecraft:block/cube_all', textures: { all: `minecraft:${blocks}/own` } })]] : []),
     ...(changes.blocks ?? []).map(block => [`assets/minecraft/blockstates/${block}.json`, json({ variants: { [only]: { model: own } } })]),
