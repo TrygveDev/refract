@@ -10,6 +10,7 @@ import { Files, SINCE, text } from './files.js'
 import { dressItems, dressWorn, restsFor } from './items.js'
 import { fetchJar } from './jar.js'
 import { above, below } from './mappings.js'
+import { markOf, marked } from './marks.js'
 import { ASKS } from './match.js'
 import { FLAT, dressStones, drawnHere, oldStates, partsBeside } from './old.js'
 import { LAMP, dressPlates } from './plates.js'
@@ -136,7 +137,10 @@ export async function make (entry, world, minecraftData) {
   if (flat && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: drawnHere(one.block) }))
   if (shaped && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: reshaped(one.block, newest) }))
   if (hangs) for (const all of [chosen, hangs]) all.left = all.left.map(one => ({ ...one, block: thinned(one.block, protocol) }))
-  const { coats, not } = protocol >= COATS && chosen ? lay([...chosen.left.filter(one => one.why !== 'same'), ...hangs?.left ?? [], ...owners(chosen.empty, newest, world.facts), ...lain(newest, world.facts, protocol)]) : { coats: [], not: [] }
+  if (chosen) chosen.left = chosen.left.map(one => ({ ...one, block: marked(one.block, newest, protocol) }))
+  const marks = chosen?.left.flatMap(({ block }) => markOf(block)) ?? []
+  const { coats, not } = protocol >= COATS && chosen ? lay([...chosen.left.filter(one => one.why !== 'same' && !marks.some(({ block }) => block === one.block)), ...hangs?.left ?? [], ...owners(chosen.empty, newest, world.facts), ...lain(newest, world.facts, protocol)]) : { coats: [], not: [] }
+  coats.push(...marks)
   const empty = emptied(coats)
   if (empty.length) {
     chosen.pairs = pairsOf(chosen, below(protocol), up, empty)

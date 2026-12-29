@@ -16,13 +16,15 @@ export const TURNS = [
   [['y', 45]], [], ...[0, 270, 180, 90].map(y => [['z', -22.5], ['y', y]]),
   ...[0, 90].flatMap(y => [45, -45].map(x => [['x', x], ['y', y]]))
 ]
+/** And for the mark of a block that is drawn as nothing, and behind it for one in water (marks.js). */
+export const MARK = UPRIGHT + TURNS.length
 /** The turns of what is stretched, or nothing for all else. */
 export const turnsOf = n => TURNS[wayOf(n) - UPRIGHT]
 /** One number for a model, by its place among those of its block, and the side of the block it is shown from: 0 for the block's own place and 1 to 6 for those beside it, or one of those above. */
 export const packed = (model, way) => (model << WAY_BITS) + way
 export const modelOf = n => n >> WAY_BITS
 export const wayOf = n => n & ((1 << WAY_BITS) - 1)
-/** The side alone. A lid and crossed planes are shown from the block's own place. */
+/** The side alone. A lid, crossed planes and a mark are shown from the block's own place. */
 export const sideOf = n => wayOf(n) < LID ? wayOf(n) : 0
 /** More than any item can be used. */
 export const MOST_USES = 2048
