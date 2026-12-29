@@ -64,18 +64,19 @@ function struckRod (states, newest) {
  * What lies over the skull of a wither skeleton, which is as dark. A heavy core has its very form, and a dried ghast is a pixel wider on each side and two higher, where a cactus is two wider and five higher. The game draws a
  * skull by code, so the coat has to lie over it (`OVER_SKULL` in coats.js), and it shows no cracks. A dried ghast has none to show, as it breaks at the first hit.
  *
- * No skull stands in water. From 1.20.2 on one knows of a signal, and looks the same with it. So there that is lent, another `rotation` of it to each, a real one goes as one without, and what flies off it is the
+ * No skull stands in water. A dried ghast is put there to wake up, so in water (`dry`) it lies over something that has water around it, though that is larger. From 1.20.2 on one knows of a signal, and looks the same with it. So there that is lent, another `rotation` of it to each, a real one goes as one without, and what flies off it is the
  * block's own.
  */
 const SKULLS = [
   { of: /^heavy_core$/, rotation: '0', bits: 'block/heavy_core' },
-  { of: /^dried_ghast$/, rotation: '4', bits: 'block/dried_ghast_hydration_0_north' }
+  { of: /^dried_ghast$/, rotation: '4', bits: 'block/dried_ghast_hydration_0_north', dry: true }
 ]
+const onSkull = ({ of, dry }, block, look) => of.test(block.name) && !(dry && look.wet)
 const skullOf = (states, rotation, powered) => states.find(s => s?.block === 'wither_skeleton_skull' && s.props.rotation === rotation && s.props.powered === powered)
 function lentSkulls (states, newest) {
-  return SKULLS.flatMap(({ of, rotation, bits }) => {
+  return SKULLS.flatMap(({ of, rotation, bits, dry }) => {
     const [lit, unlit] = ['true', 'false'].map(powered => skullOf(states, rotation, powered))
-    return lit && !states.some(s => of.test(s?.block)) ? [{ carrier: { ...lit, to: unlit.id, as: newest(lit.id), by: 'skull' }, bits, of, skull: true }] : []
+    return lit && !states.some(s => of.test(s?.block)) ? [{ carrier: { ...lit, to: unlit.id, as: newest(lit.id), by: 'skull' }, bits, of, dry, skull: true }] : []
   })
 }
 
@@ -313,9 +314,9 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
   }
   return (block, look, coat, open = false) => {
     const real = look.is
-    const meant = empty.find(({ of, axis, skull, carrier }) => of?.test(block.name) && (skull || !!carrier.wet === !!look.wet) && (!axis || look.props.axis === axis))
+    const meant = empty.find(one => one.of?.test(block.name) && (one.skull ? onSkull(one, block, look) : !!one.carrier.wet === !!look.wet) && (!one.axis || look.props.axis === one.axis))
     if (meant) return { as: meant.carrier.as, carrier: meant.carrier, bits: meant.bits, own: true, meant: true, ...meant.skull && { skull: true } }
-    const skull = SKULLS.some(({ of }) => of.test(block.name)) && skullOf(states, '0')
+    const skull = SKULLS.some(one => onSkull(one, block, look)) && skullOf(states, '0')
     if (skull) return { as: reach.get(skull.id), skull: true }
     const nows = [...new Set(look.states.map(id => states[down[id]]))]
     if (block.facts.class === 'ShelfBlock' && nows.length === 1 && nows[0].props.open === 'true') return swinging(block.name, nows[0], real)
