@@ -458,6 +458,33 @@ From 1.9 to 1.13.2 it does too, but the spear has no durability bar while it is 
 |---|---|
 | `wooden_spear`, `stone_spear`, `copper_spear`, `iron_spear`, `golden_spear`, `diamond_spear`, `netherite_spear` | 1.14 to 1.21.10 |
 
+## Used another way even with the pack
+
+From 1.14 on, everything else is used like the original with the pack, but for [what you can only hold up on a mount](#used-like-the-original-on-a-mount).
+Some of these are the best your version can do. [What isn't counted](COMPATIBILITY.md#what-isnt-counted) names them and says why.
+
+| Items | In what | How | Versions |
+|---|---|---|---|
+| `spore_blossom`, `hanging_roots`, `big_dripleaf`, `small_dripleaf`, `glow_lichen`, `light`, `glow_berries`, `candle`, `white_candle`, `orange_candle`, `magenta_candle`, `light_blue_candle`, `yellow_candle`, `lime_candle`, `pink_candle`, `gray_candle`, `light_gray_candle`, `cyan_candle`, `purple_candle`, `blue_candle`, `brown_candle`, `green_candle`, `red_candle`, `black_candle`, `small_amethyst_bud`, `medium_amethyst_bud`, `large_amethyst_bud`, `amethyst_cluster`, `ice_crystal`, `icicle`, `pointed_dripstone`, `sulfur_spike` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.16.5 |
+| `bundle`, `white_bundle`, `orange_bundle`, `magenta_bundle`, `light_blue_bundle`, `yellow_bundle`, `lime_bundle`, `pink_bundle`, `gray_bundle`, `light_gray_bundle`, `cyan_bundle`, `purple_bundle`, `blue_bundle`, `brown_bundle`, `green_bundle`, `red_bundle`, `black_bundle` | Used another way | can't empty | 1.14 to 1.16.5 |
+| `firefly_bush`, `short_dry_grass`, `tall_dry_grass`, `pink_petals`, `pale_hanging_moss`, `cactus_flower` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.19.3 |
+| `wildflowers`, `leaf_litter` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.21.4 |
+| `warped_fungus`, `crimson_roots`, `warped_roots`, `nether_sprouts`, `weeping_vines`, `twisting_vines` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.15.2 |
+| `resin_clump` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.21.3 |
+| `sulfur_cube_bucket` | Another stack size | 1 as 16 | 1.14 to 1.20.4 |
+| `straw_bed` | Another stack size | 16 as 1 | 1.14 to 1.20.4 |
+| `wolf_armor` | Durability | no durability bar | 1.14 to 1.20.4 |
+| `brush` | Used another way | can't brush | 1.14 to 1.19.3 |
+| `shelf_mushroom` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.19.2 |
+| `ominous_bottle` | Another stack size | 64 as 16 | 1.15 to 1.20.4 |
+| `sculk_vein` | A block for an item, or an item for a block | a block as an item | 1.14 to 1.18.2 |
+| `frogspawn` | A block for an item, or an item for a block, Used another way | a block as an item, put on water as nothing | 1.14 to 1.18.2 |
+| `goat_horn` | Used another way, Another stack size | can't blow, 1 as 64 | 1.14 to 1.18.2 |
+| `powder_snow_bucket` | Another stack size | 1 as 16 | 1.14 to 1.16.5 |
+| `spyglass` | Another stack size | 1 as 64 | 1.14 to 1.16.5 |
+| `honey_bottle` | Another stack size | 16 as 1 | 1.14 to 1.14.4 |
+| `ominous_bottle` | Another stack size | 64 as 1 | 1.14 to 1.14.4 |
+
 ## What a creative player's stack loses
 
 In creative mode, the server keeps the stack your game sends back. These losses cannot happen in survival because the server keeps its own copy.
