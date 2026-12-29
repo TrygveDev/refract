@@ -131,7 +131,7 @@ The stand-in is still there, hidden. Its size determines where your clicks and h
 Two cases work differently.
 
 - An ice ball uses a snowball, or an egg on 1.20.5 to 1.21.3. Both look like the item they carry.
-- A mannequin uses a player with the same skin, gear and pose. From 1.19.4 you also see its name and the line below it in the right place.
+- A mannequin uses a player with the same skin, gear and pose. From 1.9 on you also see its name and the line below it.
 
 ${lines(['Entity', 'Shown as itself on'], [...gather(PACKS.flatMap(p => p.protocols.flatMap(id => [...p.mobs ?? [], ...asAnother(id)].map(type => [type, id]))))].map(([type, ps]) => [called(type), clients(ps)]).sort(([a], [b]) => a.localeCompare(b, 'en')))}
 ${[...gather(PACKS.flatMap(p => (p.young ?? []).flatMap(type => p.protocols.map(id => [type, id]))))].map(([type, ps]) => `\nOn ${clients(ps)}, only the young ${called(type).toLowerCase()} looks like itself.`).join('')}

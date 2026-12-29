@@ -136,7 +136,8 @@ export default {
         if (row.placed) {
           await ctx.idle(300)
           row.shown = client.block(HERE)?.name
-          if (row.shown !== carrier && !looks.some(([s, shown]) => name(s) === block && name(shown) === row.shown)) ctx.problem(`${block}, placed, shows as ${row.shown}`)
+          // This near, it may be another block under its display.
+          if (row.shown !== carrier && !looks.some(([s, shown]) => name(s) === block && [shown, covered.get(s)?.under || shown].some(id => name(id) === row.shown))) ctx.problem(`${block}, placed, shows as ${row.shown}`)
         }
       }
       if (!row.placed) {
