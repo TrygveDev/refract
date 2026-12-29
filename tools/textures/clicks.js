@@ -2,40 +2,66 @@
 //
 // Such a plant goes as the item of a block that stands where the plant does, and the item says which state of that it puts down (`block_state`, engine/steps/s777_778/items.calx). The pack draws
 // the plant on that state, which nothing else is on. So the plant is there at the click. Where the game thinks that its block can't go, it leaves the click to the server, and the plant is there
-// once that has answered, as without this. (`BlockItem.place`, `CactusBlock.canSurvive`, `BushBlock.mayPlaceOn` and `GrowingPlantBlock.canSurvive`, 1.19.4 to 1.21.4 jars.)
+// once that has answered, as without this. (`BlockItem.place`, `CactusBlock.canSurvive`, `BushBlock.mayPlaceOn` and `GrowingPlantBlock.canSurvive`, 1.16.1 to 1.21.4 jars.)
 //
+// From 1.19.4 on, where cacti and saplings have states to spare:
 // - A cactus stands on cacti and on sand, and so do a cactus flower and dry grass. What they stand on besides, such as dirt, waits for the server.
 // - A sapling stands on just what a firefly bush does.
-// - A weeping vine hangs from what pale moss hangs from. One tuft below another waits for the server.
 //
+// Before that a dried ghast is on the cacti and other saplings are on the saplings. The vines of the Nether have 25 states each to spare, from 1.16 on:
+// - A weeping vine hangs from whatever has a whole side below, as pale moss, a spore blossom and hanging roots do. One tuft below another waits for the server.
+// - A twisting vine stands on whatever has a whole side above. A spike stands there too, and hangs where nothing is below it, which waits for the server. So does a cactus flower on a cactus. Dry grass and a firefly bush need
+//   sand or dirt, so a click on a stone shows one for a moment. That the server takes it back is nothing new to who plays there: it is the same with every newer block that goes as another.
+// - A propagule of 1.19 stands on dirt and on clay, so the bush is one there.
+//
+// Glow berries are eaten too, which a vine isn't. What turns to the side it is clicked on, as amethyst and ice crystals do, or to the player, as a big dripleaf does, would show turned another way first. No block that these games have to spare turns like that.
 // Wildflowers, leaf litter and resin have nothing like it. A second flower or leaf goes in the same place as the first, and a game that doesn't know so would show it in the place beside that for a moment,
 // whenever a side is clicked. No block with a state to spare goes on each of the six sides that resin does.
 import { way } from './match.js'
 
-/** The item, the item it goes as, and the state of that one's block. The engine has the same (`AT_THE_CLICK` in engine/steps/s777_778/items.calx). */
+/** The first protocol with vines of the Nether (1.16), with propagules (1.19) and with cacti and saplings to spare for this (1.19.4). */
+const [VINES, PROPAGULES, SAPLINGS] = [735, 759, 762]
+const twisting = (name, age, to, look) => ({ name, as: 'twisting_vines', props: { age: String(age) }, look, from: VINES, to })
+const weeping = (name, age, more) => ({ name, as: 'weeping_vines', props: { age: String(age) }, from: VINES, to: 754, ...more })
+
+/**
+ * The item, the item it goes as, and the state of that one's block, for the clients `from` to `to`. `look` says which of its looks is there first, if that isn't the usual one. The engine has the same (`AT_THE_CLICK` in
+ * engine/steps/s777_778/items.calx).
+ */
 export const CLICKS = [
-  { name: 'cactus_flower', as: 'cactus', props: { age: '15' } },
-  { name: 'short_dry_grass', as: 'cactus', props: { age: '14' } },
-  { name: 'tall_dry_grass', as: 'cactus', props: { age: '13' } },
-  { name: 'firefly_bush', as: 'acacia_sapling', props: { stage: '1' } },
-  { name: 'pale_hanging_moss', as: 'weeping_vines', props: { age: '25' }, look: { tip: 'true' } }
+  { name: 'cactus_flower', as: 'cactus', props: { age: '15' }, from: SAPLINGS },
+  { name: 'short_dry_grass', as: 'cactus', props: { age: '14' }, from: SAPLINGS },
+  { name: 'tall_dry_grass', as: 'cactus', props: { age: '13' }, from: SAPLINGS },
+  { name: 'firefly_bush', as: 'acacia_sapling', props: { stage: '1' }, from: SAPLINGS },
+  weeping('pale_hanging_moss', 25, { look: { tip: 'true' }, to: undefined }),
+  { name: 'firefly_bush', as: 'mangrove_propagule', props: { age: '3', hanging: 'false', stage: '1', waterlogged: 'false' }, from: PROPAGULES, to: SAPLINGS - 1 },
+  twisting('firefly_bush', 25, PROPAGULES - 1),
+  twisting('short_dry_grass', 24, SAPLINGS - 1),
+  twisting('tall_dry_grass', 23, SAPLINGS - 1),
+  twisting('cactus_flower', 22, SAPLINGS - 1),
+  // A spike that stands on a block, and an icicle has a foot there.
+  twisting('pointed_dripstone', 21, 754),
+  twisting('sulfur_spike', 20, 754),
+  twisting('icicle', 19, 754, { vertical_direction: 'up', thickness: 'tip', attached: 'true', waterlogged: 'false' }),
+  weeping('spore_blossom', 24),
+  weeping('hanging_roots', 23)
 ]
 
-// The first protocol (1.19.4) that this is tried with.
-const SINCE = 762
+/** Those of CLICKS for a client of `protocol`. */
+export const clicksOf = protocol => CLICKS.filter(({ from, to = Infinity }) => protocol >= from && protocol <= to)
 
 /** What the item `name` goes as on a client that lacks it, or undefined. */
-export const clickedAs = (name, protocol) => protocol >= SINCE ? CLICKS.find(c => c.name === name)?.as : undefined
+export const clickedAs = (name, protocol) => clicksOf(protocol).find(c => c.name === name)?.as
 
 /** The carriers of `spare` that are kept for this where these blocks are `missing`: [{ block, look, carrier }]. */
 export function keptForClicks (spare, missing, protocol) {
-  return CLICKS.filter(({ name }) => clickedAs(name, protocol)).flatMap(({ name, as, props, look: which = {} }) => {
+  return clicksOf(protocol).flatMap(({ name, as, props, look: which }) => {
     const block = missing.find(b => b.name === name)
     if (!block) return []
     const is = (those, wanted) => Object.entries(wanted).every(([k, v]) => those[k] === v)
     const carrier = spare.find(c => c.block === as && is(c.props, props))
     if (!carrier) throw new Error(`no state of ${as} is left for ${name}`)
-    return [{ block, look: block.looks.find(l => is(l.props, which)), carrier }]
+    return [{ block, look: block.looks.find(l => which ? is(l.props, which) : l.usual), carrier }]
   })
 }
 

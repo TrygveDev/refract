@@ -89,7 +89,7 @@ export default {
       // It faces north, with the first place on the right of who looks at it from behind.
       return new Map([...on.values()].filter(d => !d.shelf).map(({ item, at }) => [at && Math.abs(at[2] - 0.25) < 0.07 ? 1 - at[0] / 0.3125 : `out of place at ${at}`, item]))
     }
-    // Before 1.19.4 a stand holds it, from 1.9 on, or wears it, as with the pack a spear. What can't be held there is a dropped item that rides a stand.
+    // Before 1.19.4 a stand holds it, from 1.9 on, or wears it, as with the pack a spear. What can't be held there rides a stand: a dropped item, or from 1.14 to 1.16.1 a snowball with the picture of a flat one.
     // Up to 1.17.1 the client has all of it 64 higher. The stands that wear the shelf itself are in the middle of its block, where none of the three places is.
     const held = () => protocol < 107 ? [] : Object.values(client.bot.entities).filter(({ name, position, equipment }) => {
       const aside = position && Math.hypot(position.x - pos.x - 0.5, position.z - pos.z - 0.5)
@@ -97,7 +97,7 @@ export default {
     }).map(e => e.id)
     const hovering = () => [...seats(heard.since(began, /./))].filter(([rider, mount]) => {
       const [thing, stand] = [client.bot.entities[rider], client.bot.entities[mount]]
-      return thing && stand && /^item(_stack)?$/i.test(thing.name) && Math.hypot(stand.position.x - pos.x - 0.5, stand.position.z - pos.z - 0.5) < 0.6
+      return thing && stand && /^(item(_stack)?|snowball)$/i.test(thing.name) && Math.hypot(stand.position.x - pos.x - 0.5, stand.position.z - pos.z - 0.5) < 0.6
     }).map(([id]) => id)
     const shown = async what => {
       if (!shows) return
