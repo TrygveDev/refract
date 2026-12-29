@@ -60,9 +60,20 @@ played() {
 # With newer mobs about, everybody is offered the pack, as on a server whose owner has set up nothing.
 step "An evening"
 bash "$harness/.github/scripts/together.sh" <<EOF
-$play/evening.js' --slot 100 $counting --players 14 --clients 1.8.9,1.12.2,1.16.5,1.18.2,1.20.1,1.21.1,1.21.8 --among 20 --minutes 3 --rest 5 --log-dir '$work/evening'
+$play/evening.js' --slot 100 $counting --players 14 --clients 1.8.9,1.12.2,1.16.5,1.19.3,1.20.1,1.21.4,26.3 --among 20 --minutes 3 --rest 5 --log-dir '$work/evening'
 EOF
 played "$work/evening" 14
+
+# What plugins and data packs put up: blocks, items and text that spin, tip over and slide, and a hat and a name of two lines over each cow. All of
+# them are told in one tick how to go on, which is the longest tick a server has with them (#1006).
+step "Displays that move, hats and name tags"
+load="$play/mobs-load.js' $counting --players 4 --shown 32 --seconds 10 --clients 1.8.9,1.12.2,1.16.5,1.19.3,1.21.4"
+bash "$harness/.github/scripts/together.sh" <<EOF
+$load --slot 100 --mob block_display --mobs 96 --moves spin --every 10 --data 'block_state:"minecraft:resin_bricks",Glowing:1b' --log-dir '$work/blocks' --out '$work/blocks.json'
+$load --slot 110 --mob item_display --mobs 48 --moves tip --every 10 --data 'item:{id:"minecraft:mace",count:1}' --log-dir '$work/items' --out '$work/items.json'
+$load --slot 120 --mob text_display --mobs 48 --moves slide --every 20 --data 'text:"A name\\nand a line below it",billboard:"center"' --log-dir '$work/texts' --out '$work/texts.json'
+$load --slot 130 --mob cow --mobs 24 --walk --data 'Passengers:[{id:"minecraft:text_display",text:"A name\\nand a line below it",billboard:"center"},{id:"minecraft:item_display",item:{id:"minecraft:pale_oak_planks",count:1}}]' --log-dir '$work/hats' --out '$work/hats.json'
+EOF
 
 # The compiler makes what it never saw small instead of fast, so it also has to see what is rare but long: Calcite turns a plugin off whose
 # calls take too long too often. If any of it fails there is no profile: nobody has measured a plugin that is compiled after half of one.

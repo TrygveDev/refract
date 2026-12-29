@@ -55,14 +55,7 @@ The counts are two files in the repository: `plugin/profiles/x64.profdata` for L
 `plugin/profiles/commit` names the commit they were played with. Every build goes through `plugin/library.sh` and uses them: `ci`, the nightly, a release and your own.
 The same commit therefore gives [the same library](CI.md#the-round-before-a-release). `CALX_PGO= bash plugin/build.sh` builds without them.
 
-**Make them again before each release**, after the last change to the plugin:
-
-```sh
-gh workflow run profile.yml --ref main
-gh run download <the run> -n profiles -D plugin/profiles
-```
-
-Put the three files in a pull request, so `ci` compiles and plays with them first. Each time adds 1.1 MB to the repository for good, so don't do it for every change.
+[Make them again before each release](#a-release), after the last change to the plugin. Each time adds 1.1 MB to the repository for good, so don't do it for every change.
 A function that has changed since is compiled as without a profile. The rest still fits. After 82 commits, 225 of 10,548 functions no longer did.
 They had a fifth of the counts, and a call took 8 to 10% longer than with a new profile. The page of the run says how many functions it is by now.
 
@@ -103,8 +96,17 @@ Without that call a translator has the defaults.
 1. **Prepare the version and notes.** Update `plugin/plugin.toml`, `plugin/calx.toml`, `engine/calx.toml` and `engine/refract.calx`.
    Run `cd tools/brand && node build.js --release <version>` to draw the image.
    In `docs/dev/releases/<version>/`, write `github.md`, `directory.txt` (at most 2,000 characters) and `discord.md`. Follow [RELEASE_NEWS](RELEASE_NEWS.md).
-2. **Build and test one file from one commit.** This uses all 40 GitHub machines on the account. [Ask first if others are working](CI.md#the-round-before-a-release).
-   [Refresh the compatibility pages](CI.md#the-compatibility-pages) and [the profiles](#the-profile) first, in one pull request. The workflow stops if the pages are stale.
+2. **Make the profiles again**, once nothing more goes into the plugin. This takes about 15 minutes on two machines.
+
+   ```sh
+   gh workflow run profile.yml --ref main
+   gh run download <the run> -n profiles -D plugin/profiles
+   ```
+
+   Open a pull request with the three files in `plugin/profiles` and nothing else, so `ci` compiles and plays with them. Build the release from the commit it becomes.
+   If the run fails, start its red job again. If it fails twice, release with the old profiles. They still work, and a call takes up to a tenth longer than with new ones.
+3. **Build and test one file from one commit.** This uses all 40 GitHub machines on the account. [Ask first if others are working](CI.md#the-round-before-a-release).
+   [Refresh the compatibility pages](CI.md#the-compatibility-pages) first. The workflow stops if they are stale.
    Use the resulting commit on `main` once `ci` passes.
 
    ```sh
@@ -123,19 +125,20 @@ Without that call a translator has the defaults.
      The 52 sessions and visits in Mojang's own game run only on x64.
 
    The `refract-release` artifact contains `refract.calcite`, `SHA256SUMS` and `BUILD.txt`.
-   Read `BUILD.txt`. It names the commit of the profiles and says how many of the plugin's source files have changed since. That should be 0.
+   **Check that the profile was used and is fresh.** The run's page and `BUILD.txt` name the commit of the profiles, and say how many commits have changed the plugin since. That should be 0.
+   The log of each library says `compiled after the profile profiles/x64.profdata`, or `arm64`.
 
    **If the file is wrong because of the profile**, add `-f profile=false` to the same command. Nothing else has to change. It builds without one, a call takes as long as before, and `BUILD.txt` says so.
-3. **Review the screenshots from all 52 visits.** Follow [the screenshot checklist](REAL_CLIENTS.md#all-52-before-a-release).
+4. **Review the screenshots from all 52 visits.** Follow [the screenshot checklist](REAL_CLIENTS.md#all-52-before-a-release).
    Reproduce the fixes with the same file using `real-client.yml` and `file_run=<the round's run id>`.
    See `tests/harness/scenes/fixed-since-0.2.0.json` for six examples and `plain-words.json` beside it for text on 1.9 to 1.11.2.
    The workflow builds a [test plugin](REAL_CLIENTS.md#scenes) for cases game commands cannot create. Never include it in the release.
-4. **Create a draft and have someone read it before publishing.** Creating a draft leaves the tag untouched. Publishing creates the tag.
+5. **Create a draft and have someone read it before publishing.** Creating a draft leaves the tag untouched. Publishing creates the tag.
 
    ```sh
    gh release create v<version> --draft --target <commit> --title "Refract <version> for Calcite 26.4.1" --notes-file docs/dev/releases/<version>/github.md refract.calcite SHA256SUMS
    ```
-5. **Upload the same file to [Calcite's plugin directory](#the-plugin-directory).**
+6. **Upload the same file to [Calcite's plugin directory](#the-plugin-directory).**
 
 **To release a few fixes after `main` has moved on**
 

@@ -180,10 +180,13 @@ jobs:
         run: |
           COMPILED="Compiled without a profile"
           if [ "$PROFILE" = true ]; then
-            made="$(cat plugin/profiles/commit)"
-            git fetch -q --depth 1 origin "$made"
-            COMPILED="Compiled after the profiles of commit $made. Of the plugin's sources $(git diff --name-only "$made" HEAD -- 'engine/*.calx' 'plugin/*.calx' | wc -l) files have changed since"
+            made="$(cat plugin/profiles/commit)" sources=(-- 'engine/*.calx' 'plugin/*.calx' ':!*_test.calx')
+            # Every commit, without the files in them: two seconds.
+            git fetch -q --unshallow --filter=blob:none origin
+            git cat-file -e "$made" 2>/dev/null || git fetch -q --filter=blob:none origin "$made"
+            COMPILED="Compiled after the profiles of commit $made. Since then $(git log --oneline "$made..HEAD" "${sources[@]}" | wc -l) commits have changed $(git diff --name-only "$made" HEAD "${sources[@]}" | wc -l) of the plugin's source files"
           fi
+          echo "::notice title=Profile::$COMPILED"
           mkdir "$RUNNER_TEMP/look" && cd "$RUNNER_TEMP/look" && unzip -q "$GITHUB_WORKSPACE/release/refract.calcite"
           find . -type f -printf '%s %P\n' | sort -k2
           test -f native/linux-x64.so && test -f native/linux-arm64.so && test -f native/windows-x64.dll

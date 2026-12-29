@@ -27,6 +27,7 @@ esac
 # which reads only profiles of its own.
 profile="profiles/$arch.profdata"
 if [ -z "${CALX_PGO+said}" ] && [ -f "$profile" ] && [ "$os" != macos ]; then export CALX_PGO="$profile"; fi
+if [ -n "${CALX_PGO:-}" ]; then echo "library.sh: $os-$arch, compiled after the profile $CALX_PGO"; else echo "library.sh: $os-$arch, compiled without a profile"; fi
 
 # An x64 library is built for x86-64-v2, as Calcite builds the plugins it publishes: its Legacy server runs on processors
 # without AVX2, and a library that needs it ends the server as it starts. Calx takes no level on ARM.
