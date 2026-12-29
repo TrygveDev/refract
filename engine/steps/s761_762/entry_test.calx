@@ -648,14 +648,28 @@ fn a_click_area_is_made_of_things_to_click() {
     assert(button[3] == cb("entity_metadata", "{varint(FURTHER + 1)}000020040801ff"), "{button}")
     let none_left = down(mut t, "entity_metadata", data_of(8, sized("09", 0.0)))
     assert(none_left == [moved_to(8, 70.75), cb("entity_destroy", "01{varint(FURTHER + 1)}")], "{none_left}")
-    // On a mob nothing of it can be clicked, and off it again it can.
+    // On a mob its block rides along, on a cloud without a radius that rides the area's stand. Off it again it is where the area is.
     _ = down(mut t, "entity_metadata", data_of(8, "{sized("08", 1.0)}{sized("09", 1.0)}"))
     let on = down(mut t, "set_passengers", String("070108"))
-    assert(on == [cb("entity_destroy", "01{varint(FURTHER + 2)}"), cb("set_passengers", String("070108"))], "{on}")
+    let (cloud, block) = (varint(FURTHER + 3), varint(FURTHER + 4))
+    for one in [
+        cb("entity_destroy", "01{varint(FURTHER + 2)}"),
+        cb("entity_metadata", "{cloud}{sized("08", 0.0)}ff"),
+        cb("entity_metadata", "{block}000020050801ff"),
+        cb("set_passengers", "{cloud}01{block}"),
+        cb("set_passengers", "0801{cloud}"),
+        cb("set_passengers", String("070108")),
+    ] { assert(on.contains(one), "{one} in {on}") }
+    assert(on.len() == 8, "{on}")
+    // Who sits on it does so beside the cloud. The same word again changes nothing.
+    assert(down(mut t, "set_passengers", String("080109")) == [cb("set_passengers", "0802{cloud}09")])
+    assert(down(mut t, "set_passengers", String("0800")) == [cb("set_passengers", "0801{cloud}")])
+    assert(down(mut t, "set_passengers", String("070108")) == [cb("set_passengers", String("070108"))])
     let off = down(mut t, "set_passengers", String("0700"))
-    assert(off.contains(cb("entity_metadata", "{varint(FURTHER + 3)}000020050801ff")), "{off}")
+    assert(off.contains(cb("entity_destroy", "02{cloud}{block}")) and off.contains(cb("set_passengers", String("0800"))), "{off}")
+    assert(off.contains(cb("entity_metadata", "{varint(FURTHER + 5)}000020050801ff")), "{off}")
     // Removed, all of it goes.
-    assert(down(mut t, "entity_destroy", String("0108")) == [cb("entity_destroy", "0208{varint(FURTHER + 3)}")])
+    assert(down(mut t, "entity_destroy", String("0108")) == [cb("entity_destroy", "0208{varint(FURTHER + 5)}")])
 }
 
 @test

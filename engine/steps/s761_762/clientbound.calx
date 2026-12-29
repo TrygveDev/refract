@@ -7,6 +7,7 @@ import nbt.tag.{Form, copy}
 import std.bytes.{base64}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, Through}
+import steps.s761_762.areas.{lift}
 import steps.s761_762.displays.{board, camera, displayed, metadata, remove, spawn, step_by, teleport}
 import steps.s761_762.names.{DROWN, FIRE, FREEZE, SWEET_BERRY_BUSH, THORNS}
 import steps.s761_762.store.{BOAT_WOOD, FALLING_BLOCK, KIND_BOAT, KIND_HORSE, KIND_SNIFFER, Store, kind_of, old_menu, old_wood}
@@ -295,6 +296,8 @@ impl Handler<Store> for SpawnEntity {
         if special != 0 {
             ctx.store.entities.insert(entity, special)
         }
+        let clouds = lift(kind)
+        if clouds != 1 { ctx.store.displays.lifts.insert(entity, clouds) }
         var w = Writer.new()
         w.varint(entity)
         w.uuid(uuid)
@@ -319,6 +322,7 @@ impl Handler<Store> for RemoveEntities {
         for _ in 0usize..n {
             let entity = try ctx.r.varint()
             _ = ctx.store.entities.remove(entity)
+            _ = ctx.store.displays.lifts.remove(entity)
             gone.push(entity)
             gone.extend(try remove(mut ctx, entity))
         }

@@ -292,7 +292,9 @@ fn show(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, changed: bool) ! Err
     if shown.kind == Kind.Area {
         let seat = shown.seat()
         go(mut ctx, entity, mut shown, seat)
+        let before = shown.perch()
         try area(mut ctx, entity, mut shown)
+        if shown.perch() != before { seats(mut ctx, entity, shown) }
         return
     }
     let form = shown.form()
@@ -386,10 +388,11 @@ fn place(r: mut Reader) -> Vec3 ! Error {
     return (try r.f64(), try r.f64(), try r.f64())
 }
 
-// Who rides the first stand: the dropped item, and who rides the display.
+// Who rides the first stand: the dropped item or what a click area is made of, and who rides the display.
 fn seats(ctx: mut Ctx<Store>, entity: i32, shown: Shown) {
     var on = List<i32>()
     if let id = shown.dropped { on.push(id) }
+    if let id = shown.perch() { on.push(id) }
     on.extend(shown.riders.copy())
     ride(mut ctx, entity, on)
 }

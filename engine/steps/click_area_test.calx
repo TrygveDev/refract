@@ -136,3 +136,93 @@ fn a_click_on_what_an_area_is_made_of_is_one_on_the_area() ! Error {
         }
     }
 }
+
+// Entity 7, of a kind by its number in 1.19.4, and area 8, so wide and high, which gets on it.
+fn mounted(t: mut Translator, client: i32, kind: i32, width: f32, height: f32) -> List<(String, List<u8>)> {
+    var w = Writer.new()
+    w.varint(7)
+    w.uuid(Uuid { most: 3, least: 4 })
+    w.varint(kind)
+    for v in [10.0, 70.0, 5.0] { w.f64(v) }
+    for _ in 0..3 { w.angle(0) }
+    w.varint(0)
+    for _ in 0..3 { w.i16(0) }
+    _ = told(mut t, client, "spawn_entity", w)
+    _ = told(mut t, client, "spawn_entity", spawned())
+    _ = told(mut t, client, "entity_metadata", sized(width, height))
+    return seated(mut t, client, [8])
+}
+
+fn seated(t: mut Translator, client: i32, those: List<i32>) -> List<(String, List<u8>)> {
+    var w = Writer.new()
+    w.varint(7)
+    w.varint(i32.wrap(those.len()))
+    for id in those { w.varint(id) }
+    let out = told(mut t, client, "set_passengers", w)
+    var got = List<(String, List<u8>)>()
+    for p in out.to_client { got.push((String(packet_names(client, State.Play, Bound.Clientbound)[usize.wrap(p.id)]), out.body(p))) }
+    return got
+}
+
+// Who rides whom of what the client got.
+fn riders(got: List<(String, List<u8>)>) -> Map<i32, List<i32>> ! Error {
+    var on = Map<i32, List<i32>>()
+    for (name, body) in got {
+        if name != "set_passengers" { continue }
+        var r = Reader.new(body.copy())
+        let id = try r.varint()
+        var all = List<i32>()
+        for _ in 0..(try r.varint()) { all.push(try r.varint()) }
+        on.insert(id, all)
+    }
+    return on
+}
+
+@test
+fn an_area_that_rides_is_clicked_where_it_is() ! Error {
+    // A cow lifts what rides it by one cloud, a wither skeleton by two, a chicken by none, and a ghast by three.
+    for (kind, clouds) in [(18, 1usize), (114, 2usize), (15, 0usize), (41, 3usize)] {
+        // The first client with clouds, some in between and the last one without areas. How many things it takes: blocks, bats, a silverfish, and slimes, which are in a team.
+        for client in [107, 110, 210, 340, 477, 573, 754, 758, 761] {
+            for (width, height, things) in [(1.0f32, 1.0f32, 1usize), (0.6f32, 1.8f32, 2usize), (0.8f32, 0.3f32, 1usize), (3.0f32, 3.0f32, 1usize)] {
+                var t = translator(client)
+                let got = mounted(mut t, client, kind, width, height)
+                let on = try riders(got)
+                assert(on[7] == [8], "{client}, {kind}")
+                var chain = List<i32>()
+                var at = 8
+                while on.contains(at) {
+                    assert(on[at].len() == 1 and chain.len() < 20)
+                    at = on[at][0]
+                    chain.push(at)
+                }
+                assert(chain.len() == clouds + things, "{client}, {kind}, {width} by {height}: {chain}")
+                assert(count(got.map(|g| g.0.copy()), [String("teams")]) == (if width > 2.0f32 { 1usize } else { 0usize }))
+                for (i, id) in chain.enumerate() {
+                    var w = Writer.new()
+                    w.varint(id)
+                    w.varint(1)
+                    var up = Output.new()
+                    _ = t.serverbound(numbered(client, Bound.Serverbound, "use_entity"), w.into_bytes(), mut up)
+                    if i < clouds { continue }
+                    let hit = numbered(SERVER, Bound.Serverbound, "use_entity")
+                    assert(up.to_server.len() == 1 and up.to_server[0].id == hit, "{client}, {id}")
+                    var r = Reader.new(up.body(up.to_server[0]))
+                    assert((try r.varint()) == 8, "{client}, {id}")
+                }
+                // Off again, all of that is gone, and what it is made of on the ground is there.
+                let off = seated(mut t, client, [])
+                assert(count(off.map(|g| g.0.copy()), [String("entity_destroy")]) > 0, "{client}")
+                let left = try riders(off)
+                assert(left[8].is_empty(), "{client}")
+            }
+        }
+    }
+}
+
+@test
+fn an_area_that_rides_takes_no_blow_in_1_8() ! Error {
+    var t = translator(47)
+    let got = mounted(mut t, 47, 18, 1.0f32, 1.0f32)
+    assert(count(got.map(|g| g.0.copy()), [String("spawn_entity"), String("spawn_entity_living")]) == 0)
+}

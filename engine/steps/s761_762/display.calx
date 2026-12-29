@@ -134,6 +134,9 @@ pub struct Shown {
     pub wears: bool = false
     pub posed: (bool, Vec3) = (false, (0.0, 0.0, 0.0))
     pub tiles: List<Placed> = []
+    /// What the things of a click area ride along with, if they do, and the potion clouds below them.
+    pub carrier: i32? = none
+    pub clouds: List<i32> = []
 }
 
 /// The first of our own IDs. A server's count up from 1, and those of what only a plugin shows (Calcite's fake entities,
@@ -152,6 +155,10 @@ pub struct Displays {
     pub heads: Heads
     /// The things click areas are made of, by their own IDs: whose each is, and how far from the area's place.
     pub tiles: Map<i32, (i32, Offset)>
+    /// On how many clouds a click area is that rides an entity, by its ID, if not on one (`areas.lift`).
+    pub lifts: Map<i32, u8> = Map<i32, u8>()
+    /// Whether the client has the team of the slimes (`areas`). It forgets it with a new game, and not in another world.
+    pub teamed: bool = false
 }
 
 impl Displays {
@@ -164,6 +171,7 @@ impl Displays {
         self.known = Map<i32, Shown>()
         self.carried = Map<i32, List<i32>>()
         self.tiles = Map<i32, (i32, Offset)>()
+        self.lifts = Map<i32, u8>()
         self.camera = none
     }
 
@@ -202,6 +210,12 @@ impl Shown {
     /// 1.19.3 jar).
     pub fn seat(self) -> Vec3 {
         return add(self.top(), (0.0, -0.25, 0.0))
+    }
+
+    /// What of a click area that rides something is on its stand.
+    pub fn perch(self) -> i32? {
+        if self.carrier == none or self.tiles.is_empty() { return none }
+        return some(if self.clouds.is_empty() { self.tiles[0].id } else { self.clouds[0] })
     }
 
     /// The ID of the stand of line `i`.
