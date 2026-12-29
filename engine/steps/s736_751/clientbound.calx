@@ -9,8 +9,8 @@ module steps.s736_751.clientbound
 
 import nbt.tag.{Form, copy}
 import session.{Seen}
-import step.{Ctx, Handler, Quick}
-import steps.s736_751.store.{ARMOR_STAND, FALLING_BLOCK, Kind, PIGLIN, PIGLIN_BRUTE, Store}
+import step.{Ctx, Handler, Quick, WAKE}
+import steps.s736_751.store.{ARMOR_STAND, FALLING_BLOCK, Kind, PIGLIN, PIGLIN_BRUTE, Store, THIN_AT_ONCE}
 import steps.s761_762.display.{HAT_IDS}
 import textures.looks.{COAT_IDS, MOB_IDS}
 import types.sound.{numbered}
@@ -38,6 +38,8 @@ const FLAGS: u8 = 0
 const BURNING: u8 = 0x01
 const STAND_FLAGS: u8 = 14
 const MARKER: u8 = 0x10
+/// How many ticks later a marker burns before `THIN_AT_ONCE`.
+const THIN_AFTER: i64 = 2
 
 /// `spawn_entity` (vanilla `add_entity`): the type, and a falling block's state in the data.
 pub struct SpawnEntity {}
@@ -173,13 +175,63 @@ fn stand(ctx: mut Ctx<Store>, id: i32, had: u8, was: bool) ! Error {
             try entry_value(ctx.store.down, entry, mut ctx.r, mut ctx.w)
         }
     }
+    if marker and not was and ctx.words.client < THIN_AT_ONCE {
+        ctx.store.unlit.retain(|it| it.0 != id)
+        ctx.store.unlit.push((id, ctx.now() + THIN_AFTER))
+        if ctx.store.calls.asks(true, ctx.now(), false) { ctx.come_back() }
+    }
     if changed {
         ctx.w.u8(FLAGS)
         ctx.w.varint(S_BYTE)
-        ctx.w.u8(if marker { flags | BURNING } else { flags })
+        ctx.w.u8(if marker and not ctx.store.unlit.any(|it| it.0 == id) { flags | BURNING } else { flags })
     }
     ctx.w.u8(0xFF)
     ctx.store.kinds.insert(id, Kind.Stand(flags, marker))
+}
+
+// The markers that have no width by now burn. `last` is whether the host has come back for the last time.
+fn burn(ctx: mut Ctx<Store>, last: bool) {
+    if ctx.store.unlit.is_empty() { return }
+    let now = ctx.now()
+    var due = List<i32>()
+    for (id, at) in ctx.store.unlit { if now >= at { due.push(id) } }
+    ctx.store.unlit.retain(|it| now < it.1)
+    for id in due {
+        if let Kind.Stand(flags, true) = ctx.store.kinds.get(id) {
+            var w = Writer.new()
+            w.varint(id)
+            w.u8(FLAGS)
+            w.varint(S_BYTE)
+            w.u8(flags | BURNING)
+            w.u8(0xFF)
+            ctx.to_client("entity_metadata", w)
+        }
+    }
+    if ctx.store.calls.asks(not ctx.store.unlit.is_empty(), now, last) { ctx.come_back() }
+}
+
+/// `custom_payload`: the host has come back (`Ctx.come_back`), which ends here.
+pub struct Payload {}
+
+impl Handler<Store> for Payload {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        if (try ctx.r.string(MAX_STRING)) != WAKE {
+            ctx.pass()
+            return
+        }
+        let last = try ctx.r.bool()
+        burn(mut ctx, last)
+    }
+}
+
+/// `update_time`: only watched, for a host that hasn't come back.
+pub struct SetTime {}
+
+impl Handler<Store> for SetTime {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        burn(mut ctx, false)
+    }
 }
 
 /// `statistics` (vanilla `award_stats`): each statistic's block, item or entity type mapped; the
