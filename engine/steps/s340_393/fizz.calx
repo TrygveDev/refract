@@ -1,0 +1,146 @@
+/// The bubbles in a column of them, for games that take one for still water: 1.8 to 1.12.2 (`bubbles` has what it does to a player).
+///
+/// The server says nothing of them. The newest game makes them by itself when it comes by a block of such a column (`BubbleColumnBlock.animateTick`, 26.4.1 jar): two in one that lifts, which rise with some half
+/// a block a second and are there for four seconds, and one that whirls down in one that pulls down. A bubble of the older games hardly rises, and is gone after 8 to 40 ticks (`ParticleBubble`, 1.12.2 jar).
+/// So there are as many more here as they are there for less time, and those that go down are sent off that way.
+///
+/// It is told with the moves of the player. 1.8 says in every tick where they are, and 1.9 and newer once a second for one who stands still, so this makes up for the ticks between.
+module steps.s340_393.fizz
+
+import steps.s340_393.bubbles.{DOWN, UP, Way, lifts}
+import world_events.{Chance}
+
+/// Around the player there are nine chunks with blocks near enough. One has its turn every so many ticks, and all of them after `ROUND`.
+const EVERY: i64 = 2
+const CHUNKS: i32 = 9
+const ROUND: i64 = 18
+
+/// How many times in a second the newest game comes by a block beside the player, and up to how many blocks off along each axis (`ClientLevel.animateTick`). It also takes places up to 32 blocks
+/// off, which near the player are one in nine and are left out here.
+const NEAR: f64 = 667.0 * 20.0 / 4096.0
+const FAR: f64 = 16.0
+/// The same as whole blocks above and below the player's feet.
+pub const HIGH: i32 = 18
+
+/// How many bubbles each of those times stands for, as they are gone so much sooner: of two that rise for 80 ticks here for 16, and of one that sinks for 60. Of the two that rise one starts right in
+/// the middle of its block, where they hide each other. Here all are spread out, so half as many fill the water as much (seen beside 26.4.1).
+const RISING: f64 = 5.0
+const SINKING: f64 = 3.75
+
+/// So many blocks of a chunk get bubbles in a turn at most, and so many bubbles go into one packet. Where there are more blocks each of these stands for some of them.
+const MOST: f64 = 40.0
+const FULL: i32 = 60
+
+/// How far to the side and up and down from the middle of their block they are, about two times in three.
+const ASIDE: f32 = 0.2
+const SPREAD: f32 = 0.3
+
+/// How fast those that whirl go to any side, how fast the ones that are sent down go, which the game takes a fifth of, and one of how many blocks gets such a one.
+const WHIRLS: f32 = 0.35
+const SINKS: f32 = -0.75
+const SENT: f32 = 0.35
+
+/// The eyes of the player above their feet.
+const EYES: f64 = 1.62
+
+/// Some bubbles around a place. Without a `count` it is a single one that goes up or down with the speed `up`.
+pub struct Puff {
+    pub at: (f64, f64, f64)
+    pub aside: f32 = 0.0
+    pub up: f32 = 0.0
+    pub speed: f32 = 0.0
+    pub count: i32 = 0
+}
+
+/// When the player has seen the last bubbles, and which chunk had its turn then.
+pub struct Fizz {
+    last: i64 = 0
+    turn: i32 = 0
+    chance: Chance = Chance {}
+}
+
+impl Fizz {
+    /// The chunks whose turn it is at tick `now`, as steps from the one the player is in.
+    pub fn due(mut self, now: i64) -> List<(i32, i32)> {
+        // The first is right away, and nothing is made up for that is longer ago than a round.
+        if now - self.last > ROUND { self.last = now - ROUND }
+        var out = List<(i32, i32)>()
+        while now - self.last >= EVERY {
+            self.last += EVERY
+            self.turn = (self.turn + 1) % CHUNKS
+            out.push((self.turn % 3 - 1, self.turn / 3 - 1))
+        }
+        return out
+    }
+
+    /// The bubbles of a round in the blocks `there` of a chunk, each with its state, for a player whose feet are at `feet`.
+    pub fn puffs(mut self, there: List<((i32, i32, i32), i32)>, feet: Way) -> List<Puff> {
+        var near = List<((f64, f64, f64), bool, f64)>()
+        for ((x, y, z), id) in there {
+            let at = (f64(x) + 0.5, f64(y) + 0.5, f64(z) + 0.5)
+            var often = NEAR * f64.nearest(ROUND) / 20.0
+            for off in [at.0 - feet.x, at.1 - feet.y - EYES, at.2 - feet.z] { often = often * (1.0 - off.abs() / FAR).max(0.0) }
+            if often > 0.0 { near.push((at, lifts(id), often)) }
+        }
+        var out = List<Puff>()
+        let share = (f64.nearest(near.len()) / MOST).max(1.0)
+        for (at, rises, often) in near {
+            if f64(self.chance.roll()) * share >= 1.0 { continue }
+            let count = i32.saturate((often * share * (if rises { RISING } else { SINKING }) + f64(self.chance.roll())).floor()).min(FULL)
+            if count > 0 { out.push(Puff { at: at, aside: ASIDE, up: SPREAD, speed: if rises { 0.0 } else { WHIRLS }, count: count }) }
+            if not rises and self.chance.roll() < SENT { out.push(Puff { at: (at.0 + self.beside(), at.1 + 0.3, at.2 + self.beside()), up: SINKS, speed: 1.0 }) }
+        }
+        return out
+    }
+
+    fn beside(mut self) -> f64 { return f64(self.chance.roll() - 0.5) * 0.7 }
+}
+
+const FEET: Way = Way { x: 0.5, y: 64.0, z: 0.5 }
+
+@test
+fn each_chunk_around_the_player_has_its_turn_in_a_round() {
+    var fizz = Fizz {}
+    // Whoever has just come sees them at once, and in every chunk.
+    let first = fizz.due(1000)
+    assert(first.len() == usize.wrap(CHUNKS), "{first}")
+    for x in -1..=1 { for z in -1..=1 { assert(first.contains((x, z)), "{x} {z}") } }
+    assert(fizz.due(1001).is_empty() and fizz.due(1002).len() == 1usize and fizz.due(1007).len() == 2usize)
+    // Nothing is made up for that is longer ago.
+    assert(fizz.due(9000).len() == usize.wrap(CHUNKS) and fizz.due(9000).is_empty())
+}
+
+@test
+fn a_column_beside_the_player_has_as_many_bubbles_as_in_the_newest_game() {
+    // In 200 rounds, those that go up and those that whirl down, for a player beside the block, one 8 blocks off and one who is too far.
+    for (id, x, least, most) in [(UP, 0, 14.0, 15.0), (UP, 8, 7.0, 7.5), (UP, 17, 0.0, 0.0), (DOWN, 0, 10.0, 12.0), (DOWN, 17, 0.0, 0.0)] {
+        var fizz = Fizz {}
+        var (all, sent) = (0, 0)
+        for _ in 0..200 {
+            for puff in fizz.puffs([((x, 65, 0), id)], FEET) {
+                all += puff.count
+                if puff.count == 0 { sent += 1 }
+                assert(puff.at.1 > 65.0 and puff.at.1 < 66.0 and (puff.at.0 - f64(x) - 0.5).abs() < 0.4 and (puff.count > 0 or puff.up == SINKS), "{puff.at}")
+            }
+        }
+        assert(f64(all) / 200.0 >= least and f64(all) / 200.0 <= most, "{id} {x}: {f64(all) / 200.0}")
+        assert((sent > 0) == (id == DOWN and x == 0), "{id} {x}: {sent}")
+    }
+}
+
+@test
+fn a_wide_field_of_columns_takes_no_more_packets_than_a_narrow_one() {
+    var fizz = Fizz {}
+    var field = List<((i32, i32, i32), i32)>()
+    for x in 0..16 { for z in 0..16 { for y in 56..76 { field.push(((x, y, z), UP)) } } }
+    var (most, all) = (0usize, 0)
+    for _ in 0..20 {
+        let puffs = fizz.puffs(field, FEET)
+        most = most.max(puffs.len())
+        for puff in puffs {
+            all += puff.count
+            assert(puff.count <= FULL)
+        }
+    }
+    assert(most <= 60usize and all / 20 > 500, "{most} {all / 20}")
+}
