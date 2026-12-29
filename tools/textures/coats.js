@@ -402,9 +402,10 @@ const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
  * if it is drawn as nothing and acts just as the block does: a sensor lies on a slab, which is as high, and not on a daylight detector. `overs` has the picture of the stand-in for each look of which
  * only the other dots are shown (`cracked`), `fills` the dots that are added to one (`filled`), and `pots` has the looks of which only the plant has to be shown (`sharesPot`). With `most` no more
  * than that part of any stand-in may show.
- * `lent` gives what lies under a look whose stand-in needn't be asked about (signs.js). With `exact` none is: each look lies on what acts just as it does, or goes without (`closeUp`).
+ * `lent` gives what lies under a look whose stand-in needn't be asked about (signs.js). With `instead` none is: that gives what a look is lent, and each lies on
+ * a real block that acts more as it does, or goes without (`closeUp`).
  */
-export function coated ({ newest, client, left, under: now, at, code = () => null, moved = () => false, along = () => 0, right = () => false, stands = false, beneath = () => null, lent = () => null, most, exact = false }) {
+export function coated ({ newest, client, left, under: now, at, code = () => null, moved = () => false, along = () => 0, right = () => false, stands = false, beneath = () => null, lent = () => null, most, instead }) {
   const drawn = ([parts, theirs]) => theirs ? seen(newest, theirs) : parts && seen(client, parts)
   const out = []
   const not = []
@@ -436,8 +437,8 @@ export function coated ({ newest, client, left, under: now, at, code = () => nul
       if (look.shape.tinted && block.facts.tinted && !COLORS[tintOf(block.name, block.facts)]) { why = 'color'; continue }
       if (!plain(newest, look.parts)) { why = 'unread'; continue }
       const coat = seen(newest, look.parts)
-      if (exact) {
-        const one = coat && beneath(block, look, coat, false, true)
+      if (instead) {
+        const one = coat && beneath(block, look, coat, false, instead(look))
         if (one) unders.set(look, one)
         else bare.push(look)
         continue
@@ -503,19 +504,14 @@ const WILD = new Set(['wildflowers', 'pale_moss_carpet'])
 
 /**
  * Coats for those of `shown` in WILD that act otherwise than they should on the state they are lent. That has their look however far off it is, so they keep it, and a coat is only there for who is near
- * (`close`, and `CLOSE` in engine/steps/s777_778/laid.calx). There the client has a block of its own under it that acts just as they do, and that the coat hides: pink petals under wildflowers. `lay` gives the
- * coats for some blocks, each look on such a block or without a coat. A look that acts as it should goes without too, unless it has fewer sides than it should (fewer.js).
+ * (`close`, and `CLOSE` in engine/steps/s777_778/laid.calx). There the client has a real block under it that acts more as they do, and that the coat hides: a moss carpet under a pale one, which nobody
+ * walks through. `lay` gives the coats for some blocks, by what each of their looks is lent.
  */
 export function closeUp (shown, lay) {
   const off = shown.filter(({ block, looks }) => WILD.has(block.name) && looks.some(({ look, carrier }) => !acts(look, carrier.is)))
   if (!off.length) return []
-  return lay(off.map(({ block }) => ({ block }))).flatMap(coat => {
-    const { looks } = off.find(({ block }) => block === coat.block)
-    const on = new Map(looks.flatMap(one => one.look.states.map(id => [id, one])))
-    const right = ({ states: [id], drawn, ...look }) => !on.has(id) || (acts(look, on.get(id).carrier.is) && on.get(id).look.drawn === drawn)
-    const bare = coat.block.looks.filter(look => !coat.unders.has(look) || right(look))
-    return bare.length === coat.block.looks.length ? [] : [{ ...coat, bare, close: true, unders: new Map([...coat.unders].filter(([look]) => !bare.includes(look))) }]
-  })
+  const lent = new Map(off.flatMap(({ looks }) => looks.flatMap(({ look, carrier }) => look.states.map(id => [id, carrier.is]))))
+  return lay(off.map(({ block }) => ({ block })), look => lent.get(look.states[0])).filter(coat => coat.unders.size).map(coat => ({ ...coat, close: true }))
 }
 
 export const BLOCK = { from: [0, 0, 0], to: [16, 16, 16] }

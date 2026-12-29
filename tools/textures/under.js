@@ -86,6 +86,13 @@ function shorter ([real, ...more], [its, ...rest]) {
   return apart.length === 1 && apart[0] <= SHORT
 }
 
+/** Whether `is` is the same to bump into as `real` and no further off to aim at than `instead`, and nearer in one of the two. */
+function nearer (real, is, instead) {
+  const off = ({ outline }) => apart(real.outline, outline).reduce((a, b) => a + b)
+  const right = ({ collision }) => acts({ is: { collision: real.collision, outline: [] } }, { collision, outline: [] })
+  return right(is) && off(is) <= off(instead) + 1e-6 && (!right(instead) || (!acts({ is: real }, instead) && off(is) < off(instead) - 1e-6))
+}
+
 const climbs = ({ class: name }) => /Ladder|Vine|Scaffolding/.test(name)
 
 // What the client takes a click on for its own, by class. On anything else it puts down the block it holds, which is gone again when the server has opened the gate.
@@ -131,7 +138,8 @@ export function sharing (names, most, colorOf) {
  * `chosen` is what blocks.js chose and `down` the mapping to the version.
  *
  * With `open` it is for a chest whose lid is up, as the stand-in's own would show beside that: one drawn as nothing, the nearest there is in form. That is there for a moment only, so it may be worse than
- * the stand-in to bump into, and needn't take a click for its own. With `exact` it is only what acts just as the look does.
+ * the stand-in to bump into, and needn't take a click for its own. `instead` is what the look is lent, where it is: then it is a real
+ * block that is the same to bump into and no further off to aim at, and nearer in one of the two.
  */
 export function beneath ({ newest, client, chosen, protocol, down }) {
   const { states, empty } = chosen
@@ -216,20 +224,21 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
     icy.set(s, carrier)
     return { as: reach.get(carrier.id), carrier, bits: ICE, own: true }
   }
-  return (block, look, coat, open = false, exact = false) => {
+  return (block, look, coat, open = false, instead = undefined) => {
     const real = look.is
     const nows = [...new Set(look.states.map(id => states[down[id]]))]
     if (block.facts.class === 'ShelfBlock' && nows.length === 1 && nows[0].props.open === 'true') return swinging(block.name, nows[0], real)
     if (nows.every(s => s.block === 'water')) return look.wet ? {} : null
     const before = nows.map(s => ({ s, bump: apart(real.collision, s.is.collision), past: missed(atRest(real), atRest(s.is)) }))
     const than = pick => Math.min(...before.map(pick))
-    const [free, more, aside, dimmer] = [than(b => b.bump[0]), than(b => b.bump[1]), than(b => b.past), than(b => Math.abs(b.s.is.light - real.light))]
+    const [free, more, dimmer] = [than(b => b.bump[0]), than(b => b.bump[1]), than(b => Math.abs(b.s.is.light - real.light))]
+    const aside = instead ? missed(atRest(real), atRest(instead)) : than(b => b.past)
     const worse = (one, other) => one > other + 1e-6
     let best = null
     for (const { s, one } of all) {
       const { is, facts } = s
       if (open && (!one.carrier || s.wet !== look.wet)) continue
-      if (exact && !acts(look, is)) continue
+      if (instead && (one.carrier || !nearer(real, is, instead))) continue
       // What the game puts off its place is for what it puts off too, and may be thinner than that: it is a post.
       const off = one.carrier && is.moved
       if (off && !real.moved) continue
