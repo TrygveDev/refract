@@ -139,6 +139,26 @@ function withThePack (reports) {
   ]
 }
 
+/** The items that the game of `r` with the pack uses like the real ones on a mount, and on foot it doesn't. */
+function onlyRiding (r) {
+  if (!r.mount) return []
+  // Only some items are asked for again there, and what wasn't is no better.
+  const [asked, still] = [new Set(r.mount.rows.map(([item]) => item)), inUse(r.mount)]
+  return [...inUse(r.pack)].filter(item => asked.has(item) && !still.has(item))
+}
+
+function onAMount (reports) {
+  const found = rows(reports.map(r => ({ ...r, faults: onlyRiding(r).map(item => ({ item })) })), () => true, () => '')
+  if (!found.length) return []
+  return [
+    '## Used like the original on a mount', '',
+    'From 1.9 to 1.21.10, every version slows you to a fifth of your walking speed while you hold something up. That is why a spear is a sword in your hand on foot.',
+    'On a mount you are not slowed. With the pack your game holds these up there for as long as you hold the button.',
+    'From 1.9 to 1.13.2 it does too, but the spear has no durability bar while it is up, so it isn\'t counted there.', '',
+    ...tableOf(['Items', 'Versions'], found.map(r => [grouped(r.items), r.span]))
+  ]
+}
+
 // Rows of the same fault, items and versions together.
 function rows (reports, wanted, keyOf) {
   const found = new Map()
@@ -178,11 +198,12 @@ export function itemReport (reports, stacks, reasons) {
     '## By version', '',
     `- **Used alike** counts how many of the ${items.toLocaleString('en')} items match in all five columns from **Block or item** through **Durability**.`,
     '- **With the pack** counts the same things if you accept [the resource pack](../plugin/README.md#newer-textures). All other columns assume you play without it.',
+    '- **On a mount** counts items that match with the pack only [while you ride](#used-like-the-original-on-a-mount).',
     '- **Another kind** through **Known word in English** count differences you might notice in a stand-in.',
     '- **Changed on the way back** counts stacks that change when you move them in creative mode.', '',
-    ...tableOf(['Version', 'Not in that game', 'Used alike', 'With the pack', 'Broken', 'Another kind', 'Block or item', 'Held back', 'Used another way', 'Stack size', 'Durability', 'Material', 'Known word in English', 'Changed on the way back'],
+    ...tableOf(['Version', 'Not in that game', 'Used alike', 'With the pack', 'On a mount', 'Broken', 'Another kind', 'Block or item', 'Held back', 'Used another way', 'Stack size', 'Durability', 'Material', 'Known word in English', 'Changed on the way back'],
       reports.map(r => [
-        versions([r.protocol]), r.rows.filter(([, x]) => !x.native).length, usedAlike(r), usedAlike(r.pack ?? r), r.faults.filter(f => BROKEN.includes(f.class)).length,
+        versions([r.protocol]), r.rows.filter(([, x]) => !x.native).length, usedAlike(r), usedAlike(r.pack ?? r), onlyRiding(r).length, r.faults.filter(f => BROKEN.includes(f.class)).length,
         ...['kind', 'places', 'held back', 'use', 'stack', 'wear', 'made of', 'language'].map(c => plain(r, c)), `${wrongBack(r)} of ${r.sent}`
       ])),
     '**Broken** includes unreadable packets, unknown items, wrong counts and stacks Refract could not translate.', ''
@@ -199,7 +220,7 @@ export function itemReport (reports, stacks, reasons) {
     })
     out.push(`### ${title}`, '', ...(text ? [text, ''] : []), ...tableOf(['Items', 'What', 'Shown as', 'Versions', 'Why'], body), ...note)
   }
-  out.push(...kept(reports), ...withThePack(reports))
+  out.push(...kept(reports), ...withThePack(reports), ...onAMount(reports))
   out.push('## What a creative player\'s stack loses', '',
     'In creative mode, the server keeps the stack your game sends back. These losses cannot happen in survival because the server keeps its own copy.', '')
   const back = rows(reports, f => BACK.includes(f.class), f => `${f.variant}\t${f.class}\t${f.class === 'lost' ? f.detail : f.detail.split(':')[0]}`)

@@ -194,6 +194,16 @@ export function taken (protocol) {
   ]
 }
 
+/** What follows for a player who sits on a horse and uses what is in the hand. */
+function riding (login) {
+  const player = parsePacket(server, 'play', 'toClient', login).data.entityId
+  const down = (name, fields) => [0, serializePacket(server, 'play', 'toClient', name, fields)]
+  return [
+    down('set_passengers', { entityId: player + 1, passengers: [player] }),
+    down('entity_metadata', { entityId: player, metadata: [{ key: 8, type: 'byte', value: 1 }] })
+  ]
+}
+
 const plainNbt = value => {
   if (value && typeof value === 'object' && 'type' in value && 'value' in value && typeof value.type === 'string') return plainNbt(nbt.simplify(value))
   if (typeof value === 'bigint') return String(value)
@@ -356,11 +366,15 @@ const NEAR = {
 /** A game without a spyglass zooms all the same, because Refract has it do so (`engine/spyglass.calx`). */
 const looksThrough = (item, protocol) => item === 'spyglass' && protocol < 755
 
+/** Whether a game that has `stack`, a `shown`, holds that up before the player for as long as the button is down, and says when it is let go: a shield, and from 1.21.2 on what says so itself for a minute or more. */
+const heldUp = (shown, stack) => shown === 'shield' || Boolean(stack.components?.some(({ type, data }) => type === 'consumable' && data.animation === 'block' && data.consume_seconds >= 60))
+
 /**
  * Why `shown` isn't the same sort of thing as `item` to the player's own game: a list of `[class, detail]`.
  * `limit` is how many go in a slot if the stack says so itself, and `lasts` whether it says that it never wears out: then a bar is looked for on a worn one.
+ * What is held up (`raised`) is as good as what charges, as Refract's pack has it lie along the look.
  */
-export function differences (item, shown, protocol, limit, lasts = false) {
+export function differences (item, shown, protocol, limit, lasts = false, raised = false) {
   const out = []
   const [real, fake] = [kind(item), kind(shown)]
   if (real !== fake && !NEAR[real]?.includes(fake)) out.push(['kind', `${real} as ${fake}`])
@@ -369,7 +383,7 @@ export function differences (item, shown, protocol, limit, lasts = false) {
   const needs = heldBack(item, shown, protocol)
   if (needs) out.push(['held back', `needs ${needs}`])
   const [does, seems] = [use(item, protocol), use(shown, protocol)]
-  if (does !== seems && !looksThrough(item, protocol)) {
+  if (does !== seems && !looksThrough(item, protocol) && !(does === 'charge' && raised)) {
     if (HELD.has(seems) && !HELD.has(does)) out.push(['use', `${seems} for nothing (${does ?? 'no use'})`])
     else if (HELD.has(does) && !HELD.has(seems)) out.push(['use', `can't ${does}`])
     else out.push(['use', `${does ?? 'nothing'} as ${seems ?? 'nothing'}`])
@@ -409,12 +423,13 @@ export function wrongBar (item, damage, shown, seen, lasts = false) {
 }
 
 /** Reads what `protocol` gets for each of `cases`, `came`, and puts down the `rows`, the stacks to send `back`, and the `faults` of each case. */
-function look (protocol, version, cases, came, { rows, back, faults: of }) {
+function look (protocol, version, cases, came, { rows, back, faults: of, rides }) {
   const names = itemRegistry(protocol)
   // Items whose durability is known to look wrong. Once is enough.
   const wear = new Set()
   for (const [i, c] of cases.entries()) {
-    const client = withoutPings(version, came[i].client)
+    // Up to 1.13.2 a game that uses something is told so again behind the stack.
+    const client = withoutPings(version, came[i].client).filter(p => !rides || parsePacket(version, 'play', 'toClient', p).name === 'set_slot')
     const faults = of[i]
     const fault = (kind, detail) => {
       faults.push({ item: c.item, variant: c.variant, nr: c.nr, class: kind, detail })
@@ -454,7 +469,7 @@ function look (protocol, version, cases, came, { rows, back, faults: of }) {
       if (native && today !== c.item) fault('replaced', `has it, but gets ${today}`)
       if (!native) {
         const limit = stack.components?.find(x => x.type === 'max_stack_size')?.data
-        for (const [kind, detail] of differences(c.item, today, protocol, limit, neverWears(protocol, stack))) fault(kind, detail)
+        for (const [kind, detail] of differences(c.item, today, protocol, limit, neverWears(protocol, stack), heldUp(today, stack))) fault(kind, detail)
         const english = ids.get(c.item).displayName
         const name = shown.customName ?? shown.itemName
         const key = knownKey(c.item, protocol)
@@ -471,23 +486,24 @@ function look (protocol, version, cases, came, { rows, back, faults: of }) {
 }
 
 /**
- * Sends `cases` to `protocol` and back, with `pack` to a player who said yes to the pack. Returns `{ protocol, sent, rows, faults }`: `rows` has per item
+ * Sends `cases` to `protocol` and back, with `pack` to a player who said yes to the pack, and with `rides` to one who uses each on a horse. Returns `{ protocol, sent, rows, faults }`: `rows` has per item
  * what the client gets for the plain stack, `faults` every difference as `{ item, variant, class, detail }`.
  */
-export async function sweep (xlate, protocol, cases, pack = false) {
+export async function sweep (xlate, protocol, cases, pack = false, rides = false) {
   const version = loadVersion(protocol)
   const packet = packetTable(server, 'play', 'toClient').byName.get('set_slot')
   const down = cases.map(({ item, count, components }) => {
     const stack = { itemCount: count, itemId: ids.get(item).id, addedComponentCount: components.length, removedComponentCount: 0, components, removeComponents: [] }
     return [0, Buffer.concat([encodeVarInt(packet), Buffer.from([0, 0, 0, SLOT]), written(codec(server, 'toClient'), 'Slot', stack)])]
   })
-  const before = [...joined(protocol), ...pack ? taken(protocol) : []]
+  const joins = joined(protocol)
+  const before = [...joins, ...pack ? taken(protocol) : [], ...rides ? riding(joins.at(-1)[1]) : []]
   const rows = new Map()
   const back = []
   // What is wrong on the way down, with each case, and on the way up.
   const shown = cases.map(() => [])
   const [first, second] = await converseTwice(xlate, protocol, [...before, ...down], came => {
-    look(protocol, version, cases, came.slice(before.length), { rows, back, faults: shown })
+    look(protocol, version, cases, came.slice(before.length), { rows, back, faults: shown, rides })
     return back.map(([, payload]) => [1, payload])
   }, pack)
   const failed = first.slice(0, before.length).flatMap(p => p.problems).find(p => p.kind === 'handler_failed')

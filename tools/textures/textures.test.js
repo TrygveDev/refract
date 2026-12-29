@@ -521,7 +521,9 @@ test('a spear is held upright in a game that does not lift the arm for it, and h
   }
   // Who charges points it where they look. The arm of somebody else is raised by 54 degrees and turned inward by 30, as with a shield, and the player's own by 18.
   const [charged, own] = ['charged', 'own'].map(how => turned(769, how).display)
-  assert.deepEqual(charged.firstperson_righthand, display.firstperson_righthand)
+  // A player who rides holds it up themselves, and sees it where one on foot does.
+  const eyes = how => ['right', 'left'].map(hand => turned(768, how).display[`firstperson_${hand}hand`])
+  assert.deepEqual(eyes('charged'), eyes('own'))
   const turn = ([a, b], angle) => [a * Math.cos(angle) - b * Math.sin(angle), a * Math.sin(angle) + b * Math.cos(angle)]
   for (const [hand, as, out] of [['right', d => d, 1], ['left', inLeft, -1]]) {
     for (const [how, raised, inward] of [[charged, 54, 30], [own, 18, 0]]) {
@@ -539,6 +541,12 @@ test('a spear is held upright in a game that does not lift the arm for it, and h
       ;[z, x] = turn([z, x - 2.4 * out], out * Math.PI / 2)
       ;[y, z] = turn([y - 1.6, z], -65 * Math.PI / 180)
       near(placed(as(own[`firstperson_${hand}hand`]), corner), [x + 4 * out, y + 1.6, z], `the player's own, ${hand}`)
+      // From 1.21.4 on the game turns what is held up and is no shield.
+      let [a, b, c] = placed(as(charged[`firstperson_${hand}hand`]), corner)
+      ;[a, b] = turn([a, b], out * 78.05 * Math.PI / 180)
+      ;[c, a] = turn([c, a], out * 13.365 * Math.PI / 180)
+      ;[b, c] = turn([b, c], -102.25 * Math.PI / 180)
+      near([a - out * 0.14142136 * 16, b + 0.08 * 16, c + 0.14142136 * 16], [x + 4 * out, y + 1.6, z], `held up by the game, ${hand}`)
     }
   }
   // No game takes a model that reaches farther.
