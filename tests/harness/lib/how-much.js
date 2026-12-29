@@ -137,7 +137,7 @@ export function howMuch (acts, except = notCounted(acts)) {
     if (some && usedWith.get(id) + riding.get(id) + apart.left.size !== kinds) throw new Error(`docs/ITEMS.md names ${apart.left.size} items that protocol ${id} uses another way, and counts others`)
     const row = {
       blocks: { count: blocks.size - lacks + right, of: blocks.size },
-      items: { count: kinds - lacked + (pack?.items ?? 0), of: kinds },
+      items: { count: kinds - lacked + (pack?.items ?? 0) + (id === pack?.protocols[0] ? pack.early ?? 0 : 0), of: kinds },
       mobs: { count: (own ? sums.mobs : itself.get(id) + nobodySees(untold, id)) + (pack ? broughtBy(pack, id).length + asAnother(id).length + displays.size : 0), of: sums.mobs },
       sounds: own ? { count: sums.sounds, of: sums.sounds } : { count: recordings.get(id) + (pack ? brought.get(id) : 0), of: sums.sounds },
       use: {

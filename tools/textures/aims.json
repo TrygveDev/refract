@@ -91,6 +91,7 @@
   "soul_campfire": [[32,[8,3.5,8],"d"]],
   "spore_blossom": [[1,[8,14.5,8],"u"]],
   "straw_bed": [[16,[8,2,8],"d"]],
+  "structure_void": [[1,[8,8,8],""]],
   "sweet_berry_bush": [[1,[8,4,8],"d"],[2,[8,8,8],"du"],[1]],
   "tall_dry_grass": [[1,[8,8,8],"du"]],
   "torchflower": [[1,[8,5,8],"d"]],
