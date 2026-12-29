@@ -12,9 +12,13 @@
 ///
 /// An armor stand is what servers used for this before 1.19.4. But it is half a block wide and two high, so on one
 /// button of a row it would take the clicks of those above and below.
+///
+/// What rides a mob is in the middle of it, so there nothing can be beside another (`column`). For a wide area there is:
+///
+/// - **A slime**, invisible, as wide and as high as half a block times its size. It would push who touches it, so it is in a team that doesn't.
 module steps.s761_762.area
 
-pub enum Sort { Cube, Bat, Silverfish }
+pub enum Sort { Cube, Bat, Silverfish, Slime(i32) }
 
 pub type Offset = (f64, f64, f64)
 
@@ -33,6 +37,13 @@ const SPARED: f64 = 0.1
 /// An area this much wider than whole blocks at most has blocks in it, such as the barrier under a chair, and stands out
 /// from them so that a click hits it and not them. There nothing is spared.
 const AROUND: f64 = 0.1
+/// An area that rides something and is at least this wide gets slimes, and how large those are for each number of their size (`EntityType.SLIME` and `Slime.getDimensions`, 1.19.3 jar).
+const WIDE: f64 = 1.3
+const SLIME: f64 = 2.04 * 0.255
+/// How high a rider is on what it rides, as a part of how high that is, how much higher a silverfish is, and the most things there are one on another.
+const SITS: f64 = 0.75
+const FISH_SITS: f64 = 0.1
+const MOST_HIGH: i32 = 10
 /// The most packets an area takes. All of them answer one packet of the server's, and each goes through the 36 steps
 /// from here to 1.8, of the 4096 one packet may take in all (`pipeline.MAX_HOPS`).
 const MOST_PACKETS: usize = 100
@@ -42,6 +53,7 @@ fn size(sort: Sort) -> (f64, f64) {
         Sort.Cube => (0.98, 0.98),
         Sort.Bat => (0.5, 0.9),
         Sort.Silverfish => (0.4, 0.3),
+        Sort.Slime(n) => (SLIME * f64(n), SLIME * f64(n)),
     }
 }
 
@@ -105,6 +117,22 @@ pub fn tiles(width: f64, height: f64, falls: bool) -> List<Tile> {
     }
     return out
 }
+
+/// What an area `width` wide and `height` high is made of that rides something, from the lowest up. Each rides the one before.
+pub fn column(width: f64, height: f64) -> List<Tile> {
+    if not (width > 0.0 and height > 0.0) { return [] }
+    // No higher than the area, but for half a size.
+    let large = nearest((width / SLIME).min(height / SLIME))
+    let sort = if height < LOW { Sort.Silverfish } else if width < NARROW { Sort.Bat } else if width >= WIDE and large > 2 { Sort.Slime(large) } else { Sort.Cube }
+    let (_, high) = size(sort)
+    let first = if sort == Sort.Silverfish { FISH_SITS } else { 0.0 }
+    let step = high * SITS + first
+    var out = List<Tile>()
+    for i in 0..nearest((height - high) / step + 1.0).max(1).min(MOST_HIGH) { out.push(Tile { sort: sort, at: (0.0, first + f64(i) * step, 0.0) }) }
+    return out
+}
+
+fn nearest(n: f64) -> i32 { return i32.saturate((n + 0.5).floor()) }
 
 // How many of an area `across` things wide and `up` high a client gets that may have `limit`: how many across, how many
 // up, and whether only those around the edge.
@@ -197,6 +225,33 @@ fn an_area_around_blocks_stands_out_from_them() {
         }
     }
     assert(tiles(1.0, 1.0, true).len() == 1usize)
+}
+
+@test
+fn what_rides_is_one_on_another() {
+    for (width, height, sort, n) in [
+        (1.0, 1.0, Sort.Cube, 1usize),
+        (1.0, 2.0, Sort.Cube, 2usize),
+        (1.2, 1.8, Sort.Cube, 2usize),
+        (0.6, 0.9, Sort.Bat, 1usize),
+        (0.6, 1.8, Sort.Bat, 2usize),
+        (0.8, 0.3, Sort.Silverfish, 1usize),
+        (2.0, 2.0, Sort.Slime(4), 1usize),
+        (3.0, 3.0, Sort.Slime(6), 1usize),
+        (1.5, 4.0, Sort.Slime(3), 3usize),
+        (3.0, 1.0, Sort.Cube, 1usize),
+    ] {
+        let all = column(width, height)
+        assert(all.len() == n and all[0].sort == sort, "{width} by {height}: {all.len()}")
+        // As high as the area, but for half of what one more would add, and hit all the way up.
+        let (wide, high) = size(sort)
+        let top = all[n - 1].at.1 + high
+        assert((top - height).abs() <= high * SITS / 2.0 + FISH_SITS, "{width} by {height}: {top}")
+        for i in 1usize..n { assert(all[i].at.1 < all[i - 1].at.1 + high) }
+        assert(wide <= width + SLIME / 2.0, "{width} by {height}: {wide}")
+    }
+    assert(column(0.0, 1.0).is_empty() and column(1.0, -1.0).is_empty() and column(0.0 / 0.0, 1.0).is_empty())
+    assert(column(1.0, 1000.0).len() == usize.wrap(MOST_HIGH))
 }
 
 @test
