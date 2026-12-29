@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Mojang's own client, on a hidden display, against a disposable server. Runs in CI only:
 // .github/workflows/real-client.yml, and docs/dev/REAL_CLIENTS.md on how to ask for a run.
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -220,8 +221,10 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       client.focus()
       questions++
       picture(`00-question-${questions}.png`)
+      const trial = process.env.TRIAL_LOADS && questions === 1 ? { ...weighGame(client, 'before') } : null
       const [from, asked, fetched] = [client.lines.length, Date.now(), gate.packs.length]
       crowd?.go()
+      const timed = trial && timesLoad(client, server, from)
       await answerPack({ client, display, version, answer: pack.answer })
       // On a busy machine the question can come after the answer, which then goes nowhere. One that arrived shows: the
       // client fetches the pack, or loads the one it has. The server's own pack doesn't come through the gate.
@@ -250,6 +253,14 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       if (pack.breaks && pack.answer !== 'own') await afterAll()
       loadedMs.push(Date.now() - asked)
       await sleep(500)
+      if (trial) {
+        Object.assign(trial, await timed)
+        await sleep(5000)
+        Object.assign(trial, weighGame(client, 'rss'))
+        trial.more = trial.rss - trial.before
+        trial.bytes = (await (await fetch(`http://127.0.0.1:${gate.port}/${gate.packs[0]}`)).arrayBuffer().catch(() => null))?.byteLength
+        fs.writeFileSync(process.env.TRIAL_LOADS, JSON.stringify(trial))
+      }
     }
     if (want?.early) {
       // Refract has nothing to do for the server's own version, so its trace doesn't say that the pack went out. The game asks a moment after it has connected.
@@ -925,4 +936,47 @@ async function several ({ values, versions, out, work, downloads, size, plays })
   }
   if (!values.downloads) fs.rmSync(work, { recursive: true, force: true })
   return reports.every(r => r.ok) ? 0 : 1
+}
+
+/** TRIAL: the server says something five times a second, and the game shows it again once it reads. */
+function timesLoad (client, server, from) {
+  return new Promise((resolve) => {
+    const seen = {}
+    let [n, gap, last, read] = [0, 0, 0, from]
+    const began = Date.now()
+    const says = setInterval(() => server.command(`say tick ${++n}`), 200)
+    const end = () => {
+      clearInterval(says)
+      clearInterval(looks)
+      resolve({ picture: seen.picture && seen.picture - seen.reloading, reads: seen.reads && seen.reads - seen.reloading, gap, atlas: seen.atlas, ticks: n })
+    }
+    const looks = setInterval(() => {
+      const now = Date.now()
+      if (now - began > 90000) return end()
+      for (; read < client.lines.length; read++) {
+        const line = client.lines[read]
+        const tick = /\[CHAT\].*tick \d+/.test(line)
+        if (!seen.reloading && /Reloading ResourceManager/.test(line)) Object.assign(seen, { reloading: now })
+        else if (seen.reloading && !seen.reads && LOADED.test(line)) Object.assign(seen, { picture: now, atlas: line })
+        if (!seen.reloading || !tick) continue
+        gap = Math.max(gap, now - (last || seen.reloading))
+        last = now
+        if (seen.picture) seen.reads ??= now
+      }
+      // Two seconds longer, as the letters and the models may be handed to the graphics card later.
+      if (seen.reads && now - began > seen.reads - began + 2000) end()
+    }, 20)
+  })
+}
+
+/** TRIAL: how much memory the game holds once Java has cleared up. */
+function weighGame (client, name) {
+  const pid = client.proc.child.pid
+  const jcmd = (...args) => spawnSync(`${process.env.JAVA_HOME_17_X64}/bin/jcmd`, [String(pid), ...args], { encoding: 'utf8', timeout: 60000 })
+  jcmd('GC.run')
+  jcmd('GC.run')
+  const all = jcmd('GC.class_histogram')
+  const total = /^Total\s+\d+\s+(\d+)/m.exec(all.stdout ?? '')
+  const kb = Number(/VmRSS:\s+(\d+) kB/.exec(fs.readFileSync(`/proc/${pid}/status`, 'utf8'))[1])
+  return { [name]: kb * 1024, ...(name === 'rss' ? { heap: total ? Number(total[1]) : null } : { heapBefore: total ? Number(total[1]) : null }) }
 }
