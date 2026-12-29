@@ -46,6 +46,24 @@ The [release workflow](#a-release) builds one file for Linux x64, Linux ARM64 an
 To do that by hand, build the other libraries from the same revision with the pinned compiler and SDK.
 Name them `linux-x64.so`, `linux-arm64.so` or `windows-x64.dll` and pass their paths to `bash plugin/build.sh`.
 
+### The profile
+
+**The plugin is compiled after an evening of play.** The compiler reads which paths the code took, makes those fast and keeps the rest small.
+Players get the same bytes. A call of Refract takes 14 to 28% less time on Linux and 4 to 20% less on Windows ([measurements](TESTING.md#what-a-profile-gives)).
+
+The counts are two files in the repository: `plugin/profiles/x64.profdata` for Linux and Windows, and `arm64.profdata` for ARM64.
+`plugin/profiles/commit` names the commit they were played with. Every build goes through `plugin/library.sh` and uses them: `ci`, the nightly, a release and your own.
+The same commit therefore gives [the same library](CI.md#the-round-before-a-release). `CALX_PGO= bash plugin/build.sh` builds without them.
+
+[Make them again before each release](#a-release), after the last change to the plugin. Each time adds 1.1 MB to the repository for good, so don't do it for every change.
+A function that has changed since is compiled as without a profile. The rest still fits. After 82 commits, 225 of 10,548 functions no longer did.
+They had a fifth of the counts, and a call took 8 to 10% longer than with a new profile. The page of the run says how many functions it is by now.
+
+- **What it plays** is in `.github/scripts/profile.sh`. Add what is new and busy there. Code the profile never saw is made small, and can get slower than before.
+  After the evening alone, the statistics took up to 29% longer on Linux x64.
+- **If the evening fails, nothing changes.** There is no new profile when a player never comes in, the plugin faults, a check fails or LLVM's tools can't be fetched.
+  The same goes when fewer than 95% as many functions ran as in the old profile. The old files stay and still work.
+
 ## Verify
 
 ```sh
@@ -78,7 +96,16 @@ Without that call a translator has the defaults.
 1. **Prepare the version and notes.** Update `plugin/plugin.toml`, `plugin/calx.toml`, `engine/calx.toml` and `engine/refract.calx`.
    Run `cd tools/brand && node build.js --release <version>` to draw the image.
    In `docs/dev/releases/<version>/`, write `github.md`, `directory.txt` (at most 2,000 characters) and `discord.md`. Follow [RELEASE_NEWS](RELEASE_NEWS.md).
-2. **Build and test one file from one commit.** This uses all 40 GitHub machines on the account. [Ask first if others are working](CI.md#the-round-before-a-release).
+2. **Make the profiles again**, once nothing more goes into the plugin. This takes about 15 minutes on two machines.
+
+   ```sh
+   gh workflow run profile.yml --ref main
+   gh run download <the run> -n profiles -D plugin/profiles
+   ```
+
+   Open a pull request with the three files in `plugin/profiles` and nothing else, so `ci` compiles and plays with them. Build the release from the commit it becomes.
+   If the run fails, start its red job again. If it fails twice, release with the old profiles. They still work, and a call takes up to a tenth longer than with new ones.
+3. **Build and test one file from one commit.** This uses all 40 GitHub machines on the account. [Ask first if others are working](CI.md#the-round-before-a-release).
    [Refresh the compatibility pages](CI.md#the-compatibility-pages) first. The workflow stops if they are stale.
    Use the resulting commit on `main` once `ci` passes.
 
@@ -98,17 +125,21 @@ Without that call a translator has the defaults.
      The 52 sessions and visits in Mojang's own game run only on x64.
 
    The `refract-release` artifact contains `refract.calcite`, `SHA256SUMS` and `BUILD.txt`.
-3. **Review the screenshots from all 52 visits.** Follow [the screenshot checklist](REAL_CLIENTS.md#all-52-before-a-release).
+   **Check that the profile was used and is fresh.** The run's page and `BUILD.txt` name the commit of the profiles, and say how many commits have changed the plugin since. That should be 0.
+   The log of each library says `compiled after the profile profiles/x64.profdata`, or `arm64`.
+
+   **If the file is wrong because of the profile**, add `-f profile=false` to the same command. Nothing else has to change. It builds without one, a call takes as long as before, and `BUILD.txt` says so.
+4. **Review the screenshots from all 52 visits.** Follow [the screenshot checklist](REAL_CLIENTS.md#all-52-before-a-release).
    Reproduce the fixes with the same file using `real-client.yml` and `file_run=<the round's run id>`.
    See `tests/harness/scenes/fixed-since-0.2.0.json` for six examples and `plain-words.json` beside it for text on 1.9 to 1.11.2.
    The workflow builds a [test plugin](REAL_CLIENTS.md#scenes) for cases game commands cannot create. Never include it in the release.
    Then put the file in the place of the last release with a player on the server, with [the scene for an update](REAL_CLIENTS.md#through-an-update), on 1.20.4, 1.21.4 and 1.12.2. Owners do that by typing `restart`, and it hands the new file what the old one had in memory.
-4. **Create a draft and have someone read it before publishing.** Creating a draft leaves the tag untouched. Publishing creates the tag.
+5. **Create a draft and have someone read it before publishing.** Creating a draft leaves the tag untouched. Publishing creates the tag.
 
    ```sh
    gh release create v<version> --draft --target <commit> --title "Refract <version> for Calcite 26.4.1" --notes-file docs/dev/releases/<version>/github.md refract.calcite SHA256SUMS
    ```
-5. **Upload the same file to [Calcite's plugin directory](#the-plugin-directory).**
+6. **Upload the same file to [Calcite's plugin directory](#the-plugin-directory).**
 
 **To release a few fixes after `main` has moved on**
 

@@ -6,19 +6,6 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/.." && pwd)"
-bash "$here/get-sdk.sh"
-
-case "$(uname -s)" in
-  Linux*) os=linux; ext=so ;;
-  Darwin*) os=macos; ext=dylib ;;
-  MINGW* | MSYS* | CYGWIN*) os=windows; ext=dll ;;
-  *) echo "build.sh: unknown system $(uname -s)" >&2; exit 1 ;;
-esac
-case "$(uname -m)" in
-  x86_64 | amd64) arch=x64 ;;
-  arm64 | aarch64) arch=arm64 ;;
-  *) echo "build.sh: unknown CPU $(uname -m)" >&2; exit 1 ;;
-esac
 
 calcite="${CALCITE:-}"
 if [ -z "$calcite" ] && [ -n "${REF:-}" ]; then
@@ -42,17 +29,7 @@ mkdir -p "$stage/native" "$stage/assets"
 cp "$here/description.md" "$stage/assets/description.md"
 cp "$root/LICENSE" "$root/NOTICE" "$stage/assets/"
 cp "$here/plugin.toml" "$stage/plugin.toml"
-# calx writes the library beside the entry file, with a header, an import library and debug
-# symbols on Windows; only the library goes into the bundle.
-# An x64 library is built for x86-64-v2, as Calcite builds the plugins it publishes: its Legacy server runs on processors
-# without AVX2, and a library that needs it ends the server as it starts. Calx takes no level on ARM.
-level=()
-if [ "$arch" = x64 ]; then level=(--cpu x86-64-v2); fi
-(cd "$here" && calx build --plugin --plugin-interrupt --release ${level[@]+"${level[@]}"} refract_plugin.calx)
-lib="$here/refract_plugin.$ext"
-if [ ! -f "$lib" ]; then lib="$here/librefract_plugin.$ext"; fi
-mv "$lib" "$stage/native/$os-$arch.$ext"
-rm -f "$here/refract_plugin.h" "$here/refract_plugin.lib" "$here/refract_plugin.pdb" "$here/refract_plugin.exp"
+bash "$here/library.sh" "$stage/native"
 # Optionally bundle other platforms built from this exact source revision.
 # Extra libraries must use Calcite's platform filenames (e.g. linux-x64.so).
 for extra in "$@"; do

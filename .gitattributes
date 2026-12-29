@@ -3,3 +3,4 @@
 *.png binary
 *.gif binary
 *.webm binary
+*.profdata binary

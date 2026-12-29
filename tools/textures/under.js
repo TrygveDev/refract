@@ -1,7 +1,7 @@
 // What lies *under* a coat (coats.js) that is smaller than the usual stand-in, which would stick out beside it: a block state the pack draws nothing for, or
 // another of the client's own that the coat hides. The client gets it in place of the stand-in for as long as the coat is there (engine/steps/s777_778/laid.calx),
 // so that farther off it has the stand-in as before. The player bumps into it, aims at it and digs it, so it is no worse at any of these than the stand-in is.
-import { idle } from './carriers.js'
+import { idle, takesItems } from './carriers.js'
 import { DISPLAYS, covers, seen } from './coats.js'
 import { blocks, statesOf } from './data.js'
 import { apart, atRest, missed } from './facts.js'
@@ -312,7 +312,7 @@ export function beneath ({ newest, client, chosen, protocol, down }) {
   }
   for (const { carrier, of, axis, ...how } of empty) if (!of) add(carrier, { as: carrier.as ?? reach.get(carrier.id), carrier, ...how, ...!(carrier.is.hides) && { floor: undefined } })
   if (protocol >= FLAT) for (const c of chosen.free) if (!c.only && !c.is.solid) add(c, { as: reach.get(c.id), carrier: c, bits: 'block/oak_planks' })
-  for (const s of states) if (s && !s.is.solid && !s.is.moved && !lent.has(s.line ?? s.id) && reach.has(s.id)) add(s, { as: reach.get(s.id) })
+  for (const s of states) if (s && !s.is.solid && !s.is.moved && !takesItems(s.facts, protocol) && !lent.has(s.line ?? s.id) && reach.has(s.id)) add(s, { as: reach.get(s.id) })
   const all = [...kinds.values()]
   const drawn = new Map()
   const formOf = s => {

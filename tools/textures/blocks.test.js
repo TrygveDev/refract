@@ -8,7 +8,7 @@ import path from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { aims } from './aims.js'
 import { pairUp, partsLeft } from './blocks.js'
-import { carriers } from './carriers.js'
+import { carriers, takesItems } from './carriers.js'
 import { CLIENTS } from './clients.js'
 import { atRest, besideMiddle, factsOf, held, leans, missed } from './facts.js'
 import { nearest } from './far.js'
@@ -65,6 +65,11 @@ test('a state is not spare if anything about it shows', () => {
   assert.deepEqual(two({ is: p => is(p.power === '3' ? { light: 7 } : {}) }), ['1', '2'])
   assert.deepEqual(two({ is: p => is(p.power === '3' ? { hard: 9 } : {}) }), ['1', '2'])
   assert.deepEqual(two({ class: 'Block' }), [])
+})
+
+test('a cactus takes items out of sight up to 1.17.1', () => {
+  assert.deepEqual([340, 756, 757, 779].map(protocol => takesItems({ class: 'CactusBlock' }, protocol)), [true, true, false, false])
+  assert.equal(takesItems({ class: 'NoteBlock' }, 756), false)
 })
 
 test('a block with something inside goes as the plain one, also when that one is spare itself', () => {

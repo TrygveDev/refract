@@ -8,7 +8,7 @@ import { above } from '../../../tools/textures/mappings.js'
 import { alike, outside } from '../../../tools/blocks/boxes.mjs'
 import { known, mostMet } from '../../../tools/blocks/met.mjs'
 import { shapesOf } from '../../../tools/blocks/shapes.mjs'
-import { allItCan, formless, formsFor, goesAs, nearerOnes, outOfReach, sentAs } from '../lib/block-acts.js'
+import { allItCan, formless, formsFor, goesAs, goingAs, nearerOnes, outOfReach, sentAs } from '../lib/block-acts.js'
 import { blocksPage, everyBlock, withoutForm } from '../lib/block-acts-page.js'
 import { atMost, bots, familyRows, holds, inShort, page, sentencesFor, share, shortTable, whatDiffers, withTable, wordsFor } from '../lib/compatibility-page.js'
 import { asAnother } from '../lib/entity-looks.js'
@@ -207,6 +207,13 @@ test('how blocks act is told from the shapes of both games', () => {
   assert.doesNotMatch(text, /undefined|NaN/)
 })
 
+test('nothing goes as a cactus up to 1.17.1, whose game takes items that touch one out of sight', () => {
+  const old = [107, 340, 393, 404, 477, 498, 573, 578, 735, 754, 755, 756]
+  assert.deepEqual(old.flatMap(id => goingAs(id, 'cactus')), [])
+  assert.deepEqual([47, 340, 404, 498, 578, 754, 756].flatMap(id => goingAs(id, 'cactus', false)), [])
+  assert.ok(goingAs(757, 'cactus').includes('heavy_core')) // from 1.18 on the items stay
+})
+
 test('what can\'t act as in 26.4.1 is told from the forms the older game has', () => {
   // Red here is good news: a new version of the game, or another way to give a block its form, makes one of these possible. Then mend the block, and the list.
   assert.deepEqual(formless(777), ['icicle'])
@@ -273,9 +280,11 @@ test('only what a game can\'t have leaves its count, and what it can have a part
   left([759, 760], 41, 30, [...always, 'shelf_mushroom'])
   const crops = ['carrots', 'potatoes', 'nether_wart', 'mud']
   left([757, 758], 41, 34, [...always, 'shelf_mushroom', ...crops, 'pale_moss_block'])
-  left([755, 756], 41, 35, [...always, 'shelf_mushroom', ...crops, 'pale_moss_block'])
+  // Up to 1.17.1 no cactus is lent, so a heavy core lies over a skull, which has its very form.
+  const older = always.filter(name => name !== 'heavy_core')
+  left([755, 756], 41, 35, [...older, 'shelf_mushroom', ...crops, 'pale_moss_block'])
   // No older game has a block of the form of a shelf mushroom to spare, nor dripstone.
-  const nether = [...always.filter(name => name !== 'sulfur_spike'), ...crops, 'pale_moss_block', 'moss_carpet']
+  const nether = [...older.filter(name => name !== 'sulfur_spike'), ...crops, 'pale_moss_block', 'moss_carpet']
   left([751, 753, 754], 83, 45, nether)
   left([735, 736], 83, 54, [...nether, 'chorus_plant'])
   const vines = [...nether, 'chorus_plant', 'pale_oak_sapling', 'vine']
