@@ -168,6 +168,7 @@
   {"up_to": "1.8.9", "what": "powder snow looks like white glass. You can stand on it but still freeze", "how": "measured", "while": "closed powder_snow"},
   {"up_to": "1.8.9", "what": "a nautilus cannot dash, its hearts are missing and you sit a third of a block too low when riding it", "how": "read in code"},
   {"up_to": "1.8.9", "what": "the line below a mannequin's name is missing", "how": "its own game"},
+  {"up_to": "1.8.9", "what": "an invisible click area from a plugin cannot be clicked while it rides a mob or a player", "how": "measured"},
   {"up_to": "1.8.9", "what": "a wind charge looks like a snowball and you cannot hit it away", "how": "measured"},
   {"up_to": "1.8.9", "what": "press jump twice in the air to open your elytra. Turns lag a little and hitting a wall hurts more on a slow connection", "how": "measured"}
 ]

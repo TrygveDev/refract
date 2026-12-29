@@ -2,6 +2,7 @@
 import { lackedWorn } from '../../../tools/textures/version.js'
 import { items as newest } from '../../../tools/textures/data.js'
 import { restsFor, staysFor } from '../../../tools/textures/items.js'
+import { IN_USE } from './item-acts.js'
 import { gameVersionOf, PROTOCOLS, RELEASES, toProtocol } from './versions.js'
 
 const COLORS = 'light_blue|light_gray|white|orange|magenta|yellow|lime|pink|gray|cyan|purple|blue|brown|green|red|black'
@@ -112,8 +113,6 @@ const OF_A_STAND_IN = {
   name: ['Another name', ''],
   replaced: ['Has the item, and gets another', '']
 }
-// Those a player notices in the hand or in a slot. The rest is how it looks, sounds and is called.
-const IN_USE = ['places', 'held back', 'use', 'stack', 'wear']
 const BROKEN = ['failed', 'unreadable', 'unknown', 'count', 'text', 'inside', 'unread']
 const BACK = ['lost', 'changed', 'added', 'other item', 'other count']
 
@@ -157,6 +156,49 @@ function onAMount (reports) {
     'From 1.9 to 1.13.2 it does too, but the spear has no durability bar while it is up, so it isn\'t counted there.', '',
     ...tableOf(['Items', 'Versions'], found.map(r => [grouped(r.items), r.span]))
   ]
+}
+
+const LEFT = '## Used another way even with the pack'
+/** The first protocol whose items have looks of their own with the pack. Before that hundreds are swords and tools, and `PACKED` says so. */
+const OWN_LOOKS = 477
+
+/** The items that are used another way with the pack, on a mount too, by their whole names: `leftIn` reads them for the count. */
+function leftOver (reports) {
+  const some = reports.filter(r => r.pack && r.protocol >= OWN_LOOKS).map(r => {
+    const riding = new Set(onlyRiding(r))
+    const why = Map.groupBy(r.pack.faults.filter(f => IN_USE.includes(f.class) && f.variant === 'plain' && !riding.has(f.item)), f => f.item)
+    const said = (all, what) => IN_USE.flatMap(c => all.filter(f => f.class === c)).map(what).join(', ')
+    return { protocol: r.protocol, rows: r.pack.rows, faults: [...why].map(([item, all]) => ({ item, detail: `${said(all, f => OF_A_STAND_IN[f.class][0])}\t${said(all, f => f.detail)}` })) }
+  })
+  const found = rows(some, () => true, f => f.detail)
+  if (!found.length) return []
+  return [
+    LEFT, '',
+    'From 1.14 on, everything else is used like the original with the pack, but for [what you can only hold up on a mount](#used-like-the-original-on-a-mount).',
+    'Some of these are the best your version can do. [What isn\'t counted](COMPATIBILITY.md#what-isnt-counted) names them and says why.', '',
+    ...tableOf(['Items', 'In what', 'How', 'Versions'], found.map(r => [r.items.map(name => `\`${name}\``).join(', '), ...r.key.split('\t'), r.span]))
+  ]
+}
+
+/** What `leftOver` says in the text of docs/ITEMS.md: by protocol the items that are used another way with the pack, each with in what (`IN_USE`). */
+export function leftIn (page) {
+  const lines = page.replaceAll('\r', '').split('\n')
+  const at = lines.indexOf(LEFT)
+  if (at < 0) throw new Error(`docs/ITEMS.md has no "${LEFT}"`)
+  const classes = new Map(IN_USE.map(c => [OF_A_STAND_IN[c][0], c]))
+  const out = new Map()
+  const end = lines.findIndex((l, i) => i > at && l.startsWith('#'))
+  for (const line of lines.slice(at, end < 0 ? undefined : end).filter(l => l.startsWith('| `'))) {
+    const [names, what, , span] = line.slice(2, -2).split(' | ')
+    // A heading has a comma of its own.
+    const found = [...classes].filter(([title]) => what.includes(title)).map(([, c]) => c)
+    if (!found.length) throw new Error(`docs/ITEMS.md: no such difference: ${what}`)
+    for (const id of protocolsOf(span)) {
+      if (!out.has(id)) out.set(id, new Map())
+      for (const [, name] of names.matchAll(/`([^`]+)`/g)) out.get(id).set(name, found)
+    }
+  }
+  return out
 }
 
 // Rows of the same fault, items and versions together.
@@ -220,7 +262,7 @@ export function itemReport (reports, stacks, reasons) {
     })
     out.push(`### ${title}`, '', ...(text ? [text, ''] : []), ...tableOf(['Items', 'What', 'Shown as', 'Versions', 'Why'], body), ...note)
   }
-  out.push(...kept(reports), ...withThePack(reports), ...onAMount(reports))
+  out.push(...kept(reports), ...withThePack(reports), ...onAMount(reports), ...leftOver(reports))
   out.push('## What a creative player\'s stack loses', '',
     'In creative mode, the server keeps the stack your game sends back. These losses cannot happen in survival because the server keeps its own copy.', '')
   const back = rows(reports, f => BACK.includes(f.class), f => `${f.variant}\t${f.class}\t${f.class === 'lost' ? f.detail : f.detail.split(':')[0]}`)
