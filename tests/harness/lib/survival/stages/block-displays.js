@@ -13,11 +13,16 @@ import { held } from './one-click.js'
 
 /** How many there are at most: half as many armor stands as displays (`Laid.dress` in laid.calx). */
 const MOST = 1024
-/** How far from the eyes the middle of a block with armor stands may be, and of one with displays (`FAR` and `HORIZON` in laid.calx). */
+export const most = protocol => protocol < DISPLAYS ? MOST / 2 : MOST
+/** How far from the eyes the middle of a block with armor stands may be up to 1.12.2, from `FARTHER_FROM` (1.13) on, and of one with displays (laid.calx). */
 const FAR = 32
+/** From here on a small one comes after all others. */
+export const CLOSE = 16
+const FARTHER = 64
+const FARTHER_FROM = 393
 const HORIZON = 256
-/** The same for a block, where nothing else wants what there is. A small one is shown to nobody farther off than armor stands are, and beyond `CLOSE` only with what all others leave over. */
-export const farthest = (protocol, small) => small || protocol < DISPLAYS ? FAR : HORIZON
+/** The same for a block, where nothing else wants what there is. A small one is shown to nobody farther off than `FAR`, and beyond `CLOSE` only with what all others leave over. */
+export const farthest = (protocol, small) => small || protocol < FARTHER_FROM ? FAR : protocol < DISPLAYS ? FARTHER : HORIZON
 /** What a vine that hangs has in its place up to 1.12.2: a vine on nothing, and the sapling that isn't drawn where none hangs above it, which is right under a ceiling (`below_a_ceiling` in laid.calx). */
 const HANGS = /^(weeping|cave)_vines(_plant)?$/
 const [LOOSE, SAPLING] = [10536, 31]
@@ -212,7 +217,7 @@ export default {
       }
 
       // More than there may be: a floor of them, of which the nearest have theirs.
-      const limit = protocol < DISPLAYS ? MOST / 2 : MOST
+      const limit = most(protocol)
       const slab = coats.find(c => /_(slab|stairs)$/.test(name(c.first)))
       const floor = stateText(slab.first + slab.states.findIndex((models, i) => models.length && !/waterlogged=true/.test(stateText(slab.first + i))))
       // Above them all, so that each has its own again when the floor is gone.

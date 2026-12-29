@@ -39,8 +39,15 @@ pub type Place = (f64, f64, f64)
 /// The first client that has displays. An older one gets armor stands.
 pub const DISPLAYS: i32 = 762
 
-/// How far from the player's eyes the middle of a block may be that armor stands show. Each costs a game several times what a display does.
+/// How far from the player's eyes the middle of a block may be that armor stands show up to 1.12.2. Each stand takes those games four to five times as long to draw as it does later ones
+/// (docs/dev/LEGACY_TEXTURES.md, "Displays over a stand-in").
 const FAR: i32 = 32
+
+/// The same from 1.13 on. Each stand costs a game several times what a display does, and there are no more of them for that: only the nearest have some either way.
+const FARTHER: i32 = 64
+
+/// The first client (1.13) for that.
+const FARTHER_FROM: i32 = 393
 
 /// The same for displays, 16 chunks. Only the nearest have some either way, so it is no more to draw than a house beside the player.
 const HORIZON: i32 = 256
@@ -765,7 +772,7 @@ impl Laid {
     /// Says which client this is for.
     pub fn serve(mut self, client: i32) {
         self.stands = client < DISPLAYS
-        self.far = if self.stands { FAR } else { HORIZON }
+        self.far = if not self.stands { HORIZON } else if client < FARTHER_FROM { FAR } else { FARTHER }
         self.smoke.serve(client)
     }
 
@@ -1556,7 +1563,7 @@ fn what_lies_under_a_coat_is_told_when_it_comes_and_goes() {
     // One that is too far away has its stand-in again, and one whose chunk is gone has nothing.
     laid.set(at, one)
     _ = laid.look()
-    laid.went((60.5, 64.0, 0.5))
+    laid.went((90.5, 64.0, 0.5))
     assert(told_of(mut laid, at) == one and laid.under(at, one) == none)
     laid.went((0.5, 64.0, 0.5))
     assert(told_of(mut laid, at) == lies)
@@ -1604,7 +1611,7 @@ fn a_street_of_signs_comes_and_goes_a_few_at_a_time() {
             assert(swapped(laid.look()) == (if on { 0 } else { 1 }, if on { 1 } else { 0 }) and laid.swaps(one) != on, "{client}: {on}")
         }
         // The player opens one, and is far away before the others are bare. That one doesn't wait for them.
-        laid.went((-60.5, 64.0, 0.5))
+        laid.went((-90.5, 64.0, 0.5))
         assert(swapped(laid.look()) == (0, 16) and laid.signs_left)
         var next: Position? = none
         for (key, _) in laid.shown { next = some(place_of(key)) }
@@ -1799,22 +1806,23 @@ fn a_coat_farther_off_is_nearer_to_the_player() {
 }
 
 @test
-fn an_armor_stand_is_only_shown_within_32_blocks() {
-    let looks = looks_for(761)
-    var laid = Laid.new()
-    laid.serve(761)
-    laid.dress(looks.coats, looks.how, MOST)
-    let (state, _) = stairs(laid)
-    laid.set(Position { x: 9, y: 64, z: 0 }, state)
-    laid.went((-20.5, 64.0, 0.5))
-    let said = laid.look()
-    assert(told(said) == (1usize, 0usize, 0usize))
-    // And moved no more than one that far off has to be.
-    laid.went((-19.0, 64.0, 0.5))
-    assert(laid.look().is_empty())
-    for (_, there) in laid.shown { assert(there.moved.3 == 8) }
-    laid.went((-24.5, 64.0, 0.5))
-    assert(told(laid.look()) == (0usize, 0usize, 1usize))
+fn an_armor_stand_is_only_shown_within_64_blocks() {
+    for (client, far, ring) in [(107, 32.0, 8), (340, 32.0, 8), (404, 64.0, 12), (477, 64.0, 12), (761, 64.0, 12)] {
+        let looks = looks_for(client)
+        var laid = Laid.new()
+        laid.serve(client)
+        laid.dress(looks.coats, looks.how, MOST)
+        let (state, _) = stairs(laid)
+        laid.set(Position { x: 9, y: 64, z: 0 }, state)
+        laid.went((11.5 - far, 64.0, 0.5))
+        assert(told(laid.look()) == (1usize, 0usize, 0usize), "{client}")
+        // And moved no more than one that far off has to be.
+        laid.went((13.0 - far, 64.0, 0.5))
+        assert(laid.look().is_empty(), "{client}")
+        for (_, there) in laid.shown { assert(there.moved.3 == ring, "{client}: {there.moved.3}") }
+        laid.went((7.5 - far, 64.0, 0.5))
+        assert(told(laid.look()) == (0usize, 0usize, 1usize), "{client}")
+    }
 }
 
 @test

@@ -4188,9 +4188,9 @@ fn a_stand_in_that_would_stick_out_from_under_a_display_goes_while_that_is_there
             rig.login()
             _ = rig.server("chunk_batch_start", Writer.new())
             _ = rig.answer(LOADED)
-            // Where the player goes, and what is there then: beside it, 20 blocks away, 40, and back.
+            // Where the player goes, and what is there then: beside it, 20 blocks away, farther than a stand is shown, and back.
             var before = -1
-            for (x, wanted) in [(2.5, under), (21.5, under), (41.5, stand_in), (2.5, under)] {
+            for (x, wanted) in [(2.5, under), (21.5, under), (if client < 393 { 41.5 } else { 73.5 }, stand_in), (2.5, under)] {
                 var at = Writer.new()
                 for v in [x, 70.0, 1.5] { at.f64(v) }
                 at.u8(1)
