@@ -120,7 +120,8 @@ export function withoutBroken (lines, times) {
  *
  * `before` are those that say it right before they go to a server too, however long they were in the list of servers: they stop their sound
  * once more, and only then write that they connect. With 12 seconds in the list before each join, Mojang's own server without Refract had it at
- * 34 of 60 joins on 1.13, 17 of 60 on 1.13.1 and 22 of 60 on 1.13.2, never more than a second before (run 52491126904).
+ * 34 of 60 joins on 1.13, 17 of 60 on 1.13.1 and 22 of 60 on 1.13.2, within the second before. The rest came within 5 seconds of leaving (run
+ * 52491126904).
  */
 const SOUND_ENGINE = [
   { words: ["Error in class 'Source'", "Channel null in method 'stop'"], versions: ['1.13', '1.13.1', '1.13.2'], before: ['1.13', '1.13.1', '1.13.2'] },
