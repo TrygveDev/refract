@@ -429,7 +429,7 @@ as whatever item it carries, and turned to the player. So with the pack there is
 - **Who aims at one hits what is behind it.** The newest game lets a player aim at light blocks as long as they hold one, and draws a frame around them. For an older one there is air.
 
 Up to 1.13.2 a snowball is always a snowball, and nothing else that is turned to the player has a look for each brightness. So from 1.9 on an armor stand shows the picture, as it shows the coats of other blocks. It doesn't turn, and has it twice, one across the other as a flower is
-(`crossedMark`): to turn each one with the player would take a packet for every mark at every step. From straight above only the two edges show.
+(`crossedMark`): to turn each one with the player would take a packet for every mark at every step. One of the two faces a player who looks along x or z, as most do in front of a wall. From straight above only the two edges show.
 
 - **As large and as bright as in the newest game.** These games give what a stand wears less light by where a side looks, and 0.74 of it to one that looks north or south. They also make the way a side looks longer when they draw it smaller that way (`GL_RESCALE_NORMAL`, 1.9.4 and 1.12.2 jars). So both pictures
   lie nearly flat in the model, which draws them half as large that way as along their height.

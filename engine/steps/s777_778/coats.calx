@@ -128,6 +128,9 @@ const HINGE: (f64, f64) = (0.4375, 0.0625)
 
 /// A quarter turn in the 256 steps of an angle.
 const QUARTER: i32 = 64
+/// How far a stand is turned that has the mark of a light block, two pictures that lie across each other from corner to corner in their model (`crossedMark` in tools/textures/marks.js). So one of them faces who looks along x or z.
+/// Turned the other way they would lose light: a game before 1.14 lights what a stand wears from two ways, (0.2, 1, -0.7) and (-0.2, 1, 0.7) (`RenderHelper`, 1.12.2 jar).
+const ACROSS: u8 = 32
 
 /// The last client, by its number, on which a player can point at a stand of ours. It is the number of 1.8.9 too, but only 1.8.0 has no markers (`EntityArmorStand`, both jars).
 const POINTED_AT: i32 = 47
@@ -469,7 +472,7 @@ fn tell_of_stands(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
             Said.Shows(id, at, item, model, way, leans) => {
                 let (place, by, up) = (beside(at, model.side), aside(way), feet(ctx.words.client, model.side))
                 let (dx, dz) = lean(at.x, at.z, f64(leans) / 8.0)
-                arrives(mut ctx, mut w, id, ARMOR_STAND, (place.0 + by.0 + dx, place.1 + by.1 + up, place.2 + by.2 + dz), SOUTH)
+                arrives(mut ctx, mut w, id, ARMOR_STAND, (place.0 + by.0 + dx, place.1 + by.1 + up, place.2 + by.2 + dz), if model.mark > 0 { ACROSS } else { SOUTH })
                 w.clear()
                 w.varint(id)
                 for (index, flags) in [(FLAGS, INVISIBLE), (STAND_FLAGS, SMALL_MARKER)] {

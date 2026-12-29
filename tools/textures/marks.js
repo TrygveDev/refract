@@ -5,7 +5,7 @@
 // like the picture (engine/steps/s777_778/coats.calx).
 //
 // Before 1.14 a snowball is always a snowball, and nothing else that is turned to the player there has a look for each brightness. So from 1.9 on an armor stand has the picture on its head, as it has the coats. That doesn't turn,
-// and to turn each one with the player would take a packet for every one of them at each step. So it has the picture twice, one across the other, as a flower has.
+// and to turn each one with the player would take a packet for every one of them at each step. So it has the picture twice, one across the other, as a flower has. The stand is turned so that one of them faces who looks along x or z.
 import { bare, resolve, text } from './files.js'
 
 /** The first and the last protocol whose game has no such blocks and can show their marks, and the first that draws a snowball as what it carries. */

@@ -4324,7 +4324,10 @@ fn before_1_14_a_stand_has_the_mark_of_a_light_block() ! Error {
         mode.u8(3)
         mode.f32(1.0)
         _ = rig.server("game_state_change", mode)
-        assert(stood_in(client, try told_since(mut rig), model_of(coats, dry)) == (true, 1usize, 0usize), "{client}")
+        let there = try told_since(mut rig)
+        assert(stood_in(client, there, model_of(coats, dry)) == (true, 1usize, 0usize), "{client}")
+        // It is turned by half a quarter, so that one of its two pictures faces who looks along x or z. Behind that there are ten bytes more.
+        for (name, body) in there { if name.starts_with("spawn_entity") { assert(body[body.len() - 11usize] == 32, "{client}: {to_hex(body)}") } }
         // Another brightness is shown by the same.
         assert(stood_in(client, try laid_with(mut rig, dry + 2), model_of(coats, dry + 2)) == (true, 0usize, 0usize), "{client}: another")
         _ = rig.takes(1)
