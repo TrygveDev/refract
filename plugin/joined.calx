@@ -225,7 +225,7 @@ pub fn for_client(net: NetCtx, connection: Connection, protocol: i32, settings: 
     }
     let ok(all) = packs(RegionCtx { token: net.token }) else return out
     // One copy is for all games that need one.
-    for (start, sounds) in [("{pack.protocols[0].min(SEVERAL_PACKS)}.", false), ("{name_for(pack.protocols[0])}.", true)] {
+    for (start, sounds) in [(joining.name_before(pack.protocols[0].min(SEVERAL_PACKS)), false), ("{name_for(pack.protocols[0])}.", true)] {
         for p in all {
             if not p.name.starts_with(start) { continue }
             if let ok(url) = net.resource_pack_url(connection, p.name) {

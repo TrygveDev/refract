@@ -2,7 +2,9 @@
 module kept
 
 import calcite.{DATA_OWNER_GLOBAL, GlobalCtx, LIFETIME_SESSION}
-import calcite.kit.{to_bytes}
+import calcite.kit.{packs, to_bytes}
+import refract.swap
+import refract.swap.{Host}
 import std.nbt.{Tag}
 
 /// What stands before the bytes of a compound (10) with one byte array (7) named "v". The length follows, and an end (0) after the bytes. Calcite only keeps NBT. A
@@ -31,9 +33,12 @@ fn unwrapped(kept: List<u8>) -> List<u8>? {
     return if kept.len() == start + len + 1 { some(kept[start..start + len].copy()) } else { none }
 }
 
-/// Keeps bytes while the server runs. False if the host won't.
+// Refract up to 0.4.0 kept everything under its bare name and never looks who left it there. One that is put back must not find what is ours.
+fn ours(name: String) -> String { return "own {name}" }
+
+/// Keeps bytes while the server runs, and through a restart in place, but only for the same build (`refract.swap`, whose list has every name). False if the host won't.
 pub fn keep_as(g: GlobalCtx, name: String, bytes: List<u8>) -> bool {
-    match g.data_write(DATA_OWNER_GLOBAL, 0, LIFETIME_SESSION, name, wrapped(bytes)) {
+    match g.data_write(DATA_OWNER_GLOBAL, 0, LIFETIME_SESSION, ours(name), wrapped(bytes)) {
         ok => return true,
         err(_) => return false,
     }
@@ -41,8 +46,34 @@ pub fn keep_as(g: GlobalCtx, name: String, bytes: List<u8>) -> bool {
 
 /// The bytes `keep_as` kept under `name`, if any.
 pub fn kept_as(g: GlobalCtx, name: String) -> List<u8>? {
-    let ok(kept) = g.data_read(DATA_OWNER_GLOBAL, 0, LIFETIME_SESSION, name) else return none
+    let ok(kept) = g.data_read(DATA_OWNER_GLOBAL, 0, LIFETIME_SESSION, ours(name)) else return none
     return unwrapped(kept)
+}
+
+struct Server {
+    g: GlobalCtx
+}
+
+impl Host for Server {
+    fn recall(self, name: String) -> List<u8> { return kept_as(self.g, name) ?? [] }
+
+    fn remember(mut self, name: String, what: List<u8>) { _ = keep_as(self.g, name, what) }
+
+    fn forget(mut self, name: String) {
+        // Most were never there.
+        for one in [ours(name), name.copy()] { if let err(_) = self.g.data_remove(DATA_OWNER_GLOBAL, 0, LIFETIME_SESSION, one) { continue } }
+    }
+
+    fn withdraw_all(mut self) {
+        let ok(all) = packs(self.g) else return
+        for p in all { if let err(_) = self.g.resource_pack_withdraw(p.name) { continue } }
+    }
+}
+
+/// The plugin has been loaded: throws away what another build has left, before anything of it is read.
+pub fn clear_others(g: GlobalCtx) {
+    var h = Server { g: g }
+    _ = swap.begin(mut h, swap.build_mark())
 }
 
 @test

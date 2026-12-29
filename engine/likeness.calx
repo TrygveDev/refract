@@ -546,6 +546,13 @@ impl Likeness {
         self.most = most
         self.refused = self.looks.is_empty() and not later
         self.anew = true
+        self.fits()
+    }
+
+    // Sheets that some mob has none among are another Refract's, which a server that was updated in place may still have. The client gets the stand-ins then.
+    fn fits(mut self) {
+        let all = self.sheets.len()
+        if self.looks.any(|l| l.layers.any(|one| one.shape >= all)) { self.sheets = [] }
     }
 
     /// What the host has read of the sheets (`sheets_message`).
@@ -556,6 +563,7 @@ impl Likeness {
         self.leave()
         self.sheets = sheets
         self.anew = true
+        self.fits()
     }
 
     // Notes what is there of each mob, before what says so is another.

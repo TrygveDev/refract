@@ -508,6 +508,14 @@ impl Recipe {
         return out
     }
 
+    /// A number that is another one as soon as a piece is, or where a sheet is in them.
+    pub fn mark(self) -> u32 {
+        var text = String()
+        for p in self.pieces { text.push_str("{p.len} {p.crc} ") }
+        for (piece, at, len) in self.sheets() { text.push_str("{piece} {at} {len} ") }
+        return crc32(text.to_bytes())
+    }
+
     /// Whether `bytes` are piece `at` of the source, or why not.
     pub fn is_piece(self, at: usize, bytes: List<u8>) ! Error {
         let p = self.pieces[at]

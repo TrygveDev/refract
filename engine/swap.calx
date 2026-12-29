@@ -1,0 +1,105 @@
+/// What a Refract does with what another one has left in the server.
+///
+/// Calcite hands on what a plugin keeps in memory when the server restarts in place or loads the plugin again, and goes on serving its packs. That is meant for the
+/// same Refract. An owner who puts a newer file in the place of an older one and restarts has another there, and to that one it says something else: which sheet is
+/// which mob's, which block a pack shows as which, which pack a number means and what is in a pack that is served all differ from build to build. So what another one
+/// left is thrown away, its packs too, and everything begins as after a stop.
+///
+/// Builds are told apart by what they carry (`build_mark`). Two of one version can differ, as those that are tried before a release do.
+///
+/// Refract up to 0.4.0 doesn't look whose it is. It keeps and serves under other names, so that an owner who goes back to it has one that finds nothing of ours.
+module swap
+
+import lookups
+import refract.{VERSION}
+import textures.looking
+import textures.looks
+import textures.recipe.{recipe}
+import textures.sounds
+
+/// What this needs of the server.
+pub interface Host {
+    fn recall(self, name: String) -> List<u8>
+    fn remember(mut self, name: String, what: List<u8>)
+    /// Throws away what this or an older Refract keeps under `name`, if there is something.
+    fn forget(mut self, name: String)
+    /// Takes back every pack that is served.
+    fn withdraw_all(mut self)
+}
+
+/// Where the mark of the one that keeps the rest is.
+const BUILD: str = "build"
+
+/// The names under which a Refract since 0.3.0 has kept something that says more to itself than to another one. Two jobs have more of them, each with a number.
+const NAMES: [str; 14] = ["clouds", "joined", "joined jobs", "joined_last_time", "lost packets", "sheets", "sheets so far", "sheets waiting", "sounds", "textures waiting", "theirs index", "theirs work", "turns", "unsigned chat"]
+
+fn names() -> List<String> {
+    var out = NAMES.to_list().map(|n| String(n))
+    out.extend(looking.all_names())
+    out.extend(lookups.all_names())
+    return out
+}
+
+/// What tells this build from every other that keeps something else or makes other packs.
+pub fn build_mark() -> String { return "{VERSION} {looks.data_mark()} {sounds.data_mark()} {recipe().mark()}" }
+
+/// The plugin has been loaded, and nothing has been read of what is kept. True if that was left by another build than the one with `mark`, or if there was nothing.
+pub fn begin<H: Host>(h: mut H, mark: String) -> bool {
+    if h.recall(String(BUILD)) == mark.to_bytes() { return false }
+    for name in names() { h.forget(name) }
+    h.withdraw_all()
+    h.remember(String(BUILD), mark.to_bytes())
+    return true
+}
+
+struct Made {
+    kept: Map<String, List<u8>> = Map<String, List<u8>>()
+    packs: List<String> = List<String>()
+}
+
+impl Host for Made {
+    fn recall(self, name: String) -> List<u8> { return self.kept.find(name)?.copy() ?? [] }
+
+    fn remember(mut self, name: String, what: List<u8>) { self.kept.insert(name.copy(), what.copy()) }
+
+    fn forget(mut self, name: String) { _ = self.kept.remove(name) }
+
+    fn withdraw_all(mut self) { self.packs.clear() }
+}
+
+// A server on which another Refract has played: it has some sheets, a pack that is served, and the answers of its jobs.
+fn played_on() -> Made {
+    var h = Made { packs: [String("765"), String("sounds.765"), String("763.0a1b")] }
+    for name in ["sheets", "joined jobs", "theirs", "theirs 0", "theirs 63", "textures waiting"] { h.remember(String(name), [1, 2, 3]) }
+    return h
+}
+
+@test
+fn what_an_older_one_left_is_thrown_away() {
+    // 0.4.0 left no mark.
+    var h = played_on()
+    assert(begin(mut h, String("ours")))
+    assert(h.packs.is_empty() and h.kept.len() == 1usize)
+    // And one that did.
+    h = played_on()
+    h.remember(String(BUILD), String("0.5.0 1 2 3").to_bytes())
+    assert(begin(mut h, String("0.5.0 1 2 4")))
+    assert(h.packs.is_empty() and h.recall(String("sheets")).is_empty() and h.recall(String("theirs 63")).is_empty())
+}
+
+@test
+fn the_same_one_goes_on_with_what_it_has() {
+    var h = Made {}
+    assert(begin(mut h, build_mark()))
+    h.remember(String("sheets"), [1, 2, 3])
+    h.packs.push(String("textures.765"))
+    assert(not begin(mut h, build_mark()))
+    assert(h.recall(String("sheets")) == [1, 2, 3] and h.packs.len() == 1usize)
+}
+
+@test
+fn a_build_is_known_by_what_it_carries() {
+    let parts = build_mark().split(" ")
+    assert(parts.len() == 4usize and parts[0] == VERSION)
+    assert(parts[1] != parts[2] and parts[2] != parts[3])
+}

@@ -21,6 +21,7 @@ import refract.textures.gathering
 import std.nbt.{Tag}
 import textures
 import joined
+import kept.{clear_others}
 import lost
 import sheets
 import skins
@@ -55,6 +56,7 @@ fn load(ctx: u64) -> i32 {
     }
     say_global(g, LOG_LEVEL_INFO, settings.told())
     // So are the textures: without them, older clients see the usual stand-ins.
+    clear_others(g)
     turns.begin(g)
     clouds.settle(g, settings)
     if let err(e) = textures.start(g, settings) {
