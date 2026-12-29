@@ -33,11 +33,11 @@ We skip the states the game works out itself. We leave out digging time because 
 | 1.18 to 1.18.2 | 1225 | 67 | 3 | 16 | 0 | 32 | 85 |
 | 1.17 to 1.17.1 | 1224 | 68 | 3 | 16 | 0 | 32 | 86 |
 | 1.16.2 to 1.16.5 | 1172 | 118 | 25 | 39 | 0 | 52 | 138 |
-| 1.16 to 1.16.1 | 1163 | 118 | 25 | 39 | 0 | 61 | 147 |
-| 1.15 to 1.15.2 | 1113 | 161 | 25 | 39 | 0 | 61 | 197 |
-| 1.14 to 1.14.4 | 1113 | 162 | 24 | 39 | 0 | 62 | 197 |
-| 1.13.1 to 1.13.2 | 1070 | 206 | 23 | 48 | 1 | 90 | 240 |
-| 1.13 | 1065 | 206 | 23 | 48 | 1 | 90 | 245 |
+| 1.16 to 1.16.1 | 1162 | 118 | 25 | 39 | 0 | 62 | 148 |
+| 1.15 to 1.15.2 | 1112 | 161 | 25 | 39 | 0 | 62 | 198 |
+| 1.14 to 1.14.4 | 1112 | 162 | 24 | 39 | 0 | 63 | 198 |
+| 1.13.1 to 1.13.2 | 1069 | 206 | 23 | 48 | 1 | 91 | 241 |
+| 1.13 | 1064 | 206 | 23 | 48 | 1 | 91 | 246 |
 | 1.11 to 1.12.2 | 1008 | 227 | 21 | 48 | 1 | 105 | 302 |
 | 1.10 to 1.10.2 | 997 | 244 | 21 | 48 | 1 | 106 | 313 |
 | 1.9 to 1.9.4 | 989 | 245 | 21 | 48 | 1 | 107 | 320 |
@@ -53,8 +53,8 @@ For newer blocks, Refract shows a block your version knows. We call it a stand-i
 | Versions | Its own | of them only the outline | Newer | of them only the outline |
 |---|---:|---:|---:|---:|
 | 1.16.2 to 1.16.5 | 5 | 5 | 134 | 38 |
-| 1.14 to 1.15.2 | 21 | 21 | 177 | 72 |
-| 1.13 to 1.13.2 | 26 | 9 | 215 | 89 |
+| 1.14 to 1.15.2 | 22 | 21 | 177 | 72 |
+| 1.13 to 1.13.2 | 27 | 9 | 215 | 89 |
 | 1.9 to 1.12.2 | 24 | 14 | 279 | 136 |
 | 1.8 to 1.8.9 | 69 | 39 | 314 | 148 |
 
@@ -81,13 +81,13 @@ using the world generation files for the newest version (`tools/blocks/met.json`
 | `bamboo` | – | – | `tripwire`: not solid, outline | `oak_sapling`: not solid, outline | `sugar_cane`: not solid, outline |
 | `spore_blossom` | `sugar_cane`: outline | `sugar_cane`: outline | `sugar_cane`: outline | `sugar_cane`: outline | `pink_tulip`: outline |
 | `pale_oak_sapling` | – | `sugar_cane`: outline | `sugar_cane`: outline | – | – |
+| `chorus_plant` | – | *itself*: form, outline | *itself*: form, outline | *itself*: form, outline | `purple_terracotta`: form, outline |
 | `weeping_vines` | – | `vine`: outline | `vine`: outline | `vine`: outline | `vine`: outline |
 | `twisting_vines_plant` | – | `vine`: outline | `vine`: outline | `vine`: outline | `vine`: outline |
-| `chorus_plant` | – | – | – | *itself*: form, outline | `purple_terracotta`: form, outline |
 | `poppy` | – | – | – | – | *itself*: outline |
 | `dandelion` | – | – | – | – | *itself*: outline |
 | `sweet_berry_bush` | – | – | `sugar_cane`: outline | `sugar_cane`: outline | `rose_bush`: outline |
-| `sulfur_spike` | `sandstone_wall`: form, outline | `sandstone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
+| `sulfur_spike` | `red_sandstone_wall`: form, outline | `red_sandstone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
 | `pink_petals` | `tripwire`: outline | `tripwire`: outline | `tripwire`: outline | `oak_sapling`: outline | `pink_tulip`: outline |
 | `lily_pad` | – | – | – | – | *itself*: form, outline |
 | `lily_of_the_valley` | – | – | `spruce_sapling`: outline | `oak_sapling`: outline | `white_tulip`: outline |
@@ -121,12 +121,12 @@ using the world generation files for the newest version (`tools/blocks/met.json`
 | `torchflower` | `carrots`: outline | `potatoes`: outline | `carrots`: outline | `oak_sapling`: outline | `orange_tulip`: outline |
 | `torchflower_crop` | `potatoes`: outline | `carrots`: outline | `potatoes`: outline | `potatoes`: outline | `carrots`: outline |
 | `pitcher_crop` | `tripwire`: not solid, outline | `tripwire`: not solid, outline | `tripwire`: not solid, outline | `oak_sapling`: not solid, outline | `air`: not solid, outline |
-| `icicle` | `diorite_wall`: form, outline | `diorite_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
+| `icicle` | `red_nether_brick_wall`: form, outline | `red_nether_brick_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
 | `cave_vines_plant` | `twisting_vines`: outline | `vine`: outline | `vine`: outline | `vine`: outline | `rose_bush`: outline |
 | `wither_rose` | – | – | `potatoes`: outline | `acacia_sapling`: outline | `dead_bush`: outline |
 | `tall_seagrass` | – | – | – | `water`: outline | `water`: outline |
 | `vine` | *itself*: outline | *itself*: outline | *itself*: outline | – | *itself*: outline |
-| `pointed_dripstone` | `granite_wall`: form, outline | `granite_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
+| `pointed_dripstone` | `end_stone_brick_wall`: form, outline | `end_stone_brick_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
 | `sea_pickle` | – | – | – | `water`: form, outline | `water`: form, outline |
 | `nether_sprouts` | – | `potatoes`: outline | `carrots`: outline | `light_weighted_pressure_plate`: outline | `blue_orchid`: outline |
 | `kelp` | – | – | – | `water`: outline | `water`: outline |
@@ -193,10 +193,10 @@ You may stand or stop a little to one side of where the server puts you. If the 
 | 1.8 to 1.19.2 | `piglin_head`, `piglin_wall_head` |
 | 1.8 to 1.18.2 | `mud` |
 | 1.8 to 1.16.5 | `candle_cake`, `*_candle_cake` (16), `pointed_dripstone`, `azalea`, `flowering_azalea`, `big_dripleaf` |
-| 1.8 to 1.16.1 | `iron_chain`, `copper_chain` (8) |
+| 1.8 to 1.16.1 | `iron_chain`, `copper_chain` (8), `chorus_plant` |
 | 1.8 to 1.14.4 | `honey_block` |
 | 1.8 to 1.13.2 | `*_bed` (16), `cauldron`, `water_cauldron`, `lava_cauldron`, `powder_snow_cauldron`, `scaffolding`, `grindstone`, `lectern`, `stonecutter`, `bell`, `campfire`, `soul_campfire`, `composter` |
-| 1.8 to 1.12.2 | `piston_head`, `brewing_stand`, `end_portal_frame`, `anvil`, `chipped_anvil`, `damaged_anvil`, `hopper`, `chorus_plant`, `turtle_egg`, `sea_pickle`, `conduit` |
+| 1.8 to 1.12.2 | `piston_head`, `brewing_stand`, `end_portal_frame`, `anvil`, `chipped_anvil`, `damaged_anvil`, `hopper`, `turtle_egg`, `sea_pickle`, `conduit` |
 | 1.9 to 1.12.2 | `amethyst_cluster`, `large_amethyst_bud`, `medium_amethyst_bud` |
 | 1.9 to 1.10.2 | `cocoa` |
 | 1.8 to 1.9.4 | `farmland` |
@@ -230,13 +230,13 @@ The area you can aim at differs. A click near the edge can hit something else.
 | 1.9 to 1.16.5 | `powder_snow` |
 | 1.14 to 1.16.5 | `moss_carpet` |
 | 1.13 to 1.16.5 | `small_dripleaf` |
-| 1.8 to 1.16.1 | `iron_chain`, `copper_chain` (8) |
+| 1.8 to 1.16.1 | `iron_chain`, `copper_chain` (8), `chorus_plant` |
 | 1.8 to 1.15.2 | `*_wall` (37), `fire`, `soul_fire`, `nether_sprouts`, `weeping_vines`, `weeping_vines_plant`, `twisting_vines`, `twisting_vines_plant`, `warped_fungus`, `crimson_fungus`, `warped_roots`, `crimson_roots` |
 | 1.13 to 1.15.2 | `pale_oak_sapling` |
 | 1.8 to 1.8.9, 1.13 to 1.15.2 | `redstone_wire` |
 | 1.8 to 1.13.2 | `*_bed` (16), `cornflower`, `wither_rose`, `lily_of_the_valley`, `cauldron`, `water_cauldron`, `lava_cauldron`, `powder_snow_cauldron`, `bamboo`, `scaffolding`, `grindstone`, `lectern`, `stonecutter`, `bell`, `lantern`, `soul_lantern`, `copper_lantern` (8), `campfire`, `soul_campfire`, `sweet_berry_bush`, `composter`, `bamboo_sapling` |
 | 1.8 to 1.13 | `dead_tube_coral`, `dead_brain_coral`, `dead_bubble_coral`, `dead_fire_coral`, `dead_horn_coral` |
-| 1.8 to 1.12.2 | `*_button` (13), `seagrass`, `tall_seagrass`, `piston_head`, `moving_piston`, `lever`, `stone_button`, `cactus`, `attached_pumpkin_stem`, `attached_melon_stem`, `pumpkin_stem`, `melon_stem`, `brewing_stand`, `end_portal_frame`, `anvil`, `chipped_anvil`, `damaged_anvil`, `hopper`, `chorus_plant`, `kelp`, `kelp_plant`, `turtle_egg`, `tube_coral`, `brain_coral`, `bubble_coral`, `fire_coral`, `horn_coral`, `dead_tube_coral_fan`, `dead_brain_coral_fan`, `dead_bubble_coral_fan`, `dead_fire_coral_fan`, `dead_horn_coral_fan`, `tube_coral_fan`, `brain_coral_fan`, `bubble_coral_fan`, `fire_coral_fan`, `horn_coral_fan`, `dead_tube_coral_wall_fan`, `dead_brain_coral_wall_fan`, `dead_bubble_coral_wall_fan`, `dead_fire_coral_wall_fan`, `dead_horn_coral_wall_fan`, `tube_coral_wall_fan`, `brain_coral_wall_fan`, `bubble_coral_wall_fan`, `fire_coral_wall_fan`, `horn_coral_wall_fan`, `sea_pickle`, `conduit`, `polished_blackstone_button` |
+| 1.8 to 1.12.2 | `*_button` (13), `seagrass`, `tall_seagrass`, `piston_head`, `moving_piston`, `lever`, `stone_button`, `cactus`, `attached_pumpkin_stem`, `attached_melon_stem`, `pumpkin_stem`, `melon_stem`, `brewing_stand`, `end_portal_frame`, `anvil`, `chipped_anvil`, `damaged_anvil`, `hopper`, `kelp`, `kelp_plant`, `turtle_egg`, `tube_coral`, `brain_coral`, `bubble_coral`, `fire_coral`, `horn_coral`, `dead_tube_coral_fan`, `dead_brain_coral_fan`, `dead_bubble_coral_fan`, `dead_fire_coral_fan`, `dead_horn_coral_fan`, `tube_coral_fan`, `brain_coral_fan`, `bubble_coral_fan`, `fire_coral_fan`, `horn_coral_fan`, `dead_tube_coral_wall_fan`, `dead_brain_coral_wall_fan`, `dead_bubble_coral_wall_fan`, `dead_fire_coral_wall_fan`, `dead_horn_coral_wall_fan`, `tube_coral_wall_fan`, `brain_coral_wall_fan`, `bubble_coral_wall_fan`, `fire_coral_wall_fan`, `horn_coral_wall_fan`, `sea_pickle`, `conduit`, `polished_blackstone_button` |
 | 1.8 to 1.10.2 | `dandelion`, `poppy`, `blue_orchid`, `allium`, `azure_bluet`, `*_tulip` (4), `oxeye_daisy` |
 | 1.9 to 1.10.2 | `cocoa` |
 | 1.9 to 1.9.4 | `muddy_mangrove_roots`, `soul_soil`, `bamboo_mosaic`, `bamboo_mosaic_slab`, `warped_planks`, `warped_slab` |
