@@ -110,8 +110,8 @@ export function partsOfLine (jar, line) {
   return found.map(p => Array.isArray(p) ? p.map(whole) : whole(p))
 }
 
-// Up to 1.12.2 a model is named without its folder there.
-const whole = ({ model, ...turned }) => ({ model: model.replace(/^(\w+:)?/, '$1block/'), ...turned })
+/** A model with its folder: up to 1.12.2 a blockstates file names it without. */
+export const whole = ({ model, ...turned }) => ({ model: model.replace(/^(\w+:)?/, '$1block/'), ...turned })
 
 /**
  * What draws `state` of `oldStates` where it is the stand-in of state `id` of the newest game. A block that looks at the ones beside it before it
