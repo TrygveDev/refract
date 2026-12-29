@@ -37,7 +37,8 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.9 to 1.19.3, a block inside a sulfur cube faces backward** and stays in the center when the cube falls over.
 - **On 1.9 to 1.13.2, familiar blocks no longer flash as different blocks when the pack loads during play.** The first players to join after a server started could briefly see an oak door as a warped door.
 - **On 1.19 to 1.21.4, the outline of carrots, potatoes and nether wart matches their growth with the pack.** It used to sit up to three pixels too low, so a click near the top could miss. Through 1.21.1, pale moss blocks now take a moment to dig instead of breaking in one click.
-- **On 1.14 to 1.19.2, the pack includes every newer sound except music discs and a few long tracks.** Plugins and commands can now play the ones that were missing, such as the hum of a trial spawner. The download grows by up to 2 MB, once.
+- **On 1.9 to 1.19.2, the pack includes every newer sound except music discs and a few long tracks.** Plugins and commands can now play the ones that were missing, such as the hum of a trial spawner. The download grows by up to 3 MB, once.
+- **On 1.20.2 and older, your server's own pack can be up to 13 MB if every version is to hear the newer sounds.** It was 14 MB. If yours is larger, the server log says which versions go without and what you can do.
 - **On 1.17 to 1.19.3, worn copper armor looks like copper with the pack.** Previously you saw leather dyed to match. Your own copper boots still look like iron.
 - **On 1.17 to 1.21.8, icicles have their own shape.** You used to see dripstone.
 - **On 1.19.4 to 1.21.8, the pack shows falling icicles and sulfur spikes with their own shapes.** For sulfur spikes this also applies through 26.1.2. Both used to look like dripstone as they fell.
