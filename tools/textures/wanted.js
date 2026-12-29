@@ -20,6 +20,10 @@ export function wanted (jar, facts, down, up, idle, turn = part => part) {
   return out
 }
 
+// The pillow of a bed that somebody sleeps in. The game lays a sleeper, and turns the eyes of a player, the way the bed under them faces, and asks only a bed
+// of its own for that (`LivingEntity.getBedOrientation`): on anything else they lie crosswise beside it. So that half stays the bed it goes as without the pack.
+const sleptOn = props => props.part === 'head' && props.occupied === 'true'
+
 /** What `wanted` gives for one block, whatever the version has of it. */
 export function looked (jar, block, facts, idle, turn = part => part) {
   const definition = jar.json(`blockstates/${block.name}.json`)
@@ -27,6 +31,7 @@ export function looked (jar, block, facts, idle, turn = part => part) {
   const still = idle(own.class)
   const looks = new Map()
   for (const [id, props] of states(block)) {
+    if (sleptOn(props)) continue
     const parts = partsOf(definition, props).map(p => Array.isArray(p) ? p.map(turn) : turn(p))
     const is = own.at(id - block.minStateId)
     const wet = wetness(block, props)
