@@ -31,7 +31,8 @@ Before the next release, move those details into its release files. Remove each 
 - **On 1.13 to 1.15.2, the pack shows weeping and twisting vines with their own textures.** You can also climb cave vines. On 1.14 to 1.16.5, dry dripstone and sulfur spikes have their own shape where you used to see walls. Sulfur spikes also have their own shape on 1.17 to 1.18.2.
 - **On 1.13 to 1.19.3, newer plants, crystals and lantern rings look equally bright from both sides with the pack.** One of the two planes used to be a third darker.
 - **On stable Calcite 1.0, newer light sources give the right amount of light on 1.14 to 1.20.2.** Examples include candles, glow berries and an old copper bulb. Previously they looked as bright as a torch or stayed dark until you returned.
-- **On 1.19.4 to 1.21.8, mannequin names and the line beneath them sit where they do in the newest game.** On 1.8 to 1.21.8, a name set to appear only when you aim at the mannequin now follows that rule.
+- **On 1.9 to 1.21.8, mannequin names and the line beneath them sit where they do in the newest game.** The line used to be missing through 1.19.3. On 1.8 to 1.21.8, a name set to appear only when you aim at the mannequin now follows that rule.
+- **On 1.9 to 1.19.3, a click area from a plugin works while it rides a mob or a player.** Nothing happened when you clicked one there. Texts and items stacked on something a mob carries now move with it. They used to hang in the air.
 - **On 1.8 to 1.21.8, mannequins wear the skin of the player they are named after.** If the server has only a name or UUID, Refract requests the skin from Mojang as a newer game would.
 - **On 1.19.4 to 1.20.2, the pack shows copper bulbs and exposed copper bulbs both lit and unlit.** You used to see redstone lamps.
 - **On 1.9 to 1.19.3, a block inside a sulfur cube faces backward** and stays in the center when the cube falls over.
@@ -46,6 +47,8 @@ Before the next release, move those details into its release files. Remove each 
 - **With the pack, hanging signs show the right wood for pale oak and poplar on 1.19.4 and cherry on 1.19.3.** Signs hanging on walls keep their text visible from ten blocks away.
 - **On 1.19.3 to 26.2, you bump into a shelf mushroom with the pack.** You used to walk right through it. Clicks also hit it more often. Through 1.20.2, an oxidized copper trapdoor now opens as soon as you click it.
 - **On 1.19.3 to 26.2, a shelf mushroom is there as soon as you place it, with the pack.** It used to appear after the server responded, and a torch in your off hand swung first.
+- **On 1.19.4 to 1.21.4, cactus flowers, dry grass, firefly bushes and pale hanging moss are there as soon as you place them, with the pack.** They used to appear after the server responded, and a torch in your off hand swung first.
+- **On 1.19.4 to 1.21.5, a dried ghast is the size you see and a copper golem statue shows cracks as you mine it, with the pack.** You used to bump into the air around the ghast.
 - **On 1.13 to 26.2, you lie the right way in a straw bed with the pack.** You used to lie across it with your head on the ground, and always looked south. While somebody sleeps in one, the half under their head is a yellow bed.
 - **On 1.20.3 to 26.2, a click on a straw bed no longer opens and shuts a trapdoor for a moment with the pack.** You also break the bed as fast as you should.
 - **You hear and see it when you break a dried ghast through 1.21.5, resin through 1.21.3, a decorated pot through 1.19.3 or an azalea through 1.16.5.** They used to vanish without a sound or a crumb. A pot you break by hand no longer sounds like one a tool smashes.

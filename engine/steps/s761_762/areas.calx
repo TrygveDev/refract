@@ -5,23 +5,47 @@
 /// (`serverbound.UseEntity`). A falling block is told to stay in the air. 1.8 to 1.9.4 can't tell it that, and there it
 /// rides a stand of its own.
 ///
-/// An area that rides a mob or a player isn't there for a click. For the server it is on top of who carries it. An older
-/// client has it lower, over their head, and there it would take every blow meant for them, and every click of a
-/// player who carries one.
+/// An area that rides a mob or a player is on top of them for the server. An older client has a rider lower, over their
+/// head, and there it would take every blow meant for them, and every click of a player who carries one. So what it is made
+/// of rides the area's stand by way of potion clouds, which have nothing to draw without a radius, can't be hit and lift by
+/// three eighths of a block each. That is never more than a fifth of a block off. 1.8 has no clouds, and there such an area
+/// isn't there for a click.
 module steps.s761_762.areas
 
 import step.{Ctx}
-import steps.s761_762.area.{Offset, Sort, Tile, tiles}
+import steps.s761_762.area.{Offset, Sort, Tile, column, tiles}
 import steps.s761_762.display.{Placed, Shown, add}
 import steps.s761_762.stands.{FLAGS, INVISIBLE, destroy, line, put, ride, stand, teleported}
 import steps.s761_762.store.{FALLING_BLOCK, Store}
 import types.v120
-import wire.{Uuid, Writer}
+import wire.{MAX_STRING, Uuid, Writer}
 
 /// 1.19.4's entity types (registry reports).
 pub const INTERACTION: i32 = 52
 const BAT: i32 = 5
 const SILVERFISH: i32 = 85
+const SLIME: i32 = 88
+const CLOUD: i32 = 1
+
+/// On how many clouds an area is that rides a mob, a digit for each of 1.19.4's entity types: they take it from where a rider is up to 1.19.3 (`Entity.getPassengersRidingOffset`, 1.19.3 jar)
+/// to where one is now (`EntityType.Builder.passengerAttachments`, 26.4.1 jar), as near as they can.
+///
+/// - One: most, and a player.
+/// - None: allay, axolotl, bee, cat, chicken, cod, dolphin, endermite, fox, frog, goat, magma cube, ocelot, parrot, phantom, pufferfish, ravager, salmon, silverfish, slime, tadpole, tropical
+///   fish, vex, wolf, zombie horse, and all minecarts.
+/// - Two: boat, camel, boat with a chest, elder guardian, enderman, husk, iron golem, sniffer, witch, wither, wither skeleton, zombie villager.
+/// - Three: ghast, warden. And eight: giant.
+const LIFTS: str = "0111010112201200001101111211120111111100038110110121121111111101011011001111110100111011012110111110110110101113222101102111"
+
+/// The first client with potion clouds, 1.9.
+const CLOUDS: i32 = 107
+
+/// The team of the slimes, as `s340_393.sidebar.FIGURES` has such names begin, whom nobody touches: its modes, and a colour that is none.
+const TEAM: str = "rf.area"
+const CREATE: u8 = 0
+const JOIN: u8 = 3
+const LEAVE: u8 = 4
+const NO_COLOUR: i32 = 21
 
 /// The first state of `moving_piston` in 1.19.4 (block report). No game draws it for a falling block
 /// (`FallingBlockRenderer` draws `RenderShape.MODEL` alone), and it is never where the area is: the client takes a block
@@ -36,21 +60,35 @@ const FLOATS: i32 = 210
 const SILENT: u8 = 4
 const NO_GRAVITY: u8 = 5
 const BAT_FLAGS: u8 = 16
+/// `Slime`'s size and `AreaEffectCloud`'s radius (1.19.3 jar).
+const CUBE_SIZE: u8 = 16
+const RADIUS: u8 = 8
+
+/// How many clouds are to be below an area that rides an entity of type `kind`.
+pub fn lift(kind: i32) -> u8 {
+    let all = LIFTS.to_bytes()
+    return if kind >= 0 and usize.wrap(kind) < all.len() { all[usize.wrap(kind)] - 48 } else { 1 }
+}
 
 /// Brings what the client can click in line with area `shown`.
 pub fn area(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown) ! Error {
     let (width, height) = shown.size
+    if let vehicle = ctx.store.displays.root(shown) {
+        if ctx.words.client >= CLOUDS {
+            try carried(mut ctx, entity, mut shown, vehicle)
+            return
+        }
+    }
+    if shown.carrier != none { drop(mut ctx, mut shown) }
     let wanted = if ctx.store.displays.rests(shown) { tiles(width, height, ctx.words.client < FLOATS) } else { List<Tile>() }
     var same = wanted.len() == shown.tiles.len()
     if same and not wanted.is_empty() { same = wanted[0].sort == shown.tiles[0].sort }
-    if not same {
-        let gone = cleared(mut ctx, mut shown)
-        if not gone.is_empty() { destroy(mut ctx, gone) }
-    }
+    let falls = ctx.words.client < FLOATS
+    if not same { drop(mut ctx, mut shown) }
     for (i, tile) in wanted.enumerate() {
         let at = add(shown.at, tile.at)
         if not same {
-            shown.tiles.push(try placed(mut ctx, shown.uuid, i, tile, at))
+            shown.tiles.push(try placed(mut ctx, shown.uuid, i, tile, at, falls))
         } else if shown.tiles[i].at != at {
             teleported(mut ctx, shown.tiles[i].under ?? shown.tiles[i].id, at)
             shown.tiles[i].at = at
@@ -59,25 +97,69 @@ pub fn area(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown) ! Error {
     }
 }
 
+// The same for one that rides `vehicle`. From then on all of it goes along by itself.
+fn carried(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown, vehicle: i32) ! Error {
+    let (width, height) = shown.size
+    let wanted = column(width, height)
+    var same = shown.carrier == some(vehicle) and wanted.len() == shown.tiles.len()
+    if same and not wanted.is_empty() { same = wanted[0].sort == shown.tiles[0].sort }
+    if same { return }
+    drop(mut ctx, mut shown)
+    shown.carrier = some(vehicle)
+    if wanted.is_empty() { return }
+    var chain = List<i32>()
+    for i in 0..i32(ctx.store.displays.lifts.get(vehicle) ?? 1) {
+        let id = ctx.store.displays.id()
+        try put(mut ctx, id, Uuid { most: shown.uuid.most ^ i64(-1 - i), least: ~shown.uuid.least }, CLOUD, shown.at)
+        var w = Writer.new()
+        w.varint(id)
+        w.u8(RADIUS)
+        w.varint(v120.S_FLOAT)
+        w.f32(0.0f32)
+        w.u8(v120.END)
+        ctx.to_client("entity_metadata", w)
+        chain.push(id)
+    }
+    shown.clouds = chain.copy()
+    for (i, tile) in wanted.enumerate() {
+        let it = try placed(mut ctx, shown.uuid, i, tile, add(shown.at, tile.at), false)
+        ctx.store.displays.tiles.insert(it.id, (entity, tile.at))
+        chain.push(it.id)
+        shown.tiles.push(it)
+    }
+    for i in 1usize..chain.len() { ride(mut ctx, chain[i - 1usize], [chain[i]]) }
+}
+
+fn drop(ctx: mut Ctx<Store>, shown: mut Shown) {
+    let gone = cleared(mut ctx, mut shown)
+    if not gone.is_empty() { destroy(mut ctx, gone) }
+}
+
 /// Forgets what area `shown` is made of. Returns the IDs the client still has.
 pub fn cleared(ctx: mut Ctx<Store>, shown: mut Shown) -> List<i32> {
-    var gone = List<i32>()
-    for it in shown.tiles {
+    var gone = shown.clouds.copy()
+    for (i, it) in shown.tiles.enumerate() {
         _ = ctx.store.displays.tiles.remove(it.id)
         gone.push(it.id)
         if let under = it.under { gone.push(under) }
+        if let Sort.Slime(_) = it.sort { team(mut ctx, LEAVE, named(shown.uuid, i)) }
     }
     shown.tiles = []
+    shown.clouds = []
+    shown.carrier = none
     return gone
 }
 
-fn placed(ctx: mut Ctx<Store>, whose: Uuid, i: usize, tile: Tile, at: Offset) -> Placed ! Error {
-    let nth = i64.wrap(i) * 2 + 1
-    let uuid = Uuid { most: whose.most ^ nth, least: ~whose.least }
+// The UUID of the thing number `i` of area `whose`. The stand it rides has another.
+fn named(whose: Uuid, i: usize) -> Uuid { return Uuid { most: whose.most ^ (i64.wrap(i) * 2 + 1), least: ~whose.least } }
+
+// A thing of an area, which `falls` unless it rides something.
+fn placed(ctx: mut Ctx<Store>, whose: Uuid, i: usize, tile: Tile, at: Offset, falls: bool) -> Placed ! Error {
+    let uuid = named(whose, i)
     var under: i32? = none
-    if tile.sort == Sort.Cube and ctx.words.client < FLOATS {
+    if tile.sort == Sort.Cube and falls {
         let id = ctx.store.displays.id()
-        try stand(mut ctx, id, Uuid { most: whose.most ^ (nth + 1), least: ~whose.least }, at)
+        try stand(mut ctx, id, Uuid { most: whose.most ^ (i64.wrap(i) * 2 + 2), least: ~whose.least }, at)
         line(mut ctx, id, "", true)
         under = some(id)
     }
@@ -89,6 +171,10 @@ fn placed(ctx: mut Ctx<Store>, whose: Uuid, i: usize, tile: Tile, at: Offset) ->
         },
         Sort.Bat => { try put(mut ctx, id, uuid, BAT, at) },
         Sort.Silverfish => { try put(mut ctx, id, uuid, SILVERFISH, at) },
+        Sort.Slime(_) => {
+            team(mut ctx, JOIN, uuid)
+            try put(mut ctx, id, uuid, SLIME, at)
+        },
     }
     unseen(mut ctx, id, tile.sort)
     if let it = under { ride(mut ctx, it, [id]) }
@@ -113,6 +199,31 @@ fn unseen(ctx: mut Ctx<Store>, id: i32, sort: Sort) {
         w.varint(v120.S_BYTE)
         w.u8(0)
     }
+    if let Sort.Slime(size) = sort {
+        w.u8(CUBE_SIZE)
+        w.varint(v120.S_INT)
+        w.varint(size)
+    }
     w.u8(v120.END)
     ctx.to_client("entity_metadata", w)
+}
+
+// Has the slime with this UUID join the team that pushes nobody, or leave it. The game keeps its teams when the player goes to another world.
+fn team(ctx: mut Ctx<Store>, mode: u8, uuid: Uuid) {
+    let first = not ctx.store.displays.teamed
+    ctx.store.displays.teamed = true
+    var w = Writer.new()
+    w.string(TEAM, MAX_STRING)
+    w.u8(if first { CREATE } else { mode })
+    if first {
+        w.string("\"\"", MAX_STRING)
+        w.u8(0)
+        w.string("always", MAX_STRING)
+        w.string("never", MAX_STRING)
+        w.varint(NO_COLOUR)
+        for _ in 0..2 { w.string("\"\"", MAX_STRING) }
+    }
+    w.varint(1)
+    w.string(uuid.hyphenated(), MAX_STRING)
+    ctx.to_client("teams", w)
 }

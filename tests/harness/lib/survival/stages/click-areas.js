@@ -7,6 +7,8 @@ import { seats } from './riders.js'
 
 /** How wide and high what an area is made of is for a game before 1.19.4, by its name without case and underscores. */
 const SIZES = { fallingblock: [0.98, 0.98], fallingsand: [0.98, 0.98], fallingobjects: [0.98, 0.98], bat: [0.5, 0.9], silverfish: [0.4, 0.3] }
+/** How high what carries one is up to 1.19.3, by the same names. Who rides sits at three quarters of that, and a silverfish a tenth of a block higher. The stands are markers, without a height. */
+const HIGH = { cow: 1.4, entitycow: 1.4, chicken: 0.7, entitychicken: 0.7, areaeffectcloud: 0.5 }
 const EYE = 1.62
 
 /** How far along the line from `from` to `to` the box is `wide` and `high` that stands at `at`, or null if the line misses it. */
@@ -39,9 +41,17 @@ export default {
     /** What an old client has that can be aimed at, with its place: what rides is where its mount is. */
     const targets = () => {
       const seated = seats(heard.since(start, /./))
+      const called = e => String(e.name).toLowerCase().replaceAll('_', '')
+      const place = (e, up = 0) => {
+        const mount = client.bot.entities[seated.get(e.id)]
+        if (!mount || up > 9) return e.position
+        const at = place(mount, up + 1)
+        const high = HIGH[called(mount)] ?? 0
+        return { x: at.x, y: at.y + high * 0.75 + (high && called(e) === 'silverfish' ? 0.1 : 0), z: at.z }
+      }
       return Object.values(client.bot.entities).flatMap(e => {
-        const size = SIZES[String(e.name).toLowerCase().replaceAll('_', '')]
-        const at = client.bot.entities[seated.get(e.id)]?.position ?? e.position
+        const size = SIZES[called(e)]
+        const at = size && place(e)
         return size ? [{ id: e.id, at: { x: at.x, y: at.y - client.lift, z: at.z }, size }] : []
       })
     }
@@ -137,6 +147,22 @@ export default {
       await server.order(`tp @e[tag=root] ${x + 1} ${y} ${z}`)
       await ctx.idle(300)
       await click('on a display that moved', { x: x + 1, y: y + 0.5, z })
+
+      // On a mob, where it is on top of it and never in front of it, and goes along. 1.8 has nothing there.
+      for (const [mob, width, height, top, body] of [['cow', 1, 1, 1.9, 0.7], ['chicken', 0.8, 0.3, 0.85, 0.35]]) {
+        await none()
+        await server.order(`summon ${mob} ${x} ${y} ${z} {Tags:["root"],NoAI:1b,Silent:1b,Passengers:[{id:"interaction",Tags:["area"],width:${width}f,height:${height}f}]}`)
+        await ctx.idle(300)
+        if (protocol < 107) {
+          if (targets().length) ctx.problem(`an area on a ${mob} can be aimed at`, lines())
+          continue
+        }
+        await click(`on a ${mob}`, { x, y: y + top, z })
+        if (old && aim({ x, y: y + body, z })) ctx.problem(`an area on a ${mob} takes what is meant for the ${mob}`, lines())
+        await server.order(`tp @e[tag=root] ${x + 1} ${y} ${z}`)
+        await ctx.idle(500)
+        await click(`on a ${mob} that moved`, { x: x + 1, y: y + top, z })
+      }
 
       // Somebody sits on it. The feet of who does are 0.6 below its top.
       await made('width:1f,height:1f')
