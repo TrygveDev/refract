@@ -15,7 +15,7 @@
     "setblock 10 -60 3 straw_bed[part=foot,facing=south]",
     "setblock 10 -60 4 straw_bed[part=head,facing=south]",
     "setblock 14 -60 5 straw_bed[part=foot,facing=north]",
-    "setblock 14 -60 4 straw_bed[part=head,facing=north]"
+    "setblock 14 -60 4 straw_bed[part=head,facing=north,occupied=true]"
   ],
   "steps": [
     { "stand": [2.5, 0, 1.5], "look": [2.5, 0.2, 5.0] }, { "wait": 1500 }, { "shot": "a straw bed" },
@@ -41,7 +41,7 @@
     { "stand": [12.6, 0, 2.6], "look": [14.5, 0.2, 5.0] }, { "wait": 1500 }, { "shot": "somebody asleep in it" },
     { "command": "time set midnight" }, { "command": "effect give {player} night_vision infinite 0 true" },
     { "stand": [2.5, 0, 2.2], "look": [2.5, 0.2, 4.6] }, { "wait": 1500 },
-    { "right": 80 }, { "wait": 1500 }, { "shot": "asleep" },
+    { "right": 80 }, { "wait": 1500 }, { "expect": "block 2 -60 5 straw_bed[occupied=true]" }, { "shot": "asleep" },
     { "key": "F5" }, { "wait": 800 }, { "shot": "asleep, seen from behind" }, { "key": "F5" }, { "key": "F5" }
   ]
 }
