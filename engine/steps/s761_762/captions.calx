@@ -60,8 +60,8 @@ enum Named {
     Either
 }
 
-/// The lowest line a cloud is near to: its name is a whole block above who carries it.
-const LOW: f64 = 0.8
+/// The lowest line a cloud is near to: its name is a whole block above where an older client has a rider.
+const LOW: f64 = 0.9
 
 // Whose names are to be the lines of a text for `client`, that `burns` or not and has its lowest line `lowest` high.
 fn named(client: i32, burns: bool, lowest: f64) -> Named {

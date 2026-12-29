@@ -15,7 +15,7 @@ const LIFTS = { areaeffectcloud: 0.375, evocationfangs: 0.6, evokerfangs: 0.6 }
 /** The numbers those games spawn them by that this program has no name for. */
 const THINGS = { 3: 'areaeffectcloud', 79: 'evokerfangs' }
 const CLOUD_NAME = 0.9
-const HIGHER = 0.45
+const HIGHER = 0.32
 /** How far a line over somebody may be off. 1.9 and 1.10 have no fangs, and room for a line in every three eighths of a block. */
 const offBy = protocol => protocol < 315 ? 0.26 : 0.14
 
