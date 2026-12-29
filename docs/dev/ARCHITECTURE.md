@@ -362,6 +362,9 @@ player whose [window](WHOLE_HEIGHT.md) moves, a few MiB. Calcite takes 8 MiB fro
 else for the client waits behind it, in its order (`engine/portions.calx`). Only a kick doesn't wait. While something is left, the engine asks for a turn of its own (`Output.wakes`), since a player who stands still may
 send nothing for a second.
 
+The other way, a game that stood still while it took that land in says up to ten of its moves at once when it goes on, and a server takes more than five in a tick for one that is too fast. So for ten seconds after a window has moved the engine
+gives the server no more than five in any two ticks in a row (`engine/strides.calx`), and everything else the player does stays behind them in its order.
+
 Full shulker boxes are shortened for the same reason, before the first step sees them ([MAPPINGS.md](MAPPINGS.md), "Creative
 stacks").
 
