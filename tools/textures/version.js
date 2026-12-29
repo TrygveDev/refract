@@ -169,7 +169,7 @@ export async function make (entry, world, minecraftData) {
   let laid = plates ?? (coats.length && !wearing ? dressCoats(files, coats) : null)
   let looks = []
   let lacks = 0
-  let right = 0
+  let same = 0
   let bases = []
   // What only the first of the games that share the pack lacks: 1.11 has no iron nugget, and 1.11.2 does.
   const early = new Set()
@@ -181,7 +181,7 @@ export async function make (entry, world, minecraftData) {
     const missing = wearing ? lackedWorn(protocol) : missingItems(protocol, names)
     lacks = missing.length
     if (wearing) {
-      right = missing.filter(i => looksRight(files, i)).length
+      same = missing.filter(i => looksRight(files, i)).length
       missing.push(...lackedWorn(protocols[0]).filter(i => !missing.some(({ id }) => id === i.id)))
       for (const { id } of missing.slice(lacks)) early.add(id)
     }
@@ -232,7 +232,7 @@ export async function make (entry, world, minecraftData) {
     bases: bases.map(base => ({ ...base, named: named(base.name) })),
     lacks,
     // Those that stay their stand-in and look right.
-    right,
+    right: same,
     // The client's own stones and its minecart with a command block, which go as others to make room and so are in `items` too.
     swaps: stones.length / 2 + (plates ? 1 : 0),
     list,

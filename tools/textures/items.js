@@ -9,7 +9,7 @@ import { clickedAs } from './clicks.js'
 import { GUARD, LYING, OWN, blocks } from './data.js'
 import { HELD, SINCE, SPEARS, asOlder, bare, copy, edit, resolve, text, tint } from './files.js'
 import { placed, shape, SPEAR, TRIDENT } from './shapes.js'
-import { strange } from './states.js'
+import { same } from './states.js'
 import { held, wornModel } from './worn.js'
 
 /** The first protocol whose stacks name their model, and the first with item definitions. */
@@ -313,8 +313,8 @@ const DRAWN = {
 }
 
 /** Whether an item that stays its stand-in looks like itself even so, as the client has the newest game's very pictures for that one. */
-export const looksRight = ({ newest, client }, item) => Boolean(staysFor(item)) && (DRAWN[item.name] ?? []).some(([, own]) => client.has(`textures/${own}.png`)) &&
-  DRAWN[item.name].every(([now, own]) => client.has(`textures/${own}.png`) && strange(newest.read(`textures/${now}.png`), client.read(`textures/${own}.png`))?.length === 0)
+export const looksRight = ({ newest, client }, item) => Boolean(staysFor(item) && DRAWN[item.name]) &&
+  DRAWN[item.name].every(([now, own]) => client.has(`textures/${own}.png`) && same(newest.read(`textures/${now}.png`), client.read(`textures/${own}.png`)))
 
 /**
  * The same for 1.9 to 1.13.2, for the items `missing` ([{ name, id, base }], `base` an item of 26.4)

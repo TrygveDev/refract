@@ -5,11 +5,12 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { deflateSync } from 'node:zlib'
 import { embedded, stale } from './build.js'
 import { CLIENTS, meta } from './clients.js'
 import { GUARD, LYING, OWN, blocks, items, states } from './data.js'
 import { Files, PATTERNS, SINCE, bare, resolve } from './files.js'
-import { NUMBERS, dressItems, dressWorn, restsFor, staysFor } from './items.js'
+import { NUMBERS, dressItems, dressWorn, looksRight, restsFor, staysFor } from './items.js'
 import { MAPPINGS, sources } from './kept.js'
 import { below } from './mappings.js'
 import { placed as places, shape, SPEAR, TRIDENT } from './shapes.js'
@@ -83,14 +84,31 @@ test('from 1.9 to 1.13.2 every other item a game lacks has a look', () => {
   const packs = made.packs.filter(p => p.protocols[0] > 47 && p.protocols[0] < 477)
   assert.deepEqual(packs.map(p => p.version), all.map(c => c.version))
   const looks = protocol => lackedWorn(protocol).filter(i => !staysFor(i)).map(i => i.name)
-  for (const { version, protocols, items: count } of packs) {
+  for (const { version, protocols, items: count, early } of packs) {
     const has = looks(protocols.at(-1))
-    // Before 1.13 up to six blocks go as a stone with a silverfish in it.
-    const stones = count - has.length
-    assert.ok(stones >= 0 && stones <= (protocols[0] < 393 ? 6 : 0), `${version}: ${count} of ${has.length}`)
+    // With the box that is right as it is.
+    assert.equal(count, lackedWorn(protocols.at(-1)).length, version)
+    assert.equal(count + (early ?? 0), lackedWorn(protocols[0]).length, version)
     // 1.11 shares its pack with 1.11.2, which has iron nuggets.
     for (const p of protocols) assert.deepEqual(looks(p).filter(name => !has.includes(name)), p === 315 ? ['iron_nugget'] : [], `${p} in the pack of ${version}`)
   }
+})
+
+test('a shulker box without a color counts as right only while the older game draws the purple one with its very pictures', () => {
+  // One row of dots, each as red, green, blue and how much of it shows.
+  const png = (...dots) => {
+    const chunk = (type, body) => { const head = Buffer.alloc(8); head.writeUInt32BE(body.length); head.write(type, 4, 'latin1'); return Buffer.concat([head, body, Buffer.alloc(4)]) }
+    const size = Buffer.from([0, 0, 0, dots.length, 0, 0, 0, 1, 8, 6, 0, 0, 0])
+    return Buffer.concat([Buffer.alloc(8), chunk('IHDR', size), chunk('IDAT', deflateSync(Buffer.from([0, ...dots.flat()])))])
+  }
+  const [purple, clear, white, gone] = [[151, 103, 151, 255], [255, 255, 255, 0], [255, 255, 255, 255], [0, 0, 0, 0]]
+  const jar = files => ({ has: file => file in files, read: file => files[file] })
+  const newest = jar({ 'textures/entity/shulker/shulker.png': png(purple, clear), 'textures/block/shulker_box.png': png(purple) })
+  const right = (box, top, item = { name: 'shulker_box', base: 'purple_shulker_box' }) => looksRight({ newest, client: jar({ ...box && { 'textures/entity/shulker/shulker_purple.png': box }, 'textures/blocks/shulker_top_purple.png': top }) }, item)
+  // Nobody sees what color a dot has that shows nothing.
+  assert.ok(right(png(purple, clear), png(purple)) && right(png(purple, gone), png(purple)))
+  for (const [box, top] of [[png(white, clear), png(purple)], [png(purple, white), png(purple)], [png(purple), png(purple)], [png(purple, clear), png(white)], [null, png(purple)]]) assert.equal(right(box, top), false)
+  for (const item of [{ name: 'shulker_box', base: 'trapped_chest' }, { name: 'deepslate', base: 'stone' }]) assert.equal(right(png(purple, clear), png(purple), item), false)
 })
 
 test('up to 1.11.2 the beds that are not red have a look of their own', () => {

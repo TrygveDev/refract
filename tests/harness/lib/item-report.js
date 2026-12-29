@@ -66,7 +66,7 @@ const TRADE = [
 // Why an item is its stand-in with the pack on 1.9 to 1.13.2: always, by what `staysFor` calls it, and in the player's own hand,
 // by what `restsFor` calls it.
 const KEEPS = {
-  box: ['An uncolored shulker box, from 1.11 on', 'Your game shows the contents when you point at it.']
+  box: ['An uncolored shulker box, from 1.11 on', 'Your game shows the contents when you point at it. It is the purple one there, which has the same pictures.']
 }
 const RESTS = {
   block: ['A block you can stand on, shown as a block', 'Your game places it immediately. A delay could make you fall while building a bridge.'],

@@ -337,6 +337,7 @@ stand-in's place as long as the coat is there, and the stand-in again when the c
   - *The pane of brown glass, however it is joined*, for chains, in the same way. A real one goes as a gray one. A chain was iron bars, and a pane is as thin, as high and joined to the same blocks. Glass on a stand is darker, as it is up to 1.15.2 (above).
   - *A plant of chorus that stands alone*, for a conduit, which went as a whole beacon. It is 2 pixels larger on each side. A conduit is drawn at rest there: whether it has its frame is something only the newer games work out.
   - *A tripwire with a signal*, for soul fire. It is as flat, and looks the same without. The fire that was the stand-in before smoked and crackled by itself, so the plugin does both now, as often as the game would (`smolders` in `engine/steps/s777_778/smoke.calx`).
+    A structure void on 1.9 to 1.9.4 is one too, without a coat over it (`undrawn` in `under.js`). It was a tripwire already, which one sees, and air would keep a builder from aiming at it.
   - *Two levers that are switched on*, on the floor and under a ceiling, for buttons that lie from east to west there, a way those games don't have. A real one has a coat of its own, and looks switched off farther away. Those games know a lever there by its axis alone, so one that faces east leans as one that faces west, on or off.
   - *Not an old cactus*, although its age shows nowhere and it joins nothing: up to 1.12.2 a thing on the ground that touches the place of one is gone from the player's sight, and what falls out of a spike lies beside the next one (`EntityItem.attackEntityFrom`, *read in the 1.12.2 jar*).
 - **An empty pot**, up to 1.12.2, under a potted plant. What is in a pot isn't in its state there: the game shows an empty one until it is told of a plant, and of one it doesn't have it is told nothing.
@@ -517,7 +518,7 @@ Items are easier:
 | Client | How a stand-in item is told apart | How many |
 |---|---|---|
 | 1.8 to 1.12.2 | By item and damage value | The six infested blocks. Only good for items that are blocks |
-| 1.9 to 1.13.2 | Also by how worn it is, but only items that wear out | **All but the shulker box without a color on 1.11 to 1.12.2, done.** [How](#how-it-works) |
+| 1.9 to 1.13.2 | Also by how worn it is, but only items that wear out | **All, done.** [How](#how-it-works) |
 | 1.14 and newer | `custom_model_data`, a number on the item | **Every missing item, done** |
 | 1.21.2 and newer | Also `item_model`, a name | **Every missing item, done** |
 
@@ -538,13 +539,15 @@ Items are easier:
 
 | Client | Items with a look | Pack | | Client | Items with a look | Pack |
 |---|---|---|---|---|---|---|
-| 1.9.4 | 1105 of 1105 | 1265 KB | | 1.12.2 | 999 of 1000 | 1200 KB |
+| 1.9.4 | 1105 of 1105 | 1265 KB | | 1.12.2 | 1000 of 1000 | 1200 KB |
 | 1.10.2 | 1098 of 1098 | 1281 KB | | 1.13 | 901 of 901 | 1176 KB |
-| 1.11.2 | 1064 of 1065 | 1233 KB | | 1.13.2 | 896 of 896 | 1094 KB |
+| 1.11.2 | 1065 of 1065 | 1233 KB | | 1.13.2 | 896 of 896 | 1094 KB |
 
 One keeps its stand-in there everywhere (`staysFor` in [`items.js`](../../tools/textures/items.js)), because the game shows more of it than a picture:
 from 1.11 to 1.12.2 the **shulker box without a color**, whose tooltip says what is in it. It goes as the purple one, and looks like itself: these games draw that one with the very picture the newest has for the box without a color
-(`entity/shulker/shulker_purple.png` in 1.11.2 and 1.12.2, `entity/shulker/shulker.png` in 26.4.1, *every pixel compared*). What was dyed purple looks like it too, as those games have no other.
+(`entity/shulker/shulker_purple.png` in 1.11.2 and 1.12.2, `entity/shulker/shulker.png` in 26.4.1, *every pixel compared*). The build compares them each time and counts the box only while they are equal (`looksRight`). What was dyed purple looks like it too, as those games have no other.
+
+1.11 shares its pack with 1.11.2, which has an **iron nugget** of its own. So the pack has a look for it that the plugin sends to 1.11 alone (`early` in `looks.calx`).
 
 ### Whole blocks on 1.8
 

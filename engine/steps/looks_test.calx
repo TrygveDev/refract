@@ -4133,6 +4133,21 @@ fn the_packs_were_made_for_these_stand_ins() {
 }
 
 @test
+fn only_1_11_has_a_look_for_the_nugget_that_1_11_2_has_itself() {
+    var found = 0
+    for pack in packs() {
+        for client in pack.protocols {
+            for item in looks_for(client).items {
+                if not item.early { continue }
+                assert(client == 315 and item.key() == "iron_nugget" and item.look > 0, "{client}: {item.key()}")
+                found += 1
+            }
+        }
+    }
+    assert(found == 1, "{found}")
+}
+
+@test
 fn items_get_their_look_and_come_back_as_themselves_1() ! Error {
     try each_pack(0)
 }
