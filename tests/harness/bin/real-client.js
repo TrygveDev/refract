@@ -243,7 +243,10 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       await sleep(500)
     }
     if (want?.early) {
-      await server.waitFor(OWN_SENT, 300000, before)
+      // Refract has nothing to do for the server's own version, so its trace doesn't say that the pack went out. The game asks a moment after it has connected.
+      const untold = toProtocol(version) === NEWEST
+      await (untold ? client.waitFor(/Connecting to /, 300000) : server.waitFor(OWN_SENT, 300000, before))
+      if (untold) await sleep(8000)
       // Who comes while the packs are made answers soon: Mojang's file waits for them, and the plugin gives a fetch less time than that.
       await (pack.comes ? reply() : reply(THINKS_MS))
     }
