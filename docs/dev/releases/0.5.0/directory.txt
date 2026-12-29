@@ -12,7 +12,7 @@ New
 - With the pack, the nearest 512 newer blocks keep their look up to 64 blocks away on 1.13 to 1.19.3.
 
 Fixed
-- In 0.4.0, players with the pack on 1.19.4 to 1.21.11 could lose their connection near a pale oak or poplar boat after seeing a certain mix of mobs.
+- In 0.4.0, players with the pack on 1.19.4 to 1.21.11 could lose their connection near a pale oak or poplar boat after seeing a certain mob.
 - In 0.3.0 and 0.4.0 the pack could hide items dropped beside heavy cores or dried ghasts on 1.13 to 1.17.1 and copper golem statues on 1.13 to 1.13.2. You could still pick them up.
 - Since 0.3.0 a failed sound download on 1.20.3 and newer could hide newer textures until you rejoined.
 - On 1.8 to 1.13.2 a block you cannot break could disappear for a second or two.

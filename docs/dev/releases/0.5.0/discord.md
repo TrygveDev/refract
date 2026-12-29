@@ -10,7 +10,7 @@ On 1.9 to 1.19.3 floating blocks, items and text slide and turn even without the
 With the pack, newer blocks keep their look up to 64 blocks away on 1.13 to 1.19.3.
 
 **Fixed**
-In 0.4.0, players with the pack on 1.19.4 to 1.21.11 could lose their connection near a pale oak or poplar boat after seeing a certain mix of mobs.
+In 0.4.0, players with the pack on 1.19.4 to 1.21.11 could lose their connection near a pale oak or poplar boat after seeing a certain mob.
 
 In 0.3.0 and 0.4.0 the pack could hide items dropped beside heavy cores or dried ghasts on 1.13 to 1.17.1 and copper golem statues on 1.13 to 1.13.2. You could still pick them up.
 

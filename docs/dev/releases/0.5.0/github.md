@@ -100,7 +100,7 @@ On 1.8 to 1.13.2, players who stay see older blocks until they rejoin and get th
 
 ### Fixed since 0.4.0
 
-- **Players with the pack could lose their connection near a boat** if they had already seen a certain combination of mobs. In 0.4.0 this affected poplar boats on 1.19.4 to 1.21.11 and pale oak boats on 1.19.4 to 1.21.1. We saw it with a poplar boat on 1.20.1 and 1.21.8. We confirmed the other versions and pale oak boats from the code.
+- **Players with the pack could lose their connection near a boat** if they had already seen a certain mob. In 0.4.0 this affected poplar boats on 1.19.4 to 1.21.11 and pale oak boats on 1.19.4 to 1.21.1. We saw it with a poplar boat on 1.20.1 and 1.21.8. We confirmed the other versions and pale oak boats from the code.
 - **Updating with `restart` could disable Refract.** Players on older versions could not join until you stopped and started the server. This also happened when updating from 0.3.0 to 0.4.0.
 - **Dropped items stay in sight.** In 0.3.0 and 0.4.0, the pack could hide them beside heavy cores or dried ghasts on 1.13 to 1.17.1 and beside copper golem statues on 1.13 to 1.13.2. You could still pick them up.
 - **An interrupted download could take other packs with it.** Since 0.3.0, players on 1.20.3 and newer could lose newer textures until they rejoined if the sound download stopped. Two failed texture downloads could also cost them your own pack. Refract now restores missing packs about a second later.
@@ -129,14 +129,14 @@ In the [compatibility table](https://github.com/TrygveDev/refract/blob/v0.5.0/do
 
 - Bots played a full session on each version on both Linux and Windows.
 - We ran Mojang's own game on every version.
-- We tried three ways to update from 0.4.0 with all 52 versions.
-- Nobody lost their connection while playing near newer mobs and boats.
+- On Linux, we tried three ways to update from 0.4.0 with all 52 versions. On Windows and Linux ARM64, we stopped the server, replaced the file and started it again with no players online.
+- We played near newer mobs and boats on 13 versions from 1.8.9 to 1.21.11. Nobody lost their connection.
 
 **With the build just before the boat fix**, we updated from 0.3.0, went back to 0.4.0 and started a server without a network. We also tested the latest Calcite nightly, Velocity and a server with its own resource pack.
 
 **With an earlier build**, we ran a server for an hour with 21 players. We also tested the new music discs. The game logs showed that the right songs played. Nobody listened to them.
 
-We tested floating blocks, items and text with commands only, without real plugins. We did not test a real Bedrock game, ARM servers outside GitHub or Windows on a processor without AVX2.
+We tested floating blocks, items and text with commands only, without real plugins. We did not use real Microsoft accounts in this round. We did not test a real Bedrock game, ARM servers outside GitHub or Windows on a processor without AVX2.
 
 [More known limits](https://github.com/TrygveDev/refract/blob/v0.5.0/plugin/README.md#what-doesnt-work-yet) · [All changes since 0.4.0](https://github.com/TrygveDev/refract/compare/v0.4.0...v0.5.0) · [Report a problem](https://github.com/TrygveDev/refract/issues)
 
