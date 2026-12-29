@@ -4122,6 +4122,7 @@ fn the_packs_were_made_for_these_stand_ins() {
             var w = Writer.new()
             for item in looks.items {
                 if item.id >= LYING { break }
+                if item.early { continue }
                 let id = usize.wrap(item.id)
                 // What is only carried by a sword may have another stand-in in each: 1.11 has no iron nugget.
                 w.varint(if looks.how != How.Worn { plain[id] } else if item.carried { first_back[usize.wrap(first[id])] } else { back[usize.wrap(plain[id])] })

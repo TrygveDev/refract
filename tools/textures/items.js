@@ -9,6 +9,7 @@ import { clickedAs } from './clicks.js'
 import { GUARD, LYING, OWN, blocks } from './data.js'
 import { HELD, SINCE, SPEARS, asOlder, bare, copy, edit, resolve, text, tint } from './files.js'
 import { placed, shape, SPEAR, TRIDENT } from './shapes.js'
+import { strange } from './states.js'
 import { held, wornModel } from './worn.js'
 
 /** The first protocol whose stacks name their model, and the first with item definitions. */
@@ -305,6 +306,15 @@ const STAYS = {
 
 /** Which of these an item of 26.4 is where `base` is its stand-in, or undefined if it gets a look. */
 export const staysFor = ({ base }) => Object.entries(STAYS).find(([, is]) => is(base))?.[0]
+
+// What the newest game draws such an item with, and what an older one draws its stand-in with. The box the game had first was the purple one, and when the dyed one got a color of its own in 1.13, the first kept its pictures.
+const DRAWN = {
+  shulker_box: [['entity/shulker/shulker', 'entity/shulker/shulker_purple'], ['block/shulker_box', 'blocks/shulker_top_purple']]
+}
+
+/** Whether an item that stays its stand-in looks like itself even so, as the client has the newest game's very pictures for that one. */
+export const looksRight = ({ newest, client }, item) => Boolean(staysFor(item)) && (DRAWN[item.name] ?? []).some(([, own]) => client.has(`textures/${own}.png`)) &&
+  DRAWN[item.name].every(([now, own]) => client.has(`textures/${own}.png`) && strange(newest.read(`textures/${now}.png`), client.read(`textures/${own}.png`))?.length === 0)
 
 /**
  * The same for 1.9 to 1.13.2, for the items `missing` ([{ name, id, base }], `base` an item of 26.4)
