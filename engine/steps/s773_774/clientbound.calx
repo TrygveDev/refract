@@ -15,7 +15,7 @@ import step.{Ctx, Handler, WAKE}
 import steps.s767_768.makeable.{COUNTS_TO}
 import steps.s773_774.ridden
 import steps.s773_774.ridden.{BYTE, FLOAT, HEALTH, MOB_FLAGS, NO_AI, SADDLE, sits_on_a_horse}
-import steps.s773_774.spears.{is_spear}
+import steps.s773_774.spears.{spear_in}
 import steps.s773_774.store.{Anger, Nautilus, PLAYER, Store, ZOMBIE_NAUTILUS, is_anger, keeps, new_mount}
 import types.item.{SetOf}
 import types.metadata
@@ -23,7 +23,7 @@ import types.particle.{particle}
 import types.recipe.{recipe_display, slot_display}
 import types.sound.{sound_held}
 import types.stats
-import types.substitute.{note, peek}
+import types.substitute.{note}
 import types.window.{NOWHERE}
 import wire.{MAX_STRING, Reader, Writer}
 
@@ -416,12 +416,7 @@ impl Handler<Store> for SoundEntity {
 }
 
 /// Whether the stack that comes next in `ctx.r` is a spear. Reads nothing.
-fn spear_next(ctx: mut Ctx<Store>) -> bool ! Error {
-    let start = ctx.r.mark()
-    let item = try peek(mut ctx.r, 774)
-    ctx.r.seek(start)
-    return is_spear(item)
-}
+fn spear_next(ctx: mut Ctx<Store>) -> bool ! Error { return try spear_in(ctx.store.down, mut ctx.r) }
 
 // Keeps the name tag of entity `id`, which comes next. Reads nothing.
 fn name_tag(ctx: mut Ctx<Store>, id: i32) ! Error {

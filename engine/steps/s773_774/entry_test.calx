@@ -463,6 +463,35 @@ fn a_creative_client_puts_a_spear_in_its_own_hand() {
 }
 
 @test
+fn on_a_mount_a_spear_is_known_as_the_shield_it_is_with_the_pack() {
+    var t = with_a_spear()
+    // One shield (1295) with custom_data (0): {"Refract|778": 2950}, twice the iron spear's 1475 in 26.4. Then a real one.
+    let metadata = cb("entity_metadata")
+    let use = "00010000000000000000"
+    _ = down(mut t, State.Play, "set_player_inventory", sent_as("00018f0a0100000a03000b526566726163747c37373800000b8600"))
+    assert(up(mut t, "arm_animation", sent_as("00")) == [act("07")])
+    _ = up(mut t, "tick_end", Writer.new())
+    // The player (7) gets on entity 30, charges, and is told of it.
+    assert(down(mut t, State.Play, "set_passengers", sent_as("1e0107")).len() == 1usize)
+    _ = up(mut t, "use_item", sent_as(use))
+    assert(down(mut t, State.Play, "entity_metadata", sent_as("07080001ff")) == ["{metadata}:07080001ff"])
+    let end = "{sb("tick_end")}:"
+    for _ in 0..9 { assert(up(mut t, "tick_end", Writer.new()) == [end.copy()]) }
+    // Off it the client hears that it uses nothing, and the button is up a few ticks later.
+    let off = down(mut t, State.Play, "set_passengers", sent_as("1e00"))
+    assert(off.len() == 2usize and off.contains("{metadata}:07080000ff"), "{off}")
+    for _ in 0..5 { assert(up(mut t, "tick_end", Writer.new()) == [end.copy()]) }
+    assert(up(mut t, "tick_end", Writer.new()) == [act("05"), end.copy()])
+    assert(up(mut t, "arm_animation", sent_as("00")) == [act("07")])
+    _ = up(mut t, "tick_end", Writer.new())
+    _ = down(mut t, State.Play, "set_player_inventory", sent_as("00018f0a0000"))
+    assert(up(mut t, "arm_animation", sent_as("00")) == ["{sb("arm_animation")}:00"])
+    // In creative mode the client puts it there itself, with a length in front of what is in it: 20 bytes.
+    _ = up(mut t, "set_creative_slot", sent_as("0024018a0a010000140a03000b526566726163747c37373800000b8600"))
+    assert(up(mut t, "arm_animation", sent_as("00")) == [act("07")])
+}
+
+@test
 fn a_slot_a_click_changes_holds_no_spear_until_the_server_says_so() {
     var t = with_a_spear()
     // Window 0, state 1, slot 36, button 0, a click, one slot changed: 36, now empty; nothing carried.

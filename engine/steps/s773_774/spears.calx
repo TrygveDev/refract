@@ -26,9 +26,15 @@
 /// 1.8 blocks with the sword by itself. It slows down for that, and says when the button is let go.
 module steps.s773_774.spears
 
+import steps.s777_778.items.{is_spear}
+import types.item.{Items}
+import types.substitute.{peek}
+import wire.{Reader}
+
 /// The spears' item IDs in 1.21.11, wood to netherite (registry report).
 const FIRST: i32 = 1296
 const LAST: i32 = 1302
+const SHIELD: i32 = 1295
 
 /// The player's own slots at the end of every window that has them: 27 and the hotbar.
 const OWN: i32 = 36
@@ -100,9 +106,17 @@ pub enum Click {
     Stab,
 }
 
-pub fn is_spear(item: i32?) -> bool {
+/// Whether the stack that comes next in `r` is a spear, in 1.21.11's form and, if `untrusted`, as a client in creative mode sends it. With Refract's pack one at hand is a shield
+/// already while the player rides, and only its mark says what it is. Reads nothing.
+pub fn spear_in(down: Items, r: mut Reader, untrusted: bool = false) -> bool ! Error {
+    let start = r.mark()
+    let item = try peek(mut r, 774)
+    r.seek(start)
     let id = item else return false
-    return id >= FIRST and id <= LAST
+    if id >= FIRST and id <= LAST { return true }
+    if id != SHIELD { return false }
+    let real = (try down.meant(mut r, 778, untrusted: untrusted)) else return false
+    return is_spear(real)
 }
 
 impl Spears {
