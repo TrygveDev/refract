@@ -125,7 +125,7 @@ pub struct UseItem {}
 
 impl Handler<Store> for UseItem {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.store.spears.used(try ctx.r.varint())
+        ctx.store.spears.used(try ctx.r.varint(), ctx.has_pack())
         if ctx.store.spears.asks(ctx.now()) { ctx.come_back() }
         ctx.pass()
     }

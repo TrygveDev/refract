@@ -142,6 +142,7 @@ impl Handler<Store> for Login {
         ctx.store.player = id
         ctx.store.nautiluses.clear()
         ctx.store.ridden = none
+        ctx.store.spears.off()
         ctx.pass()
     }
 }
@@ -177,13 +178,14 @@ impl Handler<Store> for RemoveEntities {
             _ = ctx.store.names.remove(id)
             _ = ctx.store.nautiluses.remove(id)
             if ctx.store.ridden == some(id) { thrown = true }
+            rides(mut ctx, id, false)
         }
         ctx.pass()
         if thrown { ridden.leave(mut ctx) }
     }
 }
 
-/// `set_passengers`: the client's own player rides a nautilus on a horse (`ridden`).
+/// `set_passengers`: the client's own player rides a nautilus on a horse (`ridden`), and holds up a spear on anything it rides (`spears`).
 pub struct Passengers {}
 
 impl Handler<Store> for Passengers {
@@ -192,7 +194,22 @@ impl Handler<Store> for Passengers {
         var riders = List<i32>()
         for _ in 0usize..(try ctx.r.count(MAX_LIST)) { riders.push(try ctx.r.varint()) }
         if not ridden.sit(mut ctx, vehicle, riders) { ctx.pass() }
+        let mine = riders.contains(ctx.store.player)
+        rides(mut ctx, vehicle, mine)
     }
+}
+
+// The player rides `vehicle` now, or, if not `mine`, it has other riders or is gone. A client that shows itself with a raised spear only there hears whether it uses one.
+fn rides(ctx: mut Ctx<Store>, vehicle: i32, mine: bool) {
+    let flags = ctx.store.spears.ride(vehicle, mine, ctx.has_pack()) else return
+    var w = Writer.new()
+    w.varint(ctx.store.player)
+    w.u8(LIVING_FLAGS)
+    w.varint(SER_BYTE)
+    w.u8(flags)
+    w.u8(metadata.END)
+    ctx.to_client("entity_metadata", w)
+    if ctx.store.spears.asks(ctx.now()) { ctx.come_back() }
 }
 
 /// `entity_update_attributes` (vanilla `update_attributes`): only watched, for how large a nautilus is and how much health it can have.
@@ -285,7 +302,7 @@ impl Handler<Store> for EntityMetadata {
             if entity == ctx.store.player and entry.index == LIVING_FLAGS and entry.serializer == SER_BYTE {
                 ctx.w.u8(entry.index)
                 ctx.w.varint(SER_BYTE)
-                ctx.w.u8(ctx.store.spears.flags(try ctx.r.u8()))
+                ctx.w.u8(ctx.store.spears.flags(try ctx.r.u8(), ctx.has_pack()))
                 if ctx.store.spears.asks(ctx.now()) { ctx.come_back() }
                 continue
             }
@@ -560,34 +577,6 @@ impl Handler<Store> for SetSelectedSlot {
     }
 }
 
-// The component `consumable` in 1.21.10, how it says that somebody holds something up before them (`ItemUseAnimation.BLOCK`), and for how
-// many seconds, which is an hour: nobody may be seen to finish.
-const CONSUMABLE: i32 = 21
-const HELD_UP: i32 = 3
-const FOR_LONG: f32 = 3600.0
-
-// The spear `stack`, as the client gets it, so that somebody who charges with it is seen to. The client knows that they use what is in their hand, but a
-// sword isn't used. Since 1.21.2 an item can say itself how. Of the ways the client has, holding up a shield is closest to the arm of
-// 1.21.11 (`SpearAnimations.thirdPersonHandUse`): raised 54 degrees and not 44, along the look. An older one doesn't have the component.
-fn charges(stack: own List<u8>) -> List<u8> ! Error {
-    var r = Reader.new(stack)
-    var w = Writer.new()
-    // How many, and what.
-    w.varint(try r.varint())
-    w.varint(try r.varint())
-    w.varint((try r.varint()) + 1)
-    w.varint(try r.varint())
-    w.varint(CONSUMABLE)
-    w.f32(FOR_LONG)
-    w.varint(HELD_UP)
-    // Any sound, as it is made near the end, and neither crumbs nor effects.
-    w.varint(1)
-    w.bool(false)
-    w.varint(0)
-    r.copy_rest_to(mut w)
-    return w.into_bytes()
-}
-
 /// `entity_equipment` (vanilla `set_equipment`): slots whose byte has the top bit set while more
 /// follow. The player isn't sent their own.
 pub struct SetEquipment {}
@@ -600,12 +589,11 @@ impl Handler<Store> for SetEquipment {
             let slot = try ctx.r.u8()
             ctx.w.u8(slot)
             note(mut ctx)
-            let spear = try spear_next(mut ctx)
             var stack = Writer.new()
             try ctx.store.down.slot(mut ctx.r, mut stack)
             let bytes = stack.into_bytes()
             if (slot & 0x7F) == SADDLE and ctx.store.nautiluses.contains(who) { ridden.saddle(mut ctx, who, bytes[0] != 0) }
-            ctx.w.raw(if spear and (slot & 0x7F) < 2 { try charges(bytes) } else { bytes })
+            ctx.w.raw(bytes)
             if (slot & 0x80) == 0 {
                 break
             }

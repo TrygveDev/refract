@@ -59,6 +59,20 @@ import types.substitute.{checked}
 import types.tags.{tagged}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
+pub fn is_spear(item: i32) -> bool { return item >= FIRST_SPEAR and item <= LAST_SPEAR }
+
+// The component `consumable` of a spear that is held up.
+fn held_up() -> Writer {
+    var w = Writer.new()
+    w.f32(FOR_LONG)
+    w.varint(HELD_UP)
+    // No sound, no crumbs and no effects.
+    w.present(false)
+    w.bool(false)
+    w.varint(0)
+    return w
+}
+
 /// How deeply stacks may nest inside stacks. Vanilla sets no limit of its own; this one keeps a
 /// hostile packet from exhausting the stack.
 pub const MAX_DEPTH: i32 = 64
@@ -67,6 +81,15 @@ const MAX_LIST: usize = 1048576
 // Data component types in 26.4's numbering (registry report).
 const TOOLTIP_DISPLAY: i32 = 18
 const CONSUMABLE: i32 = 24
+/// The spears, wood to netherite (registry report).
+const FIRST_SPEAR: i32 = 1472
+const LAST_SPEAR: i32 = 1478
+/// The games in which a stack can say itself how it is used, and that don't know a spear: 1.21.2 to 1.21.10. What a spear in a hand is there says that it is held up like a shield (`ItemUseAnimation.BLOCK`), for an
+/// hour, as nobody may be seen to finish. Of the ways these games have that is closest to the arm of 1.21.11 (`SpearAnimations.thirdPersonHandUse`): raised 54 degrees and not 44, along the look.
+const HOLDS_FROM: i32 = 768
+const HOLDS_TO: i32 = 773
+const HELD_UP: i32 = 3
+const FOR_LONG: f32 = 3600.0
 const EQUIPPABLE: i32 = 32
 const WRITTEN_BOOK: i32 = 58
 const PROFILE: i32 = 73
@@ -311,11 +334,15 @@ impl Items {
         return looks.rests(item)
     }
 
-    /// Whether item `item` is a spear that looks another way while the player charges with it.
+    /// Whether item `item` looks another way in the player's hand while they use it or ride.
     pub fn points(self, item: i32) -> bool {
+        if self.raises(item) { return true }
         let looks = self.looks else return false
         return looks.there(item, OWN) != item
     }
+
+    // Whether `item` is a spear whose stack says that it is held up.
+    fn raises(self, item: i32) -> bool { return is_spear(item) and self.client >= HOLDS_FROM and self.client <= HOLDS_TO }
 
     fn slot_at(self, tools: mut Tools, r: mut Reader, w: mut Writer, depth: i32, named: bool = true, held: bool = false, usual: bool = false, next: bool = false, further: i32 = 0) ! Error {
         let count = try r.varint()
@@ -364,6 +391,12 @@ impl Items {
                 return try patch.settle(self.maps.ids, item, mapped, named, kinds)
             }
             let bare = try self.bare(item, patch)
+            if further == GUARD and self.raises(item) {
+                var given = Reader.new(held_up().into_bytes())
+                var sent = Writer.new()
+                try self.component(CONSUMABLE, mut given, mut sent, 0)
+                _ = patch.give(CONSUMABLE, (try self.maps.component(CONSUMABLE)) ?? CONSUMABLE, sent)
+            }
             var there = item
             if let looks = self.looks {
                 there = looks.there(item, further)
@@ -414,9 +447,10 @@ impl Items {
             // 26.4 has `split_lines` before that.
             patch.take_back(TOOLTIP_DISPLAY, Writer.on([1, 0, 1, u8.wrap(DYED_COLOR_778)]))
         }
+        if is_spear(back) { patch.take_back(CONSUMABLE, held_up()) }
         if let looks = self.looks {
-            // One that a creative player took out of a frame by a click has the look it had there, and one from their hand may have that of a charge.
-            for look in [back, looks.there(back, LYING), looks.there(back, OWN)] {
+            // One that a creative player took out of a frame by a click has the look it had there, and one from their hand may have that of a charge or a ride.
+            for look in [back, looks.there(back, LYING), looks.there(back, OWN), looks.there(back, GUARD)] {
                 if let (c, body) = looks.model(look) {
                     patch.take_back(c, body)
                 }
