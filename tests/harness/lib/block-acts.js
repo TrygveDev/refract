@@ -191,6 +191,8 @@ const QUICK = 'breaks at one click'
  * that is no nearer to a bed. Here are those of the size of one.
  */
 const [BED, UNASKED, PASSED] = [/_bed$/, /^snow$/, 'leaves a click to what the player holds']
+/** The pillow of a bed that somebody sleeps in. A game lays them the way that bed faces, and only a bed of its own has a way for that (`LivingEntity.getBedOrientation`). */
+const [sleptOn, TURNED] = [props => props.part === 'head' && props.occupied === 'true', 'has no way to lay a sleeper']
 const offered = new Map()
 /**
  * Which blocks of `protocol`'s game have each form, by name, and whether a block of 26.4.1 could borrow it there. A pack gives a newer block a state the game has twice, as it shows the real one by the
@@ -243,7 +245,7 @@ const off = (ours, theirs) => volumes(ours, theirs).reduce((a, b) => a + b)
  * another form there to bump into, in `outline` to aim at, in `both` both, `of` how many. It is `bad` if one breaks at one click, isn't solid or can't be aimed at where the server's is, or the other way
  * round: a game has blocks for that, though of another form.
  *
- * None is nearer that breaks at one click or does something by itself (`DOES`) where the real one doesn't, nor to a bed what takes no click. `unfit` says what, by name. One that isn't solid can have its body from a mob nobody sees, if there are such (`asMob`).
+ * None is nearer that breaks at one click or does something by itself (`DOES`) where the real one doesn't, nor to a bed what takes no click, or lays nobody down where somebody sleeps. `unfit` says what, by name. One that isn't solid can have its body from a mob nobody sees, if there are such (`asMob`).
  */
 export function nearerOnes (protocol, name, pack = protocol > 47) {
   const [server, theirs, down, as, all] = [shapesOf(779), shapesOf(protocol), below(protocol), shownInstead(protocol, pack), offers(protocol)]
@@ -258,7 +260,8 @@ export function nearerOnes (protocol, name, pack = protocol > 47) {
     out.both += body > 0 && outline > 0
     out.of++
     if (!body && !outline) continue
-    const pair = `${quick} ${JSON.stringify([ours.hit, ours.aim, is.hit, is.aim, is.touch])}`
+    const asleep = BED.test(name) && sleptOn(stateOf(id)[1])
+    const pair = `${quick} ${asleep} ${JSON.stringify([ours.hit, ours.aim, is.hit, is.aim, is.touch])}`
     if (seen.has(pair)) continue
     seen.add(pair)
     const [bump, aim] = [off(ours.hit, is.hit), off(ours.aim, is.aim)]
@@ -269,9 +272,9 @@ export function nearerOnes (protocol, name, pack = protocol > 47) {
       if ((b > body && !mob) || o > outline || (mob ? 0 : b) + o >= body + outline) continue
       const further = (!mob && off(ours.hit, kind.hit) > bump + 1e-6) || off(ours.aim, kind.aim) > aim + 1e-6
       for (const [who, free] of names) {
-        const passed = BED.test(name) && UNASKED.test(who)
-        if (soon || passed || does(who) !== does(name)) {
-          if (!further) out.unfit.set(who, soon ? QUICK : passed ? PASSED : does(who) ?? `never ${does(name)}`)
+        const unasked = asleep && !BED.test(who) ? TURNED : BED.test(name) && UNASKED.test(who) ? PASSED : null
+        if (soon || unasked || does(who) !== does(name)) {
+          if (!further) out.unfit.set(who, soon ? QUICK : unasked ?? does(who) ?? `never ${does(name)}`)
         } else if (further) out.other.add(who)
         else out.nearer.set(who, free || out.nearer.get(who) === true)
       }
