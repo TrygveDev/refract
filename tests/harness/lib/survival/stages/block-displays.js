@@ -15,8 +15,11 @@ import { held } from './one-click.js'
 const GHOSTS = 755
 /** How many there are at most: half as many armor stands as displays (`Laid.dress` in laid.calx). */
 const MOST = 1024
+export const most = protocol => protocol < DISPLAYS ? MOST / 2 : MOST
 /** How far from the eyes the middle of a block with armor stands may be up to 1.12.2, from `FARTHER_FROM` (1.13) on, and of one with displays (laid.calx). */
 const FAR = 32
+/** From here on a small one comes after all others. */
+export const CLOSE = 16
 const FARTHER = 64
 const FARTHER_FROM = 393
 const HORIZON = 256
@@ -219,7 +222,7 @@ export default {
       }
 
       // More than there may be: a floor of them, of which the nearest have theirs.
-      const limit = protocol < DISPLAYS ? MOST / 2 : MOST
+      const limit = most(protocol)
       const slab = coats.find(c => /_(slab|stairs)$/.test(name(c.first)))
       const floor = stateText(slab.first + slab.states.findIndex((models, i) => models.length && !/waterlogged=true/.test(stateText(slab.first + i))))
       // Above them all, so that each has its own again when the floor is gone.

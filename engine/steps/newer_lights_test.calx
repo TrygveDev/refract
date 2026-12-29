@@ -203,10 +203,10 @@ fn a_candle_brings_its_light_whenever_its_model_comes_or_goes() {
         // One candle, and four: what lies under the model gives no light, and what stands in for it far off shines like a torch.
         for candle in [CANDLE, CANDLE + 12] {
             var t = joined(mut atlas, client, pack: true)
-            _ = goes(mut t, client, 60.5)
+            _ = goes(mut t, client, 90.5)
             _ = put(mut t, client, 8, 8, candle)
-            assert(goes(mut t, client, 58.5).lights.is_empty(), "{client}: nothing has changed")
-            for x in [10.5, 60.5, 10.5] {
+            assert(goes(mut t, client, 88.5).lights.is_empty(), "{client}: nothing has changed")
+            for x in [10.5, 90.5, 10.5] {
                 let all = goes(mut t, client, x)
                 assert(all.lights.any(|l| l.0 == 0 and l.1 == 0 and l.2 <= 4 and l.3 >= 4) and all.chunks.is_empty(), "{client} {candle} {x}: {all.lights}")
                 assert(goes(mut t, client, x + 1.0).lights.is_empty(), "{client}: once is enough")
