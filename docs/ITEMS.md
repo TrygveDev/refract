@@ -27,7 +27,7 @@ This tells us what reaches the game. It cannot tell us what happens on screen. S
 | 1.9.2 | 1105 | 1525 | 1301 | 0 | 0 | 150 | 97 | 0 | 29 | 51 | 1 | 189 | 3 | 0 of 31102 |
 | 1.9.3 to 1.9.4 | 1105 | 1525 | 1301 | 0 | 0 | 150 | 97 | 0 | 29 | 51 | 1 | 189 | 3 | 0 of 31102 |
 | 1.10 to 1.10.2 | 1098 | 1525 | 1303 | 0 | 0 | 150 | 97 | 0 | 29 | 51 | 1 | 188 | 2 | 0 of 31102 |
-| 1.11 | 1066 | 1542 | 1335 | 0 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 188 | 3 | 0 of 31102 |
+| 1.11 | 1066 | 1542 | 1334 | 0 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 188 | 3 | 0 of 31102 |
 | 1.11.1 to 1.11.2 | 1065 | 1542 | 1335 | 0 | 0 | 131 | 97 | 0 | 29 | 34 | 1 | 188 | 3 | 0 of 31102 |
 | 1.12 | 1000 | 1543 | 1337 | 0 | 0 | 131 | 97 | 0 | 28 | 34 | 1 | 137 | 3 | 0 of 31102 |
 | 1.12.1 | 1000 | 1543 | 1337 | 0 | 0 | 131 | 97 | 0 | 28 | 34 | 1 | 137 | 3 | 0 of 31102 |
@@ -383,13 +383,13 @@ You see the English name.
 
 From 1.14, the pack gives every item its own look. On 1.9 to 1.13.2, the game can only choose a different texture based on wear.
 Refract uses a sword, tool or piece of armor with a specific amount of wear for each newer item.
-That gives 896 to 1090 missing items their own look. One keeps its usual stand-in because the game needs it to show more than a texture.
+That gives 896 to 1105 missing items their own look. One keeps its usual stand-in because the game needs it to show more than a texture.
 
 | Item | How many | Why |
 |---|---|---|
-| An uncolored shulker box, from 1.11 on | 0 to 1 | Your game shows the contents when you point at it. |
+| An uncolored shulker box, from 1.11 on | 0 to 1 | Your game shows the contents when you point at it. It is the purple one there, which has the same pictures. |
 
-Of the items that get their own look, 540 to 646 switch back to a stand-in in your selected hotbar slot or off hand.
+Of the items that get their own look, 540 to 661 switch back to a stand-in in your selected hotbar slot or off hand.
 That lets you use them in ways a tool or sword would not allow. They keep their own look in other slots, chests, frames,
 on the ground and in other players' hands.
 
@@ -400,6 +400,7 @@ on the ground and in other players' hands.
 | An explorer map | 16 | Your game draws the map in your hand. It draws it in a frame too, so there it is also the stand-in. |
 | A wind charge | 1 | After you use one, every item shown as the same tool would show the cooldown too. |
 | Suspicious stew | 1 | Your game lifts it to your mouth. |
+| A bed that is not red, up to 1.11.2 | 0 to 15 | Your game knows it as a bed. With a tool in your hand, a click would go on to your other hand too. |
 
 ## Used another way with the pack
 
@@ -430,8 +431,9 @@ These items work like the original only without the pack.
 | `netherite_boots` | 481 uses shown as 65 | 1.9 to 1.13.2 |
 | `netherite_leggings` | 555 uses shown as 75 | 1.9 to 1.13.2 |
 | `frogspawn` | a block as an item, put on water as nothing, 64 as 1 | 1.9 to 1.13.2 |
-| `shulker_shell`, `iron_nugget` | 64 as 1 | 1.9 to 1.10.2 |
 | `parrot_spawn_egg` | spawn as nothing, 64 as 1 | 1.9 to 1.11.2 |
+| `iron_nugget` | 64 as 1 | 1.9 to 1.11 |
+| `shulker_shell` | 64 as 1 | 1.9 to 1.10.2 |
 | `dead_brain_coral`, `dead_bubble_coral`, `dead_fire_coral`, `dead_horn_coral`, `dead_tube_coral` | a block as an item, 64 as 1 | 1.13 |
 | `structure_void` | a block as an item, 64 as 1 | 1.9 to 1.9.4 |
 | `polar_bear_spawn_egg` | spawn as nothing, 64 as 1 | 1.9 to 1.9.4 |
