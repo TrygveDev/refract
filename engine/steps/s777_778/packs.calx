@@ -78,6 +78,7 @@ import step.{Ctx, Handler, MEMORY, SPEARS_FROM, WAKE}
 import steps.s777_778.coats
 import steps.s777_778.hanging.{LENDS}
 import steps.s777_778.laid.{DISPLAYS}
+import steps.s777_778.marks.{HOLDS}
 import steps.s777_778.invite
 import steps.s777_778.items.{Tools}
 import steps.s777_778.looks.{ItemLooks, Other, Phase}
@@ -817,7 +818,11 @@ impl Handler<Store> for Told {
             ctx.sheets(sheets)
         } else if channel == LENT {
             ctx.store.coats.lend(usize.wrap(try ctx.r.varint()))
+        } else if channel == HOLDS {
+            let on = try ctx.r.bool()
+            try coats.holds_light(mut ctx, on)
         } else if channel == WAKE {
+            coats.ride(mut ctx)
             // It has done what it is for, and the last says that there may be more.
             if try ctx.r.bool() {
                 ctx.woke()

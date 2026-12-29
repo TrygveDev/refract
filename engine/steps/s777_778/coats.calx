@@ -7,6 +7,7 @@ import alike
 import nbt.tag.{Form, write}
 import step.{Ctx}
 import steps.s777_778.laid.{DISPLAYS, Laid, Place, RINGS, Said}
+import steps.s777_778.marks.{IN_WATER}
 import steps.s777_778.obstacles.{lean}
 import steps.s777_778.plates.{carrier, standing}
 import steps.s777_778.store.{Store}
@@ -49,6 +50,14 @@ const ARM_POSE: u8 = 19
 const BYTE: i32 = 0
 const ROTATIONS: i32 = 9
 const INVISIBLE: u8 = 0x20
+/// 26.3's snowball, and its entity data (`Entity` and `ThrowableItemProjectile` in the jar).
+const SNOWBALL: i32 = 123
+const WEIGHTLESS: u8 = 5
+const THROWN: u8 = 8
+const YES: i32 = 8
+/// The number of what marks in water ride, right behind those of the coats (`COAT_IDS`), and where that is: no world goes farther, so it is in no chunk.
+const MOUNT: i32 = -537919488
+const FAR_OUTSIDE: Place = (29999999.0, 0.0, 29999999.0)
 const SNEAKING: u8 = 0x02
 /// Small, without a plate under it, which a spectator would see up to 1.14.4, and a marker.
 const SMALL_MARKER: u8 = 0x19
@@ -82,6 +91,7 @@ const ONE_GONE: i32 = 755
 const DRAWN: f32 = 8.0
 
 const SURVIVAL: i32 = 0
+const CREATIVE: i32 = 1
 const ADVENTURE: i32 = 2
 const SPECTATOR: i32 = 3
 
@@ -131,6 +141,9 @@ const UNSEEN: i32 = 4
 const BARE: i32 = 5
 const HELD_AS: i32 = 6
 const LIFTED: i32 = 7
+/// A mark, and in the lowest bits what it shows.
+const THROWN_IN: i32 = 8
+const MARKED: i32 = 9
 const DRESSED: i32 = 16
 
 /// How long an ID of ours is, as a VarInt: they are all negative.
@@ -162,6 +175,7 @@ pub fn pull(ctx: mut Ctx<Store>, at: Position, way: usize) {
 pub fn plays(ctx: mut Ctx<Store>, mode: i32) {
     ctx.store.digs = mode == SURVIVAL or mode == ADVENTURE
     ctx.store.coats.spectate(mode == SPECTATOR and ctx.words.client < DISPLAYS)
+    ctx.store.coats.creates(mode == CREATIVE)
     haunt(mut ctx)
 }
 
@@ -198,10 +212,12 @@ fn destroy(ctx: mut Ctx<Store>, said: List<Said>) {
         match one {
             Said.Goes(id) => {
                 ctx.store.coats.waiting.goes(id)
+                ctx.store.coats.marks.goes(id)
                 left.push(id)
             },
             Said.Drops(id) => {
                 ctx.store.coats.waiting.goes(id)
+                ctx.store.coats.marks.goes(id)
                 if ctx.words.client < GONE_AT_ONCE {
                     var bare = Writer.new()
                     bare.varint(id)
@@ -439,6 +455,17 @@ fn tell_of_stands(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
                 for by in [to.0 - from.0, to.1 - from.1, to.2 - from.2] { w.i16(i16.wrap(i32.saturate((by * STEPS + 0.5).floor()))) }
                 ctx.to_client_alike(MOVED, "rel_entity_move", w, [alike.number(0usize), alike.shorts(ID + 1), alike.NONE])
             },
+            Said.Shows(id, at, item, model, _, _) if model.mark > 0 => {
+                thrown(mut w, id, (f64(at.x) + 0.5, f64(at.y) + 0.5, f64(at.z) + 0.5))
+                ctx.to_client_alike(THROWN_IN, "spawn_entity", w, [alike.thrown(0usize), alike.half(ID + 8), alike.doubles(ID + 16 + 1)])
+                w.clear()
+                try pictured(mut ctx, mut w, id, item, model)
+                if model.mark == IN_WATER {
+                    ctx.store.coats.marks.comes(id, ctx.now())
+                    ctx.come_back()
+                }
+            },
+            Said.Wears(id, item, model, _) if model.mark > 0 => try pictured(mut ctx, mut w, id, item, model),
             Said.Shows(id, at, item, model, way, leans) => {
                 let (place, by, up) = (beside(at, model.side), aside(way), feet(ctx.words.client, model.side))
                 let (dx, dz) = lean(at.x, at.z, f64(leans) / 8.0)
@@ -536,6 +563,56 @@ pub fn touches(ctx: mut Ctx<Store>, id: i32) -> bool {
     undress(mut ctx)
     ctx.store.coats.unwanted = true
     return true
+}
+
+/// The player holds a light block now, or doesn't any longer (`marks`).
+pub fn holds_light(ctx: mut Ctx<Store>, on: bool) ! Error {
+    ctx.store.coats.holds_light(on)
+    try lay(mut ctx)
+}
+
+/// The host has come back: the marks in water that are old enough ride from now on.
+pub fn ride(ctx: mut Ctx<Store>) {
+    if let riders = ctx.store.coats.marks.ride(ctx.now()) {
+        var w = Writer.new()
+        if not ctx.store.coats.marks.has_mount {
+            ctx.store.coats.marks.has_mount = true
+            thrown(mut w, MOUNT, FAR_OUTSIDE)
+            ctx.to_client_later("spawn_entity", w, false)
+            w.clear()
+            w.varint(MOUNT)
+            weightless(mut w)
+            w.u8(END)
+            ctx.to_client_later("entity_metadata", w, false)
+            w.clear()
+        }
+        w.varint(MOUNT)
+        w.varint(i32.wrap(riders.len()))
+        for id in riders { w.varint(id) }
+        ctx.to_client_later("set_passengers", w, false)
+    }
+    if ctx.store.coats.marks.waits() { ctx.come_back() }
+}
+
+// `spawn_entity` of a snowball, written to `w`.
+fn thrown(w: mut Writer, id: i32, at: Place) { arrival(mut w, id, SNOWBALL, at, 0) }
+
+fn weightless(w: mut Writer) {
+    w.u8(WEIGHTLESS)
+    w.varint(YES)
+    w.bool(true)
+}
+
+// The picture that snowball `id` shows, written to `w`.
+fn pictured(ctx: mut Ctx<Store>, w: mut Writer, id: i32, item: usize, model: Model) ! Error {
+    let stack = try ctx.store.down.maps.item(ctx.store.coats.coats.items[item])
+    w.varint(id)
+    weightless(mut w)
+    w.u8(THROWN)
+    w.varint(STACK)
+    worn(mut w, stack, item, model.number, ctx.store.coats.how)
+    w.u8(END)
+    ctx.to_client_alike(MARKED + ((model.number - COAT_BASE) << 8), "entity_metadata", w, [alike.thrown(0usize), alike.NONE, alike.NONE])
 }
 
 // What stand `id` has on its head, or on 1.8 in its hand if it is a lantern, written to `w`.
