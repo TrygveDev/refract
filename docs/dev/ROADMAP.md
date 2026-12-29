@@ -335,8 +335,10 @@ out. All *read in the client's files* unless it says otherwise.
   - *A bow or food at a mob's left leg, left arm or low head* waits for half a second up to 1.16.1, as those parts are on stands with a size.
   - *A block in a sulfur cube* is smaller than the real one: a head wears it at 0.625 of its size, and the server's own item can't have another. And up to 1.13.2, a cube that jumps with one over the border between two parts of the world,
     16 blocks each way, may hide it until it comes down again, as its outside gets there first (*read in code*, not tried).
-  - *What isn't a mob and has no look of its own there*, what is met most first: a glow item frame is a plain one up to 1.16.5, and an evoker's fangs and a llama's spit are something else up to 1.10.2. A stand could wear all three. Displays, which only commands and plugins make,
-    are items and names on armor stands ([what of them is lost](../ENTITIES.md)).
+  - *What isn't a mob and has no look of its own there*, what is met most first: a glow item frame is a plain one up to 1.16.5, and an evoker's fangs and a llama's spit are something else up to 1.10.2. A stand could wear all three.
+  - *Displays*, the text, blocks and items that commands and plugins put up, are names and items on armor stands ([what of them is lost](../ENTITIES.md)). `left` in `tests/harness/lib/display-acts.js` has all that those games could still show of them.
+    Text that hangs still instead of facing the player isn't built, and that is a choice: a name always faces the player, so each letter would need a stand and a model of the pack. A menu of 300 letters would be 300 stands to draw,
+    which is worse for the player than text that turns. So text displays stay missing in the count of 1.9 to 1.19.3.
   Start: `engine/puppets.calx`.
 - **The boats of newer woods, and the chest in a boat up to 1.18.2**, are the real ones with the pack, on 1.9 and newer ([how](MOB_LOOKS.md#boats)). They don't rock when they are hit, because the game's own boat is hidden by that. A stand could lean over with them, if its
   head were turned for the half second it takes. Who sits on a bamboo raft up to 1.19.2 sits a third of a block too low, as those games only know boats. *Seen in Mojang's own game.* Start: `engine/boats.calx`.
