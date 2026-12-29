@@ -369,6 +369,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
         await player.clickAt(fromMiddle(display, [-104, half - 42]))
         for (let waited = 0; waited < 4000 && !taken(); waited += 100) await sleep(100)
       }
+      if (!await within(5000, () => server.lines.slice(since.server).some(l => joined.test(l))) && client.moveOn()) log('not in after 5 s, so the mouse moves: this game may wait for that')
       await server.waitFor(joined, 60000, since.server).catch(async e => {
         await stuck(clicks)
         throw e

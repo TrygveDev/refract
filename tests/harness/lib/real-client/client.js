@@ -25,6 +25,15 @@ export const REFUSED = /disconnected with reason|Incomplete server tags|Couldn't
  *  1.21.10 and newer. Before 1.14 that is over before it connects. */
 export const LOADED = /Created: .*(?:textures-atlas|mob_effects|\/gui\.png)/
 
+/**
+ * Games that can stop at the click that joins, until the mouse or a key does something more. They draw a frame in the middle of the click and
+ * read there what else was waiting, and the window library they come with then waits, on Linux, for what is taken already. The first bytes to
+ * the server wait too. A player's hand moves, and here nobody's does. On Mojang's own server that has no Refract, 1.13 stopped at 2 of 91
+ * joins, 1.13.1 at 3 of 283 and 1.13.2 at 2 of 91, all with clicks that had waited for the game. With Refract beside it, it was 2, 9 and 1
+ * (runs 52487490056, 52488384043 and 52491183187). One move of the mouse ended each of them.
+ */
+const WAITS_FOR_A_HAND = ['1.13', '1.13.1', '1.13.2']
+
 /** How many screen pixels one of the interface's own pixels takes. */
 export const GUI_SCALE = 2
 
@@ -151,6 +160,13 @@ export function startClient (installed, { display, dir, logFile, name, server, a
         await press(1, 80)
         await sleep(1500)
       }
+      this.moveOn()
+    },
+    /** Moves the mouse a little, for a game that may wait for that. Says whether it is one. */
+    moveOn () {
+      const waits = WAITS_FOR_A_HAND.includes(installed.values.version_name)
+      if (waits) display.moves(1, 0)
+      return waits
     },
     alive: proc.alive,
     lines: proc.lines,
