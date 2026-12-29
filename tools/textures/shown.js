@@ -16,7 +16,7 @@ export const TURNS = [
   [['y', 45]], [], ...[0, 270, 180, 90].map(y => [['z', -22.5], ['y', y]]),
   ...[0, 90].flatMap(y => [45, -45].map(x => [['x', x], ['y', y]]))
 ]
-/** And for the mark of a block that is drawn as nothing, and behind it for one in water (marks.js). */
+/** And for the mark of a block that is drawn as nothing, and behind it for one in water where a snowball shows it (marks.js). */
 export const MARK = UPRIGHT + TURNS.length
 /** The turns of what is stretched, or nothing for all else. */
 export const turnsOf = n => TURNS[wayOf(n) - UPRIGHT]
