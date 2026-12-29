@@ -27,7 +27,7 @@ const REASONS = [
   ['kind', /shulker_box$/, /_terracotta$/, 'Its color, as the block has it, so that a player who sorts by color takes the right one. Any other block opens as little in the hand.'],
   ['stack', /shulker_box$/, /_terracotta$/, 'No block of the time has a limit of one. The server doesn\'t let two of them stay together.'],
   ['*', /^shield$/, /_sword$/, '1.8 guards with a sword.'],
-  ['use', /_spear$/, /_sword$/, A_SWORD + ' Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so nothing the game itself holds up would do.'],
+  ['use', /_spear$/, /_sword$/, A_SWORD + ' Up to 1.21.10 who holds something in use walks at a fifth of the speed, and a spear hits by its speed, so on foot nothing the game itself holds up would do.'],
   ['use', /^(trident|mace)$/, /_sword$/, A_SWORD],
   ['use', /^(goat_horn|brush)$|bundle$/, /./, 'The game repeats the use while the button is down, and the server hears when it is let go.'],
   ['stack', /^(powder_snow|sulfur_cube)_bucket$/, /^bucket$/, 'Every other bucket pours something out or is drunk.'],

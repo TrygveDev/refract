@@ -100,8 +100,11 @@ packets. What is left:
 
 - **A spear's charge on foot does nothing on 1.8**, because the game walks slowly while it blocks with the sword it is shown. On
   a mount it should work, which was not played. Up to 1.21.10 a shield in the off hand goes up with every use of a spear, and slows the player too. *Read in the jars.*
-- **The arm of who charges with a spear hangs down** in their own game up to 1.21.10 ([how it looks](LEGACY_TEXTURES.md)). That game isn't told that they use it, since it slows who walks and uses something to a fifth of their speed. Who rides isn't slowed (`LocalPlayer.modifyInput`, *read in the 1.21.10 jar*), so
-  on a horse it could be told, and the spear could be an item it holds up. Nobody has tried. Until then the seven spears count as missing under "Use: items".
+- **The arm of who charges with a spear on foot hangs down** in their own game up to 1.21.10 ([how it looks](LEGACY_TEXTURES.md)), and letting go is noticed some 0.3 seconds late. That game isn't told that they use it, since it slows who walks and uses something to a fifth of their speed.
+  A server that makes them five times as fast doesn't help: their game is back to normal when the button is up and hears of its speed later, so they shoot 6 to 9 blocks ahead at 100 ms (*tried in Mojang's own games*, `slowed-by-what-is-held-up.json`, run 52429815566).
+  On a mount the spear goes up as in the newest game. Only the charge on foot leaves the count ([what isn't counted](../COMPATIBILITY.md#what-isnt-counted)).
+- **A spear on a mount without the pack** goes up as a sword from 1.21.2 to 1.21.10, and up to 1.21.1 it stays down, since that game has nothing to hold up that looks like a weapon.
+- **A rider's spear has no durability bar while it is held up** up to 1.13.2, as its look is in the wear there. It has one again when the button is up.
 - **Both arms move when both hands hold something** from 1.9 to 26.2, if the main one has a block that game only knows as an item, such as a lantern up to 1.13.2, a candle up to 1.16.5 or a shelf mushroom up to 26.2, and the other a block like a torch.
   Up to 1.16.5 an axe or honeycomb on copper does it too. The game puts the torch down by itself and moves that arm before anybody hears of the click. The right one follows once the first is through, some 0.2 seconds later on a fast line.
   Nothing mends the first: *seen in Mojang's own games* from 1.9.4 to 26.2 (scene `arm-of-the-other-hand.json`).

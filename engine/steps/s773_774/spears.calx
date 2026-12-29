@@ -1,4 +1,4 @@
-/// Spears in the hand of a client up to 1.21.10, which is shown a sword.
+/// Spears in the hand of a client up to 1.21.10, which is shown a sword, or on a mount something it can hold up.
 ///
 /// A 1.21.11 client stabs with a spear at every click, whatever it points at: it sends the action
 /// `STAB` and leaves the rest to the server (`Minecraft.startAttack`, `piercingAttack`). A server

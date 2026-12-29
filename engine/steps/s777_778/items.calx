@@ -424,7 +424,6 @@ impl Items {
             }
             return try patch.settle(self.maps.ids, item, mapped, named, kinds)
         }
-        if let looks = self.looks { try looks.unwear(mut patch) }
         try self.off_copper(mut patch)
         try own_lines.unshow(mut patch)
         _ = try patch.noted(PICTURED, CUSTOM_DATA)
@@ -432,14 +431,14 @@ impl Items {
         // pack, or from after.
         var real: i32? = none
         if let meant = try patch.marked(self.maps.ids.to) {
-            if let (shown, _, _) = self.goes_as(meant, true) {
-                if shown == mapped {
-                    _ = try patch.restore(self.maps.ids.to, kinds)
-                    real = some(meant)
-                }
+            if self.went_as(meant, mapped) {
+                _ = try patch.restore(self.maps.ids.to, kinds)
+                real = some(meant)
             }
         }
         let back = real ?? (try patch.settle(self.maps.ids, item, mapped, named, kinds))
+        // Behind the mark: a stack that has noted its wear is no more worn than that, whatever it goes as.
+        if let looks = self.looks { try looks.unwear(mut patch) }
         try numbers.unshow(mut patch, back, self.client)
         if let (_, dye, _) = own_leather(back, self.client, true) {
             patch.take_back(DYED_COLOR_778, dye)
@@ -565,6 +564,16 @@ impl Items {
         return looks.goes_as(item)
     }
 
+    // Whether `shown` is what `item` goes as, in the hand of a rider too, where a spear is a shield.
+    fn went_as(self, item: i32, shown: i32) -> bool {
+        if let (other, _, _) = self.goes_as(item, true) {
+            if other == shown { return true }
+        }
+        let looks = self.looks else return false
+        let (other, _, _) = looks.goes_as(looks.there(item, GUARD)) else return false
+        return other == shown
+    }
+
     /// An `ItemStackTemplate`.
     pub fn template(self, r: mut Reader, w: mut Writer, named: bool = true) ! Error {
         try self.template_at(mut r, mut w, 0, named)
@@ -612,9 +621,7 @@ impl Items {
         var real = checked(self.maps.ids.to, click.real, item)
         // Some items go as another one for their look alone.
         if let meant = click.real {
-            if let (shown, _, _) = self.goes_as(meant, true) {
-                if shown == mapped { real = some(meant) }
-            }
+            if self.went_as(meant, mapped) { real = some(meant) }
         }
         // The server knows no marks, and every step has had its turn.
         click.marks = []

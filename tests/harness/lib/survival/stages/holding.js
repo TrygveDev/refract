@@ -3,7 +3,7 @@ import { digStatus } from '../driver-modern.js'
 import { hit, listen as hear, summon, swing } from '../entities.js'
 import { clientStack } from '../items.js'
 import { hasPack } from '../packs.js'
-import { listen, watcher } from '../player.js'
+import { listen, ride, watcher } from '../player.js'
 import { HELD, itemName, use } from '../../item-kinds.js'
 import { load } from '../../../../../tools/registries/lists.mjs'
 import { played } from './sounds.js'
@@ -24,14 +24,14 @@ const heldBefore = (protocol, raw) => clientStack(protocol, raw)?.name === 'shie
  * until the server says that the player is using something: from 1.9 on the game believes that of whatever
  * it holds, stops repeating, and tells the server when the button is let go (`LocalPlayer.onSyncedDataUpdated`,
  * read in 1.12.2 to 1.20.1). 1.8 is never told. `press` is what the button does, a use of the item alone unless
- * given. `during` runs just before the button is let go.
+ * given. `during` runs just before the button is let go. `clock` goes by the clock, for a player who rides: mineflayer has no ticks then.
  *
  * Up to 1.13.2 the game only goes on with the very stack it began with (`EntityLivingBase.updateActiveHand`, 1.8.9 to 1.13.2). Any
  * stack the server puts in that slot is another one to it, so it stops without a word, and clicks anew while the button is down.
  * A later one goes on as long as it is the same item (`LivingEntity.updatingUsingItem`).
  * What it shows as a bow takes an arrow when it is let go, three ticks after the click or later (`ItemBow.onPlayerStoppedUsing`).
  */
-export async function hold (ctx, ms, { press = () => ctx.client.useItem(), during } = {}) {
+export async function hold (ctx, ms, { press = () => ctx.client.useItem(), during, clock = false } = {}) {
   const { client, protocol } = ctx
   const named = raw => itemName(clientStack(protocol, raw)?.name ?? 'air', protocol)
   const item = named(client.slots()[36])
@@ -64,7 +64,7 @@ export async function hold (ctx, ms, { press = () => ctx.client.useItem(), durin
   let deaf = () => {}
   try {
     await click()
-    deaf = eachTick(client, again)
+    deaf = clock ? eachBeat(again) : eachTick(client, again)
     await ctx.idle(ms)
     if (failed) throw failed
     deaf()
@@ -95,6 +95,11 @@ function eachTick (client, tell) {
   }
   client.tick = function () { tell(); return Object.getPrototypeOf(this).tick.call(this) }
   return () => { delete client.tick }
+}
+
+function eachBeat (tell) {
+  const beat = setInterval(tell, 50)
+  return () => clearInterval(beat)
 }
 
 /** Whether `other` sees the player use something. */
@@ -209,10 +214,10 @@ async function onAMount (ctx, start, usesIt, seen) {
     if (!during) ctx.problem('iron_spear on a horse: held for 1.5 s, and nobody sees it used')
     if (after) ctx.problem('iron_spear on a horse: still used a second after the button was let go')
     if (held !== raises || told !== raises) ctx.problem(`iron_spear on a horse: ${seen.mounted}, and it should be ${raises ? '' : 'not '}both`)
-    // As tall as the player looks ahead up there. The arm rests a moment first.
-    await ctx.idle(1000)
-    const near = await summon(ctx, heard, 'iron_golem', { x: HOME.x - 2.5, z: HOME.z + 0.5 })
+    // As tall as the player looks ahead up there, which is south as long as they sit still. The arm rests a moment first.
+    const near = await summon(ctx, heard, 'iron_golem', { x: HOME.x + 0.5, z: HOME.z + 3.5 })
     const whole = await near.health()
+    await ride(ctx, {}, () => false, 1000)
     stab(client, near.id)
     await ctx.until(async () => await near.health() < whole, 1000)
     const hurt = Math.round((whole - await near.health()) * 100) / 100
@@ -222,13 +227,10 @@ async function onAMount (ctx, start, usesIt, seen) {
     // Off it with the button down.
     const look = () => JSON.stringify(client.slots()[36], (_, v) => typeof v === 'bigint' ? String(v) : v)
     const raised = look()
-    const still = await hold(ctx, 2500, {
-      during: async () => {
-        await server.order(`ride ${ctx.username} dismount`)
-        await ctx.idle(1500)
-        return usesIt()
-      }
-    })
+    const held = hold(ctx, 3000, { clock: true, during: usesIt })
+    await ctx.idle(1200)
+    await server.order(`ride ${ctx.username} dismount`)
+    const still = await held
     if (!still) ctx.problem('iron_spear: a charge ends with the ride, though the button is down')
     if (!await ctx.until(() => !usesIt(), 1000)) ctx.problem('iron_spear: still used a second after the button was let go, on foot after a ride')
     await ctx.idle(300)

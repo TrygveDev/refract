@@ -42,11 +42,12 @@ import wire.{MAX_STRING, Position, Reader, Uuid, Writer, from_hex, to_hex}
 const SERVER: i32 = 779
 // `equippable` from 1.21.5 to 1.21.10. No pack for a later game needs it.
 const EQUIPPABLE_770: i32 = 28
-// `tooltip_display`, `dyed_color` and `trim` there.
+// `tooltip_display`, `dyed_color`, `trim` and `consumable` there.
 const TOOLTIP_770: i32 = 15
 const NUMBERS_770: i32 = 13
 const DYE_770: i32 = 35
 const TRIM_770: i32 = 47
+const CONSUMABLE_770: i32 = 21
 
 /// Two clients whose packs have blocks, one from each side of 1.13.
 const CLIENTS: [i32; 2] = [47, 754]
@@ -2359,7 +2360,7 @@ fn nothing_else_goes_as_a_look_on_1_12() ! Error {
 }
 
 // The stack of `item` as the client gets it, and as the server gets it back from creative mode.
-fn there_and_back(rig: mut Rig, item: i32, patch: str = "0000", slot: i32 = HELD) -> (List<u8>, String) ! Error {
+fn there_and_back(rig: mut Rig, item: i32, patch: String = "0000", slot: i32 = HELD) -> (List<u8>, String) ! Error {
     var body = Writer.new()
     body.varint(0)
     body.varint(0)
@@ -2410,6 +2411,11 @@ fn with_lengths(stack: List<u8>, client: i32) -> List<u8> ! Error {
             r.copy_since(at, mut one)
         } else if c == DYE_770 {
             one.i32(try r.i32())
+        } else if c == CONSUMABLE_770 {
+            // How long, as what, one of the game's sounds, no crumbs, and no effects.
+            one.f32(try r.f32())
+            for _ in 0..2 { one.varint(try r.varint()) }
+            try r.copy_to(mut one, 2usize)
         } else if c == TRIM_770 {
             for _ in 0..2 { one.varint(try r.varint()) }
         } else if c == EQUIPPABLE_770 {
@@ -2433,7 +2439,7 @@ fn with_lengths(stack: List<u8>, client: i32) -> List<u8> ! Error {
     return w.into_bytes()
 }
 
-fn untouched(item: i32, patch: str = "0000", slot: i32 = HELD) -> String {
+fn untouched(item: i32, patch: String = "0000", slot: i32 = HELD) -> String {
     var w = Writer.new()
     w.i16(i16.wrap(slot))
     w.varint(1)
@@ -2867,6 +2873,61 @@ fn a_spear_is_held_up_while_the_player_rides() ! Error {
                 let up = stack.contains(HELD_UP) or (client < 768 and (try item_in(from_hex(stack), client)) / (if client < 393 { 16 } else { 1 }) == shield / (if client < 393 { 16 } else { 1 }))
                 assert(up == (raises and rides and (not worn or flags == 1u8)), "{what}: {stack}")
                 assert((stack == to_hex(rests)) == (not up and (flags == 0u8 or client > 768 or answer == DECLINED)), "{what}: {stack}")
+            }
+        }
+    }
+}
+
+// A hit wears the spear, and the server sends it anew in the middle of the charge.
+@test
+fn a_riders_spear_stays_up_when_it_comes_anew() ! Error {
+    for client in [107, 210, 340, 404, 477, 767] {
+        let shield = below(client, Registry.Item)[usize.wrap(SHIELD)]
+        var rig = Rig.new(client, ON)
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        assert(rig.answer(LOADED).is_empty())
+        _ = rig.server("set_passengers", Writer.on([5, 1, 1]))
+        _ = try there_and_back(mut rig, IRON_SPEAR)
+        _ = rig.server("entity_metadata", Writer.on([1, 8, 0, 1, 0xFF]))
+        rig.out = Output.new()
+        var hit = Writer.on([0, 0, 0, 36, 1])
+        hit.varint(IRON_SPEAR)
+        hit.raw(from_hex("01000301"))
+        let got = rig.server("set_slot", hit)
+        let stack = at_hand(rig) else panic("{client}: {got}")
+        let one = try item_in(from_hex(stack), client)
+        assert(if client < 393 { one / 16 == shield / 16 } else { one == shield }, "{client}: {stack}")
+    }
+}
+
+// Up to 1.21.3 that spear is a shield, which lasts 336 uses whatever the spear does. Up to 1.13.2 it has no bar then, as its look is in the wear. The server has it back as it was. 03 is `damage`.
+@test
+fn a_riders_spear_is_as_worn_as_it_is_and_comes_back_as_a_spear() ! Error {
+    for client in [107, 340, 404, 477, 754, 762, 765, 766, 767, 768, 769, 773] {
+        var rig = Rig.new(client, ON)
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        assert(rig.answer(LOADED).is_empty())
+        _ = rig.server("set_passengers", Writer.on([5, 1, 1]))
+        _ = rig.server("entity_metadata", Writer.on([1, 8, 0, 1, 0xFF]))
+        for (i, lasts) in [59, 131, 190, 250, 32, 1561, 2031].enumerate() {
+            let spear = 1472 + i32.wrap(i)
+            for damage in [1, lasts / 2, lasts - 1] {
+                let what = "{client}: {spear} with {damage} of {lasts}"
+                var number = Writer.new()
+                number.varint(damage)
+                let bytes = number.into_bytes()
+                rig.out = Output.new()
+                let (stack, back) = try there_and_back(mut rig, spear, "010003{to_hex(bytes)}")
+                assert(back == untouched(spear, "010003{to_hex([u8.wrap(bytes.len())])}{to_hex(bytes)}"), "{what} came back as {back}")
+                if client >= 769 or client < 477 { continue }
+                assert((try item_in(stack, client)) == below(client, Registry.Item)[usize.wrap(SHIELD)], "{what}: {to_hex(stack)}")
+                let shown = (damage * 336 / lasts).max(1)
+                var told = Writer.new()
+                if client < 766 { told.i32(shown) } else { told.varint(shown) }
+                let wanted = "{if client < 766 { hex_text("Damage") } else { "03" }}{to_hex(told.into_bytes())}"
+                assert(shown < 336 and to_hex(stack).contains(wanted), "{what}: {to_hex(stack)}")
             }
         }
     }
