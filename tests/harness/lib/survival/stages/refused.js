@@ -19,7 +19,10 @@ export default {
   timeoutMs: 60000,
   async run (ctx) {
     const { server, client } = ctx
+    const world = ctx.protocol > WITH_CHUNKS ? null : client.bot.world
     const rows = []
+    let came = 0
+    const comes = corner => { if (corner.x >> 4 === CHUNK[0] && corner.z >> 4 === CHUNK[1]) came = Date.now() }
     const latency = ctx.options.latency ?? 0
     const dig = async (block, pos, what = block) => {
       const start = Date.now()
@@ -28,14 +31,15 @@ export default {
       const through = Date.now()
       await ctx.idle(1000 + latency)
       const shown = client.block(pos)?.name
-      const chunk = client.packets.some(p => p.at >= start + latency && p.at < through && p.name === 'map_chunk' && p.data.x === CHUNK[0] && p.data.z === CHUNK[1])
+      const chunk = came >= start + latency && came < through
       rows.push({ block: what, before, shown, chunk })
       if (!await server.hasBlock(pos, block)) ctx.problem(`${what}: the server let the dig through`)
       else if (shown !== before) {
-        ctx.problem(`${what}: the server refused the dig, but the client shows ${shown}`, ctx.packets(/block_dig|block_change|acknowledge|map_chunk/, start))
+        ctx.problem(`${what}: the server refused the dig, but the client shows ${shown}`, ctx.packets(/block_dig|block_change|acknowledge/, start))
       }
       return chunk
     }
+    world?.on('chunkColumnLoad', comes)
     try {
       for (const [block, pos] of CASES) await ctx.put(pos, block)
       // The border runs between the player and the blocks.
@@ -57,6 +61,7 @@ export default {
       if (!met) ctx.problem(`its chunk never came in the middle of ${TRIES} digs`)
       await ctx.compare()
     } finally {
+      world?.off('chunkColumnLoad', comes)
       await server.order(`setblock ${spot(LAMP)} minecraft:air`)
       await server.order('worldborder center 0 0')
       await server.order('worldborder set 59999968')
