@@ -254,6 +254,7 @@ From 1.14 on there are three rules more:
 - **Flat pale moss and a single wildflower are the game's own block for who is near**, from 1.19.4 on. They are lent sugar canes and tripwires, which have another frame and no body. Within 16 blocks the client gets a green moss carpet or a pink petal
   instead, with a display over it that hides it (`twin` of `beneath` in `under.js`). So the frame and the body are right, and it breaks as fast as it should, but its crumbs are green or pink. Only what acts just as the block is taken, and only if hardly a dot of it shows
   (`SHOWS` in `under.js`). Pink petals show between two to four wildflowers, where a third to a half of their dots could be seen, so those stay tripwires. Up to 1.20.1 petals have one frame for all, as large as the block, and there it is three and four wildflowers that lie over one petal.
+  Pale moss with one low side has no block of its form there. It gets the moss carpet too, as one can stand on that and it takes a moment to dig, and a sugar cane is neither. A click on the side goes past it, which is 39 % of the clicks on the block. With a tall side or more of them that is over half, so those stay sugar canes.
 - **A block no higher than a carpet may go on something without a body.** The player's game then has them stand a pixel lower than the server does, and the engine tells the server the height it expects
   (`engine/gen/obstacles.calx`).
 
