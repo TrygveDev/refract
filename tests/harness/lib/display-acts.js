@@ -87,7 +87,7 @@ export const PARTS = [
     part: 'riding', values: [],
     left: kind => kind === 'text' ? 'text beside or behind who carries it' : 'what is beside, behind or low on who carries it, and more than eight on one mob'
   },
-  { part: 'how far it is seen', values: ['view_range'], left: () => 'being gone for who is too far away' },
+  { part: 'how far it is seen', values: ['view_range'], left: () => null },
   { part: 'its shadow', values: ['shadow_radius', 'shadow_strength'], why: 'No wider than that of a dropped item.', left: () => 'a small shadow, of a dropped item without a look' },
   { part: 'its outline', values: ['glow_color_override'], of: ['item', 'block'], why: 'It has one of the 16 colors of a team.', left: () => null },
   {
