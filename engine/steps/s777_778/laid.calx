@@ -29,7 +29,7 @@ import picks.{along}
 import steps.s777_778.hanging.{FIRST, hangs as is_sign}
 import steps.s777_778.plates.{STANDS_IN, Waiting}
 import std.random.{Random}
-import steps.s777_778.smoke.{Puff, Smoke}
+import steps.s777_778.smoke.{Crackle, Puff, Smoke}
 import steps.s777_778.marks.{Marks, WITHIN}
 import textures.looks.{COAT_IDS, Coats, How, Model, Under, looks_for}
 import wire.{Position}
@@ -1045,6 +1045,9 @@ impl Laid {
         let at = self.at else return []
         return self.smoke.puffs(now, (at.0, at.1 + EYES, at.2))
     }
+
+    /// The fires that have crackled with those.
+    pub fn crackles(mut self) -> List<Crackle> { return self.smoke.crackles() }
 
     /// Whether the nearest are to be looked for.
     pub fn due(self) -> bool {
