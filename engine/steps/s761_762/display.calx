@@ -141,13 +141,14 @@ pub struct Stance {
     pub head: Quat = (0.0, 0.0, 0.0, 1.0)
 }
 
-/// What shows an item or a block on who carries it (`hats`), where that is, and how the stand that wears it stands and whether it burns.
+/// What shows an item or a block on who carries it (`hats`), where that is, and how the stand that wears it stands and whether it burns and glows.
 pub struct Hat {
     pub id: i32
     pub form: Form
     pub rung: Rung
     pub stance: Stance
     pub burns: bool
+    pub glows: bool
 }
 
 /// A display the client knows as armor stands.
@@ -164,6 +165,9 @@ pub struct Shown {
     pub billboard: u8 = FIXED
     pub view_range: f32 = 1.0
     pub glows: bool = false
+    /// The color of its outline by its number, which is white for that of its team, and in which teams of ours the things are that show it (`outlines`).
+    pub glow_color: i32 = 15
+    pub teams: List<(Uuid, i32)> = []
     /// Whether it is as bright as in the light of a torch or more, wherever it is.
     pub bright: bool = false
     pub opacity: u8 = 255
@@ -216,6 +220,7 @@ pub struct Shown {
     pub wears: bool = false
     pub stance: Stance = Stance {}
     pub burns: bool = false
+    pub outlined: bool = false
     pub tiles: List<Placed> = []
     /// What the things of a click area ride along with, if they do, and the potion clouds below them.
     pub carrier: i32? = none
@@ -268,6 +273,8 @@ pub struct Displays {
     pub ranked: i64 = 0
     /// Whether the client has the team of the slimes (`areas`). It forgets it with a new game, and not in another world.
     pub teamed: bool = false
+    /// Which of the teams for outlines it has been told of, a bit for each color.
+    pub colors: i32 = 0
 }
 
 impl Displays {
