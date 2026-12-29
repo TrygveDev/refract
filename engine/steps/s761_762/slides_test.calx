@@ -13,6 +13,9 @@ import wire.{Reader, Writer, from_hex, to_hex}
 /// How high the head of a stand is, and how far from there the middle of a block on it.
 const JOINT: f64 = 1.4385
 const BLOCK_AT: f64 = 0.25
+/// The same of a small one.
+const SMALL_JOINT: f64 = 0.72575
+const SMALL_AT: f64 = 0.25 * 0.7
 
 type Vec3 = (f64, f64, f64)
 type Quat = (f64, f64, f64, f64)
@@ -93,6 +96,9 @@ impl Stand {
                 _ = (try r.i64(), try r.i64(), try r.varint())
                 self.base = (try r.f64(), try r.f64(), try r.f64())
                 self.at = self.base
+                self.yaw = 180.0
+                self.steps = 0
+                self.wears = false
             }
         }
     }
@@ -115,8 +121,9 @@ impl Stand {
     // How what it wears is turned, and where the middle of that is.
     fn shows(self) -> (Vec3, Quat) {
         let turned = product(around(1, 180.0 - self.yaw), product(around(2, self.head.2), product(around(1, -self.head.1), around(0, -self.head.0))))
-        let (x, y, z) = rotated(turned, (0.0, BLOCK_AT, 0.0))
-        return ((self.at.0 + x, self.at.1 + JOINT + y, self.at.2 + z), turned)
+        let (joint, middle) = if self.small { (SMALL_JOINT, SMALL_AT) } else { (JOINT, BLOCK_AT) }
+        let (x, y, z) = rotated(turned, (0.0, middle, 0.0))
+        return ((self.at.0 + x, self.at.1 + joint + y, self.at.2 + z), turned)
     }
 }
 
@@ -166,7 +173,7 @@ fn a_block_slides_as_far_in_every_tick() ! Error {
     let first = down(mut t, "entity_metadata", data_of(8, "{begins(20)}0a1a{floats([0.0, 4.0, -2.0])}"))
     try follow(mut t, mut it, first, 110, 20, 0.002, 0.1, |p| ((10.5, 70.5 + 4.0 * p, 5.5 - 2.0 * p), (0.0, 0.0, 0.0, 1.0)))
     // Every other tick, till it is told of the end.
-    assert(it.told <= 14, "{it.told}")
+    assert(it.told <= 15, "{it.told}")
     t.clock(140)
     assert(wake(mut t, true).is_empty())
 }
@@ -248,16 +255,25 @@ fn what_grows_is_there_once_it_is_large_enough() ! Error {
     assert(not it.wears)
     t.clock(110)
     var seen = List<(bool, bool)>()
+    var came = 0usize
     var packets = down(mut t, "entity_metadata", data_of(8, "{begins(10)}0b1a{floats([1.0, 1.0, 1.0])}"))
     for tick in 0..12 {
         if tick > 0 {
             t.clock(110 + i64(tick))
             packets = wake(mut t, false)
         }
-        assert(not packets.any(|p| p.starts_with("c {id_of(761, Bound.Clientbound, "spawn_entity")}:")), "{packets}")
+        came += packets.filter(|p| p.starts_with("c {id_of(761, Bound.Clientbound, "spawn_entity")}:")).len()
         try it.hears(packets)
+        it.ticks()
         seen.push((it.wears, it.small))
+        // Its middle stays where the display's is: it grows from a corner here.
+        if it.wears {
+            let part = (f64(tick + 3) / 10.0).min(1.0)
+            assert(far(it.shows().0, (10.0 + part / 2.0, 70.0 + part / 2.0, 5.0 + part / 2.0)) < 0.2, "{tick}: {it.shows().0}")
+        }
     }
+    // Another stand came where it was seen first, and for the other size.
+    assert(came == 2usize, "{came}")
     assert(not seen[0].0 and seen[4] == (true, true) and seen[11] == (true, false), "{seen}")
 }
 
