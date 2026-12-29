@@ -1666,7 +1666,7 @@ For much of what happens in the world the server only names an event, and the ga
 doesn't know. Each such event goes to every client too, and the check fails unless it hears the same as for the sound by itself, and gets the particles or the older event that belong to it.
 `tests/harness/lib/world-events.js` has the first version of every event, read in the games' own code, and why some are left out. `tests/harness/scenes/world-events.json` with `pack=sounds`
 plays six of them in Mojang's own game, and `sparks-of-events.json` films wax and an axe on copper, lightning in a rod, a trial spawner and a vault.
-`ominous-items.json` films what hangs over an ominous trial spawner as it comes, grows, turns and goes, from near, afar and in the dark, and `ominous-trial-spawner.json` has a real one with its zombies. The dust under a mace
+`riding-areas.json` clicks an `interaction` on a cow, a villager, a chicken, an armor stand and the player, and on a display on a cow, hits what is under each, and moves the cow. `ominous-items.json` films what hangs over an ominous trial spawner as it comes, grows, turns and goes, from near, afar and in the dark, and `ominous-trial-spawner.json` has a real one with its zombies. The dust under a mace
 needs the host, which says what block is there: `mace-hits-the-ground.json` films it.
 
 A block that breaks is such an event too. The check breaks the first and the last state of each kind of block in `engine/gen/breaks.calx` for every client. Who has the pack must get the
