@@ -460,3 +460,32 @@ test('up to 1.12.2 what is drawn as nothing has a box without size, as those gam
   own.get(model).elements = []
   assert.match(faults().join(), /^assets\/minecraft\/blockstates\/oak_sapling\.json: stage=1 isn't drawn as air/)
 })
+
+test('up to 1.12.2 a file that is all of a wall, several lines of a tripwire and one plant of chorus are looked through too', () => {
+  const [wall, plant] = ['mossy_cobblestone_wall#up=true', 'chorus_plant#up=false']
+  const wires = ['true', 'false'].map(east => `tripwire#east=${east}`)
+  const every = ['powered=false', 'powered=true']
+  const game = {
+    files: new Map(),
+    has: () => true,
+    json: file => ({
+      'blockstates/tripwire.json': { variants: { 'east=true': { model: 'wire' }, 'east=false': { model: 'wire' } } }
+    })[file] ?? (file.startsWith('blockstates/') ? { multipart: [{ apply: { model: 'wire' } }] } : { elements: [] })
+  }
+  const files = new Files(game, game, 340)
+  const lent = [[wall, { lines: null }], [plant, {}], [`${wires[0]}?powered=true`, { lines: wires.map(w => `${w}?powered=true`), every }]]
+  const shown = emptied(lent.map(([line, more], i) => ({ unders: new Map([[{}, { as: i, carrier: { ...carrier(i, 'Block', {}), block: line.split('#')[0], line, ...more }, bits: 'block/moss_block' }]]) })))
+  dressBlocks(files, shown)
+  const own = new Map([...files.files].filter(([path]) => path.endsWith('.json')).map(([path, { json }]) => [path, json]))
+  const faults = () => oldStrangers({ files: own, readPath: path => own.has(path) ? JSON.stringify(own.get(path)) : undefined }, game, game, shown)
+  assert.deepEqual(faults(), [])
+  const file = name => `assets/minecraft/blockstates/${name}.json`
+  const was = own.get(file('mossy_cobblestone_wall'))
+  own.set(file('mossy_cobblestone_wall'), { multipart: [{ when: { up: 'true' }, ...was.multipart[0] }] })
+  assert.match(faults().join(), /mossy_cobblestone_wall\.json doesn't draw all of it as nothing/)
+  own.delete(file('mossy_cobblestone_wall'))
+  assert.match(faults().join(), /^1 carriers have no line in a file$/)
+  own.set(file('mossy_cobblestone_wall'), was)
+  own.get(file('tripwire')).multipart.at(-1).apply = { model: 'wire' }
+  assert.match(faults().join(), /tripwire\.json: east=/)
+})
