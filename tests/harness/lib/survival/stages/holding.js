@@ -227,10 +227,10 @@ async function onAMount (ctx, start, usesIt, seen) {
     // Off it with the button down.
     const look = () => JSON.stringify(client.slots()[36], (_, v) => typeof v === 'bigint' ? String(v) : v)
     const raised = look()
-    const held = hold(ctx, 3000, { clock: true, during: usesIt })
+    const charge = hold(ctx, 3000, { clock: true, during: usesIt })
     await ctx.idle(1200)
     await server.order(`ride ${ctx.username} dismount`)
-    const still = await held
+    const still = await charge
     if (!still) ctx.problem('iron_spear: a charge ends with the ride, though the button is down')
     if (!await ctx.until(() => !usesIt(), 1000)) ctx.problem('iron_spear: still used a second after the button was let go, on foot after a ride')
     await ctx.idle(300)
