@@ -261,6 +261,25 @@ test('only what a game can\'t have leaves its count, and what it can have a part
   }
 })
 
+test('only items that no item of their game does the work of leave its count', () => {
+  const on = id => {
+    const { left, gone, part } = except.get(id).items
+    return { gone: gone.toSorted(), part: part.toSorted(), missing: [...left.keys()].filter(name => !gone.includes(name) && !part.includes(name)).sort() }
+  }
+  // Red here is as above: if one of these can be used now, this list and the pages get shorter by it.
+  const same = (ids, gone, part, missing) => { for (const id of ids) assert.deepEqual(on(id), { gone, part, missing }, `protocol ${id}`) }
+  same([770, 771, 772, 773, 774, 775, 776, 777], [], [], [])
+  same([769], ['leaf_litter', 'wildflowers'], [], [])
+  same([766, 767, 768], ['leaf_litter', 'resin_clump', 'wildflowers'], [], [])
+  same([762, 763, 764, 765], ['leaf_litter', 'resin_clump', 'wildflowers'], ['ominous_bottle', 'straw_bed'], ['sulfur_cube_bucket', 'wolf_armor'])
+  for (const [id, { items: { left, gone } }] of except) {
+    if (id < SINCE || id >= 778) { assert.equal(left.size, 0, `protocol ${id}`); continue }
+    const { count, of } = numbers.get(id).use.items
+    assert.equal(of, numbers.get(id).items.of - gone.length)
+    assert.equal(of - count, on(id).missing.length, `protocol ${id}`)
+  }
+})
+
 test('a block stays missing as long as its game has one that is nearer and could be used', () => {
   const missing = (id, ...names) => assert.deepEqual([...allItCan(id, names).keys()], [], `protocol ${id}`)
   missing(769, 'wildflowers') // and pink petals would lie under a display of them
@@ -288,6 +307,12 @@ test('the list says what left the count of each version, and why', () => {
   const text = listOf(except).join('\n')
   const row = rowsOf(text, ['Version', 'Blocks not counted']).find(r => r.Version === '1.19.4')
   assert.deepEqual([row['Blocks not counted'], row['Blocks counted by a part']], ['27', '15'])
+  assert.deepEqual([row['Items not counted'], row['Items counted by a part']], ['3', '2'])
+  assert.deepEqual(rowsOf(text, ['Items', 'Versions', 'Not counted', 'Why']).map(r => [r.Items, r.Versions, r['Not counted']]), [
+    ['`wildflowers`, `leaf_litter`', '1.19.4 to 1.21.4', 'All of it'],
+    ['`resin_clump`', '1.19.4 to 1.21.3', 'All of it'],
+    ['`straw_bed`, `ominous_bottle`', '1.19.4 to 1.20.4', 'How many go in a slot']
+  ])
   // Each name is there with a reason, and for just the versions it goes for.
   const rows = rowsOf(text, ['Blocks', 'Versions', 'Not counted', 'Why'])
   assert.ok(rows.length >= 5)
