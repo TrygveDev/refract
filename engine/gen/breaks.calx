@@ -3,10 +3,10 @@
 /// What the newest game's blocks sound like when they break, for `world_events`.
 module gen.breaks
 
-/// Runs of block states in order, never from the middle of a block: the first, the first protocol that has the block, the number of its sound in
+/// Runs of block states in order, from the middle of a block only for a decorated pot that isn't cracked: the first, the first protocol that has the block, the number of its sound in
 /// 26.4.1 plus one, how many pieces fly, and how high most states of the block are, in sixteenths. All 0 for a block that every game from 1.9
 /// on has with its sound, and for one without a sound.
-pub const BREAKS: [(i32, i32, i32, i32, i32); 570] = [
+pub const BREAKS: [(i32, i32, i32, i32, i32); 571] = [
     (0, 0, 0, 0, 0), // air
     (20, 762, 1858, 64, 16), // cherry_planks
     (21, 0, 0, 0, 0), // dark_oak_planks
@@ -567,6 +567,7 @@ pub const BREAKS: [(i32, i32, i32, i32, i32); 570] = [
     (37558, 759, 1803, 32, 2), // frogspawn
     (37559, 759, 1778, 64, 16), // reinforced_deepslate
     (37560, 762, 360, 64, 16), // decorated_pot
+    (37568, 762, 1898, 64, 16), // decorated_pot
     (37576, 765, 1433, 64, 16), // crafter
     (37624, 765, 1903, 64, 16), // trial_spawner
     (37636, 766, 1918, 64, 16), // vault

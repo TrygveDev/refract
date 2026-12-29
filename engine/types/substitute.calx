@@ -227,6 +227,11 @@ const LEATHER_WEAR: [(i32, i32, i32); 8] = [
     (1095, 121, 55), (1096, 176, 80), (1097, 165, 75), (1098, 143, 65), (1115, 407, 55), (1116, 592, 80), (1117, 555, 75), (1118, 481, 65),
 ]
 
+// And for a spear that a rider holds up as a shield (`textures.looks.GUARD`).
+const RAISED_WEAR: [(i32, i32, i32); 7] = [
+    (1472, 59, 336), (1473, 131, 336), (1474, 190, 336), (1475, 250, 336), (1476, 32, 336), (1477, 1561, 336), (1478, 2031, 336),
+]
+
 /// How many uses item `id` of protocol `hi` lasts and how many what it is shown as does, if these
 /// differ. Before 1.13 the ID is `id * 16`.
 pub fn wear(hi: i32, id: i32) -> (i32, i32)? {
@@ -235,6 +240,9 @@ pub fn wear(hi: i32, id: i32) -> (i32, i32)? {
     }
     if hi == 778 {
         for (item, real, shown) in LEATHER_WEAR {
+            if item == id { return some((real, shown)) }
+        }
+        for (item, real, shown) in RAISED_WEAR {
             if item == id { return some((real, shown)) }
         }
     }

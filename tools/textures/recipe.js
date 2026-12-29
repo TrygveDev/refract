@@ -56,7 +56,8 @@ const BATCH_BYTES = 110_000
 /** How many batches the plugin has numbers for (`making.calx`). */
 const MOST_BATCHES = 2047
 
-const textOf = json => JSON.stringify(json) + '\n'
+// What isn't JSON is a text as it is.
+const textOf = json => typeof json === 'string' ? json : JSON.stringify(json) + '\n'
 /** What is the same for two files that one change makes: all models of a mob's parts come out of one, a line each, and all colors of a picture that is laid out closer. */
 export const keyOf = f => JSON.stringify(f.kind === 7 || f.kind === 13 ? { ...f, part: undefined } : f)
 
@@ -216,8 +217,12 @@ function madeTable (p) {
       body.varint(f.how).varint(f.turn).varint(f.grow).varint(f.without).varint(f.more?.length ?? 0)
       for (const [i, file] of (f.more ?? []).entries()) place(body, file).varint(f.turns[i][0]).varint(f.turns[i][1])
     }
+    const cut = list => { body.varint(list.length); for (const n of list.flat()) body.varint(n) }
+    if (f.kind === 15) {
+      body.varint(f.times).raw(f.mark).varint(f.more.length)
+      for (const [i, file] of f.more.entries()) { place(body, file); cut(f.pieces[i]) }
+    }
     if (f.kind === 9) {
-      const cut = list => { body.varint(list.length); for (const n of list.flat()) body.varint(n) }
       body.varint(f.width).varint(f.height)
       cut(f.pieces[0])
       body.varint(f.more.length)

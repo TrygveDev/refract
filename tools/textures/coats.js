@@ -13,8 +13,10 @@ import { itemId } from './data.js'
 import { leans as offBy } from './facts.js'
 import { BRIGHT, FLAT_X, LEANS_BACK, ONE_SIDE, bare, lastOf, resolve, shaped, text, turnedBy } from './files.js'
 import { DEFINED, NAMED } from './items.js'
+import { SHADERS } from './shaders.js'
+import { dressMark, isMark, wrongMark } from './marks.js'
 import { moved as shifted } from './shapes.js'
-import { LID, TURNS, UPRIGHT, modelOf, packed, turnsOf, wayOf } from './shown.js'
+import { LID, MARK, TURNS, UPRIGHT, modelOf, packed, turnsOf, wayOf } from './shown.js'
 import { AXIS, PLACES, UV, alphaOf, facing, leaning, lock, locks, strange, texture, turned } from './states.js'
 import { COLORS, PAINTED, tintOf } from './tint.js'
 import { wornModel } from './worn.js'
@@ -88,6 +90,13 @@ function leafy (jar, { model, x = 0 }, picture) {
 const flat = protocol => protocol < 393 || protocol >= DISPLAYS ? 0 : protocol < 477 ? LEANS_BACK : FLAT_X
 // What `turnedBy` leaves out of the model of `parts`, or does to it.
 const worn = (files, parts) => (parts.some(p => p.once) ? ONE_SIDE : 0) + (parts.some(p => resolve(files.newest, p.model).elements?.some(isLeaf)) ? flat(files.protocol) : 0)
+
+// Whether `part` has `picture` only where a block draws it without shade, whichever way it looks: a leaf, a torch or a chain.
+function shadeless (jar, { model }, picture) {
+  const { textures, elements = [] } = resolve(jar, model)
+  const its = elements.filter(e => Object.values(e.faces).some(f => texture(textures, f.texture) === picture))
+  return its.length > 0 && its.every(e => e.shade === false)
+}
 
 // Whether the picture `name` moves. Beside one that doesn't may lie a file that says how it looks from afar.
 const moves = (jar, name) => jar.has(`textures/${name}.png.mcmeta`) && !!jar.json(`textures/${name}.png.mcmeta`).animation
@@ -459,7 +468,9 @@ export function coated ({ newest, client, left, under: now, at, code = () => nul
       if (hidden && !lid && block.facts?.class !== 'ShelfBlock') {
         if (goes ? stands : !hinged && at && !look.states.every(id => acts(look, at(id).is))) {
           const one = beneath(block, look, coat)
-          if (one?.carrier && (goes || acts(look, one.carrier.is))) unders.set(look, one)
+          if (one?.carrier && (one.meant || goes || acts(look, one.carrier.is))) unders.set(look, one)
+          // The coat goes along with what a game puts off its place, and what is meant for it doesn't show wherever that is.
+          if (one?.meant) leaning.set(look, offBy(look.is))
         }
         continue
       }
@@ -542,8 +553,10 @@ export function onHead ({ protocol }, side = 0, spin = 0) {
 function picked (files, part, picture) {
   const { model, paint: color, once } = part
   const { textures, ...rest } = resolve(files.newest, model)
-  const bright = (once || dims(files.protocol)) && leafy(files.newest, part, picture) && !moves(files.newest, bare(picture))
   const painted = color && [...gray({ textures, ...rest })].some(key => texture(textures, `#${key}`) === picture)
+  // From 1.17 on the pack says which pictures have no shade (shaders.js). Before that, and for one that is painted, a leaf gets a brighter one.
+  const lights = !painted && files.protocol >= SHADERS && files.protocol < DISPLAYS ? shadeless : (once || dims(files.protocol)) && leafy
+  const bright = lights && lights(files.newest, part, picture) && !moves(files.newest, bare(picture))
   if (painted || bright) return paint(files, bare(picture), painted && color, bright)
   files.texture(picture)
   return picture
@@ -655,6 +668,7 @@ function bright (files, part) {
 const hingeOf = (newest, part) => ours(part) ? newest.json(`models/${part.model}.json`).hinge : undefined
 
 function dress (files, part) {
+  if (isMark(part)) return [[dressMark(files, part), part.wet ? MARK + 1 : MARK]]
   const out = []
   const { newest } = files
   const { shaded, lit = [] } = (files.protocol >= DISPLAYS && !ours(part) && bright(files, part)) || {}
@@ -662,7 +676,7 @@ function dress (files, part) {
   if (ours(part)) {
     const spun = spunOf(files.protocol, newest, part)
     const { elements, textures } = resolve(newest, spun?.model ?? part.model)
-    const by = (files.protocol >= NEARER && overSkull(part) ? OVER_SKULL : GROW) / 1000
+    const by = grows(files, [part]) / 1000
     const grown = elements.map(e => ({ ...e, from: e.from.map(n => round(n - by)), to: e.to.map(n => round(n + by)) }))
     const name = part.model.replace('refract:', 'coat/')
     for (const t of Object.values(textures)) files.onSheet(t)
@@ -761,7 +775,8 @@ const FEW = 16
 const ours = ({ model }) => model.startsWith('refract:')
 // A sign that hangs (signs.js), with its wood.
 const HANGING = /^(refract:|coat\/)code\/(near\/)?\w+?_(?=(wall_)?hanging_sign)/
-const overSkull = ({ model }) => model.startsWith('refract:code/piglin_')
+const overSkull = ({ model, skull }) => skull || model.startsWith('refract:code/piglin_')
+const grows = (files, parts) => files.protocol >= NEARER && parts.some(overSkull) ? OVER_SKULL : GROW
 // How an armor stand has such a model on that it turns itself (`spun` in code.js), or nothing.
 const spunOf = (protocol, newest, part) => protocol < DISPLAYS && ours(part) ? newest.json(`models/${part.model}.json`).spun : undefined
 
@@ -788,8 +803,9 @@ function together (files, parts) {
   if (all.some(d => Object.entries(d.pictures).some(([key, picture]) => pictures[key] !== picture))) return parts.flatMap(p => dressed(files, p))
   const [one, ...more] = all.map(({ file, how, x, y }) => ({ file, how, x, y }))
   const without = worn(files, parts)
-  const mark = createHash('sha1').update(JSON.stringify([one, ...more, ...without ? [without] : []])).digest('hex').slice(0, 7)
-  files.put(`assets/refract/models/coat/${mark}.json`, turnedBy(one.file, one.how, one.x, one.y, GROW, without, more))
+  const grow = grows(files, parts)
+  const mark = createHash('sha1').update(JSON.stringify([one, ...more, ...without ? [without] : [], ...grow === GROW ? [] : [grow]])).digest('hex').slice(0, 7)
+  files.put(`assets/refract/models/coat/${mark}.json`, turnedBy(one.file, one.how, one.x, one.y, grow, without, more))
   const own = `coat/${bare(parts[0].model).replace(/^block\//, '')}_${mark}`
   files.put(`assets/refract/models/${own}.json`, text({ parent: `refract:coat/${mark}`, textures: pictures, ...onHead(files) }))
   return [[`refract:${own}`, 0]]
@@ -798,10 +814,11 @@ function together (files, parts) {
 // The shape, turned and a little larger, once for all blocks that have it, and the pictures of this one: [name in the pack, the side it is shown from or 0].
 function rest (files, part, without, side) {
   const { model, x = 0, y = 0, uvlock } = part
-  const mark = `${x ? `_x${x}` : ''}${y ? `_y${y}` : ''}${uvlock && (x || y) ? '_l' : ''}${without ? `_${without}` : ''}`
+  const grow = grows(files, [part])
+  const mark = `${x ? `_x${x}` : ''}${y ? `_y${y}` : ''}${uvlock && (x || y) ? '_l' : ''}${without ? `_${without}` : ''}${grow === GROW ? '' : '_skull'}`
   const { file, how, pictures } = drawn(files, part)
   const shape = `coat/${bare(file).replace(/^models\/|\.json$/g, '').replace('/', '_')}${mark}`
-  files.put(`assets/refract/models/${shape}.json`, turnedBy(file, how, x, y, GROW, without))
+  files.put(`assets/refract/models/${shape}.json`, turnedBy(file, how, x, y, grow, without))
   const own = `coat/${bare(model).replace(/^block\//, '')}${mark}`
   files.put(`assets/refract/models/${own}.json`, text({ parent: `refract:${shape}`, textures: pictures, ...onHead(files, side) }))
   return [`refract:${own}`, side]
@@ -827,11 +844,13 @@ export function dressCoats (files, coats, wears) {
   const all = [...coats].map(c => ({ ...c, from: Math.min(...c.block.looks.flatMap(l => l.states)) })).sort((a, b) => a.from - b.from)
   for (const [i, { block, bare: none, from, unders: its = new Map(), overs = new Map(), leaning = new Map(), fills = new Map(), pots = new Set() }] of all.entries()) {
     const color = block.facts.tinted && tintOf(block.name, block.facts)
-    const parts = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? [] : look.parts.map(p => ({ ...first(p), ...color && { paint: color }, ...overs.has(look) && { over: overs.get(look) }, ...fills.has(look) && { fill: fills.get(look) }, ...pots.has(look) && { pot: true }, ...once(files, its.get(look)) && { once: true } }))])))
+    const parts = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? [] : look.parts.map(p => ({ ...first(p), ...color && { paint: color }, ...overs.has(look) && { over: overs.get(look) }, ...fills.has(look) && { fill: fills.get(look) }, ...pots.has(look) && { pot: true }, ...once(files, its.get(look)) && { once: true }, ...its.get(look)?.skull && { skull: true } }))])))
     const local = []
     const whole = new Set([...parts.values()].filter(l => l.length > 1).map(l => JSON.stringify(l))).size <= FEW
     const codes = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? 0 : (leaning.get(look) ?? 0) * 4 + codeOf(its.get(look), look, unders, files.protocol)])))
-    const pattern = [...parts].sort((a, b) => a[0] - b[0]).map(([id, list]) => [codes.get(id), ...grouped(files.newest, list, whole).flatMap(those => together(files, those)).map(([name, from]) => {
+    // The engine takes the states of a block in a row. One that no look is for, as the pillow somebody sleeps on, stays as it is.
+    for (let id = Math.max(...parts.keys()); id > from; id--) if (!parts.has(id)) parts.set(id, [])
+    const pattern = [...parts].sort((a, b) => a[0] - b[0]).map(([id, list]) => [codes.get(id) ?? 0, ...grouped(files.newest, list, whole).flatMap(those => together(files, those)).map(([name, from]) => {
       if (!local.includes(name)) local.push(name)
       return packed(local.indexOf(name), from)
     })])
@@ -933,6 +952,11 @@ export function torn (files, newest, coats, { patterns, blocks, worn }, protocol
       for (const id of look.states) {
         const its = patterns[pattern][id - from].slice(1)
         const given = its.map(n => modelFor(item, COAT_NUMBERS + base + modelOf(n)))
+        if (look.parts.some(isMark)) {
+          const wrong = wrongMark(files, look.parts, given)
+          if (wrong) out.push(`${block.name} ${JSON.stringify(look.props)}: ${wrong}`)
+          break
+        }
         const upright = its.map(turnsOf)
         const stands = upright.some(Boolean)
         for (const [i, n] of its.entries()) if (wayOf(n) === LID) hinges.set(`models/${given[i]}.json`, newest.json(`models/${first(look.parts[0]).model}.json`).hinge)

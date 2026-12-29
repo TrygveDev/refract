@@ -3,9 +3,10 @@ import { carriers, idle } from './carriers.js'
 import { stateOf } from './data.js'
 import { apartBy, colorOf, nearest } from './far.js'
 import { fewer, least } from './fewer.js'
-import { bare, lastOf, lit, resolve, text, tint } from './files.js'
-import { OWN, match, prepare } from './match.js'
+import { bare, faint, lastOf, lit, resolve, text, tint } from './files.js'
+import { OWN, hung, match, prepare } from './match.js'
 import { FLAT, joined, oldCarriers, partsOfLine, readLine, said as told, toldOf, upright } from './old.js'
+import { SHADERS, UNSHADED } from './shaders.js'
 import { applies, drawer, drawings, halved, holed, locks, still, texture } from './states.js'
 import { COLORS, tintOf } from './tint.js'
 import { setAside } from './under.js'
@@ -53,7 +54,7 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
   const seen = l => l.shape.shape !== 'none' || l.is.outline.length || now(l)?.block !== 'air'
   const answer = () => {
     for (const [b, looks] of whole) if (looks.some(seen)) b.looks = looks.filter(seen)
-    const found = match(missing, lend, now, protocol)
+    const found = hung(match(missing, lend, now, protocol), lend, now, protocol)
     for (const [b, looks] of whole) b.looks = looks
     pairUp(found.shown, lend, newest.jar, client.jar)
     return { ...found, spare: usable, empty, states, missing, pairs: pairs(found, down, up), without }
@@ -259,10 +260,11 @@ export function gray ({ elements = [], textures }) {
   return new Set(elements.flatMap(e => Object.values(e.faces)).filter(f => f.tintindex !== undefined).map(f => lastOf(textures, f.texture.slice(1))))
 }
 
-/** The picture `name` painted in one color, or in none, and `bright` for a leaf that a stand wears. */
+/** The picture `name` painted in one color, or in none, and `bright` for a leaf that a stand wears. Where the pack can say so, that is without shade. */
 export function paint (files, name, kind, bright) {
   const picture = `${name}${bright ? '_bright' : ''}${kind ? `_${kind}` : ''}`
-  files.put(`assets/refract/textures/${picture}.png`, (bright ? lit : tint)(`textures/${name}.png`, COLORS[kind] ?? 0xFFFFFF))
+  const file = `textures/${name}.png`
+  files.put(`assets/refract/textures/${picture}.png`, bright && !kind && files.protocol >= SHADERS ? faint(file, UNSHADED) : (bright ? lit : tint)(file, COLORS[kind] ?? 0xFFFFFF))
   return `refract:${picture}`
 }
 

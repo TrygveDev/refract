@@ -141,7 +141,8 @@ impl Coats {
             number: self.base + first + model_of(n),
             side: side_of(n),
             lid: if way_of(n) == LID { 1 + i32.wrap(at) / WAYS } else { 0 },
-            stretched: (way_of(n) - UPRIGHT + 1).max(0),
+            stretched: if way_of(n) < MARK { (way_of(n) - UPRIGHT + 1).max(0) } else { 0 },
+            mark: (way_of(n) - MARK + 1).max(0),
         })))
     }
 
@@ -295,11 +296,14 @@ pub struct Model {
     pub lid: i32 = 0
     /// Its planes lie almost flat in it, and a display makes it as high as they are and turns it: which of the turns that is (`TURNS` in `steps.s777_778.coats`), from 1 on. 0 for all else.
     pub stretched: i32 = 0
+    /// For the picture of a block that is drawn as nothing, which a snowball shows (`steps.s777_778.marks`): 1, or 2 for a block in water. 0 for all else.
+    pub mark: i32 = 0
 }
 
-// What a lid and the first of those have in place of a side, as they are shown from the block's own place (`LID` and `UPRIGHT` in tools/textures/shown.js).
+// What a lid, the first of those and a mark have in place of a side, as they are shown from the block's own place (`LID`, `UPRIGHT` and `MARK` in tools/textures/shown.js).
 const LID: i32 = 7
 const UPRIGHT: i32 = 8
+const MARK: i32 = 18
 // How many states of a chest look one way: three types, dry or in water.
 const WAYS: i32 = 6
 

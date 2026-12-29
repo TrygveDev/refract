@@ -10,7 +10,7 @@ import settings.{Settings}
 import state.{Bound, State}
 import std.nbt.{Tag}
 import steps.all.{step_between}
-import steps.s777_778.packs.{PACK, SOUNDS}
+import steps.s777_778.packs.{PACK, PAUSE, SOON, SOUNDS, wake_message}
 import textures.looks.{pack_for}
 import textures.sounds.{Served, newer_for}
 import wire.{MAX_STRING, Position, Reader, Uuid, Writer, to_hex}
@@ -24,6 +24,7 @@ const LOADED: i32 = 0
 const DECLINED: i32 = 1
 const FAILED: i32 = 2
 const ACCEPTED: i32 = 3
+const DISCARDED: i32 = 7
 
 /// The client's first protocol of each kind: one pack or several, sounds that follow an entity by number or by name.
 const CLIENTS: [i32; 9] = [107, 340, 404, 754, 760, 763, 764, 765, 772]
@@ -260,16 +261,31 @@ fn a_client_that_says_no_hears_what_it_did_before() ! Error {
 @test
 fn a_pack_that_cant_be_fetched_with_the_sounds_is_offered_without_them() ! Error {
     let id = newer_sound(754)
-    var one = rig(754)
-    _ = try one.offers()
-    let again = one.says(PACK, FAILED)
-    assert((try one.asked(again)) == [(String(URL), textures_of(754))] and one.t.holding())
-    _ = one.says(PACK, LOADED)
-    assert(not one.t.holding() and (try one.hears(id)) != some(String(OURS)))
+    let (all, textures): (List<(String, String)>, List<(String, String)>) = ([(String(WITH_SOUNDS), String(SHA1))], [(String(URL), textures_of(754))])
+    // Who knew soon that it broke off gets it once more, counted from when the player said yes, and may have it then.
+    for second in [LOADED, FAILED] {
+        var one = rig(754)
+        one.t.clock(1000)
+        _ = try one.offers()
+        one.t.clock(1100)
+        _ = one.says(PACK, ACCEPTED)
+        one.t.clock(1100 + SOON)
+        assert((try one.asked(one.says(PACK, FAILED))) == all and one.t.holding())
+        _ = one.says(PACK, ACCEPTED)
+        let after = try one.asked(one.says(PACK, second))
+        if second == FAILED {
+            assert(after == textures and one.t.holding())
+            _ = one.says(PACK, LOADED)
+        }
+        assert(not one.t.holding() and ((try one.hears(id)) == some(String(OURS))) == (second == LOADED))
+    }
     // With nothing left to offer, that's it.
     var two = rig(754)
+    two.t.clock(1000)
     _ = try two.offers()
-    _ = two.says(PACK, FAILED)
+    _ = two.says(PACK, ACCEPTED)
+    two.t.clock(1001 + SOON)
+    assert((try two.asked(two.says(PACK, FAILED))) == textures)
     assert((try two.asked(two.says(PACK, FAILED))).is_empty() and not two.t.holding())
 }
 
@@ -300,5 +316,118 @@ fn another_pack_takes_the_sounds_away_where_a_client_holds_one() ! Error {
         w.bool(false)
         _ = one.server("add_resource_pack", w)
         assert(((try one.hears(id)) == some(String(OURS))) == (client >= 765), "{client}")
+    }
+}
+
+/// The clients that hold several packs, and the server's own on top of Refract's.
+const HOLD_SEVERAL: [i32; 4] = [765, 767, 769, 772]
+const THEIRS: Uuid = Uuid { most: 1, least: 2 }
+const THEIR_URL: str = "http://theirs/a.zip"
+
+// A client with the textures and the sounds on their way to it, and with `beside` the server's own.
+fn on_their_way(client: i32, beside: bool) -> Rig ! Error {
+    var one = rig(client)
+    assert((try one.offers()).len() == 2usize)
+    if beside {
+        var w = Writer.new()
+        w.uuid(THEIRS)
+        w.string(String(THEIR_URL), MAX_STRING)
+        w.string(String(), 40)
+        w.bool(false)
+        w.bool(false)
+        assert((try addresses(one, one.server("add_resource_pack", w))) == [THEIR_URL])
+    }
+    return one
+}
+
+fn addresses(one: Rig, sent: List<(String, List<u8>)>) -> List<String> ! Error {
+    return (try one.asked(sent)).map(|pack| pack.0.copy())
+}
+
+// The client gives up all that were offered, as `failed` couldn't be fetched, and what it is offered then.
+fn loses(one: mut Rig, failed: List<Uuid>, offered: List<Uuid>) -> List<String> ! Error {
+    for id in offered {
+        let sent = one.says(id, if failed.contains(id) { FAILED } else { DISCARDED })
+        assert((try addresses(one, sent)).is_empty(), "{one.client}")
+    }
+    return try comes_back(mut one)
+}
+
+// The host has come back as often as it takes.
+fn comes_back(one: mut Rig) -> List<String> ! Error {
+    var w = Writer.new()
+    w.raw(wake_message(true))
+    for _ in 1..PAUSE { assert((try addresses(one, one.server("custom_payload", w.copy()))).is_empty() and one.out.wakes, "{one.client}") }
+    let sent = one.server("custom_payload", w)
+    assert(not one.out.wakes)
+    return try addresses(one, sent)
+}
+
+@test
+fn a_client_that_loses_one_pack_is_offered_all_it_gave_up_with_it() ! Error {
+    for client in HOLD_SEVERAL {
+        for beside in [false, true] {
+            var offered = [PACK, SOUNDS].to_list()
+            var all = [String(URL), String(WITH_SOUNDS)].to_list()
+            if beside {
+                offered.push(THEIRS)
+                all.push(String(THEIR_URL))
+            }
+            for failed in [[SOUNDS].to_list(), [PACK].to_list(), [PACK, SOUNDS].to_list()] {
+                // They come at once, so the game loads them at once, and the server's own lies on top.
+                var one = try on_their_way(client, beside)
+                assert((try loses(mut one, failed, offered)) == all and one.t.holding(), "{client}")
+                for id in [PACK, SOUNDS] { for action in [ACCEPTED, LOADED] { _ = one.says(id, action) } }
+                // Beside the server's own it waits for what that leaves of Refract's.
+                assert(one.t.holding() == beside and (beside or (try one.hears(newer_sound(client))) == some(String(OURS))), "{client}")
+                // What fails twice is left out, and the client has the others.
+                var two = try on_their_way(client, beside)
+                _ = try loses(mut two, failed, offered)
+                let left = offered.filter(|id| not failed.contains(id))
+                var rest = List<String>()
+                for (at, id) in offered.enumerate() { if left.contains(id) { rest.push(all[at].copy()) } }
+                assert((try loses(mut two, failed, offered)) == rest, "{client}: {left.len()}")
+                assert(two.t.holding() == left.contains(PACK), "{client}")
+                for id in left {
+                    if id != THEIRS { for action in [ACCEPTED, LOADED] { assert((try addresses(two, two.says(id, action))).is_empty()) } }
+                }
+                assert(two.t.holding() == (beside and left.contains(PACK)), "{client}")
+                assert(two.t.holding() or ((try two.hears(newer_sound(client))) == some(String(OURS))) == left.contains(SOUNDS), "{client}")
+            }
+        }
+    }
+}
+
+@test
+fn sounds_that_broke_off_late_arent_fetched_once_more() ! Error {
+    for client in HOLD_SEVERAL {
+        for late in [false, true] {
+            var one = rig(client)
+            one.t.clock(1000)
+            _ = try one.offers()
+            one.t.clock(1100)
+            for id in [PACK, SOUNDS] { _ = one.says(id, ACCEPTED) }
+            one.t.clock(1100 + SOON + (if late { 1 } else { 0 }))
+            let sent = try loses(mut one, [SOUNDS], [PACK, SOUNDS])
+            assert(sent == (if late { [URL] } else { [URL, WITH_SOUNDS] }) and one.t.holding(), "{client}: {sent}")
+            _ = one.says(PACK, LOADED)
+            assert(not one.t.holding(), "{client}")
+        }
+    }
+}
+
+@test
+fn a_line_that_carries_nothing_has_an_end() ! Error {
+    for client in HOLD_SEVERAL {
+        // Each time another one, and in the end none is left.
+        var one = try on_their_way(client, false)
+        let both = [PACK, SOUNDS].to_list()
+        for failed in [PACK, SOUNDS] { assert((try loses(mut one, [failed], both)).len() == 2usize, "{client}") }
+        assert((try loses(mut one, [PACK], both)) == [WITH_SOUNDS] and not one.t.holding(), "{client}")
+        assert((try loses(mut one, [SOUNDS], [SOUNDS])).is_empty(), "{client}")
+        // One of the server's that takes them along each time.
+        var two = try on_their_way(client, false)
+        for _ in 0..4 { assert((try loses(mut two, [], both)).len() == 2usize and two.t.holding(), "{client}") }
+        assert((try loses(mut two, [], both)).is_empty() and not two.t.holding(), "{client}")
     }
 }

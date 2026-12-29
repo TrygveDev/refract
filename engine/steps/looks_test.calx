@@ -29,7 +29,7 @@ import std.nbt.{Tag}
 import std.zlib.{crc32}
 import textures.alike.{sent_as}
 import textures.joined.{Joined, mark_of}
-import textures.looks.{GUARD, How, Item, LYING, MODEL_BASE, OWN, looks_for, pack_for, packs, states_for}
+import textures.looks.{Coats, GUARD, How, Item, LYING, MODEL_BASE, OWN, looks_for, pack_for, packs, states_for}
 import textures.recipe.{recipe}
 import textures.theirs.{Hidden, left_message}
 import types.patch.{MAX_STACK_SIZE}
@@ -42,11 +42,12 @@ import wire.{MAX_STRING, Position, Reader, Uuid, Writer, from_hex, to_hex}
 const SERVER: i32 = 779
 // `equippable` from 1.21.5 to 1.21.10. No pack for a later game needs it.
 const EQUIPPABLE_770: i32 = 28
-// `tooltip_display`, `dyed_color` and `trim` there.
+// `tooltip_display`, `dyed_color`, `trim` and `consumable` there.
 const TOOLTIP_770: i32 = 15
 const NUMBERS_770: i32 = 13
 const DYE_770: i32 = 35
 const TRIM_770: i32 = 47
+const CONSUMABLE_770: i32 = 21
 
 /// Two clients whose packs have blocks, one from each side of 1.13.
 const CLIENTS: [i32; 2] = [47, 754]
@@ -1556,8 +1557,9 @@ fn the_newer_sounds_come_in_the_pack_that_has_the_servers_own_too() ! Error {
             _ = rig.server("add_resource_pack", theirs(Uuid { most: 3, least: 4 }))
             assert(not plays_newer(mut rig), "{client}")
         }
-        // A client that can't fetch it gets the one without them, then the server's own. A no is one.
+        // A client that can't fetch it gets it once more, then the one without them, then the server's own. A no is one.
         var rig = offered(client, EITHER, true, sounds: true)
+        assert(says_of_it(mut rig, FAILED) == 0usize and try asked_for(rig) == (String(SOUNDING), true), "{client}")
         assert(says_of_it(mut rig, FAILED) == 0usize and try asked_for(rig) == (String(JOINED), true), "{client}")
         assert(says_of_it(mut rig, FAILED) == 0usize and try asked_for(rig) == (String("http://theirs/a.zip"), false), "{client}")
         assert(says_of_it(mut rig, LOADED) == 1usize)
@@ -2038,10 +2040,12 @@ fn a_plugins_pack_brings_the_newer_sounds_too() ! Error {
             var r = Reader.new(rig.out.body(rig.out.to_client[0]))
             assert((try r.string(MAX_STRING)) == SOUNDING, "{client}")
             if fails {
-                // The one without them is many times smaller.
-                assert(says_in_world(mut rig, FAILED) == 0usize)
-                r = Reader.new(rig.out.body(rig.out.to_client[rig.out.to_client.len() - 1]))
-                assert((try r.string(MAX_STRING)) == JOINED, "{client}")
+                // It comes once more, and then the one without them, which is many times smaller.
+                for address in [SOUNDING, JOINED] {
+                    assert(says_in_world(mut rig, FAILED) == 0usize)
+                    r = Reader.new(rig.out.body(rig.out.to_client[rig.out.to_client.len() - 1]))
+                    assert((try r.string(MAX_STRING)) == address, "{client}")
+                }
             }
             assert(says_in_world(mut rig, LOADED) == 1usize)
             _ = rig.server("custom_payload", left_of(some(Hidden {}), PLUGINS))
@@ -2356,7 +2360,7 @@ fn nothing_else_goes_as_a_look_on_1_12() ! Error {
 }
 
 // The stack of `item` as the client gets it, and as the server gets it back from creative mode.
-fn there_and_back(rig: mut Rig, item: i32, patch: str = "0000", slot: i32 = HELD) -> (List<u8>, String) ! Error {
+fn there_and_back(rig: mut Rig, item: i32, patch: String = "0000", slot: i32 = HELD) -> (List<u8>, String) ! Error {
     var body = Writer.new()
     body.varint(0)
     body.varint(0)
@@ -2380,7 +2384,7 @@ fn there_and_back(rig: mut Rig, item: i32, patch: str = "0000", slot: i32 = HELD
 }
 
 // A stack as a creative client sends it from 1.21.5 on: each component with its length in front.
-// Refract gives a stack only NBT, how many go in a slot, what a newer weapon does, what it looks like when worn, a dye that isn't told of, and a model's name,
+// Refract gives a stack only NBT, how many go in a slot, what a newer weapon does, what it looks like when worn, a dye that isn't told of, how a block is put down, and a model's name,
 // which is longer than NBT has kinds of tags. A test gives it wear and a trim.
 fn with_lengths(stack: List<u8>, client: i32) -> List<u8> ! Error {
     var r = Reader.new(stack.copy())
@@ -2407,6 +2411,11 @@ fn with_lengths(stack: List<u8>, client: i32) -> List<u8> ! Error {
             r.copy_since(at, mut one)
         } else if c == DYE_770 {
             one.i32(try r.i32())
+        } else if c == CONSUMABLE_770 {
+            // How long, as what, one of the game's sounds, no crumbs, and no effects.
+            one.f32(try r.f32())
+            for _ in 0..2 { one.varint(try r.varint()) }
+            try r.copy_to(mut one, 2usize)
         } else if c == TRIM_770 {
             for _ in 0..2 { one.varint(try r.varint()) }
         } else if c == EQUIPPABLE_770 {
@@ -2419,6 +2428,10 @@ fn with_lengths(stack: List<u8>, client: i32) -> List<u8> ! Error {
                 one.bool(try r.bool())
                 one.varint(try r.varint())
             }
+        } else if first == 1 or first == 4 {
+            // How a shelf mushroom is to be put down: names, each with its value.
+            one.varint(try r.varint())
+            for _ in 0..2 * i32(first) { one.string(try r.string(MAX_STRING), MAX_STRING) }
         } else if first > 12 {
             one.string(try r.string(MAX_STRING), MAX_STRING)
         } else {
@@ -2430,7 +2443,7 @@ fn with_lengths(stack: List<u8>, client: i32) -> List<u8> ! Error {
     return w.into_bytes()
 }
 
-fn untouched(item: i32, patch: str = "0000", slot: i32 = HELD) -> String {
+fn untouched(item: i32, patch: String = "0000", slot: i32 = HELD) -> String {
     var w = Writer.new()
     w.i16(i16.wrap(slot))
     w.varint(1)
@@ -2795,6 +2808,168 @@ fn the_players_own_spear_points_forward_while_they_charge() ! Error {
         }
         assert(looks.items.any(|i| i.id == IRON_SPEAR + OWN) == (client < 769) and looks.items.any(|i| i.id == TRIDENT + OWN) == (client < 393), "{client}")
     }
+}
+
+// How a stack of 1.21.2 to 1.21.10 says that it is held up like a shield, for an hour.
+const HELD_UP: str = "4561000003"
+
+// Somebody who charges raises their arm then, with the pack and without it.
+@test
+fn a_sword_that_stands_for_a_spear_in_somebody_elses_hand_is_held_up() ! Error {
+    for client in 768..774 {
+        for answer in [LOADED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(answer).is_empty())
+            for (slot, held) in [(0u8, true), (1u8, true), (5u8, false)] {
+                var w = Writer.new()
+                w.varint(78)
+                w.u8(slot)
+                for v in [1, IRON_SPEAR, 0, 0] { w.varint(v) }
+                rig.out = Output.new()
+                let got = rig.server("entity_equipment", w)
+                assert(got == ["entity_equipment"] and rig.out.problems.is_empty(), "{client}: {got} {rig.out.problems}")
+                let hex = to_hex(rig.out.body(rig.out.to_client[0]))
+                assert(hex.contains(HELD_UP) == held, "{client}, {answer}, {slot}: {hex}")
+            }
+        }
+    }
+}
+
+// On a mount no game slows who uses something. So a client that can hold a spear up holds it up by itself there, and is told that it does.
+@test
+fn a_spear_is_held_up_while_the_player_rides() ! Error {
+    for client in [107, 340, 404, 477, 754, 765, 766, 767, 768, 769, 773, 774] {
+        let shield = below(client, Registry.Item)[usize.wrap(SHIELD)]
+        for answer in [LOADED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(answer).is_empty())
+            let (rests, _) = try there_and_back(mut rig, IRON_SPEAR)
+            // Up to 1.21.1 it takes a shield, which looks like a spear with the pack only. Up to 1.13.2 the spear is one only while it is used, as its look is how worn it is.
+            let raises = client < 774 and (answer == LOADED or client >= 768)
+            let worn = client < 477
+            for (step, (rides, flags)) in [(true, 0u8), (true, 1u8), (true, 0u8), (false, 0u8), (false, 1u8), (true, 1u8), (false, 1u8), (false, 0u8)].enumerate() {
+                let what = "{client}, {answer}, {step}"
+                rig.out = Output.new()
+                var sits = Writer.new()
+                sits.varint(5)
+                sits.varint(if rides { 1 } else { 0 })
+                if rides { sits.varint(1) }
+                _ = rig.server("set_passengers", sits)
+                assert(rig.out.problems.is_empty(), "{what}: {rig.out.problems}")
+                let moved = at_hand(rig)
+                rig.out = Output.new()
+                var w = Writer.new()
+                w.varint(1)
+                w.raw([8, 0, flags, 0xFF])
+                let got = rig.server("entity_metadata", w)
+                assert(rig.out.problems.is_empty(), "{what}: {rig.out.problems}")
+                let used = at_hand(rig)
+                let at = got.position(|name| name == "entity_metadata") else panic("{what}: {got}")
+                // The game is told that it uses one where that doesn't slow the player, or where it knows spears.
+                let told = to_hex(rig.out.body(rig.out.to_client[at]))
+                assert(told.ends_with(if flags == 1u8 and (client >= 774 or (rides and raises)) { "01ff" } else { "00ff" }), "{what}: {told}")
+                assert(moved == none or used == none or worn or flags == 1u8, "{what}: sent twice")
+                let stack = used ?? moved else continue
+                let up = stack.contains(HELD_UP) or (client < 768 and (try item_in(from_hex(stack), client)) / (if client < 393 { 16 } else { 1 }) == shield / (if client < 393 { 16 } else { 1 }))
+                assert(up == (raises and rides and (not worn or flags == 1u8)), "{what}: {stack}")
+                assert((stack == to_hex(rests)) == (not up and (flags == 0u8 or client > 768 or answer == DECLINED)), "{what}: {stack}")
+            }
+        }
+    }
+}
+
+// A hit wears the spear, and the server sends it anew in the middle of the charge. From 1.14 to 1.15.2 the game has to be told once more then that it uses it, in either hand.
+@test
+fn a_riders_spear_stays_up_when_it_comes_anew() ! Error {
+    for client in [107, 210, 340, 404, 477, 498, 573, 578, 735, 767, 773] {
+        let shield = below(client, Registry.Item)[usize.wrap(SHIELD)]
+        for (name, slot, flags) in [("set_slot", 36u8, 1u8), ("set_player_inventory", 0, 1), ("set_slot", 45, 3), ("set_player_inventory", 40, 3), ("set_slot", 36, 3)] {
+            let what = "{client}, {name}, {slot}, {flags}"
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(LOADED).is_empty())
+            _ = rig.server("set_passengers", Writer.on([5, 1, 1]))
+            for hand in [36u8, 45] {
+                var both = Writer.on([0, 0, 0, hand, 1])
+                both.varint(IRON_SPEAR)
+                both.raw([0, 0])
+                _ = rig.server("set_slot", both)
+            }
+            _ = rig.server("entity_metadata", Writer.on([1, 8, 0, flags, 0xFF]))
+            rig.out = Output.new()
+            var hit = if name == "set_slot" { Writer.on([0, 0, 0, slot, 1]) } else { Writer.on([slot, 1]) }
+            hit.varint(IRON_SPEAR)
+            hit.raw(from_hex("01000301"))
+            let got = rig.server(name, hit)
+            assert(rig.out.problems.is_empty(), "{what}: {rig.out.problems}")
+            var told = List<String>()
+            for (i, packet) in got.enumerate() {
+                if packet == "entity_metadata" { told.push(to_hex(rig.out.body(rig.out.to_client[i]))) }
+            }
+            // The other hand's stack is no reason to begin again.
+            let used = (flags == 3u8) == (slot == 45u8 or slot == 40u8)
+            if client >= 477 and client <= 578 and used {
+                assert(got[0] != "entity_metadata" and told.len() == 2 and told[0].ends_with("00ff") and told[1].ends_with("0{flags}ff"), "{what}: {got} {told}")
+            } else {
+                assert(told.is_empty(), "{what}: {told}")
+            }
+            if not used { continue }
+            let stack = at_hand(rig) else panic("{what}: {got}")
+            let one = try item_in(from_hex(stack), client)
+            assert(if client < 393 { one / 16 == shield / 16 } else if client < 768 { one == shield } else { stack.contains(HELD_UP) }, "{what}: {stack}")
+        }
+    }
+}
+
+// Up to 1.21.3 that spear is a shield, which lasts 336 uses whatever the spear does. Up to 1.13.2 it has no bar then, as its look is in the wear. The server has it back as it was. 03 is `damage`.
+@test
+fn a_riders_spear_is_as_worn_as_it_is_and_comes_back_as_a_spear() ! Error {
+    for client in [107, 340, 404, 477, 754, 762, 765, 766, 767, 768, 769, 773] {
+        var rig = Rig.new(client, ON)
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        assert(rig.answer(LOADED).is_empty())
+        _ = rig.server("set_passengers", Writer.on([5, 1, 1]))
+        _ = rig.server("entity_metadata", Writer.on([1, 8, 0, 1, 0xFF]))
+        for (i, lasts) in [59, 131, 190, 250, 32, 1561, 2031].enumerate() {
+            let spear = 1472 + i32.wrap(i)
+            for damage in [1, lasts / 2, lasts - 1] {
+                let what = "{client}: {spear} with {damage} of {lasts}"
+                var number = Writer.new()
+                number.varint(damage)
+                let bytes = number.into_bytes()
+                rig.out = Output.new()
+                let (stack, back) = try there_and_back(mut rig, spear, "010003{to_hex(bytes)}")
+                assert(back == untouched(spear, "010003{to_hex([u8.wrap(bytes.len())])}{to_hex(bytes)}"), "{what} came back as {back}")
+                if client >= 769 or client < 477 { continue }
+                assert((try item_in(stack, client)) == below(client, Registry.Item)[usize.wrap(SHIELD)], "{what}: {to_hex(stack)}")
+                let shown = (damage * 336 / lasts).max(1)
+                var told = Writer.new()
+                if client < 766 { told.i32(shown) } else { told.varint(shown) }
+                let wanted = "{if client < 766 { hex_text("Damage") } else { "03" }}{to_hex(told.into_bytes())}"
+                assert(shown < 336 and to_hex(stack).contains(wanted), "{what}: {to_hex(stack)}")
+            }
+        }
+    }
+}
+
+// The last stack for the first slot of the player's hotbar that `rig` sent the client.
+fn at_hand(rig: Rig) -> String? {
+    var found: String? = none
+    for packet in ["set_slot", "set_player_inventory"] {
+        if rig.client < 768 and packet != "set_slot" { continue }
+        let id = id_of(rig.client, Bound.Clientbound, packet)
+        for p in rig.out.to_client {
+            if p.id != id { continue }
+            found = some(to_hex(rig.out.body(p)[(if packet == "set_player_inventory" { 1usize } else if rig.client < 756 { 3usize } else { 4usize })..].copy()))
+        }
+    }
+    return found
 }
 
 /// `horse` among the entity types of 26.4 (registry report).
@@ -3304,6 +3479,40 @@ fn a_cushion_goes_as_an_armor_stand_that_looks_like_one() ! Error {
         }
     }
 }
+
+const SHELF_MUSHROOM_ITEM: i32 = 331
+const IRON_TRAPDOOR_ITEM: i32 = 933
+
+// Mojang's game puts it down by itself then, and it looks like the mushroom at once.
+@test
+fn a_shelf_mushroom_goes_as_the_open_trapdoor_that_it_is_as_a_block() ! Error {
+    for client in protocols() {
+        if client < 393 or client >= 777 { continue }
+        let trapdoor = below(client, Registry.Item)[usize.wrap(IRON_TRAPDOOR_ITEM)]
+        for says in [LOADED, DECLINED] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.answer(says).is_empty())
+            let as_block = says == LOADED and client >= 761
+            let (stack, back) = try there_and_back(mut rig, SHELF_MUSHROOM_ITEM)
+            assert(((try item_in(stack, client)) == trapdoor) == as_block, "{client}: {to_hex(stack)}")
+            for (name, value) in [("half", "top"), ("open", "true"), ("powered", "true"), ("waterlogged", "false")] {
+                assert((to_hex(stack).contains(hex_text(name)) and to_hex(stack).contains(hex_text(value))) == as_block, "{client}: {name}")
+            }
+            assert(back == untouched(SHELF_MUSHROOM_ITEM), "{client}: it came back as {back}")
+            // A real trapdoor is a closed one.
+            let (real, same) = try there_and_back(mut rig, IRON_TRAPDOOR_ITEM)
+            assert((try item_in(real, client)) == trapdoor and not to_hex(real).contains(hex_text("powered")) and same == untouched(IRON_TRAPDOOR_ITEM), "{client}: {to_hex(real)}")
+            // One of a data pack that says itself what it puts down still says so.
+            let (_, older) = try there_and_back(mut rig, SHELF_MUSHROOM_ITEM, OLDER)
+            assert(older == untouched(SHELF_MUSHROOM_ITEM, "01004f0701036167650131"), "{client}: {older}")
+        }
+    }
+}
+
+// `block_state` with { age: "1" }.
+const OLDER: str = "01004f01036167650131"
 
 // The host sends every stack once more then (`Ctx.resend`).
 @test
@@ -3826,8 +4035,13 @@ fn each_pack(from: usize) ! Error {
 
 // A block at 1, 70, 1 next to the player, and what the client gets for it now and with the packets after it: names and bodies.
 fn laid_with(rig: mut Rig, state: i32) -> List<(String, List<u8>)> ! Error {
-    var got = List<(String, List<u8>)>()
     _ = rig.block(state)
+    return try told_since(mut rig)
+}
+
+// What the client got with the last packet and the next few.
+fn told_since(rig: mut Rig) -> List<(String, List<u8>)> ! Error {
+    var got = List<(String, List<u8>)>()
     for _ in 0..6 {
         for (i, name) in rig.names().enumerate() { got.push((name.copy(), rig.out.body(rig.out.to_client[i]))) }
         assert(rig.out.problems.is_empty(), "{rig.client}: {rig.out.problems.map(|p| p.message.copy()).join(" ")}")
@@ -3840,7 +4054,7 @@ fn laid_with(rig: mut Rig, state: i32) -> List<(String, List<u8>)> ! Error {
 
 @test
 fn a_spectator_has_the_same_stands_where_the_pack_hides_their_ghosts() ! Error {
-    for client in [110, 340, 404, 498, 754, 761] {
+    for client in [110, 340, 404, 498, 754, 756, 761] {
         // One with a model that is shown from below, and one from its own place or from above.
         let coats = looks_for(client).coats
         var state = -1
@@ -3873,10 +4087,127 @@ fn a_spectator_has_the_same_stands_where_the_pack_hides_their_ghosts() ! Error {
                 let y = try r.f64()
                 heights.insert(i64.saturate(((y - y.floor()) * 4096.0).floor()))
             }
-            // Where their feet are: in the middle of their place, where the game's light allows it. From 1.17 on no picture hides a ghost.
-            let wanted: List<i64> = if stands or client >= 755 { [] } else if client < 477 { [20, 2048] } else if client < 735 { [2048] } else { [20] }
+            // Where their feet are: in the middle of their place, where the game's light allows it.
+            let wanted: List<i64> = if stands { [] } else if client < 477 { [20, 2048] } else if client < 735 { [2048] } else { [20] }
             assert(heights.len() == wanted.len() and wanted.all(|h| heights.contains(h)), "{client}, {stands}: {heights}")
         }
+    }
+}
+
+/// The first state of a light block and how many it has, two for each brightness: in water and dry. And how it is as an item (minecraft-data).
+const LIGHTS: (i32, i32) = (14795, 32)
+const LIGHT: i32 = 595
+
+// The snowballs in what the client got: their numbers and places. Those that are told of what they show, with the number of the model. And who rides them.
+fn thrown_in(rig: Rig, got: List<(String, List<u8>)>) -> (List<(i32, f64, f64, f64)>, List<(i32, i32)>, List<i32>) ! Error {
+    let snowball = below(rig.client, Registry.EntityType)[125usize]
+    var (came, shows, riders) = (List<(i32, f64, f64, f64)>(), List<(i32, i32)>(), List<i32>())
+    for (name, body) in got {
+        var r = Reader.new(body.copy())
+        if name == "spawn_entity" {
+            let id = try r.varint()
+            _ = try r.uuid()
+            assert((try r.varint()) == snowball, "{rig.client}")
+            came.push((id, try r.f64(), try r.f64(), try r.f64()))
+        } else if name == "entity_metadata" {
+            let id = try r.varint()
+            // It has no weight.
+            assert((try r.u8()) == 5 and (try r.varint()) == 7 and (try r.bool()), "{rig.client}: {to_hex(body)}")
+            let hex = to_hex(body)
+            let at = hex.find(to_hex(String("CustomModelData").to_bytes())) else continue
+            var n = Reader.new(body[at / 2 + 15..].copy())
+            shows.push((id, try n.i32()))
+        } else if name == "set_passengers" {
+            _ = try r.varint()
+            for _ in 0..(try r.varint()) { riders.push(try r.varint()) }
+        }
+    }
+    return (came, shows, riders)
+}
+
+// The number of the first model `state` has.
+fn model_of(coats: Coats, state: i32) -> i32 {
+    let look = coats.of(state)!
+    return look.1[0].number
+}
+
+@test
+fn a_light_block_has_a_mark_while_the_player_holds_one() ! Error {
+    for client in [404, 477, 498, 573, 578, 735, 736, 751, 754, 755] {
+        let coats = looks_for(client).coats
+        let has = client >= 477 and client <= 754
+        for state in LIGHTS.0..LIGHTS.0 + LIGHTS.1 { assert((coats.count(state) == 1) == has, "{client}: {state}") }
+        if not has { continue }
+        var rig = Rig.new(client, ON)
+        rig.t.clock(100)
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        _ = rig.answer(LOADED)
+        var at = Writer.new()
+        for v in [2.5, 70.0, 1.5] { at.f64(v) }
+        at.u8(1)
+        _ = rig.does("position", at)
+        // Level 7, dry. Neither who holds one nor who is in creative sees it, but who is both.
+        let (dry, wet) = (LIGHTS.0 + 15, LIGHTS.0 + 14)
+        assert((try thrown_in(rig, try laid_with(mut rig, dry))).0.is_empty(), "{client}")
+        var one = Writer.new()
+        one.varint(0)
+        one.varint(0)
+        one.i16(36)
+        one.varint(1)
+        one.varint(LIGHT)
+        one.raw([0, 0])
+        _ = rig.server("set_slot", one)
+        assert(not rig.names().contains("spawn_entity") and rig.out.problems.is_empty(), "{client}: {rig.names()}")
+        var mode = Writer.new()
+        mode.u8(3)
+        mode.f32(1.0)
+        _ = rig.server("game_state_change", mode)
+        let (came, shows, riders) = try thrown_in(rig, try told_since(mut rig))
+        let lower = if client < 755 { 0.0 } else { 64.0 }
+        assert(came.len() == 1 and came[0].1 == 1.5 and came[0].2 == 70.5 - lower and came[0].3 == 1.5, "{client}: {came}")
+        assert(shows == [(came[0].0, model_of(coats, dry))].to_list() and riders.is_empty(), "{client}: {shows}")
+        // Another brightness is shown by the same.
+        let (again, brighter, _) = try thrown_in(rig, try laid_with(mut rig, dry + 2))
+        assert(again.is_empty() and brighter == [(came[0].0, model_of(coats, dry + 2))].to_list(), "{client}: {again} {brighter}")
+        // One in water has some ticks, and rides something far away from then on.
+        let (new, its, _) = try thrown_in(rig, try laid_with(mut rig, wet))
+        assert(new.len() == 1 and new[0].0 != came[0].0 and its == [(new[0].0, model_of(coats, wet))].to_list() and rig.out.wakes_each == rig.out.wakes, "{client}: {new} {its}")
+        rig.t.clock(104)
+        assert(not rig.wake(true).contains("set_passengers") and rig.out.wakes, "{client}: {rig.names()}")
+        rig.t.clock(105)
+        var rode = List<i32>()
+        var far = 0.0
+        _ = rig.wake(true)
+        for _ in 0..4 {
+            for (i, name) in rig.names().enumerate() {
+                var r = Reader.new(rig.out.body(rig.out.to_client[i]))
+                let id = try r.varint()
+                if name == "spawn_entity" {
+                    _ = try r.uuid()
+                    _ = try r.varint()
+                    far = try r.f64()
+                } else if name == "set_passengers" { for _ in 0..(try r.varint()) { rode.push(try r.varint()) } }
+                assert(id < 0, "{client}: {name}")
+            }
+            _ = rig.wake(true)
+        }
+        assert(rode == [new[0].0].to_list() and far > 29000000.0 and not rig.out.wakes, "{client}: {rode} {far}")
+        // Whoever takes something else in the hand sees none any longer, and all of them again with the light block.
+        _ = rig.takes(1)
+        var gone = rig.names()
+        for _ in 0..3 {
+            _ = rig.wake(true)
+            gone.extend(rig.names())
+        }
+        assert(gone.contains("entity_destroy") and not gone.contains("spawn_entity"), "{client}: {gone}")
+        _ = rig.takes(0)
+        gone = rig.names()
+        for _ in 0..3 {
+            _ = rig.wake(true)
+            gone.extend(rig.names())
+        }
+        assert(gone.contains("spawn_entity"), "{client}: {gone}")
     }
 }
 
@@ -3993,6 +4324,9 @@ fn displays_over_stand_ins(from: usize) ! Error {
                 var found = -1
                 for state in first..first + count { if found == -1 and looks.coats.count(state) > 0 { found = state } }
                 assert(found != -1, "{client}: {first} has no coat")
+                // A light block has none for a player who holds something else (`a_light_block_has_a_mark_while_the_player_holds_one`).
+                let look = looks.coats.of(found)!
+                if look.1[0].mark > 0 { continue }
                 let got = try laid_with(mut rig, found)
                 let told = got.filter(|p| p.0 == "block_change")
                 assert(told.len() == 1 and told[0].1.len() > 8usize)
@@ -4185,9 +4519,9 @@ fn a_stand_in_that_would_stick_out_from_under_a_display_goes_while_that_is_there
             rig.login()
             _ = rig.server("chunk_batch_start", Writer.new())
             _ = rig.answer(LOADED)
-            // Where the player goes, and what is there then: beside it, 20 blocks away, 40, and back.
+            // Where the player goes, and what is there then: beside it, 20 blocks away, farther than a stand is shown, and back.
             var before = -1
-            for (x, wanted) in [(2.5, under), (21.5, under), (41.5, stand_in), (2.5, under)] {
+            for (x, wanted) in [(2.5, under), (21.5, under), (if client < 393 { 41.5 } else { 73.5 }, stand_in), (2.5, under)] {
                 var at = Writer.new()
                 for v in [x, 70.0, 1.5] { at.f64(v) }
                 at.u8(1)

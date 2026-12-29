@@ -6,20 +6,24 @@ import { LID, MOST_USES, modelOf, shownOn, sideOf, stateText, turnsOf, wayOf } f
 import { below } from '../../../../../tools/textures/mappings.js'
 import { turned } from '../../../../../tools/textures/states.js'
 import { shapesOf } from '../../../../../tools/blocks/shapes.mjs'
+import { sentAs } from '../../block-acts.js'
 import { off } from '../../real-client/clicks.js'
 import { at, spot } from '../context.js'
 import { listen } from '../entities.js'
 import { held } from './one-click.js'
 
-/** The first client that would see invisible armor stands as a spectator with the pack (`GHOSTS` in coats.calx of s777_778). */
-const GHOSTS = 755
 /** How many there are at most: half as many armor stands as displays (`Laid.dress` in laid.calx). */
 const MOST = 1024
-/** How far from the eyes the middle of a block with armor stands may be, and of one with displays (`FAR` and `HORIZON` in laid.calx). */
+export const most = protocol => protocol < DISPLAYS ? MOST / 2 : MOST
+/** How far from the eyes the middle of a block with armor stands may be up to 1.12.2, from `FARTHER_FROM` (1.13) on, and of one with displays (laid.calx). */
 const FAR = 32
+/** From here on a small one comes after all others. */
+export const CLOSE = 16
+const FARTHER = 64
+const FARTHER_FROM = 393
 const HORIZON = 256
-/** The same for a block, where nothing else wants what there is. A small one is shown to nobody farther off than armor stands are, and beyond `CLOSE` only with what all others leave over. */
-export const farthest = (protocol, small) => small || protocol < DISPLAYS ? FAR : HORIZON
+/** The same for a block, where nothing else wants what there is. A small one is shown to nobody farther off than `FAR`, and beyond `CLOSE` only with what all others leave over. */
+export const farthest = (protocol, small) => small || protocol < FARTHER_FROM ? FAR : protocol < DISPLAYS ? FARTHER : HORIZON
 /** What a vine that hangs has in its place up to 1.12.2: a vine on nothing, and the sapling that isn't drawn where none hangs above it, which is right under a ceiling (`below_a_ceiling` in laid.calx). */
 const HANGS = /^(weeping|cave)_vines(_plant)?$/
 const [LOOSE, SAPLING] = [10536, 31]
@@ -100,8 +104,8 @@ export default {
     const numberOf = id => protocol < 393 && /_(head|skull)\[(?!.*facing)/.test(stateText(id)) ? own[id] | 1 : own[id]
     // Before 1.13 the tables have an item's number and its damage as one.
     const goesAs = wears.map(id => below(protocol, 'item')[id]).map(id => protocol < 393 ? id >> 4 : id)
-    // A stand-in that lends itself to another block is shown as a state just like it.
-    const usual = new Map([...looks, ...real])
+    // Some go as another block than the mappings say, such as a sulfur spike as a sandstone wall. A stand-in that lends itself to another block is shown as a state just like it.
+    const usual = new Map([...sentAs(protocol), ...looks, ...real])
     const places = {
       sides: new Map(coats.flatMap(c => c.states.flat().map(m => [c.model + modelOf(m), sideOf(m)]))),
       hinges: new Map(coats.flatMap(c => c.states.flatMap((models, i) => models.filter(m => wayOf(m) === LID).map(m => [c.model + modelOf(m), hinged(c.first + i)]))))
@@ -113,9 +117,10 @@ export default {
     const now = () => shown(heard.since(start, PACKETS), protocol, places, lift, goesAs)
     // One of each kind, in the state with the most models, or one that stands: all stairs of a kind have the same.
     const ranks = ({ models }) => models.length * 2 + models.some(turnsOf)
-    const kinds = [...Map.groupBy(coats, c => c.pattern).values()].map(([one]) => {
+    const kinds = [...Map.groupBy(coats, c => c.pattern).values()].flatMap(([one]) => {
       const dry = one.states.map((models, i) => ({ id: one.first + i, models, lies: one.under[i] === LOOSE && HANGS.test(name(one.first + i)) ? SAPLING : one.under[i], small: one.near[i], leans: leaning(one.first, one.states.length) })).filter(s => !/waterlogged=true/.test(stateText(s.id)))
-      return dry.reduce((a, b) => ranks(b) > ranks(a) ? b : a)
+      // What only has a coat in water isn't tried here, as the water would run over the others.
+      return dry.length ? [dry.reduce((a, b) => ranks(b) > ranks(a) ? b : a)] : []
     }).sort((a, b) => b.small - a.small)
     const rows = Math.ceil(kinds.length / WIDE)
     const placed = kinds.map((kind, i) => {
@@ -204,20 +209,17 @@ export default {
       await ctx.idle(500)
       await server.order(`gamemode survival ${ctx.username}`)
 
-      // Who watches as a spectator sees stands that are invisible. Up to 1.16.5 the pack hides them, and from 1.17 on there are none.
+      // Who watches as a spectator sees stands that are invisible, but for the pack, which hides them.
       if (protocol < DISPLAYS) {
         await server.order(`gamemode spectator ${ctx.username}`)
-        const bare = b => client.block(b.pos)?.state === numberOf(usual.get(b.id) ?? b.id)
-        if (protocol < GHOSTS) {
-          await ctx.idle(1000)
-          await check('as a spectator', [8.5, -60 + EYES, 8.5])
-        } else if (!await ctx.until(() => !now().length && placed.every(bare), 3000)) ctx.problem(`a spectator has ${now().length} stands, and ${placed.filter(b => !bare(b)).map(b => name(b.id)).join(', ') || 'nothing'} without its stand-in`)
+        await ctx.idle(1000)
+        await check('as a spectator', [8.5, -60 + EYES, 8.5])
         await server.order(`gamemode survival ${ctx.username}`)
         await check('in survival again', await stand(0, 0))
       }
 
       // More than there may be: a floor of them, of which the nearest have theirs.
-      const limit = protocol < DISPLAYS ? MOST / 2 : MOST
+      const limit = most(protocol)
       const slab = coats.find(c => /_(slab|stairs)$/.test(name(c.first)))
       const floor = stateText(slab.first + slab.states.findIndex((models, i) => models.length && !/waterlogged=true/.test(stateText(slab.first + i))))
       // Above them all, so that each has its own again when the floor is gone.
