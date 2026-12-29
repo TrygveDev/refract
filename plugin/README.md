@@ -273,7 +273,8 @@ These games can load only one server pack at a time. Players answer one prompt a
 Your server combines both packs into one file and serves it on the game port.
 
 1. The first player on each version gets your pack alone while Refract builds the combined file.
-   After a few seconds their game loads it while they play. The server keeps it in `plugins/refract/files/textures/joined` across restarts.
+   On 1.14 to 1.20.2 their game loads it a few seconds later, while they play. On 1.13.2 and older they get it the next time they join,
+   because those games can freeze when they change packs in the world. The server keeps it in `plugins/refract/files/textures/joined` across restarts.
 2. About half a minute later Refract builds a second file with [newer sounds](#newer-sounds).
    Anyone who got the first file downloads this one on their next visit, including your pack again.
 3. If that download fails, the game gets another chance to download the first file, then your pack alone.
