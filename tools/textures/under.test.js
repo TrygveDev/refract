@@ -50,6 +50,25 @@ test('a rod that hangs down and was struck lies under icicles, up to where there
   assert.deepEqual(set([...all, { ...carrier(5, 'LightningRodBlock'), block: 'waxed_lightning_rod' }]), [])
 })
 
+test('a skull with a signal lies under a heavy core, for the games that know of one and have no core', () => {
+  const skull = (id, powered, rotation = '0', block = 'wither_skeleton_skull') => ({ ...carrier(id, 'WitherSkullBlock', { rotation, ...powered && { powered } }), block, is: { key: 1, collision: [], outline: [] } })
+  const all = [skull(0, 'true', '1'), skull(1, 'true'), skull(2, 'false'), skull(3, 'true', '0', 'skeleton_skull')]
+  const lent = states => setAside([], states, id => id + 100).empty
+  assert.deepEqual(lent(all).map(({ carrier: c, bits }) => [c.id, c.to, c.as, bits]), [[1, 2, 101, 'block/heavy_core']])
+  assert.deepEqual([lent([...all, { ...carrier(4, 'HeavyCoreBlock'), block: 'heavy_core' }]), lent([skull(0)])], [[], []])
+  // No skull stands in water, so a core there has the same under it. A real one goes as one without a signal, and needs no coat.
+  const find = beneath({ client: {}, chosen: { states: [undefined], empty: lent(all), spare: [], free: [] }, protocol: 765, down: [0] })
+  for (const wet of [false, true]) {
+    const { as, bits, own, meant, skull } = find({ name: 'heavy_core', facts: { class: 'New' } }, { is: {}, states: [0], wet, props: {} }, {})
+    assert.deepEqual([as, bits, own, meant, skull], [101, 'block/heavy_core', true, true, true])
+  }
+  assert.deepEqual([owners(lent(all)), under(lent(all), { name: 'wither_skeleton_skull' }, { states: [101] })], [[], null])
+  // Before 1.20.2 a skull knows of no signal, and it is a real one.
+  const real = [undefined, skull(1), skull(2, undefined, '0', 'skeleton_skull')]
+  const older = beneath({ client: { has: () => false }, chosen: { states: real, empty: lent(real), spare: [], free: [] }, protocol: 763, down: [0, 1, 2] })
+  assert.deepEqual(older({ name: 'heavy_core', facts: { class: 'New' } }, { is: {}, states: [0], wet: true, props: {} }, {}), { as: 1, skull: true })
+})
+
 test('a thin block hangs over another thin one, though the player bumps into it a little beside', () => {
   const [icicle, rod] = [{ collision: [[4, 0, 4, 12, 11, 12]], outline: [[4, 0, 4, 12, 11, 12]] }, { collision: [[6, 0, 6, 10, 16, 10]], outline: [[6, 0, 6, 10, 16, 10]] }]
   const cube = { collision: [[0, 0, 0, 16, 16, 16]], outline: [[0, 0, 0, 16, 16, 16]] }
