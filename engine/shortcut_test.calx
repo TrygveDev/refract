@@ -1,0 +1,112 @@
+/// The short way of a display's turns (`shortcut`) gives a client the very bytes that all the steps do.
+module shortcut_test
+
+import gen.packets.{packet_names}
+import gen.versions.{protocols}
+import mappings.mobs.{MOBS}
+import pipeline.{Atlas, Mode, Output, Translator}
+import state.{Bound, State}
+import steps.all.{step_between}
+import wire.{Writer}
+
+const SERVER: i32 = 779
+const DISPLAY: i32 = 300
+
+const KINDS: [str; 3] = ["block_display", "item_display", "text_display"]
+
+/// The serializers of 26.4 in what is told: a byte, an int, a float, a vector and a quaternion.
+const BYTE: i32 = 0
+const INT: i32 = 1
+const FLOAT: i32 = 3
+const VECTOR: i32 = 39
+const QUATERNION: i32 = 40
+
+fn spawn(kind: i32) -> Writer {
+    var w = Writer.new()
+    w.varint(DISPLAY)
+    w.i64(7)
+    w.i64(9)
+    w.varint(kind)
+    for v in [3.5, -59.0, 5.5] { w.f64(v) }
+    w.u8(0)
+    for _ in 0..3 { w.u8(0) }
+    w.varint(0)
+    return w
+}
+
+fn entry(w: mut Writer, index: u8, serializer: i32, n: i32) {
+    w.u8(index)
+    w.varint(serializer)
+    match serializer {
+        BYTE => w.u8(u8.wrap(n)),
+        INT => w.varint(n),
+        FLOAT => w.f32(f32.nearest(n) / 4.0),
+        VECTOR => { for i in 0..3 { w.f32(f32.nearest(n + i) / 4.0) } },
+        _ => { for i in 0..4 { w.f32(f32.nearest(n - i) / 8.0) } },
+    }
+}
+
+/// What a display may be told that is only numbers. All that follows the first is what an animation tells.
+fn told(some_of: i32) -> Writer {
+    var w = Writer.new()
+    w.varint(DISPLAY)
+    let all = [(8u8, INT, 0), (9u8, INT, 10), (10u8, INT, 3), (11u8, VECTOR, 5), (12u8, VECTOR, 4), (13u8, QUATERNION, 3), (14u8, QUATERNION, 6), (15u8, BYTE, 0), (16u8, INT, 15728880), (17u8, FLOAT, 4), (18u8, FLOAT, 2), (19u8, FLOAT, 4), (20u8, FLOAT, 8), (21u8, FLOAT, 8), (22u8, INT, -65536)]
+    for (i, (index, serializer, n)) in all[..].enumerate() {
+        if some_of >> i32.wrap(i) & 1 != 0 { entry(mut w, index, serializer, n) }
+    }
+    w.u8(0xFF)
+    return w
+}
+
+/// Which block it shows, so that there is something of it on 1.8 to 1.19.3.
+fn stone() -> Writer {
+    var w = Writer.new()
+    w.varint(DISPLAY)
+    for n in [23u8, 14, 1, 0xFF] { w.u8(n) }
+    return w
+}
+
+fn all_of(out: Output) -> List<(i32, List<u8>)> { return out.to_client.map(|p| (p.id, out.body(p))) }
+
+fn tell(t: mut Translator, id: i32, body: own Writer) -> List<(i32, List<u8>)> {
+    var out = Output.new()
+    _ = t.clientbound(id, body.into_bytes(), mut out)
+    for p in out.problems { panic(p.message) }
+    return all_of(out)
+}
+
+fn in_play(atlas: mut Atlas, client: i32) -> Translator {
+    var t = Translator.new(mut atlas, client, SERVER, Mode.Strict)!
+    t.set_state(State.Play)
+    return t
+}
+
+fn id_of(name: str) -> i32 { return i32.wrap(packet_names(SERVER, State.Play, Bound.Clientbound)[..].position(|n| n == name)!) }
+
+@test
+fn a_display_is_told_the_same_the_short_way_and_through_every_step() {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    let (metadata, spawns) = (id_of("entity_metadata"), id_of("spawn_entity"))
+    // A turn, an animation's, one with a glide, each entry beside a turn, all, and what has no turn.
+    var some_of: List<i32> = [0x20, 0x3B, 0x7B, 0x7F, 0x7FFF, 0x7FFB, 0x18, 0x03]
+    for i in 0..15 { some_of.push(0x20 | 1 << i) }
+    for client in protocols() {
+        for name in KINDS {
+            let kind = i32.wrap(MOBS[..].position(|m| m.0 == name)!)
+            var short = in_play(mut atlas, client)
+            var long = in_play(mut atlas, client)
+            long.diagnose()
+            assert(tell(mut short, spawns, spawn(kind)) == tell(mut long, spawns, spawn(kind)), "{client}, {name}")
+            if name == "block_display" { assert(tell(mut short, metadata, stone()) == tell(mut long, metadata, stone()), "{client}, {name}") }
+            for bits in some_of {
+                let before = (short.stats.handlers, long.stats.handlers)
+                let (one, other) = (tell(mut short, metadata, told(bits)), tell(mut long, metadata, told(bits)))
+                assert(one == other, "{client}, {name}, entries {bits}")
+                // Its place in between is another matter up to 1.20.1.
+                let spares = client + 1 < SERVER and bits & 0x78 != 0 and (client >= 764 or bits & 4 == 0)
+                let fewer = short.stats.handlers - before.0 < long.stats.handlers - before.1
+                assert(fewer == spares, "{client}, {name}, entries {bits}: {short.stats.handlers - before.0} handlers, and {long.stats.handlers - before.1} the long way")
+            }
+        }
+    }
+}

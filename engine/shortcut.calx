@@ -1,0 +1,151 @@
+/// The data of a display that turns, moves or grows, past the steps that only give it other numbers.
+///
+/// An animation from a data pack tells each of its displays every few ticks how to lie next, and every player near hears of it. From 26.4 down to
+/// 1.20.2, no step changes anything in such a packet but the numbers of two serializers, and 1.20.1 has one entry less before them. Yet each of
+/// up to 16 steps would take the packet apart and write it anew, for each player: with 200 displays and 20 players that alone is most of a tick.
+///
+/// So the engine changes those numbers itself, in the packet as it came, and the steps begin where one of them has more to say: at 1.20.1, whose
+/// step to 1.19.4 turns what is shown (`steps.s762_763`). What it takes for such a packet has nothing in it that a step maps, such as a block, an item or a text.
+///
+/// Only a display has vectors and quaternions (`EntityDataSerializers.VECTOR3` and `QUATERNION`, the 26.3 and 26.4.1 jars), so the packet itself says
+/// that it is about one.
+module shortcut
+
+import wire.{from_hex, to_hex}
+
+/// Where a packet may go on at the earliest: 1.20.1.
+const LAST: i32 = 763
+
+/// The first game whose displays have `ADDED`.
+const ADDS: i32 = 764
+const ADDED: u8 = 10
+
+const END: u8 = 0xFF
+
+/// The entries all three kinds of displays have, from when the way to the next look starts to the color of the outline (`Display`, the 26.4.1 jar).
+const FIRST_ENTRY: u8 = 8
+const LAST_ENTRY: u8 = 22
+
+const BYTE: u8 = 0
+const INT: u8 = 1
+const FLOAT: u8 = 3
+
+/// The number of a quaternion among the serializers of `protocol`. A vector is right before it.
+fn quaternion(protocol: i32) -> u8 {
+    return match protocol {
+        763..=765 => 27,
+        766..=769 => 30,
+        770..=772 => 34,
+        773 => 35,
+        774 => 36,
+        _ => 40,
+    }
+}
+
+pub struct Shortcut {
+    /// The packet's ID where it comes in.
+    pub from: i32
+    /// Which node of the chain it goes on at, and its ID there.
+    pub node: usize
+    pub id: i32
+    here: u8
+    there: u8
+    /// Whether `ADDED` is gone at that node, so that the entries after it have moved down one.
+    fewer: bool
+}
+
+/// The way past the steps between `protocols`, the client's first and the server's last. None if there is no step to spare. `id_of` gives the
+/// ID of `entity_metadata` at a node.
+pub fn shortcut(protocols: List<i32>, ids: List<i32>) -> Shortcut? {
+    let top = protocols.len() - 1
+    let node = protocols.position(|p| p >= LAST) else return none
+    if node + 1 >= top or protocols[top] < ADDS or ids[top] < 0 or ids[node] < 0 { return none }
+    return some(Shortcut { from: ids[top], node: node, id: ids[node], here: quaternion(protocols[top]), there: quaternion(protocols[node]), fewer: protocols[node] < ADDS })
+}
+
+impl Shortcut {
+    /// Has `body` as it is at `node`, and says whether it is. If not, it is untouched and goes through the steps.
+    pub fn take(self, body: mut List<u8>) -> bool {
+        if not self.fits(body) { return false }
+        var at = after_varint(body, 0usize)
+        while body[at] != END {
+            let next = self.after(body, at + 1)
+            if self.fewer and body[at] > ADDED { body[at] -= 1 }
+            if body[at + 1] >= self.here - 1 { body[at + 1] = body[at + 1] + self.there - self.here }
+            at = next
+        }
+        return true
+    }
+
+    // Whether it is all of a display's data, and nothing in it is another thing to an older game.
+    fn fits(self, body: List<u8>) -> bool {
+        let size = body.len()
+        var at = after_varint(body, 0usize)
+        var is_display = false
+        while at + 1 < size {
+            let index = body[at]
+            // Where a display is on its way to another place, what 1.20.1 is told hangs on the client (`steps.s763_764`).
+            if index < FIRST_ENTRY or index > LAST_ENTRY or (self.fewer and index == ADDED) { return false }
+            if body[at + 1] >= self.here - 1 { is_display = true }
+            at = self.after(body, at + 1)
+        }
+        return is_display and at + 1 == size and body[at] == END
+    }
+
+    // Where the value ends whose serializer is at `at`: past the end of the packet for any that a step may map.
+    fn after(self, body: List<u8>, at: usize) -> usize {
+        let kind = body[at]
+        if kind == self.here { return at + 17 }
+        if kind == self.here - 1 { return at + 13 }
+        return match kind {
+            BYTE => at + 2,
+            INT => after_varint(body, at + 1),
+            FLOAT => at + 5,
+            _ => body.len(),
+        }
+    }
+}
+
+// Where the VarInt at `at` ends, or the end of the packet if it doesn't.
+fn after_varint(body: List<u8>, at: usize) -> usize {
+    let size = body.len()
+    for i in at..(at + 5).min(size) {
+        if body[i] < 0x80 { return i + 1 }
+    }
+    return size
+}
+
+fn taken(s: Shortcut, hex: String) -> String? {
+    var body = from_hex(hex)
+    let went = s.take(mut body)
+    if not went { assert(to_hex(body) == hex, "changed, and not taken: {hex}") }
+    return if went { some(to_hex(body)) } else { none }
+}
+
+const TURN: str = "3f800000000000000000000000000000"
+const MOVE: str = "3f80000000000000bf800000"
+
+@test
+fn a_turn_gets_the_numbers_of_the_node_it_goes_on_at() {
+    let to_1_21_4 = shortcut([769, 770, 773, 777, 779], [82, 82, 90, 91, 92])!
+    assert(to_1_21_4.from == 92 and to_1_21_4.node == 0 and to_1_21_4.id == 82)
+    // It starts at once, takes ten ticks, is moved and turned.
+    assert(taken(to_1_21_4, "ac0208010009010a0b27{MOVE}0d28{TURN}ff") == some("ac0208010009010a0b1d{MOVE}0d1e{TURN}ff"))
+    let to_1_16_5 = shortcut([754, 761, 762, 763, 764, 766, 779], [68, 78, 82, 82, 84, 86, 92])!
+    assert(to_1_16_5.node == 3 and to_1_16_5.id == 82)
+    assert(taken(to_1_16_5, "ac0208010009010a0b27{MOVE}0d28{TURN}ff") == some("ac0208010009010a0a1a{MOVE}0c1b{TURN}ff"))
+}
+
+@test
+fn anything_a_step_may_change_goes_through_the_steps() {
+    let s = shortcut([754, 762, 763, 764, 779], [68, 82, 82, 84, 92])!
+    for rest in ["", "0801", "080100", "0a0103ff", "1200", "1207", "17070001ff", "000020ff", "080100ffff", "0801808080808080ff"] { assert(taken(s, "ac020d28{TURN}{rest}") == none, rest) }
+    // No display, and a turn cut short.
+    for hex in ["", "ac", "ac02", "ac02ff", "ac02080100ff", "ac020d283f80"] { assert(taken(s, String(hex)) == none, hex) }
+}
+
+@test
+fn a_client_with_the_servers_displays_needs_no_shortcut() {
+    assert(shortcut([779], [92]) == none)
+    assert(shortcut([778, 779], [92, 92]) == none)
+}
