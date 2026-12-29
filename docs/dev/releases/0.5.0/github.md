@@ -2,7 +2,9 @@
 
 Refract lets players on Minecraft Java 1.8 to 26.4.1 play together on your Calcite 26.4.1 server. You install one file. Your players install nothing.
 
-In 0.5.0, floating blocks, items and text move smoothly on older versions. If a pack download stops, Refract tries once more.
+**If you run 0.4.0, update to prevent a rare disconnect near pale oak or poplar boats.**
+
+If you cannot update yet, `newer_mobs = 0` should prevent this on 0.4.0. Newer mobs and boats will look like similar older ones. We checked this in the code only.
 
 ### Updating from 0.4.0 or 0.3.0
 
@@ -96,6 +98,7 @@ On 1.8 to 1.13.2, players who stay see older blocks until they rejoin and get th
 
 ### Fixed since 0.4.0
 
+- **Players with the pack could lose their connection near a boat.** In 0.4.0 this could happen near pale oak boats on 1.19.4 to 1.21.1 and poplar boats on 1.19.4 to 1.21.11. We saw it in game on 1.20.1 and 1.21.8 and checked the other versions in the code.
 - **Updating with `restart` could disable Refract.** Players on older versions could not join until you stopped and started the server. This also happened when updating from 0.3.0 to 0.4.0.
 - **Dropped items stay in sight.** In 0.3.0 and 0.4.0, the pack could hide them beside heavy cores or dried ghasts on 1.13 to 1.17.1 and beside copper golem statues on 1.13 to 1.13.2. You could still pick them up.
 - **An interrupted download could take other packs with it.** Since 0.3.0, players on 1.20.3 and newer could lose newer textures until they rejoined if the sound download stopped. Two failed texture downloads could also cost them your own pack. Refract now restores missing packs about a second later.
@@ -104,7 +107,7 @@ On 1.8 to 1.13.2, players who stay see older blocks until they rejoin and get th
 
 ### Performance
 
-- [[check]] Over an evening with 20 players, a trial build of 0.5.0 used 9 to 25 % less server time per tick than Refract 0.4.0. Memory use stayed the same.
+- [[check]] Over three evenings with 20 players, a trial build of 0.5.0 used 16 to 20 % less server time per tick than Refract 0.4.0. Memory use stayed the same.
 - We used data from an evening of play to guide the compiler. With 12 players, a call to Refract took 20 % less time on Linux and 14 % less on Windows than in the same version built without that data.
 - With a data pack moving 200 blocks and 20 players watching on 1.16.5 to 1.21.4, the slowest ticks took less than half as long.
 - On 1.9 to 1.12.2, loading the pack paused the game for 2.7 to 3 seconds on Intel, down from 5 to 5.5 seconds. On AMD the pause was up to a tenth shorter. We measured this on machines without a graphics card.

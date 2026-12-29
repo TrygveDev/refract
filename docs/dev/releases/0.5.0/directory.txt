@@ -1,9 +1,9 @@
 Refract lets players on Minecraft Java 1.8 to 26.4.1 play together on your Calcite 26.4.1 server.
 
 Updating from 0.4.0 or 0.3.0
-You keep your world, players' belongings and settings. You need Calcite 1.0.0 or newer. Stop the server, replace refract.calcite in plugins/ and start it again.
+You keep your world, players' belongings and settings. With Calcite 1.0.0 or newer, stop the server, replace refract.calcite in plugins/ and start it again.
 
-Rebuilding packs takes about half a minute. Players can join meanwhile. On 1.9 to 1.21.11 they download about 2 to 8 MB of textures again, up to 24 MB with sounds. Refract adds smooth_displays = 64 to your settings.
+Packs take about half a minute to rebuild. Players can join meanwhile. On 1.9 to 1.21.11 they download about 2 to 8 MB of textures again, up to 24 MB with sounds. Refract adds smooth_displays = 64.
 Keep your own pack at or below 13 MB for all versions through 1.20.2 to hear newer sounds. The limit was 14 MB.
 
 New
@@ -11,8 +11,9 @@ New
 - With the pack, newer blocks keep their look up to 64 blocks away on 1.13 to 1.19.3, twice as far as before. The limit is 512 blocks, nearest first.
 
 Fixed
+- In 0.4.0, players on 1.19.4 to 1.21.11 who used the pack could lose their connection near a pale oak or poplar boat. This was rare.
 - In 0.3.0 and 0.4.0 the pack could hide dropped items beside heavy cores or dried ghasts on 1.13 to 1.17.1 and beside copper golem statues on 1.13 to 1.13.2. You could still pick them up.
-- On 1.20.3 and newer a failed sound download could also remove newer textures until you rejoined. This started in 0.3.0. Refract now tries again.
+- Since 0.3.0 a failed sound download on 1.20.3 and newer could remove newer textures until you rejoined. Refract now tries again.
 - On 1.8 to 1.13.2 a block you cannot break now comes back at once. It could stay gone for a second or two.
 
 Known limits
