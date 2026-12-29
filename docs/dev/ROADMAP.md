@@ -196,8 +196,7 @@ packets. What is left:
 - **Some blocks vanish without a sound for who breaks them**, where the server is through at the first hit and the older game isn't: hanging pale moss on 1.21.2 and 1.21.3, vines of the Nether and of caves up to 1.15.2, and what grows under water up to 1.12.2.
   Refract plays that itself for seven other blocks, whose places it remembers (`SOFT` in `engine/gen/obstacles.calx`). There are too many of these to remember each. *Read in code.*
 - **What a game can't have leaves its count**, so that 100 % is everything that game can do. From 1.19.4 on it has been gone through ([what left, and why](../COMPATIBILITY.md#what-isnt-counted), [the rule](TESTING.md#what-isnt-counted)). Next are 1.19.3
-  to 1.14, then 1.13.2 to 1.9, and 1.8 last. What is left to do is wildflowers from 1.21.4 down, and from 1.21.1 down a pale moss carpet too. Of the items it is wolf armor, whose bar
-  doesn't show from 1.20.4 down, and a bucket with a sulfur cube, of which sixteen would go in a slot there.
+  to 1.14, then 1.13.2 to 1.9, and 1.8 last. What is left to do is wildflowers from 1.21.4 down, and from 1.21.1 down a pale moss carpet too.
   A single wildflower lies over a pink petal for who is near, and flat pale moss over a moss carpet. Under two to four wildflowers a third to a half of the petals' dots would show (*measured* in Mojang's models), and pale moss that climbs is still a sugar cane, which breaks at one click.
 - **No block of 26.3 has the form of an icicle's tip**, none of 26.2 that of a straw bed's pillow or a shelf mushroom, and so on down. A game goes by the form of the block it is shown
   ([which, by version](../BLOCKS.md#no-block-has-its-form), counted by `formless` in `tests/harness/lib/block-acts.js`, whose test goes red when one becomes possible). A solid mob nobody sees could only add a body, and none of these lacks just that; it can't be the outline either, as a game digs only while the crosshair is
