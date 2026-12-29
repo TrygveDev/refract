@@ -4,14 +4,13 @@
 // behind it would hit it otherwise. `BEARERS` has every value of those games' entities that a word, an item, a block or a turn can go into, and `NOTHING` those of the same kinds that
 // draw none. A value that is in neither stops the test, so nothing they have is forgotten.
 //
-// `PARTS` is what a player sees of a display. A part leaves the count only where no bearer has it. Where one has some of it, or the pack can add it, that is missing until it is done.
+// `PARTS` is what a player sees of a display. What no bearer has of a part, with any pack, leaves the count. What one has or a pack can add is missing until it is done.
 import { entityFields, entityTypes } from './semantics.js'
 
 /** The oldest and the newest protocol that have stand-ins for displays here. 1.8 has no pack for most of its items and is not gone through. */
 export const FIRST = 107
 export const LAST = 761
-/** From here on a pack can give an item more models, by a number in its data (`custom_model_data`), and from here on a text more fonts, by their name. */
-export const MODELS = 477
+/** From here on a pack can give a text more fonts, by their name. More models for an item it can give in all of them: up to 1.13.2 by how worn a tool is, and from 1.14 on by a number in its data. */
 export const FONTS = 735
 /** Up to the one before a stand has the light of its feet, and a flat item is far above those. */
 const LIT_AT_THE_HEAD = 751
@@ -63,71 +62,60 @@ export function bearers (kind, protocol) {
   return Object.entries(BEARERS).filter(([, b]) => b.shows.includes(kind) && !b.clicked && !b.more && b.values.some(v => has.has(v))).map(([name, b]) => ({ name, ...b }))
 }
 
-const drawn = (kind, protocol, is) => bearers(kind, protocol).some(is)
-/** Whether a stand can hold up an item turned in any way whose model the pack draws, so that there can be one for each letter, state or size. */
-const models = protocol => protocol >= MODELS && drawn('item', protocol, b => b.turns === 'any' && b.models)
-
 /**
- * What a player sees of a display, by the values of the newest game's that say it. `of` are the displays that have it, all three if it isn't there. `can(kind, protocol)` is how much of it the game can show: all of it,
- * `some` of it, or `never` any, and `why` what stands in the way of the rest. `left(kind, protocol)` is what of that isn't done, or nothing if all is.
+ * What a player sees of a display, by the values of the newest game's that say it. `of` are the displays that have it, all three if it isn't there. Where the game can show only some of it, `why` says what stands in the way
+ * of the rest. All can show some of each part. `left(kind, protocol)` is what of that isn't done, or nothing if all is: a stand can hold up an item turned in any way, whose model the pack draws, so there can be one for each
+ * size, state or letter. That it would take many of them is no limit of the game.
  */
 export const PARTS = [
+  { part: 'what it shows', values: ['block_state', 'item_stack', 'item_display', 'text', 'line_width'], left: kind => kind === 'block' ? 'blocks that look unlike their item: lit, open, joined to others, or without an item' : null },
+  { part: 'where it is', values: ['translation'], left: () => null },
   {
-    part: 'what it shows', values: ['block_state', 'item_stack', 'item_display', 'text', 'line_width'],
-    can: (kind, p) => kind !== 'block' || models(p) ? 'all' : 'some', why: 'A block is shown as its item. Nothing else that draws one leaves clicks alone.',
-    left: (kind, p) => kind === 'block' && models(p) ? 'blocks that look unlike their item: lit, open, joined to others, or without an item' : null
-  },
-  { part: 'where it is', values: ['translation'], can: () => 'all', left: () => null },
-  {
-    part: 'its size', values: ['scale'],
-    can: (kind, p) => kind === 'text' ? (p >= FONTS || models(p) ? 'some' : 'never') : 'some', why: 'A size is one of a stand\'s, or one that a model or a font of the pack was made in.',
-    left: (kind, p) => kind === 'text' ? (p >= FONTS ? 'sizes in steps, by fonts of the pack' : null) : models(p) ? 'more than two sizes, by models of the pack' : null
+    part: 'its size', values: ['scale'], why: 'A size is one of a stand\'s, or one that a model or a font of the pack was made in.',
+    left: (kind, p) => kind !== 'text' ? 'more than two sizes, by models of the pack' : `sizes in steps, by ${p >= FONTS ? 'fonts of the pack' : 'a stand for each letter'}`
   },
   {
     part: 'how it is turned', values: ['left_rotation', 'right_rotation', 'billboard_render_constraints'],
-    can: (kind, p) => kind !== 'text' || models(p) ? 'all' : 'never', why: 'A name always faces the player.',
-    left: (kind, p) => kind === 'text' ? (models(p) ? 'text that hangs still, by a stand for each letter' : null)
-      : kind === 'block' ? 'blocks that face the player' : p < LIT_AT_THE_HEAD ? 'flat items that don\'t face the player' : null
+    left: (kind, p) => ({ text: 'text that hangs still, by a stand for each letter', block: 'blocks that face the player', item: p < LIT_AT_THE_HEAD ? 'flat items that don\'t face the player' : null })[kind]
   },
-  { part: 'its light', values: ['brightness_override'], can: () => 'some', why: 'Those games light a thing by its place or as bright as can be.', left: kind => kind === 'item' ? 'flat items that face the player and shine' : null },
+  { part: 'its light', values: ['brightness_override'], why: 'Those games light a thing by its place or as bright as can be.', left: kind => kind === 'item' ? 'flat items that face the player and shine' : null },
   {
     part: 'how it moves and grows', values: ['transformation_interpolation_start_delta_ticks', 'transformation_interpolation_duration', 'pos_rot_interpolation_duration'],
-    can: () => 'some', why: 'It can go on 20 times a second and not with each picture.', left: () => 'going on in steps'
+    why: 'It can go on 20 times a second and not with each picture.', left: () => 'going on in steps'
   },
   {
-    part: 'riding', values: [], can: () => 'all',
+    part: 'riding', values: [],
     left: kind => kind === 'text' ? 'text beside or behind who carries it' : 'what is beside, behind or low on who carries it, and more than eight on one mob'
   },
-  { part: 'how far it is seen', values: ['view_range'], can: () => 'all', left: () => 'being gone for who is too far away' },
-  { part: 'its shadow', values: ['shadow_radius', 'shadow_strength'], can: () => 'some', why: 'Only half a block wide, under a falling block that has no look.', left: () => 'a shadow of half a block' },
-  { part: 'its outline', values: ['glow_color_override'], of: ['item', 'block'], can: () => 'some', why: 'It has one of the 16 colors of a team.', left: () => 'an outline' },
+  { part: 'how far it is seen', values: ['view_range'], left: () => 'being gone for who is too far away' },
+  { part: 'its shadow', values: ['shadow_radius', 'shadow_strength'], why: 'Only half a block wide, under a falling block that has no look.', left: () => 'a shadow of half a block' },
+  { part: 'its outline', values: ['glow_color_override'], of: ['item', 'block'], why: 'It has one of the 16 colors of a team.', left: () => 'an outline' },
   {
-    part: 'the box behind it', values: ['background_color'], of: ['text'], can: (_, p) => p >= FONTS || models(p) ? 'some' : 'never', why: 'Every name has the same box.',
-    left: (_, p) => p >= FONTS ? 'a box of another color, or none, by a font of the pack' : null
+    part: 'the box behind it', values: ['background_color'], of: ['text'], why: 'Every name has the same box, and another takes a model or a font of the pack.',
+    left: (_, p) => `a box of another color, or none, by ${p >= FONTS ? 'a font of the pack' : 'a stand for each letter'}`
   },
   {
-    part: 'its letters', values: ['text_opacity', 'style_flags'], of: ['text'], can: () => 'some', why: 'Every name shows through walls.',
+    part: 'its letters', values: ['text_opacity', 'style_flags'], of: ['text'], why: 'Every name shows through walls.',
     left: (_, p) => `lines that start or end together, by spaces${p >= FONTS ? ', and shadows and faint letters, by fonts of the pack' : ''}`
   },
   // The newest game draws no outline around a text either.
-  { part: 'nothing', values: ['glow_color_override'], of: ['text'], can: () => 'all', left: () => null },
+  { part: 'nothing', values: ['glow_color_override'], of: ['text'], left: () => null },
   // The game leaves out by it what is outside of the picture.
-  { part: 'nothing', values: ['width', 'height'], can: () => 'all', left: () => null }
+  { part: 'nothing', values: ['width', 'height'], left: () => null }
 ]
 
 export const DISPLAYS = { block_display: 'block', item_display: 'item', text_display: 'text' }
 
-/** For `protocol`, of each display what its game can't show (`never`), what it can show some of (`some`), and what is left to do (`left`, each `[part, what]`). */
+/** For `protocol`, of each display the parts of which its game can show only `some`, each `[what, why]`, and what is `left` to do, each `[part, what]`. */
 export function displaysOn (protocol) {
   return new Map(Object.entries(DISPLAYS).map(([type, kind]) => {
     const parts = PARTS.filter(({ of }) => !of || of.includes(kind))
-    const named = how => parts.filter(p => p.can(kind, protocol) === how).map(p => p.part)
-    return [type, { never: named('never'), some: named('some'), left: parts.map(p => [p.part, p.left(kind, protocol)]).filter(([, what]) => what) }]
+    return [type, {
+      some: parts.filter(p => p.why).map(({ part, why }) => [`${part[0].toUpperCase()}${part.slice(1)}, in part`, why]),
+      left: parts.map(p => [p.part, p.left(kind, protocol)]).filter(([, what]) => what)
+    }]
   }))
 }
 
-/**
- * The displays of which `protocol` shows all that its game can, each with what has left the count, as `[what, why]`. They count as the others do that are shown right.
- */
-export const allTheyCan = protocol => new Map(protocol < FIRST || protocol > LAST ? [] : [...displaysOn(protocol)].filter(([, { left }]) => !left.length).map(([type, { never }]) =>
-  [type, PARTS.filter(p => (!p.of || p.of.includes(DISPLAYS[type])) && p.can(DISPLAYS[type], protocol) !== 'all').map(p => [`${p.part[0].toUpperCase()}${p.part.slice(1)}${never.includes(p.part) ? '' : ', in part'}`, p.why])]))
+/** The displays of which `protocol` shows all that its game can, each with what has left the count of it, as `[what, why]`. They count as the others do that are shown right. */
+export const allTheyCan = protocol => new Map(protocol < FIRST || protocol > LAST ? [] : [...displaysOn(protocol)].filter(([, { left }]) => !left.length).map(([type, { some }]) => [type, some]))
