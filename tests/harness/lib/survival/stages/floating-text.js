@@ -117,11 +117,11 @@ export default {
         return [{ text, size, at: lift(e.id) + (cloud ? CLOUD_NAME : NAME) + HIGHER_BY_SIZE * (size - 1), seen: !cloud || Object.values(e.metadata).includes(SEEN) }]
       }).sort((a, b) => b.at - a.at)
     }
-    const over = async (what, lines, size = 1) => {
+    const over = async (what, lines, size = 1, off = offBy(protocol)) => {
       const right = () => {
         const now = piled()
         return now.length === lines.length && now.every((l, i) => amid(l.text, lines[i]) && l.seen && l.size === size &&
-          Math.abs(l.at - (0.3 + HIGHER + (LETTERS + (lines.length - 1 - i) * SPACING) * size)) < offBy(protocol))
+          Math.abs(l.at - (0.3 + HIGHER + (LETTERS + (lines.length - 1 - i) * SPACING) * size)) < off)
       }
       if (!await ctx.until(right, 1500)) ctx.problem(`${what}: the client shows ${JSON.stringify(piled())} over the cow, and should show ${JSON.stringify(lines)}`, ctx.packets(/entity|passengers/))
     }
@@ -169,7 +169,8 @@ export default {
         await over('on the cow again', ['up', 'or', 'here'])
         if (fonts) {
           await server.order(`data merge entity ${mine} {transformation:{translation:[0f,0.3f,0f],scale:[0.5f,0.5f,0.5f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}`)
-          await over('half as large on the cow', ['up', 'or', 'here'], 0.5)
+          // So low there is a place for a name only every tenth to quarter of a block, and small lines are nearer to each other than that.
+          await over('half as large on the cow', ['up', 'or', 'here'], 0.5, 0.17)
         }
       }
       await server.order(`kill ${mine}`)
