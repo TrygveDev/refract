@@ -2,17 +2,19 @@
 
 Refract lets players on Minecraft Java 1.8 to 26.4.1 play together on your Calcite 26.4.1 server. You install one file. Your players install nothing.
 
-**If you run 0.4.0, update to prevent a rare disconnect near pale oak or poplar boats.**
+**If you run 0.4.0, update to keep players from losing their connection near pale oak or poplar boats.**
 
-If you cannot update yet, `newer_mobs = 0` should prevent this on 0.4.0. Newer mobs and boats will look like similar older ones. We checked this in the code only.
+If you cannot update yet, set `newer_mobs = 0` to prevent this on 0.4.0. Newer mobs and boats will look like similar older ones. Players on 1.20.1 and 1.21.8 stayed connected when we tried this.
 
 ### Updating from 0.4.0 or 0.3.0
 
 **You keep your world, your players' belongings and your settings.** With the default permissions, you have nothing to configure.
 
 1. Check that you have **Calcite 1.0.0 or newer**. If yours is older, type `update` in the console.
-2. Download **refract.calcite** below (39.5 MB [[check]]). Stop the server and replace the file in `plugins/`.
+2. Download **refract.calcite** below (39.5 MB). Stop the server and replace the file in `plugins/`.
 3. Start the server. Look for `Loaded plugin refract 0.5.0` in the log.
+
+The file is 6 MB larger than in 0.4.0. If players from every version have joined, the server keeps up to about 70 MB more in packs.
 
 Rebuilding the packs takes **about half a minute**. Players can join meanwhile. They may wait up to ten seconds, see older blocks at first and get the pack when it is ready.
 
@@ -98,7 +100,7 @@ On 1.8 to 1.13.2, players who stay see older blocks until they rejoin and get th
 
 ### Fixed since 0.4.0
 
-- **Players with the pack could lose their connection near a boat.** In 0.4.0 this could happen near pale oak boats on 1.19.4 to 1.21.1 and poplar boats on 1.19.4 to 1.21.11. We saw it in game on 1.20.1 and 1.21.8 and checked the other versions in the code.
+- **Players with the pack could lose their connection near a boat** if they had already seen a certain combination of mobs. In 0.4.0 this affected poplar boats on 1.19.4 to 1.21.11 and pale oak boats on 1.19.4 to 1.21.1. We saw it with a poplar boat on 1.20.1 and 1.21.8. We confirmed the other versions and pale oak boats from the code.
 - **Updating with `restart` could disable Refract.** Players on older versions could not join until you stopped and started the server. This also happened when updating from 0.3.0 to 0.4.0.
 - **Dropped items stay in sight.** In 0.3.0 and 0.4.0, the pack could hide them beside heavy cores or dried ghasts on 1.13 to 1.17.1 and beside copper golem statues on 1.13 to 1.13.2. You could still pick them up.
 - **An interrupted download could take other packs with it.** Since 0.3.0, players on 1.20.3 and newer could lose newer textures until they rejoined if the sound download stopped. Two failed texture downloads could also cost them your own pack. Refract now restores missing packs about a second later.
@@ -107,7 +109,7 @@ On 1.8 to 1.13.2, players who stay see older blocks until they rejoin and get th
 
 ### Performance
 
-- [[check]] Over three evenings with 20 players, a trial build of 0.5.0 used 16 to 20 % less server time per tick than Refract 0.4.0. Memory use stayed the same.
+- Over four evenings with 20 players, **Refract took 16 to 20 % less time per tick** than in 0.4.0. The server's **whole tick was 4 to 8 % shorter**. Memory use with players online was about the same. We ran one evening with this file and three with the build just before the boat fix.
 - We used data from an evening of play to guide the compiler. With 12 players, a call to Refract took 20 % less time on Linux and 14 % less on Windows than in the same version built without that data.
 - With a data pack moving 200 blocks and 20 players watching on 1.16.5 to 1.21.4, the slowest ticks took less than half as long.
 - On 1.9 to 1.12.2, loading the pack paused the game for 2.7 to 3 seconds on Intel, down from 5 to 5.5 seconds. On AMD the pause was up to a tenth shorter. We measured this on machines without a graphics card.
@@ -123,10 +125,19 @@ In the [compatibility table](https://github.com/TrygveDev/refract/blob/v0.5.0/do
 
 ### What we tested
 
-We tested floating items, blocks and text with commands only, without real plugins.
+**With this file on Calcite 1.0.2**, we tested all 52 versions.
 
-[[Release check results for this file, earlier builds and what remains untested.]]
+- Bots played a full session on each version on both Linux and Windows.
+- We ran Mojang's own game on every version.
+- We tried three ways to update from 0.4.0 with all 52 versions.
+- Nobody lost their connection while playing near newer mobs and boats.
+
+**With the build just before the boat fix**, we updated from 0.3.0, went back to 0.4.0 and started a server without a network. We also tested the latest Calcite nightly, Velocity and a server with its own resource pack.
+
+**With an earlier build**, we ran a server for an hour with 21 players. We also tested the new music discs. The game logs showed that the right songs played. Nobody listened to them.
+
+We tested floating blocks, items and text with commands only, without real plugins. We did not test a real Bedrock game, ARM servers outside GitHub or Windows on a processor without AVX2.
 
 [More known limits](https://github.com/TrygveDev/refract/blob/v0.5.0/plugin/README.md#what-doesnt-work-yet) · [All changes since 0.4.0](https://github.com/TrygveDev/refract/compare/v0.4.0...v0.5.0) · [Report a problem](https://github.com/TrygveDev/refract/issues)
 
-SHA-256 of `refract.calcite` is `512f4aeb9edf3ccbde35e9720f2dffbb125665d3ccdb0c06ddca8a831a0b5a21`. [[check]]
+SHA-256 of `refract.calcite` is `05cec327ee2e33824f970b78fc887c83cbbb3987698fbe93d2597abf61dd3716`.
