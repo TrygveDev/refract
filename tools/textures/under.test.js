@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { deflateSync } from 'node:zlib'
 import { dressBlocks, stateFile } from './blocks.js'
-import { blocks, stateOf, states } from './data.js'
+import { blocks, stateOf, states, statesOf } from './data.js'
 import { Files } from './files.js'
 import { beneath, emptied, lain, owners, setAside, under } from './under.js'
 import { oldStrangers, strangers } from './verify.js'
@@ -166,6 +166,17 @@ test('a real one of what is lent has a coat for the state that is, and for no ot
   assert.deepEqual(found.map(({ block: b }) => [b.name, b.looks.map(l => [l.states, l.wet, l.parts.map(p => p.model)])]), [[block.name, [[[dry], false, ['block/post']]]], [block.name, [[[wet], true, ['block/post']]]]])
 })
 
+test('real ones that go as the same state are all drawn as the first of them', () => {
+  // A lever that is on leans to the other side when it faces the other way, and a game before 1.13 has one state for both.
+  const [west, east] = ['west', 'east'].map(facing => statesOf('lever', { face: 'floor', facing, powered: 'true' })[0][0])
+  const turns = { north: 0, east: 90, south: 180, west: 270 }
+  const variants = Object.fromEntries([...states(blocks.get('lever'))].map(([, { face, facing, powered }]) => [`face=${face},facing=${facing},powered=${powered}`, { model: `block/lever_${face}_${powered}`, y: turns[facing] }]))
+  const jar = { json: file => file.startsWith('blockstates/') ? { variants } : { textures: {}, elements: [] }, has: () => true }
+  const facts = new Map([['lever', { class: 'LeverBlock', at: () => ({ key: 1, collision: [], outline: [] }) }]])
+  const [{ block }] = owners([{ carrier: { block: 'lever', as: west, reals: [west, east] }, bits: 'any', of: /_button$/ }], jar, facts)
+  assert.deepEqual(block.looks.map(l => [l.states, l.parts.map(p => [p.model, p.y])]), [[[west, east], [['block/lever_floor_true', 270]]]])
+})
+
 test('what is lent for one block lies under that and no other', () => {
   const post = { collision: [[4, 0, 4, 12, 24, 12]], outline: [[4, 0, 4, 12, 16, 12]] }
   const all = [post, post].map((is, id) => ({ id, block: `wall_${id}`, props: {}, wet: false, facts: { class: 'WallBlock', sound: 'any' }, is: { key: id, hard: 0, light: 0, dims: 0, solid: false, ...is } }))
@@ -228,7 +239,12 @@ test('from 1.9 to 1.12.2 a mossy wall, a pane of brown glass, a plant of chorus,
   // A real wall has a coat whichever way it is joined, a lever and a plant in the one state that is lent, and a wire needs none.
   const real = (name, ...states) => under(empty, { name }, { states })?.as
   assert.deepEqual([1, 112].map(state => real('brown_stained_glass_pane', state)), [112, 112])
-  assert.deepEqual([real('mossy_cobblestone_wall', 1), real('mossy_cobblestone_wall', 102), real('lever', 107), real('lever', 106), real('chorus_plant', plant.as), real('chorus_plant', 1), real('tripwire', 105)], [102, 102, 107, undefined, plant.as, undefined, undefined])
+  assert.deepEqual([real('mossy_cobblestone_wall', 1), real('mossy_cobblestone_wall', 102), real('chorus_plant', plant.as), real('chorus_plant', 1), real('tripwire', 105)], [102, 102, plant.as, undefined, undefined])
+  // These games know a lever on the floor or under a ceiling by its axis alone, so one that faces east goes as one that faces west, and either is the lent one when it is on.
+  const lever = (face, facing, powered) => real('lever', statesOf('lever', { face, facing, powered })[0][0])
+  for (const [face, as] of [['floor', 107], ['ceiling', 109]]) {
+    assert.deepEqual([['east', 'true'], ['west', 'true'], ['north', 'true'], ['east', 'false'], ['west', 'false']].map(how => lever(face, ...how)), [as, as, undefined, undefined, undefined])
+  }
 })
 
 test('up to 1.12.2 a wall is drawn as nothing whatever it is joined to, and so is a wire with a signal, but not one without', () => {

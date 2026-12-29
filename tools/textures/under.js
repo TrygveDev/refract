@@ -156,6 +156,8 @@ function lentBeams (states, newest, protocol) {
  *   A fire throws no bits when it goes (`noTerrainParticles` in `Blocks`, 26.4.1 jar), so its picture for them has nothing in it.
  * - **Two levers that are switched on**, on the floor and under a ceiling, for the buttons that lie the other way than those games know. A button lent would be there again at a click, as the game switches that by itself. It
  *   doesn't with a lever (`BlockLever.onBlockActivated`, `BlockButton.onBlockActivated`, 1.12.2 jar). A real one of those has a coat of its own, and farther off it looks switched off.
+ *   One that faces east goes as one that faces west, as these games know no other, and a lever leans to the one side when it is on and to the other when it isn't. So under that coat it is drawn as one that faces west too, or it
+ *   would look the same on and off.
  */
 const WIRE = ['disarmed=false,powered=false', 'disarmed=false,powered=true', 'disarmed=true,powered=false', 'disarmed=true,powered=true']
 function lentOld (states, newest, protocol) {
@@ -174,7 +176,7 @@ function lentOld (states, newest, protocol) {
     { carrier: lend(brown, gray, 'pane', { lines: null }), bits: 'block/iron_chain', of: /chain$/, its: /^iron_chain$/, whole: true, wets: true },
     { carrier: plant && { ...plant, as: statesOf('chorus_plant', none)[0][0], by: 'alone', ids: [], twins: new Map() }, bits: 'block/conduit', of: /^conduit$/, wets: true },
     { carrier: lend(wire, calm, 'wire', { line: wires[0], lines: wires, every: WIRE }), bits: 'block/redstone_dust_overlay', of: /^soul_fire$/, same: true },
-    ...levers.map(([on, off]) => ({ carrier: lend(on, off, 'lever'), bits: 'block/oak_planks', of: /_button$/, its: /^$/, face: on?.props.face, ways: ['east', 'west'] }))
+    ...levers.map(([on, off]) => ({ carrier: lend(on, off, 'lever', on && { reals: ['west', 'east'].map(facing => statesOf('lever', { face: on.props.face, facing, powered: 'true' })[0][0]) }), bits: 'block/oak_planks', of: /_button$/, its: /^$/, face: on?.props.face, ways: ['east', 'west'] }))
   ].filter(e => e.carrier)
 }
 
@@ -195,13 +197,20 @@ export function lain (jar, facts, protocol) {
 export function owners (empty, jar, facts) {
   return empty.filter(isAlone).map(({ carrier, whole }) => {
     const block = looked(jar, blocks.get(carrier.block), facts, idle)
-    return whole ? { block } : { block: { ...block, looks: [{ ...block.looks.find(l => l.states.includes(carrier.as)), states: [carrier.as] }] } }
+    if (whole) return { block }
+    // Those that come down to the same state are all drawn as the first.
+    const states = realsOf(carrier)
+    const [first] = states.map(state => block.looks.find(l => l.states.includes(state)))
+    return { block: { ...block, looks: [{ ...first, states }] } }
   })
 }
 
+// The states of the newest game that a real one has which goes as the lent one.
+const realsOf = carrier => carrier.reals ?? [carrier.as]
+
 /** What lies under the coat of such a real one: the lent one itself, as it isn't drawn. Null for any other look. */
 export function under (empty, block, look) {
-  const one = empty.find(e => isAlone(e) && e.carrier.block === block.name && (e.whole || look.states.includes(e.carrier.as)))
+  const one = empty.find(e => isAlone(e) && e.carrier.block === block.name && (e.whole || look.states.some(state => realsOf(e.carrier).includes(state))))
   return one ? { as: one.carrier.as, carrier: one.carrier, bits: one.bits } : null
 }
 
