@@ -6,7 +6,7 @@ In 0.5.0, floating blocks, items and text move smoothly on older versions. If a 
 
 ### Updating from 0.4.0 or 0.3.0
 
-**You keep your world, your players' belongings and your settings.** You have nothing to configure.
+**You keep your world, your players' belongings and your settings.** With the default permissions, you have nothing to configure.
 
 1. Check that you have **Calcite 1.0.0 or newer**. If yours is older, type `update` in the console.
 2. Download **refract.calcite** below (about 39 MB). Stop the server and replace the file in `plugins/`.
@@ -14,7 +14,9 @@ In 0.5.0, floating blocks, items and text move smoothly on older versions. If a 
 
 Rebuilding the packs takes **about half a minute**. Players can join meanwhile. They may wait up to ten seconds, see older blocks at first and get the pack when it is ready.
 
-Refract adds `smooth_displays = 64` and keeps all existing settings and defaults. To go back to 0.4.0, repeat steps 2 and 3 with the old file.
+Refract adds `smooth_displays = 64` and keeps all existing settings and defaults. If you write your own `capabilities.toml`, add `data_folder` for the newer music discs.
+
+**To go back to 0.4.0**, stop the server first, put the old file back and start the server again.
 
 **If you have your own pack**, keep it at or below **13 MB** so every version through 1.20.2 can hear newer sounds. The limit was 14 MB. The log lists any versions that miss out.
 
@@ -36,12 +38,14 @@ The server rebuilds sounds one version at a time. Players who join before their 
 - On 1.20.2 and older, the game downloads the whole pack again when it gets the sounds.
 - On 1.20.3 and newer, textures and sounds download separately. Players on 1.21.11 to 26.3 who already have the sounds only need the textures.
 
-The server keeps 115 MB of textures and another 2 to 24 MB of sounds for each version that has joined. That comes to 473 MB for all versions, up from 441 MB in 0.4.0. Refract deletes the old packs automatically.
+The server keeps 115 MB of textures and another 2 to 24 MB of sounds for each version that has joined. For all versions together, that is 473 MB excluding music discs, up from 441 MB in 0.4.0. Refract deletes the old packs automatically.
+
+Music discs on 1.20.3 to 1.21.5 add 3.6 to 11.2 MB once per player and about 40 MB on the server.
 
 </details>
 
 <details>
-<summary>[[only if #1018]] What happens if you use <code>restart</code> instead</summary>
+<summary>What happens if you use <code>restart</code> to update</summary>
 
 Players stay connected on Linux. On Windows they must rejoin. Calcite 1.0.2 starts again on Windows unless you set `crash-guard=false`.
 
@@ -68,7 +72,7 @@ On 1.8 to 1.13.2, players who stay see older blocks until they rejoin and get th
 - **Happy ghasts wear harnesses and goggles** on 1.9 to 1.19.3. You still see a plain ghast when you sit or stand on one. Glow squids and allays glow in the dark.
 - **Wind charges swirl as they fly** on 1.14 to 1.20.4. You can hit them back as on 26.4.1.
 - **Plugins and commands can play more sounds** on 1.9 to 1.19.2, including the hum of a trial spawner. Some discs and longer sounds are still missing.
-- [[only if #935]] **On 1.20.3 to 1.21.5 every disc plays its own song from your second visit.** Half a minute after you join, the game downloads the missing songs while you play. Allow an extra 3.6 to 11.2 MB once per player and about 40 MB on the server. The setting `newer_sounds = false` also disables these downloads. If you maintain your own `capabilities.toml`, add `data_folder` so Refract can remember who has the songs.
+- **Every music disc gets its own song on 1.20.3 to 1.21.5.** If you stay connected through the update, you still hear the older songs. Half a minute into your first visit after the update, the game downloads the missing songs while you play. You hear them from your next visit on. Setting `newer_sounds = false` also turns off these downloads.
 
 <details>
 <summary>More about displays and furniture</summary>
@@ -92,7 +96,7 @@ On 1.8 to 1.13.2, players who stay see older blocks until they rejoin and get th
 
 ### Fixed since 0.4.0
 
-- [[only if #1018]] **Updating with `restart` could disable Refract.** Players on older versions could not join until you stopped and started the server. This also happened when updating from 0.3.0 to 0.4.0.
+- **Updating with `restart` could disable Refract.** Players on older versions could not join until you stopped and started the server. This also happened when updating from 0.3.0 to 0.4.0.
 - **Dropped items stay in sight.** In 0.3.0 and 0.4.0, the pack could hide them beside heavy cores or dried ghasts on 1.13 to 1.17.1 and beside copper golem statues on 1.13 to 1.13.2. You could still pick them up.
 - **An interrupted download could take other packs with it.** Since 0.3.0, players on 1.20.3 and newer could lose newer textures until they rejoined if the sound download stopped. Two failed texture downloads could also cost them your own pack. Refract now restores missing packs about a second later.
 - **A block you were not allowed to break could disappear for a second or two** on 1.8 to 1.13.2 if the light nearby changed as you dug. It now comes back at once.
