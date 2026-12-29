@@ -114,7 +114,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     const early = late || pack?.comes === 'early'
     let comes
     const came = new Promise(resolve => { comes = resolve })
-    if (early) mojang = await slowMojang(port + 3, () => came.then(() => sleep(late ? 8000 : 2000)), { atOnce: 8, most: 8800 })
+    if (early) mojang = await slowMojang(port + 3, () => came.then(() => sleep(late ? 8000 : 2000)), { atOnce: 16, most: 8800 })
     server = await startServer({ port, dir, logFile: serverLog, properties: own?.properties, source: mojang?.source })
     if (early) server.waitFor(joined, 600000).then(comes, () => {})
     else if (pack) await server.waitFor(READY, 60000)
