@@ -54,16 +54,18 @@ export const ELSEWHERE = [
   // slimes and magma cubes a kind of what can be young, but these never are (`canBeABaby`).
   ...['sulfur_cube', 'slime', 'magma_cube'].map(type => ({ type, field: 'AgeableMob.baby' })),
   // `engine/steps/s772_773/figures.calx`: the entry in the list of players, from where these take the skin of the player they show.
-  { type: 'mannequin', field: 'Mannequin.profile' }
+  { type: 'mannequin', field: 'Mannequin.profile' },
+  // The same: the name of the player, by its team, or a stand or a potion cloud that rides it. 1.8 has no clouds.
+  { type: 'mannequin', field: 'Mannequin.description', clients: [107, 772] }
 ]
 
 /**
  * What looks as itself though it is sent as another entity, and the pack has no parts for it. `clients` are the first and last it was seen so on in Mojang's own games.
  * All of an ice ball is the picture of the item it carries (the scene `ice-ball.json`), and up to 1.13.2 a thrown ball carries none. What hangs over an ominous trial spawner is that item too
- * (`ominous-items.json`, `engine/steps/s765_766/spawners.calx`). A mannequin is a player with its skin, gear and pose, and what is written over it is on stands (`mannequins.json` and
- * `mannequin-skins.json`). Up to 1.19.3 it lacks the line below its name.
+ * (`ominous-items.json`, `engine/steps/s765_766/spawners.calx`). A mannequin is a player with its skin, gear and pose, and what is written over it is on stands or clouds (`mannequins.json` and
+ * `mannequin-skins.json`). 1.8 lacks the line below its name.
  */
-export const AS_ANOTHER = [{ type: 'ice_ball', clients: [477, 777] }, { type: 'ominous_item_spawner', clients: [762, 765] }, { type: 'mannequin', clients: [762, 772] }]
+export const AS_ANOTHER = [{ type: 'ice_ball', clients: [477, 777] }, { type: 'ominous_item_spawner', clients: [762, 765] }, { type: 'mannequin', clients: [107, 772] }]
 export const asAnother = protocol => AS_ANOTHER.filter(({ clients: [first, last] }) => protocol >= first && protocol <= last).map(({ type }) => type)
 
 /** Fields that change nothing a player sees, or only on a client that has them. */

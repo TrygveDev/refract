@@ -13,7 +13,13 @@
 /// The line below the name comes where the name would be, and the name a line higher (`EntityRenderer.submitNameDisplay`, 26.4.1 jar). An older game lifts no
 /// name. So from 1.19.4 on the figure's own never shows, and both are those of armor stands nobody sees (`Plate`): the game draws them just as it draws
 /// a player's (`EntityRenderer.renderNameTag`, 1.19.4 and 1.21.8 jars). A stand that rides a figure can't be lifted, but what it rides may be a click area, which has the
-/// height the server says, and with no width the crosshair can't meet it. Before 1.19.4 there is none, and the line is left out.
+/// height the server says, and with no width the crosshair can't meet it.
+///
+/// Before 1.19.4 there is none. From 1.15 on the line is the figure's own name, by its team, which is just where the newest game has it. The name above it is on a stand that rides potion
+/// clouds, which are half a block high, have nothing to draw without a radius, and aren't hit either (`Perch`). That comes to within a sixteenth of a block of where it is to be.
+///
+/// Up to 1.14.4 a figure in the pose of one who crouches has a name so faint that nobody can read it, and up to 1.12.2 a team has room for 32 letters. So there the line is on a perch of its
+/// own, and the figure's name never shows. That is as near for one who stands, and up to a quarter of a block off for one who crouches. 1.8 has no clouds, and the line is left out.
 ///
 /// The newest game shows the line up to ten blocks away, and some names only to who aims at the figure. Where the player is and looks isn't known here, so
 /// `captions` changes the figure's data to what the player sees now, before the first step.
@@ -30,7 +36,7 @@ module steps.s772_773.figures
 import nbt.tag.{Form, write}
 import std.nbt.{Tag}
 import step.{Ctx}
-import steps.s772_773.store.{ARMOR_STAND_772, Coming, Figure, INTERACTION_772, MANNEQUIN, Plate, Store, metadata_index}
+import steps.s772_773.store.{ARMOR_STAND_772, CLOUD_772, Coming, Figure, INTERACTION_772, Label, MANNEQUIN, Perch, Plate, Store, metadata_index}
 import types.metadata
 import wire.{MAX_STRING, Reader, Uuid, Writer, from_hex}
 
@@ -59,6 +65,9 @@ const NAMELESS: str = "Mannequin"
 /// The first client (1.19.4) with click areas, and the first (1.20.2) on which what rides a player or an area is as high as that is and not
 /// at three quarters of it (`Entity.getPassengersRidingOffset`, 1.20.1 jar).
 const AREAS: i32 = 762
+/// The first (1.9) with potion clouds, and the first (1.15) that draws the name of one who only has the pose of crouching as bright as any (`LivingEntityRenderer.renderNameTag`, 1.14.4 jar).
+const CLOUDS: i32 = 107
+const BRIGHT: i32 = 573
 const ON_TOP: i32 = 764
 
 /// The first client (1.19.3) with eighteen skins for who has none. One before it has two.
@@ -87,6 +96,17 @@ const FLOAT: i32 = 3
 const NO_OR_COMPONENT: i32 = 6
 const YES: i32 = 8
 const POSES_TYPE: i32 = 21
+
+/// A potion cloud's data (`AreaEffectCloud`, 1.21.8 jar): its radius, whether it waits, which makes two particles at a time of any radius, and of which kind, with that type. Those of a
+/// block are none for air (`TerrainParticle.Provider`, 1.14.4 and 1.19.3 jars).
+const RADIUS: u8 = 8
+const WAITS: u8 = 9
+const MADE_OF: u8 = 10
+const PARTICLE: i32 = 17
+const OF_A_BLOCK: i32 = 1
+const AIR: i32 = 0
+/// How far a cloud is seen hangs on its size: one of this radius is an even block in the middle of its three sides, and seen as far as a name is.
+const SEEN: f32 = 0.625f32
 
 /// How far the newest game lifts a name for the line below it: 9 dots and a bit, each a fortieth of a block.
 const A_LINE: f32 = 9.0f32 * 1.15f32 * 0.025f32
@@ -200,7 +220,7 @@ fn flagged(ctx: mut Ctx<Store>, id: i32, given: u8?, pose: i32?) -> u8? {
 /// 26.4.1 jar).
 pub fn board(ctx: mut Ctx<Store>, vehicle: i32, riders: List<i32>) -> bool {
     if let figure = mut ctx.store.figures.known.find(vehicle) { figure.riders = riders.copy() } else { return false }
-    tell_team(mut ctx, vehicle, UPDATE)
+    if is_own(ctx.words.client) { tell_team(mut ctx, vehicle, UPDATE) }
     seat(mut ctx, vehicle)
     plates(mut ctx, vehicle)
     return true
@@ -211,6 +231,7 @@ fn seat(ctx: mut Ctx<Store>, id: i32) {
     var on: List<i32> = []
     if let figure = ctx.store.figures.known.find(id) {
         on = figure.riders.copy()
+        for one in [first_of(figure.below), first_of(figure.above)] { if let first = one { on.push(first) } }
         if let plate = figure.lower { on.push(plate.area) }
         if let plate = figure.upper { on.push(plate.area) }
     }
@@ -244,7 +265,11 @@ fn over(figure: Figure) -> (List<u8>, List<u8>) {
 // Has the names over figure `id` say what they should, and be where they should. One that doesn't show stays there, as it is soon needed again.
 fn plates(ctx: mut Ctx<Store>, id: i32) {
     let client = ctx.words.client
-    if client < AREAS { return }
+    if client < CLOUDS { return }
+    if client < AREAS {
+        perched(mut ctx, id)
+        return
+    }
     var its = if let figure = ctx.store.figures.known.find(id) { figure.copy() } else { return }
     let (low, high) = over(its)
     let sneaks = its.flags & SNEAKS
@@ -255,54 +280,159 @@ fn plates(ctx: mut Ctx<Store>, id: i32) {
     if new { seat(mut ctx, id) }
 }
 
-// One name as it is behind this.
-fn plated(ctx: mut Ctx<Store>, now: own Plate?, says: own List<u8>, high: f32, sneaks: u8, at: (f64, f64, f64)) -> Plate? {
+/// Whether what a figure says is its own name, or at least the lower one of two.
+fn is_own(client: i32) -> bool { return client < CLOUDS or (client >= BRIGHT and client < AREAS) }
+
+/// What the line over a figure is on up to 1.19.3, if it isn't the figure's own name, and what the name above it is on: how many clouds, and whether a stand is on them. A cloud lifts by three
+/// quarters of its height, and a name is half a block over what has it. So over the place of what rides the figure a name is
+///
+/// - 0.5 high on a stand alone, 0.875 on one with a cloud below it, 1.25 on one with two, and 1.0 if a cloud has it itself.
+/// - to be 0.95 high for one who stands and 0.75 for one who crouches, 0.64 before 1.14, 0.65 for one who lies or flies, and as a second line 0.26 more.
+fn perches_for(client: i32, pose: i32) -> ((usize, bool)?, (usize, bool)) {
+    // A game before poses has one that crouches higher, and none that lies.
+    let low = if client < POSES { pose == CROUCHING or pose == GLIDING } else { height(pose) < 1.0f32 }
+    if client < BRIGHT { return if low { (some((0usize, true)), (1usize, true)) } else { (some((1usize, false)), (2usize, true)) } }
+    return (none, if low { (1usize, true) } else if pose == CROUCHING { (1usize, false) } else { (2usize, true) })
+}
+
+// Has what is over figure `id` be what and where it should.
+fn perched(ctx: mut Ctx<Store>, id: i32) {
+    var its = if let figure = ctx.store.figures.known.find(id) { figure.copy() } else { return }
+    let (low, high) = over(its)
+    let (for_low, for_high) = perches_for(ctx.words.client, its.pose)
+    let before = (first_of(its.below), first_of(its.above))
+    if let place = for_low { its.below = moved(mut ctx, its.below.take(), place, low, its) }
+    its.above = moved(mut ctx, its.above.take(), for_high, high, its)
+    let seats = before != (first_of(its.below), first_of(its.above)) and (its.below != none or its.above != none)
+    ctx.store.figures.known.insert(id, its)
+    if seats { seat(mut ctx, id) }
+}
+
+// The entity that rides the figure itself.
+fn first_of(perch: Perch?) -> i32? {
+    let it = perch else return none
+    return some(if it.clouds.is_empty() { it.label.on } else { it.clouds[0] })
+}
+
+// One perch as it is once it says `says` and is on what `place` says.
+fn moved(ctx: mut Ctx<Store>, now: own Perch?, place: (usize, bool), says: own List<u8>, its: Figure) -> Perch? {
+    let sneaks = its.flags & SNEAKS
     let shows = not says.is_empty()
-    var plate = now else {
-        if not shows { return none }
-        let area = ctx.store.figures.next
-        let made = Plate { stand: area + 1, area: area, says: says, shows: true, high: high, flags: sneaks }
-        ctx.store.figures.next += 2
-        put_up(mut ctx, made.area, INTERACTION_772, at)
-        put_up(mut ctx, made.stand, ARMOR_STAND_772, at)
-        raise(mut ctx, made.area, high, true)
+    if let old = now {
+        if old.clouds.len() == place.0 and is_stand(old) == place.1 { return some(Perch { clouds: old.clouds.copy(), label: relabeled(mut ctx, old.label.copy(), says, sneaks) }) }
+        // It is to be at another height. One that doesn't show comes back when it is needed.
+        remove(mut ctx, on_perch(old))
+    }
+    return if shows { some(set_up(mut ctx, its.at, place.0, place.1, says, sneaks)) } else { none }
+}
+
+fn is_stand(perch: Perch) -> bool { return not perch.clouds.contains(perch.label.on) }
+
+fn on_perch(perch: Perch) -> List<i32> {
+    var out = perch.clouds.copy()
+    if is_stand(perch) { out.push(perch.label.on) }
+    return out
+}
+
+fn set_up(ctx: mut Ctx<Store>, at: (f64, f64, f64), many: usize, stands: bool, says: own List<u8>, sneaks: u8) -> Perch {
+    let first = ctx.store.figures.next
+    let last = first + i32.wrap(many) - (if stands { 0 } else { 1 })
+    ctx.store.figures.next = last + 1
+    var clouds: List<i32> = []
+    for i in 0..i32.wrap(many) {
+        let cloud = first + i
+        clouds.push(cloud)
+        put_up(mut ctx, cloud, CLOUD_772, at)
         var w = Writer.new()
-        w.varint(made.stand)
-        put_flags(mut w, sneaks)
-        put_name(mut w, made.says)
-        put_showing(mut w, true)
-        w.u8(STAND_FLAGS)
-        w.varint(BYTE)
-        w.u8(NO_SIZE)
+        w.varint(cloud)
+        if cloud == last {
+            put_label(mut w, says, sneaks)
+            w.u8(WAITS)
+            w.varint(YES)
+            w.bool(true)
+            w.u8(MADE_OF)
+            w.varint(PARTICLE)
+            w.varint(OF_A_BLOCK)
+            w.varint(AIR)
+        }
+        w.u8(RADIUS)
+        w.varint(FLOAT)
+        w.f32(if cloud == last { SEEN } else { 0.0f32 })
         w.u8(metadata.END)
         ctx.to_client("entity_metadata", w)
-        ride(mut ctx, made.area, [made.stand])
-        return some(made)
+        if i > 0 { ride(mut ctx, cloud - 1, [cloud]) }
     }
-    if shows and plate.high != high {
-        plate.high = high
-        raise(mut ctx, plate.area, high, false)
+    if stands {
+        put_up(mut ctx, last, ARMOR_STAND_772, at)
+        dress(mut ctx, last, says, sneaks)
+        if many > 0usize { ride(mut ctx, last - 1, [last]) }
     }
+    return Perch { clouds: clouds, label: Label { on: last, says: says, flags: sneaks } }
+}
+
+// The stand `id` that has a name.
+fn dress(ctx: mut Ctx<Store>, id: i32, says: List<u8>, sneaks: u8) {
     var w = Writer.new()
-    w.varint(plate.stand)
+    w.varint(id)
+    put_label(mut w, says, sneaks)
+    w.u8(STAND_FLAGS)
+    w.varint(BYTE)
+    w.u8(NO_SIZE)
+    w.u8(metadata.END)
+    ctx.to_client("entity_metadata", w)
+}
+
+fn put_label(w: mut Writer, says: List<u8>, sneaks: u8) {
+    put_flags(mut w, sneaks)
+    put_name(mut w, says)
+    put_showing(mut w, true)
+}
+
+// A name as it is once it says `says`, or doesn't show if that is nothing.
+fn relabeled(ctx: mut Ctx<Store>, now: own Label, says: own List<u8>, sneaks: u8) -> Label {
+    let shows = not says.is_empty()
+    var its = now
+    var w = Writer.new()
+    w.varint(its.on)
     let empty = w.len()
-    if shows and plate.flags != sneaks {
-        plate.flags = sneaks
+    if shows and its.flags != sneaks {
+        its.flags = sneaks
         put_flags(mut w, sneaks)
     }
-    if shows and plate.says != says {
-        plate.says = says
-        put_name(mut w, plate.says)
+    if shows and its.says != says {
+        its.says = says
+        put_name(mut w, its.says)
     }
-    if plate.shows != shows {
-        plate.shows = shows
+    if its.shows != shows {
+        its.shows = shows
         put_showing(mut w, shows)
     }
     if w.len() > empty {
         w.u8(metadata.END)
         ctx.to_client("entity_metadata", w)
     }
-    return some(plate)
+    return its
+}
+
+// One name as it is behind this.
+fn plated(ctx: mut Ctx<Store>, now: own Plate?, says: own List<u8>, high: f32, sneaks: u8, at: (f64, f64, f64)) -> Plate? {
+    let shows = not says.is_empty()
+    var plate = now else {
+        if not shows { return none }
+        let area = ctx.store.figures.next
+        ctx.store.figures.next += 2
+        put_up(mut ctx, area, INTERACTION_772, at)
+        put_up(mut ctx, area + 1, ARMOR_STAND_772, at)
+        raise(mut ctx, area, high, true)
+        dress(mut ctx, area + 1, says, sneaks)
+        ride(mut ctx, area, [area + 1])
+        return some(Plate { area: area, high: high, label: Label { on: area + 1, says: says, flags: sneaks } })
+    }
+    if shows and plate.high != high {
+        plate.high = high
+        raise(mut ctx, plate.area, high, false)
+    }
+    return some(Plate { area: plate.area, high: plate.high, label: relabeled(mut ctx, plate.label.copy(), says, sneaks) })
 }
 
 fn put_flags(w: mut Writer, sneaks: u8) {
@@ -356,8 +486,14 @@ fn raise(ctx: mut Ctx<Store>, area: i32, high: f32, new: bool) {
 
 fn gone(ctx: mut Ctx<Store>, figure: Figure) {
     var ids: List<i32> = []
-    if let plate = figure.lower { ids.extend([plate.area, plate.stand]) }
-    if let plate = figure.upper { ids.extend([plate.area, plate.stand]) }
+    if let plate = figure.lower { ids.extend([plate.area, plate.label.on]) }
+    if let plate = figure.upper { ids.extend([plate.area, plate.label.on]) }
+    if let perch = figure.below { ids.extend(on_perch(perch)) }
+    if let perch = figure.above { ids.extend(on_perch(perch)) }
+    remove(mut ctx, ids)
+}
+
+fn remove(ctx: mut Ctx<Store>, ids: List<i32>) {
     if ids.is_empty() { return }
     var w = Writer.new()
     w.varint(i32.wrap(ids.len()))
@@ -439,7 +575,7 @@ fn rename(ctx: mut Ctx<Store>, id: i32, said: Said) {
         if let new = said.name { figure.name = new.copy() }
         if let new = said.shows { figure.shows = new }
     }
-    if said.name != none or said.shows != none { tell_team(mut ctx, id, UPDATE) }
+    if said.name != none or said.shows != none or (said.line != none and is_own(ctx.words.client)) { tell_team(mut ctx, id, UPDATE) }
 }
 
 // The entry of one player.
@@ -458,13 +594,14 @@ fn unlist(ctx: mut Ctx<Store>, uuid: List<u8>) {
     ctx.to_client("player_remove", w)
 }
 
-// The team of figure `id`, which has its name. Where `plates` shows that, the team only keeps the figure's own away.
+// The team of figure `id`, which has the line, or the name of one without a line. Where `plates` shows both, the team keeps the figure's own name away. Before 1.19.4 it still has the name,
+// for the list of players (`s760_761.players`).
 fn tell_team(ctx: mut Ctx<Store>, id: i32, mode: u8) {
-    let elsewhere = ctx.words.client >= AREAS
-    if elsewhere and mode != CREATE { return }
+    let client = ctx.words.client
+    if client >= AREAS and mode != CREATE { return }
     var called: List<u8>? = none
     if let figure = ctx.store.figures.known.find(id) {
-        if figure.shows and figure.riders.is_empty() and not elsewhere { called = some(figure.name.copy()) }
+        if figure.shows and client < AREAS and (figure.riders.is_empty() or not is_own(client)) { called = some(if client >= BRIGHT and not figure.line.is_empty() { figure.line.copy() } else { figure.name.copy() }) }
     } else {
         return
     }
@@ -473,7 +610,7 @@ fn tell_team(ctx: mut Ctx<Store>, id: i32, mode: u8) {
     w.u8(mode)
     text(mut w, "")
     w.u8(0)
-    w.varint(if called != none { ALWAYS } else { NEVER })
+    w.varint(if called != none and is_own(client) { ALWAYS } else { NEVER })
     w.varint(ALWAYS)
     w.varint(NO_COLOUR)
     if let name = called {

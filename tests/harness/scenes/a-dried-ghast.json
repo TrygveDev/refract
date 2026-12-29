@@ -1,0 +1,32 @@
+{
+  "view": 6,
+  "commands": [
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "gamerule random_tick_speed 0",
+    "time set 6000",
+    "weather clear",
+    "kill @e[type=!player]",
+    "gamemode survival {player}",
+    "clear {player}",
+    "fill 0 -61 0 20 -61 80 smooth_stone",
+    "setblock 2 -60 4 dried_ghast[facing=north,hydration=0]",
+    "setblock 5 -60 4 dried_ghast[facing=east,hydration=1]",
+    "setblock 8 -60 4 dried_ghast[facing=south,hydration=2]",
+    "setblock 11 -60 4 dried_ghast[facing=west,hydration=3]",
+    "fill 13 -60 3 15 -60 5 glass",
+    "setblock 14 -60 4 dried_ghast[facing=south,waterlogged=true,hydration=0]",
+    "setblock 17 -60 4 wither_skeleton_skull[rotation=4]"
+  ],
+  "steps": [
+    { "stand": [2.5, 0, 6.6], "look": [2.5, 0.3, 4.5] }, { "wait": 2500 }, { "shot": "the outline of a dried ghast" },
+    { "stand": [6.5, 1, 8.6], "look": [6.5, 0.3, 4.5] }, { "wait": 900 }, { "shot": "four ways and four stages" },
+    { "stand": [15.5, 0, 8.1], "look": [15.5, 0.3, 4.5] }, { "wait": 900 }, { "shot": "one in water and a skull" },
+    { "stand": [6.5, 0, 20.5], "look": [6.5, 0.3, 4.5] }, { "wait": 900 }, { "shot": "from 16 blocks" },
+    { "stand": [6.5, 0, 52.5], "look": [6.5, 0.3, 4.5] }, { "wait": 900 }, { "shot": "from 48 blocks" },
+    { "stand": [6.5, 0, 76.5], "look": [6.5, 0.3, 4.5] }, { "wait": 900 }, { "shot": "from 72 blocks" },
+    { "command": "give {player} minecraft:dried_ghast 2" }, { "stand": [5.5, 0, 8.6], "look": [5.5, 0, 6.5] }, { "wait": 900 }, { "record": "one is put down", "marks": "C>S play block_place" }, { "right": 80 }, { "wait": 900 }, { "cut": true }, { "expect": "block 5 -60 6 dried_ghast" },
+    { "stand": [5.5, 0, 8.6], "look": [5.5, 0.3, 6.5] }, { "wait": 700 }, { "record": "it is dug", "marks": "S>C play block_change" }, { "left": 80 }, { "wait": 900 }, { "cut": true }, { "expect": "block 5 -60 6 air" },
+    { "stand": [8.5, 0.625, 4.5], "look": [8.5, 0.4, 9.5] }, { "wait": 900 }, { "shot": "the player stands on it" }, { "expect": "entity {player} at {player} if block ~ ~-0.1 ~ dried_ghast" }
+  ]
+}
