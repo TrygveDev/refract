@@ -3483,7 +3483,7 @@ fn a_cushion_goes_as_an_armor_stand_that_looks_like_one() ! Error {
 // A newer item, the item it goes as with the pack, the first protocol that has it so, the last, and what it says of the block it puts down.
 const PUT_DOWN: [(i32, i32, i32, i32, str); 6] = [
     (331, 933, 761, 776, "half=top,open=true,powered=true,waterlogged=false"),
-    (430, 429, 762, 769, "age=15"), (258, 429, 762, 769, "age=14"), (259, 429, 762, 769, "age=13"), (257, 93, 762, 768, "stage=1"), (347, 337, 762, 767, "age=25"),
+    (430, 429, 762, 769, "age=15"), (258, 429, 762, 769, "age=14"), (259, 429, 762, 769, "age=13"), (257, 93, 762, 769, "stage=1"), (347, 337, 762, 767, "age=25"),
 ]
 
 // A short text behind its length, as a stack has it on any version.
