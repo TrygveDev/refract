@@ -38,22 +38,25 @@ export function notCounted (acts, used = leftIn(fs.readFileSync(path.join(repoRo
   }))
 }
 
+/** The blocks `names` by name, or how many they are if that is more than one reads. The program tells which: `nearerOnes` in `block-acts.js`. */
+const named = names => names.length > 8 ? `${names.length} blocks` : grouped([...names].sort())
+
 /** What of the block `name` isn't counted on `protocol`, and why: `[what, why]`. The rest is as `nearerOnes` has it: `both` of its states are in `body` and in `outline` too. */
 function said (protocol, name, { body, outline, both, hasty, of, nearer, other, unfit }) {
   const parts = [
     [both, 'All of it', 'No block in this version matches both the collision shape and the outline.', both === of ? '' : 'Its other states count.'],
     [outline - both, 'Its outline', 'No block in this version matches the outline while keeping the right collision shape.', 'The collision shape counts.'],
     [body - both, 'What one bumps into', 'No block in this version matches the collision shape while keeping the right outline.', 'Its outline counts.'],
-    [hasty, 'How long it takes to dig', '']
+    [both < of && hasty, 'How long it takes to dig', '', body + outline ? '' : 'Both of its shapes count.']
   ].filter(([many]) => many)
   const why = []
   if (nearer.size) {
     const [who, seen] = hiddenBest(protocol, name, [...nearer.keys()].sort())
     why.push(nearer.size > 1 ? 'All closer matches are blocks players already see in the world.' : `The only closer match is \`${who}\`. Players already see that block in the world.`)
-    why.push(nearer.size > 1 ? `A display hides \`${who}\` best, but ${Math.floor(seen)} % would still show through.` : `Even with a display, ${Math.floor(seen)} % would still show through.`)
+    why.push(nearer.size > 1 ? `Laying the real one's picture over it hides \`${who}\` best, but ${Math.floor(seen)} % would still show through.` : `With the real one's picture laid over it, ${Math.floor(seen)} % would still show through.`)
   }
-  if (other.size) why.push(`For ${grouped([...other].sort())}, one shape matches but the other is further off than with the current stand-in.`)
-  if (unfit.size) why.push(`Using ${grouped([...unfit.keys()].sort())} would change how the block works. Each possible replacement ${[...new Set(unfit.values())].sort().join(' or ')}.`)
+  if (other.size) why.push(`For ${named([...other])}, one shape matches but the other is further off than with the current stand-in.`)
+  if (unfit.size) why.push(`Using ${named([...unfit.keys()])} would change how the block works. Each possible replacement ${[...new Set(unfit.values())].sort().join(' or ')}.`)
   if (hasty && !nearer.size) why.push('Where it breaks at one click, no block in this version is as near and takes about as long to dig.')
   if (!why.length) why.push(...parts.map(([, , none]) => none))
   return [parts.map(([many, what]) => many === of ? what : `${what}, in ${many} of its ${of} states`).join('. '), [...why, ...parts.map(([, , , rest]) => rest)].filter(Boolean).join(' ')]
@@ -99,7 +102,7 @@ export function listOf (all) {
     'A resource pack cannot change either shape. Only a block can be mined.', '',
     'We check every block in your version (`tests/harness/lib/not-counted.js`). The table lists cases where no other block comes closer,',
     'or where players already see every closer match as itself. Giving one of those blocks a new texture would change it everywhere.',
-    'Covering it with a display would still leave part of it visible.', '',
+    'Laying the picture of the new block over it would still leave part of it visible.', '',
     'The list updates automatically when a better match becomes possible. We do not score how close a stand-in comes.',
     'A copper golem statue, for example, could be closer without ever matching exactly.', '',
     '**What still counts as missing?** Anything we could fix, even if it is hard, too costly, a deliberate choice or still untried. If in doubt, we count it as missing.', '',

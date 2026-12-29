@@ -45,12 +45,16 @@ export function besides (jar) {
     }
     return seenOf.get(pair)
   }
-  const stands = new Map()
+  // By its form, and all of them, for a block that has another form today: up to 1.15.2 a wire is as wide as its place whatever it runs to.
+  const [stands, every] = [new Map(), new Map()]
   return (newer, under, where) => {
     const older = under.replace(/^(?!piglin)\w+?_((wall_)?)(skull|head)$/, 'skeleton_$1skull')
-    if (!stands.has(older)) stands.set(older, Map.groupBy([...states(blocks.get(older))].map(([id]) => id), id => key(shapes[id])))
+    if (!stands.has(older)) {
+      every.set(older, [...states(blocks.get(older))].map(([id]) => id))
+      stands.set(older, Map.groupBy(every.get(older), id => key(shapes[id])))
+    }
     let least = Infinity
-    for (const [id, kind] of where) for (const below of stands.get(older).get(key(kind)) ?? []) least = Math.min(least, both(newer, id, older, below))
+    for (const [id, kind] of where) for (const below of stands.get(older).get(key(kind)) ?? every.get(older)) least = Math.min(least, both(newer, id, older, below))
     return least < Infinity ? Math.round(least * 10) / 10 : undefined
   }
 }

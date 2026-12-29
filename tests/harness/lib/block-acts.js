@@ -75,12 +75,15 @@ function shownInstead (protocol, pack) {
   return new Map([...sentAs(protocol), ...shown.looks, ...shown.real, ...shown.under])
 }
 
+const HANGS = /^(vine|glow_lichen|sculk_vein|resin_clump)$/
 /** The states of `block` that count on `protocol`. What a game works out by itself from the blocks around is left out. */
 function * counted (block, protocol) {
   for (const [id, props] of states(block)) {
     if (protocol < 393 && DERIVED({ block, props })) continue
     // From 1.9 to 1.12.2 the game sees for itself that a gate is between walls, and lowers it. 1.8 lowers none.
     if (protocol >= 107 && protocol < 393 && props.in_wall === 'true') continue
+    // On no side at all it can't stay, and is gone at the next change beside it (`canSurvive` of `VineBlock` and `MultifaceBlock`, 26.4.1 jar).
+    if (HANGS.test(block.name) && !Object.values(props).includes('true')) continue
     yield id
   }
 }
@@ -254,12 +257,15 @@ const off = (ours, theirs) => volumes(ours, theirs).reduce((a, b) => a + b)
 /** Whether most clicks on `ours` would go past `theirs`, and more than go past `now`. No block is lent that is so (`missed` in tools/textures/match.js). */
 const goesPast = (ours, theirs, now) => missed(ours, theirs) > Math.max(0.5, missed(ours, now)) + 1e-6
 
+/** Whether `protocol`'s game has a block that can be aimed at and does `what` by itself (`DOES`), or nothing if that is undefined. */
+const inReach = (protocol, what) => [...offers(protocol)].some(([kind, names]) => kind.aim.length && [...names.keys()].some(who => does(who) === what))
+
 /**
  * What `protocol`'s game has for the block `name` of 26.4.1 that is nearer than what it goes as: { nearer, where, other, unfit, bad, body, outline, both, of }. `nearer` has the blocks by name, and whether one of
  * them could be lent (`offers`): each is right in something where that is wrong, or solid where that isn't, and no further off in the rest. `where` has by name the states it is that for, as [the state of 26.4.1, its form].
  * `other` are right in the one and further off in the other. In `body` of its states the block has
  * another form there to bump into, in `outline` to aim at, in `both` both, in `hasty` it breaks at one click where the real one takes a moment, `of` how many. It is `bad` if one can't be aimed at where
- * the server's can, or the other way round: a game has blocks for that, though of another form. For what breaks at one click those are nearer that don't, and are dug in a time no further off than that:
+ * the server's can, or the other way round: a game has blocks for that, though of another form. Only fire has none up to 1.15.2, as what burns there is out of reach (`inReach`). For what breaks at one click those are nearer that don't, and are dug in a time no further off than that:
  * where a hand needs three ticks, one that is gone at once is nearer than one that takes twenty.
  *
  * None is nearer that breaks at one click or does something by itself (`DOES`) where the real one doesn't, nor to a bed what takes no click, or lays nobody down where somebody sleeps. `unfit` says what, by name. One that isn't solid can have its body from a mob nobody sees, if there are such (`asMob`).
@@ -272,7 +278,7 @@ export function nearerOnes (protocol, name, pack = protocol > 47) {
     const [ours, is, ticks] = [server[id], theirs[down[as.get(id) ?? id]], digs[id]]
     const [body, outline] = farOff(block, protocol, ours, is)
     const hasty = is.touch && is.aim.length > 0 && brief().has(id)
-    if (outline > 1) out.bad = true
+    if (outline > 1 && (is.aim.length || inReach(protocol, does(name)))) out.bad = true
     out.hasty += hasty
     out.body += body > 0
     out.outline += outline > 0
