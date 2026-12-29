@@ -550,30 +550,53 @@ fn stairs_and_chests_face_the_right_way_on_1_8() ! Error {
 }
 
 @test
-fn an_item_display_is_a_dropped_item_on_an_invisible_stand() {
+fn an_item_display_is_worn_and_one_that_faces_the_player_is_a_snowball() {
     var t = translator()
     let same = "11".repeat(16usize)
     let second = "1111111111111110eeeeeeeeeeeeeeee"
     _ = down(mut t, "spawn_entity", spawned(8, same, "37", 70.0))
-    // A diamond (760, 739 in 1.19.3). It hovers 0.35 above its place, so the stand is that much lower, but not
-    // so low that the item is lit from the block under it.
+    // A diamond (760, 739 in 1.19.3) stands above the head, which is turned by half: 0.7578 above the head's joint and 0.2734 in front of it.
     let shown = down(mut t, "entity_metadata", data_of(8, "160701{varint(760)}0100"))
-    let item = spawned(FURTHER, second, "2d", 69.8275)
+    assert(shown == [went(8, 10.0, 70.0 - 0.7578125 - 1.4385, 5.2734375), posture(8, "10", -180.0, 0.0, 180.0), worn(8, 739)], "{shown}")
+    // One that shines by itself burns, and one that doesn't any more has gone out.
+    assert(down(mut t, "entity_metadata", data_of(8, "0f01{varint(15 << 4 | 15 << 20)}")) == [cb("entity_metadata", "08000021ff")])
+    assert(down(mut t, "entity_metadata", data_of(8, "0f01{varint(-1)}")) == [cb("entity_metadata", "08000020ff")])
+    // It faces the player: a snowball with the item, whose picture is an eighth of a block above its feet. But the stand isn't so low that the item is lit from the block under it.
+    let faces = down(mut t, "entity_metadata", data_of(8, "0e0003"))
+    let ball = spawned(FURTHER, second, "57", 69.875)
     let stack = "000000080701{varint(739)}0100"
-    assert(shown.len() == 4usize and shown[0] == moved_to(8, 69.8275), "{shown}")
-    assert(shown[1] == cb("spawn_entity", "{item[0usize..(item.len() - 20usize)]}00808000000000000000"), "{shown[1]}")
-    assert(shown[2] == cb("entity_metadata", "{varint(FURTHER)}{stack}ff"), "{shown[2]}")
-    assert(shown[3] == cb("set_passengers", "0801{varint(FURTHER)}"))
+    assert(faces.len() == 5usize and faces[0] == worn(8, 0) and faces[1] == moved_to(8, 69.875), "{faces}")
+    assert(faces[2] == cb("spawn_entity", "{ball[0usize..(ball.len() - 20usize)]}00808000000000000000"), "{faces[2]}")
+    assert(faces[3] == cb("entity_metadata", "{varint(FURTHER)}{stack}ff"), "{faces[3]}")
+    assert(faces[4] == cb("set_passengers", "0801{varint(FURTHER)}"))
     // Who sits on the display sits on the stand, with the item.
     assert(down(mut t, "set_passengers", String("080109")) == [cb("set_passengers", "0802{varint(FURTHER)}09")])
+    // On a cow (7) it is a dropped one instead.
+    let cow = down(mut t, "set_passengers", String("070108"))
+    let item = spawned(FURTHER + 1, second, "2d", 0.0)
+    assert(cow.contains(cb("entity_destroy", "01{varint(FURTHER)}")) and cow.contains(cb("entity_metadata", "{varint(FURTHER + 1)}{stack}ff")), "{cow}")
+    assert(cow.any(|p| p.contains(item[0usize..36usize])), "{cow}")
+    let off = down(mut t, "set_passengers", String("0700"))
+    assert(off.contains(cb("entity_destroy", "01{varint(FURTHER + 1)}")) and off.contains(cb("entity_metadata", "{varint(FURTHER + 2)}{stack}ff")), "{off}")
     // It goes with the display, and when there is no item left.
-    assert(down(mut t, "entity_metadata", data_of(8, "160700")) == [moved_to(8, 70.0), cb("entity_destroy", "01{varint(FURTHER)}")])
+    let none_left = down(mut t, "entity_metadata", data_of(8, "160700"))
+    assert(none_left.contains(moved_to(8, 70.0)) and none_left.contains(cb("entity_destroy", "01{varint(FURTHER + 2)}")), "{none_left}")
     _ = down(mut t, "entity_metadata", data_of(8, "160701{varint(760)}0100"))
-    assert(down(mut t, "entity_destroy", String("0108")) == [cb("entity_destroy", "0208{varint(FURTHER + 1)}")])
+    assert(down(mut t, "entity_destroy", String("0108")) == [cb("entity_destroy", "0208{varint(FURTHER + 3)}")])
     // A mob's head is worn (1055, 1031 in 1.19.3).
     _ = down(mut t, "spawn_entity", spawned(8, same, "37", 70.0))
     let head = down(mut t, "entity_metadata", data_of(8, "160701{varint(1055)}0100"))
     assert(head.len() == 3usize and head[2] == worn(8, 1031), "{head}")
+}
+
+@test
+fn a_text_that_shines_burns_in_every_line() {
+    var t = translator()
+    _ = down(mut t, "spawn_entity", spawned(8, "11".repeat(16usize), "64", 70.0))
+    let shown = down(mut t, "entity_metadata", data_of(8, "0f01{varint(15 << 4)}{text_entry("\"One\\nTwo\"")}"))
+    assert(shown.contains(cb("entity_metadata", "08000021ff")) and shown.any(|p| p.contains("{varint(FURTHER)}0000210f0010")), "{shown}")
+    let out = down(mut t, "entity_metadata", data_of(8, "0f01{varint(-1)}"))
+    assert(out == [cb("entity_metadata", "08000020ff"), cb("entity_metadata", "{varint(FURTHER)}000020ff")], "{out}")
 }
 
 @test
